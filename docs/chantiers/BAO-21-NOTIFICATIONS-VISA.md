@@ -13,7 +13,7 @@
 - **UC** : UC-16 (assignation d'une action à une personne, vue par elle), UC-37 (activité lue dans l'historique : auteur,
   date, avant et après), UC-42 (même fonctionnement sur un poste seul et en équipe), UC-27 (le visa porte sur une version du
   document ; aucun cycle documentaire imposé), UC-36 (qui peut poser un visa)
-- **État** : actif — session lancée le 2026-11-19 (D-259) ; étapes 1 et 2 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; reste : étape 3 (circuit de visa, niveau 3, session à part ; question 6 à trancher avant)
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étapes 1 et 2 intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; étape 3 (circuit de visa) **livrée sur la branche le 2026-11-27, non intégrée** : relecture indépendante et demandes D6 (bloquante), D7 à D10 à traiter par la coordination (voir le journal)
 - **Niveau du modèle** : décidé par la coordination (2026-11-19) : **étapes 1 et 2, niveau 1** (Opus 5.5, effort
   moyen) : lecture de données existantes, aucun droit nouveau ; **étape 3, niveau 3** (Fable 5.2), plus tard : droits d'accès (seul le
   relecteur désigné pose son visa, garde rejouée sur chaque poste), noms des relecteurs = données personnelles.
@@ -338,6 +338,52 @@ autres et dis-le au journal.
 - **D5 (2026-11-19) — registre** : inscrire les fichiers nouveaux `reminders/activity-*` dans `UC15.centre-rappels` (prévu par la
   fiche) et `src/renderer/components/mentions/**`, `src/core/mentions/**`, `src/core/activity/**`, `src/backend/modules/activity/**`
   au nom de BAO-21.
+- **D6 (2026-11-27, étape 3) — BLOQUANTE AVANT L'INTÉGRATION — `src/backend/modules/projectfile/**` (hors zone)** : sonde R2-3,
+  **hypothèse de la fiche infirmée**. Le fichier du projet reprend toute table de portée projet déclarée par un module
+  (`projectfile/select.ts`, l. 1-6 et 21-24 : aucune liste codée en dur) : `doc_review_circuits` et `doc_review_reviewers` **sont dans
+  le fichier fabriqué**. Mais la vérification du receveur (`projectfile/verify.ts`, l. 56 `ID_NOT_A_ROW`, l. 199-201 et 211) lit toute
+  colonne `…_id` comme la référence d'une ligne du fichier ; les quatre colonnes d'acteur arrêtées par la coordination
+  (`created_by_actor_id`, `ended_by_actor_id`, `given_by_actor_id`, `reviewer_account_id`) font juger le fichier « non sûr »
+  (`VALIDATION`, `details.reason = 'hostile'`). **Résultat vérifié : un projet qui porte un circuit de visa ne peut plus être reçu
+  par son fichier** (export, dépôt, relais, prêt) ; l'émetteur n'est prévenu de rien. Deux issues, à choisir par la coordination
+  (et Q8 pour le propriétaire) : (1) ajouter ces quatre noms à `ID_NOT_A_ROW` : les visas voyagent, comme les commentaires —
+  **essayé sous un changement provisoire, retiré ensuite** : le scénario complet du receveur passe (`receiverChecks`,
+  `tests/fixtures/bao21/visa-fichier-projet.ts` : lignes et historique identiques, aucun visa posable ni changeable chez le receveur,
+  « 1 passed ») ; (2) inscrire les deux tables dans `PRINCIPLE_EXCLUSIONS` (`select.ts`) : les visas restent dans l'espace (il
+  faudrait alors aussi décider du sort des événements `document_review`, non essayé). L'essai
+  `tests/integration/bao21-visa-fichier-projet.test.ts` fige le refus d'aujourd'hui : il deviendra rouge quand D6 sera faite et se
+  remplace alors par `receiverChecks`. La puce « Fichier du projet » du guide 08 (ma section) dit l'état d'aujourd'hui : à réécrire
+  avec D6.
+- **D7 (2026-11-27, étape 3) — `src/backend/modules/access/service.ts` (non modifié, demande seulement)** : sonde R2-2 et [H] du
+  Journal. Un compte qui lit l'élément document par le groupe des objets (`items`) et son historique (`history`), **sans** le groupe
+  `documents`, se voit refuser `docReview.list` et `documents.get`, mais **reçoit par `history.list`** (par `entityId` comme par
+  `projectId`) les événements `document_review` de cet élément : noms des relecteurs, visas, motifs, causes. Même constat, déjà
+  présent avant l'étape 3, pour les événements `document` (nom de fichier, version). Le filtre décide par la lecture de l'élément
+  (`elementEvents`) ; la règle du module `documents` n'est pas appliquée à un `entityId` qui est un élément. Ce compte **lit le
+  document** au sens de la règle de la fiche (« un compte qui ne lit pas le document ne reçoit rien » : vérifié, il ne reçoit rien) ;
+  la question est seulement l'écart entre les deux groupes. À trancher par la coordination avec « Équipe et droits » : appliquer aussi
+  la règle du module aux genres `document` et `document_review`, ou tenir l'écart pour voulu. Essai qui fige le constat :
+  `bao21-visa-circuit.test.ts`, « élément lu sans le groupe `documents` (R2-2) ». Lu, non essayé : `ENTITY_READS`
+  (`access/service.ts`, l. 222-234) n'a pas d'entrée `docReview` (« préfixe absent : réputée non lue ») ; effet constaté seulement
+  sur le texte des refus (neutre).
+- **D8 (2026-11-27, étape 3) — D1(c), compléments pour `anonymize.ts` et `sav-anon-inventaire`** : (a) les colonnes créées sont
+  **exactement** celles du tableau du moment A (aucune de plus, aucune de moins) ; `tests/integration/sav-anon-inventaire.test.ts` est
+  rouge tant que la coordination n'a pas classé (« Table nouvelle « doc_review_circuits » … ») : attendu ; (b) les données des
+  événements `document_review` portent, en plus de la forme fixée, une clé **`summary`** (voir le journal, proposition P10) : le
+  résumé d'un visa **reçu** cite le nom du relecteur sans compte (« Visa reçu de X inscrit … ») et tout résumé d'un visa peut citer
+  le motif, la cause et la source (texte libre) : à traiter avec `reviewers[].name` et `reviewer.name` ; (c) `version_id` désigne une
+  ligne de `document_versions` (identifiant, pas un nom).
+- **D9 (2026-11-27, étape 3) — `src/backend/modules/sync/recovery-fields.ts`, limite du classement demandé** : `docReview.giveVisa`,
+  `changeVisa` et `inscribeVisa` sont classées `create(…)` comme la fiche le demande, mais `create` ne verse un champ que si
+  l'opération a créé une entité (`sync_ops.created_ids` non vide, l. 651-652) : ces trois gestes n'en créent pas. Le motif, la cause et
+  la source d'un visa refusé par l'équipe ne sont donc **pas versés** au dossier de récupération (ils restent au journal
+  `sync_ops.params`). Lu dans le code, non essayé. `update` ne convient pas (pas de `changes` : un événement rattaché à un élément
+  dont les `changes` seraient lus comme des champs de cet élément, comme l'a constaté D2B). À décider par le responsable de la zone SD.
+- **D10 (2026-11-27, étape 3) — registre et configuration des essais** : (a) inscrire au nom de BAO-21 les fichiers nouveaux
+  `src/core/doc-reviews/**`, `src/core/contracts/api/docReviews.ts`, `src/backend/modules/docreviews/**`,
+  `src/renderer/features/docreviews/**`, `tests/fixtures/bao21/**` ; (b) la fiche attribue `tests/unit-web/bao21-*.test.tsx`, mais
+  `vitest.config.mts` ne lit que `*.test.ts` : un essai `.tsx` n'est **pas exécuté** (« No test files found »). Les essais d'écran de
+  l'étape 3 sont donc en `.test.ts` avec `createElement`, comme ceux des étapes 1 et 2.
 
 À poser par la session si besoin, préparée au moment A :
 - D1 (dès l'étape 2) : à SAV-ANON-COURRIELS (ou à SAV après sa clôture) : inscrire la table de la marque « vu » dans
@@ -367,6 +413,14 @@ autres et dis-le au journal.
   cartes lues — plus d'appels à chaque ouverture d'écran. Choix du propriétaire.
 - **Q5 — Mots du visa.** *Appliqué en attendant* : « Favorable », « Favorable avec réserves », « Défavorable » ; motif
   obligatoire pour les deux derniers.
+- **Q8 (2026-11-27, étape 3, nouvelle) — Les visas voyagent-ils avec le fichier du projet ?** Aujourd'hui un projet qui porte un
+  circuit de visa est refusé à la réception de son fichier (demande D6, à corriger de toute façon). *Proposition* : oui, ils voyagent,
+  comme les commentaires et l'historique (issue 1 de D6, essayée) : chez le receveur, personne ne peut poser, inscrire ni changer un
+  visa du circuit reçu (les gardes comparent des identifiants de l'espace d'origine) ; il peut le retirer et en ouvrir un sous son
+  profil. *Autre choix* : les visas restent dans l'espace et ne partent pas dans le fichier (issue 2).
+- **Q9 (2026-11-27, étape 3, nouvelle) — Un seul circuit de visa ouvert par document ?** *Appliqué en attendant* (choix prudent) :
+  oui ; pour changer de relecteurs ou de version, on clôt ou on retire le circuit, puis on en ouvre un autre. Les circuits précédents
+  restent lisibles.
 
 ## Journal
 
@@ -524,6 +578,171 @@ autres et dis-le au journal.
   --statique --chantier BAO-21` : « Verdict : aucun chevauchement trouvé » (4 « À examiner par la revue », les mêmes qu'au début).
   Commit et push sur `claude/bao-21-notifications` seulement ; aucune pull request ; aucun `.github/` ; aucune exécution GitHub Actions.
   Intégration au produit assemblé : à faire par l'orchestrateur.
+- 2026-11-27 — **session BAO-21, étape 3 : circuit de visa d'un document** (niveau 3 ; branche `claude/bao-21-notifications`, partie de
+  la tête de `claude/orch-sauvegarde` `791f7ec09`). **Livrée sur la branche, non intégrée** : l'intégration au produit assemblé reste à
+  faire par la coordination, après la relecture indépendante et la demande **D6 (bloquante)**.
+  - **UC couverts (en partie)** : UC-27 (le visa porte sur une version numérotée ; aucun cycle imposé, rien n'est bloqué), UC-36 (seul
+    le relecteur nommé pose son visa ; garde rejouée au point et sur chaque poste), UC-37 (chaque geste dans l'historique : auteur,
+    date, ancien visa, nouveau, cause), UC-42 (poste seul et équipe, deux postes et un point réels), UC-16 (demande de visa et visas
+    posés dans « Pour vous »).
+  - **Décisions confirmées appliquées** (propriétaire, lecture seule) : D-259 Q1 (visa reçu « inscrit par », source obligatoire, un
+    relecteur qui a un compte vise toujours lui-même) ; D-274 Q7, mot pour mot : « oui tant que c'est ouvert mais il faut un historique
+    avec la cause du changement pour avoir une trace en cas de désaccord ou conflit » (changement tant que le circuit est ouvert, cause
+    obligatoire, ancien visa gardé) ; Q5 (trois mots, motif obligatoire pour une réserve ou un refus) ; D-267 (règle des fuites).
+    **Aucun visa n'est posé ni aucun statut changé par le logiciel** : essai de balayage du module et essais d'état du document.
+  - **Machine** (vérifié au début) : `node_modules` présent (320 entrées), Electron (`node_modules/electron/dist`), `build/one`,
+    `build/access` et Bubblewrap (`/usr/bin/bwrap`) présents ; aucun `npm ci` nécessaire.
+  - **Push** : le premier push a été refusé (« fetch first ») et la fusion demandée a répondu « refusing to merge unrelated
+    histories » : la copie de travail était **superficielle** (127 commits). Après `git fetch --unshallow`, la branche distante
+    (`3d674181a`) est un ancêtre de la tête : le push est une simple avance, **sans commit de fusion et sans réécriture**. Aucun
+    `git stash`. Poussé après chaque partie.
+  - **Fait, point par point** :
+    1. **Noyau pur** `src/core/doc-reviews/index.ts` : mots du visa (sans dérogation), bornes (motif et cause 2 000, source 200,
+       20 relecteurs), `checkVisaText`, `checkCause`, `checkSource`, `checkReviewers` (compte actif dont le libellé est le nom,
+       homonyme d'un compte actif refusé, doublons refusés), gardes `guardGive` (`actorId === reviewer.accountId`, jamais le nom),
+       `guardInscribe` (relecteur sans compte **et** ouvreur), `guardChange` (relecteur lui-même, ou ouvreur qui avait inscrit ;
+       circuit ouvert), `guardEnd`, `circuitSummary` (« 2 visas sur 3, 1 réserve »), `versionNotice`, `visaLine` (jamais « posé par X »
+       pour un visa inscrit), `reviewEventSummary`, `SOLO_LIMIT_MESSAGE`.
+    2. **Contrat** `src/core/contracts/api/docReviews.ts` : `docReview.list|open|giveVisa|changeVisa|inscribeVisa|close|withdraw`.
+    3. **Module** `src/backend/modules/docreviews/` : migration `docreviews.0001_init` (les deux tables et **exactement** les colonnes
+       du moment A), `service.ts` (une transaction et un événement `document_review` par geste, `entityId` = l'élément document ;
+       gardes **toujours** — origine, point, rejeu ; contrôles d'usage à l'origine et au point seulement ; identifiants par
+       `session.newEntityId()`, valeurs absolues), `access.ts` (cible d'un `reviewerId` ou d'un `circuitId` : son document),
+       `index.ts` (tables répliquées de portée projet ; version lue par `ctx.app.call('documents.get', …)` sous les droits de l'appel,
+       jamais au rejeu reçu ; `documents` n'est pas importé).
+    4. **« Pour vous »** : `src/core/activity/index.ts` (lignes `visa_request`, `visa_given`, `visa_changed`), chargeur
+       `activity-data.ts` (seul `kinds` change : `['item', 'comment', 'document_review']`), `activity-model.ts` (textes, relecture sur
+       un avis `document_review`). `ReminderCenter.tsx` non touché.
+    5. **Encart « Visas »** : `src/renderer/features/docreviews/` (`visa-model.ts`, `VisaPanelView.tsx`, `VisaPanel.tsx`,
+       `docreviews.css`, `index.tsx`), par `itemFieldMarks`, seulement pour un type qui porte le trait `document` ; aucun passage dans
+       `ItemEditor.tsx`. État écrit, version visée et version non visée dites, « Changé le … — cause : … », renvoi à l'historique de
+       l'élément, limite du poste seul dite, « Visas non lus par votre compte » par l'aperçu des droits (aucun appel refusé).
+    6. **Guide** : `docs/guide/08-documents-modeles.md` (section « ## Visas d'un document » avant « ## Ranger les documents… », avec
+       les limites) ; `docs/guide/04-projets-vues.md` (une puce à la fin de « ### Pour vous »). Aucune phrase existante modifiée.
+  - **Fichiers partagés (ajouts seuls, CH-241)** : `src/core/contracts/api/index.ts` (import après `analyses`, `& DocReviewsApi` au bout
+    de `ApiSpec`, `docReview: docReviewParams,` avec commentaire après `mailsend`, noms au bout des deux lignes d'export — **exception
+    accordée** pour `ApiSpec` et les lignes d'export) ; `src/backend/modules/registry.ts` (import et `docReviewsModule,` après
+    `analysesModule,`) ; `src/renderer/features/registry.ts` (import et `docReviewsFeature,` après `mailsendFeature,`) ;
+    `src/core/access/catalog.ts` (sept lignes `docReview.*` dans le bloc BAO-21, groupe `documents`, aucun groupe nouveau, aucune
+    méthode toujours permise) ; `src/backend/modules/sync/recovery-fields.ts` (six lignes dans le bloc BAO-21 ; voir D9) ;
+    `tests/integration/f3b-garde-inventaire.test.ts` (bloc « BAO-21 (ajout seul) » : `MODULE_DIR.docReview`, `BY_SERVICE.docReview`) ;
+    `tests/unit/migrations-frozen.test.ts` (`docreviews.0001_init` = `8acd0e06…36a6` dans `INTEGRATED`, après `activity.0001_seen`) ;
+    `src/renderer/features/history/JournalPage.tsx` (`document_review: 'Visa d’un document'` après `document:`) ;
+    `src/core/journal/action-labels.ts` (six libellés après les commentaires). **Non touchés** : `core.ts` et `audit.ts` (D2 déjà
+    posée, vérifiée présente), `access/service.ts`, `documents/**`, `documents.ts`, `presets.ts`, `anonymize.ts`,
+    `sav-anon-inventaire.test.ts`, `projectfile/**`, `ItemEditor.tsx`, `ReminderCenter.tsx`, `.github/`, `DECISIONS.md`, `STATUS.md`,
+    le registre, `CONTRACTS.md`. Aucune dépendance nouvelle.
+  - **Sondes demandées (résultats vérifiés)** :
+    - **R2-2, élément lu sans le groupe `documents`** : `docReview.list` et `documents.get` refusés (`FORBIDDEN`), l'aperçu des
+      droits le dit sans refus inscrit, toute écriture du circuit refusée ; **les événements `document_review` de l'élément lui
+      arrivent par `history.list`** (par `entityId` et par `projectId`), comme lui arrivaient déjà les événements `document` ; ils ne
+      citent aucun autre élément. Constat et demande **D7** ; rien changé dans `access/service.ts`.
+    - **[H] du Journal** : constaté, la règle du module `documents` n'écarte pas ces événements pour un lecteur de l'élément (même
+      sonde, compte lisant `items`, `projects` et `history` du projet sans `documents`). Rien corrigé hors zone (D7).
+    - **R2-3, fichier du projet** : **hypothèse infirmée**, et défaut trouvé : voir **D6 (bloquante)** et **Q8**.
+    - **Compte qui ne lit pas le document** : aucun événement, aucun nom, aucun motif, aucune cause, aucun nombre ;
+      `history.list({ entityId })` rend `[]` sans refus inscrit ; `docReview.list` et les écritures refusées sans titre ni nom.
+    - **Compte qui ne lit que ce document** : il reçoit la demande par `history.list({ entityId, kinds: ['document_review'] })`, sans
+      refus inscrit ; il lit `docReview.list` ; sans l'écriture des documents il ne vise pas (limite dite, « Équipe et droits »).
+  - **Propositions appliquées (cas non écrits, choix le plus prudent ; à confirmer à la relecture)** :
+    - P1 : un seul circuit **ouvert** par document (contrôle à l'origine et au point) — aussi Q9 ;
+    - P2 : motif **facultatif** pour « Favorable » ;
+    - P3 : le libellé d'un relecteur qui a un compte doit être le nom de ce compte (origine et point) : un libellé qui dirait un autre
+      nom tromperait sur qui vise ;
+    - P4 : un compte créé **après** l'ouverture sous le nom d'un relecteur sans compte : son visa reçu ne s'inscrit plus (origine et
+      point) ; la phrase demande de retirer le circuit et d'en ouvrir un autre ;
+    - P5 : un changement qui ne change rien (même visa, même motif, même source) est refusé ; `source` n'est acceptée dans
+      `changeVisa` que pour un visa reçu, et garde la source en place si elle est omise ;
+    - P6 : relecteurs en double refusés ; 20 relecteurs au plus ; nom de 200 signes au plus ;
+    - P7 : « Pour vous » — la demande disparaît dès que j'ai posé mon visa ; les visas posés sur ma demande restent dits après la
+      clôture et disparaissent après un retrait ; un circuit dont l'ouverture n'est pas lue ne fait aucune ligne ;
+    - P8 : clore et retirer passent par une confirmation à l'écran qui dit « Le document ne change pas d’état » ;
+    - P9 : `docReview.open` porte `versionId` **et** `version` (valeurs absolues au rejeu ; le point contrôle les deux contre
+      `documents.get`) ;
+    - P10 : **une clé de plus que la forme fixée** dans les données des événements : `summary`, phrase en français (comme les
+      commentaires). Sans elle, l'historique de la fiche de l'élément (`history-text.ts`, hors zone) montrait la clé technique
+      `docReview.visaChanged` et aucune cause, alors que la réponse du propriétaire demande une trace lisible. Le résumé ne porte
+      aucun identifiant ; il cite le nom du relecteur seulement pour un visa reçu (D8) ;
+    - P11 : l'encart lit par `callIfAllowed` : un droit « sous condition » (rôle borné à un type ou à un objet) donne « Visas non lus
+      par votre compte » ; les gestes d'écriture sont proposés sauf si le droit est « non » (le noyau décide de chaque geste).
+  - **Essais rouges d'abord (sorties gardées)** :
+    - `tests/unit/bao21-visa-regles.test.ts` avant le noyau : « Test Files 1 failed (1) ; Tests no tests » (module absent), puis
+      « Tests 27 passed (27) » ; les 2 essais du résumé (`reviewEventSummary`, 9 vérifications) ont été écrits avec le code (dit tel quel) ;
+    - `tests/unit/bao21-visa-pour-vous.test.ts` avant le calcul : « Tests 8 failed | 5 passed (13) », puis verts ;
+    - `tests/unit-web/bao21-visa-pour-vous-ecran.test.ts` avant le chargeur et les textes : « Tests 4 failed (4) », puis verts ;
+    - `tests/unit-web/bao21-visa-encart.test.ts` avant l'encart : « Cannot find module '…/features/docreviews' ; Test Files 1 failed
+      (1) ; Tests no tests », puis « Tests 13 passed (13) » ;
+    - **dit tel quel** : les essais d'intégration (`bao21-visa-circuit`, `bao21-visa-deux-postes`) ont été écrits **après** le
+      service et ont passé au premier lancement ; ils sont éprouvés par les mutations ci-dessous et par une sonde des refus réels ;
+    - `tests/integration/bao21-visa-fichier-projet.test.ts` : premier lancement rouge sur le **produit** (« Ce fichier du projet
+      contient des données qui ne sont pas valides ou pas sûres… », `details.reason = 'hostile'`) : c'est le défaut D6 ; l'essai fige
+      ce constat (« Tests 1 passed | 1 todo (2) ») ;
+    - `tests/e2e/bao21-visa.spec.ts` : premier lancement « 1 failed » sur une étape **de l'essai** (il attendait une seconde fois le
+      choix « Décider plus tard » déjà fait par ce compte) ; ligne retirée, puis « 1 passed ». Aucune tolérance, aucune retentative.
+  - **Mutations (17 tuées sur 17, fichier rétabli par `git checkout` après chacune, « fichiers src modifiés après rétablissement :
+    '' »)** — sortie de chaque lancement :
+
+    | N° | Mutation | Sortie | Premier essai rouge |
+    |---|---|---|---|
+    | V1 | garde du relecteur retirée à l'origine | Tests 4 failed \| 14 passed (18) | seul le compte nommé pose son visa |
+    | V2 | garde retirée au rejeu reçu seulement | Tests 1 failed \| 2 passed (3) | la garde par identifiant et le circuit clos sont rejoués |
+    | V3 | relecteur comparé par le nom | Tests 2 failed \| 16 passed (18) | le nom n'est qu'un libellé |
+    | V4 | motif non exigé pour « Défavorable » | Tests 3 failed \| 44 passed (47) | motif obligatoire pour une réserve et pour un refus |
+    | V5 | `entityId` = le circuit | Tests 4 failed \| 14 passed (18) | une ligne d'historique par geste, rattachée au document |
+    | V6 | visas reportés sur la nouvelle version | Tests 1 failed \| 17 passed (18) | une nouvelle version ne reprend pas les visas |
+    | V7 | transition du statut au dernier visa | Tests 2 failed \| 16 passed (18) | l'état, la révision et les champs du document sont inchangés |
+    | V8 | visa reçu accepté pour un relecteur qui a un compte | Tests 5 failed \| 45 passed (50) | jamais inscriptible par un autre |
+    | V9 | visa reçu inscrit par un autre que l'ouvreur | Tests 5 failed \| 45 passed (50) | seulement par la personne qui a ouvert le circuit |
+    | V10 | identifiant d'un autre élément dans les données | Tests 3 failed \| 15 passed (18) | rattachée au document, sans autre élément |
+    | V11 | avertissement tiré des droits d'un autre | Tests 1 failed \| 17 passed (18) | aucun avertissement tiré des droits d'un autre |
+    | V16 | `document_review` absent des genres lus par « Pour vous » | Tests 1 failed \| 3 passed (4) | `history.list` lit `item`, `comment` et `document_review` |
+    | V17 | homonyme d'un compte actif accepté | Tests 3 failed \| 47 passed (50) | homonyme … refusé (choisir le compte) |
+    | V18 | changement accepté sans cause | Tests 3 failed \| 47 passed (50) | cause du changement et source d'un visa reçu : obligatoires |
+    | V19 | changement accepté sur un circuit clos ou retiré | Tests 5 failed \| 45 passed (50) | circuit clos ou retiré : refusé |
+    | V20 | ancien visa absent de l'événement de changement | Tests 3 failed \| 18 passed (21) | ancien visa, nouveau visa, cause, auteur et date |
+    | V21 | changement par un autre compte que le relecteur | Tests 6 failed \| 44 passed (50) | par le relecteur lui-même seulement |
+
+    **Dit tel quel pour V11** : ma première mutation n'était pas valable (elle ne se déclenchait pas pour le compte de l'essai :
+    « Tests 18 passed (18) » ; une seconde écriture ne compilait pas : « Tests no tests »). Réécrite pour avertir quand un relecteur
+    n'a aucun rôle sur le projet, elle est tuée (ligne du tableau). V12 à V15 : retirées avec la Q6 par la fiche.
+  - **Commandes exécutées, décomptes recopiés** :
+    - `npx vitest run tests/unit/bao21- tests/unit-web/bao21- tests/integration/bao21-` : « Test Files 15 passed (15) ; Tests 161
+      passed | 1 todo (162) » (dont étape 3 : `bao21-visa-regles` 29, `bao21-visa-pour-vous` 13, `bao21-visa-pour-vous-ecran` 4,
+      `bao21-visa-encart` 13, `bao21-visa-circuit` 18, `bao21-visa-deux-postes` 3 — deux postes et un point réels, opérations
+      forgées, rejeu reçu —, `bao21-visa-fichier-projet` 1 et 1 à faire) ;
+    - `npx vitest run tests/unit tests/unit-web` (suite entière, seule) : « Test Files 1070 passed | 2 skipped (1072) ; Tests 13680 passed | 49 skipped (13729) », aucun rouge ;
+    - voisins d'intégration, un seul lancement (`tl2-historique-api`, `w4-1-journal-genres`, `aud-8-journal-actions`,
+      `recovery-fields-inventory`, `f3b-garde-inventaire`, `presets-sans-assistant`, `tests/integration/access.test.ts`,
+      `access-replay-scope`, `acces-fuites-balayage-complet`, `acces-fuites-historique`, `coord-d268-historique-module`,
+      `sync-portees*`, `f1a-*`, `bao21-*`, `sav-anon-inventaire`, `backup-anonymisation`, `d2b-commentaires*`,
+      `documents-replication-deux-postes`) : « Test Files 1 failed | 34 passed (35) ; Tests 1 failed | 359 passed | 1 skipped | 1 todo (362) » ; le seul rouge est `sav-anon-inventaire` (attendu, voir plus bas) ;
+    - `npm run typecheck` : exit 0, 0 erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+    - `node scripts/build.mjs` : « Build terminé » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `bao21-visa`,
+      `bao21-mentions`, `a4-rappels`, `rappels`, `tl1b-rappels-cartes`, `documents`, `documents-exemple` : « 27 passed (3.3m) » ;
+      après le résumé lisible de l'historique et une nouvelle construction, `bao21-visa` et `bao21-mentions` : « 2 passed (14.8s) »
+      (l'e2e vérifie alors la ligne « Visa changé (version 1) : Favorable avec réserves → Favorable — cause : … » dans l'historique de
+      la fiche, et qu'aucune clé `docReview.` n'y paraît). Onglets ouverts par `ongletProjet` seulement. Capture de l'encart regardée
+      (lisible dans la colonne de la fiche) ;
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-21` : « Verdict : aucun chevauchement trouvé ».
+    - **Écart à la règle « un seul vitest à la fois », dit tel quel** : un lancement d'essais ciblés a croisé, par erreur, un lot
+      lancé en arrière-plan (pendant une correction). Ce lot a été **écarté** et relancé seul ; les décomptes ci-dessus sont ceux des
+      lancements seuls.
+  - **Rouges connus à la fin** : `tests/integration/sav-anon-inventaire.test.ts` (« Table nouvelle « doc_review_circuits » … ») :
+    attendu, classement par la coordination à l'intégration (D1(c), D8, CH-242). Un rouge trouvé puis corrigé pendant la session :
+    `tests/unit-web/history-libelles.test.ts` lisait `action: 'opened'` (un mot des faits de mon résumé, dans le service) comme une
+    action d'historique sans libellé ; les faits du résumé portent maintenant `kind` (« Tests 53 passed (53) » sur les trois fichiers
+    touchés).
+  - **Limites** : relecteur sans l'écriture des documents (« Valideur », « Observateur ») : il lit la demande, il ne vise pas ;
+    lecteur d'un seul document : il ne peut pas ouvrir la fiche (`ProjectPage`) ; un droit « sous condition » : encart abstenu
+    (P11) ; fichier du projet : D6 ; dossier de récupération : D9 ; export anonymisé : non fait ici (coordination, CH-242) ; l'encart
+    ne se relit pas seul quand un autre poste pose un visa pendant que la fiche est ouverte sans avis reçu (il se relit sur un avis
+    `document_review`, `document` ou de droits) ; l'historique de la fiche se relit à sa réouverture (comportement existant de
+    `ItemEditor`, hors zone) ; nom de l'ouvreur lu dans les comptes, sinon dans l'historique des visas (`null` s'il n'y est pas) ;
+    aucune relance ni notification de bureau ; poste seul : le logiciel ne peut pas prouver qui a donné le visa (dit à l'écran et
+    au guide) ; lecteur d'écran réel et Windows non essayés.
+  - **Décisions encore ouvertes** : Q8 et Q9 (nouvelles) ; Q4 inchangée ; Q6 renvoyée à « Équipe et droits » par la coordination ;
+    demandes D6 (bloquante), D7, D8, D9, D10 ; D1, D4, D5 d'avant, inchangées. Aucune pull request ; aucun `.github/` ; aucune
+    exécution GitHub.
 
 ## Étape 3, lancement (moment A, ORCH)
 
