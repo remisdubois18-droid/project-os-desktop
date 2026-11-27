@@ -1,9 +1,10 @@
 /** Textes et aides pures de l'onglet « Analyses » (BAO-22). */
+import type { OpportunityData } from '../../../core/analyses/opportunity';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { ANALYSIS_KIND_LABELS, DELIVERED_KINDS, MATRIX_SCORE_BOUNDS, SWOT_BOXES, type AnalysisKind, type DecisionMatrixData, type IshikawaData, type ParetoData, type SwotData } from '../../../core/analyses/model';
 
 export const ANALYSES_INTRO =
-  'Les analyses rangent des réflexions du projet (SWOT, Pareto, Ishikawa, matrice de décision…). Ce sont des instantanés : rien n’y est recalculé seul, rien n’y est décidé.';
+  'Les analyses rangent des réflexions du projet (SWOT, Pareto, Ishikawa, matrice de décision, dossier d’opportunité…). Ce sont des instantanés : rien n’y est recalculé seul, rien n’y est décidé.';
 export const ANALYSES_NO_READ = 'Vous ne pouvez pas lire les analyses de ce projet.';
 export const ANALYSES_READ_ONLY = 'Vous pouvez lire les analyses de ce projet ; les modifier demande le droit de modifier le projet, et un projet modifiable.';
 export const ANALYSES_EMPTY = 'Aucune analyse dans ce projet.';
@@ -97,4 +98,37 @@ export function cleanMatrix(data: DecisionMatrixData): DecisionMatrixData {
     .map((o) => ({ id: o.id, label: o.label.trim(), scores: Object.fromEntries(Object.entries(o.scores).filter(([k]) => known.has(k))) }))
     .filter((o) => o.label !== '' || Object.keys(o.scores).length > 0);
   return { criteria, options };
+}
+
+/* ------------------------------------------------------------------ Étape 3 : dossier d'opportunité ---------- */
+
+export const OPPORTUNITY_TYPED_NOTE =
+  'Les montants sont tapés ici (investissement, gains et coûts de chaque année, devise) : rien n’est repris du budget, et rien n’est converti d’une devise à l’autre.';
+export const OPPORTUNITY_NOT_A_NEED = 'Le dossier ne décrit pas le besoin détaillé : celui-ci reste dans la Note de cadrage.';
+export const OPPORTUNITY_RATE_NOTE = 'Taux d’actualisation facultatif, de 0 à 100 % : laissé vide, aucune valeur actuelle nette n’est calculée.';
+export const OPPORTUNITY_NO_MATRIX = 'Aucune matrice citée';
+export const OPPORTUNITY_EXPORT_DIRTY = 'Enregistrez d’abord vos modifications : le PDF reprend la version enregistrée.';
+export const OPPORTUNITY_EXPORT_TITLE = 'Exporter le dossier d’opportunité en PDF';
+export const OPPORTUNITY_EXPORT_EXISTS = 'Un fichier porte déjà ce nom : choisissez-en un autre, ou confirmez le remplacement dans la fenêtre d’enregistrement.';
+export const opportunityExportDone = (path: string) => `PDF enregistré : ${path}`;
+
+/** Montant saisi : vide → 0 ; virgule acceptée ; illisible → `null` (la saisie précédente est gardée). */
+export function parseAmountInput(raw: string): number | null {
+  const t = raw.trim().replace(/\s/g, '').replace(',', '.');
+  if (t === '') return 0;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Taux saisi : vide → `null` (aucun taux) ; virgule acceptée ; illisible → `undefined` (la saisie précédente est gardée). */
+export function parseRateInput(raw: string): number | null | undefined {
+  const t = raw.trim().replace(',', '.');
+  if (t === '') return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/** Dossier prêt à l'envoi : textes et devise rognés (le noyau rogne aussi). */
+export function cleanOpportunity(data: OpportunityData): OpportunityData {
+  return { ...data, context: data.context.trim(), options: data.options.trim(), risks: data.risks.trim(), recommendation: data.recommendation.trim(), currency: data.currency.trim() };
 }
