@@ -8,7 +8,7 @@
 - **UC** : UC-18 (budget et achats ; « une organisation peut étendre son modèle » ; aucun seuil imposé, R-06, R-12),
   UC-15 (encart du tableau de bord et échéances dans les rappels, en lecture), UC-08 (lectures filtrées selon les droits,
   sur le modèle de `finance.budget`)
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1 à 3 (contrat et calcul pur, module en lecture, écran) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; étape 5 (préavis dans le centre « Rappels ») et demande reçue BAO-16-R3 faites sur la branche le 2026-11-20 (relance D-264/D-265), à relire et à intégrer ; reste : étape 4 (raccord au budget, après BAO-8)
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1 à 3 (contrat et calcul pur, module en lecture, écran) intégrées par l'orchestrateur dans l'assemblage D-260 (2026-11-20), relues ; étape 5 (préavis dans le centre « Rappels ») et demande reçue BAO-16-R3 faites sur la branche le 2026-11-20 (relance D-264/D-265), à relire et à intégrer ; étape 4 (date de paiement, pièces datées au raccord, D-274) faite sur la branche le 2026-11-27, à relire et à intégrer ; branchement au budget : BAO-8, 4c-3
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen** (confirmé par la coordination, relecture du moment A, les
   corrections des droits et de l'IA étant écrites ci-dessous). Raison : calculs purs, un module en lecture seule, un écran ;
   aucune table nouvelle. Points sensibles cadrés : filtre des objets illisibles (fournisseurs compris, explications sans
@@ -675,6 +675,74 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
 - **Après votre étape 4** : BAO-8, sous-étape 4c-3 (CH-179), lira `procurementBudgetFeed` et `toBudgetExtra` sans les modifier. *(Orchestrateur, moment A, D-274.)*
 - **CH-254** : les attentes rougies de `tests/unit/bao8-mots-outil.test.ts` et de `tests/integration/bao-16-tableau-de-bord.test.ts` sont
   alignées par la coordination à votre moment C, jamais par vous. *(Orchestrateur, moment A, D-274.)*
+
+### 2026-11-27 — étape 4 faite sur la branche (date de paiement et pièces datées au raccord ; à relire et à intégrer)
+
+- **Départ et machine (vérifié)** : branche `claude/bao-10-marches-achats` à la tête `8fc894b` de `claude/orch-sauvegarde` (C1
+  `75ca44c` contenu). `node_modules`, Electron (`node_modules/electron/dist`), `build/one`, `build/access` et Bubblewrap
+  (`/usr/bin/bwrap`) présents. Clone superficiel : `git fetch --deepen=2000 origin claude/orch-sauvegarde`, puis `990da057` lisible
+  (`git cat-file -t` → `commit`). `check-overlaps --statique --chantier BAO-10` au début et à la fin : « aucun chevauchement trouvé ».
+- **UC** : UC-18 (date de paiement, raccord daté), UC-08 (lecture filtrée inchangée : aucun droit, aucun rôle, aucun filtre changé).
+- **Fait, point par point (section « Étape 4, lancement »)** :
+  1. `paymentDateField` au schéma strict des pièces (`config.ts`) ; sur une commande ou un devis : « Date de paiement : seule une
+     facture est payée. » au chemin `modules.procurement.pieces.N.paymentDateField` ; sur une facture, contrôlé comme `dateField`
+     (champ `date`, rôle « Date de paiement »).
+  2. `ProcurementPieceRow.paidDate` toujours rempli (`compute.ts`) : facture d'un type qui désigne le champ, valeur `isIsoDate`,
+     sinon `null` ; `null` pour une commande ou un devis. Montants et alertes du marché inchangés. Onglet : colonne « Remarque » du
+     tableau des pièces d'un marché, « Payée le JJ/MM/AAAA » ou « Non payée » ; rien pour un type qui ne désigne pas le champ (jointe
+     par « · » à « Sans commande liée » s'il y a lieu). Aide pure `payableInvoiceTypes(def)` et `paymentMention(row, types)` dans
+     `src/core/procurement/screen.ts` (fichier attribué `src/core/procurement/**`, non cité dans la liste de l'étape 4 : **proposition**,
+     pour garder l'écran sans règle) ; `ContractCard` exporté pour l'essai unit-web (rendu statique).
+  3. `procurementBudgetFeed` : chaque source porte `date` (`dateField`) et `paidDate` (facture seulement) ; `paid` = factures liées
+     non annulées qui ont une date de paiement ; `paidUnknownCount` = factures liées non annulées d'un type sans `paymentDateField`.
+     Mots : « dont payé : 2 000 € » ; « dont payé : non connu » (toutes inconnues) ; « dont payé : 2 000 € ; 1 facture d’un type sans
+     date de paiement » (mêlées). `committed`, `actual` et l'ordre des sources inchangés. **Cas rare non écrit, proposition** : une
+     ligne liée à des commandes seulement (aucune facture) dit « dont payé : 0 € » (les deux règles s'appliquent à 0 ; j'ai suivi la
+     première, rien n'est dit payé ; essai « ligne sans facture »).
+  4. `toBudgetExtra` : par ligne `committed`, `actual`, `paid`, `paidUnknownCount`, `explanation` ; par source `itemId`, `kind`,
+     `amount`, `date`, `paidDate` (la référence `ref` n'est pas transmise). Aucun import de `src/core/finance/budget*.ts` dans le code
+     (seul l'essai importe `realByYear` pour la chaîne).
+  5. Exemple : champ « Date de paiement » (`date_paiement`, `date`, après « Date ») sur le seul type « Facture » ; bloc :
+     `paymentDateField: 'date_paiement'` sur la facture. Méthode qui a déjà appliqué l'exemple : inchangée (essai `toEqual`). Studio :
+     `PaymentDateChoices` dans `ProcurementStudioInsert.tsx`, une liste « Date de paiement : <type> » (champs `date`, `fieldsOfType`) par
+     type de facture du bloc ; rien dans `module-blocks.ts` ni `ModulesEditor.tsx`.
+  6. Date à venir comptée telle quelle ; guide : « Écrivez la date de paiement une fois la facture payée. »
+  7. Réponse 5 de D-274 : rien dans l'onglet Budget ; aucun total du budget, aucune valeur saisie touchés.
+- **Fichiers modifiés** : `src/core/procurement/{config,compute,budget-feed,recommended,screen}.ts`,
+  `src/renderer/features/procurement/{ProcurementTab,ProcurementStudioInsert}.tsx`, `tests/unit/bao10-{config,exemple,raccord-budget}.test.ts`,
+  `tests/integration/bao10-module.test.ts`, `tests/unit-web/bao10-paiement.test.ts` (nouveau), `tests/e2e/bao10-marches.spec.ts`,
+  `docs/guide/06-risques-budget.md` (ajouts dans « ## Marchés et achats » seulement : paragraphe « Date de paiement des factures »,
+  phrases ajoutées au paragraphe « Raccord au budget (à venir) », une limite « mêmes versions sur tous les postes »), cette fiche.
+  Ni contrat (`procurement.ts`, `finance.ts`), ni fichier de BAO-8, ni `access/service.ts`, ni `.github/`.
+- **Rouge d'abord** : `npx vitest run tests/unit/bao10-config.test.ts tests/unit/bao10-exemple.test.ts tests/unit/bao10-raccord-budget.test.ts
+  tests/unit-web/bao10-paiement.test.ts tests/integration/bao10-module.test.ts` avant le code → `Test Files 5 failed (5)`, `Tests 19 failed |
+  20 passed (39)` (sortie gardée dans le scratchpad de la session). Puis, après le code (et l'essai « ligne sans facture » ajouté) :
+  `Test Files 5 passed (5)`, `Tests 40 passed (40)`.
+- **Mutations (toutes tuées ; essais visés entre parenthèses)** : (m1) facture sans date dans `paid` → `Tests 9 failed | 4 passed (13)`
+  (raccord) ; (m2) `paymentDateField` admis sur une commande → `1 failed | 12 passed (13)` (config) ; (m3) `paidDate` lue dans `dateField`
+  dans `compute.ts` → `2 failed | 5 passed (7)` (module et unit-web), et dans `budget-feed.ts` → `4 failed | 9 passed (13)` ; (m4) « dont
+  payé : 0 € » au lieu de « non connu » → `1 failed | 12 passed (13)` ; (m5) facture annulée gardée (sources, facturé, payé) → `1 failed |
+  12 passed (13)` ; (m6) `toBudgetExtra` sans `paidDate` → `3 failed | 10 passed (13)` ; (m7) `paidUnknownCount` compté sur toute facture
+  → `8 failed | 5 passed (13)`. Chaque fichier restauré après sa mutation (essais verts ensuite).
+- **Commandes (résultats recopiés)** : `npm run typecheck` sans erreur ; `npm run lint:boundaries` → « Frontières d’architecture :
+  conformes. » ; `npx vitest run tests/unit/bao10- tests/integration/bao10- tests/unit-web/bao10-` → `Test Files 11 passed (11)`,
+  `Tests 72 passed (72)` ; `npx vitest run tests/unit/cal-mots-depart.test.ts tests/unit/bao26-nivellement.test.ts
+  tests/unit-web/ui-sombre-clair-identique.test.ts tests/unit/onglets-projet-garde.test.ts` → `Tests 119 passed (119)` ;
+  `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao10-marches.spec.ts tests/e2e/finance.spec.ts`
+  → `4 passed` ; `… tests/e2e/bao-16-tableau-de-bord.spec.ts` → `2 passed`.
+- **Inventaires rejoués (essais d'autres chantiers qui lisent l'exemple ou le raccord)** : `npx vitest run tests/unit/bao-16-meteo-marches.test.ts
+  tests/unit/raid-rappels.test.ts tests/unit/bao8-mots-outil.test.ts tests/unit/bao-16-disposition.test.ts tests/unit/dashboard.test.ts
+  tests/integration/bao-16-tableau-de-bord.test.ts tests/unit-web/bao-16-disposition.test.ts` → `Test Files 1 failed | 6 passed (7)`,
+  `Tests 1 failed | 157 passed (158)`. **Rougi pour une raison voulue (CH-254), non modifié** :
+  `tests/unit/bao8-mots-outil.test.ts` l. 163, « partie 11 — raccord des pièces » : attendu `/facturé selon les pièces : 1\s500 € \(2 factures
+  non annulées liées\), dont payé : non connu/`, reçu « … facturé selon les pièces : 1 500 € (2 factures non annulées liées), dont payé : 0 € ;
+  champ lu : « Montant ». … » (l'exemple désigne désormais la date de paiement ; aucune facture de l'essai n'en a une). L'attente l. 164
+  (`not.toMatch(/… payé : \d/)`) rougira aussi après alignement de la l. 163 si elle reste. `tests/integration/bao-16-tableau-de-bord.test.ts`
+  passe (champ nouveau sans effet sur ses attentes).
+- **Limites** : en équipe, un poste d'une version antérieure lit un bloc qui porte `paymentDateField` comme « configuration invalide »
+  (schéma strict) : mêmes versions sur tous les postes (dit au guide). Les champs du contrat restent facultatifs jusqu'au moment C (je les
+  remplis toujours). Aucun branchement dans le budget (BAO-8, 4c-3). L'e2e prolongé n'a pas été joué rouge avant le code (le rouge est
+  porté par les essais unitaires, d'intégration et unit-web). (m5) mute l'exclusion entière de la facture annulée, pas le seul `paid`.
 
 ## Bilan de session (2026-11-19)
 
