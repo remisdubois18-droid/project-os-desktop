@@ -66,7 +66,7 @@ import { INDIVIDUAL_STATION, grantNodeFor, grantOnStation, stationProblem, type 
 import { withinCeiling } from './ceiling';
 import type { AccessScope } from '../../../core/contracts/api/access';
 import { avoidReservedName } from '../../../core/domain/archive-paths';
-import { plural, slugify } from '../../../core/domain/text';
+import { plural, slugify, stripInvisibleChars } from '../../../core/domain/text';
 import {
   EXTENSION_FILE_SUFFIX,
   EXTENSION_FORMAT,
@@ -83,7 +83,6 @@ import {
   panelDescriptionSchema,
   panelElementCount,
   panelLinkedItems,
-  panelTextProblem,
   panelValuesProblem,
   type PanelDescription,
   EXTENSION_CODE_MAX_BYTES,
@@ -2386,11 +2385,12 @@ export class ExtensionService {
   }
 }
 
-/** Texte de fin sans caractère de contrôle ni marque bidirectionnelle (RX-6) : chacun remplacé par « ? ». */
+/**
+ * Texte de fin sans caractère invisible (RX-6) : saut de ligne remplacé par une espace, puis chaque caractère de la liste
+ * unique (`stripInvisibleChars`, CH-12), jugé dans le texte entier, par « ? » (un emoji composé est gardé) ; lot G, CH-246.
+ */
 function safeRunMessage(text: string): string {
-  let out = '';
-  for (const ch of text) out += ch === '\n' ? ' ' : panelTextProblem(ch, 1) === null ? ch : '?';
-  return out;
+  return stripInvisibleChars(text.replace(/\n/g, ' '), { replacement: '?' });
 }
 
 /**
