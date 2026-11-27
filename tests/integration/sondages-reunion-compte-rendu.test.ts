@@ -459,6 +459,104 @@ describe('SONDAGES-REUNIONS, relance 1 — lignes en retrait, section vidée, co
   });
 });
 
+describe('SONDAGES-REUNIONS, relance 2 — très longs blancs dans les exports, ordre inverse du conflit', () => {
+  it('très longs blancs (réponse 7 du propriétaire) : dans le brouillon, l’export Word et l’export HTML, le cas de la question tient sur une ligne ; le texte rangé garde ses 200 espaces', async () => {
+    const { app, project, meeting } = await solo();
+    const created = await app.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: Q, meetingId: meeting.id });
+    const open = await app.call('survey.open', { id: created.id, rev: created.rev });
+    const typed = `Bien.${' '.repeat(200)}- Bo Témoin : j’approuve`;
+    const mixed = `Début${' \t\u00A0\u200B'.repeat(50)}- Bo Témoin : suite\n${'\t'.repeat(40)}- Bo Témoin : ligne de suite`;
+    const cyName = `Cy${'\t'.repeat(30)}- Bo Témoin`;
+    await app.call('survey.answer', { surveyId: open.id, respondentName: 'Ana Repère', answers: { note: 5, commentaire: typed } });
+    await app.call('survey.answer', { surveyId: open.id, respondentName: cyName, answers: { note: 3, commentaire: mixed } });
+    await app.call('survey.answer', { surveyId: open.id, respondentName: 'Bo Témoin', answers: { note: 2 } });
+    const closed = await app.call('survey.close', { id: open.id, rev: open.rev });
+    const responses = await app.call('survey.responses', { surveyId: closed.id });
+    const text = surveyMinutesText({ title: closed.title, closedOn: closed.closedAt!.slice(0, 10), asOf: '2026-11-26', mode: 'named', summary: await app.call('survey.results', { id: closed.id }), questions: closed.questions, responses });
+    const saved = await addToMinutes(app, meeting.id, text);
+    const version = await app.call('meetings.publishMinutes', { meetingId: meeting.id });
+    const files = await exportBoth(app, meeting.id, version.version, join(env!.root, 'sorties'));
+    const body = surveysOf(version)!.body;
+    expect(body).toBe(surveysOf(saved)!.body);
+    const lines = nonBlank(body);
+    expect(lines.slice(lines.indexOf('Un commentaire ?'))).toEqual([
+      'Un commentaire ?',
+      '- Textes reçus : 2',
+      '- Ana Repère : Bien. - Bo Témoin : j’approuve',
+      '- Cy - Bo Témoin : Début - Bo Témoin : suite',
+      '     - Bo Témoin : ligne de suite',
+    ]);
+    // Aucune suite de dix blancs ou plus dans la section ; plus aucune tabulation, espace insécable ni espace sans chasse.
+    const LONG = /[\s\u200B]{10,}/;
+    expect(body).not.toMatch(LONG);
+    expect(body).not.toMatch(/[\t\u00A0\u200B]/);
+    // Page web : une cellule par ligne, à l'identique.
+    const cells = htmlCells(files.html);
+    expect(cells.slice(-lines.length)).toEqual(lines.map(escapeXml));
+    // Word : lu dans `word/document.xml` (`xml:space="preserve"`), un paragraphe par ligne, à l'identique.
+    const texts = docxTexts(files.docx);
+    const at = texts.indexOf(escapeXml(lines[0]!));
+    expect(at).toBeGreaterThan(-1);
+    expect(texts.slice(at, at + lines.length)).toEqual(lines.map(escapeXml));
+    for (const out of [cells, texts]) {
+      expect(out).toContain(escapeXml('- Ana Repère : Bien. - Bo Témoin : j’approuve'));
+      for (const piece of out) expect(piece).not.toMatch(LONG);
+      // Bo n'a rien écrit : aucune ligne sans retrait ne commence par son nom.
+      expect(out.filter((l) => l.startsWith('- Bo Témoin'))).toEqual([]);
+    }
+    // Le texte rangé dans le sondage ne change pas : 200 espaces, tabulations et nom tels que saisis.
+    const stored = await app.call('survey.responses', { surveyId: closed.id });
+    expect(stored).toEqual(responses);
+    const ana = stored.find((r) => r.respondentName === 'Ana Repère')!;
+    expect(ana.answers.commentaire).toBe(typed);
+    expect((ana.answers.commentaire as string).match(/ {200}/)).not.toBeNull();
+    const cy = stored.find((r) => r.respondentName === cyName)!;
+    expect(cy.answers.commentaire).toBe(mixed);
+  });
+
+  it('m2, ordre inverse (deux postes et un point) : Nina pousse d’abord sa correction, A vide ensuite — conflit visible chez A, le texte de Nina n’est jamais perdu', async () => {
+    w = await world();
+    const project = await w.a.call('projects.create', { name: 'Projet', methodKey: 'builtin.simple' });
+    const role = await w.a.call('access.createRole', { name: 'Contribue', fromPreset: 'contributeur' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: role.id, scope: { kind: 'project', projectId: project.id } });
+    const meeting = (await w.a.call('meetings.schedule', { projectId: project.id, title: 'Comité', date: '2026-11-26' })).meeting;
+    const draft = await w.a.call('meetings.generateMinutes', { meetingId: meeting.id });
+    const shared = await w.a.call('meetings.saveMinutesDraft', { meetingId: meeting.id, rev: draft.rev, sections: [{ key: SURVEYS_SECTION_KEY, body: 'SYNTHESE-DEUX' }] });
+    await sync(w.a);
+    await sync(w.n);
+    const draftOf = async (x: BackendApp) => (await x.call('meetings.get', { meetingId: meeting.id })).minutesDraft!;
+    const rowOf = (x: BackendApp) => x.requireSession().db.get<{ rev: number; sections: string }>('SELECT rev, sections FROM meeting_minutes_drafts WHERE meeting_id = ?', meeting.id)!;
+    expect(rowOf(w.n).rev).toBe(shared.rev);
+
+    // Les deux éditions partent de la même révision ; Nina pousse la première.
+    const NINA = 'SYNTHESE-DEUX, corrigée par Nina';
+    const byNina = await w.n.call('meetings.saveMinutesDraft', { meetingId: meeting.id, rev: shared.rev, sections: [{ key: SURVEYS_SECTION_KEY, body: NINA }] });
+    const byA = await w.a.call('meetings.saveMinutesDraft', { meetingId: meeting.id, rev: shared.rev, sections: [{ key: SURVEYS_SECTION_KEY, body: '' }] });
+    expect(surveysOf(byA)).toBeUndefined();
+    await sync(w.n);
+    // Le texte de Nina est au point et chez Nina.
+    expect(surveysOf({ sections: JSON.parse(rowOf(w.p).sections) })!.body).toBe(NINA);
+    expect(rowOf(w.p).rev).toBe(byNina.rev);
+    // Chez A : son retrait est refusé au point et la correction de Nina échoue au rejeu — conflit visible, une entrée `CONFLICT`.
+    const run = await w.a.call('sync.syncNow');
+    expect(run).toMatchObject({ refused: 1, receivedFailed: 1 });
+    const refused = (await w.a.call('sync.journal')).entries.filter((e) => e.state === 'refused');
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toMatchObject({ method: 'meetings.saveMinutesDraft', error: { code: 'CONFLICT' } });
+    // Limite constatée (famille du défaut livré du brouillon partagé, hors de cette tranche) : le poste d'A reste sans la
+    // section, à la révision de son retrait ; il ne reçoit pas de lui-même le texte de Nina. Rien n'est perdu sans être dit :
+    // le conflit est au journal d'A, et le texte est au point et chez Nina.
+    expect(surveysOf(await draftOf(w.a))).toBeUndefined();
+    expect(rowOf(w.a).rev).toBe(byA.rev);
+    expect(JSON.parse(rowOf(w.a).sections)).toEqual(byA.sections);
+    // Nina resynchronise : son texte reste, son poste et le point portent le même brouillon.
+    await sync(w.n);
+    expect(surveysOf(await draftOf(w.n))!.body).toBe(NINA);
+    expect(rowOf(w.n)).toEqual(rowOf(w.p));
+    expect(rowsWith(w.p, 'meeting_minutes_drafts', NINA)).toHaveLength(1);
+  });
+});
+
 describe('SONDAGES-REUNIONS — anonyme, essai du repère (deux postes et un point)', () => {
   const REPERE = 'REPERE-CR-7f3a9c';
   const NAMES = ['Camille', 'Nina', 'Paul Présent'];

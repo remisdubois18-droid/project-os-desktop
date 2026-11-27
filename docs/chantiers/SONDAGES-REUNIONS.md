@@ -466,6 +466,16 @@ Fichiers de la zone `surveys`, repris de SONDAGES pour la tranche (Demande SR-D2
     sont pas touchés ; à la coordination de dire s'ils doivent refuser un saut de ligne.
     **Acceptée (2026-11-26, moment C)** : l'extension tient l'attendu, couverte par essai et sonde. Refuser un saut de ligne dans
     le titre et les libellés au schéma (zone SONDAGES) reste une proposition hors tranche, notée pour SONDAGES. *(Orchestrateur, moment C, D-272.)*
+12. **SR-D13 — ligne du journal des contrats** (session, relance 2 ; **en attente**) : texte à verser au § 8 de
+    `docs/CONTRACTS.md`, écrit au journal de la relance 2. Aucun schéma, aucune méthode, aucun export du noyau changé.
+13. **SR-D14 — cas « très longs blancs » dans le parcours e2e** (session, relance 2 ; **pour information**) : le fichier
+    `tests/e2e/sondages-reunion.spec.ts` n'est pas attribué à la relance 2 ; la règle est prouvée par l'essai d'intégration sur
+    les exports réels (Word et page web), et le parcours e2e existant est rejoué vert, sans cas propre aux longs blancs. À la
+    coordination de dire si un cas e2e doit être ajouté.
+14. **SR-D15 — U+1680 et U+180E déjà comptés par `isBlankText`** (session, relance 2 ; **pour information**) : sur la machine
+    (Node v22.23.5), `isBlankText` est déjà vraie pour ces deux caractères (`\s` et `\p{Cf}`). La consigne (R3.1) les nomme « en
+    plus » : ils sont écrits en toutes lettres dans `countsAsBlank`, ce qui ne change rien aujourd'hui (mutation S14 survivante,
+    équivalente) et garde la règle si `isBlankText` venait à changer. `src/core/domain/text.ts` n'est ni modifié ni recopié.
 
 ## Questions au propriétaire
 
@@ -1230,5 +1240,136 @@ Sortie réelle de chaque passage (essai lancé seul, un vitest à la fois) :
 - **Demandes au coordinateur, en attente** : SR-D10, SR-D11, SR-D12 (section « Demandes au coordinateur »).
 - **À signaler à la coordination** : l'essai `ui-sombre-clair-identique` exige l'historique complet du dépôt ; sur une machine à
   copie partielle il est rouge, quelle que soit la branche.
+- **Questions au propriétaire** : aucune nouvelle.
+- La relance n'est **pas intégrée** : elle est poussée sur `claude/sondages-reunions`.
+
+### 2026-11-27 — relance 2 (très longs blancs, D-272 réponse 7 ; guide et ordre inverse du conflit, D-273) — faite
+
+**UC** : UC-32 en partie. **Aucun UC n'est clos.** Base : tête de `claude/orch-sauvegarde` (`2d750b532`), déjà dans la copie ;
+commits poussés sur `claude/sondages-reunions` en avance rapide : `dd0b53f` (noyau et essais), `104785e` (guide), puis ce journal.
+
+**Machine** [résultat vérifié] : `node_modules` (320 entrées), `node_modules/electron/dist`, `build/one`, `build/access` et
+`/usr/bin/bwrap` présents au départ (`ls`) ; rien n'a été installé ; Node v22.23.5.
+
+**Décision confirmée appliquée** : réponse 7 du propriétaire (2026-11-26, D-272), mot pour mot — « Les réduire à un espace
+(Recommandé) ». **Choix de la coordination appliqués** (recalage, D-273) : seuil de dix (B3.1) ; ce qui compte dans une suite
+(R3.1) ; attendu exact de l'ordre inverse (R3.3) ; lecture de l'export Word (R3.4).
+
+#### Point 1 — très longs blancs réduits à une espace — fait
+
+- **Fichiers** : `src/core/surveys/minutes-text.ts` ; `tests/unit/sondages-compte-rendu.test.ts` ;
+  `tests/integration/sondages-reunion-compte-rendu.test.ts`.
+- **Construit** [résultat vérifié] : dans tout ce qui vient d'une saisie et que le code écrit au compte rendu (texte, nom du
+  répondant, titre du sondage, libellé de question, libellé d'option), une suite d'**au moins dix** caractères blancs ou
+  invisibles sur une même ligne devient **une** espace, **avant** la mise en retrait (`longBlanksReduced`, appelée par
+  `indented`, seule porte d'entrée des saisies). Une suite de 1 à 9 reste telle quelle. Le retrait de quatre espaces écrit par
+  le code n'est pas touché. Aucun mot retiré ni déplacé. La fonction est pure : le texte rangé dans le sondage n'est pas touché.
+- **Ce qui compte dans une suite** (R3.1) : tout caractère, saut de ligne exclu, pour lequel `isBlankText` est vraie, plus
+  U+1680 et U+180E. `isBlankText` est **importée** de `src/core/domain/text.ts` ; ce fichier n'est **ni modifié ni recopié**
+  (`git diff 2d750b532 --stat -- src/core/domain/text.ts` : vide). Les sauts de ligne exclus sont ceux de la relance 1 (`\r`,
+  `\n`, U+000B, U+000C, U+0085, U+2028, U+2029) : une suite se lit ligne par ligne, un saut de ligne n'est jamais avalé.
+- **Cas rares non écrits, choix prudents de la session (propositions, à relire)** :
+  (a) la longueur se compte en caractères entiers (un invisible hors du plan de base, par exemple U+E0020, compte pour un) ;
+  (b) une suite d'au moins dix caractères **tous invisibles** (sans aucune espace) devient elle aussi une espace — lettre de
+  R3.1 (« dix caractères blancs ou invisibles ») ; un emoji composé ou un drapeau de subdivision en porte moins de dix de suite ;
+  (c) en tête ou en fin de ligne, la suite devient une espace (elle n'est pas supprimée) : le texte « tel quel » garde la trace
+  d'un blanc ;
+  (d) les exports ne reprenant pas une ligne blanche (relance 1), rien ne change pour une ligne faite de blancs seuls entre
+  deux sauts de ligne.
+- **Essais unitaires** : pour chacun des 19 blancs (espace, tabulation, U+00A0, U+1680, U+180E, U+2000 à U+200A, U+202F,
+  U+205F, U+3000) et de 13 invisibles (U+00AD, U+034F, U+115F, U+1160, U+200B, U+200C, U+200D, U+2060, U+2800, U+3164, U+FEFF,
+  U+FFA0, U+E0020), dans les deux modes : texte, nom (nominatif), titre, libellé de question et libellé d'option, en suite de 1,
+  2, 9 (gardée) et de 10, 200 (une espace) ; titre sous le seuil d'anonymat ; le cas de la question ; blancs mêlés ; invisible
+  entre deux blancs ; tête et fin de ligne ; à côté de chacun des huit sauts de ligne ; retrait du code intact.
+  Les essais livrés « textes tels quels » (l. 70-80 et l. 228-231) sont verts **sans modification**.
+- **Essai d'intégration** (exports réels, un poste) : réponses « Bien. » + 200 espaces + « - Bo Témoin : j'approuve », un texte
+  aux blancs mêlés (espace, tabulation, U+00A0, U+200B) avec une ligne de suite ouverte par 40 tabulations, un nom avec 30
+  tabulations ; brouillon, version publiée, page web (une cellule par ligne) et Word (`word/document.xml`,
+  `xml:space="preserve"`, un paragraphe par ligne) portent `- Ana Repère : Bien. - Bo Témoin : j’approuve`, aucune suite de dix
+  blancs, aucune ligne sans retrait qui commence par « - Bo Témoin » ; `survey.responses` rend ensuite le texte rangé à
+  l'identique, 200 espaces compris.
+- **Rouge d'abord** (essais unitaires écrits avant le code) : `npx vitest run tests/unit/sondages-compte-rendu.test.ts` →
+  `Test Files 1 failed (1) · Tests 77 failed | 44 passed (121)` (les 77 essais nouveaux ; les 44 livrés verts). **Vert** : même
+  commande → `Test Files 1 passed (1) · Tests 121 passed (121)`. L'essai d'intégration des exports a été écrit après le noyau :
+  il n'a pas de rouge propre, il est rouge sous les mutations S9, S10, S11, S12 et S13 (ci-dessous).
+- **Défaut d'outillage rencontré, de nouveau** : à l'écriture des essais, des séquences d'échappement (U+00A0, U+200B, U+2003,
+  U+200A, U+202F, U+205F, U+3000, U+1680) ont été posées comme caractères réels dans les deux fichiers d'essai ; elles ont été
+  remises en échappements (contrôle par script : plus aucun de ces caractères dans les trois fichiers), puis les essais rejoués
+  verts (`Test Files 2 passed (2) · Tests 136 passed (136)`).
+
+#### Point 2 — guide et essai de l'ordre inverse — fait
+
+- **Fichiers** : `docs/guide/09-reunions-enregistrements.md` (sous-section « Sondage d'une réunion » seulement, **trois ajouts,
+  aucune phrase existante modifiée**) ; `tests/integration/sondages-reunion-compte-rendu.test.ts`.
+- **Guide** : (R3.2) une entrée « très longs blancs » dans « Ce que le texte contient » ; (point 2) une entrée dans « Limites » :
+  « relisez le brouillon avant de publier : après un conflit en équipe, la section « Sondages » peut être revenue depuis
+  l'autre poste, ou manquer sur votre poste alors que l'autre poste la porte encore. Les postes ne se remettent pas d'accord
+  seuls sur cette section : le message de conflit du journal de synchronisation le signale ». La seconde moitié va au-delà de
+  l'exemple de la fiche : elle dit ce que l'essai ci-dessous constate (proposition de rédaction, à relire).
+- **Essai de l'ordre inverse** (deux postes et un point réels, montage `world()` existant) [résultat vérifié] : A et Nina
+  éditent depuis la même révision ; Nina pousse d'abord sa correction, A vide ensuite. Constaté, conforme à R3.3 : le texte de
+  Nina est **au point et chez Nina** ; chez A, `sync.syncNow` rend `refused: 1, receivedFailed: 1`, le journal porte **une**
+  entrée refusée, `meetings.saveMinutesDraft` en `CONFLICT` ; le poste d'A **reste sans la section, à la révision de son
+  retrait** (limite constatée, dite dans l'essai et au guide) ; après une nouvelle synchronisation, Nina et le point portent le
+  même brouillon. **Aucune perte muette** : la session ne s'arrête pas sur ce point. L'hypothèse du journal de la relance 1
+  (« ordre inverse… non vérifiée par une commande ») est désormais un résultat vérifié.
+- Cet essai décrit un comportement livré : il n'a pas de rouge propre (vert au premier passage, `Tests 15 passed (15)` pour le
+  fichier).
+
+#### Point 3 — m1 et m4 : rien à faire, rien fait
+
+#### Mutations (S9 à S13) — toutes tuées ; S14 équivalente
+
+Un seul vitest à la fois, commande de chaque passage : `npx vitest run tests/unit/sondages-compte-rendu.test.ts
+tests/integration/sondages-reunion-compte-rendu.test.ts` ; fichier muté `src/core/surveys/minutes-text.ts`, remis à l'identique
+après chaque passage (`git status --short` vide). Sortie réelle :
+
+| Mutation | Résultat |
+|---|---|
+| S9 réduction retirée (`indented` sans `longBlanksReduced`) | tuée — `Test Files 2 failed (2) · Tests 78 failed \| 58 passed (136)` |
+| S9b seuil à deux (lecture d'avant le recalage) | tuée — `Tests 77 failed \| 59 passed (136)`, dont les deux essais livrés « tels quels » (l. 70 et l. 228) |
+| S9c seuil à onze | tuée — `Tests 67 failed \| 69 passed (136)` |
+| S10 tabulation non réduite | tuée — `Test Files 2 failed (2) · Tests 5 failed \| 131 passed (136)` (cas « tabulation » des deux modes, blancs mêlés, tête et fin de ligne, exports) |
+| S11 réduction appliquée après le retrait (retrait perdu) | tuée — `Test Files 2 failed (2) · Tests 11 failed \| 125 passed (136)` (« le retrait écrit par le code n'est pas touché », tête de ligne, huit sauts de ligne, exports) |
+| S12 caractère sans chasse non compté | tuée — `Test Files 2 failed (2) · Tests 28 failed \| 108 passed (136)` (« un caractère sans chasse entre deux blancs… », les 13 invisibles des deux modes, exports) |
+| S13 saut de ligne avalé par la réduction (garde `!LINE_BREAK` retirée, U+0085 compté) | tuée — `Test Files 2 failed (2) · Tests 12 failed \| 124 passed (136)` |
+| S13b même mutation sans compter U+0085 | tuée — `Test Files 2 failed (2) · Tests 11 failed \| 125 passed (136)` |
+| S14 U+1680 et U+180E non nommés (`isBlankText` seule) | **survivante, équivalente** — `Test Files 2 passed (2) · Tests 136 passed (136)` : `isBlankText` est déjà vraie pour ces deux caractères (`node -e` : `true true`) ; Demande SR-D15 |
+
+#### Vérifications d'ensemble
+
+- `npm run typecheck` : vert (aucune sortie d'erreur) ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- Essais touchés : `npx vitest run tests/unit/sondages-compte-rendu.test.ts tests/integration/sondages-reunion-compte-rendu.test.ts`
+  → `Test Files 2 passed (2) · Tests 136 passed (136)`.
+- Sondages, réunions et voisins, un seul vitest : `npx vitest run sondages meetings collaboration-l7-preuve text-normalisation`
+  → `Test Files 31 passed (31) · Tests 451 passed (451)` ; il comprend les garanties d'anonymat livrées (`sondages-anonymat`,
+  `sondages-synthese`, `sondages-export`, `sondages-droits`), **fichiers non modifiés**.
+- Gardes du guide et des écrans : `npx vitest run tests/unit-web/c2-procedure.test.ts tests/unit-web/t10-recherche-textes.test.ts
+  tests/unit-web/ux-aide-etats.test.ts tests/unit/onglets-projet-garde.test.ts tests/unit-web/sondages-reunion.test.ts
+  tests/unit-web/sondages-ecrans.test.ts` → `Test Files 6 passed (6) · Tests 75 passed (75)`.
+- Produit assemblé : `node scripts/build.mjs` → « Build terminé : dist/ (78 paquets regroupés, avis dans
+  dist/THIRD_PARTY_NOTICES.txt) » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sondages-reunion.spec.ts
+  --trace off` → `2 passed (18.2s)` (parcours existant, non modifié : ajout de la synthèse, lignes en retrait, section vidée).
+- **Non exécuté** : la suite complète (`npx vitest run`, 33 minutes à la relance 1). Le changement de code tient dans une
+  fonction pure d'un seul fichier, appelée par le seul panneau des réunions ; les essais ci-dessus sont ceux qui la touchent.
+
+#### Texte pour le journal des contrats (Demande SR-D13 ; à verser par la coordination au § 8 de `docs/CONTRACTS.md`)
+
+> | 2026-11-27 | `src/core/surveys/minutes-text.ts` (comportement de `surveyMinutesText` ; aucune forme, aucun export changé) (chantier SONDAGES-REUNIONS, relance 2 ; UC-32 en partie ; D-272 réponse 7, D-273) | **Texte du compte rendu, très longs blancs.** Dans un texte, un nom, un titre ou un libellé écrit au compte rendu, une suite d'au moins dix caractères blancs ou invisibles sur une même ligne (tout caractère, saut de ligne exclu, pour lequel `isBlankText` est vraie, plus U+1680 et U+180E) devient une seule espace, avant la mise en retrait (réponse du propriétaire : « Les réduire à un espace » ; seuil de dix : choix de la coordination) ; une suite plus courte reste telle quelle ; le retrait de quatre espaces n'est pas touché ; aucun mot retiré ; le texte rangé dans le sondage ne change pas. Aucune méthode, aucun schéma, aucun droit changé ; aucun bulletin n'est lu. |
+
+#### Bilan de la relance 2
+
+- **Fait et vérifié** : point 1 (très longs blancs, seuil de dix, `isBlankText` importée) ; point 2 (deux phrases au guide,
+  essai de l'ordre inverse) ; mutations S9 à S13 tuées.
+- **Anonymat livré gardé strictement** : aucune lecture nouvelle ; un sondage anonyme n'entre toujours que par sa synthèse
+  figée ; la réduction ne s'applique qu'à des textes déjà admis au compte rendu ; garanties livrées vertes sans modification.
+- **Non touchés** : `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md`, le registre, `docs/CONTRACTS.md`,
+  `src/core/domain/text.ts`, tout fichier hors de la liste de la relance ; aucune dépendance nouvelle ; aucune variable
+  d'environnement d'essai lue par le produit ; aucune exécution GitHub ; pas de `git stash`.
+- **Propositions de la session, à relire** : choix (a) à (d) du point 1 ; seconde moitié de la phrase du guide (point 2).
+- **Limites** : après un conflit sur la section, les postes ne convergent pas seuls, dans les deux ordres (défaut livré du
+  brouillon partagé, hors tranche ; dit au guide) ; une suite de moins de dix blancs reste telle quelle (seuil choisi par la
+  coordination) ; le cas des longs blancs n'a pas de parcours e2e propre (SR-D14) ; suite complète non exécutée.
+- **Demandes au coordinateur** : SR-D13 (en attente), SR-D14 et SR-D15 (pour information).
 - **Questions au propriétaire** : aucune nouvelle.
 - La relance n'est **pas intégrée** : elle est poussée sur `claude/sondages-reunions`.
