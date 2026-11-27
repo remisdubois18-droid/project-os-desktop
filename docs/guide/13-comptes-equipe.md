@@ -231,6 +231,12 @@ responsable **lit, en lecture seule**, les projets de son équipe :
 - Pas de niveau plus fin que Lecture et Modification, ni d’accès partiel à un projet par ce moyen.
 - Un subordonné ajouté à un projet en simple Lecture en fait un projet de son équipe : son responsable le lit aussi.
 - Aucune notification n’est envoyée à la personne à qui on donne accès.
+- **Historique d’un projet** : seuls le propriétaire du projet et l’administrateur voient qui a reçu ou perdu un accès, qui a été
+  refusé et le motif d’un changement de propriétaire ; chaque compte voit aussi les lignes qui parlent de lui. Un lecteur ne voit
+  donc plus, par l’historique, qui est le propriétaire du projet.
+- Une écriture faite par un connecteur, un import ou un assistant sur un projet qui n’existe pas reçoit le même refus que sur un
+  projet que le compte ne lit pas ; pour les étapes, les jalons, les photographies du planning et la migration d’un projet, ce
+  refus peut encore différer (limite connue).
 - L’échange entre deux postes physiques n’est pas prouvé ; les essais utilisent un point et deux postes en processus sur une
   même machine.
 
