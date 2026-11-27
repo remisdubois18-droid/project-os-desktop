@@ -1981,6 +1981,8 @@ appliquée en attendant la réponse, dans `src/core/finance/budget-years.ts` seu
     « 8 00 », une année à deux chiffres. Autre choix : accepter aussi la devise écrite (« 8 000 € »). *(Session BAO-8, 4c-1.)*
     **Répondue le 2026-11-26 (D-271, réponse 22)** : « Oui, accepter « € » (Recommandé) » — « 2026 : 8 000 € » est lu comme 8 000 € pour 2026, le
     signe est ignoré ; la proposition appliquée est à recaler (le reste de la lecture inchangé). *(Orchestrateur, D-271.)*
+    **Note (relance 1 de 4c-1, point 5, m3)** : ces règles de lecture décident aussi de ce qui part à l'IA par la classe « montants »
+    (CH-178) : une entrée lue y part (« 8 000 € » lu 8000), une liste illisible (« 8.000 », « € 8 000 », …) n'envoie rien. *(Session BAO-8, relance 1 de 4c-1.)*
 25. **Répartition sur une ligne d'une seule année, ou sans date.** Proposition appliquée : sur une ligne d'une seule année, la
     répartition est lue (seule son année est lisible) mais « Non réparti » est sans objet (`null`, comme le dit le contrat) ; une
     répartition sur une ligne **sans date** est illisible (aucune année à vérifier) ; une « Fin de la ligne » sans date de début n'est
@@ -1994,6 +1996,8 @@ appliquée en attendant la réponse, dans `src/core/finance/budget-years.ts` seu
     4 000 € et Non réparti : 6 000 € » — la répartition est lue telle quelle, le reste va en « Non réparti », comme pour une ligne sur
     plusieurs années (le commentaire de `plannedUnallocated` au contrat, « `null` pour une ligne d'une seule année », est à recaler par la
     coordination). *(Orchestrateur, D-271.)*
+    **Note (relance 1 de 4c-1, point 5, m3)** : ces règles décident aussi de ce qui part à l'IA par la classe « montants » (CH-178) :
+    la répartition lisible d'une ligne sans date y part désormais, entrée par entrée ; une répartition illisible n'envoie rien. *(Session BAO-8, relance 1 de 4c-1.)*
 
 ## Journal
 
@@ -3665,6 +3669,126 @@ intégré ni vérifié sur le produit assemblé par la coordination : tout ce qu
   - `IndicatorsPanel.tsx` : le passage de m2 compte quatre lignes de plus (l. 246-267) — demande BAO-8-PF2 (b) ; *(Session BAO-8, réserves de 4b et du portefeuille.)*
   - prettier signale les six fichiers de code et d'essai vérifiés (non imposé par les contrôles demandés) : aucun reformatage fait. *(Session BAO-8, réserves de 4b et du portefeuille.)*
 - **Demandes au coordinateur** : BAO-8-PF2 (plus haut). **Questions au propriétaire** : aucune question nouvelle. *(Session BAO-8, réserves de 4b et du portefeuille.)*
+
+### 2026-11-27 — session BAO-8, relance 1 de 4c-1 (D-271, réponses 22 à 24 ; m1 à m3 ; recalage R1.1 à R1.6) : livrée sur `claude/bao-8-annees`, pas intégrée
+
+Départ : tête `2d750b532` de `claude/orch-sauvegarde` (contrat `finance.ts` recalé par la coordination, **non modifié**). Machine
+vérifiée : `node_modules`, Electron (`node_modules/electron/dist/electron`), `build/one` (`linux-x64`, `win32-x64`), `build/access`
+présents ; Bubblewrap 0.9.0 ; clone superficiel approfondi (`git fetch --deepen=2000 origin claude/orch-sauvegarde`). **UC** : UC-18
+(rien de clos). Aucun rôle ni droit changé, contrôle d'accès non touché, aucune dépendance nouvelle. *(Session BAO-8, relance 1 de 4c-1.)*
+
+- **Fait (point par point)** : *(Session BAO-8, relance 1 de 4c-1.)*
+  - **1 et R1.2 (réponse 22, m1)** : `AMOUNT` de `src/core/finance/budget-years.ts` accepte un seul « € » en fin de montant, avec ou
+    sans espace ordinaire, insécable (U+00A0), fine insécable (U+202F) ou fine (U+2009), quelle que soit la devise du budget ; partie
+    décimale d'**une ou deux** chiffres : « 8.000 » et « 8,000 » deviennent illisibles (choix de la coordination). Illisibles vérifiés :
+    « € 8 000 », « 8 000 €€ », « 2026 : € », « 8 000 EUR », « −8 000 € », « -8 000 € », « 8 000,505 », « 0.125 », « 8 €000 ».
+    **Attente inversée** (réponse 22) : `tests/unit/bao8-annees.test.ts`, liste des illisibles, « 2026 : 8000 € » retiré (désormais lu
+    8 000 €). *(Session BAO-8, relance 1 de 4c-1.)*
+  - **2 et R1.3 (réponse 23)** : ligne sans date (y compris « Fin » sans début, fin non retenue) : répartition lue, toute année de 1900
+    à 2199 admise, année répétée toujours illisible ; reste en « Non réparti » (jamais négatif), `over_planned` au-delà du prévu ; le
+    payé et le commandé non datés restent `year: null` (`realByYear` inchangé ; la distinction « Sans année » / « année non connue »
+    est faite à 4c-2). **Attente inversée** : l'essai « ligne sans année connue : toute répartition est illisible » devient « ligne
+    sans date (réponse 23) : la répartition est lue… ». *(Session BAO-8, relance 1 de 4c-1.)*
+  - **3, R1.1 et R1.4 (réponse 24, m2 a)** : `plannedByYear` : dès qu'une répartition est lisible, `plannedUnallocated` = prévu −
+    répartition (≥ 0) quelle que soit la durée ; une seule année sans répartition ou illisible : `null` ; sans date sans répartition ou
+    illisible : `null`. **Attente inversée** : « ligne d'une seule année : Non réparti sans objet (null) » (« 2026 : 10000 » sur
+    10 000 €) devient `plannedUnallocated: 0`. Essai d'égalité du prévu sur les neuf cas (trois durées × sans, illisible, lisible
+    partielle, lisible dépassée). *(Session BAO-8, relance 1 de 4c-1.)*
+  - **4 et R1.5 (m2 c)** : prévu négatif sans répartition (ou illisible) d'une ligne sur plusieurs années : « Non réparti » borné à 0 ;
+    payé ou commandé saisi négatif sans pièce : rangée de son année (ou `null`) au montant négatif, jamais `datedOverLine` sans pièce
+    datée (avant : la rangée disparaissait et `datedOverLine` passait à vrai) ; avoir (facture négative payée) : signe gardé dans le
+    payé de son année, essai et mutation ; rien au guide avant 4c-3. *(Session BAO-8, relance 1 de 4c-1.)*
+  - **5 et R1.6 (m3)** : notes ajoutées sous les questions 24 et 25 : les règles de lecture décident aussi de ce qui part à l'IA par
+    la classe « montants » (CH-178) ; conséquence vérifiée : `plannedSplitEntries` rend désormais les entrées d'une ligne sans date
+    (même lecteur) ; rien d'autre changé à CH-178. *(Session BAO-8, relance 1 de 4c-1.)*
+- **Fichiers** : `src/core/finance/budget-years.ts`, `tests/unit/bao8-annees.test.ts`, cette fiche. *(Session BAO-8, relance 1 de 4c-1.)*
+- **Commandes et résultats réels** : *(Session BAO-8, relance 1 de 4c-1.)*
+  - rouge d'abord : `npx vitest run tests/unit/bao8-annees.test.ts`, essais écrits avant le code → « Tests 10 failed | 43 passed
+    (53) » (lecture sans date, « € », illisibles, « 8.000 », réponse 24 ×2, réponse 23, prévu négatif, égalité, négatifs saisis) ;
+    après le code : « Tests 53 passed (53) ».
+  - mutations (fichier modifié, essai rejoué, fichier rétabli et comparé à sa copie par `cmp`) : **toutes tuées** — c10 (« € »
+    refusé) 2 échecs ; c10b (signe accepté en tête) 1 ; c11 (« 8.000 » lu 8, décimales libres) 4 ; c12 (répartition d'une ligne sans
+    date dite illisible) 2 ; c13 (reste d'une ligne d'une seule année partiellement répartie à `null`) 4 ; c14 (« Non réparti »
+    négatif pour un prévu négatif) 1 ; avoir (montant de pièce pris en valeur absolue) 1 ; négatif saisi (reste négatif sans pièce
+    effacé) 1.
+  - voisins : `bao8-montants-ia`, `ap-t15-data-classes`, `bao8-annees` : 73 réussis ; `tests/unit-web/bao8-annees-studio.test.ts` :
+    3 réussis ; essais `tests/unit` et `tests/integration` dont le nom contient bao8, finance, example, recommended, classes,
+    context, method (inventaires de la méthode d'exemple compris) : 51 fichiers, 858 réussis, 0 échec.
+  - `npm run typecheck` : 0 ; `npm run lint:boundaries` : « conformes » ; `node scripts/controle/check-overlaps.mjs --statique
+    --chantier BAO-8` : « aucun chevauchement trouvé ».
+- **Limites** : toujours rien de branché sur le budget (4c-2, ci-dessous) ; e2e non lancés (aucun écran changé) ; suite vitest
+  complète non lancée. **Demandes** : aucune. *(Session BAO-8, relance 1 de 4c-1.)*
+
+### 2026-11-27 — session BAO-8, sous-étape 4c-2 (D-271 ; recalage D-273, B1.1, B1.2, R1.7) : branchement à l'écran et à l'export, livré sur `claude/bao-8-annees`, pas intégré
+
+Départ : relance 1 de 4c-1 poussée (`b39ddf3e4`). **UC** : UC-18 (rien de clos : réel daté des pièces en 4c-3). Aucun rôle ni droit
+changé, contrôle d'accès non modifié (`access/service.ts` touché seulement le temps de la mutation c15, rétabli et comparé), contrat
+`finance.ts` non modifié, aucune dépendance nouvelle. *(Session BAO-8, 4c-2.)*
+
+- **Fait** : *(Session BAO-8, 4c-2.)*
+  - `src/core/finance/budget.ts` : chaque ligne reçoit les huit champs 4c (`lineYearsOutlook`) ; les pièces d'`extra` (si un jour
+    elles portent des dates) sont rangées à leurs années ; la ligne ne rend toujours que l'identifiant des pièces (`linked.sources`).
+  - `src/core/finance/budget-outlook.ts` : rangées « Par année » refaites (B1.1) — années croissantes (même hors de la ligne), puis
+    « Non réparti » (`kind: 'unallocated'`), « Année non connue » (`unknown_year`), « Sans année » (sans `kind`) ; les rangées
+    d'année portent `kind: 'year'`. La ligne entière (compte, coût final estimé, restes, écart, commandé et payé non datés) est dans
+    la rangée qui la porte (`budgetLineYearRow` : son année si une seule ; « Année non connue » si plusieurs, ou sans date avec une
+    répartition lisible ; « Sans année » sinon) ; les rangées nées de la seule répartition ne portent que du prévu. Aides
+    partagées écran/export (CH-12) : `plannedSplitSignal` (« Répartition illisible », « Répartition supérieure au prévu de … »),
+    `plannedSplitExcessOf`, `budgetLineYearsText` (« 2026–2027 »). Explication « Ventilation par année » réécrite (plus de « une
+    dépense sur deux ans se saisit en deux lignes » ; règle, nombre de lignes illisibles ou dépassées, phrase « le réel par année
+    des pièces d'achat viendra des dates des commandes et des paiements des factures »).
+  - `src/core/finance/budget-export.ts` : « Par année » prend les nouvelles rangées (années en nombres, « Non réparti » et « Année
+    non connue » en texte) ; tableau des lignes : colonne « Fin de la ligne » (date) seulement si une ligne en porte une ; signal de
+    la répartition dans « Alerte » (joint au dépassement par « ; »).
+  - `src/renderer/features/finance/BudgetTab.tsx` : colonne « Année » écrit « 2026–2027 » pour une ligne sur plusieurs années ;
+    signal de la répartition dans la colonne « Alerte » (`data-finance="repartition"`, style d'avertissement existant).
+    `BudgetOutlook*.tsx` : rien à changer (ils rendent `byYear` tel quel).
+  - Guide 06, « Par année et par nature » : règles des points 1 à 4 (écriture des montants, « € », deux décimales, illisibles,
+    « Non réparti », une seule année, sans date, prévu négatif ; ligne entière dans la rangée qui la porte ; égalité des colonnes)
+    et limite « aucune pièce datée n'arrive encore au budget » ; la phrase des deux lignes retirée. Rien sur les avoirs (R1.5).
+  - Essais nouveaux : `tests/unit/bao8-annees-budget.test.ts` (18), `tests/unit-web/bao8-annees-ecran.test.ts` (4),
+    `tests/integration/bao8-annees-equipe.test.ts` (3, vrai serveur), `tests/e2e/bao8-annees.spec.ts` (1).
+- **B1.2 — essais existants** : liste dressée avant toute modification : **aucun** essai `bao8-prevision*`, `bao8-export*`,
+  `bao8-budget-complet` n'a rougi au branchement ; aucun n'a été modifié. `tests/integration/coord-d268-relance2-budget.test.ts`
+  (zone COORD) a rougi une fois (4 échecs) **à cause de mon premier texte d'explication**, qui citait l'exemple « 2026 : 8 000 € ;
+  2027 : 1 000 € » : sa sonde de fuite cherche « 2027 » ; texte corrigé (« liste « année : montant » »), l'essai COORD repasse vert
+  sans modification, aucune demande. *(Session BAO-8, 4c-2.)*
+- **Commandes et résultats réels** : *(Session BAO-8, 4c-2.)*
+  - rouge d'abord (essais écrits, puis `budget.ts`, `budget-outlook.ts`, `budget-export.ts`, `BudgetTab.tsx` remis à leur version
+    de `b39ddf3e4` le temps du passage, rétablis ensuite) : `bao8-annees-budget` « 14 failed | 4 passed (18) » ;
+    `bao8-annees-ecran` « 4 failed (4) » ; `bao8-annees-equipe` « 2 failed | 1 passed (3) » (témoin et lecteur partiel). Verts
+    ensuite : 18/18, 4/4, 3/3. L'e2e n'a pas été joué en rouge (il aurait fallu reconstruire l'application sur l'ancien code).
+  - mutations (fichier modifié, essais rejoués, fichier rétabli et comparé par `cmp`), **toutes tuées** : **c15** (rangées
+    « Par année » du projet entier rendues au lecteur partiel, dans `budgetOfReadLines`) 2 échecs ; r1 (reste du prévu non mis dans
+    la rangée qui porte la ligne) 5 ; r2 (ligne sur plusieurs années rangée dans son année de début) 9 ; r3 (champs 4c non
+    branchés dans `computeBudget`) 15 ; r4 (signal « Répartition illisible » perdu) 2 ; r5 (pièces datées mises dans la rangée qui
+    porte la ligne) 1. Une première écriture de r3 (`({} as never) && …`) ne changeait rien (0 échec) : réécrite, puis tuée.
+  - e2e après `node scripts/build.mjs` (0) : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao8-annees.spec.ts` →
+    1 passed ; puis `bao8-budget-complet`, `bao8-export-budget`, `bao8-depassement-outil` (2), `bao8-espace-depassements`,
+    `bao8-ressources` → 6 passed.
+  - `npm run typecheck` : 0 ; `npm run lint:boundaries` : « conformes » ; `node scripts/controle/check-overlaps.mjs --statique
+    --chantier BAO-8` : « aucun chevauchement trouvé ».
+  - balayage vitest large (`tests/unit`, `tests/integration`, `tests/unit-web` : fichiers qui citent finance, budget, le guide, les
+    fiches, la méthode d'exemple ou `classValuesOf`) : « Test Files 1 failed | 349 passed | 1 skipped (351) », « Tests 1 failed |
+    5517 passed | 2 expected fail | 8 skipped (5528) ». Seul échec : `tests/integration/acces-fuites-balayage-complet.test.ts`,
+    « aucune réponse ne nomme un objet illisible… » — la valeur relevée est **la date du jour** (« 2026-11-27 », 38 réponses du
+    compte Tia) ; **même échec, même décompte, sur le code de départ `2d750b5`** (les cinq fichiers de 4c remis à cette version le
+    temps du passage, puis rétablis) : préexistant, dépendant de la date, sans lien avec 4c ; essai non attribué à BAO-8, non
+    modifié : demande **BAO-8-D27** ci-dessous.
+  - `tests/unit-web/ui-sombre-clair-identique.test.ts` (base `990da057` lisible) : 88 réussis.
+- **Propositions (cas rares non écrits, choix prudent appliqué)** : *(Session BAO-8, 4c-2.)*
+  - répartition supérieure au prévu : pour garder l'égalité des colonnes (B1.1, R1.4 « prévu = somme des années − écart »), l'écart
+    est **retiré de la rangée qui porte la ligne** (ex. ligne 2026-2027 de 8 500 € répartie 8 000 + 1 000 : « Année non connue »
+    porte −500 € de prévu) ; le signal est sur la ligne ;
+  - pièces datées supérieures aux montants de la ligne (`datedOverLine`, inatteignable avant 4c-3) : de même, l'écart est retiré de
+    la rangée qui porte la ligne, qui peut donc devenir négative ; à revoir avec 4c-3 si « jamais négatif » doit l'emporter sur
+    l'égalité.
+- **Limites** : aucune pièce datée n'arrive au budget (4c-3, CH-179 : le filtre des sources que le compte ne lit pas reste à faire
+  avant tout branchement d'`extra` daté) ; « fin avant le début » n'est pas signalé à l'écran (le contrat n'a pas de champ pour
+  cela) ; une rangée née de la seule répartition affiche 0 ligne ; Windows non vérifié ; suite vitest complète non lancée.
+  **Demandes** : **BAO-8-D27** — `tests/integration/acces-fuites-balayage-complet.test.ts` échoue le 2026-11-27 sur `2d750b5` comme
+  sur cette branche : une valeur d'objet égale à la date du jour est prise pour une fuite dans les réponses de `projects.list`,
+  `items.get`, etc. (essai dépendant de la date) ; à confier à son titulaire. **Questions au propriétaire** : aucune. *(Session BAO-8, 4c-2.)*
 
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 

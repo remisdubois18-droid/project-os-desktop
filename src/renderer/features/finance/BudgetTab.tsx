@@ -13,6 +13,7 @@ import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import { formatAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
+import { budgetLineYearsText, plannedSplitSignal } from '../../../core/finance/budget-outlook';
 import { permissionFor } from '../../components/permissions';
 import { BudgetOverrunActions, BudgetOverrunState } from './BudgetOverrunDialog';
 import { BudgetOverrunSection } from './BudgetOverrunSection';
@@ -138,6 +139,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const o = s.outlook;
   const lineCols = outlookColumns(s);
   const showYear = hasLineDates(s);
+  // Sous-étape 4c-2 : signal de la répartition (« Répartition illisible », écart d'une répartition supérieure au prévu), sur la ligne non annulée.
+  const splitSignal = (l: (typeof s.lines)[number]) => (l.excluded ? null : plannedSplitSignal(l, (n) => `${formatAmount(n)} ${s.currency}`));
 
   return (
     <div className="finance">
@@ -247,7 +250,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       <StateBadge workflow={findWorkflow(def, l.typeKey)} state={l.state} />
                     </td>
                     <td>{l.budgetCategoryLabel ?? <span className="muted">—</span>}</td>
-                    {showYear && <td>{l.year ?? <span className="muted">—</span>}</td>}
+                    {showYear && <td>{budgetLineYearsText(l) ?? <span className="muted">—</span>}</td>}
                     {o?.natureConfigured && <td>{l.natureLabel ?? <span className="muted">—</span>}</td>}
                     {lineAmounts.map((m) => (
                       <td key={m.key} className="finance-num" data-finance-col={m.key}>
@@ -261,6 +264,12 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                     ))}
                     {o && <td className="small" data-finance-col="estimateSource">{estimateSourceLabel(l) ?? <span className="muted">—</span>}</td>}
                     <td>
+                      {splitSignal(l) && (
+                        <span className="finance-flag finance-flag-warning" data-finance="repartition">
+                          {splitSignal(l)}
+                        </span>
+                      )}
+                      {splitSignal(l) && !l.excluded && (l.overruns.length > 0 || l.paidOverrun) && ' '}
                       {!l.excluded && l.overruns.length > 0 && (
                         <span className="finance-flag finance-flag-danger">Dépassement ({l.overruns.map((o) => (o === 'committed' ? 'commandé' : 'payé')).join(', ')})</span>
                       )}
@@ -271,7 +280,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                           <BudgetOverrunActions line={l} currency={s.currency} canWrite={canWriteOverrun} deps={overrunDeps} onDone={q.reload} />
                         </>
                       )}
-                      {(l.excluded || (l.overruns.length === 0 && !l.paidOverrun)) && <span className="muted small">—</span>}
+                      {!splitSignal(l) && (l.excluded || (l.overruns.length === 0 && !l.paidOverrun)) && <span className="muted small">—</span>}
                     </td>
                   </tr>
                 ))}
