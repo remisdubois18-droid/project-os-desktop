@@ -208,7 +208,7 @@ export interface BudgetLine {
    * seule année sans répartition, une ligne sans date sans répartition lisible, ou si le type ne suit pas le prévu.
    */
   plannedUnallocated?: number | null;
-  /** `unreadable` : répartition illisible (tout le prévu « Non réparti ») ; `over_planned` : répartition supérieure au prévu (« Non réparti » à 0, écart dit). */
+  /** `unreadable` : répartition illisible (tout le prévu « Non réparti » pour une ligne sur plusieurs années ; prévu dans son année pour une ligne d'une seule année ; « Sans année » pour une ligne sans date) ; `over_planned` : répartition supérieure au prévu (« Non réparti » à 0, écart dit). */
   plannedSplitIssue?: 'unreadable' | 'over_planned' | null;
   /**
    * Payé et commandé par année ; `year: null` = « année non connue ». Une commande compte à l'année de sa `date`, une facture

@@ -1725,5 +1725,6 @@ exécuté pour disposer de vitest (aucune dépendance ajoutée, `git status` ne 
 
 Passage borné accordé à BAO-8 (relance des réserves de 4b et du portefeuille) sur `src/core/documents/portfolio-print.ts` : une
 colonne « Dépassement du payé » juste après « Dépassement » dans la table « Détails par projet » (libellé de la sorte par
-`paidOverrunAlertLabel`, mêmes mots que l'écran ; « Aucun » sans sorte), et l'attente de `tests/unit/bao-16-portefeuille-document.test.ts`
+`paidOverrunAlertLabel`, mêmes mots que l'écran ; « — » sans sorte ; endroits : `detailRow` l. 58, colonnes l. 80, une ligne d'import ;
+recalé le 2026-11-27 après la relecture du moment A), et l'attente de `tests/unit/bao-16-portefeuille-document.test.ts`
 prolongée d'autant ; rien d'autre. Réponse du propriétaire : « Oui, une colonne de plus (Recommandé) ». *(Orchestrateur, moment A, D-273.)*
