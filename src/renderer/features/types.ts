@@ -34,6 +34,12 @@ export interface ProjectContext {
   showTab(tabKey: string): void;
   /** Affiche une vue de la méthode du projet (clé de la vue) : encarts de liste du tableau de bord (EC-13). */
   showView(viewKey: string): void;
+  /**
+   * D-274 (demande 5 de BAO-14) : ouvre la fenêtre de génération d'un document avec un modèle choisi d'avance et des listes restreintes
+   * (procès-verbal d'une campagne de recette). Absent tant que la page projet ne le rend pas : l'appelant cache alors son bouton.
+   * Aucun droit n'est décidé ici : la fenêtre et le serveur gardent leurs contrôles (`documents.generate`).
+   */
+  generateDocument?(p: { templateId?: string | null; restrictLists: { typeKey: string; itemIds: string[] }[]; restrictNotes: string[] }): void;
 }
 
 /**
