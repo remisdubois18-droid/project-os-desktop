@@ -341,7 +341,8 @@ export class ProposalService {
 
   create(params: ProposalCreateParams): Proposal {
     return this.s.tx(() => {
-      const project = this.s.projects.get(params.projectId);
+      // Fuite n° 11 (EQUIPE-DROITS 1a, CH-264) : projet introuvable décidé comme un projet non lu pendant une opération de service.
+      const project = this.s.projects.getForWrite(params.projectId, 'propose', 'proposals.create');
       this.s.projects.assertWritable(project);
       const def = this.s.projects.methodOf(project);
       if (params.sourceId) {

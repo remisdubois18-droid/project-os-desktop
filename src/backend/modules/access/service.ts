@@ -65,7 +65,7 @@ import type { RiskRegister } from '../../../core/contracts/api/risks';
 import type { BudgetSummary, WorkloadSummary } from '../../../core/contracts/api/finance';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { parseColumn, parseSource } from '../../../core/documents/sources';
-import { provideHistoryModuleRule, type HistoryModuleEvent } from '../../../core/access/history-module-rule';
+import { isAccessLine, provideHistoryModuleRule, type HistoryAccessEvent, type HistoryModuleEvent } from '../../../core/access/history-module-rule';
 import { provideHistoryLastKept } from '../../../core/access/history-last-kept';
 import { computeWorkload, resolveFinanceConfig, withResourcesOutlook } from '../../../core/finance';
 import { projectBudget } from '../../../core/finance/project-budget';
@@ -662,6 +662,11 @@ export class AccessService {
       readerFor: (accountId) => {
         if (!this.isTeam()) return () => true;
         return this.moduleEventReader(this.load().accounts.find((a) => a.id === accountId && a.active) ?? null);
+      },
+      // EQUIPE-DROITS 1a (fuite n° 13, CH-262) : règle des lignes d'accès, relue par le Journal — même implémentation que l'historique.
+      accessLineReaderFor: (accountId) => {
+        if (!this.isTeam()) return () => true;
+        return this.accessLineReader(this.load().accounts.find((a) => a.id === accountId && a.active) ?? null);
       },
     });
     // Port du dernier événement gardé par l'historique, lu par le portefeuille (relance 3 de COORD-FUITES-D268, B1).
@@ -2802,6 +2807,8 @@ export class AccessService {
    * gardé, voie « projet » comprise, est réduit (`reduceObjectEvents`). Raccourci (charge) : un lecteur sans condition de
    * tous les objets et de toutes les fiches de l'espace reçoit les événements tels quels (chaque décision serait un accord),
    * sauf les événements d'un module qu'il ne lit pas (relance 1 de COORD-FUITES-D268, D4 (a) : `moduleEventReader`).
+   * EQUIPE-DROITS 1a (fuite n° 13) : une ligne d'accès (attribution, retrait, changement de propriétaire et son motif, refus) n'est
+   * rendue qu'à qui lit la liste des accès du projet, ou au compte dont elle parle (`accessLineReader`), toutes voies comprises.
    * Second tour (N-H1, règle 6 de la fiche « même règle que le Journal ») : pour un compte qui n'administre pas l'espace,
    * événements hors projet retirés (SEC-5), motif d'un refus d'un autre compte neutre, événement qui nomme un projet que
    * le compte ne lit pas rendu neutre (`neutralForReader`, règles du Journal recopiées : pas de port commun, D-SEC-4).
@@ -2822,6 +2829,7 @@ export class AccessService {
       : this.elementEvents(account, moduleReads);
     const entire = this.entireProjectReader(account);
     const admin = this.administersWorkspace(account);
+    const accessLine = this.accessLineReader(account);
     const byObject = new Set<T>();
     const kept = events.filter((e) => {
       // SEC-5 (Journal) : événement sans projet (comptes, rôles, attributions, réglages, méthodes, espace) —
@@ -2830,6 +2838,10 @@ export class AccessService {
       // Fuite 4 de COORD-FUITES-D268 (R1) : un refus rendu neutre au compte refusé est retiré pour qui n'administre pas l'espace —
       // sa ligne dans l'historique du projet dirait que la cible existe (un refus sur un identifiant introuvable n'a pas de projet).
       if (!admin && isNeutralDenial(e as { entityKind?: unknown; data?: unknown })) return false;
+      // EQUIPE-DROITS 1a (fuite n° 13, CH-262) : une ligne d'accès n'est rendue qu'à qui lit la liste des accès du projet, ou au
+      // compte dont elle parle — avant toutes les voies (raccourci « lit tout », lecture du projet, copie détenue, élément). La
+      // garde ne fait que retirer : la ligne gardée suit ensuite la règle d'avant.
+      if (!accessLine(e as HistoryAccessEvent)) return false;
       if (canRead(e.projectId)) {
         if (!readsOwn(e)) return false;
         if (!everything && e.projectId && !entire(e.projectId)) byObject.add(e);
@@ -3065,6 +3077,37 @@ export class AccessService {
           return entire(e.projectId);
         }
       }
+    };
+  }
+
+  /**
+   * Règle des lignes d'accès — **seule implémentation** (EQUIPE-DROITS, étape 1a, fuite n° 13 ; CH-262), réemployée par l'historique
+   * (`filterHistoryEvents`, donc `history.list`, `lastKeptEvents` et `filterHistoryForAccount`) et, par le port
+   * `HISTORY_MODULE_RULE_SERVICE`, par le Journal. Cet événement peut-il être rendu au compte au regard de cette règle ?
+   * - événement qui n'est pas une ligne d'accès (`isAccessLine` : reconnu par l'action) : oui (la règle ne dit rien) ;
+   * - ligne d'accès : oui si le compte lit la liste des accès du projet de l'événement (`managesAccessList`, le contrôle de
+   *   `assertSharingCaller` : propriétaire actif du projet, ou gestion des droits accordée sur l'espace — jamais la seule capacité
+   *   du catalogue `access.projectShares`) ; sinon, seulement si la ligne parle de lui : `data.accountId` (attribution, retrait,
+   *   refus), `data.from` ou `data.to` (changement de propriétaire).
+   * La règle ne fait que retirer : un « oui » laisse l'événement aux règles d'avant (lecture du projet, motif neutre d'un refus…).
+   * Sans trace ni refus inscrit (`decideFor`) ; décision mémorisée par projet le temps d'un appel.
+   */
+  private accessLineReader(account: AccessAccount | null): (event: HistoryAccessEvent) => boolean {
+    const state = this.load();
+    const memo = new Map<string, boolean>();
+    const lists = (projectId: string | null): boolean => {
+      const key = projectId ?? '';
+      let v = memo.get(key);
+      if (v === undefined) memo.set(key, (v = this.managesAccessList(state, account, projectId)));
+      return v;
+    };
+    return (e) => {
+      if (!isAccessLine(e)) return true;
+      if (lists(e.projectId)) return true;
+      if (!account?.active) return false;
+      const data = eventData(e);
+      if (e.action === 'access.owner_changed') return data.to === account.id || (Array.isArray(data.from) && data.from.includes(account.id));
+      return data.accountId === account.id;
     };
   }
 
@@ -5201,12 +5244,22 @@ export class AccessService {
     if (replayed) return;
     const state = this.load();
     const caller = state.accounts.find((a) => a.id === this.s.actor.id) ?? null;
-    const owner = !!caller && caller.active && levelOf(state, projectId, caller.id) === 'owner';
-    const admin = !!caller && this.decideFor(MANAGE_CAPABILITY, WORKSPACE_TARGET, caller).allowed;
-    if (owner || admin) return;
+    if (this.managesAccessList(state, caller, projectId)) return;
     const message = `Opération refusée : seul le propriétaire du projet ou un administrateur de l’espace peut gérer la liste des accès${caller ? ` ; le compte « ${caller.name} » n’en fait pas partie` : ''}.`;
     this.pendingDenial = { rule: ACCESS_RULES.get(method)!, target: { projectId }, account: caller, message };
     throw new PosError('FORBIDDEN', message, { capability: method, reason: 'owner-or-admin', account: caller ? { id: caller.id, name: caller.name } : null });
+  }
+
+  /**
+   * Le compte lit et gère la liste des accès du projet : propriétaire **actif** du projet, ou gestion des droits
+   * (`MANAGE_CAPABILITY`) accordée sur l'espace. Prédicat sans trace ni refus inscrit, commun à `assertSharingCaller` (les trois
+   * méthodes de partage) et à la règle des lignes d'accès de l'historique et du Journal (`accessLineReader`, fuite n° 13).
+   * Sans projet (événement de l'espace) : la gestion des droits seule.
+   */
+  private managesAccessList(state: AccessState, caller: AccessAccount | null, projectId: string | null): boolean {
+    if (!caller) return false;
+    const owner = caller.active && !!projectId && levelOf(state, projectId, caller.id) === 'owner';
+    return owner || this.decideFor(MANAGE_CAPABILITY, WORKSPACE_TARGET, caller).allowed;
   }
 
   private sharingRole(roleId: string): AccessRole {

@@ -45,7 +45,7 @@
  */
 import { API_MODULE_PARAMS } from '../../../core/contracts/api';
 import { MANAGE_CAPABILITY, buildRules } from '../../../core/access';
-import { historyModuleRuleOf, type HistoryModuleEvent } from '../../../core/access/history-module-rule';
+import { accessLineReaderOf, historyModuleRuleOf, isAccessLine, type HistoryAccessEvent, type HistoryModuleEvent } from '../../../core/access/history-module-rule';
 import { acceptedAlertsSuffix, withoutAcceptedAlertsSuffix } from '../../../core/meetings/similarity';
 import type { AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
 import type { Change, FieldValues } from '../../../core/contracts/entities';
@@ -838,6 +838,8 @@ class AccountJournal {
   /** `invited` : le compte est invité de cet objet (port des réunions) — lecture hors invitation exigée (décideur à blanc). */
   /** Règle des événements de module de l'historique, pour le compte de l'appel (port d'`access` ; décisions mémorisées par appel). */
   private readonly readsModuleOf: (event: HistoryModuleEvent) => boolean;
+  /** Règle des lignes d'accès de l'historique, pour le compte de l'appel (port d'`access` ; une seule implémentation, jamais recopiée ici). */
+  private readonly readsAccessLine: (event: HistoryAccessEvent) => boolean;
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -846,6 +848,8 @@ class AccountJournal {
     this.reads = readDecider(s, BACKUP_READ, invited);
     // Relance 3 de COORD-FUITES-D268 (m3) : règle relue dans la case du port à chaque appel ; sans règle inscrite, repli fermé.
     this.readsModuleOf = historyModuleRuleOf(s).readerFor(s.actor.id);
+    // EQUIPE-DROITS 1a (fuite n° 13, CH-263) : règle des lignes d'accès, relue dans la même case ; sans règle inscrite, repli fermé.
+    this.readsAccessLine = accessLineReaderOf(s, s.actor.id);
   }
 
   /** Le texte (données et changements) nomme-t-il un autre projet que celui de l'événement, que le compte ne lit pas ? */
@@ -918,6 +922,10 @@ class AccountJournal {
     // neutre au compte refusé (marque `neutral` posée par `access`) n'est pas rendu à qui n'administre pas l'espace — sa ligne dans
     // le Journal du projet dirait que la cible existe (un refus sur un identifiant introuvable n'a pas de projet).
     if (r.entity_kind === 'access_denial' && dataOf(r.data).neutral === true) return false;
+    // EQUIPE-DROITS 1a, fuite n° 13 (CH-263 ; même règle que `filterHistoryEvents` d'`access`, demandée par son port) : une ligne
+    // d'accès (attribution, retrait, changement de propriétaire et son motif, refus) n'est rendue qu'à qui lit la liste des accès
+    // du projet, ou au compte dont elle parle — avant toutes les voies ; la ligne gardée suit ensuite les règles d'avant.
+    if (isAccessLine(r) && !this.readsAccessLine({ projectId, action: r.action, data: dataOf(r.data) })) return false;
     switch (r.entity_kind) {
       case 'item':
         return this.readsObjectOf(r, r.item_project ?? undefined, projectId);

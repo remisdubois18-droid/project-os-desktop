@@ -6,6 +6,10 @@
  * Le module `access` inscrit la règle à l'ouverture de l'espace (`provideHistoryModuleRule`, à la construction d'`AccessService`,
  * que son `onSessionOpen` crée) ; la règle n'a qu'une implémentation (`moduleEventReader`, `src/backend/modules/access/service.ts`).
  * Le Journal (`src/backend/modules/backup/audit.ts`) la relit par `historyModuleRuleOf`. Sans règle inscrite : repli fermé.
+ *
+ * EQUIPE-DROITS, étape 1a (fuite n° 13, CH-262) : le même port porte la règle des **lignes d'accès** (attribution, retrait,
+ * changement de propriétaire, refus), elle aussi d'une seule implémentation (`accessLineReader`, même fichier d'`access`), relue
+ * par le Journal par `accessLineReaderOf`. Sans règle inscrite : repli fermé (aucune ligne d'accès rendue).
  */
 
 /** Clé du service de session. */
@@ -18,13 +22,36 @@ export interface HistoryModuleEvent {
   data?: unknown;
 }
 
+/** Actions des lignes d'accès de l'historique (fuite n° 13) : reconnues par l'action seule, quel que soit le genre d'entité. */
+export const ACCESS_LINE_ACTIONS: readonly string[] = ['access.assigned', 'access.unassigned', 'access.owner_changed', 'access.denied'];
+
+/** Ce que la règle des lignes d'accès lit d'un événement : son projet, son action et ses données (compte dont la ligne parle). */
+export interface HistoryAccessEvent {
+  projectId: string | null;
+  action?: unknown;
+  data?: unknown;
+}
+
+/** L'événement est-il une ligne d'accès (attribution, retrait, changement de propriétaire, refus) ? */
+export const isAccessLine = (event: { action?: unknown }): boolean => typeof event.action === 'string' && ACCESS_LINE_ACTIONS.includes(event.action);
+
 export interface HistoryModuleRule {
   /**
    * Lecteur d'un appel (décisions mémorisées le temps de l'appel) pour ce compte actif ; compte inconnu ou inactif : décision sans
    * compte. Rend, pour un événement : le compte lit-il le module dont il parle ?
    */
   readerFor(accountId: string | null): (event: HistoryModuleEvent) => boolean;
+  /**
+   * Lecteur d'un appel pour ce compte actif (fuite n° 13). Rend, pour un événement : peut-il être rendu au compte au regard de la
+   * règle des lignes d'accès ? Oui pour tout événement qui n'est pas une ligne d'accès ; pour une ligne d'accès, seulement si le
+   * compte lit la liste des accès du projet (propriétaire actif, ou gestion des droits de l'espace) ou si la ligne parle de lui.
+   * La règle ne fait que retirer : un « oui » ne dispense d'aucune autre règle. Absente d'une règle inscrite : repli fermé.
+   */
+  accessLineReaderFor?(accountId: string | null): (event: HistoryAccessEvent) => boolean;
 }
+
+/** Repli **fermé** de la règle des lignes d'accès : aucune ligne d'accès n'est rendue ; les autres événements ne sont pas concernés. */
+export const CLOSED_ACCESS_LINE_READER = (event: HistoryAccessEvent): boolean => !isAccessLine(event);
 
 /**
  * Repli **fermé** (relance 3 de COORD-FUITES-D268, m3) : sans règle inscrite, aucun événement soumis à la règle n'est rendu. Le
@@ -32,7 +59,7 @@ export interface HistoryModuleRule {
  * alors installée, donc le module `access` est là et sa règle inscrite — le repli ne sert que si elle manque par accident, et il
  * ne révèle rien.
  */
-export const CLOSED_HISTORY_MODULE_RULE: HistoryModuleRule = { readerFor: () => () => false };
+export const CLOSED_HISTORY_MODULE_RULE: HistoryModuleRule = { readerFor: () => () => false, accessLineReaderFor: () => CLOSED_ACCESS_LINE_READER };
 
 /** Case du service de session : remplie par `access`, relue à chaque appel par le lecteur. */
 interface Slot {
@@ -58,4 +85,9 @@ export function provideHistoryModuleRule(s: SessionServices, rule: HistoryModule
 /** Règle inscrite, sinon le repli fermé. */
 export function historyModuleRuleOf(s: SessionServices): HistoryModuleRule {
   return slotOf(s).rule ?? CLOSED_HISTORY_MODULE_RULE;
+}
+
+/** Lecteur des lignes d'accès pour ce compte, selon la règle inscrite ; sans règle (ou règle sans ce lecteur) : repli fermé. */
+export function accessLineReaderOf(s: SessionServices, accountId: string | null): (event: HistoryAccessEvent) => boolean {
+  return slotOf(s).rule?.accessLineReaderFor?.(accountId) ?? CLOSED_ACCESS_LINE_READER;
 }
