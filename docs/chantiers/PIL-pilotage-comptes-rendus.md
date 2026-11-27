@@ -827,3 +827,7 @@ Verdict « approuvée sous réserves ». Traitement en §4.6 v2.1 :
 - 2026-11-24 — **annonce P-6 (D-271, réponse 9, moment A, ORCH)** : passage borné **CH-226** de BAO-8 (sous-étape 4a, relance 1, partie « Mots de l'outil »)
   sur `src/renderer/features/projects/BaselinesTab.tsx`, où PIL tient un passage (PIL-B) : l. 77, « Total commandé » et « Total payé » au
   lieu de « Total engagé » et « Total réalisé » dans la comparaison des références ; rien d'autre. *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-27 — annonce de la coordination (D-274)
+
+Information : l'écran « Mon travail » recevra un bloc de plus, le panneau « Feuille de la semaine » du module des temps (BAO-4 étape 3), par l'emplacement `workspace` existant ; aucun fichier de `my-work/**` n'est touché. *(Orchestrateur, moment A, D-274.)*

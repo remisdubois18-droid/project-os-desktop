@@ -1967,3 +1967,583 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
     `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `bao4-note-visa`, `bao4-temps`, `bao4-visa-equipe` :
     « 8 passed (31.7s) ». **Limites** : « rouges d'abord » sans objet pour les essais (aucun changement de code) : la preuve est la mutation
     tuée ; suite complète non jouée. Demandes : aucune.
+
+## Demande BAO-4-D4 : temps passés d'une personne fusionnée (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7 : relance = lancement). Arbre lu : `b379be875` (tête de D-273), en
+lecture seule ; rien n'est construit ici. Objet : la demande **D4** de cette fiche (section « Demandes au coordinateur », l. 734-737)
+et le piège du moment A (l. 249-250) : quand deux personnes de la liste sont fusionnées, les temps passés de la personne absorbée
+doivent **suivre la personne gardée** au lieu de rester comptés sous « personne retirée de la liste ». *(Orchestrateur, moment A, D-274.)*
+
+**Une seule session BAO-4** (décision de la coordination, D-274, après la relecture indépendante de niveau 3 « prêtes avec
+corrections » : même branche et mêmes fichiers que l'étape 3) : branche `claude/bao-4-temps-passes`, niveau 3. Elle livre **D4
+d'abord**, commits poussés, puis l'étape 3 (section suivante) ; elle ne commence pas l'étape 3 avant que D4 soit poussée. *(Orchestrateur, moment A, D-274.)*
+
+### Constats vérifiés (lecture du code à `b379be875`)
+
+- **Le port existe et personne ne l'appelle.** Sa clé et son type sont dans le noyau : `TIMESHEETS_PEOPLE_SERVICE =
+  'timesheets.people'` et `TimesheetsPeoplePort.personMerged(absorbedId, keepId): number` (`src/core/timesheets/index.ts`
+  l. 31-40). Le module l'inscrit à l'ouverture de l'espace (`src/backend/modules/timesheets/index.ts` l. 59-63, `onSessionOpen`).
+  Aucun appel dans `src/backend/modules/people/**` ; seuls des essais l'appellent directement (`tests/integration/bao4-temps.test.ts`
+  l. 258-269, `bao4-note.test.ts` l. 119-129, `bao4-visa.test.ts` l. 681-707). *(Orchestrateur, moment A, D-274.)*
+- **Ce que fait le port** (`src/backend/modules/timesheets/service.ts` l. 642-671) : il rattache à `keepId` les temps de
+  `absorbedId`. Deux temps du même élément et du même jour sont additionnés s'ils sont de la même unité (notes jointes par « ; »,
+  `joinNotes`). S'ils sont d'unités différentes, celui de la personne absorbée **reste à son identifiant** (l. 667, `continue`). Il
+  appelle d'abord `mergeVisas` (l. 910-923), **dans tous les projets** : visas suivis, visa levé si sa période reçoit des temps de
+  l'autre personne, visa absorbé retiré s'il chevauche un visa gardé. Il n'inscrit **aucun événement**, ne contrôle **aucun droit**
+  et **ne regarde pas l'état du projet** : aujourd'hui, appelé, il réécrirait les temps et les visas d'un projet clôturé ou archivé.
+  `updated_at` et `updated_by` des temps déplacés ne changent pas. `timesheets_remaining` n'a pas de colonne de personne. Il
+  travaille dans la transaction de l'appelant. *(Orchestrateur, moment A, D-274.)*
+- **Règle existante sur les projets non modifiables** : `assertWritable` (`src/backend/modules/core/projects.ts` l. 194-198)
+  refuse toute écriture quand `projectWriteRefusal` n'est pas nul (`src/core/domain/project-trash.ts` l. 15-18 : projet à la
+  corbeille, ou statut autre que `active`, c'est-à-dire `closed` ou `archived` ; phrase « Ce projet est clôturé ou archivé : il est
+  consultable mais plus modifiable. », l. 8). Les écritures du module des temps y passent (`set`, `setRemaining`, `erasePerson`
+  l. 622, visas). *(Orchestrateur, moment A, D-274.)*
+- **La fusion** (`src/backend/modules/people/service.ts` l. 195-224, `merge`) se fait dans une seule transaction (`this.s.tx`,
+  l. 196), avec les règles pures de `planMerge` (`src/core/people/index.ts` l. 257-290). Dans l'ordre :
+  - `keptAccountId` (l. 202) vaut `kept?.accountId ?? keptAccount?.id` ; `keptAccount` est le compte actif **du même nom**, même
+    s'il est déjà lié à une autre personne ;
+  - la personne gardée est créée si son nom était hors liste (l. 214-219) ; elle n'est liée à ce compte que si aucune autre personne
+    ne l'est déjà (`linked`, l. 217) ;
+  - la **personne absorbée** est retirée de la liste (l. 220, `plan.removePersonId`) ;
+  - un alias signé est posé (l. 221, `addAlias` l. 48-51 : qui confirme, et quand).
+
+  La personne absorbée n'a **ni compte lié ni alias** (`planMerge` l. 273-281). `plan.removePersonId` est nul quand l'écriture
+  absorbée n'était pas une personne inscrite. La fonction rend `PeopleState` (l. 222), sans rien sur les temps. *(Orchestrateur, moment A, D-274.)*
+- **Défaire une fusion** (`unmerge`, l. 226-239) : l'écriture redevient un nom à part **hors liste** ; la personne absorbée n'est
+  pas réinscrite. C'est dit dans la fenêtre (`src/renderer/features/people/people-messages.ts` l. 45-46) et au guide
+  (`docs/guide/06-risques-budget.md` l. 499-500). Les temps ne peuvent donc revenir à personne. *(Orchestrateur, moment A, D-274.)*
+- **Droits** : `people.merge` et `people.unmerge` sont des écritures ordinaires du groupe `access`, de portée quelconque
+  (`src/core/access/catalog.ts` l. 1270-1271, `anyScope: true`). Un Responsable d'**un seul** projet tient donc la liste de tout
+  l'espace : c'est la réponse n° 34 du propriétaire, « Aussi les chefs de projet » (D-255), appliquée par RES-PERS2 et dite au guide
+  (l. 467). Une fusion faite par lui touchera des temps de projets qu'il ne lit pas. *(Orchestrateur, moment A, D-274.)*
+- **« Ses propres temps »** sont ceux de la personne liée au compte (`selfOf`, `timesheets/service.ts` l. 177-182 ; en équipe, par
+  `accountId` seulement). Une personne retirée n'est rendue que sans nom. Le nombre de ses saisies n'est rendu qu'à qui tient
+  `timesheets.setFor` et lit tout le projet (l. 428-435, `removedPeople`). *(Orchestrateur, moment A, D-274.)*
+- **Lien personne-compte** : `people.setAccount` lie ou délie, sans trace (l. 130-177). La demande D10 (l. 754-760) et la question
+  6 sont renvoyées au sujet « équipe et droits ». *(Orchestrateur, moment A, D-274.)*
+- **Réplication** : `people.*` et `timesheets.*` sont des méthodes non captées, et leurs tables sont propres au poste
+  (`src/backend/modules/people/index.ts` l. 45 ; `src/backend/modules/timesheets/index.ts` l. 69 ; `station(...)` dans
+  `src/backend/modules/sync/recovery-fields.ts` l. 204-212 et 567-575). Aucune opération n'est envoyée ni rejouée. Sur un poste
+  relié, `sync/service.ts` garde une ligne locale de `sync_ops` (l. 1234-1242) : sans paramètres pour `timesheets.*` (R-b2, l. 1236),
+  **avec** ses deux noms pour `people.merge` (`keep`, `absorb` ; constat D12 déjà connu). *(Orchestrateur, moment A, D-274.)*
+- **Historique** : la liste des personnes n'inscrit aucun événement (en-tête de `people/service.ts` l. 2-5). Les anciens événements
+  `timesheets.entries_set` gardent `entityId = projet:personne` et un résumé qui peut citer le nom de la personne saisie
+  (`timesheets/service.ts` l. 550-555). *(Orchestrateur, moment A, D-274.)*
+- **Export anonymisé** : les temps désignent la personne par `person_id` ; `updated_by` est remplacé (D1, journal du 2026-11-19) ;
+  les alias et le nom de qui a confirmé sont déjà remplacés (guide l. 508). Le déplacement ne crée aucune colonne. *(Orchestrateur, moment A, D-274.)*
+- **BAO-5 suit la fusion autrement** : à la lecture, par l'empreinte du nom (`personIdResolver`, `src/core/resources/index.ts`
+  l. 170-212), sans rien réécrire. Le réalisé valorisé (`src/core/timesheets/valued.ts` l. 70 et 128, `resolvePerson`) n'a aucun
+  appelant, ni dans `src/` ni dans les branches de BAO-8. *(Orchestrateur, moment A, D-274.)*
+- **Branches non intégrées** (P-8 ; refs locales du dernier `git fetch`, 2026-11-26 23:23) : aucune branche active n'a de commit
+  hors de `b379be875` qui touche `people/**`, `timesheets/**`, `sync/**`, `anonymize.ts` ou `features/people/**`.
+  `claude/bao-26-lissage` n'est pas encore poussée. **À refaire** après `git fetch --all --prune`. *(Orchestrateur, moment A, D-274.)*
+
+### Hypothèses (non vérifiées)
+
+- La seconde session de BAO-26 (lissage) ne touchera ni la liste des personnes ni les temps : déduit de sa fiche
+  (`src/core/leveling/**`, section « Lisser la charge » du chapitre 6), non vu dans une branche. *(Orchestrateur, moment A, D-274.)*
+- Si le partage en équipe reprend un jour avec `people.merge` rejoué, l'appel du port dans la même transaction sera rejoué avec
+  lui. Invérifiable aujourd'hui : rien n'est rejoué. *(Orchestrateur, moment A, D-274.)*
+
+### Attendu
+
+1. **L'appel.** Dans `merge` (`people/service.ts`), après le retrait de la personne absorbée et l'alias (l. 220-221), **dans la
+   même transaction**, si `plan.removePersonId !== null` et hors de l'exception du point 4 :
+   - appeler `personMerged(plan.removePersonId, keepId)` ;
+   - le retrouver par `this.s.service<TimesheetsPeoplePort>(TIMESHEETS_PEOPLE_SERVICE, () => NO_TIMESHEETS_PEOPLE)`, sans importer
+     le module `timesheets` ;
+   - `NO_TIMESHEETS_PEOPLE` (`{ personMerged: () => 0 }`) est ajouté à `src/core/timesheets/index.ts`, sur le modèle de
+     `NO_REMAINING_SOURCE` (`src/core/timesheets/workload.ts` l. 35 ; CH-12) ;
+   - le port n'est cherché **que** dans `merge`, jamais à l'ouverture de l'espace : `session.service` garde la première fabrique
+     reçue (`src/backend/workspace/session.ts` l. 477-480), et le repli ne doit jamais masquer le port inscrit ;
+   - le nombre rendu par le port n'est **ni rendu, ni affiché, ni écrit** ;
+   - si le port échoue, toute la fusion est annulée. *(Orchestrateur, moment A, D-274.)*
+2. **Ce qui suit la personne gardée** : les règles livrées du port (temps, notes, visas ; R-b point 7, R-c point 8), dans les
+   **projets modifiables** seulement (point 3).
+   - Une personne gardée **créée** par la fusion (nom hors liste gardé, personne inscrite absorbée) reçoit les temps.
+   - Un nom hors liste absorbé ne déplace rien.
+   - Une personne déjà **retirée** de la liste, dont le nom est absorbé plus tard, ne déplace rien (même règle que BAO-5 : « la
+     réinscrire sous le même nom n'en fait pas la même personne »).
+   - Un élément à la corbeille **d'un projet actif** : ses temps suivent, et reviennent sous la personne gardée à la restauration de
+     l'élément. *(Orchestrateur, moment A, D-274.)*
+3. **Projet clôturé, archivé ou à la corbeille** (relecture B1-2). **Choix de la coordination**, conforme à la règle existante « un
+   projet clos ou archivé ne s'écrit plus » (`assertWritable`) :
+   - dans un projet dont `projectWriteRefusal` n'est pas nul, les temps de la personne absorbée **ne suivent pas** : ils restent
+     sous « personne retirée de la liste » ;
+   - **aucun visa** de ce projet n'est levé, déplacé ni retiré ;
+   - aucune ligne de ce projet n'est écrite ;
+   - c'est dit dans la phrase de confirmation (point 9) et au guide ; essai 3.
+
+   La session ajoute ce filtre **dans `personMerged` et `mergeVisas`** (fichier du chantier) : elle lit l'état des projets
+   concernés sans lever d'erreur, par `projectWriteRefusal` ou la même règle, et ne recopie pas la phrase. Projet **donné** (prêté)
+   par ce poste : la garde de confirmation (`assertLentConfirmed`, l. 204-206) ne peut pas être posée au milieu d'une fusion. Choix de
+   la coordination, le plus prudent : **même traitement qu'un projet clos** (rien n'y suit), dit en limite. Si la session ne trouve
+   aucune lecture du prêt qui ne lève pas d'erreur, elle écrit une demande ; d'ici là, ce cas va en limite non traitée. *(Orchestrateur, moment A, D-274.)*
+4. **Fusion vers sa propre personne, en équipe** (relecture R1-1). Les temps de la personne absorbée **ne suivent pas** quand,
+   **après la fusion**, la personne gardée est liée au **compte qui fusionne** (`this.s.actor.id`). Ce lien réel se lit ainsi :
+   `kept?.accountId ?? linked` (l. 200 et 217) ; **ce n'est pas** `keptAccountId` (l. 202), qui compte aussi un compte du même nom
+   lié à une autre personne. La fusion se fait.
+   - Raison : sinon un Responsable d'un seul projet absorberait la personne d'un autre et lirait **en détail**, comme « ses »
+     temps, des jours, quantités et notes qu'il ne lit aujourd'hui qu'en total cumulé (règle D-267 : ne rien révéler, sans changer
+     aucun rôle ni aucun droit).
+   - La décision ne dépend que de la liste, que ce compte voit déjà : elle ne révèle pas l'existence de temps.
+   - Cas, un essai par cas :
+     - (a) personne gardée existante, liée à l'appelant : les temps ne suivent pas ;
+     - (b) personne gardée créée par la fusion sous le nom du compte de l'appelant, et liée à lui (aucune autre personne liée) : les
+       temps ne suivent pas ;
+     - (c) personne gardée créée sous ce nom alors que le compte de l'appelant est déjà lié à une autre personne (`linked` nul) : les
+       temps suivent ;
+     - (d) personne gardée liée à un **autre** compte : les temps suivent (identité confirmée dans la fenêtre) ;
+     - (e) personne gardée non liée : les temps suivent ;
+     - (f) espace individuel : les temps suivent.
+   - Dit au guide (R1-5). *(Orchestrateur, moment A, D-274.)*
+5. **Autres cas rares, choix de la coordination** :
+   - même jour, même élément, deux unités : règle livrée gardée (rien n'est converti) ; le temps de l'autre unité reste sous
+     « personne retirée de la liste » et `removedPeople` le compte ;
+   - même jour, même élément, même unité : temps additionnés (règle livrée), sans plafond par jour inventé ;
+   - `updated_at` et `updated_by` ne sont pas réécrits : une fusion n'est pas une saisie. *(Orchestrateur, moment A, D-274.)*
+6. **Rejeu sur un autre poste** : rien n'est envoyé ni rejoué ; la liste et les temps d'un autre poste ne changent pas. La ligne
+   locale de `sync_ops` de `people.merge` reste celle d'aujourd'hui (ses deux noms, D12). Elle ne gagne aucun jour, aucune quantité,
+   aucune note, aucun identifiant de temps. Aucun inventaire de `recovery-fields.ts` ne change. *(Orchestrateur, moment A, D-274.)*
+7. **Historique** : aucun événement nouveau, ni au Journal ni dans `history.list` ; la trace de la fusion reste l'alias signé. Les
+   anciens événements ne sont pas réécrits. Un visa levé par la fusion n'inscrit rien (R-c, m8). *(Orchestrateur, moment A, D-274.)*
+8. **Annulation (« Défaire la fusion »)** : les temps **restent** à la personne gardée. Deux temps additionnés ne se séparent plus,
+   et la personne absorbée n'est pas réinscrite ; rien n'est gardé pour les rendre (aucune donnée de plus). La fenêtre le dit
+   **avant** la fusion, le guide aussi ; la personne ou un responsable corrige la grille au besoin. *(Orchestrateur, moment A, D-274.)*
+9. **Droits** : aucun rôle, aucun droit, aucune ligne du catalogue ne change ; `tests/unit/access.test.ts` (plafond) reste tel quel.
+   - La règle de la réponse n° 34 (« Aussi les chefs de projet », D-255) est **gardée** (relecture P1-a) : un Responsable d'un seul
+     projet fusionne pour tout l'espace, et les temps suivent aussi dans les projets qu'il ne lit pas (hors points 3 et 4). Dit au
+     guide ; pas de question au propriétaire.
+   - Un compte qui ne lit pas les temps passés, ou ne lit pas le projet, **n'apprend rien**. Sont **identiques**, que la personne
+     absorbée ait des temps ou non, dans des projets clos ou non :
+     - la réponse de `people.merge` ;
+     - le message de réussite (`mergedToast`, `people-messages.ts` l. 52) ;
+     - l'historique qu'il lit.
+   - Aucun refus n'est inscrit au Journal. *(Orchestrateur, moment A, D-274.)*
+10. **Fenêtre de confirmation** (relecture R1-3) : dans `mergeConfirmText` (`people-messages.ts` l. 45-46), seulement quand
+    `absorbListed`, une phrase **fixe**, ajoutée en fin de texte, qui ne dépend d'aucune donnée : « Les temps passés saisis pour
+    « ${absorb} » suivront « ${keep} », sauf dans les projets clôturés ou archivés et, en équipe, si « ${keep} » est la personne de
+    votre propre compte : ils y resteront comptés sans nom, comme ceux d'une personne retirée de la liste. Défaire la fusion ne les
+    rend pas. » Si le texte de la relecture diffère, c'est lui qui vaut. *(Orchestrateur, moment A, D-274.)*
+11. **Guide** :
+    - section « Personnes » (`docs/guide/06-risques-budget.md`, liste « Après une fusion confirmée », l. 485-497) : une puce ajoutée
+      en fin de liste, avec la règle, ses deux exceptions (projet clos ou archivé, sa propre personne en équipe), « défaire ne les rend
+      pas » et la portée d'un Responsable d'un seul projet (point 9) ;
+    - section « Temps passés » (celle du chantier) : la limite des l. 687-688 (« les temps de la personne absorbée restent comptés
+      sous « personne retirée de la liste » ») est remplacée par la même règle, l'exception de l'autre unité et les limites du point 12 ;
+    - l'onglet « Temps » ne change pas. *(Orchestrateur, moment A, D-274.)*
+12. **Limites à écrire** (journal, guide) :
+    - **R1-2** : l'exception du point 4 ne ferme pas la voie du lien personne-compte. Un compte qui tient la liste peut fusionner
+      vers une personne non liée (les temps suivent), puis lier son compte à cette personne par `people.setAccount` (D10) ; il lit
+      alors ces temps comme les siens. Cette fuite reste et va avec D10 et la question 6, renvoyées au sujet « Équipe et droits ».
+    - Projet donné : point 3.
+    - Temps d'une autre unité : point 5.
+    - Une personne liée à **deux** comptes, ou un Responsable qui en tient deux : non reconnus (limite (a) de la relance 9). *(Orchestrateur, moment A, D-274.)*
+
+### Fichiers attribués et passages bornés
+
+- **Chantier (fichiers déjà attribués)** :
+  - `src/core/timesheets/index.ts` : seulement `NO_TIMESHEETS_PEOPLE` et le commentaire du port (l. 31-35, qui ne dit plus
+    « tant qu'elle n'est pas versée ») ;
+  - `src/backend/modules/timesheets/service.ts` : `personMerged` et `mergeVisas`, avec le filtre des projets non modifiables du
+    point 3 et leurs commentaires (l. 642-648) ;
+  - essais `tests/integration/bao4-*.test.ts`, `tests/unit-web/bao4-*.test.ts`, `tests/e2e/bao4-*.spec.ts` ;
+  - cette fiche, et la section « Temps passés » du guide. *(Orchestrateur, moment A, D-274.)*
+- **Passage borné CH-239 — `src/backend/modules/people/service.ts`** (titulaire RES-PERS2, **clos** ; accordé par la coordination) :
+  seulement `merge` (l. 195-224) :
+  - l'import de la clé, du type et de `NO_TIMESHEETS_PEOPLE` depuis `../../../core/timesheets` ;
+  - l'appel du point 1 et l'exception du point 4, avec un commentaire ;
+  - une phrase dans l'en-tête (l. 2-5) : « les temps passés suivent par le port du module des temps ».
+
+  Rien d'autre : ni `planMerge`, ni `unmerge`, ni `setAccount`, ni `src/backend/modules/people/index.ts` (l'appelant se lit par
+  `this.s.actor.id`). *(Orchestrateur, moment A, D-274.)*
+- **Passage borné CH-240 — `src/renderer/features/people/people-messages.ts` et `docs/guide/06-risques-budget.md`, section
+  « Personnes : liste, choix et fusion confirmée »** (RES-PERS2, clos ; accordé par la coordination) :
+  - seulement `mergeConfirmText` (l. 45-46) pour la phrase du point 10 ;
+  - une puce ajoutée en fin de la liste des l. 485-497 ;
+  - aucune phrase existante modifiée. Les essais `tests/unit-web/res-pers-relance1.test.ts` (l. 52-63),
+    `res-pers-champ-personne.test.ts` (l. 105-109) et `tests/e2e/res-pers-personnes.spec.ts` (l. 89-90) lisent par `toContain` :
+    ils restent verts sans être modifiés. *(Orchestrateur, moment A, D-274.)*
+- **Aucun passage** sur : `src/core/people/**`, `src/core/access/catalog.ts`, `src/backend/modules/core/**`,
+  `src/backend/modules/sync/**` (zone SD), `src/backend/modules/backup/anonymize.ts` (CH-130), `src/core/resources/**` (BAO-5). Un
+  besoin hors de ces passages : la session écrit une demande et continue le reste. *(Orchestrateur, moment A, D-274.)*
+- **Registre** (tenu par la coordination, au lancement) :
+  - **CH-239** « BAO-4, demande D4 (D-274) : appel du port des temps dans `merge` » — `src/backend/modules/people/service.ts`,
+    `FICHIER_ATTRIBUE_AILLEURS` ; parties COORD, RES-PERS2, BAO-4 ; état `accepté` ;
+  - **CH-240** « BAO-4, demande D4 (D-274) : phrase de la fenêtre de fusion et puce du guide » —
+    `src/renderer/features/people/people-messages.ts`, `docs/guide/06-risques-budget.md`, `FICHIER_ATTRIBUE_AILLEURS`,
+    `FICHIER_PARTAGE` ; parties COORD, RES-PERS2, BAO-4, BAO-8, BAO-26 ; état `accepté` ;
+  - la fonction reste `BAO4.boite-a-outils` (BAO-4) ; `UC18.personnes-charge` et `UC18.personnes-suite` ne bougent pas : c'est un
+    passage, pas un transfert. *(Orchestrateur, moment A, D-274.)*
+- **Contrat** (`docs/CONTRACTS.md` § 8, versé par la coordination à l'intégration) : « 2026-11-27 | `src/core/timesheets`
+  (`NO_TIMESHEETS_PEOPLE`, nouveau ; `TIMESHEETS_PEOPLE_SERVICE` désormais appelé par `people.merge` ; `personMerged` laisse les
+  projets non modifiables) (chantier BAO-4, demande D4, UC-18, D-274) | Temps passés d'une personne fusionnée | Additif ». *(Orchestrateur, moment A, D-274.)*
+
+### Annonces P-6 à écrire
+
+- **Journal de cette fiche**, avant le premier commit : « 2026-11-27 (D-274) — passages CH-239 (`people/service.ts`, `merge`
+  seulement) et CH-240 (`people-messages.ts`, `mergeConfirmText` seulement ; guide, une puce de la section « Personnes ») ; fichiers
+  de RES-PERS2 (clos) ; accordés par la coordination. » *(Orchestrateur, moment A, D-274.)*
+- **Fiches BAO-8 et BAO-26** (journal), par la coordination, pour mémoire : le chapitre 6 du guide reçoit des ajouts de BAO-4 dans
+  « Personnes » et « Temps passés » seulement, hors de « Budget » (BAO-8) et de « Lisser la charge » (BAO-26) ; si les lignes se
+  décalent, la coordination fusionne à la main. *(Orchestrateur, moment A, D-274.)*
+- RES-PERS2 est clos : rien n'est écrit dans sa fiche, les entrées CH-239 et CH-240 en tiennent lieu (même pratique que CH-143). *(Orchestrateur, moment A, D-274.)*
+
+### Essais attendus (rouges d'abord, sortie gardée)
+
+- **Intégration, fichier nouveau `tests/integration/bao4-fusion.test.ts`** (par `app.call('people.merge', …)`, jamais par le port
+  directement) : *(Orchestrateur, moment A, D-274.)*
+  1. Claire (inscrite) a 4 j le lundi et 1 j le mardi, Paul 1 j le lundi ; fusion « garder Paul » : Paul a 5 j le lundi et 1 j le
+     mardi ; `summary` sans `removedPeople` ; « Paul 6 » par personne. Rouge aujourd'hui : Claire reste « personne retirée ». *(Orchestrateur, moment A, D-274.)*
+  2. Personne gardée créée par la fusion : les temps vont à la personne créée. Nom hors liste absorbé : rien ne bouge. Personne
+     retirée, puis son nom absorbé : rien ne bouge. *(Orchestrateur, moment A, D-274.)*
+  3. **Projets clos et archivés** (B1-2) : Claire a des temps dans Alpha (actif), Beta (clôturé) et Gamma (archivé) ; Paul a une
+     période visée dans Beta qui chevauche ses jours :
+     - après la fusion, seuls les temps d'Alpha suivent ;
+     - ceux de Beta et de Gamma restent sous l'identifiant de Claire, comptés dans `removedPeople` ;
+     - le visa de Paul dans Beta est **intact**, et un visa de Claire dans Gamma n'est ni déplacé ni retiré ;
+     - un élément d'Alpha à la corbeille : ses temps suivent et reviennent sous Paul à la restauration ;
+     - Beta rouvert après la fusion : rien ne change (aucun rattrapage). *(Orchestrateur, moment A, D-274.)*
+  4. Autre unité le même jour : ce temps reste sous l'identifiant de Claire, compté dans `removedPeople` (1). *(Orchestrateur, moment A, D-274.)*
+  5. **Atomicité** : un déclencheur SQL temporaire fait échouer l'`UPDATE` de `timesheets_entries`. `people.merge` est refusé ;
+     Claire reste dans la liste, aucun alias n'est posé, aucun temps ni visa n'est déplacé. *(Orchestrateur, moment A, D-274.)*
+  6. **Visas d'un projet actif** : une période visée de Paul qui reçoit des temps de Claire perd son visa, sans ligne au Journal ;
+     le visa de Claire suit. *(Orchestrateur, moment A, D-274.)*
+  7. **Droits, en équipe** : un Responsable d'Alpha seulement fusionne Claire (temps dans Beta actif, qu'il ne lit pas) avec Paul,
+     lié à un autre compte :
+     - la réponse de `people.merge` est égale (identifiants mis à part) à celle d'une fusion sans temps ;
+     - son `history.list` (Alpha et espace) est identique avant et après ;
+     - aucun refus n'est inscrit ;
+     - les temps de Beta sont déplacés (lu en base). *(Orchestrateur, moment A, D-274.)*
+  8. **Sa propre personne** (R1-4). **Rémi, Responsable d'Alpha et Observateur de Beta**, lié à la personne « Rémi », absorbe
+     Claire, qui a des temps dans Alpha et dans Beta et n'a aucun compte. Rémi n'a pas `timesheets.setFor` dans Beta.
+     - Pour Rémi, la fusion est faite.
+     - Les temps de Claire **ne suivent pas** : ni dans Alpha, ni dans Beta.
+     - `timesheets.week(Beta)` de Rémi ne rend aucun jour de Claire.
+     - `timesheets.summary(Beta)` ne lui rend que le réalisé cumulé par élément, identique avant et après (aucun `byPerson`, aucune
+       note).
+     - Un essai par cas (a) à (f) du point 4 : (a) et (b), rien ne suit ; (c) à (f), les temps suivent.
+     - Même geste fait par Marc, Responsable des deux projets, vers « Rémi » (cas d) : les temps suivent Rémi. C'est la limite R1-2,
+       nommée dans le titre de l'essai. *(Orchestrateur, moment A, D-274.)*
+  9. **Défaire** : après `people.unmerge`, les temps restent à Paul et Claire n'est pas réinscrite. *(Orchestrateur, moment A, D-274.)*
+  10. **Historique** : aucun événement nouveau en base après la fusion (hors `access.account_selected`, provoqué par l'essai). *(Orchestrateur, moment A, D-274.)*
+  11. **Export anonymisé** (`backup.exportData`, `anonymizeOthers`) après la fusion : ni « Claire » ni « Paul » en clair (alias,
+      temps, événements) ; `timesheets_entries.person_id` vaut l'identifiant de Paul. *(Orchestrateur, moment A, D-274.)*
+- **Deux postes, ajout à `tests/integration/bao4-deux-postes.test.ts`** : fusion sur A avec des temps. Rien n'arrive au point ni
+  sur B (liste et temps de B inchangés). La ligne locale `people.merge` de `sync_ops` ne contient ni jour, ni quantité, ni note, ni
+  identifiant de temps. *(Orchestrateur, moment A, D-274.)*
+- **Écran, `tests/unit-web/bao4-fusion-texte.test.ts`** : la phrase du point 10 est présente quand `absorbListed` et absente
+  sinon ; les phrases d'avant sont toujours présentes. *(Orchestrateur, moment A, D-274.)*
+- **E2E, `tests/e2e/bao4-fusion.spec.ts`** (`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après
+  `node scripts/build.mjs`) : des temps saisis pour Claire, puis une fusion confirmée dans la liste des personnes (la phrase est lue
+  dans la fenêtre). L'onglet « Temps » montre Paul avec le total, sans aucune mention « personne retirée ». *(Orchestrateur, moment A, D-274.)*
+- **Non-régression à rejouer, sans modifier ces essais** : `bao4-*`, `res-pers-*`, `res-pers2-*`, `bao5-*`, `sav-anon-*`,
+  `ia-anon-etape1`, `recovery-fields-inventory`, `access`, `migrations-frozen`, `onglets-projet-garde` ; puis `npm run typecheck` et
+  `npm run lint:boundaries`. Un essai rouge d'une autre zone donne lieu à une demande ; il n'est jamais modifié. *(Orchestrateur, moment A, D-274.)*
+
+### Mutations à tuer (toutes ; fichier muté, puis rétabli à partir d'une copie)
+
+| Mutation | Essai qui doit la tuer |
+|---|---|
+| M1 appel du port retiré | 1 |
+| M2 arguments inversés | 1 |
+| M3 appel hors de la transaction, ou erreur avalée | 5 |
+| M4 appel même quand `removePersonId` est nul | 2 |
+| M5 exception « sa propre personne » retirée | 8 (a) |
+| M6 critère `keptAccountId` au lieu du lien réel | 8 (c) |
+| M7 exception appliquée hors équipe | 8 (f) |
+| M8 filtre des projets non modifiables retiré des temps | 3 |
+| M9 filtre retiré des visas seulement | 3 (visa de Beta) |
+| M10 nombre rendu par le port ajouté à la réponse ou au message | 7 |
+| M11 phrase de la fenêtre toujours affichée, ou jamais | essai d'écran |
+
+*(Orchestrateur, moment A, D-274.)*
+
+### Niveau
+
+**Niveau 3, Fable 5.2** : données personnelles (temps et notes d'une personne nommée) et droits (qui lit le détail après une
+fusion). Relecture indépendante de niveau 3 au moment C. *(Orchestrateur, moment A, D-274.)*
+
+### Dépendances et chevauchements avec les sessions en cours
+
+- **BAO-8** (`src/core/finance/**`, `src/core/portfolio/**`, `src/core/documents/portfolio-print.ts`) : aucun fichier commun, sauf
+  le chapitre 6 du guide, dans d'autres sections (annonce ci-dessus). BAO-8 n'appelle pas `valueActuals`. *(Orchestrateur, moment A, D-274.)*
+- **BAO-26** (`src/core/leveling/**`, lissage) : aucun fichier commun ; dans le chapitre 6, sa section est « Lisser la charge ». La
+  charge ne lit pas les temps par personne : la fusion est sans effet sur le lissage. *(Orchestrateur, moment A, D-274.)*
+- **SONDAGES-REUNIONS** et **TABLEAU-BLANC** : ni fichier ni fonction en commun. *(Orchestrateur, moment A, D-274.)*
+- **BAO-5** (aucune session active) : ses affectations suivent la fusion à la lecture ; les exceptions des points 3 et 4 ne s'y
+  appliquent pas. C'est écrit en limite, sans rien changer chez BAO-5. *(Orchestrateur, moment A, D-274.)*
+- **Ordre** : aucun préalable. **D4 d'abord, commits poussés ; puis l'étape 3, dans la même session.** *(Orchestrateur, moment A, D-274.)*
+
+### Questions au propriétaire
+
+Aucune. Les cas rares sont réglés par le choix le plus prudent (points 3 à 5). La réponse n° 34 est gardée telle quelle (P1-a). La
+question 6 reste renvoyée au sujet « équipe et droits ». *(Orchestrateur, moment A, D-274.)*
+
+### Reste à faire par la coordination avant le lancement (CTRL-5, moment A)
+
+- `git fetch --all --prune` ;
+- `node scripts/controle/check-overlaps.mjs --chantier BAO-4` ;
+- entrées CH-239 et CH-240 au registre ;
+- état « actif » de la ligne BAO-4, avec la mission de la relance (D4 puis étape 3) ;
+- à l'intégration : D4 passée à « traitée » ; la limite du journal du 2026-11-20 (l. 1388-1389) et la ligne de la relance 9
+  (l. 1910, « non branché ») marquées closes par un renvoi, sans réécrire l'histoire.
+
+Aucun de ces gestes n'est fait ici. *(Orchestrateur, moment A, D-274.)*
+
+## Étape 3 : feuille de la semaine tous projets (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A). Arbre lu : `wt-ma273`, tête `b379be875` (« D-273 : lancement de l'étape 4
+de BAO-26 »). Lecture seule : rien n'est construit ici. Numéros de ligne relevés sur cette tête. **Même session que D4** (décision de la coordination, D-274) : l'étape 3 commence quand D4
+est poussée, à partir de la tête de la branche après D4 (les numéros de ligne du service des temps peuvent alors avoir bougé). *(Orchestrateur, moment A, D-274.)*
+
+**Mission (rappel, fiche l. 25-27 et D11 l. 776-777)** : « feuille de la semaine tous projets dans « Mon travail » » — une personne voit
+et saisit **ses** temps de la semaine sur **tous ses projets**, au même endroit. UC-18 (temps saisis) ; UC-15 (« Mon travail ») en
+non-régression seulement. Aucun UC clos. *(Orchestrateur, moment A, D-274.)*
+
+### Constat vérifié (code et registre, tête `b379be875`)
+
+- **Aucune feuille tous projets n'existe.** `git grep` sur `src/` et `tests/` (mots « tous projets », `myWeek`, `weekAll`, `timesheets.`
+  hors `features/timesheets`) : rien ; aucune méthode `timesheets.*` n'est appelée hors de `src/renderer/features/timesheets/**`. Les
+  branches `claude/*` locales (dont `bao-4-temps-passes`, `bao-8-*`, `bao-26-*`, `sondages-reunions`, `tableau-blanc`,
+  `coord-fuites-d268`) n'ont **aucun commit** au-delà de la tête et ne touchent ni `my-work/**`, ni `timesheets`, ni
+  `features/types.ts`. Réserve : références locales de l'arbre, **sans** `git fetch` (lecture seule) — P-8 à refaire au lancement. *(Orchestrateur, moment A, D-274.)*
+- **Les méthodes existantes suffisent pour lire et saisir** (contrat `src/core/contracts/api/timesheets.ts`) :
+  - `timesheets.week` (l. 275 ; résultat l. 66-103) rend, **par projet**, la grille de la semaine (lundi à dimanche, `days`) de la
+    personne du compte (`self`), sur les seuls éléments lus qui portent une charge (`rows`, l. 87-88), avec verrous et refus du visa
+    (`review`, l. 97-102). Toujours permise au catalogue (`src/core/access/catalog.ts` l. 505-508, `callerChecked`) ; le service décide
+    à blanc et sans trace (`src/backend/modules/timesheets/service.ts`, `scope` l. 191-213 : projet non lu ou inconnu, **même refus**
+    `UNKNOWN_PROJECT` ; `week` l. 285-356).
+  - `timesheets.set` (l. 281-289) enregistre **ses propres** temps d'un projet, sans paramètre de personne, avec la garde
+    `expectedPersonId` (`CONFLICT` si le rattachement a changé, service l. 473-478). Écriture ordinaire du groupe `items`, portée : le
+    projet (catalogue l. 513). Note absente = inchangée (service l. 494).
+  - Personne du compte : `selfOf` (service l. 177-182) — personne liée au compte (`people.accountId`) ; espace individuel : personne du
+    nom du profil. Aucune : refus `NO_PERSON` (l. 160-161), rien n'est créé. *(Orchestrateur, moment A, D-274.)*
+- **« Un compte ne saisit que ses propres temps »** : vrai par construction — `timesheets.set` n'a pas de personne ; « pour une autre » est
+  `timesheets.setFor` (droit `finance`, catalogue l. 515), hors de cette étape. **« Lecture des projets qu'il ne lit pas »** :
+  `projects.list` ne rend que les projets lisibles, ou projetés s'ils contiennent au moins un élément lu
+  (`src/backend/modules/access/service.ts` l. 1541-1550) ; `timesheets.week` refuse un projet non lu comme un projet inconnu. *(Orchestrateur, moment A, D-274.)*
+- **« Mon travail »** (`src/renderer/features/my-work/**`, 3 fichiers) : projets actifs par `projects.list({ status: ['active'] })`, copies
+  rendues retirées (`data.ts` l. 251) ; droits lus sans trace par `readProjectRights` (`data.ts` l. 245 ;
+  `src/renderer/components/permissions.ts` l. 148) ; encarts à clés (`data.ts` l. 31-36, l'encart de MT-SEMAINE est la clé
+  `this-week`). **L'écran rend déjà les panneaux de module de l'emplacement `workspace`** : `MyWorkPage.tsx` l. 433
+  (`<ModulePanels placement="workspace" …/>`). Le même emplacement est rendu par `ProjectsPage.tsx` l. 344. *(Orchestrateur, moment A, D-274.)*
+- **Point d'extension existant** (titulaire **COORD**, ligne `UC38.panneaux-modules` du registre, l. 644) : `ModulePanel`
+  (`src/renderer/features/types.ts` l. 186-191), agrégé par `modulePanels()` (`src/renderer/features/registry.ts` l. 118-119) ; l'hôte
+  (`src/renderer/features/projects/module-panels.tsx` l. 24-28) ne rend rien tant que le compte actif est inconnu et **remonte chaque
+  panneau à chaque changement de compte** ; barrière d'erreur par panneau (`module-panel-list.tsx` l. 32-43). La route courante est lue
+  par `useNavigation().route` (`src/renderer/shell/navigation.tsx` l. 15 `{ kind: 'my-work' }`, l. 27-29, l. 54) ; mais `useNavigation()`
+  **lève une erreur** sans fournisseur (l. 54-56) ; le contexte lui-même est `NavigationContext` (l. 52). *(Orchestrateur, moment A, D-274.)*
+- **Frontières** : `scripts/check-boundaries.mjs` l. 122-127 — `features/<a>` n'importe pas `features/<b>` (sauf `projects`, `types`,
+  `registry`). « Mon travail » ne peut donc **pas** importer la grille de `features/timesheets` ; une grille écrite dans `my-work/**`
+  recopierait celle de l'onglet (`TimesheetTab.tsx`, `Grid` l. 85-362 ; aides pures `model.ts` l. 14-176) : contraire à CH-12. *(Orchestrateur, moment A, D-274.)*
+- **Élargir `ModulePanelPlacement`** (`types.ts` l. 163) d'une valeur `'my-work'` casserait le typage des panneaux d'extension, qui
+  passent `ctx.placement` à `extensions.panels` et `extensions.panelAction` (`src/renderer/features/extensions/panels-load.ts` l. 11-12,
+  `ExtensionPanels.tsx` l. 58 ; `ExtensionPanelPlacement`, `src/core/contracts/api/extensions.ts` l. 558) : passages chez un autre
+  titulaire. Écarté. *(Orchestrateur, moment A, D-274.)*
+- **Registre de « Mon travail »** : `ERGO.mon-travail` et `UC36.comptes-droits` (zone `src/renderer/features/my-work/**`) → IDENTITE,
+  **clos** (l. 682, 569, 85) ; `UC15.a-faire-semaine` → MT-SEMAINE, **clos** (l. 869, 414) ; `UC15.mon-travail-me-concerne` → PIL, passage
+  intégré, chantier encore « actif » au registre (l. 707, 94). Ligne de BAO-4 : `BAO4.boite-a-outils` (l. 888). *(Orchestrateur, moment A, D-274.)*
+- Contrôle automatique exécuté : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-4` → « **Verdict : aucun
+  chevauchement trouvé** » (mode statique : branches et fusions à blanc non contrôlées). Revue indépendante (P-2) : **faite**
+  (niveau 3, « prête avec corrections », D-274) ; corrections R3-1 à R3-7 appliquées dans cette section. *(Orchestrateur, moment A, D-274.)*
+
+### Choix de conception (proposition de la coordination)
+
+- **Panneau du module des temps, à l'emplacement `workspace` existant, rendu seulement sur la route « Mon travail »** : le composant vit
+  dans `src/renderer/features/timesheets/**` (zone de BAO-4), déclaré par `modulePanels` dans `timesheetsFeature`
+  (`features/timesheets/index.tsx` l. 19-32), et ne rend **rien** quand `useContext(NavigationContext)?.route.kind !== 'my-work'` (contexte absent compris ;
+  jamais `useNavigation()`, qui lève : relecture R3-2), donc rien sur « Projets ». **Hors de cette route, il n'appelle rien** (R3-1) : aucune
+  méthode d'API, aucun effet, aucun abonnement ; la garde de route est la première instruction du composant extérieur, et tout
+  chargement vit dans un composant intérieur monté seulement sur `my-work`. Il réutilise les aides de l'onglet (`model.ts`, `review.ts`) et, si besoin, un découpage de `Grid` **dans la zone**.
+  Raisons : aucune ligne de `my-work/**` modifiée, aucun contrat d'interface changé, remontée au changement de compte et barrière
+  d'erreur déjà fournies par l'hôte. *(Orchestrateur, moment A, D-274.)*
+- **Limites de ce choix, dites à l'écran et au guide** : le panneau est placé **après** les encarts (position de l'hôte,
+  `MyWorkPage.tsx` l. 433) ; il n'est ni déplacé ni masqué par « Personnaliser » (les encarts personnalisables sont la liste fermée
+  `MY_WORK_ENCARTS` + `this-week`, `data.ts` l. 31-36 ; une clé de plus serait un passage dans `my-work/**` et dans `core/ui/templates`,
+  hors de l'étape). Pour ne pas encombrer : **replié par défaut** (une ligne de totaux et le bouton « Saisir mes temps de la semaine ») ;
+  rien n'est rendu quand il n'y a rien à dire (aucun projet actif lu dont la méthode configure la charge ; ou aucun droit
+  `timesheets.set` nulle part **et** aucun temps de la semaine). État replié ou déplié non mémorisé (comme PIL-M). *(Orchestrateur, moment A, D-274.)*
+- Autre voie écartée : une grille écrite dans `my-work/**` (recopie de la grille, CH-12) ; un emplacement `'my-work'` nouveau (passages
+  dans les extensions, ci-dessus). Si la coordination préfère un **encart** masquable, c'est un sujet séparé (contrat des encarts), pas
+  cette étape. *(Orchestrateur, moment A, D-274.)*
+
+### Accord D11 (texte exact à inscrire par la coordination sous D11)
+
+- « **D11 — accordée, réduite (D-274, moment A, ORCH).** Aucun fichier de `src/renderer/features/my-work/**` n'est modifié, ni
+  `src/renderer/features/types.ts`, ni `src/renderer/features/registry.ts`, ni `module-panels.tsx` : la feuille de la semaine tous
+  projets est un **panneau du module `timesheets`** à l'emplacement `workspace` existant (`UC38.panneaux-modules`, COORD), rendu par
+  « Mon travail » (`MyWorkPage.tsx` l. 433) et **seulement** sur sa route (`route.kind === 'my-work'`) ; sur « Projets »
+  (`ProjectsPage.tsx` l. 344) il ne rend rien. Fichiers : ceux de la fiche (`src/renderer/features/timesheets/**`, essais `bao4-*`,
+  section du guide 06). Si la session constate qu'un fichier de `my-work/**`, `types.ts` ou `registry.ts` doit changer, elle s'arrête sur
+  ce point et écrit une demande ; aucun passage n'est accordé d'avance. » *(Orchestrateur, moment A, D-274.)*
+- **Titulaires et annonces P-6** : aucun fichier d'un autre n'est touché, donc aucune annonce P-6 obligatoire ; **annonces
+  d'information** (l'écran « Mon travail » montre un bloc de plus) : (1) journal de la fiche PIL (`PIL-pilotage-comptes-rendus.md`,
+  titulaire de `UC15.mon-travail-me-concerne`, chantier « actif » au registre) ; (2) note dans la preuve de `ERGO.mon-travail` (IDENTITE,
+  clos) et de `UC38.panneaux-modules` (COORD) au registre : « panneau `timesheets` sur la route « Mon travail » (BAO-4 étape 3, D-274) ».
+  MT-SEMAINE est clos : rien à annoncer. *(Orchestrateur, moment A, D-274.)*
+- **Registre** : ligne nouvelle `BAO4.semaine-tous-projets` | UC-18 (UC-15 en non-régression) | « Feuille de la semaine de ses propres
+  temps, tous projets lus, dans « Mon travail » (panneau du module) » | BAO-4 | `claude/bao-4-temps-passes` | `prévu` |
+  `src/renderer/features/timesheets/**` | D-274. *(Orchestrateur, moment A, D-274.)*
+
+### Attendu (vérifiable)
+
+1. **Lecture** : à l'ouverture de « Mon travail », pour la semaine du jour (jour local du poste ; flèches semaine précédente et suivante,
+   comme l'onglet), un appel `timesheets.week({ projectId, weekOf })` **par projet** rendu par `projects.list({ status: ['active'] })`,
+   copies rendues retirées (règle de `data.ts` l. 251, redite dans la zone). Projet dont la méthode ne configure pas la charge
+   (`configured: false`) : absent du panneau, compté dans une phrase (« N projets ne suivent pas les temps »). Projets clôturés ou
+   archivés : absents (`timesheets.set` y est refusé par `assertWritable`). *(Orchestrateur, moment A, D-274.)*
+2. **Seulement ce que le compte lit** : projets et éléments tels que rendus par `projects.list` puis `timesheets.week` — aucun autre
+   appel ne nomme un projet ou un élément. Un `NOT_FOUND` de `timesheets.week` (projet devenu illisible entre les deux appels) : le
+   projet est **omis sans nom ni compte** (règle des fuites D-267 : ne rien révéler) ; toute autre erreur : « N projets n'ont pas pu être
+   lus (erreur) », sans détail d'un autre projet. Les totaux (par jour, par projet, de la semaine) ne somment **que** les cases rendues. Une phrase **fixe**, toujours la même,
+   sous le titre du panneau et au guide (relecture R3-6) : « Seuls vos temps saisis sur ce poste, dans les projets que vous pouvez lire,
+   sont montrés. » Elle ne dépend d'aucune donnée (jamais « N projets omis »). *(Orchestrateur, moment A, D-274.)*
+3. **Grille** : lignes groupées par projet (nom, puis éléments : référence, titre) ; colonnes : les sept jours ; totaux par ligne, par
+   projet et par jour. **Unités jamais converties ni additionnées entre elles** : un projet en « h » et un autre en « j » donnent deux
+   totaux du jour (« 7 h · 0,5 j »). Temps d'une autre unité : la phrase existante (`otherUnitText`). Éléments terminés ou annulés : groupe
+   replié (`splitRows`). Par défaut, dans chaque projet, seules les lignes **dont la personne est en charge** ou **qui portent déjà un temps
+   de la semaine** sont dépliées ; les autres éléments lus du projet sont dans « Autres éléments (N) », replié (voir le champ `inCharge`
+   ci-dessous). *(Orchestrateur, moment A, D-274.)*
+4. **Saisie** : offerte dans un projet seulement si le projet se modifie (`projectWritable`) **et** si l'aperçu des droits donne `yes`
+   pour `timesheets.set` dans ce projet (`readProjectRights(['timesheets.set'])` ; `partial` = non, règle `entryAccess` de `model.ts`
+   l. 166-170). Sinon la ligne du projet est en lecture seule avec la raison existante (`READ_ONLY_PROJECT`, `READ_ONLY_ACCOUNT`). Jours
+   verrouillés par un visa (`review.locks`) : cases désactivées ; périodes refusées : motif rendu (la personne le lit, D-265 q. 19). Le panneau n'offre **aucun** geste de visa : réponse du
+   propriétaire du 2026-11-27, « personne n'approuve ses propres heures » (un autre compte vise les temps du chef de projet ; seul, ses
+   heures restent « non visées »). Jour
+   non travaillé : permis et signalé (`nonWorkedText`, calendriers lus par **un seul** `workcal.get` pour tout le panneau (`loadCalendarsByProject(account)`,
+   `src/renderer/api/workcal.ts` l. 76 : jours communs et jours portés par projet prêté), jamais un appel par projet (relecture R3-3) ;
+   illisibles : rien de signalé). *(Orchestrateur, moment A, D-274.)*
+5. **Enregistrer** : un bouton « Enregistrer la semaine » envoie, **projet par projet**, un `timesheets.set({ projectId, entries,
+   expectedPersonId })` avec les seules cases changées (`draftChanges`), sous le compte lu au chargement (`callFor(account, …)`). Chaque
+   projet est atomique ; il n'y a pas d'atomicité entre projets : l'écran dit quels projets sont enregistrés et lesquels ont échoué (avec
+   le message du serveur), garde le brouillon des seuls projets en échec. **Brouillon non enregistré** (relecture R3-7) : il n'est gardé nulle part (aucun
+   stockage local d'une donnée personnelle) ; il est perdu en quittant « Mon travail », en changeant de semaine, en changeant de compte
+   (l'hôte remonte le panneau) ou en fermant l'application. Limite écrite au guide et au journal. Les notes ne se saisissent pas ici (note absente = inchangée) ;
+   une note existante est signalée sur sa case (texte rendu à la personne elle-même), et vider une case qui porte une note le dit avant
+   l'envoi (« retirer ce temps retire aussi sa note »). *(Orchestrateur, moment A, D-274.)*
+6. **Aucun refus inscrit** par l'affichage : lectures toujours permises seulement ; `timesheets.set` jamais appelé « pour voir » ;
+   `timesheets.setFor`, `summary`, `reviewSettings` jamais appelés par le panneau. Aucune ligne `access_denial` nouvelle. *(Orchestrateur, moment A, D-274.)*
+7. **Aucun rôle ni droit changé** : ni catalogue, ni préréglage, ni `MODULE_VIEWS`, ni plafond de `tests/unit/access.test.ts`. Aucune
+   méthode nouvelle (rien dans `recovery-fields.ts`, `f3b-garde-inventaire`, `sync/service.ts`). Aucune surveillance : ni comparaison
+   entre personnes, ni alerte « feuille non remplie ». *(Orchestrateur, moment A, D-274.)*
+8. **Compte sans personne rattachée** (`self: null`) avec au moins un projet où la saisie serait offerte : une phrase, une fois (`NO_PERSON`
+   ou `NO_PERSON_TEAM` de l'onglet), aucune grille, aucune personne créée. *(Orchestrateur, moment A, D-274.)*
+9. Clavier (flèches dans la grille, `nextEnabledRow`), lecteur d'écran (en-têtes de lignes et de colonnes, groupe nommé par le projet),
+   français, thème clair et sombre (jetons de `styles.css`), comme l'onglet. *(Orchestrateur, moment A, D-274.)*
+10. **Guide** : une sous-section « Dans Mon travail : la semaine de tous vos projets » **dans** la section « Temps passés » du chapitre 6
+    (`docs/guide/06-risques-budget.md` l. 519-689), avec les limites ci-dessous. Aucune autre section du chapitre (BAO-8 et BAO-26 y
+    écrivent en même temps). Un renvoi d'une ligne au chapitre 1 (« L'écran d'arrivée : « Mon travail » », l. 86) : **demande**, pas un
+    passage. *(Orchestrateur, moment A, D-274.)*
+
+**Hors de l'étape, dit en limite (sujet « équipe et droits », D-259 et D-264)** : qui rattache une personne à un compte (question 6, D10) ;
+mise à jour des rôles « Valideur » déjà copiés (question 10) ; qui vise (question 18, proposition 21 a ; règle confirmée par le propriétaire le 2026-11-27 : « personne n'approuve ses propres
+heures », un autre compte vise les temps du chef de projet, et seul, ses heures restent « non visées ») ; un responsable qui tient deux
+comptes, ou un compte délié (limite (a) de la relance 9, m1 de la relance 10). Le panneau ne vise rien et ne saisit jamais pour une autre
+personne. Temps **propres au poste** (D-259) : la semaine tous projets ne montre que les temps saisis sur ce poste. *(Orchestrateur, moment A, D-274.)*
+
+### Méthodes d'API et contrat
+
+- **Aucune méthode nouvelle** : `projects.list`, `timesheets.week`, `timesheets.set`, `access.status`, `access.myPermissions` (par
+  `readProjectRights`), `workcal.get` (par `loadCalendarsFor`). Pas de méthode « tous projets » côté serveur : une lecture par projet
+  garde la décision de lecture **par projet et par élément** déjà essayée ; un enregistrement multi-projets atomique demanderait une
+  écriture nouvelle (catalogue, inventaires, rejeu) pour un gain faible. *(Orchestrateur, moment A, D-274.)*
+- **Un ajout compatible au contrat** (titulaire BAO-4 ; **écrit par la coordination avant le lancement**, avec sa ligne § 8), dans
+  `TimesheetWeekRow` (`timesheets.ts` l. 57-64), après `cells` :
+
+  ```ts
+    /**
+     * Étape 3 (D-274) : la personne affichée est en charge de l'élément (champ de ressource du bloc `workload`, résolu par la liste des
+     * personnes : même règle que la réestimation). Absent sinon. Sert à l'ordre et au dépliage de la grille ; aucun droit n'en dépend.
+     */
+    inCharge?: true;
+  ```
+
+  Service : rempli dans `week` (l. 325-339) par `inCharge(def, workload, item, person, dir)` (l. 237-240) **pour la personne affichée**.
+  Aucune fuite : l'élément est lu, et son champ de ressource est déjà lisible par ce compte. Ligne § 8 de `docs/CONTRACTS.md` : « 2026-11-27 |
+  `src/core/contracts/api/timesheets.ts` (étape 3) : `TimesheetWeekRow.inCharge` facultatif (la personne affichée est en charge de
+  l'élément) | BAO-4 | ajout compatible ». *(Orchestrateur, moment A, D-274.)*
+- **Attentes des essais existants (relecture R3-4)** : `inCharge` change la forme des lignes rendues par `timesheets.week`. Les essais
+  `bao4-*` (fichiers du chantier) qui comparent une ligne entière (`toEqual` ou `toStrictEqual` sur un objet de ligne de la semaine)
+  sont mis à jour par la session, avec la valeur `inCharge` attendue, et chacun est nommé au journal ; ceux qui ne lisent qu'un champ
+  (`rows.map((r) => r.title)`, `cells`) ne changent pas. Hors des `bao4-*`, seul `tests/unit/access.test.ts` nomme `timesheets.week`
+  (motif du plafond, sans forme de ligne) : aucun essai d'une autre zone n'est touché. *(Orchestrateur, moment A, D-274.)*
+
+### Fichiers et passages
+
+- **Fichiers attribués (inchangés)** : `src/renderer/features/timesheets/**` (panneau nouveau, par exemple `WeekAllProjects.tsx` et
+  `week-all.ts` pour les aides pures ; `index.tsx` : champ `modulePanels`) ; `src/backend/modules/timesheets/service.ts` (`inCharge` dans
+  `week` seulement) ; `src/core/timesheets/**` si une aide pure y a sa place (totaux par unité) ; essais `bao4-*` ;
+  `docs/guide/06-risques-budget.md` (section « Temps passés » seulement) ; cette fiche. *(Orchestrateur, moment A, D-274.)*
+- **Contrat** : `timesheets.ts`, **seulement** l'ajout ci-dessus, déjà écrit par la coordination (la session ne le réécrit pas). *(Orchestrateur, moment A, D-274.)*
+- **Aucun passage** sur `my-work/**`, `types.ts`, `registry.ts`, `module-panels.tsx`, `ProjectsPage.tsx`, `catalog.ts`, `access/**`,
+  `src/core/finance/**`, `workload.ts`. *(Orchestrateur, moment A, D-274.)*
+
+### Essais, rouges d'abord (sortie gardée)
+
+- **Unitaires** (`tests/unit/bao4-semaine-tous-*.test.ts` ou `tests/unit-web/bao4-semaine-tous-*.test.ts`) : totaux par jour **par
+  unité** (« h » et « j » jamais additionnés) ; temps d'une autre unité non comptés ; cases verrouillées exclues de `draftChanges` ;
+  saisie offerte seulement avec `projectWritable` et `yes` (`partial` = non) ; lignes dépliées par défaut = `inCharge` ou déjà un temps ;
+  phrase « N projets ne suivent pas les temps » ; phrase fixe de R3-6 ; aucun rendu **et aucun appel** hors de la route `my-work`, ni
+  sans `NavigationContext` (R3-1, R3-2) ; un seul `workcal.get` pour N projets (R3-3). *(Orchestrateur, moment A, D-274.)*
+- **Intégration** (`tests/integration/bao4-semaine-tous.test.ts`) — **non-fuite à deux comptes**, en équipe : projets Alpha et Beta ;
+  Anna, Contributrice d'Alpha seulement, liée à la personne « Anna » ; Rémi, Responsable des deux, saisit pour Anna dans Beta
+  (`setFor`) :
+  - pour Anna, `projects.list` ne rend pas Beta ; `timesheets.week(Beta)` rend le refus d'un projet **inconnu**, message identique à
+    celui d'un identifiant inexistant ; la somme des semaines lues par Anna **n'inclut pas** les temps de Beta ;
+  - Anna limitée à un type d'élément dans Alpha : un temps d'Anna saisi par Rémi sur un élément d'un autre type n'est ni rendu ni compté ;
+  - `inCharge` : vrai pour l'élément dont Anna est la ressource, absent ailleurs, absent pour un élément qu'elle ne lit pas (non rendu) ;
+  - aucun `access_denial` inscrit par la suite d'appels du panneau ; `history.list` d'une Observatrice identique avant et après ;
+  - Anna enregistre Alpha : une ligne au Journal (qui, pour qui ; ni jour ni quantité) ; aucune ligne dans Beta. *(Orchestrateur, moment A, D-274.)*
+- **e2e** (`tests/e2e/bao4-semaine-tous.spec.ts`, `PROJECT_OS_REQUIRE_ACCESS=1`) : deux projets (unités « h » et « j ») ; « Mon travail »
+  → « Saisir mes temps de la semaine » ; saisie dans les deux, enregistrement, totaux justes par unité ; l'onglet « Temps » de chaque
+  projet montre les mêmes cases ; un jour visé verrouillé ; en équipe, un second compte ne voit pas le projet qu'il ne lit pas (ni nom
+  ni total) ; le panneau absent de « Projets » ; échec d'un projet (projet clôturé entre la lecture et l'envoi) : l'autre est enregistré,
+  le message le dit. Non-régression jouée : `mt-semaine-encart`, `pil-mon-travail`, `ux-mon-travail-liste`, `bao4-temps`,
+  `bao4-visa-equipe`, `sav4-bandeau` (panneaux de l'espace). *(Orchestrateur, moment A, D-274.)*
+
+### Mutations à tuer (toutes)
+
+- M1 totaux du jour additionnés toutes unités confondues ; M2 saisie offerte avec `partial` ; M3 `timesheets.setFor` ou un `personId`
+  envoyé ; M4 un projet `NOT_FOUND` affiché ou compté ; M5 jours verrouillés modifiables ; M6 copie rendue gardée ; M7 panneau rendu sur
+  « Projets » ; M8 brouillon d'un projet enregistré perdu après l'échec d'un autre ; M9 `inCharge` posé pour la personne du compte au lieu
+  de la personne affichée ; M10 un appel d'API ou un effet fait hors de la route `my-work` (essai : panneau monté sur « Projets » et
+  sans `NavigationContext`, aucun appel) ; M11 un `workcal.get` par projet au lieu d'un seul (essai : nombre d'appels pour trois
+  projets) (relecture R3-5). *(Orchestrateur, moment A, D-274.)*
+
+### Niveau du modèle
+
+- **Niveau 3, Fable 5.2** (comme les étapes de droits de BAO-4) : données personnelles (temps d'une personne nommée sur plusieurs projets)
+  et droits (lecture par projet et par élément, refus indiscernables). Relecture de niveau 3 au moment C. *(Orchestrateur, moment A, D-274.)*
+
+### Dépendances et chevauchements avec les sessions en cours (D-272, D-273)
+
+- **BAO-8** (`claude/bao-8-annees`, `claude/bao-8-portefeuille`) : `src/core/finance/**` (dont `workload.ts` **en lecture**),
+  `access/service.ts` (commentaires, CH-237), export du portefeuille. L'étape 3 ne touche **aucun** de ces fichiers et n'importe rien de
+  neuf de `finance` ; fichier commun : `docs/guide/06-risques-budget.md` — BAO-8 écrit « Par année et par nature » (l. 253), BAO-4 la
+  seule section « Temps passés » (l. 519) : ajouts seuls, fusion à la main par l'orchestrateur. *(Orchestrateur, moment A, D-274.)*
+- **BAO-26 étape 4** (`claude/bao-26-lissage`, lancée à `b379be875`) : lit `workload.ts` et `critical-path.ts`, écrit
+  `src/core/leveling/**`, `features/complements/**` et « Lisser la charge » au guide 06 (fin de « Charge et capacité », l. 337). Aucun
+  fichier commun hors du guide (sections distinctes). Sa fiche demande « toutes les étapes de BAO-4 intégrées » (l. 6) : l'étape 3 ne
+  change ni `workload.ts` ni le reste à faire ; **proposition** : la coordination écrit dans la fiche BAO-26 que l'étape 3 de BAO-4 n'en
+  est pas un préalable (seules comptent les étapes qui touchent la charge). *(Orchestrateur, moment A, D-274.)*
+- **SONDAGES-REUNIONS relance 2** et **TABLEAU-BLANC relance 2** : réunions, sondages, tableau blanc ; aucun fichier commun ; « Mon
+  travail » lit `meetings.list` mais l'étape 3 n'y touche pas. *(Orchestrateur, moment A, D-274.)*
+- **`src/renderer/features/registry.ts`** : non modifié (le panneau est déclaré dans `timesheetsFeature`, déjà inscrit). **Ordre** : après D4,
+  dans la même session (D-274) ; en parallèle des quatre sessions de D-273. À l'intégration : jouer aussi les essais `module-panels`. *(Orchestrateur, moment A, D-274.)*
+
+### Hypothèses et points non vérifiés
+
+- *Hypothèse* : le coût de N appels `timesheets.week` (un par projet actif) reste acceptable ; aucune mesure faite. **Seuil de mesure
+  (relecture R3-3) : 20 projets actifs** — la session mesure l'ouverture du panneau à 20 projets (un `timesheets.week` par projet, un
+  seul `workcal.get`) et écrit la durée au journal ; si elle gêne, demande (pas de méthode nouvelle sans décision). *(Orchestrateur, moment A, D-274.)*
+- *Non vérifié* : qu'un `PosError` levé par le service des temps (`NOT_FOUND`) n'inscrit aucun `access_denial` — à prouver par l'essai
+  d'intégration ci-dessus, pas supposé. *(Orchestrateur, moment A, D-274.)*
+- *Non vérifié* : `git fetch` (P-8) — à faire par la coordination avant le lancement ; revue indépendante (P-2) faite (D-274). *(Orchestrateur, moment A, D-274.)*
+
+### Questions au propriétaire
+
+- **Aucune.** Semaine du lundi au dimanche : déjà la règle du contrat (`days`, l. 73) et du visa (R-c, point 1). Jours non travaillés :
+  saisie permise et signalée (étape 1). Unités différentes entre projets, projets clos, enregistrement par projet, notes non saisies ici,
+  panneau replié : **choix de la coordination**, prudents et réversibles, dits à l'écran et au guide. *(Orchestrateur, moment A, D-274.)*

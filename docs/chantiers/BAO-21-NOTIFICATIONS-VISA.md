@@ -524,3 +524,396 @@ autres et dis-le au journal.
   --statique --chantier BAO-21` : « Verdict : aucun chevauchement trouvé » (4 « À examiner par la revue », les mêmes qu'au début).
   Commit et push sur `claude/bao-21-notifications` seulement ; aucune pull request ; aucun `.github/` ; aucune exécution GitHub Actions.
   Intégration au produit assemblé : à faire par l'orchestrateur.
+
+## Étape 3, lancement (moment A, ORCH)
+
+Arbre lu : `/home/user/wt-ma273`, tête `b379be875` (contenue dans `origin/claude/orch-sauvegarde`), en lecture seule. Chaque numéro de
+ligne cité ci-dessous a été relu sur cette tête. Quand il diffère de celui des sections plus haut (écrites sur `9f965d0c`), **celui-ci
+fait foi**. Les marques [V] (vérifié dans le code ou en exécutant une commande), [H] (hypothèse, à sonder par la session) et
+[P] (proposition de la coordination) séparent ce qui est sûr de ce qui ne l'est pas. Cette section a été corrigée après une relecture
+indépendante de niveau 3 (« prête avec corrections », Q6 détachée). *(Orchestrateur, moment A, D-274.)*
+
+### Préalables de l'étape 3 (remplacent ceux des l. 8-11)
+
+- (1) **Q6 : non requise pour l'étape 3.** Décision de la coordination : la Q6 est inchangée à l'étape 3. « Pour vous » saute un projet
+  lu en partie et le dit (appliqué en attendant). La lecture carte par carte est renvoyée au chantier « Équipe et droits », où le
+  propriétaire a choisi le 2026-11-27 de construire la grille fine des droits. Raison, constatée par sonde : la clé de `recordDenial`
+  (`src/backend/modules/access/service.ts`, l. 1388-1398) ne contient pas le type. Chaque ouverture du panneau inscrirait donc des
+  refus que la règle de la minute ne regrouperait pas comme prévu. *(Orchestrateur, moment A, D-274.)*
+- (2) **D2**, posée par la coordination avant le lancement (texte plus bas). *(Orchestrateur, moment A, D-274.)*
+- (3) **D1(c)** : classement arrêté ici, appliqué par la coordination à l'intégration (texte plus bas). *(Orchestrateur, moment A, D-274.)*
+- **Réponse du propriétaire à la Q7**, 2026-11-27, mot pour mot : « oui tant que c'est ouvert mais il faut un historique avec la cause
+  du changement pour avoir une trace en cas de désaccord ou conflit ». *(Orchestrateur, moment A, D-274.)*
+
+### Constat vérifié
+
+- [V] **Rien de l'étape 3 n'existe**, ni sur l'assemblage ni sur une branche non intégrée. `src/core/doc-reviews/`,
+  `src/backend/modules/docreviews/`, `src/renderer/features/docreviews/` et `src/core/contracts/api/docReviews.ts` sont absents. Aucune
+  occurrence de `docReview` ni de `document_review` dans `src/` ni dans `tests/`, et aucune dans les branches distantes en avance sur
+  la tête (`git grep` branche par branche). `origin/claude/bao-21-notifications` (`3d674181a`) est entièrement dans la tête.
+  *(Orchestrateur, moment A, D-274.)*
+- [V] Contrôle `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-21` exécuté sur la tête : « Verdict : aucun
+  chevauchement trouvé », avec les 4 mêmes « À examiner par la revue ». *(Orchestrateur, moment A, D-274.)*
+- [V] **Genres** :
+  - `HISTORY_KINDS` (`src/core/contracts/api/core.ts`, l. 66-125) suit l'ordre alphabétique : `'document',` l. 81,
+    `'document_template',` l. 82. `document_review` n'y est pas ;
+  - `tests/integration/tl2-historique-api.test.ts` (l. 159-185) exige que tout `entityKind: '…'` écrit sous `src/backend` soit dans
+    l'énumération (l. 181), puis appelle `history.list` pour chaque genre (l. 183) ;
+  - le libellé du genre pour l'audit se trouve dans `src/backend/modules/backup/audit.ts`, où `document_template:` est à la l. 121.
+
+  D2 peut donc entrer avant la session sans rien rendre rouge. *(Orchestrateur, moment A, D-274.)*
+- [V] **Filtre de l'historique** :
+  - `filterHistoryEvents` : `access/service.ts`, l. 2809-2855 (fiche : 2445-2480) ;
+  - `elementEvents` : l. 3024-3069. Quand l'`entityId` est un élément, il décide par la lecture de cet élément (`readsId`,
+    l. 3041-3042), avant toute règle de module ;
+  - `moduleOfEventKind` (l. 353-360) classe `document_review` dans le module `documents`, à cause du préfixe `document_`. Cette règle
+    ne joue que si l'`entityId` n'est pas un élément ;
+  - avec `entityId` = l'élément document (fiche, l. 260-263), un relecteur qui lit ce document reçoit l'événement par
+    `history.list({ entityId })` ;
+  - pour un élément non lu, `history.list({ entityId })` rend `[]` sans trace (l. 1287-1291).
+
+  *(Orchestrateur, moment A, D-274.)*
+- [V] **Réduction des événements** : les actions `document_review` ne sont pas dans `OBJECT_CONTENT_EVENTS` (l. 423-445).
+  - `reduceObjectEvents` (l. 3141-3163) rend l'événement neutre pour un lecteur partiel dès qu'une chaîne de ses données est un élément
+    ou une proposition connus et non lus ;
+  - `neutralForReader` (l. 2937-2960) le rend neutre dès qu'une chaîne nomme un projet non lu, y compris dans un motif (faux positif
+    admis).
+
+  D'où la règle : **les données d'un événement de visa ne citent aucun autre élément**. Rien n'est à changer dans
+  `access/service.ts`. *(Orchestrateur, moment A, D-274.)*
+- [V] **« Pour vous » aujourd'hui** (`src/renderer/features/reminders/activity-data.ts`) :
+  - il saute un projet dont `projects.get` ou `history.list` n'est pas acquis sans condition (l. 109-113) et le dit
+    (`activity-model.ts`, l. 60) ;
+  - il lit `history.list({ projectId, kinds: ['item', 'comment'], limit: 200 })` (l. 117).
+
+  À l'étape 3, seul `kinds` change. *(Orchestrateur, moment A, D-274.)*
+- [V] **Documents** :
+  - `documents.get` est une lecture `item('documentId')` du groupe `documents` (`catalog.ts`, l. 413 ; fiche : 399). Elle rend
+    `DocumentDetail.versions` (`contracts/api/documents.ts`, l. 353-373) et `currentVersion` (l. 385) ;
+  - le statut reste le workflow du type (`documents/service.ts`, l. 2-3) ;
+  - le mot « examiner » est **déjà pris** : `awaitingReview` (l. 388-392), `documentReviewSignal` et `documentReviewCell` (registre,
+    `UC27.signal-hors-module`, FORMATS). Le circuit ne les lit pas pour décider, ne les modifie pas et n'emploie pas ce mot ;
+  - le visa ne touche pas `documents.ts` : il n'entre pas dans la file de CH-131.
+
+  *(Orchestrateur, moment A, D-274.)*
+- [V] **Droits** :
+  - le groupe `documents` existe (`ACCESS_GROUPS`, `catalog.ts`, l. 68-99) ;
+  - « Contributeur » a l'écriture des documents (`core/access/presets.ts`, l. 50), « Valideur » non (l. 53-70) ;
+  - le bloc BAO-21 du catalogue occupe les l. 951-954 ;
+  - la borne des méthodes toujours permises de `tests/unit/access.test.ts` est de 95 (l. 196), et l'étape 3 n'en ajoute aucune.
+
+  *(Orchestrateur, moment A, D-274.)*
+- [V] **Modèles à suivre** :
+  - garde « seul l'auteur » des commentaires : `comments/service.ts`, l. 107-111, et `canChangeComment`, `core/domain/card-notes.ts`,
+    l. 42 ;
+  - tables répliquées de portée projet : `comments/index.ts`, l. 33-34 ;
+  - rejeu sous le compte auteur : `backend/api/dispatcher.ts`, l. 327-332 ;
+  - mots du visa : `MILESTONE_DECISIONS`, `contracts/entities.ts`, l. 432 ;
+  - comparaison des noms : `sameName`, `core/domain/workcal-resolve.ts`.
+
+  *(Orchestrateur, moment A, D-274.)*
+- [V] **Points d'attache relus** :
+
+  | Fichier | Point d'attache sur cette tête |
+  |---|---|
+  | `src/renderer/features/types.ts` | `ItemFieldMarks`, l. 139-154 |
+  | `src/renderer/features/registry.ts` | `itemFieldMarks()`, l. 103-104 ; `mailsendFeature,` l. 82 ; dernier import l. 40 |
+  | `src/renderer/features/projects/ItemEditor.tsx` | encarts, l. 551 |
+  | `src/backend/modules/registry.ts` | `analysesModule,` l. 98, `techLogModule,` l. 99 ; imports l. 47-49 |
+  | `src/core/contracts/api/index.ts` | imports l. 53-54 ; `ApiSpec` l. 56 ; `mailsend: mailsendParams,` l. 136 ; exports l. 142-143 |
+  | `src/backend/modules/sync/recovery-fields.ts` | bloc BAO-21, l. 430-432 |
+  | `tests/integration/f3b-garde-inventaire.test.ts` | dernier bloc d'ajout, l. 159-164 |
+  | `tests/unit/migrations-frozen.test.ts` | `activity.0001_seen` l. 270 |
+  | `src/renderer/features/history/JournalPage.tsx` | `KIND_LABELS` l. 23 ; `document:` l. 47 |
+  | `src/core/journal/action-labels.ts` | commentaires, l. 159-162 |
+  | `docs/guide/08-documents-modeles.md` | « ## Ranger les documents dans un dossier partagé de l'entreprise », l. 369 |
+  | `docs/guide/04-projets-vues.md` | « ### Pour vous », l. 1531 |
+
+  *(Orchestrateur, moment A, D-274.)*
+- [V] **Export anonymisé** :
+  - `src/backend/modules/backup/anonymize.ts` reconnaît comme identifiant de compte toute colonne au motif
+    `(^|_)(account_id|profile_id|actor_id|account_key|granted_by_id)$` (`PERSON_ID_COLUMN`, l. 221) ;
+  - il reconnaît comme nom les colonnes de `PERSON_NAME_COLUMNS` (l. 171-196) et de `PERSON_NAME_TABLE_COLUMNS` (l. 202-218) ;
+  - il relève les noms orphelins des événements (modèle : l'auteur d'un lien, l. 805-809).
+
+  `tests/integration/sav-anon-inventaire.test.ts` fige les tables (l. 46-77), exige que chaque colonne soit classée une seule fois
+  (l. 459-481) et refuse une déclaration de l'aide sur une table absente (l. 483-491). Le titulaire de `anonymize.ts`,
+  SAV-ANON-COURRIELS, est actif sans session (CH-130). Précédent : la coordination classe elle-même (SR-D4). *(Orchestrateur, moment A, D-274.)*
+
+### Ce que la coordination fait avant le lancement
+
+- **D2, deux lignes, puis vérification** :
+  1. dans `src/core/contracts/api/core.ts`, après la l. 81 (`  'document',`) et avant `'document_template',` :
+     ```ts
+       'document_review',
+     ```
+  2. dans `src/backend/modules/backup/audit.ts`, après la l. 121 (`  document_template: 'Modèle de document',`) :
+     ```ts
+       document_review: 'Visa d’un document',
+     ```
+
+  Rien d'autre dans ces deux fichiers. Ligne du journal des contrats (`docs/CONTRACTS.md` § 8, à la suite de la dernière) :
+  `| 2026-11-27 | \`src/core/contracts/api/core.ts\` (\`HISTORY_KINDS\` += \`document_review\`) et \`src/backend/modules/backup/audit.ts\` (libellé du genre) (coordination, demande D2 de BAO-21 ; UC-27, UC-37 ; D-274) | Genre d'événement du circuit de visa d'un document, écrit par le module \`docreviews\` (étape 3 de BAO-21), \`entityId\` = l'élément document. | Additif ; aucun autre type changé. |`
+
+  Annonce P-6 au journal de GANTT-LIENS (CH-128 cite `core.ts`). Vérification : `npx vitest run
+  tests/integration/tl2-historique-api.test.ts tests/integration/w4-1-journal-genres.test.ts`, puis `npm run typecheck`.
+  *(Orchestrateur, moment A, D-274.)*
+- **D1(c), classement arrêté maintenant, appliqué à l'intégration (moment C)** : la session crée **exactement** les colonnes
+  ci-dessous. Les noms sont choisis pour que l'aide les reconnaisse déjà, sauf le nom du relecteur. *(Orchestrateur, moment A, D-274.)*
+
+  Table `doc_review_circuits` (répliquée, portée projet par `project_id`) :
+
+  | Colonne | Classement |
+  |---|---|
+  | `id`, `project_id`, `document_id`, `version_id` | `ID` |
+  | `version` | `NOMBRE` |
+  | `due_on` | `DATE` (facultative) |
+  | `state` | `ETAT` (`open`, `closed`, `withdrawn`) |
+  | `created_by_actor_id`, `ended_by_actor_id` | traitées par l'aide (motif) : pas de ligne dans `INVENTAIRE` |
+  | `created_at`, `ended_at` | `DATE` |
+  | `rev` | `REV` |
+
+  Table `doc_review_reviewers` (répliquée, portée projet) :
+
+  | Colonne | Classement |
+  |---|---|
+  | `id`, `circuit_id`, `project_id` | `ID` |
+  | `position` | `NOMBRE` |
+  | `reviewer_account_id` | traitée par l'aide (motif) ; `NULL` pour un relecteur sans compte |
+  | `reviewer_name` | nom d'une personne : passage de la coordination ci-dessous |
+  | `verdict` | `ETAT` (`favorable`, `favorable_with_reserves`, `unfavorable`, ou `NULL` avant le visa) |
+  | `reason` | `libre('motif d’une réserve ou d’un refus, saisi : noms connus et adresses remplacés ; un nom inconnu de l’espace reste')` |
+  | `change_cause` | `libre('cause du dernier changement de visa, saisie ; les causes d’avant sont dans l’historique')` |
+  | `source` | `libre('source d’un visa reçu et inscrit (courriel, papier…), saisie')` |
+  | `inscribed` | `technique('marque « visa reçu, inscrit par un autre » (0 ou 1)')` |
+  | `given_by_actor_id` | traitée par l'aide (motif) |
+  | `given_at` | `DATE` |
+
+  À l'intégration, la coordination :
+  1. ajoute les deux tables à `TABLES_FIGEES`, avec le commentaire « // BAO-21 étape 3 : circuit de visa d'un document. » ;
+  2. ajoute les deux blocs à `INVENTAIRE` ;
+  3. fait un passage sur `anonymize.ts` (annonce P-6 à SAV-ANON-COURRIELS ; **CH-242**) :
+     - `doc_review_reviewers: new Set(['reviewer_name'])` dans `PERSON_NAME_TABLE_COLUMNS` ;
+     - à côté du relevé de l'auteur d'un lien (l. 805-809), le relevé des noms des relecteurs des événements `document_review`
+       (`reviewers[].name`, `reviewer.name`, lecture tolérante) ;
+     - un cas d'essai : nom d'un relecteur sans compte, motif et cause qui citent un compte, tous remplacés dans les tables et dans
+       les événements.
+
+  Limite écrite : le motif, la cause et la source restent du texte libre, et un nom inconnu de l'espace y reste.
+  *(Orchestrateur, moment A, D-274.)*
+- **Registre et fiche** :
+  - ligne BAO-21 et `BAO21.boite-a-outils` : « étape 3 lancée le … (branche `claude/bao-21-notifications`, niveau 3) » ;
+  - **CH-241** : ajouts de l'étape 3 aux fichiers partagés (liste plus bas) ;
+  - **CH-242** : passage de la coordination sur `anonymize.ts` à l'intégration ;
+  - Q6 de cette fiche : « Non requise pour l'étape 3 ; lecture carte par carte renvoyée au chantier « Équipe et droits » (D-274) » ;
+  - Q7 ajoutée avec la réponse du propriétaire mot pour mot.
+
+  *(Orchestrateur, moment A, D-274.)*
+
+### Attendu (étape 3 de la fiche, mots de la Q5 appliqués, Q7 répondue)
+
+- **Gestes**, chacun une transaction et une ligne d'historique de genre `document_review`, `entityId` = l'élément document, avec les
+  actions `docReview.opened`, `docReview.visaGiven`, `docReview.visaChanged`, `docReview.visaInscribed`, `docReview.closed` et
+  `docReview.withdrawn` :
+  - **ouvrir** un circuit sur **une version numérotée** (`version` lue par `ctx.app.call('documents.get', …)` sous les droits de
+    l'appel), avec les relecteurs nommés et une date souhaitée facultative ;
+  - **poser son visa** ;
+  - **changer son visa** (Q7) ;
+  - **inscrire un visa reçu** (Q1) ;
+  - **clore** ;
+  - **retirer**.
+
+  Les relecteurs sont nommés à l'ouverture. Pour en changer, on retire le circuit et on en ouvre un autre [P]. *(Orchestrateur, moment A, D-274.)*
+- **Mots** (Q5) : « Favorable », « Favorable avec réserves », « Défavorable ». Le motif est obligatoire pour les deux derniers
+  (2 000 signes au plus, borne à l'origine et au point). Aucune dérogation. *(Orchestrateur, moment A, D-274.)*
+- **Changer son visa (Q7, réponse du propriétaire)** :
+  - seulement tant que le circuit est ouvert ;
+  - seulement par le relecteur lui-même, ou, pour un relecteur sans compte, par l'ouvreur qui avait inscrit le visa ;
+  - avec une **cause du changement obligatoire** (2 000 signes au plus) ;
+  - mêmes règles de motif que pour un premier visa ;
+  - l'événement `docReview.visaChanged` porte l'**ancien visa** (mot et motif), le **nouveau**, la **cause**, et, par l'événement lui-même,
+    l'**auteur** et la **date**. L'historique garde ainsi chaque changement, pour une trace en cas de désaccord ou de conflit ;
+  - l'encart montre le visa en place et « changé le … : cause … », avec l'accès à l'historique de l'élément ;
+  - circuit clos ou retiré : changement refusé, toujours (à l'origine, au point et au rejeu) ;
+  - un changement sans cause est refusé à l'origine et au point.
+
+  *(Orchestrateur, moment A, D-274.)*
+- **Garde par l'identifiant du compte, toujours** (à l'origine, au point et au rejeu) : `actor.id === reviewer_account_id`. Le nom n'est
+  qu'un libellé. Un relecteur qui a un compte n'est **jamais** inscriptible par un autre. *(Orchestrateur, moment A, D-274.)*
+- **Visa reçu (Q1)** :
+  - seulement pour un relecteur sans compte, seulement par l'ouvreur (même garde au rejeu), avec une source obligatoire (200 signes au
+    plus) ;
+  - l'encart dit « Visa de X, inscrit par Y le …, source : … », jamais « posé par X » ;
+  - **homonyme (R2-1)** : un relecteur nommé « sans compte » dont le nom est, par `sameName`, celui d'un compte actif de l'espace est
+    **refusé** à l'ouverture, à l'origine et au point. La phrase demande de choisir le compte. Le visa de cette personne ne peut ainsi
+    jamais être inscrit par un autre.
+
+  *(Orchestrateur, moment A, D-274.)*
+- **Poste seul (R2-4)** : sans équipe, aucun compte n'existe et tout visa est un visa reçu (« Pièges », l. 294-296). Le libellé dit
+  « Visa de X, inscrit sur ce poste par Y (nom du profil) le …, source : … ». La limite est dite à l'écran et au guide 08 : sur un poste
+  seul, le logiciel ne peut pas prouver que le relecteur a lui-même donné son visa. *(Orchestrateur, moment A, D-274.)*
+- **Aucune validation officielle prise à la place d'un humain** : aucun chemin du code ne pose un visa ni ne change le statut. Aucune
+  transition d'office, ni « quand tout est visé ». Le circuit informe, il ne bloque rien (UC-27, R-07). *(Orchestrateur, moment A, D-274.)*
+- **Aucun rôle ni droit changé** :
+  - lecture `docReview.list` : `item('documentId')`, groupe `documents` ;
+  - écritures dans le groupe `documents` : `docReview.open` en `item('documentId')` ; `giveVisa`, `changeVisa`, `inscribeVisa`,
+    `close` et `withdraw` en `entity()`, cible rendue par le module, comme `comment.edit` (`catalog.ts`, l. 1063) ;
+  - aucun groupe nouveau, aucune méthode toujours permise, préréglages non touchés ;
+  - clore et retirer suivent l'écriture du document [P].
+
+  **Limites dites**, renvoyées à « Équipe et droits » :
+  - un relecteur sans l'écriture des documents ne vise pas : c'est le cas du « Valideur » et de l'« Observateur » ;
+  - un relecteur qui ne lit que le document ne peut pas ouvrir la fiche (`ProjectPage.tsx`, l. 259) ;
+  - aucun avertissement n'est tiré des droits d'un autre à la nomination.
+
+  *(Orchestrateur, moment A, D-274.)*
+- **Élément lu sans le groupe `documents` (R2-2)** [H, à sonder d'abord] : un compte lit l'élément document par le groupe des objets,
+  sans lire le groupe `documents`. `documents.get` et `docReview.list` lui sont alors refusés. Pour ce compte :
+  - l'encart **s'abstient** (aperçu des droits, sans refus inscrit) et dit « Visas non lus par votre compte » ;
+  - les événements `document_review` lui arrivent ou non par l'historique selon le filtre réel. La sonde le dit et c'est écrit au
+    journal ;
+  - s'ils arrivent, ils ne disent rien de plus que la règle des fuites ne permet ;
+  - une écriture du circuit lui est refusée.
+
+  Essai d'intégration dédié. *(Orchestrateur, moment A, D-274.)*
+- **Fichier de projet (R2-3)** [H] : le module `projectfile` ne cite aucune table de module (aucune mention de `card_comments` sous
+  `src/backend/modules/projectfile/`). Le circuit de visa ne voyagerait donc pas dans un fichier de projet déposé ou relayé. La session
+  le vérifie par un essai sur le modèle de `f1a-*`. Si c'est confirmé, c'est une limite écrite au guide 08 (« les visas restent dans
+  l'espace, ils ne partent pas dans le fichier du projet ») ; aucun ajout au fichier de projet. *(Orchestrateur, moment A, D-274.)*
+- **Règle des fuites (D-267)** : toute fuite trouvée se corrige maintenant, par le choix prudent, sans question et sans changer aucun
+  rôle ni aucun droit. Un compte qui ne lit pas le document ne reçoit ni événement, ni nom, ni motif, ni cause, ni nombre de visas.
+  Forme fixée des données :
+  - `opened` : `{ ref, title, circuitId, version, dueOn?, reviewers: [{ accountId | null, name }] }` ;
+  - `visaGiven` et `visaInscribed` : `{ ref, title, circuitId, version, reviewer: { accountId | null, name }, verdict, reason?, inscribed, source? }` ;
+  - `visaChanged` : idem, plus `before: { verdict, reason? }` et `cause` ;
+  - fin : `{ ref, title, circuitId, version }`.
+
+  Aucun autre élément n'est cité. *(Orchestrateur, moment A, D-274.)*
+- **Version** : un visa porte sur la version numérotée et n'est pas repris par une version nouvelle. L'encart dit « Ces visas portent
+  sur la version N ; la version M n'est pas visée ». *(Orchestrateur, moment A, D-274.)*
+- **Encart « Visas »** : par `itemFieldMarks`, seulement pour un type qui porte le trait `document`, sans passage dans `ItemEditor.tsx`.
+  Il montre l'état (« 2 visas sur 3, 1 réserve »). Ses mots sont distincts de « version à examiner ». L'état est écrit, pas seulement
+  en couleur. *(Orchestrateur, moment A, D-274.)*
+- **« Pour vous »** :
+  - lignes « Visa demandé » et « Visa posé » (dont « Visa changé ») depuis les événements `document_review` lus ;
+  - `kinds` du chargeur : `['item', 'comment', 'document_review']`, et rien d'autre ne change dans la lecture ;
+  - mes propres gestes sont exclus ; un circuit clos ou retiré ne demande plus rien ;
+  - un projet lu en partie reste sauté et dit (Q6 inchangée) ;
+  - sur un poste seul, « Pour vous » reste vide par construction.
+
+  *(Orchestrateur, moment A, D-274.)*
+
+### Fichiers et passages bornés (titulaire : BAO-21 ; CH-241 ; annonces P-6)
+
+- **Attribués** (inchangés, l. 90-109) : `src/core/doc-reviews/**`, `src/core/contracts/api/docReviews.ts`,
+  `src/backend/modules/docreviews/**` (migration `docreviews.0001_init`), `src/renderer/features/docreviews/**`,
+  `src/core/activity/**`, `src/renderer/features/reminders/activity-*.ts(x)`, les essais `bao21-*` et cette fiche.
+  *(Orchestrateur, moment A, D-274.)*
+- **Partagés (ajouts seuls, annoncés au journal)** :
+
+  | Fichier | Ajout |
+  |---|---|
+  | `src/core/contracts/api/index.ts` | import après l. 54 ; `& DocReviewsApi` au bout de l. 56 ; `docReview: docReviewParams,` avec commentaire après l. 136 ; noms au bout des l. 142-143 |
+  | `src/backend/modules/registry.ts` | import après l. 48 ; `docReviewsModule,` après l. 98 |
+  | `src/renderer/features/registry.ts` | import après l. 40 ; `docReviewsFeature,` après l. 82 |
+  | `src/core/access/catalog.ts` | lignes `docReview.*` avant l. 954 |
+  | `src/backend/modules/sync/recovery-fields.ts` | avant l. 432 : `open: create(…)` ; `giveVisa`, `changeVisa`, `inscribeVisa: create(…)` (motif, cause, source) ; `close` et `withdraw: none()` |
+  | `tests/integration/f3b-garde-inventaire.test.ts` | après l. 164 : `MODULE_DIR.docReview` et `BY_SERVICE.docReview` |
+  | `tests/unit/migrations-frozen.test.ts` | après l. 270, si la session fige sa migration |
+  | `src/renderer/features/history/JournalPage.tsx` | après l. 47 : `document_review: 'Visa d’un document',` |
+  | `src/core/journal/action-labels.ts` | après l. 162 : « Circuit de visa ouvert », « Visa posé », « Visa changé », « Visa reçu inscrit », « Circuit de visa clos », « Circuit de visa retiré » |
+  | `docs/guide/08-documents-modeles.md` | « ## Visas d'un document » avant l. 369, avec les limites (droits, homonyme, poste seul, fichier de projet, nouvelle version) |
+  | `docs/guide/04-projets-vues.md` | une puce sur les visas à la fin de « ### Pour vous » |
+
+  *(Orchestrateur, moment A, D-274.)*
+- **Non touchés** : `core.ts` et `audit.ts` (D2, coordination), `access/service.ts`, `documents/**`, `documents.ts`, `presets.ts`,
+  `anonymize.ts` et `sav-anon-inventaire.test.ts` (D1(c), coordination), `projectfile/**`, `ItemEditor.tsx`, `ReminderCenter.tsx`.
+  Un besoin hors de cette liste fait l'objet d'une demande. *(Orchestrateur, moment A, D-274.)*
+
+### Essais rouges d'abord, mutations
+
+- **Rouges d'abord** (sortie gardée) :
+  - unitaires `tests/unit/bao21-visa-*.test.ts` :
+    - état du circuit et mots ;
+    - motif exigé ;
+    - garde par identifiant ;
+    - visa reçu réservé à un relecteur sans compte et à l'ouvreur ;
+    - homonyme refusé ;
+    - changement : ouvert seulement, cause exigée, ancien et nouveau visa gardés ;
+    - version ;
+  - intégration `tests/integration/bao21-visa-*.test.ts`, deux comptes, point et rejeu réels :
+    - forgés au point : visa et changement par un autre compte, `documentId` d'un autre projet, relecteur substitué, visa reçu pour un
+      relecteur qui a un compte ou pour un homonyme d'un compte actif, changement sur un circuit clos ;
+    - compte qui ne lit pas le document : rien ;
+    - compte qui ne lit que ce document : il reçoit la demande par `history.list({ entityId })` ;
+    - élément lu sans le groupe `documents` (R2-2) ;
+    - historique d'un changement : ancien, nouveau, cause, auteur et date ;
+    - balayage : aucune transition ;
+    - nouvelle version ;
+    - fichier de projet (R2-3) ;
+    - poste seul : libellé (R2-4) ;
+  - écran `tests/unit-web/bao21-visa-*.test.tsx` ;
+  - e2e `tests/e2e/bao21-visa.spec.ts` : ouvrir, viser, changer avec cause, état du document inchangé.
+
+  *(Orchestrateur, moment A, D-274.)*
+- **Mutations** (chacune tuée, sortie au journal, fichier rétabli) :
+
+  | N° | Mutation |
+  |---|---|
+  | V1 | garde du relecteur retirée à l'origine |
+  | V2 | garde retirée au rejeu seulement |
+  | V3 | relecteur comparé par le nom |
+  | V4 | motif non exigé pour « Défavorable » |
+  | V5 | `entityId` = le circuit |
+  | V6 | visas reportés sur la nouvelle version |
+  | V7 | transition du statut au dernier visa |
+  | V8 | visa reçu accepté pour un relecteur qui a un compte |
+  | V9 | visa reçu inscrit par un autre que l'ouvreur |
+  | V10 | identifiant d'un autre élément dans les données d'un événement |
+  | V11 | avertissement tiré des droits d'un autre |
+  | V16 | `document_review` absent des genres lus par « Pour vous » |
+  | V17 | relecteur « sans compte » homonyme d'un compte actif accepté |
+  | V18 | changement accepté sans cause |
+  | V19 | changement accepté sur un circuit clos ou retiré |
+  | V20 | ancien visa absent de l'événement de changement |
+  | V21 | changement par un autre compte que le relecteur |
+
+  V12 à V15 sont retirées avec la Q6. *(Orchestrateur, moment A, D-274.)*
+- **Voisins à rejouer** (un seul vitest à la fois) :
+  - historique et Journal : `tl2-historique-api`, `w4-1-journal-genres`, `w4-1-journal-genres-ecran`, `aud-8-journal-actions` ;
+  - inventaires : `recovery-fields-inventory`, `f3b-garde-inventaire`, `migrations-frozen` ;
+  - droits : `presets-sans-assistant`, `access`, `access-replay-scope`, `acces-fuites-balayage-complet`, `acces-fuites-historique`,
+    `coord-d268-historique-module` ;
+  - réplication et fichier de projet : `sync-portees*`, `f1a-*` ;
+  - BAO-21 et rappels : `bao21-*`, `a4-rappels*`, `tl1b-*`.
+
+  `sav-anon-inventaire` deviendra rouge dès la migration : à mettre en demande D1(c), la coordination le classe à l'intégration. Puis
+  `npm run typecheck`, `npm run lint:boundaries`, l'e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après
+  `node scripts/build.mjs`, et `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-21`. *(Orchestrateur, moment A, D-274.)*
+
+### Niveau, branche, dépendances et chevauchements
+
+- **Niveau 3** (Fable 5.2, effort élevé). Motifs : droits, garde rejouée, données personnelles. **Branche
+  `claude/bao-21-notifications`** (celle du registre), avancée à la tête de `claude/orch-sauvegarde` après D2. Session à part. Relecture
+  indépendante de niveau 3 avant l'intégration. *(Orchestrateur, moment A, D-274.)*
+- **Sessions en cours**, aucun fichier commun avec la liste ci-dessus :
+  - BAO-8 années : `src/core/finance/**`, guide 06 ;
+  - BAO-8 portefeuille : `src/core/portfolio/indicators.ts`, `portfolio-print.ts`, `IndicatorsPanel.tsx`, guide 07, et les
+    commentaires de `access/service.ts` (CH-237). L'étape 3 ne touche pas ce fichier ; un besoin éventuel attend l'intégration de BAO-8
+    portefeuille ;
+  - BAO-26 étape 4 : `src/core/leveling/`, `complements`, guide 06 (fiche BAO-26, l. 258-263) ;
+  - SONDAGES-REUNIONS relance 2 : `minutes-text.ts`, guide 09 ;
+  - TABLEAU-BLANC relance 2 : `whiteboard-svg.ts`.
+
+  *(Orchestrateur, moment A, D-274.)*
+- **File du contrat des documents (CH-131)** : sans objet. Tout besoin dans `documents.ts` fait l'objet d'une demande, qui prend son
+  tour. *(Orchestrateur, moment A, D-274.)*
+
+### Hypothèses et points ouverts
+
+- [H] R2-2 (élément lu sans le groupe `documents`) et R2-3 (fichier de projet) sont lus dans le code, non sondés. La session les sonde
+  d'abord et écrit le résultat au journal. *(Orchestrateur, moment A, D-274.)*
+- [H] Le Journal applique peut-être aux événements `document_review` la règle du module `documents` (port
+  `HISTORY_MODULE_RULE_SERVICE`). À constater et écrire, sans rien corriger hors de la zone. *(Orchestrateur, moment A, D-274.)*
+- **Renvoyés au chantier « Équipe et droits »** : la Q6 (lecture carte par carte) ; le visa d'un relecteur sans l'écriture des
+  documents ; l'ouverture de la fiche par un lecteur partiel. *(Orchestrateur, moment A, D-274.)*
