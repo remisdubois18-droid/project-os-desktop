@@ -9,6 +9,7 @@
  * rendue selon la méthode lue (`deps[0]`), la liste des sauvegardes automatiques en contient une. Le parcours réel, en espace
  * d'équipe, est dans `tests/e2e/equipe-droits-3a-droits-ecran.spec.ts`.
  */
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -125,5 +126,12 @@ describe('« Restaurer cette sauvegarde… » après une vérification (l. 427)'
     const html = render(false);
     expect(html).not.toContain('Restaurer cette sauvegarde…');
     expect(html).toContain('Sauvegarde valide');
+  });
+
+  // Réserve R1 du moment C (coordination, D-274) : le résultat d'une vérification reçoit le droit de restaurer lu, jamais une valeur fixe.
+  it('branchement : le résultat d’une vérification reçoit `canRestore={canRestore.allowed}`', () => {
+    const page = readFileSync(new URL('../../src/renderer/features/backup/BackupPage.tsx', import.meta.url), 'utf8');
+    expect(page).toMatch(/<BackupResult result=\{result\} canRestore=\{canRestore\.allowed\}/);
+    expect(page).not.toMatch(/canRestore=\{true\}/);
   });
 });

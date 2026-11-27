@@ -911,3 +911,32 @@ n'est converti). Un schéma dont **toutes** les versions récentes sont d'un for
 geste « Repartir de cette version » masque, par choix explicite de la personne, une dernière version simplement non valide
 (elle reste dans l'onglet « Documents »). Pas d'essai rouge à l'écran pour la base de `apply` en T2b ni pour la garde en
 lecture seule seule. L'intégration sur le produit assemblé reste à faire par l'orchestrateur.
+
+### 2026-11-27 — annonce de la coordination (P-6, D-274, TB-3 du tableau blanc)
+
+- TABLEAU-BLANC, étape TB-3, intégrée dans `integ-d274b` (demande TB-D14) : passages recopiés du journal de TB-3. *(Orchestrateur, moment C, D-274.)*
+
+- **Passages (annonces P-6, à recopier par la coordination aux journaux de `SCHEMAS-CONSTRUCTION.md` et de
+    `BAO-16-EXPORTS-IMPRESSION.md`)** — rien d'autre que ce qui suit :
+    - SCHEMAS, nouveaux par passage (CH-256) : `src/core/diagrams/model-rules.ts`, `src/core/diagrams/svg-parts.ts`.
+    - SCHEMAS, `src/core/diagrams/model.ts` : commentaire de tête ; imports ; `DIAGRAM_LIMITS`, `DIAGRAM_COLORS`,
+      `DiagramColor`, `DIAGRAM_ID_PATTERN` réexportés par leur nom depuis `model-rules.ts` ; aides privées retirées ; libellés
+      par la règle commune (aide privée `labelText`) ; message « Sorte de schéma inconnue » ; schéma étroit rendu privé
+      (`narrowModelSchema`) et `diagramModelSchema` par aiguillage ; types `AnyDiagramModel`, `AnyDiagramKind` ;
+      `checkNarrow` privé, `checkDiagram` par aiguillage ; types rendus de `parseDiagramBytes` et `encodeDiagram` ;
+      `emptyDiagram` par le contrôle étroit.
+    - SCHEMAS, `src/core/diagrams/svg-writer.ts` : imports ; pièces déplacées vers `svg-parts.ts`, réexport de `displayLabel`
+      et `wrapLabel` ; type et renvoi de `diagramSvg`. `geometry.ts` : `borderPoint` déplacé, réexporté par son nom.
+      `outline.ts` : imports ; type et renvoi de `outlineEntries` et de `diagramOutline`. `index.ts` : quatre lignes (et un
+      commentaire).
+    - SCHEMAS, service : `src/backend/modules/documents/diagram-store.ts` (deux types) ; `diagram-export.ts` (libellé, refus
+      `.vsdx`).
+    - SCHEMAS, écran : `src/renderer/features/diagrams/DiagramEditor.tsx` (état, garde, rendu), `model-ops.ts` (refus dans
+      `finish`), `png-export.ts` (import et type du paramètre).
+    - COORD (CH-131) : `src/core/contracts/api/documents.ts` — import l. 25 (`type AnyDiagramModel` remplace
+      `type DiagramModel`), type du résultat de `documents.readDiagram` l. 1221, commentaire de `documents.createDiagram`
+      l. 838-843 ; `src/core/documents/print-html.ts` — import l. 16, commentaire l. 36, type l. 52 ; aucune ligne de rendu,
+      `PRINT_CSP` inchangée (pour BAO-16 : la figure « graphique » et `chartSvg` ne sont pas touchés).
+    - Essais d'autres responsables : `tests/unit/schemas-t1-modele.test.ts` l. 62 et `schemas-t0-print-figures.test.ts`
+      l. 53 (`'whiteboard'` → `'bpmn'`) ; `schemas-t1-ecrivains.test.ts` l. 104 et 229 (modèle relu rétréci par une garde de
+      sorte, deux lignes et un commentaire chacune).

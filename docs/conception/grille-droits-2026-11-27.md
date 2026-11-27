@@ -29,7 +29,7 @@ Légende : **[D]** décision citée ; **[V]** constat vérifié dans l'arbre (fi
 5. **Contrat G0** [V § 2.5] : texte exact au § 2.3 ; sur la copie jetable, `tsc` (serveur et écran) : 0 erreur ;
    `tests/unit/access.test.ts` (plafond 95) : vert, non modifié ; huit mutations, huit tuées ; suite complète : voir § 2.5.
 6. **Chiffrage refait** [H § 4.3] : au moins 36 h d’agent pour la grille (G0 à G4b), au moins 46 h avec les droits annoncés à l'écran
-   (T2a, T2b) ; LST (étape 1b), préalable déjà prévu, au moins 12 h.
+   (T2a, T2b) ; LST (étape 1b), préalable déjà prévu, au moins 16 h (règle R-52 pour environ 1 600 lignes ; corrigé au moment C).
 7. **Quatre questions au propriétaire** (§ 5.1) : « Valider » comprend-il « Modifier » ; faut-il « seulement ce qui le concerne » ;
    faut-il des profils tout faits ; la fiche du projet est-elle toujours visible. Les cas rares sont tranchés au plus prudent et dits
    (§ 5.2).
@@ -860,7 +860,7 @@ personnalisé) : `projects.delete`, `restore`, `archive`, `unarchive`, `migrate`
 | socle | 41 | — | — | lectures d'espace `anyScope` (règle 7) |
 | hors grille d'un projet | — | — | — | 12 nommées ci-dessus ; 116 d'administration ; 88 à cible espace (méthodes, modèles, portefeuille, sauvegardes, personnes…) ; 95 toujours permises |
 
-Total : 367 dans la grille ou le socle + 12 + 116 + 88 + 95 = 666 [V]. Les vues de module des lignes d'éléments (registre des
+Total : 355 dans la grille ou le socle (314 + 41) + 12 + 116 + 88 + 95 = 666 [V] (corrigé au moment C : 367 comptait deux fois les 12 méthodes hors grille). Les vues de module des lignes d'éléments (registre des
 risques, budget) portent des totaux : sans « le concerne », une ligne est vue en entier ou pas du tout, donc ces totaux ne
 débordent pas de la ligne. Un total qui mêle plusieurs lignes (charge, portefeuille, tableau de bord) suit les filtres déjà en
 place pour un lecteur partiel (`filterModuleView`, `service.ts` l. 1722 ; `filterPortfolioOverview`, l. 2353) ; G1b les rejoue
@@ -923,7 +923,7 @@ avec un compte à grille (essais existants `acces-fuites-*`, `coord-d268-*`, `t7
 | **G1a** (noyau pur, rien de branché) | table des places des 666 capacités et socle dans `domains.ts` ; `grid.ts` : `compileGrid`, resserrement ; identifiant et libellé du rôle système dans `sharing.ts` (`SHARING_ROLE_IDS.custom`, niveau `custom` hors de `HeldLevel` tant que G1b n'est pas là) | `src/core/access/{domains,grid,sharing,index}.ts` | `tests/unit/equipe-droits-g1a-compilation.test.ts` : instantané des places (0 orpheline, 0 double) ; chaque niveau compile le précédent ; K seulement si tout est sur Modifier ; resserrement ; tout sur Voir ⊆ Lecture et tout au plus haut ⊆ Modification, capacité par capacité (jamais plus que le partage simple) ; grille `null` → liste vide. `tests/integration/equipe-droits-g1a-sens-inchange.test.ts` : décisions d'aujourd'hui sur un jeu fixe (Marc, Paul, Tom, Nadia, Sophie ; un rôle libre par type ; un rôle à règle « @moi »), instantané. Mutations : niveau qui ne compile pas le précédent ; K sans condition ; capacité « hors grille » compilée | G0 au contrat ; réponses aux questions 1 et 4 |
 | **1b — LST** (fuite, déjà à la fiche) | `items.list`, `links.list`, vue des dépendances : v19.3 § 3.5, reconstruite sur la tête | `src/backend/modules/access/service.ts`, `src/core/access/masking.ts`, essais `equipe-droits-1b-*` | ceux de la v19.3 § 3.5, avec les prénoms de la fiche | 1a intégrée (même fichier) |
 | **G1b** (branchement) | migration `access.0005` (colonne `grid`, ligne du rôle système) ; état de décision : permissions compilées des attributions à grille, calculées à la lecture de l'état, jamais écrites ; mémo vidé à toute écriture des projets, des méthodes et des accès, locale ou reçue ; `shareProject` avec `custom` à la place du refus de G0 ; `sharesView` avec `gridShares` ; délégation (C4) ; N+1 (C8) ; réception (§ 3.6) ; aperçu (`effective`) ; libellé de `access.shareProject` au catalogue (texte) | `src/backend/modules/access/{service,sharing,reach,migrations,index}.ts`, `src/core/access/{decision,delegation,catalog}.ts` (une ligne de texte dans `catalog.ts`) | `tests/integration/equipe-droits-g1b-*.test.ts` : Paul (Actions : Voir ; Budget : Modifier ; Temps : Valider) lit les actions, tient le budget, vise les temps de Tom et **pas les siens**, ne voit ni risque ni réunion ni leurs traces dans les listes, l'historique, la recherche, le portefeuille, les exports ; passer de Lecture à Personnalisé retire ce qui dépassait ; retrait ; transfert de propriétaire ; compte désactivé ; Tom (Lecture) et un rôle libre refusés pour régler une grille ; grille enregistrée d'une version 2 ou à sujet inconnu : aucun droit (mutation « lue telle quelle ») ; Sophie, N+1 de Paul, ne lit pas Alpha par l'accès personnalisé de Paul (mutation) ; réception `partial` si un sujet est sur Aucun, `entire` si tous sont au moins sur Voir (mutations) ; renommer puis réduire : capacité perdue, `access_roles.permissions` inchangé ; type ajouté à la méthode après le réglage : couvert sans redémarrer (mutation « mémo non vidé ») ; `g1a-sens-inchange` vert ; rejeu au point réel ; essais `acces-fuites-*`, `coord-d268-*`, `sec2*` rejoués | G1a ; 1a et 1b intégrées ; relecture de la synchronisation pour `reach.ts` |
-| **G2** (écran) | onglet « Partage » : choix « Personnalisé », fenêtre des sujets (une ligne, quatre choix), sujets sans type masqués, « Copier les droits de… », phrase sur `phases` (§ 3.2) et sur la limite du § 3.6 ; R-51 : l'écran annonce, le noyau décide | `src/renderer/features/access/SharingTab.tsx` (et un fichier nouveau `GridDialog.tsx`), `access.css` | `tests/unit-web/equipe-droits-g2-*.test.ts`, `tests/e2e/equipe-droits-g2-grille.spec.ts` (Marc règle Paul, Paul ouvre Alpha) | G1b ; maquette montrée au propriétaire ; réponses 1 à 3 |
+| **G2** (écran) | onglet « Partage » : choix « Personnalisé », fenêtre des sujets (une ligne, quatre choix), sujets sans type masqués, « Copier les droits de… » (source : un accès du même projet, ou d'un projet dont l'appelant gère la liste des accès — jamais la grille d'un projet qu'il ne gère pas, D-267), phrase sur `phases` (§ 3.2) et sur la limite du § 3.6 ; R-51 : l'écran annonce, le noyau décide | `src/renderer/features/access/SharingTab.tsx` (et un fichier nouveau `GridDialog.tsx`), `access.css` | `tests/unit-web/equipe-droits-g2-*.test.ts`, `tests/e2e/equipe-droits-g2-grille.spec.ts` (Marc règle Paul, Paul ouvre Alpha) | G1b ; maquette montrée au propriétaire ; réponses 1 à 3 |
 | **T2a** (droits annoncés, serveur) | le compte lit sa propre grille : champ additif `grid` sur le résultat d'`access.myPermissions` (méthode déjà « toujours permise » : plafond inchangé) ; commit de contrat en tête de tranche | `src/core/contracts/api/access.ts`, `src/backend/modules/access/service.ts` | `equipe-droits-t2a-*` : Paul reçoit sa grille, jamais celle de Tom ; compte sans accès personnalisé : champ absent | G1b |
 | **T2b** (droits annoncés, écran) | onglets et boutons absents selon la grille, avec la phrase qui dit pourquoi ; réemploi de `decisionFor` (`src/renderer/components/permissions.ts` l. 59) et de l'aide de l'étape 3a | écrans des modules, un passage borné par module | `equipe-droits-t2b-*` (unit-web, e2e) | T2a ; 3a intégrée ; 3b (mots des droits) |
 | **G3** (rôles et préréglages existants) | **réduite** : aucune conversion ; un texte dans l'onglet « Rôles » (« mode avancé ; pour partager un projet, passez par son onglet Partage ») | `MembersPage.tsx` (texte) | e2e : les cinq préréglages se copient comme avant | G2 ; peut être fondue dans G2 |
@@ -964,7 +964,7 @@ Ce sont des **planchers** : la relecture de niveau 3 et ses corrections ne sont 
 | **Grille, G0 à G4b** | **36 h** | la fourchette dite au propriétaire (« au moins 32 à 49 h ») tient |
 | T2a, T2b | 4 h ; 6 h | pour que l'écran de Paul ne montre pas ce que sa grille ferme |
 | **Avec les droits annoncés** | **46 h** | |
-| 1b (LST), préalable | 12 h | fiche : « environ 1 600 lignes à refaire » ; déjà prévue, hors du chiffre de la grille |
+| 1b (LST), préalable | 16 h (au moins) | fiche : « environ 1 600 lignes à refaire » ; déjà prévue, hors du chiffre de la grille |
 | Si la question 1 dit « valider sans modifier » | + 3 h | un cinquième choix par ligne, compilation et essais |
 | Si la question 2 dit oui (« le concerne ») | + 10 h | port des participants, listes et totaux sous condition, réception |
 | Si la question 3 dit oui (profils) | + 4 h | constante des profils, écran, essais |
@@ -973,6 +973,11 @@ Ce sont des **planchers** : la relecture de niveau 3 et ses corrections ne sont 
 ## 5. Questions au propriétaire et cas tranchés
 
 ### 5.1 Les quatre questions (règles de droits nouvelles seulement) [O]
+
+> **Réponses du propriétaire (2026-11-27, D-274, réponses 11 à 13)** : question 1 « Oui, Valider comprend Modifier » ; question 2 « Toutes
+> les actions » (un sujet se donne en entier) ; question 3 « Non, partir d'un accès existant » (aucun profil prêt). Question 4 (la fiche du
+> projet visible à qui n'a qu'un sujet) : **tranchée « oui » par la coordination**, faible enjeu, réversible, dite au propriétaire. Le contrat
+> G0 de ce document correspond à ces réponses sans changement. *(Orchestrateur, moment C, D-274.)*
 
 Projet Alpha : Marc en est le propriétaire ; Paul et Tom sont chefs de projet ; Nadia est au PMO ; Sophie est la responsable (N+1)
 de Paul.
@@ -1022,7 +1027,7 @@ de Paul.
 
 ### 5.3 Points ouverts sans question [O]
 
-- Classement de chacune des 41 lectures du socle et des 367 capacités : instantané de G1a, relu au niveau 3.
+- Classement de chacune des 41 lectures du socle et des 355 capacités : instantané de G1a, relu au niveau 3.
 - Méthodes du visa d'un document, à classer à leur intégration.
 - `backup.auditQuery` et `backup.auditExportCsv` (cible « projet facultatif ») : rangées avec l'historique par leur groupe ; à
   confirmer par G1a (le Journal d'un projet suit-il `historique` sur Voir ?).

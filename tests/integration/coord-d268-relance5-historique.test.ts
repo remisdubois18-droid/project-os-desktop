@@ -131,10 +131,13 @@ describe('COORD-FUITES-D268, relance 5, m2 (relecture r3) — « Dernière activ
         return e ? `${e.entityKind}:${e.action}` : null;
       });
     }
-    // Dernier événement de Bêta : l'attribution du rôle de « Bêta seul », de portée « projet », inscrite dans son historique.
+    // Dernier événement de Bêta : pour « Marc Petit » (qui gère la liste des accès), l'attribution du rôle de « Bêta seul », de
+    // portée « projet », inscrite dans son historique.
     expect(seen).toEqual({
       'Marc Petit': ['item:created', 'access_assignment:access.assigned'],
-      'Sans connecteurs': ['item:created', 'access_assignment:access.assigned'],
+      // Attente changée par EQUIPE-DROITS 1a (fuite n° 13) : l'attribution de « Bêta seul » n'est rendue qu'à qui lit la liste des
+      // accès de Bêta ou au compte dont elle parle (avant : 'access_assignment:access.assigned').
+      'Sans connecteurs': ['item:created', 'project:created'],
       'Sans historique': [null, null],
       // L'élément lu (« Visible ») : son événement de création, gardé par la lecture de l'historique de l'élément.
       'Par objet': ['item:created', null],
