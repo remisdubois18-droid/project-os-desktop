@@ -253,13 +253,41 @@ Intégré au produit assemblé et essayé sous Linux (vérification complète du
 ### Par année et par nature
 
 Chaque ligne compte pour l’**année civile de sa date** : le champ désigné par la méthode (Studio, bloc Finance,
-« Date de la ligne »), sinon la date ou l’échéance du type ; une dépense sur deux ans se saisit en deux lignes ; sans
-date, « Sans année ». Un graphique et un tableau **par année** suivent le graphique par catégorie (le coût final estimé
+« Date de la ligne »), sinon la date ou l’échéance du type ; sans date, « Sans année ». Un graphique et un tableau **par année** suivent le graphique par catégorie (le coût final estimé
 est dans le tableau, pas dans le graphique). Un tableau **par nature** apparaît quand la méthode désigne un champ liste de
 nature (Studio, « Nature (liste) ») ; la méthode d’exemple propose « Investissement » et « Fonctionnement », options
 modifiables. Comme les totaux et les ventilations par catégorie et par état, ces tableaux ne comptent, pour un compte
 d’équipe qui ne lit pas toutes les lignes du budget, que les lignes que ce compte lit.
 Intégré au produit assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié (chantier BAO-8, étape 1).
+
+**Une ligne sur plusieurs années.** Quand la méthode désigne une « **Fin de la ligne** » (Studio, bloc Finance, champ
+date), la ligne couvre les années civiles de sa date à sa fin (sans fin, ou fin avant la date : une seule année). Son
+prévu se répartit par la « **Répartition prévue** » (Studio, bloc Finance, champ texte), écrite sur la ligne sous la
+forme « année : montant », séparée par « ; » ou un retour à la ligne : « 2026 : 8 000 € ; 2027 : 1 000 ». Règles de lecture :
+
+- un montant s’écrit avec ou sans espaces des milliers, avec une virgule ou un point et **une ou deux décimales au plus**,
+  et peut finir par le signe « € » (avec ou sans espace avant) ; « 8.000 » ou « 8,000 » ne sont pas lus 8 € : la
+  répartition est dite **illisible** ; autres listes illisibles : une année répétée, une année hors des années de la
+  ligne, un montant négatif, un autre signe ou une devise écrite (« EUR »), un signe placé avant le montant. Une
+  répartition illisible n’est jamais devinée : la ligne porte « Répartition illisible » (écran et export) ;
+- le prévu non couvert par la répartition va dans « **Non réparti** », jamais partagé à parts égales et jamais négatif ;
+  une répartition supérieure au prévu laisse « Non réparti » à 0 et la ligne porte « Répartition supérieure au prévu de
+  … » ;
+- **sans répartition** (ou illisible), le prévu d’une ligne d’une seule année reste dans son année, celui d’une ligne sur
+  plusieurs années va entier en « Non réparti » ; une répartition lisible sur une ligne d’une seule année est lue telle
+  quelle (« 2026 : 4 000 € » sur 10 000 € prévus : 2026 : 4 000 €, Non réparti : 6 000 €) ;
+- une ligne **sans date** dont la répartition est lisible prend ses années de la répartition elle-même ; sinon elle reste
+  « Sans année » ;
+- un prévu saisi négatif ne compte ni dans « Non réparti » ni dans les années de la répartition : il reste avec la ligne.
+
+Le commandé et le payé d’une ligne d’une seule année restent dans son année ; ceux d’une ligne sur plusieurs années, ou
+d’une ligne sans date à répartition lisible, vont en « **Année non connue** » (un montant saisi négatif y garde son signe).
+La ligne entière — son nombre, son coût final estimé, ses restes et son écart — compte dans la rangée qui porte son
+commandé et son payé ; les rangées nées de la seule répartition ne portent que du prévu. Pour chaque colonne, la somme des
+rangées égale les totaux du projet. Les tableaux par année de l’écran et de l’export ont les mêmes rangées.
+**Limite** : aucune pièce d’achat datée n’arrive encore au budget ; le réel par année des pièces viendra des dates des
+commandes et des paiements des factures (après l’étape 4 du chantier des achats). Livré sur la branche du chantier BAO-8
+(sous-étape 4c-2), essayé sous Linux ; pas encore intégré au produit assemblé ; Windows non vérifié.
 
 ### Exporter le budget
 

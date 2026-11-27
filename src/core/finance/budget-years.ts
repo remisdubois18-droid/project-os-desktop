@@ -5,8 +5,11 @@
  * - Années de la ligne : de l'année de sa date (`budgetLineDate`) à celle de sa fin (`endDateField`) ; sans fin, ou fin avant
  *   le début, une seule année. Une année se lit sur les quatre premiers caractères de la date (`yearOf`), jamais par `Date`.
  * - Répartition prévue (`plannedSplitField`, champ `text`) : liste « année : montant » séparée par « ; » ou des retours à la
- *   ligne ; une liste illisible (année non numérique, montant négatif ou mal écrit, année hors des années de la ligne, année
- *   répétée) n'est pas devinée. Le prévu non couvert va dans « Non réparti », jamais négatif, jamais partagé à parts égales.
+ *   ligne ; un montant peut finir par le signe « € » (D-271, réponse 22) ; une liste illisible (année non numérique, montant
+ *   négatif ou mal écrit, plus de deux décimales, année hors des années de la ligne, année répétée) n'est pas devinée. Sur une
+ *   ligne sans date, les années viennent de la répartition elle-même (1900 à 2199 ; réponse 23). Dès qu'une répartition est
+ *   lisible, le prévu non couvert va dans « Non réparti », quelle que soit la durée de la ligne (réponse 24) ; jamais négatif,
+ *   jamais partagé à parts égales.
  * - Payé et commandé par année : une commande compte à l'année de sa `date`, une facture au payé de l'année de sa `paidDate`
  *   (même hors des années de la ligne) ; une facture sans date de paiement n'entre dans aucun payé par année et n'ajoute rien
  *   au commandé par année (facturé ne vaut jamais payé). Le reste non couvert par une pièce datée va dans l'année de la ligne
@@ -56,8 +59,16 @@ export interface PlannedSplitEntry {
   amount: number;
 }
 
-/** Montant écrit à la française ou non : « 8000 », « 8 000 », « 8 000,50 », « 999.5 » ; rien d'autre (ni signe, ni devise). */
-const AMOUNT = /^(?:\d{1,3}(?:[   ]\d{3})+|\d+)(?:[.,]\d+)?$/;
+/**
+ * Montant écrit à la française ou non : « 8000 », « 8 000 », « 8 000,50 », « 999.5 », suivi ou non du signe « € » (réponse 22 :
+ * seul « € », un seul, en fin, avec ou sans espace ordinaire, insécable ou fine ; quelle que soit la devise du budget). Une ou
+ * deux décimales au plus : « 8.000 » et « 8,000 » sont illisibles, jamais lus 8 € en silence (choix de la coordination, D-273).
+ * Aucun signe moins.
+ */
+const AMOUNT = /^((?:\d{1,3}(?:[\u0020\u00a0\u202f]\d{3})+|\d+)(?:[.,]\d{1,2})?)(?:[\u0020\u00a0\u202f\u2009]?€)?$/;
+/** Années admises d'une répartition sur une ligne sans date (aucune année de la ligne à vérifier ; R1.3). */
+const FIRST_YEAR = 1900;
+const LAST_YEAR = 2199;
 const ENTRY = /^(\d{4})\s*:\s*(.*)$/;
 
 /**
@@ -71,11 +82,12 @@ export function readPlannedSplit(text: unknown, span: LineSpan): { entries: Plan
     const part = raw.trim();
     if (!part) continue;
     const m = ENTRY.exec(part);
-    const amountText = m?.[2]?.trim() ?? '';
-    if (!m || !AMOUNT.test(amountText)) return { unreadable: true };
+    const amount = AMOUNT.exec(m?.[2]?.trim() ?? '')?.[1];
+    if (!m || amount === undefined) return { unreadable: true };
     const year = Number(m[1]);
-    if (!inSpan(span, year) || entries.some((x) => x.year === year)) return { unreadable: true };
-    entries.push({ year, amount: Number(amountText.replace(/[   ]/g, '').replace(',', '.')) });
+    const admitted = span.startYear === null ? year >= FIRST_YEAR && year <= LAST_YEAR : inSpan(span, year);
+    if (!admitted || entries.some((x) => x.year === year)) return { unreadable: true };
+    entries.push({ year, amount: Number(amount.replace(/[\u0020\u00a0\u202f]/g, '').replace(',', '.')) });
   }
   if (entries.length === 0) return null;
   return { entries: entries.sort((a, b) => a.year - b.year) };
@@ -92,8 +104,10 @@ export interface PlannedByYear {
 }
 
 /**
- * Prévu par année d'une ligne : les montants de sa répartition, chacun à son année ; « Non réparti » (lignes sur plusieurs
- * années seulement) = prévu − répartition, jamais négatif. `tracked` : le type suit le prévu (un prévu vide compte 0).
+ * Prévu par année d'une ligne : les montants de sa répartition, chacun à son année ; « Non réparti » = prévu − répartition,
+ * jamais négatif, dès qu'une répartition est lisible (toute durée, réponses 23 et 24). Sans répartition lisible : tout le prévu
+ * (borné à 0) en « Non réparti » pour une ligne sur plusieurs années ; `null` pour une ligne d'une seule année (prévu dans son
+ * année) ou sans date (« Sans année »). `tracked` : le type suit le prévu (un prévu vide compte 0).
  */
 export function plannedByYear(p: { planned: number | null; tracked: boolean; split: unknown; span: LineSpan }): PlannedByYear {
   const none: PlannedByYear = { plannedByYear: [], plannedUnallocated: null, plannedSplitIssue: null, plannedSplitExcess: 0 };
@@ -101,12 +115,13 @@ export function plannedByYear(p: { planned: number | null; tracked: boolean; spl
   const planned = p.planned ?? 0;
   const several = spansYears(p.span);
   const read = readPlannedSplit(p.split, p.span);
-  if (read === null) return { ...none, plannedUnallocated: several ? planned : null };
-  if ('unreadable' in read) return { ...none, plannedUnallocated: several ? planned : null, plannedSplitIssue: 'unreadable' };
+  const whole = several ? Math.max(0, planned) : null;
+  if (read === null) return { ...none, plannedUnallocated: whole };
+  if ('unreadable' in read) return { ...none, plannedUnallocated: whole, plannedSplitIssue: 'unreadable' };
   const gap = cents(planned) - read.entries.reduce((s, x) => s + cents(x.amount), 0);
   return {
     plannedByYear: read.entries,
-    plannedUnallocated: several ? Math.max(0, gap) / 100 : null,
+    plannedUnallocated: Math.max(0, gap) / 100,
     plannedSplitIssue: gap < 0 ? 'over_planned' : null,
     plannedSplitExcess: gap < 0 ? -gap / 100 : 0,
   };
@@ -143,12 +158,13 @@ function byYear(span: LineSpan, total: number, pieces: { year: number; cents: nu
   const dated = pieces.reduce((s, p) => s + p.cents, 0);
   const rest = cents(total) - dated;
   const restYear = spansYears(span) ? null : span.startYear;
-  if (rest > 0) sums.set(restYear, (sums.get(restYear) ?? 0) + rest);
+  /* Sans pièce datée, le montant saisi va tel quel (même négatif, R1.5) ; avec des pièces datées, seul un reste positif. */
+  if (pieces.length === 0 ? rest !== 0 : rest > 0) sums.set(restYear, (sums.get(restYear) ?? 0) + rest);
   const rows = [...sums.entries()]
     .filter(([, c]) => c !== 0)
     .sort(([a], [b]) => (a === null ? 1 : b === null ? -1 : a - b))
     .map(([year, c]) => ({ year, amount: c / 100 }));
-  return { rows, over: rest < 0 };
+  return { rows, over: pieces.length > 0 && rest < 0 };
 }
 
 /**
