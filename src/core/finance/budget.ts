@@ -111,6 +111,23 @@ function linkedAmounts(x: NonNullable<BudgetExtra['lines']>[string], cfg: Budget
 }
 
 /**
+ * Pièces liées d'une ligne, mêmes mots à l'écran et à l'export (CH-12 ; D-274, réponse 5 : « Écart sur la ligne seulement ») :
+ * l'explication du module des achats **telle quelle**, et, s'il y a un écart, « Écart avec les pièces : commandé saisi 6 000 €,
+ * commandes liées 5 000 € » (même forme pour le payé). `null` sans pièce liée ; `gap` `null` sans écart ou sur une ligne annulée
+ * (elle n'entre dans aucun total). Un montant saisi vide est écrit 0 (il compte 0).
+ */
+export function linkedPiecesText(l: Pick<BudgetLine, 'linked' | 'committed' | 'actual' | 'excluded'>, money: (n: number) => string): { explanation: string | null; gap: string | null } | null {
+  const x = l.linked;
+  if (!x) return null;
+  const parts: string[] = [];
+  if (!l.excluded && x.gap) {
+    if (x.gap.committed !== null && x.committed !== null) parts.push(`commandé saisi ${money(l.committed ?? 0)}, commandes liées ${money(x.committed)}`);
+    if (x.gap.paid !== null && x.paid !== undefined) parts.push(`payé saisi ${money(l.actual ?? 0)}, factures liées payées ${money(x.paid)}`);
+  }
+  return { explanation: x.explanation ?? null, gap: parts.length ? `Écart avec les pièces : ${parts.join(' ; ')}` : null };
+}
+
+/**
  * `extra` (BAO-8, demande BAO-10-1) : montants venus d'ailleurs, par identifiant de ligne ; montrés à côté de la ligne
  * (`linked`), jamais à la place d'une valeur saisie ni dans un total. Absent : résultat identique.
  */
