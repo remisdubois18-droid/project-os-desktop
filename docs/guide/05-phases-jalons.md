@@ -283,6 +283,21 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   rien à reporter. ».
 - **Devise** : les montants des impacts sur le coût sont maintenant affichés dans la **devise du budget** de la méthode
   (« € » si le budget n’en règle pas).
+- **L’enveloppe monte avec le report** (décision du propriétaire, D-274) : le report au budget relève aussi l’**enveloppe**
+  du projet du même montant, dans la même action. Une enveloppe de 10 000 € et une demande de +1 000 € donnent une
+  ligne prévue à 1 000 € et une enveloppe de 11 000 € ; l’aperçu le dit avant (« Enveloppe : 10 000 € → 11 000 € ») et
+  le message après (« Ligne budgétaire créée : prévu 1 000 € ; enveloppe relevée à 11 000 € »). Les autres lignes ne
+  changent pas ; une économie n’est toujours pas reportée, enveloppe comprise. Si la fiche du projet a changé depuis
+  l’ouverture de l’aperçu, rien n’est écrit : « La fiche du projet a changé : rouvrez l’aperçu. ».
+- **Quand seule la ligne est créée** : si le budget de la méthode n’a pas de champ d’enveloppe (« Pas d’enveloppe dans
+  la méthode : seule la ligne est créée. ») ; si l’enveloppe du projet n’est pas saisie (« Enveloppe non saisie : rien
+  à relever. » : elle n’est jamais comptée comme 0) ; si votre compte ne peut pas modifier la fiche du projet
+  (« L’enveloppe n’est pas relevée : votre compte ne peut pas modifier la fiche du projet. »).
+- **Annuler le report et l’enveloppe** : le même **Annuler** met la ligne à la corbeille, retire la trace et remet
+  l’enveloppe à sa valeur d’avant, **seulement si** elle vaut encore la valeur relevée ; si quelqu’un l’a changée depuis,
+  elle n’est pas touchée (« L’enveloppe a changé depuis le report : elle n’est pas remise. ») ; sans le droit de
+  modifier le projet : « Enveloppe gardée : votre compte ne peut pas modifier le projet. ». Une ligne gardée (changée
+  depuis le report, ou sans le droit de supprimer) garde aussi l’enveloppe relevée.
 
 ## Clôturer, archiver, rouvrir
 

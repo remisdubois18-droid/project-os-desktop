@@ -2,7 +2,9 @@
  * BAO-15, étape 4 — section « Report au budget » et son aperçu, rendus réels (lectures simulées, comme `changements-report.test.ts`) : bouton seulement
  * pour une demande approuvée à impact sur le coût positif, avec `items.create` **et** `links.create` sur un projet modifiable ; impact négatif ou nul
  * dit, sans bouton ; second report refusé tant que la trace existe ; budget sans prévu : phrase ; aperçu (titre, prévu = impact dans la devise du
- * budget, choix du type s'il y en a plusieurs, champs obligatoires demandés) ; l'aperçu ne lit pas le budget (D-267).
+ * budget, choix du type s'il y en a plusieurs, champs obligatoires demandés) ; l'aperçu ne lit pas le budget (D-267). Relance 1 (D-274, réponse 14) :
+ * l'aperçu dit l'enveloppe relevée (« Enveloppe : 10 000 € → 11 000 € ») ou la phrase de son cas prudent, en lisant la seule valeur du champ
+ * d'enveloppe du projet déjà chargé (aucun appel).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -14,7 +16,7 @@ import { withRecommendedFinance } from '../../src/core/finance';
 import { phasesMethod } from '../../src/core/methods/builtin';
 
 let reported: unknown = [];
-let rights: unknown = { report: true, unlink: true, remove: true };
+let rights: unknown = { report: true, unlink: true, remove: true, envelope: true };
 const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
@@ -66,7 +68,8 @@ function method(opts: { currency?: string; second?: boolean; required?: boolean;
   return def;
 }
 const rowsOf = (def: MethodDefinition) => computeChangeImpacts(def, CONFIG, ITEMS).rows;
-const ctx = (def: MethodDefinition, status = 'active') => ({ project: { id: 'p1', status }, method: { definition: def }, items: ITEMS, openItem: () => undefined }) as never;
+const ctx = (def: MethodDefinition, status = 'active') =>
+  ({ project: { id: 'p1', status, rev: 4, fields: { enveloppe_budgetaire: 10000 } }, method: { definition: def }, items: ITEMS, openItem: () => undefined }) as never;
 const render = (def = method(), status?: string) => renderToStaticMarkup(createElement(S.BudgetReportSection, { ctx: ctx(def, status), rows: rowsOf(def) }));
 const entry = (html: string, ref: string) => new RegExp(`data-budget-report="${ref}"[^]*?</li>`).exec(html)?.[0] ?? '';
 
@@ -81,7 +84,8 @@ describe('section « Report au budget »', () => {
     expect(entry(html, 'C3')).toContain(S.BUDGET_REFUSAL.negative);
     for (const r of ['C2', 'C3']) expect(entry(html, r)).not.toContain('Aperçu du report');
     expect(html).not.toContain('data-budget-report="C4"');
-    expect(html).toContain('l’enveloppe et les autres lignes ne changent pas');
+    expect(html).toContain('l’enveloppe du projet est relevée du même montant');
+    expect(html).toContain('les autres lignes ne changent pas');
   });
 
   it('sans items.create ou links.create : aucun bouton, phrase ; projet non modifiable : aucun bouton', () => {
@@ -120,8 +124,8 @@ describe('section « Report au budget »', () => {
 
 describe('aperçu du report au budget', () => {
   const row = rowsOf(method()).find((r) => r.ref === 'C1')!;
-  const preview = (def: MethodDefinition, answers = {}) => {
-    const p = B.budgetPreviewOf(def, row);
+  const preview = (def: MethodDefinition, answers = {}, envelope: { value: unknown; canRaise: boolean } = { value: 10000, canRaise: true }) => {
+    const p = B.budgetPreviewOf(def, row, { value: envelope.value as never, rev: 4, canRaise: envelope.canRaise });
     return renderToStaticMarkup(createElement(S.BudgetPreview, { preview: p!, typeKey: p!.types[0]!.typeKey, answers, busy: false, onType: () => undefined, onAnswer: () => undefined, onConfirm: () => undefined, onClose: () => undefined }));
   };
 
@@ -133,8 +137,25 @@ describe('aperçu du report au budget', () => {
     expect(html).toContain('aucun autre montant');
     expect(html).not.toContain('<select');
     expect(html).toContain('Confirmer le report au budget');
-    // L'aperçu ne lit rien (ni le budget ni autre chose) : aucun appel.
+    expect(html).toContain('Enveloppe : 10 000 CHF → 11 000 CHF');
+    // L'aperçu ne lit rien (ni le budget ni la fiche du projet) : aucun appel.
     expect(calls).toEqual([]);
+  });
+
+  it('enveloppe : vide, sans droit, absente de la méthode : la ligne seule, phrase dite ; aucun appel', () => {
+    calls.length = 0;
+    expect(preview(method(), {}, { value: null, canRaise: true })).toContain('Enveloppe non saisie : rien à relever.');
+    expect(preview(method(), {}, { value: 10000, canRaise: false })).toContain('L’enveloppe n’est pas relevée : votre compte ne peut pas modifier la fiche du projet.');
+    const noField = method();
+    delete (noField.modules!.finance as { budget: { envelopeField?: string } }).budget.envelopeField;
+    const html = preview(noField, {}, { value: 10000, canRaise: true });
+    expect(html).toContain('Pas d’enveloppe dans la méthode : seule la ligne est créée.');
+    expect(html).not.toContain('→');
+    expect(calls).toEqual([]);
+  });
+
+  it('l’aperçu garde le rev du projet lu au moment de l’ouverture', () => {
+    expect(B.budgetPreviewOf(method(), row, { value: 10000, rev: 4, canRaise: true })!.projectRev).toBe(4);
   });
 
   it('plusieurs types : la personne choisit ; champ obligatoire demandé, confirmation fermée tant qu’il manque', () => {

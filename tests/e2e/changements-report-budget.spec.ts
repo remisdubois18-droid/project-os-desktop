@@ -1,8 +1,9 @@
 /**
  * BAO-15, étape 4 (UC-19, UC-18) — produit construit : une demande approuvée à la main (transition existante, geste humain) avec un impact sur le coût
  * de 1 000 € ; dans l'onglet « Impacts et fins réelles », le coût est montré dans la devise du budget, l'aperçu propose une ligne nouvelle
- * (« Changement C-1 : … », prévu 1 000 €, aucun autre montant), la personne confirme, « Ligne budgétaire créée : prévu 1 000 € » ; l'onglet
- * « Budget » montre la ligne, l'enveloppe et l'autre ligne inchangées ; un seul « Annuler » met la ligne à la corbeille et retire la trace ; une
+ * (« Changement C-1 : … », prévu 1 000 €, aucun autre montant) et l'enveloppe relevée (« Enveloppe : 10 000 € → 11 000 € », relance 1, D-274
+ * réponse 14), la personne confirme, « Ligne budgétaire créée : prévu 1 000 € ; enveloppe relevée à 11 000 € » ; l'onglet « Budget » montre la
+ * ligne, l'autre ligne inchangée ; un seul « Annuler » met la ligne à la corbeille, retire la trace et remet l'enveloppe à 10 000 € ; une
  * économie (−500 €) est montrée, jamais reportée ; reportée de nouveau, la trace survit à la relance et le second report est refusé.
  * Le réglage des impacts dans le Studio est couvert par `changements.spec.ts` (ici : par l'API). Valeurs écrites à la main.
  */
@@ -81,16 +82,17 @@ test('report d’une demande approuvée au budget : aperçu, ligne créée, budg
   const preview = section.locator('[data-changes="budget-apercu"]');
   await expect(preview.locator('[data-budget-titre]')).toHaveText('Ligne budgétaire : Changement C-1 : Mobilier en plus');
   await expect(preview.locator('[data-budget-prevu]')).toHaveText('Montant prévu : 1 000 €');
+  await expect(preview.locator('[data-budget-enveloppe]')).toHaveText('Enveloppe : 10 000 € → 11 000 €');
   // Rien n'est écrit avant la confirmation.
   expect((await api<Budget>(page, 'finance.budget', { projectId })).lines.map((l) => l.title)).toEqual(['Licences']);
   await shot(page, 'bao15-05-apercu-report-budget');
 
   const message = section.locator('[data-changes="budget-message"]');
   await preview.getByRole('button', { name: 'Confirmer le report au budget' }).click();
-  await expect(message).toContainText('Ligne budgétaire créée : prévu 1 000 €.');
+  await expect(message).toContainText('Ligne budgétaire créée : prévu 1 000 € ; enveloppe relevée à 11 000 €.');
   await expect(section.locator('[data-budget-report="C-1"] [data-budget-done]')).toContainText('Déjà reportée au budget (B-2)');
   let budget = await api<Budget>(page, 'finance.budget', { projectId });
-  expect(budget.envelope?.value).toBe(10000);
+  expect(budget.envelope?.value).toBe(11000);
   expect(budget.lines.map((l) => [l.ref, l.title, l.planned, l.committed, l.actual])).toEqual([
     ['B-1', 'Licences', 2000, null, null],
     ['B-2', 'Changement C-1 : Mobilier en plus', 1000, null, null],
@@ -100,7 +102,7 @@ test('report d’une demande approuvée au budget : aperçu, ligne créée, budg
 
   // Un seul « Annuler », sur la page qui a reporté : ligne à la corbeille (restaurable), trace retirée, report de nouveau offert.
   await section.getByTestId('changes-budget-undo').click();
-  await expect(message).toContainText('Report au budget annulé : ligne B-2 mise à la corbeille (restaurable). Trace du report retirée.');
+  await expect(message).toContainText('Report au budget annulé : ligne B-2 mise à la corbeille (restaurable). Trace du report retirée. Enveloppe remise à 10 000 €.');
   budget = await api<Budget>(page, 'finance.budget', { projectId });
   expect(budget.lines.map((l) => l.title)).toEqual(['Licences']);
   expect(budget.envelope?.value).toBe(10000);
@@ -110,8 +112,10 @@ test('report d’une demande approuvée au budget : aperçu, ligne créée, budg
 
   // Reportée de nouveau ; l'onglet « Budget » montre la ligne.
   await section.getByRole('button', { name: 'Aperçu du report au budget de C-1' }).click();
+  await expect(preview.locator('[data-budget-enveloppe]')).toHaveText('Enveloppe : 10\u00a0000 € → 11\u00a0000 €');
   await preview.getByRole('button', { name: 'Confirmer le report au budget' }).click();
-  await expect(message).toContainText('Ligne budgétaire créée : prévu 1\u00a0000 €.');
+  await expect(message).toContainText('Ligne budgétaire créée : prévu 1\u00a0000 € ; enveloppe relevée à 11\u00a0000 €.');
+  expect((await api<Budget>(page, 'finance.budget', { projectId })).envelope?.value).toBe(11000);
   await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.getByText('Changement C-1 : Mobilier en plus').first()).toBeVisible();
   await shot(page, 'bao15-06-budget-ligne-reportee');
