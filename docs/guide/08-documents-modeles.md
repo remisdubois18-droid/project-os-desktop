@@ -366,6 +366,55 @@ examiner », dans l’onglet et au tableau de bord.
 
 ![Version à examiner](images/d06-a-examiner.webp)
 
+## Visas d'un document
+
+Dans la fiche d’un document (**Fiche et statut**), l’encart **Visas** sert à demander l’avis de relecteurs sur **une version**
+du document et à garder leurs réponses (UC-27, UC-36). **Le logiciel ne pose aucun visa et ne change jamais l’état du
+document** : chaque relecteur donne son visa lui-même, le circuit informe sans rien bloquer, et valider le document reste votre
+geste, par son état.
+
+- **Ouvrir un circuit de visa** : choisissez la version à viser (la version courante est proposée), les relecteurs et, si vous
+  le voulez, une date souhaitée. Un relecteur est soit un **compte de l’équipe**, soit une personne **sans compte**
+  (prestataire, personne extérieure) dont vous écrivez le nom. Un document n’a qu’un circuit ouvert à la fois. Les relecteurs
+  sont nommés à l’ouverture : pour en changer, retirez le circuit et ouvrez-en un autre.
+- **Poser son visa** : seul le relecteur nommé le peut, sous son propre compte. Trois mots : **Favorable**, **Favorable avec
+  réserves**, **Défavorable**. Un motif est obligatoire pour une réserve ou un refus (2 000 caractères au plus).
+- **Inscrire un visa reçu** : pour un relecteur **sans compte** seulement, et seulement par la personne qui a ouvert le
+  circuit. Vous dites la **source** (courriel du…, papier signé, réunion du… ; 200 caractères au plus). L’encart écrit alors
+  « Visa de X, inscrit par Y le …, source : … », jamais « posé par X ». Le visa d’une personne qui a un compte ne peut jamais
+  être inscrit par quelqu’un d’autre.
+- **Changer son visa** : possible tant que le circuit est ouvert, par le relecteur lui-même (ou, pour un visa reçu, par la
+  personne qui l’avait inscrit). La **cause du changement est obligatoire**. L’encart montre le visa en place et « Changé le … —
+  cause : … » ; l’historique de l’élément garde chaque changement : l’ancien visa, le nouveau, la cause, l’auteur et la date,
+  pour une trace en cas de désaccord.
+- **Clore** ou **Retirer** le circuit : ses visas ne peuvent plus être posés ni changés ; il reste lisible sous « Circuits
+  précédents ». Le document ne change pas d’état.
+
+L’encart écrit l’état en toutes lettres, par exemple « Circuit ouvert — 2 visas sur 3, 1 réserve ». Ce décompte n’est pas une
+décision. Une demande de visa et les visas posés sur vos demandes apparaissent aussi dans **Pour vous** (bouton « Rappels »).
+
+Limites connues :
+
+- **Nouvelle version** : un visa porte sur la version numérotée du circuit. Une version plus récente ne reprend pas les visas ;
+  l’encart le dit (« Ces visas portent sur la version 2 ; la version 3 n’est pas visée »). Pour la faire viser, closez le circuit
+  et ouvrez-en un sur la nouvelle version.
+- **Droits** : poser un visa, en inscrire un, clore ou retirer un circuit demande le droit de **modifier les documents** du
+  projet. Un relecteur qui n’a que la lecture (rôles « Valideur » et « Observateur ») lit la demande mais ne peut pas poser son
+  visa ; un compte qui ne lit qu’un seul document du projet ne peut pas ouvrir sa fiche. Ces deux points attendent le réglage
+  fin des droits. Un compte qui ne lit pas les documents voit « Visas non lus par votre compte ».
+- **Aucun avertissement sur les droits d’un autre** : quand vous nommez un relecteur, le logiciel ne dit pas s’il peut lire le
+  document (cela révélerait ses droits). Vérifiez-le avec la personne qui gère les droits.
+- **Homonyme** : un relecteur « sans compte » ne peut pas porter le nom d’un compte de l’équipe ; choisissez le compte. Si un
+  compte de ce nom est créé après l’ouverture, le visa reçu ne peut plus être inscrit : retirez le circuit et ouvrez-en un autre.
+- **Poste seul** : sans équipe, aucun relecteur n’a de compte. Chaque visa est un visa reçu, inscrit sous le profil du poste
+  avec sa source (« Visa de X, inscrit sur ce poste par Y (nom du profil) le …, source : … »). Le logiciel ne peut pas prouver
+  que le relecteur a lui-même donné son visa.
+- **Fichier du projet** : les circuits de visa font partie des données du projet. À ce jour, **un projet qui porte un circuit de
+  visa est refusé à la réception de son fichier** (« Exporter le projet », dépôt, relais) : le contrôle du fichier ne connaît pas
+  encore ces données. Correction demandée ; en équipe, la synchronisation n’est pas concernée.
+- Le motif, la cause et la source sont du texte libre : ils sont lus par toute personne qui lit le document et son historique.
+- Aucune relance et aucune notification de bureau : la date souhaitée informe seulement. Lecteur d’écran et Windows : non essayés.
+
 ## Ranger les documents dans un dossier partagé de l’entreprise
 
 Menu **Dossier des documents** (réglage de **ce poste**, UC-25 et UC-27). Par défaut, les fichiers des documents et des
