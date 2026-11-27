@@ -74,3 +74,24 @@ export function signatairesWarning(def: MethodDefinition, docTypeKey: string, bi
   if (field?.type === 'person') return null;
   return 'L’emplacement « signataires » n’est pas relié à un champ « personne » du document : les noms saisis ne seront pas remplacés dans un export anonymisé.';
 }
+
+/**
+ * Ce qu'il faut pour ouvrir la fenêtre de génération depuis une campagne (`GenerateDialog`, props `templateId`,
+ * `restrictLists`, `restrictNotes`) : modèle proposé, restriction de la campagne, phrase de la restriction et, pour le modèle
+ * proposé, l'avertissement « signataires » (`bindings` : correspondances de sa dernière version publiée, si elles sont lues).
+ * Aucune valeur de formulaire : `decision`, `signataires` et `date_decision` restent à la personne.
+ */
+export function pvDialogProps(p: {
+  def: MethodDefinition;
+  config: QualityConfig;
+  items: readonly Item[];
+  campaign: Item;
+  templates: readonly { id: string; originRef: string | null; typeKey: string | null; publishedVersion: number | null }[];
+  docTypes: readonly string[];
+  bindings: readonly Binding[] | null;
+}): { templateId: string | null; restrictLists: ListRestriction[]; restrictNotes: string[] } {
+  const templateId = pvTemplateChoice(p.templates, p.docTypes);
+  const typeKey = p.templates.find((t) => t.id === templateId)?.typeKey ?? null;
+  const warning = templateId && typeKey && p.bindings ? signatairesWarning(p.def, typeKey, p.bindings) : null;
+  return { templateId, restrictLists: campaignRestriction(p.def, p.config, p.items, p.campaign.id), restrictNotes: [restrictionSentence(p.campaign), ...(warning ? [warning] : [])] };
+}
