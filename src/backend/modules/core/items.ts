@@ -159,8 +159,9 @@ export class ItemService {
     return item;
   }
 
-  private context(projectId: string, typeKey: string): { project: Project; def: MethodDefinition; type: ObjectTypeDef } {
-    const project = this.s.projects.get(projectId);
+  /** `creating` : contexte d'une création (fuite n° 11, CH-264) — projet introuvable décidé comme un projet non lu pendant une opération de service. */
+  private context(projectId: string, typeKey: string, creating = false): { project: Project; def: MethodDefinition; type: ObjectTypeDef } {
+    const project = creating ? this.s.projects.getForWrite(projectId, 'create', 'items.create') : this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
     const type = findType(def, typeKey);
     if (!type) throw new PosError('VALIDATION', `Le type « ${typeKey} » n’existe pas dans la méthode du projet.`);
@@ -225,7 +226,7 @@ export class ItemService {
     correlationId?: string;
   }): Item {
     return this.s.tx(() => {
-      const { project, def, type } = this.context(params.projectId, params.typeKey);
+      const { project, def, type } = this.context(params.projectId, params.typeKey, true);
       this.s.projects.assertWritable(project);
       // Document attendu (SM-17) ou réunion attendue (SM-20) : la méthode du projet doit le demander, avec une sorte d'élément qui convient ; l'étape par défaut est la sienne.
       let requestedPhase = params.phase;

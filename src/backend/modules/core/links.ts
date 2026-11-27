@@ -159,7 +159,8 @@ export class LinkService {
     return this.s.atInstant(this.s.now(), () => this.s.tx(() => {
       if (!LINK_KIND_PATTERN.test(params.kind)) throw new PosError('VALIDATION', 'Genre de lien invalide.');
       if (params.fromId === params.toId) throw new PosError('VALIDATION', 'Un élément ne peut pas être lié à lui-même.');
-      const project = this.s.projects.get(params.projectId);
+      // Fuite n° 11 (EQUIPE-DROITS 1a, CH-264) : projet introuvable décidé comme un projet non lu pendant une opération de service.
+      const project = this.s.projects.getForWrite(params.projectId, 'link', 'links.create');
       this.s.projects.assertWritable(project);
       const from = this.s.items.get(params.fromId);
       const to = this.s.items.get(params.toId);
