@@ -268,6 +268,8 @@ const INTEGRATED: Record<string, string> = {
   'resources.0001_init': 'fe47c645d95a938851373907b5df37c6dfc73e7d1b627644ec2bc36990b7c595',
   // BAO-21 (2026-11-19, D-259) : marque « vu » de « Pour vous », propre au poste et au compte (ajout seul).
   'activity.0001_seen': 'a612d58b4c867ac60f56df24d745dce427a5268b930cbeac33a92b7a582c4974',
+  // BAO-21 étape 3 (2026-11-27, D-274) : circuit de visa d'un document, tables répliquées de portée projet (ajout seul).
+  'docreviews.0001_init': '8acd0e06bb42cfb7df232440f525378625a3963c287eda1564a87498236e36a6',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
   'access.0002_station_settings': '98793e21edb05fd8d2f3316dffdc6598ed51367e0e6166653d5992ec56a51f27',
   // P1a (2026-10-25) : insertion des trois rôles système du partage (règle 11).
