@@ -780,6 +780,13 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 - **BAO-16-D4** — **devenue l'étape E5** de la relance D-264/D-265 (figure « graphique » dans `PrintDocument`, graphique du budget
   dans le PDF du tableau de bord). *(Orchestrateur, moment A, D-265, contre-relecture.)*
 
+- **BAO-16-D7 (session, lot D, 2026-11-27)** — nom d'une sauvegarde programmée : les **contrôles C1** (U+0080 à U+009F) et les
+  **non-caractères** (U+FFFE…) du nom de l'espace restent dans le nom du fichier, comme avant le lot D. `withoutInvisibleChars`
+  (`capture.ts`, figée, D12) ne les retire pas, `portableFileName` (`archive-paths.ts`, COORD) non plus, et la règle D-274
+  interdit une liste locale nouvelle. [Proposition] La coordination tranche : les ajouter à la règle des noms de fichiers (un
+  seul endroit), ou acter l'écart. Le témoin de `tests/integration/bao-16-nettoyage-d.test.ts` (« hors les contrôles C1 ») est
+  alors à inverser. Aucun changement fait par la session.
+
 ## Questions au propriétaire
 
 > **D-264 (2026-11-20)** : question 2 répondue (D-264) ; question 4 (anciennes 4 et 5 fusionnées) répondue (D-265) — voir la section « Relance D-264 (moment A du 2026-11-20) ».
@@ -1817,6 +1824,70 @@ fusion ni réécriture.
 écran touché ; `t9-imprimer-colonnes` non rejoué) ; Windows non vérifié ; borne de coût de 200 ms mesurée sur cette machine
 seulement. **Points ouverts** : aucun appelant ne passe encore par `stripInvisibleChars` ni `firstInvisibleChar` (lots C, D, G,
 A, B, E à venir) ; lots C à E et inscription au registre (CH-243 à CH-249) : coordination.
+
+### 2026-11-27 — session BAO-16, lot D du nettoyage des textes (D-274, CH-245) — sur `claude/bao-16-nettoyage-d`
+
+Départ : `01b5dab13` (tête de `claude/orch-sauvegarde`, vérifiée par `git fetch` : identique). **UC** : UC-03 (nom d'une sauvegarde
+programmée) ; aucun UC clos. Commit du code : `0216eac8d`. Niveau 3 (sauvegarde et sécurité) : relecture indépendante à prévoir
+par la coordination ; elle n'est pas faite par cette session.
+
+**Machine (vérifiée)** : `node_modules` présent (320 entrées), `node_modules/electron/dist` présent, `build/one` (`linux-x64`,
+`win32-x64`), `build/access` (`project-os-access.jar`, `jackcess-5.0.3.jar`…), `/usr/bin/bwrap` présent. Copie de travail
+superficielle (`git rev-parse --is-shallow-repository` : `true`).
+
+**Contrôles avant travail** : `npm run lint:overlaps` (statique) : « Verdict : aucun chevauchement trouvé ». `check-overlaps.mjs
+--chantier BAO-16` (complet) **non rejoué** : il n'avait pas abouti au lot 0 (mémoire) ; limite, à la coordination.
+
+**Fait** [Résultat vérifié]
+- `src/backend/modules/backup/schedule.ts`, passage l. 182-197 : la constante `INVISIBLE` et son commentaire sont remplacés par
+  `cleanWorkspaceName` (non exportée) : `normalize('NFC')`, puis `\s+` → une espace, puis `withoutInvisibleChars` de
+  `capture.ts` (importée, non touchée) ; `scheduledFileName` l'appelle avant `portableFileName`. `CONTROL_OR_RESERVED`,
+  `safeName`, la rotation et tout le reste du fichier : inchangés.
+- **Écart annoncé** : **une ligne d'import** ajoutée en tête du fichier (l. 36, hors du passage l. 182-197) ; sans elle la
+  fonction ne peut pas être appelée. Rien d'autre hors du passage.
+- `tests/integration/bao-16-nettoyage-d.test.ts` (nouveau, zone `tests/integration/bao-16-*.test.ts`) : 32 essais. Les essais
+  `backup-*` et `sav-*` ne sont pas modifiés.
+- Annonce P-6 écrite au journal de `docs/chantiers/SAV-sauvegarde-export.md` (branche ancienne de SAV, R11).
+
+**Ce qui change pour la personne** (nouvelles sauvegardes seulement), vérifié par l'essai :
+- tabulation, saut de ligne, retour chariot, tabulation verticale, saut de page, U+FEFF : une espace (avant : `_` pour les
+  contrôles C0, et U+FEFF retiré, deux mots collés) ;
+- U+00AD, U+061C, U+034F, U+3164, sélecteur de variante hors de sa place, étiquettes : retirés (avant : gardés) ;
+- autre contrôle C0 : retiré (avant : `_`) ;
+- les invisibles ne consomment plus la place du nom (borne de 60 appliquée après le nettoyage).
+
+**Écarts avec la fiche** [Constat vérifié par l'essai rouge]
+- U+2028 et U+2029 donnaient **déjà** une espace avant le lot (`\s+` de `portableFileName`) : pas un changement.
+- Une **moitié isolée** de paire UTF-16 est maintenant **retirée** (avant : `_`, par `portableFileName`) : conséquence de
+  `withoutInvisibleChars`, non écrite dans la fiche.
+- **Contrôles C1** (U+0080 à U+009F) et **non-caractères** (U+FFFE…) : **gardés**, comme avant. Ni `withoutInvisibleChars`
+  (figée, D12) ni `portableFileName` ne les retirent. L'essai fige ce comportement comme témoin ; voir la demande BAO-16-D7.
+
+**Rouge d'abord** (essai contre `schedule.ts` de `01b5dab13`) : « Tests 20 failed | 12 passed (32) » : 6 cas de blancs
+(`'Mon_Espace…'` au lieu de `'Mon Espace…'`, `'MonEspace…'` pour U+FEFF), 10 cas d'invisibles (U+00AD, U+061C, sélecteurs,
+étiquettes, C0, moitié isolée, nom de repli…), la borne de longueur, la liste hostile, l'intégration (le nom gardait U+00AD)
+et le contrôle B1 du passage (repère absent). Les 12 verts d'avant sont les témoins (dont le cas de `backup-schedule-echeances`
+l. 248, U+2028, U+2029, la famille, le cœur).
+
+**Verts**
+- `vitest run tests/integration/bao-16-nettoyage-d.test.ts` : « Tests 32 passed (32) ».
+- Rejeu, un seul vitest (`tests/unit/backup-`, `tests/unit/sav-`, `tests/integration/backup-`, `tests/integration/sav-`, plus
+  l'essai du lot) : « Test Files 33 passed (33) », « Tests 565 passed (565) », sortie 0.
+- `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ; `npm run
+  lint:overlaps` : « Verdict : aucun chevauchement trouvé ».
+
+**Mutations (une à la fois, `schedule.ts` remis après chacune, `cmp` vide à la fin ; chacune tuée)**
+1. Pas de regroupement des blancs : 7 rouges (« MonEspace »).
+2. `CONTROL_OR_RESERVED` remplacé par `hasInvisibleChar` dans `safeName` : 1 rouge (intégration : la sauvegarde inscrite sous
+   un nom qui porte U+00AD reste dans le dossier, non tournée).
+3. `stripInvisibleChars` à la place de `withoutInvisibleChars` : 2 rouges (la famille garde ses liants ; un C1 est retiré).
+
+**Note d'outillage** : comme au lot 0, l'outil d'écriture a converti des `\uXXXX` en caractères bruts ; l'essai a été réécrit
+par script en échappements, et son dernier bloc (B1) contrôle l'essai lui-même et le passage de `schedule.ts`.
+
+**Limites** : aucun parcours sur le produit assemblé ni e2e (aucun écran touché) ; suite vitest complète non rejouée ; Windows
+non vérifié ; relecture indépendante de niveau 3 non faite ; `check-overlaps --chantier` complet non rejoué. Le lot n'est pas
+« terminé » avant l'intégration vérifiée sur l'assemblage. **Points ouverts** : BAO-16-D7 (C1 et non-caractères).
 
 ## Migration des copies de la liste des caractères invisibles et réserve m2 (moment A, ORCH)
 
