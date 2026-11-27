@@ -787,6 +787,12 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
   seul endroit), ou acter l'écart. Le témoin de `tests/integration/bao-16-nettoyage-d.test.ts` (« hors les contrôles C1 ») est
   alors à inverser. Aucun changement fait par la session.
 
+- **BAO-16-D14 (session, lot G, 2026-11-27)** — `src/core/extensions/panel.ts` l. 7-9 (commentaire de tête, hors du passage
+  l. 20-38) énumère encore l'ancienne liste (« caractères de contrôle […], caractères invisibles de largeur nulle et indicateur
+  d'ordre des octets »). Il reste vrai mais incomplet : la liste est désormais celle de `hasInvisibleChar`, écrite dans le
+  commentaire de `panelTextProblem`. [Proposition] La coordination accorde ce passage d'une phrase, ou acte l'écart. Aucun
+  changement fait par la session.
+
 ## Questions au propriétaire
 
 > **D-264 (2026-11-20)** : question 2 répondue (D-264) ; question 4 (anciennes 4 et 5 fusionnées) répondue (D-265) — voir la section « Relance D-264 (moment A du 2026-11-20) ».
@@ -1917,6 +1923,91 @@ par script en échappements, et son dernier bloc (B1) contrôle l'essai lui-mêm
 **Limites** : aucun parcours sur le produit assemblé ni e2e (aucun écran touché) ; suite vitest complète non rejouée ; Windows
 non vérifié ; relecture indépendante de niveau 3 non faite ; `check-overlaps --chantier` complet non rejoué. Le lot n'est pas
 « terminé » avant l'intégration vérifiée sur l'assemblage. **Points ouverts** : BAO-16-D13 (C1 et non-caractères).
+
+### 2026-11-27 — session BAO-16, lot G du nettoyage des textes (D-274, CH-246) — sur `claude/bao-16-nettoyage-g`
+
+Départ : `1260254c5` (tête de `claude/orch-sauvegarde`, déjà dans la copie). **UC** : UC-38 (panneau d'une extension) ; aucun UC
+clos. Commit du code : `ab773314f`. Niveau 3 (frontière de sécurité des extensions, ADR-N8) : relecture indépendante à prévoir
+par la coordination ; elle n'est pas faite par cette session.
+
+**Machine (vérifiée)** : `node_modules` présent (320 entrées), `node_modules/electron/dist` présent, `build/one` (`linux-x64`,
+`win32-x64`), `build/access` (`project-os-access.jar`, `jackcess-5.0.3.jar`…), `/usr/bin/bwrap` présent ; Node v22.23.5. Copie
+superficielle (`git rev-parse --is-shallow-repository` : `true`).
+
+**Numéros de ligne recalés sur `1260254c5`** [Constat vérifié] : aucun n'a bougé. `src/core/extensions/panel.ts` l. 20-38
+(`forbiddenChar` l. 20-27, `panelTextProblem` l. 29-38), `ExtensionPanels.tsx` l. 21-26 (`safeName`), `service.ts` l. 2389-2394
+(`safeRunMessage`), `panelView` l. 1887 (`panelDescriptionSchema.safeParse`). Après le lot, `safeRunMessage` est en l. 2388-2395
+(une ligne d'import retirée plus haut).
+
+**Fait** [Résultat vérifié]
+- `panel.ts`, passage l. 20-38 : `forbiddenChar` est retirée (plus de liste locale, CH-12). `panelTextProblem` refuse d'abord
+  U+000D, puis emploie `firstInvisibleChar(text, { lineBreaks: allowNewline })` (`text.ts`, importée sans y toucher). Les motifs
+  et leur ordre (vide, trop long, caractère, NFC) ne changent pas. Le motif `caractère interdit (U+XXXX)` nomme le point de code
+  entier (R13).
+- `safeName` devient `stripInvisibleChars(name.slice(0, 120), { replacement: '?' }) || '?'` ; `safeRunMessage` devient
+  `stripInvisibleChars(text.replace(/\n/g, ' '), { replacement: '?' })`. Commentaires de ces trois fonctions mis à jour.
+- **Écarts annoncés, hors des passages** (nécessaires, rien d'autre) : `panel.ts` l. 12, une ligne d'import ; `ExtensionPanels.tsx`
+  l. 11-12, l'import de `stripInvisibleChars` ajouté et `panelTextProblem` retiré de l'import (devenu inutile) ; `service.ts` l. 69
+  (`stripInvisibleChars` ajouté à l'import de `text.ts`) et l. 86 (`panelTextProblem` retiré de l'import, devenu inutile).
+- **Essais** dans la zone de BAO-16 : `tests/unit/bao-16-nettoyage-g.test.ts` (26 essais, dont `safeName` par le rendu serveur de
+  `PanelFrame`, et un bloc B1 qui contrôle ce fichier, l'essai d'intégration et les trois sources) et
+  `tests/integration/bao-16-nettoyage-g.test.ts` (2 essais, mise en place reprise de l'essai du chantier N). Les essais
+  `extensions-*` du chantier N **ne sont pas modifiés** [Proposition, choix prudent] : j'avais d'abord écrit mes essais dans
+  `tests/unit/extensions-panel.test.ts` et `tests/integration/extensions-panel.test.ts`, hors de ma zone ; je les ai déplacés
+  avant le commit.
+- **Guide des extensions (R14)** : `docs/guide/11-extensions.md`, paragraphe « Texte d'un panneau » ajouté après l'avertissement
+  `data.apply`. **Annonce P-6** : ce fichier n'est pas dans les « Fichiers partagés » de la fiche ; la section du lot G le demande
+  (« Ces effets s'écrivent au guide des extensions »). Aucune autre ligne du guide n'est touchée.
+
+**Ce qui change pour la personne** (vérifié par les essais) :
+- au rendu (`ui.render`), une extension qui envoie U+00AD, un liant U+2060 à U+2064, ZWJ hors d'un emoji, U+200C, une étiquette,
+  un non-caractère, un sélecteur après une lettre ou une moitié isolée reçoit un refus `malformed` avec le motif, et rien n'est
+  affiché (avant : admis) ; U+000D reste refusé, même dans un paragraphe ;
+- une extension peut montrer des emoji composés (famille, cœur U+2764 U+FE0F, touche, drapeau de subdivision), dans le panneau,
+  dans son nom et dans son message de fin. Avant, le nom et le message remplaçaient **chaque point de code hors du plan de base**
+  par « ? » (la famille donnait « ????? » : `panelTextProblem(ch, 1)` jugeait la longueur 2 d'un emoji « trop longue ») ;
+- à la lecture, `panelView` revérifie le panneau : un panneau publié pendant la séance qui ne respecte plus la règle n'est plus
+  montré (`panelStore` en mémoire, constat de la fiche). Ce cas ne se produit pas avec le code de ce lot, puisque le même schéma
+  juge au rendu et à la lecture.
+- [Constat, lecture du code, non essayé] Dans le nom et le message, un caractère seul non NFC (ex. U+212B) était remplacé par « ? »
+  (motif NFC de `panelTextProblem(ch, 1)`) ; il est désormais gardé. Une moitié isolée, gardée avant, devient « ? ».
+
+**Rouge d'abord** (essais contre les trois sources de `1260254c5`, remises après) :
+- unité : « Tests 12 failed | 14 passed (26) » : la famille refusée, U+00AD, U+2060, U+2064, l'étiquette (motif `U+DB40`, une
+  moitié), le non-caractère, la moitié isolée, le sélecteur après une lettre, le premier point refusé, l'ordre des motifs,
+  le schéma (U+00AD admis), `safeName` (`'c\u00add'` gardé). Verts d'avant (témoins) : cœur, touche, drapeau, texte ordinaire,
+  ZWJ et ZWNJ hors d'un emoji, U+000D, saut de ligne et tabulation, le bloc B1 ;
+- intégration : « Tests 2 failed (2) » : U+00AD rendu (`ok: true`) ; message de fin reçu `"????? a?b c\u00add?e"`.
+
+**Verts**
+- `vitest run tests/unit/extensions- tests/unit/bao-16-nettoyage-g.test.ts` : « Test Files 6 passed (6) », « Tests 71 passed
+  (71) », sortie 0.
+- `vitest run tests/integration/extensions- tests/integration/sec2d-extensions-code-reprise.test.ts
+  tests/integration/bao-16-nettoyage-g.test.ts` : « Test Files 12 passed (12) », « Tests 215 passed (215) », sortie 0.
+- `unit-web` : aucun fichier `extensions-*` n'existe ; rejoués à la place les quatre essais `unit-web` qui citent les extensions
+  (`aud-5-annuler-pendant-operation`, `m1-mots-ecrans`, `module-panels`, `menu-choix`) : « Tests 101 passed (101) », sortie 0.
+- Les 23 essais qui lisent `docs/guide` (`unit`, `unit-web`, `qualite`) : « Tests 286 passed (286) », sortie 0.
+  `node docs/guide/verifier-guide.mjs` sort en 1, avec **la même sortie** avant et après mon paragraphe (`diff` vide) : captures
+  absentes de `test-results/screens`, liens du guide 04, référence `a7e7ec32` ; rien dans mon paragraphe.
+- `node scripts/build.mjs` : sortie 0. `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur les huit `tests/e2e/extensions-*.spec.ts` :
+  « 12 passed », « 1 skipped », sortie 0. L'essai ignoré est `extensions-host.spec.ts:324` (« hôte isolé avec bac à sable
+  réellement actif ») : `POS_E2E_SANDBOX_USER` non défini sur cette machine (condition de l'essai, pas du lot).
+- `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ; `npm run lint:overlaps` :
+  « Verdict : aucun chevauchement trouvé ».
+
+**Mutations** (une à la fois, source remise après chacune, `cmp` identique à la fin ; chacune tuée, rejouées sur les essais
+définitifs) :
+1. U+000D admis avec `allowNewline` (refus explicite retiré) : 2 rouges (`'a\rb'`, `'a\r\nb'`).
+2. Motif du dernier point de code (texte inversé) : 4 rouges (« premier point refusé, pas le dernier », et cœur, touche, drapeau).
+3. `safeRunMessage` qui juge caractère par caractère : 1 rouge (`"👨?👩?👧 a?b c?d?e"`).
+
+**Note d'outillage** : comme aux lots 0 et D, l'outil d'écriture a converti des `\uXXXX` en caractères bruts dans les essais ;
+réécrits par script en échappements, et contrôlés par le bloc B1 de l'essai d'unité.
+
+**Limites** : intégration sur l'assemblage non faite (à la coordination) ; suite vitest complète non rejouée ; Windows non vérifié ;
+bac à sable réel de l'hôte isolé non essayé (essai ignoré) ; relecture indépendante de niveau 3 non faite ; `check-overlaps
+--chantier BAO-16` complet non rejoué ; ESLint n'est pas un contrôle du dépôt (aucune configuration, aucun script). Le lot n'est
+pas « terminé » avant l'intégration vérifiée sur l'assemblage. **Points ouverts** : BAO-16-D14.
 
 ### 2026-11-27 — annonce de la coordination (P-6, D-274, TB-3 du tableau blanc)
 
