@@ -39,7 +39,7 @@ import { ListTreeSwitch } from './wbs/ListTreeSwitch';
 import { PlanningSwitch } from './gantt/PlanningSwitch';
 import { ViewActions } from './views/view-actions';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
-import { callIfAllowed, callOrIfAllowed } from '../../components/permissions';
+import { callIfAllowed, callOrIfAllowed, decisionFor } from '../../components/permissions';
 import { PartialReadNotice } from './partial-read-notice';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
@@ -285,20 +285,7 @@ export function ProjectPage({
             <span className="muted small">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
           </div>
         </div>
-        {!copy && projectWritable(project) && primaryType && (
-          <div className="create-group">
-            <Button variant="primary" onClick={() => ctx.createItem(primaryType.key)}>
-              + {primaryType.label}
-            </Button>
-            {creatable.length > 1 && (
-              <MenuButton
-                label="Autre… ▾"
-                ariaLabel="Créer un autre type d’élément"
-                entries={creatable.map((t) => ({ key: t.key, label: t.label, onSelect: () => ctx.createItem(t.key) }))}
-              />
-            )}
-          </div>
-        )}
+        {!copy && projectWritable(project) && primaryType && <CreateItemGroup projectId={project.id} primaryType={primaryType} creatable={creatable} onCreate={ctx.createItem} />}
       </header>
       {copy && <CopyBanner projectName={project.name} />}
       {phases.data && <PhaseStepper overview={phases.data} />}
@@ -357,6 +344,53 @@ export function ProjectPage({
             }}
           />
         ))}
+    </div>
+  );
+}
+
+/**
+ * Bouton et menu de création d'un élément (EQUIPE-DROITS étape 3a, inventaire n° 27, première moitié) : montrés seulement si le
+ * compte peut créer (`decisionFor('items.create', …)`, lu sans trace). « Non » : ni bouton ni menu, une note le dit. « Selon
+ * l'élément » (droit limité à un type ou à une règle) : le bouton reste, et la note dit que l'enregistrement peut être refusé,
+ * sans nom de méthode. Droit pas encore lu : rien. Ce n'est pas une protection : le noyau contrôle chaque création.
+ */
+export function CreateItemGroup({
+  projectId,
+  primaryType,
+  creatable,
+  onCreate,
+}: {
+  projectId: string;
+  primaryType: { key: string; label: string };
+  creatable: readonly { key: string; label: string }[];
+  onCreate: (typeKey: string) => void;
+}) {
+  const right = useQuery(
+    () => decisionFor('items.create', projectId),
+    [projectId],
+    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  ).data;
+  if (!right) return null;
+  if (right.permission === 'no') {
+    return (
+      <p className="muted small" role="status" data-create-right="no">
+        Votre compte ne peut pas créer d’élément dans ce projet.
+      </p>
+    );
+  }
+  return (
+    <div className="create-group" data-create-right={right.permission}>
+      <Button variant="primary" onClick={() => onCreate(primaryType.key)}>
+        + {primaryType.label}
+      </Button>
+      {creatable.length > 1 && (
+        <MenuButton label="Autre… ▾" ariaLabel="Créer un autre type d’élément" entries={creatable.map((t) => ({ key: t.key, label: t.label, onSelect: () => onCreate(t.key) }))} />
+      )}
+      {right.permission === 'partial' && (
+        <p className="muted small" role="status" data-create-right-note="partial">
+          Vos droits de création dépendent du type d’élément : l’enregistrement peut être refusé.
+        </p>
+      )}
     </div>
   );
 }

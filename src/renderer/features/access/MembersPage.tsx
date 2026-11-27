@@ -5,8 +5,9 @@
  */
 import { useId, useState } from 'react';
 import type { AccessAccount, AccessRole, AccessStatus } from '../../../core/contracts/api/access';
+import type { ChangeNotice } from '../../../core/contracts/entities';
 import { LEVEL_LABELS, SHARING_ROLE_IDS, isSharingRole, scopeText, subordinatesOf } from '../../../core/access';
-import { accountOfStatus, ApiError, call, callFor, toApiError } from '../../api/client';
+import { accountOfStatus, ApiError, call, callFor, toApiError, type AccountPin } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, Tabs, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -21,6 +22,21 @@ import { FORGOT_ADMIN_LINK } from './code-cle';
 import './access.css';
 
 type TabKey = 'mine' | 'accounts' | 'roles' | 'assignments' | 'preview';
+
+/** Notifications d'un changement du compte de ce poste ou du mode équipe (mêmes actions que le client, plus le refus `account_changed`). */
+const ACCOUNT_CHANGE_ACTIONS = new Set(['access.account_selected', 'access.account_left', 'access.team_enabled', 'access.team_disabled', 'access.account_changed']);
+
+/**
+ * Course des onglets d'administration (EQUIPE-DROITS étape 3a, inventaire n° 28 ; reste ouvert de D235-COURSE-DROITS) : ces
+ * onglets sont montés derrière un droit lu par le parent (`canManage` du statut). Tant que le compte change, ils n'appellent
+ * rien : la notification d'un changement de compte ne les relance pas (le parent relit le statut ; l'onglet est alors démonté,
+ * ou relu pour le nouveau compte, ses lectures dépendant de `account`), et chaque lecture est épinglée au compte lu par le
+ * parent (`callFor`, D-116) : partie pendant la course, elle est refusée par la garde du compte attendu, sans inscription au
+ * Journal. Aucun refus inscrit pour un compte qui n'a rien tenté. Les gestes de la personne ne sont pas concernés.
+ */
+export function adminTabRefresh(notices: ChangeNotice[]): boolean {
+  return !notices.some((n) => ACCOUNT_CHANGE_ACTIONS.has(n.action));
+}
 
 function useAction() {
   const [error, setError] = useState<ApiError | null>(null);
@@ -434,9 +450,13 @@ const OWNERLESS_REASONS = { inactive: 'propriétaire désactivé', missing: 'pro
  * Projets sans propriétaire actif (P1b) : compte propriétaire désactivé ou disparu. Seul l'administrateur voit cette liste
  * (Comptes) ; l'action est le transfert existant (`access.transferProjectOwner`, motif obligatoire, historique au Journal).
  */
-function OwnerlessProjects({ accounts, onDone }: { accounts: AccessAccount[]; onDone: () => void }) {
+export function OwnerlessProjects({ account, accounts, onDone }: { account: AccountPin; accounts: AccessAccount[]; onDone: () => void }) {
   const id = useId();
-  const list = useQuery(() => call('access.ownerlessProjects'), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'project'));
+  const list = useQuery(
+    () => callFor(account, 'access.ownerlessProjects'),
+    [account],
+    (n) => adminTabRefresh(n) && n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'project'),
+  );
   const action = useAction();
   const [picked, setPicked] = useState<Record<string, { owner: string; former: Former; motif: string }>>({});
   const active = accounts.filter((a) => a.active).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
@@ -521,12 +541,12 @@ function OwnerlessProjects({ accounts, onDone }: { accounts: AccessAccount[]; on
   );
 }
 
-function AccountsTab() {
+export function AccountsTab({ account }: { account: AccountPin }) {
   const id = useId();
-  const accounts = useQuery(() => call('access.accounts'), []);
+  const accounts = useQuery(() => callFor(account, 'access.accounts'), [account], adminTabRefresh);
   // État du code local par compte (CH-96) : `access.status` (toujours permise) le donne pour les comptes actifs.
   const status = useQuery(() => call('access.status'), []);
-  const assignments = useQuery(() => call('access.assignments'), []);
+  const assignments = useQuery(() => callFor(account, 'access.assignments'), [account], adminTabRefresh);
   const [name, setName] = useState('');
   const [renaming, setRenaming] = useState<AccessAccount | null>(null);
   const [newName, setNewName] = useState('');
@@ -555,7 +575,7 @@ function AccountsTab() {
   return (
     <div>
       <ErrorBanner error={accounts.error ?? assignments.error ?? action.error} />
-      {accounts.data && <OwnerlessProjects accounts={accounts.data} onDone={assignments.reload} />}
+      {accounts.data && <OwnerlessProjects account={account} accounts={accounts.data} onDone={assignments.reload} />}
       <div className="access-row">
         <FormField label="Nouveau compte" htmlFor={`${id}-name`} hint="Aucun mot de passe n’est demandé ni stocké dans l’espace ; la personne prend son compte avec un code d’invitation à usage unique, puis choisit son code (coffre du poste).">
           <input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
@@ -718,10 +738,10 @@ function AccountsTab() {
   );
 }
 
-function RolesTab({ catalog }: { catalog: Catalog }) {
-  const roles = useQuery(() => call('access.roles'), []);
-  const presets = useQuery(() => call('access.presets'), []);
-  const projects = useQuery(() => call('projects.list'), []);
+export function RolesTab({ catalog, account }: { catalog: Catalog; account: AccountPin }) {
+  const roles = useQuery(() => callFor(account, 'access.roles'), [account], adminTabRefresh);
+  const presets = useQuery(() => callFor(account, 'access.presets'), [account], adminTabRefresh);
+  const projects = useQuery(() => callFor(account, 'projects.list'), [account], adminTabRefresh);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<AccessRole | null>(null);
   const action = useAction();
@@ -801,12 +821,12 @@ function RolesTab({ catalog }: { catalog: Catalog }) {
   );
 }
 
-function AssignmentsTab() {
+export function AssignmentsTab({ account }: { account: AccountPin }) {
   const id = useId();
-  const assignments = useQuery(() => call('access.assignments'), []);
-  const accounts = useQuery(() => call('access.accounts'), []);
-  const roles = useQuery(() => call('access.roles'), []);
-  const projects = useQuery(() => call('projects.list'), []);
+  const assignments = useQuery(() => callFor(account, 'access.assignments'), [account], adminTabRefresh);
+  const accounts = useQuery(() => callFor(account, 'access.accounts'), [account], adminTabRefresh);
+  const roles = useQuery(() => callFor(account, 'access.roles'), [account], adminTabRefresh);
+  const projects = useQuery(() => callFor(account, 'projects.list'), [account], adminTabRefresh);
   const [accountId, setAccountId] = useState('');
   const [roleId, setRoleId] = useState('');
   const [scope, setScope] = useState('');
@@ -891,15 +911,16 @@ function AssignmentsTab() {
   );
 }
 
-function PreviewTab() {
+export function PreviewTab({ account }: { account: AccountPin }) {
   const id = useId();
-  const accounts = useQuery(() => call('access.accounts'), []);
-  const projects = useQuery(() => call('projects.list'), []);
+  const accounts = useQuery(() => callFor(account, 'access.accounts'), [account], adminTabRefresh);
+  const projects = useQuery(() => callFor(account, 'projects.list'), [account], adminTabRefresh);
   const [accountId, setAccountId] = useState('');
   const [projectId, setProjectId] = useState('');
   const preview = useQuery(
-    () => (accountId ? call('access.effective', { accountId, ...(projectId ? { projectId } : {}) }) : Promise.resolve(null)),
-    [accountId, projectId],
+    () => (accountId ? callFor(account, 'access.effective', { accountId, ...(projectId ? { projectId } : {}) }) : Promise.resolve(null)),
+    [account, accountId, projectId],
+    adminTabRefresh,
   );
   return (
     <div>
@@ -991,6 +1012,8 @@ export function MembersPage() {
       : []),
   ];
   const active = tabs.some((t) => t.key === tab) ? tab : 'mine';
+  // Compte lu par le parent : les onglets d'administration y épinglent leurs lectures (course des onglets, voir `adminTabRefresh`).
+  const account = s ? accountOfStatus(s) : undefined;
   return (
     <div className="page access">
       <header className="page-header">
@@ -1007,11 +1030,11 @@ export function MembersPage() {
           <Tabs tabs={tabs} active={active} onChange={setTab} label="Membres et rôles" />
           <div className="access-tab">
             {active === 'mine' && <MineTab />}
-            {active === 'accounts' && <AccountsTab />}
+            {active === 'accounts' && <AccountsTab account={account} />}
             {active === 'roles' && <ErrorBanner error={catalog.error} />}
-            {active === 'roles' && catalog.data && <RolesTab catalog={catalog.data} />}
-            {active === 'assignments' && <AssignmentsTab />}
-            {active === 'preview' && <PreviewTab />}
+            {active === 'roles' && catalog.data && <RolesTab catalog={catalog.data} account={account} />}
+            {active === 'assignments' && <AssignmentsTab account={account} />}
+            {active === 'preview' && <PreviewTab account={account} />}
           </div>
         </>
       )}

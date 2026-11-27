@@ -19,9 +19,28 @@ import { plural } from '../../components/text';
  * l'élément » compte pour « non ». `account` : compte de la décision, auquel l'appel est épinglé (D-116). `known` : droit lu.
  */
 export function useScheduleAccess(method: 'backup.scheduleGet' | 'backup.freshness'): { known: boolean; allowed: boolean; account: AccountPin } {
+  return useBackupAccess(method);
+}
+
+/**
+ * Même lecture, sans trace, pour les cartes de l'écran (EQUIPE-DROITS étape 3a, SAV-8) : `backup.create` (« Sauvegarder »),
+ * `backup.restore` (« Restaurer », partout où il est proposé), `backup.exportData` (« Exporter »). Une carte n'est montrée que si
+ * la décision est « oui » ; « selon l'élément » compte pour « non » ; tant que le droit n'est pas lu (`known` faux), rien n'est
+ * montré. Ce n'est pas une protection : le noyau contrôle chaque appel. « Vérifier » (`backup.inspect`, une lecture) n'en
+ * dépend pas : elle reste montrée, et un refus éventuel est dit par le bandeau d'erreur de l'écran.
+ */
+export function useBackupAccess(method: 'backup.scheduleGet' | 'backup.freshness' | 'backup.create' | 'backup.restore' | 'backup.exportData'): { known: boolean; allowed: boolean; account: AccountPin } {
   const access = useQuery(() => decisionFor(method), [method], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   const d = access.data;
   return { known: !!d, allowed: d?.permission === 'yes', account: d?.account };
+}
+
+/** Phrase qui dit pourquoi des cartes manquent (sans nom de méthode) ; `null` si aucune ne manque ou si les droits ne sont pas lus. */
+export function missingBackupActionsText(missing: { save: boolean; restore: boolean; exportData: boolean }): string | null {
+  const parts = [missing.save && 'de sauvegarder cet espace', missing.restore && 'de restaurer une sauvegarde', missing.exportData && 'd’exporter les données'].filter((x): x is string => !!x);
+  if (parts.length === 0) return null;
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} ni ${parts[parts.length - 1]}`;
+  return `Votre compte n’a pas le droit ${list}.`;
 }
 
 export const BACKUP_FILTERS = [{ name: 'Sauvegarde Project OS', extensions: ['posbackup'] }];
