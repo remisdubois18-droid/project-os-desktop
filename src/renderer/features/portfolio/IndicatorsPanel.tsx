@@ -243,24 +243,27 @@ function DetailRow({ row }: { row: PortfolioProjectRow }) {
       <td>
         <Cell
           ind={row.budget}
-          render={(b) => (
-            <SourceLink
-              projectId={row.projectId}
-              tab={row.tabs.budget}
-              label={`Budget prévu ${money(b.planned, b.currency)}, commandé ${money(b.committed, b.currency)}, payé ${money(b.actual, b.currency)}${b.overrun ? ', dépassement' : ''}${paidOverrunAlertLabel(b.paidOverrunKind ?? undefined) ? `, ${paidOverrunAlertLabel(b.paidOverrunKind ?? undefined)!.toLowerCase()}` : ''} — ouvrir le budget du projet ${row.name}`}
-              title={b.alerts.join('\n') || undefined}
-              testId="budget"
-            >
-              <span className="portfolio-budget small">
-                <span>Prévu {money(b.planned, b.currency)}</span>
-                <span>Commandé {money(b.committed, b.currency)}</span>
-                <span>Payé {money(b.actual, b.currency)}</span>
-              </span>
-              {b.overrun && <span className="portfolio-flag portfolio-flag-danger">Dépassement</span>}
-              {/* CH-169 (D-271, réponse 21) : marque des deux sortes, d'après `paidOverrunKind` seulement — jamais d'après le texte ni le nombre des alertes. */}
-              {paidOverrunAlertLabel(b.paidOverrunKind ?? undefined) && <span className="portfolio-flag portfolio-flag-warning">{paidOverrunAlertLabel(b.paidOverrunKind ?? undefined)}</span>}
-            </SourceLink>
-          )}
+          render={(b) => {
+            const mark = paidOverrunAlertLabel(b.paidOverrunKind ?? undefined);
+            return (
+              <SourceLink
+                projectId={row.projectId}
+                tab={row.tabs.budget}
+                label={`Budget prévu ${money(b.planned, b.currency)}, commandé ${money(b.committed, b.currency)}, payé ${money(b.actual, b.currency)}${b.overrun ? ', dépassement' : ''}${mark ? `, ${mark.toLowerCase()}` : ''} — ouvrir le budget du projet ${row.name}`}
+                title={b.alerts.join('\n') || undefined}
+                testId="budget"
+              >
+                <span className="portfolio-budget small">
+                  <span>Prévu {money(b.planned, b.currency)}</span>
+                  <span>Commandé {money(b.committed, b.currency)}</span>
+                  <span>Payé {money(b.actual, b.currency)}</span>
+                </span>
+                {b.overrun && <span className="portfolio-flag portfolio-flag-danger">Dépassement</span>}
+                {/* CH-169 (D-271, réponse 21) : marque des deux sortes, d'après `paidOverrunKind` seulement — jamais d'après le texte ni le nombre des alertes. */}
+                {mark && <span className="portfolio-flag portfolio-flag-warning">{mark}</span>}
+              </SourceLink>
+            );
+          }}
         />
       </td>
       <td className="portfolio-num">
