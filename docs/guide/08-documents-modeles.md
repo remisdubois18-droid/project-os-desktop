@@ -409,9 +409,10 @@ Limites connues :
 - **Poste seul** : sans équipe, aucun relecteur n’a de compte. Chaque visa est un visa reçu, inscrit sous le profil du poste
   avec sa source (« Visa de X, inscrit sur ce poste par Y (nom du profil) le …, source : … »). Le logiciel ne peut pas prouver
   que le relecteur a lui-même donné son visa.
-- **Fichier du projet** : les circuits de visa font partie des données du projet. À ce jour, **un projet qui porte un circuit de
-  visa est refusé à la réception de son fichier** (« Exporter le projet », dépôt, relais) : le contrôle du fichier ne connaît pas
-  encore ces données. Correction demandée ; en équipe, la synchronisation n’est pas concernée.
+- **Fichier du projet** : les circuits de visa font partie des données du projet et **partent avec son fichier** (« Exporter le
+  projet », dépôt, relais), visas, motifs, causes et historique compris : la personne qui le reçoit voit qui a visé, comment et
+  pourquoi. Chez elle, **personne ne peut poser, inscrire ni changer un visa reçu** ; elle peut retirer le circuit reçu et en ouvrir
+  un nouveau à son nom. En équipe, la synchronisation n’est pas concernée.
 - Le motif, la cause et la source sont du texte libre : ils sont lus par toute personne qui lit le document et son historique.
 - Aucune relance et aucune notification de bureau : la date souhaitée informe seulement. Lecteur d’écran et Windows : non essayés.
 
