@@ -830,14 +830,37 @@ copie n’en ont pas besoin).
     Seuls les critères, les options et les notes sont gardés ; le score n’est pas enregistré.
   - Renommer un critère garde ses notes ; retirer un critère retire ses notes. Les critères et options sans nom ni note ne sont pas gardés à
     l’enregistrement.
+- **Dossier d’opportunité** : quatre sections de texte courtes (**contexte et enjeux**, **options étudiées**, **risques principaux**,
+  **recommandation**), une **matrice de décision du projet citée** (facultative, choisie dans la liste des matrices du projet) et le calcul du
+  **retour sur investissement**. Le dossier ne décrit pas le besoin détaillé : celui-ci reste dans la Note de cadrage.
+  - **Montants tapés** : la devise (une seule, jamais convertie ; « € » proposé), l’investissement de départ, puis les gains et les coûts de
+    chaque année (« Ajouter une année » ; la durée est le nombre d’années). **Rien n’est repris du budget** du projet : le dossier se lit sans le
+    droit « Lire le budget », et ne contient que ce qui y a été tapé.
+  - Le résultat est calculé sur le poste à chaque lecture, avec ces définitions (écrites aussi à l’écran et dans le PDF) :
+    - **gain net** = somme des gains − somme des coûts − investissement de départ ;
+    - **retour en pour cent** = gain net ÷ (investissement + somme des coûts) ; « sans objet » si ce total est nul ;
+    - **délai de retour** = premier mois où le cumul atteint ou dépasse zéro, les gains et les coûts d’une année étant répartis par douzièmes.
+      Exemple : dépense 12 000 €, gain 6 000 € par an → remboursé au 24ᵉ mois. Sinon : « non remboursé sur la durée » ; « sans objet » si
+      l’investissement et les coûts sont nuls (rien à rembourser) ;
+    - **valeur actuelle nette** = −investissement + somme, année par année, de (gain − coût) ÷ (1 + taux)ⁿ ; calculée **seulement si un taux
+      d’actualisation est saisi** (aucun taux par défaut ; taux 0 : égale au gain net). Laissé vide : « non calculée : aucun taux saisi ».
+  - Un tableau donne, pour chaque année, les gains, les coûts et le **cumul en fin d’année**, investissement déduit.
+  - **Exporter en PDF…** (si votre compte peut exporter le dossier) : choisissez l’emplacement ; le PDF (A4 portrait) reprend la **version
+    enregistrée** (le bouton attend que vos modifications soient enregistrées) : sections, retour sur investissement, cumul par année, définitions et,
+    si une matrice est citée, son classement avec la phrase « Ce score aide à comparer ; il ne décide pas. ». Une matrice citée archivée ou absente
+    est dite par une phrase, sans ses scores ; un dossier archivé s’exporte, avec la mention « archivée ». Le fichier n’est jamais écrit dans le
+    dossier de l’espace ; un fichier existant n’est remplacé que si vous le confirmez. Le PDF n’a pas de graphique : le cumul est un tableau.
 
 Bornes (refus expliqué) : titre de 200 signes au plus ; ligne de 500 signes au plus ; 50 lignes par case d’une SWOT ; 50 catégories d’une Pareto, aux
 libellés distincts, chacune avec un nombre entier de 0 à 1 000 000 000 ; 12 familles d’une Ishikawa, aux noms distincts, et 50 causes par famille ;
 effet de 500 signes au plus ; matrice de décision de 20 critères et 20 options au plus, aux noms distincts, poids entier de 1 à 10, note entière de
-1 à 5 (bornes du score des priorités du portefeuille) ; contenu d’une analyse de 64 Kio au plus ; 200 analyses par projet, archivées comprises.
+1 à 5 (bornes du score des priorités du portefeuille) ; dossier d’opportunité : section de 4 000 signes au plus, durée de 1 à 30 ans, montants de 0 à
+1 000 000 000 au centime, devise de 10 signes au plus, taux de 0 à 100 % (0 admis) ; contenu d’une analyse de 64 Kio au plus ; 200 analyses par
+projet, archivées comprises.
 
 Droits : lire les analyses suit la lecture du projet ; créer, modifier, archiver et restaurer demandent le droit de modifier le projet (groupe
-« Projets »). Un projet clos, une copie ou une copie rendue se lisent sans bouton. Une analyse voyage avec le fichier du projet (prêt). Une modification faite sur un autre poste avant la clôture du projet y
+« Projets ») ; exporter un dossier d’opportunité en PDF est une lecture (« Exporter un dossier d’opportunité en PDF », groupe « Projets »), offerte
+aussi sur un projet clos ou une copie. Un projet clos, une copie ou une copie rendue se lisent sans bouton. Une analyse voyage avec le fichier du projet (prêt). Une modification faite sur un autre poste avant la clôture du projet y
 est appliquée quand elle arrive : les postes gardent la même analyse. Si deux personnes modifient la même analyse sur deux postes avant de
 synchroniser, la modification arrivée la première au point est gardée **partout** ; celle de l’autre poste est refusée au point et reste
 présentée sur ce poste comme opération refusée, avec son contenu. Elle **n’est pas renvoyée** : l’analyse de ce poste prend la version du point
@@ -854,4 +877,6 @@ noms des autres » remplace les noms des autres comptes, y compris dans le texte
 
 Limites : l’historique du projet nomme ces événements par leur code (`analysis.created`…), avec un résumé lisible (« Analyse SWOT créée ») ; le
 graphique de Pareto montre la part cumulée en barres, sans courbe ; l’Ishikawa et la matrice de décision se lisent en tableaux, sans dessin ; le
-dossier d’opportunité vient dans une étape suivante.
+dossier d’opportunité ne reprend aucun montant du budget (tout est tapé) ; ses textes, comme ceux des autres analyses, sont gardés dans
+l’historique du projet à chaque modification ; la limite de l’archivage refusé (ci-dessus) vaut aussi pour un dossier ; le PDF du dossier n’a pas
+de graphique.
