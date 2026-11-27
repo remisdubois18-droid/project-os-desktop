@@ -517,3 +517,7 @@ gestionnaires des cases, ceux des pastilles et la zone du message ne partageraie
 **Limites.** La phrase des liens non lus est couverte par l'essai pur de `successorsReport`, pas par un e2e en équipe sans `links.list`.
 Pour un type à rôles `date` et `due`, une suivante déjà en retard avant le geste sera annoncée après un geste sur la date seule (la période
 de planning n'a pas changé) : c'est l'état réel des liens, non une conséquence du geste. Suites complètes non rejouées.
+
+### 2026-11-27 — annonce P-6 de la coordination (D-274)
+
+Le chapitre 6 du guide reçoit en même temps des ajouts de BAO-4 (« Personnes », « Temps passés ») et de BAO-22 (« Analyses du projet ») ; aucune phrase de « Lisser la charge » n'est touchée. *(Orchestrateur, moment A, D-274.)*

@@ -625,3 +625,6 @@ CH-12 restent jusqu'à la demande 5. Pas d'intégration sur le produit assemblé
 
 **Demandes et questions.** Demande 5 ajoutée au coordinateur ; question 7 ajoutée au propriétaire ; rien d'autre changé.
 
+### 2026-11-27 — annonce de la coordination (D-274)
+
+Guide 05 : BAO-14 étape 4 ajoute son point au plus tard juste après la l. 226 (fin de « ## La recette ») et rien après ; la sous-section de BAO-15 (l. 230) n'est pas touchée. *(Orchestrateur, moment A, D-274.)*

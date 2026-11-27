@@ -12477,3 +12477,7 @@ les anciens messages restent reconnus ; `src/backend/sync-server/authority.ts` n
 et `tests/qualite/equipe-deux-instances.spec.ts` (attente QA-13) (CH-155).
 
 2026-11-26 — **Annonce d'ORCH (P-6) : passage borné CH-234 de BAO-8** (étape 4d, relance 1 ; demande BAO-8-D24) pour `src/core/access/catalog.ts` **l. 477 seulement**, dans le bloc `// --- BAO-8` (file de `catalog.ts`) : le libellé de `'finance.exportBudget'` devient « Exporter le budget (exige aussi « Lire le budget » ; avec l'historique des dépassements, « Lire l'historique » des lignes) ». **Texte seulement** : ni méthode, ni groupe, ni règle, ni droit changés ; aucune ligne de vos blocs. L'attente de `tests/integration/coord-d268-refus-projet.test.ts` l. 64 (zone COORD) est alignée sous ce passage. *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-27 — annonce P-6 de la coordination (D-274, BAO-14 étape 4)
+
+BAO-14 étape 4 (procès-verbal de recette généré) tient le jeton du contrat des documents pendant sa tranche (CH-131, CH-250, CH-251) : `documents.generate` (restriction de listes par type, rangée dans le compte rendu de génération et jamais rendue), `sources.ts`, `src/backend/modules/documents/service.ts` et `GenerateDialog.tsx`, bornés par la fiche BAO-14, section « Étape 4, lancement (moment A, ORCH) ». *(Orchestrateur, moment A, D-274.)*

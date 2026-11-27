@@ -767,3 +767,8 @@ BAO-12), registre, STATUS, DECISIONS. Rien sous `.github/`. Lecteur OneNote non 
   libellés et des valeurs des clés de l'outil sur `budgetToolFieldDef` quand la version actuelle ne fait plus du type un type
   budgétaire ; rien d'autre, aucune ligne de vos passages. L'essai `tests/unit/gantt-liens-historique-portefeuille.test.ts` est rejoué
   par BAO-8. *(Orchestrateur, moment A, D-271.)*
+
+### 2026-11-27 — annonce P-6 de la coordination (D-274, demande D2 de BAO-21)
+
+Une ligne ajoutée par la coordination à `HISTORY_KINDS` (`src/core/contracts/api/core.ts`, cité par CH-128) : `'document_review'`, genre des
+événements du circuit de visa (BAO-21 étape 3) ; additif, aucun autre genre changé ; `tl2-historique-api` vert. *(Orchestrateur, moment A, D-274.)*

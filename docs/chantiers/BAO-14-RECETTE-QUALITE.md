@@ -413,3 +413,140 @@ supprimer non lu (1) ; liens lus par un appel direct (2) ; un seul groupe de lig
   en a le droit ailleurs.
 - `tests/unit-web` entier n'a pas été relancé (seuls les fichiers BAO-14 y sont modifiés) ; les échecs connus du lecteur OneNote
   (composant `build/one` absent du conteneur) ne sont pas touchés.
+
+## Étape 4, lancement (moment A, ORCH)
+
+Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Arbre lu : `b379be875`. Demande du propriétaire du 2026-11-27
+(lancer BAO-14 étape 4, BAO-7 étape 2 b, BAO-13 étape 2, puis le tableau blanc), écrite mot pour mot en D-274. Corrigée après la
+relecture indépendante de niveau 3 (R1 à R5, R8). *(Orchestrateur, moment A, D-274.)*
+
+**UC** : UC-25 (procès-verbal prérempli depuis les données réelles de la campagne, valeur absente signalée, jamais inventée).
+Aucun UC clos. *(Orchestrateur, moment A, D-274.)*
+
+**Constat vérifié (tête `b379be875`)**
+
+- `documents.generate` est l. 1070-1095 de `src/core/contracts/api/documents.ts` (l. 1003-1023 cités plus haut ont bougé) ; aucun
+  paramètre ne restreint une liste. Modèle d'un paramètre d'identifiants croisés : `itemIds` de `documents.exportView`
+  (l. 734-760). *(Orchestrateur, moment A, D-274.)*
+- `src/core/documents/sources.ts` : `listItems` l. 344-354 rend tous les éléments vivants du type, selon le filtre ; `DataContext`
+  l. 239-249 ; `buildRenderModel` l. 374-411 l'appelle pour chaque liste. *(Orchestrateur, moment A, D-274.)*
+- `src/backend/modules/documents/service.ts` : `generate` l. 2967 (synchrone, `inOneInstant` l. 2993) ; contexte l. 3043 par
+  `dataContext` (l. 2302-2312, tous les éléments du projet) ; compte rendu l. 3061, rangé avec la version (colonne `report`, rendue
+  par la lecture du document). `assertReadsEveryUsedItem` (l. 2363-2485) refuse la génération si **un** élément vivant d'un type
+  listé n'est pas lu (l. 2477) ; `regenerationSources` (l. 2320-2361) prépare ce contrôle **par type** avant une régénération.
+  *(Orchestrateur, moment A, D-274.)*
+- **Piège vérifié, les écarts** : `divergenceReport` (l. 4738-4776) recalcule les valeurs actuelles **sans** restriction (l. 4775) et
+  les compare aux lignes générées : tout élément du type hors de la campagne deviendrait une ligne « ajoutée » (`row_added`).
+  **Piège vérifié, la régénération** : « Régénérer » (`DocumentView.tsx` l. 495) rappelle `documents.generate` avec `documentId` :
+  sans restriction rangée, la liste s'élargirait en silence. *(Orchestrateur, moment A, D-274.)*
+- Écran : `GenerateDialog.tsx` (zone SD) a `templateId` en prop (l. 17) et appelle `documents.generate` l. 148-154 ; aucune prop pour
+  une restriction. Le procès-verbal fourni `generique.pv_recette` v1 a une seule liste, `verifications` (colonnes `ref`, `titre`,
+  `statut`) ; `reserves` y est un emplacement **simple** « saisi par une personne » (journal de BAO-13, l. 268-282).
+  *(Orchestrateur, moment A, D-274.)*
+- `anonymize.ts` : un champ de type `person` d'un élément est relevé (l. 775-791, `personKeysOf` l. 777-784), puis chaque occurrence
+  du nom est remplacée dans tout l'export ; les l. 216-225 citées plus haut ne portent plus cette règle. *(Orchestrateur, moment A, D-274.)*
+- Guide 05 : section « ## La recette » l. 198 ; la liste se termine l. 226 (« Matrice de traçabilité ») ; BAO-15 écrit en même temps
+  sa sous-section « ### Impacts, report et dates réelles » (l. 230). *(Orchestrateur, moment A, D-274.)*
+
+**Ce que la coordination fait avant le lancement**
+
+- **Jeton du contrat des documents (R5)** : BAO-14 est **le premier** titulaire après BAO-16 (règle unique de CH-131 : BAO-14
+  étape 4, puis TB-3, puis BAO-13 étape 2). **La session tient le jeton pendant sa tranche et écrit elle-même** son changement de
+  `documents.ts`, borné ci-dessous ; elle le rend à l'intégration. Les l. 4-9 et l. 131 de cette fiche sont recalées (BAO-13 étape 2
+  ne dépend pas de cet ajout). *(Orchestrateur, moment A, D-274.)*
+- **Demande 2 (signataires) tranchée avec BAO-13 — choix de la coordination** : un emplacement de modèle n'a pas de type ; le type
+  est celui du **champ du type Document de la méthode** auquel la personne le relie. Le modèle v1 de BAO-13 ne change pas.
+  `signataires` se relie à un champ de type **`person`** du type Document (alors relevé et pseudonymisé par l'export anonymisé,
+  `anonymize.ts` l. 775-791). BAO-14 ne crée aucun champ dans une méthode ; relié à un champ d'un autre type, la génération depuis la
+  campagne montre un **avertissement** (jamais un refus), et le guide le dit. Aucune demande à SAV-ANON-COURRIELS.
+  *(Orchestrateur, moment A, D-274.)*
+- **Réserves de la campagne — choix de la coordination** : `reserves` reste l'emplacement simple saisi de la v1. La liste des réserves
+  de la campagne viendra par une **version 2** de `generique.pv_recette` (liste `reserves_campagne`, colonnes `ref`, `titre`,
+  `statut`), publiée par BAO-13 à son étape 2 (demande recopiée dans sa fiche, P-9). La restriction ci-dessous porte sur le
+  **type** : elle couvrira cette liste sans autre changement. Limite écrite au guide en attendant. *(Orchestrateur, moment A, D-274.)*
+
+**Ce qui est demandé**
+
+1. **Contrat** : paramètre facultatif de `documents.generate` `restrictLists?: { typeKey: string; itemIds: string[] }[]` (au plus
+   20 types, aucun type en double, au moins un identifiant par type, `EXPORT_IDS_MAX` identifiants en tout). Chaque liste du modèle
+   qui porte ce type ne garde que ces identifiants, parmi les éléments vivants de ce type du projet, dans l'ordre des références ; un
+   identifiant inconnu, d'un autre type, d'un autre projet ou supprimé est ignoré sans le dire ; zéro ligne restante : liste vide,
+   dite au compte rendu. Absent : génération identique. Avec `documentId` : refus `VALIDATION` (« Une génération restreinte crée
+   toujours un nouveau document. »). La forme `{ slot, itemIds[] }` proposée plus haut (l. 125) est remplacée : l'onglet connaît les
+   types par `modules.quality`, pas les emplacements du modèle choisi dans la fenêtre. *(Orchestrateur, moment A, D-274.)*
+2. **Restriction rangée, jamais rendue (R1)** : la version range, dans son JSON `report`, sous une clé interne, les identifiants
+   retenus ; **aucune** réponse ne les rend (lecture du document, de ses versions, compte rendu de génération, écarts). Le type public
+   `GenerationReport` ne reçoit qu'un champ additif facultatif réduit à un nombre par type : `restricted?: { typeKey: string; label:
+   string; rows: number }[]`. **Borne basse (R2)** : seuls les identifiants **des lignes écrites** sont rangés (jamais la liste
+   reçue), donc au plus le nombre de lignes du document. Une régénération (`documentId`) réapplique la restriction de la dernière
+   version générée et le dit (`notices`) ; `divergenceReport` recalcule les valeurs actuelles avec la même restriction. Le rejeu n'est
+   pas touché (`recordedVersionSchema.report` est déjà un `z.record(…, z.unknown())`, l. 646). *(Orchestrateur, moment A, D-274.)*
+3. **Écran** : depuis une campagne, « Procès-verbal » ouvre `GenerateDialog` (pas de recopie), avec `restrictLists` calculé par une
+   fonction pure de `src/core/quality/` (exécutions de la campagne par `executions.campaignField`, anomalies de la campagne selon
+   `AnomalyScope`, réserves par `reserves.campaignField`) et une phrase « Listes limitées à la campagne « … » ». Modèle proposé :
+   celui dont `originRef` est `generique.pv_recette` s'il y en a un seul, sinon la personne choisit. Reprise (B3) : « aucune » par
+   défaut ; `decision`, `signataires`, `date_decision` vides. Aucun verdict, aucune signature écrits par le produit.
+   *(Orchestrateur, moment A, D-274.)*
+4. Droits : **aucun changement** de `assertReadsEveryUsedItem` ni de `regenerationSources` ; un compte qui ne lit pas tous les
+   éléments d'un type listé reste refusé, comme aujourd'hui. Aucun refus inscrit « pour voir » : l'onglet ne montre le bouton que si
+   `decisionFor('documents.generate')` rend « oui ». *(Orchestrateur, moment A, D-274.)*
+5. Guide 05 : un point « Procès-verbal » dans « ## La recette », **au plus tard à la suite de la l. 226** ; rien après la l. 226 (la
+   phrase l. 228-229 et la sous-section de BAO-15, écrite en même temps, ne sont pas touchées). *(Orchestrateur, moment A, D-274.)*
+
+**Limites à écrire au journal et au guide**
+
+- **R3, postes de versions mêlées** : un poste d'une version plus ancienne du produit ignore la clé interne ; s'il régénère ou
+  compare le procès-verbal, la liste s'élargit. Dit au guide ; aucune garde dans cette étape. *(Orchestrateur, moment A, D-274.)*
+- **R4, contrôle par type** : `regenerationSources` (l. 2320-2361) et `assertReadsEveryUsedItem` décident la lecture **par type** :
+  la restriction ne réduit pas ce contrôle ; un compte qui ne lit qu'une partie des exécutions ne génère pas le procès-verbal.
+  *(Orchestrateur, moment A, D-274.)*
+
+**Fichiers attribués et passages bornés**
+
+- Fichiers du chantier : ceux de cette fiche (`src/core/quality/**`, `src/renderer/features/quality/**`, essais `bao14-*`,
+  `tests/fixtures/bao14/**`, cette fiche) ; guide `docs/guide/05-phases-jalons.md`, point 5 ci-dessus seulement. *(Orchestrateur, moment A, D-274.)*
+- Passages bornés (CH-250, CH-251), **la session tient le jeton du contrat des documents pendant la tranche** : *(Orchestrateur, moment A, D-274.)*
+  - `src/core/contracts/api/documents.ts` : `documents.generate` (l. 1070-1095) et `GenerationReport` (l. 322-351), ajouts
+    facultatifs et leurs commentaires ; rien d'autre ;
+  - `src/core/documents/sources.ts` (zone COORD, `UC24.correspondances`) : un champ facultatif de `DataContext` (l. 239-249) et le
+    filtre de `listItems` (l. 344-354) ; rien d'autre ;
+  - `src/backend/modules/documents/service.ts` (zone SD, active sans session) : signature et contrôles de `generate` (l. 2967 et
+    suivantes), `dataContext` (l. 2302-2312) et son appel l. 3043, compte rendu l. 3061, relecture de la restriction de la dernière
+    version (régénération), retrait de la clé interne dans les réponses, `divergenceReport` l. 4775 ; rien d'autre ;
+    `regenerationSources` et `assertReadsEveryUsedItem` non modifiés ;
+  - `src/renderer/features/documents/GenerateDialog.tsx` (zone SD) : prop facultative `restrictLists` et sa phrase, transmises à
+    l'appel l. 148-154 ; rien d'autre ;
+  - `src/backend/modules/sync/recovery-fields.ts` : **aucune ligne** (l. 175 : `create('title', 'fields.*')` ; identifiants seuls),
+    à confirmer par `tests/integration/recovery-fields-inventory.test.ts`.
+- Annonces P-6 : fin de la fiche SD (`docs/conception/propositions-2026-10-17/sync-documents.md`) pour `service.ts` et
+  `GenerateDialog.tsx` ; journal de BAO-13 (choix « signataires », version 2 demandée) ; journal de BAO-15 (guide 05).
+  *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord (sortie gardée)**
+
+- Rouges : `documents.generate` avec `restrictLists` refusé par le schéma (`VALIDATION`) ; procès-verbal d'une campagne qui contient
+  les exécutions d'une autre campagne ; écarts d'un procès-verbal restreint qui montrent des lignes « ajoutées ». *(Orchestrateur, moment A, D-274.)*
+- Verts : `tests/unit/bao14-restriction.test.ts` (pur : `listItems` et `buildRenderModel` avec et sans restriction ; sans elle, modèle
+  de rendu **égal** à celui d'avant) ; `tests/integration/bao14-proces-verbal.test.ts` (seules les lignes de la campagne dans le
+  fichier ; `decision`, `signataires`, `date_decision` vides même après un procès-verbal précédent ; refus avec `documentId` ;
+  régénération qui garde la restriction ; écarts sans ligne hors campagne ; rangés = identifiants des lignes écrites seulement ;
+  **sous un compte qui ne lit pas les exécutions** : la lecture du document, de ses versions et de ses écarts ne rend aucun
+  identifiant rangé, seulement `restricted` par type ; export anonymisé : nom d'un signataire relié à un champ `person` remplacé) ;
+  `tests/e2e/bao14-recette.spec.ts` (troisième parcours : « Procès-verbal », génération, compte rendu des valeurs absentes ; thème
+  sombre). Rejouer `tests/unit/documents.test.ts`, `tests/integration/documents.test.ts`, `b2-generation-champs`, `b3-reprise-plan`,
+  `recovery-fields-inventory`, e2e `documents.*`. *(Orchestrateur, moment A, D-274.)*
+- **Mutations (au moins trois)** : (1) restriction ignorée ; (2) identifiant d'un autre type gardé ; (3) régénération qui élargit la
+  liste ; (4) écarts calculés sans la restriction ; (5) `decision` préremplie depuis le procès-verbal précédent ; (6) restriction
+  appliquée sans `restrictLists` ; (7) clé interne rendue par la lecture du document ; (8) liste reçue rangée au lieu des lignes
+  écrites. *(Orchestrateur, moment A, D-274.)*
+
+**Niveau** : niveau 1, Opus 5.5, effort moyen (écrit l. 15-17, confirmé). La partie « restriction rangée, jamais rendue » (R1) et
+l'essai sous un compte qui ne lit pas les exécutions sont **relus au niveau 3** au moment C. Branche proposée :
+`claude/bao-14-proces-verbal`, depuis la tête de `claude/orch-sauvegarde`. *(Orchestrateur, moment A, D-274.)*
+
+**Dépendances et chevauchements** : en même temps que BAO-7 (2 b puis 3 ; aucun fichier commun) ; TB-3 puis BAO-13 étape 2
+**après** le moment C de cette étape ; BAO-15 : guide 05, endroits distincts (point 5) ; BAO-8 (`src/core/finance/**`,
+`src/core/portfolio/**`, `portfolio-print.ts`), BAO-26 (`src/core/leveling/**`), sondages (`src/core/surveys/**`), tableau blanc
+(`src/core/diagrams/whiteboard-*`) : aucun fichier commun. `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-14`
+au début et à la fin. *(Orchestrateur, moment A, D-274.)*
+```

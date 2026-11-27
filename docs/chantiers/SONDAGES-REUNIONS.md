@@ -1373,3 +1373,7 @@ après chaque passage (`git status --short` vide). Sortie réelle :
 - **Demandes au coordinateur** : SR-D13 (en attente), SR-D14 et SR-D15 (pour information).
 - **Questions au propriétaire** : aucune nouvelle.
 - La relance n'est **pas intégrée** : elle est poussée sur `claude/sondages-reunions`.
+
+### 2026-11-27 — annonce P-6 de la coordination (D-274, BAO-16 lot 0 du nettoyage des textes)
+
+`src/core/domain/text.ts` reçoit des aides nouvelles (`stripInvisibleChars`, `firstInvisibleChar`, `CONTROL_CHARS`) et la correction du faux drapeau ; `isBlankText`, importée par `minutes-text.ts`, n'est pas touchée. *(Orchestrateur, moment A, D-274.)*

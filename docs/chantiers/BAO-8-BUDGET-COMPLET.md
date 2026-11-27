@@ -5485,3 +5485,7 @@ des taux) ; seconde moitié du portefeuille « conforme avec réserves » (aucun
     (fonction `render`). **R2.3** : p8 est une mutation **équivalente** (aucune entrée publique ne fabrique une troisième sorte) : la
     dire au journal, sans essai artificiel. *(Orchestrateur, moment A, D-273.)*
   - **R2.6** : annonce P-6 de CH-237 écrite au journal de SEC par la coordination. *(Orchestrateur, moment A, D-273.)*
+
+### 2026-11-27 — annonces P-6 de la coordination (D-274)
+
+(1) BAO-4 (D4 puis étape 3) ajoute au guide 06 dans « Personnes » et « Temps passés » seulement ; BAO-22 étape 3 dans « Analyses du projet » seulement ; BAO-26 dans « Lisser la charge » : aucune phrase de « Budget » n'est touchée ; la coordination fusionne à la main si les lignes se décalent. (2) BAO-7 étape 3 (colonne « Météo » du portefeuille) ajoute une cellule dans un fichier nouveau `PortfolioWeather.tsx` et un appel dans `IndicatorsPanel.tsx` (CH-259), à côté des passages CH-169 et CH-223 de BAO-8, après l'intégration des réserves du portefeuille. *(Orchestrateur, moment A, D-274.)*
