@@ -8,6 +8,13 @@
  * 2. `compileGrid` : jamais plus que le partage simple, comparé par `decide` (même état pur, mêmes cibles) aux rôles
  *    système Lecture et Modification ; chaque niveau compile le précédent ; liens (K) seulement si tout est sur Modifier ;
  *    resserrement ; grille `null` ou refusée → liste vide.
+ *
+ * Relance 1 (D-274, réponses 15 et 16 ; relecture du moment C, R1 et R2) :
+ * 3. Ses propres heures (`GRID_OWN_TIME_WRITES`) sont au socle de toute grille, quel que soit le niveau de « Temps » ; c'est
+ *    le seul écart avec le partage Lecture, voulu : Lecture reste en lecture seule (réponse 16).
+ * 4. Le contrôle des places est une fonction pure sur une liste de règles (`checkPlaces`) : les totaux ne sont plus figés.
+ * 5. La ligne `ia` ne compile rien tant que les dix lignes d'éléments ne sont pas au moins sur Voir (lectures) ou sur
+ *    Modifier (écritures) ; l'extraction depuis une transcription demande en plus `enregistrements` au moins sur Voir.
  */
 import { describe, expect, it } from 'vitest';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
@@ -26,14 +33,19 @@ import {
   CAPABILITY_PRECISIONS,
   CUSTOM_SHARING_ROLE_ID,
   CUSTOM_SHARING_ROLE_NAME,
+  GRID_AI_RECORDING_CAPABILITIES,
   GRID_CAPABILITY_PLACES,
+  GRID_ELEMENT_LINE_ORDER,
   GRID_ELEMENT_LINES,
+  GRID_LINE_DOMAINS,
+  GRID_OWN_TIME_WRITES,
   SHARING_ROLE_IDS,
   SHARING_ROLE_NAMES,
   SHARING_ROLE_PERMISSIONS,
   buildRules,
   compileGrid,
   decide,
+  gridLineOfTraits,
   gridPlaceOf,
   gridTargetTyping,
   isSharingRole,
@@ -74,7 +86,8 @@ const BASE = grid({});
 /* =========================================================================================================== Instantané */
 
 /**
- * Instantané des places, rangé par place (relu capacité par capacité, G1a, 2026-11-27, tête `a851eeaa8`). Sont « hors
+ * Instantané des places, rangé par place (relu capacité par capacité, G1a, 2026-11-27, tête `a851eeaa8` ; relance 1,
+ * 2026-11-30 : `timesheets.set` et `timesheets.setRemaining` passent de `temps:edit` au socle, réponse 15). Sont « hors
  * grille » **par règle**, sans liste : les méthodes d'administration, les toujours permises et les méthodes à cible espace
  * sans `anyScope`.
  */
@@ -98,7 +111,7 @@ const SNAPSHOT: Readonly<Partial<Record<GridPlaceKey, readonly string[]>>> = {
   'risques:view': ['risks.config', 'risks.register'],
   'budget:view': ['finance.budget', 'finance.config', 'finance.exportBudget', 'procurement.config', 'procurement.summary'],
   'temps:view': ['finance.capacities', 'finance.workload', 'planning.workdays', 'resources.project'],
-  'temps:edit': ['finance.setCapacity', 'resources.assign', 'timesheets.erasePerson', 'timesheets.set', 'timesheets.setFor', 'timesheets.setRemaining'],
+  'temps:edit': ['finance.setCapacity', 'resources.assign', 'timesheets.erasePerson', 'timesheets.setFor'],
   'temps:validate': ['timesheets.approve', 'timesheets.refuse', 'timesheets.setReviewSettings', 'timesheets.unapprove'],
   'reunions:view': [
     'meetings.checkProposal', 'meetings.config', 'meetings.examples', 'meetings.exportMinutes', 'meetings.get', 'meetings.list', 'meetings.minutesSource', 'meetings.preparation',
@@ -166,6 +179,8 @@ const SNAPSHOT: Readonly<Partial<Record<GridPlaceKey, readonly string[]>>> = {
   socle: [
     'boardmodel.list', 'documents.converterStatus', 'documents.getTemplate', 'documents.library', 'documents.listTemplates', 'documents.oneStatus', 'imports.accessStatus',
     'imports.odbStatus', 'methods.get', 'methods.list', 'packs.get', 'packs.list', 'packs.read', 'packs.resolveTemplates', 'projects.list',
+    // Réponse 15 : ses propres heures et son reste à faire, seules écritures du socle (`GRID_OWN_TIME_WRITES`).
+    'timesheets.set', 'timesheets.setRemaining',
   ],
   'hors-grille': [
     'access.projectReaderCount', 'connectors.m365Archive', 'connectors.m365Connect', 'connectors.m365Create', 'connectors.m365Disconnect', 'connectors.m365Test',
@@ -180,39 +195,88 @@ const SNAPSHOT: Readonly<Partial<Record<GridPlaceKey, readonly string[]>>> = {
 const PROCEDURE =
   'donnez-lui sa place dans `GRID_CAPABILITY_PLACES` (`src/core/access/domains.ts`, une ligne ; « hors-grille » si vous ne savez pas), par un passage nommé comme pour `catalog.ts`, puis recopiez-la dans l’instantané de cet essai ; EQUIPE-DROITS relit ces places avant G1b (procédure G1a-D1).';
 
+type PlaceTable = Readonly<Partial<Record<GridPlaceKey, readonly string[]>>>;
+
+/**
+ * Contrôle des places, fonction pure sur une liste de règles (relance 1, R1) : 0 double, 0 périmée, 0 orpheline. Une méthode
+ * hors grille par règle (administration, toujours permise, cible espace sans `anyScope`) n'a pas besoin de place : elle ne
+ * fait jamais échouer le contrôle. Une lecture ou une écriture à cible projet, élément ou entité sans place le fait, et le
+ * message la nomme avec la procédure G1a-D1.
+ */
+function checkPlaces(rules: readonly CapabilityRule[], places: PlaceTable = GRID_CAPABILITY_PLACES) {
+  const byMethod = new Map(rules.map((r) => [r.method, r]));
+  const seen = new Map<string, string[]>();
+  for (const [place, methods] of Object.entries(places)) for (const m of methods ?? []) seen.set(m, [...(seen.get(m) ?? []), place]);
+  const doubles = [...seen].filter(([, at]) => at.length > 1).map(([m, at]) => `${m} : ${at.join(', ')}`);
+  const stale = [...seen.keys()].filter((m) => !byMethod.has(m));
+  const byRuleListed = [...seen.keys()].filter((m) => byMethod.has(m) && outsideGridByRule(byMethod.get(m)!));
+  const orphans = rules.filter((r) => !seen.has(r.method) && !outsideGridByRule(r)).map((r) => r.method);
+  const messages = [
+    ...doubles.map((d) => `méthode classée deux fois : ${d}`),
+    ...stale.map((m) => `méthode de la table absente du catalogue : ${m}`),
+    ...byRuleListed.map((m) => `méthode hors grille par règle, classée aussi dans la table (double) : ${m}`),
+    ...orphans.map((m) => `méthode sans place (lecture ou écriture à cible projet, élément ou entité, ou liste de l’espace) : ${m} — ${PROCEDURE}`),
+  ];
+  const byRule = rules.filter(outsideGridByRule).length;
+  const listed = [...seen.values()].reduce((n, at) => n + at.length, 0);
+  return { doubles, stale, byRuleListed, orphans, messages, counts: { catalogue: rules.length, parRegle: byRule, classees: listed } };
+}
+
 describe('G1a : instantané des places des capacités', () => {
   it('la table de `domains.ts` est exactement l’instantané relu, rangé par place', () => {
     expect(GRID_CAPABILITY_PLACES).toEqual(SNAPSHOT);
   });
 
   it('chaque méthode du catalogue a une seule place ; chaque méthode de la table existe au catalogue (0 orpheline, 0 double, 0 périmée)', () => {
-    const seen = new Map<string, string[]>();
-    for (const [place, methods] of Object.entries(GRID_CAPABILITY_PLACES)) for (const m of methods ?? []) seen.set(m, [...(seen.get(m) ?? []), place]);
-    const doubles = [...seen].filter(([, places]) => places.length > 1).map(([m, places]) => `${m} : ${places.join(', ')}`);
-    expect(doubles, 'méthode classée deux fois').toEqual([]);
-    const stale = [...seen.keys()].filter((m) => !RULES.has(m));
-    expect(stale, 'méthode de la table absente du catalogue').toEqual([]);
-    const byRuleListed = [...seen.keys()].filter((m) => outsideGridByRule(RULES.get(m)!));
-    expect(byRuleListed, 'méthode hors grille par règle, classée aussi dans la table (double)').toEqual([]);
-    const orphans = [...RULES.values()].filter((r) => !seen.has(r.method) && !outsideGridByRule(r)).map((r) => r.method);
-    expect(orphans, `méthode sans place (lecture ou écriture à cible projet, élément ou entité, ou liste de l’espace) : ${PROCEDURE}`).toEqual([]);
+    const check = checkPlaces([...RULES.values()]);
+    expect(check.messages).toEqual([]);
+    expect([check.doubles, check.stale, check.byRuleListed, check.orphans]).toEqual([[], [], [], []]);
     for (const r of RULES.values()) expect(gridPlaceOf(r.method, r), r.method).toBeDefined();
   });
 
-  it('compte sur la tête : 675 capacités, 279 hors grille par règle, 396 classées une à une', () => {
-    const byRule = [...RULES.values()].filter(outsideGridByRule);
-    const listed = Object.values(GRID_CAPABILITY_PLACES).reduce((n, l) => n + (l?.length ?? 0), 0);
-    expect({ catalogue: RULES.size, parRegle: byRule.length, classees: listed, toujours: byRule.filter((r) => r.status === 'always').length, administration: byRule.filter((r) => r.status !== 'always' && r.nature === 'admin').length }).toEqual({
-      catalogue: 675,
-      parRegle: 279,
-      classees: 396,
-      toujours: 95,
-      administration: 116,
-    });
-    expect(byRule.length + listed).toBe(RULES.size);
+  it('compte sur la tête, sans total figé : hors grille par règle + classées une à une = catalogue', () => {
+    const { counts } = checkPlaces([...RULES.values()]);
+    expect(counts.parRegle + counts.classees).toBe(counts.catalogue);
+    expect(counts.catalogue).toBe(RULES.size);
+    expect(Math.min(counts.parRegle, counts.classees)).toBeGreaterThan(0);
   });
 
-  it('places cohérentes avec le catalogue : Voir = lectures ; Modifier et Valider = écritures ; niveau dans les bornes de la ligne ; socle = lectures de l’espace à `anyScope`', () => {
+  it('(R1) une méthode d’administration ou toujours permise ajoutée ailleurs ne fait pas échouer le contrôle ; une lecture ou une écriture à cible projet sans place le fait, nommée avec la procédure G1a-D1', () => {
+    const head = [...RULES.values()];
+    const admin: CapabilityRule = { method: 'fictif.reglerEspace', module: 'fictif', label: 'Fictive (administration)', nature: 'admin', group: 'projects', target: { kind: 'workspace' }, status: 'precise' };
+    const always: CapabilityRule = { ...RULES.get('providers.answers')!, method: 'fictif.toujours' };
+    expect(always.always, 'témoin : règle toujours permise').toBeDefined();
+    const workspaceWrite: CapabilityRule = { ...admin, method: 'fictif.ecrireEspace', nature: 'write' };
+    for (const extra of [admin, always, workspaceWrite]) {
+      const check = checkPlaces([...head, extra]);
+      expect(check.messages, extra.method).toEqual([]);
+      expect(check.counts.parRegle + check.counts.classees, extra.method).toBe(check.counts.catalogue);
+    }
+    const projectRead: CapabilityRule = { method: 'fictif.lireProjet', module: 'fictif', label: 'Fictive (lecture d’un projet)', nature: 'read', group: 'projects', target: { kind: 'project', param: 'projectId' }, status: 'precise' };
+    const itemWrite: CapabilityRule = { ...projectRead, method: 'fictif.modifierElement', nature: 'write', group: 'items', target: { kind: 'item', param: 'id' } };
+    const anyScopeRead: CapabilityRule = { ...projectRead, method: 'fictif.listerEspace', target: { kind: 'workspace' }, anyScope: true };
+    for (const extra of [projectRead, itemWrite, anyScopeRead]) {
+      const check = checkPlaces([...head, extra]);
+      expect(check.orphans, extra.method).toEqual([extra.method]);
+      expect(check.messages, extra.method).toHaveLength(1);
+      expect(check.messages[0], extra.method).toContain(extra.method);
+      expect(check.messages[0], extra.method).toContain('G1a-D1');
+      expect(check.messages[0], extra.method).toContain('GRID_CAPABILITY_PLACES');
+      expect(check.counts.parRegle + check.counts.classees, extra.method).toBe(check.counts.catalogue - 1);
+      // Une fois sa place donnée (ici « hors-grille », le choix prudent), le contrôle repasse.
+      expect(checkPlaces([...head, extra], { ...GRID_CAPABILITY_PLACES, 'hors-grille': [...GRID_CAPABILITY_PLACES['hors-grille']!, extra.method] }).messages, extra.method).toEqual([]);
+    }
+    // Une méthode retirée du catalogue mais restée dans la table est dite périmée ; classée deux fois, elle est dite double.
+    expect(checkPlaces(head.filter((r) => r.method !== 'projects.get')).stale).toEqual(['projects.get']);
+    expect(checkPlaces(head, { ...GRID_CAPABILITY_PLACES, liens: [...GRID_CAPABILITY_PLACES.liens!, 'items.get'] }).doubles).toEqual(['items.get : elements:view, liens']);
+  });
+
+  it('places cohérentes avec le catalogue : Voir = lectures ; Modifier et Valider = écritures ; niveau dans les bornes de la ligne ; socle = lectures de l’espace à `anyScope` et exactement les deux écritures de ses propres heures', () => {
+    // Réponse 15 : nommées une seule fois, dans `domains.ts` ; rien d'autre n'entre au socle sans être une lecture de l'espace.
+    expect([...GRID_OWN_TIME_WRITES]).toEqual(['timesheets.set', 'timesheets.setRemaining']);
+    const ownTime: readonly string[] = GRID_OWN_TIME_WRITES;
+    expect(GRID_CAPABILITY_PLACES.socle!.filter((m) => RULES.get(m)!.nature !== 'read')).toEqual([...GRID_OWN_TIME_WRITES]);
+    for (const m of ownTime) expect([m, RULES.get(m)!.nature, RULES.get(m)!.target.kind, gridPlaceOf(m, RULES.get(m)!)]).toEqual([m, 'write', 'project', 'socle']);
     const issues: string[] = [];
     for (const [key, methods] of Object.entries(GRID_CAPABILITY_PLACES) as [GridPlaceKey, readonly string[]][]) {
       const place = parseGridPlace(key);
@@ -222,6 +286,7 @@ describe('G1a : instantané des places des capacités', () => {
       }
       for (const m of methods) {
         const r = RULES.get(m)!;
+        if (place.kind === 'socle' && ownTime.includes(m)) continue;
         const level = place.kind === 'line' || place.kind === 'element' ? place.level : place.kind === 'list' || place.kind === 'socle' ? 'view' : place.kind === 'links' ? 'edit' : null;
         if (r.nature === 'admin' || r.status !== 'precise') issues.push(`${m} : ${r.nature}/${r.status}`);
         if (level === 'view' && r.nature !== 'read') issues.push(`${m} : écriture placée sur Voir (${key})`);
@@ -234,10 +299,8 @@ describe('G1a : instantané des places des capacités', () => {
 
   it('une méthode à `equivalentTo` (rejeu) a la place de sa source', () => {
     const eq = [...RULES.values()].filter((r) => r.equivalentTo !== undefined);
-    expect(eq.map((r) => r.method)).toEqual([
-      'baselines.apply', 'documents.recordCreation', 'documents.recordTemplate', 'documents.recordTemplateVersion', 'documents.recordVersion', 'imports.apply', 'packs.record',
-      'report.record', 'survey.recordClosing',
-    ]);
+    // La liste n'est plus figée (relance 1, R1) : la règle vaut pour toute méthode de rejeu, d'aujourd'hui ou ajoutée ailleurs.
+    expect(eq.length).toBeGreaterThan(0);
     for (const r of eq) {
       const sources = typeof r.equivalentTo === 'string' ? [r.equivalentTo] : [...r.equivalentTo!];
       for (const s of sources) expect(gridPlaceOf(r.method, r), `${r.method} ← ${s}`).toBe(gridPlaceOf(s, RULES.get(s)!));
@@ -252,8 +315,25 @@ describe('G1a : instantané des places des capacités', () => {
     for (const m of ['access.projectShares', 'access.shareProject', 'access.transferProjectOwner']) expect(gridPlaceOf(m, RULES.get(m)!), m).toBe('hors-grille');
     const visa = [...RULES.keys()].filter((m) => m.startsWith('docReview.'));
     expect(visa.map((m) => [m, gridPlaceOf(m, RULES.get(m)!)])).toEqual(visa.map((m) => [m, RULES.get(m)!.nature === 'read' ? 'documents:view' : 'documents:validate']));
-    // Le socle ne garde que des lectures qui ne rendent aucune donnée d'un sujet : projets, méthodes, modèles, convertisseurs.
+    // Le socle ne garde, en lecture, que ce qui ne rend aucune donnée d'un sujet : projets, méthodes, modèles, convertisseurs
+    // (et, en écriture, seulement ses propres heures : réponse 15, essai de cohérence ci-dessus).
     for (const m of ['recordingShares.grants', 'connectors.m365Accounts', 'methods.archivedDrafts', 'resources.person', 'people.list', 'search.run']) expect(GRID_CAPABILITY_PLACES.socle, m).not.toContain(m);
+  });
+
+  it('`GRID_ELEMENT_LINES` : exactement les lignes que `gridLineOfTraits` peut rendre', () => {
+    expect([...GRID_ELEMENT_LINES].sort()).toEqual([...GRID_ELEMENT_LINE_ORDER, 'autres'].sort());
+    expect(new Set(GRID_ELEMENT_LINES).size).toBe(GRID_ELEMENT_LINES.length);
+    const elementLines: readonly AccessGridLineKey[] = GRID_ELEMENT_LINES;
+    for (const line of ACCESS_GRID_LINES) {
+      const trait = GRID_LINE_DOMAINS[line.key].trait;
+      // Une ligne à trait est une ligne d'éléments, rendue pour un type qui ne porte que ce trait ; sans trait, seule « autres » en est une.
+      if (trait) expect([line.key, gridLineOfTraits([trait]), elementLines.includes(line.key)]).toEqual([line.key, line.key, true]);
+      else expect([line.key, elementLines.includes(line.key)]).toEqual([line.key, line.key === 'autres']);
+    }
+    expect(gridLineOfTraits([])).toBe('autres');
+    expect(gridLineOfTraits(['trait-inconnu'])).toBe('autres');
+    for (const t of ALL_TYPES) expect(elementLines, t.key).toContain(gridLineOfTraits(t.traits));
+    expect(new Set(ALL_TYPES.map((t) => gridLineOfTraits(t.traits))).size).toBe(GRID_ELEMENT_LINES.length);
   });
 
   it('cible d’une capacité : avec type (élément), mêlée (entité, chemin, proposition) ou sans type (projet, espace)', () => {
@@ -316,6 +396,21 @@ const missing = (small: Set<string>, big: Set<string>) => [...small].filter((x) 
 const READ = allowed(stateWith(SHARING_ROLE_PERMISSIONS[SHARING_ROLE_IDS.read]));
 const WRITE = allowed(stateWith(SHARING_ROLE_PERMISSIONS[SHARING_ROLE_IDS.write]));
 
+/**
+ * Seul écart voulu avec le partage Lecture (réponses 15 et 16) : ses propres heures et son reste à faire, sur Alpha
+ * seulement. Lecture et Observateur restent en lecture seule ; toute grille les accorde, Modification aussi.
+ */
+const ownTimeOnAlpha = () => GRID_OWN_TIME_WRITES.flatMap((m) => TARGETS.filter(([name]) => name.startsWith('Alpha')).map(([name]) => `${m} @ ${name}`)).sort();
+/** Ce qu'une grille accorde de plus que Lecture, une fois retirées par leur nom les deux capacités de ses propres heures. */
+const beyondRead = (got: Set<string>) => missing(got, READ).filter((x) => !(GRID_OWN_TIME_WRITES as readonly string[]).includes(x.split(' @ ')[0]!));
+/** L'écart avec Lecture est exactement « ses propres heures sur Alpha », et Modification l'accorde. */
+function expectOnlyOwnTimeBeyondRead(got: Set<string>, label: string) {
+  expect(beyondRead(got), label).toEqual([]);
+  expect(missing(got, READ).sort(), label).toEqual(ownTimeOnAlpha());
+  expect(missing(new Set(ownTimeOnAlpha()), WRITE), label).toEqual([]);
+  expect(ownTimeOnAlpha().filter((x) => READ.has(x)), label).toEqual([]);
+}
+
 describe('G1a : `compileGrid`, ce qui n’est pas compris n’accorde rien', () => {
   it('grille `null`, refusée par le schéma, ou sans projet : liste vide', () => {
     expect(compileGrid(null, ALPHA, ALL_TYPES)).toEqual([]);
@@ -372,10 +467,11 @@ describe('G1a : `compileGrid`, ce qui n’est pas compris n’accorde rien', () 
 });
 
 describe('G1a : jamais plus que le partage simple (comparé par `decide`)', () => {
-  it('tout sur Voir ⊆ Lecture, capacité par capacité, sur Alpha, ses types, ses éléments, Bêta et l’espace', () => {
+  it('tout sur Voir ⊆ Lecture, capacité par capacité, sur Alpha, ses types, ses éléments, Bêta et l’espace — sauf ses propres heures (réponse 15), nommées, que Modification accorde', () => {
     const got = compiled(ALL_VIEW);
-    expect(missing(got, READ)).toEqual([]);
-    expect(got.size).toBeGreaterThan(0);
+    expectOnlyOwnTimeBeyondRead(got, 'tout sur Voir');
+    expect(ownTimeOnAlpha().length).toBe(GRID_OWN_TIME_WRITES.length * TARGETS.filter(([name]) => name.startsWith('Alpha')).length);
+    expect(got.size).toBeGreaterThan(ownTimeOnAlpha().length);
   });
 
   it('tout au plus haut ⊆ Modification ; rien sur Bêta ; rien d’administration', () => {
@@ -392,26 +488,29 @@ describe('G1a : jamais plus que le partage simple (comparé par `decide`)', () =
       const outside = [...got].filter((x) => !x.includes('@ Alpha') && RULES.get(x.split(' @ ')[0]!)!.status !== 'always');
       // Seules restent, sur l'espace, les lectures à `anyScope` que Lecture sur Alpha accorde aussi.
       expect(outside.filter((x) => !x.endsWith('@ espace') || !READ.has(x))).toEqual([]);
-      expect(missing(got, g === ALL_VIEW ? READ : WRITE)).toEqual([]);
+      if (g === ALL_VIEW) expectOnlyOwnTimeBeyondRead(got, 'tout sur Voir, attribué sur l’espace');
+      else expect(missing(got, WRITE)).toEqual([]);
       expect(got.size).toBeGreaterThan(0);
     }
   });
 
-  it('chaque grille d’une ligne au plus haut reste ⊆ Modification, et ⊆ Lecture tant qu’elle est sur Voir', () => {
+  it('chaque grille d’une ligne au plus haut reste ⊆ Modification, et ⊆ Lecture (ses propres heures à part) tant qu’elle est sur Voir', () => {
     for (const line of ACCESS_GRID_LINES) {
       const top = grid(line.key === 'enregistrements' ? { reunions: 'validate', enregistrements: line.max } : { [line.key]: line.max });
       expect(missing(compiled(top), WRITE), line.key).toEqual([]);
       const view = grid(line.key === 'enregistrements' ? { reunions: 'view', enregistrements: 'view' } : { [line.key]: 'view' });
-      expect(missing(compiled(view), READ), line.key).toEqual([]);
+      expectOnlyOwnTimeBeyondRead(compiled(view), line.key);
     }
   });
 });
 
 describe('G1a : chaque niveau compile le précédent', () => {
   const chain = (line: (typeof ACCESS_GRID_LINES)[number]) => ACCESS_LEVELS.filter((l) => accessLevelAtLeast(l, line.min) && accessLevelAtLeast(line.max, l));
+  const ELEMENTS_EDIT = Object.fromEntries(GRID_ELEMENT_LINES.map((l) => [l, 'edit'])) as AccessGrid['cells'];
   for (const [name, base] of [
     ['grille vide', {}],
     ['tout sur Voir', ALL_VIEW.cells],
+    ['les dix lignes d’éléments sur Modifier', ELEMENTS_EDIT],
   ] as const) {
     it(`ligne par ligne, depuis « ${name} »`, () => {
       for (const line of ACCESS_GRID_LINES) {
@@ -422,7 +521,12 @@ describe('G1a : chaque niveau compile le précédent', () => {
           const low = compiled(grid(cells(levels[i - 1]!)));
           const high = compiled(grid(cells(levels[i]!)));
           expect(missing(low, high), `${line.key} : ${levels[i - 1]} → ${levels[i]}`).toEqual([]);
-          expect(high.size, `${line.key} : ${levels[i]} ajoute quelque chose`).toBeGreaterThan(low.size);
+          // Relance 1 (R2) : la ligne `ia` n'ajoute rien tant que les dix lignes d'éléments ne sont pas au niveau qu'elle demande
+          // (lire : Voir ; écrire : Modifier). Monter la case ne retire jamais rien (ligne au-dessus), mais n'ajoute alors rien.
+          const need: AccessLevel = levels[i] === 'view' ? 'view' : 'edit';
+          const guarded = line.key === 'ia' && !GRID_ELEMENT_LINES.every((l) => accessLevelAtLeast((base as AccessGrid['cells'])[l] ?? 'none', need));
+          if (guarded) expect(high.size, `${line.key} : ${levels[i]} n’ajoute rien sous la garde`).toBe(low.size);
+          else expect(high.size, `${line.key} : ${levels[i]} ajoute quelque chose`).toBeGreaterThan(low.size);
         }
       }
     });
@@ -497,17 +601,136 @@ describe('G1a : familles E, L, K, lignes de module, resserrement', () => {
     expect(perms(grid({ temps: 'edit' })).filter((x) => x.startsWith('timesheets.approve'))).toEqual([]);
     // Réunions sur Voir : `meetings.get` seulement sur les types de réunion (cible d'élément), `meetings.list` sur le projet.
     expect(perms(grid({ reunions: 'view' })).filter((x) => x.startsWith('meetings.get') || x.startsWith('meetings.list'))).toEqual(['meetings.get @ reunion', 'meetings.list @ projet']);
-    // Capacité d'une ligne de module à cible d'élément : seulement sur les types que la grille ouvre (écriture : au moins Modifier).
-    expect(perms(grid({ ia: 'edit', actions: 'edit', risques: 'view' })).filter((x) => x.startsWith('assistantFill.'))).toEqual([
-      'assistantFill.fill @ action',
+    // Relance 1 (R2) : sans les dix lignes d'éléments au moins sur Voir, la ligne `ia` ne compile plus rien.
+    expect(perms(grid({ ia: 'edit', actions: 'edit', risques: 'view' })).filter((x) => x.startsWith('assistantFill.'))).toEqual([]);
+    // Cas positif : dix lignes au moins sur Voir → les lectures ; les écritures seulement si les dix sont au moins sur Modifier.
+    const tenView = Object.fromEntries(GRID_ELEMENT_LINES.map((l) => [l, 'view'])) as AccessGrid['cells'];
+    const tenEdit = Object.fromEntries(GRID_ELEMENT_LINES.map((l) => [l, 'edit'])) as AccessGrid['cells'];
+    expect(perms(grid({ ...tenView, actions: 'edit', ia: 'edit' })).filter((x) => x.startsWith('assistantFill.'))).toEqual(['assistantFill.marks @ projet', 'assistantFill.preview @ projet']);
+    expect(perms(grid({ ...tenEdit, ia: 'edit' })).filter((x) => x.startsWith('assistantFill.'))).toEqual([
+      'assistantFill.fill @ projet',
       'assistantFill.marks @ projet',
-      'assistantFill.preview @ action',
-      'assistantFill.preview @ risque',
-      'assistantFill.undo @ action',
+      'assistantFill.preview @ projet',
+      'assistantFill.undo @ projet',
     ]);
+    expect(perms(grid({ ...tenEdit, ia: 'view' })).filter((x) => x.startsWith('assistantFill.'))).toEqual(['assistantFill.marks @ projet', 'assistantFill.preview @ projet']);
     // La fiche du projet est toujours lue ; le socle aussi.
     expect(perms(BASE)).toEqual(expect.arrayContaining(['projects.get @ projet', 'projects.list @ projet', 'methods.list @ projet']));
     expect(compiled(BASE).has('projects.list @ espace')).toBe(true);
     expect(compiled(BASE).has('projects.update @ Alpha')).toBe(false);
+  });
+});
+
+/* =========================================================================================================== Relance 1 */
+
+describe('G1a, relance 1 : ses propres heures au socle de toute grille (réponse 15), par `decide`', () => {
+  const OWN = ['timesheets.set', 'timesheets.setRemaining'] as const;
+  const OTHERS = ['timesheets.setFor', 'timesheets.erasePerson', 'timesheets.approve', 'timesheets.refuse', 'timesheets.unapprove', 'timesheets.setReviewSettings', 'finance.setCapacity', 'resources.assign'] as const;
+  const on = (got: Set<string>, methods: readonly string[], where: (name: string) => boolean) => [...got].filter((x) => methods.includes(x.split(' @ ')[0]!) && where(x.split(' @ ')[1]!)).sort();
+
+  it('« Temps » sur Aucun (grille `{ actions: \'edit\' }`, puis grille vide) : ses heures et son reste à faire accordés sur Alpha, refusés sur Bêta et sur l’espace ; les heures des autres et le visa refusés', () => {
+    for (const g of [grid({ actions: 'edit' }), BASE, grid({ temps: 'none' }), grid({ temps: 'view' })]) {
+      const got = compiled(g);
+      const label = JSON.stringify(g.cells);
+      for (const m of OWN) {
+        expect(got.has(`${m} @ Alpha`), `${m} ${label}`).toBe(true);
+        expect(got.has(`${m} @ Alpha/action/élément`), `${m} ${label}`).toBe(true);
+        expect(got.has(`${m} @ Bêta`), `${m} ${label}`).toBe(false);
+        expect(got.has(`${m} @ Bêta/action/élément`), `${m} ${label}`).toBe(false);
+        expect(got.has(`${m} @ espace`), `${m} ${label}`).toBe(false);
+      }
+      expect(on(got, OWN, (name) => !name.startsWith('Alpha')), label).toEqual([]);
+      expect(on(got, OTHERS, () => true), label).toEqual([]);
+    }
+  });
+
+  it('« Temps : Modifier » : saisir les heures des autres accordé, viser refusé ; « Valider » : viser accordé ; ses heures toujours', () => {
+    const edit = compiled(grid({ temps: 'edit' }));
+    expect(on(edit, ['timesheets.setFor', 'timesheets.erasePerson', 'finance.setCapacity', 'resources.assign'], (name) => name === 'Alpha')).toEqual(['finance.setCapacity @ Alpha', 'resources.assign @ Alpha', 'timesheets.erasePerson @ Alpha', 'timesheets.setFor @ Alpha']);
+    expect(on(edit, ['timesheets.approve', 'timesheets.refuse', 'timesheets.unapprove', 'timesheets.setReviewSettings'], () => true)).toEqual([]);
+    expect(on(edit, OTHERS, (name) => !name.startsWith('Alpha'))).toEqual([]);
+    const validate = compiled(grid({ temps: 'validate' }));
+    expect(validate.has('timesheets.approve @ Alpha')).toBe(true);
+    for (const got of [edit, validate]) for (const m of OWN) expect([got.has(`${m} @ Alpha`), got.has(`${m} @ Bêta`), got.has(`${m} @ espace`)], m).toEqual([true, false, false]);
+  });
+
+  it('grille `null` ou refusée : rien, pas même ses propres heures', () => {
+    for (const g of [null, grid({ reunions: 'view', enregistrements: 'edit' })]) expect([...compiled(g)].filter((x) => x.startsWith('timesheets.set'))).toEqual([]);
+  });
+});
+
+describe('G1a, relance 1 (R2) : la ligne `ia` ne dépasse jamais ce que le compte lit ou modifie, par `decide`', () => {
+  const IA_VIEW = GRID_CAPABILITY_PLACES['ia:view']!;
+  const IA_EDIT = GRID_CAPABILITY_PLACES['ia:edit']!;
+  const IA = [...IA_VIEW, ...IA_EDIT];
+  // Écrites en clair : les essais de comportement ne suivent pas la constante (une capacité qui en sortirait serait vue).
+  const RECORDING: readonly string[] = ['recordingShares.publishProposals', 'recordings.extractActions', 'recordings.previewExtraction'];
+  const TEN = (level: AccessLevel) => Object.fromEntries(GRID_ELEMENT_LINES.map((l) => [l, level])) as AccessGrid['cells'];
+  const ia = (got: Set<string>, methods: readonly string[] = IA) => [...new Set([...got].filter((x) => methods.includes(x.split(' @ ')[0]!)).map((x) => x.split(' @ ')[0]!))].sort();
+  const sorted = (methods: readonly string[]) => [...methods].sort();
+
+  it('les capacités d’extraction depuis une transcription sont nommées une fois, toutes sur la ligne `ia`', () => {
+    expect(sorted(GRID_AI_RECORDING_CAPABILITIES)).toEqual(RECORDING);
+    for (const m of RECORDING) expect(IA, m).toContain(m);
+  });
+
+  it('(a) grille `{ ia: \'view\' }` seule (soit `{ cells: { ia: \'view\' } }` au contrat), ou `{ ia: \'edit\' }` seule : `providers.preview` et `recordings.previewExtraction` refusées sur une réunion d’Alpha, et rien de la ligne `ia` nulle part', () => {
+    for (const g of [grid({ ia: 'view' }), grid({ ia: 'edit' }), grid({ ia: 'edit', actions: 'edit', risques: 'view' }), grid({ ia: 'edit', reunions: 'validate', enregistrements: 'edit' })]) {
+      const got = compiled(g);
+      const label = JSON.stringify(g.cells);
+      for (const target of ['Alpha', 'Alpha/reunion', 'Alpha/reunion/élément', 'Alpha/entité sans type']) {
+        expect(got.has(`providers.preview @ ${target}`), `${label} ${target}`).toBe(false);
+        expect(got.has(`recordings.previewExtraction @ ${target}`), `${label} ${target}`).toBe(false);
+      }
+      expect(ia(got), label).toEqual([]);
+      expect(compileGrid(g, ALPHA, ALL_TYPES).map((p) => (p.grant as { method: string }).method).filter((m) => IA.includes(m)), label).toEqual([]);
+    }
+  });
+
+  it('une seule ligne d’éléments sous Voir suffit à fermer la ligne `ia`, que la méthode lui donne un type ou non', () => {
+    for (const line of GRID_ELEMENT_LINES) {
+      const g = grid({ ...ALL_MAX.cells, [line]: 'none', ...(line === 'reunions' ? { enregistrements: 'none' } : {}) });
+      expect(ia(compiled(g)), line).toEqual([]);
+    }
+    const withoutRisk = ALL_TYPES.filter((t) => t.key !== 'risque');
+    expect(ia(compiled(grid({ ...TEN('view'), risques: 'none', ia: 'edit' }), withoutRisk))).toEqual([]);
+  });
+
+  it('(b) dix lignes sur Voir, `ia` sur Modifier, `enregistrements` sur Aucun : `providers.preview` accordée ; l’extraction refusée ; aucune écriture de la ligne `ia`', () => {
+    const got = compiled(grid({ ...TEN('view'), ia: 'edit' }));
+    expect(got.has('providers.preview @ Alpha')).toBe(true);
+    expect(got.has('providers.preview @ Alpha/reunion/élément')).toBe(true);
+    for (const m of RECORDING) for (const target of ['Alpha', 'Alpha/reunion/élément', 'Alpha/entité sans type']) expect(got.has(`${m} @ ${target}`), `${m} @ ${target}`).toBe(false);
+    expect(ia(got)).toEqual(sorted(IA_VIEW.filter((m) => !RECORDING.includes(m))));
+    // Rien sur Bêta ; sur l'espace, seulement les lectures à `anyScope` de la ligne (catalogue et réglages des assistants).
+    expect([...got].filter((x) => IA.includes(x.split(' @ ')[0]!) && x.includes('@ Bêta'))).toEqual([]);
+  });
+
+  it('(c) la même avec `enregistrements` sur Voir : `recordings.previewExtraction` accordée ; les écritures (`recordings.extractActions`, `recordingShares.publishProposals`, `providers.run`…) restent refusées tant que les dix lignes ne sont pas sur Modifier', () => {
+    const got = compiled(grid({ ...TEN('view'), enregistrements: 'view', ia: 'edit' }));
+    expect(got.has('recordings.previewExtraction @ Alpha/reunion/élément')).toBe(true);
+    expect(got.has('recordings.previewExtraction @ Alpha/entité sans type')).toBe(true);
+    expect(ia(got)).toEqual(sorted(IA_VIEW));
+    expect(ia(got, IA_EDIT)).toEqual([]);
+  });
+
+  it('(d) « IA : Modifier » n’écrit que si les dix lignes d’éléments sont au moins sur Modifier ; l’extraction demande en plus `enregistrements` au moins sur Voir', () => {
+    const withoutRecordings = compiled(grid({ ...TEN('edit'), ia: 'edit' }));
+    expect(ia(withoutRecordings)).toEqual(sorted(IA.filter((m) => !RECORDING.includes(m))));
+    expect(withoutRecordings.has('providers.run @ Alpha')).toBe(true);
+    expect(withoutRecordings.has('assistantFill.fill @ Alpha/action/élément')).toBe(true);
+    for (const m of RECORDING) expect([...withoutRecordings].filter((x) => x.startsWith(`${m} @`)), m).toEqual([]);
+    const withRecordings = compiled(grid({ ...TEN('edit'), enregistrements: 'view', ia: 'edit' }));
+    expect(ia(withRecordings)).toEqual(sorted(IA));
+    expect(withRecordings.has('recordings.extractActions @ Alpha/reunion/élément')).toBe(true);
+    expect(withRecordings.has('recordingShares.publishProposals @ Alpha')).toBe(true);
+    // Une seule ligne d'éléments sur Voir : plus aucune écriture de la ligne `ia`, les lectures restent.
+    for (const line of GRID_ELEMENT_LINES) {
+      const got = compiled(grid({ ...TEN('edit'), enregistrements: 'view', ia: 'edit', [line]: 'view' }));
+      expect(ia(got, IA_EDIT), line).toEqual([]);
+      expect(ia(got, IA_VIEW), line).toEqual(sorted(IA_VIEW));
+    }
+    // `ia` sur Voir, dix lignes sur Modifier : les lectures seulement.
+    expect(ia(compiled(grid({ ...TEN('edit'), enregistrements: 'view', ia: 'view' })))).toEqual(sorted(IA_VIEW));
   });
 });

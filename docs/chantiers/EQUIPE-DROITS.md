@@ -845,6 +845,19 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
      `m365Test`, `m365Disconnect`, `m365Archive` (compte Microsoft 365 du poste), `survey.readForm`, `survey.writeResponseFile`,
      `methods.archivedDrafts`, `report.latestByProject`, `resources.person` (nommée par la relecture), `search.run` (accordée à tout compte
      actif par `anyAccount`, pas par la grille). *(EQUIPE-DROITS, tranche G1a.)*
+  5. **Ligne `ia` sous garde (relance 1, R2)** : rien de la ligne n'est compilé tant que les dix lignes d'éléments ne sont pas au moins
+     sur Voir (lectures) ou au moins sur Modifier (écritures, décision de la coordination) ; les trois capacités qui partent d'une
+     transcription (`GRID_AI_RECORDING_CAPABILITIES`) demandent en plus `enregistrements` au moins sur Voir. Les lectures de l'espace de la
+     ligne (`providers.catalog`, `list`, `get`, `assistantSettings.dataClasses`) sont sous la même garde. À rejouer en G1b **sur le
+     service** : la garde n'est prouvée que par `decide` sur un état pur ; le refus par `readsWholeProject` n'existe pas pour
+     `providers.*` (constat de la relecture du moment C, que je n'ai pas relu dans le service). *(EQUIPE-DROITS, G1a relance 1.)*
+  6. **`import` sur Modifier, seule** : la seule ligne qui écrit sans que le compte lise ce qu'il écrit (un import ou une connexion crée
+     des éléments sur des lignes restées sur Aucun). Constat de la relecture du moment C, non changé ici, à rejouer en G1b (faut-il la
+     même garde que `ia` ? ce serait une règle nouvelle : question à poser alors, pas tranchée ici). *(EQUIPE-DROITS, G1a relance 1.)*
+  7. **Ses propres heures au socle (réponse 15)** : `timesheets.set` et `timesheets.setRemaining` sont compilées sur le projet pour toute
+     grille. Cas rare inscrit par la coordination, à montrer avec la maquette G2 : Paul, « Actions : Voir » et en charge d'une action, en
+     réestime le reste à faire par le socle (règle actuelle du Valideur, D-261). À rejouer en G1b sur le service : ses contrôles (personne
+     liée au compte, élément lu, personne en charge) ne sont pas exercés par les essais de G1a. *(EQUIPE-DROITS, G1a relance 1.)*
 
 ## Questions au propriétaire
 
@@ -1360,3 +1373,107 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     (`decide`), pas sur les contrôles du service (LIRE, HIST, LST, « voir tout ») ni sur la réception par les postes (G1b) ; le témoin
     ne fige que des décisions (pas les résultats filtrés, qui changeront avec 1b) et ne compare pas une méthode ajoutée après G1a.
   - **Demandes** : G1a-D1 (procédure des places), G1a-D2 (points pour G1b). **Question** : G1a-Q1 (ses propres heures).
+- 2026-11-30 — **tranche G1a, relance 1, restitution de la session** (UC-08, UC-36 ; D-274, réponses 15 et 16 ; niveau 3, droits).
+  Rien de branché, rien d'intégré : l'intégration et la vérification sur le produit assemblé reviennent à l'orchestrateur.
+  *(EQUIPE-DROITS, G1a relance 1.)*
+  - **Mise en place** [V] : branche `claude/equipe-droits-g1a-r1` créée sur la tête de `claude/orch-sauvegarde`, `f4f8608ad` (aucune
+    fusion à faire : la branche part de cette tête, qui contient déjà G1a et 1c intégrées, l'essai témoin aligné sur 1c, et
+    `domains.ts`/`grid.ts` dans les fichiers de simple mention des balayages t4, t5, d3). Écart avec le texte de la section (« branche
+    `claude/equipe-droits-g1a`, la même ») : l'ordre de lancement nomme `claude/equipe-droits-g1a-r1`, suivi. Aucune poussée ailleurs.
+  - **Contrôle des chevauchements** [V] : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS`, au début et
+    à la fin : sortie 0, « Bloquants nouveaux (0) », « Bloquants déjà connus (registre) (0) », « À examiner par la revue (31) »,
+    « Verdict : aucun chevauchement trouvé » ; les deux sorties sont identiques (`diff` vide).
+  - **Fichiers modifiés** (ceux de la correction 8, aucun autre) : `src/core/access/domains.ts`, `src/core/access/grid.ts`,
+    `tests/unit/equipe-droits-g1a-compilation.test.ts`, `docs/conception/grille-droits-2026-11-27.md`, cette fiche (journal, G1a-D2).
+    Non touchés : `tests/integration/equipe-droits-g1a-sens-inchange.test.ts`, `sharing.ts`, `index.ts`, `catalog.ts`, `presets.ts`, le
+    module `timesheets`, tout le serveur, les écrans, les contrats, les migrations, `.github/`.
+  - **Ce qui change dans le code** :
+    1. **Réponse 15** — `domains.ts` : constante `GRID_OWN_TIME_WRITES = ['timesheets.set', 'timesheets.setRemaining']`, nommée une
+       seule fois ; les deux méthodes quittent `temps:edit` et entrent au `socle` (par la constante). `grid.ts` : le socle compile les
+       lectures et **seulement** ces deux écritures (toute autre écriture qui y serait rangée n'accorde rien), sur le projet, jamais sur
+       l'espace. « Temps : Modifier » = `timesheets.setFor`, `timesheets.erasePerson`, `finance.setCapacity`, `resources.assign`.
+       Rien ne change pour Lecture ni pour l'Observateur (réponse 16) : aucun fichier du partage n'est touché.
+    2. **R2** — `grid.ts` : la ligne `ia` ne compile rien tant que les dix lignes d'éléments ne sont pas au moins sur Voir (ses
+       lectures) ou au moins sur Modifier (ses écritures, décision de la coordination) ; `domains.ts` : constante
+       `GRID_AI_RECORDING_CAPABILITIES` (`recordings.previewExtraction`, `recordings.extractActions`,
+       `recordingShares.publishProposals`), compilées seulement si `enregistrements` est aussi au moins sur Voir.
+    3. **R1** — l'essai seulement (voir « attentes changées ») : `checkPlaces`, fonction pure du fichier d'essai sur une liste de
+       règles (aucune aide nouvelle dans `src/`, CH-12).
+  - **Lectures faites, à dire** :
+    - La décision de la coordination (« IA : Modifier » demande les dix lignes au moins sur Modifier) prime sur la parenthèse de la
+      correction 4 (« `assistantFill.fill` seulement sur les types au moins sur Modifier ») et sur le (c) de la correction 5 : avec dix
+      lignes sur Voir et `actions` sur Modifier, `assistantFill.fill` n'est **pas** compilé, même sur les actions ; avec dix lignes sur
+      Voir et `enregistrements` sur Voir, `recordings.previewExtraction` est accordée mais `recordings.extractActions` et
+      `recordingShares.publishProposals` restent refusées. Elles ne s'ouvrent qu'avec les dix lignes sur Modifier (essai (d)).
+    - Les quatre lectures de l'espace rangées sur `ia:view` (`providers.catalog`, `providers.list`, `providers.get`,
+      `assistantSettings.dataClasses`) sont sous la même garde (le texte dit « les capacités de la ligne `ia` ») : moins de droits.
+    - Avec la garde, une grille tout sur Voir n'a plus de quoi porter « IA : Modifier » : la case montée n'ajoute rien (elle ne retire
+      rien). À dire à l'écran en G2 (inscrit à G1a-D2 n° 5).
+  - **Essais rouges d'abord** [V] : `npx vitest run tests/unit/equipe-droits-g1a-compilation.test.ts`, essais écrits avant tout code
+    de `src/` : « Tests 15 failed | 21 passed (36) », 27,2 s. Rouges : l'instantané (`timesheets.set` encore en `temps:edit`) ; la
+    cohérence des places (`GRID_OWN_TIME_WRITES is not iterable`) ; les trois comparaisons à Lecture (`Cannot read properties of
+    undefined (reading 'flatMap')`) ; « chaque niveau compile le précédent » depuis la grille vide et depuis tout sur Voir (`ia : view
+    n’ajoute rien sous la garde: expected 3443 to be 3219`, `ia : edit … expected 5570 to be 5482`) ; `assistantFill.*` (`expected
+    [ 'assistantFill.fill @ action', …(4) ] to deeply equal []`) ; ses propres heures (`timesheets.set {"actions":"edit"}: expected
+    false to be true`) ; les cinq essais R2 (`{"ia":"view"} Alpha: expected true to be false`, `phases: expected
+    [ 'assistantFill.fill', …(16) ] to deeply equal []`…). Verts dès le départ, donc sans valeur de preuve à eux seuls : l'essai R1
+    (fonction pure de l'essai), l'essai qui lie `GRID_ELEMENT_LINES` à `gridLineOfTraits` (témoin, prouvé par r1-m8), « Temps :
+    Modifier » (déjà vrai avant ; prouvé par r1-m1 et r1-m2 avec l'essai voisin), la base nouvelle « dix lignes sur Modifier ».
+    Premier lancement : le fichier entier tombait à la collecte (constante lue au chargement) ; je l'ai rendue paresseuse pour avoir
+    un rouge essai par essai.
+  - **Verts** [V] : après le code, même commande : « Test Files 1 passed (1) ; Tests 36 passed (36) ».
+  - **Mutations**, une à la fois, fichier remis après chacune (empreinte sha-256 identique vérifiée par le script) [V] :
+    - r1-m1, les deux capacités remises en `temps:edit` (`domains.ts`) : 6 échecs (instantané, cohérence, les trois comparaisons à
+      Lecture, « Temps sur Aucun »).
+    - r1-m2, `timesheets.setFor` ajoutée au socle (`domains.ts`) : 3 échecs (instantané, cohérence, « Temps sur Aucun »).
+    - r1-m3, garde des dix lignes retirée (`grid.ts`) : 8 échecs (dont (a), (b), (c), (d)).
+    - r1-m4, garde `enregistrements` retirée (`grid.ts`) : 2 échecs ((b) et (d)).
+    - r1-m5, « IA : Modifier » à « au moins Voir » seulement (`grid.ts`) : 5 échecs (dont (b), (c), (d)).
+    - r1-m6, `recordingShares.publishProposals` sortie de la garde `enregistrements` (`domains.ts`) : d'abord tuée par le seul essai de
+      nommage (1 échec) ; essais (b) et (d) récrits avec les trois noms en clair, puis 2 échecs dont (d).
+    - r1-m7, ses heures accordées seulement si « Temps » est au moins sur Voir (`grid.ts`) : 2 échecs.
+    - r1-m8, « autres » retirée de `GRID_ELEMENT_LINES` (`domains.ts`) : 2 échecs (dont l'essai de liaison).
+    - r1-m9, garde sur une seule ligne (`some` au lieu de `every`, `grid.ts`) : 7 échecs.
+    - **Non tuable, dit** : la défense de `grid.ts` « aucune autre écriture ne passe par le socle » ne peut pas être exercée
+      (`compileGrid` lit la table, et la table n'a pas d'autre écriture au socle ; l'essai de cohérence garde la table).
+  - **Attentes changées** (ancienne → nouvelle), toutes dans `tests/unit/equipe-droits-g1a-compilation.test.ts` :
+    - Instantané : `'temps:edit'` à six méthodes → quatre (`finance.setCapacity`, `resources.assign`, `timesheets.erasePerson`,
+      `timesheets.setFor`) ; `socle` à 15 lectures → les mêmes plus `timesheets.set`, `timesheets.setRemaining`.
+    - « compte sur la tête : 675 capacités, 279 hors grille par règle, 396 classées » (cinq totaux figés) → « hors grille par règle +
+      classées = catalogue », sans total. **Totaux relevés sur la tête** [V] : 675 au catalogue, 279 par règle (95 toujours permises,
+      116 d'administration, 68 à cible espace sans `anyScope`), 396 classées (inchangés) ; `temps:edit` 6 → 4, socle 15 → 17.
+    - Liste figée des neuf méthodes à `equivalentTo` → « au moins une », la règle « la place de sa source » gardée (les neuf d'aujourd'hui :
+      `baselines.apply`, `documents.recordCreation`, `recordTemplate`, `recordTemplateVersion`, `recordVersion`, `imports.apply`,
+      `packs.record`, `report.record`, `survey.recordClosing`).
+    - Cohérence : « socle = lectures de l'espace à `anyScope` » → « et exactement les deux écritures de `GRID_OWN_TIME_WRITES` ».
+    - Trois comparaisons « ⊆ Lecture » (tout sur Voir ; attribué sur l'espace ; ligne par ligne) : `missing(got, READ)` vide →
+      l'écart avec Lecture est **exactement** `timesheets.set` et `timesheets.setRemaining` sur les cibles d'Alpha, absentes de
+      Lecture (réponse 16) et présentes dans Modification.
+    - « Chaque niveau compile le précédent » : la partie « ne retire rien » est inchangée ; « chaque niveau ajoute quelque chose »
+      devient, pour la seule ligne `ia` sous la garde, « n'ajoute rien » ; une troisième base (dix lignes sur Modifier) prouve que `ia`
+      ajoute bien à chaque niveau quand la garde est remplie. La correction 5 annonçait « vert sans retouche » : ce n'était vrai que
+      pour « ne retire rien ».
+    - `assistantFill.*` pour `{ ia: 'edit', actions: 'edit', risques: 'view' }` : cinq permissions type par type → `[]` ; cas positifs
+      rejoués avec dix lignes sur Voir (`marks`, `preview` sur le projet) et sur Modifier (`fill`, `marks`, `preview`, `undo`).
+  - **Rejeu** [V], un seul vitest à la fois : `tests/unit/access.test.ts` 26/26 ; `equipe-droits-g0-contrat` 15/15 ;
+    `equipe-droits-g0-indisponible` 1/1 ; `equipe-droits-g1a-compilation` 36/36 ; `equipe-droits-g1a-sens-inchange` 1/1 (sans
+    retouche) ; `equipe-droits-1c-n1` unitaire 10/10 et intégration 5/5 ; `tests/unit/partage-projet` 16/16 ;
+    `tests/integration/partage-projet` 18/18 ; `partage-projet-deux-postes` 2/2 ; balayages `t4-sans-effet` 10/10, `t5-sans-effet`
+    9/9, `d3-terminee-sans-effet` 5/5, `t5-modeles-creation` 9/9. `npm run typecheck` : sortie 0. `npm run lint:boundaries` :
+    « Frontières d’architecture : conformes. ». Aucun e2e, aucune exécution GitHub, aucune recette Windows ; `npm run verify` entier
+    non lancé.
+  - **Conception recalée** : § 3.3 (table B : ses propres heures au socle ; ligne `temps` 6 → 4 sur Modifier ; paragraphes « relance
+    1 », « ligne `ia` sous garde », resserrement « au moins à ce niveau » gardé), § 3.4 (le refus par `readsWholeProject` n'existe
+    pas pour `providers.*` : remplacé par la règle R2 de la compilation), § 5.2 points 4 et 5.
+  - **Limites** : rien n'est branché ; `compileGrid` n'est appelée par aucun code. Tout est prouvé par `decide` sur un état pur, pas
+    sur le service : ni les contrôles de `timesheets` (personne liée au compte, élément lu, personne en charge), ni l'absence de refus
+    par `readsWholeProject` pour `providers.*`, que je reprends de la relecture du moment C sans l'avoir relue dans le service. Le
+    constat « `import` sur Modifier écrit sans lire » est repris de même, non vérifié ici. Les tableaux du § 3.3 de la conception
+    gardent leurs comptes de G-0 (666) hors la ligne `temps` ; les comptes de la tête sont dans les paragraphes de recalage.
+  - **Demandes** : G1a-D2 complété (n° 5 garde `ia`, n° 6 `import` sur Modifier, n° 7 ses propres heures et le cas rare du reste à
+    faire). À la coordination : marquer G1a-Q1 close (réponse 15) dans « Questions au propriétaire » si ce n'est pas fait ailleurs ;
+    je n'y ai pas touché.
+  - **Questions** : aucune règle de droits nouvelle n'a été tranchée ici. Une question possible est seulement signalée pour G1b
+    (G1a-D2 n° 6 : la ligne `import` doit-elle suivre la même garde que `ia` ? exemple : Marc donne à Paul « Importer : Modifier »
+    sur Alpha et rien d'autre ; Paul importe un fichier qui crée des risques qu'il ne lit pas. Recommandation : oui, même garde,
+    au plus prudent ; à poser au propriétaire avant de le construire).
