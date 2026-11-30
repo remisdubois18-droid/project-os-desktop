@@ -433,7 +433,7 @@ non inscrit ; résolution remplacée par l'identité ; personne retirée gardée
 1. **Point 4 de l'« Attendu », texte à remplacer :**
    « Changement voulu, à dire au journal : un temps resté sous l'identifiant d'une personne absorbée (projet clos, archivé ou à la corbeille, règle D4) prend désormais le taux de la personne gardée, comme dans les coûts de BAO-5 ; une personne retirée n'a toujours aucun taux. »
    **Texte proposé** (choix prudent et stable, conforme à D4 point 3 et à D-274) :
-   « Aucun changement de règle : un temps resté sous l'identifiant d'une personne absorbée (projet clos ou archivé, règle D4 point 3 ; temps d'une autre unité, point 5) reste sans taux, comme celui d'une personne retirée de la liste. La résolution par empreinte de BAO-5 ne vaut que pour ses propres lignes : elle oublie la personne absorbée dès la première écriture suivante (`reconcile`, puis `syncKnown`) et ne connaît pas une personne qui n'a jamais eu de taux ni d'affectation. La source S1 applique donc `resolvePerson` aux temps, mais `storedRates()` le rend sous la forme : personne de la liste → elle-même ; sinon → `null`. Les taux, eux, sont rangés sous la personne d'aujourd'hui (clé de `ratesByPerson`, jamais le `person_id` de la ligne). »
+   « Aucun changement de règle : un temps resté sous l'identifiant d'une personne absorbée (projet clos ou archivé, règle D4 point 3 ; temps d'une autre unité, point 5) reste sans taux, comme celui d'une personne retirée de la liste. La résolution par empreinte de BAO-5 ne vaut que pour ses propres lignes : elle oublie la personne absorbée dès la première écriture suivante (`reconcile`, puis `syncKnown`), sauf tant qu'un projet non modifiable garde une affectation sous son identifiant *(ajout de la relance 1, correction 3 du moment A)*, et ne connaît pas une personne qui n'a jamais eu de taux ni d'affectation. La source S1 applique donc `resolvePerson` aux temps, mais `storedRates()` le rend sous la forme : personne de la liste → elle-même ; sinon → `null`. Les taux, eux, sont rangés sous la personne d'aujourd'hui (clé de `ratesByPerson`, jamais le `person_id` de la ligne). »
    Variante, si la coordination garde son ajustement de D-274 : modifier `syncKnown` pour garder l'empreinte d'une personne absorbée tant qu'elle se résout. Il faut alors écrire en limite que Claire sans taux ni affectation chez BAO-5 reste sans taux. Je la déconseille : la règle dépendrait de l'historique de BAO-5.
 2. **Contrat, commentaire.**
    Remplacer : « `resolvePerson` : la même résolution (`personIdResolver`), à appliquer aux temps. »
@@ -1037,3 +1037,160 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   - Les deux essais de BAO-4 restent rouges jusqu'à l'intégration (D10, à la coordination).
 
   **Décisions encore ouvertes** : questions 1 à 8 ; demandes D1 à D12, inchangées. Aucune demande nouvelle.
+
+- 2026-11-27 — **S1-D1, partie 1 : lecteur interne des taux et son consommateur, livrés sur la branche `claude/bao-5-lecteur-taux`**
+  (partie de `a851eeaa8`, tête de `claude/orch-sauvegarde`). **UC** : UC-15, UC-18 ; **aucun UC clos** (intégration et vérification
+  sur le produit assemblé : orchestrateur). Consigne appliquée dans l'ordre décisions de la coordination → corrections de la relecture
+  → texte (correction 1 retenue : aucun changement de règle pour les temps).
+  - **Fait** (vérifié) :
+    1. `src/core/resources/index.ts` l. 67-83 : contrat du lancement, juste après `NO_ASSIGNMENTS_SOURCE`, avec le commentaire de la
+       correction 2 (`resolvePerson` : personne de la liste d'aujourd'hui → elle-même, sinon `null`).
+    2. `src/backend/modules/resources/index.ts` : inscription dans `onSessionOpen` (l. 45), à côté de `RESOURCE_ASSIGNMENTS_SERVICE` ;
+       commentaire du module (l. 10-12) et de `onSessionOpen` : lecteur interne, sans droit.
+    3. `src/backend/modules/resources/service.ts` : `storedRates()` (l. 167-183) réemploie `resolver(this.directory())` **pour les
+       taux seulement**, par `ratesByPerson` (donc `rateRows`) ; aucune décision d'accès, aucun refus, aucun événement, aucune
+       écriture ; toute erreur → `null`. Mise à plat des taux sortie en `storedOf` (l. 118-121), employée aussi par `costOf` (la
+       même ligne y était : une seule écriture, CH-12).
+    4. Passage CH-271, `src/backend/modules/timesheets/service.ts` : l. 46 (import `NO_RATES_SOURCE`, `RESOURCE_RATES_SERVICE`,
+       `type ResourceRatesSource` ; `type StoredRate` retiré), l. 168-179 (constante privée, interface et repli retirés), l. 321-324
+       devenues l. 309-311 (`.stored()` rend la vue ; `rates` et `resolvePerson` pris dans la vue ; `listed` retiré). Rien d'autre.
+    5. Ni contrat d'API, ni `access/**`, ni catalogue, ni écran.
+  - **Comportement** : aucun changement de règle pour les temps (correction 1) : un temps resté sous l'identifiant d'une personne
+    absorbée (projet clos ou archivé, D4 point 3) reste sans taux, comme celui d'une personne retirée ; la vue de `resolvePerson` rend
+    la même chose que l'ancienne liste de BAO-4. Les taux sont rangés sous la personne d'aujourd'hui (clé de `ratesByPerson`).
+  - **Essais** : `tests/integration/bao5-lecteur-taux.test.ts` (neuf, 5 essais : inscrit et retrouvé, sans module → `NO_RATES_SOURCE` ;
+    Claire absorbée : son taux vise Paul, lu **avant** toute écriture de BAO-5 qui suit la fusion, la ligne étant vérifiée encore sous
+    Claire ; personne retirée : aucun taux, la ligne reste ; aucun refus ni événement sous un compte observateur limité à un projet,
+    même vue seul et en équipe ; table renommée → `null`). `tests/integration/bao4-realise-valorise.test.ts` : **attentes changées
+    volontairement** — ancien : faux lecteur sous `RATES_KEY` (l. 24, 36-38), rempli par `resources.project` ; nouveau : le vrai
+    lecteur, `readRates` gardé pour le seul calcul de référence ; ancien l. 211-216 « aucun lecteur des taux inscrit » → nouveau
+    « application sans module `resources` : `null` » (`BACKEND_MODULES.filter((m) => m.id !== 'resources')`). **Ajouts** (4) : vrai
+    lecteur, Paul 500 € par j × 2 j → 1 000 € ; personne retirée : temps sans taux, avec le vrai lecteur **et** avec le vrai lecteur
+    enveloppé qui ajoute un taux sous l'identifiant retiré ; projet à la corbeille → `null` ; projet clôturé avant la fusion : le temps
+    de Claire sans taux (`unratedQuantity` 1), avant et après une écriture de BAO-5 (taux d'Hugo), Paul à 1 000 €.
+  - **Écart au texte de la correction 5, dit ici** : « Claire et Paul avec un taux » donne à Paul **deux** taux après la fusion
+    (`chooseRate` : aucun appliqué) ; ses temps seraient sans taux et la mutation « vue par l'empreinte » survivrait. L'essai donne donc
+    à Claire une **affectation** (empreinte connue de BAO-5) sans taux, et à Paul seul un taux de 500 €.
+  - **Commandes et sorties réelles** :
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-5` au début : « Verdict : aucun chevauchement trouvé » (à
+      examiner : `FICHIER_HORS_ATTRIBUTION` et `FICHIER_PARTAGE` pour `timesheets/service.ts`, passage CH-271 ; `UC_PARTAGE` UC-18 et
+      UC-21, connus).
+    - Rouge : `npx vitest run tests/integration/bao5-lecteur-taux.test.ts tests/integration/bao4-realise-valorise.test.ts` avant le
+      code → code 1, « Tests 15 failed | 4 passed (19) » (passent déjà : les trois essais « `null` » sans source et la corbeille,
+      qui rendaient `null` faute de lecteur ; premier échec : « expected undefined not to be undefined », `NO_RATES_SOURCE` absent).
+    - Vert : même commande → code 0, « Tests 19 passed (19) ».
+    - Mutations (fichier copié, muté, rejoué, rétabli, `cmp` vérifié ; une à la fois), toutes tuées : M1 lecteur non inscrit →
+      14 échecs ; M2 résolution des taux remplacée par l'identité → 2 (« Claire absorbée », « personne retirée ») ; M3 personne
+      retirée gardée sous son identifiant → 1 (« personne retirée ») ; M4 `resolvePerson` de la vue par l'empreinte (`resolver`) →
+      2 (« Claire absorbée », « projet clôturé avant la fusion ») ; M5 S1 qui ignore `resolvePerson` (identité) → 1 (« personne
+      retirée… même si un lecteur rendait un taux », lecteur enveloppé). **Limite de M5** : avec le vrai lecteur seul, M5 est
+      équivalente (les clés des taux sont toujours des personnes de la liste) ; seule l'enveloppe la distingue.
+    - `npm run typecheck` → code 0 ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. »
+    - Rejeu : `npx vitest run tests/unit/bao4- tests/integration/bao4- tests/unit-web/bao4- tests/unit/bao5- tests/integration/bao5-
+      tests/unit-web/bao5- tests/unit/res-pers tests/integration/res-pers tests/unit-web/res-pers` → code 0, « Test Files 50 passed
+      (50) », « Tests 519 passed | 1 expected fail (520) » (l'échec attendu : D8). `npx vitest run tests/integration/sav-anon-vague.test.ts
+      tests/integration/sav-anon-inventaire.test.ts` (lisent `resources_rates`) → « Tests 16 passed (16) ».
+  - **Limites** : (1) la source arrondit jour par jour (relecture S1, m3) : BAO-24 devra sommer les jours ou accepter un écart au
+    centime ; (2) le lecteur rend les taux d'aujourd'hui (question 1) : le réalisé valorisé d'un projet clos change si un taux change ;
+    (3) propre au poste comme le module : un projet ouvert sur un autre poste n'a aucun taux, donc tous ses temps « sans taux » ;
+    (4) aucun e2e joué (aucun écran ni méthode touchés), aucun essai sous Windows, suites complètes non jouées.
+  - **Ligne proposée pour le journal des contrats (`docs/CONTRACTS.md`, ORCH l'inscrit)** :
+    > 2026-11-27 | `src/core/resources/index.ts` (ajout : `RESOURCE_RATES_SERVICE`, `StoredRatesView`, `ResourceRatesSource`,
+    > `NO_RATES_SOURCE` — lecteur interne des taux enregistrés, sans droit, inscrit par `resources` ; consommateur : source S1 de
+    > BAO-4) | BAO-5, S1-D1 (D-274).
+  - **Demandes** : aucune nouvelle. **Questions au propriétaire** : aucune.
+- 2026-11-27 — **S1-D1, partie 2 : `reconcile` ne réécrit plus les affectations d'une personne absorbée dans un projet qui ne se
+  modifie plus** (décision de la coordination, cas rare au plus prudent ; même branche, commit à part). **UC** : UC-18 ; aucun UC clos.
+  Numéros de ligne de cette entrée : après la partie 2 (ceux de l'entrée précédente : après la partie 1).
+  - **Fait** (`src/backend/modules/resources/service.ts`, seul fichier de code) :
+    1. `modifiable(projectId)` (l. 132-139) : clôturé, archivé, à la corbeille ou introuvable → non, par `projectWriteRefusal`, la règle
+       d'`assertWritable` (aide commune réemployée, CH-12 ; c'est aussi celle du port de la fusion des temps, `mergeableProjects`).
+       Lecture seule, sans erreur.
+    2. `reconcile` (l. 320 et s.) : une affectation d'une personne hors liste dans un projet non modifiable est sautée (l. 326-328,
+       un appel par projet) ; elle reste sous l'identifiant absorbé. Taux et empreintes : inchangés.
+    3. **[Levé par la relance 1, option (b) : lecture retirée, `partsOf` revient à `resolve`.]** **Lecture correspondante, ajoutée pour tenir la décision** (« comptées « personne retirée de la liste » ») : `partsOf`
+       (l. 141-153) résout, dans un projet non modifiable, une personne de la liste vers elle-même et toute autre vers `null`. Sans
+       cela, l'empreinte de Claire (gardée par `syncKnown` puisque son affectation reste) aurait continué de ranger sa part sous Paul
+       à l'écran, dans la charge et dans le coût, avant comme après les écritures. Effet : onglet « Ressources », charge
+       (`RESOURCE_ASSIGNMENTS_SERVICE`) et fiche ressource d'un projet clos comptent cette part « personne retirée », comme les temps.
+  - **Essai** (rouge d'abord) : `tests/integration/bao5-lecteur-taux.test.ts`, describe « partie 2 » : Alpha actif, Beta clôturé,
+    Gamma archivé, Delta à la corbeille ; Claire 40 % et Paul 30 % sur un élément de chacun ; fusion Paul ← Claire ; lecture de Beta,
+    puis taux d'Hugo (écriture de BAO-5), puis une affectation dans Alpha : Alpha → Paul 70 % ; Beta, Gamma, Delta → lignes de Claire
+    et Paul inchangées ; Beta lu : parts `[Paul 30, (retirée) 40]`, charge `[Paul 6, sans personne 4]`, avant et après.
+  - **Commandes et sorties réelles** :
+    - Rouge : `npx vitest run tests/integration/bao5-lecteur-taux.test.ts` → code 1, « Tests 1 failed | 5 passed (6) » (« expected
+      [ [ [ …(3) ] ] ] to deeply equal [ [ [ null, null, 40 ], … ] ] » : la part de Claire lue sous Paul). Après le code, un échec
+      de l'essai lui-même (ordre des parts : `resolveParts` met la part retirée en dernier), attendu corrigé, code non touché.
+    - Vert : même commande → code 0, « Tests 6 passed (6) ».
+    - Mutations, une à la fois, fichier rétabli (`cmp`) : P1 garde de `reconcile` retirée → 1 échec (lignes de Beta, Gamma, Delta
+      réécrites sous Paul) ; P2 lecture par l'empreinte dans un projet non modifiable (`own = resolve`) → 1 échec (part lue sous
+      Paul). Toutes deux tuées.
+    - `npm run typecheck` → code 0 ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. »
+    - Rejeu : `npx vitest run tests/unit/bao4- tests/integration/bao4- tests/unit-web/bao4- tests/unit/bao5- tests/integration/bao5-
+      tests/unit-web/bao5- tests/unit/res-pers tests/integration/res-pers tests/unit-web/res-pers /portfolio cal-charge sav-anon` →
+      code 0, « Test Files 79 passed | 1 skipped (80) », « Tests 794 passed | 1 expected fail | 6 skipped (801) ».
+    - `node scripts/build.mjs` → « Build terminé » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+      tests/e2e/bao5-ressources.spec.ts tests/e2e/bao4-fusion.spec.ts` → « 3 passed (18.2s) ».
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-5` à la fin : « Verdict : aucun chevauchement trouvé »
+      (mêmes quatre notes à examiner qu'au début).
+  - **Choix prudents dits ici** : (a) la garde est `projectWriteRefusal`, sans la garde d'un projet prêté (`assertLentConfirmed`
+    demande une confirmation de la personne, sans objet dans `reconcile`) : un projet prêté actif reste réconcilié, comme ses temps ;
+    (b) la lecture « personne retirée » ne vaut que pour un projet non modifiable. **(b) levé par la relance 1, option (b) : lecture
+    retirée.**
+  - **[Levé par la relance 1, option (b) : traité, plus ouvert.]** **Point ouvert (question à la coordination, aucune règle tranchée ici)** : **réouverture** d'un projet clos. Les temps n'y sont
+    pas rattrapés (D4) ; une affectation restée sous Claire, elle, redevient lue sous Paul dès la réouverture (empreinte gardée) et
+    est réécrite à la première écriture suivante du module. Faut-il la laisser « personne retirée » comme les temps ? Rien n'est fait
+    tant que ce n'est pas tranché.
+  - **Limites** : aucun essai sous Windows ; suites complètes non jouées ; e2e limités aux deux parcours ci-dessus.
+  - **Demandes** : aucune nouvelle (le point ouvert ci-dessus mis à part). Contrat : aucun changement.
+- 2026-11-30 — **S1-D1, relance 1 : option (b) de la coordination (B1) — la lecture « personne retirée » ajoutée dans `partsOf` est
+  retirée ; seule la garde de `reconcile` reste** (branche `claude/bao-5-lecteur-taux-r1`). **UC** : UC-18 ; aucun UC clos
+  (intégration et vérification sur le produit assemblé : orchestrateur). Ordre appliqué : décision de la coordination → corrections de
+  la relecture du moment A → texte.
+  - **Mise en place** : `git fetch origin claude/bao-5-lecteur-taux claude/orch-sauvegarde` (clone superficiel, aucun `--deepen`
+    nécessaire : base commune `a851eeaa8` trouvée) ; `git checkout -B claude/bao-5-lecteur-taux-r1 origin/claude/bao-5-lecteur-taux`
+    (tête `e5c03fcc6`) ; `git merge --no-edit origin/claude/orch-sauvegarde` (tête `f4f8608ad`) → fusion automatique, **aucun
+    conflit** ; commit de fusion `9087875`. Seule une référence locale de suivi `origin/claude/bao-5-lecteur-taux-r1` pointait sur `f4f8608ad` ;
+    `git ls-remote` ne la montrait pas, et la poussée l'a créée (« [new branch] »).
+  - **Fait** :
+    1. `src/backend/modules/resources/service.ts` : ligne `own` retirée de `partsOf` (l. 147-153 ; l. 152 : `resolveParts(parts,
+       resolve)`) ; garde de `reconcile` gardée (l. 329). Commentaires réécrits (correction 1) : `modifiable` (l. 134, « Ne sert qu'à
+       `reconcile` »), `partsOf` (l. 141-146 : la part reste sous l'identifiant absorbé en base et se lit sous la personne gardée,
+       empreinte gardée par `syncKnown`), `reconcile` (l. 313-315).
+    2. `docs/guide/06-risques-budget.md` l. 495-497 : la limite (texte de la correction 3), dans le paragraphe « Fusion et retrait… ».
+    3. Cette fiche : l. 436 (ajout « sauf tant qu'un projet non modifiable garde une affectation sous son identifiant ») ; entrée
+       « partie 2 » : point 3, choix (b) et point ouvert « réouverture » marqués « levés par la relance 1, option (b) ».
+  - **Essais** (`tests/integration/bao5-lecteur-taux.test.ts`, describe « partie 2 », l. 116-187) — **attentes changées volontairement** :
+    - essai de la partie 2 (l. 117-157), titre et `readBeta` : **ancien** « comptée « personne retirée » », parts `[[Paul, 'Paul', 30],
+      [null, null, 40]]`, charge `[Paul 6, sans personne 4]` ; **nouveau** « se lit sous Paul », parts réunies `[[Paul, 'Paul', 70]]`,
+      charge `[Paul 10]` (70 % + le reste par le champ « responsable », Paul), avant et après les écritures ; lignes de Claire et Paul
+      inchangées en base dans Beta, Gamma, Delta (inchangé) ;
+    - **ajout** essai B1 (l. 159-186) : Beta **actif**, Claire 40 % (responsable Hugo, charge 10) ; fusion Paul ← Claire ; clôture de
+      Beta sans écriture de BAO-5 entre les deux ; lecture : parts `[[Paul, 'Paul', 40]]`, charge `[Hugo 6, Paul 4]` ; taux d'Hugo ;
+      relecture identique ; la ligne de Claire reste en base dans Beta et sa ligne de `resources_known_people` existe encore, avant et
+      après l'écriture.
+  - **Commandes et sorties réelles** :
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-5`, au début et à la fin : « Verdict : aucun chevauchement
+      trouvé » (mêmes quatre notes à examiner : `FICHIER_HORS_ATTRIBUTION` et `FICHIER_PARTAGE` pour `timesheets/service.ts`, passage
+      CH-271 ; `UC_PARTAGE` UC-18 et UC-21).
+    - Rouge (essais écrits, code de `e5c03fcc6` non touché) : `npx vitest run tests/integration/bao5-lecteur-taux.test.ts` → code 1,
+      « Tests 2 failed | 5 passed (7) » : partie 2 « expected [ [ [ …(3) ], [ null, null, 40 ] ] ] to deeply equal [ [ [ …(3) ] ] ] » ;
+      B1 « expected [ [ [ null, null, 40 ] ] ] to deeply equal [ [ [ …(3) ] ] ] ».
+    - Vert : même commande → « Tests 7 passed (7) ».
+    - Mutations, une à la fois (copie du fichier, mutation, essai, copie remise, `cmp` identique vérifié après chacune) : M1 ligne `own`
+      remise → « Tests 2 failed | 5 passed (7) » (partie 2 et B1) ; M2 garde de `reconcile` retirée → « 2 failed » (lignes réécrites
+      sous Paul) ; M3 `syncKnown` qui ne compte que les projets modifiables dans `used` → « 2 failed » (empreinte de Claire effacée,
+      part lue « retirée »). Toutes tuées.
+    - `npm run typecheck` → code 0 ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. »
+    - Rejeu : `npx vitest run tests/unit/bao4- tests/integration/bao4- tests/unit-web/bao4- tests/unit/bao5- tests/integration/bao5-
+      tests/unit-web/bao5- tests/unit/res-pers tests/integration/res-pers tests/unit-web/res-pers /portfolio cal-charge sav-anon` →
+      code 0, « Test Files 79 passed | 1 skipped (80) », « Tests 795 passed | 1 expected fail | 6 skipped (802) » (échec attendu : D8).
+      `bao4-temps` est vert après la fusion (décision de la coordination, R-a corrigé à `0f75fdb3d`).
+    - `node scripts/build.mjs` → « Build terminé » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+      tests/e2e/bao5-ressources.spec.ts tests/e2e/bao4-fusion.spec.ts` → « 3 passed (23.3s) ».
+  - **Limites** : (1) dans un projet clos, archivé ou à la corbeille, les parts d'une personne absorbée se lisent sous la personne
+    gardée (elles restent enregistrées sous l'ancien identifiant), alors que ses temps y restent comptés sans nom et sans taux (règle
+    D4) ; à la réouverture, la prochaine écriture de BAO-5 (taux ou affectation, sur n'importe quel projet) réécrit les parts sous la
+    personne gardée, pas les temps ; (2) aucun essai sous Windows ; suites complètes non jouées ; e2e limités aux deux parcours
+    ci-dessus.
+  - **Contrat** : aucun changement. **Demandes** : aucune nouvelle. **Questions au propriétaire** : aucune.
