@@ -82,6 +82,7 @@ export const peopleParams = {
    *   `confirmed: true` exigé ; sans lui, rien n'est écrit.
    * - Délier (`null`) : le lien seul est retiré ; avec `restoreName` (une autre écriture de la personne), la personne reprend ce nom,
    *   cette écriture cesse d'être un alias et le nom quitté n'en devient pas un — ce que le lien avait fait est défait.
+   * - En équipe, relier une personne au compte de l'appelant est refusé (`FORBIDDEN`, D-274 réponse 10) ; délier reste permis.
    */
   'people.setAccount': z.strictObject({
     id: idSchema,
@@ -96,6 +97,7 @@ export const peopleParams = {
    * lié, qui quitte alors la liste) devient un alias de la personne nommée `keep` (créée si `keep` n'est pas dans la liste). Seule
    * cette écriture est déplacée : un alias en `keep` ou en `absorb`, une personne absorbée qui a ses propres alias ou un compte lié
    * sont refusés. `confirmed` doit valoir `true` : il dit qu'une personne a confirmé à l'écran ; sans lui, rien n'est écrit.
+   * En équipe, une fusion dont la personne gardée est (ou devient) celle du compte de l'appelant est refusée (`FORBIDDEN`, D-274, Q-5a-1).
    */
   'people.merge': z.strictObject({
     keep: name,

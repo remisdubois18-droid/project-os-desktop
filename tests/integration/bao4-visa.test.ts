@@ -333,13 +333,23 @@ describe('Relance 9 (C1) : en équipe, un visa de ses propres temps ne vaut jama
     await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.a2.id, day: '2026-11-10', quantity: 2 }] });
     return w.person('Paul');
   }
-  /** La sonde du relecteur : Paul délie son compte de la personne « Paul », décide sur novembre de « Paul », puis relie son compte. */
+  /**
+   * La sonde du relecteur : Paul délie son compte de la personne « Paul », décide sur novembre de « Paul », puis son compte est relié.
+   * EQUIPE-DROITS 5a (D-274, réponse 10) : Paul ne se relie plus lui-même (refusé) ; c'est Marc (Administrateur) qui relie, puis la main revient à Paul.
+   */
   async function probe(w: Team, paul: string, decision: 'approve' | 'refuse' = 'approve') {
     await w.as(w.ids.paul);
     await w.a.call('people.setAccount', { id: paul, accountId: null });
     if (decision === 'approve') await w.a.call('timesheets.approve', { projectId: w.alpha, personId: paul, ...NOV });
     else await w.a.call('timesheets.refuse', { projectId: w.alpha, personId: paul, ...NOV, reason: 'Motif posé par soi-même' });
+    await relinkByMarc(w, paul);
+  }
+  /** Relier la personne « Paul » au compte de Paul : refusé à Paul (pas soi-même), fait par Marc ; main rendue à Paul. */
+  async function relinkByMarc(w: Team, paul: string) {
+    await expect(w.a.call('people.setAccount', { id: paul, accountId: w.ids.paul })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await w.as(w.ids.marc);
     await w.a.call('people.setAccount', { id: paul, accountId: w.ids.paul });
+    await w.as(w.ids.paul);
   }
   const paulWeek = (w: Team, paul: string) => w.a.call('timesheets.week', { projectId: w.alpha, weekOf: '2026-11-09', personId: paul });
 
@@ -434,7 +444,7 @@ describe('Relance 9 (C1) : en équipe, un visa de ses propres temps ne vaut jama
     await w.as(w.ids.paul);
     await w.a.call('people.setAccount', { id: paul, accountId: null });
     await w.a.call('timesheets.approve', { projectId: w.alpha, personId: paul, ...NOV });
-    await w.a.call('people.setAccount', { id: paul, accountId: w.ids.paul });
+    await relinkByMarc(w, paul);
     // Le visa a remplacé le refus de Marc : la ligne est de Paul (nom et compte), donc sans effet.
     expect(author(w)).toEqual([{ person_id: paul, period_start: NOV.start, state: 'approved', created_by: 'Paul', created_by_account_id: w.ids.paul }]);
     expect(w.rowOf(await w.settings(), 'Paul', NOV)).toMatchObject({ state: 'to_review', own: true, voided: true });

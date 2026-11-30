@@ -3804,6 +3804,95 @@ changé, contrôle d'accès non modifié (`access/service.ts` touché seulement 
 - **CH-254** : votre essai `tests/unit/bao8-mots-outil.test.ts` l. 157-163 rougira peut-être par BAO-10 étape 4 (« dont payé ») ; la
   coordination l'aligne au moment C de BAO-10. *(Orchestrateur, moment A, D-274.)*
 
+### 2026-11-27 — session BAO-8, sous-étape 4c-3 (D-274 ; CH-179 a et b) : réel daté des pièces d'achat, livré sur `claude/bao-8-annees`, pas intégré
+
+Départ : `7e1e769f2` (lancement de 4c-3). Code poussé par une première session en cinq commits (`13ddfc07b`, `50458c7a7`,
+`f393f7982`, `7263790b5`, `3e6f5f8da`), arrêtée avant la suite complète et ce journal (limite d'usage) ; une seconde session a
+relu le différentiel `7e1e769f2..3e6f5f8da` point par point, rejoué les essais et les mutations, lancé la suite et écrit ce
+journal, **sans aucune modification de code** (aucun écart prouvé). **UC** : UC-18, UC-08 (rien de clos sans intégration au produit
+assemblé). Aucun rôle ni droit changé, aucun refus inscrit (vérifié par les essais), contrat `finance.ts`, `src/core/procurement/**`,
+`finance/service.ts` et le registre non modifiés, aucune dépendance nouvelle. *(Session BAO-8, 4c-3.)*
+
+- **Recalage des numéros de ligne** (tête `3e6f5f8da`) : `projectBudget` `src/core/finance/project-budget.ts` l. 17-19 (et non
+  l. 13-15) ; appel du module Finance `src/backend/modules/finance/service.ts` l. 54 ; `budgetOfReadLines` `access/service.ts`
+  l. 2184-2209 (pièces l. 2186, décision à blanc `procurement.summary` l. 2191, retour anticipé l. 2193 — l. 2181 de la fiche —,
+  recalcul l. 2201) ; `resources.project` à blanc l. 2249 (l. 2238 de la fiche) ; `computeBudget` : `linkedAmounts` l. 88,
+  `linkedPiecesText` l. 119, branchement de `linked` l. 177 (l. 122 de la fiche). *(Session BAO-8, 4c-3.)*
+- **Fait, point par point** (relu sur le différentiel) : *(Session BAO-8, 4c-3.)*
+  1. **Filtre (CH-179 b, `50458c7a7`)** : `itemReader` sur la réunion des lignes et des pièces de `linked.sources` ; pièce gardée
+     seulement si lue **et** `procurement.summary` permis sur le projet (`decideFor`, à blanc, sans trace) ; réponse gardée seulement si
+     toutes les lignes et toutes les pièces sont gardées ; sinon recalcul par `projectBudget` sur les lignes lues et les pièces gardées
+     (explication, décompte, part payée et écart refaits par le module des achats sur cette liste). Projet introuvable avec des pièces :
+     refus prudent existant (aucun montant). Commentaire d'en-tête ajouté à la fonction ; rien d'autre dans `access/service.ts`.
+  2. **Branchement (CH-179 a, `f393f7982`)** : `projectBudget` passe `toBudgetExtra(procurementBudgetFeed(def,
+     resolveProcurementConfig(def), items))` sur la même liste `items` ; signature inchangée ; une phrase d'en-tête. Sans bloc des
+     achats, ou sans pièce liée : `toEqual` à l'appel sans `extra` (essais unitaires).
+  3. **`budget.ts` (`7263790b5`)** : `linked` rend les sources entières (sorte, montant, date, date de paiement), `paid`,
+     `paidUnknownCount`, `explanation` tels que reçus, et `gap` (saisi − pièces, saisi vide compté 0 ; `null` si égalité, mesure non
+     suivie, montant des pièces absent, ou, pour `paid`, au moins une facture d'un type sans date de paiement ; absent si `extra` ne porte
+     pas la part payée). Aucun total, alerte, dépassement ni ventilation ne change. Rangées « Par année » : par `lineYearsOutlook` de
+     4c-2, inchangé (commande à l'année de sa date, facture au payé de l'année de son paiement, facture non payée nulle part, reste selon
+     B1.1).
+  4. **Écran et export (`3e6f5f8da`)** : `BudgetTab.tsx` ajoute sous une ligne qui a des pièces une rangée
+     (`data-pieces-of`) avec l'explication telle quelle (`data-finance="pieces"`) et, s'il y a un écart, « Écart avec les pièces :
+     commandé saisi …, commandes liées … » / « payé saisi …, factures liées payées … » (`data-finance="ecart-pieces"`) ; rien sur une
+     ligne annulée. Export : colonnes « Pièces d'achat » et « Écart avec les pièces » du tableau « Lignes », seulement si une ligne rendue
+     porte des pièces ; mêmes phrases (aide commune `linkedPiecesText`, CH-12). Aucune alerte, rien au tableau de bord (réponse 5).
+     Phrase « Le réel par année des pièces d'achat viendra… » remplacée dans `budget-outlook.ts` (explication « Ventilation par année »)
+     par la règle des pièces datées.
+  5. **Guide 06** : « Par année et par nature » (limite retirée ; paragraphe « Pièces d'achat liées à une ligne » : années, avoir
+     R1.5, écart sur la ligne, équipe, limite connue ci-dessous) ; une phrase dans « Marchés et achats ».
+- **Écart à la consigne « rejoués sans modification », justifié par la fiche** : trois assertions de 4c-2 ont été recalées par la
+  première session, parce que les attendus 3 et 4 les rendent fausses : `tests/unit/bao8-annees-budget.test.ts` (sources rendues
+  entières, attendu 3 ; phrase « viendra », attendu 4), `tests/unit-web/bao8-annees-ecran.test.ts` et `tests/e2e/bao8-annees.spec.ts`
+  (phrase « viendra », attendu 4). Aucun autre essai existant modifié ; aucun essai d'un autre chantier touché. *(Session BAO-8, 4c-3.)*
+- **Commandes et résultats réels** (seconde session ; machine : `node_modules` présent, Electron prêt, `build/one` et `build/access`
+  présents, Bubblewrap `/usr/bin/bwrap` ; clone superficiel approfondi par `git fetch --deepen=2000 origin claude/orch-sauvegarde`,
+  `990da057` lisible) : *(Session BAO-8, 4c-3.)*
+  - essais de 4c-3 : `npx vitest run tests/unit/bao8-pieces.test.ts tests/integration/bao8-pieces-droits.test.ts
+    tests/unit-web/bao8-pieces-ecran.test.ts` → « Test Files 3 passed (3) », « Tests 28 passed (28) ».
+  - **rouge d'abord et commits verts** (arbre séparé `git worktree`, détaché à chaque commit, mêmes `node_modules`) : sur `13ddfc07b`
+    « 2 failed | 25 passed (27) » (facture non lue ; compte sans « Lire les marchés et achats ») — rouge voulu du commit (1) ; sur
+    `50458c7a7` « 27 passed (27) » ; sur `f393f7982` « 36 passed (36) » ; sur `7263790b5` « 43 passed (43) ». Jamais de pièce au budget
+    sans le filtre (le branchement vient après lui).
+  - rejoués sans modification : `coord-d268-relance2-budget`, `bao10-raccord-budget`, `bao8-annees` (unit), `bao8-annees-budget`,
+    `bao8-annees-equipe`, `bao8-annees-ecran`, `bao8-annees-studio`, `bao8-export` (unit et intégration), `bao8-export-ecran`,
+    `bao8-portefeuille-marque` (intégration et unit-web), `bao8-mots-outil` → « Test Files 13 passed (13) », « Tests 173 passed (173) »
+    (CH-254 : `bao8-mots-outil` vert).
+  - e2e après `node scripts/build.mjs` (0) : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao8-pieces.spec.ts
+    tests/e2e/bao8-annees.spec.ts tests/e2e/bao8-export-budget.spec.ts tests/e2e/bao8-portefeuille-marque.spec.ts` → « 4 passed »
+    (facture payée saisie dans « Marchés et achats », relue dans l'onglet Budget : rangée 2027, explication, écart, export).
+  - **mutations**, une à la fois (fichier modifié par un script, trois fichiers d'essais de 4c-3 rejoués, fichier remis par
+    `git checkout`, arbre propre ensuite), **toutes tuées** : **c16** retour anticipé sans contrôle des pièces → 4 échecs ; **c17**
+    pièces lues retirées du recalcul → 2 ; **c18** `procurement.summary` ignoré → 2 ; **c19** facture sans date de paiement au payé de
+    l'année de sa date (`budget-years.ts`) → 11 ; **c20** écart du payé ajouté au total du payé → 4 ; **c21** explication de la réponse
+    du module remise sur le recalcul (décompte de la facture non lue) → 4.
+  - `npm run typecheck` : 0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes » ; `node
+    scripts/controle/check-overlaps.mjs --statique --chantier BAO-8` : « aucun chevauchement trouvé ».
+  - **suite vitest complète**, `npx vitest run --shard=i/10`, une part après l'autre : les dix parts au code 0 ; fichiers 2 017
+    réussis, 5 sautés, aucun échec ; essais 23 105 réussis, 2 « expected fail », 129 sautés. `tests/unit-web/ui-sombre-clair-identique.test.ts`
+    rejoué seul : 88 réussis. (`acces-fuites-balayage-complet`, rouge le matin de 4c-2, demande D27, est vert dans cette suite.)
+- **Propositions (cas rares non écrits, choix prudent appliqué)** : *(Session BAO-8, 4c-3.)*
+  - `gap` n'est calculé que si `extra` porte la part payée (pièces d'achat branchées) : un `extra` écrit à la main sans `paid` garde la
+    forme d'avant 4c-3 (ni `paid`, ni écart) ;
+  - écart d'une ligne annulée : non écrit (la ligne n'entre dans aucun total) ; l'explication des pièces reste écrite ;
+  - projet introuvable alors que la réponse porte des pièces : refus prudent existant (aucun montant), même pour un compte qui lit
+    toutes les lignes (avant : réponse gardée) ; cas que le module ne produit pas.
+- **Limites** : *(Session BAO-8, 4c-3.)*
+  - **compte qui lit sans condition tous les éléments de l'espace sans « Lire les marchés et achats »** : `filterModuleView`
+    (`access/service.ts` l. 1723) rend la réponse telle quelle **avant** `budgetOfReadLines` ; sonde jouée par la seconde session (essai
+    temporaire, non versé, rôle `projects` + `items` + `finance.budget`) : `procurement.summary` refusé à ce compte, mais
+    `finance.budget` lui rend les 3 pièces et `paid` 2 000. Pas une fuite au sens de D-267 (le compte lit chaque pièce, montants et dates
+    compris), mais un écart à l'attendu 1 (« aucune pièce sans `procurement.summary` ») ; correction hors du passage CH-179 b
+    (`budgetOfReadLines` seule) : demande **BAO-8-D28** ci-dessous ; écrite aussi au guide 06. L'essai d'intégration contourne ce cas par
+    des lectures objet par objet (commentaire de `ROLES.sansAchats`).
+  - Windows non vérifié ; pas encore intégré au produit assemblé.
+- **Demandes** : **BAO-8-D28** (au coordinateur, zones UC08 et SEC) — dans `filterModuleView`, ne pas rendre `finance.budget` tel quel
+  à un lecteur sans condition de l'espace quand la réponse porte des pièces liées et que `procurement.summary` n'est pas permis sur le
+  projet (par exemple : laisser `finance.budget` passer par `budgetOfReadLines`, qui recalcule déjà sans pièce) ; essai prêt à écrire
+  dans `bao8-pieces-droits.test.ts` (même compte que la sonde, attendu : réponse égale à celle du projet sans pièce). **Questions au
+  propriétaire** : aucune. *(Session BAO-8, 4c-3.)*
+
 ## Étape 4a, relance 1 (D-271 et relecture, moment A, ORCH)
 
 Préparée par la coordination (procédure CTRL-5, moment A ; P-7). Rien n'est construit ici. *(Orchestrateur, moment A, D-271.)*
@@ -5698,3 +5787,13 @@ partiel ; (c18) `procurement.summary` ignoré ; (c19) facture sans date de paiem
 **Règles** : celles de l'étape 4, sauf l'interdiction de `access/service.ts`, levée pour `budgetOfReadLines` seule ; règle des fuites
 stricte. **Dépendances** : 4c-2, étape 4 de BAO-10 et réserves du portefeuille intégrées ; réponse à la question 75 reçue (D-274, réponse 5) ; commit C2 (écrit, `12422bad1`) ;
 pas en même temps que BAO-24 2b. *(Orchestrateur, moment A, D-274.)*
+
+## Sous-étape 4c-3 — relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture indépendante (niveau 3 tenu par Opus 5.5, réponse 8) : « conforme avec réserves », aucune fuite ; journal vrai sur tout ce qui
+  a été rejoué (28 et 173 essais, mutations c16 à c21 tuées).
+- **BAO-8-D28 accordée** et appliquée par la coordination à l'intégration : `filterModuleView` (`access/service.ts`) ne rend plus
+  `finance.budget` tel quel à qui lit tout l'espace ; la réponse passe par `budgetOfReadLines`. Paul, qui lit tous les éléments sans
+  « Lire les marchés et achats », ne voit plus ni « dont payé 2 000 € » ni l'écart. Essai ajouté dans
+  `tests/integration/bao8-pieces-droits.test.ts` (compte `toutSansAchats`) : rouge sans la ligne, vert avec.
+- Mineur m1 (chemin « tout gardé » couvert seulement par c16) : couvert directement par le même essai. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*

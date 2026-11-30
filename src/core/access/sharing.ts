@@ -5,6 +5,8 @@
  * tous les postes, aucun identifiant tiré au sort, donc rien à rejouer).
  */
 import type { AccessAccount, AccessAssignment, AccessPermission, AccessRole } from '../contracts/api/access';
+import { ACCESS_GROUPS, DEFAULT_GROUP, type CapabilityRule } from './catalog';
+import { asGranted, canDelegate, type GrantedPermission } from './delegation';
 
 /** Identifiants fixes des rôles système de partage. */
 export const SHARING_ROLE_IDS = {
@@ -50,6 +52,16 @@ export function isSharingRole(roleId: string): roleId is SharingRoleId {
   return (Object.values(SHARING_ROLE_IDS) as string[]).includes(roleId);
 }
 
+/**
+ * Rôle système de l'**accès personnalisé** (grille fine, tranche G1a ; conception § 3.5 C5 ; contrat `api/access.ts`,
+ * `AccessAssignment.grid`) : identifiant et nom fixes, sans aucune permission enregistrée (la grille de l'attribution est
+ * compilée à la décision). Volontairement **hors** de `SHARING_ROLE_IDS`, `isSharingRole`, `levelOfRole` et des niveaux
+ * Lecture et Modification : l'accès personnalisé n'est pas un partage simple (il n'ouvre aucune lecture au N+1, C8) et
+ * rien n'est branché avant G1b, qui décidera de l'y ranger.
+ */
+export const CUSTOM_SHARING_ROLE_ID = 'systeme-personnalise';
+export const CUSTOM_SHARING_ROLE_NAME = 'Partage : Personnalisé';
+
 export function levelOfRole(roleId: string): HeldLevel | null {
   switch (roleId) {
     case SHARING_ROLE_IDS.read:
@@ -78,9 +90,10 @@ export function sharingRole(roleId: SharingRoleId): Pick<AccessRole, 'id' | 'nam
 
 /**
  * Lecture dérivée du N+1 : **calculée à la décision**, jamais enregistrée. Un responsable lit (lecture seule) tout projet
- * sur lequel un de ses subordonnés — direct ou indirect — a une attribution limitée à ce projet (propriétaire ou accès
- * partagé). Aucune ligne n'est écrite dans `access_assignments` : rien à retirer à la main, rien à rejouer, et retirer le
- * lien hiérarchique retire la lecture dans la même transaction.
+ * sur lequel un de ses subordonnés — direct ou indirect — a une attribution limitée à ce projet **dont le rôle couvre
+ * `MANAGER_READ_PERMISSIONS`** (étape 1c, D-274, D-267 : le N+1 ne lit jamais plus que son subordonné). Aucune ligne n'est
+ * écrite dans `access_assignments` : rien à retirer à la main, rien à rejouer, et retirer le lien hiérarchique, l'accès du
+ * subordonné ou une lecture de son rôle retire la lecture dans la même transaction (l'état est relu après chaque écriture).
  */
 export interface DerivedRead {
   /** Le responsable (N+1) qui lit. */
@@ -94,8 +107,16 @@ export interface DerivedRead {
 export const MANAGER_READ_ROLE_ID = 'derive-n-plus-un';
 export const MANAGER_READ_ROLE_NAME = 'Responsable (N+1) : lecture seule';
 
-/** Permissions des lectures dérivées : exactement celles du rôle système Lecture, rien d'autre. */
-export const MANAGER_READ_PERMISSIONS: readonly AccessPermission[] = SHARING_ROLE_PERMISSIONS[SHARING_ROLE_IDS.read];
+/**
+ * Permissions des lectures dérivées (étape 1c, D-274) : la lecture de **chaque groupe du catalogue sauf l'assistant**
+ * (`providers` : aperçu, historique des demandes et des questions, marques de remplissage), c'est-à-dire Lecture sans le
+ * groupe `providers` — ce que lisent aussi les préréglages Contributeur, Valideur et Observateur. Jamais d'écriture ni
+ * d'administration. Le groupe « sans précision » (`default`) est écarté : il ne couvre aucune lecture (la règle par défaut
+ * est une écriture) et, demandé tel quel, aucun rôle de lecture ne le couvrirait. Un groupe ajouté plus tard est repris.
+ */
+export const MANAGER_READ_PERMISSIONS: readonly AccessPermission[] = ACCESS_GROUPS.filter((g) => g.key !== DEFAULT_GROUP && g.key !== 'providers').map(
+  (g): AccessPermission => ({ grant: { kind: 'group', group: g.key, nature: 'read' }, scope: WS }),
+);
 
 type Hierarchy = Pick<AccessAccount, 'id' | 'managerId'>;
 
@@ -120,11 +141,54 @@ export function wouldCreateCycle(accounts: readonly Hierarchy[], accountId: stri
   return managerId === accountId || subordinatesOf(accounts, accountId).has(managerId);
 }
 
-/** Lectures dérivées de tout l'espace : une entrée par (responsable, projet), avec un subordonné témoin. */
-export function derivedReads(accounts: readonly Hierarchy[], assignments: readonly AccessAssignment[]): DerivedRead[] {
+/** Aucun objet n'est consulté : la portée voulue est toujours le projet entier (`scopeContains` ne lit un objet que pour une portée « objet » ou « type » voulue). */
+const NO_ITEM = { item: () => null };
+
+/**
+ * Le rôle d'une attribution limitée au projet couvre-t-il, **à lui seul**, chaque permission du N+1 sur ce projet ? Même
+ * comparaison que « pas d'élévation » (`canDelegate` sur les permissions du rôle passées par `asGranted`) : une portée
+ * « type », « objet » ou d'un autre projet, une règle (« @moi »), une capacité isolée (« Lire un projet » seul) ne couvrent pas.
+ * Les rôles ne sont jamais reconnus par leur identifiant : seules les permissions décident.
+ */
+function roleCoversManagerRead(role: Pick<AccessRole, 'permissions'>, scope: { kind: 'project'; projectId: string }, rules: Map<string, CapabilityRule>): boolean {
+  const held = role.permissions.map((p) => asGranted(p, scope)).filter((g): g is GrantedPermission => g !== null);
+  return MANAGER_READ_PERMISSIONS.every((p) => {
+    const wanted = asGranted(p, scope);
+    return wanted !== null && canDelegate(held, wanted, rules, NO_ITEM, (id) => id).ok;
+  });
+}
+
+/**
+ * Lectures dérivées de tout l'espace : une entrée par (responsable, projet), avec un subordonné témoin. Règle de l'étape 1c
+ * (D-274 ; demande 3 de G-0, D-267) : une attribution limitée à un projet ne compte que si **son** rôle couvre
+ * `MANAGER_READ_PERMISSIONS` (Propriétaire, Lecture, Modification, préréglages Responsable de projet, Contributeur,
+ * Valideur, Observateur, Administrateur, ou un rôle libre qui contient ces lectures). Chaque attribution est jugée seule :
+ * deux rôles qui ensemble couvriraient n'en font naître aucune. Rôle introuvable, accès personnalisé (rôle système sans
+ * permission enregistrée, conception § 3.5 C8) : aucune. Une attribution d'espace n'en donne aucune (inchangé).
+ * `rules` : le catalogue (`ACCESS_RULES`), fourni par l'appelant, jamais importé ici. L'import `sharing.ts` →
+ * `delegation.ts` ferme un cycle déjà présent dans l'autre sens : toléré, car rien n'est lu au chargement des modules,
+ * seulement dans les fonctions.
+ */
+export function derivedReads(
+  accounts: readonly Hierarchy[],
+  assignments: readonly AccessAssignment[],
+  roles: readonly Pick<AccessRole, 'id' | 'permissions'>[],
+  rules: Map<string, CapabilityRule>,
+): DerivedRead[] {
+  const roleById = new Map(roles.map((r) => [r.id, r]));
+  // Un rôle dont toutes les permissions sont d'espace donne le même verdict sur tout projet : jugé une fois.
+  const verdicts = new Map<string, boolean>();
+  const counts = (roleId: string, projectId: string): boolean => {
+    const role = roleById.get(roleId);
+    if (!role) return false;
+    const key = role.permissions.every((p) => p.scope.kind === 'workspace') ? roleId : `${roleId}\u0000${projectId}`;
+    let ok = verdicts.get(key);
+    if (ok === undefined) verdicts.set(key, (ok = roleCoversManagerRead(role, { kind: 'project', projectId }, rules)));
+    return ok;
+  };
   const projectsOf = new Map<string, Set<string>>();
   for (const a of assignments) {
-    if (a.scope.kind !== 'project') continue;
+    if (a.scope.kind !== 'project' || !counts(a.roleId, a.scope.projectId)) continue;
     (projectsOf.get(a.accountId) ?? projectsOf.set(a.accountId, new Set()).get(a.accountId)!).add(a.scope.projectId);
   }
   const out: DerivedRead[] = [];

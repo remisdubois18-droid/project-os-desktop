@@ -20,8 +20,8 @@ import { ProjectTabBar } from './tab-bar/ProjectTabBar';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { plural } from '../../components/text';
-import { projectTabs } from '../registry';
-import type { ProjectContext } from '../types';
+import { documentGenerator, projectTabs } from '../registry';
+import type { DocumentGenerator, GenerateDocumentRequest, ProjectContext } from '../types';
 import { projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
@@ -49,6 +49,15 @@ import { projectWritable } from '../../../core/domain/project-writable';
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
  *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
 const SCREEN_TABS: ReadonlySet<string> = new Set(['cockpit', 'elements', 'phases', 'baselines', 'proposals', 'sheet', 'history']);
+
+/**
+ * D-274 (demande 5 de BAO-14, CH-270) : `ProjectContext.generateDocument` n'existe que si un module fournit la fenêtre de
+ * génération (`documentGenerator()` du registre) et hors copie partielle (aucune écriture n'y est proposée) ; il ouvre la demande
+ * (`open` : un `setState`, stable). Sans fournisseur, la clé est absente : l'onglet appelant cache son bouton. Aucun droit décidé ici.
+ */
+export function generateDocumentEntry(generator: DocumentGenerator | null, copy: boolean, open: (request: GenerateDocumentRequest) => void): Pick<ProjectContext, 'generateDocument'> {
+  return generator && !copy ? { generateDocument: open } : {};
+}
 
 function renderView(view: ViewDef, ctx: ProjectContext) {
   switch (view.kind) {
@@ -124,6 +133,11 @@ export function ProjectPage({
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [pendingItem, setPendingItem] = useState<string | null>(initialItemId ?? null);
   const [itemNotice, setItemNotice] = useState<string | null>(null);
+  // Fenêtre de génération demandée par un onglet (D-274) : l'état vit hors du `useMemo` de `ctx` ; un autre projet la ferme.
+  const generator = documentGenerator();
+  const [docRequest, setDocRequest] = useState<GenerateDocumentRequest | null>(null);
+  const closeDocRequest = () => setDocRequest(null);
+  useEffect(() => setDocRequest(null), [projectId]);
 
   const ctx: ProjectContext | null = useMemo(
     () =>
@@ -151,9 +165,10 @@ export function ProjectPage({
             showView: (viewKey) => {
               afterLeaveGuards(() => setTab(`view:${viewKey}`));
             },
+            ...generateDocumentEntry(generator, isCopy(detail.data.project), setDocRequest),
           }
         : null,
-    [detail.data, items.data],
+    [detail.data, items.data, generator],
   );
 
   // Fiche demandée par un panneau de module ou un lien direct (P3-7) : un élément absent de ce projet n'est jamais ouvert ici.
@@ -344,6 +359,7 @@ export function ProjectPage({
             }}
           />
         ))}
+      {docRequest && generator && ctx.generateDocument && generator.render(ctx, docRequest, closeDocRequest)}
     </div>
   );
 }

@@ -823,12 +823,14 @@ export class AccessService {
     if (!this.state) {
       const accounts = this.s.db.all<AccountRow>('SELECT * FROM access_accounts ORDER BY name COLLATE NOCASE, id').map(toAccount);
       const assignments = this.s.db.all<AssignmentRow>('SELECT * FROM access_assignments ORDER BY created_at, id').map(toAssignment);
+      const roles = this.s.db.all<RoleRow>('SELECT * FROM access_roles ORDER BY name COLLATE NOCASE, id').map(toRole);
       this.state = {
         accounts,
-        roles: this.s.db.all<RoleRow>('SELECT * FROM access_roles ORDER BY name COLLATE NOCASE, id').map(toRole),
+        roles,
         assignments,
-        // Lectures du responsable (N+1) : calculées ici à chaque relecture de l'état, jamais écrites (fiche P1b).
-        derivedReads: derivedReads(accounts, assignments),
+        // Lectures du responsable (N+1) : calculées ici à chaque relecture de l'état, jamais écrites (fiche P1b) ; seulement
+        // depuis une attribution dont le rôle couvre la lecture du N+1 (étape 1c, D-274), d'où les rôles et le catalogue.
+        derivedReads: derivedReads(accounts, assignments, roles, ACCESS_RULES),
       };
     }
     return this.state;
@@ -1725,7 +1727,9 @@ export class AccessService {
    * cause d'un échec, `neutralSyncCause`).
    */
   private filterModuleView(method: string, result: unknown, account: AccessAccount | null): unknown {
-    if (this.readsEveryItem(account, null)) return result;
+    // BAO-8-D28 (D-274) : `finance.budget` passe toujours par `budgetOfReadLines`, même pour qui lit tout l'espace, pour que
+    // les pièces d'achat (part payée, décompte, écart) restent refusées sans « Lire les marchés et achats ».
+    if (method !== 'finance.budget' && this.readsEveryItem(account, null)) return result;
     const keep = <E>(list: readonly E[], id: (e: E) => string, reads: ItemReader) => list.filter((e) => reads.item(id(e)));
     switch (method) {
       case 'risks.register': {
@@ -2178,13 +2182,24 @@ export class AccessService {
    * calculé sur les éléments lus) : gardé ; seul le budget complet est refait par la fonction du noyau
    * (`withResourcesOutlook`) avec la somme des coûts finaux estimés des lignes lues et le coût prévu des ressources. Compte
    * qui lit toutes les lignes, budget non configuré ou sans ligne : réponse du module, inchangée. Projet introuvable (refus prudent) : aucun montant.
+   *
+   * Pièces d'achat liées (BAO-8, sous-étape 4c-3, D-274 ; CH-179 b) : les pièces de `linked.sources` sont des éléments du
+   * projet. Une pièce n'est gardée que si le compte la lit (`items.get`, même `itemReader`) **et** si « Lire les marchés et
+   * achats » (`procurement.summary`) lui est permis sur le projet (décision à blanc, sans trace). La réponse du module n'est
+   * gardée telle quelle que si toutes les lignes et toutes les pièces sont gardées ; sinon le budget est recalculé sur les
+   * lignes lues et les pièces gardées : montant, date, identifiant, décompte, explication et écart d'une pièce non gardée
+   * n'existent pas dans la réponse. Aucun refus inscrit ; aucun droit ni rôle changé.
    */
   private budgetOfReadLines(budget: BudgetSummary, account: AccessAccount | null): BudgetSummary {
     if (!budget.configured || budget.lines.length === 0) return budget;
-    const reads = this.itemReader(account, budget.lines.map((l) => l.id));
+    const pieceIds = [...new Set(budget.lines.flatMap((l) => (l.linked?.sources ?? []).map((x) => x.itemId)))];
+    const reads = this.itemReader(account, [...budget.lines.map((l) => l.id), ...pieceIds]);
     const read = new Set(budget.lines.filter((l) => reads.item(l.id)).map((l) => l.id));
-    if (read.size === budget.lines.length) return budget;
     const projectId = this.lookup.item(budget.lines[0]!.id)?.projectId;
+    // Sans pièce dans la réponse, rien à décider. Projet introuvable : aucune pièce gardée (refus prudent, plus bas).
+    const piecesAllowed = pieceIds.length > 0 && !!projectId && this.decideFor('procurement.summary', { projectId }, account).allowed;
+    const pieces = new Set(piecesAllowed ? pieceIds.filter((id) => reads.item(id)) : []);
+    if (read.size === budget.lines.length && pieces.size === pieceIds.length) return budget;
     if (!projectId) {
       const { outlook: _outlook, ...rest } = budget;
       return { ...rest, totals: { planned: 0, committed: 0, actual: 0 }, variances: { committed: 0, actual: 0 }, lines: [], byCategory: [], byState: [], alerts: [], explanations: [] };
@@ -2192,7 +2207,7 @@ export class AccessService {
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
     // Relance 4 (m5) : même fonction que le module Finance (`projectBudget`), seule la liste des éléments diffère.
-    const recomputed = projectBudget(def, this.s.items.list({ projectId }).filter((i) => read.has(i.id)), project.fields);
+    const recomputed = projectBudget(def, this.s.items.list({ projectId }).filter((i) => read.has(i.id) || pieces.has(i.id)), project.fields);
     const resources = budget.outlook?.resources;
     if (!resources || !recomputed.outlook) return recomputed;
     // État « montré » : mêmes totaux (déjà ceux des éléments lus), budget complet refait avec la somme des coûts finaux estimés des lignes lues et le coût prévu des ressources ; tout autre état ne porte aucun montant.

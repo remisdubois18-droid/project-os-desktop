@@ -3,6 +3,9 @@
  * Sections d'espace « Modèles de documents » et « Formats pris en charge » (lot FMT-0), et onglet de projet « Documents », disponible si la méthode du projet
  * a un type d'objet de trait `document`, ou si le projet a déjà des documents (écart EC-21 : méthode qui ne les gère
  * plus après une migration).
+ * Fournisseur de la fenêtre de génération (`documentGenerator`, D-274, demande 5 de BAO-14) : la page projet la rend quand un
+ * onglet appelle `ProjectContext.generateDocument` (bouton « Procès-verbal » de l'onglet « Recette ») ; la fenêtre garde ses
+ * contrôles et le serveur les siens (`documents.generate`).
  */
 import { typesWithTrait } from '../../../core/domain/method-model';
 import type { FeatureModule } from '../types';
@@ -11,6 +14,7 @@ import { DocumentsTab } from './DocumentsTab';
 import { ExportViewAction } from './ExportViewAction';
 import { FolderSettings } from './FolderSettings';
 import { FormatsPage } from './FormatsPage';
+import { GenerateDialog } from './GenerateDialog';
 import { TemplatesPage } from './TemplatesPage';
 import './documents.css';
 
@@ -42,4 +46,9 @@ export const documentsFeature: FeatureModule = {
       render: (ctx) => <DocumentsCockpitCard ctx={ctx} />,
     },
   ],
+  documentGenerator: {
+    render: (ctx, request, close) => (
+      <GenerateDialog ctx={ctx} templateId={request.templateId ?? null} restrictLists={request.restrictLists} restrictNotes={request.restrictNotes} onClose={close} onDone={() => close()} />
+    ),
+  },
 };

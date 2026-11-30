@@ -14,7 +14,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { notifyPeopleChanged, usePeopleChanged } from '../../components/people-context';
-import { MergeDialog, useCanMerge, usePeopleRight } from './merge-dialog';
+import { MergeDialog, mergeSelfOf, teamAccountsOf, useCanMerge, usePeopleRight } from './merge-dialog';
 import { callIfAllowed } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
@@ -33,6 +33,7 @@ import {
   PEOPLE_STATION_NOTE,
   proposalText,
   RENAME_NOTE,
+  SELF_LINK_NOTE,
   unmergedToast,
 } from './people-messages';
 import './people.css';
@@ -81,6 +82,7 @@ function UnlinkDialog({ p, busy, onUnlink, onClose }: { p: PersonRecord; busy: b
 function PersonRow({
   p,
   accounts,
+  currentAccount,
   team,
   canEdit,
   canRemove,
@@ -89,6 +91,8 @@ function PersonRow({
 }: {
   p: PersonRecord;
   accounts: Accounts;
+  /** EQUIPE-DROITS 5a : compte courant (`access.status`) — jamais proposé pour une autre personne (on ne se relie pas soi-même) ; `null` : aucun. */
+  currentAccount: string | null;
   team: boolean;
   canEdit: boolean;
   /** RES-PERS2 : droit de retirer lu à part (`people.remove`) — qui tient la liste l'a d'ordinaire (D-256), mais un rôle fait main peut ne pas l'accorder. */
@@ -99,7 +103,8 @@ function PersonRow({
   const [renaming, setRenaming] = useState<string | null>(null);
   const [unlinking, setUnlinking] = useState(false);
   const account = p.accountId ? accounts.find((a) => a.id === p.accountId) : undefined;
-  const free = accounts.filter((a) => a.id !== p.accountId);
+  // Le compte déjà lié garde son option (ci-dessous) ; le compte courant n'est pas proposé (le serveur refuse le lien à soi).
+  const free = accounts.filter((a) => a.id !== p.accountId && a.id !== currentAccount);
   /**
    * Choix dans la liste des comptes (B2) : le choix seul n'écrit rien quand il fusionnerait. Compte du même nom (ou d'une écriture déjà
    * fusionnée) : simple lien. Compte d'un autre nom : fenêtre de confirmation, puis appel avec la marque de confirmation. « Aucun
@@ -265,7 +270,8 @@ export function PeopleList() {
   const [merging, setMerging] = useState<readonly [string, string] | null>(null);
 
   const team = access.data?.team === true;
-  const accounts: Accounts = useMemo(() => (team ? (access.data?.selectableAccounts ?? []).filter((a) => a.name.trim() !== '').map((a) => ({ id: a.id, name: a.name })) : []), [team, access.data]);
+  const currentAccount = team ? (access.data?.currentAccount?.id ?? null) : null;
+  const accounts: Accounts = useMemo(() => teamAccountsOf(access.data), [access.data]);
   const people = list.data?.people ?? [];
   // Comptes actifs qui ne sont pas (encore) une personne de la liste : proposés d'office dans les champs, affichés ici en lecture.
   const bare = accounts.filter((a) => !people.some((p) => p.accountId === a.id || sameName(p.name, a.name))).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
@@ -316,6 +322,11 @@ export function PeopleList() {
         <>
           <section aria-labelledby="people-list-title" data-people="liste">
             <h3 id="people-list-title">Personnes ({people.length + bare.length})</h3>
+            {team && canEdit && currentAccount !== null && people.length > 0 && (
+              <p className="small muted" data-people="pas-soi">
+                {SELF_LINK_NOTE}
+              </p>
+            )}
             {people.length + bare.length === 0 ? (
               <p className="muted">Aucune personne inscrite. Les champs « personne » gardent la saisie libre.</p>
             ) : (
@@ -331,7 +342,7 @@ export function PeopleList() {
                   </thead>
                   <tbody>
                     {people.map((p) => (
-                      <PersonRow key={p.id} p={p} accounts={accounts} team={team} canEdit={canEdit} canRemove={canRemove} busy={busy} run={run} />
+                      <PersonRow key={p.id} p={p} accounts={accounts} currentAccount={currentAccount} team={team} canEdit={canEdit} canRemove={canRemove} busy={busy} run={run} />
                     ))}
                     {bare.map((a) => (
                       <tr key={a.id} data-person={a.name}>
@@ -440,6 +451,7 @@ export function PeopleList() {
             setKeep('');
             setAbsorb('');
           }}
+          self={mergeSelfOf(access.data, list.data)}
         />
       )}
     </div>
