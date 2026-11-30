@@ -29,7 +29,7 @@
  * après la date d'état d'une tâche comptée n'est pas dit. Leur nombre et leurs deux montants (compté, non compté) sont rendus avec la
  * raison. La sortie n'est faite que d'agrégats : aucun identifiant, titre ni nom. Les indices sont des constats, jamais une décision.
  */
-import type { WorkloadPeriod, WorkloadPeriodKind } from '../contracts/api/finance';
+import type { EarnedValueSummary, WorkloadPeriod, WorkloadPeriodKind } from '../contracts/api/finance';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
 import { MAX_DATE, MIN_DATE, workWeightBetween, type WorkCalendar } from '../domain/workdays';
 import { formatAmount, roundAmount } from './format';
@@ -519,4 +519,108 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     excluded,
     explanations,
   };
+}
+
+/* ------------------------------------------------------------------------------------ Vers le contrat (étape 2a, D-274) */
+
+/**
+ * Le compte lit-il **tout** le projet ? Lu dans l'aperçu de ses permissions (`access.myPermissions` demandé avec le projet, qui
+ * n'inscrit aucun refus), **avant** toute autre lecture de `finance.earnedValue`. Espace individuel (aucun compte) : oui. En équipe :
+ * seulement une décision entière sur `items.list` (`always`, `granted`) ; une décision partielle (compte limité à un type, à un objet,
+ * sous règle) ou absente vaut non — la valeur acquise d'une partie d'un projet n'est pas calculée (choix prudent, D-267).
+ */
+export function wholeProjectReadable(mine: { account: unknown; capabilities: readonly { method: string; decision: string }[] }): boolean {
+  if (!mine.account) return true;
+  const decision = mine.capabilities.find((c) => c.method === 'items.list')?.decision;
+  return decision === 'always' || decision === 'granted';
+}
+
+/** Phrases fixes de `finance.earnedValue` : aucune ne dépend d'une donnée lue (ni nom, ni montant, ni texte d'erreur). */
+export const EARNED_VALUE_TEXT = {
+  partialRead: 'Valeur acquise non calculée : lecture partielle du projet.',
+  noRight: 'Valeur acquise non calculée : votre compte ne lit pas le coût des personnes.',
+  notConfigured: 'Valeur acquise non calculée : la méthode de ce projet ne configure pas à la fois le budget et la charge.',
+  unavailable: 'Valeur acquise non calculée : une lecture a échoué (ni un droit manquant, ni un montant nul).',
+  noRate: 'Coût des personnes non compté : aucun taux appliqué. Seules les lignes du budget entrent dans ces chiffres.',
+  noLoad: 'Coût des personnes non compté : aucune charge ni aucun temps passé. Seules les lignes du budget entrent dans ces chiffres.',
+} as const;
+
+/** États sans aucun chiffre ; `no_right` est rendu `shown` avec `peopleReason: 'no_right'` (contrat C1). */
+export type EarnedValueHiddenState = 'partial_read' | 'no_right' | 'not_configured' | 'unavailable';
+
+/**
+ * Réponse sans chiffre : tous les montants et indices à `null`, listes vides, et **les mêmes valeurs fixes** pour la devise, la
+ * période et les jours — rien n'y vient du projet, pour que deux projets (deux taux, deux méthodes) rendent la même réponse à un
+ * compte qui ne doit rien en apprendre. Seule la date d'état demandée y figure.
+ */
+export function earnedValueHidden(state: EarnedValueHiddenState, asOf: string): EarnedValueSummary {
+  const message =
+    state === 'partial_read' ? EARNED_VALUE_TEXT.partialRead : state === 'no_right' ? EARNED_VALUE_TEXT.noRight : state === 'not_configured' ? EARNED_VALUE_TEXT.notConfigured : EARNED_VALUE_TEXT.unavailable;
+  return {
+    status: state === 'no_right' ? 'shown' : state,
+    peopleReason: state === 'no_right' ? 'no_right' : null,
+    linesCounted: false,
+    currency: '',
+    asOf,
+    periodKind: 'month',
+    calendarDays: false,
+    plannedValue: null,
+    earnedValue: null,
+    actualCost: null,
+    costVariance: null,
+    scheduleVariance: null,
+    cpi: null,
+    spi: null,
+    budgetAtCompletion: null,
+    estimateAtCompletion: null,
+    periods: [],
+    excluded: [],
+    explanations: [],
+    message,
+  };
+}
+
+/**
+ * Réponse montrée : les chiffres du calcul pur, tels quels. `notes` : limites et précisions écrites, ajoutées après les explications
+ * des chiffres (clés `note.…`). `no_rate` et `no_load` gardent les chiffres (les lignes du budget seules) avec leur phrase.
+ */
+export function earnedValueShown(
+  result: EarnedValueResult,
+  options: { peopleReason: 'counted' | 'no_rate' | 'no_load'; linesCounted: boolean; currency: string; notes: readonly { key: string; text: string }[] },
+): EarnedValueSummary {
+  return {
+    status: 'shown',
+    peopleReason: options.peopleReason,
+    linesCounted: options.linesCounted,
+    currency: options.currency,
+    asOf: result.asOf,
+    periodKind: result.periodKind,
+    calendarDays: result.calendarDays,
+    plannedValue: result.plannedValue,
+    earnedValue: result.earnedValue,
+    actualCost: result.actualCost,
+    costVariance: result.costVariance,
+    scheduleVariance: result.scheduleVariance,
+    cpi: result.cpi,
+    spi: result.spi,
+    budgetAtCompletion: result.budgetAtCompletion,
+    estimateAtCompletion: result.estimateAtCompletion,
+    periods: result.periods.map((p) => ({ ...p })),
+    excluded: result.excluded.map((e) => ({ ...e })),
+    explanations: [...result.explanations.map((e) => ({ key: e.key as string, text: e.text })), ...options.notes.map((n) => ({ ...n }))],
+    message: options.peopleReason === 'no_rate' ? EARNED_VALUE_TEXT.noRate : options.peopleReason === 'no_load' ? EARNED_VALUE_TEXT.noLoad : null,
+  };
+}
+
+/**
+ * Ce qui n'a pas de taux appliqué, dit en quantités et **jamais en montant** (décision de la coordination, D-274 : `no_rate`
+ * partiel) : temps passés sans taux, temps saisis dans une autre unité, charge sans taux. `null` : rien à dire.
+ */
+export function earnedValueUnratedText(o: { unit: string; unratedQuantity: number; otherUnitEntries: number; unratedLoad: number }): string | null {
+  const parts = [
+    o.unratedQuantity > 0 ? `Temps passés sans taux appliqué : ${formatAmount(roundAmount(o.unratedQuantity))} ${o.unit}, comptés dans aucun coût.` : null,
+    o.otherUnitEntries > 0 ? `${o.otherUnitEntries} temps ${o.otherUnitEntries > 1 ? 'saisis' : 'saisi'} dans une autre unité : ni ${o.otherUnitEntries > 1 ? 'comptés' : 'compté'} ni ${o.otherUnitEntries > 1 ? 'convertis' : 'converti'}.` : null,
+    o.unratedLoad > 0 ? `Charge sans taux appliqué : ${formatAmount(roundAmount(o.unratedLoad))} ${o.unit}, hors du coût budgété.` : null,
+  ].filter((x): x is string => x !== null);
+  return parts.length > 0 ? parts.join(' ') : null;
 }

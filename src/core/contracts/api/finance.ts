@@ -601,6 +601,8 @@ export const financeParams = {
     unit: z.string().trim().min(1).max(20).nullable().optional(),
     period: z.enum(WORKLOAD_PERIODS).nullable().optional(),
   }),
+  /** BAO-24 : valeur acquise du projet à la date d'état (par défaut, la date du jour lue par le serveur). Lecture seule. */
+  'finance.earnedValue': z.strictObject({ projectId: idSchema, asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').optional() }),
   /**
    * BAO-8, étape 2 (UC-18 ; UC-17 en lecture) : exporte le budget du projet en PDF (A4 paysage) ou en classeur `.xlsx` à
    * l'emplacement choisi (aide R-41 : jamais dans l'espace ; remplacement seulement avec `overwrite` ; extension imposée).
@@ -632,6 +634,7 @@ export interface FinanceResults {
   'finance.workload': WorkloadSummary;
   'finance.capacities': ResourceCapacity[];
   'finance.setCapacity': ResourceCapacity[];
+  'finance.earnedValue': EarnedValueSummary;
   /** BAO-8 : fichier écrit (même forme que les exports d'écran de BAO-16). */
   'finance.exportBudget': ScreenExportResult;
 }

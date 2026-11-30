@@ -109,7 +109,7 @@ const SNAPSHOT: Readonly<Partial<Record<GridPlaceKey, readonly string[]>>> = {
   'phases:edit': ['phases.assignRole', 'phases.plan'],
   'phases:validate': ['baselines.apply', 'baselines.capture', 'phases.decide', 'projects.close', 'projects.reopen'],
   'risques:view': ['risks.config', 'risks.register'],
-  'budget:view': ['finance.budget', 'finance.config', 'finance.exportBudget', 'procurement.config', 'procurement.summary'],
+  'budget:view': ['finance.budget', 'finance.config', 'finance.earnedValue', 'finance.exportBudget', 'procurement.config', 'procurement.summary'],
   'temps:view': ['finance.capacities', 'finance.workload', 'planning.workdays', 'resources.project'],
   'temps:edit': ['finance.setCapacity', 'resources.assign', 'timesheets.erasePerson', 'timesheets.setFor'],
   'temps:validate': ['timesheets.approve', 'timesheets.refuse', 'timesheets.setReviewSettings', 'timesheets.unapprove'],
