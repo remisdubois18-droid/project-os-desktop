@@ -3,16 +3,17 @@
  * par la valeur acquise (BAO-24 étape 2a) : par élément et par jour, temps passés × taux appliqué, par le calcul de `valueActuals`
  * (une seule règle, CH-12). Jamais exposée par une méthode d'API ni par un écran ; aucun contrôle de droit (son consommateur le fera).
  *
- * Taux : aucune clé de service de BAO-5 ne rend aujourd'hui les taux enregistrés à un autre module (demande S1-D1 de la fiche). La
- * source les lit par la clé **proposée** `resources.rates` ; ces essais l'inscrivent avec les taux que BAO-5 rend lui-même
- * (`resources.project`, personnes déjà résolues), jamais des taux écrits à côté. Sans ce lecteur : `null`.
+ * Taux : la source les lit par le lecteur interne de BAO-5 (`RESOURCE_RATES_SERVICE`, S1-D1), inscrit par le module `resources` ; ces
+ * essais jouent le vrai lecteur, aucun faux (un seul l'enveloppe, pour montrer qu'une personne hors liste n'a jamais de taux). Sans le
+ * module `resources` : `null`.
  * Dates écrites en dur (lundi 16 et mardi 17 novembre 2026).
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import type { StoredRate } from '../../src/core/resources';
+import { ResourcesService } from '../../src/backend/modules/resources/service';
+import { RESOURCE_RATES_SERVICE, type ResourceRatesSource } from '../../src/core/resources';
 import { NO_VALUED_SOURCE, TIMESHEETS_VALUED_SERVICE, valueActuals, type TimesheetsValuedSource, type TimeEntry } from '../../src/core/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -20,8 +21,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 const MON = '2026-11-16';
 const TUE = '2026-11-17';
 const WED = '2026-11-18';
-/** Clé proposée du lecteur des taux de BAO-5 (demande S1-D1) ; à remplacer par la constante de `src/core/resources` quand elle existera. */
-const RATES_KEY = 'resources.rates';
 
 let env: TestEnv | undefined;
 afterEach(() => {
@@ -29,13 +28,10 @@ afterEach(() => {
   env = undefined;
 });
 
-async function solo(opts: { rates?: boolean; app?: (e: TestEnv) => BackendApp } = {}) {
+async function solo(opts: { app?: (e: TestEnv) => BackendApp } = {}) {
   env = testEnv();
   const app = opts.app ? opts.app(env) : env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
-  // Lecteur des taux : inscrit avant toute lecture de la source, rempli plus tard par la lecture de BAO-5.
-  let rates: StoredRate[] = [];
-  if (opts.rates !== false) app.requireSession().service(RATES_KEY, () => ({ stored: (): readonly StoredRate[] => rates }));
   await app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
   const alpha = (await app.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
   const people = new Map<string, string>();
@@ -43,16 +39,12 @@ async function solo(opts: { rates?: boolean; app?: (e: TestEnv) => BackendApp } 
   const person = (name: string) => people.get(name)!;
   const action = async (title: string) => (await app.call('items.create', { projectId: alpha, typeKey: 'action', title, fields: { charge: 10 } })).id;
   const setFor = (name: string, itemId: string, day: string, quantity: number) => app.call('timesheets.setFor', { projectId: alpha, personId: person(name), entries: [{ itemId, day, quantity }] });
-  /** Taux tels que BAO-5 les rend (personnes d'aujourd'hui) : ceux que son lecteur donnerait. */
+  /** Taux tels que BAO-5 les rend par l'API (personnes d'aujourd'hui), pour le calcul de référence. */
   const readRates = async () => {
     const r = (await app.call('resources.project', { projectId: alpha })).rates ?? [];
-    rates = r.flatMap((p) => p.entries.map((e) => ({ personId: p.personId, amount: e.amount, currency: e.currency, unit: e.unit })));
-    return rates;
+    return r.flatMap((p) => p.entries.map((e) => ({ personId: p.personId, amount: e.amount, currency: e.currency, unit: e.unit })));
   };
-  const setRate = async (name: string, amount: number) => {
-    await app.call('resources.setRate', { personId: person(name), amount, currency: '€', unit: 'j' });
-    await readRates();
-  };
+  const setRate = (name: string, amount: number) => app.call('resources.setRate', { personId: person(name), amount, currency: '€', unit: 'j' });
   const source = () => app.requireSession().service<TimesheetsValuedSource>(TIMESHEETS_VALUED_SERVICE, () => NO_VALUED_SOURCE);
   const byItem = (v: ReturnType<TimesheetsValuedSource['forProject']>) => (v ? [...v.byItem].map(([id, days]) => [id, days.map((d) => [d.date, d.amount])]) : null);
   const entries = (): TimeEntry[] =>
@@ -155,7 +147,6 @@ describe('BAO-4 S1 : réalisé valorisé par élément et par jour', () => {
     expect(w.byItem(before)).toEqual([[a, [[TUE, 300]]]]);
     expect(before.unratedQuantity).toBe(2);
     await w.app.call('people.merge', { keep: 'Paul', absorb: 'Claire', confirmed: true });
-    await w.readRates();
     const after = w.source().forProject(w.alpha, { until: WED })!;
     expect(w.byItem(after)).toEqual([[a, [[MON, 600], [TUE, 300]]]]);
     expect(after.unratedQuantity).toBe(0);
@@ -197,10 +188,98 @@ describe('BAO-4 S1 : sans source', () => {
     expect(w.source().forProject('inconnu', { until: WED })).toBeNull();
   }, 120_000);
 
-  it('aucun lecteur des taux inscrit (BAO-5 ne l’inscrit pas encore, demande S1-D1) : `null`, jamais des montants à 0', async () => {
-    const bare = await solo({ rates: false });
+  it('application sans module `resources` (aucun lecteur des taux) : `null`, jamais des montants à 0', async () => {
+    const bare = await solo({ app: (e) => e.makeApp({ modules: BACKEND_MODULES.filter((m) => m.id !== 'resources') }) });
     const a = await bare.action('Migration');
     await bare.setFor('Claire', a, MON, 1);
     expect(bare.source().forProject(bare.alpha, { until: WED })).toBeNull();
+  }, 120_000);
+});
+
+describe('BAO-4 S1 avec le lecteur des taux de BAO-5 (S1-D1)', () => {
+  const close = async (app: BackendApp, id: string) => {
+    const p = (await app.call('projects.get', { id })).project;
+    return app.call('projects.close', { id, rev: p.rev, kind: 'approved', comment: 'Clôture de l’essai.' });
+  };
+
+  it('vrai lecteur, aucun faux : Paul à 500 € par j, 2 j sur un élément → 1 000 €', async () => {
+    const w = await solo();
+    const a = await w.action('Migration');
+    await w.setRate('Paul', 500);
+    await w.setFor('Paul', a, MON, 2);
+    const v = w.source().forProject(w.alpha, { until: WED })!;
+    expect(w.byItem(v)).toEqual([[a, [[MON, 1000]]]]);
+    expect(v.unratedQuantity).toBe(0);
+  }, 120_000);
+
+  it('personne retirée de la liste : son temps est sans taux ; même si un lecteur rendait un taux pour elle', async () => {
+    // Lecteur réel, enveloppé : il ajoute un taux sous l'identifiant de Hugo (retiré), ce que BAO-5 ne rend jamais.
+    let extra: string | null = null;
+    const wrapped = BACKEND_MODULES.map((m) =>
+      m.id !== 'resources'
+        ? m
+        : {
+            ...m,
+            onSessionOpen(session: Parameters<NonNullable<typeof m.onSessionOpen>>[0]) {
+              session.service<ResourceRatesSource>(RESOURCE_RATES_SERVICE, (s) => ({
+                stored: () => {
+                  const view = s.service('resources', (x) => new ResourcesService(x)).storedRates();
+                  return view && extra ? { ...view, rates: [...view.rates, { personId: extra, amount: 300, currency: '€', unit: 'j' }] } : view;
+                },
+              }));
+              m.onSessionOpen?.(session);
+            },
+          },
+    );
+    for (const app of [undefined, (e: TestEnv) => e.makeApp({ modules: wrapped })]) {
+      if (env) env.cleanup();
+      extra = null;
+      const w = await solo(app ? { app } : {});
+      const a = await w.action('Migration');
+      await w.setRate('Hugo', 300);
+      await w.setRate('Paul', 500);
+      await w.setFor('Hugo', a, MON, 1);
+      await w.setFor('Paul', a, TUE, 2);
+      await w.app.call('people.remove', { id: w.person('Hugo') });
+      extra = app ? w.person('Hugo') : null;
+      const v = w.source().forProject(w.alpha, { until: WED })!;
+      expect(w.byItem(v)).toEqual([[a, [[TUE, 1000]]]]);
+      expect(v.unratedQuantity).toBe(1);
+    }
+  }, 120_000);
+
+  it('projet à la corbeille : `null`', async () => {
+    const w = await solo();
+    const a = await w.action('Migration');
+    await w.setRate('Paul', 500);
+    await w.setFor('Paul', a, MON, 2);
+    const p = (await w.app.call('projects.get', { id: w.alpha })).project;
+    await w.app.call('projects.delete', { id: w.alpha, rev: p.rev });
+    expect(w.source().forProject(w.alpha, { until: WED })).toBeNull();
+  }, 120_000);
+
+  it('projet clôturé avant la fusion, temps de Claire absorbée par Paul : sans taux, avant et après une écriture de BAO-5 ; les temps de Paul à son taux', async () => {
+    const w = await solo();
+    const a = await w.action('Migration');
+    // Claire est connue de BAO-5 (une affectation, donc une empreinte) mais n'a pas de taux : Paul n'a qu'un taux après la fusion.
+    await w.app.call('resources.assign', { projectId: w.alpha, itemId: a, parts: [{ personId: w.person('Claire'), percent: 50 }] });
+    await w.setRate('Paul', 500);
+    await w.setFor('Claire', a, MON, 1);
+    await w.setFor('Paul', a, TUE, 2);
+    await close(w.app, w.alpha);
+    await w.app.call('people.merge', { keep: 'Paul', absorb: 'Claire', confirmed: true });
+    // Le temps de Claire reste sous son identifiant (projet clôturé, D4 point 3).
+    const held = () => w.entries().map((e) => [e.personId, e.day]).sort();
+    expect(held()).toEqual([[w.person('Claire'), MON], [w.person('Paul'), TUE]].sort());
+    const check = () => {
+      const v = w.source().forProject(w.alpha, { until: WED })!;
+      expect(w.byItem(v)).toEqual([[a, [[TUE, 1000]]]]);
+      expect(v.unratedQuantity).toBe(1);
+    };
+    check();
+    // Écriture de BAO-5 qui suit la fusion : taux d'Hugo.
+    await w.setRate('Hugo', 300);
+    check();
+    expect(held()).toEqual([[w.person('Claire'), MON], [w.person('Paul'), TUE]].sort());
   }, 120_000);
 });

@@ -24,11 +24,12 @@ import type { FinanceConfigState } from '../../../core/contracts/api/finance';
 import type { AssignmentPart, PersonAssignment, PersonLoad, PersonProject, PersonRate, ProjectResources, ResourceCard, ResourceItem } from '../../../core/contracts/api/resources';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { newId } from '../../../core/domain/ids';
+import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../../../core/finance';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
-import { NO_ASSIGNMENTS, personIdResolver, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
+import { NO_ASSIGNMENTS, personIdResolver, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
 import { budgetCurrencyOf, computeResourceCost, rateContextOf, type CostParts } from '../../../core/resources/cost';
 import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -115,6 +116,11 @@ export class ResourcesService {
     return out;
   }
 
+  /** Taux par personne d'aujourd'hui, à plat (forme des aides pures). */
+  private static storedOf(rates: ReadonlyMap<string, readonly RateRow[]>): StoredRate[] {
+    return [...rates].flatMap(([personId, rows]) => rows.map((r) => ({ personId, amount: r.amount, currency: r.currency, unit: r.unit })));
+  }
+
   private static toPersonRate(personId: string, rows: readonly RateRow[]): PersonRate {
     return {
       personId,
@@ -123,7 +129,21 @@ export class ResourcesService {
     };
   }
 
-  /** Parts enregistrées des éléments d'un projet, personnes résolues : identifiant d'élément → parts. */
+  /**
+   * Le projet se modifie-t-il encore ? Non s'il est clôturé, archivé, à la corbeille ou introuvable (`projectWriteRefusal`, la règle
+   * d'`assertWritable` ; comme le port de la fusion des temps, D4 point 3). Lecture seule, sans erreur. Ne sert qu'à `reconcile`.
+   */
+  private modifiable(projectId: string): boolean {
+    const row = this.s.db.get<{ status: Project['status']; deleted_at: string | null }>('SELECT status, deleted_at FROM projects WHERE id = ?', projectId);
+    return !!row && projectWriteRefusal({ status: row.status, deletedAt: row.deleted_at }) === null;
+  }
+
+  /**
+   * Parts enregistrées des éléments d'un projet, personnes résolues : identifiant d'élément → parts. Dans tous les projets, une part
+   * restée sous l'identifiant d'une personne absorbée se lit sous la personne gardée (empreinte gardée par `syncKnown` tant que la
+   * part existe) ; dans un projet qui ne se modifie plus, elle reste enregistrée sous l'identifiant absorbé (`reconcile` ne l'y
+   * réécrit pas).
+   */
   private partsOf(projectId: string, resolve: (id: string) => string | null): Map<string, { personId: string | null; percent: number }[]> {
     const byItem = new Map<string, StoredPart[]>();
     for (const r of this.s.db.all<AssignmentRow>('SELECT project_id, item_id, person_id, percent FROM resources_assignments WHERE project_id = ? ORDER BY item_id, percent DESC, person_id', projectId)) {
@@ -159,6 +179,24 @@ export class ResourcesService {
     return this.may('resources.project', { projectId }) ? this.workloadAssignments(projectId) : NO_ASSIGNMENTS;
   }
 
+  /**
+   * Lecteur interne des taux enregistrés (clé `RESOURCE_RATES_SERVICE`, D-274, S1-D1), pour le réalisé valorisé (BAO-4, source S1).
+   * Taux : la résolution de ce module (`resolver`), **pour les taux seulement** (absorbée → gardée ; retirée : absente), par la même lecture
+   * que l'API (`rateRows`, `ratesByPerson`). Personnes des temps : `resolvePerson` rend une personne de la liste d'aujourd'hui, sinon
+   * `null` — jamais l'empreinte (règle D4 : les temps d'une personne absorbée suivent par le port de la fusion, ou restent sans taux).
+   * **Aucun contrôle de droit** ici, aucun refus inscrit, aucun événement, rien d'écrit : seul le consommateur filtre. Erreur : `null`.
+   */
+  storedRates(): StoredRatesView | null {
+    try {
+      const dir = this.directory();
+      const rates = ResourcesService.storedOf(this.ratesByPerson(this.resolver(dir)));
+      const listed = new Set(dir.people.map((p) => p.id));
+      return { rates, resolvePerson: (personId) => (listed.has(personId) ? personId : null) };
+    } catch {
+      return null;
+    }
+  }
+
   /* ------------------------------------------------------------------------------------------ Lectures de l'API */
 
   private static resourceItem(def: MethodDefinition, state: FinanceConfigState, it: Item, parts: readonly { personId: string | null; percent: number }[], names: ReadonlyMap<string, string>): ResourceItem {
@@ -180,8 +218,7 @@ export class ResourcesService {
 
   /** Coût d'un projet sur des éléments donnés : aide pure ; **à ne rendre qu'avec le droit du taux**. */
   private costOf(def: MethodDefinition, state: FinanceConfigState, items: readonly Item[], dir: PeopleDirectory, parts: CostParts, rates: ReadonlyMap<string, readonly RateRow[]>) {
-    const stored: StoredRate[] = [...rates].flatMap(([personId, rows]) => rows.map((r) => ({ personId, amount: r.amount, currency: r.currency, unit: r.unit })));
-    return computeResourceCost(def, state, items, { people: dir, parts, rates: stored });
+    return computeResourceCost(def, state, items, { people: dir, parts, rates: ResourcesService.storedOf(rates) });
   }
 
   project(projectId: string): ProjectResources {
@@ -272,7 +309,10 @@ export class ResourcesService {
 
   /**
    * Fait suivre une fusion et un retrait de la liste des personnes (dans la transaction d'une écriture du module) :
-   *   - affectation d'une personne absorbée : elle passe à la personne gardée (parts réunies sur un même élément) ;
+   *   - affectation d'une personne absorbée : elle passe à la personne gardée (parts réunies sur un même élément), **sauf** dans un
+   *     projet qui ne se modifie plus (clôturé, archivé, à la corbeille : même garde que les écritures du module) — elle y reste
+   *     enregistrée sous l'identifiant absorbé et se lit sous la personne gardée (empreinte gardée par `syncKnown`) ; à la
+   *     réouverture, la prochaine écriture du module la réécrit (les temps, eux, restent sans nom : D4 point 3) ;
    *   - taux d'une personne absorbée : il passe à la personne gardée si elle n'en a pas ; sinon les deux lignes restent
    *     (aucun n'est appliqué tant qu'un seul n'est pas choisi — jamais d'addition ni de choix silencieux) ;
    *   - taux d'une personne retirée de la liste : **gardé tel quel** (ni rendu ni appliqué ; jamais effacé ici — question 5) ;
@@ -282,8 +322,11 @@ export class ResourcesService {
     const db = this.s.db;
     const resolve = this.resolver(dir);
     const listed = new Set(dir.people.map((p) => p.id));
+    const modifiable = new Map<string, boolean>();
     for (const row of db.all<AssignmentRow>('SELECT project_id, item_id, person_id, percent FROM resources_assignments')) {
       if (listed.has(row.person_id)) continue;
+      if (!modifiable.has(row.project_id)) modifiable.set(row.project_id, this.modifiable(row.project_id));
+      if (!modifiable.get(row.project_id)) continue;
       const kept = resolve(row.person_id);
       if (kept === null) continue;
       const own = db.get<{ percent: number }>('SELECT percent FROM resources_assignments WHERE item_id = ? AND person_id = ?', row.item_id, kept);
