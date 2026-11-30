@@ -1136,6 +1136,57 @@ les listes de points (mesure de la mémoire). Chacune tuée. Rejouer `tableau-bl
   `schemas-*` (unité, intégration, unit-web, e2e). **Mutations** : renvoi vers l'ancien éditeur remis ; couleur par défaut recopiée au lieu
   de la fonction exportée ; collage d'image accepté. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
 
+**Corrections de la relecture du moment A (niveau 2, Sonnet 5.5, « prête avec corrections ») — elles priment sur le texte ci-dessus ; les décisions de la coordination qui suivent priment sur elles** *(Orchestrateur, moment A, D-274.)*
+
+**1. Essais existants qui deviennent rouges sans être listés (bloquant).**
+- `tests/unit-web/tableau-blanc-3-lecture-seule.test.ts` rougit. Il attend `data-testid="diagram-whiteboard-readonly"` et le plan en lecture seule (l. 131-165), donc rouge dès que la garde devient un renvoi. Il n'est pas dans « Fichiers » (seuls `tableau-blanc-5-*` le sont).
+- `tests/e2e/schemas-t2-carte.spec.ts` rougit sur le produit construit, l. 327-336. Il exige que les morceaux portant React Flow soient exactement `['DiagramCanvas','layout']` et qu'il y ait une seule feuille `DiagramCanvas*.css`. Un `WhiteboardEditor` qui charge `whiteboard-canvas.tsx` fait apparaître un troisième morceau ou une autre feuille.
+- Les essais de SCHEMAS qui figent `DiagramEditor` ou `NewDiagramDialog` ne rougissent pas. Aucun essai unit ni unit-web ne les importe en dehors de TB-3. `schemas-t2-garde-paquets` reste vert, à trois conditions : l'éditeur n'importe la brique que depuis `components/diagram/`, les sources n'ont ni `fetch` ni URL ni couleur en dur, et la liste fermée `EXPECTED_CALLS` n'est pas élargie (le point 6 de la consigne tient donc). Les e2e `schemas-t2-carte`, `schemas-t3-procedure` et `schemas-t2-carte-reliee` cherchent les radios par nom et n'en comptent aucune. Le radio « Tableau blanc » ajouté ne les gêne pas s'il est placé après « Procédure ». `schemas-t2-carte` l. 77 attend « Carte d'idées » cochée par défaut.
+  - Texte à ajouter dans « Fichiers » : « passages (CH-276) élargis : `tests/unit-web/tableau-blanc-3-lecture-seule.test.ts` (les deux essais sur la garde remplacés par le renvoi, l'essai « une carte d'idées garde son éditeur » inchangé) ; `tests/e2e/schemas-t2-carte.spec.ts` l. 327-336 (liste des morceaux et feuille attendues, mise à jour avec le morceau du tableau blanc, sans rien relâcher de la vérification « aucun code évalué, aucune requête ») ». Cela suppose d'élargir CH-276 à ces deux fichiers, ou une ligne CH-141 (tests `tableau-blanc-*` et `schemas-*`).
+  - Ajouter à « Essais » : « rejouer `schemas-t2-carte.spec.ts` en entier après le changement ».
+
+**2. `kinds.ts` oublié (bloquant).**
+- `NewDiagramDialog.tsx` ne peut pas proposer « Tableau blanc » sans toucher `src/renderer/features/diagrams/kinds.ts`. `DiagramKindChoice.kind` et `DIAGRAM_KIND_LABELS` sont typés `DiagramKind`, qui n'inclut pas `whiteboard`. Le dialogue appelle `emptyDiagram(kind: DiagramKind, …)` (l. 36) et doit appeler `emptyWhiteboard()` pour la nouvelle sorte.
+- La fiche prévoit déjà ce passage (l. 438-439 : « TB-5 : l. 12-15, une entrée »), mais ni « Fichiers » ni CH-276 ne le nomment.
+  - Remplacer `NewDiagramDialog.tsx` (la sorte « Tableau blanc »)` par `NewDiagramDialog.tsx` (la sorte « Tableau blanc » : contenu vide par `emptyWhiteboard`) et `kinds.ts` (une entrée dans `DIAGRAM_KIND_CHOICES`, type de `kind` élargi à `AnyDiagramKind`, clé `whiteboard` dans `DIAGRAM_KIND_LABELS`)`, et ajouter `kinds.ts` à CH-276 (colonne des fichiers).
+
+**3. `NOTE_PADDING` et `whiteboard.css` (point 3, flou).**
+- Une feuille CSS ne peut pas « employer » une constante TypeScript. `whiteboard.css` l. 71 écrit aujourd'hui `padding: 8px 10px` en dur, soit une copie, ce que CH-12 interdit.
+  - Remplacer `whiteboard-flow.ts et whiteboard.css les emploient` par `whiteboard-flow.ts les emploie (le remplissage d'une note passe au nœud en style en ligne, tiré de NOTE_PADDING ; whiteboard.css n'écrit plus de valeur de remplissage ni de couleur par défaut propre à la note)`.
+  - Ajouter un essai : le remplissage et la couleur de l'écran viennent des exports du noyau, avec la mutation « valeur recopiée » déjà prévue.
+
+**4. Guide : « ajouts seuls » contredit le contenu.**
+- `docs/guide/04-projets-vues.md` l. 1358-1361 liste deux sortes de schémas, et l. 1371-1372 dit « Carte d'idées ou Procédure ».
+  - Remplacer `(ajouts seuls)` par `(sous-section nouvelle ; plus les deux phrases l. 1358-1361 et l. 1371-1372, qui nomment les sortes, et la liste « Limites à connaître » l. 1463)`.
+
+**5. Jetons (point 6 contre le texte « tel quel »).**
+- Le texte de TB-5 demande `tableau-blanc-5-jetons.test.ts`, mais le point 6 interdit tout nouveau jeton et `styles.css` n'est pas dans « Fichiers ». L'essai garde son sens, car `schemas-t2-garde-paquets` compte exactement 18 jetons `--diagram-` définis deux fois.
+  - Ajouter au point 6 : « l'essai `tableau-blanc-5-jetons` ne vérifie alors que ceci : chaque `var(--…)` des feuilles du tableau blanc est défini dans `styles.css` ; aucun jeton `--whiteboard-` créé ».
+
+**6. Précisions de TB-D17, TB-D18, TB-D15, du renvoi et du chargement.**
+- TB-D17 : l'`export` seul ne fait pas « prendre en compte les éléments et les tracés ». Cette règle vient de `newWhiteboardId(model)`, une aide de `whiteboard-ops.ts` décrite par TB-D17.
+  - Remplacer `l'identifiant libre … prend en compte les identifiants des éléments **et** des tracés.` par `… ; `whiteboard-ops.ts` ajoute `newWhiteboardId(model)` (freeId sur l'union des identifiants des éléments et des tracés) et son commentaire d'en-tête (l. 13) est corrigé.`
+- TB-D18 demandait trois exports, dont `ATTRIBUTION_LABEL`. La consigne n'en accorde que deux (ARIA_FR et useColorMode) et dit que l'attribution « reste le sien ». C'est cohérent, mais à écrire comme tel dans le journal (« TB-D18 : accordée pour deux noms sur trois »).
+- TB-D15 (exports à l'écran) renvoie « au moment A de TB-5 ». La consigne dit « réemploi d'`ExportActions` » sans trancher `.vsdx`.
+  - Ajouter au point 4 : « exports : `ExportActions` avec `formats` sans `.vsdx` (TB-D15, `.vsdx` non proposé, comme l'attend la fiche l. 587-588) ».
+- Renvoi dans `DiagramEditor` : préciser s'il passe la lecture déjà faite ou s'il relit. Je propose « passe `documentId` et la lecture déjà obtenue à `WhiteboardEditor`, sans seconde lecture ». Charger `WhiteboardEditor` ou `whiteboard-canvas` en `lazy`, comme `DiagramCanvas` (`DiagramEditor.tsx` l. 29).
+- `ExportActions.tsx` importe `exportFileName` depuis `DiagramEditor.tsx`. Si `DiagramEditor` importe `WhiteboardEditor`, qui importe `ExportActions`, on obtient un cycle. Demander que `WhiteboardEditor` n'importe pas `ExportActions` d'une manière qui ferme le cycle, ou que `exportFileName` soit déplacé dans un fichier permis. Si le cycle est accepté, l'écrire au journal.
+
+**7. E2E faisable ?**
+- Oui. `ongletProjet` et le modèle de `schemas-t2-carte.spec.ts` (création, `api()`, `seen.requests` / `violations` / `errors`, Alt + N, Ctrl + S) suffisent. Le tracé à la souris passe par `page.mouse` sur le calque `whiteboard-ink`. Pour le collage refusé, reprendre `onPasteCapture` (`DiagramEditor.tsx` l. 327 et 403).
+- Proposé : écrire `ongletProjet(page, 'Schémas', { exact: true })`, comme les autres e2e.
+- Ajouter qu'après la création le test lit `documents.readDiagram` avec `kind === 'whiteboard'` et `schemaVersion === 2`, et qu'il vérifie le contenu rouvert par le plan.
+
+**Décisions de la coordination** *(Orchestrateur, moment A, D-274.)*
+- CH-276 élargi : `src/renderer/features/diagrams/kinds.ts` (une entrée, type élargi, clé `whiteboard`),
+  `tests/unit-web/tableau-blanc-3-lecture-seule.test.ts` (essais de la garde remplacés par le renvoi),
+  `tests/e2e/schemas-t2-carte.spec.ts` l. 327-336 (liste des morceaux et feuille attendues, sans rien relâcher d'autre) ; guide 04 selon la
+  correction 4.
+- Renvoi : `DiagramEditor` passe `documentId` et la lecture déjà faite à `WhiteboardEditor`, chargé en `lazy` ; pas de cycle d'import :
+  si `exportFileName` doit bouger, demande au coordinateur.
+- Exports : `ExportActions` sans `.vsdx` (TB-D15). TB-D18 accordée pour deux noms sur trois (l'attribution du tableau blanc reste la
+  sienne). Mutations de plus : « note ouverte sans renvoi », « remplissage recopié ».
+
 ## Journal
 
 ### 2026-11-26 — session TB-1 et TB-2 (D-272) : mise en route
