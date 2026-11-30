@@ -470,6 +470,72 @@ describe('BAO-24 — relance D-264 : réalisé daté d’un élément écarté c
   });
 });
 
+describe('BAO-24 étape 2a, relance 1 — plafond de l’avancement (D-274, réponse 18)', () => {
+  /** « Recette » : prévue 4 j (2 000 €), 5 j passés (2 500 € de réalisé valorisé), non terminée, reste seulement calculé (0). */
+  const RECETTE: EarnedValueTaskInput = {
+    cost: 2000,
+    shares: { '2026-03': 1000, '2026-04': 1000 },
+    done: false,
+    spent: 5,
+    remaining: 0,
+    planned: 4,
+    remainingSource: 'computed',
+    actuals: [{ date: '2026-03-20', amount: 2500 }],
+  };
+  const run = (over: Partial<EarnedValueTaskInput>) =>
+    computeEarnedValue({ asOf: '2026-04-30', periodKind: 'month', calendar: null, tasks: [{ ...RECETTE, ...over }], lines: [] });
+
+  it('exemple du propriétaire : 5 j passés sur 4 prévus, non terminée, reste calculé → 4 ÷ 5 = 80 % : VA 1 600, SPI 0,80, CPI 0,64', () => {
+    const r = run({});
+    expect(r.plannedValue).toBe(2000);
+    expect(r.earnedValue).toBe(1600);
+    expect(r.actualCost).toBe(2500);
+    expect(r.spi).toBe(0.8);
+    expect(r.cpi).toBe(0.64);
+  });
+
+  it('reste réestimé à la main, même à 0 : respecté tel quel → 100 %', () => {
+    expect(run({ remainingSource: 'reestimated' }).earnedValue).toBe(2000);
+    // Réestimé à 5 : 5 ÷ (5 + 5) = 50 %, jamais ramené à 80 %.
+    expect(run({ remainingSource: 'reestimated', remaining: 5 }).earnedValue).toBe(1000);
+  });
+
+  it('tâche terminée : 100 %, quelle que soit la source du reste', () => {
+    expect(run({ done: true, remainingSource: 'done' }).earnedValue).toBe(2000);
+    expect(run({ done: true }).earnedValue).toBe(2000);
+  });
+
+  it('temps passé sous le prévu : avancement d’aujourd’hui, inchangé (1 ÷ (1 + 3) = 25 %)', () => {
+    expect(run({ spent: 1, remaining: 3 }).earnedValue).toBe(500);
+  });
+
+  it('à égalité (4 j passés sur 4 prévus) : pas de plafond, l’avancement reste celui d’aujourd’hui', () => {
+    expect(run({ spent: 4, remaining: 0 }).earnedValue).toBe(2000);
+    // Preuve que l'égalité ne plafonne pas : avec un reste de 1, l'avancement d'aujourd'hui (4 ÷ 5 = 80 %) est gardé, pas 4 ÷ 4.
+    expect(run({ spent: 4, remaining: 1 }).earnedValue).toBe(1600);
+  });
+
+  it('prévu absent, nul, ou source du reste absente ou « none » : pas de plafond', () => {
+    expect(run({ planned: undefined }).earnedValue).toBe(2000);
+    expect(run({ planned: null }).earnedValue).toBe(2000);
+    expect(run({ planned: 0 }).earnedValue).toBe(2000);
+    expect(run({ remainingSource: undefined }).earnedValue).toBe(2000);
+    expect(run({ remainingSource: null }).earnedValue).toBe(2000);
+    expect(run({ remainingSource: 'none' }).earnedValue).toBe(2000);
+  });
+
+  it('le cas chiffré de la fiche ne change pas avec les deux champs (aucune tâche au plafond)', () => {
+    const r = computeEarnedValue(caseOf('2026-03-31', { tasks: [{ ...T1, planned: 6, remainingSource: 'done' }, { ...T2, planned: 4, remainingSource: 'computed' }] }));
+    expect([r.plannedValue, r.earnedValue, r.actualCost, r.cpi, r.spi, r.estimateAtCompletion]).toEqual([5000, 3500, 4300, 0.81, 0.7, 7371.43]);
+  });
+
+  it('l’explication de la valeur acquise dit le plafond', () => {
+    const text = run({}).explanations.find((e) => e.key === 'earnedValue')!.text;
+    expect(text).toContain('si la tâche n’est pas terminée et que son reste est seulement calculé, au plus prévu ÷ passé');
+    expect(text).toContain('terminée : 100 %');
+  });
+});
+
 describe('BAO-24 — explications écrites', () => {
   it('une explication par chiffre, avec la règle et les montants en français', () => {
     const r = computeEarnedValue(caseOf('2026-03-31'));
