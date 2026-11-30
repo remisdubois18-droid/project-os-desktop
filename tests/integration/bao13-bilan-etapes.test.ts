@@ -5,7 +5,8 @@
  * Méthode fournie avec étapes : cycle hybride 1.0.0 (`pret.hybride`, type Document `document`, budget configuré). L'étape
  * « Cadrage » est passée par une décision (dérogation) ; la fin prévue de « Conception générale » est planifiée.
  * Valeurs attendues écrites à la main ; nombres comparés à `computeCockpit` ; totaux comparés à `finance.budget` lu par le
- * même compte.
+ * même compte. Relance 1 : totaux décidés par les droits seuls (jamais par les lignes présentes) ; phrase dite au seul
+ * compte qui génère, jamais rangée.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -241,11 +242,26 @@ describe('BAO-13 étape 2 — règle des fuites (D-267) : lecture des étapes et
   }, 120_000);
 });
 
-describe('BAO-13 étape 2 — totaux du budget seulement pour un compte qui lit tout le budget (D-274, réponse 6)', () => {
+/** Phrase dite au seul compte qui génère (D4) : elle dit le droit du compte, jamais l'existence d'une ligne. */
+const PHRASE = 'Totaux du budget non repris : votre compte ne lit pas tout le budget du projet.';
+
+describe('BAO-13 étape 2 — totaux du budget décidés par les droits seuls (D-274, réponse 6 ; D-267, relance 1 : B1 et D4)', () => {
   const budgetOnly = { derived: ['totaux_du_budget'], etapes: false };
   const allTypes = hybride_1_0_0.objectTypes.map((t) => readType(t.key));
+  const exceptLines = allTypes.filter((p) => (p.scope as { typeKey: string }).typeKey !== 'ligne_budgetaire');
+  /** La phrase n'est rangée nulle part : ni version, ni document relu, ni fichier, ni lecture par un autre compte. */
+  const expectNotStored = async (w: World, g: { document: { item: { id: string }; versions: { report: unknown }[] }; version: { report: unknown; absolutePath: string } }) => {
+    expect(JSON.stringify(g.version.report)).not.toContain('Totaux du budget non repris');
+    expect(JSON.stringify(g.document.versions.map((v) => v.report))).not.toContain('Totaux du budget non repris');
+    expect(JSON.stringify(g.document)).not.toMatch(/non repris|ne lit pas/);
+    expect(readPart(g.version.absolutePath)).not.toMatch(/non repris|ne lit pas|budget du projet/);
+    const other = await as(w, `Lecteur ${Math.random().toString(36).slice(2, 8)}`, [readAll], () => w.app.call('documents.get', { documentId: g.document.item.id }));
+    expect(JSON.stringify(other)).not.toMatch(/non repris|ne lit pas/);
+    const db = w.app.requireSession().db;
+    expect(db.get<{ n: number }>("SELECT COUNT(*) AS n FROM document_versions WHERE report LIKE '%non repris%'")!.n).toBe(0);
+  };
 
-  it('compte qui lit tout le budget : les trois totaux, égaux à finance.budget lu par ce compte', async () => {
+  it('compte qui lit tout le budget : les trois totaux, égaux à finance.budget lu par ce compte ; aucune phrase', async () => {
     const w = await world();
     await team(w);
     const templateId = await bilan(w.app, budgetOnly);
@@ -254,9 +270,19 @@ describe('BAO-13 étape 2 — totaux du budget seulement pour un compte qui lit 
       b: await w.app.call('finance.budget', { projectId: w.projectId }),
     }));
     expect(slotText(readPart(g.version.absolutePath), 'totaux_du_budget')).toBe(`Budget : prévu ${formatAmount(b.totals.planned)} €, commandé ${formatAmount(b.totals.committed)} €, payé ${formatAmount(b.totals.actual)} €`);
+    expect(g.report.notices ?? []).not.toContain(PHRASE);
   }, 120_000);
 
-  it('compte sans « Lire le budget » : aucune section du budget, aucun refus inscrit, rien sur le budget dans la réponse', async () => {
+  it('Tom (« Lire le budget » et lecture du type entier des lignes, sans lire tout l’espace) : les trois totaux, aucune phrase', async () => {
+    const w = await world();
+    await team(w);
+    const templateId = await bilan(w.app, budgetOnly);
+    const g = await as(w, 'Tom', [...BASE, group('finance'), readType('ligne_budgetaire')], () => w.app.call('documents.generate', { projectId: w.projectId, templateId, title: 'Bilan' }));
+    expect(slotText(readPart(g.version.absolutePath), 'totaux_du_budget')).toBe(nb('Budget : prévu 120 000 €, commandé 104 000 €, payé 98 500 €'));
+    expect(g.report.notices ?? []).not.toContain(PHRASE);
+  }, 120_000);
+
+  it('compte sans « Lire le budget » : aucune section du budget, aucun refus inscrit ; la phrase est dite à ce seul compte, jamais rangée', async () => {
     const w = await world();
     await team(w);
     const templateId = await bilan(w.app, budgetOnly);
@@ -266,44 +292,92 @@ describe('BAO-13 étape 2 — totaux du budget seulement pour un compte qui lit 
     expect(slotText(xml, 'totaux_du_budget')).toBe('');
     expect(xml).not.toMatch(/Budget :|120.000|98.500/);
     expect(g.report.missing.map((m) => m.slot)).not.toContain('totaux_du_budget');
-    expect(JSON.stringify(g)).not.toMatch(/budget du projet|ne lit pas|120.000/);
+    expect(JSON.stringify(g)).not.toMatch(/120.000|98.500/);
+    expect(g.report.notices).toEqual([PHRASE]);
+    await expectNotStored(w, g);
     expect(counts(w.app).denied).toBe(before.denied);
   }, 120_000);
 
-  it('lecteur partiel du budget (une ligne cachée) : aucune section du budget ; réponse identique quels que soient les montants de la ligne cachée', async () => {
-    const run = async (hiddenAmount: number) => {
+  it('lecteur par objet des lignes (Lea) : jamais les totaux ; réponse et document identiques avec la ligne cachée (quels que soient ses montants), sans elle, et sans aucune ligne de budget', async () => {
+    type State = { hiddenAmount: number } | 'hidden-deleted' | 'no-line';
+    const run = async (state: State) => {
       const w = await world();
-      const hidden = await w.app.call('items.get', { id: w.lines[1]! });
-      await w.app.call('items.update', { id: hidden.id, rev: hidden.rev, fields: { montant_prevu: hiddenAmount, montant_engage: hiddenAmount, montant_realise: hiddenAmount } });
+      if (typeof state === 'object') {
+        const hidden = await w.app.call('items.get', { id: w.lines[1]! });
+        await w.app.call('items.update', { id: hidden.id, rev: hidden.rev, fields: { montant_prevu: state.hiddenAmount, montant_engage: state.hiddenAmount, montant_realise: state.hiddenAmount } });
+      }
       await team(w);
       const templateId = await bilan(w.app, budgetOnly);
-      const perms = [...BASE, group('finance'), ...allTypes.filter((p) => (p.scope as { typeKey: string }).typeKey !== 'ligne_budgetaire'), readObject(w.lines[0]!), readObject(w.lines[2]!)];
+      // Mêmes droits dans les trois états : « Lire le budget », chaque type sauf les lignes, et deux lignes par objet.
+      const perms = [...BASE, group('finance'), ...exceptLines, readObject(w.lines[0]!), readObject(w.lines[2]!)];
+      const acc = await w.app.call('access.createAccount', { name: 'Lea' });
+      const role = await w.app.call('access.createRole', { name: 'Rôle Lea', permissions: perms });
+      await w.app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
+      // Suppressions faites par l'administrateur après l'attribution des droits (mêmes droits, états différents).
+      for (const id of state === 'hidden-deleted' ? [w.lines[1]!] : state === 'no-line' ? w.lines : []) {
+        const it = await w.app.call('items.get', { id });
+        await w.app.call('items.delete', { id: it.id, rev: it.rev });
+      }
       const before = counts(w.app);
-      const g = await as(w, 'Lea', perms, () => w.app.call('documents.generate', { projectId: w.projectId, templateId, title: 'Bilan' }));
+      await w.app.call('access.selectAccount', { accountId: acc.id });
+      const g = await w.app.call('documents.generate', { projectId: w.projectId, templateId, title: 'Bilan' });
+      await w.app.call('access.selectAccount', { accountId: w.adminId! });
       const xml = readPart(g.version.absolutePath);
       expect(counts(w.app).denied).toBe(before.denied);
-      return { text: slotText(xml, 'totaux_du_budget'), missing: g.report.missing, notices: g.report.notices ?? [], filled: g.report.filled };
+      await expectNotStored(w, g);
+      // Réponse : compte rendu sans les identifiants de l'espace d'essai (modèle), qui diffèrent d'un espace à l'autre.
+      const { templateId: _templateId, ...report } = g.report;
+      return { text: slotText(xml, 'totaux_du_budget'), xml, report, notices: g.report.notices ?? [], stored: g.version.report?.notices ?? [] };
     };
-    const small = await run(1);
-    const large = await run(777777);
+    const small = await run({ hiddenAmount: 1 });
     expect(small.text).toBe('');
-    expect(small.missing.map((m) => m.slot)).not.toContain('totaux_du_budget');
-    expect(small).toEqual(large);
-  }, 180_000);
+    expect(small.xml).not.toMatch(/Budget :|100.000|88.500/);
+    expect(small.report.missing.map((m) => m.slot)).not.toContain('totaux_du_budget');
+    expect(small.notices).toEqual([PHRASE]);
+    expect(small.stored).toEqual([]);
+    expect(await run({ hiddenAmount: 777777 })).toEqual(small);
+    // Ancien essai « témoin » retourné : la ligne cachée supprimée, Lea lit chaque ligne restante, et n'a toujours aucun total.
+    expect(await run('hidden-deleted')).toEqual(small);
+    // Aucune ligne de budget : la décision ne lit aucune ligne existante, donc rien ne change non plus.
+    expect(await run('no-line')).toEqual(small);
+  }, 300_000);
 
-  it('témoin : le même lecteur, une fois la ligne cachée supprimée, lit tout le budget et reçoit les totaux', async () => {
+  it('régénération par le même compte : la phrase est redite, toujours hors du compte rendu rangé', async () => {
     const w = await world();
-    const hidden = await w.app.call('items.get', { id: w.lines[1]! });
-    await w.app.call('items.delete', { id: hidden.id, rev: hidden.rev });
     await team(w);
     const templateId = await bilan(w.app, budgetOnly);
-    const perms = [...BASE, group('finance'), ...allTypes.filter((p) => (p.scope as { typeKey: string }).typeKey !== 'ligne_budgetaire'), readObject(w.lines[0]!), readObject(w.lines[2]!)];
-    const { g, b } = await as(w, 'Lea', perms, async () => ({
-      g: await w.app.call('documents.generate', { projectId: w.projectId, templateId, title: 'Bilan' }),
-      b: await w.app.call('finance.budget', { projectId: w.projectId }),
-    }));
-    expect(b.totals).toEqual({ planned: 100000, committed: 90000, actual: 88500 });
-    expect(slotText(readPart(g.version.absolutePath), 'totaux_du_budget')).toBe(nb('Budget : prévu 100 000 €, commandé 90 000 €, payé 88 500 €'));
+    const g2 = await as(w, 'Bea', [...BASE, ...allTypes], async () => {
+      const g1 = await w.app.call('documents.generate', { projectId: w.projectId, templateId, title: 'Bilan' });
+      return w.app.call('documents.generate', { projectId: w.projectId, templateId, documentId: g1.document.item.id });
+    });
+    expect(g2.version.version).toBe(2);
+    expect(g2.report.notices).toEqual([PHRASE]);
+    await expectNotStored(w, g2);
+  }, 120_000);
+
+  it('modèle sans les totaux du budget : aucune phrase, même pour un compte sans « Lire le budget »', async () => {
+    const w = await world();
+    await team(w);
+    const templateId = await bilan(w.app, { derived: [], etapes: false });
+    const g = await as(w, 'Bea', [...BASE, ...allTypes], () => w.app.call('documents.generate', { projectId: w.projectId, templateId, title: 'Bilan' }));
+    expect(g.report.notices ?? []).toEqual([]);
+  }, 120_000);
+
+  it('budget non configuré dans la méthode : « Budget non configuré » pour qui lit le budget, jamais la phrase', async () => {
+    env = testEnv();
+    const app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    await app.call('methods.importDefinition', { definition: noteMethod() });
+    const p = await app.call('projects.create', { name: 'Sans budget', code: 'SB', methodKey: NOTE_METHOD_KEY });
+    const t = await app.call('documents.addFromLibrary', { libraryKey: 'generique.bilan_projet' });
+    await app.call('documents.associateTemplate', { templateId: t.id, methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+    const bindings = bilanBindings(t.versions[0]!.slots, { derived: ['totaux_du_budget'], etapes: false }).map((b) => (b.kind === 'list' ? { ...b, typeKey: 'action', label: 'Actions' } : b));
+    await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings });
+    await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
+    const g = await app.call('documents.generate', { projectId: p.id, templateId: t.id, title: 'Bilan' });
+    expect(slotText(readPart(g.version.absolutePath), 'totaux_du_budget')).toMatch(/^\[Valeur absente/);
+    expect(g.report.missing.find((m) => m.slot === 'totaux_du_budget')?.reason).toBe('Budget non configuré dans la méthode du projet');
+    expect(g.report.notices ?? []).not.toContain(PHRASE);
   }, 120_000);
 });
 
