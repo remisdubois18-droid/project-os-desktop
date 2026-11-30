@@ -4,9 +4,13 @@
  * n'est jamais rangé** ni relu (l'écran ne rend à l'opération que des identifiants et des nombres). Fonctions pures (types de
  * la brique seuls). Tailles et noms accessibles viennent du noyau (`whiteboardNodeBox`, `whiteboardOutlineEntries`) ; les
  * tracés ne sont pas des nœuds : ils sont dessinés par le calque du crayon (`whiteboard-ink.tsx`).
+ *
+ * Écran comme l'export (TB-5) : la couleur d'un élément est celle du SVG (`whiteboardNodeColor` : note jaune par défaut), le
+ * remplissage d'une note est `NOTE_PADDING` du noyau, et le texte s'aligne comme dans le SVG (note et texte à gauche, au
+ * milieu en hauteur ; formes au centre).
  */
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
-import { displayLabel, whiteboardNodeBox, whiteboardOutlineEntries, type DiagramColor, type WhiteboardModel, type WhiteboardShape } from '../../../core/diagrams';
+import { displayLabel, NOTE_PADDING, whiteboardNodeBox, whiteboardNodeColor, whiteboardOutlineEntries, type DiagramColor, type WhiteboardModel, type WhiteboardShape } from '../../../core/diagrams';
 
 /** Outils du tableau blanc : liste fermée. */
 export const WHITEBOARD_TOOLS = ['select', 'rect', 'ellipse', 'diamond', 'note', 'text', 'arrow', 'pen', 'eraser'] as const;
@@ -22,6 +26,12 @@ export interface WhiteboardNodeData extends Record<string, unknown> {
   lines: string[];
   shape: WhiteboardShape;
   color: DiagramColor;
+  /** Vrai si l'élément porte sa propre couleur (un texte coloré prend la couleur de son trait, comme dans le SVG). */
+  colored: boolean;
+  /** Alignement du texte, comme l'ancrage du SVG : `start` (note, texte), `middle` (formes). */
+  align: 'start' | 'middle';
+  /** Marge intérieure du texte, en points (note : `NOTE_PADDING` du noyau ; sinon `null`). */
+  padding: number | null;
   /** Libellé de la tâche reliée tel que l'écran peut le montrer ; `null` : note libre, forme ou texte. */
   task: string | null;
   connectable: boolean;
@@ -37,6 +47,11 @@ function accessibleNames(model: WhiteboardModel): Map<string, string> {
   return out;
 }
 
+/** Ancrage du texte d'une forme, tel que l'écrit le SVG du noyau (`whiteboard-svg.ts`) ; l'essai `tableau-blanc-5-ecran-export` garde l'accord. */
+export function textAlign(shape: WhiteboardShape): 'start' | 'middle' {
+  return shape === 'note' || shape === 'text' ? 'start' : 'middle';
+}
+
 export function toWhiteboardFlowNodes(model: WhiteboardModel, selectedId: string | null, taskLabelOf: (itemId: string) => string, readOnly: boolean): WhiteboardFlowNode[] {
   const names = accessibleNames(model);
   return model.nodes.map((n) => {
@@ -47,7 +62,7 @@ export function toWhiteboardFlowNodes(model: WhiteboardModel, selectedId: string
       id: n.id,
       type: 'whiteboard',
       position: { x: box.x, y: box.y },
-      data: { lines, shape: n.shape, color: n.color ?? 'neutral', task, connectable: !readOnly, resizable: !readOnly },
+      data: { lines, shape: n.shape, color: whiteboardNodeColor(n), colored: n.color !== undefined, align: textAlign(n.shape), padding: n.shape === 'note' ? NOTE_PADDING : null, task, connectable: !readOnly, resizable: !readOnly },
       width: box.w,
       height: box.h,
       draggable: !readOnly,
