@@ -16,11 +16,11 @@ import { canonicalJson } from './canonical';
 import { addDays } from './dates';
 import { UUID_PATTERN } from './ids';
 import { displayText, findForbiddenKey, isCleanText, isListableName, projectFileName } from './project-file';
+import { hasInvisibleChar } from './text';
 import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 
 /* ------------------------------------------------------------------ Offre -------------------------------------- */
 
-const CONTROL_OR_DIRECTION = /[\u0000-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/;
 const DIRECTION_AND_C1 = /[\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 const UUID_ANYWHERE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
@@ -131,7 +131,7 @@ export function judgeMotive(input: unknown): TextVerdict<'motive_required' | 'mo
   const value = input.trim();
   const length = [...value].length;
   if (length < RELAY_LIMITS.motiveMin || length > RELAY_LIMITS.motiveMax) return { ok: false, reason: 'motive_invalid' };
-  if (!isCleanText(value) || CONTROL_OR_DIRECTION.test(value) || UUID_ANYWHERE.test(value)) return { ok: false, reason: 'motive_invalid' };
+  if (!isCleanText(value) || hasInvisibleChar(value) || UUID_ANYWHERE.test(value)) return { ok: false, reason: 'motive_invalid' };
   return { ok: true, value };
 }
 

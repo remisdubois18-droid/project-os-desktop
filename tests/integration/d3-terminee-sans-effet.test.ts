@@ -104,7 +104,8 @@ describe('cocher ne change aucun nombre du projet (D-66)', () => {
 });
 
 /** Fichiers où une mention de `board.getDone` ou de `board_done` n'est pas une lecture (registres, libellés, contrats). */
-const MENTION_ONLY = new Set(['src/core/access/catalog.ts', 'src/backend/modules/sync/recovery-fields.ts', 'src/core/journal/action-labels.ts']);
+// La grille fine des droits (EQUIPE-DROITS G1a) classe chaque méthode du catalogue : simple mention, comme le catalogue.
+const MENTION_ONLY = new Set(['src/core/access/catalog.ts', 'src/core/access/domains.ts', 'src/core/access/grid.ts', 'src/backend/modules/sync/recovery-fields.ts', 'src/core/journal/action-labels.ts']);
 /** Où la lecture de la marque est permise : le module `boards`, son contrat, le calcul du tableau et les écrans attribués. */
 const READERS = [
   'src/backend/modules/boards/',

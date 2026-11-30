@@ -223,6 +223,17 @@ propres états « réussi » et « en échec ».
   début, et une campagne sans aucune date passe après les autres. Une exigence sans cas de test et un cas de test sans
   exigence sont signalés ; un cas de test dont l’exigence n’est pas visible (hors de votre périmètre ou à la corbeille)
   est signalé à part. La matrice s’imprime avec l’onglet.
+- **Procès-verbal** : depuis une campagne, **Procès-verbal** ouvre la génération d’un document avec le modèle issu du
+  procès-verbal générique (s’il y en a un seul ; sinon choisissez-le). Les listes du document ne portent que sur la
+  campagne : ses exécutions, ses cas de test, ses anomalies et ses réserves ; une valeur absente est signalée, jamais
+  inventée. La décision, la date de la décision et les signataires se saisissent dans la fenêtre : le logiciel n’en
+  propose aucune, même s’il existe un procès-verbal précédent. Chaque procès-verbal est un nouveau document ;
+  « Régénérer » garde les éléments retenus la première fois. Reliez « signataires » à un champ de type « personne » du
+  document, sinon les noms ne sont pas remplacés dans un export anonymisé (la fenêtre le rappelle). Le bouton n’apparaît
+  qu’avec le droit de générer un document, sur un projet qui n’est ni clôturé ni archivé. Limites : la liste des réserves
+  de la campagne attend la version 2 du modèle (BAO-13) ; après la version 2 du modèle, générez un nouveau
+  procès-verbal. Un poste d’une version plus ancienne qui régénère ou compare ce document élargit la liste ; un compte
+  qui ne lit pas toutes les exécutions du projet ne génère pas le procès-verbal.
 
 Sur une copie partielle, les compteurs ne portent que sur les éléments visibles, et la page le dit. Le logiciel n’écrit
 jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un procès-verbal.

@@ -166,7 +166,8 @@ describe('non-effet (D-66, D-69) : un modèle ne change aucun nombre du projet a
 
 /* ----------------------------------------------------------------------------------------- Balayage statique */
 
-const MENTION_ONLY = new Set(['src/core/access/catalog.ts', 'src/backend/modules/sync/recovery-fields.ts', 'src/core/journal/action-labels.ts']);
+// La grille fine des droits (EQUIPE-DROITS G1a) classe chaque méthode du catalogue : simple mention, comme le catalogue.
+const MENTION_ONLY = new Set(['src/core/access/catalog.ts', 'src/core/access/domains.ts', 'src/core/access/grid.ts', 'src/backend/modules/sync/recovery-fields.ts', 'src/core/journal/action-labels.ts']);
 /** Où un modèle de carte se lit : le module `boards`, son contrat, la règle pure, le hook et les écrans des modèles. */
 const READERS = [
   // T9b : copie d'un tableau vers un projet neuf et modèles de tableau (lectures du tableau d'origine, écritures sur le projet neuf).

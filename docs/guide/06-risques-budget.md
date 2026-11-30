@@ -590,9 +590,10 @@ Après une fusion confirmée :
   de l’autre écriture ne sont pas comptés — *règle provisoire, en attente de la décision du propriétaire* ;
 - dans un champ « personne », taper une autre écriture le signale et propose le nom de la personne.
 - les **temps passés** saisis pour une personne inscrite qui est absorbée **suivent la personne gardée** (deux temps du même élément et du même jour
-  sont additionnés), avec deux exceptions : dans un projet **clôturé, archivé ou supprimé**, rien n’est réécrit ; et, en équipe, rien ne suit quand la
-  personne gardée est celle de **votre propre compte**. Dans ces deux cas, ces temps restent comptés sans nom, comme ceux d’une personne retirée de la
-  liste. **Défaire la fusion ne les rend pas.** Un responsable d’un seul projet qui tient la liste fusionne pour tout l’espace : les temps suivent
+  sont additionnés), sauf dans un projet **clôturé, archivé ou supprimé** : rien n’y est réécrit, ces temps restent comptés sans nom, comme ceux d’une
+  personne retirée de la liste. En équipe, une fusion dans **votre propre personne** n’est plus possible (voir plus bas) ; une fusion de ce genre faite
+  avant ce refus a laissé les temps de la personne absorbée comptés sans nom, et se défait comme les autres. **Défaire la fusion ne
+  rend pas les temps.** Un responsable d’un seul projet qui tient la liste fusionne pour tout l’espace : les temps suivent
   aussi dans les projets qu’il ne lit pas, sans que rien lui en soit montré (voir « Temps passés »).
 
 Une fusion se **défait** dans la liste des personnes (« Défaire la fusion ») : l’écriture redevient un nom à part et une ressource à part dans la charge.
@@ -604,7 +605,11 @@ est liée ; une personne liée ne prend pas un autre nom que celui de son compte
 le nom du compte, son ancien nom devient une autre écriture) : une fenêtre demande de la confirmer, et rien n’est lié sans cela. « Aucun compte » retire le
 lien et propose de reprendre l’ancien nom, ce qui défait cette fusion. En équipe, **on ne se relie pas soi-même** à une personne de la liste, même
 Administrateur : votre propre compte ne vous est pas proposé (ni accepté par le serveur), demandez-le à un autre chef de projet ou à l’administrateur ;
-vous délier de votre personne reste permis. *(EQUIPE-DROITS, étape 5a : livrée sur la branche du chantier, pas encore intégrée.)*
+vous délier de votre personne reste permis. *(EQUIPE-DROITS, étape 5a : livrée sur la branche du chantier, pas encore intégrée.)* De même, en équipe,
+**on ne fusionne pas un nom dans sa propre personne**, même Administrateur : quand l’une des deux écritures est votre personne (ou le deviendrait, sous le
+nom de votre compte), « Fusionner » est désactivé et la fenêtre le dit ; un autre chef de projet ou l’administrateur fait la fusion, et les temps de la
+personne absorbée suivent alors votre personne. Un administrateur seul donne d’abord le droit de tenir la liste à un autre compte. « Ce sont deux
+personnes différentes » reste permis. *(EQUIPE-DROITS, étape 5b : livrée sur la branche du chantier, pas encore intégrée.)*
 
 L’export des données « sans les noms des autres » remplace aussi les noms de la liste, leurs autres écritures, le nom de qui a confirmé une fusion, et,
 pour les « personnes distinctes », les deux noms et le nom de qui l’a noté.
