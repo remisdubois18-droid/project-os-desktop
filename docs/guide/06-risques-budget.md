@@ -492,7 +492,9 @@ charge, sans taux ni coût, et l’écran le leur dit. Affecter demande le même
 éléments qu’il lit. Le Journal dit qui a changé le taux de qui, jamais le montant ; aucun taux ni coût d’une personne n’est envoyé à un assistant d’IA.
 
 **Fusion et retrait d’une personne.** Quand deux personnes sont fusionnées dans la liste des personnes, les affectations et le taux de la personne absorbée
-suivent la personne gardée. Si les deux avaient un taux, **aucun n’est appliqué** tant que vous n’en avez pas choisi un seul dans la fiche ressource
+suivent la personne gardée. Dans un projet clos, archivé ou à la corbeille, les parts de la personne absorbée se lisent sous la personne gardée (elles
+restent enregistrées sous l’ancien identifiant), alors que ses temps y restent comptés sans nom et sans taux ; à la réouverture du projet, la prochaine
+modification d’un taux ou d’une affectation (sur n’importe quel projet) réécrit les parts sous la personne gardée, pas les temps. Si les deux avaient un taux, **aucun n’est appliqué** tant que vous n’en avez pas choisi un seul dans la fiche ressource
 (« Garder… », ou un nouveau taux) : ils ne sont jamais additionnés, et aucun n’est choisi à votre place. Quand une personne est retirée de la liste, sa part
 reste comptée dans la charge, « sans ressource » et sans coût, et l’onglet la dit « personne retirée de la liste » ; son taux n’est plus affiché ni appliqué.
 La réinscrire sous le même nom n’en fait pas la même personne : affectez-la de nouveau.
