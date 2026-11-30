@@ -10,3 +10,5 @@ export * from './delegation';
 export * from './service-writes';
 export * from './masking';
 export * from './sharing';
+export * from './domains';
+export * from './grid';
