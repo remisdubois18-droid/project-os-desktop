@@ -658,6 +658,51 @@ dans un `it` à part, nommé, que l'intégration recalera. **Mutations** : nivea
 
 **Fichiers** : ceux de G1a (passages CH-273 et CH-274) et la conception. Rien de branché. *(Orchestrateur, moment A, D-274.)*
 
+**Corrections de la relecture du moment A (niveau 3, Fable 5.2, « prête avec corrections ») — elles priment sur le texte ci-dessus ; les décisions de la coordination qui suivent priment sur elles** *(Orchestrateur, moment A, D-274.)*
+
+1. **Attendu 1 — l'essai de cohérence des places rougira, non listé.** `tests/unit/equipe-droits-g1a-compilation.test.ts:215-233` exige « socle = lectures de l'espace à `anyScope` » et refuse toute écriture placée sur Voir.
+   - Remplacer : « L'invariant « tout sur Voir ⊆ Lecture » garde ces deux capacités à part, nommées dans l'essai »
+   - Par : « Les deux capacités sont nommées une seule fois, dans une constante exportée de `domains.ts` (par exemple `GRID_OWN_TIME_WRITES`), lue par `grid.ts` et par les essais. L'essai de cohérence (l. 215-233) admet au socle les lectures de l'espace à `anyScope` et exactement ces deux écritures, rien d'autre. Les trois comparaisons à Lecture (l. 375-379, l. 388-398, l. 400-408) retirent ces deux capacités, par leur nom, et vérifient qu'elles sont bien dans Modification. Commentaires du socle recalés (`domains.ts:85`, `domains.ts:129`, `grid.ts:107`, essai l. 255). »
+
+2. **Attendu 1 — aucun essai ni mutation ne prouve la règle.** Ajouter à la fin de l'attendu 1 :
+   - « Essai par `decide` : grille `{ actions: 'edit' }` (Temps sur Aucun), puis grille vide → `timesheets.set` et `timesheets.setRemaining` accordées sur Alpha, refusées sur Bêta et sur l'espace ; `timesheets.setFor`, `timesheets.erasePerson`, `timesheets.approve` refusées. « Temps : Modifier » → `setFor` accordée, `approve` refusée. Mutations : les deux capacités remises en `temps:edit` (rouge) ; `timesheets.setFor` ajoutée au socle (rouge). »
+
+3. **Attendu 1 — conception incomplète.**
+   - Remplacer : « Conception § 3.3 (table B) et § 5.2 point 5 recalés dans le même sens. »
+   - Par : « Conception § 3.3 (table B l. 836-838 ; ligne `temps` de la table l. 853, 6 → 4 sur Modifier), § 3.4 (l. 893-894 : le refus par `readsWholeProject` n'existe pas pour `providers.*`, remplacé par la règle R2) et § 5.2 point 5 recalés dans le même sens. »
+
+4. **R2 — un essai existant rougira, non listé.** L. 501-507 du même fichier attend `assistantFill.*` type par type pour `{ ia: 'edit', actions: 'edit', risques: 'view' }` ; avec la garde, cette grille ne compile plus rien de la ligne `ia`. Ajouter à l'attendu 3 :
+   - « L'essai l. 501-507 change : cette grille ne compile plus aucune capacité `ia` (attendu `[]`). Le cas positif est rejoué avec les dix lignes d'éléments au moins sur Voir (`assistantFill.fill` seulement sur les types au moins sur Modifier). »
+
+5. **R2 — une seule garde prouvée sur deux, et niveau non dit pour `ia:edit`.**
+   - Remplacer : « Essai par `decide` : grille `{ ia: 'view' }` seule → `providers.preview` et `recordings.previewExtraction` refusées sur une réunion d'Alpha. Mutation : garde retirée (rouge). »
+   - Par : « Essais par `decide` : (a) `{ ia: 'view' }` seule → `providers.preview` et `recordings.previewExtraction` refusées sur une réunion d'Alpha ; (b) dix lignes sur Voir, `ia` sur Modifier, `enregistrements` sur Aucun → `providers.preview` accordée, `recordings.previewExtraction`, `recordings.extractActions` et `recordingShares.publishProposals` refusées ; (c) la même avec `enregistrements` sur Voir → accordées. Deux mutations, une par garde (rouge chacune). Monter une case ne retire jamais rien (essai « chaque niveau compile le précédent » vert sans retouche). »
+   - `recordingShares.publishProposals` (`ia:edit`, `catalog.ts:773`, « propositions extraites d'une transcription ») n'est pas nommée par la consigne : la mettre sous la garde `enregistrements`, au plus prudent.
+
+6. **R1 — pas de preuve.** L'essai des orphelines nomme déjà la méthode et la procédure (l. 197-198), donc rien à construire ; mais rien ne prouve le nouveau comportement. Ajouter à l'attendu 2 :
+   - « Le contrôle des places est une fonction pure sur une liste de règles, essayée avec deux règles factices : une méthode d'administration ajoutée → vert ; une lecture à cible projet ajoutée sans place → rouge, message qui nomme la méthode et G1a-D1. Titre de l'essai l. 202 recalé (plus de « 675 »). »
+
+7. **Fidélité à D-274.**
+   - Remplacer : « (le partage Lecture recevra la même règle avec G1b, lecture de la coordination) »
+   - Par : « (le partage Lecture recevra la même règle avec G1b, lecture de la coordination, à dire au propriétaire avant G1b ; rien ne change pour Lecture dans cette relance) ».
+
+8. **Liste des fichiers trop vague pour un niveau 3.**
+   - Remplacer : « ceux de G1a (passages CH-273 et CH-274) et la conception. »
+   - Par : « `src/core/access/domains.ts`, `src/core/access/grid.ts`, `tests/unit/equipe-droits-g1a-compilation.test.ts`, `docs/conception/grille-droits-2026-11-27.md`, la fiche (journal, G1a-D2). `tests/integration/equipe-droits-g1a-sens-inchange.test.ts`, `sharing.ts`, `catalog.ts`, `presets.ts` et le module `timesheets` ne changent pas. »
+
+9. **Notation des grilles.** `{ ia: 'view' }` vaut `grid({ ia: 'view' })` de l'essai, soit `{ cells: { ia: 'view' } }` au contrat ; le dire en une parenthèse.
+
+**Décisions de la coordination** *(Orchestrateur, moment A, D-274.)*
+- **Réponse 16 du propriétaire (2026-11-30)** : Lecture et Observateur restent en lecture seule, même pour leurs heures (D-260 confirmée) ;
+  la correction 7 devient : « rien ne change pour Lecture ni pour l'Observateur ; la réponse 15 vaut pour tout accès personnalisé de la
+  grille ». Le socle de la grille garde donc les deux écritures de ses propres heures, et l'écart avec Lecture est voulu (nommé dans
+  l'essai).
+- **« IA : Modifier »** (au plus prudent) : les capacités `ia:edit` ne sont compilées que si les dix lignes d'éléments sont **au moins sur
+  Modifier** (aucune proposition créée sur un type que le compte ne modifie pas) ; `ia:view` reste à « au moins Voir ». Essai et mutation en
+  plus.
+- Cas rare : Paul, « Actions : Voir » et en charge d'une action, en réestime le reste à faire par le socle (règle actuelle du Valideur,
+  D-261) : inscrit à G1a-D2, montré avec la maquette G2.
+
 ## Étapes suivantes (non lancées)
 
 | Étape | Contenu | Préalables |
