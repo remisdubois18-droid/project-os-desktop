@@ -2287,3 +2287,84 @@ choix d'écran tranchés au plus simple : place d'un élément ajouté au clavie
 - Régularisés au registre (CH-276) : `tests/fixtures/tableau-blanc/crochets.ts` (nouveau) et l'attente de `tableau-blanc-4-flux` (note
   jaune par défaut). TB-D19 et TB-D20 : techniques ; état actuel accepté (aucune boucle statique) ; `COLOR_LABELS` et `exportFileName`
   déplacés à la prochaine occasion sur la zone SCHEMAS. Intégrées dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+### 2026-11-30 — TB-6 (D-274) : exports du tableau blanc sur le produit construit
+
+**Base et branche.** `claude/tableau-blanc-6`, partie de `6e86112` (tête de `claude/orch-sauvegarde`). Consigne suivie :
+« TB-6, lancement » **avec ses corrections de la relecture du moment A** (qui priment), paragraphe « TB-6 » des « Résultats
+attendus ». Niveau 1.
+
+**Contrôle, au début et à la fin.** `node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC` : « Bloquants
+nouveaux (0) », « Bloquants déjà connus (registre) (0) », quatre `UC_PARTAGE` déjà connus (UC-16, UC-21, UC-23, UC-27), quatre
+`ATTRIBUTION_DOUBLE · CH-141` ; « **Verdict : aucun chevauchement trouvé** ». Même résultat à la fin.
+
+**UC.** UC-27 (exports du tableau blanc : SVG, PNG, PDF ; `.vsdx` refusé) — **servi, non clos** : vérifié sur le produit
+construit de la branche, pas sur le produit assemblé (orchestrateur).
+
+**Fichiers.**
+- Nouveaux : `tests/e2e/tableau-blanc-6-exports.spec.ts` ; `tests/fixtures/tableau-blanc/exports.ts` (`exportWhiteboard` : deux
+  notes de deux lignes, une forme, un texte, une flèche à libellé, deux tracés au crayon dont un fléché ; `farApartWhiteboard` :
+  deux notes éloignées de 17 000 points et une flèche). Le pire cas de 34 Mio n'est pas recopié : `worstCaseSvgWhiteboard` de
+  `models.ts`, la construction de `tableau-blanc-r1-taille`, est importée telle quelle.
+- Partagé, ajouts : `docs/guide/04-projets-vues.md`, sous-section « Le tableau blanc » > « Limites » seulement (deux puces :
+  PNG réduit comme celui des schémas, illisible au 1/25, temps d'ouverture et d'image du pire cas ; impression refusée
+  au-delà de 20 Mio avec sa phrase, SVG toujours possible). Ni « Exporter », ni la liste des sortes.
+- **Aucun fichier de `src/`** dans le commit (les deux mutations ci-dessous ont été remises et vérifiées par `cmp`).
+
+**Ce que l'e2e prouve** (un seul essai, produit construit par `node scripts/build.mjs`) :
+- Tableau blanc ordinaire ouvert par l'écran (`ongletProjet(page, 'Schémas', { exact: true })`, ligne du document) : boutons
+  SVG, PDF, PNG présents, **aucun bouton `.vsdx`** ; `documents.exportDiagram` en `vsdx` → « VALIDATION Un tableau blanc ne
+  s’exporte pas en .vsdx : exportez-le en SVG, en PNG ou en PDF. Rien n’a été écrit. », aucun fichier.
+- **SVG** : octets écrits égaux à `diagramSvg` du contenu relu ; chaque ligne de note présente.
+- **PNG** : signature, `IHDR`, `IEND`, dimensions = 2 × le dessin (`pngScaleFor` = 2), pixels décompressés non uniformes.
+- **PDF** (impression réelle, relu par `pdfjs-dist`) : titre, « réf · Tableau blanc · version 1 » ; **chaque ligne de note au
+  moins deux fois** (figure, puis plan), de même le texte de la forme et le libellé de la flèche ; **`paths > 10`** ; le plan
+  dit « 2 tracés à main levée, sans équivalent textuel » (les tracés sont dans les chemins de la figure : `pdf.paths` ne
+  distingue pas notes et tracés, d'où la fixture qui en porte) ; la figure précède le plan.
+- **(i) Deux notes à 17 000 points** : dessin de 17 248 × 188 ; `pngScaleFor` = 1/2 ; PNG relu de 8 624 × 94 =
+  `pngSize(drawing, 1/2)` ; phrase `PNG_REDUCED` affichée.
+- **(ii) Pire cas de taille** (2 000 notes, 10 000 flèches ; fichier de 4 194 292 octets ; dessin de 200 159 × 202 048) :
+  ouvert à l'écran (2 000 éléments dessinés), **SVG de 34 795 624 octets écrit et relu à l'octet** ; **PNG réduit au 1/25,
+  relu : 8 006 × 8 082**, 1 282 086 octets, phrase de réduction affichée ; **impression refusée** (« Impression impossible : le
+  document dépasse 20 Mio. Réduisez le contenu, puis recommencez. », aucun PDF écrit). Après chaque geste, la fenêtre répond
+  (aller-retour en moins de 10 s) ; aucun plantage (`crash` relevé), aucune erreur de console.
+- Pas de fenêtre de plus après l'impression ; seule adresse hors `file:`/`data:` : `pos-print://document/<id>` (imprimeur en
+  mémoire, une seule) ; **aucune requête hors du poste, aucune violation de la politique de contenu, aucune erreur de console**.
+
+**Comportement observé pour le pire cas de 34 Mio** (machine d'essai Linux, conteneur ; trois passages) : ouverture de
+l'éditeur 28 882 / 27 966 / 29 231 ms ; SVG écrit en 2 266 / 2 105 / 2 247 ms ; PNG (SVG en `data:` de plus de 80 millions de
+signes, dessiné puis contrôlé par le service) en 18 945 / 20 110 / 19 428 ms, **toujours réduit et relu**, jamais refusé ;
+refus d'impression en 2 492 / 2 463 / 2 663 ms. La fenêtre ne s'est ni plantée ni figée. Le refus `PNG_TOO_LARGE` n'a donc
+pas été vu ici ; l'e2e l'admet s'il est dit (autre poste, moins de mémoire).
+
+**Commandes et sorties réelles.**
+- `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés, avis dans dist/THIRD_PARTY_NOTICES.txt) ».
+- **Deux lancements consécutifs, sans modification entre eux** : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/tableau-blanc-6-exports.spec.ts` → « 1 passed (1.3m) », puis « 1 passed (1.2m) ».
+- Après les mutations et l'ajout au guide, produit reconstruit : `… run-e2e.mjs tests/e2e/tableau-blanc-6-exports.spec.ts
+  tests/e2e/tableau-blanc-5-parcours.spec.ts tests/e2e/schemas-t4-exports.spec.ts` → « 3 passed (1.3m) ».
+- `npx vitest run tests/unit-web/tableau-blanc-5- <les 9 fichiers de grep -l 04-projets-vues tests>` → « Test Files 15 passed
+  (15) · Tests 118 passed (118) ». Essais qui lisent le guide en général (23 fichiers hors e2e, `grep -rlE "docs/guide|'guide'"
+  tests`) → « Test Files 23 passed (23) · Tests 286 passed (286) ». Un seul vitest à la fois.
+- `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. ».
+
+**Mutations** (une à la fois, produit reconstruit, fichier remis puis vérifié par `cmp`) — toutes deux tuées :
+- **M1** — réduction neutralisée dans `png-export.ts` : `const scale = Math.max(1, pngScaleFor(drawing) ?? 1)` (facteur forcé à
+  1 dès qu'il serait inférieur ; forcé à 1 partout, l'essai rougissait déjà sur le PNG ordinaire, avant le cas de réduction) →
+  « 1 failed », rouge **au cas de réduction** : `expect.poll(() => existsSync(farPath))` « Expected: true · Received: false »
+  (l. 213 : le service refuse l'image de 17 248 points de côté, rien n'est écrit). `cmp` : identique.
+- **M2** — `FORMATS` du `WhiteboardEditor` sans filtre `.vsdx` → « 1 failed » : `toHaveCount(0)` « Expected: 0 · Received:
+  1 » (l. 147). `cmp` : identique.
+
+**Limites.**
+- Vérifié sur le produit construit de la branche (Linux, imprimeur réel d'Electron en PDF), pas sur le produit assemblé ni
+  sous Windows. Les temps du pire cas sont ceux d'une machine d'essai ; un poste moins doté peut refuser le PNG (issue
+  admise et dite) ou être plus lent.
+- La lisibilité du PNG au 1/25 n'est pas regardée à l'œil : elle est déduite (texte de 12 points réduit sous un point) et
+  dite au guide comme « ne se lisent plus ». Au 1/2 (cas i), l'image n'est pas non plus regardée ; seules ses dimensions et
+  la non-uniformité des pixels sont relues.
+- La mémoire de la fenêtre n'est pas mesurée (aucun relevé de tas) : seule l'absence de plantage et de gel est prouvée.
+- L'e2e de refus d'impression sur le pire cas est **fait** (correction 3 : facultatif) ; il coûte environ 2,5 s.
+- Non lancés : `npm test` en entier, `npm run verify` ; aucune exécution GitHub, aucune recette Windows ; `.github/` non touché.
+
+**Demandes** : aucune (aucun défaut d'export trouvé : ni plantage, ni gel). **Questions au propriétaire** : aucune.
