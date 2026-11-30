@@ -735,6 +735,34 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
   si G1b la met dans les permissions du rôle de l'état, il doit garder C8 explicitement (l'essai unitaire 1c « accès personnalisé » est
   à recaler alors avec une grille réelle). *(EQUIPE-DROITS, étape 1c.)*
 
+- **G1a-D1 — procédure des places (à inscrire au registre et à `docs/CONTRACTS.md` par la coordination, à l'intégration de G1a)** : une
+  session qui ajoute une méthode au catalogue lui donne sa place dans `GRID_CAPABILITY_PLACES` (`src/core/access/domains.ts`, une ligne ;
+  « hors-grille » si elle ne sait pas), par un passage nommé comme pour `catalog.ts`, et la recopie dans l'instantané de
+  `tests/unit/equipe-droits-g1a-compilation.test.ts` ; ou bien la coordination le fait au moment C. Sinon l'essai échoue en nommant la
+  méthode et cette procédure. Une méthode d'administration, toujours permise ou à cible espace sans `anyScope` n'a rien à faire (hors grille
+  par règle). EQUIPE-DROITS relit ces places avant G1b. *(EQUIPE-DROITS, tranche G1a.)*
+- **G1a-D2 — à relire par G1b (constats de G1a, rien de changé ici)** :
+  1. **`projects.get` pris pour « lit le projet »** : un accès personnalisé lit toujours la fiche du projet (G-Q4), donc ces gardes
+     le croiront lecteur de tout le projet : `src/backend/modules/recordings/shares.ts` l. 230-235 (`readsProject` : masque des partages et
+     titre de réunion), `src/backend/modules/sync/service.ts` l. 2449, `src/backend/modules/resources/service.ts` l. 236. Les autres appels
+     relevés (`documents/service.ts` l. 2515, `*/reads.ts`, `backup/audit.ts` l. 1129, `core/projects.ts` l. 183) ne regardent que la
+     fiche ; à confirmer un par un.
+  2. **19 capacités nommées d'une ligne d'éléments à cible mêlée**, compilées sur les seuls types de leur ligne : elles ne sont accordées
+     que si la cible se résout en un élément de cette ligne, donc **jamais** pour une entité résolue au seul projet par l'historique —
+     points d'ordre du jour, participants, pièces jointes, propositions de réunion (`meetings.moveAgendaPoint`, `removeAgendaPoint`,
+     `updateAgendaPoint`, `removeAttachment`, `restoreAttachmentFile`, `removeParticipant`, `updateParticipant`, `slideDeck`,
+     `acceptProposal`, `rejectProposal`), circuit de visa (`docReview.changeVisa`, `close`, `giveVisa`, `inscribeVisa`, `withdraw`),
+     `documents.generate` et `documents.syncExternal` sans `documentId`, `documents.reusePlan` sans `documentId`, `documents.inspectFile`
+     (chemin d'un modèle). Moins de droits, jamais plus ; à rouvrir par une cible de module (`moduleEntity`, comme RJ le prévoit pour
+     `meetings.rejectProposal`) au titulaire de `catalog.ts`, ou par une décision.
+  3. **30 capacités de la famille E sans type** (tableau, étiquettes, boutons, règles, compteurs, exports d'une vue, du tableau, de la
+     frise et du tableau de bord) : seulement par le resserrement (les dix lignes d'éléments au moins au niveau voulu).
+  4. **Hors grille par prudence, à revoir avec l'écran (G2) et T2b** : `people.list` (choix d'une personne dans un champ), `sync.status`,
+     `sync.profiles`, `sync.test`, `hosting.localStatus` (bandeau de la synchronisation), `connectors.m365Connect`, `m365Create`,
+     `m365Test`, `m365Disconnect`, `m365Archive` (compte Microsoft 365 du poste), `survey.readForm`, `survey.writeResponseFile`,
+     `methods.archivedDrafts`, `report.latestByProject`, `resources.person` (nommée par la relecture), `search.run` (accordée à tout compte
+     actif par `anyAccount`, pas par la grille). *(EQUIPE-DROITS, tranche G1a.)*
+
 ## Questions au propriétaire
 
 Aucune ouverte : questions 1 et 2 répondues le 2026-11-27 ; 3 et 5 retirées (choix prudents appliqués) ; 4 non posée (règle stricte
@@ -755,6 +783,15 @@ gardée). *(Orchestrateur, moment A, D-274.)*
   règle que la réponse 10 — en équipe, une fusion dont la personne gardée est (ou devient) celle du compte qui fusionne est refusée ; un autre
   chef de projet ou l'administrateur la confirme. Rien n'est changé en attendant (cela changerait deux essais de BAO-4 hors de cette étape).
   *(EQUIPE-DROITS, étape 5a.)*
+
+- **G1a-Q1 — saisir ses propres heures avec un accès personnalisé** (cas rare tranché au plus prudent en attendant ; la conception se
+  contredit : § 3.3 table B met `timesheets.set` sur « Temps : Modifier », § 5.2 point 5 dit « toujours saisis par chacun »).
+  Exemple : Marc donne à Paul, sur Alpha, « Actions : Modifier » et « Temps : Aucun ». Aujourd'hui (G1a) Paul **ne saisit pas** ses
+  propres heures ; pour qu'il le fasse, Marc doit mettre « Temps » sur Modifier, ce qui donne aussi à Paul la saisie des heures des
+  autres (`timesheets.setFor`), les capacités et les affectations. Choix possibles : (A, appliqué) « Temps : Modifier » ; (B) dès
+  « Temps : Voir », ses propres heures et son reste à faire seulement (`timesheets.set`, `timesheets.setRemaining`). **Recommandation :
+  B** — Voir montre déjà les heures de l'équipe ; saisir les siennes n'ouvre rien de plus, alors que A oblige à donner trop. Le visa
+  reste interdit sur ses propres heures (D-274 (2)). *(EQUIPE-DROITS, tranche G1a.)*
 
 ## Journal
 
@@ -1176,3 +1213,67 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     l'écran n'a pas été regardé (aucun écran changé ; le parcours e2e P1b passe) ; le coût du calcul croît avec le nombre d'attributions
     dont le rôle a une portée autre que l'espace (mesure ci-dessus). **Aucune question nouvelle au propriétaire** ; cas rare tranché au
     plus prudent : groupe `default` écarté (sans effet sur aucune méthode). *(Session EQUIPE-DROITS 1c.)*
+
+- 2026-11-27 — **tranche G1a, restitution de la session** (branche `claude/equipe-droits-g1a`, partie de `a851eeaa8` ; niveau 3, droits).
+  *(EQUIPE-DROITS, tranche G1a.)*
+  - **UC** : UC-08, UC-36 (aucun dit « vérifié » : noyau pur, rien de branché).
+  - **Contrôle des chevauchements** [V] : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS`, au début et à la
+    fin : « aucun chevauchement trouvé » (sortie 0) ; 0 bloquant ; les 31 mêmes points « à examiner » (dont `FICHIER_HORS_ATTRIBUTION`
+    pour UC08.grille-g1a, registre l. 711, attendu : passages CH-273 et CH-274) et 2 informations, identiques au début et à la fin.
+  - **Fichiers modifiés** : `src/core/access/domains.ts` (ajouts sous le texte G0, inchangé), `src/core/access/grid.ts` (nouveau),
+    `src/core/access/sharing.ts` (deux constantes après `isSharingRole`, rien d'autre), `src/core/access/index.ts` (deux exports),
+    `tests/unit/equipe-droits-g1a-compilation.test.ts` (24 essais), `tests/integration/equipe-droits-g1a-sens-inchange.test.ts` (témoin),
+    `docs/conception/grille-droits-2026-11-27.md` (§ 3.3, recalage G1a), cette fiche. Aucun fichier du serveur, ni `catalog.ts`, ni
+    migration, ni écran, ni contrat.
+  - **Sonde sur la tête** [V] (`buildRules(API_MODULE_PARAMS)`) : **675 capacités** (666 au moment de G-0) : 580 précisées, 95 toujours
+    permises, 0 par défaut ; 257 lectures, 302 écritures, 116 d'administration ; 59 à `anyScope`, 12 à `anyAccount`, 9 à `equivalentTo`.
+  - **Classement** [V pour les comptes, P pour le classement] : 279 hors grille **par règle** (95 toujours permises, 116 d'administration,
+    68 à cible espace sans `anyScope`) ; **396 classées une à une** dans `GRID_CAPABILITY_PLACES` : `projet` 18 / 54 ; `phases` 4 / 2 / 5 ;
+    `risques` 2 ; `budget` 5 ; `temps` 4 / 6 / 4 ; `reunions` 9 / 18 / 3 ; `enregistrements` 17 / 16 ; `documents` 25 / 10 / 6 ;
+    `historique` 3 ; `import` 17 / 17 ; `ia` 11 / 6 ; famille E 22 / 47 / 2 ; L 3 ; K 3 ; socle 15 ; hors grille nommées 42 (Voir /
+    Modifier / Valider). 0 orpheline, 0 double, 0 périmée (essai).
+  - **Choix relus, au plus prudent** :
+    - Socle (critère de la correction 4) : seulement projets, méthodes, modèles, packs, convertisseurs (`projects.list`, `methods.list`,
+      `methods.get`, `boardmodel.list`, `documents.getTemplate`, `library`, `listTemplates`, `converterStatus`, `oneStatus`,
+      `imports.accessStatus`, `odbStatus`, `packs.*`). Les quatre lectures nommées : `resources.person` hors grille ;
+      `recordingShares.grants` sur `enregistrements` Voir (le service ne rend que les demandes du compte, titre masqué s'il ne lit pas le
+      projet, `recordings/shares.ts` l. 977-984) ; `methods.archivedDrafts` hors grille (atelier des méthodes, aucun besoin d'un
+      accès à un projet) ; `connectors.m365Accounts` sur `import` Voir (le service ne rend que les comptes reliés par le compte,
+      `connectors/microsoft/service.ts` l. 309-317). Les autres lectures à `anyScope` vont sur leur ligne (catalogues des fournisseurs et
+      des connecteurs, réglages de partage des enregistrements, dossier des documents, exemples de réunions) ou hors grille.
+    - Lecture de `projet` qui rend d'autres sujets : `projects.columnValues` reste (filtré objet par objet, `service.ts` l. 1833-1840) ;
+      les vues de module à cible projet (`phases.overview`, `projects.closureOverview`, `finance.budget`, `procurement.summary`…) sont dans
+      `MODULE_VIEWS` (`filterModuleView`) ; les exports d'une vue, du tableau, de la frise et du tableau de bord passent en famille E.
+    - Visa d'un document : `docReview.list` sur `documents` Voir, les six écritures sur `documents` Valider (décision de la coordination).
+    - Rejeu : les 9 méthodes à `equivalentTo` ont la place de leur source (essai).
+    - **Resserrement niveau par niveau** (proposition écrite dans `grid.ts` et la conception) : E d'un niveau compilée sur le projet dès
+      que les dix lignes d'éléments sont au moins à ce niveau ; sinon type par type. Toutes au même niveau : la règle 6. Nécessaire pour
+      que « chaque niveau compile le précédent » tienne (monter une ligne retirait sinon `board.get`) ; jamais plus que type par type
+      sur des lignes toutes ouvertes.
+    - Capacité nommée d'une ligne d'éléments à cible d'élément ou mêlée : sur les types de sa ligne seulement (G1a-D2 n° 2) ; d'une
+      ligne de module à cible d'élément seule (`assistantFill.*`, `recordings.captures`…) : sur les types que la grille ouvre (lire : Voir ;
+      écrire : Modifier) ; ligne d'éléments sans type dans la méthode : rien.
+    - `timesheets.set` et `timesheets.setRemaining` sur `temps` Modifier (table B de la conception) : question G1a-Q1.
+  - **Essais rouges d'abord** [V] : `npx vitest run tests/unit/equipe-droits-g1a-compilation.test.ts` avant tout code de `src/` :
+    « Tests 23 failed (23) » (`GRID_ELEMENT_LINES is not iterable`, `compileGrid is not a function`…). Après le code : « Tests 23 passed
+    (23) », 16,5 s. Essai m7 renforcé ensuite (24 essais, verts). Le témoin `sens-inchange` est vert dès le départ (par construction :
+    13 motifs pour les 675 méthodes, écrits en clair) ; sa force est prouvée par m9.
+  - **Mutations**, une à la fois, fichier remis par `git checkout` après chacune (vérifié par `git diff --quiet`) [V] :
+    m1 (une ligne n'accorde que son niveau exact : `!==` au lieu de « au moins ») 4 échecs ; m1b (même chose pour les types) 4 ;
+    m2 (liens sans condition) 3 ; m3 (« hors grille » compilées) 3 ; m4 (`items.get` aussi sur `risques:view`) 4, dont « 0 double » ;
+    m5 (resserrement qui ignore la ligne `risques`) 1 ; m6 (sélecteur `group` + nature au lieu de `capability`) 11, dont la méthode
+    fictive non classée accordée ; m7 (type sans `projectId`) d'abord tuée par l'essai de forme seulement, puis, après renfort (mêmes
+    permissions attribuées sur tout l'espace, grilles non resserrées), 2 échecs dont la décision accordée sur Bêta ; m7b (portée espace)
+    2 ; m8 (grille refusée par le schéma compilée quand même) 1 ; m9 (`intersectScope` ignore le projet d'un type, `decision.ts`)
+    1 échec de `sens-inchange` (`items.delete` change de motif : la permission d'un type de Bêta de Carla ouvre Alpha). Toutes tuées.
+  - **Commandes et résultats** [V] : `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d’architecture :
+    conformes. » ; `npx vitest run tests/unit/access.test.ts tests/unit/equipe-droits-g0-contrat.test.ts
+    tests/integration/equipe-droits-g0-indisponible.test.ts tests/unit/partage-projet.test.ts tests/integration/partage-projet.test.ts
+    tests/integration/partage-projet-deux-postes.test.ts` et les deux essais G1a : « Test Files 8 passed (8) ; Tests 103 passed (103) »,
+    G0 sans retouche. Aucun e2e (rien n'est branché) ; `npm run verify` entier non lancé.
+  - **Limites** : rien n'est branché ni intégré ; le classement des 396 places a été relu méthode par méthode sur le catalogue et, pour
+    les cas douteux, dans le code des modules cités, mais pas chaque service en entier : la relecture indépendante de niveau 3 (moment C)
+    reste nécessaire ; `compileGrid` n'est appelée par aucun code ; « jamais plus que le partage simple » est prouvé sur un état pur
+    (`decide`), pas sur les contrôles du service (LIRE, HIST, LST, « voir tout ») ni sur la réception par les postes (G1b) ; le témoin
+    ne fige que des décisions (pas les résultats filtrés, qui changeront avec 1b) et ne compare pas une méthode ajoutée après G1a.
+  - **Demandes** : G1a-D1 (procédure des places), G1a-D2 (points pour G1b). **Question** : G1a-Q1 (ses propres heures).
