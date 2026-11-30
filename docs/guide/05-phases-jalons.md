@@ -223,6 +223,17 @@ propres états « réussi » et « en échec ».
   début, et une campagne sans aucune date passe après les autres. Une exigence sans cas de test et un cas de test sans
   exigence sont signalés ; un cas de test dont l’exigence n’est pas visible (hors de votre périmètre ou à la corbeille)
   est signalé à part. La matrice s’imprime avec l’onglet.
+- **Procès-verbal** : depuis une campagne, **Procès-verbal** ouvre la génération d’un document avec le modèle issu du
+  procès-verbal générique (s’il y en a un seul ; sinon choisissez-le). Les listes du document ne portent que sur la
+  campagne : ses exécutions, ses cas de test, ses anomalies et ses réserves ; une valeur absente est signalée, jamais
+  inventée. La décision, la date de la décision et les signataires se saisissent dans la fenêtre : le logiciel n’en
+  propose aucune, même s’il existe un procès-verbal précédent. Chaque procès-verbal est un nouveau document ;
+  « Régénérer » garde les éléments retenus la première fois. Reliez « signataires » à un champ de type « personne » du
+  document, sinon les noms ne sont pas remplacés dans un export anonymisé (la fenêtre le rappelle). Le bouton n’apparaît
+  qu’avec le droit de générer un document, sur un projet qui n’est ni clôturé ni archivé. Limites : la liste des réserves
+  de la campagne attend la version 2 du modèle (BAO-13) ; après la version 2 du modèle, générez un nouveau
+  procès-verbal. Un poste d’une version plus ancienne qui régénère ou compare ce document élargit la liste ; un compte
+  qui ne lit pas toutes les exécutions du projet ne génère pas le procès-verbal.
 
 Sur une copie partielle, les compteurs ne portent que sur les éléments visibles, et la page le dit. Le logiciel n’écrit
 jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un procès-verbal.
@@ -274,7 +285,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   (ni commandé, ni payé, ni devis) et aucune date, sauf un champ que le type rend obligatoire, demandé dans l’aperçu.
   Si la méthode a plusieurs types de lignes qui suivent le prévu, vous choisissez le type. **Confirmer le report au
   budget** crée la ligne et dit « Ligne budgétaire créée : prévu 1 000 € » ; elle est comptée par l’onglet **Budget**
-  comme toute autre ligne. L’enveloppe et les autres lignes ne changent jamais. Une économie (impact négatif) ou un
+  comme toute autre ligne. Les autres lignes ne changent jamais ; l’enveloppe monte du même montant (voir plus bas). Une économie (impact négatif) ou un
   impact nul est montré, jamais reporté. **Annuler** met la ligne à la corbeille (restaurable ; l’historique garde tout)
   et retire la trace ; une ligne modifiée depuis le report est gardée, et la page le dit. Un second report de la même
   demande est refusé tant que la trace existe ; sans le droit de retirer un lien, **Annuler** met la ligne à la
@@ -283,6 +294,23 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   rien à reporter. ».
 - **Devise** : les montants des impacts sur le coût sont maintenant affichés dans la **devise du budget** de la méthode
   (« € » si le budget n’en règle pas).
+- **L’enveloppe monte avec le report** (décision du propriétaire, D-274) : le report au budget relève aussi l’**enveloppe**
+  du projet du même montant, dans la même action. Une enveloppe de 10 000 € et une demande de +1 000 € donnent une
+  ligne prévue à 1 000 € et une enveloppe de 11 000 € ; l’aperçu le dit avant (« Enveloppe : 10 000 € → 11 000 € ») et
+  le message après (« Ligne budgétaire créée : prévu 1 000 € ; enveloppe relevée à 11 000 € »). Les autres lignes ne
+  changent pas ; une économie n’est toujours pas reportée, enveloppe comprise. Si la fiche du projet a changé depuis
+  l’ouverture de l’aperçu, rien n’est écrit : « La fiche du projet a changé : rouvrez l’aperçu. ».
+- **Quand seule la ligne est créée** : si le budget de la méthode n’a pas de champ d’enveloppe (« Pas d’enveloppe dans
+  la méthode : seule la ligne est créée. ») ; si l’enveloppe du projet n’est pas saisie (« Enveloppe non saisie : rien
+  à relever. » : elle n’est jamais comptée comme 0) ; si votre compte ne peut pas modifier la fiche du projet
+  (« L’enveloppe n’est pas relevée : votre compte ne peut pas modifier la fiche du projet. »).
+- **Annuler le report et l’enveloppe** : le même **Annuler** met la ligne à la corbeille, retire la trace et remet
+  l’enveloppe à sa valeur d’avant, **seulement si** elle vaut encore la valeur relevée ; si quelqu’un l’a changée depuis,
+  elle n’est pas touchée (« L’enveloppe a changé depuis le report : elle n’est pas remise. ») ; sans le droit de
+  modifier le projet : « Enveloppe gardée : votre compte ne peut pas modifier le projet. ». Une ligne gardée (changée
+  depuis le report, ou sans le droit de supprimer) garde aussi l’enveloppe relevée.
+- **Limite** : si deux postes reportent la même demande avant de s’être synchronisés, chacun relève l’enveloppe ; la
+  seconde hausse se voit à la synchronisation et se corrige à la main sur la fiche du projet.
 
 ## Clôturer, archiver, rouvrir
 

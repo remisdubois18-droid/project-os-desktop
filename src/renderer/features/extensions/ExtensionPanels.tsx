@@ -8,7 +8,8 @@
  */
 import { useState } from 'react';
 import type { ExtensionAppliedWrites, ExtensionPanelView } from '../../../core/contracts/api/extensions';
-import { panelDescriptionSchema, panelTextProblem, type PanelBlock, type PanelDescription } from '../../../core/extensions/panel';
+import { stripInvisibleChars } from '../../../core/domain/text';
+import { panelDescriptionSchema, type PanelBlock, type PanelDescription } from '../../../core/extensions/panel';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
@@ -18,11 +19,12 @@ import { useCodePlatformGate } from './code-platform';
 import { loadExtensionPanels } from './panels-load';
 import { RUN_OUTCOME_LABELS } from './labels';
 
-/** Nom d'extension affiché dans le cadre : caractères interdits d'un texte de panneau remplacés par « ? » (ADRN8-6). */
+/**
+ * Nom d'extension affiché dans le cadre (ADRN8-6) : caractères invisibles de la liste unique (`stripInvisibleChars`, CH-12)
+ * remplacés par « ? », jugés dans le nom entier (un emoji composé est gardé) ; lot G du nettoyage, D-274, CH-246.
+ */
 function safeName(name: string): string {
-  let out = '';
-  for (const ch of name.slice(0, 120)) out += panelTextProblem(ch, 1) === null ? ch : '?';
-  return out || '?';
+  return stripInvisibleChars(name.slice(0, 120), { replacement: '?' }) || '?';
 }
 
 export function ExtensionPanels({ ctx }: { ctx: ModulePanelContext }) {

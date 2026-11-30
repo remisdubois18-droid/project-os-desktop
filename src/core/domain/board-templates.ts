@@ -5,13 +5,16 @@
  * les **noms** d'étiquettes et les textes de cases d'une carte. On ne le modifie pas : on en enregistre un autre et on archive
  * l'ancien (restaurable, jamais supprimé).
  *
- * Deux usages d'une même règle de nettoyage (`cleanLine`, partagée avec le collage) : la **sauvegarde** refuse tout texte qui n'est
- * pas déjà propre (contrôle, bidirectionnel, largeur nulle, blancs aux bouts) — décision pure, identique à l'origine et au rejeu ;
- * la **lecture** (`readTemplate`) ne se fie à rien de ce qui est stocké (un fichier du projet forgé n'est pas contrôlé sur ces
- * colonnes) : texte nettoyé, bornes tenues, sinon le modèle est marqué « inutilisable » — jamais une exception.
+ * Deux usages d'une même règle de nettoyage (`cleanLine`, partagée avec le collage) : la **sauvegarde** refuse, à l'origine, tout
+ * texte qui n'est pas déjà propre (invisible ou trompeur, blancs aux bouts) ; **au rejeu**, seuls les contrôles et les marques de
+ * direction sont refusés (`CONTROL_CHARS`, `DIRECTION_CHARS` ; B2, B3 de D-274) et la valeur reçue est gardée telle quelle — deux
+ * postes de versions différentes ne divergent pas. La **lecture** (`readTemplate`) ne se fie à rien de ce qui est stocké (un fichier
+ * du projet forgé n'est pas contrôlé sur ces colonnes) : texte nettoyé, bornes tenues, sinon le modèle est marqué « inutilisable » —
+ * jamais une exception ; une clé de champ gardée n'y est jugée que sur les contrôles, la direction et les blancs aux bouts.
  */
 import { cleanLine } from './board-paste';
 import { LABEL_NAME_MAX, LABELS_PER_CARD_MAX } from './labels';
+import { CONTROL_CHARS, DIRECTION_CHARS } from './text';
 
 /** Bornes [H] : modèles actifs par projet, titre, cases, texte d'une case, étiquettes, taille des champs (JSON). */
 export const TEMPLATES_MAX = 50;
@@ -43,31 +46,41 @@ export interface TemplateDraft {
 }
 
 const clean = (v: string): boolean => v !== '' && v === cleanLine(v);
+/** Texte gardé ou reçu d'un autre poste (rejeu, lecture) : non vide, sans blanc aux bouts, sans contrôle ni marque de direction. */
+const kept = (v: string): boolean => v !== '' && v === v.trim() && !CONTROL_CHARS.test(v) && !DIRECTION_CHARS.test(v);
 
 /** Valeurs de champ admises (celles de `fieldValueSchema`) : texte, nombre, booléen, liste de textes, rien. */
 const isFieldValue = (v: unknown): boolean => v === null || typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (Array.isArray(v) && v.every((x) => typeof x === 'string'));
 
-/** Problème de forme d'un jeu de champs (clés réservées, valeur inattendue, taille), ou `null`. Pure : même réponse partout. */
-export function fieldsProblem(fields: unknown): string | null {
+/**
+ * Problème de forme d'un jeu de champs (clés réservées, valeur inattendue, taille), ou `null`. Pure : même réponse partout. Une clé
+ * est jugée par `cleanLine` seulement pour une saisie nouvelle (`fresh`) ; par défaut (lecture d'un modèle ou d'une copie, rejeu),
+ * sur les contrôles, la direction et les blancs aux bouts : un modèle ancien ne devient pas illisible par la règle nouvelle.
+ */
+export function fieldsProblem(fields: unknown, { fresh = false }: { fresh?: boolean } = {}): string | null {
   if (typeof fields !== 'object' || fields === null || Array.isArray(fields)) return 'Les champs du modèle ne sont pas lisibles.';
   const entries = Object.entries(fields as Record<string, unknown>);
-  if (entries.some(([k]) => RESERVED_KEYS.has(k) || k === '' || k !== cleanLine(k))) return 'Un nom de champ du modèle n’est pas permis.';
+  if (entries.some(([k]) => RESERVED_KEYS.has(k) || !(fresh ? clean(k) : kept(k)))) return 'Un nom de champ du modèle n’est pas permis.';
   if (entries.some(([, v]) => !isFieldValue(v))) return 'Une valeur de champ du modèle n’est pas permise.';
   if (JSON.stringify(fields).length > TEMPLATE_FIELDS_MAX_CHARS) return 'Les champs du modèle sont trop volumineux.';
   return null;
 }
 
-/** Problème de forme d'un modèle à enregistrer (décision pure, identique à l'origine et au rejeu), ou `null`. */
-export function validateTemplateDraft(d: TemplateDraft): string | null {
-  if (!clean(d.title)) return 'Le titre du modèle est obligatoire et ne contient ni saut de ligne ni caractère de contrôle.';
+/**
+ * Problème de forme d'un modèle à enregistrer (décision pure), ou `null`. À l'origine, la règle de `cleanLine` ; au rejeu
+ * (`replayed`), seuls contrôles, marques de direction et blancs aux bouts sont refusés (aucun refus nouveau, B2, B3).
+ */
+export function validateTemplateDraft(d: TemplateDraft, { replayed = false }: { replayed?: boolean } = {}): string | null {
+  const ok = replayed ? kept : clean;
+  if (!ok(d.title)) return 'Le titre du modèle est obligatoire et ne contient ni saut de ligne ni caractère de contrôle.';
   if (d.title.length > TEMPLATE_TITLE_MAX) return `Le titre d’un modèle tient en ${TEMPLATE_TITLE_MAX} signes au plus.`;
-  const fields = fieldsProblem(d.fields);
+  const fields = fieldsProblem(d.fields, { fresh: !replayed });
   if (fields) return fields;
   if (d.labelNames.length > TEMPLATE_LABELS_MAX) return `Un modèle garde ${TEMPLATE_LABELS_MAX} étiquettes au plus.`;
-  if (d.labelNames.some((n) => !clean(n) || n.length > TEMPLATE_LABEL_NAME_MAX)) return `Un nom d’étiquette est vide, trop long (${TEMPLATE_LABEL_NAME_MAX} signes au plus) ou contient un caractère de contrôle.`;
+  if (d.labelNames.some((n) => !ok(n) || n.length > TEMPLATE_LABEL_NAME_MAX)) return `Un nom d’étiquette est vide, trop long (${TEMPLATE_LABEL_NAME_MAX} signes au plus) ou contient un caractère de contrôle.`;
   if (new Set(d.labelNames).size !== d.labelNames.length) return 'Une étiquette est citée deux fois dans le modèle.';
   if (d.entries.length > TEMPLATE_ENTRIES_MAX) return `Un modèle garde ${TEMPLATE_ENTRIES_MAX} cases au plus.`;
-  if (d.entries.some((t) => !clean(t) || t.length > TEMPLATE_ENTRY_MAX)) return `Le texte d’une case est vide, trop long (${TEMPLATE_ENTRY_MAX} signes au plus) ou contient un caractère de contrôle.`;
+  if (d.entries.some((t) => !ok(t) || t.length > TEMPLATE_ENTRY_MAX)) return `Le texte d’une case est vide, trop long (${TEMPLATE_ENTRY_MAX} signes au plus) ou contient un caractère de contrôle.`;
   return null;
 }
 

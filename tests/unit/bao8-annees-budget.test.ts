@@ -159,8 +159,8 @@ describe('rangées « Par année » (4c-2)', () => {
       ['Non réparti', 'unallocated', 0, 1000, 0, 0],
       ['Année non connue', 'unknown_year', 1, 0, 0, 1000],
     ]);
-    // Seul l'identifiant des pièces est rendu sur la ligne (comme avant 4c) : ni montant, ni date.
-    expect(s.lines[0]!.linked!.sources).toEqual([{ itemId: 'c1' }, { itemId: 'f1' }, { itemId: 'f2' }]);
+    // Sous-étape 4c-3 (D-274) : les sources sont rendues entières sur la ligne (avant : leur seul identifiant) ; le filtre d'accès n'y laisse que les pièces lues.
+    expect(s.lines[0]!.linked!.sources).toEqual(extra.lines!['id-B-1']!.sources);
   });
 
   it('ordre : années croissantes (même hors de la ligne), puis « Non réparti », « Année non connue », « Sans année » ; lignes annulées exclues', () => {
@@ -216,7 +216,7 @@ describe('explication « Ventilation par année » réécrite', () => {
     expect(text).not.toContain('deux lignes');
     expect(text).toContain('« Non réparti »');
     expect(text).toContain('« Année non connue »');
-    expect(text).toContain('le réel par année des pièces d’achat viendra des dates des commandes et des paiements des factures');
+    expect(text).toContain('les pièces d’achat liées et datées vont à leur année : une commande à l’année de sa date, une facture au payé de l’année de sa date de paiement, une facture sans date de paiement dans aucune année');
     expect(text).toContain('Pour chaque colonne, la somme des rangées égale les totaux.');
   });
 });

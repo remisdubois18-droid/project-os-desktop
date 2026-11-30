@@ -375,6 +375,138 @@ facultatifs nouveaux) ; la session en écrit le texte au journal de cette fiche,
 - BAO-8 étape 3 attend cette étape (R-a3 change les totaux de `cost.ts`). BAO-26 étape 4 (nivellement) attend aussi toutes les
   étapes de BAO-4 et de BAO-5 (CH-143). *(Orchestrateur, moment A, D-267.)*
 
+## Lecteur interne des taux pour le réalisé valorisé (S1-D1), lancement (moment A, ORCH)
+
+- **Niveau 1 : Opus 5.5, effort moyen.** Raison : lecteur interne entre deux modules ; aucun droit, aucune méthode, aucun écran nouveau.
+  Branche `claude/bao-5-lecteur-taux`, partie de `551fa52bf` (branche `claude/orch-sauvegarde`). **UC** : UC-15, UC-18. *(Orchestrateur, moment A, D-274.)*
+- **Origine** : demande S1-D1 de la source S1 (fiche BAO-4, « Source S1 du réalisé valorisé ») **accordée** par la coordination avec un
+  ajustement (relecture S1, m4 et m5) : le lecteur rend aussi la résolution des personnes de BAO-5, pour que la valeur acquise compte les
+  mêmes personnes que les coûts de BAO-5 (CH-12). *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **Contrat, texte exact**, dans `src/core/resources/index.ts`, juste après `NO_ASSIGNMENTS_SOURCE` :
+   ```ts
+   /**
+    * D-274, S1-D1 — lecteur interne des **taux enregistrés**, pour le réalisé valorisé (BAO-4, source S1 ; BAO-24 étape 2a). Le module
+    * `resources` l'inscrit à l'ouverture de l'espace sous cette clé ; aucune méthode de l'API ni aucun écran ne l'expose. **Aucun contrôle
+    * de droit ici** : seul le consommateur filtre. `rates` : les taux d'aujourd'hui, chaque `personId` déjà résolu (personne absorbée →
+    * personne gardée ; personne retirée : absente) ; `resolvePerson` : la même résolution (`personIdResolver`), à appliquer aux temps.
+    * Jamais d'erreur : `null`.
+    */
+   export const RESOURCE_RATES_SERVICE = 'resources.rates';
+   export interface StoredRatesView {
+     readonly rates: readonly StoredRate[];
+     readonly resolvePerson: (personId: string) => string | null;
+   }
+   export interface ResourceRatesSource {
+     stored(): StoredRatesView | null;
+   }
+   export const NO_RATES_SOURCE: ResourceRatesSource = { stored: () => null };
+   ```
+2. `src/backend/modules/resources/index.ts` : inscription dans `onSessionOpen`, à côté de `RESOURCE_ASSIGNMENTS_SERVICE` ; le commentaire
+   du module dit que ce lecteur des taux est interne et sans droit.
+3. `src/backend/modules/resources/service.ts` : méthode `storedRates(): StoredRatesView | null`, qui réemploie `resolver(this.directory())`
+   et les lectures des taux déjà présentes (`rateRows`, `ratesByPerson`) : aucune seconde résolution (CH-12) ; aucune décision d'accès,
+   aucun refus inscrit, aucun événement ; toute erreur → `null`.
+4. **Consommateur** (passage CH-271, fichier de BAO-4) : `src/backend/modules/timesheets/service.ts`, l. 168-179 (constante privée,
+   interface et repli retirés, remplacés par l'import de `src/core/resources`) et l. 321-323 (`resolvePerson` de la vue à la place de la
+   liste des personnes). Changement voulu, à dire au journal : un temps resté sous l'identifiant d'une personne absorbée (projet clos,
+   archivé ou à la corbeille, règle D4) prend désormais le taux de la personne gardée, comme dans les coûts de BAO-5 ; une personne
+   retirée n'a toujours aucun taux.
+5. Rien d'autre : ni contrat d'API, ni `access/**`, ni catalogue, ni écran.
+
+**Fichiers** : `src/core/resources/index.ts`, `src/backend/modules/resources/{index,service}.ts`, passage CH-271 ci-dessus, essais
+`tests/integration/bao5-lecteur-taux.test.ts` (nouveau) et `tests/integration/bao4-realise-valorise.test.ts` (ajouts), cette fiche et la
+fiche BAO-4 (journal seulement). *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : lecteur inscrit et retrouvé par sa clé ; Paul à 500 € par jour, 2 jours sur un élément → 1 000 € par la source
+S1 **avec le vrai lecteur** (aucun faux) ; Claire absorbée par Paul : ses taux visent Paul ; personne retirée : aucun taux (relecture S1,
+m1) ; projet à la corbeille → `null` (relecture S1, m2) ; projet clos avec un temps de Claire absorbée → au taux de Paul ; aucun
+`access.denied` et aucun événement de plus ; erreur de lecture → `null` ; poste seul et équipe donnent la même vue. **Mutations** : lecteur
+non inscrit ; résolution remplacée par l'identité ; personne retirée gardée ; S1 qui garde sa liste des personnes. Chacune tuée. Rejouer
+`bao4-*`, `bao5-*`, `res-pers*`. *(Orchestrateur, moment A, D-274.)*
+
+**Limite à écrire** (relecture S1, m3) : la source arrondit jour par jour ; BAO-24 devra sommer les jours ou accepter un écart au centime. *(Orchestrateur, moment A, D-274.)*
+
+**Corrections de la relecture indépendante du moment A (niveau 1, « prête avec corrections ») — elles priment sur le texte ci-dessus ; les décisions de la coordination qui suivent priment sur elles** *(Orchestrateur, moment A, D-274.)*
+
+1. **Point 4 de l'« Attendu », texte à remplacer :**
+   « Changement voulu, à dire au journal : un temps resté sous l'identifiant d'une personne absorbée (projet clos, archivé ou à la corbeille, règle D4) prend désormais le taux de la personne gardée, comme dans les coûts de BAO-5 ; une personne retirée n'a toujours aucun taux. »
+   **Texte proposé** (choix prudent et stable, conforme à D4 point 3 et à D-274) :
+   « Aucun changement de règle : un temps resté sous l'identifiant d'une personne absorbée (projet clos ou archivé, règle D4 point 3 ; temps d'une autre unité, point 5) reste sans taux, comme celui d'une personne retirée de la liste. La résolution par empreinte de BAO-5 ne vaut que pour ses propres lignes : elle oublie la personne absorbée dès la première écriture suivante (`reconcile`, puis `syncKnown`) et ne connaît pas une personne qui n'a jamais eu de taux ni d'affectation. La source S1 applique donc `resolvePerson` aux temps, mais `storedRates()` le rend sous la forme : personne de la liste → elle-même ; sinon → `null`. Les taux, eux, sont rangés sous la personne d'aujourd'hui (clé de `ratesByPerson`, jamais le `person_id` de la ligne). »
+   Variante, si la coordination garde son ajustement de D-274 : modifier `syncKnown` pour garder l'empreinte d'une personne absorbée tant qu'elle se résout. Il faut alors écrire en limite que Claire sans taux ni affectation chez BAO-5 reste sans taux. Je la déconseille : la règle dépendrait de l'historique de BAO-5.
+2. **Contrat, commentaire.**
+   Remplacer : « `resolvePerson` : la même résolution (`personIdResolver`), à appliquer aux temps. »
+   Par : « `resolvePerson` : personne de la liste d'aujourd'hui → elle-même ; sinon `null` (règle D4 : les temps d'une personne absorbée suivent par le port `personMerged`, jamais par l'empreinte). »
+   Corriger aussi le point 3 : « qui réemploie `resolver(this.directory())` » devient « qui réemploie `resolver(this.directory())` pour les taux seulement ».
+3. **Bornes du consommateur.**
+   Remplacer : « l. 168-179 (constante privée, interface et repli retirés, remplacés par l'import de `src/core/resources`) et l. 321-323 »
+   Par : « l. 46 (import : `RESOURCE_RATES_SERVICE`, `NO_RATES_SOURCE`, `type ResourceRatesSource` ; `type StoredRate` retiré s'il ne sert plus), l. 168-179 (constante privée, interface et repli retirés) et l. 321-324 (`.stored()` rend la vue ; `rates` et `resolvePerson` pris dans la vue ; `listed` retiré) ».
+   La coordination recopie les mêmes bornes dans la ligne CH-271 du registre (l. 1574).
+4. **Fichiers.**
+   Remplacer : « `tests/integration/bao4-realise-valorise.test.ts` (ajouts) »
+   Par : « `tests/integration/bao4-realise-valorise.test.ts` (ajouts ; et, attentes changées volontairement, ancienne et nouvelle au journal : l. 24 et 36-38, faux lecteur et `RATES_KEY` retirés au profit de `RESOURCE_RATES_SERVICE` ; l. 211-216, l'essai « aucun lecteur des taux inscrit » devient « application sans module `resources` : `null` », avec `BACKEND_MODULES.filter((m) => m.id !== 'resources')`) ».
+   La même mention va dans CH-271.
+5. **Essais.**
+   Remplacer : « projet clos avec un temps de Claire absorbée → au taux de Paul »
+   Par : « projet clos avec un temps de Claire absorbée (Claire et Paul avec un taux, fusion, projet clôturé avant la fusion) → ce temps est sans taux (`unratedQuantity`), avant **et après** une écriture de BAO-5 qui suit la fusion (taux d'Hugo) ; les temps de Paul restent à son taux ».
+   Ajouter : « "Claire absorbée : ses taux visent Paul" est lu **avant** toute écriture de BAO-5 qui suit la fusion, sinon `reconcile` a déjà déplacé la ligne et la mutation "identité" survit ».
+6. **Mutations.**
+   Remplacer : « S1 qui garde sa liste des personnes »
+   Par : « `resolvePerson` de la vue qui rend la personne gardée par l'empreinte (tuée par l'essai du projet clos) ; S1 qui ignore `resolvePerson` (identité : tuée par "personne retirée : aucun taux" sur un temps) ».
+   Avec la correction 1, la mutation « S1 qui garde sa liste » ne se distingue plus du comportement voulu : elle ne prouve donc rien.
+7. **Limite à écrire, ajout** : « Le lecteur rend les taux d'aujourd'hui (question 1 de cette fiche) : le réalisé valorisé d'un projet clos change si un taux change. »
+
+**Décisions de la coordination sur les points ouverts** *(Orchestrateur, moment A, D-274.)*
+- Correction 1 **retenue** (au plus prudent, stable, conforme à D4 point 3) : aucun changement de règle ; un temps resté sous l'identifiant
+  d'une personne absorbée (projet clos ou archivé, autre unité) reste sans taux. `resolvePerson` de la vue : personne de la liste
+  d'aujourd'hui → elle-même ; sinon `null`.
+- **Partie 2 de la même session (cas rare, au plus prudent)** : `reconcile` (`src/backend/modules/resources/service.ts` l. 283-298) ne
+  réécrit plus les affectations d'une personne absorbée dans un projet **non modifiable** (clos, archivé, à la corbeille : même garde que
+  les écritures du module) ; elles y restent sous l'identifiant absorbé, comptées « personne retirée de la liste », comme les temps (D4
+  point 3). Essai rouge d'abord ; mutation : garde retirée. Commit à part.
+
+## S1-D1, relance 1 (relecture du moment C, « à corriger », moment A, ORCH)
+
+- **Niveau 1 : Opus 5.5, effort moyen.** Branche `claude/bao-5-lecteur-taux` (la même), partie de sa tête `e5c03fcc6` ; fusionner d'abord
+  `claude/orch-sauvegarde` (tête `0f75fdb3d` ou plus récente) et le dire au journal. *(Orchestrateur, moment A, D-274.)*
+- Relecture du moment C : partie 1 conforme ; partie 2 « à corriger » (B1). *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **B1, option (b), décidée par la coordination (au plus prudent, la plus simple)** : retirer la lecture ajoutée dans `partsOf`
+   (`src/backend/modules/resources/service.ts` l. 146 : revenir à `resolve`) ; garder seulement la garde de `reconcile` (l. 326-328 : un
+   projet non modifiable n'est jamais réécrit). Ainsi une part d'une personne absorbée se lit sous la personne gardée, comme avant, dans
+   tous les projets, et n'est réécrite que dans un projet modifiable.
+2. Essai rouge d'abord (sur la tête `e5c03fcc6`) : Beta actif, Claire affectée à 40 % ; fusion Paul ← Claire ; clôture de Beta **avant**
+   toute écriture de BAO-5 ; la part se lit sous Paul, avant et après une écriture de BAO-5 sur un autre projet (taux d'Hugo) ; rien n'est
+   réécrit dans Beta. Les essais de la partie 2 qui supposaient la lecture « personne retirée » sont recalés (ancienne et nouvelle attente).
+3. **Limite écrite** (fiche et guide 06, une phrase) : dans un projet clos, les parts d'une personne absorbée se lisent sous la personne
+   gardée, alors que ses temps y restent sans nom (règle D4) ; à la réouverture, la prochaine écriture de BAO-5 réécrit les parts, pas les
+   temps.
+4. Rejouer `bao5-*`, `bao4-*`, `res-pers*`, `portfolio*`, `cal-charge*`, `sav-anon*`.
+
+**Fichiers** : ceux de la consigne S1-D1, et le guide 06 (une phrase). *(Orchestrateur, moment A, D-274.)*
+
+**Corrections de la relecture du moment A (niveau 2, Sonnet 5.5, « prête avec corrections ») — elles priment sur le texte ci-dessus ; les décisions de la coordination qui suivent priment sur elles** *(Orchestrateur, moment A, D-274.)*
+
+1. **Attendu 1 : docstrings devenues fausses, à citer.** Après retrait de `own`, deux commentaires de service.ts mentent :
+   - le commentaire de `partsOf` (l. 141-145) : « comptée « personne retirée de la liste », comme les temps » ;
+   - le commentaire de `reconcile` (l. 311-314) : « comptée « personne retirée de la liste », comme les temps (D4 point 3) ».
+   Ajouter à l'attendu 1 : « Réécrire ces deux commentaires : la part reste sous l'identifiant absorbé en base et se lit sous la personne gardée (empreinte gardée par `syncKnown`) ; `modifiable` ne sert plus qu'à `reconcile`. »
+2. **Attendu 2 : essai sous-spécifié.**
+   - Remplacer « Les essais de la partie 2 qui supposaient la lecture « personne retirée » sont recalés (ancienne et nouvelle attente). »
+   - Par : « L'essai de la partie 2 (`bao5-lecteur-taux.test.ts` l. 118-157, titre et `readBeta`) est recalé : Beta lu sous Paul, parts réunies [Paul 70], charge calculée par la session (Paul seul, 10 j si le total y est), avant et après l'écriture ; lignes de Claire inchangées en base dans Beta, Gamma, Delta. L'essai B1 est un second `it` : Claire affectée dans Beta **actif**, fusion, clôture sans écriture de BAO-5 entre les deux, lecture, puis taux d'Hugo, relecture. Ajouter une assertion directe : la ligne de Claire de `resources_known_people` existe encore après l'écriture. Mutations, une à la fois : (M1) remettre la ligne `own` (l'essai B1 doit tomber) ; (M2) retirer la garde de `reconcile` (lignes réécrites, essai tombé) ; (M3) `syncKnown` qui ne compte que les projets modifiables dans `used` (essai tombé : part lue « retirée »). Ne pas restaurer par `git checkout` hors de la branche : `cmp` au fichier d'origine. »
+   - Sans M3 et sans l'assertion sur l'empreinte, rien ne prouve la stabilité demandée.
+3. **Attendu 3 : limite à préciser.**
+   - Remplacer : « les parts d'une personne absorbée se lisent sous la personne gardée, alors que ses temps y restent sans nom (règle D4) ; à la réouverture, la prochaine écriture de BAO-5 réécrit les parts, pas les temps. »
+   - Par : « dans un projet clos, archivé ou à la corbeille, les parts d'une personne absorbée se lisent sous la personne gardée (elles restent enregistrées sous l'ancien identifiant), alors que ses temps y restent comptés sans nom et sans taux (règle D4) ; à la réouverture, la prochaine écriture de BAO-5 (taux ou affectation, sur n'importe quel projet) réécrit les parts sous la personne gardée, pas les temps. »
+   - Placement : une phrase dans le guide 06 après l. 494 (« Fusion et retrait… ») et une ligne « Limites » au journal.
+   - Au journal, une entrée de relance : l'entrée « partie 2 » (l. 1061-1103) reste, mais son point 3 « lecture ajoutée » et son « point ouvert » sont à marquer « levés par la relance 1, option (b) ». Le point ouvert « réouverture » est ainsi traité, il n'a plus à rester ouvert.
+   - Le texte de la fiche l. 436 (« oublie la personne absorbée dès la première écriture suivante ») n'est plus vrai pour un projet clos : ajouter « sauf tant qu'un projet non modifiable garde une affectation sous son identifiant ».
+
+**Décision de la coordination** *(Orchestrateur, moment A, D-274.)* : l'échec « R-a » de `bao4-temps` (échéance écrite en dur, rouge depuis le 2026-11-30) est déjà corrigé à
+l'intégration (`0f75fdb3d`) ; après la fusion de `claude/orch-sauvegarde`, il doit être vert.
+
 ## Demandes au coordinateur
 
 - **D1 — `src/backend/modules/backup/anonymize.ts`** (titulaire SAV-ANON-COURRIELS, CH-130 ; pré-remplie au moment A) : classer
