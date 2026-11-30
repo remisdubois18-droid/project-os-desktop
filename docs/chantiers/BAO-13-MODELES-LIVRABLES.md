@@ -510,3 +510,40 @@ BAO-14 étape 4 relie l'emplacement « signataires » du procès-verbal à un ch
 
 **Fichiers** : ceux de l'étape 2 (consigne ci-dessus), plus le passage de deux lignes dans `generate` (D4). Jamais `.github/`, les
 contrats (sauf commentaires déjà permis par CH-131), `access/**`. *(Orchestrateur, moment A, D-274.)*
+
+**Corrections de la relecture du moment A (niveau 3, Fable 5.2, « prête avec corrections ») — elles priment sur le texte ci-dessus ; les décisions de la coordination qui suivent priment sur elles** *(Orchestrateur, moment A, D-274.)*
+
+**1. B1 : le type doit venir de la configuration, pas des lignes présentes (sinon la fuite reste).**
+Si la session écrit `lines.every((it) => readsType(it.typeKey))`, un projet sans aucune ligne rend les totaux et un projet avec une ligne cachée ne rend rien : Lea apprend encore qu'une ligne existe.
+- Remplacer : « si le type des lignes du budget est lu sans condition (`readsType`, jamais un repli élément par élément : `src/backend/modules/documents/service.ts` l. 2381-2387 et 2433). »
+- Par : « si **chaque type de ligne configuré du budget** (`resolveFinanceConfig(def).budget?.types`, `src/core/finance/config.ts` l. 169, lu, jamais modifié) est lu sans condition : `readsType`, sorti de `readsEach` (l. 2382-2386) pour servir aux deux, jamais un repli élément par élément (l. 2387 et 2433). La décision ne lit **aucune ligne existante** : le contrôle `byId` / `lines` des l. 2431-2433 disparaît. Budget non configuré : `{ configured: false }` comme aujourd'hui. `counts` (l. 2424) garde `readsEach`, inchangé. »
+- Essais à ajouter au point 1 : « trois états du même projet pour Lea (ligne cachée présente, ligne cachée supprimée, aucune ligne de budget) : réponse (`report`, `notices`) et texte du document (`readPart`) identiques ; Tom (`finance` + lecture par type de `ligne_budgetaire`) reçoit les totaux. Seconde mutation : types pris sur les lignes présentes au lieu de la configuration (rouge par l'état "aucune ligne"). »
+
+**2. D4 : dire où va la phrase, et l'écran ne la montrera pas.**
+- La réponse de `generate` est `{ document, version, report }` (`documents.ts` l. 1267), et les contrats sont interdits. Le seul endroit possible est `report.notices` de la réponse, sur une copie.
+- `GenerateDialog.tsx` l. 177 n'affiche que le nombre de valeurs absentes, puis `DocumentView.tsx` l. 211 et 475 relit le compte rendu rangé. La phrase ne serait donc jamais vue, alors que la lecture de la réponse 6 dit « la fenêtre de génération le dit ».
+- Ajouter au point 2 : « Lieu : `notices` d'une **copie** du `report` rendu (`service.ts` l. 3276, `{ ...result.report, notices: [...] }`) ; `result.report` est le même objet que `plans[].report` quand rien n'est restreint (l. 3248), il n'est jamais modifié. Condition : une correspondance `budget.totals` existe et `ctx.budget()` rend `null` ; jamais pour `{ configured: false }`. Écran : passage borné dans `src/renderer/features/documents/GenerateDialog.tsx` l. 177 (message de fin : les `notices` de la réponse y sont ajoutées), annoncé à SD (P-6) ; e2e : la phrase est vue par le compte qui génère. Essais : phrase présente dans `g.report.notices` pour Lea et Bea ; absente de `g.version.report`, de `g.document.versions[].report`, du fichier, et de `documents.get` lu par un autre compte. Mutation : phrase écrite dans le `report` rangé (rouge). »
+- Ajouter aux **Fichiers** : « `GenerateDialog.tsx` l. 177 (passage borné) ». Si la coordination refuse ce passage, l'écrire comme limite au guide et au journal.
+
+**3. Essais existants qui deviendront rouges sans être listés.** Ajouter un point :
+- `tests/integration/bao13-bilan-etapes.test.ts` l. 259-271 (Bea, sans « Lire le budget ») : le titre dit « rien sur le budget dans la réponse » et la l. 269 attend `not.toMatch(/budget du projet|ne lit pas|…/)`. Avec D4 la phrase est dite à Bea aussi (réponse 6 : « compte sans `finance.budget` → idem »). À retourner : phrase présente dans `g.report.notices`, absente du rangé, toujours aucun refus inscrit.
+- `tests/integration/bao13-bibliotheque.test.ts` l. 25 (titre), l. 29 (`[1, 1, 2, 2]` devient `[1, 1, 1, 2]`), l. 47-49 (`reserves_campagne` à retirer des emplacements et des listes), l. 97 (seul le bilan en version 2).
+- Anciennes et nouvelles attentes écrites au journal.
+
+**4. Textes à remettre en accord (non listés).** Ajouter :
+- `docs/guide/08-documents-modeles.md` l. 207-208 : « (« Lire le budget » et chaque ligne) » devient « (« Lire le budget » et la lecture de toutes les lignes du budget, donnée pour le type entier) ».
+- Même guide, l. 210-211 : retirer « Limite : la fenêtre de génération ne dit pas encore… » et la phrase « Le **Procès-verbal de recette** (version 2) ajoute… ».
+- `library-deliverables.ts` l. 11-12 : retirer le commentaire d'en-tête « Version 2 (… `reserves_campagne`) ».
+- `service.ts` l. 2355-2357 : le commentaire de `dataContext` dit encore « lit chaque ligne du budget (aucune ligne que `budgetOfReadLines` retirerait) ».
+
+**5. B2 : retirer la version 2 du procès-verbal suffit, avec deux précisions.**
+- `git diff 1260254c5..c69f66c76` ne touche le procès-verbal qu'aux l. 107 et 120, plus le commentaire. Les remettre rend le modèle identique à la base, donc `bao14-proces-verbal` doit redevenir vert sans changement. C'est déduit, non rejoué.
+- Autres effets : seulement ceux des corrections 3 et 4. `bao13-liaison` et `documents.test.ts` ne figent pas cette version.
+- Ajouter au point 3 : « La coordination retire les annonces P-6 de la version 2 (fiche SD, journal de BAO-14). »
+- Ajouter au point 5 : « rejouer aussi `tests/unit/bao14-restriction.test.ts` et `tests/integration/bao14-publication.test.ts` » (non rejoués au moment C).
+
+**Décisions de la coordination** *(Orchestrateur, moment A, D-274.)*
+- Passage borné accordé sur `src/renderer/features/documents/GenerateDialog.tsx` l. 177 (message de fin : les `notices` de la réponse),
+  annonce P-6 à SD faite par la coordination à l'intégration.
+- Cas rare au plus prudent : un lecteur qui lit toutes les lignes une par une (portée objet) n'a pas les totaux et reçoit la phrase ; limite
+  écrite au guide 08.
