@@ -212,7 +212,11 @@ L’administrateur renseigne, pour chaque compte, son **Responsable (N+1)** (col
 responsable **lit, en lecture seule**, les projets de son équipe :
 
 - l’**équipe** est toute la chaîne : ses subordonnés directs, et leurs subordonnés, et ainsi de suite ;
-- un **projet de l’équipe** est un projet dont un subordonné est propriétaire ou à qui un accès a été donné sur ce projet ;
+- un **projet de l’équipe** est un projet qu’un subordonné **lit en entier** : il en est propriétaire, ou il y a reçu
+  Lecture, Modification ou un rôle qui lui donne au moins toutes les lectures du projet, l’assistant mis à part (comme les
+  préréglages Contributeur, Valideur ou Observateur). Un rôle limité à un type d’élément, à quelques éléments ou à « ce dont
+  je suis responsable » n’en fait pas un projet de l’équipe : le responsable ne lit jamais plus que son collaborateur. Il n’y
+  lit pas non plus l’historique des demandes à l’assistant ;
 - le responsable **ne modifie rien** et n’a aucun droit sur la liste des accès. Pour qu’il prenne le relais, le propriétaire
   lui donne **Modification** sur ce projet, comme à n’importe qui ;
 - son droit de lecture **n’est pas enregistré comme une attribution** : il est recalculé à chaque appel d’après la hiérarchie.

@@ -719,6 +719,22 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
   devient » à compléter dans D-274 de `DECISIONS.md`) est écrite comme un ajout de la coordination : non fait par la session (section tenue
   par l'orchestrateur, `DECISIONS.md` réservé). *(EQUIPE-DROITS, étape 5b.)*
 
+- **1c-D1 (registre, CH-273 ; attente hors des lignes listées)** — `tests/unit/partage-projet.test.ts` : en plus des trois appels de
+  `derivedReads` et de l'essai l. 217 (listés), **l. 246** change, par conséquence directe de la décision (sélecteurs de groupe au lieu
+  de la nature « lecture ») ; détail, ancienne et nouvelle attente au journal de l'étape 1c. À ajouter aux lignes de CH-273 si la
+  coordination l'accepte. *(EQUIPE-DROITS, étape 1c.)*
+- **1c-D2 (étape 2, rappel de la décision de la coordination)** — subordonné désactivé : son N+1 continue de lire (règle de P1b,
+  essai `partage-projet.test.ts` l. 229-232, inchangé et vert). Hors de 1c ; à porter dans la consigne de l'étape 2. *(EQUIPE-DROITS, étape 1c.)*
+- **1c-D3 (intégration avec G1a)** — fusion à blanc avec G1a **non essayée** : `claude/equipe-droits-g1a` n'était pas sur le dépôt
+  distant à la livraison (`git ls-remote` vide). Lignes de `sharing.ts` touchées par 1c (numéros de la tête `a851eeaa8`) : 7 (import
+  gardé, deux lignes ajoutées après), 81-83 (commentaire), 97-98 (`MANAGER_READ_PERMISSIONS`), 123-124 et 127 (`derivedReads`) ; rien
+  entre 9 et 78, donc rien autour de `isSharingRole` (l. 49-51). *(EQUIPE-DROITS, étape 1c.)*
+- **1c-D4 (pour G1b)** — `derivedReads` juge **les permissions enregistrées du rôle** (`roles` de l'état). Le rôle
+  `systeme-personnalise` n'en a aucune (conception § 3.5 C5) : un accès personnalisé n'ouvre donc aucune lecture au N+1 (C8), même avec
+  tout sur Voir. Si G1b compile la grille dans `grantsFor` ou `heldPermissions` (et non dans `roles`), C8 reste vrai sans rien changer ;
+  si G1b la met dans les permissions du rôle de l'état, il doit garder C8 explicitement (l'essai unitaire 1c « accès personnalisé » est
+  à recaler alors avec une grille réelle). *(EQUIPE-DROITS, étape 1c.)*
+
 ## Questions au propriétaire
 
 Aucune ouverte : questions 1 et 2 répondues le 2026-11-27 ; 3 et 5 retirées (choix prudents appliqués) ; 4 non posée (règle stricte
@@ -1060,3 +1076,103 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     compte » (C-5b-2) ; le commentaire du contrat ne dit pas encore le refus (C-5b-1) ; l'e2e passe par deux des trois entrées (propositions de
     la charge, fusion libre de la liste) ; la troisième (propositions de la liste) ouvre la même fenêtre avec le même `self`, prouvée par la
     source et le rendu, pas par l'e2e ; aucun essai sur deux vrais postes ; rien n'est intégré au produit assemblé. *(EQUIPE-DROITS, étape 5b.)*
+
+- 2026-11-27 — **étape 1c, restitution de la session** (branche `claude/equipe-droits-1c`, depuis `a851eeaa8`, tête de
+  `claude/orch-sauvegarde`). Livré sur la branche, **non intégré** : l'intégration et la vérification sur le produit assemblé restent à
+  l'orchestrateur. *(Session EQUIPE-DROITS 1c.)*
+  - **UC** : UC-08, UC-36 (aucun dit « vérifié » : deux vrais postes jamais essayés, REV-EQ-5).
+  - **Contrôle des chevauchements** : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` au début et à la fin :
+    « **Verdict : aucun chevauchement trouvé** », 0 bloquant nouveau, 0 connu, 31 « à examiner » (dont `FICHIER_HORS_ATTRIBUTION` pour
+    `sharing.ts` et `service.ts`, passages CH-273) ; sortie identique au début et à la fin.
+  - **Règle appliquée** (décisions de la coordination, qui priment sur les corrections 3 et 7) [V] :
+    - `MANAGER_READ_PERMISSIONS` = lecture de chaque groupe de `ACCESS_GROUPS` sauf `providers` (sélecteurs `group`, nature `read`,
+      portée espace). `ACCESS_GROUPS` est **importée** de `catalog.ts` : aucun cycle (`catalog.ts` n'importe que `targets.ts`), donc pas
+      de paramètre. Cas rare tranché et dit : le groupe « sans précision » (`default`) est aussi écarté — `{ group: 'default', nature:
+      'read' }` ne couvre aucune méthode (la règle par défaut est une écriture ; essai : aucune règle `default` de nature lecture), et
+      `canDelegate` l'exige « tel quel » : le garder ferait qu'aucun rôle de lecture ne couvrirait jamais (Lecture comprise).
+    - `derivedReads(accounts, assignments, roles, rules)` : une attribution limitée au projet ne compte que si **son** rôle couvre chaque
+      permission de `MANAGER_READ_PERMISSIONS` sur ce projet : `asGranted` sur la portée de l'attribution, puis `canDelegate` avec les
+      seules permissions de ce rôle passées par `asGranted` (aide `roleCoversManagerRead`, CH-12 : aucune boucle « capacité par
+      capacité » réécrite). Le catalogue est un paramètre (`ACCESS_RULES` fourni par `load()`), jamais importé. Rôle introuvable, accès
+      personnalisé (rôle sans permission) : aucune. Rôles jamais reconnus par identifiant. Un cache par appel juge une fois un rôle dont
+      toutes les permissions sont d'espace (verdict identique sur tout projet) ; sinon par (rôle, projet).
+    - Cycle `sharing.ts` → `delegation.ts` → `decision.ts` → `sharing.ts` : toléré (rien lu au chargement), dit dans le commentaire ;
+      le premier import de `tests/unit/equipe-droits-1c-n1.test.ts` est `sharing.ts` seul ; le paquet de `node scripts/build.mjs` et un
+      paquet `esbuild` jetable (mesure ci-dessous) se chargent sans erreur.
+  - **Fichiers modifiés** :
+    - `src/core/access/sharing.ts` (CH-273) — lignes de la tête : après l. 7, **deux lignes d'import ajoutées** (nouvelles l. 8-9 :
+      `ACCESS_GROUPS`, `DEFAULT_GROUP`, `CapabilityRule` de `catalog.ts` ; `asGranted`, `canDelegate`, `GrantedPermission` de
+      `delegation.ts`) ; l. 81-83 (commentaire de la lecture dérivée, nouvelles l. 81-87) ; l. 97-98 (`MANAGER_READ_PERMISSIONS` et son
+      commentaire, nouvelles l. 100-109) ; l. 123-124 et 127 (`derivedReads`, son commentaire, l'aide `roleCoversManagerRead` et `NO_ITEM`,
+      nouvelles l. 134-191). Rien entre les l. 9 et 78 de la tête (zone de G1a, `isSharingRole` l. 49-51, intacte).
+    - `src/backend/modules/access/service.ts` (CH-273, `load()` seul) : rôles lus dans une constante, puis
+      `derivedReads(accounts, assignments, roles, ACCESS_RULES)` (l. 826-833 ; 3 lignes changées, 1 ajoutée).
+    - `docs/guide/13-comptes-equipe.md` : la puce « un **projet de l'équipe** … » (l. 215) réécrite (5 lignes) : le subordonné le lit en
+      entier ; un rôle limité n'en fait pas un projet de l'équipe ; pas l'historique des demandes à l'assistant.
+    - `tests/unit/partage-projet.test.ts` : appels de `derivedReads` l. 167, 187, 191 (`roles, RULES` ajoutés, attentes inchangées) ;
+      attentes changées l. 217 et l. 246 (ci-dessous, et demande 1c-D1).
+    - Nouveaux : `tests/unit/equipe-droits-1c-n1.test.ts` (10 essais), `tests/integration/equipe-droits-1c-n1.test.ts` (4 essais sur un
+      poste, 1 sur deux postes et un point) ; cette fiche.
+  - **Attentes changées** (volontairement) :
+    - `partage-projet.test.ts` l. 217. Ancienne : « même étendue que le rôle Lecture : aucune méthode de plus, aucune de moins »,
+      `expect(effective(viaManager)).toEqual(effective(viaRole))`. Nouvelle : « étendue du rôle Lecture sans le groupe `providers` »,
+      `expect(effective(viaManager)).toEqual(effective(viaRole).filter((m) => !assistant(m)))` (`assistant` : groupe `providers`, hors
+      « toujours permis ») et les quatre `providers.preview`, `providers.runs`, `providers.askPreview`, `providers.askRuns` sont bien parmi
+      les retirées.
+    - `partage-projet.test.ts` l. 246 (hors des lignes listées, 1c-D1). Ancienne : `heldPermissions(s, 'dir').every((h) => … h.grant.kind
+      === 'nature' && h.grant.nature === 'read' …)`. Nouvelle : `h.grant.kind === 'group' && h.grant.group !== 'providers' &&
+      h.grant.nature === 'read'`, et liste non vide. Même sens (« des lectures de projet seulement »).
+  - **Essais rouges d'abord** (sorties réelles gardées dans le brouillon de la session) :
+    - avant le code : unitaire `equipe-droits-1c-n1` « **8 failed | 1 passed (9)** » (le vert : cas positif Lecture/Modification/…, déjà
+      vrai) ; intégration « **5 failed (5)** », chacun pour la raison attendue : l. 108 Sophie liste Alpha (`expected [ { …(16) } ] to deeply
+      equal []`), l. 142 `providers.runs` permis à Sophie, l. 168 « Lire un projet » seul ouvre Alpha à Sophie, l. 198 `updateRole` ne
+      retire rien, l. 261 réception `expected 'entire' to be 'none'` au point ;
+    - preuve finale, essais dans leur version définitive contre le code de la tête (`sharing.ts` et `service.ts` remis par `git show
+      HEAD:…`, puis restaurés, `cmp` identique) : « **16 failed | 15 passed (31)** » sur les trois fichiers (les 15 verts : cas positifs et
+      anciens essais de `partage-projet`).
+    - Une attente de mon propre essai deux postes était fausse et a été retirée avant le vert : `run.realigned` vaut vrai quand Max reçoit
+      Alpha, projet qui existait avant son accès (réalignement normal de la copie sur la portée, R-48), pas une divergence.
+  - **Verts** : `npx vitest run tests/unit/equipe-droits-1c-n1.test.ts tests/unit/partage-projet.test.ts` → « Tests 26 passed (26) » ;
+    `tests/integration/equipe-droits-1c-n1.test.ts` → « Tests 5 passed (5) ».
+  - **Cas couverts** [V] : Carla (N+1 Sophie, N+2 Dir) avec « Actions d'Alpha » : ni Sophie ni Dir ne lisent la fiche, les éléments,
+    l'historique ; `projects.list` vide ; refus identique à celui d'un compte hors équipe (nom remplacé), sans « Carla », « N+1 »,
+    « Responsable » ni le nom du rôle ; `managerReaders` vide ; `accountReach` = `none` (Sophie et Dir) ; `access.effective` sans raison
+    « Responsable (N+1) » et `projects.get` refusé. Lecture puis Modification données à Carla : Sophie lit Alpha, n'écrit pas, ne lit pas
+    `providers.runs` (Carla, elle, le lit) ; `managerReaders` = Dir et Sophie via Carla ; retrait : lecture retirée. Préréglages copiés :
+    Contributeur → lit sans `providers.runs` ; Responsable de projet → lit ; « Lire un projet » seul → ne lit pas. Unitaire en plus :
+    Valideur, Observateur, Administrateur, Propriétaire, rôle « lecture et objets » → lit ; « @moi », portée Beta attribuée sur Alpha,
+    deux moitiés de la lecture → rien ; même rôle « portée Beta » sur Beta et sur Alpha (deux ordres) → Beta seul ; un seul témoin par
+    projet ; `systeme-personnalise` avec grille et rôle introuvable → rien ; rôle réduit → lecture retirée. `updateRole` sur le poste :
+    retirée aussitôt, rendue aussitôt. **Deux postes et un point** : Nina (N+1 Max) avec « Actions d'Alpha » → `accountReach` au point
+    `none`, rien sur le poste de Max ; rôle qui lit tout et plus → `entire`, Max lit Alpha sur son poste, ni `providers.runs` ni
+    écriture ; `updateRole` sur le poste A → `none` au point, Max le perd sur son poste après synchronisation, aucune opération reçue en
+    échec ; `access_roles` identiques sur A, M et le point.
+  - **Mutations** (une à la fois, essais unitaires puis intégration si survivante ; `sharing.ts` remis et vérifié par `cmp` après chacune) :
+    (n1) filtre retiré → tuée (6 échecs) ; (n2) `some` au lieu de `every` → tuée (6) ; (n3) règle effacée des permissions du rôle → tuée
+    (1) ; (n4) portée du rôle remplacée par le projet → tuée (2) ; (n5) « Lire un projet » seul suffit → tuée (3) ; (n6) rôles reconnus par
+    identifiant (`isSharingRole` et `levelOfRole`) → tuée (4) ; (n7a) permission voulue non intersectée avec la portée de l'attribution →
+    tuée (12) ; (n7b) cache par rôle sans le projet → tuée (1) ; (n8) union des attributions du compte sur le projet → tuée (1) ; (n9)
+    `providers` gardé → tuée (5). **(n7c) survivante, mutant équivalent** : permissions du rôle non intersectées avec l'attribution
+    (`asGranted(p, WS)`) ; pour une portée voulue « projet entier », `scopeContains(s, P)` est vrai exactement quand l'intersection de
+    `s` avec P rend P : aucun essai ne peut la distinguer (26 et 5 verts). `asGranted` est gardé, comme la correction 2 le demande.
+  - **Rejoués** (un vitest à la fois) : `partage-projet*` (unitaire et intégration, deux postes compris), `tests/unit/access.test.ts`,
+    `bao27-*` (unitaires et intégration), `acces-fuites-*`, `coord-d268-*`, `equipe-droits-g0-*`, `equipe-droits-1c-*` : **41 fichiers,
+    371 essais verts** (sortie 0). Essais qui citent le guide 13 (`guide-cal-cadence`, `cal-mots-depart`, `bao27-ecran`,
+    `cal-personnes-ecrans`, `cal-jours-equipe-ecran`) : 11 fichiers, 117 verts. `npm run typecheck` : sortie 0 ; `npm run
+    lint:boundaries` : « Frontières d'architecture : conformes ». `node scripts/build.mjs` : sortie 0. `PROJECT_OS_REQUIRE_ACCESS=1 node
+    scripts/run-e2e.mjs tests/e2e/partage-projet.spec.ts tests/e2e/bao27-conges.spec.ts` : **3 passés** (dont « N+1 en lecture seule,
+    retrait du lien … (P1b) »), sortie 0. `equipe-droits-g1a-*` : absents (G1a non intégrée).
+  - **Réception sur les postes (point 3), constat** [V] : `projectReach` (`reach.ts`) calcule depuis `heldPermissions(state, …)`, l'état
+    étant celui de `load()` (`reachFor`, `service.ts` l. 3664-3675) ; au point, `authority.ts` l. 1921 et 2119 appellent
+    `access.accountReach`, donc le même `load()`. `derivedReads` n'est appelé que par `load()` (l. 833) : ni `reach.ts`, ni `sync`, ni le
+    point n'en gardent de copie. `updateRole` (l. 5072) et `deleteRole` (l. 5127) écrivent par `write()` (l. 764), dont le `finally`
+    appelle `invalidate()` (l. 755) ; le rejeu passe par les mêmes méthodes (prouvé par l'essai deux postes). **Aucun changement fait.**
+  - **Mesure** [V] (paquet jetable hors dépôt) : 60 comptes, 45 rôles (dont 40 limités à un projet), 400 attributions, 675 règles :
+    `derivedReads` en 25 à 32 ms par calcul. Le calcul n'est refait qu'à la relecture de l'état après une écriture d'accès.
+  - **Versions mélangées** (noté, rien à construire) : un poste resté sur une version d'avant 1c garde l'ancienne règle chez lui. Avec un
+    point à jour, le projet n'est pas remis au poste du N+1 (`none`) : il n'a rien à y lire. Dans un espace ouvert par plusieurs postes
+    dans un même dossier, le poste ancien décide seul (contrôle local, `api/access.ts` l. 14-15).
+  - **Limites** : rien n'est intégré au produit assemblé ; aucun essai sur deux vrais PC ; fusion à blanc avec G1a non essayée (1c-D3) ;
+    l'écran n'a pas été regardé (aucun écran changé ; le parcours e2e P1b passe) ; le coût du calcul croît avec le nombre d'attributions
+    dont le rôle a une portée autre que l'espace (mesure ci-dessus). **Aucune question nouvelle au propriétaire** ; cas rare tranché au
+    plus prudent : groupe `default` écarté (sans effet sur aucune méthode). *(Session EQUIPE-DROITS 1c.)*
