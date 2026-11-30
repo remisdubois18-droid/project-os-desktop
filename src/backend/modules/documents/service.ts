@@ -50,16 +50,23 @@ import {
   buildRenderModel,
   listItems,
   parseColumn,
+  parseDerivedSource,
   parseDocumentValue,
   parseSource,
+  PHASES_LIST,
   sameText,
   sampleRenderModel,
   sourceCatalog,
   validateBindings,
   valueKey,
+  type BudgetTotals,
   type BuiltModel,
   type DataContext,
 } from '../../../core/documents/sources';
+// BAO-13 étape 2 : nombres d'éléments et budget lus par les fonctions uniques du noyau (CH-12), jamais recalculés à part.
+import { computeCockpit } from '../../../core/domain/cockpit';
+import { resolveFinanceConfig } from '../../../core/finance/config';
+import { projectBudget } from '../../../core/finance/project-budget';
 import type { ReadControl } from '../../../core/documents/wordml';
 import { LIBRARY, libraryTemplate, previewLibrary } from '../../../core/documents/library';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -2338,17 +2345,114 @@ export class DocumentService {
 
   /* ============================================================ Données de référence */
 
+  /**
+   * Données d'un remplissage. BAO-13 étape 2 (D-274, réponse 6 ; règle des fuites D-267) : les données dérivées sont lues
+   * **à la demande** (une seule fois) et **sous les droits du compte de l'appel**, décisions à blanc (`checkServiceWrite`,
+   * aucune écriture ni trace), quel que soit l'usage (génération, aperçu avec un projet, écarts, reprise) :
+   * - étapes (`phases.overview` sur le projet, lecture synchrone `this.s.phases`) : rangées, étape en cours et son jalon de
+   *   sortie, comme les rend `phases.overview` ; méthode sans étape : aucune ;
+   * - nombres d'éléments (`computeCockpit` à la date de génération, aucun second calcul) : seulement si le compte lit
+   *   **chaque** élément vivant du projet (décisions `items.get`, raccourci par type) ;
+   * - totaux du budget (`projectBudget`, la recette unique du module Finance, CH-12) : seulement si le compte a « Lire le
+   *   budget » **et** lit sans condition **chaque type de ligne configuré du budget** (décision sur le type entier, jamais
+   *   élément par élément) ; sinon `null` : rien n'est repris, sans refus ni trace. Décision par les droits seuls (relance 1,
+   *   B1) : aucune ligne existante n'est lue pour décider — un lecteur par objet n'a jamais les totaux, qu'une ligne qu'il
+   *   ne lit pas existe ou non. Les pièces d'achat liées n'entrent dans aucun total (`computeBudget`, `extra`).
+   * Le refus d'une génération qui reprend des étapes ou des nombres illisibles reste celui d'`assertReadsEveryUsedItem`.
+   */
   private dataContext(project: Project, def: MethodDefinition, docType: ObjectTypeDef, doc: Item | null, version: number | null, restrict?: ReadonlyMap<string, ReadonlySet<string>>): DataContext {
+    const items = this.s.items.list({ projectId: project.id });
+    const date = toIsoDate(new Date(this.s.now()));
+    // Décision à blanc (aide commune avec `assertReadsEveryUsedItem`), prise à la demande ; toute erreur : non lu.
+    type DryRead = (method: string, target: Parameters<WorkspaceSession['checkServiceWrite']>[0]['target']) => boolean;
+    let decide: DryRead | undefined;
+    const reads: DryRead = (method, target) => {
+      try {
+        return (decide ??= this.dryRead(project, doc, `Lecture des données du document ${doc?.ref ?? ''}`.trim()))(method, target);
+      } catch {
+        return false;
+      }
+    };
+    const typeRead = new Map<string, boolean>();
+    // Lecture sans condition de tout le type dans le projet (cible sans objet).
+    const readsType = (typeKey: string) => {
+      let r = typeRead.get(typeKey);
+      if (r === undefined) typeRead.set(typeKey, (r = reads('items.get', { projectId: project.id, typeKey })));
+      return r;
+    };
+    const readsEach = (list: readonly Item[]): boolean =>
+      list.every((it) => readsType(it.typeKey) || reads('items.get', { projectId: it.projectId, typeKey: it.typeKey, objectId: it.id, subject: { title: it.title, state: it.state, fields: it.fields } }));
+    const once = <T,>(f: () => T): (() => T) => {
+      let done = false;
+      let value: T;
+      return () => {
+        if (!done) {
+          value = f();
+          done = true;
+        }
+        return value;
+      };
+    };
+    const live = items.filter((it) => !it.deletedAt);
     return {
       def,
       project,
       methodName: def.name,
       doc,
       docType,
-      items: this.s.items.list({ projectId: project.id }),
-      generation: { date: toIsoDate(new Date(this.s.now())), author: this.s.actor.name, version },
+      items,
+      generation: { date, author: this.s.actor.name, version },
       ...(restrict ? { restrict } : {}),
+      ...(def.phases.length > 0
+        ? {
+            phases: once(() => {
+              if (!reads('phases.overview', { projectId: project.id })) return null;
+              const ov = this.s.phases.overview(project.id);
+              const rows = ov.phases.map((p) => {
+                const m = def.phases.find((x) => x.key === p.key);
+                return { key: p.key, label: p.label, status: p.status, milestone: m?.exit?.label ?? `Fin de l’étape « ${p.label} »`, plannedEnd: p.plannedEnd, exitedAt: p.exitedAt };
+              });
+              return { rows, current: ov.phases.find((p) => p.key === ov.current)?.label ?? null, milestone: ov.milestoneLabel };
+            }),
+          }
+        : {}),
+      counts: once(() => {
+        if (!readsEach(live)) return null;
+        const c = computeCockpit(def, items, date);
+        return { overdue: c.overdue.length, done: c.progress.reduce((n, p) => n + p.done, 0), open: c.progress.reduce((n, p) => n + p.open, 0) };
+      }),
+      budget: once((): BudgetTotals | null => {
+        if (!reads('finance.budget', { projectId: project.id })) return null;
+        // B1 (D-267) : types de ligne pris dans la configuration de la méthode, jamais sur les lignes présentes ; type entier
+        // (`readsType`), jamais un repli élément par élément.
+        const lineTypes = resolveFinanceConfig(def).config?.budget?.types ?? [];
+        if (!lineTypes.every((t) => readsType(t.typeKey))) return null;
+        const b = projectBudget(def, items, project.fields);
+        if (!b.configured) return { configured: false };
+        const words: Record<string, string> = { planned: 'prévu', committed: 'commandé', actual: 'payé' };
+        const amounts = b.measures.filter((m) => m.available).map((m) => ({ label: words[m.key] ?? m.label, value: b.totals[m.key] }));
+        return { configured: true, currency: b.currency, amounts };
+      }),
     };
+  }
+
+  /**
+   * Décision de lecture « à blanc » pour le compte de l'appel (`checkServiceWrite`, aucune écriture ni trace) : aide privée
+   * commune à `dataContext` et à `assertReadsEveryUsedItem` (une seule construction de l'opération). Nature « document » :
+   * absente de `ServiceOperationKind` (même construction qu'`applyDivergence`).
+   */
+  private dryRead(project: Project, doc: Item | null, label: string): (method: string, target: Parameters<WorkspaceSession['checkServiceWrite']>[0]['target']) => boolean {
+    type WriteCheck = Parameters<WorkspaceSession['checkServiceWrite']>[0];
+    const info = this.s.callInfo();
+    const actor = this.s.actor;
+    const operation = {
+      kind: 'document' as string as WriteCheck['operation']['kind'],
+      operationId: info.operationId ?? doc?.id ?? project.id,
+      accountId: actor.id,
+      accountName: actor.name,
+      label,
+    };
+    return (method, target) => this.s.checkServiceWrite({ operation, action: 'update', method, target }).allowed;
   }
 
   /**
@@ -2392,7 +2496,9 @@ export class DocumentService {
    * - tout identifiant d'un champ « référence » repris (fiche, document, colonne d'un élément du type listé), que
    *   l'élément soit vivant, supprimé, d'un autre projet ou inconnu (aucun oracle d'existence) : un élément vivant du
    *   projet est rendu « réf. — titre » (`fieldText`) ;
-   * - correspondance d'une sorte inconnue (calcul impossible) : la fiche et tous les éléments vivants du projet.
+   * - correspondance d'une sorte inconnue (calcul impossible) : la fiche et tous les éléments vivants du projet ;
+   * - BAO-13 étape 2 : étapes (`phases.*`, liste `@etapes`) → « Lire les étapes et jalons » (`phases.overview`) ; nombres
+   *   d'éléments (`stats.*`) → tous les éléments vivants du projet ; totaux du budget : jamais un refus (voir `dataContext`).
    * Chaque lecture est décidée **à blanc** (`checkServiceWrite`, aucune écriture ni trace) pour le compte de l'appel :
    * même décision qu'un appel direct de cette lecture, permissions dérivées comprises (`authorizeServiceWrite`).
    * Charge : par type listé, une décision sur le type dans le projet (cible sans objet), accordée seulement à une lecture
@@ -2408,15 +2514,7 @@ export class DocumentService {
     if (info.replayed && info.replaySource === 'received') return;
     const actor = this.s.actor;
     type WriteCheck = Parameters<WorkspaceSession['checkServiceWrite']>[0];
-    // Nature « document » : absente de `ServiceOperationKind` (même construction qu'`applyDivergence`).
-    const operation = {
-      kind: 'document' as string as WriteCheck['operation']['kind'],
-      operationId: info.operationId ?? ctx.doc?.id ?? ctx.project.id,
-      accountId: actor.id,
-      accountName: actor.name,
-      label: `Génération du document ${ctx.doc?.ref ?? ''}`.trim(),
-    };
-    const reads = (method: string, target: WriteCheck['target']) => this.s.checkServiceWrite({ operation, action: 'update', method, target }).allowed;
+    const reads = this.dryRead(ctx.project, ctx.doc, `Génération du document ${ctx.doc?.ref ?? ''}`.trim());
     const itemTarget = (it: Item): WriteCheck['target'] => ({ projectId: it.projectId, typeKey: it.typeKey, objectId: it.id, subject: { title: it.title, state: it.state, fields: it.fields } });
     const live = ctx.items.filter((it) => !it.deletedAt);
     const byId = new Map(live.map((it) => [it.id, it]));
@@ -2428,9 +2526,22 @@ export class DocumentService {
       if (f?.type === 'reference' && typeof raw === 'string' && raw !== '') designated.add(raw);
     };
     let usesDoc = false;
+    // BAO-13 étape 2 (règle des fuites D-267) : étapes (`phases.*`, liste `@etapes`) → « Lire les étapes et jalons »
+    // (`phases.overview`, à blanc) ; nombres (`stats.*`) → chaque élément vivant du projet, comme le cas « tout ». Totaux du
+    // budget (`budget.totals`) : jamais refusés — repris seulement pour un compte qui lit tout le budget (`dataContext`),
+    // sinon rien, sans refus ni trace (D-274, réponse 6).
+    let usesPhases = false;
+    let usesCounts = false;
     for (const b of bindings as readonly { kind: string }[]) {
       if (b.kind === 'scalar') {
-        const p = parseSource((b as Extract<Binding, { kind: 'scalar' }>).source);
+        const source = (b as Extract<Binding, { kind: 'scalar' }>).source;
+        const derived = parseDerivedSource(source);
+        if (derived) {
+          if (derived.scope === 'phases') usesPhases = true;
+          else if (derived.scope === 'stats') usesCounts = true;
+          continue;
+        }
+        const p = parseSource(source);
         if (!p) continue;
         if (p.scope === 'project') {
           sheet = true;
@@ -2441,6 +2552,11 @@ export class DocumentService {
         }
       } else if (b.kind === 'list') {
         const lb = b as Extract<Binding, { kind: 'list' }>;
+        // Liste réservée des étapes : aucun type de la méthode ne porte cette clé ; jamais sautée sans contrôle.
+        if (lb.typeKey === PHASES_LIST) {
+          usesPhases = true;
+          continue;
+        }
         const type = findType(ctx.def, lb.typeKey);
         if (!type) continue;
         types.add(lb.typeKey);
@@ -2458,6 +2574,7 @@ export class DocumentService {
       sheet = true;
       for (const it of live) types.add(it.typeKey);
     }
+    if (usesCounts) for (const it of live) types.add(it.typeKey);
     const typeRead = new Map<string, boolean>();
     const readsType = (typeKey: string) => {
       let r = typeRead.get(typeKey);
@@ -2512,6 +2629,7 @@ export class DocumentService {
       }
     };
     const unread =
+      (usesPhases && !reads('phases.overview', { projectId: ctx.project.id })) ||
       (sheet && !reads('projects.get', { projectId: ctx.project.id })) ||
       (usesDoc && ctx.doc !== null && !readsItem(ctx.doc)) ||
       [...types].some((t) => !readsType(t) && live.some((it) => it.typeKey === t && !readsItem(it))) ||
@@ -3160,10 +3278,14 @@ export class DocumentService {
             version,
           });
         }
-        return { documentId: item.id, versionId, report };
+        // D4 (BAO-13, D-274 réponse 6) : totaux demandés par le modèle et non repris pour ce compte (droit du compte, jamais l'existence d'une ligne).
+        const budgetUnread = bindings.some((b) => b.kind === 'scalar' && parseDerivedSource(b.source)?.scope === 'budget') && ctx.budget?.() === null;
+        return { documentId: item.id, versionId, report, budgetUnread };
       });
       const document = this.get(result.documentId);
-      return { document, version: document.versions.find((v) => v.id === result.versionId)!, report: result.report };
+      // Phrase dite au seul compte qui génère : sur une copie du compte rendu de la réponse, jamais dans le compte rendu rangé (`plans[].report`).
+      const report = result.budgetUnread ? { ...result.report, notices: [...(result.report.notices ?? []), 'Totaux du budget non repris : votre compte ne lit pas tout le budget du projet.'] } : result.report;
+      return { document, version: document.versions.find((v) => v.id === result.versionId)!, report };
     } catch (e) {
       // Aucune écriture partielle : fichiers produits retirés si la transaction échoue. La copie de travail
       // d'un document existant n'a pas été touchée avant la transaction (relevé copié à côté seulement).
@@ -4797,6 +4919,7 @@ export class DocumentService {
    * par l'adaptateur, qui relit le chemin : même intervalle résiduel que l'aperçu d'une version (`previewFile`).
    */
   private divergenceReport(documentId: string, versionId?: string): { report: DivergenceReport; fileRefusal: PosError | null } {
+    const DERIVED_UNAVAILABLE = 'Valeur actuelle indisponible : ce compte ne lit pas cette donnée du projet.';
     const c = this.docContext(documentId);
     const rows = this.versionRows(documentId);
     const target = versionId ? rows.find((r) => r.id === versionId) : rows[rows.length - 1];
@@ -4834,8 +4957,26 @@ export class DocumentService {
     const bindings = parseJson<Binding[]>(base.bindings, []);
     const generated = parseJson<ReferenceValues>(base.reference_values, {});
     // Même restriction que la génération de la version de base (BAO-14) : aucun élément hors restriction n'est une ligne « ajoutée ».
-    const current = buildRenderModel(bindings, this.dataContext(c.project, c.def, c.type, c.item, Number(target.version), restrictionMap(storedRestriction(base.report))));
-    return { report: { ...head, baseVersion: Number(base.version), divergences: this.compare(c, bindings, generated, current, controls), unavailable: null }, fileRefusal: null };
+    const ctx = this.dataContext(c.project, c.def, c.type, c.item, Number(target.version), restrictionMap(storedRestriction(base.report)));
+    const current = buildRenderModel(bindings, ctx);
+    // BAO-13 étape 2 (règle des fuites D-267) : étapes, nombres ou totaux du budget que le compte de l'appel ne lit pas
+    // (`dataContext` les rend `null`) — aucune valeur actuelle n'est rendue : la valeur de la génération (contenu du
+    // document, déjà lu) tient lieu de valeur actuelle pour la comparaison, qui ne garde donc que les changements faits
+    // dans le document ; la valeur de référence rendue est vide et dite « indisponible ». Aucune ligne ajoutée ni retirée.
+    const withheld = new Set<string>();
+    for (const b of bindings) {
+      const scope = b.kind === 'list' ? (b.typeKey === PHASES_LIST ? 'phases' : null) : (parseDerivedSource(b.source)?.scope ?? null);
+      if (!scope) continue;
+      const unread = scope === 'phases' ? ctx.phases?.() === null : scope === 'stats' ? ctx.counts?.() === null : ctx.budget?.() === null;
+      if (!unread) continue;
+      withheld.add(b.slot);
+      const keys = Object.keys(generated).filter((k) => k === b.slot || k.startsWith(`${b.slot}[`));
+      for (const k of Object.keys(current.values)) if (k === b.slot || k.startsWith(`${b.slot}[`)) delete current.values[k];
+      for (const k of keys) current.values[k] = { ...generated[k]!, provenance: DERIVED_UNAVAILABLE };
+      if (b.kind === 'list') current.rows[b.slot] = [...new Set(keys.filter((k) => k !== b.slot).map((k) => k.slice(b.slot.length + 1, k.indexOf(']'))))];
+    }
+    const divergences = this.compare(c, bindings, generated, current, controls).map((d) => (withheld.has(d.slot) ? { ...d, referenceValue: null, provenance: DERIVED_UNAVAILABLE } : d));
+    return { report: { ...head, baseVersion: Number(base.version), divergences, unavailable: null }, fileRefusal: null };
   }
 
   private compare(
