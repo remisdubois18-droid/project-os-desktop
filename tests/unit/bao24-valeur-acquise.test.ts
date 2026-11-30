@@ -9,6 +9,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   computeEarnedValue,
+  earnedValueReadsDecided,
   type EarnedValueInput,
   type EarnedValueLineInput,
   type EarnedValueTaskInput,
@@ -533,6 +534,25 @@ describe('BAO-24 étape 2a, relance 1 — plafond de l’avancement (D-274, rép
     const text = run({}).explanations.find((e) => e.key === 'earnedValue')!.text;
     expect(text).toContain('si la tâche n’est pas terminée et que son reste est seulement calculé, au plus prévu ÷ passé');
     expect(text).toContain('terminée : 100 %');
+  });
+});
+
+describe('BAO-24 étape 2a, relance 1 — R1 : lectures du projet décidées dans l’aperçu des permissions', () => {
+  const READS = ['finance.config', 'finance.budget', 'projects.get'];
+  const mine = (decisions: Record<string, string>, account: unknown = { id: 'a' }) => ({ account, capabilities: Object.entries(decisions).map(([method, decision]) => ({ method, decision })) });
+  const all = (decision: string) => Object.fromEntries(READS.map((m) => [m, decision]));
+
+  it('mode individuel : oui ; en équipe : les trois lectures entières (`always` ou `granted`)', () => {
+    expect(earnedValueReadsDecided(mine({}, null))).toBe(true);
+    expect(earnedValueReadsDecided(mine(all('granted')))).toBe(true);
+    expect(earnedValueReadsDecided(mine(all('always')))).toBe(true);
+    expect(earnedValueReadsDecided(mine({}))).toBe(false);
+  });
+
+  it.each(READS)('`%s` partielle, refusée ou absente : non', (method) => {
+    for (const decision of ['partial', 'denied', 'unknown']) expect(earnedValueReadsDecided(mine({ ...all('granted'), [method]: decision })), decision).toBe(false);
+    const { [method]: _absent, ...rest } = all('granted');
+    expect(earnedValueReadsDecided(mine(rest))).toBe(false);
   });
 });
 
