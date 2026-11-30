@@ -1213,6 +1213,33 @@ les listes de points (mesure de la mémoire). Chacune tuée. Rejouer `tableau-bl
 - **Essais** : l'e2e sur le produit construit (`node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
   tests/e2e/tableau-blanc-6-exports.spec.ts`), rejoué deux fois de suite ; rejouer `tableau-blanc-5-parcours`, `schemas-t4-exports`. *(Orchestrateur, moment A, D-274.)*
 
+**Corrections de la relecture du moment A (niveau 2, Sonnet 5.5, « prête avec corrections ») — elles priment sur le texte ci-dessus ; les décisions de la coordination qui suivent priment sur elles** *(Orchestrateur, moment A, D-274.)*
+
+1. **Fichier du guide non nommé** (point 2). Dans « Fichiers » :
+   - Remplacer : `guide (« Le tableau blanc », limites de l'export)`
+   - Par : `docs/guide/04-projets-vues.md (sous-section « Le tableau blanc » > « Limites » seulement, l. 1480-1495 ; ni la section « Exporter », ni la liste des sortes)`
+   - Raison : sans chemin, la session peut toucher ailleurs. Le guide est lu par les essais de texte (liste de 25 fichiers au journal TB-5) : demander de les rejouer après modification, ou de dire lesquels.
+
+2. **Le cas 34 Mio est ambigu et risqué** (point 3 de l'orchestrateur et point 6).
+   - Phrase actuelle : « le SVG très grand (34 Mio) est servi par le chemin existant, et sa limite est dite au guide ».
+   - Deux mécanismes différents sont mélangés. Le SVG exporté par le service ne passe pas par la fenêtre. En revanche, le PNG charge ce SVG de 34 Mio dans `new Image()` via `data:...encodeURIComponent` (`png-export.ts:41`), ce qui peut dépasser 100 Mo de chaîne, avec une réduction au 1/25 sur 200 159 × 202 048. Le journal TB-3 (l. 1940-1942) dit que lisibilité et mémoire « relèvent de TB-6 ».
+   - Remplacer par : « Deux cas à l'e2e. (i) Tableau blanc de quelques éléments dont le dessin dépasse 16 384 points de côté (deux notes éloignées d'environ 17 000 points) : PNG réduit, dimensions relues = `pngSize(drawing, 1/d)` et phrase `PNG_REDUCED` affichée. (ii) Pire cas de `tests/unit/tableau-blanc-r1-taille.test.ts` (34 Mio ; reprendre sa construction dans la fixture) : exporter en SVG (octets écrits relus) puis en PNG. Les deux issues sont acceptées si elles sont dites : un PNG réduit relu, ou la phrase `PNG_TOO_LARGE` / le message du service, sans plantage de la fenêtre ni erreur de console. Le résultat observé est écrit au journal et au guide. Une fenêtre qui plante ou se fige est un défaut à remonter avec l'essai rouge, non corrigé. »
+   - Sans cette précision, un échec du cas (ii) laisse la session sans règle, et rien de `src/` ne pourrait le corriger.
+
+3. **Limite d'impression de 20 Mio non demandée à l'e2e** (point 2).
+   - TB-3 (l. 1938-1939) et TB-D11 (l. 890-891) disent « dit au guide en TB-5 ». Or le guide actuel (l. 1480-1495) ne contient pas la limite de 20 Mio à l'impression ni la réduction du PNG propre au tableau blanc.
+   - Ajouter dans « Attendu » : « le guide dit : (1) un tableau blanc très grand ne s'imprime pas en PDF au-delà de 20 Mio (phrase : « Impression impossible : le document dépasse 20 Mio. Réduisez le contenu, puis recommencez. »), le SVG reste exporté ; (2) le PNG est réduit, comme celui des schémas ».
+   - L'e2e de refus d'impression sur le pire cas est facultatif (il coûte cher). Si la session l'écarte, le dire au journal.
+
+4. **Précision du PDF « figure puis plan »**. Reprendre en toutes lettres : « chaque texte de note paraît au moins deux fois (figure, plan) ; `paths > 10` ; au moins un tracé au crayon ». Un tableau blanc sans tracé n'aurait pas assez de chemins, et `pdf.paths` ne distingue pas les notes des tracés. La fixture doit donc contenir des notes, un tracé, au moins deux lignes dans une note et une flèche. Un modèle comme celui de `tests/fixtures/tableau-blanc/models.ts` convient : le dire.
+
+5. **Rejeu** (point 4). Ajouter à « Essais » les essais qui rougiraient si le guide change : `npx vitest run tests/unit-web/tableau-blanc-5- ` plus les essais qui lisent `docs/guide/04-projets-vues.md` (`grep -l 04-projets-vues tests`). Aucun essai existant ne rougit à cause d'un nouvel e2e ou d'une nouvelle fixture : le registre n'impose rien de plus.
+
+6. **Mutations** (point 6). La consigne n'en demande aucune, alors qu'une preuve par mutation est la règle des tranches précédentes. Ajouter : « Prouver que l'e2e mord par deux mutations locales, remises ensuite et vérifiées par `cmp` : (M1) `pngScaleFor` forcé à 1 dans `png-export.ts`, qui doit rendre rouge le cas de réduction ; (M2) `FORMATS` du `WhiteboardEditor` sans filtre `.vsdx`, qui doit rendre rouge l'absence du bouton. Ces fichiers de `src/` sont modifiés pour l'essai seulement, remis avant tout commit. »
+   - C'est la seule exception au « aucun fichier de `src/` », à écrire expressément pour éviter qu'elle soit lue comme une violation.
+
+7. **Mineur** : « rejoué deux fois de suite » se lit comme deux lancements. Dire « deux lancements consécutifs, sans modification entre eux, chacun avec `1 passed` ».
+
 ## Journal
 
 ### 2026-11-26 — session TB-1 et TB-2 (D-272) : mise en route
