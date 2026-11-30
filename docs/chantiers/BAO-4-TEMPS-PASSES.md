@@ -968,6 +968,26 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
 - **E3-D3 — annonces et registre à inscrire par la coordination (rappel de la fiche)** : ligne `BAO4.semaine-tous-projets` ; note dans la
   preuve de `ERGO.mon-travail` et de `UC38.panneaux-modules` ; journal de la fiche PIL ; à l'intégration, jouer aussi les essais
   `module-panels` (joués ici : verts, voir le journal).
+- **S1-D1 — à BAO-5 : lecteur des taux enregistrés pour la source S1 (session S1, 2026-11-27, D-274 ; bloquant pour BAO-24 2a)**.
+  Constat vérifié : aucune lecture des taux n'existe dans le module `timesheets`, et aucune clé de service ne rend les taux à un autre
+  module (seule `resources.assignments`, des noms et des parts, `src/core/resources/index.ts` l. 54-65) ; les taux sont dans
+  `resources_rates`, lus par `rateRows` et résolus par `ratesByPerson` (`src/backend/modules/resources/service.ts` l. 104-116, avec
+  `resources_known_people` et `personIdResolver`). La fiche demandait de réemployer « `valueActuals` et sa lecture des taux, jamais
+  recopiée » : la session n'a ni lu les tables de BAO-5 ni recopié sa résolution (CH-12, `docs/CONTRACTS.md` : `session.db` pour ses
+  propres tables). Forme demandée à BAO-5 (proposition de la session, à confirmer) : dans `src/core/resources/index.ts`, une clé
+  `RESOURCE_RATES_SERVICE = 'resources.rates'` et `interface ResourceRatesSource { stored(): readonly StoredRate[] | null }` (taux par
+  personne d'aujourd'hui, exactement ceux de `ratesByPerson(resolve)` aplatis, comme `costOf` l. 182-185 ; **aucun contrôle de droit**,
+  jamais exposé par une méthode ni un écran ; jamais d'erreur : `null`), inscrite dans `onSessionOpen` de
+  `src/backend/modules/resources/index.ts`. Ensuite, chez BAO-4 : la constante privée `VALUED_RATES_SERVICE` et son interface
+  (`src/backend/modules/timesheets/service.ts` l. 168-179) remplacées par l'import, `RATES_KEY` de l'essai par la constante, et un essai
+  de bout en bout sans lecteur factice. **D'ici là, dans le produit assemblé, la source S1 rend toujours `null`.**
+- **S1-D2 — registre, ligne `BAO4.realise-valorise`** : la colonne des fichiers dit « `src/core/timesheets/valued.ts` (nouveau) » ; le
+  fichier existait (ajout à la fin), et la ligne omet `src/backend/modules/timesheets/service.ts` (méthode `valuedForEarnedValue`) et
+  l'essai `tests/integration/bao4-realise-valorise.test.ts`. État à porter par la coordination à l'intégration.
+- **S1-D3 — numéros de ligne pour BAO-24 (recalés sur la tête de cette session)** : inscription de S1 dans
+  `src/backend/modules/timesheets/index.ts` l. 70-73 (celle des restes passe de l. 65-67 à l. 67-69 : deux imports de plus) ; types de
+  S1 dans `src/core/timesheets/valued.ts` l. 161-191 (`valueActuals` reste l. 101) ; `export * from './valued'` est l. 15 de
+  `src/core/timesheets/index.ts` (la fiche disait l. 13). La fiche de BAO-24 (l. 382) cite encore l. 66-68.
 
 ## Questions au propriétaire
 
@@ -2169,6 +2189,73 @@ Questions **2, 3, 4, 5, 7, 8, 9, 11, 12, 13 : répondues (D-264)** ; **6 et 10 :
     (renvoi au chapitre 1 du guide), E3-D3 (registre et annonces). **Questions au propriétaire** : aucune nouvelle.
   - **Décisions encore ouvertes** : aucune de la session ; les propositions prudentes de la session (D4 : identifiants exigés par le
     port, projet introuvable traité comme non modifiable ; étape 3 : choix (a) à (f) de la partie 2) attendent la relecture du moment C.
+- 2026-11-27 — **Source S1 du réalisé valorisé (troisième partie, D-274) livrée sur la branche** (UC-15, UC-18 ; **aucun UC clos** :
+  la source rend `null` dans le produit assemblé tant que BAO-5 n'inscrit pas de lecteur des taux, demande S1-D1). Session à part,
+  partie de `e12bba3c2` (tête de `claude/orch-sauvegarde`, « D4 + étape 3 » comprise).
+  - **Machine** (vérifié) : `node_modules`, `node_modules/electron/dist/electron`, `build/one`, `build/access` présents ; Bubblewrap
+    `/usr/bin/bwrap` ; Node v22.23.5.
+  - **Lignes recalées sur `e12bba3c2`** : `export * from './valued'` est l. **15** de `src/core/timesheets/index.ts` (la section disait
+    l. 13) ; « après l. 68 » de `timesheets/index.ts` : l. 68 est la fermeture de `onSessionOpen`, l'entrée est posée après la
+    dernière inscription (l. 65-67), avant elle ; `valueActuals` reste l. 101. Après la session : voir S1-D3.
+  - **Fait, point par point** :
+    1. `src/core/timesheets/valued.ts` : texte de la section ajouté à la fin, **mot pour mot** (`TIMESHEETS_VALUED_SERVICE`,
+       `ValuedItemActual`, `ValuedByItem`, `TimesheetsValuedSource`, `NO_VALUED_SOURCE`), l. 161-191. Rien d'autre dans le fichier.
+    2. `src/backend/modules/timesheets/index.ts` : une inscription dans `onSessionOpen` (l. 70-73), texte de la section, et ses deux
+       imports. Aucune méthode d'API, aucun gestionnaire, rien au catalogue (vérifié : `grep -rn valuedForEarnedValue src` ne trouve
+       que l'inscription et la méthode).
+    3. `src/backend/modules/timesheets/service.ts` : méthode nouvelle `valuedForEarnedValue` (l. 303-355). Elle appelle `valueActuals`
+       au pas du jour (`period: 'day'`, `until`), une fois par élément pour `byItem`, une fois sur l'ensemble des temps comptés pour
+       `unratedQuantity` et `otherUnitEntries` : taux choisi par `chooseRate`, unité de la méthode, devise du budget (`rateContextOf`
+       de BAO-5) et arrondi sont ceux de l'aide, rien n'est recopié (CH-12). Aucun contrôle de droit ; jamais d'erreur (`null`).
+  - **Propositions de la session (cas non écrits, choix le plus prudent ; à confirmer au moment C)** :
+    (a) **taux** : aucune lecture des taux n'existe chez BAO-4 et aucune clé ne les rend (constat de S1-D1). La session ne lit pas
+    `resources_rates` (table de BAO-5) et ne recopie pas sa résolution des personnes (`resources_known_people`, `personIdResolver`) :
+    une copie divergerait (deux taux depuis une fusion). Elle lit les taux par une clé **proposée** `resources.rates`
+    (`stored(): StoredRate[] | null`, constante privée `VALUED_RATES_SERVICE`, `service.ts` l. 168-179), inerte tant que BAO-5 ne
+    l'inscrit pas : sans elle, la source rend `null`, jamais des montants à 0 ni « tout sans taux ». Les essais l'inscrivent avec
+    les taux que BAO-5 rend lui-même (`resources.project`, `rates`), jamais des taux écrits à côté ;
+    (b) **personne** : `resolvePerson` rend la personne si elle est dans la liste, sinon `null` (aucun taux) ; la fusion déplace déjà
+    les temps (port D4), une personne retirée n'a jamais de taux, même si un lecteur en rendait un ;
+    (c) **élément à la corbeille** : écarté (comme `items.list` du consommateur), en plus de `reads` ; projet inconnu ou à la
+    corbeille, charge non configurée, `reads` qui lève : `null` ;
+    (d) **jour rendu** : seulement s'il porte un temps qui a un taux appliqué (quantité comptée > quantité sans taux) ; un élément
+    sans aucun tel temps est absent ; l'ordre des éléments est celui de leur identifiant, les jours sont croissants ;
+    (e) **`until`** vaut aussi pour `unratedQuantity` et `otherUnitEntries` (même filtre que `valueActuals`).
+  - **Essais** : `tests/integration/bao4-realise-valorise.test.ts` (neuf, 10 essais) : deux éléments et deux personnes à taux
+    différents (montants par élément et par jour écrits à la main : 1 100, 200, 900) ; temps sans taux exclu et compté (3,5) ; `until`
+    inclus ; `reads` faux (et `reads` qui lève : `null`) ; élément à la corbeille ; personne fusionnée (2 j sans taux, puis 600 au taux
+    de la personne gardée) ; égalité de la somme des `byItem` avec `valueActuals(...).total.cost` sur les mêmes temps relus en base
+    (avec un temps sans taux et un temps d'une autre unité ; `unratedQuantity` et `otherUnitEntries` égaux aussi) ; sans module
+    (`NO_VALUED_SOURCE`, application sans `timesheets`) ; projet inconnu ; aucun lecteur des taux (`null`).
+  - **Commandes et résultats (réels)** :
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-4`, au début et à la fin : code 0, « Verdict : aucun
+      chevauchement trouvé » (seule note à examiner : `UC_PARTAGE` UC-18, déjà connue).
+    - Rouge d'abord : `npx vitest run tests/integration/bao4-realise-valorise.test.ts` avant le code : code 1, « Tests 9 failed (9) »,
+      chaque fois « TypeError: Cannot read properties of undefined (reading 'forProject') » (`NO_VALUED_SOURCE` absent). L'essai de
+      l'élément à la corbeille a été ajouté après le premier vert : son premier passage a échoué par une faute de l'essai
+      (`items.get` rend l'élément lui-même), corrigée ; sa mutation M6 ci-dessous le montre rouge sans le filtre.
+    - Vert : le même fichier, code 0, « Tests 10 passed (10) ».
+    - Mutations (`service.ts` muté puis rétabli depuis une copie, `cmp` vérifié ; un seul vitest à la fois), toutes tuées :
+      M1 temps sans taux compté (filtre des jours retiré) : 2 échecs ; M2 `until` exclu (`e.day < until`) : 2 échecs ; M3 `reads`
+      ignoré : 1 échec ; M4 quantité rendue pour montant : 6 échecs ; M5 `unratedQuantity` à 0 : 4 échecs ; M6 élément à la corbeille
+      compté : 1 échec.
+    - `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+    - `npx vitest run tests/unit/bao4- tests/integration/bao4- tests/unit-web/bao4-` : code 0, « Test Files 28 passed (28) »,
+      « Tests 275 passed (275) ».
+  - **Limites** : (1) **dans le produit, la source rend toujours `null`** : aucun module n'inscrit le lecteur des taux (S1-D1) ; les
+    montants ne sont vérifiés qu'avec un lecteur d'essai alimenté par la lecture réelle de BAO-5 ; BAO-24 2a reste donc bloquée en
+    substance ; (2) arrondi au centime par jour et par élément (celui de `valueActuals`) : sur un jeu dont les coûts ne tombent pas au
+    centime, la somme des jours peut s'écarter du total arrondi de quelques centimes (l'essai d'égalité est fait sur des montants
+    exacts) ; (3) un élément très chargé coûte un appel de `valueActuals` par élément (lecture en mémoire, aucun index ajouté) ; (4) essais
+    de bout en bout (`tests/e2e/bao4-*`) non joués : aucun écran ni méthode touchés ; (5) aucun essai sous Windows ; (6) suite complète
+    non jouée (seulement les essais `bao4-*`, la vérification de types et des frontières).
+  - **Fichiers** : `src/core/timesheets/valued.ts`, `src/backend/modules/timesheets/index.ts`,
+    `src/backend/modules/timesheets/service.ts`, `tests/integration/bao4-realise-valorise.test.ts` (neuf), cette fiche (demandes S1-D1 à
+    S1-D3 et cette entrée). Ni contrat d'API, ni `access/**`, ni `finance/**`, ni BAO-24, ni `docs/DECISIONS.md`, `docs/STATUS.md`,
+    registre, `docs/CONTRACTS.md`, `.github/`. Aucune dépendance nouvelle.
+  - **Demandes** : S1-D1 (lecteur des taux, à BAO-5 ; bloquante), S1-D2 (ligne du registre), S1-D3 (numéros de ligne pour BAO-24).
+    **Questions au propriétaire** : aucune. **Décisions encore ouvertes** : propositions (a) à (e) ci-dessus, et la forme de la clé
+    des taux (S1-D1), à trancher par la coordination avec BAO-5.
 
 ## Demande BAO-4-D4 : temps passés d'une personne fusionnée (moment A, ORCH)
 
@@ -2819,3 +2906,14 @@ La méthode du service est nouvelle chez BAO-4. Elle réutilise `valueActuals` e
 - personne fusionnée : temps rattachés à la personne gardée ;
 - sans module : `NO_VALUED_SOURCE`.
 - La somme des `byItem` est égale à `valueActuals(...).total.cost` sur le même jeu (essai d'égalité).
+
+## Source S1 — relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture indépendante : « conforme avec réserves », aucun bloquant, aucune fuite ; mutations tuées sauf deux (m1, m2).
+- **S1-D1 accordée** avec un ajustement : le lecteur des taux de BAO-5 rend aussi la résolution des personnes de BAO-5
+  (`personIdResolver`), il est inscrit dans `onSessionOpen`, ne contrôle aucun droit, n'est exposé par aucune méthode ni aucun écran et
+  rend `null` en cas d'erreur. Préalable de BAO-24 étape 2a. Tant qu'il manque, la source rend toujours `null` dans le produit assemblé.
+- S1-D2 fait (ligne du registre corrigée) ; S1-D3 : numéros exacts sur la tête.
+- À reprendre avec S1-D1 : essai « personne retirée = aucun taux » (m1), essai « projet à la corbeille → `null` » (m2), arrondi par jour
+  à connaître de BAO-24 (m3 : sommer les jours ou accepter un écart au centime), m4 réglé par la résolution de BAO-5.
+- (b) à (e) : choix prudents de la session gardés. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*

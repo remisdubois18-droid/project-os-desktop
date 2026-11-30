@@ -248,6 +248,46 @@ l'orchestrateur les adapte) : `tests/integration/scr-p-pack.test.ts` (pack SCR-P
 (empreintes des méthodes fournies), les essais de génération des documents (`tests/unit/documents.test.ts` et e2e
 `documents.*`) pour l'étape 4.
 
+
+## Relance 1 de l'étape 4 : bouton « Procès-verbal », lancement (moment A, ORCH)
+
+Consigne relue au niveau 2 (« prête avec corrections », corrections faites). *(Orchestrateur, moment A, D-274.)*
+
+Préalables tenus : EQUIPE-DROITS 3a et TB-3 intégrés et poussés (`d919109d0`). Contrat d'interface écrit par la coordination :
+`ProjectContext.generateDocument?(p: GenerateDocumentRequest)`, `FeatureModule.documentGenerator?` et `documentGenerator()` du registre
+(`src/renderer/features/types.ts`, `registry.ts`). *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 1, Opus 5.5, effort moyen** : écran et branchement ; la restriction des listes est déjà faite et relue au niveau 3 côté serveur ;
+  aucun droit, aucune méthode, aucun contrat nouveau ; relecture de niveau 3 au moment C. Branche `claude/bao-14-recette`. **UC** : UC-25. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **Fournisseur** : le module des documents (`src/renderer/features/documents/index.tsx`) déclare `documentGenerator`, qui rend
+   `GenerateDialog` avec `templateId`, `restrictLists` et `restrictNotes` de la demande (props déjà prévues par l'étape 4, CH-251).
+2. **Page projet** (`src/renderer/features/projects/ProjectPage.tsx`, passage CH-270, **hors** des l. 288-296 de 3a, déjà intégrée) :
+   quand `documentGenerator()` existe, le contexte reçoit `generateDocument` ; l'état de la demande vit **hors** du `useMemo` qui construit
+   `ctx` (l. 128-157 ; un `setState` est stable) et la page rend `render(ctx, demande, fermer)` ; sinon `generateDocument` reste absent.
+   Aucun import de `features/documents`.
+3. **Bouton « Procès-verbal »** par campagne dans `RecetteTab.tsx` : montré seulement si `ctx.generateDocument` existe, si
+   `decisionFor('documents.generate')` rend « oui » et si le projet s'écrit ; il appelle `generateDocument(pvDialogProps(...))`
+   (`src/core/quality/proces-verbal.ts` l. 84) ; modèles lus par `callIfAllowed` (`documents.listTemplates`, `documents.getTemplate`).
+4. **M1 (CH-12)** : `campaigns.ts` exporte la règle d'appartenance à une campagne (exécutions, cibles des anomalies selon `AnomalyScope`,
+   réserves) ; `campaignRestriction` (`proces-verbal.ts` l. 38-55) et `qualityOverview` l'appellent ; aucune seconde copie. Les tris
+   diffèrent aujourd'hui (`localeCompare` numérique contre `byRef`) : l'essai d'égalité couvre aussi l'ordre des identifiants ; `ref` n'est
+   écrit qu'une fois.
+5. **Guide 05** : le texte de la demande 6 (juste après la l. 226, point « Procès-verbal »), plus M2 : « après la version 2 du modèle,
+   générez un nouveau procès-verbal ».
+6. **Hors relance** : M5 (`ListRestriction` dérivé du schéma du contrat) attend la fin de BAO-13 étape 2, titulaire du contrat des documents.
+
+**Fichiers** : `src/renderer/features/quality/**`, `src/core/quality/**`, `src/renderer/features/documents/index.tsx` (déclaration du
+fournisseur seulement), `src/renderer/features/projects/ProjectPage.tsx` (CH-270), guide 05 (point « Procès-verbal »), essais `bao14-*`,
+`tests/e2e/bao14-*.spec.ts`, cette fiche. Jamais les contrats, `documents/service.ts`, `GenerateDialog.tsx` (sauf une demande). *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : unit-web du bouton (absent sans `generateDocument`, sans le droit, projet clos) ; branchement de la page (un
+fournisseur → `generateDocument` présent ; aucun → absent) ; essai d'égalité de la règle de campagne (M1) ; **e2e du troisième parcours** :
+campagne avec une exécution, une anomalie et une réserve → « Procès-verbal » → document généré, listes limitées à la campagne. Mutations : (p1)
+bouton sans le droit ; (p2) liste non restreinte ; (p3) règle de campagne recopiée ; (p4) `generateDocument` présent sans fournisseur.
+Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+
 ## Demandes au coordinateur
 
 1. **Étape 4 (procès-verbal) non commencée** : l'ordre écrit des préalables manque (BAO-13 étape 1 intégré avec sa liste
@@ -262,7 +302,7 @@ l'orchestrateur les adapte) : `tests/integration/scr-p-pack.test.ts` (pack SCR-P
    (2 lignes : import de `qualityModule`, `qualityModule,`) et `src/renderer/features/registry.ts` (2 lignes : import de
    `qualityFeature`, `qualityFeature,`), toutes après celles de `people`.
 
-5. **Étape 4, point d'entrée de la fenêtre de génération (bloquant pour le bouton « Procès-verbal »)** : la règle de frontières
+5. **[Tranchée le 2026-11-27 par la coordination : option (a), contrat `DocumentGenerator` écrit ; relance 1, CH-270]** **Étape 4, point d'entrée de la fenêtre de génération (bloquant pour le bouton « Procès-verbal »)** : la règle de frontières
    (`scripts/check-boundaries.mjs` l. 122-127) interdit à `features/quality` d'importer `features/documents/GenerateDialog.tsx`,
    et la fiche dit « s'il faut l'ouvrir avec des valeurs, demande un point d'entrée ». Le bouton n'est donc **pas** dans l'onglet.
    Proposition (au choix de la coordination) : (a) un point du contrat d'interface `ProjectContext` (`src/renderer/features/types.ts`),
@@ -714,3 +754,99 @@ n'apparaît plus dans le fichier.
 > version, réappliqués par la régénération et les écarts, retirés de toute réponse. `DataContext.restrict?` (noyau, additif).
 > Contrôle de lecture inchangé (par type). Jeton rendu à l'intégration (suivant : TB-3, puis BAO-13 étape 2).
 
+
+### Relance 1 de l'étape 4 (2026-11-27) — journal de la session (bouton « Procès-verbal », M1, guide 05)
+
+Partie de la tête de `claude/orch-sauvegarde` (`3abf5fd9b`). Machine vérifiée, aucune installation faite par la session :
+`node_modules` (320 paquets), Electron (`node_modules/electron/dist`), `build/one`, `build/access`, Bubblewrap (`/usr/bin/bwrap`).
+Clone superficiel : `git fetch --deepen=2000 origin claude/orch-sauvegarde` fait, base `990da057` lisible (`git cat-file -t` : `commit`).
+La branche distante `claude/bao-14-recette` (`50797ace9`) est ancêtre de `HEAD` (`git merge-base --is-ancestor` vrai) : push en avance
+simple, sans fusion. Hors projet : un `npx tsx` lancé une fois pour lire la méthode a mis `tsx` dans le cache de `npx` (aucune
+dépendance du dépôt, `package.json` non touché).
+
+**UC** : UC-25 — procès-verbal d'une campagne généré depuis l'onglet « Recette » sur le produit assemblé (troisième parcours e2e).
+UC-16 et UC-11 : compteurs inchangés, désormais calculés par la règle commune.
+
+**Fait, point par point (section « Relance 1 de l'étape 4 »)**
+1. **Fournisseur** — fait. `src/renderer/features/documents/index.tsx` déclare `documentGenerator.render(ctx, demande, fermer)`, qui
+   rend `GenerateDialog` avec `templateId` (`null` si absent : la fenêtre laisse choisir), `restrictLists`, `restrictNotes` ;
+   `onClose` et `onDone` ferment. `GenerateDialog.tsx`, `documents/service.ts`, `types.ts`, `registry.ts` : non touchés.
+2. **Page projet (CH-270)** — fait, hors des l. 288-296. `ProjectPage.tsx` : `generateDocumentEntry(generator, copie, open)` (exporté,
+   pur) ; `generateDocument` présent seulement si `documentGenerator()` rend un fournisseur **et hors copie partielle** (proposition, la
+   plus prudente : aucune écriture en copie ; sans effet visible, les onglets de module n'y sont pas montrés). État de la demande
+   (`useState<GenerateDocumentRequest | null>`) déclaré avant le `useMemo` de `ctx` ; `setState` passé tel quel ; demande effacée au
+   changement de projet ; rendu `generator.render(ctx, docRequest, closeDocRequest)` en fin de page. Aucun import de `features/documents`.
+3. **Bouton « Procès-verbal »** — fait. `RecetteTab.tsx` : colonne « Procès-verbal » du tableau des campagnes, un bouton par
+   campagne (nom accessible « Procès-verbal de la campagne CP-n — titre »), montré seulement si `ctx.generateDocument` existe, si
+   `decisionFor('documents.generate', projet)` rend « oui » (« partiel » le cache) et si le projet s'écrit ; le droit n'est lu que si
+   les deux autres conditions tiennent. Au clic, `openProcesVerbal` : `documents.listTemplates` puis `documents.getTemplate` du modèle
+   proposé, par `callIfAllowed` ; `generateDocument(pvDialogProps(…))` avec les listes calculées sur `ctx.items` (ce que le compte lit,
+   D-267). Lecture refusée (droit de lire les modèles non acquis) : la fenêtre s'ouvre sans modèle imposé, avec les listes restreintes ; lecture en échec : une phrase (`role="alert"`), la fenêtre ne s'ouvre pas *(rectifié par l'orchestrateur à l'intégration, relecture du moment C, mineur 1)*. Aucun rôle ni droit changé.
+4. **M1 (CH-12)** — fait. `campaigns.ts` exporte `campaignMembership(def, config, items)` → `(campagneId) => { executions, tests,
+   anomalies, reserves }` (tri fait une fois), `refField` et `byRef` ; `qualityOverview` et `campaignRestriction` l'appellent ;
+   `traceability.ts` reprend `refField` et `byRef` (ses deux copies retirées) : `ref` et le tri ne sont écrits qu'une fois.
+   Conséquence de l'unification (proposition, la plus prudente) : réserves déclarées **sans** `campaignField` → liste vide dans le
+   procès-verbal, comme les compteurs (avant : type omis, donc toutes les réserves du projet dans la liste).
+5. **Guide 05** — fait. Point « Procès-verbal » (texte de la demande 6) ajouté en fin de liste de « ## La recette », avec M2
+   (« après la version 2 du modèle, générez un nouveau procès-verbal ») et une phrase sur la condition du bouton (droit de générer,
+   projet ni clôturé ni archivé). Aucune phrase existante modifiée.
+6. **M5** — non fait (hors relance) : `ListRestriction` reste déclaré dans `proces-verbal.ts`.
+
+**Fichiers modifiés** : `src/core/quality/{campaigns,proces-verbal,traceability}.ts`, `src/renderer/features/quality/RecetteTab.tsx`,
+`src/renderer/features/documents/index.tsx` (déclaration du fournisseur), `src/renderer/features/projects/ProjectPage.tsx` (CH-270),
+`docs/guide/05-phases-jalons.md`, `tests/e2e/bao14-recette.spec.ts` (troisième essai) ; nouveaux : `tests/unit/bao14-regle-campagne.test.ts`,
+`tests/unit-web/bao14-bouton-pv.test.ts` ; cette fiche.
+
+**Commandes et résultats (recopiés de la sortie)**
+- début : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-14` : « Verdict : aucun chevauchement trouvé ».
+- rouge M1 (sources `src/core/quality/*` de `HEAD` remises le temps de l'essai) : `npx vitest run tests/unit/bao14-regle-campagne.test.ts` :
+  « Tests 4 failed | 2 passed (6) » (égalité des deux portées, réserves sans champ de campagne, garde de source ; les deux verts :
+  ordre et portée « exécution », déjà justes avant).
+- rouge écran : `npx vitest run tests/unit-web/bao14-bouton-pv.test.ts` : « Tests 9 failed | 2 passed (11) » (les deux verts : « sans le
+  droit » et « projet clos » — aucun bouton, vrai avant le bouton).
+- rouge e2e (produit construit depuis les sources de `HEAD`) : `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node
+  scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts -g "Procès-verbal"` : « 1 failed », « Expected: 2 Received: 0 » sur
+  `[data-quality="proces-verbal"]`.
+- vert : `npx vitest run tests/unit-web/bao14-bouton-pv.test.ts tests/unit/bao14-regle-campagne.test.ts` : « Tests 17 passed (17) ».
+- vert e2e : `node scripts/build.mjs` (sortie 0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts` :
+  « 3 passed » (dont le troisième parcours : campagne avec une exécution, une anomalie et une réserve, deux boutons, clic sur CP-1,
+  modèle proposé et verrouillé, phrase de restriction, document généré ; fichier avec l'exécution de CP-1 et sans celle de CP-2 ;
+  `restricted` = exécution 1, cas de test 0, anomalie 0, réserve 0 ; décision, date et signataires absents, signalés ; aucune
+  requête hors du poste). Voisins : `tests/e2e/documents.spec.ts tests/e2e/equipe-droits-3a-droits-ecran.spec.ts` : « 4 passed ».
+- non-régression : essais qui citent la page projet, le registre, le module des documents, `core/quality`, l'onglet ou le guide
+  (30 fichiers, dont les deux nouveaux) + `bao14-proces-verbal` (unit-web), `tests/integration/bao14-*`, `tests/unit/guide-*`, `ui-sombre-clair-identique`,
+  `onglets-projet-garde`, `scr-p-pack` : « Test Files 40 passed (40) ; Tests 606 passed (606) ». `tests/unit-web` entier :
+  « Test Files 430 passed (430) ; Tests 4380 passed (4380) ».
+- `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. ».
+- fin : `check-overlaps --statique --chantier BAO-14` : « Verdict : aucun chevauchement trouvé » (signe UC_PARTAGE connu, UC-16).
+
+**Mutations (tuées, chacune appliquée seule puis retirée par recopie du fichier gardé)**
+(p1) bouton sans le droit (`pvRight… === 'yes'` retiré) : 1 en échec (« sans le droit `documents.generate`… : aucun bouton ») ;
+(p2) liste non restreinte (`restrictLists: []` dans `pvDialogProps`) : 3 en échec (`bao14-restriction` et deux essais du clic) ;
+(p3a) règle recopiée à l'identique dans `campaignRestriction` : 1 en échec (garde de source) ; (p3b) règle recopiée avec un tri
+non numérique : 5 en échec (égalité, ordre, portée, garde) ; (p4) `generateDocument` présent sans fournisseur : 1 en échec
+(« un fournisseur → présent ; aucun → absent ; copie partielle → absent »).
+
+**Limites**
+- Le modèle v1 du procès-verbal n'a qu'une liste (exécutions) : l'e2e prouve dans le fichier la limite des exécutions ; pour les
+  cas de test, anomalies et réserves, il prouve que chaque type est restreint (`restricted`, 0 ligne écrite), et l'unit-web prouve
+  les identifiants envoyés. Réserves en liste : attendent la v2 (BAO-13 étape 2).
+- Le troisième parcours se joue en espace local (un compte, tous les droits) ; le cas d'un compte d'équipe sans le droit
+  `documents.generate` est prouvé à l'écran rendu (unit-web), pas en e2e.
+- Mutation (5) de l'étape 4 (« décision préremplie ») : l'e2e vérifie qu'aucune décision n'est écrite et la capture montre les
+  champs vides ; la mutation de la fenêtre elle-même n'a pas été rejouée.
+- Le bouton reste « Procès-verbal » même si aucun modèle issu du procès-verbal générique n'existe : la fenêtre s'ouvre alors sans
+  modèle imposé (la personne choisit), ou dit qu'aucun modèle n'est utilisable.
+
+**Points ouverts** : M5 (après BAO-13 étape 2) ; les deux propositions ci-dessus (copie partielle sans `generateDocument` ; réserves
+sans champ de campagne → liste vide) à confirmer au moment C ; demande 7 déjà acceptée.
+
+## Relance 1 de l'étape 4 — relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture indépendante (niveau 1) : « conforme avec réserves », aucune fuite, aucun procès-verbal validé à la place d'un humain ;
+  mutations p1 à p4 tuées ; 101 essais `bao14-*` rejoués verts.
+- Mineur 1 : phrase du journal rectifiée (une lecture refusée ouvre la fenêtre sans modèle imposé). Mineur 2 (garde de source par
+  chaînes) : limite connue, la relecture reste nécessaire.
+- Cas rares confirmés au plus prudent : aucune génération depuis une copie partielle (`generateDocument` absent) ; réserves sans champ
+  de campagne : liste vide dans le procès-verbal, jamais toutes les réserves du projet.
+- M5 attend BAO-13 étape 2. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*

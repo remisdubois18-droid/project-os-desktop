@@ -2,15 +2,17 @@
  * Bloc des personnes (RES-PERS), inscrit dans l'emplacement commun (`MergeProposals`, `components/people-context.tsx`) que la charge du
  * projet et la charge partagée posent au-dessus de leur tableau : accès à la « Liste des personnes » et propositions de fusion. La
  * fusion elle-même passe par la fenêtre de confirmation (`merge-dialog.tsx`), seule à appeler le serveur pour fusionner.
+ * EQUIPE-DROITS 5b : `access.status` est lu une fois, pour que la fenêtre sache quelle est la personne du compte courant.
  */
 import { useCallback, useId, useMemo, useState } from 'react';
 import { directoryOf, mergeProposals, type MergeProposal } from '../../../core/people';
+import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeopleChanged, type MergeProposalsProps } from '../../components/people-context';
 import { callIfAllowed } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { Button } from '../../components/ui';
-import { MergeDialog, useCanMerge } from './merge-dialog';
+import { MergeDialog, mergeSelfOf, useCanMerge } from './merge-dialog';
 import { PEOPLE_NO_RIGHT, PEOPLE_SECTION_LABEL, proposalText } from './people-messages';
 import { PeopleListDialog } from './PeopleList';
 
@@ -24,6 +26,8 @@ export function MergeProposalsBlock({ names, onMerged }: MergeProposalsProps) {
   // I1 (relance 1) : lue seulement avec le droit (`null` : pas le droit — le bloc ne rend rien, aucun refus inscrit).
   const list = useQuery(() => callIfAllowed('people.list', undefined), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   usePeopleChanged(list.reload);
+  const access = useQuery(() => call('access.status'), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
+  const self = useMemo(() => mergeSelfOf(access.data, list.data), [access.data, list.data]);
   const canMerge = useCanMerge();
   const [open, setOpen] = useState<MergeProposal | null>(null);
   const [listOpen, setListOpen] = useState(false);
@@ -69,7 +73,7 @@ export function MergeProposalsBlock({ names, onMerged }: MergeProposalsProps) {
         ))}
       </ul>
       {canMerge === false && <NoRightNote>{PEOPLE_NO_RIGHT}</NoRightNote>}
-      {open && <MergeDialog names={open.names} listed={known} known={known} refusable onDone={done} onClose={() => setOpen(null)} />}
+      {open && <MergeDialog names={open.names} listed={known} known={known} refusable onDone={done} self={self} onClose={() => setOpen(null)} />}
     </section>
     </>
   );

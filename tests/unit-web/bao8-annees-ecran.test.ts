@@ -85,6 +85,6 @@ describe('BAO-8 4c-2 — plusieurs années, à l’écran', () => {
   it('explication réécrite : plus de « deux lignes », la règle des années et la limite des pièces datées', () => {
     const t = plain(html);
     expect(t).not.toContain('une dépense sur deux ans se saisit en deux lignes');
-    expect(t).toContain('le réel par année des pièces d’achat viendra des dates des commandes et des paiements des factures');
+    expect(t).toContain('les pièces d’achat liées et datées vont à leur année : une commande à l’année de sa date, une facture au payé de l’année de sa date de paiement, une facture sans date de paiement dans aucune année');
   });
 });

@@ -119,7 +119,10 @@ describe('BAO-4 : saisie des temps', () => {
   it('R-a (D-264, question 9 « Autorisé ») : temps nouveau accepté sur un élément terminé et sur un annulé ; la grille les rend sans temps ; une ligne au Journal par enregistrement ; charge et tableau suivent la règle', async () => {
     const done = await action(alpha, 'Migration', { responsable: 'Claire', charge: 10, echeance: '2026-11-27' });
     const cancelled = await action(alpha, 'Recette', { responsable: 'Claire', charge: 10, echeance: '2026-11-27' });
-    const open = await action(alpha, 'Bilan', { responsable: 'Claire', charge: 1, echeance: '2026-11-27' });
+    // Échéance à venir, calculée sur l'horloge : une échéance écrite en dur devient passée et la charge ne tombe plus dans le graphique
+    // (rouge à partir du 2026-11-30 ; rectifié par l'orchestrateur à l'intégration, D-274).
+    const soon = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+    const open = await action(alpha, 'Bilan', { responsable: 'Claire', charge: 1, echeance: soon });
     let item = await app.call('items.get', { id: done.id });
     item = await app.call('items.transition', { id: done.id, rev: item.rev, to: 'en_cours' });
     await app.call('items.transition', { id: done.id, rev: item.rev, to: 'terminee' });

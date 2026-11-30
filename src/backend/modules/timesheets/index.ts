@@ -13,7 +13,9 @@ import {
   TIMESHEET_REMAINING_EVENT_KIND,
   TIMESHEETS_PEOPLE_SERVICE,
   TIMESHEETS_REMAINING_SERVICE,
+  TIMESHEETS_VALUED_SERVICE,
   type TimesheetsPeoplePort,
+  type TimesheetsValuedSource,
   type WorkloadRemainingSource,
 } from '../../../core/timesheets';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
@@ -64,6 +66,10 @@ export const timesheetsModule: BackendModule = {
     // Étape 2 — lecteur des restes à faire pour la charge du projet (`finance.workload`, recalcul en lecture partielle) : même clé, sans import.
     session.service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, (s) => ({
       forProject: (projectId, reads) => s.service(SERVICE, (x) => new TimesheetsService(x)).remainingForWorkload(projectId, reads),
+    }));
+    // D-274 — source S1 du réalisé valorisé par élément, pour la valeur acquise (BAO-24 étape 2a) : interne au serveur, aucune méthode d'API.
+    session.service<TimesheetsValuedSource>(TIMESHEETS_VALUED_SERVICE, (s) => ({
+      forProject: (projectId, options) => s.service(SERVICE, (x) => new TimesheetsService(x)).valuedForEarnedValue(projectId, options),
     }));
   },
   replication: { stationTables: [...TABLES], uncapturedMethods: ['timesheets.*'], stationEventKinds: [TIMESHEET_EVENT_KIND, TIMESHEET_REMAINING_EVENT_KIND] },

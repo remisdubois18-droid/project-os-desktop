@@ -1,10 +1,11 @@
 /**
  * BAO-15, étape 4 — règles pures du report d'une demande approuvée au budget (`src/core/changes/report-budget.ts`) : montant reporté (impact sur le
  * coût positif d'une demande approuvée, sinon une raison), types de ligne qui suivent le prévu, champs demandés à la personne, ligne nouvelle
- * (titre « Changement <réf.> : <titre> », prévu = impact, aucun autre montant, aucune date inventée). Valeurs écrites à la main.
+ * (titre « Changement <réf.> : <titre> », prévu = impact, aucun autre montant, aucune date inventée) ; relance 1 (D-274, réponse 14) : l'enveloppe
+ * relevée du même montant, et ses cas prudents. Valeurs écrites à la main.
  */
 import { describe, expect, it } from 'vitest';
-import { budgetLineParams, budgetLineTitle, budgetLineTypes, budgetReportAmount, missingAsked, type BudgetLineType } from '../../src/core/changes/report-budget';
+import { budgetLineParams, budgetLineTitle, budgetLineTypes, budgetReportAmount, envelopeRaiseOf, missingAsked, type BudgetLineType } from '../../src/core/changes/report-budget';
 import type { FinanceConfigState } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
@@ -81,5 +82,28 @@ describe('ligne nouvelle', () => {
       nature: 'investissement',
       date_commande: '2031-01-05',
     });
+  });
+});
+
+describe('enveloppe relevée avec le report (relance 1, D-274 réponse 14)', () => {
+  it('enveloppe 10 000, impact 1 000 : 10 000 → 11 000 ; montant décimal arrondi au centime', () => {
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, 1000, true)).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 10000, after: 11000 });
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 0.1, 0.2, true)).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 0.1, after: 0.3 });
+  });
+  it('sans champ d’enveloppe dans la méthode : rien à relever', () => {
+    expect(envelopeRaiseOf(null, 10000, 1000, true)).toEqual({ kind: 'no_field' });
+  });
+  it('champ vide (ou non numérique) : jamais 0 + impact', () => {
+    for (const v of [undefined, null, '', 'dix mille', Number.NaN]) expect(envelopeRaiseOf('enveloppe_budgetaire', v as never, 1000, true)).toEqual({ kind: 'empty' });
+  });
+  it('enveloppe saisie à 0 : relevée (0 est une valeur saisie)', () => {
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 0, 1000, true)).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 0, after: 1000 });
+  });
+  it('compte sans projects.update : rien à relever', () => {
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, 1000, false)).toEqual({ kind: 'no_right' });
+  });
+  it('impact nul ou négatif : rien, enveloppe comprise', () => {
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, -500, true)).toEqual({ kind: 'nothing' });
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, 0, true)).toEqual({ kind: 'nothing' });
   });
 });

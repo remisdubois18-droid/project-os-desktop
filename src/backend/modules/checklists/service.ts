@@ -183,8 +183,9 @@ export class ChecklistService {
     return writtenAt !== null && this.s.callInfo().replayed && writtenAt > this.s.now();
   }
 
-  private checkedTitle(raw: string): string {
-    const r = normalizeListTitle(raw);
+  /** Titre jugé (`normalizeListTitle`) : `kept`, le titre déjà gardé (renommer) ; au rejeu, aucun refus nouveau (B2, B3 de D-274). */
+  private checkedTitle(raw: string, kept: string | null = null): string {
+    const r = normalizeListTitle(raw, { replayed: this.s.callInfo().replayed, kept });
     if (!r.ok) throw new PosError('VALIDATION', r.message, [{ path: 'title', message: r.message }]);
     return r.title;
   }
@@ -362,7 +363,7 @@ export class ChecklistService {
     return this.s.tx(() => {
       const list = this.listRow(id);
       const a = this.writable(list.item_id);
-      const title = this.checkedTitle(rawTitle);
+      const title = this.checkedTitle(rawTitle, list.title);
       if (title === list.title || this.olderThanHere(list.updated_at)) return this.build(list.item_id);
       this.s.db.run('UPDATE checklist_lists SET title = ?, updated_at = ?, updated_by = ? WHERE id = ?', title, this.s.now(), this.s.actor.name, id);
       this.record(a, 'listRenamed', `Liste renommée sur ${a.item.ref}`, id, { [TITLE_BEFORE]: list.title, [TITLE_AFTER]: title });
@@ -405,7 +406,7 @@ export class ChecklistService {
     return this.s.tx(() => {
       const row = this.row(id);
       const a = this.writable(row.item_id);
-      const who = normalizeAssignee(rawAssignee);
+      const who = normalizeAssignee(rawAssignee, { replayed: this.s.callInfo().replayed, kept: row.assignee ?? null });
       if (!who.ok) throw new PosError('VALIDATION', who.message, [{ path: 'assignee', message: who.message }]);
       const due = normalizeDueOn(rawDue);
       if (!due.ok) throw new PosError('VALIDATION', due.message, [{ path: 'dueOn', message: due.message }]);

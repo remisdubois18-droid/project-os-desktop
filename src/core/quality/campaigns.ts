@@ -83,11 +83,57 @@ export interface QualityOverview {
 
 const PRODUCED_BY = 'produced_by';
 
-const ref = (item: Item, field: string | undefined): string | null => {
+/** Identifiant lu dans un champ de lien d'un élément (`null` : champ non déclaré, vide ou d'une autre forme). Seule copie de BAO-14. */
+export const refField = (item: Item, field: string | undefined): string | null => {
   if (!field) return null;
   const v = item.fields[field];
   return typeof v === 'string' && v !== '' ? v : null;
 };
+const ref = refField;
+
+/** Ordre stable des éléments, quel que soit l'ordre reçu : par référence (numérique), puis par identifiant. */
+export const byRef = (a: Item, b: Item): number => a.ref.localeCompare(b.ref, 'fr', { numeric: true }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/** Éléments d'une campagne, chacun dans l'ordre des références. */
+export interface CampaignMembers {
+  /** Exécutions dont `executions.campaignField` vise la campagne. */
+  executions: Item[];
+  /** Cas de test visés par ces exécutions (`executions.testField`), s'ils sont vivants. */
+  tests: Item[];
+  /** Anomalies de la campagne selon la portée déclarée (`AnomalyScope`) : reliées à ses exécutions, ou à ses cas de test. */
+  anomalies: Item[];
+  /** Réserves dont `reserves.campaignField` vise la campagne ; aucune si ce champ n'est pas déclaré. */
+  reserves: Item[];
+}
+
+/**
+ * Règle d'appartenance à une campagne (M1, CH-12) — la seule : `qualityOverview` (compteurs de l'onglet) et `campaignRestriction`
+ * (listes du procès-verbal) l'appellent. Rend une fonction (identifiant de campagne → ses éléments) ; le tri est fait une fois.
+ * Éléments supprimés écartés ; un rôle non déclaré rend une liste vide.
+ */
+export function campaignMembership(def: MethodDefinition, config: QualityConfig, items: readonly Item[]): (campaignId: string) => CampaignMembers {
+  const live = items.filter((i) => i.deletedAt === null).sort(byRef);
+  const ofType = (key: string | undefined) => (key ? live.filter((i) => i.typeKey === key) : []);
+  const exec = config.executions;
+  const executions = ofType(exec?.typeKey);
+  const tests = config.tests ? ofType(config.tests.typeKey) : [];
+  const anomalies = ofType(config.anomalies?.typeKey);
+  const reserves = ofType(config.reserves?.typeKey);
+  const scope = anomalyScopeOf(def, config);
+  const linkField = config.anomalies?.linkField;
+  return (campaignId) => {
+    const own = exec ? executions.filter((e) => ref(e, exec.campaignField) === campaignId) : [];
+    const testIds = new Set(own.map((e) => ref(e, exec?.testField)).filter((x): x is string => x !== null));
+    // Portée lue dans la méthode (type visé par le champ de lien), jamais devinée d'après l'élément visé.
+    const targets = scope === 'campaign' ? new Set(own.map((e) => e.id)) : testIds;
+    return {
+      executions: own,
+      tests: tests.filter((t) => testIds.has(t.id)),
+      anomalies: anomalies.filter((a) => targets.has(ref(a, linkField) ?? '')),
+      reserves: config.reserves?.campaignField ? reserves.filter((r) => ref(r, config.reserves?.campaignField) === campaignId) : [],
+    };
+  };
+}
 
 /** Résultat d'un élément dont le type déclare ses états « réussi » et « en échec ». */
 export function outcomeOf(def: MethodDefinition, part: { passedStates: string[]; failedStates: string[] }, item: Item): Outcome {
@@ -149,7 +195,7 @@ function countReserves(rows: readonly ReserveRow[]): ReserveCounts {
  */
 export function qualityOverview(def: MethodDefinition, config: QualityConfig, items: readonly Item[], links: readonly Link[] = []): QualityOverview {
   // Ordre stable, quel que soit l'ordre reçu : par référence.
-  const live = items.filter((i) => i.deletedAt === null).sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const live = items.filter((i) => i.deletedAt === null).sort(byRef);
   const ofType = (key: string | undefined) => (key ? live.filter((i) => i.typeKey === key) : []);
   const byId = new Map(live.map((i) => [i.id, i]));
   const meetingTypes = new Set(def.objectTypes.filter((t) => t.traits.includes('meeting')).map((t) => t.key));
@@ -165,18 +211,14 @@ export function qualityOverview(def: MethodDefinition, config: QualityConfig, it
     campaignId: ref(r, config.reserves?.campaignField),
     meetingIds: links.filter((l) => l.kind === PRODUCED_BY && l.fromId === r.id && meetingTypes.has(byId.get(l.toId)?.typeKey ?? '')).map((l) => l.toId),
   }));
+  const reserveRow = new Map(reserves.map((r) => [r.id, r]));
 
   const exec = config.executions;
-  const executions = ofType(exec?.typeKey);
   const campaignType = config.campaigns ? findType(def, config.campaigns.typeKey) : undefined;
   const anomalyScope = anomalyScopeOf(def, config);
-  const linkField = config.anomalies?.linkField;
+  const membersOf = campaignMembership(def, config, live);
   const campaigns: CampaignSummary[] = ofType(config.campaigns?.typeKey).map((c) => {
-    const own = exec ? executions.filter((e) => ref(e, exec.campaignField) === c.id) : [];
-    // Portée lue dans la méthode (type visé par le champ de lien), jamais devinée d'après l'élément visé.
-    const targets = anomalyScope === 'campaign' ? new Set(own.map((e) => e.id)) : new Set(own.map((e) => ref(e, exec?.testField)).filter((x): x is string => x !== null));
-    const campaignAnomalies = anomalies.filter((a) => targets.has(ref(a, linkField) ?? ''));
-    const ownReserves = reserves.filter((r) => r.campaignId === c.id);
+    const members = membersOf(c.id);
     return {
       id: c.id,
       ref: c.ref,
@@ -184,10 +226,10 @@ export function qualityOverview(def: MethodDefinition, config: QualityConfig, it
       stateLabel: stateLabel(def, c),
       start: roleDate(campaignType, c.fields, 'start'),
       end: roleDate(campaignType, c.fields, 'due'),
-      executions: countOutcomes(exec ? own.map((e) => outcomeOf(def, exec, e)) : []),
-      executionIds: own.map((e) => e.id),
-      anomalies: countAnomalies(def, config, campaignAnomalies),
-      reserves: countReserves(ownReserves),
+      executions: countOutcomes(exec ? members.executions.map((e) => outcomeOf(def, exec, e)) : []),
+      executionIds: members.executions.map((e) => e.id),
+      anomalies: countAnomalies(def, config, members.anomalies),
+      reserves: countReserves(members.reserves.map((r) => reserveRow.get(r.id)!)),
     };
   });
   // Campagne la plus récente d'abord (date de fin, sinon de début, puis référence) : même ordre que le « dernier résultat » de la matrice.

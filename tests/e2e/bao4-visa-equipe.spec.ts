@@ -105,7 +105,10 @@ test('en équipe : aucun geste sur ses propres temps, la phrase ; délier, viser
   // C1 — la sonde du relecteur, par l'API : délier son compte, viser ses propres temps, relier son compte.
   await api(page, 'people.setAccount', { id: w.person('Paul'), accountId: null });
   await api(page, 'timesheets.approve', { projectId: w.project.id, personId: w.person('Paul'), ...last });
+  // EQUIPE-DROITS 5a (D-274, réponse 10) : Paul ne se relie pas lui-même ; l'administrateur relie son compte, puis la main revient à Paul.
+  await w.as(w.owner, '');
   await api(page, 'people.setAccount', { id: w.person('Paul'), accountId: paul });
+  await w.as(paul, 'Paul');
   await openTab(page);
   await expect(states.locator('tbody tr[data-state="approved"]')).toHaveCount(0);
   await expect(mine).toHaveAttribute('data-state', 'to_review');

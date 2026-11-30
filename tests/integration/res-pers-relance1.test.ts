@@ -101,6 +101,11 @@ describe('B2 : renommer et lier un compte ne fusionnent rien sans confirmation',
   it('lier un compte dont le nom diffère est une fusion : refusée sans `confirmed: true`, rien d’écrit ; confirmée, elle est signée ; « Aucun compte » la défait', async () => {
     const { a, admin } = await team();
     const [mp] = (await a.call('people.add', { name: 'M. Petit' })).people;
+    // EQUIPE-DROITS 5a (D-274, réponse 10) : on ne se relie pas soi-même — Marc Petit est relié par une autre responsable, Paule.
+    await expect(a.call('people.setAccount', { id: mp!.id, accountId: admin.id, confirmed: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const paule = await a.call('access.createAccount', { name: 'Paule Adjointe' });
+    await a.call('access.assign', { accountId: paule.id, roleId: (await a.call('access.createRole', { name: 'Adjointe', fromPreset: 'responsable-projet' })).id, scope: { kind: 'workspace' } });
+    await a.call('access.selectAccount', { accountId: paule.id });
     const before = rows(a);
     await expect(a.call('people.setAccount', { id: mp!.id, accountId: admin.id })).rejects.toMatchObject({
       code: 'VALIDATION',
@@ -109,7 +114,7 @@ describe('B2 : renommer et lier un compte ne fusionnent rien sans confirmation',
     for (const bad of [false, 'oui', 1]) await expect(a.call('people.setAccount', { id: mp!.id, accountId: admin.id, confirmed: bad } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(rows(a)).toEqual(before);
     const linked = await a.call('people.setAccount', { id: mp!.id, accountId: admin.id, confirmed: true });
-    expect(linked.people).toEqual([{ id: mp!.id, name: 'Marc Petit', accountId: admin.id, aliases: [{ name: 'M. Petit', confirmedAt: expect.any(String), confirmedBy: 'Marc Petit' }] }]);
+    expect(linked.people).toEqual([{ id: mp!.id, name: 'Marc Petit', accountId: admin.id, aliases: [{ name: 'M. Petit', confirmedAt: expect.any(String), confirmedBy: 'Paule Adjointe' }] }]);
     // Délier seulement : le nom et l'autre écriture restent.
     expect(names(await a.call('people.setAccount', { id: mp!.id, accountId: null }))).toEqual([['Marc Petit', ['M. Petit']]]);
     await a.call('people.setAccount', { id: mp!.id, accountId: admin.id });
@@ -148,6 +153,11 @@ describe('B2 : renommer et lier un compte ne fusionnent rien sans confirmation',
     });
     expect(names(await a.call('people.list'))).toEqual([['Ana', []], ['Sophie Roy', []]]);
     // Le nom d'un compte ne devient pas l'autre écriture d'un nom sans compte par un lien : deux comptes ne se fusionnent pas.
+    // EQUIPE-DROITS 5a (D-274, réponse 10) : vers son propre compte, le refus est d'abord celui du lien à soi ; la règle des deux comptes est essayée par une autre responsable, Paule.
+    await expect(a.call('people.setAccount', { id: sophie.id, accountId: admin.id, confirmed: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const paule = await a.call('access.createAccount', { name: 'Paule Adjointe' });
+    await a.call('access.assign', { accountId: paule.id, roleId: (await a.call('access.createRole', { name: 'Adjointe', fromPreset: 'responsable-projet' })).id, scope: { kind: 'workspace' } });
+    await a.call('access.selectAccount', { accountId: paule.id });
     await expect(a.call('people.setAccount', { id: sophie.id, accountId: admin.id, confirmed: true })).rejects.toMatchObject({
       code: 'VALIDATION',
       message: '« Sophie Roy » et « Marc Petit » sont deux comptes de l’équipe : deux comptes ne se fusionnent pas.',

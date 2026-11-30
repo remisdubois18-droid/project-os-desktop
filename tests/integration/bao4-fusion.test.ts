@@ -355,7 +355,10 @@ describe('BAO-4 D4 : droits et fuites (équipe)', () => {
     return { ...w, stay, follow, sorted: () => w.held().sort() };
   }
 
-  it('8 (a). sa propre personne : Rémi (Responsable d’Alpha, Observateur de Beta) absorbe Claire — la fusion est faite, les temps ne suivent pas, il ne lit rien de plus dans Beta', async () => {
+  // EQUIPE-DROITS 5b (D-274, Q-5a-1, passage CH-272) : en équipe, la fusion dans sa propre personne est refusée (`FORBIDDEN`) ; un autre la fait.
+  // Ancienne attente de 8 (a) et 8 (b) : la fusion était faite (alias posé, personne créée liée), seuls les temps ne suivaient pas.
+  const SELF_MERGE = 'Vous ne pouvez pas fusionner un nom dans votre propre personne : demandez-le à un autre chef de projet ou à l’administrateur.';
+  it('8 (a). sa propre personne : Rémi (Responsable d’Alpha, Observateur de Beta) absorbe Claire — refusé (EQUIPE-DROITS 5b), rien d’écrit, les temps ne suivent pas, il ne lit rien de plus dans Beta', async () => {
     const w = await world();
     await w.a.call('people.add', { name: 'Rémi' });
     const remiPerson = (await w.personId('Rémi'))!;
@@ -364,17 +367,16 @@ describe('BAO-4 D4 : droits et fuites (équipe)', () => {
     const seen = async () => ({ week: await w.a.call('timesheets.week', { projectId: w.beta, weekOf: MON }), summary: await w.a.call('timesheets.summary', { projectId: w.beta }) });
     const before = await seen();
     const denials = w.denials();
-    const state = await w.merge('Rémi', 'Claire');
-    // Pour Rémi, la fusion est faite.
-    expect(state.people.find((p) => p.name === 'Claire')).toBeUndefined();
-    expect(state.people.find((p) => p.id === remiPerson)!.aliases.map((x) => x.name)).toEqual(['Claire']);
+    const listBefore = await w.a.call('people.list');
+    expect(await refused(w.merge('Rémi', 'Claire'))).toMatchObject({ code: 'FORBIDDEN', message: SELF_MERGE });
+    // Rien n'est écrit : Claire reste dans la liste, la personne de Rémi n'a aucune autre écriture.
+    expect(await w.a.call('people.list')).toEqual(listBefore);
+    expect((await w.a.call('people.list')).people.find((p) => p.id === remiPerson)!.aliases).toEqual([]);
     // Les temps de Claire ne suivent pas : ni dans Alpha, ni dans Beta.
     expect(w.sorted()).toEqual(w.stay);
     const after = await seen();
-    // Seul changement lu : « Claire » est une autre écriture de sa personne (la liste, qu'il tient déjà) ; aucun jour, aucun total de plus.
-    expect(after.week.personAliases).toEqual(['Claire']);
-    expect({ ...after.week, personAliases: [] }).toEqual({ ...before.week, personAliases: [] });
-    expect(after.summary).toEqual(before.summary);
+    // Rien de plus lu : ni alias, ni jour, ni total.
+    expect(after).toEqual(before);
     expect(after.week.person).toMatchObject({ id: remiPerson });
     expect(after.week.rows.flatMap((r) => r.cells)).toEqual([]);
     expect(after.summary.rows.find((r) => r.itemId === w.b1.id)).toMatchObject({ actual: 3 });
@@ -383,11 +385,13 @@ describe('BAO-4 D4 : droits et fuites (équipe)', () => {
     expect(w.denials()).toBe(denials);
   }, 120_000);
 
-  it('8 (b). personne gardée créée par la fusion sous le nom du compte qui fusionne, et liée à lui : les temps ne suivent pas', async () => {
+  it('8 (b). personne gardée créée par la fusion sous le nom du compte qui fusionne, et qui lui serait liée : refusé (EQUIPE-DROITS 5b), aucune personne créée, les temps ne suivent pas', async () => {
     const w = await world();
     await w.as(w.remi);
-    const state = await w.merge('Rémi', 'Claire');
-    expect(state.people.find((p) => p.name === 'Rémi')).toMatchObject({ accountId: w.remi });
+    const listBefore = await w.a.call('people.list');
+    expect(await refused(w.merge('Rémi', 'Claire'))).toMatchObject({ code: 'FORBIDDEN', message: SELF_MERGE });
+    expect(await w.a.call('people.list')).toEqual(listBefore);
+    expect(listBefore.people.find((p) => p.name === 'Rémi')).toBeUndefined();
     expect(w.sorted()).toEqual(w.stay);
   }, 120_000);
 
