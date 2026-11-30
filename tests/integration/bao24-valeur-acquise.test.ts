@@ -377,6 +377,37 @@ describe('BAO-24 étape 2a — lectures internes en échec : `unavailable`, jama
     expect(events()).toBe(before);
   }, 60_000);
 
+  it('jours de travail illisibles (`readCalendars` lève) : repli sur les jours du calendrier, `calendarDays` vrai, et c’est dit — jamais `unavailable`', async () => {
+    const w = await world();
+    // Les tables des jours de travail deviennent illisibles, elles seules, le temps de l'appel.
+    const db = w.a.requireSession().db as unknown as Record<'all' | 'get', (sql: string, ...args: unknown[]) => unknown>;
+    const real = { all: db.all.bind(db), get: db.get.bind(db) };
+    let refused = 0;
+    for (const k of ['all', 'get'] as const) {
+      db[k] = (sql, ...args) => {
+        if (/workcal_/.test(sql)) {
+          refused++;
+          throw new Error('jours de travail illisibles');
+        }
+        return real[k](sql, ...args);
+      };
+    }
+    let s: EarnedValueSummary;
+    try {
+      s = await ev(w, MID_MARCH);
+    } finally {
+      db.all = real.all;
+      db.get = real.get;
+    }
+    expect(refused).toBeGreaterThan(0);
+    expect(s).toMatchObject({ status: 'shown', peopleReason: 'counted', calendarDays: true, earnedValue: 3500, actualCost: 4000, budgetAtCompletion: 6000 });
+    // À la main, en jours du calendrier : T1 du 05/01 au 27/03 = 82 j (27 en janvier, 28 en février, 27 en mars, 16 jusqu'au 16/03) :
+    // 3 000 × (27 + 28 + 16) ÷ 82 = 2 597,56 ; T2 du 03/03 au 30/04 = 59 j, 14 jusqu'au 16/03 : 2 000 × 14 ÷ 59 = 474,58 ; ligne 1 000.
+    expect(s.plannedValue).toBe(4072.14);
+    expect(s.explanations.find((e) => e.key === 'plannedValue')!.text).toContain('jours du calendrier (jours de travail non lus)');
+    expect(JSON.stringify(s)).not.toContain('illisibles');
+  }, 60_000);
+
   it('aperçu des droits illisible : `unavailable`, aucun autre appel', async () => {
     const w = await world();
     const called: string[] = [];
