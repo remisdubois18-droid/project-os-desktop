@@ -385,6 +385,77 @@ total du coût des ressources : transmettez-le en connaissance de cause. Le coû
 ventilation par année). Intégré au produit assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié (chantier BAO-8, étape 3 ; budget complet
 sur les coûts finaux estimés et son alerte : sous-étape 4b).
 
+### Valeur acquise
+
+Sous le coût des ressources, l’onglet Budget montre une section **Valeur acquise**. Elle compare, à la **date d’état**,
+ce qui était prévu, ce qui est fait et ce que cela a coûté. La date d’état est celle du jour ; elle est écrite en haut de
+la section. Le jour est compté en temps universel (UTC) : entre minuit et 1 h ou 2 h du matin à Paris, la section est
+encore à la date de la veille, et les temps saisis pour le nouveau jour n’y entrent pas.
+
+Quatre montants et deux indices :
+
+- **Valeur planifiée** : coût budgété du travail prévu jusqu’à la date d’état (la période en cours compte au prorata de
+  ses jours de travail), plus le prévu des lignes du budget datées jusqu’à cette date.
+- **Valeur acquise** : coût budgété du travail fait, c’est-à-dire l’avancement de chaque tâche × son coût budgété, plus
+  le prévu des lignes du budget terminées.
+- **Coût réel** : le **réalisé valorisé** des tâches (temps passés × taux) daté jusqu’à la date d’état, plus le **payé**
+  des lignes du budget datées jusqu’à cette date.
+- **Budget à l’achèvement** : coûts budgétés des tâches comptées, plus le prévu des lignes du budget comptées.
+- **Indice de coût (CPI)** = valeur acquise ÷ coût réel ; « moins de 1 : plus cher que prévu ».
+- **Indice de délai (SPI)** = valeur acquise ÷ valeur planifiée ; moins de 1 : en retard sur le prévu.
+
+Un indice dont le diviseur est nul est dit « non calculable » ; il n’est jamais montré comme 0. Sous ces chiffres, la
+**règle de calcul** de chaque montant est écrite en entier, avec l’écart de coût, l’écart de délai et la **projection
+par la valeur acquise** (budget à l’achèvement ÷ CPI). Cette projection est un constat de plus : elle ne remplace pas le
+**coût final estimé** de la section « Prévision », qui garde sa propre règle ; les deux montants peuvent différer. Ces
+indices sont des constats, jamais une décision.
+
+**Avancement d’une tâche.** Une tâche terminée compte 100 %. Sinon, son avancement est temps passé ÷ (temps passé + reste
+à faire), lus dans les temps passés. Tant que la tâche n’est pas terminée et que personne n’a réestimé son reste à faire,
+l’avancement est plafonné à prévu ÷ passé. Exemple : la tâche « Recette » de Paul est prévue 4 jours (2 000 €) ; l’équipe
+y a passé 5 jours et elle n’est pas finie : elle compte 4 ÷ 5 = 80 %, soit 1 600 € de valeur acquise. Si Paul réestime
+lui-même son reste à faire, c’est son chiffre qui compte, même à 0. Sans temps passé ni reste à faire, une tâche non
+terminée compte 0 %.
+
+Sous la règle, des précisions sont écrites telles que l’outil les calcule :
+
+- le temps passé, le reste à faire, la charge et les **taux** sont ceux **d’aujourd’hui** ;
+- une ligne du budget n’a qu’une date : son prévu et son payé sont comptés à cette date ;
+- les temps passés sans taux appliqué, ou saisis dans une autre unité, sont dits en quantité et ne sont comptés dans
+  aucun coût.
+
+Le réalisé valorisé d’une tâche est la somme de ses jours ; un écart d’un centime avec un total arrondi ailleurs est
+possible.
+
+**Éléments écartés.** Une tâche annulée, sans coût budgété, sans date ou sans avancement connu, et une ligne du budget
+annulée, sont hors de la valeur planifiée, de la valeur acquise et du budget à l’achèvement. L’argent déjà dépensé sur
+ces éléments reste compté dans le coût réel quand il est daté jusqu’à la date d’état : la section l’écrit
+(« réalisé valorisé compté au coût réel » pour une tâche, « payé compté au coût réel » pour une ligne). Un
+réalisé valorisé ou un payé **sans date** n’est pas compté : son montant est dit à part.
+
+**Par période.** Un tableau donne, pour chaque période de la charge (semaine ou mois), la valeur planifiée et le coût
+réel de la période, leurs cumuls, et la valeur acquise cumulée, connue seulement pour la période de la date d’état
+(« — » ailleurs). Un graphique en barres montre les mêmes cumuls ; « Voir les données du graphique » en donne le tableau.
+
+**Qui lit cette section.** Ces chiffres se calculent avec les taux des personnes. La section n’apparaît que pour un
+compte qui a le droit « Lire la valeur acquise » sur le projet ; aucun refus n’est inscrit au Journal pour les autres.
+Un compte qui a ce droit lit, selon le cas, une phrase **sans aucun chiffre** :
+
+- « **Valeur acquise non calculée : lecture partielle du projet.** » : le compte ne lit pas tout le projet ;
+- « **Valeur acquise non calculée : votre compte ne lit pas le coût des personnes.** » : le compte ne lit pas les
+  ressources du projet, ou pas les taux des personnes (droit sur l’espace). Cette phrase est la même quels que soient
+  les taux, la charge et la méthode du projet ;
+- « **Valeur acquise non calculée : la méthode de ce projet ne configure pas à la fois le budget et la charge.** » ;
+- « **Valeur acquise non calculée : une lecture a échoué (ni un droit manquant, ni un montant nul).** » ;
+- « **Valeur acquise non lue : sa lecture a échoué. Rouvrez l’onglet Budget pour la relire.** » : la section n’a pas pu
+  relire ses chiffres ; elle n’en garde aucun de la lecture précédente.
+
+Quand aucun taux n’est appliqué, ou qu’il n’y a ni charge ni temps passé, la section montre les chiffres des seules
+lignes du budget et le dit (« Coût des personnes non compté… »).
+
+Livré sur la branche du chantier (BAO-24, étape 2b) ; à intégrer et à vérifier sur le produit assemblé ; Windows non
+vérifié.
+
 ## Charge et capacité
 
 Onglet **Charge** : charge par ressource et par période (semaine ou mois, selon la méthode), à partir des éléments (responsable, dates, charge). Saisissez
