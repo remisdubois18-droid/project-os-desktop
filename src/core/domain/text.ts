@@ -129,6 +129,14 @@ export function stripInvisibleChars(value: string, options: InvisibleCharOptions
 export const CONTROL_CHARS = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]');
 
 /**
+ * Marques et isolats de direction (U+200E, U+200F, U+202A à U+202E, U+2066 à U+2069), sans drapeau : refusés par toutes les
+ * anciennes listes locales, donc **aussi au rejeu** d'une opération (B2, B3 ; correction 1 du moment A de D-274), avec
+ * `CONTROL_CHARS` : aucune opération légitime d'un poste ancien ne les porte, et un nom déguisé reçu d'un autre poste reste
+ * refusé. Seule source de cette famille : `scanInvisibleChars` la réemploie. U+061C n'y est pas (refusé à l'origine seulement).
+ */
+export const DIRECTION_CHARS = new RegExp('[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]');
+
+/**
  * Parcours unique des trois aides (CH-12) : appelle `reject(start, end)` pour chaque point de code refusé (indices UTF-16
  * dans `value`), dans l'ordre ; s'arrête si `reject` rend vrai. Seuls les points de code « suspects » (`SUSPECT`) sont
  * jugés, d'un saut d'expression à l'autre : un texte sans suspect est parcouru une fois, sans `Array.from` (coût linéaire).
@@ -203,12 +211,14 @@ function codePointBefore(value: string, i: number): string {
 }
 
 /** Familles refusées de `hasInvisibleChar`, testées sur un seul point de code (une moitié isolée en est un). */
-const INVISIBLE_CHAR = /^(?:[\p{Cc}\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\p{Default_Ignorable_Code_Point}\p{Noncharacter_Code_Point}]|[\ud800-\udfff])$/u;
+/** Famille « direction » de `DIRECTION_CHARS`, réemployée dans les deux expressions qui suivent (aucune seconde liste). */
+const DIRECTION = DIRECTION_CHARS.source.slice(1, -1);
+const INVISIBLE_CHAR = new RegExp(`^(?:[\\p{Cc}\\u2028\\u2029\\u061c${DIRECTION}\\p{Default_Ignorable_Code_Point}\\p{Noncharacter_Code_Point}]|[\\ud800-\\udfff])$`, 'u');
 /**
  * Sortie rapide (R4) : une seule expression réunit tout ce qui peut être refusé (familles d'`INVISIBLE_CHAR`, dont U+200D,
  * U+FE0E, U+FE0F et les étiquettes, ignorables) et ce qui ouvre une suite d'emoji à juger (U+20E3, U+1F3F4).
  */
-const SUSPECT = /[\p{Cc}\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\p{Default_Ignorable_Code_Point}\p{Noncharacter_Code_Point}\u200d\ufe0e\ufe0f\u20e3\u{1f3f4}\u{e0000}-\u{e007f}]|[\ud800-\udfff]/u;
+const SUSPECT = new RegExp(`[\\p{Cc}\\u2028\\u2029\\u061c${DIRECTION}\\p{Default_Ignorable_Code_Point}\\p{Noncharacter_Code_Point}\\u200d\\ufe0e\\ufe0f\\u20e3\\u{1f3f4}\\u{e0000}-\\u{e007f}]|[\\ud800-\\udfff]`, 'u');
 const PICTOGRAPH = /^\p{Extended_Pictographic}$/u;
 /** Ce qui peut séparer un pictogramme du ZWJ qui le suit : sélecteur de variante U+FE0E, U+FE0F, modificateur de teinte. */
 const EMOJI_MARK = /^[\ufe0e\ufe0f\u{1f3fb}-\u{1f3ff}]$/u;
