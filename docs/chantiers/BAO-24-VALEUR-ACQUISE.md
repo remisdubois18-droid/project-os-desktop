@@ -3,7 +3,7 @@
 - **Branche** : `claude/bao-24-valeur-acquise` (étape 2a : `claude/bao-24-valeur-acquise-2a` ; relance 1 de 2a : `claude/bao-24-valeur-acquise-2a-r1`)
 - **UC** : UC-18 (budget, ressources et charge : « les calculs et champs appliqués sont visibles et cohérents ») ; UC-15
   seulement comme raccord possible (aucun encart du tableau de bord dans cette mission)
-- **État** : actif — étape 1 (calcul pur) livrée sur la branche le 2026-11-20 (vague D-262), à intégrer ; étapes 2 et 3 non commencées (étape 2 : attend BAO-8 intégré et clos) ; relance D-264 (réalisé daté des éléments écartés au coût réel) livrée sur la branche le 2026-11-20, à intégrer
+- **État** : actif — étape 1 (calcul pur) livrée sur la branche le 2026-11-20 (vague D-262), à intégrer ; étape 2a et sa relance 1 intégrées (D-274) ; étape 2b (écran) livrée sur la branche `claude/bao-24-valeur-acquise-2b` le 2026-11-30, à intégrer ; étape 3 non commencée ; relance D-264 (réalisé daté des éléments écartés au coût réel) livrée sur la branche le 2026-11-20, à intégrer
 - **Niveau du modèle** (décision de la coordination, moment A) : **niveau 1, Opus 5.5, effort moyen** ; les calculs du
   **coût des personnes** (taux de BAO-5, réalisé valorisé de BAO-4) relèvent du **niveau 3** si la session y touche. Raison :
   calcul pur et lecture d'un module ; le résultat ne rend que des agrégats, mais un total révèle le taux d'une personne
@@ -675,6 +675,28 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
 - **2a-R1-D5 — pour 2b (écran et guide)** : dire le plafond au guide avec l'exemple du propriétaire (4 j prévus, 5 j passés → 80 %,
   1 600 € ; « si Paul réestime lui-même son reste à faire, c'est son chiffre qui compte ») ; la phrase est déjà dans l'explication de la VA.
 
+**Étape 2b (2026-11-30)**
+
+- **2b-D1 — chiffres gardés pendant une relecture (à confirmer)** : la correction C4 nomme trois cas sans chiffre (`error` posé, lecture
+  abstenue, droit relu différent de `'yes'`) ; j'y ai ajouté « données d'un autre projet ». **Pendant** une relecture en cours, les chiffres de
+  la lecture précédente restent à l'écran jusqu'à la réponse (lecture littérale de C4 ; les masquer ferait clignoter la section à chaque
+  écriture de l'espace). Si la coordination veut les masquer dès qu'une relecture part, c'est une ligne dans `decide`.
+- **2b-D2 — phrase d'une relecture en échec** : écrite à l'écran (`EARNED_VALUE_FAILED`, « Valeur acquise non lue : sa lecture a échoué.
+  Rouvrez l’onglet Budget pour la relire. »), parce que la phrase `unavailable` du serveur dit « ni un droit manquant », ce que l'écran ne
+  sait pas quand l'appel lui-même échoue. Elle n'est montrée que si la lecture précédente avait le droit ; sinon rien. À confirmer, ou à
+  porter dans `EARNED_VALUE_TEXT` (noyau) si la coordination préfère une seule liste de phrases.
+- **2b-D3 — copies d'écran gardées dans le dépôt** : `test-results/` est ignoré par git ; les deux copies utiles à la question du
+  propriétaire sont donc copiées dans `tests/fixtures/bao24/captures/` (chemin attribué). À retirer après la question si la coordination
+  ne veut pas d'images dans les fixtures.
+- **2b-D4 — garde des mots de BAO-8** : `tests/unit/bao8-mots-outil.test.ts` (fichier de BAO-8) ne balaie toujours pas
+  `EarnedValue*.tsx` ; la même règle est appliquée par `tests/unit-web/bao24-valeur-acquise-ecran.test.ts` (expression recopiée dans
+  l'essai, faute d'export). Une aide d'essai commune éviterait les deux copies.
+- **2b-D5 — contrastes du thème sombre** : `tests/e2e/ui-sombre-contrastes.spec.ts` est rejoué vert, mais je n'ai pas vérifié qu'il
+  ouvre l'onglet Budget d'un projet qui a une valeur acquise ; la feuille nouvelle n'emploie que des variables (`--text-2`) et des
+  classes existantes. Un écran de plus dans ce relevé serait une demande à son titulaire.
+- **2b-D6 — dernière phrase de la sous-section du guide** (« Livré sur la branche du chantier… ») : à remplacer par la coordination à
+  l'intégration (date de la vérification sur le produit assemblé).
+
 ## Questions au propriétaire
 
 > **D-274 (2026-11-30)** : question 6 répondue (D-274, réponse 18 : « 80 %, pas finie ») — appliquée à la relance 1 de l'étape 2a.
@@ -1008,3 +1030,103 @@ pas commencé.
   **2a-R1-D3** (tâche non terminée dont le passé égale le prévu : 100 %, lecture littérale de la réponse 18) : gardé en attendant ; question
   au propriétaire avec l'écran (2b). **2a-R1-D4** (aide commune « décision entière ») et **2a-R1-D5** (guide de 2b) : à planifier.
   Intégrées dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+### 2026-11-30 — étape 2b livrée sur la branche (écran et guide), session BAO-24 étape 2b, niveau 3
+
+Branche `claude/bao-24-valeur-acquise-2b`, partie de la tête de `claude/orch-sauvegarde` `6e86112b0`. **À intégrer et à vérifier sur le
+produit assemblé par l'orchestrateur** ; rien n'est annoncé terminé.
+
+- **UC servis** : UC-18 (calculs et champs appliqués visibles et cohérents : la section montre les chiffres, la règle écrite de chacun et
+  les précisions du serveur). Aucun UC clos. UC-15 : aucun (rien au tableau de bord).
+- **Début** : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-24` : « Verdict : aucun chevauchement trouvé » (0 bloquant ;
+  1 point « à examiner », `UC_PARTAGE` UC-18, déjà connu). Numéros relevés : `<BudgetOutlookResources summary={s} />` l. 186 de
+  `BudgetTab.tsx` (conforme) ; contrat `EarnedValueStatus` l. 512, `EarnedValueSummary` l. 544 ; phrases `EARNED_VALUE_TEXT` du noyau ;
+  `useQuery` l. 41-44 de `api/hooks.ts` (données gardées à l'échec). `git fetch --deepen=2000 origin claude/orch-sauvegarde` fait (essai
+  `ui-sombre-clair-identique`).
+- **Fichiers du chantier (nouveaux)** : `src/renderer/features/finance/EarnedValueSection.tsx` ;
+  `src/renderer/features/finance/earned-value.css` (classes `finance-ev-` seulement, importée par la section ; rien dans `finance.css`) ;
+  `tests/unit-web/bao24-valeur-acquise-ecran.test.ts` (34 essais) ; `tests/e2e/bao24-valeur-acquise.spec.ts` ;
+  `tests/fixtures/bao24/captures/` (deux copies d'écran) ; cette fiche.
+- **Passages employés (CH-253), rien d'autre dans ces fichiers** : `src/renderer/features/finance/BudgetTab.tsx` — un import (l. 31) et
+  une ligne `<EarnedValueSection projectId={ctx.project.id} />` (l. 188), juste après `<BudgetOutlookResources summary={s} />` ; le motif
+  de `bao8-ressources-ecran.test.ts` l. 71 reste intact. `docs/guide/06-risques-budget.md` — sous-section nouvelle « Valeur acquise »
+  après « Coût des ressources au budget », avant « Charge et capacité » (71 lignes ajoutées, aucune phrase existante modifiée). Non
+  touchés : tout autre fichier de BAO-8, `components/chart/**`, `styles.css`, `finance.css`, contrat, noyau, serveur, registre, STATUS,
+  DECISIONS, `docs/CONTRACTS.md`, `.github/`. Aucune exécution GitHub, aucune recette Windows.
+- **Ce que fait la section** : `loadEarnedValue` lit d'abord `permissionFor('finance.earnedValue', projectId)` ; à `'yes'` seulement, elle
+  lit par `callIfAllowed('finance.earnedValue', { projectId }, projectId)` (aucune date d'état envoyée : celle du jour, décision C8). Une
+  seule fonction (`decide`) dit quoi montrer : rien (pas de droit, `'partial'`, lecture abstenue, autre projet, forme inconnue) ; la phrase
+  de `message`, seule, pour `partial_read`, `not_configured`, `unavailable` et `shown` + `peopleReason: 'no_right'` ; les chiffres seulement
+  pour `shown` + `counted`, `no_rate` ou `no_load` (avec la phrase pour les deux derniers) ; une phrase fixe si une relecture échoue après
+  un affichage. Chiffres : date d'état d'après `asOf` ; quatre montants (valeur planifiée, valeur acquise, coût réel, budget à
+  l'achèvement) ; CPI et SPI avec l'explication du serveur (« moins de 1 : plus cher que prévu ») ; « Règle de calcul » (les explications
+  du serveur, mot pour mot, dont les écarts et la « projection par la valeur acquise ») ; dessous, les notes `note.*` ; les éléments
+  écartés (texte du serveur) ; tableau par période (colonne « Coût réel ») ; barres des cumuls par l'enveloppe commune (`Chart`, nom
+  `valeur-acquise`, tons `planned`, `progress`, `actual`, aucune courbe). Relecture à tout avis (`useQuery` sans filtre).
+- **CH-12, aides réemployées, aucune recopiée** : `formatIndex` (noyau), `formatDateFr`, `OutlookAmount` (BAO-8, importée, non modifiée),
+  `Chart` / `ChartModel`, `permissionFor` / `callIfAllowed`, classes `finance-block`, `finance-kpis`, `finance-kpi`, `finance-how`,
+  `finance-explain`, `table`. Aucun calcul à l'écran (essai de source : ni `computeEarnedValue`, ni `roundAmount`, ni `toFixed`, ni
+  `Math.`, ni `reduce(`).
+- **Essais rouges d'abord** : `npx vitest run tests/unit-web/bao24-valeur-acquise-ecran.test.ts` avant le code : `Test Files 1 failed (1)`,
+  `Tests no tests` (« Error: Cannot find module '/src/renderer/features/finance/EarnedValueSection' » : la suite entière est rouge, aucun
+  essai ne peut partir). Après le code, avant le guide : `Tests 2 failed | 32 passed (34)` (guide absent : « expected -1 to be greater
+  than 28121 » ; et une attente écrite à la main fausse, voir plus bas).
+- **Verts** : même commande : `Test Files 1 passed (1)`, `Tests 34 passed (34)`. Valeurs écrites à la main, rendues à partir du vrai calcul
+  (`computeEarnedValue`, cas chiffré de la fiche au 31/03/2026) : « Valeur planifiée 5 000 € », « Valeur acquise 3 500 € », « Coût réel
+  4 300 € », « Budget à l’achèvement 6 000 € », CPI « 0,81 », SPI « 0,70 », « Projection par la valeur acquise : 7 371,43 », « Écart de
+  coût : −800 » ; tableau par mois (1 000 / 2 000 / 2 000 / 1 000 ; cumuls 1 000, 3 000, 5 000, 6 000 ; coût réel 1 100, 1 500, 1 700 ;
+  cumuls 1 100, 2 600, 4 300 ; valeur acquise cumulée 3 500 à la période de la date d'état, « — » ailleurs) ; indice non calculable :
+  « — » et la phrase du serveur, jamais 0. États sans chiffre : pour `partial_read`, `no_right`, `not_configured`, `unavailable`, le texte
+  rendu est exactement « Valeur acquise » + la phrase (ni chiffre, ni « — », ni « € », ni tableau, ni graphique, ni note, ni date) ; une
+  réponse `no_right` (ou d'un autre état) qui porterait des chiffres par erreur n'en montre aucun. Aucun appel sans le droit (espions :
+  `'no'` et `'partial'` → zéro appel) ; relecture en échec après un affichage, droit perdu, autre projet, résumé du budget reçu à la
+  place : aucun chiffre.
+- **Attentes corrigées, et pourquoi** : (a) « Écart de coût : -800 » écrit avec un trait d'union ; le noyau écrit le signe moins
+  typographique (« −800 », `formatAmount`) : attente corrigée, le texte du serveur n'est pas touché ; (b) les aiguilles du guide sont
+  cherchées après mise à plat des retours à la ligne du fichier (une phrase de l'écran y est coupée sur deux lignes).
+- **Mutations, une à la fois, chacune tuée, fichier remis (`cmp` identique après chacune)** — `EarnedValueSection.tsx`, essai
+  `bao24-valeur-acquise-ecran` : (m1) section lue sans `permissionFor` : `3 failed | 31 passed` ; (m2) `call` à la place de
+  `callIfAllowed` : `3 failed | 31 passed` ; (m3a) `'partial'` admis à la lecture : `1 failed | 33 passed` ; (m3b) `'partial'` admis à
+  l'affichage : `1 failed | 33 passed` ; (m4) chiffres rendus à `peopleReason: 'no_right'` : `2 failed | 32 passed` ; (m5) chiffres gardés
+  après une relecture en échec : `2 failed | 32 passed` ; (m6) notes `note.*` non montrées : `1 failed | 33 passed` ; en plus : (m7)
+  données d'un autre projet admises : `1 failed` ; (m8) chiffres rendus hors de `status: 'shown'` : `1 failed` ; (m9) relecture limitée aux
+  avis du projet : `1 failed` ; (m10) texte de l'erreur montré : `1 failed` ; (m11) date d'état envoyée par l'écran : `2 failed`.
+- **e2e, produit construit** (`node scripts/build.mjs` : « Build terminé », puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao24-valeur-acquise.spec.ts --trace off`) : deux premiers passages
+  rouges, causes dans l'essai et non dans le produit — une assertion trop large (« 500 € » est aussi une graduation du graphique), puis
+  une attente fausse (au changement de compte, l'application quitte l'écran du projet : la section n'est plus montée) ; troisième
+  passage : `1 passed (7.4s)`. Parcours : « Recette », Paul 500 €/j, 4 j prévus (2 000 €), semaine passée. **4 j passés sur 4 prévus**,
+  non terminée, reste jamais réestimé : VP 2 000 €, VA 2 000 €, CR 2 000 €, budget 2 000 €, CPI « 1,00 », SPI « 1,00 », règle (« au plus
+  prévu ÷ passé »), notes, « 1 ligne budgétaire sans date : hors de la valeur acquise. », tableau, graphique ; aucun nom de personne ni
+  titre de tâche ; le coût final estimé de la prévision reste 1 000 €. **5 j passés** (exemple du propriétaire, réponse 18) : VA
+  1 600 €, CR 2 500 €, CPI « 0,64 », SPI « 0,80 », sans recharger. En équipe : Noé (groupes `projects`, `items`, `finance` en lecture,
+  sans les taux) → « Valeur acquise non calculée : votre compte ne lit pas le coût des personnes. », texte de la section exactement
+  cette phrase sous son titre, aucun « € », aucun « — », aucun chiffre, ni tableau ni graphique ; au changement de compte sans
+  rechargement, plus aucun chiffre du compte précédent à l'écran ; Lina (budget lu, sans `finance.earnedValue`) → la section n'existe
+  pas ; `access.denied` au Journal depuis le changement de compte : `[]`.
+- **Copie d'écran du cas « 4 j passés sur 4 prévus »** : `tests/fixtures/bao24/captures/bao24-01-valeur-acquise-4j-sur-4.png` (copie
+  de `test-results/screens/bao24-01-valeur-acquise-4j-sur-4.png`, dossier ignoré par git) ; à côté, l'exemple du propriétaire :
+  `tests/fixtures/bao24/captures/bao24-02-valeur-acquise-5j-sur-4.png`. Troisième copie, non gardée dans le dépôt :
+  `test-results/screens/bao24-03-valeur-acquise-sans-les-taux.png`.
+- **Contrôles** : `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+  `npx vitest run tests/unit tests/unit-web` (suite entière, une seule exécution) : `Test Files 1127 passed | 2 skipped (1129)`,
+  `Tests 14712 passed | 49 skipped (14761)` — dont `bao8-*` (les cinq essais qui rendent `BudgetTab` avec un `useQuery` simulé : la section
+  ne rend rien et ne lève pas), `bao-6-graphiques`, `bao8-mots-outil`, `ui-sombre-couleurs` (feuille nouvelle sans couleur en dur),
+  `ui-sombre-clair-identique` (qui saute la feuille nouvelle, comme annoncé) ; `npx vitest run
+  tests/integration/bao24-valeur-acquise.test.ts` : `Tests 26 passed (26)` ; e2e rejoués en un passage (`finance.spec.ts`,
+  `bao8-ressources.spec.ts`, `bao8-budget-complet.spec.ts`, `bao-6-graphiques.spec.ts`, `ui-sombre-contrastes.spec.ts`,
+  `bao24-valeur-acquise.spec.ts`) : `7 passed (40.0s)`. Aucun rouge dans un fichier de BAO-8. Fin :
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-24` : « Verdict : aucun chevauchement trouvé ».
+- **Choix de présentation, à corriger si la coordination l'entend autrement** : les « quatre chiffres » sont VP, VA, CR et budget à
+  l'achèvement ; les écarts et la projection sont lus dans la règle de calcul (montants sans devise, tels que le noyau les écrit), pas
+  dans des cases ; un indice non calculable montre « — » et la phrase du serveur ; le tableau par période reprend les cumuls que le
+  tableau du graphique donne aussi ; aucun indicateur de chargement (avant la première réponse, rien).
+- **Limites** : les chiffres de la lecture précédente restent pendant une relecture en cours (2b-D1) ; la phrase d'échec est écrite à
+  l'écran (2b-D2) et n'apparaît que si la lecture précédente avait le droit ; « droit perdu sans quitter l'écran » n'est pas
+  constructible en e2e (le changement de compte quitte le projet) : prouvé en `unit-web` par `useQuery` simulé ; l'e2e dépend de la date
+  du jour (tâche placée cinq semaines plus tôt ; une semaine à jour férié n'a pas été essayée) et ne montre pas « 0,81 » (cas daté de
+  mars 2026 : prouvé en `unit-web` et en intégration) ; contrastes de la section non relevés à part (2b-D5) ; limites de l'étape 2a
+  inchangées (avancement, charge et taux d'aujourd'hui ; jour UTC ; une date par ligne ; écart au centime) et dites au guide ; Windows
+  non vérifié.
+- **Demandes** : 2b-D1 à 2b-D6. **Questions au propriétaire** : aucune nouvelle ; 2a-R1-D3 (4 j sur 4 → 100 %) et les questions 1 à 3
+  restent à poser par la coordination avec la copie d'écran ci-dessus. Aucune décision métier prise ici.

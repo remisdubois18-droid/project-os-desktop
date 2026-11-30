@@ -28,6 +28,7 @@ import { StateBadge } from '../projects/StateBadge';
 import { BudgetChart } from './BudgetChart';
 import { BudgetExportButton } from './BudgetExportButton';
 import { BudgetOutlookResources } from './BudgetOutlookResources';
+import { EarnedValueSection } from './EarnedValueSection';
 import {
   BUDGET_NOT_TRACKED,
   BudgetOutlookNatures,
@@ -184,6 +185,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
 
       <BudgetOutlookSection summary={s} />
       <BudgetOutlookResources summary={s} />
+      <EarnedValueSection projectId={ctx.project.id} />
 
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="finance-alerts-title" data-finance="alertes">
         <h2 id="finance-alerts-title">Alertes ({s.alerts.length})</h2>
