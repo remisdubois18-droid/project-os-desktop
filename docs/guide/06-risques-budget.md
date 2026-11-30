@@ -428,7 +428,7 @@ Le réalisé valorisé d’une tâche est la somme de ses jours ; un écart d’
 possible.
 
 **Éléments écartés.** Une tâche annulée, sans coût budgété, sans date ou sans avancement connu, et une ligne du budget
-annulée, sont hors de la valeur planifiée, de la valeur acquise et du budget à l’achèvement. L’argent déjà dépensé sur
+annulée ou sans date, sont hors de la valeur planifiée, de la valeur acquise et du budget à l’achèvement. L’argent déjà dépensé sur
 ces éléments reste compté dans le coût réel quand il est daté jusqu’à la date d’état : la section l’écrit
 (« réalisé valorisé compté au coût réel » pour une tâche, « payé compté au coût réel » pour une ligne). Un
 réalisé valorisé ou un payé **sans date** n’est pas compté : son montant est dit à part.

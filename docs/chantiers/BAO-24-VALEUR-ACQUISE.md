@@ -1130,3 +1130,11 @@ produit assemblé par l'orchestrateur** ; rien n'est annoncé terminé.
   non vérifié.
 - **Demandes** : 2b-D1 à 2b-D6. **Questions au propriétaire** : aucune nouvelle ; 2a-R1-D3 (4 j sur 4 → 100 %) et les questions 1 à 3
   restent à poser par la coordination avec la copie d'écran ci-dessus. Aucune décision métier prise ici.
+
+### 2026-11-30 — étape 2b : relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture (niveau 3, Fable 5.2) : « conforme avec réserves », aucun bloquant, aucune fuite ; 34 essais d'écran et 669 rejoués verts ;
+  mutations M1 à M6 tuées. m1 corrigé à l'intégration (guide 06 : une ligne du budget « annulée ou sans date » est écartée). m2 à m5 :
+  gardés tels quels. 2b-D1 (chiffres pendant une relecture en cours, même compte, même projet) et 2b-D2 (phrase d'échec à l'écran) :
+  techniques, gardés au plus prudent ; 2b-D3 à 2b-D6 : à la coordination, plus tard. Copie d'écran du cas « 4 j passés sur 4 prévus » :
+  `tests/fixtures/bao24/captures/bao24-01-valeur-acquise-4j-sur-4.png`. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
