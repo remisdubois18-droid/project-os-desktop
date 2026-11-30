@@ -1,0 +1,95 @@
+/**
+ * Passage du modèle d'un tableau blanc vers les nœuds et flèches de la brique d'affichage (chantier TABLEAU-BLANC, étape
+ * TB-4). Sens unique, comme `flow.ts` des schémas : le modèle du produit est la seule vérité ; **le format de la brique
+ * n'est jamais rangé** ni relu (l'écran ne rend à l'opération que des identifiants et des nombres). Fonctions pures (types de
+ * la brique seuls). Tailles et noms accessibles viennent du noyau (`whiteboardNodeBox`, `whiteboardOutlineEntries`) ; les
+ * tracés ne sont pas des nœuds : ils sont dessinés par le calque du crayon (`whiteboard-ink.tsx`).
+ */
+import { MarkerType, type Edge, type Node } from '@xyflow/react';
+import { displayLabel, whiteboardNodeBox, whiteboardOutlineEntries, type DiagramColor, type WhiteboardModel, type WhiteboardShape } from '../../../core/diagrams';
+
+/** Outils du tableau blanc : liste fermée. */
+export const WHITEBOARD_TOOLS = ['select', 'rect', 'ellipse', 'diamond', 'note', 'text', 'arrow', 'pen', 'eraser'] as const;
+export type WhiteboardTool = (typeof WHITEBOARD_TOOLS)[number];
+
+/** Forme posée par un outil, ou `null` pour un outil qui ne pose pas d'élément. */
+export function toolShape(tool: WhiteboardTool): WhiteboardShape | null {
+  return tool === 'rect' || tool === 'ellipse' || tool === 'diamond' || tool === 'note' || tool === 'text' ? tool : null;
+}
+
+export interface WhiteboardNodeData extends Record<string, unknown> {
+  /** Lignes à montrer : celles d'une note, ou le libellé d'une forme ou d'un texte (une ligne). Rendues par React en texte. */
+  lines: string[];
+  shape: WhiteboardShape;
+  color: DiagramColor;
+  /** Libellé de la tâche reliée tel que l'écran peut le montrer ; `null` : note libre, forme ou texte. */
+  task: string | null;
+  connectable: boolean;
+  resizable: boolean;
+}
+
+export type WhiteboardFlowNode = Node<WhiteboardNodeData, 'whiteboard'>;
+
+/** Nom accessible de chaque élément : la première ligne de son entrée dans le plan textuel du noyau (« Note : … »). */
+function accessibleNames(model: WhiteboardModel): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const e of whiteboardOutlineEntries(model)) if (e.depth === 0 && e.nodeId !== undefined && !out.has(e.nodeId)) out.set(e.nodeId, e.text);
+  return out;
+}
+
+export function toWhiteboardFlowNodes(model: WhiteboardModel, selectedId: string | null, taskLabelOf: (itemId: string) => string, readOnly: boolean): WhiteboardFlowNode[] {
+  const names = accessibleNames(model);
+  return model.nodes.map((n) => {
+    const box = whiteboardNodeBox(n);
+    const task = n.itemId === undefined ? null : taskLabelOf(n.itemId);
+    const lines = n.shape === 'note' ? n.label.split('\n') : [displayLabel(n.label)];
+    return {
+      id: n.id,
+      type: 'whiteboard',
+      position: { x: box.x, y: box.y },
+      data: { lines, shape: n.shape, color: n.color ?? 'neutral', task, connectable: !readOnly, resizable: !readOnly },
+      width: box.w,
+      height: box.h,
+      draggable: !readOnly,
+      selected: n.id === selectedId,
+      focusable: false,
+      zIndex: 1,
+      ariaLabel: `${names.get(n.id) ?? displayLabel(n.label)}${task ? `, reliée à la tâche ${task}` : ''}`,
+    };
+  });
+}
+
+export function toWhiteboardFlowEdges(model: WhiteboardModel): Edge[] {
+  const ids = new Set(model.nodes.map((n) => n.id));
+  const out: Edge[] = [];
+  for (const e of model.edges) {
+    if (!ids.has(e.from) || !ids.has(e.to)) continue;
+    const label = e.label?.trim();
+    out.push({
+      id: `e:${e.from}>${e.to}`,
+      source: e.from,
+      target: e.to,
+      type: 'straight',
+      selectable: false,
+      focusable: false,
+      className: 'diagram-edge diagram-edge--link',
+      markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
+      ...(label ? { label } : {}),
+    });
+  }
+  return out;
+}
+
+/**
+ * Attribut `points` d'un `<polyline>` : paires « x,y » faites **de nombres seulement** ; une paire dont une valeur n'est pas
+ * un nombre fini n'est pas écrite (un modèle validé n'en porte pas).
+ */
+export function strokePointsAttr(points: readonly number[]): string {
+  const out: string[] = [];
+  for (let k = 0; k + 1 < points.length; k += 2) {
+    const x = points[k];
+    const y = points[k + 1];
+    if (typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y)) out.push(`${x},${y}`);
+  }
+  return out.join(' ');
+}

@@ -4,11 +4,12 @@
  * est rendu par les composants de l'application, le texte de l'extension seulement comme texte. Logique pure, utilisée
  * par le courtier (à `ui.render`), par le backend (à chaque lecture) et par l'interface (revalidation avant rendu).
  *
- * Textes : caractères de contrôle (sauf saut de ligne dans un paragraphe), marques et isolats bidirectionnels,
- * séparateurs de ligne et de paragraphe, caractères invisibles de largeur nulle et indicateur d'ordre des octets
- * **refusés** (aucun retrait silencieux) ; forme normalisée NFC exigée (ADRN8-5).
+ * Textes : tout caractère invisible ou trompeur est **refusé** (aucun retrait silencieux), selon la liste unique du noyau
+ * (`hasInvisibleChar`, `src/core/domain/text.ts`) et les précisions de `panelTextProblem` ci-dessous (saut de ligne permis
+ * dans un paragraphe, retour chariot jamais, emoji composés admis) ; forme normalisée NFC exigée (ADRN8-5).
  */
 import { z } from 'zod';
+import { firstInvisibleChar } from '../domain/text';
 
 /** Longueurs maximales par champ (ADRN8-5). */
 export const PANEL_TEXT_MAX = { heading: 120, paragraph: 2000, cell: 200, label: 80, option: 80, value: 500, caption: 80 } as const;
@@ -17,22 +18,18 @@ export const PANEL_LIMITS = { blocks: 50, listItems: 50, tableColumns: 8, tableR
 /** Rendus au plus par exécution (le dernier remplace les précédents, ADRN8-7). */
 export const PANEL_RENDERS_PER_RUN = 5;
 
-/** Caractères interdits dans tout texte d'un panneau (le saut de ligne est traité à part). */
-function forbiddenChar(c: number, allowNewline: boolean): boolean {
-  if (c === 0x0a) return !allowNewline;
-  if (c < 0x20 || (c >= 0x7f && c <= 0x9f)) return true; // C0, DEL, C1
-  if (c === 0x061c || (c >= 0x200b && c <= 0x200f) || c === 0x2028 || c === 0x2029) return true;
-  if ((c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069) || c === 0xfeff) return true;
-  return false;
-}
-
-/** `null` si le texte est admis, sinon le motif du refus. */
+/**
+ * `null` si le texte est admis, sinon le motif du refus. Caractères interdits : ceux de la liste unique
+ * `hasInvisibleChar` (`src/core/domain/text.ts`, `TECH.normalisation-texte`, CH-12), jugés par point de code et dans leur
+ * contexte (un emoji composé bien formé est admis) ; le saut de ligne U+000A seulement si `allowNewline`. U+000D est
+ * refusé à part, avant la liste : le saut de ligne permis reste U+000A seul. Le motif nomme le point de code entier
+ * (U+E0067 pour une étiquette), jamais une moitié de paire UTF-16 (lot G du nettoyage, D-274, CH-246).
+ */
 export function panelTextProblem(text: string, max: number, allowNewline = false): string | null {
   if (text.length === 0) return 'texte vide';
   if (text.length > max) return `texte trop long (${max} caractères au plus)`;
-  for (let i = 0; i < text.length; i++) {
-    if (forbiddenChar(text.charCodeAt(i), allowNewline)) return `caractère interdit (U+${text.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0')})`;
-  }
+  const forbidden = text.includes('\r') ? '\r' : firstInvisibleChar(text, { lineBreaks: allowNewline });
+  if (forbidden !== null) return `caractère interdit (U+${forbidden.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')})`;
   if (text.normalize('NFC') !== text) return 'texte non normalisé (NFC attendu)';
   return null;
 }

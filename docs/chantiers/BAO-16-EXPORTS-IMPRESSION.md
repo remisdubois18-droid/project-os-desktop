@@ -786,6 +786,19 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
   interdit une liste locale nouvelle. [Proposition] La coordination tranche : les ajouter à la règle des noms de fichiers (un
   seul endroit), ou acter l'écart. Le témoin de `tests/integration/bao-16-nettoyage-d.test.ts` (« hors les contrôles C1 ») est
   alors à inverser. Aucun changement fait par la session.
+- **BAO-16-D14 (session, lot B, 2026-11-27)** — **aide commune du jugement d'un texte « origine, gardé, rejeu »**. Les lots A et B
+  composent la même décision à partir des aides de `text.ts` : à l'origine `hasInvisibleChar(v)`, sauf la valeur déjà gardée
+  (`kept`, comparée après `trim()`) ; au rejeu `CONTROL_CHARS.test(v) || DIRECTION_CHARS.test(v)`. Elle est écrite en une ligne
+  dans `cleanRuleName`, `normalizeAssignee` et `normalizeListTitle` (et, sans `kept`, dans `kept` de `board-templates.ts`), faute
+  de passage sur `text.ts` au-delà de `DIRECTION_CHARS`. Aucune liste locale ; seulement une composition répétée. [Proposition] Une
+  aide `rejectsText(value, { replayed, kept, tab?, lineBreaks? })` dans `text.ts` (passage COORD), puis les quatre appelants la
+  réemploient, dans une tranche courte avec les mêmes essais. La coordination tranche ; aucun changement fait par la session.
+
+- **BAO-16-D14 (session, lot G, 2026-11-27)** — `src/core/extensions/panel.ts` l. 7-9 (commentaire de tête, hors du passage
+  l. 20-38) énumère encore l'ancienne liste (« caractères de contrôle […], caractères invisibles de largeur nulle et indicateur
+  d'ordre des octets »). Il reste vrai mais incomplet : la liste est désormais celle de `hasInvisibleChar`, écrite dans le
+  commentaire de `panelTextProblem`. [Proposition] La coordination accorde ce passage d'une phrase, ou acte l'écart. Aucun
+  changement fait par la session.
 
 ## Questions au propriétaire
 
@@ -1918,6 +1931,91 @@ par script en échappements, et son dernier bloc (B1) contrôle l'essai lui-mêm
 non vérifié ; relecture indépendante de niveau 3 non faite ; `check-overlaps --chantier` complet non rejoué. Le lot n'est pas
 « terminé » avant l'intégration vérifiée sur l'assemblage. **Points ouverts** : BAO-16-D13 (C1 et non-caractères).
 
+### 2026-11-27 — session BAO-16, lot G du nettoyage des textes (D-274, CH-246) — sur `claude/bao-16-nettoyage-g`
+
+Départ : `1260254c5` (tête de `claude/orch-sauvegarde`, déjà dans la copie). **UC** : UC-38 (panneau d'une extension) ; aucun UC
+clos. Commit du code : `ab773314f`. Niveau 3 (frontière de sécurité des extensions, ADR-N8) : relecture indépendante à prévoir
+par la coordination ; elle n'est pas faite par cette session.
+
+**Machine (vérifiée)** : `node_modules` présent (320 entrées), `node_modules/electron/dist` présent, `build/one` (`linux-x64`,
+`win32-x64`), `build/access` (`project-os-access.jar`, `jackcess-5.0.3.jar`…), `/usr/bin/bwrap` présent ; Node v22.23.5. Copie
+superficielle (`git rev-parse --is-shallow-repository` : `true`).
+
+**Numéros de ligne recalés sur `1260254c5`** [Constat vérifié] : aucun n'a bougé. `src/core/extensions/panel.ts` l. 20-38
+(`forbiddenChar` l. 20-27, `panelTextProblem` l. 29-38), `ExtensionPanels.tsx` l. 21-26 (`safeName`), `service.ts` l. 2389-2394
+(`safeRunMessage`), `panelView` l. 1887 (`panelDescriptionSchema.safeParse`). Après le lot, `safeRunMessage` est en l. 2388-2395
+(une ligne d'import retirée plus haut).
+
+**Fait** [Résultat vérifié]
+- `panel.ts`, passage l. 20-38 : `forbiddenChar` est retirée (plus de liste locale, CH-12). `panelTextProblem` refuse d'abord
+  U+000D, puis emploie `firstInvisibleChar(text, { lineBreaks: allowNewline })` (`text.ts`, importée sans y toucher). Les motifs
+  et leur ordre (vide, trop long, caractère, NFC) ne changent pas. Le motif `caractère interdit (U+XXXX)` nomme le point de code
+  entier (R13).
+- `safeName` devient `stripInvisibleChars(name.slice(0, 120), { replacement: '?' }) || '?'` ; `safeRunMessage` devient
+  `stripInvisibleChars(text.replace(/\n/g, ' '), { replacement: '?' })`. Commentaires de ces trois fonctions mis à jour.
+- **Écarts annoncés, hors des passages** (nécessaires, rien d'autre) : `panel.ts` l. 12, une ligne d'import ; `ExtensionPanels.tsx`
+  l. 11-12, l'import de `stripInvisibleChars` ajouté et `panelTextProblem` retiré de l'import (devenu inutile) ; `service.ts` l. 69
+  (`stripInvisibleChars` ajouté à l'import de `text.ts`) et l. 86 (`panelTextProblem` retiré de l'import, devenu inutile).
+- **Essais** dans la zone de BAO-16 : `tests/unit/bao-16-nettoyage-g.test.ts` (26 essais, dont `safeName` par le rendu serveur de
+  `PanelFrame`, et un bloc B1 qui contrôle ce fichier, l'essai d'intégration et les trois sources) et
+  `tests/integration/bao-16-nettoyage-g.test.ts` (2 essais, mise en place reprise de l'essai du chantier N). Les essais
+  `extensions-*` du chantier N **ne sont pas modifiés** [Proposition, choix prudent] : j'avais d'abord écrit mes essais dans
+  `tests/unit/extensions-panel.test.ts` et `tests/integration/extensions-panel.test.ts`, hors de ma zone ; je les ai déplacés
+  avant le commit.
+- **Guide des extensions (R14)** : `docs/guide/11-extensions.md`, paragraphe « Texte d'un panneau » ajouté après l'avertissement
+  `data.apply`. **Annonce P-6** : ce fichier n'est pas dans les « Fichiers partagés » de la fiche ; la section du lot G le demande
+  (« Ces effets s'écrivent au guide des extensions »). Aucune autre ligne du guide n'est touchée.
+
+**Ce qui change pour la personne** (vérifié par les essais) :
+- au rendu (`ui.render`), une extension qui envoie U+00AD, un liant U+2060 à U+2064, ZWJ hors d'un emoji, U+200C, une étiquette,
+  un non-caractère, un sélecteur après une lettre ou une moitié isolée reçoit un refus `malformed` avec le motif, et rien n'est
+  affiché (avant : admis) ; U+000D reste refusé, même dans un paragraphe ;
+- une extension peut montrer des emoji composés (famille, cœur U+2764 U+FE0F, touche, drapeau de subdivision), dans le panneau,
+  dans son nom et dans son message de fin. Avant, le nom et le message remplaçaient **chaque point de code hors du plan de base**
+  par « ? » (la famille donnait « ????? » : `panelTextProblem(ch, 1)` jugeait la longueur 2 d'un emoji « trop longue ») ;
+- à la lecture, `panelView` revérifie le panneau : un panneau publié pendant la séance qui ne respecte plus la règle n'est plus
+  montré (`panelStore` en mémoire, constat de la fiche). Ce cas ne se produit pas avec le code de ce lot, puisque le même schéma
+  juge au rendu et à la lecture.
+- [Constat, lecture du code, non essayé] Dans le nom et le message, un caractère seul non NFC (ex. U+212B) était remplacé par « ? »
+  (motif NFC de `panelTextProblem(ch, 1)`) ; il est désormais gardé. Une moitié isolée, gardée avant, devient « ? ».
+
+**Rouge d'abord** (essais contre les trois sources de `1260254c5`, remises après) :
+- unité : « Tests 12 failed | 14 passed (26) » : la famille refusée, U+00AD, U+2060, U+2064, l'étiquette (motif `U+DB40`, une
+  moitié), le non-caractère, la moitié isolée, le sélecteur après une lettre, le premier point refusé, l'ordre des motifs,
+  le schéma (U+00AD admis), `safeName` (`'c\u00add'` gardé). Verts d'avant (témoins) : cœur, touche, drapeau, texte ordinaire,
+  ZWJ et ZWNJ hors d'un emoji, U+000D, saut de ligne et tabulation, le bloc B1 ;
+- intégration : « Tests 2 failed (2) » : U+00AD rendu (`ok: true`) ; message de fin reçu `"????? a?b c\u00add?e"`.
+
+**Verts**
+- `vitest run tests/unit/extensions- tests/unit/bao-16-nettoyage-g.test.ts` : « Test Files 6 passed (6) », « Tests 71 passed
+  (71) », sortie 0.
+- `vitest run tests/integration/extensions- tests/integration/sec2d-extensions-code-reprise.test.ts
+  tests/integration/bao-16-nettoyage-g.test.ts` : « Test Files 12 passed (12) », « Tests 215 passed (215) », sortie 0.
+- `unit-web` : aucun fichier `extensions-*` n'existe ; rejoués à la place les quatre essais `unit-web` qui citent les extensions
+  (`aud-5-annuler-pendant-operation`, `m1-mots-ecrans`, `module-panels`, `menu-choix`) : « Tests 101 passed (101) », sortie 0.
+- Les 23 essais qui lisent `docs/guide` (`unit`, `unit-web`, `qualite`) : « Tests 286 passed (286) », sortie 0.
+  `node docs/guide/verifier-guide.mjs` sort en 1, avec **la même sortie** avant et après mon paragraphe (`diff` vide) : captures
+  absentes de `test-results/screens`, liens du guide 04, référence `a7e7ec32` ; rien dans mon paragraphe.
+- `node scripts/build.mjs` : sortie 0. `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur les huit `tests/e2e/extensions-*.spec.ts` :
+  « 12 passed », « 1 skipped », sortie 0. L'essai ignoré est `extensions-host.spec.ts:324` (« hôte isolé avec bac à sable
+  réellement actif ») : `POS_E2E_SANDBOX_USER` non défini sur cette machine (condition de l'essai, pas du lot).
+- `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ; `npm run lint:overlaps` :
+  « Verdict : aucun chevauchement trouvé ».
+
+**Mutations** (une à la fois, source remise après chacune, `cmp` identique à la fin ; chacune tuée, rejouées sur les essais
+définitifs) :
+1. U+000D admis avec `allowNewline` (refus explicite retiré) : 2 rouges (`'a\rb'`, `'a\r\nb'`).
+2. Motif du dernier point de code (texte inversé) : 4 rouges (« premier point refusé, pas le dernier », et cœur, touche, drapeau).
+3. `safeRunMessage` qui juge caractère par caractère : 1 rouge (`"👨?👩?👧 a?b c?d?e"`).
+
+**Note d'outillage** : comme aux lots 0 et D, l'outil d'écriture a converti des `\uXXXX` en caractères bruts dans les essais ;
+réécrits par script en échappements, et contrôlés par le bloc B1 de l'essai d'unité.
+
+**Limites** : intégration sur l'assemblage non faite (à la coordination) ; suite vitest complète non rejouée ; Windows non vérifié ;
+bac à sable réel de l'hôte isolé non essayé (essai ignoré) ; relecture indépendante de niveau 3 non faite ; `check-overlaps
+--chantier BAO-16` complet non rejoué ; ESLint n'est pas un contrôle du dépôt (aucune configuration, aucun script). Le lot n'est
+pas « terminé » avant l'intégration vérifiée sur l'assemblage. **Points ouverts** : BAO-16-D14.
+
 ### 2026-11-27 — annonce de la coordination (P-6, D-274, TB-3 du tableau blanc)
 
 - TABLEAU-BLANC, étape TB-3, intégrée dans `integ-d274b` (demande TB-D14) : passages recopiés du journal de TB-3. Pour BAO-16 : seuls l'import, un commentaire et le type `PrintDiagramFigure.model` de `print-html.ts` changent ; la figure « graphique » n'est pas touchée. *(Orchestrateur, moment C, D-274.)*
@@ -1946,6 +2044,179 @@ non vérifié ; relecture indépendante de niveau 3 non faite ; `check-overlaps 
     - Essais d'autres responsables : `tests/unit/schemas-t1-modele.test.ts` l. 62 et `schemas-t0-print-figures.test.ts`
       l. 53 (`'whiteboard'` → `'bpmn'`) ; `schemas-t1-ecrivains.test.ts` l. 104 et 229 (modèle relu rétréci par une garde de
       sorte, deux lignes et un commentaire chacune).
+
+### 2026-11-27 — session BAO-16, lot A du nettoyage des textes (D-274, CH-247) — sur `claude/bao-16-nettoyage-abe`
+
+Départ : `f32f49f3f` (tête de `claude/orch-sauvegarde`, vérifiée par `git fetch`). **UC** : UC-16 (collage, modèles de carte, noms
+de colonnes imprimés), UC-42 (modèle reçu d'un autre poste) ; aucun UC clos. Lots B et E : commits suivants de la même branche.
+
+**Machine (vérifiée)** : `node_modules` présent (320 entrées), `build/one` et `build/access` présents ; copie superficielle.
+
+**Contrôles avant travail** : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-16` : « Bloquants nouveaux (0) »,
+« Bloquants déjà connus (0) », une note de revue (UC-21 partagé) et une information (CH-134), « **Verdict : aucun chevauchement
+trouvé** ». Numéros de ligne des consignes relus sur la tête : `board-paste.ts` l. 18-32, `board-templates.ts` l. 8-11, 45, 54,
+61-72, 87-116, `boards/templates.ts` l. 105, `board-print.ts` l. 38-46 : **inchangés**.
+
+**Fichiers modifiés**
+- `src/core/domain/text.ts` (correction 1, constante seule) : `DIRECTION_CHARS` exportée à côté de `CONTROL_CHARS`
+  (`new RegExp('[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]')`, sans drapeau) ; `INVISIBLE_CHAR` et `SUSPECT` sont construites
+  avec sa `source` (aucune seconde liste ; U+061C reste dans la famille de l'origine). Même sens : `texte-invisibles` reste vert.
+- `src/core/domain/board-paste.ts` : `CONTROL` et `INVISIBLE` retirées ; `cleanLine` = tabulation → espace,
+  `stripInvisibleChars`, `trim()` ; `LINE_BREAKS` reste ; un import.
+- `src/core/domain/board-templates.ts` : commentaire de tête (l. 8-13) ; `kept` (non vide, sans blanc aux bouts, ni
+  `CONTROL_CHARS` ni `DIRECTION_CHARS`) ; `fieldsProblem(fields, { fresh = false })` (correction 2 : `fresh` → `cleanLine`, sinon
+  `kept`) ; `validateTemplateDraft(d, { replayed = false })` : `clean` à l'origine, `kept` au rejeu, `fresh: !replayed` pour les
+  clés. Phrases de refus inchangées. `readTemplate` : aucune ligne changée (la lecture suit `cleanLine` et la valeur par défaut de
+  `fieldsProblem`). `board-model.ts` non touché (valeur par défaut).
+- `src/backend/modules/boards/templates.ts` l. 105 : `validateTemplateDraft(p, { replayed: this.replayed })`.
+- `src/core/domain/board-print.ts` l. 38-53 : `printColumnLabel` suit B5 (contrôles → espace, `tidyLabel` = `stripInvisibleChars`,
+  réduction des espaces, `trim()` ; `cutColumnName` ; `tidyLabel` encore). Aide privée `tidyLabel`, aucune liste.
+- Essais nouveaux : `tests/unit/bao-16-nettoyage-a.test.ts` (66) et `tests/integration/bao-16-nettoyage-a.test.ts` (2).
+
+**Rouge d'abord**
+- Unité, contre le code de départ : « Tests 33 failed | 33 passed (66) » (`DIRECTION_CHARS` absente, famille réduite à 👨👩👧,
+  U+00AD, U+061C, U+2060, étiquette et sélecteur gardés, `fresh` ignoré, ZWJ à cheval, B5).
+- Intégration, contre les cinq fichiers sources de `HEAD` remis le temps de l'essai (copies gardées, sans `git stash`) :
+  « Tests 2 failed (2) » (« promise resolved … instead of rejecting » : U+00AD admis à l'origine ; lecture non nettoyée). La partie
+  « rejouée sans refus » passait déjà avant (l'ancienne règle admettait U+00AD) : c'est la mutation 1 qui la garde.
+- Deux attentes de l'essai corrigées avant le vert (erreurs de l'essai, non du code) : le compte de la liste dans la source de
+  `text.ts` (double barre oblique) ; un sélecteur U+FE0F à l'indice 60 fait reculer `cutColumnName` (marque `\p{M}`), le
+  pictogramme sort avec lui : attendu « 59 × x ».
+
+**Verts**
+- `npx vitest run tests/unit/bao-16-nettoyage-a.test.ts` : « Tests 66 passed (66) » ; intégration : « Tests 2 passed (2) ».
+- Rejeu (un seul vitest) `tests/unit/t5-`, `tests/unit/t9-`, `tests/integration/t5-`, `tests/integration/t9-`, `bao-16-graphique`
+  (unité et `unit-web`), `tests/unit-web/t5-`, `tests/unit-web/t9-`, `texte-invisibles`, `plan-pdf-timeline-print` (appelle
+  `printColumnLabel`), les deux essais du lot : « Test Files 51 passed (51) », « Tests 635 passed (635) ».
+- Importeurs de `text.ts` et des fichiers du tableau (`core-domain`, `text-*`, `tableau-blanc-*`, `bao-16-*`, `bao8-*`,
+  `unit-web/bao-16-*`, `connectors-policy`, `t10-recherche-domaine`, `bao-16-nettoyage-d`, `e-methode-assistant`,
+  `extensions-panel`) : « Test Files 43 passed (43) », « Tests 1126 passed (1126) ».
+- `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ; `npm run
+  lint:overlaps` : « Verdict : aucun chevauchement trouvé ».
+
+**Mutations (une à la fois, fichier remis après chacune, `cmp` identique ; chacune tuée)**
+1. `replayed` ignoré (`validateTemplateDraft(p)`) : 1 rouge (intégration, opération ancienne refusée au point).
+2. Second nettoyage après la coupe retiré : 3 rouges (ZWJ à cheval, deux idempotences).
+3. Clé de champ jugée par `cleanLine` à la lecture (`fresh = true` par défaut) : 3 rouges (lecture, copie de tableau, modèle ancien).
+4. (en plus) `DIRECTION_CHARS` oubliée au rejeu : 6 rouges (unité et intégration). **Constat** : `t5-modeles-deux-postes` l. 111
+   reste vert sous cette mutation, car ses opérations forgées recopient les identifiants créés de l'opération modèle et sont
+   refusées pour cette autre raison. Le garde réel est le nouvel essai d'intégration (poste ancien simulé : opération réelle de N
+   dont les paramètres et les lignes portent U+00AD, puis U+202E).
+
+**Ce qui change pour la personne** : conforme à la consigne (famille gardée au collage et dans un modèle nouveau ; U+00AD, U+061C,
+liants, étiquettes, sélecteurs mal placés retirés d'un titre collé ou refusés dans un modèle nouveau ; nom de colonne imprimé sans
+invisibles ; rien de refusé au rejeu hors contrôles et direction).
+
+**Cas rares tranchés au plus prudent (à relire)**
+- Clé de champ gardée (lecture, copie, rejeu) : jugée sur `CONTROL_CHARS`, **`DIRECTION_CHARS`** et les blancs aux bouts (la
+  correction 2 ne nomme que les contrôles ; l'ancienne règle refusait déjà la direction, la garder évite tout relâchement sur ce
+  point). Effet : une clé gardée qui porte U+200B, U+200C, U+200D ou U+FEFF au milieu, refusée à la lecture avant, est désormais
+  lisible.
+- Un nom d'étiquette ou une case gardés faits **seulement** d'invisibles nouveaux (par exemple U+00AD seul) deviennent vides à la
+  lecture : le modèle est alors « inutilisable » (rien de visible à montrer). Aucune donnée n'est touchée.
+
+**Limites** : e2e (`t5-collage`, `t5-modeles`, `t9-modeles-tableau`, `t9-imprimer-colonnes`) rejoués en fin de session (journal du
+lot E) ; suite vitest complète non rejouée ; Windows non vérifié. **Demandes** : aucune. *(Session BAO-16, lot A.)*
+
+### 2026-11-27 — session BAO-16, lot B du nettoyage des textes (D-274, CH-248) — sur `claude/bao-16-nettoyage-abe`
+
+Départ : commit du lot A (`cb2c6ac`). **UC** : UC-16 (règles, listes à cocher, responsables), UC-42 (opération reçue) ; aucun UC clos.
+
+**Numéros de ligne relus sur la tête** : `automation-rules.ts` l. 21 et 114-125, `checklist-cases.ts` l. 12-25, `checklist-lists.ts`
+l. 16-27, `rules/service.ts` l. 193 et 225, `checklists/service.ts` l. 186-190, 345, 365 et 408 : **inchangés**.
+
+**Fichiers modifiés**
+- `src/core/domain/automation-rules.ts` : `FORBIDDEN_IN_NAME` retirée (caractères bruts compris, B1) ; un import ;
+  `cleanRuleName(raw, { replayed, kept })` : refus si `raw.trim() !== kept` et (`replayed` ? `CONTROL_CHARS` ou `DIRECTION_CHARS` :
+  `hasInvisibleChar(raw)`) ; blancs réduits, `cutColumnName`, puis (correction 4, B5) `stripInvisibleChars` et `trim()` **si le nom
+  réduit n'a aucun invisible** (sinon gardé tel quel, voir les cas rares). Phrase de refus inchangée.
+- `src/core/domain/checklist-cases.ts` : `CONTROL` retirée ; `normalizeAssignee(raw, { replayed, kept })`, même règle ; phrase inchangée.
+- `src/core/domain/checklist-lists.ts` : `CONTROL` retirée ; `normalizeListTitle(raw, { replayed, kept })`, même règle ; phrases inchangées.
+- `src/backend/modules/rules/service.ts` l. 193 (`replayed`) et 225 (`replayed`, `kept: row.name`).
+- `src/backend/modules/checklists/service.ts` : `checkedTitle(raw, kept = null)` (l. 186-190) ; `addList` sans `kept` ; `renameList`
+  `kept = list.title` (l. 365) ; `setDetails` `kept = row.assignee` (l. 409).
+- Écrans `ChecklistPanel.tsx` et `KanbanRuleEditor.tsx` : **non touchés** (permis par la correction 5, inutiles : ils renvoient déjà
+  la valeur gardée, l'exception se tient au service).
+- Essais nouveaux : `tests/unit/bao-16-nettoyage-b.test.ts` (91) et `tests/integration/bao-16-nettoyage-b.test.ts` (3).
+- Demande BAO-16-D14 ajoutée (aide commune du jugement « origine, gardé, rejeu »).
+
+**Rouge d'abord**
+- Unité, contre le code de départ : « Tests 41 failed | 50 passed (91) » (U+00AD, U+2028, U+2029, U+061C, étiquette, sélecteur,
+  non-caractère admis à l'origine ; famille refusée dans un nom de règle ; `kept` ignoré ; B5 ; listes locales présentes).
+- Intégration, contre les cinq fichiers sources du commit du lot A (copies gardées) : « Tests 2 failed | 1 passed (3) »
+  (« promise resolved … instead of rejecting »). Le rejeu passait déjà (l'ancienne règle admettait U+00AD) : gardé par les mutations.
+
+**Verts**
+- Unité : « Tests 91 passed (91) » ; intégration : « Tests 3 passed (3) ».
+- Rejeu (un seul vitest) `tests/unit/t7-`, `t11-`, `t12-`, `tests/integration/t7-`, `t11-`, `t12-` (dont les deux postes),
+  `tests/unit-web/t7-`, `t12-`, `corr-t12`, et les essais des lots A et B : « Test Files 88 passed (88) », « Tests 790 passed (790) ».
+  `t12-regles-domaine` l. 182, `t7-*` l. 15-16 et 30-31 compris.
+- Autres importeurs (`cal-d-integration`, `t4-sans-effet`, `cal-echeances-jours`) : « Test Files 3 passed (3) », « Tests 26 passed (26) ».
+- `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « conformes » ; `npm run lint:overlaps` : « Verdict : aucun
+  chevauchement trouvé ».
+
+**Mutations (une à la fois, fichier remis après chacune, `cmp` identique ; toutes tuées)** — sur chacune des trois aides :
+exception `kept` retirée (2, 1, 1 rouges) ; `kept` comparé avant `trim()` (1, 1, 1) ; `replayed` ignoré (5, 4, 4) ;
+`lineBreaks: true` passé par erreur (2, 2, 2). `cleanRuleName` : second nettoyage retiré (3 rouges). En plus, au service :
+`replayed` non passé à `rule.create` (1 rouge, intégration, rejeu) ; `kept` non passé à `setDetails` (1 rouge, intégration).
+Une première tentative de la mutation « avant `trim()` » sur `checklist-cases.ts` n'a pas été appliquée (ancre en double avec
+`normalizeDueOn`) ; rejouée avec une ancre unique : 1 rouge.
+
+**Cas rares tranchés au plus prudent (à relire)**
+- Second nettoyage de `cleanRuleName` **seulement si le nom n'a aucun invisible avant la coupe** : il ne retire alors que ce que
+  la coupe a laissé (ZWJ final, sélecteur orphelin). Un nom gardé ou reçu qui porte U+00AD n'est jamais modifié en silence, et
+  la règle donne le même nom à l'origine et au rejeu sur deux postes de la nouvelle version.
+- Au rejeu, un nom de règle qui porte U+200B à U+200D, U+2060 à U+2064 ou U+FEFF, refusé par l'ancienne liste **aussi au rejeu**,
+  est désormais admis (seuls contrôles et direction au rejeu, consigne). Relâchement, pas de refus nouveau.
+- **Limite écrite (correction 1)** : U+2028 et U+2029, admis autrefois dans le nom saisi d'une règle (puis changés en espace par la
+  réduction des blancs), sont refusés au rejeu par `CONTROL_CHARS`.
+- Un poste ancien refuse toujours, à son rejeu, un nom de règle avec un emoji composé (son ancienne liste refuse U+200D) : effet de
+  D-267 sur les postes non mis à jour, pas un refus nouveau.
+
+**Limites** : e2e (`sm22-regles`, `uc08-copie-regle`, listes à cocher, règles) rejoués en fin de session (journal du lot E) ; suite
+vitest complète non rejouée ; Windows non vérifié. **Demande** : BAO-16-D14. *(Session BAO-16, lot B.)*
+
+### 2026-11-27 — session BAO-16, lot E du nettoyage des textes (D-274, CH-249) et fin de session — sur `claude/bao-16-nettoyage-abe`
+
+Départ : commit du lot B (`a038ae3`). **UC** : UC-42 (motif d'un don ou d'une reprise) ; aucun UC clos.
+
+**Hypothèse du lot E vérifiée d'abord sur la tête** [Constat vérifié] : `judgeMotive` n'a que deux appelants, `relay.ts` l. 436
+(`reclaimRelay`, méthode `projectfile.reclaim`) et `take.ts` l. 61 (`projectfile.take`) ; tous deux sont « station » dans
+`src/backend/modules/sync/recovery-fields.ts` (l. 542 et 540) : jamais rejoués, B3 sans objet (correction 6 confirmée). Lignes des
+consignes relues : `project-relay.ts` l. 23 et 134, imports l. 15-19 : **inchangées**.
+
+**Fichiers modifiés** : `src/core/domain/project-relay.ts` (`CONTROL_OR_DIRECTION` retirée, caractères bruts compris ; un import ;
+l. 134 : `hasInvisibleChar(value)` à la place ; `motive_invalid` inchangé ; `DIRECTION_AND_C1` et `displayText` **non touchées**) ;
+`tests/unit/bao-16-nettoyage-e.test.ts` (nouveau, 22 essais). Le commentaire de `judgeMotive` (« sans caractère de contrôle »),
+hors des lignes permises, est laissé tel quel : il dit moins que la règle ; à reprendre par son titulaire.
+
+**Rouge d'abord** : « Tests 9 failed | 13 passed (22) » (U+00AD, U+2028, U+2029, U+200B, U+FEFF, étiquette, non-caractère,
+sélecteur mal placé admis ; liste locale présente). **Vert** : « Tests 22 passed (22) » (famille, drapeau d'Écosse, touche, cœur
+admis ; `ab\ncd`, U+061C, U+202E, C1 et contrôles toujours refusés).
+
+**Mutation** : `lineBreaks: true` : 4 rouges (`ab\ncd`, `ab\rcd`, le contrôle de la source et `f3-noyau-offre` l. 121) ; fichier
+remis, `cmp` identique.
+
+**Rejeu** : `tests/unit/f3`, `tests/integration/f3` (f3, f3b, f3c, f3d), `sm14-*` et `sm20-*` (unité et intégration),
+`g35-revue-sm20`, essai du lot : « Test Files 50 passed (50) », « Tests 402 passed (402) ». `npm run typecheck` : sortie 0 ;
+`lint:boundaries` : « conformes » ; `lint:overlaps` : « Verdict : aucun chevauchement trouvé ».
+
+**Fin de session (lots A, B, E)**
+- `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés…) ».
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `t5-collage`, `t5-modeles`, `t9-modeles-tableau`,
+  `t9-imprimer-colonnes` (lot A), `sm22-regles`, `uc08-copie-regle`, `t12-regles`, `checklist`, `t7-listes`, `t7-cases` (lot B),
+  `f3-relais-projet` (lot E), `--trace off` : « **24 passed (1.7m)** ».
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-16` : « Bloquants nouveaux (0) », « Bloquants déjà connus
+  (0) », mêmes note et information qu'au départ, « **Verdict : aucun chevauchement trouvé** ».
+- B1 : aucun caractère invisible brut dans les fichiers touchés (essais B1 des trois lots ; relecture par script des sources).
+  **Note d'outillage** (comme aux lots 0 et D) : l'outil d'écriture changeait `\u` suivi de quatre chiffres hexadécimaux en
+  caractère brut ; chaque fichier écrit a été réécrit par script en échappements puis contrôlé (catégories Cc, Cf, Zl, Zp…).
+- Rien de touché hors des consignes : ni `.github/`, ni registre, ni STATUS, ni DECISIONS, ni `docs/CONTRACTS.md` ; aucune
+  exécution GitHub, aucune recette Windows.
+
+**Limites** : suite vitest complète non rejouée (seulement les suites nommées et les importeurs relevés) ; e2e « deux postes »
+non joués (aucun n'est nommé) ; Windows non vérifié ; intégration et vérification sur le produit assemblé : à l'orchestrateur.
+**Demandes ouvertes** : BAO-16-D14 (lot B). *(Session BAO-16, lot E et fin de session.)*
 
 ## Migration des copies de la liste des caractères invisibles et réserve m2 (moment A, ORCH)
 
@@ -2343,3 +2614,13 @@ valeur reçue est gardée telle quelle. *(Orchestrateur, moment A, D-274.)*
 **Question au propriétaire** : aucune. Les choix visibles découlent de D-267 et des décisions Q1 et Q2 de la coordination ci-dessus.
 Les autres sont techniques et pris dans le sens prudent : rien n'est refusé de ce qui est déjà gardé ou reçu, rien n'est caché de ce
 qui est déjà déposé. *(Orchestrateur, moment A, D-274.)*
+
+### 2026-11-27 — lot G, relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture indépendante (niveau 3 tenu par Opus 5.5) : « conforme avec réserves », aucune fuite, aucune liste locale, mutations M1 à M5
+  tuées ; 28, 71, 215 et 101 essais rejoués verts.
+- **BAO-16-D14 accordée** et faite à l'intégration : le commentaire de tête de `src/core/extensions/panel.ts` renvoie à la liste unique
+  (`hasInvisibleChar`) et à `panelTextProblem`.
+- m1 : le guide 11 dit aussi que la valeur tapée dans un champ texte d'un panneau suit la même règle. m2 : `docs/guide/11-extensions.md`
+  acté (demandé par la section du lot). m3 (lettres hors du plan de base dans `safeName`) : sans changement, l'identifiant ASCII reste
+  affiché. Intégré dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*

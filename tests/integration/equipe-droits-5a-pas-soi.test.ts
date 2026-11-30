@@ -17,6 +17,8 @@ const MON = '2026-11-16';
 const WS = { kind: 'workspace' } as const;
 type Scope = typeof WS | { kind: 'project'; projectId: string };
 const SELF = 'Vous ne pouvez pas vous relier vous-même à une personne de la liste : demandez-le à un autre chef de projet ou à l’administrateur.';
+/** EQUIPE-DROITS 5b (D-274, Q-5a-1) : la fusion dans sa propre personne est refusée ; les deux essais `people.merge` ci-dessous le disent. */
+const SELF_MERGE = 'Vous ne pouvez pas fusionner un nom dans votre propre personne : demandez-le à un autre chef de projet ou à l’administrateur.';
 
 let env: TestEnv | undefined;
 afterEach(() => {
@@ -224,17 +226,21 @@ describe('EQUIPE-DROITS 5a — les autres chemins vers le même effet', () => {
     expect(await w.accountOf(w.hugo)).toBeNull();
   }, 120_000);
 
-  it('`people.merge` vers la personne de Marc (déjà liée à lui) : l’alias est posé, mais les temps de Claire ne suivent pas et ses notes restent sur ses temps — ni jointes à celles de Marc, ni lues par lui', async () => {
+  // Ancienne attente (5a) : la fusion était faite (alias posé, personne créée liée), seuls les temps et les notes ne suivaient pas. Depuis 5b : refusée.
+  it('`people.merge` vers la personne de Marc (déjà liée à lui) : refusé depuis 5b, rien d’écrit ; les temps et les notes de Claire restent sur ses temps — ni joints à ceux de Marc, ni lus par lui', async () => {
     const w = await team();
     await w.a.call('people.add', { name: 'Marc' });
     const marcPerson = (await w.personId('Marc'))!;
     // Marc a lui-même un temps le même jour, sur le même élément de Beta, avec sa note (saisi par l'Administrateur).
     await w.setFor(w.beta, marcPerson, [{ itemId: w.b1.id, day: MON, quantity: 1, note: 'Note de Marc' }]);
     await w.as(w.marc);
-    const state = await w.merge('Marc', 'Claire');
-    expect(state.people.find((p) => p.id === marcPerson)).toMatchObject({ accountId: w.marc, aliases: [{ name: 'Claire' }] });
-    expect(state.people.find((p) => p.id === w.claire)).toBeUndefined();
-    // Les temps et la note de Claire restent sous son identifiant (comptés sans nom, comme ceux d'une personne retirée).
+    const before = w.tables();
+    expect(await refused(w.merge('Marc', 'Claire'))).toMatchObject({ code: 'FORBIDDEN', message: SELF_MERGE });
+    expect(w.tables()).toEqual(before);
+    const state = await w.a.call('people.list');
+    expect(state.people.find((p) => p.id === marcPerson)).toMatchObject({ accountId: w.marc, aliases: [] });
+    expect(state.people.find((p) => p.id === w.claire)).toMatchObject({ name: 'Claire', accountId: null });
+    // Les temps et la note de Claire restent sous son identifiant.
     const entries = w.tables().entries;
     expect(entries).toHaveLength(3);
     expect(entries).toEqual(
@@ -250,12 +256,13 @@ describe('EQUIPE-DROITS 5a — les autres chemins vers le même effet', () => {
     expect(JSON.stringify(week)).toContain('Note de Marc');
   }, 120_000);
 
-  it('`people.merge` qui crée la personne gardée sous le nom du compte de Marc (liée à lui) : temps et note de Claire restent sous son identifiant', async () => {
+  it('`people.merge` qui créerait la personne gardée sous le nom du compte de Marc (liée à lui) : refusé depuis 5b, aucune personne créée ; temps et note de Claire restent sous son identifiant', async () => {
     const w = await team();
     await w.as(w.marc);
-    const state = await w.merge('Marc', 'Claire');
-    const created = state.people.find((p) => p.name === 'Marc')!;
-    expect(created).toMatchObject({ accountId: w.marc, aliases: [{ name: 'Claire' }] });
+    const before = w.tables();
+    expect(await refused(w.merge('Marc', 'Claire'))).toMatchObject({ code: 'FORBIDDEN', message: SELF_MERGE });
+    expect(w.tables()).toEqual(before);
+    expect(await w.personId('Marc')).toBeNull();
     expect(w.db().all<{ person_id: string; note: string | null }>('SELECT person_id, note FROM timesheets_entries ORDER BY quantity')).toEqual([
       { person_id: w.claire, note: null },
       { person_id: w.claire, note: 'Note Zéphyrin' },
