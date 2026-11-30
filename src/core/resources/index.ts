@@ -64,6 +64,24 @@ export interface ResourceAssignmentsSource {
 }
 export const NO_ASSIGNMENTS_SOURCE: ResourceAssignmentsSource = { forProject: () => NO_ASSIGNMENTS, forProjectIfReadable: () => NO_ASSIGNMENTS };
 
+/**
+ * D-274, S1-D1 — lecteur interne des **taux enregistrés**, pour le réalisé valorisé (BAO-4, source S1 ; BAO-24 étape 2a). Le module
+ * `resources` l'inscrit à l'ouverture de l'espace sous cette clé ; aucune méthode de l'API ni aucun écran ne l'expose. **Aucun contrôle
+ * de droit ici** : seul le consommateur filtre. `rates` : les taux d'aujourd'hui, chaque `personId` déjà résolu (personne absorbée →
+ * personne gardée ; personne retirée : absente) ; `resolvePerson` : personne de la liste d'aujourd'hui → elle-même ; sinon `null` (règle
+ * D4 : les temps d'une personne absorbée suivent par le port `personMerged`, jamais par l'empreinte).
+ * Jamais d'erreur : `null`.
+ */
+export const RESOURCE_RATES_SERVICE = 'resources.rates';
+export interface StoredRatesView {
+  readonly rates: readonly StoredRate[];
+  readonly resolvePerson: (personId: string) => string | null;
+}
+export interface ResourceRatesSource {
+  stored(): StoredRatesView | null;
+}
+export const NO_RATES_SOURCE: ResourceRatesSource = { stored: () => null };
+
 /* ------------------------------------------------------------------------------------------------ Taux */
 
 /** Taux enregistré d'une personne : un montant par unité de charge, dans une devise. */
