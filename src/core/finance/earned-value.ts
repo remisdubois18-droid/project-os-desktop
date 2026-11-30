@@ -17,6 +17,10 @@
  * Avancement d'une tâche (proposition de la fiche, question 1 au propriétaire) : 100 % si elle est terminée (`done`) ; sinon temps
  * passé ÷ (temps passé + reste à faire) quand le reste à faire est saisi et que la somme est positive ; sinon 0 %. État inconnu
  * (`done: null`) sans reste à faire : écartée (« sans avancement »).
+ * Plafond (D-274, réponse 18 du propriétaire) : si la tâche n'est pas terminée et que son reste est seulement calculé
+ * (`remainingSource: 'computed'`, jamais réestimé à la main), au plus prévu ÷ passé — une tâche prévue 4 j qui en a consommé 5 compte
+ * 80 %, pas 100 %. Il n'a lieu que si le prévu est connu et positif et que le temps passé le dépasse ; un reste réestimé à la main,
+ * même à 0, est respecté tel quel ; une tâche terminée reste à 100 %.
  *
  * Répartition : l'appelant fournit le coût budgété **déjà réparti par période** (`shares`, clés de `periodOf`), par
  * `distributeLoad` (`workload.ts`) : aucune seconde répartition ici. Les bornes facultatives `start` / `end` de la tâche limitent le
@@ -58,6 +62,13 @@ export interface EarnedValueTaskInput {
   /** Temps passé et reste à faire (même unité), pour l'avancement ; absents : règle 0/100. */
   spent?: number | null;
   remaining?: number | null;
+  /** Charge prévue de la tâche (même unité que `spent`), pour le plafond de l'avancement ; absente, nulle ou ≤ 0 : pas de plafond. */
+  planned?: number | null;
+  /**
+   * D'où vient le reste à faire (`timesheets.summary`) : `computed` = calculé (prévu − passé, borné à 0), jamais saisi ; `reestimated` =
+   * réestimé à la main. Seul `computed` ouvre le plafond ; absent ou autre valeur : avancement tel quel.
+   */
+  remainingSource?: 'computed' | 'reestimated' | 'done' | 'cancelled' | 'none' | null;
   /** Réalisé valorisé daté. */
   actuals: readonly EarnedValueActual[];
   /** Tâche annulée : hors de la VP, de la VA et du budget ; son réalisé daté jusqu'à la date d'état compte au CR. */
@@ -191,6 +202,8 @@ function elapsedShare(p: WorkloadPeriod, asOf: number, cal: WorkCalendar | null,
 
 function progressOf(t: EarnedValueTaskInput): number | null {
   if (t.done === true) return 1;
+  // Plafond (D-274, réponse 18) : pas terminée, reste seulement calculé, temps passé au-delà du prévu → prévu ÷ passé.
+  if (t.remainingSource === 'computed' && finite(t.planned) && t.planned > 0 && finite(t.spent) && t.spent > t.planned) return t.planned / t.spent;
   if (finite(t.remaining) && t.remaining >= 0) {
     const spent = finite(t.spent) && t.spent > 0 ? t.spent : 0;
     if (spent + t.remaining > 0) return spent / (spent + t.remaining);
@@ -461,7 +474,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     },
     {
       key: 'earnedValue',
-      text: `Valeur acquise : ${formatAmount(earnedValue)} — coût budgété du travail fait : avancement de chaque tâche × son coût budgété (terminée : 100 % ; sinon temps passé ÷ (temps passé + reste à faire) quand le reste est saisi ; sinon 0 %), plus le prévu des lignes budgétaires terminées.`,
+      text: `Valeur acquise : ${formatAmount(earnedValue)} — coût budgété du travail fait : avancement de chaque tâche × son coût budgété (terminée : 100 % ; sinon temps passé ÷ (temps passé + reste à faire) quand le reste est saisi — si la tâche n’est pas terminée et que son reste est seulement calculé, au plus prévu ÷ passé ; sinon 0 %), plus le prévu des lignes budgétaires terminées.`,
     },
     {
       key: 'actualCost',
@@ -523,16 +536,24 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
 
 /* ------------------------------------------------------------------------------------ Vers le contrat (étape 2a, D-274) */
 
+/** Lectures du projet décidées d'avance par `wholeProjectReadable` (toutes entières, sinon « lecture partielle »). */
+const WHOLE_PROJECT_READS = ['items.list', 'finance.config', 'finance.budget', 'projects.get'] as const;
+
 /**
  * Le compte lit-il **tout** le projet ? Lu dans l'aperçu de ses permissions (`access.myPermissions` demandé avec le projet, qui
  * n'inscrit aucun refus), **avant** toute autre lecture de `finance.earnedValue`. Espace individuel (aucun compte) : oui. En équipe :
  * seulement une décision entière sur `items.list` (`always`, `granted`) ; une décision partielle (compte limité à un type, à un objet,
  * sous règle) ou absente vaut non — la valeur acquise d'une partie d'un projet n'est pas calculée (choix prudent, D-267).
+ * Relance 1 (R1) : même exigence, dans ce même aperçu, pour les lectures que la méthode fait ensuite sous les droits du compte
+ * (`finance.config`, `finance.budget`, `projects.get`) — sans l'une d'elles, « lecture partielle », et aucune n'est appelée : un appel
+ * refusé inscrirait un refus au Journal. `resources.project` garde sa propre décision (`resourcesReadable`, « coût des personnes »).
  */
 export function wholeProjectReadable(mine: { account: unknown; capabilities: readonly { method: string; decision: string }[] }): boolean {
   if (!mine.account) return true;
-  const decision = mine.capabilities.find((c) => c.method === 'items.list')?.decision;
-  return decision === 'always' || decision === 'granted';
+  return WHOLE_PROJECT_READS.every((method) => {
+    const decision = mine.capabilities.find((c) => c.method === method)?.decision;
+    return decision === 'always' || decision === 'granted';
+  });
 }
 
 /** Phrases fixes de `finance.earnedValue` : aucune ne dépend d'une donnée lue (ni nom, ni montant, ni texte d'erreur). */
