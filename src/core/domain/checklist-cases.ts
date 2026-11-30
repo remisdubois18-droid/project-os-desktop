@@ -5,21 +5,25 @@
  */
 import type { FieldValues } from '../contracts/entities';
 import type { ObjectTypeDef } from '../contracts/method';
+import { CONTROL_CHARS, DIRECTION_CHARS, hasInvisibleChar } from './text';
 
 /** Longueur maximale du nom d'un responsable. */
 export const CASE_ASSIGNEE_MAX = 200;
 
-const CONTROL = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export type DetailCheck<T> = { ok: true; value: T } | { ok: false; message: string };
 
-/** Responsable : blancs de bord retirés, vide = aucun, 200 signes au plus, caractère de contrôle refusé. */
-export function normalizeAssignee(raw: string | null): DetailCheck<string | null> {
+/**
+ * Responsable : blancs de bord retirés, vide = aucun, 200 signes au plus. Un caractère invisible ou trompeur est refusé (`hasInvisibleChar`,
+ * CH-12), sauf pour le responsable déjà gardé (`kept`, comparé après `trim()` : l'écran le renvoie avec l'échéance) ; au rejeu (`replayed`),
+ * seuls contrôles et marques de direction sont refusés (B2, B3 de D-274).
+ */
+export function normalizeAssignee(raw: string | null, { replayed = false, kept = null }: { replayed?: boolean; kept?: string | null } = {}): DetailCheck<string | null> {
   if (raw === null) return { ok: true, value: null };
   const value = raw.trim();
   if (value === '') return { ok: true, value: null };
-  if (CONTROL.test(value)) return { ok: false, message: 'Le nom du responsable contient un caractère qui ne peut pas s’écrire.' };
+  if (value !== kept && (replayed ? CONTROL_CHARS.test(value) || DIRECTION_CHARS.test(value) : hasInvisibleChar(value))) return { ok: false, message: 'Le nom du responsable contient un caractère qui ne peut pas s’écrire.' };
   if (value.length > CASE_ASSIGNEE_MAX) return { ok: false, message: `Le nom du responsable fait ${CASE_ASSIGNEE_MAX} signes au plus.` };
   return { ok: true, value };
 }
