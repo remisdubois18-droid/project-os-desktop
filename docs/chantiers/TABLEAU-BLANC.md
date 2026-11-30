@@ -2,7 +2,7 @@
 
 > **État de la fiche** : questions répondues (2026-11-20, D-263) ; **prête à inscrire au registre**. Étapes TB-1 et TB-2 faites et poussées
 > le 2026-11-26 (journal) ; relances 1 et 2 faites. **TB-3 faite et poussée le 2026-11-27 (journal)** : le tableau blanc est branché
-> dans le modèle des schémas (rangé, relu, exporté par le service ; lecture seule à l'écran) ; **TB-4 (canevas, non branché) livrée sur `claude/tableau-blanc-4` le 2026-11-27 (journal)** ; TB-5 et TB-6 restent à lancer.
+> dans le modèle des schémas (rangé, relu, exporté par le service ; lecture seule à l'écran) ; **TB-4 (canevas, non branché) livrée sur `claude/tableau-blanc-4` le 2026-11-27 (journal)** ; **TB-5 (éditeur, création, parcours) livrée sur `claude/tableau-blanc-5` le 2026-11-30 (journal), à intégrer et vérifier sur le produit assemblé par l'orchestrateur** ; TB-6 reste à lancer.
 
 > **Décision du propriétaire (2026-11-19, D-256, réponse par bouton, mot pour mot)** — à la question « Tableau blanc
 > (Excalidraw : licences et failles) » : « Non il faut créer son propre tableau blanc du coup tu reprends ce qui fonctionne
@@ -606,6 +606,18 @@ une politique d'impression propre aux figures à image (ajout seul) → même ti
   ses couleurs suivent le thème par les jetons (classe `diagram-canvas`, `diagram.css`), seuls les réglages par défaut de la
   brique non repris par `diagram.css` restent clairs. Demandé : le mot `export` devant ces trois noms (zone SCHEMAS), pour que
   TB-5 ajoute `Controls` et `colorMode` par réemploi.
+
+- **TB-D19** (session TB-5, 2026-11-30) — **noms des couleurs.** `COLOR_LABELS` (`DiagramEditor.tsx` l. 31) est privé. Sans
+  recopie, le renvoi de `DiagramEditor` les passe à `WhiteboardEditor` (propriété `colorLabels`). Proposé : le mot `export`
+  devant `COLOR_LABELS` (ou son déplacement dans `kinds.ts`), pour que l'éditeur du tableau blanc l'importe ; la propriété
+  serait alors retirée. Sans effet sur l'écran.
+- **TB-D20** (session TB-5, 2026-11-30) — **boucle d'import par le chargement à la demande.** `WhiteboardEditor.tsx` importe
+  `ExportActions` (TB-D15), qui importe `exportFileName` de `DiagramEditor.tsx` ; `DiagramEditor` ne charge `WhiteboardEditor`
+  que par `lazy(() => import('./WhiteboardEditor'))` et un `import type`. **Aucune boucle d'import statique** (le seul arc
+  retour est un `import()` dynamique, évalué après le chargement de `DiagramEditor`) ; une boucle existe dans le graphe si l'on
+  compte les imports dynamiques. Si la coordination n'en veut aucune : déplacer `exportFileName` dans un fichier à part
+  (passage de la zone SCHEMAS, `ExportActions.tsx` et `DiagramEditor.tsx`) ; non fait ici (décision : « si `exportFileName`
+  doit bouger, demande au coordinateur »).
 
 ## Questions au propriétaire
 
@@ -2080,3 +2092,146 @@ chargés par leur nom (la configuration de types de l'écran ne connaît pas Nod
 **Demandes** : TB-D17 (export de `freeId`), TB-D18 (export de `ARIA_FR`, `ATTRIBUTION_LABEL`, `useColorMode`). **Questions au
 propriétaire** : aucune (aucune règle métier nouvelle ; cas rares tranchés au plus prudent : point hors des bornes refusé et
 dit, jamais ramené en silence ; tracé qui ferait dépasser le total refusé par le noyau, jamais coupé en silence).
+
+### 2026-11-30 — TB-5 (D-274) : éditeur du tableau blanc, création et parcours
+
+**Base et branche.** `claude/tableau-blanc-5`, partie de `f4f8608` (tête de `claude/orch-sauvegarde`). Consigne suivie :
+« TB-5, lancement » **avec ses corrections de la relecture du moment A et les décisions de la coordination** (ordre de
+priorité : décisions, corrections, texte), paragraphe « TB-5 » des « Résultats attendus ». Historique approfondi
+(`git fetch --deepen=2000`) pour l'essai `ui-sombre-clair-identique` (base `990da057` absente du clone superficiel).
+
+**Contrôle, au début et à la fin.** `node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC` : code 0,
+« Bloquants nouveaux (0) », « Bloquants déjà connus (registre) (0) », quatre `UC_PARTAGE` déjà connus (UC-16, UC-21, UC-23,
+UC-27), quatre `ATTRIBUTION_DOUBLE · CH-141` ; « **Verdict : aucun chevauchement trouvé** ». Même résultat à la fin.
+
+**UC.** UC-27 (le tableau blanc se crée, s'enregistre en versions, se rouvre, se range comme document du projet) et UC-16 (note
+reliée à une tâche : seul l'identifiant est rangé, libellé par `task-labels.ts`) — **servis à l'écran, non clos** : le
+parcours est vérifié sur le produit construit de la branche, pas sur le produit assemblé (orchestrateur).
+
+**Fichiers.**
+- Nouveaux : `src/renderer/features/diagrams/WhiteboardEditor.tsx` (éditeur, chargé à la demande ; canevas chargé à la demande
+  par lui), `src/renderer/features/diagrams/whiteboard.css` (barre d'outils ; jetons existants seulement),
+  `tests/unit-web/tableau-blanc-5-{ecran-export,regle-commune,identifiants,jetons,creation,editeur}.test.ts`,
+  `tests/e2e/tableau-blanc-5-parcours.spec.ts`, `tests/fixtures/tableau-blanc/crochets.ts` (moteur de crochets repris du
+  montage de TB-3, sans type de React : la fixture est compilée avec le projet « node », où les types de React tiraient ceux
+  du DOM et cassaient 74 lignes d'e2e — constaté, corrigé avant tout commit).
+- Du chantier : `src/core/diagrams/whiteboard-svg.ts` (point 3 : `whiteboardNodeColor` exportée, employée par `nodeSvg` ;
+  `NOTE_PADDING` exporté — rien d'autre), `components/diagram/whiteboard-flow.ts` (couleur par `whiteboardNodeColor`,
+  `colored`, `align` par `textAlign`, `padding` = `NOTE_PADDING` pour une note), `components/diagram/whiteboard-canvas.tsx`
+  (`data-align`, remplissage en ligne, `Controls`, `colorMode`, `ARIA_FR` réemployé sous les descriptions propres ; en-tête),
+  `components/diagram/whiteboard.css` (règles de la note : plus de `padding` ni d'alignement propre ; alignement par
+  `data-align` ; texte coloré), `features/diagrams/whiteboard-ops.ts` (`newWhiteboardId` ; en-tête corrigé),
+  `tests/unit-web/tableau-blanc-4-flux.test.ts` (racine simulée pour `useColorMode` ; une attente changée, ci-dessous).
+- **Passages (CH-276), annoncés ici (P-6, zone SCHEMAS)** :
+  - `src/renderer/features/diagrams/model-ops.ts` : le mot `export` devant `freeId` (TB-D17). Rien d'autre.
+  - `src/renderer/components/diagram/DiagramCanvas.tsx` : le mot `export` devant `ARIA_FR` et `useColorMode` (TB-D18 accordée
+    pour **deux noms sur trois** ; `ATTRIBUTION_LABEL` non exporté, l'attribution du tableau blanc reste la sienne). Rien d'autre.
+  - `src/renderer/features/diagrams/DiagramEditor.tsx` : garde de lecture seule de TB-3 (état et bloc de rendu) **remplacée**
+    par le renvoi : `lazy(() => import('./WhiteboardEditor'))`, `import type { WhiteboardOpened }`, état `whiteboard` qui
+    garde **la lecture déjà faite** (`read`, `skipped`, `newerFormat`, droit lu), rendu `<Suspense><WhiteboardEditor …/>` dans
+    une enveloppe qui porte les refus existants du collage et du dépôt (`onPaste`, `refuseDrop`) ; la phrase (`message`,
+    `setMessage`) et `COLOR_LABELS` sont passés à l'éditeur du tableau blanc (TB-D19). Aucune seconde lecture.
+  - `src/renderer/features/diagrams/kinds.ts` : entrée « Tableau blanc » après « Procédure », type de `kind` élargi à
+    `AnyDiagramKind`, clé `whiteboard` de `DIAGRAM_KIND_LABELS`.
+  - `src/renderer/features/diagrams/NewDiagramDialog.tsx` : contenu vide par `emptyWhiteboard()` pour la sorte « Tableau
+    blanc » ; type de l'état élargi à `AnyDiagramKind` (import).
+  - `tests/unit-web/tableau-blanc-3-lecture-seule.test.ts` : en-tête ; les deux essais de la garde remplacés par le renvoi
+    (attentes anciennes citées dans le fichier : « phrase et plan montrés ; ni éditeur, ni bouton Enregistrer » et « un plan
+    hostile reste du texte ») ; « une carte d'idées garde son éditeur » inchangé.
+  - `tests/e2e/schemas-t2-carte.spec.ts` (l. 327-343) : morceaux portant React Flow `['DiagramCanvas', 'layout']` →
+    `['DiagramCanvas', 'layout', 'whiteboard-canvas']` ; une feuille `whiteboard-canvas*.css` de plus, sous la même règle (ni
+    `url(`, ni `@font-face`, ni `@import`, ni adresse). Rien de relâché (code évalué, requêtes : même vérification sur les trois).
+- Partagé, ajouts : `docs/guide/04-projets-vues.md` — sous-section « Le tableau blanc » dans « Les schémas » (outils, notes,
+  clavier, crayon sans clavier, exports sans `.vsdx`, limites dont lignes vides retirées — R2 — et postes à jour en équipe) ;
+  et, selon la correction 4, la liste des sortes (l. 1358-1361), le choix à la création (l. 1371-1374) et la ligne des
+  libellés de « Limites à connaître ».
+- Non touchés : `styles.css` (aucun jeton nouveau), `ExportActions.tsx`, `index.tsx`, `extras.tsx`, `documents.ts`,
+  `schemas-t2-garde-paquets.test.ts` (vert sans changement : aucune méthode appelée de plus, `EXPECTED_CALLS` inchangée).
+
+**Décisions appliquées.** Renvoi avec la lecture déjà faite, éditeur en `lazy` ; exports par `ExportActions` avec
+`SERVICE_FORMATS` sans `.vsdx` (TB-D15) ; `newWhiteboardId(model, 'n' | 's')` = `freeId` sur l'union des identifiants des
+éléments et des tracés ; R3 : toute opération réussie (dont un tracé) remet la phrase du canevas à `null` ; écran comme
+l'export : note jaune par défaut, texte de note à gauche et au milieu en hauteur, élément « texte » à gauche, remplissage
+`NOTE_PADDING` posé en ligne. Clavier : Alt + N met le focus sur « Ajouter » (Note, Texte, Rectangle, Ellipse, Losange ;
+flèches gauche et droite, Entrée), F2, Alt + L, Alt + flèches (`MOVE_STEP`, `MOVE_BIG_STEP` réemployés), Suppr, Ctrl + Z
+(`pushUndo`, 50 états), Ctrl + S ; note en `<textarea>` (Entrée = retour à la ligne, Ctrl + Entrée valide, Échap abandonne).
+Version ancienne ouverte : mêmes règles et phrases que l'éditeur des schémas (`olderOpenSentence`, `RESTART_LABEL`).
+
+**Essais rouges d'abord** (`npx vitest run tests/unit-web/tableau-blanc-5- tests/unit-web/tableau-blanc-3-lecture-seule`,
+avant tout code) : « FAIL tests/unit-web/tableau-blanc-5-editeur.test.ts · Error: Cannot find module
+'/src/renderer/features/diagrams/WhiteboardEditor' » ; « expected 'diagram-whiteboard-readonly' to be 'diagram-whiteboard' » ;
+« TypeError: props.onPasteCapture is not a function » ; « expected [ 'mindmap', 'procedure' ] to deeply equal [ Array(3) ] » ;
+« TypeError: whiteboardNodeColor is not a function » ; « rect: expected undefined to be 'middle' » ; « expected '\n  padding:
+8px 10px;…' not to match /padding/ » ; « TypeError: freeId is not a function » ; « TypeError: newWhiteboardId is not a
+function » ; « e1: expected 'neutral' to be 'purple' » ; « expected '<div class="whiteboard-canvas…' to contain
+'padding:37px' » ; « Test Files 6 failed | 1 passed (7) · Tests 15 failed | 6 passed (21) » (l'essai des jetons, garde,
+était vert d'emblée). L'e2e a été écrit après le code : son rouge est montré par deux mutations ci-dessous.
+
+**Puis verts.**
+- `npx vitest run tests/unit-web/tableau-blanc-5- tests/unit-web/tableau-blanc-3-lecture-seule tests/unit-web/tableau-blanc-4-` :
+  « Test Files 11 passed (11) » (un essai réécrit en route : les libellés français de `Controls` sont posés par un effet,
+  absent d'un rendu statique ; l'essai vérifie la présence des boutons, l'e2e leur texte).
+- `npx vitest run tests/unit-web/tableau-blanc- tests/unit-web/schemas- tests/unit/tableau-blanc- tests/unit/schemas-
+  tests/integration/tableau-blanc- tests/integration/schemas-` : « Test Files 47 passed (47) · Tests 802 passed (802) ».
+- `npx vitest run tests/unit-web` : « Test Files 443 passed (443) · Tests 4473 passed (4473) ».
+- Essais qui lisent les sources de l'écran ou le guide (25 fichiers, liste tirée par `grep`) : 25 passés après
+  approfondissement de l'historique (seul rouge avant : « la base est lisible (historique git présent) », clone superficiel).
+- `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. ». `npm run licenses` :
+  code 0 (aucune dépendance ajoutée). `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés…) ».
+- e2e (`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs …`, après `node scripts/build.mjs`) :
+  `tableau-blanc-5-parcours.spec.ts` « 1 passed » (onglet par `ongletProjet(page, 'Schémas', { exact: true })` ; création ;
+  `documents.readDiagram` : `{ schemaVersion: 2, kind: 'whiteboard', nodes: [], edges: [], strokes: [] }`, version 1 ; boutons
+  « Agrandir », « Tout afficher » ; mention ; phrase du crayon ; ni `.vsdx` ; note au clavier sur deux lignes, jaune ; tracé
+  à la souris sur le calque ; collage d'une image et dépôt d'un fichier refusés ; Ctrl + S → version 2, contenu relu ;
+  fermer, rouvrir : même plan, même tracé ; Alt + flèche droite, Ctrl + S → version 3 ; thème sombre ; **aucune requête hors
+  du poste, aucune violation de la politique de contenu, aucune erreur de console**). Les cinq e2e `schemas-*` : « 9 passed ».
+  Rejoués ensemble à la fin : `tableau-blanc-5-parcours` et `schemas-t2-carte` « 3 passed ».
+- Morceaux du produit construit portant React Flow (relevé de `dist/renderer/assets`) : `DiagramCanvas`, `layout`,
+  `whiteboard-canvas` — l'ancienne attente de `schemas-t2-carte` (deux morceaux) ne tenait plus (relevé, non rejoué avec
+  l'ancienne attente).
+
+**Attentes changées (ancienne → nouvelle).**
+- `tableau-blanc-4-flux` : couleur d'une note sans couleur dans les données du nœud `'neutral'` → `'yellow'` (écran comme
+  l'export, point 3).
+- `tableau-blanc-3-lecture-seule` : garde de lecture seule (phrase, plan rendu, aucun « Enregistrer ») → renvoi vers
+  `WhiteboardEditor` avec la lecture déjà faite, sans seconde lecture ; « un plan hostile reste du texte » → refus du collage
+  et du dépôt par l'enveloppe (le plan hostile est couvert par `tableau-blanc-4-flux` et l'éditeur, qui rend tout en texte).
+- `schemas-t2-carte` (e2e) : morceaux et feuilles, voir « Passages ».
+
+**Mutations** (une à la fois, fichier remis après chacune et vérifié par `cmp`) — toutes tuées :
+- M1 « renvoi vers l'ancien éditeur remis » (garde de lecture seule rétablie dans `DiagramEditor`) : 2 rouges
+  (`-3-lecture-seule`) ; **et l'e2e** : « expect(locator).toBeVisible() failed … element(s) not found » (l. 76).
+- M2 « note ouverte sans renvoi » (le tableau blanc tombe dans l'éditeur de la carte) : 2 rouges (`-3-lecture-seule`).
+- M3 « couleur par défaut recopiée » (`n.color ?? (n.shape === 'note' ? 'yellow' : 'neutral')` dans `whiteboard-flow.ts`) :
+  2 rouges (`-5-regle-commune`).
+- M4 « remplissage recopié » (`10` au lieu de `NOTE_PADDING`) : 1 rouge (`-5-regle-commune`).
+- M5 « collage d'image accepté » (enveloppe sans `onPasteCapture`, `onDropCapture`, `onDragOverCapture`) : 1 rouge
+  (`-3-lecture-seule`) ; **et l'e2e** : « expect(pasted).toBe(true) … Received: false » (l. 146).
+- M6 « identifiant libre qui oublie les tracés » : 2 rouges (`-5-identifiants`).
+- M7 « phrase d'un refus gardée après un tracé réussi » (R3) : 1 rouge (`-5-editeur`).
+- M8 « `.vsdx` proposé » : 1 rouge (`-5-editeur`).
+- M9 « `baseVersion` qui n'est pas celle de la version ouverte » : 1 rouge (`-5-editeur`).
+- M10 « lignes vides d'une note jugées comme un changement » (`cleanNoteText` retiré du jugement de l'éditeur) : **survivante
+  au premier passage** (l'opération nettoie déjà le texte) ; essai ajouté (« des lignes vides ajoutées aux deux bouts
+  seulement ne changent rien ») ; rejouée : 1 rouge.
+
+**Limites.**
+- Le geste réel est éprouvé par l'e2e pour : clavier, crayon à la souris, collage, dépôt. **Non éprouvés par un geste réel** :
+  glisser un élément, `NodeResizer`, clic d'un outil de forme dans le dessin, outil flèche, gomme au clic (couverts par les
+  essais du moteur de crochets, qui appellent les rappels du canevas, et par ceux de TB-4).
+- Le collage d'un contenu **mis en forme** dans le texte d'une note passe par le refus des schémas, qui ne garde que le texte
+  simple **sur une ligne** (`cleanLabel`) ; un collage de texte simple garde ses retours à la ligne.
+- Un élément ajouté au clavier est posé sous tous les autres, au bord gauche ; un élément posé au clic l'est par son coin haut
+  gauche au point cliqué.
+- Les libellés de la brique (`Controls`) sont ceux du canevas des schémas : « Affichage du schéma » pour le groupe des
+  boutons de zoom (texte d'`ARIA_FR`, non recopié).
+- TB-D13 : la suite reste sans navigateur ; l'éditeur est joué par le moteur de crochets (fixture) et rendu par
+  `renderToStaticMarkup` ; le canevas chargé à la demande n'y paraît que par ses propriétés.
+- Non lancés : `npm test` en entier (environ 40 minutes à TB-3 ; ici : unit-web en entier, `tableau-blanc-*`, `schemas-*`
+  unité et intégration, essais qui lisent les sources de l'écran et le guide) ; aucune exécution GitHub, aucune recette
+  Windows ; `.github/` non touché ; un seul vitest à la fois.
+
+**Demandes** : TB-D19 (export de `COLOR_LABELS`), TB-D20 (boucle d'import par `import()` dynamique ; déplacement de
+`exportFileName` si la coordination n'en veut aucune). **Questions au propriétaire** : aucune (aucune règle métier nouvelle ;
+choix d'écran tranchés au plus simple : place d'un élément ajouté au clavier (sous les autres), outil remis sur
+« Sélection » après une pose (dit au guide), note jaune par défaut comme l'export (dit au guide)).

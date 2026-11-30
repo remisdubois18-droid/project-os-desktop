@@ -2,13 +2,14 @@
  * Canevas du tableau blanc (chantier TABLEAU-BLANC, étape TB-4) : affichage par React Flow du modèle du produit, comme le
  * canevas des schémas (`DiagramCanvas.tsx`). Le canevas ne garde aucune vérité : il reçoit le modèle et l'outil choisi,
  * signale un geste (sélection, fin d'un glisser ou d'un redimensionnement, flèche entre deux éléments, élément posé, tracé
- * fini, tracé gommé) et l'écran applique l'opération pure correspondante (`features/diagrams/whiteboard-ops.ts`). **Non
- * branché** à l'écran : l'éditeur du tableau blanc vient avec l'étape TB-5.
+ * fini, tracé gommé) et l'écran applique l'opération pure correspondante (`features/diagrams/whiteboard-ops.ts`). Branché
+ * à l'écran par l'éditeur du tableau blanc (`features/diagrams/WhiteboardEditor.tsx`, étape TB-5), qui le charge à la demande.
  *
  * Outils : sélection (déplacer, redimensionner par `NodeResizer`, relier par les poignées), rectangle, ellipse, losange,
  * note, texte (un clic dans le dessin pose l'élément), flèche (un clic sur un élément, puis sur un autre), crayon (calque
  * `whiteboard-ink.tsx`), gomme (un clic sur un tracé le retire). Déplacer la vue et zoomer : la brique (molette, glisser le
- * fond avec l'outil de sélection).
+ * fond avec l'outil de sélection) ; boutons de zoom de la brique (`Controls`), libellés français et thème réemployés du
+ * canevas des schémas (`ARIA_FR`, `useColorMode` de `DiagramCanvas.tsx`, TB-D18).
  *
  * Sûreté : tout texte est rendu par React **en texte** (jamais `innerHTML`) ; aucune image, aucun lien, aucune ressource
  * n'est chargé depuis le contenu ; la mention « React Flow » reste. Couleurs : feuille des schémas (`diagram.css`, jetons
@@ -17,21 +18,22 @@
  * sous le canevas, jamais en console.
  */
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { applyNodeChanges, Background, Handle, NodeResizer, Position, ReactFlow, type AriaLabelConfig, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
+import { applyNodeChanges, Background, Controls, Handle, NodeResizer, Position, ReactFlow, type AriaLabelConfig, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { DIAGRAM_LIMITS, type DiagramColor, type WhiteboardModel, type WhiteboardShape, type WhiteboardStrokeWidth } from '../../../core/diagrams';
 import { toolShape, toWhiteboardFlowEdges, toWhiteboardFlowNodes, type WhiteboardFlowNode, type WhiteboardNodeData, type WhiteboardTool } from './whiteboard-flow';
 import WhiteboardInk from './whiteboard-ink';
 import type { InkResult } from './whiteboard-ink-points';
+import { ARIA_FR, useColorMode } from './DiagramCanvas';
 import './diagram.css';
 import './whiteboard.css';
 
 /**
- * Descriptions propres au tableau blanc, en français. Les autres libellés de la brique (boutons de zoom…) sont ceux du
- * canevas des schémas, privés à `DiagramCanvas.tsx` : demande TB-D18 de la fiche ; en attendant, ni boutons de zoom ni
- * libellé recopié (zoom à la molette).
+ * Descriptions propres au tableau blanc, en français, posées par-dessus les libellés du canevas des schémas (`ARIA_FR`,
+ * réemployé : boutons de zoom, mention, poignées ; TB-D18 accordée pour `ARIA_FR` et `useColorMode`).
  */
 const ARIA_WHITEBOARD: Partial<AriaLabelConfig> = {
+  ...ARIA_FR,
   'node.a11yDescription.default': 'Les gestes au clavier se font depuis le plan du tableau blanc.',
   'node.a11yDescription.keyboardDisabled': 'Les gestes au clavier se font depuis le plan du tableau blanc.',
   'edge.a11yDescription.default': 'Flèche entre deux éléments du tableau blanc.',
@@ -46,9 +48,10 @@ const WhiteboardNodeView = memo(function WhiteboardNodeView({ id, data, selected
   const resized = useContext(ResizeEnd);
   return (
     <div
-      className={`whiteboard-node whiteboard-node--${data.shape} diagram-color--${data.color}${selected ? ' is-selected' : ''}`}
+      className={`whiteboard-node whiteboard-node--${data.shape} diagram-color--${data.color}${data.colored ? ' whiteboard-node--colored' : ''}${selected ? ' is-selected' : ''}`}
       data-whiteboard-node={id}
       data-shape={data.shape}
+      data-align={data.align}
       data-selected={selected ? 'true' : 'false'}
     >
       <NodeResizer
@@ -63,7 +66,7 @@ const WhiteboardNodeView = memo(function WhiteboardNodeView({ id, data, selected
       />
       <Handle type="target" position={Position.Left} isConnectable={data.connectable} />
       <span className="whiteboard-node__shape" aria-hidden="true" />
-      <span className="whiteboard-node__text">
+      <span className="whiteboard-node__text" style={data.padding === null ? undefined : { padding: data.padding }}>
         {data.lines.map((line, k) => (
           <span key={k} className="whiteboard-node__line">
             {line}
@@ -146,6 +149,7 @@ export default function WhiteboardCanvas({
     root.current?.querySelector('.react-flow__attribution a')?.setAttribute('aria-label', ATTRIBUTION_LABEL);
   });
 
+  const colorMode = useColorMode();
   const editing = !readOnly;
   const shape = editing ? toolShape(tool) : null;
   const selecting = tool === 'select' || readOnly;
@@ -158,13 +162,14 @@ export default function WhiteboardCanvas({
   const shown = inkNotice ?? notice;
   return (
     <div className={`whiteboard-canvas whiteboard-canvas--${tool}`} data-tool={tool}>
-      <div className="diagram-canvas" ref={root} role="group" aria-label={`Dessin du tableau blanc « ${label} »`} data-testid="whiteboard-canvas">
+      <div className="diagram-canvas" ref={root} role="group" aria-label={`Dessin du tableau blanc « ${label} »`} data-testid="whiteboard-canvas" data-color-mode={colorMode}>
         <ResizeEnd.Provider value={onResize}>
           <ReactFlow
             nodes={nodes}
             edges={edges}
             nodeTypes={NODE_TYPES}
             ariaLabelConfig={ARIA_WHITEBOARD}
+            colorMode={colorMode}
             onNodesChange={(changes: NodeChange<WhiteboardFlowNode>[]) =>
               setNodes((current) =>
                 applyNodeChanges(
@@ -215,6 +220,7 @@ export default function WhiteboardCanvas({
             fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
           >
             <Background />
+            <Controls showInteractive={false} />
             <WhiteboardInk strokes={model.strokes} drawing={editing && tool === 'pen'} erasing={editing && tool === 'eraser'} color={inkColor} width={inkWidth} onInk={ink} onErase={onErase} />
           </ReactFlow>
         </ResizeEnd.Provider>

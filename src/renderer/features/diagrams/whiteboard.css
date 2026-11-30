@@ -1,0 +1,21 @@
+/* Éditeur du tableau blanc (chantier TABLEAU-BLANC, TB-5). Complète la feuille de l'écran des schémas (`diagrams.css`) ;
+   couleurs par les jetons existants du produit, aucune couleur écrite en dur, aucun jeton nouveau, aucune adresse. */
+.whiteboard-tools {
+  gap: 8px 16px;
+}
+.whiteboard-tools__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.whiteboard-tools .btn[aria-pressed='true'] {
+  background: var(--primary-soft);
+  border-color: var(--focus);
+  font-weight: 600;
+}
+.whiteboard-plan__line {
+  display: block;
+  padding-left: 14px;
+  font-weight: 400;
+}
