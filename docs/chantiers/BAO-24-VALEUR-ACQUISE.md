@@ -504,6 +504,36 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
 - **`no_rate` partiel** : quand une partie seulement des temps est sans taux, l'état reste `counted` et la réponse le dit (quantité sans
   taux, temps d'une autre unité) dans le champ d'explication du contrat s'il existe ; sinon limite écrite et demande pour 2b.
 
+## Étape 2a, relance 1 (relecture du moment C et réponse 18, moment A, ORCH)
+
+> **Décision du propriétaire (D-274, réponse 18, mot pour mot)** : à « Valeur acquise. La tâche « Recette » de Paul est prévue 4 jours
+> (2 000 €). L'équipe y a déjà passé 5 jours, elle n'est pas finie, et personne n'a réestimé le reste à faire. Combien la compte-t-on comme
+> faite ? » : « 80 %, pas finie (Recommandé) ». *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 3 : Fable 5.2.** Branche `claude/bao-24-valeur-acquise-2a-r1`, créée depuis `origin/claude/bao-24-valeur-acquise-2a` (tête
+  `53067ddf2`), puis fusion de `claude/orch-sauvegarde`. Relecture du moment C : « conforme avec réserves », aucune fuite ; R1 et R2 à
+  corriger avant 2b. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **Question n° 6 close (réponse 18)** : tant que la tâche n'est pas terminée et que son reste vient du calcul (`remainingSource` de
+   `timesheets.summary` différent d'une réestimation à la main), son avancement est plafonné à prévu ÷ passé (4 ÷ 5 = 80 % dans
+   l'exemple) ; un reste réestimé à la main, même à 0, est respecté tel quel ; une tâche terminée reste à 100 % (question 4). Le champ
+   `remainingSource` est lu en plus de `itemId`, `actual`, `remaining` (jamais `byPerson`). Le calcul est dans le noyau
+   (`src/core/finance/earned-value.ts`, l. 192-198 environ), essayé par unité ; le cas chiffré de la fiche reste juste. Essais : l'exemple
+   (VA 1 600 €, SPI 0,80, CPI 0,64) ; même tâche avec reste réestimé à 0 → 100 % ; tâche terminée → 100 %. Mutations : plafond retiré ;
+   plafond appliqué à un reste réestimé.
+2. **R1** (`src/backend/modules/finance/earned-value.ts` l. 73 et 78-85) : à l'étape 1, lire dans le **même** aperçu les décisions de
+   `finance.config`, `finance.budget`, `projects.get` et `resources.project` ; si l'une n'est ni `always` ni `granted` : `partial_read`
+   (au plus prudent), aucun chiffre, aucun autre appel, **aucun refus inscrit**. Essai : le compte de la relecture (capacités une à une,
+   sans `finance.config`) → `partial_read`, compteur `access.denied` inchangé. Mutation : lecture de `finance.config` remise avant ce
+   contrôle.
+3. Mineurs : nom de branche dans la fiche ; essai du repli « jours du calendrier » quand `readCalendars` lève, s'il se fait sans fichier
+   de plus ; `wholeProjectReadable` laissée telle quelle (aide commune « décision entière » inscrite comme demande pour plus tard).
+4. Rejouer `bao24-*`, `acces-fuites-balayage-complet`, `access`, `capture-declarations`, `presets-sans-assistant`,
+   `equipe-droits-g1a-compilation`, `bao4-*` (lecture de `timesheets.summary`).
+
+**Fichiers** : ceux de l'étape 2a (attribués à BAO-24, CH-252, CH-275). Rien d'autre. *(Orchestrateur, moment A, D-274.)*
+
 ## Étape 2b, lancement (moment A, ORCH)
 
 - **Niveau 3, Fable 5.2**. Après l'intégration de 4c-2 **et** de 2a ; **jamais en même temps que 4c-3**. *(Orchestrateur, moment A, D-274.)*
