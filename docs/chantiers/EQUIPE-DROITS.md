@@ -705,6 +705,19 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
 - **C-5a-3 (registre)** — le contrôle statique signale `FICHIER_HORS_ATTRIBUTION` pour UC36.lien-personne-pas-soi
   (`src/backend/modules/people/**` absent des fichiers attribués à EQUIPE-DROITS ; passage CH-269) : à inscrire si le passage doit y figurer.
   *(EQUIPE-DROITS, étape 5a.)*
+- **C-5b-1 (contrat, texte seulement)** — `src/core/contracts/api/people.ts` (commentaire de `people.merge`, l. 95-100) ne dit pas le refus de
+  5b : proposer au responsable du contrat la ligne « En équipe, une fusion dont la personne gardée est, ou deviendrait, celle du compte
+  appelant est refusée (`FORBIDDEN`, D-274, Q-5a-1) ; un autre chef de projet ou l'administrateur la fait. » Aucun schéma ne change.
+  *(EQUIPE-DROITS, étape 5b.)*
+- **C-5b-2 (textes de BAO-4, hors de mes lignes)** — la phrase fixe de la fenêtre `mergeTimesText` (`people-messages.ts` l. 49-50 : « … et, en
+  équipe, si « X » est la personne de votre propre compte : ils y resteront comptés sans nom … ») et l'en-tête de
+  `tests/integration/bao4-fusion.test.ts` (l. 1-5) décrivent encore la garde `ownPerson` comme un cas courant ; en équipe ce cas est désormais
+  refusé avant. Non changés : la phrase est vérifiée mot pour mot par `tests/unit-web/bao4-fusion-texte.test.ts` l. 9 et
+  `tests/e2e/bao4-fusion.spec.ts` l. 82 (fichiers de BAO-4, hors CH-272). **Proposition** au titulaire BAO-4 : retirer la clause « en équipe,
+  si … votre propre compte » de la phrase et de ses deux essais. *(EQUIPE-DROITS, étape 5b.)*
+- **C-5b-3 (fiche, ajouts de la coordination)** — la correction 13 de la relecture (une ligne dans « Appliqué sans question… », et « ou le
+  devient » à compléter dans D-274 de `DECISIONS.md`) est écrite comme un ajout de la coordination : non fait par la session (section tenue
+  par l'orchestrateur, `DECISIONS.md` réservé). *(EQUIPE-DROITS, étape 5b.)*
 
 ## Questions au propriétaire
 
@@ -949,3 +962,101 @@ gardée). *(Orchestrateur, moment A, D-274.)*
   mutations tuées. C-5a-1 fait (commentaire de `people.setAccount` dans le contrat) ; C-5a-2 connu du titulaire BAO-4 par la fiche ; C-5a-3 :
   `FICHIER_HORS_ATTRIBUTION` reste un point « à examiner », comme les autres passages nommés de cette fiche (CH-269). Commentaire orphelin
   de `people-messages.ts` remis à sa place. Q-5a-1 tranchée (voir plus haut). Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+- 2026-11-27 — **étape 5b** (UC-36, UC-18 ; D-274, Q-5a-1 tranchée par la coordination) faite sur `claude/equipe-droits-5b`, partie de
+  `a851eea` (tête de `claude/orch-sauvegarde`). Consigne suivie dans l'ordre demandé : décisions de la coordination, puis les treize corrections
+  de la relecture, puis le texte. *(EQUIPE-DROITS, étape 5b.)*
+  - **Machine** : `node_modules`, Electron (« déjà prêt »), Bubblewrap présents. Clone superficiel (215 commits) : `git fetch --deepen=2000
+    origin claude/orch-sauvegarde` fait en cours de route (7 260 commits ensuite), pour l'essai du thème (voir « Rejoués »).
+  - **Contrôle des chevauchements** (`node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS`), au début et à la fin :
+    sortie 0, « aucun chevauchement trouvé », 0 bloquant, 31 « à examiner » déjà au registre et 2 informations CH-126 (`people/**`, côté
+    serveur et écran) ; liste des constats **identique** au début et à la fin (`diff` vide).
+  - **Recherche au début** (`people.merge` dans `tests/`) : seuls `bao4-fusion.test.ts` 8 (a) et 8 (b), et `equipe-droits-5a-pas-soi.test.ts`
+    l. 227 et 253, fusionnent vers la personne du compte courant. Les autres (`bao4-deux-postes`, `bao4-realise-valorise`, `bao5-relance1`,
+    `bao5-ressources`, `ia-anon-etape1`, `sav-anon-commun`, `res-pers-personnes`, `res-pers-relance1`, `res-pers2-suite`, et les e2e
+    `bao4-fusion`, `res-pers-personnes`, `res-pers2-suite`) gardent une personne d'un autre compte, sans compte, ou sont en poste seul :
+    rejoués, verts, inchangés.
+  - **Point 1 — fait** : `people.merge` (`src/backend/modules/people/service.ts`) refuse en équipe, `FORBIDDEN`, texte « Vous ne pouvez pas
+    fusionner un nom dans votre propre personne : demandez-le à un autre chef de projet ou à l’administrateur. », quand la personne gardée est
+    liée au compte de l'acteur ou le serait (créée sous le nom de son compte et liée à lui). **Prédicat unique (CH-12)** : `keptAfterMerge`
+    (`src/core/people/index.ts`, à côté de `planMerge`), fonction pure qui rend `{ link, own }` : le lien réel (celui de la personne inscrite ;
+    pour une personne créée, le compte actif de ce nom s'il est seul de ce nom et lié à aucune personne — jamais `keptAccountId`) et « c'est
+    ce compte, en équipe ». Le serveur l'appelle **une fois**, juste après le refus des deux comptes (donc après `planMerge`) et avant tout
+    `INSERT`/`DELETE` ; le bloc de création réemploie `link` (ancienne variable `linked` retirée). Administrateur compris. Hors équipe
+    (`accounts` nul) : `own` toujours faux, rien ne change. Le refus ne dit rien de plus : même code, même texte, même objet d'erreur pour
+    sept cas (personne liée ou à créer, Claire avec ou sans temps, écriture hors liste, Administrateur) — essai ; aucun `access.denied` de
+    plus — essai. Ordre vérifié aussi par la lecture du code (transaction `this.s.tx` : un refus après une écriture annulerait tout, d'où la
+    mutation f4 réécrite, correction 11).
+  - **Point 2 — tous les chemins vers une fusion** (constats, code relu) :
+    - écran : **une seule fenêtre** appelle `people.merge` (`merge-dialog.tsx`, `call('people.merge'`) ; ouverte depuis les propositions de la
+      liste (`PeopleList.tsx`), la fusion libre (même fichier) et les propositions au-dessus de la charge (`merge.tsx`, `MergeProposalsBlock`)
+      — essai : balayage de `src/renderer/**` (un seul appelant), et e2e par deux des trois entrées ;
+    - aucune acceptation de proposition côté serveur : les propositions sont calculées à l'écran (`mergeProposals`, `src/core/people`) ;
+    - aucun rejeu : `people.merge` est propre au poste (`src/backend/modules/people/index.ts`, `uncapturedMethods: ['people.*']` ; essai
+      existant `bao4-deux-postes.test.ts` l. 148-176, rejoué vert) ; aucune fusion n'est « reçue d'un autre poste » ;
+    - **limite** : quand la liste sera partagée entre postes, la garde sera à revoir à la réception.
+  - **Point 3 — fait** : la garde `ownPerson` reste (défense si la règle 5b, réversible, était levée), lue sur `after.own` ; son commentaire dit
+    qu'en équipe elle n'est plus atteinte et qu'elle ne change rien aux fusions faites avant 5b (alias déjà posé ; « Défaire la fusion » reste
+    possible). **La mutation s4 de 5a devient équivalente en équipe** : garde `ownPerson` remplacée par `false`, 5b 10/10, `bao4-fusion` 16/16,
+    5a 12/12 — aucun essai ne la tue (poste seul : la garde ne joue pas, `accounts` nul).
+  - **Point 4 — fait, dans `MergeDialog` seulement** : prop `self` (`MergeSelf` : liste, comptes actifs, compte courant ; `mergeSelfOf`) ; en
+    équipe, si l'une des deux écritures, gardée, est ou deviendrait la personne du compte courant (`planMerge` puis `keptAfterMerge`, sens par
+    sens, sans recopier la règle), « Fusionner » est désactivé et la phrase `SELF_MERGE_NOTE` (`people-messages.ts`, égale mot pour mot au texte
+    du serveur, essai) est dite ; « Ce sont deux personnes différentes » et « Ne rien fusionner » restent. `PeopleList` passe
+    `self={mergeSelfOf(access.data, list.data)}` (lectures déjà faites, aucun `useQuery` de plus : 2, essai) et lit ses comptes par la même aide
+    `teamAccountsOf` ; `MergeProposalsBlock` lit `access.status` une fois et passe `self={self}` après `onDone={done}`. Guide
+    `docs/guide/06-risques-budget.md`, section « Personnes : liste, choix et fusion confirmée » : puce des temps réécrite (le cas « votre propre
+    compte » n'est plus une exception mais un refus ; fusions faites avant : temps comptés sans nom, fusion défaisable) et une phrase après celle
+    de 5a (bouton désactivé, un autre fait la fusion, l'administrateur seul donne d'abord le droit à un autre compte, « deux personnes
+    différentes » reste permis).
+  - **Point 5 — fait** : aucun rôle, aucune ligne du catalogue, aucun préréglage, aucun contrat touché ; commentaire du contrat : C-5b-1.
+  - **Cas rares, tranchés par la coordination et essayés** : l'administrateur seul ne fusionne pas dans sa propre personne ; fusions faites
+    avant 5b non défaites d'office ; « deux personnes différentes » permis ; le détour (personne déliée au nom de son compte) permis ; 8 (c)
+    (personne créée sous le nom d'un compte déjà lié à une autre personne) permis. **Choix prudent de la session** : la fenêtre ne connaît que les
+    comptes à nom non vide (comme la liste) alors que le serveur lit tous les comptes sélectionnables ; un nom vide ne désigne jamais une
+    écriture non vide (`sameName`), le résultat est le même ; le serveur décide de toute façon.
+  - **Fichiers** : `src/core/people/index.ts` (`keptAfterMerge`, `KeptAfterMerge` seulement), `src/backend/modules/people/service.ts`,
+    `src/renderer/features/people/merge-dialog.tsx`, `merge.tsx`, `PeopleList.tsx`, `people-messages.ts`, `docs/guide/06-risques-budget.md`
+    (section citée), `tests/integration/equipe-droits-5b-fusion-pas-soi.test.ts` (10 essais), `tests/unit-web/equipe-droits-5b-ecran.test.ts`
+    (7 essais, rendu réel de `MergeDialog`), `tests/e2e/equipe-droits-5b-fusion.spec.ts` (1 parcours), cette fiche ; attentes changées
+    ci-dessous. Gardes RES-PERS2 et RES-PERS laissées intactes et vertes (`res-pers2-ecran` l. 140-145, faux de `useQuery`, `res-pers-relance1`).
+  - **Attentes changées volontairement** (ancienne → nouvelle ; chaque ancienne version, rejouée contre la garde, échoue : `bao4-fusion` « 2 failed
+    | 14 passed (16) » sur 8 (a) et 8 (b) ; `equipe-droits-5a-pas-soi` « 2 failed | 10 passed (12) » sur l. 227 et 253) :
+    - `bao4-fusion.test.ts` 8 (a) : Rémi absorbe Claire dans sa personne liée — fusion faite, alias « Claire » lu dans sa semaine, temps qui ne
+      suivent pas → **refusé** (`FORBIDDEN`, texte de 5b), liste inchangée, aucun alias, temps qui restent, semaine et synthèse de Beta
+      identiques avant et après, aucun refus de droit de plus ;
+    - `bao4-fusion.test.ts` 8 (b) : personne « Rémi » créée liée à Rémi, temps qui ne suivent pas → **refusé**, aucune personne créée, temps
+      qui restent ;
+    - `equipe-droits-5a-pas-soi.test.ts` l. 227 : fusion vers la personne de Marc (liée), alias posé, notes non jointes → **refusé**, rien
+      d'écrit, Claire toujours inscrite, temps et notes inchangés (mêmes trois lignes, « Note de Marc » lue, « Zéphyrin » non) ;
+    - `equipe-droits-5a-pas-soi.test.ts` l. 253 : personne « Marc » créée liée → **refusé**, aucune personne « Marc », temps sous Claire.
+    « Le détour » (l. 266) et les autres essais de ce fichier sont inchangés et verts.
+  - **Essais rouges d'abord** (sorties réelles) : intégration `equipe-droits-5b-fusion-pas-soi` « Tests 3 failed | 7 passed (10) », trois fois
+    « Error: Un refus était attendu. » (personne liée, personne à créer, même texte partout) ; écran `equipe-droits-5b-ecran` « Tests 5 failed
+    | 2 passed (7) » (« expected false to be true » sur le bouton désactivé deux fois, `SELF_MERGE_NOTE` « undefined », `keptAfterMerge`
+    « 'undefined' to be 'function' », prop `self` absent de `merge.tsx`). **Sonde jetable** (fichier retiré après usage) sur le code d'avant :
+    Marc, Responsable d'Alpha et Contributeur de Beta, fusionne Claire dans sa personne liée → sur l'élément de Claire dans Beta,
+    `canReestimate` faux → **vrai**, `minePlanned` absent → **10** : l'essai principal est bien rouge sans 5b. Puis verts : 10/10 et 7/7.
+  - **Mutations** (une à la fois, fichier rendu identique après chacune, `diff`) — toutes tuées :
+    - (f1) garde retirée du service → 5b « 3 failed », `bao4-fusion` « 2 failed » (8 (a), 8 (b)), 5a « 2 failed » (l. 227, 253) ;
+    - (f1b, en plus) comparaison au compte courant retirée du prédicat (toute personne liée refusée) → 5b « 2 failed » (administrateur et Paul
+      fusionnent dans « Marc »), écran « 1 failed » (ce qui reste permis) ;
+    - (f2) administrateur exempté (`actor.name !== 'Admin'`) → 5b « 1 failed » (même texte partout, cas de l'Administrateur) ;
+    - (f3) cas « le devient » laissé ouvert (`own` faux pour une personne créée) → 5b « 2 failed », `bao4-fusion` « 1 failed » (8 (b)), écran
+      « 1 failed » ;
+    - (f4) garde placée avant le refus des deux comptes → 5b « 1 failed » (« Paul » dans « Marc » : `VALIDATION` attendu) ;
+    - (f5) filtre de l'écran retiré → écran « 2 failed » ; **et l'e2e** (produit reconstruit avec la mutation) « 1 failed » : « expect(locator).
+      toBeVisible() failed » sur la phrase de la fenêtre ; produit reconstruit ensuite sans mutation ;
+    - (f6) `keptAccountId` à la place du lien réel → 5b « 2 failed » (8 (c) et le détour), `bao4-fusion` « 1 failed » (8 (c)).
+  - **Rejoués** (un vitest à la fois) : 77 fichiers — tous les `res-pers*` (intégration, `unit`, `unit-web`), `bao4-*`, `bao5-*`,
+    `cal-personnes*`, `equipe-droits-5a-*` (dont `equipe-droits-5a-ecran`), `equipe-droits-5b-*`, `ia-anon-etape1`, `sav-anon-*`, `bao8-ressources`,
+    les essais du guide `bao8-mots-outil`, `cal-mots-depart`, `bao26-nivellement`, et `ui-sombre-clair-identique` : « Test Files 1 failed | 76
+    passed (77) ; Tests 1 failed | 900 passed | 1 expected fail (902) » — le seul échec, « la base est lisible (historique git présent) », vient du
+    clone superficiel (déjà vu par G-0, demande 4) ; après `git fetch --deepen=2000`, `ui-sombre-clair-identique` « 90 passed (90) ».
+    `npm run typecheck` : sortie 0. `npm run lint:boundaries` : sortie 0, « Frontières d’architecture : conformes. ». `node scripts/build.mjs` :
+    sortie 0. `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `equipe-droits-5b-fusion`, `bao4-fusion`, `res-pers-personnes`,
+    `res-pers2-suite`, `cal-jours-personne`, `pil-champ-personne`, `bao4-visa-equipe` : « 9 passed », sortie 0.
+  - **Limites** : partage futur de la liste entre postes (garde à revoir à la réception) ; fusions faites avant 5b gardées telles quelles
+    (alias posé, temps comptés sans nom ; « Défaire la fusion » reste) ; la phrase fixe des temps de la fenêtre garde sa clause « votre propre
+    compte » (C-5b-2) ; le commentaire du contrat ne dit pas encore le refus (C-5b-1) ; l'e2e passe par deux des trois entrées (propositions de
+    la charge, fusion libre de la liste) ; la troisième (propositions de la liste) ouvre la même fenêtre avec le même `self`, prouvée par la
+    source et le rendu, pas par l'e2e ; aucun essai sur deux vrais postes ; rien n'est intégré au produit assemblé. *(EQUIPE-DROITS, étape 5b.)*
