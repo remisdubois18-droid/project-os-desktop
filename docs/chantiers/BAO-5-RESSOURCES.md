@@ -1150,8 +1150,8 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
   - **Mise en place** : `git fetch origin claude/bao-5-lecteur-taux claude/orch-sauvegarde` (clone superficiel, aucun `--deepen`
     nécessaire : base commune `a851eeaa8` trouvée) ; `git checkout -B claude/bao-5-lecteur-taux-r1 origin/claude/bao-5-lecteur-taux`
     (tête `e5c03fcc6`) ; `git merge --no-edit origin/claude/orch-sauvegarde` (tête `f4f8608ad`) → fusion automatique, **aucun
-    conflit** ; commit de fusion `9087875`. La branche distante `claude/bao-5-lecteur-taux-r1` existait déjà à `f4f8608ad` (tête
-    d'`orch-sauvegarde`) : la fusion la contient, la poussée est une avance simple.
+    conflit** ; commit de fusion `9087875`. Seule une référence locale de suivi `origin/claude/bao-5-lecteur-taux-r1` pointait sur `f4f8608ad` ;
+    `git ls-remote` ne la montrait pas, et la poussée l'a créée (« [new branch] »).
   - **Fait** :
     1. `src/backend/modules/resources/service.ts` : ligne `own` retirée de `partsOf` (l. 147-153 ; l. 152 : `resolveParts(parts,
        resolve)`) ; garde de `reconcile` gardée (l. 329). Commentaires réécrits (correction 1) : `modifiable` (l. 134, « Ne sert qu'à
