@@ -433,7 +433,7 @@ non inscrit ; résolution remplacée par l'identité ; personne retirée gardée
 1. **Point 4 de l'« Attendu », texte à remplacer :**
    « Changement voulu, à dire au journal : un temps resté sous l'identifiant d'une personne absorbée (projet clos, archivé ou à la corbeille, règle D4) prend désormais le taux de la personne gardée, comme dans les coûts de BAO-5 ; une personne retirée n'a toujours aucun taux. »
    **Texte proposé** (choix prudent et stable, conforme à D4 point 3 et à D-274) :
-   « Aucun changement de règle : un temps resté sous l'identifiant d'une personne absorbée (projet clos ou archivé, règle D4 point 3 ; temps d'une autre unité, point 5) reste sans taux, comme celui d'une personne retirée de la liste. La résolution par empreinte de BAO-5 ne vaut que pour ses propres lignes : elle oublie la personne absorbée dès la première écriture suivante (`reconcile`, puis `syncKnown`) et ne connaît pas une personne qui n'a jamais eu de taux ni d'affectation. La source S1 applique donc `resolvePerson` aux temps, mais `storedRates()` le rend sous la forme : personne de la liste → elle-même ; sinon → `null`. Les taux, eux, sont rangés sous la personne d'aujourd'hui (clé de `ratesByPerson`, jamais le `person_id` de la ligne). »
+   « Aucun changement de règle : un temps resté sous l'identifiant d'une personne absorbée (projet clos ou archivé, règle D4 point 3 ; temps d'une autre unité, point 5) reste sans taux, comme celui d'une personne retirée de la liste. La résolution par empreinte de BAO-5 ne vaut que pour ses propres lignes : elle oublie la personne absorbée dès la première écriture suivante (`reconcile`, puis `syncKnown`), sauf tant qu'un projet non modifiable garde une affectation sous son identifiant *(ajout de la relance 1, correction 3 du moment A)*, et ne connaît pas une personne qui n'a jamais eu de taux ni d'affectation. La source S1 applique donc `resolvePerson` aux temps, mais `storedRates()` le rend sous la forme : personne de la liste → elle-même ; sinon → `null`. Les taux, eux, sont rangés sous la personne d'aujourd'hui (clé de `ratesByPerson`, jamais le `person_id` de la ligne). »
    Variante, si la coordination garde son ajustement de D-274 : modifier `syncKnown` pour garder l'empreinte d'une personne absorbée tant qu'elle se résout. Il faut alors écrire en limite que Claire sans taux ni affectation chez BAO-5 reste sans taux. Je la déconseille : la règle dépendrait de l'historique de BAO-5.
 2. **Contrat, commentaire.**
    Remplacer : « `resolvePerson` : la même résolution (`personIdResolver`), à appliquer aux temps. »
@@ -1108,7 +1108,7 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
        Lecture seule, sans erreur.
     2. `reconcile` (l. 320 et s.) : une affectation d'une personne hors liste dans un projet non modifiable est sautée (l. 326-328,
        un appel par projet) ; elle reste sous l'identifiant absorbé. Taux et empreintes : inchangés.
-    3. **Lecture correspondante, ajoutée pour tenir la décision** (« comptées « personne retirée de la liste » ») : `partsOf`
+    3. **[Levé par la relance 1, option (b) : lecture retirée, `partsOf` revient à `resolve`.]** **Lecture correspondante, ajoutée pour tenir la décision** (« comptées « personne retirée de la liste » ») : `partsOf`
        (l. 141-153) résout, dans un projet non modifiable, une personne de la liste vers elle-même et toute autre vers `null`. Sans
        cela, l'empreinte de Claire (gardée par `syncKnown` puisque son affectation reste) aurait continué de ranger sa part sous Paul
        à l'écran, dans la charge et dans le coût, avant comme après les écritures. Effet : onglet « Ressources », charge
@@ -1135,10 +1135,62 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
       (mêmes quatre notes à examiner qu'au début).
   - **Choix prudents dits ici** : (a) la garde est `projectWriteRefusal`, sans la garde d'un projet prêté (`assertLentConfirmed`
     demande une confirmation de la personne, sans objet dans `reconcile`) : un projet prêté actif reste réconcilié, comme ses temps ;
-    (b) la lecture « personne retirée » ne vaut que pour un projet non modifiable.
-  - **Point ouvert (question à la coordination, aucune règle tranchée ici)** : **réouverture** d'un projet clos. Les temps n'y sont
+    (b) la lecture « personne retirée » ne vaut que pour un projet non modifiable. **(b) levé par la relance 1, option (b) : lecture
+    retirée.**
+  - **[Levé par la relance 1, option (b) : traité, plus ouvert.]** **Point ouvert (question à la coordination, aucune règle tranchée ici)** : **réouverture** d'un projet clos. Les temps n'y sont
     pas rattrapés (D4) ; une affectation restée sous Claire, elle, redevient lue sous Paul dès la réouverture (empreinte gardée) et
     est réécrite à la première écriture suivante du module. Faut-il la laisser « personne retirée » comme les temps ? Rien n'est fait
     tant que ce n'est pas tranché.
   - **Limites** : aucun essai sous Windows ; suites complètes non jouées ; e2e limités aux deux parcours ci-dessus.
   - **Demandes** : aucune nouvelle (le point ouvert ci-dessus mis à part). Contrat : aucun changement.
+- 2026-11-30 — **S1-D1, relance 1 : option (b) de la coordination (B1) — la lecture « personne retirée » ajoutée dans `partsOf` est
+  retirée ; seule la garde de `reconcile` reste** (branche `claude/bao-5-lecteur-taux-r1`). **UC** : UC-18 ; aucun UC clos
+  (intégration et vérification sur le produit assemblé : orchestrateur). Ordre appliqué : décision de la coordination → corrections de
+  la relecture du moment A → texte.
+  - **Mise en place** : `git fetch origin claude/bao-5-lecteur-taux claude/orch-sauvegarde` (clone superficiel, aucun `--deepen`
+    nécessaire : base commune `a851eeaa8` trouvée) ; `git checkout -B claude/bao-5-lecteur-taux-r1 origin/claude/bao-5-lecteur-taux`
+    (tête `e5c03fcc6`) ; `git merge --no-edit origin/claude/orch-sauvegarde` (tête `f4f8608ad`) → fusion automatique, **aucun
+    conflit** ; commit de fusion `9087875`. La branche distante `claude/bao-5-lecteur-taux-r1` existait déjà à `f4f8608ad` (tête
+    d'`orch-sauvegarde`) : la fusion la contient, la poussée est une avance simple.
+  - **Fait** :
+    1. `src/backend/modules/resources/service.ts` : ligne `own` retirée de `partsOf` (l. 147-153 ; l. 152 : `resolveParts(parts,
+       resolve)`) ; garde de `reconcile` gardée (l. 329). Commentaires réécrits (correction 1) : `modifiable` (l. 134, « Ne sert qu'à
+       `reconcile` »), `partsOf` (l. 141-146 : la part reste sous l'identifiant absorbé en base et se lit sous la personne gardée,
+       empreinte gardée par `syncKnown`), `reconcile` (l. 313-315).
+    2. `docs/guide/06-risques-budget.md` l. 495-497 : la limite (texte de la correction 3), dans le paragraphe « Fusion et retrait… ».
+    3. Cette fiche : l. 436 (ajout « sauf tant qu'un projet non modifiable garde une affectation sous son identifiant ») ; entrée
+       « partie 2 » : point 3, choix (b) et point ouvert « réouverture » marqués « levés par la relance 1, option (b) ».
+  - **Essais** (`tests/integration/bao5-lecteur-taux.test.ts`, describe « partie 2 », l. 116-187) — **attentes changées volontairement** :
+    - essai de la partie 2 (l. 117-157), titre et `readBeta` : **ancien** « comptée « personne retirée » », parts `[[Paul, 'Paul', 30],
+      [null, null, 40]]`, charge `[Paul 6, sans personne 4]` ; **nouveau** « se lit sous Paul », parts réunies `[[Paul, 'Paul', 70]]`,
+      charge `[Paul 10]` (70 % + le reste par le champ « responsable », Paul), avant et après les écritures ; lignes de Claire et Paul
+      inchangées en base dans Beta, Gamma, Delta (inchangé) ;
+    - **ajout** essai B1 (l. 159-186) : Beta **actif**, Claire 40 % (responsable Hugo, charge 10) ; fusion Paul ← Claire ; clôture de
+      Beta sans écriture de BAO-5 entre les deux ; lecture : parts `[[Paul, 'Paul', 40]]`, charge `[Hugo 6, Paul 4]` ; taux d'Hugo ;
+      relecture identique ; la ligne de Claire reste en base dans Beta et sa ligne de `resources_known_people` existe encore, avant et
+      après l'écriture.
+  - **Commandes et sorties réelles** :
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-5`, au début et à la fin : « Verdict : aucun chevauchement
+      trouvé » (mêmes quatre notes à examiner : `FICHIER_HORS_ATTRIBUTION` et `FICHIER_PARTAGE` pour `timesheets/service.ts`, passage
+      CH-271 ; `UC_PARTAGE` UC-18 et UC-21).
+    - Rouge (essais écrits, code de `e5c03fcc6` non touché) : `npx vitest run tests/integration/bao5-lecteur-taux.test.ts` → code 1,
+      « Tests 2 failed | 5 passed (7) » : partie 2 « expected [ [ [ …(3) ], [ null, null, 40 ] ] ] to deeply equal [ [ [ …(3) ] ] ] » ;
+      B1 « expected [ [ [ null, null, 40 ] ] ] to deeply equal [ [ [ …(3) ] ] ] ».
+    - Vert : même commande → « Tests 7 passed (7) ».
+    - Mutations, une à la fois (copie du fichier, mutation, essai, copie remise, `cmp` identique vérifié après chacune) : M1 ligne `own`
+      remise → « Tests 2 failed | 5 passed (7) » (partie 2 et B1) ; M2 garde de `reconcile` retirée → « 2 failed » (lignes réécrites
+      sous Paul) ; M3 `syncKnown` qui ne compte que les projets modifiables dans `used` → « 2 failed » (empreinte de Claire effacée,
+      part lue « retirée »). Toutes tuées.
+    - `npm run typecheck` → code 0 ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. »
+    - Rejeu : `npx vitest run tests/unit/bao4- tests/integration/bao4- tests/unit-web/bao4- tests/unit/bao5- tests/integration/bao5-
+      tests/unit-web/bao5- tests/unit/res-pers tests/integration/res-pers tests/unit-web/res-pers /portfolio cal-charge sav-anon` →
+      code 0, « Test Files 79 passed | 1 skipped (80) », « Tests 795 passed | 1 expected fail | 6 skipped (802) » (échec attendu : D8).
+      `bao4-temps` est vert après la fusion (décision de la coordination, R-a corrigé à `0f75fdb3d`).
+    - `node scripts/build.mjs` → « Build terminé » ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+      tests/e2e/bao5-ressources.spec.ts tests/e2e/bao4-fusion.spec.ts` → « 3 passed (23.3s) ».
+  - **Limites** : (1) dans un projet clos, archivé ou à la corbeille, les parts d'une personne absorbée se lisent sous la personne
+    gardée (elles restent enregistrées sous l'ancien identifiant), alors que ses temps y restent comptés sans nom et sans taux (règle
+    D4) ; à la réouverture, la prochaine écriture de BAO-5 (taux ou affectation, sur n'importe quel projet) réécrit les parts sous la
+    personne gardée, pas les temps ; (2) aucun essai sous Windows ; suites complètes non jouées ; e2e limités aux deux parcours
+    ci-dessus.
+  - **Contrat** : aucun changement. **Demandes** : aucune nouvelle. **Questions au propriétaire** : aucune.
