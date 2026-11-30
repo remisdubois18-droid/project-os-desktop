@@ -932,3 +932,14 @@ pas commencé.
   `wholeProjectReadable`), 2a-R1-D2 (trois lectures ajoutées), 2a-R1-D3 (égalité → 100 %, lecture littérale).
 - **Demandes** : 2a-R1-D1 à 2a-R1-D5. **Questions au propriétaire** : aucune nouvelle (n° 6 répondue). Aucune ligne proposée pour
   `docs/CONTRACTS.md` : le contrat ne change pas (types et méthode identiques ; seul le texte d'une explication gagne une phrase).
+
+### 2026-11-30 — étapes 2a et relance 1 : relectures et intégration (moment C, ORCH, D-274)
+
+- Étape 2a : « conforme avec réserves », aucune fuite ; R1 et R2 corrigées par la relance 1. Relance 1 : « conforme avec réserves », aucun
+  bloquant ; plafond de la réponse 18 (VA 1 600, SPI 0,80, CPI 0,64 de bout en bout), quatre droits lus dans le même aperçu sans refus
+  inscrit ; toutes les mutations tuées ; 83 et 370 essais rejoués verts.
+- **2a-R1-D1** (contrôle porté par une aide voisine) : accepté, comportement identique. **2a-R1-D2** (sans « Budget et charge » du projet :
+  `no_right` et non `partial_read`) : gardé au plus prudent ; aucun chiffre, aucun autre appel, aucun refus ; la phrase dit vrai.
+  **2a-R1-D3** (tâche non terminée dont le passé égale le prévu : 100 %, lecture littérale de la réponse 18) : gardé en attendant ; question
+  au propriétaire avec l'écran (2b). **2a-R1-D4** (aide commune « décision entière ») et **2a-R1-D5** (guide de 2b) : à planifier.
+  Intégrées dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
