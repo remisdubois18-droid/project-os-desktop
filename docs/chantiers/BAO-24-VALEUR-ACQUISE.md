@@ -1,6 +1,6 @@
 # BAO-24 — Valeur acquise (coût budgété, coût réel, CPI, SPI)
 
-- **Branche** : `claude/bao-24-valeur-acquise`
+- **Branche** : `claude/bao-24-valeur-acquise` (étape 2a : `claude/bao-24-valeur-acquise-2a` ; relance 1 de 2a : `claude/bao-24-valeur-acquise-2a-r1`)
 - **UC** : UC-18 (budget, ressources et charge : « les calculs et champs appliqués sont visibles et cohérents ») ; UC-15
   seulement comme raccord possible (aucun encart du tableau de bord dans cette mission)
 - **État** : actif — étape 1 (calcul pur) livrée sur la branche le 2026-11-20 (vague D-262), à intégrer ; étapes 2 et 3 non commencées (étape 2 : attend BAO-8 intégré et clos) ; relance D-264 (réalisé daté des éléments écartés au coût réel) livrée sur la branche le 2026-11-20, à intégrer
@@ -592,7 +592,27 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
   élément écarté daté **après** la date d'état n'est donc pas dit « daté après le …, non compté » par la méthode (le calcul pur sait le
   dire). Il faudrait que la source rende à part le montant daté après `until`. Sans cela : limite écrite, aucun chiffre faux.
 
+**Étape 2a, relance 1 (2026-11-30)**
+
+- **2a-R1-D1 — lecture de la correction 4 à confirmer** : « le contrôle s'ajoute à `wholeProjectReadable` » est lu « en plus d'elle » : une
+  aide voisine `earnedValueReadsDecided` (`src/core/finance/earned-value.ts`), appelée juste après elle et avant `resourcesReadable`.
+  Raison : posé **dans** `wholeProjectReadable`, le contrôle rougit `tests/unit/bao24-contrat.test.ts` (l. 20-21 : seule `items.list`
+  entière → vrai), fichier que la correction 5 ne nomme pas ; et l'attendu 3 dit « `wholeProjectReadable` laissée telle quelle ». Le
+  comportement de la méthode est le même. Si la coordination veut le contrôle dans la fonction, il faut ouvrir ce fichier d'essai.
+- **2a-R1-D2 — « les quatre droits »** : lus comme `items.list` (déjà contrôlé) plus `finance.config`, `finance.budget`, `projects.get`.
+  `resources.project` manquant rend toujours `no_right` (par `resourcesReadable`, essai de l'étape 2a inchangé), pas `partial_read` comme
+  le dit l'attendu 2 ; dans les deux cas : aucun chiffre, aucun autre appel, aucun refus inscrit. À confirmer.
+- **2a-R1-D3 — égalité (correction 1)** : 4 j passés sur 4 prévus, non terminée, reste seulement calculé → 100 % (4 ÷ 4), règle lue
+  littéralement ; une telle tâche compte donc toute sa valeur sans être terminée. Règle métier à confirmer par qui de droit.
+- **2a-R1-D4 — aide commune « décision entière »** (pour plus tard, attendu 3) : `wholeProjectReadable`, `earnedValueReadsDecided`,
+  `resourcesReadable` et `ratesReadable` répètent le même contrôle (`always` ou `granted` dans l'aperçu) ; une aide commune dans le noyau
+  les remplacerait (`budget-outlook.ts` est à BAO-8).
+- **2a-R1-D5 — pour 2b (écran et guide)** : dire le plafond au guide avec l'exemple du propriétaire (4 j prévus, 5 j passés → 80 %,
+  1 600 € ; « si Paul réestime lui-même son reste à faire, c'est son chiffre qui compte ») ; la phrase est déjà dans l'explication de la VA.
+
 ## Questions au propriétaire
+
+> **D-274 (2026-11-30)** : question 6 répondue (D-274, réponse 18 : « 80 %, pas finie ») — appliquée à la relance 1 de l'étape 2a.
 
 > **D-264 (2026-11-20)** : Questions 4 et 5 répondues (D-264) ; question 6 répondue (D-265) — voir la section « Relance D-264 (moment A du 2026-11-20) ».
 
@@ -826,3 +846,89 @@ par l'orchestrateur** ; l'écran (2b) n'est pas commencé.
   aucune sonde ajoutée au balayage des fuites (2a-D2).
 - **Demandes** : 2a-D1 à 2a-D5 (section « Demandes au coordinateur »). **Question** : n° 6 (tâche qui a consommé tout son prévu sans être
   terminée). Guide : non attribué à 2a (2b).
+
+### 2026-11-30 — étape 2a, relance 1 livrée sur la branche (plafond de l'avancement, R1), session BAO-24 étape 2a relance 1, niveau 3
+
+Branche `claude/bao-24-valeur-acquise-2a-r1`. **À intégrer et à vérifier sur le produit assemblé par l'orchestrateur** ; l'écran (2b) n'est
+pas commencé.
+
+- **Mise en place** : branche créée à la tête de `claude/orch-sauvegarde`, `b03a03dba` (qui contient déjà `53067ddf2`, l'étape 2a,
+  fusionnée) — et non depuis `origin/claude/bao-24-valeur-acquise-2a` puis fusion, comme l'écrit la section de la relance : consigne de
+  lancement suivie, même arbre. Clone superficiel, non approfondi (aucun essai rejoué n'en a eu besoin).
+- **UC servis** : UC-18 (calculs visibles et cohérents : la règle du plafond est écrite dans l'explication de la valeur acquise). Aucun UC
+  clos.
+- **Début** : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-24` : « Verdict : aucun chevauchement trouvé » (0 bloquant).
+  Numéros relevés à la tête, avant mes changements : `progressOf` l. 192-199, phrase de la VA l. 464, `wholeProjectReadable` l. 532,
+  phrase `unavailable` l. 543 de `src/core/finance/earned-value.ts` ; aperçu l. 63-66, `finance.config` l. 73, lectures l. 78-85 de
+  `src/backend/modules/finance/earned-value.ts` — conformes à la consigne.
+- **Fichiers modifiés (ceux de la correction 5, rien d'autre)** : `src/core/finance/earned-value.ts` ;
+  `src/backend/modules/finance/earned-value.ts` ; `tests/unit/bao24-valeur-acquise.test.ts` ;
+  `tests/integration/bao24-valeur-acquise.test.ts` ; cette fiche (journal, demandes, question 6 marquée répondue, nom des branches l. 3).
+  Non touchés : `tests/unit/bao24-contrat.test.ts`, contrat `finance.ts`, contrat des temps (`timesheets.ts`, lu seulement),
+  `access/service.ts`, fichiers de BAO-4, catalogue, `domains.ts`, registre, STATUS, DECISIONS, `docs/CONTRACTS.md`, `.github/`.
+- **Plafond (D-274, réponse 18 ; correction 1)** — noyau, `progressOf` (l. 203-212) : terminée → 100 % ; sinon, si
+  `remainingSource === 'computed'`, `planned > 0` et `spent > planned` → `planned ÷ spent` ; sinon l'avancement d'aujourd'hui, inchangé.
+  Deux champs facultatifs à `EarnedValueTaskInput` : `planned`, `remainingSource`. Le service lit en plus `planned` et `remainingSource`
+  des lignes de `timesheets.summary` (jamais `byPerson`) et les passe au noyau (l. 111, 134-135). Phrase de la VA (l. 476) : « … quand le
+  reste est saisi — si la tâche n'est pas terminée et que son reste est seulement calculé, au plus prévu ÷ passé ; sinon 0 % » ;
+  commentaire d'en-tête complété. Phrase `unavailable` inchangée.
+- **R1 (correction 4)** : aide `earnedValueReadsDecided` (noyau, l. 561, voisine de `wholeProjectReadable`, laissée telle quelle) : dans le
+  même aperçu `access.myPermissions({ projectId })`, `finance.config`, `finance.budget` et `projects.get` doivent être `always` ou
+  `granted` ; sinon `partial_read`, aucun chiffre, aucun autre appel, aucun refus inscrit. Appelée l. 70 du service, après
+  `wholeProjectReadable`, avant `resourcesReadable`. Lectures : demandes 2a-R1-D1 et 2a-R1-D2.
+- **Essais rouges d'abord (avant le code)** : `npx vitest run tests/unit/bao24-valeur-acquise.test.ts` : `Tests 2 failed | 42 passed (44)`
+  (« expected 2000 to be 1600 » ; phrase du plafond absente — les six autres essais du plafond décrivent des cas sans plafond, verts avant
+  le code : leur force est prouvée par les mutations) ; `npx vitest run tests/integration/bao24-valeur-acquise.test.ts` :
+  `Tests 4 failed | 21 passed (25)` (plafond par l'API : reçu `[2000, 2000, 2500, 1, 0.8]` ; les trois comptes de R1 : appels reçus
+  `finance.earnedValue`, `access.myPermissions` ×2, `finance.config`… au lieu de deux) ; aide de R1 : `Tests 4 failed | 44 passed (48)`
+  (« earnedValueReadsDecided is not a function »).
+- **Verts** : unitaires `Tests 48 passed (48)` ; intégration `Tests 26 passed (26)` ; `tests/unit/bao24-contrat.test.ts` `9 passed`, non
+  modifié. Valeurs écrites à la main. Unité : « Recette » 2 000 €, 5 j passés sur 4 prévus, reste calculé 0, au 30/04/2026 : VP 2 000, VA
+  1 600, CR 2 500, SPI 0,80, CPI 0,64 ; reste réestimé à 0 → 2 000 ; réestimé à 5 → 1 000 (50 %, jamais ramené à 80 %) ; terminée → 2 000
+  (source `done` ou `computed`) ; 1 j passé → 500 (25 %) ; égalité 4 sur 4 → 2 000 ; `planned` absent, nul ou 0, source absente, nulle ou
+  `none` → pas de plafond ; cas chiffré de la fiche inchangé avec les deux champs. **Intégration, par l'API, sur le vrai serveur** : Paul
+  500 €/j, charge 4 j, 5 j saisis en mars ; `timesheets.summary` rend `[4, 5, 0, 'computed']` ; `finance.earnedValue` au 30/04/2026 :
+  `[VP, VA, CR, SPI, CPI]` = `[2000, 1600, 2500, 0.8, 0.64]` ; après `timesheets.setRemaining` à 0 : `[2000, 2000, 2500, 1, 0.8]` ;
+  réestimation retirée (`null`) : de nouveau `[2000, 1600, 2500, 0.8, 0.64]` ; tâche terminée : `[2000, 2000, 2500, 1, 0.8]`. R1 : compte
+  aux capacités une à une complet → les chiffres du cas, aucun refus ; sans `finance.config`, sans `finance.budget`, sans `projects.get`
+  (tour à tour) → `partial_read`, aucun chiffre, appels = `['finance.earnedValue', 'access.myPermissions']`, source S1 non lue, compteur
+  `access.denied` inchangé, même réponse avec d'autres taux.
+- **Mineur, repli « jours du calendrier »** : essai ajouté sans fichier de plus (les lectures SQL des tables `workcal_` lèvent le temps
+  de l'appel) : `shown`, `calendarDays` vrai, VP au 16/03/2026 = 4 072,14 (à la main : 3 000 × 71 ÷ 82 + 2 000 × 14 ÷ 59 + 1 000), phrase
+  « jours du calendrier (jours de travail non lus) », aucun texte d'erreur. Vert dès l'écriture (le code était déjà juste) : sa preuve est
+  la mutation c1.
+- **Attentes changées** : **aucune**. Les essais de l'étape 2a sont inchangés (ajouts seuls dans les deux fichiers d'essai ; une ligne
+  d'import ajoutée). Une première forme, écartée, posait le contrôle de R1 **dans** `wholeProjectReadable` : elle rougissait
+  `tests/unit/bao24-contrat.test.ts` (`1 failed | 482 passed` au rejeu), fichier non nommé par la correction 5 ; la fonction a été remise
+  telle quelle (diff nul sur elle) et le contrôle porté par l'aide voisine.
+- **Mutations, une à la fois, chacune tuée, fichier remis (`git diff --quiet` vrai après chacune)** — plafond : (p1) plafond retiré :
+  unité `1 failed | 43 passed`, intégration `1 failed | 24 passed` ; (p2) plafond appliqué à `'reestimated'` : `1 failed | 43 passed` et
+  `1 failed | 24 passed` ; (p3) plafond appliqué à une tâche terminée (source `done`) : `1 failed | 43 passed` ; (p3b) plafond placé avant
+  « terminée » : `1 failed | 43 passed` ; (p4) `>=` à la place de `>` (égalité) : `1 failed | 43 passed` ; (p5) phrase du plafond
+  retirée : `1 failed | 43 passed` et `1 failed | 24 passed` ; (p6) `remainingSource` non transmis au noyau : intégration
+  `1 failed | 24 passed` ; (p7) `planned` non transmis : `1 failed | 24 passed`. R1, sur la forme finale : (r1) `finance.config` retirée
+  du contrôle : unité `1 failed | 47 passed`, intégration `1 failed | 25 passed` ; (r2) `finance.budget` : idem ; (r3) `projects.get` :
+  idem ; (r4) `finance.config` lue avant le contrôle : `12 failed | 14 passed` ; (r5) contrôle non appelé par la méthode :
+  `3 failed | 23 passed` ; (r6) décision `partial` acceptée : unité `3 failed | 45 passed`. Repli : (c1) la lecture qui lève remonte :
+  `1 failed | 25 passed`. **Deux mutations équivalentes, non tuées, dites** : (c2) et (c3) « calendrier gardé malgré le repli » —
+  `workloadDaysResolver(null)` rend déjà un calendrier nul, les deux écritures sont identiques.
+- **Contrôles** : `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ; rejeu demandé
+  (une seule exécution de vitest : `bao24-*`, `bao4-*`, `acces-fuites-balayage-complet`, `access`, `capture-declarations`,
+  `presets-sans-assistant`, `equipe-droits-g1a-compilation`) : `Test Files 43 passed (43)`, `Tests 487 passed (487)` ; voisins (`bao8-*`,
+  `bao5-*`, `finance`, `acces-fuites-balayage*`, `f3b-garde-inventaire`, `equipe-droits-g1a*`) : `Test Files 52 passed (52)`,
+  `Tests 776 passed | 1 expected fail (777)` ; `node scripts/build.mjs` : « Build terminé » ;
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/finance.spec.ts tests/e2e/bao8-budget-complet.spec.ts` : `3 passed`
+  (aucun e2e propre : aucun écran à cette étape). Fin : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-24` :
+  « Verdict : aucun chevauchement trouvé ». Non rejoués : la suite unitaire entière, `tests/unit-web`, les gardes statiques (aucun fichier
+  nouveau, aucune lecture ni écriture nouvelle hors des deux champs lus de `timesheets.summary`).
+- **Limites** : le plafond lit le prévu et le passé **d'aujourd'hui** (note `note.progress`, inchangée) ; quand ses conditions sont
+  réunies, l'avancement vaut `planned ÷ spent` quel que soit le reste rendu (avec un reste calculé, ce reste vaut toujours 0 : aucun écart
+  possible par `timesheets.summary`) ; la mutation (p4) n'est tuée que par une entrée du noyau que `timesheets.summary` ne produit pas (4 j
+  passés, 4 prévus, reste 1 dit « calculé ») : avec des données cohérentes, `>` et `>=` rendent le même 100 % ; le prévu de
+  `timesheets.summary` est la charge de l'élément, toutes personnes confondues, comme le passé ; les temps saisis dans une autre unité
+  n'entrent pas dans le passé (donc pas dans le plafond) ; `resources.project` manquant reste `no_right` (2a-R1-D2) ; limites de l'étape
+  2a inchangées par ailleurs.
+- **Cas tranchés, à corriger si la coordination l'entend autrement** : 2a-R1-D1 (aide voisine plutôt que contrôle dans
+  `wholeProjectReadable`), 2a-R1-D2 (trois lectures ajoutées), 2a-R1-D3 (égalité → 100 %, lecture littérale).
+- **Demandes** : 2a-R1-D1 à 2a-R1-D5. **Questions au propriétaire** : aucune nouvelle (n° 6 répondue). Aucune ligne proposée pour
+  `docs/CONTRACTS.md` : le contrat ne change pas (types et méthode identiques ; seul le texte d'une explication gagne une phrase).
