@@ -466,6 +466,27 @@ non inscrit ; résolution remplacée par l'identité ; personne retirée gardée
   les écritures du module) ; elles y restent sous l'identifiant absorbé, comptées « personne retirée de la liste », comme les temps (D4
   point 3). Essai rouge d'abord ; mutation : garde retirée. Commit à part.
 
+## S1-D1, relance 1 (relecture du moment C, « à corriger », moment A, ORCH)
+
+- **Niveau 1 : Opus 5.5, effort moyen.** Branche `claude/bao-5-lecteur-taux` (la même), partie de sa tête `e5c03fcc6` ; fusionner d'abord
+  `claude/orch-sauvegarde` (tête `0f75fdb3d` ou plus récente) et le dire au journal. *(Orchestrateur, moment A, D-274.)*
+- Relecture du moment C : partie 1 conforme ; partie 2 « à corriger » (B1). *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **B1, option (b), décidée par la coordination (au plus prudent, la plus simple)** : retirer la lecture ajoutée dans `partsOf`
+   (`src/backend/modules/resources/service.ts` l. 146 : revenir à `resolve`) ; garder seulement la garde de `reconcile` (l. 326-328 : un
+   projet non modifiable n'est jamais réécrit). Ainsi une part d'une personne absorbée se lit sous la personne gardée, comme avant, dans
+   tous les projets, et n'est réécrite que dans un projet modifiable.
+2. Essai rouge d'abord (sur la tête `e5c03fcc6`) : Beta actif, Claire affectée à 40 % ; fusion Paul ← Claire ; clôture de Beta **avant**
+   toute écriture de BAO-5 ; la part se lit sous Paul, avant et après une écriture de BAO-5 sur un autre projet (taux d'Hugo) ; rien n'est
+   réécrit dans Beta. Les essais de la partie 2 qui supposaient la lecture « personne retirée » sont recalés (ancienne et nouvelle attente).
+3. **Limite écrite** (fiche et guide 06, une phrase) : dans un projet clos, les parts d'une personne absorbée se lisent sous la personne
+   gardée, alors que ses temps y restent sans nom (règle D4) ; à la réouverture, la prochaine écriture de BAO-5 réécrit les parts, pas les
+   temps.
+4. Rejouer `bao5-*`, `bao4-*`, `res-pers*`, `portfolio*`, `cal-charge*`, `sav-anon*`.
+
+**Fichiers** : ceux de la consigne S1-D1, et le guide 06 (une phrase). *(Orchestrateur, moment A, D-274.)*
+
 ## Demandes au coordinateur
 
 - **D1 — `src/backend/modules/backup/anonymize.ts`** (titulaire SAV-ANON-COURRIELS, CH-130 ; pré-remplie au moment A) : classer
