@@ -589,6 +589,54 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
 - **Point en attente du propriétaire** (2a-R1-D3, à poser par la coordination avec une copie d'écran de 2b) : tâche non terminée dont le
   temps passé égale exactement le prévu (reste calculé à 0) : comptée 100 % aujourd'hui. Rien à construire en 2b. *(Orchestrateur, moment A, D-274.)*
 
+**Corrections de la relecture du moment A (niveau 3, Fable 5.2, « prête avec corrections ») — elles priment sur le texte ci-dessus ; les décisions de la coordination qui suivent priment sur elles** *(Orchestrateur, moment A, D-274.)*
+
+**C1 — `no_right` n'est pas un état du contrat.**
+- Remplacer (l. 577-578) : « (`finance.earnedValue`, états `shown`, `partial_read`, `no_right`, `not_configured`, `unavailable` ; réponse 18 appliquée) »
+- Par : « (`finance.earnedValue` ; `status` : `shown`, `partial_read`, `not_configured`, `unavailable` ; **`no_right` n'est pas un `status`** : c'est `status: 'shown'` avec `peopleReason: 'no_right'`, tous les montants `null`, listes vides — contrat `finance.ts` l. 512, 519, 541-543 ; noyau `earned-value.ts` l. 591-592 ; réponse 18 appliquée) »
+- Remplacer (l. 565) : « phrase de chaque état (`partial_read`, `no_right`, `unavailable`) »
+- Par : « phrase de chaque état, lue dans `message` de la réponse et jamais réécrite à l'écran : `partial_read`, `not_configured`, `unavailable`, et `shown` avec `peopleReason: 'no_right'` → la phrase seule (ni chiffre, ni « — » suivi d'une devise, ni tableau, ni graphique, ni notes) ; `no_rate` et `no_load` → chiffres **et** phrase. Les chiffres ne sont rendus que si `status === 'shown'` et `peopleReason !== 'no_right'` ; tout autre contenu → rien. »
+- Raison : une section qui teste seulement `status === 'shown'` rendrait des cases vides à `no_right`.
+
+**C2 — « sans Budget et charge » est faux tel qu'écrit.**
+- Remplacer (l. 588-589) : « un compte sans « Budget et charge » du projet reçoit `no_right` (2a-R1-D2) »
+- Par : « un compte qui a `finance.earnedValue` mais pas `resources.project` sur le projet, ou pas le droit des taux (`resources.setRate` sur l'espace), reçoit `no_right` (2a-R1-D2) ; un compte sans `finance.earnedValue` ne voit pas la section »
+- Raison : « Budget et charge » est le groupe `finance` du catalogue (l. 84), qui contient aussi `finance.earnedValue` (l. 480) et `resources.project` (l. 541).
+
+**C3 — Essais existants qui peuvent rougir, non listés.** Ajouter une puce à « Essais » :
+- « Cinq essais de BAO-8 rendent `BudgetTab` avec un `useQuery` simulé : `bao8-annees-ecran` (l. 14), `bao8-depassement-ecran` (l. 16) et `bao8-pieces-ecran` (l. 22) rendent le `BudgetSummary` à **toute** requête ; `bao8-depassement-outil-ecran` (l. 20-22) et `bao8-espace-depassements-ecran` (l. 22-24) rendent `'yes'` à toute requête dont la source contient `permissionFor`, et le `BudgetSummary` aux autres. Ta section recevra donc un `BudgetSummary` à la place d'un `EarnedValueSummary` : elle ne rend rien et ne lève pas (règle de C1). Rejoue `tests/unit-web/bao8-*.test.ts`, `tests/unit-web/bao-6-graphiques.test.ts` (l. 431-433), `tests/unit/bao8-mots-outil.test.ts`, et les e2e `finance.spec.ts`, `bao8-ressources.spec.ts` (l. 160 : aucun montant dans `.finance` sans le droit des taux), `bao8-budget-complet.spec.ts`, `bao-6-graphiques.spec.ts` (nom du graphique différent de `budget`). Un rouge dans un fichier de BAO-8 : demande, jamais une modification. »
+- La ligne ajoutée garde intact le motif de `bao8-ressources-ecran.test.ts` l. 71.
+
+**C4 — Fuite par données gardées (niveau 3).** Ajouter à la puce « `no_right` et `partial_read` » :
+- « `useQuery` garde les données précédentes quand une relecture échoue (`src/renderer/api/hooks.ts` l. 41-44) et pendant la relecture. La section ne rend aucun chiffre si `error` est posé, si `callIfAllowed` rend `null`, ou si le droit relu n'est plus `'yes'` ; elle relit à tout avis (défaut de `useQuery`, avis `access_*` et `workspace` compris). Essai : droit perdu ou relecture en échec après un affichage → plus aucun chiffre de la lecture précédente. »
+
+**C5 — Mots de l'outil (D-271 réponses 9 à 11, CH-230) non rappelés.** Ajouter :
+- « Mots : « payé » pour les lignes du budget, « réalisé valorisé » pour les tâches, « coût réel » pour le total ; jamais « réalisé » seul ni « engagé » (colonne `actual` du tableau par période : « Coût réel »). `tests/unit/bao8-mots-outil.test.ts` (l. 32-33) ne balaie pas `EarnedValue*.tsx` : ton essai `bao24-*` applique la même règle à tes fichiers et à la sous-section du guide. »
+
+**C6 — CH-12 à dire.** Ajouter :
+- « Aucune règle recopiée : `formatIndex` et `formatAmount` du noyau ; textes de `explanations` et `message` montrés tels quels (la phrase « moins de 1 : plus cher que prévu » est déjà dans l'explication `cpi`, `earned-value.ts` l. 494) ; `Chart` et `ChartModel` (`src/renderer/components/chart/model.ts`), tons `planned` (VP), `progress` (VA), `actual` (CR), sans toucher `components/chart/**` ni `styles.css` ; barres seulement, pas `shape: 'line'` (étape 3). Aucun calcul à l'écran : ni écart, ni indice, ni cumul refait. »
+
+**C7 — Essais et mutations insuffisants pour l'attendu.**
+- Remplacer (l. 572-573) : « essai d'affichage sombre et clair rejoué. Mutation : section rendue sans `permissionFor`. »
+- Par : « `tests/unit-web/ui-sombre-couleurs.test.ts` (aucune couleur en dur dans la feuille nouvelle) et e2e `ui-sombre-contrastes.spec.ts` rejoués ; `ui-sombre-clair-identique` aussi, mais il saute une feuille née après la base (l. 119) et ne prouve rien pour elle. Essais en plus : aucun appel `finance.earnedValue` sans le droit (espion), `'partial'` traité comme un refus ; e2e en équipe : compte sans droit des taux → la phrase, aucun « € » dans la section, `access.denied` inchangé au Journal. Mutations (au moins celles-ci) : section rendue sans `permissionFor` ; `call` à la place de `callIfAllowed` ; `'partial'` admis ; chiffres rendus à `peopleReason: 'no_right'` ; chiffres gardés après une relecture en échec ; notes `note.*` non montrées. »
+
+**C8 — Date d'état à l'écran non dite (choix de périmètre, à trancher par la coordination).** Texte proposé :
+- « Date d'état : celle du jour, écrite dans la section d'après `asOf` ; aucun champ de choix en 2b. Le guide dit que la méthode accepte une date passée seulement si l'écran l'offre. »
+- Sinon écrire que le champ est attendu : les phrases du guide sur « une date d'état passée » (l. 584) décriraient un geste inexistant.
+
+**C9 — Au lancement (registre, P-6, P-7).**
+- CH-253 passe d'« à résoudre » à « accepté » (registre l. 1564) et s'étend à `docs/guide/06-risques-budget.md` (sous-section nouvelle après « Coût des ressources au budget », l. 340-387).
+- L'annonce P-6 à BAO-8 n'est pas encore écrite : aucune mention de CH-253 dans `docs/chantiers/BAO-8-BUDGET-COMPLET.md`.
+- La ligne BAO-24 du registre (l. 451) s'arrête à D-266 : 2a, sa relance et le lancement de 2b n'y sont pas.
+
+**Décisions de la coordination** *(Orchestrateur, moment A, D-274.)*
+- C8 : date d'état = celle du jour, écrite dans la section d'après `asOf` ; aucun champ de choix en 2b ; le guide ne décrit que ce que
+  l'écran offre.
+- La section 2b, son recalage et ces corrections priment sur les textes plus anciens de la fiche (l. 50, 74, 199-200, 214).
+- C9 fait par la coordination : CH-253 accepté et étendu au guide 06 ; annonce P-6 écrite à BAO-8 ; ligne BAO-24 du registre complétée.
+- Copie d'écran de la section, prise par l'e2e sur le cas « 4 j passés sur 4 prévus », gardée au journal : la coordination s'en sert pour
+  poser au propriétaire 2a-R1-D3 et les questions 1 à 3 de la fiche.
+
 ## Demandes au coordinateur
 
 **Étape 2a (2026-11-30)**
