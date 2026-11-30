@@ -2235,3 +2235,14 @@ function » ; « e1: expected 'neutral' to be 'purple' » ; « expected '<div cl
 `exportFileName` si la coordination n'en veut aucune). **Questions au propriétaire** : aucune (aucune règle métier nouvelle ;
 choix d'écran tranchés au plus simple : place d'un élément ajouté au clavier (sous les autres), outil remis sur
 « Sélection » après une pose (dit au guide), note jaune par défaut comme l'export (dit au guide)).
+
+### 2026-11-30 — TB-4 et TB-5, relectures et intégration (moment C, ORCH, D-274)
+
+- **TB-4** : relecture « conforme avec réserves » ; R1 (écran comme l'export) traitée par TB-5 ; R2 et R3 traitées par TB-5. Intégrée.
+- **TB-5** : relecture « à corriger », un bloquant corrigé par la coordination à l'intégration : le libellé « Par défaut (…) » du choix de
+  couleur recopiait la règle du noyau (`WhiteboardEditor.tsx`) ; il passe par `defaultColorLabel` (`whiteboard-ops.ts`), qui appelle
+  `whiteboardNodeColor` ; essai dans `tableau-blanc-5-regle-commune` (règle remplacée par « violet » : le libellé suit), rouge avec la
+  recopie, vert avec l'appel. 84 essais `tableau-blanc-*` et la garde des paquets verts.
+- Régularisés au registre (CH-276) : `tests/fixtures/tableau-blanc/crochets.ts` (nouveau) et l'attente de `tableau-blanc-4-flux` (note
+  jaune par défaut). TB-D19 et TB-D20 : techniques ; état actuel accepté (aucune boucle statique) ; `COLOR_LABELS` et `exportFileName`
+  déplacés à la prochaine occasion sur la zone SCHEMAS. Intégrées dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
