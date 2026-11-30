@@ -1105,6 +1105,37 @@ les listes de points (mesure de la mémoire). Chacune tuée. Rejouer `tableau-bl
 6. Essai de plus : `tableau-blanc-4-flux.test.ts` (un élément donne un nœud de la bonne taille ; une flèche relie deux éléments ; aucun
    format de la brique n'est rangé). Garde de TB-3 : `DiagramEditor.tsx` l. 111-116 et à partir de l. 365.
 
+## TB-5, lancement (moment A, ORCH)
+
+- **Niveau 1 : Opus 5.5, effort moyen.** Raison : écran et parcours ; aucun droit, aucune méthode nouvelle. Branche `claude/tableau-blanc-5`,
+  partie de la tête de `claude/orch-sauvegarde` (`e4c38735c` ou plus récente : TB-4 intégrée). **UC** : UC-27, UC-16 (TB-D3). *(Orchestrateur, moment A, D-274.)*
+- **Attendu** : le texte de « **TB-5 — éditeur, création et parcours (niveau 1)** » (section « Résultats attendus »), tel quel. En plus : *(Orchestrateur, moment A, D-274.)*
+  1. **TB-D17 accordée** : le mot `export` devant `freeId` (`src/renderer/features/diagrams/model-ops.ts` l. 45, passage d'un mot) ;
+     l'identifiant libre d'un élément ou d'un tracé du tableau blanc prend en compte les identifiants des éléments **et** des tracés.
+  2. **TB-D18 accordée** : le mot `export` devant `ARIA_FR` (l. 21) et `useColorMode` (l. 37) de
+     `src/renderer/components/diagram/DiagramCanvas.tsx` (passage de deux mots) ; boutons de zoom (`Controls`) et thème par réemploi.
+     Le libellé d'attribution du tableau blanc (`whiteboard-canvas.tsx` l. 43) reste le sien.
+  3. **Écran comme l'export** (relecture de TB-4, R1) : `src/core/diagrams/whiteboard-svg.ts` exporte la règle de couleur par défaut
+     d'une note (aujourd'hui l. 234 : note → jaune, sinon neutre) sous une fonction nommée, et `NOTE_PADDING` (l. 54) ;
+     `whiteboard-flow.ts` et `whiteboard.css` les emploient : note jaune par défaut, texte d'une note centré en hauteur, élément « texte »
+     aligné à gauche. Essai : un même modèle donne les mêmes couleurs et le même alignement à l'écran (rendu statique) et à l'export.
+  4. **Garde de lecture seule de TB-3** (`src/renderer/features/diagrams/DiagramEditor.tsx` l. 111-116 et le bloc à partir de l. 365) :
+     remplacée par le renvoi vers `WhiteboardEditor` (passage). « Tableau blanc » est proposé dans « Nouveau schéma »
+     (`src/renderer/features/diagrams/NewDiagramDialog.tsx`, passage).
+  5. Relecture de TB-4 : R3 — l'éditeur remet `notice` à `null` après un tracé réussi ; R2 — le guide dit que les lignes vides aux deux
+     bouts d'une note sont retirées.
+  6. Thèmes : jetons `--diagram-…` réemployés ; `tests/unit/schemas-t2-garde-paquets.test.ts` reste vert sans changement (s'il faut un
+     jeton nouveau : demande au coordinateur, pas d'ajout).
+- **Fichiers** : `src/renderer/features/diagrams/WhiteboardEditor.tsx` (nouveau), `src/renderer/features/diagrams/whiteboard-*.ts`,
+  `src/renderer/components/diagram/whiteboard-*`, `whiteboard.css`, `src/core/diagrams/whiteboard-svg.ts` (exports du point 3) ;
+  passages (CH-276) : `model-ops.ts` (un mot), `DiagramCanvas.tsx` (deux mots), `DiagramEditor.tsx` (garde → renvoi),
+  `NewDiagramDialog.tsx` (la sorte « Tableau blanc ») ; guide (sous-section « Le tableau blanc » dans « Les schémas », ajouts seuls) ;
+  essais `tests/unit-web/tableau-blanc-5-*.test.ts` (`.ts` seulement), `tests/e2e/tableau-blanc-5-parcours.spec.ts`, cette fiche. *(Orchestrateur, moment A, D-274.)*
+- **Essais, rouges d'abord** : ceux de TB-5 ; e2e sur le produit construit (`node scripts/build.mjs`, puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/tableau-blanc-5-parcours.spec.ts`) ; rejouer `tableau-blanc-*`,
+  `schemas-*` (unité, intégration, unit-web, e2e). **Mutations** : renvoi vers l'ancien éditeur remis ; couleur par défaut recopiée au lieu
+  de la fonction exportée ; collage d'image accepté. Chacune tuée. *(Orchestrateur, moment A, D-274.)*
+
 ## Journal
 
 ### 2026-11-26 — session TB-1 et TB-2 (D-272) : mise en route
