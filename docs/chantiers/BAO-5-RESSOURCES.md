@@ -1194,3 +1194,10 @@ Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D
     personne gardée, pas les temps ; (2) aucun essai sous Windows ; suites complètes non jouées ; e2e limités aux deux parcours
     ci-dessus.
   - **Contrat** : aucun changement. **Demandes** : aucune nouvelle. **Questions au propriétaire** : aucune.
+
+## S1-D1, relance 1 — relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture (niveau 1) : « conforme avec réserves », aucun bloquant ; option (b) faite ; essai B1 et mutations M1 à M3 tuées ; 795 essais
+  rejoués verts. La session a travaillé sur `claude/bao-5-lecteur-taux-r1` (relancée depuis `claude/orch-sauvegarde`, les premiers
+  lancements étant restés en attente) ; rien n'a été poussé sur `claude/orch-sauvegarde`. Le lecteur des taux est intégré : la source S1
+  rend désormais des montants. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
