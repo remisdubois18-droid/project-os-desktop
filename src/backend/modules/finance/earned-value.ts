@@ -5,8 +5,9 @@
  *
  * Ordre, **avant toute autre lecture** (corrections de la relecture du moment A, n° 3) :
  *   1. `access.myPermissions({ projectId })` (toujours permise, aucune trace de refus) : le compte ne lit pas tout le projet
- *      (`items.list`, `finance.config`, `finance.budget` ou `projects.get` ni `always` ni `granted` — relance 1, R1 : les lectures
- *      de l'étape 5 sont décidées ici, aucune n'est tentée pour être refusée) → `partial_read`, aucun autre appel ;
+ *      (`items.list` ni `always` ni `granted` ; relance 1, R1 : de même `finance.config`, `finance.budget` ou `projects.get`,
+ *      lectures de l'étape 5 décidées ici par `earnedValueReadsDecided`, aucune n'est tentée pour être refusée) → `partial_read`,
+ *      aucun autre appel ;
  *   2. `resourcesReadable` de cette même réponse, puis `ratesReadable(access.myPermissions())` **sans projet** (le droit des taux
  *      se lit sur l'espace) → sinon `no_right` : aucun chiffre, ni `resources.project`, ni `timesheets.summary`, ni la source S1 ;
  *   3. aperçu illisible (appel qui lève) → `unavailable`, aucun autre appel ;
@@ -40,6 +41,7 @@ import {
   computeEarnedValue,
   distributeLoad,
   earnedValueHidden,
+  earnedValueReadsDecided,
   earnedValueShown,
   earnedValueUnratedText,
   ratesReadable,
@@ -65,7 +67,7 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
   /* 1 à 3 — droits, lus dans l'aperçu des permissions du compte : aucun refus inscrit, aucune donnée du projet lue. */
   try {
     const mine = await ctx.app.call('access.myPermissions', { projectId: p.projectId });
-    if (!wholeProjectReadable(mine)) return earnedValueHidden('partial_read', asOf);
+    if (!wholeProjectReadable(mine) || !earnedValueReadsDecided(mine)) return earnedValueHidden('partial_read', asOf);
     if (!resourcesReadable(mine)) return earnedValueHidden('no_right', asOf);
     if (!ratesReadable(await ctx.app.call('access.myPermissions'))) return earnedValueHidden('no_right', asOf);
   } catch {

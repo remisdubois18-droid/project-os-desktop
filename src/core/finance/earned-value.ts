@@ -536,21 +536,31 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
 
 /* ------------------------------------------------------------------------------------ Vers le contrat (étape 2a, D-274) */
 
-/** Lectures du projet décidées d'avance par `wholeProjectReadable` (toutes entières, sinon « lecture partielle »). */
-const WHOLE_PROJECT_READS = ['items.list', 'finance.config', 'finance.budget', 'projects.get'] as const;
-
 /**
  * Le compte lit-il **tout** le projet ? Lu dans l'aperçu de ses permissions (`access.myPermissions` demandé avec le projet, qui
  * n'inscrit aucun refus), **avant** toute autre lecture de `finance.earnedValue`. Espace individuel (aucun compte) : oui. En équipe :
  * seulement une décision entière sur `items.list` (`always`, `granted`) ; une décision partielle (compte limité à un type, à un objet,
  * sous règle) ou absente vaut non — la valeur acquise d'une partie d'un projet n'est pas calculée (choix prudent, D-267).
- * Relance 1 (R1) : même exigence, dans ce même aperçu, pour les lectures que la méthode fait ensuite sous les droits du compte
- * (`finance.config`, `finance.budget`, `projects.get`) — sans l'une d'elles, « lecture partielle », et aucune n'est appelée : un appel
- * refusé inscrirait un refus au Journal. `resources.project` garde sa propre décision (`resourcesReadable`, « coût des personnes »).
  */
 export function wholeProjectReadable(mine: { account: unknown; capabilities: readonly { method: string; decision: string }[] }): boolean {
   if (!mine.account) return true;
-  return WHOLE_PROJECT_READS.every((method) => {
+  const decision = mine.capabilities.find((c) => c.method === 'items.list')?.decision;
+  return decision === 'always' || decision === 'granted';
+}
+
+/** Lectures que `finance.earnedValue` fait sous les droits du compte, en plus d'`items.list` et de `resources.project`. */
+const EARNED_VALUE_READS = ['finance.config', 'finance.budget', 'projects.get'] as const;
+
+/**
+ * Relance 1 de l'étape 2a (R1) : les lectures que la méthode fait ensuite sous les droits du compte sont-elles toutes permises ?
+ * Lu dans le **même** aperçu que `wholeProjectReadable`, juste après elle et avant `resourcesReadable`. Espace individuel : oui. En
+ * équipe : une décision entière (`always`, `granted`) pour chacune ; sinon la méthode rend « lecture partielle » sans en appeler
+ * aucune — un appel refusé inscrirait un refus au Journal. `resources.project` garde sa propre décision (`resourcesReadable`,
+ * « coût des personnes »).
+ */
+export function earnedValueReadsDecided(mine: { account: unknown; capabilities: readonly { method: string; decision: string }[] }): boolean {
+  if (!mine.account) return true;
+  return EARNED_VALUE_READS.every((method) => {
     const decision = mine.capabilities.find((c) => c.method === method)?.decision;
     return decision === 'always' || decision === 'granted';
   });
