@@ -18,7 +18,7 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { PeopleState, PersonDistinctRecord, PersonRecord } from '../../../core/contracts/api/people';
-import { directoryOf, distinctPairOf, PEOPLE_DISTINCT_MAX, PEOPLE_MAX, PERSON_ALIASES_MAX, planDistinct, planMerge, validatePersonName } from '../../../core/people';
+import { directoryOf, distinctPairOf, keptAfterMerge, PEOPLE_DISTINCT_MAX, PEOPLE_MAX, PERSON_ALIASES_MAX, planDistinct, planMerge, validatePersonName } from '../../../core/people';
 import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { newId } from '../../../core/domain/ids';
 import { NO_TIMESHEETS_PEOPLE, TIMESHEETS_PEOPLE_SERVICE, type TimesheetsPeoplePort } from '../../../core/timesheets';
@@ -33,6 +33,8 @@ const NOT_TEAM = 'Lier une personne à un compte demande un espace en équipe.';
 const UNKNOWN_ACCOUNT = 'Ce compte n’est pas un compte actif de l’équipe.';
 /** EQUIPE-DROITS 5a (D-274, réponse 10) : texte du refus du lien à soi, repris mot pour mot par l'écran (`SELF_LINK_NOTE`). */
 const SELF_LINK = 'Vous ne pouvez pas vous relier vous-même à une personne de la liste : demandez-le à un autre chef de projet ou à l’administrateur.';
+/** EQUIPE-DROITS 5b (D-274, Q-5a-1) : texte du refus de la fusion dans sa propre personne, repris mot pour mot par l'écran (`SELF_MERGE_NOTE`). */
+const SELF_MERGE = 'Vous ne pouvez pas fusionner un nom dans votre propre personne : demandez-le à un autre chef de projet ou à l’administrateur.';
 const twoAccounts = (a: string, b: string) => `« ${a} » et « ${b} » sont deux comptes de l’équipe : deux comptes ne se fusionnent pas.`;
 
 export class PeopleService {
@@ -134,8 +136,8 @@ export class PeopleService {
    *   est refusé, quel que soit son droit (Administrateur compris) — un autre chef de projet ou l'Administrateur le fait. Refus `FORBIDDEN`,
    *   un seul texte, rien d'écrit, posé après la vérification du compte et avant toute autre règle (« déjà lié », noms, confirmation) :
    *   il ne dit rien de la personne ni des autres comptes (règle des fuites, D-267). Délier (`accountId: null`) reste permis. Les autres
-   *   chemins vers un lien au compte de l'acteur n'atteignent qu'une personne neuve (`add`, et `merge` qui crée la personne gardée : les
-   *   temps de la personne absorbée ne la suivent pas, garde `ownPerson`) ; `rename`, `unmerge`, `remove` et les refus mémorisés ne lient jamais.
+   *   chemins vers un lien au compte de l'acteur n'atteignent qu'une personne neuve (`add`) ; `merge` refuse, en équipe, une personne gardée
+   *   qui est ou deviendrait celle de l'acteur (EQUIPE-DROITS 5b) ; `rename`, `unmerge`, `remove` et les refus mémorisés ne lient jamais.
    */
   setAccount(id: string, accountId: string | null, accounts: TeamAccounts, opts: { confirmed?: boolean; restoreName?: string | null } = {}): PeopleState {
     return this.s.tx(() => {
@@ -202,6 +204,12 @@ export class PeopleService {
    * foi : une écriture qui est le nom d'un compte actif ne devient l'alias que d'une personne de ce même compte (on garde le nom du
    * compte) ; deux comptes ne se fusionnent pas ; la personne créée sous le nom d'un compte lui est liée. Les alias déjà posés de la
    * personne gardée ne sont pas touchés (confirmation d'origine intacte).
+   *
+   * **Pas dans sa propre personne** (EQUIPE-DROITS 5b ; D-274, Q-5a-1, par analogie avec la réponse 10) : en équipe, une fusion dont la
+   * personne gardée est liée au compte de l'acteur, ou le deviendrait (créée sous le nom de son compte et liée à lui), est refusée, quel que
+   * soit son droit (Administrateur compris) — un autre chef de projet ou l'Administrateur la fait. Règle unique : `keptAfterMerge` (noyau, lu
+   * aussi par la fenêtre de fusion). Refus `FORBIDDEN`, un seul texte, posé après les refus d'avant (`planMerge`, deux comptes) et avant
+   * toute écriture : il ne dit rien de la personne absorbée ni de ses temps (règle des fuites, D-267). Hors équipe : rien ne change.
    */
   merge(keep: string, absorb: string, accounts: TeamAccounts): PeopleState {
     return this.s.tx(() => {
@@ -221,15 +229,15 @@ export class PeopleService {
             : `« ${plan.alias} » est le nom d’un compte de l’équipe : gardez ce nom (le nom du compte fait foi), et fusionnez l’autre écriture avec lui.`,
         );
       }
+      // Compte réellement lié à la personne gardée après la fusion (jamais `keptAccountId`, qui compte aussi un compte du même nom lié à une
+      // autre personne) : calculé une fois, avant toute écriture, et réemployé par la création de la personne gardée.
+      const after = keptAfterMerge(directoryOf(state), plan, accounts, this.s.actor.id);
+      if (after.own) throw new PosError('FORBIDDEN', SELF_MERGE);
       let keepId = plan.keep.id;
-      // Compte réellement lié à la personne gardée après la fusion (jamais `keptAccountId`, qui compte aussi un compte du même nom lié à une autre personne).
-      let keptLink = kept?.accountId ?? null;
       if (plan.create) {
         if (plan.removePersonId === null && state.people.length >= PEOPLE_MAX) throw new PosError('VALIDATION', `La liste garde ${PEOPLE_MAX} personnes au plus.`);
         keepId = newId();
-        const linked = keptAccount && !state.people.some((p) => p.accountId === keptAccount.id) ? keptAccount.id : null;
-        this.s.db.run('INSERT INTO people (id, name, account_id, created_at) VALUES (?, ?, ?, ?)', keepId, plan.keep.name, linked, this.s.now());
-        keptLink = linked;
+        this.s.db.run('INSERT INTO people (id, name, account_id, created_at) VALUES (?, ?, ?, ?)', keepId, plan.keep.name, after.link, this.s.now());
       }
       if (plan.removePersonId !== null) this.s.db.run('DELETE FROM people WHERE id = ?', plan.removePersonId);
       this.addAlias(keepId!, plan.alias);
@@ -237,7 +245,10 @@ export class PeopleService {
       // (clé de service, sans import du module), dans cette transaction : s'il échoue, toute la fusion est annulée. Le nombre qu'il rend
       // n'est ni rendu ni écrit (la réponse ne dit rien des temps). Exception, en équipe (règle des fuites D-267) : rien ne suit quand la
       // personne gardée est celle du compte qui fusionne — sinon ce compte lirait en détail, comme « ses » temps, ceux d'une autre personne.
-      const ownPerson = accounts !== null && keptLink !== null && keptLink === this.s.actor.id;
+      // Depuis EQUIPE-DROITS 5b, cette fusion est refusée plus haut : la garde n'est plus atteinte en équipe ; elle reste en défense si la
+      // règle 5b (réversible) était levée. Elle n'agit qu'au moment de la fusion : une fusion faite avant 5b garde son alias (« Défaire la
+      // fusion » reste possible).
+      const ownPerson = after.own;
       if (plan.removePersonId !== null && !ownPerson) {
         this.s.service<TimesheetsPeoplePort>(TIMESHEETS_PEOPLE_SERVICE, () => NO_TIMESHEETS_PEOPLE).personMerged(plan.removePersonId, keepId!);
       }
