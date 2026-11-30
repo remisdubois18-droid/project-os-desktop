@@ -1,0 +1,71 @@
+/**
+ * TABLEAU-BLANC TB-5 — « Tableau blanc » proposé dans « Nouveau schéma » (`kinds.ts`, `NewDiagramDialog.tsx`, passages
+ * CH-276) : troisième choix, **après** « Procédure » (les e2e de SCHEMAS attendent « Carte d'idées » cochée par défaut) ;
+ * libellé de sorte connu de l'éditeur ; la création envoie le tableau blanc vide du noyau (`emptyWhiteboard` : version 2,
+ * aucun élément), jamais un schéma de carte ou de procédure. Le dialogue réel est joué par le moteur de crochets (TB-D13).
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { emptyWhiteboard } from '../../src/core/diagrams';
+import { DIAGRAM_KIND_CHOICES, DIAGRAM_KIND_LABELS } from '../../src/renderer/features/diagrams/kinds';
+import { elements, find, renderWith, type FakeHooks, type ReactNode } from '../fixtures/tableau-blanc/crochets';
+
+const { fake, calls } = await vi.hoisted(async () => ({ fake: (await import('../fixtures/tableau-blanc/crochets')).makeFakeHooks() as FakeHooks, calls: [] as { method: string; params: unknown }[] }));
+
+vi.mock('react', async (orig) => {
+  const real = await orig<typeof import('react')>();
+  const either = <K extends 'useState' | 'useRef' | 'useMemo' | 'useEffect'>(name: K) => ((...args: unknown[]) => (fake.on ? (fake[name] as (...a: unknown[]) => unknown)(...args) : (real[name] as (...a: unknown[]) => unknown)(...args))) as never;
+  return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useEffect: either('useEffect') };
+});
+vi.mock('../../src/renderer/api/client', async (orig) => ({
+  ...(await orig<object>()),
+  call: async (method: string, params: unknown) => {
+    calls.push({ method, params });
+    return { item: { id: 'doc-9' } };
+  },
+}));
+
+const { NewDiagramDialog } = await import('../../src/renderer/features/diagrams/NewDiagramDialog');
+
+describe('TB-5 — sorte « Tableau blanc »', () => {
+  it('troisième choix, après « Procédure » ; « Carte d’idées » reste le premier (choisi par défaut)', () => {
+    expect(DIAGRAM_KIND_CHOICES.map((c) => c.kind)).toEqual(['mindmap', 'procedure', 'whiteboard']);
+    expect(DIAGRAM_KIND_CHOICES[2]!.label).toBe('Tableau blanc');
+    expect(DIAGRAM_KIND_LABELS.whiteboard).toBe('Tableau blanc');
+    expect(DIAGRAM_KIND_LABELS.mindmap).toBe('Carte d’idées');
+  });
+
+  it('créer un tableau blanc envoie le tableau blanc vide du noyau', async () => {
+    fake.reset();
+    calls.length = 0;
+    let done: string | null = null;
+    const ctx = { project: { id: 'p1', status: 'active' }, method: { definition: { objectTypes: [{ key: 'doc', label: 'Document', traits: ['document'] }] } } } as never;
+    const props = { ctx, onClose: () => undefined, onDone: (id: string) => void (done = id) };
+    const render = () => renderWith(fake, NewDiagramDialog as unknown as (p: unknown) => ReactNode, props);
+    let tree = render();
+    const radios = elements(tree).filter((e) => e.props['name'] === 'diagrams-new-kind');
+    expect(radios.map((r) => r.props['value'])).toEqual(['mindmap', 'procedure', 'whiteboard']);
+    expect(radios[0]!.props['checked']).toBe(true);
+    (find(tree, 'id', 'diagrams-new-title').props.onChange as (e: unknown) => void)({ target: { value: '  Atelier du lundi  ' } });
+    (radios[2]!.props.onChange as () => void)();
+    tree = render();
+    expect(elements(tree).find((e) => e.props['value'] === 'whiteboard')!.props['checked']).toBe(true);
+    await (find(tree, 'id', 'diagrams-new').props.onSubmit as (e: unknown) => Promise<void>)({ preventDefault() {} });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.method).toBe('documents.createDiagram');
+    expect(calls[0]!.params).toEqual({ projectId: 'p1', typeKey: 'doc', title: 'Atelier du lundi', content: emptyWhiteboard() });
+    expect(done).toBe('doc-9');
+  });
+
+  it('une carte d’idées garde son contenu de départ (son titre comme idée centrale)', async () => {
+    fake.reset();
+    calls.length = 0;
+    const ctx = { project: { id: 'p1', status: 'active' }, method: { definition: { objectTypes: [{ key: 'doc', label: 'Document', traits: ['document'] }] } } } as never;
+    const props = { ctx, onClose: () => undefined, onDone: () => undefined };
+    const render = () => renderWith(fake, NewDiagramDialog as unknown as (p: unknown) => ReactNode, props);
+    let tree = render();
+    (find(tree, 'id', 'diagrams-new-title').props.onChange as (e: unknown) => void)({ target: { value: 'Carte' } });
+    tree = render();
+    await (find(tree, 'id', 'diagrams-new').props.onSubmit as (e: unknown) => Promise<void>)({ preventDefault() {} });
+    expect((calls[0]!.params as { content: { kind: string; nodes: { label: string }[] } }).content).toMatchObject({ kind: 'mindmap', nodes: [{ label: 'Carte' }] });
+  });
+});

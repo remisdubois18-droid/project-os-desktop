@@ -325,8 +325,10 @@ test('produit construit : les morceaux qui portent React Flow et dagre n’éval
   const assets = join('dist', 'renderer', 'assets');
   const scripts = readdirSync(assets).filter((f) => /\.(js|mjs)$/.test(f));
   const carrying = scripts.filter((f) => /react-flow__|network-simplex/.test(readFileSync(join(assets, f), 'utf8')));
-  // Le canevas et la disposition sont deux morceaux chargés à la demande, hors du morceau principal.
-  expect(carrying.map((f) => f.replace(/-[\w-]{8}\.js$/, '')).sort()).toEqual(['DiagramCanvas', 'layout']);
+  // Le canevas et la disposition sont deux morceaux chargés à la demande, hors du morceau principal. TABLEAU-BLANC (TB-5,
+  // passage CH-276) : le canevas du tableau blanc est un troisième morceau chargé à la demande (il réemploie celui des schémas).
+  // Attente ancienne : `['DiagramCanvas', 'layout']`.
+  expect(carrying.map((f) => f.replace(/-[\w-]{8}\.js$/, '')).sort()).toEqual(['DiagramCanvas', 'layout', 'whiteboard-canvas']);
   for (const f of carrying) {
     const text = readFileSync(join(assets, f), 'utf8');
     expect(/\beval\(|new Function\(|WebAssembly|new Worker\(|new SharedWorker\(|importScripts|blob:|\bfetch\(|XMLHttpRequest|sendBeacon|new WebSocket|EventSource/.test(text), f).toBe(false);
@@ -334,6 +336,11 @@ test('produit construit : les morceaux qui portent React Flow et dagre n’éval
   const css = readdirSync(assets).filter((f) => /^DiagramCanvas.*\.css$/.test(f));
   expect(css).toHaveLength(1);
   expect(readFileSync(join(assets, css[0]!), 'utf8')).not.toMatch(/url\(|@font-face|@import|https?:/);
+  // TABLEAU-BLANC (TB-5) : une feuille de plus, celle du canevas du tableau blanc, sous la même règle ; la feuille de la brique
+  // reste dans celle du canevas des schémas (une seule copie).
+  const whiteboardCss = readdirSync(assets).filter((f) => /^whiteboard-canvas.*\.css$/.test(f));
+  expect(whiteboardCss).toHaveLength(1);
+  expect(readFileSync(join(assets, whiteboardCss[0]!), 'utf8')).not.toMatch(/url\(|@font-face|@import|https?:/);
   // La politique de contenu de la fenêtre construite est celle d'avant le chantier.
   const html = readFileSync(join('dist', 'renderer', 'index.html'), 'utf8');
   expect(html).toContain("script-src 'self';");

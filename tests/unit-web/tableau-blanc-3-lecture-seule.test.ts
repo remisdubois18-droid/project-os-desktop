@@ -1,15 +1,13 @@
 /**
- * TABLEAU-BLANC TB-3 — état intermédiaire de l'écran : un tableau blanc s'ouvre **en lecture seule** dans l'éditeur des
- * schémas, avec la phrase « ce poste ne modifie pas encore les tableaux blancs » et son plan (`outline` de
- * `documents.readDiagram`). La garde est posée au chargement, avant que le modèle n'entre dans l'éditeur de la carte et de
- * la procédure ; elle n'est pas une erreur de chargement. Rien n'est enregistré : `documents.saveDiagramVersion` n'est
- * jamais appelée et aucun geste d'édition n'est rendu.
+ * TABLEAU-BLANC — ouverture d'un tableau blanc depuis l'éditeur des schémas. TB-3 (état intermédiaire) l'ouvrait en lecture
+ * seule derrière une garde ; **TB-5** remplace la garde par un **renvoi** (passage CH-276) : la lecture déjà faite par
+ * `DiagramEditor` est passée à l'éditeur du tableau blanc, chargé à la demande, sans seconde lecture ; une carte d'idées garde
+ * son éditeur. Les deux essais de la garde sont remplacés (attentes anciennes citées au-dessus de chaque essai nouveau).
  *
  * Le composant réel `DiagramEditor` est joué par un petit moteur de crochets (comme `cal-l-integration-ecrans`) : premier
- * rendu, effets (le chargement réel, sur un client simulé), second rendu ; le résultat est ensuite rendu en HTML par React.
- * Aucun environnement de navigateur n'est installé pour les essais : c'est la raison de ce montage (dit au journal).
+ * rendu, effets (le chargement réel, sur un client simulé), second rendu. Aucun environnement de navigateur n'est installé
+ * pour les essais : c'est la raison de ce montage (TB-D13).
  */
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
 import { whiteboardOutline } from '../../src/core/diagrams/whiteboard-outline';
@@ -125,48 +123,70 @@ async function open(answer: (method: string, params: unknown) => unknown): Promi
   return render();
 }
 
-describe('TB-3 — un tableau blanc s’ouvre en lecture seule dans l’éditeur des schémas', () => {
+describe('TB-3, puis TB-5 — un tableau blanc est renvoyé à son propre éditeur', () => {
   const outline = whiteboardOutline(sampleWhiteboard());
+  type Opened = { read: unknown; skipped: number[]; newerFormat: number | null; mayWrite: boolean };
+  /** Élément de l'éditeur du tableau blanc dans l'arbre rendu (chargé à la demande : composant `lazy`). */
+  const whiteboardOf = (node: unknown): { props: { opened: Opened; documentId: string; message: string; announce(m: string): void } } | null => {
+    if (Array.isArray(node)) {
+      for (const n of node) {
+        const found = whiteboardOf(n);
+        if (found) return found;
+      }
+      return null;
+    }
+    if (!node || typeof node !== 'object' || !('props' in node)) return null;
+    const props = (node as { props: Record<string, unknown> }).props;
+    if (props['opened'] !== undefined) return node as never;
+    return whiteboardOf(props['children']);
+  };
 
-  it('phrase et plan montrés ; ni éditeur, ni bouton « Enregistrer » ; `documents.saveDiagramVersion` jamais appelée', async () => {
+  // TB-5 (passage CH-276) : remplace l'essai de la garde de lecture seule de TB-3 (attente ancienne : « phrase et plan montrés ;
+  // ni éditeur, ni bouton « Enregistrer » »). La lecture déjà faite est passée telle quelle, sans seconde lecture.
+  it('renvoi vers l’éditeur du tableau blanc, chargé à la demande, avec la lecture déjà faite ; ni éditeur de carte, ni seconde lecture', async () => {
+    const read = reading(sampleWhiteboard(), outline);
     const element = await open((method) => {
-      if (method === 'documents.readDiagram') return reading(sampleWhiteboard(), outline);
+      if (method === 'documents.readDiagram') return read;
       throw new Error(`Appel inattendu : ${method}`);
     });
-    const html = renderToStaticMarkup(element);
-    expect(html).toContain('data-testid="diagram-whiteboard-readonly"');
-    expect(html).toContain('Tableau de l’atelier');
-    expect(html).toContain('ce poste ne modifie pas encore les tableaux blancs');
-    expect(html).toContain('lecture seule');
-    expect(html).toContain('version 3');
-    // Le plan rendu par le service, ligne à ligne, dans l'ordre.
-    const lines = outline.split('\n');
-    expect(lines.length).toBeGreaterThan(8);
-    let at = -1;
-    for (const line of lines) {
-      const text = line.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const found = html.indexOf(text, at + 1);
-      expect(found, line).toBeGreaterThan(at);
-      at = found;
-    }
-    expect(html).toContain('2 tracés à main levée, sans équivalent textuel');
-    // Lecture seule : aucun geste d'édition, aucun éditeur de carte ou de procédure, aucune erreur de chargement.
-    expect(html).not.toContain('data-testid="diagram-editor"');
-    expect(html).not.toContain('data-testid="diagram-editor-error"');
-    expect(html).not.toContain('diagram-save');
-    expect(html).not.toContain('diagram-add');
-    expect(html).not.toMatch(/Enregistrer|Ajouter une/);
-    expect(html).not.toContain('tache-secrete-0001');
-    expect(html).toContain('Retour aux schémas');
+    const props = element.props as Record<string, unknown>;
+    expect(props['data-testid']).toBe('diagram-whiteboard');
+    expect(props['data-testid']).not.toBe('diagram-editor');
+    const wb = whiteboardOf(element);
+    expect(wb).not.toBeNull();
+    expect(typeof (wb as unknown as { type: unknown }).type).toBe('object'); // composant `lazy`
+    expect(wb!.props.opened.read).toBe(read);
+    expect(wb!.props.opened).toMatchObject({ skipped: [], newerFormat: null, mayWrite: true });
+    expect(wb!.props.documentId).toBe('doc-1');
     expect(fake.calls.map((c) => c.method)).toEqual(['documents.readDiagram']);
     expect(fake.calls.some((c) => c.method === 'documents.saveDiagramVersion')).toBe(false);
+    // L'ancienne garde n'existe plus.
+    expect(JSON.stringify(Object.keys(props))).not.toContain('readonly');
   });
 
-  it('un plan hostile reste du texte', async () => {
-    const hostile = 'Note : <script>alert(1)</script>\n  <img src=x onerror=alert(1)>';
-    const html = renderToStaticMarkup(await open((method) => (method === 'documents.readDiagram' ? reading(sampleWhiteboard(), hostile) : undefined)));
-    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
-    expect(html).not.toMatch(/<script|<img/i);
+  // TB-5 (passage CH-276) : remplace l'essai « un plan hostile reste du texte » de la garde (le plan est maintenant écrit par
+  // l'éditeur du tableau blanc depuis le modèle ; essai `tableau-blanc-5-editeur`). Le refus du collage et du dépôt est
+  // celui de l'éditeur des schémas, réemployé (CH-12) : la phrase est passée à l'éditeur du tableau blanc.
+  it('collage d’une image et dépôt d’un fichier refusés par le refus de l’éditeur des schémas, phrase passée au tableau blanc', async () => {
+    const element = await open((method) => (method === 'documents.readDiagram' ? reading(sampleWhiteboard(), outline) : undefined));
+    const props = element.props as Record<string, (e: unknown) => void>;
+    let prevented = 0;
+    const paste = { clipboardData: { types: ['Files'], files: { length: 1 }, getData: () => '' }, target: { tagName: 'DIV' }, preventDefault: () => void (prevented += 1) };
+    props['onPasteCapture']!(paste);
+    expect(prevented).toBe(1);
+    const drop = { type: 'drop', dataTransfer: { types: ['Files'], dropEffect: '' }, preventDefault: () => void (prevented += 1), stopPropagation: () => undefined };
+    props['onDropCapture']!(drop);
+    expect(prevented).toBe(2);
+    expect(typeof props['onDragOverCapture']).toBe('function');
+    fake.i = 0;
+    fake.on = true;
+    let again: unknown;
+    try {
+      again = (DiagramEditor as unknown as (p: unknown) => unknown)({ ctx, documentId: 'doc-1', onClose: () => undefined });
+    } finally {
+      fake.on = false;
+    }
+    expect(whiteboardOf(again)!.props.message).toBe('Dépôt refusé : un schéma ne reçoit ni image, ni fichier, ni contenu mis en forme.');
   });
 
   it('une carte d’idées garde son éditeur : la garde ne tient qu’à la sorte « tableau blanc »', async () => {

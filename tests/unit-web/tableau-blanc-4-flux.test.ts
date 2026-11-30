@@ -6,12 +6,15 @@
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { checkWhiteboard, whiteboardNodeBox, WHITEBOARD_DEFAULT_SIZE, type WhiteboardModel } from '../../src/core/diagrams';
 import WhiteboardCanvas from '../../src/renderer/components/diagram/whiteboard-canvas';
 import { strokePointsAttr, toolShape, toWhiteboardFlowEdges, toWhiteboardFlowNodes, WHITEBOARD_TOOLS } from '../../src/renderer/components/diagram/whiteboard-flow';
 import { placeElement, resizeElement } from '../../src/renderer/features/diagrams/whiteboard-ops';
 import { HOSTILE_TEXTS, hostileWhiteboard, sampleWhiteboard } from '../fixtures/tableau-blanc/models';
+
+// TB-5 : le canevas lit le thème de la racine (`useColorMode`, réemployé de `DiagramCanvas.tsx`) ; racine simulée, thème clair.
+vi.stubGlobal('document', { documentElement: { dataset: {} } });
 
 const labelOf = (itemId: string) => `Tâche ${itemId.length}`;
 const MODEL_KEYS = new Set(['schemaVersion', 'kind', 'nodes', 'edges', 'strokes', 'id', 'label', 'shape', 'color', 'x', 'y', 'w', 'h', 'itemId', 'from', 'to', 'width', 'points', 'arrow']);
@@ -42,7 +45,9 @@ describe('TABLEAU-BLANC TB-4 — nœuds et flèches de la brique', () => {
   it('données du nœud : forme, couleur, lignes d’une note, tâche reliée ; nom accessible tiré du plan du noyau', () => {
     const nodes = toWhiteboardFlowNodes(sampleWhiteboard(), 'e4', labelOf, false);
     const note = nodes.find((n) => n.id === 'e4')!;
-    expect(note.data).toMatchObject({ shape: 'note', color: 'neutral', lines: ['À faire lundi', 'appeler la mairie', 'relire le devis'], task: 'Tâche 18' });
+    // TB-5 (écran comme l'export) : une note sans couleur est jaune, par la règle du noyau (`whiteboardNodeColor`). Attente
+    // ancienne (TB-4) : `color: 'neutral'`.
+    expect(note.data).toMatchObject({ shape: 'note', color: 'yellow', lines: ['À faire lundi', 'appeler la mairie', 'relire le devis'], task: 'Tâche 18' });
     expect(note.selected).toBe(true);
     expect(note.ariaLabel).toBe('Note : À faire lundi, reliée à la tâche Tâche 18');
     expect(nodes.find((n) => n.id === 'e2')!.ariaLabel).toBe('Ellipse : Instruction');

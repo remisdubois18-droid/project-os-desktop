@@ -25,6 +25,7 @@ import { escapeXml } from '../documents/xml';
 import { plural } from '../domain/text';
 import type { Box } from './geometry';
 import { attrs, borderPoint, CHAR_W, el, LINE_HEIGHT, MARGIN, num, PALETTE, textBlock, wrapLabel } from './svg-parts';
+import type { DiagramColor } from './model-rules';
 import type { DiagramSvg, DiagramSvgOptions } from './svg-writer';
 import type { WhiteboardEdge, WhiteboardModel, WhiteboardNode, WhiteboardShape, WhiteboardStroke, WhiteboardStrokeWidth } from './whiteboard-model';
 
@@ -51,7 +52,19 @@ export const WHITEBOARD_STROKE_PX: Readonly<Record<WhiteboardStrokeWidth, number
 export const WHITEBOARD_SVG_MAX_BYTES = 34 * 1024 * 1024;
 
 const LINK = PALETTE.neutral.stroke;
-const NOTE_PADDING = 10;
+/**
+ * Marge intérieure d'une note, en points du dessin, entre son cadre et son texte. Exportée (TB-5, « écran comme l'export ») :
+ * le canevas l'emploie aussi (`whiteboard-flow.ts`), aucune autre écriture de la valeur.
+ */
+export const NOTE_PADDING = 10;
+
+/**
+ * Couleur dessinée d'un élément : la sienne, sinon la couleur par défaut de sa forme (une note est jaune, tout autre élément
+ * neutre). Règle unique de l'export et de l'écran (TB-5) : le canevas l'appelle, il ne la recopie pas.
+ */
+export function whiteboardNodeColor(node: Pick<WhiteboardNode, 'shape'> & { color?: DiagramColor | undefined }): DiagramColor {
+  return node.color ?? (node.shape === 'note' ? 'yellow' : 'neutral');
+}
 
 interface Point {
   x: number;
@@ -231,7 +244,7 @@ function nodeSvg(node: WhiteboardNode, at: (b: Box) => Box): string {
   const b = at(whiteboardNodeBox(node));
   const cx = b.x + b.w / 2;
   const cy = b.y + b.h / 2;
-  const colors = PALETTE[node.color ?? (node.shape === 'note' ? 'yellow' : 'neutral')];
+  const colors = PALETTE[whiteboardNodeColor(node)];
   const paint = { fill: colors.fill, stroke: colors.stroke, 'stroke-width': 1.5 };
   const blank = node.label.trim() === '';
   const fit = (height: number) => Math.max(1, Math.floor(height / LINE_HEIGHT));

@@ -1,8 +1,8 @@
-/** Sortes de schéma proposées à la création (chantier SCHEMAS) : carte d'idées (T2), procédure simple (T3). */
-import type { DiagramKind } from '../../../core/diagrams';
+/** Sortes de schéma proposées à la création (chantier SCHEMAS) : carte d'idées (T2), procédure simple (T3) ; tableau blanc (TABLEAU-BLANC, TB-5). */
+import type { AnyDiagramKind } from '../../../core/diagrams';
 
 export interface DiagramKindChoice {
-  kind: DiagramKind;
+  kind: AnyDiagramKind;
   label: string;
   hint: string;
   /** Libellé du premier nœud d'une procédure (la carte d'idées part de son titre). */
@@ -12,6 +12,7 @@ export interface DiagramKindChoice {
 export const DIAGRAM_KIND_CHOICES: readonly DiagramKindChoice[] = [
   { kind: 'mindmap', label: 'Carte d’idées', hint: 'une idée centrale et ses branches', firstNode: 'Idée centrale' },
   { kind: 'procedure', label: 'Procédure', hint: 'des étapes, des décisions et des couloirs par acteur', firstNode: 'Début' },
+  { kind: 'whiteboard', label: 'Tableau blanc', hint: 'des formes, des notes, du texte, des flèches et des tracés à main levée', firstNode: '' },
 ];
 
-export const DIAGRAM_KIND_LABELS: Readonly<Record<DiagramKind, string>> = { mindmap: 'Carte d’idées', procedure: 'Procédure' };
+export const DIAGRAM_KIND_LABELS: Readonly<Record<AnyDiagramKind, string>> = { mindmap: 'Carte d’idées', procedure: 'Procédure', whiteboard: 'Tableau blanc' };
