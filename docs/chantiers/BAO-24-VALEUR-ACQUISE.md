@@ -431,6 +431,27 @@ un bloc `// --- BAO-24` … `// --- fin BAO-24` entre la l. 478 (`// --- fin BAO
 
 **Dépendances** : source S1 de BAO-4 intégrée ; commit C1 ; aucun fichier commun avec 4c-2, 4c-3, BAO-10 ni BAO-15. *(Orchestrateur, moment A, D-274.)*
 
+### Étape 2a — recalage avant le lancement (moment A, ORCH, 2026-11-30)
+
+- **Niveau 3 : Fable 5.2** (de retour ; la mention « Fable 5.2 » ci-dessus vaut). Branche `claude/bao-24-valeur-acquise`, partie de la tête
+  de `claude/orch-sauvegarde` **après l'intégration de la relance 1 de S1-D1** (la coordination donne le numéro au lancement). *(Orchestrateur, moment A, D-274.)*
+- **Préalables remplis** *(Orchestrateur, moment A, D-274.)* :
+  - source S1 intégrée : `src/core/timesheets/valued.ts` l. 169-191 (`TIMESHEETS_VALUED_SERVICE = 'timesheets.valued'`, `ValuedByItem`,
+    `NO_VALUED_SOURCE`, interface `TimesheetsValuedSource.forProject`), inscrite par `src/backend/modules/timesheets/index.ts` l. 71 ;
+  - lecteur des taux de BAO-5 (S1-D1) : sans lui la source rend toujours `null` ; intégré avant ce lancement ;
+  - contrat C1 : `EarnedValueStatus` l. 512, `EarnedValueSummary` l. 544 de `src/core/contracts/api/finance.ts`.
+- **Numéros recalés sur la tête** *(Orchestrateur, moment A, D-274.)* : `finance.setCapacity` dans `financeParams` l. 588 et dans `FinanceResults` l. 634 ; gestionnaire
+  `src/backend/modules/finance/index.ts` l. 55 ; catalogue `// --- fin BAO-8` l. 478 (bloc BAO-24 juste après) ; modèle de l'entrée de
+  `scripts/check-boundaries.mjs` l. 46. La session relève chaque numéro au début et écrit au journal ceux qui ont encore bougé.
+- **Place de la méthode dans la grille fine** (procédure G1a-D1) *(Orchestrateur, moment A, D-274.)* : `finance.earnedValue` reçoit sa place dans
+  `src/core/access/domains.ts` — ligne `budget`, niveau Voir — et dans l'instantané de `tests/unit/equipe-droits-g1a-compilation.test.ts`
+  (passage d'une ligne chacun, CH-275) ; la grille n'est pas branchée, rien ne change pour un compte.
+- **Arrondi par jour de la source** (relecture S1, m3) *(Orchestrateur, moment A, D-274.)* : le réalisé valorisé d'un élément est **la somme des jours rendus par la
+  source**, jamais recalculé ; un écart au centime avec un total arrondi ailleurs est accepté et dit au guide (2b).
+- **Temps sans taux** *(Orchestrateur, moment A, D-274.)* : la quantité sans taux de la source (dont les temps d'une personne absorbée restés dans un projet clos, règle D4)
+  alimente l'état `no_rate` tel que prévu ; jamais un montant à 0 à sa place.
+- **Rien d'autre ne change** dans l'attendu, les essais et les mutations ci-dessus. *(Orchestrateur, moment A, D-274.)*
+
 ## Étape 2b, lancement (moment A, ORCH)
 
 - **Niveau 3, Fable 5.2**. Après l'intégration de 4c-2 **et** de 2a ; **jamais en même temps que 4c-3**. *(Orchestrateur, moment A, D-274.)*
