@@ -48,6 +48,11 @@ proposition ; **[O]** point ouvert.
   partage compris), est gardée ; elle reste au rang (b) des décisions ouvertes.
 - Historique : les lignes d'accès et le motif d'un changement de propriétaire ne sont plus montrés qu'à qui lit la liste des accès
   (propriétaire, administrateur), et au compte dont la ligne parle (étape 1a).
+- Fusion dans sa propre personne (Q-5a-1, par analogie avec la réponse 10) : refusée en équipe, même pour l'administrateur ; un autre la fait
+  (étape 5b). *(Orchestrateur, intégration, D-274.)*
+- Responsable (N+1) : il lit les projets de son équipe quand son collaborateur les lit en entier, sans l'historique des demandes à
+  l'assistant ; rien depuis un accès limité (étape 1c). *(Orchestrateur, intégration, D-274.)*
+- Grille : le visa d'un document se lit sur « Documents : Voir » et se pose sur « Documents : Valider » (G1a). *(Orchestrateur, intégration, D-274.)*
 
 ## Inventaire (33 points, nature et suite)
 

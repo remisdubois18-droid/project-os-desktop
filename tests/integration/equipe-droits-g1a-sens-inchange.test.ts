@@ -233,7 +233,8 @@ describe('G1a : sens inchangé pour les comptes sans accès personnalisé (témo
 
     const accounts = await app.call('access.accounts');
     const assignments = await app.call('access.assignments');
-    const state: AccessState = { accounts, roles: await app.call('access.roles'), assignments, derivedReads: derivedReads(accounts, assignments) };
+    const roles = await app.call('access.roles');
+    const state: AccessState = { accounts, roles, assignments, derivedReads: derivedReads(accounts, assignments, roles, RULES) };
     expect(state.derivedReads, 'aucun N+1 dans le jeu').toEqual([]);
     const element = (it: typeof a1): CallTarget => ({ projectId: it.projectId, typeKey: it.typeKey, objectId: it.id, subject: { title: it.title, state: it.state, fields: it.fields } });
     const targets: CallTarget[] = [
