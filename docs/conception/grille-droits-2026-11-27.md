@@ -834,8 +834,9 @@ Une capacité de nature « administration », ou à cible espace, n'entre dans a
 (`phases`) ; `proposals.accept`, `proposals.reject` (E) ; `meetings.publishMinutes`, `meetings.acceptProposal`,
 `meetings.rejectProposal` (`reunions`) ; `timesheets.approve`, `timesheets.refuse`, `timesheets.unapprove`,
 `timesheets.setReviewSettings` (`temps`). Temps — Voir : `finance.workload`, `finance.capacities`, `resources.project`,
-`planning.workdays` ; Modifier : `finance.setCapacity`, `resources.assign`, `timesheets.setFor`, `timesheets.erasePerson`,
-`timesheets.set`, `timesheets.setRemaining`. Phases — Voir : `projects.closureOverview` ; Modifier : `phases.assignRole`.
+`planning.workdays` ; Modifier : `finance.setCapacity`, `resources.assign`, `timesheets.setFor`, `timesheets.erasePerson`
+(les heures **des autres**). **Socle** (D-274, réponse 15, relance 1 de G1a) : `timesheets.set`, `timesheets.setRemaining` — ses
+propres heures et son reste à faire, accordés à toute grille quel que soit le niveau de « Temps ». Phases — Voir : `projects.closureOverview` ; Modifier : `phases.assignRole`.
 Listes : `items.list`, `links.list`, `proposals.list` (L). IA : `recordings.previewExtraction` (Voir),
 `recordings.extractActions` (Modifier). Documents : `sync.contentDeliveries` (Voir). **Hors grille** (jamais par un accès
 personnalisé) : `projects.delete`, `restore`, `archive`, `unarchive`, `migrate`, `revertMigration`, `resolveLeftBehind`,
@@ -850,7 +851,7 @@ personnalisé) : `projects.delete`, `restore`, `archive`, `unarchive`, `migrate`
 | famille K | — | 3 | — | `links.create`, `update`, `delete` |
 | `risques` (vues) | 2 | — | — | `risks.register`, `risks.config` |
 | `budget` (vues) | 5 | — | — | `finance.budget`, `config`, `exportBudget` ; `procurement.summary`, `config` |
-| `temps` | 4 | 6 | 4 | `timesheets.*` (hors « ses propres temps », toujours permis), `resources.assign`, `project`, `finance.workload`, `capacities`, `setCapacity`, `planning.workdays` |
+| `temps` | 4 | 4 | 4 | `timesheets.*` (hors « ses propres temps » : lus par des méthodes toujours permises, saisis par le socle, réponse 15), `resources.assign`, `project`, `finance.workload`, `capacities`, `setCapacity`, `planning.workdays` |
 | `reunions` | 8 | 18 | 3 | `meetings.*` (hors `examples`, `validateConfig`, à cible espace) |
 | `enregistrements` | 13 | 17 | — | `recordings.*`, `recordingShares.*` à cible projet ou élément |
 | `documents` | 23 | 10 | — | `documents.*` des projets (lire, générer, déposer une version, diagrammes, exports), `sync.contentDeliveries` |
@@ -880,6 +881,21 @@ avec un compte à grille (essais existants `acces-fuites-*`, `coord-d268-*`, `t7
 - Les exports d'une vue, d'un tableau en colonnes, de la frise et du tableau de bord passent dans la famille E (ils mêlent les
   éléments de toutes les lignes) ; `recordingShares.publishProposals` et `providers.localEngine` vont sur `ia` et
   `enregistrements`.
+- **Recalage de la relance 1 (2026-11-30, tête `f4f8608ad`)** [V pour les comptes] : 675 capacités, 279 hors grille par
+  règle, 396 classées, inchangés. `temps` Modifier passe de 6 à 4 ; le **socle passe de 15 à 17** : 15 lectures de l'espace et
+  les **deux seules écritures du socle**, `timesheets.set` et `timesheets.setRemaining` (réponse 15 : « tout le monde doit
+  pouvoir modifier ses propres heures »), nommées une fois (`GRID_OWN_TIME_WRITES`) et compilées sur le projet, jamais sur
+  l'espace. « Temps : Voir » = voir les heures de l'équipe ; « Modifier » = saisir celles des autres, capacités,
+  affectations ; « Valider » = visa, jamais sur ses propres heures (réponse 2). Rien ne change pour le partage Lecture ni pour
+  l'Observateur, qui restent en lecture seule même pour leurs heures (réponse 16) : « tout sur Voir ⊆ Lecture » vaut donc à
+  ces deux capacités près, nommées dans l'essai, que Modification accorde.
+- **Ligne `ia` sous garde (relance 1, R2, au plus prudent)** [P] : les lectures de la ligne ne sont compilées que si les dix
+  lignes d'éléments sont au moins sur Voir ; les écritures (`providers.run`, `providers.ask`, `assistantFill.fill`, `undo`,
+  l'extraction) seulement si les dix sont au moins sur Modifier (aucune proposition créée sur un type que le compte ne
+  modifie pas) ; les trois capacités qui partent d'une transcription (`recordings.previewExtraction`,
+  `recordings.extractActions`, `recordingShares.publishProposals`, nommées dans `GRID_AI_RECORDING_CAPABILITIES`) demandent en
+  plus `enregistrements` au moins sur Voir. Monter une case ne retire jamais rien.
+- Le resserrement « au moins à ce niveau » ci-dessous est gardé (relecture du moment C : sûr).
 - **Resserrement niveau par niveau** [P, G1a] : la famille E d'un niveau est compilée sur le projet dès que les dix lignes
   d'éléments sont **au moins** à ce niveau (toutes au même niveau : la règle 6 ci-dessus) ; sinon type par type. Sans cela,
   monter une seule ligne au-dessus des autres retirerait les capacités E sans type (`board.get`…) et « chaque niveau compile
@@ -890,8 +906,11 @@ avec un compte à grille (essais existants `acces-fuites-*`, `coord-d268-*`, `t7
 
 ### 3.4 Ce que la grille ne fait pas en v1 (ancien § 2.2.7, recalé) [P]
 
-- **IA sur une partie d'un projet** [D REV-DR-9] : `providers.*` et l'extraction sur un projet restent refusés au compte qui ne voit
-  pas tout le projet, même avec `ia` sur Modifier ; le prédicat est `readsWholeProject` (constat 11).
+- **IA sur une partie d'un projet** [D REV-DR-9 ; recalé à la relance 1 de G1a] : `providers.*` et l'extraction sur un projet
+  restent fermés au compte qui ne voit pas tout le projet, même avec `ia` sur Modifier. Le service ne le refuse pas par
+  `readsWholeProject` (ce refus n'existe pas pour `providers.*` : constat de la relecture du moment C, R2) : c'est la
+  **compilation** qui ne l'accorde pas (règle R2 du § 3.3 : dix lignes d'éléments au moins sur Voir pour lire, au moins sur
+  Modifier pour écrire ; `enregistrements` au moins sur Voir pour l'extraction).
 - **Supprimer, archiver, restaurer un projet, changer sa méthode** : jamais par un accès personnalisé (liste « hors grille ») ;
   Propriétaire et Modification seulement, comme aujourd'hui.
 - **La liste des accès** (`access.projectShares`, `shareProject`, `transferProjectOwner`) : jamais dans la grille ; propriétaire ou
@@ -1037,9 +1056,14 @@ de Paul.
 2. **Supprimer, archiver un projet, changer sa méthode, gérer la liste des accès, tenir la liste des personnes** : jamais par un
    accès personnalisé.
 3. **Relier deux éléments** demande « Modifier » sur tous les sujets d'éléments.
-4. **L'assistant IA sur Alpha** reste fermé à qui ne voit pas tout Alpha.
-5. **Ses propres temps** : toujours saisis et lus par chacun ; « Valider » sur les temps ne vise jamais ses propres heures
-   (D-274 (2)).
+4. **L'assistant IA sur Alpha** reste fermé à qui ne voit pas tout Alpha ; il n'écrit (propositions, remplissage d'un champ)
+   que pour qui modifie tous les sujets d'éléments d'Alpha, et ne part d'une transcription que pour qui lit les
+   enregistrements (relance 1 de G1a, R2).
+5. **Ses propres temps** [tranché par le propriétaire, D-274 réponse 15] : tout accès personnalisé saisit ses propres heures
+   et réestime son reste à faire, quel que soit le niveau de « Temps » (socle de la grille) ; « Temps : Modifier » veut dire
+   les heures des autres ; « Valider » ne vise jamais ses propres heures (D-274 (2)). Lecture et Observateur restent en
+   lecture seule, même pour leurs heures (réponse 16). Cas rare, montré avec la maquette G2 : Paul, « Actions : Voir » et en
+   charge d'une action, en réestime le reste à faire par le socle (règle actuelle du Valideur, D-261).
 6. **Une grille que l'outil ne comprend pas** (version plus récente, poste ancien) n'accorde rien.
 7. **Les enregistrements** ne dépassent jamais le niveau des réunions.
 8. **Depuis son propre PC**, dans un espace synchronisé, Paul ne modifie que s'il voit tous les sujets d'Alpha (§ 3.6). C'est la

@@ -9,7 +9,8 @@
  *   n'est accordée par aucune case (règle 1) ;
  * - aucune `rule` ;
  * - portée `{ kind: 'project', projectId }` ou `{ kind: 'type', typeKey, projectId }` : jamais l'espace, jamais un type sans
- *   projet (les lectures du socle à `anyScope` valent pour l'espace par la décision existante).
+ *   projet (les lectures du socle à `anyScope` valent pour l'espace par la décision existante ; les deux écritures du socle,
+ *   ses propres heures, ne valent que pour le projet).
  *
  * Ce qui n'est pas compris n'accorde rien : grille `null`, ou refusée par `accessGridSchema` (contrat), ou sans projet →
  * liste vide.
@@ -24,13 +25,21 @@
  * - liste (L) seulement si un type de la méthode est sur une ligne au moins sur Voir ;
  * - ligne d'éléments sans type dans la méthode : sa case ne compile rien (ni famille E, ni vue de module) ;
  * - capacité nommée d'une ligne d'éléments (réunions, documents…) à cible d'élément : seulement sur les types de cette ligne ;
- * - capacité nommée d'une ligne de module (temps, IA, enregistrements…) à cible d'élément seulement : seulement sur les types
+ * - capacité nommée d'une ligne de module (temps, enregistrements…) à cible d'élément seulement : seulement sur les types
  *   que la grille ouvre (lecture : au moins Voir ; écriture : au moins Modifier).
+ *
+ * Relance 1 (D-274, réponses 15 et 16 ; relecture du moment C, R2) :
+ * - socle : les lectures, et les deux écritures de ses propres heures (`GRID_OWN_TIME_WRITES`), accordées à toute grille
+ *   comprise, quel que soit le niveau de « Temps » ; aucune autre écriture ne passe par le socle ;
+ * - ligne `ia` : rien n'est compilé tant que les dix lignes d'éléments ne sont pas au moins sur Voir (lectures de la ligne)
+ *   ou au moins sur Modifier (écritures : aucune proposition créée sur un type que le compte ne modifie pas) ; les
+ *   capacités qui partent d'une transcription (`GRID_AI_RECORDING_CAPABILITIES`) demandent en plus `enregistrements` au
+ *   moins sur Voir. Monter une case ne retire jamais rien.
  */
 import { ACCESS_GRID_LINES, accessGridLevel, accessGridSchema, accessLevelAtLeast, type AccessGrid, type AccessGridLineKey, type AccessLevel, type AccessPermission, type AccessScope } from '../contracts/api/access';
 import type { ObjectTypeDef } from '../contracts/method';
 import { CAPABILITY_PRECISIONS } from './catalog';
-import { GRID_CAPABILITY_PLACES, GRID_ELEMENT_LINES, gridLineOfTraits, outsideGridByRule, parseGridPlace, type GridPlaceKey, type GridPlaceLevel } from './domains';
+import { GRID_AI_RECORDING_CAPABILITIES, GRID_CAPABILITY_PLACES, GRID_ELEMENT_LINES, GRID_OWN_TIME_WRITES, gridLineOfTraits, outsideGridByRule, parseGridPlace, type GridPlaceKey, type GridPlaceLevel } from './domains';
 import type { TargetRule } from './targets';
 
 /** Type d'élément de la méthode du projet, tel que la compilation le lit. */
@@ -66,6 +75,8 @@ export function gridTargetTyping(rule: TargetRule): GridTargetTyping {
 }
 
 const ELEMENT_LINE_SET: ReadonlySet<AccessGridLineKey> = new Set(GRID_ELEMENT_LINES);
+const OWN_TIME_WRITES: ReadonlySet<string> = new Set(GRID_OWN_TIME_WRITES);
+const AI_RECORDING_CAPABILITIES: ReadonlySet<string> = new Set(GRID_AI_RECORDING_CAPABILITIES);
 
 /** Niveau d'élément qu'exige une capacité nommée d'une ligne de module sur l'élément visé : lire → Voir, écrire → Modifier. */
 const itemNeed = (level: GridPlaceLevel): AccessLevel => (level === 'view' ? 'view' : 'edit');
@@ -104,6 +115,8 @@ export function compileGrid(grid: AccessGrid | null, projectId: string, types: r
       const typing = gridTargetTyping(precision.target);
       switch (place.kind) {
         case 'socle':
+          // Seules écritures du socle : ses propres heures (réponse 15). Toute autre écriture qui y serait rangée n'accorde rien.
+          if (precision.nature !== 'read' && !OWN_TIME_WRITES.has(method)) break;
           // Accordé dès qu'une case est au moins sur Voir : toujours, la fiche du projet ne descend pas sous Voir.
           if (ACCESS_GRID_LINES.some((l) => reaches(l.key, 'view'))) add(method, onProject);
           break;
@@ -119,6 +132,12 @@ export function compileGrid(grid: AccessGrid | null, projectId: string, types: r
           break;
         case 'line': {
           if (!reaches(place.line, place.level)) break;
+          if (place.line === 'ia') {
+            // R2 : l'assistant ne lit ni n'écrit au-delà de ce que le compte lit ou modifie dans tout le projet.
+            if (!everyElementLine(itemNeed(place.level))) break;
+            // Depuis une transcription : seulement si les enregistrements sont au moins lus.
+            if (AI_RECORDING_CAPABILITIES.has(method) && !reaches('enregistrements', 'view')) break;
+          }
           if (ELEMENT_LINE_SET.has(place.line)) {
             const own = typesOf(place.line);
             if (own.length === 0) break;
