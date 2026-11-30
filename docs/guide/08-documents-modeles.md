@@ -191,6 +191,28 @@ procès-verbal fournit le modèle seulement : la **décision**, les **réserves*
 décision** sont saisis par une personne (jamais préremplis) ; la préparation et le suivi de la recette sont l’objet du
 chantier recette (BAO-14), à venir : c’est cette recette qui reliera ces emplacements ; tant qu’elle n’existe pas, ils restent à relier à la main. Aucune signature électronique.
 
+*Paragraphe du chantier BAO-13, étape 2 (UC-22, UC-24, UC-25) : fonction livrée sur la branche du chantier, pas encore
+intégrée ni vérifiée sur le produit assemblé (l’état fait foi dans `STATUS.md`).*
+
+Le **Bilan de projet** (version 2 du catalogue) reprend aussi les **étapes et jalons** du projet : la liste **Étapes du
+projet** (une ligne par étape de la méthode : étape, statut « À venir », « En cours » ou « Passée », jalon de sortie, fin
+prévue, date de validation ; filtre « ouverts » = à venir et en cours, « terminés » = passées), l’**étape actuelle** et le
+**jalon à franchir**, et trois **nombres d’éléments** (en retard, terminés, ouverts : ceux de la synthèse du projet, à la
+date de génération ; le bilan lui-même, élément « Document » du projet, compte parmi les ouverts). Ces données se relient
+par le nom (`etape_actuelle`, `jalon_a_franchir`, `en_retard`, `termines`, `ouverts`, `totaux_du_budget`) ; la liste se
+choisit dans **Éléments listés**, « Étapes du projet » (proposée seulement si la méthode a des étapes ; sur une méthode
+sans étape, une liste reliée aux étapes est signalée comme type absent). Générer un document qui reprend les étapes exige
+de **lire les étapes et jalons** du projet ; les nombres, de **lire chaque élément** du projet : sinon la génération est
+refusée, comme pour tout élément illisible. Les **totaux du budget** (« Budget : prévu …, commandé …, payé … », dans la
+devise du budget) ne sont repris que si le compte qui génère **lit tout le budget du projet** (« Lire le budget » et la
+lecture de toutes les lignes du budget, donnée pour le type entier) : sinon le paragraphe reste vide, sans refus ni trace,
+et la fenêtre de génération le dit au seul compte qui génère, dans son message de fin : « Totaux du budget non repris :
+votre compte ne lit pas tout le budget du projet. » Cette phrase n’est écrite ni dans le document ni dans son compte rendu.
+Limite : un compte qui lit les lignes du budget une par une (droit donné élément par élément), même toutes, n’a pas les
+totaux et reçoit cette phrase : la décision vient des droits seuls, jamais des lignes présentes. Le bilan garde les
+chiffres du jour de sa génération, et qui lit le bilan les lit (comme tout document généré). Dans les écarts, un compte qui
+ne lit pas ces données n’en voit aucune valeur actuelle. Les copies déjà ajoutées gardent leur version.
+
 **Copier…** propose aussi la destination « Bibliothèque générique de l’espace » : la copie y perd ses
 métadonnées identifiantes (ce qui ne la rend pas anonyme) et **n’a pas de méthode** : copiez-la pour lui en
 choisir une. Le champ **Afficher** de la liste, à « Bibliothèque générique de l’espace », la montre.

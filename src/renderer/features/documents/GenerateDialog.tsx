@@ -174,7 +174,7 @@ export function GenerateDialog({
             ...(carryOver ? { carryOver } : {}),
             ...(restriction ? { restrictLists: restriction } : {}),
           }),
-        (g) => `${g.document.item.ref} : version ${g.version.version} générée${g.report.missing.length ? ` — ${MOTS.valeursAbsentes(g.report.missing.length)}` : ''}`,
+        (g) => `${g.document.item.ref} : version ${g.version.version} générée${g.report.missing.length ? ` — ${MOTS.valeursAbsentes(g.report.missing.length)}` : ''}${g.report.notices?.length ? ` — ${g.report.notices.join(' ')}` : ''}`,
         (e) => {
           // Refus du serveur (borne, option inconnue, référence d'un autre projet…) : reportés sous les champs, saisie conservée.
           const found = issuesByField(e.issues);
