@@ -82,7 +82,8 @@ export type GridElementLine = (typeof GRID_ELEMENT_LINES)[number];
  * - `elements:<niveau>` : famille E (lire, modifier, commenter, cocher, étiqueter, déplacer une carte…), compilée type par type
  *   d'après la ligne de chaque type ;
  * - `listes` : famille L (`items.list`, `links.list`, `proposals.list`) ; `liens` : famille K (créer, modifier, retirer un lien) ;
- * - `socle` : lecture de l'espace qui ne rend aucune donnée d'un sujet (projets, méthodes, modèles, convertisseurs) ;
+ * - `socle` : lecture de l'espace qui ne rend aucune donnée d'un sujet (projets, méthodes, modèles, convertisseurs), et les
+ *   deux écritures de ses propres heures (`GRID_OWN_TIME_WRITES`, D-274 réponse 15) : accordé à toute grille ;
  * - `hors-grille` : jamais accordée par un accès personnalisé.
  */
 export type GridPlaceKey = `${AccessGridLineKey}:${GridPlaceLevel}` | `elements:${GridPlaceLevel}` | 'listes' | 'liens' | 'socle' | 'hors-grille';
@@ -118,15 +119,32 @@ export function outsideGridByRule(rule: Pick<CapabilityPrecision, 'nature' | 'al
 }
 
 /**
- * Place de chaque capacité qui n'est pas hors grille par règle (G1a, relue une à une sur la tête `a851eeaa8`, 675
- * capacités, 396 classées ici). Rangée par place, pour qu'une méthode classée deux fois se voie ; figée par l'instantané
+ * Ses propres heures et son reste à faire (D-274, réponse 15 du propriétaire : « tout le monde doit pouvoir modifier ses
+ * propres heures ») : les **seules écritures du socle**, accordées à toute grille sur son projet, quel que soit le niveau de
+ * « Temps ». Nommées ici une seule fois ; `grid.ts` et les essais lisent cette constante. Le service garde ses contrôles
+ * (la personne liée au compte, l'élément lu, la charge de l'élément pour le reste à faire). Rien ne change pour le partage
+ * Lecture ni pour l'Observateur, qui restent en lecture seule (réponse 16) : l'écart est voulu.
+ */
+export const GRID_OWN_TIME_WRITES = ['timesheets.set', 'timesheets.setRemaining'] as const;
+
+/**
+ * Capacités de la ligne `ia` qui partent d'une transcription (préparer et lancer l'extraction des actions, publier les
+ * propositions extraites) : compilées seulement si `enregistrements` est aussi au moins sur Voir (relance 1 de G1a, R2 ;
+ * au plus prudent, D-267). Nommées ici une seule fois ; `grid.ts` et les essais lisent cette constante.
+ */
+export const GRID_AI_RECORDING_CAPABILITIES = ['recordingShares.publishProposals', 'recordings.extractActions', 'recordings.previewExtraction'] as const;
+
+/**
+ * Place de chaque capacité qui n'est pas hors grille par règle (G1a, relue une à une sur la tête `a851eeaa8` ; les
+ * totaux sont au journal de la fiche, plus dans le code). Rangée par place, pour qu'une méthode classée deux fois se voie ; figée par l'instantané
  * de `tests/unit/equipe-droits-g1a-compilation.test.ts`. Une méthode absente n'est accordée par aucune case (règle 1).
  *
  * **Procédure pour les autres chantiers (demande G1a-D1)** : une session qui ajoute une méthode lui donne ici sa place
  * (une ligne ; « hors-grille » si elle ne sait pas), par un passage nommé comme pour `catalog.ts`, ou la coordination le
  * fait au moment C ; EQUIPE-DROITS relit ces places avant G1b. Dans le doute, une capacité est hors grille (D-267).
  *
- * Choix relus (journal de la fiche) : le socle ne garde que des lectures sans donnée d'un sujet ; `resources.person`,
+ * Choix relus (journal de la fiche) : le socle ne garde, en lecture, que ce qui ne rend aucune donnée d'un sujet, et en
+ * écriture seulement `GRID_OWN_TIME_WRITES` (réponse 15 ; « Temps : Modifier » = les heures des autres) ; `resources.person`,
  * `people.list`, `search.run` (accordée à tout compte actif par `anyAccount`, pas par la grille), le portefeuille, les
  * réglages de la synchronisation et du compte Microsoft 365 du poste sont hors grille ; le visa d'un document se lit sur
  * Voir et s'écrit sur Valider de `documents` (décision de la coordination) ; une méthode de rejeu (`equivalentTo`) a la
@@ -153,7 +171,7 @@ export const GRID_CAPABILITY_PLACES: Readonly<Partial<Record<GridPlaceKey, reado
   'risques:view': ['risks.config', 'risks.register'],
   'budget:view': ['finance.budget', 'finance.config', 'finance.exportBudget', 'procurement.config', 'procurement.summary'],
   'temps:view': ['finance.capacities', 'finance.workload', 'planning.workdays', 'resources.project'],
-  'temps:edit': ['finance.setCapacity', 'resources.assign', 'timesheets.erasePerson', 'timesheets.set', 'timesheets.setFor', 'timesheets.setRemaining'],
+  'temps:edit': ['finance.setCapacity', 'resources.assign', 'timesheets.erasePerson', 'timesheets.setFor'],
   'temps:validate': ['timesheets.approve', 'timesheets.refuse', 'timesheets.setReviewSettings', 'timesheets.unapprove'],
   'reunions:view': [
     'meetings.checkProposal', 'meetings.config', 'meetings.examples', 'meetings.exportMinutes', 'meetings.get', 'meetings.list', 'meetings.minutesSource', 'meetings.preparation',
@@ -221,6 +239,7 @@ export const GRID_CAPABILITY_PLACES: Readonly<Partial<Record<GridPlaceKey, reado
   socle: [
     'boardmodel.list', 'documents.converterStatus', 'documents.getTemplate', 'documents.library', 'documents.listTemplates', 'documents.oneStatus', 'imports.accessStatus',
     'imports.odbStatus', 'methods.get', 'methods.list', 'packs.get', 'packs.list', 'packs.read', 'packs.resolveTemplates', 'projects.list',
+    ...GRID_OWN_TIME_WRITES,
   ],
   'hors-grille': [
     'access.projectReaderCount', 'connectors.m365Archive', 'connectors.m365Connect', 'connectors.m365Create', 'connectors.m365Disconnect', 'connectors.m365Test',
