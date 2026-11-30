@@ -534,6 +534,29 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
 
 **Fichiers** : ceux de l'étape 2a (attribués à BAO-24, CH-252, CH-275). Rien d'autre. *(Orchestrateur, moment A, D-274.)*
 
+**Corrections de la relecture du moment A (niveau 2, « prête avec corrections ») — elles priment sur le texte ci-dessus** *(Orchestrateur, moment A, D-274.)*
+1. **Plafond calculable** : les champs `remainingSource` et `planned` (même unité que `actual`, aucune donnée de personne) sont lus en plus
+   de `itemId`, `actual`, `remaining` (jamais `byPerson`). Deux champs facultatifs s'ajoutent à `EarnedValueTaskInput` : `planned` et
+   `remainingSource`. Le plafond n'a lieu que si la tâche n'est pas terminée, `remainingSource === 'computed'`, `planned > 0` et
+   `spent > planned` ; l'avancement est alors `planned ÷ spent`. Dans tous les autres cas (champ absent, `reestimated`, `none`, `done`,
+   `cancelled`, `spent ≤ planned`), l'avancement reste celui d'aujourd'hui. À égalité (4 j passés sur 4 prévus, non terminée), le ratio
+   vaut 100 % : règle lue littéralement, signalée à la coordination au journal.
+2. **Phrase de la règle** : l'explication de la VA (`src/core/finance/earned-value.ts` l. 464) et le commentaire d'en-tête (l. 8-25) disent
+   le plafond (« si la tâche n'est pas terminée et que son reste est seulement calculé, au plus prévu ÷ passé ») ; essai. L'essai de
+   `note.progress` (`tests/integration/bao24-valeur-acquise.test.ts` l. 201) reste vert.
+3. **Essais du plafond** : le cas chiffré ne change pas (aucune tâche au plafond). Unité : `spent < planned` inchangé (25 %), égalité,
+   `planned` absent (pas de plafond). **Intégration, de bout en bout par l'API** : « Recette » 4 j prévus, 5 j saisis, non terminée → VA
+   1 600 € pour cette tâche, SPI 0,80, CPI 0,64 ; après `timesheets.setRemaining` à 0 → 100 % ; terminée → 100 %. Mutations : plafond
+   retiré ; plafond appliqué à `'reestimated'` ; plafond appliqué à une tâche terminée ; `<` à la place de `<=` à l'égalité ;
+   `remainingSource` ou `planned` non transmis au noyau (intégration).
+4. **R1, les quatre droits** : le contrôle s'ajoute à `wholeProjectReadable` (`src/core/finance/earned-value.ts` l. 532), avant
+   `resourcesReadable`. Essais : un compte de capacités une à une auquel on retire tour à tour `finance.config`, `finance.budget`,
+   `projects.get` → `partial_read`, aucun chiffre, appels limités à `['finance.earnedValue', 'access.myPermissions']`, compteur
+   `access.denied` inchangé, réponse identique quels que soient les taux. Mutations : chacune des trois décisions retirée du contrôle ;
+   `finance.config` lue avant ce contrôle. Phrase de l'état `unavailable` (l. 543) inchangée.
+5. **Fichiers** : `src/core/finance/earned-value.ts`, `src/backend/modules/finance/earned-value.ts`, `tests/unit/bao24-valeur-acquise.test.ts`,
+   `tests/integration/bao24-valeur-acquise.test.ts`, la fiche. Le contrat `timesheets.ts` n'est pas modifié (lecture seule).
+
 ## Étape 2b, lancement (moment A, ORCH)
 
 - **Niveau 3, Fable 5.2**. Après l'intégration de 4c-2 **et** de 2a ; **jamais en même temps que 4c-3**. *(Orchestrateur, moment A, D-274.)*
