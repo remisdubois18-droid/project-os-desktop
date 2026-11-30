@@ -2368,3 +2368,9 @@ pas été vu ici ; l'e2e l'admet s'il est dit (autre poste, moins de mémoire).
 - Non lancés : `npm test` en entier, `npm run verify` ; aucune exécution GitHub, aucune recette Windows ; `.github/` non touché.
 
 **Demandes** : aucune (aucun défaut d'export trouvé : ni plantage, ni gel). **Questions au propriétaire** : aucune.
+
+### 2026-11-30 — TB-6 : relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture (niveau 1) : « conforme avec réserves », aucun bloquant ; aucun fichier de `src/` ; PDF, PNG, SVG relus ; réduction par le
+  mécanisme des schémas ; pire cas de 34 Mio : refus dit à l'impression au-delà de 20 Mio, fenêtre qui répond. e2e et mutations M1, M2
+  rejoués par la vérification complète suivante de l'orchestrateur. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
