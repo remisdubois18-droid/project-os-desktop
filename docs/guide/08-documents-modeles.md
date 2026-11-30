@@ -204,12 +204,14 @@ choisit dans **Éléments listés**, « Étapes du projet » (proposée seulemen
 sans étape, une liste reliée aux étapes est signalée comme type absent). Générer un document qui reprend les étapes exige
 de **lire les étapes et jalons** du projet ; les nombres, de **lire chaque élément** du projet : sinon la génération est
 refusée, comme pour tout élément illisible. Les **totaux du budget** (« Budget : prévu …, commandé …, payé … », dans la
-devise du budget) ne sont repris que si le compte qui génère **lit tout le budget du projet** (« Lire le budget » et chaque
-ligne) : sinon le paragraphe reste vide, sans refus ni trace. Le bilan garde les chiffres du jour de sa génération, et qui
-lit le bilan les lit (comme tout document généré). Dans les écarts, un compte qui ne lit pas ces données n’en voit aucune
-valeur actuelle. Limite : la fenêtre de génération ne dit pas encore au compte qui génère que les totaux n’ont pas été
-repris. Le **Procès-verbal de recette** (version 2) ajoute la liste **reserves_campagne** (réserves de la campagne). Les
-copies déjà ajoutées gardent leur version.
+devise du budget) ne sont repris que si le compte qui génère **lit tout le budget du projet** (« Lire le budget » et la
+lecture de toutes les lignes du budget, donnée pour le type entier) : sinon le paragraphe reste vide, sans refus ni trace,
+et la fenêtre de génération le dit au seul compte qui génère, dans son message de fin : « Totaux du budget non repris :
+votre compte ne lit pas tout le budget du projet. » Cette phrase n’est écrite ni dans le document ni dans son compte rendu.
+Limite : un compte qui lit les lignes du budget une par une (droit donné élément par élément), même toutes, n’a pas les
+totaux et reçoit cette phrase : la décision vient des droits seuls, jamais des lignes présentes. Le bilan garde les
+chiffres du jour de sa génération, et qui lit le bilan les lit (comme tout document généré). Dans les écarts, un compte qui
+ne lit pas ces données n’en voit aucune valeur actuelle. Les copies déjà ajoutées gardent leur version.
 
 **Copier…** propose aussi la destination « Bibliothèque générique de l’espace » : la copie y perd ses
 métadonnées identifiantes (ce qui ne la rend pas anonyme) et **n’a pas de méthode** : copiez-la pour lui en
