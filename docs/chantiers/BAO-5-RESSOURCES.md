@@ -487,6 +487,26 @@ non inscrit ; résolution remplacée par l'identité ; personne retirée gardée
 
 **Fichiers** : ceux de la consigne S1-D1, et le guide 06 (une phrase). *(Orchestrateur, moment A, D-274.)*
 
+**Corrections de la relecture du moment A (niveau 2, Sonnet 5.5, « prête avec corrections ») — elles priment sur le texte ci-dessus ; les décisions de la coordination qui suivent priment sur elles** *(Orchestrateur, moment A, D-274.)*
+
+1. **Attendu 1 : docstrings devenues fausses, à citer.** Après retrait de `own`, deux commentaires de service.ts mentent :
+   - le commentaire de `partsOf` (l. 141-145) : « comptée « personne retirée de la liste », comme les temps » ;
+   - le commentaire de `reconcile` (l. 311-314) : « comptée « personne retirée de la liste », comme les temps (D4 point 3) ».
+   Ajouter à l'attendu 1 : « Réécrire ces deux commentaires : la part reste sous l'identifiant absorbé en base et se lit sous la personne gardée (empreinte gardée par `syncKnown`) ; `modifiable` ne sert plus qu'à `reconcile`. »
+2. **Attendu 2 : essai sous-spécifié.**
+   - Remplacer « Les essais de la partie 2 qui supposaient la lecture « personne retirée » sont recalés (ancienne et nouvelle attente). »
+   - Par : « L'essai de la partie 2 (`bao5-lecteur-taux.test.ts` l. 118-157, titre et `readBeta`) est recalé : Beta lu sous Paul, parts réunies [Paul 70], charge calculée par la session (Paul seul, 10 j si le total y est), avant et après l'écriture ; lignes de Claire inchangées en base dans Beta, Gamma, Delta. L'essai B1 est un second `it` : Claire affectée dans Beta **actif**, fusion, clôture sans écriture de BAO-5 entre les deux, lecture, puis taux d'Hugo, relecture. Ajouter une assertion directe : la ligne de Claire de `resources_known_people` existe encore après l'écriture. Mutations, une à la fois : (M1) remettre la ligne `own` (l'essai B1 doit tomber) ; (M2) retirer la garde de `reconcile` (lignes réécrites, essai tombé) ; (M3) `syncKnown` qui ne compte que les projets modifiables dans `used` (essai tombé : part lue « retirée »). Ne pas restaurer par `git checkout` hors de la branche : `cmp` au fichier d'origine. »
+   - Sans M3 et sans l'assertion sur l'empreinte, rien ne prouve la stabilité demandée.
+3. **Attendu 3 : limite à préciser.**
+   - Remplacer : « les parts d'une personne absorbée se lisent sous la personne gardée, alors que ses temps y restent sans nom (règle D4) ; à la réouverture, la prochaine écriture de BAO-5 réécrit les parts, pas les temps. »
+   - Par : « dans un projet clos, archivé ou à la corbeille, les parts d'une personne absorbée se lisent sous la personne gardée (elles restent enregistrées sous l'ancien identifiant), alors que ses temps y restent comptés sans nom et sans taux (règle D4) ; à la réouverture, la prochaine écriture de BAO-5 (taux ou affectation, sur n'importe quel projet) réécrit les parts sous la personne gardée, pas les temps. »
+   - Placement : une phrase dans le guide 06 après l. 494 (« Fusion et retrait… ») et une ligne « Limites » au journal.
+   - Au journal, une entrée de relance : l'entrée « partie 2 » (l. 1061-1103) reste, mais son point 3 « lecture ajoutée » et son « point ouvert » sont à marquer « levés par la relance 1, option (b) ». Le point ouvert « réouverture » est ainsi traité, il n'a plus à rester ouvert.
+   - Le texte de la fiche l. 436 (« oublie la personne absorbée dès la première écriture suivante ») n'est plus vrai pour un projet clos : ajouter « sauf tant qu'un projet non modifiable garde une affectation sous son identifiant ».
+
+**Décision de la coordination** *(Orchestrateur, moment A, D-274.)* : l'échec « R-a » de `bao4-temps` (échéance écrite en dur, rouge depuis le 2026-11-30) est déjà corrigé à
+l'intégration (`0f75fdb3d`) ; après la fusion de `claude/orch-sauvegarde`, il doit être vert.
+
 ## Demandes au coordinateur
 
 - **D1 — `src/backend/modules/backup/anonymize.ts`** (titulaire SAV-ANON-COURRIELS, CH-130 ; pré-remplie au moment A) : classer
