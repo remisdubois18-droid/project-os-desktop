@@ -625,6 +625,39 @@ dans un `it` à part, nommé, que l'intégration recalera. **Mutations** : nivea
 - Passage CH-274 inscrit par la coordination (`src/core/access/{domains,grid,index}.ts`) ; la procédure G1a-D1 sera inscrite au registre et
   à `docs/CONTRACTS.md` à l'intégration de G1a.
 
+## Tranche G1a, relance 1 (relecture du moment C et réponse 15, moment A, ORCH)
+
+> **Décision du propriétaire (D-274, réponse 15, mot pour mot)** : à « Marc met « Temps : Modifier » pour Paul sur le projet Alpha.
+> Qu'est-ce que Paul peut faire ? » : « ses heures mais le terme modifier est pas bon car tous le monde doit pouvoir modifier ses propres
+> heures ». *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 3 : Fable 5.2** (droits). Branche `claude/equipe-droits-g1a` (la même), partie de sa tête `82c781666` ; fusionner d'abord
+  `claude/orch-sauvegarde` (tête `0f75fdb3d` ou plus récente, qui contient G1a et 1c intégrées, l'appel de `derivedReads` de l'essai
+  témoin déjà aligné) et le dire au journal. **UC** : UC-08, UC-36. *(Orchestrateur, moment A, D-274.)*
+- Relecture du moment C (niveau 3, Fable 5.2) : « conforme avec réserves » ; R1 et R2 à corriger avant G1b. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **Réponse 15 (G1a-Q1 close)** : `timesheets.set` et `timesheets.setRemaining` (ses propres heures et son reste à faire) vont au
+   **socle** : accordés à toute grille dès qu'elle existe, quel que soit le niveau de « Temps ». « Temps : Voir » = voir les heures de
+   l'équipe ; « Modifier » = saisir celles des autres (`timesheets.setFor`), capacités, affectations ; « Valider » = visa (jamais sur ses
+   propres heures, réponse 2, contrôle du service inchangé). L'invariant « tout sur Voir ⊆ Lecture » garde ces deux capacités à part,
+   nommées dans l'essai (le partage Lecture recevra la même règle avec G1b, lecture de la coordination). Conception § 3.3 (table B) et
+   § 5.2 point 5 recalés dans le même sens.
+2. **R1** : l'essai des comptes ne fige plus les totaux (`catalogue`, `parRegle`, `administration`, `toujours`) ni la liste des
+   méthodes à `equivalentTo` : il garde l'égalité `parRegle + classées === catalogue`, « 0 orpheline, 0 double, 0 périmée » et la règle de
+   `equivalentTo` ; les totaux vont au journal. Une méthode d'administration ou toujours permise ajoutée ailleurs ne fait plus échouer
+   l'essai ; une lecture ou une écriture nouvelle à cible projet, élément ou entité le fait, avec un message qui nomme la méthode et la
+   procédure G1a-D1.
+3. **R2 (au plus prudent)** : dans `compileGrid`, les capacités de la ligne `ia` ne sont compilées que si les dix lignes d'éléments sont au
+   moins sur Voir ; `recordings.previewExtraction` et l'extraction des actions seulement si `enregistrements` est au moins sur Voir. Essai
+   par `decide` : grille `{ ia: 'view' }` seule → `providers.preview` et `recordings.previewExtraction` refusées sur une réunion d'Alpha.
+   Mutation : garde retirée (rouge).
+4. **Mineurs** : un essai lie `GRID_ELEMENT_LINES` à `gridLineOfTraits` ; G1a-D2 complété (R2, `import:edit` seule qui écrit sans lire,
+   à rejouer en G1b) ; le resserrement « au moins à ce niveau » est gardé (relecture : sûr), dit dans la conception.
+5. Rejouer `access`, `equipe-droits-g0-*`, `equipe-droits-g1a-*`, `equipe-droits-1c-*`, `partage-projet*`.
+
+**Fichiers** : ceux de G1a (passages CH-273 et CH-274) et la conception. Rien de branché. *(Orchestrateur, moment A, D-274.)*
+
 ## Étapes suivantes (non lancées)
 
 | Étape | Contenu | Préalables |
