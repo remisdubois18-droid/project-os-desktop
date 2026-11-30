@@ -572,6 +572,23 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
 - Essais : section absente sans le droit ; chaque état ; « 0,81 » ; e2e sur le produit construit ; essai d'affichage sombre et clair
   rejoué. Mutation : section rendue sans `permissionFor`. *(Orchestrateur, moment A, D-274.)*
 
+### Étape 2b — recalage avant le lancement (moment A, ORCH, 2026-11-30)
+
+- **Préalables remplis** : 4c-2 et 4c-3 intégrées ; 2a et sa relance 1 intégrées (`finance.earnedValue`, états `shown`, `partial_read`,
+  `no_right`, `not_configured`, `unavailable` ; réponse 18 appliquée). Branche `claude/bao-24-valeur-acquise-2b`, partie de la tête de
+  `claude/orch-sauvegarde` donnée au lancement. **Niveau 3 : Fable 5.2.** *(Orchestrateur, moment A, D-274.)*
+- **Numéros recalés** : la ligne `<BudgetOutlookResources summary={s} />` est à `src/renderer/features/finance/BudgetTab.tsx` l. 186 ; la
+  session relève les autres au début. *(Orchestrateur, moment A, D-274.)*
+- **À montrer et à dire** (demandes 2a-D4 et 2a-R1-D5) : les notes `note.*` des explications sous la règle de calcul ; au guide 06,
+  l'avancement (temps passé ÷ (passé + reste) ; plafond de la réponse 18 avec l'exemple du propriétaire : 4 j prévus, 5 j passés, pas
+  finie → 80 % ; un reste réestimé à la main est respecté), l'avancement d'aujourd'hui pour une date d'état passée, le jour UTC de la date
+  d'état par défaut, la projection nommée « projection par la valeur acquise » à côté du coût final estimé de BAO-8, le réalisé non compté
+  des éléments écartés, les taux d'aujourd'hui. *(Orchestrateur, moment A, D-274.)*
+- **`no_right` et `partial_read`** : la phrase de l'état, aucun chiffre ; un compte sans « Budget et charge » du projet reçoit `no_right`
+  (2a-R1-D2). Aucune phrase ne laisse deviner un taux ni un montant. *(Orchestrateur, moment A, D-274.)*
+- **Point en attente du propriétaire** (2a-R1-D3, à poser par la coordination avec une copie d'écran de 2b) : tâche non terminée dont le
+  temps passé égale exactement le prévu (reste calculé à 0) : comptée 100 % aujourd'hui. Rien à construire en 2b. *(Orchestrateur, moment A, D-274.)*
+
 ## Demandes au coordinateur
 
 **Étape 2a (2026-11-30)**

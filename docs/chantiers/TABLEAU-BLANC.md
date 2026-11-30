@@ -1199,6 +1199,20 @@ les listes de points (mesure de la mémoire). Chacune tuée. Rejouer `tableau-bl
 - Exports : `ExportActions` sans `.vsdx` (TB-D15). TB-D18 accordée pour deux noms sur trois (l'attribution du tableau blanc reste la
   sienne). Mutations de plus : « note ouverte sans renvoi », « remplissage recopié ».
 
+## TB-6, lancement (moment A, ORCH)
+
+- **Niveau 1 : Opus 5.5, effort moyen.** Raison : aucun code de rendu nouveau ; e2e sur le produit assemblé. Branche
+  `claude/tableau-blanc-6`, partie de la tête de `claude/orch-sauvegarde` donnée au lancement (TB-5 intégrée). *(Orchestrateur, moment A, D-274.)*
+- **Attendu** : le texte de « **TB-6 — exports sur le produit assemblé (niveau 1)** », tel quel. **TB-D11 tranchée** (au plus prudent,
+  réemploi) : un tableau blanc dont le côté dépasse `DIAGRAM_PNG_LIMITS.maxSide` est réduit par le mécanisme existant des schémas, jamais
+  par un mécanisme nouveau ; la phrase de réduction est celle des schémas ; le SVG très grand (34 Mio) est servi par le chemin existant, et
+  sa limite est dite au guide. *(Orchestrateur, moment A, D-274.)*
+- **Fichiers** : `tests/e2e/tableau-blanc-6-exports.spec.ts`, `tests/fixtures/tableau-blanc/**`, guide (« Le tableau blanc », limites de
+  l'export), cette fiche. Aucun fichier de `src/` ; si un défaut d'export apparaît, demande au coordinateur avec l'essai rouge, pas de
+  correction hors liste. *(Orchestrateur, moment A, D-274.)*
+- **Essais** : l'e2e sur le produit construit (`node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/tableau-blanc-6-exports.spec.ts`), rejoué deux fois de suite ; rejouer `tableau-blanc-5-parcours`, `schemas-t4-exports`. *(Orchestrateur, moment A, D-274.)*
+
 ## Journal
 
 ### 2026-11-26 — session TB-1 et TB-2 (D-272) : mise en route
