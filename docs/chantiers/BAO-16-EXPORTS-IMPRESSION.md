@@ -2624,3 +2624,10 @@ qui est déjà déposé. *(Orchestrateur, moment A, D-274.)*
 - m1 : le guide 11 dit aussi que la valeur tapée dans un champ texte d'un panneau suit la même règle. m2 : `docs/guide/11-extensions.md`
   acté (demandé par la section du lot). m3 (lettres hors du plan de base dans `safeName`) : sans changement, l'identifiant ASCII reste
   affiché. Intégré dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+### 2026-11-30 — lots A, B et E, relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture « conforme avec réserves », aucune fuite ; `DIRECTION_CHARS` unique ; `t5-modeles-deux-postes` l. 111 et `t12-regles-forge`
+  l. 91 verts sans changement. m2 (clés de champ jugées aussi sur la direction) : acté, plus prudent. À reprendre : m1 (essai
+  d'intégration « nom de règle U+202E reçu, refusé au rejeu ») et m4 (commentaire de `judgeMotive`) ; BAO-16-D14 (aide `rejectsText`) à
+  une prochaine tranche courte. Intégrés dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*

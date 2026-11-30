@@ -1360,3 +1360,10 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     (`decide`), pas sur les contrôles du service (LIRE, HIST, LST, « voir tout ») ni sur la réception par les postes (G1b) ; le témoin
     ne fige que des décisions (pas les résultats filtrés, qui changeront avec 1b) et ne compare pas une méthode ajoutée après G1a.
   - **Demandes** : G1a-D1 (procédure des places), G1a-D2 (points pour G1b). **Question** : G1a-Q1 (ses propres heures).
+
+- 2026-11-30 — **5b, 1c et G1a : relectures et intégration** (moment C, niveau 3, Fable 5.2) : 5b « conforme avec réserves » (C-5b-1 :
+  commentaire du contrat de `people.merge` fait ; C-5b-3 : liste « Appliqué sans question » et D-274 complétées ; à reprendre :
+  `accountNamed` partagé, phrase fixe de BAO-4) ; 1c « conforme avec réserves » (R1 : appel de `derivedReads` de l'essai témoin aligné à
+  l'intégration ; 1c-D1 acté ; 1c-D2 : comportement inchangé ; à reprendre : `presets.ts` qui réemploie `MANAGER_READ_PERMISSIONS`) ;
+  G1a « conforme avec réserves » (R1, R2, Q1 : relance 1 ; réponses 15 et 16 du propriétaire). Balayages t4, t5, d3 : `domains.ts` et
+  `grid.ts` ajoutés aux fichiers de simple mention. Intégrées dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*

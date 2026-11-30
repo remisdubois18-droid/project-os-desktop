@@ -14,8 +14,14 @@
  * des tracés.
  */
 import { PosError } from '../../../core/contracts/errors';
-import { checkWhiteboard, displayLabel, type DiagramColor, type WhiteboardEdge, type WhiteboardModel, type WhiteboardNode, type WhiteboardShape, type WhiteboardStroke, type WhiteboardStrokeWidth } from '../../../core/diagrams';
+import { checkWhiteboard, displayLabel, whiteboardNodeColor, type DiagramColor, type WhiteboardEdge, type WhiteboardModel, type WhiteboardNode, type WhiteboardShape, type WhiteboardStroke, type WhiteboardStrokeWidth } from '../../../core/diagrams';
 import { cleanLabel, freeId } from './model-ops';
+
+/** Libellé de la couleur par défaut d'un élément : celle que rend la règle du noyau (`whiteboardNodeColor`), jamais recopiée (CH-12 ;
+ * relecture du moment C de TB-5). */
+export function defaultColorLabel(shape: WhiteboardShape, colorLabels: Readonly<Record<DiagramColor, string>>): string {
+  return colorLabels[whiteboardNodeColor({ shape })];
+}
 
 export type WhiteboardOpResult = { ok: true; model: WhiteboardModel; selected: string | null; message: string } | { ok: false; message: string };
 
