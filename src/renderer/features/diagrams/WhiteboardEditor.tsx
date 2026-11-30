@@ -33,7 +33,7 @@ import { DIAGRAM_KIND_LABELS } from './kinds';
 import { cleanLabel, MOVE_BIG_STEP, MOVE_STEP } from './model-ops';
 import { olderOpenSentence, RESTART_LABEL } from './open-latest-valid';
 import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
-import { addElement, addStroke, cleanNoteText, eraseStroke, linkElements, moveElement, newWhiteboardId, placeElement, pushUndo, removeElement, renameElement, resizeElement, setArrowLabel, setElementColor, setNoteItem, unlinkElements, type WhiteboardOpResult } from './whiteboard-ops';
+import { addElement, addStroke, cleanNoteText, defaultColorLabel, eraseStroke, linkElements, moveElement, newWhiteboardId, placeElement, pushUndo, removeElement, renameElement, resizeElement, setArrowLabel, setElementColor, setNoteItem, unlinkElements, type WhiteboardOpResult } from './whiteboard-ops';
 import './whiteboard.css';
 
 const WhiteboardCanvas = lazy(() => import('../../components/diagram/whiteboard-canvas'));
@@ -560,7 +560,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
               </FormField>
               <FormField label="Couleur" htmlFor="whiteboard-element-color">
                 <select id="whiteboard-element-color" value={selected.color ?? ''} disabled={readOnly} onChange={(e) => apply(setElementColor(model, selected.id, e.target.value === '' ? null : (e.target.value as DiagramColor)))}>
-                  <option value="">Par défaut ({colorLabels[selected.shape === 'note' ? 'yellow' : 'neutral'].toLowerCase()})</option>
+                  <option value="">Par défaut ({defaultColorLabel(selected.shape, colorLabels).toLowerCase()})</option>
                   {DIAGRAM_COLORS.map((c) => (
                     <option key={c} value={c}>
                       {colorLabels[c]}

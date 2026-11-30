@@ -13,10 +13,17 @@ vi.mock('../../src/core/diagrams/whiteboard-svg', async (orig) => ({ ...(await o
 const { default: WhiteboardCanvas } = await import('../../src/renderer/components/diagram/whiteboard-canvas');
 const { toWhiteboardFlowNodes } = await import('../../src/renderer/components/diagram/whiteboard-flow');
 const { sampleWhiteboard } = await import('../fixtures/tableau-blanc/models');
+const { defaultColorLabel } = await import('../../src/renderer/features/diagrams/whiteboard-ops');
 
 describe('TB-5 — l’écran suit la règle du noyau', () => {
   it('couleur de chaque élément : celle que rend `whiteboardNodeColor`', () => {
     for (const n of toWhiteboardFlowNodes(sampleWhiteboard(), null, () => 'T', false)) expect(n.data.color, n.id).toBe('purple');
+  });
+
+  it('libellé « Par défaut » du choix de couleur : la couleur que rend `whiteboardNodeColor` (relecture du moment C de TB-5)', () => {
+    const labels = { neutral: 'Neutre', yellow: 'Jaune', purple: 'Violet' } as unknown as Parameters<typeof defaultColorLabel>[1];
+    expect(defaultColorLabel('note', labels)).toBe('Violet');
+    expect(defaultColorLabel('rect', labels)).toBe('Violet');
   });
 
   it('remplissage d’une note : `NOTE_PADDING`', () => {
