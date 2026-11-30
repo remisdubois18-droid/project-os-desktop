@@ -227,6 +227,34 @@
   service des documents, plus quelques nombres (éléments en retard, terminés) ; `ListBinding` désignerait un `typeKey`
   d'étape ; après SCHEMAS T0 et un seul responsable désigné entre BAO-13, BAO-14 et BAO-16.
 
+- **D4 (étape 2, réponse 6 du propriétaire, phrase non faite)** : la phrase « Totaux du budget non repris : votre compte ne lit pas
+  tout le budget du projet. » doit être dite **au seul compte qui génère**. Le compte rendu de génération (`report`) est **rangé** avec
+  la version et rendu à tout lecteur du document : y écrire la phrase dirait les droits du compte qui a généré à d'autres comptes.
+  Il faut donc l'ajouter à la **seule réponse** de `documents.generate` (après la transaction, jamais dans `plans[].report`) :
+  `generate` (`service.ts` l. 3007 ; réponse rendue l. 3166 de la tête de départ) est **hors** des passages accordés (seuls `dataContext`,
+  `assertReadsEveryUsedItem`, `divergenceReport`). Forme proposée : `dataContext` sait déjà que le budget n'est pas repris
+  (`ctx.budget()` rend `null`) ; `generate` ajouterait la phrase à `notices` de la réponse (l. 3166, jamais au `report` rangé l. 3163) quand une correspondance `budget.totals`
+  existe et que `ctx.budget()` est `null`, sans la ranger. Demande : un passage borné dans `generate` (deux lignes), ou la reprise
+  par SD. En attendant : rien n'est dit (limite écrite au guide), aucun total ni motif n'est rangé.
+- **D5 (BAO-14, effets voulus de la version 2 du procès-verbal)** : `tests/fixtures/bao14/methode.ts` (`PV_BINDINGS`, commentaire
+  « v1 ») et `tests/integration/bao14-proces-verbal.test.ts` (fichiers de BAO-14) figent la version 1. Avec la v2, `addFromLibrary`
+  donne l'emplacement `reserves_campagne` : sans correspondance, la publication est refusée (10 essais rouges sur 10). Vérifié à blanc
+  (fixture modifiée dans le conteneur, puis remise à l'identique, rien poussé) : avec la seule entrée
+  `{ slot: 'reserves_campagne', kind: 'list', typeKey: 'reserve', label: 'Réserves', filter: 'all', columns: ref→ref, titre→title,
+  statut→state }`, il reste 4 essais rouges, tous sur l'effet voulu (la réserve de la campagne est maintenant écrite) : `report.lists`
+  porte une seconde liste `reserves_campagne` (1 ligne) ; `restricted` et la clé rangée donnent 1 réserve au lieu de 0 (l. 71, 102,
+  139 et l'essai « lecture du document… sous un compte qui ne lit pas les exécutions »). À aligner par BAO-14 ou la coordination.
+- **D6 (P-6 / P-9, annonces)** : à recopier dans la fiche SD (`service.ts`, zone SD : `dataContext`, `assertReadsEveryUsedItem`,
+  `divergenceReport` modifiés, plus trois lignes d'import) et dans le journal de BAO-14 (`generique.pv_recette` **v2** publiée, liste
+  `reserves_campagne`, colonnes `ref`, `titre`, `statut` ; autres emplacements inchangés). Fichiers non attribués : non touchés ici.
+- **D7 (information)** : `tests/unit/ui-sombre-clair-identique.test.ts` n'est pas touché par cette tranche et n'a pas été lancé
+  (clone superficiel, base `990da057` non lue, `git fetch --deepen` non fait).
+- **D8 (relance 1, CH-12)** : le libellé de repli du jalon, « Fin de l’étape « … » », n'est exporté nulle part : il est écrit en
+  ligne dans `src/backend/modules/core/phases.ts` (l. 349 et 504), `src/backend/modules/portfolio/service.ts` (l. 482),
+  `src/core/portfolio/roadmap.ts` (l. 58), `src/renderer/features/projects/PhasesTab.tsx` (l. 258) et `dataContext` (`service.ts`).
+  Demande : une aide exportée unique (par exemple dans `src/core/domain/`), écrite par le responsable des étapes ; `dataContext`
+  l'emploiera. En attendant, la copie de `dataContext` reste (même texte, vérifié par l'essai des jalons écrits à la main).
+
 ## Demandes reçues
 
 Recopiées par la coordination (P-9) le 2026-11-20. *(Orchestrateur, moment A, D-265, après relecture.)*
@@ -360,6 +388,186 @@ vérifie sur le produit assemblé. Étape 2 non permise, non codée. Non traité
 - **Limites** : l'écran de liaison automatique est parcouru, mais les emplacements restants et la publication passent par l'API ; l'ouverture du DOCX dans un
   traitement de texte n'est pas vérifiée ; rien n'est vérifié sur le produit assemblé.
 - 2026-11-20 — **Demande reçue** recopiée par la coordination (P-9, relances D-264/D-265) : section « Demandes reçues ». *(Orchestrateur, moment A, D-265, après relecture.)*
+
+2026-11-27 — **BAO-13, étape 2 livrée sur la branche `claude/bao-13-bilan-etapes`** (partie de `claude/orch-sauvegarde`
+`1260254c5`). Ceci n'est pas une clôture : l'orchestrateur intègre et vérifie sur le produit assemblé. Jeton du contrat des documents
+tenu pendant la tranche (CH-260).
+
+- **Machine** : `node_modules` (320 paquets), Electron (`node_modules/electron/dist`), `build/one` (linux-x64, win32-x64), `build/access`
+  (jackcess) et Bubblewrap (`/usr/bin/bwrap`) présents, préparés par le script de l'environnement ; aucune installation faite. Clone
+  superficiel (`git rev-parse --is-shallow-repository` : `true`) : voir D7.
+- **Numéros de ligne recalés sur `1260254`** (ceux qui ont bougé) : `service.ts` `generate` l. 2993 → **3007** ;
+  `assertReadsEveryUsedItem` l. 2363-2485 → **2403-2525** ; son `continue` l. 2405 → **2445** ; cas « tout » l. 2417-2420 →
+  **2457-2460** ; refus l. 2478-2484 → **2519-2525** ; `divergenceReport` l. 4775 → **4799** ; `dataContext` : **2341**.
+  `documents.ts` : `bindingSchema` l. 593-603 → **599-609** ; rejeu l. 644 et 671 → **650 et 677** ; commentaire de `ListBinding.typeKey`
+  l. 59-60 → **60-61** (celui de `SourcePath`, l. 30-37, n'a pas bougé). `sources.ts` : `parseSource` l. 72-88 → **77-90** ; `parseColumn`
+  l. 90-97 → **92-97** (`sourceCatalog` l. 58-68 inchangé). `access/service.ts` `filterDivergences` l. 2735-2775 → **2733-2789**.
+  `TemplateView.tsx` l. 123-146 → **120-150**. Inchangés : `entities.ts` l. 453-470 et 511-533, `phases.ts` l. 349, `session.ts` l. 500-501,
+  `catalog.ts` l. 251, `cockpit.ts` l. 101 et 128, `method.ts` l. 28, `library.ts` l. 8-9, guide 08 l. 171-199, fiche l. 97-106, l. 241-244.
+- **UC** : UC-22 (bilan qui reprend étapes, jalons, nombres et totaux du budget), UC-24 (sources reliables, liaison par le nom), UC-25
+  (valeur absente signalée, jamais inventée). Aucun UC clos.
+- **Fait, point par point (section « Ce qui est demandé »)** :
+  1. **Sources** (`sources.ts`, pur) : catalogue (à la fin : `phases.current`, `phases.milestone` si la méthode a des étapes ;
+     `stats.overdue|done|open` ; `budget.totals` ; liste `@etapes` « Étapes du projet » si la méthode a des étapes, colonnes `label`,
+     `status`, `milestone`, `plannedEnd`, `exitedAt`) ; analyse (`parseDerivedSource`, `parsePhaseColumn` ; **`parseSource` inchangé**
+     : aucun appelant d'avant — `writeTarget`, `filterDivergences`, rapport des écarts — ne voit une donnée dérivée comme une donnée du
+     projet) ; contrôle (`checkScalarSource` : `phases.*` sur une méthode sans étape = erreur ; `checkList` → `checkPhasesList` :
+     méthode sans étape = « type absent », colonne inconnue = erreur) ; résolution (`resolveScalar` → `resolveDerived`, `resolvePhaseColumn`,
+     `phaseRows`) ; `DataContext` reçoit `phases`, `counts`, `budget` (fonctions, lues à la demande) ; `buildRenderModel` →
+     `buildPhasesList` (une ligne par étape, clé = clé de l'étape, `itemId` nul ; méthode sans étape : liste vide et « Type « @etapes »
+     absent », jamais remplie).
+  2. **Service** (`service.ts`, zone SD, annoncé D6) : `dataContext` lit les étapes (`this.s.phases.overview`, après `phases.overview` à
+     blanc), les nombres (`computeCockpit`, seulement si le compte lit chaque élément vivant) et les totaux (`projectBudget`, seulement
+     si `finance.budget` à blanc **et** chaque ligne du budget lue) ; `assertReadsEveryUsedItem` exige `phases.overview` pour `@etapes`
+     et `phases.*` (la liste `@etapes` n'est plus sautée par le `continue`), et tous les éléments vivants pour `stats.*` ; refus existant
+     inchangé ; `budget.totals` jamais refusé. `divergenceReport` : pour un compte qui ne lit pas les étapes, les nombres ou le budget,
+     aucune valeur actuelle (valeur de génération utilisée pour comparer, référence vide, provenance « Valeur actuelle indisponible… »),
+     aucune ligne ajoutée ni retirée. Aucun changement d'`access/service.ts` nécessaire (`filterDivergences` garde des écarts déjà vidés).
+  3. **Modèles** (`library-deliverables.ts`) : `generique.bilan_projet` **v2** (liste `etapes` : `etape`, `statut`, `jalon`, `fin_prevue`,
+     `validee_le` ; `etape_actuelle`, `jalon_a_franchir`, `en_retard`, `termines`, `ouverts`, `totaux_du_budget` ; reliés seuls sur
+     `hybride_1_0_0`, aucun ambigu) ; `generique.pv_recette` **v2** (liste `reserves_campagne`, colonnes `ref`, `titre`, `statut` ;
+     autres emplacements inchangés). `library.ts` non touché. Guide 08, section « Bibliothèque générique » : un paragraphe ajouté.
+  4. **Totaux du budget (réponse 6)** : phrase « Budget : prévu X €, commandé Y €, payé Z € » (mesures que la méthode suit, devise du
+     budget, `formatAmount` du noyau) pour un compte qui lit tout le budget ; sinon **paragraphe vide** (le modèle n'a pas d'intitulé de
+     section pour le budget : « aucune section du budget »), aucune valeur absente signalée, aucun motif rangé, aucun refus, aucune
+     trace. **La phrase au seul compte qui génère n'est pas faite** (hors passages : D4).
+- **Contrat** (`documents.ts`) : seulement les commentaires de `SourcePath` (l. 30-37) et de `ListBinding.typeKey` (l. 60-61) ; aucun
+  schéma changé (`bindingSchema` accepte déjà `@etapes` : `typeKey` sans motif, 64 signes au plus).
+- **Écarts à la fiche et propositions (choix prudents)** :
+  - nombres : `done` et `open` = sommes de `progress` de `computeCockpit` (objets de travail ; risques et lignes de budget exclus), `overdue`
+    = `overdue.length` ; le bilan généré, élément « Document » vivant créé dans la transaction, compte parmi les ouverts (dit au guide) ;
+  - `src/core/finance/**` est **importé** (lu) : `projectBudget` (recette unique, comme `budgetOfReadLines`) et `formatAmount` ; jamais
+    modifié. La ligne « BAO-8 … rien importé » (écrite avant la réponse 6) est lue ainsi ; à confirmer par la coordination ;
+  - la décision « lit tout le budget » est prise par `dataContext` (décisions à blanc `finance.budget` et `items.get` par ligne), même
+    sens que `budgetOfReadLines` ; `reports` exige en plus `items.list` pour ses clichés (non repris ici) ;
+  - écarts : la même retenue vaut pour les nombres et le budget (la fiche ne citait que les étapes) ; `unavailable` n'est pas rempli (il
+    rendrait toute reprise impossible, `reuse`) ;
+  - libellés du catalogue choisis pour se relier par le nom sans toucher les emplacements d'avant : « Étapes — Étape actuelle »,
+    « Étapes — Jalon à franchir », « Nombre d'éléments — En retard | Terminés | Ouverts », « Budget — Totaux du budget ».
+- **Fichiers modifiés** : `src/core/documents/sources.ts`, `src/core/contracts/api/documents.ts` (commentaires), `src/backend/modules/documents/service.ts`,
+  `src/core/documents/library-deliverables.ts`, `docs/guide/08-documents-modeles.md`, `tests/unit/bao13-liaison.test.ts`,
+  `tests/integration/bao13-bibliotheque.test.ts`, `tests/e2e/bao13-modeles-livrables.spec.ts`, cette fiche. **Créés** :
+  `tests/unit/bao13-sources-etapes.test.ts`, `tests/integration/bao13-bilan-etapes.test.ts`. Attentes de `tests/unit/documents.test.ts` et
+  `tests/integration/documents.test.ts` : **aucune changée** (restées vertes).
+- **Vérifications exécutées (décomptes recopiés des sorties, gardées dans le scratchpad de la session)** :
+  - début : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-13` : « aucun chevauchement trouvé » (observation UC_PARTAGE
+    sur UC-23, déjà connue) ; `npm run typecheck` : sans erreur ;
+  - **rouges d'abord**, avant toute ligne de code : `npx vitest run tests/unit/bao13-sources-etapes.test.ts tests/integration/bao13-bilan-etapes.test.ts`
+    : 21 échoués sur 21 (catalogue sans `@etapes`, liste `etapes` absente du bilan, compte sans `phases.overview` non refusé…) ;
+  - verts : même commande, 2 fichiers, **23 réussis** (puis 9 sur 9 pour l'intégration après l'ajout d'une ligne de budget annulée et des
+    essais « témoin » et « écarts ») ; `bao13-gardes`, `bao13-liaison`, `bao13-bibliotheque` : 3 fichiers, **26 réussis** ;
+  - rejeu : `npx vitest run tests/unit/documents tests/integration/documents tests/unit/a2- tests/integration/a2- tests/unit/b2- tests/integration/b2-
+    tests/unit/b3- tests/integration/b3- tests/integration/acces-regeneration.test.ts tests/integration/doc-modeles-deux-postes.test.ts` :
+    **47 fichiers, 642 réussis, 0 échoué** ;
+  - `tests/integration/bao14-proces-verbal.test.ts` : **10 échoués sur 10** avec la v2 (publication refusée : `reserves_campagne` sans
+    correspondance) ; avec la correspondance ajoutée à blanc : 4 échoués, 6 réussis — voir D5 (fixture remise à l'identique) ;
+  - **mutations, toutes tuées** (fichier restauré après chacune) : (1) contrôle `phases.overview` retiré → 1 échoué ; (2) nombres par un second
+    calcul → 2 ; (3) `@etapes` proposée sans étape → 1 ; (4) ordre du catalogue d'avant changé → 1 ; (5) étape passée rendue « En cours » → 3 ;
+    (6) `stats.*` accepté pour un lecteur partiel → 1 ; (6b) garde des nombres retirée de `dataContext` → 1 (après renfort de l'essai des
+    écarts : elle survivait d'abord, la génération étant refusée plus tôt) ; liste `@etapes` sautée sans contrôle → 1 ; écarts sans retenue → 1 ;
+    (t1) totaux d'un lecteur partiel → 1 ; (t2) budget refusé comme les nombres → 1 ; (t3) total recalculé à part (somme des champs, ligne
+    annulée comprise) → 4 ;
+  - `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture : conformes » ;
+  - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao13-modeles-livrables.spec.ts tests/e2e/documents.spec.ts` :
+    **5 réussis** ; rouge du nouvel e2e éprouvé sur un produit construit sans la liste « Étapes du projet » dans le catalogue (1 échoué :
+    `selectOption` sans l'option), puis produit reconstruit sain : 2 réussis ;
+  - fin : `check-overlaps --statique --chantier BAO-13` : « aucun chevauchement trouvé » (même observation UC_PARTAGE).
+- **Demande 3 (reçue)** : faite — l'e2e passe sur `hybride_1_1_0` (onglet « Registre des documents »), option `cle` retirée.
+- **Limites** : phrase « Totaux du budget non repris… » non dite (D4) ; l'e2e relie les colonnes des étapes et publie par l'API (l'écran
+  choisit la liste « Étapes du projet » et relie par le nom ; colonnes par l'écran non parcourues) ; `bao14-proces-verbal` rouge tant que
+  D5 n'est pas fait ; aperçu d'un modèle avec un projet : un compte qui ne lit pas les étapes y voit « [Valeur absente : Étapes du projet
+  non lisibles par ce compte] » (à lui seul) ; ouverture du DOCX dans un traitement de texte non vérifiée ; rien vérifié sur le produit assemblé.
+- **Décisions ouvertes** : D4 (passage dans `generate`), D5 (alignement BAO-14), lecture « `src/core/finance/**` importé » à confirmer.
+
+2026-11-30 — **BAO-13, étape 2, relance 1, livrée sur la branche `claude/bao-13-bilan-etapes-r1`** (niveau 3). Ceci n'est pas une
+clôture : l'orchestrateur intègre et vérifie sur le produit assemblé.
+
+- **Mise en place** : `git fetch origin claude/bao-13-bilan-etapes claude/orch-sauvegarde` (clone superficiel ; la base commune
+  `1260254c5` était présente, `--deepen` inutile) ; branche `claude/bao-13-bilan-etapes-r1` créée sur `origin/claude/bao-13-bilan-etapes`
+  (`c69f66c76`) ; `git merge origin/claude/orch-sauvegarde` (tête `f4f8608ad`) : **aucun conflit**, commit de fusion `7613019`. Essais de
+  l'étape 2 rejoués sur la tête fusionnée avant tout changement : 2 fichiers, 22 réussis.
+- **Constat fait après la fusion (résultat vérifié)** : `projectBudget` (`src/core/finance/project-budget.ts`) reçoit maintenant les pièces
+  d'achat liées (BAO-8, 4c-3). Lu dans `src/core/finance/budget.ts` (commentaire de `computeBudget` et fonction `add`) : les pièces sont
+  montrées à côté des lignes, « jamais … dans un total ». Les trois totaux repris par le bilan ne dépendent donc que des lignes du
+  budget ; aucun droit sur les pièces n'est exigé. À reconfirmer par la coordination si ce calcul change.
+- **UC** : UC-22, UC-25. Aucun UC clos.
+- **Fait, point par point (section « Étape 2, relance 1 », corrections et décisions comprises)** :
+  1. **B1** (`service.ts`, `dataContext`) : les totaux ne sont repris que si `finance.budget` est accordé (à blanc) **et** si chaque type
+     de ligne **configuré** (`resolveFinanceConfig(def).config?.budget?.types`, lu, jamais modifié ; une ligne d'import ajoutée) est lu
+     sans condition (`readsType`, sorti de `readsEach`). Le contrôle `byId` / `lines` a disparu : aucune ligne existante n'est lue pour
+     décider. `counts` garde `readsEach`, inchangé. Budget non configuré : `{ configured: false }` comme avant.
+  2. **D4** (`generate`) : drapeau `budgetUnread` calculé dans la transaction (une correspondance `budget.*` existe et `ctx.budget()` rend
+     `null`), puis phrase ajoutée à `notices` d'une **copie** du compte rendu de la réponse ; `result.report` et `plans[].report` ne sont
+     jamais modifiés. Écart à la consigne : **sept lignes** dans `generate` (deux commentaires compris), au lieu de deux. Écran :
+     `GenerateDialog.tsx` l. 177, le message de fin ajoute les `notices` de la réponse (**toutes** : la phrase, mais aussi la phrase de
+     reprise et l'information sur les macros quand elles existent — lecture au mot de la correction 2 ; à confirmer).
+  3. **B2** : `generique.pv_recette` remis en version 1, ligne `reserves_campagne` et commentaire d'en-tête retirés ;
+     `git diff 1260254c5 -- src/core/documents/library-deliverables.ts` ne montre plus rien du procès-verbal.
+  4. **Mineurs** : aide privée `dryRead` (une seule construction de l'opération « document »), employée par `dataContext` (erreur =
+     non lu, comme avant) et par `assertReadsEveryUsedItem` ; libellés des deux opérations inchangés. Libellé de repli du jalon :
+     non exportable (voir D8), laissé tel quel. Commentaire de `dataContext` remis en accord.
+  5. **Guide 08** (section « Bibliothèque générique ») : phrase sur les droits réécrite (correction 4), limite du lecteur ligne par ligne
+     écrite (décision de la coordination), limite « la fenêtre ne dit pas encore » et phrase du procès-verbal v2 retirées.
+- **Fichiers modifiés** : `src/backend/modules/documents/service.ts`, `src/core/documents/library-deliverables.ts`,
+  `src/renderer/features/documents/GenerateDialog.tsx` (l. 177, passage accordé), `docs/guide/08-documents-modeles.md`,
+  `tests/integration/bao13-bilan-etapes.test.ts`, `tests/integration/bao13-bibliotheque.test.ts`, `tests/e2e/bao13-modeles-livrables.spec.ts`,
+  cette fiche. Aucun contrat, aucun fichier d'`access/**`, rien sous `.github/`.
+- **Attentes changées (ancienne → nouvelle)** :
+  - `bao13-bilan-etapes`, essai « témoin » (ancienne l. 294) : *ancienne* — Lea (lignes lues par objet), une fois la ligne cachée
+    supprimée, reçoit « Budget : prévu 100 000 €, commandé 90 000 €, payé 88 500 € » ; *nouvelle* — Lea n'a jamais les totaux ; texte
+    vide, phrase dite, réponse et document identiques dans quatre états (ligne cachée à 1, à 777 777, supprimée, aucune ligne de budget).
+    L'essai témoin est fondu dans cet essai.
+  - même fichier, Bea (anciennes l. 259-271) : *ancienne* — titre « rien sur le budget dans la réponse » et
+    `expect(JSON.stringify(g)).not.toMatch(/budget du projet|ne lit pas|120.000/)` ; *nouvelle* — `g.report.notices` égal à la phrase
+    seule ; `JSON.stringify(g)` sans montant ; phrase absente de `g.version.report`, de `g.document`, du fichier, de `documents.get` lu par
+    un autre compte et de la table `document_versions` ; toujours aucun refus inscrit.
+  - `bao13-bibliotheque` : titre l. 25 (« procès-verbal et bilan en version 2 » → « seul le bilan en version 2 ») ; l. 29
+    `[1, 1, 2, 2]` → `[1, 1, 1, 2]` ; l. 48-49 `reserves_campagne` retirée des emplacements et des listes ; l. 97 version 2 pour le
+    bilan seul.
+  - Essais ajoutés : Tom (« Lire le budget » + type entier `ligne_budgetaire`) reçoit les totaux ; régénération (phrase redite, non
+    rangée) ; modèle sans totaux (aucune phrase) ; budget non configuré (« Budget non configuré… », jamais la phrase).
+- **Vérifications exécutées (sorties gardées dans le scratchpad de la session)** :
+  - début : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-13` : « aucun chevauchement trouvé » (observation
+    UC_PARTAGE sur UC-23, déjà connue) ;
+  - **rouges d'abord** : `npx vitest run tests/integration/bao13-bilan-etapes.test.ts` avant le code : **3 échoués, 9 réussis** (Bea, Lea,
+    régénération : `expected [] to deeply equal [ "Totaux du budget non repris…" ]`) ; puis, D4 seul écrit : **1 échoué, 11 réussis** —
+    Lea, état « ligne cachée supprimée » : `text: "Budget : prévu 100 000 €, commandé 90 000 €, payé 88 500 €"` au lieu de `""` (la fuite
+    B1, montrée) ; `bao13-bibliotheque` avant le retrait de la v2 : **3 échoués, 10 réussis** ;
+  - verts : `bao13-bilan-etapes` **12 réussis** ; `bao13-bibliotheque` **13 réussis** ;
+  - **mutations, une à la fois, toutes tuées, fichier remis par `git checkout` après chacune** (`bao13-bilan-etapes`) : (m1) repli
+    élément par élément remis → 1 échoué (Lea) ; (m2) types pris sur les lignes présentes → 1 (Lea, état « aucune ligne ») ; (m3) phrase
+    écrite dans le compte rendu rangé → 3 (une première écriture de m3, placée après l'écriture de la version, était sans effet et
+    survivait : 12 réussis ; rejouée avant l'écriture) ; (m4) phrase dite pour un budget non configuré → 1 ; (m5) contrôle du type
+    retiré → 1 ; (m6) phrase dite sans correspondance des totaux → 1 ; (m7) contrôle « Lire le budget » retiré → 2 ; (m8) phrase
+    jamais dite → 3 ;
+  - rejeu (une seule commande) : `npx vitest run tests/unit/bao13 tests/integration/bao13 tests/unit/bao14 tests/integration/bao14
+    tests/unit/documents tests/integration/documents tests/unit/a2- tests/integration/a2- tests/unit/b2- tests/integration/b2- tests/unit/b3-
+    tests/integration/b3- tests/integration/acces-regeneration.test.ts tests/integration/doc-modeles-deux-postes.test.ts` : **60 fichiers,
+    762 réussis, 0 échoué** ; puis, avec la liste des fichiers, les six essais d'écran qui citent `GenerateDialog`
+    (`tests/unit-web/…`), `bao14-proces-verbal` (10, **sans changement**), `bao14-restriction` (9), `bao14-publication` (4) :
+    **9 fichiers, 81 réussis** ;
+  - `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+  - e2e : `node scripts/build.mjs` **sans** le passage de l'écran, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/bao13-modeles-livrables.spec.ts` : **1 échoué** (`getByText('Totaux du budget non repris…')` introuvable), 1 réussi ; produit
+    reconstruit avec le passage : `bao13-modeles-livrables` **2 réussis** ; `documents`, `b3-reprise`, `b2-modeles-champs`,
+    `a2-documents-premier-projet` : **15 réussis** (aucun ne fige le message de fin) ;
+  - fin : `check-overlaps --statique --chantier BAO-13` : « aucun chevauchement trouvé » (même observation).
+- **Limites** :
+  - un lecteur des étapes qui ne lit pas tout le projet ne voit aucun écart sur les lignes d'étapes (`filterDivergences`,
+    `access/service.ts`, non touché) ;
+  - un lecteur qui lit toutes les lignes du budget une par une n'a pas les totaux et reçoit la phrase (décision de la coordination ;
+    écrit au guide) ;
+  - un compte sans « Lire le budget » reçoit la phrase même si le budget n'est pas configuré dans la méthode (la décision s'arrête au
+    droit, avant de regarder la configuration) : choix prudent, à confirmer ;
+  - la phrase n'est dite que par `documents.generate` (réponse et message de fin de la fenêtre) ; l'aperçu d'un modèle avec un projet
+    ne la dit pas ; la fiche du document (`DocumentView`) relit le compte rendu rangé et ne la montre donc jamais, par construction ;
+  - l'e2e crée le compte et le rôle par l'API et génère par l'écran ; ouverture du DOCX dans un traitement de texte non vérifiée ;
+    aucune recette Windows ; rien vérifié sur le produit assemblé.
+- **Demandes** : D8 (libellé de repli du jalon). D5 et la partie « procès-verbal v2 » de D6 sont **sans objet** dans cette branche (B2) ;
+  le reste de D6 vaut toujours, avec en plus l'aide privée `dryRead`, le passage de `generate` et `GenerateDialog.tsx` l. 177 (annonce
+  P-6 à SD). D4 : faite.
+- **Décisions ouvertes** : notices montrées en entier par le message de fin (ou la seule phrase du budget) ; phrase dite quand le
+  budget n'est pas configuré ; lecture « `src/core/finance/**` importé » (deux imports maintenant : `project-budget`, `config`).
 
 ## Étape 2, lancement (moment A, ORCH)
 
