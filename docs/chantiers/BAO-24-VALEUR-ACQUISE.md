@@ -521,7 +521,23 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+**Étape 2a (2026-11-30)**
+
+- **2a-D1 — ligne proposée pour le § 8 de `docs/CONTRACTS.md`** (non écrite par la session) : « 2026-11-30 — `finance.ts` (BAO-24 étape 2a,
+  CH-252, D-274) : méthode `finance.earnedValue` (`projectId`, `asOf` facultatif `AAAA-MM-JJ`) → `EarnedValueSummary` (types du commit
+  C1, inchangés) ; lecture seule, agrégats seuls ; `explanations` porte aussi des notes de clé `note.progress`, `note.unrated`,
+  `note.lines` ; hors `shown` et à `no_right` : `currency` vide, `periodKind` `month`, `calendarDays` faux (valeurs fixes). »
+- **2a-D2 — sonde dans `tests/integration/acces-fuites-balayage-complet.test.ts`** (fichier d'un autre) : une sonde pour
+  `finance.earnedValue` (compte limité à un type → `partial_read` sans chiffre ; compte sans les taux → `no_right` sans chiffre). L'essai
+  passe aujourd'hui sans elle ; les mêmes cas sont prouvés dans `tests/integration/bao24-valeur-acquise.test.ts`.
+- **2a-D3 — relecture de la place dans la grille fine** (procédure G1a-D1, CH-275) : `finance.earnedValue` est posée sur `'budget:view'`
+  (`src/core/access/domains.ts` et instantané de `tests/unit/equipe-droits-g1a-compilation.test.ts`) ; EQUIPE-DROITS relit avant G1b.
+- **2a-D4 — pour 2b (écran et guide)** : montrer les notes `note.*` de `explanations` sous la règle de calcul ; écrire au guide : avancement,
+  charge et taux d'aujourd'hui ; date d'état par défaut en jour UTC ; réalisé valorisé = somme des jours de la source (écart au centime
+  possible avec un total arrondi ailleurs) ; une ligne du budget n'a qu'une date.
+- **2a-D5 — à BAO-4, si le besoin est confirmé** : la source S1 ne rend que les jours jusqu'à la date d'état ; le réalisé valorisé d'un
+  élément écarté daté **après** la date d'état n'est donc pas dit « daté après le …, non compté » par la méthode (le calcul pur sait le
+  dire). Il faudrait que la source rende à part le montant daté après `until`. Sans cela : limite écrite, aucun chiffre faux.
 
 ## Questions au propriétaire
 
@@ -542,6 +558,14 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
 5. **Un élément écarté (annulé, sans date, sans coût, sans avancement) garde-t-il son réalisé dans le coût réel ?** Proposition
    appliquée : non, il sort de tous les chiffres (VP, VA, CR, budget) pour que CPI et SPI comparent les mêmes éléments ; son réalisé
    est rendu à part (« réalisé non compté : … »). Autre choix : compter tout le réalisé daté dans le CR, au risque d'un CPI faussé.
+
+6. **Tâche qui a consommé tout son prévu sans être terminée : 100 % ou pas ?** (relevée à l'étape 2a, 2026-11-30) Exemple : la tâche
+   « Recette » de Paul est prévue 4 jours. L'équipe y a déjà passé 5 jours, elle n'est pas terminée, et personne n'a réestimé le reste à
+   faire. L'onglet « Temps » calcule alors un reste de 0 jour ; la valeur acquise lit ce reste et compte la tâche à 100 % (5 ÷ (5 + 0)),
+   soit toute sa valeur (2 000 € sur 2 000 €), alors que Paul n'a pas fini. Appliqué en attendant : ce calcul (le reste à faire de l'onglet
+   « Temps », tel quel — décision de la coordination, correction 1). Recommandation : garder ce calcul, parce que le dépassement se voit
+   déjà dans le coût réel (CPI sous 1) et qu'il suffit à Paul de réestimer son reste pour corriger. Autre choix : tant que la tâche n'est
+   pas terminée et que le reste n'a pas été réestimé à la main, ne compter que le prévu consommé au plus à 4 ÷ 5 = 80 %.
 
 ## Journal
 
@@ -668,3 +692,84 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
 - **Commit C1** : les types de la réponse de `finance.earnedValue` (`EarnedValueSummary` et voisins) sont posés au contrat de BAO-8 ; la
   méthode elle-même vient avec CH-252 au lancement de votre étape 2a. *(Orchestrateur, moment A, D-274.)*
 - **Ordre** : 2a après la source S1 de BAO-4 (fiche BAO-4, « Source S1 du réalisé valorisé ») ; 2b après 4c-2 et 2a (CH-253). *(Orchestrateur, moment A, D-274.)*
+
+### 2026-11-30 — étape 2a livrée sur la branche (partie serveur), session BAO-24 étape 2a, niveau 3
+
+Branche `claude/bao-24-valeur-acquise-2a`, partie de `claude/orch-sauvegarde` `9bdc6df68`. **À intégrer et à vérifier sur le produit assemblé
+par l'orchestrateur** ; l'écran (2b) n'est pas commencé.
+
+- **UC servis** : UC-18 (calculs visibles et cohérents ; chaque chiffre garde son explication écrite). Aucun UC clos. UC-15 : aucun.
+- **Vérifications du début** : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-24` : « Verdict : aucun chevauchement
+  trouvé ». Relance 1 de G1a présente : `tests/unit/equipe-droits-g1a-compilation.test.ts` ne fige plus `catalogue: 675` ni `classees: 396`
+  (recherche vide ; les totaux sont calculés, l. 222-265). Numéros relevés : `finance.setCapacity` l. 588 (`financeParams`) et l. 634
+  (`FinanceResults`) ; gestionnaire l. 55 ; `// --- fin BAO-8` l. 478 ; entrée modèle de `check-boundaries.mjs` l. 46 — inchangés.
+  **Deux numéros ont bougé** : `'budget:view'` est l. 172 de `domains.ts` (la fiche dit l. 154) et l. 112 de l'instantané (la fiche dit l. 99).
+- **Fichiers du chantier** : `src/backend/modules/finance/earned-value.ts` (nouveau, le service) ; `src/core/finance/earned-value.ts`
+  (ajouts en fin de fichier, calcul inchangé : `wholeProjectReadable`, `EARNED_VALUE_TEXT`, `earnedValueHidden`, `earnedValueShown`,
+  `earnedValueUnratedText`) ; `tests/integration/bao24-valeur-acquise.test.ts` (nouveau, 20 essais) ; `tests/unit/bao24-contrat.test.ts`
+  (nouveau, 9 essais) ; cette fiche.
+- **Passages bornés employés (CH-252, CH-275), rien d'autre dans ces fichiers** : `src/core/contracts/api/finance.ts` (l'entrée
+  `'finance.earnedValue'` de `financeParams` et celle de `FinanceResults`, texte de la fiche) ; `src/backend/modules/finance/index.ts` (un
+  import, une ligne de gestionnaire) ; `src/core/access/catalog.ts` (bloc `// --- BAO-24` … `// --- fin BAO-24`, une ligne, entre BAO-8 et
+  BAO-10) ; `scripts/check-boundaries.mjs` (une entrée et son commentaire, après la l. 46) ; `src/core/access/domains.ts` (une méthode
+  ajoutée à `'budget:view'`, ordre alphabétique) ; `tests/unit/equipe-droits-g1a-compilation.test.ts` (la même dans l'instantané).
+  Non touchés : `access/service.ts`, fichiers de BAO-4 et de BAO-5, `BudgetTab.tsx`, guide, registre, STATUS, DECISIONS, `docs/CONTRACTS.md`, `.github/`.
+- **Ce que fait la méthode** (ordre des corrections 3 et 5) : contrôle du seul paramètre `asOf` (date impossible : `VALIDATION`) ; (1)
+  `access.myPermissions({ projectId })` → `partial_read` si `items.list` n'est ni `always` ni `granted` ; (2) `resourcesReadable` de cette
+  réponse puis `ratesReadable(access.myPermissions())` sans projet → `no_right` ; (3) aperçu qui lève → `unavailable` ; (4) `finance.config`
+  → `not_configured` si le budget ou la charge manque ; (5) `projects.get` (méthode), `items.list`, `finance.budget`, `resources.project`
+  (`rateAccess: false` → `no_right`), `timesheets.summary` (seuls `itemId`, `actual`, `remaining`), source S1 (`until` = date d'état,
+  `reads` = éléments d'`items.list` ; `null` → `unavailable`), `readCalendars(db, { projectId })` (échec → jours du calendrier). Calcul :
+  `computeEarnedValue` ; répartition par `distributeLoad`, dates par `workloadDateKeys`, jours par `workloadDaysResolver`. Aides réemployées,
+  aucune recopiée (CH-12). Aucun texte d'erreur rendu ni journalisé.
+- **Essais rouges d'abord** (avant le code) : `npx vitest run tests/unit/bao24-contrat.test.ts` : `Tests 9 failed (9)`
+  (« earnedValueUnratedText is not a function »…) ; `npx vitest run tests/integration/bao24-valeur-acquise.test.ts` : `Tests 20 failed (20)`
+  (« PosError: Opération inconnue : finance.earnedValue. »).
+- **Verts** : mêmes commandes : `Tests 9 passed (9)` et `Tests 20 passed (20)`. Valeurs écrites à la main, par la méthode, sur le vrai
+  serveur : au 31/03/2026 VP 5 000, VA 3 500, CR 4 300, écarts −800 et −1 500, CPI 0,81, SPI 0,70, budget 6 000, projection 7 371,43 ; séries
+  au mois ; au 16/03/2026 (jours de travail, fériés de métropole) VP 4 026,19, CR 4 000, CPI 0,88, SPI 0,87 ; T3 annulée : CR 4 800, CPI
+  0,73, projection 8 228,57, « 1 tâche annulée : hors de la valeur acquise ; réalisé valorisé compté au coût réel : 500. » ; tâche sans
+  charge avec du temps : écartée, réalisé compté ; temps sans taux en partie : `counted` et note ; aucun taux : `no_rate` ; rien : `no_load` ;
+  sans charge configurée : `not_configured` ; source `null`, `resources.project` qui lève, aperçu qui lève : `unavailable`. En équipe :
+  Administrateur et Responsable de l'espace : chiffres ; compte limité à un type : `partial_read`, appels = `finance.earnedValue` puis
+  `access.myPermissions` seulement, aucun `access.denied`, même réponse avec d'autres taux ; observateur, contributeur, valideur :
+  `no_right`, deux aperçus seulement, source S1 non lue, même réponse avec d'autres taux ; Responsable limité au projet (taux « accordés »
+  dans l'aperçu du projet, « partiel » sur l'espace) : `no_right` ; taux sur l'espace sans `resources.project` : `no_right` (constructible) ;
+  sans les taux et sans charge : `no_right` ; `rateAccess: false` malgré l'aperçu : `no_right` ; sans la capacité : `FORBIDDEN`.
+- **Deux attentes corrigées après le premier vert partiel, et pourquoi** : (a) un temps ne se saisit pas sur un élément d'un type hors de la
+  charge (« aucun temps ne s'y saisit ») : l'essai de l'élément écarté porte sur une tâche sans charge ; le cas « autre type » reste couvert
+  par le même code, non constructible par l'API ; (b) la source S1 ne rend pas les jours après la date d'état : l'essai attend le coût réel
+  sans ce réalisé et l'absence de la mention « daté après » (demande 2a-D5).
+- **Mutations, une à la fois, chacune tuée, fichier remis (`git diff --quiet` vrai)** — `tests/integration/bao24-valeur-acquise.test.ts` :
+  (e1) `items.list` avant les droits : `9 failed | 11 passed` ; (e2) chiffres rendus à `no_right` : `7 failed | 13 passed` ; (e3) réalisé
+  valorisé d'une tâche annulée passé comme ligne, donc dit « payé » : `1 failed | 19 passed` ; (e4) date d'état ignorée : `18 failed | 2
+  passed` ; (e5) source absente rendue comme coût 0 : `1 failed | 19 passed` ; (e6) `resources.project` et source S1 lus à `no_right`,
+  chiffres cachés ensuite : `7 failed | 13 passed` (par les espions) ; (e7) `ratesReadable` lu avec le projet : `1 failed | 19 passed`
+  (Responsable limité au projet) ; (e8) `not_configured` décidé avant les droits : `9 failed | 11 passed`.
+- **Contrôles** : `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ;
+  `npx vitest run tests/unit` (suite entière) : `1 failed | 1125 passed | 2 skipped` fichiers, `1 failed | 14663 passed | 49 skipped` essais —
+  le seul rouge, `tests/unit-web/ui-sombre-clair-identique.test.ts` (« la base est lisible »), venait du clone superficiel (commit
+  `990da057` absent) ; après `git fetch --deepen=2000 origin claude/orch-sauvegarde`, rejoué seul : `Tests 92 passed (92)`. Intégration
+  rejouée : `acces-fuites-balayage*`, `bao8-*`, `bao4-*`, `bao5-*`, `bao24-*`, `finance`, `f3b-garde-inventaire`, `capture*` : `Test Files 32
+  passed`, `Tests 391 passed | 1 expected fail` ; puis `equipe-droits-g1a*`, `f1a-fabrication`, `sav-anon-inventaire`,
+  `acces-fuites-executions-assistant`, `coord-d268*`, `cal-charge-serveur`, `sync-capacites-equipe`, `recovery-fields-inventory` et quatre
+  unitaires : `Test Files 31 passed`, `Tests 452 passed | 1 expected fail | 1 skipped`. `node scripts/build.mjs` : « Build terminé » ;
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/finance.spec.ts tests/e2e/bao8-budget-complet.spec.ts` : `3 passed` (aucun
+  e2e propre : aucun écran à cette étape). Fin : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-24` : « Verdict : aucun
+  chevauchement trouvé ».
+- **Cas tranchés au plus prudent (à corriger si la coordination l'entend autrement)** : budget **ou** charge non configuré → `not_configured`
+  (lecture littérale de la correction 3 ; une méthode avec la charge mais sans budget n'a donc pas de valeur acquise) ; lignes du budget
+  dont la méthode ne suit pas le prévu : hors du calcul, `linesCounted` faux, note écrite ; réponses sans chiffre : `currency` vide,
+  `periodKind` `month`, `calendarDays` faux, valeurs fixes pour que rien ne dépende du projet ; `resources.project` sans coût alors que le
+  droit est là : `unavailable` ; `no_rate` : aucune charge ni aucun temps n'a de taux appliqué (une partie seulement : `counted` et la
+  note `note.unrated`, en quantités, jamais en montant) ; projet inconnu ou illisible après les droits : `unavailable`.
+- **Limites** : avancement, charge et taux d'aujourd'hui, même pour une date d'état passée (note `note.progress`) ; date d'état par défaut
+  en jour UTC (entre minuit et 1 h ou 2 h à Paris, les temps du jour n'entrent pas) ; réalisé valorisé = somme des jours de la source,
+  écart au centime possible ; une tâche à plusieurs personnes est répartie avec les jours de la seule personne de son champ « personne »
+  (le coût par part n'est pas rendu par `resources.project`, et n'est pas recalculé : CH-12), sinon ceux de l'équipe ; la liste des
+  personnes n'est pas lue : des jours notés sous une autre écriture d'une personne fusionnée ne sont pas retrouvés (jours de l'équipe) ;
+  une ligne du budget n'a qu'une date, et le payé daté des factures (4c-3) n'entre pas ; le réalisé daté après la date d'état n'est pas
+  dit (2a-D5) ; le repli « jours du calendrier » quand `readCalendars` lève n'a pas d'essai (non constructible sans casser la base) ;
+  aucune sonde ajoutée au balayage des fuites (2a-D2).
+- **Demandes** : 2a-D1 à 2a-D5 (section « Demandes au coordinateur »). **Question** : n° 6 (tâche qui a consommé tout son prévu sans être
+  terminée). Guide : non attribué à 2a (2b).

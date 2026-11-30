@@ -44,6 +44,8 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // CAL-g (D-132 (2), D-136 Q1, D-170) : la charge du projet, la charge partagée et leur recalcul en lecture partielle comptent avec les jours de travail que le
   // serveur lit lui-même, par le lecteur unique ; jamais ceux de l'écran. Les trois lisent les mêmes calendriers. Passage accordé le 2026-11-08 par ORCH (P-6).
   { from: 'backend/modules/finance/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
+  // BAO-24 étape 2a (D-274, CH-252) : la valeur acquise répartit le coût budgété avec les jours de travail que le serveur lit lui-même, comme la charge du projet.
+  { from: 'backend/modules/finance/earned-value.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
   // CAL-l (D-183 (3), D-184 QL-5, D-185) : la charge partagée lit aussi l'état de la copie portée de chaque projet vu (`carriedStateOf`, sans date ni nom) et compte
   // un projet tenu par un prêt avec les jours portés, comme son onglet « Charge » ; la capacité reste celle de l'espace.
   { from: 'backend/modules/portfolio/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars', 'carriedStateOf'] },
