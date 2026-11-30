@@ -5797,3 +5797,9 @@ pas en même temps que BAO-24 2b. *(Orchestrateur, moment A, D-274.)*
   « Lire les marchés et achats », ne voit plus ni « dont payé 2 000 € » ni l'écart. Essai ajouté dans
   `tests/integration/bao8-pieces-droits.test.ts` (compte `toutSansAchats`) : rouge sans la ligne, vert avec.
 - Mineur m1 (chemin « tout gardé » couvert seulement par c16) : couvert directement par le même essai. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+### 2026-11-30 — annonce P-6 de la coordination (CH-253, BAO-24 étape 2b)
+
+- BAO-24 2b ajoute à `src/renderer/features/finance/BudgetTab.tsx` un import et une ligne `<EarnedValueSection … />` juste après
+  `<BudgetOutlookResources summary={s} />` (l. 186), et une sous-section « Valeur acquise » au guide 06 (ajouts seuls). Rien d'autre de
+  BAO-8 ne change ; un essai de BAO-8 qui rougirait fait l'objet d'une demande, jamais d'une modification par BAO-24. *(Orchestrateur, moment A, D-274.)*
