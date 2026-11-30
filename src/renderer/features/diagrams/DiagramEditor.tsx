@@ -24,9 +24,12 @@ import { DIAGRAM_KIND_LABELS } from './kinds';
 import { addBranch, addFree, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setLinkLabel, setNodeColor, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
 import { olderOpenSentence, openLatestValid, RESTART_LABEL, type OpenCall } from './open-latest-valid';
 import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
+import type { WhiteboardOpened } from './WhiteboardEditor';
 import './diagrams.css';
 
 const DiagramCanvas = lazy(() => import('../../components/diagram/DiagramCanvas'));
+// TABLEAU-BLANC (TB-5) : un tableau blanc a son propre éditeur, chargé à la demande (aucun import statique en retour).
+const WhiteboardEditor = lazy(() => import('./WhiteboardEditor'));
 
 const COLOR_LABELS: Readonly<Record<DiagramColor, string>> = { neutral: 'Neutre', blue: 'Bleu', green: 'Vert', yellow: 'Jaune', orange: 'Orange', red: 'Rouge', purple: 'Violet' };
 const UNDO_MAX = 50;
@@ -70,8 +73,8 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [model, setModel] = useState<DiagramModel | null>(null);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
-  // TABLEAU-BLANC (TB-3, état intermédiaire) : tableau blanc lu, montré en lecture seule (titre, version, plan) ; jamais dans `model`.
-  const [whiteboard, setWhiteboard] = useState<{ title: string; version: number; outline: string } | null>(null);
+  // TABLEAU-BLANC (TB-5) : tableau blanc lu, passé tel quel à son éditeur (renvoi) ; jamais dans `model`.
+  const [whiteboard, setWhiteboard] = useState<WhiteboardOpened | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [undo, setUndo] = useState<DiagramModel[]>([]);
   const [dirty, setDirty] = useState(false);
@@ -108,10 +111,9 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
       try {
         const [{ read, skipped, newerFormat }, permission] = await Promise.all([openLatestValid(call as unknown as OpenCall, documentId), permissionFor('documents.saveDiagramVersion', projectId)]);
         if (!current) return;
-        // Garde posée avant `setModel` : ce poste ne modifie pas encore les tableaux blancs (l'éditeur ci-dessous est celui de la
-        // carte et de la procédure). Lecture seule, avec le plan rendu par le service ; rien n'est enregistré d'ici.
+        // Renvoi posé avant `setModel` : un tableau blanc va à son éditeur, avec la lecture déjà faite (aucune seconde lecture).
         if (read.content.kind === 'whiteboard') {
-          setWhiteboard({ title: read.title, version: read.version, outline: read.outline });
+          setWhiteboard({ read: read as WhiteboardOpened['read'], skipped, newerFormat, mayWrite: permission !== 'no' });
           return;
         }
         setLoaded({ title: read.title, baseVersion: read.latestVersion });
@@ -363,31 +365,12 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     );
   }
   if (whiteboard) {
+    // Le refus du collage et du dépôt de cet éditeur vaut aussi pour le tableau blanc (réemploi) ; sa phrase lui est passée.
     return (
-      <div className="diagrams-root" data-testid="diagram-whiteboard-readonly" data-diagram-kind="whiteboard" data-version={whiteboard.version}>
-        <div className="diagrams-toolbar" role="toolbar" aria-label="Actions du schéma">
-          <h2 className="diagrams-toolbar-title">{whiteboard.title}</h2>
-          <span className="muted small" data-testid="diagram-version">
-            Tableau blanc · version {whiteboard.version} · lecture seule
-          </span>
-          <span className="diagrams-toolbar-spacer" />
-          <Button onClick={onClose} data-testid="diagram-close">
-            Retour aux schémas
-          </Button>
-        </div>
-        <p className="small" role="note" data-testid="diagram-whiteboard-notice">
-          Ce schéma est un tableau blanc : ce poste ne modifie pas encore les tableaux blancs. Il est ouvert en lecture seule ; rien ne sera enregistré ici. Son plan est ci-dessous.
-        </p>
-        <section className="diagrams-panel" aria-labelledby="diagrams-whiteboard-plan-title">
-          <h3 id="diagrams-whiteboard-plan-title">Plan du tableau blanc</h3>
-          <ul className="diagrams-plan-links small" data-testid="diagram-whiteboard-plan">
-            {whiteboard.outline.split('\n').map((line, k) => (
-              <li key={k} style={{ marginLeft: Math.min(line.length - line.trimStart().length, 24) * 7 }}>
-                {line.trim()}
-              </li>
-            ))}
-          </ul>
-        </section>
+      <div data-testid="diagram-whiteboard" onPasteCapture={onPaste} onDropCapture={refuseDrop} onDragOverCapture={refuseDrop}>
+        <Suspense fallback={<Spinner label="Ouverture du tableau blanc…" />}>
+          <WhiteboardEditor ctx={ctx} documentId={documentId} opened={whiteboard} onClose={onClose} message={message} announce={setMessage} colorLabels={COLOR_LABELS} />
+        </Suspense>
       </div>
     );
   }

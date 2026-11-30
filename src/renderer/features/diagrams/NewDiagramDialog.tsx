@@ -4,7 +4,7 @@
  * du projet (version 1), ouvert aussitôt dans l'éditeur.
  */
 import { useRef, useState, type FormEvent } from 'react';
-import { emptyDiagram, type DiagramKind } from '../../../core/diagrams';
+import { emptyDiagram, emptyWhiteboard, type AnyDiagramKind } from '../../../core/diagrams';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -16,7 +16,7 @@ const TITLE_MAX = 500;
 export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext; onClose: () => void; onDone: (documentId: string) => void }) {
   const types = typesWithTrait(ctx.method.definition, 'document');
   const [title, setTitle] = useState('');
-  const [kind, setKind] = useState<DiagramKind>(DIAGRAM_KIND_CHOICES[0]!.kind);
+  const [kind, setKind] = useState<AnyDiagramKind>(DIAGRAM_KIND_CHOICES[0]!.kind);
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -32,7 +32,7 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
     setError(null);
     try {
       const choice = DIAGRAM_KIND_CHOICES.find((c) => c.kind === kind)!;
-      const created = await call('documents.createDiagram', { projectId: ctx.project.id, typeKey, title: title.trim(), content: emptyDiagram(kind, kind === 'mindmap' ? title.trim().slice(0, 300) : choice.firstNode) });
+      const created = await call('documents.createDiagram', { projectId: ctx.project.id, typeKey, title: title.trim(), content: kind === 'whiteboard' ? emptyWhiteboard() : emptyDiagram(kind, kind === 'mindmap' ? title.trim().slice(0, 300) : choice.firstNode) });
       onDone(created.item.id);
     } catch (err) {
       setError(toApiError(err));
