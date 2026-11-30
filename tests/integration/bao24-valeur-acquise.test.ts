@@ -305,6 +305,50 @@ describe('BAO-24 étape 2a — `finance.earnedValue` : cas chiffré de la fiche,
   }, 60_000);
 });
 
+describe('BAO-24 étape 2a, relance 1 — plafond de l’avancement (D-274, réponse 18), de bout en bout par l’API', () => {
+  /** « Recette » seule : Paul (500 €/j), charge 4 j → 2 000 € ; du 03/03 au 30/04/2026 ; 5 j saisis en mars → 2 500 € de réalisé valorisé. */
+  async function recette() {
+    env?.cleanup();
+    env = testEnv();
+    const a = env.makeApp();
+    await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
+    await a.call('methods.importDefinition', { definition: METHOD });
+    const alpha = await a.call('projects.create', { name: 'Alpha', methodKey: METHOD.key, fields: {} });
+    const paul = (await a.call('people.add', { name: 'Paul' })).people.find((p) => p.name === 'Paul')!;
+    const task = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Recette', fields: { responsable: 'Paul', charge: 4, debut: '2026-03-03', echeance: '2026-04-30' } } as never);
+    for (const day of ['2026-03-04', '2026-03-05', '2026-03-06', '2026-03-09', '2026-03-10']) {
+      await a.call('timesheets.setFor', { projectId: alpha.id, personId: paul.id, entries: [{ itemId: task.id, day, quantity: 1 }] });
+    }
+    await a.call('resources.setRate', { personId: paul.id, amount: 500, currency: '€', unit: 'j' });
+    return { a, alpha, task };
+  }
+  const END_APRIL = '2026-04-30';
+  const figures = (s: EarnedValueSummary) => [s.plannedValue, s.earnedValue, s.actualCost, s.spi, s.cpi];
+
+  it('4 j prévus, 5 j saisis, non terminée, reste seulement calculé : 4 ÷ 5 = 80 % → VA 1 600, SPI 0,80, CPI 0,64 ; reste réestimé à 0 : 100 % ; terminée : 100 %', async () => {
+    const w = await recette();
+    // L'onglet « Temps » calcule un reste de 0 (prévu 4 − passé 5, borné à 0), jamais saisi à la main.
+    const row = (await w.a.call('timesheets.summary', { projectId: w.alpha.id })).rows.find((r) => r.itemId === w.task.id)!;
+    expect([row.planned, row.actual, row.remaining, row.remainingSource]).toEqual([4, 5, 0, 'computed']);
+    const capped = await ev(w, END_APRIL);
+    expect(capped).toMatchObject({ status: 'shown', peopleReason: 'counted' });
+    expect(figures(capped)).toEqual([2000, 1600, 2500, 0.8, 0.64]);
+    expect(capped.explanations.find((e) => e.key === 'earnedValue')!.text).toContain('si la tâche n’est pas terminée et que son reste est seulement calculé, au plus prévu ÷ passé');
+
+    // Paul réestime lui-même son reste à 0 : c'est son chiffre qui compte.
+    await w.a.call('timesheets.setRemaining', { projectId: w.alpha.id, itemId: w.task.id, remaining: 0 });
+    expect(figures(await ev(w, END_APRIL))).toEqual([2000, 2000, 2500, 1, 0.8]);
+
+    // Réestimation retirée : le reste redevient calculé, le plafond revient.
+    await w.a.call('timesheets.setRemaining', { projectId: w.alpha.id, itemId: w.task.id, remaining: null });
+    expect(figures(await ev(w, END_APRIL))).toEqual([2000, 1600, 2500, 0.8, 0.64]);
+
+    // Terminée : 100 % (question 4).
+    await w.a.call('items.transition', { id: w.task.id, rev: (await w.a.call('items.get', { id: w.task.id })).rev, to: 'terminee' });
+    expect(figures(await ev(w, END_APRIL))).toEqual([2000, 2000, 2500, 1, 0.8]);
+  }, 60_000);
+});
+
 describe('BAO-24 étape 2a — lectures internes en échec : `unavailable`, jamais un chiffre partiel ni un texte d’erreur', () => {
   it('source S1 absente (`null`) : `unavailable`, pas un coût réel à 0', async () => {
     const w = await world();
@@ -331,6 +375,37 @@ describe('BAO-24 étape 2a — lectures internes en échec : `unavailable`, jama
     expectNoFigure(s);
     expect(JSON.stringify(s)).not.toMatch(/illisible|Claire|500/);
     expect(events()).toBe(before);
+  }, 60_000);
+
+  it('jours de travail illisibles (`readCalendars` lève) : repli sur les jours du calendrier, `calendarDays` vrai, et c’est dit — jamais `unavailable`', async () => {
+    const w = await world();
+    // Les tables des jours de travail deviennent illisibles, elles seules, le temps de l'appel.
+    const db = w.a.requireSession().db as unknown as Record<'all' | 'get', (sql: string, ...args: unknown[]) => unknown>;
+    const real = { all: db.all.bind(db), get: db.get.bind(db) };
+    let refused = 0;
+    for (const k of ['all', 'get'] as const) {
+      db[k] = (sql, ...args) => {
+        if (/workcal_/.test(sql)) {
+          refused++;
+          throw new Error('jours de travail illisibles');
+        }
+        return real[k](sql, ...args);
+      };
+    }
+    let s: EarnedValueSummary;
+    try {
+      s = await ev(w, MID_MARCH);
+    } finally {
+      db.all = real.all;
+      db.get = real.get;
+    }
+    expect(refused).toBeGreaterThan(0);
+    expect(s).toMatchObject({ status: 'shown', peopleReason: 'counted', calendarDays: true, earnedValue: 3500, actualCost: 4000, budgetAtCompletion: 6000 });
+    // À la main, en jours du calendrier : T1 du 05/01 au 27/03 = 82 j (27 en janvier, 28 en février, 27 en mars, 16 jusqu'au 16/03) :
+    // 3 000 × (27 + 28 + 16) ÷ 82 = 2 597,56 ; T2 du 03/03 au 30/04 = 59 j, 14 jusqu'au 16/03 : 2 000 × 14 ÷ 59 = 474,58 ; ligne 1 000.
+    expect(s.plannedValue).toBe(4072.14);
+    expect(s.explanations.find((e) => e.key === 'plannedValue')!.text).toContain('jours du calendrier (jours de travail non lus)');
+    expect(JSON.stringify(s)).not.toContain('illisibles');
   }, 60_000);
 
   it('aperçu des droits illisible : `unavailable`, aucun autre appel', async () => {
@@ -398,6 +473,43 @@ describe('BAO-24 étape 2a — en équipe : droits décidés avant toute lecture
     expect(s).toMatchObject({ status: 'shown', peopleReason: 'no_right', message: 'Valeur acquise non calculée : votre compte ne lit pas le coût des personnes.' });
     expectNoFigure(s);
     expect(denials(t.a)).toBe(before);
+    await t.as(t.admin.id);
+    await t.setRates({ Claire: 900, Paul: 120, Hugo: 75 });
+    await t.as(acc.id);
+    expect(await ev(t)).toEqual(s);
+    expect(denials(t.a)).toBe(before);
+  }, 60_000);
+
+  /** Compte de la relecture du moment C : capacités données une à une (aucun groupe de lecture hors des éléments). */
+  const ONE_BY_ONE = ['projects.get', 'finance.earnedValue', 'finance.config', 'finance.budget', 'resources.project', 'resources.setRate'];
+  const oneByOne = (without?: string): AccessPermission[] => [group('items'), ...ONE_BY_ONE.filter((m) => m !== without).map(capability)];
+
+  it('R1, contre-épreuve : le compte aux capacités une à une, complet, lit les chiffres', async () => {
+    const t = await team();
+    await t.member('Tom Complet', { permissions: oneByOne() });
+    const before = denials(t.a);
+    expectCase(await ev(t));
+    expect(denials(t.a)).toBe(before);
+  }, 60_000);
+
+  it.each(['finance.config', 'finance.budget', 'projects.get'])('R1 : compte aux capacités une à une, sans `%s` : `partial_read`, aucun chiffre, aucun autre appel, aucun `access.denied` ; réponse égale quel que soit le taux', async (missing) => {
+    const t = await team();
+    const acc = await t.member('Tom Presque', { permissions: oneByOne(missing) });
+    const mine = await t.a.call('access.myPermissions', { projectId: t.alpha.id });
+    const decision = (method: string) => mine.capabilities.find((c) => c.method === method)?.decision;
+    expect(decision('items.list')).toBe('granted');
+    expect(decision('finance.earnedValue')).toBe('granted');
+    expect(['always', 'granted']).not.toContain(decision(missing));
+    const before = denials(t.a);
+    const probe = spy(t.a);
+    const s = await ev(t);
+    probe.restore();
+    expect(probe.called).toEqual(['finance.earnedValue', 'access.myPermissions']);
+    expect(probe.sourceReads()).toBe(0);
+    expect(s).toMatchObject({ status: 'partial_read', peopleReason: null, message: 'Valeur acquise non calculée : lecture partielle du projet.' });
+    expectNoFigure(s);
+    expect(denials(t.a)).toBe(before);
+    // Deux taux, même réponse.
     await t.as(t.admin.id);
     await t.setRates({ Claire: 900, Paul: 120, Hugo: 75 });
     await t.as(acc.id);

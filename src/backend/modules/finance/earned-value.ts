@@ -5,14 +5,17 @@
  *
  * Ordre, **avant toute autre lecture** (corrections de la relecture du moment A, n° 3) :
  *   1. `access.myPermissions({ projectId })` (toujours permise, aucune trace de refus) : le compte ne lit pas tout le projet
- *      (`items.list` ni `always` ni `granted`) → `partial_read`, aucun autre appel ;
+ *      (`items.list` ni `always` ni `granted` ; relance 1, R1 : de même `finance.config`, `finance.budget` ou `projects.get`,
+ *      lectures de l'étape 5 décidées ici par `earnedValueReadsDecided`, aucune n'est tentée pour être refusée) → `partial_read`,
+ *      aucun autre appel ;
  *   2. `resourcesReadable` de cette même réponse, puis `ratesReadable(access.myPermissions())` **sans projet** (le droit des taux
  *      se lit sur l'espace) → sinon `no_right` : aucun chiffre, ni `resources.project`, ni `timesheets.summary`, ni la source S1 ;
  *   3. aperçu illisible (appel qui lève) → `unavailable`, aucun autre appel ;
  *   4. `finance.config` : budget ou charge non configurés → `not_configured`, avant la source S1 (qui rendrait `null`) ;
  *   5. lectures, **sous les droits du compte** (`ctx.app.call`) : `projects.get` (méthode du projet), `items.list`, `finance.budget`
  *      (lignes), `resources.project` (coût budgété par élément, terminés compris, annulés absents : aide de BAO-5, jamais recalculée),
- *      `timesheets.summary` (toujours permise ; seuls `itemId`, `actual`, `remaining` sont lus, jamais `byPerson`) ; puis la source
+ *      `timesheets.summary` (toujours permise ; seuls `itemId`, `actual`, `remaining`, `planned`, `remainingSource` sont lus, jamais
+ *      `byPerson`) ; puis la source
  *      interne S1 du réalisé valorisé de BAO-4 (`TIMESHEETS_VALUED_SERVICE`, `until` = date d'état, `reads` = éléments rendus par
  *      `items.list`) et les jours de travail (`readCalendars`, même règle que `FinanceService.workDays`).
  * `resources.project` qui rend `rateAccess: false` malgré l'aperçu → `no_right`. Toute lecture en échec, source S1 absente (`null`)
@@ -22,7 +25,9 @@
  * `distributeLoad`, avec les dates de la charge (`workloadDateKeys`) et les jours de la personne de son champ « personne »
  * (`workloadDaysResolver`), sinon de l'équipe. Le réalisé valorisé d'un élément est **la somme des jours rendus par la source**,
  * jamais recalculé. Un élément rendu qui n'est pas une tâche comptée (annulé, sans charge, d'un type hors de la charge) garde son
- * réalisé valorisé daté au coût réel, comme élément écarté (D-264), et c'est dit.
+ * réalisé valorisé daté au coût réel, comme élément écarté (D-264), et c'est dit. Avancement plafonné à prévu ÷ passé tant que la
+ * tâche n'est pas terminée et que son reste est seulement calculé (D-274, réponse 18) : `planned` et `remainingSource` passent au
+ * noyau.
  *
  * Limites écrites : l'avancement (temps passé, reste à faire) et le coût budgété (charge, taux) sont ceux d'**aujourd'hui**, pas
  * ceux de la date d'état ; la date d'état par défaut est le jour UTC du serveur (convention de `finance/service.ts`) ; une tâche à
@@ -36,6 +41,7 @@ import {
   computeEarnedValue,
   distributeLoad,
   earnedValueHidden,
+  earnedValueReadsDecided,
   earnedValueShown,
   earnedValueUnratedText,
   ratesReadable,
@@ -61,7 +67,7 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
   /* 1 à 3 — droits, lus dans l'aperçu des permissions du compte : aucun refus inscrit, aucune donnée du projet lue. */
   try {
     const mine = await ctx.app.call('access.myPermissions', { projectId: p.projectId });
-    if (!wholeProjectReadable(mine)) return earnedValueHidden('partial_read', asOf);
+    if (!wholeProjectReadable(mine) || !earnedValueReadsDecided(mine)) return earnedValueHidden('partial_read', asOf);
     if (!resourcesReadable(mine)) return earnedValueHidden('no_right', asOf);
     if (!ratesReadable(await ctx.app.call('access.myPermissions'))) return earnedValueHidden('no_right', asOf);
   } catch {
@@ -102,7 +108,7 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
     const dateKeys = workloadDateKeys(def, workload);
     const byId = new Map(items.map((it) => [it.id, it]));
     const person = new Map(resources.items.map((r) => [r.itemId, r.person]));
-    const quantities = new Map(times.rows.map((r) => [r.itemId, { spent: r.actual, remaining: r.remaining }]));
+    const quantities = new Map(times.rows.map((r) => [r.itemId, { spent: r.actual, remaining: r.remaining, planned: r.planned, remainingSource: r.remainingSource }]));
     const actualsOf = (itemId: string) => (valued.byItem.get(itemId) ?? []).map((a) => ({ date: a.date, amount: a.amount }));
     const tasks: EarnedValueTaskInput[] = [];
     const costed = new Set<string>();
@@ -125,6 +131,8 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
         done: c.done,
         spent: q?.spent ?? null,
         remaining: q?.remaining ?? null,
+        planned: q?.planned ?? null,
+        remainingSource: q?.remainingSource ?? null,
         actuals: actualsOf(c.itemId),
       });
     }
