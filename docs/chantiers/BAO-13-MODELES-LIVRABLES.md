@@ -755,3 +755,14 @@ Si la session écrit `lines.every((it) => readsType(it.typeKey))`, un projet san
   annonce P-6 à SD faite par la coordination à l'intégration.
 - Cas rare au plus prudent : un lecteur qui lit toutes les lignes une par une (portée objet) n'a pas les totaux et reçoit la phrase ; limite
   écrite au guide 08.
+
+## Étape 2, relance 1 — relecture et intégration (moment C, ORCH, D-274)
+
+- Relecture (niveau 3, Fable 5.2) : « conforme avec réserves », aucun bloquant, aucune fuite. B1 levé (totaux décidés par les droits et
+  les types configurés, jamais par les lignes présentes ; quatre états du même projet identiques pour Lea) ; D4 (phrase dans la seule
+  réponse de `generate`, montrée par `GenerateDialog`) ; B2 (procès-verbal remis en version 1). Mutations M1 à M5 tuées ; 762 essais
+  rejoués verts.
+- Choix confirmés au plus prudent : toutes les `notices` de la réponse sont montrées au compte qui génère ; la phrase est dite à un compte
+  sans « Lire le budget » même si la méthode n'a pas de budget (elle dit vrai sur son droit). Passage de `generate` : sept lignes au lieu
+  de deux, et l'aide `dryRead` : actés ; annonce P-6 à SD (`GenerateDialog.tsx` l. 177). D8 (libellé « Fin de l'étape « … » » à cinq
+  endroits) : à une tranche à part, par le responsable des étapes. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*

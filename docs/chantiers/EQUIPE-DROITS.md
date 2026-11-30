@@ -880,7 +880,7 @@ gardée). *(Orchestrateur, moment A, D-274.)*
   chef de projet ou l'administrateur la confirme. Rien n'est changé en attendant (cela changerait deux essais de BAO-4 hors de cette étape).
   *(EQUIPE-DROITS, étape 5a.)*
 
-- **G1a-Q1 — saisir ses propres heures avec un accès personnalisé** (cas rare tranché au plus prudent en attendant ; la conception se
+- **[Close : D-274, réponses 15 et 16, 2026-11-30 ; faite par la relance 1 de G1a]** **G1a-Q1 — saisir ses propres heures avec un accès personnalisé** (cas rare tranché au plus prudent en attendant ; la conception se
   contredit : § 3.3 table B met `timesheets.set` sur « Temps : Modifier », § 5.2 point 5 dit « toujours saisis par chacun »).
   Exemple : Marc donne à Paul, sur Alpha, « Actions : Modifier » et « Temps : Aucun ». Aujourd'hui (G1a) Paul **ne saisit pas** ses
   propres heures ; pour qu'il le fasse, Marc doit mettre « Temps » sur Modifier, ce qui donne aussi à Paul la saisie des heures des
@@ -1485,3 +1485,8 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     (G1a-D2 n° 6 : la ligne `import` doit-elle suivre la même garde que `ia` ? exemple : Marc donne à Paul « Importer : Modifier »
     sur Alpha et rien d'autre ; Paul importe un fichier qui crée des risques qu'il ne lit pas. Recommandation : oui, même garde,
     au plus prudent ; à poser au propriétaire avant de le construire).
+
+- 2026-11-30 — **G1a, relance 1 : relecture et intégration** (moment C, niveau 3, Fable 5.2) : « conforme ». Ses propres heures au socle
+  (réponse 15), Lecture et Observateur inchangés (réponse 16) ; garde de la ligne `ia` ; essai des places sans totaux figés. **Question
+  « Importer » posée au propriétaire et répondue (réponse 17)** : « Importer : Modifier » seulement si les dix lignes d'éléments sont au moins
+  sur Modifier ; construit en tête de G1b. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
