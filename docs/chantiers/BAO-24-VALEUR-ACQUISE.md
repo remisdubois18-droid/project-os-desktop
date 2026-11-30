@@ -452,6 +452,58 @@ un bloc `// --- BAO-24` … `// --- fin BAO-24` entre la l. 478 (`// --- fin BAO
   alimente l'état `no_rate` tel que prévu ; jamais un montant à 0 à sa place.
 - **Rien d'autre ne change** dans l'attendu, les essais et les mutations ci-dessus. *(Orchestrateur, moment A, D-274.)*
 
+**Corrections de la relecture du moment A (niveau 3, Fable 5.2, « prête avec corrections ») — elles priment sur le texte ci-dessus ; les décisions de la coordination qui suivent priment sur elles** *(Orchestrateur, moment A, D-274.)*
+
+**1. (bloquant) Aucune source pour l'avancement des tâches (temps passé et reste à faire).**
+`computeEarnedValue` attend `spent` et `remaining` par tâche (`earned-value.ts` l. 58-60) ; sans eux, la règle 0/100 s'applique. La source S1 ne rend que des montants. `TIMESHEETS_REMAINING_SERVICE` ne rend que le reste des éléments ouverts (`workload.ts` l. 15-19). La consigne interdit tout « appel aux méthodes des temps passés ». Le cas chiffré (T2 à 25 %, VA 3 500) est donc impossible par la méthode : la VA sortirait à 3 000.
+- Remplacer (l. 408) : « coût budgété par élément (BAO-5) ; »
+- Par : « coût budgété par élément : `resources.project` par `ctx.app.call` (`cost.items` : `itemId`, `cost`, `done` ; annulés absents), appelé seulement après la décision des droits ; temps passé et reste à faire par élément : `timesheets.summary` par `ctx.app.call` (toujours permise au catalogue, `catalog.ts` l. 509, aucun refus inscrit ; seuls `itemId`, `actual`, `remaining` sont lus, jamais `byPerson`), appelé seulement après la décision des droits ; limite écrite : ce cumul est celui d'aujourd'hui, pas celui de la date d'état ; ».
+- Corriger aussi (l. 380) : « ni appel aux méthodes des temps passés (refus inscrits) » devient « aucun appel à `timesheets.week` ni aux écritures des temps ; `timesheets.summary` seule, pour les quantités ».
+- Si la coordination refuse `timesheets.summary`, il faut une demande à BAO-4 (quantité par élément dans S1) et 2a n'est pas lançable.
+
+**2. (bloquant) Préalable G1a relance 1 absent, et « une ligne » de l'essai insuffisante.**
+CH-275 dit « après la relance 1 de G1a » ; le recalage ne cite que S1-D1. À la tête, `equipe-droits-g1a-compilation.test.ts` l. 202-208 fige `catalogue: 675` et `classees: 396`, et `domains.ts` l. 121-122 les cite. Une méthode de plus les rend rouges. La relance 1 de G1a (R1) retire ces totaux et réécrit ces mêmes fichiers.
+- Remplacer (l. 436-437) : « **après l'intégration de la relance 1 de S1-D1** »
+- Par : « **après l'intégration de la relance 1 de S1-D1 et de la relance 1 de G1a** (CH-275 ; la session vérifie au début que l'essai des places ne fige plus les totaux, sinon elle s'arrête et écrit une demande) ».
+- Ajouter à la puce « Place de la méthode » : « une ligne dans `domains.ts` (`'budget:view'`, l. 154) et la même dans l'instantané de l'essai (l. 99), ordre alphabétique : `finance.earnedValue` entre `finance.config` et `finance.exportBudget` ; rejouer `equipe-droits-g1a-*` ».
+
+**3. (bloquant, niveau 3) Ordre des décisions de droit à écrire en entier.**
+La consigne dit « lit d'abord `access.myPermissions` » sans dire que le droit des taux se lit sur l'espace, ni quoi faire si l'aperçu échoue, ni où se place `not_configured`. Or la source rend aussi `null` quand la charge n'est pas configurée (`service.ts` l. 319-320).
+- Remplacer (l. 402) : « `finance.earnedValue` lit **d'abord** `access.myPermissions` (aucune trace). États (R3) : »
+- Par : « `finance.earnedValue` décide dans cet ordre, **avant toute autre lecture** : (1) `access.myPermissions({ projectId })` : `items.list` ni `always` ni `granted` → `partial_read` ; (2) `resourcesReadable` de cette même réponse, puis `ratesReadable(access.myPermissions())` sans projet (aides de `src/core/finance/budget-outlook.ts` l. 642 et 649, importées, jamais recopiées : CH-12) → sinon `no_right` ; (3) aperçu illisible (appel qui lève) → `unavailable`, aucun autre appel ; (4) `finance.config` : budget ou charge non configurés → `not_configured`, **avant** la source S1 ; (5) lectures. Si `resources.project` rend `rateAccess: false` malgré l'aperçu → `no_right`, aucun chiffre. Toute lecture en échec → `unavailable`, phrase fixe : l'erreur n'est ni rendue ni journalisée (son texte peut porter un nom ou un taux, modèle `finance/index.ts` l. 22-25). États (R3) : ».
+
+**4. Essais et mutations : ce que la correction 3 doit prouver.**
+- Ajouter aux essais : « à `partial_read` et à `no_right`, ni `resources.project`, ni `timesheets.summary`, ni la source S1 ne sont appelés (espions) ; méthode sans charge configurée → `not_configured`, pas `unavailable` ; compte sans le droit des taux **et** méthode sans charge → `no_right` (le compte ne distingue pas) ; `resources.project` qui lève → `unavailable`, aucun texte d'erreur dans la réponse ; `partial_read` égale quel que soit le taux ; un compte qui a les taux sur l'espace mais pas `resources.project` sur le projet → `no_right`, s'il est constructible. »
+- Ajouter aux mutations : « (e6) source S1 ou `resources.project` lus à `no_right` (chiffres cachés ensuite) ; (e7) `ratesReadable` lu avec le projet au lieu de l'espace ; (e8) `not_configured` décidé avant les droits. »
+- La mutation (e1) est à garder ; (e2) seule ne tue pas (e6).
+
+**5. `reads` de la source S1 non employé.**
+La source compte tous les éléments vivants du projet, de tout type (`service.ts` l. 325-330), alors que 2a ne connaît que ceux d'`items.list`.
+- Remplacer (l. 409) : « `until` = date d'état) »
+- Par : « `until` = date d'état, `reads` = appartenance aux éléments rendus par `items.list`) ; le réalisé d'un élément rendu qui n'est pas une tâche de la charge entre au coût réel comme un élément écarté (D-264), et c'est dit ».
+
+**6. Jours de travail.**
+- Remplacer (l. 409-410) : « jours de travail par `readCalendars` »
+- Par : « jours de travail par `readCalendars(db, { projectId })` (jours portés d'un projet tenu par un prêt, D-177 ; lecture qui lève → `null`, jours du calendrier, `calendarDays: true`), même règle que `FinanceService.workDays` (`finance/service.ts` l. 76-84) ».
+
+**7. Registre, côté coordination, avant le lancement.**
+- CH-252 (l. 1563) cite `src/backend/modules/access/catalog.ts`, fichier inexistant ; lire `src/core/access/catalog.ts`.
+- CH-252 n'inscrit pas le passage `scripts/check-boundaries.mjs` (une entrée), que la consigne accorde.
+- CH-252 est encore « à résoudre » ; le passer « accepté » au lancement.
+- La section 2a ne cite pas CH-252 ; l'ajouter à « Fichiers et passages ».
+
+**8. Textes périmés de la même fiche, à dire en une phrase dans le recalage.**
+- Ajouter : « Cette section prime sur les l. 49-51 et l. 212-213 de la fiche (« coût des personnes non compté (droit) », seules les lignes comptées), remplacées par `no_right` sans aucun chiffre ; et sur « Aujourd'hui, seule la source des restes existe » (l. 378-380). »
+
+**Décisions de la coordination** *(Orchestrateur, moment A, D-274.)*
+- Correction 1 **accordée** : `timesheets.summary` (toujours permise, aucun refus inscrit) lue seulement après la décision des droits, pour
+  les quantités par élément (`itemId`, `actual`, `remaining`), jamais `byPerson` ; limite écrite : avancement d'aujourd'hui.
+- Corrections 2 à 8 retenues ; CH-252 corrigé et passé « accepté » par la coordination.
+- **Date d'état par défaut** : jour UTC, convention de `finance/service.ts` l. 80 ; limite écrite (entre minuit et 1 h ou 2 h à Paris, les
+  temps du jour n'entrent pas).
+- **`no_rate` partiel** : quand une partie seulement des temps est sans taux, l'état reste `counted` et la réponse le dit (quantité sans
+  taux, temps d'une autre unité) dans le champ d'explication du contrat s'il existe ; sinon limite écrite et demande pour 2b.
+
 ## Étape 2b, lancement (moment A, ORCH)
 
 - **Niveau 3, Fable 5.2**. Après l'intégration de 4c-2 **et** de 2a ; **jamais en même temps que 4c-3**. *(Orchestrateur, moment A, D-274.)*
