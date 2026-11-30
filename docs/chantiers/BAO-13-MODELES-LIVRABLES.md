@@ -480,3 +480,33 @@ coordination, prudente) : *(Orchestrateur, moment A, D-274.)*
 ### 2026-11-27 — annonce de la coordination (D-274)
 
 BAO-14 étape 4 relie l'emplacement « signataires » du procès-verbal à un champ de type `person` du type Document de la méthode (modèle v1 inchangé) ; une version 2 du procès-verbal avec une liste `reserves_campagne` est demandée pour l'étape 2 de BAO-13, qui suivra TB-3 dans la file du contrat des documents. *(Orchestrateur, moment A, D-274.)*
+
+## Étape 2, relance 1 (relecture du moment C, « à corriger », moment A, ORCH)
+
+- **Niveau 3 : Fable 5.2** (totaux du budget montrés seulement à qui lit le budget ; règle des fuites D-267). Branche
+  `claude/bao-13-bilan-etapes` (la même), partie de sa tête `c69f66c76` ; fusionner d'abord `claude/orch-sauvegarde` (tête `0f75fdb3d` ou
+  plus récente) et le dire au journal. **UC** : UC-22, UC-25. *(Orchestrateur, moment A, D-274.)*
+- Relecture indépendante du moment C (niveau 3, Fable 5.2) : « à corriger », deux bloquants ; le reste est conforme. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **B1 — décision par les droits seuls (D-267, au plus prudent)** : les totaux du budget ne sont repris que si `finance.budget` est
+   accordé **et** si le type des lignes du budget est lu sans condition (`readsType`, jamais un repli élément par élément :
+   `src/backend/modules/documents/service.ts` l. 2381-2387 et 2433). Un lecteur par objet n'a jamais les totaux, avec ou sans ligne
+   cachée : son bilan ne lui apprend pas qu'une ligne qu'il ne lit pas existe. Essai rouge d'abord : même lecteur, même projet avec puis
+   sans la ligne cachée, **réponse et document identiques** ; l'essai « témoin » (`tests/integration/bao13-bilan-etapes.test.ts` l. 294)
+   est retourné en conséquence (ancienne et nouvelle attente au journal). Mutation : repli élément par élément remis (rouge).
+2. **D4 accordée, après B1** : la phrase « Totaux du budget non repris : votre compte ne lit pas tout le budget du projet. » est rendue
+   **au seul compte qui génère**, dans la réponse de `generate` seulement, jamais dans le document ni dans le `report` rangé (passage borné
+   de deux lignes dans `generate`). Elle dit le droit du compte, pas l'existence d'une ligne. Essai : absente du document rangé.
+3. **B2 — procès-verbal** : la version 2 du modèle `generique.pv_recette` (`src/core/documents/library-deliverables.ts` l. 107 et 120,
+   `reserves_campagne`) **sort de cette branche** (remettre la version 1, retirer la ligne) ; elle reviendra avec l'alignement de BAO-14
+   (M5), relu par BAO-14. `tests/integration/bao14-proces-verbal.test.ts` doit être vert sans changement.
+4. **Mineurs** : la fermeture `reads` et l'objet `operation` (l. 2364-2380) passent par une aide privée commune avec
+   `assertReadsEveryUsedItem` (l. 2500-2509) ; le libellé de repli du jalon réemploie celui de `src/backend/modules/core/phases.ts`
+   l. 349 s'il est exportable, sinon demande au coordinateur ; limite écrite au journal : un lecteur des étapes qui ne lit pas tout le
+   projet ne voit aucun écart sur les lignes d'étapes (`filterDivergences`).
+5. Rejouer les essais `bao13-*`, `bao14-*`, `documents*`, `a2-`, `b2-`, `b3-`, `acces-regeneration`, `doc-modeles-deux-postes`, et l'e2e de
+   l'étape 2 sur le produit construit.
+
+**Fichiers** : ceux de l'étape 2 (consigne ci-dessus), plus le passage de deux lignes dans `generate` (D4). Jamais `.github/`, les
+contrats (sauf commentaires déjà permis par CH-131), `access/**`. *(Orchestrateur, moment A, D-274.)*
