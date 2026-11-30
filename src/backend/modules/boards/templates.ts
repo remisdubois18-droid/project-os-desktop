@@ -102,7 +102,7 @@ export class BoardTemplateService {
       const { project, def } = this.project(p.projectId, true);
       const type = findType(def, p.typeKey);
       if (!type) throw new PosError('NOT_FOUND', TEMPLATE_UNKNOWN_TYPE_MESSAGE);
-      const problem = validateTemplateDraft(p);
+      const problem = validateTemplateDraft(p, { replayed: this.replayed });
       if (problem) throw new PosError('VALIDATION', problem);
       if (!this.replayed) {
         const active = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM board_card_templates WHERE project_id = ? AND archived_at IS NULL', project.id);

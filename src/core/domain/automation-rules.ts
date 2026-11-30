@@ -16,9 +16,9 @@ import { cutColumnName } from './board';
 import { dayNumber, isIsoDate, toIsoDate } from './dates';
 import { MAX_DATE, workdaysLeft, type WorkCalendar } from './workdays';
 import { triggersAutomation, type CardEventKind, type EventOrigin } from './automation-events';
+import { CONTROL_CHARS, DIRECTION_CHARS, hasInvisibleChar, stripInvisibleChars } from './text';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const FORBIDDEN_IN_NAME = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤⁦-⁩﻿]/u;
 
 /* ------------------------------------------------------------------------------------------------ Bornes */
 
@@ -113,15 +113,20 @@ export const tooManyConditionsMessage = (): string => `Une règle pose ${RULE_CO
 
 /**
  * Nom d'une règle (facultatif) : blancs réduits, **coupé** à 60 signes par la seule coupe du noyau (`cutColumnName`, idempotente, jamais au
- * milieu d'une paire de substitution ni d'un accent décomposé). Un nom forgé est **refusé** (caractère de commande, marque de direction,
- * signe de largeur nulle). Rend `''` pour « sans nom ».
+ * milieu d'une paire de substitution ni d'un accent décomposé). Un nom saisi qui porte un caractère invisible ou trompeur est **refusé**
+ * (`hasInvisibleChar`, CH-12 ; emoji composés admis, D-267, réponse 1), sauf s'il est, après `trim()`, le nom déjà gardé (`kept` : l'éditeur
+ * le renvoie avec la règle) ; au rejeu (`replayed`), seuls contrôles et marques de direction sont refusés (B2, B3 de D-274). Après la coupe,
+ * un nom sans invisible est nettoyé encore (B5 : un ZWJ final ou un sélecteur orphelin laissé par la coupe) ; un nom gardé ou reçu qui en
+ * porte reste tel quel. Rend `''` pour « sans nom ».
  */
-export function cleanRuleName(raw: unknown): Check<string> {
+export function cleanRuleName(raw: unknown, { replayed = false, kept = null }: { replayed?: boolean; kept?: string | null } = {}): Check<string> {
   if (raw === undefined || raw === null) return { ok: true, value: '' };
   if (typeof raw !== 'string') return bad('Le nom d’une règle est un texte.');
-  if (FORBIDDEN_IN_NAME.test(raw)) return bad('Le nom d’une règle ne peut pas contenir de caractère de commande, de marque de direction ou de signe invisible.');
-  const cut = cutColumnName(raw.replace(/\s+/g, ' ').trim());
-  return { ok: true, value: cut };
+  const refused = raw.trim() !== kept && (replayed ? CONTROL_CHARS.test(raw) || DIRECTION_CHARS.test(raw) : hasInvisibleChar(raw));
+  if (refused) return bad('Le nom d’une règle ne peut pas contenir de caractère de commande, de marque de direction ou de signe invisible.');
+  const text = raw.replace(/\s+/g, ' ').trim();
+  const cut = cutColumnName(text);
+  return { ok: true, value: hasInvisibleChar(text) ? cut : stripInvisibleChars(cut).trim() };
 }
 
 /* ------------------------------------------------------------------------------------------------ Lecture / validation */

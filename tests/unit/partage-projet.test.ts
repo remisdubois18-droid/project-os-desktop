@@ -164,7 +164,7 @@ describe('responsable (N+1) : chaîne, cycle, lecture dérivée', () => {
     asg('2', 'ben', SHARING_ROLE_IDS.write, P2),
     asg('3', 'zoe', SHARING_ROLE_IDS.owner, P3),
   ];
-  const withDerived = (accs = accounts, asgs = assignments): AccessState => ({ ...state(accs, asgs), derivedReads: derivedReads(accs, asgs) });
+  const withDerived = (accs = accounts, asgs = assignments): AccessState => ({ ...state(accs, asgs), derivedReads: derivedReads(accs, asgs, roles, RULES) });
 
   it('toute la chaîne des subordonnés, directs et indirects, jamais le compte lui-même ni ses supérieurs', () => {
     expect([...subordinatesOf(accounts, 'dir')].sort()).toEqual(['anne', 'ben', 'chef']);
@@ -184,11 +184,11 @@ describe('responsable (N+1) : chaîne, cycle, lecture dérivée', () => {
   it('un cycle déjà présent dans les données (réplication fautive) ne boucle pas et ne rend rien de plus', () => {
     const broken = [accM('a', 'A', 'b'), accM('b', 'B', 'a')];
     expect([...subordinatesOf(broken, 'a')]).toEqual(['b']);
-    expect(derivedReads(broken, [asg('1', 'b', SHARING_ROLE_IDS.owner, P1)])).toEqual([{ accountId: 'a', projectId: P1, viaAccountId: 'b' }]);
+    expect(derivedReads(broken, [asg('1', 'b', SHARING_ROLE_IDS.owner, P1)], roles, RULES)).toEqual([{ accountId: 'a', projectId: P1, viaAccountId: 'b' }]);
   });
 
   it('projets de l’équipe : ceux où un subordonné a une attribution de projet ; rien pour un accès d’espace', () => {
-    const reads = derivedReads(accounts, [...assignments, asg('4', 'ben', SHARING_ROLE_IDS.read, P1), { ...asg('5', 'anne', SHARING_ROLE_IDS.read, ''), scope: { kind: 'workspace' } }]);
+    const reads = derivedReads(accounts, [...assignments, asg('4', 'ben', SHARING_ROLE_IDS.read, P1), { ...asg('5', 'anne', SHARING_ROLE_IDS.read, ''), scope: { kind: 'workspace' } }], roles, RULES);
     const of = (id: string) => reads.filter((r) => r.accountId === id).map((r) => r.projectId).sort();
     expect(of('dir')).toEqual([P1, P2]);
     expect(of('chef')).toEqual([P1, P2]);
@@ -214,11 +214,13 @@ describe('responsable (N+1) : chaîne, cycle, lecture dérivée', () => {
     expect(can('projects.get', s, 'chef', P3)).toBe(false);
   });
 
-  it('même étendue que le rôle Lecture : aucune méthode de plus, aucune de moins', () => {
+  it('étendue du rôle Lecture sans le groupe `providers` (étape 1c, D-274) : aucune méthode de plus, seulement l’assistant en moins', () => {
     const viaManager = withDerived([accM('m', 'M'), accM('s', 'S', 'm')], [asg('1', 's', SHARING_ROLE_IDS.owner, P1)]);
     const viaRole = state([accM('m', 'M')], [asg('1', 'm', SHARING_ROLE_IDS.read, P1)]);
     const effective = (st: AccessState) => [...RULES.values()].filter((r) => can(r.method, st, 'm', P1)).map((r) => r.method);
-    expect(effective(viaManager)).toEqual(effective(viaRole));
+    const assistant = (m: string) => RULES.get(m)!.group === 'providers' && RULES.get(m)!.status !== 'always';
+    expect(effective(viaManager)).toEqual(effective(viaRole).filter((m) => !assistant(m)));
+    expect(effective(viaRole).filter(assistant)).toEqual(expect.arrayContaining(['providers.preview', 'providers.runs', 'providers.askPreview', 'providers.askRuns']));
   });
 
   it('lien retiré, ou compte hors de l’équipe : plus de lecture ; responsable désactivé : aucune décision accordée', () => {
@@ -241,8 +243,10 @@ describe('responsable (N+1) : chaîne, cycle, lecture dérivée', () => {
     const eff = (method: string) => effectiveCapability({ rule: RULES.get(method)!, account: s.accounts[0]!, state: s, projectName: (id) => id, projectId: P1 }).decision;
     expect(eff('items.list')).toBe('granted');
     expect(eff('items.create')).toBe('denied');
-    // Ce que le N+1 « détient » pour la délégation : des lectures de projet seulement.
-    expect(heldPermissions(s, 'dir').every((h) => h.scope.kind === 'project' && h.grant.kind === 'nature' && h.grant.nature === 'read' && h.rule === null)).toBe(true);
+    // Ce que le N+1 « détient » pour la délégation : des lectures de projet seulement (par groupe, sans `providers` : étape 1c).
+    const held = heldPermissions(s, 'dir');
+    expect(held.length).toBeGreaterThan(0);
+    expect(held.every((h) => h.scope.kind === 'project' && h.grant.kind === 'group' && h.grant.group !== 'providers' && h.grant.nature === 'read' && h.rule === null)).toBe(true);
   });
 });
 
