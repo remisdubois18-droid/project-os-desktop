@@ -1358,7 +1358,9 @@ On imprime 30 colonnes, 500 cartes par colonne et 2 000 cartes au plus à la foi
 L’onglet **Schémas** d’un projet sert à dessiner, au choix :
 
 - une **carte d’idées** : une idée centrale et ses branches ;
-- une **procédure** : des étapes, des décisions, un début et une fin, rangés par acteur.
+- une **procédure** : des étapes, des décisions, un début et une fin, rangés par acteur ;
+- un **tableau blanc** : des formes, des notes, du texte, des flèches et des tracés à main levée, posés librement (voir
+  « Le tableau blanc », plus bas).
 
 Il est présent dès que la méthode du projet a un type de document.
 
@@ -1368,10 +1370,10 @@ Un schéma est un **document du projet**. Il se retrouve donc aussi dans l’ong
 ### Créer un schéma
 
 1. Ouvrez l’onglet **Schémas**, puis cliquez sur **Nouveau schéma**.
-2. Donnez un titre et choisissez la sorte : **Carte d’idées** ou **Procédure**. Si la méthode a plusieurs types de
-   document, choisissez-en un.
+2. Donnez un titre et choisissez la sorte : **Carte d’idées**, **Procédure** ou **Tableau blanc**. Si la méthode a
+   plusieurs types de document, choisissez-en un.
 3. Cliquez sur **Créer le schéma** : il s’ouvre avec son premier nœud (le titre, pour une carte ; « Début », pour une
-   procédure).
+   procédure) ; un tableau blanc s’ouvre vide.
 
 ### Ce que montre l’écran
 
@@ -1433,6 +1435,61 @@ Une procédure se lit par ses liens, dans le sens des flèches.
 Le plan numérote les étapes dans l’ordre de lecture et écrit les décisions en clair : « 7. Décision : Avis favorable ?
 (couloir : Direction) — si « Oui » alors étape 8 ; si « Non » alors étape 4 ».
 
+### Le tableau blanc
+
+Un tableau blanc se dessine librement : rien n’est rangé automatiquement. Il est enregistré, versionné, exporté et
+imprimé comme les autres schémas.
+
+**Ce que montre l’écran.** En haut, **Ajouter** (note, texte, rectangle, ellipse, losange) et les **outils** :
+
+- **Sélection** : choisir un élément, le déplacer, le redimensionner par ses poignées, tirer une flèche d’un élément vers
+  un autre ; glisser le fond déplace la vue ; la molette et les boutons en bas du dessin zooment.
+- **Rectangle**, **Ellipse**, **Losange**, **Note**, **Texte** : un clic dans le dessin pose l’élément ; l’outil revient
+  ensuite sur « Sélection » et le texte de l’élément est prêt à être tapé.
+- **Flèche** : un clic sur un élément, puis sur un autre.
+- **Crayon** : un tracé à main levée, à la souris, au stylet ou au doigt, avec la couleur et l’épaisseur choisies
+  (fin, moyen, épais). Un tracé très long est coupé et l’écran le dit sous le dessin.
+- **Gomme** : un clic sur un tracé le retire entier.
+
+À droite, le **plan du tableau blanc** : les textes des éléments de haut en bas, puis de gauche à droite ; les flèches
+(« A → B ») ; puis le nombre de tracés à main levée, qui n’ont pas d’équivalent en texte. Sous le plan, l’**élément
+choisi** : son texte, sa couleur, la tâche reliée (pour une note), ses flèches.
+
+**Notes.** Une note est jaune tant qu’on ne lui donne pas d’autre couleur, et son texte peut tenir sur plusieurs lignes
+(30 lignes et 2 000 signes au plus). Dans le texte d’une note, **Entrée fait un retour à la ligne** ; **Ctrl + Entrée**
+valide, Échap abandonne. Les lignes vides au début et à la fin d’une note sont retirées à l’enregistrement. Une note peut
+désigner une tâche du projet (« Tâche reliée »), comme une branche de carte d’idées : seul le lien est rangé, et le
+titre suit la tâche. Une forme ou un texte reste libre.
+
+**Au clavier**, depuis le plan du tableau blanc :
+
+| Geste | Touches |
+|---|---|
+| Choisir un élément | flèches haut et bas |
+| Ajouter une note, un texte ou une forme | Alt + N, flèches gauche et droite pour choisir, Entrée |
+| Modifier le texte | F2, saisir, Entrée (dans une note : Ctrl + Entrée) |
+| Tirer une flèche vers un autre élément | Alt + L, choisir l’élément, puis « Relier » |
+| Déplacer | Alt + flèches (avec Maj : grand pas) |
+| Supprimer (avec ses flèches) | Suppr |
+| Annuler le dernier changement | Ctrl + Z |
+| Enregistrer | Ctrl + S |
+
+**Le crayon n’a pas d’équivalent au clavier** : un tracé se dessine à la souris, au stylet ou au doigt. Tout le reste se
+fait aussi au clavier. L’écran le rappelle sous les outils.
+
+**Exports.** **SVG**, **PDF** et **PNG**, comme les autres schémas. L’export pour Visio (.vsdx) n’est pas proposé pour
+un tableau blanc.
+
+**Limites.**
+
+- Une image ou un fichier ne se colle ni ne se dépose sur un tableau blanc.
+- Un tableau blanc compte au plus 2 000 éléments, 2 000 tracés et 100 000 points de tracé en tout ; son fichier, 4 Mio.
+- À l’écran, une flèche part du côté droit d’un élément et arrive au côté gauche de l’autre ; dans l’image exportée,
+  elle va de bord à bord. Le lien est le même.
+- Un tableau blanc est écrit dans un format plus récent que la carte et la procédure : une version de l’application
+  antérieure aux tableaux blancs ne sait pas le lire. **En équipe**, tous les postes doivent être à jour pour qu’un
+  tableau blanc s’y range et s’y ouvre.
+
 ### Enregistrer
 
 **Enregistrer** fait la version suivante. Si quelqu’un a enregistré une version depuis que vous avez ouvert le schéma,
@@ -1462,7 +1519,8 @@ choix ; un fichier existant n’est remplacé qu’après votre confirmation.
 
 ### Limites à connaître
 
-- Un libellé est du **texte simple** : 300 caractères au plus, sans saut de ligne. Une image ou un fichier ne se colle
+- Un libellé est du **texte simple** : 300 caractères au plus, sans saut de ligne (sauf le texte d’une note de tableau
+  blanc, qui peut tenir sur plusieurs lignes). Une image ou un fichier ne se colle
   pas dans un schéma ; d’un texte mis en forme, seul le texte est gardé.
 - Un schéma compte au plus 2 000 nœuds et 10 000 liens ; son fichier, 4 Mio.
 - Dans l’image exportée, un libellé trop long pour son nœud est coupé et fini par « … » ; le plan le garde en entier.

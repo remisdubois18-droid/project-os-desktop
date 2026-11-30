@@ -62,20 +62,24 @@
   border-radius: 2px;
   border-top-width: 4px;
 }
-.whiteboard-node--note {
-  align-items: flex-start;
+/* Alignement comme l'ancrage du SVG (`data-align`, tiré de la forme par `whiteboard-flow.ts`) : note et texte à gauche, au
+   milieu en hauteur ; formes au centre. La marge intérieure d'une note est posée en ligne par le canevas (`NOTE_PADDING` du
+   noyau) ; sa couleur par défaut vient de la règle du noyau (classe `diagram-color--…`) : rien ici ne les recopie. */
+.whiteboard-node[data-align='start'] {
   justify-content: flex-start;
   text-align: left;
 }
-.whiteboard-node--note .whiteboard-node__text {
-  padding: 8px 10px;
+.whiteboard-node[data-align='start'] .whiteboard-node__text {
   max-width: 100%;
   box-sizing: border-box;
 }
-/* Texte : sans cadre ni fond. */
+/* Texte : sans cadre ni fond ; coloré, il prend la couleur de son trait (comme dans le SVG). */
 .whiteboard-node--text .whiteboard-node__shape {
   background: none;
   border-color: transparent;
+}
+.whiteboard-node--text.whiteboard-node--colored {
+  color: var(--diagram-border);
 }
 .whiteboard-node__text {
   position: relative;

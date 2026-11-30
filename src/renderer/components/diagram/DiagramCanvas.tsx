@@ -18,7 +18,7 @@ import { toFlowEdges, toFlowNodes, type DiagramFlowNode, type DiagramNodeData, t
 import './diagram.css';
 
 /** Libellés de la brique, en français (lus par les lecteurs d'écran). */
-const ARIA_FR: Partial<AriaLabelConfig> = {
+export const ARIA_FR: Partial<AriaLabelConfig> = {
   'node.a11yDescription.default': 'Les gestes au clavier se font depuis le plan du schéma : Alt + flèches pour déplacer, F2 pour renommer, Suppr pour supprimer.',
   'node.a11yDescription.keyboardDisabled': 'Les gestes au clavier se font depuis le plan du schéma : Alt + flèches pour déplacer, F2 pour renommer, Suppr pour supprimer.',
   'node.a11yDescription.ariaLiveMessage': ({ direction, x, y }) => `Nœud déplacé ${direction}. Nouvelle position : ${Math.round(x)}, ${Math.round(y)}.`,
@@ -34,7 +34,7 @@ const ARIA_FR: Partial<AriaLabelConfig> = {
 const ATTRIBUTION_LABEL = 'Schéma dessiné avec la bibliothèque React Flow';
 
 /** Thème posé par `shell/theme.ts` sur la racine (`data-theme`) ; suivi en direct. */
-function useColorMode(): ColorMode {
+export function useColorMode(): ColorMode {
   const read = (): ColorMode => (globalThis.document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   const [mode, setMode] = useState<ColorMode>(read);
   useEffect(() => {

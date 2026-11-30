@@ -9,12 +9,13 @@
  * listes de points entre ses états (essai `tableau-blanc-4-annulation`).
  *
  * Identifiants : l'appelant donne l'identifiant d'un élément ou d'un tracé nouveau ; le noyau refuse un identifiant en
- * double ou déjà porté (éléments et tracés partagent l'espace des identifiants). L'aide « premier identifiant libre »
- * (`freeId` de `model-ops.ts`) est privée : demande TB-D17 de la fiche, sans recopie en attendant.
+ * double ou déjà porté (éléments et tracés partagent l'espace des identifiants). L'éditeur le tire de `newWhiteboardId`,
+ * qui passe à l'aide commune `freeId` (`model-ops.ts`, exportée par TB-D17) l'union des identifiants des éléments **et**
+ * des tracés.
  */
 import { PosError } from '../../../core/contracts/errors';
 import { checkWhiteboard, displayLabel, type DiagramColor, type WhiteboardEdge, type WhiteboardModel, type WhiteboardNode, type WhiteboardShape, type WhiteboardStroke, type WhiteboardStrokeWidth } from '../../../core/diagrams';
-import { cleanLabel } from './model-ops';
+import { cleanLabel, freeId } from './model-ops';
 
 export type WhiteboardOpResult = { ok: true; model: WhiteboardModel; selected: string | null; message: string } | { ok: false; message: string };
 
@@ -24,6 +25,14 @@ export const WHITEBOARD_UNDO_MAX = 50;
 /** Pile d'annulation après un geste : `base` (le modèle d'avant) en haut, 50 états au plus ; la pile reçue n'est pas modifiée. */
 export function pushUndo(stack: readonly WhiteboardModel[], base: WhiteboardModel): WhiteboardModel[] {
   return [...stack.slice(-(WHITEBOARD_UNDO_MAX - 1)), base];
+}
+
+/**
+ * Premier identifiant libre d'un élément (`n1`, `n2`…) ou, avec le préfixe `s`, d'un tracé : libre parmi les éléments **et**
+ * les tracés (le noyau refuse un tracé qui porte l'identifiant d'un élément, et réciproquement).
+ */
+export function newWhiteboardId(model: Pick<WhiteboardModel, 'nodes' | 'strokes'>, prefix: 'n' | 's' = 'n'): string {
+  return freeId(new Set([...model.nodes.map((n) => n.id), ...model.strokes.map((s) => s.id)]), prefix);
 }
 
 const refuse = (message: string): WhiteboardOpResult => ({ ok: false, message });

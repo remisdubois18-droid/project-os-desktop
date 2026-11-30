@@ -42,7 +42,7 @@ function finish(next: DiagramModel, selected: string | null, message: string): O
   }
 }
 
-function freeId(used: ReadonlySet<string>, prefix: string): string {
+export function freeId(used: ReadonlySet<string>, prefix: string): string {
   for (let k = 1; ; k++) if (!used.has(`${prefix}${k}`)) return `${prefix}${k}`;
 }
 
