@@ -1484,6 +1484,14 @@ un tableau blanc.
 
 - Une image ou un fichier ne se colle ni ne se dépose sur un tableau blanc.
 - Un tableau blanc compte au plus 2 000 éléments, 2 000 tracés et 100 000 points de tracé en tout ; son fichier, 4 Mio.
+- **Image PNG d’un grand tableau blanc** : elle est réduite comme celle des schémas, et l’application le dit (« Schéma
+  trop grand pour une image à sa taille : il a été réduit pour tenir dans 16 384 points de côté… »). Le SVG et le PDF
+  gardent tout le détail. Pour un tableau blanc aux bornes, l’image est réduite au 1/25 et ses textes ne se lisent
+  plus : exportez alors en SVG. Un tel tableau blanc peut mettre une demi-minute à s’ouvrir, et son image autant à se
+  faire ; si le poste ne peut pas la faire, l’application le dit et propose le SVG ou le PDF.
+- **Impression (PDF) d’un très grand tableau blanc** : au-delà de 20 Mio, elle est refusée (« Impression impossible : le
+  document dépasse 20 Mio. Réduisez le contenu, puis recommencez. ») ; rien n’est écrit, et l’export en **SVG** reste
+  possible (jusqu’à 34 Mio environ pour un tableau blanc aux bornes).
 - À l’écran, une flèche part du côté droit d’un élément et arrive au côté gauche de l’autre ; dans l’image exportée,
   elle va de bord à bord. Le lien est le même.
 - Un tableau blanc est écrit dans un format plus récent que la carte et la procédure : une version de l’application
