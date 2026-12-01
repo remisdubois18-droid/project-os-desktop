@@ -117,7 +117,7 @@ graphique** ouvre un tableau des mêmes valeurs ; un lecteur d’écran lit une 
 par catégorie : 2 catégories. Matériel : … ; dépassement. »). Les barres portent aussi des motifs, pour ne pas dépendre
 de la couleur seule. Le graphique suit le thème clair ou sombre sans recharger ; à l’impression, il garde une largeur
 fixe et le tableau des données est imprimé ouvert. Si le graphique ne peut pas s’afficher, un message le dit et le
-tableau des données reste. Pas encore intégré ni vérifié sur le produit assemblé ; essayé sous Linux par le chantier
+tableau des données reste. Intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-19) ; essayé par le chantier
 (e2e `bao-6-graphiques.spec.ts`) ; Windows non vérifié.
 
 ### Prévision du budget
@@ -285,8 +285,7 @@ d’une ligne sans date à répartition lisible, vont en « **Année non connue*
 La ligne entière — son nombre, son coût final estimé, ses restes et son écart — compte dans la rangée qui porte son
 commandé et son payé ; les rangées nées de la seule répartition ne portent que du prévu. Pour chaque colonne, la somme des
 rangées égale les totaux du projet. Les tableaux par année de l’écran et de l’export ont les mêmes rangées.
-Livré sur la branche du chantier BAO-8 (sous-étape 4c-2), essayé sous Linux ; pas encore intégré au produit assemblé ;
-Windows non vérifié.
+Chantier BAO-8 (sous-étape 4c-2). Intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-27) ; Windows non vérifié.
 
 **Pièces d’achat liées à une ligne.** Quand la méthode a aussi le module « Marchés et achats », les commandes et les
 factures non annulées dont le champ « Ligne budgétaire » désigne une ligne sont lues avec le budget :
@@ -305,12 +304,11 @@ factures non annulées dont le champ « Ligne budgétaire » désigne une ligne 
   seulement** : aucune alerte du projet, rien au tableau de bord, aucun total modifié ; les montants saisis ne sont jamais
   remplacés ;
 - **en équipe**, un compte ne reçoit que les pièces qu’il lit, et aucune s’il n’a pas « Lire les marchés et achats » : le
-  budget, ses rangées par année, l’explication et l’écart sont alors ceux du même projet sans les autres pièces.
-  Limite connue : un compte qui lit sans condition tous les éléments de l’espace mais n’a pas « Lire les marchés et
-  achats » reçoit encore les pièces dans le budget (il les lit déjà une à une) ; correction demandée à la coordination.
+  budget, ses rangées par année, l’explication et l’écart sont alors ceux du même projet sans les autres pièces. C’est
+  vrai aussi pour un compte qui lit sans condition tous les éléments de l’espace : sans « Lire les marchés et achats »,
+  il ne reçoit aucune pièce dans le budget.
 
-Livré sur la branche du chantier BAO-8 (sous-étape 4c-3), essayé sous Linux ; pas encore intégré au produit assemblé ;
-Windows non vérifié.
+Chantier BAO-8 (sous-étape 4c-3). Intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-27) ; Windows non vérifié.
 
 ### Exporter le budget
 
@@ -487,7 +485,7 @@ absence, la case « Alsace-Moselle ») sur une date passée recompte aussi la ch
 
 ### Lisser la charge
 
-*Section du chantier BAO-26, étape 4 (UC-18) : fonction livrée sur la branche du chantier, à intégrer et vérifier sur le produit assemblé.*
+*Section du chantier BAO-26, étape 4 (UC-18) : intégrée et vérifiée sur le produit assemblé (Linux, vérification complète du 2026-11-27) ; Windows non vérifié.*
 
 Onglet **Lissage** (présent quand la méthode configure la charge, comme l’onglet « Charge ») : le bouton **Proposer un lissage** cherche, pour chaque période en
 surcharge de l’onglet « Charge », des éléments à repousser pour que la charge de chaque personne tienne dans sa capacité du projet. Il ne fait que **proposer** :
@@ -530,7 +528,7 @@ compte. »), et l’onglet « Charge » (compté par le logiciel avec tous les j
 
 ## Ressources : taux, affectations et coût
 
-*Paragraphe du chantier BAO-5 (UC-18) : fonction livrée sur la branche du chantier, pas encore intégrée ni vérifiée sur le produit assemblé
+*Paragraphe du chantier BAO-5 (UC-18) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-20 pour l’onglet, du 2026-11-23 pour la charge partagée du portefeuille) ; Windows non vérifié
 (l’état fait foi dans `STATUS.md`).*
 
 L’onglet **Ressources** d’un projet (à côté de « Budget » et de « Charge », quand la méthode du projet compte une charge) sert à **prévoir une charge et un
@@ -599,7 +597,7 @@ Limites :
 
 ## Personnes : liste, choix et fusion confirmée
 
-*Paragraphe du chantier RES-PERS (UC-18, UC-16) : fonction livrée sur la branche du chantier, pas encore intégrée ni vérifiée sur le produit assemblé
+*Paragraphe du chantier RES-PERS (UC-18, UC-16) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-18) ; Windows non vérifié
 (l’état fait foi dans `STATUS.md`).*
 
 La fenêtre **Liste des personnes** (lien « Liste des personnes… », au-dessus de la charge du projet et de la charge partagée du portefeuille) garde les
@@ -612,7 +610,7 @@ de les fusionner : au-dessus de la charge du projet, de la charge partagée du p
 d’office** : cliquez « Fusionner… », choisissez le nom gardé, puis confirmez ; « Ne rien fusionner » ne change rien. Une initiale ambiguë (« J. Martin »
 devant « Jean Martin » et « Jacques Martin ») propose chaque paire : c’est vous qui savez.
 
-*Paragraphes du chantier RES-PERS2 (UC-18, UC-16) : fonction livrée sur la branche du chantier, pas encore intégrée ni vérifiée sur le produit assemblé
+*Paragraphes du chantier RES-PERS2 (UC-18, UC-16) : intégrés et vérifiés sur le produit assemblé (Linux, vérification complète du 2026-11-19) ; Windows non vérifié
 (l’état fait foi dans `STATUS.md`).*
 
 **Ce sont deux personnes différentes.** Si les deux noms proposés ne sont pas la même personne, la fenêtre de fusion offre « Ce sont deux personnes
@@ -678,11 +676,11 @@ est liée ; une personne liée ne prend pas un autre nom que celui de son compte
 le nom du compte, son ancien nom devient une autre écriture) : une fenêtre demande de la confirmer, et rien n’est lié sans cela. « Aucun compte » retire le
 lien et propose de reprendre l’ancien nom, ce qui défait cette fusion. En équipe, **on ne se relie pas soi-même** à une personne de la liste, même
 Administrateur : votre propre compte ne vous est pas proposé (ni accepté par le serveur), demandez-le à un autre chef de projet ou à l’administrateur ;
-vous délier de votre personne reste permis. *(EQUIPE-DROITS, étape 5a : livrée sur la branche du chantier, pas encore intégrée.)* De même, en équipe,
+vous délier de votre personne reste permis. *(EQUIPE-DROITS, étape 5a : intégrée et vérifiée sur le produit assemblé (Linux, vérification complète du 2026-11-27) ; Windows non vérifié.)* De même, en équipe,
 **on ne fusionne pas un nom dans sa propre personne**, même Administrateur : quand l’une des deux écritures est votre personne (ou le deviendrait, sous le
 nom de votre compte), « Fusionner » est désactivé et la fenêtre le dit ; un autre chef de projet ou l’administrateur fait la fusion, et les temps de la
 personne absorbée suivent alors votre personne. Un administrateur seul donne d’abord le droit de tenir la liste à un autre compte. « Ce sont deux
-personnes différentes » reste permis. *(EQUIPE-DROITS, étape 5b : livrée sur la branche du chantier, pas encore intégrée.)*
+personnes différentes » reste permis. *(EQUIPE-DROITS, étape 5b : intégrée et vérifiée sur le produit assemblé (Linux, vérification complète du 2026-11-30) ; Windows non vérifié.)*
 
 L’export des données « sans les noms des autres » remplace aussi les noms de la liste, leurs autres écritures, le nom de qui a confirmé une fusion, et,
 pour les « personnes distinctes », les deux noms et le nom de qui l’a noté.
@@ -918,7 +916,7 @@ l’onglet « Ressources » suivent une fusion autrement (à la lecture, par le 
 Les encarts « Risques principaux » et « Budget » résument la situation et ouvrent les onglets détaillés. L’encart
 « Budget » montre aussi l’alerte de dépassement du payé d’une ligne que votre compte lit ; l’export du tableau de bord la
 nomme « Dépassement à expliquer » (cause obligatoire) ou « Dépassement du commandé » (cause facultative) (chantier BAO-8,
-relance 1 de l’étape 4a, pas encore intégrée).
+relance 1 de l’étape 4a : intégrée et vérifiée sur le produit assemblé (Linux, vérification complète du 2026-11-25) ; Windows non vérifié).
 
 ![Encarts Risques et Budget](images/15-cockpit-risques-budget.webp)
 
@@ -998,8 +996,8 @@ chaque pièce et la date de paiement de chaque facture. Facturé ne vaut jamais 
 les factures qui ont une date de paiement ; « dont payé : non connu » quand aucun type de facture lié ne désigne la date de
 paiement ; entre les deux, le montant payé suivi du nombre de factures d’un type sans date de paiement. L’écart avec les
 pièces sera montré sous la ligne du budget, sans alerte du projet ; l’affichage dans l’onglet Budget vient avec une
-prochaine version du budget. Cet affichage est livré sur la branche du chantier BAO-8 (sous-étape 4c-3, pas encore
-intégrée au produit assemblé) : voir « Par année et par nature », « Pièces d’achat liées à une ligne ».
+prochaine version du budget. Cet affichage est intégré et vérifié sur le produit assemblé (chantier BAO-8, sous-étape 4c-3 ; Linux,
+vérification complète du 2026-11-27 ; Windows non vérifié) : voir « Par année et par nature », « Pièces d’achat liées à une ligne ».
 
 **Droits.** Lire les marchés et achats relève du groupe « Budget et charge » (« Lire les marchés et achats »). En équipe,
 un compte ne voit que les marchés, avenants, pièces et fournisseurs qu’il a le droit de lire : un fournisseur ou un devis

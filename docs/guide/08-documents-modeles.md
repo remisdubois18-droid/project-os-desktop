@@ -176,7 +176,7 @@ de la liste à « Tous les modèles » ou « Sans méthode » (badge « Biblioth
 origine), sans méthode ; vous pouvez ensuite lui **Choisir la méthode**, la
 **Retirer**, l’**Archiver** et la **Restaurer**. Rien n’est retiré automatiquement.
 
-*Paragraphe du chantier BAO-13 (UC-23, UC-24, UC-25) : fonction livrée sur la branche du chantier, pas encore intégrée ni vérifiée sur le produit assemblé
+*Paragraphe du chantier BAO-13 (UC-23, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-20) ; Windows non vérifié
 (l’état fait foi dans `STATUS.md`).*
 
 Quatre de ces sept modèles sont des **livrables** : **Note de cadrage** (contexte, besoin et objectifs, périmètre,
@@ -191,8 +191,8 @@ procès-verbal fournit le modèle seulement : la **décision**, les **réserves*
 décision** sont saisis par une personne (jamais préremplis) ; la préparation et le suivi de la recette sont l’objet du
 chantier recette (BAO-14), à venir : c’est cette recette qui reliera ces emplacements ; tant qu’elle n’existe pas, ils restent à relier à la main. Aucune signature électronique.
 
-*Paragraphe du chantier BAO-13, étape 2 (UC-22, UC-24, UC-25) : fonction livrée sur la branche du chantier, pas encore
-intégrée ni vérifiée sur le produit assemblé (l’état fait foi dans `STATUS.md`).*
+*Paragraphe du chantier BAO-13, étape 2 (UC-22, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-30) ;
+Windows non vérifié (l’état fait foi dans `STATUS.md`).*
 
 Le **Bilan de projet** (version 2 du catalogue) reprend aussi les **étapes et jalons** du projet : la liste **Étapes du
 projet** (une ligne par étape de la méthode : étape, statut « À venir », « En cours » ou « Passée », jalon de sortie, fin

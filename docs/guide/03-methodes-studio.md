@@ -568,8 +568,8 @@ projet » n’est pas encore exigé pour changer de méthode (demande STU-19, co
 
 ### Estimation à trois points et type Jalon
 
-> Chantier BAO-26, étape 1 (estimation à trois points) : livrée sur la branche du chantier le 2026-11-19, pas encore intégrée.
-> Essais automatiques sous Linux (`bao26-trois-points`) ; jamais essayée par une personne ni sous Windows.
+> Chantier BAO-26, étape 1 (estimation à trois points) : intégrée et vérifiée sur le produit assemblé (Linux, vérification complète du 2026-11-20) ; Windows non vérifié.
+> Essais automatiques sous Linux (`bao26-trois-points`) ; jamais essayée par une personne.
 
 Dans un brouillon de méthode, onglet **Types d’éléments**, l’encart **Estimation à trois points** ajoute à un type de
 votre choix :
@@ -596,8 +596,8 @@ enregistré avant **Enregistrer le brouillon**. Les méthodes fournies ne contie
 votre copie (question ouverte au propriétaire). Limite : la fiche affiche l’écart type avec un point décimal (« 1.7 »),
 comme tout champ calculé aujourd’hui.
 
-> Chantier BAO-26, étape 2 (type Jalon) : livrée sur la branche du chantier le 2026-11-19, pas encore intégrée. Essais
-> automatiques sous Linux (`bao26-jalon`, `bao26-jalons`) ; jamais essayée par une personne ni sous Windows.
+> Chantier BAO-26, étape 2 (type Jalon) : intégrée et vérifiée sur le produit assemblé (Linux, vérification complète du 2026-11-20) ; Windows non vérifié. Essais
+> automatiques sous Linux (`bao26-jalon`, `bao26-jalons`) ; jamais essayée par une personne.
 
 Dans le même onglet, l’encart **Type Jalon** ajoute un type « Jalon » : un point de repère daté du projet, avec un titre,
 un champ **Date**, un **Responsable** facultatif et ses propres statuts, **Prévu** (à faire) et **Atteint** (terminé).
