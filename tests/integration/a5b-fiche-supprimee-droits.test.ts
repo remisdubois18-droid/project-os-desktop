@@ -160,7 +160,7 @@ describe('a5b (e) rôle à règle', () => {
     expect(leaks(events)).toBe(false);
   });
 
-  it('constat (droits sur mesure) : liste de tout le projet accordée mais lecture d’élément à règle — l’élément supprimé est rendu par la liste comme l’est un élément vivant', async () => {
+  it('droits sur mesure : liste de tout le projet accordée mais lecture d’élément à règle — ni l’élément vivant ni l’élément supprimé ne sont rendus par la liste (écart fermé par EQUIPE-DROITS 1b)', async () => {
     const w = await world();
     const alive = await w.a.call('items.create', { projectId: w.alpha.id, typeKey: 'action', title: 'Action vivante', fields: { responsable: 'Autre' } });
     await asAccount(w, 'Lise', [
@@ -169,10 +169,10 @@ describe('a5b (e) rôle à règle', () => {
     ]);
     const living = await w.a.call('items.list', { projectId: w.alpha.id, ids: [alive.id] });
     const deleted = await targeted(w.a, w.alpha.id, w.action.id);
-    // Écart déjà présent pour les éléments vivants (hors périmètre) : la liste n'a pas de filtre par élément en sortie.
-    // La fiche, elle, reste décidée élément par élément : `items.get` refuse.
-    expect(living.length).toBe(1);
-    expect(deleted.length).toBe(1);
+    // Écart constaté avant EQUIPE-DROITS 1b (la liste n'avait pas de filtre par élément en sortie), fermé par 1b (D23) :
+    // « Lister les objets » plus large que « Lire un objet » ne rend plus rien de plus ; la fiche reste refusée.
+    expect(living).toEqual([]);
+    expect(deleted).toEqual([]);
     await expect(w.a.call('items.get', { id: w.action.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 });

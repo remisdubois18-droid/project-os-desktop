@@ -91,6 +91,8 @@ test('déplacer par le menu et au clavier (Alt + Maj + flèche) : le focus reste
   await expect(header(page, doing)).toBeFocused();
   await page.keyboard.press('Alt+Shift+ArrowRight');
   await expect.poll(() => orderOf(page, projectId)).toEqual(['À faire', 'Fait', 'En cours']);
+  // L'écran doit avoir pris le nouvel ordre (phrase de place dite) avant l'appui suivant, comme à l'étape précédente.
+  await expect(live(page)).toHaveText('Colonne « En cours » : 3e sur 3');
   await expect(header(page, doing)).toBeFocused();
   await page.keyboard.press('Alt+Shift+ArrowRight');
   await expect(live(page)).toHaveText('Cette colonne est déjà la dernière.');
