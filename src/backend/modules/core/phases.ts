@@ -23,7 +23,7 @@ import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { interpretMethod, type MethodModel, type PointModel } from '../../../core/domain/method-reader';
 import { currentLeftBehind, deliverablesCheck, effectivePoints, deliverableStatuses, expectedObligationViews, meetingsCheck, meetingStatuses, notApplicableLines, resolveRules, statusesAt, type CheckpointSelector, type LeftBehindEffect, type RuleFieldChange, type RuleResolution, type RuleVersionChange, type UnevaluableRule } from '../../../core/domain/obligations';
-import { evaluateMilestone, evaluatePoint, missingRequiredPoints, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
+import { evaluateMilestone, evaluatePoint, missingRequiredPoints, phaseMilestoneLabel, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
 import type { StepCounting } from '../../../core/domain/step-durations';
 import { logTech, type TechEvent } from '../../app/tech-log';
 import { parseJson } from '../../util/json';
@@ -346,7 +346,7 @@ export class PhaseService {
     return {
       phases,
       current: current?.key ?? null,
-      milestoneLabel: current ? (current.exit?.label ?? `Fin de l’étape « ${current.label} »`) : null,
+      milestoneLabel: current ? phaseMilestoneLabel(current.label, current.exit?.label) : null,
       checks,
       canApprove: !!current && fresh.status === 'active' && checks.every((c) => c.ok) && missing.length === 0,
       derogable: current?.exit?.derogable ?? false,
@@ -501,7 +501,7 @@ export class PhaseService {
       const suggested = this.phaseStates(project, def).find((p) => p.key === phase.key)?.suggestedEnd ?? null;
       const fromSuggestion = params.plannedEnd !== null && params.plannedEnd === suggested;
       this.s.db.run('UPDATE project_phases SET planned_end = ? WHERE project_id = ? AND phase_key = ?', params.plannedEnd, project.id, phase.key);
-      const milestone = phase.exit?.label ?? `Fin de l’étape « ${phase.label} »`;
+      const milestone = phaseMilestoneLabel(phase.label, phase.exit?.label);
       this.s.record({
         projectId: project.id,
         entityKind: 'project',

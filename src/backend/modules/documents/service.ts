@@ -70,6 +70,7 @@ import { projectBudget } from '../../../core/finance/project-budget';
 import type { ReadControl } from '../../../core/documents/wordml';
 import { LIBRARY, libraryTemplate, previewLibrary } from '../../../core/documents/library';
 import { toIsoDate } from '../../../core/domain/dates';
+import { phaseMilestoneLabel } from '../../../core/domain/phases';
 import { compareSemver, maxSemver } from '../../../core/domain/semver';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { newId, UUID_PATTERN } from '../../../core/domain/ids';
@@ -101,6 +102,7 @@ import { generationStartValues } from '../../../core/documents/generation-fields
 import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, checkOtherProjectSource, OTHER_PROJECT_NOTE, parseCarryOver, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, isOtherProjectTrace, type CarryOverTrace, type CarryOverValue } from '../../../core/documents/reuse';
 import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/contracts/api/documents';
+import type { ListRestriction } from '../../../core/contracts/api/documents';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { plural } from '../../../core/domain/text';
 
@@ -245,9 +247,6 @@ const projectDeletedAt = (project: object): string | null => {
 };
 
 type CarryOverParam = NonNullable<z.infer<(typeof documentsParams)['documents.generate']>['carryOver']>;
-
-/* BAO-14 étape 4 (UC-25 ; CH-131, CH-250, CH-251) : restriction des listes d'une génération. */
-type ListRestriction = { typeKey: string; itemIds: string[] };
 
 /**
  * Clé interne du compte rendu rangé avec une version générée sous restriction : identifiants des **lignes écrites** par type
@@ -2410,7 +2409,7 @@ export class DocumentService {
               const ov = this.s.phases.overview(project.id);
               const rows = ov.phases.map((p) => {
                 const m = def.phases.find((x) => x.key === p.key);
-                return { key: p.key, label: p.label, status: p.status, milestone: m?.exit?.label ?? `Fin de l’étape « ${p.label} »`, plannedEnd: p.plannedEnd, exitedAt: p.exitedAt };
+                return { key: p.key, label: p.label, status: p.status, milestone: phaseMilestoneLabel(p.label, m?.exit?.label), plannedEnd: p.plannedEnd, exitedAt: p.exitedAt };
               });
               return { rows, current: ov.phases.find((p) => p.key === ov.current)?.label ?? null, milestone: ov.milestoneLabel };
             }),

@@ -121,7 +121,10 @@ export function methodePV(key = 'test.recette'): MethodDefinition {
   return def;
 }
 
-/** Correspondances du procès-verbal générique (`generique.pv_recette` v1) : vérifications = exécutions. */
+/**
+ * Correspondances du procès-verbal générique (`generique.pv_recette` v2) : vérifications = exécutions ; `reserves_campagne`
+ * (liste ajoutée par la version 2, BAO-14 M5) = réserves.
+ */
 export const PV_BINDINGS = [
   { slot: 'nom', kind: 'scalar', source: 'project.name', label: 'Projet — Nom' },
   { slot: 'objet', kind: 'scalar', source: 'doc.title', label: 'Document — Titre' },
@@ -137,6 +140,18 @@ export const PV_BINDINGS = [
     kind: 'list',
     typeKey: 'execution',
     label: 'Exécutions',
+    filter: 'all',
+    columns: [
+      { column: 'ref', source: 'ref', label: 'Réf.' },
+      { column: 'titre', source: 'title', label: 'Titre' },
+      { column: 'statut', source: 'state', label: 'Statut' },
+    ],
+  },
+  {
+    slot: 'reserves_campagne',
+    kind: 'list',
+    typeKey: 'reserve',
+    label: 'Réserves',
     filter: 'all',
     columns: [
       { column: 'ref', source: 'ref', label: 'Réf.' },

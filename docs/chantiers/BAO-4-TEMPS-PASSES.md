@@ -2958,3 +2958,16 @@ Aucun passage nouveau n'est nécessaire si la session reste dans ses fichiers (t
 5. **Regroupement** accepté : une seule session (niveau 2, Sonnet 5.5, effort moyen), branche `claude/budget-essais-reprise`, trois commits dans l'ordre BAO-8, BAO-15, BAO-4 S1, journal dans chaque fiche.
 6. Aucun passage hors des essais des trois chantiers, sauf ceux que la consigne nommait déjà : numérotés CH-281 s'il y en a.
 7. **Passages** : aucun accordé à cette session ; la phrase du guide sur l'arrondi par jour est déjà écrite (2a-D4) ; tout besoin hors des essais des trois chantiers est une demande à la coordination. *(Orchestrateur, moment A, D-274.)*
+
+### 2026-12-01 — source S1, essais restants faits, aucun changement de calcul (session commune budget)
+
+Branche `claude/budget-essais-reprise`, troisième des trois commits. **UC** : UC-15, UC-18. Fichiers : `tests/integration/bao4-realise-valorise.test.ts`, ce journal. Aucun fichier de `src/` modifié (`valued.ts`, `service.ts`, `earned-value.ts` intacts ; les mutations sont retirées) ; pas d'e2e (aucun écran).
+
+- **m1 et m2 : déjà faits, non refaits** (constat de la consigne vérifié) : `tests/integration/bao4-realise-valorise.test.ts` l. 215 (« personne retirée de la liste : son temps est sans taux », avec un lecteur enveloppé qui rendrait un taux) et l. 251 (« projet à la corbeille : `null` »), arrivés avec S1-D1 (`be154a52e`). m4 réglé par la résolution de BAO-5 (l. 261).
+- **m3, arrondi par jour : figé par un essai** (`arrondi par jour (m3, limite acceptée D-274)`, fin du premier bloc). Jeu à la main : Paul 10,01 € par j, 0,25 j les 16, 17 et 18/11/2026 sur A ; Claire 100 € par j, 1 j sur B ; Hugo sans taux, 1 j sur B. Attendus calculés à la main avant l'exécution : A = 2,5025 € par jour, arrondi à 2,50 € (aucun demi-centime) ; B = 100 € ; somme des jours 107,50 € ; total arrondi une fois de `valueActuals` : 0,75 j × 10,01 + 100 = 107,5075 → 107,51 € ; **écart de 1 centime**, dit dans le nom de l'essai ; `unratedQuantity` 1. Claire seule : 100 €, pas d'écart. L'essai d'égalité (l. 155) reste, montants au centime.
+- **Aucune erreur autre qu'au centime** n'est apparue ; rien à envoyer en demande.
+- **Mutations, constatées rouges puis retirées** : c1 temps sommés avant d'arrondir (période annuelle par élément) : 7 essais rouges, dont le nouveau ; c2 arrondi retiré : 2 rouges, dont le nouveau ; c3 total arrondi jour par jour : 1 rouge, le nouveau (l'écart de 1 centime disparaît).
+- **Rejeu** : `npx vitest run tests/integration/bao4-realise-valorise.test.ts tests/unit/bao4-valorise.test.ts tests/integration/bao4-fusion.test.ts` : 3 fichiers, 38 essais verts ; `npm run typecheck` et `npm run lint:boundaries` conformes.
+- **Limite en une phrase pour BAO-24 2b (guide 06, à demander à la coordination ; texte proposé, non écrit ici)** : « Le réalisé valorisé est arrondi au centime pour chaque jour de chaque élément ; le total de la source est arrondi une seule fois : la somme des jours peut différer du total d'un ou de quelques centimes. » Aucun passage sur le guide 06 n'a été fait.
+
+- 2026-12-01 — **Essai de l'arrondi par jour (S1, m3), moment C et intégration** (session commune) : relecture indépendante « conforme avec réserves », aucun bloquant ; écart d'un centime figé. Intégré dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
