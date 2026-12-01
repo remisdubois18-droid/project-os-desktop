@@ -2277,6 +2277,25 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
   Proposition : la même aide (`useReadsEachItem`) pour 1 ; une relecture de 2 à 4 par les titulaires ; une phrase du guide 07 à
   corriger par la coordination. *(EQUIPE-DROITS, étape 1b, relance 1.)*
 
+- **3b-D1 — quatre lignes rouges hors de la liste de CH-292 (non changées, à accorder avant changement)** : trouvées au rejeu, rouges
+  seulement par le texte (aucune décision ne change). Ancienne → nouvelle attente proposée :
+  - `tests/integration/coord-d268-refus-element.test.ts` l. 163 : `expect.stringContaining('(checklist.add) sur le projet « Alpha » (type « action »)')`
+    → `expect.stringContaining('« Ajouter une case à la liste d’une action » sur le projet « Alpha » (type « action »)')`.
+  - même fichier l. 252 : ``toContain(`(${write}) sur le projet « Alpha »`)`` → ``toContain(`« ${ACCESS_RULES.get(write)!.label} » sur le projet « Alpha »`)``
+    (ou `not.toContain(`(${write})`)` en plus, si la coordination veut garder une garde négative).
+  - `tests/integration/access-recordings.test.ts` l. 181 : `toContain('providers.preview')` → `toContain('« Préparer une demande à un assistant »')`
+    (texte reçu : « … n’a pas la permission « Préparer une demande à un assistant » sur le projet « Alpha » — accordée seulement sur l’objet … »).
+  - `tests/integration/access-review-m2.test.ts` l. 115 (fichier non listé) : `toMatch(/^FORBIDDEN Opération refusée : le fichier source \(sourcePath\)/)`
+    → `toMatch(/^FORBIDDEN Opération refusée : le fichier source dépend d’un élément/)`.
+  *(EQUIPE-DROITS, étape 3b.)*
+- **3b-D2 — guide 13 (point 6)** : la relance 1 de 1b n'est pas intégrée sur la tête de départ (`e146bcbbd` n'est pas ancêtre de la
+  branche) ; je n'ai pas touché au guide. Phrase à écrire par la coordination à l'intégration, dans `docs/guide/13-comptes-equipe.md`,
+  section « Refus et aperçu des permissions », après « Le refus est expliqué et tracé au journal : » : « Le refus dit l'opération par
+  son nom en français ; le nom technique reste au Journal, pour l'administrateur. » ; et une ligne dans `docs/guide/CAPTURES_A_RELIRE.md`
+  pour `images/access-02-refus.webp` (montre l'ancien texte « (items.create) »). *(EQUIPE-DROITS, étape 3b.)*
+- **3b-D3 — une ligne hors des lignes accordées** : `PermissionsTable.tsx` reçoit l'import de `plural` (l. 7), nécessaire à l. 58-60 ;
+  aucune autre session ne tient ce fichier. À ratifier. *(EQUIPE-DROITS, étape 3b.)*
+
 ## Questions au propriétaire
 
 Aucune ouverte : questions 1 et 2 répondues le 2026-11-27 ; 3 et 5 retirées (choix prudents appliqués) ; 4 non posée (règle stricte
@@ -3202,3 +3221,54 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     `guide-*`, `cal-*`, `bao27-ecran`) : verts.
 
 - 2026-12-01 — **Étape 1b et sa relance 1, moment C et intégration** : relecture indépendante de la relance 1 (niveau 3, Fable 5.2) « conforme avec réserves », aucun bloquant ; B1, B2, B3 de la relecture de 1b fermés (sondes Eve, Pia, Wil, `baselines.*` rejouées ; mutations d1, d2, d5, e1, g1, h1, h2, w1, f1 tuées). Intégrées dans `integ-d274c` (fusion de `1c0d3a4c8`, sans conflit). À l'intégration : 1b-R1-D1 et 1b-R1-D4 appliquées par la coordination (`bao24-contrat` l. 16 : aperçu avec `items.get` ; `bao-16-tableau-de-bord` l. 194 : `access.myPermissions` dans les lectures ; `bao22-pareto-ecran` l. 151 : `items.get` accordé ; 3 fichiers, 57 essais verts) ; guide 13, phrase de (g) : « un nom ou un montant » (m3). Demandes gardées pour une suite courte « 1b-suite » (inscrite aux étapes suivantes) : 1b-R1-D2 (fichier propre de l'aide « lit chaque élément »), 1b-R1-D3 (bouton de colonne grisé), 1b-R1-D5 (« N éléments » de la vue liste, total du résumé d'un projet), m1 (une source de lien non lue : même réponse « introuvable »). Limites écrites : m2 (envoi à un assistant refusé si une ligne d'élément est illisible, côté prudent), m5 (tri et boutons de colonne encore permis par l'API à un lecteur partiel : aucune donnée n'en sort), m6 (pas de mention sur le tableau de bord d'une copie à l'écran). Vérification complète à venir (g83). *(Orchestrateur, intégration, D-274.)*
+
+- 2026-12-01 — **étape 3b, restitution de la session** (branche `claude/equipe-droits-3b`, depuis `49b297d88`). *(Session EQUIPE-DROITS 3b.)*
+  - **UC** : UC-36, UC-08 (non « vérifiés » : relecture de niveau 3 au moment C attendue pour les deux refus neutres, D-267).
+  - **Mots changés** [V] (aucune règle, aucun `allowed`, `outcome`, code, `details` changés) :
+    - `src/core/access/decision.ts` (refus de `decide`) : « n’a pas la permission ${what} » → « n’a pas la permission « ${rule.label} » » ;
+      `what` (l. 235) inchangé, donc « accordée » et « toujours permise » gardent le nom de méthode.
+    - `src/backend/modules/access/service.ts` : `neutralReadMessage` sans « (méthode) » ; `neutralSourceMessage` et le message du
+      fichier source non lu sans « (paramètre) » (paramètre de `neutralSourceMessage` renommé `_param`, appel inchangé).
+    - `src/core/access/catalog.ts` : « (dérogation tracée) » → « (exception justifiée, tracée) » ; rien d'autre.
+    - `src/renderer/features/access/PermissionsTable.tsx` : les quatre nombres écrits avec `plural` (import l. 7, voir 3b-D3).
+    - Par conséquence, sans y toucher : « Écriture refusée pendant l’import : … » (`service-writes.ts`) et `phantomProjectMessage`
+      suivent `decide` ; prouvé par l'essai d'import de Paul et par les attentes de `coord-d268-refus-projet` et `equipe-droits-1a-projet-fantome`.
+  - **Essais nouveaux, rouges d'abord** [V] : `tests/integration/equipe-droits-3b-refus.test.ts` (4 ; rouges avant : « (items.create) »,
+    « (items.get) », « (path) », « (items.create) » à l'import) ; `tests/unit/equipe-droits-3b-mots.test.ts` (3 ; 2 rouges avant, le
+    troisième garde « accordée »/« toujours permise » inchangés) ; `tests/unit-web/equipe-droits-3b-apercu.test.ts` (2, rouges avant :
+    « accordée(s) ») ; `tests/e2e/equipe-droits-3b-refus-ecran.spec.ts` (1, rouge avant : alerte avec « (items.create) »). Après : tous verts.
+  - **Essais existants changés** (ancienne → nouvelle attente ; seulement le nom retiré) :
+    - `access-recordings.test.ts` l. 217 : « « Préparer l’envoi d’un enregistrement » (recordings.previewSend) — élément introuvable… » → sans « (recordings.previewSend) ».
+    - `integration/access.test.ts` l. 101 : `toContain('« Supprimer un objet » (items.delete)')` → `toContain('« Supprimer un objet »')` ;
+      l. 106 : texte exact sans « (items.create) ».
+    - `sec2c-journal.test.ts` l. 372 : sans « (items.get) » ; l. 396 (résumé du Journal) inchangée et verte.
+    - `coord-d268-relance1-refus.test.ts` l. 146 (sans « (finance.setCapacity) »), l. 181 (sans « (${method}) »), l. 199 (sans « (shell.openPath) »).
+    - `coord-d268-refus-element.test.ts` l. 45 (aide `neutralRead`, sans « (${method}) »), 158 (« (checklist.list) »), 183 (« (items.update) »),
+      227 (« (history.list) »), 312 (« (connectors.get) »), 387 (« (items.delete) ») retirés ; l. 326 (résumé) inchangée.
+    - `coord-d268-refus-projet.test.ts` l. 81, 87 (« (${method}) »), 102 (« (finance.budget) »), 110, 179, 197, 209 (« (items.create) ») retirés.
+    - `coord-d268-relance2-fichier-source.test.ts` l. 68 : « le fichier source (${m.param}) dépend » → « le fichier source dépend ».
+    - `equipe-droits-1a-projet-fantome.test.ts` l. 65 : sans « (${method}) ».
+    - `acces-resume-projet-partiel.test.ts` l. 174, 278, 307 : sans « (items.get) ».
+    - `tests/unit/access.test.ts` l. 284 : `toContain('« Créer un objet » (items.create)')` → `toContain('« Créer un objet »')`.
+    - `tests/qualite/droits-interface.spec.ts` l. 48 : idem ; **non joué** (`playwright.config.ts` : `testDir: 'tests/e2e'`).
+    - `tests/e2e/access.spec.ts` l. 143 : sans « (items.delete) » ; l. 74, 78, 182, 186 inchangées.
+    - `tests/unit/aud-5-pluriels-plateforme.test.ts` l. 3 (commentaire) et l. 31 : l'exception `PermissionsTable.tsx` tombe.
+    - `tests/e2e/w3-5-equipe-deux-postes.spec.ts` : `motsDeLaPersonne` relit tout l'écran (exception `.access-effective` et son
+      commentaire retirés) ; aucun autre mot trouvé. `test.fixme` « Demande W3-5-A » retiré ; son attente
+      (`not.toContainText(/\b[a-z]+\.[a-zA-Z]+\b/)`) est reprise telle quelle dans `equipe-droits-3b-refus-ecran.spec.ts` par Paul.
+  - **Mutations** [V] (appliquées, essai relancé, fichier rendu ; `git status` propre après) : m1 à m8 toutes tuées
+    (m1 : 3 rouges unit + intégration ; m2, m3, m4, m5 : 1 rouge chacune dans `equipe-droits-3b-refus` ; m6 : « accordée » ; m7 :
+    `equipe-droits-3b-apercu` 2 rouges et `aud-5` « acces » ; m8 : `setStationPolicy`). m6 appliquée en changeant `what` (l. 235).
+  - **Rejeu** [V], un seul vitest à la fois : 125 fichiers (`access*`, `acces-*`, `coord-d268-*`, `equipe-droits-*`, `sec2*`,
+    `partage-projet*`, `aud-5-*`, `d235-*`, `bao4-droits`, `conn-m365-droits`, `d233-disque-sans-lettre`, `sync-conflicts`, unitaires,
+    intégration et unit-web) : 1 233 réussis, 5 sautés, **4 rouges** : les quatre lignes de 3b-D1, non changées. `npm run typecheck` :
+    sortie 0. `npm run lint:boundaries` : « conformes ». `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`
+    sur les sept fichiers de la consigne : 17 réussis, 1 rouge au premier passage (mon essai 3b : la fenêtre de création restait ouverte
+    après le refus, garde « Quitter sans enregistrer ? » ; corrigé dans l'essai, rejoué seul : vert). `access.spec.ts`, `w3-5` (10),
+    `3a`, `sec2c-journal`, `team-setup`, `sec2b-import-dossier` : verts.
+  - **Limites** : les messages « accordée » et « toujours permise » de l'aperçu gardent le nom de méthode (repère voulu, colonne
+    « Capacité ») ; un refus peut encore nommer un type par sa clé (« type « risque » ») ou un objet par son identifiant
+    (« accordée seulement sur l’objet … ») : des noms demanderaient une lecture de plus ; les refus de délégation, du point de
+    synchronisation et d'une méthode absente du catalogue gardent le nom ; `ACCESS_NOTICES` non relus (étape 3c) ; guide non écrit
+    (3b-D2) ; `tests/qualite` non joué ; `npm run verify` entier non lancé ; aucune recette Windows.
+  - **Demandes** : 3b-D1 (quatre lignes rouges), 3b-D2 (guide), 3b-D3 (import de `plural`).

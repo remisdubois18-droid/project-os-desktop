@@ -143,7 +143,7 @@ describe('COORD-FUITES-D268, relance 1, m5 et m6 — un compte qui liste tous le
     expect(await failure(s.call('finance.setCapacity', { projectId: ghost, resource: 'Marie Durand', capacity: 5 }))).toEqual({
       code: 'FORBIDDEN',
       message:
-        'Opération refusée : le compte « Paul » n’a pas la permission « Modifier une capacité du projet » (finance.setCapacity) sur l’espace (élément introuvable : seule une permission sur tout l’espace s’applique) — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.',
+        'Opération refusée : le compte « Paul » n’a pas la permission « Modifier une capacité du projet » sur l’espace (élément introuvable : seule une permission sur tout l’espace s’applique) — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.',
       details: { capability: 'finance.setCapacity', label: 'Modifier une capacité du projet', account: { id: paul.id, name: 'Paul' }, projectId: null },
     });
     // Projet existant : il le liste, nom réel.
@@ -178,7 +178,7 @@ describe('COORD-FUITES-D268, relance 1, m10 — refus sur un chemin de fichier :
     const cleo = await s.member('Cléo', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: s.alpha.id } }]);
     const neutral = {
       code: 'FORBIDDEN',
-      message: `Opération refusée : « ${LABELS[method]} » (${method}) — élément introuvable, ou que le compte « Cléo » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.`,
+      message: `Opération refusée : « ${LABELS[method]} » — élément introuvable, ou que le compte « Cléo » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.`,
       details: { capability: method, label: LABELS[method], account: { id: cleo.id, name: 'Cléo' }, projectId: null },
     };
     expect(await failure(s.call(method, paramsOf(method, s.fileOf(s.betaAction.id))))).toEqual(neutral);
@@ -196,7 +196,7 @@ describe('COORD-FUITES-D268, relance 1, m10 — refus sur un chemin de fichier :
     expect((await s.a.call('items.get', { id: s.alphaAction.id })).title).toBe('Action d’Alpha');
     const refused = await failure(s.call('shell.openPath', { path: s.fileOf(s.alphaAction.id) }));
     expect(refused.code).toBe('FORBIDDEN');
-    expect(refused.message).toContain('« Ouvrir un fichier de l’espace » (shell.openPath) sur le projet « Alpha »');
+    expect(refused.message).toContain('« Ouvrir un fichier de l’espace » sur le projet « Alpha »');
     expect(refused.details).toMatchObject({ projectId: s.alpha.id, account: { id: dan.id, name: 'Dan' } });
   }, 60_000);
 });
