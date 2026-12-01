@@ -8,6 +8,8 @@
  *   PNG exporté : l'image y paraît (pixels de sa zone égaux à ceux de la source, à une tolérance écrite) ;
  * - tableau blanc aux bornes (20 images, 2 Mio) : lu, modifié, annulé 50 fois, rangé, imprimé ; temps et mémoire écrits
  *   dans la sortie, sans seuil ;
+ * - relance 2, point 0 : relevé de ce que le produit **range** (octets 24 à 28 de l'`IHDR`, `PLTE`, `tRNS`, trame et `SOS`
+ *   d'un JPEG), pour le PNG et le JPEG collés et pour un PNG à points transparents collé dans un second tableau blanc ;
  * - aucune requête hors du poste, aucune violation de la politique de contenu, aucune erreur de console.
  * Aucun délai fixe : attentes par `expect.poll` ou par l'état de l'écran.
  */
@@ -55,6 +57,55 @@ async function twoBands(page: Page, mime: 'image/png' | 'image/jpeg', width: num
     })()`,
   );
   return new Uint8Array(Buffer.from(data as string, 'base64'));
+}
+
+/**
+ * Image dessinée par la fenêtre du produit et encodée par `canvas.toBlob`, l'appel même de l'entrée des images
+ * (`whiteboard-image-input.ts`) ; `quality` : qualité d'un JPEG.
+ */
+async function drawn(page: Page, mime: 'image/png' | 'image/jpeg', width: number, height: number, drawing: string, quality = 0.95): Promise<Uint8Array> {
+  const data = await page.evaluate(
+    `(async () => {
+      const c = document.createElement('canvas');
+      c.width = ${width}; c.height = ${height};
+      const g = c.getContext('2d');
+      ${drawing}
+      const blob = await new Promise((resolve) => c.toBlob(resolve, '${mime}', ${mime === 'image/jpeg' ? quality : 'undefined'}));
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let text = '';
+      for (const b of bytes) text += String.fromCharCode(b);
+      return btoa(text);
+    })()`,
+  );
+  return new Uint8Array(Buffer.from(data as string, 'base64'));
+}
+
+/** Relevé d'un PNG (relance 2, point 0) : les cinq derniers octets de l'`IHDR` (24 à 28 du fichier) et ses morceaux. */
+function pngFacts(bytes: Uint8Array): string {
+  const { types } = readPngChunks(bytes);
+  const count = (type: string) => types.filter((t) => t === type).length;
+  return `IHDR, octets 24 à 28 : profondeur ${bytes[24]}, type de couleur ${bytes[25]}, compression ${bytes[26]}, filtre ${bytes[27]}, entrelacement ${bytes[28]} ; PLTE ${count('PLTE')}, tRNS ${count('tRNS')}, IDAT ${count('IDAT')} ; morceaux ${types.join(', ')} ; ${bytes.length} octets`;
+}
+
+/** Relevé d'un JPEG (relance 2, point 0) : marqueur, précision et composantes de la trame ; longueur et composantes de chaque `SOS`. */
+function jpegFacts(bytes: Uint8Array): string {
+  const name = (marker: number) => `FF${marker.toString(16).toUpperCase().padStart(2, '0')}`;
+  const frames: string[] = [];
+  const scans: string[] = [];
+  const all: string[] = [];
+  let at = 2;
+  while (at + 4 <= bytes.length && bytes[at] === 0xff && bytes[at + 1] !== 0xd9) {
+    const marker = bytes[at + 1]!;
+    const length = (bytes[at + 2]! << 8) | bytes[at + 3]!;
+    all.push(name(marker));
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) frames.push(`trame ${name(marker)}, précision ${bytes[at + 4]}, ${bytes[at + 9]} composantes (longueur ${length})`);
+    at += 2 + length;
+    if (marker !== 0xda) continue;
+    scans.push(`SOS de longueur ${length}, ${bytes[at - length + 2]} composantes`);
+    // Données d'image : jusqu'au marqueur suivant (`FF 00` et reprises `FFD0` à `FFD7` passés).
+    while (at + 1 < bytes.length && !(bytes[at] === 0xff && bytes[at + 1] !== 0x00 && !(bytes[at + 1]! >= 0xd0 && bytes[at + 1]! <= 0xd7))) at++;
+  }
+  return `${frames.join(' ; ') || 'aucune trame'} ; ${scans.length} SOS : ${scans.join(' ; ')} ; fin ${bytes[at] === 0xff && bytes[at + 1] === 0xd9 && at + 2 === bytes.length ? 'FFD9, rien après' : 'inattendue'} ; segments ${all.join(', ')} ; ${bytes.length} octets`;
 }
 
 /** Insère des morceaux PNG juste après `IHDR` (8 octets de signature, 25 octets d'en-tête). */
@@ -151,6 +202,8 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   const requests: string[] = [];
   const errors: string[] = [];
   const measures: string[] = [];
+  /** Octets des images rangées par le produit (relance 2, point 0) : écrits dans la sortie, pour les fixtures des essais d'unité. */
+  const storedBytes: string[] = [];
   page.context().on('request', (r) => requests.push(r.url()));
   page.on('request', (r) => requests.push(r.url()));
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -177,6 +230,8 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   const create = (title: string, content: unknown) => api<Detail>(page, 'documents.createDiagram', { projectId, typeKey: 'document', title, content });
   const start: WhiteboardModel = { ...emptyWhiteboard(), nodes: [{ id: 'n1', label: 'Photos de l’atelier', shape: 'note', x: 0, y: 0 }] };
   const board = await create('Tableau à images', start);
+  // Relance 2, point 0 : second tableau blanc, pour le collage d'un PNG à points transparents.
+  const clear = await create('Tableau transparent', start);
   // Tableau blanc aux bornes : 20 images de 174 × 174 points au contenu incompressible, près de 2 Mio en tout.
   const side = 174;
   const heavy = Array.from({ length: 20 }, (_v, k) => imageOf(`i${k + 1}`, 'image/png', png(side, side, { noise: k + 1 }), side, side, { x: (k % 5) * 200, y: Math.floor(k / 5) * 200 + 300, w: side, h: side }));
@@ -231,7 +286,7 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   );
   expect(refusedByService).toMatch(/^VALIDATION /);
   expect(refusedByService).toContain('métadonnées (segment APP1) non admises au rangement');
-  expect((await api<{ item: { id: string } }[]>(page, 'documents.listDiagrams', { projectId })).map((d) => d.item.id).sort()).toEqual([board.item.id, big.item.id].sort());
+  expect((await api<{ item: { id: string } }[]>(page, 'documents.listDiagrams', { projectId })).map((d) => d.item.id).sort()).toEqual([board.item.id, big.item.id, clear.item.id].sort());
 
   // ===== Coller le PNG (nommé « .jpg », annoncé JPEG : jugé par ses octets), le décrire.
   await plan.focus();
@@ -304,6 +359,9 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
     expect(inspectWhiteboardImage(decoded.bytes, 'stored')).toEqual({ ok: true, mime: image.mime, width: image.width, height: image.height });
     // Ce que le ré-encodage de la fenêtre écrit (relevé pour le journal de la fiche).
     measures.push(image.mime === 'image/png' ? `PNG ré-encodé : morceaux ${[...new Set(readPngChunks(decoded.bytes).types)].join(', ')} ; ${decoded.bytes.length} octets` : `JPEG ré-encodé : segments ${jpegMarkers(decoded.bytes).join(', ')} ; ${decoded.bytes.length} octets`);
+    // Relance 2, point 0 : en-tête, palette, transparence, trame et balayages de ce qui est **rangé**.
+    measures.push(`relevé, ${image.mime === 'image/png' ? `PNG collé rangé : ${pngFacts(decoded.bytes)}` : `JPEG collé rangé : ${jpegFacts(decoded.bytes)}`}`);
+    storedBytes.push(`${image.mime === 'image/png' ? 'PNG collé' : 'JPEG collé'} : ${image.data}`);
     // Les octets rangés ne sont pas ceux reçus.
     expect(base64(decoded.bytes)).not.toBe(base64(image.mime === 'image/png' ? dirtyPng : dirtyJpeg));
   }
@@ -376,6 +434,37 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   await page.getByTestId('diagram-close').click();
   await expect(page.getByTestId('diagrams-tab')).toBeVisible();
 
+  // ===== Relance 2, point 0 : un PNG à points transparents (moitié gauche rouge, à demi transparente au milieu, moitié
+  // droite vide), dessiné par la fenêtre, collé, rangé, relevé.
+  const transparentPng = await drawn(page, 'image/png', 64, 48, `g.fillStyle = 'rgb(220, 30, 30)'; g.fillRect(0, 0, 24, 48); g.fillStyle = 'rgba(30, 30, 220, 0.5)'; g.fillRect(24, 0, 8, 48);`);
+  measures.push(`relevé, source du PNG transparent (encodeur de la fenêtre, avant collage) : ${pngFacts(transparentPng)}`);
+  await open(clear.item.id);
+  await expect(images).toHaveCount(0);
+  await plan.focus();
+  expect(await transfer(page, 'paste', { file: { bytes: transparentPng, name: 'calque.png', type: 'image/png' } })).toBe(true);
+  await expect(announce).toHaveText('Image ajoutée, sans description. F2 pour la décrire.');
+  await expect(images).toHaveCount(1);
+  await expect.poll(shownSizes).toEqual(['64x48:data:image/png;base64,']);
+  await plan.focus();
+  await page.keyboard.press('Control+KeyS');
+  await expect(announce).toHaveText('Version 2 du tableau blanc enregistrée.');
+  const clearStored = checkWhiteboard(JSON.parse(readFileSync((await api<Detail>(page, 'documents.get', { documentId: clear.item.id })).versions.find((v) => v.version === 2)!.absolutePath, 'utf8')));
+  expect(clearStored.images).toHaveLength(1);
+  const clearBytes = whiteboardImageBytes(clearStored.images![0]!.data);
+  expect(clearBytes.ok).toBe(true);
+  if (clearBytes.ok) {
+    expect(inspectWhiteboardImage(clearBytes.bytes, 'stored')).toEqual({ ok: true, mime: 'image/png', width: 64, height: 48 });
+    measures.push(`relevé, PNG transparent collé rangé : ${pngFacts(clearBytes.bytes)}`);
+    storedBytes.push(`PNG transparent collé : ${clearStored.images![0]!.data}`);
+  }
+  // Encodeur de la fenêtre seul (l'appel de l'entrée des images, sans collage) : image grise unie, PNG et JPEG. Sert à
+  // savoir si un contenu gris change le type de couleur ou le nombre de composantes écrits.
+  const gray = `g.fillStyle = 'rgb(128, 128, 128)'; g.fillRect(0, 0, 64, 48);`;
+  measures.push(`relevé, encodeur de la fenêtre, gris uni opaque, PNG : ${pngFacts(await drawn(page, 'image/png', 64, 48, gray))}`);
+  measures.push(`relevé, encodeur de la fenêtre, gris uni, JPEG (qualité 0,95) : ${jpegFacts(await drawn(page, 'image/jpeg', 64, 48, gray))}`);
+  await page.getByTestId('diagram-close').click();
+  await expect(page.getByTestId('diagrams-tab')).toBeVisible();
+
   // ===== Tableau blanc aux bornes : 20 images, près de 2 Mio. Lu, modifié, annulé 50 fois, rangé, imprimé.
   const memory = () => page.evaluate(() => Math.round(((globalThis as any).performance.memory?.usedJSHeapSize ?? 0) / 1024 / 1024));
   const heapBefore = await memory();
@@ -424,6 +513,7 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   expect(await page.evaluate(() => (globalThis as unknown as { __csp: string[] }).__csp)).toEqual([]);
   expect(errors).toEqual([]);
   for (const line of measures) console.log(`[TB-7 mesure] ${line}`);
+  for (const line of storedBytes) console.log(`[TB-7 octets rangés] ${line}`);
   test.info().annotations.push(...measures.map((description) => ({ type: 'mesure', description })));
   await app.close();
 });
