@@ -572,6 +572,11 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
  * projet » de l'aperçu des droits : les écrans le réemploient (décision (f), CH-12 : aucune autre aide).
  */
 const WHOLE_PROJECT_READS = ['items.list', 'items.get'] as const;
+/**
+ * Mention du tableau de bord d'un compte qui ne lit pas chaque élément (décision (f) de la relance 1 de 1b, demande 1b-D5) : sous le
+ * titre, à l'écran comme dans le fichier exporté (`documents.exportDashboard`). Une seule phrase pour les deux.
+ */
+export const PARTIAL_READ_DASHBOARD_NOTE = 'Tableau de bord établi sur les éléments que votre compte lit (lecture partielle du projet).';
 export function wholeProjectReadable(mine: { account: unknown; capabilities: readonly { method: string; decision: string }[] }): boolean {
   if (!mine.account) return true;
   return WHOLE_PROJECT_READS.every((method) => {
