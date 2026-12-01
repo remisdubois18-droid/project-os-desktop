@@ -410,11 +410,11 @@ indices sont des constats, jamais une décision.
 
 **Avancement d’une tâche.** Une tâche terminée compte 100 %. Sinon, son avancement est temps passé ÷ (temps passé +
 reste à faire), lus dans les temps passés. Tant que la tâche n’est pas terminée et que personne n’a réestimé son reste à
-faire, l’avancement est plafonné à prévu ÷ passé, et jamais plus de 90 %. Exemple : la tâche « Recette » de Paul est
-prévue 4 jours (2 000 €) ; l’équipe y a passé 5 jours et elle n’est pas finie : elle compte 4 ÷ 5 = 80 %, soit 1 600 €
-de valeur acquise. Si elle a passé exactement 4 jours sur 4, elle compte 90 %, soit 1 800 €. Si Paul réestime lui-même
-son reste à faire, c’est son chiffre qui compte, même à 0. Sans temps passé ni reste à faire, une tâche non terminée
-compte 0 %.
+faire, elle compte au plus 90 % ; quand le temps passé dépasse le prévu, au plus prévu ÷ passé. Exemple : la tâche
+« Recette » de Paul est prévue 4 jours (2 000 €) et elle n’est pas finie. À 3,9 jours sur 4, elle compte 90 % (et non
+97,5 %) ; à 4 jours sur 4, 90 %, soit 1 800 € de valeur acquise ; à 5 jours sur 4, 4 ÷ 5 = 80 %, soit 1 600 €. Si Paul
+réestime lui-même son reste à faire, c’est son chiffre qui compte, même à 0 : réestimé à 0 : 100 %. Sans temps passé ni
+reste à faire, une tâche non terminée compte 0 %.
 
 Sous la règle, des précisions sont écrites telles que l’outil les calcule :
 
