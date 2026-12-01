@@ -1767,6 +1767,41 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
      réestime le reste à faire par le socle (règle actuelle du Valideur, D-261). À rejouer en G1b sur le service : ses contrôles (personne
      liée au compte, élément lu, personne en charge) ne sont pas exercés par les essais de G1a. *(EQUIPE-DROITS, G1a relance 1.)*
 
+- **C-5-1 (essai de BAO-4, hors de mes lignes — rouge sur la branche, en attente de décision)** — `tests/integration/bao4-fusion.test.ts`,
+  essai 7 (l. 316-343) compare la réponse de `people.merge` dans deux espaces, après avoir masqué identifiants et dates par `shape`
+  (l. 313 : clés `id`, `…Id`, `…At`). Le champ `at` de `accountLinks` (nom fixé par la consigne) n'est pas masqué : les deux dates
+  diffèrent, l'essai est **rouge** (« 1 failed | 15 passed (16) »). C'est une égalité stricte sur un rendu de `people.*` que la recherche du
+  début n'avait pas trouvée (elle compare deux réponses entre elles) : je ne l'ai pas changée (consigne : demander d'abord).
+  **Proposition, au plus prudent** : masquer aussi la clé `at` dans `shape` (l. 313 : `/^id$|Id$|At$|^at$/`) — une ligne, l'essai garde
+  tout son sens (la date d'un lien diffère d'un espace à l'autre, comme les autres dates). Éprouvée puis retirée : « 16 passed (16) ».
+  Autre voie, que je ne recommande pas : renommer le champ du contrat (`changedAt`), ce qui change le nom donné par la consigne.
+  *(EQUIPE-DROITS, étape 5.)*
+- **C-5-2 (journal des contrats, § 8 de `docs/CONTRACTS.md` — lignes proposées, à écrire par la coordination)** *(EQUIPE-DROITS, étape 5.)*
+  - `| 2026-12-01 | src/core/contracts/api/people.ts (EQUIPE-DROITS étape 5 ; UC-36 ; D-274, réponse 27 ; CH-291) | PeopleState.accountLinks?: PersonAccountLinkRecord[] (personId, accountId, byAccountId, at, linked) : historique du lien personne-compte, plus récent d'abord, 20 lignes par personne ; présent (même vide) seulement pour un compte qui tient people.setAccount, absent pour tout autre lecteur. Migration people.0003_account_links (table people_account_links, propre au poste). | Additif (champ facultatif) ; aucun schéma d'appel changé ; un lecteur qui compare strictement PeopleState reçoit un champ de plus s'il tient la liste. |`
+  - `| 2026-12-01 | src/core/contracts/api/timesheets.ts (EQUIPE-DROITS étape 5 ; UC-18 ; D-274 ; CH-291) | TimesheetReviewSettings.ownPersonMissing?: true (en équipe, au viseur, en mode visa : compte lié à aucune personne) ; TimesheetReviewPeriodRow.namedLikeCaller?: true (avec ownPersonMissing : personne sans compte qui porte le nom du compte de l'appel). Avertissement seul, aucun refus. | Additif (deux champs facultatifs) ; aucun schéma d'appel changé. |`
+- **C-5-3 (empreinte de la migration)** — `people.0003_account_links` : `f960e37255a70024c64ec6683a5a36eae32c71134741a33bfa781f2dd475376f`
+  (relevée par `MIGRATIONS_FINGERPRINTS_OUT`, inscrite dans `tests/unit/migrations-frozen.test.ts`, une ligne) : à vérifier à l'intégration.
+  *(EQUIPE-DROITS, étape 5.)*
+- **C-5-4 (annonces P-6)** — à BAO-4 : lignes touchées de `timesheets/service.ts` (`counts`, `reviewSettings`, une aide `namedLike`), du
+  contrat `timesheets.ts` (deux champs), de `review.ts` (deux phrases), de `ReviewView.tsx`, et la demande C-5-1 sur son essai ; à
+  SAV-ANON-COURRIELS : une entrée dans `TABLES_FIGEES` et un bloc dans `INVENTAIRE` de `sav-anon-inventaire.test.ts`. *(EQUIPE-DROITS, étape 5.)*
+- **C-5-5 (libellés de reprise, au titulaire de `sync/**`)** — `src/backend/modules/sync/recovery-fields.ts` l. 575-580 (`people.add`,
+  `rename`, `setAccount`, `remove`, `merge`, `unmerge`) citent `people` et `people_aliases` seulement, l. 582-583 citent aussi
+  `people_distinct` : aucun ne cite `people_account_links`, écrite depuis cette étape par `add`, `setAccount`, `remove` et `merge`.
+  Proposition : ajouter « `people_account_links` » à ces libellés (texte seul). Non touché. *(EQUIPE-DROITS, étape 5.)*
+- **C-5-6 (lignes de `PeopleList.tsx` hors de la liste de CH-291 (a), à ratifier)** — dans `PersonRow` : deux constantes (`linkText`,
+  `posed`) après la ligne de `free` (l. 107 de la tête de départ), et le bloc « Historique du lien » juste **après** le bloc l. 175-183
+  (avant le choix du compte), pour qu'il soit montré aussi sous « sans compte » et « compte lié qui n'est plus actif ». Aucun autre
+  endroit de la fonction ne permettait de le faire sans dupliquer le calcul. De même, le type `PersonAccountLinkRecord` est ajouté au
+  contrat `people.ts` juste avant `PeopleState` (le champ nommé par la consigne en a besoin). *(EQUIPE-DROITS, étape 5.)*
+- **C-5-7 (essai instable d'un autre chantier, non touché)** — `tests/integration/cal-personnes-api.test.ts` l. 204 cherche une date par
+  `/20[3-9]\d-\d\d|…/` dans une ligne du Journal qui porte un identifiant tiré au hasard : au rejeu, l'identifiant
+  « …-2055-704f-… » a suffi à le rougir (« 1 failed ») ; relancé seul : « 10 passed (10) ». Sans lien avec cette étape. Proposition au
+  titulaire (CAL) : retirer `entity_id` de la ligne avant la recherche. *(EQUIPE-DROITS, étape 5.)*
+- **C-5-8 (contrôle automatique)** — `node scripts/controle/check-overlaps.mjs --chantier EQUIPE-DROITS` s'est arrêté faute de mémoire
+  (« JavaScript heap out of memory », environ 8 Go, après 4 min 30) sur ce poste ; `--statique` : « Verdict : aucun chevauchement
+  trouvé ». Le contrôle ciblé reste à refaire par la coordination au moment C. *(EQUIPE-DROITS, étape 5.)*
+
 ## Questions au propriétaire
 
 Aucune ouverte : questions 1 et 2 répondues le 2026-11-27 ; 3 et 5 retirées (choix prudents appliqués) ; 4 non posée (règle stricte
@@ -2398,3 +2433,66 @@ gardée). *(Orchestrateur, moment A, D-274.)*
   (réponse 15), Lecture et Observateur inchangés (réponse 16) ; garde de la ligne `ia` ; essai des places sans totaux figés. **Question
   « Importer » posée au propriétaire et répondue (réponse 17)** : « Importer : Modifier » seulement si les dix lignes d'éléments sont au moins
   sur Modifier ; construit en tête de G1b. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+- 2026-12-01 — **étape 5** (UC-36, UC-18 ; D-274, réponse 27 ; passage CH-291) faite sur `claude/equipe-droits-5`, partie de `bfee00eef`.
+  Lu : `CLAUDE.md`, la procédure de contrôle, la consigne et ses décisions (Q-5-1 à Q-5-4), CH-291. *(EQUIPE-DROITS, étape 5.)*
+  - **Résultat vérifié — historique du lien (n° 1)** : migration `people.0003_account_links` (table `people_account_links` : `id`,
+    `person_id`, `account_id`, `by_account_id`, `changed_at`, `linked` ; index `(person_id, id)`), ajoutée à `stationTables`. Une seule aide
+    privée (`logLink`) écrit une ligne dans la transaction de `add` (lien automatique), `setAccount` (posé ; retiré ; changement de compte :
+    retiré puis posé ; rien si même compte ou si déjà sans compte) et `merge` (personne gardée créée liée). `remove` efface les lignes ;
+    `merge` les rattache à la personne gardée ; borne de 20 (`PERSON_ACCOUNT_LINKS_MAX`, `trimLinks`) à chaque écriture et après la fusion.
+    `list()` ajoute `accountLinks` (lecture `readAccountLinks`, plus récent d'abord) seulement si le compte tient `people.setAccount`
+    (décision à blanc `holdsList`, sans trace ; une erreur vaut « non » ; poste seul : oui). Aucun événement, aucune opération de
+    synchronisation. `anonymize.ts`, `export.ts`, `access/**`, `sync/**`, `src/core/people/**` non touchés.
+  - **Résultat vérifié — écran de la liste** : sous « compte de l'équipe », « liée par Paul, le … » (dernière ligne « posé » du compte lié)
+    ou « lien posé avant cette version » ; « Historique du lien (N) » replié, aussi pour une personne aujourd'hui sans compte ; compte
+    inconnu : « un compte qui n'est plus actif » ; un seul texte (`accountLinkText`) ; aucun `useQuery` nouveau ; champ absent : rien.
+    **Lecture de la consigne, au plus prudent** : « liée par » n'est montré que sous « compte de l'équipe » (compte lié actif) ; pour un
+    compte lié qui n'est plus actif, seul l'historique est montré.
+  - **Résultat vérifié — avertissement au viseur (n° 6)** : `ownPersonMissing` (équipe, viseur, mode visa, `selfOf` sans personne) et
+    `namedLikeCaller` (personne sans compte dont le nom ou une autre écriture est celui du compte) ; une seule comparaison (`namedLike`,
+    employée aussi par `counts`) ; deux phrases mot pour mot dans `review.ts` ; écran : phrase une fois au-dessus du tableau
+    (`validation-sans-personne`, `role="note"`), phrase de ligne (`validation-nom-du-compte`), gestes inchangés. Aucun refus nouveau.
+  - **Guide 06** : quatre ajouts (qui lit l'historique ; ce qu'il garde, borne, effacement, lien ancien, poste plus ancien ; export
+    anonymisé ; avertissement au viseur). Statut écrit : « livrée sur branche, vérifiée sur Linux ; non intégrée ».
+  - **Limite vérifiée (poste plus ancien)** : `pendingMigrations` sans `people.0003_account_links` sur une base migrée lève
+    `WORKSPACE_TOO_NEW` (essai) ; écrit au guide.
+  - **Attentes changées volontairement** (ancienne → nouvelle) : `{ people: [], distinct: [] }` → `{ people: [], distinct: [],
+    accountLinks: [] }` (`res-pers-personnes.test.ts` l. 44 et 59 ; `res-pers2-suite.test.ts` l. 230, et l. 233 avec le refus ;
+    `tests/e2e/res-pers2-suite.spec.ts` l. 102 et 147 ; `tests/e2e/res-pers-personnes.spec.ts` l. 94) ; `stationTables` à trois tables →
+    quatre (`res-pers-personnes.test.ts` l. 254, `res-pers2-suite.test.ts` l. 485) ; liste des migrations à deux → trois (l. 487).
+    Recherche refaite au début (`toEqual`, `toStrictEqual` sur un rendu de `people.*`) : aucune autre égalité littérale ; une égalité
+    entre deux réponses, trouvée au rejeu, n'est pas changée (C-5-1).
+  - **Essais rouges d'abord** (sorties réelles) : `equipe-droits-5-historique` « Tests 13 failed (13) » ; `equipe-droits-5-viseur`
+    « 4 failed | 3 passed (7) » (les trois verts d'avance sont des témoins : mode sans visa, poste seul, et la règle C1 déjà en place) ;
+    `equipe-droits-5-visa-ecran` « 2 failed | 1 passed (3) » ; `equipe-droits-5-liste-ecran` « 4 failed | 2 passed (6) » ;
+    `migrations-frozen` « 1 failed | 174 passed » (migration absente des listes) ; `sav-anon-inventaire` « 1 failed | 6 passed »
+    (« Table nouvelle « people_account_links » »). L'e2e a été écrit après le code : sa capacité à rougir est montrée par deux mutations
+    reconstruites (ci-dessous). Puis verts : 14/14 (un essai ajouté : poste plus ancien), 7/7, 3/3, 6/6, 175 passés, 7/7.
+  - **Mutations** (chacune appliquée, constatée rouge, retirée) : (t1) `setAccount` sans ligne « posé » → « 7 failed » ; (t2) `add` →
+    « 5 failed » ; (t3) fusion qui crée → « 1 failed » ; (t4) délier simple → « 4 failed », délier avec ancien nom → « 1 failed » ;
+    (t5) ligne au même compte → « 1 failed » ; (t6) nom à la place de l'identifiant → « 6 failed » ; (t7) historique à tout lecteur →
+    « 1 failed » ; (t8) changement sans « retiré » → « 1 failed » ; (t9) lignes gardées au retrait → « 1 failed » ; (t10) borne à
+    l'écriture → « 1 failed », borne après fusion → « 1 failed » ; (t11) lignes de l'absorbée effacées → « 2 failed », laissées
+    orphelines → « 2 failed » ; (t12) « retiré » sans lien → « 1 failed » ; (v1) → « 3 failed » ; (v2) → « 2 failed » ; (v3) →
+    « 1 failed » ; (v4) toute personne sans compte → « 3 failed », personne liée du même nom → « 1 failed », autre écriture ignorée →
+    « 1 failed » ; (v5) gestes retirés → « 1 failed » ; (v6) phrase du haut sans drapeau → « 1 failed », phrase de ligne sans drapeau →
+    « 2 failed » ; écran de la liste : « liée par » sans le champ → « 1 failed », ligne « retiré » prise pour « posé » → « 1 failed »,
+    historique vide montré → « 2 failed », historique déplié → « 1 failed ». E2E, produit reconstruit : `ownPersonMissing` jamais posé →
+    « 1 failed » (avertissement absent) ; `accountLinks` jamais rendu → « 1 failed » (« liée par » absent). Sources rendues, produit reconstruit.
+  - **Rejeu** (une seule exécution de vitest) : `res-pers*`, `bao4-*`, `cal-personnes*`, `equipe-droits-5*` (5, 5a, 5b), `sav-anon-*`,
+    `migrations-frozen`, `ia-anon-etape1`, `bao8-ressources`, `bao8-mots-outil`, `cal-mots-depart`, `bao26-nivellement` : « Test Files
+    2 failed | 69 passed (71) ; Tests 2 failed | 940 passed | 1 skipped (943) ». Les deux rouges : `bao4-fusion` essai 7 (C-5-1, dû à
+    cette étape, non corrigé : fichier d'un autre) et `cal-personnes-api` (C-5-7, aléatoire, sans lien ; seul : 10/10). `npm run
+    typecheck` : sortie 0. `npm run lint:boundaries` : « conformes ». `node scripts/build.mjs` : « Build terminé ».
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `equipe-droits-5-parcours`, `bao4-visa-equipe`, `bao4-note-visa`,
+    `bao4-temps`, `equipe-droits-5b-fusion`, `res-pers-personnes`, `res-pers2-suite` : « 13 passed (1.1m) ». Deux captures relues
+    (`equipe-droits-5-01-viseur-sans-personne`, `equipe-droits-5-02-historique-du-lien`).
+  - **Limites** : un lien vers un **autre** compte que le sien n'est pas détecté (Marc relié par erreur à la personne d'un autre) ;
+    historique borné à 20 lignes par personne et effacé avec elle ; le nom d'un compte est relu à l'affichage (un compte renommé change les
+    lignes anciennes à l'écran ; un compte désactivé devient « un compte qui n'est plus actif ») ; liste et historique propres au poste ;
+    dans l'export anonymisé, la date du lien et l'identifiant du compte qui exporte restent ; un lien posé avant cette version n'a pas de
+    ligne ; `bao4-fusion` essai 7 rouge tant que C-5-1 n'est pas tranchée ; contrôle automatique ciblé non abouti (C-5-8) ; Windows non
+    vérifié ; aucun essai sur deux vrais postes ; **rien n'est intégré** : pas de moment C.
+  - **Demandes** : C-5-1 à C-5-8 (« Demandes au coordinateur »). Registre : fonctions `UC36.lien-personne-historique` et
+    `UC18.viseur-sans-personne` livrées sur branche, à inscrire par la coordination. *(EQUIPE-DROITS, étape 5.)*
