@@ -4339,3 +4339,29 @@ seulement sur une cible résolue au seul projet (S2b). *(EQUIPE-DROITS, S2a.)*
 - Les totaux du classement sont ceux de la tête `3af54301d` ; ils ne sont pas figés par un essai.
 - **[H]** Les types inconnus d'un projet et les éléments sans type sont rangés dans « Autres éléments » par `gridLineOfTraits` ;
   non vérifié sur une méthode réelle de l'espace.
+
+### 2026-12-01 — S2a : moment C et intégration (coordination)
+
+- **Relecture indépendante du moment C** (niveau 3, Fable 5.2, `3af54301d..2f89c4626`) : « **conforme avec réserves** », aucun
+  bloquant (noyau pur, rien d'ouvert aux comptes). Sonde indépendante par `decide` réel : 339 profils × 676 méthodes × 28 cibles,
+  **aucune élévation** au-delà de « Partage : Modification » ; profil `null`, invalide ou projet vide : rien ; les 31 méthodes de
+  Suppression ouvertes par la Suppression seule ; projet entier et administration jamais ouverts ; `mergeProfiles` = maximum sur
+  2 000 paires ; 676 capacités classées. Mutations : 10 sur 10 tuées, puis 6 sur 7 (le survivant est équivalent). Intégrée
+  (fusion `7789794ba`, sans conflit). *(Orchestrateur, moment C, D-276.)*
+- **Décisions de la coordination** (au plus prudent, réversibles, signalées au propriétaire) :
+  - **Liste des personnes en Lecture** : non donnée, conformément à la **réponse 28 de D-274** du propriétaire (« liste des
+    personnes en lecture dès Modifier », gardée par D-275) ; pas de nouvelle question. Conception corrigée (§ 0, § 3, § 7.2 cas 1 :
+    huit lectures perdues par la Lecture, pas sept).
+  - **`people.merge`** (mineur 1 : fusionner deux personnes en efface une, `people/service.ts` l. 300) : **même droit que
+    `people.remove`** (Suppression sur tout l'espace, ou l'administrateur), à faire en **S2b**.
+  - **Treize écritures refusées à tout profil** (`connectors.m365*` ×5, `portfolio.setScore`, `extensions.*` ×4, `providers.test`,
+    `resources.setRate`, `documents.setFolder`) : **refus gardé** jusqu'à une décision ; proposition de la relecture notée pour S2b
+    (`m365*` avec les huit rubriques ; les autres : profil complet sur tout l'espace, ou administrateur pour les extensions).
+  - Demandes de S2a accordées : garde au service de `boardmodel.archive` et `restore` en S3a (catalogue inchangé) ; quatre lectures
+    de l'assistant refusées en attendant ; sœurs du cas 20 (faire revenir = même main) ; `documents.recordVersion` gardé **[O]**
+    pour S3b ; **S2b avant toute ouverture** (préalable de S3a) ; règles qui archivent : S3a relit la règle enregistrée sur
+    `rule.update` et `rule.restore` ; ordre des appels (`compileProfileWorkspace` jamais pour une attribution de projet) ; paramètre
+    élargi de `ruleActionsNeedDelete` accepté.
+  - Mineurs gardés pour S2b : relecture « corps par corps » des 173 écritures de la Modification (§ 2.2, **[O]**) ; totaux du
+    classement à figer par un essai ; `board.removeColumn` et `label.remove` (Suppression de « Projet et étapes ») touchent des
+    cartes de toutes les rubriques : conforme au § 2.2, dit au propriétaire. *(Orchestrateur, D-276.)*
