@@ -237,8 +237,9 @@ describe('G1b-1 : mémo de la grille compilée et méthode du projet', () => {
     await t.grid(t.paul.id, { risques: 'view' });
     await t.as(t.paul.id);
     expect((await t.app.call('items.get', { id: t.risk.id })).title).toBe('Risque d’Alpha');
-    // Nouvelle version de la méthode : un second type de risque (« Aléa »). Aucune écriture d'accès après le réglage.
+    // Nouvelle version de la méthode : un second type de risque (« Aléa »). Aucune écriture d'accès après ce changement de compte.
     await t.as(t.carla.id);
+    expect(t.access().accountReadsItem(t.paul.id, t.risk.id)).toBe(true);
     const current = (await t.app.call('projects.get', { id: t.alpha.id })).project;
     const next = await t.app.call('methods.createDraft', { from: { key: 'test.g1b', version: current.methodVersion } });
     const definition: MethodDefinition = structuredClone(next.definition);
@@ -247,8 +248,12 @@ describe('G1b-1 : mémo de la grille compilée et méthode du projet', () => {
     await t.app.call('methods.publish', { key: next.key, version: next.version });
     await t.app.call('projects.migrate', { id: t.alpha.id, rev: current.rev, toVersion: next.version });
     const alea = await t.app.call('items.create', { projectId: t.alpha.id, typeKey: 'alea', title: 'Aléa d’Alpha', fields: { probabilite: 'probable', impact: 'fort' } });
+    // « Risques : Voir » couvre le type ajouté, sans rouvrir l'espace et **sans aucune écriture d'accès** depuis le réglage
+    // (changer de compte en serait une, qui relirait l'état) : décision du service pour le compte de Paul, Carla étant choisie.
+    expect(t.access().accountReadsItem(t.paul.id, alea.id)).toBe(true);
+    expect(t.access().accountReadsItem(t.paul.id, t.risk.id)).toBe(true);
+    expect(t.access().accountReadsItem(t.paul.id, t.action.id)).toBe(false);
     await t.app.call('access.selectAccount', { accountId: t.paul.id });
-    // « Risques : Voir » couvre le type ajouté, sans rouvrir l'espace ni relire l'état d'accès.
     expect((await t.app.call('items.get', { id: alea.id })).title).toBe('Aléa d’Alpha');
     await refused(t.app.call('items.update', { id: alea.id, rev: alea.rev, title: 'Changé' }));
     // Fermé selon la grille : « Risques : Aucun » (grille reposée), le type ajouté reste fermé comme l'autre.
