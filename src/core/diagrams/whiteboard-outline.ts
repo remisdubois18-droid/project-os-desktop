@@ -4,13 +4,14 @@
  * (`outline.ts`) y renvoient pour un tableau blanc ; aucune valeur n'est importée d'`outline.ts` en retour (type seul).
  *
  * Textes des formes, des notes et des textes dans l'ordre de lecture (de haut en bas, puis de gauche à droite) ; flèches
- * « A → B » ; puis le nombre de tracés à main levée, qui n'ont pas d'équivalent textuel. Comme le plan des schémas, il ne
+ * « A → B » ; puis le nombre de tracés à main levée, qui n'ont pas d'équivalent textuel. Images (étape TB-7) : « Image :
+ * <description> » ou « Image sans description », après les éléments et avant les flèches, **jamais leurs octets**. Comme le plan des schémas, il ne
  * contient **ni titre de tâche ni identifiant de tâche** (`itemId`). Fonctions pures.
  */
 import { plural } from '../domain/text';
 import type { OutlineEntry } from './outline';
 import { displayLabel } from './svg-parts';
-import type { WhiteboardModel, WhiteboardNode, WhiteboardShape } from './whiteboard-model';
+import type { WhiteboardImage, WhiteboardModel, WhiteboardNode, WhiteboardShape } from './whiteboard-model';
 
 const SHAPE_LABEL: Readonly<Record<WhiteboardShape, string>> = { rect: 'Rectangle', ellipse: 'Ellipse', diamond: 'Losange', note: 'Note', text: 'Texte' };
 
@@ -34,6 +35,20 @@ export function whiteboardReadingOrder(model: WhiteboardModel): WhiteboardNode[]
     .map((e) => e.node);
 }
 
+/** Ce que le plan dit d'une image (TB-7) : sa description, ou qu'elle n'en a pas. Jamais ses octets ni son type. */
+export function whiteboardImageText(image: Pick<WhiteboardImage, 'label'>): string {
+  const label = image.label?.trim();
+  return label ? `Image : ${label}` : 'Image sans description';
+}
+
+/** Images dans l'ordre de lecture : de haut en bas, puis de gauche à droite ; à égalité, l'ordre du modèle. */
+export function whiteboardImageReadingOrder(model: WhiteboardModel): WhiteboardImage[] {
+  return (model.images ?? [])
+    .map((image, rank) => ({ image, rank }))
+    .sort((a, b) => a.image.y - b.image.y || a.image.x - b.image.x || a.rank - b.rank)
+    .map((e) => e.image);
+}
+
 /** Lignes du plan, avec leur niveau : l'écran en fait une liste, l'impression un texte. */
 export function whiteboardOutlineEntries(model: WhiteboardModel): OutlineEntry[] {
   const out: OutlineEntry[] = [];
@@ -42,6 +57,8 @@ export function whiteboardOutlineEntries(model: WhiteboardModel): OutlineEntry[]
     out.push({ depth: 0, text: `${SHAPE_LABEL[node.shape]} : ${displayLabel(lines[0] ?? '')}`, nodeId: node.id });
     for (let k = 1; k < lines.length; k++) out.push({ depth: 1, text: lines[k]!, nodeId: node.id });
   }
+  // L'entrée d'une image porte son identifiant (`nodeId`) : l'écran la choisit dans le plan comme un élément.
+  for (const image of whiteboardImageReadingOrder(model)) out.push({ depth: 0, text: whiteboardImageText(image), nodeId: image.id });
   if (model.edges.length > 0) {
     const byId = new Map(model.nodes.map((n) => [n.id, n]));
     out.push({ depth: 0, text: 'Flèches :' });
