@@ -92,7 +92,7 @@ describe('SEC AC-2 — copie reçue illisible : décision « non lu », jamais u
       expect([name, after]).toEqual([name, before[name]]);
       const summary = after.rows.find((r) => r.projectId === w.alpha.id)?.lastActivity?.summary;
       if (w.partial.has(name)) expect(JSON.stringify(after)).not.toContain(BROKEN);
-      else expect([name, summary]).toEqual([name, expect.stringContaining('B-12 « Charge » (hors de la copie détenue)')]);
+      else expect([name, summary]).toEqual([name, expect.stringContaining('B-12 « Charge » (non consultable ici)')]);
     }
     // Lou lit le projet et son historique : la ligne d'Alpha et son résumé sont bien calculés (essai non vide).
     await select(w.app, w.accounts.Lou!);
