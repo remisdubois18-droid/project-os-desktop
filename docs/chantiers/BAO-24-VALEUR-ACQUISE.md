@@ -1257,3 +1257,52 @@ relance 2 » et ses corrections de la relecture du moment A (elles priment). UC 
   inchangé : il affiche l'explication du noyau. Les autres e2e et la suite entière ne sont pas rejoués ici ; Windows non vérifié ;
   intégration et vérification sur le produit assemblé : à l'orchestrateur.
 - **Décisions encore ouvertes** : aucune nouvelle ; questions 1 à 3 de la fiche et demandes 2b-D3 à 2b-D6 inchangées.
+
+- 2026-12-01 — **Relance 2 de l'étape 2a, moment C et intégration** : relecture indépendante (niveau 1, Opus 5.5) « conforme avec réserves », aucun bloquant (essais rejoués : unité 49/49, intégration 27/27, unit-web 34/34 ; mutations m1 à m5 tuées ; copies d'écran lues : 4 j sur 4 → 1 800 €, CPI et SPI 0,90). Intégrée dans `integ-d274c` (`eeb7e43f1`), sans conflit ; vérification complète g81 en cours. Réserves reprises par la relance 3 ci-dessous. *(Orchestrateur, intégration, D-274.)*
+
+## Étape 2a, relance 3 (relecture du moment C de la relance 2, moment A, ORCH)
+
+- Relecture indépendante du moment A (niveau 1, Opus 5.5) : « conforme avec réserves » ; réserves 1 et 2 (commentaires l. 20-24 et 67-68 ; essai de monotonie borné au prévu) et mineurs repris ci-dessous. *(Orchestrateur, moment A, D-274.)*
+
+> **Décision de la coordination (D-274, prolongement des réponses 18 et 19, dont la lettre ne vise que le reste calculé à 0 ; au plus prudent ; réversible ; signalée au propriétaire)** : une tâche **non
+> terminée** dont le reste est **seulement calculé** compte **au plus 90 %**, que le temps passé ait atteint le prévu ou non ; quand le
+> temps passé atteint ou dépasse le prévu, au plus le plus petit de prévu ÷ passé et 90 % (inchangé). Exemple : « Recette », prévue 4 j
+> (2 000 €), non finie, reste jamais réestimé : 3,6 j passés → 90 % ; 3,9 j → 90 % (et non plus 97,5 %) ; 4 j → 90 % (1 800 €) ;
+> 5 j → 80 % (1 600 €). Ainsi la valeur acquise ne baisse plus d'un jour à l'autre avant le prévu (relecture, R3). Un reste réestimé à
+> la main, même à 0 : respecté (100 % à 0). Tâche terminée : 100 %. *(Orchestrateur, moment A, D-274.)*
+> **Lecture de la coordination (réponse 20, « Temps passé ÷ total »)** : total = temps passé + reste à faire ; c'est la formule
+> d'aujourd'hui, inchangée. *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 1 : Opus 5.5, effort moyen.** Raison : calcul pur, aucun droit, aucune donnée de personne. Branche
+  `claude/bao-24-valeur-acquise-2a-r3`, partie de `eeb7e43f1` ou plus récente (branche `claude/orch-sauvegarde`, qui contient la relance 2 intégrée).
+  **UC** : UC-15, UC-18. *(Orchestrateur, moment A, D-274.)*
+- Relecture du moment C de la relance 2 (niveau 1) : « conforme avec réserves », aucun bloquant ; R1 (les mots disent plus que le
+  code), R2 (« 100 % » non écrit pour un reste réestimé à 0), R3 (baisse de 97,5 % à 90 %), R4 (réponse 20), R5 (cas sans prévu). *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. `progressOf` (`src/core/finance/earned-value.ts`, l. 213-225 sur la tête de la relance 2) : pour `remainingSource === 'computed'` et
+   `done !== true`, le résultat est borné à `UNFINISHED_PROGRESS_CAP` ; le cas « passé ≥ prévu » garde `Math.min(prévu ÷ passé, cap)`.
+   Les autres sources (`reestimated`, `done`, `cancelled`, `none`, absente) : inchangées.
+2. Mots alignés sur le code (R1, R2) : commentaire d'en-tête (l. 20-24), du champ `planned` (l. 67-68), de `UNFINISHED_PROGRESS_CAP`
+   (l. 207-210) et du plafond (l. 215-216) ; commentaire de `src/backend/modules/finance/earned-value.ts` l. 28-29 ; phrase de
+   l'explication `earnedValue` (l. 490) ; guide 06 (l. 413-419) : « Tant que la tâche n'est pas terminée et que personne n'a réestimé
+   son reste à faire, elle compte au plus 90 % ; quand le temps passé dépasse le prévu, au plus prévu ÷ passé. » avec les exemples
+   3,9 j sur 4 → 90 %, 4 sur 4 → 90 % (1 800 €), 5 sur 4 → 80 % (1 600 €), et « réestimé à 0 : 100 % ».
+3. **Limite écrite** dans la fiche (R5) : une source `none` n'a pas de reste (sans prévu ni réestimation) ; une entrée sans source
+   (appel du noyau seul) garde la règle d'avant ; l'essai qui la fige est gardé.
+4. Copie d'écran du cas « 4 j sur 4 » inchangée (90 %, 1 800 €) ; si l'écran change, la remplacer dans `tests/fixtures/bao24/captures/`.
+
+**Fichiers** : `src/core/finance/earned-value.ts` (`progressOf`, commentaires, phrase l. 490 ; jamais `wholeProjectReadable`),
+`src/backend/modules/finance/earned-value.ts` (commentaire l. 28-29 seulement), essais `tests/unit/bao24-*`,
+`tests/integration/bao24-*`, `tests/unit-web/bao24-*`, `tests/e2e/bao24-valeur-acquise.spec.ts`, `tests/fixtures/bao24/**`, guide 06
+(l. 413-419 seulement), cette fiche. Jamais `src/backend/modules/access/**`, ni les fichiers de CH-277 (EQUIPE-DROITS 1b, en cours :
+`wholeProjectReadable` est à elle, après l'intégration de cette relance), ni `.github/`. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : 3,6 j, 3,9 j et 3,99 j passés sur 4 prévus, reste calculé → 90 % (rouges aujourd'hui : 97,5 % et 99,75 %) ;
+4 et 4,2 sur 4 → 90 % ; 5 sur 4 → 80 % ; 2 sur 4 → 50 % (sous la borne : inchangé) ; reste réestimé à 0 → 100 % ; terminée → 100 % ;
+`done: null` → borné ; suite de jours 3,0 → 3,9 → 4,0 : avancement jamais en baisse jusqu'au prévu ; puis 4,5 → 88,9 % (baisse attendue après le prévu,
+réponse 18). Écran
+(unit-web) et e2e recalés si leurs chiffres changent (ancienne et nouvelle attente au journal). **Mutations** : (r1) borne seulement
+quand passé ≥ prévu (règle de la relance 2) ; (r2) borne appliquée à un reste réestimé ; (r3) borne appliquée à une tâche terminée ;
+(r4) borne à 0,95 ; (r5) borne appliquée à une entrée sans source ou de source `none`. Chacune tuée. **Rejeu** : `bao24-*`, `bao8-mots-outil`, `bao4-*`, `npm run typecheck`, `npm run lint:boundaries`,
+e2e `bao24-valeur-acquise` par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` après `node scripts/build.mjs`. *(Orchestrateur, moment A, D-274.)*
