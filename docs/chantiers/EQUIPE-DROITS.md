@@ -116,6 +116,7 @@ règle de droits, désormais portée par la grille (D-274 (1)) ; **T** technique
 - CH-283 : relance 1 de 1b (décisions (d) à (h) et 1b-D1 à D4) : `src/backend/modules/core/links.ts` (`create`, après l. 166), `src/backend/modules/core/handlers.ts` (l. 294-297), `src/backend/modules/core/proposals.ts` (import seul), `src/core/finance/earned-value.ts` (`wholeProjectReadable`), `tests/integration/sec-portfolio-activite.test.ts` et `sec-lectures-copie-illisible.test.ts` (lignes de 1b-D2), `src/renderer/features/projects/history-text.ts` (l. 241), `src/core/portfolio/dependencies.ts` (l. 146), écrans de (f) (liste limitative de la consigne), `src/backend/modules/documents/bao16-dashboard.ts`, `src/backend/modules/providers/anonymize.ts` (l. 96), guide 13 — relance 1 de 1b.
 - CH-292 : étape 3b, mots des droits et des refus (texte seulement) : `src/core/access/decision.ts` (l. 288-293), `src/backend/modules/access/service.ts` (l. 236-242 et 1252, lignes disjointes de CH-277 et de G1b), `src/core/access/catalog.ts` (l. 1178), `src/renderer/features/access/PermissionsTable.tsx` (l. 58-59), essais aux attentes changées nommés par la consigne — étape 3b.
 - CH-291 : étape 5 (historique du lien personne-compte ; avertissement au viseur) — voir la consigne (a) à (d).
+- CH-293 : 1b-suite (voir sa consigne) ; CH-294 (a) à (f) : étape 2 (voir sa consigne). Ordre sur `access/service.ts` : 3b, 1b-suite et étape 2 en parallèle sur des lignes disjointes ; G1b-1 après l'intégration de 3b, sur ses seules lignes ; 1b-suite et étape 2 intégrées avant G1b-2.
 - CH-288, CH-289, CH-290 : tranches G1b-1, G1b-2, G1b-3 — voir la consigne de G1b (non lancée).
 *(Orchestrateur, moment A, D-274.)*
 
@@ -1609,18 +1610,419 @@ Au plus prudent, réversibles, signalées au propriétaire. *(Orchestrateur, mom
 - **Rappel au propriétaire avant G1b-3** (une phrase, pas une question) : « Lecture ne change pas ; un accès personnalisé, même
   réduit, permet de saisir ses propres heures sur les éléments qu'il voit. »
 
+## Étape 1b-suite — petites suites de la relance 1 de 1b, lancement (moment A, ORCH)
+
+- Relecture indépendante du moment A (niveau 3, Fable 5.2) : « à corriger » ; corrections reprises. *(Orchestrateur, moment A, D-274.)*
+
+- Source : journal d'intégration de 1b et de sa relance 1 (2026-12-01, `integ-d274c`) ; demandes 1b-R1-D2, 1b-R1-D3 et 1b-R1-D5 (1) et (2)
+  (« Demandes au coordinateur ») ; mineur m1 de la relecture du moment C de la relance 1 (niveau 3, Fable 5.2, « conforme avec
+  réserves »). Les autres points de cette relecture sont faits ou écrits comme limites : R1 et 1b-R1-D1, D4 recalés à l'intégration ;
+  m3 fait ; m2, m5, m6 écrits ; R3 = 1b-R1-D3 ci-dessous. *(Orchestrateur, moment A, D-274.)*
+
+> **Décisions de la coordination (D-274 ; règle des fuites D-267, au plus prudent ; réversibles ; signalées au propriétaire)** *(Orchestrateur, moment A, D-274.)*
+> - **(i) Poser un lien exige aussi de lire l'élément source** (m1 ; même règle que (d) pour la cible, réponse 26 du propriétaire).
+>   Par la méthode d'API `links.create` (jamais au rejeu reçu, jamais aux appels internes du noyau), une source que le compte ne lit
+>   pas (`items.get`) reçoit **exactement** la réponse d'un identifiant inconnu : `NOT_FOUND`, « Élément introuvable. », avec
+>   l'identifiant de la source. Les liens déjà posés ne changent pas (R-48). Exemple : Eve tient « Créer un lien » sur « Fermé » ; elle
+>   ne lit pas « Secret », ni l'action de Bruno dans « Fermé » (« @moi » ne la nomme pas). Elle ne relie ni un élément de « Secret »,
+>   ni l'action de Bruno : « Élément introuvable. », comme pour un identifiant qui n'existe pas. Aujourd'hui, la source de « Secret »
+>   lui répond « L'élément source doit appartenir au projet du lien. » : cela dit que l'identifiant existe. Léa, qui lit tout, le peut.
+> - **(j) Le résumé d'un projet dans la liste des projets ne compte que les éléments que le compte lit** (1b-R1-D5 (2) ; même règle
+>   que (h) pour une référence). Un compte qui lit la fiche (« Lire un projet ») sans lire chaque élément garde le résumé entier
+>   (nom, code, description, dates, auteurs), mais ses `counts` sont recomptés sur ses seuls éléments lus, comme le résumé réduit.
+>   Exemple : Pia lit la fiche de « Travaux » et, sous « @moi », 3 de ses 10 éléments ; sa carte dit « 2 en cours ou à faire ·
+>   1 terminé », jamais les nombres des 10. Léa voit les nombres des 10. Aucune mention nouvelle sur la carte (comme le résumé réduit
+>   d'aujourd'hui) : limite écrite.
+> - **(k) Gestes de colonne** (Q4) : « Copier une colonne », « Déplacer toutes les cartes » et « Archiver toutes les cartes » réservés à
+>   qui lit chaque élément du projet (même aide, même phrase que le tri) ; point 7 ci-dessous. *(Orchestrateur, moment A, D-274.)*
+> - (i) et (j) **confirmés** par la coordination : une source non lue, même du même projet, reçoit `notFound` comme un identifiant
+>   inconnu ; les compteurs d'un projet lu en partie sont recomptés sur les éléments lus, la fiche reste dans la liste. *(Orchestrateur, moment A, D-274.)*
+> - 1b-R1-D2 (fichier propre de l'aide), 1b-R1-D3 (bouton de colonne grisé) et 1b-R1-D5 (1) (« N éléments » de la vue Liste) :
+>   **accordées** ; ce sont des suites de (f), aucune règle nouvelle.
+
+- **Niveau 3 (N3) : Fable 5.2** (à défaut Opus 5.5 à effort élevé, signalé). Raison : deux fuites d'existence ou de nombre (source
+  d'un lien, `counts` d'un projet) et écrans d'un lecteur partiel ; environ 300 lignes. Branche `claude/equipe-droits-1b-suite`,
+  partie de ``2d01b528a` ou plus récente` ou plus récente (branche `claude/orch-sauvegarde`, qui contient 1b et sa relance 1 intégrées). **UC** : UC-08,
+  UC-16, UC-21, UC-36. Passage **CH-293**. *(Orchestrateur, moment A, D-274.)*
+- **Constats vérifiés sur la tête `2d01b528a`** (à revérifier au début ; écarts au journal) : *(Orchestrateur, moment A, D-274.)*
+  1. `readsEachItem` et `useReadsEachItem` sont dans `src/renderer/features/projects/views/use-sort-state.ts` (l. 17-47 : commentaire
+     et deux fonctions ; imports l. 12-15 ; appel interne l. 62). Six imports : `ProjectTrashPanel.tsx` l. 11, `views/KanbanView.tsx`
+     l. 89, `BaselinesTab.tsx` l. 23, `ProjectPage.tsx` l. 30, `CockpitView.tsx` l. 24, `src/renderer/features/analyses/data.ts` l. 11.
+     Le libellé commun `readItemCountLabel` est dans `project-trash-model.ts` (l. 36-44), importé par `ProjectPage.tsx` l. 29. Essais
+     qui lisent ces chemins : `tests/integration/equipe-droits-1b-r1-ecrans.test.ts` l. 29 ; `tests/unit-web/equipe-droits-1b-r1-ecrans.test.ts` l. 11.
+     Aucun fichier `reads-each-item.ts` n'existe.
+  2. `blockedOf` (`src/renderer/features/projects/views/use-automations.ts` l. 97-105) ne connaît pas `partial`. `readRights` le lit déjà
+     (l. 62) ; `useAutomations` le passe à `readButtonContext` (l. 177-178) mais pas à l'écran (`AutomationsUi`, l. 116-152 ; rendu
+     l. 290-296). Seul appelant concerné : `views/AutomationsDialog.tsx` l. 131. `CardAutomations.tsx` l. 93 ne liste que des boutons
+     de carte (l. 42 ; portée « carte » = cible « carte », `automation-steps.ts` l. 164) : non touché. La phrase existe :
+     `COLUMN_BUTTON_PARTIAL` (`views/automation-run.ts` l. 94), condition de l'aperçu l. 277.
+  3. `views/ListView.tsx` l. 93 : `plural(rows.length, 'élément', 'éléments', 'Aucun élément')`, sans l'aide.
+  4. `src/backend/modules/core/links.ts`, `create` : `items.get(params.fromId)` l. 175, `items.get(params.toId)` l. 176, contrôle (d)
+     l. 177-181, puis l. 182 « L'élément source doit appartenir au projet du lien. » (`VALIDATION`). La capacité `links.create` est
+     décidée sur le **projet** du lien (`catalog.ts` l. 272, `project()`) : la source n'est jamais décidée. `notFound` :
+     `core/errors.ts` l. 3-5 (`{ id }` en détail).
+  5. `src/backend/modules/access/service.ts`, `filterResult`, cas `projects.list` (l. 1557-1587) : `canRead('projects.get', p.id)`
+     rend le résumé entier (l. 1576), donc les `counts` de tout le projet. `partialSummary` (l. 3666-3706) recompte déjà sur
+     `readableItemsOf` (l. 3464) pour le résumé réduit. Raccourci existant : `readsEveryItem` (l. 2790). `ACCESS_NOTICES`, entrée
+     « Listes filtrées » (l. 177) : dit le nombre des seuls éléments lus pour le résumé réduit seulement.
+  6. Guide 13 (`docs/guide/13-comptes-equipe.md`) : « Poser un lien » l. 243-244 ; « Lecture partielle d'un projet » l. 245-248.
+- **Sessions en cours et ordre** : 3b (CH-292) tient `service.ts` l. 236-242 et 1252, le guide 13 l. 353-357 et
+  `tests/integration/acces-resume-projet-partiel.test.ts` l. 174, 278, 307 : lignes distinctes des tiennes ; si une attente de ce
+  fichier doit changer, fais-le après l'intégration de 3b (fusion de `claude/orch-sauvegarde`), sinon demande. Étape 5 (CH-291) et
+  TB-7 (CH-141, CH-287) : aucun fichier commun. G1b (CH-288 à CH-290, non lancée) tient `service.ts` aux lignes de sa consigne :
+  1b-suite est intégrée **avant G1b-2** (pas obligatoirement avant G1b-1, qui ne touche pas ces lignes) ; le point 1 de G1b-2 sur `projects.list` devient « fait par 1b-suite, à revérifier » (décision de la coordination)
+  après (j). *(Orchestrateur, moment A, D-274.)*
+
+**Attendu**, un commit par point, dans cet ordre *(Orchestrateur, moment A, D-274.)*
+1. **1b-R1-D2 — fichier propre de l'aide.** Nouveau `src/renderer/features/projects/reads-each-item.ts` : `readsEachItem`,
+   `useReadsEachItem` (déplacés tels quels, commentaire compris, sans la phrase « rangée ici faute… ») et `readItemCountLabel`
+   (déplacé de `project-trash-model.ts` l. 36-44). Aucun changement de comportement, aucune réexportation depuis l'ancien fichier
+   (CH-12 : une seule définition). Imports changés : les six du constat 1, `ProjectPage.tsx` l. 29, `project-trash-model.ts`
+   (`deleteDialogLines`), `use-sort-state.ts` (l. 12-15, `useSortRights` l. 62), commentaire de `analyses/data.ts` l. 36-41 (seulement si un mot y devient faux), et les
+   deux essais du constat 1 (chemins seulement ; l'import de la l. 11 se coupe en deux). `BOARD_PARTIAL_READ` reste dans `use-sort-state.ts`. Vérifié par `grep` (une seule
+   définition de chaque nom), `npm run typecheck`, `npm run lint:boundaries` (`analyses` importe `projects` : permis).
+2. **1b-R1-D3 — bouton de colonne grisé.** `blockedOf` (l. 97-105) reçoit un quatrième paramètre `partial = false` ; juste après la
+   ligne `writable` (l. 99) : `if (partial && spec.target.kind === 'column') return COLUMN_BUTTON_PARTIAL;` (même condition que
+   `previewOf` l. 277, même phrase, importée d'`automation-run.ts`). `AutomationsUi` reçoit `partial: boolean` (après `writable`,
+   l. 126) ; `useAutomations` le rend (l. 296, `d?.partial ?? false`). `AutomationsDialog.tsx` l. 131 passe `ui.partial`. Le commentaire
+   de `readRights` (l. 44) dit vrai ensuite. L'aperçu et l'appui gardent leur garde (l. 277) : deux gardes, une condition.
+3. **1b-R1-D5 (1) — vue Liste.** `views/ListView.tsx` : `useReadsEachItem(ctx.project)` ; l. 93 : copie inchangée
+   (`copyScopeCount`), sinon rien tant que l'aide n'est pas lue, puis `readItemCountLabel(rows.length, readsEach)`, comme l'en-tête du
+   projet (`ProjectPage.tsx` l. 304). Aucune autre vue : un autre écran trouvé est une demande.
+4. **m1, décision (i).** `src/backend/modules/core/links.ts`, `create` : juste après `items.get(params.fromId)` (l. 175), **avant**
+   `items.get(params.toId)` (l. 176) — pour qu'une source non lue réponde comme une source inconnue, quelle que soit la cible — la
+   même garde que (d) l. 179 sur `from` (`opts.targetRead`, `attachmentCheckedHere`, `decidedForCaller(…, 'items.get',
+   designatedObject(this.s, from.id).target, 'Source d’un lien')`), refus `notFound('Élément', params.fromId)`. Aucune seconde aide
+   (CH-12). L'option garde son nom (`handlers.ts` non touché) ; son commentaire (l. 157-162) dit « source et cible ». Appels
+   internes inchangés (`meetings/service.ts` l. 608 et 1099, `proposals.ts` l. 604).
+5. **1b-R1-D5 (2), décision (j).** `access/service.ts` : une aide privée unique « nombres des éléments lus d'un projet », tirée de la
+   boucle de `partialSummary` (l. 3683-3687), employée par `partialSummary` et par le cas `projects.list` : pour chaque projet de
+   `entire` (l. 1576, et l. 1573 pour un projet supprimé), si `!readsEveryItem(account, p.id)`, `counts` recompté sur
+   `readableItemsOf`, le reste du résumé inchangé. Raccourci du lecteur sans condition : aucune décision, aucune lecture. Projet
+   sans élément lu mais fiche lue : gardé, `counts` à zéro. Copies et résumés réduits : inchangés. `ACCESS_NOTICES` « Listes
+   filtrées » (l. 177) : « projets (lisibles : nombres des seuls éléments lus ; … » — texte seulement. Avant d'écrire : `grep` des
+   appels imbriqués de `projects.list` qui lisent `counts` (portefeuille, « Mon travail », tableaux de bord) : une ligne au journal
+   chacun (sa sortie change-t-elle, est-ce voulu) ; aucune correction hors de ce cas, demande à la coordination.
+6. **Guide 13** : l. 243-244, « Poser un lien » : « relier un élément **ou partir d'un élément** » que son compte lit ; l. 245-248 :
+   la vue Liste dit aussi « N éléments que vous lisez », les boutons de colonne sont grisés avec leur phrase, et la liste des projets
+   ne compte que les éléments lus. Aucune autre ligne. **Guide 07** : `docs/guide/07-*.md` l. 10 dit encore « ou son projet » : la phrase est corrigée dans
+   cette consigne (une phrase ; texte relevé sur la tête, écart au journal).
+7. **Gestes de colonne, décision (k)** (Q4, au plus prudent, suite de (f) et du tri). « Copier une colonne », « Déplacer toutes les
+   cartes » et « Archiver toutes les cartes » sont réservés à qui lit chaque élément du projet : même aide (`useReadsEachItem`),
+   même phrase que le tri (`BOARD_PARTIAL_READ`). Fichiers du tableau à relever au début (menu de colonne ; `KanbanView.tsx`
+   l. 89 déjà dans la liste) ; aucune règle serveur ici (limite m5 : l'API les permet encore).
+8. Ni contrat, ni migration, ni migration, ni `catalog.ts`, ni `decision.ts`, ni `core/finance/earned-value.ts`, ni `handlers.ts`. Tout besoin hors
+   de ces fichiers : demande à la coordination.
+
+**Fichiers** (passage CH-293) : `src/renderer/features/projects/reads-each-item.ts` (nouveau),
+`views/use-sort-state.ts` (l. 12-15, 17-47, 62), `project-trash-model.ts` (l. 36-44 et import), `ProjectTrashPanel.tsx` (l. 11),
+`views/KanbanView.tsx` (l. 89), `BaselinesTab.tsx` (l. 23), `ProjectPage.tsx` (l. 29-30), `CockpitView.tsx` (l. 24),
+`src/renderer/features/analyses/data.ts` (l. 11, 36-41), `views/use-automations.ts` (l. 44, 97-105, 126, 296),
+`views/AutomationsDialog.tsx` (l. 131), `views/ListView.tsx` (imports l. 17-19, l. 33-35, l. 93), `docs/guide/07-*.md` (l. 10), fichiers du menu de colonne du tableau (point 7, à relever), `src/backend/modules/core/links.ts`
+(l. 157-162, après l. 175), `src/backend/modules/access/service.ts` (l. 177, 1557-1587, 3666-3706 seulement), guide 13 (l. 243-248),
+essais `tests/integration/equipe-droits-1b-r1-ecrans.test.ts` (l. 29) et `tests/unit-web/equipe-droits-1b-r1-ecrans.test.ts` (l. 11),
+essais nouveaux `tests/{integration,unit-web}/equipe-droits-1b-suite-*.test.ts` et `tests/e2e/equipe-droits-1b-suite-*.spec.ts`, cette
+fiche (journal). **Au début**, `grep` des attentes touchées (`counts` sur un rendu de `projects.list` ; « L’élément source doit
+appartenir » (dont `tests/integration/links.test.ts`, COORD : attente sans doute inchangée, source lue) ; « éléments » dans les essais de la vue Liste ; listes d'appels exactes d'un écran qui rend `ListView` ou
+`AutomationsDialog`) : liste au journal avant d'écrire. Un essai d'un autre chantier qui rougit : non modifié, demande (annonce P-6),
+ancienne et nouvelle attente proposées. Jamais `.github/`. *(Orchestrateur, moment A, D-274.)*
+
+**Au début** : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` ; relever chaque numéro de ligne de cette
+consigne sur la tête et écrire au journal ceux qui ont changé. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** *(Orchestrateur, moment A, D-274.)*
+- *Aide* (point 1) : les essais `equipe-droits-1b-r1-*` restent verts, seuls leurs chemins changent ; `grep` : une définition de
+  `readsEachItem`, `useReadsEachItem`, `readItemCountLabel`.
+- *Bouton* (point 2, unit-web) : Wil (tous les droits du tableau, lit 2 cartes sur 3) ouvre les boutons du tableau : un bouton
+  dont la cible est une colonne est grisé, sa phrase est `COLUMN_BUTTON_PARTIAL`, aucun appel `automation.beginRun` ; un bouton qui
+  crée une carte (cible « nouvelle ») n'est pas grisé par cette règle ; Léa (lit tout) : actif ; projet clos : la phrase « ne se
+  modifie pas » d'abord ; poste seul : actif.
+- *Vue Liste* (point 3, unit-web) : Wil, « 2 éléments que vous lisez » ; Léa, « 3 éléments » ; avant la lecture de l'aide : aucun
+  nombre ; copie reçue : texte de la copie inchangé ; poste seul : « 3 éléments ».
+- *Source d'un lien* (point 4, intégration) : Eve, source dans « Secret » : `NOT_FOUND` « Élément introuvable. », détail `{ id: fromId }`,
+  **identique** (code, message, détails) à un `fromId` inconnu ; source non lue dans « Fermé » (action de Bruno) : idem ; source non
+  lue et cible inconnue : même réponse que source inconnue et cible inconnue ; source lue, cible non lue : réponse de (d) inchangée ;
+  aucun `access.denied` de plus que pour un identifiant inconnu ; Léa et l'administrateur : lien posé ; poste seul : inchangé ; rejeu
+  reçu (`source: 'received'`) : appliqué ; rejeu au point : refusé ; acceptation d'une proposition par Ida, qui ne lit pas l'élément créé (`fromId` du lien `produced_by`, `proposals.ts` l. 604 ; « @moi » ne la nomme pas) : lien posé, inchangé ; même preuve pour un appel de réunion (`meetings/service.ts` l. 608 ou 1099) si un compte y écrit sans lire `fromId`, sinon dit au journal ; appel par une extension (`app.call('links.create')`) : refusé de même.
+- *Résumé d'un projet* (point 5, intégration) : Pia (« Lire un projet » sur « Travaux », « Lire un objet » sous « @moi », 3 de 10) :
+  `counts` des 3, code, description et dates rendus ; Léa : `counts` des 10 ; Paul (lecture limitée au type « action ») : résumé
+  réduit inchangé ; Tia (fiche seule, aucun élément lu) : projet listé, `counts` à zéro ; projet supprimé rendu à qui restaure :
+  recompté de même ; copie partielle : inchangée ; invité qui lit la fiche : `counts` jamais supérieurs à sa liste ; écart dit au journal ; poste seul : inchangé ; un appel imbriqué de `projects.list` dont la sortie change :
+  essayé. Charge : 20 projets de 500 éléments, lecteur « @moi » : `projects.list` sous 1 s (mesure au journal) ; lecteur sans
+  condition : aucune décision par élément (compteur).
+- *Gestes de colonne* (point 7, unit-web) : Wil (lit 2 cartes sur 3) : « Copier une colonne », « Déplacer toutes les cartes », « Archiver
+  toutes les cartes » refusés avec la phrase du tri (aucun appel de l'API) ; Léa (lit tout) : permis ; poste seul : permis.
+- *E2E* : un parcours de Wil (vue Liste : « … éléments que vous lisez » ; boutons du tableau : bouton de colonne grisé avec sa phrase ;
+  liste des projets : nombres de ses éléments lus) ; Léa : inchangé.
+
+**Mutations** (chacune tuée, puis retirée) : (k1) un des trois gestes de colonne laissé ouvert à Wil ; (k2) geste refusé aussi à Léa ; (a1) `readsEachItem` réexportée par `use-sort-state.ts` en seconde définition (tuée par le
+`grep` écrit en essai) ; (b1) ligne de `blockedOf` retirée ; (b2) bouton grisé sans `partial` (Léa) ; (b3) `ui.partial` non passé par
+`AutomationsDialog` ; (l1) vue Liste sans l'aide ; (l2) `null` de l'aide tenu pour « oui » ; (s1) contrôle de la source retiré ; (s2)
+réponse `VALIDATION` ou `FORBIDDEN` pour une source non lue ; (s3) contrôle de la source placé après `items.get(params.toId)` ; (s4)
+contrôle de la source fait sans `opts.targetRead` (tuée par l'essai d'Ida) ; (c1) recompte retiré ; (c2) recompte sans le raccourci `readsEveryItem` (compteur) ; (c3)
+projet sans élément lu retiré de la liste ; (c4) résumé entier remplacé par le résumé réduit (code et dates perdus pour Pia). *(Orchestrateur, moment A, D-274.)*
+
+**Rejeu** : `equipe-droits-1b*`, `links*`, `link-*`, `access-link*`, `acces-*`, `access*`, `gantt*`, `t5-*`, `t6*`, `t8-*`, `t11*`, `t12*`,
+`tl3*`, `views*`, `analyses*`, `bao22*`, `bao-16*`, `a5-*`, `projects*`, `portfolio*`, `my-work*`, `sec-*`, `extensions-*`, références
+(un vitest à la fois) ; `npm run typecheck`, `npm run lint:boundaries` ; `node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1
+node scripts/run-e2e.mjs` sur `equipe-droits-1b-suite-*`, `equipe-droits-1b-r1-lecteur-partiel`, `tranche1`, `view-columns`,
+`uc08-lecture-limitee`, `portfolio`, et les e2e des boutons de tableau (`t11-*`). *(Orchestrateur, moment A, D-274.)*
+
+**Rapport final** : les décisions (i) et (j) rappelées en tête (à signaler au propriétaire), puis UC, fichiers, commandes et sorties
+réelles (rouges d'abord, puis vertes), mutations, limites (aucune mention sur la carte d'un projet ; `PARTIAL_READ_DASHBOARD_NOTE` laissée dans `core/finance/earned-value.ts` (m4, BAO-24) ; `board.sortColumn` et les boutons
+encore permis par l'API, m5 ; nombre « en retard » de la carte lu ailleurs, à dire), demandes. Rien n'est « intégré » sans le moment C. *(Orchestrateur, moment A, D-274.)*
+
+---
+
+### Passages à inscrire
+
+- **CH-293 — EQUIPE-DROITS 1b-suite** (`FICHIER_ATTRIBUE_AILLEURS`) :
+  - `src/renderer/features/projects/reads-each-item.ts` (nouveau) — EQUIPE-DROITS.
+  - `src/renderer/features/projects/views/use-sort-state.ts` l. 12-15, 17-47, 62 — T6-COLONNES (clos, `T6.trier-colonne`) ; déjà
+    sous CH-283.
+  - `project-trash-model.ts` l. 36-44 et import, `ProjectTrashPanel.tsx` l. 11 — A5-CORBEILLE-SUITE ; déjà sous CH-283.
+  - `views/KanbanView.tsx` l. 89, `BaselinesTab.tsx` l. 23, `ProjectPage.tsx` l. 29-30, `CockpitView.tsx` l. 24 — COORD (et BAO-16
+    pour `CockpitView.tsx`, CH-146) ; imports seuls, déjà sous CH-283.
+  - `src/renderer/features/analyses/data.ts` l. 11 et 36-41 — BAO-22 ; import et commentaire seuls ; annonce P-6.
+  - `views/use-automations.ts` l. 44, 97-105, 126, 296 ; `views/AutomationsDialog.tsx` l. 131 — T11-AUTOMATISATION-1 (clos) : COORD ;
+    `use-automations.ts` déjà sous CH-283 (5 lignes), `AutomationsDialog.tsx` nouveau.
+  - `views/ListView.tsx` l. 17-19, 33-35, 93 — COORD (`UC16.multi-vues`) ; T8-VUES et TL3 clos.
+  - `src/backend/modules/core/links.ts` l. 157-162 et après l. 175 — COORD (`UC21.dependances-noyau`), GANTT-LIENS (CH-128) ; annonce
+    P-6 à GANTT-LIENS.
+  - `src/backend/modules/access/service.ts` l. 177, 1557-1587, 3666-3706 — COORD (`acces-resume-projet`) ; lignes distinctes de CH-292
+    (l. 236-242, 1252) ; avant CH-288 à CH-290 (G1b, non lancée).
+  - `docs/guide/13-comptes-equipe.md` l. 243-248 — EQUIPE-DROITS (CH-283) ; distinctes de CH-292 (l. 353-357).
+  - Essais `tests/integration/equipe-droits-1b-r1-ecrans.test.ts` l. 29, `tests/unit-web/equipe-droits-1b-r1-ecrans.test.ts` l. 11 —
+    EQUIPE-DROITS ; `tests/integration/acces-resume-projet-partiel.test.ts` (seulement si une attente de `counts` y change ; lignes
+    distinctes de CH-292 l. 174, 278, 307 ; après l'intégration de 3b) — COORD.
+  - `docs/guide/07-*.md` l. 10 — titulaire à nommer à l'inscription (registre du guide 07) ; une phrase.
+  - Titulaires de `views/AutomationsDialog.tsx` et `views/ListView.tsx` : non trouvés par nom de fichier au registre (motifs
+    probables) ; à confirmer à l'inscription.
+- Registre : `UC08.listes-lecture` (ligne 715) : ajouter la branche `claude/equipe-droits-1b-suite` et (j) ; `UC21.dependances-noyau`
+  (ligne 537) : note « source et cible lues par l'API (décision (i)) ». Aucune fonction nouvelle.
+
+### Décisions de la coordination (D-274, au plus prudent, signalées au propriétaire)
+
+1. **(i) et (j) confirmés.** Une source de lien non lue, même du même projet, reçoit `notFound` comme un identifiant inconnu ; les
+   compteurs d'un projet lu en partie sont recomptés sur les éléments lus, la fiche reste dans la liste.
+2. **(j) et G1b-2, point 1** : accordé ; la ligne correspondante de G1b-2 deviendra « fait par 1b-suite, à revérifier ».
+3. **Ordre** : 1b-suite est intégrée avant G1b-2 (pas obligatoirement avant G1b-1, qui ne touche pas ces lignes).
+4. **Gestes de colonne (1b-R1-D5 (3))** : décidé au plus prudent, suite de (f) et du tri : « Copier une colonne », « Déplacer toutes
+   les cartes » et « Archiver toutes les cartes » réservés à qui lit chaque élément du projet (même aide, même phrase que le tri) ;
+   point 7 de la consigne, essais (Wil refusé, Léa permise) et mutation. À signaler au propriétaire.
+5. **1b-R1-D5 (4) et (5)** : compteurs de colonne laissés tels quels ; la phrase du guide 07 l. 10 est corrigée dans cette consigne
+   (point 6, `docs/guide/07-*.md` l. 10 ajouté au passage).
+6. **m4, seconde moitié** : `PARTIAL_READ_DASHBOARD_NOTE` reste dans `core/finance/earned-value.ts` (BAO-24) ; limite écrite.
+7. **Sessions BAO-16 et BAO-22** : aucune session en cours sur `CockpitView.tsx` ni `analyses/data.ts` (confirmé).
+8. **(m6), décidé par la coordination (au plus prudent, suite de (f))** : la carte d'un projet lu en partie porte aussi la mention « que vous lisez », par la même aide ; fichier de la carte (`ProjectMarks.tsx` ou celui qui rend le total) ajouté à CH-293, titulaire relevé au début et dit au journal ; essai Wil (mention), Léa (inchangée) ; mutation (k3) mention retirée.
+
+## Étape 2 — une seule aide « lit chaque élément » (n° 14), bruit du Journal (n° 15), marque du portefeuille (n° 24), lancement (moment A, ORCH)
+
+- Relecture indépendante du moment A (niveau 3, Fable 5.2) : « à corriger » ; corrections reprises. *(Orchestrateur, moment A, D-274.)*
+
+> **Ce que dit la fiche (mot pour mot)** : inventaire n° 14 « cinq copies de la recette « lit chaque élément » » (T : « extension de
+> `readsWholeProject`, pas un port de plus ») ; n° 15 « refus inscrit par ligne lue sans historique (BAO-8) » (T) ; n° 24 « marque de
+> dépassement d'un lecteur partiel au portefeuille » (T). Étape 0 : « `UC20.voir-tout-pilotage` (PIL, intégré, « une seule
+> fonction ») : reste à PIL ; l'étape 2 l'**étend** par un passage nommé à son lancement, au lieu d'un port de plus ». Décisions qui
+> s'appliquent : D-267 (au plus prudent, ne rien révéler) ; D-274, choix (b) et (f) de 1b (jamais un total d'une liste partielle
+> présenté comme complet ; « N éléments que vous lisez »). **Aucun droit ne change** : aucune lecture ouverte, aucune fermée, aucun
+> rôle, aucune ligne du catalogue. Les trois points sont techniques. Ce qui touche une règle est une question à la coordination
+> (Q-2-1 à Q-2-5), jamais tranché en douce. *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 3 (N3) : Fable 5.2** (à défaut Opus 5.5 à effort élevé, signalé). Raison : l'aide décide des gardes de fuites (« voir tout
+  ce que cela reprend », totaux gardés d'un point, filtres du portefeuille et des comparaisons) ; un écart de parité ouvrirait une
+  lecture. Branche `claude/equipe-droits-2`, partie de `2d01b528a` ou plus récente (branche `claude/orch-sauvegarde`, qui contient 1b et sa relance 1
+  intégrées). **UC** : UC-08, UC-18, UC-21 ; UC-20 en raccord (jalons, clôture, références). Aucun UC n'est clos. *(Orchestrateur, moment A, D-274.)*
+- **Préalables** : 1b et sa relance 1 intégrées [V, tête `2d01b528a`] ; BAO-4 étape 3 intégrée [V, consigne de l'étape 5] ; BAO-8 4d
+  et sa relance 1 intégrées [V : `readOverrunHistory`, `src/core/finance/budget-overruns.ts` l. 402, dans la tête ; session commune
+  budget du 2026-12-01 close sans changement de produit] ; passage PIL nommé : CH-294 (a) ci-dessous. *(Orchestrateur, moment A, D-274.)*
+- **Ordre avec les sessions en cours** (Q-2-4, décidé) : 3b (CH-292) touche `access/service.ts` l. 236-242 et 1252 ; l'étape 2,
+  d'autres lignes (point 1 à 5) : les deux vont en parallèle, la seconde intégrée relève ses lignes par le nom des fonctions.
+  Étape 5 (CH-291) : guide 06 l. 624-687 et après l. 775 ; l'étape 2, l. 233-235 seulement : lignes disjointes. TB-7 : aucun fichier
+  commun. **G1b-1 part après l'intégration de 3b, sur ses seules lignes ; l'étape 2 est intégrée avant G1b-2 ; jamais l'étape 2 et G1b-2 en même temps** (file de `service.ts`, conception
+  `docs/conception/grille-droits-2026-11-27.md` l. 981 : 1b → étape 2 → G1b → T2a) ; G1b-2 (point 1) réemploie alors l'aide étendue.
+  1b-suite (non lancée) : `service.ts` l. 177, 1557-1587, 3666-3706 et guide 07 l. 10 ; lignes disjointes ; son aide « nombres des éléments lus » réemploie `readableItemsOf`, pas une sixième copie (CH-12). L'étape 2 ne touche ni `src/core/access/**`, ni `load()`, ni `AssignmentRow`, ni les lignes de CH-288 à CH-290. *(Orchestrateur, moment A, D-274.)*
+- **Constat vérifié (tête `2d01b528a`, `grep -rn "readsWholeProject\|readsEveryItem\|readsAllItems\|readsAllLiveItems\|readsEachItem\|wholeProjectReadable\|allItems\|allOfType" src`)** :
+  la recette « le compte lit chaque élément du projet, un par un » est écrite **quatre fois** côté serveur :
+  1. `src/backend/modules/access/service.ts`, `readsWholeProject` (l. 2381-2397) : fiche (`projects.get`), raccourci
+     `readsEveryItem`, puis `itemReader` sur chaque élément vivant (lectures dérivées « invité » comprises). Appelée l. 1274
+     (`FULL_VIEW_WRITES`) et l. 5588 (aperçu). Fonction de PIL (`UC20.voir-tout-pilotage`).
+  2. même fichier, `readsAllItems` (l. 2399-2403) : compte `readableItemsOf` (l. 3464, permissions ordinaires seules)
+     contre le nombre des éléments, supprimés compris sur demande ; sans la fiche. Appels : l. 1676, 1808, 1830, 1988, 3093, 3264.
+  3. même fichier, `readsAllLiveItems` (l. 2372-2379) : alias de 2 sur les vivants. Appels : l. 2283, 2336, 2428.
+  4. `src/backend/modules/reports/service.ts`, `readsEachItem` (l. 181-206) : décision à blanc `items.get` (`checkServiceWrite`)
+     sur le projet, puis élément par élément. Appels : l. 178, 221, 484.
+  Une cinquième, **par type** et non « tout le projet », est dans `src/backend/modules/documents/service.ts` (REGEN :
+  `readsType` et `readsEach` l. 2377-2383 ; `assertReadsEveryUsedItem` l. 2508, `readsType` et `readsItem` l. 2578-2590 ; « tout »
+  et `stats.*` l. 2529 et 2572-2575). L'écran a **un** prédicat d'aperçu, `wholeProjectReadable` (`src/core/finance/earned-value.ts`
+  l. 575-586, décision (f) de la relance 1 de 1b), réemployé par `views/use-sort-state.ts` l. 26-41, `board-copy-run.ts` l. 251,
+  `use-automations.ts` l. 62, `finance/earned-value.ts` (serveur) l. 70 et `documents/bao16-dashboard.ts` l. 41. **Ne sont pas des
+  copies** (critère plus étroit, « sans condition ») : `allItems` et `allOfType` de `portfolio/reads.ts` l. 130-136,
+  `imports/reads.ts` l. 116-122, `extensions/reads.ts` l. 102-104, `timesheets/reads.ts` l. 80-81, `backup/audit.ts` l. 1131-1133 ;
+  `ImportService.partialAccount` (`imports/service.ts` l. 607-609) ; `partialFor` (`connectors/service.ts` l. 1819-1826) ;
+  `entireReader` (`providers/contexts/project.ts` l. 47-55) ; `SOURCE_READS` (`project-copy/project-copy-run.ts` l. 236 et 279).
+  Le brouillon (`b379be875`) ne nomme pas ses « cinq copies » ; la liste ci-dessus est celle de la tête [H : elle les couvre]. *(Orchestrateur, moment A, D-274.)*
+- **Constat n° 15** : `src/core/finance/budget-overruns.ts` l. 381-424 lit `history.list({ entityId })` ligne par ligne ; une ligne
+  lue dont le compte ne lit pas l'historique donne un refus inscrit (`access/service.ts` l. 1331, au plus un par ligne et par minute,
+  `DENIAL_REPEAT_MS` l. 185). Deux appelants : l'écran (`BudgetOverrunSection.tsx` l. 64-75 et 222) et l'export du budget
+  (`src/backend/modules/finance/budget-export.ts` l. 69-70). Le serveur a une décision à blanc par élément (`checkServiceWrite`) ;
+  l'écran n'en a pas (l'aperçu ne connaît que l'espace ou un projet, `src/renderer/components/permissions.ts` l. 7-10). *(Orchestrateur, moment A, D-274.)*
+- **Constat n° 24** : `filterPortfolioOverview` (`access/service.ts` l. 2406-2447) remet `paidOverrunKind` à `null`, avec
+  `alerts: []`, pour un lecteur partiel (l. 2444, CH-171). Or le module calcule déjà la ligne sur les **seuls éléments lus**
+  (`seenItems`, `src/backend/modules/portfolio/service.ts` l. 383-399 ; `budgetIndicator`, `src/core/portfolio/indicators.ts`
+  l. 311-367, sorte l. 365). Coût écrit par BAO-8 (fiche BAO-8 l. 1084-1090) : « un lecteur partiel ne voit pas la marque, même pour
+  ses lignes ». Ses montants (prévu, commandé, payé) et « Dépassement » sont ceux de ses lignes, sans mention [V : essai
+  `bao8-portefeuille-marque.test.ts` l. 222-223]. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu**, un commit par point, dans cet ordre *(Orchestrateur, moment A, D-274.)*
+
+1. **Matrice de parité, d'abord** (aucun code changé). `tests/integration/equipe-droits-2-parite.test.ts` fige la réponse
+   d'aujourd'hui de chaque copie (1 à 4 du constat), pour chaque compte des essais et chaque projet, vivants et supprimés compris.
+   Elle reste verte à chaque commit suivant. **Règle** : aucune réponse ne passe de « non » à « oui » ; une réponse qui passe de
+   « oui » à « non » est une demande à la coordination avant d'être gardée. Un écart entre les copies (dérivées « invité », copie
+   partielle, élément illisible) est écrit au journal, ligne par ligne. *(Orchestrateur, moment A, D-274.)*
+2. **n° 14 — une seule aide dans `access`**. `readsWholeProject` (l. 2381-2397) prend des options `{ withDeleted?: boolean;
+   card?: boolean }` ; par défaut, vivants et fiche exigée (réponse d'aujourd'hui de PIL, l. 1274 et 5588 inchangées). Raccourci
+   gardé : `readsEveryItem` (l. 2790-2795). `readsAllItems` et `readsAllLiveItems` sont **retirées** ; leurs neuf appels appellent
+   l'aide avec `card: false` (`withDeleted: true` aux l. 1676, 1808, 1830, 1988, 3093, 3264). Une seule lecture des éléments : la
+   lecture SQL de `readableItemsOf` (charge) ou `itemReader`, jamais au choix : les neuf appels gardent la lecture ordinaire (`readableItemsOf`), `readsWholeProject` garde `itemReader` ; Uma le prouve (aujourd'hui : oui pour 1, non pour 2 et 3) ;
+   une option explicite de l'aide garde à chaque appel sa réponse d'aujourd'hui (une recette, une option ; jamais deux corps).
+   Commentaire de l'aide : « fonction unique de la recette « lit chaque élément » (PIL-V, D-PIL-2 ; EQUIPE-DROITS étape 2) ». *(Orchestrateur, moment A, D-274.)*
+3. **n° 14 — l'aide atteinte par les autres modules, sans port de plus** (Q-2-1, accordé). `ServiceWriteTarget`
+   (`src/backend/modules/types.ts` l. 699-717) reçoit un champ facultatif `everyItem?: 'live' | 'withDeleted'` (une ligne de
+   commentaire). `authorizeServiceWrite` (`access/service.ts` l. 884-913), avant la branche de lecture (l. 896) : si `everyItem` est
+   posé, la réponse est l'aide (`card: false`), sans trace ; seulement pour `method: 'items.get'` avec un `projectId` ; sinon refus
+   (cas de programmation). Mode individuel : oui (l. 885, inchangée). Puis `reports/service.ts` : le corps de `readsEachItem`
+   (l. 181-206) devient un seul appel `checkServiceWrite` avec `everyItem` ; ses trois appels (l. 178, 221, 484) ne changent pas.
+   Le rejeu reçu (`receivedReplayCovers`, l. 899) reste décidé avant la branche ; réponse d'aujourd'hui gardée. Les essais de BAO-7 et de COORD-FUITES-D268 sur les totaux gardés et la portée d'un point restent verts **sans modification**. *(Orchestrateur, moment A, D-274.)*
+4. **n° 14 — ce qui reste hors de l'étape, écrit au journal** (tableau : fichier, lignes, recette, suite) : la recette par type de
+   REGEN (`documents/service.ts`, constat) va à la tranche `uc08-REGEN-P` (registre : « branchement de REGEN à son tour »), à
+   inscrire au tableau « Étapes suivantes » ; les critères « sans condition » restent tels quels (les remplacer par « chaque
+   élément » élargirait des lectures : règle, jamais ici) ; `wholeProjectReadable` reste le prédicat unique des écrans (son fichier
+   propre : étape « 1b-suite », 1b-R1-D2). *(Orchestrateur, moment A, D-274.)*
+5. **n° 15 — l'export du budget ne fait plus de refus**. `src/backend/modules/finance/budget-export.ts` l. 69-70 : avant chaque
+   `history.list`, décision à blanc `checkServiceWrite({ method: 'history.list', target: { projectId, typeKey, objectId, subject } })`,
+   sans trace, sur la ligne lue (même forme que `reports/service.ts` l. 68 et 155-160 ; cible lue comme l. 195-198). Refusée :
+   aucun appel, la ligne vaut `null` (« Historique de cette ligne non lu par votre compte. », comme aujourd'hui). Accordée : appel
+   comme aujourd'hui, le filtre de l'historique décide les événements. `src/core/finance/budget-overruns.ts` ne change pas.
+   **Parité exigée** : pour chaque ligne de la matrice, décision à blanc accordée si et seulement si l'appel réel rend une liste
+   (essai). Un écart : arrêt, demande. Décision par `ctx.session.checkServiceWrite` ; `call-context.ts` non touché. **L'écran ne change pas dans cette étape** (Q-2-2) : la limite reste écrite. *(Orchestrateur, moment A, D-274.)*
+6. **n° 24 — la marque d'un lecteur partiel, dite partielle** (Q-2-3, accordé avec la limite de la relecture B3 ; signalé au propriétaire) :
+   - `filterPortfolioOverview` l. 2444 : `alerts: []` gardé ; `paidOverrunKind` **gardé** (calculé sur les seules lignes lues) ;
+     `partialRead: true` posé. Lecteur de tout le projet : ligne inchangée, champ absent.
+   - Contrat `src/core/contracts/api/portfolio.ts` l. 84-102 : champ additif `partialRead?: true` ; commentaire de `paidOverrunKind`
+     (l. 94-100) recalé. Ligne au journal § 8 de `docs/CONTRACTS.md` par la coordination.
+   - Écran `src/renderer/features/portfolio/IndicatorsPanel.tsx` l. 248-268 : si `b.partialRead`, une ligne « Lignes que vous
+     lisez » sous les montants (`muted small`) et « (lignes que vous lisez) » dans le libellé lu (l. 255) ; marque inchangée sinon.
+   - Export `src/core/documents/portfolio-print.ts` l. 60 : « <marque> (lignes lues) » ou « — (lignes lues) » si `partialRead`.
+   - Rien d'une ligne non lue : le lecteur partiel reçoit la même réponse quel que soit l'état d'une ligne qu'il ne lit pas.
+   Si Q-2-3 n'est pas accordée : point non fait, limite gardée, rien d'autre. *(Orchestrateur, moment A, D-274.)*
+7. **1c-D2 (rappel)** : subordonné désactivé, son N+1 continue de lire (règle de P1b). Rien à construire ; l'essai
+   `tests/unit/partage-projet.test.ts` l. 234 est rejoué, inchangé et vert ; le dire au journal. *(Orchestrateur, moment A, D-274.)*
+8. **Guides** : `docs/guide/06-risques-budget.md` l. 233-235 : l'export ne fait aucun refus ; l'écran, au plus un par ligne et par
+   minute (inchangé). `docs/guide/07-portefeuille.md` l. 28-31 et l. 62-63 (si le point 6 est fait) : la marque d'un lecteur partiel,
+   avec « lignes que vous lisez ». Une phrase chacun. *(Orchestrateur, moment A, D-274.)*
+
+**Fichiers** (seuls modifiables) *(Orchestrateur, moment A, D-274.)* :
+- `src/backend/modules/access/service.ts` : l. 884-913 (branche `everyItem`), l. 2372-2403 (l'aide), les neuf appels du point 2,
+  l. 2444 (point 6) — passage CH-294 (a). Rien d'autre dans ce fichier : jamais l. 236-242, 1252 (3b), ni les lignes de G1b.
+- `src/backend/modules/types.ts` l. 699-717 — CH-294 (b).
+- `src/backend/modules/reports/service.ts` l. 181-206 — CH-294 (c).
+- `src/backend/modules/finance/budget-export.ts` l. 28 (import) et l. 69-70 — CH-294 (d).
+- Point 6 seulement : `src/core/contracts/api/portfolio.ts` l. 84-102, `IndicatorsPanel.tsx` l. 248-268, `portfolio-print.ts` l. 60,
+  attentes changées volontairement (ancienne et nouvelle au journal) : `tests/integration/bao8-portefeuille-marque.test.ts` l. 8,
+  212-224, 228-247 (`paidOverrunKind: null` et `partialRead`), 278-290, 337-370 ; `tests/integration/coord-d268-relance3-portefeuille.test.ts`
+  l. 195 (`partialRead: true` ajouté) — CH-294 (e).
+- `tests/integration/equipe-droits-1b-charge.test.ts` l. 99-127 (attente l. 127 recalée : au plus un appel de l'aide par projet ; l'espion suit `readsWholeProject` ; `portfolio.dependencies` appelait `readsAllItems` (l. 3093). Ancienne et nouvelle attente au journal ; la décision (e) de 1b ne change pas).
+- Guides : CH-294 (f). Essais nouveaux : `tests/integration/equipe-droits-2-*.test.ts`, `tests/unit-web/equipe-droits-2-*.test.ts` ;
+  cette fiche (journal).
+- **Jamais** : `src/core/access/**`, `catalog.ts`, `documents/service.ts`, `src/core/finance/**`, `BudgetOverrunSection.tsx`,
+  `src/core/contracts/api/access.ts`, les `*/reads.ts`, `.github/`. Toute autre ligne rouge : demande à la coordination. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** *(Orchestrateur, moment A, D-274.)*
+- Comptes : Marc (propriétaire de Travaux et d'Alpha) ; Léa (Modification sur les deux, lit tout) ; Wil (« Lister les objets » sur
+  l'espace, ne lit que les actions de Travaux) ; Pia (« @moi » sur Travaux) ; Tia (une lecture par type, qui couvre chaque type de la
+  méthode de Travaux, sans portée « projet » : lit chaque élément sans le raccourci) ; Eve (un seul élément) ; Ugo (invité d'une réunion de Travaux) ; Uma (lit chaque type de Travaux sauf « réunion », invitée de sa seule réunion : lit chaque élément par la seule lecture dérivée) ; Nadia (PMO, lit tout l'espace) ; Paul (désactivé). Zoé (comme Tia, sans « Lire le projet ») : non pour `readsWholeProject`, oui pour les autres copies ; `phases.decide` refusé. Travaux a une action supprimée de Bruno que Pia ne lit pas.
+- `equipe-droits-2-parite` (point 1) : chaque copie, chaque compte, vivants et supprimés : réponse d'aujourd'hui figée ; puis égale
+  après chaque commit (Tia : oui partout ; Wil, Pia, Eve : non ; Pia avec supprimés : non ; Ugo : la réponse d'aujourd'hui de chaque
+  copie, écart dit au journal ; Paul : non ; mode individuel : oui).
+- `equipe-droits-2-chaque-element` (point 3) : `checkServiceWrite` avec `everyItem` : Léa, Tia, Nadia oui ; Wil, Pia, Eve non ;
+  `withDeleted` : Pia non ; méthode autre qu'`items.get` : refus ; aucune ligne `access.denied` de plus. Rapport de Tia : portée
+  « tout le projet » et totaux gardés rendus, comme aujourd'hui.
+- `equipe-droits-2-export-historique` (point 5) : Alpha, lignes « Licences » et « Frais » ; Wil lit les deux lignes et l'historique
+  de « Frais » seul. Export avec l'historique : **0** refus inscrit (aujourd'hui : +1) ; gestes de « Frais » dans le fichier ;
+  « Licences » avec la phrase de ligne. Parité : sous Wil, appel réel de `history.list` refusé exactement pour les lignes refusées à
+  blanc. Léa : fichier inchangé. Compte sans historique : aucun appel, comme aujourd'hui.
+- `equipe-droits-2-portefeuille-marque` (point 6) : Pia lit « Frais », en dépassement non vu : `paidOverrunKind`
+  `paid_overrun_optional`, `alerts` vides, `partialRead` vrai ; « Licences » non lue, dans quatre états (dépasse, vue, plus grande,
+  sans dépassement) : réponse de Pia identique, sans « Licences » ni sa cause ; « Licences » seule en dépassement : `paidOverrunKind`
+  nul ; Léa : ligne inchangée, champ absent ; aucun refus inscrit ; export : « Dépassement du commandé (lignes lues) ».
+- `equipe-droits-2-marque-ecran` (unit-web) : cellule avec `partialRead` : marque et « Lignes que vous lisez » ; sans : identique à
+  aujourd'hui (essai `bao8-portefeuille-marque` unit-web vert sans modification). *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** (chacune appliquée, essai relancé, fichier rendu ; chacune tuée) *(Orchestrateur, moment A, D-274.)* : (u1) l'aide ignore `withDeleted` ; (u2) fiche
+non exigée par défaut (l. 1274 ; tuée par Zoé) ; (u3) `everyItem` ignoré (réponse du raccourci : Tia refusée) ; (u4) `everyItem` accepté pour une
+autre méthode ; (u5) `readsAllItems` remise pour un appel (tuée par Uma : un appel passé à `itemReader` rend « oui ») ; (u6) décision à blanc retirée
+de l'export (+1 refus) ; (u7) décision à blanc toujours refusée (gestes de « Frais » perdus) ; (u8) `paidOverrunKind` remis à nul ;
+(u9) `partialRead` posé pour Léa ; (u10) mention absente de l'écran ; (u11) `paidOverrunKind` calculé sur toutes les lignes (la
+réponse de Pia change avec « Licences »).
+
+**Rejeu** *(Orchestrateur, moment A, D-274.)* : `equipe-droits-*`, `acces-*`, `access*`, `coord-d268-*`, `sec*`, `pil-*` et essais de `phases.decide`,
+`projects.close`, `baselines.capture`, `bao-7-*` et `report*`, `bao8-*`, `bao24-*`, `bao-16-*`, `portfolio*`, `sec2a-*`,
+`history*`, `links*`, `partage-projet*`, `migrations-frozen` (un vitest à la fois) ; `npm run typecheck`, `npm run lint:boundaries` ;
+`node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `bao8-*` et `portfolio*` (point 6 fait).
+Au début : `git branch -r --no-merged HEAD` sur ces fichiers, et la procédure `docs/chantiers/controle/PROCEDURE.md`.
+
+**Rapport final** : UC ; tableau des copies (avant, après) ; fichiers ; commandes et sorties réelles (rouges d'abord, puis vertes) ;
+mutations ; écarts de la matrice ; limites (écran du budget : au plus un refus par ligne et par minute, jusqu'à la suite de Q-2-2 ;
+REGEN et critères « sans condition » non touchés) ; demandes. Rien n'est « intégré » sans le moment C. *(Orchestrateur, moment A, D-274.)*
+
+---
+
+### Passages à inscrire
+
+| N° | Fichier et lignes (tête `2d01b528a`) | Titulaire | Objet |
+|---|---|---|---|
+| CH-294 (a) | `src/backend/modules/access/service.ts` : l. 884-913 (`authorizeServiceWrite`, branche `everyItem`) ; l. 2372-2403 (`readsAllLiveItems`, `readsWholeProject`, `readsAllItems`) ; appels l. 1676, 1808, 1830, 1988, 2283, 2336, 2428, 3093, 3264 ; l. 2444 (`filterPortfolioOverview`, point 6) | COORD (zone IDENTITE close) ; **PIL** pour `readsWholeProject` (`UC20.voir-tout-pilotage`, registre l. 728 : passage nommé, l'étape 2 l'étend) ; CH-171 et CH-198 (BAO-8, COORD-FUITES-D268, clos) pour l. 2444 | aide unique ; branche à blanc ; marque |
+| CH-294 (b) | `src/backend/modules/types.ts` l. 699-717 (`ServiceWriteTarget`, un champ facultatif et son commentaire) | COORD (contrat interne des modules ; conception § 4.2 : « G0 : rien ») | atteindre l'aide sans port de plus |
+| CH-294 (c) | `src/backend/modules/reports/service.ts` l. 181-206 (corps de `readsEachItem`) | BAO-7 (précédents CH-189, CH-201, CH-206) ; annonce P-6 au journal de BAO-7 | copie retirée |
+| CH-294 (d) | `src/backend/modules/finance/budget-export.ts` l. 28 (import) et l. 69-70 | BAO-8 (`BAO8.boite-a-outils`, registre l. 914) ; annonce P-6 au journal de BAO-8 | export sans refus inscrit |
+| CH-294 (e), si Q-2-3 accordée | `src/core/contracts/api/portfolio.ts` l. 84-102 ; `src/renderer/features/portfolio/IndicatorsPanel.tsx` l. 248-268 ; `src/core/documents/portfolio-print.ts` l. 60 ; `tests/integration/bao8-portefeuille-marque.test.ts` l. 8, 212-224, 228-247, 278-290, 337-370 ; `tests/integration/coord-d268-relance3-portefeuille.test.ts` l. 195 | contrat : coordination (précédent CH-172), journal § 8 ; écran : F, COORD, BAO-7, BAO-8 (CH-169, CH-223 ; CH-259 de BAO-7, non lancée : autre cellule) ; export : BAO-16 (précédent CH-224) ; essais : BAO-8 et COORD-FUITES-D268 | marque d'un lecteur partiel, dite partielle |
+| CH-294 (f) | `docs/guide/06-risques-budget.md` l. 233-235 ; `docs/guide/07-portefeuille.md` l. 28-31 et 62-63 | BAO-8 et BAO-4 (guide 06, fichier commun ; CH-291 (d) de l'étape 5 tient d'autres lignes : 624-687, après 775) ; BAO-8 (guide 07, précédent CH-235) | une phrase chacun |
+
+Registre : fonction nouvelle `UC08.une-recette-chaque-element` (UC-08, UC-18, UC-21), titulaire EQUIPE-DROITS, branche
+`claude/equipe-droits-2`, fichiers ci-dessus ; `claude/equipe-droits-2` ajoutée à la ligne EQUIPE-DROITS (l. 455). File de
+`access/service.ts` : 1b (fait) → 3b (en cours, lignes disjointes) et **étape 2** → G1b-1 → G1b-2 → G1b-3 → T2a. Ligne nouvelle au
+tableau « Étapes suivantes » : `| REGEN-P | la recette par type de REGEN branchée sur l'aide de l'étape 2 (documents/service.ts) | étape 2 intégrée |`.
+
+### Décisions de la coordination (D-274, au plus prudent, signalées au propriétaire)
+
+- **Q-2-1 accordé.** Champ facultatif `everyItem` de `ServiceWriteTarget` (`src/backend/modules/types.ts`), lu par
+  `authorizeServiceWrite` ; ligne au journal des contrats par la coordination. Aucun port, aucune méthode, aucune trace.
+- **Q-2-2 accordé.** Rien de neuf à l'écran dans l'étape 2 ; la décision par élément est renvoyée à T2a.
+- **Q-2-3 accordé, avec la limite de la relecture (B3).** La marque d'un lecteur partiel est calculée sur ses seules lignes, dite
+  « Lignes que vous lisez ». Limite écrite : `partialRead` révèle qu'au moins un élément vivant du projet n'est pas lu (présence seule,
+  comme les comptes d'éléments). Lève un choix prudent écrit (CH-171, D-271) ; **signalé au propriétaire** avec l'exemple de Pia
+  (« Frais » lue, « Licences » non lue).
+- **Q-2-4 décidé.** L'étape 2 part maintenant ; G1b-1 part après l'intégration de 3b, sur ses seules lignes (`AssignmentRow`,
+  `toAssignment`, `load()`, `accountReadsProject`, `updateRole`, `deleteRole`, `assign`) ; l'étape 2 est intégrée **avant** G1b-2 ;
+  jamais l'étape 2 et G1b-2 en même temps.
+- **Q-2-5 accordé dans la forme du bloquant B1.** Les neuf appels gardent `readableItemsOf`, `readsWholeProject` garde `itemReader` ;
+  aucun alignement sur la réponse la plus large sans décision ; l'écart (Uma) est écrit au journal et rendu à la coordination.
+
 ## Étapes suivantes (non lancées)
 
 | Étape | Contenu | Préalables |
 |---|---|---|
 | 1b | **lancée le 2026-12-01** (consigne ci-dessus) : LST reconstruite sur la tête (n° 9 ; environ 1 600 lignes) | 1a intégrée ; G-0 relue (préalables remplis) |
-| 2 | extension de `readsWholeProject` (n° 14), bruit du Journal (n° 15), marque du portefeuille (n° 24) | 1b ; BAO-4 étape 3 et BAO-8 intégrées ; passage PIL nommé |
+| 2 | **lancée le 2026-12-01** (consigne ci-dessus) : une seule aide « lit chaque élément » (n° 14), bruit du Journal (n° 15), marque du portefeuille (n° 24) | 1b ; BAO-4 étape 3 et BAO-8 intégrées ; passage PIL nommé |
 | 3b | **lancée le 2026-12-01** (consigne ci-dessus) : mots des droits et des refus | G-0 relue (rempli) |
 | 5 | **lancée le 2026-12-01** (consigne ci-dessus) : avertissement au viseur sans personne liée (n° 6), historique du lien personne-compte (n° 1, réponse 27) | BAO-4 étape 3 intégrée (rempli) |
 | G1a → G4b | la grille construite, tranche par tranche | G0 au contrat ; réponses du propriétaire |
 | 3c | `ACCESS_NOTICES` (aperçu des droits) en mots, après G1b | G1b intégrée |
 | cibles de module | les 19 capacités de module jamais accordées par une grille (ordre du jour, participants, pièces jointes, visa d'un document) : places au catalogue | avant G2 |
-| 1b-suite | fichier propre de l'aide « lit chaque élément » (1b-R1-D2), bouton de colonne grisé (D3), « N éléments » de la vue liste et total du résumé d'un projet (D5), source de lien non lue : réponse « introuvable » (m1) | 1b intégrée (fait) |
+| 1b-suite | **lancée le 2026-12-01** (consigne ci-dessus) : fichier propre de l'aide « lit chaque élément » (1b-R1-D2), bouton de colonne grisé (D3), « N éléments » de la vue liste et total du résumé d'un projet (D5), source de lien non lue : réponse « introuvable » (m1) | 1b intégrée (fait) |
+| REGEN-P | la recette par type de REGEN branchée sur l'aide de l'étape 2 (`documents/service.ts`) | étape 2 intégrée |
 | 9 | ensemble sur le produit assemblé ; recette sur deux vrais PC par le propriétaire | étapes livrées |
 
 ## Demandes au coordinateur
