@@ -625,8 +625,9 @@ const toAssignment = (r: AssignmentRow): AccessAssignment => ({
   createdAt: r.created_at,
   createdBy: r.created_by,
   // G1b-1 : la grille n'est rendue que sur le rôle « Partage : Personnalisé », de portée projet, et seulement si le contrat la
-  // comprend (`parseStoredAccessGrid`, seul analyseur) ; sinon `null` — aucun droit.
-  grid: r.role_id === CUSTOM_SHARING_ROLE_ID && r.scope_kind === 'project' ? parseStoredAccessGrid(r.grid) : null,
+  // comprend (`parseStoredAccessGrid`, seul analyseur) ; incomprise : `null` — aucun droit. Sur toute autre attribution, le champ
+  // reste absent, comme avant (contrat G0 : « absente ou `null` partout ailleurs »).
+  ...(r.role_id === CUSTOM_SHARING_ROLE_ID && r.scope_kind === 'project' ? { grid: parseStoredAccessGrid(r.grid) } : {}),
 });
 
 const same = (a: string, b: string) => a.localeCompare(b, 'fr', { sensitivity: 'base' }) === 0;
@@ -648,6 +649,8 @@ export class AccessService {
   private state: AccessState | null = null;
   /** Clé du mémo des grilles compilées (méthode et version des projets à grille) ; `null` : à calculer. Voir `refreshGridGrants`. */
   private gridMemoKey: string | null = null;
+  /** Projets qui portent au moins une attribution à grille comprise, relevés à la lecture de l'état (vide : aucun coût). */
+  private gridProjects: readonly string[] = [];
   private teamCache: { team: boolean; enabledAt: string | null; enabledBy: string | null } | null = null;
   private readonly denials = new Map<string, { at: number; repeated: number }>();
   /** Modules vus au dernier contrôle d'appel — relus par `filterResult` (port `stationCopies`, lot L5-3b). */
@@ -853,9 +856,10 @@ export class AccessService {
         // depuis une attribution dont le rôle couvre la lecture du N+1 (étape 1c, D-274), d'où les rôles et le catalogue.
         derivedReads: derivedReads(accounts, assignments, roles, ACCESS_RULES),
       };
+      this.gridProjects = [...new Set(assignments.map((a) => gridOfAssignment(a)?.projectId).filter((id): id is string => id !== undefined))].sort();
       this.gridMemoKey = null;
     }
-    this.refreshGridGrants(this.state);
+    if (this.gridProjects.length > 0) this.refreshGridGrants(this.state);
     return this.state;
   }
 
@@ -869,14 +873,12 @@ export class AccessService {
    * grille : aucune lecture, aucun coût. Projet introuvable ou méthode illisible : aucune permission.
    */
   private refreshGridGrants(state: AccessState): void {
-    const projectIds = [...new Set(state.assignments.map((a) => gridOfAssignment(a)?.projectId).filter((id): id is string => id !== undefined))].sort();
-    if (projectIds.length === 0) return;
-    const key = projectIds
-      .map((id) => {
-        const row = this.s.db.get<{ method_key: string; method_version: string }>('SELECT method_key, method_version FROM projects WHERE id = ?', id);
-        return `${id}=${row ? `${row.method_key}@${row.method_version}` : ''}`;
-      })
-      .join('|');
+    // Une seule lecture par appel, quel que soit le nombre de projets à grille (liste relevée une fois, à la lecture de l'état).
+    const rows = this.s.db.all<{ id: string; method_key: string; method_version: string }>(
+      `SELECT id, method_key, method_version FROM projects WHERE id IN (${this.gridProjects.map(() => '?').join(', ')}) ORDER BY id`,
+      ...this.gridProjects,
+    );
+    const key = rows.map((r) => `${r.id}=${r.method_key}@${r.method_version}`).join('|');
     if (key === this.gridMemoKey) return;
     state.gridGrants = compileGridGrants(state.assignments, (projectId) => {
       try {
