@@ -10,6 +10,10 @@
  *   doubles) ;
  * - aucun `<script>`, aucun `foreignObject`, aucun `href`, aucune feuille de style, aucun `url(…)` ; les pointes de flèche
  *   sont des polygones ;
+ * - **seule exception à « aucun `href` » (étape TB-7)** : la balise `<image>` d'une image du tableau blanc, dont l'unique
+ *   attribut de lien est écrit par `whiteboardImageDataUrl` (préfixe fixe `data:image/png;base64,` ou
+ *   `data:image/jpeg;base64,`, puis base64 à l'alphabet contrôlé) ; une image dont le type ou le contenu n'a pas cette
+ *   forme n'est pas dessinée. Un tableau blanc sans image donne le même SVG qu'avant, octet pour octet ;
  * - couleurs tirées de la palette fixe par jeton, épaisseurs d'une table du code : aucune valeur du fichier n'entre dans
  *   un style ;
  * - l'attribut `points` d'un tracé n'est fait **que de nombres formatés par le code** (`num`) : dans la liste `points`, une
@@ -27,7 +31,8 @@ import type { Box } from './geometry';
 import { attrs, borderPoint, CHAR_W, el, LINE_HEIGHT, MARGIN, num, PALETTE, textBlock, wrapLabel } from './svg-parts';
 import type { DiagramColor } from './model-rules';
 import type { DiagramSvg, DiagramSvgOptions } from './svg-writer';
-import type { WhiteboardEdge, WhiteboardModel, WhiteboardNode, WhiteboardShape, WhiteboardStroke, WhiteboardStrokeWidth } from './whiteboard-model';
+import { whiteboardImageDataUrl } from './whiteboard-image';
+import type { WhiteboardEdge, WhiteboardImage, WhiteboardModel, WhiteboardNode, WhiteboardShape, WhiteboardStroke, WhiteboardStrokeWidth } from './whiteboard-model';
 
 /** Taille par défaut d'un élément selon sa forme (points du dessin). */
 export const WHITEBOARD_DEFAULT_SIZE: Readonly<Record<WhiteboardShape, { w: number; h: number }>> = {
@@ -48,6 +53,8 @@ export const WHITEBOARD_STROKE_PX: Readonly<Record<WhiteboardStrokeWidth, number
  * 34 795 616 octets (33,18 Mio), arrondis au Mio supérieur ; l'essai `tableau-blanc-r1-taille` le garde. Aucune ligne de
  * note n'est coupée pour tenir une borne plus basse (réponse D-263 : retours à la ligne admis). Rien ne refuse un SVG plus
  * grand : cette constante dit à l'appelant (image PNG, impression : étapes TB-3 et TB-6) la taille à laquelle s'attendre.
+ * Images (TB-7) : elles s'y ajoutent, base64 compris, pour 2,7 Mio au plus (2 Mio d'octets) ; le fichier restant borné à
+ * 4 Mio, un tableau blanc à images porte d'autant moins de texte, et la mesure ci-dessus reste le pire cas.
  */
 export const WHITEBOARD_SVG_MAX_BYTES = 34 * 1024 * 1024;
 
@@ -133,8 +140,8 @@ function links(model: WhiteboardModel): Link[] {
 const drawable = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /**
- * Cadre du dessin : tous les éléments, tous les points des tracés et le libellé des flèches. Tableau blanc vide : cadre
- * minimal (celui d'un schéma vide).
+ * Cadre du dessin : tous les éléments, toutes les images (TB-7), tous les points des tracés et le libellé des flèches.
+ * Tableau blanc vide : cadre minimal (celui d'un schéma vide).
  */
 export function whiteboardBounds(model: WhiteboardModel): Box {
   let left = Infinity;
@@ -148,6 +155,7 @@ export function whiteboardBounds(model: WhiteboardModel): Box {
     bottom = Math.max(bottom, b.y + b.h);
   };
   for (const n of model.nodes) cover(whiteboardNodeBox(n));
+  for (const i of model.images ?? []) if (drawable(i.x) && drawable(i.y) && drawable(i.w) && drawable(i.h)) cover({ x: i.x, y: i.y, w: i.w, h: i.h });
   for (const link of links(model)) if (link.labelBox) cover(link.labelBox);
   for (const s of model.strokes) {
     for (let k = 0; k + 1 < s.points.length; k += 2) {
@@ -318,8 +326,20 @@ function strokeSvg(stroke: WhiteboardStroke, shift: (p: Point) => Point): string
 }
 
 /**
- * Dessine un tableau blanc validé. Document SVG autonome, fond blanc, dimensions en pixels. Ordre : flèches, éléments (dans
- * l'ordre du modèle), puis tracés par-dessus (on annote au crayon ce qui est déjà posé).
+ * Balise `<image>` d'une image (TB-7) : position, taille dessinée, étirée à son cadre, et un seul attribut de lien écrit par
+ * le code (`whiteboardImageDataUrl`). Rien n'est écrit pour une image sans adresse `data:` valide ou sans cadre dessinable.
+ */
+function imageSvg(image: WhiteboardImage, at: (b: Box) => Box): string {
+  const href = whiteboardImageDataUrl(image);
+  if (href === null || !drawable(image.x) || !drawable(image.y) || !drawable(image.w) || !drawable(image.h)) return '';
+  const b = at({ x: image.x, y: image.y, w: image.w, h: image.h });
+  return el('image', { x: b.x, y: b.y, width: b.w, height: b.h, preserveAspectRatio: 'none', href });
+}
+
+/**
+ * Dessine un tableau blanc validé. Document SVG autonome, fond blanc, dimensions en pixels. Ordre : images (TB-7, en
+ * premier : sous tout le reste), flèches, éléments (dans l'ordre du modèle), puis tracés par-dessus (on annote au crayon ce
+ * qui est déjà posé).
  */
 export function whiteboardSvg(model: WhiteboardModel, options: DiagramSvgOptions = {}): DiagramSvg {
   const bounds = whiteboardBounds(model);
@@ -332,9 +352,11 @@ export function whiteboardSvg(model: WhiteboardModel, options: DiagramSvgOptions
 
   const parts: string[] = [];
   parts.push(el('title', {}, escapeXml(options.title?.trim() || 'Tableau blanc')));
-  const summary = `Tableau blanc : ${plural(model.nodes.length, 'élément', 'éléments')}, ${plural(model.edges.length, 'flèche', 'flèches')}, ${plural(model.strokes.length, 'tracé à main levée', 'tracés à main levée')}.`;
+  const images = model.images ?? [];
+  const summary = `Tableau blanc : ${plural(model.nodes.length, 'élément', 'éléments')}, ${plural(model.edges.length, 'flèche', 'flèches')}, ${plural(model.strokes.length, 'tracé à main levée', 'tracés à main levée')}${images.length > 0 ? `, ${plural(images.length, 'image', 'images')}` : ''}.`;
   parts.push(el('desc', {}, escapeXml(summary)));
   parts.push(el('rect', { x: 0, y: 0, width, height, fill: '#ffffff' }));
+  for (const i of images) parts.push(imageSvg(i, at));
   for (const link of links(model)) parts.push(linkSvg(link, shift));
   for (const n of model.nodes) parts.push(nodeSvg(n, at));
   for (const s of model.strokes) parts.push(strokeSvg(s, shift));
