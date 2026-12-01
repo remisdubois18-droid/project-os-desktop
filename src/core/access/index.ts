@@ -12,3 +12,4 @@ export * from './masking';
 export * from './sharing';
 export * from './domains';
 export * from './grid';
+export * from './profiles';
