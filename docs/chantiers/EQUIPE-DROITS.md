@@ -112,6 +112,7 @@ règle de droits, désormais portée par la grille (D-274 (1)) ; **T** technique
 - CH-267 : `src/renderer/features/projects/ProjectPage.tsx` (l. 288-296, bouton et menu de création) — étape 3a.
 - CH-272 : `src/backend/modules/people/**`, `src/renderer/features/people/**`, `tests/integration/bao4-fusion.test.ts` (essais 8 (a) et 8 (b)) — étape 5b.
 - CH-273 : `src/backend/modules/access/service.ts` (l. 831, appel de `derivedReads`) — étape 1c.
+- CH-277 : `src/backend/modules/access/service.ts` (`filterResult` : `items.list`, `links.list`, `baselines.list` ; `maskDependencies`, `readsProjectDependencies`, `ACCESS_NOTICES`), `src/core/access/masking.ts`, `src/core/portfolio/dependencies.ts` (`REPLACEMENT_END_LABEL` et son commentaire), commentaires de `src/renderer/features/portfolio/shared.tsx` et `src/core/portfolio/dependency-graph.ts`, `src/core/finance/earned-value.ts` (`wholeProjectReadable`, après l'intégration de la relance 2 de BAO-24), `src/backend/modules/reports/service.ts` (`readableItems`), essais du masquage et des liens nommés par la consigne (attentes changées volontairement) — étape 1b.
 *(Orchestrateur, moment A, D-274.)*
 
 ## Étape 0 — inscriptions et transferts (coordination, faite le 2026-11-27)
@@ -703,11 +704,128 @@ dans un `it` à part, nommé, que l'intégration recalera. **Mutations** : nivea
 - Cas rare : Paul, « Actions : Voir » et en charge d'une action, en réestime le reste à faire par le socle (règle actuelle du Valideur,
   D-261) : inscrit à G1a-D2, montré avec la maquette G2.
 
+## Étape 1b — LST : une liste ne rend que ce que le compte lit, lancement (moment A, ORCH)
+
+- Relecture indépendante du moment A (niveau 3, Fable 5.2) : « à corriger », trois bloquants (B1 gardes « lit tout » des consommateurs, B2 mention de l'extrémité réduite, B3 `conflictCount`) et sept mineurs, tous repris ci-dessous. *(Orchestrateur, moment A, D-274.)*
+
+> **Décisions de la coordination (D-274 ; règle des fuites D-267, au plus prudent ; réversibles ; signalées au propriétaire)** *(Orchestrateur, moment A, D-274.)*
+> 1. **C-37 (c)**, resté ouvert depuis la v19.3 : dans la vue des dépendances, la clause (b) « projet lu » ne rend une extrémité **en
+>    clair** que si le compte lit **chaque élément vivant** de ce projet (`readsWholeProject`, l. 2356) ; sinon l'extrémité est réduite
+>    (autre projet que l'extrémité en clair) ou masquée (même projet), selon les points (2) et (3) du § 3.5. Clause (c) inchangée. Pia
+>    reçoit ce que reçoit un compte qui ne lit pas « Travaux » (R-48), jamais plus. Exemple : Pia lit « Travaux » sous « @moi » ; une
+>    action de « Travaux » qui ne la nomme pas apparaît, dans l'onglet « Dépendances » d'un autre projet, par sa référence, son titre et
+>    son état seulement ; Léa, qui lit tout « Travaux », la voit en clair.
+> 2. **Jamais un total partiel présenté comme complet** : un consommateur qui compte ou totalise les éléments d'un projet ne le fait comme
+>    « tout le projet » que si le compte lit chaque élément ; sinon il garde son refus ou sa mention « partiel » d'aujourd'hui. Exemple :
+>    Wil liste tous les éléments de « Travaux » mais n'en lit que les actions ; sa valeur acquise reste « lecture partielle » (jamais un
+>    total fait des seules actions).
+> 3. **Mention de l'extrémité réduite** : `REPLACEMENT_END_LABEL` (`src/core/portfolio/dependencies.ts` l. 18) passe de « hors de la
+>    copie détenue » à « **non consultable ici** », vrai sur une copie (objet absent) comme sur un poste qui détient le projet (objet non
+>    lu). Les trois affichages qui lisent la constante (`shared.tsx` l. 56-65, `dependencies.ts` l. 64-65, `dependency-graph.ts` l. 27,
+>    donc l'export `.vsdx`) ne changent pas de code ; seuls la constante et les commentaires qui citent l'ancien texte changent.
+
+- **⚠️ Niveau 3 : Fable 5.2.** Raison : fuite (inventaire n° 9, D23) et règle de droits ; environ 1 600 lignes, au moins 16 h (conception
+  § 4.4), plus les trois consommateurs de la décision 2. Branche `claude/equipe-droits-1b`, partie de ``5412d8873` ou plus récente` (branche
+  `claude/orch-sauvegarde`). **UC** : UC-08, UC-16, UC-21, UC-36. Passage **CH-277**. *(Orchestrateur, moment A, D-274.)*
+- **Référence** : fiche UC08 `docs/conception/propositions-2026-10-17/uc08-visibilite.md` § 3.5 (v19.3, l. 795-860 : règle, essais,
+  mutations, limites n4 et n5) ; conception de la grille `docs/conception/grille-droits-2026-11-27.md` l. 72, 806 et 965 (1b préalable
+  de G1b). **Source non intégrée** : `abc36fbdd` (branche `claude/chantier-uc08-visibilite`, « construite, NON relue », base d'octobre)
+  et son rapport (`d705ade1c`, `.../pause-2026-10-25/lst-rapport.md`) : à lire comme source d'idées et d'essais, **jamais fusionné ni
+  recopié sans relecture** ; la tête a changé (1a, LIRE, HIST, BAO-8, D28, filtres ajoutés depuis). *(Orchestrateur, moment A, D-274.)*
+- **Constats de la coordination sur la tête ``5412d8873` ou plus récente`** (relus par la relecture du moment A ; à revérifier au début, écarts au journal) :
+  1. `filterResult` (`src/backend/modules/access/service.ts` l. 1484) reçoit déjà `params` (`access/index.ts` l. 185) : la limite (a) du
+     rapport d'octobre (projet demandé déduit de la réponse) **tombe** ; le filtre lit `params.projectId`. Aucun passage sur `index.ts`.
+  2. Aucun cas `items.list`, `links.list` ni `baselines.list` dans `filterResult` ; modèle : `meetings.list`, l. 1603-1609.
+  3. Le filtre s'applique **aussi aux appels imbriqués** (`src/backend/api/dispatcher.ts` l. 409, dans `execute`) : `items.list` est appelé
+     en interne par `documents/export-view.ts` l. 69, `export-board.ts` l. 49, `timeline-pdf.ts` l. 33, `bao16-dashboard.ts` l. 34,
+     `finance/earned-value.ts` l. 85, `reports/service.ts` l. 215 et 220, `extensions/broker.ts` l. 421, `providers/anonymize.ts` l. 96,
+     `providers/contexts/project.ts` l. 91, `providers/fill.ts` l. 156 ; `baselines.list` par `reports/service.ts` l. 499 ; aucun appel
+     imbriqué de `links.list`.
+  4. Les gardes « lit tout » des consommateurs lisent la **capacité** `items.list`, pas la lecture de chaque élément :
+     `src/core/finance/earned-value.ts` l. 545-548 (`wholeProjectReadable`) ; `reports/service.ts` l. 215 (`scope: null`, corrigé en
+     partie l. 477 par `readsEachItem`) ; `documents/bao16-dashboard.ts` l. 34 (aucune garde).
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **`items.list`** : la règle du § 3.5 (élément gardé si `itemReader(...).item`, même décision que `items.get`, invité et copie compris ;
+   raccourci `readsEveryItem(account, params.projectId)` ; `ids` : élément illisible et identifiant inconnu, même réponse ; corbeille
+   `includeDeleted` : même règle).
+2. **`links.list`** : règles (1) à (4) du § 3.5 avec `params.projectId` (et `includeIncoming`, `itemId`) ; raccourci du lecteur sans
+   condition du projet demandé, sans décision.
+3. **Vue des dépendances** (`maskDependencies`, l. 3265 ; `src/core/access/masking.ts`, réduction **à côté de `maskEnd`**, l. 19) :
+   points (1) à (3) du § 3.5, avec la clause (b) resserrée par la décision 1 (`readsProjectDependencies`, l. 3302, à relire : dire au
+   journal si (b) y est déjà, et comment ; mémo par projet gardé, `projects`, l. 3269) ; `replacementEnd` et `dependencyConflicts`
+   (`src/core/portfolio/dependencies.ts` l. 47 et 71) importés sans changement ; **`conflictCount` recompté et arêtes retriées après
+   réduction** (`portfolio/service.ts` l. 642 le calcule avant le filtre ; contrat `api/portfolio.ts` l. 218 inchangé). Si
+   `lint:boundaries` refuse l'import (`dependencies.ts` l. 11 importe déjà `masking.ts`), la réduction reste dans `maskDependencies`
+   (comme en octobre), dit au journal.
+4. **Décision 3** : la constante `REPLACEMENT_END_LABEL` et les commentaires qui citent l'ancien texte (`dependencies.ts` l. 17,
+   `shared.tsx` l. 53-55, `dependency-graph.ts` l. 7) ; les essais qui lisent l'ancien texte par la constante sont recalés (ancienne et
+   nouvelle attente au journal). Les autres emplois du texte, hors de la constante (`core/links.ts`, `history-text.ts`,
+   `ProjectHistory.tsx`), décrivent une copie : inchangés.
+5. **`baselines.list`** : `changeId: null` quand le compte ne lit pas la demande de changement d'origine
+   (`src/backend/modules/core/baselines.ts` l. 46 ; contrat `entities.ts` l. 584 inchangé) ; essai écrit (§ 3.5 : « lecture du code »).
+6. **Décision 2, consommateurs** (passage CH-277, ces passages seuls) :
+   - `src/core/finance/earned-value.ts`, `wholeProjectReadable` (l. 545-548) : exige aussi une décision entière (`always`, `granted`) sur
+     `items.get`. **Ce fichier est tenu par la relance 2 de BAO-24** : ce point se fait **en dernier**, après avoir fusionné
+     `claude/orch-sauvegarde` **qui contient la relance 2 intégrée** (journal d'intégration de la fiche BAO-24) ; sinon, demande à la
+     coordination et laisser ce point. Essais `bao24-*` : relancés, jamais modifiés ; un essai nouveau
+     `equipe-droits-1b-valeur-acquise` (Wil : « lecture partielle »).
+   - `src/backend/modules/reports/service.ts`, `readableItems` (l. 214-221) : `scope: null` seulement si `readsEachItem(project.id,
+     false)` ; sinon les types lus (comme l. 477) ; annonce P-6 à BAO-7.
+   - `src/backend/modules/documents/bao16-dashboard.ts` : constat au journal (ce que montre le tableau à Wil après 1b). S'il présente un
+     nombre ou un total comme celui du projet entier : demande à la coordination avec le texte proposé, sans changer le fichier.
+   - Tous les autres appels d'`items.list` et `links.list` dans `src/backend` **et** `src/renderer` (environ 50) : une ligne au journal
+     chacun (sa sortie change-t-elle pour un lecteur partiel, est-ce voulu) ; ceux qui copient ou totalisent sont nommés
+     (`project-copy-run.ts` l. 300-302, `board-copy-run.ts` l. 249, `automation-run.ts` l. 166, `ProjectPage.tsx` l. 113,
+     `my-work/data.ts` l. 301, `reminders/data.ts` l. 98, à confirmer) ; aucune correction d'écran : demande à la coordination.
+7. **Limites n4 et n5** (§ 3.5) écrites dans la fiche ; guide 13 (`docs/guide/13-comptes-equipe.md`) : une phrase (une liste ne montre que
+   ce que le compte lit ; une dépendance vers un élément non lu d'un autre projet montre sa référence, son titre et son état, « non
+   consultable ici »). Relire `ACCESS_NOTICES` (`service.ts` l. 171) : mettre à jour son texte s'il dit le contraire.
+8. Ni contrat, ni migration, ni `catalog.ts`, ni `domains.ts`, ni code d'écran (essais unit-web seulement). Tout besoin hors de ces
+   fichiers : demande à la coordination.
+
+**Fichiers** (CH-277) : `src/backend/modules/access/service.ts` (`filterResult` : cas `items.list`, `links.list`, `baselines.list` ;
+`maskDependencies`, `readsProjectDependencies` ; `ACCESS_NOTICES`), `src/core/access/masking.ts` (réduction ; zone IDENTITE close, tenue
+par la coordination), `src/core/portfolio/dependencies.ts` (constante et commentaire, décision 3), commentaires de
+`src/renderer/features/portfolio/shared.tsx` et `src/core/portfolio/dependency-graph.ts` (décision 3), les passages de l'attendu 6,
+guide 13 (une phrase), essais `tests/integration/equipe-droits-1b-*.test.ts`, `tests/unit/equipe-droits-1b-*.test.ts`,
+`tests/unit-web/equipe-droits-1b-*.test.ts`, cette fiche. **Attentes changées volontairement** (annonce P-6 ; ancienne et nouvelle
+attente au journal, fichier par fichier) : `tests/integration/acces-fuites-balayage-complet.test.ts` (`KNOWN_LIMITS['links.list']`),
+`access-link-ends-mask`, `access-portfolio-export`, `portfolio-export-vsdx-droits`, `link-ends-portfolio`,
+`tests/unit/access-masking.test.ts`, `tests/unit-web/portfolio-extremite-masquee.test.ts`, `portfolio-extremite-remplacement.test.ts`
+(décision 3) ; au début, relevé par `grep` (`items.list`, `links.list`, `MASKED_ITEM_LABEL`, `isMaskedEnd`, `maskDependenc`,
+`hors de la copie détenue`) de tout autre essai touché, listé au journal avant d'écrire. Un essai d'un chantier actif (`bao24-*`,
+`bao8-*`) qui rougit : non modifié, demande à la coordination. Jamais `.github/`. *(Orchestrateur, moment A, D-274.)*
+
+**Au début** : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` ; relever chaque numéro de ligne de cette
+consigne sur la tête et écrire au journal ceux qui ont changé. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** (§ 3.5, prénoms de la fiche UC08) : Tia, Wil (avec `ids`), Léa (dépendances entrante et sortante de « Secret »
+gardées ; extrémités réduites : référence, titre, état, « non consultable ici », sans projet, type ni dates ; amont annulé → conflit,
+amont en retard → aucun, `conflictCount` juste), Pia (« @moi » : lien interne retiré ; **et** décision 1 : extrémité d'une action de
+« Travaux » qui ne la nomme pas, réduite et non en clair), arête entre deux projets non lus (masquée, gardée) ; gardes Lea et
+Observateur de l'espace (réponse inchangée, compteur de décisions à zéro), Carla, lecteur d'un type avec `typeKeys`, poste à copie
+partielle (charge D8 inchangée, nouvelle mention), poste seul (inchangé) ; `items.list` avec `includeDeleted` ; `links.list` avec
+`itemId` (n5) ; `baselines.list` (et le rapport qui le lit : `baselineId`, `changeId`) ; Wil sur la valeur acquise, le rapport et le
+tableau de bord BAO-16 (décision 2) ; un consommateur imbriqué par sortie changée (au moins l'export d'une vue). Charge : 1 500 éléments
+sous 1 s ; `links.list` d'un lecteur du projet avec 500 dépendances hors projet sans décision (compteur) ; portefeuille de 20 projets
+pour un lecteur partiel (mémo par projet). **Mutations** (§ 3.5, toutes), plus : (c1) clause (b) rendue au lecteur « @moi » ;
+(p1) `params.projectId` ignoré (projet déduit de la réponse) ; (k1) `conflictCount` non recompté ; (w1) `wholeProjectReadable` sans
+`items.get` ; (r1) `scope: null` rendu sur la seule capacité. Chacune tuée. **Rejeu** : `acces-*`, `access*`, `items*`, `links*`,
+`link-*`, `views*`, `export*`, `pil*`, `portfolio*`, `copies*`, `masking*`, `history*`, `documents-export*`, `bao-7-*`, `changements-report-*`,
+`bao24-*`, `bao16-*`, `bao8-*`, `extensions-*`, `providers*`, `equipe-droits-*`, `partage-projet*` ; `npm run typecheck`,
+`npm run lint:boundaries` ; e2e `tranche1`, `portfolio`, `portfolio-export-vsdx`, `history-amont`, `ux-six-familles`,
+`documents-export-vues`, `uc08-lecture-limitee`, `uc08-copie-regle`, `view-columns` par `PROJECT_OS_REQUIRE_ACCESS=1 node
+scripts/run-e2e.mjs` après `node scripts/build.mjs`. *(Orchestrateur, moment A, D-274.)*
+
+**Rapport final** : les trois décisions ci-dessus rappelées en tête (à signaler au propriétaire), puis UC, fichiers, commandes,
+résultats, limites, demandes. *(Orchestrateur, moment A, D-274.)*
+
 ## Étapes suivantes (non lancées)
 
 | Étape | Contenu | Préalables |
 |---|---|---|
-| 1b | LST reconstruite sur la tête (n° 9 ; 14 fichiers, environ 1 600 lignes à refaire) | 1a intégrée (même fichier) ; G-0 relue (LST suit le découpage recalé) |
+| 1b | **lancée le 2026-12-01** (consigne ci-dessus) : LST reconstruite sur la tête (n° 9 ; environ 1 600 lignes) | 1a intégrée ; G-0 relue (préalables remplis) |
 | 2 | extension de `readsWholeProject` (n° 14), bruit du Journal (n° 15), marque du portefeuille (n° 24) | 1b ; BAO-4 étape 3 et BAO-8 intégrées ; passage PIL nommé |
 | 3b | mots des droits | G-0 relue |
 | 5 | avertissement au viseur sans personne liée (n° 6), trace du lien personne-compte (n° 1) | BAO-4 étape 3 intégrée ; titulaire BAO-4 |
