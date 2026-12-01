@@ -196,7 +196,9 @@ describe('TB-3, puis TB-5 — un tableau blanc est renvoyé à son propre édite
     } finally {
       fake.on = false;
     }
-    expect(whiteboardOf(again)!.props.message).toBe('Dépôt refusé : un schéma ne reçoit ni image, ni fichier, ni contenu mis en forme.');
+    // TB-7, relance 1 (m6) : attente changée. Avant : « Dépôt refusé : un schéma ne reçoit ni image, ni fichier, ni contenu
+    // mis en forme. » ; plusieurs fichiers déposés sur un tableau blanc disent maintenant la phrase propre au tableau blanc.
+    expect(whiteboardOf(again)!.props.message).toBe('Dépôt refusé : un seul fichier à la fois.');
   });
 
   it('une carte d’idées garde son éditeur : la garde ne tient qu’à la sorte « tableau blanc »', async () => {

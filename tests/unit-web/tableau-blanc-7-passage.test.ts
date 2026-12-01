@@ -30,6 +30,7 @@ const { DiagramEditor } = await import('../../src/renderer/features/diagrams/Dia
 
 const PASTE_REFUSED = 'Collage refusé : une image ou un fichier ne se colle pas dans un schéma. Saisissez du texte.';
 const DROP_REFUSED = 'Dépôt refusé : un schéma ne reçoit ni image, ni fichier, ni contenu mis en forme.';
+const DROP_SEVERAL = 'Dépôt refusé : un seul fichier à la fois.';
 const ctx = { project: { id: 'p1', name: 'Projet', status: 'active' }, items: [], method: { definition: { objectTypes: [], views: [] } } } as never;
 const props = { ctx, documentId: 'doc-1', onClose: () => undefined };
 const render = (): ReactElement => {
@@ -114,13 +115,27 @@ describe('TB-7 — tableau blanc : un seul fichier passe à son éditeur ; le re
     expect(play(await board(), 'onDragOverCapture', transfers.oneFileHover())).toEqual({ prevented: false, stopped: false, message: '', dropEffect: '' });
   });
 
-  it('plusieurs fichiers, fichier avec contenu mis en forme, HTML, adresse : refusés avec les phrases d’avant', async () => {
+  it('plusieurs fichiers, fichier avec contenu mis en forme, HTML, adresse : refusés ; phrases d’avant, sauf plusieurs fichiers déposés', async () => {
     expect(play(await board(), 'onPasteCapture', transfers.twoFiles())).toMatchObject({ prevented: true, message: PASTE_REFUSED });
     expect(play(await board(), 'onPasteCapture', transfers.htmlWithFile())).toMatchObject({ prevented: true, message: PASTE_REFUSED });
     expect(play(await board(), 'onPasteCapture', transfers.html())).toMatchObject({ prevented: true, message: PASTE_REFUSED });
-    for (const make of [transfers.twoFiles, transfers.htmlWithFile, transfers.html, transfers.address]) {
+    for (const make of [transfers.htmlWithFile, transfers.html, transfers.address]) {
       expect(play(await board(), 'onDropCapture', make())).toMatchObject({ prevented: true, stopped: true, message: DROP_REFUSED });
       expect(play(await board(), 'onDragOverCapture', make())).toMatchObject({ prevented: true, stopped: true, dropEffect: 'none' });
     }
+  });
+
+  // Relance 1 (m6) : attente changée. Avant : plusieurs fichiers déposés sur un tableau blanc disaient « Dépôt refusé : un
+  // schéma ne reçoit ni image, ni fichier, ni contenu mis en forme. », phrase inexacte (un tableau blanc reçoit une image).
+  it('plusieurs fichiers déposés sur un tableau blanc : toujours refusés, phrase propre au tableau blanc', async () => {
+    expect(play(await board(), 'onDropCapture', transfers.twoFiles())).toEqual({ prevented: true, stopped: true, message: DROP_SEVERAL, dropEffect: '' });
+    expect(play(await board(), 'onDragOverCapture', transfers.twoFiles())).toMatchObject({ prevented: true, stopped: true, dropEffect: 'none' });
+    // Trois fichiers, sans la liste `items` : même phrase.
+    expect(play(await board(), 'onDropCapture', { types: ['Files'], files: [file, file, file], getData: () => '', dropEffect: '' } as never)).toMatchObject({ prevented: true, stopped: true, message: DROP_SEVERAL });
+    // Plusieurs fichiers **avec** un contenu mis en forme ou une adresse : la phrase d'avant (seul « plusieurs fichiers » change).
+    expect(play(await board(), 'onDropCapture', { ...transfers.twoFiles(), types: ['text/html', 'Files'] })).toMatchObject({ prevented: true, message: DROP_REFUSED });
+    expect(play(await board(), 'onDropCapture', { ...transfers.twoFiles(), types: ['text/uri-list', 'Files'] })).toMatchObject({ prevented: true, message: DROP_REFUSED });
+    // Carte d'idées et procédure : plusieurs fichiers déposés gardent la phrase des schémas.
+    for (const content of [sampleMindmap(), sampleProcedure()]) expect(play(await open(content), 'onDropCapture', transfers.twoFiles())).toMatchObject({ prevented: true, stopped: true, message: DROP_REFUSED });
   });
 });

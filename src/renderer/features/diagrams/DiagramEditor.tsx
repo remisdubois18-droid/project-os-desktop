@@ -347,7 +347,9 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     if (!types.includes('Files') && !types.includes('text/html') && !types.includes('text/uri-list')) return;
     e.preventDefault();
     e.stopPropagation();
-    if (e.type === 'drop') setMessage(DROP_REFUSED);
+    // TABLEAU-BLANC (TB-7, relance 1) : plusieurs fichiers, et rien d'autre, déposés sur un tableau blanc — il reçoit une image, une seule à la fois.
+    const several = whiteboard && e.dataTransfer.files.length > 1 && !types.includes('text/html') && !types.includes('text/uri-list');
+    if (e.type === 'drop') setMessage(several ? 'Dépôt refusé : un seul fichier à la fois.' : DROP_REFUSED);
     else e.dataTransfer.dropEffect = 'none';
   };
 
