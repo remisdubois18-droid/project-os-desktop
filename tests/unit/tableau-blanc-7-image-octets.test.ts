@@ -92,8 +92,11 @@ describe('TB-7 — au rangement, seul ce que le ré-encodage produit', () => {
     }
   });
 
-  it('PNG : `PLTE` et `tRNS` admis au rangement', () => {
-    expect(stored(png(40, 30, { extra: [pngChunk('PLTE', [0, 0, 0]), pngChunk('tRNS', [0])] })).ok).toBe(true);
+  it('PNG : `PLTE` et `tRNS` admis à l’entrée, refusés au rangement (relance 2 : la fenêtre n’en écrit pas)', () => {
+    const bytes = png(40, 30, { extra: [pngChunk('PLTE', [0, 0, 0]), pngChunk('tRNS', [0])] });
+    expect(input(bytes)).toEqual({ ok: true, mime: 'image/png', width: 40, height: 30 });
+    expect(stored(bytes)).toEqual({ ok: false, problem: 'morceau « PLTE » non admis au rangement.' });
+    expect(stored(png(40, 30, { extra: [pngChunk('tRNS', [0])] }))).toEqual({ ok: false, problem: 'morceau « tRNS » non admis au rangement.' });
   });
 
   it('JPEG avec `APP1` (Exif) ou `COM` : admis à l’entrée, refusé au rangement', () => {
@@ -110,7 +113,9 @@ describe('TB-7 — au rangement, seul ce que le ré-encodage produit', () => {
     const progressive = jpeg(40, 30, { sof: 0xc2, scans: 3 });
     expect(input(progressive)).toEqual({ ok: true, mime: 'image/jpeg', width: 40, height: 30 });
     refusedBy(stored(progressive), /JPEG progressif non admis au rangement/);
-    expect(stored(jpeg(40, 30, { sof: 0xc1 })).ok).toBe(true);
+    // Relance 2 (point 2) : la trame `FFC1` (ligne de base étendue), admise au rangement jusque-là, ne l'est plus.
+    expect(input(jpeg(40, 30, { sof: 0xc1 }))).toEqual({ ok: true, mime: 'image/jpeg', width: 40, height: 30 });
+    expect(stored(jpeg(40, 30, { sof: 0xc1 }))).toEqual({ ok: false, problem: 'trame JPEG non admise au rangement (ligne de base de 8 bits seulement).' });
   });
 
   it('Claire : un JPEG `SOF3` (sans perte) et toute autre trame : refusés aux deux contrôles', () => {
@@ -137,8 +142,8 @@ describe('TB-7 — au rangement, seul ce que le ré-encodage produit', () => {
     refused(concat(good, [0]), /des octets suivent la fin de l’image/);
     refused(concat(good, ascii('<script>')), /des octets suivent la fin de l’image/);
     refused(Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]), /JPEG sans trame/);
-    refused(concat([0xff, 0xd8], jfif(), jpegSegment(0xc0, [8, 0, 30, 0, 40, 1, 1, 0x11, 0]), [0xff, 0xd9]), /JPEG sans données d’image/);
-    refused(jpeg(40, 30, { extra: [jpegSegment(0xc0, [8, 0, 30, 0, 40, 1, 1, 0x11, 0])] }), /JPEG à plusieurs trames/);
+    refused(concat([0xff, 0xd8], jfif(), jpegSegment(0xc0, [8, 0, 30, 0, 40, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]), [0xff, 0xd9]), /JPEG sans données d’image/);
+    refused(jpeg(40, 30, { extra: [jpegSegment(0xc0, [8, 0, 30, 0, 40, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1])] }), /JPEG à plusieurs trames/);
     refused(concat([0xff, 0xd8, 0xff, 0xdb, 0, 1], [0xff, 0xd9]), /JPEG incomplet|JPEG mal formé/);
     refused(concat([0xff, 0xd8, 0xff, 0xdb, 0xff, 0xff], [0xff, 0xd9]), /JPEG incomplet/);
     refused(concat([0xff, 0xd8], jfif(), [0x00, 0x01], [0xff, 0xd9]), /JPEG mal formé/);
@@ -188,7 +193,7 @@ describe('TB-7 — profil de couleur d’un JPEG ré-encodé (segment `APP2` « 
 
 describe('TB-7 — taille et dimensions, lues avant tout décodage', () => {
   it('4 096 × 4 096 accepté ; 4 097 de côté refusé', () => {
-    expect(stored(png(4096, 4096, { gray: true }))).toEqual({ ok: true, mime: 'image/png', width: 4096, height: 4096 });
+    expect(stored(png(4096, 4096))).toEqual({ ok: true, mime: 'image/png', width: 4096, height: 4096 });
     refused(pngHeaderOnly(4097, 1), /dimensions hors des bornes \(4097 × 1 ; 4096 points de côté au plus\)/);
     refused(pngHeaderOnly(1, 4097), /dimensions hors des bornes/);
     refused(pngHeaderOnly(0, 10), /dimensions hors des bornes/);
@@ -268,7 +273,7 @@ describe('TB-7 — base64 canonique', () => {
     expect(whiteboardImageHeader(base64(png(40, 30)))).toEqual({ mime: 'image/png', width: 40, height: 30 });
     expect(whiteboardImageHeader(base64(jpeg(640, 480)))).toEqual({ mime: 'image/jpeg', width: 640, height: 480 });
     // Le reste du texte n'est pas lu : un en-tête suivi de signes hors alphabet rend quand même ses dimensions.
-    expect(whiteboardImageHeader(`${base64(png(4096, 3906, { gray: true })).slice(0, 64)}****`)).toEqual({ mime: 'image/png', width: 4096, height: 3906 });
+    expect(whiteboardImageHeader(`${base64(png(4096, 3906)).slice(0, 64)}****`)).toEqual({ mime: 'image/png', width: 4096, height: 3906 });
     expect(whiteboardImageHeader(`${base64(jpeg(4096, 3906)).slice(0, 400)}****`)).toEqual({ mime: 'image/jpeg', width: 4096, height: 3906 });
     for (const text of ['', 'AAAA', '****', base64(ascii('GIF89a')), base64(Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]))]) expect(whiteboardImageHeader(text)).toBeNull();
   });

@@ -158,6 +158,12 @@ describe('TB-7 — chaque image est revalidée', () => {
     refused(one({ width: 0 }), 'Image : dimensions de l’en-tête attendues (nombres entiers).');
     refused(one({ width: -4097 }), 'Image : dimensions de l’en-tête attendues (nombres entiers).');
     refused(one({ width: 4096.5 }), 'Image : dimensions de l’en-tête attendues (nombres entiers).');
+    // Relance 2 (m4) : un côté non entier **et** au-delà de 4 096 ne dit qu'un défaut pour ce champ (le premier contrôle arrête le second).
+    const both = refusalOf(one({ width: 5000.5 }));
+    expect(both.message).toBe('Schéma refusé : Image : dimensions de l’en-tête attendues (nombres entiers).');
+    const issues = (both.details as { issues: { path: string; message: string }[] }).issues;
+    expect(issues.filter((i) => i.path === 'images.0.width')).toEqual([{ path: 'images.0.width', message: 'Image : dimensions de l’en-tête attendues (nombres entiers).' }]);
+    expect(issues.filter((i) => i.message === 'Image : 4 096 points de côté au plus.')).toEqual([]);
     refused(one({ width: '4097' }), 'Image : dimensions de l’en-tête attendues (nombres entiers).');
     refused(one({ width: 4096 }), 'Image « i1 » : dimensions annoncées (4096 × 30) différentes de celles de l’en-tête (40 × 30).');
     refused(withImages('oui' as never), /Tableau blanc : liste d’images attendue/);
