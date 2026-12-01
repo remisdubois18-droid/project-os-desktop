@@ -115,8 +115,20 @@ export interface Monde {
  * « d'avant » dans la table témoin. Le poste d'origine et le point tournent avec les logiciels donnés ; l'archive du
  * point est faite par le logiciel du poste d'origine.
  */
-export async function monde(opts: { origine: Logiciel; point: Logiciel }): Promise<Monde> {
+export async function monde(opts: { origine: Logiciel; point: Logiciel; avantArchive?: (a: BackendApp) => void }): Promise<Monde> {
   const env = testEnv();
+  const arrets: (() => Promise<void>)[] = [];
+  try {
+    return await construire(env, opts, arrets);
+  } catch (e) {
+    // Montage refusé (c'est parfois la mesure) : rien ne reste ouvert.
+    for (const f of arrets) await f().catch(() => undefined);
+    env.cleanup();
+    throw e;
+  }
+}
+
+async function construire(env: TestEnv, opts: { origine: Logiciel; point: Logiciel; avantArchive?: (a: BackendApp) => void }, arrets: (() => Promise<void>)[]): Promise<Monde> {
   const root = env.root;
   const app = (name: string, logiciel: Logiciel): BackendApp =>
     env.makeApp({ settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore(), modules: modulesDe(logiciel) });
@@ -139,6 +151,7 @@ export async function monde(opts: { origine: Logiciel; point: Logiciel }): Promi
   const assignBeta = await a.call('access.assign', { accountId: noor.id, roleId: collab.id, scope: { kind: 'project', projectId: beta } });
   // Lignes « d'avant » (rôles créés avant la mise à jour) : connues du point dès l'état initial.
   a.requireSession().db.run(`INSERT INTO ${TABLE} (id, name, permissions) VALUES ('avant-etroit', 'Rôle d’avant étroit', '["lire"]'), ('avant-large', 'Rôle d’avant large', '["lire","ecrire","supprimer"]')`);
+  opts.avantArchive?.(a);
   const archive = join(root, 'etat-initial.zip');
   await a.call('backup.create', { destination: archive });
 
@@ -163,6 +176,7 @@ export async function monde(opts: { origine: Logiciel; point: Logiciel }): Promi
     authority?.close();
     authority = null;
   };
+  arrets.push(arreter);
   await demarrer(archive);
   const url = `http://127.0.0.1:${port}`;
   const jeton = async (accountId: string): Promise<string> =>
