@@ -2052,3 +2052,18 @@ gardée). *(Orchestrateur, moment A, D-274.)*
       sans le droit), la raison est dite par la phrase du tableau, pas par une entrée grisée ; (3) le bouton de colonne n'est pas
       grisé (1b-R1-D3) ; (4) la colonne « Éléments » des références dit « N (que vous lisez) » : libellé choisi ici, la consigne ne
       le fixait pas ; (5) l'écran n'a été regardé que par le parcours e2e (une capture), pas par une personne.
+  - **Point 6, décision (g)** (`src/backend/modules/providers/anonymize.ts`, `knownData`, l. 96-99 : les éléments du projet sont lus
+    par le service, `session.items.list`, hors du dispatcher donc hors du filtre des droits ; la liste ne sert qu'au masquage, elle
+    n'est jamais rendue au compte ; en-tête du fichier mis à jour).
+    - Essai nouveau `tests/integration/equipe-droits-1b-r1-masquage.test.ts` (2). **Rouge d'abord** : pour Wil, « Pour la dalle, voir
+      avec Durand puis Martin et Carla. » partait « … voir avec **Durand** puis Personne 1 et Personne 2. » (Durand, nommé dans la
+      seule décision qu'il ne lit pas, n'était plus dans la liste). **Vert** : aucun des trois noms ne part ; le texte se retraduit
+      sur le poste ; aucun refus de lecture d'élément inscrit ; garde : le compte qui lit tout et l'administrateur masquent de même.
+    - **Mutation (g1)** lecture remise par `items.list` filtré : 1 rouge, retirée.
+    - Rejeu : `providers*`, `ia-anon*`, assistants (73 fichiers, 814 essais) : verts ; `npm run typecheck` : 0 erreur ;
+      `npm run lint:boundaries` : conformes.
+    - Guide 13, rubrique « Limites » : une phrase (« Masquage avant un assistant en ligne »).
+    - **Limites** : (1) écrite, déjà vraie avant 1b — l'aperçu de l'envoi peut laisser deviner qu'un nom figure dans le projet ;
+      (2) la fiche du projet reste lue par le dispatcher (`projects.get`) : un compte qui ne lit pas la fiche n'a, comme avant, aucun
+      nom du projet dans sa liste (la consigne ne nomme que la l. 96) ; (3) un compte sans « Lister les objets » recevait avant un
+      refus inscrit et une liste vide : il reçoit maintenant la liste entière, sans refus (plus de masquage, jamais moins).
