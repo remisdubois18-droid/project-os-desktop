@@ -714,6 +714,8 @@ export interface ServiceWriteTarget {
   subject?: { title: string; state: string | null; fields: FieldValues };
   /** Nature de la proposition (`proposals.*`) : distingue l'objet source d'une création de l'objet visé (P36-4). */
   proposalKind?: 'create' | 'update' | 'transition';
+  /** Décision à blanc `items.get` sur un projet : le compte lit-il **chaque élément** du projet (vivants, ou supprimés compris) ? Sans trace. */
+  everyItem?: 'live' | 'withDeleted';
 }
 
 export interface ServiceWriteInput {
