@@ -44,7 +44,8 @@ function engineOf(over: Partial<Engine> & { size?: { width: number; height: numb
     },
     encode: async (image, mime) => {
       seen.push(`encode ${mime}`);
-      return mime === 'image/png' ? png(image.width, image.height, { gray: true }) : jpeg(image.width, image.height);
+      // PNG de la forme que la fenêtre écrit (type de couleur 6, relevé de la relance 2), d'une autre teinte que les sources.
+      return mime === 'image/png' ? png(image.width, image.height, { fill: 0x40 }) : jpeg(image.width, image.height);
     },
     ...over,
   };
@@ -109,7 +110,7 @@ describe('TB-7 — préparation : ce qui est rangé est le ré-encodage, jamais 
     const { engine, seen } = engineOf();
     const result = await prepareWhiteboardImageFile(fileOf(received), engine);
     expect(seen).toEqual(['decode image/png', 'encode image/png']);
-    expect(result.ok && result.image.data).toBe(base64(png(40, 30, { gray: true })));
+    expect(result.ok && result.image.data).toBe(base64(png(40, 30, { fill: 0x40 })));
     expect(result.ok && result.image.data).not.toBe(base64(received));
   });
 
@@ -288,7 +289,7 @@ describe('TB-7 — éditeur du tableau blanc : coller et déposer une image', ()
 
   it('grande image : réduite pour tenir dans les bornes des tailles, proportions gardées', async () => {
     const ed = mount();
-    await paste(ed, transfer([fileOf(png(4096, 2048, { gray: true }))]));
+    await paste(ed, transfer([fileOf(png(4096, 2048))]));
     expect(shown(ed.tree).images![0]).toMatchObject({ width: 4096, height: 2048, w: 2000, h: 1000 });
   });
 

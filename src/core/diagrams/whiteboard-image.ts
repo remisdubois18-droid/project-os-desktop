@@ -112,37 +112,26 @@ function sizeProblem(width: number, height: number): string | null {
   return null;
 }
 
-/** Morceaux PNG admis au rangement : ceux que le ré-encodage produit (aucun texte, aucun profil, aucune date). */
-const PNG_STORED_CHUNKS: ReadonlySet<string> = new Set(['IHDR', 'PLTE', 'tRNS', 'IDAT', 'IEND']);
-
-/** Bornes d'un PNG rangé : palette de 256 couleurs (3 octets chacune), transparence de 256 valeurs. */
-const PNG_STORED = { plteBytes: 3 * 256, trnsBytes: 256 } as const;
+/**
+ * Morceaux PNG admis au rangement : ceux que le ré-encodage de la fenêtre écrit (relevé du produit construit, TB-7,
+ * relance 2 : `IHDR, IDAT, IDAT, IEND`). Aucun texte, aucun profil, aucune date ; ni palette (`PLTE`) ni transparence à part
+ * (`tRNS`) : la fenêtre n'en écrit pas, et les types de couleur admis n'en ont pas l'usage.
+ */
+const PNG_STORED_CHUNKS: ReadonlySet<string> = new Set(['IHDR', 'IDAT', 'IEND']);
 
 /**
- * Morceaux **fabriqués** d'un PNG rangé (TB-7, relance 1, m1), ou `null` : un seul `IHDR`, un seul `PLTE` (768 octets au
- * plus, par groupes de 3), un seul `tRNS` (256 octets au plus), tous deux avant le premier `IDAT`. Le second `IHDR` se juge
- * ici et non dans `readPngChunks`, dont les refus restent ceux de l'export PNG d'un schéma (passage CH-287). Les longueurs
- * sont relues à la place de chaque morceau, dans l'ordre que `readPngChunks` vient de valider : aucun contrôle de forme
- * n'est refait ici, aucune somme de contrôle.
+ * En-tête d'un PNG rangé (TB-7, relance 2), ou `null` : les cinq derniers octets de l'`IHDR` (octets 24 à 28 du fichier, que
+ * `readPngChunks` vient de valider : `IHDR` en tête, 13 octets) n'ont que la forme que la fenêtre écrit — 8 bits par canal,
+ * couleur vraie avec ou sans transparence (types 6 et 2), compression 0, filtre 0, aucun entrelacement. Un PNG de 16 bits par
+ * canal écrit à la main doublerait la mémoire du décodage ; une palette ou un gris n'est jamais écrit par le produit. Les
+ * nombres dits dans la phrase sont un octet de l'en-tête (0 à 255), jamais un texte libre du fichier.
  */
-function pngStoredProblem(bytes: Uint8Array, types: readonly string[]): string | null {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const seen = new Set<string>();
-  let at = PNG_SIGNATURE.length;
-  for (const type of types) {
-    const length = view.getUint32(at);
-    at += 12 + length;
-    if (type === 'IDAT' || type === 'IEND') {
-      seen.add(type);
-      continue;
-    }
-    if (seen.has(type)) return `plus d’un morceau « ${type} », non admis au rangement.`;
-    seen.add(type);
-    if (type === 'IHDR') continue;
-    if (seen.has('IDAT')) return `morceau « ${type} » après les données d’image, non admis au rangement.`;
-    if (type === 'PLTE' && (length > PNG_STORED.plteBytes || length % 3 !== 0)) return 'morceau « PLTE » non admis au rangement (768 octets au plus, par groupes de 3).';
-    if (type === 'tRNS' && length > PNG_STORED.trnsBytes) return 'morceau « tRNS » de plus de 256 octets, non admis au rangement.';
-  }
+function pngStoredHeaderProblem(bytes: Uint8Array): string | null {
+  const [depth, colorType, compression, filter, interlace] = [bytes[24]!, bytes[25]!, bytes[26]!, bytes[27]!, bytes[28]!];
+  if (depth !== 8) return `PNG de profondeur ${depth} non admis au rangement (8 bits par canal seulement).`;
+  if (colorType !== 6 && colorType !== 2) return `PNG de type de couleur ${colorType} non admis au rangement.`;
+  if (compression !== 0 || filter !== 0) return 'PNG de compression ou de filtre inconnu, non admis au rangement.';
+  if (interlace !== 0) return 'PNG entrelacé non admis au rangement.';
   return null;
 }
 
@@ -159,10 +148,13 @@ function pngVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): WhiteboardI
   if (read.types.includes('acTL')) return { ok: false, problem: 'PNG animé non admis.' };
   if (!read.types.includes('IDAT')) return { ok: false, problem: 'PNG sans données d’image.' };
   if (stage === 'stored') {
+    const header = pngStoredHeaderProblem(bytes);
+    if (header) return { ok: false, problem: header };
     const foreign = read.types.find((type) => !PNG_STORED_CHUNKS.has(type));
     if (foreign !== undefined) return { ok: false, problem: `morceau « ${/^[A-Za-z]{4}$/.test(foreign) ? foreign : '?'} » non admis au rangement.` };
-    const fabricated = pngStoredProblem(bytes, read.types);
-    if (fabricated) return { ok: false, problem: fabricated };
+    // Un second `IHDR` (TB-7, relance 1, m1) se juge ici et non dans `readPngChunks`, dont les refus restent ceux de
+    // l'export PNG d'un schéma (passage CH-287).
+    if (read.types.indexOf('IHDR', 1) !== -1) return { ok: false, problem: 'plus d’un morceau « IHDR », non admis au rangement.' };
   }
   return { ok: true, mime: 'image/png', width: read.width, height: read.height };
 }
