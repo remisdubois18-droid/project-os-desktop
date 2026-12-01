@@ -81,8 +81,15 @@ function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & st
     'access.createAccount': (p) => svc().createAccount(p.name, p.note),
     'access.updateAccount': (p) => svc().updateAccount(p),
     'access.roles': () => svc().roles(),
-    'access.createRole': (p) => svc().createRole(p),
-    'access.updateRole': (p) => svc().updateRole(p),
+    // S1 (D-275) : le profil est déclaré au contrat ; la tranche du stockage le construit. D'ici là, refus net, rien d'écrit.
+    'access.createRole': (p) => {
+      if (p.profile !== undefined) throw new PosError('UNSUPPORTED', 'Les profils de droits ne sont pas encore disponibles dans cette version.');
+      return svc().createRole(p);
+    },
+    'access.updateRole': (p) => {
+      if (p.profile !== undefined) throw new PosError('UNSUPPORTED', 'Les profils de droits ne sont pas encore disponibles dans cette version.');
+      return svc().updateRole(p);
+    },
     'access.deleteRole': (p) => svc().deleteRole(p.id, p.rev),
     'access.assignments': () => svc().assignments(),
     'access.assign': (p) => svc().assign(p.accountId, p.roleId, p.scope),
@@ -98,6 +105,7 @@ function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & st
     'access.shareProject': (p) => {
       // G0 (D-274 (1)) : l'accès personnalisé est déclaré au contrat ; la tranche G1b le construit. D'ici là, refus net, rien d'écrit.
       if (p.level === 'custom') throw new PosError('UNSUPPORTED', 'L’accès personnalisé (grille des droits) n’est pas encore disponible dans cette version.');
+      if (p.level === 'profile') throw new PosError('UNSUPPORTED', 'Les profils de droits ne sont pas encore disponibles dans cette version.');
       return svc().shareProject({ projectId: p.projectId, accountId: p.accountId, level: p.level });
     },
     'access.transferProjectOwner': (p) => svc().transferProjectOwner(p),
