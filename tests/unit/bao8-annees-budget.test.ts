@@ -253,3 +253,66 @@ describe('export (PDF et classeur, un seul document)', () => {
     expect(t.columns).not.toContain('Fin de la ligne');
   });
 });
+
+/* ------------------------------------------------------------------ reprise des mineurs (D-274, session commune budget) */
+
+describe('rangée « Non réparti » à 0 (fige l’existant, D-274 question 1)', () => {
+  /** Prévu entièrement réparti : 10 000 € = 8 000 € + 2 000 €. */
+  const FULL = item('B-1', { date_commande: '2026-02-01', fin_ligne: '2027-06-30', montant_prevu: 10000, repartition_prevue: '2026 : 8000 ; 2027 : 2000' });
+
+  it('écran : la rangée existe, 0 ligne, trois sommes nulles ; la somme des rangées égale le total', () => {
+    const s = run([FULL]);
+    expect(rows(s)).toEqual([
+      ['2026', 'year', 0, 8000, 0, 0],
+      ['2027', 'year', 0, 2000, 0, 0],
+      ['Non réparti', 'unallocated', 0, 0, 0, 0],
+      ['Année non connue', 'unknown_year', 1, 0, 0, 0],
+    ]);
+    expect(s.lines[0]).toMatchObject({ plannedUnallocated: 0, plannedSplitIssue: null });
+    const sum = s.outlook!.byYear.reduce((t, g) => t + g.totals.planned, 0);
+    expect(sum).toBe(s.totals.planned);
+    expect(s.totals.planned).toBe(10000);
+  });
+
+  it('export : même liste de rangées, « Non réparti » à 0 présent et en texte', () => {
+    const d = budgetExportDocument({ summary: run([FULL]), projectName: 'Refonte', projectCode: 'PRJ', today: '2026-06-01', footer: 'Produit par Project OS' });
+    const i = d.doc.tables.findIndex((t) => /^Par année/.test(t.heading ?? ''));
+    const t = d.doc.tables[i]!;
+    expect(t.rows.map((r) => r[0])).toEqual(['2026', '2027', 'Non réparti', 'Année non connue']);
+    const col = t.columns.indexOf('Lignes');
+    expect(t.rows[2]![col]).toBe('0');
+    expect(d.typed.tables[i]![2]![0]).toBeNull();
+    expect(d.typed.tables[i]![2]![col]).toEqual({ kind: 'number', value: 0 });
+  });
+});
+
+describe('colonne de l’année à l’export (D-274)', () => {
+  const doc = (s: BudgetSummary) => budgetExportDocument({ summary: s, projectName: 'Refonte', projectCode: 'PRJ', today: '2026-06-01', footer: 'Produit par Project OS' });
+  const table = (d: ReturnType<typeof doc>, heading: RegExp) => {
+    const i = d.doc.tables.findIndex((t) => heading.test(t.heading ?? ''));
+    expect(i).toBeGreaterThanOrEqual(0);
+    return { t: d.doc.tables[i]!, typed: d.typed.tables[i]! };
+  };
+
+  it('ligne sur deux ans : « Année » est l’année de sa date, en nombre ; la rangée qui la porte est « Année non connue » (son prévu est dans 2026 et 2027)', () => {
+    const d = doc(run([TWO_YEARS, item('B-2', { date_commande: '2026-12-31', montant_prevu: 5 })]));
+    const { t, typed } = table(d, /^Lignes/);
+    const year = t.columns.indexOf('Année');
+    expect(t.rows.map((r) => r[year])).toEqual(['2026', '2026']);
+    expect(typed.map((r) => r?.[year])).toEqual([{ kind: 'number', value: 2026 }, { kind: 'number', value: 2026 }]);
+    const by = table(d, /^Par année/);
+    // Une ligne d'une seule année est portée par son année ; la ligne sur deux ans par « Année non connue » (une ligne dans chaque).
+    expect(by.t.rows.map((r) => [r[0], r[by.t.columns.indexOf('Lignes')]])).toEqual([['2026', '1'], ['2027', '0'], ['Non réparti', '0'], ['Année non connue', '1']]);
+  });
+
+  it('ligne sans date : « — », typée null ; la rangée « Par année » est « Sans année » (texte), l’année d’une ligne datée en nombre', () => {
+    const d = doc(run([item('B-1', { montant_prevu: 5 }), item('B-2', { date_commande: '2026-03-01', montant_prevu: 7 })]));
+    const { t, typed } = table(d, /^Lignes/);
+    const year = t.columns.indexOf('Année');
+    expect(t.rows.map((r) => r[year])).toEqual(['—', '2026']);
+    expect(typed.map((r) => r?.[year])).toEqual([null, { kind: 'number', value: 2026 }]);
+    const by = table(d, /^Par année/);
+    expect(by.t.rows.map((r) => r[0])).toEqual(['2026', 'Sans année']);
+    expect(by.typed.map((r) => r?.[0])).toEqual([{ kind: 'number', value: 2026 }, null]);
+  });
+});
