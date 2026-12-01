@@ -165,10 +165,11 @@ describe('Bq2 — totaux gardés d’un point : rendus seulement à qui lit chaq
     const before = denials(w);
     await as(w, 'Basile');
     expect((await w.app.call('finance.budget', { projectId: w.projectId })).totals).toEqual({ planned: 2000, committed: 500, actual: 100 });
-    // Constat (demande D23 de la fiche) : la capacité `items.list` accordée sur l'espace rend à ce compte la liste de tous les
-    // éléments du projet, « Matériel » et ses montants compris — droit accordé, inchangé ici. Le cliché des éléments du point
-    // suit cette liste (il porte donc « Matériel ») ; seuls les totaux gardés du budget sont en cause dans cet essai.
-    expect((await w.app.call('items.list', { projectId: w.projectId })).map((i) => i.title).sort()).toEqual(['Licences', 'Matériel']);
+    // Constat D23, fuite fermée par EQUIPE-DROITS 1b : `items.list` ne rend plus que les éléments que ce compte lit
+    // (ici « Licences » seule) ; « Matériel » n'y figure plus.
+    const listed = (await w.app.call('items.list', { projectId: w.projectId })).map((i) => i.title).sort();
+    expect(listed).toEqual(['Licences']);
+    expect(listed).not.toContain('Matériel');
     const got = await w.app.call('report.get', { id: created.id });
     expect(got.budget).toBeNull();
     for (const total of [/8\s?277/, /3\s?000/, /\b433\b/]) expect(w.stable(got), String(total)).not.toMatch(total);

@@ -349,7 +349,8 @@ describe('relance 2 : ligne refusée après la hausse de l’enveloppe', () => {
     const w = spied();
     const out = (await (B.applyBudgetReport as AnyFn)(w.fn as never, { projectId: project.id, changeId: grue.id, params: p.params, envelope: ENV, projectRev: p.preview!.projectRev } as never)) as Outcome;
     expect(out).toMatchObject({ line: null, stale: false, envelopeRaised: true, traceWhy: null });
-    expect(out.why).toEqual(expect.stringContaining('items.create'));
+    expect(out.why).toEqual(expect.stringContaining('« Créer un objet »'));
+    expect(out.why).not.toContain('items.create');
     expect(out.undo).toEqual({ projectId: project.id, line: null, linkId: null, envelope: ENV });
     // Hausse écrite, création refusée, aucune trace tentée.
     expect(w.methods).toEqual(['projects.update', 'items.create']);
