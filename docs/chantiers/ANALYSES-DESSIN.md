@@ -273,3 +273,4 @@ Aucune : le dessin de la matrice est répondu le 2026-11-27 (« les deux on lais
   les e2e d'un poste « station » et d'un espace sans compte choisi ne sont pas joués (couverts par l'intégration et l'unit-web) ; la ligne du § 8 de
   `docs/CONTRACTS.md` reste à la coordination. **UC** : aucun UC clos (UC-17, UC-18, UC-19 inchangés). Rien n'est annoncé « terminé » : intégration
   et vérification complète restent à la coordination.
+- 2026-12-01 — Ligne du § 8 de `docs/CONTRACTS.md` (contrat `ui.*`, préférence `analyses`, AD-1) écrite par la coordination. *(Orchestrateur, D-274.)*

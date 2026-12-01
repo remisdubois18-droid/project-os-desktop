@@ -17,15 +17,17 @@ const MOT_DE_PASSE = 'mot-de-passe-coffre-fictif-QA-004';
 
 /**
  * La lecture du coffre verrouillé ouvre la fenêtre du mot de passe : la personne l’annule (« Annuler »), le bandeau reste.
- * Plusieurs lectures de la page peuvent en ouvrir une nouvelle juste après : on annule jusqu’à ce qu’il n’en revienne plus
- * (attente bornée par Playwright, aucun délai fixe).
+ * Plusieurs lectures de la page peuvent en ouvrir une nouvelle juste après, parfois plus de 2 s après la première sous charge
+ * (la page reste alors sur « Chargement… ») : on annule jusqu’à ce que la page montre `attendu`, fenêtre fermée (attente bornée
+ * par Playwright, aucun délai fixe ; D-274, coordination : essai instable sous charge, 2 échecs sur 6 avant).
  */
-async function fermerLaFenetreDuMotDePasse(page: Page) {
+async function fermerLaFenetreDuMotDePasse(page: Page, attendu: string) {
   const fenetre = page.getByRole('dialog', { name: 'Déverrouiller le coffre' });
   await expect(async () => {
     if (await fenetre.isVisible().catch(() => false)) await fenetre.getByRole('button', { name: 'Annuler' }).click();
     await expect(fenetre).toBeHidden({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
+    await expect(page.locator('body')).toContainText(attendu, { timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
 }
 
 test('page ouverte : le déverrouillage du coffre par le bandeau met à jour la page (jeton, poste), sans relance', async () => {
@@ -62,7 +64,7 @@ test('page ouverte : le déverrouillage du coffre par le bandeau met à jour la 
     // « Point de synchronisation » : la personne ferme la fenêtre du mot de passe (le scénario de la revue) ; la page dit le coffre
     // verrouillé, avec le geste juste (déverrouiller).
     await nav(page, 'Point de synchronisation');
-    await fermerLaFenetreDuMotDePasse(page);
+    await fermerLaFenetreDuMotDePasse(page, 'Le coffre applicatif est verrouillé : déverrouillez-le avec son mot de passe puis réessayez.');
     await expect(page.getByRole('heading', { name: 'Point de synchronisation de l’équipe' })).toBeVisible();
     await expect(page.locator('body')).toContainText('Le coffre applicatif est verrouillé : déverrouillez-le avec son mot de passe puis réessayez.');
 
@@ -80,8 +82,7 @@ test('page ouverte : le déverrouillage du coffre par le bandeau met à jour la 
     await page.getByRole('button', { name: 'Verrouiller', exact: true }).click();
     await expect(page.getByText('Coffre applicatif — verrouillé')).toBeVisible();
     await nav(page, 'Mise en place de l’équipe');
-    await fermerLaFenetreDuMotDePasse(page);
-    await expect(page.locator('body')).toContainText('Le coffre applicatif est verrouillé');
+    await fermerLaFenetreDuMotDePasse(page, 'Le coffre applicatif est verrouillé');
     await page.locator('.vault-banner').getByRole('button', { name: 'Déverrouiller…' }).click();
     await page.getByRole('dialog', { name: 'Déverrouiller le coffre' }).getByLabel('Mot de passe du coffre').fill(MOT_DE_PASSE);
     await page.getByRole('dialog', { name: 'Déverrouiller le coffre' }).getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
