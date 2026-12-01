@@ -45,10 +45,12 @@
  * - `compileGridGrants` : les entrées `gridGrants` de l'état de décision, une par attribution à grille comprise. La
  *   grille n'est lue que sur le rôle « Partage : Personnalisé », de portée projet ; rien n'est jamais rangé dans un rôle.
  */
-import { ACCESS_GRID_LINES, accessGridLevel, accessGridSchema, accessLevelAtLeast, type AccessGrid, type AccessGridLineKey, type AccessLevel, type AccessPermission, type AccessScope } from '../contracts/api/access';
+import { ACCESS_GRID_LINES, accessGridLevel, accessGridSchema, accessLevelAtLeast, type AccessAssignment, type AccessGrid, type AccessGridLineKey, type AccessLevel, type AccessPermission, type AccessScope } from '../contracts/api/access';
 import type { ObjectTypeDef } from '../contracts/method';
 import { CAPABILITY_PRECISIONS } from './catalog';
 import { GRID_AI_RECORDING_CAPABILITIES, GRID_CAPABILITY_PLACES, GRID_ELEMENT_LINES, GRID_OWN_TIME_WRITES, gridLineOfTraits, outsideGridByRule, parseGridPlace, type GridPlaceKey, type GridPlaceLevel } from './domains';
+import type { GridGrant } from './decision';
+import { CUSTOM_SHARING_ROLE_ID } from './sharing';
 import type { TargetRule } from './targets';
 
 /** Type d'élément de la méthode du projet, tel que la compilation le lit. */
@@ -172,4 +174,33 @@ export function compileGrid(grid: AccessGrid | null, projectId: string, types: r
     const mb = (b.grant as { method: string }).method;
     return ma < mb ? -1 : ma > mb ? 1 : scopeKey(a.scope) < scopeKey(b.scope) ? -1 : scopeKey(a.scope) > scopeKey(b.scope) ? 1 : 0;
   });
+}
+
+/**
+ * Attribution à grille (G1b-1) : la grille n'est lue que sur le rôle « Partage : Personnalisé », de portée projet, et
+ * seulement si le contrat la comprend (`accessGridSchema`). Partout ailleurs : `null` — rien n'est accordé, rien n'est reçu.
+ * Seule définition, lue par `compileGridGrants` et par la réception (`reach.ts`).
+ */
+export function gridOfAssignment(assignment: AccessAssignment): { projectId: string; grid: AccessGrid } | null {
+  if (assignment.roleId !== CUSTOM_SHARING_ROLE_ID || assignment.scope.kind !== 'project' || assignment.grid == null) return null;
+  const parsed = accessGridSchema.safeParse(assignment.grid);
+  return parsed.success ? { projectId: assignment.scope.projectId, grid: parsed.data } : null;
+}
+
+/**
+ * Entrées `gridGrants` de l'état de décision (G1b-1) : une par attribution à grille comprise, compilée pour les types de la
+ * méthode de son projet. `typesOf` rend `null` si le projet est introuvable ou sa méthode illisible : aucune entrée. Une
+ * compilation vide ne laisse aucune entrée non plus. Fonction pure ; rien n'est enregistré.
+ */
+export function compileGridGrants(assignments: readonly AccessAssignment[], typesOf: (projectId: string) => readonly GridTypeDef[] | null): GridGrant[] {
+  const out: GridGrant[] = [];
+  for (const assignment of assignments) {
+    const held = gridOfAssignment(assignment);
+    if (!held) continue;
+    const types = typesOf(held.projectId);
+    if (!types) continue;
+    const permissions = compileGrid(held.grid, held.projectId, types);
+    if (permissions.length > 0) out.push({ assignmentId: assignment.id, accountId: assignment.accountId, projectId: held.projectId, permissions });
+  }
+  return out;
 }
