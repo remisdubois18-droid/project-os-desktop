@@ -10,6 +10,9 @@
 import { weightedScores, type WeightedScoreOptions, type WeightedStatus } from '../domain/weighted-score';
 import { MATRIX_SCORE_BOUNDS, MATRIX_WEIGHT_BOUNDS, type DecisionMatrixData } from './model';
 
+/** Phrase unique de l'aide, lue par l'écran, les barres et le dossier imprimé (CH-12). */
+export const MATRIX_AID_NOTE = 'Ce score aide à comparer ; il ne décide pas.';
+
 /**
  * Paramètres passés à l'aide : bornes de BAO-17, note manquante → option « incomplète » (ni score ni rang, jamais 0),
  * égalités de compétition (1, 1, 3) avec une tolérance d'arrondi de calcul seulement.
