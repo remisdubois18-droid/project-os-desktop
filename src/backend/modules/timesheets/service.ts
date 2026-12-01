@@ -805,8 +805,13 @@ export class TimesheetsService {
       const person = people.get(v.person_id);
       if (!person || person.accountId === null) return true;
       if (v.created_by_account_id !== null) return v.created_by_account_id !== person.accountId;
-      return !sameName(v.created_by, person.name) && !person.aliases.some((a) => sameName(a, v.created_by));
+      return !TimesheetsService.namedLike(person, v.created_by);
     };
+  }
+
+  /** Ce nom est-il celui de la personne, ou une de ses autres écritures (écriture exacte, `sameName`) ? Seule comparaison de nom du visa. */
+  private static namedLike(person: PersonEntry, name: string): boolean {
+    return sameName(name, person.name) || person.aliases.some((a) => sameName(a, name));
   }
 
   /** Visas et refus **qui comptent** (C1) dans le projet, d'une personne ou de toutes. */
@@ -848,6 +853,12 @@ export class TimesheetsService {
     // m3 : en équipe, la personne du compte n'a aucun geste sur ses propres périodes.
     const dir = this.directory();
     const ownId = caller.team ? this.selfOf(dir, caller)?.id ?? null : null;
+    // EQUIPE-DROITS 5 (D-274) : en équipe, viseur lié à aucune personne — averti (aucun refus) ; les personnes sans compte qui portent le
+    // nom de son compte sont marquées sur leur ligne. Une seule source : `selfOf` et `namedLike`.
+    const ownMissing = caller.team && ownId === null;
+    if (ownMissing) out.ownPersonMissing = true;
+    const actorName = this.s.actor.name;
+    const likeCaller = new Set(ownMissing ? dir.people.filter((p) => p.accountId === null && TimesheetsService.namedLike(p, actorName)).map((p) => p.id) : []);
     const unit = sc.workload?.unit ?? null;
     const today = this.today();
     const nameOf = new Map(dir.people.map((p) => [p.id, p.name]));
@@ -880,6 +891,7 @@ export class TimesheetsService {
         const state = reviewState(r, today, r.entries, visa);
         const row: TimesheetReviewPeriodRow = { ...r, state: state === 'empty' ? 'open' : state };
         if (ownId !== null && r.personId === ownId) row.own = true;
+        if (likeCaller.has(r.personId)) row.namedLikeCaller = true;
         if (voided.some((v) => v.person_id === r.personId && overlaps({ start: v.period_start, end: v.period_end }, r))) row.voided = true;
         if (visa) {
           row.decidedAt = visa.created_at;
