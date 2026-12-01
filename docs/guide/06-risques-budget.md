@@ -452,8 +452,8 @@ Un compte qui a ce droit lit, selon le cas, une phrase **sans aucun chiffre** :
 Quand aucun taux n’est appliqué, ou qu’il n’y a ni charge ni temps passé, la section montre les chiffres des seules
 lignes du budget et le dit (« Coût des personnes non compté… »).
 
-Livré sur la branche du chantier (BAO-24, étape 2b) ; à intégrer et à vérifier sur le produit assemblé ; Windows non
-vérifié.
+Chantier BAO-24 (étapes 2a et 2b). Intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-12-01) ;
+Windows non vérifié.
 
 ## Charge et capacité
 
