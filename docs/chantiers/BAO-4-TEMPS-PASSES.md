@@ -2973,3 +2973,5 @@ Branche `claude/budget-essais-reprise`, troisième des trois commits. **UC** : U
 - 2026-12-01 — **Essai de l'arrondi par jour (S1, m3), moment C et intégration** (session commune) : relecture indépendante « conforme avec réserves », aucun bloquant ; écart d'un centime figé. Intégré dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
 
 - 2026-12-01 — Annonce P-6 : un de vos essais e2e instables sous charge est rendu robuste par le chantier E2E-INSTABLES (passage CH-284, attentes de l'essai seulement). *(Orchestrateur, D-274.)*
+
+- 2026-12-01 — Annonce P-6 : l'étape 5 d'EQUIPE-DROITS (passage CH-291 (b)) ajoute l'avertissement au viseur sans personne liée dans le visa des temps (`timesheets/service.ts` l. 801-810 et 834-892, `ReviewView.tsx`, contrat `timesheets.ts` : deux champs). *(Orchestrateur, D-274.)*
