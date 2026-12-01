@@ -442,3 +442,56 @@ describe('IA : la répartition part avec la classe « montants » (CH-178)', () 
     expect(s.masked).not.toContain('1250');
   });
 });
+
+/* ------------------------------------------------------------------ reprise des mineurs (D-274, session commune budget) */
+
+describe('mineurs de l’année : prévu négatif avec répartition (fige l’existant, D-274 question 2)', () => {
+  const plan = (planned: number | null, split: string | undefined) => plannedByYear({ planned, tracked: true, split, span: Y2026_2027 });
+
+  it('quatre cas, attendus écrits à la main : la différence se fait sur le prévu signé, « Non réparti » reste borné à 0', () => {
+    // Négatif sans répartition : tout le prévu borné à 0 en « Non réparti » (déjà figé plus haut, rappelé pour comparer).
+    expect(plan(-500, undefined)).toEqual({ plannedByYear: [], plannedUnallocated: 0, plannedSplitIssue: null, plannedSplitExcess: 0 });
+    // Négatif avec répartition lisible : −500 − 100 = −600 → répartition « supérieure au prévu » de 600 €. Fige l'existant : le résultat
+    // est discutable (un prévu négatif n'a rien à répartir) mais la coordination a décidé de le garder (D-274, question 2).
+    expect(plan(-500, '2026 : 100')).toEqual({ plannedByYear: [{ year: 2026, amount: 100 }], plannedUnallocated: 0, plannedSplitIssue: 'over_planned', plannedSplitExcess: 600 });
+    // Zéro avec répartition : 0 − 100 = −100 → dépassée de 100 €.
+    expect(plan(0, '2026 : 100')).toEqual({ plannedByYear: [{ year: 2026, amount: 100 }], plannedUnallocated: 0, plannedSplitIssue: 'over_planned', plannedSplitExcess: 100 });
+    // Répartition à 0 : prévu 0 → rien à dire ; prévu 10 000 → tout en « Non réparti » ; prévu −500 → dépassée de 500 €.
+    expect(plan(0, '2026 : 0')).toEqual({ plannedByYear: [{ year: 2026, amount: 0 }], plannedUnallocated: 0, plannedSplitIssue: null, plannedSplitExcess: 0 });
+    expect(plan(10000, '2026 : 0')).toEqual({ plannedByYear: [{ year: 2026, amount: 0 }], plannedUnallocated: 10000, plannedSplitIssue: null, plannedSplitExcess: 0 });
+    expect(plan(-500, '2026 : 0')).toEqual({ plannedByYear: [{ year: 2026, amount: 0 }], plannedUnallocated: 0, plannedSplitIssue: 'over_planned', plannedSplitExcess: 500 });
+  });
+
+  it('prévu vide d’un type suivi : compte 0 ; une ligne d’une seule année avec répartition garde la même règle', () => {
+    expect(plan(null, '2026 : 100')).toMatchObject({ plannedUnallocated: 0, plannedSplitIssue: 'over_planned', plannedSplitExcess: 100 });
+    expect(plannedByYear({ planned: -500, tracked: true, split: '2026 : 100', span: Y2026 })).toMatchObject({ plannedUnallocated: 0, plannedSplitIssue: 'over_planned', plannedSplitExcess: 600 });
+  });
+});
+
+describe('mineurs de l’année : séparateur des milliers (tableau « écrit → lu ou illisible », D-274)', () => {
+  const read = (amount: string) => readPlannedSplit(`2026 : ${amount}`, Y2026_2027);
+  const OK: [string, number][] = [
+    ['8 000', 8000],
+    ['8 000', 8000],
+    ['8 000', 8000],
+    ['1 000 000', 1000000],
+    ['8000 €', 8000],
+    ['8 000,5', 8000.5],
+    ['8 000,50 €', 8000.5],
+  ];
+  const KO = ['8 000', '1 0000', '10 00', '8.000', '8,000', '1,000.50', '8  000', '8 000 000 0', ' € 8 000'];
+
+  it.each(OK)('« %j » est lu %d', (written, value) => {
+    expect(read(written), written).toEqual({ entries: [{ year: 2026, amount: value }] });
+  });
+
+  it.each(KO)('« %j » est illisible, jamais lu à une autre valeur', (written) => {
+    expect(read(written), written).toEqual({ unreadable: true });
+  });
+
+  it('« ; » sépare les années, l’espace ne les sépare pas', () => {
+    expect(readPlannedSplit('2026 : 1 000 ; 2027 : 500', Y2026_2027)).toEqual({ entries: [{ year: 2026, amount: 1000 }, { year: 2027, amount: 500 }] });
+    expect(readPlannedSplit('2026 : 1 000 2027 : 500', Y2026_2027)).toEqual({ unreadable: true });
+    expect(readPlannedSplit('2026 : 1;000', Y2026_2027)).toEqual({ unreadable: true });
+  });
+});
