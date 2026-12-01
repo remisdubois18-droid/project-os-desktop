@@ -86,7 +86,7 @@ import { columnArrowKey, useColumnDrag } from './use-column-drag';
 import { useFoldState } from './use-fold-state';
 import { InsertColumnDialog, KanbanFoldedColumn } from './KanbanFoldedColumn';
 import { KanbanSortBar, KanbanSortDialog } from './KanbanSortDialog';
-import { readColumn, useSortRights, useSortState } from './use-sort-state';
+import { BOARD_PARTIAL_READ, readColumn, useReadsEachItem, useSortRights, useSortState } from './use-sort-state';
 import { KanbanCopyColumnDialog } from './KanbanCopyColumnDialog';
 import { COPY_PARTIAL, columnCopied, columnCopyFailed } from './kanban-copy-messages';
 import { SORT_ALREADY, SORT_BAR_CLOSE, SORT_UNDO, sortBarText, sortFailed, sortedAnnouncement, undoDone, undoFailed, undoSortName } from './kanban-sort-messages';
@@ -234,6 +234,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const fold = useFoldState(ctx.project.id, view.key);
   // T6b : trier une colonne (droit lu sans trace, fenêtre ouverte, message « Annuler »), remis à zéro avec le tableau.
   const columnRights = useSortRights(ctx.project.id, readOnly || board.fallback || info.mode === 'mixed');
+  // Décision (f) de la relance 1 de 1b : le compte lit-il chaque élément du projet ? (`null` : pas encore lu ; rien n'est alors offert sur « tout ».)
+  const readsEach = useReadsEachItem(ctx.project);
   const sortRight = columnRights.sort;
   const sort = useSortState(view.key);
   const [sortBusy, setSortBusy] = useState(false);
@@ -332,7 +334,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   // T9b : « Copier le tableau » et « Garder comme modèle » : tableau libre, lu en entier (droit lu sans trace, comme les modèles de carte), jamais une copie reçue.
   const freeBoard = isFreeBoardProject({ methodKey: ctx.project.methodKey, phases: def.phases.length, types: def.objectTypes });
-  const readsAll = !copy && !board.fallback && !labels.limited && !archive.limited && templates.rights.read && templates.templates !== null;
+  // EQUIPE-DROITS, relance 1 de 1b, décision (f) : et chaque élément du projet (aide commune) — sans cela, la copie ou le modèle ne porterait que
+  // les cartes lues, sous un message « tableau lu en entier ».
+  const readsAll = !copy && !board.fallback && !labels.limited && !archive.limited && templates.rights.read && templates.templates !== null && readsEach === true;
   const canCopyBoard = freeBoard && readsAll && boardCopyRights.create;
   const canSaveModel = freeBoard && readsAll && boardCopyRights.model;
   const canExportProject = !copy && exportOffer.allowed && !exportOffer.lent;
@@ -1026,6 +1030,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           {DATE_PASSED_FILTER_NOTE}
         </p>
       ) : null}
+      {!copy && readsEach === false && (
+        <p className="small muted" role="note" data-testid="kanban-partial-read">
+          {BOARD_PARTIAL_READ}
+        </p>
+      )}
       {labels.limited && (
         <p className="kanban-labels-limited small muted" data-testid="kanban-labels-limited">
           {LABELS_LIMITED}

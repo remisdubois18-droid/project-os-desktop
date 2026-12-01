@@ -210,9 +210,16 @@ export class ReportService {
    * contrôle d'accès). Lecture de tout le projet décidée à blanc ; sinon, les seuls types qu'il lit (`typeKeys`, décision à blanc
    * par type de la méthode du projet) ; sinon rien. Limite écrite : une lecture accordée seulement sous une règle (« @moi »)
    * ne permet pas `items.list` : aucun élément du cliché n'est alors rendu (côté prudent).
+   * EQUIPE-DROITS, étape 1b (décision 2 de la coordination, D-274 ; annonce P-6, passage CH-277) : la capacité `items.list` sur le
+   * projet ne prouve pas que le compte lit chaque élément, et la liste ne lui rend plus que ceux qu'il lit. La portée n'est donc
+   * « tout le projet » (`null`) que s'il lit chaque élément vivant (`readsEachItem`) ; sinon ce sont les types des éléments
+   * rendus (comme à la création d'un point) — jamais un résultat partiel présenté comme celui du projet entier.
    */
   private async readableItems(project: Project): Promise<{ items: Item[]; scope: ReportScope }> {
-    if (this.may('items.list', project.id)) return { items: await this.app.call('items.list', { projectId: project.id }), scope: null };
+    if (this.may('items.list', project.id)) {
+      const items = await this.app.call('items.list', { projectId: project.id });
+      return { items, scope: this.readsEachItem(project.id, false) ? null : [...new Set(items.map((i) => i.typeKey))].sort() };
+    }
     const typeKeys = this.s.projects
       .methodOf(project)
       .objectTypes.map((t) => t.key)

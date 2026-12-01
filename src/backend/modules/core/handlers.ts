@@ -293,7 +293,8 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'links.list': (p) => s().links.list(p),
     'links.create': async (p) => {
       await assertLinkKindCreatable(p.kind);
-      return write(() => s().links.create(p));
+      // EQUIPE-DROITS, relance 1 de 1b, décision (d) : par l'API, la cible d'un lien doit être lue par le compte (réponse d'un identifiant inconnu sinon).
+      return write(() => s().links.create(p, { targetRead: true }));
     },
     // GANTT-LIENS (relance 1) : même garde que le retrait d'un lien `produced_by` vers une réunion, avant le service.
     'links.update': (p) =>

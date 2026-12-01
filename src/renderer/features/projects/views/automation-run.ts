@@ -82,7 +82,16 @@ export interface ButtonContext {
    * geste « dans N jours de travail » n'est pas posée et la phrase le dit.
    */
   dueDays?: DueDaysOf;
+  /**
+   * Le compte ne lit pas chaque élément du projet (EQUIPE-DROITS, relance 1 de 1b, décision (f)) : `items` ne porte alors que les cartes lues, et
+   * un bouton de colonne ne s'applique pas (`COLUMN_BUTTON_PARTIAL`). Dit par l'écran, qui a **déjà lu** les droits sans trace (`readRights` de
+   * `use-automations.ts`, prédicat unique `wholeProjectReadable`) : la suite n'ajoute aucun appel. Absent ou faux : lu en entier.
+   */
+  partial?: boolean;
 }
+
+/** Phrase d'un bouton de colonne pour un compte qui ne lit pas chaque élément du projet (décision (f)) : rien n'est touché. */
+export const COLUMN_BUTTON_PARTIAL = 'Votre compte ne lit pas chaque élément de ce projet : ce bouton de colonne ne s’applique pas (il ne toucherait que les cartes que vous lisez).';
 
 export interface RunFailure {
   ref: string;
@@ -158,7 +167,7 @@ export function dueDaysFrom(read: DueDaysRead | null, today: string): DueDaysOf 
 /* ------------------------------------------------------------------------------------------------ Lecture du tableau */
 
 /** Lit le tableau pour un bouton. `read` : lectures permises (sans elles, l'état reste vide et l'aperçu ne l'affirme pas). */
-export async function readButtonContext(call: RunCall, a: { projectId: string; viewKey: string; def: MethodDefinition; me: string; read: { labels: boolean; done: boolean; templates: boolean }; dueDays?: DueDaysOf }): Promise<ButtonContext> {
+export async function readButtonContext(call: RunCall, a: { projectId: string; viewKey: string; def: MethodDefinition; me: string; read: { labels: boolean; done: boolean; templates: boolean }; dueDays?: DueDaysOf; /** Décision (f) : le compte ne lit pas chaque élément du projet (droits déjà lus par l'écran). */ partial?: boolean }): Promise<ButtonContext> {
   const board = (await call('board.get', { projectId: a.projectId, viewKey: a.viewKey })) as BoardState;
   const archive = (await call('board.getArchive', { projectId: a.projectId, viewKey: a.viewKey })) as BoardArchiveState;
   const sorted = [...board.columns].sort(compareFreeColumns);
@@ -182,6 +191,8 @@ export async function readButtonContext(call: RunCall, a: { projectId: string; v
     assignments: labelState.assignments.map((x) => ({ itemId: x.itemId, labelId: x.labelId })),
     templates: templates.map((t) => ({ id: t.id, typeKey: t.typeKey, title: t.title, usable: t.usable, archivedAt: t.archivedAt, fields: t.fields, labelNames: t.labelNames, entries: t.entries })),
     ...(a.dueDays ? { dueDays: a.dueDays } : {}),
+    // Décision (f) : `items` ne porte que les cartes lues ; l'écran dit (droits déjà lus sans trace, `readRights`) si le compte ne lit pas chaque élément.
+    ...(a.partial ? { partial: true } : {}),
   };
 }
 
@@ -262,6 +273,8 @@ export function targetCards(ctx: ButtonContext, spec: ButtonSpec, pressedId: str
 
 /** Aperçu d'un bouton sur l'état lu. */
 export function previewOf(ctx: ButtonContext, spec: ButtonSpec, pressedId: string | null, rights: RunRights, today: string): Plan {
+  // Décision (f) : un bouton de colonne vise « toutes » les cartes d'une colonne ; un lecteur partiel n'en connaît qu'une partie — bloqué, avec sa phrase.
+  if (spec.target.kind === 'column' && ctx.partial) return { willDo: [], notTouched: [], overflow: 0, blocked: COLUMN_BUTTON_PARTIAL, archives: spec.steps.some((s) => s.kind === 'archive'), creates: 0 };
   return planButtonRun(spec, targetCards(ctx, spec, pressedId), planState(ctx), rights, today);
 }
 

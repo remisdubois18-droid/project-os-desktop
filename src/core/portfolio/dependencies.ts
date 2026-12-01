@@ -14,8 +14,12 @@ import { findState, findType, findWorkflow, roleDate } from '../domain/method-mo
 
 export const DEPENDENCY_KIND = 'depends_on';
 
-/** Mention d'une extrémité de remplacement (charge servie par le lien, objet cible hors de la copie détenue). */
-export const REPLACEMENT_END_LABEL = 'hors de la copie détenue';
+/**
+ * Mention d'une extrémité de remplacement ou réduite : vraie sur une copie (charge servie par le lien, objet cible absent du
+ * poste) comme sur un poste qui détient le projet (objet que le compte ne lit pas — EQUIPE-DROITS, étape 1b, décision 3 de la
+ * coordination, D-274 ; avant : « hors de la copie détenue »).
+ */
+export const REPLACEMENT_END_LABEL = 'non consultable ici';
 
 /** Extrémité d'une dépendance, décrite selon la méthode de son projet. */
 export function dependencyEnd(item: Item, def: MethodDefinition, project: Project): DependencyEnd {
@@ -139,5 +143,5 @@ export const DEPENDENCY_RULES = [
   'Dates lues par les rôles de la méthode de chaque projet : début (rôle « start »), échéance (rôle « due », à défaut « date »).',
   'Dépendances circulaires refusées à la création (noyau).',
   'Lien début → début, fin → fin, début → fin ou avec décalage : dates contrôlées dans le Gantt du projet.',
-  'Un élément amont hors de la copie détenue est montré par la charge servie par le lien — référence, titre, état — jamais son projet ; il n’est pas ouvrable et les conflits sont calculés sur cette charge seule.',
+  'Un élément non consultable ici (absent de la copie détenue, ou élément d’un autre projet que votre compte ne lit pas) est montré par sa référence, son titre et son état — jamais son projet ; il n’est pas ouvrable et les conflits sont calculés sur ces seules données.',
 ];

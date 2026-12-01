@@ -3,6 +3,10 @@
  * par son seul libellé neutre, sans bouton vers le projet illisible (il mènerait au refus), sans « Projet … », statut du
  * projet, type, état, dates ni indicateur « supprimé ». L'extrémité lisible garde son bouton. Rendu par
  * `react-dom/server`, graphe masqué par la logique réelle de K (`maskDependencyOverview`).
+ * Étape 1b d'EQUIPE-DROITS (annonce P-6, passage CH-277) : une extrémité non lue d'un **autre projet** que l'extrémité en clair
+ * n'est plus masquée mais réduite (rendu de `portfolio-extremite-remplacement`, essai `equipe-droits-1b-extremite-reduite`) ;
+ * reste masquée l'extrémité non lue du **même projet** que l'autre — c'est le cas essayé ici (élément « secret » du projet
+ * Alpha, que le compte ne lit pas).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -40,7 +44,7 @@ const edge = (downstream: DependencyEnd, upstream: DependencyEnd): DependencyEdg
   createdBy: 'Lou',
 });
 
-const secret = end({ itemId: 'i-b7', ref: 'B-7', title: 'Projet secret de fusion', deleted: true, typeLabel: 'Jalon', stateLabel: 'Terminé', category: 'done', projectId: 'p-beta', projectName: 'Beta', projectStatus: 'closed' });
+const secret = end({ itemId: 'i-b7', ref: 'B-7', title: 'Projet secret de fusion', deleted: true, typeLabel: 'Jalon', stateLabel: 'Terminé', category: 'done', projectId: 'p-alpha', projectName: 'Alpha', projectStatus: 'closed' });
 
 const render = (edges: DependencyEdge[], currentProjectId: string | null) =>
   renderToStaticMarkup(
@@ -60,7 +64,7 @@ const cell = (html: string, col: number): string => {
 
 describe('onglet « Dépendances » : extrémité masquée (MC20-K-2)', () => {
   const overview: DependencyOverview = { today: '2026-10-01', projectId: 'p-alpha', edges: [edge(end({}), secret)], conflictCount: 0, rules: [] };
-  const masked = maskDependencyOverview(overview, (e) => e.projectId === 'p-alpha');
+  const masked = maskDependencyOverview(overview, (e) => e.itemId !== 'i-b7');
 
   it('le masquage réel de K donne une extrémité reconnue par isMaskedEnd', () => {
     expect(isMaskedEnd(masked.edges[0]!.upstream)).toBe(true);
@@ -75,7 +79,7 @@ describe('onglet « Dépendances » : extrémité masquée (MC20-K-2)', () => {
       expect(up).toContain('data-masked-end');
       expect(up).not.toContain('<button');
       expect(up).not.toMatch(/Projet |clôturé|archivé|supprimé|Jalon|Terminé|échéance|début/);
-      for (const leak of ['B-7', 'secret', 'Beta', 'p-beta', 'i-b7']) expect(html).not.toContain(leak);
+      for (const leak of ['B-7', 'secret', 'i-b7']) expect(html).not.toContain(leak);
       const down = cell(html, 0);
       expect(down).toContain('<button');
       expect(down).toContain('A-1');
@@ -84,12 +88,12 @@ describe('onglet « Dépendances » : extrémité masquée (MC20-K-2)', () => {
   }
 
   it('aval masqué (vue du portefeuille) : même rendu neutre, l’amont lisible garde son bouton', () => {
-    const reverse = maskDependencyOverview({ ...overview, projectId: null, edges: [edge(secret, end({}))] }, (e) => e.projectId === 'p-alpha');
+    const reverse = maskDependencyOverview({ ...overview, projectId: null, edges: [edge(secret, end({}))] }, (e) => e.itemId !== 'i-b7');
     const html = render(reverse.edges, null);
     expect(cell(html, 0)).toContain('data-masked-end');
     expect(cell(html, 0)).not.toContain('<button');
     expect(cell(html, 1)).toContain('<button');
-    for (const leak of ['B-7', 'secret', 'Beta']) expect(html).not.toContain(leak);
+    for (const leak of ['B-7', 'secret']) expect(html).not.toContain(leak);
   });
 
   it('défense en profondeur : une extrémité masquée qui garderait statut et « supprimé » ne les affiche pas', () => {

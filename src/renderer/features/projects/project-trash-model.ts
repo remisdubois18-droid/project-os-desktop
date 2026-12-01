@@ -33,11 +33,21 @@ export function deleteDialogTitle(name: string): string {
   return `Supprimer le projet « ${name} » ?`;
 }
 
-/** Corps de la fenêtre de confirmation : ce qui disparaît, ce qui reste, la capture audio, comment restaurer. */
-export function deleteDialogLines(project: Pick<Project, 'name' | 'status'>, itemCount: number): string[] {
+/**
+ * Nombre d'éléments dit par l'en-tête d'un projet et par la fenêtre de suppression (EQUIPE-DROITS, relance 1 de 1b, décision (f)) :
+ * « N éléments » seulement pour un compte qui lit chaque élément du projet (`readsEach`, aide commune `readsEachItem`) ; sinon
+ * « N éléments que vous lisez » — la liste ne rend que ce que le compte lit, le nombre n'est jamais présenté comme celui du projet.
+ * `none` : mot pour zéro (« Aucun élément » en en-tête, « aucun élément » dans une phrase).
+ */
+export function readItemCountLabel(count: number, readsEach: boolean, none = 'Aucun élément'): string {
+  return readsEach ? plural(count, 'élément', 'éléments', none) : plural(count, 'élément que vous lisez', 'éléments que vous lisez', `${none} que vous lisez`);
+}
+
+/** Corps de la fenêtre de confirmation : ce qui disparaît, ce qui reste, la capture audio, comment restaurer. `readsEach` : voir `readItemCountLabel`. */
+export function deleteDialogLines(project: Pick<Project, 'name' | 'status'>, itemCount: number, readsEach = true): string[] {
   const lines = [
     'Le projet disparaît de vos listes, de « Mon travail », des rappels, du portefeuille, des réunions et des enregistrements listés. Il ne peut plus être modifié tant qu’il est supprimé.',
-    `Rien n’est effacé : ${plural(itemCount, 'élément', 'éléments', 'aucun élément')}, l’historique, les documents du dossier partagé, les enregistrements et les transcriptions, et les sauvegardes restent tels quels. Il n’existe pas de suppression définitive.`,
+    `Rien n’est effacé : ${readItemCountLabel(itemCount, readsEach, 'aucun élément')}, l’historique, les documents du dossier partagé, les enregistrements et les transcriptions, et les sauvegardes restent tels quels. Il n’existe pas de suppression définitive.`,
     'Une capture audio en cours doit être arrêtée avant, ou après la restauration du projet.',
   ];
   if (project.status !== 'active') lines.push(`Le projet ${project.status === 'closed' ? 'clôturé' : 'archivé'} garde son statut : restauré, il le retrouve.`);

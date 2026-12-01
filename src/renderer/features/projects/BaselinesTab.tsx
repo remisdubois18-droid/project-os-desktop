@@ -20,6 +20,7 @@ import type { ProjectContext } from '../types';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { loadTeamCalendar } from './views/use-plan-days';
+import { useReadsEachItem } from './views/use-sort-state';
 
 /** Vrai si la méthode du projet porte des demandes de changement (onglet affiché). */
 export function hasChangeType(ctx: ProjectContext): boolean {
@@ -309,6 +310,9 @@ function CaptureDialog({ ctx, baselines, onClose }: { ctx: ProjectContext; basel
 export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const baselines = useQuery(() => call('baselines.list', { projectId: ctx.project.id }), [ctx.project.id], concerns);
+  // EQUIPE-DROITS, relance 1 de 1b, décisions (f) et (h) : le nombre d'une référence est celui des éléments que le compte lit ; il n'est dit
+  // sans mention qu'à un compte qui lit chaque élément du projet (aide commune, sans trace).
+  const readsEach = useReadsEachItem(ctx.project);
   const [selected, setSelected] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
   // Bouton absent quand le refus est certain (PIL-B, D-UC08-3) ; une référence de simple constat reste permise à qui a le droit.
@@ -390,7 +394,7 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
                       <td>
                         {formatDateTime(b.capturedAt)} · {b.capturedBy}
                       </td>
-                      <td>{b.itemCount}</td>
+                      <td>{readsEach === null ? '' : readsEach ? b.itemCount : `${b.itemCount} (que vous lisez)`}</td>
                       <td>
                         <Button size="sm" disabled={current?.id === b.id} onClick={() => setSelected(b.id)} aria-label={`Comparer à la référence n° ${b.number}`}>
                           {current?.id === b.id ? 'Comparée' : 'Comparer'}
