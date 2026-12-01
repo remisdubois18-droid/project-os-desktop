@@ -19,7 +19,6 @@ import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { ProjectTabBar } from './tab-bar/ProjectTabBar';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
-import { plural } from '../../components/text';
 import { documentGenerator, projectTabs } from '../registry';
 import type { DocumentGenerator, GenerateDocumentRequest, ProjectContext } from '../types';
 import { projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged } from './projectNavAdapter';
@@ -27,6 +26,7 @@ import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './copy';
 import { copyScopeCount, isCopy, methodBadgeLabel } from './copy-text';
+import { readItemCountLabel, useReadsEachItem } from './reads-each-item';
 import { PhaseStepper, PhasesTab } from './PhasesTab';
 import { ItemEditor, type EditorTarget } from './ItemEditor';
 import { ModulePanels } from './module-panels';
@@ -111,6 +111,9 @@ export function ProjectPage({
   };
   const detail = useQuery(() => baseRead('projects.get', { id: projectId }), [projectId], concerns);
   const items = useQuery(() => baseRead('items.list', { projectId }), [projectId], concerns);
+  // EQUIPE-DROITS, relance 1 de 1b, décision (f) : la liste ne rend que les éléments lus ; l'en-tête ne dit « N éléments » qu'à un compte qui
+  // lit chaque élément (aide commune, sans trace), sinon « N éléments que vous lisez » ; rien tant que ce n'est pas lu.
+  const readsEach = useReadsEachItem({ id: projectId, copy: detail.data?.project.copy });
   useRecordRecent(projectId, !!detail.data?.project && !detail.data.project.deletedAt); // T9a : un projet ouvert remonte dans les récents
   // Copie partielle : ni phases ni propositions ne sont rendues — aucun appel (les données ne sont pas rendues en copie).
   const phases = useQuery(
@@ -297,7 +300,7 @@ export function ProjectPage({
           <div className="project-meta">
             <Badge title="Méthode et version épinglées pour ce projet">{methodBadgeLabel(ctx.method, project)}</Badge>
             {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
-            <span className="muted small">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
+            <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : readsEach === null ? '' : readItemCountLabel(ctx.items.length, readsEach)}</span>
           </div>
         </div>
         {!copy && projectWritable(project) && primaryType && <CreateItemGroup projectId={project.id} primaryType={primaryType} creatable={creatable} onCreate={ctx.createItem} />}

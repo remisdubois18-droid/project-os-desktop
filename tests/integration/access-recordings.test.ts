@@ -178,7 +178,7 @@ it('M2R2-K-3, M2R3-K-1 : permission limitée à la réunion (objet) ou au type �
     const c0 = chats();
     const prep = await failure(app.call('recordings.previewExtraction', extraction));
     expect(prep?.code, `${acc.name} previewExtraction`).toBe('FORBIDDEN');
-    expect(prep!.message).toContain('providers.preview');
+    expect(prep!.message).toContain('« Préparer une demande à un assistant »'); // 3b-D1 (D-274, intégration)
     const run = await app.call('recordings.extractActions', { ...extraction, fingerprint, confirmRepeat: true }).then(
       (x) => ({ ok: true, outcome: x.run.outcome }),
       (e: PosError) => ({ ok: false, code: e.code, message: e.message }),
@@ -214,7 +214,7 @@ it('M2R3-K-2 (X6) : enregistrement rattaché en base à un autre projet que sa r
     // COORD-FUITES-D268, fuite 4 : le motif « données incohérentes » (M2R4-K-4) disait que l'élément existe ; le refus d'une
     // lecture sur une cible non lue de façon prouvée rend désormais le texte neutre, le même que pour un identifiant inexistant.
     if (e) {
-      expect(e.message).toBe(`Opération refusée : « Préparer l’envoi d’un enregistrement » (recordings.previewSend) — élément introuvable, ou que le compte « ${acc.name} » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.`);
+      expect(e.message).toBe(`Opération refusée : « Préparer l’envoi d’un enregistrement » — élément introuvable, ou que le compte « ${acc.name} » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.`);
       // La cible n'est pas identifiée (la suite du message décrit les propres permissions du compte).
       expect(e.message.split(' — ')[0]).not.toContain(meetingId);
     }

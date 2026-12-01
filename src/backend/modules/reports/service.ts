@@ -179,27 +179,16 @@ export class ReportService {
   }
 
   /**
-   * Le compte de l'appel lit-il chaque élément du projet (supprimés compris si `withDeleted`) ? Décisions à blanc d'`items.get`,
-   * sans trace : tout le projet sans condition (raccourci, aucune ligne relue), sinon élément par élément avec ses valeurs (une
-   * règle de portée porte sur le titre, l'état ou les valeurs) — la décision d'un appel direct d'`items.get`, comme les aides
-   * `reads.ts` des autres modules. Ligne illisible ou décision qui échoue : non (côté prudent). Mode individuel : oui.
+   * Le compte de l'appel lit-il chaque élément du projet (supprimés compris si `withDeleted`) ? Une décision à blanc d'`items.get`,
+   * sans trace : la réponse de l'aide unique du contrôle d'accès (`everyItem` ; EQUIPE-DROITS étape 2, annonce P-6, passage CH-294) —
+   * tout le projet sans condition, sinon élément par élément avec ses valeurs, comme un appel direct d'`items.get`. Ligne illisible
+   * ou décision qui échoue : non (côté prudent). Mode individuel : oui.
    */
   private readsEachItem(projectId: string, withDeleted: boolean): boolean {
     try {
       const actor = this.s.actor;
       const operation = { kind: REPORT_DECISION, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
-      const ask = (target: { projectId: string; typeKey?: string; objectId?: string; subject?: { title: string; state: string | null; fields: Item['fields'] } }) =>
-        this.s.checkServiceWrite({ operation, action: 'update', method: 'items.get', target }).allowed;
-      if (ask({ projectId })) return true;
-      const rows = this.s.db.all<{ id: string; type_key: string; title: string; state: string | null; fields: string | null }>(
-        `SELECT id, type_key, title, state, fields FROM items WHERE project_id = ?${withDeleted ? '' : ' AND deleted_at IS NULL'}`,
-        projectId,
-      );
-      return rows.every((r) => {
-        const fields: unknown = r.fields === null ? {} : JSON.parse(r.fields);
-        if (fields === null || typeof fields !== 'object' || Array.isArray(fields)) return false;
-        return ask({ projectId, typeKey: r.type_key, objectId: r.id, subject: { title: r.title, state: r.state, fields: fields as Item['fields'] } });
-      });
+      return this.s.checkServiceWrite({ operation, action: 'update', method: 'items.get', target: { projectId, everyItem: withDeleted ? 'withDeleted' : 'live' } }).allowed;
     } catch {
       return false;
     }
@@ -210,9 +199,16 @@ export class ReportService {
    * contrôle d'accès). Lecture de tout le projet décidée à blanc ; sinon, les seuls types qu'il lit (`typeKeys`, décision à blanc
    * par type de la méthode du projet) ; sinon rien. Limite écrite : une lecture accordée seulement sous une règle (« @moi »)
    * ne permet pas `items.list` : aucun élément du cliché n'est alors rendu (côté prudent).
+   * EQUIPE-DROITS, étape 1b (décision 2 de la coordination, D-274 ; annonce P-6, passage CH-277) : la capacité `items.list` sur le
+   * projet ne prouve pas que le compte lit chaque élément, et la liste ne lui rend plus que ceux qu'il lit. La portée n'est donc
+   * « tout le projet » (`null`) que s'il lit chaque élément vivant (`readsEachItem`) ; sinon ce sont les types des éléments
+   * rendus (comme à la création d'un point) — jamais un résultat partiel présenté comme celui du projet entier.
    */
   private async readableItems(project: Project): Promise<{ items: Item[]; scope: ReportScope }> {
-    if (this.may('items.list', project.id)) return { items: await this.app.call('items.list', { projectId: project.id }), scope: null };
+    if (this.may('items.list', project.id)) {
+      const items = await this.app.call('items.list', { projectId: project.id });
+      return { items, scope: this.readsEachItem(project.id, false) ? null : [...new Set(items.map((i) => i.typeKey))].sort() };
+    }
     const typeKeys = this.s.projects
       .methodOf(project)
       .objectTypes.map((t) => t.key)

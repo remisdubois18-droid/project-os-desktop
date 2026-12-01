@@ -281,7 +281,7 @@ describe('décision (refus par défaut, union, portées, règle)', () => {
     const refused = check('items.create', inP2, s);
     expect(refused.allowed).toBe(false);
     expect(refused.message).toContain('accordée seulement sur le projet « Alpha »');
-    expect(refused.message).toContain('« Créer un objet » (items.create)');
+    expect(refused.message).toContain('« Créer un objet »');
   });
 
   it('portées : espace, projet, type d’objet, objet ; intersection avec la portée de l’attribution', () => {

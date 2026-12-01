@@ -42,7 +42,7 @@ const readsWithoutGroupOf = (method: string): AccessPermission[] => {
 /** Les deux réponses neutres de la fiche. */
 const neutralRead = (acc: Acc, method: string) => ({
   code: 'FORBIDDEN',
-  message: `Opération refusée : « ${ACCESS_RULES.get(method)!.label} » (${method}) — élément introuvable, ou que le compte « ${acc.name} » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.`,
+  message: `Opération refusée : « ${ACCESS_RULES.get(method)!.label} » — élément introuvable, ou que le compte « ${acc.name} » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.`,
   details: { capability: method, label: ACCESS_RULES.get(method)!.label, account: { id: acc.id, name: acc.name }, projectId: null },
 });
 const neutralWrite = (acc: Acc, method: string) => ({
@@ -155,12 +155,12 @@ describe('COORD-FUITES-D268, fuite 4 — élément : une seule réponse par natu
     // Élément lu : message actuel (projet nommé, type, identifiant), en lecture comme en écriture.
     expect(await failure(w.a.call('checklist.list', { itemId: w.a1.id }))).toEqual({
       code: 'FORBIDDEN',
-      message: 'Opération refusée : le compte « Léa » n’a pas la permission « Lire la liste à cocher d’une action » (checklist.list) sur le projet « Alpha » (type « action ») — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.',
+      message: 'Opération refusée : le compte « Léa » n’a pas la permission « Lire la liste à cocher d’une action » sur le projet « Alpha » (type « action ») — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.',
       details: { capability: 'checklist.list', label: 'Lire la liste à cocher d’une action', account: { id: lea.id, name: 'Léa' }, projectId: w.alpha.id, objectId: w.a1.id },
     });
     expect(await failure(w.a.call('checklist.add', { itemId: w.a1.id, text: 'X' }))).toMatchObject({
       code: 'FORBIDDEN',
-      message: expect.stringContaining('(checklist.add) sur le projet « Alpha » (type « action »)'),
+      message: expect.stringContaining('« Ajouter une case à la liste d’une action » sur le projet « Alpha » (type « action »)'), // 3b-D1 (D-274, intégration) : le libellé, jamais le nom de méthode
       details: { projectId: w.alpha.id, objectId: w.a1.id },
     });
     // La trace garde la cible réelle et le vrai message, avec la marque « refus neutre ».
@@ -180,7 +180,7 @@ describe('COORD-FUITES-D268, fuite 4 — élément : une seule réponse par natu
     const ghost = newId();
     expect(await failure(w.a.call('items.update', { id: ghost, rev: 1, title: 'X' }))).toEqual({
       code: 'FORBIDDEN',
-      message: 'Opération refusée : le compte « Rita » n’a pas la permission « Modifier un objet » (items.update) sur l’espace (élément introuvable : seule une permission sur tout l’espace s’applique) — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.',
+      message: 'Opération refusée : le compte « Rita » n’a pas la permission « Modifier un objet » sur l’espace (élément introuvable : seule une permission sur tout l’espace s’applique) — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.',
       details: { capability: 'items.update', label: 'Modifier un objet', account: { id: rita.id, name: 'Rita' }, projectId: null, objectId: ghost },
     });
   }, 60_000);
@@ -224,7 +224,7 @@ describe('COORD-FUITES-D268, fuite 4 — cibles qui ne sont pas des éléments (
     // Projet lu de façon prouvée (« Lire un projet ») : message actuel.
     expect(await failure(w.a.call('history.list', { entityId: w.alpha.id }))).toEqual({
       code: 'FORBIDDEN',
-      message: 'Opération refusée : le compte « Nora » n’a pas la permission « Lire l’historique » (history.list) sur le projet « Alpha » — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.',
+      message: 'Opération refusée : le compte « Nora » n’a pas la permission « Lire l’historique » sur le projet « Alpha » — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.',
       details: { capability: 'history.list', label: 'Lire l’historique', account: { id: nora.id, name: 'Nora' }, projectId: w.alpha.id, objectId: w.alpha.id },
     });
   }, 60_000);
@@ -249,7 +249,9 @@ describe('COORD-FUITES-D268, fuite 4 — cibles qui ne sont pas des éléments (
       // Lue de façon prouvée (Paul lit tout Alpha) : message actuel, projet nommé.
       await w.a.call('access.selectAccount', { accountId: paul.id });
       const kept = await failure(w.call(write, params));
-      expect(kept.message, name).toContain(`(${write}) sur le projet « Alpha »`);
+      // 3b-D1 (D-274, intégration) : le refus dit le libellé de la permission, jamais le nom de méthode.
+      expect(kept.message, name).toContain(`« ${ACCESS_RULES.get(write)!.label} » sur le projet « Alpha »`);
+      expect(kept.message, name).not.toContain(`(${write})`);
       expect(kept.details, name).toMatchObject({ projectId: w.alpha.id });
       expect(kept.details, name).not.toHaveProperty('readRequired');
       // Non lue : toutes les lectures sauf celles du groupe de la lecture de la table.
@@ -309,7 +311,7 @@ describe('COORD-FUITES-D268, fuite 4 — trace du refus (R1)', () => {
       ]),
     );
     const real = (await w.a.call('history.list', {})).find((x) => x.entityKind === 'access_denial' && (x.data as { objectId?: string }).objectId === e.connection.id)!;
-    expect((real.data as { message: string }).message).toContain('« Lire une connexion » (connectors.get) sur le projet « Alpha »');
+    expect((real.data as { message: string }).message).toContain('« Lire une connexion » sur le projet « Alpha »');
   }, 60_000);
 
   it('Journal (essai d’observation) : le Journal du compte est le même après les deux refus', async () => {
@@ -384,7 +386,7 @@ describe('COORD-FUITES-D268, fuite 4 — écritures de service (B5)', () => {
     expect(dry('items.update', w.alpha.id, w.a1.id)).toEqual({ allowed: true });
     expect(dry('items.delete', w.alpha.id, w.a1.id)).toEqual({
       allowed: false,
-      message: 'Écriture refusée pendant l’import : le compte « Léa » n’a pas la permission « Supprimer un objet » (items.delete) sur le projet « Alpha » (type « action ») — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.',
+      message: 'Écriture refusée pendant l’import : le compte « Léa » n’a pas la permission « Supprimer un objet » sur le projet « Alpha » (type « action ») — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.',
       details: { capability: 'items.delete', account: { id: lea.id, name: 'Léa' }, operation: 'import' },
     });
   }, 60_000);

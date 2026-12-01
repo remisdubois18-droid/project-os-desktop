@@ -289,7 +289,7 @@ export function decide(input: DecideInput): Decision {
     allowed: false,
     outcome: 'denied',
     reasons: [],
-    message: `Opération refusée : le compte « ${account.name} » n’a pas la permission ${what} sur ${targetText(target, projectName)} — ${why}. Demandez-la à une personne qui gère les droits de l’espace.`,
+    message: `Opération refusée : le compte « ${account.name} » n’a pas la permission « ${rule.label} » sur ${targetText(target, projectName)} — ${why}. Demandez-la à une personne qui gère les droits de l’espace.`,
   };
 }
 

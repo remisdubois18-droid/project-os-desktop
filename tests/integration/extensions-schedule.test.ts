@@ -216,7 +216,8 @@ describe('compte d’une exécution planifiée (mode équipe)', () => {
     await app.call('access.unassign', { id: assignment.id });
     await app.call('access.selectAccount', { accountId: bob.id });
     const t = await runScheduledTick(app, plus(g.grantedAt, 180));
-    expect(t.skipped).toEqual([{ extensionId: ID, reason: expect.stringMatching(/^refusée : .*extensions\.run/) }]);
+    expect(t.skipped).toEqual([{ extensionId: ID, reason: expect.stringMatching(/^refusée : .*« Exécuter une extension »/) }]);
+    expect(t.skipped[0]!.reason).not.toContain('extensions.run');
     await app.call('access.selectAccount', { accountId: owner.id });
     const list = await app.call('extensions.activity', { id: ID });
     expect(list.runs.map((x) => [x.trigger, x.startedBy])).toEqual([['schedule', 'Bob']]);

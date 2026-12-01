@@ -317,7 +317,8 @@ describe('équipe, un poste : refus partiel et créations bornées', () => {
       const pre = await a.call('connectors.analyse', { id: c.id });
       last = await applyChecked(a, c.id, file, createAll(pre));
     }
-    expect(at(last!, 3).errors.join(' ')).toContain('items.transition');
+    expect(at(last!, 3).errors.join(' ')).toContain('« Changer l’état d’un objet »');
+    expect(at(last!, 3).errors.join(' ')).not.toContain('items.transition');
     expect(at(last!, 4).status).toBe('error');
     expect(at(last!, 4).errors.join(' ')).toContain('figure déjà à la ligne 3');
     expect(repeated(keysOf(file))).toEqual([]);

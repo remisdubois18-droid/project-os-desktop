@@ -58,3 +58,22 @@ Les lignes « à fixer » seront précisées par la session avant la modificatio
 ## Demandes au coordinateur
 
 ## Journal
+
+### Rejeu avant correction, 2026-12-01 (session E2E-INSTABLES, tête `f378273`, Linux, 4 cœurs, une machine)
+
+Méthode : `node scripts/build.mjs`, puis charge de 2 boucles `while :; do :; done &` (tuées à la fin), `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <essai> --repeat-each=6 --workers=1 --trace on`. Un essai à la fois.
+
+| Essai | Passages / 6 (charge prescrite) | Passages (charge forte : 6 boucles sur 4 cœurs, 12 répétitions) | Décision |
+|---|---|---|---|
+| `w3-4-a2-restauration-refus.spec.ts` | 6 / 6 | 12 / 12 | non reproduit, non modifié |
+| `fin-b1-objets-lies.spec.ts` | 6 / 6 | 12 / 12 | non reproduit, non modifié |
+| `t6-inserer-colonne.spec.ts` (3 essais) | 18 / 18 | 36 / 36 | non reproduit, non modifié |
+| `bao4-fusion.spec.ts` | 6 / 6 | 12 / 12 | non reproduit, non modifié |
+| `bao13-modeles-livrables.spec.ts` | 6 / 6 | 12 / 12 | non reproduit, non modifié |
+| `connectors-lignes-signalees.spec.ts` | 6 / 6 | 12 / 12 | non reproduit, non modifié |
+
+- Aucun échec, aucun essai relancé, aucune trace d'attente en cause : la règle du chantier (un essai qui passe 6 fois sur 6 sous charge avant correction n'est pas modifié) s'applique aux six. **Aucun fichier d'essai modifié ; aucune mutation à faire** (rien à muter). Les lignes du passage CH-284 restent sans emploi.
+- `w3-4-a2` : le défaut vu dans `g79/e2e-12.log` (bouton « Vérifier la sauvegarde » désactivé, clic expiré à 30 s) n'est pas reproduit ici, même à charge forte ; la cause lue par la relecture (mot de passe vidé par `chooseFile` après la réponse asynchrone, attente `toHaveValue` à ajouter) reste une **hypothèse** non vérifiée par un rouge. À reprendre si le rouge reparaît dans un passage complet de la suite : l'attente serait alors à ajouter au même endroit (l. 60-62, 72-74).
+- Limites : une machine, Linux, charge simulée ; la suite complète tourne en parallèle d'autres tâches en intégration continue, ce que ce rejeu ne reproduit pas.
+
+- 2026-12-01 — **Moment C et intégration** : relecture indépendante (niveau 1, Opus 5.5) « conforme avec réserves ». R1 : le compte de `bao13-modeles-livrables` (2 essais) est à lire 12 / 12 et 24 / 24 si les deux ont tourné. R2 : la course de `w3-4-a2-restauration-refus` est réelle à la lecture du code (le choix du fichier vide le mot de passe à sa réponse) ; **corrigée à l'intégration par la coordination** (attente `toHaveValue` du champ « Fichier de sauvegarde » après chaque « Parcourir… », attente du dossier suggéré avant de le remplacer), malgré la décision 3, parce que la cause est prouvée et l'essai rouge en g79 ; rejeu 6 fois sous charge et mutation à faire après la vérification g82. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*

@@ -44,10 +44,31 @@ export interface ExportTargetOptions {
    * jamais remplacé, même avec `overwrite` (MC20-R-3 : la confirmation portait sur le nom choisi).
    */
   extension?: string | undefined;
+  /**
+   * Contrôle du chemin tapé, avant tout autre contrôle de l'aide : un dossier n'est jamais complété en "dossier.pdf" à
+   * côté de lui (CH-12, BAO-22). Facultatif : sans lui, la conduite d'avant est gardée.
+   */
+  refuseTypedDirectory?: boolean | undefined;
+}
+
+/** Refus « le chemin indiqué est un dossier » (texte d'avant, mot pour mot). */
+export const EXPORT_DIRECTORY_REFUSAL = 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.';
+
+/**
+ * Aide unique du contrôle « le chemin choisi est un dossier » (demande de BAO-22, CH-12) : `VALIDATION` si le chemin
+ * existe et est un dossier, avec le détail `{ path }` (sans détail si `details: false`, comme le paquet de méthode).
+ * Sert au chemin tapé (option `refuseTypedDirectory`, paquet de méthode) comme au nom complété (`prepareExportTarget`).
+ * Aucune autre règle : un fichier, un nom absent ou un lien pendant passent.
+ */
+export function refuseDirectoryTarget(path: string, { details = true }: { details?: boolean } = {}): void {
+  if (existsSync(path) && statSync(path).isDirectory()) {
+    throw details ? new PosError('VALIDATION', EXPORT_DIRECTORY_REFUSAL, { path }) : new PosError('VALIDATION', EXPORT_DIRECTORY_REFUSAL);
+  }
 }
 
 /** Contrôle de la destination, avant toute écriture. */
 export function prepareExportTarget(path: string, opts: ExportTargetOptions): ExportTarget {
+  if (opts.refuseTypedDirectory) refuseDirectoryTarget(path);
   let target = requireAbsolute(path, opts.example);
   const completed = !!opts.extension && extname(target).toLowerCase() !== opts.extension.toLowerCase();
   if (completed) target = `${target}${opts.extension}`;
@@ -69,7 +90,7 @@ export function prepareExportTarget(path: string, opts: ExportTargetOptions): Ex
     }
     return { path: target, replacing: false };
   }
-  if (statSync(target).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.', { path: target });
+  refuseDirectoryTarget(target);
   // MC20-R-3 : la confirmation de la fenêtre portait sur le nom choisi, pas sur le nom complété : jamais remplacé.
   if (completed) {
     throw new PosError('CONFLICT', `Le fichier « ${basename(target)} » existe déjà : rien n’a été remplacé. Choisissez un autre nom.`, { path: target });

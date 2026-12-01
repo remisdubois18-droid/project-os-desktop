@@ -201,7 +201,8 @@ describe('CAL-c : rythme daté, retrait gardé (D-64), Journal sans dates', () =
     expect(rows[1]).toMatchObject({ actor_name: 'Marc', project_id: null, entity_kind: 'workcal_person' });
     expect(JSON.parse(rows[0]!.data).summary).toContain('Paul');
     expect(JSON.parse(rows[1]!.data).summary).toContain('Prestataire Durand');
-    for (const r of rows) expect(JSON.stringify(r), 'aucune date dans l’événement').not.toMatch(/20[3-9]\d-\d\d|\d{2}\/\d{2}\/20/);
+    // C-5-7 (D-274, intégration) : les identifiants tirés au hasard sont retirés avant la recherche d'une date (« …-2055-… » la trompait).
+    for (const r of rows) expect(JSON.stringify(r).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, ''), 'aucune date dans l’événement').not.toMatch(/20[3-9]\d-\d\d|\d{2}\/\d{2}\/20/);
     for (const r of rows) expect(r.changes).toBe('[]');
   }, 60_000);
 });

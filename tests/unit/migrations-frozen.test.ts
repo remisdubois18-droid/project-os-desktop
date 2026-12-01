@@ -264,6 +264,7 @@ const INTEGRATED: Record<string, string> = {
   'providers.0007_formula_runs': 'b47c0bd1b61c4e518db496888404dc43431672f5c70cd485d58553156927008d',
   // RES-PERS2 (2026-11-18, D-256) : refus de fusion mémorisés (« deux personnes différentes »), propres au poste (demande 1).
   'people.0002_distinct': 'e1bdc132aca83083603ec4fe4a921d3d4547230833d9a188c00b0dfd05cd91c2',
+  'people.0003_account_links': 'f960e37255a70024c64ec6683a5a36eae32c71134741a33bfa781f2dd475376f', // EQUIPE-DROITS 5 (2026-12-01, D-274) : historique du lien personne-compte, propre au poste.
   // BAO-5 (2026-11-19, D-259) : taux des personnes et affectations des éléments à plusieurs personnes, propres au poste.
   'resources.0001_init': 'fe47c645d95a938851373907b5df37c6dfc73e7d1b627644ec2bc36990b7c595',
   // BAO-21 (2026-11-19, D-259) : marque « vu » de « Pour vous », propre au poste et au compte (ajout seul).

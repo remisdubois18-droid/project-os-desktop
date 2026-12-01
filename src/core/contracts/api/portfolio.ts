@@ -95,10 +95,16 @@ export interface PortfolioBudget {
    * BAO-8 (CH-172 ; D-271, réponse 21) : sorte de l'alerte du dépassement du payé au-delà du commandé, la plus forte parmi les
    * lignes comptées du projet — `paid_overrun` (cause obligatoire, « Dépassement à expliquer ») l'emporte sur
    * `paid_overrun_optional` (facultative, « Dépassement du commandé ») ; `null` sans alerte (aucun dépassement, ou tous vus
-   * ou expliqués). Jamais tirée du texte d'une alerte ; `overrun` n'en dépend pas. Remise à `null`, avec `alerts` vidées, pour
-   * un compte qui ne lit pas tous les éléments du projet (CH-171). Absente d'une réponse d'avant ce champ : aucune marque.
+   * ou expliqués). Jamais tirée du texte d'une alerte ; `overrun` n'en dépend pas. Pour un compte qui ne lit pas tous les éléments
+   * du projet : calculée sur les seules lignes qu'il lit, avec `alerts` vidées et `partialRead` (EQUIPE-DROITS étape 2, CH-294 ;
+   * avant : remise à `null`, CH-171). Absente d'une réponse d'avant ce champ : aucune marque.
    */
   paidOverrunKind?: 'paid_overrun' | 'paid_overrun_optional' | null;
+  /**
+   * EQUIPE-DROITS étape 2 (CH-294) : montants, « Dépassement » et marque calculés sur les seules lignes que le compte lit
+   * (« Lignes que vous lisez ») — au moins un élément vivant du projet ne lui est pas lu. Absent pour un lecteur de tout le projet.
+   */
+  partialRead?: true;
 }
 
 export interface PortfolioActivity {

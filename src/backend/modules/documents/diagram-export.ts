@@ -18,7 +18,6 @@
  * base64. Le service relit quand même le schéma (droit de lire le document, version valide), contrôle que les octets sont un PNG et
  * rien d'autre (`checkPngBytes`) et que ses dimensions sont celles du dessin du noyau pour cette version, à un facteur entier près.
  */
-import { existsSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
@@ -59,9 +58,7 @@ export function exportTargetOf(ctx: ModuleContext, format: DiagramExportFormat |
   const session = ctx.requireSession();
   const { extension, subject, example } = WHAT[format];
   checkExportName(targetPath, extension);
-  // Un dossier n'est jamais complété en « dossier.svg » à côté de lui.
-  if (existsSync(targetPath) && statSync(targetPath).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.', { path: targetPath });
-  const target = prepareExportTarget(targetPath, { workspaceDir: session.info.directory, overwrite, what: subject, example, extension });
+  const target = prepareExportTarget(targetPath, { workspaceDir: session.info.directory, overwrite, what: subject, example, extension, refuseTypedDirectory: true });
   checkExportName(target.path, extension);
   return target;
 }

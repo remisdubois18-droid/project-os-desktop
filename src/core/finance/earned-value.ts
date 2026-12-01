@@ -563,13 +563,26 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
 /**
  * Le compte lit-il **tout** le projet ? Lu dans l'aperçu de ses permissions (`access.myPermissions` demandé avec le projet, qui
  * n'inscrit aucun refus), **avant** toute autre lecture de `finance.earnedValue`. Espace individuel (aucun compte) : oui. En équipe :
- * seulement une décision entière sur `items.list` (`always`, `granted`) ; une décision partielle (compte limité à un type, à un objet,
- * sous règle) ou absente vaut non — la valeur acquise d'une partie d'un projet n'est pas calculée (choix prudent, D-267).
+ * seulement une décision entière (`always`, `granted`) sur `items.list` **et** sur `items.get` ; une décision partielle (compte limité
+ * à un type, à un objet, sous règle) ou absente vaut non — la valeur acquise d'une partie d'un projet n'est pas calculée (choix
+ * prudent, D-267).
+ * `items.get` (EQUIPE-DROITS, relance 1 de l'étape 1b, demande 1b-D1 ; décision 2 de la coordination, D-274) : depuis 1b, `items.list`
+ * ne rend que les éléments lus ; un compte qui liste tout sans tout lire (« Lister les objets » plus large que « Lire un objet »)
+ * recevait un total fait des seuls éléments lus, présenté comme celui du projet. C'est le prédicat commun « lit chaque élément du
+ * projet » de l'aperçu des droits : les écrans le réemploient (décision (f), CH-12 : aucune autre aide).
  */
+const WHOLE_PROJECT_READS = ['items.list', 'items.get'] as const;
+/**
+ * Mention du tableau de bord d'un compte qui ne lit pas chaque élément (décision (f) de la relance 1 de 1b, demande 1b-D5) : sous le
+ * titre, à l'écran comme dans le fichier exporté (`documents.exportDashboard`). Une seule phrase pour les deux.
+ */
+export const PARTIAL_READ_DASHBOARD_NOTE = 'Tableau de bord établi sur les éléments que votre compte lit (lecture partielle du projet).';
 export function wholeProjectReadable(mine: { account: unknown; capabilities: readonly { method: string; decision: string }[] }): boolean {
   if (!mine.account) return true;
-  const decision = mine.capabilities.find((c) => c.method === 'items.list')?.decision;
-  return decision === 'always' || decision === 'granted';
+  return WHOLE_PROJECT_READS.every((method) => {
+    const decision = mine.capabilities.find((c) => c.method === method)?.decision;
+    return decision === 'always' || decision === 'granted';
+  });
 }
 
 /** Lectures que `finance.earnedValue` fait sous les droits du compte, en plus d'`items.list` et de `resources.project`. */

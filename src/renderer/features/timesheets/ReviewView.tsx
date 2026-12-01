@@ -4,12 +4,13 @@
  * Relance 8 (m4) : chaque geste — changer le réglage, viser, refuser avec un motif, retirer — n'est offert que si le serveur le dit permis
  * (`gestures`) ; l'écran n'inscrit donc aucun refus au Journal. Relance 8 (m3) : en équipe, aucun geste sur ses propres temps (`own`).
  * Relance 9 (C1) : un visa posé par le compte de la personne sur ses propres temps ne compte pas (`voided`) : l'écran le dit.
+ * EQUIPE-DROITS 5 : viseur lié à aucune personne (`ownPersonMissing`, `namedLikeCaller`) — deux phrases du serveur, aucun geste retiré.
  * Aucun classement, aucune alerte sur une personne : une période « à viser » est un travail du viseur.
  */
 import { useState, type FormEvent } from 'react';
 import type { TimesheetReviewPeriodRow, TimesheetReviewSettings } from '../../../core/contracts/api/timesheets';
 import { formatAmount } from '../../../core/finance/format';
-import { decisionText, OWN_DECISION_VOID, OWN_TIMES_REVIEW, REVIEW_PERIOD_LABELS, REVIEW_PERIODS, reviewSettingText, TIME_NOTE_MAX, type ReviewMode, type ReviewPeriod } from '../../../core/timesheets';
+import { decisionText, NAMED_LIKE_CALLER, OWN_DECISION_VOID, OWN_PERSON_MISSING, OWN_TIMES_REVIEW, REVIEW_PERIOD_LABELS, REVIEW_PERIODS, reviewSettingText, TIME_NOTE_MAX, type ReviewMode, type ReviewPeriod } from '../../../core/timesheets';
 import { Button } from '../../components/ui';
 import { periodText, reviewStateLabel } from './review';
 
@@ -102,6 +103,11 @@ export function ReviewView(props: ReviewViewProps) {
           : 'Les temps saisis comptent tels quels, sans visa.'}
       </p>
       {g.settings && writable && <Settings key={`${settings.mode}|${settings.period}`} ids={ids} settings={settings} busy={busy} onSettings={onSettings} />}
+      {settings.ownPersonMissing && (
+        <p className="timesheets-note" role="note" data-timesheets="validation-sans-personne">
+          {OWN_PERSON_MISSING}
+        </p>
+      )}
       {settings.mode === 'visa' && settings.periods && (
         <div className="table-wrap">
           <table className="table timesheets-review" data-timesheets="validation-etats">
@@ -135,6 +141,12 @@ export function ReviewView(props: ReviewViewProps) {
                         <span className="small" data-timesheets="validation-visa-sans-effet">
                           {' '}
                           — {OWN_DECISION_VOID}
+                        </span>
+                      )}
+                      {r.namedLikeCaller && (
+                        <span className="small" data-timesheets="validation-nom-du-compte">
+                          {' '}
+                          — {NAMED_LIKE_CALLER}
                         </span>
                       )}
                     </td>

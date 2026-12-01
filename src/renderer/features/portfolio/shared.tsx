@@ -51,8 +51,9 @@ function EndCell({ end, currentProjectId, onItem }: { end: DependencyEnd; curren
     );
   }
   // Extrémité de remplacement (lot L5-4, arbitrage REP-20261009-1030 §3) : la charge servie par le lien — référence,
-  // titre, état, « supprimé » — affichée mais **non ouvrable** (l'objet est hors de la copie détenue) ; jamais de nom
-  // ni de statut de projet cible, de type ni de dates. Visuellement distincte de l'extrémité masquée.
+  // titre, état, « supprimé » — affichée mais **non ouvrable** (l'objet n'est pas consultable ici : absent de la copie
+  // détenue, ou, depuis l'étape 1b d'EQUIPE-DROITS, objet d'un autre projet que le compte ne lit pas — extrémité réduite,
+  // même forme) ; jamais de nom ni de statut de projet cible, de type ni de dates. Visuellement distincte de l'extrémité masquée.
   if (end.nature === 'replacement') {
     return (
       <div className="portfolio-end" data-replacement-end="">

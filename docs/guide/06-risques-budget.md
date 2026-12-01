@@ -231,8 +231,9 @@ des lignes du budget **que votre compte lit**, par référence de ligne puis par
 - il lit l’historique du projet : les dépassements passés de toutes les lignes qu’il lit ;
 - il lit l’historique de certaines lignes seulement (par type d’élément, ou élément par élément) : les dépassements
   passés **de ces lignes-là** ; une ligne qu’il lit sans lire son historique reste à l’état présent, avec la phrase
-  « Historique de cette ligne non lu par votre compte. ». Pour une telle ligne, la demande est refusée par l’outil et ce
-  refus est inscrit au Journal (au plus une fois par ligne et par minute) : c’est attendu ;
+  « Historique de cette ligne non lu par votre compte. ». À l’écran, pour une telle ligne, la demande est refusée par l’outil et ce
+  refus est inscrit au Journal (au plus une fois par ligne et par minute) : c’est attendu ; l’export du budget, lui, ne demande rien
+  pour cette ligne et n’inscrit aucun refus (livré sur la branche `claude/equipe-droits-2`, pas encore intégré) ;
 - il ne lit aucun historique : l’état présent seulement — le dépassement d’aujourd’hui, sa cause et son « vu », qui sont
   des données de la ligne — sans dates ni gestes passés, avec la phrase « L’historique des dépassements n’est pas montré :
   votre compte ne lit pas l’historique de ce projet. » ; rien n’est demandé, donc rien n’est inscrit au Journal.
@@ -452,8 +453,8 @@ Un compte qui a ce droit lit, selon le cas, une phrase **sans aucun chiffre** :
 Quand aucun taux n’est appliqué, ou qu’il n’y a ni charge ni temps passé, la section montre les chiffres des seules
 lignes du budget et le dit (« Coût des personnes non compté… »).
 
-Livré sur la branche du chantier (BAO-24, étape 2b) ; à intégrer et à vérifier sur le produit assemblé ; Windows non
-vérifié.
+Chantier BAO-24 (étapes 2a et 2b). Intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-12-01) ;
+Windows non vérifié.
 
 ## Charge et capacité
 
@@ -627,6 +628,7 @@ fusion, et la section « Personnes distinctes » avec les deux noms de chaque pa
 compte ne lit pas. L’**Administrateur** et les **responsables de projet** l’écrivent : inscrire une personne, la renommer, la lier à un compte ou la
 délier, la **retirer**, confirmer une fusion, la défaire, noter « deux personnes différentes » et lever ce choix. Le Contributeur, le Valideur et
 l’Observateur la consultent. Avoir le droit ne dispense jamais de confirmer une fusion, et retirer une personne passe toujours par une fenêtre de confirmation.
+L’**historique des liens** (qui a relié ou délié une personne et un compte, et quand) n’est lu que par l’Administrateur et les responsables de projet.
 
 La liste est **commune à l’espace**, pas à un projet. Sachez donc ce que cela permet :
 
@@ -682,9 +684,15 @@ vous délier de votre personne reste permis. *(EQUIPE-DROITS, étape 5a : intég
 nom de votre compte), « Fusionner » est désactivé et la fenêtre le dit ; un autre chef de projet ou l’administrateur fait la fusion, et les temps de la
 personne absorbée suivent alors votre personne. Un administrateur seul donne d’abord le droit de tenir la liste à un autre compte. « Ce sont deux
 personnes différentes » reste permis. *(EQUIPE-DROITS, étape 5b : intégrée et vérifiée sur le produit assemblé (Linux, vérification complète du 2026-11-30) ; Windows non vérifié.)*
+Chaque lien posé ou retiré entre une personne et un compte garde **qui** l’a fait et **quand** : sous « compte de l’équipe », la liste dit « liée par
+Paul, le … », et « Historique du lien » déroule les changements (« reliée au compte de Tom par Paul, le … », « déliée du compte de Tom par Paul, le … »).
+L’outil garde 20 lignes par personne (les plus anciennes partent) ; l’historique est effacé avec la personne retirée et suit la personne gardée lors
+d’une fusion ; un lien posé avant cette version n’a pas de trace (« lien posé avant cette version »). Comme la liste, il reste sur ce poste ; un poste
+dont le logiciel est plus ancien refuse l’espace ainsi mis à jour (`WORKSPACE_TOO_NEW`) : mettez ce poste à jour. *(EQUIPE-DROITS, étape 5 : livrée sur branche, vérifiée sur Linux ; non intégrée.)*
 
 L’export des données « sans les noms des autres » remplace aussi les noms de la liste, leurs autres écritures, le nom de qui a confirmé une fusion, et,
-pour les « personnes distinctes », les deux noms et le nom de qui l’a noté.
+pour les « personnes distinctes », les deux noms et le nom de qui l’a noté. Dans l’historique des liens, il remplace aussi le compte relié et le compte
+qui a relié ou délié la personne ; la date du lien reste, et l’identifiant du compte qui exporte aussi.
 
 Un compte qui ne lit qu’**une partie des éléments** d’un projet voit lui aussi la charge **regroupée par personne** (charge du projet et charge partagée),
 calculée sur les seuls éléments qu’il lit.
@@ -772,7 +780,10 @@ tous ses éléments (le Responsable de projet et l’Administrateur) — lit un 
   pas** en équipe : la période reste « à viser », sans verrou, la ligne le dit, et un autre viseur la vise. De même, quand un espace
   individuel passe en équipe et que votre compte est relié à votre personne, les visas que vous vous étiez posés seul **cessent de verrouiller**
   (rien n'est retiré) ; avec un seul compte, personne ne peut les reposer. Un poste dont le logiciel est plus ancien refuse la base ainsi
-  migrée (« Cet espace a été créé ou modifié par une version plus récente du logiciel », `WORKSPACE_TOO_NEW`) : mettez ce poste à jour ;
+  migrée (« Cet espace a été créé ou modifié par une version plus récente du logiciel », `WORKSPACE_TOO_NEW`) : mettez ce poste à jour.
+  En équipe, un viseur dont le compte n’est lié à **aucune personne** de la liste en est averti au-dessus du tableau (l’outil ne reconnaît pas ses
+  propres temps), et la ligne d’une personne sans compte qui porte le nom de son compte le dit aussi ; rien n’est refusé, mais un visa qu’il aurait
+  posé sur ses propres temps cesse de compter dès que son compte est relié à sa personne ;
 - **Retirer le visa** : la période redevient « à viser » et se corrige ;
 - **Refuser**, avec un **motif obligatoire** d’une ligne (500 caractères au plus) : la personne lit le motif dans sa feuille de temps ; la période
   n’est pas verrouillée ; dès qu’un temps de cette période est saisi, corrigé ou retiré, le refus est levé et la période repasse « à viser ».
