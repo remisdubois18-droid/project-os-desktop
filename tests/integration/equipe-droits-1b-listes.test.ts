@@ -405,7 +405,7 @@ describe('étape 1b : vue des dépendances — extrémité d’un autre projet r
     expect(travaux.conflictCount).toBe(travaux.edges.filter((e) => e.conflicts.length > 0).length);
   });
 
-  it('clause « projet lu » : un compte qui lit chaque élément vivant de « Travaux » par ses types le voit en clair (pas seulement le lecteur sans condition)', async () => {
+  it('un compte qui lit chaque élément de « Travaux » par ses types (sans lecture sans condition du projet) le voit en clair ; « Secret » reste réduit', async () => {
     const w = await world();
     await w.member('Yan', [
       { grant: group('projects', 'read'), scope: inProject(w.travaux.id) },
