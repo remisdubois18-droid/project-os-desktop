@@ -190,8 +190,9 @@ describe('le serveur ne croit pas l’écran', () => {
     expect(sent[0]).toContain('Blocages (0)');
     expect(sent[0]).toContain('Décisions attendues (0)');
     expect(sent[0]).toContain('<td>Actions</td><td>0</td><td>1</td><td>0</td><td>1</td>');
-    // Sans section demandée, seules les lectures de base partent (aucune lecture « pour voir ») : projet, disposition, éléments.
-    expect([...new Set(calls)]).toEqual(['projects.get', 'ui.getPreferences', 'items.list']);
+    // Sans section demandée, seules les lectures de base partent (aucune lecture « pour voir ») : projet, disposition, éléments, et
+    // l'aperçu des droits (toujours permis, sans trace) qui décide la mention « lecture partielle » (1b-R1-D4, D-274, intégration).
+    expect([...new Set(calls)]).toEqual(['projects.get', 'ui.getPreferences', 'items.list', 'access.myPermissions']);
   });
 
   it('projet hors des droits du compte : refusé, rien d’écrit, port non appelé', async () => {

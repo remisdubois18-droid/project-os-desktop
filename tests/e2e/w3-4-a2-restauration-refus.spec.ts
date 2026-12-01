@@ -57,7 +57,11 @@ test('restauration : sauvegarde tronquée et dossier non vide refusés avec un m
 
     // Sauvegarde tronquée : refus expliqué en français, aucun dossier créé.
     await stub(app, { open: tronquee });
+    // E2E-INSTABLES (D-274, intégration) : attendre que le champ porte le chemin choisi avant le mot de passe ; le choix du fichier vide
+    // le mot de passe à sa réponse, et un mot de passe saisi avant serait effacé (bouton « Vérifier » resté désactivé, g79).
+    const fichier = restore.getByLabel('Fichier de sauvegarde');
     await restore.getByRole('button', { name: 'Parcourir…' }).first().click();
+    await expect(fichier).toHaveValue(tronquee);
     await restore.getByLabel('Mot de passe de la sauvegarde').fill(PW);
     await restore.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
     const refus = restore.getByRole('alert');
@@ -70,13 +74,18 @@ test('restauration : sauvegarde tronquée et dossier non vide refusés avec un m
     // Bonne sauvegarde, dossier de destination non vide : refus, le fichier déjà présent est intact.
     await stub(app, { open: join(sorties, 'Copie.posbackup') });
     await restore.getByRole('button', { name: 'Parcourir…' }).first().click();
+    await expect(fichier).toHaveValue(join(sorties, 'Copie.posbackup'));
     await restore.getByLabel('Mot de passe de la sauvegarde').fill(PW);
     await restore.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
     await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
     const occupe = join(s.root, 'dossier-occupe');
     mkdirSync(occupe, { recursive: true });
     writeFileSync(join(occupe, 'important.txt'), 'à garder');
-    await restore.getByLabel('Dossier du nouvel espace').fill(occupe);
+    // Le dossier suggéré arrive après l'inspection : l'attendre, sinon il écraserait le dossier saisi.
+    const dossier = restore.getByLabel('Dossier du nouvel espace');
+    await expect(dossier).not.toHaveValue('');
+    await dossier.fill(occupe);
+    await expect(dossier).toHaveValue(occupe);
     await restore.getByRole('button', { name: 'Restaurer', exact: true }).click();
     await expect(restore.getByRole('alert')).toBeVisible();
     await expect(restore.getByRole('alert')).not.toContainText(/ENOENT|EPERM|Error|undefined|ERR_/);
