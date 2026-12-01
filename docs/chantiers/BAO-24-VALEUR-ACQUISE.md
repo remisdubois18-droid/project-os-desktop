@@ -585,6 +585,23 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
 `tests/unit-web/bao24-valeur-acquise-ecran.test.ts` (attentes seulement), `tests/e2e/bao24-valeur-acquise.spec.ts`,
 `tests/fixtures/bao24/**`, guide 06 (sous-section « Valeur acquise »), cette fiche. *(Orchestrateur, moment A, D-274.)*
 
+**Corrections de la relecture du moment A (niveau 2, « prête avec corrections ») — elles priment sur le texte ci-dessus** *(Orchestrateur, moment A, D-274.)*
+1. Condition : `spent >= planned` (la condition ne lit pas `remaining`, qui vaut 0 avec une source calculée) → `Math.min(planned ÷ spent,
+   UNFINISHED_PROGRESS_CAP)`, constante exportée `UNFINISHED_PROGRESS_CAP = 0.9`. Le cas `remainingSource: 'computed'` à reste non nul avec
+   `spent >= planned` (entrée que `timesheets.summary` ne produit pas) plafonne aussi.
+2. Essais existants qui changent : unité l. 513-517 (titre réécrit ; l. 514 → 1 800 ; l. 516, 4 passés, reste 1, `computed` → 1 800) et un
+   cas ajouté `remainingSource: 'reestimated'`, spent 4, remaining 1 → 1 600 (réestimé intact) ; l'essai des cas sans plafond (unité
+   l. 520-525 : `planned` absent ou ≤ 0, `remainingSource` absent ou `none`) est conservé tel quel ; e2e : commentaires l. 6-8 et 85, l. 90
+   (1 800 €), l. 93-94 (CPI et SPI « 0,90 »), l. 97 (projection 2 222,22 €, format lu à l'exécution). Intégration et unit-web : seulement les
+   ajouts ci-dessous.
+3. Intégration : « Recette » 4 j saisis sur 4 prévus, non terminée → VA 1 800, SPI 0,90, CPI 0,90 ; `timesheets.setRemaining` à 0 → 100 % ;
+   terminée → 100 %. L'essai de `note.progress` (l. 201) et les phrases (unité l. 537, intégration l. 337) restent verts.
+4. Guide 06 (l. 413-419) : « l’avancement est plafonné à prévu ÷ passé. » devient « l’avancement est plafonné à prévu ÷ passé, et jamais
+   plus de 90 %. » ; ajouter après « soit 1 600 € de valeur acquise. » : « Si elle a passé exactement 4 jours sur 4, elle compte 90 %, soit
+   1 800 €. » ; ajouter « 90 % » aux attendus de `tests/unit-web/bao24-valeur-acquise-ecran.test.ts` l. 337-345.
+5. Commentaires du noyau : en-tête l. 18-23 (« le dépasse » → « l'atteint ou le dépasse », et la borne de 90 %) ; champ `planned` (l. 65).
+6. Journal de la relance : « 2a-R1-D3 et le point en attente (l. 617, 698) levés le 2026-11-30 par D-274 réponse 19 ».
+
 ## Étape 2b, lancement (moment A, ORCH)
 
 - **Niveau 3, Fable 5.2**. Après l'intégration de 4c-2 **et** de 2a ; **jamais en même temps que 4c-3**. *(Orchestrateur, moment A, D-274.)*
