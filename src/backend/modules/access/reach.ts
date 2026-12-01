@@ -15,13 +15,20 @@
  * - `none` : sinon — le poste ne reçoit rien du projet. Un compte en écriture seule, sans aucune lecture, reçoit
  *   `none` (cohérent avec « aucun projet dans la liste »).
  *
+ * Accès personnalisé (grille fine, G1b-1 ; conception `grille-droits-2026-11-27.md` § 3.6 ; décisions (d) et Q1 de D-274) :
+ * la fiche du projet est toujours lue par un accès personnalisé ; la règle `entire` ci-dessus remettrait donc tout le projet,
+ * sujets sur Aucun compris. Les permissions venues d'une grille (`gridGrants`) ne comptent **pas** pour `entire` ni pour la
+ * règle `partial` ci-dessus. Pour ce compte et ce projet, une grille comprise et compilée donne `entire` seulement si les
+ * **seize** sujets sont au moins sur Voir ; sinon `partial` (copies en lecture seule). Une grille incomprise, ou qui ne
+ * compile rien (méthode du projet illisible), ne donne rien. Les autres attributions du compte gardent la règle ci-dessus.
+ *
  * Calcul pur et déterministe, sans accès aux données : l'appelant fournit l'état d'accès, le catalogue et les
  * recherches. Partagé tel quel entre le poste et le point (ADR-K11 v4 §A.1 : une seule décision des deux côtés).
  * Le module `access` ne lit jamais les tables `meeting_*` : l'invitation passe par le port, réunion par réunion
  * (les réunions d'un projet sont ses objets des types à trait « réunion » — énumérées par le service).
  */
-import type { AccessAccount, CapabilitySelector, ProjectReach } from '../../../core/contracts/api/access';
-import { heldPermissions, selectorCovers, type AccessState, type CallTarget, type CapabilityRule, type EffectiveScope } from '../../../core/access';
+import { ACCESS_GRID_LINES, accessGridLevel, accessLevelAtLeast, type AccessAccount, type CapabilitySelector, type ProjectReach } from '../../../core/contracts/api/access';
+import { gridOfAssignment, heldPermissions, selectorCovers, type AccessState, type CallTarget, type CapabilityRule, type EffectiveScope } from '../../../core/access';
 
 /** Entrées du calcul de réception : données pures et recherches fournies par l'appelant (session du poste ou point). */
 export interface ProjectReachInput {
@@ -54,7 +61,15 @@ function coversProject(scope: EffectiveScope, projectId: string): boolean {
 export function projectReach(input: ProjectReachInput): ProjectReach {
   const { state, account, projectId, rules, itemProject, meetingIds = [], guestsOf } = input;
   if (!account || !account.active) return 'none';
-  const held = heldPermissions(state, account.id);
+  // Les permissions d'une grille sont mises à part : elles ne valent ni pour (a), ni pour (b).
+  const held = heldPermissions({ ...state, gridGrants: undefined }, account.id);
+  // Grilles de ce compte sur ce projet : comprises (`gridOfAssignment`) et compilées (une entrée `gridGrants`).
+  const compiled = new Set((state.gridGrants ?? []).filter((g) => g.accountId === account.id && g.projectId === projectId).map((g) => g.assignmentId));
+  const grids = state.assignments
+    .filter((a) => a.accountId === account.id && compiled.has(a.id))
+    .map((a) => gridOfAssignment(a))
+    .filter((g) => g !== null && g.projectId === projectId)
+    .map((g) => g!.grid);
   const reads = [...rules.values()].filter((r) => r.status !== 'always' && r.nature === 'read');
   const grantsRead = (grant: CapabilitySelector) => reads.some((r) => selectorCovers(grant, r));
 
@@ -63,6 +78,8 @@ export function projectReach(input: ProjectReachInput): ProjectReach {
   if (projectsGet && held.some((h) => h.rule === null && coversProject(h.scope, projectId) && selectorCovers(h.grant, projectsGet))) {
     return 'entire';
   }
+  // (a bis) accès personnalisé : projet entier seulement si les seize sujets sont au moins sur Voir (§ 3.6, à la lettre).
+  if (grids.some((grid) => ACCESS_GRID_LINES.every((line) => accessLevelAtLeast(accessGridLevel(grid, line.key), 'view')))) return 'entire';
 
   // (b) partie lisible : permission de lecture de portée « type » ou « objet » dans le projet (ruled ou non — même
   // examen que `readsWithin`), ou permission de lecture à règle couvrant le projet. À la lettre de l'arbitrage : une
@@ -80,7 +97,8 @@ export function projectReach(input: ProjectReachInput): ProjectReach {
         return (h.scope.projectId ?? itemProject(h.scope.objectId)) === projectId;
     }
   });
-  if (partial) return 'partial';
+  // (b bis) accès personnalisé dont un sujet au moins est sur Aucun : la partie lisible, en lecture seule.
+  if (partial || grids.length > 0) return 'partial';
 
   // (c) invité : le port `guestsOf` (lot L4) nomme le compte pour au moins une réunion du projet.
   if (guestsOf) {
