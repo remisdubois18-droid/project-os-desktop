@@ -8,7 +8,7 @@ import type { AnalysisRecord } from '../../../core/contracts/api/analyses';
 import type { Project } from '../../../core/contracts/entities';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
-import { readsEachItem } from '../projects/views/use-sort-state';
+import { readsEachItem } from '../projects/reads-each-item';
 
 export interface AnalysesView {
   /** `null` : le compte ne lit pas les analyses de ce projet (aucun appel fait). */
