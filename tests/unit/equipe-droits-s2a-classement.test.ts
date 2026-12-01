@@ -177,9 +177,9 @@ describe('S2a, point 1 : classement de chaque capacité du catalogue', () => {
 
   it('méthode inconnue du catalogue ou sous la règle par défaut : hors rubriques, jamais accordée', () => {
     expect(profilePlaceOf('inconnue.methode', undefined)).toEqual({ kind: 'outside', reason: 'a-confirmer' });
-    expect(profilePlaceOf('inconnue.methode', { label: 'x', nature: 'write', group: 'default', target: { kind: 'workspace' } })).toEqual({ kind: 'outside', reason: 'a-confirmer' });
+    expect(profilePlaceOf('inconnue.methode', { nature: 'write', group: 'default', target: { kind: 'workspace' } })).toEqual({ kind: 'outside', reason: 'a-confirmer' });
     // Écriture nouvelle à cible projet, sans place dans G1a : « non classée », l'essai d'exhaustivité la nomme.
-    expect(profilePlaceOf('inconnue.methode', { label: 'x', nature: 'write', group: 'items', target: { kind: 'project', param: 'projectId' } })).toEqual({ kind: 'unclassified' });
+    expect(profilePlaceOf('inconnue.methode', { nature: 'write', group: 'items', target: { kind: 'project', param: 'projectId' } })).toEqual({ kind: 'unclassified' });
   });
 
   it('totaux à la tête (écrits, non figés)', () => {
