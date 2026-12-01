@@ -369,7 +369,7 @@ describe('SEC-2c — le Journal de l’espace suit ce que le compte lit (REV-IA-
     const refused = await app.call('items.get', { id: ids.action }).then(() => 'accordé', (e: { code: string; message: string }) => `${e.code}: ${e.message}`);
     // COORD-FUITES-D268, fuite 4 : la réponse rendue à Bob est neutre (il ne lit pas cet élément) ; le motif gardé dans la trace,
     // lui, nomme le projet que Bob lit (vérifié plus bas par l'administrateur).
-    expect(refused).toBe('FORBIDDEN: Opération refusée : « Lire un objet » (items.get) — élément introuvable, ou que le compte « Bob » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.');
+    expect(refused).toBe('FORBIDDEN: Opération refusée : « Lire un objet » — élément introuvable, ou que le compte « Bob » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.');
 
     await as(app, lea.id);
     expect(await app.call('projects.get', { id: ids.cache }).then(() => 'accordé', (e: { code: string }) => e.code)).toBe('FORBIDDEN');
