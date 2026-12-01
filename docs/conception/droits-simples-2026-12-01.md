@@ -4,6 +4,10 @@ Conception de l'étape S0 du chantier EQUIPE-DROITS (D-275 du 2026-12-01). **Auc
 UC : UC-36 (comptes, rôles et droits), UC-08 (visibilité). Tête lue : `eb198fa54` de `claude/orch-sauvegarde`.
 Branche : `claude/equipe-droits-s0`. Passage : CH-295.
 
+**Relance 1 (D-276, 2026-12-01)** : réponses du propriétaire aux trois questions appliquées ; corrections de la relecture du
+moment C (cinq bloquants, dix mineurs, un point ouvert). Tête fusionnée pour la relance : `70d50a687` de `claude/orch-sauvegarde`
+(aucun fichier de `src/` n'y diffère de `eb198fa54`). Les numéros de ligne cités restent ceux de cette tête.
+
 Marques : **[D]** décision du propriétaire ; **[V]** vérifié dans le code à la tête (fichier et ligne) ou par une commande ;
 **[P]** proposition de cette conception ; **[H]** hypothèse à vérifier dans la tranche ; **[O]** point ouvert.
 
@@ -38,6 +42,12 @@ rubriques :
 > Il le donne à Paul sur le projet Alpha. Paul lit tout Alpha. Il change les tâches et les risques. Il ne touche pas au budget et il
 > ne supprime rien. Si demain Marc ajoute « Documents » au profil, Paul et tous ceux qui ont ce profil y gagnent ce droit.
 
+**Profils livrés avec l'outil** (réponse 1 de D-276 : « Oui, quelques exemples »). En plus des trois profils de base (Lecture,
+Modification, Suppression), l'outil livre deux profils d'exemple : « Contributeur » (Modification sur Tâches et Risques) et
+« Contrôleur de budget » (Modification sur Budget). Aucun des deux ne supprime. L'administrateur les change ou les supprime comme
+n'importe quel profil. Un exemple supprimé ne revient jamais tout seul. Dans l'exemple ci-dessus, « Contributeur » est donc déjà
+là : Marc n'a plus qu'à le donner (détail au § 2.4).
+
 **Ce qui ne passe pas par les rubriques.**
 
 - Chacun saisit **ses propres heures** dès qu'il a une Modification quelque part sur le projet. Jamais avec la Lecture seule.
@@ -48,14 +58,22 @@ rubriques :
 **Ce qui change pour les comptes d'aujourd'hui.**
 
 - Tom est en « Lecture » : rien ne change, sauf qu'il ne voit plus l'historique des demandes faites à l'assistant.
-- Paul est en « Modification » : il garde tout sauf les gestes sur le projet entier (le supprimer, l'archiver, le clôturer).
-  Garde-t-il le droit de supprimer une tâche ? C'est la question 2.
+- Paul est en « Modification » : il reste en « Modification » et **perd la suppression** (réponse 2 de D-276 : « Il perd la
+  suppression (Recommandé) »). Il change tout, il ne supprime plus et il n'archive plus (réponse 3 de D-276 : archiver demande la
+  Suppression). Il perd aussi les gestes sur le projet entier (le supprimer, l'archiver, le clôturer). Marc, propriétaire d'Alpha,
+  peut lui donner « Suppression » d'un clic.
 - Marc est propriétaire : rien ne change. L'administrateur : rien ne change. Sophie (N+1) : rien ne change.
 - Les rôles « sur mesure » de l'écran « Membres et rôles » sont remplacés par des profils. Personne n'y gagne un droit. Ceux qui
   ne se transforment pas tout seuls sont montrés à l'administrateur dans une liste « à revoir ».
 
-**Trois questions pour vous** (détail au § 7) : (1) l'outil livre-t-il des profils d'exemple ? (2) les comptes en « Modification »
-gardent-ils le droit de supprimer ? (3) archiver une tâche, est-ce « modifier » ou « supprimer » ?
+**Vos trois réponses du 2026-12-01 (D-276)**, mot pour mot (détail au § 7.1) :
+
+1. L'outil livre-t-il des profils d'exemple ? « Oui, quelques exemples ».
+2. Que devient un compte en « Modification » aujourd'hui ? « Il perd la suppression (Recommandé) ».
+3. Archiver, c'est quel droit ? « Suppression (Recommandé) ».
+
+Plus aucune question n'attend. Les cas tranchés au plus prudent par cette conception (§ 7.2) restent des choix de la coordination,
+réversibles, à vous dire.
 
 ---
 
@@ -166,13 +184,13 @@ détail à l'intérieur** d'une chose reste une Modification.
 | Rubrique | Demande la Suppression | Reste une Modification (détail) |
 |---|---|---|
 | Toutes les rubriques d'éléments | `items.delete` ; `items.restore` (restaurer depuis la corbeille : même main que supprimer) ; `cardfile.remove` (un fichier joint disparaît) ; `links.delete` (§ 2.6 ii) | `checklist.remove`, `checklist.removeList`, `comment.remove` (son propre commentaire), `label.detach`, `automation.markUndone`, `assistantFill.undo` |
-| Toutes, **selon la question 3** (archiver) | `board.archiveCards`, `board.archiveColumnCards`, `board.restoreCards`, `board.archiveTemplate`, `board.restoreTemplate` | |
+| Toutes : **archiver** (réponse 3 de D-276 **[D]**) | `board.archiveCards`, `board.archiveColumnCards`, `board.restoreCards`, `board.archiveTemplate`, `board.restoreTemplate` | |
 | Projet et étapes | `report.remove`, `survey.remove`, `survey.removeResponse`, `board.removeColumn`, `label.remove` (retirée de toutes les cartes) | `board.updateColumn`, `rule.update`… |
-| Projet et étapes, selon la question 3 | `analysis.archive`, `analysis.restore`, `communications.archive`, `board.archiveColumn`, `board.restoreColumn`, `rule.archive`, `rule.restore`, `automation.archiveButton`, `automation.archiveRepeat`, `automation.restoreButton`, `automation.restoreRepeat` | |
+| Projet et étapes : archiver (réponse 3 de D-276 **[D]**) | `analysis.archive`, `analysis.restore`, `communications.archive`, `board.archiveColumn`, `board.restoreColumn`, `rule.archive`, `rule.restore`, `automation.archiveButton`, `automation.archiveRepeat`, `automation.restoreButton`, `automation.restoreRepeat` | |
 | Temps | `timesheets.erasePerson` | `timesheets.unapprove` (retirer un visa) |
 | Réunions | `meetings.removeAttachment` (un fichier disparaît) | `meetings.removeAgendaPoint`, `meetings.removeParticipant`, `meetings.restoreAttachmentFile`, `recordings.abortCapture`, `recordingShares.stop`, `recordingShares.purge` (chacun arrête **son** partage et retire ses copies : jamais bloqué, c'est une protection des personnes) |
-| Documents | `docReview.withdraw` (retirer un circuit de visa) ; selon la question 3 : `documents.setArchived` | importer une nouvelle version (`documents.importVersion`) : l'ancienne reste |
-| Imports (sans case) | `imports.revert` (annuler un import retire ce qu'il a créé) : Suppression sur toutes les rubriques d'éléments ; selon la question 3 : `connectors.archive` | `imports.mappings.delete` (un réglage) |
+| Documents | `docReview.withdraw` (retirer un circuit de visa) ; archiver (réponse 3 de D-276) : `documents.setArchived` | importer une nouvelle version (`documents.importVersion`) : l'ancienne reste |
+| Imports (sans case) | `imports.revert` (annuler un import retire ce qu'il a créé) : Suppression sur toutes les rubriques d'éléments ; archiver (réponse 3 de D-276) : `connectors.archive`, de même | `imports.mappings.delete` (un réglage) |
 
 **Le projet entier.** Aujourd'hui toute Modification supprime, archive, clôture, rouvre ou migre un projet **[V]**
 (`catalog.ts` l. 235-240). Proposition prudente : `projects.delete`, `projects.restore`, `projects.archive`, `projects.unarchive`,
@@ -185,13 +203,13 @@ y compris celles que le compte ne modifie pas.
 | Cas | Proposition | Raison |
 |---|---|---|
 | Restaurer depuis la corbeille | Suppression sur la rubrique | qui peut défaire une suppression est qui peut la faire ; un compte sans Suppression ne voit pas la corbeille comme un moyen de recréer |
-| Archiver | question 3 ; en attendant : Suppression | l'élément disparaît de l'écran courant |
+| Archiver, et faire revenir ce qui est archivé | **Suppression** (réponse 3 de D-276 **[D]** : « Suppression (Recommandé) ») ; faire revenir : même main, comme pour la corbeille **[P]** | « Pour Paul, la tâche disparaît : c'est comme supprimer. Il la marque « terminée » à la place, ou demande à Marc. » (option choisie) |
 | Annuler son dernier geste (bouton « Annuler ») | permis si le geste lui-même l'était | annuler une création n'est pas une suppression donnée à part : c'est défaire ce qu'on vient de faire **[H]** à vérifier sur le mécanisme d'annulation |
 | Remplacer un fichier (nouvelle version) | Modification | l'ancienne version est gardée |
 | Vider une valeur dans un champ | Modification | c'est changer |
 | Mettre ses propres heures à zéro | hors rubrique (§ 2.3) | ce sont les siennes |
 
-**Ce que voit un compte en Modification sans Suppression** : le bouton « Supprimer » (et « Archiver », selon la question 3) est
+**Ce que voit un compte en Modification sans Suppression** : le bouton « Supprimer », comme le bouton « Archiver » (réponse 3 de D-276), est
 **absent** là où l'écran lit déjà les droits (`capabilitiesFor`, étape 3a), sinon désactivé avec la phrase de refus. Par l'appel
 direct, le refus est celui de l'étape 3b : libellé du catalogue, jamais un nom de méthode, par exemple « le compte « Paul » ne
 peut pas : Supprimer un objet. Demandez ce droit à une personne qui gère les accès du projet. » **[P]** (mots à figer en S2).
@@ -251,12 +269,34 @@ Rien de plus qu'aujourd'hui dans aucun cas ; la preuve est l'essai « jamais plu
 - **Supprimer un profil** : refusé tant qu'un compte l'a (règle existante de `access.deleteRole`). On retire d'abord, ou on
   remplace par un autre profil. Jamais de compte laissé sans le savoir.
 - **Profil illisible** (écrit par une version plus récente) : il n'accorde **rien**, pas même la Lecture (même règle que G0).
-- **Profils livrés d'office** : point non tranché, question 1. Deux lectures :
-  - (a) seulement les trois profils de base ; chacun crée les siens ;
-  - (b) en plus, deux ou trois profils d'exemple, modifiables et supprimables, tirés des préréglages de `presets.ts`
-    (« Contributeur » : Modification sur Tâches, Risques, Décisions, Réunions, Documents ; aucun nom ni règle Montluçon).
-  Recommandation : **(a)**. Raisons : l'outil ne porte aucune règle d'organisation ; D-274 (13) allait dans ce sens ; créer
-  « Contributeur » prend une minute et se copie.
+- **Profils d'exemple livrés** **[D]** (réponse 1 de D-276 : « Oui, quelques exemples » ; option décrite : « L'outil livre aussi
+  « Contributeur » et « Contrôleur de budget », que vous pouvez changer ou supprimer. »). La recommandation de cette conception
+  était « non » : elle n'a pas été retenue.
+  - **Contenu** — *lecture de la coordination, réversible (D-276)* : « Contributeur » = Modification sur Tâches et Risques ;
+    « Contrôleur de budget » = Modification sur Budget ; aucun des deux n'a la Suppression ; aucun nom ni règle Montluçon. Ce
+    contenu n'est pas celui du préréglage « Contributeur » de `presets.ts` (l. 41-53), plus large.
+  - **Nature** — *lecture de la coordination, réversible (D-276)* : ce sont des profils **ordinaires**, ni rôles système ni
+    verrouillés. L'administrateur les change, les copie ou les supprime comme les autres ; supprimer reste refusé tant qu'un
+    compte l'a (règle de tous les profils).
+  - **Création** : à l'installation et à la conversion d'un espace existant, par la migration de la tranche S3 (§ 6), avec des
+    identifiants fixes, les mêmes sur tous les postes, comme `access.0003` (`INSERT OR IGNORE`, `migrations.ts` l. 98 **[V]**)
+    **[P]**. Les trois profils de base restent.
+  - **Jamais recréés** : un exemple supprimé ne revient pas seul. Une migration ne s'exécute qu'une fois par base : un
+    redémarrage ne le recrée pas **[H]** ; la réception d'un autre poste ne le recrée pas (rien d'autre que la migration ne le
+    crée) **[P]**. Essai en S3 : supprimé, il ne revient ni après redémarrage ni après réception d'un autre poste.
+  - **Poste mis à jour après la suppression d'un exemple ailleurs** : sa migration ne doit pas le faire revenir. Le risque est
+    réel : un poste ancien refuse au rejeu la suppression d'un rôle qu'il n'a pas, et cette opération n'est jamais rejouée
+    (§ 2.5) ; à sa mise à jour, sa migration créerait l'exemple. Parade **[P]** : le préalable de S3 écrit au § 2.5 (après mise à
+    jour, le poste se réaligne sur le point, où l'exemple est absent) ; sinon une marque « exemple supprimé » qui voyage. À
+    trancher avec SD **[O]** ; essai en S3 : poste ancien, exemple supprimé ailleurs, poste mis à jour, l'exemple reste absent.
+  - **Un rôle nommé « Contributeur » existe déjà** (copie du préréglage de `presets.ts`) : il n'est **ni changé ni remplacé**
+    par l'exemple ; il suit la conversion du § 3 comme tout rôle d'avant. **[V]** la table n'impose pas de nom unique
+    (`access_roles`, `name TEXT NOT NULL` sans `UNIQUE`, `migrations.ts` l. 27-29), mais le service refuse un second rôle du
+    même nom à la création et au changement (`service.ts` l. 5180 et 5210, `CONFLICT`). Une migration qui insérerait l'exemple
+    sous le même nom fabriquerait donc deux rôles homonymes que l'écran ne saurait plus renommer sans conflit. *Choix de la
+    coordination à confirmer* **[O]**, au plus prudent : dans ce cas l'exemple homonyme **n'est pas créé** et ne le sera pas plus
+    tard (l'administrateur le crée s'il le veut, en une minute) ; autre voie possible : le créer sous un nom distinct. Même
+    question pour « Contrôleur de budget » si un rôle porte ce nom.
 
 ### 2.5 Plusieurs postes [P, relecture de la synchronisation demandée]
 
@@ -332,7 +372,7 @@ déjà pour « pas d'élévation » et pour le N+1 (`canDelegate`, `sharing.ts` 
 | Existant | Devient | Ce qui est perdu (jamais gagné) |
 |---|---|---|
 | « Partage : Lecture » | profil de base « Lecture » | l'aperçu et l'historique des demandes à l'assistant |
-| « Partage : Modification » | **question 2** : « Suppression » (toutes rubriques) ou « Modification » (toutes rubriques) | dans les deux cas : les gestes sur le projet entier ; avec « Modification » : supprimer (et archiver, selon la question 3) |
+| « Partage : Modification » | profil de base « Modification » (toutes les rubriques en Modification, **sans Suppression**) **[D]** (réponse 2 de D-276 : « Il perd la suppression (Recommandé) ») | supprimer, restaurer depuis la corbeille, archiver et faire revenir (réponse 3 de D-276) ; les gestes sur le projet entier (§ 2.2). Le propriétaire du projet peut donner « Suppression » d'un clic |
 | « Partage : Propriétaire » | inchangé : tout sur son projet, liste des accès, gestes sur le projet entier | rien |
 | N+1 | inchangé (Lecture, calculée) | rien |
 | Rôle « toutes les capacités » (Administrateur) | inchangé : ce n'est pas un profil | rien |
@@ -705,9 +745,9 @@ Chiffrage en heures d'agent, « au moins », relectures de niveau 3 comprises. T
 
 | Tranche | Contenu | Fichiers | Essais et mutations | Préalables | Heures |
 |---|---|---|---|---|---|
-| **S1** contrat | § 5 | `contracts/api/access.ts`, `access/index.ts` | essai du contrat (les cinq attentes du § 5.3) ; G0, G1a, 1c, `access.test.ts` verts sans retouche | relecture de cette conception ; aucune des trois questions ne change ce contrat | 2 |
-| **S2** noyau pur | rubriques (libellés, lignes regroupées), liste des méthodes de Suppression, `compileProfile`, mots des refus ; cibles de module (dix-neuf méthodes) | nouveau `src/core/access/profiles.ts` ; `domains.ts` (lecture) | par `decide` : tout profil ⊆ « Partage : Modification » d'aujourd'hui, capacité par capacité, sur Alpha, ses types, Bêta, l'espace ; Lecture = Observateur exactement ; **Modification sans Suppression ne supprime rien** (chaque méthode du § 2.2) ; rubrique non donnée : refus sans nom d'élément ; ses heures seulement avec une Modification ; garde de l'assistant et de l'import. Mutations : retirer une méthode de la liste de Suppression ; donner `projects.delete` ; passer « toutes les rubriques » à « une » | S1 ; question 3 | 8 |
-| **S3** stockage et décision | migration `access.0005_profiles` (colonne, « Modification » converti, « Suppression » créé, « Lecture » resserrée) ; droits calculés à la lecture de l'état ; pas d'élévation ; N+1 ; réception ; point ; `createRole`, `updateRole`, `shareProject` branchés ; trace au Journal (qui a créé, changé, supprimé, donné, retiré un profil, avec l'avant et l'après) | `access/migrations.ts`, `access/service.ts`, `access/index.ts`, `access/reach.ts`, `core/access/decision.ts`, `delegation.ts`, `sharing.ts`, `sync-server/authority.ts` ; `tests/unit/migrations-frozen.test.ts` | intégration : Paul (Tâches et Risques) change une tâche, ne change pas le budget, **ne supprime rien par l'appel direct** ; changer le profil change Paul au calcul suivant ; profil illisible : rien ; supprimer un profil donné : `CONFLICT` ; deux postes ; essai au point réel. Mutations : ignorer `profile` ; lire les permissions enregistrées | S2 ; relecture SD ; **file sur `service.ts`** : après les étapes en cours d'EQUIPE-DROITS ; **`catalog.ts` : non touché** | 10 |
+| **S1** contrat | § 5 | `contracts/api/access.ts`, `access/index.ts` | essai du contrat (les cinq attentes du § 5.3) ; G0, G1a, 1c, `access.test.ts` verts sans retouche | relecture de cette conception ; les réponses de D-276 sont acquises et ne changent pas la forme de ce contrat | 2 |
+| **S2** noyau pur | rubriques (libellés, lignes regroupées), liste des méthodes de Suppression, `compileProfile`, mots des refus ; cibles de module (dix-neuf méthodes) | nouveau `src/core/access/profiles.ts` ; `domains.ts` (lecture) | par `decide` : tout profil ⊆ « Partage : Modification » d'aujourd'hui, capacité par capacité, sur Alpha, ses types, Bêta, l'espace ; Lecture = Observateur exactement ; **Modification sans Suppression ne supprime rien** (chaque méthode du § 2.2) ; rubrique non donnée : refus sans nom d'élément ; ses heures seulement avec une Modification ; garde de l'assistant et de l'import. Mutations : retirer une méthode de la liste de Suppression ; donner `projects.delete` ; passer « toutes les rubriques » à « une » ; ranger une méthode « archiver » en Modification | S1 (réponse 3 de D-276 acquise : archiver = Suppression) | 8 |
+| **S3** stockage et décision | migration `access.0005_profiles` (colonne, « Modification » converti **sans Suppression** (réponse 2 de D-276), « Suppression » créé, « Lecture » resserrée, **deux profils d'exemple créés** : « Contributeur », « Contrôleur de budget », § 2.4) ; droits calculés à la lecture de l'état ; pas d'élévation ; N+1 ; réception ; point ; `createRole`, `updateRole`, `shareProject` branchés ; trace au Journal (qui a créé, changé, supprimé, donné, retiré un profil, avec l'avant et l'après) | `access/migrations.ts`, `access/service.ts`, `access/index.ts`, `access/reach.ts`, `core/access/decision.ts`, `delegation.ts`, `sharing.ts`, `sync-server/authority.ts` ; `tests/unit/migrations-frozen.test.ts` | intégration : Paul (Tâches et Risques) change une tâche, ne change pas le budget, **ne supprime rien par l'appel direct** ; changer le profil change Paul au calcul suivant ; profil illisible : rien ; supprimer un profil donné : `CONFLICT` ; deux postes ; essai au point réel ; **profils d'exemple** : présents après la migration (installation neuve et espace existant), sans Suppression ; un exemple **supprimé ne revient pas** après redémarrage ni après réception d'un autre poste, ni sur un poste mis à jour après coup ; un rôle « Contributeur » déjà là n'est ni changé ni remplacé. Mutations : ignorer `profile` ; lire les permissions enregistrées ; recréer les exemples à chaque démarrage | S2 ; relecture SD ; **file sur `service.ts`** : après les étapes en cours d'EQUIPE-DROITS ; **`catalog.ts` : non touché** | 10 |
 | **S4** onglet Partage | trois niveaux et la liste des profils ; boutons « Supprimer » absents sans le droit ; guide 16 | `SharingTab.tsx`, écrans des projets (lecture des droits), guide 16 | unité web ; e2e : Marc donne « Contributeur » à Paul, Paul ne voit pas « Supprimer », l'appel direct est refusé | S3 | 5 |
 | **S5** profils et liens | écran des profils (créer, copier, changer avec le nombre de comptes touchés, supprimer) ; aperçu par rubrique ; liens jugés sur les deux bouts ; guide 13 | `MembersPage.tsx`, nouvel éditeur, `PermissionsTable.tsx`, service des liens (passage à nommer), guide 13 | unité web, e2e ; liens : Tâches seule relie deux tâches, ne relie pas une tâche à un risque | S3 ; passage sur le service des liens | 7 |
 | **S6** conversion | proposition calculée, liste « à revoir », application par l'administrateur | `access/service.ts`, `MembersPage.tsx` | l'essai « jamais plus » du § 3 et sa mutation | S5 | 5 |
@@ -723,30 +763,33 @@ le sens des rôles enregistrés sur tous les postes).
 
 ## 7. Questions au propriétaire et cas tranchés
 
-### 7.1 Les trois questions [O]
+### 7.1 Les trois questions : répondues par le propriétaire le 2026-12-01 (D-276) [D]
 
-**Question 1 — Profils d'exemple.**
+Les trois questions ont été posées par boutons ; les réponses sont copiées mot pour mot de `docs/DECISIONS.md`, ligne D-276.
+
+**Question 1 — Profils d'exemple. Répondue.**
 À l'installation, la liste des profils contient « Lecture », « Modification », « Suppression ». Marc veut que Paul modifie les
 tâches et les risques d'Alpha, pas le budget. L'outil doit-il livrer en plus des profils d'exemple ?
 
-- **Non, les trois de base seulement (recommandé).** Marc demande à l'administrateur de créer « Contributeur » une fois (une
-  minute : on coche Tâches et Risques), puis le donne en un clic. L'outil ne décide pas à votre place de ce qu'est un contributeur.
-- Oui, deux ou trois exemples (« Contributeur », « Contrôleur de budget »), que vous pouvez changer ou supprimer.
+- Réponse du propriétaire : « **Oui, quelques exemples** » (option décrite : « L'outil livre aussi « Contributeur » et
+  « Contrôleur de budget », que vous pouvez changer ou supprimer. »). La recommandation était « Non, 3 de base » : non retenue.
+- Appliquée au § 2.4 et à la tranche S3 (§ 6). Le contenu des deux exemples et leur nature de profils ordinaires sont une
+  lecture de la coordination, réversible (D-276).
 
-**Question 2 — Les comptes en « Modification » aujourd'hui.**
-Paul est en « Modification » sur Alpha. Aujourd'hui, il peut supprimer une tâche. Après le changement :
+**Question 2 — Les comptes en « Modification » aujourd'hui. Répondue.**
+Paul est en « Modification » sur Alpha. Aujourd'hui, il peut supprimer une tâche. Après le changement, que devient-il ?
 
-- **Paul garde tout sauf supprimer (recommandé).** Il devient « Modification ». C'est l'exemple que vous avez validé (« Paul change
-  et vise, mais ne supprime rien »). Marc, propriétaire d'Alpha, peut le passer en « Suppression » d'un clic.
-- Paul garde le droit de supprimer. Il devient « Suppression ». Rien ne change pour lui.
+- Réponse du propriétaire : « **Il perd la suppression (Recommandé)** » (option décrite : « Paul devient « Modification » : il
+  change tout mais ne supprime plus. Marc, propriétaire d'Alpha, peut lui donner « Suppression » d'un clic. »).
+- Appliquée au § 3 tel quel : « Partage : Modification » devient le profil de base « Modification », sans Suppression.
 
-**Question 3 — Archiver.**
-Paul a « Modification » sur les tâches d'Alpha, sans « Suppression ». Il veut archiver la tâche « Recette » : elle disparaît du
-tableau, mais on peut la faire revenir.
+**Question 3 — Archiver. Répondue.**
+Paul peut modifier les tâches d'Alpha, mais pas supprimer. Il veut archiver la tâche « Recette » : elle disparaît du tableau, mais
+on peut la faire revenir. Archiver, c'est quel droit ?
 
-- **Archiver demande « Suppression » (recommandé).** Pour Paul, la tâche disparaît : c'est supprimer. Il la marque « terminée » à
-  la place, ou demande à Marc.
-- Archiver est une « Modification ». Paul range lui-même ses tâches finies ; seule la corbeille demande « Suppression ».
+- Réponse du propriétaire : « **Suppression (Recommandé)** » (option décrite : « Pour Paul, la tâche disparaît : c'est comme
+  supprimer. Il la marque « terminée » à la place, ou demande à Marc. »).
+- Appliquée au § 2.2 tel quel : toute méthode qui archive demande la Suppression.
 
 ### 7.2 Cas tranchés au plus prudent (D-267), à dire au propriétaire [P]
 
@@ -759,6 +802,9 @@ tableau, mais on peut la faire revenir.
    participant, un point d'ordre du jour, son propre commentaire reste une Modification.
 5. **Arrêter son propre partage d'un enregistrement** n'est jamais bloqué par l'absence de Suppression.
 6. **Profils** : créés et changés par l'administrateur seulement ; un propriétaire de projet les donne, ne les change pas.
+   **C'est plus étroit que la lecture de D-275**, qui dit : un profil est « créé par qui gère les accès » (le propriétaire d'un
+   projet gère les accès de son projet). Raison du resserrement : changer un profil change les droits sur les projets des autres.
+   À dire au propriétaire ; réversible.
 7. **Supprimer un profil encore donné** : refusé.
 8. **Profil illisible** : n'accorde rien.
 9. **« Autres éléments »** est une rubrique à part (pas rangée avec les Tâches).
@@ -811,5 +857,6 @@ Le compte du catalogue (676 méthodes, natures, places) vient d'un essai jetable
   méthode qui supprime sans le dire dans son nom serait manquée).
 - Les règles marquées **[H]** ne sont pas vérifiées.
 - Les chiffrages sont des planchers.
-- Aucune décision métier n'est prise ici : les trois questions et les dix-neuf cas tranchés attendent le propriétaire ; les cas
-  tranchés sont réversibles.
+- Aucune décision métier n'est prise ici : les trois questions ont reçu leur réponse du propriétaire (D-276, § 7.1) ; les cas
+  tranchés au plus prudent (§ 7.2) restent des choix de la coordination, réversibles, à dire au propriétaire ; le contenu des deux
+  profils d'exemple est une lecture de la coordination (D-276).
