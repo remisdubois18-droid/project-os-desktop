@@ -231,8 +231,9 @@ des lignes du budget **que votre compte lit**, par référence de ligne puis par
 - il lit l’historique du projet : les dépassements passés de toutes les lignes qu’il lit ;
 - il lit l’historique de certaines lignes seulement (par type d’élément, ou élément par élément) : les dépassements
   passés **de ces lignes-là** ; une ligne qu’il lit sans lire son historique reste à l’état présent, avec la phrase
-  « Historique de cette ligne non lu par votre compte. ». Pour une telle ligne, la demande est refusée par l’outil et ce
-  refus est inscrit au Journal (au plus une fois par ligne et par minute) : c’est attendu ;
+  « Historique de cette ligne non lu par votre compte. ». À l’écran, pour une telle ligne, la demande est refusée par l’outil et ce
+  refus est inscrit au Journal (au plus une fois par ligne et par minute) : c’est attendu ; l’export du budget, lui, ne demande rien
+  pour cette ligne et n’inscrit aucun refus (livré sur la branche `claude/equipe-droits-2`, pas encore intégré) ;
 - il ne lit aucun historique : l’état présent seulement — le dépassement d’aujourd’hui, sa cause et son « vu », qui sont
   des données de la ligne — sans dates ni gestes passés, avec la phrase « L’historique des dépassements n’est pas montré :
   votre compte ne lit pas l’historique de ce projet. » ; rien n’est demandé, donc rien n’est inscrit au Journal.
