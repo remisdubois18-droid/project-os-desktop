@@ -14,9 +14,9 @@ import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
 import { EmptyState, ErrorBanner } from '../../../components/ui';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
-import { plural } from '../../../components/text';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../copy-text';
+import { readItemCountLabel, useReadsEachItem } from '../reads-each-item';
 import { useViewTableOptions } from '../projectNavAdapter';
 import { StateBadge } from '../StateBadge';
 import { typesOf } from './common';
@@ -33,6 +33,8 @@ import { ViewActions } from './view-actions';
 export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const copy = isCopy(ctx.project);
+  // EQUIPE-DROITS 1b-suite (suite de la décision (f)) : le nombre de la liste n'est dit comme celui du projet qu'à qui lit chaque élément.
+  const readsEach = useReadsEachItem(ctx.project);
   const types = typesOf(def, view.typeKeys);
   // Colonnes, libellés, filtre et tri : règle unique du noyau (`viewColumnKeys`, `viewColumn`, `viewRows`, P3-4),
   // partagée avec l'export des vues.
@@ -90,7 +92,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
           <input type="checkbox" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} />
           Masquer les éléments terminés ou annulés
         </label>
-        <span className="muted small">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>
+        <span className="muted small" data-testid="list-item-count">{copy ? copyScopeCount(rows.length) : readsEach === null ? '' : readItemCountLabel(rows.length, readsEach)}</span>
         <ViewActions view={view} ctx={ctx} options={options} />
       </div>
       {labelsLimited && (

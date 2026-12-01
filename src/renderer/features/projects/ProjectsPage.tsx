@@ -22,6 +22,7 @@ import { FROM_MODEL_ENTRY } from './new-from-model-messages';
 import { NEW_BOARD } from './new-board-messages';
 import { FavoriteStar, FAVORITES_TITLE_ID, MarksReason, ProjectMarksBlocks } from './ProjectMarks';
 import { ProjectSearchField } from './ProjectSearchField';
+import { CARD_PARTIAL_READ, readsEachItem } from './reads-each-item';
 import { FAVORITE_FAILED, FAVORITES_FULL, LIST_TITLE, RECENT_CLEARED, cutName, favoriteAnnounced } from './project-marks-messages';
 import { useProjectMarks } from './use-project-marks';
 import { ProjectCopyDialog } from './project-copy/ProjectCopyDialog';
@@ -140,6 +141,15 @@ export function ProjectsPage() {
   const searchText = fieldShown ? query : '';
   const searching = searchText.trim() !== '';
   const shown = searching ? listed.filter((p) => matchesProjectSearch(searchText, p)) : listed;
+  // EQUIPE-DROITS 1b-suite (m6, suite de (f)) : le compte lit-il chaque élément de chaque projet montré (cartes, favoris, récents) ? Aide
+  // commune, lue sans trace après les lectures existantes ; une lecture en échec vaut non (au plus prudent). Sans réponse : aucun nombre.
+  const cardIds = [...new Set([...listed, ...(everyone.data ?? [])].filter((p) => !isCopy(p)).map((p) => p.id))].sort().join(',');
+  const readsEachRead = useQuery(
+    async () => new Map(await Promise.all(cardIds.split(',').filter((id) => id !== '').map(async (id) => [id, await readsEachItem({ id }).catch(() => false)] as const))),
+    [cardIds],
+    (notices) => notices.some((n) => n.entityKind.startsWith('access') || n.entityKind === 'workspace'),
+  );
+  const readsEachBy = readsEachRead.data ?? new Map<string, boolean>();
   const onlyClosedExist = (everyone.data ?? []).some((p) => p.status !== 'active' && p.handedBack === undefined);
   const byId = useMemo(() => new Map((everyone.data ?? []).map((p) => [p.id, p] as const)), [everyone.data]);
   const knownIds = useMemo(() => new Set(byId.keys()), [byId]);
@@ -272,6 +282,7 @@ export function ProjectsPage() {
           favorites={favoriteProjects}
           recent={recentProjects}
           lateOf={(id) => overdueByProject.get(id) ?? 0}
+          readsEachOf={(id) => readsEachBy.get(id) ?? null}
           canSave={marks.canSave}
           onOpen={(id) => navigate({ kind: 'project', projectId: id })}
           onRemoveFavorite={(p) => {
@@ -292,6 +303,7 @@ export function ProjectsPage() {
           // Copie partielle (L5-3b) : compteurs et dates du périmètre seulement — jamais de totaux implicites
           // (les éléments d'une copie ne portent pas d'état) ni de date invalide ; badge de réception conservé.
           const copy = isCopy(p);
+          const readsEach = copy ? null : (readsEachBy.get(p.id) ?? null);
           const open = p.counts.todo + p.counts.active;
           const late = overdueByProject.get(p.id) ?? 0;
           const reach = reachByProject.get(p.id);
@@ -320,7 +332,7 @@ export function ProjectsPage() {
                 <span className="project-card-counts">
                   {copy ? (
                     copyScopeCount(p.counts.total)
-                  ) : (
+                  ) : readsEach === null ? null : (
                     <>
                       {open} en cours ou à faire · {plural(p.counts.done, 'terminé', 'terminés')}
                       {late > 0 && (
@@ -331,6 +343,7 @@ export function ProjectsPage() {
                           </span>
                         </>
                       )}
+                      {readsEach === false && <span data-testid="project-card-partial"> ({CARD_PARTIAL_READ})</span>}
                     </>
                   )}
                 </span>

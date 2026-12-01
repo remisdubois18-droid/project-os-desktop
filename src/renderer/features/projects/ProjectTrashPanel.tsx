@@ -8,7 +8,7 @@ import type { Project } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { readProjectRights } from '../../components/permissions';
-import { useReadsEachItem } from './views/use-sort-state';
+import { useReadsEachItem } from './reads-each-item';
 import { NoRightNote } from '../../components/pilot-rights';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';

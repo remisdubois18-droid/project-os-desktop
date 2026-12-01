@@ -128,7 +128,7 @@ interface PressHooks {
 }
 
 function ButtonRow({ b, ui, onPress, onEdit, busy }: PressHooks & { b: ButtonRecord; onEdit: (b: ButtonRecord) => void; busy: boolean }) {
-  const reason = b.spec ? blockedOf(b.spec, ui.rights, ui.writable) : BUTTON_ILLEGIBLE_HELP;
+  const reason = b.spec ? blockedOf(b.spec, ui.rights, ui.writable, ui.partial) : BUTTON_ILLEGIBLE_HELP;
   const why = `automation-why-${b.id}`;
   const aside = b.archivedAt !== null;
   return (
