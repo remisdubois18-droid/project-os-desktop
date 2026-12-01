@@ -89,3 +89,7 @@ Pour chaque image refaite : l’ouvrir, cocher « PASS » ci-dessous (mots Étap
 ## Captures à ajouter pour `docs/guide/studio/` (SM-34)
 
 Les huit pages courtes n’ont pas toutes leur image (aucune capture existante ne montre l’écran concerné avec les mots d’aujourd’hui) : **01** fenêtre « Créer ma méthode », page « Nom de la méthode » ; **02** frise des étapes et panneau d’une étape ; **03** panneau d’étape avec « Ajouter un document » et liste « Documents à fournir » ; **04** onglet « Règles de la méthode » avec la ligne « En clair » ; **05** fenêtre « Essayer ma méthode » avec deux scénarios. Les pages 01, 05, 06 et 07 emploient encore des captures de l’ancien écran (légende « ancien écran » : `studio-01-catalogue`, `studio-04-simulation`, `studio2-04-impact`, `studio-07-versions`, qui montrent « phases » ou « Retour au catalogue ») : à refaire avec celles de la liste ci-dessus.
+
+## Capture à refaire après l'étape 3b d'EQUIPE-DROITS (D-274)
+
+☐ `docs/guide/images/access-02-refus.webp` : montre l'ancien texte du refus (nom de méthode entre parenthèses) ; le refus dit maintenant l'opération par son nom en français.
