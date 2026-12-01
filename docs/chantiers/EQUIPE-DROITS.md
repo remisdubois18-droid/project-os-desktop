@@ -2331,6 +2331,39 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
   (« JavaScript heap out of memory », environ 8 Go, après 4 min 30) sur ce poste ; `--statique` : « Verdict : aucun chevauchement
   trouvé ». Le contrôle ciblé reste à refaire par la coordination au moment C. *(EQUIPE-DROITS, étape 5.)*
 
+- **G1b-1-D1 — lignes de `access/service.ts` hors de la liste « points 3, 5, 6, 7 et 10 » (à ratifier)** : le point 11 demande la
+  réduction par `filterResult`, que la liste des fichiers ne nomme pas (et le texte des passages dit « G1b ne touche pas
+  `filterResult` »). Fait au plus court : un `case 'people.list'` de trois lignes en tête du `switch` des objets (l. 1574-1576) et
+  une méthode privée nouvelle, `namesOnlyPeople` (l. 1104-1120). S'ajoutent, nécessaires aux points 3 à 7 : deux imports (l. 20-21),
+  quatre noms dans l'import de `core/access` (l. 114-117, `isSharingRole` n'y est plus lu), deux champs privés (`gridMemoKey`,
+  `gridProjects`, l. 650-653) et une méthode privée `refreshGridGrants` après `load()`. Aucune ligne de 1b-suite ni de l'étape 2
+  n'est touchée [lu dans le diff, non vérifié contre leurs branches]. *(EQUIPE-DROITS, G1b-1.)*
+- **G1b-1-D2 — une troisième ligne de `MembersPage.tsx`** : l'import de la l. 9 (`isSystemRole`, `CUSTOM_SHARING_ROLE_ID` à la place
+  d'`isSharingRole`), nécessaire aux l. 789 et 852. À ratifier (précédent 3b-D3). *(EQUIPE-DROITS, G1b-1.)*
+- **G1b-1-D3 — forme de la liste des personnes réduite (réponse 28, Q6 bis), à confirmer** : le contrat ne change pas ; la réponse
+  garde donc sa forme, avec des valeurs neutres : `accountId: null`, signatures d'alias vides (`confirmedAt: ''`, `confirmedBy: ''`),
+  `distinct: []`, pas d'`accountLinks`. Raison : les écrans qui lisent la liste lisent `distinct` et `aliases` sans garde. Défaut
+  connu : `accountId: null` se lit « personne sans compte », ce qui est faux pour une personne liée. Proposition au plus prudent :
+  garder ainsi ; si un écran de G2 a besoin de le dire, la coordination ajoute au contrat un drapeau « liste réduite ». *(EQUIPE-DROITS, G1b-1.)*
+- **G1b-1-D4 — deux essais d'autres tranches rouges, non changés** : (1) `tests/unit/partage-projet.test.ts` l. 258 attend que
+  `access.0004_manager` soit la **dernière** migration d'`access` ; elle ne l'est plus (`access.0005_custom_grid`). Attente proposée :
+  retirer la ligne `expect(accessMigrations.at(-1)).toBe(m)`, le reste de l'essai tient. Dû à cette tranche, hors de mes fichiers.
+  (2) `tests/integration/coord-d268-relance5-budget.test.ts` l. 171 (deux essais) attend que `items.list` rende « Matériel » à un
+  lecteur partiel : rouge **aussi sur la tête de départ** `2fe530fcc` (vérifié en remettant `src/` de cette tête : « 2 failed | 9
+  passed ») ; vient de 1b (LST), pas de G1b-1. *(EQUIPE-DROITS, G1b-1.)*
+- **G1b-1-D5 — dépôt d'un contenu au point (`accountWritesInProject`), résultat dit, rien d'élargi** : Paul, grille vide, a « ses
+  propres heures » sur Alpha (réponse 15) : la fonction répond **vrai** sur Alpha, faux sur Bêta ; un compte à réception `partial`
+  peut donc déposer un contenu d'Alpha au point (le droit exact reste revalidé au rejeu de l'opération). Grille illisible : faux.
+  À dire à SD ; proposition au plus prudent si SD le veut : ne pas compter `GRID_OWN_TIME_WRITES` dans cette fonction (ces deux
+  écritures ne portent aucun fichier). Non fait : c'est une règle nouvelle. *(EQUIPE-DROITS, G1b-1.)*
+- **G1b-1-D6 — relecture par la synchronisation (CH-288 (b))** : `reach.ts` (règles (a bis) et (b bis)) et `accountReadsProject`
+  (désormais « réception `entire` », pour tous les comptes ; avant : décision de `projects.get`). L'équivalence de
+  `sync-portee-copie-stable.test.ts` reste verte sans retouche. Deux choix à relire : la grille ne compte que si elle est
+  **compilée** (méthode du projet illisible : `none`, plus strict que la consigne) ; un accès personnalisé dont un sujet est sur
+  Aucun reçoit `partial` même s'il ne lit aucun élément (grille vide : la fiche seule). *(EQUIPE-DROITS, G1b-1.)*
+- **G1b-1-D7 — inventaire de l'export anonymisé (CH-288 (d))** : `sav-anon-inventaire` est **vert** sans ligne nouvelle au rejeu ;
+  aucune ligne ajoutée. À la coordination de dire si `access_assignments.grid` doit quand même y être nommée. *(EQUIPE-DROITS, G1b-1.)*
+
 ## Questions au propriétaire
 
 Aucune ouverte : questions 1 et 2 répondues le 2026-11-27 ; 3 et 5 retirées (choix prudents appliqués) ; 4 non posée (règle stricte
@@ -3372,3 +3405,50 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     `UC18.viseur-sans-personne` livrées sur branche, à inscrire par la coordination. *(EQUIPE-DROITS, étape 5.)*
 
 - 2026-12-01 — **Étapes 3b et 5, moment C et intégration** : 3b relue (niveau 1, Opus 5.5) « conforme avec réserves » ; étape 5 relue (niveau 3, Fable 5.2) « conforme avec réserves », aucune fuite (historique lu seulement par qui tient `people.setAccount`, aucun nom rangé, borne de 20, suit la fusion, effacé avec la personne ; Journal et synchronisation : rien ; export anonymisé : comptes remplacés). Intégrées dans `integ-d274c` (deux conflits de fiche résolus en gardant les deux côtés). À l'intégration, par la coordination : 3b-D1 (quatre attentes de refus recalées : `coord-d268-refus-element` l. 163 et 252 avec garde négative, `access-recordings` l. 181, `access-review-m2` l. 115, qui garde le refus du fichier source) ; 3b-D2 (phrase du guide 13 et ligne de `CAPTURES_A_RELIRE`) ; 3b-D3 et C-5-6 ratifiés au registre ; C-5-1 (`bao4-fusion` l. 313 : clé `at` masquée) ; C-5-2 (deux lignes au journal des contrats) ; C-5-3 (empreinte de `people.0003_account_links` vérifiée par `migrations-frozen`) ; C-5-7 (`cal-personnes-api` l. 204 : identifiants retirés avant la recherche d'une date). Sept fichiers d'essais rejoués : 229 réussis, 0 échec. Restent : C-5-5 (libellés de reprise de `sync/recovery-fields.ts`, au titulaire de `sync/**`, non urgent) ; limite de l'étape 5 (la borne peut retirer la ligne « posé » du lien en cours après une fusion chargée : l'écran dit alors « lien posé avant cette version » ; correction prudente à une suite courte : la borne ne retire jamais la dernière ligne « posé » du compte lié). *(Orchestrateur, intégration, D-274.)*
+
+- 2026-12-01 — **G1b-1, restitution de la session** (branche `claude/equipe-droits-g1b-1`, depuis `2fe530fcc`). *(Session EQUIPE-DROITS G1b-1.)*
+  - **Décisions rappelées** : (a) trois tranches, la garde `UNSUPPORTED` tombe à la dernière ; (b) la grille compilée ne passe jamais
+    par un rôle (`gridGrants`) ; (c) le rôle personnalisé hors de `SHARING_ROLE_IDS`, verrou commun ; (d) et Q1 réception : seize
+    sujets au moins sur Voir, sinon `partial` ; (e) Lecture ne change pas ; (f) et Q2 postes et point de même version ; Q3 `assign`
+    refuse le rôle ; Q4 cibles de module hors G1b ; Q5 délégation (G1b-3) ; Q6 et Q6 bis liste des personnes, noms seulement.
+  - **UC** : UC-08, UC-36. Aucun n'est clos : rien n'écrit une grille (la garde reste), il n'y a pas d'écran (G2).
+  - **Écarts de lignes relevés sur la tête** (`service.ts`, par le nom) : `AssignmentRow` l. 584 (consigne : 575), `toAssignment`
+    l. 613 (604), `load()` l. 831 (822), `accountReadsProject` l. 1064 (1055), `updateRole` l. 5184 (5076), `deleteRole` l. 5239
+    (5131), `assign` l. 5301 (5191). `check-overlaps --statique --chantier EQUIPE-DROITS` au début : « aucun chevauchement trouvé ».
+  - **Fait, un commit par point** (5 et 6 dans le même ; les commits intermédiaires ne sont pas vérifiés un à un, seule la tête l'est) [V] :
+    (1) réponse 17, garde de la ligne `import` au niveau Modifier (`grid.ts`), conception § 3.3 et § 5.2 ; (2) migration
+    `access.0005_custom_grid` (colonne `grid`, rôle « Partage : Personnalisé », `[]`, `INSERT OR IGNORE`, dates fixes), empreintes
+    `cb79140e…` (SQL) et `a35aefeb…` (texte) dans `migrations-frozen` ; (3) `toAssignment` rend `grid` par `parseStoredAccessGrid`
+    sur le seul rôle personnalisé de portée projet ; **champ absent** sur toute autre attribution (et non `null` : l'essai G0
+    `equipe-droits-g0-indisponible` attend `undefined` et reste vert sans retouche) ; (4) `AccessState.gridGrants`, lu par `grantsFor`
+    et `heldPermissions`, portée bornée au projet de l'attribution ; (5) `compileGridGrants` et `gridOfAssignment` (`grid.ts`, purs),
+    appelés par `load()` ; (6) mémo : clé = méthode et version des projets à grille, relue à chaque `load()` par **une** lecture SQL,
+    seulement s'il existe une attribution à grille ; (7) `isSystemRole`, `updateRole`, `deleteRole`, `assign` ; (8) deux lignes de
+    `MembersPage.tsx` ; (9) `projectReach` ; (10) `accountReadsProject` = réception `entire` ; (11) `people.list` : place
+    `personnes` (`domains.ts`), cas `people` (`grid.ts`), réponse réduite (`namesOnlyPeople`). (12) rien d'ouvert : `access/index.ts`,
+    `catalog.ts`, le contrat et `authority.ts` ne changent pas.
+  - **Mémo et brouillons (point 6)** [V, lu dans le code] : une version publiée ne change jamais sous le même numéro
+    (`methods.updateDraft` refuse, `IMMUTABLE`) et un projet n'emploie jamais un brouillon (`core/projects.ts` l. 298 et 322) : rien à
+    ajouter à la clé. Aucun crochet nouveau dans `modules/types.ts`.
+  - **Essais** [V] : `tests/unit/equipe-droits-g1b-1-noyau.test.ts` 24/24 ; `tests/integration/equipe-droits-g1b-1-service.test.ts`
+    16/16 ; `tests/integration/equipe-droits-g1b-1-point.test.ts` 2/2 (un poste et un point réels : `partial`, ni risque ni réunion
+    dans aucune table du poste de Paul, audio `404 unknown_content` ; seize sujets : Alpha entier, audio `200`). Rouges d'abord :
+    « compileGridGrants is not a function » (noyau), « 13 failed » (service). `equipe-droits-g1a-compilation` 36/36 après recalage
+    (réponse 17 et `people.list` seulement) ; `equipe-droits-g1a-sens-inchange` vert **sans retouche**.
+  - **Mutations** (chacune appliquée, constatée rouge, retirée ; arbre propre après) : (m1) noyau « 2 failed », service « 1 failed » ;
+    (m2) « 2 failed » ; (m3) « 1 failed » ; (m4) « 3 failed » — tuée par « rôle sans permission », la décision et la réception, **pas**
+    par l'essai de Sophie au service (les lectures du N+1 sont calculées avant ; l'angle C8 est tenu par l'essai unitaire) ; (m5)
+    d'abord **non tuée** (changer de compte relisait l'état) : essai renforcé (décision sans écriture d'accès après la migration),
+    puis « 1 failed » ; (m6) noyau « 2 failed », service « 2 failed », point « 1 failed » ; (m7) « 1 failed » ; (m8) noyau « 1 failed »,
+    service « 1 failed » ; (m9) service « 2 failed », point « 1 failed » ; (m10) noyau « 1 failed », service « 1 failed » ; (m11)
+    « 1 failed ». m2, m3 et m5 rejouées après la dernière retouche : rouges.
+  - **Rejeu** (une seule exécution de vitest, 183 fichiers : la liste de la consigne, plus les essais unit-web et unitaires qui
+    citent `MembersPage`) : premier passage « Test Files 3 failed | 180 passed (183) ; Tests 4 failed | 1851 passed | 1 expected fail | 3 skipped (1859) » : `equipe-droits-g0-indisponible` (corrigé de mon côté : champ `grid` absent), `partage-projet` unitaire l. 258 et `coord-d268-relance5-budget` (deux essais), voir G1b-1-D4. Second passage sur la tête finale : @@REJEU2@@ `npm run typecheck` : sortie 0. `npm run lint:boundaries` : « conformes ».
+    `node scripts/build.mjs` : « Build terminé ». `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/partage-projet.spec.ts tests/e2e/equipe-droits-3a-droits-ecran.spec.ts` : « 3 passed (37.0s) ».
+  - **Limites** : aucune grille ne peut être écrite (voulu) : tout essai la pose par SQL ; les consommateurs ne sont pas relus
+    (G1b-2) : les raccourcis « lit tout le projet » du service voient maintenant les permissions d'une grille par `grantsFor` et
+    `heldPermissions`, sans compte réel concerné tant que la garde reste ; l'import réel et l'assistant sur le service sont G1b-2 ;
+    l'essai e2e ne montre pas le rôle « Personnalisé » non attribuable autrement que par le compte des quatre rôles système ; postes
+    et point de même version (Q2) ; Windows non vérifié ; aucun essai sur deux vrais PC ; **rien n'est intégré** : pas de moment C.
+  - **Demandes** : G1b-1-D1 à D7 (« Demandes au coordinateur »). *(EQUIPE-DROITS, G1b-1.)*
