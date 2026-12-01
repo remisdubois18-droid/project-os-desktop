@@ -743,6 +743,15 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
   l'intégration (date de la vérification sur le produit assemblé).
 - **Réponses de la coordination (2026-12-01, D-274)** : 2b-D3 accordée : les deux copies restent dans `tests/fixtures/bao24/captures/` ; celle du cas « 4 j sur 4 » sera remplacée par la copie recalée de la relance 2 ; aucune autre image dans les fixtures sans demande. 2b-D4 accordée pour plus tard : une aide d'essai commune (expression des mots de BAO-8 exportée) à la prochaine reprise de BAO-8 ; d'ici là, la copie dans `bao24-valeur-acquise-ecran` est une limite écrite (CH-12, essais seulement). 2b-D5 : limite écrite, aucune demande au titulaire du relevé sombre (la section n'emploie que des variables et des classes existantes). 2b-D6 : la coordination remplace la phrase du guide à l'intégration de la relance 2, avec la date de la vérification complète. 2a-D1 : ligne écrite au § 8 de `docs/CONTRACTS.md`. *(Orchestrateur, D-274.)*
 
+- **2a-R3-D1 — copie d'écran du cas « 5 j sur 4 »** : `tests/fixtures/bao24/captures/bao24-02-valeur-acquise-5j-sur-4.png` montre
+  encore l'ancienne phrase de règle (chiffres inchangés : 80 %, 1 600 €). La consigne de la relance 3 ne vise que `bao24-01` et 2b-D3
+  interdit toute autre image sans demande : la remplacer aussi par la copie recalée (`test-results/screens/`, rejeu e2e) ? *(Session
+  BAO-24 étape 2a relance 3.)*
+- **2a-R3-D2 — tâche au reste calculé sans prévu (noyau seul)** : l'Attendu 1 borne toute entrée `computed` non terminée, prévu connu
+  ou non ; l'essai « prévu absent, nul » passe donc de 100 % (2 000) à 90 % (1 800). Par le serveur, ce cas n'arrive pas (sans prévu
+  ni réestimation, la source est `none`). À confirmer, ou préciser qu'un `computed` sans prévu garde la règle d'avant. *(Session
+  BAO-24 étape 2a relance 3.)*
+
 ## Questions au propriétaire
 
 > **D-274 (2026-11-30)** : question 6 répondue (D-274, réponse 18 : « 80 %, pas finie ») — appliquée à la relance 1 de l'étape 2a.
@@ -1306,3 +1315,48 @@ réponse 18). Écran
 quand passé ≥ prévu (règle de la relance 2) ; (r2) borne appliquée à un reste réestimé ; (r3) borne appliquée à une tâche terminée ;
 (r4) borne à 0,95 ; (r5) borne appliquée à une entrée sans source ou de source `none`. Chacune tuée. **Rejeu** : `bao24-*`, `bao8-mots-outil`, `bao4-*`, `npm run typecheck`, `npm run lint:boundaries`,
 e2e `bao24-valeur-acquise` par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` après `node scripts/build.mjs`. *(Orchestrateur, moment A, D-274.)*
+
+### 2026-12-01 — étape 2a, relance 3 livrée sur la branche (borne de 90 % avant le prévu), session BAO-24 étape 2a relance 3, niveau 1
+
+Branche `claude/bao-24-valeur-acquise-2a-r3`, partie de `591c07cdb` (`claude/orch-sauvegarde`). **UC** : UC-15, UC-18.
+
+- **Code** : `progressOf` (`src/core/finance/earned-value.ts`) : tâche terminée → 100 % ; sinon avancement d'avant (`rawProgressOf`,
+  extrait sans changement) ; source `computed` : si prévu > 0 et passé ≥ prévu, `Math.min(prévu ÷ passé, 90 %)` (inchangé), sinon
+  `Math.min(avancement, 90 %)` (nouveau), `null` (état inconnu sans reste) gardé `null`. Sources `reestimated`, `done`, `cancelled`,
+  `none` et absente : inchangées. `wholeProjectReadable` non touché.
+- **Mots (R1, R2)** : commentaires d'en-tête, du champ `planned`, de `remainingSource`, de `UNFINISHED_PROGRESS_CAP` et du plafond
+  (noyau) ; commentaire l. 28-30 de `src/backend/modules/finance/earned-value.ts` ; phrase `earnedValue` : « … tant que la tâche n'est
+  pas terminée et que personne n'a réestimé son reste à faire, au plus 90 % ; quand le temps passé dépasse le prévu, au plus prévu ÷
+  passé ; un reste réestimé à la main, même à 0, est respecté (100 % à 0) … » ; guide 06 (paragraphe « Avancement d'une tâche »
+  seulement) : phrase de la consigne, exemples 3,9 sur 4 → 90 %, 4 sur 4 → 90 % (1 800 €), 5 sur 4 → 80 % (1 600 €), « réestimé à 0 :
+  100 % ».
+- **Limite écrite (R5)** : une source `none` n'a pas de reste (sans prévu ni réestimation) : règle d'avant ; une entrée sans source
+  (appel du noyau seul) garde la règle d'avant ; essais qui les figent gardés (« prévu absent… source absente ou « none » », et
+  nouveau « entrée sans source ou de source « none » : 3,9 j, reste 0,1 → 97,5 % »). Un `computed` sans prévu est désormais borné à
+  90 % (demande 2a-R3-D2).
+- **Rouge d'abord** (`npx vitest run tests/unit/bao24-valeur-acquise.test.ts`, avant le code) : 6 échecs sur 56 — 3,9 j → 0,975 au
+  lieu de 0,9 ; `done: null` → 0,975 ; suite de jours « 3,99 → 4 : 0,9 < 0,9975 » (baisse) ; montants 1 950 au lieu de 1 800 ;
+  prévu absent → 2 000 au lieu de 1 800 ; phrase de l'explication absente. Guide (`tests/unit-web/bao24-valeur-acquise-ecran.test.ts`) :
+  1 échec (phrase absente). **Vert** après le code : 56/56 et 34/34.
+- **Essais changés (ancienne → nouvelle attente)** :
+  - unit, « prévu absent, nul… » : `planned` absent, `null`, 0 avec source `computed`, 5 j, reste 0 → VA 2 000 → **1 800** ;
+  - unit, « l'explication… dit le plafond » : « si la tâche n'est pas terminée et que son reste est seulement calculé, au plus prévu ÷
+    passé » et « au plus prévu ÷ passé, et jamais plus de 90 % » → la nouvelle phrase entière (`EV_CAP_PHRASE`) ;
+  - intégration (deux cas « Recette ») et e2e `bao24-valeur-acquise` : texte attendu « … au plus prévu ÷ passé, et jamais plus de 90 % »
+    → « au plus 90 % ; quand le temps passé dépasse le prévu, au plus prévu ÷ passé » ; chiffres inchangés (1 600 / 1 800, 0,90) ;
+  - unit-web, guide : trois mots ajoutés (phrase de la consigne, « 3,9 jours sur 4 », « réestimé à 0 : 100 % »).
+- **Essais ajoutés** (bloc « relance 3 ») : 3,6 / 3,9 / 3,99 sur 4 → 90 % ; 4 et 4,2 → 90 % ; 5 → 80 % ; 2 → 50 % ; réestimé à 0 →
+  100 %, réestimé à 0,1 après 3,9 → 97,5 % ; terminée → 100 % ; `done: null` → 90 % / 80 % ; sans source ou `none` → 97,5 % ; suite
+  3,0 → 3,5 → 3,6 → 3,9 → 3,99 → 4,0 jamais en baisse, puis 4,5 → 88,9 % ; montants 1 800 / 1 800 / 1 600.
+- **Mutations** (appliquées une à une sur le noyau, constatées rouges, retirées ; fichier comparé à la copie : identique) :
+  (r1) borne seulement quand passé ≥ prévu → 5 échecs ; (r2) borne appliquée à `reestimated` → 4 ; (r3) tâche terminée au reste
+  calculé bornée à 90 % → 3 ; (r4) borne à 0,95 → 8 ; (r5) borne appliquée à une entrée sans source ou `none` → 2. Toutes tuées.
+- **Rejeu** : `npx vitest run` sur `bao24-*` (unit, intégration, unit-web), `bao8-mots-outil`, `bao4-*` (unit, intégration,
+  unit-web) : 33 fichiers, 414 essais verts. `npm run typecheck` : vert. `npm run lint:boundaries` : « conformes ».
+  `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao24-valeur-acquise.spec.ts` :
+  1 passé (17 s).
+- **Copie d'écran** : `bao24-01-valeur-acquise-4j-sur-4.png` remplacée (chiffres inchangés : VA 1 800 €, CPI 0,90, SPI 0,90 ; seule la
+  phrase de règle change). `bao24-02` non remplacée (demande 2a-R3-D1).
+- **Limites** : `node docs/guide/verifier-guide.mjs` signale deux liens de `04-projets-vues.md` et une référence de commit inconnue
+  (clone partiel) : hors de mes fichiers, non traités. Windows non vérifié. Non intégré : à relire et intégrer par la coordination.
+  *(Session BAO-24 étape 2a relance 3.)*
