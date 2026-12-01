@@ -969,3 +969,85 @@ tests/e2e/bao13-modeles-livrables.spec.ts tests/e2e/documents.spec.ts`. `check-o
 3. **Effet sur la lecture** : décidé. C'est la règle existante de lecture par type (`assertReadsEveryUsedItem`) : un compte qui lit les exécutions mais pas les réserves ne génère pas le procès-verbal version 2 ; jamais une réserve dans un document pour qui ne la lit pas. Écrit au guide 05 (l. 233-236). Le point 4 se fait donc sans attendre.
 4. **Guide 08, l. 190-192** : la phrase est corrigée dans le passage CH-279 (BAO-14 est intégré).
 5. **Parallélisme** : deux consignes, deux sessions en parallèle ; M5 intégrée avant D8 en cas de conflit d'import.
+
+### Journal de la tranche M5 et procès-verbal version 2 (branche `claude/bao-14-pv-m5`, partie de `746da4ab9`)
+
+*Session BAO-14, 2026-12-01. UC-25 (procès-verbal prérempli, réserves de la campagne comprises), UC-16 en partie. Aucun UC clos.*
+
+**Annonces P-6** (passage CH-279) : modifiés hors des fichiers de BAO-14, aux seules lignes du passage —
+`src/core/contracts/api/documents.ts` (deux types après `documentsParams`, aucun schéma changé ; jeton CH-131),
+`src/backend/modules/documents/service.ts` (SD : alias l. 249-250 retiré, un import ajouté après l. 103 ; emplois l. 259, 262, 271,
+3125, 3204 inchangés en texte, ils prennent le type importé ; **jamais l. 2413**), `src/renderer/features/types.ts` (l. 48 seule),
+`src/renderer/features/documents/GenerateDialog.tsx` (SD, l. 35 seule), `src/core/documents/library-deliverables.ts` (BAO-13 :
+paragraphe après le paragraphe du procès-verbal, `version: 2`, une ligne après `{{reserves}}`), `tests/integration/bao13-bibliotheque.test.ts`
+(BAO-13, l. 25, 29, 47-48, 97), `docs/guide/08-documents-modeles.md` (BAO-13, l. 190-194).
+
+**Fait (vérifié)**
+1. M5 : `GenerateParams` et `ListRestriction` exportés par le contrat (forme de `PackRecordParams`). Copies retirées :
+   interface de `proces-verbal.ts`, alias de `service.ts`, types en ligne de `types.ts` l. 48 et de `GenerateDialog.tsx` l. 35.
+   Pour ne toucher que ces deux lignes, elles emploient un type importé en ligne (`import('…/contracts/api/documents').ListRestriction`)
+   au lieu d'une ligne d'import en tête (voir demande 1). `export-scope.ts` non touché.
+2. `generique.pv_recette` en version 2 : liste `reserves_campagne` (`SHORT_COLUMNS`) après `{{reserves}}` ; paragraphe d'en-tête
+   au texte de la consigne. Aucun autre modèle touché.
+3. `PV_BINDINGS` (fixture) : liste `reserves_campagne` → type `reserve`, colonnes ref→ref, titre→title, statut→state ; commentaire « v2 ».
+4. Lecture (point 4, règle existante inchangée) : essai « Nadia » — lit projet, documents, exécutions, cas de test, campagnes,
+   écrit sur l'espace, ne lit pas les réserves : procès-verbal v2 de CP-1 refusé, texte d'aujourd'hui (`generation_unread`) ; comptes
+   de `document_details`, `document_versions`, `items`, `events` inchangés ; témoin : même compte, même restriction, copie v1 générée.
+5. Guide 05 : « attend la version 2 » retiré ; « ni toutes les réserves » écrit ; copie v1 : reste en v1, sans liste des réserves, sa
+   fiche signale la v2 (texte `catalogNotices` vérifié par l'essai « Hugo »), ajouter de nouveau depuis la bibliothèque (vérifié :
+   nouveau modèle en v2, la copie reste en v1). Guide 08 : phrase « à venir » corrigée (onglet Recette, BAO-14) et une phrase sur la v2.
+
+**Essais nouveaux** : `tests/unit/bao14-type-restriction.test.ts` (garde de source + `expectTypeOf`),
+`tests/unit-web/bao14-type-restriction.test.ts` (`pvDialogProps`, `GenerateDocumentRequest`, prop de `GenerateDialog` = type du
+contrat ; sous `npm run typecheck`), sept essais « procès-verbal version 2 » dans `tests/integration/bao14-proces-verbal.test.ts`
+(bibliothèque v2, Marc, Paul, Claire, Nadia, Hugo).
+
+**Rouge sur la tête `746da4ab9`** (essais et fixture posés, code inchangé)
+- garde de source : 4 copies trouvées (`service.ts:250`, `proces-verbal.ts:24`, `GenerateDialog.tsx:35`, `types.ts:48` ; la consigne
+  en annonçait trois : les deux types en ligne sont comptés) ; `npm run typecheck` : `GenerateParams`, `ListRestriction` absents (TS2305).
+- `bao14-proces-verbal` : 7 rouges sur 16 (« rangés », bibliothèque v2, Marc, Paul, Claire, Nadia, Hugo). Note : « Nadia » était
+  vert sur la tête avant l'ajout de la vérification « modèle en v2 » (voir constat ci-dessous).
+- `bao13-bibliotheque` : 3 rouges sur 13 (catalogue, emplacements du procès-verbal, ajout et génération).
+- e2e `bao14-recette.spec.ts` (troisième parcours), rejoué dans un arbre temporaire à `746da4ab9` avec le nouvel essai et la nouvelle
+  fixture : 1 rouge (« Bulletin de décembre à revoir » absent du fichier). Arbre retiré.
+
+**Vert** : `bao14-type-restriction` 3/3 ; `bao14-proces-verbal` 16/16 ; `bao13-bibliotheque` 13/13 ; `npm run typecheck` sans
+erreur ; `npm run lint:boundaries` conforme ; rejeu (72 fichiers : `tests/unit/bao14-*`, `tests/integration/bao14-*`,
+`tests/unit-web/bao14-*`, `bao13-*`, `documents*`, `a2-`, `b2-`, `b3-`, `acces-regeneration`, `doc-modeles-deux-postes`, `scr-p-pack`,
+écrans `b2-mots-modeles`, `b3-reprise-ecrans`, `b4-reprise-ecrans`, `sm19-ecrans-modele`) : 852/852 ; `node scripts/build.mjs` puis
+`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts tests/e2e/bao13-modeles-livrables.spec.ts
+tests/e2e/documents.spec.ts` : 8/8. `check-overlaps --statique --chantier BAO-14` au début et à la fin : « aucun chevauchement trouvé ».
+
+**Mutations** (chacune seule, puis retirée par remplacement inverse ; arbre propre vérifié après chacune) : (m1) `interface
+ListRestriction` redéclarée dans `proces-verbal.ts` → garde de source rouge ; (m2) `itemIds` → `objectIds` dans le schéma
+`documents.generate` (local, jamais poussé) → `npm run typecheck` rouge (service, `proces-verbal.ts`, essais) ; (m3) réserves retirées
+de `campaignRestriction` (liste `reserves_campagne` non restreinte) → Marc et Claire rouges (réserve de CP-2 écrite) ; (m4)
+procès-verbal en version 1 sans la ligne → 7 rouges `bao14-proces-verbal`, 3 rouges `bao13-bibliotheque` ; (m5) réserve rangée
+retirée à la régénération → « régénération (documentId) » et Claire rouges. Toutes tuées.
+
+**Attentes changées (ancienne → nouvelle)**
+- `bao14-proces-verbal.test.ts` l. 75-78 (`report.lists`) : `[verifications 2]` → `[verifications 2, reserves_campagne « Réserves » 1]` ;
+  l. 81, 148, 192 (`restricted`, réserve) : `rows: 0` → `rows: 1` ; l. 111, 153 (rangés, réserve) : `itemIds: []` → `itemIds: [ids.r1]`.
+  L. 112-118 (« jamais rendus ») inchangées et vertes.
+- `bao14-recette.spec.ts` l. 228-236 : ajout « Bulletin de décembre à revoir » présent, « Report non repris » absent ; réserve `rows: 0` → `1` ;
+  commentaire « v1 n'a qu'une liste » → « v2 a deux listes ».
+- `bao13-bibliotheque.test.ts` l. 25 : titre « seul le bilan en version 2 … procès-verbal en version 1 » → « procès-verbal et bilan en
+  version 2 » ; l. 29 : `[1, 1, 1, 2]` → `[1, 1, 2, 2]` ; l. 48-49 : `reserves_campagne` ajouté aux emplacements et aux listes
+  (`['ref', 'statut', 'titre']`) ; l. 97 : version 2 pour le bilan **et** le procès-verbal.
+
+**Proposition de ligne pour le § 8 de `docs/CONTRACTS.md`** (la coordination l'écrit) : « 2026-12-01 — BAO-14 M5 (CH-279, jeton
+CH-131) : `documents.ts` exporte `GenerateParams` (= `z.infer` de `documents.generate`) et `ListRestriction`
+(= élément de `restrictLists`), seule déclaration du type ; aucun schéma changé ; additif. »
+
+**Limites** : aucune intégration sur l'assemblage (moment C à faire par la coordination, relecture niveau 3 avec la sonde « Lou »).
+Le refus de Nadia est la règle existante ; aucun droit nouveau. Les écrans ne sont pas changés (le type est le même en structure).
+
+**Constat (non corrigé, hors consigne)** : sur la tête, `documents.setBindings` a accepté pour un modèle v1 une correspondance de liste
+`reserves_campagne` absente du fichier ; elle a suffi à refuser Nadia, et l'essai « rangés » a vu l'identifiant de `r1` dans une réponse
+(non recherché laquelle). Sur le modèle v2 (emplacement présent), tout est vert. Hypothèse : une correspondance sans emplacement est
+gardée et lue par la génération et les écarts.
+
+**Demandes au coordinateur**
+1. `types.ts` l. 48 et `GenerateDialog.tsx` l. 35 emploient `import('…').ListRestriction` en ligne pour ne pas toucher l'en-tête de ces
+   fichiers ; si une ligne d'import est préférée, l'accorder (une ligne par fichier).
+2. Constat ci-dessus : à confier au responsable des documents (SD) pour examen (correspondance sans emplacement acceptée et lue).
