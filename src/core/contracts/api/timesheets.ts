@@ -134,6 +134,11 @@ export interface TimesheetReviewPeriodRow {
    * un autre viseur la vise (la ligne sans effet est alors remplacée). Absent sinon, et toujours absent dans un espace individuel.
    */
   voided?: true;
+  /**
+   * EQUIPE-DROITS 5 (D-274) : avec `ownPersonMissing` seulement — cette personne, **sans compte lié**, porte le nom du compte de l'appel
+   * (son nom ou une autre écriture). Avertissement seul : les gestes restent offerts. Absent sinon.
+   */
+  namedLikeCaller?: true;
 }
 
 /**
@@ -176,6 +181,12 @@ export interface TimesheetReviewSettings {
    * puis par nom. Périodes du réglage courant, sauf un jour couvert par un visa posé d'une autre période (sa période reste la sienne).
    */
   periods?: TimesheetReviewPeriodRow[];
+  /**
+   * EQUIPE-DROITS 5 (D-274) : en équipe, au viseur, en mode visa — le compte de l'appel n'est lié à **aucune personne** de la liste : ses
+   * propres temps ne sont pas reconnus dans ce tableau (aucune ligne `own`). Avertissement seul, aucun refus. Absent sinon (espace
+   * individuel, compte lié, compte qui ne vise pas, mode sans visa).
+   */
+  ownPersonMissing?: true;
 }
 
 /** Ligne du tableau « prévu, réalisé, reste à faire, écart ». */
