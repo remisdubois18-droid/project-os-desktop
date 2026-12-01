@@ -4,7 +4,12 @@
  * exacte (le noyau ne lit que la structure, jamais les pixels) mais des données d'image factices : un vrai décodeur ne les
  * afficherait pas. L'e2e fabrique ses JPEG réels dans la fenêtre du produit.
  */
-import { deflateSync } from 'node:zlib';
+
+/**
+ * `zlib` de Node, pris sans import : cette fixture est aussi compilée par le projet « web » (`tsconfig.web.json`, essais
+ * `unit-web`), qui n'a pas les types de Node. `process.getBuiltinModule` existe depuis Node 22.3 (le dépôt exige 22.13).
+ */
+const { deflateSync } = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process.getBuiltinModule('node:zlib') as { deflateSync(data: Uint8Array, options?: { level?: number }): Uint8Array };
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -114,7 +119,25 @@ export function jpeg(width: number, height: number, options: JpegOptions = {}): 
   return concat([0xff, 0xd8], ...(app0 ? [app0] : []), ...(options.extra ?? []), dqt, sof, dht, ...scans, [0xff, 0xd9]);
 }
 
-export const base64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64');
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+/** Base64 d'une suite d'octets, écrit ici (indépendant de l'aide du noyau, qu'il sert à éprouver). */
+export function base64(bytes: Uint8Array): string {
+  const out: string[] = [];
+  for (let k = 0; k < bytes.length; k += 3) {
+    const b0 = bytes[k]!;
+    const b1 = bytes[k + 1] ?? 0;
+    const b2 = bytes[k + 2] ?? 0;
+    out.push(B64[b0 >> 2]! + B64[((b0 & 3) << 4) | (b1 >> 4)]! + (k + 1 < bytes.length ? B64[((b1 & 15) << 2) | (b2 >> 6)]! : '=') + (k + 2 < bytes.length ? B64[b2 & 63]! : '='));
+  }
+  return out.join('');
+}
+
+/** Octets lus comme un texte latin (un signe par octet) : pour y chercher une chaîne en clair. */
+export function latin1(bytes: Uint8Array): string {
+  const out: string[] = [];
+  for (let k = 0; k < bytes.length; k += 8192) out.push(String.fromCharCode(...bytes.subarray(k, k + 8192)));
+  return out.join('');
+}
 
 /** Image de modèle (champ `images`) faite d'octets donnés : `mime`, `width` et `height` sont ceux que l'appelant annonce. */
 export function imageOf(id: string, mime: 'image/png' | 'image/jpeg', bytes: Uint8Array, width: number, height: number, extra: Record<string, unknown> = {}) {

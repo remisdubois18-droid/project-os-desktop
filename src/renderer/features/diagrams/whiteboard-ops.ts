@@ -12,9 +12,14 @@
  * double ou déjà porté (éléments et tracés partagent l'espace des identifiants). L'éditeur le tire de `newWhiteboardId`,
  * qui passe à l'aide commune `freeId` (`model-ops.ts`, exportée par TB-D17) l'union des identifiants des éléments **et**
  * des tracés.
+ *
+ * Images (étape TB-7) : `addImage` reçoit une image **déjà ré-encodée** (`whiteboard-image-input.ts`) ; le noyau la revalide
+ * comme le reste. La version du format suit les images, et c'est l'opération qui l'écrit (le noyau ne la choisit jamais) :
+ * 3 dès la première image, 2 quand la dernière est retirée (le champ `images` disparaît alors). Les images non touchées
+ * restent les mêmes objets d'un état à l'autre : la pile d'annulation ne recopie jamais leurs octets.
  */
 import { PosError } from '../../../core/contracts/errors';
-import { checkWhiteboard, displayLabel, whiteboardNodeColor, type DiagramColor, type WhiteboardEdge, type WhiteboardModel, type WhiteboardNode, type WhiteboardShape, type WhiteboardStroke, type WhiteboardStrokeWidth } from '../../../core/diagrams';
+import { checkWhiteboard, DIAGRAM_LIMITS, displayLabel, WHITEBOARD_IMAGE_SCHEMA_VERSION, WHITEBOARD_SCHEMA_VERSION, whiteboardImageText, whiteboardNodeColor, type DiagramColor, type WhiteboardEdge, type WhiteboardImage, type WhiteboardModel, type WhiteboardNode, type WhiteboardShape, type WhiteboardStroke, type WhiteboardStrokeWidth } from '../../../core/diagrams';
 import { cleanLabel, freeId } from './model-ops';
 
 /** Libellé de la couleur par défaut d'un élément : celle que rend la règle du noyau (`whiteboardNodeColor`), jamais recopiée (CH-12 ;
@@ -37,8 +42,8 @@ export function pushUndo(stack: readonly WhiteboardModel[], base: WhiteboardMode
  * Premier identifiant libre d'un élément (`n1`, `n2`…) ou, avec le préfixe `s`, d'un tracé : libre parmi les éléments **et**
  * les tracés (le noyau refuse un tracé qui porte l'identifiant d'un élément, et réciproquement).
  */
-export function newWhiteboardId(model: Pick<WhiteboardModel, 'nodes' | 'strokes'>, prefix: 'n' | 's' = 'n'): string {
-  return freeId(new Set([...model.nodes.map((n) => n.id), ...model.strokes.map((s) => s.id)]), prefix);
+export function newWhiteboardId(model: Pick<WhiteboardModel, 'nodes' | 'strokes' | 'images'>, prefix: 'n' | 's' | 'i' = 'n'): string {
+  return freeId(new Set([...model.nodes.map((n) => n.id), ...model.strokes.map((s) => s.id), ...(model.images ?? []).map((i) => i.id)]), prefix);
 }
 
 const refuse = (message: string): WhiteboardOpResult => ({ ok: false, message });
@@ -188,4 +193,91 @@ export function addStroke(model: WhiteboardModel, id: string, points: readonly n
 export function eraseStroke(model: WhiteboardModel, strokeId: string): WhiteboardOpResult {
   if (!model.strokes.some((s) => s.id === strokeId)) return refuse('Tracé introuvable.');
   return finish({ ...model, strokes: model.strokes.filter((s) => s.id !== strokeId) }, null, 'Tracé effacé.');
+}
+
+/* ------------------------------------------------------------------ Images (étape TB-7) */
+
+const findImage = (model: WhiteboardModel, id: string) => model.images?.find((i) => i.id === id);
+/** Nom d'une image dans une phrase : ce que le plan en dit (« Image : … » ou « Image sans description »). */
+const qi = (image: Pick<WhiteboardImage, 'label'>) => whiteboardImageText(image);
+
+/**
+ * Modèle portant ces images : version 3 et champ `images` s'il en reste, version 2 sans le champ sinon. Les clés gardent
+ * l'ordre du format.
+ */
+function withImages(model: WhiteboardModel, images: WhiteboardImage[]): WhiteboardModel {
+  const base = { kind: model.kind, nodes: model.nodes, edges: model.edges, strokes: model.strokes };
+  return images.length > 0 ? { schemaVersion: WHITEBOARD_IMAGE_SCHEMA_VERSION, ...base, images } : { schemaVersion: WHITEBOARD_SCHEMA_VERSION, ...base };
+}
+const withImage = (model: WhiteboardModel, id: string, change: (i: WhiteboardImage) => WhiteboardImage): WhiteboardModel => withImages(model, (model.images ?? []).map((i) => (i.id === id ? change(i) : i)));
+
+/**
+ * Taille dessinée d'une image posée : la sienne, réduite (ou agrandie) en gardant ses proportions pour tenir dans les bornes
+ * des tailles du modèle ; une image trop allongée pour y tenir en proportion est bornée côté par côté.
+ */
+export function fitImageSize(width: number, height: number): { w: number; h: number } {
+  const { minSize, maxSize } = DIAGRAM_LIMITS;
+  const k = Math.min(1, maxSize / Math.max(width, height));
+  const up = Math.max(1, minSize / Math.min(width * k, height * k));
+  const clamp = (v: number) => Math.min(maxSize, Math.max(minSize, Math.round(v)));
+  return { w: clamp(width * k * up), h: clamp(height * k * up) };
+}
+
+/**
+ * Pose une image ré-encodée, centrée sur `(cx, cy)`, à sa taille (bornée par `fitImageSize`). Le noyau juge le reste :
+ * octets, type, dimensions de l'en-tête, nombre, poids et total des points des images.
+ */
+export function addImage(model: WhiteboardModel, id: string, image: Pick<WhiteboardImage, 'mime' | 'data' | 'width' | 'height'>, cx: number, cy: number): WhiteboardOpResult {
+  const size = fitImageSize(image.width, image.height);
+  const px = spot(cx - size.w / 2);
+  const py = spot(cy - size.h / 2);
+  if (px === null || py === null) return refuse('Position non valide.');
+  const placed: WhiteboardImage = { id, mime: image.mime, data: image.data, width: image.width, height: image.height, x: px, y: py, w: size.w, h: size.h };
+  return finish(withImages(model, [...(model.images ?? []), placed]), id, 'Image ajoutée, sans description. F2 pour la décrire.');
+}
+
+/** Supprime une image ; sans image, le tableau blanc revient à la version 2 du format. */
+export function removeImage(model: WhiteboardModel, id: string): WhiteboardOpResult {
+  const image = findImage(model, id);
+  if (!image) return refuse('Image introuvable.');
+  return finish(withImages(model, (model.images ?? []).filter((i) => i.id !== id)), null, `${qi(image)} : supprimée.`);
+}
+
+/** Pose une image à une position (fin d'un glisser). */
+export function placeImage(model: WhiteboardModel, id: string, x: number, y: number): WhiteboardOpResult {
+  const image = findImage(model, id);
+  if (!image) return refuse('Image introuvable.');
+  const px = spot(x);
+  const py = spot(y);
+  if (px === null || py === null) return refuse('Position non valide.');
+  return finish(withImage(model, id, (i) => ({ ...i, x: px, y: py })), id, `${qi(image)} : déplacée.`);
+}
+
+/** Déplace une image d'un pas (clavier). */
+export function moveImage(model: WhiteboardModel, id: string, dx: number, dy: number): WhiteboardOpResult {
+  const image = findImage(model, id);
+  if (!image) return refuse('Image introuvable.');
+  const where = dx > 0 ? 'vers la droite' : dx < 0 ? 'vers la gauche' : dy > 0 ? 'vers le bas' : 'vers le haut';
+  const r = placeImage(model, id, image.x + dx, image.y + dy);
+  return r.ok ? { ...r, message: `${qi(image)} : déplacée ${where}.` } : r;
+}
+
+/** Taille dessinée d'une image (largeur et hauteur du panneau) ; les bornes sont celles du noyau. */
+export function resizeImage(model: WhiteboardModel, id: string, w: number, h: number): WhiteboardOpResult {
+  const image = findImage(model, id);
+  if (!image) return refuse('Image introuvable.');
+  const pw = spot(w);
+  const ph = spot(h);
+  if (pw === null || ph === null) return refuse('Taille non valide.');
+  if (pw === image.w && ph === image.h) return refuse('Taille inchangée.');
+  return finish(withImage(model, id, (i) => ({ ...i, w: pw, h: ph })), id, `${qi(image)} : ${pw} × ${ph}.`);
+}
+
+/** Description d'une image, lue par le lecteur d'écran ; vide : la description est retirée. */
+export function describeImage(model: WhiteboardModel, id: string, text: string): WhiteboardOpResult {
+  const image = findImage(model, id);
+  if (!image) return refuse('Image introuvable.');
+  const label = cleanLabel(text);
+  if (label === (image.label ?? '')) return refuse('Description inchangée.');
+  return finish(withImage(model, id, (i) => (label ? { ...i, label } : without(i, 'label'))), id, label ? `Description de l’image : « ${label} ».` : 'Description de l’image retirée.');
 }

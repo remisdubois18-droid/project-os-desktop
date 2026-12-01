@@ -8,9 +8,13 @@
  * Écran comme l'export (TB-5) : la couleur d'un élément est celle du SVG (`whiteboardNodeColor` : note jaune par défaut), le
  * remplissage d'une note est `NOTE_PADDING` du noyau, et le texte s'aligne comme dans le SVG (note et texte à gauche, au
  * milieu en hauteur ; formes au centre).
+ *
+ * Images (étape TB-7) : une image du modèle devient un nœud à part (`whiteboardImage`), sous les éléments ; son adresse est
+ * celle que le noyau écrit (`whiteboardImageDataUrl` : `data:` d'un PNG ou d'un JPEG au base64 contrôlé, jamais autre chose),
+ * son texte de remplacement celui du plan (`whiteboardImageText`). Une image n'a aucune poignée : aucune flèche n'y arrive.
  */
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
-import { displayLabel, NOTE_PADDING, whiteboardNodeBox, whiteboardNodeColor, whiteboardOutlineEntries, type DiagramColor, type WhiteboardModel, type WhiteboardShape } from '../../../core/diagrams';
+import { displayLabel, NOTE_PADDING, whiteboardImageDataUrl, whiteboardImageText, whiteboardNodeBox, whiteboardNodeColor, whiteboardOutlineEntries, type DiagramColor, type WhiteboardImage, type WhiteboardModel, type WhiteboardShape } from '../../../core/diagrams';
 
 /** Outils du tableau blanc : liste fermée. */
 export const WHITEBOARD_TOOLS = ['select', 'rect', 'ellipse', 'diamond', 'note', 'text', 'arrow', 'pen', 'eraser'] as const;
@@ -72,6 +76,52 @@ export function toWhiteboardFlowNodes(model: WhiteboardModel, selectedId: string
       ariaLabel: `${names.get(n.id) ?? displayLabel(n.label)}${task ? `, reliée à la tâche ${task}` : ''}`,
     };
   });
+}
+
+export interface WhiteboardImageData extends Record<string, unknown> {
+  /** Adresse `data:` écrite par le noyau depuis les octets validés. */
+  src: string;
+  /** Texte de remplacement : la description de l'image, ou « Image sans description ». */
+  alt: string;
+}
+
+export type WhiteboardImageFlowNode = Node<WhiteboardImageData, 'whiteboardImage'>;
+export type WhiteboardAnyFlowNode = WhiteboardFlowNode | WhiteboardImageFlowNode;
+
+/** Adresse `data:` d'une image, gardée par objet : une image non modifiée ne refait pas son adresse d'un rendu à l'autre. */
+const IMAGE_URLS = new WeakMap<WhiteboardImage, string | null>();
+function imageUrl(image: WhiteboardImage): string | null {
+  let url = IMAGE_URLS.get(image);
+  if (url === undefined) {
+    url = whiteboardImageDataUrl(image);
+    IMAGE_URLS.set(image, url);
+  }
+  return url;
+}
+
+/** Nœuds des images (TB-7), dans l'ordre du modèle, sous les éléments (`zIndex: 0`). Une image sans adresse valide n'est pas montrée. */
+export function toWhiteboardFlowImages(model: WhiteboardModel, selectedId: string | null, readOnly: boolean): WhiteboardImageFlowNode[] {
+  const out: WhiteboardImageFlowNode[] = [];
+  for (const image of model.images ?? []) {
+    const src = imageUrl(image);
+    if (src === null) continue;
+    const alt = whiteboardImageText(image);
+    out.push({
+      id: image.id,
+      type: 'whiteboardImage',
+      position: { x: image.x, y: image.y },
+      data: { src, alt },
+      width: image.w,
+      height: image.h,
+      draggable: !readOnly,
+      connectable: false,
+      selected: image.id === selectedId,
+      focusable: false,
+      zIndex: 0,
+      ariaLabel: alt,
+    });
+  }
+  return out;
 }
 
 export function toWhiteboardFlowEdges(model: WhiteboardModel): Edge[] {
