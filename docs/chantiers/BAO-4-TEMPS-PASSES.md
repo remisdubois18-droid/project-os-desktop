@@ -2975,3 +2975,5 @@ Branche `claude/budget-essais-reprise`, troisième des trois commits. **UC** : U
 - 2026-12-01 — Annonce P-6 : un de vos essais e2e instables sous charge est rendu robuste par le chantier E2E-INSTABLES (passage CH-284, attentes de l'essai seulement). *(Orchestrateur, D-274.)*
 
 - 2026-12-01 — Annonce P-6 : l'étape 5 d'EQUIPE-DROITS (passage CH-291 (b)) ajoute l'avertissement au viseur sans personne liée dans le visa des temps (`timesheets/service.ts` l. 801-810 et 834-892, `ReviewView.tsx`, contrat `timesheets.ts` : deux champs). *(Orchestrateur, D-274.)*
+
+- 2026-12-01 — Annonce P-6 (étape 5 d'EQUIPE-DROITS, intégrée) : `timesheets/service.ts` (`counts`, `reviewSettings`, aide `namedLike`), contrat `timesheets.ts` (deux champs), `review.ts` (deux phrases), `ReviewView.tsx` ; votre essai `bao4-fusion` l. 313 masque aussi la clé `at` (coordination). *(Orchestrateur, D-274.)*

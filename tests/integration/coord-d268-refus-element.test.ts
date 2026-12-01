@@ -160,7 +160,7 @@ describe('COORD-FUITES-D268, fuite 4 — élément : une seule réponse par natu
     });
     expect(await failure(w.a.call('checklist.add', { itemId: w.a1.id, text: 'X' }))).toMatchObject({
       code: 'FORBIDDEN',
-      message: expect.stringContaining('(checklist.add) sur le projet « Alpha » (type « action »)'),
+      message: expect.stringContaining('« Ajouter une case à la liste d’une action » sur le projet « Alpha » (type « action »)'), // 3b-D1 (D-274, intégration) : le libellé, jamais le nom de méthode
       details: { projectId: w.alpha.id, objectId: w.a1.id },
     });
     // La trace garde la cible réelle et le vrai message, avec la marque « refus neutre ».
@@ -249,7 +249,9 @@ describe('COORD-FUITES-D268, fuite 4 — cibles qui ne sont pas des éléments (
       // Lue de façon prouvée (Paul lit tout Alpha) : message actuel, projet nommé.
       await w.a.call('access.selectAccount', { accountId: paul.id });
       const kept = await failure(w.call(write, params));
-      expect(kept.message, name).toContain(`(${write}) sur le projet « Alpha »`);
+      // 3b-D1 (D-274, intégration) : le refus dit le libellé de la permission, jamais le nom de méthode.
+      expect(kept.message, name).toContain(`« ${ACCESS_RULES.get(write)!.label} » sur le projet « Alpha »`);
+      expect(kept.message, name).not.toContain(`(${write})`);
       expect(kept.details, name).toMatchObject({ projectId: w.alpha.id });
       expect(kept.details, name).not.toHaveProperty('readRequired');
       // Non lue : toutes les lectures sauf celles du groupe de la lecture de la table.
