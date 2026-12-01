@@ -4965,3 +4965,104 @@ réelles, mutations, limites, demandes. Pousser la branche. *(Orchestrateur, mom
 ### Journal de S2c-2
 
 ### Journal de S2c-3
+
+*(Session S2c-3, 2026-12-01, niveau 3. Tête de départ `01916cfb4` ; branche `claude/equipe-droits-s2c-3`. Marques : **[V]** vérifié
+par une commande exécutée, **[L]** lu dans le code, **[O]** limite ou point ouvert, **[D]** demande.)*
+
+**UC** : UC-08, UC-36. **Fichier créé** : `tests/integration/equipe-droits-s2c-entites.test.ts` (8 essais, 4 groupes). **Aucun
+fichier de `src/` changé** ; `profiles.ts` non touché ; aucune méthode à reclasser.
+
+**Montage** **[V]** : API réelles (`testEnv`, `BackendApp`), comme `equipe-droits-s1-indisponible`. Méthode d'essai `test.droits` :
+la méthode documentaire d'essai (`action`, `decision`, `reunion`, `note`) plus un type `seance` à deux traits (« réunion » et
+« document », rangé en Réunions par `profileRubricOfTraits`). Projet Alpha, une réunion, une action.
+
+**Point 1 — `module-rubric`, huit méthodes de réunion** **[V]**. **Voie choisie : écriture en base**, pas l'évolution de la
+méthode : les lignes sont créées par l'API sur la réunion (`meetings.addAgendaPoint` × 2, `addParticipant`, `addAttachment`,
+`createProposal` × 2), puis rattachées à l'action par `requireSession().db` (`UPDATE … SET meeting_id` sur `meeting_agenda`,
+`meeting_participants`, `meeting_attachments`, `meeting_proposals` ; pour la pièce jointe, `relative_path` suit, sinon
+`removeAttachment` refuse avant `context()` par la garde du dossier, `meetings/service.ts` l. 941-945).
+- Cible juste : les huit passent et écrivent chacune au moins un événement ; état final relu par `meetings.get`.
+- Cible rattachée à une action : les huit répondent `VALIDATION` « Cet élément n’est pas une réunion. » ; rien n'est écrit
+  (nombre d'événements, de points, de participants, de pièces, états des propositions, action relue : inchangés).
+- Garde ajoutée : rattachées à une `seance` (deux traits), les huit passent : un type à deux traits est bien une réunion pour le
+  service, et il est rangé en Réunions.
+- Essai mené en poste seul (sans équipe) : c'est le refus **du service** qui est prouvé, pas celui de `decide`.
+
+**Point 2 — `trait-rubrics`, `documents.generate` sans `documentId`** **[V]**. Modèle de type `note` : l'élément créé est une
+`note` ; modèle de type `seance` : l'élément créé est une `seance` (porte le trait « document », rangée en Réunions : d'où « la
+rubrique de chaque type qui porte le trait »). Type sans le trait : `documents.importTemplate` avec `typeKey: 'action'` refusé
+(`VALIDATION`, « Le type « Action » n’est pas un type de document (usage « document »). ») ; puis, en base, le type du modèle
+publié passé à `action` (`UPDATE document_templates SET type_key`) : `documents.generate` refusé par les mêmes mots, aucun
+élément créé.
+
+**Point 3 — `all-elements`, sept méthodes : état réel figé, aucun refus** **[V]**.
+- `meetings.restoreAttachmentFile` : sur une réunion, le fichier retiré du disque est reposé, sans événement, sans ligne changée
+  (ligne de `meeting_attachments` identique, révision de la réunion identique). Pièce rattachée en base à une action : le
+  service **rétablit quand même** (fichier posé sous `files/meetings/<action>/…`), sans rien écrire en base. Il ne passe donc pas
+  par `context()` : le classement prudent tient.
+- `docReview.giveVisa`, `inscribeVisa`, `changeVisa`, `close`, `withdraw` : toutes acceptées sur un document de type `seance`
+  (rangé en Réunions), ouvert par `documents.importFile` et `docReview.open` (API seules). Le service ne relit pas le type.
+- `documents.syncExternal { documentId }` sur ce même document : accepté, une version « hors application » enregistrée
+  (2 versions). Si l'un de ces services se met à refuser, l'essai tombe et le classement est relu.
+
+**Point 4 — preuve en produit par les permissions compilées (réserve B1)** **[V]**. Équipe activée ; un rôle d'avant
+(`access.createRole` avec `permissions`) porte la sortie de `compileProfile(profil, Alpha, types de la méthode d'Alpha)`,
+attribué à Paul sur Alpha (`access.assign`, portée projet). **`access.createRole` n'a refusé aucune permission** : le rôle
+rendu porte exactement la liste de `compileProfile` (comparaison entière, trois profils).
+- **Documents seule** (`documents: 'edit'`) : `docReview.giveVisa` est rendue pour `type:note` seulement, jamais sur le projet.
+  Paul vise le document de type `note` (**accordé**, visa « favorable », posé par Paul) ; sur le document de type `seance` :
+  **`FORBIDDEN`**, le visa reste vide. La conséquence retirée par la coordination (B1) est donc confirmée : un profil
+  « Documents » seul **vise** un document d'un type rangé en Documents, par la permission par type de S2a ; il ne vise pas un
+  type à deux traits (rangé en Réunions). **Rien n'est perdu du visa pour un type « document » simple.**
+- **Réunions seule** : en Modification, `meetings.restoreAttachmentFile` rendue pour `type:reunion` et `type:seance` (pas sur le
+  projet) : **accordée** à Paul (fichier rétabli) ; `meetings.removeAttachment` n'est pas rendue : **`FORBIDDEN`**, le fichier
+  reste. En Suppression, `removeAttachment` rendue sur le projet et les deux types : **accordée**, pièce retirée.
+- Aucun résultat ne diffère de l'attendu de la consigne.
+
+**Commandes et sorties réelles** **[V]** :
+- `npx vitest run tests/integration/equipe-droits-s2c-entites.test.ts` : `Test Files 1 passed (1)`, `Tests 8 passed (8)`.
+- Rejeu : `npx vitest run tests/unit/access.test.ts tests/unit/equipe-droits- tests/integration/equipe-droits-s1-indisponible.test.ts
+  tests/integration/equipe-droits-s2c- tests/integration/access.test.ts` : `Test Files 19 passed (19)`, `Tests 241 passed (241)`.
+- `npm run typecheck` : aucune erreur (état final). `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS`, au début et à la fin : « Verdict : aucun
+  chevauchement trouvé ».
+- `git diff 01916cfb4 -- src` : vide (0 ligne).
+
+**Mutation** **[V]** — contrôle du trait retiré de `context()` dans la copie de travail (`meetings/service.ts` l. 230 :
+`if (!type?.traits.includes('meeting')) throw` → `if (!type) throw`), puis remis aussitôt :
+
+```
+ ❯ tests/integration/equipe-droits-s2c-entites.test.ts (8 tests | 1 failed)
+     × cible juste : les huit passent ; même cible rattachée à une action : « Cet élément n’est pas une réunion. », rien n’est écrit
+-   "meetings.updateAgendaPoint : VALIDATION Cet élément n’est pas une réunion.",
+…   (les huit méthodes, même ligne)
++   "meetings.updateAgendaPoint : ACCEPTÉ",
++   "meetings.moveAgendaPoint : ACCEPTÉ",
++   "meetings.removeAgendaPoint : ACCEPTÉ",
++   "meetings.updateParticipant : ACCEPTÉ",
++   "meetings.removeParticipant : ACCEPTÉ",
++   "meetings.removeAttachment : ACCEPTÉ",
++   "meetings.acceptProposal : ACCEPTÉ",
++   "meetings.rejectProposal : ACCEPTÉ",
+ Test Files  1 failed (1)      Tests  1 failed | 7 passed (8)
+```
+
+TUÉE. Après remise : `git diff --stat -- src/backend` vide, `git status --short` sans fichier de `src/`.
+
+**Limites** **[O]** :
+1. Les essais sont des essais d'état (verts dès l'écriture) : le rouge d'abord n'était pas possible sans changer un service ;
+   seule la mutation ci-dessus les a fait tomber. Une seule mutation jouée (celle demandée).
+2. `documents.syncExternal { projectId }` (relevé d'un projet entier) n'est pas exercé : seul l'appel direct sur un document,
+   qui justifie le classement, l'est.
+3. `docReview.*` est figé sur un type à deux traits ; le cas « type qui a perdu le trait « document » après une évolution de la
+   méthode » (`docContext`) n'est pas monté.
+4. Point 4 : `restoreAttachmentFile` est accordée à Réunions seule par la permission **par type** (le crochet du module rend la
+   réunion) ; la permission de portée « projet » de cette méthode (toutes les rubriques d'éléments) n'est pas exercée ici.
+5. Le refus `FORBIDDEN` est relevé par son code, pas par ses mots (les mots des refus sont pour S3a).
+6. Les commits des points 1 à 3 portent le fichier d'essai tronqué à leur groupe (imports des groupes suivants déjà présents) ;
+   le typecheck a été joué sur l'état final seulement.
+
+**Demandes** **[D]** : aucune bloquante. Aucun service `module-rubric` ou `trait-rubrics` ne manque de refuser ; aucune permission
+refusée par `access.createRole`. À noter pour la coordination, sans demande de changement : `meetings.restoreAttachmentFile` pose
+un fichier sous le dossier de l'élément porteur quel que soit son type (constat du point 3, cas impossible par l'API) ; la
+demande 1 de S2b (B1) peut être close sur la preuve du point 4.
