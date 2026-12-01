@@ -240,6 +240,8 @@ responsable **lit, en lecture seule**, les projets de son équipe :
   donc plus, par l’historique, qui est le propriétaire du projet.
 - **Listes** : une liste (éléments, liens, références) ne montre que ce que le compte lit ; une dépendance vers un élément non lu
   d’un autre projet montre sa référence, son titre et son état, avec la mention « non consultable ici ».
+- **Masquage avant un assistant en ligne** : les noms et les montants à masquer sont cherchés dans tous les éléments du projet, même
+  ceux que le compte ne lit pas ; l’aperçu de l’envoi peut donc laisser deviner qu’un nom figure quelque part dans le projet.
 - Une écriture faite par un connecteur, un import ou un assistant sur un projet qui n’existe pas reçoit le même refus que sur un
   projet que le compte ne lit pas ; pour les étapes, les jalons, les photographies du planning et la migration d’un projet, ce
   refus peut encore différer (limite connue).
