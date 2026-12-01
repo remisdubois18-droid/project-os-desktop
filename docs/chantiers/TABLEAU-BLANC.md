@@ -2737,3 +2737,78 @@ l'essai.
 - **TB-7-D6 — SD, plus tard** (décision 5) : `view.ts` pourra réemployer `inspectWhiteboardImage` et `readPngChunks`.
 
 **Questions au propriétaire** : aucune nouvelle. Le choix « 32 millions de points » reste à lui signaler (coordination).
+
+---
+
+## TB-7, relance 1 (relecture du moment C, moment A, ORCH)
+
+- Relecture indépendante du moment A (niveau 3, Fable 5.2) : « prête avec corrections » ; A1 (phrases précises gardées, essais qui
+  tuent M11 et M12) et mineurs a1 à a6 repris ci-dessous. *(Orchestrateur, moment A, D-274.)*
+
+- Relecture indépendante du moment C de TB-7 (niveau 3, Fable 5.2, tête `a00bcc5bd`) : « **à corriger** », un bloquant (B1) et des
+  mineurs ; tout le reste est conforme (attendus 1 à 13, fuites D-267, CH-12, impression, mutations M3, M4, M7 à M10 tuées). *(Orchestrateur, moment A, D-274.)*
+
+- **⚠️ Niveau 3 : Fable 5.2.** Raison : fichier hostile et mémoire (garde de la décision 2). Branche `claude/tableau-blanc-7` (la même),
+  partie de sa tête `a00bcc5bd` ; fusionner d'abord `claude/orch-sauvegarde` (tête du lancement) et le dire au journal. **UC** : UC-27,
+  UC-16. Passages CH-141 et CH-287 (inchangés, plus l'ajout de D1 ci-dessous). *(Orchestrateur, moment A, D-274.)*
+
+**Attendu**, un commit par point, dans cet ordre *(Orchestrateur, moment A, D-274.)*
+1. **B1, borne du total des points contournée** :
+   - `src/core/diagrams/whiteboard-image.ts` (l. 397) : garde `for (let guard = 0; guard < 4096; guard++)` de `whiteboardImageHeader`
+     retirée ; la boucle reste bornée par la longueur du texte (`byte()` rend -1 en fin) ; le dire en commentaire d'une ligne.
+   - `src/core/diagrams/whiteboard-model.ts` (l. 282, `imagesProblem`) : un en-tête illisible (`null`, `data` étant un texte)
+     **refuse** le tableau blanc, au lieu d'être sauté ; aucune image n'échappe à la somme des points. La phrase nomme l'image et garde
+     la raison précise : `${imageName(id)} : ${whiteboardImageRecordProblem(image) ?? 'en-tête illisible.'}` (une seule image est lue,
+     puis le refus est rendu). Les phrases d'aujourd'hui (« JPEG incomplet. », « seules les images PNG et JPEG sont reçues… »,
+     « contenu qui n'est pas du base64 canonique. ») restent mot pour mot ; aucune attente existante ne change. Une `data` qui n'est pas
+     un texte reste jugée par la forme.
+   - Au rangement : refus d'un `DQT` de plus de 4 × 65 + 2 octets, d'un `DHT` de plus de 4 × (1 + 16 + 256) + 2 octets (1 094), d'un `DRI` d'une
+     longueur autre que 4.
+   - Essais, rouges d'abord, chacun attend la **phrase entière** : (a) 3 JPEG de 4 096 × 3 906 précédés de 4 100 `DQT` vides → la
+     phrase du total des points, jamais « en-tête illisible » ; sonde « aucun décodage » comme `tableau-blanc-7-modele` l. 101-107
+     (contenu altéré après la trame : le refus dit le total, pas le défaut du contenu) ; (b) 20 JPEG de 4 096 × 4 096 ainsi remplis →
+     même phrase ; (c) 3 JPEG de 4 096 × 3 906 précédés de 500 Ko d'octets `FF` → même phrase (la boucle va au bout du texte) ; (d) fichier
+     d'essai à part, `whiteboardImageHeader` remplacée par `vi.mock` partiel pour rendre `null` sur une image valide → « Image « i1 » :
+     en-tête illisible. » ; (e) JPEG tronqué avant la trame, SVG annoncé PNG, base64 non canonique : phrases d'aujourd'hui inchangées.
+     Mutations : (M11) garde de 4 096 remise, tuée par (a) ; (M12) en-tête `null` sauté, tuée par (d) ; le journal dit quel essai tue
+     laquelle.
+2. **m1, morceaux fabriqués** (fichier écrit à la main ; une image collée est déjà ré-encodée) : au rangement, `tRNS` ≤ 256 octets,
+   `PLTE` ≤ 768 octets et multiple de 3, un seul `IHDR`, `DQT` et `DRI` bornés comme au point 1. Essais : `tRNS` portant un texte de
+   300 octets, deux `IHDR`, `PLTE` de 769 octets → refusés. Nombre aussi : au plus 4 `DQT`, 8 `DHT`, 1 `DRI`, 1 `PLTE`, 1 `tRNS` ;
+   `PLTE` et `tRNS` avant le premier `IDAT`. Essais : 5 `DQT`, deux `tRNS` de 150 octets, `tRNS` après `IDAT` → refusés. Essais aux
+   bornes : `tRNS` de 256 octets, `PLTE` de 768, `DQT` de 262, `DHT` de 1 094 admis ; un octet de plus refusé. Le second `IHDR` se juge
+   dans `pngVerdict`, pas dans `readPngChunks` (refus et phrases de `checkPngBytes` inchangés, CH-287). Mutations (M13a à M13e) :
+   chaque borne retirée à son tour (`tRNS`, `PLTE`, second `IHDR`, `DQT`, `DRI`), chacune tuée. Limite à écrire au journal : un morceau
+   admis peut toujours porter quelques octets libres (une table de 64 octets) ; le guide ne promet rien de plus.
+3. **m2 et D4, mots de la borne** : la phrase de refus et le guide (`docs/guide/04-projets-vues.md`, lignes déjà bornées par CH-287)
+   disent « environ 33 millions de points en tout (deux images de 4 096 × 4 096) » ; aucun nombre brut « 33554432 » montré. Valeurs
+   gardées : 16 × 1 024² par image, 32 × 1 024² en tout (D-274, choix de la coordination, signalé au propriétaire). Même commit : la
+   ligne de D3 dans « Métadonnées retirées » du guide (l. 1494-1496 sur `a00bcc5bd` ; les bornes sont l. 1490-1491).
+4. **m3, phrase juste** : une largeur ou une hauteur annoncée au-delà de 4 096 nomme la borne (« Image : 4 096 points de côté au plus. »)
+   au lieu de « dimensions de l'en-tête attendues (nombres entiers) ». Essai : 4 097 de large.
+5. **m4, export PNG** : le journal dit que l'image paraît dans le PNG exporté (pixels relus par l'e2e) ; aucun refus n'est ajouté dans
+   `exportPng` (point 11, branche « elle y paraît »). Écrire au journal le nom de l'essai e2e et la ligne qui relit les pixels ; le
+   fichier `tests/unit-web/tableau-blanc-7-export-png.test.ts` n'est pas créé (le dire). La coordination rejoue l'e2e à l'intégration.
+6. **m6, phrase inexacte** : plusieurs fichiers déposés sur un tableau blanc ne disent plus « un schéma ne reçoit ni image… » ; phrase
+   propre au tableau blanc. Lieu : `DiagramEditor.tsx`, `refuseDrop` (l. 350 sur `a00bcc5bd`), pour un tableau blanc et plusieurs
+   fichiers seulement ; phrase entière « Dépôt refusé : un seul fichier à la fois. » ; un schéma, une adresse ou un HTML déposés gardent
+   leur phrase (e2e l. 279 inchangé). Attentes changées : `tests/unit-web/tableau-blanc-3-lecture-seule.test.ts` l. 199 et
+   `tests/unit-web/tableau-blanc-7-passage.test.ts` l. 122 (cas `twoFiles`) ; essai unit-web.
+
+> **Choix de la coordination (D-274, au plus prudent, réversibles)** : D1 (`readPngChunks` dans `whiteboard-image.ts`) **accordée** ; le
+> passage CH-287 inscrit en plus `src/core/diagrams/png.ts` l. 13-35, et TB-7 n'est plus retirable sans remettre l'aide. D2 (trois
+> attentes hors liste : `tableau-blanc-3-chargement`, `tableau-blanc-3-lecture-seule`, `tableau-blanc-1-modele` l. 149) **accordée**.
+> D3 (profil de couleur `APP2` retiré du JPEG ré-encodé, chemin d'entrée seulement) **accordée**, une ligne au guide (les couleurs d'une
+> photo à profil large peuvent changer très légèrement). D5 (TB-D7 close sans passage sur `anonymize.ts`) : confirmée par l'essai
+> d'intégration ; SAV la confirme au moment C. D6 : demande à SD à inscrire par la coordination (réemploi futur de
+> `whiteboardImageHeader` par `view.ts`, après B1). *(Orchestrateur, moment A, D-274.)*
+
+**Fichiers** : ceux de TB-7 (fiche, CH-141, CH-287 avec l'ajout de D1 et la ligne de `refuseDrop`), essais `tableau-blanc-7-*`, plus
+`tests/unit-web/tableau-blanc-3-lecture-seule.test.ts` l. 199 (m6). Jamais `diagram-export.ts`,
+`png-export.ts`, `.github/`, ni un contrat. *(Orchestrateur, moment A, D-274.)*
+
+**Rejeu** : `tableau-blanc-*`, `schemas-*`, essais de `print-html` ; `npm run typecheck`, `npm run lint:boundaries` ; e2e
+`tableau-blanc-*` relancés **après la fusion**, par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` après `node scripts/build.mjs` ;
+un seul vitest à la fois. *(Orchestrateur, moment A, D-274.)*
+
+**Rapport final** : UC, fichiers, commandes, résultats, mutations, limites, demandes. *(Orchestrateur, moment A, D-274.)*

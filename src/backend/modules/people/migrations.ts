@@ -49,4 +49,24 @@ export const peopleMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'people.0003_account_links',
+    description: 'Historique du lien entre une personne de la liste et un compte : qui l’a posé ou retiré, et quand (propre au poste)',
+    up(db) {
+      db.exec(`
+        -- EQUIPE-DROITS 5 (D-274, réponse 27) : une ligne par lien posé (linked = 1) ou retiré (linked = 0). Minimisation : la personne, le
+        -- compte relié, le compte auteur (identifiants seuls, aucun nom recopié) et la date ; id : ordre des lignes. Aucune clé étrangère :
+        -- retirer une personne efface ses lignes dans la même transaction ; 20 lignes par personne au plus (bornées à l'écriture).
+        CREATE TABLE people_account_links (
+          id INTEGER PRIMARY KEY,
+          person_id TEXT NOT NULL,
+          account_id TEXT NOT NULL,
+          by_account_id TEXT NOT NULL,
+          changed_at TEXT NOT NULL,
+          linked INTEGER NOT NULL CHECK (linked IN (0, 1))
+        );
+        CREATE INDEX people_account_links_person ON people_account_links (person_id, id);
+      `);
+    },
+  },
 ];

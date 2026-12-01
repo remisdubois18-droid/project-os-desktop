@@ -1028,3 +1028,5 @@ avant, 226 ms après ; `deep` 20 000 lignes et 1 000 noms, 9 672 ms avant, 255 m
 le coût reste élevé quand de très nombreux noms relevés partagent le même premier mot (3 000 noms « Jean … » : 13 s sur un
 texte de 200 000 caractères qui répète « jean ») ; un espace réel en est loin. Le « rouge d'abord » de cet essai a été lu, non
 rejoué par la relecture.
+
+- 2026-12-01 — Annonce P-6 (étape 5 d'EQUIPE-DROITS, intégrée, passage CH-291 (c)) : `sav-anon-inventaire.test.ts` reçoit la table `people_account_links` (une entrée dans `TABLES_FIGEES`, un bloc dans `INVENTAIRE`) ; à l'export anonymisé, compte relié et compte auteur sont remplacés, la date reste. *(Orchestrateur, D-274.)*

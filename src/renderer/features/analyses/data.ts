@@ -8,6 +8,7 @@ import type { AnalysisRecord } from '../../../core/contracts/api/analyses';
 import type { Project } from '../../../core/contracts/entities';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { readsEachItem } from '../projects/reads-each-item';
 
 export interface AnalysesView {
   /** `null` : le compte ne lit pas les analyses de ce projet (aucun appel fait). */
@@ -30,13 +31,14 @@ export async function loadAnalyses(project: WritableProject, includeArchived: bo
  * compte ne peut pas les lire (aucun appel fait) ; le comptage est alors refusé à l'écran plutôt que de compter des cartes archivées.
  */
 /**
- * Vrai si le compte lit **tous** les éléments du projet (`items.list` accordé sans condition, aperçu des droits sans trace,
- * aucun appel `items.list`) et si le projet n'est pas une copie (une copie ne porte qu'une partie des éléments). Sinon, un
- * comptage fait depuis `ctx.items` est marqué partiel.
+ * Vrai si le compte lit **tous** les éléments du projet et si le projet n'est pas une copie (une copie ne porte qu'une partie des
+ * éléments). Sinon, un comptage fait depuis `ctx.items` est marqué partiel. Aperçu des droits sans trace, aucun appel `items.list`.
+ * EQUIPE-DROITS, relance 1 de 1b, décision (f) : c'est l'aide commune des écrans (`readsEachItem` : `items.list` **et** `items.get`
+ * entiers, prédicat `wholeProjectReadable`) — avant, `items.list` seul, qui tenait pour complet le comptage d'un compte qui liste tout
+ * sans tout lire.
  */
 export async function readsAllItems(project: Pick<Project, 'id'> & { copy?: true | undefined }): Promise<boolean> {
-  if (project.copy) return false;
-  return (await permissionFor('items.list', project.id)) === 'yes';
+  return readsEachItem(project);
 }
 
 export async function loadArchivedIds(projectId: string): Promise<Set<string> | null> {

@@ -16,7 +16,8 @@ import { loadCalendarsFor } from '../../../api/workcal';
 import { capabilitiesFor, decisionFor } from '../../../components/permissions';
 import { useQuery } from '../../../api/hooks';
 import { readScreenScope } from './use-current-person';
-import { dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
+import { wholeProjectReadable } from '../../../../core/finance/earned-value';
+import { COLUMN_BUTTON_PARTIAL, dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
 import { undoDueRun } from './automation-due';
 import { wakeAfterPause } from './rules-due';
@@ -34,12 +35,14 @@ interface Loaded {
   dueSet: boolean;
   rights: RunRights;
   readTemplates: boolean;
+  /** Décision (f) de la relance 1 de 1b : le compte ne lit pas chaque élément du projet. */
+  partial: boolean;
   me: string;
   state: AutomationState | null;
 }
 
 /** Droits lus sans trace. Droit partiel = non : un bouton n'est jamais appliqué à moitié (le bouton est grisé avec sa phrase). */
-export async function readRights(projectId: string): Promise<{ account: AccountPin; list: boolean; manage: boolean; dueSet: boolean; rights: RunRights; readTemplates: boolean }> {
+export async function readRights(projectId: string): Promise<{ account: AccountPin; list: boolean; manage: boolean; dueSet: boolean; rights: RunRights; readTemplates: boolean; /** EQUIPE-DROITS, relance 1 de 1b, décision (f) : le compte ne lit pas chaque élément du projet (un bouton de colonne ne s'applique pas). */ partial: boolean }> {
   const methods = ['automation.list', 'automation.saveButton', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'items.update', 'board.archiveCards', 'comment.add', 'items.create', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'board.restoreCards', 'label.get', 'board.getDone', 'board.getTemplates', 'automation.setDueRepeat'];
   // Deux lectures sans trace pour toute la liste (même règle que `permissionFor` : hors équipe tout est permis ; « selon l'élément » compte pour « non »).
   const status = await call('access.status');
@@ -55,6 +58,8 @@ export async function readRights(projectId: string): Promise<{ account: AccountP
     manage: ok('automation.saveButton'),
     dueSet: ok('automation.setDueRepeat'),
     readTemplates: ok('board.getTemplates'),
+    // Décision (f) : même aperçu (aucun appel de plus), prédicat unique du noyau (`items.list` et `items.get` entiers). Hors équipe : tout est lu.
+    partial: status.team ? !wholeProjectReadable({ account: true, capabilities: decisions }) : false,
     rights: {
       place: ok('board.placeCard'),
       setDone: ok('board.setDone'),
@@ -89,9 +94,14 @@ export async function loadDueDays(me: string, today: string, projectId?: string)
   }
 }
 
-/** Phrase du bouton grisé (droits manquants), ou `null` : le bouton se presse. Même règle que l'aperçu (`planButtonRun`). */
-export function blockedOf(spec: ButtonSpec, rights: RunRights, writable: boolean): string | null {
+/**
+ * Phrase du bouton grisé (droits manquants), ou `null` : le bouton se presse. Même règle que l'aperçu (`planButtonRun`).
+ * `partial` (EQUIPE-DROITS 1b-suite, 1b-R1-D3) : le compte ne lit pas chaque élément du projet — un bouton de colonne est grisé avec la
+ * phrase de l'aperçu (`previewOf` garde sa garde : deux gardes, une condition).
+ */
+export function blockedOf(spec: ButtonSpec, rights: RunRights, writable: boolean, partial = false): string | null {
   if (!writable) return 'Ce projet ne se modifie pas : le bouton ne s’appuie pas.';
+  if (partial && spec.target.kind === 'column') return COLUMN_BUTTON_PARTIAL;
   const missing = spec.steps.filter((s) => !rights[STEP_RIGHT[s.kind]]).map((s) => s.kind);
   if (spec.target.kind === 'new' && !rights.create) missing.push('move');
   if (missing.length > 0) return blockedSentence(missing);
@@ -119,6 +129,8 @@ export interface AutomationsUi {
   dueSet: boolean;
   /** Projet modifiable (actif, pas une copie) : sinon les boutons se lisent seulement. */
   writable: boolean;
+  /** Le compte ne lit pas chaque élément du projet (décision (f)) : un bouton de colonne est grisé (`blockedOf`). */
+  partial: boolean;
   me: string;
   /** Identifiant opaque de ce poste (session d'écran). */
   station: string;
@@ -152,7 +164,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   const { projectId, viewKey, def, skip, writable } = a;
   const q = useQuery<Loaded>(
     async () => {
-      const empty: Loaded = { list: false, manage: false, dueSet: false, rights: NO_RIGHTS, readTemplates: false, me: '', state: null };
+      const empty: Loaded = { list: false, manage: false, dueSet: false, rights: NO_RIGHTS, readTemplates: false, partial: false, me: '', state: null };
       if (skip) return empty;
       const r = await readRights(projectId);
       if (!r.list) return { ...empty, ...r, state: null };
@@ -169,7 +181,8 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   const rights = d?.rights ?? NO_RIGHTS;
   const me = d?.me ?? '';
   const today = useCallback(() => toIsoDate(new Date()), []);
-  const board = useCallback(() => readButtonContext(callAny, { projectId, viewKey, def, me, read }), [projectId, viewKey, def, me, read]);
+  const partial = d?.partial ?? false;
+  const board = useCallback(() => readButtonContext(callAny, { projectId, viewKey, def, me, read, partial }), [projectId, viewKey, def, me, read, partial]);
   // Aperçu et appui : le tableau avec les jours de travail (lus seulement si le bouton pose une échéance en jours de travail).
   const boardWithDays = useCallback(
     async (spec: ButtonSpec) => {
@@ -288,6 +301,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
     manage: writable && (d?.manage ?? false),
     dueSet: writable && (d?.dueSet ?? false),
     writable,
+    partial,
     me,
     station: STATION,
     today,

@@ -35,18 +35,9 @@ async function sansDefilementHorizontal(page: Page, ou: string) {
 
 /** Mots interdits à l’écran d’une personne non informaticienne. */
 async function motsDeLaPersonne(page: Page, ou: string) {
-  // Connu et laissé (D-219) : le tableau « Mes permissions » (`PermissionsTable.tsx`, « accordée(s) », textes du catalogue des droits,
-  // dont « dérogation tracée ») relève de la grille des droits, en pause : il n'est pas relu ici.
   const texte = await page.evaluate(() => {
-    interface Noeud {
-      cloneNode(profond: boolean): Noeud;
-      querySelectorAll(selecteur: string): { forEach(f: (e: { remove(): void }) => void): void };
-      textContent: string | null;
-    }
-    const doc = (globalThis as unknown as { document: { body: Noeud } }).document;
-    const copie = doc.body.cloneNode(true);
-    copie.querySelectorAll('.access-effective').forEach((e) => e.remove());
-    return copie.textContent ?? '';
+    const doc = (globalThis as unknown as { document: { body: { textContent: string | null } } }).document;
+    return doc.body.textContent ?? '';
   });
   for (const [nom, motif] of [['« (s) »', /.{0,60}\(s\).{0,40}/], ['« dérogation »', /.{0,60}dérogation.{0,40}/i], ['apostrophe droite', /.{0,40}\b[a-zàâçéèêëîïôûù]'[a-zàâçéèêëîïôûù].{0,40}/i]] as const) {
     expect(motif.exec(texte)?.[0], `${nom} sur « ${ou} »`).toBeUndefined();
@@ -521,17 +512,6 @@ async function choisirCompte(page: Page, nom: string, code: string) {
   await expect(d).toBeHidden();
   await expect(page.getByTestId('access-current-account')).toHaveText(nom);
 }
-
-// Demande W3-5-A (voir la fiche) : le refus d’écriture d’un compte en lecture affiche encore le nom de la méthode entre parenthèses,
-// « (items.create) » : un nom technique pour une personne qui ne gère pas les droits. Texte commun à tous les refus de droits
-// (`src/backend/modules/access/service.ts`, repris par une dizaine d’essais) : changement large, relevant de la grille des droits (en pause).
-test.fixme('Demande W3-5-A · le refus d’un compte en lecture ne montre aucun nom de méthode', async () => {
-  await ouvrirProjet(pageA, 'Alpha');
-  await pageA.getByRole('button', { name: '+ Action' }).click();
-  await pageA.getByRole('dialog').getByLabel('Titre').fill('Action refusée');
-  await pageA.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
-  await expect(pageA.getByRole('alert').first()).not.toContainText(/\b[a-z]+\.[a-zA-Z]+\b/);
-});
 
 test('8 · relance du poste B au milieu du parcours : rien n’est perdu ; compte créé sur A après l’inscription, son jeton demande une synchronisation', async () => {
   test.setTimeout(300_000);

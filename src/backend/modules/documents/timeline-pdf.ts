@@ -8,7 +8,6 @@
  * de l'écran. Aucun titre d'un élément non lu n'atteint le document. Destination : mêmes refus que l'impression d'un tableau (règle reprise de
  * `export-board.ts`).
  */
-import { existsSync, statSync } from 'node:fs';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { planningSpan } from '../../../core/domain/workday-spans';
@@ -22,8 +21,7 @@ export async function exportTimeline(ctx: ModuleContext, p: ApiParams<'documents
   const session = ctx.requireSession();
   // Destination d'abord : rien n'est lu ni imprimé si elle est refusée.
   checkFileName(p.targetPath);
-  if (existsSync(p.targetPath) && statSync(p.targetPath).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.', { path: p.targetPath });
-  const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le PDF de la frise', example: 'C:\\Users\\vous\\Documents\\planning.pdf', extension: '.pdf' });
+  const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le PDF de la frise', example: 'C:\\Users\\vous\\Documents\\planning.pdf', extension: '.pdf', refuseTypedDirectory: true });
   checkFileName(target.path);
 
   const detail = await ctx.app.call('projects.get', { id: p.projectId });

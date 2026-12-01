@@ -1238,3 +1238,5 @@ si elle nomme la constante ; ce n'est pas à la session.
 - 2026-12-01 — **Reprise (source unique de la phrase du score), moment C et intégration** : relecture indépendante (niveau 1, Opus 5.5) « conforme » ; mineur gardé comme limite (assertion sans effet dans `bao22-dossier-refus-dossier` l. 50, cas déjà couvert par le dossier vide et l'imprimante non appelée). Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
 
 - 2026-12-01 — Annonce P-6 : la demande « une seule aide pour le contrôle « chemin = dossier » » est confiée au chantier EXPORT-CHEMIN-DOSSIER (passage CH-286). *(Orchestrateur, D-274.)*
+
+- 2026-12-01 — Annonce P-6 : à l'intégration de la relance 1 de 1b (EQUIPE-DROITS), la coordination a recalé une attente d'un de vos essais (« lire tout le projet » exige désormais `items.list` **et** `items.get` entiers ; le tableau de bord lit l'aperçu des droits pour sa mention « lecture partielle »). *(Orchestrateur, D-274.)*
