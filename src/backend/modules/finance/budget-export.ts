@@ -18,7 +18,6 @@
  *   contrôle `%PDF-` ; classeur par la brique commune `printWorkbook` avec l'option des cellules typées (CH-160), mis en
  *   archive par `ZipWriter` ; écriture par `writeExportFile`. Rien n'est écrit dans l'espace ; aucun événement.
  */
-import { existsSync, statSync } from 'node:fs';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import type { RiskRegister } from '../../../core/contracts/api/risks';
@@ -26,7 +25,11 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { printWorkbook } from '../../../core/documents/print-workbook';
 import { budgetExportDocument } from '../../../core/finance/budget-export';
-import { BUDGET_OVERRUN_NOT_IN_FILE, budgetOverrunSection, readOverrunHistory } from '../../../core/finance/budget-overruns';
+import { BUDGET_OVERRUN_NOT_IN_FILE, budgetOverrunSection, readOverrunLine } from '../../../core/finance/budget-overruns';
+import type { HistoryEvent, Item } from '../../../core/contracts/entities';
+import { newId } from '../../../core/domain/ids';
+import type { ServiceOperationKind } from '../../workspace/call-context';
+import type { WorkspaceSession } from '../../workspace/session';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
 import type { ModuleContext } from '../types';
@@ -44,10 +47,32 @@ async function readsHistory(ctx: ModuleContext, projectId: string): Promise<bool
   return decision === 'always' || decision === 'granted' || decision === 'partial';
 }
 
+/** Nature des décisions à blanc de l'export (lecture seule ; message jamais rendu). */
+const EXPORT_DECISION = 'budgetExport' as string as ServiceOperationKind;
+
+/**
+ * Le compte de l'appel lit-il l'historique de cette ligne ? Décision à blanc de `history.list` sur la ligne lue, sans trace
+ * (EQUIPE-DROITS étape 2, n° 15 ; annonce P-6, passage CH-294) : la décision de l'appel réel, sans son refus inscrit. Ligne absente,
+ * fiche illisible ou décision qui échoue : non (côté prudent).
+ */
+function readsLineHistory(session: WorkspaceSession, projectId: string, lineId: string): boolean {
+  try {
+    const row = session.db.get<{ type_key: string; title: string; state: string | null; fields: string }>('SELECT type_key, title, state, fields FROM items WHERE id = ? AND project_id = ?', lineId, projectId);
+    if (!row) return false;
+    const fields: unknown = JSON.parse(row.fields);
+    if (fields === null || typeof fields !== 'object' || Array.isArray(fields)) return false;
+    const actor = session.actor;
+    const operation = { kind: EXPORT_DECISION, operationId: session.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
+    const target = { projectId, typeKey: row.type_key, objectId: lineId, subject: { title: row.title, state: row.state, fields: fields as Item['fields'] } };
+    return session.checkServiceWrite({ operation, action: 'update', method: 'history.list', target }).allowed;
+  } catch {
+    return false;
+  }
+}
+
 export async function exportBudget(ctx: ModuleContext, p: ApiParams<'finance.exportBudget'>): Promise<ApiResult<'finance.exportBudget'>> {
   const session = ctx.requireSession();
   // Destination d'abord : rien n'est lu ni imprimé si elle est refusée.
-  if (existsSync(p.targetPath) && statSync(p.targetPath).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.', { path: p.targetPath });
   const extension = `.${p.format}`;
   const target = prepareExportTarget(p.targetPath, {
     workspaceDir: session.info.directory,
@@ -55,6 +80,7 @@ export async function exportBudget(ctx: ModuleContext, p: ApiParams<'finance.exp
     what: 'Le budget exporté',
     example: `C:\\Users\\vous\\Documents\\Budget${extension}`,
     extension,
+    refuseTypedDirectory: true,
   });
 
   const detail = await ctx.app.call('projects.get', { id: p.projectId });
@@ -68,7 +94,13 @@ export async function exportBudget(ctx: ModuleContext, p: ApiParams<'finance.exp
     }
   }
   // Étape 4d : dépassements des seules lignes du budget lu ; historique lu seulement s'il est demandé, ligne par ligne (droit vérifié par l'API).
-  const history = p.overrunHistory ? await readOverrunHistory((q) => ctx.app.call('history.list', q), summary.lines) : null;
+  // EQUIPE-DROITS étape 2 (n° 15) : décision à blanc avant chaque lecture — refusée : aucun appel (donc aucun refus inscrit), la ligne
+  // reste à l'état présent avec sa phrase (`null`) ; accordée : appel comme avant, le filtre de l'historique décide les événements.
+  let history: Map<string, HistoryEvent[] | null> | null = null;
+  if (p.overrunHistory) {
+    history = new Map();
+    for (const line of summary.lines) history.set(line.id, readsLineHistory(session, p.projectId, line.id) ? await readOverrunLine((q) => ctx.app.call('history.list', q), line.id) : null);
+  }
   const overruns = budgetOverrunSection(detail.method.definition, summary, history, history === null && (await readsHistory(ctx, p.projectId)) ? { notice: BUDGET_OVERRUN_NOT_IN_FILE } : {});
   const now = new Date();
   const { doc, typed } = budgetExportDocument({

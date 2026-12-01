@@ -310,7 +310,7 @@ async function team(remiRoles: (alpha: string, beta: string) => readonly [string
 }
 
 /** Réponse sans identifiants ni dates (ils diffèrent d'un espace à l'autre). */
-const shape = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (key, value: unknown) => (/^id$|Id$|At$/.test(key) && value !== null ? '…' : value)));
+const shape = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (key, value: unknown) => (/^id$|Id$|At$|^at$/.test(key) && value !== null ? '…' : value)));
 
 describe('BAO-4 D4 : droits et fuites (équipe)', () => {
   it('7. un Responsable d’Alpha seulement fusionne Claire (temps dans Beta, qu’il ne lit pas) avec Paul : réponse, historique et refus identiques à une fusion sans temps ; les temps de Beta suivent', async () => {

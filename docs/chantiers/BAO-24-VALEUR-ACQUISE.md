@@ -1362,3 +1362,5 @@ Branche `claude/bao-24-valeur-acquise-2a-r3`, partie de `591c07cdb` (`claude/orc
   *(Session BAO-24 étape 2a relance 3.)*
 
 - 2026-12-01 — **Relance 3 de l'étape 2a, moment C et intégration** : relecture indépendante (niveau 1, Opus 5.5) « conforme avec réserves », aucun bloquant (117 puis 414 essais verts ; mutations r1 à r5 tuées). Intégrée dans `integ-d274c`. Demandes : **D1 accordée** (la copie `bao24-02` est remplacée par la copie recalée au prochain rejeu e2e, chiffres inchangés 1 600 €, 0,64, 0,80 ; seule la phrase change) ; **D2 : choix prudent gardé** (une tâche au reste calculé sans prévu, cas du noyau seul, impossible par le serveur, est aussi bornée à 90 % : limite écrite). Mineur m1 (« dépasse » contre « atteint ») : même résultat à l'égalité, gardé. *(Orchestrateur, intégration, D-274.)*
+
+- 2026-12-01 — Annonce P-6 : à l'intégration de la relance 1 de 1b (EQUIPE-DROITS), la coordination a recalé une attente d'un de vos essais (« lire tout le projet » exige désormais `items.list` **et** `items.get` entiers ; le tableau de bord lit l'aperçu des droits pour sa mention « lecture partielle »). *(Orchestrateur, D-274.)*

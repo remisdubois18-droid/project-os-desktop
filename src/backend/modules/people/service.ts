@@ -5,6 +5,11 @@
  * réécrits (`src/backend/modules/core/**` reste intact) : une fusion pose un alias, que les lectures regroupées lisent.
  * Les temps passés suivent par le port du module des temps (BAO-4, demande D4, D-274).
  *
+ * EQUIPE-DROITS 5 (D-274, réponse 27) — **historique du lien personne-compte** : toute écriture qui pose ou retire un lien écrit une ligne
+ * de `people_account_links` (`logLink` : personne, compte relié, compte auteur par son identifiant, date, sens), dans la même transaction,
+ * jamais au Journal ; 20 lignes par personne ; effacées avec la personne (`remove`), rattachées à la personne gardée (`merge`) ; rendues
+ * par `list` seulement à qui tient `people.setAccount`.
+ *
  * **Aucun alias sans confirmation** (relance 1, B2) : un alias n'est posé que par `merge` et par `setAccount` vers un compte d'un autre
  * nom, tous deux confirmés ; `add` et `rename` n'en posent jamais (`rename` échange seulement deux écritures déjà fusionnées, en gardant
  * la confirmation d'origine). **Une fusion ne déplace que l'écriture confirmée** (B3, `planMerge`).
@@ -22,8 +27,9 @@ import { directoryOf, distinctPairOf, keptAfterMerge, PEOPLE_DISTINCT_MAX, PEOPL
 import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { newId } from '../../../core/domain/ids';
 import { NO_TIMESHEETS_PEOPLE, TIMESHEETS_PEOPLE_SERVICE, type TimesheetsPeoplePort } from '../../../core/timesheets';
+import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
-import { readPeople } from './read';
+import { readAccountLinks, readPeople } from './read';
 
 /** Comptes actifs de l'équipe (identifiant, nom affiché) ; `null` : espace individuel. */
 export type TeamAccounts = readonly { id: string; name: string }[] | null;
@@ -37,11 +43,51 @@ const SELF_LINK = 'Vous ne pouvez pas vous relier vous-même à une personne de 
 const SELF_MERGE = 'Vous ne pouvez pas fusionner un nom dans votre propre personne : demandez-le à un autre chef de projet ou à l’administrateur.';
 const twoAccounts = (a: string, b: string) => `« ${a} » et « ${b} » sont deux comptes de l’équipe : deux comptes ne se fusionnent pas.`;
 
+/** EQUIPE-DROITS 5 : lignes d'historique du lien gardées par personne ; les plus anciennes au-delà sont effacées à l'écriture. */
+const PERSON_ACCOUNT_LINKS_MAX = 20;
+/** Nature de l'opération déclarée à la décision d'accès (décision à blanc, sans trace). */
+const PEOPLE_DECISION = 'people' as string as ServiceOperationKind;
+
 export class PeopleService {
   constructor(private readonly s: WorkspaceSession) {}
 
+  /** La liste ; l'historique des liens (`accountLinks`) seulement pour qui tient la liste (D-274, réponse 27). */
   list(): PeopleState {
-    return readPeople(this.s.db);
+    const state = readPeople(this.s.db);
+    return this.holdsList() ? { ...state, accountLinks: readAccountLinks(this.s.db) } : state;
+  }
+
+  /**
+   * Ce compte tient-il la liste (`people.setAccount`) ? Décision à blanc, **sans trace**, pour l'auteur réel (même forme que les jours de
+   * travail) ; une décision qui échoue vaut « non ». Espace individuel : oui (la seule personne).
+   */
+  private holdsList(): boolean {
+    try {
+      const actor = this.s.actor;
+      const operation = { kind: PEOPLE_DECISION, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
+      return this.s.checkServiceWrite({ operation, action: 'update', method: 'people.setAccount', target: { projectId: null } }).allowed;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Historique du lien (EQUIPE-DROITS 5) : une ligne pour un lien posé (`linked`) ou retiré — qui (identifiant du compte de l'appel, jamais
+   * son nom) et quand. Seule écriture de la table avec `remove` et `merge` ; appelée dans la transaction de l'écriture.
+   */
+  private logLink(personId: string, accountId: string, linked: boolean): void {
+    this.s.db.run('INSERT INTO people_account_links (person_id, account_id, by_account_id, changed_at, linked) VALUES (?, ?, ?, ?, ?)', personId, accountId, this.s.actor.id, this.s.now(), linked ? 1 : 0);
+    this.trimLinks(personId);
+  }
+
+  /** Borne de l'historique d'une personne : les lignes les plus anciennes au-delà de `PERSON_ACCOUNT_LINKS_MAX` sont effacées. */
+  private trimLinks(personId: string): void {
+    this.s.db.run(
+      'DELETE FROM people_account_links WHERE person_id = ? AND id NOT IN (SELECT id FROM people_account_links WHERE person_id = ? ORDER BY id DESC LIMIT ?)',
+      personId,
+      personId,
+      PERSON_ACCOUNT_LINKS_MAX,
+    );
   }
 
   private person(state: PeopleState, id: string) {
@@ -80,7 +126,9 @@ export class PeopleService {
       const account = PeopleService.accountNamed(accounts, check.name);
       const holder = account ? state.people.find((p) => p.accountId === account.id) : undefined;
       if (holder) throw new PosError('VALIDATION', `« ${check.name} » est le nom d’un compte de l’équipe, déjà lié à « ${holder.name} » : le nom du compte fait foi.`);
-      this.s.db.run('INSERT INTO people (id, name, account_id, created_at) VALUES (?, ?, ?, ?)', newId(), check.name, account?.id ?? null, this.s.now());
+      const id = newId();
+      this.s.db.run('INSERT INTO people (id, name, account_id, created_at) VALUES (?, ?, ?, ?)', id, check.name, account?.id ?? null, this.s.now());
+      if (account) this.logLink(id, account.id, true);
       return this.list();
     });
   }
@@ -147,6 +195,7 @@ export class PeopleService {
       if (accountId === null) {
         if (restore === null) {
           this.s.db.run('UPDATE people SET account_id = NULL WHERE id = ?', id);
+          if (person.accountId !== null) this.logLink(id, person.accountId, false);
           return this.list();
         }
         const alias = person.aliases.find((a) => sameName(a.name, restore));
@@ -156,6 +205,7 @@ export class PeopleService {
         }
         this.s.db.run('DELETE FROM people_aliases WHERE person_id = ? AND alias = ?', id, alias.name);
         this.s.db.run('UPDATE people SET name = ?, account_id = NULL WHERE id = ?', alias.name, id);
+        if (person.accountId !== null) this.logLink(id, person.accountId, false);
         return this.list();
       }
       if (restore !== null) throw new PosError('VALIDATION', 'Reprendre un ancien nom ne va qu’avec « Aucun compte ».');
@@ -185,6 +235,11 @@ export class PeopleService {
         }
       }
       this.s.db.run('UPDATE people SET account_id = ? WHERE id = ?', accountId, id);
+      // Historique : rien si le même compte est relié de nouveau ; changement de compte : « retiré » de l'ancien, puis « posé » du nouveau.
+      if (person.accountId !== accountId) {
+        if (person.accountId !== null) this.logLink(id, person.accountId, false);
+        this.logLink(id, accountId, true);
+      }
       return this.list();
     });
   }
@@ -193,6 +248,7 @@ export class PeopleService {
     return this.s.tx(() => {
       this.person(this.list(), id);
       this.s.db.run('DELETE FROM people_aliases WHERE person_id = ?', id);
+      this.s.db.run('DELETE FROM people_account_links WHERE person_id = ?', id);
       this.s.db.run('DELETE FROM people WHERE id = ?', id);
       return this.list();
     });
@@ -238,8 +294,14 @@ export class PeopleService {
         if (plan.removePersonId === null && state.people.length >= PEOPLE_MAX) throw new PosError('VALIDATION', `La liste garde ${PEOPLE_MAX} personnes au plus.`);
         keepId = newId();
         this.s.db.run('INSERT INTO people (id, name, account_id, created_at) VALUES (?, ?, ?, ?)', keepId, plan.keep.name, after.link, this.s.now());
+        if (after.link !== null) this.logLink(keepId, after.link, true);
       }
-      if (plan.removePersonId !== null) this.s.db.run('DELETE FROM people WHERE id = ?', plan.removePersonId);
+      if (plan.removePersonId !== null) {
+        this.s.db.run('DELETE FROM people WHERE id = ?', plan.removePersonId);
+        // Historique du lien de la personne absorbée : il suit la personne gardée (comme ses temps), borne réappliquée.
+        this.s.db.run('UPDATE people_account_links SET person_id = ? WHERE person_id = ?', keepId, plan.removePersonId);
+        this.trimLinks(keepId!);
+      }
       this.addAlias(keepId!, plan.alias);
       // BAO-4, demande D4 (D-274) : les temps passés de la personne absorbée suivent la personne gardée, par le port du module des temps
       // (clé de service, sans import du module), dans cette transaction : s'il échoue, toute la fusion est annulée. Le nombre qu'il rend

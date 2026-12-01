@@ -12,19 +12,29 @@ import type { SortCard, SortCriterion } from '../../../../core/domain/board-sort
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { permissionFor } from '../../../components/permissions';
+import { readsEachItem } from '../reads-each-item';
 
-/** Droits de trier (`board.sortColumn`) et de copier une colonne (`board.copyColumn`), lus sans trace ; relus quand les comptes ou les droits changent. */
-export function useSortRights(projectId: string, skip: boolean): { sort: boolean; copy: boolean } {
+/** Phrase d'un tableau dont le compte ne lit pas chaque carte (décision (f)) : ce qui n'est pas proposé, et pourquoi. */
+export const BOARD_PARTIAL_READ =
+  'Votre compte ne lit pas chaque élément de ce projet : le tri d’une colonne, les boutons de colonne, la copie du tableau et son enregistrement comme modèle ne sont pas proposés (ils ne porteraient que sur les cartes que vous lisez).';
+
+/**
+ * Droits de trier (`board.sortColumn`) et de copier une colonne (`board.copyColumn`), lus sans trace ; relus quand les comptes ou les droits changent.
+ * Décision (f) : le tri n'est offert qu'à un compte qui lit chaque élément (`readsEachItem`) — trier les seules cartes lues changerait le rang
+ * des autres sans les voir ; `partial` dit que c'est la seule raison (l'écran affiche alors `BOARD_PARTIAL_READ`).
+ */
+export function useSortRights(projectId: string, skip: boolean): { sort: boolean; copy: boolean; partial: boolean } {
   const q = useQuery(
-    async (): Promise<{ sort: boolean; copy: boolean }> => {
-      if (skip) return { sort: false, copy: false };
+    async (): Promise<{ sort: boolean; copy: boolean; partial: boolean }> => {
+      if (skip) return { sort: false, copy: false, partial: false };
       const [sort, copy] = await Promise.all(['board.sortColumn', 'board.copyColumn'].map((m) => permissionFor(m, projectId)));
-      return { sort: sort === 'yes', copy: copy === 'yes' };
+      const full = await readsEachItem({ id: projectId });
+      return { sort: sort === 'yes' && full, copy: copy === 'yes', partial: !full };
     },
     [projectId, skip],
     (notices) => notices.some((n) => n.entityKind.startsWith('access')),
   );
-  return q.data ?? { sort: false, copy: false };
+  return q.data ?? { sort: false, copy: false, partial: false };
 }
 
 export interface SortUndo {

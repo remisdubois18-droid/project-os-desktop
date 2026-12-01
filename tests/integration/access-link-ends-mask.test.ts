@@ -1,10 +1,13 @@
 /**
  * Lot L5-5 — accès et confidentialité des extrémités de remplacement (arbitrage REP-20261009-0940 §4-6) :
- * - `links.list` n'est pas filtré par résultat : la charge D8 (`toEnd`) est déjà le minimum autorisé, servie par le
- *   lien — un compte sans « Lire les dépendances » et sans lecture du projet cible la voit quand même ;
+ * - `links.list` garde une dépendance vers un autre projet (tranche LST, fiche `uc08-visibilite` §3.5, point (8) de
+ *   `REP-20261025-POINT-0344`, R-48 Q-12/13) : la charge D8 (`toEnd`) est déjà le minimum autorisé, servie par le lien —
+ *   un compte sans « Lire les dépendances » et sans lecture du projet cible la voit quand même (LST ne retire qu'un lien
+ *   dont une extrémité **du projet demandé** n'est pas lue) ;
  * - `maskDependencies` ne re-masque **jamais** une extrémité de remplacement (reconnue par la marque structurelle
- *   `link_ends` : ligne pour l'objet cible, absent d'`items` — le vrai objet primerait, §D4) ; les autres
- *   extrémités illisibles restent masquées ;
+ *   `link_ends` : ligne pour l'objet cible, absent d'`items` — le vrai objet primerait, §D4) ; depuis LST (P-6), une
+ *   extrémité ordinaire illisible **d'un autre projet** que l'extrémité en clair est réduite (référence, titre, état),
+ *   et une arête sans extrémité en clair reste masquée ;
  * - pose propre : `foreign_key_check` vide ; le journal des refus n'enregistre rien de plus (le masquage est une
  *   décision à blanc, sans trace).
  */
@@ -68,7 +71,7 @@ const end = (over: Partial<DependencyEnd>): DependencyEnd => ({
 const denials = (app: BackendApp) => app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
 
 describe('L5-5 : extrémités de remplacement et accès', () => {
-  it('links.list non filtré par résultat : la charge D8 reste entière pour un compte sans droit de dépendance ni lecture du projet cible', async () => {
+  it('links.list garde la dépendance vers un autre projet : la charge D8 reste entière pour un compte sans droit de dépendance ni lecture du projet cible', async () => {
     const { app, alpha, beta, aval, s } = await world();
     // Lou : lecture d'Alpha seulement — ni « Lire les dépendances », ni lecture de Beta (projet cible).
     const links = await app.call('links.list', { projectId: alpha.id });
@@ -87,7 +90,7 @@ describe('L5-5 : extrémités de remplacement et accès', () => {
     expect(s.db.all('PRAGMA foreign_key_check')).toEqual([]);
   });
 
-  it('maskDependencies : l’extrémité de remplacement n’est jamais masquée ; l’extrémité ordinaire illisible l’est', async () => {
+  it('maskDependencies : l’extrémité de remplacement n’est jamais masquée ; l’extrémité ordinaire illisible d’un autre projet est réduite (LST), celle d’une arête sans extrémité en clair masquée', async () => {
     const { app, alpha, beta, aval, secret, s } = await world();
     const deniedBefore = denials(app);
     // Vue synthétique : l'extrémité de remplacement (forme de la charge D8, portée par le lien) et le témoin Gamma.
@@ -106,21 +109,30 @@ describe('L5-5 : extrémités de remplacement et accès', () => {
       projectId: alpha.id,
       edges: [
         { linkId: 'l-posed', linkProjectId: alpha.id, downstream: end({ itemId: aval.id, title: 'Action Alpha', projectId: alpha.id, projectName: 'Alpha' }), upstream: replacement, crossProject: true, conflicts: [], createdAt: '2026-10-08T00:00:00Z', createdBy: 'Point' },
-        { linkId: 'l-temoin', linkProjectId: alpha.id, downstream: end({ itemId: aval.id, title: 'Action Alpha', projectId: alpha.id, projectName: 'Alpha' }), upstream: end({ itemId: secret.id, title: 'Secret GAMMA', ref: 'G-1', projectId: secret.projectId ?? 'gamma', projectName: 'Gamma' }), crossProject: true, conflicts: [{ kind: 'upstream_overdue', message: `G-1 « Secret GAMMA » est en retard` }], createdAt: '2026-10-08T00:00:00Z', createdBy: 'Point' },
+        { linkId: 'l-temoin', linkProjectId: alpha.id, downstream: end({ itemId: aval.id, title: 'Action Alpha', projectId: alpha.id, projectName: 'Alpha' }), upstream: end({ itemId: secret.id, title: 'Secret GAMMA', ref: 'G-1', projectId: secret.projectId ?? 'gamma', projectName: 'Gamma', due: '2026-10-01' }), crossProject: true, conflicts: [{ kind: 'upstream_overdue', message: `G-1 « Secret GAMMA » est en retard` }], createdAt: '2026-10-08T00:00:00Z', createdBy: 'Point' },
+        // Arête sans extrémité en clair (deux objets de Gamma) : masquée, gardée.
+        { linkId: 'l-gamma', linkProjectId: secret.projectId, downstream: end({ itemId: 'g-2', ref: 'G-2', title: 'Autre GAMMA', projectId: secret.projectId, projectName: 'Gamma' }), upstream: end({ itemId: secret.id, title: 'Secret GAMMA', ref: 'G-1', projectId: secret.projectId, projectName: 'Gamma' }), crossProject: false, conflicts: [], createdAt: '2026-10-08T00:00:00Z', createdBy: 'Point' },
       ],
       conflictCount: 1,
       rules: [],
     };
     const filtered = accessService(s).filterResult('portfolio.dependencies', overview, app.profile()) as DependencyOverview;
-    const posed = filtered.edges[0]!;
+    const posed = filtered.edges.find((e) => e.linkId === 'l-posed')!;
     // Extrémité de remplacement : contenu tel que livré — référence, titre, état lisibles, jamais le masque.
     expect(isMaskedEnd(posed.upstream)).toBe(false);
     expect(posed.upstream).toMatchObject({ itemId: 'objet-de-b', ref: 'B-12', title: 'Fournir le réseau', stateLabel: 'En cours', category: 'active' });
-    const witness = filtered.edges[1]!;
-    // Extrémité ordinaire d'un projet illisible : toujours masquée (règle inchangée).
-    expect(isMaskedEnd(witness.upstream)).toBe(true);
-    expect(witness.upstream).toMatchObject({ ref: '—', title: 'élément d’un projet non accessible', projectName: 'projet non accessible' });
-    expect(JSON.stringify(witness)).not.toMatch(/GAMMA|G-1/);
+    const witness = filtered.edges.find((e) => e.linkId === 'l-temoin')!;
+    // Extrémité ordinaire d'un autre projet, illisible, d'une arête vue (LST, R-48 Q-12/13) : réduite — référence, titre,
+    // état, ni type, ni dates, ni projet ; le retard (une date) n'est plus un conflit.
+    expect(isMaskedEnd(witness.upstream)).toBe(false);
+    expect(witness.upstream).toMatchObject({ itemId: secret.id, ref: 'G-1', title: 'Secret GAMMA', stateLabel: 'À faire', category: 'todo', typeLabel: '', start: null, due: null, projectName: 'projet non accessible', nature: 'replacement' });
+    expect(witness.conflicts).toEqual([]);
+    expect(filtered.conflictCount).toBe(0);
+    expect(JSON.stringify(witness)).not.toMatch(/Gamma"|2026-10-01/);
+    // Arête sans extrémité en clair : masquée, rien de Gamma.
+    const hidden = filtered.edges.find((e) => e.linkId === 'l-gamma')!;
+    expect([isMaskedEnd(hidden.downstream), isMaskedEnd(hidden.upstream)]).toEqual([true, true]);
+    expect(JSON.stringify(hidden)).not.toMatch(/GAMMA|G-1|G-2/);
     // Le masquage reste une décision à blanc : le journal des refus n'a rien enregistré de plus ; FK propres.
     expect(denials(app)).toBe(deniedBefore);
     expect(s.db.all('PRAGMA foreign_key_check')).toEqual([]);

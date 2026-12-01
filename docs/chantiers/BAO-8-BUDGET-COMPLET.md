@@ -5859,3 +5859,7 @@ Branche `claude/budget-essais-reprise`, premier des trois commits. **UC** : UC-1
 - **Reste / demandes** : aucune. Rien à décider ; le guide 06 n'est pas touché.
 
 - 2026-12-01 — **Essais des mineurs des années, moment C et intégration** (session commune avec BAO-15 et BAO-4) : relecture indépendante (niveau 1, Opus 5.5) « conforme avec réserves », aucun bloquant ; aucun fichier du produit changé. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+### 2026-12-01 — annonce P-6 d'EQUIPE-DROITS, étape 2 (ORCH, intégration, 2-D7)
+
+- Intégrée le 2026-12-01 : une seule aide « lit chaque élément » (`ServiceWriteTarget.everyItem`, `docs/CONTRACTS.md` § 8) ; l'export du budget (`budget-export.ts`) décide à blanc avant chaque `history.list` (plus aucun refus inscrit par ligne) ; la marque de dépassement du portefeuille est montrée à un lecteur partiel, calculée sur ses seules lignes, avec « Lignes que vous lisez » et `partialRead` (attentes de `bao8-espace-depassements-droits` recalées à l'intégration). Rien à faire de votre côté ; toute reprise de ces lignes passe par la coordination. *(Orchestrateur, intégration, D-274.)*

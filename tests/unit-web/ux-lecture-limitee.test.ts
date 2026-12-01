@@ -120,11 +120,15 @@ describe('T0 : choix du message de la page d’un projet', () => {
   });
 });
 
-/** États de `useQuery` de `ProjectPage`, dans l'ordre : compte, projet, éléments, phases, propositions, puis l'aperçu. */
-const projectStates = (detail: State, items: State, permission?: unknown): State[] => [
+/**
+ * États de `useQuery` de `ProjectPage`, dans l'ordre : compte, projet, éléments, lecture de chaque élément (`useReadsEachItem`,
+ * EQUIPE-DROITS 1b, relance 1, (f) ; en cours par défaut), phases, propositions, puis l'aperçu de `PartialReadNotice`.
+ */
+const projectStates = (detail: State, items: State, permission?: unknown, readsEach: State = { loading: true }): State[] => [
   { data: { team: true, currentAccount: { id: 'acc' } } },
   detail,
   items,
+  readsEach,
   { data: null },
   { data: null },
   ...(permission === undefined ? [] : [{ data: permission }]),
@@ -146,6 +150,15 @@ describe('T0 : page d’un projet dont la lecture de base s’est abstenue', () 
     expect(html).toContain(NO_PROJECT_MESSAGE);
     expect(html).not.toContain(PARTIAL_PROJECT_MESSAGE);
     expect(html).not.toContain('Chargement…');
+  });
+
+  it('lecture de chaque élément en échec ou rendue : le message ne dépend que de l’aperçu, jamais « Chargement… »', () => {
+    for (const readsEach of [{ error: new Error('panne') }, { data: false }, { data: true }] as State[]) {
+      states = projectStates({ data: null }, { data: null }, 'partial', readsEach);
+      const html = render(createElement(ProjectPage, { projectId: 'alpha' }));
+      expect(html).toContain(PARTIAL_PROJECT_MESSAGE);
+      expect(html).not.toContain('Chargement…');
+    }
   });
 
   it('projet lu, liste des éléments abstenue : message « partie », jamais « Chargement… »', () => {

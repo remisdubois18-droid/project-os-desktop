@@ -80,13 +80,13 @@ describe('graphe des dépendances (export .vsdx)', () => {
     });
     const down = end('a', 'A-1', 'Commander', 'p-alpha', 'Alpha');
     const g = dependencyGraph(overview([edge('l1', down, up)]), 'Dépendances du portefeuille');
-    expect(g.nodes.map((n) => n.label)).toEqual(['B-12 — Fournir le réseau (hors de la copie détenue)', 'A-1 — Commander (Alpha)']);
+    expect(g.nodes.map((n) => n.label)).toEqual(['B-12 — Fournir le réseau (non consultable ici)', 'A-1 — Commander (Alpha)']);
     expect(JSON.stringify(g)).not.toContain('Beta');
     expect(() => vsdxParts(g)).not.toThrow();
     // Charge « supprimée » : l'indicateur est gardé, la marque reste en place du projet.
     const gone = replacementEnd({ itemId: 'o2', projectId: 'p-beta', ref: 'B-13', title: 'Poser les baies', stateLabel: null, category: null, deleted: true, computedAt: '' });
     const g2 = dependencyGraph(overview([edge('l2', down, gone)]), 'T');
-    expect(g2.nodes[0]!.label).toBe('B-13 — Poser les baies (hors de la copie détenue) [supprimé]');
+    expect(g2.nodes[0]!.label).toBe('B-13 — Poser les baies (non consultable ici) [supprimé]');
   });
 
   it('aucune dépendance : graphe vide (le module refuse l’export avant l’écriture)', () => {

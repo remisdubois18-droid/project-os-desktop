@@ -1233,3 +1233,7 @@ claude/orch-sauvegarde`, puis base `990da057` lisible (`git cat-file -t` : `comm
 - **Proposition (cas non écrit)** : le guide nomme la constante `REPORT_PROJECTS_MAX` entre accents graves ; si le guide ne doit
   nommer aucun identifiant du code, garder seulement « la borne d'une lecture de la météo fixée par le logiciel ».
 - **Demandes / questions** : aucune nouvelle.
+
+### 2026-12-01 — annonce P-6 d'EQUIPE-DROITS, étape 2 (ORCH, intégration, 2-D7)
+
+- Intégrée le 2026-12-01 : une seule aide « lit chaque élément » (`ServiceWriteTarget.everyItem`, `docs/CONTRACTS.md` § 8) ; le rapport (`reports/service.ts`) l'emploie sans refus inscrit par ligne lue. Rien à faire de votre côté ; toute reprise de ces lignes passe par la coordination. *(Orchestrateur, intégration, D-274.)*

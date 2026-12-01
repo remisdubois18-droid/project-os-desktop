@@ -12,7 +12,8 @@ import {
   wholeProjectReadable,
 } from '../../src/core/finance';
 
-const mine = (decision: string | null, account: unknown = { id: 'a' }) => ({ account, capabilities: decision === null ? [] : [{ method: 'items.list', decision }] });
+// 1b-R1-D1 (D-274, intégration) : la lecture de tout le projet exige `items.list` et `items.get` entiers ; l'aperçu d'essai porte les deux, même décision.
+const mine = (decision: string | null, account: unknown = { id: 'a' }) => ({ account, capabilities: decision === null ? [] : [{ method: 'items.list', decision }, { method: 'items.get', decision }] });
 
 describe('BAO-24 étape 2a — `wholeProjectReadable`', () => {
   it('mode individuel : oui ; en équipe : seulement une décision entière', () => {

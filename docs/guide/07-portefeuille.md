@@ -7,7 +7,7 @@ Cas d’usage : UC-21. [Retour au sommaire](README.md)
 | Indicateurs consolidés, remontée au projet source | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
 | Dépendances entre projets, conflits, cycles refusés | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
 | Charge partagée et capacité appliquée | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
-| Export du graphe des dépendances en `.vsdx` (onglet **Dépendances** d’un projet et Portefeuille) | `STATUS.md`, UC-21 : intégré ; fichier relu par le lecteur du produit (test d’intégration) ; e2e `portfolio-export-vsdx.spec.ts` ; ouverture dans Visio et LibreOffice Draw **non vérifiée** ; en mode équipe, un compte exporte les dépendances des projets qu’il lit (déclaré au catalogue des droits) ; depuis le moment C MC20, un élément d’un projet que le compte ne lit pas est masqué (« élément d’un projet non accessible », ni référence, ni titre, ni projet) dans l’onglet et dans le fichier `.vsdx` ; depuis le moment C MC25 (règle définitive), un élément n’est en clair que si le compte peut lire cet élément ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet ; « Lire les dépendances » attribué sur tout l’espace ou sous condition ne lève jamais le masque (lire l’élément ou son projet, même par une permission sur tout l’espace, le met en clair) ; les mêmes éléments sont masqués dans le portefeuille et dans l’onglet d’un projet ; un élément masqué est transmis « sans statut de projet ni « supprimé » » ; depuis le moment C MC26, un élément masqué s’affiche dans l’onglet d’un projet et dans le portefeuille par son seul libellé neutre, sans bouton vers le projet illisible, « ni projet, statut, type, état, dates ou « supprimé » » ; Windows non vérifié |
+| Export du graphe des dépendances en `.vsdx` (onglet **Dépendances** d’un projet et Portefeuille) | `STATUS.md`, UC-21 : intégré ; fichier relu par le lecteur du produit (test d’intégration) ; e2e `portfolio-export-vsdx.spec.ts` ; ouverture dans Visio et LibreOffice Draw **non vérifiée** ; en mode équipe, un compte exporte les dépendances des projets qu’il lit (déclaré au catalogue des droits) ; depuis le moment C MC20, un élément d’un projet que le compte ne lit pas est masqué (« élément d’un projet non accessible », ni référence, ni titre, ni projet) dans l’onglet et dans le fichier `.vsdx` ; depuis le moment C MC25 (règle définitive), un élément n’est en clair que si le compte peut lire cet élément, ou a « Lire les dépendances » attribué sans condition sur ce projet ; « Lire les dépendances » attribué sur tout l’espace ou sous condition ne lève jamais le masque (lire l’élément, même par une permission sur tout l’espace, le met en clair ; lire seulement son projet ne suffit plus) ; les mêmes éléments sont masqués dans le portefeuille et dans l’onglet d’un projet ; un élément masqué est transmis « sans statut de projet ni « supprimé » » ; depuis le moment C MC26, un élément masqué s’affiche dans l’onglet d’un projet et dans le portefeuille par son seul libellé neutre, sans bouton vers le projet illisible, « ni projet, statut, type, état, dates ou « supprimé » » ; Windows non vérifié |
 | Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
 | Synthèse « Priorités par projet », recherche et filtres sur les indicateurs (lot UI) | Intégré à l’assemblage local (branche `devin/ui-tranche-d`, tranche C du lot UI) ; vérifié par les tests automatisés du lot (essais unitaires de U) ; état non encore recopié dans STATUS.md ; **Windows non vérifié par la recette humaine** |
 
@@ -27,8 +27,9 @@ et les filtres s’y appliquent aussi.
 Dans la colonne **Budget** de ce détail, un projet dont une ligne a un payé au-delà du commandé qui n’est encore ni vu
 ni expliqué porte une marque, à côté de « Dépassement » s’il y a lieu : « Dépassement à expliquer » quand la méthode du
 projet rend la cause obligatoire, sinon « Dépassement du commandé » (un projet qui a les deux cas porte la première) ;
-cette marque ne change pas le filtre « Dépassement de budget », et un compte qui ne lit pas tous les éléments du projet
-ne la voit pas ici, même pour ses lignes : il lit l’alerte dans l’onglet **Budget** du projet. Intégré au produit
+cette marque ne change pas le filtre « Dépassement de budget ». Un compte qui ne lit pas tous les éléments du projet voit la
+marque de ses seules lignes, avec la mention « Lignes que vous lisez » sous les montants (livré sur la branche
+`claude/equipe-droits-2`, pas encore intégré ; avant : aucune marque pour lui). Le reste est intégré au produit
 assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié.
 
 ![Synthèse « Priorités par projet » du portefeuille](images/ui-d-05-portefeuille-priorites.webp)
@@ -59,8 +60,9 @@ indicateur sans objet pour la méthode d’un projet est écrit « Sans objet »
 jamais 0 ; chaque montant garde la devise de son projet et **des devises différentes ne sont jamais additionnées**. Les
 valeurs sont recalculées au moment de l’export, sous les droits de votre compte : un projet que vous ne lisez pas n’est
 jamais dans le fichier. Dans « Détails par projet », la colonne « Dépassement du payé », après « Dépassement », reprend
-la marque de l’écran (« Dépassement à expliquer » ou « Dépassement du commandé ») et écrit « — » sans marque, donc
-aussi pour un compte qui ne lit pas tous les éléments du projet (livré sur la branche `claude/bao-8-portefeuille`, pas
+la marque de l’écran (« Dépassement à expliquer » ou « Dépassement du commandé ») et écrit « — » sans marque ; pour un compte
+qui ne lit pas tous les éléments du projet, elle est suivie de « (lignes lues) » (branche `claude/equipe-droits-2`, pas encore
+intégré) (colonne livrée sur la branche `claude/bao-8-portefeuille`, pas
 encore intégré ni vérifié sur le produit assemblé ; Windows non vérifié). Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur l’onglet
 « Indicateurs », s’il y a au moins un projet affiché et si votre compte peut exporter ; le fichier est enregistré hors du
 dossier de l’espace.

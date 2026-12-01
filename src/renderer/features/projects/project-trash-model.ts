@@ -6,6 +6,7 @@
 import type { Project, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
 import { plural } from '../../components/text';
 import { formatDateTime } from '../../components/ui';
+import { readItemCountLabel } from './reads-each-item';
 
 export const DELETE_SECTION_TITLE = 'Supprimer ce projet';
 export const DELETE_SECTION_INTRO = 'Le projet disparaît de vos listes, sans rien effacer. Vous pouvez le restaurer à tout moment.';
@@ -33,11 +34,11 @@ export function deleteDialogTitle(name: string): string {
   return `Supprimer le projet « ${name} » ?`;
 }
 
-/** Corps de la fenêtre de confirmation : ce qui disparaît, ce qui reste, la capture audio, comment restaurer. */
-export function deleteDialogLines(project: Pick<Project, 'name' | 'status'>, itemCount: number): string[] {
+/** Corps de la fenêtre de confirmation : ce qui disparaît, ce qui reste, la capture audio, comment restaurer. `readsEach` : voir `readItemCountLabel`. */
+export function deleteDialogLines(project: Pick<Project, 'name' | 'status'>, itemCount: number, readsEach = true): string[] {
   const lines = [
     'Le projet disparaît de vos listes, de « Mon travail », des rappels, du portefeuille, des réunions et des enregistrements listés. Il ne peut plus être modifié tant qu’il est supprimé.',
-    `Rien n’est effacé : ${plural(itemCount, 'élément', 'éléments', 'aucun élément')}, l’historique, les documents du dossier partagé, les enregistrements et les transcriptions, et les sauvegardes restent tels quels. Il n’existe pas de suppression définitive.`,
+    `Rien n’est effacé : ${readItemCountLabel(itemCount, readsEach, 'aucun élément')}, l’historique, les documents du dossier partagé, les enregistrements et les transcriptions, et les sauvegardes restent tels quels. Il n’existe pas de suppression définitive.`,
     'Une capture audio en cours doit être arrêtée avant, ou après la restauration du projet.',
   ];
   if (project.status !== 'active') lines.push(`Le projet ${project.status === 'closed' ? 'clôturé' : 'archivé'} garde son statut : restauré, il le retrouve.`);

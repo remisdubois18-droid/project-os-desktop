@@ -112,7 +112,7 @@ describe('revue M2 K — R3-K-3 : fichier source couvert par « une lecture quel
     );
     expect([get, pathToOpen, openPath]).toEqual(['FORBIDDEN', 'FORBIDDEN', 'FORBIDDEN']);
     // M2-K-1 : « Lire une réunion » sur Bêta ne couvre pas un document de Bêta.
-    expect(importVersion).toMatch(/^FORBIDDEN Opération refusée : le fichier source \(sourcePath\)/);
+    expect(importVersion).toMatch(/^FORBIDDEN Opération refusée : le fichier source dépend d’un élément/); // 3b-D1 (D-274, intégration) : sans nom de paramètre
     expect(attach).toMatch(/^FORBIDDEN /);
   });
 

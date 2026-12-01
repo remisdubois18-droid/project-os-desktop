@@ -58,8 +58,10 @@ describe('connecteurs : compte partiel', () => {
   it('compte partiel : la création est refusée avec un motif en français, rien n’est créé, la mise à jour permise est appliquée', async () => {
     const t = await setup(PARTIAL);
     t.write([['A-1', 'Visible modifiée'], ['A-2', 'Cachée'], ['', 'Nouvelle']]);
-    await t.app.call('access.selectAccount', { accountId: t.coline.id });
     const hidden = (await t.app.call('items.list', { projectId: t.p.id })).find((i) => i.title === 'Cachée')!;
+    await t.app.call('access.selectAccount', { accountId: t.coline.id });
+    // EQUIPE-DROITS 1b (D-274) : la liste de Coline ne rend que ce qu'elle lit ; l'élément caché n'y est pas.
+    expect((await t.app.call('items.list', { projectId: t.p.id })).map((i) => i.title)).toEqual(['Visible']);
     await expect(t.app.call('items.get', { id: hidden.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     const a = await t.app.call('connectors.analyse', { id: t.conn.id });
     const created = a.rows.find((r) => r.line === 4)!;

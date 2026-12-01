@@ -12,8 +12,10 @@
  *   (`personResolver`, seule règle de regroupement) ;
  * - le nom du profil de ce poste, le compte courant et les comptes de l'équipe, par l'API (`access.status`,
  *   `access.accounts`) : un refus de droit vaut « aucun compte de plus », jamais une erreur ;
- * - les valeurs des champs « personne » du projet et de ses éléments, et les noms de leurs auteurs, lus par le
- *   dispatcher (`projects.get`, `items.list` par type) : seuls les éléments que le compte appelant lit comptent ;
+ * - les valeurs des champs « personne » du projet et de ses éléments, et les noms de leurs auteurs : la fiche du projet
+ *   par le dispatcher (`projects.get`), les éléments par le service, **tous**, lus ou non par le compte appelant
+ *   (EQUIPE-DROITS, relance 1 de 1b, décision (g) ; D-256 : au plus prudent pour un envoi à un service tiers). Limite
+ *   écrite, déjà vraie avant 1b : l'aperçu de l'envoi peut laisser deviner qu'un nom figure dans le projet ;
  * - les montants connus : les champs de montant que la méthode désigne (`classValuesOf`, liste blanche d'AP-T15).
  * Aucune table d'un autre module n'est lue, aucun autre module n'est importé.
  *
@@ -93,8 +95,11 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
       const method = detail.method.definition;
       for (const f of method.projectFields) if (f.type === 'person') add(detail.project.fields[f.key]);
       for (const type of method.objectTypes) {
-        const items = await optional(() => call('items.list', { projectId, typeKeys: [type.key] }) as Promise<Item[]>);
-        for (const it of items ?? []) {
+        // EQUIPE-DROITS, relance 1 de 1b, décision (g) (D-256 : « on anonymise au maximum ») : lecture directe du service, hors du dispatcher,
+        // donc hors du filtre des droits — depuis 1b, `items.list` ne rend que les éléments lus, et un nom écrit dans un élément non lu
+        // partirait en clair. La liste ne sert qu'au masquage : elle n'est jamais rendue au compte.
+        const items: Item[] = session.items.list({ projectId, typeKeys: [type.key] });
+        for (const it of items) {
           add(it.createdBy);
           add(it.updatedBy);
           for (const v of classValuesOf(method, type.key, it.fields)) {

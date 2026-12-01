@@ -156,3 +156,37 @@ l'assemblage. *(Orchestrateur, moment A, D-274.)*
 ## Demandes au coordinateur
 
 ## Journal
+
+### 2026-12-01 — session du chantier (branche `claude/export-chemin-dossier`, partie de `f37827384`)
+
+- **UC** : UC-15, UC-16, UC-17, UC-21, UC-25 (aucun UC clos ; remaniement sans changement de phrase ni de règle). Passage CH-286.
+- **Au début** [Résultat vérifié] : `node scripts/controle/check-overlaps.mjs --statique` → « aucun chevauchement trouvé ». Lignes citées
+  relevées sur la tête `f37827384` : **aucune n'a bougé** (export-target.ts l. 32-47, 50, 72 ; budget-export.ts l. 21, 50, 52-58 ;
+  analyses/export-pdf.ts l. 15, 45, 46-52 ; export-board.ts l. 11, 39-42 ; timeline-pdf.ts l. 11, 24-26 ; diagram-export.ts l. 21, 61-64 ;
+  bao16-common.ts l. 7, 20-23 ; packs.ts l. 69). `bao16-dashboard.ts` non touché.
+- **Fichiers modifiés** : `src/backend/util/export-target.ts` (constante `EXPORT_DIRECTORY_REFUSAL`, fonction `refuseDirectoryTarget`,
+  option `refuseTypedDirectory` après `extension`, première instruction de `prepareExportTarget`, ancienne l. 72 → `refuseDirectoryTarget(target)`) ;
+  les six appelants (ligne et import `node:fs` retirés, option passée ; `checkFileName`/`checkExportName` restent avant l'appel) ;
+  `packs.ts` (import + `refuseDirectoryTarget(path, { details: false })` à la même place). Essais neufs `tests/unit/export-chemin-dossier.test.ts`,
+  `tests/integration/export-chemin-dossier.test.ts`.
+- **Rouge d'abord** [Résultat vérifié] (commit d'essais seul, avant le code) : unité **13 rouges / 2 verts** (verts : Paul « sans l'option »
+  et Claire, qui décrivent la conduite gardée) ; intégration **24/24 verts** dès le départ (témoins de conduite, prouvés par les mutations).
+  Montage : tableau et frise ont besoin d'une carte (« Aucune carte à imprimer. ») ; une action datée est créée.
+- **Vert** : unité + intégration + `bao22-dossier-refus-dossier` : 42/42.
+- **Mutations** (une à la fois, fichier remis, `cmp` identique à chaque fois ; toutes tuées) :
+  - M1 option ignorée : 11 rouges (Paul, BAO-22 Hugo « Exports », Hugo des huit méthodes, Léa budget dans l'espace).
+  - M2 contrôle après `refuseInsideDirectory` : 1 rouge (Léa budget dans l'espace).
+  - M3 phrase changée (« choisi » pour « indiqué ») : 15 rouges (Marc, source, Hugo ×8, Nadia, Léa budget).
+  - M4 `{ path }` retiré : 10 rouges (Marc, Paul, Hugo ×8).
+  - M5 `packs.ts` avec détail : 1 rouge (Nadia).
+  - M6 `timeline-pdf.ts` sans `refuseTypedDirectory: true` : 2 rouges (source de timeline-pdf, Hugo frise).
+  - M7 `checkFileName` après l'appel dans `export-board.ts` : 1 rouge (Léa tableau « a:b »).
+- **Rejeu** [Résultat vérifié] : un seul vitest sur les 60 fichiers de la liste (motifs développés, `studio*` compris) : **757/757**.
+  `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : conformes ; `npm run lint:overlaps` : aucun chevauchement.
+  `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur les 8 fichiers de la consigne : **12/12**.
+- **Limites** : l'aide relit `existsSync` à l'ancienne l. 72 (déjà vrai à cet endroit ; même conduite). Les autres appelants de
+  `prepareExportTarget` gardent la conduite d'avant (un dossier « Exports » y devient « Exports.<ext> ») : question 3, décision D-274.
+  Pas d'intégration sur l'assemblage faite ici : le chantier n'est pas « terminé ».
+- **Demande de BAO-22** (`BAO-22-ANALYSE.md` l. 1221) : faite sur branche, à fermer par la coordination après intégration.
+
+- 2026-12-01 — **Moment C et intégration** : relecture indépendante (niveau 1, Opus 5.5) « conforme avec réserves », aucun bloquant ; équivalence prouvée (27 essais verts sur l'ancien code et sur la tête) ; une seule phrase dans `src/` ; mineur : la mutation M5 donne 2 rouges, pas 1 (journal corrigé ici). Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*

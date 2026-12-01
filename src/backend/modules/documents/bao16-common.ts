@@ -4,7 +4,6 @@
  * rendu d'un `PrintDocument` en PDF (port d'impression du module, contrôle `%PDF-`) ou en classeur (brique commune
  * `core/documents/print-workbook.ts`, archive par `packageBytes`), écriture nommée. Lecture seule.
  */
-import { existsSync, statSync } from 'node:fs';
 import { PosError } from '../../../core/contracts/errors';
 import type { ScreenExportFormat, ScreenExportResult } from '../../../core/contracts/api/documents-exports';
 import { printHtml, type PrintDocument } from '../../../core/documents/print-html';
@@ -18,9 +17,8 @@ import type { ModuleContext } from '../types';
 export function screenExportTarget(ctx: ModuleContext, p: { targetPath: string; overwrite?: boolean | undefined; format: ScreenExportFormat }, what: string, stem: string): ExportTarget {
   const session = ctx.requireSession();
   checkFileName(p.targetPath);
-  if (existsSync(p.targetPath) && statSync(p.targetPath).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.', { path: p.targetPath });
   const extension = `.${p.format}`;
-  const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what, example: `C:\\Users\\vous\\Documents\\${stem}${extension}`, extension });
+  const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what, example: `C:\\Users\\vous\\Documents\\${stem}${extension}`, extension, refuseTypedDirectory: true });
   checkFileName(target.path);
   return target;
 }

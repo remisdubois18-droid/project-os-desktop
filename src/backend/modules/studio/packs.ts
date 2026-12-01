@@ -34,6 +34,7 @@ import { isLibraryKey, matchesLibrary } from '../../../core/studio/library';
 import { checksumOf } from '../../util/hash';
 import { logTech } from '../../app/tech-log';
 import { UNKNOWN_FORMAT_SENTENCE } from '../../../core/domain/method-reader';
+import { refuseDirectoryTarget } from '../../util/export-target';
 import { refuseInsideDirectory, requireAbsolute } from '../../util/paths';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -66,7 +67,7 @@ export function exportPack(
     throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${dirname(path)}`);
   }
   if (existsSync(path)) {
-    if (statSync(path).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.');
+    refuseDirectoryTarget(path, { details: false });
     if (!params.overwrite) throw new PosError('CONFLICT', `Le fichier existe déjà : ${path}`, { path });
   }
   // Enveloppe 2 (SM-18) : identité, filiation, note, « À quels projets » et modèles publiés voyagent avec la méthode ; ignorés pour une v1.
