@@ -115,6 +115,8 @@ règle de droits, désormais portée par la grille (D-274 (1)) ; **T** technique
 - CH-277 : `src/backend/modules/access/service.ts` (`filterResult` : `items.list`, `links.list`, `baselines.list` ; `maskDependencies`, `readsProjectDependencies`, `ACCESS_NOTICES`), `src/core/access/masking.ts`, `src/core/portfolio/dependencies.ts` (`REPLACEMENT_END_LABEL` et son commentaire), commentaires de `src/renderer/features/portfolio/shared.tsx` et `src/core/portfolio/dependency-graph.ts`, `src/core/finance/earned-value.ts` (`wholeProjectReadable`, après l'intégration de la relance 3 de BAO-24), `src/backend/modules/reports/service.ts` (`readableItems`), essais du masquage et des liens nommés par la consigne (attentes changées volontairement) — étape 1b.
 - CH-283 : relance 1 de 1b (décisions (d) à (h) et 1b-D1 à D4) : `src/backend/modules/core/links.ts` (`create`, après l. 166), `src/backend/modules/core/handlers.ts` (l. 294-297), `src/backend/modules/core/proposals.ts` (import seul), `src/core/finance/earned-value.ts` (`wholeProjectReadable`), `tests/integration/sec-portfolio-activite.test.ts` et `sec-lectures-copie-illisible.test.ts` (lignes de 1b-D2), `src/renderer/features/projects/history-text.ts` (l. 241), `src/core/portfolio/dependencies.ts` (l. 146), écrans de (f) (liste limitative de la consigne), `src/backend/modules/documents/bao16-dashboard.ts`, `src/backend/modules/providers/anonymize.ts` (l. 96), guide 13 — relance 1 de 1b.
 - CH-292 : étape 3b, mots des droits et des refus (texte seulement) : `src/core/access/decision.ts` (l. 288-293), `src/backend/modules/access/service.ts` (l. 236-242 et 1252, lignes disjointes de CH-277 et de G1b), `src/core/access/catalog.ts` (l. 1178), `src/renderer/features/access/PermissionsTable.tsx` (l. 58-59), essais aux attentes changées nommés par la consigne — étape 3b.
+- CH-291 : étape 5 (historique du lien personne-compte ; avertissement au viseur) — voir la consigne (a) à (d).
+- CH-288, CH-289, CH-290 : tranches G1b-1, G1b-2, G1b-3 — voir la consigne de G1b (non lancée).
 *(Orchestrateur, moment A, D-274.)*
 
 ## Étape 0 — inscriptions et transferts (coordination, faite le 2026-11-27)
@@ -1069,6 +1071,544 @@ changé. *(Orchestrateur, moment A, D-274.)*
 4. **Guide 13** : accordé. Point 6 seulement si la relance 1 de 1b est intégrée au lancement ; sinon la session rend la phrase en
    demande, et la coordination l'écrit à l'intégration.
 
+## Étape 5 — avertissement au viseur sans personne liée (n° 6) et historique du lien personne-compte (n° 1), lancement (moment A, ORCH)
+
+- Relecture indépendante du moment A (niveau 1, Opus 5.5) : « conforme avec réserves (un bloquant, B1) » ; corrections reprises. *(Orchestrateur, moment A, D-274.)*
+- Seconde relecture indépendante du moment A (niveau 3, Fable 5.2) : « conforme avec réserves » ; corrections reprises. *(Orchestrateur, moment A, D-274.)*
+
+> **Décisions du propriétaire (mot pour mot)** : D-255, liste des personnes : « Aussi les chefs de projet » ; D-274, réponse 2 : « Un autre,
+> par ex. Paul (Recommandé) » (personne n'approuve ses propres heures) ; D-274, réponse 10 : « Pas soi-même (Recommandé) » ; D-274,
+> réponse 27 : « Garder un historique (Recommandé) » (option décrite : « On garde « relié par Paul le 2 déc., retiré par Paul le 3 déc. »,
+> comme la trace des changements de visa. Utile en cas de désaccord. Vu seulement par ceux qui gèrent la liste des personnes. »).
+> Inventaire de cette fiche : n° 1 « qui lie une personne à un compte (trace) » (= D-255 + T, précisé par la réponse 27) et n° 6 « compte
+> lié à aucune personne : avertissement au viseur » (T). **Aucun refus nouveau.** La seule règle de lecture nouvelle (l'historique est vu
+> par qui tient la liste) vient de la réponse 27. *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 3 (N3), Fable 5.2** (à défaut Opus 5.5 à effort élevé, signalé) : données personnelles (qui relie une personne à un compte) et
+  visa de ses propres temps. Branche `claude/equipe-droits-5`, partie de `7de077288` ou plus récente (branche `claude/orch-sauvegarde`). **UC** : UC-36,
+  UC-18. Préalable rempli : BAO-4 étape 3 intégrée (commits `960c98ebd` à `058a88cf7` dans la tête). *(Orchestrateur, moment A, D-274.)*
+- **Constat vérifié (tête `0f935acbb`, lignes relues sur `dfe237deb`)** : rien n'est fait, ni sur la tête ni sur une branche non intégrée
+  (`origin/claude/equipe-droits-1b` ne touche ni `people/**` ni `timesheets/**`). La table `people` n'a que `id`, `name`, `account_id`,
+  `created_at` (`src/backend/modules/people/migrations.ts` l. 12-17) : qui a posé ou retiré un lien, et quand, n'est écrit nulle part. Le
+  module n'écrit **aucun événement** (`people/service.ts` l. 2-5 ; `people/index.ts` l. 5-8) : la trace d'une fusion est sur l'alias
+  (`confirmed_at`, `confirmed_by`, l. 53-57). Ses tables sont **propres au poste** (`replication.stationTables`, `people/index.ts` l. 45).
+  **Aucune purge des données personnelles** pour la liste : `purge` dans `src/` ne vise que les enregistrements (`recordings/purge.ts`) et
+  les temps d'un projet supprimé (`timesheets/service.ts` l. 764-768) ; l'effacement d'une personne est `people.remove` (l. 192-199).
+  Côté visa, `reviewSettings` (`src/backend/modules/timesheets/service.ts` l. 834-892) prend `ownId` par `selfOf` (l. 184-189, l. 850) :
+  un compte lié à aucune personne a `ownId` nul, aucune ligne `own`, et l'écran ne dit rien. Limite déjà écrite par BAO-4 (fiche BAO-4
+  l. 1929-1930 et l. 1984-1985) : « un responsable dont le compte n'est rattaché à aucune personne […] n'est pas reconnu ». *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+
+1. **Historique du lien (n° 1)**, table à part, signée comme l'alias, mais par l'identifiant du compte et non son nom ; **jamais** au
+   Journal :
+   - migration nouvelle `people.0003_account_links` (après l. 51 de `people/migrations.ts`) : table `people_account_links` (`id INTEGER
+     PRIMARY KEY` pour l'ordre, `person_id TEXT NOT NULL`, `account_id TEXT NOT NULL` = compte relié, `by_account_id TEXT NOT NULL` =
+     compte auteur, `changed_at TEXT NOT NULL`, `linked INTEGER NOT NULL CHECK (linked IN (0, 1))` : 1 posé, 0 retiré) ; index
+     `(person_id, id)`. **Minimisation** : rien d'autre ; **aucun nom recopié** (comme `workcal_leave_requests.decided_by`). Les deux
+     colonnes de compte finissent par `account_id` : `PERSON_ID_COLUMN` de `backup/anonymize.ts` (l. 224) les reconnaît déjà, donc
+     l'export anonymisé les remplace sans toucher `anonymize.ts`. Le vérifier par un essai d'export réel.
+   - **Propre au poste**, comme les trois autres tables de la liste : `people_account_links` est ajoutée à `stationTables`
+     (`people/index.ts` l. 45 ; en-tête l. 5-8). Raison : la liste n'est pas répliquée ; un historique répliqué porterait des
+     identifiants de personnes inconnus des autres postes et ferait entrer ces liens dans l'historique répliqué. Elle suit la liste
+     dans l'export complet et dans l'export anonymisé (pas dans `STATION_ONLY_TABLES`, `backup/export.ts` non touché), jamais dans le
+     fichier d'un projet. Aucun événement, aucune opération de synchronisation. `filterHistoryEvents` (tenu par 1b relance 1) n'est
+     **pas** touché.
+   - Une ligne (`this.s.now()`, `this.s.actor.id`) est écrite **par toute écriture qui pose ou retire un lien**, par une seule aide
+     privée du service : `add` (lien automatique au nom d'un compte, l. 83) : posé ; `setAccount` vers un compte (l. 187, y compris
+     l'échange avec un alias, l. 177) : posé ; si la personne était déjà liée à un **autre** compte : deux lignes, retiré (ancien) puis
+     posé (nouveau) ; `setAccount` vers « Aucun compte » (l. 149 et l. 158), si la personne était liée : retiré ; `merge` quand il crée la
+     personne gardée liée (`after.link`, l. 240) : posé. **Aucune ligne** quand on relie le même compte à la même personne
+     (`person.accountId === accountId`) ni quand on délie une personne déjà sans compte. `rename`, `unmerge`, `markDistinct`,
+     `unmarkDistinct` n'écrivent rien.
+   - **Effacement avec la personne** : `remove` (l. 195-196) efface ses lignes dans la même transaction ; `merge` rattache celles de la
+     personne absorbée à la personne gardée (`UPDATE people_account_links SET person_id`, après l. 242, même transaction ; borne de 20 réappliquée) : les temps suivent, la trace aussi. Un compte retiré de l'équipe garde ses lignes (identifiant seul).
+   - **Borne** : 20 lignes par personne (`PERSON_ACCOUNT_LINKS_MAX`, constante privée de `people/service.ts`, `src/core/people/**` restant
+     intact) ; à chaque écriture, les plus anciennes au-delà sont effacées dans la même transaction. Total borné par `PEOPLE_MAX` × 20.
+   - **Lecteurs** (réponse 27 ; Q-5-4 close) : `read.ts` lit la table (une fonction nouvelle ; `readPeople` et `readPeopleDirectory`
+     inchangés : la charge et les temps ne la voient pas). `PeopleService.list()` (rendu de `people.list` et de chaque écriture) ajoute
+     `accountLinks` **seulement** si le compte de l'appel tient `people.setAccount` (décision à blanc, sans trace, même forme que
+     `workcal/service.ts` l. 69-74, cible `{ projectId: null }` (`anyScope`, `decision.ts` l. 266), aide recopiée car l'import entre modules est interdit ; une erreur vaut « non ») ; absent sinon. Mode
+     individuel : accordé. Contrat `src/core/contracts/api/people.ts` : `PeopleState` (l. 56-60) reçoit `accountLinks?:
+     PersonAccountLinkRecord[]` (`personId`, `accountId`, `byAccountId`, `at`, `linked: boolean`), plus récent d'abord, **présent (même
+     vide)** pour qui tient la liste. `PersonRecord` ne change pas. Aucun schéma d'appel ne change ; en-tête du contrat (l. 16-17) : une
+     phrase.
+   - Un lien posé avant la migration reste sans ligne : rien n'est inventé.
+2. **Écran de la liste (n° 1)** : `src/renderer/features/people/PeopleList.tsx`, cellule « compte » (l. 175-183), seulement si
+   `accountLinks` est présent : sous « compte de l'équipe », « liée par Paul, le … » (dernière ligne « posé » de ce compte), par
+   `formatDateTime` déjà employé (l. 21 et 215), aucune autre mise en forme de date ; sans ligne : « lien posé avant cette version » (seulement en équipe, `team`).
+   Dessous, « Historique du lien (N) » (seulement si N > 0), replié : « reliée au compte de Tom par Paul, le … » ou « déliée du compte de Tom par Paul, le … »,
+   y compris pour une personne aujourd'hui sans compte. Noms tirés des comptes **déjà lus** (`accounts`, l. 274) ; compte inconnu : « un
+   compte qui n'est plus actif ». Texte par **une seule** aide de `people-messages.ts`. **Aucun `useQuery` nouveau** dans `PeopleList`
+   (faux de `useQuery` des essais 5a et RES-PERS2). Champ absent : rien n'est montré.
+3. **Avertissement au viseur (n° 6)**, calculé **par le serveur** (une seule source, `selfOf` ; l'écran ne refait pas la règle à partir de
+   `people.list`, CH-12) :
+   - `TimesheetReviewSettings` (`src/core/contracts/api/timesheets.ts` l. 159-179) reçoit `ownPersonMissing?: true` : posé seulement en
+     équipe, au viseur (`canReview`), en mode visa, quand `selfOf` ne rend aucune personne (`ownId` nul, l. 850). Absent sinon (poste seul,
+     compte lié, non-viseur : le retour anticipé l. 847 le garantit).
+   - `TimesheetReviewPeriodRow` (l. 111-137) reçoit `namedLikeCaller?: true` : avec `ownPersonMissing` seulement, sur la ligne d'une
+     personne **sans compte lié** dont le nom ou une autre écriture est celui du compte (`this.s.actor.name`, par `sameName`). La
+     comparaison est **une seule aide privée** du service, employée aussi par `counts` (l. 806-808 : même test nom et alias) ; pas de
+     seconde comparaison.
+   - **Aucun refus nouveau** (Q-5-2 close : avertir seulement) : les gestes restent offerts sur cette ligne. Si le compte est relié plus
+     tard à cette personne, un visa qu'il y aurait posé cesse de compter (règle C1 déjà en place, `counts`) : un essai le montre.
+   - Deux phrases nouvelles dans `src/core/timesheets/review.ts` (après l. 99), mot pour mot :
+     `OWN_PERSON_MISSING` = « Votre compte n’est lié à aucune personne de la liste des personnes : l’outil ne reconnaît pas vos propres temps
+     dans ce tableau. Ne visez pas vos propres temps ; demandez à un autre chef de projet ou à l’administrateur de relier votre compte à
+     votre personne. » ; `NAMED_LIKE_CALLER` = « Cette personne porte le nom de votre compte : si ce sont vos temps, ne les visez pas. »
+4. **Écran du visa** : `src/renderer/features/timesheets/ReviewView.tsx` : la phrase `OWN_PERSON_MISSING` **une fois**, au-dessus du
+   tableau (après l. 104, `role="note"`, `data-timesheets="validation-sans-personne"`), si `settings.ownPersonMissing` ; la phrase
+   `NAMED_LIKE_CALLER` dans la cellule de l'état (l. 130-140, `data-timesheets="validation-nom-du-compte"`). Commentaire d'en-tête (l. 1-8) :
+   une ligne.
+5. **Guide** `docs/guide/06-risques-budget.md` : section « Personnes : liste, choix et fusion confirmée » : l. 624-625 (« Qui tient la
+   liste ») : l'historique des liens n'est lu que par l'Administrateur et les responsables de projet ; après la phrase de 5b (l. 684) :
+   une phrase (chaque lien posé ou retiré garde qui et quand ; 20 lignes par personne ; effacé avec la personne ; lien ancien sans
+   trace) ; l. 686-687 : l'export anonymisé remplace aussi le compte qui a relié ou délié une personne ; la date du lien et
+   l'identifiant de qui exporte restent ; section « Temps passés », après l. 775 : une phrase (avertissement au viseur sans personne liée ; aucun refus ; un
+   visa cesse de compter une fois le compte relié).
+6. Aucun rôle, aucune ligne du catalogue, aucun préréglage ne change ; hors équipe (poste seul), rien ne change à l'écran du visa.
+
+**Fichiers** (seuls modifiables) : `src/backend/modules/people/migrations.ts`, `read.ts`, `service.ts` (lignes du point 1),
+`src/backend/modules/people/index.ts` (l. 5-8, l. 45), `src/core/contracts/api/people.ts` (l. 16-17 et 56-60),
+`src/renderer/features/people/PeopleList.tsx` (imports l. 14-40 ; propriétés de `PersonRow` l. 82-103 ; l. 175-183 ; appel l. 345), `src/renderer/features/people/people-messages.ts` (une aide) — passage
+CH-291 (a) ; `src/core/contracts/api/timesheets.ts` (l. 111-137 et 159-179), `src/core/timesheets/review.ts` (après l. 99),
+`src/backend/modules/timesheets/service.ts` (l. 801-810 et 834-892 seulement), `src/renderer/features/timesheets/ReviewView.tsx` —
+passage CH-291 (b) ; `tests/unit/migrations-frozen.test.ts` (une ligne après l. 266) et `tests/integration/sav-anon-inventaire.test.ts`
+(`TABLES_FIGEES`, une entrée après l. 77 ; `INVENTAIRE`, un bloc après l. 217 : `id` technique, `person_id: ID`, `changed_at: DATE`,
+`linked` technique ; les deux colonnes de compte sont traitées par l'aide) — passage CH-291 (c) ; `docs/guide/06-risques-budget.md`
+(lignes du point 5) — passage CH-291 (d) ; essais `tests/integration/equipe-droits-5-*.test.ts`, `tests/unit-web/equipe-droits-5-*.test.ts`,
+`tests/e2e/equipe-droits-5-*.spec.ts` ; cette fiche (journal). **Attentes changées volontairement** (ancienne et nouvelle au journal) :
+`tests/integration/res-pers2-suite.test.ts` l. 485 (`stationTables`) et l. 487 (liste des migrations) ; `tests/integration/res-pers-personnes.test.ts`
+l. 254 (`stationTables`) ; égalités strictes sur `PeopleState` rendue à qui tient la liste (`accountLinks: []` ajouté) :
+`res-pers-personnes.test.ts` l. 44 et 59, `res-pers2-suite.test.ts` l. 230 et 233, `tests/e2e/res-pers2-suite.spec.ts` l. 102 et 147,
+`tests/e2e/res-pers-personnes.spec.ts` l. 94. Au début, refaire cette recherche (`toEqual`, `toStrictEqual` sur un rendu de `people.*`) ;
+toute autre égalité trouvée : demander à la coordination avant de la changer. **Jamais** : `access/**` (dont `filterHistoryEvents`),
+`catalog.ts`, `presets.ts`, `backup/anonymize.ts`, `backup/export.ts`, `sync/**`, `src/core/people/**`, `.github/`. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : *Historique* — Paul (Responsable d'Alpha) relie « Hugo » (sans compte) au compte de Claire : une ligne
+(Hugo, Claire, Paul, date, posé) ; l'écran dit « liée par Paul, le … » ; Paul délie Hugo : ligne « retiré » par Paul, les deux lignes
+restent ; l'administrateur relie de nouveau Hugo : ligne de l'administrateur ; Paul relie encore Hugo au même compte : aucune ligne
+nouvelle ; l'administrateur relie Hugo, déjà lié à Claire, au compte de Tom : deux lignes (retiré Claire, posé Tom), par l'administrateur ;
+Paul inscrit le nom d'un compte actif encore non lié : lien automatique, ligne de Paul ; Marc inscrit « Marc » (espace d'essai à part) :
+lien automatique, ligne de Marc, l'écran dit « liée par Marc » ; fusion qui crée la personne gardée liée : ligne posée ; Paul délie Hugo déjà sans compte : aucune ligne ; délier avec
+« reprendre l'ancien nom » : ligne « retiré » ; retirer Hugo : ses lignes effacées ; fusion qui absorbe une personne qui a des lignes :
+lignes rattachées à la personne gardée, lues dans son historique ; 21 changements sur une personne : 20 lignes, la plus ancienne effacée ; personne liée avant la migration : aucune ligne,
+l'écran dit « lien posé avant cette version » ; compte de Paul désactivé : « un compte qui n'est plus actif » ; Tom (Lecture) lit la
+liste : `accountLinks` absent, l'écran ne montre ni « liée par » ni l'historique ; aucune ligne nouvelle dans `events`, aucune opération nouvelle
+hors `people.*` dans `sync_ops` (poste seul : aucune) ; export anonymisé réel : les identifiants de Paul et de Claire y sont remplacés comme `account_id`, leurs noms n'y
+figurent pas ; la date du lien y reste ; exporté par Paul lui-même, son identifiant reste (limite au rapport). *Viseur* — Marc
+(Responsable d'Alpha, viseur) n'est lié à aucune personne ; la personne « Marc » existe sans compte (détour de 5a) et porte des temps
+d'une période finie, saisis par Paul (`setFor`) : Marc reçoit `ownPersonMissing`, la ligne « Marc » porte `namedLikeCaller`, « Viser »
+reste offert ; la ligne « Hugo » (sans compte, autre nom) ne porte rien ; Paul (lié à sa personne) ne reçoit rien ; Tom (Lecture) ne
+reçoit ni états ni drapeau ; poste seul : rien ; Marc vise la période « Marc », puis l'administrateur relie Marc à « Marc » : le drapeau
+disparaît, la ligne devient `own`, le visa de Marc devient `voided` (C1). Écran : phrase une fois, phrase de ligne, bouton « Viser »
+présent. E2E : le parcours de Marc (avertissement, puis lien par l'administrateur, puis « Vos propres temps sont visés par un autre
+responsable du projet. ») et la ligne « liée par … » avec son historique dans la liste. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** (chacune tuée) : (t1) aucune ligne écrite par `setAccount` ; (t2) aucune par `add` ; (t3) aucune par la fusion qui crée une
+personne liée ; (t4) aucune ligne « retiré » au délier (l'un des deux chemins) ; (t5) ligne écrite quand le même compte est relié de
+nouveau ; (t6) nom du compte écrit à la place de l'identifiant ; (t7) historique rendu à tout lecteur ; (t8) changement de compte sans la
+ligne « retiré » de l'ancien ; (t9) lignes gardées au retrait de la personne ; (t10) borne non appliquée ; (t11) lignes de la personne absorbée effacées ou laissées orphelines à la fusion ; (t12) ligne « retiré » écrite sans lien ; (v1) `ownPersonMissing` jamais
+posé ; (v2) posé même quand le compte est lié ; (v3) posé hors équipe ; (v4) `namedLikeCaller` posé sur toute personne sans compte ; (v5)
+gestes retirés sur la ligne `namedLikeCaller` ; (v6) phrase de l'écran montrée sans le drapeau. *(Orchestrateur, moment A, D-274.)*
+
+**Rejeu** : `res-pers*` (intégration et `unit-web`), `bao4-*`, `cal-personnes*`, `equipe-droits-5a-*`, `equipe-droits-5b-*`, `sav-anon-*`,
+`migrations-frozen`, `ia-anon-etape1`, `bao8-ressources`, essais du guide `bao8-mots-outil`, `cal-mots-depart`, `bao26-nivellement` (un
+vitest à la fois) ; `npm run typecheck`, `npm run lint:boundaries` ; `node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node
+scripts/run-e2e.mjs` sur `equipe-droits-5-*`, `bao4-visa-equipe`, `bao4-note-visa`, `bao4-temps`, `equipe-droits-5b-fusion`,
+`res-pers-personnes`, `res-pers2-suite`. *(Orchestrateur, moment A, D-274.)*
+
+**Rapport final** : UC, fichiers, commandes et sorties réelles (rouges d'abord, puis vertes), mutations, limites (lien vers un **autre**
+compte que le sien non détecté ; historique borné à 20 lignes par personne et effacé avec elle ; nom du compte relu à l'affichage ; liste
+et historique propres au poste ; date du lien et identifiant de l'exportateur gardés dans l'export anonymisé ; à vérifier puis écrire : un
+poste au logiciel plus ancien refuse-t-il la base migrée, comme au guide l. 774-775 ?), demandes (journal des contrats § 8 de
+`docs/CONTRACTS.md`, empreinte de la migration, annonces P-6 à BAO-4 et SAV-ANON-COURRIELS ; libellés `people.*` de
+`sync/recovery-fields.ts` l. 574-583, qui ne citent pas la table nouvelle, au titulaire de `sync/**`). Rien n'est « intégré » sans le
+moment C. *(Orchestrateur, moment A, D-274.)*
+
+---
+
+### Passages à inscrire
+
+- **CH-291 (a) — liste des personnes, historique du lien** : `src/backend/modules/people/migrations.ts` (migration
+  `people.0003_account_links` après l. 51), `src/backend/modules/people/read.ts` (en-tête l. 1-6 ; une fonction ajoutée),
+  `src/backend/modules/people/service.ts` (en-tête l. 1-18 ; imports l. 19-26 ; l. 43-45 ; l. 83 ; l. 147-158 ; l. 177 et 187 ; l. 192-199 ; l. 240-242),
+  `src/backend/modules/people/index.ts` (l. 5-8, l. 45), `src/core/contracts/api/people.ts` (en-tête l. 16-17, `PeopleState` l. 56-60 ;
+  aucun schéma), `src/renderer/features/people/PeopleList.tsx` (imports l. 14-40 ; propriétés de `PersonRow` l. 82-103 ; l. 175-183 ; appel l. 345), `src/renderer/features/people/people-messages.ts` (une aide
+  ajoutée ; l. 49-50 non touchées), `tests/integration/res-pers2-suite.test.ts` (l. 230, 233, 485, 487),
+  `tests/integration/res-pers-personnes.test.ts` (l. 44, 59, 254), `tests/e2e/res-pers2-suite.spec.ts` (l. 102, 147),
+  `tests/e2e/res-pers-personnes.spec.ts` (l. 94), `FICHIER_ATTRIBUE_AILLEURS`. **Titulaire** : COORD (zone RES-PERS2 close, CH-126) ;
+  contrat `people.ts` : journal § 8 de `docs/CONTRACTS.md` par la coordination.
+- **CH-291 (b) — visa, avertissement au viseur** : `src/core/contracts/api/timesheets.ts` (`TimesheetReviewPeriodRow` l. 111-137, un champ
+  après l. 136 ; `TimesheetReviewSettings` l. 159-179, un champ après l. 178), `src/core/timesheets/review.ts` (deux constantes après
+  l. 99), `src/backend/modules/timesheets/service.ts` (l. 801-810 `counts` pour l'aide commune ; l. 834-892 `reviewSettings` ; lignes
+  distinctes de CH-271 l. 46, 168-179, 321-324), `src/renderer/features/timesheets/ReviewView.tsx` (imports ; l. 1-8, après l. 104, l. 130-140),
+  `FICHIER_ATTRIBUE_AILLEURS`. **Titulaire** : BAO-4 (aucune session BAO-4 en cours sur ces lignes ; annonce P-6 au journal de BAO-4) ;
+  contrat `timesheets.ts` : journal § 8 par la coordination.
+- **CH-291 (c) — export anonymisé et empreinte** : `tests/integration/sav-anon-inventaire.test.ts` (`TABLES_FIGEES`, une entrée après
+  l. 77 ; `INVENTAIRE`, un bloc `people_account_links` après l. 217), `tests/unit/migrations-frozen.test.ts` (une ligne après l. 266,
+  empreinte de `people.0003_account_links`, vérifiée par la coordination à l'intégration). **Titulaires** : SAV-ANON-COURRIELS (session à
+  l'arrêt) et COORD (précédents CH-130, CH-242, RES-PERS2) ; annonce P-6 à SAV-ANON-COURRIELS. `backup/anonymize.ts` et `backup/export.ts`
+  ne sont pas touchés.
+- **CH-291 (d) — guide** : `docs/guide/06-risques-budget.md`, section « Personnes : liste, choix et fusion confirmée » (l. 624-625 ; après
+  l. 684 ; l. 686-687) et section « Temps passés » (après l. 775), ajouts seuls. **Titulaires** : BAO-8 et BAO-4 (fichier commun ;
+  précédents CH-240, CH-272) ; lignes distinctes de CH-253 (sous-section « Valeur acquise »).
+- **Aucun passage** sur `src/backend/modules/access/service.ts` : `filterHistoryEvents` (1b relance 1, CH-277, CH-283) n'est pas
+  nécessaire, l'historique n'entre pas au Journal (Q-5-3 close). Aucun ordre à fixer avec 1b r1. G1b (réponse 28 : `people.list` en
+  lecture, noms seulement, dès « Modifier ») : `accountLinks` reste absent pour ces lecteurs, qui ne tiennent pas `people.setAccount`.
+- Registre : fonctions nouvelles `UC36.lien-personne-historique` (n° 1) et `UC18.viseur-sans-personne` (n° 6), titulaire EQUIPE-DROITS,
+  branche `claude/equipe-droits-5`.
+
+### Décisions de la coordination et du propriétaire (D-274)
+
+- **Q-5-1 — close par le propriétaire (réponse 27, mot pour mot ci-dessus) : historique des liens, dans cette étape.** Conception de la
+  coordination, au plus simple et au plus prudent : une table `people_account_links` propre au poste, comme le reste de la liste ;
+  identifiant de la personne, compte relié, compte auteur, date, sens ; aucun nom ; 20 lignes par personne ; effacée avec la personne
+  (aucune autre purge n'existe pour la liste).
+- **Choix de la coordination, signalés au propriétaire, au plus prudent : l'historique des liens d'une personne est effacé avec la personne retirée ; il est borné à 20 lignes par personne (les plus anciennes partent) ; à la fusion, il suit la personne gardée.**
+- **Q-5-2 — close par la coordination : avertir seulement.** Aucun refus ; un visa posé ainsi cesse de compter dès que le compte est
+  relié à cette personne (C1).
+- **Q-5-3 — close par la coordination : aucune ligne au Journal dans cette étape.** Le module n'écrit aucun événement
+  (`people/service.ts` l. 2-5).
+- **Q-5-4 — close par la même réponse 27 (« Vu seulement par ceux qui gèrent la liste des personnes »).** Lecteurs de l'historique : les
+  comptes qui tiennent `people.setAccount` (décision à blanc, sans trace) ; absent pour les autres (essai : Tom en Lecture).
+
+## Tranche G1b — la grille fine branchée, lancement (moment A, ORCH)
+
+- **Non lancée** : consigne relue et corrigée le 2026-12-01 ; envoi de G1b-1 après l'intégration de 1b (et de sa relance 1) et de l'étape 3b ; puis G1b-2 et G1b-3 l'une après l'autre, chacune après l'intégration de la précédente. *(Orchestrateur, moment A, D-274.)*
+
+- Relecture indépendante du moment A (niveau 3, Fable 5.2, angle fuites et droits) : « à corriger » ; corrections reprises. *(Orchestrateur, moment A, D-274.)*
+- Relecture indépendante du moment A (niveau 3, Fable 5.2, angle faisabilité) : « à corriger » ; corrections reprises. *(Orchestrateur, moment A, D-274.)*
+- Seconde relecture indépendante du moment A (niveau 3, Fable 5.2) : « à corriger » ; corrections reprises (B3 par la décision « noms seulement »). *(Orchestrateur, moment A, D-274.)*
+
+> **Décisions du propriétaire qui s'appliquent (D-274, `docs/DECISIONS.md` l. 282, mot pour mot)** *(Orchestrateur, moment A, D-274.)*
+> - (1) « Construire la grille fine » : Aucun / Voir / Modifier / Valider, sujet par sujet.
+> - (2) Personne ne vise ses propres temps.
+> - (11) « Oui, Valider comprend Modifier ». (12) « Toutes les actions » (un sujet se donne en entier). (13) « Non, partir d'un accès existant ».
+> - (15) « ses heures mais le terme modifier est pas bon car tous le monde doit pouvoir modifier ses propres heures ».
+> - (16) Lecture et Observateur restent en lecture seule, même pour leurs heures. Lecture de la coordination : la réponse 15 vaut pour
+>   Modification et pour tout accès personnalisé, jamais pour Lecture ni Observateur.
+> - (17) « Seulement s'il modifie tout » : « Importer : Modifier » n'est compilé que si les dix lignes d'éléments sont au moins sur Modifier.
+> - (28) « Liste en lecture dès « Modifier » (Recommandé) » : dès qu'un sujet d'éléments est sur Modifier, Paul lit la liste des
+>   personnes (noms seulement, sans heures ni taux) pour les choisir ; il ne peut pas la modifier. Lecture de la coordination : construit
+>   dans G1b (`people.list` en lecture, dès qu'une ligne d'éléments est au moins sur Modifier).
+>
+> **Décisions de la coordination (D-274 ; règle des fuites D-267, au plus prudent ; réversibles ; signalées au propriétaire)** *(Orchestrateur, moment A, D-274.)*
+> - **(a) Trois tranches, la garde `UNSUPPORTED` tombe à la dernière.** G1b-1 : noyau, stockage, état de décision, réception. G1b-2 :
+>   les consommateurs et les fuites, avec une grille posée par SQL dans les essais. G1b-3 : l'écriture ouverte et les deux postes. Tant
+>   que G1b-3 n'est pas intégrée, aucun compte ne peut recevoir un accès personnalisé : chaque tranche se livre seule, sans risque.
+> - **(b) La grille compilée ne passe jamais par les permissions d'un rôle.** Elle entre dans l'état de décision comme les lectures du
+>   N+1 : une liste à part (`gridGrants`), calculée à la lecture de l'état, jamais écrite. Ainsi `derivedReads` ne la voit pas : C8 reste
+>   vrai sans rien changer (demande 1c-D4).
+> - **(c) Le rôle système « Partage : Personnalisé » reste hors de `SHARING_ROLE_IDS`.** Il n'est ni Lecture, ni Modification, ni
+>   Propriétaire. Un prédicat commun « rôle système » le verrouille (ni modifié, ni supprimé, jamais attribué par `access.assign`).
+> - **(d) Réception (conception § 3.6, à la lettre ; décision Q1)** : un accès personnalisé donne `entire` seulement si les **seize**
+>   sujets sont au moins sur Voir ; sinon `partial`. Exemple : Paul a tout sur Modifier sauf « Risques : Aucun » ; son PC reçoit des
+>   copies en lecture seule ; il modifie depuis un PC qui détient Alpha en entier. Limite déjà dite au propriétaire (§ 5.2 point 8).
+>   Le point suit la même règle : il sert un projet en entier seulement à qui le reçoit en entier (D-274).
+> - **(e) Lecture ne change pas** (réponse 16). Tom, en Lecture sur Alpha, ne saisit toujours pas ses heures. Un essai témoin le fige.
+> - **(f) Postes et point de même version** (hypothèse de la conception § 5.3, gardée) : limite écrite, voir la décision Q2.
+
+- **⚠️ Niveau 3 (N3) : Fable 5.2.** Raison : droits, fuites, réception par les postes. Trois sessions à la suite, jamais en parallèle
+  (même fichier `service.ts`). Branches `claude/equipe-droits-g1b-1`, puis `-g1b-2`, puis `-g1b-3`, chacune partie de la tête de `claude/orch-sauvegarde` qui contient **1b, sa relance 1 et l'étape 3b intégrées** (la coordination le dira au journal avant l'envoi de G1b-1) (branche
+  `claude/orch-sauvegarde`) **qui contient 1b et sa relance 1 intégrées**, puis la tranche d'avant intégrée. **UC** : UC-08, UC-36
+  (G1b-3 : aussi UC-42 pour les deux postes). Aucun UC n'est clos : il n'y a pas d'écran (G2). *(Orchestrateur, moment A, D-274.)*
+- **Chiffrage** (règle R-52, planchers) : G1b-1 au moins 6 h ; G1b-2 au moins 6 h ; G1b-3 au moins 9 h. Total : au moins 21 h. La
+  conception disait 16 h (§ 4.3) ; s'ajoutent la réponse 17, les sept points de G1a-D2 à rejouer sur le service, et les deux postes. *(Orchestrateur, moment A, D-274.)*
+- **Référence** : `docs/conception/grille-droits-2026-11-27.md` § 2 (contrat G0), § 3.2 à 3.6, § 4.1 (ligne G1b), § 4.2 (files),
+  § 5.2 et 5.3 ; fiche : G0, G1a et sa relance 1, demandes G1a-D1, G1a-D2 (n° 1 à 7), 1c-D4 ; étape 1b et sa relance 1 (LST,
+  décisions (d) à (h)). *(Orchestrateur, moment A, D-274.)*
+- **Déjà fait, vérifié sur la tête `0f935acbb`** : contrat G0 (`src/core/contracts/api/access.ts` l. 113-118, 219-223, 226-352,
+  664-669) ; `compileGrid` (`src/core/access/grid.ts` l. 85) ; places (`src/core/access/domains.ts` l. 154) ; constantes du rôle
+  (`src/core/access/sharing.ts` l. 62-63). **Pas fait** : aucune colonne `grid`, aucun `gridGrants`, aucune branche `g1b`
+  (`git branch -r --no-merged`, `git log --all`). La garde de la réponse 17 n'est pas dans `grid.ts` (seule la ligne `ia` est gardée,
+  l. 135-140). *(Orchestrateur, moment A, D-274.)*
+- **Les numéros de ligne ci-dessous sont ceux de la tête `0f935acbb`.** 1b ajoute environ 90 lignes à `service.ts` : relève-les de
+  nouveau sur la tête de `claude/orch-sauvegarde` qui contient **1b, sa relance 1 et l'étape 3b intégrées** (la coordination le dira au journal avant l'envoi de G1b-1) avant d'écrire, par le nom de la fonction, et note les écarts au journal. *(Orchestrateur, moment A, D-274.)*
+
+### G1b-1 — noyau, stockage, état de décision, réception (passage CH-288)
+
+**Attendu**, un commit par point, dans cet ordre *(Orchestrateur, moment A, D-274.)*
+1. **Réponse 17** — `src/core/access/grid.ts`, cas `'line'` (l. 133-154) : pour la ligne `import` au niveau Modifier, rien n'est
+   compilé si `everyElementLine('edit')` est faux. Même forme que la garde de `ia` (l. 135-140) ; aucune aide nouvelle (CH-12).
+   « Importer : Voir » ne change pas. Monter une case ne retire jamais rien. Commentaire d'en-tête recalé. Conception § 3.3 et
+   § 5.2 recalées dans le même sens (une ligne chacune).
+2. **Migration `access.0005_custom_grid`** — `src/backend/modules/access/migrations.ts`, après `access.0004_manager` (l. 109-116) :
+   `ALTER TABLE access_assignments ADD COLUMN grid TEXT;` (vide partout) ; ligne du rôle `systeme-personnalise`, « Partage :
+   Personnalisé », permissions `[]`, par `INSERT OR IGNORE`, dates fixes, comme `access.0003` (l. 77-107). Les migrations 0001 à 0004
+   ne changent pas (essai des migrations figées).
+3. **Lecture d'une attribution** — `service.ts`, `AssignmentRow` (l. 575-583) et `toAssignment` (l. 604-611) : `grid` rendue par
+   `parseStoredAccessGrid` (contrat l. 342), et seulement si le rôle est `CUSTOM_SHARING_ROLE_ID` et la portée un projet ; sinon
+   `null`. Jamais un second analyseur (CH-12).
+4. **État de décision** — `src/core/access/decision.ts`, `AccessState` (l. 144-153) : champ **facultatif** `gridGrants?` (comme
+   `derivedReads`), une entrée par attribution à grille (`assignmentId`, `accountId`, `projectId`, `permissions`). `grantsFor`
+   (l. 161-202) et `heldPermissions` (`src/core/access/delegation.ts` l. 25-40) les lisent dans une boucle sœur de celle de
+   `derivedReads` (l. 184-200 ; l. 35-38). Nom du rôle rendu : `CUSTOM_SHARING_ROLE_NAME`. Le rôle `systeme-personnalise` garde zéro
+   permission dans `roles`.
+5. **Calcul à la lecture de l'état** — `service.ts`, `load()` (l. 822-837) : pour chaque attribution à grille, `compileGrid(grille,
+   projet, types de la méthode du projet)`. Les types viennent de `this.s.projects.methodOf(...)` (déjà lu l. 995). Projet
+   introuvable, méthode illisible, grille `null` : aucune permission. Rien n'est écrit en base.
+6. **Mémo** — un mémo ne survit jamais à un changement de la méthode du projet. La clé porte la méthode et sa version du projet
+   (`projects.method_key`, `method_version`), relues à **chaque appel** de `load()`, avant de rendre l'état gardé (hors du
+   `if (!this.state)`), quand au moins une attribution à grille existe ; une clé changée recalcule `gridGrants` seulement. Sans accès
+   personnalisé, aucun coût. Si une version de méthode peut changer sans changer de numéro (brouillon), dis-le et ajoute ce qu'il
+   faut à la clé. Aucun crochet nouveau dans `src/backend/modules/types.ts`.
+7. **Verrous du rôle système** — `src/core/access/sharing.ts`, après l. 63 : un prédicat commun `isSystemRole(roleId)` (vrai pour les
+   trois rôles de partage et pour le rôle personnalisé). `SHARING_ROLE_IDS`, `isSharingRole`, `levelOfRole`, `HeldLevel`,
+   `ShareLevel`, `SHARING_ROLE_PERMISSIONS` et `derivedReads` ne changent pas. `service.ts` : `updateRole` (l. 5076) et `deleteRole`
+   (l. 5131) lisent `isSystemRole` ; `assign` (l. 5191-5193) refuse aussi le rôle personnalisé, avec une phrase qui renvoie à l'onglet
+   Partage (décision Q3).
+8. **Écran, deux lignes seulement** (avancé de G1b-3 : le rôle paraît dès la migration) — `src/renderer/features/access/MembersPage.tsx`
+   l. 789 : `isSystemRole` au lieu d'`isSharingRole` ; l. 852 : le filtre écarte aussi `CUSTOM_SHARING_ROLE_ID` (Lecture et Modification restent attribuables, comme aujourd'hui), pour que « Partage : Personnalisé » ne
+   soit ni modifiable ni attribuable dans l'onglet « Rôles ». Aucun autre écran : le choix « Personnalisé » de l'onglet Partage est G2.
+9. **Réception** — `src/backend/modules/access/reach.ts`, `projectReach` (l. 54-104) : la règle (a) (l. 60-64) ne compte pas les
+   permissions venues d'une grille. Pour ce compte et ce projet : grille comprise et seize sujets au moins sur Voir → `entire` ;
+   grille comprise sinon → `partial` ; grille `null` → rien de plus. Le niveau d'un sujet se lit par `accessGridLevel` et
+   `accessLevelAtLeast` (contrat l. 290 et 243). Les autres attributions du compte gardent la règle d'aujourd'hui (Nadia, qui lit
+   tout l'espace, reste `entire`). En-tête du fichier recalé (l. 1-22).
+10. **Le point suit la même règle** — `service.ts`, `accountReadsProject` (l. 1055-1058) : vrai seulement si la réception du compte
+    sur ce projet est `entire` (même calcul que `projectReach`, aucune seconde règle, CH-12). `src/backend/sync-server/authority.ts`
+    (l. 562, 602-609, 1401, 1873, 2330) ne change pas : zone SD. L'équivalence de `sync-portee-copie-stable.test.ts` reste verte.
+11. **Liste des personnes (réponse 28)** — `grid.ts` et `src/core/access/domains.ts` : `people.list` quitte « hors-grille » ; il est
+    compilé sur le projet dès qu'une ligne d'éléments est au moins sur Modifier (`anyScope` le rend valable sans projet,
+    `decision.ts` l. 265-266). Lecture seule : aucune autre capacité `people.*`. La place est une clé nouvelle dans `domains.ts` (pas au contrat), lue une fois dans `grid.ts`. Réponse 28, « noms seulement » : pour un compte dont `people.list` ne vient que de la règle de la réponse 28 (une ligne d'éléments au moins sur Modifier, sans autre droit sur la liste), la réponse est réduite par `filterResult` (`access/service.ts`, fichier de G1b) aux identifiants, noms et alias (textes) des personnes ; ni compte lié, ni signatures (`confirmedBy`, `confirmedAt`), ni refus de fusion (`distinct`, `decidedBy`), ni historique des liens, ni heure, ni taux. Un compte qui lit déjà la liste par un autre droit (Lecture, Modification, rôle) la reçoit comme aujourd'hui. Essais : Paul « Actions : Modifier » reçoit noms et alias seulement ; Tom en Lecture reçoit la liste entière comme aujourd'hui ; mutation (m11) réponse non réduite. Commentaire de `domains.ts` (l. 146-148) et instantané des places recalés.
+12. **Rien d'ouvert** : `src/backend/modules/access/index.ts` ne change pas, la garde `UNSUPPORTED` (l. 98-102) reste. `catalog.ts`
+    et le contrat ne changent pas ; les écrans non plus, hors les deux lignes du point 8.
+
+**Fichiers** : `src/core/access/{grid,decision,delegation,sharing,domains}.ts` ; `src/backend/modules/access/{migrations,reach,service}.ts`
+(`service.ts` : seulement les lignes des points 3, 5, 6, 7 et 10) ; `MembersPage.tsx` l. 789 et 852 ; essais
+`tests/unit/equipe-droits-g1b-1-*.test.ts` et `tests/integration/equipe-droits-g1b-1-*.test.ts` ;
+`tests/unit/equipe-droits-g1a-compilation.test.ts` (réponse 17 et `people.list` seulement) ; `tests/unit/migrations-frozen.test.ts`
+(une entrée, passage ci-dessous) ; `tests/integration/access.test.ts` l. 79-80 et `tests/integration/partage-projet.test.ts` l. 207, et `tests/integration/partage-projet-deux-postes.test.ts` l. 136 (`[1, 1, 1, 1]`)
+(attentes changées volontairement : quatre rôles système) ; `tests/e2e/partage-projet.spec.ts` l. 61 (`toHaveCount(4)`) ; la
+conception ; cette fiche. Jamais `.github/`. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** (la grille est posée par SQL dans `access_assignments`, puisque rien ne l'écrit encore) *(Orchestrateur, moment A, D-274.)*
+- Réponse 17, par `decide` : Paul, « Importer : Modifier » et « Risques : Aucun » → aucune écriture de la ligne `import` ; dix lignes
+  sur Modifier → accordées ; « Importer : Voir » seul → lectures de la ligne inchangées.
+- Paul sur Alpha (Actions : Voir ; Budget : Modifier ; Temps : Valider) : `items.get` accordé sur une action, refusé sur un risque et
+  sur une réunion ; écriture d'une ligne de budget accordée ; rien sur Bêta ni sur l'espace hors socle.
+- Ses heures (réponse 15) : Paul, grille vide : `decide` accorde `timesheets.set` et `setRemaining` sur Alpha, pas sur Bêta (le
+  service, G1b-2 point 4).
+- Témoin (réponse 16) : Tom, en Lecture sur Alpha, ne saisit pas ses heures. Vert dès le départ.
+- Réponse 28 : Paul, « Actions : Modifier » : `people.list` accordé ; « Actions : Voir » seul : refusé ; `people.add`, `people.rename`,
+  `people.setAccount` toujours refusés ; `resources.person` toujours refusé. La réponse de Paul ne porte que identifiants, noms et alias, ni `accountLinks` ni signatures ni `distinct` ; celle de Tom en Lecture est la liste entière, comme aujourd'hui.
+- C6 : grille enregistrée en version 2, à sujet inconnu, ou texte illisible → aucun droit, `grid` rendue `null`.
+- C8 : Sophie, N+1 de Paul, ne lit pas Alpha par l'accès personnalisé de Paul, même avec tout sur Voir. L'essai unitaire 1c
+  « accès personnalisé » reste vert sans retouche.
+- C7 : Nadia lit tout l'espace et a une grille sur Alpha → elle lit tout Alpha, et y modifie ce que la grille dit.
+- Mémo : Carla ajoute un type à trait `risk` à la méthode d'Alpha (ou Alpha change de version de méthode) après le réglage → le type
+  est couvert, ou fermé, selon la grille, dans la même session, sans rouvrir l'espace.
+- Rien d'écrit : après mille décisions, `access_roles.permissions` du rôle personnalisé vaut toujours `[]`.
+- Verrous : modifier, supprimer ou attribuer par `access.assign` le rôle personnalisé → refus, rien d'écrit.
+- Réception : un sujet sur Aucun → `partial` ; seize sujets au moins sur Voir → `entire` ; grille incomprise → `none` ; Hugo, compte
+  désactivé → `none`.
+- Au point réel, grille posée par SQL : un sujet sur Aucun → le tirage et l'état réduit de Paul ne portent ni risque ni réunion, et
+  l'audio d'Alpha répond `404` ; seize sujets au moins sur Voir → Alpha servi en entier.
+- Dépôt : Paul, grille vide, cas ajouté selon la règle de `sync-depot-ecrivain-limite.test.ts` (essai 3) ; dire le résultat, ne rien
+  élargir.
+- Sens inchangé : `tests/integration/equipe-droits-g1a-sens-inchange.test.ts` vert **sans retouche**.
+
+**Mutations** (chacune tuée) : (m1) garde de la réponse 17 retirée ; (m2) grille lue telle quelle, sans `parseStoredAccessGrid` ;
+(m3) grille lue sur une attribution d'un autre rôle ou de portée espace ; (m4) permissions compilées rangées dans `roles` (Sophie
+lit alors Alpha) ; (m5) mémo jamais vidé ; (m6) réception `entire` dès que « Lire un projet » est compilé ; (m7) réception sans le
+test des seize sujets (quinze suffisent) ; (m8) `isSystemRole` sans le rôle personnalisé ; (m9) `accountReadsProject` laissé sur
+`projects.get` ; (m10) `people.list` compilé dès « Actions : Voir » ; (m11) réponse de `people.list` non réduite pour Paul. *(Orchestrateur, moment A, D-274.)*
+
+**Rejeu** : `access`, `partage-projet*`, `equipe-droits-g0-*`, `equipe-droits-g1a-*`, `equipe-droits-1b-*`, `equipe-droits-1c-*`,
+`acces-fuites-*`, `coord-d268-*`, `sec2*`, `sec-*`, `sync-*` (réception, concordance, dossier de récupération, portée, dépôt),
+`migrations-frozen`, `sav-anon-inventaire`, `backup-anonymisation`, `f1a-classement-tables`, `f2-sans-migration`, `t10-sources`,
+`resources*`, et les essais unit-web de l'onglet « Rôles » ; `npm run typecheck`, `npm run lint:boundaries` ; e2e
+`tests/e2e/partage-projet.spec.ts` et `equipe-droits-3a-droits-ecran.spec.ts` (le rôle système nouveau paraît dans l'onglet
+« Rôles »), par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs` ;
+`check-overlaps --statique --chantier EQUIPE-DROITS` au début et à la fin. Un essai d'un autre chantier qui rougit à cause de la
+colonne nouvelle est une **demande**, jamais une attente changée en douce. *(Orchestrateur, moment A, D-274.)*
+
+### G1b-2 — les consommateurs : aucune fuite avant d'ouvrir (passage CH-289)
+
+**But** : avec une grille posée par SQL, Paul ne voit rien d'un sujet sur Aucun, nulle part. La garde `UNSUPPORTED` reste. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu**, un commit par point *(Orchestrateur, moment A, D-274.)*
+1. **G1a-D2 n° 1 — « lit la fiche » n'est pas « lit le projet ».** Un accès personnalisé lit toujours `projects.get`. Relève chaque
+   garde qui prend `projects.get` pour « lit tout le projet », et dis pour chacune : sûre (elle ne rend que la fiche), ou à corriger.
+   Déjà relevées : dans `src/backend/modules/access/service.ts`, l. 1390, 1496 et 2701 (`withReadableModuleData`), 1564-1567
+   (`projects.list` : le résumé entier, donc les `counts` de tout le projet, seulement si `readsWholeProject`, sinon `partialSummary`),
+   1593, 1849, 2676, 2973, 3071, 3496 ; `src/backend/modules/recordings/shares.ts`, `readsProject` (l. 229-235, appelée l. 988, 1010,
+   1036, 1067, 1089 : masque des partages, titre de la réunion) ; `src/backend/modules/sync/service.ts`, `entireProjectsNow`
+   (l. 2440-2452) ; `src/backend/modules/resources/service.ts` (l. 273). À confirmer une par une : `documents/service.ts` l. 2515,
+   `*/reads.ts` (`imports/reads.ts` l. 81 et 114, `timesheets/reads.ts` l. 78), `backup/audit.ts` l. 1129, `core/projects.ts` l. 183.
+   Correction, au plus prudent : la garde demande la capacité du **sujet** (pour les partages d'enregistrements : celle de la ligne
+   `enregistrements`), par l'aide qui existe déjà dans le module. Aucune aide nouvelle (CH-12). L'aide commune « lit chaque élément
+   du projet » de la relance 1 de 1b (décision (f), `wholeProjectReadable`) est réemployée telle quelle là où il faut « tout le projet ».
+2. **G1a-D2 n° 5 — ligne `ia` sur le service.** Paul, « IA : Modifier » et « Risques : Aucun » : `providers.preview`,
+   `providers.ask`, `assistantFill.fill`, `recordings.previewExtraction`, `recordings.extractActions`,
+   `recordingShares.publishProposals` refusés par le vrai service. Dix lignes sur Modifier et « Enregistrements : Voir » : accordés.
+   La liste de masquage avant un assistant reste établie sur tous les éléments (D-256, décision (g) de 1b).
+3. **G1a-D2 n° 6 et réponse 17 — `import` sur le service.** Paul, « Importer : Modifier » et « Risques : Aucun », importe un fichier
+   de 30 risques : refus, aucun risque créé. Dix lignes sur Modifier : accordé.
+4. **G1a-D2 n° 7 — ses heures sur le service.** Paul, « Temps : Aucun » : il saisit ses heures sur une action qu'il lit ; refus sur un
+   élément qu'il ne lit pas (risque) ; il ne saisit jamais pour Tom (`timesheets.setFor`) ; « Temps : Valider » : il vise les heures
+   de Tom, **jamais les siennes** (réponse 2). Cas rare : Paul, « Actions : Voir » et en charge d'une action, en réestime le reste à
+   faire (règle du Valideur, D-261) ; l'essai le montre, rien n'est changé.
+5. **Balayage des sorties.** Pour Paul (Actions : Voir ; Budget : Modifier ; Temps : Valider ; le reste sur Aucun, donc
+   « Historique : Aucun »), aucun risque, aucune réunion, aucun document, ni leur titre, ni leur nombre, dans : `projects.list` et
+   `projects.get` (compteurs), `items.list`, `links.list`, vue des dépendances (LST, 1b), `history.list` et le Journal (HIST),
+   `search.run`, le portefeuille, les rapports, les exports d'une vue et du tableau de bord (mention « lecture partielle », décision (f)
+   de 1b), la valeur acquise (« lecture partielle », 1b-D1), `resources.person` (hors grille : refusée), `baselines.list` (décision
+   (h)). Avec « Historique : Voir » : il ne voit que les événements de ce qu'il lit. `people.list` par le vrai service : accordé à Paul « Actions : Modifier », refusé avec « Actions : Voir ».
+6. **« Valider » sur `phases`** : Nadia, « Étapes : Valider » mais « Risques : Aucun », ne décide pas un jalon et ne clôture pas
+   (elle ne voit pas tout le projet : `FULL_VIEW_WRITES`, `service.ts` l. 1265) ; avec les dix lignes au moins sur Voir, elle le peut.
+7. **G1a-D2 n° 2 et n° 3 — limites dites, rien de changé** : les 19 capacités à cible mêlée et les 30 capacités E sans type restent
+   fermées hors resserrement. Un essai le montre pour deux exemples (`meetings.updateAgendaPoint`, `board.moveCards`). Moins de
+   droits, jamais plus. La réouverture par une cible de module est une tranche à part, avant G2 (décision Q4).
+8. **G1a-D1** : relis les places des méthodes ajoutées au catalogue depuis G1a (liste au journal) ; une place qui change passe par
+   `domains.ts` et son instantané.
+
+**Fichiers** : `src/backend/modules/access/service.ts` (gardes du point 1 et filtres du point 5 ; liste au journal avant le premier
+commit ; tout autre changement : le dire avant, par une demande) ; `src/core/access/domains.ts` et
+`tests/unit/equipe-droits-g1a-compilation.test.ts` (point 8) ; les fichiers des passages ci-dessous (point 1) ; essais
+`tests/integration/equipe-droits-g1b-2-*.test.ts` ; cette fiche. Une fuite trouvée dans un fichier non listé est une **demande à la
+coordination**, avec le fichier, la ligne et l'essai rouge : jamais un contournement. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : un fichier par point (1 à 7), prénoms ci-dessus ; pour chaque sortie du point 5, le même essai avec
+Léa (Modification sur Alpha) : réponse inchangée. **Mutations** (chacune tuée) : (n1) une garde du point 1 remise sur
+`projects.get` ; (n2) garde `ia` retirée de `grid.ts` (le service accorde) ; (n3) garde `import` retirée ; (n4) `timesheets.setFor`
+mis au socle ; (n5) le visa de ses propres heures permis ; (n6) pour deux sorties du point 5, le filtre retiré (rouge). *(Orchestrateur, moment A, D-274.)*
+
+**Rejeu** : celui de G1b-1, plus `recordings*`, `providers*`, `imports*`, `timesheets*` et `bao4-*`, `bao24-*`, `analyses-*`,
+`bao-16-*`, `history*`, `links*`, `t10-*` ; `npm run typecheck`, `npm run lint:boundaries`. Pas d'e2e. *(Orchestrateur, moment A, D-274.)*
+
+### G1b-3 — l'accès personnalisé s'ouvre (passage CH-290)
+
+**Avant l'envoi, rappel au propriétaire** (une phrase, pas une question) : « Lecture ne change pas ; un accès personnalisé, même
+réduit, permet de saisir ses propres heures sur les éléments qu'il voit. » *(Orchestrateur, moment A, D-274.)*
+
+**Attendu**, un commit par point *(Orchestrateur, moment A, D-274.)*
+1. **Contrat (texte seulement, fait par la coordination en tête de tranche)** : commentaires de `src/core/contracts/api/access.ts`
+   l. 221 et l. 664-665 (« tant que G1b n'est pas livrée ») recalés. Aucun type ne change.
+2. **Garde retirée** — `src/backend/modules/access/index.ts` l. 98-102 : `access.shareProject` passe `level` et `grid` au service.
+3. **`shareProject`** — `service.ts` l. 5362-5375, dans la même transaction : `assertSharingCaller` inchangé (C3) ; propriétaire
+   refusé comme aujourd'hui ; compte désactivé refusé (C11) ; **pas d'élévation (C4), pour les trois niveaux (décision Q5)** :
+   `assertDelegation` (l. 788-802) sur `compileGrid(grille, …)` passé par `asGranted` pour `custom`, sur
+   `SHARING_ROLE_PERMISSIONS` du rôle visé pour `read` et `write` ; puis l'accès d'avant est retiré et l'attribution du rôle
+   personnalisé est posée avec sa colonne `grid` (texte JSON de la grille validée). Même grille déjà en place : rien n'est écrit.
+   `none` retire aussi un accès personnalisé. `read` ou `write` remplace un accès personnalisé.
+4. **Un seul accès par projet (C1)** — `src/backend/modules/access/sharing.ts` : `projectSystemAssignments` (l. 11-13) rend aussi les
+   attributions du rôle personnalisé ; `ownerAssignments` et `levelOf` (l. 16-29) ne changent pas de sens (`levelOf` saute une
+   attribution sans niveau, sans assertion `!` ; il ne rend jamais `custom` : `ProjectAccessLevel` est figé au contrat).
+   `setProjectLevel` (`service.ts` l. 5305-5310) retire donc aussi un accès personnalisé. `insertAssignment` (l. 5158-5181) reçoit
+   la grille.
+5. **Liste des accès** — `sharesView` (`sharing.ts` l. 31-55) : `gridShares` (contrat l. 219-223), trié par nom ; un compte à accès
+   personnalisé n'est ni dans `shares` ni dans `candidates`. Paul ne lit pas cette liste, même avec tout sur Valider (C3).
+6. **Transfert** — `transferProjectOwner` (l. 5377-5413) : le nouveau propriétaire perd son accès personnalisé ; l'ancien garde
+   Lecture, Modification ou rien (inchangé, jamais « Personnalisé »).
+7. **Retrait générique** — `unassign` (l. 5208-5232) : pour une attribution à grille, `assertDelegation` porte sur les permissions
+   compilées (aujourd'hui la liste serait vide, donc sans contrôle ; décision Q3).
+8. **Historique (C9)** — `access.assigned` et `access.unassigned` : le résumé dit la grille en clair, sujet par sujet, avec les mots
+   de `ACCESS_LEVEL_LABELS` et les libellés de `GRID_LINE_DOMAINS` (`domains.ts` l. 13 et 25 ; aucune seconde table de mots). Ces
+   lignes ne sont montrées qu'à qui lit la liste des accès, et au compte dont elles parlent (règle de l'étape 1a, inchangée).
+9. **Aperçu** — `effective` (l. 5454) et `access.assignments` : la raison d'une capacité accordée nomme « Partage : Personnalisé » ;
+   la réception rendue suit G1b-1. Aucun champ nouveau au contrat (la grille lue par son titulaire est T2a).
+10. **Catalogue (texte seulement)** — `src/core/access/catalog.ts` l. 1214 : libellé « Partager un projet (Lecture, Modification ou
+    Personnalisé) ». Aucune méthode, aucun groupe ; plafond 95 intact.
+11. **Deux postes, au point réel** : Marc règle la grille de Paul sur son PC ; le PC de Paul la reçoit ; même décision sur les deux
+    postes et au point ; concordance des tables égale ; le PC de Paul ne reçoit **aucune** copie d'un risque ni d'une réunion, ni
+    leurs traces ; il reçoit Alpha en entier quand les seize sujets passent au moins sur Voir ; il perd ce qui dépassait quand un
+    sujet repasse sur Aucun.
+12. **Guide** — `docs/guide/13-comptes-equipe.md` : rien avant G2 (aucun écran) ; la limite du point 11 et celle de la décision Q2
+    vont au journal, pour G4a.
+
+**Fichiers** : `src/backend/modules/access/{index,service,sharing}.ts` ; `src/core/access/catalog.ts` (l. 1214, passage) ;
+`tests/integration/equipe-droits-g0-indisponible.test.ts` (attentes changées volontairement : `custom` n'est plus refusé
+`UNSUPPORTED` ; les refus `VALIDATION` et `FORBIDDEN` restent) ; essais `tests/integration/equipe-droits-g1b-3-*.test.ts` ; cette
+fiche. Un essai existant qui rougit par la délégation pour `read` ou `write` (décision Q5) est une **demande**, jamais une attente
+changée en douce. Jamais le contrat (point 1 : coordination), ni `.github/`. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** *(Orchestrateur, moment A, D-274.)*
+- Marc, propriétaire d'Alpha, règle Paul (Actions : Voir ; Budget : Modifier ; Temps : Valider). Paul lit les actions, tient le
+  budget, vise les heures de Tom et pas les siennes, ne voit ni risque ni réunion.
+- Paul passe de Lecture à Personnalisé : ce qui dépassait est retiré dans la même opération ; de Personnalisé à Modification ; puis
+  retrait : plus rien.
+- `levelOf` : Paul, à accès personnalisé, n'est jamais rendu `owner`, `read` ou `write`.
+- Tom (Lecture), Claire (Modification), un rôle libre limité à Alpha, et Paul lui-même (tout sur Valider) : refusés pour régler une
+  grille ou lire la liste ; rien d'écrit ; refus tracé une fois.
+- C4 : Carla, qui gère les droits de l'espace sans tenir le budget d'Alpha, est refusée pour « Budget : Modifier » ; Marc passe pour
+  toute grille. Même refus au point réel : l'opération de Carla est rejetée, rien n'est servi à Paul.
+- Décision Q5 : Carla gère les comptes, sans accès à Alpha : elle ne donne pas la Modification d'Alpha à Tom (`FORBIDDEN`, rien
+  d'écrit) ; Marc la donne.
+- Hugo, compte désactivé : refus de lui donner une grille ; désactivé après : son accès est gardé, ne décide plus rien, et figure
+  dans `gridShares` avec `active: false`.
+- Transfert : Marc donne Alpha à Paul (accès personnalisé) : Paul devient propriétaire, sa grille disparaît, Marc garde Lecture.
+- Grille refusée par le schéma (sujet inconnu, `enregistrements` au-dessus de `reunions`) : `VALIDATION`, rien d'écrit.
+- Renommer le compte, puis réduire la grille : la capacité est perdue ; `access_roles.permissions` inchangé.
+- Historique : Marc voit la grille en clair ; Tom ne voit pas la ligne ; Paul voit la sienne.
+- Deux postes (point 11), sur le modèle de `tests/integration/partage-projet-deux-postes.test.ts`.
+- Dossier de récupération : `access.shareProject` reste classée `none()` (`src/backend/modules/sync/recovery-fields.ts` l. 315) ;
+  l'inventaire reste vert ; si la grille demande un autre classement, c'est une demande.
+
+**Mutations** (chacune tuée) : (o1) contrôle « propriétaire ou administrateur » retiré pour `custom` ; (o2) délégation retirée ;
+(o3) l'accès d'avant gardé à côté de la grille (Paul garde Lecture) ; (o4) `custom` écrit comme Modification (constat 18 de la
+conception) ; (o5) grille écrite sans passer par le schéma ; (o6) Paul laissé dans `candidates` ; (o7) `unassign` sans
+délégation ; (o8) transfert qui garde la grille du nouveau propriétaire ; (o9) le point sert un risque au PC de Paul ; (o10)
+délégation retirée pour `write` (Carla donne la Modification d'Alpha). *(Orchestrateur, moment A, D-274.)*
+
+**Rejeu** : ceux de G1b-1 et G1b-2, plus `partage-projet-deux-postes`, `access-replay-scope`, `sync-capacites-equipe`,
+`sync-protocole-negocie`, `sync-dossier-recuperation`, `recovery-fields-inventory` ; `npm run typecheck`,
+`npm run lint:boundaries` ; e2e du partage et des membres (`tests/e2e/partage-projet.spec.ts`,
+`equipe-droits-3a-droits-ecran.spec.ts`, `pil-boutons-droits.spec.ts`) par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+<fichiers>` après `node scripts/build.mjs`. *(Orchestrateur, moment A, D-274.)*
+
+**Rapport final de chaque tranche** : les décisions (a) à (f) et Q1 à Q6 rappelées en tête ; UC ; fichiers ; commandes et
+résultats ; mutations une par une ; limites ; demandes ; questions. Jamais « terminé » : la grille n'a pas d'écran avant G2. Sépare
+décision confirmée, hypothèse, proposition, résultat vérifié, point ouvert. *(Orchestrateur, moment A, D-274.)*
+
+---
+
+### Passages à inscrire (avant l'envoi de chaque tranche)
+
+| N° | Tranche | Fichier et lignes (tête `0f935acbb`) | Titulaire | Objet |
+|---|---|---|---|---|
+| CH-288 (a) | G1b-1 | `src/core/access/{grid,decision,delegation,sharing,domains}.ts` ; `src/backend/modules/access/{migrations,reach}.ts` ; `service.ts` : `AssignmentRow` l. 575-583, `toAssignment` l. 604-611, `load()` l. 822-837, `accountReadsProject` l. 1055-1058, `updateRole` l. 5076, `deleteRole` l. 5131, `assign` l. 5191-5193 | EQUIPE-DROITS (fonction `UC08.grille-g1b`, registre l. 716) ; `load()` : après CH-273 (1c, intégrée) ; `service.ts` : après CH-277 et CH-283 (1b, à intégrer d'abord) | noyau, stockage, état, réception, point, `people.list` |
+| CH-288 (b) | G1b-1 | `src/backend/modules/access/reach.ts` l. 54-104 ; `service.ts`, `accountReadsProject` l. 1055-1058 | EQUIPE-DROITS ; **relecture par la synchronisation** (K et SD, demande 5 de G-0), pour les deux | réception d'un accès personnalisé ; le point suit la même règle |
+| CH-288 (c) | G1b-1 | `tests/unit/migrations-frozen.test.ts` : une entrée `access.0005_custom_grid` dans `INTEGRATED` (après l. 278) et une dans `INTEGRATED_SOURCES` (après l. 440) | essai commun (précédents : `cf-CF0`, P1b) ; peut être fait par la coordination à l'intégration | règle 11 |
+| CH-288 (d) | G1b-1, si rouge | `tests/integration/sav-anon-inventaire.test.ts` : une ligne `INVENTAIRE` pour `access_assignments.grid` (« technique » : niveaux par sujet, aucun nom) | SAV-ANON-COURRIELS ; précédent CH-242 : fait par la coordination à l'intégration | inventaire de l'export anonymisé |
+| CH-288 (e) | G1b-1 | `src/renderer/features/access/MembersPage.tsx` l. 789 et l. 852 ; `tests/integration/access.test.ts` l. 79-80 ; `tests/integration/partage-projet.test.ts` l. 207 ; `tests/integration/partage-projet-deux-postes.test.ts` l. 136 ; `tests/e2e/partage-projet.spec.ts` l. 61 | COORD (zone IDENTITE close ; précédent CH-266) ; titulaire des trois essais à relever au registre | rôle système non modifiable, non attribuable ; quatre rôles système |
+| CH-289 (a) | G1b-2 | `src/backend/modules/recordings/shares.ts`, `readsProject` l. 229-235 seulement | M (enregistrements ; CH-55, CH-57) | la garde demande la capacité du sujet |
+| CH-289 (b) | G1b-2, seulement si la relecture le trouve à corriger | `src/backend/modules/sync/service.ts`, `entireProjectsNow` l. 2440-2452 ; `src/backend/modules/resources/service.ts` l. 273 | SD (K) ; BAO-5 | même objet ; sinon, constat « sûre » au journal, aucun passage |
+| CH-290 (a) | G1b-3 | `src/core/access/catalog.ts` l. 1214 (texte du libellé) | COORD (file de `catalog.ts`, conception § 4.2) | libellé d'`access.shareProject` |
+| CH-290 (b) | G1b-3 | `src/backend/modules/access/{index,service,sharing}.ts` : `index.ts` l. 98-102 ; `service.ts` l. 5158-5181, 5208-5232, 5305-5310, 5362-5413, 5454 ; `sharing.ts` l. 11-55 | EQUIPE-DROITS | écriture ouverte ; délégation pour les trois niveaux |
+| Coordination | G1b-3, en tête | `src/core/contracts/api/access.ts` l. 221 et l. 664-665 (commentaires) ; une ligne au journal de `docs/CONTRACTS.md` | COORD (un seul titulaire du contrat) | texte du contrat |
+
+Registre : la fonction `UC08.grille-g1b` (l. 716) se découpe en trois lignes (G1b-1, G1b-2, G1b-3), une branche chacune ; file de
+`service.ts` : 1b et sa relance 1 → G1b-1 → G1b-2 → G1b-3 → T2a. Aucune session en cours n'est chevauchée si 1b est intégrée
+d'abord : G1b ne touche ni `filterResult`, ni `maskDependencies`, ni `masking.ts`, ni les écrans de CH-283.
+
+### Décisions de la coordination et du propriétaire (D-274)
+
+Au plus prudent, réversibles, signalées au propriétaire. *(Orchestrateur, moment A, D-274.)*
+
+- **Q1 — Réception : les seize sujets, à la lettre (conception § 3.6).** Un accès personnalisé reçoit `entire` seulement si les
+  seize sujets sont au moins sur Voir. Exemple : Paul a tout sur Modifier sauf « IA : Aucun » ; son PC ne reçoit que des copies en
+  lecture seule. La ligne `import` porte les connexions du projet, donc des données. À montrer au propriétaire avec la maquette G2.
+  Pas une règle nouvelle : la limite déjà dite (§ 5.2 point 8).
+- **Q2 — Poste ou point d'une version plus ancienne : hypothèse « même version » gardée.** Un poste ancien refuse `level: 'custom'`
+  au schéma : il ne retire pas la Lecture que Paul avait. Aucun espace réel diffusé [H]. Limite écrite au journal et au guide (G4a).
+  Demande à SD, pour plus tard : une capacité négociée (`sync-capacites-equipe`) peut-elle refuser un poste qui ne connaît pas la
+  grille ? Ce serait une tranche à part.
+- **Q3 — Accordé tel que proposé.** `access.assign` refuse le rôle personnalisé (G1b-1 point 7) ; `access.unassign` le retire, sous
+  délégation des permissions compilées (G1b-3 point 7). Même traitement que le rôle Propriétaire pour l'attribution.
+- **Q4 — Les 19 capacités de module (G1a-D2 n° 2) : une petite tranche « cibles de module », hors de G1b, AVANT G2.** Ordre du jour,
+  participants, pièces jointes, propositions de réunion, visa d'un document. Titulaire de `catalog.ts`, comme RJ ; chiffrée au
+  lancement. À inscrire au tableau « Étapes suivantes » de la fiche :
+  `| G1b-4 | cibles de module au catalogue : les 19 capacités à cible mêlée (G1a-D2 n° 2) | G1b-3 intégrée ; avant G2 ; passage au titulaire de catalog.ts |`
+- **Q5 — Donner un accès exige de tenir soi-même cet accès** (délégation sans élévation), aussi pour Lecture et Modification dans
+  `shareProject`. Construit dans G1b-3 (point 3), essai Carla. Un droit existant change : **signalé au propriétaire**.
+- **Q6 = réponse 28 du propriétaire.** `people.list` en lecture (noms, sans heures ni taux) dès qu'une ligne d'éléments est au moins
+  sur Modifier. Construit dans G1b-1 (point 11, compilation), essai Paul « Actions : Modifier ».
+- **Q6 bis — Réponse 28, « noms seulement » (D-274, au plus prudent, lettre de la réponse 28).** pour un compte dont `people.list` ne vient que de la règle de la réponse 28 (une ligne d'éléments au moins sur Modifier, sans autre droit sur la liste), la réponse est réduite par `filterResult` (`access/service.ts`, fichier de G1b) aux identifiants, noms et alias (textes) des personnes ; ni compte lié, ni signatures (`confirmedBy`, `confirmedAt`), ni refus de fusion (`distinct`, `decidedBy`), ni historique des liens, ni heure, ni taux. Un compte qui lit déjà la liste par un autre droit (Lecture, Modification, rôle) la reçoit comme aujourd'hui. Essais : Paul « Actions : Modifier » reçoit noms et alias seulement ; Tom en Lecture reçoit la liste entière comme aujourd'hui ; mutation (m11) réponse non réduite. *(Orchestrateur, moment A, D-274.)*
+- **Rappel au propriétaire avant G1b-3** (une phrase, pas une question) : « Lecture ne change pas ; un accès personnalisé, même
+  réduit, permet de saisir ses propres heures sur les éléments qu'il voit. »
+
 ## Étapes suivantes (non lancées)
 
 | Étape | Contenu | Préalables |
@@ -1076,8 +1616,10 @@ changé. *(Orchestrateur, moment A, D-274.)*
 | 1b | **lancée le 2026-12-01** (consigne ci-dessus) : LST reconstruite sur la tête (n° 9 ; environ 1 600 lignes) | 1a intégrée ; G-0 relue (préalables remplis) |
 | 2 | extension de `readsWholeProject` (n° 14), bruit du Journal (n° 15), marque du portefeuille (n° 24) | 1b ; BAO-4 étape 3 et BAO-8 intégrées ; passage PIL nommé |
 | 3b | **lancée le 2026-12-01** (consigne ci-dessus) : mots des droits et des refus | G-0 relue (rempli) |
-| 5 | avertissement au viseur sans personne liée (n° 6), trace du lien personne-compte (n° 1) | BAO-4 étape 3 intégrée ; titulaire BAO-4 |
+| 5 | **lancée le 2026-12-01** (consigne ci-dessus) : avertissement au viseur sans personne liée (n° 6), historique du lien personne-compte (n° 1, réponse 27) | BAO-4 étape 3 intégrée (rempli) |
 | G1a → G4b | la grille construite, tranche par tranche | G0 au contrat ; réponses du propriétaire |
+| 3c | `ACCESS_NOTICES` (aperçu des droits) en mots, après G1b | G1b intégrée |
+| cibles de module | les 19 capacités de module jamais accordées par une grille (ordre du jour, participants, pièces jointes, visa d'un document) : places au catalogue | avant G2 |
 | 9 | ensemble sur le produit assemblé ; recette sur deux vrais PC par le propriétaire | étapes livrées |
 
 ## Demandes au coordinateur
