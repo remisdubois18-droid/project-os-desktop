@@ -1276,7 +1276,7 @@ moment C. *(Orchestrateur, moment A, D-274.)*
 
 ## Tranche G1b — la grille fine branchée, lancement (moment A, ORCH)
 
-- **Non lancée** : consigne relue et corrigée le 2026-12-01 ; envoi de G1b-1 après l'intégration de 1b (et de sa relance 1) et de l'étape 3b ; puis G1b-2 et G1b-3 l'une après l'autre, chacune après l'intégration de la précédente. *(Orchestrateur, moment A, D-274.)*
+- **G1b-1 lancée le 2026-12-01** (1b, sa relance 1 et 3b intégrées : tête `110ef79b6`). Consigne relue et corrigée le 2026-12-01 ; puis G1b-2 et G1b-3 l'une après l'autre, chacune après l'intégration de la précédente. *(Orchestrateur, moment A, D-274.)*
 
 - Relecture indépendante du moment A (niveau 3, Fable 5.2, angle fuites et droits) : « à corriger » ; corrections reprises. *(Orchestrateur, moment A, D-274.)*
 - Relecture indépendante du moment A (niveau 3, Fable 5.2, angle faisabilité) : « à corriger » ; corrections reprises. *(Orchestrateur, moment A, D-274.)*
