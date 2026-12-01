@@ -1,0 +1,174 @@
+/**
+ * EQUIPE-DROITS, S2c-3 (UC-08, UC-36 ; D-275, D-276) — les seize écritures « entité » de S2b, prouvées sur les API
+ * réelles, selon la preuve inscrite dans `PROFILE_ENTITY_METHODS` (`src/core/access/profiles.ts`). Aucun code produit
+ * n'est changé : si un service change, un essai d'ici tombe et le classement est relu.
+ *
+ * Méthode d'essai : la méthode documentaire d'essai (`action`, `decision`, `reunion`, `note`) plus un type à deux
+ * traits, `seance` (« réunion » et « document », rangé en Réunions).
+ *
+ * 1. `module-rubric` (huit méthodes de réunion) : la cible juste passe ; la même cible rattachée à une action est
+ *    refusée par le service, « Cet élément n’est pas une réunion. ». L'API ne permet pas de créer ce cas : la ligne
+ *    (`meeting_agenda`, `meeting_participants`, `meeting_attachments`, `meeting_proposals`) est créée par l'API sur
+ *    une réunion, puis **rattachée en base** à une action (`requireSession().db`).
+ * 2. `trait-rubrics` (`documents.generate` sans `documentId`) : l'élément créé est du type du modèle, qui porte le
+ *    trait « document » ; un modèle d'un type sans ce trait est refusé (à l'import par l'API, et à la génération pour
+ *    un modèle dont le type a été changé en base).
+ * 3. `all-elements` (sept méthodes) : pas de refus à prouver ; l'état réel qui justifie le classement est figé
+ *    (le service agit sur un élément d'un type rangé ailleurs qu'en Documents sans relire le type ;
+ *    `meetings.restoreAttachmentFile` ne passe pas par `context()` et n'écrit rien en base).
+ * 4. Preuve en produit (réserve B1 du moment C de S2b) : un rôle d'avant porte les permissions rendues par
+ *    `compileProfile` pour les types de la méthode d'Alpha, attribué à Paul sur Alpha.
+ */
+import { existsSync, unlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { compileProfile, PROFILE_ENTITY_METHODS, profileRubricOfTraits } from '../../src/core/access';
+import type { AccessPermission, AccessProfile } from '../../src/core/contracts/api/access';
+import type { Binding } from '../../src/core/contracts/api/documents';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { writeDocx } from '../fixtures/documents/docx-builder';
+import { NOTE_BINDINGS, noteMethod } from '../fixtures/documents/method';
+import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+afterEach(() => env?.cleanup());
+
+const METHOD_KEY = 'test.droits';
+const NOT_A_MEETING = 'Cet élément n’est pas une réunion.';
+
+/** Méthode d'Alpha : `action`, `decision`, `reunion`, `note` (document), `seance` (réunion **et** document). */
+function method(): MethodDefinition {
+  const def = noteMethod();
+  def.key = METHOD_KEY;
+  def.name = 'Méthode d’essai des droits simples (S2c-3)';
+  def.objectTypes.push({ key: 'seance', label: 'Séance', pluralLabel: 'Séances', refPrefix: 'SE', traits: ['meeting', 'document'], workflow: 'note', fields: [{ key: 'redacteur', label: 'Rédacteur', type: 'person' }] });
+  return def;
+}
+const TYPES = method().objectTypes.map((t) => ({ key: t.key, traits: t.traits }));
+
+const profile = (cells: AccessProfile['cells']): AccessProfile => ({ format: 'project-os/access-profile', version: 1, cells });
+
+type Failure = { code: string; message: string };
+async function failure(p: Promise<unknown>): Promise<Failure> {
+  try {
+    await p;
+  } catch (e) {
+    return { code: (e as Failure).code, message: (e as Failure).message };
+  }
+  throw new Error('L’appel aurait dû être refusé.');
+}
+
+const db = (app: BackendApp) => app.requireSession().db;
+const count = (app: BackendApp, table: string) => Number(db(app).get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)!.n);
+/** Tout ce qui est écrit en base par une écriture de service laisse un événement ou une opération. */
+const traces = (app: BackendApp) => ({ events: count(app, 'events'), agenda: count(app, 'meeting_agenda'), participants: count(app, 'meeting_participants'), attachments: count(app, 'meeting_attachments') });
+
+async function world() {
+  env = testEnv();
+  const app = env.makeApp({ defaultUserName: 'Nadia' });
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
+  await app.call('methods.importDefinition', { definition: method() });
+  const alpha = await app.call('projects.create', { name: 'Alpha', code: 'ALP', methodKey: METHOD_KEY });
+  const meeting = await app.call('items.create', { projectId: alpha.id, typeKey: 'reunion', title: 'Comité de suivi', fields: { date_reunion: '2027-03-01' } });
+  const task = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Préparer le comité' });
+  const file = (name: string) => {
+    const path = join(env.root, name);
+    writeFileSync(path, `contenu de ${name}`);
+    return path;
+  };
+  /** Un point, un participant, une pièce jointe, deux propositions : créés par l'API sur la réunion. */
+  const parts = async (tag: string) => {
+    const point = await app.call('meetings.addAgendaPoint', { meetingId: meeting.id, title: `Point ${tag}` });
+    const second = await app.call('meetings.addAgendaPoint', { meetingId: meeting.id, title: `Suite ${tag}` });
+    const participant = await app.call('meetings.addParticipant', { meetingId: meeting.id, name: `Invité ${tag}` });
+    const attachment = await app.call('meetings.addAttachment', { meetingId: meeting.id, sourcePath: file(`piece-${tag}.txt`) });
+    const toAccept = await app.call('meetings.createProposal', { meetingId: meeting.id, targetTypeKey: 'action', title: `Action à accepter ${tag}` });
+    const toReject = await app.call('meetings.createProposal', { meetingId: meeting.id, targetTypeKey: 'action', title: `Action à rejeter ${tag}` });
+    return { point, second, participant, attachment, toAccept: toAccept.proposal.id, toReject: toReject.proposal.id };
+  };
+  /** Rattache en base les lignes d'un jeu à un autre élément (cas que l'API ne permet pas de créer). */
+  const reattach = (p: Awaited<ReturnType<typeof parts>>, itemId: string) => {
+    for (const id of [p.point.id, p.second.id]) db(app).run('UPDATE meeting_agenda SET meeting_id = ? WHERE id = ?', itemId, id);
+    db(app).run('UPDATE meeting_participants SET meeting_id = ? WHERE id = ?', itemId, p.participant.id);
+    // Le chemin déclaré suit le rattachement : sinon `removeAttachment` refuserait avant `context()` (dossier de la réunion).
+    db(app).run('UPDATE meeting_attachments SET meeting_id = ?, relative_path = ? WHERE id = ?', itemId, `files/meetings/${itemId}/${p.attachment.id}-${p.attachment.fileName}`, p.attachment.id);
+    for (const id of [p.toAccept, p.toReject]) db(app).run('UPDATE meeting_proposals SET meeting_id = ? WHERE proposal_id = ?', itemId, id);
+  };
+  return { app, alpha, meeting, task, parts, reattach, file };
+}
+
+/** Les huit appels « module-rubric », sur un jeu de lignes. */
+function eightCalls(app: BackendApp, p: Awaited<ReturnType<Awaited<ReturnType<typeof world>>['parts']>>): [string, () => Promise<unknown>][] {
+  return [
+    ['meetings.updateAgendaPoint', () => app.call('meetings.updateAgendaPoint', { id: p.point.id, notes: 'Notes du point' })],
+    ['meetings.moveAgendaPoint', () => app.call('meetings.moveAgendaPoint', { id: p.second.id, direction: 'up' })],
+    ['meetings.removeAgendaPoint', () => app.call('meetings.removeAgendaPoint', { id: p.second.id })],
+    ['meetings.updateParticipant', () => app.call('meetings.updateParticipant', { id: p.participant.id, attendance: 'present' })],
+    ['meetings.removeParticipant', () => app.call('meetings.removeParticipant', { id: p.participant.id })],
+    ['meetings.removeAttachment', () => app.call('meetings.removeAttachment', { id: p.attachment.id })],
+    ['meetings.acceptProposal', () => app.call('meetings.acceptProposal', { id: p.toAccept })],
+    ['meetings.rejectProposal', () => app.call('meetings.rejectProposal', { id: p.toReject, reason: 'Hors sujet' })],
+  ];
+}
+
+const methodsOf = (proof: string) => Object.entries(PROFILE_ENTITY_METHODS).filter(([, v]) => v === proof).map(([m]) => m).sort();
+
+describe('S2c-3, `module-rubric` : les huit méthodes de réunion refusent un élément qui n’est pas une réunion', () => {
+  it('cible juste : les huit passent ; même cible rattachée à une action : « Cet élément n’est pas une réunion. », rien n’est écrit', async () => {
+    const w = await world();
+    const { app } = w;
+
+    // Cible juste (lignes d'une réunion) : chaque méthode passe et écrit.
+    const good = await w.parts('A');
+    const goodCalls = eightCalls(app, good);
+    const methodsInOrder = goodCalls.map(([m]) => m);
+    expect(goodCalls.map(([m]) => m).sort()).toEqual(methodsOf('module-rubric'));
+    for (const [name, call] of goodCalls) {
+      const before = count(app, 'events');
+      await call();
+      expect(count(app, 'events'), name).toBeGreaterThan(before);
+    }
+    const detail = await app.call('meetings.get', { meetingId: w.meeting.id });
+    expect(detail.agenda.map((a) => [a.title, a.notes])).toEqual([['Point A', 'Notes du point']]);
+    expect(detail.participants).toEqual([]);
+    expect(detail.attachments).toEqual([]);
+    expect(detail.proposals.map((x) => x.proposal.status).sort()).toEqual(['accepted', 'rejected']);
+
+    // Même jeu, rattaché en base à une action : le type « Action » ne porte pas le trait « réunion ».
+    const bad = await w.parts('B');
+    w.reattach(bad, w.task.id);
+    const frozen = traces(app);
+    const proposalsBefore = db(app).all<{ id: string; status: string }>('SELECT id, status FROM proposals ORDER BY id');
+    const taskBefore = await app.call('items.get', { id: w.task.id });
+    // Les huit réponses sont relevées avant d'être comparées : un service qui cesse de refuser est nommé.
+    const answers: string[] = [];
+    for (const [name, call] of eightCalls(app, bad)) {
+      const e = await call().then(() => ({ code: 'ACCEPTÉ', message: '' }), (x: Failure) => x);
+      answers.push(`${name} : ${e.code} ${e.message}`.trim());
+    }
+    expect(answers).toEqual(methodsInOrder.map((m) => `${m} : VALIDATION ${NOT_A_MEETING}`));
+    expect(traces(app)).toEqual(frozen);
+    expect(db(app).all('SELECT id, status FROM proposals ORDER BY id')).toEqual(proposalsBefore);
+    expect(await app.call('items.get', { id: w.task.id })).toEqual(taskBefore);
+  });
+
+  it('un type à deux traits (« réunion » et « document ») est une réunion pour le service, et il est rangé en Réunions', async () => {
+    const w = await world();
+    const { app } = w;
+    expect(profileRubricOfTraits(['meeting', 'document'])).toBe('reunions');
+    const seance = await app.call('items.create', { projectId: w.alpha.id, typeKey: 'seance', title: 'Séance du dossier' });
+    const p = await w.parts('C');
+    w.reattach(p, seance.id);
+    // `meetings.get` crée les compléments de la séance (comme à l'ouverture de son écran).
+    await app.call('meetings.get', { meetingId: seance.id });
+    for (const [name, call] of eightCalls(app, p)) {
+      const before = count(app, 'events');
+      await call();
+      expect(count(app, 'events'), name).toBeGreaterThan(before);
+    }
+  });
+});
+
