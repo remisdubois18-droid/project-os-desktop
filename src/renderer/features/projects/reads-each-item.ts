@@ -49,3 +49,15 @@ export function useReadsEachItem(project: { id: string; copy?: true | undefined 
 export function readItemCountLabel(count: number, readsEach: boolean, none = 'Aucun élément'): string {
   return readsEach ? plural(count, 'élément', 'éléments', none) : plural(count, 'élément que vous lisez', 'éléments que vous lisez', `${none} que vous lisez`);
 }
+
+/**
+ * Gestes de colonne « sur toutes les cartes » (EQUIPE-DROITS 1b-suite, décision (k) de la coordination, D-274, suite de (f) et du tri) :
+ * « Copier la colonne », « Déplacer toutes les cartes » et « Archiver toutes les cartes » sont réservés à qui lit chaque élément du
+ * projet — faits pour un lecteur partiel, ils porteraient sur des cartes qu'il ne voit pas. `rights` : ce que ses droits permettent
+ * déjà ; `readsEach` : réponse de `useReadsEachItem` (`null`, pas encore lue : rien n'est offert). La phrase dite est celle du tri
+ * (`BOARD_PARTIAL_READ`). Garde d'écran seulement : l'API les permet encore (limite m5 de la relecture).
+ */
+export function wholeColumnGestures(readsEach: boolean | null, rights: { copy: boolean; moveAll: boolean; archiveAll: boolean }): { copy: boolean; moveAll: boolean; archiveAll: boolean } {
+  const whole = readsEach === true;
+  return { copy: whole && rights.copy, moveAll: whole && rights.moveAll, archiveAll: whole && rights.archiveAll };
+}

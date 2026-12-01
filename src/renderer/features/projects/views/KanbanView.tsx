@@ -86,7 +86,7 @@ import { columnArrowKey, useColumnDrag } from './use-column-drag';
 import { useFoldState } from './use-fold-state';
 import { InsertColumnDialog, KanbanFoldedColumn } from './KanbanFoldedColumn';
 import { KanbanSortBar, KanbanSortDialog } from './KanbanSortDialog';
-import { useReadsEachItem } from '../reads-each-item';
+import { useReadsEachItem, wholeColumnGestures } from '../reads-each-item';
 import { BOARD_PARTIAL_READ, readColumn, useSortRights, useSortState } from './use-sort-state';
 import { KanbanCopyColumnDialog } from './KanbanCopyColumnDialog';
 import { COPY_PARTIAL, columnCopied, columnCopyFailed } from './kanban-copy-messages';
@@ -237,6 +237,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const columnRights = useSortRights(ctx.project.id, readOnly || board.fallback || info.mode === 'mixed');
   // Décision (f) de la relance 1 de 1b : le compte lit-il chaque élément du projet ? (`null` : pas encore lu ; rien n'est alors offert sur « tout ».)
   const readsEach = useReadsEachItem(ctx.project);
+  // Décision (k) de l'étape 1b-suite : copier une colonne, déplacer ou archiver toutes ses cartes — seulement pour qui lit chaque élément.
+  const columnAll = wholeColumnGestures(readsEach, { copy: columnRights.copy, moveAll: archive.canMoveAll, archiveAll: archive.canArchiveAll });
   const sortRight = columnRights.sort;
   const sort = useSortState(view.key);
   const [sortBusy, setSortBusy] = useState(false);
@@ -857,6 +859,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
   /** Archive toutes les cartes de la colonne (liste comparée à l'état réel par le service) ; « Annuler » les restaure toutes à leur place. */
   const confirmArchiveAll = async (col: DoneColumn) => {
+    if (!columnAll.archiveAll) return;
     const ids = col.cards.map((c) => c.id);
     setBulkBusy(true);
     try {
@@ -876,6 +879,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const confirmMoveAll = async (from: DoneColumn, toKey: string) => {
     const to = columns.find((c) => c.key === toKey);
     if (!to) return;
+    if (!columnAll.moveAll) return;
     setBulkBusy(true);
     try {
       const last = [...to.cards].reverse().find((c) => !!c.rank)?.rank ?? null;
@@ -936,6 +940,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
    * contenu copié : ceux de T5) ; un échec au milieu laisse les cartes déjà copiées, et la phrase le dit comme celle de T5.
    */
   const confirmCopy = async (col: DoneColumn, choice: { name: string; withCards: boolean }) => {
+    if (!columnAll.copy) return;
     setCopyBusy(true);
     setCopyError(null);
     let newId: string | null = null;
@@ -1121,16 +1126,16 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             canAddTop: menuRights.create && (col.key === (intakeKey ?? columns[0]?.key) ? menuRights.reorder : menuRights.place),
             canLimit: board.canLimit,
             canArchive: archive.canColumns && !moveLocked && !board.fallback && !col.provisional && columns.length > 1 && col.key !== intakeKey,
-            canArchiveCards: archive.canArchiveAll && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0,
+            canArchiveCards: columnAll.archiveAll && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0,
             canIntake: archive.canIntake && !moveLocked && !board.fallback && !col.provisional,
             canSelectAll: select.active && !col.provisional && col.shown.length > 0,
             canFromTemplate: !moveLocked && usableTemplates > 0 && templates.rights.create && !col.provisional && (col.key === (intakeKey ?? columns[0]?.key) || templates.rights.place),
-            canMoveAll: archive.canMoveAll && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0 && columns.length > 1,
+            canMoveAll: columnAll.moveAll && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0 && columns.length > 1,
             canInsert: canRangeColumns && !col.provisional && allColumnCount < BOARD_MAX_COLUMNS,
             canMoveLeft: canRangeColumns && !col.provisional && index > 0,
             canMoveRight: canRangeColumns && !col.provisional && index < shownColumns.length - 1,
             canFold: !board.fallback && !col.provisional && foldInfo.canFold(col.key),
-            canCopy: columnRights.copy && !moveLocked && !board.fallback && !col.provisional && allColumnCount < BOARD_MAX_COLUMNS,
+            canCopy: columnAll.copy && !moveLocked && !board.fallback && !col.provisional && allColumnCount < BOARD_MAX_COLUMNS,
             canSort: sortRight && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 1,
           });
           // Propriétés communes de l'ajout en bas et de l'ajout en tête : mêmes règles (type, champ obligatoire, limite, refus dits).

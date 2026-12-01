@@ -10,6 +10,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ButtonRecord } from '../../src/core/contracts/api/automations';
 import type { ButtonSpec } from '../../src/core/domain/automation-steps';
+import { columnMenuEntries, type ColumnMenuState } from '../../src/core/domain/board-menu';
+import { wholeColumnGestures } from '../../src/renderer/features/projects/reads-each-item';
+import kanbanSource from '../../src/renderer/features/projects/views/KanbanView.tsx?raw';
+import { BOARD_PARTIAL_READ } from '../../src/renderer/features/projects/views/use-sort-state';
 import { AutomationsDialog } from '../../src/renderer/features/projects/views/AutomationsDialog';
 import { COLUMN_BUTTON_PARTIAL, type RunRights } from '../../src/renderer/features/projects/views/automation-run';
 import { blockedOf, type AutomationsUi } from '../../src/renderer/features/projects/views/use-automations';
@@ -86,5 +90,48 @@ describe('1b-suite, point 2 : bouton de colonne grisé pour un lecteur partiel (
     const html = render(false);
     expect(pressDisabled(row(html, 'b1'))).toBe(false);
     expect(html).not.toContain('ne lit pas chaque élément');
+  });
+});
+
+describe('1b-suite, point 7, décision (k) : gestes de colonne réservés à qui lit chaque élément', () => {
+  const HELD = { copy: true, moveAll: true, archiveAll: true };
+  const NONE = { copy: false, moveAll: false, archiveAll: false };
+  /** Menu d'une colonne ordinaire, avec ce que l'écran calcule pour les trois gestes. */
+  const menu = (g: { copy: boolean; moveAll: boolean; archiveAll: boolean }) =>
+    columnMenuEntries({ provisional: false, locked: false, canRename: true, canAddTop: true, canLimit: true, canArchive: true, canIntake: true, canSelectAll: false, canFold: true, canCopy: g.copy, canMoveAll: g.moveAll, canArchiveCards: g.archiveAll } as ColumnMenuState);
+
+  it('Wil (lit 2 cartes sur 3) : « Copier la colonne », « Déplacer toutes les cartes » et « Archiver toutes les cartes » ne sont pas offerts, quels que soient ses droits', () => {
+    expect(wholeColumnGestures(false, HELD)).toEqual(NONE);
+    const keys = menu(wholeColumnGestures(false, HELD));
+    for (const key of ['copy', 'moveAll', 'archiveCards']) expect(keys).not.toContain(key);
+    // Le reste du menu ne change pas.
+    expect(keys).toContain('rename');
+  });
+
+  it('Léa (lit tout) et le poste seul : permis, selon leurs droits seulement', () => {
+    expect(wholeColumnGestures(true, HELD)).toEqual(HELD);
+    for (const key of ['copy', 'moveAll', 'archiveCards']) expect(menu(wholeColumnGestures(true, HELD))).toContain(key);
+    expect(wholeColumnGestures(true, { copy: true, moveAll: false, archiveAll: false })).toEqual({ copy: true, moveAll: false, archiveAll: false });
+    expect(wholeColumnGestures(true, NONE)).toEqual(NONE);
+  });
+
+  it('avant la lecture de l’aide : rien n’est offert sur « toutes » les cartes', () => {
+    expect(wholeColumnGestures(null, HELD)).toEqual(NONE);
+  });
+
+  it('chacun des trois gestes est jugé à part : aucun ne reste ouvert à Wil', () => {
+    for (const only of ['copy', 'moveAll', 'archiveAll'] as const) expect(wholeColumnGestures(false, { ...NONE, [only]: true })[only]).toBe(false);
+  });
+
+  it('tableau : le menu de colonne et les trois confirmations passent par l’aide ; la phrase est celle du tri, déjà affichée au lecteur partiel', () => {
+    expect(kanbanSource).toContain('const columnAll = wholeColumnGestures(readsEach, { copy: columnRights.copy, moveAll: archive.canMoveAll, archiveAll: archive.canArchiveAll });');
+    expect(kanbanSource).toMatch(/canArchiveCards: columnAll\.archiveAll &&/);
+    expect(kanbanSource).toMatch(/canMoveAll: columnAll\.moveAll &&/);
+    expect(kanbanSource).toMatch(/canCopy: columnAll\.copy &&/);
+    // Plus aucun droit brut dans le menu ni dans les confirmations : aucun appel de l'API ne part pour un lecteur partiel.
+    expect(kanbanSource).not.toMatch(/can(ArchiveCards|MoveAll|Copy): (archive\.can|columnRights\.copy)/);
+    for (const guard of ['if (!columnAll.archiveAll) return;', 'if (!columnAll.moveAll) return;', 'if (!columnAll.copy) return;']) expect(kanbanSource).toContain(guard);
+    expect(kanbanSource).toMatch(/readsEach === false && \(\s*<p[^>]*data-testid="kanban-partial-read">\s*\{BOARD_PARTIAL_READ\}/);
+    expect(BOARD_PARTIAL_READ).toContain('ne lit pas chaque élément');
   });
 });
