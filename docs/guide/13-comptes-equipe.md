@@ -238,6 +238,8 @@ responsable **lit, en lecture seule**, les projets de son équipe :
 - **Historique d’un projet** : seuls le propriétaire du projet et l’administrateur voient qui a reçu ou perdu un accès, qui a été
   refusé et le motif d’un changement de propriétaire ; chaque compte voit aussi les lignes qui parlent de lui. Un lecteur ne voit
   donc plus, par l’historique, qui est le propriétaire du projet.
+- **Listes** : une liste (éléments, liens, références) ne montre que ce que le compte lit ; une dépendance vers un élément non lu
+  d’un autre projet montre sa référence, son titre et son état, avec la mention « non consultable ici ».
 - Une écriture faite par un connecteur, un import ou un assistant sur un projet qui n’existe pas reçoit le même refus que sur un
   projet que le compte ne lit pas ; pour les étapes, les jalons, les photographies du planning et la migration d’un projet, ce
   refus peut encore différer (limite connue).
