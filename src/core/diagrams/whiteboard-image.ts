@@ -115,6 +115,37 @@ function sizeProblem(width: number, height: number): string | null {
 /** Morceaux PNG admis au rangement : ceux que le ré-encodage produit (aucun texte, aucun profil, aucune date). */
 const PNG_STORED_CHUNKS: ReadonlySet<string> = new Set(['IHDR', 'PLTE', 'tRNS', 'IDAT', 'IEND']);
 
+/** Bornes d'un PNG rangé : palette de 256 couleurs (3 octets chacune), transparence de 256 valeurs. */
+const PNG_STORED = { plteBytes: 3 * 256, trnsBytes: 256 } as const;
+
+/**
+ * Morceaux **fabriqués** d'un PNG rangé (TB-7, relance 1, m1), ou `null` : un seul `IHDR`, un seul `PLTE` (768 octets au
+ * plus, par groupes de 3), un seul `tRNS` (256 octets au plus), tous deux avant le premier `IDAT`. Le second `IHDR` se juge
+ * ici et non dans `readPngChunks`, dont les refus restent ceux de l'export PNG d'un schéma (passage CH-287). Les longueurs
+ * sont relues à la place de chaque morceau, dans l'ordre que `readPngChunks` vient de valider : aucun contrôle de forme
+ * n'est refait ici, aucune somme de contrôle.
+ */
+function pngStoredProblem(bytes: Uint8Array, types: readonly string[]): string | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const seen = new Set<string>();
+  let at = PNG_SIGNATURE.length;
+  for (const type of types) {
+    const length = view.getUint32(at);
+    at += 12 + length;
+    if (type === 'IDAT' || type === 'IEND') {
+      seen.add(type);
+      continue;
+    }
+    if (seen.has(type)) return `plus d’un morceau « ${type} », non admis au rangement.`;
+    seen.add(type);
+    if (type === 'IHDR') continue;
+    if (seen.has('IDAT')) return `morceau « ${type} » après les données d’image, non admis au rangement.`;
+    if (type === 'PLTE' && (length > PNG_STORED.plteBytes || length % 3 !== 0)) return 'morceau « PLTE » non admis au rangement (768 octets au plus, par groupes de 3).';
+    if (type === 'tRNS' && length > PNG_STORED.trnsBytes) return 'morceau « tRNS » de plus de 256 octets, non admis au rangement.';
+  }
+  return null;
+}
+
 function pngVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): WhiteboardImageVerdict {
   let read: { types: string[]; width: number; height: number };
   try {
@@ -130,12 +161,14 @@ function pngVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): WhiteboardI
   if (stage === 'stored') {
     const foreign = read.types.find((type) => !PNG_STORED_CHUNKS.has(type));
     if (foreign !== undefined) return { ok: false, problem: `morceau « ${/^[A-Za-z]{4}$/.test(foreign) ? foreign : '?'} » non admis au rangement.` };
+    const fabricated = pngStoredProblem(bytes, read.types);
+    if (fabricated) return { ok: false, problem: fabricated };
   }
   return { ok: true, mime: 'image/png', width: read.width, height: read.height };
 }
 
-/** Bornes d'un JPEG rangé : `DQT` de 4 × 65 + 2 octets, `DHT` de 4 × (1 + 16 + 256) + 2 octets, `DRI` de 4 octets. */
-const JPEG_STORED = { dqtBytes: 4 * 65 + 2, dhtBytes: 4 * (1 + 16 + 256) + 2, driBytes: 4 } as const;
+/** Bornes d'un JPEG rangé : `DQT` de 4 × 65 + 2 octets, `DHT` de 4 × (1 + 16 + 256) + 2 octets, `DRI` de 4 octets ; 4 `DQT`, 8 `DHT` et 1 `DRI` au plus. */
+const JPEG_STORED = { dqtBytes: 4 * 65 + 2, dhtBytes: 4 * (1 + 16 + 256) + 2, driBytes: 4, dqt: 4, dht: 8, dri: 1 } as const;
 
 const hex = (marker: number) => `FF${marker.toString(16).toUpperCase().padStart(2, '0')}`;
 
@@ -151,6 +184,7 @@ function jpegVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): Whiteboard
   let frame: { width: number; height: number } | null = null;
   let scans = 0;
   let segments = 0;
+  const tables = { dqt: 0, dht: 0, dri: 0 };
   const bad = (problem: string): WhiteboardImageVerdict => ({ ok: false, problem });
   for (;;) {
     if (at + 2 > n) return bad('JPEG incomplet.');
@@ -204,6 +238,10 @@ function jpegVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): Whiteboard
       if (marker === 0xdb && length > JPEG_STORED.dqtBytes) return bad('segment DQT de plus de 262 octets, non admis au rangement.');
       if (marker === 0xc4 && length > JPEG_STORED.dhtBytes) return bad('segment DHT de plus de 1 094 octets, non admis au rangement.');
       if (marker === 0xdd && length !== JPEG_STORED.driBytes) return bad('segment DRI d’une longueur autre que 4, non admis au rangement.');
+      // Nombre de tables (relance 1, m1) : une suite de tables vides ou redites ne sert pas de cachette.
+      if (marker === 0xdb && ++tables.dqt > JPEG_STORED.dqt) return bad('plus de 4 segments DQT, non admis au rangement.');
+      if (marker === 0xc4 && ++tables.dht > JPEG_STORED.dht) return bad('plus de 8 segments DHT, non admis au rangement.');
+      if (marker === 0xdd && ++tables.dri > JPEG_STORED.dri) return bad('plus d’un segment DRI, non admis au rangement.');
     }
     segments++;
     at += length;
