@@ -894,3 +894,5 @@ au début et à la fin. *(Orchestrateur, moment A, D-274.)*
   tests/e2e/phases.spec.ts tests/e2e/bao17-feuille-de-route.spec.ts tests/e2e/bao13-modeles-livrables.spec.ts` : 5 sur 5.
 - **Limites** : aucun UC clos. Conflit d'import possible avec CH-279 dans `documents/service.ts` (une ligne en tête), à régler à
   l'intégration (M5 d'abord). Aucune demande nouvelle au coordinateur.
+
+- 2026-12-01 — **D8, moment C et intégration** : relecture indépendante (niveau 1, Opus 5.5) « conforme » ; aucune copie du libellé restante, aucun texte affiché changé ; mutations d1 à d4 tuées. Intégrée dans `integ-d274c` après BAO-14 M5, sans conflit. Signalé pour plus tard : `src/core/connectors/calendar.ts` l. 93 porte un texte voisin (« Jalon : fin de l'étape « … » »), autre texte, non concerné par D8. *(Orchestrateur, intégration, D-274.)*

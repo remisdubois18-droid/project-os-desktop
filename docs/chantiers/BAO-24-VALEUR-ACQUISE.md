@@ -1360,3 +1360,5 @@ Branche `claude/bao-24-valeur-acquise-2a-r3`, partie de `591c07cdb` (`claude/orc
 - **Limites** : `node docs/guide/verifier-guide.mjs` signale deux liens de `04-projets-vues.md` et une référence de commit inconnue
   (clone partiel) : hors de mes fichiers, non traités. Windows non vérifié. Non intégré : à relire et intégrer par la coordination.
   *(Session BAO-24 étape 2a relance 3.)*
+
+- 2026-12-01 — **Relance 3 de l'étape 2a, moment C et intégration** : relecture indépendante (niveau 1, Opus 5.5) « conforme avec réserves », aucun bloquant (117 puis 414 essais verts ; mutations r1 à r5 tuées). Intégrée dans `integ-d274c`. Demandes : **D1 accordée** (la copie `bao24-02` est remplacée par la copie recalée au prochain rejeu e2e, chiffres inchangés 1 600 €, 0,64, 0,80 ; seule la phrase change) ; **D2 : choix prudent gardé** (une tâche au reste calculé sans prévu, cas du noyau seul, impossible par le serveur, est aussi bornée à 90 % : limite écrite). Mineur m1 (« dépasse » contre « atteint ») : même résultat à l'égalité, gardé. *(Orchestrateur, intégration, D-274.)*
