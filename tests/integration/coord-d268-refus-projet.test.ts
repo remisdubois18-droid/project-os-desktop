@@ -78,13 +78,13 @@ describe('COORD-FUITES-D268, fuite 2 — un refus ne dit plus si le projet exist
       expect(missing, method).toEqual(unlisted);
       expect(unlisted, method).toEqual({
         code: 'FORBIDDEN',
-        message: `Opération refusée : le compte « Léa » n’a pas la permission « ${LABELS[method]} » (${method}) sur le projet « ${MASKED} » — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.`,
+        message: `Opération refusée : le compte « Léa » n’a pas la permission « ${LABELS[method]} » sur le projet « ${MASKED} » — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.`,
         details: { capability: method, label: LABELS[method], account: { id: lea.id, name: 'Léa' }, projectId: null },
       });
       // Projet listé : message actuel, nom réel et identifiant.
       expect(await failure(call(method, CALLS(s.alpha.id, env!.root)[i]![1])), method).toEqual({
         code: 'FORBIDDEN',
-        message: `Opération refusée : le compte « Léa » n’a pas la permission « ${LABELS[method]} » (${method}) sur le projet « Alpha » — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.`,
+        message: `Opération refusée : le compte « Léa » n’a pas la permission « ${LABELS[method]} » sur le projet « Alpha » — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.`,
         details: { capability: method, label: LABELS[method], account: { id: lea.id, name: 'Léa' }, projectId: s.alpha.id },
       });
     }
@@ -99,7 +99,7 @@ describe('COORD-FUITES-D268, fuite 2 — un refus ne dit plus si le projet exist
     expect(await failure(s.a.call('finance.budget', { projectId: ghost }))).toEqual(unlisted);
     expect(unlisted).toEqual({
       code: 'FORBIDDEN',
-      message: `Opération refusée : le compte « Régis » n’a pas la permission « Lire le budget » (finance.budget) sur le projet « ${MASKED} » — la règle du rôle « Rôle de Régis » porte sur un objet, et cette opération n’en vise aucun. Demandez-la à une personne qui gère les droits de l’espace.`,
+      message: `Opération refusée : le compte « Régis » n’a pas la permission « Lire le budget » sur le projet « ${MASKED} » — la règle du rôle « Rôle de Régis » porte sur un objet, et cette opération n’en vise aucun. Demandez-la à une personne qui gère les droits de l’espace.`,
       details: { capability: 'finance.budget', label: 'Lire le budget', account: { id: regle.id, name: 'Régis' }, projectId: null },
     });
 
@@ -107,7 +107,7 @@ describe('COORD-FUITES-D268, fuite 2 — un refus ne dit plus si le projet exist
     const tia = await s.member('Tia', [{ grant: { kind: 'capability', method: 'items.create' }, scope: { kind: 'type', typeKey: 'action', projectId: s.beta.id }, rule: { op: 'eq', field: 'title', value: 'Permis' } }]);
     const expected = {
       code: 'FORBIDDEN',
-      message: `Opération refusée : le compte « Tia » n’a pas la permission « Créer un objet » (items.create) sur le projet « ${MASKED} » — accordée seulement sur les objets de type « action » du projet « ${MASKED} ». Demandez-la à une personne qui gère les droits de l’espace.`,
+      message: `Opération refusée : le compte « Tia » n’a pas la permission « Créer un objet » sur le projet « ${MASKED} » — accordée seulement sur les objets de type « action » du projet « ${MASKED} ». Demandez-la à une personne qui gère les droits de l’espace.`,
       details: { capability: 'items.create', label: 'Créer un objet', account: { id: tia.id, name: 'Tia' }, projectId: null },
     };
     // Règle non remplie (type couvert), puis type non couvert, puis identifiant inexistant : une seule réponse.
@@ -176,7 +176,7 @@ describe('COORD-FUITES-D268, fuite 2 — écritures de service (B5)', () => {
 
     const expectedLea = {
       allowed: false,
-      message: `Écriture refusée pendant l’import : le compte « Léa » n’a pas la permission « Créer un objet » (items.create) sur le projet « ${MASKED} » — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.`,
+      message: `Écriture refusée pendant l’import : le compte « Léa » n’a pas la permission « Créer un objet » sur le projet « ${MASKED} » — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.`,
       details: { capability: 'items.create', account: { id: lea.id, name: 'Léa' }, operation: 'import' },
     };
     expect(dry(lea, 'import', s.beta.id)).toEqual(expectedLea);
@@ -194,7 +194,7 @@ describe('COORD-FUITES-D268, fuite 2 — écritures de service (B5)', () => {
     // Tia (connecteur) : type couvert sous règle non remplie, type non couvert, projet inexistant : une seule réponse.
     const expectedTia = {
       allowed: false,
-      message: `Écriture refusée pendant la synchronisation d’un connecteur : le compte « Tia » n’a pas la permission « Créer un objet » (items.create) sur le projet « ${MASKED} » — accordée seulement sur les objets de type « action » du projet « ${MASKED} ». Demandez-la à une personne qui gère les droits de l’espace.`,
+      message: `Écriture refusée pendant la synchronisation d’un connecteur : le compte « Tia » n’a pas la permission « Créer un objet » sur le projet « ${MASKED} » — accordée seulement sur les objets de type « action » du projet « ${MASKED} ». Demandez-la à une personne qui gère les droits de l’espace.`,
       details: { capability: 'items.create', account: { id: tia.id, name: 'Tia' }, operation: 'connector' },
     };
     expect(dry(tia, 'connector', s.beta.id)).toEqual(expectedTia);
@@ -206,7 +206,7 @@ describe('COORD-FUITES-D268, fuite 2 — écritures de service (B5)', () => {
     await s.a.call('access.selectAccount', { accountId: s.admin.id });
     expect(dry(reader, 'import', s.alpha.id)).toEqual({
       allowed: false,
-      message: 'Écriture refusée pendant l’import : le compte « Paul » n’a pas la permission « Créer un objet » (items.create) sur le projet « Alpha » (type « action ») — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.',
+      message: 'Écriture refusée pendant l’import : le compte « Paul » n’a pas la permission « Créer un objet » sur le projet « Alpha » (type « action ») — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.',
       details: { capability: 'items.create', account: { id: reader.id, name: 'Paul' }, operation: 'import' },
     });
   }, 60_000);

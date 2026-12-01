@@ -98,12 +98,12 @@ describe('espace d’équipe', () => {
     expect(item.createdBy).toBe('Bob');
     await app.call('items.update', { id: item.id, rev: item.rev, title: 'Par Bob (modifié)' });
     const refusedDelete = await forbidden(app.call('items.delete', { id: item.id, rev: item.rev + 1 }));
-    expect(refusedDelete.message).toContain('« Supprimer un objet » (items.delete)');
+    expect(refusedDelete.message).toContain('« Supprimer un objet »');
     expect(refusedDelete.message).toContain('le projet « Alpha »');
     const refusedBeta = await forbidden(app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Refusé' }));
     expect(refusedBeta.message).toBe(
       // COORD-FUITES-D268, fuite 2 : le refus sur un projet absent de la liste du compte ne dit plus le type (cible fantôme).
-      'Opération refusée : le compte « Bob » n’a pas la permission « Créer un objet » (items.create) sur le projet « (projet non visible) » — accordée seulement sur le projet « Alpha ». Demandez-la à une personne qui gère les droits de l’espace.',
+      'Opération refusée : le compte « Bob » n’a pas la permission « Créer un objet » sur le projet « (projet non visible) » — accordée seulement sur le projet « Alpha ». Demandez-la à une personne qui gère les droits de l’espace.',
     );
     // K-10 (a) : Bob ne touche Bêta par aucune permission : ni son nom ni son identifiant (la trace garde le projet).
     expect(refusedBeta.details).toMatchObject({ capability: 'items.create', account: { name: 'Bob' }, projectId: null });

@@ -4,6 +4,7 @@ import type { EffectiveCapability, EffectivePermissions, ProjectReach } from '..
 import type { GuestMeetingSummary } from '../../../core/contracts/api/meetings';
 import { ACCESS_GROUPS, NATURE_LABELS, groupLabel } from '../../../core/access';
 import { formatDateFr } from '../../../core/domain/dates';
+import { plural } from '../../components/text';
 import { Badge, FormField } from '../../components/ui';
 
 const ACCESS_DECISION_LABELS: Record<EffectiveCapability['decision'], string> = {
@@ -55,8 +56,9 @@ export function PermissionsTable({ data, idPrefix, invited }: { data: EffectiveP
     <div className="access-effective">
       <p className="muted">
         {data.account ? `Compte « ${data.account.name} »${data.account.active ? '' : ' (désactivé)'}` : 'Aucun compte'} —{' '}
-        {data.target.kind === 'workspace' ? 'tout l’espace' : `projet « ${data.target.projectName} »`} : {data.counts.granted} accordée(s), {data.counts.partial}{' '}
-        accordée(s) ailleurs ou sous condition, {data.counts.denied} refusée(s), {data.counts.always} toujours permise(s).
+        {data.target.kind === 'workspace' ? 'tout l’espace' : `projet « ${data.target.projectName} »`} : {plural(data.counts.granted, 'accordée', 'accordées')},{' '}
+        {plural(data.counts.partial, 'accordée', 'accordées')} ailleurs ou sous condition, {plural(data.counts.denied, 'refusée', 'refusées')},{' '}
+        {plural(data.counts.always, 'toujours permise', 'toujours permises')}.
       </p>
       {data.consequences.length > 0 && (
         <div className="access-consequences" role="note" aria-label="Conséquences pour ce compte">
