@@ -99,6 +99,13 @@ export interface AccessRole {
   permissions: AccessPermission[];
   /** Préréglage d'origine, s'il a été copié d'un préréglage (information seulement). */
   fromPreset: string | null;
+  /**
+   * Réglage d'un **profil** (S1, D-275) : présent, ce rôle est un profil et `permissions` est vide — les droits sont calculés
+   * à chaque lecture de l'état à partir de ce réglage, jamais enregistrés. Absent : rôle d'avant les profils. `null` : profil
+   * **enregistré mais illisible** ; le rôle n'accorde **rien** et ses `permissions` enregistrées sont **ignorées**. Dès que la
+   * colonne `profile` est remplie, `permissions` ne compte jamais.
+   */
+  profile?: AccessProfile | null | undefined;
   createdAt: string;
   rev: number;
 }
@@ -221,6 +228,109 @@ export interface ProjectSharesView {
    * propriétaire. Absent tant que la tranche G1b n'est pas livrée (aucun accès personnalisé ne peut alors exister).
    */
   gridShares?: ProjectGridShareEntry[] | undefined;
+  /**
+   * Profils donnés sur le projet (S1, D-275) : un compte y figure **au lieu** de figurer dans `shares` ; jamais le
+   * propriétaire. Absent tant que la tranche du stockage n'est pas livrée (aucun profil ne peut alors être donné).
+   */
+  profileShares?: ProjectProfileShareEntry[] | undefined;
+  /**
+   * Profils que **ce compte** peut donner sur ce projet (les trois de base et les exemples compris), servis par
+   * `access.projectShares` : jamais plus que ce qu'il a lui-même (« pas d'élévation »). Absent tant que la tranche du
+   * stockage n'est pas livrée.
+   */
+  profiles?: { profileId: string; profileName: string; profile: AccessProfile }[] | undefined;
+}
+
+/* ------------------------------------------------- Droits simples d'un projet (S1 ; D-275) */
+/*
+ * Décision du propriétaire du 2026-12-01 (D-275) : trois droits — Lecture, Modification, Suppression. La Lecture porte sur un
+ * projet entier ; Modification et Suppression se donnent rubrique par rubrique ; dans une rubrique, Suppression comprend
+ * Modification, qui comprend Lecture. Un **profil** est un réglage nommé (un choix par rubrique) donné à des comptes ; le
+ * changer change les droits de tous ceux qui l'ont. Ce contrat ne porte que cela. La grille fine (G0, plus bas) est arrêtée :
+ * rien ne la branche ; son texte reste jusqu'à la tranche de retrait.
+ */
+
+/** Les trois droits, du plus étroit au plus large. Chacun comprend les précédents. */
+export const ACCESS_RIGHTS = ['read', 'edit', 'delete'] as const;
+export type AccessRight = (typeof ACCESS_RIGHTS)[number];
+
+/** Vrai si `right` vaut au moins `wanted` dans l'ordre Lecture < Modification < Suppression. */
+export function accessRightAtLeast(right: AccessRight, wanted: AccessRight): boolean {
+  return ACCESS_RIGHTS.indexOf(right) >= ACCESS_RIGHTS.indexOf(wanted);
+}
+
+/**
+ * Les neuf rubriques d'un projet, dans l'ordre d'affichage. Libellés, types d'éléments rattachés et méthodes couvertes :
+ * `src/core/access/` (tranche du noyau). Une rubrique se donne en entier.
+ */
+export const ACCESS_RUBRICS = ['pilotage', 'taches', 'risques', 'decisions', 'budget', 'temps', 'reunions', 'documents', 'autres'] as const;
+export type AccessRubricKey = (typeof ACCESS_RUBRICS)[number];
+
+/** Ce qu'une case d'un profil peut porter : Modification ou Suppression. Une case absente vaut Lecture. */
+export const ACCESS_PROFILE_CELL_RIGHTS = ['edit', 'delete'] as const;
+export type AccessProfileCellRight = (typeof ACCESS_PROFILE_CELL_RIGHTS)[number];
+
+export const ACCESS_PROFILE_FORMAT = 'project-os/access-profile';
+export const ACCESS_PROFILE_VERSION = 1;
+
+/** Réglage d'un profil : un droit par rubrique. Une rubrique absente reste en Lecture ; un profil sans case est « Lecture ». */
+export interface AccessProfile {
+  format: typeof ACCESS_PROFILE_FORMAT;
+  version: typeof ACCESS_PROFILE_VERSION;
+  cells: Partial<Record<AccessRubricKey, AccessProfileCellRight>>;
+}
+
+/** Droit d'une rubrique dans un profil : la case, sinon Lecture. */
+export function accessProfileRight(profile: AccessProfile, rubric: AccessRubricKey): AccessRight {
+  return profile.cells[rubric] ?? 'read';
+}
+
+/** Schéma d'écriture d'un profil, strict : autre format, autre version, propriété ou rubrique inconnue, droit hors liste — refusés. */
+export const accessProfileSchema: z.ZodType<AccessProfile> = z
+  .unknown()
+  .superRefine((raw, ctx) => {
+    const cells = raw !== null && typeof raw === 'object' ? (raw as { cells?: unknown }).cells : undefined;
+    if (cells === null || typeof cells !== 'object' || Array.isArray(cells)) return;
+    for (const rubric of Object.keys(cells)) {
+      if (!(ACCESS_RUBRICS as readonly string[]).includes(rubric)) ctx.addIssue({ code: 'custom', path: ['cells', rubric], message: `Rubrique inconnue du profil : « ${rubric} ».` });
+    }
+  })
+  .pipe(
+    z.strictObject({
+      format: z.literal(ACCESS_PROFILE_FORMAT),
+      version: z.literal(ACCESS_PROFILE_VERSION),
+      cells: z.partialRecord(z.enum(ACCESS_RUBRICS), z.enum(ACCESS_PROFILE_CELL_RIGHTS)),
+    }),
+  );
+
+/**
+ * Règle de lecture d'un profil enregistré (colonne `access_roles.profile`, texte JSON ; tranche du stockage) : tout ce que
+ * `accessProfileSchema` refuse — texte illisible, autre version, rubrique ou droit écrits par une version plus récente — rend
+ * `null`. Un profil `null` n'accorde **rien**, pas même la Lecture : jamais plus de droits pour un poste ou un point qui ne
+ * le comprend pas. Colonne vide (`NULL`) : rôle d'avant, `profile` reste **absent** ; cette fonction n'est appelée que sur
+ * une colonne remplie.
+ */
+export function parseStoredAccessProfile(value: string): AccessProfile | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(value);
+  } catch {
+    return null;
+  }
+  const parsed = accessProfileSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
+
+/** Profil donné à un compte sur un projet, tel que la liste des accès le montre. */
+export interface ProjectProfileShareEntry {
+  accountId: string;
+  name: string;
+  /** Faux : compte désactivé (son accès est conservé mais il ne peut plus agir). */
+  active: boolean;
+  /** Rôle qui porte le profil (`AccessRole.profile`), et son nom. */
+  profileId: string;
+  profileName: string;
+  profile: AccessProfile;
 }
 
 /* ------------------------------------------------- Grille fine des droits d'un projet (G0 ; D-274 (1)) */
@@ -622,21 +732,35 @@ export const accessParams = {
   }),
 
   'access.roles': noParams,
-  /** Crée un rôle vide, copié d'un préréglage (`fromPreset`) ou d'un rôle existant (`fromRole`). */
-  'access.createRole': z.strictObject({
-    name,
-    description: z.string().trim().max(2000).optional(),
-    permissions: permissions.optional(),
-    fromPreset: key.optional(),
-    fromRole: idSchema.optional(),
-  }),
-  'access.updateRole': z.strictObject({
-    id: idSchema,
-    rev: revSchema,
-    name: name.optional(),
-    description: z.string().trim().max(2000).optional(),
-    permissions: permissions.optional(),
-  }),
+  /**
+   * Crée un rôle vide, copié d'un préréglage (`fromPreset`) ou d'un rôle existant (`fromRole`). `profile` (S1, D-275) : crée un
+   * **profil** ; il ne se combine ni avec `permissions` ni avec `fromPreset` (pour copier un profil : `fromRole` seul). Tant
+   * que la tranche du stockage n'est pas livrée, `profile` répond `UNSUPPORTED`.
+   */
+  'access.createRole': z
+    .strictObject({
+      name,
+      description: z.string().trim().max(2000).optional(),
+      permissions: permissions.optional(),
+      fromPreset: key.optional(),
+      fromRole: idSchema.optional(),
+      profile: accessProfileSchema.optional(),
+    })
+    .refine((p) => p.profile === undefined || (p.permissions === undefined && p.fromPreset === undefined && p.fromRole === undefined), 'Un profil se crée avec son réglage seul, sans permissions ni copie.'),
+  /**
+   * `profile` (S1, D-275) : change le réglage d'un profil, pour tous les comptes qui l'ont ; jamais avec `permissions`.
+   * `permissions` est refusé sur un rôle qui porte un profil ; `profile` est refusé sur un rôle d'avant.
+   */
+  'access.updateRole': z
+    .strictObject({
+      id: idSchema,
+      rev: revSchema,
+      name: name.optional(),
+      description: z.string().trim().max(2000).optional(),
+      permissions: permissions.optional(),
+      profile: accessProfileSchema.optional(),
+    })
+    .refine((p) => p.profile === undefined || p.permissions === undefined, 'Un profil porte un réglage, jamais des permissions.'),
   /** Supprime un rôle qui n'est plus attribué (sinon CONFLICT : retirer d'abord les attributions). */
   'access.deleteRole': z.strictObject({ id: idSchema, rev: revSchema }),
 
@@ -662,11 +786,23 @@ export const accessParams = {
    * Donne, change ou retire (`none`) l'accès d'un compte à un projet ; jamais le propriétaire. `read` : Lecture ; `write` :
    * Modification ; `custom` (G0, D-274 (1)) : accès personnalisé, avec sa grille (`grid`), qui remplace Lecture ou
    * Modification. `grid` est exigée avec `custom` et refusée avec tout autre niveau. Tant que la tranche G1b n'est pas
-   * livrée, `custom` répond `UNSUPPORTED`.
+   * livrée, `custom` répond `UNSUPPORTED`. `profile` (S1, D-275) : donne le profil `profileId` (un rôle qui porte un
+   * `profile`), qui remplace Lecture ou Modification ; `profileId` est exigé avec `profile` et refusé avec tout autre niveau.
+   * Un `profileId` qui ne nomme pas un rôle à profil lisible (rôle d'avant, profil `null`, inconnu) est refusé (essai en S3a).
+   * Tant que la tranche du stockage n'est pas livrée, `profile` répond `UNSUPPORTED`. « Suppression » se donne par
+   * `level: 'profile'` avec le rôle système « Suppression » et figure dans `profileShares` ; `write` veut dire
+   * « Modification sans Suppression » (D-276, réponse 2).
    */
   'access.shareProject': z
-    .strictObject({ projectId: idSchema, accountId: idSchema, level: z.enum(['read', 'write', 'none', 'custom']), grid: accessGridSchema.optional() })
-    .refine((p) => (p.level === 'custom') === (p.grid !== undefined), 'Un accès personnalisé demande sa grille ; Lecture, Modification et le retrait n’en portent pas.'),
+    .strictObject({
+      projectId: idSchema,
+      accountId: idSchema,
+      level: z.enum(['read', 'write', 'none', 'custom', 'profile']),
+      grid: accessGridSchema.optional(),
+      profileId: idSchema.optional(),
+    })
+    .refine((p) => (p.level === 'custom') === (p.grid !== undefined), 'Un accès personnalisé demande sa grille ; Lecture, Modification et le retrait n’en portent pas.')
+    .refine((p) => (p.level === 'profile') === (p.profileId !== undefined), 'Donner un profil demande de le nommer ; Lecture, Modification et le retrait n’en portent pas.'),
   /**
    * Change le propriétaire d'un projet (propriétaire du projet ou administrateur) : le motif est obligatoire,
    * l'ancien propriétaire garde Lecture, Modification ou rien (`formerAccess`). Un projet a toujours un propriétaire.
