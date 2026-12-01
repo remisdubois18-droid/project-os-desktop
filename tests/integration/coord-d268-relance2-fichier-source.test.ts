@@ -65,7 +65,7 @@ describe('D7 — refus « fichier source » : même réponse que l’élément d
     const m = METHODS[method]!;
     const neutral = {
       code: 'FORBIDDEN',
-      message: `Opération refusée : le fichier source (${m.param}) dépend d’un élément introuvable, ou que le compte « Wes » ne lit pas : aucune de ses lectures ne le couvre. Demandez la lecture à une personne qui gère les droits de l’espace.`,
+      message: `Opération refusée : le fichier source dépend d’un élément introuvable, ou que le compte « Wes » ne lit pas : aucune de ses lectures ne le couvre. Demandez la lecture à une personne qui gère les droits de l’espace.`,
       details: { capability: method, label: m.label, account: { id: wes.id, name: 'Wes' }, projectId: null },
     };
     expect(await failure(s.call(method, m.params(s.betaFile)))).toEqual(neutral);
