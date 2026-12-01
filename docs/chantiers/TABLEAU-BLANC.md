@@ -2971,3 +2971,62 @@ toutes en place.
   l'aide du noyau (`whiteboardImageHeader`, `inspectWhiteboardImage`, `readPngChunks`) au lieu d'un second contrôle d'en-tête
   d'image (CH-12). Aucune action de SD n'est attendue tant que `view.ts` n'est pas touché. *(Orchestrateur, D-274.)*
 - **UC** : UC-27 et UC-16 servis par cette tranche, **non clos** ; Windows non vérifié.
+
+## TB-7, relance 2 : dernières cachettes d'un fichier rangé (R1-D3 et point ouvert du moment C ; moment A, ORCH)
+
+- Relecture indépendante de cette consigne (moment A, niveau 3, Fable 5.2) : « prête avec corrections » ; dix corrections
+  reprises ci-dessous (fixture PNG de type 0, `PLTE` et `tRNS`, compression et filtre, composantes, `n` du `SOS`, `abort`, lieux
+  où le refus s'applique, collage transparent, essais d'intégration) ; point ouvert `SOF1` et précision 8 tranché au plus prudent.
+  Limites à écrire : octets libres dans les données compressées, nombre d'`IDAT` et de `SOS`, 7 octets du JFIF, quelques octets des
+  tables ; mesure sur Linux seulement. *(Orchestrateur, moment A, D-274.)*
+
+- Origine : demande **TB-7-R1-D3**, accordée pour plus tard à l'intégration de la relance 1 (au plus prudent, non bloquante), et
+  **point ouvert** de la relecture du moment C de la relance 1 (niveau 3) : profondeur et type de couleur de l'`IHDR` d'un PNG
+  rangé non bornés (un PNG de 16 bits par canal écrit à la main est admis ; s'il est décodé en haute profondeur, 8 octets par
+  point au lieu de 4). Mineurs du même moment C repris : `PLTE` vide admis (m5) ; option `abort` de `whiteboard-model.ts` l. 179
+  sans essai (m4). *(Orchestrateur, moment A, D-274.)*
+- **⚠️ Niveau 3 : Fable 5.2, effort moyen.** Raison : fichier hostile (octets libres, mémoire au décodage). Branche
+  `claude/tableau-blanc-7` (la même), partie de `claude/orch-sauvegarde` (tête du lancement, qui contient TB-7 et sa relance 1
+  intégrées) : `git fetch origin claude/orch-sauvegarde && git checkout -B claude/tableau-blanc-7 FETCH_HEAD`. **UC** : UC-27,
+  UC-16. Passages CH-141 et CH-287 inchangés (aucun fichier hors `whiteboard-*` du noyau, essais et fiche). *(Orchestrateur, moment A, D-274.)*
+
+**Attendu**, un commit par point, dans cet ordre *(Orchestrateur, moment A, D-274.)*
+0. **Mesure d'abord** [V], sur le produit construit (`node scripts/build.mjs`, puis l'e2e `tests/e2e/tableau-blanc-7-images.spec.ts`
+   par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`) : relever, pour chaque image **rangée** par le produit (PNG et JPEG collés ; ajouter à l'e2e le collage d'un PNG à points transparents, dessiné par la fenêtre comme `twoBands`), les octets 24 à 28 **du fichier** (les cinq derniers de l'`IHDR`) (profondeur, type de couleur,
+   compression, filtre, entrelacement), la présence de `PLTE` et de `tRNS`, et pour un JPEG le marqueur de la trame et son octet de précision, le nombre de composantes de la trame
+   et la longueur et le nombre de composantes de chaque `SOS`. Écrire le relevé au journal. Moyen : une ligne de journal dans
+   l'essai e2e (comme `[e2e]` ailleurs), ou une lecture des octets rangés par l'API ; jamais une variable d'environnement lue par
+   le produit.
+1. **PNG rangé** (`src/core/diagrams/whiteboard-image.ts`, `pngStoredProblem` ou à côté, stage `stored` seulement) : n'admettre
+   que ce que le relevé du point 0 montre, **au plus** : profondeur 8 ; types de couleur 2 et 6 (et 3 seulement si le relevé le
+   montre) ; compression 0 ; filtre 0 ; entrelacement 0. Si le relevé ne montre ni type 3 ni `PLTE` ni `tRNS` : `PLTE` **et** `tRNS` retirés des morceaux admis (phrase existante de la l. 163, « morceau « PLTE » non admis au rangement. ») ; m5 est alors sans objet, la phrase « PLTE vide » tombe et M17 devient « `PLTE` ou `tRNS` admis ». Sinon : `PLTE` vide refusé, phrase et M17 gardées. Phrases : « PNG de profondeur N non admis au rangement (8 bits par canal seulement). », « PNG de type de couleur
+   N non admis au rangement. », « PNG entrelacé non admis au rangement. », « PNG de compression ou de filtre inconnu, non admis au rangement. », « morceau « PLTE » vide, non admis au rangement. ».
+   À l'entrée (`input`) : rien ne change (l'image est redessinée).
+2. **JPEG rangé** (même fichier, `jpegVerdict`, `stored` seulement) : trame du nombre de composantes que le relevé montre (attendu : 3), jamais plus ; **choix de la coordination (au plus prudent, réversible)** : trame `FFC0` seule et précision 8 si le relevé le montre (pendant du PNG 16 bits) ; chaque `SOS` de longueur exactement 6 + 2 × n, n de 1 au nombre de composantes de la trame. Phrases : « nombre de composantes de la trame JPEG non admis au rangement (N). », « trame JPEG non admise au rangement (ligne de base de 8 bits seulement). », « segment SOS d'une longueur inattendue, non admis au rangement. ».
+3. **m4** : un essai de `whiteboard-model.ts` l. 179 (côté annoncé non entier au-delà de 4 096, par exemple 5000.5) : phrase attendue en entier **et** un seul défaut pour ce champ dans `details.issues` ; mutation **M22** : `abort` retiré, tuée par ce compte.
+4. Guide (`docs/guide/04-projets-vues.md`, lignes des bornes, l. 1490-1497 sur la tête du lancement) : une phrase seulement si une borne vue
+   par la personne change ; sinon rien.
+
+**Essais, rouges d'abord** (`tests/unit/tableau-blanc-7-morceaux-fabriques.test.ts` ou un fichier `tableau-blanc-7-*` nouveau ;
+phrase entière attendue, `toBe` ou expression ancrée) : PNG de 16 bits, PNG de type 0 et 4, PNG entrelacé, `PLTE` vide, PNG à
+compression ou filtre non nul → refusés au rangement, **admis à l'entrée** ; JPEG à trame de 1, 2, 4 et 5 composantes (si 3 seul est relevé), trame `FFC1`, précision 12, `SOS` de
+longueur 6 + 2 × n + 10, `SOS` de n = 0 et de n > composantes → refusés au rangement ; les images **réelles** du relevé (point 0)
+→ admises (essai qui les reconstruit octet pour octet, ou fixtures de `tests/fixtures/tableau-blanc/images.ts`). **Mutations**,
+chacune tuée et dite au journal avec la sortie réelle : (M14) profondeur non contrôlée ; (M15) type de couleur non contrôlé ;
+(M16) entrelacement non contrôlé ; (M17) `PLTE` vide admis ; (M18) longueur de `SOS` non contrôlée ; (M21) n du `SOS` non borné (n = 0 ; n = 4 pour une trame de 3, de longueur 6 + 2 × 4 exacte) ; (M20) compression et filtre PNG non contrôlés ; (M23) précision JPEG non contrôlée ; (M19) composantes de trame
+non contrôlées. Attentes qui changent, admises d'avance, ancienne et nouvelle au journal : la fixture `png()`/`pngImage` passe du type 0 au type relevé (poids changés) ; faux moteur de `unit-web/tableau-blanc-7-entree` l. 47 et 112 ; `image-octets` l. 96 et 191 ; `morceaux-fabriques` l. 32-45, 59-68, 105 (deviennent des refus si `PLTE` et `tRNS` sortent). Toute autre attente changée : demande à la coordination.
+
+**Fichiers** : `src/core/diagrams/whiteboard-image.ts`, `src/core/diagrams/whiteboard-model.ts` (aucun changement attendu hors
+essai de m4 ; si un changement est nécessaire : demande), essais `tests/unit/tableau-blanc-7-*`, `tests/unit-web/tableau-blanc-7-*`, `tests/integration/tableau-blanc-7-*`,
+`tests/e2e/tableau-blanc-7-images.spec.ts` (relevé du point 0 et ce collage seulement), `tests/fixtures/tableau-blanc/**`, guide (point 4
+seulement), cette fiche. **Jamais** : `png.ts`, `png-export.ts`, `diagram-export.ts`, `DiagramEditor.tsx`, `ExportActions.tsx`,
+un contrat, le registre, `.github/`. *(Orchestrateur, moment A, D-274.)*
+
+**Rejeu** : `npx vitest run` sur `tableau-blanc-*`, `schemas-*` et `print-html` (unité, `unit-web`, intégration), un vitest à la
+fois ; `npm run typecheck` ; `npm run lint:boundaries` ; `node scripts/controle/check-overlaps.mjs --statique --chantier
+TABLEAU-BLANC` au début et à la fin ; `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur
+`tests/e2e/tableau-blanc-*.spec.ts` et `tests/e2e/schemas*.spec.ts`. *(Orchestrateur, moment A, D-274.)*
+
+**Limites à écrire** : une version rangée avant cette relance qui ne respecte pas les nouvelles bornes (seulement un fichier écrit à
+la main : le produit n'en range pas) est refusée là où le stage `stored` s'applique ; écrire que le refus vaut au rangement, à la lecture de toute version (donc d'une version reçue ou relevée), aux exports, à l'impression et à chaque geste de l'éditeur ; c'est voulu (fichier hostile) ; aucune règle « rangement seulement ». **Rapport final** : UC, fichiers, relevé du point 0, commandes et sorties
+réelles, mutations, limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-274.)*
