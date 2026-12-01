@@ -1032,7 +1032,7 @@ retirée à la régénération → « régénération (documentId) » et Claire 
 - `bao14-recette.spec.ts` l. 228-236 : ajout « Bulletin de décembre à revoir » présent, « Report non repris » absent ; réserve `rows: 0` → `1` ;
   commentaire « v1 n'a qu'une liste » → « v2 a deux listes ».
 - `bao13-bibliotheque.test.ts` l. 25 : titre « seul le bilan en version 2 … procès-verbal en version 1 » → « procès-verbal et bilan en
-  version 2 » ; l. 29 : `[1, 1, 1, 2]` → `[1, 1, 2, 2]` ; l. 47-48 : `reserves_campagne` ajouté aux emplacements et aux listes
+  version 2 » ; l. 29 : `[1, 1, 1, 2]` → `[1, 1, 2, 2]` ; l. 48-49 : `reserves_campagne` ajouté aux emplacements et aux listes
   (`['ref', 'statut', 'titre']`) ; l. 97 : version 2 pour le bilan **et** le procès-verbal.
 
 **Proposition de ligne pour le § 8 de `docs/CONTRACTS.md`** (la coordination l'écrit) : « 2026-12-01 — BAO-14 M5 (CH-279, jeton
