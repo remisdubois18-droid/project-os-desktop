@@ -240,12 +240,13 @@ responsable **lit, en lecture seule**, les projets de son équipe :
   donc plus, par l’historique, qui est le propriétaire du projet.
 - **Listes** : une liste (éléments, liens, références) ne montre que ce que le compte lit ; une dépendance vers un élément non lu
   d’un autre projet montre sa référence, son titre et son état, avec la mention « non consultable ici ».
-- **Poser un lien** : on ne peut relier un élément qu’à un élément que son compte lit ; sinon la réponse est la même que pour un
-  élément qui n’existe pas (« Élément introuvable ») ; les liens déjà posés ne changent pas.
+- **Poser un lien** : on ne peut relier un élément, ou partir d’un élément, que si son compte le lit ; sinon la réponse est la même
+  que pour un élément qui n’existe pas (« Élément introuvable ») ; les liens déjà posés ne changent pas.
 - **Lecture partielle d’un projet** : un compte qui ne lit pas chaque élément d’un projet voit « N éléments que vous lisez » au lieu
-  de « N éléments », et la mention « lecture partielle » sur le tableau de bord (à l’écran et dans le fichier exporté) ; le tri
-  d’une colonne, les boutons de colonne, la copie d’un tableau et son enregistrement comme modèle ne lui sont pas proposés, et le
-  nombre d’éléments d’une référence est celui des éléments qu’il lit.
+  de « N éléments » (en-tête du projet et vue Liste), et la mention « lecture partielle » sur le tableau de bord (à l’écran et dans
+  le fichier exporté) ; le tri d’une colonne, la copie d’un tableau et son enregistrement comme modèle ne lui sont pas proposés, les
+  boutons de colonne sont grisés avec leur phrase, le nombre d’éléments d’une référence est celui des éléments qu’il lit, et la
+  liste des projets ne compte que les éléments qu’il lit.
 - **Masquage avant un assistant en ligne** : les noms et les montants à masquer sont cherchés dans tous les éléments du projet, même
   ceux que le compte ne lit pas ; l’aperçu de l’envoi peut donc laisser deviner qu’un nom ou un montant figure quelque part dans le projet.
 - Une écriture faite par un connecteur, un import ou un assistant sur un projet qui n’existe pas reçoit le même refus que sur un
