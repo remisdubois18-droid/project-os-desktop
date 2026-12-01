@@ -29,7 +29,7 @@ const refused = (value: unknown, message: string) => {
   expect(() => checkDiagram(value)).toThrowError(`Schéma refusé : ${message}`);
 };
 
-const TOTAL = 'Tableau blanc : les images portent plus de 33554432 points en tout.';
+const TOTAL = 'Tableau blanc : les images dépassent environ 33 millions de points en tout (deux images de 4 096 × 4 096).';
 /** `n` tables de quantification vides (quatre octets chacune) : des segments bien formés, sans contenu. */
 const emptyTables = (n: number) => Array.from({ length: n }, () => jpegSegment(0xdb));
 const frame = (width: number, height: number) => jpegSegment(0xc0, [8, height >> 8, height & 0xff, width >> 8, width & 0xff, 3, 1, 0x22, 0, 2, 0x11, 0, 3, 0x11, 0]);

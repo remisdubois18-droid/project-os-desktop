@@ -163,6 +163,12 @@ const strokeSchema = z
   })
   .transform((stroke) => stroke as Omit<typeof stroke, 'points'> & { points: number[] });
 
+/**
+ * Refus du total des points des images (borne `WHITEBOARD_IMAGE_LIMITS.totalPixels`, 32 × 1 024 × 1 024). La phrase dit la
+ * borne en mots et par un exemple, jamais par son nombre brut.
+ */
+const IMAGES_TOTAL_POINTS = 'Tableau blanc : les images dépassent environ 33 millions de points en tout (deux images de 4 096 × 4 096).';
+
 /** Nom d'une image dans un message : son identifiant s'il a la forme attendue, sinon rien (jamais une valeur libre du fichier). */
 const imageName = (imageId: unknown) => (typeof imageId === 'string' && DIAGRAM_ID_PATTERN.test(imageId) ? `Image « ${imageId} »` : 'Image');
 
@@ -287,7 +293,7 @@ function imagesProblem(v: Record<string, unknown>): string | null {
     // Côté hors bornes : l'analyse de l'image le refuse (dimensions lues dans le même en-tête) ; elle ne compte pas ici.
     if (header.width > WHITEBOARD_IMAGE_LIMITS.maxSide || header.height > WHITEBOARD_IMAGE_LIMITS.maxSide) continue;
     points += header.width * header.height;
-    if (points > WHITEBOARD_IMAGE_LIMITS.totalPixels) return `Tableau blanc : les images portent plus de ${WHITEBOARD_IMAGE_LIMITS.totalPixels} points en tout.`;
+    if (points > WHITEBOARD_IMAGE_LIMITS.totalPixels) return IMAGES_TOTAL_POINTS;
   }
   return null;
 }
