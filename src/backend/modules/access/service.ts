@@ -1106,7 +1106,10 @@ export class AccessService {
    */
   accountReadsProject(accountId: string, projectId: string): boolean {
     const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
-    return !!account && this.decideFor('projects.get', { projectId }, account).allowed;
+    // G1b-1 (décision (d) de D-274) : le point sert un projet en entier seulement à qui le reçoit en entier — même calcul que
+    // `projectReach` (règle (a) : « Lire un projet » sans règle, de portée couvrante), aucune seconde règle. Un accès personnalisé
+    // lit toujours la fiche (`projects.get`) : elle ne suffit plus, il faut ses seize sujets au moins sur Voir.
+    return !!account && this.reachFor(account, projectId, null) === 'entire';
   }
 
   /**
