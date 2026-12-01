@@ -258,12 +258,16 @@ Rien de plus qu'aujourd'hui dans aucun cas ; la preuve est l'essai « jamais plu
   nouvelle n'est nécessaire.
 - **Les trois profils de base** sont les niveaux du partage : « Lecture » (`systeme-lecture`), « Modification »
   (`systeme-modification`, toutes les rubriques en Modification), « Suppression » (nouveau rôle système, toutes les rubriques en
-  Suppression). Ils ne se changent pas et ne se suppriment pas.
+  Suppression). Ils ne se changent pas et ne se suppriment pas. Au contrat (§ 5.1) : « Lecture » se donne par `level: 'read'` ;
+  « Modification » par `level: 'write'`, qui veut dire « Modification **sans** Suppression » (réponse 2 de D-276) ;
+  « Suppression » par `level: 'profile'` avec le rôle système « Suppression », et le compte figure alors dans `profileShares`.
 - **Qui crée, change, supprime un profil** : l'administrateur (qui tient déjà « Comptes et droits »). Pas le propriétaire d'un
   projet : changer un profil change les droits sur les projets des autres. « Copier un profil » existe (`fromRole`).
 - **Qui le donne** : sur un projet, son propriétaire ou l'administrateur, dans l'onglet « Partage » ; sur tout l'espace,
   l'administrateur, dans « Membres et rôles ». Sur plusieurs projets : un clic par projet (pas de sélection multiple en première
-  version).
+  version). Le propriétaire d'un projet n'a pas la liste des rôles (`access.roles` est une méthode d'administration, `catalog.ts`
+  l. 1202 **[V]**) : la liste des profils qu'il peut donner sur **son** projet (les trois de base et les exemples compris) lui est
+  servie par `access.projectShares`, dans le champ `profiles` (§ 5.1).
 - **On ne donne jamais plus que ce qu'on a** : règle « pas d'élévation » existante (`delegation.ts`), appliquée aux droits calculés.
   Le propriétaire d'un projet a tout sur son projet : il y donne n'importe quel profil.
 - **Changer un profil** : les droits de tous les comptes qui l'ont changent au calcul suivant, sur tous les postes après
@@ -522,6 +526,10 @@ illisible**, qui n'accorde **rien** et dont les `permissions` enregistrées sont
 profil ; `profile` est refusé sur un rôle d'avant (refus du service, à poser en S3 : le schéma ne connaît pas le rôle visé ;
 essai et mutation « lire les permissions enregistrées » au § 6).
 
+Relance 1, B5 et m7 : `ProjectSharesView.profiles` porte les profils que le compte peut donner sur ce projet (les trois de base et
+les exemples compris), servis par `access.projectShares` ; « Suppression » se donne par `level: 'profile'` avec le rôle système
+et figure dans `profileShares` ; `write` veut dire « Modification sans Suppression » (réponse 2 de D-276).
+
 ### 5.1 `src/core/contracts/api/access.ts`
 
 ```diff
@@ -539,7 +547,7 @@ essai et mutation « lire les permissions enregistrées » au § 6).
    createdAt: string;
    rev: number;
  }
-@@ -221,6 +228,103 @@
+@@ -221,6 +228,109 @@
     * propriétaire. Absent tant que la tranche G1b n'est pas livrée (aucun accès personnalisé ne peut alors exister).
     */
    gridShares?: ProjectGridShareEntry[] | undefined;
@@ -548,6 +556,12 @@ essai et mutation « lire les permissions enregistrées » au § 6).
 +   * propriétaire. Absent tant que la tranche du stockage n'est pas livrée (aucun profil ne peut alors être donné).
 +   */
 +  profileShares?: ProjectProfileShareEntry[] | undefined;
++  /**
++   * Profils que **ce compte** peut donner sur ce projet (les trois de base et les exemples compris), servis par
++   * `access.projectShares` : jamais plus que ce qu'il a lui-même (« pas d'élévation »). Absent tant que la tranche du
++   * stockage n'est pas livrée.
++   */
++  profiles?: { profileId: string; profileName: string; profile: AccessProfile }[] | undefined;
 +}
 +
 +/* ------------------------------------------------- Droits simples d'un projet (S1 ; D-275) */
@@ -643,7 +657,7 @@ essai et mutation « lire les permissions enregistrées » au § 6).
  }
  
  /* ------------------------------------------------- Grille fine des droits d'un projet (G0 ; D-274 (1)) */
-@@ -622,21 +726,35 @@
+@@ -622,21 +732,35 @@
    }),
  
    'access.roles': noParams,
@@ -694,14 +708,16 @@ essai et mutation « lire les permissions enregistrées » au § 6).
    /** Supprime un rôle qui n'est plus attribué (sinon CONFLICT : retirer d'abord les attributions). */
    'access.deleteRole': z.strictObject({ id: idSchema, rev: revSchema }),
  
-@@ -662,11 +780,20 @@
+@@ -662,11 +786,22 @@
     * Donne, change ou retire (`none`) l'accès d'un compte à un projet ; jamais le propriétaire. `read` : Lecture ; `write` :
     * Modification ; `custom` (G0, D-274 (1)) : accès personnalisé, avec sa grille (`grid`), qui remplace Lecture ou
     * Modification. `grid` est exigée avec `custom` et refusée avec tout autre niveau. Tant que la tranche G1b n'est pas
 -   * livrée, `custom` répond `UNSUPPORTED`.
 +   * livrée, `custom` répond `UNSUPPORTED`. `profile` (S1, D-275) : donne le profil `profileId` (un rôle qui porte un
 +   * `profile`), qui remplace Lecture ou Modification ; `profileId` est exigé avec `profile` et refusé avec tout autre niveau.
-+   * Tant que la tranche du stockage n'est pas livrée, `profile` répond `UNSUPPORTED`.
++   * Tant que la tranche du stockage n'est pas livrée, `profile` répond `UNSUPPORTED`. « Suppression » se donne par
++   * `level: 'profile'` avec le rôle système « Suppression » et figure dans `profileShares` ; `write` veut dire
++   * « Modification sans Suppression » (D-276, réponse 2).
     */
    'access.shareProject': z
 -    .strictObject({ projectId: idSchema, accountId: idSchema, level: z.enum(['read', 'write', 'none', 'custom']), grid: accessGridSchema.optional() })
