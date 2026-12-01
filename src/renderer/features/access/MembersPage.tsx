@@ -6,7 +6,7 @@
 import { useId, useState } from 'react';
 import type { AccessAccount, AccessRole, AccessStatus } from '../../../core/contracts/api/access';
 import type { ChangeNotice } from '../../../core/contracts/entities';
-import { LEVEL_LABELS, SHARING_ROLE_IDS, isSharingRole, scopeText, subordinatesOf } from '../../../core/access';
+import { CUSTOM_SHARING_ROLE_ID, LEVEL_LABELS, SHARING_ROLE_IDS, isSystemRole, scopeText, subordinatesOf } from '../../../core/access';
 import { accountOfStatus, ApiError, call, callFor, toApiError, type AccountPin } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, Tabs, formatDateTime } from '../../components/ui';
@@ -786,7 +786,7 @@ export function RolesTab({ catalog, account }: { catalog: Catalog; account: Acco
                     )}
                   </td>
                   <td className="access-actions">
-                    {isSharingRole(r.id) ? (
+                    {isSystemRole(r.id) ? (
                       <Badge tone="muted">rôle système du partage</Badge>
                     ) : (
                       <>
@@ -849,7 +849,7 @@ export function AssignmentsTab({ account }: { account: AccountPin }) {
         <FormField label="Rôle" htmlFor={`${id}-role`}>
           <select id={`${id}-role`} value={roleId} onChange={(e) => setRoleId(e.target.value)}>
             <option value="">— choisir —</option>
-            {roles.data?.filter((r) => r.id !== SHARING_ROLE_IDS.owner).map((r) => (
+            {roles.data?.filter((r) => r.id !== SHARING_ROLE_IDS.owner && r.id !== CUSTOM_SHARING_ROLE_ID).map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
               </option>

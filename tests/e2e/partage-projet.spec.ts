@@ -58,7 +58,7 @@ test('partage simple : création sans rôle, propriétaire, Lecture puis Modific
   // Rôles système du partage : présents, non modifiables.
   await page.getByRole('tab', { name: 'Rôles', exact: true }).click();
   await expect(page.getByRole('table', { name: 'Rôles' })).toContainText('Partage : Propriétaire');
-  await expect(page.getByRole('table', { name: 'Rôles' }).getByText('rôle système du partage')).toHaveCount(3);
+  await expect(page.getByRole('table', { name: 'Rôles' }).getByText('rôle système du partage')).toHaveCount(4);
 
   await openProject(page, 'Ancien projet');
   await ongletProjet(page, 'Partage');
