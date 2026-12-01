@@ -2812,3 +2812,23 @@ l'essai.
 un seul vitest à la fois. *(Orchestrateur, moment A, D-274.)*
 
 **Rapport final** : UC, fichiers, commandes, résultats, mutations, limites, demandes. *(Orchestrateur, moment A, D-274.)*
+
+---
+
+## Journal de TB-7, relance 1 (session, 2026-12-01)
+
+### 2026-12-01 — TB-7, relance 1 : B1, m1 à m4, m6 (session, niveau 3)
+
+Branche `claude/tableau-blanc-7`, reprise à sa tête `a00bcc5bd`. **Fusion faite d'abord** : `origin/claude/orch-sauvegarde`
+(tête `eb198fa54`) fusionnée dans la branche (commit `1ad7d8bb`). Un seul conflit, dans cette fiche : le journal de TB-7 et la
+consigne de la relance 1 étaient ajoutés au même endroit ; les deux sont gardés, journal d'abord, consigne ensuite. Aucun
+conflit de code. *(Session TB-7, relance 1.)*
+
+**Point 5 (m4) — PNG exporté.** [Résultat vérifié, e2e de la tranche d'origine, rejoué ci-dessous] L'image **paraît** dans le PNG
+exporté : l'essai e2e `tests/e2e/tableau-blanc-7-images.spec.ts`, « images d’un tableau blanc : PNG et JPEG collés avec leurs
+métadonnées, rangés sans elles, relus, exportés ; adresses refusées ; bornes ; aucun réseau » (l. 147), relit les pixels du
+fichier PNG écrit par le produit : lecture l. 370-371 (`exported.at(…)`, quart gauche et quart droit de chaque image), attentes
+l. 373-374 (`near(red, [220, 30, 30])`, `near(blue, [30, 30, 220])`, tolérance de 40 par composante, l. 27). Point 11 de la
+consigne d'origine, branche « elle y paraît » : **aucun refus n'est ajouté** dans `exportPng`, aucune condition dans
+`ExportActions.tsx`, et le fichier `tests/unit-web/tableau-blanc-7-export-png.test.ts` **n'est pas créé** (il n'était dû que
+si l'image ne paraissait pas). La coordination rejoue l'e2e à l'intégration.
