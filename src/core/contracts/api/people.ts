@@ -14,7 +14,8 @@
  *   un compte lié ;
  * - **le nom d'un compte fait foi** (en équipe) : à l'inscription, au renommage, au lien et à la fusion ;
  * - tant que le partage en équipe est en pause, la liste est **propre au poste** : ni répliquée, ni captée, ni rejouée, aucun événement
- *   au Journal (les noms n'entrent pas dans l'historique répliqué). Chaque méthode d'écriture rend la liste à jour.
+ *   au Journal (les noms n'entrent pas dans l'historique répliqué). Chaque méthode d'écriture rend la liste à jour. L'historique du lien
+ *   personne-compte (`accountLinks`, EQUIPE-DROITS 5, D-274 réponse 27) suit la même règle et n'est rendu qu'à qui tient la liste.
  *
  * RES-PERS2 (suites de RES-PERS, D-255) :
  * - **refus mémorisé** : `people.markDistinct` enregistre « ce sont deux personnes différentes » pour deux écritures voisines — la fusion
@@ -53,10 +54,27 @@ export interface PersonDistinctRecord {
   decidedBy: string;
 }
 
+/**
+ * EQUIPE-DROITS 5 (D-274, réponse 27) — une ligne de l'historique du lien personne-compte : un lien posé (`linked`) ou retiré, pour quelle
+ * personne, vers quel compte, par quel compte (identifiants seuls, aucun nom) et quand.
+ */
+export interface PersonAccountLinkRecord {
+  personId: string;
+  accountId: string;
+  byAccountId: string;
+  at: string;
+  linked: boolean;
+}
+
 /** La liste des personnes de l'espace sur ce poste, triée par nom, et les refus mémorisés (triés par noms). */
 export interface PeopleState {
   people: PersonRecord[];
   distinct: PersonDistinctRecord[];
+  /**
+   * EQUIPE-DROITS 5 : historique des liens, plus récent d'abord, 20 lignes par personne au plus. **Présent (même vide) seulement** pour
+   * un compte qui tient `people.setAccount` (qui tient la liste ; espace individuel : oui) ; absent pour tout autre lecteur.
+   */
+  accountLinks?: PersonAccountLinkRecord[];
 }
 
 const name = z.string().trim().min(1, 'Le nom de la personne est obligatoire.').max(PERSON_NAME_MAX, `Le nom d’une personne tient en ${PERSON_NAME_MAX} signes au plus.`);
