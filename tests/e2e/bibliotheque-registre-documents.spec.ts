@@ -46,8 +46,10 @@ const tousLesOnglets = async (page: Page) => (await ongletsProjet(page)).flatMap
 const combien = (liste: string[], nom: string) => liste.filter((o) => o === nom).length;
 
 async function ouvrirProjet(page: Page, nom: string) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: nom, exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  // Entrée du projet dans la navigation (toujours là) : la carte des récents, qui paraît plus tard, porte le même nom.
+  await nav.getByRole('button', { name: nom, exact: true }).click();
   await expect(page.getByRole('heading', { name: nom, level: 1 })).toBeVisible();
 }
 
