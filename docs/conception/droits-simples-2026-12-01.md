@@ -727,7 +727,7 @@ et figure dans `profileShares` ; `write` veut dire « Modification sans Suppress
    /** Supprime un rôle qui n'est plus attribué (sinon CONFLICT : retirer d'abord les attributions). */
    'access.deleteRole': z.strictObject({ id: idSchema, rev: revSchema }),
  
-@@ -662,11 +786,22 @@
+@@ -662,11 +786,23 @@
     * Donne, change ou retire (`none`) l'accès d'un compte à un projet ; jamais le propriétaire. `read` : Lecture ; `write` :
     * Modification ; `custom` (G0, D-274 (1)) : accès personnalisé, avec sa grille (`grid`), qui remplace Lecture ou
     * Modification. `grid` est exigée avec `custom` et refusée avec tout autre niveau. Tant que la tranche G1b n'est pas

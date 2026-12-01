@@ -4051,3 +4051,13 @@ mineur « fait » avec sa section, les sorties réelles du point 9, les points e
   « Test Files 50 passed (50) · Tests 361 passed (361) » ; contre-épreuves : refus `UNSUPPORTED` de `access.createRole` retiré →
   « Refus UNSUPPORTED attendu », 1 échec ; règle « `profile` exige `profileId` » retirée → « Tests 1 failed | 9 passed (10) ».
   Journal des contrats : `docs/CONTRACTS.md` § 8. Relecture indépendante du moment C de S1 : à suivre. *(Orchestrateur, D-276.)*
+- **Moment C de S1** (niveau 3, Fable 5.2, commit `9bd8d1616`) : « **conforme avec réserves** », aucun bloquant. Code identique
+  octet pour octet au § 5 de la conception ; aucun chemin n'accorde un droit (rejeu, file d'un poste et point `sync-server`
+  passent par le même routage ; aucune colonne `profile` n'existe) ; 19 mutations du contrat et 6 du gestionnaire jouées sur
+  copie jetable : toutes tuées sauf deux, qui se doublent (`superRefine` des rubriques). Mineurs corrigés par la coordination :
+  essai qui attend la phrase « Rubrique inconnue du profil : « actions ». » au chemin `cells.actions` (mutation du
+  `superRefine` désormais tuée : « Tests 1 failed | 10 passed (11) ») ; `profile: null` refusé en entrée de `createRole` et
+  `updateRole` ; `grid` refusé avec `level: 'profile'` ; en-tête du dernier bloc du § 5.1 (23 lignes) ; registre et journal des
+  contrats complétés. **Pour S3a** (m1) : `service.ts` l. 5503 traite tout niveau autre que `none` et `read` comme Modification ;
+  le refus du routage est aujourd'hui la seule barrière : refuser aussi un niveau inconnu dans le service, avec son essai.
+  *(Orchestrateur, D-276.)*
