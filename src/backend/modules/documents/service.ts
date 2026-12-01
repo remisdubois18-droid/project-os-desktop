@@ -2302,7 +2302,7 @@ export class DocumentService {
     if (!this.serving(t, project)) throw new PosError('VALIDATION', 'Ce modèle n’est pas rattaché à la méthode de ce projet.');
     const def = this.s.projects.methodOf(project);
     const type = this.documentType(def, t.type_key);
-    const built = buildRenderModel(bindings, this.dataContext(project, def, type, null, null));
+    const built = buildRenderModel(keptBindings(bindings, slots), this.dataContext(project, def, type, null, null));
     const out = adapter.preview(this.templateFile(v), built.model);
     return { versionId, mode: 'project', paragraphs: out.paragraphs, report: this.report(t, v, def.version, out.report, validateBindings(bindings, slots, { def, docTypeKey: t.type_key }), built.rows, built.missing) };
   }
@@ -2476,7 +2476,7 @@ export class DocumentService {
       const c = this.docContext(p.documentId);
       if (c.item.projectId !== project.id || c.item.typeKey !== t.type_key) return null;
       this.assertDocWritable(c);
-      return { bindings: parseJson<Binding[]>(tv.bindings, []), ctx: this.dataContext(project, def, type, c.item, null) };
+      return { bindings: keptBindings(parseJson<Binding[]>(tv.bindings, []), parseJson<TemplateSlot[]>(tv.slots, [])), ctx: this.dataContext(project, def, type, c.item, null) };
     } catch (e) {
       if (PosError.is(e)) return null;
       throw e;
@@ -3197,8 +3197,9 @@ export class DocumentService {
         // Relevé de la copie modifiée hors application : même transaction, même opération que la nouvelle version.
         if (releve) plans.push(this.planFileVersion(item, details, releve.staged, 'external', releve.text, releve.note, next++));
         const version = next;
-        const bindings = parseJson<Binding[]>(tv.bindings, []);
         const slots = parseJson<TemplateSlot[]>(tv.slots, []);
+        const allBindings = parseJson<Binding[]>(tv.bindings, []);
+        const bindings = keptBindings(allBindings, slots);
         // Restriction : reçue (nouveau document) ou rangée avec la dernière version générée (régénération), jamais élargie.
         let restriction: ListRestriction[] | null = p.restrictLists ?? null;
         let restrictedFrom: number | null = null;
@@ -3224,7 +3225,7 @@ export class DocumentService {
         // Relecture de contrôle : le fichier produit doit être lisible et contenir ses emplacements balisés.
         const readBack = adapter.read(temp);
         removeQuietly(temp);
-        const issues = validateBindings(bindings, slots, { def, docTypeKey: t.type_key });
+        const issues = validateBindings(allBindings, slots, { def, docTypeKey: t.type_key });
         const report = this.report(t, tv, def.version, rendered, issues, built.rows, built.missing);
         if (carry) {
           report.carryOver = carry.trace;
@@ -4851,7 +4852,7 @@ export class DocumentService {
     } else {
       mode = 'other_project';
     }
-    const bindings = parseJson<Binding[]>(tv.bindings, []);
+    const bindings = keptBindings(parseJson<Binding[]>(tv.bindings, []), parseJson<TemplateSlot[]>(tv.slots, []));
     // Mêmes droits que la génération : celui qui ne lit pas tout ce que lit le modèle cible n'a pas de plan.
     this.assertReadsEveryUsedItem(bindings, this.dataContext(project, def, type, mode === 'previous' ? src.item : null, null));
 
@@ -4953,7 +4954,8 @@ export class DocumentService {
     } catch (e) {
       return unavailable(`Le fichier de la version ${target.version} n’a pas pu être relu : ${e instanceof Error ? e.message : String(e)}`);
     }
-    const bindings = parseJson<Binding[]>(base.bindings, []);
+    const baseSlots = base.template_version_id ? this.s.db.get<{ slots: string }>('SELECT slots FROM document_template_versions WHERE id = ?', base.template_version_id) : undefined;
+    const bindings = baseSlots ? keptBindings(parseJson<Binding[]>(base.bindings, []), parseJson<TemplateSlot[]>(baseSlots.slots, [])) : parseJson<Binding[]>(base.bindings, []);
     const generated = parseJson<ReferenceValues>(base.reference_values, {});
     // Même restriction que la génération de la version de base (BAO-14) : aucun élément hors restriction n'est une ligne « ajoutée ».
     const ctx = this.dataContext(c.project, c.def, c.type, c.item, Number(target.version), restrictionMap(storedRestriction(base.report)));
