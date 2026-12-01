@@ -113,7 +113,9 @@ describe('TB-7 — au rangement, seul ce que le ré-encodage produit', () => {
     const progressive = jpeg(40, 30, { sof: 0xc2, scans: 3 });
     expect(input(progressive)).toEqual({ ok: true, mime: 'image/jpeg', width: 40, height: 30 });
     refusedBy(stored(progressive), /JPEG progressif non admis au rangement/);
-    expect(stored(jpeg(40, 30, { sof: 0xc1 })).ok).toBe(true);
+    // Relance 2 (point 2) : la trame `FFC1` (ligne de base étendue), admise au rangement jusque-là, ne l'est plus.
+    expect(input(jpeg(40, 30, { sof: 0xc1 }))).toEqual({ ok: true, mime: 'image/jpeg', width: 40, height: 30 });
+    expect(stored(jpeg(40, 30, { sof: 0xc1 }))).toEqual({ ok: false, problem: 'trame JPEG non admise au rangement (ligne de base de 8 bits seulement).' });
   });
 
   it('Claire : un JPEG `SOF3` (sans perte) et toute autre trame : refusés aux deux contrôles', () => {
@@ -140,8 +142,8 @@ describe('TB-7 — au rangement, seul ce que le ré-encodage produit', () => {
     refused(concat(good, [0]), /des octets suivent la fin de l’image/);
     refused(concat(good, ascii('<script>')), /des octets suivent la fin de l’image/);
     refused(Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]), /JPEG sans trame/);
-    refused(concat([0xff, 0xd8], jfif(), jpegSegment(0xc0, [8, 0, 30, 0, 40, 1, 1, 0x11, 0]), [0xff, 0xd9]), /JPEG sans données d’image/);
-    refused(jpeg(40, 30, { extra: [jpegSegment(0xc0, [8, 0, 30, 0, 40, 1, 1, 0x11, 0])] }), /JPEG à plusieurs trames/);
+    refused(concat([0xff, 0xd8], jfif(), jpegSegment(0xc0, [8, 0, 30, 0, 40, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]), [0xff, 0xd9]), /JPEG sans données d’image/);
+    refused(jpeg(40, 30, { extra: [jpegSegment(0xc0, [8, 0, 30, 0, 40, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1])] }), /JPEG à plusieurs trames/);
     refused(concat([0xff, 0xd8, 0xff, 0xdb, 0, 1], [0xff, 0xd9]), /JPEG incomplet|JPEG mal formé/);
     refused(concat([0xff, 0xd8, 0xff, 0xdb, 0xff, 0xff], [0xff, 0xd9]), /JPEG incomplet/);
     refused(concat([0xff, 0xd8], jfif(), [0x00, 0x01], [0xff, 0xd9]), /JPEG mal formé/);

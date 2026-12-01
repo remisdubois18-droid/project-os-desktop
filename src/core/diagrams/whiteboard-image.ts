@@ -159,8 +159,12 @@ function pngVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): WhiteboardI
   return { ok: true, mime: 'image/png', width: read.width, height: read.height };
 }
 
-/** Bornes d'un JPEG rangé : `DQT` de 4 × 65 + 2 octets, `DHT` de 4 × (1 + 16 + 256) + 2 octets, `DRI` de 4 octets ; 4 `DQT`, 8 `DHT` et 1 `DRI` au plus. */
-const JPEG_STORED = { dqtBytes: 4 * 65 + 2, dhtBytes: 4 * (1 + 16 + 256) + 2, driBytes: 4, dqt: 4, dht: 8, dri: 1 } as const;
+/**
+ * Bornes d'un JPEG rangé : `DQT` de 4 × 65 + 2 octets, `DHT` de 4 × (1 + 16 + 256) + 2 octets, `DRI` de 4 octets ; 4 `DQT`,
+ * 8 `DHT` et 1 `DRI` au plus ; et, relance 2 (ce que la fenêtre écrit, relevé du produit construit) : trame de ligne de base
+ * (`FFC0`) de 8 bits de précision et de 3 composantes, jamais plus.
+ */
+const JPEG_STORED = { dqtBytes: 4 * 65 + 2, dhtBytes: 4 * (1 + 16 + 256) + 2, driBytes: 4, dqt: 4, dht: 8, dri: 1, precision: 8, components: 3 } as const;
 
 const hex = (marker: number) => `FF${marker.toString(16).toUpperCase().padStart(2, '0')}`;
 
@@ -173,7 +177,7 @@ function jpegVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): Whiteboard
   const n = bytes.byteLength;
   const stored = stage === 'stored';
   let at = 2;
-  let frame: { width: number; height: number } | null = null;
+  let frame: { width: number; height: number; components: number } | null = null;
   let scans = 0;
   let segments = 0;
   const tables = { dqt: 0, dht: 0, dri: 0 };
@@ -207,7 +211,14 @@ function jpegVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): Whiteboard
       const width = (bytes[body + 3]! << 8) | bytes[body + 4]!;
       const size = sizeProblem(width, height);
       if (size) return bad(size);
-      frame = { width, height };
+      const components = bytes[body + 5]!;
+      if (stored) {
+        // Relance 2 : une trame de 12 ou 16 bits (pendant du PNG de 16 bits) ou d'un autre procédé, et une trame de 1, 2, 4
+        // ou jusqu'à 255 composantes (773 octets), ne sont jamais écrites par la fenêtre. Le nombre dit est un octet de la trame.
+        if (marker !== 0xc0 || bytes[body] !== JPEG_STORED.precision) return bad('trame JPEG non admise au rangement (ligne de base de 8 bits seulement).');
+        if (components !== JPEG_STORED.components) return bad(`nombre de composantes de la trame JPEG non admis au rangement (${components}).`);
+      }
+      frame = { width, height, components };
     } else if (marker === 0xe0) {
       // Au rangement : un seul `APP0`, en tête, JFIF de 16 octets, vignette 0 × 0 (aucun octet libre).
       if (stored) {
@@ -220,6 +231,13 @@ function jpegVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): Whiteboard
       if (stored) return bad('commentaire (segment COM) non admis au rangement.');
     } else if (marker === 0xda) {
       if (!frame) return bad('JPEG mal formé (données avant la trame).');
+      if (stored) {
+        // Relance 2 : l'en-tête d'un balayage n'a que sa taille utile, 6 + 2 × n octets (n composantes, de 1 à celles de la
+        // trame) ; sans cette borne il porterait jusqu'à 65 535 octets libres.
+        const count = length >= 3 ? bytes[body]! : 0;
+        if (count < 1 || count > frame.components) return bad('segment SOS d’une longueur inattendue, non admis au rangement.');
+        if (length !== 6 + 2 * count) return bad('segment SOS d’une longueur inattendue, non admis au rangement.');
+      }
       scans++;
     } else if (marker !== 0xc4 && marker !== 0xdb && marker !== 0xdd) {
       // Hors tables de Huffman (`DHT`), tables de quantification (`DQT`) et intervalle de reprise (`DRI`) : rien n'est admis.
