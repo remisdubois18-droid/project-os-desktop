@@ -2820,7 +2820,7 @@ un seul vitest à la fois. *(Orchestrateur, moment A, D-274.)*
 ### 2026-12-01 — TB-7, relance 1 : B1, m1 à m4, m6 (session, niveau 3)
 
 Branche `claude/tableau-blanc-7`, reprise à sa tête `a00bcc5bd`. **Fusion faite d'abord** : `origin/claude/orch-sauvegarde`
-(tête `eb198fa54`) fusionnée dans la branche (commit `1ad7d8bb`). Un seul conflit, dans cette fiche : le journal de TB-7 et la
+(tête `eb198fa54`) fusionnée dans la branche (commit `1ad7d8b74`). Un seul conflit, dans cette fiche : le journal de TB-7 et la
 consigne de la relance 1 étaient ajoutés au même endroit ; les deux sont gardés, journal d'abord, consigne ensuite. Aucun
 conflit de code. *(Session TB-7, relance 1.)*
 
@@ -2945,3 +2945,29 @@ toutes en place.
   4 096 × 4 096) » (la consigne donnait les mots de la borne, pas le verbe). À confirmer.
 
 **Questions au propriétaire** : aucune nouvelle.
+
+### 2026-12-01 — TB-7 et sa relance 1 : moment C et intégration (coordination)
+
+- **Relecture indépendante du moment C de la relance 1** (niveau 3, Fable 5.2, `1ad7d8b74..fc4764bf7`) : « **conforme avec
+  réserves** », aucun bloquant ; aucun contournement du total des points trouvé (segments vides, en-tête loin, `SOF` multiples,
+  base64 abîmé, `IHDR` tardif ou double, JPEG progressif, `APP0` à vignette, EXIF) ; boucle d'en-tête linéaire (poids borné à
+  1 Mio par image avant la lecture). Mineurs : commit de fusion `1ad7d8b74` (corrigé ci-dessus) ; lignes du guide et essai du
+  passage au registre (CH-287, rafraîchi) ; mutations à rejouer (fait ci-dessous) ; option `abort` de WM l. 179 sans essai ;
+  `PLTE` vide admis (aucun octet libre). *(Orchestrateur, moment C, D-274.)*
+- **Intégrée** dans `integ-d274c` (fusion `3bda0dbb7`, aucun conflit). Rejeu sur le produit assemblé (Linux) : `npm run
+  typecheck` code 0 ; `npx vitest run` des essais `tableau-blanc-*`, `schemas-*` et `print-html` (unité, `unit-web`,
+  intégration) : « Test Files 57 passed (57) · Tests 912 passed (912) » ; mutations rejouées : **M11** (garde de 4 096 remise) :
+  « Tests 3 failed | 5 passed (8) », tuée ; **M12** (en-tête `null` sauté) : « Tests 1 failed | 7 passed (8) », tuée ; `node
+  scripts/build.mjs` code 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `tableau-blanc-*` et `schemas*` :
+  « 12 passed », dont la relecture des pixels de l'image dans le PNG exporté (m4). Vérification complète du produit assemblé :
+  à suivre (g86). *(Orchestrateur, D-274.)*
+- **Demandes de la relance 1** (au plus prudent, réversibles) : **R1-D1 accordée** (garder la relecture des longueurs dans
+  `pngStoredProblem`, `readPngChunks` inchangée) ; **R1-D2 accordée** (phrases de la session, sans valeur libre du fichier) ;
+  **R1-D4 accordée** (« dépassent environ 33 millions de points en tout ») ; **R1-D3 accordée pour plus tard** : une relance
+  bornée, non bloquante (en-tête de `SOS` de 6 + 2 × n octets, n ≤ 4 ; trame de 4 composantes au plus ; plus, point ouvert du
+  moment C, **profondeur et type de couleur de l'`IHDR` d'un PNG rangé** : n'admettre que 8 bits, types 2 et 6, sans
+  entrelacement, ce que le ré-encodage écrit, après mesure), essais rouges d'abord ; non lancée. *(Orchestrateur, D-274.)*
+- **Demande à SD, inscrite par la coordination (TB-7-D6)** : quand SD reprendra `view.ts` (aperçu des documents), réemployer
+  l'aide du noyau (`whiteboardImageHeader`, `inspectWhiteboardImage`, `readPngChunks`) au lieu d'un second contrôle d'en-tête
+  d'image (CH-12). Aucune action de SD n'est attendue tant que `view.ts` n'est pas touché. *(Orchestrateur, D-274.)*
+- **UC** : UC-27 et UC-16 servis par cette tranche, **non clos** ; Windows non vérifié.
