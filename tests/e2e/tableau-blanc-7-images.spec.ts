@@ -16,7 +16,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { checkWhiteboard, diagramSvg, emptyWhiteboard, inspectWhiteboardImage, pngScaleFor, readPngChunks, whiteboardBounds, whiteboardImageBytes, type WhiteboardModel } from '../../src/core/diagrams';
+import { checkWhiteboard, diagramSvg, emptyWhiteboard, inspectWhiteboardImage, pngScaleFor, readPngChunks, stripJpegColorProfile, whiteboardBounds, whiteboardImageBytes, type WhiteboardModel } from '../../src/core/diagrams';
 import { base64, concat, exif, EXIF_AUTHOR, EXIF_GPS, imageOf, latin1, png, pngChunk } from '../fixtures/tableau-blanc/images';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -216,6 +216,22 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
     expect(inspectWhiteboardImage(dirty, 'input').ok).toBe(true);
     expect(inspectWhiteboardImage(dirty, 'stored').ok).toBe(false);
   }
+
+  // ===== Le service du produit construit refuse une image à métadonnées, quel que soit l'écran : un JPEG réel portant le
+  // seul segment Exif (`APP1`), présenté par l'interface de programmation, n'est jamais rangé.
+  const exifOnly = jpegWith(stripJpegColorProfile(cleanJpeg), exif());
+  expect(inspectWhiteboardImage(stripJpegColorProfile(cleanJpeg), 'stored')).toEqual({ ok: true, mime: 'image/jpeg', width: 80, height: 60 });
+  const refusedByService = await page.evaluate(
+    async ({ projectId, content }) => {
+      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+      const r = await b.invoke('documents.createDiagram' as never, { projectId, typeKey: 'document', title: 'Image à Exif', content } as never);
+      return r.ok ? 'créé' : `${r.error.code} ${r.error.message} ${JSON.stringify(r.error.details ?? '')}`;
+    },
+    { projectId, content: { ...start, schemaVersion: 3, images: [imageOf('i1', 'image/jpeg', exifOnly, 80, 60)] } },
+  );
+  expect(refusedByService).toMatch(/^VALIDATION /);
+  expect(refusedByService).toContain('métadonnées (segment APP1) non admises au rangement');
+  expect((await api<{ item: { id: string } }[]>(page, 'documents.listDiagrams', { projectId })).map((d) => d.item.id).sort()).toEqual([board.item.id, big.item.id].sort());
 
   // ===== Coller le PNG (nommé « .jpg », annoncé JPEG : jugé par ses octets), le décrire.
   await plan.focus();
