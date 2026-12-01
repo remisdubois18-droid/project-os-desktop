@@ -84,9 +84,11 @@ export type GridElementLine = (typeof GRID_ELEMENT_LINES)[number];
  * - `listes` : famille L (`items.list`, `links.list`, `proposals.list`) ; `liens` : famille K (créer, modifier, retirer un lien) ;
  * - `socle` : lecture de l'espace qui ne rend aucune donnée d'un sujet (projets, méthodes, modèles, convertisseurs), et les
  *   deux écritures de ses propres heures (`GRID_OWN_TIME_WRITES`, D-274 réponse 15) : accordé à toute grille ;
+ * - `personnes` : la liste des personnes en lecture seule (`people.list`, D-274 réponse 28), accordée dès qu'une des dix
+ *   lignes d'éléments est au moins sur Modifier, pour choisir une personne ; la réponse est réduite aux noms par le service ;
  * - `hors-grille` : jamais accordée par un accès personnalisé.
  */
-export type GridPlaceKey = `${AccessGridLineKey}:${GridPlaceLevel}` | `elements:${GridPlaceLevel}` | 'listes' | 'liens' | 'socle' | 'hors-grille';
+export type GridPlaceKey = `${AccessGridLineKey}:${GridPlaceLevel}` | `elements:${GridPlaceLevel}` | 'listes' | 'liens' | 'socle' | 'personnes' | 'hors-grille';
 
 export type GridPlace =
   | { kind: 'line'; line: AccessGridLineKey; level: GridPlaceLevel }
@@ -94,6 +96,7 @@ export type GridPlace =
   | { kind: 'list' }
   | { kind: 'links' }
   | { kind: 'socle' }
+  | { kind: 'people' }
   | { kind: 'outside' };
 
 const PLACE_LEVELS: readonly string[] = ['view', 'edit', 'validate'];
@@ -103,6 +106,7 @@ export function parseGridPlace(key: GridPlaceKey): GridPlace {
   if (key === 'listes') return { kind: 'list' };
   if (key === 'liens') return { kind: 'links' };
   if (key === 'socle') return { kind: 'socle' };
+  if (key === 'personnes') return { kind: 'people' };
   const [head, level] = key.split(':');
   if (head === undefined || level === undefined || !PLACE_LEVELS.includes(level)) return { kind: 'outside' };
   if (head === 'elements') return { kind: 'element', level: level as GridPlaceLevel };
@@ -145,8 +149,9 @@ export const GRID_AI_RECORDING_CAPABILITIES = ['recordingShares.publishProposals
  *
  * Choix relus (journal de la fiche) : le socle ne garde, en lecture, que ce qui ne rend aucune donnée d'un sujet, et en
  * écriture seulement `GRID_OWN_TIME_WRITES` (réponse 15 ; « Temps : Modifier » = les heures des autres) ; `resources.person`,
- * `people.list`, `search.run` (accordée à tout compte actif par `anyAccount`, pas par la grille), le portefeuille, les
- * réglages de la synchronisation et du compte Microsoft 365 du poste sont hors grille ; le visa d'un document se lit sur
+ * les écritures `people.*`, `search.run` (accordée à tout compte actif par `anyAccount`, pas par la grille), le portefeuille,
+ * les réglages de la synchronisation et du compte Microsoft 365 du poste sont hors grille ; `people.list` a sa place à elle
+ * (`personnes`, G1b-1, réponse 28 : lecture seule, dès qu'une ligne d'éléments est au moins sur Modifier) ; le visa d'un document se lit sur
  * Voir et s'écrit sur Valider de `documents` (décision de la coordination) ; une méthode de rejeu (`equivalentTo`) a la
  * place de sa source ; les exports d'une vue, d'un tableau, de la frise et du tableau de bord sont de la famille E (ils
  * mêlent tous les éléments).
@@ -241,9 +246,10 @@ export const GRID_CAPABILITY_PLACES: Readonly<Partial<Record<GridPlaceKey, reado
     'imports.odbStatus', 'methods.get', 'methods.list', 'packs.get', 'packs.list', 'packs.read', 'packs.resolveTemplates', 'projects.list',
     ...GRID_OWN_TIME_WRITES,
   ],
+  personnes: ['people.list'],
   'hors-grille': [
     'access.projectReaderCount', 'connectors.m365Archive', 'connectors.m365Connect', 'connectors.m365Create', 'connectors.m365Disconnect', 'connectors.m365Test',
-    'extensions.origins', 'extensions.panelAction', 'extensions.panels', 'hosting.localStatus', 'methods.archivedDrafts', 'people.add', 'people.list', 'people.markDistinct',
+    'extensions.origins', 'extensions.panelAction', 'extensions.panels', 'hosting.localStatus', 'methods.archivedDrafts', 'people.add', 'people.markDistinct',
     'people.merge', 'people.remove', 'people.rename', 'people.setAccount', 'people.unmarkDistinct', 'people.unmerge', 'portfolio.dependencies',
     'portfolio.exportDependenciesVsdx', 'portfolio.setScore', 'portfolio.targets', 'projects.archive', 'projects.delete', 'projects.migrate', 'projects.migrationPlan',
     'projects.migrations', 'projects.resolutions', 'projects.resolveLeftBehind', 'projects.restore', 'projects.revertMigration', 'projects.unarchive',

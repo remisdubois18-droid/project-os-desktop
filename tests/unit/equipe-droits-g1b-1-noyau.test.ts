@@ -160,7 +160,9 @@ describe('G1b-1 : la grille dans l’état de décision (`gridGrants`), par `dec
     expect(may(paul, PAUL, 'items.update', item('cout', BETA))).toBe(false);
     expect(may(paul, PAUL, 'projects.list', { projectId: null })).toBe(true);
     expect(may(paul, PAUL, 'methods.list', { projectId: null })).toBe(true);
-    for (const m of ['portfolio.dependencies', 'resources.person', 'people.list', 'access.accounts', 'backup.create']) expect(may(paul, PAUL, m, { projectId: null }), m).toBe(false);
+    for (const m of ['portfolio.dependencies', 'resources.person', 'people.add', 'access.accounts', 'backup.create']) expect(may(paul, PAUL, m, { projectId: null }), m).toBe(false);
+    // « Budget : Modifier » est une ligne d'éléments sur Modifier : la liste des personnes est lue (réponse 28, plus bas).
+    expect(may(paul, PAUL, 'people.list', { projectId: null })).toBe(true);
   });
 
   it('la raison rendue nomme le rôle « Partage : Personnalisé » et l’attribution ; le rôle garde zéro permission dans `roles`', () => {
@@ -174,7 +176,10 @@ describe('G1b-1 : la grille dans l’état de décision (`gridGrants`), par `dec
     const held = heldPermissions(paul, PAUL.id);
     expect(held.length).toBe(paul.gridGrants![0]!.permissions.length);
     expect(held.every((h) => h.rule === null && h.scope.kind !== 'workspace' && h.scope.kind !== 'object' && h.scope.projectId === ALPHA)).toBe(true);
-    expect(grantsFor(paul, PAUL.id, RULES.get('items.get')!, names).map((g) => g.scope)).toEqual([{ kind: 'type', typeKey: 'action', projectId: ALPHA }]);
+    expect(grantsFor(paul, PAUL.id, RULES.get('items.get')!, names).map((g) => g.scope)).toEqual([
+      { kind: 'type', typeKey: 'action', projectId: ALPHA },
+      { kind: 'type', typeKey: 'cout', projectId: ALPHA },
+    ]);
     // Une entrée dont une permission viserait un autre projet n'ouvre rien hors du projet de l'attribution.
     const forged: AccessState = { ...paul, gridGrants: [{ ...paul.gridGrants![0]!, permissions: [{ grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'project', projectId: BETA } }, { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'workspace' } }] }] };
     expect(may(forged, PAUL, 'projects.get', { projectId: BETA })).toBe(false);
@@ -216,7 +221,7 @@ describe('G1b-1 : la grille dans l’état de décision (`gridGrants`), par `dec
       const state = stateOf(assignments, types === undefined ? TYPES : types);
       expect(state.gridGrants, label).toEqual([]);
       expect(may(state, PAUL, 'projects.get', { projectId: ALPHA }), label).toBe(false);
-      expect(may(state, PAUL, 'projects.list', { projectId: null }), label).toBe(false);
+      expect(grantsFor(state, PAUL.id, RULES.get('projects.list')!, names), label).toEqual([]);
       expect(may(state, PAUL, 'timesheets.set', { projectId: ALPHA }), label).toBe(false);
       expect(heldPermissions(state, PAUL.id), label).toEqual([]);
     }

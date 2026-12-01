@@ -182,9 +182,11 @@ const SNAPSHOT: Readonly<Partial<Record<GridPlaceKey, readonly string[]>>> = {
     // Réponse 15 : ses propres heures et son reste à faire, seules écritures du socle (`GRID_OWN_TIME_WRITES`).
     'timesheets.set', 'timesheets.setRemaining',
   ],
+  // G1b-1 (D-274, réponse 28) : la liste des personnes, lecture seule, dès qu'une ligne d'éléments est au moins sur Modifier.
+  personnes: ['people.list'],
   'hors-grille': [
     'access.projectReaderCount', 'connectors.m365Archive', 'connectors.m365Connect', 'connectors.m365Create', 'connectors.m365Disconnect', 'connectors.m365Test',
-    'extensions.origins', 'extensions.panelAction', 'extensions.panels', 'hosting.localStatus', 'methods.archivedDrafts', 'people.add', 'people.list', 'people.markDistinct',
+    'extensions.origins', 'extensions.panelAction', 'extensions.panels', 'hosting.localStatus', 'methods.archivedDrafts', 'people.add', 'people.markDistinct',
     'people.merge', 'people.remove', 'people.rename', 'people.setAccount', 'people.unmarkDistinct', 'people.unmerge', 'portfolio.dependencies',
     'portfolio.exportDependenciesVsdx', 'portfolio.setScore', 'portfolio.targets', 'projects.archive', 'projects.delete', 'projects.migrate', 'projects.migrationPlan',
     'projects.migrations', 'projects.resolutions', 'projects.resolveLeftBehind', 'projects.restore', 'projects.revertMigration', 'projects.unarchive',
@@ -287,7 +289,7 @@ describe('G1a : instantané des places des capacités', () => {
       for (const m of methods) {
         const r = RULES.get(m)!;
         if (place.kind === 'socle' && ownTime.includes(m)) continue;
-        const level = place.kind === 'line' || place.kind === 'element' ? place.level : place.kind === 'list' || place.kind === 'socle' ? 'view' : place.kind === 'links' ? 'edit' : null;
+        const level = place.kind === 'line' || place.kind === 'element' ? place.level : place.kind === 'list' || place.kind === 'socle' || place.kind === 'people' ? 'view' : place.kind === 'links' ? 'edit' : null;
         if (r.nature === 'admin' || r.status !== 'precise') issues.push(`${m} : ${r.nature}/${r.status}`);
         if (level === 'view' && r.nature !== 'read') issues.push(`${m} : écriture placée sur Voir (${key})`);
         if ((level === 'edit' || level === 'validate') && r.nature !== 'write') issues.push(`${m} : lecture placée sur ${level} (${key})`);
@@ -309,9 +311,11 @@ describe('G1a : instantané des places des capacités', () => {
 
   it('cas relus nommés : liste « hors grille » de la conception, `resources.person`, visa d’un document (Voir pour lire, Valider pour écrire)', () => {
     const outside = GRID_CAPABILITY_PLACES['hors-grille']!;
-    for (const m of ['projects.delete', 'projects.restore', 'projects.archive', 'projects.unarchive', 'projects.migrate', 'projects.revertMigration', 'projects.resolveLeftBehind', 'projects.migrationPlan', 'projects.migrations', 'projects.resolutions', 'access.projectReaderCount', 'extensions.panels', 'resources.person', 'people.list']) {
+    for (const m of ['projects.delete', 'projects.restore', 'projects.archive', 'projects.unarchive', 'projects.migrate', 'projects.revertMigration', 'projects.resolveLeftBehind', 'projects.migrationPlan', 'projects.migrations', 'projects.resolutions', 'access.projectReaderCount', 'extensions.panels', 'resources.person', 'people.add', 'people.setAccount']) {
       expect(outside, m).toContain(m);
     }
+    // G1b-1 (réponse 28) : `people.list` a sa place à elle, ni hors grille, ni au socle.
+    expect(gridPlaceOf('people.list', RULES.get('people.list')!)).toBe('personnes');
     for (const m of ['access.projectShares', 'access.shareProject', 'access.transferProjectOwner']) expect(gridPlaceOf(m, RULES.get(m)!), m).toBe('hors-grille');
     const visa = [...RULES.keys()].filter((m) => m.startsWith('docReview.'));
     expect(visa.map((m) => [m, gridPlaceOf(m, RULES.get(m)!)])).toEqual(visa.map((m) => [m, RULES.get(m)!.nature === 'read' ? 'documents:view' : 'documents:validate']));
@@ -459,7 +463,9 @@ describe('G1a : `compileGrid`, ce qui n’est pas compris n’accorde rien', () 
     const methods = new Set(compileGrid(ALL_MAX, ALPHA, ALL_TYPES).map((p) => (p.grant as { method: string }).method));
     const outside = [...methods].filter((m) => gridPlaceOf(m, RULES.get(m)!) === 'hors-grille' || gridPlaceOf(m, RULES.get(m)!) === undefined);
     expect(outside).toEqual([]);
-    for (const m of ['projects.delete', 'projects.archive', 'projects.migrate', 'access.shareProject', 'people.list', 'resources.person', 'search.run']) expect(methods, m).not.toContain(m);
+    for (const m of ['projects.delete', 'projects.archive', 'projects.migrate', 'access.shareProject', 'people.add', 'people.setAccount', 'resources.person', 'search.run']) expect(methods, m).not.toContain(m);
+    // G1b-1 (réponse 28) : `people.list` a quitté « hors grille » ; seule capacité `people.*` compilée, en lecture.
+    expect([...methods].filter((m) => m.startsWith('people.'))).toEqual(['people.list']);
     // Tout ce qui est classé (hors « hors grille ») est compilé au plus haut, une fois au moins.
     const placed = Object.entries(GRID_CAPABILITY_PLACES).filter(([k]) => k !== 'hors-grille').flatMap(([, l]) => l ?? []);
     expect(placed.filter((m) => !methods.has(m))).toEqual([]);
