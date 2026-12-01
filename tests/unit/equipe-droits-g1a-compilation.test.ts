@@ -524,7 +524,9 @@ describe('G1a : chaque niveau compile le précédent', () => {
           // Relance 1 (R2) : la ligne `ia` n'ajoute rien tant que les dix lignes d'éléments ne sont pas au niveau qu'elle demande
           // (lire : Voir ; écrire : Modifier). Monter la case ne retire jamais rien (ligne au-dessus), mais n'ajoute alors rien.
           const need: AccessLevel = levels[i] === 'view' ? 'view' : 'edit';
-          const guarded = line.key === 'ia' && !GRID_ELEMENT_LINES.every((l) => accessLevelAtLeast((base as AccessGrid['cells'])[l] ?? 'none', need));
+          // G1b-1 (réponse 17) : « Importer : Modifier » n'ajoute rien tant que les dix lignes d'éléments ne sont pas sur Modifier.
+          const underGuard = line.key === 'ia' || (line.key === 'import' && levels[i] === 'edit');
+          const guarded = underGuard && !GRID_ELEMENT_LINES.every((l) => accessLevelAtLeast((base as AccessGrid['cells'])[l] ?? 'none', need));
           if (guarded) expect(high.size, `${line.key} : ${levels[i]} n’ajoute rien sous la garde`).toBe(low.size);
           else expect(high.size, `${line.key} : ${levels[i]} ajoute quelque chose`).toBeGreaterThan(low.size);
         }

@@ -1,7 +1,7 @@
 /**
  * Grille fine des droits, tranche G1a : compilation d'une grille en permissions d'aujourd'hui (conception
  * `docs/conception/grille-droits-2026-11-27.md` § 3.2 ; D-274 (1)). Fonction pure, **jamais enregistrée** : la décision la
- * rappellera à chaque lecture de l'état (tranche G1b), comme les lectures dérivées du N+1. Rien n'est branché ici.
+ * rappelle à chaque lecture de l’état (`compileGridGrants`, tranche G1b-1), comme les lectures dérivées du N+1.
  *
  * Ce que produit `compileGrid` : des permissions qu'un administrateur pourrait déjà écrire à la main aujourd'hui, donc
  * aucune sorte de compte nouvelle :
@@ -35,6 +35,15 @@
  *   ou au moins sur Modifier (écritures : aucune proposition créée sur un type que le compte ne modifie pas) ; les
  *   capacités qui partent d'une transcription (`GRID_AI_RECORDING_CAPABILITIES`) demandent en plus `enregistrements` au
  *   moins sur Voir. Monter une case ne retire jamais rien.
+ *
+ * G1b-1 (D-274, réponses 17 et 28) :
+ * - ligne `import` : les écritures (« Importer : Modifier ») ne sont compilées que si les dix lignes d'éléments sont au
+ *   moins sur Modifier (réponse 17 : « seulement s'il modifie tout ») ; « Importer : Voir » ne change pas ;
+ * - liste des personnes (`personnes`, soit `people.list`, lecture seule) : compilée sur le projet dès qu'une des dix
+ *   lignes d'éléments est au moins sur Modifier (réponse 28), pour choisir une personne ; `anyScope` la rend valable sans
+ *   projet. La réponse est réduite aux noms par le service (`access/service.ts`, `filterResult`) ;
+ * - `compileGridGrants` : les entrées `gridGrants` de l'état de décision, une par attribution à grille comprise. La
+ *   grille n'est lue que sur le rôle « Partage : Personnalisé », de portée projet ; rien n'est jamais rangé dans un rôle.
  */
 import { ACCESS_GRID_LINES, accessGridLevel, accessGridSchema, accessLevelAtLeast, type AccessGrid, type AccessGridLineKey, type AccessLevel, type AccessPermission, type AccessScope } from '../contracts/api/access';
 import type { ObjectTypeDef } from '../contracts/method';
@@ -132,6 +141,8 @@ export function compileGrid(grid: AccessGrid | null, projectId: string, types: r
           break;
         case 'line': {
           if (!reaches(place.line, place.level)) break;
+          // Réponse 17 (D-274) : « Importer : Modifier » seulement s'il modifie tout — un import crée ou change des éléments de tout type.
+          if (place.line === 'import' && place.level === 'edit' && !everyElementLine('edit')) break;
           if (place.line === 'ia') {
             // R2 : l'assistant ne lit ni n'écrit au-delà de ce que le compte lit ou modifie dans tout le projet.
             if (!everyElementLine(itemNeed(place.level))) break;
