@@ -7,7 +7,8 @@
  *    l'en-tête **avant** tout décodage ;
  * 3. décodage par le moteur de la fenêtre (`createImageBitmap`, orientation appliquée), bornes rejouées sur l'image
  *    décodée, dessin sur un `canvas` à ses dimensions, ré-encodage (PNG reste PNG ; JPEG reste JPEG, qualité fixe), image
- *    décodée libérée ;
+ *    décodée libérée ; le profil de couleur que le moteur écrit dans un JPEG (segment `APP2` « ICC_PROFILE », mesuré sur
+ *    le produit construit) est retiré par le noyau (`stripJpegColorProfile`) : rien d'autre n'est retiré ni admis ;
  * 4. contrôle « au rangement » du noyau sur le **résultat** : c'est lui qui est rangé, jamais les octets reçus (les
  *    métadonnées — Exif, position, auteur, profil, commentaire — n'y sont plus).
  *
@@ -15,7 +16,7 @@
  * jamais suivis. Le moteur est injectable (les essais sans navigateur en passent un faux). Aucune requête, aucun `blob:`
  * rangé ou affiché : l'écran n'affiche une image que par `whiteboardImageDataUrl` du noyau.
  */
-import { inspectWhiteboardImage, WHITEBOARD_IMAGE_LIMITS, whiteboardImageBase64, type WhiteboardImageMime } from '../../../core/diagrams';
+import { inspectWhiteboardImage, stripJpegColorProfile, WHITEBOARD_IMAGE_LIMITS, whiteboardImageBase64, type WhiteboardImageMime } from '../../../core/diagrams';
 
 /** Qualité du ré-encodage JPEG (fixe ; choix réversible, écrit au journal de la fiche). */
 export const WHITEBOARD_JPEG_QUALITY = 0.9;
@@ -94,6 +95,7 @@ export async function prepareWhiteboardImage(bytes: Uint8Array, engine: Whiteboa
       const problem = decodedProblem(size.width, size.height);
       if (problem) return { ok: false, problem };
       encoded = await engine.encode(decoded, entry.mime);
+      if (entry.mime === 'image/jpeg') encoded = stripJpegColorProfile(encoded);
     } finally {
       decoded.close();
     }

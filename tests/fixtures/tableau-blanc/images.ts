@@ -58,6 +58,8 @@ export interface PngOptions {
   gray?: boolean;
   /** Valeur de remplissage de chaque octet de pixel. */
   fill?: number;
+  /** Pixels pseudo-aléatoires (suite fixe, graine donnée) : image incompressible, dont le poids suit les dimensions. */
+  noise?: number;
   /** Dimensions écrites dans l'en-tête, si elles doivent mentir (les pixels restent ceux de `width` × `height`). */
   header?: { width: number; height: number };
 }
@@ -69,6 +71,14 @@ export function png(width: number, height: number, options: PngOptions = {}): Ui
   row[0] = 0;
   const raw = new Uint8Array(row.length * height);
   for (let y = 0; y < height; y++) raw.set(row, y * row.length);
+  if (options.noise !== undefined) {
+    let seed = (options.noise * 2654435761 + 1) >>> 0;
+    for (let k = 0; k < raw.length; k++) {
+      if (k % row.length === 0) continue;
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      raw[k] = (k % row.length) % channels === 0 && channels === 4 ? 255 : seed >>> 24;
+    }
+  }
   const head = options.header ?? { width, height };
   const ihdr = pngChunk('IHDR', [...u32(head.width), ...u32(head.height), 8, options.gray ? 0 : 6, 0, 0, 0]);
   return concat(PNG_SIGNATURE, ihdr, ...(options.extra ?? []), pngChunk('IDAT', deflateSync(raw, { level: 9 })), pngChunk('IEND'));
