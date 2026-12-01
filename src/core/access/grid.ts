@@ -137,6 +137,10 @@ export function compileGrid(grid: AccessGrid | null, projectId: string, types: r
         case 'links':
           if (everyElementLine('edit')) add(method, onProject);
           break;
+        case 'people':
+          // Réponse 28 : la liste des personnes, en lecture seule, dès qu'une ligne d'éléments est au moins sur Modifier.
+          if (precision.nature === 'read' && GRID_ELEMENT_LINES.some((line) => reaches(line, 'edit'))) add(method, onProject);
+          break;
         case 'element':
           if (everyElementLine(place.level)) add(method, onProject);
           else if (typing !== 'untyped') addTypes(method, typesReaching(place.level));
