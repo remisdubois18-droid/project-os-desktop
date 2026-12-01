@@ -114,4 +114,21 @@ export const accessMigrations: Migration[] = [
       db.exec(`ALTER TABLE access_accounts ADD COLUMN manager_id TEXT;`);
     },
   },
+  {
+    id: 'access.0005_custom_grid',
+    description: 'Accès personnalisé à un projet (grille fine, G1b-1) : colonne additive de la grille, vide partout, et rôle système « Partage : Personnalisé » sans permission',
+    up(db) {
+      // Grille d'une attribution du rôle « Partage : Personnalisé » (texte JSON, lu par `parseStoredAccessGrid`) : vide pour
+      // toutes les attributions existantes. Jamais développée en permissions enregistrées : la décision la compile.
+      db.exec(`ALTER TABLE access_assignments ADD COLUMN grid TEXT;`);
+      // Même ligne sur tous les postes (identifiant et dates fixes), comme `access.0003` : insertion idempotente, rien à rejouer.
+      db.run(
+        `INSERT OR IGNORE INTO access_roles (id, name, description, permissions, from_preset, created_at, created_by, updated_at, updated_by, rev)
+         VALUES (?, ?, ?, '[]', NULL, '2026-12-01T00:00:00.000Z', 'système', '2026-12-01T00:00:00.000Z', 'système', 1)`,
+        'systeme-personnalise',
+        'Partage : Personnalisé',
+        'Accès réglé sujet par sujet sur un projet (Aucun, Voir, Modifier, Valider). Rôle système.',
+      );
+    },
+  },
 ];
