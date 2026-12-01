@@ -225,12 +225,15 @@ test('Procès-verbal d’une campagne : bouton par campagne, fenêtre de génér
   const xml = readPart(doc.versions[0]!.absolutePath);
   expect(xml).toContain('Exécution du calcul du net');
   expect(xml).not.toContain('Exécution du solde des congés');
-  // Les quatre types restreints, un nombre de lignes écrites par type (le modèle v1 n'a qu'une liste : les exécutions).
+  // Version 2 du modèle (BAO-14 M5) : liste « Réserves » de la campagne 1 seulement.
+  expect(xml).toContain('Bulletin de décembre à revoir');
+  expect(xml).not.toContain('Report non repris');
+  // Les quatre types restreints, un nombre de lignes écrites par type (le modèle v2 a deux listes : exécutions et réserves).
   expect(doc.versions[0]!.report.restricted).toEqual([
     { typeKey: 'execution', label: 'Exécution', rows: 1 },
     { typeKey: 'cas_test', label: expect.any(String), rows: 0 },
     { typeKey: 'anomalie', label: expect.any(String), rows: 0 },
-    { typeKey: 'reserve', label: 'Réserve', rows: 0 },
+    { typeKey: 'reserve', label: 'Réserve', rows: 1 },
   ]);
   // Aucune décision écrite par le logiciel : valeurs absentes signalées.
   expect(doc.versions[0]!.report.missing.map((m) => m.slot)).toEqual(expect.arrayContaining(['decision', 'date_decision', 'signataires']));

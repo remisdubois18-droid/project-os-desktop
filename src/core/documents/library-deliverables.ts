@@ -9,6 +9,8 @@
  * Emplacements du procès-verbal (contrat avec la recette) : `decision`, `reserves`, `signataires`, `date_decision` sont
  * saisis par une personne ; sans correspondance, la génération les signale comme valeurs absentes, jamais préremplis.
  *
+ * Version 2 : liste `reserves_campagne` (`ref`, `titre`, `statut`) ; les autres emplacements gardent leur nom et leur sens.
+ *
  * Bilan, version 2 (BAO-13 étape 2, D-274) : liste `etapes` (étapes du projet : `etape`, `statut`, `jalon`, `fin_prevue`,
  * `validee_le`), étape en cours (`etape_actuelle`) et son jalon (`jalon_a_franchir`), nombres d'éléments (`en_retard`,
  * `termines`, `ouverts`) et totaux du budget (`totaux_du_budget`, un paragraphe seul : vide quand le compte qui génère ne lit
@@ -102,7 +104,7 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
   },
   {
     key: 'generique.pv_recette',
-    version: 1,
+    version: 2,
     name: 'Procès-verbal de recette (modèle générique)',
     description: 'Procès-verbal : objet et version recettée, période, participants, vérifications, réserves, décision à compléter par une personne, visas.',
     blocks: [
@@ -115,6 +117,7 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
       { kind: 'table', list: 'verifications', columns: SHORT_COLUMNS },
       { kind: 'heading', text: 'Réserves' },
       { kind: 'text', text: '{{reserves}}' },
+      { kind: 'table', list: 'reserves_campagne', columns: SHORT_COLUMNS },
       { kind: 'heading', text: 'Décision' },
       { kind: 'text', text: 'À compléter par une personne habilitée. Formulations possibles : « prononcée », « prononcée avec réserves », « refusée ».' },
       { kind: 'field', label: 'Décision', text: '{{decision}}' },
