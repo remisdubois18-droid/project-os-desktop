@@ -1,0 +1,84 @@
+/**
+ * TABLEAU-BLANC TB-7 — impression d'un tableau blanc qui porte une image (passage CH-141 sur `print-html.ts`). Un document
+ * dont une figure porte une image sort avec `PRINT_CSP_IMAGES`, copie de `PRINT_CSP` où seul `img-src 'none'` devient
+ * `img-src data:` ; tout autre document sort **à l'octet près** comme avant, avec `PRINT_CSP` inchangée.
+ */
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { checkWhiteboard } from '../../src/core/diagrams';
+import { PRINT_CSP, PRINT_CSP_IMAGES, printHtml, viewPrintDocument, type PrintDocument } from '../../src/core/documents/print-html';
+import { sampleMindmap, sampleProcedure } from '../fixtures/schemas/models';
+import { jpegImage, pngImage } from '../fixtures/tableau-blanc/images';
+import { sampleWhiteboard } from '../fixtures/tableau-blanc/models';
+
+const sha = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+const PLAIN: PrintDocument = { title: 'Titre & <b>', subtitle: 'Projet "A"', tables: [{ heading: 'Tâches', columns: ['N°', 'Nom'], rows: [['1', 'Écrire <la> note'], ['2', '']] }, { columns: ['Vide'], rows: [] }], footer: 'Produit par Project OS le 19 novembre 2026 à 10:00', orientation: 'portrait' };
+const VIEW = viewPrintDocument('Projet', 'Vue liste', ['Réf.', 'Titre'], [['A-1', 'Un'], ['A-2', 'Deux']], 'Pied');
+const board = () => checkWhiteboard({ ...sampleWhiteboard(), schemaVersion: 3, images: [pngImage('i1', 40, 30, { label: 'Capture' }), jpegImage('i2')] });
+const cspOf = (html: string) => /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)![1]!;
+
+describe('TB-7 — document sans image : à l’octet près comme avant', () => {
+  // Empreintes de `schemas-t0-print-figures` (relevées avant tout ajout à `print-html.ts`) et de la tête `49b297d88`.
+  it.each([
+    ['document à deux tables', PLAIN, 'ab68f547e267391714d93863e0d4f144c7b80db4d3566c3eedec0b24cb3a97b1'],
+    ['vue de la méthode', VIEW, 'ec426b4a03e16f179aa20bb324d82cda07a26bf9fd43052e6069265fd5d82aa0'],
+    ['tableau blanc sans image en figure', { title: 'T', tables: [], footer: 'F', figures: [{ model: sampleWhiteboard(), heading: 'Atelier' }] } satisfies PrintDocument, 'ecec320e4f29d14300da2cd3ede1545f4eec260f0716326f7a0613266e222c5e'],
+  ])('%s', (_name, doc, expected) => {
+    const html = printHtml(doc);
+    expect(sha(html)).toBe(expected);
+    expect(cspOf(html)).toBe(PRINT_CSP);
+    expect(html).not.toMatch(/img-src data:/);
+  });
+
+  it('carte d’idées et procédure en figure : politique d’avant', () => {
+    for (const model of [sampleMindmap(), sampleProcedure()]) expect(printHtml({ ...PLAIN, figures: [{ model }] })).toContain(`content="${PRINT_CSP}"`);
+  });
+});
+
+describe('TB-7 — document dont une figure porte une image', () => {
+  it('`PRINT_CSP` ne change pas ; `PRINT_CSP_IMAGES` : égalité exacte, seul `img-src` diffère', () => {
+    expect(PRINT_CSP).toBe("default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'");
+    expect(PRINT_CSP_IMAGES).toBe("default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; img-src data:; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'");
+    expect(PRINT_CSP_IMAGES).toBe(PRINT_CSP.replace("img-src 'none'", 'img-src data:'));
+  });
+
+  it('la politique `img-src data:` seule change ; le reste du document est celui du même tableau blanc sans la politique', () => {
+    const doc: PrintDocument = { ...PLAIN, figures: [{ model: sampleMindmap() }, { model: board(), heading: 'Atelier' }] };
+    const html = printHtml(doc);
+    expect(cspOf(html)).toBe(PRINT_CSP_IMAGES);
+    expect((html.match(/Content-Security-Policy/g) ?? []).length).toBe(1);
+    // Remettre l'ancienne politique redonne, à l'octet, le document qu'aurait écrit `PRINT_CSP` : rien d'autre n'a changé.
+    const before = html.replace(`content="${PRINT_CSP_IMAGES}"`, `content="${PRINT_CSP}"`);
+    expect(before.startsWith(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PRINT_CSP}"><title>`)).toBe(true);
+    expect(html.endsWith('</footer></body></html>')).toBe(true);
+  });
+
+  it('les seules images sont les `<image>` de la figure, en `data:` ; aucune `<img>`, aucune adresse', () => {
+    const model = board();
+    const html = printHtml({ ...PLAIN, figures: [{ model, heading: 'Atelier' }] });
+    expect(html).not.toMatch(/<img[\s>]|<link|<iframe|<object|<embed|<script|url\(/i);
+    const images = html.match(/<image [^>]*>/g) ?? [];
+    expect(images).toHaveLength(2);
+    for (const tag of images) expect(tag).toMatch(/^<image x="[\d.-]+" y="[\d.-]+" width="[\d.]+" height="[\d.]+" preserveAspectRatio="none" href="data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}"\/>$/);
+    // Chaque `<image>` est dans le SVG de la figure.
+    const svgStart = html.indexOf('<svg ');
+    const svgEnd = html.indexOf('</svg>');
+    for (const tag of images) {
+      expect(html.indexOf(tag)).toBeGreaterThan(svgStart);
+      expect(html.indexOf(tag)).toBeLessThan(svgEnd);
+    }
+    expect((html.match(/href=/g) ?? []).length).toBe(2);
+    expect(html).not.toMatch(/https?:\/\/(?!www\.w3\.org\/2000\/svg")/);
+    // Le plan suit la figure et dit les images, sans leurs octets.
+    const plan = html.slice(svgEnd);
+    expect(plan).toContain('Image : Capture');
+    expect(plan).toContain('Image sans description');
+    expect(plan).not.toContain(model.images![0]!.data.slice(0, 24));
+  });
+
+  it('un modèle à image non valide est refusé : rien n’est imprimé', () => {
+    const bad = { ...sampleWhiteboard(), schemaVersion: 3, images: [{ ...pngImage('i1'), src: 'https://exemple.invalid/x.png' }] };
+    expect(() => printHtml({ ...PLAIN, figures: [{ model: bad as never }] })).toThrowError(/Image : champ inconnu « src »/);
+    expect(() => printHtml({ ...PLAIN, figures: [{ model: { ...sampleWhiteboard(), images: [pngImage('i1')] } as never }] })).toThrowError(/s’écrit en version 3/);
+  });
+});

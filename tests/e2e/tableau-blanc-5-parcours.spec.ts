@@ -132,7 +132,9 @@ test('tableau blanc : créer, poser une note au clavier, dessiner à la souris, 
   await expect(canvas.locator('[data-whiteboard-stroke]')).toHaveCount(1);
   await expect(page.getByTestId('diagram-plan-links')).toContainText('1 tracé à main levée, sans équivalent textuel');
 
-  // --- Collage d'une image et dépôt d'un fichier : refusés, rien ne change.
+  // --- Collage et dépôt d'un fichier qui n'est pas une image entière (octets PNG tronqués) : refusés, rien ne change.
+  // TB-7 : un seul fichier passe maintenant à l'éditeur du tableau blanc, qui juge ses octets. Attente ancienne du dépôt :
+  // « Dépôt refusé : un schéma ne reçoit ni image, ni fichier, ni contenu mis en forme. » (refus de l'éditeur des schémas).
   await page.getByTestId('whiteboard-tool-select').click();
   await plan.locator('[data-plan-node="n1"]').click();
   await text.focus();
@@ -144,7 +146,7 @@ test('tableau blanc : créer, poser une note au clavier, dessiner à la souris, 
     return event.defaultPrevented;
   })()`);
   expect(pasted).toBe(true);
-  await expect(announce).toContainText('Collage refusé');
+  await expect(announce).toHaveText('Collage refusé : seules les images PNG et JPEG sont reçues (type jugé par les octets du fichier).');
   await expect(text).toHaveValue('Appeler la mairie\navant jeudi');
   const dropped = await page.evaluate(`(() => {
     const dt = new DataTransfer();
@@ -155,8 +157,9 @@ test('tableau blanc : créer, poser une note au clavier, dessiner à la souris, 
     return drop.defaultPrevented;
   })()`);
   expect(dropped).toBe(true);
-  await expect(announce).toHaveText('Dépôt refusé : un schéma ne reçoit ni image, ni fichier, ni contenu mis en forme.');
+  await expect(announce).toHaveText('Dépôt refusé : seules les images PNG et JPEG sont reçues (type jugé par les octets du fichier).');
   await expect(canvas.locator('[data-whiteboard-node]')).toHaveCount(1);
+  await expect(canvas.locator('[data-whiteboard-image]')).toHaveCount(0);
 
   // --- Enregistrer (Ctrl + S) : version 2, rangée par le service avec la note et le tracé.
   await plan.focus();

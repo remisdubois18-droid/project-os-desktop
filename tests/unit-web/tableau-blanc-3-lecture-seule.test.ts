@@ -167,16 +167,26 @@ describe('TB-3, puis TB-5 — un tableau blanc est renvoyé à son propre édite
   // TB-5 (passage CH-276) : remplace l'essai « un plan hostile reste du texte » de la garde (le plan est maintenant écrit par
   // l'éditeur du tableau blanc depuis le modèle ; essai `tableau-blanc-5-editeur`). Le refus du collage et du dépôt est
   // celui de l'éditeur des schémas, réemployé (CH-12) : la phrase est passée à l'éditeur du tableau blanc.
-  it('collage d’une image et dépôt d’un fichier refusés par le refus de l’éditeur des schémas, phrase passée au tableau blanc', async () => {
+  // TB-7 (passage CH-287) : attente changée. Avant : « collage d'une image et dépôt d'un fichier refusés » (un seul fichier
+  // collé ou déposé était refusé ici). Maintenant : **un seul fichier** passe à l'éditeur du tableau blanc, qui juge ses
+  // octets ; plusieurs fichiers, un contenu mis en forme ou une adresse restent refusés ici, avec les mêmes phrases.
+  it('collage et dépôt : plusieurs fichiers ou un contenu mis en forme refusés par l’éditeur des schémas, phrase passée au tableau blanc ; un seul fichier passe', async () => {
     const element = await open((method) => (method === 'documents.readDiagram' ? reading(sampleWhiteboard(), outline) : undefined));
     const props = element.props as Record<string, (e: unknown) => void>;
     let prevented = 0;
-    const paste = { clipboardData: { types: ['Files'], files: { length: 1 }, getData: () => '' }, target: { tagName: 'DIV' }, preventDefault: () => void (prevented += 1) };
-    props['onPasteCapture']!(paste);
+    const paste = (clipboardData: unknown) => ({ clipboardData, target: { tagName: 'DIV' }, preventDefault: () => void (prevented += 1) });
+    // Un seul fichier : laissé à l'éditeur du tableau blanc (TB-7).
+    props['onPasteCapture']!(paste({ types: ['Files'], files: { length: 1 }, getData: () => '' }));
+    expect(prevented).toBe(0);
+    props['onPasteCapture']!(paste({ types: ['Files'], files: { length: 2 }, getData: () => '' }));
     expect(prevented).toBe(1);
-    const drop = { type: 'drop', dataTransfer: { types: ['Files'], dropEffect: '' }, preventDefault: () => void (prevented += 1), stopPropagation: () => undefined };
-    props['onDropCapture']!(drop);
+    props['onPasteCapture']!(paste({ types: ['text/html', 'Files'], files: { length: 1 }, getData: () => '' }));
     expect(prevented).toBe(2);
+    const drop = (dataTransfer: unknown) => ({ type: 'drop', dataTransfer, preventDefault: () => void (prevented += 1), stopPropagation: () => undefined });
+    props['onDropCapture']!(drop({ types: ['Files'], files: { length: 1 }, dropEffect: '' }));
+    expect(prevented).toBe(2);
+    props['onDropCapture']!(drop({ types: ['Files'], files: { length: 2 }, dropEffect: '' }));
+    expect(prevented).toBe(3);
     expect(typeof props['onDragOverCapture']).toBe('function');
     fake.i = 0;
     fake.on = true;
@@ -186,7 +196,9 @@ describe('TB-3, puis TB-5 — un tableau blanc est renvoyé à son propre édite
     } finally {
       fake.on = false;
     }
-    expect(whiteboardOf(again)!.props.message).toBe('Dépôt refusé : un schéma ne reçoit ni image, ni fichier, ni contenu mis en forme.');
+    // TB-7, relance 1 (m6) : attente changée. Avant : « Dépôt refusé : un schéma ne reçoit ni image, ni fichier, ni contenu
+    // mis en forme. » ; plusieurs fichiers déposés sur un tableau blanc disent maintenant la phrase propre au tableau blanc.
+    expect(whiteboardOf(again)!.props.message).toBe('Dépôt refusé : un seul fichier à la fois.');
   });
 
   it('une carte d’idées garde son éditeur : la garde ne tient qu’à la sorte « tableau blanc »', async () => {

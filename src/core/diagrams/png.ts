@@ -11,59 +11,21 @@
  */
 import { PosError } from '../contracts/errors';
 import { DIAGRAM_PNG_LIMITS } from './model';
+// Passage TABLEAU-BLANC TB-7 (CH-287) : la lecture des morceaux (signature, boucle, somme de contrôle, contrôle de fin) est
+// l'aide `readPngChunks`, sans recopie. Elle vit dans `whiteboard-image.ts`, qui n'importe rien de ce dossier : le modèle du
+// tableau blanc l'emploie aussi, et il ne peut pas charger ce fichier-ci (qui charge `model.ts`) sans cycle de chargement.
+import { readPngChunks } from './whiteboard-image';
 
-const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 /** Facteurs d'agrandissement admis entre le dessin du noyau et l'image. */
 export const PNG_SCALES = [1, 2, 3, 4] as const;
 
-const CRC_TABLE = (() => {
-  const table = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    table[n] = c >>> 0;
-  }
-  return table;
-})();
-
-function crc32(bytes: Uint8Array, from: number, to: number): number {
-  let c = 0xffffffff;
-  for (let k = from; k < to; k++) c = CRC_TABLE[(c ^ bytes[k]!) & 0xff]! ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-const refuse = (detail: string) => new PosError('VALIDATION', `Image refusée : ${detail} Rien n’a été écrit.`);
 /** Refus de taille ou de dimensions : marqué, pour que l'écran renvoie au SVG ou au PDF (et seulement dans ce cas). */
 const tooLarge = (detail: string) => new PosError('VALIDATION', `Image refusée : ${detail} Rien n’a été écrit.`, { reason: 'png_too_large' });
 
 /** Vérifie les octets d'un PNG et rend ses dimensions ; lève un refus en français sinon. */
 export function checkPngBytes(bytes: Uint8Array): { width: number; height: number } {
   if (bytes.byteLength > DIAGRAM_PNG_LIMITS.maxBytes) throw tooLarge(`l’image dépasse ${DIAGRAM_PNG_LIMITS.maxBytes / 1024 / 1024} Mio.`);
-  if (bytes.byteLength < SIGNATURE.length || SIGNATURE.some((b, k) => bytes[k] !== b)) throw refuse('ce n’est pas un PNG.');
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let at = SIGNATURE.length;
-  let width = 0;
-  let height = 0;
-  let first = true;
-  for (let guard = 0; ; guard++) {
-    if (guard > 100_000) throw refuse('PNG mal formé (trop de morceaux).');
-    // Longueur (4), type (4), données, somme de contrôle (4).
-    if (at + 12 > bytes.byteLength) throw refuse('PNG incomplet.');
-    const length = view.getUint32(at);
-    const end = at + 12 + length;
-    if (length > bytes.byteLength || end > bytes.byteLength) throw refuse('PNG incomplet.');
-    const type = String.fromCharCode(bytes[at + 4]!, bytes[at + 5]!, bytes[at + 6]!, bytes[at + 7]!);
-    if (crc32(bytes, at + 4, at + 8 + length) !== view.getUint32(at + 8 + length)) throw refuse('PNG altéré (somme de contrôle fausse).');
-    if (first) {
-      if (type !== 'IHDR' || length !== 13) throw refuse('ce n’est pas un PNG.');
-      width = view.getUint32(at + 8);
-      height = view.getUint32(at + 12);
-      first = false;
-    }
-    at = end;
-    if (type === 'IEND') break;
-  }
-  if (at !== bytes.byteLength) throw refuse('des octets suivent la fin de l’image (octets après la fin du PNG).');
+  const { width, height } = readPngChunks(bytes);
   if (width < 1 || height < 1 || width > DIAGRAM_PNG_LIMITS.maxSide || height > DIAGRAM_PNG_LIMITS.maxSide) {
     throw tooLarge(`dimensions hors des bornes (${DIAGRAM_PNG_LIMITS.maxSide} points de côté au plus).`);
   }

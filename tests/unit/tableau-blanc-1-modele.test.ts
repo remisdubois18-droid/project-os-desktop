@@ -146,7 +146,7 @@ describe('TB-1 — refus de forme', () => {
     ['liste de tracés absente', { schemaVersion: 2, kind: 'whiteboard', nodes: [], edges: [] }, /liste de tracés attendue/],
     ['clé inconnue à la racine', board([], [], [], { elements: [] }), /Tableau blanc : champ inconnu « elements »/],
     ['couloirs (réservés à la procédure)', board([], [], [], { lanes: [] }), /Tableau blanc : champ inconnu « lanes »/],
-    ['image (étape TB-7, pas encore admise)', board([], [], [], { images: [] }), /Tableau blanc : champ inconnu « images »/],
+    ['liste d’images vide (TB-7 : un tableau blanc sans image ne porte pas le champ)', board([], [], [], { images: [] }), /Tableau blanc : liste d’images vide/],
     ['clé `__proto__` dans un élément', JSON.parse('{"schemaVersion":2,"kind":"whiteboard","edges":[],"strokes":[],"nodes":[{"id":"e1","label":"A","shape":"rect","x":0,"y":0,"__proto__":{"itemId":"x"}}]}'), /champ inconnu/],
     ['clé `__proto__` dans un tracé', JSON.parse('{"schemaVersion":2,"kind":"whiteboard","edges":[],"nodes":[],"strokes":[{"id":"t1","color":"red","width":"thin","points":[0,0,1,1],"__proto__":{"arrow":true}}]}'), /champ inconnu/],
     ['clé `__proto__` à la racine', JSON.parse('{"schemaVersion":2,"kind":"whiteboard","edges":[],"nodes":[],"strokes":[],"__proto__":{"nodes":[]}}'), /champ inconnu/],
@@ -229,16 +229,16 @@ describe('TB-1 — refus de structure', () => {
 });
 
 describe('TB-1 — format plus récent', () => {
-  it('version 3 : refus qui le dit et le marque (`newerFormat`), avant la forme stricte', () => {
+  it('version 4 (TB-7 : la version 3 est celle d’un tableau blanc à image) : refus qui le dit et le marque (`newerFormat`), avant la forme stricte', () => {
     try {
-      checkWhiteboard({ schemaVersion: 3, kind: 'whiteboard', champFutur: true });
+      checkWhiteboard({ schemaVersion: 4, kind: 'whiteboard', champFutur: true });
       expect.unreachable();
     } catch (error) {
       expect(error).toBeInstanceOf(PosError);
       expect((error as PosError).code).toBe('VALIDATION');
-      expect((error as PosError).message).toMatch(/écrit par une version plus récente de l’application \(format 3 ; ce poste lit le format 2\)/);
-      expect((error as PosError).details).toEqual({ newerFormat: 3 });
-      expect(newerDiagramFormat((error as PosError).details)).toBe(3);
+      expect((error as PosError).message).toMatch(/écrit par une version plus récente de l’application \(format 4 ; ce poste lit le format 3\)/);
+      expect((error as PosError).details).toEqual({ newerFormat: 4 });
+      expect(newerDiagramFormat((error as PosError).details)).toBe(4);
     }
   });
 

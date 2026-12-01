@@ -12,7 +12,6 @@
  */
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, newerDiagramFormat, outlineEntries, type DiagramColor, type DiagramModel } from '../../../core/diagrams';
-import { portableFileName } from '../../../core/domain/archive-paths';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useDirtyGuard } from '../../components/leave-guard';
@@ -20,10 +19,11 @@ import { permissionFor } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { DIAGRAM_KIND_LABELS } from './kinds';
+import { DIAGRAM_COLOR_LABELS, DIAGRAM_KIND_LABELS } from './kinds';
 import { addBranch, addFree, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setLinkLabel, setNodeColor, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
 import { olderOpenSentence, openLatestValid, RESTART_LABEL, type OpenCall } from './open-latest-valid';
 import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
+import { isWhiteboardImageTransfer } from './whiteboard-image-input';
 import type { WhiteboardOpened } from './WhiteboardEditor';
 import './diagrams.css';
 
@@ -31,7 +31,6 @@ const DiagramCanvas = lazy(() => import('../../components/diagram/DiagramCanvas'
 // TABLEAU-BLANC (TB-5) : un tableau blanc a son propre éditeur, chargé à la demande (aucun import statique en retour).
 const WhiteboardEditor = lazy(() => import('./WhiteboardEditor'));
 
-const COLOR_LABELS: Readonly<Record<DiagramColor, string>> = { neutral: 'Neutre', blue: 'Bleu', green: 'Vert', yellow: 'Jaune', orange: 'Orange', red: 'Rouge', purple: 'Violet' };
 const UNDO_MAX = 50;
 const PASTE_REFUSED = 'Collage refusé : une image ou un fichier ne se colle pas dans un schéma. Saisissez du texte.';
 const PASTE_PLAIN = 'Mise en forme retirée : seul le texte a été collé.';
@@ -327,6 +326,8 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
 
   // Aucune image, aucun fichier, aucun HTML n'entre dans un schéma. D'un contenu mis en forme, seul le texte simple est gardé.
   const onPaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    // TABLEAU-BLANC (TB-7) : un seul fichier, dans un tableau blanc, passe à son éditeur, qui juge les octets (et la lecture seule).
+    if (whiteboard && isWhiteboardImageTransfer(e.clipboardData)) return;
     const data = e.clipboardData;
     const types = Array.from(data.types);
     const files = data.files.length > 0 || types.includes('Files');
@@ -340,11 +341,15 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     } else setMessage(PASTE_REFUSED);
   };
   const refuseDrop = (e: DragEvent<HTMLDivElement>) => {
+    // TABLEAU-BLANC (TB-7) : même passage pour un seul fichier déposé (au survol, `items` et `types` seuls sont lisibles).
+    if (whiteboard && isWhiteboardImageTransfer(e.dataTransfer)) return;
     const types = Array.from(e.dataTransfer.types);
     if (!types.includes('Files') && !types.includes('text/html') && !types.includes('text/uri-list')) return;
     e.preventDefault();
     e.stopPropagation();
-    if (e.type === 'drop') setMessage(DROP_REFUSED);
+    // TABLEAU-BLANC (TB-7, relance 1) : plusieurs fichiers, et rien d'autre, déposés sur un tableau blanc — il reçoit une image, une seule à la fois.
+    const several = whiteboard && e.dataTransfer.files.length > 1 && !types.includes('text/html') && !types.includes('text/uri-list');
+    if (e.type === 'drop') setMessage(several ? 'Dépôt refusé : un seul fichier à la fois.' : DROP_REFUSED);
     else e.dataTransfer.dropEffect = 'none';
   };
 
@@ -366,10 +371,11 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   }
   if (whiteboard) {
     // Le refus du collage et du dépôt de cet éditeur vaut aussi pour le tableau blanc (réemploi) ; sa phrase lui est passée.
+    // Seule exception (TB-7) : un seul fichier, que l'éditeur du tableau blanc juge lui-même (image PNG ou JPEG bornée).
     return (
       <div data-testid="diagram-whiteboard" onPasteCapture={onPaste} onDropCapture={refuseDrop} onDragOverCapture={refuseDrop}>
         <Suspense fallback={<Spinner label="Ouverture du tableau blanc…" />}>
-          <WhiteboardEditor ctx={ctx} documentId={documentId} opened={whiteboard} onClose={onClose} message={message} announce={setMessage} colorLabels={COLOR_LABELS} />
+          <WhiteboardEditor ctx={ctx} documentId={documentId} opened={whiteboard} onClose={onClose} message={message} announce={setMessage} />
         </Suspense>
       </div>
     );
@@ -529,7 +535,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                 <select id="diagrams-node-color" value={selected.color ?? 'neutral'} disabled={readOnly} onChange={(e) => apply(setNodeColor(model, selected.id, e.target.value === 'neutral' ? null : (e.target.value as DiagramColor)))}>
                   {DIAGRAM_COLORS.map((c) => (
                     <option key={c} value={c}>
-                      {COLOR_LABELS[c]}
+                      {DIAGRAM_COLOR_LABELS[c]}
                     </option>
                   ))}
                 </select>
@@ -652,9 +658,4 @@ function LayoutButton({ disabled, onLayout }: { disabled: boolean; onLayout: (la
       Disposer automatiquement
     </Button>
   );
-}
-
-/** Nom de fichier proposé pour un export. */
-export function exportFileName(title: string, version: number, extension: string): string {
-  return `${portableFileName(title, 'Schéma', 120)} v${version}.${extension}`;
 }
