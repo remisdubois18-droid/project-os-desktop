@@ -1620,6 +1620,7 @@ Au plus prudent, réversibles, signalées au propriétaire. *(Orchestrateur, mom
 | G1a → G4b | la grille construite, tranche par tranche | G0 au contrat ; réponses du propriétaire |
 | 3c | `ACCESS_NOTICES` (aperçu des droits) en mots, après G1b | G1b intégrée |
 | cibles de module | les 19 capacités de module jamais accordées par une grille (ordre du jour, participants, pièces jointes, visa d'un document) : places au catalogue | avant G2 |
+| 1b-suite | fichier propre de l'aide « lit chaque élément » (1b-R1-D2), bouton de colonne grisé (D3), « N éléments » de la vue liste et total du résumé d'un projet (D5), source de lien non lue : réponse « introuvable » (m1) | 1b intégrée (fait) |
 | 9 | ensemble sur le produit assemblé ; recette sur deux vrais PC par le propriétaire | étapes livrées |
 
 ## Demandes au coordinateur
@@ -2797,3 +2798,5 @@ gardée). *(Orchestrateur, moment A, D-274.)*
   - **Point 8, guide 13** (`docs/guide/13-comptes-equipe.md`, rubrique « Limites ») : une phrase pour (d) (« Poser un lien »), une
     pour (f) (« Lecture partielle d'un projet »), en plus de celle de (g) écrite au point 6. Essais qui lisent le guide (aide,
     `guide-*`, `cal-*`, `bao27-ecran`) : verts.
+
+- 2026-12-01 — **Étape 1b et sa relance 1, moment C et intégration** : relecture indépendante de la relance 1 (niveau 3, Fable 5.2) « conforme avec réserves », aucun bloquant ; B1, B2, B3 de la relecture de 1b fermés (sondes Eve, Pia, Wil, `baselines.*` rejouées ; mutations d1, d2, d5, e1, g1, h1, h2, w1, f1 tuées). Intégrées dans `integ-d274c` (fusion de `1c0d3a4c8`, sans conflit). À l'intégration : 1b-R1-D1 et 1b-R1-D4 appliquées par la coordination (`bao24-contrat` l. 16 : aperçu avec `items.get` ; `bao-16-tableau-de-bord` l. 194 : `access.myPermissions` dans les lectures ; `bao22-pareto-ecran` l. 151 : `items.get` accordé ; 3 fichiers, 57 essais verts) ; guide 13, phrase de (g) : « un nom ou un montant » (m3). Demandes gardées pour une suite courte « 1b-suite » (inscrite aux étapes suivantes) : 1b-R1-D2 (fichier propre de l'aide « lit chaque élément »), 1b-R1-D3 (bouton de colonne grisé), 1b-R1-D5 (« N éléments » de la vue liste, total du résumé d'un projet), m1 (une source de lien non lue : même réponse « introuvable »). Limites écrites : m2 (envoi à un assistant refusé si une ligne d'élément est illisible, côté prudent), m5 (tri et boutons de colonne encore permis par l'API à un lecteur partiel : aucune donnée n'en sort), m6 (pas de mention sur le tableau de bord d'une copie à l'écran). Vérification complète à venir (g83). *(Orchestrateur, intégration, D-274.)*
