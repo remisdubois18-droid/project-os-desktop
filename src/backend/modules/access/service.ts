@@ -174,7 +174,7 @@ export const ACCESS_NOTICES: string[] = [
   'Pas d’élévation de privilèges : un compte n’accorde, ne modifie ou ne retire (rôles, attributions, activation d’un compte) que des permissions qu’il détient lui-même, sur la même portée ou une portée plus étroite ; « toutes les capacités », donc un rôle administrateur, ne s’accorde que par un compte qui les détient sur tout l’espace ; le retour au mode individuel aussi, ainsi que le renommage d’un compte qui détient une règle « @moi » ou vers un nom déjà utilisé comme valeur d’un objet. Au moins un compte actif garde toujours « toutes les capacités » sur tout l’espace.',
   'Limites de la délégation : une règle « @moi » accordée à un autre compte s’applique aux objets de ce compte ; un groupe ou une nature est contrôlé sur le catalogue du jour (une méthode précisée plus tard dans ce groupe sera accordée par le rôle).',
   'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale est exigée, puis chaque objet écrit par le noyau est contrôlé pour le compte qui a configuré ou lancé l’opération (écart EC-44, mission 3). Limite : un module qui écrit sans passer par ce contrôle y échappe (mécanisme coopératif) ; les définitions de l’espace (méthodes) n’y passent pas. Reporter un écart d’un document dans la fiche du projet ou dans un objet exige de pouvoir les lire et les modifier ; reprendre un objet dans l’ordre du jour d’une réunion exige de pouvoir le lire.',
-  'Listes filtrées : projets (lisibles ; ou, avec une lecture limitée à un type ou à un objet, s’ils contiennent au moins un élément lisible — le compte n’en reçoit alors qu’un résumé réduit : nom, méthode, statut et nombre des seuls éléments qu’il lit, sans description, fiche, code, auteurs ni dates), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles), préparation, détail et alertes de doublons d’une réunion (objets lus seulement ; comptes rendus, notes et ordre du jour restent le contenu de la réunion), écarts d’un document (un emplacement de la fiche ou d’un objet non lu n’est ni comparé ni présenté, ce que le rapport dit), données des événements de l’historique, registre des risques, contrôles des étapes (objets cités, nombres des contrôles d’éléments recomptés sur les seuls éléments lus, avec la phrase « Vérification incomplète : votre compte ne lit pas tous les éléments concernés. » quand des éléments couverts ne le sont pas ; « Utilisée par » d’une méthode compté sur les seuls projets lus), charge et capacités, colonnes de modules des vues et des exports, aperçus d’import, cibles du portefeuille, traces des assistants et enregistrements (objets lus seulement ; un objet non lu n’est ni nommé ni compté), éléments d’un projet et export d’une vue (éléments lus seulement, corbeille comprise), liens d’un projet (un lien n’est rendu que si ses extrémités dans ce projet sont lues ; une dépendance vers ou depuis un autre projet est gardée, par ses identifiants), références (la demande de changement d’origine n’est nommée que si elle est lue). Limites écrites : fichiers écrits par un module (rapport d’import, document généré), totaux d’un module calculés sur tout le projet. Dépendances (onglet et graphe exporté) : un objet n’y est montré en entier que si le compte peut lire cet objet, ou a « Lire les dépendances » attribué sans condition sur ce projet précisément (lire le projet ne suffit pas : un élément supprimé non lu reste réduit ou masqué) ; sinon, relié à un objet ainsi montré d’un autre projet, il est montré par sa référence, son titre et son état seulement, avec la mention « non consultable ici », sans type, dates ni projet ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
+  'Listes filtrées : projets (lisibles : nombres des seuls éléments lus ; ou, avec une lecture limitée à un type ou à un objet, s’ils contiennent au moins un élément lisible — le compte n’en reçoit alors qu’un résumé réduit : nom, méthode, statut et nombre des seuls éléments qu’il lit, sans description, fiche, code, auteurs ni dates), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles), préparation, détail et alertes de doublons d’une réunion (objets lus seulement ; comptes rendus, notes et ordre du jour restent le contenu de la réunion), écarts d’un document (un emplacement de la fiche ou d’un objet non lu n’est ni comparé ni présenté, ce que le rapport dit), données des événements de l’historique, registre des risques, contrôles des étapes (objets cités, nombres des contrôles d’éléments recomptés sur les seuls éléments lus, avec la phrase « Vérification incomplète : votre compte ne lit pas tous les éléments concernés. » quand des éléments couverts ne le sont pas ; « Utilisée par » d’une méthode compté sur les seuls projets lus), charge et capacités, colonnes de modules des vues et des exports, aperçus d’import, cibles du portefeuille, traces des assistants et enregistrements (objets lus seulement ; un objet non lu n’est ni nommé ni compté), éléments d’un projet et export d’une vue (éléments lus seulement, corbeille comprise), liens d’un projet (un lien n’est rendu que si ses extrémités dans ce projet sont lues ; une dépendance vers ou depuis un autre projet est gardée, par ses identifiants), références (la demande de changement d’origine n’est nommée que si elle est lue). Limites écrites : fichiers écrits par un module (rapport d’import, document généré), totaux d’un module calculés sur tout le projet. Dépendances (onglet et graphe exporté) : un objet n’y est montré en entier que si le compte peut lire cet objet, ou a « Lire les dépendances » attribué sans condition sur ce projet précisément (lire le projet ne suffit pas : un élément supprimé non lu reste réduit ou masqué) ; sinon, relié à un objet ainsi montré d’un autre projet, il est montré par sa référence, son titre et son état seulement, avec la mention « non consultable ici », sans type, dates ni projet ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
   'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier source copié doit être couvert par une lecture de l’élément dont il dépend ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Un refus ne nomme pas un projet absent de la liste des projets du compte. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
   'Liste des projets et refus : un compte voit un projet dans sa liste s’il peut « Lire un projet », ou lire au moins un élément de ce projet par une lecture limitée à un type ou à un objet (résumé réduit) ; un refus ne nomme que les projets de cette liste. Un compte en écriture seule, ou qui lit un projet sous une règle « @moi », peut donc lire ou écrire dans un projet absent de sa liste : ses refus y disent « (projet non visible) » (ou, pour une cible qu’il ne lit pas, un message neutre). Les conséquences pour le compte affiché sont indiquées au-dessus de l’aperçu.',
   'Enregistrements et extraction des actions : une permission limitée à une réunion (objet) ou au type « réunion » couvre ses enregistrements et transcriptions, et donc leur transcription ; préparer ou lancer l’extraction des actions par un assistant demande « Préparer » ou « Envoyer une demande à un assistant » sur le projet, parce qu’elle crée des propositions dans le projet.',
@@ -1555,7 +1555,9 @@ export class AccessService {
     };
     switch (method) {
       case 'projects.list': {
-        // Projet lisible en entier (« Lire un projet ») : résumé entier, inchangé. Détenu en copie partielle par ce
+        // Projet lisible en entier (« Lire un projet ») : résumé entier ; ses nombres sont ceux des seuls éléments que le
+        // compte lit (`ownCounts`, EQUIPE-DROITS 1b-suite, décision (j)) — inchangés pour qui lit tout sans condition.
+        // Détenu en copie partielle par ce
         // poste (lot L5-3b — la copie reçue est l'autorisation) : résumé de la copie, déjà réduit à ce qu'elle porte.
         // Sinon, lecture de portée plus étroite (type, objet) (R1-K-8) : résumé projeté, et seulement si le projet
         // contient au moins un élément que le compte lit (chantier `acces-resume-projet`, R-21, R-48 Q-10, Q-11) ;
@@ -1566,14 +1568,17 @@ export class AccessService {
         const entire: unknown[] = [];
         const projected: ProjectSummary[] = [];
         const copies: unknown[] = [];
+        // Décision (j) : lecteur sans condition (`readsEveryItem`) — résumé rendu tel quel, sans décision ni lecture ; sinon nombres recomptés
+        // sur ses éléments lus (aucun : zéro, le projet reste listé), le reste du résumé inchangé.
+        const ownCounts = (p: ProjectSummary): ProjectSummary => (this.readsEveryItem(account, p.id) ? p : { ...p, counts: this.readCounts(p, this.readableItemsOf(account, p.id)) });
         for (const p of result as ProjectSummary[]) {
           // Projet supprimé (A5) : rendu seulement à qui lit le projet en entier et peut le restaurer ; sinon écarté
           // (ni nom, ni résumé projeté, ni copie).
           if (p.deletedAt) {
-            if (canRead('projects.get', p.id) && canRead('projects.restore', p.id)) entire.push(p);
+            if (canRead('projects.get', p.id) && canRead('projects.restore', p.id)) entire.push(ownCounts(p));
             continue;
           }
-          if (canRead('projects.get', p.id)) entire.push(p);
+          if (canRead('projects.get', p.id)) entire.push(ownCounts(p));
           else if (this.copyProjectHeld(p.id)) copies.push(p);
           else {
             const summary = this.partialSummary(account, p);
@@ -3679,12 +3684,7 @@ export class AccessService {
     if (!this.readsWithin(account, full.id)) return null;
     const readable = this.readableItemsOf(account, full.id);
     if (readable.length === 0) return null;
-    const def = this.s.projects.methodOf(full);
-    const counts = { total: 0, todo: 0, active: 0, done: 0, cancelled: 0, none: 0 };
-    for (const i of readable) {
-      counts.total += 1;
-      counts[stateCategory(def, i.typeKey, i.state) ?? 'none'] += 1;
-    }
+    const counts = this.readCounts(full, readable);
     return {
       id: full.id,
       code: null,
@@ -3703,6 +3703,21 @@ export class AccessService {
       methodName: full.methodName,
       counts,
     };
+  }
+
+  /**
+   * Nombres des éléments lus d'un projet (EQUIPE-DROITS 1b-suite, décision (j) ; aide unique, CH-12) : comptés par catégorie d'état de la
+   * méthode du projet, comme le noyau (`projects.list`), sur les seuls éléments de `readable` (`readableItemsOf`). Employée par le résumé
+   * réduit (`partialSummary`) et par le résumé entier d'un compte qui lit la fiche sans lire chaque élément (cas `projects.list`).
+   */
+  private readCounts(project: ProjectSummary, readable: readonly { typeKey: string; state: string | null }[]): ProjectSummary['counts'] {
+    const def = this.s.projects.methodOf(project);
+    const counts = { total: 0, todo: 0, active: 0, done: 0, cancelled: 0, none: 0 };
+    for (const i of readable) {
+      counts.total += 1;
+      counts[stateCategory(def, i.typeKey, i.state) ?? 'none'] += 1;
+    }
+    return counts;
   }
 
   /* ------------------------------------------------------------ Réception par le poste (R-48, lot L3) */
