@@ -4944,6 +4944,56 @@ par cas, propositions et coût, commandes et sorties réelles, limites, demandes
   identifiant fixe et de la ligne servie (elle est rejouée sur les lignes d'un point d'avant à chaque réalignement) ; elle ne
   doit **rien** écrire qui dépende d'un choix de l'administrateur (ce choix serait refait à l'identique ou perdu) ; les exemples
   livrés n'y ont pas leur place (point 3). *(S0-D6, D-276.)*
+- **Point 3, exemple de profil supprimé ailleurs : code lu [V, lu]**. Les rôles système sont créés par `INSERT OR IGNORE` dans
+  `access.0003` (`access/migrations.ts` l. 98-107) : une migration passe **une fois par base**, à l'ouverture
+  (`workspace/manager.ts` l. 325), et une fois de plus sur chaque **copie servie par un point d'avant** (`alignPreparedSchema`).
+  Une suppression est une écriture répliquée : `access.deleteRole` (`access/service.ts` l. 5259-5281) rend `NOT_FOUND` si la ligne
+  n'est pas là, refuse un rôle système (`isSharingRole`) et un rôle encore attribué, puis fait `DELETE FROM access_roles` ;
+  l'écriture est captée et rejouée au point et au tirage. Rien, nulle part, ne retient qu'un identifiant fixe a été supprimé.
+  *(S0-D6, D-276.)*
+- **Point 3, ce qui se passerait si les exemples étaient créés par la migration** (mesuré sur le témoin,
+  `tests/integration/equipe-droits-s0d6-exemple.test.ts`, 2 essais, et mesure (ii) 5 ; la suppression « répliquée » y est posée
+  dans la base, le témoin n'ayant pas de méthode) : **(A)** poste d'avant au moment de la suppression, mis à jour après : sa
+  migration **recrée** l'exemple, que le point n'a plus **[V]** ; **[H, lu]** la suppression qu'il avait tirée avait échoué
+  `NOT_FOUND` (ligne absente) et n'est pas rejouée ; **(B)** point d'avant au moment de la suppression (faite sur un poste à
+  jour ; **[H, lu]** le point la refuse `NOT_FOUND`), mis à jour après : sa migration **recrée** l'exemple, qu'il sert ensuite
+  à toute jonction et tout réalignement, y compris au poste qui l'avait supprimé **[V]** ; **(C)** poste à jour face à un point
+  d'avant : l'exemple supprimé **revient à chaque réalignement** **[V]** ; **(D)** tout le monde à jour au moment de la
+  suppression : il ne revient pas (aucune migration ne repasse) **[H, lu]**. Un exemple revenu en (A) n'existe que sur ce poste :
+  le point refuse son attribution (`NOT_FOUND`, mesure (iii) c), il ne donne donc aucun droit à l'équipe ; en (B) il revient
+  pour tous. *(S0-D6, D-276.)*
+- **Point 3, marque proposée [P] (non codée)**. **Premier choix : aucune marque, parce que les exemples ne sont pas créés par
+  une migration.** Ils sont créés par des écritures répliquées ordinaires (`access.createRole` avec `profile`), une fois, sur
+  le geste d'un administrateur (« Ajouter les profils d'exemple », dans « Membres et rôles »). Ils se suppriment comme tout
+  profil et rien ne les recrée ; face à un point d'avant, la création est refusée et dite (mesure (iii)). Coût : un bouton ; et
+  la réponse 1 de D-276 dit que l'outil « livre » les exemples : un geste pour les obtenir **se voit**, c'est à dire au
+  propriétaire. **Second choix, si les exemples doivent exister sans geste** : la migration les crée, et `access.deleteRole`
+  d'un identifiant d'exemple pose, dans la même transaction, une ligne `example_removed.<id>` dans `access_settings` (table
+  répliquée, aucune méthode nouvelle) ; la création lit cette ligne. Cette marque **ne suffit pas seule** : un logiciel d'avant
+  ne la pose pas ((A) et (B)). Il faut avec elle : l'ordre « le point, puis les postes » tenu (plus de (B)), et un réalignement
+  du poste après sa mise à jour (la copie d'un point à jour est servie sans rejeu de migration : plus de (A)) ; (C) reste
+  tant que le point est d'avant. Le premier choix est le plus simple et le seul sans cas restant. *(S0-D6, D-276.)*
+- **Rejeu final [V]** : `npx vitest run` des trois essais nouveaux et de `tests/integration/sync-realign.test.ts`, un seul
+  vitest à la fois : « Test Files 4 passed (4), Tests 27 passed (27) » (5 + 3 + 2 + 17) ; `npm run typecheck` : sans erreur ;
+  `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` au début et à la fin : « aucun chevauchement
+  trouvé ». `git diff 01916cfb4 -- src` : vide. `sync-realign-sauvegardes-magasin.test.ts` non rejoué (aucune aide reprise).
+  *(S0-D6, D-276.)*
+- **Limites [O]** : (1) tout est mesuré sur une table témoin, pas sur `access_roles` ; (2) les deux logiciels ne diffèrent que
+  par une migration : un écart de code entre versions (schéma strict d'avant S1, services qui nomment la colonne) est **lu**,
+  pas monté ; (3) la mesure (iii) est une écriture façonnée sans effet local ; (4) le tirage d'un profil par un poste d'avant et
+  la reprise après sa mise à jour ne sont pas mesurables à cette tête ; (5) les suppressions du point 3 sont posées dans la base ;
+  (6) aucun essai du produit assemblé (e2e) : étude, rien n'est livré aux comptes. *(S0-D6, D-276.)*
+- **Demandes au coordinateur** : **1.** trancher la proposition du point 2 au moment A de S3a ((e) + (a) + (b) proposée).
+  **2.** corriger le § 7.3 de la conception (l'hypothèse « colonnes communes » ne vaut pas pour une table répliquée ; la colonne
+  est recalculée par le rejeu de la migration, les lignes viennent du point). **3.** donner à **S3b** : la mesure du tirage d'un
+  profil par un poste d'avant puis mis à jour (limite 4), les mots du refus du point d'avant et la ligne du bilan du
+  réalignement (compléments 1 et 2 du point 2). **4.** faire trancher par le propriétaire le premier choix du point 3 (un geste
+  pour obtenir les exemples) : il se voit. **5.** transmettre à **SD** (P-9) trois états réels relevés, hors de cette étude :
+  rien ne refuse un poste plus récent que le point (jonction, tirage, envoi, réalignement) ; un poste d'origine d'avant ne
+  s'inscrit pas sur un point à jour dès qu'une migration écrit dans une table répliquée (le message parle d'« écritures faites
+  sur ce poste », ce qui n'est pas la cause) ; après un réalignement refusé « version plus récente », la copie gardée tient
+  encore les lignes du projet retiré. *(S0-D6, D-276.)*
 
 ## Étape S2c — noyau pur des droits simples : relecture « corps par corps » des écritures ouvertes par la Modification (D-275, D-276), lancement (moment A, ORCH)
 
