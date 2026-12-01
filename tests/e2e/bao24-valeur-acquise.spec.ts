@@ -1,11 +1,11 @@
 /**
- * BAO-24, étape 2b (UC-18 ; D-274, réponse 18 ; règle des fuites D-267) — application construite : section « Valeur acquise »
- * de l'onglet Budget. Postes simulés, jamais Windows. La date d'état est celle du jour : la tâche est donc placée dans une
+ * BAO-24, étape 2b et relance 2 de 2a (UC-18 ; D-274, réponses 18 et 19 ; règle des fuites D-267) — application construite :
+ * section « Valeur acquise » de l'onglet Budget. Postes simulés, jamais Windows. La date d'état est celle du jour : la tâche est donc placée dans une
  * semaine passée (du lundi au vendredi, cinq semaines avant aujourd'hui), pour que tout son prévu soit échu.
  *
  *   « Recette » : Paul (500 €/j), charge 4 j → coût budgété 2 000 € ; non terminée ; reste à faire jamais réestimé.
- *   4 j passés sur 4 prévus : reste calculé 0 → comptée 100 % (lecture littérale de la réponse 18, point 2a-R1-D3 en attente
- *     du propriétaire) : VP 2 000 €, VA 2 000 €, CR 2 000 €, CPI 1,00, SPI 1,00 — copie d'écran `bao24-01-…`.
+ *   4 j passés sur 4 prévus : reste calculé 0, non terminée → jamais 100 %, au plus 90 % (réponse 19) : VP 2 000 €, VA 1 800 €,
+ *     CR 2 000 €, CPI 0,90, SPI 0,90, projection 2 222,22 € — copie d'écran `bao24-01-…`.
  *   5 j passés sur 4 prévus (exemple du propriétaire) : plafond 4 ÷ 5 = 80 % → VA 1 600 €, CR 2 500 €, CPI 0,64, SPI 0,80.
  *   Ligne « Licences » (prévu 1 000 €) : la méthode ne date pas ses lignes → écartée, dite à part.
  *
@@ -82,7 +82,7 @@ test('budget : section « Valeur acquise » (4 j sur 4, plafond à 5 j, compte s
     await ongletProjet(page, 'Budget');
   };
 
-  // 4 j passés sur 4 prévus, non terminée, reste seulement calculé : comptée 100 % aujourd'hui (2a-R1-D3, en attente du propriétaire).
+  // 4 j passés sur 4 prévus, non terminée, reste seulement calculé : au plus 90 % (D-274, réponse 19) → VA 1 800 €.
   await open();
   await expect(section).toHaveAttribute('data-finance-ev', 'counted');
   const [y, m, d] = isoToday().split('-');
@@ -90,13 +90,13 @@ test('budget : section « Valeur acquise » (4 j sur 4, plafond à 5 j, compte s
   await expect(section.locator('[data-finance="valeur-acquise-date"]')).toHaveText(/^Date d’état : \d{2}\/\d{2}\/\d{4}$/);
   if (new Date().getUTCHours() >= 3 && new Date().getUTCHours() < 21) await expect(section.locator('[data-finance="valeur-acquise-date"]')).toHaveText(`Date d’état : ${d}/${m}/${y}`);
   await expect(kpi('plannedValue')).toHaveText(/^2\s000\s€$/);
-  await expect(kpi('earnedValue')).toHaveText(/^2\s000\s€$/);
+  await expect(kpi('earnedValue')).toHaveText(/^1\s800\s€$/);
   await expect(kpi('actualCost')).toHaveText(/^2\s000\s€$/);
   await expect(kpi('budgetAtCompletion')).toHaveText(/^2\s000\s€$/);
-  await expect(kpi('cpi')).toHaveText('1,00');
-  await expect(kpi('spi')).toHaveText('1,00');
-  await expect(section.locator('[data-finance="valeur-acquise-regle"]')).toContainText('au plus prévu ÷ passé');
-  await expect(section.locator('[data-finance="valeur-acquise-regle"]')).toContainText(/Projection par la valeur acquise : 2\s000/);
+  await expect(kpi('cpi')).toHaveText('0,90');
+  await expect(kpi('spi')).toHaveText('0,90');
+  await expect(section.locator('[data-finance="valeur-acquise-regle"]')).toContainText('au plus prévu ÷ passé, et jamais plus de 90 %');
+  await expect(section.locator('[data-finance="valeur-acquise-regle"]')).toContainText(/Projection par la valeur acquise : 2\s222,22/);
   await expect(section.locator('[data-finance="valeur-acquise-notes"]')).toContainText('ceux d’aujourd’hui');
   await expect(section.locator('[data-finance="valeur-acquise-ecartes"]')).toContainText('hors de la valeur acquise');
   await expect(section.locator('[data-finance="valeur-acquise-periodes"] tbody tr').first()).toBeVisible();

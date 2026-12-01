@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   computeEarnedValue,
   earnedValueReadsDecided,
+  UNFINISHED_PROGRESS_CAP,
   type EarnedValueInput,
   type EarnedValueLineInput,
   type EarnedValueTaskInput,
@@ -510,10 +511,12 @@ describe('BAO-24 étape 2a, relance 1 — plafond de l’avancement (D-274, rép
     expect(run({ spent: 1, remaining: 3 }).earnedValue).toBe(500);
   });
 
-  it('à égalité (4 j passés sur 4 prévus) : pas de plafond, l’avancement reste celui d’aujourd’hui', () => {
-    expect(run({ spent: 4, remaining: 0 }).earnedValue).toBe(2000);
-    // Preuve que l'égalité ne plafonne pas : avec un reste de 1, l'avancement d'aujourd'hui (4 ÷ 5 = 80 %) est gardé, pas 4 ÷ 4.
-    expect(run({ spent: 4, remaining: 1 }).earnedValue).toBe(1600);
+  it('à égalité (4 j passés sur 4 prévus), non terminée, reste calculé : jamais 100 %, au plus 90 % (D-274, réponse 19) → 1 800', () => {
+    expect(run({ spent: 4, remaining: 0 }).earnedValue).toBe(1800);
+    // La condition ne lit pas le reste : une source « calculée » à reste non nul avec passé ≥ prévu plafonne aussi (4 ÷ 4, borné à 90 %).
+    expect(run({ spent: 4, remaining: 1 }).earnedValue).toBe(1800);
+    // Reste réestimé à la main (4 passés, reste 1) : intact, 4 ÷ 5 = 80 %.
+    expect(run({ spent: 4, remaining: 1, remainingSource: 'reestimated' }).earnedValue).toBe(1600);
   });
 
   it('prévu absent, nul, ou source du reste absente ou « none » : pas de plafond', () => {
@@ -530,9 +533,22 @@ describe('BAO-24 étape 2a, relance 1 — plafond de l’avancement (D-274, rép
     expect([r.plannedValue, r.earnedValue, r.actualCost, r.cpi, r.spi, r.estimateAtCompletion]).toEqual([5000, 3500, 4300, 0.81, 0.7, 7371.43]);
   });
 
+  it('borne de 90 % exportée du noyau, et cas de la réponse 19 un à un (avancement = VA ÷ 2 000)', () => {
+    expect(UNFINISHED_PROGRESS_CAP).toBe(0.9);
+    const progress = (over: Partial<EarnedValueTaskInput>) => run(over).earnedValue / 2000;
+    expect(progress({ spent: 4, remaining: 0 })).toBe(0.9); // 4 sur 4
+    expect(progress({ spent: 4.2, remaining: 0 })).toBe(0.9); // 4,2 sur 4 : 4 ÷ 4,2 ≈ 95 %, borné à 90 %
+    expect(progress({ spent: 5, remaining: 0 })).toBe(0.8); // 5 sur 4 : 4 ÷ 5
+    expect(progress({ spent: 4, remaining: 0, remainingSource: 'reestimated' })).toBe(1); // réestimé à 0
+    expect(progress({ spent: 4, remaining: 0, done: true })).toBe(1); // terminée
+    expect(progress({ spent: 4, remaining: 0, done: true, remainingSource: 'done' })).toBe(1); // terminée, source « done »
+    expect(progress({ spent: 3, remaining: 1 })).toBe(0.75); // 3 sur 4, reste 1 : ratio d'aujourd'hui
+  });
+
   it('l’explication de la valeur acquise dit le plafond', () => {
     const text = run({}).explanations.find((e) => e.key === 'earnedValue')!.text;
     expect(text).toContain('si la tâche n’est pas terminée et que son reste est seulement calculé, au plus prévu ÷ passé');
+    expect(text).toContain('au plus prévu ÷ passé, et jamais plus de 90 %');
     expect(text).toContain('terminée : 100 %');
   });
 });
