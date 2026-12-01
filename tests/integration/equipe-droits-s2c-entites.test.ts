@@ -273,3 +273,75 @@ describe('S2c-3, `all-elements` : état réel qui justifie le classement (aucun 
   });
 });
 
+describe('S2c-3, preuve en produit : permissions rendues par `compileProfile`, portées par un rôle d’avant (réserve B1)', () => {
+  /** Rôle d'avant qui porte ce que `compileProfile` rend pour ce profil sur Alpha, attribué à Paul sur Alpha. */
+  async function team() {
+    const w = await world();
+    const { app } = w;
+    const nadia = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const paul = await app.call('access.createAccount', { name: 'Paul' });
+    let assignmentId: string | null = null;
+    const give = async (name: string, cells: AccessProfile['cells']): Promise<AccessPermission[]> => {
+      await app.call('access.selectAccount', { accountId: nadia.id });
+      if (assignmentId) await app.call('access.unassign', { id: assignmentId });
+      const permissions = compileProfile(profile(cells), w.alpha.id, TYPES);
+      const role = await app.call('access.createRole', { name, permissions });
+      // `access.createRole` garde toutes les permissions rendues par `compileProfile`, telles quelles.
+      expect(role.permissions).toEqual(permissions);
+      assignmentId = (await app.call('access.assign', { accountId: paul.id, roleId: role.id, scope: { kind: 'project', projectId: w.alpha.id } })).id;
+      return permissions;
+    };
+    const as = (account: { id: string }) => app.call('access.selectAccount', { accountId: account.id });
+    return { ...w, nadia, paul, give, as };
+  }
+  const scopesOf = (permissions: AccessPermission[], method: string) =>
+    permissions.filter((p) => p.grant.kind === 'capability' && p.grant.method === method).map((p) => (p.scope.kind === 'type' ? `type:${p.scope.typeKey}` : p.scope.kind));
+
+  it('Documents seule : `docReview.giveVisa` accordé sur un document d’un type rangé en Documents, refusé sur un élément d’un type à deux traits', async () => {
+    const w = await team();
+    const { app } = w;
+    const note = await app.call('documents.importFile', { projectId: w.alpha.id, typeKey: 'note', sourcePath: writeDocx(join(env.root, 'Note.docx')), title: 'Cahier des charges' });
+    const seance = await app.call('documents.importFile', { projectId: w.alpha.id, typeKey: 'seance', sourcePath: writeDocx(join(env.root, 'Seance.docx')), title: 'Dossier de séance' });
+    const reviewerOf = async (doc: typeof note) =>
+      (await app.call('docReview.open', { documentId: doc.item.id, versionId: doc.versions[0]!.id, version: 1, reviewers: [{ accountId: w.paul.id, name: 'Paul' }] })).circuits[0]!.reviewers[0]!;
+    const onNote = await reviewerOf(note);
+    const onSeance = await reviewerOf(seance);
+
+    const permissions = await w.give('Documents seule', { documents: 'edit' });
+    // La permission est rendue pour le seul type rangé en Documents ; jamais sur le projet (preuve `all-elements`).
+    expect(scopesOf(permissions, 'docReview.giveVisa')).toEqual(['type:note']);
+
+    await w.as(w.paul);
+    const given = await app.call('docReview.giveVisa', { reviewerId: onNote.id, verdict: 'favorable' });
+    expect(given.circuits[0]!.reviewers[0]).toMatchObject({ verdict: 'favorable', givenByName: 'Paul' });
+    const refused = await failure(app.call('docReview.giveVisa', { reviewerId: onSeance.id, verdict: 'favorable' }));
+    expect(refused.code).toBe('FORBIDDEN');
+    await w.as(w.nadia);
+    expect((await app.call('docReview.list', { documentId: seance.item.id })).circuits[0]!.reviewers[0]!.verdict).toBeNull();
+  });
+
+  it('Réunions seule : `meetings.restoreAttachmentFile` accordé ; `meetings.removeAttachment` refusé sans la Suppression de Réunions, accordé avec', async () => {
+    const w = await team();
+    const { app } = w;
+    const p = await w.parts('E');
+    unlinkSync(p.attachment.absolutePath);
+
+    const edit = await w.give('Réunions en Modification', { reunions: 'edit' });
+    expect(scopesOf(edit, 'meetings.restoreAttachmentFile')).toEqual(['type:reunion', 'type:seance']);
+    expect(scopesOf(edit, 'meetings.removeAttachment')).toEqual([]);
+    await w.as(w.paul);
+    const restored = await app.call('meetings.restoreAttachmentFile', { id: p.attachment.id });
+    expect(restored.file.state).toBe('available');
+    const refused = await failure(app.call('meetings.removeAttachment', { id: p.attachment.id }));
+    expect(refused.code).toBe('FORBIDDEN');
+    expect(existsSync(p.attachment.absolutePath)).toBe(true);
+
+    const del = await w.give('Réunions en Suppression', { reunions: 'delete' });
+    expect(scopesOf(del, 'meetings.removeAttachment')).toEqual(['project', 'type:reunion', 'type:seance']);
+    await w.as(w.paul);
+    expect(await app.call('meetings.removeAttachment', { id: p.attachment.id })).toBeNull();
+    expect(existsSync(p.attachment.absolutePath)).toBe(false);
+    await w.as(w.nadia);
+    expect((await app.call('meetings.get', { meetingId: w.meeting.id })).attachments).toEqual([]);
+  });
+});
