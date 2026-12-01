@@ -125,7 +125,11 @@ export function motiveRequired(offer: RelayOffer | null, profile: Profile, ownOf
 
 export type TextVerdict<R extends string> = { ok: true; value: string } | { ok: false; reason: R };
 
-/** Motif : 3 à 500 caractères, texte propre, blancs coupés, sans caractère de contrôle ni forme d'UUID. */
+/**
+ * Motif : 3 à 500 caractères, texte propre (`isCleanText`), blancs coupés, sans caractère invisible ou trompeur (`hasInvisibleChar`, liste
+ * unique ; emoji composés admis) ni forme d'UUID. Saisie au poste, jamais rejouée (`projectfile.take` et `projectfile.reclaim` sont
+ * « station » dans `sync/recovery-fields.ts`).
+ */
 export function judgeMotive(input: unknown): TextVerdict<'motive_required' | 'motive_invalid'> {
   if (typeof input !== 'string' || input.trim() === '') return { ok: false, reason: 'motive_required' };
   const value = input.trim();

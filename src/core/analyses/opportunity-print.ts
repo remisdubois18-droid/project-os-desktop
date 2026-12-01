@@ -7,7 +7,7 @@
  */
 import type { PrintDocument, PrintTable } from '../documents/print-html';
 import { formatAmount } from '../finance/format';
-import { scoreDecisionMatrix } from './decision-matrix';
+import { MATRIX_AID_NOTE, scoreDecisionMatrix } from './decision-matrix';
 import type { DecisionMatrixData } from './model';
 import { OPPORTUNITY_SECTION_LABELS, OPPORTUNITY_SECTIONS, type OpportunityData } from './opportunity';
 import { computeRoi, paybackText, ROI_DEFINITIONS, roiPercentText } from './roi';
@@ -34,8 +34,6 @@ export const OPPORTUNITY_EMPTY_SECTION = 'Rien d’écrit.';
 export const OPPORTUNITY_NO_RATE = 'non calculée : aucun taux saisi';
 export const OPPORTUNITY_MATRIX_MISSING = 'La matrice de décision citée n’est plus dans ce projet (ou n’est pas lisible par ce compte) ; ses scores ne sont pas repris ici.';
 export const opportunityMatrixArchived = (title: string) => `La matrice de décision citée (« ${title} ») est archivée ; ses scores ne sont pas repris ici.`;
-/** Phrase de l'aide (même texte que l'écran de la matrice). */
-export const OPPORTUNITY_MATRIX_AID = 'Ce score aide à comparer ; il ne décide pas.';
 
 /** Montant avec sa devise. */
 export const money = (n: number, currency: string) => `${formatAmount(n)} ${currency}`;
@@ -92,7 +90,7 @@ export function opportunityPrintDocument(input: OpportunityPrintInput): PrintDoc
           r.label,
           r.score === null ? `incomplète : ${r.rated} note${r.rated > 1 ? 's' : ''} sur ${r.total}` : `${String(Math.round(r.score * 10) / 10).replace('.', ',')} %`,
         ]),
-        ['', OPPORTUNITY_MATRIX_AID, ''],
+        ['', MATRIX_AID_NOTE, ''],
       ],
     });
   }

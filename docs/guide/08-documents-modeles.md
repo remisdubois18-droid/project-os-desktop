@@ -188,8 +188,10 @@ enseignements, suites). Ils se relient par le nom : un emplacement qui porte le 
 méthode a ces champs de projet, sinon le document généré indique « [Valeur absente : …] » : rien n’est inventé. Le
 bilan est prérempli par la fiche projet et par les listes d’éléments terminés et ouverts ; le reste est à rédiger. Le
 procès-verbal fournit le modèle seulement : la **décision**, les **réserves**, les **signataires** et la **date de la
-décision** sont saisis par une personne (jamais préremplis) ; la préparation et le suivi de la recette sont l’objet du
-chantier recette (BAO-14), à venir : c’est cette recette qui reliera ces emplacements ; tant qu’elle n’existe pas, ils restent à relier à la main. Aucune signature électronique.
+décision** sont saisis par une personne (jamais préremplis) ; la préparation et le suivi de la recette sont l’objet de
+l’onglet **Recette** (chantier BAO-14), qui ouvre la génération du procès-verbal depuis une campagne (guide 05). Aucune
+signature électronique. La version 2 du procès-verbal ajoute la liste « Réserves » de la campagne (emplacement
+`reserves_campagne` : référence, intitulé, statut) ; une copie déjà ajoutée garde sa version.
 
 *Paragraphe du chantier BAO-13, étape 2 (UC-22, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-30) ;
 Windows non vérifié (l’état fait foi dans `STATUS.md`).*

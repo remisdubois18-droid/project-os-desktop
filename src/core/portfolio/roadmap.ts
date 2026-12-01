@@ -13,6 +13,7 @@ import type { Indicator, PortfolioRoadmapMilestone, PortfolioRoadmapPhase, Portf
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { findType, roleDate } from '../domain/method-model';
+import { phaseMilestoneLabel } from '../domain/phases';
 import { planningSpan } from '../domain/workday-spans';
 import type { PortfolioPhasesView } from './indicators';
 
@@ -55,7 +56,7 @@ function phasesOf(input: RoadmapProjectInput, today: string): Indicator<Portfoli
       const state: PortfolioRoadmapPhase['state'] =
         currentIndex < 0 ? (view.current === null ? 'passed' : 'unknown') : i < currentIndex ? 'passed' : i === currentIndex ? 'current' : 'upcoming';
       const defPhase = input.def.phases.find((d) => d.key === p.key);
-      const milestoneLabel = defPhase?.exit?.label ?? `Fin de l’étape « ${p.label} »`;
+      const milestoneLabel = phaseMilestoneLabel(p.label, defPhase?.exit?.label);
       // Même règle que le jalon de phase du tableau de bord (`PortfolioMilestone.late`) : étape en cours, projet actif.
       const late = state === 'current' && p.plannedEnd !== null && p.plannedEnd < today && input.project.status === 'active';
       return { key: p.key, label: p.label, plannedEnd: p.plannedEnd, state, milestoneLabel, late };

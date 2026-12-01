@@ -137,6 +137,19 @@ export const CONTROL_CHARS = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u2028\
 export const DIRECTION_CHARS = new RegExp('[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]');
 
 /**
+ * Refus d'un texte saisi ou reçu (BAO-16-D14, CH-12), composition unique des noms de règles, responsables de case, titres de
+ * listes et textes de modèles de carte. Rend `true` si le texte est refusé :
+ * - **à l'origine** (saisie au poste) : `hasInvisibleChar`, sans option (la liste unique ; emoji composés admis) ;
+ * - **au rejeu** ou à la lecture d'une valeur reçue (`replayed`) : `CONTROL_CHARS` et `DIRECTION_CHARS` seuls (B2, B3 de D-274),
+ *   pour que deux postes de versions différentes ne divergent pas ;
+ * - la **valeur déjà gardée** (`kept`, comparée à `value` après `trim()`) n'est jamais jugée de nouveau.
+ * Aucune option `tab` ni `lineBreaks` : aucun appelant n'en a besoin (un besoin futur est une demande).
+ */
+export function rejectsText(value: string, { replayed = false, kept = null }: { replayed?: boolean; kept?: string | null } = {}): boolean {
+  return value.trim() !== kept && (replayed ? CONTROL_CHARS.test(value) || DIRECTION_CHARS.test(value) : hasInvisibleChar(value));
+}
+
+/**
  * Parcours unique des trois aides (CH-12) : appelle `reject(start, end)` pour chaque point de code refusé (indices UTF-16
  * dans `value`), dans l'ordre ; s'arrête si `reject` rend vrai. Seuls les points de code « suspects » (`SUSPECT`) sont
  * jugés, d'un saut d'expression à l'autre : un texte sans suspect est parcouru une fois, sans `Array.from` (coût linéaire).

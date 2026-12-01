@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import type { CheckResult, MilestoneDecision, MilestoneDecisionKind, PhaseOverview, PointOverview, PointState, ProjectRoleView } from '../../../core/contracts/entities';
 import { findType } from '../../../core/domain/method-model';
 import { formatDateFr } from '../../../core/domain/dates';
+import { phaseMilestoneLabel } from '../../../core/domain/phases';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -255,7 +256,7 @@ function MilestonePlanning({ ctx, overview, can }: { ctx: ProjectContext; overvi
           <tbody>
             {overview.phases.map((p) => {
               const phaseDef = def.phases.find((x) => x.key === p.key);
-              const label = phaseDef?.exit?.label ?? `Fin de l’étape « ${p.label} »`;
+              const label = phaseMilestoneLabel(p.label, phaseDef?.exit?.label);
               return (
                 <tr key={p.key} data-phase={p.key}>
                   <td>{p.label}</td>

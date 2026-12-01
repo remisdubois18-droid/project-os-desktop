@@ -333,7 +333,7 @@ describe('BAO-24 étape 2a, relance 1 — plafond de l’avancement (D-274, rép
     const capped = await ev(w, END_APRIL);
     expect(capped).toMatchObject({ status: 'shown', peopleReason: 'counted' });
     expect(figures(capped)).toEqual([2000, 1600, 2500, 0.8, 0.64]);
-    expect(capped.explanations.find((e) => e.key === 'earnedValue')!.text).toContain('si la tâche n’est pas terminée et que son reste est seulement calculé, au plus prévu ÷ passé');
+    expect(capped.explanations.find((e) => e.key === 'earnedValue')!.text).toContain('au plus 90 % ; quand le temps passé dépasse le prévu, au plus prévu ÷ passé');
 
     // Paul réestime lui-même son reste à 0 : c'est son chiffre qui compte.
     await w.a.call('timesheets.setRemaining', { projectId: w.alpha.id, itemId: w.task.id, remaining: 0 });
@@ -356,7 +356,7 @@ describe('BAO-24 étape 2a, relance 1 — plafond de l’avancement (D-274, rép
     expect(capped).toMatchObject({ status: 'shown', peopleReason: 'counted' });
     expect(figures(capped)).toEqual([2000, 1800, 2000, 0.9, 0.9]);
     expect(capped.estimateAtCompletion).toBe(2222.22);
-    expect(capped.explanations.find((e) => e.key === 'earnedValue')!.text).toContain('au plus prévu ÷ passé, et jamais plus de 90 %');
+    expect(capped.explanations.find((e) => e.key === 'earnedValue')!.text).toContain('au plus 90 % ; quand le temps passé dépasse le prévu, au plus prévu ÷ passé');
 
     // Paul réestime lui-même son reste à 0 : 100 %.
     await w.a.call('timesheets.setRemaining', { projectId: w.alpha.id, itemId: w.task.id, remaining: 0 });
