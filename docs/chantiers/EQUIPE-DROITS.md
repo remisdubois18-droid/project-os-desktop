@@ -4830,6 +4830,67 @@ par cas, propositions et coût, commandes et sorties réelles, limites, demandes
 
 ### Journal de S0-D6
 
+- **Point 1, mesure** (tête `01916cfb4`, aucun fichier de `src/` changé). Essai nouveau
+  `tests/integration/equipe-droits-s0d6-realignement.test.ts` (5 essais, tous passent), montage
+  `tests/integration/equipe-droits-s0d6-monde.ts` (aides **copiées** de `sync-realign.test.ts`, aucun essai existant importé ni
+  modifié). Contrôle des chevauchements au début (`--statique --chantier EQUIPE-DROITS`) : « aucun chevauchement trouvé ».
+  *(S0-D6, D-276.)*
+- **Montage [V]** : module témoin `s0d6`, table `s0d6_roles (id, name, permissions)` **répliquée**, de portée **espace**
+  (comme `access_roles` : `access/index.ts` l. 129 et l. 159). Migration `s0d6.0001_roles` : la table et une ligne d'identifiant
+  fixe `systeme-temoin` (`INSERT OR IGNORE`, permissions larges). Migration `s0d6.0002_reglage` : `ADD COLUMN reglage TEXT` ;
+  `UPDATE` de `systeme-temoin` (`reglage` rempli, `permissions` vidées) ; `INSERT OR IGNORE` d'une ligne d'identifiant fixe
+  nouvelle, `exemple-temoin`. « Logiciel d'avant » : sans `0002` (`migrations.filter`) ; « à jour » : avec. Le poste d'origine
+  et le point sont d'avant, l'archive du point est faite par ce logiciel ; deux lignes d'avant (`avant-etroit`, `avant-large`)
+  y sont posées avant l'archive. Le montage tient : rien n'est marqué [H] faute de montage. *(S0-D6, D-276.)*
+- **Par quelle voie arrivent les lignes d'un rôle [V, lu]** : `access_roles` est répliquée (`access/index.ts` l. 129) ;
+  `access.createRole`, `updateRole`, `deleteRole`, `assign`, `unassign` ne sont pas dans `uncapturedMethods` (l. 131-148) : elles
+  sont captées et **rejouées** au point puis au tirage sur chaque poste. À la **jonction** et au **réalignement**, les lignes
+  viennent de la **copie servie** par le point (archive faite par le logiciel du point, `sync-server/authority.ts` l. 708-726),
+  jamais de l'ancienne copie du poste : `common` (`realign.ts` l. 921-926) ne sert qu'aux tables propres au poste et au journal.
+  Une **migration** qui écrit dans la table n'est **pas** une écriture répliquée : chaque logiciel la passe pour lui-même.
+  *(S0-D6, D-276.)*
+- **(iv) Jonction d'un poste neuf à jour sur le point d'avant [V]** : **acceptée** (aucun refus, aucun avertissement). La copie
+  servie n'a pas la colonne ; à l'ouverture, la migration du poste passe sur les lignes du point : `systeme-temoin` a `reglage`
+  rempli et `permissions` = `[]` ; `exemple-temoin` est créée ; les deux lignes d'avant gardent leurs permissions, `reglage` NULL.
+  Le poste **diffère alors du point** sur la table répliquée (`differingTables` = `['s0d6_roles']`) sans aucune ligne dans
+  `sync_ops`. Le point garde les permissions d'avant. *(S0-D6, D-276.)*
+- **(ii) Réalignement réel du poste à jour sur le point d'avant [V]** (retrait d'un accès, `realigned: true`, « réalignement
+  effectué »). La colonne n'est **pas perdue** : `alignPreparedSchema` (`realign.ts` l. 804-818, appelé l. 871) rejoue la
+  migration du poste sur la copie servie. L'hypothèse **[H]** du § 7.3 de la conception (« colonnes communes », l. 923-925) est
+  **fausse pour une table répliquée** : ce passage ne recopie pas les rôles. Ligne par ligne, avant → après sur le poste :
+  1. `systeme-temoin` (rôle système) : `reglage` rempli, `permissions` `[]` → **identique** (la migration rejouée la remplit) ;
+  2. `profil-admin` (créée sur le poste à jour, `reglage` rempli, jamais tenue par le point) → **la ligne n'existe plus** ;
+  3. `avant-etroit` (ligne d'avant, intacte) → **identique**, `reglage` NULL ;
+  4. `avant-large` convertie sur le poste (`reglage` rempli, `permissions` `[]`) → revient avec ses **permissions d'avant,
+     larges**, `reglage` NULL : c'est l'état du point, qui n'a jamais changé ;
+  5. `exemple-temoin` supprimée sur le poste → **recréée** par le rejeu (`INSERT OR IGNORE`).
+  Le bilan montré à la personne ne dit rien de ces lignes. Le point n'a pas bougé. *(S0-D6, D-276.)*
+- **(iii) Chemin des écritures [V] par écriture façonnée** (poste à jour de l'administratrice, trois lignes `pending` posées dans
+  `sync_ops`, modèle `craftOp`) : (a) `access.createRole` avec `profile` → le point d'**aujourd'hui** refuse `UNSUPPORTED`
+  (`access/index.ts` l. 85-87) ; (b) `access.createRole` avec une clé inconnue du contrat → refus `VALIDATION`, « Paramètres
+  invalides. » : le schéma est strict (`z.strictObject`, `core/contracts/api/access.ts` l. 740-741) et le contrôle se fait avant
+  le gestionnaire (`src/backend/api/dispatcher.ts` l. 287-296, atteint par `port.replay`, `authority.ts` l. 813) ; la clé n'est
+  **ni retirée ni ignorée**, rien n'est écrit ; c'est ce que ferait un point **d'avant S1** d'un `profile` ; (c) `access.assign`
+  du rôle que le point n'a pas → refus `NOT_FOUND`, « l'opération « access.createRole » de ce poste dont elle dépend a été refusée
+  au point » (`authority.ts` l. 1198-1211). Le poste **n'est pas arrêté** : `ok: true`, « 3 refusées par le point » ; il garde
+  chaque écriture dans `sync_ops`, `state = 'refused'`, avec le code et le message du point (`sync/service.ts` l. 2959). Au
+  point : aucun rôle, **aucune attribution orpheline**, trois lignes `refused` dans `sync_authority_log`. **[H]** non mesuré : ce
+  que devient, sur le poste, l'effet local d'une vraie écriture refusée (ici façonnée, sans effet local) ; par (ii), la ligne
+  locale reste jusqu'au prochain réalignement, puis disparaît. *(S0-D6, D-276.)*
+- **(v) Cas inverse [V]**, deux mesures. Jonction d'un poste d'avant sur un point à jour : **refusée**, `WORKSPACE_TOO_NEW`,
+  « Cette sauvegarde provient d'une version plus récente du logiciel (migrations inconnues). Mettez le logiciel à jour pour la
+  restaurer. », détail `unknownMigrations: ['s0d6.0002_reglage']`. Le refus vient de la restauration de la copie servie
+  (`src/backend/modules/backup/archive.ts` l. 791-797), avant toute ouverture ; `db/migrations.ts` l. 42 est le même refus pour
+  l'ouverture d'un espace. Point **mis à jour après** la jonction d'un poste d'avant (point arrêté puis rouvert avec `0002`, même
+  port) : le tirage **continue** (`ok: true`) ; le poste garde ses lignes d'avant (il décide localement avec les permissions
+  d'avant, le point avec le réglage) ; au retrait d'un accès, « réalignement refusé : Cette sauvegarde provient d'une version
+  plus récente… L'espace précédent a été rouvert. », `needs_realign` gardé, et la copie gardée tient encore les lignes du projet
+  retiré (état réel, zone SD, hors de cette étude). *(S0-D6, D-276.)*
+- **Limites du point 1 [O]** : le témoin n'a pas de méthode d'API, ses lignes « locales » sont écrites dans la base ; les deux
+  logiciels ne diffèrent que par une migration (aucun autre écart de code entre versions n'est monté) ; `access_roles` elle-même
+  n'est pas mesurée (aucune colonne récente à cette tête), ce qui est dit d'elle vient du témoin et de la lecture du code.
+  *(S0-D6, D-276.)*
+
 ## Étape S2c — noyau pur des droits simples : relecture « corps par corps » des écritures ouvertes par la Modification (D-275, D-276), lancement (moment A, ORCH)
 
 - Préalables remplis : S2a et S2b intégrées (`src/core/access/profiles.ts`) ; moment C de S2b « conforme avec réserves » (réserve B1 : douze des seize méthodes « entité » se résolvent en produit à l'élément porteur, avec son type, par le crochet du module ; voir la note d'intégration de S2b). S2c est **préalable de
