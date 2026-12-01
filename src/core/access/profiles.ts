@@ -11,11 +11,11 @@
  *
  * Règle de prudence (D-267) : ce que la conception ne tranche pas n'est accordé par aucun profil (`a-confirmer`).
  */
-import type { AccessGridLineKey, AccessRight, AccessRubricKey } from '../contracts/api/access';
-import { ACCESS_RUBRICS } from '../contracts/api/access';
-import type { CapabilityPrecision } from './catalog';
-import { GRID_OWN_TIME_WRITES, gridLineOfTraits, gridPlaceOf, parseGridPlace } from './domains';
-import { gridTargetTyping } from './grid';
+import type { AccessGridLineKey, AccessPermission, AccessProfile, AccessProfileCellRight, AccessRight, AccessRubricKey, AccessScope } from '../contracts/api/access';
+import { ACCESS_PROFILE_FORMAT, ACCESS_PROFILE_VERSION, ACCESS_RUBRICS, accessProfileRight, accessProfileSchema, accessRightAtLeast } from '../contracts/api/access';
+import { CAPABILITY_PRECISIONS, type CapabilityPrecision } from './catalog';
+import { GRID_ELEMENT_LINES, GRID_OWN_TIME_WRITES, gridLineOfTraits, gridPlaceOf, parseGridPlace } from './domains';
+import { gridTargetTyping, type GridTypeDef } from './grid';
 
 /* ------------------------------------------------------------------------------------------------ Point 1 : rubriques */
 
@@ -277,4 +277,198 @@ const DELETE_METHODS: ReadonlySet<string> = new Set([...PROFILE_DELETE_METHODS, 
  */
 export function profileRightOf(method: string): Exclude<AccessRight, 'read'> {
   return DELETE_METHODS.has(method) ? 'delete' : 'edit';
+}
+
+/* ------------------------------------------------------------------------------------------ Point 3 : calcul d'un profil */
+
+const cellsOf = (right: AccessProfileCellRight): AccessProfile['cells'] => Object.fromEntries(ACCESS_RUBRICS.map((r) => [r, right]));
+
+/**
+ * Réglages des trois profils de base (§ 2.4) : « Lecture » (aucune case), « Modification » (`write` : neuf cases en
+ * Modification, **sans** Suppression — réponse 2 de D-276), « Suppression » (neuf cases en Suppression). Les clés sont
+ * celles du partage (`level: 'read'`, `level: 'write'`) ; « Suppression » se donne par `level: 'profile'` (contrat S1).
+ * Le Propriétaire n'est pas un profil : ses permissions enregistrées ne changent pas.
+ */
+export const BASE_PROFILES: Readonly<Record<'read' | 'write' | 'delete', AccessProfile>> = {
+  read: { format: ACCESS_PROFILE_FORMAT, version: ACCESS_PROFILE_VERSION, cells: {} },
+  write: { format: ACCESS_PROFILE_FORMAT, version: ACCESS_PROFILE_VERSION, cells: cellsOf('edit') },
+  delete: { format: ACCESS_PROFILE_FORMAT, version: ACCESS_PROFILE_VERSION, cells: cellsOf('delete') },
+};
+
+/** Profil tel que le schéma du contrat l'admet, sinon `null` : ce qui n'est pas compris n'accorde rien. */
+function readable(profile: AccessProfile | null): AccessProfile | null {
+  if (profile === null) return null;
+  const parsed = accessProfileSchema.safeParse(profile);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * Plusieurs profils sur un même compte et un même projet (§ 2.6 v) : **le plus large par rubrique**. Un profil `null`
+ * (illisible) ou refusé par le schéma n'apporte rien ; aucun profil lisible : `null` (rien, pas même la Lecture).
+ *
+ * À appeler **avant** `compileProfile` : les règles « toutes les rubriques » se jugent sur ce maximum, toutes attributions
+ * confondues. Additionner les permissions de deux profils calculés à part ne les ouvrirait pas.
+ */
+export function mergeProfiles(profiles: readonly (AccessProfile | null)[]): AccessProfile | null {
+  let found = false;
+  const cells: AccessProfile['cells'] = {};
+  for (const candidate of profiles) {
+    const profile = readable(candidate);
+    if (!profile) continue;
+    found = true;
+    for (const rubric of ACCESS_RUBRICS) {
+      const right = profile.cells[rubric];
+      if (right !== undefined && accessRightAtLeast(right, cells[rubric] ?? 'read')) cells[rubric] = right;
+    }
+  }
+  return found ? { format: ACCESS_PROFILE_FORMAT, version: ACCESS_PROFILE_VERSION, cells } : null;
+}
+
+const ELEMENT_LINES: ReadonlySet<AccessGridLineKey> = new Set(GRID_ELEMENT_LINES);
+
+/** Ce qu'un profil lisible répond aux questions du calcul. */
+function reader(profile: AccessProfile) {
+  const has = (rubric: AccessRubricKey, wanted: AccessRight): boolean => accessRightAtLeast(accessProfileRight(profile, rubric), wanted);
+  return {
+    has,
+    /** Toutes les rubriques d'éléments (les huit sauf Temps) ont au moins ce droit. */
+    everyElement: (wanted: AccessRight): boolean => PROFILE_ELEMENT_RUBRICS.every((r) => has(r, wanted)),
+    /** Les neuf rubriques ont au moins ce droit. */
+    every: (wanted: AccessRight): boolean => ACCESS_RUBRICS.every((r) => has(r, wanted)),
+    /** Une Modification quelque part ; une Modification sur une rubrique d'éléments. */
+    anyEdit: ACCESS_RUBRICS.some((r) => has(r, 'edit')),
+    anyElementEdit: PROFILE_ELEMENT_RUBRICS.some((r) => has(r, 'edit')),
+  };
+}
+
+function sorted(permissions: Iterable<AccessPermission>): AccessPermission[] {
+  const scopeKey = (s: AccessScope) => (s.kind === 'type' ? `1:${s.typeKey}` : '0');
+  return [...permissions].sort((a, b) => {
+    const ma = (a.grant as { method: string }).method;
+    const mb = (b.grant as { method: string }).method;
+    return ma < mb ? -1 : ma > mb ? 1 : scopeKey(a.scope) < scopeKey(b.scope) ? -1 : scopeKey(a.scope) > scopeKey(b.scope) ? 1 : 0;
+  });
+}
+
+/**
+ * Permissions d'un profil **sur un projet**, pour les types de la méthode de ce projet. Fonction pure, **jamais
+ * enregistrée** : la décision la rappellera à chaque lecture de l'état (S3a), comme les lectures dérivées du N+1.
+ *
+ * Forme de la sortie (lue par `grantsFor`, `decision.ts`) : seulement des sélecteurs `{ kind: 'capability', method }` —
+ * une méthode non classée n'est donc accordée par aucun profil ; aucune `rule` ; portée `{ kind: 'project', projectId }` ou
+ * `{ kind: 'type', typeKey, projectId }`, **toujours avec le projet**, jamais l'espace.
+ *
+ * Ce qui n'est pas compris n'accorde rien : profil `null`, refusé par `accessProfileSchema`, ou sans projet → liste vide.
+ *
+ * Ce qu'un profil lisible donne :
+ * - la **Lecture entière** du projet : ce que lit l'Observateur d'aujourd'hui (cas 1 du § 7.2), sauf la liste des
+ *   personnes (§ 2.3 : dès qu'une rubrique d'éléments est en Modification — *choix à confirmer*) ;
+ * - **ses propres heures** dès qu'une rubrique est en Modification (§ 2.3) ;
+ * - les **méthodes de module** d'une rubrique qui a le droit voulu : sur le projet si leur cible ne porte pas de type ;
+ *   sinon, pour une ligne d'éléments (étapes, réunions, documents), sur les seuls types de la rubrique — une cible « entité »
+ *   résolue au seul projet reste donc refusée (tranche S2b) ; pour les enregistrements, sur les types de la rubrique quand
+ *   la cible est un élément, sur le projet quand c'est une entité du module ;
+ * - les **gestes sur un élément** : sur les types dont la rubrique a le droit voulu ; sur le projet quand toutes les
+ *   rubriques d'éléments l'ont (un élément dont le type est inconnu de la méthode n'est donc ouvert que là) ;
+ * - les gestes qui touchent **toutes les rubriques** (sans type, liens, import, assistant sur le projet) : seulement si
+ *   les huit rubriques d'éléments ont le droit voulu ;
+ * - **tenir la liste des personnes** : seulement si les neuf rubriques sont en Modification.
+ * Jamais : un geste sur le projet entier, la liste des accès, les profils, l'administration, rien hors des projets.
+ *
+ * Plusieurs profils : passer d'abord par `mergeProfiles`.
+ */
+export function compileProfile(profile: AccessProfile | null, projectId: string, types: readonly GridTypeDef[]): AccessPermission[] {
+  const p = readable(profile);
+  if (!p || typeof projectId !== 'string' || projectId === '') return [];
+  const { has, every, everyElement, anyEdit, anyElementEdit } = reader(p);
+  const typed = types.map((t) => ({ key: t.key, rubric: profileRubricOfTraits(t.traits) }));
+
+  const out = new Map<string, AccessPermission>();
+  const onProject: AccessScope = { kind: 'project', projectId };
+  const add = (method: string, scope: AccessScope) => {
+    const permission: AccessPermission = { grant: { kind: 'capability', method }, scope };
+    out.set(JSON.stringify(permission), permission);
+  };
+  const addTypes = (method: string, keys: readonly { key: string }[]) => {
+    for (const t of keys) add(method, { kind: 'type', typeKey: t.key, projectId });
+  };
+
+  for (const [method, precision] of Object.entries(CAPABILITY_PRECISIONS)) {
+    const place = profilePlaceOf(method, precision);
+    const right = profileRightOf(method);
+    switch (place.kind) {
+      case 'read':
+        add(method, onProject);
+        break;
+      case 'people-names':
+        if (anyElementEdit) add(method, onProject);
+        break;
+      case 'own-time':
+        if (anyEdit) add(method, onProject);
+        break;
+      case 'people-list':
+        if (every(right)) add(method, onProject);
+        break;
+      case 'all-elements':
+        if (everyElement(right)) add(method, onProject);
+        break;
+      case 'element':
+        if (everyElement(right)) add(method, onProject);
+        else addTypes(method, typed.filter((t) => has(t.rubric, right)));
+        break;
+      case 'rubric': {
+        if (!has(place.rubric, right)) break;
+        const typing = gridTargetTyping(precision.target);
+        if (typing === 'untyped') add(method, onProject);
+        else if (ELEMENT_LINES.has(place.line) || typing === 'typed') addTypes(method, typed.filter((t) => t.rubric === place.rubric));
+        else add(method, onProject);
+        break;
+      }
+      case 'workspace':
+      case 'outside':
+      case 'unclassified':
+        break;
+    }
+  }
+  return sorted(out.values());
+}
+
+/**
+ * Permissions **hors des projets** d'un profil donné **sur tout l'espace** (§ 2.3, « Sur tout l'espace »), de portée
+ * « espace ». À n'appeler que pour une attribution d'espace ; ce que le profil vaut sur chaque projet, présent et à venir,
+ * se calcule à part par `compileProfile`, projet par projet.
+ *
+ * - la Lecture, sur tout l'espace (un profil d'espace lit chaque projet : c'est l'Observateur d'espace d'aujourd'hui) ;
+ * - la liste des personnes : lue dès qu'une rubrique d'éléments est en Modification ; tenue si les neuf le sont ;
+ * - méthodes en brouillon, modèles, portefeuille, packs (`PROFILE_WORKSPACE_EDIT_METHODS`) : seulement si les **neuf**
+ *   rubriques sont en Modification — un profil partiel n'ouvre aucune écriture hors des projets ;
+ * - archiver, mettre de côté, abandonner, retirer hors des projets (cas 20 et ses sœurs) : seulement si les neuf rubriques
+ *   sont en Suppression.
+ * Une écriture n'est émise que si sa cible au catalogue est l'espace : une portée « espace » ne peut donc ouvrir aucune
+ * écriture dans un projet. Profil `null` ou refusé par le schéma : liste vide.
+ */
+export function compileProfileWorkspace(profile: AccessProfile | null): AccessPermission[] {
+  const p = readable(profile);
+  if (!p) return [];
+  const { every, anyElementEdit } = reader(p);
+  const out: AccessPermission[] = [];
+  const add = (method: string) => out.push({ grant: { kind: 'capability', method }, scope: { kind: 'workspace' } });
+  for (const [method, precision] of Object.entries(CAPABILITY_PRECISIONS)) {
+    const place = profilePlaceOf(method, precision);
+    switch (place.kind) {
+      case 'read':
+        add(method);
+        break;
+      case 'people-names':
+        if (anyElementEdit) add(method);
+        break;
+      case 'people-list':
+      case 'workspace':
+        if (precision.target.kind === 'workspace' && every(profileRightOf(method))) add(method);
+        break;
+      default:
+        break;
+    }
+  }
+  return sorted(out);
 }
