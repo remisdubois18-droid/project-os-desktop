@@ -318,6 +318,16 @@ describe('EQUIPE-DROITS 5 — historique du lien : propre au poste, minimisé, r
     expect(() => w.db().run("INSERT INTO people_account_links (person_id, account_id, by_account_id, changed_at, linked) VALUES ('p', 'a', 'b', 'd', 2)")).toThrow();
   }, 120_000);
 
+  it('un poste au logiciel plus ancien (sans `people.0003_account_links`) refuse la base migrée : `WORKSPACE_TOO_NEW`', async () => {
+    const w = await team();
+    const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
+    const { pendingMigrations } = await import('../../src/backend/db/migrations');
+    const modules = (older: boolean) =>
+      BACKEND_MODULES.map((m) => ({ module: m.id, migrations: (m.migrations ?? []).filter((x) => !(older && x.id === 'people.0003_account_links')) }));
+    expect(pendingMigrations(w.db(), modules(false))).toEqual([]);
+    expect(() => pendingMigrations(w.db(), modules(true))).toThrowError(expect.objectContaining({ code: 'WORKSPACE_TOO_NEW' }));
+  }, 120_000);
+
   it('export anonymisé réel : les identifiants de Paul et de Claire sont remplacés, leurs noms n’y figurent pas, la date du lien reste ; exporté par Paul, son identifiant reste', async () => {
     const w = await team();
     await w.as(w.paul);
