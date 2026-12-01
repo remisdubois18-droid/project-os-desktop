@@ -209,3 +209,67 @@ describe('S2c-3, `trait-rubrics` : `documents.generate` sans document ne crée q
   });
 });
 
+describe('S2c-3, `all-elements` : état réel qui justifie le classement (aucun refus à prouver)', () => {
+  it('les sept méthodes', () => {
+    expect(methodsOf('all-elements')).toEqual(['docReview.changeVisa', 'docReview.close', 'docReview.giveVisa', 'docReview.inscribeVisa', 'docReview.withdraw', 'documents.syncExternal', 'meetings.restoreAttachmentFile']);
+  });
+
+  it('`meetings.restoreAttachmentFile` ne passe pas par `context()` (pièce rattachée à une action : fichier rétabli) et n’écrit rien en base', async () => {
+    const w = await world();
+    const { app } = w;
+    const p = await w.parts('D');
+    // Sur une réunion : le fichier manquant est reposé, sans événement ni ligne changée.
+    unlinkSync(p.attachment.absolutePath);
+    const rowBefore = db(app).get('SELECT * FROM meeting_attachments WHERE id = ?', p.attachment.id);
+    const before = { ...traces(app), meetingRev: (await app.call('items.get', { id: w.meeting.id })).rev };
+    const restored = await app.call('meetings.restoreAttachmentFile', { id: p.attachment.id });
+    expect(restored.file.state).toBe('available');
+    expect(existsSync(p.attachment.absolutePath)).toBe(true);
+    expect({ ...traces(app), meetingRev: (await app.call('items.get', { id: w.meeting.id })).rev }).toEqual(before);
+    expect(db(app).get('SELECT * FROM meeting_attachments WHERE id = ?', p.attachment.id)).toEqual(rowBefore);
+
+    // Rattachée en base à une action : le service ne relit pas le type (pas de « Cet élément n’est pas une réunion. »).
+    // Si ce service se met à refuser, cet essai tombe et le classement `all-elements` est relu.
+    w.reattach(p, w.task.id);
+    const frozen = traces(app);
+    const onTask = await app.call('meetings.restoreAttachmentFile', { id: p.attachment.id });
+    expect(onTask.meetingId).toBe(w.task.id);
+    expect(onTask.file.state).toBe('available');
+    expect(onTask.relativePath).toBe(`files/meetings/${w.task.id}/${p.attachment.id}-${p.attachment.fileName}`);
+    expect(existsSync(onTask.absolutePath)).toBe(true);
+    expect(traces(app)).toEqual(frozen);
+  });
+
+  it('`docReview.*` (cinq) et `documents.syncExternal` agissent sur un document d’un type rangé en Réunions, sans relire le type', async () => {
+    const w = await world();
+    const { app } = w;
+    const nadia = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    // Document d'un type à deux traits : `documents.importFile` l'accepte (trait « document »), sa rubrique est Réunions.
+    const doc = await app.call('documents.importFile', { projectId: w.alpha.id, typeKey: 'seance', sourcePath: writeDocx(join(env.root, 'Seance.docx')), title: 'Dossier de séance' });
+    expect(profileRubricOfTraits(TYPES.find((t) => t.key === doc.item.typeKey)!.traits)).toBe('reunions');
+    const v1 = doc.versions[0]!;
+    const open = async () => (await app.call('docReview.open', { documentId: doc.item.id, versionId: v1.id, version: 1, reviewers: [{ accountId: nadia.id, name: 'Nadia' }, { accountId: null, name: 'Maître Durand' }] })).circuits[0]!;
+
+    const first = await open();
+    const [rNadia, rDurand] = first.reviewers;
+    let list = await app.call('docReview.giveVisa', { reviewerId: rNadia!.id, verdict: 'favorable' });
+    expect(list.circuits[0]!.reviewers[0]!.verdict).toBe('favorable');
+    list = await app.call('docReview.inscribeVisa', { reviewerId: rDurand!.id, verdict: 'favorable', source: 'courriel du 3 mars' });
+    expect(list.circuits[0]!.reviewers[1]).toMatchObject({ verdict: 'favorable', inscribed: true });
+    list = await app.call('docReview.changeVisa', { reviewerId: rNadia!.id, verdict: 'unfavorable', reason: 'Chapitre 2 à revoir', cause: 'Relecture complète' });
+    expect(list.circuits[0]!.reviewers[0]!.verdict).toBe('unfavorable');
+    list = await app.call('docReview.close', { circuitId: first.id });
+    expect(list.circuits.find((c) => c.id === first.id)!.state).toBe('closed');
+    const second = await open();
+    list = await app.call('docReview.withdraw', { circuitId: second.id });
+    expect(list.circuits.find((c) => c.id === second.id)!.state).toBe('withdrawn');
+
+    // Relevé direct d'un document géré de ce type : accepté, une version « hors application » est enregistrée.
+    const working = (await app.call('documents.pathToOpen', { documentId: doc.item.id })).path;
+    writeFileSync(working, 'texte modifié hors de l’application, assez long pour changer la taille et l’empreinte');
+    const recorded = await app.call('documents.syncExternal', { documentId: doc.item.id });
+    expect(recorded.map((r) => r.documentId)).toEqual([doc.item.id]);
+    expect((await app.call('documents.get', { documentId: doc.item.id })).versions.length).toBe(2);
+  });
+});
+
