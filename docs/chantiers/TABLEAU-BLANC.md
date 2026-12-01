@@ -3196,3 +3196,20 @@ identique, arbre propre) — **toutes tuées**. Sorties réelles :
   confirmer.
 
 **Questions au propriétaire** : aucune.
+
+### 2026-12-01 — TB-7, relance 2 : moment C et intégration (coordination)
+
+- **Relecture indépendante du moment C** (niveau 3, Fable 5.2, `73e3b00a1..5008fa79b`) : « **conforme avec réserves** », aucun
+  bloquant. Les trois images du relevé (PNG opaque, PNG transparent, JPEG), décodées à part, passent toutes les nouvelles bornes ;
+  l'entrée n'a qu'un chemin (canevas puis `toBlob`) : la forme de la source ne peut pas atteindre le rangement ; bornes au stage
+  `stored` seulement ; mutations M14 à M23 tuées à la lecture des essais ; périmètre conforme (seul code : `whiteboard-image.ts`).
+  Mineurs : deux entrées d'essai changées sans nécessité (`gray` retiré, dit au journal) ; phrase « segment SOS d'une longueur
+  inattendue » inexacte quand seul n est hors bornes (fichier écrit à la main seulement) ; mutations jouées sur les essais
+  d'unité seulement. *(Orchestrateur, moment C, D-274.)*
+- **Demandes, au plus prudent, réversibles** : **R2-D1 accordée** (types de couleur 2 **et** 6 gardés : le type 2 n'ouvre aucune
+  place, et le refuser risquerait de refuser un collage si une fenêtre écrit du RVB) ; **R2-D2, R2-D3, R2-D4 (avec le mineur m1),
+  R2-D5 accordées**. *(Orchestrateur, D-274.)*
+- **Limites gardées** : relevé fait sous Linux, une version d'Electron, petites images ; à rejouer sous Windows avec une grande
+  image avant de clore UC-27 et UC-16. Non mesuré de bout en bout : coller une source en gris, à palette, de 16 bits, un JPEG CMJN
+  (le raisonnement sur le canevas le couvre). Octets libres inhérents restants : nombre d'`IDAT` et de `SOS`, 7 octets du JFIF,
+  tables, descripteurs de composantes. *(Orchestrateur, D-274.)*
