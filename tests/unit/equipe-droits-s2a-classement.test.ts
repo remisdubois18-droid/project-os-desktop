@@ -107,7 +107,9 @@ describe('S2a, point 1 : classement de chaque capacité du catalogue', () => {
     const cases: [string, ProfilePlace][] = [
       // Projet et étapes : places projet:edit, phases:edit, phases:validate.
       ['projects.update', { kind: 'rubric', rubric: 'pilotage', line: 'projet' }],
-      ['survey.answer', { kind: 'rubric', rubric: 'pilotage', line: 'projet' }],
+      ['survey.create', { kind: 'rubric', rubric: 'pilotage', line: 'projet' }],
+      // S2c-1 : attente changée. Avant : `survey.answer` en « Projet et étapes ». Depuis S2c-1 : « à confirmer » (remplace une réponse sans retour).
+      ['survey.answer', { kind: 'outside', reason: 'a-confirmer' }],
       ['phases.plan', { kind: 'rubric', rubric: 'pilotage', line: 'phases' }],
       ['phases.decide', { kind: 'rubric', rubric: 'pilotage', line: 'phases' }],
       // Temps, Réunions (enregistrements compris), Documents (visa compris).
