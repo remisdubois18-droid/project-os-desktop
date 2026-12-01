@@ -75,4 +75,22 @@ describe('BAO-16, lot B : origine, valeur gardée, rejeu', () => {
     }
     for (const x of [w.a, w.n]) expect(refusedHere(x)).toEqual([]);
   }, 300_000);
+
+  it('m1 : un nom de règle avec U+202E reçu d’un autre poste est refusé au rejeu ; un geste légitime de N après lui arrive partout', async () => {
+    const w = await world();
+    const { one } = await boards(w);
+    const pid = one.p.id;
+    await settle(w);
+    const rule = (await w.n.call('rule.create', { projectId: pid, viewKey: VIEW, name: 'Règle N', spec: spec(one.b.id) as never })).rules[0]!;
+    rewrite(w.n, 'rule.create', (p) => ({ ...p, name: 'Rè\u202egle N' }));
+    const after = (await w.n.call('rule.create', { projectId: pid, viewKey: VIEW, name: 'Légitime après', spec: spec(one.a.id) as never })).rules.find((r) => r.name === 'Légitime après')!;
+    await settle(w);
+    for (const x of [w.a, w.p]) {
+      expect(db(x).all('SELECT name FROM automation_rules WHERE id = ?', rule.id), 'aucune ligne de la règle forgée').toEqual([]);
+      expect(db(x).all('SELECT name FROM automation_rules WHERE id = ?', after.id)).toEqual([{ name: 'Légitime après' }]);
+    }
+    const traced = [...failedHere(w.a), ...failedHere(w.n), ...failedHere(w.p), ...refusedHere(w.a), ...refusedHere(w.n), ...refusedHere(w.p)];
+    expect(traced.length).toBeGreaterThan(0);
+    for (const t of traced) expect(t.method).toBe('rule.create');
+  }, 300_000);
 });

@@ -7,14 +7,14 @@
  *
  * Deux usages d'une même règle de nettoyage (`cleanLine`, partagée avec le collage) : la **sauvegarde** refuse, à l'origine, tout
  * texte qui n'est pas déjà propre (invisible ou trompeur, blancs aux bouts) ; **au rejeu**, seuls les contrôles et les marques de
- * direction sont refusés (`CONTROL_CHARS`, `DIRECTION_CHARS` ; B2, B3 de D-274) et la valeur reçue est gardée telle quelle — deux
+ * direction sont refusés (`rejectsText` au rejeu ; B2, B3 de D-274) et la valeur reçue est gardée telle quelle — deux
  * postes de versions différentes ne divergent pas. La **lecture** (`readTemplate`) ne se fie à rien de ce qui est stocké (un fichier
  * du projet forgé n'est pas contrôlé sur ces colonnes) : texte nettoyé, bornes tenues, sinon le modèle est marqué « inutilisable » —
  * jamais une exception ; une clé de champ gardée n'y est jugée que sur les contrôles, la direction et les blancs aux bouts.
  */
 import { cleanLine } from './board-paste';
 import { LABEL_NAME_MAX, LABELS_PER_CARD_MAX } from './labels';
-import { CONTROL_CHARS, DIRECTION_CHARS } from './text';
+import { rejectsText } from './text';
 
 /** Bornes [H] : modèles actifs par projet, titre, cases, texte d'une case, étiquettes, taille des champs (JSON). */
 export const TEMPLATES_MAX = 50;
@@ -46,8 +46,8 @@ export interface TemplateDraft {
 }
 
 const clean = (v: string): boolean => v !== '' && v === cleanLine(v);
-/** Texte gardé ou reçu d'un autre poste (rejeu, lecture) : non vide, sans blanc aux bouts, sans contrôle ni marque de direction. */
-const kept = (v: string): boolean => v !== '' && v === v.trim() && !CONTROL_CHARS.test(v) && !DIRECTION_CHARS.test(v);
+/** Texte gardé ou reçu d'un autre poste (rejeu, lecture) : non vide, sans blanc aux bouts, sans contrôle ni marque de direction (`rejectsText` au rejeu). */
+const kept = (v: string): boolean => v !== '' && v === v.trim() && !rejectsText(v, { replayed: true });
 
 /** Valeurs de champ admises (celles de `fieldValueSchema`) : texte, nombre, booléen, liste de textes, rien. */
 const isFieldValue = (v: unknown): boolean => v === null || typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (Array.isArray(v) && v.every((x) => typeof x === 'string'));
