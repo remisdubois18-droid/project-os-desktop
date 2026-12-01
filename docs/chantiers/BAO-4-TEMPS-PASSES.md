@@ -2922,3 +2922,39 @@ La méthode du service est nouvelle chez BAO-4. Elle réutilise `valueActuals` e
 - À reprendre avec S1-D1 : essai « personne retirée = aucun taux » (m1), essai « projet à la corbeille → `null` » (m2), arrondi par jour
   à connaître de BAO-24 (m3 : sommer les jours ou accepter un écart au centime), m4 réglé par la résolution de BAO-5.
 - (b) à (e) : choix prudents de la session gardés. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+## BAO-4 source S1, essais restants, lancement (moment A, ORCH)
+
+- Relecture indépendante du moment A (niveau 1, Opus 5.5) : « à corriger, deux bloquants » ; corrections reprises ci-dessous. *(Orchestrateur, moment A, D-274.)*
+- **Session commune** : Arbre lu : `claude/orch-sauvegarde`, tête relevée sur `82b70b1ad` (même code que `196f18099` ; lecture seule). Numéros de ligne relevés sur cette tête. 2b-D4 (aide d'essai commune des mots de BAO-8) est hors de cette reprise : elle touche `tests/unit-web/bao24-*`, tenu par BAO-24 relance 2 ; elle vient après. Sans objet vérifié : aucune branche non intégrée ne porte BAO-8, BAO-15 ni BAO-4 (`git branch -r --no-merged HEAD`). *(Orchestrateur, moment A, D-274.)*  **En tête (niveau).** **Une seule session** (décision de la coordination, D-274), au **niveau 2, Sonnet 5.5, effort moyen**, sur la branche `claude/budget-essais-reprise`, avec **trois commits dans l'ordre BAO-8, BAO-15, BAO-4 S1** et le journal dans chaque fiche. Aucune ne touche un droit, un filtre d'accès ni une donnée personnelle : les trois ne font que des essais, et BAO-8 une retouche possible de calcul pur. Si une session doit toucher `src/backend/modules/access/**`, `src/core/access/**` ou `budgetOfReadLines`, elle s'arrête : c'est le niveau 3 et le passage CH-277 (session EQUIPE-DROITS 1b en cours). **Seulement des essais** : BAO-15 et BAO-4 S1. BAO-8 : des essais et, peut-être, une retouche de `budget-outlook.ts` (voir la question 1). **Chevauchements** : aucun avec BAO-24 relance 2 (`src/core/finance/earned-value.ts`, `tests/*/bao24-*`, guide 06) ni avec EQUIPE-DROITS 1b (CH-277). **Interdit à cette session : le guide 06** (BAO-24 y écrit) ; tout texte de guide est demandé à la coordination. **Ordre** : BAO-8, puis BAO-15, puis BAO-4 S1, un commit chacun (fichiers disjoints). *(Orchestrateur, moment A, D-274.)* *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 2 : Sonnet 5.5, effort moyen.** Raison : un essai et une limite, aucune règle ni droit. Branche `claude/budget-essais-reprise` (troisième commit), même session que BAO-8 et BAO-15, partie de `5be6bcb56` ou plus récente. **UC** : UC-15, UC-18. Demande : `BAO-4-TEMPS-PASSES.md` l. 2922-2923. *(Orchestrateur, moment A, D-274.)*
+- **Constat vérifié : m1 et m2 sont déjà faits.** `tests/integration/bao4-realise-valorise.test.ts` l. 215 (« personne retirée de la liste : son temps est sans taux », avec un lecteur enveloppé qui rendrait un taux) et l. 251 (« projet à la corbeille : `null` »), arrivés avec S1-D1 (`be154a52e`). **m4** est réglé par la résolution de BAO-5 (l. 261). Ne les refaire pas : la session le dit au journal, avec les deux numéros de ligne. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **m3, arrondi par jour** : un essai qui fige la limite dite à la fiche (l. 2247-2248) ; `valuedForEarnedValue` (`src/backend/modules/timesheets/service.ts` l. 303-345) arrondit chaque jour de chaque élément (`valueActuals`, `src/core/timesheets/valued.ts` l. 85, 145), le total de `valueActuals` est arrondi une seule fois (l. 146). Jeu écrit à la main où les jours ne tombent pas au centime (Paul à 10,01 € par j, 0,25 j sur trois jours, seul sur l'élément A : jours 2,50 × 3 = 7,50 ; total 7,5075 → 7,51 ; aucun demi-centime), attendu **calculé à la main** : somme des jours d'un côté, total arrondi de l'autre, écart de 1 centime dit dans le nom de l'essai. L'essai d'égalité de la l. 155 reste (montants au centime).
+2. **Rien dans `earned-value.ts`** (BAO-24, session en cours) : la session n'y touche pas, ne change pas le calcul de `valued.ts`, ne « corrige » pas l'écart. Si un essai montre une erreur autre qu'au centime, elle est écrite rouge et envoyée en demande, non corrigée.
+3. Le journal de BAO-4 reprend la limite en une phrase pour BAO-24 2b (le guide 06 la dira : demande à la coordination, texte proposé).
+
+**Fichiers** (seuls modifiables) : `tests/integration/bao4-realise-valorise.test.ts`, `docs/chantiers/BAO-4-TEMPS-PASSES.md` (journal). **Jamais** : `src/core/finance/earned-value.ts`, `src/backend/modules/finance/earned-value.ts`, `tests/*/bao24-*`, guide 06, `valued.ts` et `service.ts` (aucune correction ici). *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** : Paul à 10,01 € par j, 0,25 j sur trois jours (élément A) ; Claire à 100 € par j, 1 j (élément B, montant exact) ; Hugo sans taux. Écart total : 1 centime ; attendus écrits à la main avant d'exécuter. **Mutations** (chacune tuée) : (c1) `valuedForEarnedValue` somme les temps d'un élément avant d'arrondir : l'essai rougit ; (c2) arrondi retiré : rougit ; (c3) le total arrondi par jour au lieu d'une fois : l'essai d'égalité de l'écart rougit. **Rejeu** : `npx vitest run tests/integration/bao4-realise-valorise.test.ts tests/unit/bao4-valorise.test.ts tests/integration/bao4-fusion.test.ts` ; `npm run typecheck` ; `npm run lint:boundaries` ; pas d'e2e (aucun écran). *(Orchestrateur, moment A, D-274.)*
+
+---
+
+### Passages à inscrire (inscrits au registre par la coordination)
+
+Aucun passage nouveau n'est nécessaire si la session reste dans ses fichiers (tous sont ceux de BAO-8, BAO-15 et BAO-4). Passages **conditionnels**, numéroté **CH-281** s'il y en a (aucun passage hors des essais des trois chantiers, sauf ceux-ci) :
+
+- **CH-281** (conditionnel) : `docs/guide/06-risques-budget.md`, une phrase sur la limite « arrondi par jour » (BAO-4 S1). La question 1 étant close sans masquage, aucune phrase sur la rangée « Non réparti » à 0 sauf demande de la coordination. À écrire après BAO-24 relance 2 et 2b, qui y ajoutent des lignes (ajouts seuls). Aucune ligne à inscrire avant.
+- **CH-281** (conditionnel, sans objet tant que la question 1 ne change rien) : `src/core/contracts/api/finance.ts`, commentaire de `plannedSplitIssue` et de `plannedUnallocated` (« Non réparti » à 0 : présent ou absent), uniquement si le comportement change. Les lignes exactes sont à relever au moment par la coordination (contrat tenu par elle).
+
+### Décisions de la coordination (D-274, au plus prudent, signalées au propriétaire)
+
+1. **BAO-8, rangée « Non réparti » à 0** : ne rien changer à l'écran ni à l'export ; figer le comportement par un essai ; limite écrite au journal. Pas de question au propriétaire.
+2. **BAO-8, prévu négatif avec répartition** : garder, figer par un essai, le dire au journal.
+3. **BAO-8, sens des mineurs « séparateur des milliers » et « colonne de l'année »** : la coordination n'a pas d'autre texte que `docs/STATUS.md` l. 132 ; la session procède par les sondes et dit au journal ce qu'elle a compris.
+4. **BAO-4 S1, m3** : close, déjà décidé (BAO-24 l. 448-450 et 2a-D4 : écart accepté, figé par un essai, aucun changement de calcul).
+5. **Regroupement** accepté : une seule session (niveau 2, Sonnet 5.5, effort moyen), branche `claude/budget-essais-reprise`, trois commits dans l'ordre BAO-8, BAO-15, BAO-4 S1, journal dans chaque fiche.
+6. Aucun passage hors des essais des trois chantiers, sauf ceux que la consigne nommait déjà : numérotés CH-281 s'il y en a.
+7. **Passages** : aucun accordé à cette session ; la phrase du guide sur l'arrondi par jour est déjà écrite (2a-D4) ; tout besoin hors des essais des trois chantiers est une demande à la coordination. *(Orchestrateur, moment A, D-274.)*

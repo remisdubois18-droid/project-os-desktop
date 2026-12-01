@@ -2631,3 +2631,121 @@ qui est déjà déposé. *(Orchestrateur, moment A, D-274.)*
   l. 91 verts sans changement. m2 (clés de champ jugées aussi sur la direction) : acté, plus prudent. À reprendre : m1 (essai
   d'intégration « nom de règle U+202E reçu, refusé au rejeu ») et m4 (commentaire de `judgeMotive`) ; BAO-16-D14 (aide `rejectsText`) à
   une prochaine tranche courte. Intégrés dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+## BAO-16, reprise du nettoyage des textes : m1, m4, D14, lancement (moment A, ORCH)
+
+- Relecture indépendante du moment A (niveau 1, Opus 5.5) : « conforme avec réserves » ; corrections reprises ci-dessous. *(Orchestrateur, moment A, D-274.)*
+
+> **Constat de départ (tête `196f18099`, relevé sur `82b70b1ad` : même code, docs seulement, aucune ligne citée n'a bougé ; lecture seule)** [Constat vérifié] : la partie « lot G » de BAO-16-D14 est **déjà faite** à
+> l'intégration du lot G (`src/core/extensions/panel.ts` l. 6-9 renvoie à `hasInvisibleChar` et à `panelTextProblem`) : rien à y faire.
+> Restent : m1, m4 et la partie « lot B » de BAO-16-D14 (aide `rejectsText`). Aucune aide `rejectsText` dans `src/` ; aucune branche
+> non intégrée sur ces chemins (`git branch -r --no-merged HEAD` : aucune branche `bao-16`). *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 1 : Opus 5.5, effort moyen.** Raison : remaniement sans changement de règle (D-267 réponse 1, Q2 et correction 1 de D-274
+  déjà décidées) ; aucun droit, aucune donnée personnelle. Branche `claude/bao-16-nettoyage-reprise`, partie de `5be6bcb56` ou plus récente (branche
+  `claude/orch-sauvegarde`). **UC** : UC-16, UC-42 (aucun UC clos). Passage **CH-278**. *(Orchestrateur, moment A, D-274.)*
+- **Au début** : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-16` ; relever sur la tête chaque ligne citée
+  ci-dessous et écrire au journal celles qui ont bougé. Aucune session en cours ne touche ces fichiers (BAO-24 relance 2, EQUIPE-DROITS
+  étape 1b : fichiers disjoints). *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **BAO-16-D14, l'aide commune.** Dans `src/core/domain/text.ts`, juste après `DIRECTION_CHARS` (l. 131-137), une aide exportée
+   `rejectsText(value: string, { replayed = false, kept = null }: { replayed?: boolean; kept?: string | null } = {}): boolean`.
+   Elle rend `true` si le texte est refusé : `value.trim() !== kept && (replayed ? CONTROL_CHARS.test(value) || DIRECTION_CHARS.test(value)
+   : hasInvisibleChar(value))`. C'est **mot pour mot** la composition d'aujourd'hui ; aucune famille ajoutée ni retirée. Commentaire :
+   origine (liste unique), valeur gardée (comparée après `trim()`), rejeu ou lecture d'une valeur reçue (contrôles et direction seuls,
+   B2, B3 de D-274). Pas d'options `tab` ni `lineBreaks` : aucun appelant n'en a besoin ; un besoin futur est une demande. *(Orchestrateur, moment A, D-274.)*
+2. **Les quatre appelants la réemploient** (CH-12), sans changer de sens ni de phrase :
+   - `src/core/domain/automation-rules.ts` l. 125 (`cleanRuleName`) : `const refused = rejectsText(raw, { replayed, kept });`.
+     Import l. 19 : `CONTROL_CHARS` et `DIRECTION_CHARS` retirés ; `hasInvisibleChar` et `stripInvisibleChars` restent (l. 129, B5).
+   - `src/core/domain/checklist-cases.ts` l. 26 (`normalizeAssignee`) : `if (rejectsText(value, { replayed, kept })) return …` ;
+     import l. 8.
+   - `src/core/domain/checklist-lists.ts` l. 26 (`normalizeListTitle`) : même chose sur `title` ; import l. 5.
+   - `src/core/domain/board-templates.ts` l. 50 (`kept`) : `v !== '' && v === v.trim() && !rejectsText(v, { replayed: true })` ;
+     import l. 17. Les commentaires l. 8-11 et l. 49 nomment `rejectsText` au lieu des deux constantes.
+   Les commentaires de tête des trois aides (`automation-rules.ts` l. 114-120, `checklist-cases.ts` l. 17-21, `checklist-lists.ts`
+   l. 18-22) renvoient à `rejectsText`. Les services (`rules/service.ts` l. 193 et 225, `checklists/service.ts`) ne changent pas. *(Orchestrateur, moment A, D-274.)*
+3. **m4.** `src/core/domain/project-relay.ts` l. 128, commentaire de `judgeMotive` seulement. Il dit aujourd'hui « sans caractère de
+   contrôle », moins que la règle. Texte proposé : « Motif : 3 à 500 caractères, texte propre (`isCleanText`), blancs coupés, sans
+   caractère invisible ou trompeur (`hasInvisibleChar`, liste unique ; emoji composés admis) ni forme d'UUID. Saisie au poste, jamais
+   rejouée (`projectfile.take` et `projectfile.reclaim` sont « station » dans `sync/recovery-fields.ts`). » Le code de
+   `judgeMotive` ne change pas (il n'entre pas dans `rejectsText` : ni `kept` ni rejeu). *(Orchestrateur, moment A, D-274.)*
+4. **m1.** Dans `tests/integration/bao-16-nettoyage-b.test.ts`, un essai nouveau après l. 77 : un nom de règle avec U+202E **reçu**
+   d'un autre poste est **refusé au rejeu**. Même montage que l'essai l. 54-77 (`world`, `boards`, `rewrite`, `settle`). L'essai écrit
+   l'échappement `'Rè‮gle N'`, jamais le caractère brut (B1). *(Orchestrateur, moment A, D-274.)*
+5. **Rien d'autre.** Aucune phrase de refus changée ; aucun écran, aucun service, aucun contrat ; aucune liste locale nouvelle ; aucun
+   autre appelant de `hasInvisibleChar` migré. Pas de guide : rien ne change pour la personne. *(Orchestrateur, moment A, D-274.)*
+
+**Fichiers** (seuls modifiables) : `src/core/domain/text.ts` (ajout seul après l. 137 : `rejectsText` et son commentaire ; l. 1-137 inchangées) ; `src/core/domain/automation-rules.ts`
+(l. 19, 114-125) ; `src/core/domain/checklist-cases.ts` (l. 8, 17-26) ; `src/core/domain/checklist-lists.ts` (l. 5, 18-26) ;
+`src/core/domain/board-templates.ts` (l. 8-11, 17, 49-50) ; `src/core/domain/project-relay.ts` (l. 128 seulement) — tous par le passage
+CH-278 ; essais de BAO-16 : `tests/unit/bao-16-nettoyage-reprise.test.ts` (nouveau), `tests/unit/bao-16-nettoyage-b.test.ts`
+(l. 108-114), `tests/integration/bao-16-nettoyage-b.test.ts` (ajout) ; cette fiche (journal). Jamais `.github/`, le registre,
+`docs/STATUS.md`, `docs/DECISIONS.md`, `docs/CONTRACTS.md`, `tests/unit/texte-invisibles.test.ts`, `tests/unit/bao-16-nettoyage-e.test.ts`. *(Orchestrateur, moment A, D-274.)*
+
+**Attente changée volontairement** (ancienne et nouvelle au journal) : `tests/unit/bao-16-nettoyage-b.test.ts` l. 113,
+`toContain('hasInvisibleChar')` devient `toContain('rejectsText')` pour les trois fichiers, et l. 112 ajoute
+`not.toMatch(/CONTROL_CHARS\.test|DIRECTION_CHARS\.test/)`. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** (`it.each`, échappements seuls) *(Orchestrateur, moment A, D-274.)*
+- `tests/unit/bao-16-nettoyage-reprise.test.ts`, contre la tête (rouge : `rejectsText` n'existe pas) :
+  - Marc saisit le nom de règle « a U+00AD b » : refusé à l'origine ; reçu (`replayed`) : admis ; gardé (`kept`, avec blancs autour) :
+    admis.
+  - Paul saisit « a U+202E b » : refusé à l'origine, au rejeu, et aussi s'il diffère de la valeur gardée.
+  - Claire saisit une famille (👨 U+200D 👩 U+200D 👧) : admise partout.
+  - Hugo : « a U+2028 b » refusé à l'origine et au rejeu (limite écrite au lot B) ; « a U+061C b » refusé à l'origine, admis au rejeu.
+  - **Équivalence** : pour une table de valeurs (les quatorze du lot B, unité l. 33-47, plus famille, vide, blancs aux bouts) et
+    les quatre combinaisons `replayed` × `kept`, `rejectsText` donne la même réponse que l'ancienne composition écrite dans l'essai.
+  - Source : les quatre fichiers appelants n'ont plus `CONTROL_CHARS.test` ni `DIRECTION_CHARS.test` ; `text.ts` a une seule
+    définition de `rejectsText`, qui réemploie `CONTROL_CHARS`, `DIRECTION_CHARS` et `hasInvisibleChar` sans écrire de classe de caractères (`bao-16-nettoyage-a` unité l. 36 reste vert) ; aucun caractère invisible brut (`hasInvisibleChar(source, { tab: true, lineBreaks: true })`).
+- `tests/integration/bao-16-nettoyage-b.test.ts` (m1) : Nadia, sur N, crée la règle « Règle N » ; son opération en attente est
+  réécrite avec le nom « Rè U+202E gle N » (poste forgé) ; après `settle`, sur A et sur le point P, aucune ligne `automation_rules`
+  de cet id ; la trace du refus est une méthode `rule.create` (`failedHere` ou `refusedHere`, comme `t12-regles-forge.test.ts`
+  l. 125-127) ; un geste légitime de N après elle arrive partout. **Cet essai est vert dès le départ** (garde déjà tenue par
+  `cleanRuleName` ; `t12-regles-forge` l. 91 la touche déjà parmi d'autres forges ; cet essai la prouve seule, comme le demande la relecture). Le caractère brut de `t12-regles-forge` l. 91 est signalé au journal, sans être modifié. L'essai est prouvé par la mutation M3, et le journal le dit. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** (une à la fois, fichier remis après chacune, `cmp` identique ; chacune tuée) *(Orchestrateur, moment A, D-274.)*
+- M1 : exception `kept` retirée dans `rejectsText` (essais « gardé », lot B intégration l. 32-52 rouges).
+- M2 : `kept` comparé avant `trim()` (essai « gardé avec blancs » rouge).
+- M3 : `DIRECTION_CHARS` retirée du rejeu (m1 rouge, et `t12-regles-forge`).
+- M4 : `replayed` ignoré (essais « reçu » rouges, dont `bao-16-nettoyage-b` intégration l. 54-77).
+- M5 : `board-templates.ts` l. 50 appelle `rejectsText(v)` sans `replayed: true` (modèle ancien avec U+00AD : `bao-16-nettoyage-a`
+  rouge).
+- M6 : un appelant garde l'ancienne composition (essai de source rouge).
+- M7 : `CONTROL_CHARS` retirée du rejeu (essai de Hugo « U+2028 au rejeu » rouge). *(Orchestrateur, moment A, D-274.)*
+
+**Rejeu** (un seul vitest à la fois) *(Orchestrateur, moment A, D-274.)*
+- Unité, intégration, `unit-web` : `bao-16-nettoyage-*`, `texte-invisibles`, `t5-*`, `t7-*`, `t11-*`, `t12-*`, `corr-t12-*`
+  (dont `t5-modeles-deux-postes` l. 111 et `t12-regles-forge` l. 91), `f3-noyau-offre` ; importeurs relevés au lot B :
+  `cal-d-integration`, `t4-sans-effet`, `cal-echeances-jours`.
+- `npm run typecheck` ; `npm run lint:boundaries` ; `npm run lint:overlaps`.
+- e2e : `node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sm22-regles.spec.ts
+  tests/e2e/uc08-copie-regle.spec.ts tests/e2e/t12-regles.spec.ts tests/e2e/checklist.spec.ts tests/e2e/t7-listes.spec.ts
+  tests/e2e/t7-cases.spec.ts tests/e2e/t5-modeles.spec.ts --trace off`.
+- B1 à la fin : relecture par script de chaque fichier écrit (catégories Cc, Cf, Zl, Zp) ; l'outil d'écriture a déjà changé `\u`
+  suivi de quatre chiffres en caractère brut (lots 0, D, E). *(Orchestrateur, moment A, D-274.)*
+
+**Journal** : UC, fichiers, rouge puis vert (chiffres), mutations, rejeu, limites. Demande BAO-16-D14 : partie B faite, à fermer par
+la coordination ; réserves m1 et m4 : faites. Pas « terminé » avant l'intégration vérifiée sur l'assemblage. *(Orchestrateur, moment A, D-274.)*
+
+### Passages à inscrire (inscrits au registre par la coordination)
+
+- **CH-278** (accordé, titulaire COORD) — BAO-16, reprise du nettoyage (m4, D14) : `src/core/domain/text.ts` (ajout seul
+  après l. 137 : `rejectsText` et son commentaire ; l. 1-137 inchangées ; titulaire COORD, `TECH.normalisation-texte`,
+  comme CH-243) ; `src/core/domain/automation-rules.ts` l. 19 et 114-125 ; `src/core/domain/checklist-cases.ts` l. 8 et 17-26 ;
+  `src/core/domain/checklist-lists.ts` l. 5 et 18-26 ; `src/core/domain/board-templates.ts` l. 8-11, 17 et 49-50 ;
+  `src/core/domain/project-relay.ts` l. 128 (commentaire seul) ; `FICHIER_ATTRIBUE_AILLEURS`. Titulaires : T5, T7, T11, CAL, F3 clos,
+  donc COORD (même recoupement que le tableau « Constat vérifié », lignes 2, 4, 8, 9, 10). Mêmes bornes que CH-247, CH-248, CH-249,
+  réduites à ces lignes.
+- Essais `tests/unit/bao-16-nettoyage-*.test.ts` et `tests/integration/bao-16-nettoyage-b.test.ts` : fichiers de BAO-16, aucun
+  passage. `tests/integration/t12-regles-forge.test.ts` et `tests/unit/texte-invisibles.test.ts` : lus, jamais modifiés.
+- Ordre avec les sessions en cours : aucun chevauchement (BAO-24 relance 2 : `src/core/finance/earned-value.ts`, `bao24-*`, guide 06 ;
+  EQUIPE-DROITS 1b, CH-277 : `access/service.ts`, `masking.ts`, `portfolio/dependencies.ts`, `reports/service.ts`). Lancement possible
+  en parallèle.
+
+### Décisions de la coordination (D-274, au plus prudent, signalées au propriétaire)
+
+- Passage **CH-278** accordé (titulaire COORD) sur `src/core/domain/text.ts` (ajout seul après l. 137) et les quatre appelants, plus le commentaire de `judgeMotive` (`project-relay.ts`).
+- Pas d'options `tab` ni `lineBreaks` dans `rejectsText` : accepté. Un besoin futur est une demande.
+- Relecture m3 : le caractère brut U+202E de l'essai `t12-regles-forge` (l. 91) est signalé au journal, l'essai n'est pas modifié.
+- Le commentaire de `judgeMotive` garde `hasInvisibleChar(value)` dans le code (`bao-16-nettoyage-e` unité l. 49 le lit).

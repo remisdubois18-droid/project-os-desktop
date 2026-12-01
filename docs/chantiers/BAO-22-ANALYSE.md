@@ -1133,3 +1133,91 @@ cumul seulement). *(Orchestrateur, moment A, D-274.)*
 ```
 
 ---
+
+## BAO-22, dossier d'opportunité : source unique de la phrase du score et suites, lancement (moment A, ORCH)
+
+- Relecture indépendante du moment A (niveau 1, Opus 5.5) : « à corriger, un bloquant » ; corrections reprises ci-dessous. *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 2 : Sonnet 5.5, effort moyen.** Raison : changement petit et mécanique (une constante déplacée, trois imports, un essai de plus),
+  sans règle de droits, sans donnée personnelle, sans contrat. Branche `claude/bao-22-reprise`, partie de `5be6bcb56` ou plus récente. **UC** : UC-17, UC-18,
+  UC-19. Rien dans cette demande n'exige le niveau 3. *(Orchestrateur, moment A, D-274.)* *(Orchestrateur, moment A, D-274.)*
+
+> **Demande venue de la relecture du moment C de l'étape 3** (journal de cette fiche, « Mineurs pour une relance », et « suite de la
+> coordination » du 2026-11-27) : la phrase « Ce score aide à comparer ; il ne décide pas. » est écrite deux fois dans le code (CH-12), et
+> le contrôle « le chemin est un dossier » devait être comparé à `budget-export.ts`. ANALYSES-DESSIN est intégré : la condition posée
+> est remplie. *(Orchestrateur, moment A, D-274.)* *(Orchestrateur, moment A, D-274.)*
+
+**Constat de la coordination, relevé sur `82b70b1ad`** (à confirmer au début, `git grep`) : la phrase est écrite dans deux constantes. `MATRIX_AID_NOTE`
+(`src/renderer/features/analyses/analyses-text.ts` l. 67) est lue par `DecisionMatrixContent.tsx` (l. 197 et 209) et par `MatrixBars.tsx`
+(l. 12 et 45). `OPPORTUNITY_MATRIX_AID` (`src/core/analyses/opportunity-print.ts` l. 37-38) est lue l. 95 seulement. Le noyau ne peut pas
+importer l'écran : la source unique va donc dans le noyau. *(Orchestrateur, moment A, D-274.)* *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)* *(Orchestrateur, moment A, D-274.)*
+1. **Une seule constante**, `MATRIX_AID_NOTE`, écrite dans `src/core/analyses/decision-matrix.ts` (près de `MATRIX_SCORE_OPTIONS`, l. 17),
+   avec son commentaire : « phrase unique de l'aide, lue par l'écran, les barres et le dossier imprimé (CH-12) ». Le texte ne change pas
+   d'un signe : « Ce score aide à comparer ; il ne décide pas. » (point final compris).
+2. `src/core/analyses/opportunity-print.ts` : retirer `OPPORTUNITY_MATRIX_AID` (l. 37-38, commentaire compris), importer `MATRIX_AID_NOTE`
+   de `./decision-matrix` (l. 10 l'importe déjà pour `scoreDecisionMatrix` : ajouter le nom à cet import), et l'employer l. 95. Aucun
+   autre usage de `OPPORTUNITY_MATRIX_AID` n'existe dans `src/` ni `tests/` (à vérifier par `git grep`).
+3. `src/renderer/features/analyses/analyses-text.ts` l. 66-67 : la constante locale est remplacée par `export { MATRIX_AID_NOTE } from
+   '../../../core/analyses/decision-matrix';` avec un commentaire d'une ligne (« source : noyau »). **Ainsi `DecisionMatrixContent.tsx` et
+   `MatrixBars.tsx` (fichiers à attribution double, CH-257) ne sont pas touchés** et leurs essais gardent leur import.
+4. **Un essai de source unique** : la phrase **entre guillemets de code** (`'…'`, `"…"` ou `` `…` ``) n'apparaît dans aucun fichier de `src/` sauf `decision-matrix.ts`. Les commentaires ne comptent pas : `MatrixBars.tsx` l. 6 la cite dans un commentaire (CH-257, non modifié) (lecture des
+   fichiers, comme font les essais de frontières) ; et l'écran de la matrice, les barres et le HTML du dossier imprimé portent tous trois
+   exactement `MATRIX_AID_NOTE`.
+5. **Contrôle « le chemin est un dossier »** (`src/backend/modules/analyses/export-pdf.ts` l. 45). Constat de la coordination : la ligne est
+   **identique** à `src/backend/modules/finance/budget-export.ts` l. 50 (même condition, même code `VALIDATION`, même texte, même place :
+   avant `prepareExportTarget`). Elle n'est pas en double de `src/backend/util/export-target.ts` l. 72 : celle-ci ne voit que le nom **complété** par
+   `.pdf`, la ligne de `export-pdf.ts` voit le chemin **tapé** (un dossier « Exports » deviendrait sinon « Exports.pdf », accepté). **Ne rien
+   changer au code.** Ajouter l'essai manquant (aucun essai ne couvre ce refus aujourd'hui, à vérifier) : voir « Essais ». Dire au journal
+   que la comparaison est faite et conforme. Ne pas toucher `budget-export.ts` ni `export-target.ts`.
+6. Aucun texte visible ne change, aucun contrat, aucun rôle, aucune ligne du catalogue, aucune règle de calcul. Le guide 06 cite la phrase
+   (l. 1072, 1094, 1112) : le texte étant le même, **aucune ligne du guide ne change** ; le dire au journal.
+
+**Fichiers** (seuls modifiables) : `src/core/analyses/decision-matrix.ts`, `src/core/analyses/opportunity-print.ts`,
+`src/renderer/features/analyses/analyses-text.ts`, essais nouveaux `tests/unit-web/bao22-phrase-aide.test.ts` (écran et barres comme `bao22-matrice-ecran.test.ts` ; HTML du dossier par `opportunityPrintDocument` et `printHtml`, purs) et
+`tests/integration/bao22-dossier-refus-dossier.test.ts`, cette fiche (journal). **Jamais** : `DecisionMatrixContent.tsx`, `MatrixBars.tsx`
+(CH-257), `export-pdf.ts`, `budget-export.ts`, `export-target.ts`, `earned-value.ts`, `access/**`, `masking.ts`, `dependencies.ts`,
+`reports/service.ts`, le guide 06, `.github/`. Les essais existants (`bao22-matrice-ecran`, `bao22-dossier-pdf`, `bao22-droits`,
+`analyses-dessin-3-matrice`) ne changent pas : ils doivent rester verts sans retouche. *(Orchestrateur, moment A, D-274.)* *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** *(Orchestrateur, moment A, D-274.)* *(Orchestrateur, moment A, D-274.)*
+- **Source unique** (`bao22-phrase-aide.test.ts`) : Claire ouvre la matrice « Choix du progiciel » à l'écran : la phrase de l'aide est
+  `MATRIX_AID_NOTE` **importée de `src/core/analyses/decision-matrix.ts`** (jamais de `analyses-text.ts`) ; Paul affiche les barres : même phrase ; Marc exporte le dossier citant cette matrice : le HTML reçu par l'imprimeur
+  contient `MATRIX_AID_NOTE`. Lecture des fichiers : la phrase n'est écrite entre guillemets que dans `decision-matrix.ts`. Rouge avant le changement : elle l'est dans `analyses-text.ts` et dans `opportunity-print.ts`, et pas encore dans `decision-matrix.ts`.
+- **Destination qui est un dossier** (`bao22-dossier-refus-dossier.test.ts`, modèle `bao22-dossier-pdf.test.ts`) : Hugo exporte le dossier vers
+  un dossier existant créé sous `env.root` (hors de l'espace, comme `exportTo`) : refus `VALIDATION`, texte « Le chemin indiqué est un dossier : ajoutez un nom de fichier. », **aucun appel à
+  l'imprimeur, aucune lecture** (`projects.get` et `analysis.get` non appelés, comme l'essai de destination refusée de ce fichier) et
+  aucun fichier écrit ; même refus pour un dossier nommé sans extension (« Exports », qui deviendrait « Exports.pdf ») ; Nadia exporte vers
+  un nom neuf : permis (témoin).
+- **Mutations** (chacune tuée) : (m1) l'écran de la matrice retrouve sa propre phrase (une lettre changée dans `analyses-text.ts`) ; (m2) le
+  dossier imprimé retrouve une copie locale ; (m3) la phrase du noyau perd son point final ; (m4) le contrôle de dossier de `export-pdf.ts`
+  est retiré (à jouer sur copie, jamais commité) : l'essai « dossier sans extension » doit rougir ; (m5) le contrôle est placé après la
+  lecture de `analysis.get` : l'essai « aucune lecture » doit rougir.
+- **Rejeu** : `npx vitest run` sur `tests/unit/bao22-*`, `tests/unit-web/bao22-*`, `tests/unit-web/analyses-dessin-*`,
+  `tests/integration/bao22-*` ; `npm run typecheck` ; `npm run lint:boundaries` ; `npm run lint:overlaps` ; puis `node scripts/build.mjs` et
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao22-analyses.spec.ts tests/e2e/bao22-dossier.spec.ts
+  tests/e2e/analyses-dessin-parcours.spec.ts`. *(Orchestrateur, moment A, D-274.)* *(Orchestrateur, moment A, D-274.)*
+
+**Chevauchements** : aucun fichier commun avec BAO-24 relance 2 (`earned-value.ts`, `bao24-*`, guide 06) ni avec EQUIPE-DROITS 1b (CH-277 :
+`access/service.ts`, `masking.ts`, `dependencies.ts`, `reports/service.ts`). Seul le guide 06 est cité, en lecture : il ne change pas.
+La session peut partir en parallèle. À la fin : journal (constat, comparaison avec `budget-export.ts`, essais, mutations, rejeu), UC
+couverts, limites, aucune annonce « terminé » sans l'e2e rejoué sur le produit construit. *(Orchestrateur, moment A, D-274.)* *(Orchestrateur, moment A, D-274.)*
+
+---
+
+### Passages à inscrire (inscrits au registre par la coordination)
+
+Aucun passage nouveau. Les trois fichiers modifiables sont dans les dossiers de BAO-22 (`src/core/analyses/**`,
+`src/renderer/features/analyses/**`, ligne BAO22.boite-a-outils). `DecisionMatrixContent.tsx` et `MatrixBars.tsx` (CH-257, attribution
+double avec ANALYSES-DESSIN) ne sont **pas** modifiés, grâce au renvoi de `analyses-text.ts` (point 3). Si la session juge ce renvoi
+impossible, elle s'arrête et le dit ; un passage **CH-282** serait alors à inscrire pour
+`src/renderer/features/analyses/MatrixBars.tsx` l. 12 (import) et `DecisionMatrixContent.tsx` l. 27 (import), rien d'autre.
+À l'intégration, la coordination met à jour la fiche ANALYSES-DESSIN (`docs/chantiers/ANALYSES-DESSIN.md` l. 239 cite la phrase) seulement
+si elle nomme la constante ; ce n'est pas à la session.
+
+### Décisions de la coordination (D-274, au plus prudent, signalées au propriétaire)
+
+1. **Contrôle « chemin = dossier » copié dans huit fichiers** : ne rien factoriser dans cette reprise. Demande inscrite pour plus tard : une aide commune « chemin = dossier » (option de `prepareExportTarget`), à confier au titulaire de `src/backend/util/export-target.ts` (CH-12).
+2. **Nom du fichier d'essai** `bao22-dossier-refus-dossier.test.ts` : gardé.
+3. Passage éventuel (renvoi de `analyses-text.ts` jugé impossible) : **CH-282**.
