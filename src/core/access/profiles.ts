@@ -225,3 +225,56 @@ export function profilePlaceOf(method: string, precision: PlacedPrecision | unde
       return A_CONFIRMER;
   }
 }
+
+/* ------------------------------------------------------------------------------------- Point 2 : méthodes de Suppression */
+
+/**
+ * Méthodes qui demandent la **Suppression** dans un projet (§ 2.2 ; réponse 3 de D-276 : archiver, et faire revenir ce qui
+ * est archivé, c'est la Suppression). Règle : faire disparaître **une chose entière** d'une rubrique demande la Suppression
+ * sur cette rubrique ; retirer un détail à l'intérieur d'une chose reste une Modification (`PROFILE_KEPT_EDIT_METHODS`).
+ *
+ * C'est une **liste du noyau**, pas une quatrième nature : au catalogue ces méthodes restent des écritures (une nature
+ * nouvelle changerait le sens des rôles enregistrés sur tous les postes). La rubrique de chacune vient de sa place
+ * (`profilePlaceOf`) : un élément, toutes les rubriques d'éléments, « Projet et étapes », Temps, Réunions, Documents.
+ */
+export const PROFILE_DELETE_METHODS = [
+  // Toutes les rubriques d'éléments : supprimer, restaurer depuis la corbeille, un fichier joint qui disparaît, un lien.
+  'items.delete', 'items.restore', 'cardfile.remove', 'links.delete',
+  // Archiver des cartes ou un modèle de carte, et les faire revenir.
+  'board.archiveCards', 'board.archiveColumnCards', 'board.restoreCards', 'board.archiveTemplate', 'board.restoreTemplate',
+  // Projet et étapes.
+  'report.remove', 'survey.remove', 'survey.removeResponse', 'board.removeColumn', 'label.remove',
+  'analysis.archive', 'analysis.restore', 'communications.archive', 'board.archiveColumn', 'board.restoreColumn', 'rule.archive', 'rule.restore',
+  'automation.archiveButton', 'automation.archiveRepeat', 'automation.restoreButton', 'automation.restoreRepeat',
+  // Temps, Réunions, Documents.
+  'timesheets.erasePerson',
+  'meetings.removeAttachment',
+  'docReview.withdraw', 'documents.setArchived',
+  // Imports et connecteurs (sans case) : Suppression sur toutes les rubriques d'éléments.
+  'imports.revert', 'connectors.archive',
+] as const;
+
+/**
+ * Liste fermée « reste une Modification » (§ 2.2, colonne « détail ») : écritures dont le libellé parle de retirer,
+ * supprimer, annuler, abandonner ou rétablir, et qui ne font pas disparaître une chose entière — une case, une liste à
+ * cocher, son propre commentaire, une étiquette sur une carte, un visa, un point d'ordre du jour, un participant, sa propre
+ * capture ou son propre partage (jamais bloqué : protection des personnes), un réglage d'import, une fusion de noms.
+ * `assistantFill.fill` y figure pour son libellé (« annulable »).
+ */
+export const PROFILE_KEPT_EDIT_METHODS = [
+  'checklist.remove', 'checklist.removeList', 'comment.remove', 'label.detach', 'automation.markUndone', 'assistantFill.undo', 'assistantFill.fill',
+  'timesheets.unapprove',
+  'meetings.removeAgendaPoint', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'recordings.abortCapture', 'recordingShares.stop', 'recordingShares.purge',
+  'imports.mappings.delete',
+  'people.unmerge',
+] as const;
+
+const DELETE_METHODS: ReadonlySet<string> = new Set([...PROFILE_DELETE_METHODS, ...PROFILE_OUTSIDE_PROJECT_DELETE_METHODS, ...PROFILE_OUTSIDE_PROJECT_DELETE_SIBLINGS]);
+
+/**
+ * Droit qu'une capacité exige **là où elle est placée** : Suppression pour les méthodes des trois listes, Modification
+ * sinon. Ne dit rien de la place : une capacité hors rubriques n'est donnée par aucun droit (`profilePlaceOf`).
+ */
+export function profileRightOf(method: string): Exclude<AccessRight, 'read'> {
+  return DELETE_METHODS.has(method) ? 'delete' : 'edit';
+}
