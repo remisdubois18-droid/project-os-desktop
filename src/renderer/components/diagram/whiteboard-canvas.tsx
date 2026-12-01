@@ -11,8 +11,9 @@
  * fond avec l'outil de sélection) ; boutons de zoom de la brique (`Controls`), libellés français et thème réemployés du
  * canevas des schémas (`ARIA_FR`, `useColorMode` de `DiagramCanvas.tsx`, TB-D18).
  *
- * Sûreté : tout texte est rendu par React **en texte** (jamais `innerHTML`) ; aucune image, aucun lien, aucune ressource
- * n'est chargé depuis le contenu ; la mention « React Flow » reste. Couleurs : feuille des schémas (`diagram.css`, jetons
+ * Sûreté : tout texte est rendu par React **en texte** (jamais `innerHTML`) ; aucun lien, aucune ressource n'est chargé
+ * depuis le contenu ; les seules images (étape TB-7) sont celles du modèle validé, montrées par une `<img>` dont l'adresse
+ * `data:` est écrite par le noyau (`whiteboard-flow.ts`), avec leur description en texte de remplacement ; la mention « React Flow » reste. Couleurs : feuille des schémas (`diagram.css`, jetons
  * `--diagram-…`) et `whiteboard.css`. Les gestes au clavier sont portés par l'éditeur (TB-5) ; les raccourcis de la brique
  * sont coupés pour qu'une touche n'ait jamais deux effets. Une phrase rendue par l'appelant (refus, tracé coupé) s'affiche
  * sous le canevas, jamais en console.
@@ -21,7 +22,7 @@ import { createContext, memo, useContext, useEffect, useMemo, useRef, useState }
 import { applyNodeChanges, Background, Controls, Handle, NodeResizer, Position, ReactFlow, type AriaLabelConfig, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { DIAGRAM_LIMITS, type DiagramColor, type WhiteboardModel, type WhiteboardShape, type WhiteboardStrokeWidth } from '../../../core/diagrams';
-import { toolShape, toWhiteboardFlowEdges, toWhiteboardFlowNodes, type WhiteboardFlowNode, type WhiteboardNodeData, type WhiteboardTool } from './whiteboard-flow';
+import { toolShape, toWhiteboardFlowEdges, toWhiteboardFlowImages, toWhiteboardFlowNodes, type WhiteboardAnyFlowNode, type WhiteboardImageData, type WhiteboardNodeData, type WhiteboardTool } from './whiteboard-flow';
 import WhiteboardInk from './whiteboard-ink';
 import type { InkResult } from './whiteboard-ink-points';
 import { ARIA_FR, useColorMode } from './DiagramCanvas';
@@ -83,7 +84,23 @@ const WhiteboardNodeView = memo(function WhiteboardNodeView({ id, data, selected
   );
 });
 
-const NODE_TYPES = { whiteboard: WhiteboardNodeView };
+/** Image du tableau blanc (TB-7) : aucune poignée (aucune flèche vers une image), jamais glissée comme un fichier. */
+const WhiteboardImageView = memo(function WhiteboardImageView({ id, data, selected }: NodeProps & { data: WhiteboardImageData }) {
+  return (
+    <div className={`whiteboard-image${selected ? ' is-selected' : ''}`} data-whiteboard-image={id} data-selected={selected ? 'true' : 'false'}>
+      <img src={data.src} alt={data.alt} draggable={false} />
+    </div>
+  );
+});
+
+const NODE_TYPES = { whiteboard: WhiteboardNodeView, whiteboardImage: WhiteboardImageView };
+
+/** Vue du canevas, pour poser une image (TB-7) : centre de la vue et point du dessin sous un point de l'écran. */
+export interface WhiteboardView {
+  center(): { x: number; y: number };
+  /** Point du dessin sous `(clientX, clientY)` ; `null` hors du canevas. */
+  at(clientX: number, clientY: number): { x: number; y: number } | null;
+}
 
 export interface WhiteboardCanvasProps {
   model: WhiteboardModel;
@@ -111,6 +128,8 @@ export interface WhiteboardCanvasProps {
   /** Fin d'un geste du crayon : points prêts à ranger, et la phrase d'un tracé coupé. */
   onStroke(points: number[], notice: string | null): void;
   onErase(strokeId: string): void;
+  /** Reçoit la vue du canevas une fois la brique prête (TB-7 : place d'une image collée ou déposée). */
+  view?: { current: WhiteboardView | null };
 }
 
 export default function WhiteboardCanvas({
@@ -130,11 +149,13 @@ export default function WhiteboardCanvas({
   onCreate,
   onStroke,
   onErase,
+  view,
 }: WhiteboardCanvasProps) {
-  const fromModel = useMemo(() => toWhiteboardFlowNodes(model, selectedId, taskLabelOf, readOnly), [model, selectedId, taskLabelOf, readOnly]);
+  // Images d'abord (sous les éléments), puis les éléments.
+  const fromModel = useMemo<WhiteboardAnyFlowNode[]>(() => [...toWhiteboardFlowImages(model, selectedId, readOnly), ...toWhiteboardFlowNodes(model, selectedId, taskLabelOf, readOnly)], [model, selectedId, taskLabelOf, readOnly]);
   const edges = useMemo(() => toWhiteboardFlowEdges(model), [model]);
   // Copie locale le temps d'un glisser ou d'un redimensionnement ; toute nouvelle version du modèle la remplace.
-  const [nodes, setNodes] = useState<WhiteboardFlowNode[]>(fromModel);
+  const [nodes, setNodes] = useState<WhiteboardAnyFlowNode[]>(fromModel);
   useEffect(() => setNodes(fromModel), [fromModel]);
   // Phrase du crayon (refus, tracé coupé), montrée sous le canevas jusqu'au geste suivant.
   const [inkNotice, setInkNotice] = useState<string | null>(null);
@@ -142,7 +163,7 @@ export default function WhiteboardCanvas({
   const [arrowFrom, setArrowFrom] = useState<string | null>(null);
   useEffect(() => setArrowFrom(null), [tool]);
   useEffect(() => setInkNotice(null), [notice]);
-  const flow = useRef<ReactFlowInstance<WhiteboardFlowNode> | null>(null);
+  const flow = useRef<ReactFlowInstance<WhiteboardAnyFlowNode> | null>(null);
   const root = useRef<HTMLDivElement>(null);
   // La mention de la bibliothèque reste ; son nom accessible est mis en français (comme le canevas des schémas).
   useEffect(() => {
@@ -170,7 +191,7 @@ export default function WhiteboardCanvas({
             nodeTypes={NODE_TYPES}
             ariaLabelConfig={ARIA_WHITEBOARD}
             colorMode={colorMode}
-            onNodesChange={(changes: NodeChange<WhiteboardFlowNode>[]) =>
+            onNodesChange={(changes: NodeChange<WhiteboardAnyFlowNode>[]) =>
               setNodes((current) =>
                 applyNodeChanges(
                   changes.filter((c) => c.type === 'position' || c.type === 'dimensions'),
@@ -179,7 +200,7 @@ export default function WhiteboardCanvas({
               )
             }
             onNodeClick={(_event, node) => {
-              if (tool === 'arrow' && editing) {
+              if (tool === 'arrow' && editing && node.type !== 'whiteboardImage') {
                 if (arrowFrom === null || arrowFrom === node.id) setArrowFrom(node.id);
                 else {
                   onLink(arrowFrom, node.id);
@@ -190,6 +211,19 @@ export default function WhiteboardCanvas({
             }}
             onInit={(instance) => {
               flow.current = instance;
+              if (view) {
+                view.current = {
+                  center: () => {
+                    const box = root.current?.getBoundingClientRect();
+                    return box ? instance.screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 }) : { x: 0, y: 0 };
+                  },
+                  at: (clientX, clientY) => {
+                    const box = root.current?.getBoundingClientRect();
+                    if (!box || clientX < box.left || clientX > box.right || clientY < box.top || clientY > box.bottom) return null;
+                    return instance.screenToFlowPosition({ x: clientX, y: clientY });
+                  },
+                };
+              }
             }}
             onPaneClick={(event) => {
               onSelect(null);

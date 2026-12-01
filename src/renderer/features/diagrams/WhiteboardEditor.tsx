@@ -15,25 +15,32 @@
  * - Enregistrer fait une **nouvelle version** (`baseVersion` : la version ouverte). Lecture seule sans droit, projet non
  *   actif, ou version ancienne ouverte (mêmes règles et mêmes phrases que l'éditeur des schémas, `open-latest-valid.ts`).
  * - Exports : ceux des schémas (`ExportActions`), sans `.vsdx` (TB-D15 : SVG, PNG et PDF seulement).
- * - Collage et dépôt d'une image, d'un fichier ou d'un contenu mis en forme : refusés par l'éditeur des schémas, qui
- *   enveloppe celui-ci (réemploi, CH-12).
+ * - Collage et dépôt d'un contenu mis en forme, d'une adresse ou de plusieurs fichiers : refusés par l'éditeur des schémas,
+ *   qui enveloppe celui-ci (réemploi, CH-12).
+ * - **Images (étape TB-7)** : un seul fichier collé (Ctrl + V) ou déposé passe ici ; ses octets sont jugés, décodés et
+ *   ré-encodés par `whiteboard-image-input.ts` (PNG et JPEG bornés, métadonnées retirées), puis l'image est posée au centre
+ *   de la vue ou au point de dépôt. Lecture seule : refus dit ici (`readOnly`, seul juge). Une image se choisit (souris,
+ *   plan), se décrit (F2), se déplace (Alt + flèches, souris), change de taille (panneau), se supprime (Suppr) et s'annule
+ *   (Ctrl + Z). Aucune adresse n'est jamais suivie : aucune image distante.
  */
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import type { ApiResult } from '../../../core/contracts/api';
 import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, WHITEBOARD_LIMITS, WHITEBOARD_STROKE_WIDTHS, whiteboardNodeBox, whiteboardOutlineEntries, type DiagramColor, type WhiteboardModel, type WhiteboardNode, type WhiteboardShape, type WhiteboardStrokeWidth } from '../../../core/diagrams';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
+import type { WhiteboardView } from '../../components/diagram/whiteboard-canvas';
 import type { WhiteboardTool } from '../../components/diagram/whiteboard-flow';
 import { useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { ExportActions, SERVICE_FORMATS } from './ExportActions';
-import { DIAGRAM_KIND_LABELS } from './kinds';
+import { DIAGRAM_COLOR_LABELS, DIAGRAM_KIND_LABELS } from './kinds';
 import { cleanLabel, MOVE_BIG_STEP, MOVE_STEP } from './model-ops';
 import { olderOpenSentence, RESTART_LABEL } from './open-latest-valid';
 import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
-import { addElement, addStroke, cleanNoteText, defaultColorLabel, eraseStroke, linkElements, moveElement, newWhiteboardId, placeElement, pushUndo, removeElement, renameElement, resizeElement, setArrowLabel, setElementColor, setNoteItem, unlinkElements, type WhiteboardOpResult } from './whiteboard-ops';
+import { IMAGE_ADDRESS, IMAGE_READ_ONLY, imageRefusal, isAddressTransfer, isWhiteboardImageTransfer, prepareWhiteboardImageFile, transferFile, type WhiteboardImageEngine, type WhiteboardTransfer } from './whiteboard-image-input';
+import { addElement, addImage, addStroke, cleanNoteText, defaultColorLabel, describeImage, eraseStroke, linkElements, moveElement, moveImage, newWhiteboardId, placeElement, placeImage, pushUndo, removeElement, removeImage, renameElement, resizeElement, resizeImage, setArrowLabel, setElementColor, setNoteItem, unlinkElements, type WhiteboardOpResult } from './whiteboard-ops';
 import './whiteboard.css';
 
 const WhiteboardCanvas = lazy(() => import('../../components/diagram/whiteboard-canvas'));
@@ -58,9 +65,15 @@ export interface WhiteboardEditorProps {
   /** Phrase annoncée (zone `aria-live`), tenue par l'éditeur des schémas ; `announce` la change. */
   message: string;
   announce(message: string): void;
-  /** Noms des couleurs, ceux de l'éditeur des schémas (passés par lui). */
-  colorLabels: Readonly<Record<DiagramColor, string>>;
+  /** Moteur d'image (TB-7) : celui de la fenêtre par défaut ; les essais sans navigateur en passent un faux. */
+  imageEngine?: WhiteboardImageEngine;
 }
+
+/** Noms des couleurs : ceux de l'éditeur des schémas, écrits une seule fois (`kinds.ts`, TB-D19). */
+const colorLabels = DIAGRAM_COLOR_LABELS;
+/** Collage de plusieurs fichiers ou d'un fichier accompagné d'un contenu mis en forme (image copiée d'une page web). */
+export const IMAGE_ONE_FILE = 'collez un seul fichier image PNG ou JPEG, sans contenu mis en forme ni adresse. Une image copiée depuis une page web porte son adresse : enregistrez-la d’abord, ou faites une capture d’écran.';
+export const IMAGE_NO_FILE = 'le fichier n’a pas pu être lu.';
 
 /** Exports proposés : ceux des schémas, sans `.vsdx` (TB-D15). */
 const FORMATS = SERVICE_FORMATS.filter((f) => f.format !== 'vsdx');
@@ -102,7 +115,7 @@ function freeSpot(model: WhiteboardModel): { x: number; y: number } {
   return { x: left, y: Math.min(bottom + ADD_GAP, DIAGRAM_LIMITS.coord) };
 }
 
-export default function WhiteboardEditor({ ctx, documentId, opened, onClose, message, announce, colorLabels }: WhiteboardEditorProps) {
+export default function WhiteboardEditor({ ctx, documentId, opened, onClose, message, announce, imageEngine }: WhiteboardEditorProps) {
   const toast = useToast();
   const [model, setModel] = useState<WhiteboardModel>(opened.read.content);
   const [loaded, setLoaded] = useState({ title: opened.read.title, baseVersion: opened.read.latestVersion });
@@ -127,6 +140,12 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   const linkSelect = useRef<HTMLSelectElement>(null);
   const plan = useRef<HTMLUListElement>(null);
   const addGroup = useRef<HTMLDivElement>(null);
+  // Images (TB-7) : taille en cours de saisie de l'image choisie ; vue du canevas ; modèle à jour pour la fin d'une lecture.
+  const [sizeDraft, setSizeDraft] = useState<{ id: string; w: string; h: string } | null>(null);
+  const view = useRef<WhiteboardView | null>(null);
+  const latest = useRef<WhiteboardModel>(model);
+  latest.current = model;
+  const imageBusy = useRef(false);
 
   const mayEdit = opened.mayWrite && ctx.project.status === 'active';
   const readOnly = !mayEdit || (older !== null && !older.restarted);
@@ -136,6 +155,8 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   const elementEntries = entries.filter((e) => e.nodeId !== undefined && e.depth === 0);
   const selected = selectedId ? (model.nodes.find((n) => n.id === selectedId) ?? null) : null;
   const draft = selected && textDraft?.id === selected.id ? textDraft.text : (selected?.label ?? '');
+  const selectedImage = selectedId ? (model.images?.find((i) => i.id === selectedId) ?? null) : null;
+  const imageDraft = selectedImage && textDraft?.id === selectedImage.id ? textDraft.text : (selectedImage?.label ?? '');
 
   useLayoutEffect(() => {
     if (renameAsk === 0) return;
@@ -169,6 +190,15 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
       setTextDraft(null);
       if (cleanFor(selected, text) !== selected.label) {
         const op = renameElement(current, selected.id, text);
+        if (!apply(op, current) || !op.ok) return null;
+        current = op.model;
+      }
+    }
+    if (selectedImage && !readOnly && textDraft?.id === selectedImage.id) {
+      const text = textDraft.text;
+      setTextDraft(null);
+      if (cleanLabel(text) !== (selectedImage.label ?? '')) {
+        const op = describeImage(current, selectedImage.id, text);
         if (!apply(op, current) || !op.ok) return null;
         current = op.model;
       }
@@ -211,7 +241,11 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     }
   };
 
-  const draftPending = !readOnly && ((selected !== null && textDraft?.id === selected.id && cleanFor(selected, textDraft.text) !== selected.label) || arrowDraft !== null);
+  const draftPending =
+    !readOnly &&
+    ((selected !== null && textDraft?.id === selected.id && cleanFor(selected, textDraft.text) !== selected.label) ||
+      (selectedImage !== null && textDraft?.id === selectedImage.id && cleanLabel(textDraft.text) !== (selectedImage.label ?? '')) ||
+      arrowDraft !== null);
   useDirtyGuard(dirty || draftPending, readOnly ? undefined : save);
 
   const restart = () => {
@@ -226,7 +260,8 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     if (!previous || readOnly) return;
     setUndo((stack) => stack.slice(0, -1));
     setModel(previous);
-    setSelectedId((id) => (id && previous.nodes.some((n) => n.id === id) ? id : null));
+    setSelectedId((id) => (id && (previous.nodes.some((n) => n.id === id) || (previous.images ?? []).some((i) => i.id === id)) ? id : null));
+    setSizeDraft(null);
     setDirty(true);
     setNotice(null);
     announce('Dernier changement annulé.');
@@ -244,9 +279,92 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   };
 
   const remove = () => {
-    if (!selected || readOnly) return;
-    apply(removeElement(model, selected.id));
+    if (readOnly) return;
+    if (selectedImage) apply(removeImage(model, selectedImage.id));
+    else if (selected) apply(removeElement(model, selected.id));
+    else return;
     plan.current?.focus();
+  };
+
+  /** Phrase d'un refus d'image : annoncée (zone `aria-live`) et montrée sous le canevas. */
+  const sayImage = (sentence: string) => {
+    announce(sentence);
+    setNotice(sentence);
+  };
+
+  /**
+   * Reçoit le fichier d'un collage ou d'un dépôt (TB-7). Le fichier est pris du transfert **avant** toute attente (il n'est
+   * plus lisible après le geste) ; l'image est préparée (contrôle, ré-encodage, contrôle), puis posée par `addImage` sur le
+   * modèle du moment, au point donné ou au centre de la vue.
+   */
+  const receiveImage = async (how: 'paste' | 'drop', data: WhiteboardTransfer, at: { x: number; y: number } | null) => {
+    if (readOnly) {
+      sayImage(imageRefusal(how, IMAGE_READ_ONLY));
+      return;
+    }
+    const file = transferFile(data);
+    if (!file) {
+      sayImage(imageRefusal(how, IMAGE_NO_FILE));
+      return;
+    }
+    if (imageBusy.current) return;
+    imageBusy.current = true;
+    try {
+      const prepared = await prepareWhiteboardImageFile(file, imageEngine);
+      if (!prepared.ok) {
+        sayImage(imageRefusal(how, prepared.problem));
+        return;
+      }
+      const base = latest.current;
+      const spot = at ?? view.current?.center() ?? { x: 0, y: 0 };
+      const op = addImage(base, newWhiteboardId(base, 'i'), prepared.image, spot.x, spot.y);
+      if (!op.ok) sayImage(imageRefusal(how, op.message));
+      else if (apply(op, base)) setTool('select');
+    } finally {
+      imageBusy.current = false;
+    }
+  };
+
+  const onPaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    const data = e.clipboardData;
+    if (isWhiteboardImageTransfer(data)) {
+      e.preventDefault();
+      void receiveImage('paste', data, null);
+      return;
+    }
+    const types = Array.from(data.types);
+    // Déjà refusé par l'éditeur des schémas : pour des fichiers, la phrase dit ce que le tableau blanc reçoit.
+    if (e.defaultPrevented) {
+      if (data.files.length > 0 || types.includes('Files')) sayImage(imageRefusal('paste', IMAGE_ONE_FILE));
+      return;
+    }
+    const target = e.target as HTMLElement;
+    const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
+    // Une adresse collée hors d'un champ de saisie n'apporte pas d'octets : elle n'est jamais suivie.
+    if (!typing && isAddressTransfer(data)) {
+      e.preventDefault();
+      sayImage(imageRefusal('paste', IMAGE_ADDRESS));
+    }
+  };
+  const onDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (!isWhiteboardImageTransfer(e.dataTransfer)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = readOnly ? 'none' : 'copy';
+  };
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    if (!isWhiteboardImageTransfer(e.dataTransfer)) return;
+    e.preventDefault();
+    void receiveImage('drop', e.dataTransfer, view.current?.at(e.clientX, e.clientY) ?? null);
+  };
+
+  /** Valide la taille saisie de l'image choisie (panneau). */
+  const commitSize = () => {
+    if (!selectedImage || !sizeDraft || sizeDraft.id !== selectedImage.id) return;
+    const w = Number(sizeDraft.w.replace(',', '.'));
+    const h = Number(sizeDraft.h.replace(',', '.'));
+    setSizeDraft(null);
+    if (Math.round(w) === selectedImage.w && Math.round(h) === selectedImage.h) return;
+    apply(resizeImage(model, selectedImage.id, w, h));
   };
 
   const close = async () => {
@@ -276,7 +394,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
       const move = delta[e.key];
       if (move && selectedId) {
         e.preventDefault();
-        apply(moveElement(model, selectedId, move[0], move[1]));
+        apply(selectedImage ? moveImage(model, selectedId, move[0], move[1]) : moveElement(model, selectedId, move[0], move[1]));
         return;
       }
       if (e.code === 'KeyN') {
@@ -285,7 +403,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
         announce('Ajouter : choisissez note, texte, rectangle, ellipse ou losange (flèches gauche et droite, puis Entrée).');
         return;
       }
-      if (e.code === 'KeyL' && selectedId) {
+      if (e.code === 'KeyL' && selected) {
         e.preventDefault();
         linkSelect.current?.focus();
         return;
@@ -394,7 +512,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     );
 
   return (
-    <div className="diagrams-root" data-testid="whiteboard-editor" data-diagram-kind="whiteboard" data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} onKeyDown={onKeyDown}>
+    <div className="diagrams-root" data-testid="whiteboard-editor" data-diagram-kind="whiteboard" data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} data-images={model.images?.length ?? 0} onKeyDown={onKeyDown} onPaste={onPaste} onDragOver={onDragOver} onDrop={onDrop}>
       <div className="diagrams-toolbar" role="toolbar" aria-label="Actions du tableau blanc">
         <h2 className="diagrams-toolbar-title">{loaded.title}</h2>
         <span className="muted small" data-testid="diagram-version">
@@ -493,12 +611,13 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
             inkWidth={inkWidth}
             notice={notice}
             onSelect={setSelectedId}
-            onPlace={(id, x, y) => apply(placeElement(model, id, x, y))}
+            onPlace={(id, x, y) => apply(model.images?.some((i) => i.id === id) ? placeImage(model, id, x, y) : placeElement(model, id, x, y))}
             onResize={(id, box) => apply(resizeElement(model, id, box))}
             onLink={(from, to) => apply(linkElements(model, from, to))}
             onCreate={(shape, x, y) => add(shape, { x, y })}
             onStroke={(points) => apply(addStroke(model, newWhiteboardId(model, 's'), points, inkColor, inkWidth))}
             onErase={(strokeId) => apply(eraseStroke(model, strokeId))}
+            view={view}
           />
         </Suspense>
         <div className="diagrams-side">
@@ -506,7 +625,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
             <h3 id="whiteboard-plan-title">Plan du tableau blanc</h3>
             {elementEntries.length === 0 ? (
               <p className="muted small" data-testid="diagram-plan">
-                Le tableau blanc est vide. {readOnly ? '' : '« Ajouter » (Alt + N) pose une note, un texte ou une forme.'}
+                Le tableau blanc est vide. {readOnly ? '' : '« Ajouter » (Alt + N) pose une note, un texte ou une forme ; Ctrl + V colle une image PNG ou JPEG.'}
               </p>
             ) : (
               <ul className="diagrams-plan" role="listbox" tabIndex={0} ref={plan} aria-labelledby="whiteboard-plan-title" aria-activedescendant={selectedId ? `whiteboard-plan-${selectedId}` : undefined} aria-keyshortcuts={SHORTCUTS} onKeyDown={onPlanKeyDown} data-testid="diagram-plan">
@@ -547,11 +666,75 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
                   <li>Alt + flèches : déplacer (avec Maj : grand pas)</li>
                   <li>Suppr : supprimer</li>
                   <li>Ctrl + Z : annuler ; Ctrl + S : enregistrer</li>
+                  <li>Ctrl + V : coller une image PNG ou JPEG (un seul fichier) ; F2 la décrit</li>
                   <li>Crayon : à la souris, au stylet ou au doigt seulement</li>
                 </ul>
               </details>
             )}
           </section>
+          {selectedImage && (
+            <section className="diagrams-panel" aria-labelledby="whiteboard-image-title" data-testid="whiteboard-image-panel">
+              <h3 id="whiteboard-image-title">Image choisie</h3>
+              <p className="muted small" data-testid="whiteboard-image-facts">
+                {selectedImage.mime === 'image/png' ? 'PNG' : 'JPEG'}, {selectedImage.width} × {selectedImage.height} points. Les métadonnées du fichier d’origine (auteur, position, date) ont été retirées.
+              </p>
+              <FormField label="Description" htmlFor="whiteboard-image-label" hint="Lue par le lecteur d’écran et écrite dans le plan. Entrée valide ; Échap abandonne.">
+                <input
+                  id="whiteboard-image-label"
+                  ref={(el) => void (textInput.current = el)}
+                  value={imageDraft}
+                  maxLength={DIAGRAM_LIMITS.labelChars}
+                  readOnly={readOnly}
+                  onChange={(e) => setTextDraft({ id: selectedImage.id, text: e.target.value })}
+                  onBlur={() => {
+                    if (!abandoned.current) commitText(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      commitText(true);
+                    } else if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      abandonText();
+                    }
+                  }}
+                />
+              </FormField>
+              <div className="diagrams-row-inline">
+                {(['w', 'h'] as const).map((side) => (
+                  <FormField key={side} label={side === 'w' ? 'Largeur' : 'Hauteur'} htmlFor={`whiteboard-image-${side}`}>
+                    <input
+                      id={`whiteboard-image-${side}`}
+                      type="number"
+                      min={DIAGRAM_LIMITS.minSize}
+                      max={DIAGRAM_LIMITS.maxSize}
+                      step={1}
+                      value={sizeDraft?.id === selectedImage.id ? sizeDraft[side] : String(selectedImage[side])}
+                      readOnly={readOnly}
+                      onChange={(e) => setSizeDraft({ id: selectedImage.id, w: String(selectedImage.w), h: String(selectedImage.h), ...(sizeDraft?.id === selectedImage.id ? sizeDraft : {}), [side]: e.target.value })}
+                      onBlur={commitSize}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          commitSize();
+                        } else if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          setSizeDraft(null);
+                        }
+                      }}
+                    />
+                  </FormField>
+                ))}
+              </div>
+              {!readOnly && (
+                <div className="diagrams-row-inline">
+                  <Button size="sm" variant="danger" onClick={remove} aria-keyshortcuts="Delete" data-testid="whiteboard-image-remove">
+                    Supprimer l’image
+                  </Button>
+                </div>
+              )}
+            </section>
+          )}
           {selected && (
             <section className="diagrams-panel" aria-labelledby="whiteboard-element-title" data-testid="whiteboard-element-panel">
               <h3 id="whiteboard-element-title">Élément choisi : {SHAPE_LABELS[selected.shape].toLowerCase()}</h3>
