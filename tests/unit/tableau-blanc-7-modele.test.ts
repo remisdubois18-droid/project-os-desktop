@@ -97,22 +97,22 @@ describe('TB-7 — bornes jugées avant l’analyse des éléments', () => {
     refused(withImages([junk('i1', WHITEBOARD_IMAGE_LIMITS.maxBytes + 3)]), 'Image « i1 » : l’image dépasse 1 Mio.');
   });
 
-  it('32 millions de points pour toutes les images : 3 images de 4 096 × 3 906 refusées, sonde : aucun décodage', () => {
+  it('environ 33 millions de points (32 × 1 024 × 1 024) pour toutes les images : 3 images de 4 096 × 3 906 refusées, sonde : aucun décodage', () => {
     // Sonde : chaque image porte un en-tête exact suivi d'un contenu **altéré** (somme de contrôle fausse). Si le contenu
     // était parcouru avant la somme des points, le refus dirait « PNG altéré » ; il dit le total, lu dans les seuls en-têtes.
     const broken = (id: string) => {
       const bytes = concat(PNG_SIGNATURE, pngChunk('IHDR', [0, 0, 0x10, 0, 0, 0, 0x0f, 0x42, 8, 0, 0, 0, 0]), pngChunk('IDAT', [1, 2, 3], true), pngChunk('IEND'));
       return imageOf(id, 'image/png', bytes, 4096, 3906);
     };
-    refused(withImages([broken('i1'), broken('i2'), broken('i3')]), 'Tableau blanc : les images portent plus de 33554432 points en tout.');
+    refused(withImages([broken('i1'), broken('i2'), broken('i3')]), 'Tableau blanc : les images dépassent environ 33 millions de points en tout (deux images de 4 096 × 4 096).');
     // Deux suffisent à tenir sous la borne : le contenu est alors lu, et son défaut dit.
     refused(withImages([broken('i1'), broken('i2')]), /Image « i1 » : PNG altéré \(somme de contrôle fausse\)/);
     // Mêmes dimensions, images entières : deux admises (31 997 952 points), trois refusées.
     const big = (id: string) => pngImage(id, 4096, 3906);
     expect(checkWhiteboard(withImages([big('i1'), big('i2')])).images).toHaveLength(2);
-    refused(withImages([big('i1'), big('i2'), big('i3')]), 'Tableau blanc : les images portent plus de 33554432 points en tout.');
+    refused(withImages([big('i1'), big('i2'), big('i3')]), 'Tableau blanc : les images dépassent environ 33 millions de points en tout (deux images de 4 096 × 4 096).');
     // JPEG : la trame est lue dans le texte, sans décoder ce qui la suit.
-    refused(withImages([jpegImage('i1', 4096, 3906), jpegImage('i2', 4096, 3906), jpegImage('i3', 4096, 3906)]), 'Tableau blanc : les images portent plus de 33554432 points en tout.');
+    refused(withImages([jpegImage('i1', 4096, 3906), jpegImage('i2', 4096, 3906), jpegImage('i3', 4096, 3906)]), 'Tableau blanc : les images dépassent environ 33 millions de points en tout (deux images de 4 096 × 4 096).');
   });
 });
 
