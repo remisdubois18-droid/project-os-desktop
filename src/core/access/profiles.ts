@@ -13,6 +13,8 @@
  */
 import type { AccessGridLineKey, AccessPermission, AccessProfile, AccessProfileCellRight, AccessRight, AccessRubricKey, AccessScope } from '../contracts/api/access';
 import { ACCESS_PROFILE_FORMAT, ACCESS_PROFILE_VERSION, ACCESS_RUBRICS, accessProfileRight, accessProfileSchema, accessRightAtLeast } from '../contracts/api/access';
+import { ACTION_KINDS } from '../domain/automation-rules';
+import { STEP_KINDS } from '../domain/automation-steps';
 import { CAPABILITY_PRECISIONS, type CapabilityPrecision } from './catalog';
 import { GRID_ELEMENT_LINES, GRID_OWN_TIME_WRITES, gridLineOfTraits, gridPlaceOf, parseGridPlace } from './domains';
 import { gridTargetTyping, type GridTypeDef } from './grid';
@@ -471,4 +473,27 @@ export function compileProfileWorkspace(profile: AccessProfile | null): AccessPe
     }
   }
   return sorted(out);
+}
+
+/* --------------------------------------------------------------------- Point 6 : règle, bouton ou répétition qui archive */
+
+const KNOWN_ACTION_KINDS: ReadonlySet<string> = new Set<string>([...ACTION_KINDS, ...STEP_KINDS]);
+
+/**
+ * Vrai si une suite d'actions **archive** : créer, changer et exécuter une telle règle demande alors le même droit que
+ * `board.archiveCards` — la Suppression sur toutes les rubriques d'éléments (§ 2.1 règle 3 ; réponse 3 de D-276).
+ *
+ * `decide` ne voit pas les paramètres d'un appel : il accorde `rule.create` à toute Modification de « Projet et étapes ».
+ * Le service appellera donc cette fonction (S3a) sur les actions de `rule.create` et de `rule.update` (`spec.then`,
+ * `RuleAction[]`) et sur les étapes de `automation.saveButton` (`spec.steps`, même mot `archive`) ; si elle répond vrai, il
+ * exigera en plus `board.archiveCards`. Exécuter passe déjà par `board.archiveCards`, que `decide` refuse.
+ *
+ * Au plus prudent : une valeur qui n'est pas une liste, une action sans mot ou d'un mot inconnu répond vrai.
+ */
+export function ruleActionsNeedDelete(then: readonly { readonly kind: string }[]): boolean {
+  if (!Array.isArray(then)) return true;
+  return then.some((action) => {
+    const kind: unknown = action === null || typeof action !== 'object' ? undefined : (action as { kind?: unknown }).kind;
+    return typeof kind !== 'string' || kind === 'archive' || !KNOWN_ACTION_KINDS.has(kind);
+  });
 }
