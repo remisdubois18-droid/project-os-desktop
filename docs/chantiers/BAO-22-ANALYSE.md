@@ -1236,3 +1236,5 @@ si elle nomme la constante ; ce n'est pas à la session.
 - **Limites** : l'essai de lecture des fichiers ne regarde que `src/` (`.ts/.tsx/.js/.mjs`), comme demandé ; `npm run verify` complet non rejoué. **Demandes au coordinateur** : aucune.
 
 - 2026-12-01 — **Reprise (source unique de la phrase du score), moment C et intégration** : relecture indépendante (niveau 1, Opus 5.5) « conforme » ; mineur gardé comme limite (assertion sans effet dans `bao22-dossier-refus-dossier` l. 50, cas déjà couvert par le dossier vide et l'imprimante non appelée). Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+- 2026-12-01 — Annonce P-6 : la demande « une seule aide pour le contrôle « chemin = dossier » » est confiée au chantier EXPORT-CHEMIN-DOSSIER (passage CH-286). *(Orchestrateur, D-274.)*
