@@ -4890,6 +4890,60 @@ par cas, propositions et coût, commandes et sorties réelles, limites, demandes
   logiciels ne diffèrent que par une migration (aucun autre écart de code entre versions n'est monté) ; `access_roles` elle-même
   n'est pas mesurée (aucune colonne récente à cette tête), ce qui est dit d'elle vient du témoin et de la lecture du code.
   *(S0-D6, D-276.)*
+- **Point 2, mesures d'appui** (`tests/integration/equipe-droits-s0d6-consequences.test.ts`, 3 essais, tous passent) **[V]** :
+  (1) point **à jour** et poste à jour : une ligne tenue par le point avec son `reglage` revient **telle quelle** au réalignement
+  (aucune migration à rejouer) ; (2) poste d'origine d'avant, point à jour : l'**inscription du poste d'origine est refusée**
+  (`VALIDATION`, « inscription refusée », détail `differingTables: ['s0d6_roles']`) : la migration du point a changé la ligne
+  d'identifiant fixe sans écriture, et la concordance compare les tables répliquées (`sync/service.ts` l. 2008, l. 2052-2070) ;
+  (3) poste d'origine à jour, point d'avant : le point ne démarre pas sur l'archive (`WORKSPACE_TOO_NEW`). *(S0-D6, D-276.)*
+- **Point 2, conséquence par cas** (poste **à jour**, point **d'avant** ; « au point » = ce que le point accepte d'un envoi,
+  « sur le poste » = le contrôle local et l'écran). Comparaison avec les droits **d'aujourd'hui**. *(S0-D6, D-276.)*
+
+  | Cas | Sur le poste à jour, après jonction ou réalignement | Au point d'avant | Verdict |
+  |---|---|---|---|
+  | Rôle système « Lecture », « Modification », si la **migration** de S3a remplit `profile` (e) | profil rempli à chaque fois (mesure (ii) 1, (iv)) | permissions d'avant | **inchangés** au point ; **plus étroits** sur le poste ; jamais plus larges qu'aujourd'hui |
+  | Rôle système, si `profile` est rempli **autrement** que par la migration (à l'ouverture, par une écriture) | la ligne revient du point : `profile` NULL, permissions d'avant (mesure (ii) 4) | permissions d'avant | **plus larges que ce que le poste montrait** (la Modification retrouve la suppression) ; égaux à aujourd'hui |
+  | Rôle système nouveau « Suppression », créé par la migration | recréé à chaque fois (mesure (ii) 5) | n'existe pas | ligne **inchangée** ; ses attributions : voir la dernière ligne |
+  | Profil créé par l'administrateur **avant** la mise à jour du point | création refusée par le point (mesure (iii) a, b) ; la ligne n'existe que sur ce poste, puis **disparaît** au réalignement (mesure (ii) 2) | jamais tenu | **plus étroits** ; rien sur les autres postes |
+  | Profil créé par l'administrateur **après** la mise à jour du point | tenu par le point, revient tel quel (mesure d'appui 1) | tenu | **inchangés** |
+  | Rôle d'avant, jamais touché | identique (mesure (ii) 3) | identique | **inchangés** |
+  | Rôle d'avant converti en profil sur le poste, par une écriture | écriture refusée ; revient en rôle d'avant au réalignement (mesure (ii) 4) | permissions d'avant | **plus larges que ce que le poste montrait** ; égaux à aujourd'hui |
+  | Attribution d'un profil que le point n'a pas | refusée `NOT_FOUND` (mesure (iii) c) ; locale, puis **perdue** au réalignement (la copie servie ne l'a pas) | aucune ligne orpheline | **plus étroits** : attribution perdue, jamais orpheline au point |
+
+- **Ce qui borne tout le tableau [V]** : le point d'avant **refuse** toute écriture qui porte `profile` (rien d'accepté « en
+  perdant le champ »), donc aucun profil, aucune attribution de profil et aucune conversion n'existe ailleurs que sur le poste qui
+  l'a faite. Aucun cas mesuré ne donne **plus qu'aujourd'hui**. Les deux lignes « plus larges que ce que le poste montrait » sont
+  un retour **silencieux** à l'état du point : c'est le défaut à traiter (écran et bilan), pas une élévation. *(S0-D6, D-276.)*
+- **Sens inverse (point à jour, poste d'avant) [V] pour le refus, [H] pour le tirage** : le poste d'avant ne peut ni rejoindre
+  ni se réaligner (mesure (v)) ; il tire encore. **[H, lu, non mesuré]** : une `access.createRole` avec `profile` acceptée par le
+  point à jour et tirée par un poste d'avant y échoue au contrôle des paramètres (`dispatcher.ts` l. 287) ou sur `UNSUPPORTED`,
+  est notée « échec » dans `sync_received` (`sync/service.ts` l. 3110-3125) et n'est pas rejouée après la mise à jour du poste ;
+  les attributions de ce profil échouent de même : droits **plus étroits** sur ce poste jusqu'à un réalignement ou une
+  jonction. Non mesurable à cette tête (`profile` y est `UNSUPPORTED` partout) : **à mesurer par S3b**. *(S0-D6, D-276.)*
+- **Propositions (a) à (g), coût, reste ouvert, ce que la personne verrait.** *(S0-D6, D-276.)*
+
+  | | Coût | Ce qu'elle couvre | Ce qu'elle laisse ouvert | Ce que la personne voit |
+  |---|---|---|---|---|
+  | (a) droits des rôles système lus dans le code | faible (S3a) | un rôle système revenu sans `profile` ou avec ses permissions d'avant, par n'importe quelle voie | profils de l'administrateur, attributions | rien |
+  | (b) profil enregistré avec des permissions vides | nul (déjà la forme du § 2.4) | une colonne perdue sur une ligne **gardée** donne moins | au réalignement c'est la **ligne** qui disparaît, pas la colonne : (b) n'y joue pas | rien |
+  | (c) refuser de réaligner ou de synchroniser face à un point plus ancien | fort : le poste ne connaît la version du point qu'au réalignement et à la jonction (migrations manquantes de la copie servie) ; pour le tirage et l'envoi il faut l'ajouter au protocole (zone SD, contrat) | tout le tableau | un poste mis à jour en premier ne travaille plus ; avec (v), toute mise à jour devient un arrêt de l'équipe | « Synchronisation bloquée tant que le point n'est pas à jour » |
+  | (d) autre | — | — | — | — |
+  | (e) la migration de S3a remplit `profile` des rôles système et vide leurs `permissions` | faible ; la migration doit être **déterministe**, par identifiant fixe, et rejouable sur des lignes d'avant | rôles système à chaque jonction et réalignement (**mesuré**) | profils de l'administrateur que le point n'a jamais tenus : rien (la ligne n'est pas servie) ; l'inscription d'un poste d'origine d'avant sur un point à jour est refusée (mesure d'appui 2) | rien au réalignement ; un refus d'inscription dans le cas d'appui 2 |
+  | (f) plancher de version | moitié « poste » : **déjà l'état réel**, plus tard et en mots techniques (le point refuse, le poste garde « refusée ») ; moitié « point refuse un poste plus récent » : protocole (zone SD) | création, changement et attribution de profils face à un point d'avant | le retour silencieux au réalignement | aujourd'hui « Paramètres invalides. » ou « … pas encore disponibles dans cette version. » |
+  | (g) lecture prudente d'un rôle « marqué profil » sans `profile` | moyen | rien de plus que (a) : la marque voyage avec la ligne, et le point d'avant ne tient **aucune** ligne de profil ; pour un rôle système la marque est l'identifiant, c'est (a) | tout le reste | rien |
+
+- **Proposition [P] pour S3a : (e) + (a) + (b), ensemble ; ni (c), ni un blocage (f).** Raisons : (e) est mesurée et règle le
+  cas craint par le § 7.3 ; (a) tient même si une ligne système arrive par une voie non prévue (c'est la mutation déjà demandée à
+  S3b : « au point, lire les permissions enregistrées d'un rôle système ») ; (b) ne coûte rien. Trois compléments, pour S3b et S4,
+  sans blocage : **(1)** dire en mots le refus du point d'avant (« Le point n'est pas encore à jour : ce profil n'existe que sur
+  ce poste et n'est pas appliqué à l'équipe. ») ; **(2)** dire au bilan du réalignement les profils et attributions de ce poste
+  retirés (la copie servie fait foi) ; **(3)** écrire dans le guide l'ordre « le point, puis les postes », sachant qu'un poste
+  d'avant ne rejoint ni ne se réaligne sur un point à jour (mesure (v)) et qu'un poste d'origine d'avant ne s'y inscrit pas
+  (mesure d'appui 2). La décision revient à la coordination au moment A de S3a. *(S0-D6, D-276.)*
+- **Contraintes que la mesure pose à la migration de S3a [P]** : tout ce qu'elle écrit dans `access_roles` doit dépendre du seul
+  identifiant fixe et de la ligne servie (elle est rejouée sur les lignes d'un point d'avant à chaque réalignement) ; elle ne
+  doit **rien** écrire qui dépende d'un choix de l'administrateur (ce choix serait refait à l'identique ou perdu) ; les exemples
+  livrés n'y ont pas leur place (point 3). *(S0-D6, D-276.)*
 
 ## Étape S2c — noyau pur des droits simples : relecture « corps par corps » des écritures ouvertes par la Modification (D-275, D-276), lancement (moment A, ORCH)
 
