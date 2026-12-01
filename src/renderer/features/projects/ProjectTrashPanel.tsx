@@ -8,6 +8,7 @@ import type { Project } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { readProjectRights } from '../../components/permissions';
+import { useReadsEachItem } from './views/use-sort-state';
 import { NoRightNote } from '../../components/pilot-rights';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
@@ -49,6 +50,7 @@ export function ProjectTrashSectionView({ project, can, onAsk }: { project: Pick
 export function DeleteProjectDialogView({
   project,
   itemCount,
+  readsEach = true,
   busy,
   error,
   onCancel,
@@ -56,6 +58,8 @@ export function DeleteProjectDialogView({
 }: {
   project: Pick<Project, 'name' | 'status'>;
   itemCount: number;
+  /** Le compte lit chaque élément du projet (décision (f), relance 1 de 1b) ; sinon le nombre est dit « que vous lisez ». */
+  readsEach?: boolean;
   busy: boolean;
   error: ApiError | null;
   onCancel: () => void;
@@ -78,7 +82,7 @@ export function DeleteProjectDialogView({
     >
       <ErrorBanner error={error} />
       <ul className="ptrash-lines">
-        {deleteDialogLines(project, itemCount).map((line) => (
+        {deleteDialogLines(project, itemCount, readsEach).map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
@@ -100,6 +104,8 @@ function useDeleteRight(project: Pick<Project, 'id' | 'copy'>): boolean | null {
 export function ProjectTrashPanel({ project, ctx }: { project: Project; ctx: ProjectContext }) {
   const navigation = useContext(NavigationContext);
   const can = useDeleteRight(project);
+  // Décision (f) : « N éléments » seulement pour qui lit chaque élément ; non lu encore ou lecture partielle : « que vous lisez » (au plus prudent).
+  const readsEach = useReadsEachItem(project) === true;
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -125,6 +131,7 @@ export function ProjectTrashPanel({ project, ctx }: { project: Project; ctx: Pro
         <DeleteProjectDialogView
           project={project}
           itemCount={ctx.items.length}
+          readsEach={readsEach}
           busy={busy}
           error={error}
           onCancel={() => {

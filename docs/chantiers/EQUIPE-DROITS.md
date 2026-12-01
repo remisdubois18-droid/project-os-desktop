@@ -1129,6 +1129,43 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
   de la l. 16, le fichier passe (9 sur 9) ; changement retiré ensuite (`git checkout`). Les trois autres fichiers `bao24-*`
   (intégration, écran, unité) passent sans changement. À confier à BAO-24 ou à faire à l'intégration (annonce P-6).
   *(EQUIPE-DROITS, étape 1b, relance 1.)*
+- **1b-R1-D2 — l'aide commune des écrans est rangée dans `views/use-sort-state.ts`, faute d'un fichier attribué** (point 5, décision
+  (f)). `readsEachItem` et `useReadsEachItem` (aperçu des droits sans trace, prédicat `wholeProjectReadable`) devaient être atteignables
+  par `features/projects` **et** par `features/analyses` : la règle des frontières n'autorise que l'import de `projects` par un autre
+  module d'écran, et aucun fichier nouveau ne m'est attribué. Proposition : un fichier propre, `src/renderer/features/projects/
+  reads-each-item.ts` (ou `components/permissions.ts`), à attribuer ; le déplacement est mécanique (six imports).
+  *(EQUIPE-DROITS, étape 1b, relance 1.)*
+- **1b-R1-D3 — boutons de colonne : `views/use-automations.ts` touché (5 lignes), et bouton non grisé** (point 5). La consigne nomme
+  « `views/automation-run.ts` (l. 166) et les boutons qui les appellent » ; la ligne CH-283 du registre ne nomme que
+  `automation-run.ts`. Écart dit : j'ai touché `use-automations.ts` (`readRights` rend `partial`, lu dans l'aperçu **déjà** lu, sans
+  appel de plus ; `useAutomations` le passe à `readButtonContext`), parce qu'un appel ajouté dans `automation-run.ts` faisait rougir
+  deux essais de T11 (`t11-execution`, `t11-balayage` : « la suite n'appelle que les méthodes du menu fermé ») — retiré. À inscrire au
+  registre, ou à me faire retirer. **Non fait** : griser le bouton avant l'appui (`blockedOf`, même fichier, non modifié ici au-delà
+  des 5 lignes) ; aujourd'hui le bouton de colonne d'un lecteur partiel se presse, l'aperçu et l'appui répondent la phrase
+  « Votre compte ne lit pas chaque élément de ce projet : ce bouton de colonne ne s'applique pas… » et rien n'est écrit. Proposition :
+  une ligne dans `blockedOf` (rendre la même phrase quand `partial` et cible « colonne »). *(EQUIPE-DROITS, étape 1b, relance 1.)*
+- **1b-R1-D4 — deux essais d'autres chantiers rougissent exprès, non modifiés** (point 5, annonce P-6) :
+  - `tests/integration/bao-16-tableau-de-bord.test.ts` l. 194 (1 essai, BAO-16) : ancienne attente — l'export sans section n'appelle que
+    `projects.get`, `ui.getPreferences`, `items.list` ; nouvelle attente — plus `access.myPermissions` (aperçu des droits, toujours
+    permis, sans trace : c'est lui qui décide la mention « lecture partielle »). Vérifié [V] : avec ce seul ajout à la liste, le
+    fichier passe ; retiré ensuite. Dans cet essai, le faux serveur refuse `access.myPermissions` : la mention est alors écrite (aperçu
+    illisible : partiel, au plus prudent), ce qui est juste pour le cas essayé (copie partielle).
+  - `tests/unit-web/bao22-pareto-ecran.test.ts` l. 151 (1 essai, BAO-22) : ancienne attente — `items.list` accordé suffit à
+    `readsAllItems` ; nouvelle attente — `items.list` **et** `items.get` accordés (`server.caps = { 'items.list': 'granted',
+    'items.get': 'granted' }`). Vérifié [V] : avec ce seul changement, le fichier passe ; retiré ensuite.
+  *(EQUIPE-DROITS, étape 1b, relance 1.)*
+- **1b-R1-D5 — autres écrans trouvés, hors de la liste limitative de (f) (rien de changé)** [lu dans le code, non rejoué à l'écran] :
+  1. `views/ListView.tsx` l. 93 : « N éléments » au-dessus de la liste (nombre des lignes rendues, sans mention) ;
+  2. `ProjectMarks.tsx` l. 85 et la page « Projets » : `counts.total` du résumé d'un projet (compté par le serveur ; à relire avec
+     le résumé réduit de `projects.list`) ;
+  3. « Copier une colonne » (`board.copyColumn`, `KanbanCopyColumnDialog.tsx`) et « Déplacer / archiver toutes les cartes » d'une
+     colonne (`board.moveAllCards`, `board.archiveColumnCards`) : gestes sur « toutes » les cartes d'une colonne, faits par le
+     serveur ; non regardés ici (la décision (f) ne nomme que le tri et les boutons de colonne) ;
+  4. les compteurs de colonne du Kanban (« 2 sur 5 », limites) : comptés sur les cartes lues ;
+  5. `docs/guide/07-portefeuille.md` l. 10 dit encore « un élément n'est en clair que si le compte peut lire cet élément **ou son
+     projet** » : faux depuis la décision 1, et plus encore depuis (e) ; guide hors de mes fichiers.
+  Proposition : la même aide (`useReadsEachItem`) pour 1 ; une relecture de 2 à 4 par les titulaires ; une phrase du guide 07 à
+  corriger par la coordination. *(EQUIPE-DROITS, étape 1b, relance 1.)*
 
 ## Questions au propriétaire
 
@@ -1970,3 +2007,48 @@ gardée). *(Orchestrateur, moment A, D-274.)*
       l. 241) : 1 rouge, retirée.
     - Rejeu : `sec-*`, `portfolio*`, `history*`, `gantt-liens*`, `ux-copie-partielle` (35 fichiers verts, 1 ignoré ; 250 essais) ;
       `npm run typecheck` : 0 erreur.
+  - **Point 5, décision (f)** — une liste devenue partielle ne se présente jamais comme complète à l'écran.
+    - **Aide commune** : `readsEachItem` et `useReadsEachItem` (`src/renderer/features/projects/views/use-sort-state.ts` ; demande
+      1b-R1-D2 sur son rangement) : aperçu des droits sans trace (`access.status`, `capabilitiesFor`), jugé par le prédicat unique du
+      point 3, `wholeProjectReadable` ; hors équipe : oui ; copie : non ; non lu encore : `null`. `readsAllItems`
+      (`analyses/data.ts`) la réemploie : le Pareto marque « partiel » le comptage de Wil (avant : `items.list` seul).
+    - **Écrans** (liste de la consigne) : `ProjectPage.tsx` (en-tête : « N éléments que vous lisez », rien tant que l'aide n'est pas
+      lue) ; `ProjectTrashPanel.tsx` et `project-trash-model.ts` (`readItemCountLabel`, `deleteDialogLines` : « Rien n'est effacé :
+      N éléments que vous lisez… ») ; `BaselinesTab.tsx` (colonne « Éléments » : « N (que vous lisez) ») ; `ParetoContent.tsx`
+      (inchangé : il lit `readsAllItems`) ; `KanbanView.tsx` (copie et modèle offerts seulement si l'aide dit oui ; phrase du tableau
+      `BOARD_PARTIAL_READ`) ; `use-sort-state.ts` (`useSortRights` : tri non offert à un lecteur partiel) ; `board-copy-run.ts`
+      (`readBoardSource` refuse avant toute lecture, phrase de la copie d'un projet `SOURCE_UNREAD`) ; `automation-run.ts`
+      (`ButtonContext.partial`, `previewOf` : bouton de colonne bloqué, phrase `COLUMN_BUTTON_PARTIAL`) et `use-automations.ts`
+      (`readRights.partial`, demande 1b-R1-D3) ; `CockpitView.tsx` (phrase sous le titre, imprimée) ;
+      `src/backend/modules/documents/bao16-dashboard.ts` (sous-titre : « … — Tableau de bord établi sur les éléments que votre compte
+      lit (lecture partielle du projet). » ; constante `PARTIAL_READ_DASHBOARD_NOTE` à côté du prédicat, `core/finance/
+      earned-value.ts` ; aperçu illisible : mention écrite, au plus prudent).
+    - **Écart à « rouges d'abord », dit** : le code a été écrit avant les essais ; le rouge a été constaté ensuite en retirant tout le
+      code (`git stash` de `src/`) : 11 rouges sur 13 (les 2 verts : gardes « Léa » et « bouton de carte »), puis code remis : verts.
+    - **Essais nouveaux** : `tests/integration/equipe-droits-1b-r1-ecrans.test.ts` (8 : aide commune pour Wil, Léa, administrateur,
+      poste seul, copie ; copie d'un tableau refusée avant toute lecture ; bouton de colonne bloqué, rien de déplacé, aucun appel ;
+      bouton de carte offert ; Léa : 4 cartes déplacées ; droits des boutons lus par l'écran ; export : mention pour Wil, aucune pour
+      Léa ; aperçu illisible : mention), `tests/unit-web/equipe-droits-1b-r1-ecrans.test.ts` (6 : libellés, fenêtre de suppression
+      rendue, aperçu d'un bouton), `tests/e2e/equipe-droits-1b-r1-lecteur-partiel.spec.ts` (1 : Wil a tous les droits du tableau sauf
+      « Lire un objet », qu'il n'a que sur 2 cartes sur 3 — en-tête « 2 éléments que vous lisez », phrase du tableau de bord, phrase
+      du tableau, ni « Copier le tableau… » ni « Garder comme modèle… », pas de « Trier… » ; le propriétaire : « 3 éléments », les
+      entrées offertes). Aucun `access.denied` de plus dans les essais d'intégration.
+    - **Mutations (f1), une par écran, toutes rouges, toutes retirées** : aide (`items.list` seul) 1 ; Pareto (ancienne règle) 1 ;
+      copie (garde retirée) 1 ; bouton (garde de l'aperçu retirée) 2 ; contexte (`partial` non transmis) 1 ; droits des boutons
+      (`partial` toujours faux) 2 ; export (mention retirée) 2 ; export, prudence (aperçu illisible tenu pour entier) 1 ; corbeille
+      1 ; en-tête (libellé) 3 ; et, par le parcours e2e après reconstruction : en-tête à l'écran 1, phrase du Kanban 1, phrase du
+      tableau de bord 1, copie du tableau offerte 1, tri offert 1. Une première forme du parcours (Wil sans les droits du tableau) ne
+      tuait pas la mutation « copie offerte » : parcours refait avec un Wil qui a tous les droits du tableau.
+    - **Essais d'autres chantiers** : `t11-execution` et `t11-balayage` ont rougi avec une première forme (appel
+      `access.myPermissions` dans `automation-run.ts`) : forme retirée, ils sont verts sans changement. **Rouges exprès, non
+      modifiés** : `bao-16-tableau-de-bord` (1) et `bao22-pareto-ecran` (1) — demande 1b-R1-D4.
+    - Rejeu (un seul vitest) : `t5-*`, `t6*`, `t7-*`, `t9*`, `t11*`, `analyses*`, `bao-16*`, `bao22*`, `bao24*`, `a5-*`, références,
+      tableau de bord, Kanban, copie, `equipe-droits-*` : 298 fichiers, 3 194 essais passés, 3 ignorés, **3 rouges attendus**
+      (`bao-16-tableau-de-bord`, `bao22-pareto-ecran`, `bao24-contrat`). `npm run typecheck` : 0 erreur ; `npm run lint:boundaries` :
+      conformes. `node scripts/build.mjs` : 0 ; e2e du lecteur partiel : 1 sur 1.
+    - **Limites** : (1) tant que l'aide n'est pas lue, l'en-tête n'affiche aucun nombre et la colonne « Éléments » des références
+      est vide (un instant à l'ouverture) ; la fenêtre de suppression dit alors « que vous lisez » ; (2) les entrées « Copier le
+      tableau… », « Garder comme modèle… » et « Trier… » sont **absentes** du menu pour un lecteur partiel (comme pour tout compte
+      sans le droit), la raison est dite par la phrase du tableau, pas par une entrée grisée ; (3) le bouton de colonne n'est pas
+      grisé (1b-R1-D3) ; (4) la colonne « Éléments » des références dit « N (que vous lisez) » : libellé choisi ici, la consigne ne
+      le fixait pas ; (5) l'écran n'a été regardé que par le parcours e2e (une capture), pas par une personne.
