@@ -17,10 +17,11 @@
  * Avancement d'une tâche (proposition de la fiche, question 1 au propriétaire) : 100 % si elle est terminée (`done`) ; sinon temps
  * passé ÷ (temps passé + reste à faire) quand le reste à faire est saisi et que la somme est positive ; sinon 0 %. État inconnu
  * (`done: null`) sans reste à faire : écartée (« sans avancement »).
- * Plafond (D-274, réponse 18 du propriétaire) : si la tâche n'est pas terminée et que son reste est seulement calculé
- * (`remainingSource: 'computed'`, jamais réestimé à la main), au plus prévu ÷ passé — une tâche prévue 4 j qui en a consommé 5 compte
- * 80 %, pas 100 %. Il n'a lieu que si le prévu est connu et positif et que le temps passé le dépasse ; un reste réestimé à la main,
- * même à 0, est respecté tel quel ; une tâche terminée reste à 100 %.
+ * Plafond (D-274, réponses 18 et 19 du propriétaire) : si la tâche n'est pas terminée et que son reste est seulement calculé
+ * (`remainingSource: 'computed'`, jamais réestimé à la main), au plus prévu ÷ passé, et jamais plus de 90 %
+ * (`UNFINISHED_PROGRESS_CAP`) — une tâche prévue 4 j qui en a consommé 5 compte 80 %, une qui en a consommé 4 compte 90 %, jamais
+ * 100 %. Il n'a lieu que si le prévu est connu et positif et que le temps passé l'atteint ou le dépasse (la condition ne lit pas le
+ * reste) ; un reste réestimé à la main, même à 0, est respecté tel quel ; une tâche terminée reste à 100 %.
  *
  * Répartition : l'appelant fournit le coût budgété **déjà réparti par période** (`shares`, clés de `periodOf`), par
  * `distributeLoad` (`workload.ts`) : aucune seconde répartition ici. Les bornes facultatives `start` / `end` de la tâche limitent le
@@ -62,7 +63,10 @@ export interface EarnedValueTaskInput {
   /** Temps passé et reste à faire (même unité), pour l'avancement ; absents : règle 0/100. */
   spent?: number | null;
   remaining?: number | null;
-  /** Charge prévue de la tâche (même unité que `spent`), pour le plafond de l'avancement ; absente, nulle ou ≤ 0 : pas de plafond. */
+  /**
+   * Charge prévue de la tâche (même unité que `spent`), pour le plafond de l'avancement (prévu ÷ passé, au plus
+   * `UNFINISHED_PROGRESS_CAP`, dès que le passé l'atteint) ; absente, nulle ou ≤ 0 : pas de plafond.
+   */
   planned?: number | null;
   /**
    * D'où vient le reste à faire (`timesheets.summary`) : `computed` = calculé (prévu − passé, borné à 0), jamais saisi ; `reestimated` =
@@ -200,10 +204,19 @@ function elapsedShare(p: WorkloadPeriod, asOf: number, cal: WorkCalendar | null,
   return (asOf - lo + 1) / (hi - lo + 1); // aucun jour de travail : jours du calendrier
 }
 
+/**
+ * Borne de l'avancement d'une tâche non terminée dont le reste est seulement calculé (D-274, réponse 19 du propriétaire) : « Tant
+ * qu'elle n'est pas marquée terminée, une tâche au reste calculé à 0 compte au plus 90 %. »
+ */
+export const UNFINISHED_PROGRESS_CAP = 0.9;
+
 function progressOf(t: EarnedValueTaskInput): number | null {
   if (t.done === true) return 1;
-  // Plafond (D-274, réponse 18) : pas terminée, reste seulement calculé, temps passé au-delà du prévu → prévu ÷ passé.
-  if (t.remainingSource === 'computed' && finite(t.planned) && t.planned > 0 && finite(t.spent) && t.spent > t.planned) return t.planned / t.spent;
+  // Plafond (D-274, réponses 18 et 19) : pas terminée, reste seulement calculé, temps passé au moins égal au prévu → prévu ÷ passé,
+  // jamais plus de 90 %.
+  if (t.remainingSource === 'computed' && finite(t.planned) && t.planned > 0 && finite(t.spent) && t.spent >= t.planned) {
+    return Math.min(t.planned / t.spent, UNFINISHED_PROGRESS_CAP);
+  }
   if (finite(t.remaining) && t.remaining >= 0) {
     const spent = finite(t.spent) && t.spent > 0 ? t.spent : 0;
     if (spent + t.remaining > 0) return spent / (spent + t.remaining);
@@ -474,7 +487,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     },
     {
       key: 'earnedValue',
-      text: `Valeur acquise : ${formatAmount(earnedValue)} — coût budgété du travail fait : avancement de chaque tâche × son coût budgété (terminée : 100 % ; sinon temps passé ÷ (temps passé + reste à faire) quand le reste est saisi — si la tâche n’est pas terminée et que son reste est seulement calculé, au plus prévu ÷ passé ; sinon 0 %), plus le prévu des lignes budgétaires terminées.`,
+      text: `Valeur acquise : ${formatAmount(earnedValue)} — coût budgété du travail fait : avancement de chaque tâche × son coût budgété (terminée : 100 % ; sinon temps passé ÷ (temps passé + reste à faire) quand le reste est saisi — si la tâche n’est pas terminée et que son reste est seulement calculé, au plus prévu ÷ passé, et jamais plus de 90 % ; sinon 0 %), plus le prévu des lignes budgétaires terminées.`,
     },
     {
       key: 'actualCost',

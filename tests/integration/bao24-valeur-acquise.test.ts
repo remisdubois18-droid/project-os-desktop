@@ -307,7 +307,7 @@ describe('BAO-24 étape 2a — `finance.earnedValue` : cas chiffré de la fiche,
 
 describe('BAO-24 étape 2a, relance 1 — plafond de l’avancement (D-274, réponse 18), de bout en bout par l’API', () => {
   /** « Recette » seule : Paul (500 €/j), charge 4 j → 2 000 € ; du 03/03 au 30/04/2026 ; 5 j saisis en mars → 2 500 € de réalisé valorisé. */
-  async function recette() {
+  async function recette(days: readonly string[] = ['2026-03-04', '2026-03-05', '2026-03-06', '2026-03-09', '2026-03-10']) {
     env?.cleanup();
     env = testEnv();
     const a = env.makeApp();
@@ -316,7 +316,7 @@ describe('BAO-24 étape 2a, relance 1 — plafond de l’avancement (D-274, rép
     const alpha = await a.call('projects.create', { name: 'Alpha', methodKey: METHOD.key, fields: {} });
     const paul = (await a.call('people.add', { name: 'Paul' })).people.find((p) => p.name === 'Paul')!;
     const task = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Recette', fields: { responsable: 'Paul', charge: 4, debut: '2026-03-03', echeance: '2026-04-30' } } as never);
-    for (const day of ['2026-03-04', '2026-03-05', '2026-03-06', '2026-03-09', '2026-03-10']) {
+    for (const day of days) {
       await a.call('timesheets.setFor', { projectId: alpha.id, personId: paul.id, entries: [{ itemId: task.id, day, quantity: 1 }] });
     }
     await a.call('resources.setRate', { personId: paul.id, amount: 500, currency: '€', unit: 'j' });
@@ -346,6 +346,29 @@ describe('BAO-24 étape 2a, relance 1 — plafond de l’avancement (D-274, rép
     // Terminée : 100 % (question 4).
     await w.a.call('items.transition', { id: w.task.id, rev: (await w.a.call('items.get', { id: w.task.id })).rev, to: 'terminee' });
     expect(figures(await ev(w, END_APRIL))).toEqual([2000, 2000, 2500, 1, 0.8]);
+  }, 60_000);
+
+  it('réponse 19 : 4 j saisis sur 4 prévus, non terminée, reste seulement calculé → au plus 90 % : VA 1 800, SPI 0,90, CPI 0,90 ; réestimé à 0 : 100 % ; terminée : 100 %', async () => {
+    const w = await recette(['2026-03-04', '2026-03-05', '2026-03-06', '2026-03-09']);
+    const row = (await w.a.call('timesheets.summary', { projectId: w.alpha.id })).rows.find((r) => r.itemId === w.task.id)!;
+    expect([row.planned, row.actual, row.remaining, row.remainingSource]).toEqual([4, 4, 0, 'computed']);
+    const capped = await ev(w, END_APRIL);
+    expect(capped).toMatchObject({ status: 'shown', peopleReason: 'counted' });
+    expect(figures(capped)).toEqual([2000, 1800, 2000, 0.9, 0.9]);
+    expect(capped.estimateAtCompletion).toBe(2222.22);
+    expect(capped.explanations.find((e) => e.key === 'earnedValue')!.text).toContain('au plus prévu ÷ passé, et jamais plus de 90 %');
+
+    // Paul réestime lui-même son reste à 0 : 100 %.
+    await w.a.call('timesheets.setRemaining', { projectId: w.alpha.id, itemId: w.task.id, remaining: 0 });
+    expect(figures(await ev(w, END_APRIL))).toEqual([2000, 2000, 2000, 1, 1]);
+
+    // Réestimation retirée : la borne de 90 % revient.
+    await w.a.call('timesheets.setRemaining', { projectId: w.alpha.id, itemId: w.task.id, remaining: null });
+    expect(figures(await ev(w, END_APRIL))).toEqual([2000, 1800, 2000, 0.9, 0.9]);
+
+    // Terminée : 100 %.
+    await w.a.call('items.transition', { id: w.task.id, rev: (await w.a.call('items.get', { id: w.task.id })).rev, to: 'terminee' });
+    expect(figures(await ev(w, END_APRIL))).toEqual([2000, 2000, 2000, 1, 1]);
   }, 60_000);
 });
 

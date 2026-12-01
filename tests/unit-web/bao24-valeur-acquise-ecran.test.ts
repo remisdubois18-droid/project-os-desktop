@@ -340,6 +340,8 @@ describe('2b — mots de l’outil, montage et styles', () => {
       '4 jours',
       '80 %',
       '1 600 €',
+      '90 %',
+      '1 800 €',
       'réestim',
       'UTC',
       'moins de 1 : plus cher que prévu',

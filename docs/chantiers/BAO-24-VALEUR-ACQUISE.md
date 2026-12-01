@@ -1183,3 +1183,76 @@ produit assemblé par l'orchestrateur** ; rien n'est annoncé terminé.
   gardés tels quels. 2b-D1 (chiffres pendant une relecture en cours, même compte, même projet) et 2b-D2 (phrase d'échec à l'écran) :
   techniques, gardés au plus prudent ; 2b-D3 à 2b-D6 : à la coordination, plus tard. Copie d'écran du cas « 4 j passés sur 4 prévus » :
   `tests/fixtures/bao24/captures/bao24-01-valeur-acquise-4j-sur-4.png`. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+### 2026-12-01 — étape 2a, relance 2 livrée sur la branche (borne de 90 %, réponse 19), session BAO-24 étape 2a relance 2, niveau 1
+
+Branche `claude/bao-24-valeur-acquise-2a-r2`, partie de la tête de `claude/orch-sauvegarde` `5412d8873`. Consigne : « Étape 2a,
+relance 2 » et ses corrections de la relecture du moment A (elles priment). UC : UC-18.
+
+- **Contrôle des chevauchements** (`node scripts/controle/check-overlaps.mjs --statique --chantier BAO-24`), au début et à la fin :
+  0 bloquant nouveau, 0 bloquant connu ; un point « à examiner » déjà connu (UC-18 partagé sans découpage au registre) ; verdict
+  « aucun chevauchement trouvé ».
+- **Fait (résultat vérifié)** :
+  - `src/core/finance/earned-value.ts` : constante exportée `UNFINISHED_PROGRESS_CAP = 0.9` ; `progressOf` : tâche non terminée,
+    `remainingSource === 'computed'`, `planned > 0` et `spent >= planned` (au lieu de `>`) → `Math.min(planned ÷ spent, 0,9)` ; la
+    condition ne lit pas le reste (correction 1). Tous les autres cas inchangés (terminée 100 % ; reste réestimé respecté, même à 0 ;
+    `spent < planned` : ratio d'aujourd'hui). Explication de la VA : « … au plus prévu ÷ passé, et jamais plus de 90 % ; sinon 0 % » ;
+    en-tête (« l'atteint ou le dépasse », borne de 90 %) et commentaire du champ `planned` (correction 5). Exporté par la ligne
+    existante `export * from './earned-value'` de `src/core/finance/index.ts` (aucun changement de ce fichier).
+  - `docs/guide/06-risques-budget.md`, sous-section « Valeur acquise », paragraphe « Avancement d'une tâche » seulement :
+    « plafonné à prévu ÷ passé, et jamais plus de 90 %. » et, après « soit 1 600 € de valeur acquise. », « Si elle a passé exactement
+    4 jours sur 4, elle compte 90 %, soit 1 800 €. » (correction 4 ; paragraphe remis en lignes de 120 caractères, aucun autre mot
+    changé).
+  - Copies d'écran recalées en rejouant l'e2e : `tests/fixtures/bao24/captures/bao24-01-valeur-acquise-4j-sur-4.png` (VA 1 800 €,
+    CPI 0,90, SPI 0,90, projection 2 222,22, phrase de la règle) et `bao24-02-valeur-acquise-5j-sur-4.png` (même cas qu'avant ; recalée
+    parce que la phrase de la règle visible a changé).
+- **Attentes changées (ancienne → nouvelle)** :
+  - unité, essai « à égalité » (ex-l. 513-517) : titre « pas de plafond, l'avancement reste celui d'aujourd'hui » → « jamais 100 %, au
+    plus 90 % (D-274, réponse 19) → 1 800 » ; `spent 4, remaining 0` : 2 000 → 1 800 ; `spent 4, remaining 1`, `computed` : 1 600 → 1 800 ;
+    ajouté : `spent 4, remaining 1`, `reestimated` → 1 600 (réestimé intact). L'essai des cas sans plafond (`planned` absent, nul ou 0 ;
+    source absente, nulle ou `none`) est gardé tel quel ;
+  - unité, essai de l'explication : attente ajoutée « au plus prévu ÷ passé, et jamais plus de 90 % » (l'ancienne attente reste) ;
+  - e2e `tests/e2e/bao24-valeur-acquise.spec.ts`, cas 4 j sur 4 : VA `2 000 €` → `1 800 €` ; CPI `1,00` → `0,90` ; SPI `1,00` → `0,90` ;
+    règle « au plus prévu ÷ passé » → « au plus prévu ÷ passé, et jamais plus de 90 % » ; projection `/… : 2\s000/` → `/… : 2\s222,22/`
+    (format lu à l'exécution : `formatAmount`) ; commentaires d'en-tête et du cas recalés (2a-R1-D3 n'y est plus « en attente »).
+  - VP, CR et budget à l'achèvement du cas 4 j sur 4 inchangés (2 000 €) ; cas 5 j sur 4 inchangé (1 600 €, 2 500 €, 0,64, 0,80).
+- **Ajouts d'essais** : unité « borne de 90 % exportée du noyau, et cas de la réponse 19 un à un » (`UNFINISHED_PROGRESS_CAP` = 0,9 ;
+  4 sur 4 → 0,9 ; 4,2 sur 4 → 0,9 ; 5 sur 4 → 0,8 ; réestimé à 0 → 1 ; terminée → 1, source `computed` ou `done` ; 3 sur 4 reste 1 →
+  0,75) ; intégration « réponse 19 » de bout en bout par l'API (« Recette » 4 j saisis sur 4 prévus ; `timesheets.summary` rend
+  `[4, 4, 0, 'computed']` ; VA 1 800, SPI 0,90, CPI 0,90, projection 2 222,22 ; `timesheets.setRemaining` à 0 → 100 % ; réestimation
+  retirée → 90 % ; terminée → 100 %) — l'aide `recette()` reçoit les jours saisis en paramètre (5 jours par défaut, essai de la
+  relance 1 inchangé) ; unit-web, essai du guide : « 90 % » et « 1 800 € » ajoutés aux attendus.
+- **Rouge d'abord (sortie réelle, avant le changement du noyau)** :
+  - `npx vitest run tests/unit/bao24-valeur-acquise.test.ts` : `Tests  3 failed | 46 passed (49)` — « à égalité … → 1 800 » :
+    `expected 2000 to be 1800` ; « borne de 90 % exportée » : `expected undefined to be 0.9` ; « l'explication … dit le plafond » :
+    `expected 'Valeur acquise : 1 600 — coût budgété…' to contain 'au plus prévu ÷ passé, et jamais plus…'` ;
+  - `npx vitest run tests/integration/bao24-valeur-acquise.test.ts` : `Tests  1 failed | 26 passed (27)` —
+    `expected [ 2000, 2000, 2000, 1, 1 ] to deeply equal [ 2000, 1800, 2000, 0.9, 0.9 ]` ;
+  - `npx vitest run tests/unit-web/bao24-valeur-acquise-ecran.test.ts` : `Tests  1 failed | 33 passed (34)` —
+    `AssertionError: 90 %: expected ' ### Valeur acquise …' to contain '90 %'` ;
+  - e2e, noyau de la tête remis le temps de l'essai puis `node scripts/build.mjs` et
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao24-valeur-acquise.spec.ts` : `1 failed` —
+    `Expected pattern: /^1\s800\s€$/`, `Received string: "2 000 €"`.
+- **Vert (sortie réelle, un vitest à la fois)** : unité `Tests  49 passed (49)` ; intégration `Tests  27 passed (27)` ; unit-web
+  `Tests  34 passed (34)` ; `tests/unit/bao24-contrat.test.ts` `Tests  9 passed (9)` ; `tests/unit/bao8-mots-outil.test.ts` (lit le
+  noyau) `Tests  9 passed (9)` ; `node scripts/build.mjs` puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao24-valeur-acquise.spec.ts` : `1 passed (7.4s)` ;
+  `npm run typecheck` : sortie 0 ; `npm run lint:boundaries` : « Frontières d'architecture : conformes. ».
+- **Mutations (une à la fois sur `src/core/finance/earned-value.ts`, unité rejouée, fichier remis à l'identique ensuite — `cmp` sans
+  écart)** : (m1) borne retirée (`planned ÷ spent` seul) : `2 failed | 47 passed` ; (m2) `>` au lieu de `>=` : `2 failed | 47 passed` ;
+  (m3) borne appliquée à une tâche terminée (règle « terminée → 1 » placée après le plafond) : `2 failed | 47 passed` (« tâche terminée :
+  100 % » et « cas de la réponse 19 ») ; (m4) borne appliquée à un reste réestimé (`computed` ou `reestimated`) : `3 failed | 46 passed`.
+  Toutes tuées.
+- **Point levé** : 2a-R1-D3 et le point en attente (l. 634 et 715 de cette fiche à ce jour ; l. 617 et 698 dans la consigne) levés le
+  2026-11-30 par D-274 réponse 19 : à égalité, une tâche non terminée au reste calculé compte 90 %, jamais 100 %.
+- **Fichiers modifiés** : `src/core/finance/earned-value.ts`, `tests/unit/bao24-valeur-acquise.test.ts`,
+  `tests/integration/bao24-valeur-acquise.test.ts`, `tests/unit-web/bao24-valeur-acquise-ecran.test.ts` (attentes seulement),
+  `tests/e2e/bao24-valeur-acquise.spec.ts`, `tests/fixtures/bao24/captures/bao24-01-valeur-acquise-4j-sur-4.png`,
+  `tests/fixtures/bao24/captures/bao24-02-valeur-acquise-5j-sur-4.png`, `docs/guide/06-risques-budget.md` (paragraphe « Avancement
+  d'une tâche » de la sous-section « Valeur acquise »), cette fiche. Ni registre, ni STATUS, ni DECISIONS, ni `docs/CONTRACTS.md`, ni
+  `.github/`.
+- **Limites** : la borne vaut pour toute tâche au reste calculé dont le passé atteint le prévu ; une entrée `computed` à reste non nul
+  avec passé ≥ prévu (que `timesheets.summary` ne produit pas) plafonne aussi, comme le veut la correction 1. Écran (`EarnedValueSection`)
+  inchangé : il affiche l'explication du noyau. Les autres e2e et la suite entière ne sont pas rejoués ici ; Windows non vérifié ;
+  intégration et vérification sur le produit assemblé : à l'orchestrateur.
+- **Décisions encore ouvertes** : aucune nouvelle ; questions 1 à 3 de la fiche et demandes 2b-D3 à 2b-D6 inchangées.
