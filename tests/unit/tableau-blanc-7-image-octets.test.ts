@@ -92,8 +92,11 @@ describe('TB-7 — au rangement, seul ce que le ré-encodage produit', () => {
     }
   });
 
-  it('PNG : `PLTE` et `tRNS` admis au rangement', () => {
-    expect(stored(png(40, 30, { extra: [pngChunk('PLTE', [0, 0, 0]), pngChunk('tRNS', [0])] })).ok).toBe(true);
+  it('PNG : `PLTE` et `tRNS` admis à l’entrée, refusés au rangement (relance 2 : la fenêtre n’en écrit pas)', () => {
+    const bytes = png(40, 30, { extra: [pngChunk('PLTE', [0, 0, 0]), pngChunk('tRNS', [0])] });
+    expect(input(bytes)).toEqual({ ok: true, mime: 'image/png', width: 40, height: 30 });
+    expect(stored(bytes)).toEqual({ ok: false, problem: 'morceau « PLTE » non admis au rangement.' });
+    expect(stored(png(40, 30, { extra: [pngChunk('tRNS', [0])] }))).toEqual({ ok: false, problem: 'morceau « tRNS » non admis au rangement.' });
   });
 
   it('JPEG avec `APP1` (Exif) ou `COM` : admis à l’entrée, refusé au rangement', () => {
@@ -188,7 +191,7 @@ describe('TB-7 — profil de couleur d’un JPEG ré-encodé (segment `APP2` « 
 
 describe('TB-7 — taille et dimensions, lues avant tout décodage', () => {
   it('4 096 × 4 096 accepté ; 4 097 de côté refusé', () => {
-    expect(stored(png(4096, 4096, { gray: true }))).toEqual({ ok: true, mime: 'image/png', width: 4096, height: 4096 });
+    expect(stored(png(4096, 4096))).toEqual({ ok: true, mime: 'image/png', width: 4096, height: 4096 });
     refused(pngHeaderOnly(4097, 1), /dimensions hors des bornes \(4097 × 1 ; 4096 points de côté au plus\)/);
     refused(pngHeaderOnly(1, 4097), /dimensions hors des bornes/);
     refused(pngHeaderOnly(0, 10), /dimensions hors des bornes/);
@@ -268,7 +271,7 @@ describe('TB-7 — base64 canonique', () => {
     expect(whiteboardImageHeader(base64(png(40, 30)))).toEqual({ mime: 'image/png', width: 40, height: 30 });
     expect(whiteboardImageHeader(base64(jpeg(640, 480)))).toEqual({ mime: 'image/jpeg', width: 640, height: 480 });
     // Le reste du texte n'est pas lu : un en-tête suivi de signes hors alphabet rend quand même ses dimensions.
-    expect(whiteboardImageHeader(`${base64(png(4096, 3906, { gray: true })).slice(0, 64)}****`)).toEqual({ mime: 'image/png', width: 4096, height: 3906 });
+    expect(whiteboardImageHeader(`${base64(png(4096, 3906)).slice(0, 64)}****`)).toEqual({ mime: 'image/png', width: 4096, height: 3906 });
     expect(whiteboardImageHeader(`${base64(jpeg(4096, 3906)).slice(0, 400)}****`)).toEqual({ mime: 'image/jpeg', width: 4096, height: 3906 });
     for (const text of ['', 'AAAA', '****', base64(ascii('GIF89a')), base64(Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]))]) expect(whiteboardImageHeader(text)).toBeNull();
   });
