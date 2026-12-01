@@ -188,3 +188,5 @@ l'assemblage. *(Orchestrateur, moment A, D-274.)*
   `prepareExportTarget` gardent la conduite d'avant (un dossier « Exports » y devient « Exports.<ext> ») : question 3, décision D-274.
   Pas d'intégration sur l'assemblage faite ici : le chantier n'est pas « terminé ».
 - **Demande de BAO-22** (`BAO-22-ANALYSE.md` l. 1221) : faite sur branche, à fermer par la coordination après intégration.
+
+- 2026-12-01 — **Moment C et intégration** : relecture indépendante (niveau 1, Opus 5.5) « conforme avec réserves », aucun bloquant ; équivalence prouvée (27 essais verts sur l'ancien code et sur la tête) ; une seule phrase dans `src/` ; mineur : la mutation M5 donne 2 rouges, pas 1 (journal corrigé ici). Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*

@@ -147,8 +147,9 @@ describe('relance 1', () => {
     expect(Object.keys(featureSources).length).toBeGreaterThanOrEqual(4);
     for (const [file, src] of Object.entries(featureSources)) expect(src, file).not.toMatch(/At\.slice\(0, 10\)/);
   });
-  it('lecture de tous les éléments : `items.list` accordé sans condition et projet qui n’est pas une copie ; aucun appel `items.list`', async () => {
-    server.caps = { 'items.list': 'granted' };
+  it('lecture de tous les éléments : `items.list` et `items.get` accordés sans condition et projet qui n’est pas une copie ; aucun appel `items.list`', async () => {
+    // 1b-R1-D4 (D-274, intégration) : `items.list` seul ne suffit plus, il faut aussi `items.get` entier.
+    server.caps = { 'items.list': 'granted', 'items.get': 'granted' };
     expect(await readsAllItems({ id: 'p1' })).toBe(true);
     expect(await readsAllItems({ id: 'p1', copy: true })).toBe(false);
     server.caps = { 'items.list': 'partial' };

@@ -2794,3 +2794,5 @@ la coordination ; réserves m1 et m4 : faites. Pas « terminé » avant l'intég
   réserves m1 et m4 faites. Écart M3 / `t12-regles-forge` ci-dessus à noter. Aucun besoin hors consigne.
 
 - 2026-12-01 — **Reprise du nettoyage (m1, m4, D14), moment C et intégration** : relecture indépendante (niveau 1, Opus 5.5) « conforme » ; `rejectsText` rend la règle d'avant pour chaque appelant ; l'écart de M3 (`t12-regles-forge` vert) vient de cet essai, hors périmètre, qui reste lu et non modifié ; m1 le tue. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+- 2026-12-01 — Annonce P-6 : à l'intégration de la relance 1 de 1b (EQUIPE-DROITS), la coordination a recalé une attente d'un de vos essais (« lire tout le projet » exige désormais `items.list` **et** `items.get` entiers ; le tableau de bord lit l'aperçu des droits pour sa mention « lecture partielle »). *(Orchestrateur, D-274.)*

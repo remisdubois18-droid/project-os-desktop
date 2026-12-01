@@ -160,3 +160,5 @@ l'intégration vérifiée sur l'assemblage. *(Orchestrateur, moment A, D-274.)*
   - Aperçu d'un brouillon : `keptBindings` écarte aussi une correspondance de **nature** différente de son emplacement ; elle n'est plus rendue dans l'aperçu (l'erreur reste affichée par la validation, la publication reste refusée).
   - Nadia génère la copie orpheline sans liste des réserves (décision 2).
   - Pas « terminé » : intégration sur l'assemblage non faite par cette session.
+
+- 2026-12-01 — **Moment C et intégration** : relecture indépendante (niveau 1, Opus 5.5) « conforme », aucun bloquant ; `keptBindings` seule règle (CH-12). Intégrée dans `integ-d274c`. D1 (`campaignRestriction`) : rien ici, demande à BAO-14 (essai d'abord) ; D2 : la demande 2 de BAO-14 M5 sera close après la vérification complète. *(Orchestrateur, intégration, D-274.)*

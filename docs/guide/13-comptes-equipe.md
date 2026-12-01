@@ -247,7 +247,7 @@ responsable **lit, en lecture seule**, les projets de son équipe :
   d’une colonne, les boutons de colonne, la copie d’un tableau et son enregistrement comme modèle ne lui sont pas proposés, et le
   nombre d’éléments d’une référence est celui des éléments qu’il lit.
 - **Masquage avant un assistant en ligne** : les noms et les montants à masquer sont cherchés dans tous les éléments du projet, même
-  ceux que le compte ne lit pas ; l’aperçu de l’envoi peut donc laisser deviner qu’un nom figure quelque part dans le projet.
+  ceux que le compte ne lit pas ; l’aperçu de l’envoi peut donc laisser deviner qu’un nom ou un montant figure quelque part dans le projet.
 - Une écriture faite par un connecteur, un import ou un assistant sur un projet qui n’existe pas reçoit le même refus que sur un
   projet que le compte ne lit pas ; pour les étapes, les jalons, les photographies du planning et la migration d’un projet, ce
   refus peut encore différer (limite connue).
