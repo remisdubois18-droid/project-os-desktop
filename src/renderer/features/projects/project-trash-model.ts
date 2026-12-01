@@ -6,6 +6,7 @@
 import type { Project, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
 import { plural } from '../../components/text';
 import { formatDateTime } from '../../components/ui';
+import { readItemCountLabel } from './reads-each-item';
 
 export const DELETE_SECTION_TITLE = 'Supprimer ce projet';
 export const DELETE_SECTION_INTRO = 'Le projet disparaît de vos listes, sans rien effacer. Vous pouvez le restaurer à tout moment.';
@@ -31,16 +32,6 @@ export function projectRestoredMessage(name: string): string {
 
 export function deleteDialogTitle(name: string): string {
   return `Supprimer le projet « ${name} » ?`;
-}
-
-/**
- * Nombre d'éléments dit par l'en-tête d'un projet et par la fenêtre de suppression (EQUIPE-DROITS, relance 1 de 1b, décision (f)) :
- * « N éléments » seulement pour un compte qui lit chaque élément du projet (`readsEach`, aide commune `readsEachItem`) ; sinon
- * « N éléments que vous lisez » — la liste ne rend que ce que le compte lit, le nombre n'est jamais présenté comme celui du projet.
- * `none` : mot pour zéro (« Aucun élément » en en-tête, « aucun élément » dans une phrase).
- */
-export function readItemCountLabel(count: number, readsEach: boolean, none = 'Aucun élément'): string {
-  return readsEach ? plural(count, 'élément', 'éléments', none) : plural(count, 'élément que vous lisez', 'éléments que vous lisez', `${none} que vous lisez`);
 }
 
 /** Corps de la fenêtre de confirmation : ce qui disparaît, ce qui reste, la capture audio, comment restaurer. `readsEach` : voir `readItemCountLabel`. */

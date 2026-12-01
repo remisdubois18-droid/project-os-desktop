@@ -21,7 +21,7 @@ import type { ProjectContext } from '../types';
 import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { plural } from '../../components/text';
 import { PARTIAL_READ_DASHBOARD_NOTE } from '../../../core/finance/earned-value';
-import { useReadsEachItem } from './views/use-sort-state';
+import { useReadsEachItem } from './reads-each-item';
 import { callIfAllowed } from '../../components/permissions';
 import { BoardSpreadSection } from './BoardSpreadSection';
 import { DashboardExportButton } from '../../components/print/DashboardExportButton';

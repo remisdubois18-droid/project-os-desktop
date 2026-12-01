@@ -26,7 +26,7 @@ import { ALL, callOf, DAYS, defOf, publishWithOwner, READ, TODAY, VIEW } from '.
 /* Code de l'interface chargé à l'exécution : `tsconfig.node.json` n'a pas les types du DOM (comme `raid-droits`). */
 const RUNTIME = {
   client: '../../src/renderer/api/client',
-  sort: '../../src/renderer/features/projects/views/use-sort-state',
+  sort: '../../src/renderer/features/projects/reads-each-item',
   analyses: '../../src/renderer/features/analyses/data',
   buttons: '../../src/renderer/features/projects/views/use-automations',
 };
