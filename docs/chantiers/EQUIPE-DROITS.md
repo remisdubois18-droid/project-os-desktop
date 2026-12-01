@@ -1889,3 +1889,29 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     - UC-08, UC-16, UC-21, UC-36 : essais sur l'API réelle et parcours e2e d'un poste ; rien n'est dit « vérifié » sur deux vrais
       postes.
   - **Demandes** : 1b-D1 à 1b-D6 ; **question** : 1b-Q1.
+
+- 2026-12-01 — **étape 1b, relance 1, restitution de la session** (branche `claude/equipe-droits-1b-r1`, partie de `e146bcbbd`, tête de
+  `claude/equipe-droits-1b` ; `61cb211ec` de `claude/orch-sauvegarde` fusionnée au départ, **sans conflit** : elle contient la relance 3
+  de BAO-24 intégrée et cette consigne). Un commit par point, dans l'ordre de la consigne. *(Session EQUIPE-DROITS 1b, relance 1.)*
+  - **Constats de début** [V] : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` : « aucun chevauchement
+    trouvé » (sortie 0). Écart de nom : la consigne dit « branche `claude/equipe-droits-1b` (la même) » ; la session a reçu la branche
+    `claude/equipe-droits-1b-r1` (créée depuis `e146bcbbd`) : aucun commit n'est poussé ailleurs.
+  - **Point 1, décision (d)** (`src/backend/modules/core/links.ts`, `create` : option `targetRead`, contrôle juste après
+    `items.get(params.toId)`, l. 177-181 ; `handlers.ts` l. 296-297 : l'option est passée par la seule méthode d'API). Aides
+    réemployées : `attachmentCheckedHere`, `designatedObject`, `decidedForCaller` de `proposals.ts` (import seul, CH-12 ; décision à
+    blanc de `items.get`, sans trace de refus). Refus : `notFound('Élément', params.toId)`.
+    - Essai nouveau `tests/integration/equipe-droits-1b-r1-liens.test.ts` (5). **Rouge d'abord** (3 rouges, 2 gardes vertes) : Eve
+      posait le lien vers « SECRET-AMONT » (« aucun refus ») ; avec le genre `relates` elle recevait « Les deux éléments doivent
+      appartenir au même projet pour ce genre de lien. » (oracle d'existence) ; le rejeu au point était accepté. **Vert** : 5 sur 5 —
+      même réponse (`NOT_FOUND`, « Élément introuvable. ») pour un identifiant inconnu, un élément non lu et un élément supprimé non
+      lu ; genre invalide : `VALIDATION` dans les deux cas ; aucun `access.denied` de plus ; Léa et l'administrateur permis ; poste seul
+      inchangé ; rejeu reçu (`source: 'received'`) appliqué ; rejeu au point et rejeu sans source refusés ; acceptation d'une
+      proposition dont la source n'est pas lue (Ida, actions seulement) : inchangée, lien `produced_by` posé.
+    - **Mutations** (appliquées une à une, rouges, retirées) : (d1) contrôle retiré : 3 rouges ; (d2) réponse `FORBIDDEN` pour un
+      élément non lu : 3 ; (d3) contrôle déplacé après le refus « même projet » : 1 ; en plus, (d4) contrôle refait au rejeu reçu : 1 ;
+      (d5) contrôle fait aussi aux appels internes : 1 (acceptation refusée).
+    - Rejeu : `links*`, `link-*`, `access-link*`, `acces-rattachement*`, `acces-fuites*`, `gantt*`, `equipe-droits-*` (32 fichiers,
+      240 essais) : verts ; `npm run typecheck` : 0 erreur ; `npm run lint:boundaries` : conformes.
+    - **Limite** : seule la cible (`toId`) est contrôlée, comme écrit ; la source (`fromId`) reste décidée par le dispatcher
+      (`links.create` sur l'élément source). Un lien d'un genre interne vers un élément non lu **du même projet** est refusé de la même
+      façon (la règle écrite ne distingue pas le genre).
