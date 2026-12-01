@@ -56,11 +56,20 @@ export function isSharingRole(roleId: string): roleId is SharingRoleId {
  * Rôle système de l'**accès personnalisé** (grille fine, tranche G1a ; conception § 3.5 C5 ; contrat `api/access.ts`,
  * `AccessAssignment.grid`) : identifiant et nom fixes, sans aucune permission enregistrée (la grille de l'attribution est
  * compilée à la décision). Volontairement **hors** de `SHARING_ROLE_IDS`, `isSharingRole`, `levelOfRole` et des niveaux
- * Lecture et Modification : l'accès personnalisé n'est pas un partage simple (il n'ouvre aucune lecture au N+1, C8) et
- * rien n'est branché avant G1b, qui décidera de l'y ranger.
+ * Lecture et Modification : l'accès personnalisé n'est pas un partage simple (il n'ouvre aucune lecture au N+1, C8).
+ * G1b-1 l'y laisse (décision (c) de la coordination) et le verrouille par `isSystemRole`.
  */
 export const CUSTOM_SHARING_ROLE_ID = 'systeme-personnalise';
 export const CUSTOM_SHARING_ROLE_NAME = 'Partage : Personnalisé';
+
+/**
+ * Rôle système (G1b-1, décision (c) de la coordination) : les trois rôles du partage simple et le rôle de l'accès
+ * personnalisé. Verrou commun : ni modifié, ni supprimé ; le rôle personnalisé, comme Propriétaire, ne s'attribue pas par
+ * `access.assign`. N'entre pas dans `isSharingRole` : l'accès personnalisé n'a ni niveau, ni lecture pour le N+1.
+ */
+export function isSystemRole(roleId: string): boolean {
+  return isSharingRole(roleId) || roleId === CUSTOM_SHARING_ROLE_ID;
+}
 
 export function levelOfRole(roleId: string): HeldLevel | null {
   switch (roleId) {

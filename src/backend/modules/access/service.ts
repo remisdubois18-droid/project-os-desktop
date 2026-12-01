@@ -5224,7 +5224,7 @@ export class AccessService {
     this.write(() => {
       const current = this.load().roles.find((r) => r.id === p.id);
       if (!current) throw new PosError('NOT_FOUND', 'Rôle introuvable.');
-      if (isSharingRole(current.id)) throw systemRoleLocked();
+      if (isSystemRole(current.id)) throw systemRoleLocked();
       if (current.rev !== p.rev) throw new PosError('CONFLICT', 'Ce rôle a été modifié entre-temps. Rechargez puis recommencez.');
       if (p.name !== undefined && this.load().roles.some((r) => r.id !== p.id && same(r.name, p.name!))) throw new PosError('CONFLICT', `Un rôle porte déjà le nom « ${p.name} ».`);
       if (p.permissions) {
@@ -5279,7 +5279,7 @@ export class AccessService {
     this.write(() => {
       const current = this.load().roles.find((r) => r.id === id);
       if (!current) throw new PosError('NOT_FOUND', 'Rôle introuvable.');
-      if (isSharingRole(current.id)) throw systemRoleLocked();
+      if (isSystemRole(current.id)) throw systemRoleLocked();
       if (current.rev !== rev) throw new PosError('CONFLICT', 'Ce rôle a été modifié entre-temps. Rechargez puis recommencez.');
       const used = this.load().assignments.filter((a) => a.roleId === id).length;
       if (used > 0) throw new PosError('CONFLICT', `Le rôle « ${current.name} » est attribué ${used} fois : retirez d’abord ses attributions.`);
@@ -5365,6 +5365,9 @@ export class AccessService {
       const role = state.roles.find((r) => r.id === asg.roleId);
       const wanted = (role?.permissions ?? []).map((x) => asGranted(x, asg.scope)).filter((x): x is GrantedPermission => x !== null);
       this.assertDelegation('access.unassign', wanted, `retirer le rôle « ${role?.name ?? '?'} » sur ${scopeText(asg.scope, this.projectName)}`, asg.scope.kind === 'project' ? asg.scope.projectId : null);
+      if (role.id === CUSTOM_SHARING_ROLE_ID) {
+        throw new PosError('FORBIDDEN', 'Le rôle « Personnalisé » ne s’attribue pas ici : un accès personnalisé se règle sujet par sujet dans l’onglet Partage du projet.');
+      }
       this.s.db.run('DELETE FROM access_assignments WHERE id = ?', id);
       this.invalidate();
       this.assertManageable();
