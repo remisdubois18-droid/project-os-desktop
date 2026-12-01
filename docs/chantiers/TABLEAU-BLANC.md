@@ -2567,6 +2567,179 @@ demande. *(Orchestrateur, moment A, D-274.)*
 - Aucun ordre imposé avec CH-286.
 - Non tranché par D-274 (reste ouvert) : jeton CH-131, vérification par la coordination avant lancement.
 
+---
+
+## Journal de TB-7 (session, 2026-12-01)
+
+### 2026-12-01 — TB-7 : images PNG et JPEG bornées, avec TB-D19 et TB-D20 (session, niveau 3)
+
+Branche `claude/tableau-blanc-7`, partie de `49b297d88` (`claude/orch-sauvegarde`). Jeton CH-131 tenu pendant la tranche ;
+passages CH-141 et CH-287. *(Session TB-7.)*
+
+**UC.** Aucun UC ne décrit un tableau blanc. Sert UC-27 (version rangée, relue, exportée) : **servi, non clos** — vérifié sur le
+produit construit de la branche (Linux), pas sur le produit assemblé.
+
+**Au début.** `node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC` : « aucun chevauchement trouvé ».
+Lignes citées par la consigne relevées sur la tête : toutes en place, sauf `kinds.ts` (18 lignes : `DIAGRAM_KIND_LABELS` est à
+la l. 18, l'ajout vient après elle, pas après la l. 17).
+
+**Résultats vérifiés.**
+- **Contrôle des octets** (`whiteboard-image.ts`, nouveau) : type jugé par les octets seuls ; 1 Mio par image jugé avant toute
+  lecture ; dimensions lues dans `IHDR` ou dans la trame `SOFn`, la trame JPEG étant jugée dès qu'elle est lue. À l'entrée :
+  PNG bien formé non animé, JPEG `SOF0`, `SOF1`, `SOF2`. Au rangement : PNG `IHDR`, `PLTE`, `tRNS`, `IDAT`, `IEND` ; JPEG `SOF0`
+  ou `SOF1`, une trame, au plus un `APP0` (JFIF de 16 octets, sans vignette, en tête), `DQT`, `DHT`, `DRI`, rien d'autre. Base64
+  canonique, borne de longueur avant toute expression régulière.
+- **JPEG progressif** (choix laissé à l'essai par la fiche) : admis à l'entrée, refusé au rangement ; Chromium le ré-encode en
+  ligne de base (`FFC0` mesuré).
+- **Modèle** : champ `images` ; version 3 avec image, version 2 sans (octets identiques à la tête : trois empreintes) ; version 3
+  sans image et version 2 avec `images` refusées ; « plus récent » au-delà de 3. Nombre, poids (lu sur la longueur du base64) et
+  total des points (lu dans les en-têtes seuls) jugés avant l'analyse des éléments.
+- **SVG, plan, impression** : `<image>` en premier, un seul lien `data:` écrit par le code ; plan « Image : … » ; `PRINT_CSP_IMAGES`
+  pour le seul document à image ; tout autre document identique à l'octet (empreintes de `schemas-t0-print-figures` et de la tête).
+- **Écran** : collage et dépôt d'un seul fichier, ré-encodage par la fenêtre, image posée au centre de la vue ou au point de
+  dépôt ; choisir, décrire (F2), déplacer, changer la taille, supprimer, annuler ; lecture seule refusée par l'éditeur du
+  tableau blanc. **Qualité JPEG : 0,9** (`WHITEBOARD_JPEG_QUALITY`).
+- **TB-D19, TB-D20** : faits, sans effet à l'écran. Plus aucun import de `ExportActions` vers `DiagramEditor`.
+- **Point 11 (PNG exporté) : l'image y paraît.** Pixels relus dans le PNG exporté : PNG source 220,30,30 et 30,30,220 → lus
+  220,30,30 et 30,30,220 ; JPEG → 220,30,30 et 31,30,220 (tolérance de l'essai : 40 par composante). Donc **aucun refus ajouté**
+  dans `exportPng`, aucune condition après la l. 60 d'`ExportActions.tsx`, et `tests/unit-web/tableau-blanc-7-export-png.test.ts`
+  n'est pas créé (il n'était dû que si l'image ne paraissait pas).
+- **TB-D7** : l'export des données, anonymisé ou non, ne porte aucun morceau du base64 d'une image ; la description « Capture de
+  Bernard » y devient « Capture de Personne N ». Aucun passage sur `anonymize.ts`.
+- **Décodage base64** : par l'aide du noyau (`whiteboardImageBytes`) ; `bytesFromBase64` n'est pas employé, aucune troisième.
+
+**Ce que le ré-encodage de Chromium écrit** (mesuré par l'e2e, Electron 44.10.2) :
+- PNG : `IHDR`, `IDAT`, `IEND`. Aucun `sRGB`, `gAMA`, `cHRM` ni `pHYs` : rien à ajouter à la liste admise.
+- JPEG : `APP0` (JFIF), deux `DQT`, `SOF0`, quatre `DHT`, `SOS` — **plus un segment `APP2` « ICC_PROFILE »** (profil de couleur),
+  que le contrôle au rangement refuse. Voir la demande TB-7-D3.
+
+**Fichiers.**
+- Nouveaux : `src/core/diagrams/whiteboard-image.ts` ; `src/renderer/features/diagrams/whiteboard-image-input.ts` ;
+  `tests/unit/tableau-blanc-7-image-octets.test.ts`, `-modele`, `-image-svg`, `-impression` ;
+  `tests/unit-web/tableau-blanc-7-entree.test.ts`, `-passage` ; `tests/integration/tableau-blanc-7-rangement.test.ts` ;
+  `tests/e2e/tableau-blanc-7-images.spec.ts` ; `tests/fixtures/tableau-blanc/images.ts`.
+- Modifiés (attribués) : `whiteboard-model.ts`, `whiteboard-svg.ts`, `whiteboard-outline.ts`, `WhiteboardEditor.tsx`,
+  `whiteboard-ops.ts`, `whiteboard-flow.ts`, `whiteboard-canvas.tsx`, `components/diagram/whiteboard.css`.
+  `features/diagrams/whiteboard.css` : non touché.
+- Par passages : `print-html.ts` (CH-141) ; `png.ts`, `index.ts`, `DiagramEditor.tsx`, `ExportActions.tsx`, `kinds.ts`,
+  `docs/guide/04-projets-vues.md` (CH-287).
+- Jamais touchés : `.github/`, `documents.ts`, `model.ts`, `svg-writer.ts`, `anonymize.ts`, `view.ts`, `print-host.ts`,
+  `diagram-export.ts`, `png-export.ts`, `index.html`, `package.json`, verrou, `scripts/**`, registre, `STATUS.md`,
+  `DECISIONS.md`, `CONTRACTS.md`, `tests/unit/schemas-*`. Aucune bibliothèque nouvelle.
+
+**Attentes changées** (ancienne → nouvelle).
+- `tableau-blanc-1-modele` l. 232-241 : version 3 « plus récent (format 3 ; ce poste lit le format 2) » → version 4 « (format 4 ;
+  ce poste lit le format 3) ». l. 53 et l. 252 : **non changées** (`WHITEBOARD_SCHEMA_VERSION` reste 2 ; la version 3 a sa
+  constante `WHITEBOARD_IMAGE_SCHEMA_VERSION` ; la phrase « un tableau blanc s’écrit en version 2 » reste pour 0, 1, 2,5, '2').
+- `tableau-blanc-3-format` l. 144-150 : rejoué avec 4 au lieu de 3. l. 63 et l. 130 : non changées.
+- `tableau-blanc-3-rangement` l. 106-108 : `schemaVersion: 3` « s’écrit en version 2|version plus récente » → « un tableau blanc
+  sans image s’écrit en version 2 » ; ligne ajoutée pour la version 4 ; `images: []` « champ inconnu « images » » → « liste
+  d’images vide ».
+- `tableau-blanc-2-ecrivains` l. 58-62 : **non changé** (garde entière sans image) ; grammaire avec image dans
+  `tableau-blanc-7-image-svg`.
+- `tableau-blanc-5-editeur` l. 52, 305 : propriété `colorLabels` retirée (et la constante `COLORS`, devenue inutile).
+- `tableau-blanc-5-parcours` (e2e) l. 135-158 : octets PNG tronqués toujours refusés ; collage « Collage refusé » → « Collage
+  refusé : seules les images PNG et JPEG sont reçues (type jugé par les octets du fichier). » ; dépôt « Dépôt refusé : un schéma
+  ne reçoit ni image, ni fichier, ni contenu mis en forme. » → « Dépôt refusé : seules les images PNG et JPEG sont reçues… ».
+- **Hors de la liste de la consigne** (demande TB-7-D2) : `tableau-blanc-3-chargement` (deux listes de modules : ajout de
+  `whiteboard-image`) ; `tableau-blanc-1-modele` l. 149 (`images: []` en version 2 : « champ inconnu « images » » → « liste
+  d’images vide ») ; `tableau-blanc-3-lecture-seule` (un seul fichier collé ou déposé était refusé par l'éditeur des schémas ;
+  il passe maintenant à l'éditeur du tableau blanc ; deux fichiers et HTML restent refusés).
+
+**Rouge d'abord.** Écart dit : les quatre essais du noyau ont été écrits et joués rouges avant le code (« 4 failed · 10 failed |
+6 passed »). Les essais d'écran et d'intégration ont été écrits après leur code. Pour la preuve, **tous** les essais nouveaux ont
+été rejoués contre la tête `49b297d88` dans un arbre temporaire (retiré ensuite) : « Test Files 7 failed (7) · Tests 15 failed |
+9 passed (24) » ; les 9 verts sont les invariants « sans image, rien ne change ». Trois fichiers ne se chargent pas (modules
+absents). Sortie d'un poste ancien devant un tableau blanc à image : « Schéma refusé : écrit par une version plus récente de
+l’application (format 3 ; ce poste lit le format 2). Mettez l’application à jour pour le modifier. »
+
+**Commandes et sorties réelles.**
+- `npx vitest run` sur la liste du rejeu (tableau blanc, schémas, `bao-16-graphique`, `bao-16-tableau-de-bord`,
+  `b1-visionneuse-*`, essais de `print-html`, essais qui lisent le guide) : « Test Files 98 passed (98) · Tests 1484 passed
+  (1484) ». Un seul vitest à la fois.
+- `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. ».
+  `npm run lint:overlaps` : « aucun chevauchement trouvé » (code 0). `npm run licenses` : code 0.
+- Suite entière `npx vitest run` (44 minutes) : « Test Files 1 failed | 2105 passed | 5 skipped (2111) · Tests 1 failed | 24377
+  passed | 2 expected fail | 129 skipped (24509) ». Le seul échec est `tests/unit-web/ui-sombre-clair-identique.test.ts`, « la
+  base est lisible (historique git présent) » : `fatal: invalid object name '990da057'`. Ce commit n'est pas dans le clone
+  partiel de la session (`git rev-parse --is-shallow-repository` : `true`) ; l'essai et les fichiers qu'il lit ne sont pas
+  touchés par TB-7. Non rejoué sur un clone complet : à rejouer par la coordination au moment C.
+- `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés…) ». Puis, **deux fois de suite sans changement** :
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/tableau-blanc-7-images.spec.ts
+  tests/e2e/tableau-blanc-5-parcours.spec.ts tests/e2e/tableau-blanc-6-exports.spec.ts
+  tests/e2e/schemas-t2-carte-reliee.spec.ts tests/e2e/schemas-t4-exports.spec.ts --trace off` → « 8 passed (1.8m) », puis
+  « 8 passed (1.7m) ».
+
+**Ce que l'e2e prouve** (produit construit) : PNG nommé `.jpg` et annoncé JPEG, portant `tEXt`, `eXIf`, `tIME` : collé, jugé PNG ;
+JPEG portant Exif (auteur, GPS) et un commentaire : collé ; fichier rangé relu octet par octet : format 3, ni « Bernard Lemoine »,
+ni la position, ni « Exif » ; rouvert, les deux images affichées (`naturalWidth` lu, adresse `data:`) ; adresse collée, HTML
+`<img src="http…">` collé, adresse déposée, SVG annoncé PNG déposé : refusés ; le service refuse un JPEG réel à Exif présenté
+par l'interface de programmation ; SVG égal à celui du noyau (deux `<image>`) ; PDF réel : au moins deux opérations de dessin
+d'image, plan présent ; PNG exporté : voir point 11 ; aucune requête hors du poste, aucune violation de politique, aucune
+erreur de console.
+
+**Tableau blanc aux bornes** (20 PNG de 174 × 174 au contenu incompressible, 2 076 653 octets ; quatre passages) : création par
+le service 503 à 557 ms ; ouverture et affichage 363 à 407 ms ; 50 déplacements au clavier 2 357 à 2 517 ms (chaque geste
+revalide tout le modèle, images comprises : environ 50 ms par geste, tours de l'outil d'essai compris) ; 50 annulations 639 à
+715 ms ; enregistrement 157 à 192 ms ; PDF 549 à 609 ms (1,86 Mio). Tas JavaScript de la fenêtre : 32 ou 33 Mio avant, après
+50 gestes et après annulation — relevé grossier (`performance.memory`), qui ne compte pas les images décodées. Aucun seuil dans
+l'essai.
+
+**Mutations** (une à la fois, fichier remis, identique à la version validée : `git diff --quiet`) — toutes tuées :
+- M1 type annoncé au lieu des octets → `-entree` rouge (« Marc colle un PNG renommé »).
+- M2 décodage avant la lecture des dimensions → `-entree` rouge (sonde « aucun appel au décodeur » : 3 échecs).
+- M3 `APP1` admis au rangement → `-image-octets` rouge (2 échecs) ; **et e2e rouge sur le produit reconstruit** : le service
+  répond « créé » au lieu de « VALIDATION … segment APP1 ». Produit reconstruit propre ensuite.
+- M4 `PRINT_CSP_IMAGES` pour tout document → `-impression` rouge (4 échecs, empreintes).
+- M5 octets reçus rangés sans ré-encodage → `-entree` rouge (6 échecs).
+- M6 version 2 écrite avec image → `-entree` rouge (6 échecs : le noyau refuse, rien n'est posé).
+- M7 `readOnly` non testé avant de poser une image → `-entree` rouge (phrase de lecture seule absente).
+- M8 `img-src *` → `-impression` rouge (égalité exacte).
+- M9 borne du total des points retirée → `-modele` rouge (le refus devient « PNG altéré »).
+- M10 `mime` non comparé aux octets → `-modele` rouge.
+
+**Limites.**
+- Vérifié sur le produit construit (Linux), pas sur le produit assemblé ni sous Windows. Aucune exécution GitHub.
+- Collage et dépôt joués par des évènements fabriqués dans la fenêtre, pas par le presse-papiers du système.
+- L'orientation d'une photo n'est éprouvée qu'avec le décodeur injecté (pas avec un vrai JPEG tourné).
+- Une image copiée depuis une page web (fichier et HTML ensemble) est refusée ; le guide le dit.
+- Aucun bouton « choisir un fichier » : une image n'entre que par collage ou dépôt (consigne).
+- Plusieurs fichiers **déposés** gardent la phrase de l'éditeur des schémas (« un schéma ne reçoit ni image… »), inexacte pour
+  un tableau blanc ; collés, la phrase est celle du tableau blanc.
+- Dans un SVG exporté, le lien est `href` (pas `xlink:href`) : un logiciel ancien peut ne pas montrer l'image ; dit au guide.
+- Ré-encoder un JPEG le recompresse (qualité 0,9) : légère perte à chaque nouveau collage du même fichier.
+- `WHITEBOARD_SVG_MAX_BYTES` n'est pas changée (commentaire seul).
+
+**Lignes proposées, non écrites** (fichiers interdits à la session).
+- Journal § 8 de `docs/CONTRACTS.md` : « TABLEAU-BLANC TB-7 — `documents.createDiagram` et `documents.saveDiagramVersion` : le
+  contenu admis d'un tableau blanc reçoit le champ facultatif `images` (PNG et JPEG bornés, base64) ; avec image,
+  `schemaVersion: 3` ; sans image, version 2 inchangée. Aucune méthode, aucun paramètre nouveau. »
+- Commentaire de `src/core/contracts/api/documents.ts` l. 848, périmé : « tableau blanc en `schemaVersion: 2`, ou 3 s'il porte
+  une image (`whiteboard-model.ts`) ».
+
+**Demandes au coordinateur.**
+- **TB-7-D1 — `readPngChunks` vit dans `whiteboard-image.ts`, pas dans `png.ts`.** La consigne la posait dans `png.ts`. Essayé :
+  plantage au chargement (« TypeError: Cannot convert undefined or null to object », `whiteboard-model.ts`), parce que `png.ts`
+  importe `model.ts`, qui importe `whiteboard-model.ts`, qui importe `whiteboard-image.ts` : un cycle, que la garde B1 de
+  `tableau-blanc-3-chargement` interdit justement. Fait : l'aide (signature, boucle, somme de contrôle, contrôle de fin,
+  déplacés mot pour mot) est dans `whiteboard-image.ts`, qui n'importe rien du dossier ; `checkPngBytes` l'appelle. Une seule
+  lecture, une seule somme de contrôle (CH-12 tenu). Conséquences : `png.ts` est touché hors des l. 40-71 (l. 13-35 : import
+  ajouté, `SIGNATURE`, table et `crc32`, `refuse` retirés) ; TB-7 n'est plus « retirable sans reprise » à la lettre (la retirer
+  demande de remettre l'aide dans `png.ts`). À confirmer, ou autre choix (sortir `DIAGRAM_PNG_LIMITS` de `model.ts`).
+- **TB-7-D2 — attentes changées hors de la liste** : les trois citées plus haut. À confirmer.
+- **TB-7-D3 — profil de couleur du JPEG ré-encodé.** Chromium écrit un `APP2` « ICC_PROFILE ». Rien n'est admis au rangement
+  (essai rouge gardé : tout `APP2` y est refusé). Fait, dans le chemin d'entrée seulement : `stripJpegColorProfile` (noyau)
+  retire ce segment et lui seul avant le contrôle au rangement ; la fiche range « profil » parmi les métadonnées à retirer.
+  Sans cela, aucun JPEG ne peut être rangé. À confirmer, ou autre choix (refuser tout JPEG).
+- **TB-7-D4 — lecture des bornes** : « 16 millions » = 16 × 1 024 × 1 024 (la fiche exige 4 096 × 4 096 accepté) ; « 32 millions »
+  = 32 × 1 024 × 1 024 = 33 554 432 points. À confirmer.
+- **TB-7-D5 — SAV, moment C** : TB-D7 close sans passage (essai d'intégration) ; à confirmer par SAV.
+- **TB-7-D6 — SD, plus tard** (décision 5) : `view.ts` pourra réemployer `inspectWhiteboardImage` et `readPngChunks`.
+
+**Questions au propriétaire** : aucune nouvelle. Le choix « 32 millions de points » reste à lui signaler (coordination).
+
+---
+
 ## TB-7, relance 1 (relecture du moment C, moment A, ORCH)
 
 - Relecture indépendante du moment A (niveau 3, Fable 5.2) : « prête avec corrections » ; A1 (phrases précises gardées, essais qui
@@ -2639,3 +2812,136 @@ demande. *(Orchestrateur, moment A, D-274.)*
 un seul vitest à la fois. *(Orchestrateur, moment A, D-274.)*
 
 **Rapport final** : UC, fichiers, commandes, résultats, mutations, limites, demandes. *(Orchestrateur, moment A, D-274.)*
+
+---
+
+## Journal de TB-7, relance 1 (session, 2026-12-01)
+
+### 2026-12-01 — TB-7, relance 1 : B1, m1 à m4, m6 (session, niveau 3)
+
+Branche `claude/tableau-blanc-7`, reprise à sa tête `a00bcc5bd`. **Fusion faite d'abord** : `origin/claude/orch-sauvegarde`
+(tête `eb198fa54`) fusionnée dans la branche (commit `1ad7d8bb`). Un seul conflit, dans cette fiche : le journal de TB-7 et la
+consigne de la relance 1 étaient ajoutés au même endroit ; les deux sont gardés, journal d'abord, consigne ensuite. Aucun
+conflit de code. *(Session TB-7, relance 1.)*
+
+**Point 5 (m4) — PNG exporté.** [Résultat vérifié, e2e de la tranche d'origine, rejoué ci-dessous] L'image **paraît** dans le PNG
+exporté : l'essai e2e `tests/e2e/tableau-blanc-7-images.spec.ts`, « images d’un tableau blanc : PNG et JPEG collés avec leurs
+métadonnées, rangés sans elles, relus, exportés ; adresses refusées ; bornes ; aucun réseau » (l. 147), relit les pixels du
+fichier PNG écrit par le produit : lecture l. 370-371 (`exported.at(…)`, quart gauche et quart droit de chaque image), attentes
+l. 373-374 (`near(red, [220, 30, 30])`, `near(blue, [30, 30, 220])`, tolérance de 40 par composante, l. 27). Point 11 de la
+consigne d'origine, branche « elle y paraît » : **aucun refus n'est ajouté** dans `exportPng`, aucune condition dans
+`ExportActions.tsx`, et le fichier `tests/unit-web/tableau-blanc-7-export-png.test.ts` **n'est pas créé** (il n'était dû que
+si l'image ne paraissait pas). La coordination rejoue l'e2e à l'intégration.
+
+**UC.** UC-27 (version rangée, relue, exportée) et UC-16 (schémas) : **servis, non clos**. Vérifié sur le produit construit de
+la branche (Linux), pas sur le produit assemblé.
+
+**Au début.** `node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC` : « aucun chevauchement trouvé ».
+Lignes citées par la consigne, relevées sur `a00bcc5bd` : `whiteboard-image.ts` l. 397 (garde), `whiteboard-model.ts` l. 282,
+`DiagramEditor.tsx` l. 350, `tableau-blanc-3-lecture-seule` l. 199, `tableau-blanc-7-passage` l. 122, guide l. 1490-1496 :
+toutes en place.
+
+**Résultats vérifiés** (un commit par point, dans l'ordre).
+1. **B1** (`285b7d6`). `whiteboardImageHeader` : garde de 4 096 segments retirée ; la boucle est bornée par la longueur du
+   texte (chaque tour avance d'un octet au moins, `byte()` rend -1 en fin). `imagesProblem` : une image dont l'en-tête n'est
+   pas lu **refuse** le tableau blanc ; cette image seule est lue pour dire la raison précise, sinon « en-tête illisible. ».
+   Une `data` qui n'est pas un texte reste jugée par la forme. Au rangement : `DQT` de plus de 262 octets, `DHT` de plus de
+   1 094 octets, `DRI` d'une longueur autre que 4 refusés. Aucune attente existante n'a changé (`tableau-blanc-*` d'unité et
+   d'intégration : « Test Files 22 passed (22) · Tests 551 passed (551) », les deux fichiers nouveaux compris).
+2. **m1** (`c3cb8e7`). PNG rangé : un seul `IHDR`, un seul `PLTE` (768 octets au plus, par groupes de 3), un seul `tRNS`
+   (256 octets au plus), tous deux avant le premier `IDAT`. JPEG rangé : 4 `DQT`, 8 `DHT`, 1 `DRI` au plus. Le second `IHDR`
+   est jugé dans `pngVerdict` (aide `pngStoredProblem`) ; `readPngChunks` et `checkPngBytes` rendent ce qu'ils rendaient
+   (essai : deux `IHDR` → mêmes types, mêmes dimensions). À l'entrée rien ne change (l'image y est redessinée).
+3. **m2, D4, D3** (`07e9915`). Phrase : « Tableau blanc : les images dépassent environ 33 millions de points en tout (deux
+   images de 4 096 × 4 096). » ; plus aucun « 33554432 » dans `src`, `tests` ni le guide. Valeurs inchangées (16 × 1 024² par
+   image, 32 × 1 024² en tout). Guide : bornes redites avec les mêmes mots ; ligne ajoutée dans « Métadonnées retirées »
+   (couleurs d'une photo à profil large).
+4. **m3** (`5c618ac`). `width` ou `height` annoncé au-delà de 4 096 : « Image : 4 096 points de côté au plus. ». Nombre non
+   entier, nul, négatif ou qui n'est pas un nombre : phrase d'avant.
+5. **m4** (`dfa9356`) : voir plus haut.
+6. **m6** (`19fce88` ; typage de l'essai corrigé dans `0356743`). `refuseDrop` : plusieurs fichiers, et rien d'autre, déposés sur
+   un tableau blanc → « Dépôt refusé : un seul fichier à la fois. ». Carte d'idées, procédure, adresse, HTML, fichiers avec
+   HTML ou adresse : phrase d'avant. Deux lignes ajoutées dans `refuseDrop` (l. 350-352), rien d'autre dans le fichier.
+
+**Fichiers.**
+- Code : `src/core/diagrams/whiteboard-image.ts`, `src/core/diagrams/whiteboard-model.ts` (attribués) ;
+  `src/renderer/features/diagrams/DiagramEditor.tsx` (CH-287, `refuseDrop`) ; `docs/guide/04-projets-vues.md` (CH-287, lignes
+  des bornes et des métadonnées).
+- Essais nouveaux : `tests/unit/tableau-blanc-7-total-points.test.ts`, `tests/unit/tableau-blanc-7-entete-illisible.test.ts`,
+  `tests/unit/tableau-blanc-7-morceaux-fabriques.test.ts`.
+- Essais modifiés : `tests/unit/tableau-blanc-7-modele.test.ts`, `tests/unit-web/tableau-blanc-7-passage.test.ts`,
+  `tests/unit-web/tableau-blanc-3-lecture-seule.test.ts` (l. 199).
+- Jamais touchés : `diagram-export.ts`, `png-export.ts`, `png.ts`, `.github/`, tout contrat, le registre, `STATUS.md`,
+  `DECISIONS.md`, `CONTRACTS.md`. Aucune bibliothèque nouvelle.
+
+**Attentes changées** (ancienne → nouvelle).
+- `tableau-blanc-7-modele` (trois lignes) : « Tableau blanc : les images portent plus de 33554432 points en tout. » → phrase du
+  point 3.
+- `tableau-blanc-3-lecture-seule` l. 199 et `tableau-blanc-7-passage` (cas `twoFiles`, dépôt) : « Dépôt refusé : un schéma ne
+  reçoit ni image, ni fichier, ni contenu mis en forme. » → « Dépôt refusé : un seul fichier à la fois. ».
+- Aucune autre.
+
+**Rouge d'abord** (sorties réelles, avant le code de chaque point).
+- Point 1 : « Tests 7 failed | 1 passed (8) ». Le cas (b) montrait le contournement : 20 JPEG de 4 096 × 4 096 précédés de
+  4 100 tables vides étaient **acceptés** (« expected undefined to be an instance of PosError »). Le seul vert est (e), les
+  phrases d'aujourd'hui, qui ne devaient pas changer.
+- Point 2 : « Tests 9 failed (9) ». Point 3 : « Tests 4 failed | 24 passed (28) ». Point 4 : 1 échec (« Received: … dimensions
+  de l’en-tête attendues (nombres entiers). »). Point 6 : « Tests 2 failed | 6 passed (8) ».
+- Chaque essai attend la phrase entière (`toBe`, `toEqual` ou expression ancrée du début à la fin).
+
+**Commandes et sorties réelles** (après la fusion ; un seul vitest à la fois).
+- `npx vitest run` sur `tableau-blanc-*` et `schemas-*` (unité, `unit-web`, intégration) et les essais de `print-html` :
+  « Test Files 71 passed (71) · Tests 1055 passed (1055) ».
+- Essais qui lisent le guide (`grep -rlE "docs/guide|'guide'" tests`) : « Test Files 24 passed (24) · Tests 320 passed (320) ».
+- `npm run typecheck` : code 0, aucune erreur (un premier passage a montré deux erreurs de typage dans mon essai du point 6,
+  corrigées dans un commit à part, essai rejoué vert). `npm run lint:boundaries` : « Frontières d’architecture : conformes. ».
+  `npm run lint:overlaps` : « aucun chevauchement trouvé ».
+- `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés…) ». Puis `PROJECT_OS_REQUIRE_ACCESS=1 node
+  scripts/run-e2e.mjs tests/e2e/tableau-blanc-7-images.spec.ts tests/e2e/tableau-blanc-5-parcours.spec.ts
+  tests/e2e/tableau-blanc-6-exports.spec.ts --trace off` : « 3 passed (1.5m) ». Mesures relues : JPEG ré-encodé `FFE0, FFDB,
+  FFDB, FFC0, FFC4 × 4, FFDA` (2 `DQT`, 4 `DHT` : sous les bornes du point 2) ; PNG ré-encodé `IHDR, IDAT, IEND` ; PNG
+  exporté : 220,30,30 et 30,30,220 (PNG), 220,30,30 et 31,30,220 (JPEG).
+
+**Mutations** (une à la fois, fichier remis, `cmp` identique à la version validée) — toutes tuées.
+- **M11** garde de 4 096 remise → tuée par **(a)**, et aussi (b) et (c) (`tableau-blanc-7-total-points`, 3 échecs).
+- **M12** en-tête `null` sauté → tuée par **(d)** (`tableau-blanc-7-entete-illisible`, 1 échec).
+- **M13a** borne de `tRNS` retirée → `-morceaux-fabriques` rouge (2 échecs). **M13b** borne de `PLTE` → 1 échec. **M13c**
+  second `IHDR` admis → 2 échecs. **M13d** taille de `DQT` → `-total-points` rouge (1 échec). **M13e** longueur de `DRI` →
+  1 échec.
+- En plus de la consigne : taille de `DHT`, nombre de `DQT`, de `DHT`, de `DRI`, second `PLTE` ou `tRNS`, place après `IDAT` :
+  chacune retirée à son tour, chacune tuée (1 ou 2 échecs).
+- Point 6 : phrase propre dite pour tout dépôt refusé d'un tableau blanc → `-passage` rouge (2 échecs) ; dite hors d'un tableau
+  blanc → 3 échecs.
+- Écart dit : un premier essai de M13c touchait la mauvaise ligne (il retirait le contrôle de place, pas celui du second
+  `IHDR`) ; refait sur la bonne ligne, résultat ci-dessus.
+
+**Limites.**
+- Un morceau admis peut toujours porter quelques octets libres : une table de 64 octets, une palette de 768 octets sur une
+  image qui n'en a pas l'usage, 256 octets de `tRNS`. Le guide ne promet rien de plus.
+- Les bornes de taille, de nombre et de place valent **au rangement** ; à l'entrée l'image est redessinée, rien n'y change.
+- Non borné par cette relance (hors consigne, voir R1-D3) : l'en-tête d'un `SOS`, le nombre de composantes d'une trame, le
+  nombre de `IDAT` et de balayages. Les données d'image elles-mêmes sont par nature des octets libres.
+- Suite entière `npx vitest run` non rejouée (hors du rejeu demandé) ; e2e `schemas-*` non rejoués ; e2e joués une fois.
+- Vérifié sur le produit construit (Linux), pas sur le produit assemblé ni sous Windows. Aucune exécution GitHub.
+- L'essai (d) remplace `whiteboardImageHeader` : aucune image réelle ne donne aujourd'hui un en-tête illisible et un contenu
+  admis.
+
+**Demandes au coordinateur.**
+- **TB-7-R1-D1 — longueurs des morceaux PNG.** `readPngChunks` ne rend que les types. Pour juger `PLTE` et `tRNS`,
+  `pngStoredProblem` relit la longueur à la place de chaque morceau, dans l'ordre déjà validé (aucun contrôle de forme, aucune
+  somme de contrôle refaits). Autre choix possible : `readPngChunks` rend aussi les longueurs, ce qui change une attente
+  existante (`tableau-blanc-7-modele`, égalité exacte de son résultat). Proposition au plus prudent : garder tel quel.
+- **TB-7-R1-D2 — phrases écrites par la session** (la consigne ne les donnait pas) : « segment DQT de plus de 262 octets, non
+  admis au rangement. », « segment DHT de plus de 1 094 octets, non admis au rangement. », « segment DRI d’une longueur autre
+  que 4, non admis au rangement. », « plus de 4 segments DQT, non admis au rangement. », « plus de 8 segments DHT… », « plus
+  d’un segment DRI… », « morceau « tRNS » de plus de 256 octets, non admis au rangement. », « morceau « PLTE » non admis au
+  rangement (768 octets au plus, par groupes de 3). », « plus d’un morceau « IHDR » (ou « PLTE », « tRNS »), non admis au
+  rangement. », « morceau « tRNS » (ou « PLTE ») après les données d’image, non admis au rangement. ». À confirmer.
+- **TB-7-R1-D3 — autres cachettes possibles, non traitées** (hors consigne) : au rangement, l'en-tête d'un `SOS` n'a pas de
+  borne de longueur (jusqu'à 65 535 octets) et une trame admet jusqu'à 255 composantes (773 octets). Proposition au plus
+  prudent : une relance bornée — `SOS` de 6 + 2 × n octets, n ≤ 4, et trame de 4 composantes au plus — avec essais rouges
+  d'abord et mesure de ce que Chromium écrit. Rien n'est fait ici.
+- **TB-7-R1-D4 — phrase du point 3** : « les images dépassent environ 33 millions de points en tout (deux images de
+  4 096 × 4 096) » (la consigne donnait les mots de la borne, pas le verbe). À confirmer.
+
+**Questions au propriétaire** : aucune nouvelle.

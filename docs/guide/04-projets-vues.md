@@ -1482,7 +1482,30 @@ un tableau blanc.
 
 **Limites.**
 
-- Une image ou un fichier ne se colle ni ne se dépose sur un tableau blanc.
+- **Images** : un tableau blanc reçoit des images **PNG** et **JPEG**, par collage (Ctrl + V) ou par dépôt d’**un seul
+  fichier** à la fois. L’image est posée au centre de la vue (collage) ou là où elle est déposée, sous les notes, les
+  formes et les tracés. Elle se choisit dans le plan ou à la souris, se décrit (F2 : la description est lue par le
+  lecteur d’écran et écrite dans le plan), se déplace (Alt + flèches, souris), change de taille (largeur et hauteur, dans
+  le panneau), se supprime (Suppr) et s’annule (Ctrl + Z). Aucune flèche ne part d’une image ni n’y arrive.
+- **Bornes des images** : 1 Mio par image, 2 Mio et 20 images par tableau blanc, 4 096 points de côté par image, et
+  environ 33 millions de points en tout (deux images de 4 096 × 4 096). Le type est jugé par le contenu du fichier, pas
+  par son nom : un SVG, un GIF, un WebP ou un PDF sont refusés, et l’application dit pourquoi (« Collage refusé : … »,
+  « Dépôt refusé : … »).
+- **Métadonnées retirées** : l’image est redessinée avant d’être rangée. L’auteur, la date, la position GPS, le profil
+  de couleur et les commentaires du fichier d’origine ne sont pas gardés. Un JPEG reste un JPEG (qualité 90 %), un PNG
+  reste un PNG. Comme le profil de couleur est retiré, les couleurs d’une photo à profil large peuvent changer très
+  légèrement.
+- **Aucune image distante** : une adresse collée ou déposée, ou une image copiée depuis une page web (elle porte son
+  adresse), n’est jamais suivie ni chargée. Enregistrez d’abord l’image, ou faites une capture d’écran, puis collez le
+  fichier.
+- **Une image peut montrer des noms** (une capture d’écran, une photo de tableau) : l’application ne les voit pas. Seule
+  sa description est un texte, remplacé comme les autres par l’export anonymisé. L’image voyage avec le document :
+  elle est dans la sauvegarde complète et dans le fichier de projet, jamais dans l’export des données.
+- Un tableau blanc qui porte une image est écrit dans un format plus récent encore : un poste qui n’a pas cette version
+  de l’application dit « écrit par une version plus récente » et l’ouvre en lecture seule sur sa dernière version
+  lisible. Sans image, rien ne change. Dans un SVG exporté, l’image est incluse dans le fichier ; un logiciel ancien
+  peut ne pas l’afficher.
+- Tout autre fichier ne se colle ni ne se dépose sur un tableau blanc.
 - Un tableau blanc compte au plus 2 000 éléments, 2 000 tracés et 100 000 points de tracé en tout ; son fichier, 4 Mio.
 - **Image PNG d’un grand tableau blanc** : elle est réduite comme celle des schémas, et l’application le dit (« Schéma
   trop grand pour une image à sa taille : il a été réduit pour tenir dans 16 384 points de côté… »). Le SVG et le PDF
@@ -1529,7 +1552,8 @@ choix ; un fichier existant n’est remplacé qu’après votre confirmation.
 
 - Un libellé est du **texte simple** : 300 caractères au plus, sans saut de ligne (sauf le texte d’une note de tableau
   blanc, qui peut tenir sur plusieurs lignes). Une image ou un fichier ne se colle
-  pas dans un schéma ; d’un texte mis en forme, seul le texte est gardé.
+  pas dans une carte d’idées ni une procédure (le tableau blanc reçoit des images PNG et JPEG) ; d’un texte mis en
+  forme, seul le texte est gardé.
 - Un schéma compte au plus 2 000 nœuds et 10 000 liens ; son fichier, 4 Mio.
 - Dans l’image exportée, un libellé trop long pour son nœud est coupé et fini par « … » ; le plan le garde en entier.
 - Les liens sont des traits droits : deux liens de sens opposés entre les mêmes nœuds se superposent (une flèche à

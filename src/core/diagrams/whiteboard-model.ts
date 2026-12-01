@@ -5,7 +5,7 @@
  * fasse pas un cycle de chargement, ce fichier n'importe aucune valeur de `model.ts` : les règles communes viennent de
  * `model-rules.ts`.
  *
- * Format du produit, `schemaVersion: 2`, `kind: 'whiteboard'` ; mêmes identifiants, mêmes libellés bornés, mêmes couleurs
+ * Format du produit, `schemaVersion: 2` (ou 3 s'il porte une image, voir plus bas), `kind: 'whiteboard'` ; mêmes identifiants, mêmes libellés bornés, mêmes couleurs
  * (liste fermée de jetons) et même `itemId` facultatif que le modèle des schémas, dont les bornes sont réemployées
  * (`DIAGRAM_LIMITS`). Une seule liste nouvelle : `strokes` (tracés), dont les points sont une suite plate de nombres
  * `[x0, y0, x1, y1, …]`.
@@ -20,14 +20,24 @@
  *   note seulement.
  * Tout refus est une `PosError('VALIDATION')` en français ; rien n'est corrigé en silence.
  *
+ * **Images (étape TB-7).** Champ facultatif `images` : PNG et JPEG bornés, rangés en base64 dans le fichier (aucune adresse,
+ * aucun fichier à part). Un tableau blanc **avec au moins une image** s'écrit `schemaVersion: 3` ; sans image il reste en
+ * version 2, octet pour octet : un poste d'avant TB-7 lit alors « écrit par une version plus récente », jamais « champ
+ * inconnu ». Le noyau ne choisit jamais la version à la place de l'appelant : version 3 sans image et version 2 avec
+ * `images` sont refusées. Nombre, poids et total des points des images (lu dans leurs en-têtes) sont jugés **avant**
+ * l'analyse des éléments ; chaque image est ensuite revalidée par le contrôle « au rangement » de `whiteboard-image.ts`.
+ *
  * Fonctions pures : aucune entrée-sortie, aucun accès au poste.
  */
 import { z } from 'zod';
 import { PosError } from '../contracts/errors';
 import { coord, DIAGRAM_COLORS, DIAGRAM_ID_PATTERN, DIAGRAM_LIMITS, id, ITEM_ID_PATTERN, labelProblem, newerFormatIn, refusal, size, strict, tooBig } from './model-rules';
+import { WHITEBOARD_IMAGE_LIMITS, WHITEBOARD_IMAGE_MIMES, whiteboardImageBase64Bytes, whiteboardImageHeader, whiteboardImageRecordProblem } from './whiteboard-image';
 
-/** Version du format d'un tableau blanc. La carte d'idées et la procédure restent en version 1 (`model.ts`). */
+/** Version du format d'un tableau blanc **sans image**. La carte d'idées et la procédure restent en version 1 (`model.ts`). */
 export const WHITEBOARD_SCHEMA_VERSION = 2;
+/** Version du format d'un tableau blanc **qui porte au moins une image** (TB-7) ; la plus récente que ce poste lit. */
+export const WHITEBOARD_IMAGE_SCHEMA_VERSION = 3;
 export const WHITEBOARD_KIND = 'whiteboard';
 
 /** Formes propres au tableau blanc (`DIAGRAM_SHAPES` ne change pas) : rectangle, ellipse, losange, note, texte. */
@@ -153,13 +163,62 @@ const strokeSchema = z
   })
   .transform((stroke) => stroke as Omit<typeof stroke, 'points'> & { points: number[] });
 
+/**
+ * Refus du total des points des images (borne `WHITEBOARD_IMAGE_LIMITS.totalPixels`, 32 × 1 024 × 1 024). La phrase dit la
+ * borne en mots et par un exemple, jamais par son nombre brut.
+ */
+const IMAGES_TOTAL_POINTS = 'Tableau blanc : les images dépassent environ 33 millions de points en tout (deux images de 4 096 × 4 096).';
+
+/** Nom d'une image dans un message : son identifiant s'il a la forme attendue, sinon rien (jamais une valeur libre du fichier). */
+const imageName = (imageId: unknown) => (typeof imageId === 'string' && DIAGRAM_ID_PATTERN.test(imageId) ? `Image « ${imageId} »` : 'Image');
+
+/** Largeur ou hauteur en points de l'image elle-même : entier de l'en-tête, dans les bornes. Au-delà du côté admis, la phrase nomme la borne. */
+const pixels = () =>
+  z
+    .number({ error: 'Image : dimensions de l’en-tête attendues (nombres entiers).' })
+    .refine((v) => Number.isInteger(v) && v >= 1, { error: 'Image : dimensions de l’en-tête attendues (nombres entiers).', abort: true })
+    .refine((v) => v <= WHITEBOARD_IMAGE_LIMITS.maxSide, 'Image : 4 096 points de côté au plus.');
+
+const imageSchema = z
+  .strictObject(
+    {
+      id: id('Image'),
+      mime: z.enum(WHITEBOARD_IMAGE_MIMES, { error: 'Image : type inconnu (PNG ou JPEG attendu).' }),
+      /** Octets de l'image en base64 canonique ; revalidés par `whiteboardImageRecordProblem` (jamais par une expression de `zod`). */
+      data: z.string({ error: 'Image : contenu attendu (base64).' }),
+      /** Dimensions de l'image elle-même, égales à celles de son en-tête. */
+      width: pixels(),
+      height: pixels(),
+      x: coord('Image'),
+      y: coord('Image'),
+      /** Taille dessinée (points du dessin), dans les bornes des tailles des éléments. */
+      w: size('Image'),
+      h: size('Image'),
+      /** Description lue par le lecteur d'écran (borne des libellés). */
+      label: z
+        .string({ error: 'Image : description attendue (texte).' })
+        .superRefine((text, ctx) => {
+          const problem = labelProblem('Image', text);
+          if (problem) ctx.addIssue({ code: 'custom', message: problem });
+        })
+        .optional(),
+    },
+    strict('Image'),
+  )
+  .superRefine((image, ctx) => {
+    const problem = whiteboardImageRecordProblem(image);
+    if (problem) ctx.addIssue({ code: 'custom', message: `${imageName(image.id)} : ${problem}`, path: ['data'] });
+  });
+
 const shapeSchema = z.strictObject(
   {
-    schemaVersion: z.literal(WHITEBOARD_SCHEMA_VERSION, { error: `Version de format inconnue : un tableau blanc s’écrit en version ${WHITEBOARD_SCHEMA_VERSION}.` }),
+    schemaVersion: z.union([z.literal(WHITEBOARD_SCHEMA_VERSION), z.literal(WHITEBOARD_IMAGE_SCHEMA_VERSION)], { error: `Version de format inconnue : un tableau blanc s’écrit en version ${WHITEBOARD_SCHEMA_VERSION}.` }),
     kind: z.literal(WHITEBOARD_KIND, { error: 'Sorte de schéma inconnue (tableau blanc attendu).' }),
     nodes: z.array(nodeSchema, { error: 'Tableau blanc : liste d’éléments attendue.' }).max(DIAGRAM_LIMITS.nodes, `Tableau blanc : plus de ${DIAGRAM_LIMITS.nodes} éléments.`),
     edges: z.array(edgeSchema, { error: 'Tableau blanc : liste de flèches attendue.' }).max(DIAGRAM_LIMITS.edges, `Tableau blanc : plus de ${DIAGRAM_LIMITS.edges} flèches.`),
     strokes: z.array(strokeSchema, { error: 'Tableau blanc : liste de tracés attendue.' }).max(WHITEBOARD_LIMITS.strokes, `Tableau blanc : plus de ${WHITEBOARD_LIMITS.strokes} tracés.`),
+    /** Images (TB-7) : absent d'un tableau blanc sans image ; jamais vide. */
+    images: z.array(imageSchema, { error: 'Tableau blanc : liste d’images attendue.' }).max(WHITEBOARD_IMAGE_LIMITS.images, `Tableau blanc : plus de ${WHITEBOARD_IMAGE_LIMITS.images} images.`).optional(),
   },
   strict('Tableau blanc'),
 );
@@ -180,6 +239,13 @@ function structureProblem(m: Shape): string | null {
     if (nodes.has(s.id)) return `Tracé « ${s.id} » : identifiant déjà porté par un élément.`;
     strokes.add(s.id);
   }
+  const images = new Set<string>();
+  for (const i of m.images ?? []) {
+    if (images.has(i.id)) return `Image « ${i.id} » en double.`;
+    if (nodes.has(i.id)) return `Image « ${i.id} » : identifiant déjà porté par un élément.`;
+    if (strokes.has(i.id)) return `Image « ${i.id} » : identifiant déjà porté par un tracé.`;
+    images.add(i.id);
+  }
   const pairs = new Set<string>();
   for (const e of m.edges) {
     if (!nodes.has(e.from)) return `Flèche vers un élément absent « ${e.from} ».`;
@@ -193,6 +259,50 @@ function structureProblem(m: Shape): string | null {
 }
 
 /**
+ * Images, **avant** l'analyse des éléments (TB-7) : accord de la version et du champ `images` (le noyau ne choisit pas la
+ * version à la place de l'appelant), nombre d'images, poids de chacune et de toutes (lu sur la longueur du base64, sans le
+ * décoder), puis total des points lu dans les **en-têtes** seuls (`whiteboardImageHeader`) : un tableau blanc dont les
+ * images décodées ne tiendraient pas en mémoire est refusé sans qu'une seule image soit parcourue. Une image dont l'en-tête
+ * ne se lit pas refuse le tableau blanc : aucune image n'échappe à la somme.
+ */
+function imagesProblem(v: Record<string, unknown>): string | null {
+  const images: unknown = v['images'];
+  const version: unknown = v['schemaVersion'];
+  const some = Array.isArray(images) && images.length > 0;
+  if (version === WHITEBOARD_IMAGE_SCHEMA_VERSION && (images === undefined || (Array.isArray(images) && !some))) return `Version de format : un tableau blanc sans image s’écrit en version ${WHITEBOARD_SCHEMA_VERSION}.`;
+  if (images === undefined || !Array.isArray(images)) return null;
+  if (!some) return 'Tableau blanc : liste d’images vide (un tableau blanc sans image ne porte pas le champ « images »).';
+  if (version !== WHITEBOARD_IMAGE_SCHEMA_VERSION) return `Version de format : un tableau blanc qui porte des images s’écrit en version ${WHITEBOARD_IMAGE_SCHEMA_VERSION}.`;
+  if (images.length > WHITEBOARD_IMAGE_LIMITS.images) return `Tableau blanc : plus de ${WHITEBOARD_IMAGE_LIMITS.images} images.`;
+  let bytes = 0;
+  for (const image of images as unknown[]) {
+    if (typeof image !== 'object' || image === null || Array.isArray(image)) continue;
+    const i = image as { id?: unknown; data?: unknown };
+    if (typeof i.data !== 'string') continue;
+    const weight = whiteboardImageBase64Bytes(i.data);
+    if (weight > WHITEBOARD_IMAGE_LIMITS.maxBytes) return `${imageName(i.id)} : l’image dépasse ${WHITEBOARD_IMAGE_LIMITS.maxBytes / 1024 / 1024} Mio.`;
+    bytes += weight;
+    if (bytes > WHITEBOARD_IMAGE_LIMITS.totalBytes) return `Tableau blanc : les images pèsent plus de ${WHITEBOARD_IMAGE_LIMITS.totalBytes / 1024 / 1024} Mio en tout.`;
+  }
+  let points = 0;
+  for (const image of images as unknown[]) {
+    if (typeof image !== 'object' || image === null || Array.isArray(image)) continue;
+    const i = image as { id?: unknown; mime?: unknown; data?: unknown; width?: unknown; height?: unknown };
+    // Une `data` qui n'est pas un texte : jugée par la forme (elle ne porte aucun point).
+    if (typeof i.data !== 'string') continue;
+    const header = whiteboardImageHeader(i.data);
+    // En-tête illisible : le tableau blanc est refusé, l'image n'est jamais sautée de la somme (TB-7, relance 1, B1). Cette
+    // image, et elle seule, est lue pour dire la raison précise ; le refus est rendu aussitôt.
+    if (header === null) return `${imageName(i.id)} : ${whiteboardImageRecordProblem({ mime: i.mime, data: i.data, width: i.width, height: i.height }) ?? 'en-tête illisible.'}`;
+    // Côté hors bornes : l'analyse de l'image le refuse (dimensions lues dans le même en-tête) ; elle ne compte pas ici.
+    if (header.width > WHITEBOARD_IMAGE_LIMITS.maxSide || header.height > WHITEBOARD_IMAGE_LIMITS.maxSide) continue;
+    points += header.width * header.height;
+    if (points > WHITEBOARD_IMAGE_LIMITS.totalPixels) return IMAGES_TOTAL_POINTS;
+  }
+  return null;
+}
+
+/**
  * Contrôle des nombres **avant** l'analyse des éléments : une liste géante est refusée sans que chaque élément soit lu, et
  * le nombre de points (par tracé, puis en tout) est lu sur la longueur des listes, sans lire un seul point.
  */
@@ -201,6 +311,8 @@ function countProblem(value: unknown): string | null {
   const v = value as Record<string, unknown>;
   if (Array.isArray(v['nodes']) && v['nodes'].length > DIAGRAM_LIMITS.nodes) return `Tableau blanc : plus de ${DIAGRAM_LIMITS.nodes} éléments.`;
   if (Array.isArray(v['edges']) && v['edges'].length > DIAGRAM_LIMITS.edges) return `Tableau blanc : plus de ${DIAGRAM_LIMITS.edges} flèches.`;
+  const images = imagesProblem(v);
+  if (images) return images;
   const strokes: unknown = v['strokes'];
   if (!Array.isArray(strokes)) return null;
   if (strokes.length > WHITEBOARD_LIMITS.strokes) return `Tableau blanc : plus de ${WHITEBOARD_LIMITS.strokes} tracés.`;
@@ -234,13 +346,15 @@ export type WhiteboardModel = Shape;
 export type WhiteboardNode = WhiteboardModel['nodes'][number];
 export type WhiteboardEdge = WhiteboardModel['edges'][number];
 export type WhiteboardStroke = WhiteboardModel['strokes'][number];
+export type WhiteboardImage = NonNullable<WhiteboardModel['images']>[number];
 
 /** Valide une valeur quelconque ; rend le modèle (copie neuve, clés connues seulement) ou lève un refus en français. */
 export function checkWhiteboard(value: unknown): WhiteboardModel {
-  // Format plus récent que celui de ce poste : même règle que les schémas, jugée ici au-delà de la version du tableau blanc.
-  const newer = newerFormatIn(value, WHITEBOARD_SCHEMA_VERSION);
+  // Format plus récent que celui de ce poste : même règle que les schémas, jugée ici au-delà de la version la plus récente
+  // du tableau blanc (3 depuis TB-7 : un tableau blanc qui porte une image).
+  const newer = newerFormatIn(value, WHITEBOARD_IMAGE_SCHEMA_VERSION);
   if (newer !== null) {
-    throw new PosError('VALIDATION', `Schéma refusé : écrit par une version plus récente de l’application (format ${newer} ; ce poste lit le format ${WHITEBOARD_SCHEMA_VERSION}). Mettez l’application à jour pour le modifier.`, { newerFormat: newer });
+    throw new PosError('VALIDATION', `Schéma refusé : écrit par une version plus récente de l’application (format ${newer} ; ce poste lit le format ${WHITEBOARD_IMAGE_SCHEMA_VERSION}). Mettez l’application à jour pour le modifier.`, { newerFormat: newer });
   }
   const parsed = whiteboardModelSchema.safeParse(value);
   if (parsed.success) return parsed.data;

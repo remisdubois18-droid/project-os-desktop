@@ -33,7 +33,6 @@ vi.mock('../../src/renderer/components/leave-guard', async (orig) => ({ ...(awai
 
 const { default: WhiteboardEditor } = await import('../../src/renderer/features/diagrams/WhiteboardEditor');
 
-const COLORS = { neutral: 'Neutre', blue: 'Bleu', green: 'Vert', yellow: 'Jaune', orange: 'Orange', red: 'Rouge', purple: 'Violet' };
 const ctx = (status = 'active') => ({ project: { id: 'p1', name: 'Projet', status }, items: [], method: { definition: { objectTypes: [], views: [] } } }) as never;
 const reading = (content: WhiteboardModel) => ({ documentId: 'doc-1', versionId: 'v3', version: 3, latestVersion: 3, title: 'Tableau de l’atelier', content, outline: whiteboardOutline(content) });
 
@@ -49,7 +48,6 @@ function mount(opts: { model?: WhiteboardModel; mayWrite?: boolean; status?: str
     onClose: () => undefined,
     message,
     announce: (m: string) => void (message = m),
-    colorLabels: COLORS,
   });
   const render = () => renderWith(fake, WhiteboardEditor as unknown as (p: unknown) => ReactNode, props());
   let tree = render();
@@ -302,7 +300,6 @@ describe('TB-5 — gestes du canevas', () => {
       onClose: () => undefined,
       message: '',
       announce: () => undefined,
-      colorLabels: COLORS,
     };
     const r = () => renderWith(fake, WhiteboardEditor as unknown as (p: unknown) => ReactNode, props);
     let tree = r();
