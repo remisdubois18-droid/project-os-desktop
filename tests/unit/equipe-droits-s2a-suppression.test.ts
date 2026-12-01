@@ -41,7 +41,8 @@ const EXPECTED_KEPT_EDIT = [
   'imports.mappings.delete', 'people.unmerge',
 ];
 const CASE_20 = ['methods.archiveDraft', 'boardmodel.archive', 'portfolio.archiveCriterion', 'documents.discardTemplateDraft', 'people.remove'];
-const CASE_20_SIBLINGS = ['methods.deleteDraft', 'methods.restoreDraft', 'boardmodel.restore'];
+// S2b, point 2 : `people.merge` rejoint les sœurs du cas 20 (avant : trois sœurs).
+const CASE_20_SIBLINGS = ['methods.deleteDraft', 'methods.restoreDraft', 'boardmodel.restore', 'people.merge'];
 
 describe('S2a, point 2 : liste des méthodes de Suppression', () => {
   it('la liste du noyau est exactement celle du § 2.2 (trente et une méthodes), sans doublon', () => {
@@ -72,7 +73,7 @@ describe('S2a, point 2 : liste des méthodes de Suppression', () => {
     for (const m of SECTION_2_2.imports) expect(placeOf(m), m).toEqual({ kind: 'all-elements' });
   });
 
-  it('cas 20 : les cinq méthodes hors des projets, dans une liste à part ; leurs trois sœurs trouvées à la relecture', () => {
+  it('cas 20 : les cinq méthodes hors des projets, dans une liste à part ; leurs sœurs trouvées à la relecture, et `people.merge` (S2b)', () => {
     expect([...PROFILE_OUTSIDE_PROJECT_DELETE_METHODS]).toEqual(CASE_20);
     expect([...PROFILE_OUTSIDE_PROJECT_DELETE_SIBLINGS]).toEqual(CASE_20_SIBLINGS);
     for (const m of [...CASE_20, ...CASE_20_SIBLINGS]) {
