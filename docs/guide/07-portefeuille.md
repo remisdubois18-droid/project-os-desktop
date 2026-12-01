@@ -27,8 +27,9 @@ et les filtres s’y appliquent aussi.
 Dans la colonne **Budget** de ce détail, un projet dont une ligne a un payé au-delà du commandé qui n’est encore ni vu
 ni expliqué porte une marque, à côté de « Dépassement » s’il y a lieu : « Dépassement à expliquer » quand la méthode du
 projet rend la cause obligatoire, sinon « Dépassement du commandé » (un projet qui a les deux cas porte la première) ;
-cette marque ne change pas le filtre « Dépassement de budget », et un compte qui ne lit pas tous les éléments du projet
-ne la voit pas ici, même pour ses lignes : il lit l’alerte dans l’onglet **Budget** du projet. Intégré au produit
+cette marque ne change pas le filtre « Dépassement de budget ». Un compte qui ne lit pas tous les éléments du projet voit la
+marque de ses seules lignes, avec la mention « Lignes que vous lisez » sous les montants (livré sur la branche
+`claude/equipe-droits-2`, pas encore intégré ; avant : aucune marque pour lui). Le reste est intégré au produit
 assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié.
 
 ![Synthèse « Priorités par projet » du portefeuille](images/ui-d-05-portefeuille-priorites.webp)
@@ -59,8 +60,9 @@ indicateur sans objet pour la méthode d’un projet est écrit « Sans objet »
 jamais 0 ; chaque montant garde la devise de son projet et **des devises différentes ne sont jamais additionnées**. Les
 valeurs sont recalculées au moment de l’export, sous les droits de votre compte : un projet que vous ne lisez pas n’est
 jamais dans le fichier. Dans « Détails par projet », la colonne « Dépassement du payé », après « Dépassement », reprend
-la marque de l’écran (« Dépassement à expliquer » ou « Dépassement du commandé ») et écrit « — » sans marque, donc
-aussi pour un compte qui ne lit pas tous les éléments du projet (livré sur la branche `claude/bao-8-portefeuille`, pas
+la marque de l’écran (« Dépassement à expliquer » ou « Dépassement du commandé ») et écrit « — » sans marque ; pour un compte
+qui ne lit pas tous les éléments du projet, elle est suivie de « (lignes lues) » (branche `claude/equipe-droits-2`, pas encore
+intégré) (colonne livrée sur la branche `claude/bao-8-portefeuille`, pas
 encore intégré ni vérifié sur le produit assemblé ; Windows non vérifié). Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur l’onglet
 « Indicateurs », s’il y a au moins un projet affiché et si votre compte peut exporter ; le fichier est enregistré hors du
 dossier de l’espace.

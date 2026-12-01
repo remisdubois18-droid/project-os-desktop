@@ -2277,6 +2277,63 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
   Proposition : la même aide (`useReadsEachItem`) pour 1 ; une relecture de 2 à 4 par les titulaires ; une phrase du guide 07 à
   corriger par la coordination. *(EQUIPE-DROITS, étape 1b, relance 1.)*
 
+- **2-D1 — deux essais de BAO-8 rouges sur la branche `claude/equipe-droits-2`, hors de mes lignes (point 5)** :
+  `tests/integration/bao8-espace-depassements-droits.test.ts` attend les refus inscrits que le point 5 retire de l'export. Je ne l'ai
+  pas modifié (fichier de BAO-8, non nommé par CH-294). Recalage proposé, **essayé à blanc puis rendu** (15 essais verts avec ces
+  quatre lignes changées, fichier remis à l'identique) :
+  - essai « (iv, vi) export sans `overrunHistory` … forcé avec `overrunHistory: true` : refus tracés » (l. 300) : l. 311 et l. 318,
+    ancienne attente `denials(w)` égal à `before + 2`, nouvelle `before` (compte sans historique, export forcé : aucun appel, aucun
+    refus) ; titre et en-tête du fichier (l. 8-9) à redire ;
+  - essai « (m1, 82) export d'abord … inscrit exactement un refus » (l. 458) : l. 465 et l. 472, ancienne attente `before + 1`,
+    nouvelle `before` ; titre à redire.
+  Les autres attentes de ce fichier tiennent (l'écran inscrit toujours son refus : l. 441, 451, 453). Si la coordination préfère
+  garder ces refus, le commit `3778b6f68` (point 5 seul) se retire sans toucher aux autres points. *(EQUIPE-DROITS, étape 2.)*
+- **2-D2 — écarts de la matrice de parité, à décider (Q-2-5)** : l'aide est unique mais garde quatre options, parce que les copies
+  ne répondaient pas pareil (tableau du journal). Rien n'est aligné. Décisions demandées, chacune dans le sens « oui → non »
+  seulement :
+  1. lecture dérivée « invité » (Uma) : comptée par PIL et par les points d'avancement, pas par les neuf appels du filtre ;
+  2. fiche illisible : lue par la règle de PIL pour un lecteur par type (Tom : oui), **erreur levée** pour un lecteur sous règle
+     (Tor) ; proposition : `strict` pour tous (une fiche illisible n'est jamais lue), ce qui retire aussi l'erreur ;
+  3. projet vide : les neuf appels répondent « oui » à tout compte, même nul ou désactivé (rien à révéler, mais réponse surprenante) ;
+  4. ligne du portefeuille (`filterPortfolioOverview`) : son raccourci ne connaît que la portée « projet », pas la portée
+     « espace » ; un lecteur de tout l'espace d'un projet qui a une fiche illisible y est traité en lecteur partiel.
+  Avec 1 et 2 décidés, `derived` et `strict` disparaissent et l'aide n'a plus qu'une lecture des éléments. *(EQUIPE-DROITS, étape 2.)*
+- **2-D3 — un commentaire hors de mes lignes cite une fonction retirée** : `src/backend/modules/access/service.ts`, commentaire de
+  `readableItemsOf` (l. 3474 de la branche) : « (`readsAllItems` : une donnée d'historique … ) ». À redire
+  « (`readsWholeProject`, `withDeleted`) » par le titulaire de ces lignes. Sans effet sur le produit. *(EQUIPE-DROITS, étape 2.)*
+- **2-D4 — consigne, point « Fichiers », `equipe-droits-1b-charge` l. 127** : l'attente n'avait pas à changer. Sur la branche,
+  `portfolio.dependencies` n'appelle pas l'aide pour ce parcours (0 appel, comme avant) ; l'essai est vert sans modification. À
+  retirer de la liste des attentes changées de CH-294. *(EQUIPE-DROITS, étape 2.)*
+- **2-D5 — le contrôle automatique des chevauchements ne finit pas dans cet environnement** :
+  `node scripts/controle/check-overlaps.mjs --chantier EQUIPE-DROITS` s'arrête sur « JavaScript heap out of memory » (environ 8 Go)
+  après 5 minutes, avec 510 branches distantes non intégrées. Je n'ai donc pas de verdict automatique ; contrôle ciblé à la main
+  seulement (journal). Le moment C doit le refaire, ou CTRL borner la mémoire du script. *(EQUIPE-DROITS, étape 2.)*
+- **2-D6 — lignes proposées pour le journal des contrats (`docs/CONTRACTS.md` § 8, écrit par la coordination)** :
+  - « 2026-12-01 — `PortfolioBudget.partialRead?: true` (`src/core/contracts/api/portfolio.ts`), champ additif : montants,
+    « Dépassement » et `paidOverrunKind` calculés sur les seules lignes que le compte lit ; absent pour un lecteur de tout le projet
+    et pour une réponse d'avant ce champ. `paidOverrunKind` n'est plus remis à `null` pour un lecteur partiel (CH-171 levé par
+    Q-2-3, D-274) ; `alerts` reste vidé. EQUIPE-DROITS étape 2, CH-294. » ;
+  - contrat interne des modules (pas l'API) : « `ServiceWriteTarget.everyItem?: 'live' | 'withDeleted'`
+    (`src/backend/modules/types.ts`) : décision à blanc `items.get` “le compte lit chaque élément du projet”, sans trace ; refusée
+    pour toute autre méthode ou sans projet. EQUIPE-DROITS étape 2, CH-294 (Q-2-1). » *(EQUIPE-DROITS, étape 2.)*
+- **2-D8 — un essai de SEC-2a rouge sur la branche, hors de mes lignes (point 6)** :
+  `tests/integration/sec2a-portefeuille-totaux.test.ts` l. 198 (`expect(module).toEqual(api)`, « couche du module seule ») compare
+  la réponse du module, sans le filtre d'accès, à celle de l'API. Seul écart relevé : le filtre pose maintenant
+  `"partialRead": true` sur le budget de la ligne lue en partie (c'est la consigne du point 6 : le champ est posé par
+  `filterPortfolioOverview`). Fichier non modifié. Nouvelle attente proposée : l'API égale le module, plus `partialRead: true` sur
+  le budget des lignes lues en partie. Autre voie, à décider : que le module pose lui-même le champ (`portfolio/service.ts`, hors
+  de mes fichiers). *(EQUIPE-DROITS, étape 2.)*
+- **2-D9 — constat : deux essais déjà rouges sur la tête de départ `6cfcf8dac`, sans lien avec l'étape 2** :
+  `tests/integration/coord-d268-relance5-budget.test.ts`, « Bq2 — lecteur partiel par objet / par règle avec `items.list` », l. 171 :
+  attend que `items.list` rende « Licences » et « Matériel » à un lecteur partiel ; reçoit « Licences » seule. Rejoué dans un arbre
+  de travail à `6cfcf8dac` (avant tout commit de l'étape 2) : mêmes deux échecs. Cause probable [H] : la décision de 1b (la liste ne
+  rend que les éléments lus). La consigne demandait que les essais des totaux gardés restent verts « sans modification » : ces
+  deux-là ne l'étaient déjà pas ; les neuf autres essais du fichier sont verts. À recaler par le titulaire. *(EQUIPE-DROITS, étape 2.)*
+- **2-D7 — annonces P-6 à porter aux journaux de BAO-7 et de BAO-8** (prévues par CH-294 (c) et (d), écrites par la coordination) :
+  BAO-7, corps de `readsEachItem` (`reports/service.ts`) remplacé par un appel `checkServiceWrite` avec `everyItem`, réponses
+  inchangées (matrice) ; BAO-8, `finance/budget-export.ts` : décision à blanc avant `history.list`, plus aucun refus inscrit par
+  l'export. *(EQUIPE-DROITS, étape 2.)*
+
 ## Questions au propriétaire
 
 Aucune ouverte : questions 1 et 2 répondues le 2026-11-27 ; 3 et 5 retirées (choix prudents appliqués) ; 4 non posée (règle stricte
@@ -3202,3 +3259,126 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     `guide-*`, `cal-*`, `bao27-ecran`) : verts.
 
 - 2026-12-01 — **Étape 1b et sa relance 1, moment C et intégration** : relecture indépendante de la relance 1 (niveau 3, Fable 5.2) « conforme avec réserves », aucun bloquant ; B1, B2, B3 de la relecture de 1b fermés (sondes Eve, Pia, Wil, `baselines.*` rejouées ; mutations d1, d2, d5, e1, g1, h1, h2, w1, f1 tuées). Intégrées dans `integ-d274c` (fusion de `1c0d3a4c8`, sans conflit). À l'intégration : 1b-R1-D1 et 1b-R1-D4 appliquées par la coordination (`bao24-contrat` l. 16 : aperçu avec `items.get` ; `bao-16-tableau-de-bord` l. 194 : `access.myPermissions` dans les lectures ; `bao22-pareto-ecran` l. 151 : `items.get` accordé ; 3 fichiers, 57 essais verts) ; guide 13, phrase de (g) : « un nom ou un montant » (m3). Demandes gardées pour une suite courte « 1b-suite » (inscrite aux étapes suivantes) : 1b-R1-D2 (fichier propre de l'aide « lit chaque élément »), 1b-R1-D3 (bouton de colonne grisé), 1b-R1-D5 (« N éléments » de la vue liste, total du résumé d'un projet), m1 (une source de lien non lue : même réponse « introuvable »). Limites écrites : m2 (envoi à un assistant refusé si une ligne d'élément est illisible, côté prudent), m5 (tri et boutons de colonne encore permis par l'API à un lecteur partiel : aucune donnée n'en sort), m6 (pas de mention sur le tableau de bord d'une copie à l'écran). Vérification complète à venir (g83). *(Orchestrateur, intégration, D-274.)*
+
+- 2026-12-01 — **Étape 2 (n° 14, n° 15, n° 24), session de l'étape, branche `claude/equipe-droits-2`** (partie de `6cfcf8dac`). UC-08,
+  UC-18, UC-21 ; UC-20 en raccord. Aucun UC clos ; rien n'est « intégré » sans le moment C. *(EQUIPE-DROITS, étape 2.)*
+  - **Début, procédure** : `git fetch --all --prune` fait. Contrôle automatique `node scripts/controle/check-overlaps.mjs --chantier
+    EQUIPE-DROITS` : **non abouti** (arrêt « JavaScript heap out of memory » après 5 minutes, 510 branches non intégrées) —
+    vérification automatique incomplète, voir 2-D5. Contrôle ciblé à la main (`git diff HEAD...<branche>` sur mes neuf fichiers,
+    branches `claude/equipe-droits-*`) : `equipe-droits-3b` change 4 lignes d'`access/service.ts` (les siennes), `equipe-droits-5`
+    le guide 06 (ses lignes) ; aucune autre branche de la famille ne touche mes fichiers.
+  - **Commits** (un par point) : `bba4f48d4` point 1 ; `afd5a50c9` point 2 ; `ed5b92483` point 3 ; `3778b6f68` point 5 ;
+    `b5a73b646` point 6 ; puis guides et journal (points 4, 7, 8).
+  - **Point 1, matrice de parité** (`tests/integration/equipe-droits-2-parite.test.ts`, 17 essais) : réponse de chaque copie relevée
+    sur la tête, **avant tout changement de code**, figée en littéraux. Comptes de la consigne, plus quatre ajoutés pour les cas
+    limites : Liv (chaque élément vivant, un par un ; pas l'action supprimée), Tom et Tor (projet « Abîmé », qui a une fiche
+    illisible), Rex (règle remplie par une cible sans valeurs) ; plus « aucun compte » et « mode individuel ». Colonnes : Travaux
+    vivants, Travaux supprimés compris, Alpha vivants, Alpha supprimés compris, Vide, Abîmé. Les attentes n'ont pas changé depuis ;
+    seules les sondes des copies 2 et 3 ont suivi le code au point 2 (elles appellent l'aide avec les options des neuf appels).
+    **Aucune réponse n'est passée de « non » à « oui », aucune de « oui » à « non »** : matrice verte à chaque commit.
+    Écarts entre les copies, tels que relevés sur la tête (aucun n'est aligné ; rendus à la coordination, 2-D2) :
+
+    | Écart | Copie 1 (`readsWholeProject`, PIL) | Copies 2 et 3 (`readsAllItems`, `readsAllLiveItems`) | Copie 4 (`readsEachItem`, points d'avancement) |
+    |---|---|---|---|
+    | Fiche du projet (`projects.get`) : Zoé sur Travaux ; Léa, Pia, Tia, Uma, Ugo sur « Vide » | exigée : non | non exigée : oui | non exigée : oui |
+    | Lecture dérivée « invité » : Uma sur Travaux | comptée : oui | non comptée : non | comptée : oui |
+    | Fiche illisible, lecteur par type (Tom sur « Abîmé ») | lue : oui | jamais lue : non | jamais lue : non |
+    | Fiche illisible, lecteur sous règle (Tor sur « Abîmé ») | **lève une erreur** (la fiche est relue pour la règle) | non | non |
+    | Fiche illisible, lecteur sans condition (Marc, Nadia sur « Abîmé ») | oui (raccourci) | non (les appelants ont leur raccourci avant, sauf la ligne du portefeuille, qui ne connaît que la portée « projet ») | oui (raccourci) |
+    | Projet vide | oui si la fiche est lue | oui pour tout compte, même nul ou désactivé | oui pour tout compte choisi |
+    | Mode individuel | oui | réponse du compte nul (non, sauf projet vide) ; jamais atteintes hors équipe par le filtre des réponses | oui |
+    | Éléments supprimés (Liv) | ne connaît que les vivants | sur demande : non | sur demande : non |
+
+    Ugo (invité de la seule réunion) : non pour chaque copie (il ne lit pas les actions). Paul (désactivé) : non, sauf le « oui » des
+    copies 2 et 3 sur le projet vide ; la copie 4 ne se pose pas (un compte désactivé n'est jamais choisi sur un poste).
+  - **Point 2, une seule aide** (`access/service.ts`) : `readsWholeProject(account, projectId, options)` avec `withDeleted`, `card`
+    (consigne), et deux options de plus, nécessaires pour que chaque appel garde sa réponse d'avant (Q-2-5, forme du bloquant B1) :
+    `derived: false` (permissions ordinaires seules, comptées par `readableItemsOf` ; ni lecture dérivée, ni raccourci) et `strict`
+    (avec les lectures dérivées, une fiche illisible n'est jamais lue). `readsAllItems` et `readsAllLiveItems` retirées ; leurs neuf
+    appels appellent l'aide avec `{ card: false, derived: false }` (et `withDeleted: true` pour six). Les deux appels de PIL
+    (`FULL_VIEW_WRITES`, aperçu) sont inchangés. Une seule fonction, mais **deux lectures des éléments selon l'option** (celle de la
+    consigne : « les neuf appels gardent `readableItemsOf`, `readsWholeProject` garde `itemReader` ») : la fusion en une seule
+    lecture demande une décision (2-D2). Tableau des copies :
+
+    | Copie | Avant | Après |
+    |---|---|---|
+    | 1 `readsWholeProject` (2 appels) | fonction propre | l'aide, sans option |
+    | 2 `readsAllItems` (6 appels) | fonction propre | retirée ; l'aide, `{ card: false, derived: false, withDeleted: true }` |
+    | 3 `readsAllLiveItems` (3 appels) | alias de 2 | retirée ; l'aide, `{ card: false, derived: false }` |
+    | 4 `readsEachItem` des points d'avancement (3 appels) | corps propre, décisions à blanc élément par élément | un appel `checkServiceWrite` avec `everyItem` : l'aide, `{ card: false, strict: true }` |
+    | 5 recette par type de REGEN (`documents/service.ts`) | — | non touchée (tranche REGEN-P) |
+
+    Preuve que les neuf appels gardent la lecture ordinaire : essai sur l'API réelle (`equipe-droits-2-chaque-element`, historique) —
+    l'attribution d'un rôle sur le projet n'est rendue qu'au lecteur de tout le projet : Tia la reçoit, Uma non, alors que l'aide
+    répond « oui » à Uma avec les lectures dérivées.
+    `tests/integration/equipe-droits-1b-charge.test.ts` l. 127 : **attente non changée**. La consigne prévoyait de la recaler
+    (« `portfolio.dependencies` appelait `readsAllItems` ») ; relevé sur la branche : l'espion de `readsWholeProject` compte toujours
+    0 appel pour ce parcours, l'essai est vert sans modification.
+  - **Point 3, l'aide atteinte par les modules** : champ `ServiceWriteTarget.everyItem?: 'live' | 'withDeleted'`
+    (`src/backend/modules/types.ts`) ; branche d'`authorizeServiceWrite` avant la branche de lecture — mode individuel : oui ;
+    autre méthode qu'`items.get` ou cible sans projet : refus ; rejeu reçu qui couvre le projet : oui, décidé d'abord ; sinon la
+    réponse de l'aide, sans trace. Corps de `readsEachItem` (`reports/service.ts`) remplacé par ce seul appel ; ses trois appels
+    inchangés. Essai `equipe-droits-2-chaque-element` (7 essais) : Léa, Tia, Nadia, Uma oui ; Wil, Pia, Eve non ; Liv oui sur les
+    vivants, non supprimés compris ; aucune ligne `access.denied` de plus ; point d'avancement de Tia : portée « tout le projet »,
+    de Wil : ses types. Cas sans réponse d'avant, choisi au plus prudent : un compte nul ou désactivé reçoit « non », même sur un
+    projet vide (avant, la copie 4 ne décidait que pour le compte choisi sur le poste, toujours actif).
+  - **Point 4, ce qui reste hors de l'étape** :
+
+    | Fichier | Lignes (tête de la branche) | Recette | Suite |
+    |---|---|---|---|
+    | `src/backend/modules/documents/service.ts` | `readsType`, `readsEach`, `assertReadsEveryUsedItem`, `readsItem` (constat de la consigne) | par type, pour REGEN | tranche REGEN-P (tableau « Étapes suivantes », déjà inscrite) |
+    | `portfolio/reads.ts`, `imports/reads.ts`, `extensions/reads.ts`, `timesheets/reads.ts`, `backup/audit.ts`, `imports/service.ts`, `connectors/service.ts`, `providers/contexts/project.ts`, `project-copy/project-copy-run.ts` | constat de la consigne | critère « sans condition », plus étroit | inchangés : les remplacer par « chaque élément » élargirait des lectures (règle, jamais ici) |
+    | `src/core/finance/earned-value.ts` (`wholeProjectReadable`) | constat de la consigne | prédicat unique des écrans | inchangé ; son fichier propre : étape 1b-suite |
+    | `src/backend/modules/access/service.ts`, commentaire de `readableItemsOf` (l. 3474) | une ligne | cite encore `readsAllItems`, retirée | hors de mes lignes : 2-D3 |
+
+  - **Point 5, export du budget** (`finance/budget-export.ts`) : avant chaque `history.list`, décision à blanc de `history.list` sur
+    la ligne lue (`session.checkServiceWrite`, sans trace ; cible lue en base, comme les points d'avancement) ; refusée : aucun appel,
+    la ligne vaut `null` (phrase de la ligne) ; accordée : appel comme avant (`readOverrunLine`). `src/core/finance/**` et
+    `call-context.ts` non touchés. Essai `equipe-droits-2-export-historique` (3 essais). Rouge d'abord sur l'ancien code : Wil
+    « expected 1 to be +0 » (un refus inscrit), compte sans historique « expected 2 to be +0 » (deux appels) ; vert ensuite.
+    Parité vérifiée sur l'ancien code comme sur le nouveau, pour Wil, Léa, un compte sans historique et un lecteur de « Frais »
+    seule : décision à blanc accordée si et seulement si l'appel réel rend une liste — aucun écart.
+    **Conséquence hors de mes lignes (2-D1)** : deux essais de `tests/integration/bao8-espace-depassements-droits.test.ts` (BAO-8)
+    sont **rouges sur la branche**, parce qu'ils attendent les refus inscrits que ce point retire. Fichier non modifié.
+  - **Point 6, marque du portefeuille** (Q-2-3) : `filterPortfolioOverview` garde `paidOverrunKind` (calculé par le module sur les
+    seules lignes lues), vide toujours `alerts`, pose `partialRead: true` ; contrat `PortfolioBudget.partialRead?: true` et
+    commentaire de `paidOverrunKind` recalé ; écran : « Lignes que vous lisez » sous les montants et « (lignes que vous lisez) »
+    dans le libellé lu ; export : « <marque> (lignes lues) » ou « — (lignes lues) ». Essais `equipe-droits-2-portefeuille-marque`
+    (5 essais) et `equipe-droits-2-marque-ecran` (3 essais, unit-web) ; `tests/unit-web/bao8-portefeuille-marque.test.ts` vert sans
+    modification. Attentes changées volontairement (lignes nommées par CH-294 (e)) :
+
+    | Essai | Ancienne attente | Nouvelle attente |
+    |---|---|---|
+    | `bao8-portefeuille-marque` (intégration), « ligne lue en dépassement » | `paidOverrunKind` nul | `paid_overrun_optional`, `partialRead` vrai |
+    | même fichier, « ligne non lue » | budget sans `partialRead` | même budget, `partialRead: true` (`paidOverrunKind` reste nul) |
+    | même fichier, « lecteur partiel d'une ligne à cause obligatoire » | `paidOverrunKind` nul ; ni « paid_overrun » ni « à expliquer » dans la ligne | `paid_overrun`, `partialRead: true` ; pas de « à expliquer » (aucun texte d'alerte) |
+    | même fichier, export du lecteur partiel | cellule « — » ; aucun mot de la marque dans le classeur | « Dépassement du commandé (lignes lues) » pour sa ligne lue ; aucun mot de la marque de la ligne non lue |
+    | `coord-d268-relance3-portefeuille` l. 195 | budget sans `partialRead` | même budget, `partialRead: true` |
+
+    **Limite écrite (Q-2-3)** : `partialRead` dit qu'au moins un élément vivant du projet n'est pas lu (présence seule). Le champ
+    n'est posé que si le budget s'applique au projet.
+  - **Point 7 (1c-D2)** : rien de construit ; `tests/unit/partage-projet.test.ts` rejoué, inchangé et vert (rejeu ci-dessous).
+  - **Point 8, guides** : guide 06 (phrase de l'écran gardée, l'export n'inscrit aucun refus) ; guide 07 (marque d'un lecteur
+    partiel avec « Lignes que vous lisez » ; export « (lignes lues) »). Chaque phrase dit « branche `claude/equipe-droits-2`, pas
+    encore intégré ».
+  - **Mutations** (chacune appliquée, essai relancé et constaté rouge, fichier rendu) : u1 (`withDeleted` ignoré) : tuée par Liv ;
+    u2 (fiche non exigée par défaut) : tuée par Zoé et cinq autres lignes de la matrice ; u3 (`everyItem` ignoré) : 6 essais
+    rouges, dont Tia ; u4 (`everyItem` accepté pour une autre méthode) : 1 ; u5 (un des neuf appels passé à la lecture dérivée) :
+    tuée par Uma (historique) ; u6 (décision à blanc retirée de l'export) : 2 ; u7 (toujours refusée) : 2 ; u8 (`paidOverrunKind`
+    remis à nul) : 4 ; u9 (`partialRead` posé pour un lecteur de tout le projet) : 1 (Léa) ; u10 (mention absente de l'écran) : 2 ;
+    u11 (module : lignes non lues comptées) : 4.
+  - **Rejeu** (un seul vitest : `npx vitest run equipe-droits- acces- access coord-d268- /sec pil- bao-7- report bao8- bao24- bao-16-
+    portfolio history links partage-projet migrations-frozen phases close baselines guide`) : 265 fichiers, 3 141 essais —
+    **3 128 verts, 5 rouges, 8 sautés**. Les 5 rouges, dans 3 fichiers hors de mes lignes, non modifiés :
+    2 de `bao8-espace-depassements-droits` (effet voulu du point 5, 2-D1) ; 1 de `sec2a-portefeuille-totaux` (effet du point 6,
+    2-D8) ; 2 de `coord-d268-relance5-budget`, **déjà rouges sur la tête de départ** (2-D9). `npm run typecheck` : 0 erreur ;
+    `npm run lint:boundaries` : « Frontières d'architecture : conformes ».
+    `node scripts/build.mjs` : terminé (code 0) ; puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs --trace off` sur les
+    dix fichiers `bao8-*`, `portfolio*` et les deux `bao-7-portefeuille`, `bao-16-portefeuille` : **13 verts sur 13** (1,1 min).
+    Ces e2e passent par l'écran du portefeuille et les exports, mais **aucun ne joue un lecteur partiel** : la mention « Lignes que
+    vous lisez » n'est prouvée que par l'essai d'écran (rendu statique) et par l'API réelle, pas sur le produit assemblé.
+  - **Limites** : (1) l'écran du budget inscrit encore au plus un refus par ligne et par minute (Q-2-2, suite à T2a) ; (2) REGEN et
+    les critères « sans condition » non touchés ; (3) l'aide a quatre options et deux lectures des éléments : les écarts de la
+    matrice sont gardés, pas alignés ; (4) `partialRead` révèle la présence d'un élément non lu ; (5) contrôle automatique des
+    chevauchements non abouti (2-D5) ; (6) trois essais hors de mes lignes rouges sur la branche par l'effet des points 5 et 6 (2-D1, 2-D8), deux autres déjà rouges avant (2-D9) ; (7) le journal des contrats
+    (`docs/CONTRACTS.md` § 8) n'est pas écrit : lignes proposées en 2-D6 ; (8) non vérifié sous Windows ; (9) la mention d'écran du lecteur partiel n'a pas d'e2e.
