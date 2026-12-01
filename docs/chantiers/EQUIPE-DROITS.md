@@ -114,6 +114,7 @@ règle de droits, désormais portée par la grille (D-274 (1)) ; **T** technique
 - CH-273 : `src/backend/modules/access/service.ts` (l. 831, appel de `derivedReads`) — étape 1c.
 - CH-277 : `src/backend/modules/access/service.ts` (`filterResult` : `items.list`, `links.list`, `baselines.list` ; `maskDependencies`, `readsProjectDependencies`, `ACCESS_NOTICES`), `src/core/access/masking.ts`, `src/core/portfolio/dependencies.ts` (`REPLACEMENT_END_LABEL` et son commentaire), commentaires de `src/renderer/features/portfolio/shared.tsx` et `src/core/portfolio/dependency-graph.ts`, `src/core/finance/earned-value.ts` (`wholeProjectReadable`, après l'intégration de la relance 3 de BAO-24), `src/backend/modules/reports/service.ts` (`readableItems`), essais du masquage et des liens nommés par la consigne (attentes changées volontairement) — étape 1b.
 - CH-283 : relance 1 de 1b (décisions (d) à (h) et 1b-D1 à D4) : `src/backend/modules/core/links.ts` (`create`, après l. 166), `src/backend/modules/core/handlers.ts` (l. 294-297), `src/backend/modules/core/proposals.ts` (import seul), `src/core/finance/earned-value.ts` (`wholeProjectReadable`), `tests/integration/sec-portfolio-activite.test.ts` et `sec-lectures-copie-illisible.test.ts` (lignes de 1b-D2), `src/renderer/features/projects/history-text.ts` (l. 241), `src/core/portfolio/dependencies.ts` (l. 146), écrans de (f) (liste limitative de la consigne), `src/backend/modules/documents/bao16-dashboard.ts`, `src/backend/modules/providers/anonymize.ts` (l. 96), guide 13 — relance 1 de 1b.
+- CH-292 : étape 3b, mots des droits et des refus (texte seulement) : `src/core/access/decision.ts` (l. 288-293), `src/backend/modules/access/service.ts` (l. 236-242 et 1252, lignes disjointes de CH-277 et de G1b), `src/core/access/catalog.ts` (l. 1178), `src/renderer/features/access/PermissionsTable.tsx` (l. 58-59), essais aux attentes changées nommés par la consigne — étape 3b.
 *(Orchestrateur, moment A, D-274.)*
 
 ## Étape 0 — inscriptions et transferts (coordination, faite le 2026-11-27)
@@ -904,13 +905,177 @@ celui du lecteur partiel, par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.
 
 **Rapport final** : les décisions (d) à (h) rappelées en tête, puis UC, fichiers, commandes, résultats, limites, demandes. *(Orchestrateur, moment A, D-274.)*
 
+## Étape 3b — mots des droits et des refus à l'écran, lancement (moment A, ORCH)
+
+- Relecture indépendante du moment A (niveau 1, Opus 5.5) : « à corriger » ; corrections reprises. *(Orchestrateur, moment A, D-274.)*
+
+> **Ce que couvre « mots des droits » (relevé par la coordination sur la tête `0f935acbb`)** : la fiche ne le dit qu'en trois exemples
+> (étape 3a, point 4 : « (items.create) », « accordée(s) », « dérogation tracée ») et par la demande W3-5-A (refus d'un compte en
+> lecture qui montre le nom de la méthode ; `docs/chantiers/W3-5-EQUIPE-DEUX-POSTES.md` l. 44, `docs/chantiers/W4-2-EQUIPE.md` l. 26)
+> et 3a-D3 (fiche l. 954). 3b s'en tient là : **des mots, aucune règle**. Aucun rôle, aucun droit, aucune décision (`allowed`,
+> `outcome`), aucun code d'erreur, aucun `details` ne change. *(Orchestrateur, moment A, D-274.)*
+>
+> **Hors de 3b, et pourquoi** *(Orchestrateur, moment A, D-274.)* :
+> - Noms des rôles (Lecture, Modification, Propriétaire : RC-2, RC-16) : décidés, inchangés.
+> - Mots de la grille (Aucun / Voir / Modifier / Valider, seize sujets, « Partage : Personnalisé ») : contrat G0 (`domains.ts`) et
+>   écran G2 ; le libellé d'`access.shareProject` (« Lecture ou Modification ») est changé par G1b. 3b n'écrit aucun mot que G2 ou G1b
+>   remplacera : ni `SharingTab.tsx`, ni `domains.ts`, ni ce libellé.
+> - Onglet « Rôles » de « Membres et rôles » : texte prévu par G3 (`MembersPage.tsx`) ; non touché.
+> - `ACCESS_NOTICES` (`access/service.ts` l. 171-180) : passage CH-277 de 1b, et à réécrire avec la grille (G1b, G4a) ; non touché.
+> - Écrans d'administration où le nom de la méthode sert de repère voulu : éditeur de rôle (`RoleEditor.tsx` l. 163), tableau
+>   « Rôles » (`permissionText`), colonne « Capacité » de l'aperçu (`PermissionsTable.tsx` l. 149, nom de méthode l. 166), recherche « ex. créer un objet,
+>   items.create » (l. 142), résumé du Journal « Refus : « … » (méthode) pour le compte … » (`access/service.ts` l. 1424) : gardés.
+
+- **Niveau 1, Opus 5.5, effort moyen** [C] : des mots seulement, le serveur décide comme avant. Mais deux textes sont des refus
+  **neutres** (D-267 : un élément qui existe sans être lu et un élément inexistant doivent rendre le même texte) : **relecture de
+  niveau 3 au moment C**. Branche `claude/equipe-droits-3b`, partie de `dfe237deb` ou plus récente (branche `claude/orch-sauvegarde`). **UC** : UC-36,
+  UC-08. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** (lignes relevées sur la tête `0f935acbb` ; si 1b ou G1b ont été intégrées avant le lancement, repérer par le texte)
+*(Orchestrateur, moment A, D-274.)*
+1. **Refus sans nom de méthode (n° 27, seconde moitié ; W3-5-A)**. Le texte d'un refus montré à la personne ne contient plus
+   « (items.create) » ni aucun autre nom de méthode ou de paramètre. Il garde le libellé du catalogue entre guillemets
+   (« Créer un objet »), le même que dans l'éditeur de rôle. Le nom reste dans `details.capability` (inchangé) et dans le résumé du
+   Journal (inchangé). Lieux :
+   - `src/core/access/decision.ts`, `decide` : **le refus seulement** (l. 288-293). Le `what` de la l. 235 sert aussi aux messages
+     « toujours permise » et « accordée » de l'aperçu : il ne change pas. Écrire le refus avec `« ${rule.label} »` seul. Une seule
+     écriture du texte : pas de seconde fonction qui recopie la phrase (CH-12).
+   - `src/backend/modules/access/service.ts` : `neutralReadMessage` (l. 237-238 : « « … » (méthode) — élément introuvable… »),
+     `neutralSourceMessage` (l. 240-242 : « le fichier source (paramètre) ») et le message du fichier source non lu (l. 1252 :
+     « (paramètre) »). Écrire « le fichier source » sans le nom du paramètre.
+   - Par conséquence, sans y toucher : « Écriture refusée pendant l'import : … » (`src/core/access/service-writes.ts` l. 49) et le
+     refus du projet fantôme (`phantomProjectMessage`) suivent le texte de `decide`. Le dire au journal, avec un essai.
+   - **D-267** : les deux textes neutres restent identiques entre « existe sans être lu » et « n'existe pas » ; le projet non listé
+     et le projet inexistant aussi. Les essais d'égalité existants (`coord-d268-*`, `acces-resume-projet-partiel`,
+     `equipe-droits-1a-projet-fantome`) doivent rester verts sans changer leur comparaison, seulement le texte attendu.
+2. **« (s) » de l'aperçu des droits (D-219, AUD-5 D-1, V2-5 D-10)**. `src/renderer/features/access/PermissionsTable.tsx` l. 58-59 :
+   « N accordée(s), N accordée(s) ailleurs ou sous condition, N refusée(s), N toujours permise(s) » écrit avec `plural` de
+   `src/renderer/components/text.ts` (réexport de `src/core/domain/text.ts` l. 42) ; aucune aide nouvelle (CH-12). Ni colonne, ni
+   filtre, ni badge ne change.
+3. **« dérogation tracée » (SM-29 R3)**. `src/core/access/catalog.ts` l. 1178, texte « toujours permise » d'`access.setStationPolicy`
+   (montré dans « Mes permissions », colonne « Pourquoi ») : « (dérogation tracée) » devient « (exception justifiée, tracée) », le mot
+   déjà employé par `LIMIT_NOTICE` (`access/service.ts` l. 166) et par SM-29. **Rien d'autre dans `catalog.ts`** : ni méthode, ni
+   groupe, ni libellé ; le plafond de `tests/unit/access.test.ts` reste vert sans modification.
+4. **Garde des mots rendue à « Mes permissions »**. `tests/e2e/w3-5-equipe-deux-postes.spec.ts` : `motsDeLaPersonne` (l. 35-53)
+   retire l'exception `.access-effective` (commentaire l. 37-38 et l. 47). Si la garde trouve alors un autre mot (une apostrophe droite
+   dans un libellé du catalogue, par exemple) : ne pas le corriger en douce ; le lister en demande à la coordination et remettre
+   l'exception pour ce seul mot.
+5. **Demande W3-5-A et 3a-D3**. Le `test.fixme` « Demande W3-5-A » (même fichier, l. 524-533) clique « + Action » sous un compte en
+   lecture : depuis 3a, ce bouton n'est plus montré. Le retirer (avec son commentaire), et porter l'attente dans un essai de 3b qui
+   passe par un droit « selon l'élément » (voir les essais). L'essai W3-5 n'est pas affaibli : son attente négative
+   (`not.toContainText(/\b[a-z]+\.[a-zA-Z]+\b/)`) est reprise telle quelle.
+6. **Guide**. `docs/guide/13-comptes-equipe.md`, section « Refus et aperçu des permissions » (l. 353-357) : une phrase (« Le refus dit
+   l'opération par son nom en français ; le nom technique reste au Journal, pour l'administrateur. ») ; une ligne dans
+   `docs/guide/CAPTURES_A_RELIRE.md` pour la capture `images/access-02-refus.webp`, qui montre l'ancien texte. **Seulement après
+   l'intégration de la relance 1 de 1b** (CH-283 tient le guide 13) ; sinon, demande au coordinateur avec la phrase.
+7. Aucune méthode, aucune table, aucun contrat ; jamais `SharingTab.tsx`, `MembersPage.tsx`, `domains.ts`, `grid.ts`, `sharing.ts`,
+   `ACCESS_NOTICES`, `.github/`.
+
+**Fichiers** (seuls modifiables) *(Orchestrateur, moment A, D-274.)* :
+- `src/core/access/decision.ts` (refus de `decide`, l. 288-293 seulement) et `src/backend/modules/access/service.ts` (l. 236-242 et
+  l. 1252 seulement) : passage CH-292, zone tenue par la coordination.
+- `src/core/access/catalog.ts` (l. 1178, texte seulement) et `src/renderer/features/access/PermissionsTable.tsx` (l. 58-59) : même passage.
+- `tests/e2e/w3-5-equipe-deux-postes.spec.ts` (l. 35-53 et 524-533), `tests/unit/aud-5-pluriels-plateforme.test.ts` (l. 3 et 31 :
+  l'exception de `PermissionsTable.tsx` tombe) : même passage.
+- Attentes changées volontairement, dans CH-292 (ancienne et nouvelle attente au journal, ligne par ligne) : voir « Passages à inscrire ».
+- Guide (point 6), si 1b relance 1 est intégrée.
+- Essais nouveaux : `tests/unit/equipe-droits-3b-*.test.ts`, `tests/integration/equipe-droits-3b-*.test.ts`,
+  `tests/unit-web/equipe-droits-3b-*.test.ts`, `tests/e2e/equipe-droits-3b-*.spec.ts` ; cette fiche (journal).
+
+**Essais, rouges d'abord** *(Orchestrateur, moment A, D-274.)*
+- `equipe-droits-3b-refus` (intégration) : Marc, propriétaire d'Alpha ; Tom en Lecture ; Paul avec un rôle « Créer un objet » limité au
+  type « risque » sur Alpha ; Nadia administratrice.
+  - Tom crée une action dans Alpha : refusé, `FORBIDDEN`, le texte contient « Créer un objet » et aucun nom de méthode
+    (`/\b[a-z]+\.[a-zA-Z]+\b/` absent, « (items.create) » absent) ; `details.capability` vaut toujours `items.create`.
+  - Tom lit un élément de Bêta (projet non partagé avec lui), puis un identifiant qui n'existe pas : **les deux textes sont égaux** (comparaison exacte) et
+    sans nom de méthode.
+  - Tom ouvre un fichier source d'un document de Bêta : texte sans nom de paramètre, égal à celui d'un chemin inexistant.
+  - Import de Paul sur une ligne refusée : « Écriture refusée pendant l'import : … » sans nom de méthode.
+  - Nadia lit le Journal : le résumé du refus de Tom garde « (items.create) », mot pour mot comme avant.
+- `equipe-droits-3b-mots` (unitaire) : `decide` refusé sans nom de méthode ; « toujours permise » et « accordée » inchangés (texte
+  exact) ; le texte d'`access.setStationPolicy` sans « dérogation ».
+- `equipe-droits-3b-apercu` (unit-web) : `PermissionsTable` rendu avec 1 et 3 accordées, 0 refusée : « 1 accordée », « 3 accordées »,
+  aucun « (s) ».
+- `equipe-droits-3b-refus-ecran` (e2e, produit assemblé) : Paul ouvre Alpha ; « + Action » est montré avec la note de 3a « Vos droits de création dépendent du type d’élément : l’enregistrement peut être refusé. » ; il crée une action : l'alerte dit « Opération refusée » et « Créer un objet », sans nom de méthode (attente de W3-5-A reprise
+  telle quelle). Tom ouvre « Membres et rôles », « Mes permissions » : ni « (s) » ni « dérogation ».
+
+**Mutations** (chacune appliquée, essai relancé, fichier rendu ; chacune tuée) *(Orchestrateur, moment A, D-274.)* :
+(m1) nom de méthode remis dans le refus de `decide` ; (m2) nom de méthode remis dans `neutralReadMessage` seul (tuée par l'absence du nom dans le refus neutre de Tom) ; (m3) nom du paramètre remis dans un seul des deux textes du fichier source ; (m4) le résumé du Journal perd
+le nom de méthode ; (m5) `details.capability` retiré ; (m6) `what` changé aussi pour « accordée » (l'aperçu perd son repère) ;
+(m7) « (s) » remis dans `PermissionsTable` ; (m8) « dérogation » remis dans `catalog.ts` l. 1178.
+
+**Rejeu** *(Orchestrateur, moment A, D-274.)* : `tests/unit/access.test.ts` (plafond, sans modification hors des lignes listées),
+`access*`, `acces-*`, `coord-d268-*` (relance 2 comprise), `equipe-droits-1a-*`, `sec2*`, `partage-projet*`, `equipe-droits-*`, `aud-5-*`, `d235-*`, `bao4-droits`,
+`conn-m365-droits`, `d233-disque-sans-lettre`, `sync-conflicts`, `sec2b-*`, `access-delegation`, `access-service-writes` ; au début,
+chercher dans `tests/` tout essai qui attend un nom de méthode entre parenthèses dans un refus (`grep -rn "» ([a-z]*\.[a-zA-Z]*)" tests`
+et `n’a pas la permission`) et lister chaque rouge ; `npm run typecheck`, `npm run lint:boundaries` ; essais du guide si le point 6
+est fait ; e2e par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/equipe-droits-3b-refus-ecran.spec.ts
+tests/e2e/access.spec.ts tests/e2e/w3-5-equipe-deux-postes.spec.ts tests/e2e/equipe-droits-3a-droits-ecran.spec.ts
+tests/e2e/sec2c-journal.spec.ts tests/e2e/team-setup.spec.ts tests/e2e/sec2b-import-dossier.spec.ts` après `node scripts/build.mjs`.
+`tests/qualite/droits-interface.spec.ts` : attente l. 48 changée ; s'il ne se joue pas par `run-e2e.mjs`, le dire « non joué ».
+*(Orchestrateur, moment A, D-274.)*
+
+**Limites à écrire** *(Orchestrateur, moment A, D-274.)* : les messages « accordée » et « toujours permise » de l'aperçu gardent le nom
+de méthode (repère voulu, colonne « Capacité ») ; un refus peut encore nommer un type par sa clé (« type « risque » ») ou un objet par
+son identifiant (« accordée seulement sur l'objet … », `scopeText`) : les remplacer par des noms demanderait une lecture de plus, pas
+seulement des mots ; les refus de délégation (`delegation.ts` l. 108, `access/service.ts` l. 799) et du point de synchronisation
+(`sync-server/authority.ts`) gardent le nom de méthode (écrans d'administration) ; le refus d'une méthode absente du catalogue (`access/service.ts` l. 1142, cas de programmation) garde son nom ; `ACCESS_NOTICES` non relus.
+
+**Rapport final** : UC, fichiers, commandes, résultats, mutations, limites, demandes ; ancienne et nouvelle attente de chaque essai
+changé. *(Orchestrateur, moment A, D-274.)*
+
+---
+
+### Passages à inscrire (inscrits au registre par la coordination)
+
+- **CH-292 — EQUIPE-DROITS étape 3b : mots des droits et des refus (texte seulement)** ; titulaire de la zone :
+  COORD (zone `src/core/access/**` et `src/backend/modules/access/**`, IDENTITE close ; `features/access/**` idem) ; accordé par la
+  coordination :
+  - `src/core/access/decision.ts` l. 288-293 (message du refus de `decide` ; l. 235 inchangée). **File partagée avec G1b** (fonction
+    `UC08.grille-g1b`, registre l. 716, `decision.ts` dans ses fichiers) : voir les décisions, n° 1.
+  - `src/backend/modules/access/service.ts` l. 236-242 (`neutralReadMessage`, `neutralSourceMessage`) et l. 1252 (message du fichier
+    source). Lignes disjointes des morceaux de 1b (CH-277, branche `origin/claude/equipe-droits-1b` `e146bcbbd` : l. 37-49, 172-177,
+    460, 1576, 2711, 3255, 3294 de la tête) et de CH-283 (qui ne touche pas ce fichier) ; et des lignes prévues par G1b (`AssignmentRow`, `load()`, `updateRole`).
+  - `src/core/access/catalog.ts` l. 1178 (texte « toujours permise » d'`access.setStationPolicy`) ; file de `catalog.ts` (registre
+    l. 1178) : une ligne de texte, comme celle que G1b prévoit pour `access.shareProject`, lignes distinctes.
+  - `src/renderer/features/access/PermissionsTable.tsx` l. 58-59 (aucune autre session : G2 tient `SharingTab.tsx`, G3 `MembersPage.tsx`).
+  - `tests/unit/aud-5-pluriels-plateforme.test.ts` l. 3 et 31 (AUD-5, clos : COORD).
+  - `tests/e2e/w3-5-equipe-deux-postes.spec.ts` l. 35-53 et 524-533 (W3-5-EQUIPE-DEUX-POSTES et W4-2-EQUIPE, clos : COORD).
+  - **Attentes changées volontairement** (texte attendu sans nom de méthode ; rien d'autre dans ces fichiers) :
+    `tests/integration/access-recordings.test.ts` l. 217 ; `tests/integration/access.test.ts` l. 101, 106 ;
+    `tests/integration/sec2c-journal.test.ts` l. 372 (SEC ; l. 396, résumé du Journal, **inchangée**) ;
+    `tests/integration/coord-d268-relance1-refus.test.ts` l. 146, 181, 199 ; `tests/integration/coord-d268-refus-element.test.ts`
+    l. 45 (aide `neutralRead`), 158, 183, 227, 312, 387 (l. 326, résumé, inchangée) ; `tests/integration/coord-d268-refus-projet.test.ts` l. 81, 87, 102, 110, 179, 197,
+    209 ; `tests/integration/coord-d268-relance2-fichier-source.test.ts` l. 68 (« (${m.param}) ») ; `tests/integration/equipe-droits-1a-projet-fantome.test.ts` l. 65 (COORD-FUITES-D268 et EQUIPE-DROITS 1a, clos : COORD) ; `tests/integration/acces-resume-projet-partiel.test.ts` l. 174, 278, 307 ;
+    `tests/unit/access.test.ts` l. 284 ; `tests/qualite/droits-interface.spec.ts` l. 48 ; `tests/e2e/access.spec.ts` l. 143
+    (l. 74, 78, 182, 186 inchangées : rôle et Journal). Toute autre ligne rouge trouvée au début : demande à la coordination avant de la
+    changer.
+- **Guide (ajout à CH-292, ou à CH-283 à son intégration)** : `docs/guide/13-comptes-equipe.md` l. 353-357 (une phrase) et
+  `docs/guide/CAPTURES_A_RELIRE.md` (une ligne) ; titulaire actuel du guide 13 : EQUIPE-DROITS 1b relance 1 (CH-283) ; **seulement après
+  son intégration**.
+- **Registre** : fonction nouvelle `UC36.mots-des-refus` (UC-36, UC-08), titulaire EQUIPE-DROITS, branche `claude/equipe-droits-3b`,
+  fichiers ci-dessus ; ajouter `claude/equipe-droits-3b` à la ligne EQUIPE-DROITS (l. 455). `UC36.droits-annonces-t2` (l. 718) garde
+  « après 3b ».
+
+### Décisions de la coordination et du propriétaire (D-274)
+
+1. **Ordre sur `decision.ts` avec G1b.** Décidé : 3b se lance maintenant. G1b part après l'intégration de 3b et recale ses lignes de
+   `decision.ts` (3b n'y change que le texte du refus, l. 288-293).
+2. **Portée du retrait du nom de méthode.** Accordé : retiré des **refus** seulement (tout compte peut les voir) ; gardé dans l'aperçu,
+   l'éditeur de rôle, le tableau « Rôles », le Journal, les refus de délégation et du point. Choix de mots, pas règle de droits.
+   W3-5-A était marquée « au propriétaire » (W3-5 l. 44) ; reclassée **T** par la fiche (l. 89, D-274).
+3. **`ACCESS_NOTICES`** (jargon « écart EC-44, mission 3 », « K-4 », « règle « @moi » ») : petite étape 3c après G1b, à inscrire au
+   tableau « Étapes suivantes ». Hors de 3b.
+4. **Guide 13** : accordé. Point 6 seulement si la relance 1 de 1b est intégrée au lancement ; sinon la session rend la phrase en
+   demande, et la coordination l'écrit à l'intégration.
+
 ## Étapes suivantes (non lancées)
 
 | Étape | Contenu | Préalables |
 |---|---|---|
 | 1b | **lancée le 2026-12-01** (consigne ci-dessus) : LST reconstruite sur la tête (n° 9 ; environ 1 600 lignes) | 1a intégrée ; G-0 relue (préalables remplis) |
 | 2 | extension de `readsWholeProject` (n° 14), bruit du Journal (n° 15), marque du portefeuille (n° 24) | 1b ; BAO-4 étape 3 et BAO-8 intégrées ; passage PIL nommé |
-| 3b | mots des droits | G-0 relue |
+| 3b | **lancée le 2026-12-01** (consigne ci-dessus) : mots des droits et des refus | G-0 relue (rempli) |
 | 5 | avertissement au viseur sans personne liée (n° 6), trace du lien personne-compte (n° 1) | BAO-4 étape 3 intégrée ; titulaire BAO-4 |
 | G1a → G4b | la grille construite, tranche par tranche | G0 au contrat ; réponses du propriétaire |
 | 9 | ensemble sur le produit assemblé ; recette sur deux vrais PC par le propriétaire | étapes livrées |

@@ -2374,3 +2374,195 @@ pas été vu ici ; l'e2e l'admet s'il est dit (autre poste, moins de mémoire).
 - Relecture (niveau 1) : « conforme avec réserves », aucun bloquant ; aucun fichier de `src/` ; PDF, PNG, SVG relus ; réduction par le
   mécanisme des schémas ; pire cas de 34 Mio : refus dit à l'impression au-delà de 20 Mio, fenêtre qui répond. e2e et mutations M1, M2
   rejoués par la vérification complète suivante de l'orchestrateur. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+## TB-7 (images PNG et JPEG bornées), avec TB-D19 et TB-D20, lancement (moment A, ORCH)
+
+- Relecture indépendante du moment A (niveau 1, Opus 5.5) : « à corriger » ; corrections reprises ci-dessous. *(Orchestrateur, moment A, D-274.)*
+- Relecture indépendante du moment A (niveau 3, Fable 5.2) : « à corriger » ; corrections reprises. *(Orchestrateur, moment A, D-274.)*
+
+> **Constat de départ (tête `0f935acbb`, branche `claude/orch-sauvegarde`, lecture seule)** [Constat vérifié] :
+> - TB-7 est **définie et décidée**. Réponse du propriétaire de D-263 : « Oui, PNG et JPEG bornés ». Texte de l'étape dans cette fiche,
+>   « TB-7 — images PNG et JPEG bornées » (l. 325-383) ; passages l. 457-463 ; demandes TB-D6 et TB-D7 (l. 532-535). Le registre
+>   (ligne TABLEAU-BLANC, l. 457 ; CH-141, l. 1461) la range au **niveau 3** et « au tour du contrat des documents ».
+> - TB-1 à TB-6 sont intégrées (`04ceee9e0`, `9c239043c`). Rien de TB-7 n'existe : `git log --all -S"whiteboard-image"` ne rend que
+>   le commit de la fiche ; aucune branche non intégrée `tableau-blanc-7` ni `whiteboard`.
+> - Aucune bibliothèque nouvelle : décodage par le moteur de la fenêtre (`createImageBitmap`, Chromium d'Electron, déjà livré),
+>   contrôle des octets par notre code.
+> - File du contrat des documents (D-274) : BAO-14 étape 4, TB-3, BAO-13 étape 2 sont intégrées ; le jeton CH-131 a été rendu
+>   (BAO-14 M5, CH-279, intégré dans `3c2e1e87b`). Aucune session en cours ne touche les fichiers ci-dessous (EQUIPE-DROITS 1b,
+>   relance 1 : fichiers disjoints, CH-277 et CH-283). *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 3 : Fable 5.2.** Raison : fichier image hostile (décodeur du poste exposé), métadonnées personnelles possibles (Exif, GPS,
+  auteur), changement de la politique de contenu de l'impression ; c'est le niveau écrit par la fiche (l. 78-80) et par le registre ; relectures des moments A et C au même niveau (Fable 5.2).
+  Branche `claude/tableau-blanc-7`, partie de `dfe237deb` ou plus récente (branche `claude/orch-sauvegarde`). **UC** : aucun UC ne décrit un tableau
+  blanc ; sert UC-27 (version rangée, relue, exportée) ; aucun UC clos. Passages : CH-141 (TB-7) et CH-287 (ci-dessous). **La session
+  tient le jeton du contrat des documents (CH-131) pendant la tranche** : le contenu admis par `documents.createDiagram` s'élargit (champ
+  `images`), sans aucune ligne de code de `src/core/contracts/api/documents.ts`. *(Orchestrateur, moment A, D-274.)*
+- **Au début** : `node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC` ; relever sur la tête chaque ligne
+  citée ci-dessous et écrire au journal celles qui ont bougé. Ordre : TB-7 ne touche pas `diagram-export.ts` : aucun ordre imposé avec CH-286. Lire la section « TB-7 » de la fiche en entier : elle vaut, sauf ce que
+  cette section change. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **Contrôle des octets, dans le noyau** (`src/core/diagrams/whiteboard-image.ts`, nouveau). Bornes de la fiche, inchangées :
+   PNG et JPEG seulement, jugés par les **octets**, jamais par l'extension ni par le type annoncé ; 1 Mio par image, 2 Mio pour toutes
+   les images d'un tableau blanc, 20 images, 4 096 points de côté, 16 millions de points par image et **32 millions de points pour toutes les images** d'un tableau blanc [décision de la coordination, réversible, signalée au propriétaire], somme lue dans les en-têtes avant l'analyse des éléments ; dimensions lues dans l'en-tête (`IHDR`,
+   `SOFn`) **avant** tout décodage. Deux contrôles :
+   - **à l'entrée** (octets collés ou déposés, avant décodage) : PNG bien formé, non animé (`acTL` refusé) ; JPEG `FF D8 FF`, suite
+     de segments bien formée jusqu'à `FF D9`, rien après ; trames `SOF0`, `SOF1`, `SOF2` admises, toute autre refusée ;
+   - **au rangement et à chaque lecture** (modèle venu d'un autre poste) : seulement ce que le ré-encodage produit. PNG : morceaux
+     `IHDR`, `PLTE`, `tRNS`, `IDAT`, `IEND`. JPEG : `SOF0` ou `SOF1`, un seul `APP0` (`JFIF` de 16 octets, vignette 0 × 0), une seule trame, dimensions d'au moins 1, aucun `APP1` à `APP15`, aucun `COM`. Si l'e2e
+     montre que Chromium écrit un autre morceau PNG, seuls `sRGB`, `gAMA`, `cHRM` ou `pHYs` peuvent s'ajouter (taille fixe, aucun
+     texte), chacun mesuré et écrit au journal ; tout autre : demande, essai rouge gardé. Après `SOS`, octets lus jusqu'au marqueur suivant (`FF00` et `RST0` à `RST7` admis), sans décodage. Segment JPEG inattendu au ré-encodage : demande, essai rouge gardé, rien n'est admis. *(Orchestrateur, moment A, D-274.)*
+2. **Lecture des morceaux PNG sans recopie (CH-12).** `checkPngBytes` (`png.ts` l. 40-71) parcourt les morceaux sans les rendre.
+   Passage : la signature (l. 42), la boucle (l. 43-65) et le contrôle de fin (l. 66) passent dans une aide exportée `readPngChunks(bytes)` (types des morceaux,
+   largeur, hauteur ; mêmes refus, mêmes phrases, même ordre), que `checkPngBytes` appelle après sa borne de taille (l. 41) ; ses
+   contrôles de dimensions (l. 67-69) restent. `whiteboard-image.ts` l'appelle **après** sa propre borne de 1 Mio. Aucune seconde
+   somme de contrôle. `sniffImage` et `imageDimensions` (`src/backend/modules/documents/view.ts` l. 30-71, zone SD, couche
+   `backend`) ne sont ni recopiés ni modifiés : voir question 3. *(Orchestrateur, moment A, D-274.)*
+3. **Modèle** (`whiteboard-model.ts`). Champ `images` facultatif : `{ id, mime: 'image/png' | 'image/jpeg', data, width, height, x, y,
+   w, h, label? }`. `data` : base64 canonique (longueur multiple de 4, bourrage en fin seulement, alphabet contrôlé par une classe
+   simple, sans groupe répété) ; octets revalidés par le contrôle « au rangement » ; `width` et `height` égaux à ceux de l'en-tête ; `mime` égal au type jugé par les octets ;
+   `id` par le motif commun et unique parmi éléments, tracés et images ; `x`, `y`, `w`, `h` par `coord` et `size` de `model-rules.ts` ;
+   `label` par `labelProblem`. Nombre d'images et taille totale contrôlés **avant** l'analyse des éléments (comme `countProblem`).
+   **Version** (question 1, au plus prudent) : un tableau blanc **avec au moins une image** s'écrit `schemaVersion: 3` ; sans image, il
+   reste en 2, octet pour octet (essais TB-3 inchangés). `checkWhiteboard` juge « plus récent » au-delà de 3 (l. 241). Un poste sans
+   TB-7 dit alors « écrit par une version plus récente » au lieu de « champ inconnu ». Tout reste dans `whiteboard-model.ts` ;
+   `model.ts` n'est pas touché. *(Orchestrateur, moment A, D-274.)*
+4. **Écrivain SVG et plan** (`whiteboard-svg.ts`, `whiteboard-outline.ts`). Les images sont dessinées **en premier** (sous les
+   tracés, les formes et les flèches). Une balise `<image>` par image : `x`, `y`, `width`, `height`, `preserveAspectRatio="none"` et
+   un seul attribut de lien, `href="data:image/png;base64,…"` ou `data:image/jpeg;base64,…`, base64 validé, écrit par le code. C'est
+   la **seule** exception à « aucun `href` » ; un tableau blanc sans image donne le même SVG qu'avant, octet pour octet. Le cadre
+   (`whiteboardBounds`, l. 139) compte les images. Plan : « Image : <description> » ou « Image sans description », après les
+   éléments, avant les flèches ; jamais les octets. *(Orchestrateur, moment A, D-274.)*
+5. **Impression** (`print-html.ts`, passage TB-D6, accordé). Ajout après l. 72 : `PRINT_CSP_IMAGES`, copie de `PRINT_CSP` où
+   seul `img-src 'none'` devient `img-src data:`. l. 125 : l'index du morceau de la politique est gardé. Après `checkDiagram`
+   (l. 175) : une ligne qui note si le modèle validé porte une image. Avant le pied (l. 184) : si oui, ce morceau est remplacé par la
+   politique à images. Un document sans image sort **octet pour octet** comme avant. `PRINT_CSP` ne change pas ; `script-src`,
+   `connect-src`, `font-src`, `default-src` restent à `'none'`. `src/main/print-host.ts` (l. 29, `img-src data:`) n'est pas touché. *(Orchestrateur, moment A, D-274.)*
+6. **Entrée à l'écran** (`whiteboard-image-input.ts`, nouveau). Collage ou dépôt d'**un seul** fichier : octets lus, contrôle
+   « à l'entrée », puis `createImageBitmap`, dessin sur un `canvas` aux dimensions de l'image décodée (orientation appliquée), bornes rejouées, image décodée libérée (`close()`), ré-encodage (PNG reste PNG ; JPEG reste
+   JPEG, qualité fixe écrite au journal), puis contrôle « au rangement » du résultat. Refusés, avec une phrase : adresse,
+   `text/uri-list`, HTML avec `<img src>`, plusieurs fichiers, fichier non image, image hors bornes, lecture seule. Les phrases commencent par « Collage refusé : » ou « Dépôt refusé : ». Décodage base64 par l'aide du noyau de `whiteboard-image.ts` ou par `bytesFromBase64` (`src/renderer/components/viewer/viewer-text.ts` l. 22), jamais une troisième. L'écran n'affiche une image qu'en `data:` construite par le code depuis
+   les octets validés ; `src/renderer/index.html` n'est pas touché. *(Orchestrateur, moment A, D-274.)*
+7. **Passage dans l'éditeur des schémas** (`DiagramEditor.tsx`). Le refus du collage et du dépôt (l. 328-349) se fait en capture,
+   **avant** l'éditeur du tableau blanc (l. 368-370). Une ligne en tête de `onPaste` et de `refuseDrop` : si l'écran est un tableau blanc et que le transfert porte un seul fichier (`isWhiteboardImageTransfer`, de `whiteboard-image-input.ts`), le refus n'a pas lieu ; `WhiteboardEditor` refuse alors lui-même en lecture seule (son `readOnly`, l. 132, seul juge), phrase « Collage refusé : » ou « Dépôt refusé : ». Au survol (`dragover`), le prédicat juge `items.length` et `types` (les fichiers ne sont pas lisibles). L'éditeur du tableau blanc juge les octets. Partout ailleurs (carte, procédure, lecture seule, HTML,
+   adresse), le refus et ses phrases (l. 36-38) restent. *(Orchestrateur, moment A, D-274.)*
+8. **Éditeur et canevas** (`WhiteboardEditor.tsx`, `whiteboard-ops.ts`, `whiteboard-flow.ts`, `whiteboard-canvas.tsx`). Image posée
+   au centre de la vue (collage) ou au point de dépôt, à sa taille, réduite pour tenir dans les bornes des tailles. Gestes :
+   choisir (souris et plan), décrire (F2), déplacer (Alt + flèches et souris), changer `w` et `h` dans le panneau, supprimer (Suppr),
+   annuler (Ctrl + Z). Aucune flèche vers une image. Annulation : les images non modifiées sont **partagées** entre états, jamais
+   copiées. `<img>` avec `alt` = description ou « Image sans description ». *(Orchestrateur, moment A, D-274.)*
+9. **TB-D19 et TB-D20** (choix de la coordination déjà pris : « déplacés à la prochaine occasion sur la zone SCHEMAS », journal du
+   2026-11-30 ; c'est cette occasion). TB-D19 : `COLOR_LABELS` (`DiagramEditor.tsx` l. 34) devient `DIAGRAM_COLOR_LABELS`, exporté
+   par `kinds.ts` (ajout après l. 17) ; `DiagramEditor` (l. 34, l. 532) et `WhiteboardEditor` l'importent ; la propriété
+   `colorLabels` est retirée (`WhiteboardEditor.tsx` l. 62, 105 ; `DiagramEditor.tsx` l. 372 ; essai
+   `tableau-blanc-5-editeur` l. 52 et 305). TB-D20 : `exportFileName` (`DiagramEditor.tsx` l. 657-660), seul utilisateur
+   `ExportActions.tsx`, y passe mot pour mot (avec l'import de `portableFileName`) ; l'import l. 14 de `ExportActions.tsx` disparaît.
+   Plus aucun import, même dynamique, de `ExportActions` vers `DiagramEditor`. Sans effet à l'écran. *(Orchestrateur, moment A, D-274.)*
+10. **Export anonymisé (TB-D7).** Les octets d'une image vivent dans le fichier `.posschema` de la version. L'export (`.json` ou
+    `.posexport`) ne donne des fichiers que l'inventaire (chemin, taille, empreinte : `src/backend/modules/backup/export.ts` l. 42).
+    Le texte rangé (`content_text`) ne porte que la description, couverte par le remplacement générique. Donc **aucun passage** sur
+    `anonymize.ts` (tenu par la session EQUIPE-DROITS en cours). Un essai le prouve (point « Essais »). Le guide dit qu'une image peut
+    montrer des noms et qu'elle voyage avec le document (sauvegarde complète, fichier de projet). *(Orchestrateur, moment A, D-274.)*
+11. **PNG exporté** [H de la fiche, à éprouver] : chaîne existante (`png-export.ts` l. 37-54), non modifiée. L'e2e prouve que l'image
+    paraît dans le PNG (pixels de la zone de l'image égaux à ceux de la source, à une tolérance écrite). Si elle n'y paraît pas : le PNG d'un tableau blanc qui porte une image est refusé avant tout dessin, dans `exportPng` (`ExportActions.tsx`, après l. 60), phrase « Export PNG refusé : ce tableau blanc porte des images. Exportez-le en SVG ou en PDF. Rien n'a été écrit. » ; essai `unit-web` ; refus d'écran seulement, dit au journal (le service ne juge que les dimensions). `png-export.ts` et `diagram-export.ts` ne sont pas touchés. *(Orchestrateur, moment A, D-274.)*
+12. **Guide** (`docs/guide/04-projets-vues.md`, « Le tableau blanc ») : l. 1485 remplacée par les bornes (types, tailles, nombre,
+    métadonnées retirées, aucune image distante) ; l. 1530-1531 : « Une image ou un fichier ne se colle pas dans un schéma » devient
+    « … dans une carte d'idées ni une procédure (le tableau blanc reçoit des images PNG et JPEG) ». Une ligne sur l'image qui peut
+    montrer des noms. Rien d'autre. *(Orchestrateur, moment A, D-274.)*
+13. **Journal § 8 de `docs/CONTRACTS.md`** : non touché (comme TB-D12) ; la ligne proposée est écrite au journal de la fiche ; commentaire de `documents.ts` l. 848 périmé : ligne proposée au journal, non modifiée. *(Orchestrateur, moment A, D-274.)*
+
+**Fichiers** (seuls modifiables) : nouveaux `src/core/diagrams/whiteboard-image.ts`, `src/renderer/features/diagrams/whiteboard-image-input.ts` ;
+`src/core/diagrams/whiteboard-model.ts`, `whiteboard-svg.ts`, `whiteboard-outline.ts` ; `src/renderer/features/diagrams/WhiteboardEditor.tsx`,
+`whiteboard-ops.ts`, `whiteboard.css` ; `src/renderer/components/diagram/whiteboard-flow.ts`, `whiteboard-canvas.tsx`, `whiteboard.css` ;
+`tests/unit/tableau-blanc-7-*.test.ts`, `tests/unit-web/tableau-blanc-7-*.test.ts`, `tests/integration/tableau-blanc-7-*.test.ts`,
+`tests/e2e/tableau-blanc-7-images.spec.ts`, `tests/fixtures/tableau-blanc/**` ; attentes changées des essais `tableau-blanc-*` (liste
+ci-dessous) ; cette fiche (journal). **Par passages** (CH-141 et CH-287) : `src/core/documents/print-html.ts` (l. 72, 125, 175-176,
+184) ; `src/core/diagrams/png.ts` (l. 40-71) ; `src/core/diagrams/index.ts` (une ligne après l. 12) ;
+`src/renderer/features/diagrams/DiagramEditor.tsx` (l. 15, 23, 34, 328-349, 368-372, 532, 657-660) ; `ExportActions.tsx` (l. 14 et l'aide
+déplacée) ; `kinds.ts` (ajout après l. 17) ; `docs/guide/04-projets-vues.md` (l. 1485, 1530-1531 et ajouts dans « Le tableau blanc »).
+Jamais : `.github/`, `src/core/contracts/api/documents.ts`, `model.ts`, `svg-writer.ts`, `anonymize.ts`, `view.ts`, `print-host.ts`, `diagram-export.ts`, `png-export.ts`,
+`src/renderer/index.html`, `package.json`, verrou, `scripts/**`, le registre, `docs/STATUS.md`, `docs/DECISIONS.md`, `docs/CONTRACTS.md`,
+`tests/unit/schemas-*` (doivent rester verts sans changement). *(Orchestrateur, moment A, D-274.)*
+
+**Attentes changées volontairement** (ancienne et nouvelle au journal) : `tableau-blanc-3-rangement` l. 106-108 ; `tableau-blanc-1-modele` l. 53, 232-241, 252 ; `tableau-blanc-3-format` l. 63, 130, 136-150 (« plus récent » rejoué avec 4 au lieu de 3). Au plus prudent : version 3 **sans** image refusée (« un tableau blanc sans image s'écrit en version 2 ») ; version 2 avec `images` refusée ; le noyau ne choisit jamais la version à la place de l'appelant ; `tests/unit/tableau-blanc-2-ecrivains.test.ts` l. 58-62
+(la garde reste entière pour un modèle **sans** image ; un essai à part pour la grammaire avec image) ;
+`tests/e2e/tableau-blanc-5-parcours.spec.ts` l. 135-158 (octets PNG tronqués : toujours refusés, phrase « Collage refusé : … » ;
+dépôt : phrase nouvelle) ; `tests/unit-web/tableau-blanc-5-editeur.test.ts` l. 52, 305 (TB-D19). Toute autre attente changée :
+demande. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** (contre la tête, sortie gardée) *(Orchestrateur, moment A, D-274.)*
+- `tests/unit/tableau-blanc-7-image-octets.test.ts` : la liste de la fiche (l. 368-372), plus : Marc colle un PNG renommé `.jpg` (jugé
+  PNG) ; Paul, un JPEG progressif (`SOF2`) : admis à l'entrée, refusé au rangement ; Claire, un JPEG `SOF3` : refusé ; Hugo, un PNG
+  avec `iTXt` : refusé au rangement ; Nadia, un en-tête 100 000 × 100 000 : refusé sans décodage (sonde : aucun appel au décodeur) ;
+  base64 de 8 Mio : refusé en temps linéaire (borne de taille avant la regex) ; Éva, un JPEG dont `APP0` porte une vignette : refusé au rangement ; segment JPEG inattendu : refusé, rien admis.
+- `tests/unit/tableau-blanc-7-modele.test.ts` : version 3 si au moins une image, 2 sinon (octets d'un tableau blanc sans image
+  identiques à ceux de la tête) ; `schemaVersion: 4` : « plus récent » ; 21e image, 2 Mio + 1 octet, `id` en double avec une note,
+  `width` différent de l'en-tête, `mime` différent du type jugé par les octets : refusés ; 3 images de 4 096 × 3 906 : refusé, sonde : aucun décodage ; `readPngChunks` rend les mêmes refus que l'ancien `checkPngBytes` sur les essais PNG de
+  SCHEMAS (différentiel).
+- `tests/unit/tableau-blanc-7-image-svg.test.ts` et `tests/unit/tableau-blanc-7-impression.test.ts` : ceux de la fiche (l. 373-376).
+- `tests/unit-web/tableau-blanc-7-entree.test.ts` : prédicat `isWhiteboardImageTransfer` (un fichier : oui ; deux fichiers, HTML,
+  adresse : non) ; carte d'idées et lecture seule : refus inchangé ; décodeur et `canvas` **injectés** (la suite n'a pas de
+  navigateur, TB-D13) : le résultat rangé est celui du ré-encodage, jamais les octets reçus.
+- `tests/unit-web/tableau-blanc-7-export-png.test.ts` : `exportPng` refuse le PNG d'un tableau blanc qui porte une image (phrase du point 11, rien écrit) ; sans image, comportement inchangé.
+- `tests/integration/tableau-blanc-7-rangement.test.ts` : version avec image rangée, relue sur un second poste, exportée en SVG et
+  PDF ; un lecteur seul appelle `documents.saveDiagramVersion` et `createDiagram` avec une image : refus du service, aucune écriture ; export anonymisé : la description « Capture de Bernard » est remplacée, et aucun morceau du base64 de l'image n'est dans
+  l'export (point 10).
+- `tests/e2e/tableau-blanc-7-images.spec.ts` (produit construit) : coller un PNG et un JPEG portant Exif (GPS, auteur), enregistrer,
+  rouvrir ; Exif absent du fichier rangé (octets relus) ; PDF réel relu par `pdfjs-dist` (opération de dessin d'image présente) ;
+  PNG exporté (point 11) ; une adresse et un HTML `<img src="http…">` collés : refusés ; aucune requête hors du poste ; aucune violation de politique ni erreur dans la console. Aucun délai fixe : attentes par `expect.poll` ou par l'état de l'écran. Tableau blanc aux bornes (20 images, 2 Mio) : lu, rangé, imprimé, annulé 50 fois ; temps et mémoire écrits au journal, sans seuil fixe dans l'essai. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** (une à la fois, fichier remis après chacune, `cmp` identique ; chacune tuée) *(Orchestrateur, moment A, D-274.)*
+- M1 : type jugé par le type annoncé au lieu des octets (essai « PNG renommé » rouge).
+- M2 : dimensions lues après le décodage (sonde « aucun appel au décodeur » rouge).
+- M3 : `APP1` admis au rangement (essai Exif, unité et e2e, rouge).
+- M4 : `PRINT_CSP_IMAGES` choisie pour tout document (empreinte « sans image » rouge).
+- M5 : octets reçus rangés sans ré-encodage (essai d'entrée rouge).
+- M6 : version 2 écrite pour un tableau blanc avec image (essai de version rouge).
+- M7 : `WhiteboardEditor` ne teste plus `readOnly` avant de poser une image (lecture seule : essai rouge).
+- M8 : `PRINT_CSP_IMAGES` élargie (`img-src *`), égalité exacte rouge.
+- M9 : borne du total des points retirée.
+- M10 : `mime` non comparé aux octets.
+- La sortie rouge de l'essai de version contre la tête vaut preuve du comportement d'un poste ancien. *(Orchestrateur, moment A, D-274.)*
+
+**Rejeu** (un seul vitest à la fois) *(Orchestrateur, moment A, D-274.)*
+- Unité, intégration, `unit-web` : `tableau-blanc-*`, `schemas-*`, `bao-16-graphique`, `bao-16-tableau-de-bord`, `b1-visionneuse-*`,
+  les essais de `print-html` (`grep -rl "print-html" tests`), la garde `schemas-t2-garde-paquets`, les essais qui lisent le guide
+  (`grep -rlE "docs/guide|'guide'" tests`).
+- `npm run typecheck` ; `npm run lint:boundaries` ; `npm run lint:overlaps` ; `npm run licenses`.
+- e2e : `node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/tableau-blanc-7-images.spec.ts
+  tests/e2e/tableau-blanc-5-parcours.spec.ts tests/e2e/tableau-blanc-6-exports.spec.ts tests/e2e/schemas-t2-carte-reliee.spec.ts
+  tests/e2e/schemas-t4-exports.spec.ts --trace off`, rejoué deux fois de suite. *(Orchestrateur, moment A, D-274.)*
+
+---
+
+### Passages à inscrire (inscrits au registre par la coordination)
+
+- **CH-141 (TB-7, déjà nommé, à confirmer tel que borné ici)** — titulaire TABLEAU-BLANC pendant la tranche, jeton CH-131 :
+  `src/core/documents/print-html.ts` : ajout de `PRINT_CSP_IMAGES` après l. 72 ; l. 125 (index du morceau de la politique) ; une ligne
+  après l. 175 ; le remplacement avant l. 184. `PRINT_CSP` inchangée. Contenu admis par `documents.createDiagram` élargi par
+  `whiteboardModelSchema` (aucune ligne de `documents.ts`), ligne au journal § 8 proposée dans la fiche.
+- **CH-287 (à numéroter) — TABLEAU-BLANC TB-7 : passages de la zone SCHEMAS hors fiche, et TB-D19, TB-D20** — titulaire
+  TABLEAU-BLANC pendant la tranche (SCHEMAS actif, sans session) :
+  - `src/core/diagrams/png.ts` l. 40-71 : signature (l. 42), boucle (l. 43-65) et contrôle de fin (l. 66) extraits en `readPngChunks` exportée ; comportement de
+    `checkPngBytes` identique (la fiche prévoyait « le mot `export` » ; l'aide n'existe pas séparément à la tête).
+  - `src/core/diagrams/index.ts` : une ligne `export * from './whiteboard-image';` après l. 12.
+  - `src/renderer/features/diagrams/DiagramEditor.tsx` : l. 23 (import), l. 34 (constante retirée), une ligne en tête de `onPaste`
+    (l. 329) et de `refuseDrop` (l. 342), l. 368-372 (commentaire, propriété `colorLabels` retirée), l. 532 (nom importé),
+    l. 657-660 (aide déplacée), l. 15 (import de `portableFileName` retiré s'il ne sert plus).
+  - `src/renderer/features/diagrams/ExportActions.tsx` : l. 14 retirée ; une condition après l. 60 (refus du PNG, point 11) ; `exportFileName` ajoutée mot pour mot, avec son import.
+  - `src/renderer/features/diagrams/kinds.ts` : `DIAGRAM_COLOR_LABELS` ajouté après l. 17.
+  - `docs/guide/04-projets-vues.md` : l. 1485 et l. 1530-1531 remplacées (fichier partagé : ligne existante modifiée).
+
+### Décisions de la coordination et du propriétaire (D-274)
+
+- Passages : **CH-141** (TB-7, confirmé tel que borné) et **CH-287** (zone SCHEMAS hors fiche, TB-D19, TB-D20).
+- Les réponses 27 et 28 du propriétaire (historique des liens personne-compte, liste des personnes en lecture) ne touchent pas TB-7.
+1. Version 3 seulement si le tableau blanc porte une image ; sans image, version 2 octet pour octet ; version 3 sans image refusée, version 2 avec `images` refusée.
+2. Au plus 32 millions de points pour toutes les images d'un tableau blanc (mémoire) : choix de la coordination, réversible, signalé au propriétaire.
+3. Si l'image n'apparaît pas dans le PNG exporté, le PNG d'un tableau blanc à image est refusé avec une phrase, dans `exportPng` ; `png-export.ts` et `diagram-export.ts` ne sont pas touchés.
+4. Niveau 3 : Fable 5.2 ; relectures des moments A et C au même niveau.
+5. Contrôle d'en-tête d'image dans le noyau accepté pour cette tranche ; demande à SD pour plus tard (`view.ts` réemploiera l'aide du noyau).
+6. TB-D7 close sans passage sur `anonymize.ts`, prouvée par l'essai d'intégration, limite dite au guide ; à confirmer par SAV au moment C.
+- Aucun ordre imposé avec CH-286.
+- Non tranché par D-274 (reste ouvert) : jeton CH-131, vérification par la coordination avant lancement.
