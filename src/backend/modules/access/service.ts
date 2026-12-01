@@ -237,11 +237,11 @@ const ENTITY_READS: Record<string, { method: string; on: 'target' | 'project' }>
 
 /** Refus neutre d'une lecture (fuite 4) : un seul texte, que la cible existe sans être lue ou qu'elle n'existe pas. */
 const neutralReadMessage = (rule: CapabilityRule, account: AccessAccount) =>
-  `Opération refusée : « ${rule.label} » (${rule.method}) — élément introuvable, ou que le compte « ${account.name} » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.`;
+  `Opération refusée : « ${rule.label} » — élément introuvable, ou que le compte « ${account.name} » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.`;
 
 /** Refus neutre d'un fichier source (relance 2, D7) : un seul texte, que l'élément du chemin existe sans être lu ou qu'il n'existe pas. */
-const neutralSourceMessage = (param: string, account: AccessAccount | null) =>
-  `Opération refusée : le fichier source (${param}) dépend d’un élément introuvable, ou que le compte${account ? ` « ${account.name} »` : ''} ne lit pas : aucune de ses lectures ne le couvre. Demandez la lecture à une personne qui gère les droits de l’espace.`;
+const neutralSourceMessage = (_param: string, account: AccessAccount | null) =>
+  `Opération refusée : le fichier source dépend d’un élément introuvable, ou que le compte${account ? ` « ${account.name} »` : ''} ne lit pas : aucune de ses lectures ne le couvre. Demandez la lecture à une personne qui gère les droits de l’espace.`;
 
 /** Règles dont la cible est un projet nommé par l'appel (fuite 2). */
 const PROJECT_TARGET_KINDS: ReadonlySet<TargetRule['kind']> = new Set(['project', 'optionalProject', 'newItem']);
@@ -1258,7 +1258,7 @@ export class AccessService {
           allowed: false,
           outcome: 'denied',
           reasons: [],
-          message: `Opération refusée : le fichier source (${param}) dépend d’un élément que le compte${account ? ` « ${account.name} »` : ''} ne peut pas lire (${where}) : aucune de ses lectures ne le couvre.`,
+          message: `Opération refusée : le fichier source dépend d’un élément que le compte${account ? ` « ${account.name} »` : ''} ne peut pas lire (${where}) : aucune de ses lectures ne le couvre.`,
         };
         refusedTarget = fileTarget;
         fileRefusal = true;
