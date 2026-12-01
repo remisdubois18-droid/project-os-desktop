@@ -557,6 +557,34 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
 5. **Fichiers** : `src/core/finance/earned-value.ts`, `src/backend/modules/finance/earned-value.ts`, `tests/unit/bao24-valeur-acquise.test.ts`,
    `tests/integration/bao24-valeur-acquise.test.ts`, la fiche. Le contrat `timesheets.ts` n'est pas modifié (lecture seule).
 
+## Étape 2a, relance 2 (réponse 19, moment A, ORCH)
+
+> **Décision du propriétaire (D-274, réponse 19, mot pour mot)** : à « La « Recette » de Paul est prévue 4 jours ; il y a passé exactement
+> 4 jours, elle n'est pas finie et personne n'a réestimé le reste. L'écran la compte faite à 100 %. Que faire ? » : « Jamais 100 % si pas
+> finie (Recommandé) » — « Tant qu'elle n'est pas marquée terminée, une tâche au reste calculé à 0 compte au plus 90 %. Elle n'atteint
+> 100 % qu'une fois terminée, ou si Paul réestime lui-même son reste. » *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 1 : Opus 5.5, effort moyen.** Raison : un plafond de calcul dans le noyau, aucun droit. Branche
+  `claude/bao-24-valeur-acquise-2a-r2`, partie de la tête de `claude/orch-sauvegarde` donnée au lancement. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. `progressOf` (`src/core/finance/earned-value.ts` l. 203-212) : pas terminée, `remainingSource === 'computed'`, `planned > 0` et
+   `spent >= planned` (reste calculé à 0) → `Math.min(planned ÷ spent, 0,9)`, la borne étant **une constante nommée et exportée** du noyau
+   (90 %, réponse 19). Tous les autres cas inchangés (terminée 100 % ; reste réestimé respecté, même à 0 ; `spent < planned` : ratio
+   d'aujourd'hui).
+2. Phrase de la règle (explication de la VA, en-tête du fichier) : « … si la tâche n'est pas terminée et que son reste est seulement
+   calculé, au plus prévu ÷ passé, et jamais plus de 90 % ». Guide 06 (sous-section « Valeur acquise ») : l'exemple 4 j sur 4 → 90 %,
+   5 j sur 4 → 80 %, réestimé à 0 → 100 %.
+3. Essais rouges d'abord : unité (4 sur 4 → 0,9 ; 4,2 sur 4 → 0,9 ; 5 sur 4 → 0,8 ; réestimé 0 → 1 ; terminée → 1 ; 3 sur 4 avec reste 1
+   → 0,75) ; intégration (« Recette » 4 j prévus, 4 j saisis, non terminée → VA 1 800 €) ; l'e2e `bao24-valeur-acquise.spec.ts` et sa copie
+   d'écran recalés (VA 1 800 € pour le cas 4 j sur 4). Mutations : borne retirée ; `>` au lieu de `>=` ; borne appliquée à une tâche
+   terminée ; borne appliquée à un reste réestimé.
+4. Rejouer `bao24-*` (unité, intégration, unit-web, e2e).
+
+**Fichiers** : `src/core/finance/earned-value.ts`, `tests/unit/bao24-valeur-acquise.test.ts`, `tests/integration/bao24-valeur-acquise.test.ts`,
+`tests/unit-web/bao24-valeur-acquise-ecran.test.ts` (attentes seulement), `tests/e2e/bao24-valeur-acquise.spec.ts`,
+`tests/fixtures/bao24/**`, guide 06 (sous-section « Valeur acquise »), cette fiche. *(Orchestrateur, moment A, D-274.)*
+
 ## Étape 2b, lancement (moment A, ORCH)
 
 - **Niveau 3, Fable 5.2**. Après l'intégration de 4c-2 **et** de 2a ; **jamais en même temps que 4c-3**. *(Orchestrateur, moment A, D-274.)*
@@ -703,13 +731,13 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
 
 > **D-264 (2026-11-20)** : Questions 4 et 5 répondues (D-264) ; question 6 répondue (D-265) — voir la section « Relance D-264 (moment A du 2026-11-20) ».
 
-1. **Comment mesurer l'avancement d'une tâche ?** Proposition appliquée en attendant : temps passé ÷ (temps passé + reste
+1. **[Close : D-274, réponse 20, 2026-11-30]** **Comment mesurer l'avancement d'une tâche ?** Proposition appliquée en attendant : temps passé ÷ (temps passé + reste
    à faire) quand le reste à faire est saisi (BAO-4) ; sinon 0 % ou 100 % selon que la tâche est terminée. Autres choix :
    50 % dès qu'elle est commencée, ou un pourcentage saisi à la main.
-2. **Les lignes budgétaires (achats) entrent-elles dans la valeur acquise ?** Proposition appliquée : oui, comme des coûts
+2. **[Close : D-274, réponse 21, 2026-11-30]** **Les lignes budgétaires (achats) entrent-elles dans la valeur acquise ?** Proposition appliquée : oui, comme des coûts
    directs (prévu à leur date, réalisé à leur date, acquis quand la ligne est terminée). Autre choix : seulement le travail
    des personnes.
-3. **Montrer une projection du coût final (budget ÷ CPI) ?** Proposition appliquée : oui, nommée « projection par la
+3. **[Close : D-274, réponse 22, 2026-11-30]** **Montrer une projection du coût final (budget ÷ CPI) ?** Proposition appliquée : oui, nommée « projection par la
    valeur acquise », avec sa formule, à côté de l'atterrissage de BAO-8 et sans le remplacer. Autre choix : ne pas la
    montrer, pour éviter deux montants de fin.
 4. **Tâche terminée avec un reste à faire encore saisi : 100 % ou le ratio ?** (précision de la question 1, relevée à l'étape 1)
@@ -719,7 +747,7 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
    appliquée : non, il sort de tous les chiffres (VP, VA, CR, budget) pour que CPI et SPI comparent les mêmes éléments ; son réalisé
    est rendu à part (« réalisé non compté : … »). Autre choix : compter tout le réalisé daté dans le CR, au risque d'un CPI faussé.
 
-6. **Tâche qui a consommé tout son prévu sans être terminée : 100 % ou pas ?** (relevée à l'étape 2a, 2026-11-30) Exemple : la tâche
+6. **[Close : D-274, réponse 18 et 19, 2026-11-30]** **Tâche qui a consommé tout son prévu sans être terminée : 100 % ou pas ?** (relevée à l'étape 2a, 2026-11-30) Exemple : la tâche
    « Recette » de Paul est prévue 4 jours. L'équipe y a déjà passé 5 jours, elle n'est pas terminée, et personne n'a réestimé le reste à
    faire. L'onglet « Temps » calcule alors un reste de 0 jour ; la valeur acquise lit ce reste et compte la tâche à 100 % (5 ÷ (5 + 0)),
    soit toute sa valeur (2 000 € sur 2 000 €), alors que Paul n'a pas fini. Appliqué en attendant : ce calcul (le reste à faire de l'onglet
