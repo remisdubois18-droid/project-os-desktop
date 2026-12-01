@@ -269,6 +269,9 @@ Rien de plus qu'aujourd'hui dans aucun cas ; la preuve est l'essai « jamais plu
 - **Supprimer un profil** : refusé tant qu'un compte l'a (règle existante de `access.deleteRole`). On retire d'abord, ou on
   remplace par un autre profil. Jamais de compte laissé sans le savoir.
 - **Profil illisible** (écrit par une version plus récente) : il n'accorde **rien**, pas même la Lecture (même règle que G0).
+  `profile` a trois états, jamais confondus (§ 5.1) : **absent** = rôle d'avant les profils, ses `permissions` comptent ;
+  **lisible** = profil, droits calculés ; **`null`** = profil enregistré mais illisible, rien n'est accordé et ses `permissions`
+  enregistrées sont ignorées. Dès que la colonne `profile` est remplie, `permissions` ne compte jamais.
 - **Profils d'exemple livrés** **[D]** (réponse 1 de D-276 : « Oui, quelques exemples » ; option décrite : « L'outil livre aussi
   « Contributeur » et « Contrôleur de budget », que vous pouvez changer ou supprimer. »). La recommandation de cette conception
   était « non » : elle n'a pas été retenue.
@@ -399,7 +402,7 @@ reste en Lecture.
 > sans `timesheets.set` (« Saisir ses propres temps passés », l. 516, une capacité à part). Toute case en Modification lui
 > donnerait ses propres heures (`GRID_OWN_TIME_WRITES`, `domains.ts` l. 128 ; § 2.3), qu'il n'a pas aujourd'hui : la case
 > redescend, sur chaque rubrique. La proposition est « Lecture », et la liste « à revoir » dit qu'il perd « Modifier un objet ».
-> À l'inverse, la copie intacte de « Contributeur » couvre ses heures (écritures du groupe `items`, `presets.ts` l. 47, dont
+> À l'inverse, la copie intacte de « Contributeur » couvre ses heures (écritures du groupe `items`, `presets.ts` l. 46, dont
 > `timesheets.set`) : ce test ne la fait pas redescendre.
 
 **La liste « à revoir »** (administrateur, écran « Membres et rôles ») : une ligne par attribution d'un rôle d'avant ; le compte,
@@ -511,22 +514,30 @@ Ce que S1 fait : déclarer les trois droits, les neuf rubriques, le réglage d'u
 profil ; `access.shareProject` accepte « donner un profil » ; `access.createRole` et `access.updateRole` acceptent un réglage.
 **Aucune méthode nouvelle, rien de branché** : tout répond `UNSUPPORTED` jusqu'à S3.
 
+Trois états de `AccessRole.profile` (relance 1, B3) : absent = rôle d'avant les profils ; `null` = profil **enregistré mais
+illisible**, qui n'accorde **rien** et dont les `permissions` enregistrées sont **ignorées** ; lisible = profil. Dès que la colonne
+`profile` est remplie, `permissions` ne compte jamais. À `access.updateRole` : `permissions` est refusé sur un rôle qui porte un
+profil ; `profile` est refusé sur un rôle d'avant (refus du service, à poser en S3 : le schéma ne connaît pas le rôle visé ;
+essai et mutation « lire les permissions enregistrées » au § 6).
+
 ### 5.1 `src/core/contracts/api/access.ts`
 
 ```diff
-@@ -99,6 +99,11 @@
+@@ -99,6 +99,13 @@
    permissions: AccessPermission[];
    /** Préréglage d'origine, s'il a été copié d'un préréglage (information seulement). */
    fromPreset: string | null;
 +  /**
 +   * Réglage d'un **profil** (S1, D-275) : présent, ce rôle est un profil et `permissions` est vide — les droits sont calculés
-+   * à chaque lecture de l'état à partir de ce réglage, jamais enregistrés. Absent ou `null` : rôle d'avant les profils.
++   * à chaque lecture de l'état à partir de ce réglage, jamais enregistrés. Absent : rôle d'avant les profils. `null` : profil
++   * **enregistré mais illisible** ; le rôle n'accorde **rien** et ses `permissions` enregistrées sont **ignorées**. Dès que la
++   * colonne `profile` est remplie, `permissions` ne compte jamais.
 +   */
 +  profile?: AccessProfile | null | undefined;
    createdAt: string;
    rev: number;
  }
-@@ -221,6 +226,103 @@
+@@ -221,6 +228,103 @@
     * propriétaire. Absent tant que la tranche G1b n'est pas livrée (aucun accès personnalisé ne peut alors exister).
     */
    gridShares?: ProjectGridShareEntry[] | undefined;
@@ -630,7 +641,7 @@ profil ; `access.shareProject` accepte « donner un profil » ; `access.createRo
  }
  
  /* ------------------------------------------------- Grille fine des droits d'un projet (G0 ; D-274 (1)) */
-@@ -622,21 +724,32 @@
+@@ -622,21 +726,35 @@
    }),
  
    'access.roles': noParams,
@@ -664,7 +675,10 @@ profil ; `access.shareProject` accepte « donner un profil » ; `access.createRo
 +      profile: accessProfileSchema.optional(),
 +    })
 +    .refine((p) => p.profile === undefined || (p.permissions === undefined && p.fromPreset === undefined && p.fromRole === undefined), 'Un profil se crée avec son réglage seul, sans permissions ni copie.'),
-+  /** `profile` (S1, D-275) : change le réglage d'un profil, pour tous les comptes qui l'ont ; jamais avec `permissions`. */
++  /**
++   * `profile` (S1, D-275) : change le réglage d'un profil, pour tous les comptes qui l'ont ; jamais avec `permissions`.
++   * `permissions` est refusé sur un rôle qui porte un profil ; `profile` est refusé sur un rôle d'avant.
++   */
 +  'access.updateRole': z
 +    .strictObject({
 +      id: idSchema,
@@ -678,7 +692,7 @@ profil ; `access.shareProject` accepte « donner un profil » ; `access.createRo
    /** Supprime un rôle qui n'est plus attribué (sinon CONFLICT : retirer d'abord les attributions). */
    'access.deleteRole': z.strictObject({ id: idSchema, rev: revSchema }),
  
-@@ -662,11 +775,20 @@
+@@ -662,11 +780,20 @@
     * Donne, change ou retire (`none`) l'accès d'un compte à un projet ; jamais le propriétaire. `read` : Lecture ; `write` :
     * Modification ; `custom` (G0, D-274 (1)) : accès personnalisé, avec sa grille (`grid`), qui remplace Lecture ou
     * Modification. `grid` est exigée avec `custom` et refusée avec tout autre niveau. Tant que la tranche G1b n'est pas
