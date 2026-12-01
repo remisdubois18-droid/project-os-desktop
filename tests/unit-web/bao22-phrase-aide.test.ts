@@ -70,7 +70,7 @@ describe('source unique de la phrase de l’aide', () => {
   });
 
   it('lecture des fichiers : la phrase n’est écrite entre guillemets de code que dans decision-matrix.ts', () => {
-    const root = path.join(process.cwd(), 'src');
+    const root = decodeURIComponent(new URL('../../src', import.meta.url).pathname);
     const quoted = new RegExp(`['"\`]${PHRASE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`]`);
     const holders = fs
       .readdirSync(root, { recursive: true })
