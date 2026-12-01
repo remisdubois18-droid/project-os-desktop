@@ -17,6 +17,8 @@
 import { join } from 'node:path';
 import { acceptedAlertsSuffix, withoutAcceptedAlertsSuffix } from '../../../core/meetings/similarity';
 import { API_MODULE_PARAMS } from '../../../core/contracts/api';
+import { parseStoredAccessGrid } from '../../../core/contracts/api/access';
+import type { PeopleState } from '../../../core/contracts/api/people';
 import type {
   AccessAccount,
   AccessAssignment,
@@ -109,7 +111,10 @@ import {
   scopeCovers,
   selectorCovers,
   ME,
-  isSharingRole,
+  isSystemRole,
+  CUSTOM_SHARING_ROLE_ID,
+  compileGridGrants,
+  gridOfAssignment,
   maskDependencyOverview,
   grantsFor,
   type GrantedPermission,
@@ -589,6 +594,8 @@ interface AssignmentRow {
   project_id: string;
   created_at: string;
   created_by: string;
+  /** Grille d'un accès personnalisé (migration `access.0005`), texte JSON ; `null` partout ailleurs. */
+  grid: string | null;
 }
 
 const toAccount = (r: AccountRow): AccessAccount => ({
@@ -617,6 +624,9 @@ const toAssignment = (r: AssignmentRow): AccessAssignment => ({
   scope: r.scope_kind === 'workspace' ? { kind: 'workspace' } : { kind: 'project', projectId: r.project_id },
   createdAt: r.created_at,
   createdBy: r.created_by,
+  // G1b-1 : la grille n'est rendue que sur le rôle « Partage : Personnalisé », de portée projet, et seulement si le contrat la
+  // comprend (`parseStoredAccessGrid`, seul analyseur) ; sinon `null` — aucun droit.
+  grid: r.role_id === CUSTOM_SHARING_ROLE_ID && r.scope_kind === 'project' ? parseStoredAccessGrid(r.grid) : null,
 });
 
 const same = (a: string, b: string) => a.localeCompare(b, 'fr', { sensitivity: 'base' }) === 0;
