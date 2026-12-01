@@ -2277,6 +2277,36 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
   Proposition : la même aide (`useReadsEachItem`) pour 1 ; une relecture de 2 à 4 par les titulaires ; une phrase du guide 07 à
   corriger par la coordination. *(EQUIPE-DROITS, étape 1b, relance 1.)*
 
+- **1b-S-D1 — trois essais d'un autre chantier déjà rouges sur la tête de départ, non modifiés** (annonce P-6) :
+  `tests/unit-web/ux-lecture-limitee.test.ts` (3 rouges sur 21 : « aperçu "partie" », « aperçu "non" », « projet lu, liste des
+  éléments abstenue »). Rejoué sur `6cfcf8dac`, avant tout changement de cette étape : mêmes 3 rouges. Cause lue [L] : l'essai donne
+  les états de `useQuery` de `ProjectPage` dans l'ordre des appels, et la relance 1 de 1b y a ajouté une lecture (`useReadsEachItem`).
+  Ancienne attente : cinq états puis l'aperçu ; nouvelle attente proposée : un état de plus pour l'aide commune, à sa place dans
+  l'ordre. À corriger par son titulaire ou par un passage. *(EQUIPE-DROITS, étape 1b-suite.)*
+- **1b-S-D2 — la phrase du tableau ne nomme pas les trois gestes de colonne** (point 7, décision (k)). La consigne garde la phrase
+  du tri (`BOARD_PARTIAL_READ`, `views/use-sort-state.ts`, hors de mes lignes) : elle nomme le tri, les boutons de colonne, la copie
+  du tableau et le modèle, pas « Copier la colonne », « Déplacer toutes les cartes », « Archiver toutes les cartes ». Wil voit donc
+  ces trois entrées absentes sans que la phrase les cite. Proposition : ajouter « la copie d'une colonne, le déplacement et
+  l'archivage de toutes ses cartes » à la phrase (un essai de la relance 1 vérifie des mots par `toContain` : il resterait vert).
+  *(EQUIPE-DROITS, étape 1b-suite.)*
+- **1b-S-D3 — compteurs d'un invité de réunion** (point 5, décision (j)). Le recompte emploie `readableItemsOf`, qui ne lit que les
+  permissions du compte : l'élément qu'un compte lit comme **invité** (permission dérivée) est dans sa liste d'éléments mais pas dans
+  ses nombres (essai : Gus, 1 élément listé, `counts` à zéro). Moins que sa liste, jamais plus : aucune fuite. Proposition, au plus
+  prudent : laisser ainsi ; sinon compter par `itemReader` (hors de mes lignes de `service.ts`). *(EQUIPE-DROITS, étape 1b-suite.)*
+- **1b-S-D4 — fichiers de la carte relevés au début (m6) et lignes de `KanbanView.tsx` (point 7), à inscrire à CH-293** :
+  `src/renderer/features/projects/ProjectsPage.tsx` (import ; lecture de l'aide après les lectures existantes ; trois lignes de la
+  carte) — titulaires lus au registre : T9-PROJETS-FAVORIS-COPIE, A5-CORBEILLE-SUITE, W4-6, W5-1, TL1 (motifs de fiches) ;
+  `src/renderer/features/projects/ProjectMarks.tsx` (import, propriété facultative `readsEachOf`, trois lignes de la carte) — aucun
+  titulaire trouvé par nom de fichier au registre (fichier né de T9) ; `views/KanbanView.tsx` : outre l. 89, une ligne après la
+  lecture de l'aide (`columnAll`), les trois lignes du menu de colonne et trois gardes de confirmation — COORD (`UC16.multi-vues`) et
+  motifs de D1A, TL3, T4, T5, T6, T7. `views/use-automations.ts` l. 20 : import de `COLUMN_BUTTON_PARTIAL` (demandé par le point 2,
+  ligne non citée au passage). Guide 13 : la rubrique passe de 6 à 8 lignes (l. 243-250) ; les lignes de CH-292 (l. 353-357)
+  glissent de deux, sans être touchées. *(EQUIPE-DROITS, étape 1b-suite.)*
+- **1b-S-D5 — la carte d'un projet ne dit pas son total** (constat, rien de changé). La carte montre « N en cours ou à faire ·
+  M terminés » : sur un tableau libre (cartes sans état), Wil et le propriétaire lisent tous deux « 0 en cours ou à faire ·
+  0 terminé » ; seule la mention « (éléments que vous lisez) » les distingue. Le nombre « en retard » de la carte est lu ailleurs
+  (rappels) et n'est pas touché ici. *(EQUIPE-DROITS, étape 1b-suite.)*
+
 ## Questions au propriétaire
 
 Aucune ouverte : questions 1 et 2 répondues le 2026-11-27 ; 3 et 5 retirées (choix prudents appliqués) ; 4 non posée (règle stricte
@@ -3202,3 +3232,85 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     `guide-*`, `cal-*`, `bao27-ecran`) : verts.
 
 - 2026-12-01 — **Étape 1b et sa relance 1, moment C et intégration** : relecture indépendante de la relance 1 (niveau 3, Fable 5.2) « conforme avec réserves », aucun bloquant ; B1, B2, B3 de la relecture de 1b fermés (sondes Eve, Pia, Wil, `baselines.*` rejouées ; mutations d1, d2, d5, e1, g1, h1, h2, w1, f1 tuées). Intégrées dans `integ-d274c` (fusion de `1c0d3a4c8`, sans conflit). À l'intégration : 1b-R1-D1 et 1b-R1-D4 appliquées par la coordination (`bao24-contrat` l. 16 : aperçu avec `items.get` ; `bao-16-tableau-de-bord` l. 194 : `access.myPermissions` dans les lectures ; `bao22-pareto-ecran` l. 151 : `items.get` accordé ; 3 fichiers, 57 essais verts) ; guide 13, phrase de (g) : « un nom ou un montant » (m3). Demandes gardées pour une suite courte « 1b-suite » (inscrite aux étapes suivantes) : 1b-R1-D2 (fichier propre de l'aide « lit chaque élément »), 1b-R1-D3 (bouton de colonne grisé), 1b-R1-D5 (« N éléments » de la vue liste, total du résumé d'un projet), m1 (une source de lien non lue : même réponse « introuvable »). Limites écrites : m2 (envoi à un assistant refusé si une ligne d'élément est illisible, côté prudent), m5 (tri et boutons de colonne encore permis par l'API à un lecteur partiel : aucune donnée n'en sort), m6 (pas de mention sur le tableau de bord d'une copie à l'écran). Vérification complète à venir (g83). *(Orchestrateur, intégration, D-274.)*
+
+- 2026-12-01 — **Étape 1b-suite, exécution** (branche `claude/equipe-droits-1b-suite`, partie de `6cfcf8dac` ; passage CH-293 ; UC-08,
+  UC-16, UC-21, UC-36). Décisions de la coordination appliquées, **à signaler au propriétaire** : (i) poser un lien exige de lire la
+  source ; (j) les compteurs d'un projet lu en partie ne comptent que les éléments lus ; (k) gestes de colonne réservés à qui lit
+  chaque élément ; (m6) mention sur la carte du projet. Aucune règle de droits ajoutée hors de ces décisions. Légende : [V] vérifié
+  par une commande exécutée, [L] lu dans le code. *(EQUIPE-DROITS, étape 1b-suite.)*
+  - **Début** : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` : « aucun chevauchement trouvé » [V].
+    Numéros de ligne de la consigne relevés sur `6cfcf8dac` : tous exacts [V], sauf deux précisions : `CardAutomations.tsx` est dans
+    `features/projects/` (pas dans `views/`) ; la phrase du guide 07 l. 10 porte « ou son projet » **deux fois** (les deux corrigées).
+  - **Attentes relevées avant d'écrire** [V, `grep`] : « L’élément source doit appartenir » : un seul essai, `tests/integration/
+    links.test.ts` l. 59 (poste seul, source lue : inchangée, vert) ; `counts` sur un rendu de `projects.list` : 59 fichiers d'essai
+    citent les deux mots, rejoués (voir « Rejeu ») ; « éléments » de la vue Liste : aucun essai n'attendait le texte du nombre ; listes d'appels
+    exactes d'un écran qui rend `ListView` ou `AutomationsDialog` : aucune touchée. `tests/integration/acces-resume-projet-partiel.test.ts`
+    : aucune attente à changer (vert, non modifié).
+  - **Lecteurs de `counts` d'un résumé de `projects.list`** [L, `grep`] : `ProjectsPage.tsx` (cartes) et `ProjectMarks.tsx` (favoris,
+    récents) — leur sortie change pour un lecteur partiel, c'est voulu (j), et la carte le dit (m6). Les autres appelants de
+    `projects.list` de l'interface (rappels, « Mon travail », réunions, feuilles de temps, imports, connecteurs, extensions, membres,
+    corbeille, journal, partage, navigation) ne lisent que l'identifiant, le nom, le statut ou la marque de copie : sortie inchangée.
+    Côté serveur, aucun module n'appelle la méthode `projects.list` : le portefeuille, les ressources et l'export de sauvegarde lisent
+    le noyau (`session.projects.list()`), sans passer par le filtre — inchangés. Aucun appel imbriqué dont la sortie change : rien à
+    essayer de plus.
+  - **Point 1 (1b-R1-D2)** — `src/renderer/features/projects/reads-each-item.ts` (nouveau) : `readsEachItem`, `useReadsEachItem`,
+    `readItemCountLabel` déplacés tels quels (la phrase « rangée ici faute… » retirée) ; neuf imports changés ; aucune réexportation.
+    Essai `tests/integration/equipe-droits-1b-suite-aide.test.ts` (5, lecture des sources). **Rouge d'abord** : 4 rouges. **Vert** :
+    5 sur 5 ; `equipe-droits-1b-r1-ecrans` (intégration et écran) verts, chemins seuls changés. Mutation (a1) réexportation par
+    `use-sort-state.ts` : 1 rouge, retirée. Le commentaire de `analyses/data.ts` reste vrai : non touché.
+  - **Point 2 (1b-R1-D3)** — `blockedOf(spec, rights, writable, partial = false)` : même condition et même phrase que l'aperçu ;
+    `AutomationsUi.partial` ; `AutomationsDialog.tsx` l. 131 le passe. Essai `tests/unit-web/equipe-droits-1b-suite-ecrans.test.ts`
+    (6 pour ce point, dont le rendu de la vraie fenêtre). **Rouge d'abord** : 2 rouges. **Vert** : 6 sur 6. Mutations : (b1) ligne
+    retirée, 2 rouges ; (b2) grisé sans `partial`, 3 rouges ; (b3) `ui.partial` non passé, 1 rouge ; retirées. « Aucun appel
+    `automation.beginRun` » : le bouton est désactivé (rendu et e2e) ; l'appui lui-même reste refusé par la garde de la relance 1.
+  - **Point 3 (1b-R1-D5 (1))** — `views/ListView.tsx` : `useReadsEachItem(ctx.project)` ; le nombre est celui de la copie, sinon rien
+    tant que l'aide n'est pas lue, puis `readItemCountLabel` (repère `list-item-count` ajouté). Essai `tests/unit-web/
+    equipe-droits-1b-suite-liste.test.ts` (5, rendu de la vraie vue, aide et lectures données). **Rouge d'abord** : 5 rouges.
+    **Vert** : 5 sur 5. Mutations : (l1) sans l'aide, 3 rouges ; (l2) `null` tenu pour « oui », 1 rouge ; retirées.
+  - **Point 4, décision (i)** — `core/links.ts`, `create` : après la lecture de la source et **avant** celle de la cible, la garde de
+    (d) appliquée à la source (`opts.targetRead`, `attachmentCheckedHere`, `decidedForCaller`, `designatedObject`), refus
+    `notFound('Élément', fromId)`. Essai `tests/integration/equipe-droits-1b-suite-liens.test.ts` (9). **Rouge d'abord** : 5 rouges
+    (source de « Secret » : `VALIDATION` « doit appartenir au projet du lien » ; action de Bruno : lien posé ; source non lue et cible
+    inconnue : identifiant de la cible ; rejeu au point : appliqué ; appel imbriqué : lien posé). **Vert** : 9 sur 9 ; `links.test.ts`
+    et `equipe-droits-1b-r1-liens` verts. Mutations : (s1) contrôle retiré, 5 rouges ; (s2) réponse `VALIDATION`, 5 rouges, et
+    `FORBIDDEN`, 5 rouges ; (s3) contrôle après la lecture de la cible, 1 rouge ; (s4) contrôle sans `opts.targetRead`, 1 rouge ;
+    retirées.
+    - **Écart dit** : l'essai « Ida accepte une proposition dont elle ne lit pas l'élément créé » ne peut pas exister — l'acceptation
+      exige déjà de lire l'élément tel qu'il sera écrit (refus `FORBIDDEN`, témoin dans l'essai) ; de même, inscrire un point à
+      l'ordre du jour exige de lire la réunion (témoin Zoé). Aujourd'hui, aucun appel interne ne pose donc un lien dont le compte ne
+      lit pas la source [V]. (s4) est tuée autrement : pendant un appel d'Eve, le noyau pose lui-même le lien **sans l'option**
+      (appel interne monté dans l'essai) — posé, comme avant. Les deux chemins réels (acceptation par Ida, ordre du jour par Ada)
+      restent essayés : liens posés, inchangés.
+    - « Appel par une extension » : aucun module (extension, assistant) n'appelle `links.create` aujourd'hui [L] ; l'essai passe par
+      l'appel imbriqué d'un contexte de module (`ctx.app.call`), qui est leur seul chemin : refusé de même.
+  - **Point 5, décision (j)** — `access/service.ts` : aide privée unique `readCounts` (tirée de la boucle de `partialSummary`, qui
+    l'emploie) ; cas `projects.list` : pour un projet lu par « Lire un projet » (supprimé compris), si le compte ne lit pas tout
+    sans condition (`readsEveryItem`), `counts` recompté sur `readableItemsOf`, le reste inchangé ; notice « Listes filtrées » :
+    « lisibles : nombres des seuls éléments lus ». Essai `tests/integration/equipe-droits-1b-suite-resume.test.ts` (8). **Rouge
+    d'abord** : 6 rouges (Pia recevait les nombres des 10). **Vert** : 8 sur 8. Mutations : (c1) recompte retiré, 6 rouges ; (c2)
+    sans le raccourci, 1 rouge (compteur des lectures) ; (c3) projet sans élément lu retiré, 3 rouges ; (c4) fiche réduite, 2 rouges ;
+    retirées. **Charge** [V] : 20 projets de 500 éléments, lecteur « @moi » : `projects.list` en 70 ms (borne : 1 s) ; lecteur sans
+    condition : 0 décision par élément, 0 lecture d'éléments.
+    - Copie partielle : cas non touché (`copies`, branche distincte du filtre) ; prouvé par le rejeu de `copies-*` et `partage-*`,
+      sans essai nouveau. Invité : écart dit en 1b-S-D3 (compté en moins, jamais en plus).
+  - **Point 6** — guide 13, rubrique « Limites » : « Poser un lien » (source et cible) et « Lecture partielle d'un projet » (vue
+    Liste, boutons grisés, gestes de colonne, liste des projets et sa carte) ; guide 07 l. 10 : « ou son projet » retiré (deux fois),
+    « lire seulement son projet ne suffit plus » ajouté.
+  - **Point 7, décision (k)** — `wholeColumnGestures` (`reads-each-item.ts`) ; `views/KanbanView.tsx` : le menu de colonne et les
+    trois confirmations passent par elle. Essai (5, même fichier d'écran). **Rouge d'abord** : 5 rouges. **Vert** : 5 sur 5.
+    Mutations : (k1) un geste laissé ouvert, dans l'aide (3 rouges) et dans l'écran (1 rouge) ; (k2) refusé aussi à Léa, 1 rouge ;
+    retirées. Phrase : celle du tri, inchangée (demande 1b-S-D2).
+  - **(m6)** — `CARD_PARTIAL_READ` (`reads-each-item.ts`) ; `ProjectsPage.tsx` lit l'aide pour chaque projet montré, après les
+    lectures existantes, sans trace ; `ProjectMarks.tsx` : propriété facultative `readsEachOf`. Carte : « … (éléments que vous
+    lisez) » ; aucun nombre avant la réponse de l'aide ; copie inchangée. Essai (5, même fichier d'écran). **Rouge d'abord** :
+    3 rouges. **Vert** : 5 sur 5. Mutation (k3) mention retirée, dans les blocs (1 rouge) et dans la page (1 rouge) ; retirée.
+    Coût dit : une lecture de l'aperçu des droits par projet montré (hors équipe : une lecture de l'état de l'espace par projet).
+  - **E2E** — `tests/e2e/equipe-droits-1b-suite-lecteur-partiel.spec.ts` (1 parcours : propriétaire inchangé, puis Wil : vue Liste,
+    menu de colonne, bouton grisé avec sa phrase, carte du projet). Écrit après le code (écart dit) ; **vert** sur le produit
+    construit ; rejoué **rouge** sous cinq mutations, une à la fois, application reconstruite : (l1), (b1), (k1), (k3), (c1) ;
+    retirées, application reconstruite.
+  - **Rejeu** : REJEU_EN_COURS (toute la suite vitest, puis les e2e de la consigne) — résultats portés ici au commit suivant.
+  - **Limites** : (1) gestes de colonne, tri et boutons : gardes d'écran seulement, l'API les permet encore (m5) ; (2)
+    `PARTIAL_READ_DASHBOARD_NOTE` reste dans `core/finance/earned-value.ts` (m4, BAO-24) ; (3) la carte ne dit pas son total, et son
+    nombre « en retard » est lu ailleurs (1b-S-D5) ; (4) invité : compteurs en moins (1b-S-D3) ; (5) la phrase du tableau ne nomme
+    pas les trois gestes (1b-S-D2) ; (6) Windows non essayé ; (7) rien n'est « intégré » sans le moment C.
