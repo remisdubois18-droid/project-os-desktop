@@ -179,27 +179,16 @@ export class ReportService {
   }
 
   /**
-   * Le compte de l'appel lit-il chaque élément du projet (supprimés compris si `withDeleted`) ? Décisions à blanc d'`items.get`,
-   * sans trace : tout le projet sans condition (raccourci, aucune ligne relue), sinon élément par élément avec ses valeurs (une
-   * règle de portée porte sur le titre, l'état ou les valeurs) — la décision d'un appel direct d'`items.get`, comme les aides
-   * `reads.ts` des autres modules. Ligne illisible ou décision qui échoue : non (côté prudent). Mode individuel : oui.
+   * Le compte de l'appel lit-il chaque élément du projet (supprimés compris si `withDeleted`) ? Une décision à blanc d'`items.get`,
+   * sans trace : la réponse de l'aide unique du contrôle d'accès (`everyItem` ; EQUIPE-DROITS étape 2, annonce P-6, passage CH-294) —
+   * tout le projet sans condition, sinon élément par élément avec ses valeurs, comme un appel direct d'`items.get`. Ligne illisible
+   * ou décision qui échoue : non (côté prudent). Mode individuel : oui.
    */
   private readsEachItem(projectId: string, withDeleted: boolean): boolean {
     try {
       const actor = this.s.actor;
       const operation = { kind: REPORT_DECISION, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
-      const ask = (target: { projectId: string; typeKey?: string; objectId?: string; subject?: { title: string; state: string | null; fields: Item['fields'] } }) =>
-        this.s.checkServiceWrite({ operation, action: 'update', method: 'items.get', target }).allowed;
-      if (ask({ projectId })) return true;
-      const rows = this.s.db.all<{ id: string; type_key: string; title: string; state: string | null; fields: string | null }>(
-        `SELECT id, type_key, title, state, fields FROM items WHERE project_id = ?${withDeleted ? '' : ' AND deleted_at IS NULL'}`,
-        projectId,
-      );
-      return rows.every((r) => {
-        const fields: unknown = r.fields === null ? {} : JSON.parse(r.fields);
-        if (fields === null || typeof fields !== 'object' || Array.isArray(fields)) return false;
-        return ask({ projectId, typeKey: r.type_key, objectId: r.id, subject: { title: r.title, state: r.state, fields: fields as Item['fields'] } });
-      });
+      return this.s.checkServiceWrite({ operation, action: 'update', method: 'items.get', target: { projectId, everyItem: withDeleted ? 'withDeleted' : 'live' } }).allowed;
     } catch {
       return false;
     }
