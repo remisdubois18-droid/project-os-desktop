@@ -3857,3 +3857,104 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     matrice sont gardés, pas alignés ; (4) `partialRead` révèle la présence d'un élément non lu ; (5) contrôle automatique des
     chevauchements non abouti (2-D5) ; (6) trois essais hors de mes lignes rouges sur la branche par l'effet des points 5 et 6 (2-D1, 2-D8), deux autres déjà rouges avant (2-D9) ; (7) le journal des contrats
     (`docs/CONTRACTS.md` § 8) n'est pas écrit : lignes proposées en 2-D6 ; (8) non vérifié sous Windows ; (9) la mention d'écran du lecteur partiel n'a pas d'e2e.
+
+## Étape S0, relance 1 (relecture du moment C, moment A, ORCH)
+
+- Relecture indépendante de cette consigne (moment A, niveau 3, Fable 5.2) : « prête avec corrections », aucun bloquant de fond ;
+  onze corrections reprises ci-dessous (exemple de B2 rectifié, phrases à cheval sur deux lignes, points d'insertion de B4 et B5,
+  restes de m6, m1, m8 et m10 précisés, trois oublis du point 1). *(Orchestrateur, moment A, D-276.)*
+
+- Relecture indépendante du moment C de S0 (niveau 3, Fable 5.2, tête `9808cb90e`) : « **à corriger** », corrections de texte
+  seulement, le modèle est fidèle à D-275. Cinq bloquants (B1 poste ancien, B2 proposition calculée, B3 `null` à deux sens, B4 règle
+  automatique qui archive, B5 profils que le propriétaire d'un projet peut donner) et dix mineurs, repris ci-dessous mot pour mot.
+  Rapport : `momentC-s0.md` (coordination). *(Orchestrateur, moment A, D-276.)*
+- **Réponses du propriétaire (D-276, 2026-12-01)** aux trois questions du § 7.1 : (1) « Oui, quelques exemples » ; (2) « Il perd la
+  suppression (Recommandé) » ; (3) « Suppression (Recommandé) ». Lecture de la coordination (réversible, signalée) : les profils
+  d'exemple sont des profils ordinaires, ni système ni verrouillés, créés à l'installation et à la conversion d'un espace existant,
+  changés ou supprimés par l'administrateur comme les autres, jamais recréés seuls une fois supprimés ; « Contributeur » =
+  Modification sur Tâches et Risques ; « Contrôleur de budget » = Modification sur Budget ; aucun n'a la Suppression. *(Orchestrateur, moment A, D-276.)*
+
+- **⚠️ Niveau 3 : Fable 5.2, effort moyen.** Raison : modèle des droits et conversion des comptes d'aujourd'hui. Branche
+  `claude/equipe-droits-s0` (la même), partie de sa tête `9808cb90e` ; fusionner d'abord `claude/orch-sauvegarde` (tête du lancement) et
+  le dire au journal. **UC** : UC-36, UC-08 (conception seule). Passage CH-295 (inchangé). **Documents seulement** : aucun fichier
+  de `src/`, `tests/` ni `.github/`. *(Orchestrateur, moment A, D-276.)*
+
+**Attendu**, un commit par groupe, dans cet ordre (les phrases citées sont exactes aux retours à la ligne près : B1 l. 266-267,
+B2 l. 349-350, B4 l. 140-141, m2 l. 214-215, m4 l. 299-300) *(Orchestrateur, moment A, D-276.)*
+1. **Réponses D-276** : § 0 et § 7.1 (questions marquées répondues, réponse mot pour mot, D-276) ; § 3 et § 2.2 appliqués tels
+   quels (réponse 2 : « Modification » d'aujourd'hui converti sans Suppression ; réponse 3 : archiver = Suppression) ; profils
+   d'exemple au § 2.4 (contenu ci-dessus, création, suppression, jamais recréés), à la tranche qui les crée (§ 6, S3 : migration ;
+   un essai : supprimé, il ne revient pas après redémarrage ni après réception d'un autre poste) et au § 0 (exemple de Marc et Paul
+   gardé) ; § 7.2 cas 6 : dire qu'il est plus étroit que la lecture de D-275. Au § 2.4, marquer le contenu des deux exemples
+   « lecture de la coordination, réversible » (D-276). Dire ce qui se passe si un rôle nommé « Contributeur » existe déjà (copie du
+   préréglage de `presets.ts` ; les noms de rôle ne sont pas uniques, `migrations.ts` l. 17) : il n'est ni changé ni remplacé.
+   Dire le cas d'un poste mis à jour après la suppression d'un exemple ailleurs (sa migration ne doit pas le faire revenir). Plus
+   aucune mention en attente : § 6 (préalables de S1 et S2 « question 3 »), § 2.2 et l. 169 (« selon la question 3 »), § 9 (« les
+   trois questions… attendent le propriétaire ») ; contrôle : `grep -n "question [123]"`.
+2. **B1** (§ 2.5) — Remplacer « **Poste plus ancien** (version sans les profils) : il lit un rôle aux permissions vides, donc il
+   n'accorde rien ; il n'écrit rien à la place du compte. » Par : « **Poste plus ancien** : il ne lit pas un rôle vide, il **refuse
+   au rejeu** les appels qui portent `profile` ou `level: 'profile'` (schéma strict, `dispatcher.ts` l. 287) ; l'opération est
+   notée « ratée » et n'est **jamais rejouée**, même après mise à jour (`sync/service.ts` l. 1385-1387 et 3120-3147). Conséquences : le profil et son
+   attribution manquent sur ce poste (il refuse : sûr) ; mais si le profil **remplaçait** une Modification, le poste garde
+   l'ancienne Modification, plus large, tant qu'il n'est pas réaligné. Préalable de S3 : après mise à jour, le poste se réaligne
+   sur le point (ou refuse de synchroniser tant qu'il est plus ancien que le point) ; essai : poste ancien, puis mis à jour, mêmes
+   droits que le point. » Et m6 : remplacer « la règle de fusion des rôles existante s'applique **[H]** » par « il n'y a pas de
+   fusion : l'appel est rejoué entier, le second est refusé sur `rev` **[V]** » ; retirer la parenthèse « (à confirmer par SD : … ) » qui suit et « la fusion d'un
+   rôle changé sur deux postes » de la liste « À relire par SD » (l. 274).
+3. **B2** (§ 3) — Remplacer « pour chaque rubrique, le droit le plus haut (Suppression, sinon Modification, sinon Lecture) dont
+   **toutes** les capacités sont couvertes par le rôle d'origine sur la même portée. » Par : « le profil le plus haut, rubrique par
+   rubrique, tel que **tout ce que le profil donne une fois calculé** (Lecture entière, cases, ses propres heures, liste des noms,
+   gestes ouverts par « toutes les rubriques ») est couvert par le rôle d'origine sur la même portée ; sinon la case redescend.
+   « Lit tout le projet » veut dire : couvre toutes les lectures de la Lecture (même test que `roleCoversManagerRead`,
+   `sharing.ts`), pas seulement `items.list` et `items.get`. » Avec l'exemple : un rôle libre qui lit tout le projet et n'a que des capacités isolées (par exemple
+   `items.update`, sans `timesheets.set`) ; toute case en Modification lui donnerait ses heures, donc la case redescend. Vérifier
+   l'exemple dans `presets.ts` et `catalog.ts` avant de l'écrire.
+4. **B3** (§ 5.1) — Remplacer « Absent ou `null` : rôle d'avant les profils. » Par : « Absent : rôle d'avant les profils. `null` :
+   profil **enregistré mais illisible** ; le rôle n'accorde **rien** et ses `permissions` enregistrées sont **ignorées**. Dès que la
+   colonne `profile` est remplie, `permissions` ne compte jamais. » Et à `access.updateRole` : « `permissions` est refusé sur un
+   rôle qui porte un profil ; `profile` est refusé sur un rôle d'avant. »
+5. **B4** (§ 2.1, règle 3) — À la phrase « exécuter une règle automatique : méthodes à cible « projet » de la place
+   `elements:edit`) : Modification sur **toutes** les rubriques d'éléments », ajouter à la fin de la règle 3, après « (D-267). » : « ; une règle, un bouton ou une répétition
+   dont une action **archive** demande, pour la créer, la changer et l'exécuter, le même droit que `board.archiveCards`
+   (Suppression sur toutes les rubriques d'éléments, réponse 3 de D-276) ; essai et mutation en S2. »
+6. **B5** (§ 5.1) — Après la ligne `profileShares?: ProjectProfileShareEntry[] | undefined;` (l. 480), ajouter, avec son
+   commentaire, le champ « `profiles?: { profileId: string; profileName:
+   string; profile: AccessProfile }[] | undefined` : profils que ce compte peut donner sur ce projet (les trois de base et les
+   exemples compris), servis par `access.projectShares` ». Et m7 : dire que « Suppression » se donne par `level: 'profile'` avec
+   le rôle système et figure dans `profileShares` ; que `write` veut dire « Modification sans Suppression » (réponse 2).
+7. **Mineurs** m1 à m5 et m8 à m10, mot pour mot :
+   - m1 § 2.3 (l. 213, « L'aperçu… », liste des quatre `providers.*`), § 3 (l. 334) et § 7.2 cas 1 : ajouter `assistantFill.preview`,
+     `assistantFill.marks`, `assistantSettings.dataClasses` (`catalog.ts` l. 726-734) : sept lectures perdues, pas quatre.
+   - m2 § 2.3 : « exactement ce que lisent aujourd'hui l'Observateur et le N+1 » → « l'Observateur » (le N+1 n'a pas les quatre
+     lectures des fournisseurs, `sharing.ts` l. 117).
+   - m3 § 6, S3, préalables : « S2 ; relecture SD » → « S2 ; relecture SD (B1 et le point ouvert du réalignement) » (les réponses
+     de D-276 sont acquises ; après la coupe de m9, ce préalable va sur S3a et S3b) ; retirer « les rôles système » du temps 1 de S6 (déjà convertis en S3).
+   - m4 § 2.6 (ii) : après « la règle provisoire est celle de G1a : Modification sur toutes les rubriques d'éléments », ajouter
+     « et Suppression sur toutes pour `links.delete` ».
+   - m5 § 2.6 (v) : ajouter « les règles « toutes les rubriques » se jugent sur ce maximum, toutes attributions confondues ».
+   - m8 § 2.2 : placer `methods.archiveDraft`, `boardmodel.archive`, `portfolio.archiveCriterion`,
+     `documents.discardTemplateDraft`, `people.remove` (hors projet) : Suppression sur toutes les rubriques sur tout l'espace, ou l'administrateur (réponse 3 :
+     archiver = Suppression) ; choix de la coordination, ajouté aux cas du § 7.2 avec ce que chacun retire aux comptes
+     d'aujourd'hui (`boardmodel.archive` est aujourd'hui ouvert à tout compte, `catalog.ts` l. 1137).
+   - m9 § 6 : couper S3 en **S3a** (migration, calcul, service) et **S3b** (`reach.ts`, `sync-server/authority.ts`, deux postes) ;
+     passages à nommer dans la colonne « Préalables » : synchronisation (SD), liens (GANTT-LIENS), temps (BAO-4).
+   - m10 § 7.2, et demande S0-D4 reprise dans le journal de cette relance (ne pas réécrire l'entrée passée, l. 2177) : les cas qui retirent quelque chose aux comptes d'aujourd'hui sont **1, 2, 3, 4, 10, 12, 15, 16, 17**
+     (3, 4, 10 : perdus par Paul avec la réponse 2 ; 15 et 17 : un rôle d'avant non revu perd tout en S7) ; une phrase simple
+     chacun, à lire par le propriétaire.
+8. **Point ouvert** au § 7.3 : réalignement d'un poste à jour sur un point plus ancien (colonnes absentes du point perdues,
+   `sync/realign.ts` l. 923-925, **[H]**) ; un rôle système reviendrait avec ses anciennes permissions ; à trancher par SD avant
+   S3 ; parade proposée : droits des rôles système lus dans le code, jamais dans la ligne. Ordre de mise à jour point puis postes :
+   aucune version minimale trouvée.
+9. **Contrat de S1 (§ 5) revérifié** sur une copie jetable hors dépôt après B3, B5 et m7, comme au § 5.3 (un vitest à la fois,
+   sous `flock /tmp/claude-0/-home-user-project-os-desktop/e9dd576e-a829-543a-98e2-9dc0c5d3b861/scratchpad/verrou-vitest.lock` si
+   ce fichier existe, sinon seul) : `tsc` nœud et web, `access.test.ts`, `equipe-droits-g0-contrat`, `equipe-droits-g1a-compilation`,
+   `equipe-droits-1c-n1`, `integration/equipe-droits-g0-indisponible`, `integration/access`, essai jetable du contrat, contre-épreuve.
+   Sorties réelles au § 5.3 et au journal.
+
+**Fichiers** : `docs/conception/droits-simples-2026-12-01.md`, `docs/chantiers/EQUIPE-DROITS.md` (journal de S0, à la suite). Jamais `src/`, `tests/`, `.github/`, le
+registre, `DECISIONS.md`, `STATUS.md`. *(Orchestrateur, moment A, D-276.)*
+
+**Contrôle** : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` au début et à la fin. *(Orchestrateur, moment A, D-276.)*
+
+**Rapport final** (journal de la fiche, puis réponse courte) : les réponses D-276 rappelées en tête, puis chaque bloquant et
+mineur « fait » avec sa section, les sorties réelles du point 9, les points encore ouverts, les demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
