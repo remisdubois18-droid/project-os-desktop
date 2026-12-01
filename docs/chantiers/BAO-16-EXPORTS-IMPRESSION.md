@@ -2749,3 +2749,46 @@ la coordination ; réserves m1 et m4 : faites. Pas « terminé » avant l'intég
 - Pas d'options `tab` ni `lineBreaks` dans `rejectsText` : accepté. Un besoin futur est une demande.
 - Relecture m3 : le caractère brut U+202E de l'essai `t12-regles-forge` (l. 91) est signalé au journal, l'essai n'est pas modifié.
 - Le commentaire de `judgeMotive` garde `hasInvisibleChar(value)` dans le code (`bao-16-nettoyage-e` unité l. 49 le lit).
+
+### Journal — reprise du nettoyage (m1, m4, D14), session BAO-16 (D-274, CH-278)
+
+- **UC** : UC-16, UC-42 (aucun UC clos). Branche `claude/bao-16-nettoyage-reprise`, partie de `746da4ab9` (`claude/orch-sauvegarde`).
+- **Au début** [Résultat vérifié] : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-16` : aucun chevauchement (une
+  information connue, CH-134). Lignes citées relevées sur la tête : **aucune n'a bougé** (`text.ts` l. 131-137 ; `automation-rules.ts`
+  l. 19, 114-125 ; `checklist-cases.ts` l. 8, 17-26 ; `checklist-lists.ts` l. 5, 18-26 ; `board-templates.ts` l. 8-11, 17, 49-50 ;
+  `project-relay.ts` l. 128 ; essais l. 33-47, 54-77, 108-114).
+- **Fait** : `rejectsText` ajoutée après `DIRECTION_CHARS` (`text.ts`, l. 1-137 inchangées), composition mot pour mot ; les quatre
+  appelants la réemploient (imports réduits ; `hasInvisibleChar` et `stripInvisibleChars` restent dans `automation-rules.ts`, B5) ;
+  commentaires de tête renvoyant à `rejectsText` ; commentaire de `judgeMotive` remplacé par le texte proposé (code inchangé ;
+  `hasInvisibleChar(value)` toujours présent). Aucune phrase de refus, aucun service, écran ou contrat changé.
+- **Fichiers** : `src/core/domain/text.ts`, `automation-rules.ts`, `checklist-cases.ts`, `checklist-lists.ts`, `board-templates.ts`,
+  `project-relay.ts` ; `tests/unit/bao-16-nettoyage-reprise.test.ts` (nouveau), `tests/unit/bao-16-nettoyage-b.test.ts`,
+  `tests/integration/bao-16-nettoyage-b.test.ts` ; cette fiche.
+- **Attente changée volontairement** : `tests/unit/bao-16-nettoyage-b.test.ts`, bloc « CH-12 et B1 » : ancienne attente
+  `expect(source).toContain('hasInvisibleChar')` ; nouvelle `expect(source).toContain('rejectsText')`, plus une ligne ajoutée
+  `expect(source).not.toMatch(/CONTROL_CHARS\.test|DIRECTION_CHARS\.test/)` (trois fichiers).
+- **Rouge** (contre la tête, essais seuls) : `bao-16-nettoyage-reprise` unité 30 rouges sur 31 (seul « cet essai » vert) ;
+  `bao-16-nettoyage-b` unité 3 rouges (attente changée). Total : 33 rouges, 89 verts. **m1** (`bao-16-nettoyage-b` intégration,
+  nouvel essai) : vert dès le départ, comme prévu (4 sur 4).
+- **Vert** : unité `bao-16-nettoyage-reprise` + `bao-16-nettoyage-b` : 122 sur 122.
+- **Mutations** (une à la fois, fichier remis, `cmp` identique après chacune) — toutes tuées :
+  - M1 (exception `kept` retirée) : reprise 17 rouges ; intégration lot B l. 32-52 rouge.
+  - M2 (`kept` comparé avant `trim()`) : reprise 3 rouges (dont « gardé, blancs autour » et la source).
+  - M3 (`DIRECTION_CHARS` retirée du rejeu) : **m1 rouge** (intégration lot B). **Écart à l'attente** : `t12-regles-forge` reste
+    **vert** sous M3 (2 sur 2) — la forgerie l. 91 est refusée pour une autre raison ; c'est l'essai m1 seul qui prouve la garde.
+  - M4 (`replayed` ignoré) : reprise 11 rouges ; intégration lot B l. 54-77 rouge.
+  - M5 (`board-templates.ts` sans `replayed: true`) : `bao-16-nettoyage-a` unité 7 rouges.
+  - M6 (`checklist-lists.ts` garde l'ancienne composition) : essai de source rouge.
+  - M7 (`CONTROL_CHARS` retirée du rejeu) : reprise 8 rouges (dont Hugo « U+2028 au rejeu »).
+- **Rejeu** (un seul vitest à la fois) : unité 29 fichiers, 649 sur 649 ; `unit-web` 20 fichiers, 164 sur 164 ; intégration
+  74 fichiers, 471 sur 471 (motifs `bao-16-nettoyage-*`, `texte-invisibles`, `t5-*`, `t7-*`, `t11-*`, `t12-*`, `corr-t12-*`,
+  `f3-noyau-offre`, `cal-d-integration`, `t4-sans-effet`, `cal-echeances-jours`). `npm run typecheck` : sans erreur ;
+  `lint:boundaries` : conformes ; `lint:overlaps` : aucun chevauchement. `node scripts/build.mjs` puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` (les sept fichiers de la consigne, `--trace off`) : 11 passés.
+- **B1** : l'outil d'écriture a de nouveau changé les échappements en caractères bruts dans le nouvel essai ; remis en échappements
+  par script, puis relecture par script de chaque fichier écrit (catégories Cc, Cf, Zl, Zp) : aucun caractère brut.
+  Signalé sans modification : `tests/integration/t12-regles-forge.test.ts` l. 91 porte U+202E **brut** (`'f-create-nom-rtl'`).
+- **Limites** : branche non intégrée ; rien n'est « terminé » avant l'intégration vérifiée sur l'assemblage. L'en-tête de
+  `cleanRuleName` prend une ligne de plus (l. 114-121).
+- **Demandes à la coordination** : BAO-16-D14, partie « lot B » faite (partie « lot G » déjà faite) : à fermer par la coordination ;
+  réserves m1 et m4 faites. Écart M3 / `t12-regles-forge` ci-dessus à noter. Aucun besoin hors consigne.
