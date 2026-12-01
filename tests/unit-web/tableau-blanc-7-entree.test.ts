@@ -143,6 +143,20 @@ describe('TB-7 — préparation : ce qui est rangé est le ré-encodage, jamais 
     expect(seen).toEqual([]);
   });
 
+  it('JPEG ré-encodé avec un profil de couleur (`APP2` « ICC_PROFILE », écrit par Chromium) : le profil est retiré, lui seul ; tout autre `APP2` est refusé', async () => {
+    const icc = jpegSegment(0xe2, concat(ascii('ICC_PROFILE\u0000'), [1, 1], ascii('profil sRGB')));
+    const withProfile = engineOf({ encode: async (image) => jpeg(image.width, image.height, { extra: [icc] }) });
+    const result = await prepareWhiteboardImageFile(fileOf(jpeg(40, 30), 'photo.jpg', 'image/jpeg'), withProfile.engine);
+    expect(result).toMatchObject({ ok: true, image: { mime: 'image/jpeg', width: 40, height: 30 } });
+    if (result.ok) {
+      const stored = whiteboardImageBytes(result.image.data);
+      expect(stored.ok && latin1(stored.bytes)).not.toContain('ICC_PROFILE');
+      expect(stored.ok && stored.bytes).toEqual(jpeg(40, 30));
+    }
+    const other = engineOf({ encode: async (image) => jpeg(image.width, image.height, { extra: [jpegSegment(0xe2, ascii('MPF\u0000'))] }) });
+    expect(await prepareWhiteboardImageFile(fileOf(jpeg(40, 30)), other.engine)).toEqual({ ok: false, problem: 'après ré-encodage, métadonnées (segment APP2) non admises au rangement.' });
+  });
+
   it('le résultat du ré-encodage est contrôlé : métadonnées, autre type, autres dimensions, bornes rejouées, décodage en échec', async () => {
     const good = fileOf(png(40, 30));
     const dirty = engineOf({ encode: async () => png(40, 30, { extra: [pngChunk('tEXt', ascii('Auteur'))] }) });

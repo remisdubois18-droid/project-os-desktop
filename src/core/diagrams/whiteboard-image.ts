@@ -222,6 +222,47 @@ function jpegVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): Whiteboard
   return { ok: true, mime: 'image/jpeg', width: frame.width, height: frame.height };
 }
 
+const ICC_NAME = [0x49, 0x43, 0x43, 0x5f, 0x50, 0x52, 0x4f, 0x46, 0x49, 0x4c, 0x45, 0x00];
+
+/**
+ * Retire d'un JPEG ses segments `APP2` de **profil de couleur** (`ICC_PROFILE`), et eux seuls : le ré-encodage de la fenêtre
+ * (Chromium) en écrit un (mesuré par l'e2e de TB-7 ; un profil est une métadonnée, que la fiche fait retirer). Les segments
+ * sont recopiés tels quels jusqu'au premier `SOS` ; la suite (données d'image) n'est pas touchée. Tout autre segment reste
+ * en place : le contrôle « au rangement » le refuse s'il n'est pas admis — rien n'est admis ici. Rend les octets reçus si
+ * aucun profil n'est trouvé ou si la suite des segments n'est pas lisible (le contrôle dira pourquoi).
+ */
+export function stripJpegColorProfile(bytes: Uint8Array): Uint8Array {
+  const n = bytes.byteLength;
+  if (n < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes;
+  const kept: [number, number][] = [];
+  let from = 0;
+  let at = 2;
+  let found = false;
+  for (;;) {
+    if (at + 4 > n || bytes[at] !== 0xff) return bytes;
+    const marker = bytes[at + 1]!;
+    if (marker === 0xda) break;
+    if (marker === 0xff || marker === 0xd9 || marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) return bytes;
+    const length = (bytes[at + 2]! << 8) | bytes[at + 3]!;
+    if (length < 2 || at + 2 + length > n) return bytes;
+    if (marker === 0xe2 && length >= 2 + ICC_NAME.length && ICC_NAME.every((b, k) => bytes[at + 4 + k] === b)) {
+      kept.push([from, at]);
+      from = at + 2 + length;
+      found = true;
+    }
+    at += 2 + length;
+  }
+  if (!found) return bytes;
+  kept.push([from, n]);
+  const out = new Uint8Array(kept.reduce((total, [a, b]) => total + (b - a), 0));
+  let to = 0;
+  for (const [a, b] of kept) {
+    out.set(bytes.subarray(a, b), to);
+    to += b - a;
+  }
+  return out;
+}
+
 /**
  * Juge les octets d'une image : type (par les octets), dimensions de l'en-tête, ou la raison du refus (phrase en français,
  * sans préfixe : l'appelant dit « Collage refusé », « Dépôt refusé » ou nomme l'image).
