@@ -62,7 +62,7 @@ describe('EQUIPE-DROITS 1a, n° 11 — projet fantôme sur le chemin des écritu
     const n = events();
     const refusal = (label: string, method: string, kind: Kind) => ({
       code: 'FORBIDDEN',
-      message: `Écriture refusée pendant ${LABELS[kind]} : le compte « Léa » n’a pas la permission « ${label} » (${method}) sur le projet « ${MASKED} » — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.`,
+      message: `Écriture refusée pendant ${LABELS[kind]} : le compte « Léa » n’a pas la permission « ${label} » sur le projet « ${MASKED} » — aucun rôle attribué à ce compte ne l’accorde. Demandez-la à une personne qui gère les droits de l’espace.`,
     });
 
     const item = (projectId: string) => thrown(() => w.s.runServiceOperation(op(lea, 'import'), () => w.s.items.create({ projectId, typeKey: 'action', title: 'Refusé' })));

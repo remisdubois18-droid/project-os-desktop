@@ -45,7 +45,7 @@ test('observateur : actions d’écriture proposées ou non, refus expliqué, ri
     await dialog.getByLabel('Titre').fill('Écrit par un observateur');
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog.getByRole('alert')).toContainText('Opération refusée');
-    await expect(dialog.getByRole('alert')).toContainText('« Créer un objet » (items.create)');
+    await expect(dialog.getByRole('alert')).toContainText('« Créer un objet »');
     // Le titre saisi rend le formulaire « modifié » : Échap ouvre la garde de sortie, qui est abandonnée.
     await quitterFormulaire(page);
     await expect(dialog).toBeHidden();

@@ -214,7 +214,7 @@ it('M2R3-K-2 (X6) : enregistrement rattaché en base à un autre projet que sa r
     // COORD-FUITES-D268, fuite 4 : le motif « données incohérentes » (M2R4-K-4) disait que l'élément existe ; le refus d'une
     // lecture sur une cible non lue de façon prouvée rend désormais le texte neutre, le même que pour un identifiant inexistant.
     if (e) {
-      expect(e.message).toBe(`Opération refusée : « Préparer l’envoi d’un enregistrement » (recordings.previewSend) — élément introuvable, ou que le compte « ${acc.name} » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.`);
+      expect(e.message).toBe(`Opération refusée : « Préparer l’envoi d’un enregistrement » — élément introuvable, ou que le compte « ${acc.name} » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace.`);
       // La cible n'est pas identifiée (la suite du message décrit les propres permissions du compte).
       expect(e.message.split(' — ')[0]).not.toContain(meetingId);
     }

@@ -140,7 +140,7 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
     const r = await b.invoke('items.delete', { id: mine.id, rev: mine.rev } as never);
     return r.ok ? 'SUPPRIMÉ' : r.error.message;
   });
-  expect(refusal).toContain('Opération refusée : le compte « Bob » n’a pas la permission « Supprimer un objet » (items.delete)');
+  expect(refusal).toContain('Opération refusée : le compte « Bob » n’a pas la permission « Supprimer un objet »');
 
   // Aperçu de ses permissions : le pourquoi.
   await nav(page, 'Membres et rôles');
