@@ -18,7 +18,6 @@
  *   contrôle `%PDF-` ; classeur par la brique commune `printWorkbook` avec l'option des cellules typées (CH-160), mis en
  *   archive par `ZipWriter` ; écriture par `writeExportFile`. Rien n'est écrit dans l'espace ; aucun événement.
  */
-import { existsSync, statSync } from 'node:fs';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import type { RiskRegister } from '../../../core/contracts/api/risks';
@@ -47,7 +46,6 @@ async function readsHistory(ctx: ModuleContext, projectId: string): Promise<bool
 export async function exportBudget(ctx: ModuleContext, p: ApiParams<'finance.exportBudget'>): Promise<ApiResult<'finance.exportBudget'>> {
   const session = ctx.requireSession();
   // Destination d'abord : rien n'est lu ni imprimé si elle est refusée.
-  if (existsSync(p.targetPath) && statSync(p.targetPath).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.', { path: p.targetPath });
   const extension = `.${p.format}`;
   const target = prepareExportTarget(p.targetPath, {
     workspaceDir: session.info.directory,
@@ -55,6 +53,7 @@ export async function exportBudget(ctx: ModuleContext, p: ApiParams<'finance.exp
     what: 'Le budget exporté',
     example: `C:\\Users\\vous\\Documents\\Budget${extension}`,
     extension,
+    refuseTypedDirectory: true,
   });
 
   const detail = await ctx.app.call('projects.get', { id: p.projectId });
