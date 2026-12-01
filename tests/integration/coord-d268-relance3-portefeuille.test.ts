@@ -192,7 +192,7 @@ describe('COORD-FUITES-D268, relance 3, B2 — `budget.overrun` de la ligne du p
     expect(whole.applicable && whole.value).toMatchObject({ planned: 3000, committed: 8277, actual: 433, overrun: true });
     await w.member('Basile', [groupReads('projects'), groupReads('portfolio'), groupReads('finance'), capability('documents.exportPortfolio'), object(w.licences)]);
     const b = (await w.row()).budget;
-    expect(b.applicable && b.value).toEqual({ currency: '€', planned: 2000, committed: 500, actual: 100, overrun: false, alerts: [], paidOverrunKind: null });
+    expect(b.applicable && b.value).toEqual({ currency: '€', planned: 2000, committed: 500, actual: 100, overrun: false, alerts: [], paidOverrunKind: null, partialRead: true });
     const file = join(env!.root, 'portefeuille.xlsx');
     await w.a.call('documents.exportPortfolio', { today: TODAY, projectIds: [w.projectId], format: 'xlsx', targetPath: file } as never);
     const text = JSON.stringify(sheetRows(file));
