@@ -3325,7 +3325,11 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     fichiers d'autres chantiers, non modifiés : **1 dû à cette étape**, voulu par (i) (`acces-rattachement-reunion` l. 313, demande
     1b-S-D6) ; **8 déjà rouges sur `6cfcf8dac`**, rejoués avant tout changement (`ux-lecture-limitee` 3, 1b-S-D1 ; quatre autres
     fichiers, 5 essais, 1b-S-D7). `npm run typecheck` : 0 erreur ; `npm run lint:boundaries` : conformes.
-  - **Rejeu e2e** : E2E_EN_COURS au moment de ce commit — résultats portés ici au commit suivant.
+  - **Rejeu e2e** [V] : `node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur onze fichiers
+    (`equipe-droits-1b-suite-lecteur-partiel`, `equipe-droits-1b-r1-lecteur-partiel`, `tranche1`, `view-columns`,
+    `uc08-lecture-limitee`, `portfolio`, `portfolio-export-vsdx`, `t11-boutons`, `t11-echeance`, `t11-repetition`,
+    `t9-favoris-recents` — ce dernier ajouté parce qu'il lit les nombres de la carte d'un projet) : **21 verts sur 21** (2,6 min),
+    aucun rejoué, sur l'application construite sans mutation. Linux seulement.
   - **Limites** : (1) gestes de colonne, tri et boutons : gardes d'écran seulement, l'API les permet encore (m5) ; (2)
     `PARTIAL_READ_DASHBOARD_NOTE` reste dans `core/finance/earned-value.ts` (m4, BAO-24) ; (3) la carte ne dit pas son total, et son
     nombre « en retard » est lu ailleurs (1b-S-D5) ; (4) invité : compteurs en moins (1b-S-D3) ; (5) la phrase du tableau ne nomme
