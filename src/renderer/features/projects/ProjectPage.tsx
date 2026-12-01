@@ -73,6 +73,20 @@ function renderView(view: ViewDef, ctx: ProjectContext) {
   }
 }
 
+/**
+ * Nombre d'éléments de l'en-tête (EQUIPE-DROITS, relance 1 de 1b, décision (f)) : la liste ne rend que les éléments lus ; « N éléments »
+ * n'est dit qu'à un compte qui lit chaque élément (aide commune, sans trace), sinon « N éléments que vous lisez » ; rien tant que ce n'est
+ * pas lu. Composant à part : la lecture ne part que lorsque la page du projet est affichée.
+ */
+function ProjectItemCount({ project, count }: { project: { id: string; copy?: true | undefined }; count: number }) {
+  const readsEach = useReadsEachItem(project);
+  return (
+    <span className="muted small" data-testid="project-item-count">
+      {project.copy ? copyScopeCount(count) : readsEach === null ? '' : readItemCountLabel(count, readsEach)}
+    </span>
+  );
+}
+
 export function ProjectPage({
   projectId,
   initialTab,
@@ -112,9 +126,6 @@ export function ProjectPage({
   };
   const detail = useQuery(() => baseRead('projects.get', { id: projectId }), [projectId], concerns);
   const items = useQuery(() => baseRead('items.list', { projectId }), [projectId], concerns);
-  // EQUIPE-DROITS, relance 1 de 1b, décision (f) : la liste ne rend que les éléments lus ; l'en-tête ne dit « N éléments » qu'à un compte qui
-  // lit chaque élément (aide commune, sans trace), sinon « N éléments que vous lisez » ; rien tant que ce n'est pas lu.
-  const readsEach = useReadsEachItem({ id: projectId, copy: detail.data?.project.copy });
   useRecordRecent(projectId, !!detail.data?.project && !detail.data.project.deletedAt); // T9a : un projet ouvert remonte dans les récents
   // Copie partielle : ni phases ni propositions ne sont rendues — aucun appel (les données ne sont pas rendues en copie).
   const phases = useQuery(
@@ -301,7 +312,7 @@ export function ProjectPage({
           <div className="project-meta">
             <Badge title="Méthode et version épinglées pour ce projet">{methodBadgeLabel(ctx.method, project)}</Badge>
             {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
-            <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : readsEach === null ? '' : readItemCountLabel(ctx.items.length, readsEach)}</span>
+            <ProjectItemCount project={project} count={ctx.items.length} />
           </div>
         </div>
         {!copy && projectWritable(project) && primaryType && <CreateItemGroup projectId={project.id} primaryType={primaryType} creatable={creatable} onCreate={ctx.createItem} />}

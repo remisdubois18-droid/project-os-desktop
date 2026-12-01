@@ -1166,6 +1166,18 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
      projet** » : faux depuis la décision 1, et plus encore depuis (e) ; guide hors de mes fichiers.
   Proposition : la même aide (`useReadsEachItem`) pour 1 ; une relecture de 2 à 4 par les titulaires ; une phrase du guide 07 à
   corriger par la coordination. *(EQUIPE-DROITS, étape 1b, relance 1.)*
+- **1b-R1-D6 — quatre essais d'autres chantiers rouges depuis 1b, trouvés par la suite complète (non lancée en 1b), non modifiés** :
+  rejoués sur la fusion de départ `159a371` (avant tout commit de cette relance) : déjà rouges ; ils attendent encore qu'`items.list`
+  rende un élément que le compte ne lit pas (effet voulu de 1b, point 1) :
+  - `tests/integration/a5b-fiche-supprimee-droits.test.ts` l. 174 (1 essai, A5) : « constat » — la liste rend l'élément vivant non
+    lu (attendu 1, reçu 0) ;
+  - `tests/integration/connectors-compte-partiel.test.ts` l. 62-63 (1 essai, connecteurs) : l'élément caché est cherché dans
+    `items.list` du compte partiel (absent depuis 1b) ;
+  - `tests/integration/coord-d268-relance5-budget.test.ts` l. 171 (2 essais, COORD-FUITES-D268) : la liste du lecteur partiel est
+    attendue avec « Matériel », la ligne cachée (reçu : « Licences » seule).
+  Proposition : nouvelle attente « la liste ne rend que les éléments lus » dans ces trois fichiers (l'élément caché se cherche sous
+  le compte administrateur), à faire par la coordination ou les titulaires ; je n'ai pas vérifié de correction (fichiers hors de mes
+  passages). *(EQUIPE-DROITS, étape 1b, relance 1.)*
 
 ## Questions au propriétaire
 
@@ -2090,3 +2102,31 @@ gardée). *(Orchestrateur, moment A, D-274.)*
   - **Point 8, guide 13** (`docs/guide/13-comptes-equipe.md`, rubrique « Limites ») : une phrase pour (d) (« Poser un lien »), une
     pour (f) (« Lecture partielle d'un projet »), en plus de celle de (g) écrite au point 6. Essais qui lisent le guide (aide,
     `guide-*`, `cal-*`, `bao27-ecran`) : verts.
+  - **Reprise après la suite complète** : trois essais de `tests/unit-web/ux-lecture-limitee.test.ts` (tranche T0 d'UC08) ont rougi —
+    la lecture de l'aide commune, posée dans `ProjectPage`, décalait l'ordre des lectures de la page que cet essai simule. Corrigé
+    sans toucher l'essai : la lecture est dans un petit composant de l'en-tête (`ProjectItemCount`, même fichier), rendu seulement
+    quand la page du projet est affichée ; les trois essais sont verts (commit à part, après le point 8).
+  - **Bilan des vérifications finales** (tête de la branche, après la fusion de `61cb211ec`) :
+    - `npm run typecheck` : 0 erreur ; `npm run lint:boundaries` : conformes ; `npm run lint:overlaps` : aucun chevauchement.
+      Contrôle ciblé (`check-overlaps.mjs --chantier EQUIPE-DROITS --base origin/claude/orch-sauvegarde --branche
+      EQUIPE-DROITS=claude/equipe-droits-1b-r1`) : 34 constats `HORS_ATTRIBUTION`, tous des fichiers des passages bornés CH-277 et
+      CH-283 (l'outil ne lit pas les passages), **sauf `views/use-automations.ts`** (demande 1b-R1-D3). Fichiers changés par les
+      commits de cette relance : 35, relevés un à un ; ni `.github/`, ni contrat, ni `catalog.ts`, ni migration ; aucun identifiant
+      de modèle ajouté (compté : 0).
+    - **Suite complète** (`npx vitest run`, un seul vitest, 2 118 fichiers, 34 min) : 24 349 essais passés, 129 ignorés, **11
+      rouges** avant la reprise ci-dessus, soit après elle **8 rouges, tous expliqués** : 3 exprès de cette relance, non modifiés
+      (`bao24-contrat` 1b-R1-D1 ; `bao-16-tableau-de-bord` et `bao22-pareto-ecran` 1b-R1-D4) ; 4 déjà rouges depuis 1b (1b-R1-D6) ;
+      1 d'environnement, déjà rouge avant mes commits (`ui-sombre-clair-identique` : « historique git présent » — le dépôt de cette
+      session est un clone partiel). Les essais d'écran et `equipe-droits-*` ont été rejoués après la reprise (49 fichiers, 321
+      essais : verts) ; la suite complète n'a pas été relancée une seconde fois.
+    - **e2e**, après `node scripts/build.mjs`, par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, **relancés après la
+      fusion** et après la reprise : les neuf parcours de la consigne de 1b (`tranche1`, `portfolio`, `portfolio-export-vsdx`,
+      `history-amont`, `ux-six-familles`, `documents-export-vues`, `uc08-lecture-limitee`, `uc08-copie-regle`, `view-columns`),
+      celui du lecteur partiel, plus `t9-copier-tableau` et `t6-trier-colonne` : **22 sur 22**.
+    - **Mutations de cette relance** : 34 appliquées une à une, toutes rouges, toutes retirées (`git status` propre après chacune) :
+      d1 à d5, e1 (et c1, sans objet, pour mémoire), w1, w2, texte en dur de l'historique, quinze f1 (dont cinq par le parcours
+      e2e), g1, h1 à h4. Non rejouée après la reprise : la mutation de l'en-tête à l'écran (le libellé est le même, déplacé dans
+      `ProjectItemCount` ; le parcours e2e repasse).
+  - **UC** : UC-08, UC-16, UC-21, UC-36 (et UC-18 pour la valeur acquise, UC-41 pour le masquage) : essais sur l'API réelle et
+    parcours e2e d'un poste ; **rien n'est dit « vérifié » sur deux vrais postes**, et aucun écran n'a été regardé par une personne.
+  - **Demandes** : 1b-R1-D1 à 1b-R1-D6. **Question au propriétaire** : aucune ; aucune règle de droits nouvelle n'a été décidée ici.
