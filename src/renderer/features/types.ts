@@ -45,7 +45,7 @@ export interface ProjectContext {
 /** D-274 (demande 5 de BAO-14) : demande d'ouverture de la fenêtre de génération (modèle choisi d'avance, listes restreintes). */
 export interface GenerateDocumentRequest {
   templateId?: string | null;
-  restrictLists: { typeKey: string; itemIds: string[] }[];
+  restrictLists: import('../../core/contracts/api/documents').ListRestriction[];
   restrictNotes: string[];
 }
 

@@ -1193,6 +1193,11 @@ export const documentsParams = {
   ...documentsExportsParams,
 } as const;
 
+/** Paramètres de `documents.generate`. */
+export type GenerateParams = z.infer<(typeof documentsParams)['documents.generate']>;
+/** Restriction des listes d'une génération (BAO-14 M5) : un type et ses identifiants retenus ; seule déclaration du produit. */
+export type ListRestriction = NonNullable<GenerateParams['restrictLists']>[number];
+
 /**
  * Début du paragraphe qui signale un texte d'aperçu tronqué (lecteurs bornés, MC13-L-1) ; il est placé en tête et en
  * fin des paragraphes de `documents.previewFile`, et l'écran d'aperçu le montre comme avertissement.

@@ -11,7 +11,7 @@
  *
  * Le produit propose des **faits** ; `decision`, `signataires` et `date_decision` sont saisis par une personne.
  */
-import type { Binding } from '../contracts/api/documents';
+import type { Binding, ListRestriction } from '../contracts/api/documents';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { findType } from '../domain/method-model';
@@ -20,11 +20,6 @@ import type { QualityConfig } from './config';
 
 /** Clé du procès-verbal générique de la bibliothèque (BAO-13). */
 export const PV_LIBRARY_KEY = 'generique.pv_recette';
-
-export interface ListRestriction {
-  typeKey: string;
-  itemIds: string[];
-}
 
 /**
  * Restriction des listes d'un procès-verbal à la campagne donnée (ordre : exécutions, cas de test, anomalies, réserves). Les
