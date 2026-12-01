@@ -786,20 +786,32 @@ et figure dans `profileShares` ; `write` veut dire « Modification sans Suppress
 
 ### 5.3 Vérification sur une copie jetable hors du dépôt [V]
 
-Copie : `git archive HEAD` de `eb198fa54` dans un dossier temporaire, `node_modules` relié. Un seul vitest à la fois.
+**Relance 1 (2026-12-01), après B3, B5 et m7.** Copie : `git archive HEAD` de la branche après fusion de `70d50a687` (aucun fichier
+de `src/` ne diffère de `eb198fa54`), dans un dossier temporaire hors dépôt, `node_modules` relié. Les deux diffs ci-dessus y ont
+été appliqués, puis **comparés au texte de ce document par un script : identiques**. Un seul vitest à la fois, seul (le fichier de
+verrou nommé par la consigne n'existait pas).
 
-| Commande | Résultat |
+| Commande | Résultat (sortie réelle) |
 |---|---|
-| `npx tsc -p tsconfig.node.json` | 0 erreur |
-| `npx tsc -p tsconfig.web.json` | 0 erreur |
-| `npx vitest run tests/unit/access.test.ts` | 26 réussis sur 26 |
-| `npx vitest run tests/unit/equipe-droits-g0-contrat.test.ts` | 15 sur 15 (34 méthodes, 95 toujours permises : inchangé) |
-| `npx vitest run tests/unit/equipe-droits-g1a-compilation.test.ts` | 36 sur 36 |
-| `npx vitest run tests/unit/equipe-droits-1c-n1.test.ts` | 10 sur 10 |
-| `npx vitest run tests/integration/equipe-droits-g0-indisponible.test.ts` | 1 sur 1 |
-| `npx vitest run tests/integration/access.test.ts` | 10 sur 10 |
-| essai jetable du contrat S1 (cinq attentes : ordre des droits, schéma strict, profil enregistré illisible = `null`, `createRole`/`updateRole`, `shareProject`) | 5 sur 5 |
-| contre-épreuve : sans la ligne `profile` de `index.ts` | `tsc` échoue (`TS2322`, à la ligne de `access.shareProject`) |
+| `npx tsc -p tsconfig.node.json` | 0 erreur (code de sortie 0) |
+| `npx tsc -p tsconfig.web.json` | 0 erreur (code de sortie 0) |
+| `npx vitest run tests/unit/access.test.ts` | `Test Files 1 passed (1)`, `Tests 26 passed (26)` |
+| `npx vitest run tests/unit/equipe-droits-g0-contrat.test.ts` | `Tests 15 passed (15)` (34 méthodes, 95 toujours permises : inchangé) |
+| `npx vitest run tests/unit/equipe-droits-g1a-compilation.test.ts` | `Tests 36 passed (36)` |
+| `npx vitest run tests/unit/equipe-droits-1c-n1.test.ts` | `Tests 10 passed (10)` |
+| `npx vitest run tests/integration/equipe-droits-g0-indisponible.test.ts` | `Tests 1 passed (1)` |
+| `npx vitest run tests/integration/access.test.ts` | `Tests 10 passed (10)` |
+| essai jetable du contrat S1, réécrit pour la relance (cinq attentes : ordre des droits et neuf rubriques ; schéma strict ; profil enregistré illisible = `null`, et les trois états du type, B3 ; `createRole`/`updateRole` ; `shareProject` et le champ `profiles`, B5) | `Tests 5 passed (5)` |
+| types de l'essai jetable (`tsconfig.node.json` ne lit pas `tests/`) : `tsc` sur un `tsconfig` jetable qui l'inclut | 0 erreur ; contre-épreuve : `profile: 'x'` sur un rôle → `TS2322: Type 'string' is not assignable to type 'AccessProfile'` |
+| contre-épreuve 1 : sans la ligne `profile` de `index.ts` | `tsc` échoue : `src/backend/modules/access/index.ts(108,83): error TS2322: Type '"none" \| "profile" \| "read" \| "write"' is not assignable to type '"none" \| "read" \| "write"'.` |
+| contre-épreuve 2 : sans la règle « `profile` exige `profileId` » du contrat | l'attente 5 de l'essai jetable échoue : `Tests 1 failed \| 4 passed (5)` |
+
+Limites : B3 (refus croisés d'`access.updateRole`, permissions ignorées quand `profile` vaut `null`) est écrit en commentaire du
+contrat et sera prouvé par le service en S3a ; ici seuls le type et le schéma sont prouvés. Le champ `profiles` est typé, rien ne
+le remplit.
+
+**Première passe (session S0, tête `eb198fa54`, avant la relance)** : mêmes commandes, mêmes comptes (26, 15, 36, 10, 1, 10, 5 sur
+5), `tsc` 0 erreur, contre-épreuve 1 identique.
 
 Non exécuté : `npm run verify` complet (essais e2e) ; aucune ligne de `src/` n'a été écrite dans le dépôt.
 
@@ -951,12 +963,14 @@ git fetch origin claude/orch-sauvegarde claude/equipe-droits-g1b-1
 node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS
 # Copie jetable (hors dépôt) :
 mkdir -p "$TMP/copie" && git archive HEAD | tar -x -C "$TMP/copie" && ln -s "$PWD/node_modules" "$TMP/copie/node_modules"
-# y appliquer les deux diffs du § 5, puis, un par un :
+# y appliquer les deux diffs du § 5 (`patch -p1`, avec les en-têtes `--- a/…` et `+++ b/…` des deux fichiers), puis, un par un :
 npx tsc -p tsconfig.node.json && npx tsc -p tsconfig.web.json
 npx vitest run tests/unit/access.test.ts
 npx vitest run tests/unit/equipe-droits-g0-contrat.test.ts
 npx vitest run tests/unit/equipe-droits-g1a-compilation.test.ts
 npx vitest run tests/unit/equipe-droits-1c-n1.test.ts
+npx vitest run tests/integration/equipe-droits-g0-indisponible.test.ts
+npx vitest run tests/integration/access.test.ts
 ```
 
 Le compte du catalogue (676 méthodes, natures, places) vient d'un essai jetable qui lit `buildRules(API_MODULE_PARAMS)` et
@@ -965,7 +979,8 @@ Le compte du catalogue (676 méthodes, natures, places) vient d'un essai jetable
 ## 9. Limites de cette étape
 
 - Conception seule : rien n'est construit, rien n'est prouvé sur le produit assemblé.
-- Le contrat du § 5 est vérifié par `tsc` et par sept fichiers d'essais (un jetable), pas par `npm run verify`.
+- Le contrat du § 5 est vérifié par `tsc` et par sept fichiers d'essais (un jetable), pas par `npm run verify` ; revérifié à la
+  relance 1 après B3, B5 et m7 (§ 5.3).
 - Les listes du § 2.2 viennent des noms et des libellés du catalogue ; chaque méthode est à relire dans son service en S2 (une
   méthode qui supprime sans le dire dans son nom serait manquée).
 - Les règles marquées **[H]** ne sont pas vérifiées.
