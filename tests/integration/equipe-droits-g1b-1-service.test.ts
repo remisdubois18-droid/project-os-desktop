@@ -55,7 +55,7 @@ async function team() {
   await app.call('access.updateAccount', { id: paul.id, rev: paul.rev, managerId: sophie.id });
   const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'test.g1b' });
   const beta = await app.call('projects.create', { name: 'Bêta', methodKey: 'test.g1b' });
-  const item = (projectId: string, typeKey: string, title: string, fields: Record<string, unknown> = {}) => app.call('items.create', { projectId, typeKey, title, fields });
+  const item = (projectId: string, typeKey: string, title: string, fields: Record<string, string> = {}) => app.call('items.create', { projectId, typeKey, title, fields });
   const action = await item(alpha.id, 'action', 'Action d’Alpha');
   const risk = await item(alpha.id, 'risque', 'Risque d’Alpha', { probabilite: 'probable', impact: 'fort' });
   const meeting = await item(alpha.id, 'reunion', 'Réunion d’Alpha', { date_reunion: '2026-12-02' });
@@ -239,7 +239,7 @@ describe('G1b-1 : mémo de la grille compilée et méthode du projet', () => {
     expect((await t.app.call('items.get', { id: t.risk.id })).title).toBe('Risque d’Alpha');
     // Nouvelle version de la méthode : un second type de risque (« Aléa »). Aucune écriture d'accès après le réglage.
     await t.as(t.carla.id);
-    const current = await t.app.call('projects.get', { id: t.alpha.id });
+    const current = (await t.app.call('projects.get', { id: t.alpha.id })).project;
     const next = await t.app.call('methods.createDraft', { from: { key: 'test.g1b', version: current.methodVersion } });
     const definition: MethodDefinition = structuredClone(next.definition);
     definition.objectTypes.push({ ...structuredClone(RECOMMENDED_RISK_TYPE), key: 'alea', label: 'Aléa', pluralLabel: 'Aléas', refPrefix: 'AL' });
@@ -319,9 +319,8 @@ describe('G1b-1, réponse 28 : la liste des personnes, noms seulement', () => {
     await t.app.call('people.add', { name: 'Paul' }); // liée au compte de Paul : lien, historique du lien
     await t.app.call('people.add', { name: 'Claire Martin' });
     await t.app.call('people.merge', { keep: 'Claire Martin', absorb: 'Claire Martin (ext.)', confirmed: true });
-    await t.app.call('people.add', { name: 'Jean Dupont' });
-    await t.app.call('people.add', { name: 'Jean Dupond' });
-    await t.app.call('people.markDistinct', { names: ['Jean Dupond', 'Jean Dupont'] });
+    await t.app.call('people.add', { name: 'Jean B.' });
+    await t.app.call('people.markDistinct', { names: ['Jean B.', 'Jean B'] });
     const full = await t.app.call('people.list');
     return { ...t, full };
   }

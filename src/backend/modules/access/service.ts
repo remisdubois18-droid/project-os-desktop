@@ -1101,6 +1101,23 @@ export class AccessService {
   }
 
   /**
+   * Liste des personnes d'un accès personnalisé (G1b-1 ; D-274, réponse 28 et décision Q6 bis : « noms seulement, sans heures ni
+   * taux », pour choisir une personne). Un compte dont `people.list` ne vient **que** de grilles (toutes les raisons de la décision
+   * nomment le rôle « Partage : Personnalisé ») reçoit les identifiants, les noms et les alias (textes) des personnes ; ni compte
+   * lié, ni signature d'un alias (`confirmedBy`, `confirmedAt`), ni refus de fusion (`distinct`), ni historique des liens
+   * (`accountLinks`). La forme du contrat est gardée, avec des valeurs neutres (`accountId: null`, signatures vides, `distinct`
+   * vide). Un compte qui lit la liste par un autre droit (Lecture, Modification, rôle) la reçoit entière, comme avant.
+   */
+  private namesOnlyPeople(state: PeopleState, account: AccessAccount | null): PeopleState {
+    const reasons = this.decideFor('people.list', WORKSPACE_TARGET, account).reasons;
+    if (reasons.length === 0 || reasons.some((r) => r.roleId !== CUSTOM_SHARING_ROLE_ID)) return state;
+    return {
+      people: state.people.map((p) => ({ id: p.id, name: p.name, accountId: null, aliases: p.aliases.map((a) => ({ name: a.name, confirmedAt: '', confirmedBy: '' })) })),
+      distinct: [],
+    };
+  }
+
+  /**
    * Décision du point de synchronisation au moment d'une demande (C5, ADR-K8 (b3)) : le compte (actif) lit-il ce
    * projet ? Mêmes règles que l'API (`projects.get`), sans trace de refus.
    */
@@ -1552,6 +1569,9 @@ export class AccessService {
     }
     if (result && typeof result === 'object' && !Array.isArray(result)) {
       switch (method) {
+        // G1b-1 (D-274, réponse 28) : noms seulement pour qui ne tient la liste que par un accès personnalisé.
+        case 'people.list':
+          return this.namesOnlyPeople(result as PeopleState, this.callerAccount(profile.id));
         case 'meetings.preparation':
           return this.filterPreparation(result as Preparation, this.callerAccount(profile.id));
         case 'meetings.get':
@@ -5345,6 +5365,9 @@ export class AccessService {
       if (role.id === SHARING_ROLE_IDS.owner) {
         throw new PosError('FORBIDDEN', 'Le rôle « Propriétaire » ne s’attribue pas ici : il est donné à la création du projet, puis changé par « Changer le propriétaire » dans l’onglet Partage du projet.');
       }
+      if (role.id === CUSTOM_SHARING_ROLE_ID) {
+        throw new PosError('FORBIDDEN', 'Le rôle « Personnalisé » ne s’attribue pas ici : un accès personnalisé se règle sujet par sujet dans l’onglet Partage du projet.');
+      }
       // Existence du projet cible : pas re-vérifiée pour un rejeu reçu couvrant la cible (lot L3.3, « le point
       // fait foi » — un poste qui ne détient pas le projet applique quand même l'attribution décidée au point).
       if (scope.kind === 'project' && !this.lookup.isProject(scope.projectId) && !this.receivedReplayCovers({ projectId: scope.projectId })) throw new PosError('NOT_FOUND', 'Projet introuvable.');
@@ -5368,9 +5391,6 @@ export class AccessService {
       const role = state.roles.find((r) => r.id === asg.roleId);
       const wanted = (role?.permissions ?? []).map((x) => asGranted(x, asg.scope)).filter((x): x is GrantedPermission => x !== null);
       this.assertDelegation('access.unassign', wanted, `retirer le rôle « ${role?.name ?? '?'} » sur ${scopeText(asg.scope, this.projectName)}`, asg.scope.kind === 'project' ? asg.scope.projectId : null);
-      if (role.id === CUSTOM_SHARING_ROLE_ID) {
-        throw new PosError('FORBIDDEN', 'Le rôle « Personnalisé » ne s’attribue pas ici : un accès personnalisé se règle sujet par sujet dans l’onglet Partage du projet.');
-      }
       this.s.db.run('DELETE FROM access_assignments WHERE id = ?', id);
       this.invalidate();
       this.assertManageable();
