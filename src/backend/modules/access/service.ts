@@ -646,6 +646,8 @@ const FULL_VIEW_WRITES: Readonly<Record<string, string>> = {
 
 export class AccessService {
   private state: AccessState | null = null;
+  /** Clé du mémo des grilles compilées (méthode et version des projets à grille) ; `null` : à calculer. Voir `refreshGridGrants`. */
+  private gridMemoKey: string | null = null;
   private teamCache: { team: boolean; enabledAt: string | null; enabledBy: string | null } | null = null;
   private readonly denials = new Map<string, { at: number; repeated: number }>();
   /** Modules vus au dernier contrôle d'appel — relus par `filterResult` (port `stationCopies`, lot L5-3b). */
@@ -851,8 +853,39 @@ export class AccessService {
         // depuis une attribution dont le rôle couvre la lecture du N+1 (étape 1c, D-274), d'où les rôles et le catalogue.
         derivedReads: derivedReads(accounts, assignments, roles, ACCESS_RULES),
       };
+      this.gridMemoKey = null;
     }
+    this.refreshGridGrants(this.state);
     return this.state;
+  }
+
+  /**
+   * Grilles compilées des accès personnalisés (G1b-1, D-274) : `gridGrants`, calculé ici à la lecture de l'état, jamais écrit en
+   * base ni rangé dans un rôle. Mémo : la compilation dépend des types de la méthode de chaque projet à grille ; sa clé porte donc
+   * la méthode et la version de ces projets (`projects.method_key`, `method_version`), relues à **chaque appel** de `load()` — une
+   * migration du projet vers une autre version recalcule `gridGrants` seulement, dans la même session. Une version publiée ne
+   * change jamais sous le même numéro (`methods.updateDraft` refuse une version publiée, `IMMUTABLE`) et un projet n'emploie
+   * jamais un brouillon (`projects.create`, `projects.migrate`) : la clé n'a besoin de rien d'autre. Sans aucune attribution à
+   * grille : aucune lecture, aucun coût. Projet introuvable ou méthode illisible : aucune permission.
+   */
+  private refreshGridGrants(state: AccessState): void {
+    const projectIds = [...new Set(state.assignments.map((a) => gridOfAssignment(a)?.projectId).filter((id): id is string => id !== undefined))].sort();
+    if (projectIds.length === 0) return;
+    const key = projectIds
+      .map((id) => {
+        const row = this.s.db.get<{ method_key: string; method_version: string }>('SELECT method_key, method_version FROM projects WHERE id = ?', id);
+        return `${id}=${row ? `${row.method_key}@${row.method_version}` : ''}`;
+      })
+      .join('|');
+    if (key === this.gridMemoKey) return;
+    state.gridGrants = compileGridGrants(state.assignments, (projectId) => {
+      try {
+        return this.s.projects.methodOf(this.s.projects.get(projectId)).objectTypes;
+      } catch {
+        return null;
+      }
+    });
+    this.gridMemoKey = key;
   }
 
   /**
