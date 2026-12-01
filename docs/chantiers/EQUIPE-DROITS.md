@@ -1915,3 +1915,20 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     - **Limite** : seule la cible (`toId`) est contrôlée, comme écrit ; la source (`fromId`) reste décidée par le dispatcher
       (`links.create` sur l'élément source). Un lien d'un genre interne vers un élément non lu **du même projet** est refusé de la même
       façon (la règle écrite ne distingue pas le genre).
+  - **Point 2, décision (e)** (`src/backend/modules/access/service.ts`, `readsProjectDependencies` : première ligne
+    `readsWholeProject(...)` retirée ; commentaires de `maskDependencies` et de la fonction mis à jour ; `ACCESS_NOTICES` : « ou tout
+    son projet (sa fiche et chaque élément) » retiré, remplacé par « lire le projet ne suffit pas : un élément supprimé non lu reste
+    réduit ou masqué »).
+    - Essai nouveau `tests/integration/equipe-droits-1b-r1-clause-b.test.ts` (2). **Rouge d'abord** : pour Pia (toutes les actions
+      vivantes de « Travaux » la nomment), l'action supprimée de Bruno sortait en clair dans l'onglet de « Fermé » (`typeLabel`
+      « Action », `start` 2026-05-01, `due` 2026-05-20, `projectName` « Travaux », `nature` « real »). **Vert** : réduite (référence,
+      titre, `deleted: true`, ni type, ni dates, ni projet) ; sous sa propre action (même projet) : masquée. Garde : Léa (lit tout sans
+      condition) et le poste seul la voient en clair comme avant (clause (a)).
+    - **Essai changé** `tests/integration/equipe-droits-1b-charge.test.ts` (portefeuille de 20 projets) : ancienne attente — 20 appels
+      de `readsWholeProject` (un par projet, mémo) ; nouvelle attente — **0** (la vue ne décide plus « lit chaque élément ») ; les 20
+      appels de `readsProjectDependencies` (mémo par projet, clause (c)) sont gardés.
+    - **Mutation (e1)** clause (b) remise (`readsWholeProject`) : 2 rouges (Pia, charge), retirée. **La mutation c1 de 1b est sans
+      objet** : il n'y a plus de clause (b) à rendre au lecteur « @moi » ; rejouée pour mémoire sous sa forme d'origine (clause (b) par
+      `projects.get` seul) : 4 rouges (Pia de (e), Pia de la décision 1, Max de `access-portfolio-export`, charge), retirée.
+    - Rejeu : `equipe-droits-1b*`, `access*`, `portfolio*`, `link-ends*`, `acces-fuites*`, masquage (unit, unit-web) : 41 fichiers
+      verts, 1 ignoré (205 essais, 6 ignorés) ; `npm run typecheck` : 0 erreur.
