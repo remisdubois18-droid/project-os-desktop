@@ -133,8 +133,9 @@ describe('TB-7 — tableau blanc : un seul fichier passe à son éditeur ; le re
     // Trois fichiers, sans la liste `items` : même phrase.
     expect(play(await board(), 'onDropCapture', { types: ['Files'], files: [file, file, file], getData: () => '', dropEffect: '' } as never)).toMatchObject({ prevented: true, stopped: true, message: DROP_SEVERAL });
     // Plusieurs fichiers **avec** un contenu mis en forme ou une adresse : la phrase d'avant (seul « plusieurs fichiers » change).
-    expect(play(await board(), 'onDropCapture', { ...transfers.twoFiles(), types: ['text/html', 'Files'] })).toMatchObject({ prevented: true, message: DROP_REFUSED });
-    expect(play(await board(), 'onDropCapture', { ...transfers.twoFiles(), types: ['text/uri-list', 'Files'] })).toMatchObject({ prevented: true, message: DROP_REFUSED });
+    const twoFilesWith = (type: string) => ({ ...transfers.twoFiles(), types: [type, 'Files'] });
+    expect(play(await board(), 'onDropCapture', twoFilesWith('text/html'))).toMatchObject({ prevented: true, message: DROP_REFUSED });
+    expect(play(await board(), 'onDropCapture', twoFilesWith('text/uri-list'))).toMatchObject({ prevented: true, message: DROP_REFUSED });
     // Carte d'idées et procédure : plusieurs fichiers déposés gardent la phrase des schémas.
     for (const content of [sampleMindmap(), sampleProcedure()]) expect(play(await open(content), 'onDropCapture', transfers.twoFiles())).toMatchObject({ prevented: true, stopped: true, message: DROP_REFUSED });
   });
