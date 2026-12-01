@@ -4031,3 +4031,23 @@ registre, `DECISIONS.md`, `STATUS.md`. *(Orchestrateur, moment A, D-276.)*
 
 **Rapport final** (journal de la fiche, puis réponse courte) : les réponses D-276 rappelées en tête, puis chaque bloquant et
 mineur « fait » avec sa section, les sorties réelles du point 9, les points encore ouverts, les demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
+
+### 2026-12-01 — S0 et sa relance 1 intégrées ; S1 (contrat) écrite par la coordination
+
+- **Moment C de la relance 1 de S0** (niveau 3, Fable 5.2, tête `344aac934`) : « à corriger », trois corrections de texte
+  (R1 `parseStoredAccessProfile` : `null` gardait deux sens ; R2 § 0, hors projets ; R3 cas 16) et dix mineurs, aucune sur le
+  modèle ; les neuf points de la consigne sont appliqués fidèlement, aucun ajout n'ouvre un droit. **Appliquées par la
+  coordination à l'intégration**, mot pour mot (fusion `9ea675a21`, puis commit de correction). *(Orchestrateur, D-276.)*
+- **Demandes de S0** : S0-D4 (cas qui retirent quelque chose) **dit au propriétaire** le 2026-12-01 ; S0-D5 **accordée au plus
+  prudent** (un exemple homonyme d'un rôle existant n'est pas créé ; même question pour le rôle système « Suppression », à
+  trancher au moment A de S3a) ; S0-D6 : **préalable de S3a et S3b**, à faire trancher par SD (réalignement d'un poste à jour sur un
+  point plus ancien, réaligner ou refuser de synchroniser, exemple supprimé ailleurs) ; S0-D7 : passages nommés au moment A de
+  chaque tranche (SD sur S3b, GANTT-LIENS sur S5, BAO-4 sur S3a). *(Orchestrateur, D-276.)*
+- **S1, contrat** (coordination, titulaire du contrat ; § 5 de la conception, corrections R1 et m2 comprises) :
+  `src/core/contracts/api/access.ts` et `src/backend/modules/access/index.ts` (refus `UNSUPPORTED` de tout profil, rien
+  d'écrit) ; essais `tests/unit/equipe-droits-s1-contrat.test.ts` (10) et `tests/integration/equipe-droits-s1-indisponible.test.ts`
+  (1). Sorties réelles : `npm run typecheck` code 0 ; `npm run lint:boundaries` « conformes » ; les deux essais « Tests 11 passed
+  (11) » ; `access.test.ts`, `equipe-droits-*` (unité, `unit-web`, intégration), `integration/access.test.ts`, `sharing*` :
+  « Test Files 50 passed (50) · Tests 361 passed (361) » ; contre-épreuves : refus `UNSUPPORTED` de `access.createRole` retiré →
+  « Refus UNSUPPORTED attendu », 1 échec ; règle « `profile` exige `profileId` » retirée → « Tests 1 failed | 9 passed (10) ».
+  Journal des contrats : `docs/CONTRACTS.md` § 8. Relecture indépendante du moment C de S1 : à suivre. *(Orchestrateur, D-276.)*
