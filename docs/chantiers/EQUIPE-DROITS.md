@@ -112,7 +112,7 @@ règle de droits, désormais portée par la grille (D-274 (1)) ; **T** technique
 - CH-267 : `src/renderer/features/projects/ProjectPage.tsx` (l. 288-296, bouton et menu de création) — étape 3a.
 - CH-272 : `src/backend/modules/people/**`, `src/renderer/features/people/**`, `tests/integration/bao4-fusion.test.ts` (essais 8 (a) et 8 (b)) — étape 5b.
 - CH-273 : `src/backend/modules/access/service.ts` (l. 831, appel de `derivedReads`) — étape 1c.
-- CH-277 : `src/backend/modules/access/service.ts` (`filterResult` : `items.list`, `links.list`, `baselines.list` ; `maskDependencies`, `readsProjectDependencies`, `ACCESS_NOTICES`), `src/core/access/masking.ts`, `src/core/portfolio/dependencies.ts` (`REPLACEMENT_END_LABEL` et son commentaire), commentaires de `src/renderer/features/portfolio/shared.tsx` et `src/core/portfolio/dependency-graph.ts`, `src/core/finance/earned-value.ts` (`wholeProjectReadable`, après l'intégration de la relance 2 de BAO-24), `src/backend/modules/reports/service.ts` (`readableItems`), essais du masquage et des liens nommés par la consigne (attentes changées volontairement) — étape 1b.
+- CH-277 : `src/backend/modules/access/service.ts` (`filterResult` : `items.list`, `links.list`, `baselines.list` ; `maskDependencies`, `readsProjectDependencies`, `ACCESS_NOTICES`), `src/core/access/masking.ts`, `src/core/portfolio/dependencies.ts` (`REPLACEMENT_END_LABEL` et son commentaire), commentaires de `src/renderer/features/portfolio/shared.tsx` et `src/core/portfolio/dependency-graph.ts`, `src/core/finance/earned-value.ts` (`wholeProjectReadable`, après l'intégration de la relance 3 de BAO-24), `src/backend/modules/reports/service.ts` (`readableItems`), essais du masquage et des liens nommés par la consigne (attentes changées volontairement) — étape 1b.
 *(Orchestrateur, moment A, D-274.)*
 
 ## Étape 0 — inscriptions et transferts (coordination, faite le 2026-11-27)
@@ -766,8 +766,8 @@ dans un `it` à part, nommé, que l'intégration recalera. **Mutations** : nivea
    (`src/backend/modules/core/baselines.ts` l. 46 ; contrat `entities.ts` l. 584 inchangé) ; essai écrit (§ 3.5 : « lecture du code »).
 6. **Décision 2, consommateurs** (passage CH-277, ces passages seuls) :
    - `src/core/finance/earned-value.ts`, `wholeProjectReadable` (l. 545-548) : exige aussi une décision entière (`always`, `granted`) sur
-     `items.get`. **Ce fichier est tenu par la relance 2 de BAO-24** : ce point se fait **en dernier**, après avoir fusionné
-     `claude/orch-sauvegarde` **qui contient la relance 2 intégrée** (journal d'intégration de la fiche BAO-24) ; sinon, demande à la
+     `items.get`. **Ce fichier est tenu par BAO-24 (relance 2 intégrée, relance 3 lancée le 2026-12-01)** : ce point se fait **en dernier**, après avoir fusionné
+     `claude/orch-sauvegarde` **qui contient la relance 3 intégrée** (journal d'intégration de la fiche BAO-24) ; sinon, demande à la
      coordination et laisser ce point. Essais `bao24-*` : relancés, jamais modifiés ; un essai nouveau
      `equipe-droits-1b-valeur-acquise` (Wil : « lecture partielle »).
    - `src/backend/modules/reports/service.ts`, `readableItems` (l. 214-221) : `scope: null` seulement si `readsEachItem(project.id,
