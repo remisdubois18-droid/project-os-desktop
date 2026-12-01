@@ -850,3 +850,122 @@ sans champ de campagne → liste vide) à confirmer au moment C ; demande 7 déj
 - Cas rares confirmés au plus prudent : aucune génération depuis une copie partielle (`generateDocument` absent) ; réserves sans champ
   de campagne : liste vide dans le procès-verbal, jamais toutes les réserves du projet.
 - M5 attend BAO-13 étape 2. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+## BAO-14 M5 et procès-verbal version 2, lancement (moment A, ORCH)
+
+- Relecture indépendante du moment A (niveau 1, Opus 5.5) : « conforme avec réserves » ; corrections reprises ci-dessous. *(Orchestrateur, moment A, D-274.)*
+- **Constat de la coordination** : Arbre relevé sur `82b70b1ad` (même code que `196f18099` ; branche `claude/orch-sauvegarde`). Aucune des deux demandes n'est faite : `ListRestriction` est toujours déclaré dans `src/core/quality/proces-verbal.ts` l. 23-26 ; `generique.pv_recette` est en version 1 (`src/core/documents/library-deliverables.ts` l. 105) ; le libellé « Fin de l’étape « … » » est écrit en ligne à six endroits. Aucune branche non intégrée ne porte ce travail (`origin/claude/bao-14-recette`, `bao-13-*` : 0 commit en avance sur la tête). Aucun niveau 3 exigé : M5 ne change que des types ; la version 2 ajoute une liste sous la restriction et la lecture par type déjà relues au niveau 3 ; D8 ne change aucun texte rendu. *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 1 : Opus 5.5, effort moyen.** Raison : un type à dériver du contrat et une version de modèle ; aucune règle, aucun droit,
+  aucune donnée personnelle nouvelle (colonnes `ref`, `titre`, `statut` seulement) ; la restriction des listes et la lecture par type
+  sont déjà faites et relues au niveau 3. Branche `claude/bao-14-pv-m5`, partie de `5be6bcb56` ou plus récente (branche `claude/orch-sauvegarde`). **UC** :
+  UC-25 (procès-verbal prérempli, réserves de la campagne comprises), UC-16 en partie. Aucun UC clos. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **M5 — un seul type, dérivé du schéma du contrat.** Dans `src/core/contracts/api/documents.ts`, juste après la fin de
+   `documentsParams` (l. 1194), deux types exportés et rien d'autre :
+   `export type GenerateParams = z.infer<(typeof documentsParams)['documents.generate']>;` et
+   `export type ListRestriction = NonNullable<GenerateParams['restrictLists']>[number];` (même forme que `PackRecordParams`,
+   `packs.ts` l. 168). Aucun schéma changé. Puis les copies sont retirées et remplacées par ce type :
+   - `src/core/quality/proces-verbal.ts` l. 23-26 (interface retirée ; `import type` du contrat ; l. 34, 37, 80 inchangées sinon) ;
+   - `src/backend/modules/documents/service.ts` l. 249-250 (alias local retiré ; l. 259, 262, 271, 3125, 3204 emploient le type
+     importé) ;
+   - `src/renderer/features/types.ts` l. 48 (`restrictLists: ListRestriction[]` dans `GenerateDocumentRequest`) ;
+   - `src/renderer/features/documents/GenerateDialog.tsx` l. 35 (prop `restrictLists?: ListRestriction[]`).
+   `ListRestriction` de `src/renderer/features/documents/export-scope.ts` l. 15 est **une autre chose** (recherche et masquage de la
+   Liste) : ne pas y toucher ; un fichier qui importerait les deux renomme à l'import. *(Orchestrateur, moment A, D-274.)*
+2. **Version 2 de `generique.pv_recette`** (`library-deliverables.ts`, passage ci-dessous) : `version: 2` (l. 105) ; une ligne
+   `{ kind: 'table', list: 'reserves_campagne', columns: SHORT_COLUMNS }` juste après `{{reserves}}` (l. 117) ; commentaire d'en-tête : un paragraphe inséré après l. 9 : « Version 2 : liste `reserves_campagne` (`ref`, `titre`, `statut`) ; les autres emplacements gardent leur nom et
+   leur sens. » C'est le texte de `c69f66c76` (`git show c69f66c76 -- src/core/documents/library-deliverables.ts`, partie du
+   procès-verbal seulement). Aucun autre modèle touché. Les copies déjà ajoutées gardent leur version. *(Orchestrateur, moment A, D-274.)*
+3. **Alignement de BAO-14** (D5 de la fiche BAO-13, l. 240-246) : `tests/fixtures/bao14/methode.ts` l. 124-140, `PV_BINDINGS` reçoit
+   `{ slot: 'reserves_campagne', kind: 'list', typeKey: 'reserve', label: 'Réserves', filter: 'all', columns: ref→ref, titre→title,
+   statut→state }` et le commentaire dit « v2 ». Effets voulus, écrits au journal (ancienne → nouvelle attente) :
+   `tests/integration/bao14-proces-verbal.test.ts` l. 71 (`report.lists` a une seconde liste `reserves_campagne`, 1 ligne), l. 72-75,
+   l. 102-105, l. 139-142, l. 146-147, l. 183-186 (réserve : 1 au lieu de 0, identifiant `r1` rangé, jamais rendu : l. 106-110
+   inchangées) ; `tests/e2e/bao14-recette.spec.ts` l. 229 et suivantes : le fichier porte « Bulletin de décembre à revoir » (CP-1) et
+   jamais « Report non repris » (CP-2). `proces-verbal.ts` n'a rien d'autre à changer : `campaignRestriction` envoie déjà les réserves
+   (l. 42). *(Orchestrateur, moment A, D-274.)*
+4. **Lecture** (décidé par la coordination, D-274) : une liste de réserves fait lire le type « Réserve » à la génération (`assertReadsEveryUsedItem`, règle existante,
+   inchangée). Constat à écrire au journal, avec un essai : Nadia, qui lit les exécutions mais pas les réserves, génère le
+   procès-verbal version 2 relié : refus d'aujourd'hui, même texte ; rien n'est écrit. Aucun droit nouveau. *(Orchestrateur, moment A, D-274.)*
+5. **Guide 05** (`docs/guide/05-phases-jalons.md`, section « La recette », l. 233-236) : retirer « la liste des réserves de la campagne
+   attend la version 2 du modèle (BAO-13) ; » ; garder « après la version 2 du modèle, générez un nouveau procès-verbal » et écrire à l. 235-236 la limite de lecture : « ni toutes les réserves » (décidé, D-274) ; dire ce
+   qui est vrai sur le produit pour une copie déjà ajoutée en version 1 (vérifié par un essai, aucun geste inventé). **Guide 08**
+   (passage CH-279) : une phrase après la l. 192 sur la version 2 (liste « Réserves » de la campagne), et la phrase des l. 190-192 « la préparation et le suivi de la recette sont l'objet du chantier recette (BAO-14), à venir » corrigée (BAO-14 est intégré). *(Orchestrateur, moment A, D-274.)*
+6. **Catalogue de BAO-13** (passage) : `tests/integration/bao13-bibliotheque.test.ts` l. 25 (titre : « procès-verbal et bilan en
+   version 2 »), l. 29 (`[1, 1, 1, 2]` → `[1, 1, 2, 2]`), l. 47-49 (`reserves_campagne` ajouté aux emplacements et
+   `reserves_campagne: ['ref', 'statut', 'titre']` aux listes), l. 97 (version 2 pour le bilan **et** le procès-verbal). Anciennes et
+   nouvelles attentes au journal. *(Orchestrateur, moment A, D-274.)*
+
+**Fichiers** (seuls modifiables) : `src/core/quality/proces-verbal.ts`, `tests/fixtures/bao14/**`, essais `bao14-*`
+(`tests/unit`, `tests/integration`, `tests/unit-web`, `tests/e2e`), guide 05 (l. 233-236 seulement ; l. 235-236 : « ni toutes les réserves »), cette fiche ; par le passage
+CH-279 : `src/core/contracts/api/documents.ts` (deux types après l. 1194), `src/backend/modules/documents/service.ts`
+(l. 249-250 et les emplois du type : l. 259, 262, 271, 3125, 3204 ; **rien d'autre**, en particulier jamais l. 2413), `src/renderer/features/types.ts`
+(l. 48), `GenerateDialog.tsx` (l. 35), `library-deliverables.ts` (paragraphe après l. 9, l. 105, 117), `bao13-bibliotheque.test.ts` (l. 25, 29, 47-49, 97),
+`docs/guide/08-documents-modeles.md` (une phrase après l. 192 et la correction des l. 190-192). Jamais `.github/`, `access/**`, `sources.ts`, aucun autre schéma. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** *(Orchestrateur, moment A, D-274.)*
+- **Garde de source (M5)** : `tests/unit/bao14-type-restriction.test.ts` lit `src/` et n'admet aucune déclaration `type`/`interface` de forme `{ typeKey: string; itemIds: string[] }` hors du contrat (le schéma zod l. 1118 et le cast de `storedRestriction` l. 263 restent admis ; `export-scope.ts` exclu) (rouge sur la tête : trois copies). Plus un essai de type
+  (`expectTypeOf`) : `ListRestriction` du contrat égale le type de `pvDialogProps(...).restrictLists[number]` et celui de
+  `GenerateDocumentRequest['restrictLists'][number]`.
+- **Version 2** : Marc génère le procès-verbal de CP-1 : la liste « Réserves » porte sa réserve, jamais celle de CP-2 ni « Réserve
+  d’ailleurs » ; `restricted` dit 1 réserve. Paul génère sans `restrictLists` : toutes les réserves du projet, comme une liste
+  ordinaire. Claire régénère : la réserve rangée est réappliquée, la liste ne s'élargit pas. Nadia (point 4) : refusée, rien écrit.
+  Hugo garde une copie ajoutée en version 1 : elle reste en version 1 et se génère comme avant.
+- **Catalogue** : `bao13-bibliotheque` rouge sur la tête avec les nouvelles attentes, vert après.
+- **e2e** du troisième parcours de `tests/e2e/bao14-recette.spec.ts` : fichier avec la réserve de CP-1, sans celle de CP-2. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** (chacune appliquée seule, puis retirée ; chacune tuée) : (m1) `ListRestriction` redéclaré dans `proces-verbal.ts` ;
+(m2) champ `itemIds` renommé dans le schéma `documents.generate` du contrat (essai local, jamais poussé) (rouge par `npm run typecheck`) ; (m3) `reserves_campagne` sans restriction
+(réserves de CP-2 écrites) ; (m4) procès-verbal laissé en version 1 ; (m5) réserve rangée non réappliquée à la régénération. *(Orchestrateur, moment A, D-274.)*
+
+**Rejeu** : `tests/unit/bao14-*`, `tests/integration/bao14-*`, `tests/unit-web/bao14-*`, `tests/unit/bao13-*`, `tests/integration/bao13-*`,
+`tests/unit/documents*`, `tests/integration/documents*`, `a2-`, `b2-`, `b3-`, `acces-regeneration`, `doc-modeles-deux-postes`, les
+essais d'écran qui citent `GenerateDialog` ou `GenerateDocumentRequest`, `tests/integration/scr-p-pack.test.ts` ; `npm run typecheck` ;
+`npm run lint:boundaries` ; `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts
+tests/e2e/bao13-modeles-livrables.spec.ts tests/e2e/documents.spec.ts`. `check-overlaps --statique --chantier BAO-14` au début et à la fin. *(Orchestrateur, moment A, D-274.)*
+
+---
+
+### Ordre et parallélisme
+
+- Les deux sessions peuvent tourner **en parallèle**. Un seul fichier commun : `src/backend/modules/documents/service.ts`, à des lignes
+  distinctes (M5 : l. 249-271, 3125, 3204 ; D8 : l. 2413 et un import). Même schéma que CH-273 (`sharing.ts`, lignes distinctes). Les
+  deux ajoutent un import en tête du fichier : conflit d'une ligne possible, réglé par l'orchestrateur.
+- Ordre d'intégration proposé : BAO-14 M5 d'abord (contrat), puis BAO-13 D8 (fusion de la tête avant de pousser).
+- Sessions en cours : aucun chevauchement. BAO-24 relance 2 (`earned-value.ts`, `bao24-*`, guide 06) et EQUIPE-DROITS 1b (CH-277 :
+  `access/service.ts`, `masking.ts`, `portfolio/dependencies.ts`, `reports/service.ts`) ne touchent aucun de ces fichiers. TB-6 reste
+  hors du contrat des documents.
+
+### Passages à inscrire (inscrits au registre par la coordination)
+
+- **CH-279 — BAO-14 M5 et procès-verbal v2** (titulaire pendant la tranche : BAO-14 ; FICHIER_ATTRIBUE_AILLEURS,
+  ATTRIBUTION_DOUBLE) :
+  - `src/core/contracts/api/documents.ts` : deux types exportés juste après l. 1194 (fin de `documentsParams`) ; aucun schéma changé.
+    Jeton du contrat des documents (CH-131) : rendu à BAO-14 pour cette tranche (file vide après BAO-13 étape 2). Entrée au journal
+    des contrats (§ 8) par l'orchestrateur.
+  - `src/backend/modules/documents/service.ts` (zone SD) : l. 249-250 (alias retiré), emplois l. 259, 262, 271, 3125, 3204, un import.
+    Annonce P-6 à SD.
+  - `src/renderer/features/types.ts` (contrat d'interface, coordination) : l. 48.
+  - `src/renderer/features/documents/GenerateDialog.tsx` (SD) : l. 35. Annonce P-6 à SD.
+  - `src/core/documents/library-deliverables.ts` (BAO-13) : paragraphe de commentaire après l. 9, l. 105 (`version: 2`), une ligne après l. 117.
+    Annonce P-6 à BAO-13.
+  - `tests/integration/bao13-bibliotheque.test.ts` (BAO-13) : l. 25, 29, 47-49, 97 (attentes changées volontairement).
+    - `docs/guide/08-documents-modeles.md` (BAO-13) : une phrase après l. 192 et correction des l. 190-192 (BAO-14 est intégré).
+- **CH-280 — BAO-13 D8, libellé du jalon** (titulaire : coordination, responsable des étapes ;
+  FICHIER_ATTRIBUE_AILLEURS) :
+  - `src/backend/modules/portfolio/service.ts` (zone SEC) : l. 482 et un import.
+  - `src/core/portfolio/roadmap.ts` (BAO-17) : l. 58 et un import. Annonce P-6 à BAO-17.
+  - `src/renderer/features/projects/PhasesTab.tsx` (zones U, R, IDENTITE, non relancées, tenues par la coordination) : l. 258 et un import.
+  - `src/backend/modules/documents/service.ts` (zone SD) : l. 2413 et un import. Annonce P-6 à SD. Même fichier que le passage
+    précédent, lignes distinctes.
+  - `src/core/domain/phases.ts` et `src/backend/modules/core/phases.ts` (lignes citées) sont des fichiers de la coordination : confiés par la coordination à la session `claude/bao-13-libelle-jalon` pour la tranche (passage CH-280, avec les autres fichiers de D8) ; journal dans la fiche BAO-13.
+
+### Décisions de la coordination (D-274, au plus prudent, signalées au propriétaire)
+
+1. **Qui tient D8** : la coordination confie `src/core/domain/phases.ts` et `src/backend/modules/core/phases.ts` (lignes citées) à la session `claude/bao-13-libelle-jalon` pour la tranche, journal dans la fiche BAO-13 : passage **CH-280** (avec les autres fichiers de D8).
+2. **Qui écrit la version 2 du procès-verbal** : la session BAO-14, par le passage **CH-279** (avec les fichiers de M5) ; relecture du moment C au niveau 3 avec la sonde « Lou » rejouée ; annonce P-6 à BAO-13.
+3. **Effet sur la lecture** : décidé. C'est la règle existante de lecture par type (`assertReadsEveryUsedItem`) : un compte qui lit les exécutions mais pas les réserves ne génère pas le procès-verbal version 2 ; jamais une réserve dans un document pour qui ne la lit pas. Écrit au guide 05 (l. 233-236). Le point 4 se fait donc sans attendre.
+4. **Guide 08, l. 190-192** : la phrase est corrigée dans le passage CH-279 (BAO-14 est intégré).
+5. **Parallélisme** : deux consignes, deux sessions en parallèle ; M5 intégrée avant D8 en cas de conflit d'import.
