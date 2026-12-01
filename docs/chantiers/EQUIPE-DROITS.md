@@ -4365,3 +4365,47 @@ seulement sur une cible résolue au seul projet (S2b). *(EQUIPE-DROITS, S2a.)*
   - Mineurs gardés pour S2b : relecture « corps par corps » des 173 écritures de la Modification (§ 2.2, **[O]**) ; totaux du
     classement à figer par un essai ; `board.removeColumn` et `label.remove` (Suppression de « Projet et étapes ») touchent des
     cartes de toutes les rubriques : conforme au § 2.2, dit au propriétaire. *(Orchestrateur, D-276.)*
+
+## Étape S2b — noyau pur des droits simples, suite (D-275, D-276), lancement (moment A, ORCH)
+
+- Préalables remplis : S2a intégrée (`src/core/access/profiles.ts`, moment C de niveau 3 : « conforme avec réserves », aucune
+  élévation) ; décisions de la coordination de l'intégration de S2a (journal ci-dessus, 2026-12-01). S2b est **préalable de S3a** :
+  rien n'est ouvert aux comptes avant elle. *(Orchestrateur, moment A, D-276.)*
+- Relecture indépendante de cette consigne (moment A, niveau 3, Fable 5.2) : « prête avec corrections » ; neuf corrections reprises
+  (liste des dix-neuf retrouvée, dont trois lectures ; liste fermée de ce qui reste une Modification ; `people.merge` rangée avec
+  le cas 20 ; phrase du refus avec rubrique et droit ; type à deux traits ; CH-296 étendu). Charge trop lourde : **coupée en S2b**
+  (points 2 à 6 ci-dessous) **et S2c** (relecture « corps par corps », lancée après S2b). *(Orchestrateur, moment A, D-276.)*
+- **⚠️ Niveau 3 : Fable 5.2, effort moyen.** Raison : calcul des droits (une écriture mal classée ouvrirait une suppression).
+  Branche `claude/equipe-droits-s2b`, partie de `claude/orch-sauvegarde` (tête du lancement). **UC** : UC-08, UC-36. Passage **CH-296** (étendu à S2b et S2c par la coordination, essais `tests/unit/equipe-droits-s2b-*` compris). **Noyau pur** : rien n'est branché au service, à l'écran ni à la synchronisation. *(Orchestrateur, moment A, D-276.)*
+
+**Attendu**, un commit par point, dans cet ordre (la conception `docs/conception/droits-simples-2026-12-01.md` fait foi ; une
+contradiction avec le code : demande, jamais un choix silencieux)
+1. **Reporté à S2c** (relecture « corps par corps » des écritures ouvertes par la Modification) : rien à faire ici.
+2. **`people.merge`** (décision de la coordination, intégration de S2a) : même droit que `people.remove` (cas 20 : Suppression sur
+   les neuf rubriques sur tout l'espace, ou l'administrateur) ; retirée de `PROFILE_PEOPLE_LIST_WRITES` **et ajoutée à `PROFILE_OUTSIDE_PROJECT_DELETE_SIBLINGS`** (`profilePlaceOf` teste la liste des personnes avant les méthodes d'espace : les deux sont nécessaires ; les cinq du cas 20 restent ceux du § 2.2) ; `people.unmerge` reste en Modification (il n'efface rien) ; attentes de S2a touchées : `-classement` l. 147, `-suppression` l. 43 et 76-77 ; essai aussi sur tout l'espace : Modification partout refuse, Suppression partout accorde ; essai : Paul, en
+   Modification sur un projet, ne fusionne pas deux personnes ; mutation : la remettre en Modification.
+3. **Dix-neuf méthodes à cible « entité »** (§ 2.1, **[H]** ; liste : demande G1a-D2 n° 2 de cette fiche, cherche « 19 capacités nommées » ; trois sont des lectures déjà comprises dans la Lecture (`meetings.slideDeck`, `documents.reusePlan`, `documents.inspectFile`) : à dire, rien à ouvrir ; seize écritures à prouver) : prouvées une à une (fichier et ligne du service) ; pour chacune, la rubrique de l'élément dont
+   elle dépend et le droit (Modification ou Suppression). Une que tu ne peux pas classer sans doute : refusée à tout profil (comme
+   dans S2a), dite au journal. Essais : accordée avec la rubrique en entier, refusée sans elle. La preuve couvre un type à deux traits (ordre de `GRID_ELEMENT_LINE_ORDER`, `domains.ts` l. 49 : un type « réunion » et « document » est en Réunions) : une méthode de `docReview.*` ou `documents.*` ouverte au projet ne doit pas agir sur lui avec Documents seule ; sinon refusée, dite au journal.
+4. **Mots des refus** : une fonction pure `profileRefusalText({ accountName, label, rubric, right })` aux mots du § 2.2 (l. 227-229), complétés ainsi (**choix de la coordination, réversible**) : « le compte « Paul » ne peut pas : Supprimer un objet. Il faut la Suppression sur « Tâches ». Demandez ce droit à une personne qui gère les accès du projet. » ; `rubric` vaut une clé de rubrique, `'toutes'` (« sur toutes les rubriques ») ou `null` (phrase du milieu omise) ; sans nom d'élément, sans clé de type ni identifiant ; `decision.ts` n'est pas
+   changé (le branchement est pour S3a). Essais : phrase entière attendue pour chaque droit.
+5. **Changer le type d'un élément** (§ 2.6 iii, **[H]**) : lire `items.update` (`src/core/contracts/api/core.ts`, vers l. 497) et
+   son service ; dire au journal si le type se change, et par quelle méthode ; rien à coder si aucune méthode ne le fait.
+6. **Totaux du classement figés** par un essai (nombre de capacités par rubrique, hors rubriques, « à confirmer ») ; les treize
+   écritures refusées à tout profil restent refusées (décision de la coordination), l'essai les nomme.
+
+**Essais** (`tests/unit/equipe-droits-s2b-*.test.ts`, rouges d'abord quand c'est possible). Les attentes de S2a qui changent par le point 2 : ancienne et nouvelle au journal ; aucune autre ne change. **Mutations**, chacune tuée, sortie réelle au
+journal :  `people.merge` en Modification ; une des dix-neuf accordée sans
+sa rubrique ; un identifiant ou une clé de type dans la phrase du refus.
+
+**Fichiers** : `src/core/access/profiles.ts`, essais `tests/unit/equipe-droits-s2a-*` (attentes du point 2 seulement) et
+`tests/unit/equipe-droits-s2b-*` (nouveaux), `docs/chantiers/EQUIPE-DROITS.md` (journal, à la suite de cette consigne). **Lecture
+seule** : le contrat, `src/core/access/**` hors `profiles.ts`, `src/backend/modules/**`, `src/renderer/**`, la conception.
+**Jamais** : `catalog.ts`, `decision.ts`, un contrat (demande), le registre, `.github/`. *(Orchestrateur, moment A, D-276.)*
+
+**Rejeu** : `tests/unit/access.test.ts`, `tests/unit/equipe-droits-*`, `tests/integration/equipe-droits-*`,
+`tests/integration/access.test.ts`, `sharing*`, un vitest à la fois ; `npm run typecheck` ; `npm run lint:boundaries` ;
+`node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` au début et à la fin. *(Orchestrateur, moment A, D-276.)*
+
+**Rapport final** : UC, fichiers, seize écritures prouvées (et trois lectures), commandes et sorties
+réelles, mutations, limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
