@@ -2659,7 +2659,11 @@ l’application (format 3 ; ce poste lit le format 2). Mettez l’application à
   (1484) ». Un seul vitest à la fois.
 - `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. ».
   `npm run lint:overlaps` : « aucun chevauchement trouvé » (code 0). `npm run licenses` : code 0.
-- Suite entière `npx vitest run` : en cours au moment de ce commit ; résultat inscrit par le commit suivant de la branche.
+- Suite entière `npx vitest run` (44 minutes) : « Test Files 1 failed | 2105 passed | 5 skipped (2111) · Tests 1 failed | 24377
+  passed | 2 expected fail | 129 skipped (24509) ». Le seul échec est `tests/unit-web/ui-sombre-clair-identique.test.ts`, « la
+  base est lisible (historique git présent) » : `fatal: invalid object name '990da057'`. Ce commit n'est pas dans le clone
+  partiel de la session (`git rev-parse --is-shallow-repository` : `true`) ; l'essai et les fichiers qu'il lit ne sont pas
+  touchés par TB-7. Non rejoué sur un clone complet : à rejouer par la coordination au moment C.
 - `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés…) ». Puis, **deux fois de suite sans changement** :
   `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/tableau-blanc-7-images.spec.ts
   tests/e2e/tableau-blanc-5-parcours.spec.ts tests/e2e/tableau-blanc-6-exports.spec.ts
