@@ -220,11 +220,7 @@ async function world(): Promise<World> {
 
 /** Sondes des quatre copies, sur le code de la branche. `account` : compte décidé ; la copie 4 décide pour le compte choisi sur le poste. */
 function sondes(app: BackendApp) {
-  type Access = {
-    readsWholeProject(a: AccessAccount | null, p: string): boolean;
-    readsAllItems(a: AccessAccount | null, p: string, withDeleted: boolean): boolean;
-    readsAllLiveItems(a: AccessAccount | null, p: string): boolean;
-  };
+  type Access = { readsWholeProject(a: AccessAccount | null, p: string, options?: { withDeleted?: boolean; card?: boolean; derived?: boolean; strict?: boolean }): boolean };
   const session = app.requireSession();
   const access = accessService(session) as unknown as Access;
   const reports = session.service<{ readsEachItem(p: string, withDeleted: boolean): boolean }>('reports', () => {
@@ -240,8 +236,9 @@ function sondes(app: BackendApp) {
   };
   return (account: AccessAccount | null, selected: boolean, projectId: string, withDeleted: boolean): Record<Copy, Answer | '—'> => ({
     '1 readsWholeProject': withDeleted ? '—' : say(() => access.readsWholeProject(account, projectId)),
-    '2 readsAllItems': say(() => access.readsAllItems(account, projectId, withDeleted)),
-    '3 readsAllLiveItems': withDeleted ? '—' : say(() => access.readsAllLiveItems(account, projectId)),
+    // Point 2 : les copies 2 et 3 sont l'aide unique, avec les options de leurs neuf appels (`access/service.ts`).
+    '2 readsAllItems': say(() => access.readsWholeProject(account, projectId, { card: false, derived: false, withDeleted })),
+    '3 readsAllLiveItems': withDeleted ? '—' : say(() => access.readsWholeProject(account, projectId, { card: false, derived: false })),
     '4 readsEachItem': selected ? say(() => reports.readsEachItem(projectId, withDeleted)) : '—',
   });
 }
