@@ -2140,6 +2140,116 @@ reste, branches non intégrées comprises. Jamais un fichier de `src/`, `tests/`
 **Suite** : relecture indépendante de niveau 3 de la conception ; questions posées en une fois ; contrat de la première tranche écrit par
 la coordination (un seul titulaire) ; puis les tranches. *(Orchestrateur, moment A, D-275.)*
 
+### Journal de l'étape S0
+
+- 2026-12-01 — **étape S0, restitution de la session** (branche `claude/equipe-droits-s0`, depuis `eb198fa54`). *(Session EQUIPE-DROITS S0.)*
+  - **UC** : UC-36, UC-08 (conception seule : aucun dit « vérifié »).
+  - **Fichiers** : `docs/conception/droits-simples-2026-12-01.md` (nouveau), cette fiche (ce journal). Aucun fichier de `src/`,
+    `tests/` ni `.github/`.
+  - **Lu** [V] : contrat `access.ts`, `sharing.ts`, `presets.ts`, `domains.ts`, `grid.ts`, `catalog.ts`, `reach.ts`, migrations
+    (tête : `access.0004_manager` ; `access.0005_custom_grid` seulement sur `claude/equipe-droits-g1b-1`, seize commits lus), écrans
+    `features/access/`, essais G0, G1a, 1c. Catalogue compté par un essai jetable : 676 méthodes (116 d'administration, 258
+    lectures, 302 écritures ; 95 toujours permises).
+  - **Modèle proposé** [P] : neuf rubriques (Projet et étapes, Tâches, Risques, Décisions, Budget, Temps, Réunions, Documents,
+    Autres éléments) tirées des seize lignes de G0 ; Lecture entière puis Modification et Suppression par rubrique ; la Suppression
+    est une liste du noyau (aucune quatrième nature, `catalog.ts` non touché) ; un profil est un rôle qui porte un réglage
+    (`AccessRole.profile`), droits calculés à la lecture de l'état ; aucune méthode nouvelle ; trois profils de base = les
+    niveaux du partage ; gestes sur le projet entier réservés au propriétaire et à l'administrateur.
+  - **Réemploi** [P] : le classement de G1a (`GRID_CAPABILITY_PLACES`, `gridLineOfTraits`) est gardé ; `compileGrid` n'est pas
+    repris tel quel (il énumère les lectures) ; G1b-1 se réemploie par relecture (migration, droits calculés, verrou des rôles
+    système, réponses 17 et 28), pas par fusion.
+  - **Contrat de S1** [V] sur une copie jetable hors dépôt (`git archive` de `eb198fa54`), un vitest à la fois : `tsc` nœud et
+    web 0 erreur ; `access.test.ts` 26 sur 26 ; `equipe-droits-g0-contrat` 15 sur 15 ; `equipe-droits-g1a-compilation` 36 sur 36 ;
+    `equipe-droits-1c-n1` 10 sur 10 ; `integration/equipe-droits-g0-indisponible` 1 sur 1 ; `integration/access` 10 sur 10 ; essai
+    jetable du contrat 5 sur 5 ; contre-épreuve : sans le refus `profile` de `access/index.ts`, `tsc` échoue. Texte exact au § 5.
+  - **Contrôle** [V] : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` : « aucun chevauchement trouvé » (sortie 0).
+  - **Découpage** [P] : huit tranches S1 à S8, au moins 42 heures d'agent (§ 6).
+  - **Questions proposées** (trois, § 7.1) : profils d'exemple livrés ou non (recommandé : non) ; les comptes en « Modification »
+    gardent-ils la suppression (recommandé : non) ; archiver demande-t-il la Suppression (recommandé : oui).
+  - **Cas tranchés au plus prudent** : dix-neuf, listés au § 7.2 (Lecture sans l'historique de l'assistant ; projet entier au
+    propriétaire ; restaurer = Suppression ; profils tenus par l'administrateur ; rôle d'avant qui ne lit qu'une partie jamais
+    converti seul ; « Valideur » d'avant en Lecture, « à revoir » ; …).
+  - **Limites** : rien de construit ; `npm run verify` non exécuté ; les listes de Suppression viennent des noms et libellés du
+    catalogue, à relire service par service en S2 ; hypothèses [H] non vérifiées (dix-neuf méthodes de module, lien entre projets,
+    « Annuler », poste ancien).
+  - **Demandes au coordinateur** : S0-D1 relecture de la synchronisation sur le § 2.5 (colonne `profile`, fusion d'un rôle,
+    poste ancien, point) ; S0-D2 passage à nommer sur le service des liens pour S5 ; S0-D3 inscrire au registre les tranches S1 à
+    S8 à leur moment A ; S0-D4 dire au propriétaire les cas tranchés 1, 2 et 16, qui retirent quelque chose à des comptes
+    d'aujourd'hui.
+
+- 2026-12-01 — **étape S0, relance 1, restitution de la session** (branche `claude/equipe-droits-s0`, depuis `9808cb90e`). *(Session EQUIPE-DROITS S0, relance 1.)*
+  - **Réponses du propriétaire rappelées (D-276, mot pour mot)** : (1) « Oui, quelques exemples » ; (2) « Il perd la suppression
+    (Recommandé) » ; (3) « Suppression (Recommandé) ». Appliquées telles quelles ; aucune décision prise à sa place.
+  - **Fusion** [V] : `git fetch origin claude/orch-sauvegarde && git merge --no-edit FETCH_HEAD` ; tête reçue `70d50a687` (la
+    consigne nommait `8a214da95`, qui en est un ancêtre : vérifié par `git merge-base --is-ancestor`) ; fusion `f668a09`,
+    **sans conflit** (`docs/chantiers/EQUIPE-DROITS.md` fusionné seul, les deux côtés gardés) ; aucun fichier de `src/` ne diffère
+    de `eb198fa54`.
+  - **UC** : UC-36, UC-08 (conception seule : aucun dit « vérifié »). **Fichiers** : `docs/conception/droits-simples-2026-12-01.md`,
+    cette fiche (ce journal). Aucun fichier de `src/`, `tests/`, `.github/`, ni le registre, `DECISIONS.md`, `STATUS.md`.
+  - **Un commit par groupe**, dans l'ordre : `41db774` (1), `0cb1275` (2), `8bc41ea` (3), `577c3e4` (4), `e26c9f4` (5),
+    `c574d84` (6), `bd1a9f2` (7), `2b106a4` (8), puis le commit du point 9 et de ce journal.
+  - **1. Réponses D-276 — fait** : § 0 (réponses, profils d'exemple, exemple de Marc et Paul gardé) ; § 7.1 (trois questions
+    marquées répondues, réponse mot pour mot) ; § 3 (« Partage : Modification » devient « Modification » sans Suppression) ;
+    § 2.2 (archiver = Suppression) ; § 2.4 (deux exemples, contenu marqué « lecture de la coordination, réversible », création,
+    suppression, jamais recréés, rôle « Contributeur » déjà là, poste mis à jour après coup) ; § 6 (migration et essais des
+    exemples, préalables de S1 et S2) ; § 7.2 cas 6 (plus étroit que la lecture de D-275) ; § 9. Contrôle [V] :
+    `grep -n "question [123]"` sur la conception ne rend **aucune ligne**.
+  - **2. B1 et m6 — fait**, § 2.5 : poste ancien (refus au rejeu, jamais rejoué, préalable de réalignement, essai), mot pour mot ;
+    seul ajout : « (S3b depuis la coupe du § 6) » après « Préalable de S3 », pour rester juste après m9. m6 : « il n'y a pas de
+    fusion… refusé sur `rev` » [V] (`service.ts` l. 5209) ; parenthèse et entrée « fusion d'un rôle » de « À relire par SD »
+    retirées. Lignes citées relues [V] : `dispatcher.ts` l. 287, `sync/service.ts` l. 1385-1387 et 3120-3147.
+  - **3. B2 — fait**, § 3 : proposition calculée sur tout ce que le profil donne une fois calculé ; exemple vérifié [V] dans
+    `presets.ts` (l. 18-24, 46) et `catalog.ts` (`items.update` l. 263, `timesheets.set` l. 516) ; deux mutations à l'essai de S6.
+  - **4. B3 — fait**, § 5.1 (commentaires de `AccessRole.profile` et d'`access.updateRole`), repris au § 5 et au § 2.4.
+  - **5. B4 — fait**, § 2.1 règle 3 (règle, bouton ou répétition qui archive) ; essai et mutation ajoutés à S2 (§ 6).
+  - **6. B5 et m7 — fait**, § 5.1 (champ `profiles` de `ProjectSharesView` avec son commentaire ; commentaire de
+    `access.shareProject`), repris au § 5 et au § 2.4 (`access.roles` est d'administration, `catalog.ts` l. 1202 [V]).
+  - **7. Mineurs — faits** : m1 § 2.3, § 3, § 7.2 cas 1 et § 0 (sept lectures, `catalog.ts` l. 714-719 et 726-734 [V]) ; m2 § 2.3
+    et cas 1 (l'Observateur seul) ; m3 § 6 (préalable « relecture SD (B1 et le point ouvert du réalignement) » sur S3a et S3b)
+    et § 3 (« les rôles système » retirés du temps 1) ; m4 § 2.6 (ii) ; m5 § 2.6 (v) ; m8 § 2.2 « Hors des projets », § 2.3 et
+    § 7.2 cas 20 ; m9 § 6 (S3a, S3b ; passages nommés : SD sur S3b, GANTT-LIENS sur S5, BAO-4 sur S3a) ; m10 § 7.2 (une phrase
+    simple par cas).
+  - **8. Point ouvert — fait**, § 7.3 : réalignement d'un poste à jour sur un point plus ancien ([H], `sync/realign.ts`
+    l. 923-925 relues [V] : colonnes communes seulement) ; parade proposée ; aucune version minimale trouvée (recherche par mots
+    dans le code de la synchronisation, pas une preuve).
+  - **9. Contrat de S1 revérifié** [V] sur une copie jetable hors dépôt (`git archive HEAD`, `node_modules` relié), un vitest à
+    la fois, seul (le fichier de verrou de la consigne n'existait pas). Les diffs du § 5 du document sont **identiques** à ceux
+    de la copie (comparés par un script). Sorties réelles :
+    - `npx tsc -p tsconfig.node.json` : code de sortie 0 ; `npx tsc -p tsconfig.web.json` : code de sortie 0 ;
+    - `tests/unit/access.test.ts` : `Tests 26 passed (26)` ; `equipe-droits-g0-contrat` : `Tests 15 passed (15)` ;
+      `equipe-droits-g1a-compilation` : `Tests 36 passed (36)` ; `equipe-droits-1c-n1` : `Tests 10 passed (10)` ;
+    - `tests/integration/equipe-droits-g0-indisponible.test.ts` : `Tests 1 passed (1)` ; `tests/integration/access.test.ts` :
+      `Tests 10 passed (10)` ;
+    - essai jetable du contrat (réécrit, B3 et B5 compris) : `Tests 5 passed (5)` ; ses types par un `tsc` dédié : 0 erreur ;
+    - contre-épreuve 1 (sans le refus `profile` d'`access/index.ts`) : `index.ts(108,83): error TS2322: Type '"none" | "profile" |
+      "read" | "write"' is not assignable to type '"none" | "read" | "write"'` ;
+    - contre-épreuve 2 (sans la règle « `profile` exige `profileId` ») : `Tests 1 failed | 4 passed (5)` ;
+    - contre-épreuve de type (`profile: 'x'` sur un rôle) : `TS2322: Type 'string' is not assignable to type 'AccessProfile'`.
+  - **Contrôle** [V] : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS`, au début et à la fin :
+    « Verdict : aucun chevauchement trouvé » (sortie 0) les deux fois.
+  - **Écarts relevés par rapport à la consigne** [V] : (a) « les noms de rôle ne sont pas uniques, `migrations.ts` l. 17 » : la
+    table `access_roles` est aux l. 27-29, sans `UNIQUE` sur le nom ; mais le **service refuse** un second rôle du même nom
+    (`service.ts` l. 5180 et 5210, `CONFLICT`, comparaison sans casse ni accents). (b) tête de `claude/orch-sauvegarde` :
+    `70d50a687`, pas `8a214da95`. (c) `tsconfig.node.json` ne lit pas `tests/` : les types de l'essai jetable ont été contrôlés
+    à part.
+  - **Propositions de cette relance** [P], non décidées : exemple homonyme d'un rôle existant **non créé** (*choix de la
+    coordination à confirmer*, § 2.4) ; S3 coupée en S3a (au moins 7 h) et S3b (au moins 4 h), total « au moins 43 heures » ;
+    BAO-4 placé sur S3a ; faire revenir ce qui est archivé demande la même main qu'archiver ; cas 20 (m8).
+  - **Hypothèses** [H] : une migration ne s'exécute qu'une fois par base (un exemple supprimé ne revient pas au redémarrage) ;
+    perte de la colonne `profile` au réalignement sur un point plus ancien ; changement de type d'un élément (cas 12).
+  - **Points ouverts** [O] : réalignement d'un poste à jour sur un point plus ancien (SD, avant S3) ; poste mis à jour après la
+    suppression d'un exemple ailleurs (réalignement, ou marque « exemple supprimé » qui voyage) ; exemple homonyme ; les dix-neuf
+    méthodes de module à cible « entité » (S2) ; lien entre projets ; « Annuler » face à la Suppression ; sort d'`access.presets`.
+  - **Limites** : rien de construit ; `npm run verify` non exécuté ; B3 et B5 ne sont prouvés que par le type et le schéma (le
+    service les prouvera en S3a) ; les phrases simples de m10 sont une rédaction, à relire avant d'être dites au propriétaire.
+  - **Demandes au coordinateur** : **S0-D4 (reprise)** dire au propriétaire les cas tranchés qui retirent quelque chose aux
+    comptes d'aujourd'hui : **1, 2, 3, 4, 10, 12, 15, 16, 17** (3, 4, 10 : perdus par Paul avec la réponse 2 ; 15 et 17 : un
+    rôle d'avant non revu perd tout en S7), plus le **cas 20** ajouté par m8 (aujourd'hui tout compte archive un modèle de
+    tableau) et le **cas 6** (plus étroit que la lecture de D-275) ; phrases prêtes au § 7.2. **S0-D5** confirmer ou changer le
+    sort de l'exemple homonyme d'un rôle existant (§ 2.4). **S0-D6** faire trancher par SD, avant S3 : le réalignement (§ 7.3),
+    le préalable de B1 (réaligner ou refuser de synchroniser) et le cas du poste mis à jour après la suppression d'un exemple.
+    **S0-D7** nommer les passages : SD (S3b), GANTT-LIENS (S5), BAO-4 (S3a, à confirmer). S0-D1 à S0-D3 inchangées.
+
 
 ## Étapes suivantes (non lancées)
 
