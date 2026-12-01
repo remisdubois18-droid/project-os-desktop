@@ -1,0 +1,815 @@
+# Droits simples : Lecture, Modification, Suppression, par rubrique, avec des profils
+
+Conception de l'étape S0 du chantier EQUIPE-DROITS (D-275 du 2026-12-01). **Aucun code** : ce document et le journal de la fiche.
+UC : UC-36 (comptes, rôles et droits), UC-08 (visibilité). Tête lue : `eb198fa54` de `claude/orch-sauvegarde`.
+Branche : `claude/equipe-droits-s0`. Passage : CH-295.
+
+Marques : **[D]** décision du propriétaire ; **[V]** vérifié dans le code à la tête (fichier et ligne) ou par une commande ;
+**[P]** proposition de cette conception ; **[H]** hypothèse à vérifier dans la tranche ; **[O]** point ouvert.
+
+---
+
+## 0. L'essentiel en une page (à lire seul)
+
+**Trois droits, et c'est tout.**
+
+- **Lecture** : je vois tout le projet. Je ne change rien.
+- **Modification** : je vois tout, et je peux créer et changer.
+- **Suppression** : je peux en plus supprimer.
+
+**La Lecture se donne sur tout le projet.** La Modification et la Suppression se donnent **rubrique par rubrique**. Il y a neuf
+rubriques :
+
+| Rubrique | Ce qu'il y a dedans |
+|---|---|
+| Projet et étapes | la fiche du projet, les étapes et les jalons, la météo, les sondages, les colonnes du tableau |
+| Tâches | les tâches et les actions |
+| Risques | les risques |
+| Décisions | les décisions et les demandes de changement |
+| Budget | les lignes du budget et les achats |
+| Temps | les heures des autres, les affectations, le visa des heures |
+| Réunions | les réunions, leurs comptes rendus, leurs enregistrements |
+| Documents | les documents, les livrables, le visa d'un document |
+| Autres éléments | ce que votre méthode ajoute et qui n'entre dans aucune autre rubrique (par exemple une fiche de test) |
+
+**Un profil** est un réglage qui porte un nom. On le fait une fois, puis on le donne en un clic.
+
+> Exemple. Marc crée le profil « Contributeur » : Modification sur Tâches et sur Risques, rien d'autre.
+> Il le donne à Paul sur le projet Alpha. Paul lit tout Alpha. Il change les tâches et les risques. Il ne touche pas au budget et il
+> ne supprime rien. Si demain Marc ajoute « Documents » au profil, Paul et tous ceux qui ont ce profil y gagnent ce droit.
+
+**Ce qui ne passe pas par les rubriques.**
+
+- Chacun saisit **ses propres heures** dès qu'il a une Modification quelque part sur le projet. Jamais avec la Lecture seule.
+- Supprimer, archiver, clôturer ou rouvrir **un projet entier** : seulement le propriétaire du projet et l'administrateur.
+- Gérer qui a accès au projet : le propriétaire du projet et l'administrateur, comme aujourd'hui.
+- Créer ou changer un profil : l'administrateur.
+
+**Ce qui change pour les comptes d'aujourd'hui.**
+
+- Tom est en « Lecture » : rien ne change, sauf qu'il ne voit plus l'historique des demandes faites à l'assistant.
+- Paul est en « Modification » : il garde tout sauf les gestes sur le projet entier (le supprimer, l'archiver, le clôturer).
+  Garde-t-il le droit de supprimer une tâche ? C'est la question 2.
+- Marc est propriétaire : rien ne change. L'administrateur : rien ne change. Sophie (N+1) : rien ne change.
+- Les rôles « sur mesure » de l'écran « Membres et rôles » sont remplacés par des profils. Personne n'y gagne un droit. Ceux qui
+  ne se transforment pas tout seuls sont montrés à l'administrateur dans une liste « à revoir ».
+
+**Trois questions pour vous** (détail au § 7) : (1) l'outil livre-t-il des profils d'exemple ? (2) les comptes en « Modification »
+gardent-ils le droit de supprimer ? (3) archiver une tâche, est-ce « modifier » ou « supprimer » ?
+
+---
+
+## 1. État réel à la tête
+
+### 1.1 Ce qui existe [V]
+
+| Sujet | Constat | Où |
+|---|---|---|
+| Partage simple | trois rôles système à identifiants fixes : `systeme-lecture`, `systeme-modification`, `systeme-proprietaire` | `src/core/access/sharing.ts` l. 12-16 |
+| | Lecture = toutes les lectures ; Modification = lectures + toutes les écritures ; Propriétaire = Modification + les trois méthodes de la liste des accès | `sharing.ts` l. 38-42 |
+| | lignes insérées par la migration `access.0003_sharing_roles` | `src/backend/modules/access/migrations.ts` l. 77 |
+| Préréglages | cinq exemples copiables : Administrateur, Responsable de projet, Contributeur, Valideur, Observateur ; les trois derniers lisent tout **sauf l'assistant** | `src/core/access/presets.ts` l. 18-24 et 26-78 |
+| Rôles libres | créés et changés par `RoleEditor.tsx` (`access.createRole` l. 44, `access.updateRole` l. 265) ; listés, supprimés, attribués par `MembersPage.tsx` (l. 742, 796, 872, 899) | `src/renderer/features/access/` |
+| Natures | trois : lecture, écriture, administration. **Aucune nature « suppression »** | `src/core/contracts/api/access.ts` l. 24 ; `src/core/access/catalog.ts` l. 112-115 |
+| Qui supprime aujourd'hui | toute Modification : `items.delete` (l. 269) et `projects.delete` (l. 239) sont des écritures, comme `projects.archive` (l. 237), `projects.close` (l. 235) | `catalog.ts` |
+| Catalogue | 676 méthodes : 116 d'administration, 258 lectures (49 toujours permises), 302 écritures (46 toujours permises) ; 95 toujours permises | compté par un essai jetable (§ 8) |
+| Contrat G0 | quatre niveaux (l. 239), seize lignes (l. 259-276), `AccessAssignment.grid` (l. 118), `gridShares` (l. 223), niveau `custom` de `access.shareProject` (l. 667-669) | `access.ts` |
+| | `custom` répond `UNSUPPORTED` : rien n'est branché | `src/backend/modules/access/index.ts` l. 100 |
+| G1a | libellés et places des capacités (`GRID_LINE_DOMAINS` l. 25, `GRID_CAPABILITY_PLACES` l. 154), compilation pure (`compileGrid`, `grid.ts` l. 80) ; rôle `systeme-personnalise` déclaré, sans ligne en base | `src/core/access/domains.ts`, `grid.ts`, `sharing.ts` l. 62 |
+| Grilles en base | **aucune** : la tête s'arrête à `access.0004_manager` (l. 109). `access.0005_custom_grid` n'existe que sur `claude/equipe-droits-g1b-1` (l. 118 du même fichier, sur cette branche) | `migrations.ts` ; `git show origin/claude/equipe-droits-g1b-1:…` |
+| N+1 | lecture calculée, jamais enregistrée ; toutes les lectures sauf l'assistant ; née seulement d'un accès qui lit tout le projet | `sharing.ts` l. 117 et l. 172 |
+| Fichier du projet, sauvegarde complète | `projectfile.*` (21 méthodes) et `backup.exportData` : administration | `catalog.ts` l. 299 et suivantes |
+| Liste des personnes | `people.list` (lecture) et `people.add` … (écritures), accordées dès qu'on les tient sur une portée quelconque | `catalog.ts` l. 1280-1284 |
+
+### 1.2 La branche `claude/equipe-droits-g1b-1` (lue seulement) [V]
+
+Seize commits au-dessus de `2fe530fcc`, vingt fichiers. Elle n'est pas intégrée et ne le sera pas (D-275). Ce qu'elle contient et
+qui resservira (§ 4.3) : la colonne ajoutée par migration et relue par une fonction « ce qui n'est pas compris n'accorde rien » ;
+les droits calculés à la lecture de l'état et jamais écrits (`gridGrants`, `decision.ts`) ; le mémo de ce calcul ; le verrou des
+rôles système (`isSystemRole`, `sharing.ts`) ; la liste des personnes réduite aux noms (réponse 28) ; la règle d'import
+(réponse 17) ; la réception par les autres postes (`reach.ts`) et le même calcul au point de synchronisation.
+
+### 1.3 Qui lit aujourd'hui une partie seulement d'un projet [V]
+
+| Lecteur d'une partie | Pourquoi il existe | Avec les droits simples |
+|---|---|---|
+| Rôle libre limité à un type, à un objet, ou sous une règle « @moi » | l'écran « Membres et rôles » permet de le fabriquer (`RoleEditor.tsx`) | **disparaît** : les rôles libres sont remplacés par les profils (§ 3) |
+| Rôle libre fait d'une capacité isolée (« Lire un projet » seul) | même écran | disparaît de même |
+| Invité à une réunion | il lit la réunion et ce qu'elle a produit, sans rôle ni attribution (`service.ts` l. 1225-1230 ; `reach.ts` l. 85-90) | **reste** : ce n'est pas un droit sur le projet (D-275, question Uma). Il ne compte jamais pour « lire tout le projet » |
+| Copie reçue d'un projet (poste qui n'en détient qu'une partie) | synchronisation, R-48 | reste (hors des droits) |
+| Accès personnalisé (grille) | prévu par G1b, jamais ouvert | n'existera pas |
+| N+1 | **ce n'est pas un lecteur d'une partie** : il lit tous les éléments ; il ne lit pas l'historique de l'assistant | inchangé |
+
+Conséquence : tant qu'un invité ou une copie reçue existe, les protections « lecteur d'une partie » gardent leur raison d'être (§ 4.4).
+
+### 1.4 Les aides « lit chaque élément » [V]
+
+- Noyau : `wholeProjectReadable` (`src/core/finance/earned-value.ts` l. 580), jugé sur `items.list` et `items.get`.
+- Service : `readsEveryItem` (`src/backend/modules/access/service.ts`, appelé l. 1581, 1610, 1634).
+- Écrans : `readsEachItem`, `useReadsEachItem`, `readItemCountLabel`, `wholeColumnGestures`
+  (`src/renderer/features/projects/reads-each-item.ts`).
+
+Avec les droits simples, tout compte qui a un accès au projet lit chaque élément : ces aides répondent « oui » pour lui, sans
+changement de code. Elles continuent de répondre « non » pour un invité et pour une copie reçue.
+
+---
+
+## 2. Le modèle
+
+### 2.1 Rubriques [P]
+
+Neuf rubriques, tirées des seize lignes de G0 (`ACCESS_GRID_LINES`, `access.ts` l. 259-276 ; libellés `GRID_LINE_DOMAINS`,
+`domains.ts` l. 25). Les places des méthodes sont celles de G1a (`GRID_CAPABILITY_PLACES`, `domains.ts` l. 154), déjà relues une à une.
+
+| Rubrique (clé) | Lignes de G0 regroupées | Types d'éléments (trait de la méthode) | Méthodes de module en Modification |
+|---|---|---|---|
+| Projet et étapes (`pilotage`) | `projet`, `phases` | jalon (`milestone`) | places `projet:edit`, `phases:edit`, `phases:validate` sauf `projects.close` et `projects.reopen` (§ 2.2) |
+| Tâches (`taches`) | `actions` | action (`action`) | aucune : tout passe par les éléments |
+| Risques (`risques`) | `risques` | risque (`risk`) | aucune |
+| Décisions (`decisions`) | `decisions`, `changements` | décision (`decision`), changement (`change`) | aucune |
+| Budget (`budget`) | `budget` | ligne de budget (`cost`) | aucune (les lignes sont des éléments) |
+| Temps (`temps`) | `temps` | aucun | places `temps:edit` et `temps:validate` (heures des autres, affectations, capacités, visa) |
+| Réunions (`reunions`) | `reunions`, `enregistrements` | réunion (`meeting`) | places `reunions:edit`, `reunions:validate`, `enregistrements:edit` |
+| Documents (`documents`) | `documents`, `livrables` | document (`document`), livrable (`deliverable`) | places `documents:edit`, `documents:validate` (visa) |
+| Autres éléments (`autres`) | `autres` | tout type sans trait connu | aucune |
+
+Règles.
+
+1. **Un type, une rubrique** : celle de sa ligne G0 (`gridLineOfTraits`, `domains.ts` l. 52, ordre inchangé).
+2. **Éléments** : les gestes sur un élément (créer, changer, changer d'état, commenter, cocher, étiqueter, ranger une carte :
+   places `elements:edit` et `elements:validate`) demandent la Modification sur la rubrique du type de l'élément.
+3. **Gestes sur plusieurs éléments à la fois sans type** (déplacer toutes les cartes, trier une colonne, créer une étiquette,
+   exécuter une règle automatique : méthodes à cible « projet » de la place `elements:edit`) : Modification sur **toutes** les
+   rubriques d'éléments (les huit sauf Temps). Raison : le geste peut toucher n'importe quel élément (D-267).
+4. **Lignes de G0 sans case** :
+   - `historique` : c'est une lecture, comprise dans la Lecture du projet.
+   - `import` (imports et connecteurs) : Modification sur toutes les rubriques d'éléments (réponse 17, gardée).
+   - `ia` (assistant) : § 2.6 (i).
+   - `enregistrements` : dans Réunions ; les protections propres aux enregistrements (accord, partage) restent dans leur module.
+   - fiche du projet : dans « Projet et étapes ».
+5. **Viser** (heures, document, compte rendu, jalon, proposition) est compris dans la Modification de sa rubrique (D-275). Personne
+   ne vise ses propres heures (D-274 (2), règle du service, inchangée).
+
+Méthodes de module à cible « entité » (ordre du jour, participants, pièces jointes d'une réunion, visa d'un document) : la fiche les
+compte à dix-neuf, jamais accordées par une grille. **[H]** Pour une rubrique donnée en entier, elles peuvent être accordées sur le
+projet si le module n'agit que sur des éléments de sa rubrique ; à prouver méthode par méthode dans la tranche du noyau (S2), sinon
+elles restent refusées et la rubrique « Réunions » serait inutilisable : c'est un **préalable** de l'ouverture.
+
+### 2.2 Suppression [P]
+
+Aujourd'hui, « supprimer un objet » le met à la corbeille ; il se restaure (`items.restore`). Il n'existe pas de suppression
+définitive d'un élément au catalogue **[V]** (aucune méthode `purge` ou équivalente sur les éléments).
+
+**Règle simple** : faire disparaître **une chose entière** d'une rubrique demande la Suppression sur cette rubrique. Retirer **un
+détail à l'intérieur** d'une chose reste une Modification.
+
+| Rubrique | Demande la Suppression | Reste une Modification (détail) |
+|---|---|---|
+| Toutes les rubriques d'éléments | `items.delete` ; `items.restore` (restaurer depuis la corbeille : même main que supprimer) ; `cardfile.remove` (un fichier joint disparaît) ; `links.delete` (§ 2.6 ii) | `checklist.remove`, `checklist.removeList`, `comment.remove` (son propre commentaire), `label.detach`, `automation.markUndone`, `assistantFill.undo` |
+| Toutes, **selon la question 3** (archiver) | `board.archiveCards`, `board.archiveColumnCards`, `board.restoreCards`, `board.archiveTemplate`, `board.restoreTemplate` | |
+| Projet et étapes | `report.remove`, `survey.remove`, `survey.removeResponse`, `board.removeColumn`, `label.remove` (retirée de toutes les cartes) | `board.updateColumn`, `rule.update`… |
+| Projet et étapes, selon la question 3 | `analysis.archive`, `analysis.restore`, `communications.archive`, `board.archiveColumn`, `board.restoreColumn`, `rule.archive`, `rule.restore`, `automation.archiveButton`, `automation.archiveRepeat`, `automation.restoreButton`, `automation.restoreRepeat` | |
+| Temps | `timesheets.erasePerson` | `timesheets.unapprove` (retirer un visa) |
+| Réunions | `meetings.removeAttachment` (un fichier disparaît) | `meetings.removeAgendaPoint`, `meetings.removeParticipant`, `meetings.restoreAttachmentFile`, `recordings.abortCapture`, `recordingShares.stop`, `recordingShares.purge` (chacun arrête **son** partage et retire ses copies : jamais bloqué, c'est une protection des personnes) |
+| Documents | `docReview.withdraw` (retirer un circuit de visa) ; selon la question 3 : `documents.setArchived` | importer une nouvelle version (`documents.importVersion`) : l'ancienne reste |
+| Imports (sans case) | `imports.revert` (annuler un import retire ce qu'il a créé) : Suppression sur toutes les rubriques d'éléments ; selon la question 3 : `connectors.archive` | `imports.mappings.delete` (un réglage) |
+
+**Le projet entier.** Aujourd'hui toute Modification supprime, archive, clôture, rouvre ou migre un projet **[V]**
+(`catalog.ts` l. 235-240). Proposition prudente : `projects.delete`, `projects.restore`, `projects.archive`, `projects.unarchive`,
+`projects.close`, `projects.reopen`, `projects.migrate`, `projects.revertMigration`, `projects.resolveLeftBehind` sont réservés au
+**propriétaire du projet et à l'administrateur**. Aucun profil ne les donne. Raison : le geste touche toutes les rubriques à la fois,
+y compris celles que le compte ne modifie pas.
+
+**Cas limites.**
+
+| Cas | Proposition | Raison |
+|---|---|---|
+| Restaurer depuis la corbeille | Suppression sur la rubrique | qui peut défaire une suppression est qui peut la faire ; un compte sans Suppression ne voit pas la corbeille comme un moyen de recréer |
+| Archiver | question 3 ; en attendant : Suppression | l'élément disparaît de l'écran courant |
+| Annuler son dernier geste (bouton « Annuler ») | permis si le geste lui-même l'était | annuler une création n'est pas une suppression donnée à part : c'est défaire ce qu'on vient de faire **[H]** à vérifier sur le mécanisme d'annulation |
+| Remplacer un fichier (nouvelle version) | Modification | l'ancienne version est gardée |
+| Vider une valeur dans un champ | Modification | c'est changer |
+| Mettre ses propres heures à zéro | hors rubrique (§ 2.3) | ce sont les siennes |
+
+**Ce que voit un compte en Modification sans Suppression** : le bouton « Supprimer » (et « Archiver », selon la question 3) est
+**absent** là où l'écran lit déjà les droits (`capabilitiesFor`, étape 3a), sinon désactivé avec la phrase de refus. Par l'appel
+direct, le refus est celui de l'étape 3b : libellé du catalogue, jamais un nom de méthode, par exemple « le compte « Paul » ne
+peut pas : Supprimer un objet. Demandez ce droit à une personne qui gère les accès du projet. » **[P]** (mots à figer en S2).
+
+### 2.3 Hors rubriques [P]
+
+| Qui | Ce qu'il fait sans case | Source |
+|---|---|---|
+| Tout compte avec **au moins une rubrique en Modification** sur le projet | saisir ses propres heures et son reste à faire (`timesheets.set`, `timesheets.setRemaining`, constante `GRID_OWN_TIME_WRITES`, `domains.ts` l. 128) ; lire la liste des personnes, **noms seulement**, dès qu'une rubrique d'éléments est en Modification | réponses 15, 16, 28 [D] |
+| Tout compte en **Lecture** | tout lire du projet sauf ce qui est dit plus bas ; ses préférences d'écran, ses réponses gardées de l'assistant, son travail non retenu, ses demandes d'absence (les 95 méthodes toujours permises, inchangées) | catalogue [V] |
+| **Lecture seule** | **jamais** ses heures (réponse 16) ; jamais répondre à un sondage dans le projet (choix déjà appliqué) | [D] |
+| Propriétaire du projet, administrateur | la liste des accès, le changement de propriétaire, les gestes sur le projet entier (§ 2.2) | RC-17 [D], § 2.2 [P] |
+| Administrateur | les comptes, les profils, la conversion (§ 3), le fichier du projet, les sauvegardes | [V] pour l'existant, [P] pour les profils |
+
+**Ce que la Lecture d'un projet n'ouvre pas.**
+
+- Les enregistrements soumis à accord et leurs partages : règles de leur module, inchangées.
+- Les réponses de l'assistant d'un autre compte : jamais (toujours celles du compte courant).
+- L'aperçu et l'historique des demandes à l'assistant (`providers.preview`, `providers.runs`, `providers.askPreview`,
+  `providers.askRuns`) : **retirés de la Lecture** (§ 7.2, cas 1). La Lecture devient exactement ce que lisent aujourd'hui
+  l'Observateur et le N+1 (`presets.ts` l. 18-24).
+- Les taux et les heures détaillées de la liste des personnes : noms seulement (réponse 28).
+- Le motif d'un refus de temps : la personne et son responsable (D-265).
+
+**Sur tout l'espace.** Un profil donné « sur tout l'espace » vaut ce profil sur chaque projet, présent et à venir. Hors des projets :
+
+- créer un projet : tout compte actif, comme aujourd'hui (D-31) ;
+- tenir la liste des personnes (ajouter, renommer, fusionner, relier à un compte) : le propriétaire d'un projet, l'administrateur, et
+  un compte en Modification sur **toutes** les rubriques d'au moins un projet (c'est qui la tient aujourd'hui, D-255) ; jamais se
+  relier soi-même (réponse 10) ;
+- méthodes en brouillon, modèles de documents, modèles de tableau, critères du portefeuille, packs : seulement un compte en
+  Modification sur **toutes** les rubriques **sur tout l'espace** (l'équivalent du « Responsable de projet » d'espace
+  d'aujourd'hui), et l'administrateur. Un profil partiel n'ouvre rien hors des projets.
+
+Rien de plus qu'aujourd'hui dans aucun cas ; la preuve est l'essai « jamais plus que Modification » du § 6.
+
+### 2.4 Profils [P]
+
+- **Contenu** : un nom, une description, et pour chaque rubrique un choix parmi trois : Lecture (rien de plus), Modification,
+  Suppression. Un profil sans aucune case est « Lecture ».
+- **Forme** : un profil est un **rôle** qui porte un réglage (`AccessRole.profile`). Ses permissions enregistrées sont vides ; ses
+  droits sont **calculés** à chaque lecture de l'état, jamais écrits. Raison : les rôles ont déjà un nom, une révision, un refus de
+  suppression tant qu'ils sont attribués, la règle « pas d'élévation », la trace au Journal et la synchronisation. Aucune méthode
+  nouvelle n'est nécessaire.
+- **Les trois profils de base** sont les niveaux du partage : « Lecture » (`systeme-lecture`), « Modification »
+  (`systeme-modification`, toutes les rubriques en Modification), « Suppression » (nouveau rôle système, toutes les rubriques en
+  Suppression). Ils ne se changent pas et ne se suppriment pas.
+- **Qui crée, change, supprime un profil** : l'administrateur (qui tient déjà « Comptes et droits »). Pas le propriétaire d'un
+  projet : changer un profil change les droits sur les projets des autres. « Copier un profil » existe (`fromRole`).
+- **Qui le donne** : sur un projet, son propriétaire ou l'administrateur, dans l'onglet « Partage » ; sur tout l'espace,
+  l'administrateur, dans « Membres et rôles ». Sur plusieurs projets : un clic par projet (pas de sélection multiple en première
+  version).
+- **On ne donne jamais plus que ce qu'on a** : règle « pas d'élévation » existante (`delegation.ts`), appliquée aux droits calculés.
+  Le propriétaire d'un projet a tout sur son projet : il y donne n'importe quel profil.
+- **Changer un profil** : les droits de tous les comptes qui l'ont changent au calcul suivant, sur tous les postes après
+  synchronisation. L'écran dit avant d'enregistrer : « 4 comptes sur 3 projets ont ce profil ».
+- **Supprimer un profil** : refusé tant qu'un compte l'a (règle existante de `access.deleteRole`). On retire d'abord, ou on
+  remplace par un autre profil. Jamais de compte laissé sans le savoir.
+- **Profil illisible** (écrit par une version plus récente) : il n'accorde **rien**, pas même la Lecture (même règle que G0).
+- **Profils livrés d'office** : point non tranché, question 1. Deux lectures :
+  - (a) seulement les trois profils de base ; chacun crée les siens ;
+  - (b) en plus, deux ou trois profils d'exemple, modifiables et supprimables, tirés des préréglages de `presets.ts`
+    (« Contributeur » : Modification sur Tâches, Risques, Décisions, Réunions, Documents ; aucun nom ni règle Exempleville).
+  Recommandation : **(a)**. Raisons : l'outil ne porte aucune règle d'organisation ; D-274 (13) allait dans ce sens ; créer
+  « Contributeur » prend une minute et se copie.
+
+### 2.5 Plusieurs postes [P, relecture de la synchronisation demandée]
+
+- Les rôles et les attributions voyagent déjà d'un poste à l'autre. Le profil ajoute **une colonne** au rôle (`profile`, texte).
+- **Deux postes changent le même profil** : la révision du rôle (`rev`) fait refuser le second (`CONFLICT`), qui relit et recommence.
+  Hors ligne : la règle de fusion des rôles existante s'applique **[H]** (à confirmer par SD : le réglage voyage en entier, jamais
+  case par case, pour ne pas fabriquer un profil que personne n'a voulu).
+- **Poste plus ancien** (version sans les profils) : il lit un rôle aux permissions vides, donc il n'accorde rien ; il n'écrit rien
+  à la place du compte. Le point de synchronisation décide avec sa propre version. **[H]** à vérifier : qu'un poste ancien ne
+  renvoie pas le rôle sans sa colonne.
+- **Rôle « Modification » converti** (§ 3) : la migration est la même sur tous les postes (identifiants fixes, rien de tiré au
+  sort), comme `access.0003`. Tant qu'un poste n'est pas à jour, il applique l'ancienne Modification, plus large : c'est la limite
+  écrite du contrôle local (`access.ts` l. 14-15) ; le point, à jour, refuse ce que le profil ne donne pas.
+
+**À relire par SD** : la colonne `profile` dans la réplication des rôles ; la fusion d'un rôle changé sur deux postes ; le
+comportement d'un poste ancien ; la réception (`reach.ts`) : tout profil lisible donne « projet entier » ; le même calcul au point
+(`sync-server/authority.ts`).
+
+### 2.6 Ce qui touche plusieurs rubriques [P]
+
+Chaque règle est la plus étroite (D-267).
+
+**(i) Propositions et assistants.**
+
+- Créer une proposition (`proposals.create`), l'accepter ou la rejeter (`proposals.accept`, `proposals.reject`) : Modification sur
+  la rubrique de l'élément visé. Ce que « Valider » ajoutait dans G1a (`validates`, `domains.ts` l. 27-38 : décider un jalon,
+  prendre une référence, publier un compte rendu, accepter une proposition, viser) est **rangé dans Modification**, comme
+  aujourd'hui dans « Partage : Modification » et comme D-275 le dit pour le visa.
+- Remplir un champ avec l'assistant (`assistantFill.fill`, `assistantFill.undo`) : Modification sur la rubrique de l'élément.
+- Demander des propositions à l'assistant sur le projet, lui poser une question, extraire les actions d'une transcription
+  (`providers.run`, `providers.ask`, `recordings.extractActions`, `recordingShares.publishProposals`) et leurs aperçus :
+  Modification sur **toutes** les rubriques d'éléments. Raison : l'assistant reçoit et peut proposer sur tout le projet (même garde
+  que G1a, relance 1).
+
+**(ii) Liens.**
+
+- Créer ou changer un lien : Modification sur la rubrique de **chaque** bout. Supprimer un lien : Suppression sur la rubrique de
+  chaque bout.
+- Bout dans un autre projet : il faut lire la cible (réponse 26, gardée) ; le droit exigé du côté de l'autre projet reste celui
+  d'aujourd'hui **[H]** (à relire dans le service des liens avant de le figer).
+- Tant que le service des liens ne juge pas les deux bouts (tranche S5), la règle provisoire est celle de G1a : Modification sur
+  toutes les rubriques d'éléments.
+
+**(iii) Déplacer ou changer le type d'un élément.** Changer de parent, de colonne ou de place : Modification sur la rubrique de
+l'élément (et sur celle du nouveau parent s'il est d'une autre rubrique). Changer le **type** vers une autre rubrique : Modification
+sur la rubrique d'arrivée **et Suppression sur celle de départ** (l'élément quitte sa rubrique). **[H]** le catalogue n'a pas de
+méthode « changer de type » à part ; à vérifier dans `items.update` en S2.
+
+**(iv) Exports et fichier du projet.**
+
+- Un compte en Lecture exporte ce qu'il lit, donc **tout le projet** (vues, tableau de bord, documents, journal du projet). La
+  mention « export partiel » (réponse 25) n'a plus d'objet pour lui ; elle reste pour une copie reçue.
+- Exporter le projet complet en fichier, le donner, le reprendre, restaurer une sauvegarde : administration, inchangé **[V]**.
+- Importer : Modification sur toutes les rubriques d'éléments (réponse 17).
+
+**(v) Plusieurs profils sur un même compte.**
+
+- Un profil sur le projet et un autre sur tout l'espace, ou un niveau de partage et un profil : **le plus large par rubrique**.
+  C'est déjà la règle du moteur (les attributions s'ajoutent).
+- L'onglet « Partage » montre **un seul** choix par compte et par projet (donner un profil remplace le précédent sur ce projet).
+  L'aperçu des droits montre le résultat par rubrique et d'où il vient : « Tâches : Modification (profil « Contributeur » sur Alpha) ;
+  Lecture (profil « Lecture » sur tout l'espace) ».
+- N+1 : il lit le projet dès que son collaborateur y a un profil lisible (tout profil lit tout). Il ne reçoit jamais de
+  Modification par ce chemin.
+
+---
+
+## 3. Conversion de l'existant
+
+Règle de fond : **personne ne reçoit plus qu'avant**. La comparaison se fait capacité par capacité avec le comparateur qui existe
+déjà pour « pas d'élévation » et pour le N+1 (`canDelegate`, `sharing.ts` l. 153-159).
+
+| Existant | Devient | Ce qui est perdu (jamais gagné) |
+|---|---|---|
+| « Partage : Lecture » | profil de base « Lecture » | l'aperçu et l'historique des demandes à l'assistant |
+| « Partage : Modification » | **question 2** : « Suppression » (toutes rubriques) ou « Modification » (toutes rubriques) | dans les deux cas : les gestes sur le projet entier ; avec « Modification » : supprimer (et archiver, selon la question 3) |
+| « Partage : Propriétaire » | inchangé : tout sur son projet, liste des accès, gestes sur le projet entier | rien |
+| N+1 | inchangé (Lecture, calculée) | rien |
+| Rôle « toutes les capacités » (Administrateur) | inchangé : ce n'est pas un profil | rien |
+| Copie intacte d'« Observateur » | « Lecture », même portée | rien |
+| Copie intacte de « Responsable de projet » | comme « Partage : Modification », même portée | comme « Partage : Modification » |
+| Copie intacte de « Contributeur » | proposition calculée (ci-dessous), montrée « à revoir » | selon le calcul |
+| Copie intacte de « Valideur » | « Lecture », montrée « à revoir » | changer un état, décider un jalon, accepter une proposition, publier un compte rendu, clôturer, saisir ses heures |
+| Rôle libre qui lit tout le projet | proposition calculée, montrée « à revoir » | tout ce que le profil proposé ne couvre pas, listé |
+| Rôle libre qui ne lit qu'une partie (type, objet, « @moi », capacité isolée) | **ne se convertit pas** : tout profil lit tout le projet, ce serait élargir | montré « à revoir », sans proposition |
+| Grilles (`access_assignments.grid`) | rien à convertir : la colonne n'existe pas à la tête **[V]** (§ 1.1) | |
+
+**Proposition calculée** : pour chaque rubrique, le droit le plus haut (Suppression, sinon Modification, sinon Lecture) dont
+**toutes** les capacités sont couvertes par le rôle d'origine sur la même portée. Une rubrique couverte à moitié reste en Lecture.
+
+**La liste « à revoir »** (administrateur, écran « Membres et rôles ») : une ligne par attribution d'un rôle d'avant ; le compte,
+le projet ou l'espace, le rôle, la proposition (ou « aucune »), et **ce que le compte perdrait**, en mots du catalogue.
+L'administrateur choisit : appliquer la proposition, donner un autre profil, ou retirer l'accès. Rien n'est appliqué à sa place.
+
+**Deux temps.**
+
+1. Tranche de conversion (S6) : les rôles système et les copies intactes d'Observateur et de Responsable de projet sont convertis
+   par la migration ; tous les autres rôles **continuent de marcher comme avant** et figurent dans la liste.
+2. Tranche de retrait (S7), plus tard, après annonce : un rôle d'avant encore attribué **n'accorde plus rien** ; il reste dans la
+   liste avec son ancien contenu. Raison : au plus étroit ; rien n'est supprimé, rien n'est donné.
+
+**L'essai qui le prouvera** (S6) : un jeu de rôles réels (les cinq préréglages, intacts et modifiés ; type, objet, « @moi » ; deux
+attributions sur le même projet ; portée espace) ; pour chaque compte, chaque méthode du catalogue et chaque cible (Alpha, ses
+types, un élément, Bêta, l'espace) : `decide` après conversion accordé ⇒ `decide` avant conversion accordé. Mutation : remplacer
+« toutes les capacités couvertes » par « au moins une » doit faire échouer l'essai.
+
+---
+
+## 4. Ce que deviennent les travaux faits
+
+### 4.1 Contrat G0 (`src/core/contracts/api/access.ts`) [P]
+
+| Élément | Sort |
+|---|---|
+| `ACCESS_GRID_LINES`, `AccessGridLineKey` | **gardés** tant que `domains.ts` range les méthodes par ligne (les rubriques regroupent ces lignes) ; renommés ou repliés en S8 |
+| `ACCESS_LEVELS`, `accessLevelAtLeast`, `AccessGrid`, `accessGridSchema`, `accessGridLevel`, `parseStoredAccessGrid`, `ACCESS_GRID_FORMAT`, `ACCESS_GRID_VERSION` | gardés jusqu'à S8, puis **retirés** (plus aucun appelant hors de `grid.ts`) |
+| `AccessAssignment.grid`, `ProjectSharesView.gridShares`, `ProjectGridShareEntry` | retirés en S8 (jamais remplis) |
+| niveau `custom` de `access.shareProject` et son `UNSUPPORTED` | gardés jusqu'à S8, puis retirés |
+| `PROJECT_REACHES` (`partial`, `guest`) | **gardé** : copies reçues et invités existent toujours |
+
+### 4.2 G1a (`src/core/access/domains.ts`, `grid.ts`) [P]
+
+- `GRID_LINE_DOMAINS`, `gridLineOfTraits`, `GRID_ELEMENT_LINES`, `GRID_CAPABILITY_PLACES`, `gridPlaceOf`, `outsideGridByRule`,
+  `GRID_OWN_TIME_WRITES`, `GRID_AI_RECORDING_CAPABILITIES`, `gridTargetTyping` : **réemployés** par le calcul d'un profil. C'est le
+  classement des 676 méthodes, relu une à une ; le refaire serait un doublon.
+- `compileGrid` : **non réemployé tel quel** (il énumère les lectures, ce qui fabriquerait un lecteur d'une partie). Le calcul d'un
+  profil est une fonction nouvelle (`compileProfile`, S2) qui pose la Lecture entière puis ajoute les écritures par rubrique.
+  `compileGrid` et `ACCESS_LEVEL_LABELS` sont retirés en S8.
+- `CUSTOM_SHARING_ROLE_ID`, `CUSTOM_SHARING_ROLE_NAME` (`sharing.ts` l. 62-63) : retirés en S8 (aucune ligne en base à la tête).
+- La procédure G1a-D1 (toute méthode nouvelle reçoit sa place) est **gardée** : elle protège maintenant les rubriques.
+
+### 4.3 Branche `claude/equipe-droits-g1b-1` (non intégrée) [P]
+
+Réemploi **par relecture, pas par fusion** (elle part d'une base ancienne et porte la grille) :
+
+| Morceau de G1b-1 | Réemploi |
+|---|---|
+| migration à identifiants fixes, colonne relue par « ce qui n'est pas compris n'accorde rien » (`107bfa5`, `fc62fbe`) | modèle de `access.0005_profiles` |
+| droits calculés à la lecture de l'état, boucle sœur des lectures du N+1 (`e03b1ee`, `1e58426`) et mémo en une lecture (`cf2c961`) | modèle de `profileGrants` |
+| verrou des rôles système (`6e4c4cf`, `979f13a`) | repris pour les trois profils de base |
+| réponse 17 (import) et réponse 28 (noms seulement, `2752327`) | repris tels quels |
+| réception et point (`d06a2d7`, `69214bf`) | simplifié : tout profil lisible = projet entier |
+| ses essais (`equipe-droits-g1b-1-*.test.ts`) | modèles des essais de S3 ; non repris tels quels |
+
+### 4.4 Protections déjà posées : gardées ou sans objet [P]
+
+| Protection | Sort | Raison |
+|---|---|---|
+| 1a : historique des accès, projet fantôme | gardée | sans rapport avec la finesse des droits |
+| 1b et 1b relance 1 : une liste ne rend que ce que le compte lit ; mentions ; liens réduits | **gardée** | invités et copies reçues ; rôles d'avant jusqu'à S7 |
+| 1b-suite : « N éléments que vous lisez », gestes de colonne grisés, source de lien non lue | gardée | même raison ; répond « tout » pour un compte à profil, sans changement |
+| 1c : N+1 seulement depuis un accès qui lit tout | gardée ; un profil lisible compte (S3) | |
+| Étape 2 : une seule aide « lit chaque élément », bruit du Journal, marque du portefeuille | gardée | même raison |
+| 3a : droits annoncés à l'écran | gardée ; sert à cacher « Supprimer » | |
+| 3b : mots des refus | gardée ; mots de la Suppression ajoutés (S2) | |
+| 3c (`ACCESS_NOTICES`, `service.ts` l. 173) | à réécrire en S7 : plusieurs de ses phrases parlent de lecture limitée, de règle « @moi », de groupe | |
+| 5, 5a, 5b : viseur sans personne liée, lien personne-compte, fusion | gardées | sans rapport |
+| Réponses (24), (25), (26) et choix (a) à (h), (j), (k) | gardés tels quels ; (25) sans objet pour un compte à profil, (24) aussi (il lit les réserves) ; (26) et (a) restent vrais entre projets | les supprimer est une décision d'après S7, pas de S0 |
+
+### 4.5 Écrans [P]
+
+| Écran | Sort |
+|---|---|
+| `SharingTab.tsx` (deux choix l. 18 et 118) | S4 : Lecture, Modification, Suppression, ou un profil dans une liste ; « ancien propriétaire » inchangé |
+| `MembersPage.tsx`, onglet « Rôles » (l. 742-819) | S5 : devient « Profils » (liste, créer, copier, changer, supprimer) ; S6 : liste « à revoir » |
+| `RoleEditor.tsx` (`access.createRole` l. 44, `access.updateRole` l. 265) | S5 : remplacé par un éditeur de profil (neuf lignes, trois choix) ; retiré en S7 |
+| `PermissionsTable.tsx` | S5 : aperçu par rubrique, avec la provenance ; le détail par capacité reste pour l'administrateur |
+| Guides 13 (`docs/guide/13-comptes-equipe.md`) et 16 (`16-partage-de-projet.md`) | réécrits en S4 et S5, captures comprises |
+
+### 4.6 Essais qui figent G0, G1a et 1c, attente par attente [P]
+
+| Essai | Attente | Sort |
+|---|---|---|
+| `equipe-droits-g0-contrat.test.ts` | quatre niveaux, seize sujets, un type une ligne (l. 35-66) | gardée jusqu'à S8 ; « un type, une ligne » **gardée après** (elle porte les rubriques) |
+| | schéma strict de la grille, grille enregistrée (l. 68-136) | gardée jusqu'à S8, retirée avec la grille, **dit au journal** |
+| | `access.shareProject` : Lecture, Modification, retrait inchangés (l. 140-150) | **gardée** ; verte avec le contrat S1 (§ 5) |
+| | types de résultat de la grille (l. 152-158) | retirée en S8 |
+| | catalogue inchangé : 34 méthodes `access.*`, 95 toujours permises, aucune « sans précision », trois méthodes de partage (l. 160-168) | **gardée telle quelle** : S1 n'ajoute aucune méthode |
+| `equipe-droits-g1a-compilation.test.ts` | instantané des places, une place par méthode, procédure G1a-D1 (l. 225-347) | **gardée** : c'est la base des rubriques |
+| | rôle système de l'accès personnalisé (l. 349) | retirée en S8 |
+| | `compileGrid` : rien d'incompris, jamais plus que le partage simple, niveaux emboîtés, familles, heures, `ia` (l. 414-736) | gardée jusqu'à S8 ; **chaque attente a sa sœur** sur `compileProfile` en S2 avant le retrait (jamais plus que Modification, rien sur Bêta, ses heures, garde de l'assistant) |
+| `equipe-droits-1c-n1.test.ts` | les dix attentes | **gardées** ; l. 142 (« accès personnalisé : aucune lecture dérivée ») retirée en S8 ; une attente ajoutée en S3 : un profil lisible donne la lecture au N+1, un profil illisible non |
+| `tests/unit/access.test.ts` | au plus 95 méthodes toujours permises (l. 193-196) | gardée ; aucune tranche n'en ajoute |
+
+Aucune attente n'est affaiblie en silence : chaque retrait est nommé au journal de sa tranche.
+
+---
+
+## 5. Texte exact du contrat de la première tranche (S1)
+
+Écrit par la coordination (un seul titulaire). Deux fichiers : le contrat, et trois refus dans le routage du module (sans eux,
+`tsc` échoue pour `profile` dans `access.shareProject` **[V]**, et `createRole` ignorerait le réglage en silence).
+
+Ce que S1 fait : déclarer les trois droits, les neuf rubriques, le réglage d'un profil et son schéma strict ; un rôle peut porter un
+profil ; `access.shareProject` accepte « donner un profil » ; `access.createRole` et `access.updateRole` acceptent un réglage.
+**Aucune méthode nouvelle, rien de branché** : tout répond `UNSUPPORTED` jusqu'à S3.
+
+### 5.1 `src/core/contracts/api/access.ts`
+
+```diff
+@@ -99,6 +99,11 @@
+   permissions: AccessPermission[];
+   /** Préréglage d'origine, s'il a été copié d'un préréglage (information seulement). */
+   fromPreset: string | null;
++  /**
++   * Réglage d'un **profil** (S1, D-275) : présent, ce rôle est un profil et `permissions` est vide — les droits sont calculés
++   * à chaque lecture de l'état à partir de ce réglage, jamais enregistrés. Absent ou `null` : rôle d'avant les profils.
++   */
++  profile?: AccessProfile | null | undefined;
+   createdAt: string;
+   rev: number;
+ }
+@@ -221,6 +226,103 @@
+    * propriétaire. Absent tant que la tranche G1b n'est pas livrée (aucun accès personnalisé ne peut alors exister).
+    */
+   gridShares?: ProjectGridShareEntry[] | undefined;
++  /**
++   * Profils donnés sur le projet (S1, D-275) : un compte y figure **au lieu** de figurer dans `shares` ; jamais le
++   * propriétaire. Absent tant que la tranche du stockage n'est pas livrée (aucun profil ne peut alors être donné).
++   */
++  profileShares?: ProjectProfileShareEntry[] | undefined;
++}
++
++/* ------------------------------------------------- Droits simples d'un projet (S1 ; D-275) */
++/*
++ * Décision du propriétaire du 2026-12-01 (D-275) : trois droits — Lecture, Modification, Suppression. La Lecture porte sur un
++ * projet entier ; Modification et Suppression se donnent rubrique par rubrique ; dans une rubrique, Suppression comprend
++ * Modification, qui comprend Lecture. Un **profil** est un réglage nommé (un choix par rubrique) donné à des comptes ; le
++ * changer change les droits de tous ceux qui l'ont. Ce contrat ne porte que cela. La grille fine (G0, plus bas) est arrêtée :
++ * rien ne la branche ; son texte reste jusqu'à la tranche de retrait.
++ */
++
++/** Les trois droits, du plus étroit au plus large. Chacun comprend les précédents. */
++export const ACCESS_RIGHTS = ['read', 'edit', 'delete'] as const;
++export type AccessRight = (typeof ACCESS_RIGHTS)[number];
++
++/** Vrai si `right` vaut au moins `wanted` dans l'ordre Lecture < Modification < Suppression. */
++export function accessRightAtLeast(right: AccessRight, wanted: AccessRight): boolean {
++  return ACCESS_RIGHTS.indexOf(right) >= ACCESS_RIGHTS.indexOf(wanted);
++}
++
++/**
++ * Les neuf rubriques d'un projet, dans l'ordre d'affichage. Libellés, types d'éléments rattachés et méthodes couvertes :
++ * `src/core/access/` (tranche du noyau). Une rubrique se donne en entier.
++ */
++export const ACCESS_RUBRICS = ['pilotage', 'taches', 'risques', 'decisions', 'budget', 'temps', 'reunions', 'documents', 'autres'] as const;
++export type AccessRubricKey = (typeof ACCESS_RUBRICS)[number];
++
++/** Ce qu'une case d'un profil peut porter : Modification ou Suppression. Une case absente vaut Lecture. */
++export const ACCESS_PROFILE_CELL_RIGHTS = ['edit', 'delete'] as const;
++export type AccessProfileCellRight = (typeof ACCESS_PROFILE_CELL_RIGHTS)[number];
++
++export const ACCESS_PROFILE_FORMAT = 'project-os/access-profile';
++export const ACCESS_PROFILE_VERSION = 1;
++
++/** Réglage d'un profil : un droit par rubrique. Une rubrique absente reste en Lecture ; un profil sans case est « Lecture ». */
++export interface AccessProfile {
++  format: typeof ACCESS_PROFILE_FORMAT;
++  version: typeof ACCESS_PROFILE_VERSION;
++  cells: Partial<Record<AccessRubricKey, AccessProfileCellRight>>;
++}
++
++/** Droit d'une rubrique dans un profil : la case, sinon Lecture. */
++export function accessProfileRight(profile: AccessProfile, rubric: AccessRubricKey): AccessRight {
++  return profile.cells[rubric] ?? 'read';
++}
++
++/** Schéma d'écriture d'un profil, strict : autre format, autre version, propriété ou rubrique inconnue, droit hors liste — refusés. */
++export const accessProfileSchema: z.ZodType<AccessProfile> = z
++  .unknown()
++  .superRefine((raw, ctx) => {
++    const cells = raw !== null && typeof raw === 'object' ? (raw as { cells?: unknown }).cells : undefined;
++    if (cells === null || typeof cells !== 'object' || Array.isArray(cells)) return;
++    for (const rubric of Object.keys(cells)) {
++      if (!(ACCESS_RUBRICS as readonly string[]).includes(rubric)) ctx.addIssue({ code: 'custom', path: ['cells', rubric], message: `Rubrique inconnue du profil : « ${rubric} ».` });
++    }
++  })
++  .pipe(
++    z.strictObject({
++      format: z.literal(ACCESS_PROFILE_FORMAT),
++      version: z.literal(ACCESS_PROFILE_VERSION),
++      cells: z.partialRecord(z.enum(ACCESS_RUBRICS), z.enum(ACCESS_PROFILE_CELL_RIGHTS)),
++    }),
++  );
++
++/**
++ * Règle de lecture d'un profil enregistré (colonne `access_roles.profile`, texte JSON ; tranche du stockage) : tout ce que
++ * `accessProfileSchema` refuse — texte illisible, autre version, rubrique ou droit écrits par une version plus récente — rend
++ * `null`. Un profil `null` n'accorde **rien**, pas même la Lecture : jamais plus de droits pour un poste ou un point qui ne
++ * le comprend pas.
++ */
++export function parseStoredAccessProfile(value: string | null | undefined): AccessProfile | null {
++  if (typeof value !== 'string') return null;
++  let raw: unknown;
++  try {
++    raw = JSON.parse(value);
++  } catch {
++    return null;
++  }
++  const parsed = accessProfileSchema.safeParse(raw);
++  return parsed.success ? parsed.data : null;
++}
++
++/** Profil donné à un compte sur un projet, tel que la liste des accès le montre. */
++export interface ProjectProfileShareEntry {
++  accountId: string;
++  name: string;
++  /** Faux : compte désactivé (son accès est conservé mais il ne peut plus agir). */
++  active: boolean;
++  /** Rôle qui porte le profil (`AccessRole.profile`), et son nom. */
++  profileId: string;
++  profileName: string;
++  profile: AccessProfile;
+ }
+ 
+ /* ------------------------------------------------- Grille fine des droits d'un projet (G0 ; D-274 (1)) */
+@@ -622,21 +724,32 @@
+   }),
+ 
+   'access.roles': noParams,
+-  /** Crée un rôle vide, copié d'un préréglage (`fromPreset`) ou d'un rôle existant (`fromRole`). */
+-  'access.createRole': z.strictObject({
+-    name,
+-    description: z.string().trim().max(2000).optional(),
+-    permissions: permissions.optional(),
+-    fromPreset: key.optional(),
+-    fromRole: idSchema.optional(),
+-  }),
+-  'access.updateRole': z.strictObject({
+-    id: idSchema,
+-    rev: revSchema,
+-    name: name.optional(),
+-    description: z.string().trim().max(2000).optional(),
+-    permissions: permissions.optional(),
+-  }),
++  /**
++   * Crée un rôle vide, copié d'un préréglage (`fromPreset`) ou d'un rôle existant (`fromRole`). `profile` (S1, D-275) : crée un
++   * **profil** ; il ne se combine ni avec `permissions` ni avec `fromPreset` (pour copier un profil : `fromRole` seul). Tant
++   * que la tranche du stockage n'est pas livrée, `profile` répond `UNSUPPORTED`.
++   */
++  'access.createRole': z
++    .strictObject({
++      name,
++      description: z.string().trim().max(2000).optional(),
++      permissions: permissions.optional(),
++      fromPreset: key.optional(),
++      fromRole: idSchema.optional(),
++      profile: accessProfileSchema.optional(),
++    })
++    .refine((p) => p.profile === undefined || (p.permissions === undefined && p.fromPreset === undefined && p.fromRole === undefined), 'Un profil se crée avec son réglage seul, sans permissions ni copie.'),
++  /** `profile` (S1, D-275) : change le réglage d'un profil, pour tous les comptes qui l'ont ; jamais avec `permissions`. */
++  'access.updateRole': z
++    .strictObject({
++      id: idSchema,
++      rev: revSchema,
++      name: name.optional(),
++      description: z.string().trim().max(2000).optional(),
++      permissions: permissions.optional(),
++      profile: accessProfileSchema.optional(),
++    })
++    .refine((p) => p.profile === undefined || p.permissions === undefined, 'Un profil porte un réglage, jamais des permissions.'),
+   /** Supprime un rôle qui n'est plus attribué (sinon CONFLICT : retirer d'abord les attributions). */
+   'access.deleteRole': z.strictObject({ id: idSchema, rev: revSchema }),
+ 
+@@ -662,11 +775,20 @@
+    * Donne, change ou retire (`none`) l'accès d'un compte à un projet ; jamais le propriétaire. `read` : Lecture ; `write` :
+    * Modification ; `custom` (G0, D-274 (1)) : accès personnalisé, avec sa grille (`grid`), qui remplace Lecture ou
+    * Modification. `grid` est exigée avec `custom` et refusée avec tout autre niveau. Tant que la tranche G1b n'est pas
+-   * livrée, `custom` répond `UNSUPPORTED`.
++   * livrée, `custom` répond `UNSUPPORTED`. `profile` (S1, D-275) : donne le profil `profileId` (un rôle qui porte un
++   * `profile`), qui remplace Lecture ou Modification ; `profileId` est exigé avec `profile` et refusé avec tout autre niveau.
++   * Tant que la tranche du stockage n'est pas livrée, `profile` répond `UNSUPPORTED`.
+    */
+   'access.shareProject': z
+-    .strictObject({ projectId: idSchema, accountId: idSchema, level: z.enum(['read', 'write', 'none', 'custom']), grid: accessGridSchema.optional() })
+-    .refine((p) => (p.level === 'custom') === (p.grid !== undefined), 'Un accès personnalisé demande sa grille ; Lecture, Modification et le retrait n’en portent pas.'),
++    .strictObject({
++      projectId: idSchema,
++      accountId: idSchema,
++      level: z.enum(['read', 'write', 'none', 'custom', 'profile']),
++      grid: accessGridSchema.optional(),
++      profileId: idSchema.optional(),
++    })
++    .refine((p) => (p.level === 'custom') === (p.grid !== undefined), 'Un accès personnalisé demande sa grille ; Lecture, Modification et le retrait n’en portent pas.')
++    .refine((p) => (p.level === 'profile') === (p.profileId !== undefined), 'Donner un profil demande de le nommer ; Lecture, Modification et le retrait n’en portent pas.'),
+   /**
+    * Change le propriétaire d'un projet (propriétaire du projet ou administrateur) : le motif est obligatoire,
+    * l'ancien propriétaire garde Lecture, Modification ou rien (`formerAccess`). Un projet a toujours un propriétaire.
+```
+
+### 5.2 `src/backend/modules/access/index.ts`
+
+```diff
+@@ -81,8 +81,15 @@
+     'access.createAccount': (p) => svc().createAccount(p.name, p.note),
+     'access.updateAccount': (p) => svc().updateAccount(p),
+     'access.roles': () => svc().roles(),
+-    'access.createRole': (p) => svc().createRole(p),
+-    'access.updateRole': (p) => svc().updateRole(p),
++    // S1 (D-275) : le profil est déclaré au contrat ; la tranche du stockage le construit. D'ici là, refus net, rien d'écrit.
++    'access.createRole': (p) => {
++      if (p.profile !== undefined) throw new PosError('UNSUPPORTED', 'Les profils de droits ne sont pas encore disponibles dans cette version.');
++      return svc().createRole(p);
++    },
++    'access.updateRole': (p) => {
++      if (p.profile !== undefined) throw new PosError('UNSUPPORTED', 'Les profils de droits ne sont pas encore disponibles dans cette version.');
++      return svc().updateRole(p);
++    },
+     'access.deleteRole': (p) => svc().deleteRole(p.id, p.rev),
+     'access.assignments': () => svc().assignments(),
+     'access.assign': (p) => svc().assign(p.accountId, p.roleId, p.scope),
+@@ -98,6 +105,7 @@
+     'access.shareProject': (p) => {
+       // G0 (D-274 (1)) : l'accès personnalisé est déclaré au contrat ; la tranche G1b le construit. D'ici là, refus net, rien d'écrit.
+       if (p.level === 'custom') throw new PosError('UNSUPPORTED', 'L’accès personnalisé (grille des droits) n’est pas encore disponible dans cette version.');
++      if (p.level === 'profile') throw new PosError('UNSUPPORTED', 'Les profils de droits ne sont pas encore disponibles dans cette version.');
+       return svc().shareProject({ projectId: p.projectId, accountId: p.accountId, level: p.level });
+     },
+     'access.transferProjectOwner': (p) => svc().transferProjectOwner(p),
+```
+
+### 5.3 Vérification sur une copie jetable hors du dépôt [V]
+
+Copie : `git archive HEAD` de `eb198fa54` dans un dossier temporaire, `node_modules` relié. Un seul vitest à la fois.
+
+| Commande | Résultat |
+|---|---|
+| `npx tsc -p tsconfig.node.json` | 0 erreur |
+| `npx tsc -p tsconfig.web.json` | 0 erreur |
+| `npx vitest run tests/unit/access.test.ts` | 26 réussis sur 26 |
+| `npx vitest run tests/unit/equipe-droits-g0-contrat.test.ts` | 15 sur 15 (34 méthodes, 95 toujours permises : inchangé) |
+| `npx vitest run tests/unit/equipe-droits-g1a-compilation.test.ts` | 36 sur 36 |
+| `npx vitest run tests/unit/equipe-droits-1c-n1.test.ts` | 10 sur 10 |
+| `npx vitest run tests/integration/equipe-droits-g0-indisponible.test.ts` | 1 sur 1 |
+| `npx vitest run tests/integration/access.test.ts` | 10 sur 10 |
+| essai jetable du contrat S1 (cinq attentes : ordre des droits, schéma strict, profil enregistré illisible = `null`, `createRole`/`updateRole`, `shareProject`) | 5 sur 5 |
+| contre-épreuve : sans la ligne `profile` de `index.ts` | `tsc` échoue (`TS2322`, à la ligne de `access.shareProject`) |
+
+Non exécuté : `npm run verify` complet (essais e2e) ; aucune ligne de `src/` n'a été écrite dans le dépôt.
+
+---
+
+## 6. Découpage
+
+Chiffrage en heures d'agent, « au moins », relectures de niveau 3 comprises. Total : **au moins 42 heures**.
+
+| Tranche | Contenu | Fichiers | Essais et mutations | Préalables | Heures |
+|---|---|---|---|---|---|
+| **S1** contrat | § 5 | `contracts/api/access.ts`, `access/index.ts` | essai du contrat (les cinq attentes du § 5.3) ; G0, G1a, 1c, `access.test.ts` verts sans retouche | relecture de cette conception ; aucune des trois questions ne change ce contrat | 2 |
+| **S2** noyau pur | rubriques (libellés, lignes regroupées), liste des méthodes de Suppression, `compileProfile`, mots des refus ; cibles de module (dix-neuf méthodes) | nouveau `src/core/access/profiles.ts` ; `domains.ts` (lecture) | par `decide` : tout profil ⊆ « Partage : Modification » d'aujourd'hui, capacité par capacité, sur Alpha, ses types, Bêta, l'espace ; Lecture = Observateur exactement ; **Modification sans Suppression ne supprime rien** (chaque méthode du § 2.2) ; rubrique non donnée : refus sans nom d'élément ; ses heures seulement avec une Modification ; garde de l'assistant et de l'import. Mutations : retirer une méthode de la liste de Suppression ; donner `projects.delete` ; passer « toutes les rubriques » à « une » | S1 ; question 3 | 8 |
+| **S3** stockage et décision | migration `access.0005_profiles` (colonne, « Modification » converti, « Suppression » créé, « Lecture » resserrée) ; droits calculés à la lecture de l'état ; pas d'élévation ; N+1 ; réception ; point ; `createRole`, `updateRole`, `shareProject` branchés ; trace au Journal (qui a créé, changé, supprimé, donné, retiré un profil, avec l'avant et l'après) | `access/migrations.ts`, `access/service.ts`, `access/index.ts`, `access/reach.ts`, `core/access/decision.ts`, `delegation.ts`, `sharing.ts`, `sync-server/authority.ts` ; `tests/unit/migrations-frozen.test.ts` | intégration : Paul (Tâches et Risques) change une tâche, ne change pas le budget, **ne supprime rien par l'appel direct** ; changer le profil change Paul au calcul suivant ; profil illisible : rien ; supprimer un profil donné : `CONFLICT` ; deux postes ; essai au point réel. Mutations : ignorer `profile` ; lire les permissions enregistrées | S2 ; relecture SD ; **file sur `service.ts`** : après les étapes en cours d'EQUIPE-DROITS ; **`catalog.ts` : non touché** | 10 |
+| **S4** onglet Partage | trois niveaux et la liste des profils ; boutons « Supprimer » absents sans le droit ; guide 16 | `SharingTab.tsx`, écrans des projets (lecture des droits), guide 16 | unité web ; e2e : Marc donne « Contributeur » à Paul, Paul ne voit pas « Supprimer », l'appel direct est refusé | S3 | 5 |
+| **S5** profils et liens | écran des profils (créer, copier, changer avec le nombre de comptes touchés, supprimer) ; aperçu par rubrique ; liens jugés sur les deux bouts ; guide 13 | `MembersPage.tsx`, nouvel éditeur, `PermissionsTable.tsx`, service des liens (passage à nommer), guide 13 | unité web, e2e ; liens : Tâches seule relie deux tâches, ne relie pas une tâche à un risque | S3 ; passage sur le service des liens | 7 |
+| **S6** conversion | proposition calculée, liste « à revoir », application par l'administrateur | `access/service.ts`, `MembersPage.tsx` | l'essai « jamais plus » du § 3 et sa mutation | S5 | 5 |
+| **S7** retrait des rôles libres | rôles d'avant sans effet ; `RoleEditor.tsx` retiré ; `access.presets` et les préréglages retirés ou gardés pour le seul Administrateur ; `ACCESS_NOTICES` réécrites (3c) | écrans, `presets.ts`, `service.ts` | un rôle d'avant n'accorde rien ; la liste le montre encore | S6 ; annonce au propriétaire ; liste vide ou acceptée | 3 |
+| **S8** retrait de la grille | § 4.1, § 4.2, § 4.6 | `contracts/api/access.ts`, `domains.ts`, `grid.ts`, `sharing.ts`, essais G0 et G1a | chaque attente retirée nommée au journal ; `compileProfile` porte ses sœurs | S7 ; contrat par la coordination | 2 |
+
+Ordre sur les fichiers partagés : `contracts/api/access.ts` — S1 puis S8, coordination seule. `access/service.ts` — S3, puis S6, puis
+S7, une tranche à la fois, après les passages déjà inscrits. `catalog.ts` — aucune tranche ne le change (aucune méthode nouvelle,
+aucune nature nouvelle : la Suppression est une liste du noyau, pas une quatrième nature ; raison : une nature nouvelle changerait
+le sens des rôles enregistrés sur tous les postes).
+
+---
+
+## 7. Questions au propriétaire et cas tranchés
+
+### 7.1 Les trois questions [O]
+
+**Question 1 — Profils d'exemple.**
+À l'installation, la liste des profils contient « Lecture », « Modification », « Suppression ». Marc veut que Paul modifie les
+tâches et les risques d'Alpha, pas le budget. L'outil doit-il livrer en plus des profils d'exemple ?
+
+- **Non, les trois de base seulement (recommandé).** Marc demande à l'administrateur de créer « Contributeur » une fois (une
+  minute : on coche Tâches et Risques), puis le donne en un clic. L'outil ne décide pas à votre place de ce qu'est un contributeur.
+- Oui, deux ou trois exemples (« Contributeur », « Contrôleur de budget »), que vous pouvez changer ou supprimer.
+
+**Question 2 — Les comptes en « Modification » aujourd'hui.**
+Paul est en « Modification » sur Alpha. Aujourd'hui, il peut supprimer une tâche. Après le changement :
+
+- **Paul garde tout sauf supprimer (recommandé).** Il devient « Modification ». C'est l'exemple que vous avez validé (« Paul change
+  et vise, mais ne supprime rien »). Marc, propriétaire d'Alpha, peut le passer en « Suppression » d'un clic.
+- Paul garde le droit de supprimer. Il devient « Suppression ». Rien ne change pour lui.
+
+**Question 3 — Archiver.**
+Paul a « Modification » sur les tâches d'Alpha, sans « Suppression ». Il veut archiver la tâche « Recette » : elle disparaît du
+tableau, mais on peut la faire revenir.
+
+- **Archiver demande « Suppression » (recommandé).** Pour Paul, la tâche disparaît : c'est supprimer. Il la marque « terminée » à
+  la place, ou demande à Marc.
+- Archiver est une « Modification ». Paul range lui-même ses tâches finies ; seule la corbeille demande « Suppression ».
+
+### 7.2 Cas tranchés au plus prudent (D-267), à dire au propriétaire [P]
+
+1. **Lecture sans l'historique de l'assistant.** Un compte en Lecture ne voit plus l'aperçu ni l'historique des demandes faites à
+   l'assistant. La Lecture est la même pour tous (Observateur, N+1, « Partage : Lecture »).
+2. **Projet entier.** Supprimer, restaurer, archiver, clôturer, rouvrir, migrer un projet : propriétaire du projet et administrateur
+   seulement (aujourd'hui toute Modification le peut, et le « Valideur » clôturait).
+3. **Restaurer depuis la corbeille** demande la Suppression.
+4. **Un fichier joint retiré** (d'une carte, d'une réunion) demande la Suppression ; retirer une case à cocher, une étiquette, un
+   participant, un point d'ordre du jour, son propre commentaire reste une Modification.
+5. **Arrêter son propre partage d'un enregistrement** n'est jamais bloqué par l'absence de Suppression.
+6. **Profils** : créés et changés par l'administrateur seulement ; un propriétaire de projet les donne, ne les change pas.
+7. **Supprimer un profil encore donné** : refusé.
+8. **Profil illisible** : n'accorde rien.
+9. **« Autres éléments »** est une rubrique à part (pas rangée avec les Tâches).
+10. **Gestes sur toutes les cartes à la fois**, import, connecteurs, assistant sur le projet : Modification sur toutes les rubriques
+    d'éléments. Annuler un import : Suppression sur toutes.
+11. **Liens** : le droit est exigé sur la rubrique de chaque bout ; en attendant la tranche S5, sur toutes les rubriques.
+12. **Changer le type d'un élément vers une autre rubrique** : Modification à l'arrivée, Suppression au départ.
+13. **Hors des projets** : un profil partiel n'ouvre rien (ni méthodes, ni modèles, ni portefeuille). Liste des personnes : noms
+    seulement.
+14. **Plusieurs profils** : le plus large par rubrique.
+15. **Rôle d'avant qui ne lit qu'une partie d'un projet** : jamais converti seul ; montré « à revoir ».
+16. **« Valideur » d'avant** : devient « Lecture », montré « à revoir » avec ce qu'il perd.
+17. **Rôles d'avant jamais revus** : sans effet à la tranche de retrait, après annonce.
+18. **Invitation à une réunion** : aucun droit sur le projet (D-275).
+19. **Profils sur plusieurs projets** : un clic par projet en première version.
+
+### 7.3 Points ouverts sans question [O]
+
+- La réplication de la colonne `profile` et le poste ancien : relecture de la synchronisation (§ 2.5).
+- Les dix-neuf méthodes de module à cible « entité » : à prouver une à une en S2 (§ 2.1).
+- Le droit exigé du côté de l'autre projet pour un lien entre projets (§ 2.6 ii).
+- Le mécanisme « Annuler » face à la Suppression (§ 2.2).
+- Ce que deviennent `access.presets` et `ACCESS_PRESETS` : retrait en S7, sauf l'Administrateur.
+
+---
+
+## 8. Reproduire
+
+```bash
+git fetch origin claude/orch-sauvegarde claude/equipe-droits-g1b-1
+node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS
+# Copie jetable (hors dépôt) :
+mkdir -p "$TMP/copie" && git archive HEAD | tar -x -C "$TMP/copie" && ln -s "$PWD/node_modules" "$TMP/copie/node_modules"
+# y appliquer les deux diffs du § 5, puis, un par un :
+npx tsc -p tsconfig.node.json && npx tsc -p tsconfig.web.json
+npx vitest run tests/unit/access.test.ts
+npx vitest run tests/unit/equipe-droits-g0-contrat.test.ts
+npx vitest run tests/unit/equipe-droits-g1a-compilation.test.ts
+npx vitest run tests/unit/equipe-droits-1c-n1.test.ts
+```
+
+Le compte du catalogue (676 méthodes, natures, places) vient d'un essai jetable qui lit `buildRules(API_MODULE_PARAMS)` et
+`gridPlaceOf` ; il n'est pas dans le dépôt.
+
+## 9. Limites de cette étape
+
+- Conception seule : rien n'est construit, rien n'est prouvé sur le produit assemblé.
+- Le contrat du § 5 est vérifié par `tsc` et par sept fichiers d'essais (un jetable), pas par `npm run verify`.
+- Les listes du § 2.2 viennent des noms et des libellés du catalogue ; chaque méthode est à relire dans son service en S2 (une
+  méthode qui supprime sans le dire dans son nom serait manquée).
+- Les règles marquées **[H]** ne sont pas vérifiées.
+- Les chiffrages sont des planchers.
+- Aucune décision métier n'est prise ici : les trois questions et les dix-neuf cas tranchés attendent le propriétaire ; les cas
+  tranchés sont réversibles.
