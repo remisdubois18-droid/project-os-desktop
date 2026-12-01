@@ -150,6 +150,16 @@ describe('TB-7 — chaque image est revalidée', () => {
     refused(one({ label: 'a\nb' }), /Image : le libellé ne peut contenir ni saut de ligne/);
     refused(one({ label: 'x'.repeat(301) }), /Image : libellé de plus de 300 caractères/);
     refused(one({ width: 40.5 }), /Image : dimensions de l’en-tête attendues/);
+    // Relance 1 (m3) : un côté annoncé au-delà de 4 096 nomme la borne ; les autres défauts gardent leur phrase.
+    refused(one({ width: 4097 }), 'Image : 4 096 points de côté au plus.');
+    refused(one({ height: 4097 }), 'Image : 4 096 points de côté au plus.');
+    refused(one({ height: 100_000 }), 'Image : 4 096 points de côté au plus.');
+    refused(one({ data: base64(pngHeaderOnly(4097, 30)), width: 4097 }), 'Image : 4 096 points de côté au plus.');
+    refused(one({ width: 0 }), 'Image : dimensions de l’en-tête attendues (nombres entiers).');
+    refused(one({ width: -4097 }), 'Image : dimensions de l’en-tête attendues (nombres entiers).');
+    refused(one({ width: 4096.5 }), 'Image : dimensions de l’en-tête attendues (nombres entiers).');
+    refused(one({ width: '4097' }), 'Image : dimensions de l’en-tête attendues (nombres entiers).');
+    refused(one({ width: 4096 }), 'Image « i1 » : dimensions annoncées (4096 × 30) différentes de celles de l’en-tête (40 × 30).');
     refused(withImages('oui' as never), /Tableau blanc : liste d’images attendue/);
     expect(checkWhiteboard(one({ label: 'Capture de Bernard' })).images![0]!.label).toBe('Capture de Bernard');
   });
