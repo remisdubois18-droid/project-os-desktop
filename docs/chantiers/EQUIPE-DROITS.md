@@ -4409,3 +4409,81 @@ seule** : le contrat, `src/core/access/**` hors `profiles.ts`, `src/backend/modu
 
 **Rapport final** : UC, fichiers, seize écritures prouvées (et trois lectures), commandes et sorties
 réelles, mutations, limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
+
+## Étude S0-D6 — un poste à jour réaligné sur un point plus ancien : que deviennent les colonnes nouvelles d'un rôle ? (D-276, préalable de S3a et S3b ; moment A, ORCH)
+
+- Origine : demande **S0-D6**. La conception (`docs/conception/droits-simples-2026-12-01.md`, § 7.3, **[H]**) suppose qu'une
+  colonne absente du point est perdue au réalignement. À vérifier : `access_roles` est une table répliquée
+  (`src/backend/modules/access/index.ts` l. 129). Ses lignes viennent de la copie servie par le point, pas du poste ; `common`
+  (`src/backend/modules/sync/realign.ts` l. 921-925) ne sert qu'aux tables propres au poste et au journal. La colonne est créée
+  dans la copie préparée par `alignPreparedSchema` (l. 804-818), qui rejoue les migrations du poste sur les lignes du point. La
+  question devient : que valent `profile` et `permissions` d'un rôle servi par un point d'avant, une fois la migration de S3a
+  rejouée dessus ? Accordée par la coordination comme **préalable de S3a et S3b**, dans la zone SD (synchronisation), aujourd'hui
+  sans session : **passage accordé par la coordination** (CH-296 étendu : essais nouveaux et fiche seulement, lecture seule de
+  `sync/**`). *(Orchestrateur, moment A, D-276.)*
+- Relecture indépendante de cette consigne (moment A, niveau 3, Fable 5.2) : « à reprendre » (mécanisme supposé et montage
+  désigné faux pour les rôles) ; six corrections reprises mot pour mot (origine, montage témoin, propositions (e) à (g), cas à
+  dire, rejeu, aides copiées), puis seconde lecture de la reprise : « prête avec corrections » (trois mineures reprises : mesure (iii) par lecture du code ou écriture façonnée, portée espace du témoin, titre de journal). *(Orchestrateur, moment A, D-276.)*
+- **⚠️ Niveau 3 : Fable 5.2, effort moyen.** Raison : droits et synchronisation (un droit perdu ou rejoué à la synchronisation
+  peut en rendre un plus large). Branche `claude/equipe-droits-s0d6`, partie de `claude/orch-sauvegarde` (tête du lancement). **UC** :
+  UC-08, UC-42. **Étude** : aucun code produit n'est changé. Écrire **seulement sous le titre « Journal de S0-D6 »** de cette
+  fiche ; aucune autre ligne de la fiche n'est touchée. *(Orchestrateur, moment A, D-276.)*
+
+**Attendu**, un commit par point *(Orchestrateur, moment A, D-276.)*
+
+1. **Mesure par un essai d'intégration** (`tests/integration/equipe-droits-s0d6-realignement.test.ts`). Le montage
+   `chain({ olderPoint: true })` ne convient pas : son point a toutes les migrations ; ne pas l'utiliser pour le schéma. Montage
+   à écrire **dans le nouvel essai** :
+   - **(i) module témoin** (modèle : `temoin()` de `tests/integration/sync-realign.test.ts` l. 69-112) : une table répliquée de portée espace, déclarée comme les rôles (`tableScopes: { <table>: { kind: 'workspace' } }`, `access/index.ts` l. 159) : sans cette déclaration, le contrôle des portées peut refuser le réalignement (`realign.ts` l. 916-919) ; deux migrations, `0001` (table) et `0002` (`ADD COLUMN reglage TEXT` avec un remplissage
+     `UPDATE` des lignes d'identifiant fixe, comme le fera S3a pour les rôles système). Le poste A d'origine et le point reçoivent
+     le module **sans** `0002` (précédent : `migrations.filter`, `tests/integration/sm14-donner-reprendre.test.ts` l. 106) ;
+     l'archive du point est faite par ce logiciel-là. Les postes à jour ont `0002`.
+   - **(ii) mesures** sur le poste à jour, après un réalignement réel (retrait d'un accès, comme l'essai d'origine) : une ligne
+     d'identifiant fixe (rôle système) ; une ligne créée par le poste à jour avec `reglage` rempli (profil créé par
+     l'administrateur) ; une ligne d'avant. Pour chacune : `reglage` avant et après, et si la ligne existe encore.
+   - **(iii) le chemin des écritures** : ce que fait le point d'avant d'une écriture qui porte un champ qu'il ne connaît pas (acceptée en perdant le champ, refusée, ou poste arrêté), et ce que le poste garde dans `sync_ops`. Le témoin n'a pas de méthode d'API et `access.createRole` avec `profile` est refusé `UNSUPPORTED` à cette tête ; cette mesure se fait donc par **lecture du code** du point (où les paramètres d'une écriture reçue sont validés, fichier et ligne ; ce que devient une clé inconnue : retirée, refusée, ou écriture arrêtée) et, si c'est possible sans toucher `src/`, par une écriture façonnée (modèle : `craftOp`, `tests/integration/sync-realign.test.ts` l. 198). Ce qui n'est pas mesuré est marqué **[H]**.
+   - **(iv) la jonction** d'un poste neuf à jour sur ce point (même mécanisme : copie servie, puis migrations à l'ouverture).
+   - **(v) le cas inverse** (le point a `0002`, le poste non) : refus attendu « version plus récente »
+     (`src/backend/db/migrations.ts` l. 42) ; le figer.
+   Une table réelle (`access_roles`) ne se prête pas à la mesure directe : elle n'a aucune colonne récente, et un point monté avec
+   le code d'aujourd'hui sur un schéma tronqué casse dès qu'un service nomme la colonne. Si le montage témoin ne tient pas : le
+   dire avec la raison, lire le code (fichier et ligne) et marquer **[H]**. Dire au journal : `access_roles` est répliquée
+   (`access/index.ts` l. 129) ; par quelle voie ses lignes arrivent (rejeu des écritures `access.*` au tirage ; copie servie à la
+   jonction et au réalignement).
+2. **Conséquence pour S3a et S3b**, au journal, sans code. Cas à dire : rôle système ; profil créé par l'administrateur **avant**
+   et **après** la mise à jour du point ; rôle d'avant ; attribution (`access_assignments`) d'un profil que le point n'a pas
+   (ligne orpheline ou attribution perdue). Pour chaque cas : « droits plus étroits », « inchangés » ou « plus larges ». Puis
+   **une proposition** (**[P]**) pour S3a, parmi : (a) les droits des rôles système lus dans le code, jamais dans la ligne
+   enregistrée (proposition de la conception) ; (b) un profil enregistré avec des permissions vides, de sorte qu'une colonne
+   `profile` perdue donne moins, jamais plus ; (c) refuser de réaligner ou de synchroniser face à un point plus ancien que le
+   poste (préalable B1) ; (d) autre, dite ; (e) la migration de S3a remplit elle-même `profile` des rôles système **et vide leurs
+   `permissions`** : elle est rejouée par `alignPreparedSchema` à chaque réalignement et à chaque jonction sur un point d'avant ;
+   dire ce qu'elle laisse aux profils créés par l'administrateur, que le point d'avant n'a jamais tenus ; (f) un plancher de
+   version : le point refuse l'inscription ou le tirage d'un poste plus récent que lui, ou le poste refuse d'envoyer
+   `access.createRole` et `access.updateRole` avec `profile` à un point qui ne connaît pas la migration ; (g) lecture prudente :
+   un rôle dont `profile` est absent mais marqué « était un profil » (marque portée ailleurs que dans la colonne) n'accorde rien.
+   Dire ce que chacune coûte, ce qu'elle laisse ouvert, et **ce que la personne verrait** (par exemple une synchronisation
+   bloquée tant que le point n'est pas à jour). La décision revient à la coordination au moment A de S3a (choix technique, au
+   plus prudent, dit au propriétaire s'il se voit).
+3. **Exemple de profil supprimé ailleurs** (§ 2.4) : un exemple livré (D-276, « quelques exemples ») supprimé sur un poste ;
+   un autre poste mis à jour après coup le recréerait-il ? Lire le code de la création des données de départ (les rôles système
+   sont créés par `INSERT OR IGNORE` dans `access.0003`, `src/backend/modules/access/migrations.ts` l. 98) et de la réplication
+   des suppressions ; dire ce qui se passerait et proposer une marque (sans la coder).
+
+**Essais** : chaque mesure est une attente **qui passe** et décrit l'état réel (pas `it.fails`), avec un commentaire qui dit si
+l'état est voulu. Les aides de montage sont **copiées** dans le nouvel essai (ou dans
+`tests/integration/equipe-droits-s0d6-monde.ts`, nouveau), jamais importées d'un essai existant modifié. **Fichiers** :
+`tests/integration/equipe-droits-s0d6-*` (nouveaux), `docs/chantiers/EQUIPE-DROITS.md` (sous le titre « Journal de S0-D6 »
+seulement). **Lecture seule** : tout le reste, dont `src/backend/modules/sync/**`, `src/backend/modules/access/**`, la
+conception. **Jamais** : un fichier de `src/`, une migration, un contrat, un essai existant, le registre, `.github/`.
+*(Orchestrateur, moment A, D-276.)*
+
+**Rejeu** : le nouvel essai, `tests/integration/sync-realign.test.ts` (`sync-realign-sauvegardes-magasin.test.ts` seulement si le
+montage en reprend une aide), un vitest à la fois (d'autres sessions peuvent tourner : verrou si la machine est partagée) ;
+`npm run typecheck` ; `npm run lint:boundaries` ; `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` au
+début et à la fin. *(Orchestrateur, moment A, D-276.)*
+
+**Rapport final** : UC, fichiers, mesures (montage, migration témoin, avant, après, pour chaque cas de (ii) à (v)), conséquence
+par cas, propositions et coût, commandes et sorties réelles, limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
+
+### Journal de S0-D6
