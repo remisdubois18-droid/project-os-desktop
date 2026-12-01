@@ -1954,3 +1954,19 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     - **Essais `bao24-*` relancés, non modifiés** (4 fichiers) : **1 rouge attendu**, `tests/unit/bao24-contrat.test.ts` (son aperçu
       d'essai ne porte que `items.list`) — **demande 1b-R1-D1** ; les trois autres fichiers verts (125 essais).
     - `npm run typecheck` : 0 erreur ; `npm run lint:boundaries` : conformes.
+  - **Point 4, demandes 1b-D2, 1b-D3, 1b-D4 (accordées)**.
+    - **1b-D2, essais changés** (annonce P-6 au chantier SEC), ancienne attente « … (hors de la copie détenue) », nouvelle attente
+      « … (non consultable ici) » : `tests/integration/sec-portfolio-activite.test.ts` l. 158, 251 et 291 (4 essais) ;
+      `tests/integration/sec-lectures-copie-illisible.test.ts` l. 95 (1 essai). Rouges depuis 1b (constatés de nouveau avant le
+      changement : 5 rouges), verts après ; rien d'autre n'est changé dans ces deux fichiers.
+    - **1b-D3** `src/renderer/features/projects/history-text.ts` l. 241 (`describeProjectEvent`) : la constante
+      `REPLACEMENT_END_LABEL` au lieu du texte en dur ; une seule mention dans l'historique.
+    - **1b-D4** `src/core/portfolio/dependencies.ts` l. 146 (`DEPENDENCY_RULES`, dernière ligne) : le texte proposé par 1b-D4, mot pour
+      mot (« Un élément non consultable ici (absent de la copie détenue, ou élément d'un autre projet que votre compte ne lit pas) est
+      montré par sa référence, son titre et son état — jamais son projet ; il n'est pas ouvrable et les conflits sont calculés sur ces
+      seules données. »).
+    - Essai nouveau `tests/unit-web/equipe-droits-1b-r1-mentions.test.ts` (3). **Rouge d'abord** : 2 rouges (l'historique disait
+      « (hors de la copie détenue) » ; la règle affichée disait l'ancien texte). **Vert** : 3 sur 3. Mutation (texte en dur remis
+      l. 241) : 1 rouge, retirée.
+    - Rejeu : `sec-*`, `portfolio*`, `history*`, `gantt-liens*`, `ux-copie-partielle` (35 fichiers verts, 1 ignoré ; 250 essais) ;
+      `npm run typecheck` : 0 erreur.

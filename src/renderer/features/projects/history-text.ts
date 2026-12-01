@@ -238,7 +238,7 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
     const from = label(data.fromId);
     const to = label(data.toId, data.toEnd);
     const dependency = data.kind === 'depends_on';
-    const mark = (t: { text: string; charge: boolean } | null) => (t ? `${t.text}${t.charge ? ' (hors de la copie détenue)' : ''}` : 'un élément');
+    const mark = (t: { text: string; charge: boolean } | null) => (t ? `${t.text}${t.charge ? ` (${REPLACEMENT_END_LABEL})` : ''}` : 'un élément');
     const verb = dependency
       ? (ev.action === 'deleted' ? 'ne dépend plus de' : 'dépend de')
       : ev.action === 'deleted'
