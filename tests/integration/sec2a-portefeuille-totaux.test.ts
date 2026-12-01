@@ -195,7 +195,19 @@ describe('SEC-2a — portefeuille de qui ne voit pas tout : totaux et agrégats'
     expect(JSON.stringify(module)).not.toContain(z.id);
     const cited = module.workload.groups.flatMap((g) => [...g.resources.flatMap((r) => r.cells.flatMap((c) => c.contributions)), ...g.unscheduled]).map((c) => c.itemId);
     expect(new Set(cited)).toEqual(new Set([w.a1.id, w.v1.id]));
-    expect(module).toEqual(api);
+    // Intégration de l'étape 2 d'EQUIPE-DROITS (2-D8 ; ancienne attente : égalité stricte du module et de l'API) : seul le filtre
+    // d'accès sait qu'un projet est lu en partie ; il pose `partialRead` et vide les alertes sur le budget de chaque projet que Marco
+    // ne lit pas en entier (ici Travaux seul, où l'action SECRET-Z lui échappe). Le reste est égal au module.
+    const partial = (id: string) => id === w.travaux.id;
+    const filtered = {
+      ...module,
+      overview: {
+        ...module.overview,
+        rows: module.overview.rows.map((r) => (r.budget.applicable && partial(r.projectId) ? { ...r, budget: { ...r.budget, value: { ...r.budget.value, alerts: [], partialRead: true as const } } } : r)),
+      },
+    };
+    expect(api.overview.rows.filter((r) => r.budget.applicable && r.budget.value.partialRead).map((r) => r.projectId)).toEqual([w.travaux.id]);
+    expect(filtered).toEqual(api);
   }, 60_000);
 
   it('portfolio.workload (Tia) : seuls les projets vus, charge des seuls objets lus', async () => {

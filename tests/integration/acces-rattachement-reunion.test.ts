@@ -301,7 +301,7 @@ describe('règle 3 : source d’une proposition décidée à blanc, quel que soi
 /* ------------------------------------------------------------------ Règle 1 : genre `produced_by` réservé (chemin 3) */
 
 describe('règle 1 : links.create de genre produced_by refusé par l’API en équipe', () => {
-  it('chaîne rev12 : Lia relie SECRETE-S à Copil — VALIDATION, aucun lien, Gil toujours refusé (rouge) ; `relates_to` accepté (garde)', async () => {
+  it('chaîne rev12 : Lia relie SECRETE-S à Copil — VALIDATION, aucun lien, Gil toujours refusé (rouge) ; `relates_to` depuis SECRETE-S, qu’elle ne lit pas : « introuvable » (décision (i), 1b-suite) ; `relates_to` entre deux réunions qu’elle lit : accepté (garde)', async () => {
     const w = await world();
     await w.as('Lia');
     const refused = await failure(w.app.call('links.create', { projectId: w.alpha, fromId: w.secrete.id, toId: w.copil.id, kind: 'produced_by' }));
@@ -310,8 +310,15 @@ describe('règle 1 : links.create de genre produced_by refusé par l’API en é
     await w.as('Gil');
     expect((await failure(w.app.call('items.get', { id: w.secrete.id }))).code).toBe('FORBIDDEN');
     await w.as('Lia');
-    const other = await w.app.call('links.create', { projectId: w.alpha, fromId: w.secrete.id, toId: w.copil.id, kind: 'relates_to' });
-    expect(other).toMatchObject({ kind: 'relates_to', toId: w.copil.id });
+    // Intégration de 1b-suite (R1, 1b-S-D6) : ancienne attente « lien posé » ; la source non lue répond comme un identifiant inconnu.
+    const hidden = await failure(w.app.call('links.create', { projectId: w.alpha, fromId: w.secrete.id, toId: w.copil.id, kind: 'relates_to' }));
+    expect(hidden).toMatchObject({ code: 'NOT_FOUND', message: 'Élément introuvable.' });
+    expect(linksOf(w, w.secrete.id)).toEqual([]);
+    await w.as('Camille');
+    const suivant = (await w.app.call('meetings.schedule', { projectId: w.alpha, title: 'Copil suivant', date: '2026-10-17' })).meeting;
+    await w.as('Lia');
+    const other = await w.app.call('links.create', { projectId: w.alpha, fromId: w.copil.id, toId: suivant.id, kind: 'relates_to' });
+    expect(other).toMatchObject({ kind: 'relates_to', toId: suivant.id });
     await w.as('Gil');
     expect((await failure(w.app.call('items.get', { id: w.secrete.id }))).code).toBe('FORBIDDEN');
   }, 60_000);
