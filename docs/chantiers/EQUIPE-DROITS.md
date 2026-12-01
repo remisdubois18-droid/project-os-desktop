@@ -4061,3 +4061,54 @@ mineur « fait » avec sa section, les sorties réelles du point 9, les points e
   contrats complétés. **Pour S3a** (m1) : `service.ts` l. 5503 traite tout niveau autre que `none` et `read` comme Modification ;
   le refus du routage est aujourd'hui la seule barrière : refuser aussi un niveau inconnu dans le service, avec son essai.
   *(Orchestrateur, D-276.)*
+
+## Étape S2a — noyau pur des droits simples (D-275, D-276), lancement (moment A, ORCH)
+
+- Préalables remplis : conception S0 et sa relance 1 intégrées (`docs/conception/droits-simples-2026-12-01.md`, moments C de
+  niveau 3, corrections appliquées) ; contrat S1 écrit par la coordination (`src/core/contracts/api/access.ts` : `ACCESS_RIGHTS`,
+  `ACCESS_RUBRICS`, `AccessProfile`, `accessProfileSchema`, `parseStoredAccessProfile`) ; réponses du propriétaire D-276 acquises
+  (archiver = Suppression ; la Modification d'aujourd'hui perd la suppression ; profils d'exemple). *(Orchestrateur, moment A, D-276.)*
+- Relecture indépendante de cette consigne (moment A, niveau 3, Fable 5.2) : « prête avec corrections » ; trois bloquants de
+  rédaction (`boardmodel.archive` accordée à tout compte par `decide` ; une règle portée dans les paramètres de `rule.create`, que
+  `decide` ne voit pas ; refus de `decide` qui disent le type), forme de `compileProfile` figée, essais d'élévation ajoutés ; charge
+  trop lourde pour une session : **coupée en S2a** (ci-dessous : points 1, 2, 3, 6) **et S2b** (points 4 et 5 : dix-neuf méthodes et
+  mots des refus, préalable de S4, lancée après S2a). *(Orchestrateur, moment A, D-276.)*
+- **⚠️ Niveau 3 : Fable 5.2, effort moyen.** Raison : calcul des droits (ce qu'un profil permet ou refuse). Branche `claude/equipe-droits-s2a`, partie de `claude/orch-sauvegarde` (tête du lancement). **UC** : UC-08, UC-36. Passage **CH-296**. **Noyau
+  pur** : rien n'est branché au service, à l'écran ni à la synchronisation (S3a et suivantes). *(Orchestrateur, moment A, D-276.)*
+
+**Attendu** (la conception fait foi : § 2.1 rubriques et règles 1 à 3, § 2.2 Suppression, § 2.3 hors rubriques, § 2.6 ce qui
+touche plusieurs rubriques, § 6 ligne S2 ; une contradiction entre la conception et le code : demande, jamais un choix silencieux)
+1. **Rubriques** dans un fichier nouveau `src/core/access/profiles.ts` : libellés des neuf rubriques (§ 0 et § 2.1), et le
+   classement de chaque capacité du catalogue dans une rubrique, à partir du classement de G1a (`GRID_CAPABILITY_PLACES`,
+   `gridLineOfTraits` de `domains.ts`, **lu, jamais modifié**) et des lignes regroupées du § 2.1. Chaque capacité du catalogue est
+   classée ou dite « hors rubriques » (§ 2.3) ; aucune n'est oubliée (essai exhaustif sur `catalog.ts`).
+2. **Liste des méthodes de Suppression** (§ 2.2, archiver compris, réponse 3 de D-276) ; les cinq méthodes hors projets du cas 20 dans une liste à part. `boardmodel.archive` est `anyAccount` (`catalog.ts` l. 1137) : `decide` l'accorde à tout compte, S2a ne peut pas la refuser ; l'essai fige cet état et le journal porte une **demande** pour S3a (garde au service ou passage sur le catalogue) : une liste du noyau,
+   **pas** une quatrième nature ; `catalog.ts` n'est pas touché.
+3. **`compileProfile`** : signatures figées (S3a les appelle sans rouvrir S2a ; sortie = `AccessPermission[]` lues par `grantsFor`, `decision.ts` l. 161-168) : `mergeProfiles(profiles: readonly (AccessProfile | null)[]): AccessProfile | null` (le plus large par rubrique ; un `null` n'apporte rien) ; `compileProfile(profile: AccessProfile | null, projectId: string, types: readonly GridTypeDef[]): AccessPermission[]` (un projet ; `null`, refusé par `accessProfileSchema` ou projet vide : `[]` ; aucune `rule` ; portée `project` ou `type` **toujours avec `projectId`**, jamais `workspace`) ; `compileProfileWorkspace(profile: AccessProfile | null): AccessPermission[]` (hors des projets, pour un profil donné sur tout l'espace : § 2.3 « Sur tout l'espace ») ; constantes `BASE_PROFILES` (`read` : aucune case ; `write` : neuf cases `edit` ; `delete` : neuf cases `delete`). Le Propriétaire n'est pas un profil : ses permissions enregistrées ne changent pas. Lecture entière ;
+   cases `edit` et `delete` par rubrique ; gestes qui touchent toutes les rubriques (§ 2.1 règle 3, § 2.6) ; ses propres heures
+   dès une Modification quelque part sur le projet (§ 2.3) ; jamais un geste sur le projet entier, l'accès ou les profils
+   (§ 2.3 : propriétaire et administrateur seulement). Plusieurs profils : le plus large par rubrique (§ 2.6 v).
+4. et 5. **Reportés à S2b** (dix-neuf méthodes à cible « entité », mots des refus) : rien à faire ici ; dans S2a, ces méthodes
+   restent refusées à tout profil (sûr), et l'essai le fige.
+6. **Règle, bouton ou répétition qui archive** (§ 2.1 règle 3, B4) : un compte en Modification partout, sans Suppression, ne la
+   crée pas, ne la change pas, ne l'exécute pas : exécuter passe par `board.archiveCards` (`rules-run.ts` l. 121), refusé par `decide` ; créer et changer : `decide` ne voit pas les paramètres, donc une fonction pure `ruleActionsNeedDelete(then: readonly RuleAction[]): boolean` (`automation-rules.ts` l. 81 et 93-99), que S3a appellera sur `rule.create`, `rule.update`, `automation.saveButton`, `automation.saveRepeat` ; réactiver une règle enregistrée qui archive : dit en limite pour S3a.
+
+**Essais** (`tests/unit/equipe-droits-s2a-*.test.ts`, rouges d'abord quand c'est possible), par `decide` sur un monde Alpha (ses
+types), Bêta, l'espace : tout profil ⊆ « Partage : Modification » d'aujourd'hui, capacité par capacité ; profil « Lecture » =
+Observateur **exactement** (sept lectures de l'assistant retirées, cas 1) ; **Modification sans Suppression ne supprime rien**
+(chaque méthode du § 2.2, une par une) ; « Contributeur » (Tâches, Risques) : change une tâche, pas le budget ; rubrique non
+donnée : refus sans nom d'élément ; ses heures seulement avec une Modification ; garde de l'assistant et de l'import (toutes les
+rubriques) ; profil `null` (illisible) : rien, pas même la Lecture ; exhaustivité du classement. Élévation : les neuf méthodes du projet entier du § 2.2 refusées à tout profil, « Suppression » partout comprise ; aucune capacité d'administration ni des trois méthodes de la liste des accès ; Bêta porte **les mêmes clés de type** qu'Alpha, et rien n'y passe ; profil partiel sur tout l'espace : aucune écriture à cible espace ; « Suppression » partout sur un seul projet : aucune des cinq méthodes du cas 20 (sauf la limite `boardmodel.archive`) ; deux profils partiels qui couvrent ensemble les huit rubriques : gestes « toutes les rubriques » ouverts par `mergeProfiles`, fermés s'il manque une rubrique ; toute écriture du catalogue dont le libellé dit supprimer, retirer, archiver, effacer, abandonner, mettre de côté ou annuler est dans la liste de Suppression ou dans une liste fermée « reste Modification ». `people.list` : comme le § 2.3 et la réponse 28 de D-274 (gardée par D-275) ; si la Lecture en diffère de l'Observateur, au plus prudent (non donnée en Lecture seule) et **demande** au journal. **Mutations**, chacune tuée,
+sortie réelle au journal : retirer une méthode de la liste de Suppression ; donner `projects.delete` ; passer « toutes les
+rubriques » à « une » ; ranger une méthode « archiver » en Modification ; juger une règle sans regarder ses actions ; profil `null` qui donne la Lecture ; retirer le `projectId` d'une portée `type` ; donner une écriture d'espace à un profil partiel ; compiler deux profils séparément au lieu de leur maximum.
+
+**Fichiers** : `src/core/access/profiles.ts` (nouveau), `src/core/access/index.ts` (une ligne d'export), essais
+`tests/unit/equipe-droits-s2a-*`, `docs/chantiers/EQUIPE-DROITS.md` (journal, à la suite de cette consigne). **Lecture seule** : `domains.ts`, `grid.ts`, `decision.ts`, `catalog.ts`, `sharing.ts`, `presets.ts`, `automation-rules.ts`, le contrat, `src/backend/modules/**` et `src/renderer/**` (relecture de chaque méthode du § 2.2 dans son service). **Jamais** :
+`catalog.ts`, `src/backend/**`, `src/renderer/**`, un contrat (demande à la coordination), le registre, `.github/`. *(Orchestrateur, moment A, D-276.)*
+
+**Rejeu** : `tests/unit/access.test.ts`, `tests/unit/equipe-droits-*`, `tests/integration/equipe-droits-*`,
+`tests/integration/access.test.ts`, `sharing*`, un vitest à la fois ; `npm run typecheck` ; `npm run lint:boundaries` ;
+`node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` au début et à la fin. *(Orchestrateur, moment A, D-276.)*
+
+**Rapport final** : UC, fichiers, classement (nombre de capacités par rubrique et hors rubriques), signatures livrées,
+commandes et sorties réelles, mutations, limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
