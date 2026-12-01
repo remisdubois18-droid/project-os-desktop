@@ -123,7 +123,8 @@ describe('étape 1b : charge des listes filtrées', () => {
     // Pia lit la fiche de chaque projet, pas chaque élément : toutes les extrémités des 20 projets sont réduites.
     expect(o.edges.every((e) => e.downstream.nature === 'real' && e.upstream.nature === 'replacement' && e.upstream.projectName === 'projet non accessible')).toBe(true);
     expect(s.projects.mock.calls).toHaveLength(20);
-    expect(s.whole.mock.calls).toHaveLength(20);
+    // Relance 1 de 1b, décision (e) : la clause (b) « projet lu » est retirée — la vue ne décide plus « lit chaque élément » (avant : 20, une par projet).
+    expect(s.whole.mock.calls).toHaveLength(0);
     expect(ms).toBeLessThan(1000);
   }, 240_000);
 });
