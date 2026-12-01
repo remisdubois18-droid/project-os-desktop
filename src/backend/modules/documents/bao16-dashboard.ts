@@ -16,6 +16,7 @@ import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { computeCockpit } from '../../../core/domain/cockpit';
 import { DASHBOARD_ACTIVITY_LIMIT, dashboardExportPlan, dashboardPrintDocument, type DashboardPhaseMilestone } from '../../../core/documents/dashboard-print';
 import { printedBy } from '../../../core/documents/print-html';
+import { PARTIAL_READ_DASHBOARD_NOTE, wholeProjectReadable } from '../../../core/finance/earned-value';
 import type { DashboardOverlay } from '../../../core/ui/layout';
 import type { ModuleContext } from '../types';
 import { screenExportTarget, writeScreenExport } from './bao16-common';
@@ -33,6 +34,13 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   const sections = new Set(p.sections.filter((s) => wanted.has(s)));
   const items = await ctx.app.call('items.list', { projectId: p.projectId });
   const cockpit = computeCockpit(def, items, p.today);
+  // EQUIPE-DROITS, relance 1 de 1b, décision (f) (demande 1b-D5) : `items.list` ne rend que les éléments lus ; pour un compte qui ne lit pas
+  // chaque élément (aperçu des droits, sans trace ; prédicat unique `wholeProjectReadable`), le fichier le dit sous son titre.
+  // Aperçu illisible : tenu pour partiel (au plus prudent : la mention est écrite plutôt qu'un total présenté comme complet).
+  const partial = await ctx.app.call('access.myPermissions', { projectId: p.projectId }).then(
+    (mine) => !wholeProjectReadable(mine),
+    () => true,
+  );
 
   let phase: DashboardPhaseMilestone | undefined;
   if (sections.has('milestone') && def.phases.length > 0) {
@@ -79,6 +87,7 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
     ...(sections.has('budgetChart') ? { budgetChart: true } : {}),
     footer: printedBy(new Date()),
   });
+  if (partial) doc.subtitle = doc.subtitle ? `${doc.subtitle} — ${PARTIAL_READ_DASHBOARD_NOTE}` : PARTIAL_READ_DASHBOARD_NOTE;
   const written = await writeScreenExport(ctx, target, doc, p.format, {
     sheetName: 'Tableau de bord',
     failure: 'Le fichier du tableau de bord n’a pas pu être écrit à cet emplacement.',

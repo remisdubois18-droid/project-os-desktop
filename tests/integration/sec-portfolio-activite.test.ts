@@ -155,7 +155,7 @@ describe('SEC E — décision sur l’objet et charge D8', () => {
     );
     s.tx(() => s.record({ projectId: alpha.id, entityKind: 'link', entityId: 'l-posed', action: 'created', data: { fromId: down.id, toId: 'objet-de-b', kind: 'depends_on', toProjectId: beta.id } }));
     const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    expect(await summaryOf(app, alpha.id)).toBe(`Création d’un lien : ${down.ref} « Action Alpha » dépend de B-12 « Charge SECRET-D8 » (hors de la copie détenue)`); // propriétaire : lit tout, cité et marqué
+    expect(await summaryOf(app, alpha.id)).toBe(`Création d’un lien : ${down.ref} « Action Alpha » dépend de B-12 « Charge SECRET-D8 » (non consultable ici)`); // propriétaire : lit tout, cité et marqué
     return { app, alpha, beta, down, owner };
   }
 
@@ -248,7 +248,7 @@ describe('SEC E — charge D8 : jamais celle d’un autre lien vers le même obj
 
   it('DEUX LIENS VIVANTS — charge de Gamma posée d’abord et différente : le propriétaire reçoit celle du lien d’Alpha, le lecteur d’Alpha aucune', async () => {
     const w = await twoLinks({ gamma: true, gammaTitle: 'Charge SECRET-GAMMA', gammaFirst: true });
-    expect(await summaryOf(w.app, w.alpha.id)).toBe(`Création d’un lien : ${w.downA.ref} « Action Alpha » dépend de B-12 « Charge SECRET-D8 » (hors de la copie détenue)`);
+    expect(await summaryOf(w.app, w.alpha.id)).toBe(`Création d’un lien : ${w.downA.ref} « Action Alpha » dépend de B-12 « Charge SECRET-D8 » (non consultable ici)`);
     await member(w.app, w.owner.id, 'Lou', [group('portfolio'), readProject(w.alpha.id)]);
     const summary = await summaryOf(w.app, w.alpha.id);
     const hist = await w.app.call('history.list', { projectId: w.alpha.id });
@@ -288,7 +288,7 @@ describe('SEC E — charge D8 : mémoire par lien ET objet dans une même synth�
       projects[name] = { id: p.id, downRef: down.ref };
     }
     await app.call('links.delete', { id: 'l-zeta' }); // extrémité de Zeta partie en CASCADE ; Alpha et Gamma visent encore l'objet
-    const live = (name: string) => `Création d’un lien : ${projects[name]!.downRef} « Action ${name} » dépend de B-12 « Charge du lien ${name} » (hors de la copie détenue)`;
+    const live = (name: string) => `Création d’un lien : ${projects[name]!.downRef} « Action ${name} » dépend de B-12 « Charge du lien ${name} » (non consultable ici)`;
     const expected = { Alpha: live('Alpha'), Gamma: live('Gamma'), Zeta: 'Suppression d’un lien' };
     const summaries = async (includeClosed: boolean) => {
       const rows = (await app.call('portfolio.overview', { today, includeClosed })).rows;

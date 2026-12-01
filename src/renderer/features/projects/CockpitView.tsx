@@ -20,6 +20,8 @@ import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { plural } from '../../components/text';
+import { PARTIAL_READ_DASHBOARD_NOTE } from '../../../core/finance/earned-value';
+import { useReadsEachItem } from './views/use-sort-state';
 import { callIfAllowed } from '../../components/permissions';
 import { BoardSpreadSection } from './BoardSpreadSection';
 import { DashboardExportButton } from '../../components/print/DashboardExportButton';
@@ -541,9 +543,17 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
 
 /** Tableau de bord : le corps actuel, puis (T8) la section de répartition des cartes du tableau, qui n'est pas un encart de la méthode. */
 export function CockpitView({ ctx }: { ctx: ProjectContext }) {
+  // EQUIPE-DROITS, relance 1 de 1b, décision (f) : mêmes compteurs que le tableau de bord exporté (BAO-16), même phrase sous le titre pour un
+  // compte qui ne lit pas chaque élément du projet (aide commune, sans trace) ; imprimée avec le tableau.
+  const readsEach = useReadsEachItem(ctx.project);
   return (
     <div data-print-root="dashboard">
       <PrintHeading title={`Tableau de bord — ${ctx.project.code ? `${ctx.project.code} — ` : ''}${ctx.project.name}`} subtitle={`Imprimé le ${formatDateFr(toIsoDate(new Date()))}`} />
+      {readsEach === false && !ctx.project.copy && (
+        <p className="small muted" role="note" data-testid="dashboard-partial-read">
+          {PARTIAL_READ_DASHBOARD_NOTE}
+        </p>
+      )}
       <div className="screen-export-bar" data-print-hide="">
         <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />
         <PrintButton root="dashboard" />
