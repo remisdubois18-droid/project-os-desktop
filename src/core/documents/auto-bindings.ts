@@ -1,6 +1,6 @@
 /**
  * Règles pures de reprise et de liaison des correspondances d'un modèle (UC-24, B2). Une seule règle de reprise
- * (`keptBindings`), appelée par le service (copie d'un modèle, nouvelle version) et par l'écran (correction d'un brouillon).
+ * (`keptBindings`), appelée par le service (copie d'un modèle, nouvelle version ; lecture : génération, aperçu, reprise, écarts) et par l'écran (correction d'un brouillon).
  */
 import type { Binding } from '../contracts/api/documents';
 // Forme de comparaison de tout le noyau (`normalizeLabel`) : jamais une seconde règle.
