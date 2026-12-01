@@ -63,8 +63,8 @@ export function percentText(value: number | null): string {
 
 /* ------------------------------------------------------------------ Étape 1b : matrice de décision ---------- */
 
-/** Phrase montrée à côté du score (fiche BAO-22, résultat attendu de l'étape 1). */
-export const MATRIX_AID_NOTE = 'Ce score aide à comparer ; il ne décide pas.';
+/** Phrase montrée à côté du score : source dans le noyau. */
+export { MATRIX_AID_NOTE } from '../../../core/analyses/decision-matrix';
 export const MATRIX_NOT_A_DECISION =
   'La matrice ne retient aucune option et n’écrit rien dans le registre des décisions : la décision reste à prendre par les personnes, par le chemin habituel du projet.';
 export const MATRIX_RULE_NOTE = `Score de chaque option, en pour cent du score maximal : valeur d’une note = (note − ${MATRIX_SCORE_BOUNDS.min}) / ${MATRIX_SCORE_BOUNDS.max - MATRIX_SCORE_BOUNDS.min}, et 1 − cette valeur pour un critère « plus haut = moins bien » ; puis la somme des poids × valeurs, divisée par la somme des poids. C’est la règle du score des priorités du portefeuille.`;
