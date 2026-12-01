@@ -893,6 +893,14 @@ export class AccessService {
     // foi »), décision ordinaire, puis permissions dérivées « invité » et « copie partielle » (`readGranted`). Objet
     // introuvable (projet `null`, objet donné) : cible non résolue, comme pour `items.get` (seule une lecture de tout
     // l'espace la couvre). Refus : verdict ordinaire ci-dessous (le module rend son propre message).
+    // EQUIPE-DROITS étape 2 (Q-2-1) : « le compte lit-il chaque élément du projet ? » — réponse de l'aide unique (`readsWholeProject`,
+    // sans la fiche, ligne illisible jamais lue), sans trace ; le rejeu reçu reste décidé d'abord (« le point fait foi »). Seulement
+    // pour `items.get` avec un projet : toute autre forme est un cas de programmation, refusé.
+    if (t.everyItem !== undefined) {
+      if (input.method !== 'items.get' || !t.projectId) return { allowed: false, message: BLANK_READ_REFUSAL };
+      if (this.receivedReplayCovers({ projectId: t.projectId })) return { allowed: true };
+      return this.readsWholeProject(account, t.projectId, { card: false, strict: true, withDeleted: t.everyItem === 'withDeleted' }) ? { allowed: true } : { allowed: false, message: BLANK_READ_REFUSAL };
+    }
     const readRule = ACCESS_RULES.get(input.method);
     if (readRule && readRule.nature === 'read' && readRule.status !== 'always') {
       const read: CallTarget = t.projectId === null && t.objectId && !this.lookup.item(t.objectId) ? { projectId: null, objectId: t.objectId, unresolved: t.objectId } : target;
