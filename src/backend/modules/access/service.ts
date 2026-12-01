@@ -370,6 +370,7 @@ const MODULE_VIEWS = new Set([
   'phases.assignRole',
   'projects.closureOverview',
   'baselines.compare',
+  'baselines.capture',
   'planning.workdays',
   'finance.budget',
   'finance.workload',
@@ -1599,16 +1600,9 @@ export class AccessService {
       }
       case 'links.list':
         return this.filterLinks(result as Link[], account, requestedProject(params));
-      case 'baselines.list': {
-        // Étape 1b (fiche UC08 § 3.5) : l'identifiant de la demande de changement à l'origine d'une référence n'est rendu qu'au
-        // compte qui lit cette demande (`items.get`) ; sinon `changeId: null` (comme une référence initiale). Le reste de la ligne
-        // (numéro, libellé, date, auteur, nombre d'éléments) est la donnée de la référence, lue par « Lister les références ».
-        const list = result as Baseline[];
-        const changes = list.flatMap((b) => (b.changeId ? [b.changeId] : []));
-        if (changes.length === 0 || this.readsEveryItem(account, requestedProject(params))) return result;
-        const reads = this.itemReader(account, changes);
-        return list.map((b) => (b.changeId && !reads.item(b.changeId) ? { ...b, changeId: null } : b));
-      }
+      case 'baselines.list':
+        // Étape 1b (fiche UC08 § 3.5) et relance 1, décision (h) : voir `readBaselines`.
+        return this.readBaselines(account, result as Baseline[]);
       case 'history.list':
         // Même règle événement par événement que `filterHistoryEvents` (factorisée pour `GET /v1/history` du point) ; la page est
         // complétée après filtrage (relance 1 de COORD-FUITES-D268, B1).
@@ -1836,12 +1830,18 @@ export class AccessService {
         const wholeBudget = cmp.budget === null || !account || this.readsEveryItem(account, cmp.baseline.projectId) || this.readsAllItems(account, cmp.baseline.projectId, true);
         return {
           ...cmp,
+          // Relance 1 de 1b, décision (h) : la référence comparée est rendue comme dans la liste (nombre des éléments lus, `changeId`).
+          baseline: this.readBaselines(account, [cmp.baseline])[0]!,
           ...(wholeBudget ? {} : { budget: null }),
           added: keep(cmp.added, (x) => x.id, reads),
           removed: keep(cmp.removed, (x) => x.id, reads),
           changed: keep(cmp.changed, (x) => x.id, reads),
         };
       }
+      case 'baselines.capture':
+        // Relance 1 de 1b, décision (h) : même règle sur la référence rendue à qui la prend (aujourd'hui sans effet : prendre une
+        // référence demande déjà de lire tous les éléments du projet).
+        return this.readBaselines(account, [result as Baseline])[0]!;
       case 'planning.workdays': {
         // CAL-h (D-175) : seules les lignes des éléments que le compte lit ; un calendrier sans ligne gardée disparaît et chaque calendrier est ramené à la réunion des
         // périodes des lignes gardées — la réponse est celle que le module rendrait si les éléments illisibles n'existaient pas (aucun nom, aucune date d'une personne
@@ -3352,6 +3352,40 @@ export class AccessService {
         this.decideFor('items.get', resolveTarget(itemsGet.target, { id: end.itemId }, this.lookup), account).allowed ||
         readsProject(end.projectId),
     );
+  }
+
+  /**
+   * Références d'un projet telles que le compte les reçoit (`baselines.list`, `cmp.baseline` de `baselines.compare`, résultat de
+   * `baselines.capture`) — étape 1b d'EQUIPE-DROITS (fiche UC08 § 3.5) et relance 1, décision (h) de la coordination (D-274) :
+   * - `changeId` : l'identifiant de la demande de changement d'origine n'est rendu qu'au compte qui lit cette demande (`items.get`) ;
+   *   sinon `null` (comme une référence initiale) ;
+   * - `itemCount` : le nombre des éléments **du cliché** que le compte lit (identifiants lus dans `project_baselines.snapshot`, même
+   *   décision qu'`items.get`) — jamais le nombre du cliché entier, qui compterait des éléments non lus ; contrat `number`, jamais `null`.
+   * Numéro, libellé, date et auteur sont la donnée de la référence, lue par « Lister les références ». Lecteur sans condition du projet :
+   * réponse inchangée, sans décision ni lecture du cliché.
+   */
+  private readBaselines(account: AccessAccount | null, list: Baseline[]): Baseline[] {
+    const projectId = list[0]?.projectId;
+    if (projectId === undefined || this.readsEveryItem(account, projectId)) return list;
+    const snapshotIds = new Map<string, string[]>();
+    for (const b of list) {
+      const row = this.s.db.get<{ snapshot: string }>('SELECT snapshot FROM project_baselines WHERE id = ?', b.id);
+      let ids: string[] = [];
+      try {
+        const snap: unknown = row ? JSON.parse(row.snapshot) : null;
+        const items = snap && typeof snap === 'object' && Array.isArray((snap as { items?: unknown }).items) ? (snap as { items: unknown[] }).items : [];
+        ids = items.flatMap((i) => (i && typeof i === 'object' && typeof (i as { id?: unknown }).id === 'string' ? [(i as { id: string }).id] : []));
+      } catch {
+        ids = [];
+      }
+      snapshotIds.set(b.id, ids);
+    }
+    const reads = this.itemReader(account, [...new Set([...snapshotIds.values()].flat().concat(list.flatMap((b) => (b.changeId ? [b.changeId] : []))))]);
+    return list.map((b) => ({
+      ...b,
+      changeId: b.changeId && !reads.item(b.changeId) ? null : b.changeId,
+      itemCount: snapshotIds.get(b.id)!.filter((id) => reads.item(id)).length,
+    }));
   }
 
   /**
