@@ -2087,3 +2087,6 @@ gardée). *(Orchestrateur, moment A, D-274.)*
       qui ne lit pas tous les éléments (essai : Pia refusée, comme avant) ; aucune mutation ne peut donc le faire rougir ; (2) un
       compte qui ne lit aucun élément d'un cliché reçoit `itemCount: 0` : la référence reste listée (numéro, libellé, date, auteur) ;
       (3) un élément du cliché supprimé depuis est compté s'il est lu (même décision qu'`items.get`).
+  - **Point 8, guide 13** (`docs/guide/13-comptes-equipe.md`, rubrique « Limites ») : une phrase pour (d) (« Poser un lien »), une
+    pour (f) (« Lecture partielle d'un projet »), en plus de celle de (g) écrite au point 6. Essais qui lisent le guide (aide,
+    `guide-*`, `cal-*`, `bao27-ecran`) : verts.
