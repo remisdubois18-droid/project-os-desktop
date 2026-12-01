@@ -2792,3 +2792,5 @@ la coordination ; réserves m1 et m4 : faites. Pas « terminé » avant l'intég
   `cleanRuleName` prend une ligne de plus (l. 114-121).
 - **Demandes à la coordination** : BAO-16-D14, partie « lot B » faite (partie « lot G » déjà faite) : à fermer par la coordination ;
   réserves m1 et m4 faites. Écart M3 / `t12-regles-forge` ci-dessus à noter. Aucun besoin hors consigne.
+
+- 2026-12-01 — **Reprise du nettoyage (m1, m4, D14), moment C et intégration** : relecture indépendante (niveau 1, Opus 5.5) « conforme » ; `rejectsText` rend la règle d'avant pour chaque appelant ; l'écart de M3 (`t12-regles-forge` vert) vient de cet essai, hors périmètre, qui reste lu et non modifié ; m1 le tue. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
