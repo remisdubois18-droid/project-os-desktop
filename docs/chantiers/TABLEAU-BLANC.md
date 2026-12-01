@@ -2566,3 +2566,170 @@ demande. *(Orchestrateur, moment A, D-274.)*
 6. TB-D7 close sans passage sur `anonymize.ts`, prouvée par l'essai d'intégration, limite dite au guide ; à confirmer par SAV au moment C.
 - Aucun ordre imposé avec CH-286.
 - Non tranché par D-274 (reste ouvert) : jeton CH-131, vérification par la coordination avant lancement.
+
+---
+
+## Journal de TB-7 (session, 2026-12-01)
+
+### 2026-12-01 — TB-7 : images PNG et JPEG bornées, avec TB-D19 et TB-D20 (session, niveau 3)
+
+Branche `claude/tableau-blanc-7`, partie de `49b297d88` (`claude/orch-sauvegarde`). Jeton CH-131 tenu pendant la tranche ;
+passages CH-141 et CH-287. *(Session TB-7.)*
+
+**UC.** Aucun UC ne décrit un tableau blanc. Sert UC-27 (version rangée, relue, exportée) : **servi, non clos** — vérifié sur le
+produit construit de la branche (Linux), pas sur le produit assemblé.
+
+**Au début.** `node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC` : « aucun chevauchement trouvé ».
+Lignes citées par la consigne relevées sur la tête : toutes en place, sauf `kinds.ts` (18 lignes : `DIAGRAM_KIND_LABELS` est à
+la l. 18, l'ajout vient après elle, pas après la l. 17).
+
+**Résultats vérifiés.**
+- **Contrôle des octets** (`whiteboard-image.ts`, nouveau) : type jugé par les octets seuls ; 1 Mio par image jugé avant toute
+  lecture ; dimensions lues dans `IHDR` ou dans la trame `SOFn`, la trame JPEG étant jugée dès qu'elle est lue. À l'entrée :
+  PNG bien formé non animé, JPEG `SOF0`, `SOF1`, `SOF2`. Au rangement : PNG `IHDR`, `PLTE`, `tRNS`, `IDAT`, `IEND` ; JPEG `SOF0`
+  ou `SOF1`, une trame, au plus un `APP0` (JFIF de 16 octets, sans vignette, en tête), `DQT`, `DHT`, `DRI`, rien d'autre. Base64
+  canonique, borne de longueur avant toute expression régulière.
+- **JPEG progressif** (choix laissé à l'essai par la fiche) : admis à l'entrée, refusé au rangement ; Chromium le ré-encode en
+  ligne de base (`FFC0` mesuré).
+- **Modèle** : champ `images` ; version 3 avec image, version 2 sans (octets identiques à la tête : trois empreintes) ; version 3
+  sans image et version 2 avec `images` refusées ; « plus récent » au-delà de 3. Nombre, poids (lu sur la longueur du base64) et
+  total des points (lu dans les en-têtes seuls) jugés avant l'analyse des éléments.
+- **SVG, plan, impression** : `<image>` en premier, un seul lien `data:` écrit par le code ; plan « Image : … » ; `PRINT_CSP_IMAGES`
+  pour le seul document à image ; tout autre document identique à l'octet (empreintes de `schemas-t0-print-figures` et de la tête).
+- **Écran** : collage et dépôt d'un seul fichier, ré-encodage par la fenêtre, image posée au centre de la vue ou au point de
+  dépôt ; choisir, décrire (F2), déplacer, changer la taille, supprimer, annuler ; lecture seule refusée par l'éditeur du
+  tableau blanc. **Qualité JPEG : 0,9** (`WHITEBOARD_JPEG_QUALITY`).
+- **TB-D19, TB-D20** : faits, sans effet à l'écran. Plus aucun import de `ExportActions` vers `DiagramEditor`.
+- **Point 11 (PNG exporté) : l'image y paraît.** Pixels relus dans le PNG exporté : PNG source 220,30,30 et 30,30,220 → lus
+  220,30,30 et 30,30,220 ; JPEG → 220,30,30 et 31,30,220 (tolérance de l'essai : 40 par composante). Donc **aucun refus ajouté**
+  dans `exportPng`, aucune condition après la l. 60 d'`ExportActions.tsx`, et `tests/unit-web/tableau-blanc-7-export-png.test.ts`
+  n'est pas créé (il n'était dû que si l'image ne paraissait pas).
+- **TB-D7** : l'export des données, anonymisé ou non, ne porte aucun morceau du base64 d'une image ; la description « Capture de
+  Bernard » y devient « Capture de Personne N ». Aucun passage sur `anonymize.ts`.
+- **Décodage base64** : par l'aide du noyau (`whiteboardImageBytes`) ; `bytesFromBase64` n'est pas employé, aucune troisième.
+
+**Ce que le ré-encodage de Chromium écrit** (mesuré par l'e2e, Electron 44.10.2) :
+- PNG : `IHDR`, `IDAT`, `IEND`. Aucun `sRGB`, `gAMA`, `cHRM` ni `pHYs` : rien à ajouter à la liste admise.
+- JPEG : `APP0` (JFIF), deux `DQT`, `SOF0`, quatre `DHT`, `SOS` — **plus un segment `APP2` « ICC_PROFILE »** (profil de couleur),
+  que le contrôle au rangement refuse. Voir la demande TB-7-D3.
+
+**Fichiers.**
+- Nouveaux : `src/core/diagrams/whiteboard-image.ts` ; `src/renderer/features/diagrams/whiteboard-image-input.ts` ;
+  `tests/unit/tableau-blanc-7-image-octets.test.ts`, `-modele`, `-image-svg`, `-impression` ;
+  `tests/unit-web/tableau-blanc-7-entree.test.ts`, `-passage` ; `tests/integration/tableau-blanc-7-rangement.test.ts` ;
+  `tests/e2e/tableau-blanc-7-images.spec.ts` ; `tests/fixtures/tableau-blanc/images.ts`.
+- Modifiés (attribués) : `whiteboard-model.ts`, `whiteboard-svg.ts`, `whiteboard-outline.ts`, `WhiteboardEditor.tsx`,
+  `whiteboard-ops.ts`, `whiteboard-flow.ts`, `whiteboard-canvas.tsx`, `components/diagram/whiteboard.css`.
+  `features/diagrams/whiteboard.css` : non touché.
+- Par passages : `print-html.ts` (CH-141) ; `png.ts`, `index.ts`, `DiagramEditor.tsx`, `ExportActions.tsx`, `kinds.ts`,
+  `docs/guide/04-projets-vues.md` (CH-287).
+- Jamais touchés : `.github/`, `documents.ts`, `model.ts`, `svg-writer.ts`, `anonymize.ts`, `view.ts`, `print-host.ts`,
+  `diagram-export.ts`, `png-export.ts`, `index.html`, `package.json`, verrou, `scripts/**`, registre, `STATUS.md`,
+  `DECISIONS.md`, `CONTRACTS.md`, `tests/unit/schemas-*`. Aucune bibliothèque nouvelle.
+
+**Attentes changées** (ancienne → nouvelle).
+- `tableau-blanc-1-modele` l. 232-241 : version 3 « plus récent (format 3 ; ce poste lit le format 2) » → version 4 « (format 4 ;
+  ce poste lit le format 3) ». l. 53 et l. 252 : **non changées** (`WHITEBOARD_SCHEMA_VERSION` reste 2 ; la version 3 a sa
+  constante `WHITEBOARD_IMAGE_SCHEMA_VERSION` ; la phrase « un tableau blanc s’écrit en version 2 » reste pour 0, 1, 2,5, '2').
+- `tableau-blanc-3-format` l. 144-150 : rejoué avec 4 au lieu de 3. l. 63 et l. 130 : non changées.
+- `tableau-blanc-3-rangement` l. 106-108 : `schemaVersion: 3` « s’écrit en version 2|version plus récente » → « un tableau blanc
+  sans image s’écrit en version 2 » ; ligne ajoutée pour la version 4 ; `images: []` « champ inconnu « images » » → « liste
+  d’images vide ».
+- `tableau-blanc-2-ecrivains` l. 58-62 : **non changé** (garde entière sans image) ; grammaire avec image dans
+  `tableau-blanc-7-image-svg`.
+- `tableau-blanc-5-editeur` l. 52, 305 : propriété `colorLabels` retirée (et la constante `COLORS`, devenue inutile).
+- `tableau-blanc-5-parcours` (e2e) l. 135-158 : octets PNG tronqués toujours refusés ; collage « Collage refusé » → « Collage
+  refusé : seules les images PNG et JPEG sont reçues (type jugé par les octets du fichier). » ; dépôt « Dépôt refusé : un schéma
+  ne reçoit ni image, ni fichier, ni contenu mis en forme. » → « Dépôt refusé : seules les images PNG et JPEG sont reçues… ».
+- **Hors de la liste de la consigne** (demande TB-7-D2) : `tableau-blanc-3-chargement` (deux listes de modules : ajout de
+  `whiteboard-image`) ; `tableau-blanc-1-modele` l. 149 (`images: []` en version 2 : « champ inconnu « images » » → « liste
+  d’images vide ») ; `tableau-blanc-3-lecture-seule` (un seul fichier collé ou déposé était refusé par l'éditeur des schémas ;
+  il passe maintenant à l'éditeur du tableau blanc ; deux fichiers et HTML restent refusés).
+
+**Rouge d'abord.** Écart dit : les quatre essais du noyau ont été écrits et joués rouges avant le code (« 4 failed · 10 failed |
+6 passed »). Les essais d'écran et d'intégration ont été écrits après leur code. Pour la preuve, **tous** les essais nouveaux ont
+été rejoués contre la tête `49b297d88` dans un arbre temporaire (retiré ensuite) : « Test Files 7 failed (7) · Tests 15 failed |
+9 passed (24) » ; les 9 verts sont les invariants « sans image, rien ne change ». Trois fichiers ne se chargent pas (modules
+absents). Sortie d'un poste ancien devant un tableau blanc à image : « Schéma refusé : écrit par une version plus récente de
+l’application (format 3 ; ce poste lit le format 2). Mettez l’application à jour pour le modifier. »
+
+**Commandes et sorties réelles.**
+- `npx vitest run` sur la liste du rejeu (tableau blanc, schémas, `bao-16-graphique`, `bao-16-tableau-de-bord`,
+  `b1-visionneuse-*`, essais de `print-html`, essais qui lisent le guide) : « Test Files 98 passed (98) · Tests 1484 passed
+  (1484) ». Un seul vitest à la fois.
+- `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. ».
+  `npm run lint:overlaps` : « aucun chevauchement trouvé » (code 0). `npm run licenses` : code 0.
+- Suite entière `npx vitest run` : en cours au moment de ce commit ; résultat inscrit par le commit suivant de la branche.
+- `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés…) ». Puis, **deux fois de suite sans changement** :
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/tableau-blanc-7-images.spec.ts
+  tests/e2e/tableau-blanc-5-parcours.spec.ts tests/e2e/tableau-blanc-6-exports.spec.ts
+  tests/e2e/schemas-t2-carte-reliee.spec.ts tests/e2e/schemas-t4-exports.spec.ts --trace off` → « 8 passed (1.8m) », puis
+  « 8 passed (1.7m) ».
+
+**Ce que l'e2e prouve** (produit construit) : PNG nommé `.jpg` et annoncé JPEG, portant `tEXt`, `eXIf`, `tIME` : collé, jugé PNG ;
+JPEG portant Exif (auteur, GPS) et un commentaire : collé ; fichier rangé relu octet par octet : format 3, ni « Bernard Lemoine »,
+ni la position, ni « Exif » ; rouvert, les deux images affichées (`naturalWidth` lu, adresse `data:`) ; adresse collée, HTML
+`<img src="http…">` collé, adresse déposée, SVG annoncé PNG déposé : refusés ; le service refuse un JPEG réel à Exif présenté
+par l'interface de programmation ; SVG égal à celui du noyau (deux `<image>`) ; PDF réel : au moins deux opérations de dessin
+d'image, plan présent ; PNG exporté : voir point 11 ; aucune requête hors du poste, aucune violation de politique, aucune
+erreur de console.
+
+**Tableau blanc aux bornes** (20 PNG de 174 × 174 au contenu incompressible, 2 076 653 octets ; quatre passages) : création par
+le service 503 à 557 ms ; ouverture et affichage 363 à 407 ms ; 50 déplacements au clavier 2 357 à 2 517 ms (chaque geste
+revalide tout le modèle, images comprises : environ 50 ms par geste, tours de l'outil d'essai compris) ; 50 annulations 639 à
+715 ms ; enregistrement 157 à 192 ms ; PDF 549 à 609 ms (1,86 Mio). Tas JavaScript de la fenêtre : 32 ou 33 Mio avant, après
+50 gestes et après annulation — relevé grossier (`performance.memory`), qui ne compte pas les images décodées. Aucun seuil dans
+l'essai.
+
+**Mutations** (une à la fois, fichier remis, identique à la version validée : `git diff --quiet`) — toutes tuées :
+- M1 type annoncé au lieu des octets → `-entree` rouge (« Marc colle un PNG renommé »).
+- M2 décodage avant la lecture des dimensions → `-entree` rouge (sonde « aucun appel au décodeur » : 3 échecs).
+- M3 `APP1` admis au rangement → `-image-octets` rouge (2 échecs) ; **et e2e rouge sur le produit reconstruit** : le service
+  répond « créé » au lieu de « VALIDATION … segment APP1 ». Produit reconstruit propre ensuite.
+- M4 `PRINT_CSP_IMAGES` pour tout document → `-impression` rouge (4 échecs, empreintes).
+- M5 octets reçus rangés sans ré-encodage → `-entree` rouge (6 échecs).
+- M6 version 2 écrite avec image → `-entree` rouge (6 échecs : le noyau refuse, rien n'est posé).
+- M7 `readOnly` non testé avant de poser une image → `-entree` rouge (phrase de lecture seule absente).
+- M8 `img-src *` → `-impression` rouge (égalité exacte).
+- M9 borne du total des points retirée → `-modele` rouge (le refus devient « PNG altéré »).
+- M10 `mime` non comparé aux octets → `-modele` rouge.
+
+**Limites.**
+- Vérifié sur le produit construit (Linux), pas sur le produit assemblé ni sous Windows. Aucune exécution GitHub.
+- Collage et dépôt joués par des évènements fabriqués dans la fenêtre, pas par le presse-papiers du système.
+- L'orientation d'une photo n'est éprouvée qu'avec le décodeur injecté (pas avec un vrai JPEG tourné).
+- Une image copiée depuis une page web (fichier et HTML ensemble) est refusée ; le guide le dit.
+- Aucun bouton « choisir un fichier » : une image n'entre que par collage ou dépôt (consigne).
+- Plusieurs fichiers **déposés** gardent la phrase de l'éditeur des schémas (« un schéma ne reçoit ni image… »), inexacte pour
+  un tableau blanc ; collés, la phrase est celle du tableau blanc.
+- Dans un SVG exporté, le lien est `href` (pas `xlink:href`) : un logiciel ancien peut ne pas montrer l'image ; dit au guide.
+- Ré-encoder un JPEG le recompresse (qualité 0,9) : légère perte à chaque nouveau collage du même fichier.
+- `WHITEBOARD_SVG_MAX_BYTES` n'est pas changée (commentaire seul).
+
+**Lignes proposées, non écrites** (fichiers interdits à la session).
+- Journal § 8 de `docs/CONTRACTS.md` : « TABLEAU-BLANC TB-7 — `documents.createDiagram` et `documents.saveDiagramVersion` : le
+  contenu admis d'un tableau blanc reçoit le champ facultatif `images` (PNG et JPEG bornés, base64) ; avec image,
+  `schemaVersion: 3` ; sans image, version 2 inchangée. Aucune méthode, aucun paramètre nouveau. »
+- Commentaire de `src/core/contracts/api/documents.ts` l. 848, périmé : « tableau blanc en `schemaVersion: 2`, ou 3 s'il porte
+  une image (`whiteboard-model.ts`) ».
+
+**Demandes au coordinateur.**
+- **TB-7-D1 — `readPngChunks` vit dans `whiteboard-image.ts`, pas dans `png.ts`.** La consigne la posait dans `png.ts`. Essayé :
+  plantage au chargement (« TypeError: Cannot convert undefined or null to object », `whiteboard-model.ts`), parce que `png.ts`
+  importe `model.ts`, qui importe `whiteboard-model.ts`, qui importe `whiteboard-image.ts` : un cycle, que la garde B1 de
+  `tableau-blanc-3-chargement` interdit justement. Fait : l'aide (signature, boucle, somme de contrôle, contrôle de fin,
+  déplacés mot pour mot) est dans `whiteboard-image.ts`, qui n'importe rien du dossier ; `checkPngBytes` l'appelle. Une seule
+  lecture, une seule somme de contrôle (CH-12 tenu). Conséquences : `png.ts` est touché hors des l. 40-71 (l. 13-35 : import
+  ajouté, `SIGNATURE`, table et `crc32`, `refuse` retirés) ; TB-7 n'est plus « retirable sans reprise » à la lettre (la retirer
+  demande de remettre l'aide dans `png.ts`). À confirmer, ou autre choix (sortir `DIAGRAM_PNG_LIMITS` de `model.ts`).
+- **TB-7-D2 — attentes changées hors de la liste** : les trois citées plus haut. À confirmer.
+- **TB-7-D3 — profil de couleur du JPEG ré-encodé.** Chromium écrit un `APP2` « ICC_PROFILE ». Rien n'est admis au rangement
+  (essai rouge gardé : tout `APP2` y est refusé). Fait, dans le chemin d'entrée seulement : `stripJpegColorProfile` (noyau)
+  retire ce segment et lui seul avant le contrôle au rangement ; la fiche range « profil » parmi les métadonnées à retirer.
+  Sans cela, aucun JPEG ne peut être rangé. À confirmer, ou autre choix (refuser tout JPEG).
+- **TB-7-D4 — lecture des bornes** : « 16 millions » = 16 × 1 024 × 1 024 (la fiche exige 4 096 × 4 096 accepté) ; « 32 millions »
+  = 32 × 1 024 × 1 024 = 33 554 432 points. À confirmer.
+- **TB-7-D5 — SAV, moment C** : TB-D7 close sans passage (essai d'intégration) ; à confirmer par SAV.
+- **TB-7-D6 — SD, plus tard** (décision 5) : `view.ts` pourra réemployer `inspectWhiteboardImage` et `readPngChunks`.
+
+**Questions au propriétaire** : aucune nouvelle. Le choix « 32 millions de points » reste à lui signaler (coordination).
