@@ -1,6 +1,6 @@
 /**
  * Lot L5-4 — historique, portefeuille et extrémités de remplacement (arbitrage REP-20261009-1030) :
- * - `portfolio.dependencies` ne saute plus un lien dont l'amont est hors de la copie détenue : l'extrémité de
+ * - `portfolio.dependencies` ne saute plus un lien dont l'amont est non consultable ici : l'extrémité de
  *   remplacement est construite sur la charge D8 lue en base (`link_ends` — ligne présente et objet absent
  *   d'`items`, même condition que `isReplacementEnd`, MC108), marquée `nature: 'replacement'`, sans nom ni
  *   statut de projet cible, ni type ni dates ;
@@ -8,7 +8,7 @@
  * - `portfolio.targets` ne propose jamais l'extrémité comme cible ; `links.create` vers elle refuse ;
  * - historique : résolution à la lecture (`data.toEnd` joint, `events` en ajout seul), dernière activité du
  *   portefeuille bornée à la charge ;
- * - export `.vsdx` : forme borne avec la charge et la marque « hors de la copie détenue », rien du projet cible.
+ * - export `.vsdx` : forme borne avec la charge et la marque « non consultable ici », rien du projet cible.
  * Les lignes `links`/`link_ends` sont insérées directement, comme le fait la pose d'un document `link-end` (D3).
  */
 import { existsSync, mkdirSync } from 'node:fs';
@@ -131,7 +131,7 @@ describe('L5-4 : dépendances avec extrémité de remplacement', () => {
     expect(d.edges).toHaveLength(2);
     const cancelled = d.edges.find((e) => e.linkId === 'l-posed')!;
     expect(cancelled.conflicts.map((c) => c.kind)).toEqual(['upstream_cancelled']);
-    expect(cancelled.conflicts[0]!.message).toContain('B-12 « Fournir le réseau » (hors de la copie détenue)');
+    expect(cancelled.conflicts[0]!.message).toContain('B-12 « Fournir le réseau » (non consultable ici)');
     const deleted = d.edges.find((e) => e.linkId === 'l-posed-2')!;
     expect(deleted.conflicts.map((c) => c.kind)).toEqual(['upstream_deleted']);
     // Aucune fuite au-delà de la charge : ni nom de projet cible, ni date (la charge n'en porte pas).
@@ -156,13 +156,13 @@ describe('L5-4 : dépendances avec extrémité de remplacement', () => {
     await expect(app.call('links.create', { projectId: alpha.id, fromId: aval2.id, toId: 'objet-de-b', kind: 'depends_on' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
-  it('export .vsdx : forme borne avec sa charge, marquée « hors de la copie détenue », rien du projet cible', async () => {
+  it('export .vsdx : forme borne avec sa charge, marquée « non consultable ici », rien du projet cible', async () => {
     poseEnd();
     const out = join(outDir, 'dependances.vsdx');
     const r = await app.call('portfolio.exportDependenciesVsdx', { today: '2026-10-09', targetPath: out });
     expect(r).toMatchObject({ path: out, nodes: 2, edges: 1 });
     const paragraphs = readerFor(out)!.paragraphs(out);
-    expect(paragraphs).toContain('B-12 — Fournir le réseau (hors de la copie détenue)');
+    expect(paragraphs).toContain('B-12 — Fournir le réseau (non consultable ici)');
     expect(paragraphs).toContain(`${aval.ref} — Action Alpha (Alpha)`);
     expect(paragraphs.join('\n')).not.toContain('Beta');
     expect(existsSync(out)).toBe(true);
@@ -222,7 +222,7 @@ describe('L5-4 : historique avec extrémité de remplacement', () => {
   it('dernière activité du portefeuille : le lien est décrit par la charge, jamais par le projet cible', async () => {
     poseEnd({ event: true });
     const row = (await app.call('portfolio.overview', { today: '2026-10-09' })).rows.find((r: { projectId: string }) => r.projectId === alpha.id)!;
-    expect(row.lastActivity?.summary).toBe(`Création d’un lien : ${aval.ref} « Action Alpha » dépend de B-12 « Fournir le réseau » (hors de la copie détenue)`);
+    expect(row.lastActivity?.summary).toBe(`Création d’un lien : ${aval.ref} « Action Alpha » dépend de B-12 « Fournir le réseau » (non consultable ici)`);
     expect(row.lastActivity?.summary).not.toContain('Beta');
   });
 });

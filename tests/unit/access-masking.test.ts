@@ -1,6 +1,8 @@
 /**
  * Masquage du graphe des dépendances (MC19-K-8, MC20-K-2) : extrémité d'un projet illisible sans référence, titre,
  * projet, type, statut, dates, statut du projet ni indicateur « supprimé » ; prédicat `isMaskedEnd`.
+ * Étape 1b d'EQUIPE-DROITS (annonce P-6, passage CH-277) : l'extrémité non lue d'un autre projet que l'extrémité en clair est
+ * réduite, plus masquée (essai `equipe-droits-1b-reduction`) ; reste masquée celle du même projet — le cas essayé ici.
  */
 import { describe, expect, it } from 'vitest';
 import { isMaskedEnd, maskDependencyOverview } from '../../src/core/access';
@@ -32,7 +34,7 @@ const overview = (up: DependencyEnd): DependencyOverview => ({
 
 describe('masquage du graphe des dépendances', () => {
   it('extrémité illisible : valeurs neutres (statut du projet, supprimé) ; prédicat ; extrémité lisible intacte', () => {
-    const out = maskDependencyOverview(overview(end('beta', { projectStatus: 'closed', deleted: true, title: 'Secret', ref: 'B-1' })), (e) => e.projectId === 'alpha');
+    const out = maskDependencyOverview(overview(end('alpha', { itemId: 'i-secret', projectStatus: 'closed', deleted: true, title: 'Secret', ref: 'B-1' })), (e) => e.itemId !== 'i-secret');
     const e = out.edges[0]!;
     expect(e.upstream).toMatchObject({ ref: '—', title: 'élément d’un projet non accessible', projectName: 'projet non accessible', projectStatus: 'active', deleted: false, stateLabel: null, start: null, due: null });
     expect(isMaskedEnd(e.upstream)).toBe(true);
