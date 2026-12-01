@@ -362,7 +362,8 @@ exigé, et les fichiers de l’espace se lisent hors de l’application : les co
 
 ## Refus et aperçu des permissions
 
-Tout ce qui n’est pas accordé est refusé. Le refus est expliqué et tracé au journal :
+Tout ce qui n’est pas accordé est refusé. Le refus est expliqué et tracé au journal. Le refus dit l’opération par son nom en
+français ; le nom technique reste au Journal, pour l’administrateur. *(EQUIPE-DROITS, étape 3b.)*
 
 ![Opération refusée](images/access-02-refus.webp)
 

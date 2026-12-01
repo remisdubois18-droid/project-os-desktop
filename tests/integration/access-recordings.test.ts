@@ -178,7 +178,7 @@ it('M2R2-K-3, M2R3-K-1 : permission limitée à la réunion (objet) ou au type �
     const c0 = chats();
     const prep = await failure(app.call('recordings.previewExtraction', extraction));
     expect(prep?.code, `${acc.name} previewExtraction`).toBe('FORBIDDEN');
-    expect(prep!.message).toContain('providers.preview');
+    expect(prep!.message).toContain('« Préparer une demande à un assistant »'); // 3b-D1 (D-274, intégration)
     const run = await app.call('recordings.extractActions', { ...extraction, fingerprint, confirmRepeat: true }).then(
       (x) => ({ ok: true, outcome: x.run.outcome }),
       (e: PosError) => ({ ok: false, code: e.code, message: e.message }),
