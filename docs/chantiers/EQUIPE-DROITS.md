@@ -2067,3 +2067,23 @@ gardée). *(Orchestrateur, moment A, D-274.)*
       (2) la fiche du projet reste lue par le dispatcher (`projects.get`) : un compte qui ne lit pas la fiche n'a, comme avant, aucun
       nom du projet dans sa liste (la consigne ne nomme que la l. 96) ; (3) un compte sans « Lister les objets » recevait avant un
       refus inscrit et une liste vide : il reçoit maintenant la liste entière, sans refus (plus de masquage, jamais moins).
+  - **Point 7, décision (h)** (`src/backend/modules/access/service.ts` : aide privée `readBaselines` ; `filterResult`, cas
+    `baselines.list` ; `filterModuleView`, cas `baselines.compare` (`cmp.baseline`) et `baselines.capture`, ajoutée à `MODULE_VIEWS`).
+    `itemCount` = nombre des éléments du cliché (`project_baselines.snapshot`, lu par le service d'accès) que le compte lit, même
+    décision qu'`items.get` ; `changeId` nul si la demande d'origine n'est pas lue ; lecteur sans condition du projet : réponse
+    inchangée, sans décision ni lecture du cliché. **Aucun contrat touché** (`itemCount: number`).
+    - Essai nouveau `tests/integration/equipe-droits-1b-r1-references.test.ts` (5). **Rouge d'abord** : pour Pia, la liste rendait
+      `itemCount` 4 et 3 (clichés entiers) au lieu de 1 et 1 ; `baselines.compare` rendait `cmp.baseline` avec `itemCount` 4 **et
+      l'identifiant de la demande de changement qu'elle ne lit pas** (`changeId`). **Vert** : 1 et 1, `changeId` nul, le reste de la
+      ligne inchangé ; Léa et l'administrateur : nombres et demande des clichés entiers.
+    - **Essais changés (les miens, étape 1b)** `tests/integration/equipe-droits-1b-consommateurs.test.ts` : (1) Wil — ancienne
+      attente : `itemCount` du cliché entier (4 et 3) ; nouvelle : 2 et 2 (ses deux actions) ; (2) Cha, qui ne lit que les demandes
+      de changement — ancienne : liste du poste seul ; nouvelle : `itemCount` 1 (second cliché) et 0 (premier), `changeId` rendu.
+    - **Mutations** (rouges, retirées) : (h1) nombre du cliché entier : 4 rouges ; en plus (h2) `cmp.baseline` non filtrée : 1 ;
+      (h3) `changeId` toujours rendu : 3 ; (h4) raccourci du lecteur sans condition retiré (décisions comptées) : 1.
+    - Rejeu : `acces-*`, `access*`, références, `bao-7-*`, `changements-*`, rapports, `equipe-droits-*` (142 fichiers, 1 190
+      essais) : verts ; `npm run typecheck` : 0 erreur ; `npm run lint:boundaries` : conformes.
+    - **Limites** : (1) `baselines.capture` : le cas est écrit mais sans effet aujourd'hui — prendre une référence est déjà refusé à
+      qui ne lit pas tous les éléments (essai : Pia refusée, comme avant) ; aucune mutation ne peut donc le faire rougir ; (2) un
+      compte qui ne lit aucun élément d'un cliché reçoit `itemCount: 0` : la référence reste listée (numéro, libellé, date, auteur) ;
+      (3) un élément du cliché supprimé depuis est compté s'il est lu (même décision qu'`items.get`).
