@@ -59,7 +59,7 @@ là, sauf si un rôle porte déjà ce nom : Marc n'a plus qu'à le donner (déta
 
 - Tom est en « Lecture » : rien ne change, sauf sept lectures autour de l'assistant qu'il perd (l'aperçu et l'historique des
   demandes et des questions, la préparation d'un remplissage, la liste des champs remplis par l'assistant, le réglage des
-  données envoyées à l'IA).
+  données envoyées à l'IA), et la liste des personnes (réponse 28 de D-274 : lue dès une Modification ; S2a, intégration).
 - Paul est en « Modification » : il reste en « Modification » et **perd la suppression** (réponse 2 de D-276 : « Il perd la
   suppression (Recommandé) »). Il change tout, il ne supprime plus et il n'archive plus (réponse 3 de D-276 : archiver demande la
   Suppression). Il perd aussi les gestes sur le projet entier (le supprimer, l'archiver, le clôturer). Marc, propriétaire d'Alpha,
@@ -408,7 +408,7 @@ déjà pour « pas d'élévation » et pour le N+1 (`canDelegate`, `sharing.ts` 
 | « Partage : Propriétaire » | inchangé : tout sur son projet, liste des accès, gestes sur le projet entier | rien |
 | N+1 | inchangé (Lecture, calculée) | rien |
 | Rôle « toutes les capacités » (Administrateur) | inchangé : ce n'est pas un profil | rien |
-| Copie intacte d'« Observateur » | « Lecture », même portée | rien |
+| Copie intacte d'« Observateur » | « Lecture », même portée | sept lectures de l'assistant (cas 1) et la liste des personnes (réponse 28 de D-274) |
 | Copie intacte de « Responsable de projet » | comme « Partage : Modification », même portée | comme « Partage : Modification » |
 | Copie intacte de « Contributeur » | proposition calculée (ci-dessous), montrée « à revoir » | selon le calcul |
 | Copie intacte de « Valideur » | « Lecture », montrée « à revoir » | changer un état, décider un jalon, accepter une proposition, publier un compte rendu, clôturer, saisir ses heures |
@@ -879,7 +879,8 @@ on peut la faire revenir. Archiver, c'est quel droit ?
 1. **Lecture sans l'assistant.** Un compte en Lecture perd **sept lectures** : l'aperçu et l'historique des demandes et des
    questions faites à l'assistant (`providers.preview`, `providers.runs`, `providers.askPreview`, `providers.askRuns`), la
    préparation d'un remplissage et la liste des champs remplis par l'assistant (`assistantFill.preview`, `assistantFill.marks`),
-   le réglage des données envoyées à l'IA (`assistantSettings.dataClasses`). La Lecture est celle de l'Observateur d'aujourd'hui ;
+   le réglage des données envoyées à l'IA (`assistantSettings.dataClasses`) ; et la liste des personnes (`people.list`, lue dès une
+   Modification, réponse 28 de D-274 ; constaté par S2a). La Lecture est celle de l'Observateur d'aujourd'hui, ces huit lectures près ;
    le N+1 lit quatre lectures de fournisseurs de moins (§ 2.3).
 2. **Projet entier.** Supprimer, restaurer, archiver, clôturer, rouvrir, migrer un projet : propriétaire du projet et administrateur
    seulement (aujourd'hui toute Modification le peut, et le « Valideur » clôturait).
