@@ -81,14 +81,16 @@ function readableItems(app: BackendApp, project: Project): Promise<{ items: Item
 }
 
 describe('étape 1b : baselines.list ne nomme la demande de changement d’origine qu’au compte qui la lit', () => {
-  it('Wil (ne lit que les actions) : `changeId` nul, le reste de la référence inchangé ; le rapport qui lit les références garde `baselineId`', async () => {
+  it('Wil (ne lit que les actions) : `changeId` nul, nombre des éléments lus, le reste de la référence inchangé ; le rapport qui lit les références garde `baselineId`', async () => {
     const w = await world();
     const created = await w.app.call('report.create', { projectId: w.project.id, reportDate: TODAY, weather: 'good', weatherNote: '' });
     expect(created.baselineId).toBe(w.second.id);
     await w.member('Wil', WIL);
     await expect(w.app.call('items.get', { id: w.change.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     const list = await w.app.call('baselines.list', { projectId: w.project.id });
-    expect(list).toEqual(w.individual.baselines.map((b) => ({ ...b, changeId: null })));
+    // Relance 1 de 1b, décision (h) : le nombre est celui des éléments lus du cliché (ses deux actions), plus celui du cliché entier (4 et 3).
+    expect(list).toEqual(w.individual.baselines.map((b) => ({ ...b, changeId: null, itemCount: 2 })));
+    expect(w.individual.baselines.map((b) => b.itemCount)).toEqual([4, 3]);
     expect(w.individual.baselines.map((b) => b.changeId)).toEqual([w.change.id, null]);
     expect(JSON.stringify(list)).not.toContain(w.change.id);
     // Le rapport lit la dernière référence par `baselines.list` : son identifiant reste rendu, jamais celui de la demande.
@@ -101,7 +103,8 @@ describe('étape 1b : baselines.list ne nomme la demande de changement d’origi
   it('compte qui lit les demandes de changement : `changeId` rendu ; lecteur de tout le projet et de tout l’espace : liste du poste seul, sans décision', async () => {
     const w = await world();
     await w.member('Cha', [group('projects'), group('milestones'), readsType('changement')]);
-    expect(await w.app.call('baselines.list', { projectId: w.project.id })).toEqual(w.individual.baselines);
+    // Relance 1 de 1b, décision (h) : Cha ne lit que la demande de changement — 1 élément lu du second cliché, aucun du premier.
+    expect(await w.app.call('baselines.list', { projectId: w.project.id })).toEqual(w.individual.baselines.map((b) => ({ ...b, itemCount: b.changeId ? 1 : 0 })));
     await w.member('Léa', [READ], { kind: 'project', projectId: w.project.id });
     const counter = decisions(w.app);
     expect(await w.app.call('baselines.list', { projectId: w.project.id })).toEqual(w.individual.baselines);
