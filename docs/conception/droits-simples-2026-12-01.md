@@ -302,17 +302,21 @@ Rien de plus qu'aujourd'hui dans aucun cas ; la preuve est l'essai « jamais plu
 
 - Les rôles et les attributions voyagent déjà d'un poste à l'autre. Le profil ajoute **une colonne** au rôle (`profile`, texte).
 - **Deux postes changent le même profil** : la révision du rôle (`rev`) fait refuser le second (`CONFLICT`), qui relit et recommence.
-  Hors ligne : la règle de fusion des rôles existante s'applique **[H]** (à confirmer par SD : le réglage voyage en entier, jamais
-  case par case, pour ne pas fabriquer un profil que personne n'a voulu).
-- **Poste plus ancien** (version sans les profils) : il lit un rôle aux permissions vides, donc il n'accorde rien ; il n'écrit rien
-  à la place du compte. Le point de synchronisation décide avec sa propre version. **[H]** à vérifier : qu'un poste ancien ne
-  renvoie pas le rôle sans sa colonne.
+  Hors ligne : il n'y a pas de fusion : l'appel est rejoué entier, le second est refusé sur `rev` **[V]** (`service.ts` l. 5209 :
+  révision différente, `CONFLICT`). Le réglage voyage donc en entier, jamais case par case.
+- **Poste plus ancien** : il ne lit pas un rôle vide, il **refuse au rejeu** les appels qui portent `profile` ou
+  `level: 'profile'` (schéma strict, `dispatcher.ts` l. 287) ; l'opération est notée « ratée » et n'est **jamais rejouée**, même
+  après mise à jour (`sync/service.ts` l. 1385-1387 et 3120-3147). Conséquences : le profil et son attribution manquent sur ce
+  poste (il refuse : sûr) ; mais si le profil **remplaçait** une Modification, le poste garde l'ancienne Modification, plus large,
+  tant qu'il n'est pas réaligné. Préalable de S3 : après mise à jour, le poste se réaligne sur le point (ou refuse de synchroniser
+  tant qu'il est plus ancien que le point) ; essai : poste ancien, puis mis à jour, mêmes droits que le point. Le point de
+  synchronisation décide avec sa propre version. **[H]** à vérifier : qu'un poste ancien ne renvoie pas le rôle sans sa colonne.
 - **Rôle « Modification » converti** (§ 3) : la migration est la même sur tous les postes (identifiants fixes, rien de tiré au
   sort), comme `access.0003`. Tant qu'un poste n'est pas à jour, il applique l'ancienne Modification, plus large : c'est la limite
   écrite du contrôle local (`access.ts` l. 14-15) ; le point, à jour, refuse ce que le profil ne donne pas.
 
-**À relire par SD** : la colonne `profile` dans la réplication des rôles ; la fusion d'un rôle changé sur deux postes ; le
-comportement d'un poste ancien ; la réception (`reach.ts`) : tout profil lisible donne « projet entier » ; le même calcul au point
+**À relire par SD** : la colonne `profile` dans la réplication des rôles ; le comportement d'un poste ancien et son réalignement
+après mise à jour (ci-dessus et § 7.3) ; la réception (`reach.ts`) : tout profil lisible donne « projet entier » ; le même calcul au point
 (`sync-server/authority.ts`).
 
 ### 2.6 Ce qui touche plusieurs rubriques [P]
