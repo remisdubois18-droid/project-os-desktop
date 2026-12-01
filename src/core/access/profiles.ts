@@ -16,7 +16,7 @@ import { ACCESS_PROFILE_FORMAT, ACCESS_PROFILE_VERSION, ACCESS_RUBRICS, accessPr
 import { ACTION_KINDS } from '../domain/automation-rules';
 import { STEP_KINDS } from '../domain/automation-steps';
 import { CAPABILITY_PRECISIONS, type CapabilityPrecision } from './catalog';
-import { GRID_ELEMENT_LINES, GRID_OWN_TIME_WRITES, gridLineOfTraits, gridPlaceOf, parseGridPlace } from './domains';
+import { GRID_ELEMENT_LINES, GRID_LINE_DOMAINS, GRID_OWN_TIME_WRITES, gridLineOfTraits, gridPlaceOf, parseGridPlace } from './domains';
 import { gridTargetTyping, type GridTypeDef } from './grid';
 
 /* ------------------------------------------------------------------------------------------------ Point 1 : rubriques */
@@ -79,8 +79,12 @@ export const PROFILE_WHOLE_PROJECT_METHODS = [
   'projects.resolveLeftBehind',
 ] as const;
 
-/** Tenir la liste des personnes sans en retirer personne (§ 2.3) : Modification sur **toutes** les rubriques d'un projet. */
-export const PROFILE_PEOPLE_LIST_WRITES = ['people.add', 'people.markDistinct', 'people.merge', 'people.rename', 'people.setAccount', 'people.unmarkDistinct', 'people.unmerge'] as const;
+/**
+ * Tenir la liste des personnes sans en retirer personne (§ 2.3) : Modification sur **toutes** les rubriques d'un projet.
+ * `people.merge` n'y est plus (S2b) : fusionner deux personnes en efface une, c'est le droit de `people.remove`
+ * (`PROFILE_OUTSIDE_PROJECT_DELETE_SIBLINGS`). `people.unmerge` reste ici : défaire une fusion n'efface rien.
+ */
+export const PROFILE_PEOPLE_LIST_WRITES = ['people.add', 'people.markDistinct', 'people.rename', 'people.setAccount', 'people.unmarkDistinct', 'people.unmerge'] as const;
 
 /**
  * Hors des projets, en Modification (§ 2.3, « Sur tout l'espace ») : méthodes en brouillon, modèles de documents, modèles
@@ -113,8 +117,11 @@ export const PROFILE_OUTSIDE_PROJECT_DELETE_METHODS = ['methods.archiveDraft', '
  * `methods.deleteDraft` est l'ancien nom de `methods.archiveDraft` (« Archiver un brouillon de méthode (ancien appel) ») ;
  * `methods.restoreDraft` et `boardmodel.restore` font revenir ce qui est archivé (même main qu'archiver, § 2.2).
  * `boardmodel.restore` a la même limite que `boardmodel.archive` (`anyAccount`).
+ *
+ * `people.merge` (S2b, décision de la coordination à l'intégration de S2a) : fusionner deux personnes en efface une
+ * (`people/service.ts`, `DELETE FROM people`) — même droit que `people.remove`. Les cinq du cas 20 restent ceux du § 2.2.
  */
-export const PROFILE_OUTSIDE_PROJECT_DELETE_SIBLINGS = ['methods.deleteDraft', 'methods.restoreDraft', 'boardmodel.restore'] as const;
+export const PROFILE_OUTSIDE_PROJECT_DELETE_SIBLINGS = ['methods.deleteDraft', 'methods.restoreDraft', 'boardmodel.restore', 'people.merge'] as const;
 
 /**
  * Lectures de l'assistant qui ne sont pas des aperçus : historique des demandes et des questions, liste des champs remplis,
@@ -281,6 +288,56 @@ export function profileRightOf(method: string): Exclude<AccessRight, 'read'> {
   return DELETE_METHODS.has(method) ? 'delete' : 'edit';
 }
 
+/* ------------------------------------------------------------------- S2b, point 3 : méthodes de module à cible « entité » */
+
+/**
+ * Ce que le **service** prouve de l'élément sur lequel agit une méthode dont la cible peut se résoudre au seul projet
+ * (un point d'ordre du jour, un participant, une pièce jointe, une proposition de réunion, un relecteur ou un circuit de
+ * visa, un projet sans document) — `decide` ne voit alors ni l'élément ni son type :
+ * - `module-rubric` : le service refuse tout élément dont le type ne porte pas le trait de la rubrique ; la rubrique de la
+ *   méthode suffit donc ;
+ * - `trait-rubrics` : le service n'agit que sur un type de la méthode du projet qui porte le trait de la ligne ; il faut le
+ *   droit sur la rubrique de **chaque** type qui le porte (un type « réunion » et « document » est rangé en Réunions) ;
+ * - `all-elements` : le service ne vérifie pas le type de l'élément (ou la permission de projet couvrirait un élément d'un
+ *   autre type) ; au plus prudent (D-267), le droit est exigé sur **toutes** les rubriques d'éléments.
+ */
+export type ProfileEntityProof = 'module-rubric' | 'trait-rubrics' | 'all-elements';
+
+/**
+ * Les seize écritures de module à cible « entité » (conception § 2.1 ; fiche, demande G1a-D2 n° 2 : dix-neuf méthodes, dont
+ * trois lectures déjà comprises dans la Lecture — `meetings.slideDeck`, `documents.reusePlan`, `documents.inspectFile`).
+ * Chacune est prouvée dans son service (fichier et ligne : journal de S2b). Liste fermée : une écriture de ce genre qui n'y
+ * figure pas reste refusée sur une cible résolue au seul projet. Sur un élément de la rubrique, rien ne change (S2a).
+ *
+ * - Réunions, huit méthodes : toutes passent par `context()` (`meetings/service.ts`), qui refuse un élément dont le type ne
+ *   porte pas le trait « réunion » ; un tel type est toujours rangé en Réunions (premier de `GRID_ELEMENT_LINE_ORDER`).
+ *   `meetings.acceptProposal` redécide en plus l'écriture portée, sur le type de l'élément créé ou changé.
+ * - `meetings.restoreAttachmentFile` ne passe pas par `context()` : toutes les rubriques d'éléments.
+ * - `documents.generate` sans document crée un élément d'un type de la méthode qui porte le trait « document ».
+ * - `documents.syncExternal` sur un projet n'écrit rien lui-même (chaque document est redécidé), mais une permission de
+ *   projet couvrirait aussi l'appel direct sur un document géré dont le type n'est pas en Documents : toutes les rubriques.
+ * - `docReview.*`, cinq méthodes : le service ne relit pas le type du document du circuit : toutes les rubriques
+ *   (*choix à confirmer par la coordination* : avec Documents seule, viser un document reste refusé).
+ */
+export const PROFILE_ENTITY_METHODS: Readonly<Record<string, ProfileEntityProof>> = {
+  'meetings.updateAgendaPoint': 'module-rubric',
+  'meetings.moveAgendaPoint': 'module-rubric',
+  'meetings.removeAgendaPoint': 'module-rubric',
+  'meetings.updateParticipant': 'module-rubric',
+  'meetings.removeParticipant': 'module-rubric',
+  'meetings.removeAttachment': 'module-rubric',
+  'meetings.acceptProposal': 'module-rubric',
+  'meetings.rejectProposal': 'module-rubric',
+  'meetings.restoreAttachmentFile': 'all-elements',
+  'documents.generate': 'trait-rubrics',
+  'documents.syncExternal': 'all-elements',
+  'docReview.giveVisa': 'all-elements',
+  'docReview.changeVisa': 'all-elements',
+  'docReview.inscribeVisa': 'all-elements',
+  'docReview.close': 'all-elements',
+  'docReview.withdraw': 'all-elements',
+};
+
 /* ------------------------------------------------------------------------------------------ Point 3 : calcul d'un profil */
 
 const cellsOf = (right: AccessProfileCellRight): AccessProfile['cells'] => Object.fromEntries(ACCESS_RUBRICS.map((r) => [r, right]));
@@ -368,7 +425,8 @@ function sorted(permissions: Iterable<AccessPermission>): AccessPermission[] {
  * - **ses propres heures** dès qu'une rubrique est en Modification (§ 2.3) ;
  * - les **méthodes de module** d'une rubrique qui a le droit voulu : sur le projet si leur cible ne porte pas de type ;
  *   sinon, pour une ligne d'éléments (étapes, réunions, documents), sur les seuls types de la rubrique — une cible « entité »
- *   résolue au seul projet reste donc refusée (tranche S2b) ; pour les enregistrements, sur les types de la rubrique quand
+ *   résolue au seul projet n'est ouverte que pour les seize méthodes prouvées (`PROFILE_ENTITY_METHODS`, S2b), chacune
+ *   selon sa preuve ; pour les enregistrements, sur les types de la rubrique quand
  *   la cible est un élément, sur le projet quand c'est une entité du module ;
  * - les **gestes sur un élément** : sur les types dont la rubrique a le droit voulu ; sur le projet quand toutes les
  *   rubriques d'éléments l'ont (un élément dont le type est inconnu de la méthode n'est donc ouvert que là) ;
@@ -383,7 +441,24 @@ export function compileProfile(profile: AccessProfile | null, projectId: string,
   const p = readable(profile);
   if (!p || typeof projectId !== 'string' || projectId === '') return [];
   const { has, every, everyElement, anyEdit, anyElementEdit } = reader(p);
-  const typed = types.map((t) => ({ key: t.key, rubric: profileRubricOfTraits(t.traits) }));
+  const typed = types.map((t) => ({ key: t.key, traits: t.traits, rubric: profileRubricOfTraits(t.traits) }));
+  /** S2b : une méthode à cible « entité » s'ouvre sur le projet seulement là où son service le prouve. */
+  const entityOnProject = (method: string, line: AccessGridLineKey, right: AccessRight): boolean => {
+    if (!Object.hasOwn(PROFILE_ENTITY_METHODS, method)) return false;
+    switch (PROFILE_ENTITY_METHODS[method]) {
+      case 'module-rubric':
+        return true;
+      case 'trait-rubrics': {
+        const trait = GRID_LINE_DOMAINS[line].trait;
+        const carriers = trait ? typed.filter((t) => t.traits.includes(trait)) : [];
+        return carriers.length > 0 && carriers.every((t) => has(t.rubric, right));
+      }
+      case 'all-elements':
+        return everyElement(right);
+      default:
+        return false;
+    }
+  };
 
   const out = new Map<string, AccessPermission>();
   const onProject: AccessScope = { kind: 'project', projectId };
@@ -422,8 +497,10 @@ export function compileProfile(profile: AccessProfile | null, projectId: string,
         if (!has(place.rubric, right)) break;
         const typing = gridTargetTyping(precision.target);
         if (typing === 'untyped') add(method, onProject);
-        else if (ELEMENT_LINES.has(place.line) || typing === 'typed') addTypes(method, typed.filter((t) => t.rubric === place.rubric));
-        else add(method, onProject);
+        else if (ELEMENT_LINES.has(place.line) || typing === 'typed') {
+          addTypes(method, typed.filter((t) => t.rubric === place.rubric));
+          if (typing === 'mixed' && entityOnProject(method, place.line, right)) add(method, onProject);
+        } else add(method, onProject);
         break;
       }
       case 'workspace':
@@ -496,4 +573,44 @@ export function ruleActionsNeedDelete(then: readonly { readonly kind: string }[]
     const kind: unknown = action === null || typeof action !== 'object' ? undefined : (action as { kind?: unknown }).kind;
     return typeof kind !== 'string' || kind === 'archive' || !KNOWN_ACTION_KINDS.has(kind);
   });
+}
+
+/* --------------------------------------------------------------------------------------- S2b, point 4 : mots des refus */
+
+export interface ProfileRefusalInput {
+  /** Nom du compte refusé. */
+  accountName: string;
+  /** Libellé de la capacité au catalogue (« Supprimer un objet ») : jamais un nom de méthode. */
+  label: string;
+  /** Rubrique où le droit manque ; `'toutes'` : toutes les rubriques ; `null` : la phrase du milieu est omise. */
+  rubric: AccessRubricKey | 'toutes' | null;
+  /** Droit qui manque. */
+  right: AccessRight;
+}
+
+const RUBRIC_KEYS: ReadonlySet<unknown> = new Set(ACCESS_RUBRICS);
+const RIGHT_KEYS: ReadonlySet<unknown> = new Set(Object.keys(PROFILE_RIGHT_LABELS));
+
+/**
+ * Phrase d'un refus des droits simples (conception § 2.2 ; mots complétés par la coordination, réversibles) :
+ * « le compte « Paul » ne peut pas : Supprimer un objet. Il faut la Suppression sur « Tâches ». Demandez ce droit à une
+ * personne qui gère les accès du projet. »
+ *
+ * Fonction pure, **non branchée** : `decide` garde ses mots d'aujourd'hui, le branchement est pour S3a. La phrase ne dit
+ * que le nom du compte, le libellé du catalogue, le droit et le libellé de la rubrique : jamais un nom d'élément, une clé
+ * de type, une clé de rubrique ni un identifiant. Une rubrique ou un droit qui n'est pas une valeur connue n'est jamais
+ * recopié : la phrase du milieu est omise. La Lecture porte sur le projet entier : la rubrique reçue n'est alors pas dite
+ * (*choix à confirmer par la coordination*).
+ */
+export function profileRefusalText(input: ProfileRefusalInput): string {
+  const { accountName, label, rubric, right } = input;
+  const head = `le compte « ${accountName} » ne peut pas : ${label}.`;
+  const tail = 'Demandez ce droit à une personne qui gère les accès du projet.';
+  let middle: string | null = null;
+  if (rubric !== null && RIGHT_KEYS.has(right)) {
+    if (right === 'read') middle = rubric === 'toutes' || RUBRIC_KEYS.has(rubric) ? 'Il faut la Lecture du projet.' : null;
+    else if (rubric === 'toutes') middle = `Il faut la ${PROFILE_RIGHT_LABELS[right]} sur toutes les rubriques.`;
+    else if (RUBRIC_KEYS.has(rubric)) middle = `Il faut la ${PROFILE_RIGHT_LABELS[right]} sur « ${PROFILE_RUBRIC_LABELS[rubric].label} ».`;
+  }
+  return middle === null ? `${head} ${tail}` : `${head} ${middle} ${tail}`;
 }

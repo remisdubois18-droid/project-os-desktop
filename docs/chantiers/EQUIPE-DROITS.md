@@ -4410,6 +4410,348 @@ seule** : le contrat, `src/core/access/**` hors `profiles.ts`, `src/backend/modu
 **Rapport final** : UC, fichiers, seize écritures prouvées (et trois lectures), commandes et sorties
 réelles, mutations, limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
 
+### Journal de S2b (noyau pur, branche `claude/equipe-droits-s2b`, partie de `b657b2932`)
+
+Marques : **[V]** vérifié par une commande ou lu dans le code ; **[H]** hypothèse ; **[P]** proposition ; **[O]** ouvert.
+UC : UC-08, UC-36. Passage CH-296. Rien n'est branché : aucun fichier de `src/backend/**`, de `src/renderer/**`, aucun contrat,
+ni `catalog.ts`, ni `decision.ts`, ni `domains.ts`, ni `grid.ts`, ni le registre n'est modifié **[V]** (`git diff --stat b657b2932`,
+ci-dessous). *(EQUIPE-DROITS, S2b.)*
+
+**Fichiers** : `src/core/access/profiles.ts` ; `tests/unit/equipe-droits-s2b-monde.ts` (monde commun aux essais),
+`-s2b-fusion.test.ts`, `-s2b-entites.test.ts`, `-s2b-refus.test.ts`, `-s2b-totaux.test.ts` (nouveaux) ;
+`tests/unit/equipe-droits-s2a-classement.test.ts`, `-s2a-suppression.test.ts`, `-s2a-profils.test.ts` (attentes changées, liste
+ci-dessous) ; cette fiche. Un commit par point : `d32feed` (point 2), `daabf86` (point 3), `7dbc402` (point 4), `0c5239c` (point 6),
+puis le journal (le point 5 n'a pas de code). *(EQUIPE-DROITS, S2b.)*
+
+**Livré** (`src/core/access/profiles.ts`) **[V]** :
+
+- `PROFILE_PEOPLE_LIST_WRITES` (6, sans `people.merge`) ; `PROFILE_OUTSIDE_PROJECT_DELETE_SIBLINGS` (4, avec `people.merge`) ;
+- `PROFILE_ENTITY_METHODS: Readonly<Record<string, ProfileEntityProof>>` (16) et le type `ProfileEntityProof`
+  (`'module-rubric' | 'trait-rubrics' | 'all-elements'`) ; `compileProfile` les lit, sa signature ne change pas ;
+- `profileRefusalText(input: ProfileRefusalInput): string`, avec `ProfileRefusalInput = { accountName: string; label: string;
+  rubric: AccessRubricKey | 'toutes' | null; right: AccessRight }` — non branchée.
+
+#### Point 2 — `people.merge`
+
+**[V]** `people/service.ts` l. 300 : `DELETE FROM people WHERE id = ?` dans la fusion. `people.merge` est retirée de
+`PROFILE_PEOPLE_LIST_WRITES` et ajoutée à `PROFILE_OUTSIDE_PROJECT_DELETE_SIBLINGS` : même place (`workspace`) et même droit
+(Suppression) que `people.remove`. `people.unmerge` reste une Modification de la liste des personnes. Les cinq du cas 20 sont
+inchangés. Essais (`-s2b-fusion`, 4) : Paul, en Modification sur Alpha, ne fusionne pas ; « Suppression » partout sur un seul
+projet non plus ; sur tout l'espace, Modification partout refuse, Suppression partout accorde, une rubrique en moins (ou laissée
+en Modification) refuse.
+
+Attentes de S2a changées par le point 2 (ancienne → nouvelle) **[V]** :
+
+| Essai | Avant | Après |
+|---|---|---|
+| `-s2a-classement` l. 147 | `['people.merge', { kind: 'people-list' }]` | `['people.merge', { kind: 'workspace' }]` |
+| `-s2a-suppression` l. 44 (`CASE_20_SIBLINGS`, lu l. 77) | trois sœurs | quatre : `people.merge` ajoutée (titre de l'essai complété) |
+| `-s2a-profils`, « chaque perte est nommée » | 52 pertes sur toute cible | 53 : `people.merge` ajoutée après `people.remove` — **non citée par la consigne**, conséquence directe du point 2 |
+
+`-s2a-suppression` l. 43 (`CASE_20`) n'a pas eu à changer : les cinq restent ceux du § 2.2.
+
+#### Point 3 — dix-neuf méthodes à cible « entité » : trois lectures, seize écritures
+
+Ce que voit `decide` **[V]** (`targets.ts`, règle `entity`) : l'identifiant d'un point d'ordre du jour, d'un participant, d'une
+pièce jointe, d'une proposition, d'un relecteur ou d'un circuit se résout **au seul projet** par l'historique, sans type. Une
+permission de portée « projet » pour la méthode l'ouvre donc quel que soit l'élément : ce que la méthode touche vraiment ne peut
+être prouvé que dans le service. À noter : cette même permission couvre aussi l'appel de la méthode sur **n'importe quel élément**
+du projet (portée projet ⊇ portée type) ; la preuve doit donc tenir pour tout élément que le service accepte.
+
+**Trois lectures** **[V]** : `meetings.slideDeck` (`catalog.ts` l. 349), `documents.reusePlan` (l. 456), `documents.inspectFile`
+(l. 372) sont de nature « lecture », placées `read` : comprises dans la Lecture du projet entier depuis S2a. Rien à ouvrir.
+
+**Seize écritures**, une à une (lignes de la tête `b657b2932`) :
+
+| Méthode | Preuve dans le service | Rubrique de l'élément | Droit | Ouverte sur le projet si |
+|---|---|---|---|---|
+| `meetings.updateAgendaPoint` | `meetings/service.ts` l. 633-636 : `agendaRow` → `context(row.meeting_id)` | Réunions | Modification | Réunions en Modification |
+| `meetings.moveAgendaPoint` | l. 675-678 : idem | Réunions | Modification | idem |
+| `meetings.removeAgendaPoint` | l. 694-697 : idem (retire aussi le lien « ordre du jour » posé par `addAgendaPoint`, l. 701-704) | Réunions | Modification (§ 2.2, « détail ») | idem |
+| `meetings.updateParticipant` | l. 790-793 : `participantRow` → `context` | Réunions | Modification | idem |
+| `meetings.removeParticipant` | l. 837-840 : idem | Réunions | Modification (§ 2.2, « détail ») | idem |
+| `meetings.removeAttachment` | l. 936-947 : ligne de `meeting_attachments` → `context` (l. 947) | Réunions | **Suppression** (§ 2.2) | Réunions en Suppression |
+| `meetings.acceptProposal` | l. 1091-1095 : `meetingOfProposal` (l. 1062-1066) → `context` ; l'écriture portée est **redécidée** par `assertAcceptance` (`core/proposals.ts` l. 264-281 : `items.create`, `items.update` ou `items.transition` sur le type de l'élément visé, ou « Valider ») | Réunions (la proposition) ; rubrique de l'élément créé ou changé, redécidée | Modification | Réunions en Modification |
+| `meetings.rejectProposal` | l. 1113-1115 : `meetingOfProposal` → `context` ; n'écrit aucun élément | Réunions | Modification | idem |
+| `meetings.restoreAttachmentFile` | l. 971-973 : lit la ligne, **ne passe pas par `context()`** ; aucune écriture en base | Réunions, **non prouvé** | Modification | **les huit rubriques d'éléments** en Modification |
+| `documents.generate` (sans `documentId`) | `documents/service.ts` l. 3124 ; type du modèle exigé « document » dans la méthode du projet (`documentType`, l. 1138-1143) ; création l. 3190 ; avec `documentId` : même type que le modèle exigé | rubrique du type créé : Documents, **ou Réunions pour un type à deux traits** | Modification | la rubrique de **chaque** type de la méthode qui porte le trait « document » |
+| `documents.syncExternal` (sur un projet) | `documents/index.ts` l. 300-321 : n'écrit rien, rappelle `documents.syncExternal { documentId }` document par document, chacun redécidé, un refus étant passé ; mais `externalSyncIds` (`service.ts` l. 4098-4103) et l'appel direct acceptent tout document géré, quel que soit son type | Documents, **non prouvé pour l'appel direct** | Modification | **les huit rubriques d'éléments** |
+| `docReview.giveVisa` | `docreviews/service.ts` l. 301-304 : `reviewer` → `writable(circuit.document_id)` (l. 161-167 : non supprimé, projet modifiable, **aucune lecture du type**) | élément du circuit, **type non relu** | Modification | **les huit rubriques d'éléments** |
+| `docReview.inscribeVisa` | l. 315-318 : idem | idem | Modification | idem |
+| `docReview.changeVisa` | l. 335-338 : idem | idem | Modification | idem |
+| `docReview.close` | l. 375-377 → `end` l. 364-367 : `circuit` → `writable` | idem | Modification | idem |
+| `docReview.withdraw` | l. 379-381 → `end` : idem | idem | **Suppression** (§ 2.2) | les huit rubriques d'éléments en Suppression |
+
+Preuve commune aux huit premières **[V]** : `context()` (`meetings/service.ts` l. 225-232) lit l'élément, cherche son type dans la
+méthode du projet et refuse « Cet élément n’est pas une réunion » si le type ne porte pas le trait `meeting` (l. 230). Un type qui
+porte ce trait est toujours rangé en Réunions (`GRID_ELEMENT_LINE_ORDER`, `domains.ts` l. 49 : `reunions` est le premier), quels
+que soient ses autres traits. La rubrique Réunions suffit donc, sans doute possible.
+
+**Classées au plus prudent, faute de preuve — choix à confirmer par la coordination** **[P]** :
+
+1. *`docReview.*` (cinq)* : le service ne relit pas le type du document du circuit. Un circuit s'ouvre sur ce que `documents.get`
+   tient pour un document : un type « document », **ou** un élément déjà géré dont le type a perdu ce trait (`docContext`,
+   `documents/service.ts` l. 2662 : « reste accessible […] même si la méthode a évolué ») ; et un type à deux traits est en
+   Réunions. Avec Documents seule, la méthode agirait donc sur un élément d'une autre rubrique. Elles ne s'ouvrent sur le projet
+   qu'avec **toutes les rubriques d'éléments** (aucun doute alors : le compte a le droit sur la rubrique de l'élément, quelle
+   qu'elle soit). **Conséquence dite** : un profil « Documents » seul **ne vise pas** un document, alors que « viser est compris
+   dans la Modification de sa rubrique » (§ 2.1, 5) ; le profil « Modification » (neuf rubriques) vise de nouveau. Voir la demande 1.
+2. *`documents.syncExternal` sur un projet* : même raison pour l'appel direct sur un document. Un profil « Documents » seul garde
+   le relevé **document par document** (cible d'élément, S2a) ; le relevé d'un projet entier lui est refusé. Voir la demande 2.
+3. *`meetings.restoreAttachmentFile`* : pas de passage par `context()`. Elle ne fait que reposer un fichier manquant, sans
+   écriture en base ; classée quand même au plus prudent. Sur une réunion (cible d'élément), Réunions suffit (S2a).
+4. *`documents.generate` sans type « document » dans la méthode* : rien n'est ouvert sur le projet (rien à générer).
+
+**Type à deux traits** (« réunion » et « document », rangé en Réunions) **[V]** (essais `-s2b-entites`, monde `TYPES_TWO_TRAITS`) :
+avec Documents seule, **aucune** des sept méthodes `docReview.*` et `documents.*` de la liste n'est ouverte sur le projet ni sur
+l'élément à deux traits ; aucune méthode de la rubrique Documents à cible d'élément ne passe sur lui ; `documents.generate` sur le
+projet demande alors Documents **et** Réunions. Avec Réunions seule, les huit méthodes de réunion passent (c'est une réunion).
+
+**Hypothèse dont dépend `documents.generate`** **[H]** : les `types` passés à `compileProfile` sont ceux de la méthode que lit le
+service (`projects.methodOf(project)`). À tenir par S3a (demande 3).
+
+Attentes de S2a changées par le point 3 **[V]** — **la consigne dit « aucune autre ne change », mais deux essais de S2a figeaient
+le refus que le point 3 lève** ; elles sont récrites, pas affaiblies ailleurs :
+
+| Essai (`-s2a-profils`) | Avant | Après |
+|---|---|---|
+| « S2b : les méthodes […] restent refusées à tout profil quand la cible se résout au seul projet » | refus pour les 22 profils de la famille | refus pour tout profil **sans le droit voulu sur la rubrique de la méthode** (plus de 200 cas comptés) ; l'ouverture est prouvée par `-s2b-entites` ; les deux dernières attentes (élément de la rubrique, trois lectures) inchangées |
+| « chaque perte est nommée », `lostOnEntityOnly` | quatorze méthodes | `[]` : le profil « Modification » n'en perd plus aucune sur une entité |
+
+#### Point 4 — phrase du refus
+
+`profileRefusalText` **[V]** (essais `-s2b-refus`, 5) :
+
+- rubrique : « le compte « Paul » ne peut pas : Supprimer un objet. Il faut la Suppression sur « Tâches ». Demandez ce droit à une
+  personne qui gère les accès du projet. » ;
+- `'toutes'` : « […] Il faut la Suppression sur toutes les rubriques. […] » ;
+- `null` : « le compte « Paul » ne peut pas : Supprimer le projet. Demandez ce droit à une personne qui gère les accès du projet. » ;
+- la rubrique est dite par son **libellé** (« Projet et étapes »), jamais par sa clé ; une rubrique ou un droit qui n'est pas une
+  valeur connue (clé de type, identifiant, valeur d'un autre poste) n'est **jamais recopié** : la phrase du milieu est omise ;
+- sur les 676 libellés du catalogue × 11 rubriques × 3 droits : la phrase ne contient que le nom du compte, le libellé et des
+  mots fixes.
+
+*Choix à confirmer par la coordination* **[P]** : pour le droit « Lecture », qui porte sur le projet entier, la rubrique reçue
+n'est pas dite : « Il faut la Lecture du projet. » (la consigne ne donne pas ces mots). `decision.ts` n'est pas changé.
+**Limite** : la fonction ne choisit pas la rubrique ni le droit à dire ; S3a les tirera de `profilePlaceOf` et `profileRightOf`
+(et de `PROFILE_ENTITY_METHODS` pour dire « toutes les rubriques » quand la preuve est `all-elements`). Le nom du compte et le
+libellé sont recopiés tels quels : S3a ne doit y passer qu'un libellé du catalogue.
+
+#### Point 5 — changer le type d'un élément
+
+**[V]** `items.update` ne change pas le type : son contrat (`src/core/contracts/api/core.ts` l. 497-504) est un objet strict
+`{ id, rev, title?, fields?, phase? }` ; son service (`src/backend/modules/core/items.ts` l. 312-349) lit le type en place
+(`context(current.projectId, current.typeKey)`, l. 316) et n'écrit que `title`, `phase`, `fields` (l. 343). **[V]** Aucune méthode
+du catalogue ne change le type d'un élément : dans `src/backend/**` (hors essais), la seule écriture de `items.type_key` est la
+création (`items.ts` l. 266) ; la recherche de `SET … type_key` ne trouve que `document_templates` (`documents/service.ts`
+l. 1918, 1934 : le type associé à un **modèle**, méthode d'espace). Rien à coder. L'hypothèse du § 2.6 (iii) sur le type est
+sans objet tant qu'aucune méthode ne le fait. **Limite** : recherche par mots, ligne par ligne ; une requête écrite sur plusieurs
+lignes serait manquée (la synchronisation recopie des lignes entières : ce n'est pas une méthode d'un compte).
+
+#### Point 6 — totaux figés
+
+**[V]** `-s2b-totaux` fige les 676 capacités : Lecture 201 ; liste des personnes lue 1, tenue **6** (7 en S2a) ; Projet et étapes
+59, Réunions 37, Documents 16, Temps 8 ; geste sur un élément 37 ; toutes les rubriques d'éléments 41 ; ses heures 2 ; hors des
+projets **28** (27 en S2a) ; hors rubriques : administration 116, toujours permises 95, projet entier 9, tout compte 3, à
+confirmer 17. Les 17 « à confirmer » sont nommées : les **treize écritures** (`connectors.m365Archive`, `m365Connect`,
+`m365Create`, `m365Disconnect`, `m365Test`, `portfolio.setScore`, `extensions.create`, `run`, `stop`, `panelAction`,
+`providers.test`, `resources.setRate`, `documents.setFolder`) et les quatre lectures de l'assistant. Les treize restent refusées
+à tout profil, sur un projet comme sur tout l'espace, « Suppression » partout comprise. Un total qui bouge fait tomber l'essai
+pour que le classement de la méthode nouvelle soit relu (procédure G1a-D1). L'essai « totaux à la tête (écrits, non figés) » de
+S2a est laissé tel quel.
+
+#### Commandes et sorties réelles
+
+Rouge d'abord, point par point (avant le code) :
+
+```
+point 2 — npx vitest run tests/unit/equipe-droits-s2b-fusion.test.ts
+  AssertionError: expected { kind: 'people-list' } to deeply equal { kind: 'workspace' } — Tests  3 failed | 1 passed (4)
+point 3 — npx vitest run tests/unit/equipe-droits-s2b-entites.test.ts
+  TypeError: Cannot read properties of undefined (reading 'meetings.slideDeck') ; expected [ false, false ] to deeply equal [ true, true ]
+  — Tests  21 failed | 5 passed (26)
+point 4 — npx vitest run tests/unit/equipe-droits-s2b-refus.test.ts
+  TypeError: profileRefusalText is not a function — 5 échecs sur 5
+point 6 — npx vitest run tests/unit/equipe-droits-s2b-totaux.test.ts
+  Tests  1 failed | 2 passed (3) — totaux pas encore écrits (attente vide) ; reçu :
+  {"all-elements":41,"element":37,"hors rubriques (a-confirmer)":17,"hors rubriques (administration)":116,"hors rubriques (projet-entier)":9,
+  "hors rubriques (toujours-permise)":95,"hors rubriques (tout-compte)":3,"own-time":2,"people-list":6,"people-names":1,"read":201,
+  "rubrique documents":16,"rubrique pilotage":59,"rubrique reunions":37,"rubrique temps":8,"workspace":28} total 676
+```
+
+Après le code du point 2, `-s2a-profils` : « Tests  1 failed | 37 passed (38) — expected [ 'analysis.archive', …(52) ] to deeply
+equal [ 'analysis.archive', …(51) ] » (la perte de `people.merge`, nommée depuis). Les deux essais de S2a récrits au point 3 l'ont
+été avec le code, avant de les relancer.
+
+Vert, un fichier à la fois (44 fichiers, aucun échec) :
+
+```
+tests/integration/access.test.ts :  Test Files 1 passed (1)| Tests 10 passed (10)|
+tests/integration/equipe-droits-1a-historique.test.ts :  Test Files 1 passed (1)| Tests 4 passed (4)|
+tests/integration/equipe-droits-1a-projet-fantome.test.ts :  Test Files 1 passed (1)| Tests 3 passed (3)|
+tests/integration/equipe-droits-1b-charge.test.ts :  Test Files 1 passed (1)| Tests 3 passed (3)|
+tests/integration/equipe-droits-1b-consommateurs.test.ts :  Test Files 1 passed (1)| Tests 4 passed (4)|
+tests/integration/equipe-droits-1b-listes.test.ts :  Test Files 1 passed (1)| Tests 12 passed (12)|
+tests/integration/equipe-droits-1b-r1-clause-b.test.ts :  Test Files 1 passed (1)| Tests 2 passed (2)|
+tests/integration/equipe-droits-1b-r1-ecrans.test.ts :  Test Files 1 passed (1)| Tests 8 passed (8)|
+tests/integration/equipe-droits-1b-r1-liens.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/integration/equipe-droits-1b-r1-masquage.test.ts :  Test Files 1 passed (1)| Tests 2 passed (2)|
+tests/integration/equipe-droits-1b-r1-references.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/integration/equipe-droits-1b-suite-aide.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/integration/equipe-droits-1b-suite-liens.test.ts :  Test Files 1 passed (1)| Tests 9 passed (9)|
+tests/integration/equipe-droits-1b-suite-resume.test.ts :  Test Files 1 passed (1)| Tests 8 passed (8)|
+tests/integration/equipe-droits-1b-valeur-acquise.test.ts :  Test Files 1 passed (1)| Tests 2 passed (2)|
+tests/integration/equipe-droits-1c-n1.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/integration/equipe-droits-2-chaque-element.test.ts :  Test Files 1 passed (1)| Tests 7 passed (7)|
+tests/integration/equipe-droits-2-export-historique.test.ts :  Test Files 1 passed (1)| Tests 3 passed (3)|
+tests/integration/equipe-droits-2-parite.test.ts :  Test Files 1 passed (1)| Tests 17 passed (17)|
+tests/integration/equipe-droits-2-portefeuille-marque.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/integration/equipe-droits-3b-refus.test.ts :  Test Files 1 passed (1)| Tests 4 passed (4)|
+tests/integration/equipe-droits-5-historique.test.ts :  Test Files 1 passed (1)| Tests 14 passed (14)|
+tests/integration/equipe-droits-5-viseur.test.ts :  Test Files 1 passed (1)| Tests 7 passed (7)|
+tests/integration/equipe-droits-5a-pas-soi.test.ts :  Test Files 1 passed (1)| Tests 12 passed (12)|
+tests/integration/equipe-droits-5b-fusion-pas-soi.test.ts :  Test Files 1 passed (1)| Tests 10 passed (10)|
+tests/integration/equipe-droits-g0-indisponible.test.ts :  Test Files 1 passed (1)| Tests 1 passed (1)|
+tests/integration/equipe-droits-g1a-sens-inchange.test.ts :  Test Files 1 passed (1)| Tests 1 passed (1)|
+tests/integration/equipe-droits-s1-indisponible.test.ts :  Test Files 1 passed (1)| Tests 1 passed (1)|
+tests/unit/access.test.ts :  Test Files 1 passed (1)| Tests 26 passed (26)|
+tests/unit/equipe-droits-1b-reduction.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/unit/equipe-droits-1b-valeur-acquise.test.ts :  Test Files 1 passed (1)| Tests 13 passed (13)|
+tests/unit/equipe-droits-1c-n1.test.ts :  Test Files 1 passed (1)| Tests 10 passed (10)|
+tests/unit/equipe-droits-3b-mots.test.ts :  Test Files 1 passed (1)| Tests 3 passed (3)|
+tests/unit/equipe-droits-g0-contrat.test.ts :  Test Files 1 passed (1)| Tests 15 passed (15)|
+tests/unit/equipe-droits-g1a-compilation.test.ts :  Test Files 1 passed (1)| Tests 36 passed (36)|
+tests/unit/equipe-droits-s1-contrat.test.ts :  Test Files 1 passed (1)| Tests 11 passed (11)|
+tests/unit/equipe-droits-s2a-classement.test.ts :  Test Files 1 passed (1)| Tests 12 passed (12)|
+tests/unit/equipe-droits-s2a-profils.test.ts :  Test Files 1 passed (1)| Tests 38 passed (38)|
+tests/unit/equipe-droits-s2a-regles.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/unit/equipe-droits-s2a-suppression.test.ts :  Test Files 1 passed (1)| Tests 10 passed (10)|
+tests/unit/equipe-droits-s2b-entites.test.ts :  Test Files 1 passed (1)| Tests 26 passed (26)|
+tests/unit/equipe-droits-s2b-fusion.test.ts :  Test Files 1 passed (1)| Tests 4 passed (4)|
+tests/unit/equipe-droits-s2b-refus.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/unit/equipe-droits-s2b-totaux.test.ts :  Test Files 1 passed (1)| Tests 3 passed (3)|
+```
+
+`npm run typecheck` (`tsc -p tsconfig.node.json && tsc -p tsconfig.web.json`) : code de sortie 0, aucune ligne d'erreur.
+`npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+`node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS`, au début et à la fin : « **Verdict : aucun
+chevauchement trouvé** ».
+`git diff --stat b657b2932` (avant le journal) :
+
+```
+ src/core/access/profiles.ts                      | 133 +++++++++++++++-
+ tests/unit/equipe-droits-s2a-classement.test.ts  |   3 +-
+ tests/unit/equipe-droits-s2a-profils.test.ts     |  26 ++-
+ tests/unit/equipe-droits-s2a-suppression.test.ts |   5 +-
+ tests/unit/equipe-droits-s2b-entites.test.ts     | 191 +++++++++++++++++++++++
+ tests/unit/equipe-droits-s2b-fusion.test.ts      |  53 +++++++
+ tests/unit/equipe-droits-s2b-monde.ts            |  71 +++++++++
+ tests/unit/equipe-droits-s2b-refus.test.ts       |  83 ++++++++++
+ tests/unit/equipe-droits-s2b-totaux.test.ts      |  71 +++++++++
+ 9 files changed, 617 insertions(+), 19 deletions(-)
+```
+
+**Mutations** (chacune appliquée seule à `profiles.ts`, les huit fichiers d'essais S2a et S2b lancés un par un, puis le fichier
+restauré ; `git status` vide après) — sortie réelle du script, un fichier d'essai en échec par ligne, avec son premier essai tombé :
+
+```
+TUÉE   M1 people.merge remise en Modification (liste des personnes)
+    s2b-fusion: 3 failed | 1 passed (4) — « classement : hors des projets, Suppression ; sortie de la liste « tenir la liste des personnes », rangée avec  »
+    s2b-totaux: 1 failed | 2 passed (3) — « nombre de capacités par place (tête de S2b) »
+    s2a-classement: 1 failed | 11 passed (12) — « écritures : la place suit celle de G1a et les lignes regroupées du § 2.1 »
+    s2a-suppression: 2 failed | 8 passed (10) — « cas 20 : les cinq méthodes hors des projets, dans une liste à part ; leurs sœurs trouvées à la relecture, et ` »
+    s2a-profils: 1 failed | 37 passed (38) — « écart exact entre « Modification » (profil) et « Partage : Modification » d’aujourd’hui sur Alpha : chaque per »
+TUÉE   M2 docReview.giveVisa accordée avec Documents seule (preuve « module-rubric »)
+    s2b-entites: 4 failed | 22 passed (26) — « seize écritures, chacune avec sa preuve, sa rubrique et son droit ; rien d’autre dans la liste »
+TUÉE   M3 méthode « entité » ouverte sur le projet sans sa rubrique
+    s2b-entites: 20 failed | 6 passed (26) — « meetings.updateAgendaPoint : la rubrique seule suffit (module-rubric) »
+    s2a-profils: 9 failed | 29 passed (38) — « profil « Lecture » = Observateur d’aujourd’hui, exactement, sauf la liste des personnes (choix à confirmer) »
+TUÉE   M4 documents.generate : un seul type « document » suffit (some au lieu de every)
+    s2b-entites: 3 failed | 23 passed (26) — « `documents.generate` sans document (création) : la rubrique de chaque type « document » de la méthode »
+TUÉE   M5 « toutes les rubriques d’éléments » devient « la rubrique » pour les entités
+    s2b-entites: 9 failed | 17 passed (26) — « meetings.restoreAttachmentFile : le service ne vérifie pas le type de l’élément — toutes les rubriques d’éléme »
+TUÉE   M6 clé de rubrique dans la phrase du refus
+    s2b-refus: 3 failed | 2 passed (5) — « phrase entière, pour chaque droit, sur une rubrique »
+TUÉE   M7 rubrique inconnue (clé de type, identifiant) recopiée dans la phrase
+    s2b-refus: 1 failed | 4 passed (5) — « une rubrique ou un droit inconnu (clé de type, identifiant, valeur d’un autre poste) n’est jamais recopié : la »
+TUÉE   M8 permission « entité » sans projet (portée espace)
+    s2b-entites: 2 failed | 24 passed (26) — « rien sur Bêta (mêmes clés de type), rien sur l’espace, rien sur une cible non résolue »
+    s2a-profils: 4 failed | 34 passed (38) — « forme : une capacité nommée, aucune règle, portée projet ou type toujours avec le projet, jamais l’espace ; or »
+TUÉE   M9 une des treize écritures ouverte (documents.setFolder en Modification d’espace)
+    s2b-totaux: 3 failed (3) — « nombre de capacités par place (tête de S2b) »
+    s2a-classement: 1 failed | 11 passed (12) — « écritures : la place suit celle de G1a et les lignes regroupées du § 2.1 »
+    s2a-profils: 1 failed | 37 passed (38) — « Modification sur toutes les rubriques sur tout l’espace : méthodes, modèles, portefeuille, packs, liste des pe »
+```
+
+Neuf sur neuf tuées. Les trois demandées : M1 (`people.merge` en Modification), M2, M3 et M5 (une des dix-neuf accordée sans sa
+rubrique, trois façons), M6 et M7 (une clé ou un identifiant dans la phrase du refus) ; en plus : M4, M8, M9.
+
+#### Demandes *(EQUIPE-DROITS, S2b.)*
+
+1. **Viser un document avec « Documents » seule** (titulaire de `catalog.ts`, ou décision). Tant que `docReview.*` se résout au
+   seul projet, le noyau ne peut pas l'ouvrir sans doute à un profil partiel. Deux voies **[P]** : (a) une cible de module
+   (`moduleEntity`, crochet `resolveAccessTarget` qui rend le document du circuit) : la permission par type de S2a couvre alors
+   la méthode sans rien changer au noyau, type à deux traits compris ; (b) accepter la preuve `trait-rubrics` (la rubrique de
+   chaque type « document »), en laissant de côté le document géré dont le type a perdu son trait après un changement de méthode.
+   La voie (a) vaut aussi pour les points d'ordre du jour, participants et pièces jointes, et lèverait le classement prudent de
+   `meetings.restoreAttachmentFile`.
+2. **Relevé d'un projet entier (`documents.syncExternal { projectId }`)** refusé à un profil « Documents » seul : si l'écran le
+   lance tout seul (`automatic: true`), S4 doit le taire ou le lancer document par document. À trancher avec (1).
+3. **S3a** : passer à `compileProfile` les types de la méthode que lit le service (`projects.methodOf`) ; sinon la preuve de
+   `documents.generate` ne tient pas.
+4. **S3a** : brancher `profileRefusalText` ; confirmer les mots de la Lecture.
+5. **Consigne** : deux essais de S2a figeaient le refus des seize méthodes ; ils ont dû changer avec le point 3 (tableau
+   ci-dessus), malgré « aucune autre ne change ». À valider au moment C.
+6. **Constat, rien de changé** : `meetings.removeAgendaPoint` retire le lien « ordre du jour » vers l'élément inscrit (une tâche,
+   un risque) sans la Suppression sur toutes les rubriques que demande `links.delete` (§ 2.6 ii) ; c'est le pendant de
+   `meetings.addAgendaPoint`, ouvert depuis S2a, et le § 2.2 range « un point d'ordre du jour » en Modification. `meetings.updateParticipant`
+   peut relier un compte à la réunion (invitation), comme `addParticipant`. À dire au propriétaire si la coordination le juge utile.
+
+#### Limites *(EQUIPE-DROITS, S2b.)*
+
+- Noyau pur : rien n'est prouvé sur le produit assemblé ; aucun compte n'a ces droits tant que S3a n'est pas livrée.
+- Les preuves sont des **lectures du code** des services à la tête `b657b2932` (fichier et ligne), pas des essais d'intégration :
+  un service qui change (un `context()` retiré) ne ferait tomber aucun essai de S2b. **[O]** Un essai d'intégration par méthode
+  (élément sans le trait → refus du service) serait à poser en S3a ou en S2c.
+- La relecture « corps par corps » des écritures ouvertes par la Modification reste à faire (S2c).
+- `tests/unit/sharing*` et `tests/integration/sharing*` n'existent pas à la tête **[V]** (comme en S2a).
+
+### 2026-12-01 — S2b : moment C et intégration (coordination)
+
+- **Relecture indépendante du moment C** (niveau 3, Fable 5.2, `b657b2932..3bbca0d25`) : « **conforme avec réserves** », aucune
+  élévation, aucune garantie de S2a affaiblie, classement et droits justes. Rejoué : essais `-s2a-*` et `-s2b-*` (8 fichiers,
+  103 essais), `acces-canaux-reunion` (Rémi, 12), typecheck ; neuf mutations rejouées sur `profiles.ts`, toutes tuées. Les attentes
+  de S2a changées par les points 2 et 3 sont des conséquences nécessaires (demande 5 **validée**). Intégrée (fusion sans conflit de
+  code ; journal et consigne S0-D6 rangés l'un après l'autre). *(Orchestrateur, moment C, D-276.)*
+- **Réserve B1 (journal seulement, code inchangé)** : la phrase « se résout au seul projet par l'historique, sans type » du
+  paragraphe « Ce que voit `decide` » est **fausse pour douze des seize méthodes** : quand la règle `entity` ne résout pas
+  l'identifiant, le crochet du module rend l'élément porteur avec son type (`src/core/access/targets.ts` l. 222-249 ;
+  `src/backend/modules/meetings/access.ts` l. 16-41 : point d'ordre du jour, participant, pièce jointe → la réunion ;
+  `src/backend/modules/docreviews/access.ts` l. 10-25 : relecteur ou circuit → le document). Seules quatre se résolvent vraiment au
+  projet : `meetings.acceptProposal`, `meetings.rejectProposal`, `documents.generate` sans `documentId`, `documents.syncExternal
+  { projectId }`. Conséquences du journal **retirées** : « un profil « Documents » seul ne vise pas un document » (en produit, la
+  permission par type de S2a devrait le couvrir pour un type rangé en Documents, pas pour un type à deux traits : **à prouver par
+  S2c-3**) ; `meetings.restoreAttachmentFile` (Réunions seule suffit en pratique). Le classement prudent (`all-elements`) reste
+  juste : les permissions « projet » ajoutées ne sont ouvertes qu'avec toutes les rubriques d'éléments. **Rien n'est dit au
+  propriétaire sur une perte du visa.** *(Orchestrateur, D-276.)*
+- **Demandes de S2b** (au plus prudent, réversibles) : **1** sans objet telle que posée (B1) ; voie (b) refusée ; la preuve en
+  produit est demandée à **S2c-3** (rôle d'avant portant les permissions rendues par `compileProfile`). **2** refus prudent gardé
+  (cible vraiment « projet ») ; **S4** lance le relevé document par document ou tait le relevé automatique. **3 accordée** :
+  obligation de S3a, avec un essai (types de `projects.methodOf` passés à `compileProfile`). **4 accordée** : branchement en S3a ;
+  mots de la Lecture « Il faut la Lecture du projet. » (choix de la coordination, réversible). **5 validée**. **6** : le lien
+  « ordre du jour » retiré avec le point est conforme au § 2.2 (« détail ») ; inviter un compte (`meetings.addParticipant`,
+  `updateParticipant`) avec la Modification de Réunions est gardé **tel qu'aujourd'hui** (aucun droit nouveau : « Partage :
+  Modification » le permet déjà), dit au propriétaire. *(Orchestrateur, D-276.)*
+- **Mineurs** : (1) conception l. 258 et l. 921 alignées sur le point 2 (fusionner = droit de retirer), corrigées par la
+  coordination ; (2) `meetings.rejectProposal` : Réunions seule rejette une proposition dont l'élément visé est d'une autre rubrique,
+  sans redécision (comportement d'aujourd'hui, aucun élément écrit) : à lire par **S2c-2** ; (3) `meetings.acceptProposal` pose
+  aussi un lien `decided_in` (`meetings/service.ts` l. 1099-1101) sans le droit des liens du § 2.6 (ii) : même nature que la
+  demande 6, à lire par S2c-2 ; (4) le chemin juste est `src/backend/modules/core/proposals.ts` (l. 264-281) ; (5) la cible
+  `entity()` sans type des essais n'arrive en produit que pour les quatre méthodes ci-dessus : gardée comme borne prudente ;
+  (6) S3a ne passe à `profileRefusalText` qu'un libellé du catalogue ; (7) `documents.generate` avec `documentId` appelle
+  `prepareReleve` (`documents/service.ts` l. 3148) avant le contrôle du type (l. 3165, 3174) : ce qu'il pose sur le disque en cas de
+  refus, à lire par S2c-2. *(Orchestrateur, D-276.)*
+
 ## Étude S0-D6 — un poste à jour réaligné sur un point plus ancien : que deviennent les colonnes nouvelles d'un rôle ? (D-276, préalable de S3a et S3b ; moment A, ORCH)
 
 - Origine : demande **S0-D6**. La conception (`docs/conception/droits-simples-2026-12-01.md`, § 7.3, **[H]**) suppose qu'une
@@ -4487,3 +4829,139 @@ début et à la fin. *(Orchestrateur, moment A, D-276.)*
 par cas, propositions et coût, commandes et sorties réelles, limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
 
 ### Journal de S0-D6
+
+## Étape S2c — noyau pur des droits simples : relecture « corps par corps » des écritures ouvertes par la Modification (D-275, D-276), lancement (moment A, ORCH)
+
+- Préalables remplis : S2a et S2b intégrées (`src/core/access/profiles.ts`) ; moment C de S2b « conforme avec réserves » (réserve B1 : douze des seize méthodes « entité » se résolvent en produit à l'élément porteur, avec son type, par le crochet du module ; voir la note d'intégration de S2b). S2c est **préalable de
+  S3a** : rien n'est ouvert aux comptes avant elle. *(Orchestrateur, moment A, D-276.)*
+- Origine : limite **[O]** de S2a, gardée à l'intégration de S2a et de S2b : la liste de Suppression (§ 2.2) a été dressée par
+  les libellés et par mots ; une écriture qui supprime, archive ou efface **sans le dire dans son libellé** resterait ouverte par
+  la seule Modification. Réponse 2 de D-276 : « la Modification d'aujourd'hui perd la suppression » ; réponse 3 : « archiver =
+  Suppression ». Limite **[O]** de S2b : les seize preuves « entité » sont des lectures du code, aucun essai ne tombe si un
+  service change. *(Orchestrateur, moment A, D-276.)*
+- Relecture indépendante de cette consigne (moment A, niveau 3, Fable 5.2) : « prête avec corrections », puis seconde lecture de la reprise : « prête avec corrections » (quatre mineures reprises : mutations sans déplacement, `timesheets.setFor` à lire, titres de journal, nombre de « non relu » figé) ; neuf corrections
+  reprises (règle de classement alignée sur le § 2.2 sans ajout ; cas « selon le paramètre », « rejeu », « remplace sans
+  retour » rendus en demandes ; mécanisme de « à confirmer » ; mots du code ; 191 écritures, pas 173 ; point 4 selon la preuve
+  inscrite ; mutation d'intégration ; passage étendu ; rejeu ciblé). Charge trop lourde pour une session : **coupée en S2c-1,
+  S2c-2 et S2c-3** (ci-dessous). *(Orchestrateur, moment A, D-276.)*
+- **⚠️ Niveau 3 : Fable 5.2, effort moyen**, pour chacune. Raison : calcul des droits (une écriture mal classée laisserait la
+  Modification supprimer). **UC** : UC-08, UC-36. Passage **CH-296** (S2a, S2b, S2c-1 à S2c-3, essais d'unité et d'intégration
+  `equipe-droits-s2c-*` compris). **Noyau pur** : rien n'est branché au service, à l'écran ni à la synchronisation. Chaque
+  session écrit **seulement sous son titre de journal** dans cette fiche ; aucune autre ligne de la fiche n'est touchée.
+  *(Orchestrateur, moment A, D-276.)*
+
+### Règle commune de S2c-1 et S2c-2 *(Orchestrateur, moment A, D-276.)*
+
+1. **Liste exacte, tirée du code** : toutes les capacités du catalogue de nature écriture qu'**un profil** peut obtenir et dont
+   `profileRightOf` vaut `edit` (places `rubric`, `element`, `all-elements`, `own-time`, `people-list`, `workspace`) ; le script
+   qui la tire est écrit dans un essai, pas à la main. **191 attendues** à la tête `3bbca0d25` : 43 Projet et étapes,
+   36 Réunions, 33 `all-elements`, 31 `element`, 19 `workspace`, 14 Documents, 7 Temps, 6 `people-list`, 2 `own-time` (le
+   « 173 » de S2a ne comptait pas `workspace`). Un autre nombre : le dire avant de continuer.
+2. **Relecture corps par corps**, dans le service (fichier et ligne à la tête de départ), **jusqu'aux aides privées qu'il
+   appelle** : ce qu'elle écrit, et si elle **efface, archive, met de côté, retire ou fait revenir** quelque chose. La règle est
+   celle du § 2.2, sans ajout :
+   - **Suppression** : faire disparaître **une chose entière**, ou la faire revenir (« même main »). Une chose entière est ce
+     qui a sa propre ligne dans une liste ou une vue, ou son propre fichier : élément, carte, document, fichier joint, réponse à
+     un sondage, point d'avancement, colonne, étiquette du projet, série, règle, bouton, modèle, connexion, circuit de visa,
+     heures d'une autre personne. S'y ajoute archiver (réponse 3), même si rien n'est effacé. La méthode rejoint
+     `PROFILE_DELETE_METHODS`, rubrique inchangée.
+   - **Modification** : changer une valeur, la vider (« vider une valeur dans un champ : c'est changer »), remplacer un fichier
+     quand l'ancienne version reste, retirer un détail à l'intérieur d'une chose (case, liste à cocher, point d'ordre du jour,
+     participant, étiquette posée sur une carte, visa, part d'affectation, limite, capacité).
+   - **Selon le paramètre** : la méthode ne supprime ou n'archive que pour certaines valeurs (exemple : `automation.setDueRepeat`
+     avec `rule: null` archive la série, `automations/service.ts` l. 371-384). Elle n'est pas déplacée. Écrire la condition
+     exacte et **proposer** une fonction pure sur le modèle de `ruleActionsNeedDelete`, que le service appellera en S3a. La
+     décision est une demande.
+   - **Rejeu** (libellé « reçu d'un autre poste (rejeu de la synchronisation) » : `*.record*`, `*.apply`, `survey.recordClosing`,
+     `baselines.apply`, `imports.apply`) : dire ce que le rejeu peut porter (effacement, archivage), sans déplacer. Le droit du
+     rejeu se tranche en S3b ; `documents.recordVersion` y est déjà gardé **[O]**.
+   - **Remplace sans retour** : un contenu écrasé sans version gardée, ou une ligne d'une chose entière remplacée (exemple :
+     `onDuplicate: 'replace'`, `surveys/service.ts` l. 809). Verdict « à confirmer », demande.
+   - **À confirmer** : tout autre doute. Aucun critère nouveau n'est inventé.
+   Cas déjà tranchés, à ne pas rouvrir : `PROFILE_KEPT_EDIT_METHODS` (relire seulement que la raison écrite tient dans le
+   corps) ; `meetings.removeAgendaPoint` et `meetings.removeParticipant` en Modification (§ 2.2, « détail » ; demande 6 de S2b
+   déjà dite) ; `board.removeColumn` et `label.remove` en Suppression de « Projet et étapes ». La rubrique de chaque méthode est
+   relue en même temps : une écriture qui touche un élément d'une autre rubrique que la sienne est dite (demande, jamais un
+   reclassement silencieux).
+   **Mots à relire en personne** (jamais seulement par un sous-agent) : `DELETE FROM`, `deleted_at`, `archived_at`,
+   `removed_at`, `withdrawn`, `discard`, `purge`, `unlink`, `rmSync`, `rm(`, `DROP TRIGGER`, `= NULL` ou `: null` posé sur une
+   date ou un état, `INSERT OR REPLACE`, `ON CONFLICT … DO UPDATE`, `'replace'`, ou l'appel d'une autre méthode de
+   `PROFILE_DELETE_METHODS` ou d'une aide interne qui en porte un (`softDelete` n'existe pas dans ce code). Des sous-agents en
+   lecture seule peuvent lire les autres corps.
+3. **« À confirmer »** se pose par une constante nouvelle, `PROFILE_PENDING_EDIT_METHODS` (méthode et raison), lue par
+   `profilePlaceOf` juste après `WHOLE_PROJECT` : elle rend `{ kind: 'outside', reason: 'a-confirmer' }`. Les attentes de
+   `-s2b-totaux` qui en découlent (« les treize… rien d'autre », `a-confirmer: 17`) sont corrigées, une ligne par méthode au
+   journal. Plus de dix méthodes « à confirmer » dans une session : arrêt et demande avant de coder.
+4. **Liste fermée de ce qui reste une Modification** : une constante qui nomme **toutes** les écritures ouvertes par la
+   Modification, avec une colonne « relu / non relu » et la raison de chaque « relu » ; une méthode ajoutée au catalogue et
+   ouverte par la Modification fait tomber l'essai (procédure G1a-D1 : relire, puis l'ajouter avec sa raison). Totaux de `-s2b-totaux` corrigés si une méthode change de place, la méthode nommée au journal. Un essai de S2c-1 fige le nombre de « non relu » (84 attendues à sa fin) ; S2c-2 le ramène à zéro. S3a ne part pas tant qu'il n'est pas à zéro.
+
+### S2c-1 *(Orchestrateur, moment A, D-276.)*
+
+- Branche `claude/equipe-droits-s2c-1`, partie de `claude/orch-sauvegarde` (tête du lancement). **Lancée avec S2c-3**, en parallèle.
+- **Attendu**, un commit par point : points 1 et 4 de la règle commune (liste tirée du code ; liste fermée, avec les 191 en
+  « non relu » au départ) ; puis points 2 et 3 pour les places **`element`, `all-elements` et Projet et étapes** (107 attendues).
+  Le reste reste « non relu », pour S2c-2.
+
+### S2c-2 *(Orchestrateur, moment A, D-276.)*
+
+- Branche `claude/equipe-droits-s2c-2`, partie de `claude/orch-sauvegarde` **après l'intégration de S2c-1** (un seul titulaire de
+  `profiles.ts` à la fois). Points 2 et 3 pour **Réunions, Documents, Temps, `workspace`, `people-list`, `own-time`** (84
+  attendues) ; à la fin, aucune ligne « non relu » dans la liste fermée. Point ouvert à **lire** dans le corps : `timesheets.setFor` à zéro efface-t-il les heures d'une autre personne (`timesheets/service.ts` l. 581) ? Si oui : verdict « selon le paramètre », condition écrite, demande (`timesheets.erasePerson` est en Suppression) ; la session ne déplace pas la méthode. À lire aussi (mineurs du moment C de S2b) : `meetings.rejectProposal` (Réunions seule rejette une proposition dont l'élément visé est d'une autre rubrique, sans redécision) ; `meetings.acceptProposal` (pose un lien `decided_in`, `meetings/service.ts` l. 1099-1101, sans le droit des liens du § 2.6 (ii)) ; `documents.generate` avec `documentId` (`prepareReleve`, `documents/service.ts` l. 3148, appelé avant le contrôle du type, l. 3165 et 3174 : ce qu'il pose sur le disque en cas de refus). Verdict et demande, sans déplacement.
+
+### S2c-3 *(Orchestrateur, moment A, D-276.)*
+
+- Branche `claude/equipe-droits-s2c-3`, partie de `claude/orch-sauvegarde` (tête du lancement). **Lancée avec S2c-1**, en parallèle.
+  Essais d'intégration seulement : ne touche pas `profiles.ts` (une méthode à reclasser : demande).
+- **Seize écritures « entité » de S2b, preuve par essai d'intégration**
+  (`tests/integration/equipe-droits-s2c-entites.test.ts`, API réelles, montage comme
+  `tests/integration/equipe-droits-s1-indisponible.test.ts`), selon la preuve inscrite dans `PROFILE_ENTITY_METHODS` :
+  - **`module-rubric`** (huit méthodes de réunion) : la cible rattachée à un élément dont le type ne porte pas le trait
+    « réunion » est refusée par le service avec « Cet élément n’est pas une réunion. » ; la cible juste passe. L'API ne permet
+    pas de créer ce cas : l'essai l'écrit en base (ligne de `meeting_agenda`, `meeting_participants`, `meeting_attachments` ou
+    proposition rattachée à une tâche, par `requireSession().db`), ou fait évoluer la méthode du projet. Dire au journal laquelle
+    des deux voies.
+  - **`trait-rubrics`** (`documents.generate` sans `documentId`) : l'élément créé est toujours d'un type qui porte le trait
+    « document » ; un modèle d'un type sans ce trait est refusé.
+  - **`all-elements`** (sept méthodes) : il n'y a **pas** de refus à prouver. L'essai fige l'état réel qui justifie le
+    classement (le service agit sur un élément d'un autre type sans relire le type ; ou, pour `restoreAttachmentFile`, n'écrit
+    rien en base). Attente qui passe, avec un commentaire. Si un service se met à refuser, l'essai tombe et le classement est
+    relu.
+  - **Preuve en produit par les permissions compilées** (ajout de la coordination à l'intégration de S2b, réserve B1 du moment
+    C) : un rôle d'avant (`access.createRole` avec `permissions`, API d'aujourd'hui) porte les permissions rendues par
+    `compileProfile` (types de la méthode d'Alpha) pour un profil donné, attribué à Paul sur Alpha. Documents seule :
+    `docReview.giveVisa` accordé sur un document d'un type rangé en Documents, refusé sur un élément d'un type à deux traits
+    (« réunion » et « document ») ; Réunions seule : `meetings.restoreAttachmentFile` accordé, `meetings.removeAttachment` refusé
+    sans la Suppression de Réunions et accordé avec. Si `access.createRole` refuse une permission rendue par `compileProfile`, ou
+    si un résultat diffère : le dire (demande), sans toucher un service ni `profiles.ts`.
+  - Aucun code produit n'est changé. Un service `module-rubric` ou `trait-rubrics` qui ne refuse pas : **demande** ; la méthode
+    doit alors passer à `all-elements` (au plus prudent, par la coordination ou S2c-2), jamais « refusée à tout profil » sans
+    décision.
+
+**Essais** (`tests/unit/equipe-droits-s2c-*.test.ts`, `tests/integration/equipe-droits-s2c-*.test.ts`, rouges d'abord quand c'est
+possible). Attentes de S2a et S2b qui changent par un déplacement : ancienne et nouvelle au journal, une ligne par méthode ;
+aucune autre ne change (sinon : demande). **Mutations**, chacune tuée, sortie réelle au journal : S2c-1 et S2c-2 : une méthode passée en Suppression remise en Modification, et une méthode « à confirmer » rendue à la Modification (**si la session en a** ; sinon, à leur place : une méthode de `PROFILE_DELETE_METHODS` retirée de la liste, tuée par l'essai de la liste fermée) ; une méthode ajoutée à la liste fermée sans passer par le catalogue. S2c-3 : le contrôle du trait retiré de `context()` **dans la copie de travail, le temps
+de la mutation, puis remis** (`git diff` vide sur `src/backend/**` au journal) : au moins un essai d'intégration tombe.
+*(Orchestrateur, moment A, D-276.)*
+
+**Fichiers** : S2c-1 et S2c-2 : `src/core/access/profiles.ts` (déplacements, `PROFILE_PENDING_EDIT_METHODS` et liste fermée
+seulement), essais `tests/unit/equipe-droits-s2c-*` (nouveaux), essais `tests/unit/equipe-droits-s2a-*` et `-s2b-*` (attentes
+changées par un déplacement seulement) ; S2c-3 : `tests/integration/equipe-droits-s2c-*` (nouveaux) ; toutes :
+`docs/chantiers/EQUIPE-DROITS.md` (sous leur titre de journal seulement). **Lecture seule** : le contrat, `src/core/access/**`
+hors `profiles.ts`, `src/backend/**`, `src/renderer/**`, la conception. **Jamais** : `catalog.ts`, `decision.ts`, un service, un
+contrat (demande), le registre, `.github/`. *(Orchestrateur, moment A, D-276.)*
+
+**Rejeu** : `tests/unit/access.test.ts`, `tests/unit/equipe-droits-*`, `tests/integration/equipe-droits-s1-indisponible.test.ts`,
+`tests/integration/equipe-droits-s2c-*`, `tests/integration/access.test.ts` (aucun code du backend ne change), un vitest à la
+fois ; `npm run typecheck` ; `npm run lint:boundaries` ; `node scripts/controle/check-overlaps.mjs --statique --chantier
+EQUIPE-DROITS` au début et à la fin. *(Orchestrateur, moment A, D-276.)*
+
+**Rapport final** : UC, fichiers, nombre d'écritures relues et verdicts (Modification, Suppression, selon le paramètre, rejeu,
+à confirmer, non relues), méthodes déplacées (avec fichier et ligne), preuves d'intégration (S2c-3), commandes et sorties
+réelles, mutations, limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
+
+### Journal de S2c-1
+
+### Journal de S2c-2
+
+### Journal de S2c-3

@@ -351,16 +351,26 @@ describe('S2a, point 3 : Modification sans Suppression', () => {
     expect(can(onAlpha(prof({ temps: 'delete' })), 'projects.update', onProject(ALPHA))).toBe(false);
   });
 
-  it('S2b : les méthodes de module à cible « entité » restent refusées à tout profil quand la cible se résout au seul projet', () => {
+  // S2b, point 3 : attente changée. Avant : « restent refusées à tout profil quand la cible se résout au seul projet ».
+  // Depuis S2b, chacune s'ouvre sur le projet selon la preuve lue dans son service (`equipe-droits-s2b-entites.test.ts`) ;
+  // ce qui reste vrai ici : sans le droit voulu sur la rubrique de la méthode, rien ne s'ouvre.
+  it('S2b : sans le droit sur sa rubrique, une méthode de module à cible « entité » reste refusée quand la cible se résout au seul projet', () => {
     const ENTITY_WRITES = [
       'meetings.moveAgendaPoint', 'meetings.removeAgendaPoint', 'meetings.updateAgendaPoint', 'meetings.removeAttachment', 'meetings.restoreAttachmentFile',
       'meetings.removeParticipant', 'meetings.updateParticipant', 'meetings.acceptProposal', 'meetings.rejectProposal', 'docReview.changeVisa', 'docReview.close',
       'docReview.giveVisa', 'docReview.inscribeVisa', 'docReview.withdraw', 'documents.generate', 'documents.syncExternal',
     ];
+    let refused = 0;
     for (const [name, profile] of FAMILY) {
       const state = onAlpha(profile);
-      for (const m of ENTITY_WRITES) for (const t of [entity(ALPHA), onProject(ALPHA)]) expect(can(state, m, t), `${name} : ${m}`).toBe(false);
+      for (const m of ENTITY_WRITES) {
+        const held = profile.cells[m.startsWith('meetings.') ? 'reunions' : 'documents'];
+        if (held === 'delete' || (held === 'edit' && profileRightOf(m) === 'edit')) continue;
+        refused += 1;
+        for (const t of [entity(ALPHA), onProject(ALPHA)]) expect(can(state, m, t), `${name} : ${m}`).toBe(false);
+      }
     }
+    expect(refused).toBeGreaterThan(200);
     // Elles passent quand la cible est un élément de la rubrique.
     const all = onAlpha(BASE_PROFILES.delete);
     for (const m of ENTITY_WRITES) expect(can(all, m, typed(ALPHA, m.startsWith('meetings.') ? 'reunion' : 'document')), m).toBe(true);
@@ -499,17 +509,17 @@ describe('S2a, point 3 : hors rubriques', () => {
       ...PROFILE_DELETE_METHODS, // réponses 2 et 3 de D-276
       ...PROFILE_WHOLE_PROJECT_METHODS, // cas 2
       'people.remove', // cas 20
+      'people.merge', // S2b, point 2 : même droit que `people.remove` (avant : gardée par la Modification)
       ...PROFILE_ASSISTANT_HISTORY_READS, // non tranché : à confirmer
       // Non tranchés par la conception (à confirmer) : son compte Microsoft 365, la note d'un projet au portefeuille, un panneau d'extension.
       'connectors.m365Archive', 'connectors.m365Connect', 'connectors.m365Create', 'connectors.m365Disconnect', 'connectors.m365Test', 'portfolio.setScore', 'extensions.panelAction',
     ];
     expect(lostEverywhere.sort()).toEqual([...named].sort());
-    // Refusées seulement quand la cible se résout au seul projet (S2b).
-    expect(lostOnEntityOnly.sort()).toEqual([
-      'docReview.changeVisa', 'docReview.close', 'docReview.giveVisa', 'docReview.inscribeVisa', 'documents.generate', 'documents.syncExternal', 'meetings.acceptProposal',
-      'meetings.moveAgendaPoint', 'meetings.rejectProposal', 'meetings.removeAgendaPoint', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile',
-      'meetings.updateAgendaPoint', 'meetings.updateParticipant',
-    ]);
+    // S2b, point 3 : attente changée. Avant : quatorze méthodes refusées quand la cible se résout au seul projet
+    // (`docReview.changeVisa`, `close`, `giveVisa`, `inscribeVisa`, `documents.generate`, `syncExternal`, `meetings.acceptProposal`,
+    // `moveAgendaPoint`, `rejectProposal`, `removeAgendaPoint`, `removeParticipant`, `restoreAttachmentFile`, `updateAgendaPoint`,
+    // `updateParticipant`). Depuis S2b, le profil « Modification » (neuf rubriques) n'en perd plus aucune.
+    expect(lostOnEntityOnly.sort()).toEqual([]);
   });
 });
 
