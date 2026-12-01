@@ -17,7 +17,7 @@ import { capabilitiesFor, decisionFor } from '../../../components/permissions';
 import { useQuery } from '../../../api/hooks';
 import { readScreenScope } from './use-current-person';
 import { wholeProjectReadable } from '../../../../core/finance/earned-value';
-import { dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
+import { COLUMN_BUTTON_PARTIAL, dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
 import { undoDueRun } from './automation-due';
 import { wakeAfterPause } from './rules-due';
@@ -94,9 +94,14 @@ export async function loadDueDays(me: string, today: string, projectId?: string)
   }
 }
 
-/** Phrase du bouton grisé (droits manquants), ou `null` : le bouton se presse. Même règle que l'aperçu (`planButtonRun`). */
-export function blockedOf(spec: ButtonSpec, rights: RunRights, writable: boolean): string | null {
+/**
+ * Phrase du bouton grisé (droits manquants), ou `null` : le bouton se presse. Même règle que l'aperçu (`planButtonRun`).
+ * `partial` (EQUIPE-DROITS 1b-suite, 1b-R1-D3) : le compte ne lit pas chaque élément du projet — un bouton de colonne est grisé avec la
+ * phrase de l'aperçu (`previewOf` garde sa garde : deux gardes, une condition).
+ */
+export function blockedOf(spec: ButtonSpec, rights: RunRights, writable: boolean, partial = false): string | null {
   if (!writable) return 'Ce projet ne se modifie pas : le bouton ne s’appuie pas.';
+  if (partial && spec.target.kind === 'column') return COLUMN_BUTTON_PARTIAL;
   const missing = spec.steps.filter((s) => !rights[STEP_RIGHT[s.kind]]).map((s) => s.kind);
   if (spec.target.kind === 'new' && !rights.create) missing.push('move');
   if (missing.length > 0) return blockedSentence(missing);
@@ -124,6 +129,8 @@ export interface AutomationsUi {
   dueSet: boolean;
   /** Projet modifiable (actif, pas une copie) : sinon les boutons se lisent seulement. */
   writable: boolean;
+  /** Le compte ne lit pas chaque élément du projet (décision (f)) : un bouton de colonne est grisé (`blockedOf`). */
+  partial: boolean;
   me: string;
   /** Identifiant opaque de ce poste (session d'écran). */
   station: string;
@@ -294,6 +301,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
     manage: writable && (d?.manage ?? false),
     dueSet: writable && (d?.dueSet ?? false),
     writable,
+    partial,
     me,
     station: STATION,
     today,
