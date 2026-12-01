@@ -134,6 +134,9 @@ function pngVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): WhiteboardI
   return { ok: true, mime: 'image/png', width: read.width, height: read.height };
 }
 
+/** Bornes d'un JPEG rangé : `DQT` de 4 × 65 + 2 octets, `DHT` de 4 × (1 + 16 + 256) + 2 octets, `DRI` de 4 octets. */
+const JPEG_STORED = { dqtBytes: 4 * 65 + 2, dhtBytes: 4 * (1 + 16 + 256) + 2, driBytes: 4 } as const;
+
 const hex = (marker: number) => `FF${marker.toString(16).toUpperCase().padStart(2, '0')}`;
 
 /**
@@ -195,6 +198,12 @@ function jpegVerdict(bytes: Uint8Array, stage: WhiteboardImageStage): Whiteboard
     } else if (marker !== 0xc4 && marker !== 0xdb && marker !== 0xdd) {
       // Hors tables de Huffman (`DHT`), tables de quantification (`DQT`) et intervalle de reprise (`DRI`) : rien n'est admis.
       return bad(`segment JPEG inattendu (${hex(marker)}).`);
+    } else if (stored) {
+      // Au rangement, une table ne dépasse pas ce que la norme lui donne (quatre tables au plus par segment) : pas de place
+      // pour des octets libres au-delà. Longueurs écrites, leurs deux octets compris.
+      if (marker === 0xdb && length > JPEG_STORED.dqtBytes) return bad('segment DQT de plus de 262 octets, non admis au rangement.');
+      if (marker === 0xc4 && length > JPEG_STORED.dhtBytes) return bad('segment DHT de plus de 1 094 octets, non admis au rangement.');
+      if (marker === 0xdd && length !== JPEG_STORED.driBytes) return bad('segment DRI d’une longueur autre que 4, non admis au rangement.');
     }
     segments++;
     at += length;
@@ -394,7 +403,8 @@ export function whiteboardImageHeader(data: string): WhiteboardImageInfo | null 
   }
   if (b0 !== 0xff || b1 !== 0xd8) return null;
   let at = 2;
-  for (let guard = 0; guard < 4096; guard++) {
+  // Aucune garde de nombre de segments : chaque tour avance d'un octet au moins, et `byte()` rend -1 en fin de texte.
+  for (;;) {
     if (byte(at) !== 0xff) return null;
     const marker = byte(at + 1);
     if (marker === 0xff) {
@@ -411,7 +421,6 @@ export function whiteboardImageHeader(data: string): WhiteboardImageInfo | null 
     }
     at += 2 + length;
   }
-  return null;
 }
 
 /**

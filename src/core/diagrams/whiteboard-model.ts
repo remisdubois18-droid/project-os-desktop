@@ -252,7 +252,8 @@ function structureProblem(m: Shape): string | null {
  * Images, **avant** l'analyse des éléments (TB-7) : accord de la version et du champ `images` (le noyau ne choisit pas la
  * version à la place de l'appelant), nombre d'images, poids de chacune et de toutes (lu sur la longueur du base64, sans le
  * décoder), puis total des points lu dans les **en-têtes** seuls (`whiteboardImageHeader`) : un tableau blanc dont les
- * images décodées ne tiendraient pas en mémoire est refusé sans qu'une seule image soit parcourue.
+ * images décodées ne tiendraient pas en mémoire est refusé sans qu'une seule image soit parcourue. Une image dont l'en-tête
+ * ne se lit pas refuse le tableau blanc : aucune image n'échappe à la somme.
  */
 function imagesProblem(v: Record<string, unknown>): string | null {
   const images: unknown = v['images'];
@@ -276,10 +277,15 @@ function imagesProblem(v: Record<string, unknown>): string | null {
   let points = 0;
   for (const image of images as unknown[]) {
     if (typeof image !== 'object' || image === null || Array.isArray(image)) continue;
-    const data = (image as { data?: unknown }).data;
-    const header = typeof data === 'string' ? whiteboardImageHeader(data) : null;
-    // En-tête illisible ou hors bornes : l'analyse de l'image le dira ; ici, seul le total des points lisibles est jugé.
-    if (header === null || header.width > WHITEBOARD_IMAGE_LIMITS.maxSide || header.height > WHITEBOARD_IMAGE_LIMITS.maxSide) continue;
+    const i = image as { id?: unknown; mime?: unknown; data?: unknown; width?: unknown; height?: unknown };
+    // Une `data` qui n'est pas un texte : jugée par la forme (elle ne porte aucun point).
+    if (typeof i.data !== 'string') continue;
+    const header = whiteboardImageHeader(i.data);
+    // En-tête illisible : le tableau blanc est refusé, l'image n'est jamais sautée de la somme (TB-7, relance 1, B1). Cette
+    // image, et elle seule, est lue pour dire la raison précise ; le refus est rendu aussitôt.
+    if (header === null) return `${imageName(i.id)} : ${whiteboardImageRecordProblem({ mime: i.mime, data: i.data, width: i.width, height: i.height }) ?? 'en-tête illisible.'}`;
+    // Côté hors bornes : l'analyse de l'image le refuse (dimensions lues dans le même en-tête) ; elle ne compte pas ici.
+    if (header.width > WHITEBOARD_IMAGE_LIMITS.maxSide || header.height > WHITEBOARD_IMAGE_LIMITS.maxSide) continue;
     points += header.width * header.height;
     if (points > WHITEBOARD_IMAGE_LIMITS.totalPixels) return `Tableau blanc : les images portent plus de ${WHITEBOARD_IMAGE_LIMITS.totalPixels} points en tout.`;
   }
