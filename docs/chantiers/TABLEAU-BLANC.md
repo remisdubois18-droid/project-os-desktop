@@ -2832,3 +2832,116 @@ l. 373-374 (`near(red, [220, 30, 30])`, `near(blue, [30, 30, 220])`, tolérance 
 consigne d'origine, branche « elle y paraît » : **aucun refus n'est ajouté** dans `exportPng`, aucune condition dans
 `ExportActions.tsx`, et le fichier `tests/unit-web/tableau-blanc-7-export-png.test.ts` **n'est pas créé** (il n'était dû que
 si l'image ne paraissait pas). La coordination rejoue l'e2e à l'intégration.
+
+**UC.** UC-27 (version rangée, relue, exportée) et UC-16 (schémas) : **servis, non clos**. Vérifié sur le produit construit de
+la branche (Linux), pas sur le produit assemblé.
+
+**Au début.** `node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC` : « aucun chevauchement trouvé ».
+Lignes citées par la consigne, relevées sur `a00bcc5bd` : `whiteboard-image.ts` l. 397 (garde), `whiteboard-model.ts` l. 282,
+`DiagramEditor.tsx` l. 350, `tableau-blanc-3-lecture-seule` l. 199, `tableau-blanc-7-passage` l. 122, guide l. 1490-1496 :
+toutes en place.
+
+**Résultats vérifiés** (un commit par point, dans l'ordre).
+1. **B1** (`285b7d6`). `whiteboardImageHeader` : garde de 4 096 segments retirée ; la boucle est bornée par la longueur du
+   texte (chaque tour avance d'un octet au moins, `byte()` rend -1 en fin). `imagesProblem` : une image dont l'en-tête n'est
+   pas lu **refuse** le tableau blanc ; cette image seule est lue pour dire la raison précise, sinon « en-tête illisible. ».
+   Une `data` qui n'est pas un texte reste jugée par la forme. Au rangement : `DQT` de plus de 262 octets, `DHT` de plus de
+   1 094 octets, `DRI` d'une longueur autre que 4 refusés. Aucune attente existante n'a changé (`tableau-blanc-*` d'unité et
+   d'intégration : « Test Files 22 passed (22) · Tests 551 passed (551) », les deux fichiers nouveaux compris).
+2. **m1** (`c3cb8e7`). PNG rangé : un seul `IHDR`, un seul `PLTE` (768 octets au plus, par groupes de 3), un seul `tRNS`
+   (256 octets au plus), tous deux avant le premier `IDAT`. JPEG rangé : 4 `DQT`, 8 `DHT`, 1 `DRI` au plus. Le second `IHDR`
+   est jugé dans `pngVerdict` (aide `pngStoredProblem`) ; `readPngChunks` et `checkPngBytes` rendent ce qu'ils rendaient
+   (essai : deux `IHDR` → mêmes types, mêmes dimensions). À l'entrée rien ne change (l'image y est redessinée).
+3. **m2, D4, D3** (`07e9915`). Phrase : « Tableau blanc : les images dépassent environ 33 millions de points en tout (deux
+   images de 4 096 × 4 096). » ; plus aucun « 33554432 » dans `src`, `tests` ni le guide. Valeurs inchangées (16 × 1 024² par
+   image, 32 × 1 024² en tout). Guide : bornes redites avec les mêmes mots ; ligne ajoutée dans « Métadonnées retirées »
+   (couleurs d'une photo à profil large).
+4. **m3** (`5c618ac`). `width` ou `height` annoncé au-delà de 4 096 : « Image : 4 096 points de côté au plus. ». Nombre non
+   entier, nul, négatif ou qui n'est pas un nombre : phrase d'avant.
+5. **m4** (`dfa9356`) : voir plus haut.
+6. **m6** (`19fce88` ; typage de l'essai corrigé dans `0356743`). `refuseDrop` : plusieurs fichiers, et rien d'autre, déposés sur
+   un tableau blanc → « Dépôt refusé : un seul fichier à la fois. ». Carte d'idées, procédure, adresse, HTML, fichiers avec
+   HTML ou adresse : phrase d'avant. Deux lignes ajoutées dans `refuseDrop` (l. 350-352), rien d'autre dans le fichier.
+
+**Fichiers.**
+- Code : `src/core/diagrams/whiteboard-image.ts`, `src/core/diagrams/whiteboard-model.ts` (attribués) ;
+  `src/renderer/features/diagrams/DiagramEditor.tsx` (CH-287, `refuseDrop`) ; `docs/guide/04-projets-vues.md` (CH-287, lignes
+  des bornes et des métadonnées).
+- Essais nouveaux : `tests/unit/tableau-blanc-7-total-points.test.ts`, `tests/unit/tableau-blanc-7-entete-illisible.test.ts`,
+  `tests/unit/tableau-blanc-7-morceaux-fabriques.test.ts`.
+- Essais modifiés : `tests/unit/tableau-blanc-7-modele.test.ts`, `tests/unit-web/tableau-blanc-7-passage.test.ts`,
+  `tests/unit-web/tableau-blanc-3-lecture-seule.test.ts` (l. 199).
+- Jamais touchés : `diagram-export.ts`, `png-export.ts`, `png.ts`, `.github/`, tout contrat, le registre, `STATUS.md`,
+  `DECISIONS.md`, `CONTRACTS.md`. Aucune bibliothèque nouvelle.
+
+**Attentes changées** (ancienne → nouvelle).
+- `tableau-blanc-7-modele` (trois lignes) : « Tableau blanc : les images portent plus de 33554432 points en tout. » → phrase du
+  point 3.
+- `tableau-blanc-3-lecture-seule` l. 199 et `tableau-blanc-7-passage` (cas `twoFiles`, dépôt) : « Dépôt refusé : un schéma ne
+  reçoit ni image, ni fichier, ni contenu mis en forme. » → « Dépôt refusé : un seul fichier à la fois. ».
+- Aucune autre.
+
+**Rouge d'abord** (sorties réelles, avant le code de chaque point).
+- Point 1 : « Tests 7 failed | 1 passed (8) ». Le cas (b) montrait le contournement : 20 JPEG de 4 096 × 4 096 précédés de
+  4 100 tables vides étaient **acceptés** (« expected undefined to be an instance of PosError »). Le seul vert est (e), les
+  phrases d'aujourd'hui, qui ne devaient pas changer.
+- Point 2 : « Tests 9 failed (9) ». Point 3 : « Tests 4 failed | 24 passed (28) ». Point 4 : 1 échec (« Received: … dimensions
+  de l’en-tête attendues (nombres entiers). »). Point 6 : « Tests 2 failed | 6 passed (8) ».
+- Chaque essai attend la phrase entière (`toBe`, `toEqual` ou expression ancrée du début à la fin).
+
+**Commandes et sorties réelles** (après la fusion ; un seul vitest à la fois).
+- `npx vitest run` sur `tableau-blanc-*` et `schemas-*` (unité, `unit-web`, intégration) et les essais de `print-html` :
+  « Test Files 71 passed (71) · Tests 1055 passed (1055) ».
+- Essais qui lisent le guide (`grep -rlE "docs/guide|'guide'" tests`) : « Test Files 24 passed (24) · Tests 320 passed (320) ».
+- `npm run typecheck` : code 0, aucune erreur (un premier passage a montré deux erreurs de typage dans mon essai du point 6,
+  corrigées dans un commit à part, essai rejoué vert). `npm run lint:boundaries` : « Frontières d’architecture : conformes. ».
+  `npm run lint:overlaps` : « aucun chevauchement trouvé ».
+- `node scripts/build.mjs` : « Build terminé : dist/ (78 paquets regroupés…) ». Puis `PROJECT_OS_REQUIRE_ACCESS=1 node
+  scripts/run-e2e.mjs tests/e2e/tableau-blanc-7-images.spec.ts tests/e2e/tableau-blanc-5-parcours.spec.ts
+  tests/e2e/tableau-blanc-6-exports.spec.ts --trace off` : « 3 passed (1.5m) ». Mesures relues : JPEG ré-encodé `FFE0, FFDB,
+  FFDB, FFC0, FFC4 × 4, FFDA` (2 `DQT`, 4 `DHT` : sous les bornes du point 2) ; PNG ré-encodé `IHDR, IDAT, IEND` ; PNG
+  exporté : 220,30,30 et 30,30,220 (PNG), 220,30,30 et 31,30,220 (JPEG).
+
+**Mutations** (une à la fois, fichier remis, `cmp` identique à la version validée) — toutes tuées.
+- **M11** garde de 4 096 remise → tuée par **(a)**, et aussi (b) et (c) (`tableau-blanc-7-total-points`, 3 échecs).
+- **M12** en-tête `null` sauté → tuée par **(d)** (`tableau-blanc-7-entete-illisible`, 1 échec).
+- **M13a** borne de `tRNS` retirée → `-morceaux-fabriques` rouge (2 échecs). **M13b** borne de `PLTE` → 1 échec. **M13c**
+  second `IHDR` admis → 2 échecs. **M13d** taille de `DQT` → `-total-points` rouge (1 échec). **M13e** longueur de `DRI` →
+  1 échec.
+- En plus de la consigne : taille de `DHT`, nombre de `DQT`, de `DHT`, de `DRI`, second `PLTE` ou `tRNS`, place après `IDAT` :
+  chacune retirée à son tour, chacune tuée (1 ou 2 échecs).
+- Point 6 : phrase propre dite pour tout dépôt refusé d'un tableau blanc → `-passage` rouge (2 échecs) ; dite hors d'un tableau
+  blanc → 3 échecs.
+- Écart dit : un premier essai de M13c touchait la mauvaise ligne (il retirait le contrôle de place, pas celui du second
+  `IHDR`) ; refait sur la bonne ligne, résultat ci-dessus.
+
+**Limites.**
+- Un morceau admis peut toujours porter quelques octets libres : une table de 64 octets, une palette de 768 octets sur une
+  image qui n'en a pas l'usage, 256 octets de `tRNS`. Le guide ne promet rien de plus.
+- Les bornes de taille, de nombre et de place valent **au rangement** ; à l'entrée l'image est redessinée, rien n'y change.
+- Non borné par cette relance (hors consigne, voir R1-D3) : l'en-tête d'un `SOS`, le nombre de composantes d'une trame, le
+  nombre de `IDAT` et de balayages. Les données d'image elles-mêmes sont par nature des octets libres.
+- Suite entière `npx vitest run` non rejouée (hors du rejeu demandé) ; e2e `schemas-*` non rejoués ; e2e joués une fois.
+- Vérifié sur le produit construit (Linux), pas sur le produit assemblé ni sous Windows. Aucune exécution GitHub.
+- L'essai (d) remplace `whiteboardImageHeader` : aucune image réelle ne donne aujourd'hui un en-tête illisible et un contenu
+  admis.
+
+**Demandes au coordinateur.**
+- **TB-7-R1-D1 — longueurs des morceaux PNG.** `readPngChunks` ne rend que les types. Pour juger `PLTE` et `tRNS`,
+  `pngStoredProblem` relit la longueur à la place de chaque morceau, dans l'ordre déjà validé (aucun contrôle de forme, aucune
+  somme de contrôle refaits). Autre choix possible : `readPngChunks` rend aussi les longueurs, ce qui change une attente
+  existante (`tableau-blanc-7-modele`, égalité exacte de son résultat). Proposition au plus prudent : garder tel quel.
+- **TB-7-R1-D2 — phrases écrites par la session** (la consigne ne les donnait pas) : « segment DQT de plus de 262 octets, non
+  admis au rangement. », « segment DHT de plus de 1 094 octets, non admis au rangement. », « segment DRI d’une longueur autre
+  que 4, non admis au rangement. », « plus de 4 segments DQT, non admis au rangement. », « plus de 8 segments DHT… », « plus
+  d’un segment DRI… », « morceau « tRNS » de plus de 256 octets, non admis au rangement. », « morceau « PLTE » non admis au
+  rangement (768 octets au plus, par groupes de 3). », « plus d’un morceau « IHDR » (ou « PLTE », « tRNS »), non admis au
+  rangement. », « morceau « tRNS » (ou « PLTE ») après les données d’image, non admis au rangement. ». À confirmer.
+- **TB-7-R1-D3 — autres cachettes possibles, non traitées** (hors consigne) : au rangement, l'en-tête d'un `SOS` n'a pas de
+  borne de longueur (jusqu'à 65 535 octets) et une trame admet jusqu'à 255 composantes (773 octets). Proposition au plus
+  prudent : une relance bornée — `SOS` de 6 + 2 × n octets, n ≤ 4, et trame de 4 composantes au plus — avec essais rouges
+  d'abord et mesure de ce que Chromium écrit. Rien n'est fait ici.
+- **TB-7-R1-D4 — phrase du point 3** : « les images dépassent environ 33 millions de points en tout (deux images de
+  4 096 × 4 096) » (la consigne donnait les mots de la borne, pas le verbe). À confirmer.
+
+**Questions au propriétaire** : aucune nouvelle.
