@@ -914,7 +914,8 @@ cas 20 ajouté par cette relance. Une phrase simple chacun, à lire par le propr
 - **Cas 4.** Paul ne peut plus retirer un fichier joint d'une carte ou d'une réunion.
 - **Cas 10.** Paul ne peut plus annuler un import (cela retire ce que l'import a créé). Et un compte qui ne modifie qu'une
   partie des rubriques ne déplace plus toutes les cartes d'un coup, n'importe plus et ne lance plus l'assistant sur le projet.
-- **Cas 12.** Paul ne peut plus changer une tâche en risque, car la tâche quitterait sa rubrique : il faut la Suppression.
+- **Cas 12.** Là où l'outil permet de changer une tâche en risque, Paul ne le peut plus : la tâche quitterait sa rubrique, il
+  faut la Suppression.
 - **Cas 15.** Un compte dont le rôle d'avant ne lit qu'une partie d'un projet garde ce rôle un temps ; si l'administrateur ne
   le revoit pas, il perd tout au retrait des anciens rôles (S7).
 - **Cas 16.** Un « Valideur » d'avant ne décide plus un jalon, n'accepte plus une proposition, ne publie plus un compte rendu,
@@ -927,6 +928,15 @@ cas 20 ajouté par cette relance. Une phrase simple chacun, à lire par le propr
 ### 7.3 Points ouverts sans question [O]
 
 - La réplication de la colonne `profile` et le poste ancien : relecture de la synchronisation (§ 2.5).
+- **Réalignement d'un poste à jour sur un point plus ancien** (relance 1) **[H]** : le réalignement ne recopie que les colonnes
+  communes aux deux bases (`sync/realign.ts` l. 923-925) ; les colonnes absentes du point seraient perdues, dont `profile`. Un
+  rôle système reviendrait alors avec ses anciennes permissions, plus larges (« Modification » avec la suppression). Non
+  vérifié par un essai. **À trancher par SD avant S3** (S3a et S3b). Parade proposée **[P]** : les droits des rôles système
+  sont lus dans le code, jamais dans la ligne enregistrée. Ordre de mise à jour « le point, puis les postes » : aucune version
+  minimale exigée d'un poste ou du point n'a été trouvée dans le code de la synchronisation (recherche par mots, pas une
+  preuve) ; rien n'impose donc cet ordre aujourd'hui.
+- Le sort de l'exemple de profil homonyme d'un rôle existant, et la marque « exemple supprimé » pour un poste mis à jour après
+  coup (§ 2.4) : choix de la coordination à confirmer, avec SD pour le second.
 - Les dix-neuf méthodes de module à cible « entité » : à prouver une à une en S2 (§ 2.1).
 - Le droit exigé du côté de l'autre projet pour un lien entre projets (§ 2.6 ii).
 - Le mécanisme « Annuler » face à la Suppression (§ 2.2).
