@@ -54,8 +54,13 @@ export function pngChunk(type: string, data: Uint8Array | number[] = [], badCrc 
 export interface PngOptions {
   /** Morceaux ajoutés entre `IHDR` et `IDAT`. */
   extra?: Uint8Array[];
-  /** Gris sur 8 bits (un octet par point) ; sinon RVBA. */
+  /** Gris sur 8 bits (type de couleur 0, un octet par point) : refusé au rangement depuis la relance 2 de TB-7 ; sinon RVBA (type 6, ce que la fenêtre écrit). */
   gray?: boolean;
+  /**
+   * Cinq derniers octets de l'`IHDR`, s'ils doivent **mentir** (les pixels restent ceux du type écrit sans cette option) :
+   * profondeur, type de couleur, compression, filtre, entrelacement. Le noyau ne décode jamais les pixels : il ne juge que l'en-tête.
+   */
+  ihdr?: { depth?: number; colorType?: number; compression?: number; filter?: number; interlace?: number };
   /** Valeur de remplissage de chaque octet de pixel. */
   fill?: number;
   /** Pixels pseudo-aléatoires (suite fixe, graine donnée) : image incompressible, dont le poids suit les dimensions. */
@@ -80,7 +85,8 @@ export function png(width: number, height: number, options: PngOptions = {}): Ui
     }
   }
   const head = options.header ?? { width, height };
-  const ihdr = pngChunk('IHDR', [...u32(head.width), ...u32(head.height), 8, options.gray ? 0 : 6, 0, 0, 0]);
+  const said = options.ihdr ?? {};
+  const ihdr = pngChunk('IHDR', [...u32(head.width), ...u32(head.height), said.depth ?? 8, said.colorType ?? (options.gray ? 0 : 6), said.compression ?? 0, said.filter ?? 0, said.interlace ?? 0]);
   return concat(PNG_SIGNATURE, ihdr, ...(options.extra ?? []), pngChunk('IDAT', deflateSync(raw, { level: 9 })), pngChunk('IEND'));
 }
 
@@ -115,15 +121,25 @@ export interface JpegOptions {
   scan?: number[];
   /** Nombre de balayages (`SOS`) : 1 par défaut. */
   scans?: number;
+  /** Nombre de composantes de la trame (3 par défaut) ; le `SOS` par défaut en annonce autant. */
+  components?: number;
+  /** Octet de précision de la trame (8 par défaut). */
+  precision?: number;
+  /** Données de l'en-tête du `SOS` (après ses deux octets de longueur), si elles doivent être fabriquées. */
+  sos?: number[];
 }
+
+/** Données de l'en-tête d'un `SOS` de `n` composantes, suivies de `more` octets libres : longueur écrite 6 + 2 × n + more. */
+export const sosHeader = (n: number, more = 0, said = n): number[] => [said, ...Array.from({ length: n }, (_v, k) => [k + 1, k === 0 ? 0 : 0x11]).flat(), 0, 63, 0, ...new Array<number>(more).fill(0x41)];
 
 /** JPEG à la structure exacte : `SOI`, `APP0`, `DQT`, trame, `DHT`, `SOS` et ses données, `EOI`. */
 export function jpeg(width: number, height: number, options: JpegOptions = {}): Uint8Array {
   const app0 = options.app0 === undefined ? jfif() : options.app0;
   const dqt = jpegSegment(0xdb, [0, ...new Array<number>(64).fill(16)]);
-  const sof = jpegSegment(options.sof ?? 0xc0, [8, ...u16(height), ...u16(width), 3, 1, 0x22, 0, 2, 0x11, 0, 3, 0x11, 0]);
+  const components = options.components ?? 3;
+  const sof = jpegSegment(options.sof ?? 0xc0, [options.precision ?? 8, ...u16(height), ...u16(width), components, ...Array.from({ length: components }, (_v, k) => [k + 1, k === 0 ? 0x22 : 0x11, k === 0 ? 0 : 1]).flat()]);
   const dht = jpegSegment(0xc4, [0, ...new Array<number>(16).fill(0)]);
-  const sos = concat(jpegSegment(0xda, [3, 1, 0, 2, 0x11, 3, 0x11, 0, 63, 0]), options.scan ?? [0x12, 0xff, 0x00, 0x34, 0xff, 0xd0, 0x56]);
+  const sos = concat(jpegSegment(0xda, options.sos ?? sosHeader(components)), options.scan ?? [0x12, 0xff, 0x00, 0x34, 0xff, 0xd0, 0x56]);
   const scans: Uint8Array[] = [];
   for (let k = 0; k < (options.scans ?? 1); k++) scans.push(sos);
   return concat([0xff, 0xd8], ...(app0 ? [app0] : []), ...(options.extra ?? []), dqt, sof, dht, ...scans, [0xff, 0xd9]);
@@ -154,7 +170,7 @@ export function imageOf(id: string, mime: 'image/png' | 'image/jpeg', bytes: Uin
   return { id, mime, data: base64(bytes), width, height, x: 0, y: 0, w: Math.min(2000, Math.max(20, width)), h: Math.min(2000, Math.max(20, height)), ...extra };
 }
 
-/** Image PNG valide de `width` × `height` points (gris uni : quelques kilo-octets, même à 4 096 de côté). */
-export const pngImage = (id: string, width = 40, height = 30, extra: Record<string, unknown> = {}) => imageOf(id, 'image/png', png(width, height, { gray: true }), width, height, extra);
+/** Image PNG valide de `width` × `height` points (RVBA uni, type de couleur 6 : ce que la fenêtre range ; quelques dizaines de kilo-octets à 4 096 de côté). */
+export const pngImage = (id: string, width = 40, height = 30, extra: Record<string, unknown> = {}) => imageOf(id, 'image/png', png(width, height), width, height, extra);
 /** Image JPEG à la structure valide de `width` × `height` points. */
 export const jpegImage = (id: string, width = 40, height = 30, extra: Record<string, unknown> = {}) => imageOf(id, 'image/jpeg', jpeg(width, height), width, height, extra);
