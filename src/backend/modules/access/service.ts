@@ -37,12 +37,14 @@ import type {
 } from '../../../core/contracts/api/access';
 import type {
   Actor,
+  Baseline,
   BaselineComparison,
   CheckResult,
   ClosureOverview,
   FieldValues,
   HistoryEvent,
   Item,
+  Link,
   MilestoneDecision,
   PhaseOverview,
   MigrationPlan,
@@ -172,7 +174,7 @@ export const ACCESS_NOTICES: string[] = [
   'Pas d’élévation de privilèges : un compte n’accorde, ne modifie ou ne retire (rôles, attributions, activation d’un compte) que des permissions qu’il détient lui-même, sur la même portée ou une portée plus étroite ; « toutes les capacités », donc un rôle administrateur, ne s’accorde que par un compte qui les détient sur tout l’espace ; le retour au mode individuel aussi, ainsi que le renommage d’un compte qui détient une règle « @moi » ou vers un nom déjà utilisé comme valeur d’un objet. Au moins un compte actif garde toujours « toutes les capacités » sur tout l’espace.',
   'Limites de la délégation : une règle « @moi » accordée à un autre compte s’applique aux objets de ce compte ; un groupe ou une nature est contrôlé sur le catalogue du jour (une méthode précisée plus tard dans ce groupe sera accordée par le rôle).',
   'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale est exigée, puis chaque objet écrit par le noyau est contrôlé pour le compte qui a configuré ou lancé l’opération (écart EC-44, mission 3). Limite : un module qui écrit sans passer par ce contrôle y échappe (mécanisme coopératif) ; les définitions de l’espace (méthodes) n’y passent pas. Reporter un écart d’un document dans la fiche du projet ou dans un objet exige de pouvoir les lire et les modifier ; reprendre un objet dans l’ordre du jour d’une réunion exige de pouvoir le lire.',
-  'Listes filtrées : projets (lisibles ; ou, avec une lecture limitée à un type ou à un objet, s’ils contiennent au moins un élément lisible — le compte n’en reçoit alors qu’un résumé réduit : nom, méthode, statut et nombre des seuls éléments qu’il lit, sans description, fiche, code, auteurs ni dates), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles), préparation, détail et alertes de doublons d’une réunion (objets lus seulement ; comptes rendus, notes et ordre du jour restent le contenu de la réunion), écarts d’un document (un emplacement de la fiche ou d’un objet non lu n’est ni comparé ni présenté, ce que le rapport dit), données des événements de l’historique, registre des risques, contrôles des étapes (objets cités, nombres des contrôles d’éléments recomptés sur les seuls éléments lus, avec la phrase « Vérification incomplète : votre compte ne lit pas tous les éléments concernés. » quand des éléments couverts ne le sont pas ; « Utilisée par » d’une méthode compté sur les seuls projets lus), charge et capacités, colonnes de modules des vues et des exports, aperçus d’import, cibles du portefeuille, traces des assistants et enregistrements (objets lus seulement ; un objet non lu n’est ni nommé ni compté). Limites écrites : liens et graphe des dépendances, fichiers écrits par un module (rapport d’import, export VSDX, document généré), totaux d’un module calculés sur tout le projet. Dépendances (onglet et graphe exporté) : un objet n’y est nommé que si le compte peut lire cet objet, ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet précisément ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
+  'Listes filtrées : projets (lisibles ; ou, avec une lecture limitée à un type ou à un objet, s’ils contiennent au moins un élément lisible — le compte n’en reçoit alors qu’un résumé réduit : nom, méthode, statut et nombre des seuls éléments qu’il lit, sans description, fiche, code, auteurs ni dates), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles), préparation, détail et alertes de doublons d’une réunion (objets lus seulement ; comptes rendus, notes et ordre du jour restent le contenu de la réunion), écarts d’un document (un emplacement de la fiche ou d’un objet non lu n’est ni comparé ni présenté, ce que le rapport dit), données des événements de l’historique, registre des risques, contrôles des étapes (objets cités, nombres des contrôles d’éléments recomptés sur les seuls éléments lus, avec la phrase « Vérification incomplète : votre compte ne lit pas tous les éléments concernés. » quand des éléments couverts ne le sont pas ; « Utilisée par » d’une méthode compté sur les seuls projets lus), charge et capacités, colonnes de modules des vues et des exports, aperçus d’import, cibles du portefeuille, traces des assistants et enregistrements (objets lus seulement ; un objet non lu n’est ni nommé ni compté), éléments d’un projet et export d’une vue (éléments lus seulement, corbeille comprise), liens d’un projet (un lien n’est rendu que si ses extrémités dans ce projet sont lues ; une dépendance vers ou depuis un autre projet est gardée, par ses identifiants), références (la demande de changement d’origine n’est nommée que si elle est lue). Limites écrites : fichiers écrits par un module (rapport d’import, document généré), totaux d’un module calculés sur tout le projet. Dépendances (onglet et graphe exporté) : un objet n’y est montré en entier que si le compte peut lire cet objet, ou tout son projet (sa fiche et chaque élément), ou a « Lire les dépendances » attribué sans condition sur ce projet précisément ; sinon, relié à un objet ainsi montré d’un autre projet, il est montré par sa référence, son titre et son état seulement, avec la mention « non consultable ici », sans type, dates ni projet ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
   'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier source copié doit être couvert par une lecture de l’élément dont il dépend ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Un refus ne nomme pas un projet absent de la liste des projets du compte. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
   'Liste des projets et refus : un compte voit un projet dans sa liste s’il peut « Lire un projet », ou lire au moins un élément de ce projet par une lecture limitée à un type ou à un objet (résumé réduit) ; un refus ne nomme que les projets de cette liste. Un compte en écriture seule, ou qui lit un projet sous une règle « @moi », peut donc lire ou écrire dans un projet absent de sa liste : ses refus y disent « (projet non visible) » (ou, pour une cible qu’il ne lit pas, un message neutre). Les conséquences pour le compte affiché sont indiquées au-dessus de l’aperçu.',
   'Enregistrements et extraction des actions : une permission limitée à une réunion (objet) ou au type « réunion » couvre ses enregistrements et transcriptions, et donc leur transcription ; préparer ou lancer l’extraction des actions par un assistant demande « Préparer » ou « Envoyer une demande à un assistant » sur le projet, parce qu’elle crée des propositions dans le projet.',
@@ -458,6 +460,12 @@ function stringsOf(value: unknown, out: Set<string>, depth = 0): Set<string> {
   else if (Array.isArray(value)) for (const v of value) stringsOf(v, out, depth + 1);
   else if (value && typeof value === 'object') for (const v of Object.values(value)) stringsOf(v, out, depth + 1);
   return out;
+}
+
+/** Projet demandé par l'appel d'une liste (`params.projectId`) ; `null` si l'appel ne le porte pas (côté prudent). */
+function requestedProject(params: unknown): string | null {
+  const projectId = params && typeof params === 'object' ? (params as { projectId?: unknown }).projectId : undefined;
+  return typeof projectId === 'string' ? projectId : null;
 }
 
 /** Ligne d'objet relue par lots pour un filtrage (`itemReader`) : mêmes colonnes que `lookup.item`. */
@@ -1575,6 +1583,31 @@ export class AccessService {
         // du noyau) : leur rang dans l'ordre « modifié en dernier » du noyau trahirait la date de modification retirée.
         projected.sort((a, b) => a.name.localeCompare(b.name, 'fr') || a.id.localeCompare(b.id));
         return [...entire, ...projected, ...copies];
+      }
+      case 'items.list': {
+        // EQUIPE-DROITS, étape 1b (LST ; fiche UC08 § 3.5 ; inventaire n° 9, D23) : seulement les éléments que le compte lit — même
+        // décision qu'`items.get` (`itemReader` : permissions à règle, invité, copie partielle), corbeille (`includeDeleted`) et
+        // `ids` compris : un élément non lu et un identifiant inconnu donnent la même réponse. Une permission « Lister les objets »
+        // plus large que « Lire un objet » ne rend plus rien de plus ; les appels imbriqués (export d'une vue, tableau de bord,
+        // rapport, extensions, assistants) reçoivent cette liste. Raccourci : lecteur sans condition de tout l'espace ou du projet
+        // **demandé** (`params.projectId`, jamais déduit de la réponse ; la liste ne rend que des éléments de ce projet), sans
+        // décision une à une.
+        const list = result as Item[];
+        if (list.length === 0 || this.readsEveryItem(account, requestedProject(params))) return result;
+        const reads = this.itemReader(account, list.map((i) => i.id));
+        return list.filter((i) => reads.item(i.id));
+      }
+      case 'links.list':
+        return this.filterLinks(result as Link[], account, requestedProject(params));
+      case 'baselines.list': {
+        // Étape 1b (fiche UC08 § 3.5) : l'identifiant de la demande de changement à l'origine d'une référence n'est rendu qu'au
+        // compte qui lit cette demande (`items.get`) ; sinon `changeId: null` (comme une référence initiale). Le reste de la ligne
+        // (numéro, libellé, date, auteur, nombre d'éléments) est la donnée de la référence, lue par « Lister les références ».
+        const list = result as Baseline[];
+        const changes = list.flatMap((b) => (b.changeId ? [b.changeId] : []));
+        if (changes.length === 0 || this.readsEveryItem(account, requestedProject(params))) return result;
+        const reads = this.itemReader(account, changes);
+        return list.map((b) => (b.changeId && !reads.item(b.changeId) ? { ...b, changeId: null } : b));
       }
       case 'history.list':
         // Même règle événement par événement que `filterHistoryEvents` (factorisée pour `GET /v1/history` du point) ; la page est
@@ -2712,6 +2745,41 @@ export class AccessService {
   }
 
   /**
+   * Liens d'un projet (`links.list`) pour le compte (EQUIPE-DROITS, étape 1b ; fiche UC08 § 3.5, règles (1) à (4) ; R-48 Q-12,
+   * Q-13). Chaque lien rendu a une extrémité dans le projet demandé (l'objet source d'un lien du projet, la cible d'un lien
+   * entrant, `includeIncoming`) ; l'autre est dans ce projet ou, pour une dépendance seulement, dans un autre. Un lien est
+   * **retiré** si une de ses extrémités **du projet demandé** n'est pas lue (décision `items.get`, `itemReader`) : (1) celle par
+   * laquelle il est listé, (2) l'autre si elle est aussi dans ce projet. (3) Une extrémité d'un **autre projet** ne décide rien :
+   * la dépendance est gardée, lue ou non — identifiants seuls sur le poste qui détient la cible, charge D8 (`toEnd`) sur une copie
+   * qui ne la détient pas, telle que le noyau la rend ; son titre et son état sont montrés par la vue des dépendances
+   * (`maskDependencies`). (4) Une extrémité de remplacement (cible absente d'`items`) compte comme lue.
+   * Projet demandé : celui de l'appel (`params.projectId`, reçu par `filterResult`), jamais déduit de la réponse. Absent (appel
+   * hors contrat) : côté prudent, toute extrémité détenue doit être lue.
+   * Raccourci : lecteur sans condition de tout l'espace ou du projet demandé (`readsEveryItem`) — liste entière, sans décision ;
+   * juste, puisque (3) garde tout lien vers ou depuis un autre projet.
+   * Limite écrite (n5) : la liste d'un élément (`itemId`, avertissement avant suppression) compte les dépendants d'autres projets,
+   * pas les dépendants non lus du même projet (leur nombre serait un oracle). `createdBy` d'un lien gardé reste celui du noyau.
+   */
+  private filterLinks(list: Link[], account: AccessAccount | null, projectId: string | null): Link[] {
+    if (list.length === 0 || this.readsEveryItem(account, projectId)) return list;
+    const held = this.itemProjects(list.flatMap((l) => [l.fromId, l.toId]));
+    const deciding = (l: Link): string[] => [l.fromId, l.toId].filter((id) => held.has(id) && (projectId === null || held.get(id) === projectId));
+    const reads = this.itemReader(account, list.flatMap(deciding));
+    return list.filter((l) => deciding(l).every((id) => reads.item(id)));
+  }
+
+  /** Projet de chaque objet détenu (`items`, supprimés compris), relu par lots ; un identifiant absent n'y figure pas. */
+  private itemProjects(ids: readonly string[]): Map<string, string> {
+    const out = new Map<string, string>();
+    const wanted = [...new Set(ids)];
+    for (let i = 0; i < wanted.length; i += 400) {
+      const chunk = wanted.slice(i, i + 400);
+      for (const r of this.s.db.all<{ id: string; project_id: string }>(`SELECT id, project_id FROM items WHERE id IN (${chunk.map(() => '?').join(', ')})`, ...chunk)) out.set(r.id, r.project_id);
+    }
+    return out;
+  }
+
+  /**
    * Le compte lit-il tout objet de ce projet sans condition (`items.get` sans règle, portée effective « espace » ou ce
    * projet) ? Propriété de ses seules permissions, jamais des données : sert à dire une comparaison partielle sans rien
    * révéler de ce qui est masqué, et à dispenser un lecteur de tout le projet des décisions une à une (même réponse :
@@ -3255,9 +3323,15 @@ export class AccessService {
    * masqué de même. Sans effet hors du mode équipe.
    * Règle de la coordination, forme définitive (MC24-K-1, LIV-20261001-2130-K, choix réversible) : une extrémité est
    * en clair **seulement** si (a) le compte peut lire **cet objet** (décision de `items.get`), ou (b) le compte peut lire
-   * **le projet de l'objet** (décision de `projects.get`), ou (c) le compte a « Lire les dépendances » attribué **sans
+   * **le projet de l'objet** — sa fiche (`projects.get`) **et chaque élément vivant** (`readsWholeProject` ; étape 1b
+   * d'EQUIPE-DROITS, décision 1 de la coordination, D-274, C-37 (c) : avant, `projects.get` seul, qui rendait en clair à un
+   * lecteur « @moi » du projet une action qui ne le nomme pas) —, ou (c) le compte a « Lire les dépendances » attribué **sans
    * condition** et **sur ce projet précisément** (portée de projet). La règle ne dépend pas du projet demandé : le
-   * portefeuille entier et l'onglet d'un projet masquent les mêmes objets.
+   * portefeuille entier et l'onglet d'un projet décident de même pour un objet.
+   * Étape 1b (fiche UC08 § 3.5 ; R-48 Q-12, Q-13) : une extrémité qui n'est pas en clair, d'un **autre projet** que l'extrémité en
+   * clair de la même arête, est **réduite** (référence, titre, état, « non consultable ici ») et non plus masquée ; conflits
+   * recalculés, arêtes retriées, `conflictCount` recompté (`maskDependencyOverview`). Reste masquée une arête sans extrémité en
+   * clair, ou dont l'extrémité non lue est du même projet que l'autre. Rien n'est retiré.
    * Exception (lot L5-5, arbitrage REP-20261009-0940 §4-5) : une **extrémité de remplacement** (charge D8 livrée par le
    * lien — marque structurelle `link_ends`) n'est **jamais** re-masquée : son contenu est déjà la version autorisée
    * minimale (Q-12/Q-13), livrée au poste précisément parce qu'il ne peut pas lire la cible.
@@ -3294,13 +3368,14 @@ export class AccessService {
   }
 
   /**
-   * Clauses (b) et (c) du masquage des dépendances (MC23-K-1, MC24-K-1) : le compte lit le projet (`projects.get`), ou
+   * Clauses (b) et (c) du masquage des dépendances (MC23-K-1, MC24-K-1) : (b) le compte lit le projet **en entier** — sa fiche
+   * (`projects.get`) et chaque élément vivant (`readsWholeProject` ; étape 1b d'EQUIPE-DROITS, décision 1, C-37 (c)) —, ou (c)
    * « Lire les dépendances » lui est accordé sur ce projet (décision) **et** il le détient par une permission **sans
    * condition** de portée « projet » sur ce projet même. Ni une permission sur l'espace entier, ni une permission sous
-   * condition (règle « @moi » ou autre), ne suffit.
+   * condition (règle « @moi » ou autre), ne suffit. Décidé une fois par projet et par appel (mémo de `maskDependencies`).
    */
   private readsProjectDependencies(account: AccessAccount | null, projectId: string): boolean {
-    if (this.decideFor('projects.get', { projectId }, account).allowed) return true;
+    if (this.readsWholeProject(account, projectId)) return true;
     if (!account || !this.decideFor('portfolio.dependencies', { projectId }, account).allowed) return false;
     const rule = ACCESS_RULES.get('portfolio.dependencies')!;
     return heldPermissions(this.load(), account.id).some(
