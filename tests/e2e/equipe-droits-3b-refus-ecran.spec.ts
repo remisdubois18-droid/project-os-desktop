@@ -72,7 +72,11 @@ test('refus sans nom de méthode, aperçu sans « (s) » ni « dérogation »', 
   await expect(alert).toContainText('Opération refusée');
   await expect(alert).toContainText('« Créer un objet »');
   await expect(alert).not.toContainText(/\b[a-z]+\.[a-zA-Z]+\b/);
-  await page.keyboard.press('Escape');
+  // La saisie n'est pas enregistrée : la fenêtre se ferme par la garde « Quitter sans enregistrer ? ».
+  const creation = page.getByRole('dialog', { name: 'Action — création' });
+  await creation.getByRole('button', { name: 'Annuler' }).click();
+  await page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Abandonner les modifications' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // Tom : « Membres et rôles », « Mes permissions » — ni « (s) » ni « dérogation » ; le texte de la règle du poste est bien là.
   await as(tom.id, 'Tom');
