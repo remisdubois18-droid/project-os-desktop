@@ -1120,6 +1120,15 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
   (toutes la nomment) ; une action supprimée de Bruno, dont dépend encore un élément, lui apparaît en clair avec son type et ses dates.
   Construit comme écrit (décision 1, `readsWholeProject`). Proposition au plus prudent : retirer (b) (les clauses (a) et (c) suffisent),
   ou y compter les éléments supprimés. *(EQUIPE-DROITS, étape 1b.)*
+- **1b-R1-D1 — un essai de BAO-24 rougit exprès, non modifié** (point 3 de la relance 1 ; la consigne dit à la fois « exige aussi une
+  décision entière sur `items.get` » et « essais `bao24-*` : relancés, jamais modifiés ») : `tests/unit/bao24-contrat.test.ts` l. 16-25
+  (1 essai rouge, « mode individuel : oui ; en équipe : seulement une décision entière »). Son aperçu d'essai ne porte que `items.list`
+  (`mine('always')`, `mine('granted')`, l. 20-21) et attend « oui » ; la règle nouvelle répond « non » sans décision entière sur
+  `items.get`. Ancienne attente : `items.list` entier suffit. Nouvelle attente proposée : l'aide `mine` de la l. 16 porte aussi
+  `{ method: 'items.get', decision }` (même décision), les six attentes restent telles quelles. Vérifié [V] : avec ce seul changement
+  de la l. 16, le fichier passe (9 sur 9) ; changement retiré ensuite (`git checkout`). Les trois autres fichiers `bao24-*`
+  (intégration, écran, unité) passent sans changement. À confier à BAO-24 ou à faire à l'intégration (annonce P-6).
+  *(EQUIPE-DROITS, étape 1b, relance 1.)*
 
 ## Questions au propriétaire
 
@@ -1932,3 +1941,16 @@ gardée). *(Orchestrateur, moment A, D-274.)*
       `projects.get` seul) : 4 rouges (Pia de (e), Pia de la décision 1, Max de `access-portfolio-export`, charge), retirée.
     - Rejeu : `equipe-droits-1b*`, `access*`, `portfolio*`, `link-ends*`, `acces-fuites*`, masquage (unit, unit-web) : 41 fichiers
       verts, 1 ignoré (205 essais, 6 ignorés) ; `npm run typecheck` : 0 erreur.
+  - **Point 3, demande 1b-D1** (`src/core/finance/earned-value.ts`, `wholeProjectReadable`, l. 563-580 : une décision entière
+    (`always`, `granted`) sur `items.list` **et** sur `items.get`). Fait après la fusion de `61cb211ec`, qui contient la relance 3 de
+    BAO-24 intégrée.
+    - Essais nouveaux : `tests/integration/equipe-droits-1b-valeur-acquise.test.ts` (2) et
+      `tests/unit/equipe-droits-1b-valeur-acquise.test.ts` (13). **Rouge d'abord** : Wil (liste tout « Travaux », ne lit que les
+      actions) recevait `status: 'shown'`, `peopleReason: 'counted'`, des chiffres faits des seules actions ; 4 cas du prédicat rouges.
+      **Vert** : « Valeur acquise non calculée : lecture partielle du projet. », aucun chiffre, aucun appel après
+      `access.myPermissions`, aucun `access.denied` ; garde : le compte qui liste et lit tout reçoit les chiffres (budget à
+      l'achèvement 6 000, ligne du budget comprise).
+    - **Mutation w1** (`items.get` retiré du prédicat) : 5 rouges, retirée ; en plus (w2) `items.list` retiré : 3 rouges, retirée.
+    - **Essais `bao24-*` relancés, non modifiés** (4 fichiers) : **1 rouge attendu**, `tests/unit/bao24-contrat.test.ts` (son aperçu
+      d'essai ne porte que `items.list`) — **demande 1b-R1-D1** ; les trois autres fichiers verts (125 essais).
+    - `npm run typecheck` : 0 erreur ; `npm run lint:boundaries` : conformes.
