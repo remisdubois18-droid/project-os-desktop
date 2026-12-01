@@ -499,6 +499,7 @@ describe('S2a, point 3 : hors rubriques', () => {
       ...PROFILE_DELETE_METHODS, // réponses 2 et 3 de D-276
       ...PROFILE_WHOLE_PROJECT_METHODS, // cas 2
       'people.remove', // cas 20
+      'people.merge', // S2b, point 2 : même droit que `people.remove` (avant : gardée par la Modification)
       ...PROFILE_ASSISTANT_HISTORY_READS, // non tranché : à confirmer
       // Non tranchés par la conception (à confirmer) : son compte Microsoft 365, la note d'un projet au portefeuille, un panneau d'extension.
       'connectors.m365Archive', 'connectors.m365Connect', 'connectors.m365Create', 'connectors.m365Disconnect', 'connectors.m365Test', 'portfolio.setScore', 'extensions.panelAction',
