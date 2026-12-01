@@ -31,6 +31,19 @@ export const PEOPLE_LIST_NO_RIGHT = 'Vous n’avez pas le droit de consulter la 
 export const SELF_LINK_NOTE = 'Vous ne pouvez pas vous relier vous-même à une personne de la liste : demandez-le à un autre chef de projet ou à l’administrateur.';
 /** EQUIPE-DROITS 5b (D-274, Q-5a-1) : le texte du refus du serveur (`people.merge`), mot pour mot ; dit dans la fenêtre de fusion. */
 export const SELF_MERGE_NOTE = 'Vous ne pouvez pas fusionner un nom dans votre propre personne : demandez-le à un autre chef de projet ou à l’administrateur.';
+/**
+ * EQUIPE-DROITS 5 (D-274, réponse 27) — seul texte de l'historique du lien personne-compte. `null` : lien sans ligne (posé avant cette
+ * version). `current` : sous « compte de l'équipe », qui a posé le lien en cours. Sinon une ligne de l'historique. Un nom `null` est celui
+ * d'un compte qui n'est plus parmi les comptes actifs lus par l'écran ; `when` est la date déjà mise en forme.
+ */
+export function accountLinkText(link: { linked: boolean; account: string | null; by: string | null; when: string } | null, form: 'current' | 'history' = 'history'): string {
+  if (link === null) return 'lien posé avant cette version';
+  const gone = 'un compte qui n’est plus actif';
+  const by = `par ${link.by ?? gone}, le ${link.when}`;
+  if (form === 'current') return `liée ${by}`;
+  if (link.linked) return `reliée ${link.account === null ? `à ${gone}` : `au compte de ${link.account}`} ${by}`;
+  return `déliée ${link.account === null ? `d’${gone}` : `du compte de ${link.account}`} ${by}`;
+}
 /** Dit sous le champ de renommage : renommer ne pose aucun alias. */
 export const RENAME_NOTE = 'Renommer ne fusionne rien : les éléments qui portent l’ancien nom ne sont plus comptés avec la personne, sauf fusion confirmée ensuite.';
 
