@@ -574,3 +574,43 @@ export function ruleActionsNeedDelete(then: readonly { readonly kind: string }[]
     return typeof kind !== 'string' || kind === 'archive' || !KNOWN_ACTION_KINDS.has(kind);
   });
 }
+
+/* --------------------------------------------------------------------------------------- S2b, point 4 : mots des refus */
+
+export interface ProfileRefusalInput {
+  /** Nom du compte refusé. */
+  accountName: string;
+  /** Libellé de la capacité au catalogue (« Supprimer un objet ») : jamais un nom de méthode. */
+  label: string;
+  /** Rubrique où le droit manque ; `'toutes'` : toutes les rubriques ; `null` : la phrase du milieu est omise. */
+  rubric: AccessRubricKey | 'toutes' | null;
+  /** Droit qui manque. */
+  right: AccessRight;
+}
+
+const RUBRIC_KEYS: ReadonlySet<unknown> = new Set(ACCESS_RUBRICS);
+const RIGHT_KEYS: ReadonlySet<unknown> = new Set(Object.keys(PROFILE_RIGHT_LABELS));
+
+/**
+ * Phrase d'un refus des droits simples (conception § 2.2 ; mots complétés par la coordination, réversibles) :
+ * « le compte « Paul » ne peut pas : Supprimer un objet. Il faut la Suppression sur « Tâches ». Demandez ce droit à une
+ * personne qui gère les accès du projet. »
+ *
+ * Fonction pure, **non branchée** : `decide` garde ses mots d'aujourd'hui, le branchement est pour S3a. La phrase ne dit
+ * que le nom du compte, le libellé du catalogue, le droit et le libellé de la rubrique : jamais un nom d'élément, une clé
+ * de type, une clé de rubrique ni un identifiant. Une rubrique ou un droit qui n'est pas une valeur connue n'est jamais
+ * recopié : la phrase du milieu est omise. La Lecture porte sur le projet entier : la rubrique reçue n'est alors pas dite
+ * (*choix à confirmer par la coordination*).
+ */
+export function profileRefusalText(input: ProfileRefusalInput): string {
+  const { accountName, label, rubric, right } = input;
+  const head = `le compte « ${accountName} » ne peut pas : ${label}.`;
+  const tail = 'Demandez ce droit à une personne qui gère les accès du projet.';
+  let middle: string | null = null;
+  if (rubric !== null && RIGHT_KEYS.has(right)) {
+    if (right === 'read') middle = rubric === 'toutes' || RUBRIC_KEYS.has(rubric) ? 'Il faut la Lecture du projet.' : null;
+    else if (rubric === 'toutes') middle = `Il faut la ${PROFILE_RIGHT_LABELS[right]} sur toutes les rubriques.`;
+    else if (RUBRIC_KEYS.has(rubric)) middle = `Il faut la ${PROFILE_RIGHT_LABELS[right]} sur « ${PROFILE_RUBRIC_LABELS[rubric].label} ».`;
+  }
+  return middle === null ? `${head} ${tail}` : `${head} ${middle} ${tail}`;
+}
