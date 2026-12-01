@@ -61,6 +61,13 @@ describe('S1 : schéma strict d’un profil', () => {
     expect(ok(profile({ taches: null }))).toBe(false);
     expect(ok({ format: ACCESS_PROFILE_FORMAT, version: ACCESS_PROFILE_VERSION })).toBe(false);
   });
+
+  it('rubrique inconnue : refus nommé (chemin `cells.<rubrique>` et phrase), en plus du refus de l’énumération', () => {
+    const r = accessProfileSchema.safeParse(profile({ actions: 'edit' }));
+    expect(r.success).toBe(false);
+    const issue = r.error?.issues.find((i) => i.path.join('.') === 'cells.actions');
+    expect(issue?.message).toBe('Rubrique inconnue du profil : « actions ».');
+  });
 });
 
 describe('S1 : profil enregistré — ce qui n’est pas compris n’accorde rien', () => {
@@ -97,17 +104,20 @@ describe('S1 : paramètres des méthodes', () => {
     expect(create.safeParse({ name: 'Contributeur', profile: CONTRIBUTEUR, fromRole: R }).success).toBe(false);
     expect(create.safeParse({ name: 'Contributeur', profile: profile({ actions: 'edit' }) }).success).toBe(false);
     expect(create.safeParse({ name: 'Rôle d’avant', permissions: [] }).success).toBe(true);
+    expect(create.safeParse({ name: 'Illisible', profile: null }).success).toBe(false);
   });
 
   it('`access.updateRole` : jamais un réglage et des permissions ensemble', () => {
     expect(update.safeParse({ id: R, rev: 1, profile: CONTRIBUTEUR }).success).toBe(true);
     expect(update.safeParse({ id: R, rev: 1, profile: CONTRIBUTEUR, permissions: [] }).success).toBe(false);
     expect(update.safeParse({ id: R, rev: 1, permissions: [] }).success).toBe(true);
+    expect(update.safeParse({ id: R, rev: 1, profile: null }).success).toBe(false);
   });
 
   it('`access.shareProject` : `profile` exige `profileId`, aucun autre niveau ne le porte ; Lecture, Modification, retrait inchangés', () => {
     expect(share.safeParse({ projectId: P, accountId: A, level: 'profile', profileId: R }).success).toBe(true);
     expect(share.safeParse({ projectId: P, accountId: A, level: 'profile' }).success).toBe(false);
+    expect(share.safeParse({ projectId: P, accountId: A, level: 'profile', profileId: R, grid: { format: 'project-os/access-grid', version: 1, cells: {} } }).success).toBe(false);
     for (const level of ['read', 'write', 'none'] as const) {
       expect(share.safeParse({ projectId: P, accountId: A, level }).success, level).toBe(true);
       expect(share.safeParse({ projectId: P, accountId: A, level, profileId: R }).success, `${level} + profileId`).toBe(false);
