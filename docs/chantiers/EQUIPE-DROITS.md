@@ -2283,6 +2283,17 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
   les états de `useQuery` de `ProjectPage` dans l'ordre des appels, et la relance 1 de 1b y a ajouté une lecture (`useReadsEachItem`).
   Ancienne attente : cinq états puis l'aperçu ; nouvelle attente proposée : un état de plus pour l'aide commune, à sa place dans
   l'ordre. À corriger par son titulaire ou par un passage. *(EQUIPE-DROITS, étape 1b-suite.)*
+- **1b-S-D6 — un essai d'un autre chantier rougit exprès par la décision (i), non modifié** (annonce P-6) :
+  `tests/integration/acces-rattachement-reunion.test.ts` l. 313 (1 essai sur 21, « chaîne rev12 »). Lia lit le seul type « reunion »
+  et tient les liens en écriture ; elle ne lit pas l'action SECRETE-S. Ancienne attente (garde de l'essai) : elle relie SECRETE-S à
+  Copil par `relates_to`, lien posé. Nouvelle attente proposée : `links.create` de source SECRETE-S répond `NOT_FOUND`,
+  « Élément introuvable. », aucun lien (c'est l'effet voulu de (i)) ; la garde « un autre genre reste permis » se fait depuis un
+  élément que Lia lit (la réunion Copil comme source, par exemple). La première moitié de l'essai (`produced_by` : `VALIDATION`,
+  genre réservé, jugé avant toute lecture) reste verte. *(EQUIPE-DROITS, étape 1b-suite.)*
+- **1b-S-D7 — cinq autres essais déjà rouges sur la tête de départ, non modifiés** : rejoués sur `6cfcf8dac` avant tout changement,
+  mêmes rouges [V] : `a5b-fiche-supprimee-droits` (1), `connectors-compte-partiel` (1), `coord-d268-relance5-budget` (2),
+  `ui-sombre-clair-identique` (1, « historique git présent » : le dépôt de cette session est cloné sans tout l'historique). Causes
+  non cherchées (hors consigne). *(EQUIPE-DROITS, étape 1b-suite.)*
 - **1b-S-D2 — la phrase du tableau ne nomme pas les trois gestes de colonne** (point 7, décision (k)). La consigne garde la phrase
   du tri (`BOARD_PARTIAL_READ`, `views/use-sort-state.ts`, hors de mes lignes) : elle nomme le tri, les boutons de colonne, la copie
   du tableau et le modèle, pas « Copier la colonne », « Déplacer toutes les cartes », « Archiver toutes les cartes ». Wil voit donc
@@ -3309,7 +3320,12 @@ gardée). *(Orchestrateur, moment A, D-274.)*
     menu de colonne, bouton grisé avec sa phrase, carte du projet). Écrit après le code (écart dit) ; **vert** sur le produit
     construit ; rejoué **rouge** sous cinq mutations, une à la fois, application reconstruite : (l1), (b1), (k1), (k3), (c1) ;
     retirées, application reconstruite.
-  - **Rejeu** : REJEU_EN_COURS (toute la suite vitest, puis les e2e de la consigne) — résultats portés ici au commit suivant.
+  - **Rejeu vitest** [V] : toute la suite en un seul passage (`npx vitest run`, 49 min), ce qui couvre les motifs de la consigne :
+    2 126 fichiers, 2 115 verts, 5 ignorés, **6 rouges** ; 24 583 essais, 24 443 verts, **9 rouges**. Les 9 rouges, tous dans des
+    fichiers d'autres chantiers, non modifiés : **1 dû à cette étape**, voulu par (i) (`acces-rattachement-reunion` l. 313, demande
+    1b-S-D6) ; **8 déjà rouges sur `6cfcf8dac`**, rejoués avant tout changement (`ux-lecture-limitee` 3, 1b-S-D1 ; quatre autres
+    fichiers, 5 essais, 1b-S-D7). `npm run typecheck` : 0 erreur ; `npm run lint:boundaries` : conformes.
+  - **Rejeu e2e** : E2E_EN_COURS au moment de ce commit — résultats portés ici au commit suivant.
   - **Limites** : (1) gestes de colonne, tri et boutons : gardes d'écran seulement, l'API les permet encore (m5) ; (2)
     `PARTIAL_READ_DASHBOARD_NOTE` reste dans `core/finance/earned-value.ts` (m4, BAO-24) ; (3) la carte ne dit pas son total, et son
     nombre « en retard » est lu ailleurs (1b-S-D5) ; (4) invité : compteurs en moins (1b-S-D3) ; (5) la phrase du tableau ne nomme
