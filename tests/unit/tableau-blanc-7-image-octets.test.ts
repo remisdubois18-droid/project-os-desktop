@@ -9,6 +9,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import {
   checkWhiteboardImageBytes,
   inspectWhiteboardImage,
+  stripJpegColorProfile,
   WHITEBOARD_IMAGE_LIMITS,
   whiteboardImageBase64,
   whiteboardImageBytes,
@@ -153,6 +154,35 @@ describe('TB-7 — au rangement, seul ce que le ré-encodage produit', () => {
     const scan = [0x01, 0xff, 0x00, 0xff, 0xd0, 0x02, 0xff, 0xd7, 0x03];
     expect(stored(jpeg(40, 30, { scan })).ok).toBe(true);
     expect(stored(jpeg(40, 30, { extra: [jpegSegment(0xdd, [0, 4])], scan })).ok).toBe(true);
+  });
+});
+
+describe('TB-7 — profil de couleur d’un JPEG ré-encodé (segment `APP2` « ICC_PROFILE », écrit par Chromium)', () => {
+  const icc = (part = 1) => jpegSegment(0xe2, concat(ascii('ICC_PROFILE\u0000'), [part, 2], ascii('profil sRGB de la fenêtre')));
+
+  it('au rangement, un `APP2` reste refusé, profil de couleur compris : rien n’est admis', () => {
+    refusedBy(stored(jpeg(40, 30, { extra: [icc()] })), /métadonnées \(segment APP2\) non admises au rangement/);
+    expect(input(jpeg(40, 30, { extra: [icc()] })).ok).toBe(true);
+  });
+
+  it('`stripJpegColorProfile` retire les segments de profil, et eux seuls ; le reste est recopié octet pour octet', () => {
+    const clean = jpeg(40, 30);
+    expect(stripJpegColorProfile(jpeg(40, 30, { extra: [icc()] }))).toEqual(clean);
+    expect(stripJpegColorProfile(jpeg(40, 30, { extra: [icc(1), icc(2)] }))).toEqual(clean);
+    expect(stored(stripJpegColorProfile(jpeg(40, 30, { extra: [icc()] })))).toEqual({ ok: true, mime: 'image/jpeg', width: 40, height: 30 });
+    // Sans profil : les mêmes octets, le même objet.
+    expect(stripJpegColorProfile(clean)).toBe(clean);
+    // Tout autre segment reste en place, et reste refusé au rangement : Exif, commentaire, `APP2` d'une autre sorte.
+    for (const other of [exif(), jpegSegment(0xfe, ascii('Auteur')), jpegSegment(0xe2, ascii('MPF\u0000données')), jpegSegment(0xe2, ascii('FPXR\u0000')), jpegSegment(0xe2, ascii('ICC_PROFILE')), jpegSegment(0xee, ascii('Adobe'))]) {
+      const kept = jpeg(40, 30, { extra: [icc(), other] });
+      expect(stripJpegColorProfile(kept)).toEqual(jpeg(40, 30, { extra: [other] }));
+      expect(stored(stripJpegColorProfile(kept)).ok).toBe(false);
+    }
+    // Un profil placé après les données d'image n'est pas cherché : la suite du premier `SOS` n'est jamais touchée.
+    const late = concat(clean.slice(0, clean.length - 2), icc(), [0xff, 0xd9]);
+    expect(stripJpegColorProfile(late)).toBe(late);
+    // Octets qui ne sont pas un JPEG lisible : rendus tels quels.
+    for (const bytes of [png(4, 4), new Uint8Array(0), Uint8Array.from([0xff, 0xd8, 0xff]), clean.slice(0, 30), Uint8Array.from([0xff, 0xd8, 0xff, 0xe2, 0xff, 0xff])]) expect(stripJpegColorProfile(bytes)).toBe(bytes);
   });
 });
 
