@@ -4,8 +4,9 @@
  * des dépendances lues. Libellé : référence et titre, nom du projet quand le graphe couvre plusieurs projets, objet
  * supprimé signalé. Un lien en conflit porte le nombre de conflits ; leur explication reste dans l'onglet. Un titre long
  * est coupé seul : la référence, le projet et « [supprimé] » restent toujours lisibles (MC18-VSDX-3). Une extrémité de
- * remplacement (charge servie par le lien, L5-4) est une forme borne : sa charge seule, « hors de la copie détenue »
- * en place du projet — jamais de nom ni de statut de projet cible (§6, REP-20261009-1030).
+ * remplacement (charge servie par le lien, L5-4) ou réduite (objet non lu d'un autre projet, étape 1b d'EQUIPE-DROITS) est une
+ * forme borne : sa charge seule, « non consultable ici » en place du projet — jamais de nom ni de statut de projet cible (§6,
+ * REP-20261009-1030).
  */
 import type { DependencyEnd, DependencyOverview } from '../contracts/api/portfolio';
 import { MASKED_ITEM_LABEL, isMaskedEnd } from '../access/masking';
