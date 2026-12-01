@@ -12,6 +12,12 @@ import { stepDurationWords, stepEnd, type StepCounting } from './step-durations'
 import { plural } from './text';
 import type { PointModel } from './method-reader';
 
+/**
+ * Libellé du jalon de sortie d'une étape (BAO-13 D8, CH-280) : le libellé de sortie de la méthode s'il est donné, sinon
+ * « Fin de l’étape « … » ». Seul endroit où ce texte est écrit (garde `tests/unit/bao13-libelle-jalon.test.ts`).
+ */
+export const phaseMilestoneLabel = (phaseLabel: string, exitLabel?: string | null): string => exitLabel ?? `Fin de l’étape « ${phaseLabel} »`;
+
 export interface CheckContext {
   def: MethodDefinition;
   items: Item[];

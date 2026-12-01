@@ -862,3 +862,35 @@ au début et à la fin. *(Orchestrateur, moment A, D-274.)*
 3. **Effet sur la lecture** : décidé. C'est la règle existante de lecture par type (`assertReadsEveryUsedItem`) : un compte qui lit les exécutions mais pas les réserves ne génère pas le procès-verbal version 2 ; jamais une réserve dans un document pour qui ne la lit pas. Écrit au guide 05 (l. 233-236). Le point 4 se fait donc sans attendre.
 4. **Guide 08, l. 190-192** : la phrase est corrigée dans le passage CH-279 (BAO-14 est intégré).
 5. **Parallélisme** : deux consignes, deux sessions en parallèle ; M5 intégrée avant D8 en cas de conflit d'import.
+
+### Journal de la session D8 (branche `claude/bao-13-libelle-jalon`, partie de `746da4ab9`, 2026-12-01)
+
+- **Contrôle** : `node scripts/controle/check-overlaps.mjs --statique` au début et à la fin : « aucun chevauchement trouvé ».
+  Annonces P-6 (passage CH-280) : `portfolio/service.ts` (SEC), `roadmap.ts` (BAO-17), `PhasesTab.tsx` (coordination),
+  `documents/service.ts` (SD, l. 2413 et un import ; aucune ligne de CH-279 touchée, en particulier rien en l. 249-271).
+- **D8 faite** : aide exportée unique `phaseMilestoneLabel(phaseLabel, exitLabel?)` dans `src/core/domain/phases.ts`
+  (`exitLabel ?? \`Fin de l’étape « ${phaseLabel} »\``, même texte au caractère près, `??` gardé). Six appels remplacés, mêmes
+  entrées qu'avant : `src/backend/modules/core/phases.ts` (`milestoneLabel` de `phases.overview` ; texte de l'événement
+  `milestone_planned`), `src/backend/modules/portfolio/service.ts` (`milestoneLabel` de la vue des étapes du portefeuille),
+  `src/core/portfolio/roadmap.ts` (garde `p.label`, celui de la vue), `src/renderer/features/projects/PhasesTab.tsx` (colonne
+  « Jalon de sortie »), `src/backend/modules/documents/service.ts` (`dataContext`, liste `@etapes` du bilan : la copie est
+  retirée). Un import ajouté dans chacun de ces fichiers sauf `core/phases.ts` (import existant complété). Aucun texte rendu changé.
+- **Essais** (nouveaux) : `tests/unit/bao13-libelle-jalon.test.ts` (aide avec et sans libellé, libellé vide gardé ; feuille de
+  route avec un libellé de vue différent de celui de la méthode ; garde de source CH-12), rouge sur la tête (3 sur 4 : aide
+  absente, six copies) ; `tests/integration/bao13-libelle-jalon.test.ts` (mode équipe : Marc `phases.overview`, Paul
+  portefeuille et feuille de route, Claire bilan v2 colonne `jalon`, Hugo `phases.plan` et texte de l'événement ; partout
+  « Fin de l’étape « Cadrage » »), vert sur la tête et après (non-régression voulue : aucune sortie ne change) ;
+  `tests/e2e/bao13-libelle-jalon.spec.ts` (onglet « Étapes et jalons » et feuille de route, même libellé, thème sombre, aucune
+  requête hors du poste).
+- **Mutations** (appliquées, constatées rouges, retirées) : d1 texte de l'aide changé (unitaire 2 rouges, intégration rouge) ;
+  d2 copie en ligne remise dans `roadmap.ts` (garde rouge) ; d3 libellé de sortie ignoré (unitaire 2 rouges, intégration rouge) ;
+  d4 `roadmap.ts` avec le libellé de la méthode au lieu de celui de la vue (unitaire rouge).
+- **Rejeu** : vitest `tests/unit` et `tests/integration` `bao13-*`, `phases*`, `sm13-*`, `sm14-*`, `sm26-*`, `aud-3-*`,
+  `a4-rappels-*`, `portfolio*`, `bao17-*`, `bao-16-tableau-de-bord*`, `sm02-reference`, `sm06-changement-version`,
+  `sm16-diff-reference` (référence du Studio) : 54 fichiers verts, 1 sauté (banc de performance conditionnel), 423 essais verts ;
+  `tests/unit-web` (`w4-6-boutons-grises`, `pil-boutons-droits`, `m1-mots-ecrans`, `bao8-portefeuille-marque`,
+  `ux-portefeuille-priorites`) : 118 verts ; `npm run typecheck` et `npm run lint:boundaries` : conformes ;
+  `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao13-libelle-jalon.spec.ts
+  tests/e2e/phases.spec.ts tests/e2e/bao17-feuille-de-route.spec.ts tests/e2e/bao13-modeles-livrables.spec.ts` : 5 sur 5.
+- **Limites** : aucun UC clos. Conflit d'import possible avec CH-279 dans `documents/service.ts` (une ligne en tête), à régler à
+  l'intégration (M5 d'abord). Aucune demande nouvelle au coordinateur.
