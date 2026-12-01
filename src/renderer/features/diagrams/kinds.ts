@@ -1,5 +1,5 @@
 /** Sortes de schéma proposées à la création (chantier SCHEMAS) : carte d'idées (T2), procédure simple (T3) ; tableau blanc (TABLEAU-BLANC, TB-5). */
-import type { AnyDiagramKind } from '../../../core/diagrams';
+import type { AnyDiagramKind, DiagramColor } from '../../../core/diagrams';
 
 export interface DiagramKindChoice {
   kind: AnyDiagramKind;
@@ -16,3 +16,6 @@ export const DIAGRAM_KIND_CHOICES: readonly DiagramKindChoice[] = [
 ];
 
 export const DIAGRAM_KIND_LABELS: Readonly<Record<AnyDiagramKind, string>> = { mindmap: 'Carte d’idées', procedure: 'Procédure', whiteboard: 'Tableau blanc' };
+
+/** Noms des couleurs d'un schéma, communs à l'éditeur des schémas et à celui du tableau blanc (TB-D19 : une seule écriture). */
+export const DIAGRAM_COLOR_LABELS: Readonly<Record<DiagramColor, string>> = { neutral: 'Neutre', blue: 'Bleu', green: 'Vert', yellow: 'Jaune', orange: 'Orange', red: 'Rouge', purple: 'Violet' };

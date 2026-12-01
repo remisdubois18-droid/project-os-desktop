@@ -7,11 +7,11 @@
  */
 import { useState } from 'react';
 import type { DiagramExportFormat } from '../../../core/diagrams';
+import { portableFileName } from '../../../core/domain/archive-paths';
 import { call, toApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
-import { exportFileName } from './DiagramEditor';
 import { drawDiagramPng, PNG_REDUCED, pngRefusalSentence } from './png-export';
 
 interface ServiceFormat {
@@ -31,6 +31,11 @@ export const SERVICE_FORMATS: readonly ServiceFormat[] = [
   { format: 'vsdx', button: 'Exporter pour Visio (.vsdx)…', filter: 'Dessin Visio (.vsdx)', note: VSDX_LOSSES },
   { format: 'pdf', button: 'Exporter en PDF…', filter: 'PDF (.pdf)', note: '' },
 ];
+
+/** Nom de fichier proposé pour un export. */
+export function exportFileName(title: string, version: number, extension: string): string {
+  return `${portableFileName(title, 'Schéma', 120)} v${version}.${extension}`;
+}
 
 export const UNSAVED_EXPORT = 'Enregistrez d’abord : l’export part de la version enregistrée.';
 
