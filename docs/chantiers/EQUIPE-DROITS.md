@@ -9,6 +9,13 @@
 >   vise ses propres temps ; seul sur le projet, ses heures restent comptées et marquées « non visées ».
 > - D-267 (confirmée le 2026-11-23) : une fuite se corrige tout de suite, par le choix prudent (ne rien révéler), sans question et sans
 >   changer aucun rôle ni aucun droit.
+> - **2026-12-01, D-275 (remplace la question 1 du 2026-11-27)** : « Je sais pas ce que tu fais mais pour moi les droits c'est simple accès
+>   lecture, accès en modification, droit suppression et c'est tout la on part trop dans le détail juste ces 3 droits doivent être possible sur
+>   chaque documents ou espace c'est tout pas besoin d'aller plus dans le détail » ; « oui 3 droits et il faudra avoir la possibilité de créer
+>   des profils afin de les affecté aux comptes pour ne pas a avoir a refaire chaque droit a la main pour chaque compte » ; « la lecture on peut
+>   la mettre sur tous le projet par contre la modification ou suppréssion il faut faire par documents je penses tu suggères quoi ? » ; puis, à
+>   la suggestion de la coordination : « **Oui, par rubrique (Recommandé)** » — Lecture sur tout le projet ; Modification et Suppression
+>   rubrique par rubrique (Tâches, Risques, Budget, Documents…) ; profils tout prêts à donner en un clic. *(Orchestrateur, D-275.)*
 > *(Orchestrateur, moment A, D-274.)*
 
 Légende : **[D]** décision citée ; **[V]** vérifié dans l'arbre ; **[C]** choix de la coordination ; **[H]** hypothèse ; **[P]**
@@ -36,9 +43,10 @@ proposition ; **[O]** point ouvert.
 | D-255 [D] | la liste des personnes est tenue aussi par les chefs de projet, y compris lier une personne à un compte |
 | D-260, D-261 [D] | Observateur : lecture seule ; Valideur : saisit ses propres temps |
 | D-264, D-265 [D] | duplication partielle refusée ; motif d'un refus de temps lu par la personne et le responsable seulement |
-| D-274 (1) [D] | **grille fine à construire** : la conception de la fiche UC08 (`docs/conception/propositions-2026-10-17/uc08-visibilite.md`, § 2.2 et § 3.8, v19.3) est la base, à recaler sur le code d'aujourd'hui (étape G-0) |
+| D-274 (1) [D] | **remplacée par D-275 le 2026-12-01** (ci-dessous) ; texte d'origine : **grille fine à construire** : la conception de la fiche UC08 (`docs/conception/propositions-2026-10-17/uc08-visibilite.md`, § 2.2 et § 3.8, v19.3) est la base, à recaler sur le code d'aujourd'hui (étape G-0) |
 | D-274 (2) [D] | personne ne vise ses propres temps (règle déjà appliquée par BAO-4) |
 | D-274 (1) et UC08-SIMPLIFIER [D] | D-274 (1) remplace UC08-SIMPLIFIER (`DECISIONS.md` l. 470) pour la grille ; Q-UC08-COUT (l. 610) reste la base du chiffrage |
+| D-275 [D] | **droits simples** : Lecture sur un projet entier (ou tout l'espace) ; Modification et Suppression rubrique par rubrique (Suppression ⊃ Modification ⊃ Lecture ; viser compris dans Modification) ; profils nommés donnés aux comptes, changés pour tous ceux qui les ont ; rôles « sur mesure » remplacés par les profils ; grille fine arrêtée (lecture de la coordination complète : `DECISIONS.md`, ligne D-275) |
 
 **Appliqué sans question (choix prudents, à dire au propriétaire dans le compte rendu)** [C] *(Orchestrateur, moment A, D-274.)*
 - Absences : validées par l'administrateur ou le N+1, jamais par soi-même (RC-21, D-136) ; la question 3 du brouillon est retirée.
@@ -1276,6 +1284,8 @@ moment C. *(Orchestrateur, moment A, D-274.)*
 
 ## Tranche G1b — la grille fine branchée, lancement (moment A, ORCH)
 
+- **Arrêtée le 2026-12-01 par D-275** (droits simples) : G1b-1 rendue et relue au moment C (« conforme avec réserves », `claude/equipe-droits-g1b-1`) **n'est pas intégrée** ; la branche est gardée pour mémoire (réemploi possible, à dire par S0) ; G1b-2 et G1b-3 ne sont pas lancées ; CH-288 à CH-290 sans objet. *(Orchestrateur, D-275.)*
+
 - **G1b-1 lancée le 2026-12-01** (1b, sa relance 1 et 3b intégrées : tête `110ef79b6`). Consigne relue et corrigée le 2026-12-01 ; puis G1b-2 et G1b-3 l'une après l'autre, chacune après l'intégration de la précédente. *(Orchestrateur, moment A, D-274.)*
 
 - Relecture indépendante du moment A (niveau 3, Fable 5.2, angle fuites et droits) : « à corriger » ; corrections reprises. *(Orchestrateur, moment A, D-274.)*
@@ -2010,17 +2020,94 @@ tableau « Étapes suivantes » : `| REGEN-P | la recette par type de REGEN bran
 - **Q-2-5 accordé dans la forme du bloquant B1.** Les neuf appels gardent `readableItemsOf`, `readsWholeProject` garde `itemReader` ;
   aucun alignement sur la réponse la plus large sans décision ; l'écart (Uma) est écrit au journal et rendu à la coordination.
 
+## Étape S0 — conception des droits simples (D-275), lancement (moment A, ORCH)
+
+> **Décisions du propriétaire (D-275, 2026-12-01, `docs/DECISIONS.md`, mot pour mot ; elles remplacent D-274 (1))** *(Orchestrateur, D-275.)*
+> - « pour moi les droits c'est simple accès lecture, accès en modification, droit suppression et c'est tout la on part trop dans le
+>   détail juste ces 3 droits doivent être possible sur chaque documents ou espace c'est tout pas besoin d'aller plus dans le détail »
+> - « oui 3 droits et il faudra avoir la possibilité de créer des profils afin de les affecté aux comptes pour ne pas a avoir a refaire
+>   chaque droit a la main pour chaque compte »
+> - « la lecture on peut la mettre sur tous le projet par contre la modification ou suppréssion il faut faire par documents je penses »
+> - À la suggestion « Lecture sur tout le projet ; Modification et Suppression rubrique par rubrique (Tâches, Risques, Budget,
+>   Documents…) ; profils tout prêts à donner en un clic » : « **Oui, par rubrique (Recommandé)** » (exemple : sur Alpha, Paul lit
+>   tout, modifie les tâches et les risques, ne touche pas au budget ; Marc lui donne le profil « Contributeur » en un clic).
+
+> **Lecture de la coordination (D-275)** : Lecture sur un projet entier, ou sur tout l'espace (administrateur, PMO, N+1 comme
+> aujourd'hui) ; les droits ne créent plus de lecteur d'une partie d'un projet. Dans une rubrique, Suppression comprend Modification,
+> qui comprend Lecture ; une rubrique se donne en entier ; viser reste compris dans Modification. Un profil est un réglage nommé (une
+> case par rubrique) donné à un compte sur un projet ou sur tout l'espace ; le changer change les droits de tous ceux qui l'ont. Les
+> rôles « sur mesure » de « Membres et rôles » sont remplacés par les profils ; propriétaire d'un projet et administrateur : inchangés.
+> Réponses gardées de D-274 : (2) personne ne vise ses propres temps ; (15) et (16) ses propres heures se saisissent avec une
+> Modification sur le projet, jamais en Lecture seule ; (17) importer exige Modification sur toutes les rubriques d'éléments ; (28) la
+> liste des personnes se lit (noms seulement) dès qu'une rubrique d'éléments est en Modification. **Le propriétaire trouve qu'on est
+> allé trop loin dans le détail : la conception vise le moins de cases et le moins de questions possible.**
+
+- **⚠️ Niveau 3 : Fable 5.2.** Raison : droits. **Aucun code** : un document de conception et un texte de contrat prêt à écrire.
+  Branche `claude/equipe-droits-s0`, partie de la tête de `claude/orch-sauvegarde` au lancement. **UC** : UC-36, UC-08. Passage
+  **CH-295**. *(Orchestrateur, moment A, D-275.)*
+
+**Attendu** (document `docs/conception/droits-simples-2026-12-01.md`) *(Orchestrateur, moment A, D-275.)*
+1. **État réel à la tête**, chaque constat avec fichier et ligne : partage simple (`src/core/access/sharing.ts`, rôles Lecture,
+   Modification, Propriétaire, migration `access.0003`) ; préréglages (`src/core/access/presets.ts`) et rôles libres de « Membres et
+   rôles » (`src/renderer/features/access/MembersPage.tsx`, méthodes `access.*Role*`) ; natures du catalogue (`catalog.ts` : lecture,
+   écriture, administration) ; contrat G0 (`src/core/contracts/api/access.ts` : niveaux, lignes, `AccessAssignment.grid`, refus
+   `UNSUPPORTED`) ; G1a (`src/core/access/domains.ts`, `grid.ts`, rôle `systeme-personnalise`) ; branche non intégrée
+   `claude/equipe-droits-g1b-1` (lecture seule, pour réemploi) ; les **lecteurs d'une partie** d'un projet qui existent aujourd'hui et
+   pourquoi (rôles libres, invitation à une réunion, N+1, autres) ; les aides de 1b, 1b-suite et de l'étape 2 (« lit chaque élément »).
+2. **Le modèle**, écrit sans ambiguïté :
+   a. **Rubriques** : une liste courte (viser au plus dix, avec les mots du propriétaire : Tâches, Risques, Décisions, Budget, Temps,
+      Documents…), tirée des seize lignes de G1a (`GRID_LINE_DOMAINS`) en les regroupant ; pour chacune, les types d'éléments
+      rattachés et les méthodes du catalogue couvertes en Modification et en Suppression. Dire où vont les lignes sans contenu propre
+      (fiche du projet, historique, importer et connecteurs, IA, enregistrements).
+   b. **Suppression** : la liste complète des méthodes qui suppriment (éléments, liens, documents et versions, lignes de budget,
+      pièces jointes, corbeille…), et les cas limites (restaurer depuis la corbeille, archiver, annuler, remplacer un fichier), chacun
+      avec une proposition prudente et sa raison ; ce que voit un compte en Modification sans Suppression (bouton absent ou désactivé,
+      refus dans les mots de l'étape 3b).
+   c. **Hors rubriques** : ce que tout compte ayant un accès au projet fait (ses propres heures, réponses 15 et 16 ; ses préférences…),
+      et ce qui reste à la gestion des accès (propriétaire du projet, administrateur).
+   d. **Profils** : contenu (nom, un choix par rubrique : rien au-delà de la Lecture, Modification ou Suppression) ; qui crée, change et
+      supprime un profil ; où il se donne (un projet, plusieurs, tout l'espace) ; ce qui arrive aux comptes quand un profil change ou
+      est supprimé ; profils livrés d'office (au plus : Lecture, Modification partout, Suppression partout, qui reprennent le partage
+      simple), aucun profil métier tout fait (D-274 (13) précisée) ; on ne donne jamais un profil plus large que ses propres droits.
+   e. **Plusieurs postes** (synchronisation) : profils et attributions d'un poste à l'autre ; deux postes qui changent le même profil ;
+      poste plus ancien. Dire ce qui demande une relecture par la synchronisation (SD).
+3. **Conversion de l'existant** : rôles libres, préréglages, attributions et leurs portées, grilles éventuellement enregistrées ; pour
+   chacun une règle qui **ne donne jamais plus** qu'avant ; ce qui ne se convertit pas sans élargir : la liste montrée à
+   l'administrateur (« à revoir »), et l'essai qui le prouvera.
+4. **Ce que deviennent les travaux faits** : contrat G0 (champs gardés, changés ou retirés), G1a (réemploi ou retrait), branche G1b-1
+   (ce qui se réemploie), protections de 1b, 1b-suite, étape 2, 3b et 5 (gardées ou sans objet, une par une), écrans
+   (`MembersPage.tsx`, onglet Partage), aperçu des droits (`ACCESS_NOTICES`), guide 13.
+5. **Texte exact du contrat** de la première tranche (`src/core/contracts/api/access.ts` et fichiers liés), vérifié par `tsc` **et**
+   `tests/unit/access.test.ts` (« plafond ») sur une copie jetable **hors dépôt** ; jamais écrit dans `src/`.
+6. **Découpage** en tranches (contrat, noyau, stockage et conversion, onglet Partage, écran des profils, retrait des rôles libres,
+   retrait de la grille), avec fichiers, ordre sur `access/service.ts` et `catalog.ts`, essais, préalables, et un chiffrage en heures
+   d'agent (« au moins »).
+7. **Questions au propriétaire** : seulement les règles métier nouvelles, **trois au plus**, chacune avec un exemple simple (prénoms)
+   et une recommandation ; les cas rares tranchés au plus prudent (D-267) et listés à part.
+
+**Fichiers** : `docs/conception/droits-simples-2026-12-01.md` (nouveau), cette fiche (journal, sous cette étape). Lecture de tout le
+reste, branches non intégrées comprises. Jamais un fichier de `src/`, `tests/` ni `.github/`. *(Orchestrateur, moment A, D-275.)*
+
+**Contrôle** : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS`. *(Orchestrateur, moment A, D-275.)*
+
+**Rapport final** : UC, fichiers, commandes, résultats, limites, questions proposées, cas tranchés. *(Orchestrateur, moment A, D-275.)*
+
+**Suite** : relecture indépendante de niveau 3 de la conception ; questions posées en une fois ; contrat de la première tranche écrit par
+la coordination (un seul titulaire) ; puis les tranches. *(Orchestrateur, moment A, D-275.)*
+
+
 ## Étapes suivantes (non lancées)
 
 | Étape | Contenu | Préalables |
 |---|---|---|
+| S0 | **à lancer le 2026-12-01** (consigne ci-dessus) : conception des droits simples (D-275) | D-275 ; relecture indépendante de la consigne |
 | 1b | **lancée le 2026-12-01** (consigne ci-dessus) : LST reconstruite sur la tête (n° 9 ; environ 1 600 lignes) | 1a intégrée ; G-0 relue (préalables remplis) |
 | 2 | **lancée le 2026-12-01** (consigne ci-dessus) : une seule aide « lit chaque élément » (n° 14), bruit du Journal (n° 15), marque du portefeuille (n° 24) | 1b ; BAO-4 étape 3 et BAO-8 intégrées ; passage PIL nommé |
 | 3b | **lancée le 2026-12-01** (consigne ci-dessus) : mots des droits et des refus | G-0 relue (rempli) |
 | 5 | **lancée le 2026-12-01** (consigne ci-dessus) : avertissement au viseur sans personne liée (n° 6), historique du lien personne-compte (n° 1, réponse 27) | BAO-4 étape 3 intégrée (rempli) |
-| G1a → G4b | la grille construite, tranche par tranche | G0 au contrat ; réponses du propriétaire |
-| 3c | `ACCESS_NOTICES` (aperçu des droits) en mots, après G1b | G1b intégrée |
-| cibles de module | les 19 capacités de module jamais accordées par une grille (ordre du jour, participants, pièces jointes, visa d'un document) : places au catalogue | avant G2 |
+| G1a → G4b | **arrêtées (D-275)** ; G1a intégrée, rien de branché (S0 dit si elle est reprise ou retirée) ; G1b-1 non intégrée | G0 au contrat ; réponses du propriétaire |
+| 3c | `ACCESS_NOTICES` (aperçu des droits) en mots, après la tranche des droits simples qui les change (D-275 ; découpage de S0) | G1b intégrée |
+| cibles de module | **arrêtée (D-275)** ; à reprendre par S0 si les rubriques en ont besoin : les 19 capacités de module jamais accordées par une grille (ordre du jour, participants, pièces jointes, visa d'un document) : places au catalogue | avant G2 |
 | 1b-suite | **lancée le 2026-12-01** (consigne ci-dessus) : fichier propre de l'aide « lit chaque élément » (1b-R1-D2), bouton de colonne grisé (D3), « N éléments » de la vue liste et total du résumé d'un projet (D5), source de lien non lue : réponse « introuvable » (m1) | 1b intégrée (fait) |
 | REGEN-P | la recette par type de REGEN branchée sur l'aide de l'étape 2 (`documents/service.ts`) | étape 2 intégrée |
 | 9 | ensemble sur le produit assemblé ; recette sur deux vrais PC par le propriétaire | étapes livrées |
@@ -2332,6 +2419,8 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
   trouvé ». Le contrôle ciblé reste à refaire par la coordination au moment C. *(EQUIPE-DROITS, étape 5.)*
 
 ## Questions au propriétaire
+
+- **2-D2.1 (relecture du moment C de l'étape 2 : une invitation à une réunion compte-t-elle pour « lire tout le projet » ?) — close par D-275 (1)** : une invitation ne donne aucun droit sur le projet ; « lire tout le projet » se juge par la Lecture du projet. *(Orchestrateur, D-275.)*
 
 Aucune ouverte : questions 1 et 2 répondues le 2026-11-27 ; 3 et 5 retirées (choix prudents appliqués) ; 4 non posée (règle stricte
 gardée). *(Orchestrateur, moment A, D-274.)*
