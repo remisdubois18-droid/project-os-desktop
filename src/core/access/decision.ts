@@ -21,7 +21,7 @@ import type {
 import type { Condition } from '../contracts/method';
 import { evaluateCondition } from '../domain/conditions';
 import { DEFAULT_GROUP, NATURE_LABELS, groupLabel, type CapabilityRule } from './catalog';
-import { MANAGER_READ_PERMISSIONS, MANAGER_READ_ROLE_ID, MANAGER_READ_ROLE_NAME, type DerivedRead } from './sharing';
+import { CUSTOM_SHARING_ROLE_ID, CUSTOM_SHARING_ROLE_NAME, MANAGER_READ_PERMISSIONS, MANAGER_READ_ROLE_ID, MANAGER_READ_ROLE_NAME, type DerivedRead } from './sharing';
 import type { CallTarget } from './targets';
 
 /** Valeur de règle qui désigne le compte courant (son nom, tel qu'utilisé dans les champs « personne »). */
@@ -150,6 +150,20 @@ export interface AccessState {
    * (`derivedReads`), jamais enregistrées. Lecture seule : uniquement les permissions du rôle Lecture, sur un projet.
    */
   derivedReads?: readonly DerivedRead[] | undefined;
+  /**
+   * Grilles compilées des accès personnalisés (G1b-1, D-274 ; décision (b) de la coordination) : une entrée par attribution
+   * à grille comprise, calculée par l'appelant à la lecture de l'état (`compileGridGrants`), jamais enregistrée et **jamais
+   * rangée dans les permissions d'un rôle** — `derivedReads` ne la voit donc pas (C8 : aucune lecture pour le N+1).
+   */
+  gridGrants?: readonly GridGrant[] | undefined;
+}
+
+/** Permissions compilées de la grille d'une attribution du rôle « Partage : Personnalisé », bornées à son projet. */
+export interface GridGrant {
+  assignmentId: string;
+  accountId: string;
+  projectId: string;
+  permissions: readonly AccessPermission[];
 }
 
 export interface Grant extends AccessGrantReason {
@@ -190,6 +204,25 @@ export function grantsFor(state: AccessState, accountId: string, rule: Capabilit
         assignmentId: `${MANAGER_READ_ROLE_ID}:${d.viaAccountId}:${d.projectId}`,
         roleId: MANAGER_READ_ROLE_ID,
         roleName: MANAGER_READ_ROLE_NAME,
+        permissionIndex: index,
+        scope,
+        scopeText: scopeText(scope, projectName),
+        rule: null,
+        ruleText: null,
+      });
+    });
+  }
+  // Accès personnalisés (G1b-1) : boucle sœur de celle des lectures dérivées ; la portée reste dans le projet de l'attribution.
+  for (const g of state.gridGrants ?? []) {
+    if (g.accountId !== accountId) continue;
+    g.permissions.forEach((perm, index) => {
+      if (!selectorCovers(perm.grant, rule)) return;
+      const scope = intersectScope({ kind: 'project', projectId: g.projectId }, perm.scope);
+      if (!scope) return;
+      out.push({
+        assignmentId: g.assignmentId,
+        roleId: CUSTOM_SHARING_ROLE_ID,
+        roleName: CUSTOM_SHARING_ROLE_NAME,
         permissionIndex: index,
         scope,
         scopeText: scopeText(scope, projectName),

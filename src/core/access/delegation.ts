@@ -36,6 +36,14 @@ export function heldPermissions(state: AccessState, accountId: string): Held[] {
     if (d.accountId !== accountId) continue;
     for (const p of MANAGER_READ_PERMISSIONS) out.push({ grant: p.grant, scope: { kind: 'project', projectId: d.projectId }, rule: null });
   }
+  // Accès personnalisés (G1b-1) : mêmes entrées que `grantsFor`, bornées au projet de l'attribution.
+  for (const g of state.gridGrants ?? []) {
+    if (g.accountId !== accountId) continue;
+    for (const p of g.permissions) {
+      const scope = intersectScope({ kind: 'project', projectId: g.projectId }, p.scope);
+      if (scope) out.push({ grant: p.grant, scope, rule: null });
+    }
+  }
   return out;
 }
 
