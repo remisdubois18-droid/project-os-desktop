@@ -79,8 +79,12 @@ export const PROFILE_WHOLE_PROJECT_METHODS = [
   'projects.resolveLeftBehind',
 ] as const;
 
-/** Tenir la liste des personnes sans en retirer personne (§ 2.3) : Modification sur **toutes** les rubriques d'un projet. */
-export const PROFILE_PEOPLE_LIST_WRITES = ['people.add', 'people.markDistinct', 'people.merge', 'people.rename', 'people.setAccount', 'people.unmarkDistinct', 'people.unmerge'] as const;
+/**
+ * Tenir la liste des personnes sans en retirer personne (§ 2.3) : Modification sur **toutes** les rubriques d'un projet.
+ * `people.merge` n'y est plus (S2b) : fusionner deux personnes en efface une, c'est le droit de `people.remove`
+ * (`PROFILE_OUTSIDE_PROJECT_DELETE_SIBLINGS`). `people.unmerge` reste ici : défaire une fusion n'efface rien.
+ */
+export const PROFILE_PEOPLE_LIST_WRITES = ['people.add', 'people.markDistinct', 'people.rename', 'people.setAccount', 'people.unmarkDistinct', 'people.unmerge'] as const;
 
 /**
  * Hors des projets, en Modification (§ 2.3, « Sur tout l'espace ») : méthodes en brouillon, modèles de documents, modèles
@@ -113,8 +117,11 @@ export const PROFILE_OUTSIDE_PROJECT_DELETE_METHODS = ['methods.archiveDraft', '
  * `methods.deleteDraft` est l'ancien nom de `methods.archiveDraft` (« Archiver un brouillon de méthode (ancien appel) ») ;
  * `methods.restoreDraft` et `boardmodel.restore` font revenir ce qui est archivé (même main qu'archiver, § 2.2).
  * `boardmodel.restore` a la même limite que `boardmodel.archive` (`anyAccount`).
+ *
+ * `people.merge` (S2b, décision de la coordination à l'intégration de S2a) : fusionner deux personnes en efface une
+ * (`people/service.ts`, `DELETE FROM people`) — même droit que `people.remove`. Les cinq du cas 20 restent ceux du § 2.2.
  */
-export const PROFILE_OUTSIDE_PROJECT_DELETE_SIBLINGS = ['methods.deleteDraft', 'methods.restoreDraft', 'boardmodel.restore'] as const;
+export const PROFILE_OUTSIDE_PROJECT_DELETE_SIBLINGS = ['methods.deleteDraft', 'methods.restoreDraft', 'boardmodel.restore', 'people.merge'] as const;
 
 /**
  * Lectures de l'assistant qui ne sont pas des aperçus : historique des demandes et des questions, liste des champs remplis,

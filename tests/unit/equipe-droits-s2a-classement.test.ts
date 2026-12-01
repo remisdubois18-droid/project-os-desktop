@@ -144,7 +144,8 @@ describe('S2a, point 1 : classement de chaque capacité du catalogue', () => {
       ['timesheets.set', { kind: 'own-time' }],
       ['timesheets.setRemaining', { kind: 'own-time' }],
       ['people.add', { kind: 'people-list' }],
-      ['people.merge', { kind: 'people-list' }],
+      // S2b, point 2 : fusionner efface une personne — même place que `people.remove` (avant : `people-list`).
+      ['people.merge', { kind: 'workspace' }],
       ['people.remove', { kind: 'workspace' }],
       ['methods.createDraft', { kind: 'workspace' }],
       ['documents.updateTemplate', { kind: 'workspace' }],
