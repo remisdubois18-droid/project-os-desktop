@@ -20,7 +20,7 @@ import type { ProjectContext } from '../types';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { loadTeamCalendar } from './views/use-plan-days';
-import { useReadsEachItem } from './views/use-sort-state';
+import { useReadsEachItem } from './reads-each-item';
 
 /** Vrai si la méthode du projet porte des demandes de changement (onglet affiché). */
 export function hasChangeType(ctx: ProjectContext): boolean {
