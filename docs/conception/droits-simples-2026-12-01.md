@@ -255,8 +255,8 @@ peut pas : Supprimer un objet. Demandez ce droit à une personne qui gère les a
 **Sur tout l'espace.** Un profil donné « sur tout l'espace » vaut ce profil sur chaque projet, présent et à venir. Hors des projets :
 
 - créer un projet : tout compte actif, comme aujourd'hui (D-31) ;
-- tenir la liste des personnes (ajouter, renommer, fusionner, relier à un compte ; **retirer** une personne : § 2.2, « Hors des
-  projets ») : le propriétaire d'un projet, l'administrateur, et
+- tenir la liste des personnes (ajouter, renommer, relier à un compte ; **retirer** une personne et **fusionner** deux personnes,
+  qui en efface une : § 2.2, « Hors des projets », décision de la coordination à l'intégration de S2a) : le propriétaire d'un projet, l'administrateur, et
   un compte en Modification sur **toutes** les rubriques d'au moins un projet (c'est qui la tient aujourd'hui, D-255) ; jamais se
   relier soi-même (réponse 10) ;
 - méthodes en brouillon, modèles de documents, modèles de tableau, critères du portefeuille, packs : seulement un compte en
@@ -917,8 +917,8 @@ on peut la faire revenir. Archiver, c'est quel droit ?
       ordinaire à l'échelle de l'espace (l. 213, 550, 400 **[V]**), tenue par un « Responsable de projet » d'espace ; demain ce
       compte, converti en « Modification » sans Suppression (réponse 2 de D-276), ne le peut plus ;
     - `people.remove` : aujourd'hui qui tient la liste des personnes sur une portée quelconque (l. 1284, `anyScope` **[V]** :
-      par exemple le propriétaire d'un projet ou un compte en Modification sur un projet) ; demain ces comptes ajoutent,
-      renomment et fusionnent encore, mais ne retirent plus personne.
+      par exemple le propriétaire d'un projet ou un compte en Modification sur un projet) ; demain ces comptes ajoutent et renomment encore, mais ne retirent ni ne fusionnent plus personne (`people.merge` a le droit de
+      `people.remove`, S2b).
 
 **Les cas qui retirent quelque chose aux comptes d'aujourd'hui** (relance 1, m10) : **1, 2, 3, 4, 10, 12, 15, 16, 17**, et le
 cas 20 ajouté par cette relance. Une phrase simple chacun, à lire par le propriétaire :
