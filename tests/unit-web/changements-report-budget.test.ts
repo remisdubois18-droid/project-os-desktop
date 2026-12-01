@@ -170,3 +170,23 @@ describe('aperçu du report au budget', () => {
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Confirmer le report au budget/);
   });
 });
+
+describe('envelopeValueOf : seule valeur du champ d’enveloppe, dans la fiche déjà chargée (relance 2, D-274)', () => {
+  const setup = (envelopeField: string | null) => ({ envelopeField }) as never;
+  const project = (fields: Record<string, unknown>) => ({ fields }) as never;
+
+  it('champ désigné et présent : sa valeur, telle quelle (0 compris)', () => {
+    expect(B.envelopeValueOf(setup('enveloppe_budgetaire'), project({ enveloppe_budgetaire: 10000 }))).toBe(10000);
+    expect(B.envelopeValueOf(setup('enveloppe_budgetaire'), project({ enveloppe_budgetaire: 0 }))).toBe(0);
+  });
+  it('champ désigné et absent de la fiche : undefined', () => {
+    expect(B.envelopeValueOf(setup('enveloppe_budgetaire'), project({ autre: 5 }))).toBeUndefined();
+  });
+  it('aucun champ désigné : undefined, même si la fiche porte une enveloppe', () => {
+    expect(B.envelopeValueOf(setup(null), project({ enveloppe_budgetaire: 10000 }))).toBeUndefined();
+  });
+  it('une autre clé de la fiche n’est jamais lue', () => {
+    expect(B.envelopeValueOf(setup('enveloppe_budgetaire'), project({ enveloppe_budgetaire: 10000, budget: 7, enveloppe: 9 }))).toBe(10000);
+    expect(B.envelopeValueOf(setup('budget'), project({ enveloppe_budgetaire: 10000 }))).toBeUndefined();
+  });
+});
