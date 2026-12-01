@@ -304,3 +304,151 @@ describe('report au budget', () => {
     expect(denials()).toBe(before);
   });
 });
+
+/* ------------------------------------------------------------------ relance 2 (D-274) : essais des chemins restants du report */
+
+/**
+ * Compte réel de l'application : l'équipe est activée (le compte courant devient administrateur), puis un compte « Lou » reçoit un rôle de
+ * droits listés ; `asLou()` et `asAdmin()` changent de compte comme l'écran (le client relit le compte attendu).
+ */
+async function withLou(app: BackendApp, projectId: string, methods: string[]) {
+  const admin = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+  const scope = { kind: 'project' as const, projectId };
+  const role = await app.call('access.createRole', { name: 'Lou', permissions: methods.map((method): AccessPermission => ({ grant: { kind: 'capability', method }, scope })) });
+  const lou = await app.call('access.createAccount', { name: 'Lou' });
+  await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
+  const as = async (id: string) => {
+    await app.call('access.selectAccount', { accountId: id });
+    resetExpectedAccount();
+  };
+  return { asLou: () => as(lou.id), asAdmin: () => as(admin.id) };
+}
+/** Appels de l'écran, notés (le pont d'essai les envoie à l'application réelle). */
+const spied = () => {
+  const methods: string[] = [];
+  const fn = (m: string, p: unknown) => {
+    methods.push(m);
+    return (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
+  };
+  return { methods, fn };
+};
+/** Espaces insécables du montant ramenés à l'espace ordinaire, pour comparer le texte dit. */
+const plain = (t: string) => t.replace(/[\u00a0\u202f]/g, ' ');
+const ENV = { field: 'enveloppe_budgetaire', before: 10000, after: 11000 };
+
+describe('relance 2 : ligne refusée après la hausse de l’enveloppe', () => {
+  it('Marc approuve « Grue » à 1 000 € ; Lou n’a pas items.create : refus dit, enveloppe relevée, aucune trace ; « Annuler » remet 10 000 sans items.delete ni links.delete', async () => {
+    const { app, project, def, approve } = await setup();
+    const grue = await approve('Grue', 1000);
+    const items = (await app.call('items.list', { projectId: project.id })) as Item[];
+    const p = proposal(def, items, grue.id, await projectOf(app, project.id));
+    expect(p.preview!.envelope).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 10000, after: 11000 });
+    const { asLou, asAdmin } = await withLou(app, project.id, ['projects.get', 'projects.update', 'links.create', 'links.delete', 'items.delete']);
+    await asLou();
+
+    const w = spied();
+    const out = (await (B.applyBudgetReport as AnyFn)(w.fn as never, { projectId: project.id, changeId: grue.id, params: p.params, envelope: ENV, projectRev: p.preview!.projectRev } as never)) as Outcome;
+    expect(out).toMatchObject({ line: null, stale: false, envelopeRaised: true, traceWhy: null });
+    expect(out.why).toEqual(expect.stringContaining('items.create'));
+    expect(out.undo).toEqual({ projectId: project.id, line: null, linkId: null, envelope: ENV });
+    // Hausse écrite, création refusée, aucune trace tentée.
+    expect(w.methods).toEqual(['projects.update', 'items.create']);
+    await asAdmin();
+    expect(await envelopeOf(app, project.id)).toBe(11000);
+    expect((await budgetOf(app, project.id)).lines.map((l) => l.title)).toEqual(['Licences']);
+    expect(await tracesOf(app, def, project.id, grue.id)).toEqual([]);
+
+    // Paul voit l'enveloppe remise : sans ligne, « Annuler » saute la corbeille et le lien.
+    await asLou();
+    const u = spied();
+    const res = (await (B.undoBudgetReport as AnyFn)(u.fn as never, out.undo as never, ALL as never)) as UndoResult;
+    expect(res).toEqual({ lineDeleted: false, lineWhy: null, lineNoRight: false, linkKept: null, linkNoRight: false, envelope: { status: 'restored', value: 10000 } });
+    expect(u.methods).toEqual(['projects.get', 'projects.update']);
+    expect(plain((B.budgetUndoSentence as AnyFn)(res as never, '' as never, '€' as never) as string)).toBe('Report au budget annulé. Enveloppe remise à 10 000 €.');
+    await asAdmin();
+    expect(await envelopeOf(app, project.id)).toBe(10000);
+    expect((await budgetOf(app, project.id)).envelope?.value).toBe(10000);
+  });
+
+  it('variantes : enveloppe changée entre-temps (12 000) : non touchée, dite ; compte sans projects.update : gardée sans appel, dite', async () => {
+    const { app, project, def, approve } = await setup();
+    const grue = await approve('Grue', 1000);
+    const items = (await app.call('items.list', { projectId: project.id })) as Item[];
+    const p = proposal(def, items, grue.id, await projectOf(app, project.id));
+    const { asLou, asAdmin } = await withLou(app, project.id, ['projects.get', 'projects.update']);
+    await asLou();
+    const out = (await (B.applyBudgetReport as AnyFn)(call as never, { projectId: project.id, changeId: grue.id, params: p.params, envelope: ENV, projectRev: p.preview!.projectRev } as never)) as Outcome;
+    expect(out).toMatchObject({ line: null, envelopeRaised: true });
+    // Hugo change l'enveloppe à 12 000.
+    const now = (await (call as unknown as (m: string, p: unknown) => Promise<{ project: { rev: number } }>)('projects.get', { id: project.id })).project;
+    await (call as unknown as AnyFn)('projects.update' as never, { id: project.id, rev: now.rev, fields: { enveloppe_budgetaire: 12000 } } as never);
+    const w = spied();
+    const changed = (await (B.undoBudgetReport as AnyFn)(w.fn as never, out.undo as never, ALL as never)) as UndoResult;
+    expect(changed).toMatchObject({ lineDeleted: false, envelope: { status: 'changed' } });
+    expect(w.methods).toEqual(['projects.get']);
+    expect(plain((B.budgetUndoSentence as AnyFn)(changed as never, '' as never, '€' as never) as string)).toBe('Report au budget annulé. L’enveloppe a changé depuis le report : elle n’est pas remise.');
+    await asAdmin();
+    expect(await envelopeOf(app, project.id)).toBe(12000);
+
+    // Sans projects.update : aucun appel, enveloppe gardée.
+    const n = spied();
+    const noRight = (await (B.undoBudgetReport as AnyFn)(n.fn as never, out.undo as never, { ...ALL, envelope: false } as never)) as UndoResult;
+    expect(noRight.envelope).toEqual({ status: 'no_right' });
+    expect(n.methods).toEqual([]);
+    expect(plain((B.budgetUndoSentence as AnyFn)(noRight as never, '' as never, '€' as never) as string)).toBe('Report au budget annulé. Enveloppe gardée : votre compte ne peut pas modifier le projet.');
+    expect(await envelopeOf(app, project.id)).toBe(12000);
+  });
+});
+
+describe('relance 2 : « Annuler » compare la valeur de l’enveloppe, jamais le rev', () => {
+  const reported = async () => {
+    const { app, project, def, approve } = await setup();
+    const grue = await approve('Grue', 1000);
+    const items = (await app.call('items.list', { projectId: project.id })) as Item[];
+    const out = await report(project.id, grue.id, proposal(def, items, grue.id, await projectOf(app, project.id)));
+    expect(await envelopeOf(app, project.id)).toBe(11000);
+    return { app, project, out };
+  };
+  const setEnvelope = async (app: BackendApp, id: string, fields: Record<string, unknown>) => {
+    const now = await projectOf(app, id);
+    return app.call('projects.update', { id, rev: now.rev, ...fields });
+  };
+
+  it('(a) Claire change la description : l’enveloppe garde 11 000, remise à 10 000 avec le rev relu (non celui de l’aperçu)', async () => {
+    const { app, project, out } = await reported();
+    const reportedRev = (await projectOf(app, project.id)).rev;
+    await setEnvelope(app, project.id, { description: 'Description changée par Claire' });
+    const fresh = await projectOf(app, project.id);
+    expect(fresh.rev).toBeGreaterThan(reportedRev);
+    const w: { method: string; params: unknown }[] = [];
+    const fn = (m: string, p: unknown) => {
+      w.push({ method: m, params: p });
+      return (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
+    };
+    const u = (await (B.undoBudgetReport as AnyFn)(fn as never, out.undo as never, ALL as never)) as UndoResult;
+    expect(u.envelope).toEqual({ status: 'restored', value: 10000 });
+    expect(w.find((x) => x.method === 'projects.update')!.params).toEqual({ id: project.id, rev: fresh.rev, fields: { enveloppe_budgetaire: 10000 } });
+    expect(await envelopeOf(app, project.id)).toBe(10000);
+    expect((await projectOf(app, project.id)).description).toBe('Description changée par Claire');
+  });
+
+  it('(b) Hugo met 12 000 puis remet 11 000 : la valeur seule fait foi, remise à 10 000', async () => {
+    const { app, project, out } = await reported();
+    await setEnvelope(app, project.id, { fields: { enveloppe_budgetaire: 12000 } });
+    await setEnvelope(app, project.id, { fields: { enveloppe_budgetaire: 11000 } });
+    const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never, ALL as never)) as UndoResult;
+    expect(u.envelope).toEqual({ status: 'restored', value: 10000 });
+    expect(await envelopeOf(app, project.id)).toBe(10000);
+  });
+
+  it('(c) enveloppe restée à 12 000 : non touchée, dite ; aucune copie de l’enveloppe', async () => {
+    const { app, project, out } = await reported();
+    await setEnvelope(app, project.id, { fields: { enveloppe_budgetaire: 12000 } });
+    const rev = (await projectOf(app, project.id)).rev;
+    const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never, ALL as never)) as UndoResult;
+    expect(u.envelope).toEqual({ status: 'changed' });
+    expect(await envelopeOf(app, project.id)).toBe(12000);
+    expect((await projectOf(app, project.id)).rev).toBe(rev);
+  });
+});
+
