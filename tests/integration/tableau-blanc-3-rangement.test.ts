@@ -104,8 +104,10 @@ describe('TB-3 — créer, enregistrer, relire un tableau blanc', () => {
     const board = sampleWhiteboard();
     const cases: [unknown, RegExp][] = [
       [{ ...board, schemaVersion: 1 }, /un tableau blanc s’écrit en version 2/],
-      [{ ...board, schemaVersion: 3 }, /un tableau blanc s’écrit en version 2|version plus récente/],
-      [{ ...board, images: [] }, /Tableau blanc : champ inconnu « images »/],
+      // TB-7 : la version 3 est celle d'un tableau blanc à image ; sans image, elle est refusée (version 2 attendue).
+      [{ ...board, schemaVersion: 3 }, /un tableau blanc sans image s’écrit en version 2/],
+      [{ ...board, schemaVersion: 4 }, /un tableau blanc s’écrit en version 2|version plus récente/],
+      [{ ...board, images: [] }, /Tableau blanc : liste d’images vide/],
       [{ ...board, nodes: [{ id: 'a', label: 'A', shape: 'topic', x: 0, y: 0 }], edges: [] }, /Élément : forme inconnue/],
       [{ ...board, nodes: [{ id: 'a', label: Array.from({ length: 31 }, () => 'x').join('\n'), shape: 'note', x: 0, y: 0 }], edges: [] }, /Note : plus de 30 lignes/],
       [{ ...board, nodes: [{ id: 'a', label: 'deux\nlignes', shape: 'rect', x: 0, y: 0 }], edges: [] }, /Élément : le libellé ne peut contenir ni saut de ligne/],
