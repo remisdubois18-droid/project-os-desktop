@@ -61,3 +61,9 @@ export function wholeColumnGestures(readsEach: boolean | null, rights: { copy: b
   const whole = readsEach === true;
   return { copy: whole && rights.copy, moveAll: whole && rights.moveAll, archiveAll: whole && rights.archiveAll };
 }
+
+/**
+ * Mention de la carte d'un projet dont le compte ne lit pas chaque élément (EQUIPE-DROITS 1b-suite, point m6 de la coordination, suite de
+ * (f)) : ses nombres sont ceux de ses éléments lus (`projects.list`, décision (j)) ; la carte le dit, entre parenthèses après les nombres.
+ */
+export const CARD_PARTIAL_READ = 'éléments que vous lisez';
