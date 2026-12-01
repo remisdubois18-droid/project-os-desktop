@@ -12,9 +12,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { writeLibraryPackage } from '../../src/backend/modules/documents/docx';
 import { RESTRICTION_REPORT_KEY } from '../../src/backend/modules/documents/service';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Binding } from '../../src/core/contracts/api/documents';
+import { libraryTemplate } from '../../src/core/documents/library';
+import { resolveQualityConfig } from '../../src/core/quality/config';
+import { campaignRestriction } from '../../src/core/quality/proces-verbal';
 import { readPart } from '../fixtures/documents/docx-builder';
 import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -68,10 +72,13 @@ describe('documents.generate avec restrictLists', () => {
     expect(xml).toContain('Exécution C1 a');
     expect(xml).toContain('Exécution C1 b');
     expect(xml).not.toContain('Exécution C2 a');
-    expect(g.report.lists).toEqual([{ slot: 'verifications', label: 'Exécutions', rows: 2 }]);
+    expect(g.report.lists).toEqual([
+      { slot: 'verifications', label: 'Exécutions', rows: 2 },
+      { slot: 'reserves_campagne', label: 'Réserves', rows: 1 },
+    ]);
     expect(g.report.restricted).toEqual([
       { typeKey: 'execution', label: 'Exécution', rows: 2 },
-      { typeKey: 'reserve', label: 'Réserve', rows: 0 },
+      { typeKey: 'reserve', label: 'Réserve', rows: 1 },
     ]);
     // Aucune décision, aucun signataire, aucune date de décision écrits par le produit : valeurs absentes signalées.
     expect(g.report.missing.map((m) => m.slot)).toEqual(expect.arrayContaining(['decision', 'date_decision', 'signataires']));
@@ -101,7 +108,7 @@ describe('documents.generate avec restrictLists', () => {
     });
     expect(storedReport(g.version.id)[RESTRICTION_REPORT_KEY]).toEqual([
       { typeKey: 'execution', itemIds: [ids.e1, ids.e3] },
-      { typeKey: 'reserve', itemIds: [] },
+      { typeKey: 'reserve', itemIds: [ids.r1] },
     ]);
     const responses = [g, await app.call('documents.get', { documentId: g.document.item.id }), await app.call('documents.list', { projectId }), await app.call('documents.divergences', { documentId: g.document.item.id })];
     for (const r of responses) {
@@ -138,12 +145,12 @@ describe('documents.generate avec restrictLists', () => {
     expect(xml).not.toContain('Exécution C2 nouvelle');
     expect(r.report.restricted).toEqual([
       { typeKey: 'execution', label: 'Exécution', rows: 2 },
-      { typeKey: 'reserve', label: 'Réserve', rows: 0 },
+      { typeKey: 'reserve', label: 'Réserve', rows: 1 },
     ]);
     expect(r.report.notices?.join(' ')).toMatch(/limitées comme à la version 1/);
     expect(storedReport(r.version.id)[RESTRICTION_REPORT_KEY]).toEqual([
       { typeKey: 'execution', itemIds: [ids.e1, ids.e3] },
-      { typeKey: 'reserve', itemIds: [] },
+      { typeKey: 'reserve', itemIds: [ids.r1] },
     ]);
   });
 
@@ -182,7 +189,7 @@ describe('sous un compte qui ne lit pas les exécutions (D-267)', () => {
     const doc = await app.call('documents.get', { documentId: g.document.item.id });
     expect(doc.versions[0]!.report!.restricted).toEqual([
       { typeKey: 'execution', label: 'Exécution', rows: 2 },
-      { typeKey: 'reserve', label: 'Réserve', rows: 0 },
+      { typeKey: 'reserve', label: 'Réserve', rows: 1 },
     ]);
     // Réponse ou refus : ni l'une ni l'autre ne rend un identifiant rangé.
     const attempt = (r: Promise<unknown>) => r.catch((e: unknown) => e);
@@ -202,5 +209,123 @@ describe('export anonymisé', () => {
     await app.call('backup.exportData', { destination: dest, plain: true, privacy: { anonymizeOthers: true } });
     const text = readFileSync(dest, 'utf8');
     expect(text).not.toContain('Sandrine Visa');
+  });
+});
+
+/**
+ * BAO-14 M5 et procès-verbal version 2 (UC-25 ; passage CH-279) : liste `reserves_campagne` (réserves de la campagne). La
+ * restriction vient de `campaignRestriction` (la même que le bouton « Procès-verbal »).
+ */
+describe('procès-verbal version 2 : liste des réserves de la campagne', () => {
+  const def = methodePV(KEY);
+  const config = resolveQualityConfig(def).config!;
+  const restrictionOf = async (campaignId: string) => campaignRestriction(def, config, await app.call('items.list', { projectId }), campaignId);
+  const reserveRows = (r: { restricted?: { typeKey: string; rows: number }[] }) => r.restricted?.find((x) => x.typeKey === 'reserve')?.rows;
+
+  /** Copie du procès-verbal ajoutée par une version plus ancienne de l'application (version 1 : sans `reserves_campagne`). */
+  async function copieV1(): Promise<{ templateId: string }> {
+    const v2 = libraryTemplate('generique.pv_recette')!;
+    const v1 = { ...v2, version: 1, blocks: v2.blocks.filter((b) => !('list' in b && b.list === 'reserves_campagne')) };
+    const path = join(env.root, 'pv-v1.docx');
+    writeLibraryPackage(v1, path);
+    const t = await app.call('documents.importTemplate', { sourcePath: path, name: 'PV v1', methodKey: KEY, typeKey: 'document' });
+    app.requireSession().db.run("UPDATE document_templates SET origin = 'library', origin_ref = 'generique.pv_recette v1' WHERE id = ?", t.id);
+    const bindings = PV_BINDINGS.filter((b) => b.slot !== 'reserves_campagne');
+    await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: bindings as unknown as Binding[] });
+    await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
+    return { templateId: t.id };
+  }
+
+  it('la bibliothèque donne le procès-verbal en version 2 avec la liste reserves_campagne', async () => {
+    const t = await app.call('documents.getTemplate', { templateId });
+    expect(t.originRef).toBe('generique.pv_recette v2');
+    expect(t.versions[0]!.slots.find((x) => x.slot === 'reserves_campagne')).toMatchObject({ kind: 'list', columns: ['ref', 'statut', 'titre'] });
+  });
+
+  it('Marc, campagne CP-1 : la liste « Réserves » porte sa réserve, jamais celle de CP-2 ni « Réserve d’ailleurs » ; 1 réserve dite', async () => {
+    await create('reserve', 'Réserve CP-2', { campagne: ids.c2 });
+    await create('reserve', 'Réserve d’ailleurs');
+    const g = await app.call('documents.generate', { projectId, templateId, title: 'PV CP-1', restrictLists: await restrictionOf(ids.c1!) });
+    const xml = readPart(g.version.absolutePath);
+    expect(xml).toContain('Réserve C1');
+    expect(xml).not.toContain('Réserve CP-2');
+    expect(xml).not.toContain('Réserve d’ailleurs');
+    expect(g.report.lists.find((l) => l.slot === 'reserves_campagne')).toEqual({ slot: 'reserves_campagne', label: 'Réserves', rows: 1 });
+    expect(reserveRows(g.report)).toBe(1);
+  });
+
+  it('Paul, sans restrictLists : toutes les réserves du projet, comme une liste ordinaire', async () => {
+    await create('reserve', 'Réserve CP-2', { campagne: ids.c2 });
+    await create('reserve', 'Réserve d’ailleurs');
+    const g = await app.call('documents.generate', { projectId, templateId, title: 'PV complet' });
+    const xml = readPart(g.version.absolutePath);
+    for (const t of ['Réserve C1', 'Réserve CP-2', 'Réserve d’ailleurs']) expect(xml).toContain(t);
+    expect(g.report.lists.find((l) => l.slot === 'reserves_campagne')?.rows).toBe(3);
+    expect(g.report.restricted).toBeUndefined();
+  });
+
+  it('Claire régénère : la réserve rangée est réappliquée, la liste ne s’élargit pas', async () => {
+    const g = await app.call('documents.generate', { projectId, templateId, title: 'PV CP-1', restrictLists: await restrictionOf(ids.c1!) });
+    await create('reserve', 'Réserve CP-2 nouvelle', { campagne: ids.c2 });
+    await create('reserve', 'Réserve C1 tardive', { campagne: ids.c1 });
+    const r = await app.call('documents.generate', { projectId, templateId, documentId: g.document.item.id });
+    const xml = readPart(r.version.absolutePath);
+    expect(xml).toContain('Réserve C1');
+    expect(xml).not.toContain('Réserve CP-2 nouvelle');
+    expect(xml).not.toContain('Réserve C1 tardive');
+    expect(reserveRows(r.report)).toBe(1);
+    expect((storedReport(r.version.id)[RESTRICTION_REPORT_KEY] as { typeKey: string; itemIds: string[] }[]).find((x) => x.typeKey === 'reserve')).toEqual({ typeKey: 'reserve', itemIds: [ids.r1] });
+  });
+
+  it('Nadia lit les exécutions mais pas les réserves : procès-verbal version 2 refusé (refus d’aujourd’hui, même texte), rien écrit ; la copie version 1 se génère', async () => {
+    // Le modèle refusé est bien la version 2 (sa liste « reserves_campagne » est dans le fichier).
+    expect((await app.call('documents.getTemplate', { templateId })).originRef).toBe('generique.pv_recette v2');
+    const v1 = await copieV1();
+    const restriction = await restrictionOf(ids.c1!);
+    const st = await app.call('access.enableTeam', { confirm: true });
+    const adminId = st.currentAccount!.id;
+    const nadia = await app.call('access.createAccount', { name: 'Nadia' });
+    const readType = (typeKey: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey } });
+    const perms: AccessPermission[] = [
+      { grant: { kind: 'capability', method: 'projects.get' }, scope: WS },
+      ...['document', 'execution', 'cas_test', 'campagne'].map(readType),
+      // Écriture sur l'espace (comme « Zcr » d'acces-regeneration) : créer le document ; aucune lecture des réserves.
+      { grant: { kind: 'nature', nature: 'write' }, scope: WS },
+    ];
+    const role = await app.call('access.createRole', { name: 'Recette sans réserves', permissions: perms });
+    await app.call('access.assign', { accountId: nadia.id, roleId: role.id, scope: WS });
+    const db = app.requireSession().db;
+    const count = () => JSON.stringify(['document_details', 'document_versions', 'items', 'events'].map((t) => db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n));
+    await app.call('access.selectAccount', { accountId: nadia.id });
+    await expect(app.call('items.get', { id: ids.r1! })).rejects.toMatchObject({ code: expect.stringMatching(/FORBIDDEN|NOT_FOUND/) });
+    const before = count();
+    await expect(app.call('documents.generate', { projectId, templateId, title: 'PV CP-1', restrictLists: restriction })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: 'Génération refusée : le modèle reprend des éléments que le compte « Nadia » ne peut pas lire ; celui qui génère un document complet doit pouvoir lire tout ce qu’il reprend. Demandez cette lecture à une personne qui gère les droits de l’espace.',
+      details: { capability: 'documents.generate', reason: 'generation_unread' },
+    });
+    expect(count()).toBe(before);
+    // Témoin : la même personne, la même restriction, la copie version 1 (sans liste des réserves) : générée.
+    const ok = await app.call('documents.generate', { projectId, templateId: v1.templateId, title: 'PV CP-1 v1', restrictLists: restriction });
+    expect(readPart(ok.version.absolutePath)).not.toContain('Réserve C1');
+    await app.call('access.selectAccount', { accountId: adminId });
+  });
+
+  it('Hugo garde une copie ajoutée en version 1 : elle reste en version 1, le dit, et se génère comme avant (sans liste des réserves)', async () => {
+    const v1 = await copieV1();
+    const t = await app.call('documents.getTemplate', { templateId: v1.templateId });
+    expect(t.originRef).toBe('generique.pv_recette v1');
+    expect(t.catalogNotices).toContain('Une version plus récente du modèle fourni existe (v2) : votre copie n’est pas modifiée ; ajoutez la nouvelle si vous le souhaitez.');
+    expect(t.versions[0]!.slots.map((x) => x.slot)).not.toContain('reserves_campagne');
+    const g = await app.call('documents.generate', { projectId, templateId: v1.templateId, title: 'PV v1', restrictLists: await restrictionOf(ids.c1!) });
+    const xml = readPart(g.version.absolutePath);
+    expect(xml).toContain('Exécution C1 a');
+    expect(xml).not.toContain('Exécution C2 a');
+    expect(xml).not.toContain('Réserve C1');
+    expect(g.report.lists).toEqual([{ slot: 'verifications', label: 'Exécutions', rows: 2 }]);
+    // Ajouter de nouveau depuis la bibliothèque crée un autre modèle en version 2 ; la copie reste en version 1.
+    const again = await app.call('documents.addFromLibrary', { libraryKey: 'generique.pv_recette' });
+    expect(again.originRef).toBe('generique.pv_recette v2');
+    expect((await app.call('documents.getTemplate', { templateId: v1.templateId })).originRef).toBe('generique.pv_recette v1');
   });
 });

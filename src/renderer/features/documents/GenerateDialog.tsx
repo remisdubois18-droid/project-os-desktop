@@ -32,7 +32,7 @@ export function GenerateDialog({
   templateId?: string | null;
   onClose: () => void;
   onDone: (id: string) => void;
-  restrictLists?: { typeKey: string; itemIds: string[] }[];
+  restrictLists?: import('../../../core/contracts/api/documents').ListRestriction[];
   restrictNotes?: string[];
 }) {
   const restriction = !documentId && restrictLists ? restrictLists : undefined;

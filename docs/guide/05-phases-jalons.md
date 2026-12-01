@@ -230,10 +230,11 @@ propres états « réussi » et « en échec ».
   propose aucune, même s’il existe un procès-verbal précédent. Chaque procès-verbal est un nouveau document ;
   « Régénérer » garde les éléments retenus la première fois. Reliez « signataires » à un champ de type « personne » du
   document, sinon les noms ne sont pas remplacés dans un export anonymisé (la fenêtre le rappelle). Le bouton n’apparaît
-  qu’avec le droit de générer un document, sur un projet qui n’est ni clôturé ni archivé. Limites : la liste des réserves
-  de la campagne attend la version 2 du modèle (BAO-13) ; après la version 2 du modèle, générez un nouveau
-  procès-verbal. Un poste d’une version plus ancienne qui régénère ou compare ce document élargit la liste ; un compte
-  qui ne lit pas toutes les exécutions du projet ne génère pas le procès-verbal.
+  qu’avec le droit de générer un document, sur un projet qui n’est ni clôturé ni archivé. Limites : après la version 2 du
+  modèle, générez un nouveau procès-verbal ; un modèle déjà ajouté en version 1 reste en version 1, sans liste des
+  réserves (sa fiche signale la version 2) : ajoutez de nouveau le procès-verbal générique depuis la bibliothèque. Un poste
+  d’une version plus ancienne qui régénère ou compare ce document élargit la liste ; un compte qui ne lit pas toutes les
+  exécutions du projet, ni toutes les réserves, ne génère pas le procès-verbal.
 
 Sur une copie partielle, les compteurs ne portent que sur les éléments visibles, et la page le dit. Le logiciel n’écrit
 jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un procès-verbal.

@@ -101,6 +101,7 @@ import { generationStartValues } from '../../../core/documents/generation-fields
 import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, checkOtherProjectSource, OTHER_PROJECT_NOTE, parseCarryOver, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, isOtherProjectTrace, type CarryOverTrace, type CarryOverValue } from '../../../core/documents/reuse';
 import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/contracts/api/documents';
+import type { ListRestriction } from '../../../core/contracts/api/documents';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { plural } from '../../../core/domain/text';
 
@@ -245,9 +246,6 @@ const projectDeletedAt = (project: object): string | null => {
 };
 
 type CarryOverParam = NonNullable<z.infer<(typeof documentsParams)['documents.generate']>['carryOver']>;
-
-/* BAO-14 étape 4 (UC-25 ; CH-131, CH-250, CH-251) : restriction des listes d'une génération. */
-type ListRestriction = { typeKey: string; itemIds: string[] };
 
 /**
  * Clé interne du compte rendu rangé avec une version générée sous restriction : identifiants des **lignes écrites** par type
