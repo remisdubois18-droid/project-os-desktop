@@ -2140,6 +2140,43 @@ reste, branches non intégrées comprises. Jamais un fichier de `src/`, `tests/`
 **Suite** : relecture indépendante de niveau 3 de la conception ; questions posées en une fois ; contrat de la première tranche écrit par
 la coordination (un seul titulaire) ; puis les tranches. *(Orchestrateur, moment A, D-275.)*
 
+### Journal de l'étape S0
+
+- 2026-12-01 — **étape S0, restitution de la session** (branche `claude/equipe-droits-s0`, depuis `eb198fa54`). *(Session EQUIPE-DROITS S0.)*
+  - **UC** : UC-36, UC-08 (conception seule : aucun dit « vérifié »).
+  - **Fichiers** : `docs/conception/droits-simples-2026-12-01.md` (nouveau), cette fiche (ce journal). Aucun fichier de `src/`,
+    `tests/` ni `.github/`.
+  - **Lu** [V] : contrat `access.ts`, `sharing.ts`, `presets.ts`, `domains.ts`, `grid.ts`, `catalog.ts`, `reach.ts`, migrations
+    (tête : `access.0004_manager` ; `access.0005_custom_grid` seulement sur `claude/equipe-droits-g1b-1`, seize commits lus), écrans
+    `features/access/`, essais G0, G1a, 1c. Catalogue compté par un essai jetable : 676 méthodes (116 d'administration, 258
+    lectures, 302 écritures ; 95 toujours permises).
+  - **Modèle proposé** [P] : neuf rubriques (Projet et étapes, Tâches, Risques, Décisions, Budget, Temps, Réunions, Documents,
+    Autres éléments) tirées des seize lignes de G0 ; Lecture entière puis Modification et Suppression par rubrique ; la Suppression
+    est une liste du noyau (aucune quatrième nature, `catalog.ts` non touché) ; un profil est un rôle qui porte un réglage
+    (`AccessRole.profile`), droits calculés à la lecture de l'état ; aucune méthode nouvelle ; trois profils de base = les
+    niveaux du partage ; gestes sur le projet entier réservés au propriétaire et à l'administrateur.
+  - **Réemploi** [P] : le classement de G1a (`GRID_CAPABILITY_PLACES`, `gridLineOfTraits`) est gardé ; `compileGrid` n'est pas
+    repris tel quel (il énumère les lectures) ; G1b-1 se réemploie par relecture (migration, droits calculés, verrou des rôles
+    système, réponses 17 et 28), pas par fusion.
+  - **Contrat de S1** [V] sur une copie jetable hors dépôt (`git archive` de `eb198fa54`), un vitest à la fois : `tsc` nœud et
+    web 0 erreur ; `access.test.ts` 26 sur 26 ; `equipe-droits-g0-contrat` 15 sur 15 ; `equipe-droits-g1a-compilation` 36 sur 36 ;
+    `equipe-droits-1c-n1` 10 sur 10 ; `integration/equipe-droits-g0-indisponible` 1 sur 1 ; `integration/access` 10 sur 10 ; essai
+    jetable du contrat 5 sur 5 ; contre-épreuve : sans le refus `profile` de `access/index.ts`, `tsc` échoue. Texte exact au § 5.
+  - **Contrôle** [V] : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` : « aucun chevauchement trouvé » (sortie 0).
+  - **Découpage** [P] : huit tranches S1 à S8, au moins 42 heures d'agent (§ 6).
+  - **Questions proposées** (trois, § 7.1) : profils d'exemple livrés ou non (recommandé : non) ; les comptes en « Modification »
+    gardent-ils la suppression (recommandé : non) ; archiver demande-t-il la Suppression (recommandé : oui).
+  - **Cas tranchés au plus prudent** : dix-neuf, listés au § 7.2 (Lecture sans l'historique de l'assistant ; projet entier au
+    propriétaire ; restaurer = Suppression ; profils tenus par l'administrateur ; rôle d'avant qui ne lit qu'une partie jamais
+    converti seul ; « Valideur » d'avant en Lecture, « à revoir » ; …).
+  - **Limites** : rien de construit ; `npm run verify` non exécuté ; les listes de Suppression viennent des noms et libellés du
+    catalogue, à relire service par service en S2 ; hypothèses [H] non vérifiées (dix-neuf méthodes de module, lien entre projets,
+    « Annuler », poste ancien).
+  - **Demandes au coordinateur** : S0-D1 relecture de la synchronisation sur le § 2.5 (colonne `profile`, fusion d'un rôle,
+    poste ancien, point) ; S0-D2 passage à nommer sur le service des liens pour S5 ; S0-D3 inscrire au registre les tranches S1 à
+    S8 à leur moment A ; S0-D4 dire au propriétaire les cas tranchés 1, 2 et 16, qui retirent quelque chose à des comptes
+    d'aujourd'hui.
+
 
 ## Étapes suivantes (non lancées)
 
