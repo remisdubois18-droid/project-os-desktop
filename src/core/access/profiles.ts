@@ -38,7 +38,7 @@ export const PROFILE_RUBRIC_LABELS: Readonly<Record<AccessRubricKey, ProfileRubr
   budget: { label: 'Budget', summary: 'Les lignes du budget et les achats.' },
   temps: { label: 'Temps', summary: 'Les heures des autres, les affectations, le visa des heures.' },
   reunions: { label: 'Réunions', summary: 'Les réunions, leurs comptes rendus, leurs enregistrements.' },
-  documents: { label: 'Documents', summary: 'Les documents, les livrables, le visa d’un document.' },
+  documents: { label: 'Documents', summary: 'Les documents et leur visa, les livrables.' },
   autres: { label: 'Autres éléments', summary: 'Ce que votre méthode ajoute et qui n’entre dans aucune autre rubrique.' },
 };
 

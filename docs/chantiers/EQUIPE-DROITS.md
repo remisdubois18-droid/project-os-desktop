@@ -4112,3 +4112,230 @@ rubriques » à « une » ; ranger une méthode « archiver » en Modification ;
 
 **Rapport final** : UC, fichiers, classement (nombre de capacités par rubrique et hors rubriques), signatures livrées,
 commandes et sorties réelles, mutations, limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
+
+### Journal de S2a (noyau pur, branche `claude/equipe-droits-s2a`, partie de `3af54301d`)
+
+Marques : **[V]** vérifié par une commande ou lu dans le code ; **[H]** hypothèse ; **[P]** proposition ; **[O]** ouvert.
+UC : UC-08, UC-36. Passage CH-296. Rien n'est branché : aucun fichier de `src/backend/**`, de `src/renderer/**`, aucun contrat,
+ni `catalog.ts`, ni `domains.ts`, ni `grid.ts` n'est modifié **[V]** (`git diff --stat 3af54301d`). *(EQUIPE-DROITS, S2a.)*
+
+**Fichiers** : `src/core/access/profiles.ts` (nouveau), `src/core/access/index.ts` (une ligne d'export),
+`tests/unit/equipe-droits-s2a-classement.test.ts`, `-suppression.test.ts`, `-profils.test.ts`, `-regles.test.ts` (nouveaux),
+cette fiche. Un commit par point : `f8cb620` (point 1), `0e5edd3` (point 2), `31197a9` (point 3), `5a3d369` (point 6), puis le
+journal. *(EQUIPE-DROITS, S2a.)*
+
+**Signatures livrées** (`src/core/access/profiles.ts`) **[V]** :
+
+- `mergeProfiles(profiles: readonly (AccessProfile | null)[]): AccessProfile | null` ;
+- `compileProfile(profile: AccessProfile | null, projectId: string, types: readonly GridTypeDef[]): AccessPermission[]` ;
+- `compileProfileWorkspace(profile: AccessProfile | null): AccessPermission[]` ;
+- `BASE_PROFILES: Readonly<Record<'read' | 'write' | 'delete', AccessProfile>>` ;
+- `ruleActionsNeedDelete(then: readonly { readonly kind: string }[]): boolean` — le paramètre est **plus large** que
+  `readonly RuleAction[]` (qu'il accepte tel quel) pour juger aussi les étapes d'un bouton (`spec.steps`, même mot `archive`,
+  `automation-steps.ts` l. 32) : *choix à confirmer par la coordination* ;
+- `profilePlaceOf(method, precision): ProfilePlace`, `profileRightOf(method): 'edit' | 'delete'`, `profileRubricOfTraits(traits)` ;
+- constantes : `PROFILE_RUBRIC_LABELS`, `PROFILE_RIGHT_LABELS`, `PROFILE_RUBRIC_OF_GRID_LINE`, `PROFILE_ELEMENT_RUBRICS`,
+  `PROFILE_DELETE_METHODS` (31), `PROFILE_OUTSIDE_PROJECT_DELETE_METHODS` (les cinq du cas 20),
+  `PROFILE_OUTSIDE_PROJECT_DELETE_SIBLINGS` (3), `PROFILE_KEPT_EDIT_METHODS` (16), `PROFILE_WHOLE_PROJECT_METHODS` (9),
+  `PROFILE_WORKSPACE_EDIT_METHODS` (19), `PROFILE_PEOPLE_LIST_WRITES` (7), `PROFILE_ASSISTANT_HISTORY_READS` (4).
+*(EQUIPE-DROITS, S2a.)*
+
+**Classement à la tête** **[V]** (sortie réelle de l'essai « totaux à la tête », non figée) :
+
+```
+S2a classement — 676 capacités
+all-elements : 41
+element : 37
+hors rubriques (a-confirmer) : 17
+hors rubriques (administration) : 116
+hors rubriques (projet-entier) : 9
+hors rubriques (toujours-permise) : 95
+hors rubriques (tout-compte) : 3
+own-time : 2
+people-list : 7
+people-names : 1
+read : 201
+rubrique documents : 16
+rubrique pilotage : 59
+rubrique reunions : 37
+rubrique temps : 8
+workspace : 27
+```
+
+Lecture : 201 capacités sont dans la Lecture ; 120 écritures de module sont dans quatre rubriques (Projet et étapes 59, Réunions
+37, Documents 16, Temps 8) ; Tâches, Risques, Décisions, Budget et « Autres éléments » n'ont aucune méthode de module **[V]** :
+tout y passe par les 37 gestes sur un élément (rubrique du type) ; 41 gestes demandent toutes les rubriques d'éléments ; 37
+capacités sont hors des projets ou hors cases (ses heures 2, liste des personnes 1 + 7, hors des projets 27) ; 240 sont hors
+rubriques (administration 116, toujours permises 95, projet entier 9, tout compte 3, à confirmer 17). *(EQUIPE-DROITS, S2a.)*
+
+**Ce que calcule `compileProfile`** **[V]** (essais par `decide`, Alpha et ses dix types, Bêta avec les mêmes clés, l'espace) :
+
+- sortie : seulement `{ kind: 'capability' }`, aucune `rule`, portée `project` ou `type` toujours avec le projet ; `null`,
+  profil refusé par le schéma ou projet vide : `[]` ;
+- la Lecture entière = l'Observateur d'aujourd'hui, **sauf `people.list`** (demande 2) ;
+- ses heures dès une case ; méthodes de module par rubrique ; gestes sur un élément par type, sur le projet quand les huit
+  rubriques d'éléments ont le droit ; gestes sans type, liens, import, assistant sur le projet : les huit rubriques ;
+- jamais : les neuf gestes du projet entier, l'administration, la liste des accès, les profils, rien hors des projets.
+
+**Choix à confirmer par la coordination** (cas que la conception ne tranche pas ; au plus prudent, D-267) **[P]** :
+
+1. *Méthodes de module d'une ligne d'éléments* (réunions, documents, étapes) à cible d'élément : ouvertes sur les seuls types de
+   la rubrique ; une cible « entité » résolue au seul projet reste refusée (c'est l'état voulu jusqu'à S2b).
+2. *Enregistrements* : cible élément → types de la rubrique Réunions ; cible entité du module → le projet.
+3. *Élément dont le type est inconnu de la méthode du projet* : ouvert seulement si les huit rubriques d'éléments ont le droit.
+4. *Aperçus de l'assistant* : `providers.preview` et `providers.askPreview` avec les huit rubriques en Modification ;
+   `assistantFill.preview` avec la Modification de la rubrique de l'élément (§ 2.6 i, « et leurs aperçus »).
+5. *Hors des projets, en Modification* : liste fermée de dix-neuf méthodes (brouillons de méthode, modèles de documents,
+   `boardmodel.save`, critères et capacités du portefeuille, packs) ; `portfolio.setCapacity` y est rangée avec le portefeuille.
+6. *`compileProfileWorkspace`* rend la Lecture sur tout l'espace (un profil d'espace lit chaque projet : c'est l'Observateur
+   d'espace d'aujourd'hui, vérifié égal sauf `people.list`) ; une écriture n'y est émise que si sa cible au catalogue est l'espace.
+7. *`ruleActionsNeedDelete`* : une action sans mot, d'un mot inconnu, ou une valeur qui n'est pas une liste répond « vrai ».
+
+**Vérifié au passage** **[V]** : `items.update` n'a aucun paramètre de type (`contracts/api/core.ts` l. 497-504) : l'hypothèse du
+§ 2.6 (iii) est levée, on ne change pas le type d'un élément par cette méthode. `automation.saveRepeat` ne porte aucune action
+(`contracts/api/automations.ts` l. 191-206) : rien à juger pour une répétition. Les 39 méthodes des trois listes de Suppression
+ont toutes une entrée au catalogue et un service (recherche par nom dans `src/backend/**`). *(EQUIPE-DROITS, S2a.)*
+
+**Commandes et sorties réelles** *(EQUIPE-DROITS, S2a.)*
+
+Rouge d'abord, point par point (avant le code) :
+
+```
+point 1 — npx vitest run tests/unit/equipe-droits-s2a-classement.test.ts
+  TypeError: profilePlaceOf is not a function — Tests  12 failed (12)
+point 2 — npx vitest run tests/unit/equipe-droits-s2a-suppression.test.ts
+  TypeError: PROFILE_DELETE_METHODS is not iterable / profileRightOf is not a function — 8 échecs sur 10
+point 3 — npx vitest run tests/unit/equipe-droits-s2a-profils.test.ts
+  TypeError: Cannot read properties of undefined (reading 'read') — Test Files  1 failed (1), Tests  no tests
+point 6 — npx vitest run tests/unit/equipe-droits-s2a-regles.test.ts
+  TypeError: ruleActionsNeedDelete is not a function — 4 échecs sur 5
+```
+
+Au point 3, deux essais sont restés rouges après le code pour une faute **de l'essai** (une méthode d'espace jugée sur une
+cible de projet, qu'aucun appel réel ne produit) : les deux comparaisons ont été bornées aux cibles possibles (`reachable`) ;
+la comparaison « sur toute cible, même impossible » est gardée à côté. Aucune attente n'a été affaiblie.
+
+Vert, un fichier à la fois (40 fichiers ; `tests/unit/sharing*` et `tests/integration/sharing*` n'existent pas à la tête **[V]**) :
+
+```
+tests/integration/access.test.ts :  Test Files 1 passed (1)| Tests 10 passed (10)|
+tests/integration/equipe-droits-1a-historique.test.ts :  Test Files 1 passed (1)| Tests 4 passed (4)|
+tests/integration/equipe-droits-1a-projet-fantome.test.ts :  Test Files 1 passed (1)| Tests 3 passed (3)|
+tests/integration/equipe-droits-1b-charge.test.ts :  Test Files 1 passed (1)| Tests 3 passed (3)|
+tests/integration/equipe-droits-1b-consommateurs.test.ts :  Test Files 1 passed (1)| Tests 4 passed (4)|
+tests/integration/equipe-droits-1b-listes.test.ts :  Test Files 1 passed (1)| Tests 12 passed (12)|
+tests/integration/equipe-droits-1b-r1-clause-b.test.ts :  Test Files 1 passed (1)| Tests 2 passed (2)|
+tests/integration/equipe-droits-1b-r1-ecrans.test.ts :  Test Files 1 passed (1)| Tests 8 passed (8)|
+tests/integration/equipe-droits-1b-r1-liens.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/integration/equipe-droits-1b-r1-masquage.test.ts :  Test Files 1 passed (1)| Tests 2 passed (2)|
+tests/integration/equipe-droits-1b-r1-references.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/integration/equipe-droits-1b-suite-aide.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/integration/equipe-droits-1b-suite-liens.test.ts :  Test Files 1 passed (1)| Tests 9 passed (9)|
+tests/integration/equipe-droits-1b-suite-resume.test.ts :  Test Files 1 passed (1)| Tests 8 passed (8)|
+tests/integration/equipe-droits-1b-valeur-acquise.test.ts :  Test Files 1 passed (1)| Tests 2 passed (2)|
+tests/integration/equipe-droits-1c-n1.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/integration/equipe-droits-2-chaque-element.test.ts :  Test Files 1 passed (1)| Tests 7 passed (7)|
+tests/integration/equipe-droits-2-export-historique.test.ts :  Test Files 1 passed (1)| Tests 3 passed (3)|
+tests/integration/equipe-droits-2-parite.test.ts :  Test Files 1 passed (1)| Tests 17 passed (17)|
+tests/integration/equipe-droits-2-portefeuille-marque.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/integration/equipe-droits-3b-refus.test.ts :  Test Files 1 passed (1)| Tests 4 passed (4)|
+tests/integration/equipe-droits-5-historique.test.ts :  Test Files 1 passed (1)| Tests 14 passed (14)|
+tests/integration/equipe-droits-5-viseur.test.ts :  Test Files 1 passed (1)| Tests 7 passed (7)|
+tests/integration/equipe-droits-5a-pas-soi.test.ts :  Test Files 1 passed (1)| Tests 12 passed (12)|
+tests/integration/equipe-droits-5b-fusion-pas-soi.test.ts :  Test Files 1 passed (1)| Tests 10 passed (10)|
+tests/integration/equipe-droits-g0-indisponible.test.ts :  Test Files 1 passed (1)| Tests 1 passed (1)|
+tests/integration/equipe-droits-g1a-sens-inchange.test.ts :  Test Files 1 passed (1)| Tests 1 passed (1)|
+tests/integration/equipe-droits-s1-indisponible.test.ts :  Test Files 1 passed (1)| Tests 1 passed (1)|
+tests/unit/access.test.ts :  Test Files 1 passed (1)| Tests 26 passed (26)|
+tests/unit/equipe-droits-1b-reduction.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/unit/equipe-droits-1b-valeur-acquise.test.ts :  Test Files 1 passed (1)| Tests 13 passed (13)|
+tests/unit/equipe-droits-1c-n1.test.ts :  Test Files 1 passed (1)| Tests 10 passed (10)|
+tests/unit/equipe-droits-3b-mots.test.ts :  Test Files 1 passed (1)| Tests 3 passed (3)|
+tests/unit/equipe-droits-g0-contrat.test.ts :  Test Files 1 passed (1)| Tests 15 passed (15)|
+tests/unit/equipe-droits-g1a-compilation.test.ts :  Test Files 1 passed (1)| Tests 36 passed (36)|
+tests/unit/equipe-droits-s1-contrat.test.ts :  Test Files 1 passed (1)| Tests 11 passed (11)|
+tests/unit/equipe-droits-s2a-classement.test.ts :  Test Files 1 passed (1)| Tests 12 passed (12)|
+tests/unit/equipe-droits-s2a-profils.test.ts :  Test Files 1 passed (1)| Tests 38 passed (38)|
+tests/unit/equipe-droits-s2a-regles.test.ts :  Test Files 1 passed (1)| Tests 5 passed (5)|
+tests/unit/equipe-droits-s2a-suppression.test.ts :  Test Files 1 passed (1)| Tests 10 passed (10)|
+```
+
+`npm run typecheck` (`tsc -p tsconfig.node.json && tsc -p tsconfig.web.json`) : code de sortie 0, aucune ligne d'erreur.
+`npm run lint:boundaries` : premier passage « 1 écart(s) — src/core/access/profiles.ts : le noyau pur ne doit pas utiliser
+/\bdocument\./ » (les mots « d'un document. » d'un libellé) ; libellé récrit (« Les documents et leur visa, les livrables. ») ;
+second passage : « Frontières d'architecture : conformes. »
+`node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS`, au début et à la fin : « **Verdict : aucun
+chevauchement trouvé** ». L'essai du classement a été rejoué après la correction du libellé : 12 sur 12.
+
+**Mutations** (chacune appliquée seule à `profiles.ts`, les quatre fichiers d'essais S2a lancés un par un, puis le fichier
+restauré ; `git status` vide après) — sorties réelles, résumées à la première ligne en échec :
+
+| Mutation | Tuée par | Sortie |
+|---|---|---|
+| M1 retirer `items.delete` de la liste de Suppression | suppression, profils | `Tests 4 failed \| 6 passed (10)` ; `Tests 6 failed \| 32 passed (38)` — « la liste du noyau est exactement celle du § 2.2 » |
+| M2 donner `projects.delete` à qui a la Suppression partout | profils | `Tests 2 failed \| 36 passed (38)` — « les neuf gestes sur le projet entier : refusés à tout profil » |
+| M3 « toutes les rubriques » devient « une » | profils, règles | `Tests 10 failed \| 28 passed (38)` ; `Tests 1 failed \| 4 passed (5)` |
+| M4 ranger `board.archiveCards` en Modification | suppression, profils, règles | `Tests 4 failed \| 6 passed (10)` ; `Tests 4 failed \| 34 passed (38)` ; `Tests 2 failed \| 3 passed (5)` |
+| M5 juger une règle sans regarder ses actions | règles | `Tests 4 failed \| 1 passed (5)` |
+| M6 profil `null` qui donne la Lecture | profils | `Tests 2 failed \| 36 passed (38)` — « profil `null` […] : rien, pas même la Lecture » |
+| M7 retirer le `projectId` d'une portée `type` | profils | `Tests 3 failed \| 35 passed (38)` — « rien sur Bêta, qui porte les mêmes clés de type qu'Alpha » |
+| M8 donner une écriture d'espace à un profil partiel | profils | `Tests 2 failed \| 36 passed (38)` — « profil partiel sur tout l'espace : aucune écriture à cible espace » |
+| M9 `mergeProfiles` garde le premier profil au lieu du maximum | profils | `Tests 3 failed \| 35 passed (38)` — « ouverts par leur maximum, pas par leur addition » |
+
+Neuf sur neuf tuées. *(EQUIPE-DROITS, S2a.)*
+
+**Écart exact entre le profil « Modification » et « Partage : Modification » d'aujourd'hui sur Alpha** **[V]** (essai « chaque
+perte est nommée ») — 52 capacités perdues sur toute cible : les 31 de la Suppression (réponses 2 et 3 de D-276), les 9 du projet
+entier (cas 2), `people.remove` (cas 20), et **11 que le § 3 ne nomme pas** : quatre lectures de l'assistant (demande 3), cinq
+réglages de son compte Microsoft 365, `portfolio.setScore`, `extensions.panelAction` (demande 4) ; plus 14 méthodes perdues
+seulement sur une cible résolue au seul projet (S2b). *(EQUIPE-DROITS, S2a.)*
+
+**Demandes** *(EQUIPE-DROITS, S2a.)*
+
+1. **S3a — `boardmodel.archive` et `boardmodel.restore`** sont `anyAccount` au catalogue (`catalog.ts` l. 1137) : `decide` les
+   accorde à tout compte actif, profil ou non ; l'essai fige cet état. Il faut une garde au service ou un passage sur le
+   catalogue pour que le cas 20 tienne. `boardmodel.restore` n'est pas dans les cinq du cas 20 : voir la demande 5.
+2. **`people.list` et la Lecture.** Le § 2.3 la donne « dès qu'une rubrique d'éléments est en Modification » ; l'Observateur
+   d'aujourd'hui la lit. Au plus prudent, la Lecture seule ne l'a pas (ni Temps seul) : c'est **un écart avec l'Observateur**, et
+   avec le § 3 (« Copie intacte d'Observateur → Lecture : rien de perdu »). À trancher. La réduction « noms seulement »
+   (réponse 28) est une règle du service : elle n'est pas dans ce noyau, à reprendre en S3a (modèle `2752327` de G1b-1).
+3. **Quatre lectures de l'assistant** (`providers.runs`, `providers.askRuns`, `assistantFill.marks`,
+   `assistantSettings.dataClasses`) : retirées de la Lecture (cas 1), et la conception ne dit pas qu'une Modification les rend.
+   Aucun profil ne les donne : Paul, en Modification, les perd alors que le § 0 ne le dit que pour Tom. À trancher.
+4. **Treize écritures non tranchées**, refusées à tout profil : `connectors.m365Archive`, `m365Connect`, `m365Create`,
+   `m365Disconnect`, `m365Test` (son compte Microsoft 365 ; à noter : l'envoi `connectors.m365MailSend` reste ouvert avec les huit
+   rubriques, par l'import), `portfolio.setScore`, `extensions.create`, `extensions.run`, `extensions.stop`,
+   `extensions.panelAction`, `providers.test`, `resources.setRate`, `documents.setFolder`. Un Responsable de projet d'espace les
+   a aujourd'hui. À ranger (rubrique, espace complet, ou administrateur seul).
+5. **Sœurs du cas 20** trouvées au catalogue : `methods.deleteDraft` (« Archiver un brouillon de méthode (ancien appel) »),
+   `methods.restoreDraft`, `boardmodel.restore`. Rangées avec les cinq (Suppression sur toutes les rubriques sur tout l'espace),
+   dans une liste à part. À confirmer avec le cas 20.
+6. **S3b — rejeu d'un archivage de document.** `documents.recordVersion` suit le droit de `documents.generate`,
+   `importVersion`, `syncExternal` **et** `setArchived` (`equivalentTo`) : au point, un rejeu qui archive passerait avec la seule
+   Modification de Documents. L'essai fige le constat ; la garde est à poser au point (S3b) **[O]**.
+7. **S2b avant toute ouverture.** Tant que les méthodes à cible « entité » restent refusées, le profil « Modification » ne
+   change ni un point d'ordre du jour, ni un participant, ni un visa (14 méthodes), et ne génère pas un document sans
+   `documentId`. S3a peut se construire, mais rien ne doit s'ouvrir aux comptes avant S2b.
+8. **S3a — règles qui archivent.** Appeler `ruleActionsNeedDelete` sur `rule.create`, `rule.update` (`spec.then`) et
+   `automation.saveButton` (`spec.steps`) ; si vrai, exiger en plus `board.archiveCards`. **Limite** : réactiver une règle déjà
+   enregistrée qui archive (`rule.update` avec `enabled` seul, `rule.restore`) ne porte pas les actions dans l'appel : le
+   service doit relire la règle enregistrée. `rule.restore` demande déjà la Suppression de « Projet et étapes », pas celle de
+   toutes les rubriques d'éléments.
+9. **S3a — appels.** `mergeProfiles` d'abord (toutes attributions du compte sur le projet, niveaux de partage compris par
+   `BASE_PROFILES`), puis `compileProfile` par projet ; `compileProfileWorkspace` **seulement** pour une attribution d'espace
+   (elle rend la Lecture sur tout l'espace). Les permissions rendues portent leur projet : elles peuvent être lues telles
+   quelles par `grantsFor`.
+
+**Limites** *(EQUIPE-DROITS, S2a.)*
+
+- Noyau pur : rien n'est prouvé sur le produit assemblé ; aucun compte n'a ces droits tant que S3a n'est pas livrée.
+- **[O]** La relecture « dans son service » de chaque méthode du § 2.2 n'est pas faite corps par corps : présence au catalogue
+  et dans un service vérifiée, libellés relus, et deux essais par mots (supprimer, retirer, archiver, effacer, abandonner,
+  mettre de côté, annuler ; restaurer, remettre, rétablir, sortir des archives, défaire). Une écriture qui supprime sans le dire
+  dans son libellé serait manquée.
+- Une écriture à cible « projet ou espace » (`imports.execute` sans projet) reste refusée hors des projets, même à un profil
+  complet sur tout l'espace.
+- Les mots des refus sont ceux de `decide` d'aujourd'hui (ils disent le type) : S2b.
+- Les totaux du classement sont ceux de la tête `3af54301d` ; ils ne sont pas figés par un essai.
+- **[H]** Les types inconnus d'un projet et les éléments sans type sont rangés dans « Autres éléments » par `gridLineOfTraits` ;
+  non vérifié sur une méthode réelle de l'espace.
