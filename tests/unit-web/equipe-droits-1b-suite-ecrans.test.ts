@@ -9,9 +9,12 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ButtonRecord } from '../../src/core/contracts/api/automations';
+import type { ProjectSummary } from '../../src/core/contracts/entities';
 import type { ButtonSpec } from '../../src/core/domain/automation-steps';
 import { columnMenuEntries, type ColumnMenuState } from '../../src/core/domain/board-menu';
-import { wholeColumnGestures } from '../../src/renderer/features/projects/reads-each-item';
+import { ProjectMarksBlocks } from '../../src/renderer/features/projects/ProjectMarks';
+import projectsPageSource from '../../src/renderer/features/projects/ProjectsPage.tsx?raw';
+import { CARD_PARTIAL_READ, wholeColumnGestures } from '../../src/renderer/features/projects/reads-each-item';
 import kanbanSource from '../../src/renderer/features/projects/views/KanbanView.tsx?raw';
 import { BOARD_PARTIAL_READ } from '../../src/renderer/features/projects/views/use-sort-state';
 import { AutomationsDialog } from '../../src/renderer/features/projects/views/AutomationsDialog';
@@ -133,5 +136,49 @@ describe('1b-suite, point 7, décision (k) : gestes de colonne réservés à qui
     for (const guard of ['if (!columnAll.archiveAll) return;', 'if (!columnAll.moveAll) return;', 'if (!columnAll.copy) return;']) expect(kanbanSource).toContain(guard);
     expect(kanbanSource).toMatch(/readsEach === false && \(\s*<p[^>]*data-testid="kanban-partial-read">\s*\{BOARD_PARTIAL_READ\}/);
     expect(BOARD_PARTIAL_READ).toContain('ne lit pas chaque élément');
+  });
+});
+
+describe('1b-suite, (m6) : la carte d’un projet lu en partie dit « que vous lisez »', () => {
+  const travaux: ProjectSummary = {
+    id: 'p1', name: 'Travaux', code: 'TRV', description: '', methodKey: 'builtin.simple', methodVersion: '1.3.0', status: 'active', fields: {}, currentPhase: null,
+    createdAt: '2026-10-01T08:00:00.000Z', createdBy: 'Marc', updatedAt: '2026-10-01T08:00:00.000Z', updatedBy: 'Marc', rev: 2, methodName: 'Méthode simple',
+    counts: { total: 3, todo: 2, active: 0, done: 1, cancelled: 0, none: 0 },
+  };
+  const noop = () => undefined;
+  const blocks = (over: Partial<Parameters<typeof ProjectMarksBlocks>[0]> = {}) =>
+    renderToStaticMarkup(createElement(ProjectMarksBlocks, { favorites: [travaux], recent: [], lateOf: () => 0, canSave: true, onOpen: noop, onRemoveFavorite: noop, onClearRecent: noop, ...over }));
+  /** Texte des nombres d'une carte (balises retirées). */
+  const counts = (html: string): string => (/<span class="project-card-counts">(.*?)<\/span><\/button>/.exec(html)?.[1] ?? 'ABSENT').replace(/<[^>]+>/g, '');
+
+  it('Pia (3 éléments lus sur 10) : les nombres de ses éléments, avec la mention', () => {
+    expect(CARD_PARTIAL_READ).toBe('éléments que vous lisez');
+    expect(counts(blocks({ readsEachOf: () => false }))).toBe('2 en cours ou à faire · 1 terminé (éléments que vous lisez)');
+    // Le retard reste dit avant la mention.
+    expect(counts(blocks({ readsEachOf: () => false, lateOf: () => 1 }))).toBe('2 en cours ou à faire · 1 terminé · 1 élément en retard (éléments que vous lisez)');
+  });
+
+  it('Léa (lit tout), le poste seul et un appelant qui ne donne pas l’aide : carte inchangée, sans mention', () => {
+    expect(counts(blocks({ readsEachOf: () => true }))).toBe('2 en cours ou à faire · 1 terminé');
+    expect(counts(blocks())).toBe('2 en cours ou à faire · 1 terminé');
+    expect(blocks({ readsEachOf: () => true })).not.toContain('que vous lisez');
+  });
+
+  it('avant la lecture de l’aide : aucun nombre sur la carte', () => {
+    const html = blocks({ readsEachOf: () => null });
+    expect(counts(html)).toBe('');
+    expect(html).toContain('Travaux');
+  });
+
+  it('copie reçue : texte de la copie inchangé, quelle que soit la réponse de l’aide', () => {
+    const copy = { ...travaux, copy: true as const };
+    for (const v of [null, false, true]) expect(counts(blocks({ favorites: [copy], readsEachOf: () => v }))).toBe('3 éléments visibles dans votre périmètre');
+  });
+
+  it('page « Projets » : l’aide est lue pour les projets listés et donnée aux cartes et aux blocs', () => {
+    expect(projectsPageSource).toContain("import { CARD_PARTIAL_READ, readsEachItem } from './reads-each-item';");
+    expect(projectsPageSource).toMatch(/readsEachOf=\{\(id\) => readsEachBy\.get\(id\) \?\? null\}/);
+    expect(projectsPageSource).toMatch(/const readsEach = copy \? null : \(readsEachBy\.get\(p\.id\) \?\? null\);/);
+    expect(projectsPageSource).toMatch(/readsEach === false && <span data-testid="project-card-partial"> \(\{CARD_PARTIAL_READ\}\)<\/span>/);
   });
 });
