@@ -113,6 +113,7 @@ règle de droits, désormais portée par la grille (D-274 (1)) ; **T** technique
 - CH-272 : `src/backend/modules/people/**`, `src/renderer/features/people/**`, `tests/integration/bao4-fusion.test.ts` (essais 8 (a) et 8 (b)) — étape 5b.
 - CH-273 : `src/backend/modules/access/service.ts` (l. 831, appel de `derivedReads`) — étape 1c.
 - CH-277 : `src/backend/modules/access/service.ts` (`filterResult` : `items.list`, `links.list`, `baselines.list` ; `maskDependencies`, `readsProjectDependencies`, `ACCESS_NOTICES`), `src/core/access/masking.ts`, `src/core/portfolio/dependencies.ts` (`REPLACEMENT_END_LABEL` et son commentaire), commentaires de `src/renderer/features/portfolio/shared.tsx` et `src/core/portfolio/dependency-graph.ts`, `src/core/finance/earned-value.ts` (`wholeProjectReadable`, après l'intégration de la relance 3 de BAO-24), `src/backend/modules/reports/service.ts` (`readableItems`), essais du masquage et des liens nommés par la consigne (attentes changées volontairement) — étape 1b.
+- CH-283 : relance 1 de 1b (décisions (d) à (h) et 1b-D1 à D4) : `src/backend/modules/core/links.ts` (`create`, après l. 166), `src/backend/modules/core/handlers.ts` (l. 294-297), `src/backend/modules/core/proposals.ts` (import seul), `src/core/finance/earned-value.ts` (`wholeProjectReadable`), `tests/integration/sec-portfolio-activite.test.ts` et `sec-lectures-copie-illisible.test.ts` (lignes de 1b-D2), `src/renderer/features/projects/history-text.ts` (l. 241), `src/core/portfolio/dependencies.ts` (l. 146), écrans de (f) (liste limitative de la consigne), `src/backend/modules/documents/bao16-dashboard.ts`, `src/backend/modules/providers/anonymize.ts` (l. 96), guide 13 — relance 1 de 1b.
 *(Orchestrateur, moment A, D-274.)*
 
 ## Étape 0 — inscriptions et transferts (coordination, faite le 2026-11-27)
@@ -820,6 +821,88 @@ scripts/run-e2e.mjs` après `node scripts/build.mjs`. *(Orchestrateur, moment A,
 
 **Rapport final** : les trois décisions ci-dessus rappelées en tête (à signaler au propriétaire), puis UC, fichiers, commandes,
 résultats, limites, demandes. *(Orchestrateur, moment A, D-274.)*
+
+## Étape 1b, relance 1 (relecture du moment C, moment A, ORCH)
+
+- Relecture indépendante de cette consigne (moment A, niveau 3, Fable 5.2) : « à corriger », quatre bloquants de rédaction (B1 lieu et rejeu de (d), B2 (g) contraire à D-256, B3 (h) et `baselines.compare`, B4 aide commune), repris ci-dessous ; (g) changée en conséquence. *(Orchestrateur, moment A, D-274.)*
+
+- Relecture indépendante du moment C de 1b (niveau 3, Fable 5.2, tête `e146bcbbd`) : « **à corriger** » ; B1 (une extrémité masquée
+  devient réduite par un lien que le compte pose lui-même), B2 (1b-Q1 confirmée : une extrémité supprimée non lue sort en clair), B3
+  (1b-D1, valeur acquise, non faite) ; mineurs m1 (`baselines.list` rend `itemCount` du projet entier) et m2 (liste de masquage avant
+  un assistant). Le reste est conforme (mutations c1, p1, k1, r1, M1a, M3, M4 tuées ; charge 3 sur 3). *(Orchestrateur, moment A, D-274.)*
+
+> **Décisions de la coordination (D-274 ; règle des fuites D-267, au plus prudent ; réversibles ; signalées au propriétaire)** *(Orchestrateur, moment A, D-274.)*
+> - **(d) Poser une dépendance exige de lire l'élément visé.** `links.create`, appelé par l'API (jamais au rejeu d'un poste), refuse une
+>   cible que le compte ne lit pas (`items.get`), avec **exactement** la réponse d'un identifiant inconnu (« Élément introuvable »).
+>   Les liens déjà posés ne changent pas (R-48). Exemple : Eve lit « Fermé », pas « Secret » ; elle ne peut pas relier son action à un
+>   élément de « Secret », même si elle en a vu l'identifiant opaque ; Léa, qui lit les deux, le peut.
+> - **(e) La clause (b) « projet lu » est retirée** (1b-Q1) : seules (a) élément lu et (c) « Lire les dépendances » sans condition rendent
+>   une extrémité en clair ; une extrémité supprimée non lue est réduite ou masquée comme une autre.
+> - **(f) Une liste devenue partielle ne se présente jamais comme complète, à l'écran non plus** (suite de la décision 2) : avec une
+>   seule aide commune « lit chaque élément du projet » (aperçu des droits : `items.list` **et** `items.get` entiers : le prédicat du
+>   point 3, `wholeProjectReadable`, réemployé par `readsAllItems` et par les écrans ; aucun autre, CH-12) : en-tête du projet et
+>   corbeille : « N éléments que vous lisez » au lieu de « N éléments » ; Pareto : marqué partiel ; copie d'un tableau et
+>   enregistrement comme modèle : refusés à un lecteur partiel, avec la même phrase que la copie d'un projet ; tri d'une colonne et
+>   boutons de colonne des règles : désactivés pour un lecteur partiel, avec une phrase ; tableau de bord exporté (BAO-16) : sous le
+>   titre, « Tableau de bord établi sur les éléments que votre compte lit (lecture partielle du projet). ».
+> - **(g) Liste de masquage avant un assistant** (D-256 du propriétaire, « on anonymise au maximum ») : elle reste établie sur **tous**
+>   les éléments du projet, comme avant 1b (lecture directe du service, hors filtre des droits), au plus prudent pour un envoi à un
+>   service tiers. Exemple : Wil écrit « voir avec Durand » ; Durand n'est nommé que dans une décision qu'il ne lit pas ; « Durand » est
+>   quand même masqué. Limite écrite (déjà vraie avant 1b) : l'aperçu de l'envoi peut laisser deviner qu'un nom figure dans le projet.
+> - **(h) `baselines.list`** : `itemCount` ne compte jamais un élément que le compte ne lit pas (nombre des éléments lus du cliché, contrat
+>   `number`, jamais `null` ; identifiants lus dans `project_baselines.snapshot`) ; même règle, et `changeId`, sur `cmp.baseline` de
+>   `baselines.compare` et sur le résultat de `baselines.capture`.
+> - 1b-D2 (deux essais SEC), 1b-D3 (`history-text.ts`, une seule mention), 1b-D4 (texte de `DEPENDENCY_RULES` proposé) : **accordées**.
+
+- **⚠️ Niveau 3 : Fable 5.2.** Raison : fuites et droits. Branche `claude/equipe-droits-1b` (la même), partie de sa tête `e146bcbbd` ;
+  fusionner d'abord `claude/orch-sauvegarde` (tête `3c2e1e87b` ou plus récente, qui contient la relance 3 de BAO-24 intégrée) et le dire au journal.
+  **UC** : UC-08, UC-16, UC-21, UC-36. Passages CH-277 (inchangé) et **CH-283**. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu**, un commit par point, dans cet ordre *(Orchestrateur, moment A, D-274.)*
+1. **(d)** `src/backend/modules/core/links.ts`, `create` (l. 156 et suivantes) : juste après `items.get(params.toId)` (l. 166), avant tout autre
+   contrôle sur `to` : `designatedObject` + `decidedForCaller(…, 'items.get', …)` de `core/proposals.ts` (l. 132 et 161 ; jamais une
+   seconde aide, CH-12) ; refus par `notFound('Élément', params.toId)`. Contrôlé à l'origine et au point, jamais au rejeu reçu
+   (`attachmentCheckedHere`, `proposals.ts` l. 114). Seulement quand la méthode d'API `links.create` est appelée (option passée par
+   `core/handlers.ts` l. 294-297, appels imbriqués d'un assistant ou d'une extension compris) ; appels internes inchangés
+   (`meetings/service.ts` l. 608 et 1099, `proposals.ts` l. 604). Essai : Eve, refus identique pour un identifiant
+   inconnu et pour un élément non lu ; Léa permise ; rejeu d'un lien reçu d'un poste : inchangé ; Eve rejouée au point : refusée ; genre
+   invalide et cible non lue : même réponse qu'un identifiant inconnu ; acceptation d'une proposition dont la source n'est pas lue :
+   inchangée ; aucun `access.denied` de plus que pour un identifiant inconnu. Mutations (d1) contrôle retiré ; (d2) réponse différente
+   pour un élément non lu ; (d3) contrôle déplacé après la l. 168.
+2. **(e)** clause (b) retirée de `readsProjectDependencies` ; essai Pia (action supprimée de Bruno : réduite, sans type ni dates) ;
+   mutation (e1) clause (b) remise ;
+   essai de charge recalé (compteur de `readsWholeProject` ; ancienne et nouvelle attente au journal) ; la mutation c1 devient sans
+   objet (le dire).
+3. **1b-D1** `src/core/finance/earned-value.ts`, `wholeProjectReadable` : exige aussi une décision entière (`always`, `granted`) sur
+   `items.get` ; essai `equipe-droits-1b-valeur-acquise` (Wil : « lecture partielle », aucun chiffre) ; mutation w1. Essais `bao24-*` :
+   relancés, jamais modifiés.
+4. **1b-D2, D3, D4** : `tests/integration/sec-portfolio-activite.test.ts` (l. 158, 251, 291) et `sec-lectures-copie-illisible.test.ts`
+   (l. 95) : « (non consultable ici) » ; `src/renderer/features/projects/history-text.ts` l. 241 : la constante au lieu du texte en dur ;
+   `src/core/portfolio/dependencies.ts` l. 146 : texte de 1b-D4.
+5. **(f)** l'aide commune, puis : `ProjectPage.tsx` l. 300, `ProjectTrashPanel.tsx` l. 127 et `project-trash-model.ts` l. 37-40,
+   `BaselinesTab.tsx` l. 393 (nombre de (h)), `analyses/data.ts` l. 37-40 et `ParetoContent.tsx` l. 143, `KanbanView.tsx` l. 335-337,
+   `CockpitView.tsx` (mêmes compteurs que le tableau de bord de BAO-16),
+   `views/board-copy-run.ts` (l. 249 et l'écran qui l'appelle), `views/use-sort-state.ts` (l. 89), `views/automation-run.ts`
+   (l. 166) et les boutons qui les appellent, `src/backend/modules/documents/bao16-dashboard.ts` (mention). Essais unit-web et
+   intégration par écran (Wil : mention, refus ou bouton désactivé ; Léa, qui lit tout : inchangé) ; un e2e d'un lecteur partiel sur
+   un tableau ; mutations (f1) garde retirée, une par écran. La liste des écrans est limitative : un autre écran trouvé est une demande
+   à la coordination.
+6. **(g)** `providers/anonymize.ts` (l. 96) : la liste des noms et des montants est lue directement par le service (hors `app.call`,
+   donc hors filtre), jamais rendue au compte ; essai : Wil, nom saisi seulement dans un élément non lu → masqué ; nom de la liste des
+   personnes → masqué ; mutation (g1) lecture remise par `items.list` filtré. Limite écrite au guide 13 (une phrase).
+7. **(h)** `baselines.list`, `baselines.compare` (`cmp.baseline`, `access/service.ts` l. 1826-1844) et `baselines.capture` dans
+   `filterResult` ; essai Pia (cliché de 4 éléments, en lit 1 : `itemCount` 1 ; `changeId` nul si la demande n'est pas lue) ; mutation
+   (h1) nombre du cliché entier.
+8. Guide 13 (`docs/guide/13-comptes-equipe.md`) : une phrase pour (d) et une pour (f).
+
+**Fichiers** : ceux de CH-277 et de CH-283 (points 1 à 8), essais `equipe-droits-1b-*` (unit, unit-web, intégration, e2e), cette fiche.
+Jamais `.github/`, ni un contrat (si (h) en demande un : demande à la coordination), ni `catalog.ts`. *(Orchestrateur, moment A, D-274.)*
+
+**Rejeu** : celui de la consigne de 1b, plus `sec-*`, `t5-*` et `t7-*` (tableaux), `analyses-*`, `bao-16-*`, `bao24-*`, `links*`,
+`history*`, `providers*` ; `npm run typecheck`, `npm run lint:boundaries` ; e2e de la consigne de 1b **relancés après la fusion**, plus
+celui du lecteur partiel, par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` après `node scripts/build.mjs`. *(Orchestrateur, moment A, D-274.)*
+
+**Rapport final** : les décisions (d) à (h) rappelées en tête, puis UC, fichiers, commandes, résultats, limites, demandes. *(Orchestrateur, moment A, D-274.)*
 
 ## Étapes suivantes (non lancées)
 
