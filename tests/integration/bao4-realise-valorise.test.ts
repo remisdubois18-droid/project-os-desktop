@@ -173,6 +173,35 @@ describe('BAO-4 S1 : réalisé valorisé par élément et par jour', () => {
     expect([...thursday.byItem.values()].flat().reduce((t, d) => t + d.amount, 0)).toBe(refThursday.total.cost);
     expect([thursday.otherUnitEntries, refThursday.otherUnitEntries]).toEqual([1, 1]);
   }, 120_000);
+
+  it('arrondi par jour (m3, limite acceptée D-274) : Paul à 10,01 € par j, 0,25 j sur trois jours — jours à 2,50 € (somme 7,50 €), total arrondi une fois à 7,51 € : écart de 1 centime', async () => {
+    const w = await solo();
+    const a = await w.action('Migration');
+    const b = await w.action('Recette');
+    await w.setRate('Paul', 10.01);
+    await w.setRate('Claire', 100);
+    for (const day of [MON, TUE, WED]) await w.setFor('Paul', a, day, 0.25);
+    await w.setFor('Claire', b, MON, 1);
+    // Hugo n'a pas de taux : son jour sur B n'entre dans aucun montant.
+    await w.setFor('Hugo', b, TUE, 1);
+    const v = w.source().forProject(w.alpha, { until: WED })!;
+    // Attendus écrits à la main. A : 0,25 j × 10,01 € = 2,5025 € chaque jour, arrondi à 2,50 € (aucun demi-centime) ; B : 1 j × 100 € = 100 €.
+    expect(w.byItem(v)).toEqual([
+      [a, [[MON, 2.5], [TUE, 2.5], [WED, 2.5]]],
+      [b, [[MON, 100]]],
+    ]);
+    expect(v.unratedQuantity).toBe(1);
+    const sumOfDays = [...v.byItem.values()].flat().reduce((t, d) => t + d.amount, 0);
+    // Somme des jours : 3 × 2,50 + 100 = 107,50 €.
+    expect(sumOfDays).toBe(107.5);
+    // Total arrondi une seule fois : 0,75 j × 10,01 € = 7,5075 € ; 7,5075 + 100 = 107,5075 € → 107,51 €. Écart avec la somme des jours : 1 centime.
+    const ref = valueActuals(w.entries(), { rates: await w.readRates(), context: { unit: 'j', currency: '€' } }, { period: 'day', until: WED });
+    expect(ref.total.cost).toBe(107.51);
+    expect(Math.round((ref.total.cost - sumOfDays) * 100)).toBe(1);
+    // Pas d'écart quand chaque jour tombe au centime (Claire seule : 100 €).
+    const claire = valueActuals(w.entries().filter((e) => e.personId === w.person('Claire')), { rates: await w.readRates(), context: { unit: 'j', currency: '€' } }, { period: 'day', until: WED });
+    expect(claire.total.cost).toBe(100);
+  }, 120_000);
 });
 
 describe('BAO-4 S1 : sans source', () => {
