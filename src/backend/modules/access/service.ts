@@ -2429,7 +2429,7 @@ export class AccessService {
     const rows = overview.rows.map((row): PortfolioProjectRow => {
       // Lecteur de chaque objet vivant du projet (portée « projet », ou portées plus étroites qui les couvrent tous) et
       // de son historique : ligne inchangée. Sinon, désignations d'objets illisibles retirées ; alertes budgétaires
-      // retirées si un objet du projet est illisible (textes sans identifiant). La dernière activité n'est plus retouchée ici
+      // retirées si un objet du projet est illisible (textes sans identifiant), budget dit « lignes que vous lisez ». La dernière activité n'est plus retouchée ici
       // (relance 3 de COORD-FUITES-D268, B1) : le module la calcule sur le dernier événement que le filtre de l'historique garde
       // au compte (`lastKeptEvents`, par le port) — sans « Lire l'historique », aucun événement n'est gardé, donc aucune activité.
       const allItems = entire.has(row.projectId) || this.readsWholeProject(account, row.projectId, { card: false, derived: false });
@@ -2448,7 +2448,9 @@ export class AccessService {
           row.nextMilestone.applicable && milestone?.item && !reads.item(milestone.item.id)
             ? { ...row.nextMilestone, value: { ...milestone, label: `Jalon porté par un ${NEUTRAL_ELEMENT}`, date: null, late: false, item: null } }
             : row.nextMilestone,
-        budget: row.budget.applicable && !allItems ? { ...row.budget, value: { ...row.budget.value, alerts: [], paidOverrunKind: null } } : row.budget,
+        // EQUIPE-DROITS étape 2 (n° 24, Q-2-3) : `paidOverrunKind` gardé — le module l'a calculé sur les seules lignes lues — et dit
+        // partiel (`partialRead`) ; les alertes restent retirées. Limite écrite : `partialRead` dit qu'un élément vivant n'est pas lu.
+        budget: row.budget.applicable && !allItems ? { ...row.budget, value: { ...row.budget.value, alerts: [], partialRead: true } } : row.budget,
       };
     });
     return { ...overview, rows };
