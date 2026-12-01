@@ -766,3 +766,99 @@ Si la session écrit `lines.every((it) => readsType(it.typeKey))`, un projet san
   sans « Lire le budget » même si la méthode n'a pas de budget (elle dit vrai sur son droit). Passage de `generate` : sept lignes au lieu
   de deux, et l'aide `dryRead` : actés ; annonce P-6 à SD (`GenerateDialog.tsx` l. 177). D8 (libellé « Fin de l'étape « … » » à cinq
   endroits) : à une tranche à part, par le responsable des étapes. Intégrée dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+## BAO-13 D8, libellé du jalon, lancement (moment A, ORCH)
+
+- Relecture indépendante du moment A (niveau 1, Opus 5.5) : « conforme avec réserves » ; corrections reprises ci-dessous. *(Orchestrateur, moment A, D-274.)*
+- **Constat de la coordination** : Arbre relevé sur `82b70b1ad` (même code que `196f18099` ; branche `claude/orch-sauvegarde`). Aucune des deux demandes n'est faite : `ListRestriction` est toujours déclaré dans `src/core/quality/proces-verbal.ts` l. 23-26 ; `generique.pv_recette` est en version 1 (`src/core/documents/library-deliverables.ts` l. 105) ; le libellé « Fin de l’étape « … » » est écrit en ligne à six endroits. Aucune branche non intégrée ne porte ce travail (`origin/claude/bao-14-recette`, `bao-13-*` : 0 commit en avance sur la tête). Aucun niveau 3 exigé : M5 ne change que des types ; la version 2 ajoute une liste sous la restriction et la lecture par type déjà relues au niveau 3 ; D8 ne change aucun texte rendu. *(Orchestrateur, moment A, D-274.)*
+
+- **Niveau 1 : Opus 5.5, effort moyen.** Raison : une aide commune (CH-12) et six appels remplacés, sans changement de texte ; aucune
+  règle, aucun droit, aucun contrat. Tranche du responsable des étapes (coordination, `UC09.phases-executees`, `UC20.jalons`), demandée
+  par BAO-13 (D8). Branche `claude/bao-13-libelle-jalon`, partie de `5be6bcb56` ou plus récente (branche `claude/orch-sauvegarde`). **UC** : UC-09, UC-20,
+  UC-21 (feuille de route), UC-25 (bilan). Aucun UC clos. *(Orchestrateur, moment A, D-274.)*
+
+**Attendu** *(Orchestrateur, moment A, D-274.)*
+1. **Une aide exportée unique** dans `src/core/domain/phases.ts` (fichier de la coordination), par exemple
+   `export const phaseMilestoneLabel = (phaseLabel: string, exitLabel?: string | null): string => exitLabel ?? \`Fin de l’étape « ${phaseLabel} »\`;`
+   Même texte au caractère près (apostrophe `’`, guillemets « » et espaces d'aujourd'hui) ; `??` gardé (jamais `||` : rien ne change
+   pour un libellé vide). *(Orchestrateur, moment A, D-274.)*
+2. **Six appels remplacés**, chacun avec les mêmes entrées qu'aujourd'hui (aucune sortie changée) :
+   - `src/backend/modules/core/phases.ts` l. 349 (`milestoneLabel` de `phases.overview`) et l. 504 (texte de l'événement de la date
+     prévue du jalon) ;
+   - `src/backend/modules/portfolio/service.ts` l. 482 ;
+   - `src/core/portfolio/roadmap.ts` l. 58 (garde `p.label`, celui de la vue) ;
+   - `src/renderer/features/projects/PhasesTab.tsx` l. 258 ;
+   - `src/backend/modules/documents/service.ts` l. 2413 (`dataContext`, liste `@etapes` du bilan).
+   Aucune autre ligne de ces fichiers. *(Orchestrateur, moment A, D-274.)*
+3. **Journal de BAO-13** : D8 faite, avec les six emplacements ; la copie de `dataContext` est retirée. *(Orchestrateur, moment A, D-274.)*
+
+**Fichiers** (seuls modifiables) : `src/core/domain/phases.ts` (l'aide seulement), `src/backend/modules/core/phases.ts` (l. 349 et 504
+et un import), essais nouveaux `tests/unit/bao13-libelle-jalon.test.ts`, `tests/integration/bao13-libelle-jalon.test.ts`,
+`tests/e2e/bao13-libelle-jalon.spec.ts`, journal de `docs/chantiers/BAO-13-MODELES-LIVRABLES.md` ; par le passage CH-280 : `portfolio/service.ts` (l. 482 et un import), `roadmap.ts` (l. 58 et un import), `PhasesTab.tsx` (l. 258 et un
+import), `documents/service.ts` (l. 2413 et un import ; **rien d'autre**, en particulier jamais l. 249-271). Aucun guide (aucun texte
+ne change). Jamais `.github/`, les contrats, `access/**`. *(Orchestrateur, moment A, D-274.)*
+
+**Essais, rouges d'abord** *(Orchestrateur, moment A, D-274.)*
+- **Unitaire** : l'aide rend « Fin de l’étape « Cadrage » » sans libellé de sortie, et « Validation du cadrage » avec. Rouge sur la tête
+  (aide absente).
+- **Garde de source (CH-12)** : `Fin de l’étape «` n'apparaît dans `src/` que dans `src/core/domain/phases.ts`. Rouge sur la tête (six
+  copies).
+- **Intégration** : une méthode dont l'étape « Cadrage » n'a pas de jalon de sortie. Marc lit `phases.overview` ; Paul lit le
+  portefeuille (`milestoneLabel`) et la feuille de route ; Claire génère le bilan version 2 (colonne `jalon` de la liste `etapes`) ;
+  Hugo change la date prévue du jalon (texte de l'événement). Partout : « Fin de l’étape « Cadrage » », le même texte.
+- **e2e** `tests/e2e/bao13-libelle-jalon.spec.ts` sur le produit construit : onglet « Étapes » et feuille de route du portefeuille
+  montrent le même libellé ; thème sombre ; aucune requête hors du poste. *(Orchestrateur, moment A, D-274.)*
+
+**Mutations** (chacune tuée) : (d1) texte de l'aide changé (rouge partout) ; (d2) une copie en ligne remise dans un des six endroits
+(rouge par la garde) ; (d3) libellé de sortie ignoré par l'aide ; (d4) `roadmap.ts` reçoit le libellé de la méthode au lieu de celui de
+la vue (rouge si les deux diffèrent : l'essai le prévoit). *(Orchestrateur, moment A, D-274.)*
+
+**Rejeu** : `tests/unit/bao13-*`, `tests/integration/bao13-*`, essais des étapes et des jalons (`phases*`, `sm13-*`, `sm14-*`,
+`sm26-*`, `aud-3-*`, `a4-rappels-*`), du portefeuille (`portfolio*`, `bao17-*`, `bao-16-tableau-de-bord`), `tests/unit-web` qui rendent `PhasesTab`, `tests/unit-web/bao8-portefeuille-marque.test.ts`, `tests/unit-web/ux-portefeuille-priorites.test.ts`, le calcul de référence du Studio (`tests/fixtures/studio-reference`, essai qui l'emploie) ; `npm run typecheck` ;
+`npm run lint:boundaries` ; `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao13-libelle-jalon.spec.ts
+tests/e2e/phases.spec.ts tests/e2e/bao17-feuille-de-route.spec.ts tests/e2e/bao13-modeles-livrables.spec.ts`. `check-overlaps --statique`
+au début et à la fin. *(Orchestrateur, moment A, D-274.)*
+
+---
+
+### Ordre et parallélisme
+
+- Les deux sessions peuvent tourner **en parallèle**. Un seul fichier commun : `src/backend/modules/documents/service.ts`, à des lignes
+  distinctes (M5 : l. 249-271, 3125, 3204 ; D8 : l. 2413 et un import). Même schéma que CH-273 (`sharing.ts`, lignes distinctes). Les
+  deux ajoutent un import en tête du fichier : conflit d'une ligne possible, réglé par l'orchestrateur.
+- Ordre d'intégration proposé : BAO-14 M5 d'abord (contrat), puis BAO-13 D8 (fusion de la tête avant de pousser).
+- Sessions en cours : aucun chevauchement. BAO-24 relance 2 (`earned-value.ts`, `bao24-*`, guide 06) et EQUIPE-DROITS 1b (CH-277 :
+  `access/service.ts`, `masking.ts`, `portfolio/dependencies.ts`, `reports/service.ts`) ne touchent aucun de ces fichiers. TB-6 reste
+  hors du contrat des documents.
+
+### Passages à inscrire (inscrits au registre par la coordination)
+
+- **CH-279 — BAO-14 M5 et procès-verbal v2** (titulaire pendant la tranche : BAO-14 ; FICHIER_ATTRIBUE_AILLEURS,
+  ATTRIBUTION_DOUBLE) :
+  - `src/core/contracts/api/documents.ts` : deux types exportés juste après l. 1194 (fin de `documentsParams`) ; aucun schéma changé.
+    Jeton du contrat des documents (CH-131) : rendu à BAO-14 pour cette tranche (file vide après BAO-13 étape 2). Entrée au journal
+    des contrats (§ 8) par l'orchestrateur.
+  - `src/backend/modules/documents/service.ts` (zone SD) : l. 249-250 (alias retiré), emplois l. 259, 262, 271, 3125, 3204, un import.
+    Annonce P-6 à SD.
+  - `src/renderer/features/types.ts` (contrat d'interface, coordination) : l. 48.
+  - `src/renderer/features/documents/GenerateDialog.tsx` (SD) : l. 35. Annonce P-6 à SD.
+  - `src/core/documents/library-deliverables.ts` (BAO-13) : paragraphe de commentaire après l. 9, l. 105 (`version: 2`), une ligne après l. 117.
+    Annonce P-6 à BAO-13.
+  - `tests/integration/bao13-bibliotheque.test.ts` (BAO-13) : l. 25, 29, 47-49, 97 (attentes changées volontairement).
+    - `docs/guide/08-documents-modeles.md` (BAO-13) : une phrase après l. 192 et correction des l. 190-192 (BAO-14 est intégré).
+- **CH-280 — BAO-13 D8, libellé du jalon** (titulaire : coordination, responsable des étapes ;
+  FICHIER_ATTRIBUE_AILLEURS) :
+  - `src/backend/modules/portfolio/service.ts` (zone SEC) : l. 482 et un import.
+  - `src/core/portfolio/roadmap.ts` (BAO-17) : l. 58 et un import. Annonce P-6 à BAO-17.
+  - `src/renderer/features/projects/PhasesTab.tsx` (zones U, R, IDENTITE, non relancées, tenues par la coordination) : l. 258 et un import.
+  - `src/backend/modules/documents/service.ts` (zone SD) : l. 2413 et un import. Annonce P-6 à SD. Même fichier que le passage
+    précédent, lignes distinctes.
+  - `src/core/domain/phases.ts` et `src/backend/modules/core/phases.ts` (lignes citées) sont des fichiers de la coordination : confiés par la coordination à la session `claude/bao-13-libelle-jalon` pour la tranche (passage CH-280, avec les autres fichiers de D8) ; journal dans la fiche BAO-13.
+
+### Décisions de la coordination (D-274, au plus prudent, signalées au propriétaire)
+
+1. **Qui tient D8** : la coordination confie `src/core/domain/phases.ts` et `src/backend/modules/core/phases.ts` (lignes citées) à la session `claude/bao-13-libelle-jalon` pour la tranche, journal dans la fiche BAO-13 : passage **CH-280** (avec les autres fichiers de D8).
+2. **Qui écrit la version 2 du procès-verbal** : la session BAO-14, par le passage **CH-279** (avec les fichiers de M5) ; relecture du moment C au niveau 3 avec la sonde « Lou » rejouée ; annonce P-6 à BAO-13.
+3. **Effet sur la lecture** : décidé. C'est la règle existante de lecture par type (`assertReadsEveryUsedItem`) : un compte qui lit les exécutions mais pas les réserves ne génère pas le procès-verbal version 2 ; jamais une réserve dans un document pour qui ne la lit pas. Écrit au guide 05 (l. 233-236). Le point 4 se fait donc sans attendre.
+4. **Guide 08, l. 190-192** : la phrase est corrigée dans le passage CH-279 (BAO-14 est intégré).
+5. **Parallélisme** : deux consignes, deux sessions en parallèle ; M5 intégrée avant D8 en cas de conflit d'import.
