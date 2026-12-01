@@ -12,7 +12,6 @@
  *   PDF par le port d'impression du module (`analyses` admis, CH-238), contrôle `%PDF-`, écriture par `writeExportFile`.
  *   Rien n'est écrit dans l'espace ; aucun événement.
  */
-import { existsSync, statSync } from 'node:fs';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { opportunityPrintDocument, type CitedMatrix } from '../../../core/analyses/opportunity-print';
@@ -42,13 +41,13 @@ async function citedMatrix(ctx: ModuleContext, projectId: string, matrixId: stri
 export async function exportOpportunityPdf(ctx: ModuleContext, p: ApiParams<'analysis.exportPdf'>): Promise<ApiResult<'analysis.exportPdf'>> {
   const session = ctx.requireSession();
   // Destination d'abord : rien n'est lu ni imprimé si elle est refusée.
-  if (existsSync(p.targetPath) && statSync(p.targetPath).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.', { path: p.targetPath });
   const target = prepareExportTarget(p.targetPath, {
     workspaceDir: session.info.directory,
     overwrite: p.overwrite,
     what: 'Le dossier d’opportunité exporté',
     example: 'C:\\Users\\vous\\Documents\\Dossier.pdf',
     extension: '.pdf',
+    refuseTypedDirectory: true,
   });
 
   const record = await ctx.app.call('analysis.get', { projectId: p.projectId, id: p.id });
