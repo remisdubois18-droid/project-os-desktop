@@ -11,7 +11,8 @@ import { OPEN_PLACES, S2C1_PLACES, countByPlace, editOpenedWrites } from './equi
 
 /** Écritures ouvertes par la Modification, place par place (point 1 de la règle commune). */
 const EXPECTED: Record<string, number> = {
-  'rubrique pilotage': 43,
+  // S2c-1 : 43 → 41 (`survey.answer` et `survey.importResponse` passent « à confirmer » : plus aucun profil ne les donne).
+  'rubrique pilotage': 41,
   'rubrique reunions': 36,
   'all-elements': 33,
   element: 31,
@@ -25,14 +26,14 @@ const EXPECTED: Record<string, number> = {
 describe('S2c, point 1 : écritures ouvertes par la Modification, tirées du code', () => {
   const writes = editOpenedWrites();
 
-  it('191 écritures, place par place', () => {
+  it('189 écritures, place par place (191 à la tête de départ, moins les deux « à confirmer » de S2c-1)', () => {
     expect(countByPlace(writes)).toEqual(EXPECTED);
-    expect(writes).toHaveLength(191);
+    expect(writes).toHaveLength(189);
     expect(new Set(writes.map((w) => w.method)).size).toBe(writes.length);
   });
 
-  it('partage : 107 pour S2c-1 (un élément, toutes les rubriques d’éléments, Projet et étapes), 84 pour S2c-2', () => {
-    expect(writes.filter((w) => S2C1_PLACES.has(w.place))).toHaveLength(107);
+  it('partage : 105 pour S2c-1 (un élément, toutes les rubriques d’éléments, Projet et étapes ; 107 relues, deux « à confirmer »), 84 pour S2c-2', () => {
+    expect(writes.filter((w) => S2C1_PLACES.has(w.place))).toHaveLength(105);
     expect(writes.filter((w) => !S2C1_PLACES.has(w.place))).toHaveLength(84);
   });
 
