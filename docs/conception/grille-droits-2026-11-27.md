@@ -895,6 +895,8 @@ avec un compte à grille (essais existants `acces-fuites-*`, `coord-d268-*`, `t7
   modifie pas) ; les trois capacités qui partent d'une transcription (`recordings.previewExtraction`,
   `recordings.extractActions`, `recordingShares.publishProposals`, nommées dans `GRID_AI_RECORDING_CAPABILITIES`) demandent en
   plus `enregistrements` au moins sur Voir. Monter une case ne retire jamais rien.
+- **Ligne `import` sous garde (G1b-1, D-274 réponse 17 du propriétaire : « seulement s'il modifie tout »)** [V] : les écritures de la ligne (« Importer : Modifier ») ne sont compilées que si les dix lignes d'éléments sont au moins sur Modifier ; « Importer : Voir » ne change pas ; monter une case ne retire jamais rien.
+- **Liste des personnes (G1b-1, D-274 réponse 28)** [V] : `people.list` quitte « hors grille » pour une place à elle (`personnes`, 41 hors grille nommées au lieu de 42) ; elle est compilée, en lecture seule, dès qu'une des dix lignes d'éléments est au moins sur Modifier, et sa réponse est réduite aux noms (identifiants, noms, alias) pour qui ne la tient que par là. Les écritures `people.*` et `resources.person` restent hors grille.
 - Le resserrement « au moins à ce niveau » ci-dessous est gardé (relecture du moment C : sûr).
 - **Resserrement niveau par niveau** [P, G1a] : la famille E d'un niveau est compilée sur le projet dès que les dix lignes
   d'éléments sont **au moins** à ce niveau (toutes au même niveau : la règle 6 ci-dessus) ; sinon type par type. Sans cela,
@@ -1070,6 +1072,7 @@ de Paul.
    limite la plus gênante ; elle était dans la question d'octobre (« depuis le PC qui détient le projet, pas depuis le sien »).
 9. **Les rôles faits main et les cinq préréglages** ne sont ni convertis ni retirés ; l'onglet « Rôles » reste un mode avancé.
 10. **Rien n'est réglable sur tout l'espace** : Nadia lit tout, ou reçoit un accès projet par projet.
+11. **Importer dans Alpha** [tranché par le propriétaire, D-274 réponse 17] : « Importer : Modifier » n'ouvre les imports et les écritures des connexions que si les dix sujets d'éléments sont au moins sur Modifier ; sinon Paul garde seulement les lectures de la ligne.
 
 ### 5.3 Points ouverts sans question [O]
 
