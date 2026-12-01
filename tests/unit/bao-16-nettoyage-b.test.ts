@@ -110,7 +110,8 @@ describe('CH-12 et B1 : aucune liste locale, aucun caractère invisible brut', (
     const source = readFileSync(path, 'utf8');
     expect(hasInvisibleChar(source, { tab: true, lineBreaks: true })).toBe(false);
     expect(source).not.toMatch(/FORBIDDEN_IN_NAME|const CONTROL =|\\u007f-\\u009f/);
-    expect(source).toContain('hasInvisibleChar');
+    expect(source).not.toMatch(/CONTROL_CHARS\.test|DIRECTION_CHARS\.test/);
+    expect(source).toContain('rejectsText');
   });
   it('cet essai', () => {
     expect(hasInvisibleChar(readFileSync('tests/unit/bao-16-nettoyage-b.test.ts', 'utf8'), { tab: true, lineBreaks: true })).toBe(false);
