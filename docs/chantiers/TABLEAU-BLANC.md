@@ -3030,3 +3030,169 @@ TABLEAU-BLANC` au début et à la fin ; `node scripts/build.mjs` puis `PROJECT_O
 **Limites à écrire** : une version rangée avant cette relance qui ne respecte pas les nouvelles bornes (seulement un fichier écrit à
 la main : le produit n'en range pas) est refusée là où le stage `stored` s'applique ; écrire que le refus vaut au rangement, à la lecture de toute version (donc d'une version reçue ou relevée), aux exports, à l'impression et à chaque geste de l'éditeur ; c'est voulu (fichier hostile) ; aucune règle « rangement seulement ». **Rapport final** : UC, fichiers, relevé du point 0, commandes et sorties
 réelles, mutations, limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-274.)*
+
+## Journal de TB-7, relance 2 (session, 2026-12-01)
+
+### 2026-12-01 — TB-7, relance 2 : points 0 à 4 (session, niveau 3)
+
+Branche `claude/tableau-blanc-7`, repartie de `origin/claude/orch-sauvegarde` (tête `73e3b00a1`). Marques : **[V]** vérifié,
+**[H]** hypothèse, **[P]** proposition, **[O]** ouvert. *(Session TB-7, relance 2.)*
+
+**UC.** UC-27 et UC-16 : **servis, non clos**. Vérifié sur le produit construit de la branche (Linux), pas sur le produit
+assemblé ni sous Windows.
+
+**Au début.** [V] `node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC` : « Verdict : aucun
+chevauchement trouvé ».
+
+**Point 0 — relevé** (`caf2e50`). [V] `node scripts/build.mjs` (« Build terminé : dist/ (78 paquets regroupés…) »), puis
+`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/tableau-blanc-7-images.spec.ts --trace off` : « 1 passed
+(24.7s) ». Lignes réelles de la sortie (`[TB-7 mesure]`) :
+
+| Image | Relevé |
+| --- | --- |
+| PNG collé (64 × 48, deux bandes opaques, collé avec `tEXt`, `eXIf`, `tIME`), **rangé** | `IHDR`, octets 24 à 28 : profondeur **8**, type de couleur **6**, compression **0**, filtre **0**, entrelacement **0** ; `PLTE` 0, `tRNS` 0, `IDAT` 2 ; morceaux `IHDR, IDAT, IDAT, IEND` ; 237 octets |
+| PNG à points transparents (64 × 48 : bande rouge opaque, bande bleue à demi transparente, reste vide), collé, **rangé** | profondeur **8**, type **6**, compression **0**, filtre **0**, entrelacement **0** ; `PLTE` 0, `tRNS` 0, `IDAT` 2 ; `IHDR, IDAT, IDAT, IEND` ; 256 octets (les mêmes faits que sa source, encodée par la fenêtre avant le collage) |
+| JPEG collé (80 × 60, collé avec `APP1` Exif et `COM`), **rangé** | trame **`FFC0`**, précision **8**, **3** composantes (longueur 17) ; **1** `SOS`, de longueur **12**, **3** composantes ; fin `FFD9`, rien après ; segments `FFE0, FFDB, FFDB, FFC0, FFC4, FFC4, FFC4, FFC4, FFDA` ; 394 octets |
+| Encodeur de la fenêtre seul (`canvas.toBlob`, l'appel de l'entrée des images), gris uni opaque, PNG | profondeur 8, type **6**, 0, 0, 0 ; `PLTE` 0, `tRNS` 0, `IDAT` 2 ; 227 octets |
+| Encodeur de la fenêtre seul, gris uni, JPEG (non passé par l'entrée : le profil `FFE2` y est encore) | trame `FFC0`, précision 8, **3** composantes ; 1 `SOS` de longueur 12, 3 composantes ; 773 octets |
+
+- [V] Le relevé ne montre **ni type 2, ni type 3, ni `PLTE`, ni `tRNS`** ; un contenu gris ne change ni le type de couleur
+  du PNG ni le nombre de composantes du JPEG.
+- [V] Moyen : lignes de journal de l'essai e2e ; les octets rangés sont lus dans le fichier de la version. Aucune variable
+  d'environnement lue par le produit. Les octets des trois images rangées sont écrits dans la sortie (« [TB-7 octets rangés] »)
+  et recopiés tels quels dans `tests/fixtures/tableau-blanc/images-rangees.ts`.
+- **Écart dit** : la consigne limitait l'e2e au relevé et au collage transparent. J'y ai ajouté deux lignes de relevé de
+  l'encodeur seul (gris uni, PNG et JPEG), sans collage ni attente nouvelle, pour savoir si un contenu gris change la forme
+  écrite. L'attente de la liste des schémas (l. 234 d'origine) compte le second tableau blanc créé pour le collage transparent.
+
+**Point 1 — PNG rangé** (`cb1147a`). [V] Au stage `stored` seulement, dans `pngVerdict` (aide `pngStoredHeaderProblem`) :
+profondeur 8 ; types de couleur 6 et 2 ; compression 0 ; filtre 0 ; entrelacement 0. `PLTE` **et** `tRNS` retirés des morceaux
+admis (le relevé ne montre ni type 3, ni `PLTE`, ni `tRNS`) : phrase existante « morceau « PLTE » non admis au rangement. » ;
+m5 est sans objet, la phrase « PLTE vide » n'est pas écrite. Le code de la relance 1 qui bornait la taille, le nombre et la
+place de `PLTE` et de `tRNS` n'a plus d'objet et est retiré ; le second `IHDR` reste refusé, par la même phrase. À l'entrée
+rien ne change. Phrases de la consigne, mot pour mot.
+
+**Point 2 — JPEG rangé** (`8f177d5`). [V] Au stage `stored` seulement, dans `jpegVerdict` : trame `FFC0` et précision 8,
+sinon « trame JPEG non admise au rangement (ligne de base de 8 bits seulement). » (le JPEG progressif garde sa phrase
+d'avant) ; 3 composantes, sinon « nombre de composantes de la trame JPEG non admis au rangement (N). » ; chaque `SOS` de n
+composantes, n de 1 à 3, et de longueur exactement 6 + 2 × n, sinon « segment SOS d’une longueur inattendue, non admis au
+rangement. ».
+
+**Point 3 — m4** (`257dafe`). [V] Essai dans `tableau-blanc-7-modele` : côté annoncé `5000.5` → « Schéma refusé : Image :
+dimensions de l’en-tête attendues (nombres entiers). », **un seul** défaut pour `images.0.width` dans `details.issues`, aucun
+« 4 096 points de côté au plus ». Aucun changement de `whiteboard-model.ts`.
+
+**Point 4 — guide.** [V] Aucune borne vue par la personne ne change (une image collée ou déposée est redessinée par la
+fenêtre, qui écrit la forme admise) : **rien n'est écrit** dans le guide, aucun commit.
+
+**Essai d'intégration** (`60e7828`, `tests/integration/tableau-blanc-7-en-tetes-ranges.test.ts`). [V] Le service range et
+relit les trois images réelles du relevé ; il refuse sept fichiers écrits à la main à `documents.createDiagram` et à
+`documents.saveDiagramVersion` (« Paramètres invalides. », phrase entière du noyau au champ `content.images.0.data`), sans
+rien écrire (comptes des tables inchangés). [V] Le lecteur du noyau (`parseDiagramBytes`, employé par `diagram-store.ts` pour
+toute version lue) refuse les mêmes octets. [V] Un fichier de version réécrit sur le disque est arrêté avant le noyau :
+« Le fichier de la version 1 a été altéré sur le disque : il ne correspond plus à son empreinte. », et l'empreinte d'une
+version ne se réécrit pas (« IMMUTABLE: version de document »).
+
+**Rouge d'abord** (sorties réelles, avant le code).
+- Points 1 et 2, essais écrits ensemble : « Tests 11 failed | 2 passed (13) » ; les deux verts sont les images réelles du
+  relevé et la forme des fabriques, qui ne devaient pas être refusées. Toutes les images hostiles étaient **admises**
+  (« expected { ok: true, mime: 'image/png', … } to deeply equal { ok: false, … } »). Puis les essais du JPEG, mis dans leur
+  fichier pour le commit du point 2 : « Tests 5 failed (5) » avant le code.
+- Point 3 : l'essai décrit un comportement en place (vert dès l'écriture) ; sa preuve est la mutation M22.
+
+**Fichiers.**
+- Code : `src/core/diagrams/whiteboard-image.ts` (seul fichier de code touché).
+- Essais nouveaux : `tests/unit/tableau-blanc-7-en-tetes-ranges.test.ts`, `tests/unit/tableau-blanc-7-trame-balayages.test.ts`,
+  `tests/integration/tableau-blanc-7-en-tetes-ranges.test.ts`, `tests/fixtures/tableau-blanc/images-rangees.ts`.
+- Essais modifiés : `tests/e2e/tableau-blanc-7-images.spec.ts`, `tests/fixtures/tableau-blanc/images.ts`,
+  `tests/unit/tableau-blanc-7-image-octets.test.ts`, `tests/unit/tableau-blanc-7-morceaux-fabriques.test.ts`,
+  `tests/unit/tableau-blanc-7-modele.test.ts`, `tests/unit-web/tableau-blanc-7-entree.test.ts`. Cette fiche.
+- Jamais touchés : `whiteboard-model.ts`, `png.ts`, `png-export.ts`, `diagram-export.ts`, `DiagramEditor.tsx`,
+  `ExportActions.tsx`, le guide, tout contrat, le registre, `.github/`. Aucune bibliothèque nouvelle.
+
+**Attentes changées, admises d'avance** (ancienne → nouvelle).
+- Fixture `png()` / `pngImage` : `pngImage` écrivait un gris (type 0), elle écrit un RVBA (type 6, le type relevé) ; le poids
+  des images d'essai change (aucune attente ne portait sur ce poids). `png()` reçoit une option `ihdr` (en-tête qui ment) ;
+  `jpeg()` reçoit `components`, `precision`, `sos` ; aide `sosHeader`.
+- `unit-web/tableau-blanc-7-entree` : faux moteur (l. 47) et attente de la l. 112, `png(…, { gray: true })` →
+  `png(…, { fill: 0x40 })` (type 6, teinte autre que la source) ; l. 291, `gray` retiré.
+- `image-octets` l. 96 : « `PLTE` et `tRNS` admis au rangement » (`ok` vrai) → admis à l'entrée, refusés au rangement
+  (« morceau « PLTE » non admis au rangement. », « morceau « tRNS » non admis au rangement. ») ; l. 191 et 271 : `gray` retiré.
+- `morceaux-fabriques` : `tRNS` de 256 octets et `PLTE` de 768 octets admis → refusés ; « morceau « tRNS » de plus de 256
+  octets, non admis au rangement. », « morceau « PLTE » non admis au rangement (768 octets au plus, par groupes de 3). »,
+  « plus d’un morceau « tRNS » (ou « PLTE »), non admis au rangement. » → « morceau « tRNS » (ou « PLTE ») non admis au
+  rangement. » ; dernier cas du modèle (palette de 768 et transparence de 256 admises) → refus.
+
+**Attentes changées hors de la liste admise d'avance** (conséquences directes des points 1 et 2 ; voir R2-D4).
+- `morceaux-fabriques`, « `tRNS` ou `PLTE` après les données d’image » : « morceau « tRNS » (ou « PLTE ») après les données
+  d’image, non admis au rangement. » → « morceau « tRNS » (ou « PLTE ») non admis au rangement. ».
+- `image-octets` l. 113 : `stored(jpeg(40, 30, { sof: 0xc1 })).ok` vrai → refus « trame JPEG non admise au rangement (ligne de
+  base de 8 bits seulement). » (admis à l'entrée).
+- `image-octets` l. 140 et 141 (lignes de la tête du lancement) : **entrée** de l'essai changée, attente gardée. Les deux trames écrites à la main avaient 1
+  composante ; elles en ont 3, pour que le refus attendu (« JPEG sans données d’image », « JPEG à plusieurs trames ») reste
+  celui que l'essai vise, aux deux contrôles.
+
+**Commandes et sorties réelles** (un seul vitest à la fois).
+- `npx vitest run tableau-blanc- schemas- print-html` (unité, `unit-web`, intégration) : « Test Files 61 passed (61) · Tests
+  933 passed (933) ».
+- `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. ».
+- À la fin : `node scripts/controle/check-overlaps.mjs --statique --chantier TABLEAU-BLANC` : « Verdict : aucun chevauchement
+  trouvé ».
+- `node scripts/build.mjs` : code 0, « Build terminé : dist/ (78 paquets regroupés…) ». Puis `PROJECT_OS_REQUIRE_ACCESS=1 node
+  scripts/run-e2e.mjs tests/e2e/tableau-blanc-*.spec.ts tests/e2e/schemas*.spec.ts --trace off` (8 fichiers) : code 0,
+  « 12 passed (1.6m) ». Le relevé rejoué après le code est le même que celui du point 0.
+
+**Mutations** (une à la fois sur `whiteboard-image.ts`, `npx vitest run tests/unit/tableau-blanc-7`, fichier remis, `cmp`
+identique, arbre propre) — **toutes tuées**. Sorties réelles :
+- **M14** profondeur non contrôlée : « Tests 2 failed | 91 passed (93) » (`-en-tetes-ranges`).
+- **M15** type de couleur non contrôlé : « 2 failed | 91 passed » ; en plus, type 3 admis : « 1 failed | 92 passed ».
+- **M16** entrelacement non contrôlé : « 2 failed | 91 passed ».
+- **M17** `PLTE` admis : « Test Files 3 failed | 6 passed (9) · Tests 7 failed | 86 passed (93) » ; `tRNS` admis : « 6 failed |
+  87 passed » (`-en-tetes-ranges`, `-image-octets`, `-morceaux-fabriques`).
+- **M20** compression et filtre non contrôlés : « 1 failed | 92 passed » ; compression seule, filtre seul : « 1 failed | 92
+  passed » chacune.
+- **M18** longueur de `SOS` non contrôlée : « 2 failed | 91 passed » (`-trame-balayages`).
+- **M21** n du `SOS` non borné : « 1 failed | 92 passed » ; n = 0 seul admis : « 1 failed » ; n > composantes seul admis :
+  « 1 failed ».
+- **M23** précision JPEG non contrôlée : « 1 failed | 92 passed » ; en plus, trame `FFC1` admise : « Test Files 2 failed ·
+  Tests 3 failed | 90 passed ».
+- **M19** composantes de trame non contrôlées : « 2 failed | 91 passed ».
+- **M22** (`whiteboard-model.ts`, `abort` retiré, `npx vitest run tests/unit/tableau-blanc-7-modele.test.ts`) : « Tests 1
+  failed | 20 passed (21) », tuée par le compte des défauts ; fichier remis.
+- Relance 1, rejouée : second `IHDR` admis : « 2 failed | 91 passed » (`-morceaux-fabriques`). M13a et M13b (bornes de taille
+  de `tRNS` et de `PLTE`) n'ont plus d'objet : ces morceaux ne sont plus admis.
+
+**Limites.**
+- **Où le refus s'applique.** Une version rangée avant cette relance qui ne respecte pas les nouvelles bornes (seulement un
+  fichier écrit à la main : le produit n'en range pas) est refusée partout où le stage `stored` s'applique : au rangement, à
+  la lecture de toute version (donc d'une version reçue ou relevée), aux exports, à l'impression et à chaque geste de
+  l'éditeur. C'est voulu (fichier hostile) ; il n'y a aucune règle « rangement seulement ».
+- [O] La lecture d'une version **reçue d'un autre poste** qui porterait un tel fichier n'est pas jouée de bout en bout ici :
+  seul le lecteur du noyau qu'elle emploie est éprouvé.
+- Octets libres qui restent : les données compressées (`IDAT`, données après `SOS`), par nature ; le nombre de `IDAT` (le
+  relevé en montre 2) et de `SOS` n'est pas borné ; 7 octets du JFIF (version, unité, densités) ; quelques octets des tables
+  (`DQT`, `DHT`) ; les descripteurs de composantes de la trame (9 octets) et d'un `SOS` (2 × n + 3 octets) ne sont pas lus.
+- [H] Types de couleur : le relevé ne montre que le type 6. Le type 2 est admis parce que la consigne le donne comme plafond
+  et qu'il n'ouvre aucune place (ni palette, ni morceau en plus, 3 octets par point au lieu de 4). Voir R2-D1.
+- Mesure faite sous **Linux seulement**, sur une version d'Electron, pour des images de 64 × 48 et 80 × 60 points. [H] Une
+  grande image, ou un autre système, écrit la même forme ; non vérifié. Si la fenêtre écrivait un jour une autre forme, le
+  collage serait refusé par le contrôle de sortie de l'entrée des images (la personne le verrait, rien ne serait rangé).
+- Suite entière `npx vitest run` non rejouée (hors du rejeu demandé). e2e joués une fois. Aucune exécution GitHub.
+
+**Demandes au coordinateur** (choix à confirmer par la coordination).
+- **TB-7-R2-D1 — type de couleur 2.** La consigne dit « n'admettre que ce que le relevé montre, au plus : types 2 et 6 » ;
+  le relevé ne montre que 6. J'ai admis **2 et 6**. [P] Au plus strict : 6 seul (une ligne, un essai à retourner). Je n'ai
+  pas tranché au plus strict parce que la mesure ne vaut que pour Linux, et qu'un refus à tort casserait le collage.
+- **TB-7-R2-D2 — phrase du n d'un `SOS` hors bornes** (n = 0, n > composantes) : la consigne ne donne que « segment SOS d’une
+  longueur inattendue, non admis au rangement. » ; je l'emploie aussi pour ce cas (aucune phrase inventée). À confirmer.
+- **TB-7-R2-D3 — ordre des refus** (non donné) : pour un PNG, en-tête d'abord (profondeur, type, compression ou filtre,
+  entrelacement), puis morceaux ; tout octet d'entrelacement non nul dit « PNG entrelacé ». Pour un JPEG, dimensions d'abord
+  (phrase d'avant), puis trame, puis composantes. Pour un `SOS` de trame à 3 composantes, n = 1 et n = 2 sont admis (la
+  consigne dit « n de 1 au nombre de composantes ») alors que le relevé ne montre que n = 3. À confirmer.
+- **TB-7-R2-D4 — attentes changées hors liste** : les trois lignes dites plus haut (`morceaux-fabriques` « après les
+  données », `image-octets` l. 113, l. 140 et 141), l'attente de l'e2e l. 234 et les deux lignes de relevé de l'encodeur seul.
+  À confirmer.
+- **TB-7-R2-D5 — phrases de la relance 1 qui disparaissent** (R1-D2) : tailles, nombre et place de `PLTE` et de `tRNS`. À
+  confirmer.
+
+**Questions au propriétaire** : aucune.
