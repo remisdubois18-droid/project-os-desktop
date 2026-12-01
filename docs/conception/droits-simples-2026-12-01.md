@@ -46,7 +46,7 @@ rubriques :
 Modification, Suppression), l'outil livre deux profils d'exemple : « Contributeur » (Modification sur Tâches et Risques) et
 « Contrôleur de budget » (Modification sur Budget). Aucun des deux ne supprime. L'administrateur les change ou les supprime comme
 n'importe quel profil. Un exemple supprimé ne revient jamais tout seul. Dans l'exemple ci-dessus, « Contributeur » est donc déjà
-là : Marc n'a plus qu'à le donner (détail au § 2.4).
+là, sauf si un rôle porte déjà ce nom : Marc n'a plus qu'à le donner (détail au § 2.4).
 
 **Ce qui ne passe pas par les rubriques.**
 
@@ -64,7 +64,9 @@ là : Marc n'a plus qu'à le donner (détail au § 2.4).
   suppression (Recommandé) »). Il change tout, il ne supprime plus et il n'archive plus (réponse 3 de D-276 : archiver demande la
   Suppression). Il perd aussi les gestes sur le projet entier (le supprimer, l'archiver, le clôturer). Marc, propriétaire d'Alpha,
   peut lui donner « Suppression » d'un clic.
-- Marc est propriétaire : rien ne change. L'administrateur : rien ne change. Sophie (N+1) : rien ne change.
+- Marc est propriétaire : rien ne change sur son projet. L'administrateur : rien ne change. Sophie (N+1) : rien ne change sur
+  les projets. Hors des projets (cas 20 du § 7.2, à confirmer) : Tom, Paul, Marc et Sophie n'archivent plus un modèle de tableau,
+  et Marc ne retire plus une personne de la liste.
 - Les rôles « sur mesure » de l'écran « Membres et rôles » sont remplacés par des profils. Personne n'y gagne un droit. Ceux qui
   ne se transforment pas tout seuls sont montrés à l'administrateur dans une liste « à revoir ».
 
@@ -318,7 +320,7 @@ Rien de plus qu'aujourd'hui dans aucun cas ; la preuve est l'essai « jamais plu
     par l'exemple ; il suit la conversion du § 3 comme tout rôle d'avant. **[V]** la table n'impose pas de nom unique
     (`access_roles`, `name TEXT NOT NULL` sans `UNIQUE`, `migrations.ts` l. 27-29), mais le service refuse un second rôle du
     même nom à la création et au changement (`service.ts` l. 5180 et 5210, `CONFLICT`). Une migration qui insérerait l'exemple
-    sous le même nom fabriquerait donc deux rôles homonymes que l'écran ne saurait plus renommer sans conflit. *Choix de la
+    sous le même nom fabriquerait donc deux rôles homonymes que l'écran ne saurait plus changer sans les renommer. *Choix de la
     coordination à confirmer* **[O]**, au plus prudent : dans ce cas l'exemple homonyme **n'est pas créé** et ne le sera pas plus
     tard (l'administrateur le crée s'il le veut, en une minute) ; autre voie possible : le créer sous un nom distinct. Même
     question pour « Contrôleur de budget » si un rôle porte ce nom.
@@ -647,10 +649,10 @@ et figure dans `profileShares` ; `write` veut dire « Modification sans Suppress
 + * Règle de lecture d'un profil enregistré (colonne `access_roles.profile`, texte JSON ; tranche du stockage) : tout ce que
 + * `accessProfileSchema` refuse — texte illisible, autre version, rubrique ou droit écrits par une version plus récente — rend
 + * `null`. Un profil `null` n'accorde **rien**, pas même la Lecture : jamais plus de droits pour un poste ou un point qui ne
-+ * le comprend pas.
++ * le comprend pas. Colonne vide (`NULL`) : rôle d'avant, `profile` reste **absent** ; cette fonction n'est appelée que sur
++ * une colonne remplie.
 + */
-+export function parseStoredAccessProfile(value: string | null | undefined): AccessProfile | null {
-+  if (typeof value !== 'string') return null;
++export function parseStoredAccessProfile(value: string): AccessProfile | null {
 +  let raw: unknown;
 +  try {
 +    raw = JSON.parse(value);
@@ -732,6 +734,7 @@ et figure dans `profileShares` ; `write` veut dire « Modification sans Suppress
 -   * livrée, `custom` répond `UNSUPPORTED`.
 +   * livrée, `custom` répond `UNSUPPORTED`. `profile` (S1, D-275) : donne le profil `profileId` (un rôle qui porte un
 +   * `profile`), qui remplace Lecture ou Modification ; `profileId` est exigé avec `profile` et refusé avec tout autre niveau.
++   * Un `profileId` qui ne nomme pas un rôle à profil lisible (rôle d'avant, profil `null`, inconnu) est refusé (essai en S3a).
 +   * Tant que la tranche du stockage n'est pas livrée, `profile` répond `UNSUPPORTED`. « Suppression » se donne par
 +   * `level: 'profile'` avec le rôle système « Suppression » et figure dans `profileShares` ; `write` veut dire
 +   * « Modification sans Suppression » (D-276, réponse 2).
@@ -826,7 +829,7 @@ relance 1 : une relecture de plus **[P]**).
 |---|---|---|---|---|---|
 | **S1** contrat | § 5 | `contracts/api/access.ts`, `access/index.ts` | essai du contrat (les cinq attentes du § 5.3) ; G0, G1a, 1c, `access.test.ts` verts sans retouche | relecture de cette conception ; les réponses de D-276 sont acquises et ne changent pas la forme de ce contrat | 2 |
 | **S2** noyau pur | rubriques (libellés, lignes regroupées), liste des méthodes de Suppression, `compileProfile`, mots des refus ; cibles de module (dix-neuf méthodes) | nouveau `src/core/access/profiles.ts` ; `domains.ts` (lecture) | par `decide` : tout profil ⊆ « Partage : Modification » d'aujourd'hui, capacité par capacité, sur Alpha, ses types, Bêta, l'espace ; Lecture = Observateur exactement ; **Modification sans Suppression ne supprime rien** (chaque méthode du § 2.2) ; rubrique non donnée : refus sans nom d'élément ; ses heures seulement avec une Modification ; garde de l'assistant et de l'import. Mutations : retirer une méthode de la liste de Suppression ; donner `projects.delete` ; passer « toutes les rubriques » à « une » ; ranger une méthode « archiver » en Modification. **Règle, bouton ou répétition qui archive** (§ 2.1, règle 3) : un compte en Modification partout, sans Suppression, ne la crée pas, ne la change pas et ne l'exécute pas ; mutation : juger la règle sans regarder ses actions | S1 (réponse 3 de D-276 acquise : archiver = Suppression) | 8 |
-| **S3a** stockage, calcul, service | migration `access.0005_profiles` (colonne, « Modification » converti **sans Suppression** (réponse 2 de D-276), « Suppression » créé, « Lecture » resserrée, **deux profils d'exemple créés** : « Contributeur », « Contrôleur de budget », § 2.4) ; droits calculés à la lecture de l'état ; pas d'élévation ; N+1 ; `createRole`, `updateRole`, `shareProject` branchés (refus croisés de `updateRole`, `profiles` servi par `access.projectShares`, § 5) ; trace au Journal (qui a créé, changé, supprimé, donné, retiré un profil, avec l'avant et l'après) | `access/migrations.ts`, `access/service.ts`, `access/index.ts`, `core/access/decision.ts`, `delegation.ts`, `sharing.ts` ; `tests/unit/migrations-frozen.test.ts` | intégration, un poste : Paul (Tâches et Risques) change une tâche, ne change pas le budget, **ne supprime rien par l'appel direct** ; changer le profil change Paul au calcul suivant ; profil illisible (`null`) : rien, permissions enregistrées ignorées ; supprimer un profil donné : `CONFLICT` ; **profils d'exemple** : présents après la migration (installation neuve et espace existant), sans Suppression ; un exemple **supprimé ne revient pas** après redémarrage ; un rôle « Contributeur » déjà là n'est ni changé ni remplacé. Mutations : ignorer `profile` ; lire les permissions enregistrées ; recréer les exemples à chaque démarrage | S2 ; relecture SD (B1 et le point ouvert du réalignement) ; passage sur le service des temps : chantier **BAO-4** (ses propres heures, rubrique Temps) ; **file sur `service.ts`** : après les étapes en cours d'EQUIPE-DROITS ; **`catalog.ts` : non touché** | 7 |
+| **S3a** stockage, calcul, service | migration `access.0005_profiles` (colonne, « Modification » converti **sans Suppression** (réponse 2 de D-276), « Suppression » créé, « Lecture » resserrée, **deux profils d'exemple créés** : « Contributeur », « Contrôleur de budget », § 2.4) ; droits calculés à la lecture de l'état ; pas d'élévation ; N+1 ; `createRole`, `updateRole`, `shareProject` branchés (refus croisés de `updateRole`, `profiles` servi par `access.projectShares`, § 5) ; trace au Journal (qui a créé, changé, supprimé, donné, retiré un profil, avec l'avant et l'après) | `access/migrations.ts`, `access/service.ts`, `access/index.ts`, `core/access/decision.ts`, `delegation.ts`, `sharing.ts` ; `tests/unit/migrations-frozen.test.ts` | intégration, un poste : Paul (Tâches et Risques) change une tâche, ne change pas le budget, **ne supprime rien par l'appel direct** ; changer le profil change Paul au calcul suivant ; profil illisible (`null`) : rien, permissions enregistrées ignorées ; supprimer un profil donné : `CONFLICT` ; **profils d'exemple** : présents après la migration (installation neuve et espace existant), sans Suppression ; un exemple **supprimé ne revient pas** après redémarrage ; un rôle « Contributeur » déjà là n'est ni changé ni remplacé. Mutations : ignorer `profile` ; lire les permissions enregistrées ; recréer les exemples à chaque démarrage | S2 ; relecture SD (B1 et le point ouvert du réalignement) ; **S3a ne se livre pas sans S3b** (entre les deux, le point ne connaît pas `profile`) ; passage sur le service des temps : chantier **BAO-4** (ses propres heures, rubrique Temps) ; **file sur `service.ts`** : après les étapes en cours d'EQUIPE-DROITS ; **`catalog.ts` : non touché** | 7 |
 | **S3b** réception, point, deux postes | réception par les autres postes (tout profil lisible = projet entier) ; même calcul au point ; poste plus ancien et réalignement après mise à jour (§ 2.5, § 7.3) | `access/reach.ts`, `sync-server/authority.ts` | deux postes ; essai au point réel ; poste ancien, puis mis à jour : mêmes droits que le point ; un exemple supprimé ne revient pas après réception d'un autre poste, ni sur un poste mis à jour après coup ; un rôle système ne revient pas avec ses anciennes permissions après un réalignement. Mutation : au point, lire les permissions enregistrées d'un rôle système | S3a ; relecture SD (B1 et le point ouvert du réalignement) ; passage sur la synchronisation : chantier **SD** | 4 |
 | **S4** onglet Partage | trois niveaux et la liste des profils ; boutons « Supprimer » absents sans le droit ; guide 16 | `SharingTab.tsx`, écrans des projets (lecture des droits), guide 16 | unité web ; e2e : Marc donne « Contributeur » à Paul, Paul ne voit pas « Supprimer », l'appel direct est refusé | S3b | 5 |
 | **S5** profils et liens | écran des profils (créer, copier, changer avec le nombre de comptes touchés, supprimer) ; aperçu par rubrique ; liens jugés sur les deux bouts ; guide 13 | `MembersPage.tsx`, nouvel éditeur, `PermissionsTable.tsx`, service des liens (passage à nommer), guide 13 | unité web, e2e ; liens : Tâches seule relie deux tâches, ne relie pas une tâche à un risque | S3b ; passage sur le service des liens : chantier **GANTT-LIENS** | 7 |
@@ -919,23 +922,26 @@ on peut la faire revenir. Archiver, c'est quel droit ?
 **Les cas qui retirent quelque chose aux comptes d'aujourd'hui** (relance 1, m10) : **1, 2, 3, 4, 10, 12, 15, 16, 17**, et le
 cas 20 ajouté par cette relance. Une phrase simple chacun, à lire par le propriétaire :
 
-- **Cas 1.** Tom, en Lecture, ne voit plus ce qui a été demandé à l'assistant ni ce que l'assistant a rempli.
+- **Cas 1.** Tom, en Lecture, ne voit plus ce qui a été demandé à l'assistant, ni ce que l'assistant a rempli, ni le réglage
+  des données envoyées à l'IA.
 - **Cas 2.** Paul, en Modification, ne peut plus supprimer, archiver, clôturer ni rouvrir le projet Alpha : seuls Marc
   (propriétaire) et l'administrateur le peuvent.
-- **Cas 3.** Paul ne peut plus faire revenir une tâche de la corbeille (il perd la suppression, votre réponse 2).
+- **Cas 3.** Paul ne peut plus faire revenir une tâche de la corbeille, ni une tâche archivée (il perd la suppression, votre
+  réponse 2).
 - **Cas 4.** Paul ne peut plus retirer un fichier joint d'une carte ou d'une réunion.
+- **Cas 6.** Marc donne un profil, il n'en crée pas et n'en change pas : seul l'administrateur le fait.
 - **Cas 10.** Paul ne peut plus annuler un import (cela retire ce que l'import a créé). Et un compte qui ne modifie qu'une
-  partie des rubriques ne déplace plus toutes les cartes d'un coup, n'importe plus et ne lance plus l'assistant sur le projet.
+  partie des rubriques ne déplace plus toutes les cartes d'un coup, ne fait plus d'import et ne lance plus l'assistant sur le projet.
 - **Cas 12.** Là où l'outil permet de changer une tâche en risque, Paul ne le peut plus : la tâche quitterait sa rubrique, il
   faut la Suppression.
 - **Cas 15.** Un compte dont le rôle d'avant ne lit qu'une partie d'un projet garde ce rôle un temps ; si l'administrateur ne
-  le revoit pas, il perd tout au retrait des anciens rôles (S7).
-- **Cas 16.** Un « Valideur » d'avant ne décide plus un jalon, n'accepte plus une proposition, ne publie plus un compte rendu,
-  ne clôture plus et ne saisit plus ses heures : il lit seulement, jusqu'à ce que l'administrateur lui donne un profil.
-- **Cas 17.** Tout rôle d'avant que l'administrateur n'a pas revu ne donne plus rien au retrait des anciens rôles (S7), après
-  annonce.
+  le revoit pas, il perd tout à la dernière étape, après annonce.
+- **Cas 16.** Une fois revu, un « Valideur » d'avant ne décide plus un jalon, n'accepte plus une proposition, ne publie plus un compte rendu,
+  ne clôture plus et ne saisit plus ses heures : l'outil propose « Lecture » à l'administrateur. S'il l'applique, ce compte lit
+  seulement. S'il ne fait rien, ce compte garde son rôle un temps, puis perd tout (cas 17).
+- **Cas 17.** Tout rôle d'avant que l'administrateur n'a pas revu ne donne plus rien à la dernière étape, après annonce.
 - **Cas 20.** Aujourd'hui tout le monde peut archiver un modèle de tableau ; demain, seulement un compte en Suppression sur
-  tout l'espace ou l'administrateur. De même pour archiver un brouillon de méthode ou retirer une personne de la liste.
+  tout l'espace ou l'administrateur. Un responsable de projet d'espace n'archive plus un brouillon de méthode ; Marc ne retire plus une personne de la liste.
 
 ### 7.3 Points ouverts sans question [O]
 
