@@ -7,7 +7,7 @@
  * champs « personne » et la charge (`notifyPeopleChanged`), le module n'écrivant aucun événement.
  */
 import { useId, useMemo, useState, type FormEvent } from 'react';
-import type { PeopleState, PersonRecord } from '../../../core/contracts/api/people';
+import type { PeopleState, PersonAccountLinkRecord, PersonRecord } from '../../../core/contracts/api/people';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import { directoryOf, mergeProposals, PERSON_NAME_MAX, type MergeProposal } from '../../../core/people';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -20,6 +20,7 @@ import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
 import {
+  accountLinkText,
   againToast,
   DISTINCT_AGAIN,
   DISTINCT_RULE,
@@ -82,6 +83,7 @@ function UnlinkDialog({ p, busy, onUnlink, onClose }: { p: PersonRecord; busy: b
 function PersonRow({
   p,
   accounts,
+  links,
   currentAccount,
   team,
   canEdit,
@@ -91,6 +93,8 @@ function PersonRow({
 }: {
   p: PersonRecord;
   accounts: Accounts;
+  /** EQUIPE-DROITS 5 : historique du lien de cette personne, plus récent d'abord ; absent : ce compte ne le reçoit pas, rien n'est montré. */
+  links?: readonly PersonAccountLinkRecord[] | undefined;
   /** EQUIPE-DROITS 5a : compte courant (`access.status`) — jamais proposé pour une autre personne (on ne se relie pas soi-même) ; `null` : aucun. */
   currentAccount: string | null;
   team: boolean;
@@ -105,6 +109,12 @@ function PersonRow({
   const account = p.accountId ? accounts.find((a) => a.id === p.accountId) : undefined;
   // Le compte déjà lié garde son option (ci-dessous) ; le compte courant n'est pas proposé (le serveur refuse le lien à soi).
   const free = accounts.filter((a) => a.id !== p.accountId && a.id !== currentAccount);
+  // EQUIPE-DROITS 5 : noms tirés des comptes déjà lus (`null` : compte qui n'est plus actif) ; lien en cours : dernière ligne « posé » de ce compte.
+  const linkText = (l: PersonAccountLinkRecord, form?: 'current') => {
+    const nameOf = (id: string) => accounts.find((a) => a.id === id)?.name ?? null;
+    return accountLinkText({ linked: l.linked, account: nameOf(l.accountId), by: nameOf(l.byAccountId), when: formatDateTime(l.at) }, form);
+  };
+  const posed = links?.find((l) => l.linked && l.accountId === p.accountId);
   /**
    * Choix dans la liste des comptes (B2) : le choix seul n'écrit rien quand il fusionnerait. Compte du même nom (ou d'une écriture déjà
    * fusionnée) : simple lien. Compte d'un autre nom : fenêtre de confirmation, puis appel avec la marque de confirmation. « Aucun
@@ -178,9 +188,24 @@ function PersonRow({
         ) : account ? (
           <>
             compte de l’équipe{!sameName(account.name, p.name) && <span className="small muted"> — le compte s’appelle désormais « {account.name} » : renommez la personne pour suivre le compte</span>}
+            {links && team && (
+              <span className="small muted" data-people="lien-par" style={{ display: 'block' }}>
+                {posed ? linkText(posed, 'current') : accountLinkText(null)}
+              </span>
+            )}
           </>
         ) : (
           <span className="muted">compte lié qui n’est plus actif</span>
+        )}
+        {links && links.length > 0 && (
+          <details data-people="lien-historique">
+            <summary>Historique du lien ({links.length})</summary>
+            <ul className="people-aliases small muted">
+              {links.map((l, i) => (
+                <li key={`${l.at}|${i}`}>{linkText(l)}</li>
+              ))}
+            </ul>
+          </details>
         )}
         {team && canEdit && (
           <label className="small" style={{ display: 'block' }}>
@@ -342,7 +367,7 @@ export function PeopleList() {
                   </thead>
                   <tbody>
                     {people.map((p) => (
-                      <PersonRow key={p.id} p={p} accounts={accounts} currentAccount={currentAccount} team={team} canEdit={canEdit} canRemove={canRemove} busy={busy} run={run} />
+                      <PersonRow key={p.id} p={p} accounts={accounts} links={list.data?.accountLinks?.filter((l) => l.personId === p.id)} currentAccount={currentAccount} team={team} canEdit={canEdit} canRemove={canRemove} busy={busy} run={run} />
                     ))}
                     {bare.map((a) => (
                       <tr key={a.id} data-person={a.name}>
