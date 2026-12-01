@@ -172,8 +172,12 @@ const IMAGES_TOTAL_POINTS = 'Tableau blanc : les images dépassent environ 33 mi
 /** Nom d'une image dans un message : son identifiant s'il a la forme attendue, sinon rien (jamais une valeur libre du fichier). */
 const imageName = (imageId: unknown) => (typeof imageId === 'string' && DIAGRAM_ID_PATTERN.test(imageId) ? `Image « ${imageId} »` : 'Image');
 
-/** Largeur ou hauteur en points de l'image elle-même : entier de l'en-tête, dans les bornes. */
-const pixels = () => z.number({ error: 'Image : dimensions de l’en-tête attendues (nombres entiers).' }).refine((v) => Number.isInteger(v) && v >= 1 && v <= WHITEBOARD_IMAGE_LIMITS.maxSide, 'Image : dimensions de l’en-tête attendues (nombres entiers).');
+/** Largeur ou hauteur en points de l'image elle-même : entier de l'en-tête, dans les bornes. Au-delà du côté admis, la phrase nomme la borne. */
+const pixels = () =>
+  z
+    .number({ error: 'Image : dimensions de l’en-tête attendues (nombres entiers).' })
+    .refine((v) => Number.isInteger(v) && v >= 1, { error: 'Image : dimensions de l’en-tête attendues (nombres entiers).', abort: true })
+    .refine((v) => v <= WHITEBOARD_IMAGE_LIMITS.maxSide, 'Image : 4 096 points de côté au plus.');
 
 const imageSchema = z
   .strictObject(
