@@ -1488,12 +1488,13 @@ un tableau blanc.
   lecteur d’écran et écrite dans le plan), se déplace (Alt + flèches, souris), change de taille (largeur et hauteur, dans
   le panneau), se supprime (Suppr) et s’annule (Ctrl + Z). Aucune flèche ne part d’une image ni n’y arrive.
 - **Bornes des images** : 1 Mio par image, 2 Mio et 20 images par tableau blanc, 4 096 points de côté par image, et
-  32 millions de points pour toutes les images d’un tableau blanc. Le type est jugé par le contenu du fichier, pas par
-  son nom : un SVG, un GIF, un WebP ou un PDF sont refusés, et l’application dit pourquoi (« Collage refusé : … »,
+  environ 33 millions de points en tout (deux images de 4 096 × 4 096). Le type est jugé par le contenu du fichier, pas
+  par son nom : un SVG, un GIF, un WebP ou un PDF sont refusés, et l’application dit pourquoi (« Collage refusé : … »,
   « Dépôt refusé : … »).
 - **Métadonnées retirées** : l’image est redessinée avant d’être rangée. L’auteur, la date, la position GPS, le profil
   de couleur et les commentaires du fichier d’origine ne sont pas gardés. Un JPEG reste un JPEG (qualité 90 %), un PNG
-  reste un PNG.
+  reste un PNG. Comme le profil de couleur est retiré, les couleurs d’une photo à profil large peuvent changer très
+  légèrement.
 - **Aucune image distante** : une adresse collée ou déposée, ou une image copiée depuis une page web (elle porte son
   adresse), n’est jamais suivie ni chargée. Enregistrez d’abord l’image, ou faites une capture d’écran, puis collez le
   fichier.
