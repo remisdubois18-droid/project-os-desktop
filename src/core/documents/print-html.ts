@@ -70,6 +70,13 @@ export const PRINT_HTML_LIMITS = { maxRows: 20_000, maxCells: 200_000, maxCellCh
 
 /** Politique de contenu du document : rien n'est chargé, aucun script ; seuls les styles en ligne s'appliquent. */
 export const PRINT_CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'";
+/**
+ * TABLEAU-BLANC TB-7 (ajout, passage CH-141) : politique du **seul** document dont une figure porte une image (tableau blanc
+ * à images PNG ou JPEG). Copie de `PRINT_CSP` où seul `img-src 'none'` devient `img-src data:` : les images sont celles que
+ * l'écrivain du noyau écrit en `data:` depuis un modèle revalidé ; rien d'autre n'est chargé, aucun script. Tout autre
+ * document sort avec `PRINT_CSP`, à l'octet près comme avant.
+ */
+export const PRINT_CSP_IMAGES = "default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; img-src data:; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
 const STYLE = (orientation: 'portrait' | 'landscape') => `
 @page { size: A4 ${orientation}; margin: 14mm 12mm; }
@@ -122,6 +129,9 @@ export function printHtml(doc: PrintDocument): string {
   // Orientation en liste blanche à l'exécution (MC86-L-4) : une valeur hors type n'entre jamais dans la feuille de style.
   const orientation = doc.orientation === 'portrait' ? 'portrait' : 'landscape';
   push(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">`);
+  // TB-7 : rang du morceau de la politique, remplacé avant le pied si une figure porte une image.
+  const cspPart = parts.length;
+  let figureWithImage = false;
   push(`<meta http-equiv="Content-Security-Policy" content="${escapeXml(PRINT_CSP)}">`);
   push(`<title>${cell(doc.title)}</title><style>${STYLE(orientation)}</style></head>`);
   push(`<body><h1>${cell(doc.title)}</h1>${doc.subtitle ? `<p class="sub">${cell(doc.subtitle)}</p>` : ''}`);
@@ -173,6 +183,7 @@ export function printHtml(doc: PrintDocument): string {
       if (unknown.length > 0) throw new PosError('VALIDATION', `Figure : champ inconnu « ${unknown.join(' », « ')} » (une figure est un modèle de schéma, jamais une image fournie).`);
       // Le modèle est revalidé ici, quel que soit l'appelant ; le SVG vient du noyau et de lui seul.
       const model = checkDiagram(figure.model);
+      if (model.kind === 'whiteboard' && (model.images?.length ?? 0) > 0) figureWithImage = true;
       if (figure.heading !== undefined) push(`<h2>${cell(String(figure.heading))}</h2>`);
       const drawn = diagramSvg(model, figure.heading !== undefined ? { title: String(figure.heading) } : {});
       push(`<div style="break-inside: avoid; margin: 2mm 0 4mm; text-align: center;">${drawn.svg.replace('<svg ', '<svg style="max-width: 100%; height: auto;" ')}</div>`);
@@ -181,6 +192,8 @@ export function printHtml(doc: PrintDocument): string {
       }
     }
   }
+  // TB-7 : le document porte une image (écrite par le noyau, en `data:`) ; sa politique, et elle seule, l'admet.
+  if (figureWithImage) parts[cspPart] = `<meta http-equiv="Content-Security-Policy" content="${escapeXml(PRINT_CSP_IMAGES)}">`;
   push(`<footer>${cell(doc.footer)}</footer></body></html>`);
   return parts.join('');
 }
