@@ -388,8 +388,19 @@ déjà pour « pas d'élévation » et pour le N+1 (`canDelegate`, `sharing.ts` 
 | Rôle libre qui ne lit qu'une partie (type, objet, « @moi », capacité isolée) | **ne se convertit pas** : tout profil lit tout le projet, ce serait élargir | montré « à revoir », sans proposition |
 | Grilles (`access_assignments.grid`) | rien à convertir : la colonne n'existe pas à la tête **[V]** (§ 1.1) | |
 
-**Proposition calculée** : pour chaque rubrique, le droit le plus haut (Suppression, sinon Modification, sinon Lecture) dont
-**toutes** les capacités sont couvertes par le rôle d'origine sur la même portée. Une rubrique couverte à moitié reste en Lecture.
+**Proposition calculée** : le profil le plus haut, rubrique par rubrique, tel que **tout ce que le profil donne une fois calculé**
+(Lecture entière, cases, ses propres heures, liste des noms, gestes ouverts par « toutes les rubriques ») est couvert par le rôle
+d'origine sur la même portée ; sinon la case redescend. « Lit tout le projet » veut dire : couvre toutes les lectures de la Lecture
+(même test que `roleCoversManagerRead`, `sharing.ts`), pas seulement `items.list` et `items.get`. Une rubrique couverte à moitié
+reste en Lecture.
+
+> Exemple **[V]** (lu dans `presets.ts` et `catalog.ts`). Un rôle libre qui lit tout le projet (les lectures de l'Observateur,
+> `presets.ts` l. 18-24) et n'a que des capacités isolées, par exemple `items.update` (« Modifier un objet », `catalog.ts` l. 263),
+> sans `timesheets.set` (« Saisir ses propres temps passés », l. 516, une capacité à part). Toute case en Modification lui
+> donnerait ses propres heures (`GRID_OWN_TIME_WRITES`, `domains.ts` l. 128 ; § 2.3), qu'il n'a pas aujourd'hui : la case
+> redescend, sur chaque rubrique. La proposition est « Lecture », et la liste « à revoir » dit qu'il perd « Modifier un objet ».
+> À l'inverse, la copie intacte de « Contributeur » couvre ses heures (écritures du groupe `items`, `presets.ts` l. 47, dont
+> `timesheets.set`) : ce test ne la fait pas redescendre.
 
 **La liste « à revoir »** (administrateur, écran « Membres et rôles ») : une ligne par attribution d'un rôle d'avant ; le compte,
 le projet ou l'espace, le rôle, la proposition (ou « aucune »), et **ce que le compte perdrait**, en mots du catalogue.
@@ -404,8 +415,10 @@ L'administrateur choisit : appliquer la proposition, donner un autre profil, ou 
 
 **L'essai qui le prouvera** (S6) : un jeu de rôles réels (les cinq préréglages, intacts et modifiés ; type, objet, « @moi » ; deux
 attributions sur le même projet ; portée espace) ; pour chaque compte, chaque méthode du catalogue et chaque cible (Alpha, ses
-types, un élément, Bêta, l'espace) : `decide` après conversion accordé ⇒ `decide` avant conversion accordé. Mutation : remplacer
-« toutes les capacités couvertes » par « au moins une » doit faire échouer l'essai.
+types, un élément, Bêta, l'espace) : `decide` après conversion accordé ⇒ `decide` avant conversion accordé. Le jeu contient le
+rôle de l'exemple ci-dessus (lit tout, `items.update` seul). Mutations : remplacer « tout est couvert » par « au moins une
+capacité » ; comparer les cases seules, sans ce que le profil donne une fois calculé (ses heures) : chacune doit faire échouer
+l'essai.
 
 ---
 
