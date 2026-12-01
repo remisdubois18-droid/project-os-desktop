@@ -741,6 +741,7 @@ La source compte tous les éléments vivants du projet, de tout type (`service.t
   classes existantes. Un écran de plus dans ce relevé serait une demande à son titulaire.
 - **2b-D6 — dernière phrase de la sous-section du guide** (« Livré sur la branche du chantier… ») : à remplacer par la coordination à
   l'intégration (date de la vérification sur le produit assemblé).
+- **Réponses de la coordination (2026-12-01, D-274)** : 2b-D3 accordée : les deux copies restent dans `tests/fixtures/bao24/captures/` ; celle du cas « 4 j sur 4 » sera remplacée par la copie recalée de la relance 2 ; aucune autre image dans les fixtures sans demande. 2b-D4 accordée pour plus tard : une aide d'essai commune (expression des mots de BAO-8 exportée) à la prochaine reprise de BAO-8 ; d'ici là, la copie dans `bao24-valeur-acquise-ecran` est une limite écrite (CH-12, essais seulement). 2b-D5 : limite écrite, aucune demande au titulaire du relevé sombre (la section n'emploie que des variables et des classes existantes). 2b-D6 : la coordination remplace la phrase du guide à l'intégration de la relance 2, avec la date de la vérification complète. 2a-D1 : ligne écrite au § 8 de `docs/CONTRACTS.md`. *(Orchestrateur, D-274.)*
 
 ## Questions au propriétaire
 
