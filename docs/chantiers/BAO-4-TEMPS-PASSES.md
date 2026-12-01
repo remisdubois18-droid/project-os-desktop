@@ -2971,3 +2971,5 @@ Branche `claude/budget-essais-reprise`, troisième des trois commits. **UC** : U
 - **Limite en une phrase pour BAO-24 2b (guide 06, à demander à la coordination ; texte proposé, non écrit ici)** : « Le réalisé valorisé est arrondi au centime pour chaque jour de chaque élément ; le total de la source est arrondi une seule fois : la somme des jours peut différer du total d'un ou de quelques centimes. » Aucun passage sur le guide 06 n'a été fait.
 
 - 2026-12-01 — **Essai de l'arrondi par jour (S1, m3), moment C et intégration** (session commune) : relecture indépendante « conforme avec réserves », aucun bloquant ; écart d'un centime figé. Intégré dans `integ-d274c`. *(Orchestrateur, intégration, D-274.)*
+
+- 2026-12-01 — Annonce P-6 : un de vos essais e2e instables sous charge est rendu robuste par le chantier E2E-INSTABLES (passage CH-284, attentes de l'essai seulement). *(Orchestrateur, D-274.)*

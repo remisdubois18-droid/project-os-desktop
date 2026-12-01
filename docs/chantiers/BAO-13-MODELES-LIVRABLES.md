@@ -896,3 +896,5 @@ au début et à la fin. *(Orchestrateur, moment A, D-274.)*
   l'intégration (M5 d'abord). Aucune demande nouvelle au coordinateur.
 
 - 2026-12-01 — **D8, moment C et intégration** : relecture indépendante (niveau 1, Opus 5.5) « conforme » ; aucune copie du libellé restante, aucun texte affiché changé ; mutations d1 à d4 tuées. Intégrée dans `integ-d274c` après BAO-14 M5, sans conflit. Signalé pour plus tard : `src/core/connectors/calendar.ts` l. 93 porte un texte voisin (« Jalon : fin de l'étape « … » »), autre texte, non concerné par D8. *(Orchestrateur, intégration, D-274.)*
+
+- 2026-12-01 — Annonce P-6 : un de vos essais e2e instables sous charge est rendu robuste par le chantier E2E-INSTABLES (passage CH-284, attentes de l'essai seulement). *(Orchestrateur, D-274.)*
