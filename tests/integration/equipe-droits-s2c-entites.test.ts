@@ -172,3 +172,40 @@ describe('S2c-3, `module-rubric` : les huit méthodes de réunion refusent un é
   });
 });
 
+describe('S2c-3, `trait-rubrics` : `documents.generate` sans document ne crée qu’un élément d’un type « document »', () => {
+  it('l’élément créé est du type du modèle, qui porte le trait ; un modèle d’un type sans ce trait est refusé', async () => {
+    const w = await world();
+    const { app } = w;
+    expect(methodsOf('trait-rubrics')).toEqual(['documents.generate']);
+    const template = async (name: string, typeKey: string) => {
+      const t = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte', 'note.odt'), name, methodKey: METHOD_KEY, typeKey });
+      await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: NOTE_BINDINGS as unknown as Binding[] });
+      await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
+      return t;
+    };
+    const traitsOf = (typeKey: string) => TYPES.find((t) => t.key === typeKey)!.traits;
+
+    // Type rangé en Documents, puis type à deux traits (rangé en Réunions : d'où « la rubrique de chaque type qui porte le trait »).
+    const note = await template('Note', 'note');
+    const g1 = await app.call('documents.generate', { projectId: w.alpha.id, templateId: note.id, title: 'Note de cadrage' });
+    expect(g1.document.item.typeKey).toBe('note');
+    expect(traitsOf(g1.document.item.typeKey)).toContain('document');
+    const seance = await template('Séance', 'seance');
+    const g2 = await app.call('documents.generate', { projectId: w.alpha.id, templateId: seance.id, title: 'Dossier de séance' });
+    expect(g2.document.item.typeKey).toBe('seance');
+    expect(traitsOf(g2.document.item.typeKey)).toContain('document');
+    expect(profileRubricOfTraits(traitsOf('seance'))).toBe('reunions');
+
+    // Par l'API : un modèle ne s'associe pas à un type sans le trait.
+    const refusedImport = await failure(app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte', 'note.odt'), name: 'Action', methodKey: METHOD_KEY, typeKey: 'action' }));
+    expect(refusedImport).toEqual({ code: 'VALIDATION', message: 'Le type « Action » n’est pas un type de document (usage « document »).' });
+
+    // En base (cas que l'API ne permet pas de créer) : le type du modèle publié devient « action » ; la génération est refusée, rien n'est créé.
+    db(app).run('UPDATE document_templates SET type_key = ? WHERE id = ?', 'action', note.id);
+    const itemsBefore = count(app, 'items');
+    const refused = await failure(app.call('documents.generate', { projectId: w.alpha.id, templateId: note.id, title: 'Faux document' }));
+    expect(refused).toEqual({ code: 'VALIDATION', message: 'Le type « Action » n’est pas un type de document (usage « document »).' });
+    expect(count(app, 'items')).toBe(itemsBefore);
+  });
+});
+
