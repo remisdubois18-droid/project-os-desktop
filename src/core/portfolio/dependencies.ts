@@ -14,8 +14,12 @@ import { findState, findType, findWorkflow, roleDate } from '../domain/method-mo
 
 export const DEPENDENCY_KIND = 'depends_on';
 
-/** Mention d'une extrémité de remplacement (charge servie par le lien, objet cible hors de la copie détenue). */
-export const REPLACEMENT_END_LABEL = 'hors de la copie détenue';
+/**
+ * Mention d'une extrémité de remplacement ou réduite : vraie sur une copie (charge servie par le lien, objet cible absent du
+ * poste) comme sur un poste qui détient le projet (objet que le compte ne lit pas — EQUIPE-DROITS, étape 1b, décision 3 de la
+ * coordination, D-274 ; avant : « hors de la copie détenue »).
+ */
+export const REPLACEMENT_END_LABEL = 'non consultable ici';
 
 /** Extrémité d'une dépendance, décrite selon la méthode de son projet. */
 export function dependencyEnd(item: Item, def: MethodDefinition, project: Project): DependencyEnd {
