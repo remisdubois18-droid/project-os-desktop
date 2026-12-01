@@ -252,7 +252,7 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
               <SourceLink
                 projectId={row.projectId}
                 tab={row.tabs.budget}
-                label={`Budget prévu ${money(b.planned, b.currency)}, commandé ${money(b.committed, b.currency)}, payé ${money(b.actual, b.currency)}${b.overrun ? ', dépassement' : ''}${mark ? `, ${mark.toLowerCase()}` : ''} — ouvrir le budget du projet ${row.name}`}
+                label={`Budget prévu ${money(b.planned, b.currency)}, commandé ${money(b.committed, b.currency)}, payé ${money(b.actual, b.currency)}${b.partialRead ? ' (lignes que vous lisez)' : ''}${b.overrun ? ', dépassement' : ''}${mark ? `, ${mark.toLowerCase()}` : ''} — ouvrir le budget du projet ${row.name}`}
                 title={b.alerts.join('\n') || undefined}
                 testId="budget"
               >
@@ -261,6 +261,8 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
                   <span>Commandé {money(b.committed, b.currency)}</span>
                   <span>Payé {money(b.actual, b.currency)}</span>
                 </span>
+                {/* EQUIPE-DROITS étape 2 (n° 24) : lecteur partiel — montants et marques de ses seules lignes, dits tels. */}
+                {b.partialRead && <span className="muted small">Lignes que vous lisez</span>}
                 {b.overrun && <span className="portfolio-flag portfolio-flag-danger">Dépassement</span>}
                 {/* CH-169 (D-271, réponse 21) : marque des deux sortes, d'après `paidOverrunKind` seulement — jamais d'après le texte ni le nombre des alertes. */}
                 {mark && <span className="portfolio-flag portfolio-flag-warning">{mark}</span>}
