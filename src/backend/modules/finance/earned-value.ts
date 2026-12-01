@@ -25,9 +25,9 @@
  * `distributeLoad`, avec les dates de la charge (`workloadDateKeys`) et les jours de la personne de son champ « personne »
  * (`workloadDaysResolver`), sinon de l'équipe. Le réalisé valorisé d'un élément est **la somme des jours rendus par la source**,
  * jamais recalculé. Un élément rendu qui n'est pas une tâche comptée (annulé, sans charge, d'un type hors de la charge) garde son
- * réalisé valorisé daté au coût réel, comme élément écarté (D-264), et c'est dit. Avancement plafonné à prévu ÷ passé tant que la
- * tâche n'est pas terminée et que son reste est seulement calculé (D-274, réponse 18) : `planned` et `remainingSource` passent au
- * noyau.
+ * réalisé valorisé daté au coût réel, comme élément écarté (D-264), et c'est dit. Tant que la tâche n'est pas terminée et que son
+ * reste est seulement calculé, avancement au plus 90 %, et au plus prévu ÷ passé quand le passé atteint le prévu (D-274, réponses 18
+ * et 19, relance 3) : `planned` et `remainingSource` passent au noyau.
  *
  * Limites écrites : l'avancement (temps passé, reste à faire) et le coût budgété (charge, taux) sont ceux d'**aujourd'hui**, pas
  * ceux de la date d'état ; la date d'état par défaut est le jour UTC du serveur (convention de `finance/service.ts`) ; une tâche à

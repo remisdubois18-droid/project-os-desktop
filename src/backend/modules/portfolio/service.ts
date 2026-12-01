@@ -19,6 +19,7 @@ import type { PhaseStatus } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
 import { toIsoDate } from '../../../core/domain/dates';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
+import { phaseMilestoneLabel } from '../../../core/domain/phases';
 import { foldText } from '../../../core/domain/text';
 import { noteUnrecordedWrite } from '../../../core/sync';
 import { toEvent } from '../core/history';
@@ -479,7 +480,7 @@ export class PortfolioService {
       out.set(p.id, {
         phases: def.phases.map((ph) => ({ key: ph.key, label: ph.label, plannedEnd: byKey.get(ph.key)?.planned_end ?? null })),
         current: current?.key ?? null,
-        milestoneLabel: current ? (current.exit?.label ?? `Fin de l’étape « ${current.label} »`) : null,
+        milestoneLabel: current ? phaseMilestoneLabel(current.label, current.exit?.label) : null,
       });
     }
     return out;
