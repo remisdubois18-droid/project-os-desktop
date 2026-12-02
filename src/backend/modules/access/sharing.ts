@@ -3,7 +3,7 @@
  * comptes à inviter). Les écritures (attribution, retrait, journal) restent dans `AccessService`, seule à écrire.
  */
 import type { AccessAssignment, AccessAccount, ProjectAccessLevel, ProjectSharesView } from '../../../core/contracts/api/access';
-import { SHARING_ROLE_IDS, levelOfRole, type AccessState } from '../../../core/access';
+import { DELETE_SHARING_ROLE_ID, SHARING_ROLE_IDS, levelOfRole, type AccessState } from '../../../core/access';
 
 const ORDER: Record<ProjectAccessLevel, number> = { read: 0, write: 1, owner: 2 };
 
@@ -28,10 +28,22 @@ export function levelOf(state: AccessState, projectId: string, accountId: string
   return best;
 }
 
+/**
+ * Niveau **montré** dans la liste du partage. Un compte qui tient « Partage : Suppression » sur ce projet (seule, avec la
+ * Lecture ou avec la Modification) y figure en « Modification » : il y est donc visible et retirable (S3a-1b, relance 1, R1).
+ * Limite jusqu'à S3a-2a (`profileShares`) : la liste dit « Modification » pour un compte qui supprime aussi.
+ */
+function shownLevel(state: AccessState, projectId: string, accountId: string): ProjectAccessLevel | null {
+  const level = levelOf(state, projectId, accountId);
+  if (level === 'owner') return level;
+  const deletes = state.assignments.some((a) => a.accountId === accountId && a.roleId === DELETE_SHARING_ROLE_ID && a.scope.kind === 'project' && a.scope.projectId === projectId);
+  return deletes ? 'write' : level;
+}
+
 export function sharesView(state: AccessState, projectId: string): ProjectSharesView {
   const byName = (a: AccessAccount, b: AccessAccount) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' });
   const shares = state.accounts
-    .map((account) => ({ account, level: levelOf(state, projectId, account.id) }))
+    .map((account) => ({ account, level: shownLevel(state, projectId, account.id) }))
     .filter((x): x is { account: AccessAccount; level: ProjectAccessLevel } => x.level !== null)
     .sort((x, y) => ORDER[y.level] - ORDER[x.level] || byName(x.account, y.account))
     .map(({ account, level }) => ({ accountId: account.id, name: account.name, active: account.active, level }));
