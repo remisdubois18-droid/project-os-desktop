@@ -5197,6 +5197,8 @@ Constats de corps, sans changement de verdict (au rejeu seulement, jamais par un
 
 ### Journal de S2c-2
 
+*(S2c-2 coupée en S2c-2a et S2c-2b par la coordination le 2026-12-02 : leurs journaux sont plus bas, sous leurs titres.)*
+
 ### Journal de S2c-3
 
 *(Session S2c-3, 2026-12-01, niveau 3. Tête de départ `01916cfb4` ; branche `claude/equipe-droits-s2c-3`. Marques : **[V]** vérifié
@@ -5316,8 +5318,7 @@ demande 1 de S2b (B1) peut être close sur la preuve du point 4.
   le disque non relu après un refus de `removeAttachment` ; `restoreAttachmentFile` pose un fichier sous le dossier de l'élément
   porteur quel que soit son type (impossible par l'API ; noté). *(Orchestrateur, moment C, D-276.)*
 - **Demandes de S2c-1** (choix de la coordination, au plus prudent, réversibles ; conception § 7.3 « Cas tranchés par la
-  coordination après S2c-1 ») : **1** `automation.setDueRepeat` : accordée, fonction pure `dueRepeatNeedsDelete`, droit exigé =
-  celui de `automation.archiveRepeat` (Suppression sur la rubrique de la carte, réponse 3 de D-276). **2** `connectors.apply` :
+  coordination après S2c-1 ») : **1** `automation.setDueRepeat` : accordée, fonction pure `dueRepeatNeedsDelete`, droit exigé = **la Suppression sur la rubrique de la carte** : droit de `items.delete` sur cette carte (place `element`, réponse 3 de D-276) ; `automation.archiveRepeat`, méthode de projet (`catalog.ts` l. 1107), n'est pas la bonne référence (correction C1 de la relecture du complément, choix de la coordination). **2** `connectors.apply` :
   s'en tenir à la redécision de `items.delete` ; **S3a** pose l'essai d'intégration qui le prouve. **3** `survey.open` : accordée,
   `surveyOpenNeedsDelete({ discardBallots })` exige le droit de `survey.removeResponse`. **4** `survey.close` : **reste une
   Modification**, même sous le seuil (fin normale ; effacement des bulletins bruts = garantie d'anonymat) ; dit au propriétaire.
@@ -5334,18 +5335,77 @@ demande 1 de S2b (B1) peut être close sur la preuve du point 4.
   `board.resetDisplay` (rejeu seulement) relus avec les rejeux en S3b ; R4 l'attente « écart exact » de `-s2a-profils` nomme les
   méthodes de `PROFILE_PENDING_EDIT_METHODS` en clair au lieu de `Object.keys`. *(Orchestrateur, D-276.)*
 
-#### Complément de la coordination pour S2c-2 *(Orchestrateur, moment A, D-276.)*
+#### Complément de la coordination pour S2c-2, coupée en S2c-2a et S2c-2b *(Orchestrateur, moment A, D-276.)*
 
-S2c-2 fait, **avant** la relecture de ses 84 écritures, un commit par point :
+- Relecture indépendante de ce complément (moment A, niveau 3, Fable 5.2) : « prête avec corrections » ; sept corrections
+  reprises (C1 droit de la série d'une carte tranché par la coordination : Suppression sur la rubrique de la carte, méthode
+  `items.delete` ; C2 quatre états de la série ; C3 conditions exactes des deux fonctions de sondage ; C4 constante et essai qui
+  lient chaque « selon le paramètre » à sa fonction ; C5 attentes à remettre nommées ; C6 fichiers ; C7 critère « remplace sans
+  retour » défini) ; coupe proposée retenue. **Un seul titulaire de `profiles.ts` à la fois** : S2c-2b part après l'intégration
+  de S2c-2a. Chacune écrit seulement sous son titre de journal. *(Orchestrateur, moment A, D-276.)*
+- **⚠️ Niveau 3 : Fable 5.2, effort moyen**, pour chacune. Raison : calcul des droits. **UC** : UC-08, UC-36. Passage CH-296.
+  Branches `claude/equipe-droits-s2c-2a` puis `claude/equipe-droits-s2c-2b`, parties de `claude/orch-sauvegarde` (tête du
+  lancement de chacune). *(Orchestrateur, moment A, D-276.)*
+
+**S2c-2a**, un commit par point *(Orchestrateur, moment A, D-276.)*
 - **A. Trois fonctions pures** dans `src/core/access/profiles.ts`, sur le modèle de `ruleActionsNeedDelete`, que S3a appellera
-  (non branchées ici) : `dueRepeatNeedsDelete({ rule, existing })` (`existing` : `'none' | 'active' | 'aside'` ; vraie pour
-  (`null`, `'active'`) et pour (règle, `'aside'`) ; vraie au plus prudent pour une valeur inconnue) ; `surveyOpenNeedsDelete({
-  discardBallots })` (vraie si `discardBallots === true`) ; `surveyAnswerNeedsDelete({ onDuplicate })` (vraie pour `'replace'`,
-  et au plus prudent pour une valeur inconnue). Une constante dit, pour chacune, la méthode dont le droit est alors exigé
-  (`automation.archiveRepeat`, `survey.removeResponse`, `survey.removeResponse`). Essais : chaque cas, valeur inconnue comprise.
+  (non branchées ici) :
+  - `dueRepeatNeedsDelete({ rule, existing })` (`existing` : `'none'` aucune série pour la carte ; `'active'` série **non mise
+    de côté, en marche ou en pause** (`archived_at` nul, `automations/service.ts` l. 382) ; `'aside'` série mise de côté.
+    `rule` : `null` ou toute autre valeur, non validée ici. Vraie pour (`null`, `'active'`) et pour (non `null`, `'aside'`) ;
+    fausse pour (`null`, `'none'`), (`null`, `'aside'`), (non `null`, `'none'`), (non `null`, `'active'`) ; vraie pour tout
+    autre `existing`, `'paused'` et `'unreadable'` compris : S3a traduira l'état lu l. 377-380 vers ces trois mots, sans passer
+    `stored.state`) ;
+  - `surveyOpenNeedsDelete({ discardBallots })` : vraie si et seulement si `discardBallots === true` (le service ne jette rien
+    pour une autre valeur, `surveys/service.ts` l. 607 ; pas de « valeur inconnue » ici) ;
+  - `surveyAnswerNeedsDelete({ onDuplicate })` : fausse pour `undefined` et `'keep'`, vraie pour `'replace'` et pour toute autre
+    valeur (prudence assumée : vraie pour `'replace'` même sans réponse du même nom, l. 805-809 ; le commentaire le dit).
+  Une constante `PROFILE_PARAMETER_DELETE_METHODS` dit, pour chacune des **quatre méthodes** (`automation.setDueRepeat`,
+  `survey.open`, `survey.answer`, `survey.importResponse`), la méthode dont le droit est alors exigé : **`items.delete` sur la
+  carte** pour `automation.setDueRepeat` (la session ne choisit pas : la constante porte la méthode écrite ici) ;
+  `survey.removeResponse` pour les trois autres. La raison de chacune dans `PROFILE_EDIT_METHODS` commence par « SELON LE
+  PARAMÈTRE » et nomme sa fonction (comme `rule.create` nomme `ruleActionsNeedDelete`). Un essai exige que toute raison « SELON
+  LE PARAMÈTRE » soit ou bien une clé de cette constante, ou bien `connectors.apply` (redécision de `items.delete`, demande 2),
+  nommée en clair ; et que chaque méthode exigée soit dans `PROFILE_DELETE_METHODS` ou soit `items.delete`. Essais : chaque cas
+  des trois fonctions, valeurs inconnues comprises.
 - **B. `survey.answer` et `survey.importResponse`** retirées de `PROFILE_PENDING_EDIT_METHODS` et rendues à la Modification de
-  « Projet et étapes », raison « SELON LE PARAMÈTRE » dans `PROFILE_EDIT_METHODS` ; attentes de `-s2a-*`, `-s2b-totaux`, `-s2c-*`
-  rendues à leur état d'avant S2c-1 pour ces deux méthodes (ancienne et nouvelle au journal) ; R4 fait au passage.
-- **C.** R2 (raison de `survey.open` complétée).
-- Puis la relecture des 84 (sous-section « S2c-2 ») avec le critère borné de R1. Mutations en plus : une des trois fonctions qui
-  rend `false` pour une valeur inconnue ; `survey.answer` rendue sans sa fonction (raison « Modification » simple).
+  « Projet et étapes » (raison « SELON LE PARAMÈTRE », fonction nommée). Attentes de `-s2a-classement` (l. 111-112),
+  `-s2a-profils` (l. 325-326, 519-520) et `-s2b-totaux` (l. 28, 43, 61-63) rendues à leur état de `01916cfb4` (`git diff
+  01916cfb4 616bbc4d7 -- tests/unit` les donne), ancienne et nouvelle au journal. `-s2c-liste` : 189 → 191, 41 → 43, 105 → 107.
+  `-s2c-relecture` (né en S2c-1, pas d'état d'avant) est **récrit** : `PENDING` vide ; les essais « aucun profil ne les
+  donne » retirés ; `BY_PARAMETER` à cinq méthodes ; 105 → 107. `-s2c-liste-fermee` : `UNREAD` reste 84. **R4** : la ligne
+  `...Object.keys(PROFILE_PENDING_EDIT_METHODS)` de `-s2a-profils` (l. 520) est retirée.
+- **C.** R2 : la raison de `survey.open` dit aussi la réouverture, à l'origine, d'un sondage nominatif clos
+  (`src/core/surveys/model.ts` l. 219-225 : changement d'état, Modification).
+- **Mutations**, chacune tuée, sortie réelle au journal : `dueRepeatNeedsDelete` ou `surveyAnswerNeedsDelete` qui rend `false`
+  pour une valeur inconnue ; `survey.answer` rendue sans sa fonction (raison « Modification » simple, clé retirée de
+  `PROFILE_PARAMETER_DELETE_METHODS`) ; `automation.setDueRepeat` liée à `automation.archiveRepeat` au lieu de `items.delete`.
+- **Fichiers**, en plus de la clause de la section S2c : `src/core/access/profiles.ts` reçoit aussi les trois fonctions,
+  `PROFILE_PARAMETER_DELETE_METHODS` et les raisons changées de B et C ; les essais `-s2c-liste`, `-s2c-liste-fermee` et
+  `-s2c-relecture` de S2c-1 sont modifiés (B), un essai `-s2c-*` nouveau porte A ; R4 est une attente changée sans
+  déplacement, permise ici. Toujours jamais : un service, `catalog.ts`, `decision.ts`, `index.ts`, un contrat. Journal sous
+  « ### Journal de S2c-2a ». Rejeu et rapport : ceux de la section S2c.
+
+**S2c-2b**, après l'intégration de S2c-2a *(Orchestrateur, moment A, D-276.)*
+- La relecture des 84 (sous-section « S2c-2 » ci-dessus, mineurs du moment C de S2b compris), avec le **critère borné de R1**,
+  qui **remplace** la première branche de « Remplace sans retour » de la règle commune (« un contenu écrasé sans version
+  gardée » est retirée) : le verdict « à confirmer » ne vaut que si une **chose entière de la liste du point 2** (réponse,
+  version, fichier joint, document, modèle…) est **effacée ou écrasée sur le disque et qu'une autre prend sa place**, sans que
+  l'ancienne reste lisible ou restaurable (`DELETE` puis `INSERT`, `INSERT OR REPLACE` sur sa ligne, fichier réécrit au même
+  chemin sans copie). Changer les champs d'une ligne qui garde son identifiant (`UPDATE`), ou remplacer en bloc des détails
+  (participants, points, cases), reste une Modification. Le doute hors de ce test : « à confirmer » ordinaire, avec la limite de
+  dix. Une méthode « selon le paramètre » trouvée : fonction proposée (demande), pas codée.
+- Pousser la branche après chaque place entière relue ; si la relecture ne tient pas, s'arrêter à une place entière (Réunions,
+  puis Documents, Temps, `workspace`, `people-list`, `own-time`) et le dire, `UNREAD` figé au nombre restant. Journal sous
+  « ### Journal de S2c-2b ».
+
+**Points ouverts pour S3a, S3b et l'écran** *(Orchestrateur, D-276.)* : (1) les trois fonctions ne valent qu'à l'origine : S3a ne
+les appelle pas sous `replayed` ; S3b tranche le rejeu ; (2) conséquences à dire au propriétaire : un profil en Modification
+seule ne décoche plus « répéter » sur une carte, n'ouvre plus un sondage anonyme en jetant des bulletins non comptés, et ne
+remplace plus une réponse en double (il garde les deux) ; (3) S4 : l'écran ne propose pas « remplacer » à qui serait refusé
+(`src/renderer/features/surveys/duplicate.tsx`) ; (4) S3a peut affiner `surveyAnswerNeedsDelete` au service (`same.length > 0`,
+`surveys/service.ts` l. 805).
+
+### Journal de S2c-2a
+
+### Journal de S2c-2b
