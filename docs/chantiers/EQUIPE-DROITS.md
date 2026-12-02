@@ -6234,9 +6234,14 @@ types de `builtin.simple` lus par `methods.get`, pour Alpha et Bêta (le monde d
   fichiers, 228 verts, **5 rouges, tous de la liste, aux lignes dites** (`access.test.ts` l. 79, `equipe-droits-1c-n1` l. 145,
   `equipe-droits-g1a-sens-inchange` l. 280, `partage-projet-deux-postes` l. 136, `partage-projet` l. 207).
 - `npx vitest run tests/unit` (une fois, à la fin) : 1 177 fichiers, 15 247 essais : 15 198 verts, 49 sautés, **0 rouge**.
-- `npx vitest run tests/integration` (une fois, à la fin) : ⟦INTEG2⟧
+- `npx vitest run tests/integration` (une fois, à la fin) : 1 002 fichiers, 9 786 essais : 9 645 verts, 80 sautés, **61 rouges
+  dans 28 fichiers — les mêmes 28 fichiers et les mêmes 61 essais qu'avant le point 1** (comparaison des deux sorties, essai par
+  essai : aucun rouge nouveau, aucun disparu) ; les 9 essais de plus sont ceux du fichier nouveau, verts.
 - Les 5 e2e : **non rejoués** (ils appartiennent au point 3, non commencé).
-- Contrôle des chevauchements à la fin : ⟦OVERLAPS2⟧
+- Contrôle des chevauchements à la fin : après `git fetch --all --prune`, `node scripts/controle/check-overlaps.mjs --statique
+  --chantier EQUIPE-DROITS` → « aucun chevauchement trouvé ». Le contrôle **sans** `--statique` (branches non intégrées
+  comprises) a été lancé deux fois et arrêté après cinq minutes sans aucune sortie : **non fait** (S3a-1b n'avait fait que le
+  statique aussi) ; il reste au moment C.
 
 **Gestes du second compte avalés, vus en lisant les 24 fichiers (recherche partielle : `.catch(` et `rejects.toBeTruthy()`
 sur les appels du poste N seulement).** `a5-projet-corbeille-deux-postes` l. 218 : `projects.restore` par Nina suivi de
