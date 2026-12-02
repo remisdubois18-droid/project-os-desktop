@@ -5640,6 +5640,104 @@ demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
 
 ### Journal de S3a-1a
 
+*(Session S3a-1a, 2026-12-02 ; branche `claude/equipe-droits-s3a-1a`, partie de `4658c2a71` ; UC-08, UC-36 ; passage CH-297.)*
+
+**Résultat vérifié — ce qui est livré (noyau pur ; aucun compte ne change).**
+
+- Point 2, commit `a3e174b` : `DELETE_SHARING_ROLE_ID` (`systeme-suppression`), `DELETE_SHARING_ROLE_NAME` (« Partage :
+  Suppression ») et le prédicat `isLockedSystemRole` (`isSharingRole` ou cet identifiant), dans `src/core/access/sharing.ts`,
+  **hors** de `SHARING_ROLE_IDS`, `SHARING_ROLE_PERMISSIONS`, `SHARING_ROLE_NAMES`, `levelOfRole`, `HeldLevel`. `isSharingRole`
+  et son type sont inchangés. Essai : `tests/unit/equipe-droits-s3a-verrou.test.ts` (3).
+- Point 1, commit `900296a` : **le calcul, à un seul endroit : `profileGrants`, `src/core/access/sharing.ts`** (à côté de
+  `derivedReads`, sa sœur). Il reçoit les comptes, les rôles, les attributions et la liste des projets avec les types de leur
+  méthode (`ProfileProject`), et rend le champ nouveau **`AccessState.profileGrants`** (`decision.ts`), une entrée par
+  (attribution à profil lisible, projet) et, pour une attribution d'espace, une entrée hors des projets (`projectId: null`).
+  `profileOfRole` dit quel profil le calcul lit : profil de base **du code** pour `systeme-lecture`, `systeme-modification`,
+  `systeme-suppression`, quoi que porte la ligne ; `undefined` pour « Partage : Propriétaire » (toujours) et pour un rôle
+  d'avant ; sinon la colonne (`null` : illisible, rien).
+- Lecteurs (mêmes commits) : `grantsFor` (`decision.ts`), `heldPermissions` (`delegation.ts`), `derivedReads` et, par lui,
+  `roleCoversManagerRead` (`sharing.ts`). **Champ absent : code d'avant, à l'identique** (les 15 154 essais d'unité et les 555
+  essais d'intégration rejoués passent sans retouche). **Champ présent** : la ligne d'un rôle à profil ou d'un des trois
+  rôles système à profil n'est lue par aucun lecteur ; ses droits viennent du champ.
+- Fusion : par compte et par projet, `mergeProfiles` de tous ses profils (projet et espace), puis `compileProfile(profil,
+  projet, types de ce projet)`. Attribution d'espace : `compileProfileWorkspace` **et** chaque projet de la liste. Chaque
+  permission est rangée sous l'attribution dont le profil la donne à lui seul ; une permission qui ne naît que de la fusion
+  (« toutes les rubriques ») est rangée sous chacune des attributions fusionnées (les raisons d'une décision restent vraies).
+- **Jamais périmé : rien n'est gardé d'un appel à l'autre** (la mémoire de `profileGrants` vit le temps d'un appel, clé :
+  projet + réglage). S3a-1b appelle le calcul à chaque état construit, avec les types du moment ; aucune invalidation à écrire.
+- N+1 (décision de la coordination) : `derivedReads(…, grants)` — cinquième paramètre facultatif. Absent : règle 1c, à
+  l'identique. Présent : un rôle à profil n'est jamais jugé sur ses `permissions` ; son attribution limitée à un projet fait
+  naître la lecture si le profil est lisible ; la lecture dérivée porte alors `permissions` = lectures calculées du
+  subordonné sur ce projet ∩ `MANAGER_READ_PERMISSIONS` ; union entre subordonnés (triée, sans doublon) ; un rôle d'avant
+  couvrant ou le Propriétaire : entrée **sans** `permissions`, les trois clés d'aujourd'hui, tout `MANAGER_READ_PERMISSIONS`.
+- Point 3, commit `0c92124` : essais `tests/unit/equipe-droits-s3a-calcul.test.ts` (19), `-s3a-n1.test.ts` (8),
+  `-s3a-lectures.test.ts` (2 ; liste figée des lectures de `.permissions`, 9 lignes au noyau, 22 dans `access/service.ts`),
+  monde commun `-s3a-monde.ts` ; **une** attente ajoutée à `tests/unit/equipe-droits-1c-n1.test.ts` (profil lisible : lecture
+  du N+1 ; illisible : non) ; ses dix attentes d'avant passent sans retouche.
+
+**Résultat vérifié — écart exact pour Sophie (N+1), mesuré sur le catalogue (198 lectures du N+1 d'aujourd'hui).**
+
+- Seul subordonné en **Lecture** : Sophie ne lit plus **`people.list`** (« Lire la liste des personnes ») ; les 197 autres
+  restent. C'est une perte par rapport à aujourd'hui, à dire au propriétaire.
+- Seul subordonné en **Modification** (ou Suppression, ou « Contributeur ») : **aucun écart** (198 sur 198).
+- Elle ne reçoit jamais une écriture ni l'historique de l'assistant par ce chemin (inchangé).
+
+**Résultat vérifié — commandes et sorties.**
+
+- `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS`, au début et à la fin : « aucun chevauchement trouvé ».
+- `npm run typecheck` : aucune erreur. `npm run lint:boundaries` : « Frontières d'architecture : conformes. »
+- `npx vitest run tests/unit` (un seul vitest ; le filtre prend aussi `tests/unit-web`) : 1170 fichiers verts, 2 rouges ;
+  15 154 essais verts, 2 rouges, 49 sautés. **Les deux rouges ne viennent pas de cette tranche** (voir Demandes).
+- `npx vitest run tests/integration/access tests/integration/acces- tests/integration/equipe-droits-` : 72 fichiers, 555 essais, tous verts.
+- **Mutations** (une à la fois, sur les quatre essais `s3a-*` et 1c ; toutes tuées, source remise) : lire la ligne d'un rôle
+  système (11 rouges) ; ignorer `profile` dans `grantsFor` (7) et dans `heldPermissions` (2) ; profil illisible qui donne la
+  Lecture (4) ; `compileProfile` avec les types d'un autre projet (1) ; N+1 jugé sur les `permissions` enregistrées d'un
+  profil (8) ; N+1 qui lit la liste des personnes d'un subordonné en Lecture (5) ; premier témoin seul au lieu de l'union (1) ;
+  en plus : `grantsFor` (2) puis `heldPermissions` (1) qui ignorent les lectures portées ; mémoire du calcul sans le projet (3) ;
+  attribution d'espace non portée sur les projets (4) ; fusion remplacée par le premier profil (2) ; Propriétaire lu comme un
+  profil (2) ; verrou sans « Partage : Suppression » (1).
+
+**Choix de la session (propositions, réversibles), à relire au moment C.**
+
+1. Une attribution dont le compte n'est pas dans la liste des comptes n'entre pas au calcul (ce qui n'est pas compris
+   n'accorde rien). Aujourd'hui `grantsFor` ne regarde pas la liste des comptes ; le service passe toujours tous les comptes.
+2. Projet absent de la liste (types inconnus) pour une attribution limitée à ce projet : calculé sans aucun type (la Lecture
+   et les gestes ouverts sur le projet entier ; aucun geste sur un type). Pour une attribution d'espace : seuls les projets
+   de la liste sont calculés. Jamais plus dans les deux cas.
+3. Le témoin (`viaAccountId`) d'une lecture dérivée née de plusieurs subordonnés reste le premier trouvé (ordre des comptes) ;
+   seules les `permissions` portent l'union.
+4. « Partage : Personnalisé » (`systeme-personnalise`) suit la règle générale (sa colonne `profile`, absente aujourd'hui).
+
+**À savoir pour S3a-1b.**
+
+- `access/service.ts` l. 842 : remplir `profileGrants` par `profileGrants(accounts, roles, assignments, projets)` **avant**
+  `derivedReads`, et passer le résultat en cinquième argument de `derivedReads`. Rendre le champ obligatoire dans `AccessState`.
+- `src/backend/modules/access/sharing.ts` l. 50 (`managerReaders`) lit `state.derivedReads` : une entrée née d'un profil
+  porte désormais une clé `permissions` de plus (à ne pas servir telle quelle à l'écran si la réponse est figée par un essai).
+- La délégation de `access.assign`, `access.unassign` et de la réactivation (l. 5333, 5347, 5054) lit encore `role.permissions`
+  par `asGranted` : non touchée ici (consigne), à reprendre en S3a-1b dans le commit de la migration.
+- La liste figée (`equipe-droits-s3a-lectures.test.ts`) rougira à chaque ligne de `access/service.ts` qui lit `.permissions`
+  et change : c'est voulu ; la reprendre ligne par ligne en disant laquelle passe par le calcul.
+
+**Limites.**
+
+- Aucun compte n'a ces droits : le service ne remplit pas le champ. Rien n'est prouvé sur le produit assemblé (S3a-1b), ni sur
+  deux postes (S3b). Les essais sont des états en mémoire.
+- La liste figée compare des lignes de texte : un simple reformatage d'une ligne la fait rougir.
+- `tests/unit-web` n'est pas dans le rejeu demandé ; il a été rejoué par le filtre et a donné les deux rouges ci-dessous.
+
+**Demandes au coordinateur.**
+
+1. `tests/unit-web/e-methode-mots.test.ts`, « critère 2 : plus de "Phase" à l'écran » : **rouge à la tête `4658c2a71`, sans
+   cette tranche** — trois commentaires de `src/core/access/profiles.ts` citent `core/phases.ts` (l. 396-443, 488-522,
+   570-656). Fichier tenu par S2c-2a, non touché ici (`git diff 4658c2a71 -- src/core/access/profiles.ts` : vide). À traiter
+   par la session qui tient `profiles.ts`, ou à trancher (exception du balayage pour un nom de fichier).
+2. `tests/unit-web/ui-sombre-clair-identique.test.ts`, « la base est lisible (historique git présent) » : rouge dans ce
+   conteneur parce que le dépôt est cloné sans tout son historique (`git rev-parse --is-shallow-repository` : `true`).
+   Limite d'environnement, pas un défaut du code.
+3. Aucune demande sur `profiles.ts` : le calcul n'en lit que `BASE_PROFILES`, `mergeProfiles`, `compileProfile` et
+   `compileProfileWorkspace`, tels quels.
+
 ### Journal de S3a-1b
 
 ### Journal de S3a-2a
