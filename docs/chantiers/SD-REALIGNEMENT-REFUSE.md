@@ -142,3 +142,44 @@ propositions et coût, commandes et sorties réelles, limites, demandes. Pousser
 
 ### Journal de SD-REALIGNEMENT-REFUSE
 
+
+- **Début (2026-12-02)** — contrôle des chevauchements : `node scripts/controle/check-overlaps.mjs --statique --chantier
+  SD-REALIGNEMENT-REFUSE` → « **Verdict : aucun chevauchement trouvé** » (0 bloquant, 0 à examiner). Fichiers écrits par cette
+  session : `tests/integration/sd-realign-refuse*` et ce journal, rien d'autre. *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
+- **Lignes de la consigne relevées sur la tête `e36436bbf`** [Résultat vérifié] : toutes exactes, sauf trois.
+  (1) `sync/service.ts` « l. 1557, 1558, 1560 » : les trois refus de `fetchReducedSnapshot` sont aux l. **1549, 1551 et 1553**
+  (code du point différent de 200 ; numéro d'ordre absent ; état non réduit) ; les l. 1557-1560 sont le commentaire de
+  `remoteHistory`. (2) `bao4-temps.test.ts` « l. 36 » : l'import de la méthode d'exemple est à la l. **37**. (3)
+  `authority.ts` l. 165 et 1380 sont les deux commentaires qui décrivent l'intersection, pas le code qui la calcule (lecture
+  seule, non approfondie ici). *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
+
+#### Point 1 — Montage [Résultat vérifié]
+
+- **Fichiers** : `tests/integration/sd-realign-refuse-monde.ts` (aides **copiées** de `equipe-droits-s0d6-monde.ts`, jamais
+  importées ; module témoin renommé `sdrr`, table `sdrr_roles`, migration `sdrr.0002_reglage`) et
+  `tests/integration/sd-realign-refuse.test.ts` (3 attentes du point 1). Trois écarts voulus avec la copie d'origine : un
+  coffre et un dossier de réglages **par poste**, pour rouvrir O avec son jeton (point 3) ; un relevé des réponses du point
+  (méthode, adresse, code, octets), en écoute seule ; un troisième projet.
+- **Méthode de Beta** : `pilotageSimpleMethod()` part de la base figée `simpleMethod_1_3_0`, sans type « Document ». Seconde
+  branche de la consigne prise : **Beta** reste en `builtin.simple` (élément `action`, document `document` avec fichier joint
+  de 55 octets connus, réunion) et **Gamma**, second projet retiré, créé avec la méthode d'exemple, porte un élément à charge
+  et la saisie de temps de O (2 j, une note). Toutes les données demandées se prêtent au montage.
+- **Personne de Noor** : la saisie de ses propres temps exige une personne de la liste rattachée au compte ; O l'ajoute
+  lui-même (`people.add`, table propre au poste, rattachement automatique par le nom).
+- **État reproduit** : O (logiciel d'avant, compte de Noor) crée et synchronise ses quatre écritures (« 4 opérations envoyées,
+  […] 1 fichier joint déposé au point ») ; le point est redémarré à jour ; Camille retire les attributions de Noor sur Beta et
+  Gamma ; O modifie hors ligne le titre de son élément de Beta, puis synchronise. Bilan du cycle, mot pour mot :
+  « 0 opération envoyée, 1 refusée par le point, 2 reçues et appliquées, 1 fichier joint non déposé : le compte « Noor »
+  n’écrit pas dans ce projet au point ; aucune écriture en attente ne les porte (nouvel essai de dépôt à chaque
+  synchronisation), réalignement refusé : Cette sauvegarde provient d’une version plus récente du logiciel (migrations
+  inconnues). Mettez le logiciel à jour pour la restaurer. L’espace précédent a été rouvert., portée de la copie différente
+  de celle que le compte lit au point : réalignement de la copie requis. » `needs_realign` = `1` ; la table `projects` de O
+  tient Alpha, Beta et Gamma ; il ne reste à Noor qu'une attribution (Alpha) sur le poste.
+- **Fait nouveau du montage** : pendant la fenêtre, le poste tente à chaque cycle de **redéposer au point le fichier joint de
+  Beta** (il ne le voit plus au point : `HEAD /v1/contents/<empreinte>?projectId=<Beta>` → 404, puis `PUT` → 403). Rien n'est
+  servi à O ; le point tient déjà ces octets ; mais chaque cycle les renvoie et le bilan le dit à la personne en nommant le
+  refus (détail au point 3 (a)).
+- **Limite écrite** : le montage ne reproduit pas un vrai écart de version des droits (un poste d'avant décide avec les rôles
+  d'avant) ; les deux logiciels ne diffèrent que par la migration témoin.
+- **Commande** : `npx vitest run tests/integration/sd-realign-refuse.test.ts` → 1 fichier, 3 essais réussis.
+  *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
