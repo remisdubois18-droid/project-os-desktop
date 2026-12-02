@@ -50,9 +50,11 @@ const REDECIDED = 'connectors.apply';
 /**
  * Méthodes « selon le paramètre » trouvées par S2c-2b : la fonction est **proposée, pas codée** (demande à la coordination) ;
  * elles restent à leur place, sans clé dans la constante tant que la demande n'est pas tranchée. Nommées en clair.
- * S2c-2c, point A : `documents.updateTemplate` et `timesheets.setFor` sont codées et en sortent.
+ * S2c-2c : la liste est **vide** — `documents.updateTemplate` et `timesheets.setFor` sont codées (point A) ;
+ * `recordings.recordConsent` et `recordings.recoverCapture` restent des Modifications gardées (point B, décision 2 de la
+ * coordination au moment C de S2c-2b). Toute raison « SELON LE PARAMÈTRE » a donc sa fonction, ou c'est `connectors.apply`.
  */
-const PROPOSED = ['recordings.recordConsent', 'recordings.recoverCapture'];
+const PROPOSED: string[] = [];
 
 const anyValue = (v: unknown) => v as never;
 
