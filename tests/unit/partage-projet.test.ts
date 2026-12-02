@@ -21,6 +21,7 @@ import {
   wouldCreateCycle,
   type AccessState,
   type SharingRoleId,
+  profileGrants,
 } from '../../src/core/access';
 import { accessMigrations } from '../../src/backend/modules/access/migrations';
 import { levelOf, ownerAssignments, sharesView } from '../../src/backend/modules/access/sharing';
@@ -39,7 +40,16 @@ const roles: AccessRole[] = (Object.values(SHARING_ROLE_IDS) as SharingRoleId[])
   rev: 1,
 }));
 const asg = (id: string, accountId: string, roleId: string, projectId: string): AccessAssignment => ({ id, accountId, roleId, scope: { kind: 'project', projectId }, createdAt: '', createdBy: '' });
-const state = (accounts: AccessAccount[], assignments: AccessAssignment[]): AccessState => ({ accounts, roles, assignments });
+/** S3a-1b : champ obligatoire, toujours calculé ; les deux projets sont sans type (aucun geste sur un type n'est jugé ici). */
+const state = (accounts: AccessAccount[], assignments: AccessAssignment[]): AccessState => ({
+  accounts,
+  roles,
+  assignments,
+  profileGrants: profileGrants(accounts, roles, assignments, [
+    { id: P1, types: [] },
+    { id: P2, types: [] },
+  ]),
+});
 const can = (method: string, s: AccessState, accountId: string, projectId: string | null) => {
   const account = s.accounts.find((a) => a.id === accountId) ?? null;
   return decide({ rule: RULES.get(method)!, target: projectId ? { projectId } : WORKSPACE_TARGET, account, state: s, projectName: (id) => id }).allowed;
@@ -219,8 +229,16 @@ describe('responsable (N+1) : chaîne, cycle, lecture dérivée', () => {
     const viaRole = state([accM('m', 'M')], [asg('1', 'm', SHARING_ROLE_IDS.read, P1)]);
     const effective = (st: AccessState) => [...RULES.values()].filter((r) => can(r.method, st, 'm', P1)).map((r) => r.method);
     const assistant = (m: string) => RULES.get(m)!.group === 'providers' && RULES.get(m)!.status !== 'always';
-    expect(effective(viaManager)).toEqual(effective(viaRole).filter((m) => !assistant(m)));
-    expect(effective(viaRole).filter(assistant)).toEqual(expect.arrayContaining(['providers.preview', 'providers.runs', 'providers.askPreview', 'providers.askRuns']));
+    // S3a-1b, pertes décidées : « Partage : Lecture » ne donne plus la liste des personnes (réponse 28 de D-274) ni les lectures
+    // de l'assistant (conception § 3, cas 1). Avant : `effective(viaManager)` égalait `effective(viaRole)` sans l'assistant, et
+    // `viaRole` lisait `providers.preview`, `providers.runs`, `providers.askPreview`, `providers.askRuns`.
+    expect(effective(viaManager).filter((m) => m !== 'people.list')).toEqual(effective(viaRole).filter((m) => !assistant(m)));
+    expect(effective(viaManager)).toContain('people.list');
+    expect(effective(viaRole)).not.toContain('people.list');
+    for (const m of ['providers.preview', 'providers.runs', 'providers.askPreview', 'providers.askRuns']) expect(effective(viaRole), m).not.toContain(m);
+    // Le même geste par le propriétaire passe.
+    const viaOwner = state([accM('m', 'M')], [asg('1', 'm', SHARING_ROLE_IDS.owner, P1)]);
+    expect(effective(viaOwner)).toEqual(expect.arrayContaining(['people.list', 'providers.preview', 'providers.runs', 'providers.askPreview', 'providers.askRuns']));
   });
 
   it('lien retiré, ou compte hors de l’équipe : plus de lecture ; responsable désactivé : aucune décision accordée', () => {
@@ -255,7 +273,9 @@ describe('migration access.0004', () => {
     const sqls: string[] = [];
     const db = { exec: (q: string) => void sqls.push(q), run: () => ({ changes: 0, lastInsertRowid: 0 }) };
     const m = accessMigrations.find((x) => x.id === 'access.0004_manager')!;
-    expect(accessMigrations.at(-1)).toBe(m);
+    // S3a-1b : `access.0005_profiles` est ajoutée après elle (avant : `at(-1)`, la dernière du module).
+    expect(accessMigrations.at(-2)).toBe(m);
+    expect(accessMigrations.at(-1)?.id).toBe('access.0005_profiles');
     m.up(db as never);
     expect(sqls.join(' ')).toMatch(/ALTER TABLE access_accounts ADD COLUMN manager_id TEXT;/);
     expect(sqls.join(' ')).not.toMatch(/NOT NULL|UPDATE|DELETE/);

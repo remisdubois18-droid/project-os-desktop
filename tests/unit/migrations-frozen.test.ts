@@ -277,6 +277,8 @@ const INTEGRATED: Record<string, string> = {
   'access.0003_sharing_roles': 'd79fa17b7e0abdc53a8fe4d9ca7fb51530387b85cd8d57b89b84b6d48d8c1316',
   // P1b (2026-10-25) : responsable (N+1) d'un compte, colonne additive (règle 11).
   'access.0004_manager': 'd8b3fb6a337f795c3d1549de56a51056139c52b7000e9686594f309f8efc9ec3',
+  // EQUIPE-DROITS S3a-1b (2026-12-02, D-276) : colonne du réglage d'un profil, profils de base des rôles système, « Partage : Suppression » (règle 11).
+  'access.0005_profiles': 'c7062ea9a78f3bf34acd97cea702441664f3d65fe08c7e76cf91ef4a4956c277',
   'recordings.0009_audio_purge': 'd187898b75bc29d7c6a12844dc4c33d13004a5bbb709227c6ee157d8dc50ca84',
   'sync.0016_recovery': '920d48eddf434473acce014947aba6eb0fd2a2a8bdc19918d589f1790894b998',
   // Moment C de la coordination (2026-10-25, 05:34Z) : stu-T4 (migration réservée par REP-20261025-POINT-0158 §3).
@@ -439,6 +441,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'access.0003_sharing_roles': '16fdd1f73a2bf46deecf2535a785ab12cbaa3b6ae61b4085e1667d46dbb79d24',
   // P1b (2026-10-25) : responsable (N+1) d'un compte, colonne additive (le texte, commentaires compris, est figé).
   'access.0004_manager': '306c933c0f0a1f20fc468e697973cec82950c255a255be74fc8d8ab8e136fed3',
+  // EQUIPE-DROITS S3a-1b (2026-12-02, D-276) : le texte gèle les réglages écrits (paramètres, invisibles dans l'empreinte du SQL) et la lecture de schéma qui garde l'ALTER.
+  'access.0005_profiles': 'de10f9be94406554b4a7c8cc094a31c433243db33f8dabbcfe6ccc5a2718f2ba',
   // P4a (2026-10-25) : table des correspondances d'import enregistrées.
   'imports.0002_saved_mappings': '3983d68d4d2f69379dc97da8bc6f9993b1c7e18165671a6361aff3c81f529ec4',
   // D1A (2026-10-28) : remplissage du rang, boucle sur les lignes lues.

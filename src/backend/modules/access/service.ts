@@ -112,7 +112,7 @@ import {
   scopeCovers,
   selectorCovers,
   ME,
-  isSharingRole,
+  isLockedSystemRole,
   maskDependencyOverview,
   grantsFor,
   type GrantedPermission,
@@ -834,6 +834,40 @@ export class AccessService {
       this.pendingDenial = { rule: ACCESS_RULES.get(method)!, target: projectId ? { projectId } : WORKSPACE_TARGET, account: grantor, message };
       throw new PosError('FORBIDDEN', message, { capability: method, reason: 'delegation', account: grantor ? { id: grantor.id, name: grantor.name } : null });
     }
+  }
+
+  /**
+   * Ce qu'attribuer ce rôle sur cette portée donne au compte — et ce que la retirer lui retire (S3a-1b) : base de « pas
+   * d'élévation » pour `access.assign` et `access.unassign`.
+   * - Rôle d'avant et « Partage : Propriétaire » : les permissions de la ligne, à la portée de l'attribution (inchangé).
+   * - Rôle qui porte un profil (les trois rôles système à profil compris) : **le calcul** (`profileGrants`, la seule
+   *   implémentation), fait pour ce rôle seul sur cette portée, avec les types du moment — jamais les permissions de la
+   *   ligne, vides. Attribution d'espace : hors des projets **et** chaque projet de l'espace. Profil illisible : rien.
+   */
+  private delegatedBy(role: AccessRole, scope: AssignmentScope, accountId: string): GrantedPermission[] {
+    const granted = (perms: readonly AccessPermission[], held: AssignmentScope) => perms.map((x) => asGranted(x, held)).filter((x): x is GrantedPermission => x !== null);
+    if (profileOfRole(role) === undefined) return granted(role.permissions, scope);
+    const alone: AccessAssignment = { id: 'délégation', accountId, roleId: role.id, scope, createdAt: '', createdBy: '' };
+    return profileGrants([{ id: accountId }], [role], [alone], this.profileProjects(this.projectMethods().rows)).flatMap((g) =>
+      granted(g.permissions, g.projectId === null ? { kind: 'workspace' } : { kind: 'project', projectId: g.projectId }),
+    );
+  }
+
+  private static granted(perms: AccessPermission[]): GrantedPermission[] {
+    return perms.map((p) => ({ grant: p.grant, scope: p.scope, rule: p.rule ?? null }));
+  }
+
+  private team() {
+    if (!this.teamCache) {
+      const rows = this.s.db.all<{ key: string; value: string }>('SELECT key, value FROM access_settings');
+      const v = new Map(rows.map((r) => [r.key, r.value]));
+      this.teamCache = { team: v.get('team') === '1', enabledAt: v.get('enabled_at') ?? null, enabledBy: v.get('enabled_by') ?? null };
+    }
+    return this.teamCache;
+  }
+
+  isTeam(): boolean {
+    return this.team().team;
   }
 
   /**
@@ -5282,7 +5316,7 @@ export class AccessService {
     this.write(() => {
       const current = this.load().roles.find((r) => r.id === p.id);
       if (!current) throw new PosError('NOT_FOUND', 'Rôle introuvable.');
-      if (isSharingRole(current.id)) throw systemRoleLocked();
+      if (isLockedSystemRole(current.id)) throw systemRoleLocked();
       if (current.rev !== p.rev) throw new PosError('CONFLICT', 'Ce rôle a été modifié entre-temps. Rechargez puis recommencez.');
       if (p.name !== undefined && this.load().roles.some((r) => r.id !== p.id && same(r.name, p.name!))) throw new PosError('CONFLICT', `Un rôle porte déjà le nom « ${p.name} ».`);
       if (p.permissions) {
@@ -5337,7 +5371,7 @@ export class AccessService {
     this.write(() => {
       const current = this.load().roles.find((r) => r.id === id);
       if (!current) throw new PosError('NOT_FOUND', 'Rôle introuvable.');
-      if (isSharingRole(current.id)) throw systemRoleLocked();
+      if (isLockedSystemRole(current.id)) throw systemRoleLocked();
       if (current.rev !== rev) throw new PosError('CONFLICT', 'Ce rôle a été modifié entre-temps. Rechargez puis recommencez.');
       const used = this.load().assignments.filter((a) => a.roleId === id).length;
       if (used > 0) throw new PosError('CONFLICT', `Le rôle « ${current.name} » est attribué ${used} fois : retirez d’abord ses attributions.`);
@@ -5407,7 +5441,9 @@ export class AccessService {
         (a) => a.accountId === accountId && a.roleId === roleId && a.scope.kind === scope.kind && (scope.kind === 'workspace' || (a.scope.kind === 'project' && a.scope.projectId === scope.projectId)),
       );
       if (dup) throw new PosError('CONFLICT', `« ${account.name} » a déjà le rôle « ${role.name} » sur ${scopeText(scope, this.projectName)}.`);
-      const wanted = role.permissions.map((x) => asGranted(x, scope)).filter((x): x is GrantedPermission => x !== null);
+      // Profil enregistré mais illisible : il n'accorde rien aujourd'hui, mais ce poste ne sait pas ce qu'il accordera une fois
+      // compris ; l'attribuer demande donc « toutes les capacités » (au plus prudent).
+      const wanted = role.profile === null ? [{ grant: { kind: 'all' } as const, scope: { kind: 'workspace' } as const, rule: null }] : this.delegatedBy(role, scope, account.id);
       this.assertDelegation('access.assign', wanted, `attribuer le rôle « ${role.name} » sur ${scopeText(scope, this.projectName)}`, scope.kind === 'project' ? scope.projectId : null);
       out = this.insertAssignment(account, role, scope);
     });
@@ -5421,7 +5457,7 @@ export class AccessService {
       if (!asg) throw new PosError('NOT_FOUND', 'Attribution introuvable.');
       const account = state.accounts.find((a) => a.id === asg.accountId);
       const role = state.roles.find((r) => r.id === asg.roleId);
-      const wanted = (role?.permissions ?? []).map((x) => asGranted(x, asg.scope)).filter((x): x is GrantedPermission => x !== null);
+      const wanted = role ? this.delegatedBy(role, asg.scope, asg.accountId) : [];
       this.assertDelegation('access.unassign', wanted, `retirer le rôle « ${role?.name ?? '?'} » sur ${scopeText(asg.scope, this.projectName)}`, asg.scope.kind === 'project' ? asg.scope.projectId : null);
       this.s.db.run('DELETE FROM access_assignments WHERE id = ?', id);
       this.invalidate();
