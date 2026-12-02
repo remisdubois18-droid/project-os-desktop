@@ -102,7 +102,7 @@ describe('S3a-1b : délégation calculée sur le profil', () => {
     }
   }, 120_000);
 
-  it('profil illisible : l’attribuer demande « toutes les capacités » ; le retirer ne demande rien de plus que le droit de retirer', async () => {
+  it('profil illisible : l’attribuer comme le retirer demande « toutes les capacités » (relance 1, R4) ; l’administratrice le retire', async () => {
     t = await team();
     const { alpha } = await alphaOf(t);
     insertProfileRole(t, 'profil-illisible', 'Profil illisible', '{"version":99}');
@@ -113,7 +113,15 @@ describe('S3a-1b : délégation calculée sur le profil', () => {
     await t.as(t.zoe.id);
     const e = await refused(t.app.call('access.assign', { accountId: t.paul.id, roleId: 'profil-illisible', scope: onProject(alpha.id) }));
     expect(e.message).toContain('toutes les capacités');
+    // Zoé lit et écrit tout l'espace et tient « Retirer un rôle » : cela ne suffit pas pour retirer un rôle que ce poste ne comprend pas.
+    const before = assignmentsOf(t);
+    const out = await refused(t.app.call('access.unassign', { id: held.id }));
+    expect((out.details as { reason?: string }).reason).toBe('delegation');
+    expect(out.message).toContain('toutes les capacités');
+    expect(assignmentsOf(t)).toBe(before);
+    await t.as(t.admin.id);
     await t.app.call('access.unassign', { id: held.id });
+    expect((await t.app.call('access.assignments')).some((a) => a.id === held.id)).toBe(false);
   }, 120_000);
 
   it('réactivation et désactivation d’un compte : jugées sur les droits calculés de ce compte, pas sur une ligne vidée', async () => {

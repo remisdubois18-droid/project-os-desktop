@@ -113,6 +113,8 @@ import {
   selectorCovers,
   ME,
   isLockedSystemRole,
+  levelOfRole,
+  DELETE_SHARING_ROLE_ID,
   maskDependencyOverview,
   grantsFor,
   type GrantedPermission,
@@ -134,7 +136,7 @@ import { relativeWithin } from '../../util/paths';
 import { documentsFolderOf } from '../../workspace/integrity';
 import { MOUNT_LABEL_DOCUMENTS, MOUNT_LABEL_TEMPLATES } from '../../workspace/mount-port';
 import { copyReadGranted, guestReadGranted, projectReach } from './reach';
-import { levelOf, ownerAssignments, projectSystemAssignments, sharesView } from './sharing';
+import { levelOf, ownerAssignments, sharesView } from './sharing';
 import { citedItemOf, creationRecordOf, meetingCreations, proposalFor, reducedCreations, type CreationEventRow, type CreationRecord } from './citations';
 import { makePinVerifier, verifyPin } from './pin';
 import {
@@ -5301,6 +5303,9 @@ export class AccessService {
       } else if (p.fromRole) {
         const source = this.load().roles.find((r) => r.id === p.fromRole);
         if (!source) throw new PosError('NOT_FOUND', 'Rôle à copier introuvable.');
+        // Un rôle qui porte un profil (les trois rôles système à profil compris) n'a pas de permissions à copier : refus dit,
+        // jamais un rôle vide créé en silence (S3a-1b, relance 1, R5).
+        if (profileOfRole(source) !== undefined) throw new PosError('VALIDATION', 'Ce rôle porte un profil : il ne se copie pas ici.');
         permissions = p.permissions ?? structuredClone(source.permissions);
         description = p.description ?? source.description;
       }
@@ -5457,7 +5462,9 @@ export class AccessService {
       if (!asg) throw new PosError('NOT_FOUND', 'Attribution introuvable.');
       const account = state.accounts.find((a) => a.id === asg.accountId);
       const role = state.roles.find((r) => r.id === asg.roleId);
-      const wanted = role ? this.delegatedBy(role, asg.scope, asg.accountId) : [];
+      // Profil illisible : ce poste ne sait pas ce que ce rôle donne ; le retirer demande « toutes les capacités », comme
+      // l'attribuer (S3a-1b, relance 1, R4).
+      const wanted = !role ? [] : role.profile === null ? [{ grant: { kind: 'all' } as const, scope: { kind: 'workspace' } as const, rule: null }] : this.delegatedBy(role, asg.scope, asg.accountId);
       this.assertDelegation('access.unassign', wanted, `retirer le rôle « ${role?.name ?? '?'} » sur ${scopeText(asg.scope, this.projectName)}`, asg.scope.kind === 'project' ? asg.scope.projectId : null);
       this.s.db.run('DELETE FROM access_assignments WHERE id = ?', id);
       this.invalidate();
@@ -5546,12 +5553,27 @@ export class AccessService {
     });
   }
 
-  /** Remplace les accès Lecture / Modification d'un compte sur un projet par `roleId` (ou aucun). */
+  /**
+   * Remplace les accès Lecture / Modification d'un compte sur un projet par `roleId` (ou aucun). Le partage simple pose
+   * **exactement** le niveau demandé : « Partage : Suppression » tenue par ce compte sur ce projet est retirée aussi
+   * (S3a-1b, relance 1, R1) — sans quoi « aucun accès » ou « Lecture » laisserait le compte supprimer. Le Propriétaire n'est
+   * jamais retiré ici. Le niveau demandé déjà tenu reste la même ligne (ni retirée ni reposée).
+   */
   private setProjectLevel(account: AccessAccount, projectId: string, roleId: string | null): void {
-    for (const asg of projectSystemAssignments(this.load(), projectId)) {
-      if (asg.accountId === account.id && asg.roleId !== SHARING_ROLE_IDS.owner) this.deleteAssignment(asg);
+    let kept = false;
+    for (const asg of this.load().assignments) {
+      if (asg.accountId !== account.id || asg.scope.kind !== 'project' || asg.scope.projectId !== projectId) continue;
+      if (asg.roleId === SHARING_ROLE_IDS.owner) continue;
+      if (levelOfRole(asg.roleId) === null && asg.roleId !== DELETE_SHARING_ROLE_ID) continue;
+      if (roleId !== null && asg.roleId === roleId) kept = true;
+      else this.deleteAssignment(asg);
     }
-    if (roleId) this.insertAssignment(account, this.sharingRole(roleId), { kind: 'project', projectId });
+    if (roleId && !kept) this.insertAssignment(account, this.sharingRole(roleId), { kind: 'project', projectId });
+  }
+
+  /** Ce compte tient-il « Partage : Suppression » sur ce projet (attribution limitée à ce projet) ? */
+  private holdsProjectDelete(state: AccessState, projectId: string, accountId: string): boolean {
+    return state.assignments.some((a) => a.accountId === accountId && a.roleId === DELETE_SHARING_ROLE_ID && a.scope.kind === 'project' && a.scope.projectId === projectId);
   }
 
   /** Propriétaire d'un projet créé : le créateur (crochet `afterProjectCreate`). Hors équipe ou sans compte : rien. */
@@ -5617,7 +5639,8 @@ export class AccessService {
       const held = levelOf(state, p.projectId, account.id);
       if (held === 'owner') throw new PosError('CONFLICT', `« ${account.name} » est propriétaire de ce projet : pour changer de propriétaire, utilisez « Changer le propriétaire ».`);
       if (p.level !== 'none' && !account.active) throw new PosError('VALIDATION', `Le compte « ${account.name} » est désactivé : réactivez-le avant de partager un projet avec lui.`);
-      if (held === (p.level === 'none' ? null : p.level)) return;
+      // Niveau déjà tenu : rien à écrire, sauf s'il reste une « Partage : Suppression » à retirer (R1).
+      if (held === (p.level === 'none' ? null : p.level) && !this.holdsProjectDelete(state, p.projectId, account.id)) return;
       this.setProjectLevel(account, p.projectId, p.level === 'none' ? null : p.level === 'read' ? SHARING_ROLE_IDS.read : SHARING_ROLE_IDS.write);
     });
     return sharesView(this.load(), p.projectId);
@@ -5638,6 +5661,10 @@ export class AccessService {
       this.insertAssignment(next, this.sharingRole(SHARING_ROLE_IDS.owner), { kind: 'project', projectId: p.projectId });
       for (const o of owners) this.deleteAssignment(o);
       for (const f of former) {
+        // L'ancien propriétaire perd aussi sa « Partage : Suppression » sur ce projet, quel que soit l'accès gardé (R1).
+        for (const asg of this.load().assignments) {
+          if (asg.accountId === f.id && asg.roleId === DELETE_SHARING_ROLE_ID && asg.scope.kind === 'project' && asg.scope.projectId === p.projectId) this.deleteAssignment(asg);
+        }
         if (p.formerAccess !== 'none') this.insertAssignment(f, this.sharingRole(p.formerAccess === 'read' ? SHARING_ROLE_IDS.read : SHARING_ROLE_IDS.write), { kind: 'project', projectId: p.projectId });
       }
       this.assertOwnerRemains(p.projectId);
