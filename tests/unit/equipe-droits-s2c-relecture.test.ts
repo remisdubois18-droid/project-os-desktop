@@ -72,6 +72,10 @@ describe('S2c-1, point 2 : verdicts de la relecture', () => {
     for (const m of ['survey.open', ...RETURNED]) expect(placeOf(m), m).toEqual({ kind: 'rubric', rubric: 'pilotage', line: 'projet' });
   });
 
+  it('`survey.open` : la raison dit aussi la réouverture d’un sondage nominatif clos, changement d’état (réserve R2 de S2c-1)', () => {
+    expect(PROFILE_EDIT_METHODS['survey.open']).toContain('rouvre un sondage nominatif clos (core/surveys/model.ts l. 219-225');
+  });
+
   it('« rejeu » : quatre méthodes, restées à leur place, la raison le dit (le droit du rejeu se tranche en S3b)', () => {
     const marked = mine.filter((m) => PROFILE_EDIT_METHODS[m]!.startsWith('REJEU'));
     expect(marked.sort()).toEqual(REPLAY);
