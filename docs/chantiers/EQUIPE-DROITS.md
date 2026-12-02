@@ -5406,6 +5406,34 @@ remplace plus une réponse en double (il garde les deux) ; (3) S4 : l'écran ne 
 (`src/renderer/features/surveys/duplicate.tsx`) ; (4) S3a peut affiner `surveyAnswerNeedsDelete` au service (`same.length > 0`,
 `surveys/service.ts` l. 805).
 
+**2026-12-02 — S2c-2a : moment C et intégration (coordination).** Relecture indépendante du moment C (niveau 3, Fable 5.2) :
+« conforme avec réserves », aucun bloquant ; fichiers dans le périmètre ; attentes de S2a et S2b rendues à `01916cfb4` (différentiel
+vide) ; `PROFILE_DELETE_METHODS` à 31 ; trois conditions des services relues contre le code ; rejeu vert (251 essais d'unité,
+18 d'intégration, typecheck, frontières, chevauchements) ; trois mutations de la relecture tuées. Intégrée dans `claude/orch-sauvegarde`.
+*(Orchestrateur, moment C, D-276.)*
+- **Choix tranchés par la coordination** (au plus prudent, réversibles) : (a) une entrée qui n'est pas un objet répond **vrai**
+  pour les **trois** fonctions ; `surveyOpenNeedsDelete` est donc aligné (aujourd'hui « faux », sans risque réel puisque le
+  contrat est strict, mais non épinglé par un essai) ; (b) `rule: undefined` vaut « règle donnée » : gardé ; (c) chemins courts
+  des raisons gardés. *(Orchestrateur, moment C, D-276.)*
+- **À faire par S2c-2b** (titulaire suivant de `profiles.ts`), un commit à part, avant la relecture des 84 : (1) `surveyOpenNeedsDelete`
+  rend `true` pour une entrée qui n'est pas un objet (`if (input === null || typeof input !== 'object') return true;` puis
+  `return input.discardBallots === true;`), commentaire « Pour un objet, vrai si et seulement si `discardBallots === true` ; une
+  entrée qui n'est pas un objet répond vrai, comme les deux autres fonctions (au plus prudent). », et dans
+  `tests/unit/equipe-droits-s2c-parametre.test.ts` trois attentes `toBe(true)` pour `null`, `undefined` et `'true'` ; (2) une
+  phrase dans l'en-tête de `PROFILE_EDIT_METHODS` : « Chemins des raisons : relatifs à `src/backend/modules/`, sauf ceux qui
+  commencent par `core/`, relatifs à `src/`. » ; (3) les raisons ne contiennent jamais le mot « phase » ou « phases » (garde SM-27
+  de `tests/unit-web/e-methode-mots.test.ts`, qui balaie toutes les chaînes du code) : écrire « noyau des jalons », comme les
+  trois raisons recalées par la coordination (`df26dbdc1`), et rejouer cet essai. *(Orchestrateur, moment C, D-276.)*
+- **Points ouverts pour S3a** (ajoutés à ceux ci-dessus) : (5) **[O]** le droit exigé se décide sur la **cible** de l'appel, pas
+  avec ses paramètres tels quels : `items.delete` avec `{ id: p.itemId }` pour `automation.setDueRepeat` ; `survey.removeResponse`
+  sur le projet du sondage (son `id` y désigne une réponse, pas un sondage : `src/core/access/catalog.ts` l. 979-988) ; (6) **[O]**
+  `surveyOpenNeedsDelete` répond vrai pour `discardBallots: true` même sans bulletin tenu (l'écran ne l'envoie que s'il en tient :
+  `SurveysTab.tsx` l. 436-440) ; S3a peut affiner au service (`held > 0`, `surveys/service.ts` l. 606) ; (7) **[O]**
+  `survey.importResponse` appelle `answer` et se journalise sous `survey.answer` (l. 861) : le droit est exigé une seule fois, et
+  S3b ne verra au rejeu que `survey.answer` ; (8) **[O]** un sondage anonyme revenu au brouillon après une clôture défaite efface
+  son témoin de compteur sans `discardBallots` (l. 750-753) : pas une chose entière de la liste, la fonction répond faux, voulu.
+  *(Orchestrateur, moment C, D-276.)*
+
 ### Journal de S2c-2a
 
 *(S2c-2a, 2026-12-02, D-276. Branche `claude/equipe-droits-s2c-2a`, partie de `f420e3705`. UC-08, UC-36. Noyau pur : rien n'est branché au service, à l'écran ni à la synchronisation. La relecture des 84 écritures n'est pas faite ici : S2c-2b.)*
