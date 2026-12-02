@@ -350,3 +350,43 @@ propre (« 0 opération envoyée, 0 refusée par le point, 0 reçue et appliqué
   d'accueil puis remonte un nouvel espace à la réouverture ; `SyncPage` serait donc démontée et le bilan, rendu après,
   **jamais affiché**. Si c'est le cas, la personne ne lit pas le motif du tout. À vérifier par un e2e (demande 1).
 *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
+
+#### Point 4 — Les autres refus du réalignement [Lecture du code, sans essai nouveau]
+
+Lecture déléguée (lecture seule) puis relue par cette session pour les lignes marquées ✓ ; les autres lignes sont citées
+telles que relevées, non revérifiées une à une. « Passager » : la cause disparaît seule, la fenêtre dure un cycle de plus.
+« Durable » : la fenêtre dure jusqu'à l'action dite. Dans tous les cas la copie précédente est gardée, `needs_realign`
+reste posé et chaque clic retente, sans limite. *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
+
+Deux formes de bilan : un refus **avant** la fermeture de l'espace (téléchargement) remonte en « réalignement interrompu :
+… — la copie précédente est conservée » (`sync/service.ts` l. 3331-3333 ✓) ; un refus **après** donne « réalignement
+refusé : … L’espace précédent a été rouvert. » (`realign.ts` l. 1545-1559 ✓), et une erreur qui n'est pas du produit devient
+« Erreur interne pendant le réalignement (…) ».
+
+| Site | Refus (début du message) | Cause | Durée de la fenêtre | La personne lit-elle quoi faire ? |
+|---|---|---|---|---|
+| `backup/archive.ts` l. 791-797 ✓ (et l. 752, format de l'espace) | « Cette sauvegarde provient d’une version plus récente du logiciel […] » | point plus récent que le poste | **durable** : mise à jour du logiciel du poste, puis un cycle | oui, en mots de sauvegarde |
+| `sync/service.ts` l. 1549 ✓ | « Erreur du point (HTTP n) : nouvel essai possible. » ou message du point | point en erreur, jeton refusé, état trop gros (413) | passager (charge, réseau) ; **durable** si 401/403 (nouveau jeton), 413 ou erreur de données du point (administrateur) | non pour les erreurs génériques |
+| `sync/service.ts` l. 1440 → transport | point injoignable, délai de 300 s, réponse au-delà du gibioctet | réseau ou taille | passager (réseau) ; **durable** (taille : administrateur) | non vérifié |
+| `sync/service.ts` l. 1551 ✓ | « Réponse du point illisible : numéro d’ordre absent. » | point ou intermédiaire anormal | **durable** (administrateur) | non |
+| `sync/service.ts` l. 1553 ✓ | « Le point n’a pas servi un état réduit à la portée du compte […] » | point trop ancien | **durable** : mise à jour **du point** | non (la mise à jour du point n'est pas dite) |
+| `realign.ts` l. 1438 ✓ | « réalignement non exécuté : le titulaire du jeton n’est pas confirmé — synchronisez sous le compte du jeton, puis réessayez » | jeton d'un autre compte ou non confirmé ; rien n'est téléchargé | **durable** : bon jeton ou réinscription | oui |
+| `realign.ts` l. 815 ✓ | « La copie servie par le point ne peut pas être mise au niveau de ce poste […] » | l'ancienne copie porte une migration que ce logiciel ne sait pas rejouer (garde de principe, quasi inatteignable ; un poste **plus récent** que le point n'est pas refusé ici : il rejoue ses migrations sur la copie servie, essai S0-D6 (ii)) | **durable** (nouvelle version) | non |
+| `realign.ts` l. 875 ✓, 919 ✓, 1120 ✓, 1144 ✓ | « État réduit reçu sans la table […] », « Portées de tables incohérentes […] », « Copie servie sans colonnes d’historique communes […] », « Table propre au poste […] sans rowid […] » | schéma servi ou déclarations des modules incohérents | **durable** (correctif du logiciel ou du point) | non |
+| `realign.ts` l. 1140 ✓, 1275 ✓, 1281 ✓ | « Copie préparée incohérente : clés étrangères rompues […] », « Copie préparée hors de la portée du compte […] » | la copie servie ou le report tient une ligne ou un fichier hors portée, ou orphelin | **durable** (administrateur du point ou correctif) ; c'est l'audit qui protège : jamais une copie hors portée ouverte | non |
+| `realign.ts` l. 1451-1452 | « Erreur interne pendant le réalignement (…) » | reste d'une préparation ou d'une ancienne copie impossible à retirer | passager (verrou) ; **durable** si le dossier est un point de montage (`EXDEV` : à retirer à la main) | non (habillé « Erreur interne ») |
+| `realign.ts` l. 1499 ✓ | « échange interrompu : la copie précédente est conservée dans le dossier […] à côté de l’espace — remettez-la à sa place avant de le rouvrir » | les deux renommages de l'échange ont échoué | en principe passager : au démarrage suivant l'ancienne copie est **remise en place** (`recoverRealignResidues`, l. 1389-1392 ✓) et le réalignement retenté ; entre-temps elle est sur le disque **hors de l'espace** | oui |
+| `realign.ts` l. 1510-1513 ✓ (réalignement **réussi**) | « La copie précédente n’a pas pu être supprimée : elle reste dans le dossier […] (elle peut contenir des données de projets retirés de votre portée) » | retrait de l'ancienne copie en échec | l'ancienne copie, avec les projets retirés, reste **à côté de l'espace** jusqu'à la prochaine ouverture de l'espace ou au prochain démarrage (l. 1383-1387 ✓) ; **indéfiniment** si `EXDEV`, jusqu'au retrait à la main | oui |
+| `backup/archive.ts` l. 775-780 ✓ | « Cette sauvegarde ne contient pas N document(s) : […] Réglez d’abord le « Dossier des documents » […] » | copie servie avec des documents du dossier partagé, réglage absent sur ce poste | **durable** : régler le « Dossier des documents » | oui, en mots de restauration |
+| `backup/archive.ts` l. 686 | « Espace disque insuffisant pour restaurer […] » | disque plein | **durable** : libérer de la place | oui |
+| `backup/archive.ts` l. 674 | « […] nom réservé par Windows […] » | nom de fichier servi impossible sous Windows | **durable** : rien de faisable sur le poste | non |
+| `backup/archive.ts` l. 786 ✓, 789 ✓, 749, 754, 772, 807, 810 | « La base de données ne correspond pas à l’espace […] », « Les migrations de la base ne correspondent pas au manifeste […] », intégrité, schéma, résumé | archive servie incohérente | **durable** si elle vient du point (administrateur) ; passager si corruption en transit | non |
+| `backup/archive.ts` l. 574, 608-639, 740, 761, 769 | archive illisible, tronquée, empreintes fausses, base endommagée | transfert ou fichier temporaire abîmé | passager le plus souvent | non |
+| `backup/archive.ts` l. 919-925 ; `backup/operation.ts` l. 74-81 ; annulation | dossier de préparation non vide ; « Une sauvegarde […] est déjà en cours […] » ; « Opération annulée à votre demande […] » | course, opération concurrente, annulation | passager | oui pour les deux derniers |
+
+**Ce que le tableau montre.** Le refus « version plus récente » n'est pas le seul refus durable : une dizaine d'autres
+gardent la copie des projets retirés jusqu'à une action, et pour la plupart **le message ne dit pas laquelle** (point à
+mettre à jour, administrateur à prévenir, correctif à attendre). Le seul contrôle fait avant le tirage est celui du
+**protocole** (`assertPointV2`, `sync/service.ts` l. 2132-2147 ✓, `/v1/health`) : ni version du logiciel ni liste de
+migrations ne sont échangées à l'inscription, à la jonction ou au tirage ; le point ne sait rien des migrations d'un poste,
+et l'écart n'est découvert qu'à la restauration, après le téléchargement entier. *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
