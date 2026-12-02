@@ -62,6 +62,13 @@ const PLACES: PlaceVerdicts[] = [
     replay: [],
     kept: ['people.unmerge'],
   },
+  {
+    place: 'own-time',
+    count: 2,
+    byParameter: [],
+    replay: [],
+    kept: [],
+  },
 ];
 
 describe('S2c-2b, point 2 : verdicts de la relecture, place par place', () => {
