@@ -74,7 +74,7 @@ test('temps saisis pour Claire, fusion confirmée « garder Paul » : la fenêtr
   await free.getByLabel('Première écriture').fill('Paul');
   await free.getByLabel('Seconde écriture').fill('Claire');
   await free.getByRole('button', { name: 'Fusionner…' }).click();
-  const dialog = page.getByRole('dialog').filter({ hasText: 'Fusionner ces deux écritures ?' });
+  const dialog = page.getByRole('dialog', { name: 'Fusionner ces deux écritures ?' });
   await dialog.getByRole('radio', { name: 'Paul', exact: true }).check();
   const text = dialog.locator('[data-people="texte-fusion"]');
   await expect(text).toContainText('« Claire » quittera la liste des personnes.');
