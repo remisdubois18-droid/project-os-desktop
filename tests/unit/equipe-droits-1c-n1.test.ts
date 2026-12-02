@@ -6,7 +6,7 @@
  * Premier import : `sharing.ts` seul (correction 2 du moment A) — l'import `sharing.ts` → `delegation.ts` ferme un cycle
  * déjà présent dans l'autre sens ; il doit tenir quand `sharing.ts` est chargé en premier.
  */
-import { MANAGER_READ_PERMISSIONS, SHARING_ROLE_IDS, SHARING_ROLE_NAMES, SHARING_ROLE_PERMISSIONS, derivedReads, type SharingRoleId } from '../../src/core/access/sharing';
+import { MANAGER_READ_PERMISSIONS, SHARING_ROLE_IDS, SHARING_ROLE_NAMES, SHARING_ROLE_PERMISSIONS, derivedReads, profileGrants, type SharingRoleId } from '../../src/core/access/sharing';
 import { describe, expect, it } from 'vitest';
 import type { AccessAccount, AccessAssignment, AccessPermission, AccessRole } from '../../src/core/contracts/api/access';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
@@ -164,6 +164,25 @@ describe('1c : la lecture dérivée du N+1 ne naît que d’un accès qui lit to
     const after = stateWith([asg('1', 'carla', 'lecture-et-objets', ALPHA)], shrunk);
     expect(readsOf(after, 'sophie')).toEqual([]);
     expect(can('projects.get', after, 'sophie', ALPHA)).toBe(false);
+  });
+
+  it('S3a-1a (conception § 4.6) : avec les droits calculés des profils, un profil lisible donne la lecture au N+1, un profil illisible non', () => {
+    const profile = { format: 'project-os/access-profile', version: 1, cells: { taches: 'edit' } } as const;
+    const roles: AccessRole[] = [...ROLES, { ...role('profil-lisible', []), profile }, { ...role('profil-illisible', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }]), profile: null }];
+    const readsWith = (roleId: string) => {
+      const assignments = [asg('1', 'carla', roleId, ALPHA)];
+      const grants = profileGrants(ACCOUNTS, roles, assignments, [{ id: ALPHA, types: [] }]);
+      const s: AccessState = { accounts: ACCOUNTS, roles, assignments, profileGrants: grants, derivedReads: derivedReads(ACCOUNTS, assignments, roles, RULES, grants) };
+      return { s, sophie: readsOf(s, 'sophie'), dir: readsOf(s, 'dir') };
+    };
+    const readable = readsWith('profil-lisible');
+    expect(readable.sophie).toEqual([ALPHA]);
+    expect(readable.dir).toEqual([ALPHA]);
+    for (const m of SAMPLE_READS) expect(can(m, readable.s, 'sophie', ALPHA), m).toBe(true);
+    expect(can('items.create', readable.s, 'sophie', ALPHA)).toBe(false);
+    const unreadable = readsWith('profil-illisible');
+    expect(unreadable.s.derivedReads).toEqual([]);
+    for (const m of SAMPLE_READS) expect(can(m, unreadable.s, 'sophie', ALPHA), m).toBe(false);
   });
 
   it('`MANAGER_READ_PERMISSIONS` : la lecture de chaque groupe sauf `providers` (et le groupe « sans précision », qui ne couvre aucune lecture)', () => {
