@@ -314,6 +314,8 @@ export function profileRightOf(method: string): Exclude<AccessRight, 'read'> {
  * ajoutée ici avec sa raison — ou rangée dans `PROFILE_DELETE_METHODS`. S3a ne part pas tant qu'une ligne vaut `null`.
  *
  * Cette constante ne décide rien : le droit exigé reste dit par `profileRightOf`, la place par `profilePlaceOf`.
+ *
+ * Chemins des raisons : relatifs à `src/backend/modules/`, sauf ceux qui commencent par `core/`, relatifs à `src/`.
  */
 export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   // Un élément (le droit est exigé sur la rubrique du type de l’élément).
@@ -855,12 +857,13 @@ export function dueRepeatNeedsDelete(input: { readonly rule: unknown; readonly e
 
 /**
  * Vrai si ouvrir un sondage (`survey.open`) **jette des bulletins** anonymes non comptés d'une ouverture précédente : le
- * service exigera alors le droit de `survey.removeResponse`. Vrai si et seulement si `discardBallots === true` : pour toute
- * autre valeur le service ne jette rien (il refuse l'ouverture s'il tient des bulletins) ; il n'y a donc pas de « valeur
- * inconnue » à traiter au plus prudent.
+ * service exigera alors le droit de `survey.removeResponse`. Pour un objet, vrai si et seulement si `discardBallots === true` ;
+ * une entrée qui n'est pas un objet répond vrai, comme les deux autres fonctions (au plus prudent). Pour toute autre valeur
+ * de `discardBallots` le service ne jette rien (il refuse l'ouverture s'il tient des bulletins).
  */
 export function surveyOpenNeedsDelete(input: { readonly discardBallots?: boolean | undefined }): boolean {
-  return input !== null && typeof input === 'object' && input.discardBallots === true;
+  if (input === null || typeof input !== 'object') return true;
+  return input.discardBallots === true;
 }
 
 /**
