@@ -120,8 +120,7 @@ describe('S2c-2a, point A : `PROFILE_PARAMETER_DELETE_METHODS`', () => {
 
   it('chaque clé de la constante est dans la liste fermée ; sa raison commence par « SELON LE PARAMÈTRE » et nomme sa fonction et la méthode exigée', () => {
     for (const [m, required] of Object.entries(PROFILE_PARAMETER_DELETE_METHODS)) {
-      // Point A seul : `survey.answer` et `survey.importResponse` sont encore « à confirmer », hors de la liste fermée (point B).
-      if (!Object.hasOwn(PROFILE_EDIT_METHODS, m)) continue;
+      expect(Object.hasOwn(PROFILE_EDIT_METHODS, m), m).toBe(true);
       const reason = PROFILE_EDIT_METHODS[m];
       expect(typeof reason, m).toBe('string');
       expect(reason!.startsWith('SELON LE PARAMÈTRE'), m).toBe(true);
