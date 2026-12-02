@@ -234,8 +234,9 @@ describe('G1a : sens inchangé pour les comptes sans accès personnalisé (témo
     const accounts = await app.call('access.accounts');
     const assignments = await app.call('access.assignments');
     const roles = await app.call('access.roles');
-    // S3a-1b : champ obligatoire, toujours calculé ; le jeu ne tient aucun rôle à profil (rôles libres et Propriétaire).
-    const grants = profileGrants(accounts, roles, assignments, []);
+    // S3a-1b : Paul, Tom et Nadia tiennent un rôle système à profil ; calcul avec les types des deux projets.
+    const types = (await app.call('methods.get', { key: alpha.methodKey, version: alpha.methodVersion })).definition.objectTypes.map((t) => ({ key: t.key, traits: t.traits }));
+    const grants = profileGrants(accounts, roles, assignments, [{ id: alpha.id, types }, { id: beta.id, types }]);
     const state: AccessState = { accounts, roles, assignments, profileGrants: grants, derivedReads: derivedReads(accounts, assignments, roles, RULES, grants) };
     expect(state.derivedReads, 'aucun N+1 dans le jeu').toEqual([]);
     const element = (it: typeof a1): CallTarget => ({ projectId: it.projectId, typeKey: it.typeKey, objectId: it.id, subject: { title: it.title, state: it.state, fields: it.fields } });

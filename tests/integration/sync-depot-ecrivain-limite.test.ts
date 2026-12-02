@@ -208,12 +208,15 @@ describe('T3a — dépôt du contenu par un écrivain limité (sync-documents v1
     await a.call('access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'project', projectId: alpha.id } });
     const { meeting } = await a.call('meetings.schedule', { projectId: alpha.id, title: 'Copil', date: '2026-10-12' });
     const svc = accessService(a.requireSession());
+    // S3a-1b : calcul des profils avec les types des deux projets (même méthode), comme le service.
+    const types = (await a.call('methods.get', { key: alpha.methodKey, version: alpha.methodVersion })).definition.objectTypes.map((t) => ({ key: t.key, traits: t.traits }));
+    const projects = [{ id: alpha.id, types }, { id: beta.id, types }];
     const rule = ACCESS_RULES.get('meetings.addAttachment')!;
     /** Décision du point pour `meetings.addAttachment` sur la réunion (décision sur l'objet, règle évaluée). */
     const accepts = (accountId: string) => {
       const account = svc.accounts().find((x) => x.id === accountId)!;
       const target = resolveTarget(rule.target, { meetingId: meeting.id }, svc.lookup);
-      return decide({ rule, target, account, state: { accounts: svc.accounts(), roles: svc.roles(), assignments: svc.assignments(), profileGrants: profileGrants(svc.accounts(), svc.roles(), svc.assignments(), []) }, projectName: () => 'Alpha' }).allowed;
+      return decide({ rule, target, account, state: { accounts: svc.accounts(), roles: svc.roles(), assignments: svc.assignments(), profileGrants: profileGrants(svc.accounts(), svc.roles(), svc.assignments(), projects) }, projectName: () => 'Alpha' }).allowed;
     };
     // `on` : projet de l'attribution (Alpha par défaut).
     const configs: { name: string; perms: Perm[] | 'admin'; on?: 'beta'; accepts: boolean; deposits: boolean }[] = [
