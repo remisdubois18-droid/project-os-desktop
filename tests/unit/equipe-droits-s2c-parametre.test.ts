@@ -29,7 +29,7 @@ const REDECIDED = 'connectors.apply';
  * Méthodes « selon le paramètre » trouvées par S2c-2b : la fonction est **proposée, pas codée** (demande à la coordination) ;
  * elles restent à leur place, sans clé dans la constante tant que la demande n'est pas tranchée. Nommées en clair.
  */
-const PROPOSED = ['recordings.recordConsent', 'recordings.recoverCapture'];
+const PROPOSED = ['recordings.recordConsent', 'recordings.recoverCapture', 'timesheets.setFor'];
 
 const anyValue = (v: unknown) => v as never;
 
