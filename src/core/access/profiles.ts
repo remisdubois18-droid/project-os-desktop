@@ -284,11 +284,16 @@ export const PROFILE_DELETE_METHODS = [
  * cocher, son propre commentaire, une étiquette sur une carte, un visa, un point d'ordre du jour, un participant, sa propre
  * capture ou son propre partage (jamais bloqué : protection des personnes), un réglage d'import, une fusion de noms.
  * `assistantFill.fill` y figure pour son libellé (« annulable »).
+ *
+ * `recordings.recordConsent` et `recordings.recoverCapture` y figurent par décision de la coordination (moment C de S2c-2b,
+ * décision 2, D-276 ; choix réversible, à dire au propriétaire avant la publication de S3a) : elles retirent le fichier
+ * partiel d'une capture, comme `recordings.abortCapture` — aucun enregistrement n'existe encore, la ligne de capture reste.
+ * Refuser un refus ou un retrait d'accord à qui n'a pas la Suppression laisserait une voix captée sans accord.
  */
 export const PROFILE_KEPT_EDIT_METHODS = [
   'checklist.remove', 'checklist.removeList', 'comment.remove', 'label.detach', 'automation.markUndone', 'assistantFill.undo', 'assistantFill.fill',
   'timesheets.unapprove',
-  'meetings.removeAgendaPoint', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'recordings.abortCapture', 'recordingShares.stop', 'recordingShares.purge',
+  'meetings.removeAgendaPoint', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'recordings.abortCapture', 'recordings.recordConsent', 'recordings.recoverCapture', 'recordingShares.stop', 'recordingShares.purge',
   'imports.mappings.delete',
   'people.unmerge',
 ] as const;
@@ -462,8 +467,8 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'recordings.correctTranscript': 'recordings/service.ts l. 1515-1558 : ajoute une version corrigée de la transcription (`INSERT`, version suivante, l. 1532-1554) ; la version corrigée reste intacte.',
   'recordings.importAudio': 'recordings/service.ts l. 1123-1179 : copie un fichier audio sous un identifiant neuf et crée sa ligne `recordings` ; aucun enregistrement existant remplacé ; ne retire que la copie de l’appel en cours si la transaction échoue (l. 1175).',
   'recordings.pauseCapture': 'recordings/service.ts l. 850-863 : met la capture en pause (`UPDATE` d’état) ; le partiel reste.',
-  'recordings.recordConsent': 'SELON LE PARAMÈTRE (fonction proposée, non codée : demande S2c-2b n° 2), recordings/service.ts l. 1078-1119 : ajoute une décision d’accord (`INSERT`, les décisions s’empilent). `decision` autre que `granted` (refus, retrait) arrête toutes les captures ouvertes de la réunion et retire leurs fichiers partiels sans retour (`endCapturesOf` l. 1067-1076, l. 1117) et met en file le signalement des partages actifs (l. 1114) ; l’audio déjà enregistré est gardé.',
-  'recordings.recoverCapture': 'SELON LE PARAMÈTRE (fonction proposée, non codée : demande S2c-2b n° 2), recordings/service.ts l. 978-1026 : `keep: false` retire sans retour le fichier partiel d’une capture interrompue (l. 985-992), la ligne de capture reste « non conservée » ; `keep: true` en fait un enregistrement neuf (l. 1005-1006), sauf accord retiré entre-temps (l. 1012-1022).',
+  'recordings.recordConsent': 'recordings/service.ts l. 1078-1119 : ajoute une décision d’accord (`INSERT`, les décisions s’empilent). `decision` autre que `granted` (refus, retrait) arrête toutes les captures ouvertes de la réunion et retire leurs fichiers partiels sans retour (`endCapturesOf` l. 1067-1076, l. 1117) et met en file le signalement des partages actifs (l. 1114) ; l’audio déjà enregistré est gardé. Reste une Modification : suite de R-31 (M3-M-1), un refus ou un retrait d’accord termine les captures ouvertes et retire leur partiel.',
+  'recordings.recoverCapture': 'recordings/service.ts l. 978-1026 : `keep: false` retire sans retour le fichier partiel d’une capture interrompue (l. 985-992), la ligne de capture reste « non conservée » ; `keep: true` en fait un enregistrement neuf (l. 1005-1006), sauf accord retiré entre-temps (l. 1012-1022). Reste une Modification : abandon d’une capture interrompue, de même nature que `recordings.abortCapture` (§ 2.2, détail).',
   'recordings.resumeCapture': 'recordings/service.ts l. 865-882 : reprend une capture en pause (`UPDATE` d’état) ; accord de départ plus en vigueur : capture arrêtée, partiel retiré (l. 870-872), suite du retrait d’accord.',
   'recordings.startCapture': 'recordings/service.ts l. 753-807 : crée une capture (ligne `recording_captures`, fichier partiel neuf en création exclusive) ; ne retire que son propre partiel vide en cas d’échec.',
   'recordings.stopCapture': 'recordings/service.ts l. 918-966 : termine la capture : le partiel prend son nom final sans rien remplacer et devient un enregistrement (`INSERT recordings`) ; accord de départ plus en vigueur ou aucun son : rien n’est conservé (l. 925-931, 949-962), suite du retrait d’accord.',
