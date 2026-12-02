@@ -28,7 +28,6 @@ import {
   PROFILE_OUTSIDE_PROJECT_DELETE_METHODS,
   PROFILE_OUTSIDE_PROJECT_DELETE_SIBLINGS,
   PROFILE_PEOPLE_LIST_WRITES,
-  PROFILE_PENDING_EDIT_METHODS,
   PROFILE_WHOLE_PROJECT_METHODS,
   PROFILE_WORKSPACE_EDIT_METHODS,
   SHARING_METHODS,
@@ -322,9 +321,7 @@ describe('S2a, point 3 : Modification sans Suppression', () => {
   it('modules : pilotage, Temps, Réunions, Documents', () => {
     const edit = onAlpha(prof({ pilotage: 'edit', temps: 'edit', reunions: 'edit', documents: 'edit' }));
     const del = onAlpha(prof({ pilotage: 'delete', temps: 'delete', reunions: 'delete', documents: 'delete' }));
-    // S2c-1 : attente changée. Avant : `survey.answer` ouverte par la Modification de « Projet et étapes ». Depuis S2c-1 : « à confirmer », refusée même en Suppression.
-    for (const state of [edit, del]) expect(can(state, 'survey.answer', onProject(ALPHA))).toBe(false);
-    for (const m of ['projects.update', 'survey.create', 'phases.plan', 'phases.decide', 'baselines.capture', 'rule.create', 'timesheets.setFor', 'timesheets.approve', 'timesheets.unapprove', 'finance.setCapacity']) {
+    for (const m of ['projects.update', 'survey.answer', 'phases.plan', 'phases.decide', 'baselines.capture', 'rule.create', 'timesheets.setFor', 'timesheets.approve', 'timesheets.unapprove', 'finance.setCapacity']) {
       expect(can(edit, m, onProject(ALPHA)), m).toBe(true);
     }
     for (const m of ['report.remove', 'board.removeColumn', 'rule.archive', 'analysis.archive', 'timesheets.erasePerson']) {
@@ -516,8 +513,6 @@ describe('S2a, point 3 : hors rubriques', () => {
       ...PROFILE_ASSISTANT_HISTORY_READS, // non tranché : à confirmer
       // Non tranchés par la conception (à confirmer) : son compte Microsoft 365, la note d'un projet au portefeuille, un panneau d'extension.
       'connectors.m365Archive', 'connectors.m365Connect', 'connectors.m365Create', 'connectors.m365Disconnect', 'connectors.m365Test', 'portfolio.setScore', 'extensions.panelAction',
-      // S2c-1 : attente changée. Avant : gardées par la Modification. Depuis S2c-1 : « à confirmer » (remplacent une réponse sans retour).
-      ...Object.keys(PROFILE_PENDING_EDIT_METHODS),
     ];
     expect(lostEverywhere.sort()).toEqual([...named].sort());
     // S2b, point 3 : attente changée. Avant : quatorze méthodes refusées quand la cible se résout au seul projet
