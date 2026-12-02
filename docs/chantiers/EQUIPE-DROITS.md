@@ -5801,6 +5801,36 @@ demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
 3. Aucune demande sur `profiles.ts` : le calcul n'en lit que `BASE_PROFILES`, `mergeProfiles`, `compileProfile` et
    `compileProfileWorkspace`, tels quels.
 
+### 2026-12-02 — S3a-1a : moment C et intégration (coordination)
+
+Relecture indépendante du moment C (niveau 3, Fable 5.2) : **« conforme »**, trois remarques, aucun bloquant. Vérifié : aucun
+appelant du produit ne remplit `profileGrants` ni ne passe le cinquième argument de `derivedReads` (seul appel :
+`access/service.ts` l. 842, à quatre arguments) ; contrôle différentiel du noyau de `4658c2a71` et de la tête, champ absent, sur
+400 mondes aléatoires : 96 000 comparaisons de `derivedReads`, `heldPermissions`, `grantsFor` et `decide`, **0 écart** ;
+`profileGrants` égal à `compileProfile(mergeProfiles(…), projet, types du projet)` sur 5 400 couples, 0 écart ; « sans aucun
+type » jamais plus que les vrais types (383 921 permissions, 0 écart) ; écart de Sophie exact (perd `people.list` seulement si
+son subordonné est en Lecture ; 198 sur 198 en Modification ou Suppression) ; trois mutations de la relecture tuées ; rejeu vert
+(272 essais d'unité, 555 d'intégration, typecheck, frontières, chevauchements). Les quatre choix de la session sont acceptés.
+Intégrée dans `claude/orch-sauvegarde` ; **pas sur la branche officielle avant S3b** (décision de la coordination).
+*(Orchestrateur, moment C, D-276.)*
+
+**Complément pour S3a-1b** *(Orchestrateur, moment C, D-276.)* — s'ajoute à la consigne « S3a-1b » ci-dessus :
+1. **Mutation de plus au point 3**, mot pour mot : « Mutation : `derivedReads` appelé sans les droits calculés (quatre arguments)
+   alors que l'état porte le champ — un essai doit rougir (Sophie lit `people.list` par une ligne système d'avant). » (Rien
+   n'oblige l'appelant à passer à `derivedReads` les mêmes droits que ceux du champ : `sharing.ts` l. 343-349, `decision.ts`
+   l. 160 ; une ligne système qui porte encore ses permissions d'avant, cas S0-D6, ferait naître une lecture dérivée complète.)
+2. **Lignes exactes** (le journal de S3a-1a cite celles de la consigne, trois lignes plus haut) : la délégation de `access.assign`
+   (l. 5336) et de `access.unassign` (l. 5350) lit encore `role.permissions` par `asGranted` : à reprendre dans le commit de la
+   migration. La réactivation (l. 5057) passe par `heldPermissions` : elle suit le champ dès que `load()` le remplit ; à couvrir
+   par un essai. `managerReaders` (`access/sharing.ts` l. 50) ne sert pas la clé `permissions` à l'écran : sans objet aujourd'hui.
+3. **Un champ vide n'est pas un champ absent** : `profileGrants: []` retire les droits des rôles système (`decision.ts`
+   l. 172-178, sens prudent). Un essai ajusté en S3a-1b appelle `profileGrants(…)`, jamais ne pose `[]`.
+4. **Limite à dire** : la liste figée `equipe-droits-s3a-lectures.test.ts` (l. 20, `[^.]\.permissions\b`) ne voit ni une
+   déstructuration (`const { permissions } = role`) ni une lecture hors de `src/core/access` et `access/service.ts` ; en
+   chercher aussi par `grep -n "permissions }" src/backend/modules/access` et le dire au journal.
+5. Pour l'écran (S4, S5) : le témoin d'une lecture dérivée née de plusieurs subordonnés est le premier trouvé ; il peut être un
+   subordonné tenant d'un profil quand un rôle d'avant couvrant donne tout.
+
 ### Journal de S3a-1b
 
 ### Journal de S3a-2a
