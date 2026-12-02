@@ -34,6 +34,13 @@ const PLACES: PlaceVerdicts[] = [
     replay: [],
     kept: ['meetings.removeAgendaPoint', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'recordingShares.purge', 'recordingShares.stop', 'recordings.abortCapture'],
   },
+  {
+    place: 'rubrique documents',
+    count: 14,
+    byParameter: [],
+    replay: ['documents.recordCreation', 'documents.recordVersion'],
+    kept: [],
+  },
 ];
 
 describe('S2c-2b, point 2 : verdicts de la relecture, place par place', () => {
