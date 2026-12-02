@@ -314,6 +314,10 @@ export function profileRightOf(method: string): Exclude<AccessRight, 'read'> {
  * ajoutée ici avec sa raison — ou rangée dans `PROFILE_DELETE_METHODS`. S3a ne part pas tant qu'une ligne vaut `null`.
  *
  * Cette constante ne décide rien : le droit exigé reste dit par `profileRightOf`, la place par `profilePlaceOf`.
+ *
+ * Chemins des raisons : relatifs à `src/backend/modules/` (dont `core/items.ts`, `core/links.ts`, `core/projects.ts`,
+ * `core/proposals.ts`, `core/baselines.ts` : le noyau du backend), sauf `core/surveys/…` et `core/connectors/…`, relatifs à
+ * `src/`, et ceux écrits en entier depuis `src/`.
  */
 export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   // Un élément (le droit est exigé sur la rubrique du type de l’élément).
@@ -426,96 +430,96 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'survey.recordClosing': 'REJEU, surveys/service.ts l. 714-748 : porte la synthèse figée et l’effacement des bulletins bruts de ce poste (l. 742-743).',
   'survey.responses': 'surveys/service.ts l. 450-454 : lit les réponses nominatives ; n’écrit rien (classée écriture pour son droit seulement).',
   'survey.update': 'surveys/service.ts l. 496-527 : change un sondage en brouillon ; reçue du point, ramène au brouillon le sondage ouvert ou clos ici (l. 508-522), réponses gardées.',
-  // Réunions (S2c-2).
-  'meetings.acceptProposal': null,
-  'meetings.addAgendaPoint': null,
-  'meetings.addAttachment': null,
-  'meetings.addParticipant': null,
-  'meetings.createProposal': null,
-  'meetings.generateMinutes': null,
-  'meetings.moveAgendaPoint': null,
-  'meetings.publishMinutes': null,
-  'meetings.rejectProposal': null,
-  'meetings.removeAgendaPoint': null,
-  'meetings.removeParticipant': null,
-  'meetings.restoreAttachmentFile': null,
-  'meetings.saveMinutesDraft': null,
-  'meetings.schedule': null,
-  'meetings.setMeetingType': null,
-  'meetings.setMinutesMode': null,
-  'meetings.setSpokenMark': null,
-  'meetings.updateAgendaPoint': null,
-  'meetings.updateNotes': null,
-  'meetings.updateParticipant': null,
-  'recordingShares.preview': null,
-  'recordingShares.publish': null,
-  'recordingShares.purge': null,
-  'recordingShares.requestGrant': null,
-  'recordingShares.stop': null,
-  'recordings.abortCapture': null,
-  'recordings.appendCapture': null,
-  'recordings.correctTranscript': null,
-  'recordings.importAudio': null,
-  'recordings.pauseCapture': null,
-  'recordings.recordConsent': null,
-  'recordings.recoverCapture': null,
-  'recordings.resumeCapture': null,
-  'recordings.startCapture': null,
-  'recordings.stopCapture': null,
-  'recordings.transcribe': null,
-  // Documents (S2c-2).
-  'docReview.changeVisa': null,
-  'docReview.close': null,
-  'docReview.giveVisa': null,
-  'docReview.inscribeVisa': null,
-  'docReview.open': null,
-  'documents.applyDivergence': null,
-  'documents.createDiagram': null,
-  'documents.generate': null,
-  'documents.importFile': null,
-  'documents.importVersion': null,
-  'documents.recordCreation': null,
-  'documents.recordVersion': null,
-  'documents.saveDiagramVersion': null,
-  'documents.syncExternal': null,
-  // Temps (S2c-2).
-  'finance.setCapacity': null,
-  'resources.assign': null,
-  'timesheets.approve': null,
-  'timesheets.refuse': null,
-  'timesheets.setFor': null,
-  'timesheets.setReviewSettings': null,
-  'timesheets.unapprove': null,
-  // Hors des projets (S2c-2).
-  'boardmodel.save': null,
-  'documents.addFromLibrary': null,
-  'documents.associateTemplate': null,
-  'documents.copyTemplate': null,
-  'documents.dissociateTemplate': null,
-  'documents.importTemplate': null,
-  'documents.importTemplateVersion': null,
-  'documents.recordTemplate': null,
-  'documents.recordTemplateVersion': null,
-  'documents.setBindings': null,
-  'documents.setDeliverableTemplate': null,
-  'documents.updateTemplate': null,
-  'methods.createDraft': null,
-  'methods.updateDraft': null,
-  'packs.create': null,
-  'packs.import': null,
-  'packs.record': null,
-  'portfolio.saveCriterion': null,
-  'portfolio.setCapacity': null,
-  // Tenir la liste des personnes (S2c-2).
-  'people.add': null,
-  'people.markDistinct': null,
-  'people.rename': null,
-  'people.setAccount': null,
-  'people.unmarkDistinct': null,
-  'people.unmerge': null,
-  // Ses propres heures (S2c-2).
-  'timesheets.set': null,
-  'timesheets.setRemaining': null,
+  // Réunions (S2c-2b).
+  'meetings.acceptProposal': 'meetings/service.ts l. 1091-1111 : crée l’élément proposé par `proposals.accept` (core/proposals.ts l. 498-658, décidé avant par `assertAcceptance`, l. 264), pose un lien `decided_in` vers la réunion (l. 1098-1100, lien de provenance, sans le droit des liens : tranché, demande S2c-1 n° 6) ; rien n’est effacé. L’élément créé est d’une autre rubrique (action, décision).',
+  'meetings.addAgendaPoint': 'meetings/service.ts l. 557-631 : ajoute un point (ligne `meeting_agenda`) ; pour un élément repris, exige de le lire puis pose un lien `meetings.agenda_item` par `links.create` (l. 608), sans le droit des liens (constat, demande S2c-2b n° 5).',
+  'meetings.addAttachment': 'meetings/service.ts l. 862-934 : pose un fichier neuf sous un identifiant neuf (l. 896-898) et sa ligne `meeting_attachments` ; ne retire que le fichier de l’appel en cours si la transaction échoue (l. 931).',
+  'meetings.addParticipant': 'meetings/service.ts l. 749-782 : ajoute un participant (ligne `meeting_participants`), relié ou non à un compte ; nom déjà présent refusé.',
+  'meetings.createProposal': 'meetings/service.ts l. 1029-1060 : crée une proposition en attente (`proposals.create`) et sa ligne `meeting_proposals` ; aucun élément créé.',
+  'meetings.generateMinutes': 'meetings/service.ts l. 1415-1473 : crée le brouillon du compte rendu ou en refait le texte (`UPDATE` de sa ligne, `rev + 1`, l. 1445-1454 ; le texte d’avant n’est gardé qu’en mémoire de session) ; contenu d’une chose qui garde son identifiant (critère borné R1) ; les versions publiées ne sont pas touchées.',
+  'meetings.moveAgendaPoint': 'meetings/service.ts l. 675-692 : échange la position de deux points de l’ordre du jour.',
+  'meetings.publishMinutes': 'meetings/service.ts l. 1605-1642 : ajoute une version publiée du compte rendu (`INSERT`, numéro suivant) ; les versions d’avant restent, le brouillon aussi.',
+  'meetings.rejectProposal': 'meetings/service.ts l. 1113-1124 : passe la proposition à « rejetée » avec son motif (`UPDATE`, core/proposals.ts l. 660-677) ; la ligne reste. Hors opération de service, `proposals.reject` n’est pas redécidé (src/backend/workspace/session.ts l. 436-438) : Réunions seule rejette une proposition dont l’élément visé est d’une autre rubrique (demande S2c-2b n° 4).',
+  'meetings.removeAgendaPoint': 'meetings/service.ts l. 694-709 : retire un point de l’ordre du jour (`DELETE` de sa ligne, l. 700 ; propositions détachées du point, l. 699) : un détail, tranché au § 2.2. Retire aussi, par `links.delete` non redécidé (l. 701-704), le lien `meetings.agenda_item` posé avec le point (demande S2c-2b n° 5).',
+  'meetings.removeParticipant': 'meetings/service.ts l. 837-847 : retire un participant (`DELETE` de sa ligne, l. 842) : un détail, tranché au § 2.2 ; l’invitation du compte relié prend fin, tracée (`withdrawnAccountId`, l. 844).',
+  'meetings.restoreAttachmentFile': 'meetings/service.ts l. 971-1004 : repose depuis le magasin des contenus le fichier manquant d’une pièce jointe dont la ligne existe ; refuse si un fichier est présent ou si le chemin est occupé (l. 975-980) ; rien en base. Fait revenir un fichier perdu du disque, pas une pièce retirée.',
+  'meetings.saveMinutesDraft': 'meetings/service.ts l. 1487-1594 : change le texte du brouillon (`UPDATE`, `rev + 1`, l. 1566-1572), fusion à trois points ou refus `CONFLICT`, jamais d’écrasement silencieux ; vider la section « Sondages » la retire du brouillon (l. 1516, 1563 : un détail).',
+  'meetings.schedule': 'meetings/service.ts l. 465-521 : crée une réunion (élément d’un type à trait « réunion » par `items.create`, compléments, points d’ordre du jour du type).',
+  'meetings.setMeetingType': 'meetings/service.ts l. 523-535 : change le type de la réunion (`UPDATE meeting_details`), avant et après à l’historique.',
+  'meetings.setMinutesMode': 'meetings/service.ts l. 1299-1323 : choix du mode de préparation du compte rendu, propre au poste (`ON CONFLICT … DO UPDATE` sur la ligne de réglage de la réunion, l. 1311-1313 ; l. 1310 retire la marque « habituel » des autres réunions).',
+  'meetings.setSpokenMark': 'meetings/service.ts l. 1326-1353 : pose, déplace ou retire (`startMs: null`, `DELETE` l. 1336) le repère du début d’un point dans un enregistrement ; un repère, propre au poste, détail d’un point.',
+  'meetings.updateAgendaPoint': 'meetings/service.ts l. 633-673 : change l’intitulé, les notes ou la marque « incertain » d’un point (`UPDATE`), avant et après à l’historique.',
+  'meetings.updateNotes': 'meetings/service.ts l. 537-547 : change les notes générales de la réunion (`UPDATE`), avant et après à l’historique.',
+  'meetings.updateParticipant': 'meetings/service.ts l. 790-831 : change le nom, le rôle, la présence ou le compte relié d’un participant (`UPDATE` de sa ligne) ; délier un compte (`accountId: null`) met fin à son invitation, tracé (l. 827).',
+  'recordingShares.preview': 'recordings/shares.ts l. 1115-1159 : prépare l’enveloppe d’un partage ; le corps n’écrit rien (lectures, empreinte en mémoire).',
+  'recordingShares.publish': 'recordings/shares.ts l. 644-742 : crée toujours un partage neuf (identifiant neuf l. 694, `INSERT` l. 700-721) et la copie publiée de son contenu ; aucun partage existant remplacé.',
+  'recordingShares.purge': 'recordings/shares.ts l. 817-839 et `changeState` l. 744-807 : passe SON partage à « purgé » (`UPDATE`, la ligne reste) et retire les copies du contenu (l. 799, puis chez les autres postes) ; réservé à l’auteur du partage (l. 764) ; l’enregistrement et la transcription d’origine ne sont pas touchés. Reste une Modification (§ 2.2, son propre partage, protection des personnes) : la raison tient dans le corps.',
+  'recordingShares.requestGrant': 'recordings/shares.ts l. 588-624 : ajoute une demande d’autorisation de partage (`INSERT`, état « en attente ») ; aucune demande existante remplacée.',
+  'recordingShares.stop': 'recordings/shares.ts l. 809-811 et `changeState` l. 744-807 : passe SON partage à « arrêté » (`UPDATE`, la ligne reste ; copie publiée de ce poste retirée l. 799, copies reçues gardées et signalées) ; réservé à l’auteur (l. 764). Reste une Modification (§ 2.2, son propre partage) : la raison tient dans le corps.',
+  'recordings.abortCapture': 'recordings/service.ts l. 968-975 et `endWithoutRecording` l. 734-746 : abandonne une capture du micro en cours ou en pause : fichier partiel retiré (l. 739-740), ligne de capture gardée « abandonnée » ; aucun enregistrement n’existe encore. Reste une Modification (§ 2.2, protection des personnes) ; « sa propre capture » ne tient pas à un contrôle de l’auteur (aucun dans le corps) mais au fait que les captures sont propres au poste (recordings/index.ts l. 107) : demande S2c-2b n° 3.',
+  'recordings.appendCapture': 'recordings/service.ts l. 809-848 : ajoute un morceau en fin du fichier partiel de la capture ; si l’accord d’enregistrement de départ n’est plus en vigueur, la capture s’arrête et son partiel est retiré (l. 817-819) : suite du retrait d’accord (état, pas paramètre ; voir `recordings.recordConsent`).',
+  'recordings.correctTranscript': 'recordings/service.ts l. 1515-1558 : ajoute une version corrigée de la transcription (`INSERT`, version suivante, l. 1532-1554) ; la version corrigée reste intacte.',
+  'recordings.importAudio': 'recordings/service.ts l. 1123-1179 : copie un fichier audio sous un identifiant neuf et crée sa ligne `recordings` ; aucun enregistrement existant remplacé ; ne retire que la copie de l’appel en cours si la transaction échoue (l. 1175).',
+  'recordings.pauseCapture': 'recordings/service.ts l. 850-863 : met la capture en pause (`UPDATE` d’état) ; le partiel reste.',
+  'recordings.recordConsent': 'SELON LE PARAMÈTRE (fonction proposée, non codée : demande S2c-2b n° 2), recordings/service.ts l. 1078-1119 : ajoute une décision d’accord (`INSERT`, les décisions s’empilent). `decision` autre que `granted` (refus, retrait) arrête toutes les captures ouvertes de la réunion et retire leurs fichiers partiels sans retour (`endCapturesOf` l. 1067-1076, l. 1117) et met en file le signalement des partages actifs (l. 1114) ; l’audio déjà enregistré est gardé.',
+  'recordings.recoverCapture': 'SELON LE PARAMÈTRE (fonction proposée, non codée : demande S2c-2b n° 2), recordings/service.ts l. 978-1026 : `keep: false` retire sans retour le fichier partiel d’une capture interrompue (l. 985-992), la ligne de capture reste « non conservée » ; `keep: true` en fait un enregistrement neuf (l. 1005-1006), sauf accord retiré entre-temps (l. 1012-1022).',
+  'recordings.resumeCapture': 'recordings/service.ts l. 865-882 : reprend une capture en pause (`UPDATE` d’état) ; accord de départ plus en vigueur : capture arrêtée, partiel retiré (l. 870-872), suite du retrait d’accord.',
+  'recordings.startCapture': 'recordings/service.ts l. 753-807 : crée une capture (ligne `recording_captures`, fichier partiel neuf en création exclusive) ; ne retire que son propre partiel vide en cas d’échec.',
+  'recordings.stopCapture': 'recordings/service.ts l. 918-966 : termine la capture : le partiel prend son nom final sans rien remplacer et devient un enregistrement (`INSERT recordings`) ; accord de départ plus en vigueur ou aucun son : rien n’est conservé (l. 925-931, 949-962), suite du retrait d’accord.',
+  'recordings.transcribe': 'recordings/service.ts l. 1235-1374 : ajoute une transcription (`INSERT`, version suivante, l. 1326-1349) et l’accord d’envoi ; les versions d’avant restent ; seul le fichier de travail de l’appel est retiré (l. 1358).',
+  // Documents (S2c-2b).
+  'docReview.changeVisa': 'docreviews/service.ts l. 335-362 : change son visa sur la ligne du relecteur (`UPDATE`, `write` l. 293-298) ; l’ancien verdict et son motif restent à l’historique (l. 354-359) ; un visa est un détail du circuit.',
+  'docReview.close': 'docreviews/service.ts l. 375-377 et `end` l. 364-373 : passe le circuit ouvert à « clos » (`UPDATE` d’état) ; aucun visa touché, le circuit garde sa ligne ; le retrait est `docReview.withdraw` (Suppression).',
+  'docReview.giveVisa': 'docreviews/service.ts l. 301-312 : pose son visa sur une ligne de relecteur encore vide (`UPDATE`) ; un visa déjà posé est refusé (`guardGive`).',
+  'docReview.inscribeVisa': 'docreviews/service.ts l. 315-332 : inscrit un visa reçu sur une ligne de relecteur encore vide (`UPDATE`, source notée) ; un visa déjà posé est refusé.',
+  'docReview.open': 'docreviews/service.ts l. 237-274 : crée un circuit neuf (identifiant neuf l. 254, `INSERT`) et ses relecteurs ; ne rouvre ni ne remplace aucun circuit : un circuit déjà ouvert est refusé à l’origine (l. 249-251).',
+  'documents.applyDivergence': 'documents/service.ts l. 5137-5329 : reporte une valeur lue dans le document vers la donnée de référence, par `projects.update` ou `items.update` redécidés pour le compte quand la cible n’est pas le document (l. 5298) ; une valeur vide vide le champ ; ni version ni fichier touché. Écrit hors de la rubrique (fiche du projet, autre élément), sous redécision.',
+  'documents.createDiagram': 'documents/service.ts l. 3419-3443 : crée un document (élément par `items.create`, compléments, version 1, fichiers neufs) ; ne retire que les fichiers de l’appel en cours s’il échoue (l. 3440).',
+  'documents.generate': 'documents/service.ts l. 3124-3297 : crée un document, ou ajoute une version générée à un document (`INSERT document_versions`, fichier `vN` neuf, jamais par-dessus un existant) ; la copie de travail est remplacée (l. 3522-3524) après que son contenu modifié a été gardé comme version (`prepareReleve` l. 3916-3981) ; les versions d’avant restent. `prepareReleve` est appelé (l. 3148) avant le contrôle du type (l. 3176) : en cas de refus il n’a posé qu’un fichier temporaire, retiré (l. 3295), rien en base.',
+  'documents.importFile': 'documents/service.ts l. 3371-3411 : crée un document depuis un fichier choisi (élément, version 1, copie de travail) ; le fichier source est copié, jamais modifié ; seuls les temporaires de l’appel sont retirés (l. 3409).',
+  'documents.importVersion': 'documents/service.ts l. 3820-3857 : ajoute une version importée (`INSERT`, fichier `vN` neuf) ; la copie de travail est remplacée après que son contenu modifié a été gardé comme version (l. 3830, 3842) ; les versions d’avant restent lisibles.',
+  'documents.recordCreation': 'REJEU, documents/service.ts l. 4291-4307 : ne peut porter qu’une création (élément document d’identifiant imposé, compléments, lignes de versions) ; ni effacement ni archivage ; identifiant divergent refusé.',
+  'documents.recordVersion': 'REJEU, documents/service.ts l. 4316-4360 : porte des versions nouvelles ; l’archivage ou le retour d’un document (`archived`, l. 4352-4355 : c’est le rejeu de `documents.setArchived`) ; et, reçu d’un autre poste, le retrait des versions locales non retenues de même numéro (`displaceLocalVersions` l. 4372-4463 : `DROP TRIGGER` puis `DELETE` l. 4440-4441, fichier gardé sous `recovered/` sauf fichier illisible ou lien). Droit du rejeu : S3b (déjà gardé [O]).',
+  'documents.saveDiagramVersion': 'documents/service.ts l. 3864-3905 : ajoute une version du schéma (`INSERT`, fichier `vN` neuf ; refus si la base n’est pas la dernière version) ; les versions d’avant restent ; seule la copie de travail est remplacée.',
+  'documents.syncExternal': 'documents/service.ts l. 4052-4066 et `syncOne` l. 3994-4016 : ajoute une version « modifié hors de l’application » depuis la copie de travail changée ; fichier disparu ou illisible : rien n’est écrit ; rien n’est archivé ni supprimé.',
+  // Temps (S2c-2b).
+  'finance.setCapacity': 'finance/service.ts l. 127-201 : pose ou change une capacité du projet (`ON CONFLICT … DO UPDATE` sur sa ligne, l. 169-180) ; `capacity: null` retire la ligne (l. 146-148), avant et après à l’historique : une capacité est un détail (§ 2.2).',
+  'resources.assign': 'resources/service.ts l. 400-445 : remplace en bloc les parts d’affectation d’un élément (`DELETE` puis `INSERT`, l. 427-430 ; une liste vide les retire), avant et après à l’historique : des parts, un détail (§ 2.2). `reconcile` (l. 321-347) reporte aussi, sur tous les projets modifiables, les parts d’une personne absorbée par une fusion de noms (constat, demande S2c-2b n° 6).',
+  'timesheets.approve': 'timesheets/service.ts l. 945-1005 (`decide`) : pose un visa sur les temps d’une personne pour une période, ou change un refus en visa (`UPDATE` l. 980-988) ; ne retire que des visas sans effet que la période chevauche (l. 1001) ; un visa est un détail (§ 2.2) ; aucune heure touchée.',
+  'timesheets.refuse': 'timesheets/service.ts l. 945-1005 (`decide`) : pose un refus motivé, ou en change le motif (`UPDATE` l. 980-988) ; ne retire que des visas sans effet chevauchés (l. 1001) ; aucune heure touchée.',
+  'timesheets.setFor': 'SELON LE PARAMÈTRE (fonction proposée, non codée : demande S2c-2b n° 1), timesheets/service.ts l. 507-622 (`set` avec `personId`) : saisit les temps d’une autre personne (`ON CONFLICT … DO UPDATE` sur la case, l. 584-597). Une case envoyée à `null` ou à zéro après arrondi efface la ligne d’heures de cette personne, note comprise, sans retour ni valeur à l’historique (l. 553, 557, 580-581) ; retire aussi ses refus couvrant un jour changé (l. 603-607). `timesheets.erasePerson` (Suppression) efface en bloc les heures d’une personne hors liste (l. 677-702).',
+  'timesheets.setReviewSettings': 'timesheets/service.ts l. 909-939 : change le mode de validation des temps du projet et sa période (`ON CONFLICT … DO UPDATE` sur la ligne de réglage) ; les visas posés ne sont pas touchés.',
+  'timesheets.unapprove': 'timesheets/service.ts l. 945-1005 (`decide`, l. 961-965) : retire le visa ou le refus posé sur une période (`DELETE` de sa ligne, l. 963, sans trace à l’historique) ; un visa est un détail (§ 2.2) : reste une Modification, la raison tient dans le corps ; aucune heure touchée.',
+  // Hors des projets (S2c-2b).
+  'boardmodel.save': 'boardmodels/service.ts l. 60-74 : crée toujours un modèle de tableau neuf (identifiant neuf, `INSERT` l. 71), propre au poste et au compte ; ne remplace aucun modèle, même de même nom ; archiver et restaurer sont `boardmodel.archive` et `boardmodel.restore`.',
+  'documents.addFromLibrary': 'documents/service.ts l. 1839-1857 : crée un modèle neuf depuis la bibliothèque (ligne, version 1 en brouillon, fichier sous un identifiant neuf) ; aucun modèle existant touché.',
+  'documents.associateTemplate': 'documents/service.ts l. 1905-1923 : change la méthode et le type de rattachement du modèle (`UPDATE` de sa ligne, l. 1918) et retire ses liens vers des documents attendus (`DELETE document_template_links`, l. 1917 : des détails, propres au poste) ; refusé pour un modèle publié.',
+  'documents.copyTemplate': 'documents/service.ts l. 1859-1903 : crée un modèle neuf par copie (identifiants et fichier neufs) ; le modèle copié n’est que lu.',
+  'documents.dissociateTemplate': 'documents/service.ts l. 1926-1939 : vide le rattachement du modèle (`UPDATE`, l. 1934) et retire ses liens vers des documents attendus (`DELETE`, l. 1933 : des détails) ; le modèle, ses versions et ses correspondances restent ; refusé pour un modèle publié.',
+  'documents.importTemplate': 'documents/service.ts l. 1767-1800 : crée un modèle neuf depuis un fichier choisi (ligne, version 1 en brouillon, fichier sous un identifiant neuf) ; aucun modèle existant remplacé.',
+  'documents.importTemplateVersion': 'documents/service.ts l. 1941-1975 : ajoute une version en brouillon au modèle (`INSERT`, numéro suivant, fichier `vN` neuf) ; les versions d’avant gardent leur ligne et leur fichier ; modèle archivé refusé (l. 1943).',
+  'documents.recordTemplate': 'REJEU, documents/service.ts l. 3781-3783 et `applyTemplateRecord` l. 3680-3733 : ne peut porter que la création d’un modèle et de sa version 1 ; même identifiant avec un autre contenu refusé ; ni archivage ni effacement.',
+  'documents.recordTemplateVersion': 'REJEU, documents/service.ts l. 3786-3789 et `applyTemplateVersionRecord` l. 3749-3778 : ne peut porter que l’ajout d’une version en brouillon à un modèle ; ni effacement, ni archivage, ni remplacement d’une version.',
+  'documents.setBindings': 'documents/service.ts l. 2004-2014 : remplace en bloc les correspondances d’une version de modèle en brouillon (`UPDATE` d’une colonne de sa ligne, l. 2009) ; des détails ; version publiée refusée.',
+  'documents.setDeliverableTemplate': 'documents/service.ts l. 1289-1318 : pose, change ou retire (`templateId: null`, `DELETE` l. 1296) le lien entre un document attendu d’une méthode et un modèle (`ON CONFLICT … DO UPDATE`, l. 1307-1308) ; un lien propre au poste, détail ; aucun modèle touché.',
+  'documents.updateTemplate': 'SELON LE PARAMÈTRE (fonction proposée, non codée : demande S2c-2b n° 1), documents/service.ts l. 1981-2002 : change le nom ou la description du modèle (`UPDATE`) ; `archived: true` archive le modèle et `archived: false` le fait revenir (`archived_at`, l. 1993-1994) : aucune autre méthode n’archive un modèle de documents.',
+  'methods.createDraft': 'core/methods.ts l. 385-531 : crée un brouillon de méthode (`INSERT method_versions`, l. 506-521) ; clé ou version déjà présente, ou clé d’un brouillon archivé : refus `CONFLICT` (l. 434-438, 462-464), jamais un remplacement.',
+  'methods.updateDraft': 'core/methods.ts l. 533-562 : change le nom, la description et la définition d’un brouillon (`UPDATE` de sa ligne, l. 550-558 ; contenu d’une chose qui garde son identifiant, critère borné R1) ; version publiée refusée (l. 536) ; archiver un brouillon est `methods.archiveDraft`.',
+  'packs.create': 'packs/service.ts l. 176-221 : ajoute une version de pack (`INSERT`, `applyRecord` l. 142-174) ; version existante refusée, jamais remplacée (l. 191-193).',
+  'packs.import': 'packs/service.ts l. 307-338 : ajoute un pack lu dans un fichier (`INSERT`) ; identique : rien ; même clé et version d’un autre contenu : refus, jamais remplacé (l. 326-333) ; ne crée ni modèle ni méthode.',
+  'packs.record': 'REJEU, packs/service.ts l. 132-135 et `applyRecord` l. 142-174 : ne peut porter que l’ajout d’une version de pack ; même empreinte : rien ; autre contenu : refus ; ni effacement ni remplacement.',
+  'portfolio.saveCriterion': 'portfolio/priorities.ts l. 155-226 : crée un critère de priorité ou en change le nom, le poids, le sens et le rang (`UPDATE` l. 172-181, qui ne touche pas `archived_at`) ; mettre de côté est `portfolio.archiveCriterion`.',
+  'portfolio.setCapacity': 'portfolio/service.ts l. 767-817 : pose ou change une capacité partagée (`ON CONFLICT … DO UPDATE`, l. 792-801) ; `capacity: null` retire la ligne (l. 773-775), avant et après à l’historique : une capacité est un détail (§ 2.2).',
+  // Tenir la liste des personnes (S2c-2b).
+  'people.add': 'people/service.ts l. 120-134 : inscrit une personne (`INSERT`) ; nom déjà pris refusé ; lie le compte de même nom et borne l’historique des liens à ses dernières lignes (`trimLinks` l. 84-91).',
+  'people.markDistinct': 'people/service.ts l. 349-360 : note que deux noms sont deux personnes (`INSERT people_distinct`) ; ni personne ni autre écriture touchée.',
+  'people.rename': 'people/service.ts l. 143-168 : change le nom d’une personne (`UPDATE`), ou l’échange avec une de ses autres écritures ; ne fusionne pas : un nom porté par une autre personne est refusé.',
+  'people.setAccount': 'people/service.ts l. 190-245 : lie une personne à un compte ou la délie (`account_id = NULL`, l. 197) ; peut changer son nom et ses autres écritures (une écriture reprise comme nom cesse d’en être une, `DELETE people_aliases` l. 206 : un détail) ; la personne garde sa ligne.',
+  'people.unmarkDistinct': 'people/service.ts l. 363-371 : lève la note « deux personnes différentes » d’une paire de noms (`DELETE people_distinct`, l. 368) : une marque sur la liste, pas une personne ; la fusion est de nouveau proposée.',
+  'people.unmerge': 'people/service.ts l. 326-334 : retire une autre écriture d’une personne (`DELETE people_aliases`, l. 331) ; ne fait revenir aucune personne (aucune ligne `people` recréée, les temps déplacés par la fusion ne reviennent pas). Reste une Modification (§ 2.2) : la raison tient dans le corps.',
+  // Ses propres heures (S2c-2b).
+  'timesheets.set': 'timesheets/service.ts l. 507-622 (`set` sans `personId`) : saisit ses propres temps, pour la personne liée au compte seulement (l. 534-540) ; une case à zéro ou vide efface sa propre ligne (l. 580-581) : vider une valeur à soi, pas les heures d’une autre personne.',
+  'timesheets.setRemaining': 'timesheets/service.ts l. 625-671 : pose ou change le reste à faire réestimé d’un élément (`ON CONFLICT … DO UPDATE`, l. 648-658) ; `null` retire la réestimation (l. 643-645), le reste redevient calculé ; avant et après à l’historique ; l’élément lui-même n’est pas écrit.',
 };
 
 /* ------------------------------------------------------------------- S2b, point 3 : méthodes de module à cible « entité » */
@@ -855,12 +859,13 @@ export function dueRepeatNeedsDelete(input: { readonly rule: unknown; readonly e
 
 /**
  * Vrai si ouvrir un sondage (`survey.open`) **jette des bulletins** anonymes non comptés d'une ouverture précédente : le
- * service exigera alors le droit de `survey.removeResponse`. Vrai si et seulement si `discardBallots === true` : pour toute
- * autre valeur le service ne jette rien (il refuse l'ouverture s'il tient des bulletins) ; il n'y a donc pas de « valeur
- * inconnue » à traiter au plus prudent.
+ * service exigera alors le droit de `survey.removeResponse`. Pour un objet, vrai si et seulement si `discardBallots === true` ;
+ * une entrée qui n'est pas un objet répond vrai, comme les deux autres fonctions (au plus prudent). Pour toute autre valeur
+ * de `discardBallots` le service ne jette rien (il refuse l'ouverture s'il tient des bulletins).
  */
 export function surveyOpenNeedsDelete(input: { readonly discardBallots?: boolean | undefined }): boolean {
-  return input !== null && typeof input === 'object' && input.discardBallots === true;
+  if (input === null || typeof input !== 'object') return true;
+  return input.discardBallots === true;
 }
 
 /**

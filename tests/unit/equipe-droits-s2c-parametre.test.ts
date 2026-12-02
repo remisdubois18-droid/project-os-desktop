@@ -25,6 +25,12 @@ const FUNCTION_OF: Record<string, string> = {
 /** Seule méthode « selon le paramètre » sans fonction : son service redécide `items.delete` pour le compte (demande 2 de S2c-1). */
 const REDECIDED = 'connectors.apply';
 
+/**
+ * Méthodes « selon le paramètre » trouvées par S2c-2b : la fonction est **proposée, pas codée** (demande à la coordination) ;
+ * elles restent à leur place, sans clé dans la constante tant que la demande n'est pas tranchée. Nommées en clair.
+ */
+const PROPOSED = ['documents.updateTemplate', 'recordings.recordConsent', 'recordings.recoverCapture', 'timesheets.setFor'];
+
 const anyValue = (v: unknown) => v as never;
 
 describe('S2c-2a, point A : `dueRepeatNeedsDelete`', () => {
@@ -62,12 +68,18 @@ describe('S2c-2a, point A : `dueRepeatNeedsDelete`', () => {
 });
 
 describe('S2c-2a, point A : `surveyOpenNeedsDelete`', () => {
-  it('vraie si et seulement si `discardBallots === true` : le service ne jette rien pour une autre valeur', () => {
+  it('pour un objet, vraie si et seulement si `discardBallots === true` : le service ne jette rien pour une autre valeur', () => {
     expect(surveyOpenNeedsDelete({ discardBallots: true })).toBe(true);
     for (const discardBallots of [false, undefined, null, 1, 'true', 'oui', {}, []]) {
       expect(surveyOpenNeedsDelete({ discardBallots: anyValue(discardBallots) }), String(discardBallots)).toBe(false);
     }
     expect(surveyOpenNeedsDelete({})).toBe(false);
+  });
+
+  it('au plus prudent : une entrée qui n’est pas un objet répond vrai, comme les deux autres fonctions', () => {
+    expect(surveyOpenNeedsDelete(anyValue(null))).toBe(true);
+    expect(surveyOpenNeedsDelete(anyValue(undefined))).toBe(true);
+    expect(surveyOpenNeedsDelete(anyValue('true'))).toBe(true);
   });
 });
 
@@ -107,11 +119,16 @@ describe('S2c-2a, point A : `PROFILE_PARAMETER_DELETE_METHODS`', () => {
     }
   });
 
-  it('toute raison « SELON LE PARAMÈTRE » de la liste fermée est une clé de la constante, ou `connectors.apply` (redécision de `items.delete`)', () => {
+  it('toute raison « SELON LE PARAMÈTRE » de la liste fermée est une clé de la constante, ou `connectors.apply` (redécision de `items.delete`), ou une méthode de S2c-2b dont la fonction est proposée, nommée en clair', () => {
     const marked = Object.entries(PROFILE_EDIT_METHODS).filter(([, reason]) => reason !== null && reason.includes('SELON LE PARAMÈTRE')).map(([m]) => m);
     for (const m of marked) {
       expect(PROFILE_EDIT_METHODS[m]!.startsWith('SELON LE PARAMÈTRE'), m).toBe(true);
-      expect(m === REDECIDED || Object.hasOwn(PROFILE_PARAMETER_DELETE_METHODS, m), m).toBe(true);
+      expect(m === REDECIDED || PROPOSED.includes(m) || Object.hasOwn(PROFILE_PARAMETER_DELETE_METHODS, m), m).toBe(true);
+    }
+    expect(marked.filter((m) => m !== REDECIDED && !Object.hasOwn(PROFILE_PARAMETER_DELETE_METHODS, m)).sort()).toEqual(PROPOSED);
+    for (const m of PROPOSED) {
+      expect(PROFILE_EDIT_METHODS[m]!.startsWith('SELON LE PARAMÈTRE (fonction proposée, non codée : demande S2c-2b n° '), m).toBe(true);
+      expect(Object.hasOwn(PROFILE_PARAMETER_DELETE_METHODS, m), m).toBe(false);
     }
     expect(marked).toContain(REDECIDED);
     expect(Object.hasOwn(PROFILE_PARAMETER_DELETE_METHODS, REDECIDED)).toBe(false);
