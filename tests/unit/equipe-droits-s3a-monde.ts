@@ -76,9 +76,13 @@ export function withField(assignments: AccessAssignment[], { roles = ROLES, proj
   return { accounts, roles, assignments, profileGrants: grants, derivedReads: derivedReads(accounts, assignments, roles, RULES, grants) };
 }
 
-/** État **sans** le champ : ce que le service construit avant S3a-1b. */
+/**
+ * État **sans** le champ : ce que le service construisait avant S3a-1b. Depuis S3a-1b le type l'interdit (champ obligatoire,
+ * le service le remplit toujours) : la conversion forcée ci-dessous garde seulement la preuve que les lecteurs du noyau, face à
+ * un état d'avant, répondent comme avant les profils.
+ */
 export function withoutField(assignments: AccessAssignment[], { roles = ROLES, accounts = ACCOUNTS }: WorldOptions = {}): AccessState {
-  return { accounts, roles, assignments, derivedReads: derivedReads(accounts, assignments, roles, RULES) };
+  return { accounts, roles, assignments, derivedReads: derivedReads(accounts, assignments, roles, RULES) } as unknown as AccessState;
 }
 
 export const judge = (state: AccessState, accountId: string, method: string, target: CallTarget) =>

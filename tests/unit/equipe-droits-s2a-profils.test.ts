@@ -44,6 +44,7 @@ import {
   type AccessState,
   type CallTarget,
   type CapabilityRule,
+  profileGrants,
 } from '../../src/core/access';
 
 const RULES = buildRules(API_MODULE_PARAMS);
@@ -87,11 +88,11 @@ const ALL_TARGETS = [...ALPHA_TARGETS, ...BETA_TARGETS, WORKSPACE, UNRESOLVED];
 const PAUL = { id: 'paul', name: 'Paul', active: true };
 const WS: AssignmentScope = { kind: 'workspace' };
 function world(permissions: readonly AccessPermission[], scope: AssignmentScope = WS): AccessState {
-  return {
-    accounts: [{ ...PAUL, note: '', createdAt: '', createdBy: '', rev: 1 }],
-    roles: [{ id: 'role', name: 'Rôle de l’essai', description: '', permissions: [...permissions], fromPreset: null, createdAt: '', rev: 1 }],
-    assignments: [{ id: 'attribution', accountId: PAUL.id, roleId: 'role', scope, createdAt: '', createdBy: '' }],
-  };
+  const accounts: AccessState['accounts'] = [{ ...PAUL, note: '', createdAt: '', createdBy: '', rev: 1 }];
+  const roles: AccessState['roles'] = [{ id: 'role', name: 'Rôle de l’essai', description: '', permissions: [...permissions], fromPreset: null, createdAt: '', rev: 1 }];
+  const assignments: AccessState['assignments'] = [{ id: 'attribution', accountId: PAUL.id, roleId: 'role', scope, createdAt: '', createdBy: '' }];
+  // S3a-1b : champ obligatoire, toujours calculé (ici un rôle d'avant qui porte les permissions calculées : aucune entrée).
+  return { accounts, roles, assignments, profileGrants: profileGrants(accounts, roles, assignments, []) };
 }
 const rule = (method: string): CapabilityRule => {
   const r = RULES.get(method);

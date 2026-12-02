@@ -41,7 +41,7 @@ import {
 import { SHARED_CONTENT_MAX_BYTES } from '../../src/core/sync/protocol';
 import { idSchema } from '../../src/core/contracts/api/common';
 import type { AccessAccount, AccessPermission, AccessRole, AccessAssignment } from '../../src/core/contracts/api/access';
-import { WORKSPACE_TARGET, buildRules, decide, type AccessState } from '../../src/core/access';
+import { WORKSPACE_TARGET, buildRules, decide, profileGrants, type AccessState } from '../../src/core/access';
 import { ApiDispatcher } from '../../src/backend/api/dispatcher';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { CaptureCallEnd, CaptureTransaction, ModuleContext } from '../../src/backend/modules/types';
@@ -459,7 +459,7 @@ const WS = { kind: 'workspace' } as const;
 function stateWith(perms: AccessPermission[]): AccessState {
   const roles: AccessRole[] = [{ id: 'r', name: 'Rôle', description: '', permissions: perms, fromPreset: null, createdAt: '', rev: 1 }];
   const assignments: AccessAssignment[] = [{ id: 'as', accountId: 'a', roleId: 'r', scope: WS, createdAt: '', createdBy: '' }];
-  return { accounts: [account], roles, assignments };
+  return { accounts: [account], roles, assignments, profileGrants: profileGrants([account], roles, assignments, []) };
 }
 
 describe('K-14 : refus par défaut tant que K n’a pas écrit les précisions (K14-16)', () => {

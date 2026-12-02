@@ -26,6 +26,7 @@ import {
   type AccessState,
   type CallTarget,
   type TargetLookup,
+  profileGrants,
 } from '../../src/core/access';
 import { SECRET_PARAM } from '../../src/core/contracts/capture';
 
@@ -77,8 +78,10 @@ const account: AccessAccount = { id: 'a', name: 'Alice', active: true, note: '',
 function state(perms: AccessPermission[][], scopes: AccessAssignment['scope'][]): AccessState {
   const roles: AccessRole[] = perms.map((p, i) => ({ id: `r${i}`, name: `Rôle ${i}`, description: '', permissions: p, fromPreset: null, createdAt: '', rev: 1 }));
   const assignments: AccessAssignment[] = scopes.map((scope, i) => ({ id: `as${i}`, accountId: 'a', roleId: `r${i}`, scope, createdAt: '', createdBy: '' }));
-  return { accounts: [account], roles, assignments };
+  return { accounts: [account], roles, assignments, profileGrants: profileGrants([account], roles, assignments, []) };
 }
+/** S3a-1b : le champ `profileGrants` est obligatoire et toujours calculé (jamais `[]` posé à la main). */
+const withGrants = (s: Omit<AccessState, 'profileGrants'>): AccessState => ({ ...s, profileGrants: profileGrants(s.accounts, s.roles, s.assignments, []) });
 const WS = { kind: 'workspace' } as const;
 const cap = (method: string, scope: AccessPermission['scope'] = WS, rule?: AccessPermission['rule']): AccessPermission => ({ grant: { kind: 'capability', method }, scope, ...(rule ? { rule } : {}) });
 const check = (method: string, target: CallTarget, s: AccessState, acc: AccessAccount | null = account) =>
@@ -551,11 +554,11 @@ describe('T17 (UC-41, D7) : groupe « providers » affiché « Utilisation de l�
     // Colonne `access_roles.permissions` : JSON des permissions (service.ts, `JSON.stringify` à l'écriture, `JSON.parse` à la lecture).
     const stored = '[{"grant":{"kind":"group","group":"providers","nature":"write"},"scope":{"kind":"project","projectId":"p1"}},{"grant":{"kind":"group","group":"providers","nature":"read"},"scope":{"kind":"workspace"}}]';
     const permissions = JSON.parse(stored) as AccessPermission[];
-    const s: AccessState = {
+    const s = withGrants({
       accounts: [account],
       roles: [{ id: 'r-ia', name: 'Assistants (avant T17)', description: '', permissions, fromPreset: null, createdAt: '2026-10-01T00:00:00Z', rev: 3 }],
       assignments: [{ id: 'as-ia', accountId: 'a', roleId: 'r-ia', scope: WS, createdAt: '2026-10-01T00:00:00Z', createdBy: 'a' }],
-    };
+    });
     const ask = check('providers.ask', { projectId: P1 }, s);
     expect(ask.allowed).toBe(true);
     expect(ask.reasons).toEqual([expect.objectContaining({ roleName: 'Assistants (avant T17)', permissionIndex: 0, scopeText: 'le projet « Alpha »' })]);

@@ -56,6 +56,7 @@ import {
   type CallTarget,
   type CapabilityRule,
   type GridPlaceKey,
+  profileGrants,
 } from '../../src/core/access';
 
 const RULES = buildRules(API_MODULE_PARAMS);
@@ -377,11 +378,10 @@ const TARGETS: readonly [string, CallTarget][] = [
 
 function stateWith(permissions: readonly AccessPermission[], roleId = 'role-essai', on: 'Alpha' | 'espace' = 'Alpha'): AccessState {
   const role: AccessRole = { id: roleId, name: roleId, description: '', permissions: permissions.map((p) => structuredClone(p)), fromPreset: null, createdAt: '', rev: 1 };
-  return {
-    accounts: [{ id: ACCOUNT.id, name: ACCOUNT.name, active: true, note: '', createdAt: '', createdBy: '', rev: 1 }],
-    roles: [role],
-    assignments: [{ id: 'asg-alpha', accountId: ACCOUNT.id, roleId, scope: on === 'Alpha' ? { kind: 'project', projectId: ALPHA } : { kind: 'workspace' }, createdAt: '', createdBy: '' }],
-  };
+  const accounts: AccessState['accounts'] = [{ id: ACCOUNT.id, name: ACCOUNT.name, active: true, note: '', createdAt: '', createdBy: '', rev: 1 }];
+  const assignments: AccessState['assignments'] = [{ id: 'asg-alpha', accountId: ACCOUNT.id, roleId, scope: on === 'Alpha' ? { kind: 'project', projectId: ALPHA } : { kind: 'workspace' }, createdAt: '', createdBy: '' }];
+  // S3a-1b : champ obligatoire, toujours calculé.
+  return { accounts, roles: [role], assignments, profileGrants: profileGrants(accounts, [role], assignments, []) };
 }
 
 /** Décisions accordées (`méthode @ cible`) d'un état, pour les règles données (toutes celles du catalogue par défaut). */

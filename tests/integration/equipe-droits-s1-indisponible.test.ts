@@ -58,7 +58,9 @@ describe('S1 : profils déclarés, pas encore disponibles', () => {
     expect(rolesAfter.length).toBe(rolesBefore.length + 1);
     expect(rolesAfter.find((r) => r.id === role.id)).toEqual(role);
     expect(rolesAfter.some((r) => r.name === 'Contributeur')).toBe(false);
-    expect(rolesAfter.every((r) => r.profile === undefined)).toBe(true);
+    // S3a-1b : `access.roles` sert le profil de base des trois rôles système (avant : aucun rôle ne portait `profile`).
+    // Aucun autre rôle n'en porte : créer un profil reste refusé jusqu'à S3a-2a.
+    expect(rolesAfter.filter((r) => r.profile !== undefined).map((r) => r.id).sort()).toEqual(['systeme-lecture', 'systeme-modification', 'systeme-suppression']);
     // Le schéma refuse avant le gestionnaire : profil avec des permissions, rubrique inconnue.
     await refused(app.call('access.createRole', { name: 'Mélange', profile: CONTRIBUTEUR, permissions: [] } as never), 'VALIDATION');
     await refused(app.call('access.createRole', { name: 'Inconnu', profile: { ...CONTRIBUTEUR, cells: { actions: 'edit' } } } as never), 'VALIDATION');

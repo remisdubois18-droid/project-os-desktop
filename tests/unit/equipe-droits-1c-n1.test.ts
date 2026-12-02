@@ -55,12 +55,14 @@ const ROLES: AccessRole[] = [
 /** Dir (N+2) > Sophie (N+1) > Carla ; Zoé hors équipe. */
 const ACCOUNTS = [acc('dir'), acc('sophie', 'dir'), acc('carla', 'sophie'), acc('zoe')];
 
-const stateWith = (assignments: AccessAssignment[], roles: AccessRole[] = ROLES): AccessState => ({
-  accounts: ACCOUNTS,
-  roles,
-  assignments,
-  derivedReads: derivedReads(ACCOUNTS, assignments, roles, RULES),
-});
+/** S3a-1b : champ obligatoire, toujours calculé, et passé aux lectures dérivées (comme le service). Projets sans type. */
+const stateWith = (assignments: AccessAssignment[], roles: AccessRole[] = ROLES): AccessState => {
+  const grants = profileGrants(ACCOUNTS, roles, assignments, [
+    { id: ALPHA, types: [] },
+    { id: BETA, types: [] },
+  ]);
+  return { accounts: ACCOUNTS, roles, assignments, profileGrants: grants, derivedReads: derivedReads(ACCOUNTS, assignments, roles, RULES, grants) };
+};
 const can = (method: string, s: AccessState, accountId: string, projectId: string | null) => {
   const account = s.accounts.find((a) => a.id === accountId) ?? null;
   return decide({ rule: RULES.get(method)!, target: projectId ? { projectId } : WORKSPACE_TARGET, account, state: s, projectName: (id) => id }).allowed;
@@ -97,7 +99,14 @@ describe('1c : la lecture dérivée du N+1 ne naît que d’un accès qui lit to
 
   it('Lecture sur Alpha : Sophie lit Alpha, mais pas l’historique des demandes à l’assistant (groupe `providers` retiré)', () => {
     const s = carlaWith(SHARING_ROLE_IDS.read);
-    expect(can('providers.runs', s, 'carla', ALPHA)).toBe(true);
+    // S3a-1b, perte décidée (conception § 3, cas 1) : la Lecture ne donne plus les lectures de l'assistant. Avant : `true`.
+    expect(can('providers.runs', s, 'carla', ALPHA)).toBe(false);
+    // Le même geste par le propriétaire passe.
+    expect(can('providers.runs', carlaWith(SHARING_ROLE_IDS.owner), 'carla', ALPHA)).toBe(true);
+    // S3a-1b, perte décidée (réponse 28 de D-274) : ni Carla en Lecture ni Sophie par elle ne lisent la liste des personnes.
+    expect(can('people.list', s, 'carla', ALPHA)).toBe(false);
+    expect(can('people.list', s, 'sophie', ALPHA)).toBe(false);
+    expect(can('people.list', carlaWith(SHARING_ROLE_IDS.owner), 'sophie', ALPHA)).toBe(true);
     for (const m of ['providers.runs', 'providers.preview', 'providers.askPreview', 'providers.askRuns', 'assistantFill.marks']) {
       expect(can(m, s, 'sophie', ALPHA), m).toBe(false);
     }
@@ -153,7 +162,16 @@ describe('1c : la lecture dérivée du N+1 ne naît que d’un accès qui lit to
     expect(readsOf(s, 'sophie')).toEqual([BETA]);
     expect(s.derivedReads?.find((d) => d.accountId === 'sophie')?.viaAccountId).toBe('carla');
     const both = stateWith([asg('1', 'carla', 'actions-alpha', ALPHA), asg('2', 'carla', SHARING_ROLE_IDS.read, ALPHA)]);
-    expect(both.derivedReads?.filter((d) => d.accountId === 'sophie')).toEqual([{ accountId: 'sophie', projectId: ALPHA, viaAccountId: 'carla' }]);
+    // S3a-1b : née d'un profil (« Partage : Lecture »), la lecture dérivée porte ce que Sophie lit — les lectures de Carla,
+    // donc sans la liste des personnes (perte décidée, réponse 28). Avant : l'entrée seule, sans `permissions` (tout).
+    const derived = both.derivedReads?.filter((d) => d.accountId === 'sophie') ?? [];
+    expect(derived).toEqual([{ accountId: 'sophie', projectId: ALPHA, viaAccountId: 'carla', permissions: expect.any(Array) }]);
+    const carried = derived[0]!.permissions!.map((p) => (p.grant as { method: string }).method);
+    expect(carried).toEqual(expect.arrayContaining(['projects.get', 'items.list', 'history.list']));
+    expect(carried).not.toContain('people.list');
+    // Née du Propriétaire : l'entrée seule, comme avant (tout ce que lit le N+1).
+    const owned = stateWith([asg('1', 'carla', SHARING_ROLE_IDS.owner, ALPHA)]);
+    expect(owned.derivedReads?.filter((d) => d.accountId === 'sophie')).toEqual([{ accountId: 'sophie', projectId: ALPHA, viaAccountId: 'carla' }]);
   });
 
   it('rôle de Carla modifié pour perdre une lecture : la lecture de Sophie disparaît au calcul suivant', () => {

@@ -151,13 +151,13 @@ export interface AccessState {
    */
   derivedReads?: readonly DerivedRead[] | undefined;
   /**
-   * Droits calculés des profils (droits simples, S3a-1a) : calculés par l'appelant (`profileGrants`), jamais enregistrés.
-   * **Absent** (tout état construit avant S3a-1b) : chaque lecteur lit les `permissions` enregistrées de chaque rôle, rôles
-   * système compris, comme avant les profils. **Présent** : les `permissions` d'un rôle qui porte un profil et celles de
-   * `systeme-lecture`, `systeme-modification`, `systeme-suppression` ne sont **jamais lues** (`profileOfRole`) ; leurs
-   * droits sont ceux de ce champ. Rôles d'avant et « Partage : Propriétaire » : lus dans leur ligne, dans les deux cas.
+   * Droits calculés des profils (droits simples, S3a-1a ; **obligatoire** depuis S3a-1b) : calculés par l'appelant
+   * (`profileGrants`), jamais enregistrés. Les `permissions` d'un rôle qui porte un profil et celles de `systeme-lecture`,
+   * `systeme-modification`, `systeme-suppression` ne sont **jamais lues** (`profileOfRole`) ; leurs droits sont ceux de ce
+   * champ. Rôles d'avant et « Partage : Propriétaire » : lus dans leur ligne. Un champ **vide** retire donc les droits des
+   * rôles à profil : l'appelant appelle toujours `profileGrants(…)`, jamais ne pose `[]` à la place du calcul.
    */
-  profileGrants?: readonly ProfileGrant[] | undefined;
+  profileGrants: readonly ProfileGrant[];
 }
 
 export interface Grant extends AccessGrantReason {

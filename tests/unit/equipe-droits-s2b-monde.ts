@@ -13,7 +13,7 @@ import {
   type AccessRubricKey,
   type AssignmentScope,
 } from '../../src/core/contracts/api/access';
-import { buildRules, compileProfile, compileProfileWorkspace, decide, type AccessState, type CallTarget, type CapabilityRule } from '../../src/core/access';
+import { buildRules, compileProfile, compileProfileWorkspace, decide, profileGrants, type AccessState, type CallTarget, type CapabilityRule } from '../../src/core/access';
 
 export const RULES = buildRules(API_MODULE_PARAMS);
 export const ALPHA = '01JS2B00000000000000ALPHA0';
@@ -52,11 +52,11 @@ export const PAUL = { id: 'paul', name: 'Paul', active: true };
 const WS: AssignmentScope = { kind: 'workspace' };
 /** Le rôle porte les permissions calculées et est attribué sur tout l'espace : seules les portées calculées bornent ce qu'il ouvre. */
 export function world(permissions: readonly AccessPermission[], scope: AssignmentScope = WS): AccessState {
-  return {
-    accounts: [{ ...PAUL, note: '', createdAt: '', createdBy: '', rev: 1 }],
-    roles: [{ id: 'role', name: 'Rôle de l’essai', description: '', permissions: [...permissions], fromPreset: null, createdAt: '', rev: 1 }],
-    assignments: [{ id: 'attribution', accountId: PAUL.id, roleId: 'role', scope, createdAt: '', createdBy: '' }],
-  };
+  const accounts: AccessState['accounts'] = [{ ...PAUL, note: '', createdAt: '', createdBy: '', rev: 1 }];
+  const roles: AccessState['roles'] = [{ id: 'role', name: 'Rôle de l’essai', description: '', permissions: [...permissions], fromPreset: null, createdAt: '', rev: 1 }];
+  const assignments: AccessState['assignments'] = [{ id: 'attribution', accountId: PAUL.id, roleId: 'role', scope, createdAt: '', createdBy: '' }];
+  // S3a-1b : champ obligatoire, toujours calculé (ici un rôle d'avant qui porte les permissions calculées : aucune entrée).
+  return { accounts, roles, assignments, profileGrants: profileGrants(accounts, roles, assignments, []) };
 }
 export const rule = (method: string): CapabilityRule => {
   const r = RULES.get(method);
