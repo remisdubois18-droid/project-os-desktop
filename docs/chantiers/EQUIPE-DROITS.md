@@ -5409,3 +5409,239 @@ remplace plus une réponse en double (il garde les deux) ; (3) S4 : l'écran ne 
 ### Journal de S2c-2a
 
 ### Journal de S2c-2b
+
+## Étape S3a — droits simples branchés sur un poste : calcul, bascule, méthodes, gardes (D-275, D-276, D-277), lancement (moment A, ORCH)
+
+- Préalables : S1 (contrat), S2a, S2b, S2c-1, S2c-3 et l'étude S0-D6 intégrés ; **S2c-2a et S2c-2b préalables de S3a-2b
+  seulement** (vérifiés au lancement de S3a-2b) ; D-277 (profils d'exemple ajoutés par un geste) ; décisions de la coordination
+  aux intégrations (notes de S2a, S2b, S0-D6, S2c-1, S2c-3 dans cette fiche). **Aucun compte n'a ces droits avant S3a-1b.**
+  *(Orchestrateur, moment A, D-276, D-277.)*
+- **S3a ne se livre pas sans S3b** (conception § 6). Le point passe par le même service (`sync-server/authority.ts` n'appelle que
+  `accessService`) : au même code et après la migration, il calcule comme le poste dès S3a-1b. Ce qui manque avant S3b est la
+  preuve (deux postes, poste ancien, réalignement, R1 et R2 de S0-D6). `sync-server/**` et `access/reach.ts` ne sont pas
+  modifiés. Les tranches de S3a sont intégrées sur `claude/orch-sauvegarde` seulement ; la poussée officielle attend S3b.
+  *(Orchestrateur, moment A, D-276.)*
+- Relecture indépendante de cette consigne (moment A, niveau 3, Fable 5.2) : « prête avec corrections » ; deux bloquants repris
+  (délégation calculée sur des permissions vidées : dans le même commit que la migration ; quatre lecteurs des permissions, pas
+  un) ; seize corrections reprises ; coupe en quatre retenue ; points ouverts tranchés par la coordination (ci-dessous). Seconde lecture de
+  la reprise : « prête avec corrections » ; neuf reprises (interrupteur de S3a-1a ; ordre strict des quatre tranches ; Propriétaire
+  et rôles d'avant lus dans leur ligne ; verrou de « Partage : Suppression » hors de `SHARING_ROLE_IDS` ; N+1 : union, mise en
+  œuvre, écart dit ; conception alignée ; sept lectures de l'assistant pour Tom ; `profileShares` hors des candidats ; rejeu de
+  S3a-1a allégé). Aucune décision de la coordination n'ouvre d'élévation.
+  *(Orchestrateur, moment A, D-276.)*
+- **⚠️ Niveau 3 : Fable 5.2, effort moyen**, pour chacune. Raison : droits des comptes, migration d'une table répliquée.
+  **UC** : UC-08, UC-36. Passage **CH-297** (registre). **Une tranche à la fois** : S3a-1a, puis S3a-1b, puis S3a-2a, puis S3a-2b (après S2c-2a et S2c-2b aussi) ; jamais deux à la fois. *(Orchestrateur, moment A, D-276.)*
+
+### Décisions de la coordination pour S3a (au plus prudent, réversibles) *(Orchestrateur, moment A, D-276, D-277.)*
+
+- **Noms enregistrés** : « Partage : Lecture » et « Partage : Modification » inchangés ; nouveau rôle « Partage : Suppression »
+  (`systeme-suppression`). Les mots « Lecture », « Modification », « Suppression » sont ceux de l'écran (S4). Raison : le préfixe
+  évite de heurter un rôle libre déjà nommé « Lecture » (`src/core/access/sharing.ts` l. 44-49 ; le service refuse deux rôles du
+  même nom, `access/service.ts` l. 5180, 5210).
+- **Geste D-277 sans méthode nouvelle** (conforme à la conception § 2.4 et § 6 : aucune méthode nouvelle, `catalog.ts` jamais
+  touché) : une constante des deux exemples dans `src/core/access/profiles.ts` (S3a-2a, passage CH-296) ; l'écran (S4) fait un
+  `access.createRole` par exemple ; le `CONFLICT` du nom déjà pris est le « non ajouté, dit ».
+- **Modèles de tableau** (`boardmodel.archive`, `boardmodel.restore`) : **aucune garde**. Ils sont propres au compte et au
+  poste (`boardmodels/service.ts` l. 56, 79 ; non répliqués, `sync/recovery-fields.ts` l. 505-506) : archiver son propre modèle
+  ne touche personne (comme le cas 5, « son propre partage n'est jamais bloqué »). Le cas 20 ne les vise plus ; l'état « tout
+  compte » figé par S2a reste juste.
+- **N+1 né d'un profil** : une attribution limitée à un projet dont le rôle porte un profil **lisible** (rôles système compris)
+  fait naître la lecture dérivée ; un profil illisible, non. Le N+1 ne lit **jamais plus que son subordonné** (D-267, D-274) : ce
+  qu'il lit = `MANAGER_READ_PERMISSIONS` **∩** les lectures que le profil du subordonné donne sur ce projet (la Lecture ne donne
+  pas la liste des personnes : le N+1 né d'elle ne la lit pas). Les rôles d'avant et le Propriétaire restent jugés par `roleCoversManagerRead`.
+  Mise en œuvre : une lecture dérivée née d'un profil porte ses permissions (les permissions calculées du subordonné sur ce
+  projet, tous ses profils fusionnés, réduites aux lectures que couvre `MANAGER_READ_PERMISSIONS`) ; `grantsFor` et
+  `heldPermissions` les lisent. Une lecture dérivée née d'un rôle d'avant ou du Propriétaire ne les porte pas et donne
+  `MANAGER_READ_PERMISSIONS` entier, **comme aujourd'hui, octet pour octet**. Plusieurs subordonnés sur un même projet : le N+1
+  lit l'**union** de ce que chacun fait naître, jamais le premier trouvé (`sharing.ts` l. 193-196 ne garde qu'un témoin) ; si l'un
+  d'eux tient un rôle d'avant couvrant ou est propriétaire : tout `MANAGER_READ_PERMISSIONS`. Le journal donne l'écart exact de
+  ce que Sophie ne lit plus quand son seul subordonné est en Lecture, puis en Modification (méthodes nommées) : c'est une perte
+  par rapport à aujourd'hui, dite au propriétaire.
+- **Pas d'élévation à la création et au changement d'un profil** : l'appelant doit détenir, sur tout l'espace, les lectures et,
+  dès qu'une case n'est pas en Lecture, les écritures (borne : tout profil ⊆ « Partage : Modification » d'avant).
+- **`access.transferProjectOwner`** : `formerAccess` reste `'read' | 'write' | 'none'` (l'ancien propriétaire ne garde pas la
+  Suppression dans le même geste ; le nouveau la lui donne ensuite). `ProjectAccessLevel` reste `'read' | 'write' | 'owner'` :
+  la Suppression est un profil.
+- **Rôle d'avant et profil sur le même projet** : les droits s'ajoutent (§ 2.6 v) ; `shareProject` ne touche pas un rôle d'avant.
+- **Conception alignée par la coordination avant S3a-1a** (§ 0, § 2.2, § 2.5, § 2.6 v, § 3, § 6 ligne S3a, § 7.2 cas 20).
+  `boardmodel.archive` et `boardmodel.restore` restent dans les listes de `profiles.ts` (sans effet : `decide` les accorde à tout
+  compte) ; aucune session n'y touche.
+- **Reporté, à ne pas traiter ici** : `documents.recordVersion` au rejeu, `board.setDisplay` et `board.resetDisplay` au rejeu, les
+  trois fonctions « selon le paramètre » sous rejeu (S3b) ; la liste des personnes « noms seulement » pour un compte en
+  Modification (réponse 28, demande 2 de S2a : tranche à nommer ; sans elle, aucune élévation) ; les écrans (rôles système
+  affichés sans permissions dans « Membres et rôles » jusqu'à S4 et S5 : limite connue) ; les essais e2e.
+
+### Obligations communes *(Orchestrateur, moment A, D-276.)*
+
+1. **Rôles système** (S0-D6, (e) + (a) + (b)) : pour `systeme-lecture`, `systeme-modification` et `systeme-suppression`, **ni
+   `profile` ni `permissions` de la ligne ne sont lus** : leurs droits viennent de `BASE_PROFILES` (`src/core/access/profiles.ts`),
+   même si la colonne est vide ou illisible (copie d'un point d'avant). « Partage : Propriétaire » (`systeme-proprietaire`) **ne
+   change pas**. Un profil est enregistré avec `permissions` vides ; une ligne qui porte à la fois `profile` et des `permissions` :
+   le profil fait foi, les permissions sont ignorées.
+2. **Migration déterministe et rejouable** : aucune valeur qui varie d'une base à l'autre (date fixe, `rev` fixe, identifiants
+   fixes, comme `access.0003`, `src/backend/modules/access/migrations.ts` l. 76-107 ; la concordance de l'inscription compare les
+   tables répliquées, `sync/service.ts` l. 2053) ; rejouée sur chaque copie servie par un point d'avant : `UPDATE` par identifiant
+   fixe, `INSERT OR IGNORE` pour « Partage : Suppression », rien qui dépende d'un choix de l'administrateur. **Aucun profil
+   d'exemple créé par une migration** (D-277).
+3. **Profil illisible** (`parseStoredAccessProfile` rend `null`), pour tout rôle autre que les trois rôles système : n'accorde
+   **rien**, pas même la Lecture ; les permissions enregistrées de la ligne sont ignorées.
+4. **Calcul, une seule implémentation dans le noyau** (CH-12). Les permissions d'un compte qui tient un profil sont calculées
+   par `mergeProfiles` puis `compileProfile(profile, projectId, types)`, avec les types de la méthode que lit le service
+   (`projects.methodOf`, demande 3 de S2b). Elles sont lues par **tous** les lecteurs des permissions d'un rôle : `grantsFor`
+   (`src/core/access/decision.ts` l. 161-168), `heldPermissions` (`src/core/access/delegation.ts` l. 25-40, donc la réception
+   `access/reach.ts`, `accountWritesInProject` (`access/service.ts` l. 1091-1100), `readsProjectDependencies`, `readsWithin`, le
+   bilan de réception, `holdsAllCapabilities`), `derivedReads` et `roleCoversManagerRead` (`src/core/access/sharing.ts`
+   l. 153-197, règle du N+1 ci-dessus), et la délégation de `access.assign` (l. 5333), `access.unassign` (l. 5347) et de la
+   réactivation d'un compte (l. 5054). Aucun de ces lecteurs ne lit `role.permissions` d'un rôle qui porte un profil, ni de `systeme-lecture`, `systeme-modification`,
+   `systeme-suppression`. « Partage : Propriétaire » et les rôles d'avant restent lus dans leur ligne, comme aujourd'hui. Un essai dresse la liste des lectures de `.permissions` dans `src/core/access` et `src/backend/modules/access` et la
+   fige. **Attribution d'espace** : `compileProfileWorkspace` **et** `compileProfile` sur chaque projet de l'espace, présent et à
+   venir, fusionné (`mergeProfiles`) avec les profils du compte sur ce projet. **Jamais périmé** : le calcul d'un projet est
+   refait quand ses types changent (`projects.migrate`, méthode changée, projet créé) ; ou bien il n'est pas gardé d'un appel à
+   l'autre, ou bien il est invalidé à ces écritures ; la session dit laquelle au journal.
+5. **Jamais plus qu'aujourd'hui** : pour tout compte et toute capacité, ce que S3a accorde ⊆ ce qu'accordait « Partage :
+   Modification » ou le rôle d'avant de ce compte (conception § 3).
+
+### S3a-1a — calcul pur (aucun compte ne change) *(Orchestrateur, moment A, D-276.)*
+
+Branche `claude/equipe-droits-s3a-1a`, partie de `claude/orch-sauvegarde` (tête du lancement). Un commit par point.
+- Le calcul est une fonction pure du noyau qui reçoit les comptes, les rôles, les attributions et, par projet, les types de sa
+  méthode. Elle rend un **champ nouveau de l'état de décision** (comme `derivedReads`). **Champ absent** (tout état que le service
+  construit avant S3a-1b) : chaque lecteur se comporte exactement comme aujourd'hui, rôles système compris ; c'est pour cela
+  qu'aucun compte ne change et que tous les essais existants restent verts. **Champ présent** : aucun lecteur ne lit
+  `role.permissions` d'un rôle qui porte un profil ni des trois rôles système à profil (obligation 4). Les essais d'unité de
+  S3a-1a construisent des états avec le champ ; en S3a-1a, le service ne le remplit pas. `grantsFor`, `heldPermissions`,
+  `derivedReads` et `roleCoversManagerRead` le lisent ; règle du N+1 (décision ci-dessus).
+- Constante `systeme-suppression` à part, **hors** de `SHARING_ROLE_IDS`, `SHARING_ROLE_PERMISSIONS`, `SHARING_ROLE_NAMES`,
+  `levelOfRole`, `HeldLevel` et `ProjectAccessLevel` (comme `CUSTOM_SHARING_ROLE_ID`, `sharing.ts` l. 55-62). Le verrou est un
+  prédicat nouveau du noyau (rôle système verrouillé = `isSharingRole` ou cet identifiant), que S3a-1b appelle l. 5208 et 5263.
+  `isSharingRole` et son type ne changent pas (l'écran `MembersPage.tsx` l. 789 le lit ; il suivra en S5). Ni migration ni
+  service : `access/service.ts` n'est pas touché.
+- **Essais d'unité** sur des états en mémoire : rôles système lus dans le code (ligne vide, illisible, ou porteuse de
+  permissions larges : même résultat) ; profil illisible : rien ; attribution d'espace sur un projet créé après ; types qui
+  changent ; N+1 d'un subordonné en Lecture (pas la liste des personnes), en Modification, profil illisible (rien) ; deux subordonnés (Lecture
+  et Modification) dans les deux ordres, même résultat ; un subordonné à rôle d'avant couvrant donne tout ; non-régression des dix
+  attentes de `equipe-droits-1c-n1` sans retouche ; état sans le champ : comportement d'aujourd'hui ; liste figée des lectures de
+  `.permissions`. Attente ajoutée à `tests/unit/equipe-droits-1c-n1.test.ts` (conception § 4.6). **Mutations** :
+  lire les permissions enregistrées d'un rôle système ; ignorer `profile` ; profil illisible qui donne la Lecture ; `compileProfile`
+  avec les types d'un autre projet ; N+1 jugé sur les `permissions` enregistrées d'un profil ; N+1 qui lit la liste des personnes d'un subordonné en Lecture ; premier témoin seul (au lieu de l'union).
+- **Fichiers** : `src/core/access/decision.ts`, `delegation.ts`, `sharing.ts` (une seule implémentation du calcul, à l'endroit
+  dit au journal), `tests/unit/equipe-droits-1c-n1.test.ts` (une attente), essais `tests/unit/equipe-droits-s3a-*` (nouveaux),
+  cette fiche (sous « ### Journal de S3a-1a »). **Jamais** : `access/service.ts` et tout `src/backend/**`, `catalog.ts`,
+  `profiles.ts` (demande), un contrat, le registre, `.github/`.
+
+### S3a-1b — bascule (seule tranche qui change les droits) *(Orchestrateur, moment A, D-276.)*
+
+Branche `claude/equipe-droits-s3a-1b`, partie de `claude/orch-sauvegarde` **après l'intégration de S3a-1a**. Un commit par point.
+1. **Migration `access.0005_profiles`**, **dans le même commit que la délégation** (point 2) : colonne `profile TEXT` (nulle) sur
+   `access_roles` ; `systeme-lecture` et `systeme-modification` reçoivent leur profil de base et des `permissions` vides ; rôle
+   « Partage : Suppression » (`systeme-suppression`, description d'une phrase, date et `rev` fixes) créé avec son profil de base ;
+   si un rôle libre s'appelle déjà « Partage : Suppression », la ligne système est créée quand même, et l'essai le couvre.
+   `tests/unit/migrations-frozen.test.ts` : les deux empreintes de `access.0005` seulement. Essais : installation neuve et espace
+   existant (rôles d'avant intacts, attributions intactes) ; la rejouer deux fois, et sur une ligne système qui porte encore ses
+   permissions d'avant, donne les mêmes octets.
+2. **Délégation et verrou** : la délégation de `access.assign`, `access.unassign` et de la réactivation d'un compte est calculée
+   sur le profil (profil de base pour un rôle système), sur la portée de l'attribution, jamais sur des `permissions` vides ;
+   `updateRole` et `deleteRole` de « Partage : Suppression » refusés (l. 5208, 5263). Essai : un compte qui tient seulement
+   `access.assign` sur Alpha par un rôle d'avant ne donne ni « Modification » ni « Suppression », à lui-même compris ; il ne retire
+   pas celle de Paul. Mutation : délégation calculée sur `role.permissions`.
+3. **Lecture et câblage** : `toRole` (`access/service.ts` l. 604-612) rend `profile` (trois états du contrat S1 ; profil de base
+   pour les rôles système) ; `access.roles` le sert ; le service remplit le champ de S3a-1a à chaque état qu'il construit, jamais périmé (obligation 4). Le champ devient
+   **obligatoire** dans le type de l'état (les essais d'unité qui construisent un état à la main sont ajustés et nommés au journal).
+   Mutation : un état construit sans le champ.
+4. **Niveau inconnu** refusé dans `shareProject` (la conversion du niveau, `access/service.ts` l. 5504, traite tout niveau autre
+   que `none` et `read` comme Modification).
+- **Essais d'intégration** (un poste, mode équipe ; montage comme `tests/integration/equipe-droits-s1-indisponible.test.ts`) :
+  Paul en « Partage : Modification » sur Alpha **change une tâche et ne supprime plus rien** (appel direct `items.delete`,
+  `board.archiveCards`… refusés) ; Paul en « Partage : Suppression » (posée par `access.assign`) supprime ; Tom en « Partage :
+  Lecture » lit, ne lit plus la liste des personnes (réponse 28) ni les sept lectures de l'assistant (cas 1) ; Paul en Modification ne lit plus les
+  quatre d'historique (demande 3 de S2a) ; un profil
+  illisible posé en base n'accorde rien ; une ligne système portant en base des permissions larges n'accorde que son profil de
+  base ; N+1 selon la décision ci-dessus ; Propriétaire inchangé ; réception (`access/reach.ts`) : Paul et Tom reçoivent toujours
+  Alpha ; un type qui change de rubrique entre deux appels sans écriture d'accès.
+- **Attentes existantes** : au premier commit qui change les droits, dresser par `grep` la liste des essais qui citent
+  `level: 'write'`, `level: 'read'`, `systeme-`, `shareProject`, et les rejouer tous, un vitest à la fois. Une attente n'est
+  changée que si elle fige une perte décidée (supprimer, archiver, restaurer, geste sur le projet entier par une « Modification » ;
+  liste des personnes ou lectures de l'assistant par une « Lecture »). Forme imposée : le même geste par un compte en
+  « Suppression » ou par le propriétaire passe ; par Paul en « Modification », refus. Chaque attente changée est nommée au journal
+  (fichier, ligne, avant, après). Tout autre rouge : arrêt et demande. Au-delà de quinze fichiers à reprendre : arrêt, liste au
+  journal, la suite à une tranche suivante. Les `.spec.ts` e2e ne sont pas rejoués ici : listés comme limite.
+- **Fichiers** : `src/backend/modules/access/migrations.ts`, `access/service.ts` (passages de CH-297), `src/core/access/decision.ts`
+  et `delegation.ts` (type de l'état seulement), `src/core/access/sharing.ts` (si une ligne du calcul de S3a-1a doit suivre), `tests/unit/migrations-frozen.test.ts`, essais `equipe-droits-s3a-*` (nouveaux),
+  les essais existants nommés au journal (attentes seules), cette fiche (sous « ### Journal de S3a-1b »). **Jamais** :
+  `catalog.ts`, `profiles.ts` (demande), un contrat, `sync-server/**`, `access/reach.ts`, `src/renderer/**`, le registre, `.github/`.
+
+### S3a-2a — méthodes *(Orchestrateur, moment A, D-276, D-277.)*
+
+Branche `claude/equipe-droits-s3a-2a`, partie de `claude/orch-sauvegarde` **après l'intégration de S3a-1b**. Un commit par point.
+1. **`access.createRole`, `access.updateRole`, `access.shareProject` avec un profil** : le refus `UNSUPPORTED` de S1
+   (`access/index.ts` l. 84-92 et 105-110) est levé ; refus croisés du contrat ; un rôle système reste verrouillé ; supprimer un
+   profil donné : `CONFLICT` ; pas d'élévation à la création et au changement (décision ci-dessus ; essai : un compte qui tient
+   seulement `access.updateRole` ne passe pas « Contributeur » en Suppression) ; copie (`fromRole` d'un profil copie son réglage ;
+   copier un profil de base donne un profil ordinaire) ; trace au Journal (qui a créé, changé, supprimé, donné, retiré un profil,
+   avant et après, en mots de rubriques et de droits, jamais en clés).
+2. **Remplacement** : `access.shareProject` (tout niveau, `none` compris) retire toutes les attributions de partage du compte sur
+   ce projet — Lecture, Modification, « Partage : Suppression » et tout profil — avant de poser la nouvelle (`setProjectLevel`,
+   l. 5437-5442, ne retire aujourd'hui que celles dont `levelOfRole` n'est pas nul) ; les attributions d'un rôle d'avant ne sont
+   pas touchées. Essai : Paul passe de « Suppression » à « Lecture », puis ne supprime plus. `access.transferProjectOwner` retire de
+   même le profil du nouveau propriétaire ; le propriétaire ne figure jamais dans `profileShares`.
+3. **`access.projectShares`** sert `profileShares` et `profiles` (seulement les profils que l'appelant peut donner sur ce projet, même comparaison qu'au point 1). Un compte qui figure dans
+   `profileShares` ne figure ni dans `shares` ni dans `candidates` (`sharesView`, `access/sharing.ts` l. 44-47, ne retire des
+   candidats que les niveaux Lecture, Modification, Propriétaire).
+4. **Exemples (D-277)** : constante des deux exemples dans `src/core/access/profiles.ts` (« Contributeur » : Modification sur
+   Tâches et Risques ; « Contrôleur de budget » : Modification sur Budget ; aucun nom ni règle Exempleville) ; essai de la suite
+   d'appels `access.createRole` (un nom déjà pris : `CONFLICT`, l'autre ajouté ; refaire n'ajoute que ce qui manque ; supprimé,
+   un exemple ne revient pas après redémarrage).
+- **Essais d'intégration** : Marc donne « Contributeur » à Paul sur Alpha : Paul change une tâche et un risque, pas le budget, ne
+  supprime rien ; Marc change le profil, Paul change au calcul suivant ; supprimer « Contributeur » donné : `CONFLICT`.
+  **Mutations** : remplacement qui laisse l'ancienne attribution ; création d'un profil plus large que l'appelant ; `profiles`
+  qui sert un profil que l'appelant ne peut pas donner.
+- **Fichiers** : `access/service.ts`, `access/index.ts`, `src/backend/modules/access/sharing.ts`, `src/core/access/profiles.ts`
+  (constante des exemples seulement, passage CH-296), essais `equipe-droits-s3a-*`, cette fiche (sous « ### Journal de S3a-2a »).
+  La coordination met à jour, avant le lancement, les commentaires du contrat (`UNSUPPORTED` levé ; `ProjectAccessLevel`).
+  **Jamais** : `catalog.ts`, un contrat (demande), `sync-server/**`, `src/renderer/**`, le registre, `.github/`.
+
+### S3a-2b — refus et gardes *(Orchestrateur, moment A, D-276.)*
+
+Branche `claude/equipe-droits-s3a-2b`, partie de `claude/orch-sauvegarde` **après l'intégration de S3a-2a, S2c-2a et S2c-2b** (ses
+essais donnent des profils par les méthodes de S3a-2a ; elle touche `decision.ts` et `access/service.ts`). Un commit par point.
+1. **Phrase du refus** : `profileRefusalText` branchée là où `decide` refuse un compte qui tient un profil (rubrique et droit tirés
+   de `profilePlaceOf` et `profileRightOf`, « toutes les rubriques » quand la preuve est `all-elements`) ; libellé du catalogue
+   seulement (mineur 6 de S2b) ; mots de la Lecture : « Il faut la Lecture du projet. » (décision 4 de l'intégration de S2b). Les
+   attentes de S3a-1b qui figent la phrase de `decide` sont changées ici et nommées au journal.
+2. **Gardes au service**, par le mécanisme existant des écritures de service (`authorizeServiceWrite`, `access/service.ts`
+   l. 884), sans port nouveau, en mode équipe seulement, **à l'origine seulement** (jamais sous `replayed`) :
+   `ruleActionsNeedDelete` sur `rule.create`, `rule.update` (`spec.then`) et `automation.saveButton` (`spec.steps`), et la règle
+   **enregistrée** relue sur `rule.update` et `rule.restore` ; `automation.saveRepeat` n'est pas gardée (aucune action ; la série
+   d'une carte passe par `dueRepeatNeedsDelete`, mettre une répétition de côté par `automation.archiveRepeat`) ;
+   `dueRepeatNeedsDelete` → `items.delete` sur la carte ; `surveyOpenNeedsDelete` et `surveyAnswerNeedsDelete` →
+   `survey.removeResponse`. Chaque garde : refus avec la phrase du point 1.
+3. **Essais sans code** : `connectors.apply` (`items.delete` redécidé pour le compte, demande 2 de S2c-1) ; « ses propres heures »
+   (Paul « Contributeur » saisit ses heures, pas celles d'un autre ; Tom non ; `timesheets.set` et `timesheets.setFor` sont deux
+   méthodes, aucun passage sur le service des temps).
+- **Essais d'intégration** : Paul « Contributeur » ne décoche pas « répéter » sur une carte, ne crée pas une règle qui archive,
+  n'ouvre pas un sondage anonyme en jetant des bulletins, ne remplace pas une réponse en double ; avec la Suppression de la
+  rubrique, il le fait ; rejeu : aucune garde. **Mutations** : une garde retirée ; une garde appelée sous rejeu ; la phrase du refus
+  qui dit une clé.
+- **Fichiers** : `src/core/access/decision.ts` (si la phrase y est composée), `access/service.ts` (si nécessaire), passages CH-297
+  sur `rules/service.ts`, `automations/service.ts`, `surveys/service.ts` (appel de la garde seul), essais `equipe-droits-s3a-*`,
+  cette fiche (sous « ### Journal de S3a-2b »). **Jamais** : `catalog.ts`, `profiles.ts` (demande), un contrat, `boardmodels/**`,
+  `timesheets/**`, `connectors/**`, `sync-server/**`, `src/renderer/**`, le registre, `.github/`.
+
+**Rejeu** (chacune) : `tests/unit/access.test.ts`, `tests/unit/equipe-droits-*`, `tests/integration/equipe-droits-*`,
+`tests/integration/access*.test.ts`, `tests/integration/acces-*.test.ts`, `tests/integration/sync-*.test.ts` et la liste du `grep` (à partir de S3a-1b ; S3a-1a rejoue les essais d'unité et
+`tests/integration/access*`, `acces-*`, `equipe-droits-*`) ; un vitest à la fois ; `npm run typecheck` ;
+`npm run lint:boundaries` ; `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` au début et à la fin.
+*(Orchestrateur, moment A, D-276.)*
+
+**Rapport final** (chacune) : UC, fichiers, commandes et sorties réelles, mutations, ce qui change pour Paul, Tom, Marc et Sophie
+(N+1), en mots simples pour le propriétaire (dont : Paul en Modification perd aussi les quatre lectures d'historique de
+l'assistant ; un compte en « Suppression » posé par `access.assign` n'apparaît pas dans la liste des accès avant S3a-2a), limites,
+demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
+
+### Journal de S3a-1a
+
+### Journal de S3a-1b
+
+### Journal de S3a-2a
+
+### Journal de S3a-2b
