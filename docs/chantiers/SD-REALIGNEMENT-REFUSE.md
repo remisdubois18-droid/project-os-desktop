@@ -235,7 +235,7 @@ ailleurs seulement » ; une seule explication pour toutes : « Accordée seuleme
   jamais gardé ; elle ne tourne que sous le compte qui l'a réglée (l. 818). Un compte administrateur de ce poste
   sauvegarderait toute la copie, Beta comprise (limite Q-16).
 - **Liste complète des lectures que le balayage ne couvre pas** : le catalogue en compte 96 (« toujours permises »,
-  `anyScope` ou `anyAccount`, nature « lecture »). **Mesurées par l'API** (56) : les lignes du tableau ci-dessus,
+  `anyScope` ou `anyAccount`, nature « lecture »). **Mesurées par l'API** : les lignes du tableau ci-dessus,
   `access.myPermissions`, `shell.openPath`, `shell.showItemInFolder`, `documents.inspectFile`, `sync.operationState`, et 32
   lectures appelables sans cible dont la réponse est cherchée pour toute marque de Beta ou de Gamma (noms, titres, octets,
   identifiants) — aucune marque : `methods.list`, `methods.get`, `methods.archivedDrafts`, `packs.list`,
@@ -284,4 +284,69 @@ localement** ; rien n'est mis « à envoyer ». Voulu. Avant que le poste ne tir
 passe localement, part au point, que le point **refuse** (`FORBIDDEN`, inscrite au journal du point, titre inchangé au
 point) ; le poste la garde « refusée par le point (conservée ici, non synchronisée) », ouvre un conflit « droit retiré »,
 et garde **localement** le titre refusé tant que la copie n'est pas réalignée. Voulu (C4, D-SD-9).
+*(Session SD-REALIGNEMENT-REFUSE, D-274.)*
+
+#### Point 3 — Durée, et ce que la personne voit [Résultat vérifié, sauf (d) : lecture du code]
+
+Essai : `tests/integration/sd-realign-refuse-duree.test.ts`, 7 attentes réussies, un seul monde parcouru dans l'ordre.
+**La fenêtre dure jusqu'au premier cycle demandé après la mise à jour du logiciel du poste** — pas jusqu'à la mise à jour
+seule. *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
+
+**(a) Deux cycles de plus.** Chaque cycle :
+- **retente** le réalignement et rend **le même bilan, mot pour mot** : « 0 opération envoyée, 0 refusée par le point, 0
+  reçue et appliquée, 1 fichier joint non déposé : le compte « Noor » n’écrit pas dans ce projet au point ; aucune écriture
+  en attente ne les porte (nouvel essai de dépôt à chaque synchronisation), réalignement refusé : Cette sauvegarde provient
+  d’une version plus récente du logiciel (migrations inconnues). Mettez le logiciel à jour pour la restaurer. L’espace
+  précédent a été rouvert., portée de la copie différente de celle que le compte lit au point : réalignement de la copie
+  requis. » ;
+- fait au point cinq requêtes : `GET /v1/health` 200, `HEAD /v1/contents/<empreinte>` 404, `PUT /v1/contents/<empreinte>`
+  403 (le fichier joint de Beta, reproposé), `GET /v1/ops` 200, `GET /v1/snapshot?reduced=1` 200 ;
+- **retélécharge la copie réduite entière** : 68 037 puis 68 133 octets ici (Alpha seul, sans fichier ; le bilan du
+  réalignement réussi dit « état reçu 66,7 Ko ») ; plafond du produit : un gibioctet. Aucun contrôle de version ne précède
+  le téléchargement ; aucun compteur, délai croissant ni arrêt après N refus (lecture du code) ; le point refabrique
+  l'archive à chaque demande ;
+- **ferme puis rouvre l'espace** : un appel de l'API fait pendant ce temps (`projects.list`, répété) est **refusé
+  `WORKSPACE_NOT_OPEN` — « Aucun espace de travail n’est ouvert. »**, puis servi de nouveau (Alpha seul). Non voulu par une
+  décision ;
+- laisse au journal du poste une ligne `sync.syncNow` « interrompue » de plus (une par tentative).
+- Le disque ne bouge pas : fichier joint de Beta toujours là, aucune préparation ni ancienne copie laissée.
+- **Aucun cycle n'est automatique** (`sync.syncNow` : deux boutons de `SyncPage.tsx`, l. 242 et 354 ; aucune minuterie,
+  aucun appel au démarrage). Sans clic, le retrait lui-même n'arrive pas sur le poste : la copie reste alors celle d'un
+  poste hors ligne, accès **encore ouvert localement**.
+
+**(b) Poste fermé puis rouvert, même logiciel d'avant.** `needs_realign` = `1` gardé (il est dans la base) ; le compte
+choisi est retrouvé ; Beta refusé (même message) ; `projects.list` : Alpha seul ; rien ne se passe à l'ouverture ; le premier
+cycle demandé rend le même bilan. Aucune sauvegarde automatique n'est écrite (aucune migration en attente).
+
+**(c) Poste mis à jour.** À l'ouverture par le logiciel à jour : la migration passe, une sauvegarde automatique
+`files/backup/auto/avant-migration-<date>.posbackup` est écrite, `needs_realign` reste `1`, la base tient encore Alpha, Beta
+et Gamma, Beta reste refusé. **Le cycle suivant réaligne** (`realigned: true`, `recovered: 1`) : « […] réalignement
+effectué : copie remise à l’état du point n°6 (2 projets retirés, 0 ajouté), 9 lignes d’historique propre au poste reportées,
+1 conflit ou divergence de projet perdu retiré, 1 contenu du magasin non reporté (projet retiré de votre portée, ou portée
+non prouvée), 1 élément de votre travail non retenu, gardé dans le dossier de récupération (accès au projet retiré ou
+écriture non acceptée), 1 élément des sauvegardes automatiques du poste gardé, en 0,4 s (état reçu 66,7 Ko, copie préparée
+2,2 Mo). » Beta et Gamma **disparaissent de la base** (projets, éléments, versions de document, réunion) **et du disque**
+(copie de travail, version rangée, contenu du magasin) ; aucune ancienne copie à côté de l'espace ; le cycle d'après est
+propre (« 0 opération envoyée, 0 refusée par le point, 0 reçue et appliquée. »). Trois restes :
+
+| Reste | Mesure | Limite écrite ou fait nouveau |
+|---|---|---|
+| Sauvegarde automatique d'avant migration | **gardée** (reportée par le réalignement), 78 Ko ; **chiffrée** (en-tête `project-os/encrypted`, clé d'espace du coffre du poste ; aucun texte de Beta en clair) ; **elle contient Beta et Gamma** : l'inspection sous le compte administrateur du harnais rend 3 projets, 4 éléments, 3 fichiers. Noor ne peut ni la lister ni l'inspecter (`FORBIDDEN`) ; un administrateur de ce poste peut la restaurer. Sans coffre chiffré et sous acceptation du risque, elle serait écrite **en clair** (`backup/index.ts` l. 141-152, lecture du code) | limite écrite **Q-16** ; **fait nouveau** : c'est la mise à jour elle-même qui fabrique, juste avant le réalignement, une archive neuve des projets retirés |
+| Saisies de temps de O sur Gamma | **supprimées** par le réalignement (table vide), sans copie au dossier de récupération et **sans un mot au bilan** ; la personne « Noor » de la liste est reportée ; il reste une ligne d'historique propre au poste (identifiant de Gamma, résumé fixe, ni jour, ni quantité, ni note), que `history.list` ne rend pas à Noor | règle du code (`realign.ts` l. 15 et 1088 : « lignes sans `project_id` ou des projets encore en portée ») ; **fait nouveau** pour la personne : son propre travail, jamais envoyé au point, est perdu sans avis ; il ne subsiste que dans la sauvegarde chiffrée |
+| Dossier de récupération | 1 entrée : l'écriture hors ligne refusée (`items.update`, « Modifier un objet »), identifiants de Beta et de l'élément, sans nom de projet ni titre d'objet ; `sync.recoveryOpen` rend à O le titre **qu'il avait saisi**, pas le titre de l'équipe ; le conflit de la fenêtre est retiré ; le journal garde l'écriture refusée (méthode et message) | limite écrite **D-SD-9 A** (catalogue l. 139-142 et 892-895) |
+
+**(d) L'écran (lecture du code, aucun e2e).**
+- Le bilan est affiché par `src/renderer/features/sync/SyncPage.tsx` l. 267-270 : `<p className="banner banner-info"
+  role="status">{last.message}</p>` — bandeau **d'information** (le cycle rend `ok: true`), texte entier, une seule phrase
+  où le refus est la quatrième proposition sur cinq.
+- La personne y lit bien « Mettez le logiciel à jour pour la restaurer. », mais la phrase parle de « **sauvegarde** » et de
+  « **restaurer** », pas de sa copie ni d'un accès retiré ; rien ne dit que des données d'un projet retiré restent sur le
+  poste, ni qu'il faudra **synchroniser de nouveau** après la mise à jour.
+- Le bandeau est un état local du composant (`useState`, l. 51) : il disparaît à la navigation. Aucun écran ne lit
+  `needsRealign` (ni du bilan, ni de `sync.status`, qui le rend pourtant : mesure du point 2) : après navigation ou
+  redémarrage, **rien** ne rappelle que le réalignement attend.
+- [Hypothèse, non vérifiée par un e2e] Pendant chaque tentative l'espace est fermé : le processus principal émet
+  `workspace.changed` avec `null` (`backend-app.ts` l. 596), `App.tsx` (l. 36-39 et 80-84) remplace l'espace par l'écran
+  d'accueil puis remonte un nouvel espace à la réouverture ; `SyncPage` serait donc démontée et le bilan, rendu après,
+  **jamais affiché**. Si c'est le cas, la personne ne lit pas le motif du tout. À vérifier par un e2e (demande 1).
 *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
