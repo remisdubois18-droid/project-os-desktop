@@ -5606,6 +5606,10 @@ export class AccessService {
 
   shareProject(p: { projectId: string; accountId: string; level: 'read' | 'write' | 'none' }): ProjectSharesView {
     this.write(() => {
+      // Niveau inconnu : refusé, jamais lu comme une Modification (S3a-1b). Les profils se donnent par une autre voie (S3a-2a).
+      if (p.level !== 'read' && p.level !== 'write' && p.level !== 'none') {
+        throw new PosError('VALIDATION', 'Niveau de partage inconnu : seuls la Lecture, la Modification et le retrait de l’accès se donnent ici.');
+      }
       this.assertSharingCaller('access.shareProject', p.projectId);
       const state = this.load();
       const account = state.accounts.find((a) => a.id === p.accountId);
