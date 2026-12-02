@@ -5535,9 +5535,109 @@ Verdicts par place (84) :
 
 **Limites.** **[O]** Les corps sans mot sensible des 64 méthodes hors `meetings.*` ont été lus par des lectures déléguées ; j'ai relu moi-même toutes les lignes sensibles qu'elles ont relevées et celles que ma propre recherche a trouvées dans `meetings/`, `recordings/service.ts` et `purge.ts`, mais pas chaque ligne des 64 corps ; pour `documents/service.ts` (5 333 lignes), `docreviews`, `packs`, `core/methods.ts`, `finance`, `resources` et `portfolio`, ma recherche de mots en personne s'est limitée aux lignes citées dans les raisons. **[O]** Non relus : les adaptateurs de formats de documents, les fonctions pures du domaine (`guard*`, `validate*`, `checkReviewers`, `mergeMinutesSections`), le retrait d'un contenu partagé au magasin du point (`sync-server`), `providers.transcribe`. **[O]** Le balayage lancé à la création du service des partages (`sweepRefusedPublished`, `recordings/shares.ts` l. 1442) efface la copie publiée d'un partage refusé par le point au premier appel `recordingShares.*`, quelle que soit la méthode : hors des corps relus. **[O]** Aucun essai ne tombe si un service relu change (même limite que S2c-1 et S2c-2a) : les lignes des raisons valent à `8a433ce87`. **[O]** Les quatre méthodes « selon le paramètre » proposées restent **ouvertes par la seule Modification** tant que la demande 1 ou 2 n'est pas tranchée et codée ; rien n'est ouvert aux comptes avant S3a, mais c'est une condition de S3a à ne pas perdre. **[O]** Les rejeux (`documents.recordVersion` surtout) se tranchent en S3b. **[H]** Demande 2 : ma recommandation suppose que la protection des personnes prime ; non décidée.
 
+### 2026-12-02 — S2c-2b : moment C et intégration (coordination)
+
+Relecture indépendante du moment C (niveau 3, Fable 5.2) : **« conforme avec réserves »**, aucun bloquant. Vérifié : 37 corps
+relus ligne à ligne et balayage par mots (toutes occurrences) dans les dix modules ; aucune écriture classée « Modification » ne
+supprime, n'archive, ne met de côté, ne fait revenir ni ne remplace sans retour une chose entière par un geste direct ; seul appel
+d'une aide de suppression atteint : `links.delete` de `meetings.removeAgendaPoint` (demande 5) ; les quatre « selon le paramètre »
+et les cinq « rejeu » exacts contre le code ; `PROFILE_DELETE_METHODS` à 31 ; rejeu vert (398 essais d'unité, 18 d'intégration,
+typecheck, frontières, chevauchements) ; mutation de la relecture tuée. Intégrée dans `claude/orch-sauvegarde`. *(Orchestrateur, moment C, D-276.)*
+
+**Décisions de la coordination sur les demandes de S2c-2b** (au plus prudent, réversibles) :
+1. **Accordée** : `documents.updateTemplate` et `timesheets.setFor` deviennent « selon le paramètre », codées par **S2c-2c**
+   ci-dessous. `timesheets.set` (ses propres heures) mise à zéro reste une **Modification**.
+2. **Accordée (recommandation de la session)** : `recordings.recordConsent` et `recordings.recoverCapture` restent des
+   **Modifications**, inscrites dans `PROFILE_KEPT_EDIT_METHODS`, de même nature que `recordings.abortCapture`, que le § 2.2
+   range dans les détails (aucun enregistrement n'existe encore, la ligne de capture reste). Pour `recordConsent`, le retrait du
+   partiel est la conséquence d'un refus ou d'un retrait d'accord : le refuser à qui n'a pas la Suppression laisserait une voix
+   captée sans accord. Pour `recoverCapture` (`keep: false`), c'est l'abandon d'une capture interrompue, par analogie avec
+   `abortCapture`. Choix de la coordination, **le moins strict côté droits, le plus protecteur des personnes**, réversible ; le
+   § 2.2 (ligne Réunions, colonne « détail ») est complété par la coordination à l'intégration de S2c-2c. Raison à écrire : « suite de R-31 (M3-M-1) : un refus ou un retrait d'accord termine
+   les captures ouvertes et retire leur partiel » ; R-31 elle-même (`docs/DECISIONS.md`, D-27) ne dit pas que le retrait aboutit
+   toujours. **À dire au propriétaire avant la publication de S3a** (D-276 : choix de la coordination signalés).
+3. Prise d'acte : aucun contrôle d'auteur ajouté à `recordings.abortCapture` et `recoverCapture` maintenant ; point ouvert pour
+   le chantier des enregistrements (poste partagé par plusieurs comptes : un compte abandonnerait la capture d'un autre).
+4. `meetings.rejectProposal` : **état accepté**, sans redécision (le rejet met à jour la proposition, née dans la réunion, et
+   n'écrit rien dans la rubrique visée ; l'acceptation, qui crée l'élément, est décidée par `assertAcceptance`).
+5. Lien de l'ordre du jour retiré par `meetings.removeAgendaPoint` : **Modification** confirmée (le lien suit le point ; même
+   nature que les liens de provenance, demande 6 de S2c-1).
+6. Prise d'acte, aucun reclassement ; à garder en vue : `resources.assign` → `reconcile` écrit sur tous les projets modifiables
+   (suite d'une fusion de noms, pas un choix de l'appelant).
+7. La phrase des chemins corrigée par la session est gardée ; les 13 chemins `core/…` ne sont pas récrits.
+8. Accordée : **S2c-2c**, courte, noyau pur, seul titulaire de `profiles.ts`. *(Orchestrateur, moment C, D-276.)*
+
+**Condition de publication de S3a** (constat C1 de la relecture) : `documents.updateTemplate` et `timesheets.setFor` restent
+ouvertes par la seule Modification tant que S2c-2c ne les a pas codées et que S3a-2b ne les a pas branchées au service ;
+`PROPOSED` de `tests/unit/equipe-droits-s2c-parametre.test.ts` doit être **vide** (S2c-2c) **et** S3a-2b doit garder au service, à
+l'origine seulement, `documents.updateTemplate` par `templateUpdateNeedsDelete` (droit de `documents.discardTemplateDraft`) et
+`timesheets.setFor` par `timesheetEntriesNeedDelete` (droit de `timesheets.erasePerson`), avec un essai d'intégration par clé de
+`PROFILE_PARAMETER_DELETE_METHODS` (refus sans la Suppression, accord avec), avant que S3a parte sur la branche officielle (avec
+S3b). S2c-2c devient un préalable de S3a-2b ; le point 2 de S3a-2b est complété ci-dessous. *(Orchestrateur, moment C, D-276.)*
+
+**Remarques gardées** : `documents.recordVersion` porte un archivage par un autre chemin que `documents.setArchived` (rejeu, garde
+du dispatcher non relue : point de S3b) ; `meetings.generateMinutes` écrase tout le brouillon, corrections à la main comprises
+(Modification selon R1 ; à connaître pour l'écran) ; trois commits intermédiaires de S2c-2b ne passent pas `lint:boundaries` pris
+seuls (la tête oui ; sans conséquence pour une intégration par fusion). *(Orchestrateur, moment C, D-276.)*
+
+### S2c-2c — deux fonctions « selon le paramètre » et deux méthodes gardées *(Orchestrateur, moment A, D-276.)*
+
+- **Niveau 3 : Fable 5.2, effort moyen.** Raison : droits (une fonction qui répond faux à tort ouvrirait une suppression).
+  Branche `claude/equipe-droits-s2c-2c`, partie de `claude/orch-sauvegarde` (tête du lancement, qui contient S2c-2b intégrée).
+  **UC** : UC-08, UC-36. Noyau pur : rien n'est branché au service (S3a-2b). Passage **CH-296** (étendu à S2c-2c). Seul
+  titulaire de `src/core/access/profiles.ts` pendant la tranche. *(Orchestrateur, moment A, D-276.)*
+- **Point A, un commit** : dans `profiles.ts`, à côté des trois fonctions de S2c-2a, mêmes formes et commentaires :
+  (1) `templateUpdateNeedsDelete({ archived })` : vraie si `archived` n'est pas `undefined` (`true` archive, `false` fait revenir :
+  `documents/service.ts` l. 1993-1994), et vraie pour une entrée qui n'est pas un objet ; méthode exigée :
+  `documents.discardTemplateDraft` (Suppression hors des projets, `PROFILE_OUTSIDE_PROJECT_DELETE_METHODS`) ;
+  (2) `timesheetEntriesNeedDelete({ entries })` : vraie si une case porte `quantity` `null`, une valeur qui n'est pas un nombre
+  fini, ou une valeur nulle ou négative **après l'arrondi du service** (`roundAmount`, `src/core/finance/format.ts`, appliqué
+  `timesheets/service.ts` l. 553 : l'importer de `'../finance/format'` (le fichier, jamais l'index `'../finance'`), jamais le
+  recopier, CH-12), vraie aussi si `entries` n'est pas un tableau, si
+  l'entrée n'est pas un objet, ou si une case n'est pas un objet (`null`, texte, case absente d'un tableau à trous : parcourir
+  par indice, pas par `some`) ; fausse pour un tableau vide et quand toutes les cases portent un nombre fini strictement positif
+  après l'arrondi ; cas à écrire dans l'essai : `0.004` et `0.0049` vraies, `0.005` et `0.01` fausses, `-0`, `0`, `null`,
+  `undefined`, `NaN`, `Infinity`, `'0'`, `false` vraies ; méthode exigée : `timesheets.erasePerson`. Le service pourra affiner (ligne existante, personne
+  autre que soi) : pas ici. `PROFILE_PARAMETER_DELETE_METHODS` reçoit les deux clés ; `REQUIRED` et `FUNCTION_OF` de
+  `-s2c-parametre` reçoivent les deux clés, recopiées en clair ; le titre « quatre méthodes » devient « six méthodes » ; l'essai
+  de la constante admet, en plus de `PROFILE_DELETE_METHODS` et de `items.delete`, la seule `documents.discardTemplateDraft` et
+  pour la seule clé `documents.updateTemplate` (les deux à la place « workspace »), et vérifie que `timesheets.setFor` et
+  `timesheets.erasePerson` sont à la même rubrique (Temps) ; le commentaire de `PROFILE_PARAMETER_DELETE_METHODS` (liste et
+  « Les trois fonctions ») est mis à jour. Les raisons de ces deux
+  méthodes nomment leur fonction et la méthode exigée, préfixe « SELON LE PARAMÈTRE » comme les autres. Essais rouges d'abord,
+  chaque cas couvert (valeurs inconnues comprises). Si l'import de `roundAmount` dans `src/core/access/` est refusé par
+  `lint:boundaries`, s'arrêter et le dire (demande). *(Orchestrateur, moment A, D-276.)*
+- **Point B, un commit** : `recordings.recordConsent` et `recordings.recoverCapture` dans `PROFILE_KEPT_EDIT_METHODS` ; leur
+  raison garde sa description du corps (fichier et lignes), perd la parenthèse « SELON LE PARAMÈTRE (fonction proposée, non
+  codée : demande S2c-2b n° 2), » et finit par « Reste une Modification : suite de R-31 (M3-M-1), un refus ou un retrait d’accord
+  termine les captures ouvertes et retire leur partiel. » (pour `recordConsent`) ou « Reste une Modification : abandon d’une
+  capture interrompue, de même nature que `recordings.abortCapture` (§ 2.2, détail). » (pour `recoverCapture`) ; apostrophe
+  typographique comme les autres raisons. `PROPOSED` de `-s2c-parametre` devient **vide** ; `kept` et `byParameter` de
+  `-s2c-relecture-2b` suivent (Réunions : `byParameter` devient `[]`, `kept` reçoit `recordings.recordConsent` et
+  `recordings.recoverCapture` après `recordings.abortCapture` ; Temps et « workspace » ne changent pas) ; `EXPECTED_KEPT_EDIT` de
+  `-s2a-suppression` reçoit les deux méthodes ; le titre de l'essai l. 109 de `-s2c-relecture-2b` devient `'les deux méthodes
+  d’accord et de reprise de capture, gardées en Modification, restent ouvertes par la Modification de Réunions seule'` (attentes
+  inchangées) ; le titre de l'essai l. 101 de
+  `-s2c-relecture-2b` devient `'les raisons ne portent pas le mot réservé de la garde SM-27'`. *(Orchestrateur, moment A, D-276.)*
+- **Garde des raisons** : aucune raison ne contient « phase » (garde SM-27, `tests/unit-web/e-methode-mots.test.ts`) ni le mot
+  « document » suivi d'un point (garde du noyau pur, `npm run lint:boundaries`) : rejouer les deux **à chaque commit**. *(Orchestrateur, moment A, D-276.)*
+- **Mutations** (dans la copie de travail, source remise) : chaque fonction qui répond faux pour une valeur inconnue ; l'arrondi
+  retiré de `timesheetEntriesNeedDelete` (`0.004` répondrait faux) ; `templateUpdateNeedsDelete` vraie pour `true` seulement
+  (`archived: false` répondrait faux) ; une clé de
+  la constante liée à une autre méthode ; une des deux méthodes gardées rendue à « selon le paramètre » sans fonction. *(Orchestrateur, moment A, D-276.)*
+- **Fichiers** : `src/core/access/profiles.ts` ; essais `tests/unit/equipe-droits-s2c-*` ;
+  `tests/unit/equipe-droits-s2a-suppression.test.ts` (`EXPECTED_KEPT_EDIT` seulement : les deux méthodes du point B ajoutées,
+  attente changée dite au journal) ; cette fiche, sous « ### Journal de S2c-2c » seulement. **Jamais** : `src/backend/**`, `catalog.ts`, `decision.ts`, `sharing.ts`, `delegation.ts`, un contrat, le
+  registre, `.github/`. **Rejeu** : `tests/unit/access.test.ts`, `tests/unit/equipe-droits-`, `tests/unit-web/e-methode-mots.test.ts`,
+  `tests/integration/equipe-droits-s2c-` ; `npm run typecheck` ; `npm run lint:boundaries` ; contrôle des chevauchements au début
+  et à la fin ; un vitest à la fois. **Rapport** : UC, fichiers, conditions exactes et lignes lues, essais, mutations, commandes et
+  sorties réelles, limites, demandes. *(Orchestrateur, moment A, D-276.)*
+
+### Journal de S2c-2c
+
 ## Étape S3a — droits simples branchés sur un poste : calcul, bascule, méthodes, gardes (D-275, D-276, D-277), lancement (moment A, ORCH)
 
-- Préalables : S1 (contrat), S2a, S2b, S2c-1, S2c-3 et l'étude S0-D6 intégrés ; **S2c-2a et S2c-2b préalables de S3a-2b
+- Préalables : S1 (contrat), S2a, S2b, S2c-1, S2c-3 et l'étude S0-D6 intégrés ; **S2c-2a, S2c-2b et S2c-2c préalables de S3a-2b
   seulement** (vérifiés au lancement de S3a-2b) ; D-277 (profils d'exemple ajoutés par un geste) ; décisions de la coordination
   aux intégrations (notes de S2a, S2b, S0-D6, S2c-1, S2c-3 dans cette fiche). **Aucun compte n'a ces droits avant S3a-1b.**
   *(Orchestrateur, moment A, D-276, D-277.)*
@@ -5592,7 +5692,7 @@ Verdicts par place (84) :
   `boardmodel.archive` et `boardmodel.restore` restent dans les listes de `profiles.ts` (sans effet : `decide` les accorde à tout
   compte) ; aucune session n'y touche.
 - **Reporté, à ne pas traiter ici** : `documents.recordVersion` au rejeu, `board.setDisplay` et `board.resetDisplay` au rejeu, les
-  trois fonctions « selon le paramètre » sous rejeu (S3b) ; la liste des personnes « noms seulement » pour un compte en
+  cinq fonctions « selon le paramètre » sous rejeu (S3b) ; la liste des personnes « noms seulement » pour un compte en
   Modification (réponse 28, demande 2 de S2a : tranche à nommer ; sans elle, aucune élévation) ; les écrans (rôles système
   affichés sans permissions dans « Membres et rôles » jusqu'à S4 et S5 : limite connue) ; les essais e2e.
 
@@ -5727,7 +5827,7 @@ Branche `claude/equipe-droits-s3a-2a`, partie de `claude/orch-sauvegarde` **apr�
 
 ### S3a-2b — refus et gardes *(Orchestrateur, moment A, D-276.)*
 
-Branche `claude/equipe-droits-s3a-2b`, partie de `claude/orch-sauvegarde` **après l'intégration de S3a-2a, S2c-2a et S2c-2b** (ses
+Branche `claude/equipe-droits-s3a-2b`, partie de `claude/orch-sauvegarde` **après l'intégration de S3a-2a, S2c-2a, S2c-2b et S2c-2c** (ses
 essais donnent des profils par les méthodes de S3a-2a ; elle touche `decision.ts` et `access/service.ts`). Un commit par point.
 1. **Phrase du refus** : `profileRefusalText` branchée là où `decide` refuse un compte qui tient un profil (rubrique et droit tirés
    de `profilePlaceOf` et `profileRightOf`, « toutes les rubriques » quand la preuve est `all-elements`) ; libellé du catalogue
@@ -5739,7 +5839,9 @@ essais donnent des profils par les méthodes de S3a-2a ; elle touche `decision.t
    **enregistrée** relue sur `rule.update` et `rule.restore` ; `automation.saveRepeat` n'est pas gardée (aucune action ; la série
    d'une carte passe par `dueRepeatNeedsDelete`, mettre une répétition de côté par `automation.archiveRepeat`) ;
    `dueRepeatNeedsDelete` → `items.delete` sur la carte ; `surveyOpenNeedsDelete` et `surveyAnswerNeedsDelete` →
-   `survey.removeResponse`. Chaque garde : refus avec la phrase du point 1.
+   `survey.removeResponse` ; `templateUpdateNeedsDelete` → `documents.discardTemplateDraft` ; `timesheetEntriesNeedDelete` →
+   `timesheets.erasePerson` (S2c-2c, complément de la coordination du 2026-12-02 ; un essai d'intégration par clé de
+   `PROFILE_PARAMETER_DELETE_METHODS` : refus sans la Suppression, accord avec). Chaque garde : refus avec la phrase du point 1.
 3. **Essais sans code** : `connectors.apply` (`items.delete` redécidé pour le compte, demande 2 de S2c-1) ; « ses propres heures »
    (Paul « Contributeur » saisit ses heures, pas celles d'un autre ; Tom non ; `timesheets.set` et `timesheets.setFor` sont deux
    méthodes, aucun passage sur le service des temps).
@@ -5892,6 +5994,107 @@ Intégrée dans `claude/orch-sauvegarde` ; **pas sur la branche officielle avant
    chercher aussi par `grep -n "permissions }" src/backend/modules/access` et le dire au journal.
 5. Pour l'écran (S4, S5) : le témoin d'une lecture dérivée née de plusieurs subordonnés est le premier trouvé ; il peut être un
    subordonné tenant d'un profil quand un rôle d'avant couvrant donne tout.
+
+### 2026-12-02 — S3a-1b : moment C (coordination) et relance 1
+
+Relecture indépendante du moment C (niveau 3, Fable 5.2) du code livré par S3a-1b (`ba5f49055`) : **« conforme avec réserves »**.
+Vérifié : contrôle différentiel du logiciel d'avant (`8a433ce87`) et de la tête sur 30 mondes aléatoires construits par les mêmes
+appels d'API, 4 587 576 comparaisons, **0 gain**, 47 668 pertes ; tableau du journal exact pour la portée projet (Paul 53 perdues,
+Tom 8, Sophie 1, administratrice 0) ; migration `access.0005_profiles` conforme à S0-D6 (e) + (b), rejouable, aucun exemple ;
+délégation sur le profil ; « jamais périmé » sans cas qui donne plus ; trois mutations de la relecture tuées ; rejeu vert (259
+essais), typecheck, frontières, chevauchements. **La branche ne s'intègre pas encore** : 24 fichiers d'essais existants rouges,
+arrêt voulu au seuil de quinze. *(Orchestrateur, moment C, D-276.)*
+
+**Décisions de la coordination** (au plus prudent, réversibles) :
+- **R1 (à corriger d'abord)** : un compte tenu en « Partage : Suppression » par `access.assign` n'apparaît pas dans le partage du
+  projet et ne s'y retire pas (`setProjectLevel` l. 5550-5555, `shareProject` l. 5620, `access/sharing.ts` l. 11-13) : niveau
+  « aucun » ou « Lecture » laisse la Suppression en place. Corrigé par la relance 1, point 1.
+- **R4** : retirer un rôle à profil **illisible** demande « toutes les capacités », comme l'attribuer (choix 2 confirmé).
+- **R5** : copier un rôle qui porte un profil (les trois rôles système compris) est **refusé** avec un motif, au lieu de créer en
+  silence un rôle vide.
+- Demande 2 (profil illisible → « toutes les capacités » pour attribuer) : **confirmée**. Demande 3 (deux attentes changées hors
+  de la forme imposée ; trois essais « quatrième rôle système ») : **confirmée**, liste attendue complétée. Demande 4 (retirer la
+  branche « champ absent » de `grantsFor` et `heldPermissions`, et les essais « sans le champ » de S3a-1a) : **au début de
+  S3a-2a**. Demande 5 et R3 : **à dire au propriétaire** (avec la Modification attribuée sur tout l'espace : 64 pertes, les 53 plus
+  `documents.discardTemplateDraft`, `documents.setFolder`, `extensions.create`, `extensions.run`, `extensions.stop`,
+  `methods.archiveDraft`, `methods.deleteDraft`, `methods.restoreDraft`, `portfolio.archiveCriterion`, `providers.test`,
+  `resources.setRate`).
+- **R6, obligation de S3a-2a** : avec des profils partiels, la délégation se calcule comme (droits fusionnés du compte après) −
+  (droits avant), sur la portée, jamais sur le rôle seul. *(Orchestrateur, moment C, D-276.)*
+- **Limite pour S3b** (relecture, lue et non mesurée) : avec `access.0005`, la concordance refuse l'inscription d'un poste
+  d'origine d'avant face à un point à jour (`differingTables: ['access_roles']`, message qui parle à tort d'« écritures faites sur
+  ce poste ») ; poste d'origine à jour et point d'avant : `WORKSPACE_TOO_NEW` (mesures S0-D6 sur la table témoin, devenues réelles).
+  Ordre « le point, puis les postes » et mots du refus : S3b, avec SD. *(Orchestrateur, moment C, D-276.)*
+
+#### S3a-1b, relance 1 — corrections R1, R2, R4, R5 et reprise des 24 fichiers rouges *(Orchestrateur, moment A, D-276.)*
+
+- **Niveau 3 : Fable 5.2, effort moyen.** Raison : droits (le retrait d'un accès doit retirer la Suppression ; les essais repris
+  prouvent la réplication des gestes de Suppression sur deux postes). **Même branche** `claude/equipe-droits-s3a-1b` : partir de sa
+  tête `ba5f49055`, puis **fusionner d'abord** `claude/orch-sauvegarde` (tête du lancement, qui contient S2c-2b et cette consigne)
+  et le dire au journal. **UC** : UC-08, UC-36. Passage **CH-297** (étendu à cette relance, liste des fichiers ci-dessous). Une
+  autre session (S2c-2c) tient `src/core/access/profiles.ts` et les essais `tests/unit/equipe-droits-s2c-*` : n'y touche pas. *(Orchestrateur, moment A, D-276.)*
+- **Point 1, un commit (code)** — `src/backend/modules/access/service.ts` :
+  (a) **R1** : `setProjectLevel` retire aussi l'attribution de ce compte sur ce projet dont le rôle est `DELETE_SHARING_ROLE_ID`
+  (filtre : `a.accountId === account.id && a.scope.kind === 'project' && a.scope.projectId === projectId && (levelOfRole(a.roleId)
+  !== null || a.roleId === DELETE_SHARING_ROLE_ID)`, en gardant l'exclusion du Propriétaire) ; `shareProject` ne sort plus tôt
+  (l. 5620) quand le compte tient encore « Partage : Suppression » sur ce projet ; la liste du partage (`projectSystemAssignments`,
+  `access/sharing.ts` l. 11-13, lecture seule ici si elle est hors CH-297 : sinon la changer et le dire) montre un compte qui ne
+  tient que la Suppression sur le projet. Essais : Suppression, puis `none` → `items.delete` refusé et le compte absent des
+  attributions ; Suppression, puis `read` → `items.delete` refusé, la Lecture tenue ; le compte en Suppression seule paraît
+  dans `shares` (avec quel niveau affiché : le dire ; l'écran est S4).
+  (b) **R4** : `access.unassign` d'un rôle à profil illisible exige `[{ grant: { kind: 'all' }, scope: { kind: 'workspace' }, rule:
+  null }]` (l. 5460). Essai.
+  (c) **R5** : `access.createRole` avec `fromRole` d'un rôle qui porte un profil (`profileOfRole(source) !== undefined`) →
+  `VALIDATION`, « Ce rôle porte un profil : il ne se copie pas ici. », avant toute écriture. Essai. *(Orchestrateur, moment A, D-276.)*
+- **Point 2, un commit (essais et journal)** : **R2** — `tests/integration/equipe-droits-g1a-sens-inchange.test.ts` l. 237-238 :
+  `profileGrants(accounts, roles, assignments, [{ id: alpha.id, types }, { id: beta.id, types }])`, `types` = types d'objet de
+  `builtin.simple` lus par `methods.get`, commentaire « S3a-1b : Paul, Tom et Nadia tiennent un rôle système à profil ; calcul
+  avec les types des deux projets. » ; même correction l. 216 de `tests/integration/sync-depot-ecrivain-limite.test.ts` si le
+  monde a des projets. **R3** : la ligne « Modification attribuée sur tout l'espace : 64 perdues » au tableau du journal. *(Orchestrateur, moment A, D-276.)*
+- **Point 3, reprise des rouges, un commit par groupe**. Forme **(a)** : après le partage en écriture du second compte, une ligne
+  `await <poste>.call('access.assign', { accountId: <second>.id, roleId: 'systeme-suppression', scope: { kind: 'project',
+  projectId } })`, pour que l'essai garde son objet (la réplication du geste) ; et, dans chaque fichier en (a) où le geste est une
+  perte décidée, **une** attente de plus : le même geste par un compte en Modification seule → `FORBIDDEN`. Forme **(b)** :
+  l'attente devient le refus (`FORBIDDEN`), et le geste réussi est fait par un compte qui a le droit (Suppression ou
+  propriétaire), titre de l'essai ajusté. Forme **(c)** : liste attendue complétée ou instantané refait, dit ci-dessous.
+  - (a) + une (b) : `a5-projet-corbeille-deux-postes` (`projects.close` et `projects.delete` : faits par le propriétaire, ou (b),
+    ce sont des gestes sur le projet entier), `a5b-fiche-supprimee-deux-postes` (Suppression posée dans `projects()` quand
+    `level === 'write'` ; l. 187-197 repasse le second compte en Lecture : le retrait de la Suppression doit venir de R1, le
+    vérifier), `bao12-raci-deux-postes`, `bao2-replication`, `bao22-deux-postes`, `d1b-colonnes-deux-postes`,
+    `d260-rejeu-juge-realignement`, `d2a-etiquettes-deux-postes`, `gantt-liens-rejeu`, `klibre-deux-postes`,
+    `sondages-deux-postes`, `t4-colonnes-deux-postes`, `t4-deux-postes`, `t4-toutes-deux-postes`, `t5-modeles-deux-postes`.
+  - (a) seul : `sondages-reunion` (`items.delete`, geste d'appui) ; `bao21-visa-deux-postes` (Suppression donnée à Lucie juste
+    avant le bloc « Circuit clos », pour que la garde `IMMUTABLE` réponde ; une (b) facultative).
+  - (b) : `sondages-droits` (l'essai porte sur le droit : `survey.removeResponse` et `survey.remove` refusés à l'Éditrice,
+    accordés à un compte en Suppression ou au propriétaire ; titre « crée, ouvre, saisit, lit, clôt ; ne retire ni une réponse ni
+    un sondage ») ; `a5-projet-corbeille-api` (`projects.delete` : geste sur le projet entier, fait par le propriétaire) ;
+    `equipe-droits-1c-n1` (intégration) l. 145.
+  - (c) : `equipe-droits-g1a-sens-inchange` l. 280 (après R2) : instantané inchangé pour Marc, Sophie, Carla et Lina ; nouveau
+    pour Paul, Tom et Nadia, avec une attente que chaque case est au plus l'ancienne (jamais un droit là où il n'y en avait pas) et
+    que les méthodes changées sont exactement celles du tableau du journal ; `access.test.ts` l. 79, `partage-projet.test.ts`
+    (intégration) l. 207, `partage-projet-deux-postes.test.ts` l. 136 : « Partage : Suppression » ajouté à la liste attendue.
+  - **e2e**, après `node scripts/build.mjs`, par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` :
+    `tests/e2e/fin-b1-archivage.spec.ts` tombera (l. 141-146, `projects.unarchive` perdu par la Modification) : forme (b), le
+    propriétaire sort le projet des archives, la Modification est refusée avec le motif lu à l'écran ; rejouer aussi
+    `fin-b1-roles.spec.ts`, `fin-b2-comptes.spec.ts`, `bao21-mentions.spec.ts`, `bao21-visa.spec.ts` (devraient tenir ; s'ils
+    tombent, forme (a) ou (b) selon leur objet, dite au journal).
+  - Chaque fichier repris : ancienne et nouvelle attente au journal (fichier, ligne), annonce P-6 au chantier qui le tient
+    (une ligne au journal par chantier : corbeille A5, tableau T4/T5/D1b/D2a/KLIBRE, liens BAO-12 et GANTT-LIENS, sondages
+    BAO-25, visa BAO-21, analyses BAO-22, sous-tâches BAO-2, FIN-B1, partage). Lire **toutes** les erreurs de chaque essai, pas
+    seulement la première. **Tout autre rouge** que ces 24 fichiers et ces 5 e2e : arrêt et demande. *(Orchestrateur, moment A, D-276.)*
+- **Fichiers** : `src/backend/modules/access/service.ts` ; `src/backend/modules/access/sharing.ts` (R1, liste du partage) ; les
+  24 fichiers et les 5 e2e nommés (attentes et montage seulement, aucun autre changement) ; essais nouveaux
+  `tests/integration/equipe-droits-s3a-*` ; cette fiche, sous « #### Journal de S3a-1b, relance 1 » seulement. **Jamais** :
+  `profiles.ts`, `catalog.ts`, `sharing.ts` du noyau, `delegation.ts`, une migration (sauf correction de `access.0005` dite et
+  empreintes refaites), un contrat, le registre, `src/renderer/**`, `.github/`. *(Orchestrateur, moment A, D-276.)*
+- **Rejeu** : les 24 fichiers ; `tests/integration/equipe-droits-` ; `tests/unit/access.test.ts`, `tests/unit/equipe-droits-` ;
+  `tests/unit/migrations-frozen.test.ts` ; un vitest à la fois ; puis `npx vitest run tests/unit` et `npx vitest run
+  tests/integration` en entier (deux passes, un à la fois) avec le nombre réel de rouges ; les 5 e2e ; `npm run typecheck` ;
+  `npm run lint:boundaries` ; contrôle des chevauchements au début et à la fin. **Rapport** : UC, fichiers, chaque correction et
+  son essai, chaque fichier repris (forme, avant, après), commandes et sorties réelles, mutations (R1 retiré : un essai rougit ;
+  R4 et R5 retirés : un essai rougit chacun), limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
+
+#### Journal de S3a-1b, relance 1
 
 ### Journal de S3a-1b
 
