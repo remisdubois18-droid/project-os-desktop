@@ -48,6 +48,13 @@ const PLACES: PlaceVerdicts[] = [
     replay: [],
     kept: ['timesheets.unapprove'],
   },
+  {
+    place: 'workspace',
+    count: 19,
+    byParameter: ['documents.updateTemplate'],
+    replay: ['documents.recordTemplate', 'documents.recordTemplateVersion', 'packs.record'],
+    kept: [],
+  },
 ];
 
 describe('S2c-2b, point 2 : verdicts de la relecture, place par place', () => {
