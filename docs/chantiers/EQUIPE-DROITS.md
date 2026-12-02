@@ -6130,6 +6130,146 @@ arrêt voulu au seuil de quinze. *(Orchestrateur, moment C, D-276.)*
 
 #### Journal de S3a-1b, relance 1
 
+*(Session S3a-1b, relance 1, 2026-12-02 ; branche `claude/equipe-droits-s3a-1b` ; UC-08, UC-36 ; passage CH-297 étendu.)*
+
+**État : ARRÊT SUR UNE DEMANDE, avant la reprise des 24 fichiers (point 3 non commencé).** La passe complète de l'intégration,
+faite juste après la fusion et avant le point 1, montre **quatre fichiers rouges hors de la liste des 24**, et ils viennent de
+la bascule. La consigne dit alors « arrêt et demande, avant toute reprise ». Les corrections R1, R4, R5 (point 1) et R2 (point 2)
+sont faites, prouvées et poussées ; **aucun des 24 fichiers ni des 5 e2e n'est repris. La branche ne s'intègre toujours pas.**
+
+**Résultat vérifié — fusion.** Partie de `ba5f49055` ; `git fetch origin claude/orch-sauvegarde` puis `git merge --no-edit
+FETCH_HEAD` (`9f0fb7a78`, tête attendue) : fusion sans conflit, commit `f4c684e18`. Aucune autre fusion ensuite.
+
+**Résultat vérifié — contrôle des chevauchements, au début** (après `git fetch --all --prune`) : `node
+scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` → « aucun chevauchement trouvé ».
+
+**Résultat vérifié — passe complète de l'intégration, avant le point 1** (`npx vitest run tests/integration`, sur `f4c684e18`) :
+1 001 fichiers, 9 777 essais : 9 636 verts, 80 sautés, **61 rouges dans 28 fichiers**. Les 24 de la liste de S3a-1b (57 essais,
+les mêmes) et **quatre de plus (4 essais)** :
+
+| Fichier (hors liste) | Ligne | Cause lue dans la sortie |
+|---|---|---|
+| `tests/integration/t11-boutons-forge.test.ts` | 27 | Nina (Modification) : `automation.archiveButton` refusé, « Mettre un bouton de côté » |
+| `tests/integration/t11-repetition-forge.test.ts` | 34 | Nina : `automation.archiveRepeat` refusé, « Mettre une carte qui se répète de côté » |
+| `tests/integration/t12-regles-forge.test.ts` | 73 | Nina : `rule.archive` refusé, « Mettre une règle automatique de côté » |
+| `tests/integration/t11-echeance-forge.test.ts` | 40 | l'avance d'une échéance répétée faite par Nina ne finit pas `done` |
+
+- Rejoués seuls sur cette branche (un seul vitest, les quatre fichiers) : 4 fichiers rouges, 4 essais rouges, 1 vert, aux mêmes
+  lignes. Rejoués sur `claude/orch-sauvegarde` (`9f0fb7a78`, arbre temporaire retiré ensuite) : **4 fichiers verts, 5 essais
+  verts**. Ils viennent donc de la bascule (perte décidée : une Modification n'archive ni ne restaure plus).
+- Pourquoi ils manquaient à la liste de S3a-1b : ces fichiers ne citent ni `shareProject` ni `level: 'write'` ; le partage en
+  Modification de Nina est dans le montage commun `tests/integration/t11-montage.ts` l. 130, que 14 fichiers importent (les dix
+  autres sont verts). Le `grep` de S3a-1b ne voyait que les fichiers d'essais.
+- **[H]** `t11-echeance-forge` l. 40 : cause supposée, non isolée — l'avance archive la carte précédente par
+  `board.archiveCards` (`src/renderer/features/projects/views/automation-due.ts` l. 179), que la Modification n'a plus.
+- Ces quatre fichiers et le montage ne sont pas au registre de cette relance (CH-297) : **non repris, non touchés** (demande 1).
+
+**Résultat vérifié — point 1, commit `1c66b798e`** (`src/backend/modules/access/service.ts`, `src/backend/modules/access/sharing.ts`).
+
+- **R1 (a)** `setProjectLevel` retire aussi l'attribution « Partage : Suppression » du compte sur le projet (filtre de la
+  consigne, Propriétaire exclu). `shareProject` ne sort plus tôt quand le niveau demandé est déjà tenu **et** qu'il reste une
+  Suppression à retirer. `transferProjectOwner` : l'ancien propriétaire perd sa Suppression sur ce projet, quel que soit
+  `formerAccess` ; le nouveau propriétaire qui la tenait ne garde que « Propriétaire » (suite de `setProjectLevel`).
+- **R1, liste du partage** : `sharesView` seule change (`shownLevel`, local au fichier) : `owner` pour le propriétaire ; sinon
+  `write` dès que le compte tient la Suppression sur ce projet ; sinon `levelOf`. `projectSystemAssignments`, `ownerAssignments`
+  et `levelOf` ne changent pas. Un compte en Suppression figure dans `shares`, jamais dans `candidates`. Aucun contrat touché.
+- **R4** : `access.unassign` d'un rôle à profil illisible demande « toutes les capacités ».
+- **R5** : `access.createRole` avec `fromRole` d'un rôle qui porte un profil → `VALIDATION`, « Ce rôle porte un profil : il ne
+  se copie pas ici. », avant toute écriture (des permissions fournies à la main ne contournent pas le refus).
+- **Choix de la session (propositions, réversibles), à relire au moment C.** (1) Le niveau demandé **déjà tenu** reste la même
+  ligne : pour « Modification + Suppression, puis `write` », seule la Suppression est retirée (une trace au Journal, pas trois) ;
+  le résultat est celui de la consigne, une seule attribution. (2) Au transfert, seule la Suppression de l'ancien propriétaire
+  est retirée ; une Lecture ou une Modification qu'il tiendrait en plus par `access.assign` reste traitée comme avant.
+  (3) L'import `projectSystemAssignments` du service, devenu sans usage, est retiré (la fonction reste dans `sharing.ts`).
+- **Essais** : `tests/integration/equipe-droits-s3a-relance1.test.ts` (nouveau, 9 essais) — Suppression seule puis `none`
+  (`items.delete` refusé, `items.list` refusé, aucune attribution sur le projet) ; Modification + Suppression puis `none` ;
+  Suppression puis `read` (`items.delete` et `items.update` refusés, la Lecture tenue) ; Lecture + Suppression puis `read` (même
+  ligne de Lecture) ; Modification + Suppression puis `write` (`items.delete` refusé, une seule attribution, la même ligne,
+  `items.update` passe ; redemander `write` n'écrit rien) ; liste du partage (Suppression seule, avec la Lecture, avec la
+  Modification : `write` ; propriétaire : `owner` ; jamais dans `candidates` ; la Suppression d'un autre projet ne compte pas) ;
+  transfert avec `formerAccess: 'none'` (plus aucune attribution, `items.delete` et `items.list` refusés) puis retour avec
+  `'write'` (Modification seule) ; nouveau propriétaire qui tenait la Suppression ; R5 (les trois rôles système à profil, un
+  profil ordinaire et un profil illisible posés en base : refus, table des rôles identique octet pour octet ; un rôle d'avant et
+  « Partage : Propriétaire » se copient comme avant). **R4** : `tests/integration/equipe-droits-s3a-delegation.test.ts`, essai
+  « profil illisible » — avant : « le retirer ne demande rien de plus que le droit de retirer » (Zoé le retire) ; après : Zoé,
+  qui lit et écrit tout l'espace et tient « Retirer un rôle », est refusée (`delegation`, « toutes les capacités », attributions
+  identiques) ; l'administratrice le retire.
+
+**Mutations** (une à la fois, les deux fichiers d'essais ci-dessus, 16 essais, source remise après chacune) :
+
+| Mutation | Rouges |
+|---|---|
+| R1 : `setProjectLevel` sans la Suppression | 6 |
+| R1 : `shareProject` sort tôt comme avant | 3 |
+| R1 : `sharesView` lit `levelOf` | 1 (liste du partage) |
+| R1 : transfert sans le retrait chez l'ancien propriétaire | 1 |
+| R4 retiré | 1 (profil illisible) |
+| R5 retiré | 1 (copie d'un rôle à profil) |
+| niveau déjà tenu retiré puis reposé | 2 (même ligne) |
+
+**Résultat vérifié — point 2, commit `ec7d971f0`** (essais). **R2** : `tests/integration/equipe-droits-g1a-sens-inchange.test.ts`
+(l. 237-239) et `tests/integration/sync-depot-ecrivain-limite.test.ts` (l. 211-214, 219) calculent `profileGrants(…)` avec les
+types de `builtin.simple` lus par `methods.get`, pour Alpha et Bêta (le monde du dépôt a deux projets). Après : `sync-depot` vert
+(inchangé) ; `g1a-sens-inchange` **toujours rouge (l. 281, l’ancienne l. 280)**, comme prévu tant que l'instantané n'est pas refait (forme (c), point 3).
+**R3** : le tableau de S3a-1b est dans un journal que je n'écris pas ; la ligne qui le complète est ici —
+
+| Rôle système | Avant | Après | Perdu |
+|---|---|---|---|
+| « Partage : Modification » attribuée **sur tout l'espace** | lectures et écritures | profil Modification | **64** : les 53 de la portée projet, plus `documents.discardTemplateDraft`, `documents.setFolder`, `extensions.create`, `extensions.run`, `extensions.stop`, `methods.archiveDraft`, `methods.deleteDraft`, `methods.restoreDraft`, `portfolio.archiveCriterion`, `providers.test`, `resources.setRate` |
+
+*(Chiffre et liste repris de la relecture du moment C ; **non remesurés par cette session**.)*
+
+**Annonces P-6** (fichiers d'un autre chantier touchés par cette relance, attentes et montage seulement) :
+- Chantier SD (synchronisation des documents, T3a) : `tests/integration/sync-depot-ecrivain-limite.test.ts`, le calcul des
+  profils de l'état construit à la main reçoit les types des deux projets (R2) ; aucune attente changée.
+- Aucun autre fichier d'un autre chantier n'est touché : le point 3 n'a pas commencé.
+
+**Résultat vérifié — commandes et sorties (après les points 1 et 2).**
+
+- `npm run typecheck` : aucune erreur. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- `npx vitest run tests/integration/equipe-droits-s3a-` : 4 fichiers, 26 essais, verts.
+- `npx vitest run tests/unit/access.test.ts tests/unit/equipe-droits- tests/unit/migrations-frozen.test.ts
+  tests/unit/partage-projet.test.ts` : 28 fichiers, 505 verts, 1 sauté.
+- `npx vitest run tests/integration/equipe-droits- tests/integration/partage-projet tests/integration/access.test.ts` : 38
+  fichiers, 228 verts, **5 rouges, tous de la liste, aux lignes dites** (`access.test.ts` l. 79, `equipe-droits-1c-n1` l. 145,
+  `equipe-droits-g1a-sens-inchange` l. 280, `partage-projet-deux-postes` l. 136, `partage-projet` l. 207).
+- `npx vitest run tests/unit` (une fois, à la fin) : 1 177 fichiers, 15 247 essais : 15 198 verts, 49 sautés, **0 rouge**.
+- `npx vitest run tests/integration` (une fois, à la fin) : ⟦INTEG2⟧
+- Les 5 e2e : **non rejoués** (ils appartiennent au point 3, non commencé).
+- Contrôle des chevauchements à la fin : ⟦OVERLAPS2⟧
+
+**Gestes du second compte avalés, vus en lisant les 24 fichiers (recherche partielle : `.catch(` et `rejects.toBeTruthy()`
+sur les appels du poste N seulement).** `a5-projet-corbeille-deux-postes` l. 218 : `projects.restore` par Nina suivi de
+`.catch(() => undefined)` — aujourd'hui refusé `FORBIDDEN` et avalé : l'essai l. 208-222 reste rouge pour sa l. 211, mais cette
+ligne-là serait verte pour une mauvaise raison. `t4-colonnes-deux-postes` l. 272-273 et `t4-deux-postes` l. 327 :
+`rejects.toBeTruthy()` sur un compte à rôle libre (refus voulu par l'essai, non concerné). Rien d'autre vu sous ces deux formes.
+
+**Limites.**
+
+- **Un poste seulement**, comme S3a-1b : R1 n'est prouvé ni sur deux postes ni au point (S3b). `partage-projet-deux-postes`
+  (rouge l. 136, de la liste) ne dit rien de R1.
+- **Pour le propriétaire** : la liste des accès d'un projet dit « Modification » pour un compte qui supprime aussi, jusqu'à
+  S3a-2a. Dans cette liste, choisir « Modification » pour un tel compte lui retire la Suppression.
+- Le point 3 entier reste à faire : 24 fichiers, 5 e2e, plus les quatre fichiers ci-dessus si la coordination les attribue.
+- Rien n'est essayé à l'écran (aucun e2e rejoué).
+
+**Demandes au coordinateur.**
+
+1. **Les quatre fichiers rouges hors liste** (`t11-boutons-forge`, `t11-echeance-forge`, `t11-repetition-forge`,
+   `t12-regles-forge`) : qui les reprend, et sous quelle forme ? **Proposition** : forme (a) par une ligne dans le montage commun
+   `tests/integration/t11-montage.ts` (après la l. 130, la Suppression donnée à Nina), plus un essai (b) à part ; cela touche
+   14 fichiers d'essais par leur montage et demande une extension du registre (moment B) et une annonce P-6 aux chantiers T11 et
+   T12. Je n'ai rien touché.
+2. **La reprise des 24 fichiers et des 5 e2e (point 3)** : la consigne tient-elle telle quelle une fois la demande 1 tranchée ?
+   Je ne l'ai pas commencée (« arrêt et demande, avant toute reprise »).
+3. J'ai lu « avant toute reprise » comme « avant le point 3 » et fait les points 1 et 2 (corrections sur mes fichiers, sans
+   rapport avec les quatre rouges). Si l'arrêt devait précéder le point 1, les commits `1c66b798e` et `ec7d971f0` sont séparés.
+4. **À dire au propriétaire, en plus de la demande 5 de S3a-1b** : un compte en Modification ne met plus de côté ni ne fait
+   revenir un bouton, une carte qui se répète, une règle automatique ; **[H]** l'avance d'une échéance répétée lancée par un tel
+   compte ne se termine plus entièrement (la carte précédente n'est plus archivée) — supposé à la lecture, non mesuré à l'écran.
+5. R3 : faut-il remesurer les 64 pertes sur tout l'espace par un essai (`tests/unit/equipe-droits-s3a-ecart.test.ts`) ? Le
+   chiffre vient de la relecture du moment C.
+
 ### Journal de S3a-1b
 
 *(Session S3a-1b, 2026-12-02 ; branche `claude/equipe-droits-s3a-1b`, partie de `8a433ce87` ; UC-08, UC-36 ; passage CH-297.)*
