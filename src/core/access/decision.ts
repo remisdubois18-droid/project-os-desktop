@@ -21,7 +21,7 @@ import type {
 import type { Condition } from '../contracts/method';
 import { evaluateCondition } from '../domain/conditions';
 import { DEFAULT_GROUP, NATURE_LABELS, groupLabel, type CapabilityRule } from './catalog';
-import { MANAGER_READ_PERMISSIONS, MANAGER_READ_ROLE_ID, MANAGER_READ_ROLE_NAME, type DerivedRead } from './sharing';
+import { MANAGER_READ_PERMISSIONS, MANAGER_READ_ROLE_ID, MANAGER_READ_ROLE_NAME, profileOfRole, type DerivedRead, type ProfileGrant } from './sharing';
 import type { CallTarget } from './targets';
 
 /** Valeur de règle qui désigne le compte courant (son nom, tel qu'utilisé dans les champs « personne »). */
@@ -150,6 +150,14 @@ export interface AccessState {
    * (`derivedReads`), jamais enregistrées. Lecture seule : uniquement les permissions du rôle Lecture, sur un projet.
    */
   derivedReads?: readonly DerivedRead[] | undefined;
+  /**
+   * Droits calculés des profils (droits simples, S3a-1a) : calculés par l'appelant (`profileGrants`), jamais enregistrés.
+   * **Absent** (tout état construit avant S3a-1b) : chaque lecteur lit les `permissions` enregistrées de chaque rôle, rôles
+   * système compris, comme avant les profils. **Présent** : les `permissions` d'un rôle qui porte un profil et celles de
+   * `systeme-lecture`, `systeme-modification`, `systeme-suppression` ne sont **jamais lues** (`profileOfRole`) ; leurs
+   * droits sont ceux de ce champ. Rôles d'avant et « Partage : Propriétaire » : lus dans leur ligne, dans les deux cas.
+   */
+  profileGrants?: readonly ProfileGrant[] | undefined;
 }
 
 export interface Grant extends AccessGrantReason {
@@ -161,10 +169,13 @@ export interface Grant extends AccessGrantReason {
 export function grantsFor(state: AccessState, accountId: string, rule: CapabilityRule, projectName: ProjectNames): Grant[] {
   const roles = new Map(state.roles.map((r) => [r.id, r]));
   const out: Grant[] = [];
+  const computed = state.profileGrants;
   for (const asg of state.assignments) {
     if (asg.accountId !== accountId) continue;
     const role = roles.get(asg.roleId);
     if (!role) continue;
+    // Champ présent : un rôle à profil (ou système à profil de base) n'est jamais lu dans sa ligne.
+    if (computed !== undefined && profileOfRole(role) !== undefined) continue;
     role.permissions.forEach((perm: AccessPermission, index) => {
       if (!selectorCovers(perm.grant, rule)) return;
       const scope = intersectScope(asg.scope, perm.scope);
@@ -181,11 +192,32 @@ export function grantsFor(state: AccessState, accountId: string, rule: Capabilit
       });
     });
   }
+  for (const g of computed ?? []) {
+    if (g.accountId !== accountId) continue;
+    const held: AssignmentScope = g.projectId === null ? { kind: 'workspace' } : { kind: 'project', projectId: g.projectId };
+    g.permissions.forEach((perm, index) => {
+      if (!selectorCovers(perm.grant, rule)) return;
+      const scope = intersectScope(held, perm.scope);
+      if (!scope) return;
+      out.push({
+        assignmentId: g.assignmentId,
+        roleId: g.roleId,
+        roleName: g.roleName,
+        permissionIndex: index,
+        scope,
+        scopeText: scopeText(scope, projectName),
+        rule: perm.rule ?? null,
+        ruleText: ruleText(perm.rule),
+      });
+    });
+  }
   for (const d of state.derivedReads ?? []) {
     if (d.accountId !== accountId) continue;
-    MANAGER_READ_PERMISSIONS.forEach((perm, index) => {
+    // Née de profils : seulement les lectures qu'elle porte ; sinon tout `MANAGER_READ_PERMISSIONS`, comme avant.
+    (d.permissions ?? MANAGER_READ_PERMISSIONS).forEach((perm, index) => {
       if (!selectorCovers(perm.grant, rule)) return;
-      const scope: EffectiveScope = { kind: 'project', projectId: d.projectId };
+      const scope = intersectScope({ kind: 'project', projectId: d.projectId }, perm.scope);
+      if (!scope) return;
       out.push({
         assignmentId: `${MANAGER_READ_ROLE_ID}:${d.viaAccountId}:${d.projectId}`,
         roleId: MANAGER_READ_ROLE_ID,
