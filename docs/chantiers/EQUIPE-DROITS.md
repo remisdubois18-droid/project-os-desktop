@@ -4830,6 +4830,171 @@ par cas, propositions et coût, commandes et sorties réelles, limites, demandes
 
 ### Journal de S0-D6
 
+- **Point 1, mesure** (tête `01916cfb4`, aucun fichier de `src/` changé). Essai nouveau
+  `tests/integration/equipe-droits-s0d6-realignement.test.ts` (5 essais, tous passent), montage
+  `tests/integration/equipe-droits-s0d6-monde.ts` (aides **copiées** de `sync-realign.test.ts`, aucun essai existant importé ni
+  modifié). Contrôle des chevauchements au début (`--statique --chantier EQUIPE-DROITS`) : « aucun chevauchement trouvé ».
+  *(S0-D6, D-276.)*
+- **Montage [V]** : module témoin `s0d6`, table `s0d6_roles (id, name, permissions)` **répliquée**, de portée **espace**
+  (comme `access_roles` : `access/index.ts` l. 129 et l. 159). Migration `s0d6.0001_roles` : la table et une ligne d'identifiant
+  fixe `systeme-temoin` (`INSERT OR IGNORE`, permissions larges). Migration `s0d6.0002_reglage` : `ADD COLUMN reglage TEXT` ;
+  `UPDATE` de `systeme-temoin` (`reglage` rempli, `permissions` vidées) ; `INSERT OR IGNORE` d'une ligne d'identifiant fixe
+  nouvelle, `exemple-temoin`. « Logiciel d'avant » : sans `0002` (`migrations.filter`) ; « à jour » : avec. Le poste d'origine
+  et le point sont d'avant, l'archive du point est faite par ce logiciel ; deux lignes d'avant (`avant-etroit`, `avant-large`)
+  y sont posées avant l'archive. Le montage tient : rien n'est marqué [H] faute de montage. *(S0-D6, D-276.)*
+- **Par quelle voie arrivent les lignes d'un rôle [V, lu]** : `access_roles` est répliquée (`access/index.ts` l. 129) ;
+  `access.createRole`, `updateRole`, `deleteRole`, `assign`, `unassign` ne sont pas dans `uncapturedMethods` (l. 131-148) : elles
+  sont captées et **rejouées** au point puis au tirage sur chaque poste. À la **jonction** et au **réalignement**, les lignes
+  viennent de la **copie servie** par le point (archive faite par le logiciel du point, `sync-server/authority.ts` l. 708-726),
+  jamais de l'ancienne copie du poste : `common` (`realign.ts` l. 921-926) ne sert qu'aux tables propres au poste et au journal.
+  Une **migration** qui écrit dans la table n'est **pas** une écriture répliquée : chaque logiciel la passe pour lui-même.
+  *(S0-D6, D-276.)*
+- **(iv) Jonction d'un poste neuf à jour sur le point d'avant [V]** : **acceptée** (aucun refus, aucun avertissement). La copie
+  servie n'a pas la colonne ; à l'ouverture, la migration du poste passe sur les lignes du point : `systeme-temoin` a `reglage`
+  rempli et `permissions` = `[]` ; `exemple-temoin` est créée ; les deux lignes d'avant gardent leurs permissions, `reglage` NULL.
+  Le poste **diffère alors du point** sur la table répliquée (`differingTables` = `['s0d6_roles']`) sans aucune ligne dans
+  `sync_ops`. Le point garde les permissions d'avant. *(S0-D6, D-276.)*
+- **(ii) Réalignement réel du poste à jour sur le point d'avant [V]** (retrait d'un accès, `realigned: true`, « réalignement
+  effectué »). La colonne n'est **pas perdue** : `alignPreparedSchema` (`realign.ts` l. 804-818, appelé l. 871) rejoue la
+  migration du poste sur la copie servie. L'hypothèse **[H]** du § 7.3 de la conception (« colonnes communes », l. 923-925) est
+  **fausse pour une table répliquée** : ce passage ne recopie pas les rôles. Ligne par ligne, avant → après sur le poste :
+  1. `systeme-temoin` (rôle système) : `reglage` rempli, `permissions` `[]` → **identique** (la migration rejouée la remplit) ;
+  2. `profil-admin` (créée sur le poste à jour, `reglage` rempli, jamais tenue par le point) → **la ligne n'existe plus** ;
+  3. `avant-etroit` (ligne d'avant, intacte) → **identique**, `reglage` NULL ;
+  4. `avant-large` convertie sur le poste (`reglage` rempli, `permissions` `[]`) → revient avec ses **permissions d'avant,
+     larges**, `reglage` NULL : c'est l'état du point, qui n'a jamais changé ;
+  5. `exemple-temoin` supprimée sur le poste → **recréée** par le rejeu (`INSERT OR IGNORE`).
+  Le bilan montré à la personne ne dit rien de ces lignes. Le point n'a pas bougé. *(S0-D6, D-276.)*
+- **(iii) Chemin des écritures [V] par écriture façonnée** (poste à jour de l'administratrice, trois lignes `pending` posées dans
+  `sync_ops`, modèle `craftOp`) : (a) `access.createRole` avec `profile` → le point d'**aujourd'hui** refuse `UNSUPPORTED`
+  (`access/index.ts` l. 85-87) ; (b) `access.createRole` avec une clé inconnue du contrat → refus `VALIDATION`, « Paramètres
+  invalides. » : le schéma est strict (`z.strictObject`, `core/contracts/api/access.ts` l. 740-741) et le contrôle se fait avant
+  le gestionnaire (`src/backend/api/dispatcher.ts` l. 287-296, atteint par `port.replay`, `authority.ts` l. 813) ; la clé n'est
+  **ni retirée ni ignorée**, rien n'est écrit ; c'est ce que ferait un point **d'avant S1** d'un `profile` ; (c) `access.assign`
+  du rôle que le point n'a pas → refus `NOT_FOUND`, « l'opération « access.createRole » de ce poste dont elle dépend a été refusée
+  au point » (`authority.ts` l. 1198-1211). Le poste **n'est pas arrêté** : `ok: true`, « 3 refusées par le point » ; il garde
+  chaque écriture dans `sync_ops`, `state = 'refused'`, avec le code et le message du point (`sync/service.ts` l. 2959). Au
+  point : aucun rôle, **aucune attribution orpheline**, trois lignes `refused` dans `sync_authority_log`. **[H]** non mesuré : ce
+  que devient, sur le poste, l'effet local d'une vraie écriture refusée (ici façonnée, sans effet local) ; par (ii), la ligne
+  locale reste jusqu'au prochain réalignement, puis disparaît. *(S0-D6, D-276.)*
+- **(v) Cas inverse [V]**, deux mesures. Jonction d'un poste d'avant sur un point à jour : **refusée**, `WORKSPACE_TOO_NEW`,
+  « Cette sauvegarde provient d'une version plus récente du logiciel (migrations inconnues). Mettez le logiciel à jour pour la
+  restaurer. », détail `unknownMigrations: ['s0d6.0002_reglage']`. Le refus vient de la restauration de la copie servie
+  (`src/backend/modules/backup/archive.ts` l. 791-797), avant toute ouverture ; `db/migrations.ts` l. 42 est le même refus pour
+  l'ouverture d'un espace. Point **mis à jour après** la jonction d'un poste d'avant (point arrêté puis rouvert avec `0002`, même
+  port) : le tirage **continue** (`ok: true`) ; le poste garde ses lignes d'avant (il décide localement avec les permissions
+  d'avant, le point avec le réglage) ; au retrait d'un accès, « réalignement refusé : Cette sauvegarde provient d'une version
+  plus récente… L'espace précédent a été rouvert. », `needs_realign` gardé, et la copie gardée tient encore les lignes du projet
+  retiré (état réel, zone SD, hors de cette étude). *(S0-D6, D-276.)*
+- **Limites du point 1 [O]** : le témoin n'a pas de méthode d'API, ses lignes « locales » sont écrites dans la base ; les deux
+  logiciels ne diffèrent que par une migration (aucun autre écart de code entre versions n'est monté) ; `access_roles` elle-même
+  n'est pas mesurée (aucune colonne récente à cette tête), ce qui est dit d'elle vient du témoin et de la lecture du code.
+  *(S0-D6, D-276.)*
+- **Point 2, mesures d'appui** (`tests/integration/equipe-droits-s0d6-consequences.test.ts`, 3 essais, tous passent) **[V]** :
+  (1) point **à jour** et poste à jour : une ligne tenue par le point avec son `reglage` revient **telle quelle** au réalignement
+  (aucune migration à rejouer) ; (2) poste d'origine d'avant, point à jour : l'**inscription du poste d'origine est refusée**
+  (`VALIDATION`, « inscription refusée », détail `differingTables: ['s0d6_roles']`) : la migration du point a changé la ligne
+  d'identifiant fixe sans écriture, et la concordance compare les tables répliquées (`sync/service.ts` l. 2008, l. 2052-2070) ;
+  (3) poste d'origine à jour, point d'avant : le point ne démarre pas sur l'archive (`WORKSPACE_TOO_NEW`). *(S0-D6, D-276.)*
+- **Point 2, conséquence par cas** (poste **à jour**, point **d'avant** ; « au point » = ce que le point accepte d'un envoi,
+  « sur le poste » = le contrôle local et l'écran). Comparaison avec les droits **d'aujourd'hui**. *(S0-D6, D-276.)*
+
+  | Cas | Sur le poste à jour, après jonction ou réalignement | Au point d'avant | Verdict |
+  |---|---|---|---|
+  | Rôle système « Lecture », « Modification », si la **migration** de S3a remplit `profile` (e) | profil rempli à chaque fois (mesure (ii) 1, (iv)) | permissions d'avant | **inchangés** au point ; **plus étroits** sur le poste ; jamais plus larges qu'aujourd'hui |
+  | Rôle système, si `profile` est rempli **autrement** que par la migration (à l'ouverture, par une écriture) | la ligne revient du point : `profile` NULL, permissions d'avant (mesure (ii) 4) | permissions d'avant | **plus larges que ce que le poste montrait** (la Modification retrouve la suppression) ; égaux à aujourd'hui |
+  | Rôle système nouveau « Suppression », créé par la migration | recréé à chaque fois (mesure (ii) 5) | n'existe pas | ligne **inchangée** ; ses attributions : voir la dernière ligne |
+  | Profil créé par l'administrateur **avant** la mise à jour du point | création refusée par le point (mesure (iii) a, b) ; la ligne n'existe que sur ce poste, puis **disparaît** au réalignement (mesure (ii) 2) | jamais tenu | **plus étroits** ; rien sur les autres postes |
+  | Profil créé par l'administrateur **après** la mise à jour du point | tenu par le point, revient tel quel (mesure d'appui 1) | tenu | **inchangés** |
+  | Rôle d'avant, jamais touché | identique (mesure (ii) 3) | identique | **inchangés** |
+  | Rôle d'avant converti en profil sur le poste, par une écriture | écriture refusée ; revient en rôle d'avant au réalignement (mesure (ii) 4) | permissions d'avant | **plus larges que ce que le poste montrait** ; égaux à aujourd'hui |
+  | Attribution d'un profil que le point n'a pas | refusée `NOT_FOUND` (mesure (iii) c) ; locale, puis **perdue** au réalignement (la copie servie ne l'a pas) | aucune ligne orpheline | **plus étroits** : attribution perdue, jamais orpheline au point |
+
+- **Ce qui borne tout le tableau [V]** : le point d'avant **refuse** toute écriture qui porte `profile` (rien d'accepté « en
+  perdant le champ »), donc aucun profil, aucune attribution de profil et aucune conversion n'existe ailleurs que sur le poste qui
+  l'a faite. Aucun cas mesuré ne donne **plus qu'aujourd'hui**. Les deux lignes « plus larges que ce que le poste montrait » sont
+  un retour **silencieux** à l'état du point : c'est le défaut à traiter (écran et bilan), pas une élévation. *(S0-D6, D-276.)*
+- **Sens inverse (point à jour, poste d'avant) [V] pour le refus, [H] pour le tirage** : le poste d'avant ne peut ni rejoindre
+  ni se réaligner (mesure (v)) ; il tire encore. **[H, lu, non mesuré]** : une `access.createRole` avec `profile` acceptée par le
+  point à jour et tirée par un poste d'avant y échoue au contrôle des paramètres (`dispatcher.ts` l. 287) ou sur `UNSUPPORTED`,
+  est notée « échec » dans `sync_received` (`sync/service.ts` l. 3110-3125) et n'est pas rejouée après la mise à jour du poste ;
+  les attributions de ce profil échouent de même : droits **plus étroits** sur ce poste jusqu'à un réalignement ou une
+  jonction. Non mesurable à cette tête (`profile` y est `UNSUPPORTED` partout) : **à mesurer par S3b**. *(S0-D6, D-276.)*
+- **Propositions (a) à (g), coût, reste ouvert, ce que la personne verrait.** *(S0-D6, D-276.)*
+
+  | | Coût | Ce qu'elle couvre | Ce qu'elle laisse ouvert | Ce que la personne voit |
+  |---|---|---|---|---|
+  | (a) droits des rôles système lus dans le code | faible (S3a) | un rôle système revenu sans `profile` ou avec ses permissions d'avant, par n'importe quelle voie | profils de l'administrateur, attributions | rien |
+  | (b) profil enregistré avec des permissions vides | nul (déjà la forme du § 2.4) | une colonne perdue sur une ligne **gardée** donne moins | au réalignement c'est la **ligne** qui disparaît, pas la colonne : (b) n'y joue pas | rien |
+  | (c) refuser de réaligner ou de synchroniser face à un point plus ancien | fort : le poste ne connaît la version du point qu'au réalignement et à la jonction (migrations manquantes de la copie servie) ; pour le tirage et l'envoi il faut l'ajouter au protocole (zone SD, contrat) | tout le tableau | un poste mis à jour en premier ne travaille plus ; avec (v), toute mise à jour devient un arrêt de l'équipe | « Synchronisation bloquée tant que le point n'est pas à jour » |
+  | (d) autre | — | — | — | — |
+  | (e) la migration de S3a remplit `profile` des rôles système et vide leurs `permissions` | faible ; la migration doit être **déterministe**, par identifiant fixe, et rejouable sur des lignes d'avant | rôles système à chaque jonction et réalignement (**mesuré**) | profils de l'administrateur que le point n'a jamais tenus : rien (la ligne n'est pas servie) ; l'inscription d'un poste d'origine d'avant sur un point à jour est refusée (mesure d'appui 2) | rien au réalignement ; un refus d'inscription dans le cas d'appui 2 |
+  | (f) plancher de version | moitié « poste » : **déjà l'état réel**, plus tard et en mots techniques (le point refuse, le poste garde « refusée ») ; moitié « point refuse un poste plus récent » : protocole (zone SD) | création, changement et attribution de profils face à un point d'avant | le retour silencieux au réalignement | aujourd'hui « Paramètres invalides. » ou « … pas encore disponibles dans cette version. » |
+  | (g) lecture prudente d'un rôle « marqué profil » sans `profile` | moyen | rien de plus que (a) : la marque voyage avec la ligne, et le point d'avant ne tient **aucune** ligne de profil ; pour un rôle système la marque est l'identifiant, c'est (a) | tout le reste | rien |
+
+- **Proposition [P] pour S3a : (e) + (a) + (b), ensemble ; ni (c), ni un blocage (f).** Raisons : (e) est mesurée et règle le
+  cas craint par le § 7.3 ; (a) tient même si une ligne système arrive par une voie non prévue (c'est la mutation déjà demandée à
+  S3b : « au point, lire les permissions enregistrées d'un rôle système ») ; (b) ne coûte rien. Trois compléments, pour S3b et S4,
+  sans blocage : **(1)** dire en mots le refus du point d'avant (« Le point n'est pas encore à jour : ce profil n'existe que sur
+  ce poste et n'est pas appliqué à l'équipe. ») ; **(2)** dire au bilan du réalignement les profils et attributions de ce poste
+  retirés (la copie servie fait foi) ; **(3)** écrire dans le guide l'ordre « le point, puis les postes », sachant qu'un poste
+  d'avant ne rejoint ni ne se réaligne sur un point à jour (mesure (v)) et qu'un poste d'origine d'avant ne s'y inscrit pas
+  (mesure d'appui 2). La décision revient à la coordination au moment A de S3a. *(S0-D6, D-276.)*
+- **Contraintes que la mesure pose à la migration de S3a [P]** : tout ce qu'elle écrit dans `access_roles` doit dépendre du seul
+  identifiant fixe et de la ligne servie (elle est rejouée sur les lignes d'un point d'avant à chaque réalignement) ; elle ne
+  doit **rien** écrire qui dépende d'un choix de l'administrateur (ce choix serait refait à l'identique ou perdu) ; les exemples
+  livrés n'y ont pas leur place (point 3). *(S0-D6, D-276.)*
+- **Point 3, exemple de profil supprimé ailleurs : code lu [V, lu]**. Les rôles système sont créés par `INSERT OR IGNORE` dans
+  `access.0003` (`access/migrations.ts` l. 98-107) : une migration passe **une fois par base**, à l'ouverture
+  (`workspace/manager.ts` l. 325), et une fois de plus sur chaque **copie servie par un point d'avant** (`alignPreparedSchema`).
+  Une suppression est une écriture répliquée : `access.deleteRole` (`access/service.ts` l. 5259-5281) rend `NOT_FOUND` si la ligne
+  n'est pas là, refuse un rôle système (`isSharingRole`) et un rôle encore attribué, puis fait `DELETE FROM access_roles` ;
+  l'écriture est captée et rejouée au point et au tirage. Rien, nulle part, ne retient qu'un identifiant fixe a été supprimé.
+  *(S0-D6, D-276.)*
+- **Point 3, ce qui se passerait si les exemples étaient créés par la migration** (mesuré sur le témoin,
+  `tests/integration/equipe-droits-s0d6-exemple.test.ts`, 2 essais, et mesure (ii) 5 ; la suppression « répliquée » y est posée
+  dans la base, le témoin n'ayant pas de méthode) : **(A)** poste d'avant au moment de la suppression, mis à jour après : sa
+  migration **recrée** l'exemple, que le point n'a plus **[V]** ; **[H, lu]** la suppression qu'il avait tirée avait échoué
+  `NOT_FOUND` (ligne absente) et n'est pas rejouée ; **(B)** point d'avant au moment de la suppression (faite sur un poste à
+  jour ; **[H, lu]** le point la refuse `NOT_FOUND`), mis à jour après : sa migration **recrée** l'exemple, qu'il sert ensuite
+  à toute jonction et tout réalignement, y compris au poste qui l'avait supprimé **[V]** ; **(C)** poste à jour face à un point
+  d'avant : l'exemple supprimé **revient à chaque réalignement** **[V]** ; **(D)** tout le monde à jour au moment de la
+  suppression : il ne revient pas (aucune migration ne repasse) **[H, lu]**. Un exemple revenu en (A) n'existe que sur ce poste :
+  le point refuse son attribution (`NOT_FOUND`, mesure (iii) c), il ne donne donc aucun droit à l'équipe ; en (B) il revient
+  pour tous. *(S0-D6, D-276.)*
+- **Point 3, marque proposée [P] (non codée)**. **Premier choix : aucune marque, parce que les exemples ne sont pas créés par
+  une migration.** Ils sont créés par des écritures répliquées ordinaires (`access.createRole` avec `profile`), une fois, sur
+  le geste d'un administrateur (« Ajouter les profils d'exemple », dans « Membres et rôles »). Ils se suppriment comme tout
+  profil et rien ne les recrée ; face à un point d'avant, la création est refusée et dite (mesure (iii)). Coût : un bouton ; et
+  la réponse 1 de D-276 dit que l'outil « livre » les exemples : un geste pour les obtenir **se voit**, c'est à dire au
+  propriétaire. **Second choix, si les exemples doivent exister sans geste** : la migration les crée, et `access.deleteRole`
+  d'un identifiant d'exemple pose, dans la même transaction, une ligne `example_removed.<id>` dans `access_settings` (table
+  répliquée, aucune méthode nouvelle) ; la création lit cette ligne. Cette marque **ne suffit pas seule** : un logiciel d'avant
+  ne la pose pas ((A) et (B)). Il faut avec elle : l'ordre « le point, puis les postes » tenu (plus de (B)), et un réalignement
+  du poste après sa mise à jour (la copie d'un point à jour est servie sans rejeu de migration : plus de (A)) ; (C) reste
+  tant que le point est d'avant. Le premier choix est le plus simple et le seul sans cas restant. *(S0-D6, D-276.)*
+- **Rejeu final [V]** : `npx vitest run` des trois essais nouveaux et de `tests/integration/sync-realign.test.ts`, un seul
+  vitest à la fois : « Test Files 4 passed (4), Tests 27 passed (27) » (5 + 3 + 2 + 17) ; `npm run typecheck` : sans erreur ;
+  `npm run lint:boundaries` : « Frontières d'architecture : conformes. » ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` au début et à la fin : « aucun chevauchement
+  trouvé ». `git diff 01916cfb4 -- src` : vide. `sync-realign-sauvegardes-magasin.test.ts` non rejoué (aucune aide reprise).
+  *(S0-D6, D-276.)*
+- **Limites [O]** : (1) tout est mesuré sur une table témoin, pas sur `access_roles` ; (2) les deux logiciels ne diffèrent que
+  par une migration : un écart de code entre versions (schéma strict d'avant S1, services qui nomment la colonne) est **lu**,
+  pas monté ; (3) la mesure (iii) est une écriture façonnée sans effet local ; (4) le tirage d'un profil par un poste d'avant et
+  la reprise après sa mise à jour ne sont pas mesurables à cette tête ; (5) les suppressions du point 3 sont posées dans la base ;
+  (6) aucun essai du produit assemblé (e2e) : étude, rien n'est livré aux comptes. *(S0-D6, D-276.)*
+- **Demandes au coordinateur** : **1.** trancher la proposition du point 2 au moment A de S3a ((e) + (a) + (b) proposée).
+  **2.** corriger le § 7.3 de la conception (l'hypothèse « colonnes communes » ne vaut pas pour une table répliquée ; la colonne
+  est recalculée par le rejeu de la migration, les lignes viennent du point). **3.** donner à **S3b** : la mesure du tirage d'un
+  profil par un poste d'avant puis mis à jour (limite 4), les mots du refus du point d'avant et la ligne du bilan du
+  réalignement (compléments 1 et 2 du point 2). **4.** faire trancher par le propriétaire le premier choix du point 3 (un geste
+  pour obtenir les exemples) : il se voit. **5.** transmettre à **SD** (P-9) trois états réels relevés, hors de cette étude :
+  rien ne refuse un poste plus récent que le point (jonction, tirage, envoi, réalignement) ; un poste d'origine d'avant ne
+  s'inscrit pas sur un point à jour dès qu'une migration écrit dans une table répliquée (le message parle d'« écritures faites
+  sur ce poste », ce qui n'est pas la cause) ; après un réalignement refusé « version plus récente », la copie gardée tient
+  encore les lignes du projet retiré. *(S0-D6, D-276.)*
+
 ## Étape S2c — noyau pur des droits simples : relecture « corps par corps » des écritures ouvertes par la Modification (D-275, D-276), lancement (moment A, ORCH)
 
 - Préalables remplis : S2a et S2b intégrées (`src/core/access/profiles.ts`) ; moment C de S2b « conforme avec réserves » (réserve B1 : douze des seize méthodes « entité » se résolvent en produit à l'élément porteur, avec son type, par le crochet du module ; voir la note d'intégration de S2b). S2c est **préalable de
