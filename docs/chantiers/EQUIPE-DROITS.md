@@ -6028,20 +6028,36 @@ arrêt voulu au seuil de quinze. *(Orchestrateur, moment C, D-276.)*
 
 #### S3a-1b, relance 1 — corrections R1, R2, R4, R5 et reprise des 24 fichiers rouges *(Orchestrateur, moment A, D-276.)*
 
+- Relecture indépendante du moment A (niveau 3, Fable 5.2) : « prête avec corrections » ; dix corrections reprises (liste du
+  partage sans toucher `levelOf`, `write` qui retire la Suppression, transfert de propriétaire, `a5b`, `a5-projet-corbeille`
+  par un transfert à Nina, essai (b) à part, `tests/integration/access.test.ts`, passe complète de l'intégration avant le
+  point 1, seuil, S2c-2c en parallèle). *(Orchestrateur, moment A, D-276.)*
+
 - **Niveau 3 : Fable 5.2, effort moyen.** Raison : droits (le retrait d'un accès doit retirer la Suppression ; les essais repris
   prouvent la réplication des gestes de Suppression sur deux postes). **Même branche** `claude/equipe-droits-s3a-1b` : partir de sa
   tête `ba5f49055`, puis **fusionner d'abord** `claude/orch-sauvegarde` (tête du lancement, qui contient S2c-2b et cette consigne)
   et le dire au journal. **UC** : UC-08, UC-36. Passage **CH-297** (étendu à cette relance, liste des fichiers ci-dessous). Une
-  autre session (S2c-2c) tient `src/core/access/profiles.ts` et les essais `tests/unit/equipe-droits-s2c-*` : n'y touche pas. *(Orchestrateur, moment A, D-276.)*
+  autre session (S2c-2c) tient `src/core/access/profiles.ts` et les essais `tests/unit/equipe-droits-s2c-*` : n'y touche pas.
+  S2c-2c change `profiles.ts`, que le service appelle depuis S3a-1b : ne pas refusionner `claude/orch-sauvegarde` en cours de
+  route ; à l'intégration de la seconde des deux branches, la coordination rejoue `tests/unit/equipe-droits-s3a-ecart.test.ts` et
+  `tests/integration/equipe-droits-g1a-sens-inchange.test.ts` et corrige le tableau (53, 64) s'il bouge. *(Orchestrateur, moment A, D-276.)*
 - **Point 1, un commit (code)** — `src/backend/modules/access/service.ts` :
   (a) **R1** : `setProjectLevel` retire aussi l'attribution de ce compte sur ce projet dont le rôle est `DELETE_SHARING_ROLE_ID`
   (filtre : `a.accountId === account.id && a.scope.kind === 'project' && a.scope.projectId === projectId && (levelOfRole(a.roleId)
   !== null || a.roleId === DELETE_SHARING_ROLE_ID)`, en gardant l'exclusion du Propriétaire) ; `shareProject` ne sort plus tôt
-  (l. 5620) quand le compte tient encore « Partage : Suppression » sur ce projet ; la liste du partage (`projectSystemAssignments`,
-  `access/sharing.ts` l. 11-13, lecture seule ici si elle est hors CH-297 : sinon la changer et le dire) montre un compte qui ne
-  tient que la Suppression sur le projet. Essais : Suppression, puis `none` → `items.delete` refusé et le compte absent des
-  attributions ; Suppression, puis `read` → `items.delete` refusé, la Lecture tenue ; le compte en Suppression seule paraît
-  dans `shares` (avec quel niveau affiché : le dire ; l'écran est S4).
+  (l. 5620) quand le compte tient encore « Partage : Suppression » sur ce projet. Conséquence voulue : `write` demandé pour un
+  compte en Modification + Suppression retire la Suppression (le partage simple pose exactement le niveau demandé). La liste du
+  partage : `projectSystemAssignments`, `ownerAssignments` et `levelOf` (`access/sharing.ts`) **ne changent pas** (`levelOf`
+  suppose un rôle de niveau) ; seule `sharesView` change. Niveau montré : `owner` pour le propriétaire ; sinon `write` dès que le
+  compte tient `DELETE_SHARING_ROLE_ID` sur ce projet (seul, avec la Lecture ou avec la Modification) ; sinon `levelOf`. Ce compte
+  figure dans `shares`, jamais dans `candidates`. Aucun contrat touché (`profileShares` reste à S3a-2a). Limite à écrire au
+  journal, pour le propriétaire : la liste dit « Modification » pour un compte qui supprime aussi, jusqu'à S3a-2a.
+  `transferProjectOwner` : l'ancien propriétaire perd aussi sa « Partage : Suppression » sur ce projet, quel que soit
+  `formerAccess`. Essais : Suppression, puis `none` → `items.delete` refusé et le compte absent des attributions ; Suppression,
+  puis `read` → `items.delete` refusé, la Lecture tenue ; Modification + Suppression, puis `write` → `items.delete` refusé, une
+  seule attribution (Modification) ; le compte en Suppression seule paraît dans `shares` avec `level: 'write'`, et absent de
+  `candidates` ; propriétaire qui tient aussi la Suppression, transfert avec `formerAccess: 'none'` → plus aucune attribution
+  sur le projet, `items.delete` refusé.
   (b) **R4** : `access.unassign` d'un rôle à profil illisible exige `[{ grant: { kind: 'all' }, scope: { kind: 'workspace' }, rule:
   null }]` (l. 5460). Essai.
   (c) **R5** : `access.createRole` avec `fromRole` d'un rôle qui porte un profil (`profileOfRole(source) !== undefined`) →
@@ -6054,42 +6070,60 @@ arrêt voulu au seuil de quinze. *(Orchestrateur, moment C, D-276.)*
 - **Point 3, reprise des rouges, un commit par groupe**. Forme **(a)** : après le partage en écriture du second compte, une ligne
   `await <poste>.call('access.assign', { accountId: <second>.id, roleId: 'systeme-suppression', scope: { kind: 'project',
   projectId } })`, pour que l'essai garde son objet (la réplication du geste) ; et, dans chaque fichier en (a) où le geste est une
-  perte décidée, **une** attente de plus : le même geste par un compte en Modification seule → `FORBIDDEN`. Forme **(b)** :
+  perte décidée, **un** essai de plus, à part, en fin de fichier (son propre montage, partage en Modification sans
+  `access.assign`) : le même geste par le second compte → `FORBIDDEN`, rien d'écrit. Jamais dans un essai existant : un refus
+  laisse une trace `access.denied` sur le poste et fausserait les comparaisons entre postes. Forme **(b)** :
   l'attente devient le refus (`FORBIDDEN`), et le geste réussi est fait par un compte qui a le droit (Suppression ou
   propriétaire), titre de l'essai ajusté. Forme **(c)** : liste attendue complétée ou instantané refait, dit ci-dessous.
-  - (a) + une (b) : `a5-projet-corbeille-deux-postes` (`projects.close` et `projects.delete` : faits par le propriétaire, ou (b),
-    ce sont des gestes sur le projet entier), `a5b-fiche-supprimee-deux-postes` (Suppression posée dans `projects()` quand
-    `level === 'write'` ; l. 187-197 repasse le second compte en Lecture : le retrait de la Suppression doit venir de R1, le
-    vérifier), `bao12-raci-deux-postes`, `bao2-replication`, `bao22-deux-postes`, `d1b-colonnes-deux-postes`,
+  - (a) + une (b) : `a5-projet-corbeille-deux-postes` (les gestes de Nina sur le projet entier, `projects.close`,
+    `projects.reopen`, `projects.delete`, `projects.restore` (l. 183, 203, 211, 218, 246, 247), gardent leur objet, la
+    concurrence entre deux postes : dans `projects()`, Nina devient **propriétaire** d'Alpha par `await
+    w.a.call('access.transferProjectOwner', { projectId: alpha.id, newOwnerId: w.nina.id, formerAccess: 'none', motif:
+    'Montage de l’essai' })`, à la place du partage en écriture ; Camille reste administratrice et garde ces gestes sur A. Si une
+    autre attente du fichier change, arrêt et demande. Un essai (b) nouveau en fin de fichier : Nina en Modification +
+    Suppression sur un projet → `projects.delete` et `projects.close` refusés `FORBIDDEN`, rien d'écrit), `a5b-fiche-supprimee-deux-postes` (Suppression posée dans `projects()` quand
+    `level === 'write'` ; l'essai l. 187-197 appelle `projects(w, 'read')` puis partage en écriture l. 191 : y ajouter la même
+    ligne `access.assign` juste après la l. 191 ; le retour en Lecture l. 197 doit retirer la Suppression par R1, le vérifier par
+    l'attente existante « refused »), `bao12-raci-deux-postes`, `bao2-replication`, `bao22-deux-postes`, `d1b-colonnes-deux-postes`,
     `d260-rejeu-juge-realignement`, `d2a-etiquettes-deux-postes`, `gantt-liens-rejeu`, `klibre-deux-postes`,
     `sondages-deux-postes`, `t4-colonnes-deux-postes`, `t4-deux-postes`, `t4-toutes-deux-postes`, `t5-modeles-deux-postes`.
   - (a) seul : `sondages-reunion` (`items.delete`, geste d'appui) ; `bao21-visa-deux-postes` (Suppression donnée à Lucie juste
-    avant le bloc « Circuit clos », pour que la garde `IMMUTABLE` réponde ; une (b) facultative).
+    avant le bloc « Circuit clos », suivie d'un `w.settle()` avant le `forge`, pour que la garde `IMMUTABLE` réponde ; une (b)
+    facultative).
   - (b) : `sondages-droits` (l'essai porte sur le droit : `survey.removeResponse` et `survey.remove` refusés à l'Éditrice,
     accordés à un compte en Suppression ou au propriétaire ; titre « crée, ouvre, saisit, lit, clôt ; ne retire ni une réponse ni
     un sondage ») ; `a5-projet-corbeille-api` (`projects.delete` : geste sur le projet entier, fait par le propriétaire) ;
     `equipe-droits-1c-n1` (intégration) l. 145.
   - (c) : `equipe-droits-g1a-sens-inchange` l. 280 (après R2) : instantané inchangé pour Marc, Sophie, Carla et Lina ; nouveau
     pour Paul, Tom et Nadia, avec une attente que chaque case est au plus l'ancienne (jamais un droit là où il n'y en avait pas) et
-    que les méthodes changées sont exactement celles du tableau du journal ; `access.test.ts` l. 79, `partage-projet.test.ts`
-    (intégration) l. 207, `partage-projet-deux-postes.test.ts` l. 136 : « Partage : Suppression » ajouté à la liste attendue.
+    que les méthodes changées sont exactement celles du tableau du journal ; `tests/integration/access.test.ts` l. 79 (« systeme-suppression »
+    ajouté) et l. 80 (`toHaveLength(5)`), `partage-projet.test.ts` (intégration) l. 207, `partage-projet-deux-postes.test.ts` l. 136 : « Partage : Suppression » ajouté à la liste attendue.
   - **e2e**, après `node scripts/build.mjs`, par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` :
-    `tests/e2e/fin-b1-archivage.spec.ts` tombera (l. 141-146, `projects.unarchive` perdu par la Modification) : forme (b), le
-    propriétaire sort le projet des archives, la Modification est refusée avec le motif lu à l'écran ; rejouer aussi
+    `tests/e2e/fin-b1-archivage.spec.ts` tombera (l. 141-146, `projects.unarchive` perdu par la Modification) : forme (b), la
+    Modification est refusée avec le motif lu à l'écran (« Vous n’avez pas le droit de sortir le projet des archives. »,
+    `ClosurePanel.tsx` l. 157-162 : note lue, bouton absent), puis `access.selectAccount` vers le propriétaire
+    (`owner.currentAccount.id`), `retrouver()`, clic « Sortir des archives » ; titre de l'essai ajusté ; rejouer aussi
     `fin-b1-roles.spec.ts`, `fin-b2-comptes.spec.ts`, `bao21-mentions.spec.ts`, `bao21-visa.spec.ts` (devraient tenir ; s'ils
     tombent, forme (a) ou (b) selon leur objet, dite au journal).
   - Chaque fichier repris : ancienne et nouvelle attente au journal (fichier, ligne), annonce P-6 au chantier qui le tient
     (une ligne au journal par chantier : corbeille A5, tableau T4/T5/D1b/D2a/KLIBRE, liens BAO-12 et GANTT-LIENS, sondages
     BAO-25, visa BAO-21, analyses BAO-22, sous-tâches BAO-2, FIN-B1, partage). Lire **toutes** les erreurs de chaque essai, pas
-    seulement la première. **Tout autre rouge** que ces 24 fichiers et ces 5 e2e : arrêt et demande. *(Orchestrateur, moment A, D-276.)*
+    seulement la première. **Tout autre rouge** que ces 24 fichiers et ces 5 e2e : il n'est pas repris ; le travail fait est
+    poussé, le rouge est nommé au journal (fichier, ligne, cause lue), et la session s'arrête sur une demande. Chercher aussi,
+    dans les 24 fichiers, les gestes de suppression du second compte avalés par `.catch(() => undefined)` (exemple :
+    `a5-projet-corbeille-deux-postes` l. 218) : verts pour une mauvaise raison, à nommer au journal. Groupes de commits : (a) +
+    (b), (a) seul, (b), (c), e2e ; R1 avant la reprise d'`a5b`. *(Orchestrateur, moment A, D-276.)*
 - **Fichiers** : `src/backend/modules/access/service.ts` ; `src/backend/modules/access/sharing.ts` (R1, liste du partage) ; les
   24 fichiers et les 5 e2e nommés (attentes et montage seulement, aucun autre changement) ; essais nouveaux
   `tests/integration/equipe-droits-s3a-*` ; cette fiche, sous « #### Journal de S3a-1b, relance 1 » seulement. **Jamais** :
   `profiles.ts`, `catalog.ts`, `sharing.ts` du noyau, `delegation.ts`, une migration (sauf correction de `access.0005` dite et
   empreintes refaites), un contrat, le registre, `src/renderer/**`, `.github/`. *(Orchestrateur, moment A, D-276.)*
 - **Rejeu** : les 24 fichiers ; `tests/integration/equipe-droits-` ; `tests/unit/access.test.ts`, `tests/unit/equipe-droits-` ;
-  `tests/unit/migrations-frozen.test.ts` ; un vitest à la fois ; puis `npx vitest run tests/unit` et `npx vitest run
-  tests/integration` en entier (deux passes, un à la fois) avec le nombre réel de rouges ; les 5 e2e ; `npm run typecheck` ;
+  `tests/unit/migrations-frozen.test.ts` ; un vitest à la fois. `npx vitest run tests/integration` en entier **une première fois
+  juste après la fusion, avant le point 1** (S3a-1b ne l'a jamais rejoué en entier) : tout rouge hors des 24 fichiers est rejoué
+  seul, puis comparé à `claude/orch-sauvegarde` ; s'il vient de la bascule : arrêt et demande, avant toute reprise. À la fin :
+  `npx vitest run tests/unit` puis `npx vitest run tests/integration`, une fois chacun, l'un après l'autre, avec le nombre réel
+  de rouges ; les 5 e2e ; `npm run typecheck` ;
   `npm run lint:boundaries` ; contrôle des chevauchements au début et à la fin. **Rapport** : UC, fichiers, chaque correction et
   son essai, chaque fichier repris (forme, avant, après), commandes et sorties réelles, mutations (R1 retiré : un essai rougit ;
   R4 et R5 retirés : un essai rougit chacun), limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
