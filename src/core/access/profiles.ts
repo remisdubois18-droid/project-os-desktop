@@ -510,13 +510,13 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'packs.record': 'REJEU, packs/service.ts l. 132-135 et `applyRecord` l. 142-174 : ne peut porter que l’ajout d’une version de pack ; même empreinte : rien ; autre contenu : refus ; ni effacement ni remplacement.',
   'portfolio.saveCriterion': 'portfolio/priorities.ts l. 155-226 : crée un critère de priorité ou en change le nom, le poids, le sens et le rang (`UPDATE` l. 172-181, qui ne touche pas `archived_at`) ; mettre de côté est `portfolio.archiveCriterion`.',
   'portfolio.setCapacity': 'portfolio/service.ts l. 767-817 : pose ou change une capacité partagée (`ON CONFLICT … DO UPDATE`, l. 792-801) ; `capacity: null` retire la ligne (l. 773-775), avant et après à l’historique : une capacité est un détail (§ 2.2).',
-  // Tenir la liste des personnes (S2c-2).
-  'people.add': null,
-  'people.markDistinct': null,
-  'people.rename': null,
-  'people.setAccount': null,
-  'people.unmarkDistinct': null,
-  'people.unmerge': null,
+  // Tenir la liste des personnes (S2c-2b).
+  'people.add': 'people/service.ts l. 120-134 : inscrit une personne (`INSERT`) ; nom déjà pris refusé ; lie le compte de même nom et borne l’historique des liens à ses dernières lignes (`trimLinks` l. 84-91).',
+  'people.markDistinct': 'people/service.ts l. 349-360 : note que deux noms sont deux personnes (`INSERT people_distinct`) ; ni personne ni autre écriture touchée.',
+  'people.rename': 'people/service.ts l. 143-168 : change le nom d’une personne (`UPDATE`), ou l’échange avec une de ses autres écritures ; ne fusionne pas : un nom porté par une autre personne est refusé.',
+  'people.setAccount': 'people/service.ts l. 190-245 : lie une personne à un compte ou la délie (`account_id = NULL`, l. 197) ; peut changer son nom et ses autres écritures (une écriture reprise comme nom cesse d’en être une, `DELETE people_aliases` l. 206 : un détail) ; la personne garde sa ligne.',
+  'people.unmarkDistinct': 'people/service.ts l. 363-371 : lève la note « deux personnes différentes » d’une paire de noms (`DELETE people_distinct`, l. 368) : une marque sur la liste, pas une personne ; la fusion est de nouveau proposée.',
+  'people.unmerge': 'people/service.ts l. 326-334 : retire une autre écriture d’une personne (`DELETE people_aliases`, l. 331) ; ne fait revenir aucune personne (aucune ligne `people` recréée, les temps déplacés par la fusion ne reviennent pas). Reste une Modification (§ 2.2) : la raison tient dans le corps.',
   // Ses propres heures (S2c-2).
   'timesheets.set': null,
   'timesheets.setRemaining': null,
