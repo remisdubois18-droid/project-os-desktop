@@ -12,7 +12,8 @@ import { S2C1_PLACES, editOpenedWrites } from './equipe-droits-s2c-tirage';
 /**
  * Lignes « non relues ». Au départ de S2c-1 : les 191. À sa fin : les 84 de S2c-2 (Réunions, Documents, Temps, hors des
  * projets, personnes, ses heures), et plus aucune dans les trois places de S2c-1. S2c-2b, place par place : 48 après
- * Réunions (36 relues).
+ * Réunions, 34 après Documents, 27 après Temps, 8 après « hors des projets », 2 après les personnes, **0** après « ses
+ * heures » : plus aucune ligne « non relue ».
  */
 const UNREAD = 0;
 const UNREAD_IN_S2C1_PLACES = 0;
