@@ -114,4 +114,32 @@ export const accessMigrations: Migration[] = [
       db.exec(`ALTER TABLE access_accounts ADD COLUMN manager_id TEXT;`);
     },
   },
+  {
+    id: 'access.0005_profiles',
+    description: 'Droits simples (S3a-1b) : colonne du réglage d’un profil sur un rôle ; profils de base des rôles système Lecture et Modification ; rôle système « Partage : Suppression »',
+    up(db) {
+      // Déterministe et rejouable (étude S0-D6 : cette migration repasse sur chaque copie servie par un point d'avant, donc
+      // sur des lignes système qui portent encore leurs permissions d'avant) : rien ne varie d'une base à l'autre —
+      // identifiants, date et révision fixes, aucune heure du poste, aucun identifiant tiré au sort, rien qui dépende d'un
+      // choix de l'administrateur. Aucun profil d'exemple n'est créé ici (D-277 : un geste les ajoute).
+      // Contenu gelé ici ; `BASE_PROFILES` de `core/access/profiles.ts` le reflète (un essai compare les deux). Les droits des
+      // trois rôles système ne sont de toute façon jamais lus dans leur ligne (`profileOfRole`) : la colonne les montre.
+      const profile = (cells: string) => `{"format":"project-os/access-profile","version":1,"cells":{${cells}}}`;
+      const every = (right: string) => ['pilotage', 'taches', 'risques', 'decisions', 'budget', 'temps', 'reunions', 'documents', 'autres'].map((r) => `"${r}":"${right}"`).join(',');
+      // Colonne nulle pour tout rôle d'avant (ses permissions enregistrées font foi). Gardée : rejouer la migration ne casse rien.
+      const present = db.all<{ name: string }>('PRAGMA table_info(access_roles)').some((c) => c.name === 'profile');
+      if (!present) db.exec(`ALTER TABLE access_roles ADD COLUMN profile TEXT;`);
+      // Rôles système d'avant : profil de base, permissions vidées (S0-D6, (e) et (b)). Date et révision de la ligne inchangées.
+      db.run(`UPDATE access_roles SET profile = ?, permissions = '[]' WHERE id = 'systeme-lecture'`, profile(''));
+      db.run(`UPDATE access_roles SET profile = ?, permissions = '[]' WHERE id = 'systeme-modification'`, profile(every('edit')));
+      // « Partage : Suppression » : ligne à identifiant fixe, créée même si un rôle libre porte déjà ce nom (le nom n'est pas
+      // une clé de la table) ; déjà là (rejeu, ou ligne servie par un point à jour) : remise au même contenu.
+      db.run(
+        `INSERT OR IGNORE INTO access_roles (id, name, description, permissions, from_preset, created_at, created_by, updated_at, updated_by, rev, profile)
+         VALUES ('systeme-suppression', 'Partage : Suppression', 'Tout le projet, suppression comprise, sauf la gestion de la liste des accès et le changement de propriétaire. Rôle système.', '[]', NULL, '2026-12-02T00:00:00.000Z', 'système', '2026-12-02T00:00:00.000Z', 'système', 1, ?)`,
+        profile(every('delete')),
+      );
+      db.run(`UPDATE access_roles SET profile = ?, permissions = '[]' WHERE id = 'systeme-suppression'`, profile(every('delete')));
+    },
+  },
 ];

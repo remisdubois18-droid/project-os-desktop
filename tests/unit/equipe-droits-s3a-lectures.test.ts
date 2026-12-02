@@ -8,7 +8,18 @@
  * - `decision.ts`, `delegation.ts` : la ligne d'un rôle n'est lue que derrière la garde `profileOfRole` (champ présent) ;
  *   `g.permissions` et `d.permissions` sont les droits **calculés** (profils, lectures dérivées), pas une ligne ;
  * - `sharing.ts` : `roleCoversManagerRead` et sa mémoire ne reçoivent jamais un rôle à profil quand `grants` est fourni ;
- * - `service.ts` : pas encore branché (S3a-1b) — ces lectures sont celles d'aujourd'hui, à reprendre une par une en S3a-1b.
+ * - `service.ts`, relu ligne par ligne en S3a-1b (bascule) :
+ *   - `toRole` est la **seule** lecture de la colonne : dès qu'un rôle porte un profil (`profileOfRole` autre qu'`undefined` :
+ *     les trois rôles système à profil, une colonne `profile` remplie, lisible ou non), les permissions de la ligne **ne sont
+ *     pas servies** (liste vide). Toute autre ligne ci-dessous lit donc `[]` pour un rôle à profil ;
+ *   - `delegatedBy` (délégation de `access.assign` et `access.unassign`, à la place des deux lignes `asGranted` d'avant) : la
+ *     ligne d'un rôle n'est lue que derrière la garde `profileOfRole(role) === undefined` ; `g.permissions` est le **calcul** ;
+ *   - passage en équipe (`role?.permissions.some(… 'all' …)`) : lit un rôle servi par `toRole`, donc jamais la ligne d'un profil ;
+ *   - `insertRole`, `createRole`, `updateRole`, `deleteRole` : paramètres de l'appel (`p.permissions`), préréglage, ou rôle
+ *     servi par `toRole` (`source`, `current`, `next`) ; créer ou changer un profil est refusé avant le service jusqu'à S3a-2a.
+ *
+ * Limite : la liste ne voit ni une déstructuration (`const { permissions } = role`) ni une lecture hors de ces deux dossiers.
+ * Le second essai ci-dessous cherche les déstructurations ; hors des dossiers, relu à la main en S3a-1b (`grep` au journal).
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,7 +32,9 @@ const READ = /[^.]\.permissions\b/;
 
 const FROZEN: Record<string, string[]> = {
   'src/backend/modules/access/service.ts': [
-    'permissions: JSON.parse(r.permissions) as AccessPermission[],',
+    'permissions: profile === undefined ? (JSON.parse(r.permissions) as AccessPermission[]) : [],',
+    'if (profileOfRole(role) === undefined) return granted(role.permissions, scope);',
+    'granted(g.permissions, g.projectId === null ? { kind: \'workspace\' } : { kind: \'project\', projectId: g.projectId }),',
     'return !!role?.permissions.some((p) => p.grant.kind === \'all\' && p.scope.kind === \'workspace\' && !p.rule);',
     'const role = this.insertRole({ name: this.freeRoleName(preset.name), description: preset.description, permissions: preset.permissions, fromPreset: preset.key });',
     'JSON.stringify(p.permissions),',
@@ -41,8 +54,6 @@ const FROZEN: Record<string, string[]> = {
     'const touched = [...next.permissions.filter((x) => !before.has(key(x))), ...current.permissions.filter((x) => !after.has(key(x)))];',
     'JSON.stringify(next.permissions),',
     '{ field: \'permissions\', before: this.permissionTexts(current.permissions), after: null },',
-    'const wanted = role.permissions.map((x) => asGranted(x, scope)).filter((x): x is GrantedPermission => x !== null);',
-    'const wanted = (role?.permissions ?? []).map((x) => asGranted(x, asg.scope)).filter((x): x is GrantedPermission => x !== null);',
   ],
   'src/core/access/decision.ts': [
     'role.permissions.forEach((perm: AccessPermission, index) => {',
@@ -76,6 +87,19 @@ function reads(): Record<string, string[]> {
 describe('S3a-1a : lectures de `.permissions` dans le noyau et le service des droits', () => {
   it('la liste est celle qui a été relue (fichier par fichier, ligne par ligne)', () => {
     expect(reads()).toEqual(FROZEN);
+  });
+
+  it('aucune déstructuration des permissions (`const { permissions } = …`) dans ces deux dossiers : la liste figée les verrait mal', () => {
+    const found: string[] = [];
+    for (const dir of DIRS) {
+      for (const name of readdirSync(join(ROOT, dir)).sort()) {
+        if (!name.endsWith('.ts')) continue;
+        readFileSync(join(ROOT, dir, name), 'utf8').split('\n').forEach((l, i) => {
+          if (/\{[^}=]*\bpermissions\b[^}]*\}\s*=[^=>]/.test(l)) found.push(`${dir}/${name}:${i + 1}`);
+        });
+      }
+    }
+    expect(found).toEqual([]);
   });
 
   it('dans le noyau, la ligne d’un rôle n’est lue que sur quatre lignes, aucune n’est atteinte par un rôle à profil quand le champ est présent', () => {
