@@ -44,9 +44,9 @@ rubriques :
 
 **Profils livrés avec l'outil** (réponse 1 de D-276 : « Oui, quelques exemples »). En plus des trois profils de base (Lecture,
 Modification, Suppression), l'outil livre deux profils d'exemple : « Contributeur » (Modification sur Tâches et Risques) et
-« Contrôleur de budget » (Modification sur Budget). Aucun des deux ne supprime. L'administrateur les change ou les supprime comme
-n'importe quel profil. Un exemple supprimé ne revient jamais tout seul. Dans l'exemple ci-dessus, « Contributeur » est donc déjà
-là, sauf si un rôle porte déjà ce nom : Marc n'a plus qu'à le donner (détail au § 2.4).
+« Contrôleur de budget » (Modification sur Budget). Aucun des deux ne supprime. L'administrateur les ajoute d'un geste (« Ajouter les profils d'exemple », dans « Membres et rôles », réponse de D-277), puis les
+change ou les supprime comme n'importe quel profil. Un exemple supprimé ne revient jamais tout seul. Dans l'exemple ci-dessus,
+une fois ce geste fait, Marc n'a plus qu'à donner « Contributeur » (détail au § 2.4).
 
 **Ce qui ne passe pas par les rubriques.**
 
@@ -305,24 +305,22 @@ Rien de plus qu'aujourd'hui dans aucun cas ; la preuve est l'essai « jamais plu
   - **Nature** — *lecture de la coordination, réversible (D-276)* : ce sont des profils **ordinaires**, ni rôles système ni
     verrouillés. L'administrateur les change, les copie ou les supprime comme les autres ; supprimer reste refusé tant qu'un
     compte l'a (règle de tous les profils).
-  - **Création** : à l'installation et à la conversion d'un espace existant, par la migration de la tranche S3a (§ 6), avec des
-    identifiants fixes, les mêmes sur tous les postes, comme `access.0003` (`INSERT OR IGNORE`, `migrations.ts` l. 98 **[V]**)
-    **[P]**. Les trois profils de base restent.
-  - **Jamais recréés** : un exemple supprimé ne revient pas seul. Une migration ne s'exécute qu'une fois par base : un
-    redémarrage ne le recrée pas **[H]** ; la réception d'un autre poste ne le recrée pas (rien d'autre que la migration ne le
-    crée) **[P]**. Essais : supprimé, il ne revient ni après redémarrage (S3a) ni après réception d'un autre poste (S3b).
-  - **Poste mis à jour après la suppression d'un exemple ailleurs** : sa migration ne doit pas le faire revenir. Le risque est
-    réel : un poste ancien refuse au rejeu la suppression d'un rôle qu'il n'a pas, et cette opération n'est jamais rejouée
-    (§ 2.5) ; à sa mise à jour, sa migration créerait l'exemple. Parade **[P]** : le préalable de S3b écrit au § 2.5 (après mise à
-    jour, le poste se réaligne sur le point, où l'exemple est absent) ; sinon une marque « exemple supprimé » qui voyage. À
-    trancher avec SD **[O]** ; essai en S3b : poste ancien, exemple supprimé ailleurs, poste mis à jour, l'exemple reste absent.
+  - **Création** **[D]** (D-277, 2026-12-02 : « Un bouton les ajoute ») : **pas par une migration**. L'administrateur les ajoute
+    d'un geste, « Ajouter les profils d'exemple », dans « Membres et rôles » ; ce sont des écritures répliquées ordinaires
+    (`access.createRole` avec `profile`), faites une fois. L'étude S0-D6 a mesuré qu'un exemple créé par une migration revient
+    après une suppression faite ailleurs dès qu'un poste ou le point est mis à jour en retard (cas (A), (B), (C)) ; le geste
+    n'a aucun de ces cas. Face à un point d'avant, la création est refusée et dite (S0-D6, mesure (iii)). Les trois profils de
+    base restent (rôles système, créés par la migration de S3a, § 2.5).
+  - **Jamais recréés** : un exemple supprimé ne revient pas seul : rien d'autre que le geste ne le crée (D-277). Essais : supprimé,
+    il ne revient ni après redémarrage (S3a) ni après réception d'un autre poste (S3b).
+  - **Poste mis à jour après la suppression d'un exemple ailleurs** : sans objet depuis D-277 (aucune migration ne crée un
+    exemple). Essai en S3b gardé : poste ancien, exemple supprimé ailleurs, poste mis à jour, l'exemple reste absent.
   - **Un rôle nommé « Contributeur » existe déjà** (copie du préréglage de `presets.ts`) : il n'est **ni changé ni remplacé**
     par l'exemple ; il suit la conversion du § 3 comme tout rôle d'avant. **[V]** la table n'impose pas de nom unique
     (`access_roles`, `name TEXT NOT NULL` sans `UNIQUE`, `migrations.ts` l. 27-29), mais le service refuse un second rôle du
-    même nom à la création et au changement (`service.ts` l. 5180 et 5210, `CONFLICT`). Une migration qui insérerait l'exemple
-    sous le même nom fabriquerait donc deux rôles homonymes que l'écran ne saurait plus changer sans les renommer. *Choix de la
-    coordination à confirmer* **[O]**, au plus prudent : dans ce cas l'exemple homonyme **n'est pas créé** et ne le sera pas plus
-    tard (l'administrateur le crée s'il le veut, en une minute) ; autre voie possible : le créer sous un nom distinct. Même
+    même nom à la création et au changement (`service.ts` l. 5180 et 5210, `CONFLICT`). Le geste « Ajouter les profils d'exemple » passe par ce refus. *Choix de la coordination* (S0-D5, au plus prudent,
+    réversible) : dans ce cas l'exemple homonyme **n'est pas créé**, et le geste le dit (« « Contributeur » existe déjà : non
+    ajouté ») ; les autres exemples sont ajoutés. Même
     question pour « Contrôleur de budget » si un rôle porte ce nom.
 
 ### 2.5 Plusieurs postes [P, relecture de la synchronisation demandée]
@@ -947,15 +945,26 @@ cas 20 ajouté par cette relance. Une phrase simple chacun, à lire par le propr
 ### 7.3 Points ouverts sans question [O]
 
 - La réplication de la colonne `profile` et le poste ancien : relecture de la synchronisation (§ 2.5).
-- **Réalignement d'un poste à jour sur un point plus ancien** (relance 1) **[H]** : le réalignement ne recopie que les colonnes
-  communes aux deux bases (`sync/realign.ts` l. 923-925) ; les colonnes absentes du point seraient perdues, dont `profile`. Un
-  rôle système reviendrait alors avec ses anciennes permissions, plus larges (« Modification » avec la suppression). Non
-  vérifié par un essai. **À trancher par SD avant S3** (S3a et S3b). Parade proposée **[P]** : les droits des rôles système
-  sont lus dans le code, jamais dans la ligne enregistrée. Ordre de mise à jour « le point, puis les postes » : aucune version
-  minimale exigée d'un poste ou du point n'a été trouvée dans le code de la synchronisation (recherche par mots, pas une
-  preuve) ; rien n'impose donc cet ordre aujourd'hui.
-- Le sort de l'exemple de profil homonyme d'un rôle existant, et la marque « exemple supprimé » pour un poste mis à jour après
-  coup (§ 2.4) : choix de la coordination à confirmer, avec SD pour le second.
+- **Réalignement d'un poste à jour sur un point plus ancien** : **mesuré par l'étude S0-D6** (2026-12-01, module témoin,
+  `tests/integration/equipe-droits-s0d6-*`). L'hypothèse de la relance 1 (« colonnes communes, colonnes absentes perdues ») ne vaut
+  pas pour une table répliquée : `common` (`sync/realign.ts` l. 921-925) ne sert qu'aux tables propres au poste et au journal ;
+  les lignes de `access_roles` (répliquée, `access/index.ts` l. 129) viennent de la copie servie par le point, et la colonne est
+  recréée par le rejeu des migrations du poste sur la copie préparée (`alignPreparedSchema`, l. 804-818). Aucun cas mesuré ne
+  donne plus qu'aujourd'hui. Retenu pour S3a (choix de la coordination) : la migration de S3a remplit `profile` des rôles
+  système et vide leurs `permissions` (e), les droits des rôles système sont lus dans le code (a), un profil est enregistré avec
+  des permissions vides (b) ; ni refus de synchroniser (c) ni plancher de version (f). Détail : note d'intégration de S0-D6 dans
+  `docs/chantiers/EQUIPE-DROITS.md`.
+- Le sort de l'exemple de profil homonyme d'un rôle existant (§ 2.4) : non créé, dit par le geste (S0-D5, choix de la
+  coordination). La marque « exemple supprimé » est sans objet depuis D-277 (exemples ajoutés par un geste, jamais par une
+  migration).
+- **Cas tranchés par la coordination après S2c-1** (2026-12-02, au plus prudent, réversibles) : décocher « répéter » sur une
+  carte, qui met la série de côté, demande le droit de `automation.archiveRepeat` (Suppression sur la rubrique de la carte,
+  réponse 3 de D-276) ; rouvrir un sondage anonyme en jetant les bulletins non comptés demande le droit de
+  `survey.removeResponse` ; saisir ou importer une réponse nominative en **remplaçant** la précédente demande le même droit,
+  sinon c'est une Modification ; **clore un sondage reste une Modification**, même sous le seuil où aucune synthèse n'est
+  gardée (fin normale du sondage ; l'effacement des bulletins bruts est la garantie d'anonymat, pas un geste de suppression) ;
+  les liens de provenance posés par l'acceptation d'une proposition (`produced_by`, `decided_in`) ne demandent pas le droit
+  des liens du § 2.6 (ii) : ils ne sont pas choisis par la personne.
 - Les dix-neuf méthodes de module à cible « entité » : à prouver une à une en S2 (§ 2.1).
 - Le droit exigé du côté de l'autre projet pour un lien entre projets (§ 2.6 ii).
 - Le mécanisme « Annuler » face à la Suppression (§ 2.2).

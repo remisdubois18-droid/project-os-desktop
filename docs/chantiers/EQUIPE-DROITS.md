@@ -4995,6 +4995,31 @@ par cas, propositions et coût, commandes et sorties réelles, limites, demandes
   sur ce poste », ce qui n'est pas la cause) ; après un réalignement refusé « version plus récente », la copie gardée tient
   encore les lignes du projet retiré. *(S0-D6, D-276.)*
 
+### 2026-12-02 — S0-D6 : moment C et intégration (coordination)
+
+- **Relecture indépendante du moment C** (niveau 3, Fable 5.2, `01916cfb4..3c2b3b7a4`) : « **conforme avec réserves** », aucun
+  bloquant sur les mesures. Montage vérifié (le point n'a réellement pas la migration `0002` ; `WORKSPACE_TOO_NEW` obtenu là où
+  attendu ; table déclarée répliquée et de portée espace comme `access_roles`) ; chaque mesure (ii) à (v) est une attente qui
+  passe ; « aucun cas mesuré ne donne plus qu'aujourd'hui » tient pour les cas mesurés. Rejoué : 4 fichiers, 27 essais.
+  Intégrée (fusion sans conflit). *(Orchestrateur, moment C, D-276.)*
+- **Demandes** : **1 accordée** : S3a = (e) la migration remplit `profile` des rôles système et vide leurs `permissions`, (a) les
+  droits des rôles système sont lus dans le code, (b) un profil est enregistré avec des permissions vides ; ni (c) ni (f). Avec
+  les compléments de la relecture, **obligations de S3a** : la migration n'écrit **aucune valeur qui varie d'une base à l'autre**
+  (date fixe, `rev` fixe, comme `access.0003` ; la concordance de l'inscription compare les tables répliquées,
+  `sync/service.ts` l. 2053) ; la délégation de `access.assign` (`access/service.ts` l. 5333-5334) est calculée sur le profil, pas
+  sur `role.permissions` vides ; une ligne qui porte à la fois `profile` et des `permissions` : le profil fait foi, les
+  permissions sont ignorées. **2 accordée** : conception § 7.3 corrigée. **3 accordée, élargie** : S3b mesure le tirage d'un
+  profil par un poste d'avant puis mis à jour, les mots du refus du point d'avant et la ligne du bilan du réalignement ; **et**
+  (R1) la conversion d'un rôle d'avant en profil (`access.updateRole`) tirée par un poste d'avant, qui garde localement le rôle
+  large ; (R2) l'effet local d'une écriture de droits refusée par le point (l'administrateur croit avoir retiré des droits) :
+  mesurer, et dire à l'administrateur. **4 tranchée par le propriétaire** : D-277 (« Un bouton les ajoute »). **5 transmise à SD**
+  (zone sans session) : trois états réels relevés, inscrits à la coordination comme travail à ouvrir ; le troisième (après un
+  réalignement refusé « version plus récente », la copie gardée tient encore les lignes du projet retiré) est **une fuite
+  possible** : priorité de la coordination. *(Orchestrateur, D-276, D-277.)*
+- **Mineurs gardés** (aucune reprise de l'étude) : l'attribution du rôle « Suppression » né d'une migration et le rejeu de
+  `alignPreparedSchema` sont lus, pas mesurés ; (iv) « aucun avertissement » non relu par une attente ; lignes 2 et 7 du tableau
+  par analogie. *(Orchestrateur, D-276.)*
+
 ## Étape S2c — noyau pur des droits simples : relecture « corps par corps » des écritures ouvertes par la Modification (D-275, D-276), lancement (moment A, ORCH)
 
 - Préalables remplis : S2a et S2b intégrées (`src/core/access/profiles.ts`) ; moment C de S2b « conforme avec réserves » (réserve B1 : douze des seize méthodes « entité » se résolvent en produit à l'élément porteur, avec son type, par le crochet du module ; voir la note d'intégration de S2b). S2c est **préalable de
@@ -5274,3 +5299,53 @@ TUÉE. Après remise : `git diff --stat -- src/backend` vide, `git status --shor
 refusée par `access.createRole`. À noter pour la coordination, sans demande de changement : `meetings.restoreAttachmentFile` pose
 un fichier sous le dossier de l'élément porteur quel que soit son type (constat du point 3, cas impossible par l'API) ; la
 demande 1 de S2b (B1) peut être close sur la preuve du point 4.
+
+### 2026-12-02 — S2c-1 et S2c-3 : moments C et intégration (coordination)
+
+- **S2c-1, relecture indépendante du moment C** (niveau 3, Fable 5.2, `01916cfb4..418d7178b`) : « **conforme avec réserves** »,
+  aucun bloquant. **Aucune écriture des 107 classée « Modification » ne supprime, n'archive, ne met de côté ni ne fait revenir
+  une chose entière par un geste direct** (corps relus en personne pour tous les mots sensibles ; contrôle croisé de tous les
+  appels d'une aide de suppression ou d'archivage dans `src/backend` : hors méthodes de Suppression, seuls
+  `connectors/service.ts` l. 1859 et `imports.revert`). Mutations rejouées (liste fermée, M2), tuées. Intégrée. *(Orchestrateur,
+  moment C, D-276.)*
+- **S2c-3, relecture indépendante du moment C** (niveau 3, Fable 5.2, `01916cfb4..4bdb9f8ac`) : « **conforme** ». Refus du
+  service prouvé pour les huit méthodes de réunion (mutation de `context()` rejouée : tuée) ; preuve en produit par permissions
+  compilées : Documents seule vise une note, pas une séance (deux traits) ; Réunions seule restaure une pièce jointe, la retire
+  seulement avec la Suppression. **Demande 1 de S2b close** sur cette preuve. Intégrée. Mineurs gardés (non bloquants) : une
+  formulation de l'essai sur `docReview.*` (« sans relire le type ») à resserrer ; pas de témoin « Paul sans rôle » ; fichier sur
+  le disque non relu après un refus de `removeAttachment` ; `restoreAttachmentFile` pose un fichier sous le dossier de l'élément
+  porteur quel que soit son type (impossible par l'API ; noté). *(Orchestrateur, moment C, D-276.)*
+- **Demandes de S2c-1** (choix de la coordination, au plus prudent, réversibles ; conception § 7.3 « Cas tranchés par la
+  coordination après S2c-1 ») : **1** `automation.setDueRepeat` : accordée, fonction pure `dueRepeatNeedsDelete`, droit exigé =
+  celui de `automation.archiveRepeat` (Suppression sur la rubrique de la carte, réponse 3 de D-276). **2** `connectors.apply` :
+  s'en tenir à la redécision de `items.delete` ; **S3a** pose l'essai d'intégration qui le prouve. **3** `survey.open` : accordée,
+  `surveyOpenNeedsDelete({ discardBallots })` exige le droit de `survey.removeResponse`. **4** `survey.close` : **reste une
+  Modification**, même sous le seuil (fin normale ; effacement des bulletins bruts = garantie d'anonymat) ; dit au propriétaire.
+  **5** `survey.answer` et `survey.importResponse` : rendues à la Modification de « Projet et étapes » avec
+  `surveyAnswerNeedsDelete({ onDuplicate })`, vraie pour `'replace'`, qui exige le droit de `survey.removeResponse`. **6** liens de
+  provenance posés par l'acceptation d'une proposition (`produced_by`, `decided_in`) : sans le droit des liens du § 2.6 (ii)
+  (ils ne sont pas choisis par la personne). **7** rubriques : `label.create` reste en `all-elements` (plus strict que
+  `label.update`, prudent) ; autres constats notés, aucun reclassement. Le code des points 1, 3 et 5 est confié à **S2c-2**
+  (complément ci-dessous). *(Orchestrateur, D-276.)*
+- **Réserves de S2c-1 reprises dans S2c-2** : R1 le verdict « remplace sans retour » est **borné** à « une ligne d'une chose
+  entière remplacée » (une réponse, une version) ; le contenu d'une chose changé sans historique complet (`analysis.update`,
+  `imports.mappings.save`) reste une Modification ; R2 la raison de `survey.open` dit aussi la réouverture, à l'origine, d'un
+  sondage nominatif clos (`src/core/surveys/model.ts` l. 219-225 : changement d'état, Modification) ; R3 `board.setDisplay` et
+  `board.resetDisplay` (rejeu seulement) relus avec les rejeux en S3b ; R4 l'attente « écart exact » de `-s2a-profils` nomme les
+  méthodes de `PROFILE_PENDING_EDIT_METHODS` en clair au lieu de `Object.keys`. *(Orchestrateur, D-276.)*
+
+#### Complément de la coordination pour S2c-2 *(Orchestrateur, moment A, D-276.)*
+
+S2c-2 fait, **avant** la relecture de ses 84 écritures, un commit par point :
+- **A. Trois fonctions pures** dans `src/core/access/profiles.ts`, sur le modèle de `ruleActionsNeedDelete`, que S3a appellera
+  (non branchées ici) : `dueRepeatNeedsDelete({ rule, existing })` (`existing` : `'none' | 'active' | 'aside'` ; vraie pour
+  (`null`, `'active'`) et pour (règle, `'aside'`) ; vraie au plus prudent pour une valeur inconnue) ; `surveyOpenNeedsDelete({
+  discardBallots })` (vraie si `discardBallots === true`) ; `surveyAnswerNeedsDelete({ onDuplicate })` (vraie pour `'replace'`,
+  et au plus prudent pour une valeur inconnue). Une constante dit, pour chacune, la méthode dont le droit est alors exigé
+  (`automation.archiveRepeat`, `survey.removeResponse`, `survey.removeResponse`). Essais : chaque cas, valeur inconnue comprise.
+- **B. `survey.answer` et `survey.importResponse`** retirées de `PROFILE_PENDING_EDIT_METHODS` et rendues à la Modification de
+  « Projet et étapes », raison « SELON LE PARAMÈTRE » dans `PROFILE_EDIT_METHODS` ; attentes de `-s2a-*`, `-s2b-totaux`, `-s2c-*`
+  rendues à leur état d'avant S2c-1 pour ces deux méthodes (ancienne et nouvelle au journal) ; R4 fait au passage.
+- **C.** R2 (raison de `survey.open` complétée).
+- Puis la relecture des 84 (sous-section « S2c-2 ») avec le critère borné de R1. Mutations en plus : une des trois fonctions qui
+  rend `false` pour une valeur inconnue ; `survey.answer` rendue sans sa fonction (raison « Modification » simple).
