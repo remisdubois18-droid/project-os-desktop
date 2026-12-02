@@ -8,7 +8,7 @@ import type { AccessPermission, AccessScope, CapabilitySelector } from '../contr
 import type { Condition } from '../contracts/method';
 import type { CapabilityRule } from './catalog';
 import { intersectScope, scopeText, selectorCovers, selectorText, type AccessState, type EffectiveScope, type ProjectNames } from './decision';
-import { MANAGER_READ_PERMISSIONS } from './sharing';
+import { MANAGER_READ_PERMISSIONS, profileOfRole } from './sharing';
 import type { TargetLookup } from './targets';
 import { plural } from '../domain/text';
 
@@ -25,16 +25,31 @@ interface Held extends GrantedPermission {}
 export function heldPermissions(state: AccessState, accountId: string): Held[] {
   const roles = new Map(state.roles.map((r) => [r.id, r]));
   const out: Held[] = [];
+  const computed = state.profileGrants;
   for (const asg of state.assignments) {
     if (asg.accountId !== accountId) continue;
-    for (const p of roles.get(asg.roleId)?.permissions ?? []) {
+    const role = roles.get(asg.roleId);
+    // Champ `profileGrants` présent (S3a-1a) : un rôle à profil (ou système à profil de base) n'est jamais lu dans sa ligne.
+    if (!role || (computed !== undefined && profileOfRole(role) !== undefined)) continue;
+    for (const p of role.permissions) {
       const scope = intersectScope(asg.scope, p.scope);
+      if (scope) out.push({ grant: p.grant, scope, rule: p.rule ?? null });
+    }
+  }
+  for (const g of computed ?? []) {
+    if (g.accountId !== accountId) continue;
+    for (const p of g.permissions) {
+      const scope = intersectScope(g.projectId === null ? { kind: 'workspace' } : { kind: 'project', projectId: g.projectId }, p.scope);
       if (scope) out.push({ grant: p.grant, scope, rule: p.rule ?? null });
     }
   }
   for (const d of state.derivedReads ?? []) {
     if (d.accountId !== accountId) continue;
-    for (const p of MANAGER_READ_PERMISSIONS) out.push({ grant: p.grant, scope: { kind: 'project', projectId: d.projectId }, rule: null });
+    // Née de profils : seulement les lectures qu'elle porte ; sinon tout `MANAGER_READ_PERMISSIONS`, comme avant.
+    for (const p of d.permissions ?? MANAGER_READ_PERMISSIONS) {
+      const scope = intersectScope({ kind: 'project', projectId: d.projectId }, p.scope);
+      if (scope) out.push({ grant: p.grant, scope, rule: p.rule ?? null });
+    }
   }
   return out;
 }

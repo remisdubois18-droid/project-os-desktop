@@ -4,9 +4,12 @@
  * pure : identifiants, permissions et niveaux. Les rôles sont insérés par la migration `access.0003` (mêmes lignes sur
  * tous les postes, aucun identifiant tiré au sort, donc rien à rejouer).
  */
-import type { AccessAccount, AccessAssignment, AccessPermission, AccessRole } from '../contracts/api/access';
+import { ACCESS_RUBRICS, type AccessAccount, type AccessAssignment, type AccessPermission, type AccessProfile, type AccessRole } from '../contracts/api/access';
 import { ACCESS_GROUPS, DEFAULT_GROUP, type CapabilityRule } from './catalog';
+import { selectorCovers } from './decision';
 import { asGranted, canDelegate, type GrantedPermission } from './delegation';
+import type { GridTypeDef } from './grid';
+import { BASE_PROFILES, compileProfile, compileProfileWorkspace, mergeProfiles } from './profiles';
 
 /** Identifiants fixes des rôles système de partage. */
 export const SHARING_ROLE_IDS = {
@@ -62,6 +65,24 @@ export function isSharingRole(roleId: string): roleId is SharingRoleId {
 export const CUSTOM_SHARING_ROLE_ID = 'systeme-personnalise';
 export const CUSTOM_SHARING_ROLE_NAME = 'Partage : Personnalisé';
 
+/**
+ * Rôle système « Partage : Suppression » (droits simples, S3a-1a ; D-275, D-276) : identifiant et nom fixes ; ses droits sont
+ * ceux du profil de base `BASE_PROFILES.delete`, jamais ceux de sa ligne. Volontairement **hors** de `SHARING_ROLE_IDS`,
+ * `SHARING_ROLE_PERMISSIONS`, `SHARING_ROLE_NAMES`, `isSharingRole`, `levelOfRole`, `HeldLevel` et `ProjectAccessLevel`
+ * (comme `CUSTOM_SHARING_ROLE_ID`) : la Suppression est un profil, pas un quatrième niveau de partage. La ligne est créée
+ * par la migration de S3a-1b ; rien n'est branché ici.
+ */
+export const DELETE_SHARING_ROLE_ID = 'systeme-suppression';
+export const DELETE_SHARING_ROLE_NAME = 'Partage : Suppression';
+
+/**
+ * Rôle système **verrouillé** : ni changé ni supprimé par `access.updateRole` et `access.deleteRole` (le service l'appellera
+ * en S3a-1b). Les trois rôles de partage d'avant et « Partage : Suppression ». `isSharingRole` et son type ne changent pas.
+ */
+export function isLockedSystemRole(roleId: string): boolean {
+  return isSharingRole(roleId) || roleId === DELETE_SHARING_ROLE_ID;
+}
+
 export function levelOfRole(roleId: string): HeldLevel | null {
   switch (roleId) {
     case SHARING_ROLE_IDS.read:
@@ -86,6 +107,141 @@ export function sharingRole(roleId: SharingRoleId): Pick<AccessRole, 'id' | 'nam
   return { id: roleId, name: SHARING_ROLE_NAMES[roleId], permissions: SHARING_ROLE_PERMISSIONS[roleId].map((p) => structuredClone(p)) };
 }
 
+/* ------------------------------------------------------------------ Droits calculés d'un profil (S3a-1a ; D-275, D-276) */
+
+/** Rôles système dont les droits sont un profil de base, **lu dans le code**, jamais dans leur ligne (S0-D6). */
+const BASE_PROFILE_OF_SYSTEM_ROLE: Readonly<Record<string, keyof typeof BASE_PROFILES>> = {
+  [SHARING_ROLE_IDS.read]: 'read',
+  [SHARING_ROLE_IDS.write]: 'write',
+  [DELETE_SHARING_ROLE_ID]: 'delete',
+};
+
+/**
+ * Profil d'un rôle, tel que le calcul le lit :
+ * - `systeme-lecture`, `systeme-modification`, `systeme-suppression` : leur profil de base, **quoi que porte la ligne**
+ *   (colonne vide, illisible, permissions larges d'avant : même réponse) ;
+ * - « Partage : Propriétaire » : `undefined`, toujours — il reste lu dans sa ligne, comme un rôle d'avant ;
+ * - tout autre rôle : sa colonne `profile` — un réglage, `null` (enregistré mais illisible : n'accorde rien) ou
+ *   `undefined` (rôle d'avant : ses `permissions` enregistrées font foi).
+ *
+ * Réponse autre que `undefined` : quand l'état porte `profileGrants`, **aucun lecteur ne lit `permissions`** de ce rôle.
+ */
+export function profileOfRole(role: Pick<AccessRole, 'id' | 'profile'>): AccessProfile | null | undefined {
+  if (Object.hasOwn(BASE_PROFILE_OF_SYSTEM_ROLE, role.id)) return BASE_PROFILES[BASE_PROFILE_OF_SYSTEM_ROLE[role.id]!];
+  if (role.id === SHARING_ROLE_IDS.owner) return undefined;
+  return role.profile;
+}
+
+/** Un projet de l'espace et les types de **sa** méthode (ce que lit le service par `projects.methodOf`). */
+export interface ProfileProject {
+  id: string;
+  types: readonly GridTypeDef[];
+}
+
+/**
+ * Droits calculés d'une attribution dont le rôle porte un profil lisible, sur **un** projet (`projectId`) ou hors des
+ * projets (`projectId: null`, attribution d'espace seulement). Jamais enregistrés. Les permissions sont celles du calcul :
+ * sélecteurs « capacité », sans règle, de portée « projet » ou « type » de ce projet, ou « espace » quand `projectId` est nul.
+ */
+export interface ProfileGrant {
+  accountId: string;
+  /** L'attribution et le rôle qui expliquent ces permissions (raisons de la décision). */
+  assignmentId: string;
+  roleId: string;
+  roleName: string;
+  projectId: string | null;
+  permissions: readonly AccessPermission[];
+}
+
+interface ProfileSource {
+  assignmentId: string;
+  roleId: string;
+  roleName: string;
+  profile: AccessProfile;
+}
+
+/**
+ * **Le** calcul des droits simples (une seule implémentation, CH-12) : pour chaque compte, par projet, ses profils sont
+ * fusionnés (`mergeProfiles` : le plus large par rubrique) puis calculés avec les types de la méthode **de ce projet**
+ * (`compileProfile`). Fonction pure ; rend le champ `profileGrants` de l'état de décision, lu par `grantsFor`,
+ * `heldPermissions` et `derivedReads`.
+ *
+ * - Attribution limitée à un projet : le profil compte sur ce projet seulement.
+ * - Attribution d'espace : `compileProfileWorkspace` (hors des projets) **et** le profil sur **chaque** projet de
+ *   `projects`, fusionné avec les profils du compte sur ce projet. Un projet créé plus tard y entre au calcul suivant.
+ * - Profil illisible (`null`, ou refusé par le schéma), rôle introuvable, compte inconnu : rien, pas même la Lecture.
+ * - Rôle d'avant et « Partage : Propriétaire » : aucune entrée ici ; leurs `permissions` enregistrées restent lues.
+ * - Projet absent de `projects` (types inconnus) : calculé sans aucun type — jamais plus que la Lecture et les gestes
+ *   ouverts sur le projet entier.
+ *
+ * Chaque permission est rangée sous l'attribution dont le profil la donne **à lui seul** ; une permission qui ne naît que
+ * de la fusion (« toutes les rubriques ») est rangée sous chacune des attributions fusionnées.
+ *
+ * **Jamais périmé** : rien n'est gardé d'un appel à l'autre (la mémoire ci-dessous vit le temps d'un appel). L'appelant
+ * refait le calcul à chaque état qu'il construit, avec les types du moment (S3a-1b).
+ */
+export function profileGrants(
+  accounts: readonly Pick<AccessAccount, 'id'>[],
+  roles: readonly Pick<AccessRole, 'id' | 'name' | 'profile'>[],
+  assignments: readonly AccessAssignment[],
+  projects: readonly ProfileProject[],
+): ProfileGrant[] {
+  const known = new Set(accounts.map((a) => a.id));
+  const roleById = new Map(roles.map((r) => [r.id, r]));
+  const typesOf = new Map(projects.map((p) => [p.id, p.types]));
+
+  const byAccount = new Map<string, { workspace: ProfileSource[]; projects: Map<string, ProfileSource[]> }>();
+  for (const a of assignments) {
+    if (!known.has(a.accountId)) continue;
+    const role = roleById.get(a.roleId);
+    if (!role) continue;
+    const stored = profileOfRole(role);
+    if (stored === undefined) continue;
+    // Passage par le schéma du contrat : illisible → `null` → aucune entrée.
+    const profile = mergeProfiles([stored]);
+    if (!profile) continue;
+    const held = byAccount.get(a.accountId) ?? byAccount.set(a.accountId, { workspace: [], projects: new Map() }).get(a.accountId)!;
+    const source: ProfileSource = { assignmentId: a.id, roleId: role.id, roleName: role.name, profile };
+    if (a.scope.kind === 'workspace') held.workspace.push(source);
+    else (held.projects.get(a.scope.projectId) ?? held.projects.set(a.scope.projectId, []).get(a.scope.projectId)!).push(source);
+  }
+
+  const memo = new Map<string, AccessPermission[]>();
+  const compiled = (profile: AccessProfile | null, projectId: string | null): AccessPermission[] => {
+    if (!profile) return [];
+    const key = `${projectId ?? ''}\u0000${projectId === null ? 'espace' : 'projet'}\u0000${ACCESS_RUBRICS.map((r) => profile.cells[r] ?? '-').join(',')}`;
+    let out = memo.get(key);
+    if (out === undefined) memo.set(key, (out = projectId === null ? compileProfileWorkspace(profile) : compileProfile(profile, projectId, typesOf.get(projectId) ?? [])));
+    return out;
+  };
+
+  const out: ProfileGrant[] = [];
+  const emit = (accountId: string, projectId: string | null, sources: readonly ProfileSource[]) => {
+    if (sources.length === 0) return;
+    const merged = compiled(mergeProfiles(sources.map((s) => s.profile)), projectId);
+    const entry = (s: ProfileSource, permissions: readonly AccessPermission[]): ProfileGrant => ({ accountId, assignmentId: s.assignmentId, roleId: s.roleId, roleName: s.roleName, projectId, permissions });
+    if (sources.length === 1) {
+      out.push(entry(sources[0]!, merged));
+      return;
+    }
+    const alone = sources.map((s) => new Set(compiled(s.profile, projectId).map((p) => JSON.stringify(p))));
+    const lists: AccessPermission[][] = sources.map(() => []);
+    for (const permission of merged) {
+      const key = JSON.stringify(permission);
+      const givers = lists.filter((_, i) => alone[i]!.has(key));
+      for (const list of givers.length > 0 ? givers : lists) list.push(permission);
+    }
+    sources.forEach((s, i) => out.push(entry(s, lists[i]!)));
+  };
+
+  for (const [accountId, held] of byAccount) {
+    emit(accountId, null, held.workspace);
+    const projectIds = held.workspace.length > 0 ? [...new Set([...projects.map((p) => p.id), ...held.projects.keys()])] : [...held.projects.keys()];
+    for (const projectId of projectIds) emit(accountId, projectId, [...held.workspace, ...(held.projects.get(projectId) ?? [])]);
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------ Responsable (N+1), lecture seule (fiche P1b ; RC-21, RC-23) */
 
 /**
@@ -101,6 +257,12 @@ export interface DerivedRead {
   projectId: string;
   /** Un subordonné (direct ou non) dont l'attribution fait de ce projet un projet de l'équipe. */
   viaAccountId: string;
+  /**
+   * Lecture née **seulement de profils** (S3a-1a) : ce que le responsable lit — les lectures de `MANAGER_READ_PERMISSIONS`
+   * que les profils de ses subordonnés donnent sur ce projet (union entre subordonnés), jamais plus. **Absent** : lecture
+   * née d'un rôle d'avant couvrant ou du Propriétaire — tout `MANAGER_READ_PERMISSIONS`, comme avant les profils.
+   */
+  permissions?: readonly AccessPermission[] | undefined;
 }
 
 /** Rôle fictif d'explication des lectures dérivées (jamais stocké, jamais attribuable). */
@@ -168,34 +330,77 @@ function roleCoversManagerRead(role: Pick<AccessRole, 'permissions'>, scope: { k
  * `rules` : le catalogue (`ACCESS_RULES`), fourni par l'appelant, jamais importé ici. L'import `sharing.ts` →
  * `delegation.ts` ferme un cycle déjà présent dans l'autre sens : toléré, car rien n'est lu au chargement des modules,
  * seulement dans les fonctions.
+ *
+ * `grants` (S3a-1a) : les droits calculés des profils (`profileGrants`). **Absent** : tout ce qui précède, à l'identique.
+ * **Présent** : un rôle qui porte un profil (les trois rôles système à profil compris) n'est **jamais** jugé sur ses
+ * `permissions` enregistrées ; son attribution limitée à un projet fait naître la lecture si elle figure dans `grants`
+ * pour ce projet (profil lisible), et pas sinon (profil illisible). Le responsable lit alors `MANAGER_READ_PERMISSIONS` **∩**
+ * les lectures calculées du subordonné sur ce projet (tous ses profils fusionnés) : la lecture dérivée les porte
+ * (`permissions`). Plusieurs subordonnés sur un projet : l'**union** de ce que chacun fait naître, jamais le premier
+ * trouvé ; si l'un d'eux tient un rôle d'avant couvrant ou est propriétaire : tout `MANAGER_READ_PERMISSIONS` (aucune
+ * `permissions` portée). Le témoin (`viaAccountId`) reste le premier subordonné trouvé.
  */
 export function derivedReads(
   accounts: readonly Hierarchy[],
   assignments: readonly AccessAssignment[],
-  roles: readonly Pick<AccessRole, 'id' | 'permissions'>[],
+  roles: readonly Pick<AccessRole, 'id' | 'permissions' | 'profile'>[],
   rules: Map<string, CapabilityRule>,
+  grants?: readonly ProfileGrant[] | undefined,
 ): DerivedRead[] {
   const roleById = new Map(roles.map((r) => [r.id, r]));
+  const bornOfProfile = new Set((grants ?? []).filter((g) => g.projectId !== null).map((g) => `${g.assignmentId}\u0000${g.projectId}`));
   // Un rôle dont toutes les permissions sont d'espace donne le même verdict sur tout projet : jugé une fois.
   const verdicts = new Map<string, boolean>();
   const counts = (roleId: string, projectId: string): boolean => {
     const role = roleById.get(roleId);
     if (!role) return false;
+    // Rôle d'avant ou Propriétaire seulement quand `grants` est fourni (un rôle à profil ne passe jamais ici).
     const key = role.permissions.every((p) => p.scope.kind === 'workspace') ? roleId : `${roleId}\u0000${projectId}`;
     let ok = verdicts.get(key);
     if (ok === undefined) verdicts.set(key, (ok = roleCoversManagerRead(role, { kind: 'project', projectId }, rules)));
     return ok;
   };
-  const projectsOf = new Map<string, Set<string>>();
+  /** Par subordonné et par projet : `true`, né d'un rôle d'avant couvrant ou du Propriétaire (tout) ; `false`, né de profils seulement. */
+  const projectsOf = new Map<string, Map<string, boolean>>();
   for (const a of assignments) {
-    if (a.scope.kind !== 'project' || !counts(a.roleId, a.scope.projectId)) continue;
-    (projectsOf.get(a.accountId) ?? projectsOf.set(a.accountId, new Set()).get(a.accountId)!).add(a.scope.projectId);
+    if (a.scope.kind !== 'project') continue;
+    const projectId = a.scope.projectId;
+    const role = roleById.get(a.roleId);
+    const byProfile = grants !== undefined && role !== undefined && profileOfRole(role) !== undefined;
+    if (byProfile ? !bornOfProfile.has(`${a.id}\u0000${projectId}`) : !counts(a.roleId, projectId)) continue;
+    const held = projectsOf.get(a.accountId) ?? projectsOf.set(a.accountId, new Map()).get(a.accountId)!;
+    held.set(projectId, !byProfile || held.get(projectId) === true);
   }
+  /** Lectures calculées d'un subordonné sur un projet, réduites à celles que couvre `MANAGER_READ_PERMISSIONS`. */
+  const managerReadsOf = (accountId: string, projectId: string): AccessPermission[] =>
+    (grants ?? [])
+      .filter((g) => g.accountId === accountId && g.projectId === projectId)
+      .flatMap((g) => g.permissions)
+      .filter((p) => {
+        const rule = p.grant.kind === 'capability' && !p.rule ? rules.get(p.grant.method) : undefined;
+        return rule !== undefined && MANAGER_READ_PERMISSIONS.some((m) => selectorCovers(m.grant, rule));
+      });
   const out: DerivedRead[] = [];
   for (const manager of accounts) {
-    const seen = new Map<string, string>();
-    for (const sub of subordinatesOf(accounts, manager.id)) for (const projectId of projectsOf.get(sub) ?? []) if (!seen.has(projectId)) seen.set(projectId, sub);
-    for (const [projectId, viaAccountId] of seen) out.push({ accountId: manager.id, projectId, viaAccountId });
+    const seen = new Map<string, { via: string; whole: boolean; profiled: string[] }>();
+    for (const sub of subordinatesOf(accounts, manager.id)) {
+      for (const [projectId, whole] of projectsOf.get(sub) ?? []) {
+        const entry = seen.get(projectId) ?? seen.set(projectId, { via: sub, whole: false, profiled: [] }).get(projectId)!;
+        if (whole) entry.whole = true;
+        else entry.profiled.push(sub);
+      }
+    }
+    for (const [projectId, entry] of seen) {
+      if (entry.whole) {
+        out.push({ accountId: manager.id, projectId, viaAccountId: entry.via });
+        continue;
+      }
+      // Union entre subordonnés, sans doublon, dans un ordre qui ne dépend ni de l'ordre des comptes ni de celui des attributions.
+      const union = new Map<string, AccessPermission>();
+      for (const sub of entry.profiled) for (const p of managerReadsOf(sub, projectId)) union.set(JSON.stringify(p), p);
+      const permissions = [...union.keys()].sort().map((key) => union.get(key)!);
+      out.push({ accountId: manager.id, projectId, viaAccountId: entry.via, permissions });
+    }
   }
   return out;
 }
