@@ -229,6 +229,7 @@ describe('SD-REALIGNEMENT-REFUSE, point 2 (b) : lectures où le service décide 
     if (!etats.servi) throw new Error('sync.operationStates refusé');
     expect(Object.values((etats.resultat as { byCreatedId: Record<string, { state: string; refusal: unknown }> }).byCreatedId).map((x) => [x.state, x.refusal])).toEqual(Array(4).fill(['applied', null]));
     expect(marquesDans(etats.json).some((x) => ['Zircon', 'Beta', 'Gamma', 'SDRR-OCTETS'].includes(x))).toBe(false);
+    expect(await serviSansMarque('sync.operationState', { createdId: P.element.id })).toMatchObject({ state: 'applied', refusal: null });
   });
 
   it('lectures auprès du point visant Beta : le point ne sert rien ; un contenu déjà au magasin du poste est dit « présent » sans question au point', async () => {
