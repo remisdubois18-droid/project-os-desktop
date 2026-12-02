@@ -55,6 +55,13 @@ const PLACES: PlaceVerdicts[] = [
     replay: ['documents.recordTemplate', 'documents.recordTemplateVersion', 'packs.record'],
     kept: [],
   },
+  {
+    place: 'people-list',
+    count: 6,
+    byParameter: [],
+    replay: [],
+    kept: ['people.unmerge'],
+  },
 ];
 
 describe('S2c-2b, point 2 : verdicts de la relecture, place par place', () => {

@@ -14,7 +14,7 @@ import { S2C1_PLACES, editOpenedWrites } from './equipe-droits-s2c-tirage';
  * projets, personnes, ses heures), et plus aucune dans les trois places de S2c-1. S2c-2b, place par place : 48 après
  * Réunions (36 relues).
  */
-const UNREAD = 8;
+const UNREAD = 2;
 const UNREAD_IN_S2C1_PLACES = 0;
 
 describe('S2c, point 4 : liste fermée des écritures ouvertes par la Modification', () => {
