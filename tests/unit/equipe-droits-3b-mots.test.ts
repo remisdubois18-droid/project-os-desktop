@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AccessAccount, AccessAssignment, AccessPermission, AccessRole } from '../../src/core/contracts/api/access';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import { buildRules, decide, WORKSPACE_TARGET, type AccessState, type CallTarget } from '../../src/core/access';
+import { buildRules, decide, profileGrants, WORKSPACE_TARGET, type AccessState, type CallTarget } from '../../src/core/access';
 
 const RULES = buildRules(API_MODULE_PARAMS);
 const WS = { kind: 'workspace' } as const;
@@ -16,7 +16,7 @@ const names = (id: string) => ({ p1: 'Alpha' })[id] ?? id;
 function state(perms: AccessPermission[]): AccessState {
   const roles: AccessRole[] = [{ id: 'r0', name: 'Saisie', description: '', permissions: perms, fromPreset: null, createdAt: '', rev: 1 }];
   const assignments: AccessAssignment[] = [{ id: 'as0', accountId: 'a', roleId: 'r0', scope: WS, createdAt: '', createdBy: '' }];
-  return { accounts: [account], roles, assignments };
+  return { accounts: [account], roles, assignments, profileGrants: profileGrants([account], roles, assignments, []) };
 }
 const check = (method: string, target: CallTarget, s: AccessState) => decide({ rule: RULES.get(method)!, target, account, state: s, projectName: names });
 const inAlpha: CallTarget = { projectId: 'p1', typeKey: 'action' };

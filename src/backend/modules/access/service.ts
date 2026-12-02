@@ -35,6 +35,7 @@ import type {
   OwnerlessProject,
   ProjectSharesView,
 } from '../../../core/contracts/api/access';
+import { parseStoredAccessProfile } from '../../../core/contracts/api/access';
 import type {
   Actor,
   Baseline,
@@ -105,6 +106,8 @@ import {
   canDelegate,
   heldPermissions,
   derivedReads,
+  profileGrants,
+  profileOfRole,
   wouldCreateCycle,
   scopeCovers,
   selectorCovers,
@@ -115,6 +118,7 @@ import {
   type GrantedPermission,
   scopeText,
   type AccessState,
+  type ProfileProject,
   type CallTarget,
   type TargetRule,
   type CapabilityRule,
@@ -577,6 +581,8 @@ interface RoleRow {
   name: string;
   description: string;
   permissions: string;
+  /** Réglage d'un profil (texte JSON, `access.0005`) ; `NULL` : rôle d'avant les profils. */
+  profile?: string | null;
   from_preset: string | null;
   created_at: string;
   rev: number;
@@ -601,15 +607,28 @@ const toAccount = (r: AccountRow): AccessAccount => ({
   createdBy: r.created_by,
   rev: r.rev,
 });
-const toRole = (r: RoleRow): AccessRole => ({
-  id: r.id,
-  name: r.name,
-  description: r.description,
-  permissions: JSON.parse(r.permissions) as AccessPermission[],
-  fromPreset: r.from_preset,
-  createdAt: r.created_at,
-  rev: r.rev,
-});
+/**
+ * Ligne d'un rôle telle que le service la sert (droits simples, S3a-1b ; contrat S1, trois états de `profile`) :
+ * - `systeme-lecture`, `systeme-modification`, `systeme-suppression` : leur profil de base **du code** (`profileOfRole`),
+ *   quoi que porte la ligne (colonne vide, illisible, permissions larges d'avant : étude S0-D6) ;
+ * - « Partage : Propriétaire » et rôle d'avant (colonne vide) : `profile` absent, les permissions de la ligne font foi ;
+ * - colonne remplie : le réglage, ou `null` s'il est illisible (le rôle n'accorde rien).
+ * Dès qu'un rôle porte un profil, les permissions de sa ligne **ne sont pas servies** (liste vide) : aucun lecteur du
+ * service ne peut les lire, même hors du calcul (`profileGrants`).
+ */
+const toRole = (r: RoleRow): AccessRole => {
+  const profile = profileOfRole({ id: r.id, profile: r.profile === null || r.profile === undefined ? undefined : parseStoredAccessProfile(r.profile) });
+  return {
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    permissions: profile === undefined ? (JSON.parse(r.permissions) as AccessPermission[]) : [],
+    fromPreset: r.from_preset,
+    ...(profile === undefined ? {} : { profile }),
+    createdAt: r.created_at,
+    rev: r.rev,
+  };
+};
 const toAssignment = (r: AssignmentRow): AccessAssignment => ({
   id: r.id,
   accountId: r.account_id,
@@ -636,6 +655,11 @@ const FULL_VIEW_WRITES: Readonly<Record<string, string>> = {
 
 export class AccessService {
   private state: AccessState | null = null;
+  /**
+   * Avec quoi les droits calculés de `state` ont été faits (S3a-1b, « jamais périmé ») : la marque de la base au moment du
+   * calcul et la signature des projets (identifiant, méthode, version, empreinte de la définition).
+   */
+  private computedWith: { stamp: string; signature: string } | null = null;
   private teamCache: { team: boolean; enabledAt: string | null; enabledBy: string | null } | null = null;
   private readonly denials = new Map<string, { at: number; repeated: number }>();
   /** Modules vus au dernier contrôle d'appel — relus par `filterResult` (port `stationCopies`, lot L5-3b). */
@@ -763,6 +787,7 @@ export class AccessService {
 
   private invalidate(): void {
     this.state = null;
+    this.computedWith = null;
     this.teamCache = null;
   }
 
@@ -811,38 +836,90 @@ export class AccessService {
     }
   }
 
-  private static granted(perms: AccessPermission[]): GrantedPermission[] {
-    return perms.map((p) => ({ grant: p.grant, scope: p.scope, rule: p.rule ?? null }));
+  /**
+   * Marque de l'état de la base (même mesure que le portefeuille) : `total_changes()` compte toute ligne écrite par cette
+   * connexion, `PRAGMA data_version` change dès qu'une autre connexion valide une écriture. Marque identique : rien n'a
+   * été écrit depuis le calcul.
+   */
+  private dbStamp(): string {
+    const changes = this.s.db.get<{ n: number }>('SELECT total_changes() AS n')?.n ?? -1;
+    const version = this.s.db.get<{ data_version: number }>('PRAGMA data_version')?.data_version ?? -1;
+    return `${changes}:${version}`;
   }
 
-  private team() {
-    if (!this.teamCache) {
-      const rows = this.s.db.all<{ key: string; value: string }>('SELECT key, value FROM access_settings');
-      const v = new Map(rows.map((r) => [r.key, r.value]));
-      this.teamCache = { team: v.get('team') === '1', enabledAt: v.get('enabled_at') ?? null, enabledBy: v.get('enabled_by') ?? null };
-    }
-    return this.teamCache;
+  /** Projets de l'espace et ce qui fixe les types de leur méthode : la signature change dès qu'un type peut avoir changé. */
+  private projectMethods(): { rows: { id: string; method_key: string; method_version: string; checksum: string | null }[]; signature: string } {
+    const rows = this.s.db.all<{ id: string; method_key: string; method_version: string; checksum: string | null }>(
+      `SELECT p.id, p.method_key, p.method_version, m.checksum FROM projects p
+       LEFT JOIN method_versions m ON m.method_key = p.method_key AND m.version = p.method_version ORDER BY p.id`,
+    );
+    return { rows, signature: JSON.stringify(rows.map((r) => [r.id, r.method_key, r.method_version, r.checksum])) };
   }
 
-  isTeam(): boolean {
-    return this.team().team;
+  /**
+   * Les projets et les types de **leur** méthode, tels que `projects.methodOf` les lit (définition de la version du projet).
+   * Méthode introuvable : aucun type (le calcul ne donne alors aucun geste sur un type, jamais plus).
+   */
+  private profileProjects(rows: readonly { id: string; method_key: string; method_version: string }[]): ProfileProject[] {
+    const byMethod = new Map<string, ProfileProject['types']>();
+    return rows.map((r) => {
+      const key = `${r.method_key}\u0000${r.method_version}`;
+      let types = byMethod.get(key);
+      if (types === undefined) {
+        try {
+          types = this.s.methods.definition(r.method_key, r.method_version).objectTypes.map((t) => ({ key: t.key, traits: t.traits }));
+        } catch {
+          types = [];
+        }
+        byMethod.set(key, types);
+      }
+      return { id: r.id, types };
+    });
   }
 
+  /**
+   * État de décision. Les droits des profils (`profileGrants`, droits simples, S3a-1b) et les lectures du responsable
+   * (N+1) sont **calculés ici, jamais écrits**, et **jamais périmés** : ils sont refaits après toute écriture d'accès
+   * (`invalidate`) et dès que la marque de la base a bougé **et** que la signature des projets a changé (projet créé,
+   * méthode ou version changée par `projects.migrate`, définition d'une version réécrite) — sans qu'aucune écriture
+   * d'accès soit nécessaire. Marque identique : rien n'a été écrit, l'état gardé est exact.
+   */
   private load(): AccessState {
-    if (!this.state) {
-      const accounts = this.s.db.all<AccountRow>('SELECT * FROM access_accounts ORDER BY name COLLATE NOCASE, id').map(toAccount);
-      const assignments = this.s.db.all<AssignmentRow>('SELECT * FROM access_assignments ORDER BY created_at, id').map(toAssignment);
-      const roles = this.s.db.all<RoleRow>('SELECT * FROM access_roles ORDER BY name COLLATE NOCASE, id').map(toRole);
-      this.state = {
-        accounts,
-        roles,
-        assignments,
-        // Lectures du responsable (N+1) : calculées ici à chaque relecture de l'état, jamais écrites (fiche P1b) ; seulement
-        // depuis une attribution dont le rôle couvre la lecture du N+1 (étape 1c, D-274), d'où les rôles et le catalogue.
-        derivedReads: derivedReads(accounts, assignments, roles, ACCESS_RULES),
-      };
+    const stamp = this.dbStamp();
+    if (this.state && this.computedWith) {
+      if (this.computedWith.stamp === stamp) return this.state;
+      const { rows, signature } = this.projectMethods();
+      if (signature === this.computedWith.signature) {
+        this.computedWith = { stamp, signature };
+        return this.state;
+      }
+      const { accounts, roles, assignments } = this.state;
+      this.state = this.computed(accounts, roles, assignments, rows);
+      this.computedWith = { stamp, signature };
+      return this.state;
     }
+    const accounts = this.s.db.all<AccountRow>('SELECT * FROM access_accounts ORDER BY name COLLATE NOCASE, id').map(toAccount);
+    const assignments = this.s.db.all<AssignmentRow>('SELECT * FROM access_assignments ORDER BY created_at, id').map(toAssignment);
+    const roles = this.s.db.all<RoleRow>('SELECT * FROM access_roles ORDER BY name COLLATE NOCASE, id').map(toRole);
+    const { rows, signature } = this.projectMethods();
+    this.state = this.computed(accounts, roles, assignments, rows);
+    this.computedWith = { stamp, signature };
     return this.state;
+  }
+
+  private computed(accounts: AccessAccount[], roles: AccessRole[], assignments: AccessAssignment[], projects: readonly { id: string; method_key: string; method_version: string }[]): AccessState {
+    // Droits des profils : le calcul du noyau (`profileGrants`, une seule implémentation), avec les types du moment.
+    const grants = profileGrants(accounts, roles, assignments, this.profileProjects(projects));
+    return {
+      accounts,
+      roles,
+      assignments,
+      profileGrants: grants,
+      // Lectures du responsable (N+1) : calculées ici à chaque relecture de l'état, jamais écrites (fiche P1b) ; seulement
+      // depuis une attribution dont le rôle couvre la lecture du N+1 (étape 1c, D-274) ou porte un profil lisible — elles
+      // reçoivent les **mêmes** droits calculés que le champ (S3a-1b) : jamais plus que le subordonné.
+      derivedReads: derivedReads(accounts, assignments, roles, ACCESS_RULES, grants),
+    };
   }
 
   /**

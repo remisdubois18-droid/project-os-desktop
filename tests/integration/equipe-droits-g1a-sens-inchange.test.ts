@@ -22,7 +22,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import type { AccessAccount } from '../../src/core/contracts/api/access';
-import { buildRules, decide, derivedReads, type AccessState, type CallTarget } from '../../src/core/access';
+import { buildRules, decide, derivedReads, profileGrants, type AccessState, type CallTarget } from '../../src/core/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -234,7 +234,9 @@ describe('G1a : sens inchangé pour les comptes sans accès personnalisé (témo
     const accounts = await app.call('access.accounts');
     const assignments = await app.call('access.assignments');
     const roles = await app.call('access.roles');
-    const state: AccessState = { accounts, roles, assignments, derivedReads: derivedReads(accounts, assignments, roles, RULES) };
+    // S3a-1b : champ obligatoire, toujours calculé ; le jeu ne tient aucun rôle à profil (rôles libres et Propriétaire).
+    const grants = profileGrants(accounts, roles, assignments, []);
+    const state: AccessState = { accounts, roles, assignments, profileGrants: grants, derivedReads: derivedReads(accounts, assignments, roles, RULES, grants) };
     expect(state.derivedReads, 'aucun N+1 dans le jeu').toEqual([]);
     const element = (it: typeof a1): CallTarget => ({ projectId: it.projectId, typeKey: it.typeKey, objectId: it.id, subject: { title: it.title, state: it.state, fields: it.fields } });
     const targets: CallTarget[] = [

@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AccessAccount, AccessAssignment, AccessPermission, AccessRole } from '../../src/core/contracts/api/access';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import { buildRules, type AccessState } from '../../src/core/access';
+import { buildRules, profileGrants, type AccessState } from '../../src/core/access';
 import { guestReadGranted, projectReach, type ProjectReachInput } from '../../src/backend/modules/access/reach';
 
 const RULES = buildRules(API_MODULE_PARAMS);
@@ -18,7 +18,7 @@ const alice: AccessAccount = { id: 'a', name: 'Alice', active: true, note: '', c
 function state(perms: AccessPermission[][], scopes: AccessAssignment['scope'][], acc: AccessAccount = alice): AccessState {
   const roles: AccessRole[] = perms.map((p, i) => ({ id: `r${i}`, name: `Rôle ${i}`, description: '', permissions: p, fromPreset: null, createdAt: '', rev: 1 }));
   const assignments: AccessAssignment[] = scopes.map((scope, i) => ({ id: `as${i}`, accountId: acc.id, roleId: `r${i}`, scope, createdAt: '', createdBy: '' }));
-  return { accounts: [acc], roles, assignments };
+  return { accounts: [acc], roles, assignments, profileGrants: profileGrants([acc], roles, assignments, []) };
 }
 
 const WS = { kind: 'workspace' } as const;

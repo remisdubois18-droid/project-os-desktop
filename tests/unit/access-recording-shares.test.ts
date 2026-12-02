@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { RECORDING_SHARE_CAPTURED_METHODS, RECORDING_SHARE_READ_METHODS } from '../../src/core/contracts/api/recordingShares';
 import { SHARED_CONTENT_STATES } from '../../src/core/contracts/capture';
-import { buildRules, decide, type AccessState } from '../../src/core/access';
+import { buildRules, decide, profileGrants, type AccessState } from '../../src/core/access';
 import {
   CONTENT_ERROR_CODES,
   CONTENT_GONE_CODES,
@@ -127,11 +127,12 @@ describe('MC31-K14C-3 : retrait d’accord par un auteur réduit à la lecture',
   it('`flagConsentWithdrawn` accordé par la lecture du projet du partage ; jamais sans droit sur le projet', () => {
     const rule = RULES.get('recordingShares.flagConsentWithdrawn')!;
     const account = { id: 'a', name: 'Auteur', active: true, note: '', createdAt: '', createdBy: '', rev: 1 };
-    const state = (perms: AccessState['roles'][number]['permissions']): AccessState => ({
-      accounts: [account],
-      roles: [{ id: 'r', name: 'Rôle', description: '', permissions: perms, fromPreset: null, createdAt: '', rev: 1 }],
-      assignments: [{ id: 'as', accountId: 'a', roleId: 'r', scope: { kind: 'workspace' }, createdAt: '', createdBy: '' }],
-    });
+    const state = (perms: AccessState['roles'][number]['permissions']): AccessState => {
+      const roles: AccessState['roles'] = [{ id: 'r', name: 'Rôle', description: '', permissions: perms, fromPreset: null, createdAt: '', rev: 1 }];
+      const assignments: AccessState['assignments'] = [{ id: 'as', accountId: 'a', roleId: 'r', scope: { kind: 'workspace' }, createdAt: '', createdBy: '' }];
+      // S3a-1b : champ obligatoire, toujours calculé.
+      return { accounts: [account], roles, assignments, profileGrants: profileGrants([account], roles, assignments, []) };
+    };
     const allowed = (perms: AccessState['roles'][number]['permissions'], projectId: string) =>
       decide({ rule, target: { projectId }, account, state: state(perms), projectName: (id) => id }).allowed;
     const readP = [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: 'P' } }] as AccessState['roles'][number]['permissions'];
