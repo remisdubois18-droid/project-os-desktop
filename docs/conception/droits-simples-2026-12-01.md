@@ -958,8 +958,7 @@ cas 20 ajouté par cette relance. Une phrase simple chacun, à lire par le propr
   coordination). La marque « exemple supprimé » est sans objet depuis D-277 (exemples ajoutés par un geste, jamais par une
   migration).
 - **Cas tranchés par la coordination après S2c-1** (2026-12-02, au plus prudent, réversibles) : décocher « répéter » sur une
-  carte, qui met la série de côté, demande le droit de `automation.archiveRepeat` (Suppression sur la rubrique de la carte,
-  réponse 3 de D-276) ; rouvrir un sondage anonyme en jetant les bulletins non comptés demande le droit de
+  carte, qui met la série de côté, demande la Suppression sur la rubrique de la carte, le droit de `items.delete` sur cette carte (réponse 3 de D-276) ; rouvrir un sondage anonyme en jetant les bulletins non comptés demande le droit de
   `survey.removeResponse` ; saisir ou importer une réponse nominative en **remplaçant** la précédente demande le même droit,
   sinon c'est une Modification ; **clore un sondage reste une Modification**, même sous le seuil où aucune synthèse n'est
   gardée (fin normale du sondage ; l'effacement des bulletins bruts est la garantie d'anonymat, pas un geste de suppression) ;
