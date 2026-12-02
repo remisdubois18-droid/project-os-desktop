@@ -62,12 +62,18 @@ describe('S2c-2a, point A : `dueRepeatNeedsDelete`', () => {
 });
 
 describe('S2c-2a, point A : `surveyOpenNeedsDelete`', () => {
-  it('vraie si et seulement si `discardBallots === true` : le service ne jette rien pour une autre valeur', () => {
+  it('pour un objet, vraie si et seulement si `discardBallots === true` : le service ne jette rien pour une autre valeur', () => {
     expect(surveyOpenNeedsDelete({ discardBallots: true })).toBe(true);
     for (const discardBallots of [false, undefined, null, 1, 'true', 'oui', {}, []]) {
       expect(surveyOpenNeedsDelete({ discardBallots: anyValue(discardBallots) }), String(discardBallots)).toBe(false);
     }
     expect(surveyOpenNeedsDelete({})).toBe(false);
+  });
+
+  it('au plus prudent : une entrée qui n’est pas un objet répond vrai, comme les deux autres fonctions', () => {
+    expect(surveyOpenNeedsDelete(anyValue(null))).toBe(true);
+    expect(surveyOpenNeedsDelete(anyValue(undefined))).toBe(true);
+    expect(surveyOpenNeedsDelete(anyValue('true'))).toBe(true);
   });
 });
 
