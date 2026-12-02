@@ -62,6 +62,24 @@ export function isSharingRole(roleId: string): roleId is SharingRoleId {
 export const CUSTOM_SHARING_ROLE_ID = 'systeme-personnalise';
 export const CUSTOM_SHARING_ROLE_NAME = 'Partage : Personnalisé';
 
+/**
+ * Rôle système « Partage : Suppression » (droits simples, S3a-1a ; D-275, D-276) : identifiant et nom fixes ; ses droits sont
+ * ceux du profil de base `BASE_PROFILES.delete`, jamais ceux de sa ligne. Volontairement **hors** de `SHARING_ROLE_IDS`,
+ * `SHARING_ROLE_PERMISSIONS`, `SHARING_ROLE_NAMES`, `isSharingRole`, `levelOfRole`, `HeldLevel` et `ProjectAccessLevel`
+ * (comme `CUSTOM_SHARING_ROLE_ID`) : la Suppression est un profil, pas un quatrième niveau de partage. La ligne est créée
+ * par la migration de S3a-1b ; rien n'est branché ici.
+ */
+export const DELETE_SHARING_ROLE_ID = 'systeme-suppression';
+export const DELETE_SHARING_ROLE_NAME = 'Partage : Suppression';
+
+/**
+ * Rôle système **verrouillé** : ni changé ni supprimé par `access.updateRole` et `access.deleteRole` (le service l'appellera
+ * en S3a-1b). Les trois rôles de partage d'avant et « Partage : Suppression ». `isSharingRole` et son type ne changent pas.
+ */
+export function isLockedSystemRole(roleId: string): boolean {
+  return isSharingRole(roleId) || roleId === DELETE_SHARING_ROLE_ID;
+}
+
 export function levelOfRole(roleId: string): HeldLevel | null {
   switch (roleId) {
     case SHARING_ROLE_IDS.read:
