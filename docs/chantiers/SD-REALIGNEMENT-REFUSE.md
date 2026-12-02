@@ -183,3 +183,105 @@ propositions et coût, commandes et sorties réelles, limites, demandes. Pousser
   d'avant) ; les deux logiciels ne diffèrent que par la migration témoin.
 - **Commande** : `npx vitest run tests/integration/sd-realign-refuse.test.ts` → 1 fichier, 3 essais réussis.
   *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
+
+#### Point 2 — Ce que le poste sert de Beta et de Gamma pendant la fenêtre [Résultat vérifié]
+
+**Aucune fuite constatée** : aucune lecture de l'API de O ne rend un nom, un titre, une note, un octet ni une valeur de Beta
+ou de Gamma. Deux réponses portent un signe ou un identifiant (tableau ci-dessous, lignes marquées ⚠) ; je ne les classe pas
+« Fuite constatée », la coordination peut en juger autrement. Essai : `tests/integration/sd-realign-refuse.test.ts`, 12
+attentes du point 2 (15 avec le point 1), toutes réussies. Les lignes de code des filtres ont été relevées par une lecture
+déléguée puis **revérifiées une à une** pour celles citées ici. *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
+
+**(a) Balayage des capacités.** `access.myPermissions({ projectId })` sur Beta puis Gamma : cible nommée « (projet non
+visible) » ; **0 capacité « accordée »** ; `reach` ne liste qu'Alpha. **Écart avec l'attente de la consigne** (« ni
+partielle ») : 465 capacités sont « partielles » (95 « toujours permises », 116 refusées), ce qui veut dire « accordée
+ailleurs seulement » ; une seule explication pour toutes : « Accordée seulement pour le projet « Alpha » (rôle
+« Collaboration »). ». Aucune n'ouvre Beta. État voulu.
+
+| Forme de cible | Appel visant Beta | Résultat | Message | Voulu |
+|---|---|---|---|---|
+| projet | `meetings.list`, `documents.list`, `projects.get`, `history.list({ projectId })` | refusé `FORBIDDEN` | « Opération refusée : le compte « Noor » n’a pas la permission « Lister les réunions » sur le projet « (projet non visible) » — accordée seulement sur le projet « Alpha ». Demandez-la à une personne qui gère les droits de l’espace. » (même forme pour les trois autres) | oui |
+| objet | `meetings.get`, `items.get`, `documents.get` | refusé `FORBIDDEN` | « Opération refusée : « Lire une réunion » — élément introuvable, ou que le compte « Noor » ne lit pas. Demandez la lecture à une personne qui gère les droits de l’espace. » ; même phrase pour un identifiant inconnu | oui |
+| entité | `history.list({ entityId })` (élément, document, réunion, projet) | **servi, liste vide** | — (une seule réponse, que l'entité existe ou non : `access/service.ts` l. 1311-1316) | oui |
+| chemin de fichier | `shell.openPath`, `shell.showItemInFolder`, `documents.inspectFile` sur la copie de travail et sur la version rangée | refusé `FORBIDDEN` | « Opération refusée : « Ouvrir un fichier de l’espace » — élément introuvable, ou que le compte « Noor » ne lit pas. […] » | oui |
+
+**(b) Lectures où le service décide seul.**
+
+| Méthode | Résultat | Beta ou Gamma paraît-il ? | Filtre (fichier, ligne) | Voulu |
+|---|---|---|---|---|
+| `projects.list` (corbeille comprise) | servi : Alpha seul | non | `access/service.ts` l. 1589 | oui |
+| `search.run` (« Zircon », « Beta », archives et corbeille, puis limitée à Beta) | servi : 0 résultat | non | `access/service.ts` l. 3581-3629 | oui |
+| `report.latestByProject` (Beta et Gamma nommés) | servi : `[]` | non (aucun rapport au montage : mesure du signe seulement) | `reports/service.ts` l. 287 | oui |
+| `resources.person` (personne « Noor ») | servi : `projects: []` | non | `resources/service.ts` l. 273 | oui |
+| `people.list` | servi : « Noor » | non (table propre au poste, sans projet) | aucun filtre par projet (`people/service.ts` l. 55) | oui |
+| `documents.library` | servi : modèles livrés | non | constante du code (`documents/service.ts` l. 1832) | oui |
+| `timesheets.week`, `.summary`, `.reviewSettings` sur Gamma et sur Beta | refusé `NOT_FOUND` | « Projet introuvable, ou que vous ne lisez pas. » (même phrase pour un projet inconnu) | `timesheets/service.ts` l. 209 | oui ; conséquence : O ne lit plus **sa propre** saisie de Gamma |
+| `sync.journal` | servi | **non** : méthode, état, message du refus ; ni titre, ni projet, ni objet | filtré par compte (`sync/service.ts` l. 4158-4172) | oui (limite écrite, catalogue l. 862-866) |
+| ⚠ `sync.conflicts` | servi : 1 conflit « droit retiré pendant le travail hors ligne » | **identifiant du projet Beta et de l'élément**, sans nom, titre ni valeur | filtré par compte (`sync/service.ts` l. 3881-3884) | limite écrite (catalogue l. 879-883, « valeurs déjà présentes sur ce poste seulement ») ; seule réponse qui rend un identifiant de Beta que l'appel n'a pas fourni |
+| `sync.recoveryList` ; `sync.recoveryOpen` | servi : vide ; refusé `NOT_FOUND` | non (le dossier n'est rempli que par un réalignement **effectué**) | `sync/recovery.ts` l. 610 | oui |
+| `sync.operationStates` (identifiants créés par O) | servi : état « appliquée », aucun contenu | non | aucun filtre (`sync/service.ts` l. 4233-4260) | oui |
+| `sync.remoteHistory` visant Beta | servi : `events: []` | non : le point filtre pour le compte du jeton | au point | oui |
+| ⚠ `sync.fetchContent` (empreinte et taille du fichier joint de Beta) | servi : `{ state: 'present' }`, **sans aucune requête au point** | signe d'existence seulement, aucun octet | `sync/service.ts` l. 1616 : contenu déjà au magasin → réponse avant toute question au point | **non décidé** : le catalogue (l. 904-908) écrit « le point ne sert que si le compte du jeton lit un projet qui le désigne ». Il faut déjà connaître l'empreinte et la taille. Témoin : une empreinte inconnue est demandée au point (« Contenu absent du point (jamais déposé, ou retiré). ») |
+| `meetings.listInvited` ; `meetings.getGuestCopy` ; `sync.fetchCopyAttachment` | servi : `[]` ; refusés `NOT_FOUND` | non | « Aucune copie de cette réunion n’est remise à ce poste. » (`meetings/service.ts` l. 1696-1703) | oui |
+| `providers.answers` (avec et sans Beta) | servi : `[]` | mesure vide, **non probante** (aucun modèle IA appelé) | lu dans le code : `providers/answers.ts` l. 115, 133, 147 (réponse masquée si le projet n'est plus lu) | — |
+| `providers.askPreview` sur Beta | refusé `FORBIDDEN` | garde du projet, avant tout assemblage | catalogue l. 717 | oui |
+| `projectfile.build` (export de Beta) | refusé `FORBIDDEN` | « […] « Fabriquer le fichier d’un projet » sur l’espace — aucun rôle attribué à ce compte ne l’accorde. […] » ; aucun fichier écrit | catalogue l. 1143 | oui |
+| `portfolio.overview` | refusé `FORBIDDEN` | « […] « Lire le portefeuille » sur l’espace — accordée seulement sur le projet « Alpha ». […] » | catalogue l. 486 | oui |
+| `backup.create` ; `backup.listAutomatic` | refusés `FORBIDDEN` | « […] « Créer une sauvegarde de l’espace » sur l’espace — aucun rôle attribué à ce compte ne l’accorde. […] » ; aucun fichier écrit | catalogue l. 296 | oui |
+
+- **Noms différents de la consigne** : l'export d'un projet est `projectfile.build` (aucune méthode `projects.export`).
+- **Sauvegarde programmée** (lecture du code) : elle recontrôle `backup.create` pour le compte **à chaque passage**
+  (`backup/schedule.ts` l. 1009 → `allowed`, l. 825-840 ; `checkAccess` l. 830) ; un refus vaut une heure, un accord n'est
+  jamais gardé ; elle ne tourne que sous le compte qui l'a réglée (l. 818). Un compte administrateur de ce poste
+  sauvegarderait toute la copie, Beta comprise (limite Q-16).
+- **Liste complète des lectures que le balayage ne couvre pas** : le catalogue en compte 96 (« toujours permises »,
+  `anyScope` ou `anyAccount`, nature « lecture »). **Mesurées par l'API** (56) : les lignes du tableau ci-dessus,
+  `access.myPermissions`, `shell.openPath`, `shell.showItemInFolder`, `documents.inspectFile`, `sync.operationState`, et 32
+  lectures appelables sans cible dont la réponse est cherchée pour toute marque de Beta ou de Gamma (noms, titres, octets,
+  identifiants) — aucune marque : `methods.list`, `methods.get`, `methods.archivedDrafts`, `packs.list`,
+  `meetings.examples`, `documents.sources`, `documents.listTemplates`, `documents.getFolder`, `documents.checkFolder`,
+  `workcal.get`, `workcal.leaves`, `extensions.origins`, `connectors.catalog`, `providers.catalog`, `providers.list`,
+  `assistantSettings.dataClasses`, `recordingShares.autoRetention`, `.authorization`, `.grants`, `.list`, `.received`
+  (refusées par la garde quand Beta est la cible), `sync.status`, `sync.node`, `hosting.localStatus`, `ui.getPreferences`,
+  `ui.listTemplates`, `activity.seen`, `boardmodel.list`, `access.status`, `workspace.current`, `workspace.mounts`,
+  `app.startup`. **Non mesurées, classées par leur motif au catalogue sans lecture du code une à une** [Point ouvert] :
+  poste ou dialogue (`app.info`, `profile.get`, `profile.nameStatus`, `workspace.recent`, `.suggestDirectory`, `.open`,
+  `.close`, `.cancelOpening`, `shell.choose*` ×4, `shell.notify*` ×2, `shell.get*Settings` ×3, `shell.openExternal`,
+  `vault.status`, `backup.progress`, `backup.cancel`, `extensions.isolation`, `recordings.transcriptionProgress`,
+  `documents.converterStatus`, `documents.oneStatus`, `imports.accessStatus`, `imports.odbStatus`,
+  `providers.localEngine`, `connectors.m365Accounts`, `sync.profiles`, `sync.test`) ; définitions de l'espace sans projet
+  (`packs.get`, `packs.resolveTemplates`, `packs.read`, `documents.getTemplate`, `providers.get`) ; fichier désigné par
+  l'appel (`survey.readForm`, `survey.writeResponseFile`) ; `sync.recoveryExport` (dossier vide pendant la fenêtre).
+- **Traitements à minuterie** (`grep -rln "setInterval\|setTimeout" src/backend/modules` : 15 fichiers ; lecture du code,
+  sans essai) :
+
+| Fichier (ligne) | Rôle | Lit ou envoie des données d'un projet sans décision du compte ? |
+|---|---|---|
+| `backup/archive.ts` (186, 1009) ; `sync/station.ts` (480, 503) ; `hosting/service.ts` (506) | reprises sur verrou, attente d'arrêt | non |
+| `backup/schedule.ts` (1203, 1213) | **tâche périodique** : sauvegarde programmée de tout l'espace | non : `backup.create` recontrôlé à chaque passage (ci-dessus) |
+| `connectors/mail-wire.ts` (140, 167, 261, 285) ; `connectors/oauth.ts` (226) ; `connectors/sources/rest.ts` (74) | délais réseau d'un connecteur lancé par un appel | non (contrôle de l'appel `connectors.*`) |
+| `documents/folder.ts` (71) ; `projectfile/list.ts` (217) ; `projectfile/service.ts` (101) | délais de lecture d'un dossier | non |
+| `extensions/broker.ts` (640) ; `extensions/service.ts` (1759) | délai d'un dialogue ; surveillance qui **arrête** une extension si l'espace se ferme ou si le compte change | non |
+| `extensions/scheduler.ts` (32) | **tâche périodique** : extensions planifiées | non : seulement sous le compte qui a accordé la planification (`extensions/service.ts` l. 1640), par `app.call('extensions.run')`, donc contrôlé et filtré |
+| `hosting/backup-schedule.ts` (30) | **tâche périodique** : sauvegarde du point lancé sur ce poste | **oui, sans décision du compte** (`hosting/service.ts` l. 586-612), mais elle archive le dossier **du point**, pas la copie du poste : sans objet pour O, qui n'héberge aucun point |
+| `providers/localEngine.ts` (134) | délai maximal d'une transcription locale | non (lancée par un appel) |
+
+- **Le cycle de synchronisation lui-même** est le seul traitement qui envoie une donnée de Beta sans décision du compte :
+  `ManagedFiles.deposit` (`sync/contents.ts` l. 980-992) parcourt **toutes** les lignes gérées (`rowsOf`, l. 786-787 :
+  `SELECT *` sans filtre de projet ni de droit) et propose au point le fichier joint de Beta (`HEAD` → 404, `PUT` → 403).
+  Le point refuse ; il tient déjà ces octets ; rien n'est servi à O. [Fait nouveau]
+
+**(c) Sur le disque.** Dans la base de O : les 2 projets, 3 éléments de Beta, 1 de Gamma, 1 version de document, 1 réunion,
+1 saisie de temps. Dans le dossier de l'espace, trois exemplaires des 55 octets connus : `files/.contents/<empreinte>`,
+`files/documents/<id>/DOC-1 Document Zircon de Beta.txt` et `…/versions/v1-DOC-1 Document Zircon de Beta.txt`. C'est le
+même état que celui d'un **poste hors ligne** qui n'a pas encore tiré le retrait, à ceci près que le retrait est appliqué :
+l'API refuse, les données restent au repos, lisibles par qui ouvre les fichiers (limite écrite du contrôle local, texte
+d'`access.status`).
+
+**(d) Écritures.** Après le retrait : `items.update` (« Modification refusée : le compte « Noor » ne peut pas lire cet
+élément ; pour modifier, il faut voir. […] »), `items.create`, `meetings.schedule` et `timesheets.set` sont **refusées
+localement** ; rien n'est mis « à envoyer ». Voulu. Avant que le poste ne tire le retrait (travail hors ligne) : l'écriture
+passe localement, part au point, que le point **refuse** (`FORBIDDEN`, inscrite au journal du point, titre inchangé au
+point) ; le poste la garde « refusée par le point (conservée ici, non synchronisée) », ouvre un conflit « droit retiré »,
+et garde **localement** le titre refusé tant que la copie n'est pas réalignée. Voulu (C4, D-SD-9).
+*(Session SD-REALIGNEMENT-REFUSE, D-274.)*
