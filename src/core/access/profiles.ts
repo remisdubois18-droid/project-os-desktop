@@ -322,7 +322,7 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   // Un élément (le droit est exigé sur la rubrique du type de l’élément).
   'assistantFill.fill': 'providers/fill.ts l. 251-327 : écrit un seul champ de l’élément par `items.update` (redécidé) et une marque ; la valeur d’avant reste à l’historique.',
   'assistantFill.undo': 'providers/fill.ts l. 397-410 : remet la valeur d’avant dans le champ par `items.update` et date la marque ; fait revenir une valeur, pas une chose.',
-  'automation.setDueRepeat': 'SELON LE PARAMÈTRE (demande S2c-1 n° 1), automations/service.ts l. 371-428 : `rule: null` met de côté la série de la carte (l. 381-386) ; une règle donnée sur une série mise de côté la fait revenir (l. 413-417) ; sinon règle une valeur.',
+  'automation.setDueRepeat': 'SELON LE PARAMÈTRE (`dueRepeatNeedsDelete`, droit exigé : `items.delete` sur la carte ; demande S2c-1 n° 1), automations/service.ts l. 371-428 : `rule: null` met de côté la série de la carte (l. 381-386) ; une règle donnée sur une série mise de côté la fait revenir (l. 413-417) ; sinon règle une valeur.',
   'board.placeCard': 'boards/service.ts l. 306-329 : pose ou change le rangement de la carte dans une colonne et son rang ; carte archivée ou supprimée refusée à l’origine.',
   'board.saveTemplate': 'boards/templates.ts l. 100-124 : crée toujours un modèle neuf (ses étiquettes, ses cases) ; ne remplace ni ne fait revenir aucun modèle.',
   'board.setDone': 'boards/service.ts l. 446-469 : coche ou décoche la case « Terminé » d’une carte (ligne `board_done`) ; un repère, la carte n’est pas touchée.',
@@ -423,7 +423,7 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'survey.create': 'surveys/service.ts l. 458-482 : crée un sondage en brouillon.',
   'survey.exportForm': 'surveys/index.ts l. 65 et surveys/files.ts l. 28-36 : écrit un fichier hors de l’espace ; n’écrit aucune table.',
   'survey.exportResponses': 'surveys/export.ts l. 59-63 : écrit un fichier hors de l’espace ; n’écrit aucune table.',
-  'survey.open': 'SELON LE PARAMÈTRE (demande S2c-1 n° 3), surveys/service.ts l. 577-639 : `discardBallots: true` efface les bulletins anonymes non comptés d’une ouverture précédente (l. 606-608) ; sinon change l’état du sondage.',
+  'survey.open': 'SELON LE PARAMÈTRE (`surveyOpenNeedsDelete`, droit exigé : `survey.removeResponse` ; demande S2c-1 n° 3), surveys/service.ts l. 577-639 : `discardBallots: true` efface les bulletins anonymes non comptés d’une ouverture précédente (l. 606-608) ; sinon change l’état du sondage.',
   'survey.recordClosing': 'REJEU, surveys/service.ts l. 714-748 : porte la synthèse figée et l’effacement des bulletins bruts de ce poste (l. 742-743).',
   'survey.responses': 'surveys/service.ts l. 450-454 : lit les réponses nominatives ; n’écrit rien (classée écriture pour son droit seulement).',
   'survey.update': 'surveys/service.ts l. 496-527 : change un sondage en brouillon ; reçue du point, ramène au brouillon le sondage ouvert ou clos ici (l. 508-522), réponses gardées.',
@@ -804,6 +804,78 @@ export function ruleActionsNeedDelete(then: readonly { readonly kind: string }[]
     const kind: unknown = action === null || typeof action !== 'object' ? undefined : (action as { kind?: unknown }).kind;
     return typeof kind !== 'string' || kind === 'archive' || !KNOWN_ACTION_KINDS.has(kind);
   });
+}
+
+/* ------------------------------------------------- S2c-2a, point A : écritures qui suppriment « selon le paramètre » */
+
+/**
+ * Écritures que la Modification ouvre, mais qui, **pour certaines valeurs de paramètre**, font disparaître ou revenir une
+ * chose entière (S2c, règle commune, « selon le paramètre »). Pour chacune : la méthode **dont le droit est alors exigé**
+ * en plus (décisions de la coordination après S2c-1, D-276). `decide` ne voit pas les paramètres d'un appel : le service
+ * appellera la fonction pure de la méthode (S3a) et, si elle répond vrai, exigera ce droit.
+ *
+ * - `automation.setDueRepeat` → `items.delete` **sur la carte** (`dueRepeatNeedsDelete`) : la Suppression sur la rubrique
+ *   de la carte. `automation.archiveRepeat`, méthode de projet, n'est pas la bonne référence (la série d'une carte suit la
+ *   carte).
+ * - `survey.open` → `survey.removeResponse` (`surveyOpenNeedsDelete`).
+ * - `survey.answer`, `survey.importResponse` → `survey.removeResponse` (`surveyAnswerNeedsDelete`).
+ *
+ * `connectors.apply` n'y est pas : son service redécide déjà `items.delete` pour le compte (demande 2 de S2c-1).
+ * Les trois fonctions ne valent qu'**à l'origine** : le droit du rejeu se tranche en S3b. Rien n'est branché ici.
+ */
+export const PROFILE_PARAMETER_DELETE_METHODS: Readonly<Record<string, string>> = {
+  'automation.setDueRepeat': 'items.delete',
+  'survey.open': 'survey.removeResponse',
+  'survey.answer': 'survey.removeResponse',
+  'survey.importResponse': 'survey.removeResponse',
+};
+
+/**
+ * Vrai si régler la répétition de l'échéance d'une carte (`automation.setDueRepeat`) **met de côté** sa série ou la **fait
+ * revenir** : le service exigera alors le droit de `items.delete` sur la carte (`PROFILE_PARAMETER_DELETE_METHODS`).
+ *
+ * - `rule` : `null` (ne plus répéter) ou toute autre valeur (une règle donnée) ; elle n'est pas validée ici.
+ * - `existing` : `'none'` aucune série pour la carte ; `'active'` série **non mise de côté**, en marche ou en pause
+ *   (`archived_at` nul) ; `'aside'` série mise de côté.
+ *
+ * Vrai pour (`null`, `'active'`) : la série est mise de côté ; et pour (règle, `'aside'`) : elle revient. Faux pour
+ * (`null`, `'none'`) et (`null`, `'aside'`) : rien ne change ; pour (règle, `'none'`) : une série est créée ; pour (règle,
+ * `'active'`) : une valeur est réglée.
+ *
+ * Au plus prudent : tout autre `existing` répond vrai, `'paused'` et `'unreadable'` compris — le service traduit l'état
+ * qu'il lit vers ces trois mots, il ne passe pas son état interne.
+ */
+export function dueRepeatNeedsDelete(input: { readonly rule: unknown; readonly existing: 'none' | 'active' | 'aside' }): boolean {
+  if (input === null || typeof input !== 'object') return true;
+  const existing: unknown = input.existing;
+  if (existing === 'none') return false;
+  if (existing === 'active') return input.rule === null;
+  if (existing === 'aside') return input.rule !== null;
+  return true;
+}
+
+/**
+ * Vrai si ouvrir un sondage (`survey.open`) **jette des bulletins** anonymes non comptés d'une ouverture précédente : le
+ * service exigera alors le droit de `survey.removeResponse`. Vrai si et seulement si `discardBallots === true` : pour toute
+ * autre valeur le service ne jette rien (il refuse l'ouverture s'il tient des bulletins) ; il n'y a donc pas de « valeur
+ * inconnue » à traiter au plus prudent.
+ */
+export function surveyOpenNeedsDelete(input: { readonly discardBallots?: boolean | undefined }): boolean {
+  return input !== null && typeof input === 'object' && input.discardBallots === true;
+}
+
+/**
+ * Vrai si saisir ou importer une réponse nominative (`survey.answer`, `survey.importResponse`) **remplace** les réponses
+ * déjà posées sous le même nom, effacées sans retour : le service exigera alors le droit de `survey.removeResponse`.
+ *
+ * Faux sans choix (`undefined`) et pour `'keep'` (garder les deux). Vrai pour `'replace'` — **même si aucune réponse ne
+ * porte ce nom** : prudence assumée, la fonction ne voit pas les réponses (S3a peut affiner au service). Au plus prudent :
+ * toute autre valeur répond vrai.
+ */
+export function surveyAnswerNeedsDelete(input: { readonly onDuplicate?: 'replace' | 'keep' | undefined }): boolean {
+  if (input === null || typeof input !== 'object') return true;
+  const onDuplicate: unknown = input.onDuplicate;
+  return onDuplicate !== undefined && onDuplicate !== 'keep';
 }
 
 /* --------------------------------------------------------------------------------------- S2b, point 4 : mots des refus */
