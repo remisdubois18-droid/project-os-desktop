@@ -482,14 +482,14 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'documents.recordVersion': 'REJEU, documents/service.ts l. 4316-4360 : porte des versions nouvelles ; l’archivage ou le retour d’un document (`archived`, l. 4352-4355 : c’est le rejeu de `documents.setArchived`) ; et, reçu d’un autre poste, le retrait des versions locales non retenues de même numéro (`displaceLocalVersions` l. 4372-4463 : `DROP TRIGGER` puis `DELETE` l. 4440-4441, fichier gardé sous `recovered/` sauf fichier illisible ou lien). Droit du rejeu : S3b (déjà gardé [O]).',
   'documents.saveDiagramVersion': 'documents/service.ts l. 3864-3905 : ajoute une version du schéma (`INSERT`, fichier `vN` neuf ; refus si la base n’est pas la dernière version) ; les versions d’avant restent ; seule la copie de travail est remplacée.',
   'documents.syncExternal': 'documents/service.ts l. 4052-4066 et `syncOne` l. 3994-4016 : ajoute une version « modifié hors de l’application » depuis la copie de travail changée ; fichier disparu ou illisible : rien n’est écrit ; rien n’est archivé ni supprimé.',
-  // Temps (S2c-2).
-  'finance.setCapacity': null,
-  'resources.assign': null,
-  'timesheets.approve': null,
-  'timesheets.refuse': null,
-  'timesheets.setFor': null,
-  'timesheets.setReviewSettings': null,
-  'timesheets.unapprove': null,
+  // Temps (S2c-2b).
+  'finance.setCapacity': 'finance/service.ts l. 127-201 : pose ou change une capacité du projet (`ON CONFLICT … DO UPDATE` sur sa ligne, l. 169-180) ; `capacity: null` retire la ligne (l. 146-148), avant et après à l’historique : une capacité est un détail (§ 2.2).',
+  'resources.assign': 'resources/service.ts l. 400-445 : remplace en bloc les parts d’affectation d’un élément (`DELETE` puis `INSERT`, l. 427-430 ; une liste vide les retire), avant et après à l’historique : des parts, un détail (§ 2.2). `reconcile` (l. 321-347) reporte aussi, sur tous les projets modifiables, les parts d’une personne absorbée par une fusion de noms (constat, demande S2c-2b n° 6).',
+  'timesheets.approve': 'timesheets/service.ts l. 945-1005 (`decide`) : pose un visa sur les temps d’une personne pour une période, ou change un refus en visa (`UPDATE` l. 980-988) ; ne retire que des visas sans effet que la période chevauche (l. 1001) ; un visa est un détail (§ 2.2) ; aucune heure touchée.',
+  'timesheets.refuse': 'timesheets/service.ts l. 945-1005 (`decide`) : pose un refus motivé, ou en change le motif (`UPDATE` l. 980-988) ; ne retire que des visas sans effet chevauchés (l. 1001) ; aucune heure touchée.',
+  'timesheets.setFor': 'SELON LE PARAMÈTRE (fonction proposée, non codée : demande S2c-2b n° 1), timesheets/service.ts l. 507-622 (`set` avec `personId`) : saisit les temps d’une autre personne (`ON CONFLICT … DO UPDATE` sur la case, l. 584-597). Une case envoyée à `null` ou à zéro après arrondi efface la ligne d’heures de cette personne, note comprise, sans retour ni valeur à l’historique (l. 553, 557, 580-581) ; retire aussi ses refus couvrant un jour changé (l. 603-607). `timesheets.erasePerson` (Suppression) efface en bloc les heures d’une personne hors liste (l. 677-702).',
+  'timesheets.setReviewSettings': 'timesheets/service.ts l. 909-939 : change le mode de validation des temps du projet et sa période (`ON CONFLICT … DO UPDATE` sur la ligne de réglage) ; les visas posés ne sont pas touchés.',
+  'timesheets.unapprove': 'timesheets/service.ts l. 945-1005 (`decide`, l. 961-965) : retire le visa ou le refus posé sur une période (`DELETE` de sa ligne, l. 963, sans trace à l’historique) ; un visa est un détail (§ 2.2) : reste une Modification, la raison tient dans le corps ; aucune heure touchée.',
   // Hors des projets (S2c-2).
   'boardmodel.save': null,
   'documents.addFromLibrary': null,
