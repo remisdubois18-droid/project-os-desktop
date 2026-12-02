@@ -5833,6 +5833,178 @@ Intégrée dans `claude/orch-sauvegarde` ; **pas sur la branche officielle avant
 
 ### Journal de S3a-1b
 
+*(Session S3a-1b, 2026-12-02 ; branche `claude/equipe-droits-s3a-1b`, partie de `8a433ce87` ; UC-08, UC-36 ; passage CH-297.)*
+
+**État : code livré et prouvé sur un poste ; tranche NON close.** 24 fichiers d'essais existants sont rouges parce qu'ils
+figent ce que la bascule retire (surtout « une Modification supprime, archive, restaure »). La consigne fixe l'arrêt au-delà de
+quinze : je ne les ai pas repris, ils sont listés plus bas. **Cette branche ne s'intègre pas en l'état.**
+
+**Résultat vérifié — ce qui est livré.**
+
+- **Point 3, commit `613bb8b`** (premier commit qui change les droits). `access/service.ts` : `toRole` sert `profile` (profil de
+  base **du code** pour `systeme-lecture`, `systeme-modification`, `systeme-suppression` ; absent pour le Propriétaire et un rôle
+  d'avant ; le réglage ou `null` pour une colonne remplie) ; `load()` remplit `profileGrants` par `profileGrants(…)` du noyau et
+  passe **les mêmes droits** en cinquième argument de `derivedReads`. `AccessState.profileGrants` est **obligatoire**
+  (`decision.ts`, type et commentaire seulement ; `delegation.ts` non touché).
+- **Points 1 et 2, commit `28566c4`**. Migration `access.0005_profiles` : colonne `profile TEXT` (ajout gardé par une lecture du
+  schéma, pour pouvoir la rejouer) ; `UPDATE` par identifiant fixe de Lecture et Modification (profil de base, `permissions`
+  `'[]'`, date et révision de la ligne inchangées) ; `INSERT OR IGNORE` de `systeme-suppression` (date `2026-12-02T00:00:00.000Z`,
+  `rev` 1, auteur « système ») puis `UPDATE` au même contenu. Aucun exemple créé. Délégation : `delegatedBy` — pour un rôle à
+  profil, ce qu'`access.assign` donne et ce qu'`access.unassign` retire est **le calcul** (`profileGrants` pour ce rôle seul, sur
+  la portée, avec les types du moment) ; rôle d'avant et Propriétaire : ligne, comme avant. Verrou : `isLockedSystemRole` dans
+  `updateRole` et `deleteRole`. `tests/unit/migrations-frozen.test.ts` : deux empreintes de `access.0005` (SQL, texte).
+- **Point 4, commit `8da0b7a`** : `shareProject` refuse tout niveau autre que `read`, `write`, `none` (`VALIDATION`, « Niveau de
+  partage inconnu… »), avant toute écriture.
+- **Ordre des commits** : le point 3 avant les points 1 et 2 (l'inverse laisserait un commit où les rôles système, vidés, ne
+  donnent plus rien). La migration et la délégation sont bien dans le même commit. Les essais d'intégration nouveaux sont dans
+  le commit `28566c4` (ils ont besoin de la colonne) ; l'essai du point 4 aussi.
+
+**Jamais périmé : laquelle des deux voies.** L'état reste gardé d'un appel à l'autre, et il est **invalidé** : à toute écriture
+d'accès (comme avant), et dès que la marque de la base a bougé (`total_changes()` et `PRAGMA data_version`, même mesure que le
+portefeuille) **et** que la signature des projets a changé (identifiant, clé et version de méthode, empreinte de la définition).
+Marque identique : rien n'a été écrit. Coût : deux lectures très courtes par appel de `load()`.
+
+**Choix de la session (propositions, réversibles), à relire au moment C.**
+
+1. Dès qu'un rôle porte un profil, `toRole` **ne sert pas** les permissions de sa ligne (liste vide). Raison : d'autres lectures
+   de `role.permissions` restent dans le service (passage en équipe, copie, textes du Journal) ; elles lisent ainsi `[]`.
+   Conséquence : `access.roles` montre les trois rôles système sans permissions (limite déjà dite par la consigne).
+2. Attribuer un rôle dont le profil est **illisible** demande « toutes les capacités » (ce poste ne sait pas ce qu'il donnera
+   une fois compris) ; le retirer ne demande que le droit de retirer. Cas non prévu par la consigne : **demande 2**.
+3. Méthode introuvable pour un projet : calcul sans aucun type (jamais plus).
+4. Les types sont lus par `methods.definition(clé, version)`, ce que fait `projects.methodOf`, sans relire chaque projet.
+
+**Résultat vérifié — ce qui change, pour qui (mesuré : `tests/unit/equipe-droits-s3a-ecart.test.ts`, cibles qu'un appel réel
+peut produire ; et sur le produit : `tests/integration/equipe-droits-s3a-bascule.test.ts`). Personne ne gagne rien (0 droit en
+plus, pour chaque rôle).**
+
+| Rôle système | Avant | Après | Perdu |
+|---|---|---|---|
+| « Partage : Lecture » (Tom) | lectures de la ligne | profil Lecture | 8 : les sept lectures de l'assistant (`providers.preview`, `providers.runs`, `providers.askPreview`, `providers.askRuns`, `assistantFill.preview`, `assistantFill.marks`, `assistantSettings.dataClasses`) et `people.list` |
+| « Partage : Modification » (Paul) | lectures et écritures | profil Modification | 53 : les 31 de `PROFILE_DELETE_METHODS` (supprimer, restaurer, archiver, faire revenir) ; les 9 gestes sur le projet entier (`PROFILE_WHOLE_PROJECT_METHODS`) ; `people.remove`, `people.merge` ; les quatre lectures d'historique de l'assistant (`providers.runs`, `providers.askRuns`, `assistantFill.marks`, `assistantSettings.dataClasses`) ; `connectors.m365Archive`, `m365Connect`, `m365Create`, `m365Disconnect`, `m365Test` ; `portfolio.setScore` ; `extensions.panelAction`. Il garde `people.list` |
+| « Partage : Suppression » (nouveau) | n'existait pas | profil Suppression | par rapport à la Modification d'avant : les 22 autres (tout sauf les 31) ; jamais plus qu'elle |
+| « Partage : Propriétaire » (Marc) | ligne | ligne | rien (liste identique) |
+| N+1 (Sophie) | 198 lectures | celles de son subordonné | subordonné en Lecture : `people.list` seulement ; en Modification ou Suppression : rien |
+| Rôle d'avant, Administrateur | ligne | ligne | rien |
+| Profil illisible | — | rien, pas même la Lecture | — |
+
+En mots simples : **Paul** (Modification) change toujours une tâche, ne supprime, n'archive ni ne restaure plus rien, ne fait
+plus les gestes sur le projet entier, et ne lit plus l'historique des demandes à l'assistant. **Tom** (Lecture) lit le projet,
+plus la liste des personnes ni l'assistant. **Marc** (propriétaire) : rien ne change. **Sophie** (N+1) : elle ne lit plus la liste
+des personnes quand son seul subordonné est en Lecture. Un compte en « Suppression » posé par `access.assign` **n'apparaît pas
+comme tel** dans la liste des accès avant S3a-2a (elle montre son niveau Modification s'il l'a aussi, sinon rien).
+
+**Résultat vérifié — essais nouveaux (tous verts).**
+
+- `tests/unit/equipe-droits-s3a-ecart.test.ts` (5) : l'écart du tableau, « jamais plus » pour chaque rôle.
+- `tests/integration/equipe-droits-s3a-migration.test.ts` (3) : installation neuve ; espace existant fait par le logiciel
+  d'avant (rôles d'avant et attributions identiques octet pour octet ; ligne système créée malgré un rôle libre homonyme) ;
+  rejouée deux fois, puis sur des lignes système revenues avec leurs permissions d'avant : mêmes octets.
+- `tests/integration/equipe-droits-s3a-bascule.test.ts` (7) : Paul, Tom, Marc, Suppression par `access.assign`, réception
+  (Paul et Tom : `entire`), profil illisible posé en base, ligne système à permissions larges (trois formes, N+1 compris), N+1,
+  type qui change de rubrique sans écriture d'accès, projet créé après une attribution d'espace.
+- `tests/integration/equipe-droits-s3a-delegation.test.ts` (7) : l'essai demandé (« Attribuer un rôle » seul sur Alpha : ni
+  Lecture, ni Modification, ni Suppression, à soi compris ; ne retire pas celle de Paul) ; on ne donne que ce qu'on tient ;
+  profil illisible ; réactivation ; verrou ; niveau inconnu. Montage commun : `tests/integration/equipe-droits-s3a-monde.ts`.
+- **Limite des essais** : aucun profil ordinaire n'est créable avant S3a-2a ; le profil « Tâches » et les profils illisibles
+  sont **posés en base** puis l'espace est rouvert. Le changement de méthode du projet y est aussi écrit en base (ce qu'écrit
+  `projects.migrate` sur le projet), pas par l'appel.
+
+**Mutations** (une à la fois sur `access/service.ts`, les trois essais d'intégration `s3a-*`, source remise après chacune) :
+délégation calculée sur `role.permissions` (2 rouges) ; état construit sans le champ (7) ; **`derivedReads` appelé sans les
+droits calculés, quatre arguments** (2 : le N+1 ; la ligne système d'avant) ; `toRole` qui sert les permissions de la ligne (2) ;
+verrou sans « Partage : Suppression » (1) ; niveau inconnu non refusé (1) ; état gardé sans relire la signature des projets (1) ;
+profil illisible attribué sans « toutes les capacités » (1) ; `toRole` qui sert le réglage de la ligne d'un rôle système (0 au
+premier passage : mutation survivante ; attente ajoutée, puis 1 rouge). Écart avec le complément, point 1 : avec la mutation à
+quatre arguments, l'essai rougit parce que Sophie **ne lit plus rien** (la ligne n'est plus servie, choix 1), pas parce qu'elle
+lit `people.list`.
+
+**Essais d'unité ajustés au champ obligatoire** (chacun appelle `profileGrants(…)`, aucun ne pose `[]`) :
+`tests/unit/access.test.ts`, `access-reach.test.ts`, `access-recording-shares.test.ts`, `contrat-k14.test.ts`,
+`equipe-droits-1c-n1.test.ts`, `equipe-droits-3b-mots.test.ts`, `equipe-droits-g1a-compilation.test.ts`,
+`equipe-droits-s2a-profils.test.ts`, `equipe-droits-s2a-regles.test.ts`, `equipe-droits-s2b-monde.ts`, `partage-projet.test.ts` ;
+`tests/integration/equipe-droits-g1a-sens-inchange.test.ts`, `sync-depot-ecrivain-limite.test.ts`.
+`tests/unit/equipe-droits-s3a-monde.ts` : `withoutField` garde un état sans le champ par conversion forcée (voir demande 4).
+
+**Attentes existantes changées (5 fichiers, annonce P-6 aux chantiers qui les tiennent).**
+
+| Fichier | Avant | Après | Nature |
+|---|---|---|---|
+| `tests/unit/equipe-droits-1c-n1.test.ts`, « Lecture sur Alpha… » | Carla en Lecture lit `providers.runs` | refus ; le propriétaire passe ; ni Carla ni Sophie ne lisent `people.list` | perte décidée |
+| même fichier, « un seul témoin par projet… » | lecture dérivée de trois clés | elle porte `permissions`, sans `people.list` ; née du Propriétaire : trois clés | décision N+1 de la coordination |
+| `tests/unit/partage-projet.test.ts`, « étendue du rôle Lecture… » | N+1 = Lecture sans l'assistant ; la Lecture lit quatre méthodes de l'assistant | N+1 = Lecture + `people.list` ; la Lecture ne lit plus les quatre ; le propriétaire passe | perte décidée |
+| même fichier, « migration access.0004 » | dernière migration du module | avant-dernière ; `access.0005` la suit | **hors forme imposée** : suite directe du point 1 |
+| `tests/integration/equipe-droits-s1-indisponible.test.ts` | aucun rôle ne porte `profile` | seuls les trois rôles système en portent un | **hors forme imposée** : suite directe du point 3 |
+| `tests/unit/equipe-droits-s3a-lectures.test.ts` | 22 lignes pour le service | 22 lignes : `toRole` changée, deux lignes `asGranted` remplacées par les deux de `delegatedBy` ; essai ajouté : aucune déstructuration | liste figée reprise ligne par ligne |
+
+Les deux « hors forme imposée » ne figent pas une perte : je les ai changées parce que la consigne elle-même les contredit ;
+**à confirmer (demande 3)**.
+
+**ARRÊT — 24 fichiers d'essais existants rouges, non repris (seuil de quinze dépassé).** Rejeu : la liste du `grep`
+(`level: 'write'`, `level: 'read'`, `systeme-`, `shareProject` : 79 fichiers, dont 5 `.spec.ts`) et le rejeu demandé, 212
+fichiers en un seul vitest : 188 verts, **24 rouges, 57 essais** ; rejoués seuls avec le code final : les mêmes 57.
+
+- **Une « Modification » supprime, archive, restaure, retire, ou fait un geste sur le projet entier (perte décidée ; 18 fichiers,
+  50 essais)** — presque tous sur deux postes, où le second compte (« Nina ») est en Modification :
+  `a5-projet-corbeille-api` (1 : `projects.delete`), `a5-projet-corbeille-deux-postes` (4 : `projects.close`, `projects.delete`,
+  `items.delete`), `a5b-fiche-supprimee-deux-postes` (10 : `items.restore`, `items.delete`), `bao12-raci-deux-postes` (3 :
+  `links.delete`), `bao2-replication` (1 : `items.delete`), `bao22-deux-postes` (2 : `analysis.archive`),
+  `d1b-colonnes-deux-postes` (1 : `board.removeColumn`), `d260-rejeu-juge-realignement` (2 : `analysis.archive`,
+  `survey.remove`), `d2a-etiquettes-deux-postes` (2 : `label.remove`), `gantt-liens-rejeu` (5 : `links.delete`),
+  `klibre-deux-postes` (2 : `board.removeColumn`), `sondages-deux-postes` (3 : `survey.remove`), `sondages-droits` (1 :
+  `survey.removeResponse`), `sondages-reunion` (1 : `items.delete`), `t4-colonnes-deux-postes` (4 : `board.archiveColumn`,
+  `restoreColumn`, `removeColumn`), `t4-deux-postes` (4 : `board.archiveCards`, `restoreCards`), `t4-toutes-deux-postes` (2 :
+  `board.archiveColumnCards`), `t5-modeles-deux-postes` (3 : `board.archiveTemplate`).
+- **Une « Lecture » lit l'assistant (perte décidée ; 1 fichier, 1 essai)** : `equipe-droits-1c-n1` (intégration), l. 145.
+- **La liste des rôles système compte un quatrième rôle (pas une perte ; 3 fichiers, 3 essais)** : `access.test.ts` l. 79,
+  `partage-projet.test.ts` (intégration) l. 207, `partage-projet-deux-postes.test.ts` l. 136.
+- **Autres (2 fichiers, 2 essais), cause lue dans la sortie, pas reprise** : `bao21-visa-deux-postes` l. 245 (une opération
+  forgée est refusée `FORBIDDEN` au lieu de `IMMUTABLE` : le compte n'a plus le droit avant que l'état soit jugé) ;
+  `equipe-droits-g1a-sens-inchange` l. 280 (le témoin « sens inchangé » voit les décisions de Paul et Tom changer).
+- **[H]** Sur deux postes, je n'ai lu que la première erreur de chaque essai : d'autres attentes du même essai peuvent tomber
+  ensuite, y compris sur le rejeu au point (S3b).
+
+**Résultat vérifié — commandes et sorties.**
+
+- `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS`, au début et à la fin (après `git fetch --all
+  --prune`) : « aucun chevauchement trouvé ».
+- `npm run typecheck` : aucune erreur. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- `npx vitest run tests/integration/equipe-droits-s3a- tests/integration/equipe-droits-s1-indisponible.test.ts
+  tests/unit/equipe-droits-s3a-` : 9 fichiers, 56 essais, verts.
+- Rejeu de 212 fichiers : ci-dessus. `npx vitest run tests/unit` (le filtre prend aussi `tests/unit-web`) : 1174 fichiers
+  verts, 2 sautés ; 15 176 essais verts, 49 sautés, aucun rouge.
+- Code touché (`git diff 8a433ce --name-only`, hors essais et fiche) : `access/migrations.ts`, `access/service.ts`,
+  `core/access/decision.ts`. Rien sous `profiles.ts`, `catalog.ts`, `sharing.ts`, `delegation.ts`, `reach.ts`, `sync-server/**`,
+  `src/renderer/**`, un contrat, le registre, `.github/`.
+- Lectures de `.permissions` hors de la liste figée : `grep -n "permissions }" src/backend/modules/access` : une ligne
+  (`updateRole`, un objet construit, pas une déstructuration) ; hors des deux dossiers, `.permissions` ne désigne jamais un rôle
+  (extensions : permissions d'un manifeste ; connecteur Microsoft ; contrat). Aucun autre module ne lit `access_roles`.
+
+**Limites.**
+
+- **Un poste seulement.** Rien n'est prouvé sur deux postes ni au point (S3b) ; les 18 fichiers « deux postes » rouges disent
+  que cette preuve reste à refaire avec un second compte en Suppression.
+- Les cinq e2e de la liste ne sont pas rejoués (consigne) : `tests/e2e/bao21-mentions.spec.ts`, `bao21-visa.spec.ts`,
+  `fin-b1-archivage.spec.ts`, `fin-b1-roles.spec.ts`, `fin-b2-comptes.spec.ts`. Aucun essai du produit assemblé à l'écran.
+- L'écran montre les rôles système sans permissions et ne connaît pas « Partage : Suppression » (S4, S5).
+- Les gardes « selon le paramètre » (répétition d'une carte, sondages, règles) ne sont pas branchées (S3a-2b) : d'ici là une
+  Modification remplace encore une réponse en double ou décoche « répéter ».
+- Le coût de la marque de la base n'est pas mesuré sur un grand espace.
+
+**Demandes au coordinateur.**
+
+1. **Les 24 fichiers rouges** : qui les reprend, et sous quelle forme (le second compte passe en « Suppression » par
+   `access.assign`, ou l'essai fige le refus) ? Ils appartiennent à d'autres chantiers (corbeille, tableau, liens, sondages,
+   visa, analyses, partage). Tant qu'ils sont rouges, la branche ne s'intègre pas.
+2. Profil illisible : confirmer « l'attribuer demande toutes les capacités » (choix 2), ou trancher autrement.
+3. Confirmer les deux attentes changées hors de la forme imposée, et le sort des trois essais « quatrième rôle système ».
+4. `grantsFor` et `heldPermissions` gardent leur branche « champ absent » (type seul touché ici, selon la consigne) : elle ne
+   sert plus au produit. La retirer, et les essais « sans le champ » de S3a-1a avec elle, revient à qui tient ces fichiers.
+5. Dire au propriétaire, en plus des pertes du tableau : un compte en Modification ne fait plus, sur deux postes, ce que les
+   essais de synchronisation lui faisaient faire (supprimer, archiver, restaurer) ; et la Modification perd aussi son compte
+   Microsoft 365 du connecteur, la note d'un projet au portefeuille et l'action d'un panneau d'extension (déjà nommés par S2a
+   comme « à confirmer »).
+
 ### Journal de S3a-2a
 
 ### Journal de S3a-2b

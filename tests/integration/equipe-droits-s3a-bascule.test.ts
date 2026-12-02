@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { accessService } from '../../src/backend/modules/access';
-import { DELETE_SHARING_ROLE_ID, PROFILE_ASSISTANT_HISTORY_READS, PROFILE_DELETE_METHODS, PROFILE_WHOLE_PROJECT_METHODS, SHARING_ROLE_IDS, SHARING_ROLE_PERMISSIONS } from '../../src/core/access';
+import { BASE_PROFILES, DELETE_SHARING_ROLE_ID, PROFILE_ASSISTANT_HISTORY_READS, PROFILE_DELETE_METHODS, PROFILE_WHOLE_PROJECT_METHODS, SHARING_ROLE_IDS, SHARING_ROLE_PERMISSIONS } from '../../src/core/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { alphaOf, insertProfileRole, refused, team, type Team } from './equipe-droits-s3a-monde';
 
@@ -163,6 +163,10 @@ describe('S3a-1b : bascule des rôles système sur leur profil de base', () => {
       await refused(t!.app.call('items.update', { id: action.id, rev: action.rev, title: 'Non' }));
       const roles = await (await t!.as(t!.admin.id), t!.app.call('access.roles', {}));
       for (const id of [SHARING_ROLE_IDS.read, SHARING_ROLE_IDS.write, DELETE_SHARING_ROLE_ID]) expect(roles.find((r) => r.id === id)!.permissions, id).toEqual([]);
+      // Le réglage servi est celui du code, quoi que porte la colonne (vide, illisible, autre réglage).
+      expect(roles.find((r) => r.id === SHARING_ROLE_IDS.read)!.profile).toEqual(BASE_PROFILES.read);
+      expect(roles.find((r) => r.id === SHARING_ROLE_IDS.write)!.profile).toEqual(BASE_PROFILES.write);
+      expect(roles.find((r) => r.id === DELETE_SHARING_ROLE_ID)!.profile).toEqual(BASE_PROFILES.delete);
     };
     await check();
     t.db().run('UPDATE access_roles SET permissions = ?, profile = ? WHERE id = ?', all, 'illisible', SHARING_ROLE_IDS.write);
