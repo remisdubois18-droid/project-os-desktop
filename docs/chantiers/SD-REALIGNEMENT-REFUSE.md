@@ -390,3 +390,119 @@ mettre à jour, administrateur à prévenir, correctif à attendre). Le seul con
 **protocole** (`assertPointV2`, `sync/service.ts` l. 2132-2147 ✓, `/v1/health`) : ni version du logiciel ni liste de
 migrations ne sont échangées à l'inscription, à la jonction ou au tirage ; le point ne sait rien des migrations d'un poste,
 et l'écart n'est découvert qu'à la restauration, après le téléchargement entier. *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
+
+#### Point 5 — Propositions [P], sans code
+
+Aucune n'est appliquée. La décision revient à la coordination. Repère commun aux cinq : pendant la fenêtre, **l'API ne sert
+rien** des projets retirés (point 2) ; ce qui reste est une copie **au repos** sur le disque, le même état qu'un poste hors
+ligne, que la règle écrite accepte déjà (limite du contrôle local). *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
+
+**(a) Garder l'état, avec un message d'écran clair.**
+- *Coût* : petit. `src/renderer/features/sync/SyncPage.tsx` (lire `needsRealign` de `sync.status`, déjà rendu ; bandeau
+  d'avertissement qui reste après navigation et redémarrage) ; `src/backend/modules/sync/realign.ts` l. 1558-1559 (phrase
+  propre au cas `WORKSPACE_TOO_NEW` au lieu de la phrase de sauvegarde) ; un e2e. Aucun contrat, aucun filtre de portée.
+- *Laisse ouvert* : la copie au repos jusqu'au premier cycle après la mise à jour ; le retéléchargement entier, la fermeture
+  de l'espace et le dépôt refusé à chaque clic ; les trois restes du point 3 (c) ; les autres refus durables du point 4,
+  dont le message ne dit pas l'action.
+- *Ce que la personne verrait* : « Un accès vous a été retiré. Ce poste garde encore une copie des données concernées, que
+  l'application ne vous montre plus. Mettez le logiciel à jour, puis synchronisez de nouveau : la copie sera alors retirée. »
+
+**(b) Réduction locale au refus durable** (sur le papier seulement, aucun essai qui supprime).
+- *Aide commune réemployable (CH-12)* : `reduceToScope(directory, modules, view, linkEnd)`, `sync/reduced.ts` l. 97, celle
+  que le point emploie pour fabriquer l'état réduit (`authority.ts` l. 709-728), avec les aides de `sync/scopes.ts`
+  (`rowVerdict`, `scopedTables`) et de `sync/station.ts` (`designatedContentsOfProjects`, `pruneObjectFileStrays`). Une
+  réduction locale **doit** l'appeler, jamais réécrire le filtre.
+- *Coût* : grand, et en zone sensible. `reduceToScope` suppose une copie **fermée**, dont les données propres au poste ont
+  déjà été retirées ; elle exige un fournisseur `linkEnd` ; elle refuse les tables à portée `WITHOUT ROWID` ; elle ne
+  traite pas le journal (`opOutOfScope`, `realign.ts` l. 317, non exporté) ni le report des tables propres au poste ni le
+  dossier de récupération (`RecoveryPlanner`, interne à `realign.ts`). Il faudrait donc extraire ces morceaux de
+  `realign.ts` en aides communes — un changement de `src/backend/modules/sync/**` à relire au niveau 3. [Hypothèses de
+  lecture, non essayées.]
+- *Travail de O non accepté* (D-SD-9 non tranchée) : sans passage par le dossier de récupération **avant** le retrait, il
+  est détruit ; avec, on revient à refaire localement la moitié du réalignement. Les saisies de temps seraient perdues
+  comme elles le sont aujourd'hui au réalignement (point 3 (c)).
+- *Si le retrait est annulé avant la mise à jour* : les lignes retirées localement ne reviennent pas par le tirage (le
+  point ne remet que l'intersection des deux portées) ; il faudrait un réalignement, lui-même refusé. La personne **n'aurait
+  plus un projet auquel elle a droit**, jusqu'à la mise à jour. Aujourd'hui, dans ce cas, la copie gardée redevient
+  simplement lisible. La réduction locale est irréversible ; l'état actuel ne l'est pas.
+- *Laisse ouvert* : la sauvegarde automatique (Q-16), l'ancienne copie d'un échange raté (point 4), le schéma d'avant.
+- *Ce que la personne verrait* : « Les données du projet retiré ont été supprimées de ce poste. » — et, si le retrait est
+  annulé, un projet rendu qu'elle ne retrouve pas avant d'avoir mis à jour.
+
+**(c) Espace fermé tant que le logiciel n'est pas à jour.**
+- *Coût* : moyen. Refus à l'ouverture (`workspace.open`) quand `needs_realign` est posé avec un motif durable gardé dans la
+  base ; écran d'accueil qui dit le motif ; une sortie pour l'administrateur.
+- *Ce que la personne perd* : **Alpha**, qu'elle lit de plein droit ; son travail **non envoyé** (il ne part plus) ; ses
+  temps ; et cela pour une cause qui souvent ne dépend pas d'elle (mise à jour distribuée par un autre, ou l'un des refus
+  durables du point 4 qui demandent un administrateur). Les données restent **tout autant** sur le disque : la mesure ne
+  protège rien de plus que le refus local d'aujourd'hui.
+- *Ce que la personne verrait* : « Cet espace ne peut pas être ouvert avec cette version du logiciel. Mettez-le à jour. »
+- Avis : la plus coûteuse pour la personne, sans gain mesuré.
+
+**(d) Agir sur la cause : refuser avant le tirage un poste dont les migrations sont en retard.**
+- *Coût* : moyen à grand, **contrat du protocole** : `/v1/health` ou l'inscription doit porter la liste des migrations
+  (aujourd'hui rien n'est échangé, point 4) ; `sync/service.ts` (`assertPointV2`, l. 2132-2147) et
+  `src/backend/sync-server/**`. Un seul responsable du contrat (zone SD).
+- *Ce que cela change pour un poste d'avant sans aucun retrait* : aujourd'hui il synchronise sans gêne (S0-D6 (v) : tirage
+  `ok: true`). Il serait **arrêté dès la mise à jour du point** : tous les postes devraient être mis à jour en même temps
+  que le point, et le travail non envoyé attendrait.
+- *Effet contraire à mesurer* : si le refus tombe avant **tout** tirage, le retrait d'accès **n'arrive plus** sur le poste
+  d'avant, qui continue alors à **lire Beta localement** comme un poste hors ligne — pire que l'état actuel, où le retrait
+  est appliqué et l'accès refusé. Un refus strict devrait donc laisser passer au moins les écritures de droits.
+- *Variante étroite (d′), que je recommande à la place* : garder le tirage ; **avant de télécharger la copie réduite**,
+  comparer les migrations du point (une ligne de plus dans `/v1/health`, ajout facultatif) à celles du poste, et rendre
+  tout de suite « réalignement en attente : mettez le logiciel à jour » — sans téléchargement, sans fermer l'espace, sans
+  ligne « interrompue » au journal. Elle ne retire pas la copie ; elle retire le coût et le trouble de chaque clic.
+- *Ce que la personne verrait* : (d) « Ce poste doit être mis à jour avant de synchroniser. » ; (d′) le message de (a),
+  sans que l'écran ne se ferme.
+
+**(e) Propositions que les mesures font paraître.**
+1. `sync.fetchContent` répond « présent » pour un contenu du magasin sans décision d'accès (`sync/service.ts` l. 1616 ;
+   mesure du point 2 (b)) : faire précéder la réponse locale de la même décision que le point (le compte lit-il un projet
+   qui désigne ce contenu ?). Coût : petit, une aide existante (`designatedContentsOfProjects`). Signe d'existence seulement.
+2. Le dépôt des fichiers repropose au point, à **chaque** cycle, les contenus des projets hors de la portée du compte
+   (`sync/contents.ts` l. 980-992 ; mesures des points 1 et 3 (a)) : les écarter du parcours quand le compte ne lit plus le
+   projet. Coût : petit. Retire une phrase trompeuse du bilan (« 1 fichier joint non déposé […] nouvel essai de dépôt à
+   chaque synchronisation ») et un envoi inutile.
+3. Les saisies de temps d'un projet retiré sont supprimées par le réalignement sans avis (point 3 (c)) : au moins le dire
+   au bilan ; au mieux les verser au dossier de récupération comme le reste du travail de la personne. Touche BAO-4 et
+   D-SD-9 : **décision** à prendre, pas un choix technique.
+4. La sauvegarde d'avant migration est écrite juste avant le réalignement qui retire les projets (point 3 (c)) : limite
+   Q-16 déjà acceptée ; à redire seulement au propriétaire si le cas « mise à jour puis retrait » doit être compté.
+5. Après la mise à jour, rien ne lance le cycle qui réaligne ni ne le rappelle (point 3 (b), (c), (d)) : le bandeau de (a)
+   y répond ; un cycle demandé à l'ouverture quand `needs_realign` est posé serait un changement de la règle « aucun cycle
+   automatique », donc une décision.
+
+**Avis de la session [P]** : (a) + (d′) + (e) 1 et 2, qui sont de petits changements sans suppression ni contrat cassé ;
+ni (b) (irréversible, ôte un projet à qui le retrait est annulé) ni (c) (prive d'Alpha sans rien protéger) ; (d) strict
+seulement si le propriétaire veut imposer la mise à jour de tous les postes avec le point.
+
+#### Demandes à la coordination
+
+1. **e2e à faire faire** (hors de cette étude) : pendant un réalignement refusé, l'écran revient-il à l'accueil et le
+   bilan est-il perdu (hypothèse du point 3 (d)) ? Si oui, la personne ne lit aujourd'hui aucun motif.
+2. Juger si `sync.conflicts` (identifiants de Beta, limite écrite) et `sync.fetchContent` (signe d'existence, non décidé)
+   doivent être inscrits comme écarts.
+3. Dire à BAO-4 et à D-SD-9 la perte sans avis des saisies de temps d'un projet retiré.
+4. Trois lignes de la consigne à corriger (début du journal).
+5. Lecture non faite une à une des 40 lectures « poste ou définitions » non mesurées (point 2 (b)).
+
+#### Fin de l'étude (2026-12-02)
+
+- **Cas d'usage couverts** : ceux de la consigne (le 42, qui reste « non vérifié », et le 8). **Aucun code produit changé** : ni `src/`, ni migration, ni contrat, ni
+  essai existant, ni registre, ni `.github/`.
+- **Fichiers** : `tests/integration/sd-realign-refuse-monde.ts`, `tests/integration/sd-realign-refuse.test.ts` (15 essais),
+  `tests/integration/sd-realign-refuse-duree.test.ts` (7 essais), ce journal.
+- **Commandes exécutées et sorties** (un vitest à la fois, aucune exécution GitHub) :
+  - `npx vitest run tests/integration/sd-realign-refuse.test.ts tests/integration/sd-realign-refuse-duree.test.ts` →
+    « Test Files 2 passed (2) — Tests 22 passed (22) » ;
+  - `npx vitest run tests/integration/sync-realign.test.ts` → « Tests 17 passed (17) » ;
+  - `npx vitest run tests/integration/equipe-droits-s0d6-realignement.test.ts` (inchangé) → « Tests 5 passed (5) » ;
+  - `npm run typecheck` → aucune erreur ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. » ;
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier SD-REALIGNEMENT-REFUSE`, au début et à la fin →
+    « Verdict : aucun chevauchement trouvé » (0 bloquant, 0 à examiner).
+- **Limites** : postes simulés sous Linux, point réel en boucle locale ; le montage ne reproduit pas un vrai écart de
+  version des droits ; l'écran n'est que lu ; les réponses de l'assistant et la météo des projets sont mesurées vides ; le
+  tableau du point 4 et celui des minuteries viennent d'une lecture du code, relue en partie seulement (lignes ✓) ; `npm run
+  verify` et les e2e n'ont pas été lancés (étude sans code produit, rejeu fixé par la consigne).
+  *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
