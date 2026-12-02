@@ -7,18 +7,20 @@
 import { describe, expect, it } from 'vitest';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { ACCESS_PROFILE_FORMAT, ACCESS_PROFILE_VERSION, type AccessProfile } from '../../src/core/contracts/api/access';
-import { BASE_PROFILES, buildRules, compileProfile, decide, profileRightOf, ruleActionsNeedDelete, type AccessState, type CallTarget } from '../../src/core/access';
+import { BASE_PROFILES, buildRules, compileProfile, decide, profileGrants, profileRightOf, ruleActionsNeedDelete, type AccessState, type CallTarget } from '../../src/core/access';
 import { ACTION_KINDS, type RuleAction } from '../../src/core/domain/automation-rules';
 import { STEP_KINDS } from '../../src/core/domain/automation-steps';
 
 const RULES = buildRules(API_MODULE_PARAMS);
 const ALPHA = '01JS2A00000000000000ALPHA0';
 const PAUL = { id: 'paul', name: 'Paul', active: true };
-const state = (profile: AccessProfile): AccessState => ({
-  accounts: [{ ...PAUL, note: '', createdAt: '', createdBy: '', rev: 1 }],
-  roles: [{ id: 'role', name: 'Profil', description: '', permissions: compileProfile(profile, ALPHA, [{ key: 'action', traits: ['action'] }]), fromPreset: null, createdAt: '', rev: 1 }],
-  assignments: [{ id: 'a', accountId: PAUL.id, roleId: 'role', scope: { kind: 'workspace' }, createdAt: '', createdBy: '' }],
-});
+const state = (profile: AccessProfile): AccessState => {
+  const accounts: AccessState['accounts'] = [{ ...PAUL, note: '', createdAt: '', createdBy: '', rev: 1 }];
+  const roles: AccessState['roles'] = [{ id: 'role', name: 'Profil', description: '', permissions: compileProfile(profile, ALPHA, [{ key: 'action', traits: ['action'] }]), fromPreset: null, createdAt: '', rev: 1 }];
+  const assignments: AccessState['assignments'] = [{ id: 'a', accountId: PAUL.id, roleId: 'role', scope: { kind: 'workspace' }, createdAt: '', createdBy: '' }];
+  // S3a-1b : champ obligatoire, toujours calculé.
+  return { accounts, roles, assignments, profileGrants: profileGrants(accounts, roles, assignments, []) };
+};
 const can = (profile: AccessProfile, method: string): boolean => {
   const target: CallTarget = { projectId: ALPHA };
   return decide({ rule: RULES.get(method)!, target, account: PAUL, state: state(profile), projectName: () => 'Alpha' }).allowed;

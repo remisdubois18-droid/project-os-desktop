@@ -28,7 +28,7 @@ import { ManagedFiles, type ContentCycle, type ContentResponse } from '../../src
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
-import { decide, resolveTarget } from '../../src/core/access';
+import { decide, profileGrants, resolveTarget } from '../../src/core/access';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { authorizationSinces } from '../../src/core/contracts/api/recordingShares';
@@ -213,7 +213,7 @@ describe('T3a — dépôt du contenu par un écrivain limité (sync-documents v1
     const accepts = (accountId: string) => {
       const account = svc.accounts().find((x) => x.id === accountId)!;
       const target = resolveTarget(rule.target, { meetingId: meeting.id }, svc.lookup);
-      return decide({ rule, target, account, state: { accounts: svc.accounts(), roles: svc.roles(), assignments: svc.assignments() }, projectName: () => 'Alpha' }).allowed;
+      return decide({ rule, target, account, state: { accounts: svc.accounts(), roles: svc.roles(), assignments: svc.assignments(), profileGrants: profileGrants(svc.accounts(), svc.roles(), svc.assignments(), []) }, projectName: () => 'Alpha' }).allowed;
     };
     // `on` : projet de l'attribution (Alpha par défaut).
     const configs: { name: string; perms: Perm[] | 'admin'; on?: 'beta'; accepts: boolean; deposits: boolean }[] = [
