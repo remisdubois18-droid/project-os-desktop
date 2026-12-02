@@ -517,9 +517,9 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'people.setAccount': 'people/service.ts l. 190-245 : lie une personne à un compte ou la délie (`account_id = NULL`, l. 197) ; peut changer son nom et ses autres écritures (une écriture reprise comme nom cesse d’en être une, `DELETE people_aliases` l. 206 : un détail) ; la personne garde sa ligne.',
   'people.unmarkDistinct': 'people/service.ts l. 363-371 : lève la note « deux personnes différentes » d’une paire de noms (`DELETE people_distinct`, l. 368) : une marque sur la liste, pas une personne ; la fusion est de nouveau proposée.',
   'people.unmerge': 'people/service.ts l. 326-334 : retire une autre écriture d’une personne (`DELETE people_aliases`, l. 331) ; ne fait revenir aucune personne (aucune ligne `people` recréée, les temps déplacés par la fusion ne reviennent pas). Reste une Modification (§ 2.2) : la raison tient dans le corps.',
-  // Ses propres heures (S2c-2).
-  'timesheets.set': null,
-  'timesheets.setRemaining': null,
+  // Ses propres heures (S2c-2b).
+  'timesheets.set': 'timesheets/service.ts l. 507-622 (`set` sans `personId`) : saisit ses propres temps, pour la personne liée au compte seulement (l. 534-540) ; une case à zéro ou vide efface sa propre ligne (l. 580-581) : vider une valeur à soi, pas les heures d’une autre personne.',
+  'timesheets.setRemaining': 'timesheets/service.ts l. 625-671 : pose ou change le reste à faire réestimé d’un élément (`ON CONFLICT … DO UPDATE`, l. 648-658) ; `null` retire la réestimation (l. 643-645), le reste redevient calculé ; avant et après à l’historique ; l’élément lui-même n’est pas écrit.',
 };
 
 /* ------------------------------------------------------------------- S2b, point 3 : méthodes de module à cible « entité » */
