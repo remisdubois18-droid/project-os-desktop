@@ -6,7 +6,7 @@
  * que son classement soit **relu** (procédure G1a-D1), puis le nombre est corrigé ici, avec la méthode nommée au journal.
  */
 import { describe, expect, it } from 'vitest';
-import { BASE_PROFILES, PROFILE_ASSISTANT_HISTORY_READS, PROFILE_PENDING_EDIT_METHODS, profilePlaceOf, type ProfilePlace } from '../../src/core/access';
+import { BASE_PROFILES, PROFILE_ASSISTANT_HISTORY_READS, profilePlaceOf, type ProfilePlace } from '../../src/core/access';
 import { ALPHA, BETA, RULES, TYPES, UNRESOLVED, WORKSPACE, can, entity, onAlpha, onProject, onWorkspace, typed } from './equipe-droits-s2b-monde';
 
 const placeOf = (method: string): ProfilePlace => profilePlaceOf(method, RULES.get(method));
@@ -25,8 +25,7 @@ const TOTAL = 676;
 const EXPECTED: Record<string, number> = {
   read: 201,
   'people-names': 1,
-  // S2c-1 : 59 → 57 (`survey.answer` et `survey.importResponse` passent « à confirmer »).
-  'rubrique pilotage': 57,
+  'rubrique pilotage': 59,
   'rubrique reunions': 37,
   'rubrique documents': 16,
   'rubrique temps': 8,
@@ -39,8 +38,7 @@ const EXPECTED: Record<string, number> = {
   'hors rubriques (toujours-permise)': 95,
   'hors rubriques (projet-entier)': 9,
   'hors rubriques (tout-compte)': 3,
-  // S2c-1 : 17 → 19 (les deux mêmes).
-  'hors rubriques (a-confirmer)': 19,
+  'hors rubriques (a-confirmer)': 17,
 };
 
 describe('S2b, point 6 : totaux du classement figés', () => {
@@ -56,11 +54,9 @@ describe('S2b, point 6 : totaux du classement figés', () => {
     expect(counts.unclassified).toBeUndefined();
   });
 
-  it('« à confirmer » : les treize écritures, les quatre lectures de l’assistant, et les écritures « à confirmer » de la relecture S2c (deux à la fin de S2c-1) ; rien d’autre', () => {
+  it('« à confirmer » : les treize écritures, et les quatre lectures de l’assistant ; rien d’autre', () => {
     const pending = [...RULES.values()].filter((r) => keyOf(placeOf(r.method)) === 'hors rubriques (a-confirmer)').map((r) => r.method);
-    // S2c-1 : attente changée. Avant : dix-sept. Depuis S2c-1 : plus `survey.answer` et `survey.importResponse`, nommées en clair.
-    expect(Object.keys(PROFILE_PENDING_EDIT_METHODS).sort()).toEqual(['survey.answer', 'survey.importResponse']);
-    expect(pending.sort()).toEqual([...THIRTEEN, ...PROFILE_ASSISTANT_HISTORY_READS, ...Object.keys(PROFILE_PENDING_EDIT_METHODS)].sort());
+    expect(pending.sort()).toEqual([...THIRTEEN, ...PROFILE_ASSISTANT_HISTORY_READS].sort());
     for (const m of THIRTEEN) expect(RULES.get(m)?.nature, m).toBe('write');
     for (const m of PROFILE_ASSISTANT_HISTORY_READS) expect(RULES.get(m)?.nature, m).toBe('read');
   });

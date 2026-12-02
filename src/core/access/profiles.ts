@@ -144,14 +144,11 @@ const PROVIDER_READS_KEPT: ReadonlySet<string> = new Set(['providers.catalog', '
  * **aucun profil ne les donne** tant que la coordination n'a pas tranché (règle de prudence, D-267). Méthode et raison.
  * `profilePlaceOf` les rend « hors rubriques, à confirmer », juste après les gestes sur le projet entier.
  *
- * - `survey.answer` : avec `onDuplicate: 'replace'`, efface sans retour toutes les réponses déjà saisies sous le même nom
- *   (`surveys/service.ts` l. 809), alors que retirer une réponse (`survey.removeResponse`) demande la Suppression.
- * - `survey.importResponse` : passe par `survey.answer` avec le même paramètre (`surveys/service.ts` l. 859-862).
+ * Vide depuis S2c-2a : `survey.answer` et `survey.importResponse`, posées ici par S2c-1 (« remplace sans retour »), ont été
+ * rendues à la Modification de « Projet et étapes » par la coordination (D-276), avec `surveyAnswerNeedsDelete` et le droit
+ * de `survey.removeResponse` quand elles remplacent (`PROFILE_PARAMETER_DELETE_METHODS`).
  */
-export const PROFILE_PENDING_EDIT_METHODS: Readonly<Record<string, string>> = {
-  'survey.answer': 'Remplace sans retour : `onDuplicate: replace` efface les réponses du même nom (surveys/service.ts l. 809) ; saisir sans remplacer reste une Modification (demande S2c-1 n° 5).',
-  'survey.importResponse': 'Remplace sans retour : passe par `survey.answer` avec `onDuplicate` (surveys/service.ts l. 859-862) ; même demande.',
-};
+export const PROFILE_PENDING_EDIT_METHODS: Readonly<Record<string, string>> = {};
 
 const WHOLE_PROJECT: ReadonlySet<string> = new Set(PROFILE_WHOLE_PROJECT_METHODS);
 const OWN_TIME: ReadonlySet<string> = new Set(GRID_OWN_TIME_WRITES);
@@ -416,6 +413,7 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'rule.create': 'rules/service.ts l. 188-214 : crée une règle (actions qui archivent : `ruleActionsNeedDelete`).',
   'rule.setCap': 'rules/service.ts l. 259-274 : règle le plafond d’actions de règles par heure.',
   'rule.update': 'rules/service.ts l. 216-242 : change le nom ou les actions d’une règle, l’active ou la désactive ; elle reste dans la liste, `archived_at` n’est pas touché.',
+  'survey.answer': 'SELON LE PARAMÈTRE (`surveyAnswerNeedsDelete`, droit exigé : `survey.removeResponse` ; demande S2c-1 n° 5), surveys/service.ts l. 791-822 : pose une réponse nominative en entier ; `onDuplicate: replace` efface sans retour les réponses du même nom (l. 809) ; sinon ajoute une réponse (`keep` : garde les deux).',
   'survey.castBallot': 'surveys/service.ts l. 901-912 : dépose un bulletin anonyme, le compteur monte de un.',
   'survey.checkUrn': 'surveys/service.ts l. 891-894 : vérifie que l’urne peut s’ouvrir sur ce poste ; n’écrit rien.',
   'survey.close': 'surveys/service.ts l. 655-748 : clôt le sondage et fige la synthèse ; les bulletins bruts, jamais listés un à un, partent avec la clôture (l. 750-759) ; les réponses nominatives restent (demande S2c-1 n° 4).',
@@ -423,6 +421,7 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'survey.create': 'surveys/service.ts l. 458-482 : crée un sondage en brouillon.',
   'survey.exportForm': 'surveys/index.ts l. 65 et surveys/files.ts l. 28-36 : écrit un fichier hors de l’espace ; n’écrit aucune table.',
   'survey.exportResponses': 'surveys/export.ts l. 59-63 : écrit un fichier hors de l’espace ; n’écrit aucune table.',
+  'survey.importResponse': 'SELON LE PARAMÈTRE (`surveyAnswerNeedsDelete`, droit exigé : `survey.removeResponse` ; demande S2c-1 n° 5), surveys/service.ts l. 853-863 : lit un fichier de réponse et passe par `survey.answer` avec le même `onDuplicate` (l. 859-862) ; `replace` efface les réponses du même nom ; sinon ajoute une réponse.',
   'survey.open': 'SELON LE PARAMÈTRE (`surveyOpenNeedsDelete`, droit exigé : `survey.removeResponse` ; demande S2c-1 n° 3), surveys/service.ts l. 577-639 : `discardBallots: true` efface les bulletins anonymes non comptés d’une ouverture précédente (l. 606-608) ; sinon change l’état du sondage.',
   'survey.recordClosing': 'REJEU, surveys/service.ts l. 714-748 : porte la synthèse figée et l’effacement des bulletins bruts de ce poste (l. 742-743).',
   'survey.responses': 'surveys/service.ts l. 450-454 : lit les réponses nominatives ; n’écrit rien (classée écriture pour son droit seulement).',
