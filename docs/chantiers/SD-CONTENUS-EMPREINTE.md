@@ -194,3 +194,55 @@ légitime rejoué, mutations, commandes et sorties réelles, limites, demandes. 
 - **Résultat** : `npx vitest run tests/integration/sd-contenus-empreinte.test.ts` → **24 verts sur 24** ;
   `tests/integration/sd-contenus-empreinte-decision.test.ts` (décision seule, tables témoins) → 5 verts sur 5 ;
   `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+
+#### 2026-12-03 — point 3 (aucune régression : rejeu, appelants, relanceurs) — **un essai existant rouge, arrêt et demande D-1**
+
+- **Rejeu, un vitest à la fois** [Résultat vérifié] : les 43 fichiers de `grep -l "cardfile\.\|addAttachment\|fetchContent"
+  tests/integration/*.test.ts`, plus `sd-realign-refuse-duree`, `sd-contenus-empreinte-decision`, `tests/unit/access.test.ts`
+  (26/26) et `scr-a5-export` (export du compte rendu, qui joint par `sourcePath` : 4/4). **Tous verts sauf un** :
+  `tests/integration/copies-v2.test.ts`, 1 rouge sur 5 (voir D-1). Verts notables : `d2b-pieces-api` 17/17,
+  `d2b-pieces-deux-postes` 8/8, `meetings-attachments` 3/3, `meetings-attachments-indisponibles` 12/12 (« Récupérer » par
+  `meetings.restoreAttachmentFile` → `sync.fetchContent`), `acces-canaux-reunion` 34/34, `sync-dossier-recuperation` 22/22 et
+  `-renvoi` 9/9, `documents-replication-deux-postes` 27/27, `sync-realign-sauvegardes-magasin` 6/6, `sd-realign-refuse` 15/15.
+- **e2e** [Résultat vérifié] : `node scripts/build.mjs` (réussi) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  tests/e2e/d2b-kanban-commentaires-pieces.spec.ts tests/e2e/fin-a-collaboration.spec.ts tests/e2e/f2-partage-dossier.spec.ts`
+  → **8 passed (46.3s)** : pièce ajoutée depuis un fichier, ouverte, retirée ; fichier joint déposé sur A, reçu et posé sur B.
+- **Parcours légitimes, un par un** : pièce de carte depuis un fichier du poste (essai du montage 3, `d2b-pieces-api`, e2e) :
+  vert ; pièce de réunion depuis un fichier (montage 3, `meetings-attachments`, export du compte rendu) : vert ;
+  « Récupérer » une pièce d'un projet lu (`present` sans requête, `fetched` après retrait du magasin ;
+  `meetings-attachments-indisponibles`) : vert ; rejeu d'une opération reçue, pièce posée par la passe de réception
+  (montage 3, `d2b-pieces-deux-postes`, e2e `fin-a-collaboration`) : vert ; renvoi depuis le dossier de récupération (rejeu
+  local, `replayed` vrai : la marque n'est pas exigée ; `sync-dossier-recuperation-renvoi`) : vert ; espace individuel : vert.
+  Copie ou duplication d'une carte ou d'une réunion : **aucune ne passe par `fileRef`** (voir les appelants).
+- **Appelants internes en forme `fileRef`** (`grep -rn "fileRef" src/backend`, `grep -rn "'cardfile.add'\|'meetings.addAttachment'" src`)
+  [Résultat vérifié, lu] : `cardfiles/index.ts` l. 15 et `meetings/index.ts` l. 42 (le rappel `deps.call` du service, seul
+  émetteur de la forme `fileRef` : marqué) ; `meetings/minutes-export.ts` l. 85 (forme `sourcePath`) ; l'écran (`CardFiles.tsx`
+  l. 123, `SessionPanel.tsx` l. 129 : forme `sourcePath`) ; `sync/recovery-fields.ts` l. 148 et 501 (description des champs
+  du dossier de récupération, aucun appel) ; `sync/recovery.ts`, `sync/contents.ts`, `content-store/store.ts` (lecture des
+  références d'une opération, dépôt) ; `documents/**` (`fileRefs` au pluriel de `documents.record*` : autre forme, voir D-3).
+- **Relanceurs génériques** (`grep -rn "outsideOperation(() => ctx.app.call" src/backend`) [Lu dans le code, non mesuré] :
+  - `sync/index.ts` l. 362 (exécuteur de premier niveau) : n'appelle que les méthodes `outboxMethods` des modules — une seule
+    déclaration, `recordings/index.ts` l. 94 (`recordingShares.*`) — et `access.myPermissions` (`entireProjectsNow`). **Ne
+    peut pas** atteindre `cardfile.add` ni `meetings.addAttachment`.
+  - `sync/index.ts` l. 740 (`resendRefusedEntry`, « renvoyer ma saisie » d'un refus « droit retiré ») : `entityOrigin` rend
+    `null` pour une opération qui crée un identifiant (`created_ids !== '[]'`), ce que font les deux ajouts : **ne peut pas**
+    les atteindre (refus existant « Écriture d’origine introuvable au journal de ce poste… »).
+  - `sync/index.ts` l. 702 (`resolveByNewEntry`, conflit « même champ » d'une entité qui n'est pas un objet) : exige un conflit
+    « même champ » sur l'opération ; un ajout de pièce crée une ligne neuve sous un identifiant neuf, il n'a pas de champ
+    concurrent. [Supposé] inatteignable ; s'il l'était, l'appel d'origine en forme `fileRef` serait désormais **refusé**
+    `NOT_FOUND` avec le message du contenu absent (« Le contenu de la pièce jointe n’est pas sur ce poste : ajoutez le fichier
+    depuis la carte. » ou celui de la réunion), le conflit restant ouvert — au lieu d'ajouter une seconde pièce.
+- **Citations de lignes décalées** (lecture seule, **demande D-4 à EQUIPE-DROITS**, non corrigées) : `src/core/access/profiles.ts`
+  l. 336 « cardfiles/service.ts l. 165-240 » → **l. 208-295** ; l. 442 « meetings/service.ts l. 862-934 … (l. 896-898) … (l. 931) »
+  → **l. 905-989, l. 952-954, l. 986**. Règle pour les autres citations de `meetings/service.ts` du même fichier (l. 440-457) :
+  lignes 223 à 887 d'avant : **+43** ; lignes 917 et suivantes : **+55** (ex. `restoreAttachmentFile` l. 971 → l. 1026).
+  `cardfiles/service.ts` : +43 de l. 70 à l. 194, +55 après l. 224. `sync/service.ts` : +1 après l. 94, +3 après l. 1606, +11
+  après l. 1615 (`entireProjectsNow` : l. 2440 → l. 2451).
+- **Limite mesurée, hors de ce correctif** (`tests/integration/sd-contenus-empreinte-client-modifie.test.ts`, 1/1 : l'essai
+  **passe** et décrit l'état actuel, **non voulu**) [Résultat vérifié] : un client modifié sous le compte de Sacha (Alpha
+  seulement, sans les octets) pousse par `POST /v1/ops` une opération `cardfile.add` en forme `fileRef` sur une carte d'Alpha
+  avec l'empreinte et la taille du fichier de Beta : le point répond `200`, `"status":"applied"` ; avant le cycle de O, le
+  point ne sert pas le contenu à Sacha (`GET /v1/contents/<empreinte>?projectId=<Alpha>` → 404) ; le poste honnête O (Noor lit
+  Beta, son magasin tient le contenu) reçoit l'opération, le **rejeu pose les 55 octets de Beta sous la carte d'Alpha**, puis
+  O **dépose le contenu au point sous Alpha** (`PUT` → 200) ; le même `GET` sous le jeton de Sacha rend alors **200 et les
+  octets de Beta**. Condition : connaître l'empreinte et la taille. Non corrigé ici (rejeu et point) : demande D-2.
