@@ -3,33 +3,58 @@
  * de paramètre font disparaître ou revenir une chose entière. Trois fonctions pures disent quand ; une constante dit la
  * méthode dont le droit est alors exigé. Noyau pur : le service les appellera en S3a, à l'origine seulement (jamais au
  * rejeu, tranché en S3b).
+ *
+ * S2c-2c, point A : deux fonctions de plus (`templateUpdateNeedsDelete`, `timesheetEntriesNeedDelete`), six clés.
  */
 import { describe, expect, it } from 'vitest';
-import { PROFILE_DELETE_METHODS, PROFILE_EDIT_METHODS, PROFILE_PARAMETER_DELETE_METHODS, dueRepeatNeedsDelete, profileRightOf, surveyAnswerNeedsDelete, surveyOpenNeedsDelete } from '../../src/core/access';
+import {
+  PROFILE_DELETE_METHODS,
+  PROFILE_EDIT_METHODS,
+  PROFILE_PARAMETER_DELETE_METHODS,
+  dueRepeatNeedsDelete,
+  profilePlaceOf,
+  profileRightOf,
+  surveyAnswerNeedsDelete,
+  surveyOpenNeedsDelete,
+  templateUpdateNeedsDelete,
+  timesheetEntriesNeedDelete,
+} from '../../src/core/access';
 import { RULES } from './equipe-droits-s2b-monde';
 
 /** Méthode « selon le paramètre » → méthode dont le droit est exigé, recopiée en clair (décision de la coordination, D-276). */
 const REQUIRED: Record<string, string> = {
   'automation.setDueRepeat': 'items.delete',
+  'documents.updateTemplate': 'documents.discardTemplateDraft',
   'survey.answer': 'survey.removeResponse',
   'survey.importResponse': 'survey.removeResponse',
   'survey.open': 'survey.removeResponse',
+  'timesheets.setFor': 'timesheets.erasePerson',
 };
 /** Fonction pure que la raison de chaque méthode doit nommer. */
 const FUNCTION_OF: Record<string, string> = {
   'automation.setDueRepeat': 'dueRepeatNeedsDelete',
+  'documents.updateTemplate': 'templateUpdateNeedsDelete',
   'survey.answer': 'surveyAnswerNeedsDelete',
   'survey.importResponse': 'surveyAnswerNeedsDelete',
   'survey.open': 'surveyOpenNeedsDelete',
+  'timesheets.setFor': 'timesheetEntriesNeedDelete',
 };
+/**
+ * Seule méthode exigée admise hors de `PROFILE_DELETE_METHODS` et de `items.delete`, et pour cette seule clé : la Suppression
+ * hors des projets (`PROFILE_OUTSIDE_PROJECT_DELETE_METHODS`), toutes deux à la place « workspace » (S2c-2c).
+ */
+const OUTSIDE_PROJECT = { key: 'documents.updateTemplate', required: 'documents.discardTemplateDraft' };
 /** Seule méthode « selon le paramètre » sans fonction : son service redécide `items.delete` pour le compte (demande 2 de S2c-1). */
 const REDECIDED = 'connectors.apply';
 
 /**
  * Méthodes « selon le paramètre » trouvées par S2c-2b : la fonction est **proposée, pas codée** (demande à la coordination) ;
  * elles restent à leur place, sans clé dans la constante tant que la demande n'est pas tranchée. Nommées en clair.
+ * S2c-2c : la liste est **vide** — `documents.updateTemplate` et `timesheets.setFor` sont codées (point A) ;
+ * `recordings.recordConsent` et `recordings.recoverCapture` restent des Modifications gardées (point B, décision 2 de la
+ * coordination au moment C de S2c-2b). Toute raison « SELON LE PARAMÈTRE » a donc sa fonction, ou c'est `connectors.apply`.
  */
-const PROPOSED = ['documents.updateTemplate', 'recordings.recordConsent', 'recordings.recoverCapture', 'timesheets.setFor'];
+const PROPOSED: string[] = [];
 
 const anyValue = (v: unknown) => v as never;
 
@@ -104,19 +129,117 @@ describe('S2c-2a, point A : `surveyAnswerNeedsDelete`', () => {
   });
 });
 
+describe('S2c-2c, point A : `templateUpdateNeedsDelete`', () => {
+  it('vraie dès que `archived` est donné : `true` archive le modèle, `false` le fait revenir', () => {
+    expect(templateUpdateNeedsDelete({ archived: true })).toBe(true);
+    expect(templateUpdateNeedsDelete({ archived: false })).toBe(true);
+  });
+
+  it('fausse sans `archived` : seuls le nom ou la description changent', () => {
+    expect(templateUpdateNeedsDelete({})).toBe(false);
+    expect(templateUpdateNeedsDelete({ archived: undefined })).toBe(false);
+    expect(templateUpdateNeedsDelete(anyValue({ templateId: 'm', name: 'Nom', description: 'Texte' }))).toBe(false);
+  });
+
+  it('au plus prudent : toute autre valeur de `archived` répond vrai, `null` compris ; une entrée qui n’est pas un objet aussi', () => {
+    for (const archived of [null, 0, 1, '', 'true', 'false', 'non', NaN, {}, []]) {
+      expect(templateUpdateNeedsDelete({ archived: anyValue(archived) }), String(archived)).toBe(true);
+    }
+    expect(templateUpdateNeedsDelete(anyValue(null))).toBe(true);
+    expect(templateUpdateNeedsDelete(anyValue(undefined))).toBe(true);
+    expect(templateUpdateNeedsDelete(anyValue('false'))).toBe(true);
+    expect(templateUpdateNeedsDelete(anyValue(false))).toBe(true);
+  });
+});
+
+describe('S2c-2c, point A : `timesheetEntriesNeedDelete`', () => {
+  const cell = (quantity: unknown) => anyValue({ itemId: 'e', day: '2026-12-02', quantity });
+  const one = (quantity: unknown) => timesheetEntriesNeedDelete({ entries: [cell(quantity)] });
+
+  it('fausse pour un tableau vide, et quand toutes les cases portent un nombre fini strictement positif après l’arrondi du service', () => {
+    expect(timesheetEntriesNeedDelete({ entries: [] })).toBe(false);
+    for (const quantity of [0.005, 0.01, 0.5, 1, 7.5, 24, 1e6, Number.MAX_VALUE]) expect(one(quantity), String(quantity)).toBe(false);
+    expect(timesheetEntriesNeedDelete({ entries: [cell(1), cell(0.25), cell(0.005)] })).toBe(false);
+  });
+
+  it('vraie pour une case à `null`, à zéro, ou négative : le service efface la ligne d’heures', () => {
+    for (const quantity of [null, 0, -0, -0.01, -1, -1e6]) expect(one(quantity), String(quantity)).toBe(true);
+  });
+
+  it('vraie pour une valeur nulle après l’arrondi au centième du service (`roundAmount`) : 0,004 et 0,0049 ; fausse à partir de 0,005', () => {
+    expect(one(0.004)).toBe(true);
+    expect(one(0.0049)).toBe(true);
+    expect(one(-0.004)).toBe(true);
+    expect(one(Number.MIN_VALUE)).toBe(true);
+    expect(one(0.005)).toBe(false);
+    expect(one(0.01)).toBe(false);
+  });
+
+  it('au plus prudent : une valeur qui n’est pas un nombre fini répond vrai, quantité absente comprise', () => {
+    for (const quantity of [undefined, NaN, Infinity, -Infinity, '0', '1', '', 'un', false, true, {}, [], [1], 1n]) expect(one(quantity), String(quantity)).toBe(true);
+    expect(timesheetEntriesNeedDelete({ entries: [anyValue({ itemId: 'e', day: '2026-12-02' })] })).toBe(true);
+    expect(timesheetEntriesNeedDelete({ entries: [anyValue({})] })).toBe(true);
+  });
+
+  it('une seule case qui efface suffit, où qu’elle soit dans le tableau', () => {
+    expect(timesheetEntriesNeedDelete({ entries: [cell(null), cell(1), cell(2)] })).toBe(true);
+    expect(timesheetEntriesNeedDelete({ entries: [cell(1), cell(0), cell(2)] })).toBe(true);
+    expect(timesheetEntriesNeedDelete({ entries: [cell(1), cell(2), cell(0.004)] })).toBe(true);
+    expect(timesheetEntriesNeedDelete({ entries: [cell(1), cell(2), cell('3')] })).toBe(true);
+  });
+
+  it('au plus prudent : une case qui n’est pas un objet répond vrai, case absente d’un tableau à trous comprise', () => {
+    for (const bad of [null, undefined, 'case', 1, 0, true, false]) {
+      expect(timesheetEntriesNeedDelete({ entries: [cell(1), anyValue(bad)] }), String(bad)).toBe(true);
+      expect(timesheetEntriesNeedDelete({ entries: [anyValue(bad), cell(1)] }), String(bad)).toBe(true);
+    }
+    // Tableaux à trous : `some` et `every` sautent les cases absentes ; le parcours par indice les voit.
+    const holeInside: unknown[] = [cell(1), cell(2), cell(3)];
+    delete holeInside[1];
+    expect(holeInside).toHaveLength(3);
+    expect(timesheetEntriesNeedDelete({ entries: anyValue(holeInside) })).toBe(true);
+    const holeAtEnd: unknown[] = [cell(1)];
+    holeAtEnd.length = 2;
+    expect(timesheetEntriesNeedDelete({ entries: anyValue(holeAtEnd) })).toBe(true);
+    expect(timesheetEntriesNeedDelete({ entries: anyValue(new Array(1)) })).toBe(true);
+  });
+
+  it('au plus prudent : `entries` qui n’est pas un tableau répond vrai ; une entrée qui n’est pas un objet aussi', () => {
+    for (const entries of [undefined, null, 'cases', 0, 1, true, {}, { length: 0 }, { 0: { quantity: 1 }, length: 1 }, new Set([{ quantity: 1 }])]) {
+      expect(timesheetEntriesNeedDelete({ entries: anyValue(entries) }), String(entries)).toBe(true);
+    }
+    expect(timesheetEntriesNeedDelete(anyValue({}))).toBe(true);
+    expect(timesheetEntriesNeedDelete(anyValue(null))).toBe(true);
+    expect(timesheetEntriesNeedDelete(anyValue(undefined))).toBe(true);
+    expect(timesheetEntriesNeedDelete(anyValue('entries'))).toBe(true);
+    expect(timesheetEntriesNeedDelete(anyValue([{ quantity: 1 }]))).toBe(true);
+  });
+});
+
 describe('S2c-2a, point A : `PROFILE_PARAMETER_DELETE_METHODS`', () => {
-  it('quatre méthodes, chacune liée en clair à la méthode dont le droit est exigé', () => {
+  it('six méthodes, chacune liée en clair à la méthode dont le droit est exigé', () => {
     expect(PROFILE_PARAMETER_DELETE_METHODS).toEqual(REQUIRED);
   });
 
-  it('chaque clé est une écriture du catalogue que la Modification ouvre ; chaque méthode exigée demande la Suppression : elle est dans `PROFILE_DELETE_METHODS` ou c’est `items.delete`', () => {
+  it('chaque clé est une écriture du catalogue que la Modification ouvre ; chaque méthode exigée demande la Suppression : elle est dans `PROFILE_DELETE_METHODS`, ou c’est `items.delete`, ou, pour la seule `documents.updateTemplate`, la seule `documents.discardTemplateDraft`', () => {
     for (const [m, required] of Object.entries(PROFILE_PARAMETER_DELETE_METHODS)) {
       expect(RULES.get(m)?.nature, m).toBe('write');
       expect(profileRightOf(m), m).toBe('edit');
       expect(RULES.get(required)?.nature, required).toBe('write');
-      expect(required === 'items.delete' || (PROFILE_DELETE_METHODS as readonly string[]).includes(required), `${m} → ${required}`).toBe(true);
+      const outside = m === OUTSIDE_PROJECT.key && required === OUTSIDE_PROJECT.required;
+      expect(outside || required === 'items.delete' || (PROFILE_DELETE_METHODS as readonly string[]).includes(required), `${m} → ${required}`).toBe(true);
       expect(profileRightOf(required), required).toBe('delete');
     }
+    expect((PROFILE_DELETE_METHODS as readonly string[]).includes(OUTSIDE_PROJECT.required)).toBe(false);
+  });
+
+  it('`documents.updateTemplate` et `documents.discardTemplateDraft` sont toutes deux hors des projets (place « workspace ») ; `timesheets.setFor` et `timesheets.erasePerson` sont à la même rubrique, Temps', () => {
+    const placeOf = (m: string) => profilePlaceOf(m, RULES.get(m));
+    expect(placeOf('documents.updateTemplate')).toEqual({ kind: 'workspace' });
+    expect(placeOf('documents.discardTemplateDraft')).toEqual({ kind: 'workspace' });
+    expect(placeOf('timesheets.setFor')).toMatchObject({ kind: 'rubric', rubric: 'temps' });
+    expect(placeOf('timesheets.erasePerson')).toMatchObject({ kind: 'rubric', rubric: 'temps' });
+    expect(placeOf('timesheets.setFor')).toEqual(placeOf('timesheets.erasePerson'));
   });
 
   it('toute raison « SELON LE PARAMÈTRE » de la liste fermée est une clé de la constante, ou `connectors.apply` (redécision de `items.delete`), ou une méthode de S2c-2b dont la fonction est proposée, nommée en clair', () => {
