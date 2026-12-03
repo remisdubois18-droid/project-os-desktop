@@ -149,3 +149,48 @@ légitime rejoué, mutations, commandes et sorties réelles, limites, demandes. 
 - **Limite, sans essai** [Décision de la consigne] : avant d'avoir **reçu** le retrait, le poste ne peut rien refuser.
 - **Limite des essais rouges** : l'essai « le cycle suivant ne dépose pas ce contenu au point » rougit sur sa première attente
   (octets sur le disque) ; le dépôt `PUT … → 200` de l'état d'avant est celui mesuré par la relecture du moment C, non remesuré ici.
+
+#### 2026-12-03 — point 2 (le correctif, à l'origine seulement)
+
+- **Marque (a), forme retenue** [Résultat vérifié] : dans `CardFileService` et `MeetingService` (une instance par session, la
+  même pour l'appel `sourcePath` et son rappel), une table en mémoire, clé `<carte ou réunion>` + `<empreinte>` + `<taille>`.
+  Posée juste avant `outsideOperation(() => deps.call(…))`, **consommée** par la forme `fileRef` à l'origine, bornée dans le
+  `finally` de l'appel `sourcePath`. **Écart justifié avec la consigne** (« un ensemble ») : deux compteurs par clé (appels
+  `sourcePath` en cours, marques non consommées) au lieu d'un ensemble — les appels de l'API ne sont pas mis en file
+  (`backend-app.ts`, lecture seule) : avec un ensemble, deux ajouts simultanés du même fichier sur la même carte partageaient
+  une seule marque, et le second était refusé « contenu absent ». Le `finally` ramène les marques au nombre d'appels encore
+  en cours : aucune marque ne survit à son appel. Jamais un paramètre, jamais en base ni sur disque, jamais une variable
+  d'environnement, jamais lue sous `replayed`. `cardfiles/index.ts` et `meetings/index.ts` : **non touchés** (le câblage
+  existant suffit).
+- **Refus sans marque** : à l'origine (`callInfo().replayed` faux) et en espace d'équipe (`access_settings.team`, lecture
+  seule, même lecture que les autres modules), `NOT_FOUND` avec le message exact du contenu absent, **avant** `files.has`,
+  après le seul contrôle « projet de la référence ≠ projet de la carte ou de la réunion » (gardé en tête : il ne dépend que
+  des paramètres et de la cible, et des essais existants l'attendent). Les deux messages sont devenus des constantes des
+  services (`CARD_FILE_CONTENT_ABSENT_MESSAGE`, `ATTACHMENT_CONTENT_ABSENT_MESSAGE`) : un seul texte pour « absent » et pour
+  « sans marque ». En espace individuel, rien ne change (essai).
+- **Décision de lecture par empreinte, un seul endroit** : `src/backend/modules/sync/content-reading.ts` (nouveau),
+  `contentReadableByDesignation(db, modules, sha256, readsEntire)`. Elle **appelle** `designatedContentsOfProjects` (lignes
+  des tables à colonne de projet, projet lu en entier) et `designatedContents` sur les seules déclarations **sans** colonne de
+  projet (portée espace : versions de modèles) — aucune liste de tables, aucune requête SQL propre sur les tables gérées.
+  **Un seul appelant** : `SyncService.fetchContent`, après `requireTeam` et `requireTokenHolder`, avant `files.has` et avant
+  toute requête ; `readsEntire` vient de `entireProjectsNow` (sans trace). Sinon `NOT_FOUND`, « Contenu absent du point
+  (jamais déposé, ou retiré). », sans requête. Les deux services de pièces n'appellent pas cette décision : la consigne
+  resserrée leur donne la marque seule.
+- **Annonce P-6, `src/backend/modules/sync/station.ts`** (zone SD, session en pause) : le **type** du premier paramètre de
+  `designatedContents` et de `designatedContentsOfProjects` passe de `SqliteDb` à `Pick<SqliteDb, 'all'>` (seule méthode
+  employée), pour les appeler avec la base de la session (`Db`). Aucune ligne de comportement changée, rien de recopié.
+- **Annonce P-6, `tests/integration/sd-realign-refuse.test.ts`** (étude SD-REALIGNEMENT-REFUSE) : les deux attentes prévues
+  (l. 241-250) changent — `sync.fetchContent` du contenu de Beta : `NOT_FOUND` « Contenu absent du point… » sans requête (au
+  lieu de `present`) ; témoin « empreinte inconnue » : même refus, **zéro** requête (au lieu d'une) ; le titre de l'essai et
+  son commentaire suivent. Rejoué : 15 verts sur 15.
+- **Coût** : `fetchContent` lit désormais l'aperçu des permissions (un appel `access.myPermissions`) et parcourt les colonnes
+  d'empreinte des tables gérées de la copie à chaque appel (geste à la demande, jamais dans un cycle).
+- **Limites écrites** [Décision de la consigne, au plus prudent] : (1) un compte qui ne lit qu'une **partie** d'un projet
+  (pas « en entier ») ne récupère plus un contenu par `sync.fetchContent` ; (2) un **invité** d'une réunion, que le point
+  sert sous le projet de la ligne, ne passe pas par cette voie (ses pièces passent par `sync.fetchCopyAttachment`, non
+  touchée) ; (3) aucun compte choisi en espace d'équipe : `entireProjectsNow` décide sur la capacité « Lire un projet » de
+  l'espace ; (4) aperçu des permissions illisible : l'erreur est rendue telle quelle, avant le magasin (même réponse que le
+  contenu soit ici ou non).
+- **Résultat** : `npx vitest run tests/integration/sd-contenus-empreinte.test.ts` → **24 verts sur 24** ;
+  `tests/integration/sd-contenus-empreinte-decision.test.ts` (décision seule, tables témoins) → 5 verts sur 5 ;
+  `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »

@@ -232,22 +232,22 @@ describe('SD-REALIGNEMENT-REFUSE, point 2 (b) : lectures où le service décide 
     expect(await serviSansMarque('sync.operationState', { createdId: P.element.id })).toMatchObject({ state: 'applied', refusal: null });
   });
 
-  it('lectures auprès du point visant Beta : le point ne sert rien ; un contenu déjà au magasin du poste est dit « présent » sans question au point', async () => {
+  it('lectures auprès du point visant Beta : le point ne sert rien ; un contenu de Beta déjà au magasin du poste est dit « absent du point », sans question au point', async () => {
     // Historique du point : le point filtre pour le compte du jeton. Rien. État voulu.
     const avant = m.requetes().length;
     expect(await serviSansMarque('sync.remoteHistory', { projectId: m.beta })).toMatchObject({ source: 'point', events: [] });
     expect(await serviSansMarque('sync.remoteHistory', { projectId: m.beta, entityId: P.element.id })).toMatchObject({ source: 'point', events: [] });
     expect(m.requetes().slice(avant).map((r) => [r.method, r.status])).toEqual([['GET', 200], ['GET', 200]]);
-    // Contenu par empreinte : celui du fichier joint de Beta est **déjà** au magasin du poste ; la méthode répond « présent »
-    // **sans rien demander au point** (aucune requête), donc sans décision d'accès. Aucun octet n'est rendu : c'est un signe
-    // d'existence, pour qui connaît déjà l'empreinte et la taille. Non voulu par une décision (le catalogue, l. 904-908, écrit
-    // « le point ne sert que si le compte du jeton lit un projet qui le désigne ») ; décrit au journal, proposition (e).
+    // Contenu par empreinte : celui du fichier joint de Beta est **déjà** au magasin du poste. Depuis le correctif
+    // SD-CONTENUS-EMPREINTE (CH-299 ; attente changée par ce correctif, annonce P-6), la décision de lecture précède le
+    // magasin : Noor ne lit plus Beta, la méthode répond « absent du point » **sans rien demander au point** — jamais
+    // « présent » (qui était un signe d'existence). État voulu.
     const avantContenu = m.requetes().length;
-    expect(await appel(o, 'sync.fetchContent', { sha256: P.document.sha256, size: P.document.size })).toMatchObject({ servi: true, resultat: { state: 'present' } });
+    await refuse('sync.fetchContent', { sha256: P.document.sha256, size: P.document.size }, 'NOT_FOUND', 'Contenu absent du point (jamais déposé, ou retiré).');
     expect(m.requetes().length).toBe(avantContenu);
-    // Témoin : une empreinte inconnue est demandée au point, qui répond « absent ».
+    // Témoin : une empreinte inconnue reçoit la même réponse, sans requête non plus (aucune ligne lue ne la désigne).
     await refuse('sync.fetchContent', { sha256: 'a'.repeat(64), size: 3 }, 'NOT_FOUND', 'Contenu absent du point (jamais déposé, ou retiré).');
-    expect(m.requetes().length).toBe(avantContenu + 1);
+    expect(m.requetes().length).toBe(avantContenu);
   });
 
   it('copies de réunion invitée, réponses de l’assistant, aperçu d’une demande à l’assistant', async () => {
