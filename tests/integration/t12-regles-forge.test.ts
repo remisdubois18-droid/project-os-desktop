@@ -126,4 +126,38 @@ describe('T12a : opérations forgées reçues (leçon 2)', () => {
     expect(traced.length).toBeGreaterThan(0);
     for (const t of traced) expect(t.method.startsWith('rule.')).toBe(true);
   }, 600_000);
+
+  /**
+   * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule (montage sans la Suppression), Nina ne met plus de côté
+   * ni ne fait revenir une règle automatique. Essai à part : un refus laisse une trace `access.denied` sur le poste et fausserait les comparaisons ci-dessus.
+   */
+  it('S3a-1b : en Modification seule, le second compte ne met pas de côté ni ne fait revenir une règle automatique (FORBIDDEN, rien d’écrit)', async () => {
+    const w = await world();
+    const { one } = await boards(w, { suppression: false });
+    const pid = one.p.id;
+    const id = (await w.n.call('rule.create', { projectId: pid, viewKey: VIEW, name: 'R1', spec: mk([{ kind: 'done', done: true }]) as never })).rules[0]!.id;
+    await settle(w);
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const lines = () => JSON.stringify([w.n, w.a, w.p].map((x) => rowsOf(x, 'automation_rules')));
+    let before = lines();
+    let opsBefore = ops();
+    await expect(w.n.call('rule.archive', { projectId: pid, id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    await settle(w);
+    expect(lines()).toBe(before);
+    expect(rowsOf(w.n, 'automation_rules').find((r) => r.id === id)?.archived_at).toBeNull();
+    // Mis de côté par Camille et reçu : le retour est refusé de la même façon.
+    await w.a.call('rule.archive', { projectId: pid, id });
+    await settle(w);
+    expect(rowsOf(w.n, 'automation_rules').find((r) => r.id === id)?.archived_at).not.toBeNull();
+    before = lines();
+    opsBefore = ops();
+    await expect(w.n.call('rule.restore', { projectId: pid, id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    await settle(w);
+    expect(lines()).toBe(before);
+    expect(refusedHere(w.n)).toEqual([]);
+    // Ce qu'elle garde : elle écrit toujours (une autre règle).
+    expect((await w.n.call('rule.create', { projectId: pid, viewKey: VIEW, name: 'R2', spec: mk([{ kind: 'done', done: true }]) as never })).rules.length).toBeGreaterThan(0);
+  }, 600_000);
 });
