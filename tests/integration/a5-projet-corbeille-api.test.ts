@@ -421,17 +421,31 @@ describe('droits en équipe (f)', () => {
     void before;
   });
 
-  it('partage « Modification » sur ce projet : peut supprimer ; « Lecture » : non', async () => {
+  it('supprimer le projet est un geste sur le projet entier (S3a-1b) : « Lecture », « Modification », même avec « Suppression » : non ; le propriétaire : oui', async () => {
     const { p, owner } = await team();
     const w = await app.call('access.createAccount', { name: 'Éditeur' });
     const r = await app.call('access.createAccount', { name: 'Lecteur' });
+    const s = await app.call('access.createAccount', { name: 'Supprime' });
     await app.call('access.shareProject', { projectId: p.id, accountId: w.id, level: 'write' });
     await app.call('access.shareProject', { projectId: p.id, accountId: r.id, level: 'read' });
-    await app.call('access.selectAccount', { accountId: r.id });
-    await expect(app.call('projects.delete', { id: p.id, rev: (await app.call('projects.get', { id: p.id })).project.rev })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await app.call('access.selectAccount', { accountId: w.id });
-    const d = await app.call('projects.delete', { id: p.id, rev: (await app.call('projects.get', { id: p.id })).project.rev });
+    await app.call('access.shareProject', { projectId: p.id, accountId: s.id, level: 'write' });
+    await app.call('access.assign', { accountId: s.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: p.id } });
+    const before = (await app.call('projects.get', { id: p.id })).project;
+    // S3a-1b (perte décidée par la bascule) : ni la Modification ni la Suppression ne suppriment le projet entier. Refusés, rien d'écrit.
+    for (const account of [r, w, s]) {
+      await app.call('access.selectAccount', { accountId: account.id });
+      await expect(app.call('projects.delete', { id: p.id, rev: before.rev }), account.name).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      expect((await app.call('projects.get', { id: p.id })).project, account.name).toEqual(before);
+    }
+    // Le propriétaire du projet (« Partage : Propriétaire », sans autre rôle) le supprime et le restaure.
+    await app.call('access.selectAccount', { accountId: owner.id });
+    const o = await app.call('access.createAccount', { name: 'Propriétaire' });
+    await app.call('access.transferProjectOwner', { projectId: p.id, newOwnerId: o.id, formerAccess: 'none', motif: 'Montage de l’essai' });
+    await app.call('access.selectAccount', { accountId: o.id });
+    const d = await app.call('projects.delete', { id: p.id, rev: before.rev });
+    expect((await app.call('projects.get', { id: p.id })).project.deletedAt).toEqual(expect.any(String));
     await app.call('projects.restore', { id: p.id, rev: d.rev });
+    expect((await app.call('projects.get', { id: p.id })).project.deletedAt ?? null).toBeNull();
     await app.call('access.selectAccount', { accountId: owner.id });
   });
 });
