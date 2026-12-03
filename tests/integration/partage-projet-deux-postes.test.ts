@@ -133,7 +133,7 @@ describe('P1a : partage simple d’un projet sur deux postes et un point', () =>
       expect(PROJECT_ROWS(s)).toEqual(finalAtPoint);
       expect(ROLE_ROWS(s)).toEqual(ROLE_ROWS(w.p));
     }
-    expect(ROLE_ROWS(w.p).filter((r) => r.id.startsWith('systeme-')).map((r) => r.rev)).toEqual([1, 1, 1]);
+    expect(ROLE_ROWS(w.p).filter((r) => r.id.startsWith('systeme-')).map((r) => r.rev)).toEqual([1, 1, 1, 1]); // S3a-1b : « Partage : Suppression », quatrième rôle système
     // Max, nouveau propriétaire, gère maintenant la liste depuis son poste.
     expect((await w.m.x.call('access.projectShares', { projectId: created.id })).ownerId).toBe(w.max.id);
   }, 180_000);
