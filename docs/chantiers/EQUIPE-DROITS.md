@@ -5635,6 +5635,74 @@ seuls (la tête oui ; sans conséquence pour une intégration par fusion). *(Orc
 
 ### Journal de S2c-2c
 
+*(S2c-2c, 2026-12-02, D-276. Branche `claude/equipe-droits-s2c-2c`, partie de `9b1d8634d`. UC-08, UC-36. Noyau pur : rien n'est branché au service, à l'écran ni à la synchronisation (S3a-2b). Passage CH-296 ; seul titulaire de `src/core/access/profiles.ts` ; rien touché sous `src/backend/**` ni dans `catalog.ts`, `decision.ts`, `sharing.ts`, `delegation.ts`, un contrat, le registre ou `.github/`.)*
+
+**Résultat vérifié — point A (commit `b23b57d69`).** Dans `src/core/access/profiles.ts`, après `surveyAnswerNeedsDelete`, mêmes formes et commentaires que les trois fonctions de S2c-2a :
+- `templateUpdateNeedsDelete({ archived })` — condition exacte : **fausse** si l'entrée est un objet et `archived === undefined` (absent compris) ; **vraie** pour toute autre valeur de `archived` (`true`, `false`, et au plus prudent `null`, nombre, texte, objet) et pour une entrée qui n'est pas un objet. Corps relu par moi : `src/backend/modules/documents/service.ts` l. 1981-2002 (`updateTemplate`), condition l. 1993 (`p.archived !== undefined && p.archived !== (t.archived_at !== null)`), `UPDATE … archived_at` l. 1994. Méthode exigée : `documents.discardTemplateDraft`.
+- `timesheetEntriesNeedDelete({ entries })` — condition exacte : **vraie** si l'entrée n'est pas un objet, si `entries` n'est pas un tableau (`Array.isArray`), ou si, en parcourant par indice de `0` à `length - 1`, une case n'est pas un objet (`null`, texte, nombre, booléen, case absente d'un tableau à trous), ou si sa `quantity` n'est pas un nombre fini (`typeof … !== 'number'` ou `!Number.isFinite` : `null`, `undefined`, `NaN`, `±Infinity`, texte, booléen), ou si `roundAmount(quantity) > 0` est faux ; **fausse** sinon (tableau vide compris). `roundAmount` est **importée** de `'../finance/format'` (le fichier, pas l'index), jamais recopiée ; `npm run lint:boundaries` l'accepte (« conformes »). Corps relu par moi : `src/backend/modules/timesheets/service.ts` l. 507-560 et 575-583 (`set`) : arrondi l. 553 (`c.quantity === null ? 0 : roundAmount(c.quantity)`), choix `remove` l. 557 (`quantity <= 0` et ligne existante), `DELETE FROM timesheets_entries` l. 580-581 ; `src/core/finance/format.ts` l. 4-6 (`Math.round(n * 100) / 100`). Méthode exigée : `timesheets.erasePerson`.
+- `PROFILE_PARAMETER_DELETE_METHODS` : six clés (`documents.updateTemplate` → `documents.discardTemplateDraft`, `timesheets.setFor` → `timesheets.erasePerson` ajoutées) ; commentaire mis à jour (liste, « Les cinq fonctions », `timesheets.set` nommée comme restant une Modification). Raisons de `documents.updateTemplate` et de `timesheets.setFor` : la parenthèse devient « SELON LE PARAMÈTRE (`fonction`, droit exigé : `méthode` ; demande S2c-2b n° 1) », le reste de la raison inchangé.
+
+Essais (`tests/unit/equipe-droits-s2c-parametre.test.ts`, 13 → 24) : écrits d'abord, **rouges avant le code (12 échecs sur 24** : les deux fonctions n'existaient pas, `expected { …(4) } to deeply equal { …(6) }`, `timesheets.setFor: expected false to be true`), verts après (24 réussis). Cas de la consigne tous écrits : `0.004` et `0.0049` vraies, `0.005` et `0.01` fausses, `-0`, `0`, `null`, `undefined`, `NaN`, `Infinity`, `'0'`, `false` vraies ; en plus : `-Infinity`, `Number.MIN_VALUE`, `-0.004`, `true`, `1n`, `[1]`, quantité absente, case vide `{}`, trou au milieu, trou en fin (`length` allongée), `new Array(1)`, faux tableaux (`{ length: 0 }`, objet à indices, `Set`), entrée qui est elle-même un tableau. `REQUIRED` et `FUNCTION_OF` reçoivent les deux clés en clair ; « quatre méthodes » devient « six méthodes » ; l'essai de la constante admet `documents.discardTemplateDraft` **pour la seule clé `documents.updateTemplate`** (constante `OUTSIDE_PROJECT`) et vérifie qu'elle n'est pas dans `PROFILE_DELETE_METHODS` ; essai nouveau des places : les deux méthodes de modèles à `{ kind: 'workspace' }`, `timesheets.setFor` et `timesheets.erasePerson` à la même place (rubrique Temps). `PROPOSED` passe de quatre à deux au point A.
+
+**Résultat vérifié — point B (commit `b7a032844`).** `recordings.recordConsent` et `recordings.recoverCapture` sont dans `PROFILE_KEPT_EDIT_METHODS`, juste après `recordings.abortCapture` (16 → 18 méthodes) ; le commentaire de la constante dit la décision 2 de la coordination. Leurs raisons gardent leur description du corps, perdent la parenthèse « SELON LE PARAMÈTRE (fonction proposée, non codée : demande S2c-2b n° 2), » et finissent par les deux phrases dictées, apostrophe typographique. Corps relus par moi avant de garder les lignes citées : `src/backend/modules/recordings/service.ts` l. 978-992 (`recoverCapture`, `rmSync` du partiel l. 986, ligne passée à `discarded` l. 987-990), l. 1067-1076 (`endCapturesOf`), l. 1078-1119 (`recordConsent`, `enqueueConsentWithdrawn` l. 1114, `endCapturesOf` l. 1117). Essais rouges avant le code (**6 échecs sur 74**), verts après :
+- `-s2c-parametre` : `PROPOSED` **vide** (type `string[]`).
+- `-s2c-relecture-2b` : Réunions, `byParameter` `[]`, `kept` reçoit les deux méthodes après `recordings.abortCapture` ; les deux titres dictés (l. 101 et l. 109) ; un `describe` nouveau « S2c-2c, point B » (deux essais : position dans la constante et droit `edit` ; raison sans « SELON LE PARAMÈTRE », qui commence par `recordings/service.ts l. ` et finit par la phrase décidée, recopiée en clair).
+- **Attente changée de S2a** — `tests/unit/equipe-droits-s2a-suppression.test.ts`, `EXPECTED_KEPT_EDIT` seulement : avant seize méthodes, après dix-huit (`recordings.recordConsent`, `recordings.recoverCapture` ajoutées, avec un commentaire qui nomme la décision). Aucune autre attente de S2a ni de S2b n'a changé ; `-s2c-liste`, `-s2c-liste-fermee`, `-s2c-relecture` inchangés.
+
+**Verdicts à la fin de S2c-2c** (191 écritures ouvertes par la Modification, toutes relues) : Modification 175, selon le paramètre 7 (six avec fonction et clé : `automation.setDueRepeat`, `documents.updateTemplate`, `survey.answer`, `survey.importResponse`, `survey.open`, `timesheets.setFor` ; une redécidée : `connectors.apply`), rejeu 9, à confirmer 0, Suppression 0, non relue 0, fonction proposée non codée **0**. `PROFILE_DELETE_METHODS` garde ses 31 méthodes ; aucune méthode déplacée.
+
+**Mutations** (dans la copie de travail, source remise depuis une copie gardée hors du dépôt ; `git status` sans autre écart après chacune), `npx vitest run tests/unit/equipe-droits-s2c tests/unit/equipe-droits-s2a-suppression.test.ts` (72 essais au point A, 74 au point B) :
+- M1a, `templateUpdateNeedsDelete` rend `false` pour une entrée qui n'est pas un objet → **1 échec sur 72** (`expected false to be true`).
+- M1b, `templateUpdateNeedsDelete` vraie pour les seuls booléens (`typeof archived === 'boolean'`) → **1 échec** (`null: expected false to be true`).
+- M3, `templateUpdateNeedsDelete` vraie pour `true` seulement → **1 échec** : « vraie dès que `archived` est donné : `true` archive le modèle, `false` le fait revenir ».
+- M1c, `timesheetEntriesNeedDelete` saute une quantité qui n'est pas un nombre fini → **2 échecs** (`undefined: expected false to be true`).
+- M1d, saute une case qui n'est pas un objet → **1 échec** (`null: expected false to be true`).
+- M1e, `entries` qui n'est pas un tableau rend `false` → **1 échec** (`undefined: expected false to be true`).
+- M1f, parcours par `some` au lieu de l'indice → **1 échec** : l'essai des tableaux à trous.
+- M2, arrondi retiré (`quantity > 0`) → **2 échecs** : « vraie pour une valeur nulle après l'arrondi… 0,004 et 0,0049 » et « une seule case qui efface suffit ».
+- M4a, `timesheets.setFor` liée à `timesheets.unapprove` → **3 échecs** (`expected { …(6) } to deeply equal { …(6) }` ; `timesheets.setFor → timesheets.unapprove: expected false to be true` ; raison qui ne nomme pas la méthode).
+- M4b, `documents.updateTemplate` liée à `people.remove` (autre Suppression hors des projets) → **3 échecs** (`documents.updateTemplate → people.remove: expected false to be true`) : seule `documents.discardTemplateDraft` est admise.
+- M5a, `recordings.recoverCapture` rendue à « SELON LE PARAMÈTRE (fonction proposée… » sans fonction → **3 échecs sur 74** (`expected [ 'recordings.recoverCapture' ] to deeply equal []`, `-s2c-parametre` et `-s2c-relecture-2b`).
+- M5b, `recordings.recordConsent` retirée de `PROFILE_KEPT_EDIT_METHODS` → **3 échecs** (dont `-s2a-suppression`, `…(16) to deeply equal …(17)`).
+- M5c, `recordings.recordConsent` ajoutée à `PROFILE_DELETE_METHODS` → **14 échecs** (`to have a length of 31 but got 32`, et l'essai « restent ouvertes par la Modification de Réunions seule »).
+
+**Rejeu, sorties réelles** (un vitest à la fois), à la tête `b7a032844` : `npx vitest run tests/unit/access.test.ts tests/unit/equipe-droits-` : 25 fichiers, **319 réussis**, 0 échec (306 au départ, 317 après le point A). `npx vitest run tests/unit-web/e-methode-mots.test.ts` : **92 réussis** (rejoué au point A et au point B). `npx vitest run tests/integration/equipe-droits-s2c-` : 1 fichier, **8 réussis**. `npm run typecheck` : sans erreur (aux deux points). `npm run lint:boundaries` : « Frontières d’architecture : conformes. » (aux deux commits, avant chacun). `git fetch --all --prune` puis `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS`, au début et à la fin : « Verdict : aucun chevauchement trouvé ». Recherche des deux noms de fonction dans `src/` de toutes les branches distantes : aucune autre implémentation ; aucune branche `s3a` ni `orch-sauvegarde` n'a de commit sur `profiles.ts` depuis `9b1d8634d`. Aucune exécution GitHub ; rien sous `.github/`.
+
+**Fichiers** (`git diff --name-only 9b1d8634d`) : `src/core/access/profiles.ts` ; `tests/unit/equipe-droits-s2c-parametre.test.ts` ; `tests/unit/equipe-droits-s2c-relecture-2b.test.ts` ; `tests/unit/equipe-droits-s2a-suppression.test.ts` ; cette fiche, sous ce titre. `index.ts` non touché (`export * from './profiles'`).
+
+**Constats** (résultats vérifiés, sans changement de code).
+- L'écran n'envoie `archived` à `documents.updateTemplate` que par le bouton d'archivage ou de retour (`src/renderer/features/documents/TemplateView.tsx` l. 497) ; le renommage ne l'envoie pas (`TemplateFileActions.tsx` l. 66) : une fois la garde branchée, un profil en Modification seule garde le renommage.
+- L'écran appelle `timesheets.set` pour sa propre personne et `timesheets.setFor` seulement pour une autre (`src/renderer/features/timesheets/TimesheetTab.tsx` l. 149).
+- `roundAmount(Number.MAX_VALUE)` vaut `Infinity` : la fonction répond faux (rien n'est effacé, ce qui est exact : le service écrirait) ; la validation de la quantité reste au contrat.
+
+**Demandes** *(EQUIPE-DROITS, S2c-2c.)* :
+1. `templateUpdateNeedsDelete` répond vrai pour `archived` égal à l'état courant du modèle (aucun changement en base, l. 1993) : prudence dictée par la consigne ; S3a-2b peut affiner au service (état lu) ou garder la prudence — à dire dans sa consigne.
+2. `timesheetEntriesNeedDelete` répond vrai sans regarder si une ligne existe (une case à zéro sur un jour vide ne supprime rien, l. 557 `none`) ni si la personne est le compte lui-même (`timesheets.setFor` avec sa propre personne écrit ses propres heures, l. 542) : un chef de projet en Modification de Temps seule qui envoie une grille entière avec des cases vides à `null` serait refusé si l'écran envoie toutes les cases. **Non vérifié** : ce que l'écran envoie exactement (cases changées seulement ou grille entière) ; à lire par S3a-2b avant de brancher, sinon affinage au service (ligne existante) nécessaire.
+3. § 2.2 de la conception (ligne Réunions, colonne « détail ») : à compléter par la coordination à l'intégration, comme annoncé (je n'y ai pas touché).
+4. Le titre du `describe` de la constante reste « S2c-2a, point A : `PROFILE_PARAMETER_DELETE_METHODS` » et l'essai de la troisième voie garde sa structure avec `PROPOSED` vide (boucle sans tour) : laissé tel quel pour ne changer que ce que la consigne nomme ; à simplifier si voulu.
+
+**Limites.** **[O]** Les cinq fonctions ne sont appelées par aucun service : tant que S3a-2b ne les branche pas, la Modification « hors des projets » archive et fait revenir un modèle, et la Modification de Temps vide une case des heures d'une autre personne ; `PROPOSED` vide ne remplit que la première moitié de la condition de publication de S3a. **[O]** Elles ne valent qu'à l'origine ; le rejeu est pour S3b. **[O]** Aucun essai ne tombe si le corps de `updateTemplate`, de `set` (temps) ou de `roundAmount` change de sens : les conditions sont des lectures du code à `9b1d8634d` ; seul l'import de `roundAmount` suit un changement de l'arrondi lui-même. **[O]** Les lignes intérieures des raisons de `recordings.*` autres que celles nommées ci-dessus (l. 1005-1006, 1012-1022) n'ont pas été recontrôlées ici. **[H]** Point B : choix de la coordination, le moins strict côté droits ; à dire au propriétaire avant la publication de S3a (je ne l'ai pas tranché).
+
+### 2026-12-03 — S2c-2c : moment C et intégration (coordination)
+
+Relecture indépendante du moment C (niveau 3, Fable 5.2) : **« conforme »**, aucun bloquant. Vérifié : `templateUpdateNeedsDelete`
+et `timesheetEntriesNeedDelete` exactes contre `documents/service.ts` l. 1981-2002 et `timesheets/service.ts` l. 507-622 (aucun
+cas qui archive ou efface laissé à faux ; seul autre effacement de `set` : les refus de visa d'un jour changé, détail du § 2.2) ;
+`roundAmount` importée de `'../finance/format'`, jamais recopiée ; tous les cas dictés dans l'essai ; six clés dans
+`PROFILE_PARAMETER_DELETE_METHODS` ; deux méthodes d'enregistrement dans `PROFILE_KEPT_EDIT_METHODS`, raisons conformes ;
+`PROPOSED` vide ; `PROFILE_DELETE_METHODS` à 31 ; rejeu vert (419 essais), typecheck, frontières, chevauchements ; trois
+mutations de la relecture tuées. Intégrée dans `claude/orch-sauvegarde`. Le § 2.2 de la conception (ligne Réunions, colonne
+« détail ») est complété par la coordination. *(Orchestrateur, moment C, D-276.)*
+- **Pour S3a-2b** (complément de la coordination) : (1) `templateUpdateNeedsDelete` **sans affinage** (l'écran n'envoie `archived`
+  que pour archiver ou faire revenir) ; (2) `timesheetEntriesNeedDelete` sans affinage pour l'écran de la semaine (seules les
+  cases changées partent : `src/renderer/features/timesheets/model.ts` l. 80-110) ; (3) **appel interne** : `extensions/service.ts`
+  l. 1139 et 1184 appellent `documents.updateTemplate` avec `archived: true|false` (mise hors service et retour d'une
+  extension) : S3a-2b lit par où passe cet appel et dit au journal s'il est soumis à la garde ; s'il l'est, un essai montre que
+  la mise hors service d'une extension par un compte autorisé à gérer les extensions n'est pas bloquée à tort, sinon la raison.
+  *(Orchestrateur, moment C, D-276.)*
+- Mineurs gardés : titre périmé d'un essai de `-s2c-parametre` (boucle sans tour, garde utile) ; ordre d'écriture dans
+  `-s2a-suppression` (sans effet). La condition de publication de S3a reste : gardes branchées par S3a-2b. *(Orchestrateur, moment C, D-276.)*
+
 ## Étape S3a — droits simples branchés sur un poste : calcul, bascule, méthodes, gardes (D-275, D-276, D-277), lancement (moment A, ORCH)
 
 - Préalables : S1 (contrat), S2a, S2b, S2c-1, S2c-3 et l'étude S0-D6 intégrés ; **S2c-2a, S2c-2b et S2c-2c préalables de S3a-2b
@@ -6127,6 +6195,63 @@ arrêt voulu au seuil de quinze. *(Orchestrateur, moment C, D-276.)*
   `npm run lint:boundaries` ; contrôle des chevauchements au début et à la fin. **Rapport** : UC, fichiers, chaque correction et
   son essai, chaque fichier repris (forme, avant, après), commandes et sorties réelles, mutations (R1 retiré : un essai rougit ;
   R4 et R5 retirés : un essai rougit chacun), limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
+
+#### S3a-1b, relance 2 — réponses de la coordination à la relance 1 (moment B) et suite *(Orchestrateur, moment B, D-276.)*
+
+- Relecture indépendante du moment B (niveau 3, Fable 5.2) : « prête avec corrections » ; cinq reprises (mesure de l'avance par
+  les droits lus comme l'écran, paires de gestes, quatorze fichiers du montage, chiffres de l'espace, fusion). *(Orchestrateur, moment B, D-276.)*
+
+La relance 1 (`e20a08c77`) a fait R1, R4, R5 et R2, puis s'est arrêtée comme demandé : la passe complète de l'intégration montre
+**quatre fichiers rouges hors de la liste**, venus de la bascule (`t11-boutons-forge`, `t11-repetition-forge`, `t12-regles-forge` :
+le second compte, en Modification, ne met plus de côté un bouton, une carte qui se répète, une règle ; `t11-echeance-forge` :
+l'avance d'une échéance répétée faite par ce compte ne finit plus `done`). Le partage en Modification de Nina est dans le montage
+commun `tests/integration/t11-montage.ts` l. 130, importé par quatorze fichiers. Réponses : *(Orchestrateur, moment B, D-276.)*
+1. **Demande 1, accordée** : forme (a) dans le montage commun `tests/integration/t11-montage.ts`, juste après la l. 130 (même ligne
+   `access.assign` de `systeme-suppression` sur le projet que dans la consigne de la relance 1), avec une option du montage pour
+   ne **pas** la poser ; pour chaque paire de gestes perdus (`automation.archiveButton` et `automation.restoreButton` ;
+   `automation.archiveRepeat` et `automation.restoreRepeat` ; `rule.archive` et `rule.restore`), **un** essai (b) à part, en fin du
+   fichier « forge » qui la porte, monté sans la Suppression (`boards(w, { suppression: false })`) : Nina se voit refuser la mise
+   de côté (`FORBIDDEN`, rien d'écrit), puis, l'objet mis de côté par Camille et reçu, le retour (`FORBIDDEN`, rien d'écrit). Les
+   dix autres fichiers qui importent le montage ne sont pas modifiés ; ils sont rejoués (relecture de la coordination : les
+   quatorze verts avec la ligne, 111 essais). `bao18-repetition-deux-postes` n'appelle pas `boards()` : la ligne ne l'atteint pas.
+   À nommer au journal comme vert pour une mauvaise raison avant la ligne : `t11-echeance-deux-postes` l. 82, où l'avance de Nina
+   se voyait refuser `board.archiveCards`, refus avalé par `runDueRepeat` ; la ligne du montage lui rend son objet, à vérifier par
+   le rejeu. Mettre à jour l'en-tête du montage (l. 2 : « Nina, écriture et suppression sur le projet, sauf option »). Annonce P-6
+   aux chantiers T11, T12, CAL (`cal-cadence-serveur`, `cal-l-integration`) et BAO-16 (`bao-16-nettoyage-b`).
+2. **`t11-echeance-forge`, mesurer d'abord** : un essai à part, en fin de fichier, monté sans la Suppression (option du montage),
+   avec **deux mesures**, attentes **qui passent**, décrivant l'état réel. (i) **Comme l'écran** : les droits de Nina sont lus par
+   `w.n.call('access.myPermissions', { projectId })` et calculés comme `readDueRights`
+   (`src/renderer/features/projects/views/use-due-repeat.ts` l. 37-56 : `archive` = décision `always` ou `granted` de
+   `board.archiveCards`, `create` = `items.create` et `board.placeCard`, `press` = `automation.beginRun`, `automation.finishRun` et
+   `automation.markUndone`), puis passés à `runDueRepeat(callOf(w.n), …)`. Relecture de la coordination : `board.archiveCards` est
+   `denied`, l'avance est refusée **avant toute écriture** (`automation-due.ts` l. 120, phrase `DUE_NO_RIGHT`), `started: false`,
+   aucune ligne dans `automation_runs` ni `automation_due_occurrences`, aucune carte créée, la série reste sur la carte cochée.
+   (ii) **Droits forcés à vrai** (ce que font les essais existants, et ce qui arriverait si le droit changeait entre la lecture et
+   l'appel) : relecture de la coordination : `started: true`, `status: 'partial'`, carte suivante créée, deux cartes de même titre
+   visibles, série passée sur la nouvelle carte, un échec d'étape `archive`. Si une mesure diffère de cette relecture, le dire.
+   Inscrire les deux résultats en tête du journal sous « Effet sur le produit », avec fichier et ligne, en ces termes pour le
+   propriétaire : un compte en Modification seule ne fait plus avancer une échéance qui se répète (la carte reste cochée
+   « Terminé », l'écran dit pourquoi) et n'annule plus une avance. L'essai existant prend la forme (a). **Ne rien corriger** dans
+   `src/` pour ce cas : la coordination tranchera (question posée au propriétaire). *(Orchestrateur, moment B, D-276.)*
+3. **Demande 2** : la consigne de la relance 1 (point 3, 24 fichiers et 5 e2e) tient telle quelle, avec les quatre fichiers et le
+   montage ci-dessus en plus. **Demande 3** : lecture juste (points 1 et 2 faits avant l'arrêt). **Demande 4** : notée, à dire au
+   propriétaire après la mesure du point 2 ci-dessus. **Demande 5, accordée** : remesurer dans
+   `tests/unit/equipe-droits-s3a-ecart.test.ts` l'écart de « Partage : Modification » et de « Partage : Lecture » **attribuées sur
+   tout l'espace** (liste exacte des méthodes perdues, attendue : les 53 plus onze, et les 8), et inscrire la mesure au journal de
+   la relance 2 (le tableau de S3a-1b n'est pas à la session : la ligne qui le complète ou le corrige s'écrit sous « #### Journal
+   de S3a-1b, relance 2 »). Relecture de la coordination, à confirmer par l'essai : 64 pour la Modification (les 53 plus les onze
+   nommés par la relance 1), 8 pour la Lecture (les mêmes que sur un projet), aucun gain. *(Orchestrateur, moment B, D-276.)*
+4. **Fusion** : au début, `git fetch origin claude/orch-sauvegarde` puis fusionner `FETCH_HEAD` (qui contient cette réponse et
+   S2c-2c, intégrée par `f66c1bfdf` ; tête au moins `356f4ad36`, à dire au journal ; relecture de la coordination : fusion sans
+   conflit, `equipe-droits-s3a-ecart` vert, `equipe-droits-g1a-sens-inchange` rouge à la même l. 281, chiffres 8, 53 et 64
+   inchangés) ; rejouer aussitôt `tests/unit/equipe-droits-s3a-ecart.test.ts` et
+   `tests/integration/equipe-droits-g1a-sens-inchange.test.ts` et dire au journal si un chiffre du tableau bouge ; ne plus
+   refusionner ensuite. Un rouge hors des fichiers nommés est d'abord rejoué seul, puis comparé à `claude/orch-sauvegarde` à la
+   tête fusionnée, comme à la relance 1, pour dire s'il vient de la fusion ou de la bascule. Journal sous « #### Journal de S3a-1b, relance 2 ». Le seuil reste celui de la relance 1 : un rouge hors
+   des fichiers nommés (24, plus les quatre et le montage, plus les 5 e2e) n'est pas repris, il est nommé, et la session s'arrête
+   sur une demande. Passage CH-297, étendu (registre). *(Orchestrateur, moment B, D-276.)*
+
+#### Journal de S3a-1b, relance 2
 
 #### Journal de S3a-1b, relance 1
 
