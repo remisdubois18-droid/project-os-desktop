@@ -234,6 +234,10 @@ describe('circuit de visa sur deux postes et un point', () => {
       expect(q(x, 'SELECT id FROM doc_review_circuits WHERE document_id IN (?, ?)', w.second.item.id, w.secret.item.id)).toEqual([]);
     }
 
+    // S3a-1b : depuis la bascule, une Modification ne retire plus un circuit (`docReview.withdraw`) ; Lucie reçoit « Partage : Suppression » pour que la garde
+    // du circuit clos (`IMMUTABLE`) réponde, et non le droit (`FORBIDDEN`). Donnée ici, après les refus `FORBIDDEN` ci-dessus, et reçue avant le forgeage.
+    await w.a.call('access.assign', { accountId: w.lucie.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: w.project.id } });
+    await w.settle();
     // Circuit clos : un changement forgé du relecteur lui-même est refusé au point (garde, toujours).
     await w.a.call('docReview.close', { circuitId: circuit.id });
     await w.settle();
