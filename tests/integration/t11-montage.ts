@@ -1,5 +1,5 @@
 /**
- * Montage commun des essais à deux postes de T11a : un poste A (administrateur Camille), un point, un poste N (Nina, écriture sur le projet),
+ * Montage commun des essais à deux postes de T11a : un poste A (administrateur Camille), un point, un poste N (Nina, écriture et suppression sur le projet, sauf option),
  * en processus (jamais deux PC). Même harnais que `t6-tri-deux-postes`. Aucun jour courant : toutes les dates sont fixes.
  */
 import type { Server } from 'node:http';
@@ -123,12 +123,16 @@ export const forge = (x: BackendApp, from: OpRow, id: string, params: unknown): 
 
 
 
-/** Deux projets libres partagés avec Nina, des colonnes, des cartes ; échange complet fait. */
+/**
+ * Deux projets libres partagés avec Nina, des colonnes, des cartes ; échange complet fait. S3a-1b : depuis la bascule, une Modification ne met plus de
+ * côté ni ne fait revenir ; Nina reçoit donc aussi « Partage : Suppression » sur chaque projet, pour que les essais gardent leur objet (la réplication
+ * du geste). `suppression: false` : Modification seule (essais de refus, à part).
+ */
 export async function boards(w: World, options: { suppression?: boolean } = {}) {
-  void options;
   const mk = async (name: string) => {
     const p = await w.a.call('projects.create', { name, methodKey: 'essai.libre' });
     await w.a.call('access.shareProject', { projectId: p.id, accountId: w.nina.id, level: 'write' });
+    if (options.suppression !== false) await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: p.id } });
     const [a, b] = (await w.a.call('board.createColumns', { projectId: p.id, viewKey: VIEW, columns: [{ label: 'À faire', rank: '00000001V' }, { label: 'En cours', rank: '00000002V' }] })).columns;
     return { p, a: a!, b: b! };
   };
