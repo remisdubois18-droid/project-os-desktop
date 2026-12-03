@@ -99,7 +99,7 @@ test('archivage du projet : archiver, retrouver, lire, relancer, sortir des arch
   await app.close();
 });
 
-test('archivage et droits réduits : le compte en Lecture retrouve et lit le projet archivé sans pouvoir le sortir des archives', async () => {
+test('archivage et droits réduits : les comptes en Lecture et en Modification retrouvent et lisent le projet archivé sans pouvoir le sortir des archives ; l’administrateur le sort', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Archives et droits');
@@ -138,13 +138,22 @@ test('archivage et droits réduits : le compte en Lecture retrouve et lit le pro
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Dernière action');
   await expect(api(page, 'projects.unarchive', { id: projet.id, rev: closed.rev + 1 })).rejects.toThrow();
 
-  // Modification : peut sortir le projet des archives.
+  // Modification (S3a-1b, perte décidée par la bascule) : sortir des archives est un geste sur le projet entier, qu'elle n'a plus.
+  // L'écran le dit (note lue, bouton absent) et l'appel est refusé.
   await api(page, 'access.selectAccount', { accountId: zoe.id });
   await expect(page.getByTestId('current-account')).toContainText('Zoé');
+  await retrouver();
+  await expect(page.locator('.closure-panel').getByRole('heading', { name: /Clôture du projet/ })).toContainText('Archivé');
+  await expect(page.locator('.closure-panel')).toContainText('Vous n’avez pas le droit de sortir le projet des archives.');
+  await expect(page.locator('.closure-panel').getByRole('button', { name: 'Sortir des archives' })).toHaveCount(0);
+  await expect(api(page, 'projects.unarchive', { id: projet.id, rev: closed.rev + 1 })).rejects.toThrow();
+
+  // Le compte qui a créé le projet et activé l'équipe (administrateur) : sort le projet des archives.
+  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
+  await expect(page.getByTestId('current-account')).toContainText('Camille');
   await retrouver();
   await expect(page.locator('.closure-panel').getByRole('button', { name: 'Sortir des archives' })).toBeVisible();
   await page.locator('.closure-panel').getByRole('button', { name: 'Sortir des archives' }).click();
   await expect(page.locator('.closure-panel').getByRole('heading', { name: /Clôture du projet/ })).toContainText('Clôturé');
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await app.close();
 });
