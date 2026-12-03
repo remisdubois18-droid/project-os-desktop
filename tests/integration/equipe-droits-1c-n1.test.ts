@@ -130,7 +130,7 @@ describe('1c, un poste : le N+1 ne lit jamais plus que son subordonné', () => {
     expect(eff.capabilities.find((c) => c.method === 'projects.get')?.decision).toBe('denied');
   });
 
-  it('Lecture puis Modification données à Carla : Sophie lit Alpha, sans l’historique des demandes à l’assistant ; retrait : lecture retirée', async () => {
+  it('Lecture puis Modification données à Carla : Sophie lit Alpha, sans l’historique des demandes à l’assistant (que Carla ne lit plus non plus, S3a-1b ; le propriétaire le lit) ; retrait : lecture retirée', async () => {
     const t = await team();
     for (const level of ['read', 'write'] as const) {
       await t.as(t.marc.id);
@@ -140,8 +140,10 @@ describe('1c, un poste : le N+1 ne lit jamais plus que son subordonné', () => {
       expect((await t.app.call('items.list', { projectId: t.alpha.id })).map((i) => i.title)).toEqual(['Action d’Alpha']);
       await refused(t.app.call('items.create', { projectId: t.alpha.id, typeKey: 'action', title: 'Intrus' }));
       await refused(t.app.call('providers.runs', { projectId: t.alpha.id }));
-      // Carla, elle, lit l'historique des demandes (Lecture le comprend).
+      // S3a-1b (perte décidée par la bascule) : ni la Lecture ni la Modification ne lisent plus l'historique des demandes ; le propriétaire, lui, le lit.
       await t.as(t.carla.id);
+      await refused(t.app.call('providers.runs', { projectId: t.alpha.id }));
+      await t.as(t.marc.id);
       expect(await t.app.call('providers.runs', { projectId: t.alpha.id })).toEqual([]);
     }
     await t.as(t.marc.id);
