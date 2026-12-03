@@ -6255,8 +6255,8 @@ commun `tests/integration/t11-montage.ts` l. 130, importé par quatorze fichiers
 
 *(Session S3a-1b, relance 2, 2026-12-03 ; branche `claude/equipe-droits-s3a-1b` ; UC-08, UC-36 ; passage CH-297 étendu.)*
 
-**État : reprise faite, aucun rouge hors des fichiers nommés.** Les quatre fichiers « forge » de T11 et T12, les 24 fichiers
-de la liste et les 5 e2e sont verts. Aucun changement dans `src/`. La branche attend le moment C ; rien n'est intégré.
+**État : reprise faite ; ARRÊT SUR UNE DEMANDE pour un rouge hors des fichiers nommés, dû au hasard d'un essai (demande 6).**
+Les quatre fichiers « forge » de T11 et T12, les 24 fichiers de la liste et les 5 e2e sont verts. Aucun changement dans `src/`. La branche attend le moment C ; rien n'est intégré.
 
 **Effet sur le produit (pour le propriétaire) — résultat vérifié.** Depuis la bascule, **un compte en Modification seule ne
 fait plus avancer une échéance qui se répète** : quand il coche « Terminé », la carte reste cochée, aucune carte suivante n'est
@@ -6430,7 +6430,23 @@ Non mutés : les essais de refus à montage propre (`bao12`, `bao2`, `a5`, `a5b`
 
 **Résultat vérifié — commandes et sorties.**
 
-*(Passe finale en cours au moment de ce commit : sorties inscrites au commit suivant.)* @@FINAL@@
+- `npm run typecheck` : aucune erreur. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- `node scripts/build.mjs` : « Build terminé ». Les 5 e2e, par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` :
+  « 7 passed (42.2s) » (avant reprise : « 1 failed, 6 passed »).
+- `npx vitest run tests/unit` (une fois, à la fin) : 1 177 fichiers (1 175 verts, 2 sautés), 15 261 essais : 15 212 verts,
+  49 sautés, **0 rouge**.
+- `npx vitest run tests/integration` (une fois, à la fin, 2 002 s) : 1 004 fichiers (1 000 verts, 3 sautés, **1 rouge**),
+  9 827 essais : 9 744 verts, 80 sautés, 2 échecs attendus, **1 rouge**. Les 28 fichiers rouges de la relance 1 sont verts.
+- **Le rouge, hors des fichiers nommés : non repris.** `tests/integration/equipe-droits-2-portefeuille-marque.test.ts`
+  l. 125 (« Licences », non lue, dans quatre états). Cause lue dans la sortie : l'essai interdit, dans la réponse entière,
+  le motif `/…|6[\s]?500|9[\s]?000/` (deux montants) ; à ce lancement l'identifiant **tiré au hasard** du projet était
+  `01a23b50-e386-7c22-ae1d-492576f90001`, qui contient « 9000 ». Aucun montant ni « Licences » dans la réponse. Rejoué seul
+  quatre fois : 5 essais verts à chaque fois. Ni ce fichier ni le code qu'il essaie ne sont touchés par cette relance.
+  **Hasard de l'essai, pas un effet de la bascule ni de la fusion** ; je ne l'ai pas comparé à `claude/orch-sauvegarde`
+  (la cause est dans la sortie, et un rejeu là-bas serait vert presque à coup sûr). Demande 6.
+- Contrôle des chevauchements à la fin (après `git fetch --all --prune`) : `node scripts/controle/check-overlaps.mjs
+  --statique --chantier EQUIPE-DROITS` → « aucun chevauchement trouvé ». Le contrôle sans `--statique` n'est pas fait
+  (il ne rendait rien en cinq minutes à la relance 1) : il reste au moment C.
 
 **Limites.**
 
@@ -6455,6 +6471,10 @@ Non mutés : les essais de refus à montage propre (`bao12`, `bao2`, `a5`, `a5b`
    pour les 56 autres.
 4. `a5-projet-corbeille-deux-postes` l. 220 : le `.catch(() => undefined)` est-il à retirer par le chantier A5 ?
 5. `partage-projet-deux-postes` l. 136 : l'attente changée est celle des révisions, pas une liste de noms ; à confirmer.
+6. **Arrêt sur ce point (seuil de la consigne)** : `equipe-droits-2-portefeuille-marque` l. 125 rougit par hasard quand un
+   identifiant tiré contient « 9000 » ou « 6500 » (une fois sur la passe complète, vert quatre fois seul). Qui le reprend
+   (étape 2 d'EQUIPE-DROITS) ? **Proposition** : chercher les montants dans les champs de la réponse, pas dans tout le texte.
+   Je ne l'ai pas touché.
 
 #### Journal de S3a-1b, relance 1
 
