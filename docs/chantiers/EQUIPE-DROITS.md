@@ -6253,6 +6253,209 @@ commun `tests/integration/t11-montage.ts` l. 130, importé par quatorze fichiers
 
 #### Journal de S3a-1b, relance 2
 
+*(Session S3a-1b, relance 2, 2026-12-03 ; branche `claude/equipe-droits-s3a-1b` ; UC-08, UC-36 ; passage CH-297 étendu.)*
+
+**État : reprise faite, aucun rouge hors des fichiers nommés.** Les quatre fichiers « forge » de T11 et T12, les 24 fichiers
+de la liste et les 5 e2e sont verts. Aucun changement dans `src/`. La branche attend le moment C ; rien n'est intégré.
+
+**Effet sur le produit (pour le propriétaire) — résultat vérifié.** Depuis la bascule, **un compte en Modification seule ne
+fait plus avancer une échéance qui se répète** : quand il coche « Terminé », la carte reste cochée, aucune carte suivante n'est
+créée, et l'écran dit pourquoi (« Votre compte ne peut pas ranger l’occurrence terminée et créer la carte suivante : l’échéance
+n’avance pas, la carte reste cochée « Terminé ». »). **Il n'annule plus une avance non plus** (il ne peut ni ranger ni faire
+revenir une carte). Mesuré par `tests/integration/t11-echeance-forge.test.ts` l. 111 (essai à part, Nina sans la Suppression) :
+
+- **(i) Droits lus comme l'écran** (`access.myPermissions`, même calcul que `readDueRights`,
+  `src/renderer/features/projects/views/use-due-repeat.ts` l. 37-56) : `board.archiveCards` et `board.restoreCards` sont
+  `denied` ; tous les autres droits de l'avance sont tenus. L'avance est refusée **avant toute écriture**
+  (`automation-due.ts` l. 120, phrase `DUE_NO_RIGHT`) : `started: false`, aucune opération écrite sur le poste, aucune ligne
+  dans `automation_runs` ni `automation_due_occurrences` sur les trois postes, aucune carte créée, la série reste sur la carte
+  cochée. **Conforme à la relecture de la coordination.**
+- **(ii) Droits forcés à vrai** (ce que font les essais existants ; ce qui arriverait si le droit changeait entre la lecture
+  et l'appel) : `started: true`, `status: 'partial'`, carte suivante créée, **deux cartes de même titre visibles** sur les trois
+  postes, série passée sur la nouvelle carte, un seul échec, à l'étape `archive`. **Conforme à la relecture.**
+- Rien n'est corrigé dans `src/` : **décision ouverte**, à la coordination et au propriétaire (demande 1).
+- Autres pertes de la Modification vues par cette relance, déjà décidées : elle ne met plus de côté ni ne fait revenir un
+  bouton, une carte qui se répète, une règle automatique ; elle ne sort plus un projet des archives (l'écran le dit :
+  « Vous n’avez pas le droit de sortir le projet des archives. », bouton absent — e2e `fin-b1-archivage`).
+
+**Résultat vérifié — fusion.** Partie de `e20a08c77` (la copie locale était à `ba5f49055`, avancée d'abord à la tête
+distante) ; `git fetch origin claude/orch-sauvegarde` puis `git merge --no-edit FETCH_HEAD` (**`b4e79afa7`**, tête attendue,
+qui contient `356f4ad36` et `f66c1bfdf`) : fusion sans conflit, commit `6dcab528d`. **Aucune autre fusion ensuite.** Rejeu
+aussitôt de `tests/unit/equipe-droits-s3a-ecart.test.ts` (5 verts) et de
+`tests/integration/equipe-droits-g1a-sens-inchange.test.ts` (rouge à la même l. 281) : **aucun chiffre du tableau ne bouge**
+(8, 53, 64).
+
+**Résultat vérifié — contrôle des chevauchements, au début** (après `git fetch --all --prune`) : `node
+scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` → « aucun chevauchement trouvé ».
+
+**Résultat vérifié — point 2 (mesure), commit `b58b46843`.** Fait **avant** la ligne du montage : l'option du montage existait
+sans effet, l'essai de mesure a passé au premier lancement, puis la ligne a été posée. Résultats ci-dessus.
+
+**Résultat vérifié — point 1 (montage T11/T12), commit `f8cdb7086`.**
+
+- `tests/integration/t11-montage.ts` : en-tête l. 2 (« Nina, écriture et suppression sur le projet, sauf option ») ;
+  `boards(w, options)` l. 131 ; l. 135, après le partage en écriture : `access.assign` de `systeme-suppression` sur le projet,
+  sauf `{ suppression: false }`.
+- Trois essais de refus à part, montés sans la Suppression, en fin de fichier : `t11-boutons-forge` l. 96
+  (`automation.archiveButton`, `automation.restoreButton`), `t11-repetition-forge` l. 102 (`automation.archiveRepeat`,
+  `automation.restoreRepeat`), `t12-regles-forge` l. 134 (`rule.archive`, `rule.restore`). Chacun : la mise de côté par Nina est
+  refusée `FORBIDDEN`, aucune opération écrite sur son poste, table identique sur les trois postes ; l'objet mis de côté par
+  Camille et reçu, le retour est refusé de même ; Nina enregistre toujours (un autre bouton, la cadence, une autre règle).
+- Les quatre essais existants des fichiers « forge » : forme (a) par le montage, aucune attente changée ; verts.
+- Rejeu des **quatorze** fichiers qui importent le montage : 14 fichiers, **115 essais verts** (les 111 de la relecture de la
+  coordination, plus les quatre nouveaux). Les dix autres fichiers ne sont pas modifiés.
+- `t11-echeance-deux-postes` l. 82 (vert pour une mauvaise raison avant la ligne : l'avance de Nina se voyait refuser
+  `board.archiveCards`, refus avalé par `runDueRepeat`) : vert après la ligne. **[H]** Je n'ai pas ajouté d'attente qui
+  prouve que l'occurrence y est maintenant archivée ; je m'appuie sur le rejeu, comme demandé.
+
+**Résultat vérifié — demande 5, commit `81319f9e7`.** `tests/unit/equipe-droits-s3a-ecart.test.ts` l. 96 (essai nouveau,
+6 verts dans le fichier), rôles attribués **sur tout l'espace** :
+
+| Rôle système | Perdu (mesuré) | Gagné |
+|---|---|---|
+| « Partage : Modification » sur tout l'espace | **64** : les 53 de la portée projet, plus `documents.discardTemplateDraft`, `documents.setFolder`, `extensions.create`, `extensions.run`, `extensions.stop`, `methods.archiveDraft`, `methods.deleteDraft`, `methods.restoreDraft`, `portfolio.archiveCriterion`, `providers.test`, `resources.setRate` | rien |
+| « Partage : Lecture » sur tout l'espace | **8** : les mêmes que sur un projet | rien |
+
+La ligne du journal de la relance 1 (« non remesurés ») est donc confirmée par un essai.
+
+**Résultat vérifié — point 3 de la relance 1 : les 24 fichiers et les 5 e2e.** Avant : 57 essais rouges dans 24 fichiers.
+Après : les 24 fichiers verts. Lignes d'aujourd'hui.
+
+*Forme (a), plus un essai de refus à part (commit `6f6fcea2d`).* Avant : le second compte, en Modification, faisait le geste.
+Après : il reçoit aussi « Partage : Suppression » (`access.assign` après chaque partage en écriture), aucune attente
+existante changée ; et un essai nouveau, en fin de fichier, monté sans la Suppression (option du montage, ou montage propre) :
+le même geste → `FORBIDDEN`, aucune opération écrite, lignes identiques sur les trois postes.
+
+| Fichier (`tests/integration/`) | Ligne(s) de la Suppression | Essai de refus (ligne, geste) | Rouges avant |
+|---|---|---|---|
+| `a5-projet-corbeille-deux-postes` | l. 121 : Nina devient **propriétaire** d'Alpha (`access.transferProjectOwner`, `formerAccess: 'none'`), à la place du partage en écriture | l. 379 : Nina en Modification + Suppression sur un projet → `projects.delete` et `projects.close` refusés ; elle y supprime toujours une carte | 4 |
+| `a5b-fiche-supprimee-deux-postes` | l. 121 (montage, quand `level === 'write'`), l. 194 (après le partage en écriture de l'essai « Observateur ») | l. 282 : `items.delete`, `items.restore` | 10 |
+| `bao12-raci-deux-postes` | l. 82, 132, 150 | l. 200 : `links.delete` (retirer une lettre) | 3 |
+| `bao2-replication` | l. 140, 170, 193 | l. 235 : `items.delete` | 1 |
+| `bao22-deux-postes` | l. 93 | l. 219 : `analysis.archive` | 2 |
+| `d1b-colonnes-deux-postes` | l. 141, 297, 409 | l. 429 : `board.removeColumn` (rejeu d'un poste ancien) | 1 |
+| `d260-rejeu-juge-realignement` | l. 49, 52 | l. 366 : `analysis.archive`, `survey.remove` | 2 |
+| `d2a-etiquettes-deux-postes` | l. 123 | l. 393 : `label.remove` | 2 |
+| `gantt-liens-rejeu` | l. 96 | l. 217 : `links.delete` | 5 |
+| `klibre-deux-postes` | l. 185, 331, 409, 464, 557, 616, 639 | l. 661 : `board.removeColumn` | 2 |
+| `sondages-deux-postes` | l. 39 | l. 1019 : `survey.remove` | 3 |
+| `t4-colonnes-deux-postes` | l. 135 | l. 283 : `board.archiveColumn`, `board.restoreColumn`, `board.removeColumn` | 4 |
+| `t4-deux-postes` | l. 123 | l. 339 : `board.archiveCards`, `board.restoreCards` | 4 |
+| `t4-toutes-deux-postes` | l. 139 | l. 262 : `board.archiveColumnCards` (« tout déplacer » passe toujours) | 2 |
+| `t5-modeles-deux-postes` | l. 22 | l. 177 : `board.archiveTemplate`, `board.restoreTemplate` | 3 |
+
+- `a5-projet-corbeille-deux-postes` : **aucune autre attente du fichier n'a changé** (17 essais verts avec le seul transfert).
+  L'essai de refus est placé à la fin du premier `describe` (l. 379), pas en toute fin de fichier : les aides du montage
+  (`world`, `settle`, `same`) sont locales à ce bloc.
+- `a5b`, l. 194-200 : le retour en Lecture retire bien la Suppression (R1), prouvé par l'attente existante « refused » — avec
+  R1 retiré du service (mutation, source remise), cet essai rougit.
+- Dans chaque fichier, la Suppression est posée après **chaque** partage en écriture du second compte (pas seulement dans les
+  essais rouges), pour une forme unique. Aucun essai vert n'a rougi.
+
+*Forme (a) seule.* `sondages-reunion` (commit `6f6fcea2d`) : l. 209, 211, 253 ; 1 rouge avant. `bao21-visa-deux-postes`
+(commit `9a0424700`) : l. 239, la Suppression donnée à Lucie juste avant le bloc « Circuit clos », suivie de `w.settle()` ;
+l'attente `IMMUTABLE` (l. 248-249) tient ; 1 rouge avant. L'essai (b) facultatif n'est **pas** écrit.
+
+*Forme (b) (commit `afc91e3a8`).*
+
+| Fichier | Avant | Après |
+|---|---|---|
+| `sondages-droits` l. 89 | l'Éditrice (Modification) retire une réponse et un sondage (`ok`) | titre « crée, ouvre, saisit, lit, clôt ; ne retire ni une réponse ni un sondage (S3a-1b) ; avec « Partage : Suppression », les retire » : `survey.removeResponse` et `survey.remove` → `FORBIDDEN`, tables des sondages inchangées ; le même compte, la Suppression reçue, les retire |
+| `a5-projet-corbeille-api` l. 424 | « partage « Modification » sur ce projet : peut supprimer ; « Lecture » : non » | « supprimer le projet est un geste sur le projet entier » : Lecture, Modification, Modification + Suppression → `FORBIDDEN`, projet inchangé ; un compte **propriétaire** (reçu par `access.transferProjectOwner`) le supprime et le restaure |
+| `equipe-droits-1c-n1` (intégration) l. 143 | Carla (Lecture puis Modification) lit `providers.runs` | Carla est refusée aux deux niveaux ; le propriétaire (Marc) le lit ; titre complété |
+
+*Forme (c) (commit `cdcd8827f`).*
+
+- `equipe-droits-g1a-sens-inchange` : `SNAPSHOT` (l'instantané d'avant) est gardé tel quel ; `CHANGED` (l. 202) fige
+  l'instantané **nouveau** de Paul, Tom et Nadia (motif d'avant, motif d'aujourd'hui, méthodes). L'essai prouve : (1) l'état
+  réel = l'instantané d'avant où seuls ces segments sont remplacés ; (2) Marc, Sophie, Carla et Lina : identiques, méthode par
+  méthode ; (3) pour Paul, Tom et Nadia, **chaque case est au plus celle d'avant** ; (4) les méthodes **perdues** sont
+  exactement celles du tableau : 53 pour Paul, 8 pour Tom, 8 pour Nadia.
+  **Écart à lire au moment C** : pour Paul, **109** méthodes ont un motif changé, pas 53. Les 56 autres ne sont pas des
+  pertes qu'un appel réel peut voir : 29 méthodes d'espace (modèles de documents, brouillons de méthode, paquets,
+  portefeuille, extensions…) que le témoin jugeait « accordées » sur Alpha alors qu'une méthode d'espace ne vise jamais un
+  projet ; 6 méthodes permises à tout compte (`boardmodel.*`, `projects.create`, `workspace.allowMount`,
+  `workspace.forgetMount`), gardées sur l'espace ; 21 méthodes resserrées sur le type de leur objet (6 sur « document », 15
+  sur « réunion »), que le témoin jugeait aussi sur les autres types. « Perdue » suit donc la règle de l'« écart exact » de
+  `equipe-droits-s3a-ecart` (cibles qu'un appel réel produit). `access.effective` change aussi pour ces 56 méthodes (aperçu
+  des droits : « accordée » sur Alpha avant, refusée ou partielle après) — **[H]** je n'ai pas regardé ce que l'écran en montre.
+- `access.test.ts` l. 80-81 (les anciennes l. 79-80) : `'systeme-suppression'` ajouté, `toHaveLength(5)` (avant : trois rôles système, 4 rôles).
+- `partage-projet.test.ts` l. 207 : « Partage : Suppression » ajouté à la liste des noms.
+- `partage-projet-deux-postes.test.ts` l. 136 : l'attente porte sur les révisions des rôles système, `[1, 1, 1]` devient
+  `[1, 1, 1, 1]` (pas une liste de noms, contrairement à la consigne).
+
+*e2e (commit `7b41080cd`), après `node scripts/build.mjs`, par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`.*
+Avant reprise : 6 verts, 1 rouge (`fin-b1-archivage.spec.ts` l. 102, le bouton « Sortir des archives » absent pour Zoé).
+Forme (b), l. 141-157 : Zoé (Modification) lit la note « Vous n’avez pas le droit de sortir le projet des archives. », le
+bouton est absent, l'appel `projects.unarchive` est refusé ; puis `access.selectAccount` vers `owner.currentAccount.id`,
+`retrouver()`, clic « Sortir des archives », état « Clôturé ». Titre ajusté. Après : **7 verts** (`fin-b1-archivage` 2,
+`fin-b1-roles` 2, `fin-b2-comptes` 1, `bao21-mentions` 1, `bao21-visa` 1) ; les quatre autres fichiers tiennent sans reprise.
+Précision : dans cet e2e, le compte qui sort le projet des archives est l'administrateur qui a activé l'équipe (le projet a
+été créé avant) ; le titre dit « l'administrateur ».
+
+**Gestes de suppression du second compte avalés, dans les fichiers repris** (`grep "\.catch("` sur les 28 fichiers) :
+`a5-projet-corbeille-deux-postes` l. 220, `projects.restore` par Nina suivi de `.catch(() => undefined)`. Nina étant
+maintenant propriétaire, ce n'est plus un `FORBIDDEN` qui peut y être avalé ; **non mesuré** : je n'ai pas regardé si l'appel
+échoue encore, ni pourquoi. Les autres `.catch(` sont des gestes de l'administrateur ou un déplacement (`moveAll`), hors sujet.
+
+**Annonces P-6** (fichiers d'autres chantiers repris : attentes et montage seulement, aucun code).
+
+- **T11** (boutons, échéance, répétition) et **T12** (règles) : montage commun `t11-montage.ts` (Nina reçoit aussi la
+  Suppression, sauf option) ; essais ajoutés dans `t11-boutons-forge`, `t11-echeance-forge` (mesure), `t11-repetition-forge`,
+  `t12-regles-forge`. Les fichiers `t11-*-deux-postes`, `t12-*-deux-postes` passent par le montage, non modifiés.
+- **CAL** (`cal-cadence-serveur`, `cal-l-integration`) et **BAO-16** (`bao-16-nettoyage-b`) : non modifiés ; leur montage
+  donne maintenant la Suppression à Nina ; verts.
+- **Corbeille A5** : `a5-projet-corbeille-deux-postes`, `a5b-fiche-supprimee-deux-postes`, `a5-projet-corbeille-api`.
+- **Tableau T4, T5, D1b, D2a, K-LIBRE** : `t4-deux-postes`, `t4-colonnes-deux-postes`, `t4-toutes-deux-postes`,
+  `t5-modeles-deux-postes`, `d1b-colonnes-deux-postes`, `d2a-etiquettes-deux-postes`, `klibre-deux-postes`.
+- **Liens BAO-12 et GANTT-LIENS** : `bao12-raci-deux-postes`, `gantt-liens-rejeu`.
+- **Sondages BAO-25** : `sondages-deux-postes`, `sondages-droits`, `sondages-reunion` ; et `d260-rejeu-juge-realignement`
+  (D-260, analyses et sondages).
+- **Visa BAO-21** : `bao21-visa-deux-postes`. **Analyses BAO-22** : `bao22-deux-postes`. **Sous-tâches BAO-2** :
+  `bao2-replication`.
+- **FIN-B1** : `tests/e2e/fin-b1-archivage.spec.ts`.
+- **Partage** : `access.test.ts`, `partage-projet.test.ts`, `partage-projet-deux-postes.test.ts` (intégration).
+- Je n'ai touché ni `cardfiles/service.ts`, ni `meetings/service.ts`, ni `sync/**`, ni `tests/integration/sd-*`
+  (session SD-CONTENUS-EMPREINTE).
+
+**Mutations** (une à la fois, remise en état après chacune).
+
+| Mutation | Rouges |
+|---|---|
+| Montage T11 : l'option `suppression: false` ignorée | 4 (la mesure et les trois refus) |
+| Onze montages des fichiers « deux postes » : la même option ignorée | 11 (un essai de refus par fichier) |
+| R1 retiré de `setProjectLevel` (source, remise aussitôt) | 1 (`a5b`, « Observateur ») |
+
+Non mutés : les essais de refus à montage propre (`bao12`, `bao2`, `a5`, `a5b`), les trois reprises en forme (b), `CHANGED`.
+
+**Résultat vérifié — commandes et sorties.**
+
+*(Passe finale en cours au moment de ce commit : sorties inscrites au commit suivant.)* @@FINAL@@
+
+**Limites.**
+
+- Les essais repris en forme (a) ne prouvent plus rien d'un compte en Modification seule sur deux postes, hors du refus à
+  l'origine : chaque essai de refus dit `FORBIDDEN` et « rien d'écrit » sur le poste qui appelle ; **aucun** n'essaie une
+  opération de suppression **forgée** par un compte en Modification et reçue par le point (ce cas reste à S3b).
+- `bao21-visa-deux-postes` : pas d'essai de refus à part (facultatif, non écrit).
+- La mesure de l'avance d'une échéance est faite par le calcul de l'écran rejoué dans un essai, **pas à l'écran** : aucun e2e
+  ne montre la phrase à une personne en Modification.
+- Un seul lancement des e2e après reprise ; pas de rejeu répété.
+- Les limites de la relance 1 tiennent (liste des accès qui dit « Modification » pour un compte qui supprime aussi, jusqu'à S3a-2a).
+
+**Demandes au coordinateur.**
+
+1. **Avance d'une échéance répétée par un compte en Modification seule** : refusée en entier aujourd'hui (mesure (i)).
+   Est-ce le comportement voulu, ou faut-il que l'avance reste possible (par exemple sans ranger l'occurrence) ? Question
+   pour le propriétaire ; rien n'est changé dans `src/`.
+2. **Mesure (ii)** : si le droit change entre la lecture et l'appel, l'avance laisse deux cartes de même titre et une ligne
+   `partial`. À traiter ou à accepter ?
+3. **`equipe-droits-g1a-sens-inchange`** : confirmer la lecture « méthodes perdues = cibles qu'un appel réel produit » (53),
+   alors que 109 motifs changent pour Paul ; et dire si l'aperçu des droits (`access.effective`) doit être regardé à l'écran
+   pour les 56 autres.
+4. `a5-projet-corbeille-deux-postes` l. 220 : le `.catch(() => undefined)` est-il à retirer par le chantier A5 ?
+5. `partage-projet-deux-postes` l. 136 : l'attente changée est celle des révisions, pas une liste de noms ; à confirmer.
+
 #### Journal de S3a-1b, relance 1
 
 *(Session S3a-1b, relance 1, 2026-12-02 ; branche `claude/equipe-droits-s3a-1b` ; UC-08, UC-36 ; passage CH-297 étendu.)*
