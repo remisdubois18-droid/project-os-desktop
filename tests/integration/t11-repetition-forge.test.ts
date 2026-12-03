@@ -94,4 +94,41 @@ describe('T11c : opérations forgées reçues (leçon L2)', () => {
     expect(traced.length).toBeGreaterThan(0);
     for (const t of traced) expect(t.method.startsWith('automation.')).toBe(true);
   }, 600_000);
+
+  /**
+   * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule (montage sans la Suppression), Nina ne met plus de côté
+   * ni ne fait revenir une carte qui se répète. Essai à part : un refus laisse une trace `access.denied` sur le poste et fausserait les comparaisons ci-dessus.
+   */
+  it('S3a-1b : en Modification seule, le second compte ne met pas de côté ni ne fait revenir une carte qui se répète (FORBIDDEN, rien d’écrit)', async () => {
+    const w = await world();
+    const { one } = await boards(w, { suppression: false });
+    const pid = one.p.id;
+    const templateId = (await w.a.call('board.saveTemplate', { projectId: pid, typeKey: 'action', title: 'Modèle 1', fields: {}, labelNames: [], entries: [] })).id;
+    await settle(w);
+    const base = { projectId: pid, viewKey: VIEW, templateId, column: one.a.id, unit: 'week', every: 1, firstOn: FIRST, dueOffset: 3 };
+    const id = (await w.n.call('automation.saveRepeat', base as never)).cardRepeats[0]!.id;
+    await settle(w);
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const lines = () => JSON.stringify([w.n, w.a, w.p].map((x) => rowsOf(x, 'automation_card_repeats')));
+    let before = lines();
+    let opsBefore = ops();
+    await expect(w.n.call('automation.archiveRepeat', { projectId: pid, id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    await settle(w);
+    expect(lines()).toBe(before);
+    expect(rowsOf(w.n, 'automation_card_repeats').find((r) => r.id === id)?.archived_at).toBeNull();
+    // Mis de côté par Camille et reçu : le retour est refusé de la même façon.
+    await w.a.call('automation.archiveRepeat', { projectId: pid, id });
+    await settle(w);
+    expect(rowsOf(w.n, 'automation_card_repeats').find((r) => r.id === id)?.archived_at).not.toBeNull();
+    before = lines();
+    opsBefore = ops();
+    await expect(w.n.call('automation.restoreRepeat', { projectId: pid, id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    await settle(w);
+    expect(lines()).toBe(before);
+    expect(refusedHere(w.n)).toEqual([]);
+    // Ce qu'elle garde : elle écrit toujours (la cadence).
+    expect((await w.n.call('automation.saveRepeat', { ...base, id, dueOffset: 5 } as never)).cardRepeats.find((r) => r.id === id)).toMatchObject({ dueOffset: 5 });
+  }, 600_000);
 });
