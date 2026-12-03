@@ -179,9 +179,10 @@ const noFailure = (w: { a: BackendApp; n: BackendApp; p: BackendApp }) => {
 };
 
 /** Un projet à étapes partagé avec Nina, trois cartes, ses colonnes de départ synchronisées (tout le monde à jour). */
-async function board(w: World) {
+async function board(w: World, options: { suppression?: boolean } = {}) {
   const project = await w.a.call('projects.create', { name: 'Projet à étapes', methodKey: 'builtin.simple' });
   await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+  if (options.suppression !== false) await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
   const cards = [];
   for (const t of ['un', 'deux', 'trois']) cards.push(await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: t }));
   await settle(w);
@@ -327,6 +328,7 @@ describe('K-LIBRE : migration jouée séparément sur chaque poste (UC-42)', () 
     const w = await world({ a: OLD_MODULES, p: OLD_MODULES, n: OLD_MODULES });
     const project = await w.a.call('projects.create', { name: 'Projet à étapes', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     const cards = [];
     for (const t of ['un', 'deux', 'trois']) cards.push(await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: t }));
     for (const [i, to] of [[1, 'en_cours'], [2, 'terminee']] as const) {
@@ -404,6 +406,7 @@ describe('K-LIBRE : migration jouée séparément sur chaque poste (UC-42)', () 
     const w = await world({ a: OLD_MODULES, p: OLD_MODULES, n: OLD_MODULES });
     const project = await w.a.call('projects.create', { name: 'Projet à étapes', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     await settle(w);
     // Avant sa migration, A crée une carte et la fait passer à « En cours » ; rien n'est encore synchronisé.
     const card = await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Nouvelle' });
@@ -458,6 +461,7 @@ describe('K-LIBRE (g) : opérations forgées au point et chez le second poste (l
   async function twoProjects(w: World) {
     const shared = await w.a.call('projects.create', { name: 'Partagé', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: shared.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: shared.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     const priv = await w.a.call('projects.create', { name: 'Privé', methodKey: 'builtin.simple' });
     const sharedCard = await w.a.call('items.create', { projectId: shared.id, typeKey: 'action', title: 'Carte partagée' });
     const privCard = await w.a.call('items.create', { projectId: priv.id, typeKey: 'action', title: 'Carte privée' });
@@ -550,6 +554,7 @@ describe('K-LIBRE (j) : un poste ancien qui règle l’affichage (étape 3)', ()
     const w = await world();
     const shared = await w.a.call('projects.create', { name: 'Partagé', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: shared.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: shared.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     await settle(w);
     await w.n.call('board.createColumn', { projectId: shared.id, viewKey: VIEW, label: 'Modèle', rank: 'zz' });
     await settle(w);
@@ -608,6 +613,7 @@ describe('K-LIBRE : versions mixtes (h) — création de projet entre un poste m
     const w = await mixed(['a', 'p']);
     const project = await w.a.call('projects.create', { name: 'Créé sur un poste à jour', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     await loops(w);
     expect((await w.n.call('projects.list', {})).some((p) => p.id === project.id)).toBe(true);
     expect((await w.n.call('sync.journal')).divergences).toEqual([]);
@@ -630,6 +636,7 @@ describe('K-LIBRE : versions mixtes (h) — création de projet entre un poste m
     const w = await mixed(['p', 'n']);
     const project = await w.a.call('projects.create', { name: 'Créé sur un poste ancien', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     await loops(w);
     expect((await w.a.call('projects.list', {})).some((p) => p.id === project.id)).toBe(true);
     expect((await w.p.call('projects.list', {})).some((p) => p.id === project.id)).toBe(true);
@@ -644,4 +651,24 @@ describe('K-LIBRE : versions mixtes (h) — création de projet entre un poste m
     expect(rows(w.a)).toEqual(rows(w.p));
     expect(rows(w.n)).toEqual(rows(w.p));
   }, 600_000);
+});
+
+/**
+ * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, sans « Partage : Suppression », le second compte
+ * ne retire plus une colonne (`board.removeColumn`, rejeu d'un poste ancien). Essai à part, avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait
+ * les comparaisons entre postes des essais ci-dessus.
+ */
+describe('S3a-1b : K-LIBRE, second compte en Modification seule', () => {
+  it('retirer une colonne (board.removeColumn) : FORBIDDEN, rien d’écrit', async () => {
+    const w = await world();
+    const { project, columns } = await board(w, { suppression: false });
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const opsBefore = ops();
+    const before = JSON.stringify((await w.n.call('board.get', { projectId: project.id, viewKey: VIEW })).columns);
+    await expect(replayAsOldPost(w.n, 'board.removeColumn', { projectId: project.id, viewKey: VIEW, id: columns[1]!.id, destinationId: columns[0]!.id, cardIds: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    expect(JSON.stringify((await w.n.call('board.get', { projectId: project.id, viewKey: VIEW })).columns)).toBe(before);
+    await settle(w);
+    for (const x of [w.a, w.n]) expect(JSON.stringify((await x.call('board.get', { projectId: project.id, viewKey: VIEW })).columns)).toBe(before);
+  }, 300_000);
 });

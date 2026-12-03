@@ -113,10 +113,12 @@ describe('A5 : deux postes et un point', () => {
     return point;
   };
 
-  /** Alpha (partagé avec Nina en écriture) avec deux cartes, Bêta (partagé en lecture) avec une carte, synchronisés. */
+  /** Alpha (dont Nina est propriétaire depuis S3a-1b) avec deux cartes, Bêta (partagé en lecture) avec une carte, synchronisés. */
   async function projects(w: Awaited<ReturnType<typeof world>>) {
     const alpha = await w.a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
-    await w.a.call('access.shareProject', { projectId: alpha.id, accountId: w.nina.id, level: 'write' });
+    // S3a-1b : les gestes sur le projet entier (clôturer, rouvrir, supprimer, restaurer) ne sont plus à la Modification ni à la Suppression : Nina devient
+    // propriétaire d'Alpha, pour que les essais gardent leur objet (la concurrence entre deux postes) ; Camille, administratrice, garde ces gestes sur A.
+    await w.a.call('access.transferProjectOwner', { projectId: alpha.id, newOwnerId: w.nina.id, formerAccess: 'none', motif: 'Montage de l’essai' });
     const a1 = await w.a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Première' });
     const a2 = await w.a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Seconde' });
     const beta = await w.a.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' });
@@ -364,6 +366,34 @@ describe('A5 : deux postes et un point', () => {
     expect(PROJECTS(w.n).find((p) => p.id === alpha.id)!.trashed).toBe(0); // constat : un poste ancien ne la connaît pas
     expect(PROJECTS(w.n).some((p) => p.id === beta.id)).toBe(true); // la file continue
     expect(PROJECTS(w.p).find((p) => p.id === alpha.id)!.trashed).toBe(1);
+  }, 300_000);
+
+  /**
+   * S3a-1b, relance 2 (perte décidée par la bascule) : les gestes sur le projet entier ne sont ni à la Modification ni à la Suppression. Essai à part,
+   * avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait les comparaisons entre postes des essais ci-dessus.
+   */
+  it('S3a-1b : Nina en Modification et Suppression sur un projet ne le supprime ni ne le clôture (FORBIDDEN, rien d’écrit) ; elle y supprime toujours une carte', async () => {
+    const w = await world();
+    const gamma = await w.a.call('projects.create', { name: 'Gamma', methodKey: 'builtin.simple' });
+    await w.a.call('access.shareProject', { projectId: gamma.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: gamma.id } });
+    const card = await w.a.call('items.create', { projectId: gamma.id, typeKey: 'action', title: 'Carte de Gamma' });
+    await settle(w);
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const opsBefore = ops();
+    const before = ALL(w.n);
+    await expect(w.n.call('projects.delete', { id: gamma.id, rev: await rev(w.n, gamma.id) })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(w.n.call('projects.close', { id: gamma.id, rev: await rev(w.n, gamma.id), kind: 'approved', comment: 'Terminé' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    expect(ALL(w.n)).toEqual(before);
+    await settle(w);
+    expect(same(w)).toEqual(before);
+    expect(PROJECTS(w.p).find((p) => p.id === gamma.id)).toMatchObject({ trashed: 0, status: 'active' });
+    // Ce qu'elle garde : supprimer une carte du projet.
+    await w.n.call('items.delete', { id: card.id, rev: card.rev });
+    await settle(w);
+    same(w);
+    for (const x of [w.a, w.n, w.p]) expect(failedHere(x)).toEqual([]);
   }, 300_000);
 });
 
