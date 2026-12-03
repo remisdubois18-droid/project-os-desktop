@@ -6128,6 +6128,39 @@ arrêt voulu au seuil de quinze. *(Orchestrateur, moment C, D-276.)*
   son essai, chaque fichier repris (forme, avant, après), commandes et sorties réelles, mutations (R1 retiré : un essai rougit ;
   R4 et R5 retirés : un essai rougit chacun), limites, demandes. Pousser la branche. *(Orchestrateur, moment A, D-276.)*
 
+#### S3a-1b, relance 2 — réponses de la coordination à la relance 1 (moment B) et suite *(Orchestrateur, moment B, D-276.)*
+
+La relance 1 (`e20a08c77`) a fait R1, R4, R5 et R2, puis s'est arrêtée comme demandé : la passe complète de l'intégration montre
+**quatre fichiers rouges hors de la liste**, venus de la bascule (`t11-boutons-forge`, `t11-repetition-forge`, `t12-regles-forge` :
+le second compte, en Modification, ne met plus de côté un bouton, une carte qui se répète, une règle ; `t11-echeance-forge` :
+l'avance d'une échéance répétée faite par ce compte ne finit plus `done`). Le partage en Modification de Nina est dans le montage
+commun `tests/integration/t11-montage.ts` l. 130, importé par quatorze fichiers. Réponses : *(Orchestrateur, moment B, D-276.)*
+1. **Demande 1, accordée** : forme (a) dans le montage commun `tests/integration/t11-montage.ts`, juste après la l. 130 (même ligne
+   `access.assign` de `systeme-suppression` sur le projet que dans la consigne de la relance 1), avec une option du montage pour
+   ne **pas** la poser ; pour chaque geste perdu (`automation.archiveButton`, `automation.archiveRepeat`, `rule.archive`), **un**
+   essai (b) à part, en fin du fichier « forge » qui le porte, monté sans la Suppression : refus `FORBIDDEN`, rien d'écrit. Les dix
+   autres fichiers qui importent le montage ne sont pas modifiés ; ils sont rejoués. Annonce P-6 aux chantiers T11 et T12.
+2. **`t11-echeance-forge`, mesurer d'abord** : un essai (b) à part, monté sans la Suppression : le second compte fait avancer
+   une échéance répétée comme le fait l'écran (`src/renderer/features/projects/views/automation-due.ts` vers l. 179 : création de
+   la carte suivante, puis `board.archiveCards` de la précédente). Attente **qui passe**, décrivant l'état réel : la carte suivante
+   est-elle créée ? la précédente reste-t-elle visible au tableau ? quel message ? l'état est-il partiel (deux cartes ouvertes) ?
+   Inscrire le résultat en tête du journal sous « Effet sur le produit », avec fichier et ligne. L'essai existant prend la forme
+   (a). **Ne rien corriger** dans `src/` pour ce cas : la coordination tranchera (ce peut être une question au propriétaire). *(Orchestrateur, moment B, D-276.)*
+3. **Demande 2** : la consigne de la relance 1 (point 3, 24 fichiers et 5 e2e) tient telle quelle, avec les quatre fichiers et le
+   montage ci-dessus en plus. **Demande 3** : lecture juste (points 1 et 2 faits avant l'arrêt). **Demande 4** : notée, à dire au
+   propriétaire après la mesure du point 2 ci-dessus. **Demande 5, accordée** : remesurer dans
+   `tests/unit/equipe-droits-s3a-ecart.test.ts` l'écart de « Partage : Modification » et de « Partage : Lecture » **attribuées sur
+   tout l'espace** (liste exacte des méthodes perdues, attendue : les 53 plus onze, et les 8), et corriger le tableau du journal
+   si la mesure diffère. *(Orchestrateur, moment B, D-276.)*
+4. **Fusion** : au début, `git fetch origin claude/orch-sauvegarde` puis fusionner `FETCH_HEAD` (qui contient cette réponse, et
+   S2c-2c si elle est intégrée) ; rejouer aussitôt `tests/unit/equipe-droits-s3a-ecart.test.ts` et
+   `tests/integration/equipe-droits-g1a-sens-inchange.test.ts` et dire au journal si un chiffre du tableau bouge ; ne plus
+   refusionner ensuite. Journal sous « #### Journal de S3a-1b, relance 2 ». Le seuil reste celui de la relance 1 : un rouge hors
+   des fichiers nommés (24, plus les quatre et le montage, plus les 5 e2e) n'est pas repris, il est nommé, et la session s'arrête
+   sur une demande. Passage CH-297, étendu (registre). *(Orchestrateur, moment B, D-276.)*
+
+#### Journal de S3a-1b, relance 2
+
 #### Journal de S3a-1b, relance 1
 
 ### Journal de S3a-1b
