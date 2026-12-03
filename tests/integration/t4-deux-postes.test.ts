@@ -115,10 +115,13 @@ const same = (w: { a: BackendApp; n: BackendApp; p: BackendApp }, withAuthor = t
 };
 
 /** Projets partagés avec Nina : libre (cartes), un second libre, à étapes ; un projet réservé à Camille ; un projet sans vue Kanban. */
-async function boards(w: World) {
+async function boards(w: World, options: { suppression?: boolean } = {}) {
   const mk = async (name: string, methodKey: string, share = true) => {
     const p = await w.a.call('projects.create', { name, methodKey });
-    if (share) await w.a.call('access.shareProject', { projectId: p.id, accountId: w.nina.id, level: 'write' });
+    if (share) {
+      await w.a.call('access.shareProject', { projectId: p.id, accountId: w.nina.id, level: 'write' });
+      if (options.suppression !== false) await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: p.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
+    }
     return p;
   };
   const libre = await mk('Libre', 'essai.libre');
@@ -325,5 +328,34 @@ describe('T4a : compte à lecture partielle et réplication d’équipe (P7, rel
     expect(titles).toEqual([]);
     // Par l'API, l'archive n'est pas lue par ce compte (refus, aucun nombre, aucun titre).
     await expect(w.n.call('board.getArchive', { projectId: projet.id, viewKey: VIEW })).rejects.toBeTruthy();
+  }, 300_000);
+});
+
+/**
+ * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, sans « Partage : Suppression », le second compte
+ * n'archive plus une carte et ne la fait plus revenir (`board.archiveCards`, `board.restoreCards`). Essai à part, avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait
+ * les comparaisons entre postes des essais ci-dessus.
+ */
+describe('S3a-1b : T4a, second compte en Modification seule', () => {
+  it('archiver une carte, la faire revenir : FORBIDDEN, rien d’écrit', async () => {
+    const w = await world();
+    const { libre, cards } = await boards(w, { suppression: false });
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    let opsBefore = ops();
+    await expect(archive(w.n, libre.id, [cards.c1.id])).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    await settle(w);
+    expect(same(w)).toEqual([]);
+    // Archivée par Camille et reçue : le retour est refusé de la même façon.
+    await archive(w.a, libre.id, [cards.c1.id]);
+    await settle(w);
+    const archived = same(w);
+    expect(archived.map((r) => r.item_id)).toEqual([cards.c1.id]);
+    opsBefore = ops();
+    await expect(restore(w.n, libre.id, [cards.c1.id])).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    await settle(w);
+    expect(same(w)).toEqual(archived);
+    expect(refusedHere(w.n)).toEqual([]);
   }, 300_000);
 });

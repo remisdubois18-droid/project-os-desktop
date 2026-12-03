@@ -14,10 +14,13 @@ const rows = (x: BackendApp) => JSON.stringify(TABLES.map((t) => x.requireSessio
 const events = (x: BackendApp) => JSON.stringify(x.requireSession().db.all<{ action: string; data: string }>(`SELECT action, data FROM events WHERE action LIKE 'board.template%' ORDER BY seq`).map((e) => [e.action, e.data]));
 const draft = (over: Record<string, unknown> = {}) => ({ typeKey: 'action', title: 'Modèle', fields: {}, labelNames: ['Urgent'], entries: ['Première', 'Seconde'], ...over });
 
-async function projects(w: World) {
+async function projects(w: World, options: { suppression?: boolean } = {}) {
   const libre = await w.a.call('projects.create', { name: 'Libre', methodKey: 'essai.libre' });
   const libre2 = await w.a.call('projects.create', { name: 'Libre 2', methodKey: 'essai.libre' });
-  for (const p of [libre, libre2]) await w.a.call('access.shareProject', { projectId: p.id, accountId: w.nina.id, level: 'write' });
+  for (const p of [libre, libre2]) {
+    await w.a.call('access.shareProject', { projectId: p.id, accountId: w.nina.id, level: 'write' });
+    if (options.suppression !== false) await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: p.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
+  }
   await w.a.call('board.createColumns', { projectId: libre.id, viewKey: VIEW, columns: [{ label: 'À faire', rank: '00000001V' }] });
   await settle(w);
   return { libre, libre2 };
@@ -163,5 +166,38 @@ describe('T5b : opérations forgées reçues (leçon 2 de l’audit croisé)', (
     const traced = [...failedHere(w.p), ...failedHere(w.a), ...refusedHere(w.n)];
     expect(traced.length).toBeGreaterThan(0);
     for (const t of traced) expect(['board.archiveTemplate', 'board.restoreTemplate']).toContain(t.method);
+  }, 300_000);
+});
+
+/**
+ * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, sans « Partage : Suppression », le second compte
+ * n'archive plus un modèle de carte et ne le fait plus revenir (`board.archiveTemplate`, `board.restoreTemplate`) ; il en enregistre toujours. Essai à part, avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait
+ * les comparaisons entre postes des essais ci-dessus.
+ */
+describe('S3a-1b : T5b, second compte en Modification seule', () => {
+  it('archiver un modèle, le faire revenir : FORBIDDEN, rien d’écrit', async () => {
+    const w = await world();
+    const { libre } = await projects(w, { suppression: false });
+    const { id } = await w.a.call('board.saveTemplate', { projectId: libre.id, ...draft() });
+    await settle(w);
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    let opsBefore = ops();
+    let before = same(w);
+    await expect(w.n.call('board.archiveTemplate', { projectId: libre.id, id, typeKey: 'action' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    await settle(w);
+    expect(same(w)).toBe(before);
+    // Archivé par Camille et reçu : le retour est refusé de la même façon.
+    await w.a.call('board.archiveTemplate', { projectId: libre.id, id, typeKey: 'action' });
+    await settle(w);
+    before = same(w);
+    opsBefore = ops();
+    await expect(w.n.call('board.restoreTemplate', { projectId: libre.id, id, typeKey: 'action' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    await settle(w);
+    expect(same(w)).toBe(before);
+    expect(refusedHere(w.n)).toEqual([]);
+    // Ce qu'il garde : enregistrer un modèle.
+    expect((await w.n.call('board.saveTemplate', { projectId: libre.id, ...draft({ title: 'Modèle de Nina' }) })).id).toBeTruthy();
   }, 300_000);
 });

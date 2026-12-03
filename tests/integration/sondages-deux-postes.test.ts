@@ -33,9 +33,10 @@ async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {
   throw new Error(`Refus ${code} attendu`);
 }
 
-async function shared(world: World) {
+async function shared(world: World, options: { suppression?: boolean } = {}) {
   const project = await world.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });
   await world.a.call('access.shareProject', { projectId: project.id, accountId: world.nina.id, level: 'write' });
+  if (options.suppression !== false) await world.a.call('access.assign', { accountId: world.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
   return project;
 }
 
@@ -1007,5 +1008,31 @@ describe('SONDAGES — relance 5 : la révision est un compteur, pas une version
     expect([reopened.state, reopened.uncounted, reopened.uncountedRaw, rawRows()]).toEqual(['open', 3, false, 0]);
     // Le poste retenu, lui, n'a rien à dire.
     expect(await w.a.call('survey.get', { id: draft.id })).toMatchObject({ uncounted: null, uncountedRaw: false });
+  });
+});
+
+/**
+ * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, sans « Partage : Suppression », le second compte
+ * ne retire plus un sondage (`survey.remove`). Essai à part, avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait
+ * les comparaisons entre postes des essais ci-dessus.
+ */
+describe('S3a-1b : SONDAGES, second compte en Modification seule', () => {
+  it('retirer un brouillon (survey.remove) : FORBIDDEN, rien d’écrit', async () => {
+    w = await world();
+    const project = await shared(w, { suppression: false });
+    const draft = await w.a.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: Q });
+    await sync(w.a);
+    await sync(w.n);
+    const n = w.n;
+    const ops = () => n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const opsBefore = ops();
+    const before = defs(n);
+    const onN = await n.call('survey.get', { id: draft.id });
+    await expect(n.call('survey.remove', { id: draft.id, rev: onN.rev })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    expect(defs(n)).toBe(before);
+    await sync(n);
+    await sync(w.a);
+    expect(defs(w.p)).toBe(before);
   });
 });

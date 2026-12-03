@@ -79,6 +79,7 @@ describe('BAO-12 : matrice RACI sur deux postes et un point', () => {
     const w = await world();
     const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'test.parties' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     const claire = (await w.a.call('items.create', { projectId: project.id, typeKey: 'partie_prenante', title: NOMS.claire, fields: { personne: NOMS.claire } })).id;
     const action = (await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Valider le budget' })).id;
     await sync(w.a);
@@ -128,6 +129,7 @@ describe('BAO-12 : matrice RACI sur deux postes et un point', () => {
     const w = await world();
     const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'test.parties' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     const claire = (await w.a.call('items.create', { projectId: project.id, typeKey: 'partie_prenante', title: NOMS.claire, fields: { personne: NOMS.claire } })).id;
     const action = (await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Valider le budget' })).id;
     await sync(w.a);
@@ -145,6 +147,7 @@ describe('BAO-12 : matrice RACI sur deux postes et un point', () => {
     const w = await world();
     const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'test.parties' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     const claire = (await w.a.call('items.create', { projectId: project.id, typeKey: 'partie_prenante', title: NOMS.claire, fields: { personne: NOMS.claire } })).id;
     const action = (await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Valider le budget' })).id;
     await sync(w.a);
@@ -186,5 +189,34 @@ describe('BAO-12 : matrice RACI sur deux postes et un point', () => {
     await sync(w.n); // avant D-260 : 1 refusée par le point, receivedFailed = 1 (`links.delete` : « Lien introuvable. »)
     await sync(w.a);
     expect(failedHere(w.p)).toEqual([]);
+  }, 240_000);
+});
+
+/**
+ * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, sans « Partage : Suppression », le second compte
+ * ne retire plus une lettre de la matrice (`links.delete`). Essai à part, avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait
+ * les comparaisons entre postes des essais ci-dessus.
+ */
+describe('S3a-1b : BAO-12, second compte en Modification seule', () => {
+  it('retirer une lettre (links.delete) : FORBIDDEN, rien d’écrit', async () => {
+    const w = await world();
+    const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'test.parties' });
+    await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    const claire = (await w.a.call('items.create', { projectId: project.id, typeKey: 'partie_prenante', title: NOMS.claire, fields: { personne: NOMS.claire } })).id;
+    const action = (await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Valider le budget' })).id;
+    await poser(w.a, project.id, action, claire, 'A');
+    await sync(w.a);
+    await sync(w.n);
+    const before = liens(w.n);
+    expect(before).toHaveLength(1);
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const opsBefore = ops();
+    await expect(poser(w.n, project.id, action, claire, null)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    expect(liens(w.n)).toEqual(before);
+    await sync(w.n);
+    await sync(w.a);
+    expect(liens(w.p)).toEqual(before);
+    expect(liens(w.a)).toEqual(before);
   }, 240_000);
 });

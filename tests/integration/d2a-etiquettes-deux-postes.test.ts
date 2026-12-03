@@ -117,9 +117,10 @@ const orphans = (x: BackendApp) => {
 };
 
 /** Un projet partagé avec Nina et trois cartes, synchronisés. */
-async function project(w: Awaited<ReturnType<typeof world>>) {
+async function project(w: Awaited<ReturnType<typeof world>>, options: { suppression?: boolean } = {}) {
   const p = await w.a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
   await w.a.call('access.shareProject', { projectId: p.id, accountId: w.nina.id, level: 'write' });
+  if (options.suppression !== false) await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: p.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
   const cards = [];
   for (const t of ['un', 'deux', 'trois']) cards.push(await w.a.call('items.create', { projectId: p.id, typeKey: 'action', title: t }));
   await settle(w);
@@ -383,3 +384,24 @@ describe('D2a : étiquettes sur deux postes et un point (UC-42)', () => {
 // Valeurs observées à l'exécution (voir le Journal et les limites de la fiche) : constat, pas promesse.
 const OBSERVED_V: { a: number; n: number; p: number } = { a: 0, n: 1, p: 1 };
 const OBSERVED_PARTIAL: { labels: string[]; poses: string[]; items: number; projects: number } = { labels: [], poses: [], items: 0, projects: 0 };
+
+/**
+ * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, sans « Partage : Suppression », le second compte
+ * ne retire plus une étiquette (`label.remove`). Essai à part, avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait
+ * les comparaisons entre postes des essais ci-dessus.
+ */
+describe('S3a-1b : D2a, second compte en Modification seule', () => {
+  it('retirer une étiquette (label.remove) : FORBIDDEN, rien d’écrit', async () => {
+    const w = await world();
+    const { project: pr } = await project(w, { suppression: false });
+    const id = labelId(await w.a.call('label.create', { projectId: pr.id, name: 'Urgent', color: 'rouge' }), 'Urgent');
+    await settle(w);
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const opsBefore = ops();
+    await expect(w.n.call('label.remove', { projectId: pr.id, id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    await settle(w);
+    for (const x of [w.a, w.n]) expect((await x.call('label.get', { projectId: pr.id })).labels.map((l) => l.id)).toEqual([id]);
+    expect(refusedHere(w.n)).toEqual([]);
+  }, 300_000);
+});

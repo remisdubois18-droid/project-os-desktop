@@ -135,9 +135,10 @@ const noFailure = (w: { a: BackendApp; n: BackendApp; p: BackendApp }) => {
 };
 
 /** Un projet libre partagé avec Nina, trois cartes, trois colonnes créées sur A et synchronisées. */
-async function board(w: Awaited<ReturnType<typeof world>>) {
+async function board(w: Awaited<ReturnType<typeof world>>, options: { suppression?: boolean } = {}) {
   const project = await w.a.call('projects.create', { name: 'Tableau libre', methodKey: 'essai.libre' });
   await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+  if (options.suppression !== false) await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
   const cards = [];
   for (const t of ['un', 'deux', 'trois']) cards.push(await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: t }));
   const state = await w.a.call('board.createColumns', {
@@ -293,6 +294,7 @@ describe('D1B : colonnes du tableau sur deux postes et un point (UC-42)', () => 
     const w = await world();
     const fixed = await w.a.call('projects.create', { name: 'Tableau à étapes', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: fixed.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: fixed.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     await settle(w);
     for (const patch of [{ stateKey: 'en_cours', label: 'Je m’en occupe' }, { stateKey: 'annulee', hidden: true }, { stateKey: 'bloquee', mergedInto: 'terminee' }]) {
       await expect(w.a.call('board.setDisplay', { projectId: fixed.id, viewKey: VIEW, ...patch })).rejects.toMatchObject({ code: 'VALIDATION' });
@@ -404,6 +406,7 @@ describe('D1B : colonnes du tableau sur deux postes et un point (UC-42)', () => 
     const w = await world(older);
     const project = await w.a.call('projects.create', { name: 'Tableau libre', methodKey: 'essai.libre' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     await settle(w);
     await w.a.call('board.createColumn', { projectId: project.id, viewKey: VIEW, label: 'Reçue par un poste ancien', rank: 'G' });
     const later = await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Après la colonne' });
@@ -415,5 +418,25 @@ describe('D1B : colonnes du tableau sur deux postes et un point (UC-42)', () => 
     expect(COLUMNS(w.n)).toHaveLength(0);
     expect(w.n.requireSession().db.all(`SELECT id FROM items WHERE id = ?`, later.id)).toHaveLength(1);
     expect(journalN.divergences).toEqual([]);
+  }, 300_000);
+});
+
+/**
+ * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, sans « Partage : Suppression », le second compte
+ * ne retire plus une colonne (`board.removeColumn`, rejeu d'un poste ancien). Essai à part, avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait
+ * les comparaisons entre postes des essais ci-dessus.
+ */
+describe('S3a-1b : D1B, second compte en Modification seule', () => {
+  it('retirer une colonne (board.removeColumn) : FORBIDDEN, rien d’écrit', async () => {
+    const w = await world();
+    const { project, columns } = await board(w, { suppression: false });
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const opsBefore = ops();
+    const before = JSON.stringify((await w.n.call('board.get', { projectId: project.id, viewKey: VIEW })).columns);
+    await expect(replayAsOldPost(w.n, 'board.removeColumn', { projectId: project.id, viewKey: VIEW, id: columns[1]!.id, destinationId: columns[0]!.id, cardIds: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    expect(JSON.stringify((await w.n.call('board.get', { projectId: project.id, viewKey: VIEW })).columns)).toBe(before);
+    await settle(w);
+    for (const x of [w.a, w.n]) expect(JSON.stringify((await x.call('board.get', { projectId: project.id, viewKey: VIEW })).columns)).toBe(before);
   }, 300_000);
 });

@@ -89,10 +89,11 @@ const clean = (w: { a: BackendApp; n: BackendApp; p: BackendApp }) => {
   return point;
 };
 
-async function pair() {
+async function pair(options: { suppression?: boolean } = {}) {
   const w = await world();
   const pr = await w.a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
   await w.a.call('access.shareProject', { projectId: pr.id, accountId: w.nina.id, level: 'write' });
+  if (options.suppression !== false) await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: pr.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
   const un = await w.a.call('items.create', { projectId: pr.id, typeKey: 'action', title: 'un' });
   const deux = await w.a.call('items.create', { projectId: pr.id, typeKey: 'action', title: 'deux' });
   await settle(w);
@@ -208,3 +209,21 @@ describe('rejeu des liens : retrait d’un lien remplacé (relance 2)', () => {
   }, 240_000);
 });
 
+/**
+ * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, sans « Partage : Suppression », le second compte
+ * ne retire plus un lien (`links.delete`). Essai à part, avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait
+ * les comparaisons entre postes des essais ci-dessus.
+ */
+describe('S3a-1b : liens, second compte en Modification seule', () => {
+  it('retirer un lien (links.delete) : FORBIDDEN, rien d’écrit', async () => {
+    const { w, pr, un, deux } = await pair({ suppression: false });
+    const link = await w.a.call('links.create', { projectId: pr, fromId: deux, toId: un, kind: 'depends_on' });
+    await settle(w);
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const opsBefore = ops();
+    await expect(w.n.call('links.delete', { id: link.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    await settle(w);
+    expect(clean(w).map((l) => l.id)).toEqual([link.id]);
+  }, 240_000);
+});
