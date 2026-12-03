@@ -204,7 +204,7 @@ describe('changement de propriétaire et jamais zéro propriétaire', () => {
   it('rôles système : non modifiables ni supprimables', async () => {
     const { app } = await setup();
     const roles = await app.call('access.roles');
-    expect(roles.filter((r) => r.id.startsWith('systeme-')).map((r) => r.name).sort()).toEqual(['Partage : Lecture', 'Partage : Modification', 'Partage : Propriétaire']);
+    expect(roles.filter((r) => r.id.startsWith('systeme-')).map((r) => r.name).sort()).toEqual(['Partage : Lecture', 'Partage : Modification', 'Partage : Propriétaire', 'Partage : Suppression']); // S3a-1b : quatrième rôle système
     const owner = roles.find((r) => r.id === SHARING_ROLE_IDS.owner)!;
     await refused(app.call('access.updateRole', { id: owner.id, rev: owner.rev, permissions: [] }));
     await refused(app.call('access.updateRole', { id: owner.id, rev: owner.rev, name: 'Autre' }));
