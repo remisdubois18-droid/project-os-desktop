@@ -88,4 +88,29 @@ describe('S3a-1b : écart exact de la bascule par rôle système', () => {
       expect(MANAGER_READ_PERMISSIONS.some((p) => selectorCovers(p.grant, rule)), g).toBe(true);
     }
   }, 180_000);
+
+  /**
+   * S3a-1b, relance 2 (demande 5) : les mêmes rôles attribués **sur tout l'espace** (`access.assign`, portée espace ; le partage simple ne le fait
+   * jamais). Mesure, pas reprise d'une relecture : la liste exacte des méthodes perdues, et aucun gain.
+   */
+  it('attribués sur tout l’espace : la Modification perd les 53 de la portée projet plus onze méthodes d’espace (64) ; la Lecture, les mêmes 8 ; jamais plus', () => {
+    const wasOf = (roleId: string) => reachable(allowed(withoutField([asg('1', 'paul', roleId, null)]), 'paul'));
+    const isOf = (roleId: string) => reachable(allowed(withField([asg('1', 'paul', roleId, null)]), 'paul'));
+    const SPACE_ONLY_LOSSES = [
+      'documents.discardTemplateDraft', 'documents.setFolder', 'extensions.create', 'extensions.run', 'extensions.stop', 'methods.archiveDraft',
+      'methods.deleteDraft', 'methods.restoreDraft', 'portfolio.archiveCriterion', 'providers.test', 'resources.setRate',
+    ];
+    const onProjectLosses = [...PROFILE_DELETE_METHODS, ...PROFILE_WHOLE_PROJECT_METHODS, ...MODIFICATION_OTHER_LOSSES];
+    const writeWas = wasOf(SHARING_ROLE_IDS.write);
+    const writeIs = isOf(SHARING_ROLE_IDS.write);
+    expect(writeIs.filter((g) => !writeWas.includes(g))).toEqual([]);
+    expect(lost(writeWas, writeIs)).toEqual([...onProjectLosses, ...SPACE_ONLY_LOSSES].sort());
+    expect(onProjectLosses).toHaveLength(53);
+    expect(lost(writeWas, writeIs)).toHaveLength(64);
+    const readWas = wasOf(SHARING_ROLE_IDS.read);
+    const readIs = isOf(SHARING_ROLE_IDS.read);
+    expect(readIs.filter((g) => !readWas.includes(g))).toEqual([]);
+    expect(lost(readWas, readIs)).toEqual([...ASSISTANT_READS, 'people.list'].sort());
+    expect(lost(readWas, readIs)).toHaveLength(8);
+  }, 180_000);
 });
