@@ -115,3 +115,37 @@ légitime rejoué, mutations, commandes et sorties réelles, limites, demandes. 
 
 ### Journal de SD-CONTENUS-EMPREINTE
 
+
+#### 2026-12-03 — début (contrôle des chevauchements) et point 1 (essais rouges)
+
+- **Contrôle au début** [Résultat vérifié] : `node scripts/controle/check-overlaps.mjs --statique --chantier SD-CONTENUS-EMPREINTE`
+  → « Verdict : aucun chevauchement trouvé » ; 0 bloquant ; 1 « à examiner » (`src/backend/modules/sync/recovery-fields.ts`
+  attribué à AP, couvert par le motif `sync/**` de cette fiche : fichier **non touché** par ce correctif) ; 12 informations
+  (CH-113, CH-238, CH-294 : attributions partagées déjà acceptées ; `types.ts` et `backend-app.ts` cités par la fiche comme
+  interdits, non touchés).
+- **Branches non intégrées** [Résultat vérifié] : `git fetch --all` (579 branches distantes) puis `git log --all --grep fileRef`
+  (5 commits : `feaa7a035`, `01916cfb4`, `7dbc4021d`, `9adb03e27`, `455f5b4cd`) et `--grep materialize` (1 commit :
+  `4d51e6404`) — tous déjà dans l'histoire de cette branche ou sans rapport (`profileRefusalText`) ; aucun travail en cours
+  sur les lignes du correctif.
+- **Lignes citées par la consigne, relevées sur la tête `b4e79afa7`** [Résultat vérifié] : `cardfiles/service.ts` l. 192-195
+  (dépôt puis rappel `outsideOperation`) et l. 213-218 (`files.has` puis `materialize`) : inchangées ; `meetings/service.ts`
+  l. 903-905 et l. 916 (message) : inchangées ; `sync/service.ts` l. 1611-1616 (`fetchContent`) et l. 2440-2457
+  (`entireProjectsNow`) : inchangées ; `sync/station.ts` l. 395 (`designatedContentsOfProjects`) : inchangée ;
+  `sync-server/authority.ts` l. 2330-2343 : inchangée ; `sync/index.ts` l. 362, 702, 740 : inchangées ;
+  `tests/integration/sd-realign-refuse.test.ts` l. 241-250 : inchangées. Aucune n'a bougé.
+- **Point 1, essais rouges** [Résultat vérifié] : `tests/integration/sd-contenus-empreinte-monde.ts` (aides **copiées** de
+  `sd-realign-refuse-monde.ts`, module témoin renommé `sdce` ; ajouts : compte Sacha sur Alpha seulement, carte et réunion
+  d'Alpha créées par O, coupure de `GET /v1/snapshot` par le point) et `tests/integration/sd-contenus-empreinte.test.ts`.
+  Trois montages : (1) réalignement refusé (le constat) ; (2) **fenêtre ordinaire** : retrait reçu et appliqué, réalignement
+  du cycle interrompu par une panne de réseau simulée au point (connexion de la copie réduite coupée), aucun écart de
+  version ; (3) aucun retrait : parcours légitimes sous Noor, puis **second compte** (Sacha) choisi sur le même poste par
+  `access.selectAccount`. Plus un espace individuel. Commande : `npx vitest run tests/integration/sd-contenus-empreinte.test.ts`
+  → **15 rouges, 9 verts sur 24** avant correctif. Rouges : dans chacun des trois montages, `cardfile.add` et
+  `meetings.addAttachment` en forme `fileRef` **servis** (`state: 'available'`, 55 octets de Beta posés sous Alpha) et l'essai
+  « aucun octet de Beta sous Alpha » ; dans les montages 1 et 2, `sync.fetchContent` répond `present` ; la marque de dépôt non
+  consommée (carte, réunion, ajout refusé avant dépôt) ; l'empreinte inconnue demandée au point (1 requête au lieu de 0).
+  Verts dès maintenant (parcours légitimes) : pièce de carte depuis un fichier, « Récupérer » (`present` sans requête, puis
+  `fetched` après retrait du magasin), rejeu d'une opération reçue, espace individuel, états de départ.
+- **Limite, sans essai** [Décision de la consigne] : avant d'avoir **reçu** le retrait, le poste ne peut rien refuser.
+- **Limite des essais rouges** : l'essai « le cycle suivant ne dépose pas ce contenu au point » rougit sur sa première attente
+  (octets sur le disque) ; le dépôt `PUT … → 200` de l'état d'avant est celui mesuré par la relecture du moment C, non remesuré ici.
