@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { newId } from '../../src/core/domain/ids';
 import { runDueRepeat, type DueRights } from '../../src/renderer/features/projects/views/automation-due';
+import { DUE_NO_RIGHT } from '../../src/renderer/features/projects/views/automation-due-messages';
 import { callOf, context } from './t11-exec-montage';
 import { boards, cardSpec, failedHere, forge, opsOf, refusedHere, rowsOf, settle, VIEW, world } from './t11-montage';
 
@@ -100,5 +101,77 @@ describe('T11b : opérations forgées reçues (leçon L2)', () => {
     const traced = [...failedHere(w.a), ...failedHere(w.n), ...failedHere(w.p), ...refusedHere(w.a), ...refusedHere(w.n), ...refusedHere(w.p)];
     expect(traced.length).toBeGreaterThan(0);
     for (const t of traced) expect(t.method.startsWith('automation.')).toBe(true);
+  }, 600_000);
+
+  /**
+   * S3a-1b, relance 2 (mesure, état réel ; la coordination tranchera) : Nina en « Partage : Modification » seule (montage sans la Suppression).
+   * (i) comme l'écran : ses droits sont lus par `access.myPermissions` et calculés comme `readDueRights` (`use-due-repeat.ts`) ;
+   * (ii) droits forcés à vrai : ce que font les essais existants, et ce qui arriverait si le droit changeait entre la lecture et l'appel.
+   */
+  it('S3a-1b, mesure : en Modification seule, l’avance d’une échéance répétée est refusée avant toute écriture (droits lus comme l’écran) ; droits forcés, elle finit « partial »', async () => {
+    const w = await world();
+    const { one, cards } = await boards(w, { suppression: false });
+    const pid = one.p.id;
+    const card = cards[0]!;
+    const it0 = await w.a.call('items.get', { id: card.id });
+    await w.a.call('items.update', { id: card.id, rev: it0.rev, fields: { echeance: '2026-03-10' } });
+    await settle(w);
+    const series = (await w.n.call('automation.setDueRepeat', { projectId: pid, itemId: card.id, rule: RULE })).dueRepeats[0]!.series;
+    await w.n.call('board.setDone', { itemId: card.id, done: true });
+    await settle(w);
+    // (i) Les droits de Nina, lus comme l'écran (`readDueRights`, `use-due-repeat.ts` l. 37-56).
+    const mine = await w.n.call('access.myPermissions', { projectId: pid });
+    const decisionOf = (m: string) => mine.capabilities.find((c) => c.method === m)?.decision;
+    const ok = (m: string): boolean => decisionOf(m) === 'always' || decisionOf(m) === 'granted';
+    expect(decisionOf('board.archiveCards')).toBe('denied');
+    const read: DueRights = {
+      readLabels: ok('label.get'),
+      readChecklist: ok('checklist.list'),
+      attachLabels: ok('label.attach'),
+      addEntries: ok('checklist.add'),
+      addLists: ok('checklist.addList'),
+      placeCard: ok('board.placeCard'),
+      reorder: ok('items.reorder'),
+      create: ok('items.create') && ok('board.placeCard'),
+      archive: ok('board.archiveCards'),
+      press: ok('automation.beginRun') && ok('automation.finishRun') && ok('automation.markUndone'),
+    };
+    expect(read).toEqual({ ...RIGHTS, archive: false });
+    // L'annulation d'une avance, à l'écran : `run.archive` et `run.restore` (même lecture).
+    expect(decisionOf('board.restoreCards')).toBe('denied');
+    const tables = () => [w.n, w.a, w.p].map((x) => [rowsOf(x, 'automation_runs'), rowsOf(x, 'automation_due_occurrences'), rowsOf(x, 'automation_due_repeats')]);
+    const before = tables();
+    const itemsBefore = (await w.n.call('items.list', { projectId: pid })).length;
+    const opsBefore = w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const asScreen = await runDueRepeat(callOf(w.n), { ctx: await context(w.n, pid), item: await w.n.call('items.get', { id: card.id }), series, rule: RULE, today: '2026-03-10', station: 'poste-N', rights: read });
+    expect(asScreen).toMatchObject({ started: false, refusal: DUE_NO_RIGHT, run: null, status: null, next: null, archived: false, failures: [] });
+    expect(w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length, 'aucune écriture').toBe(opsBefore);
+    expect((await w.n.call('items.list', { projectId: pid })).length).toBe(itemsBefore);
+    await settle(w);
+    expect(tables()).toEqual(before);
+    for (const x of [w.n, w.a, w.p]) {
+      expect(rowsOf(x, 'automation_runs')).toEqual([]);
+      expect(rowsOf(x, 'automation_due_occurrences')).toEqual([]);
+      expect(rowsOf(x, 'automation_due_repeats').map((r) => r.target_card)).toEqual([card.id]);
+    }
+    expect((await w.n.call('board.getDone', { projectId: pid })).done.map((d) => d.itemId)).toContain(card.id);
+    expect(refusedHere(w.n)).toEqual([]);
+
+    // (ii) Droits forcés à vrai : l'avance commence, la carte suivante est créée, l'archivage de l'occurrence est refusé.
+    const forced = await runDueRepeat(callOf(w.n), { ctx: await context(w.n, pid), item: await w.n.call('items.get', { id: card.id }), series, rule: RULE, today: '2026-03-10', station: 'poste-N', rights: RIGHTS });
+    expect(forced).toMatchObject({ started: true, status: 'partial', archived: false });
+    expect(forced.next).not.toBeNull();
+    expect(forced.failures.map((f) => f.stage)).toEqual(['archive']);
+    expect(forced.run).toMatchObject({ status: 'partial' });
+    await settle(w);
+    for (const x of [w.n, w.a, w.p]) {
+      // Deux cartes de même titre visibles : l'occurrence, non rangée, et la carte suivante.
+      const archived = new Set((await x.call('board.getArchive', { projectId: pid, viewKey: VIEW })).cards.map((c) => c.itemId));
+      const visible = (await x.call('items.list', { projectId: pid })).filter((i) => i.title === card.title && !i.deletedAt && !archived.has(i.id));
+      expect(visible.map((i) => i.id).sort()).toEqual([card.id, forced.next!.id].sort());
+      expect(rowsOf(x, 'automation_due_repeats').map((r) => r.target_card)).toEqual([forced.next!.id]);
+      expect(rowsOf(x, 'automation_runs').filter((r) => r.source_kind === 'due').map((r) => r.status)).toEqual(['partial']);
+      expect(rowsOf(x, 'automation_due_occurrences')).toHaveLength(1);
+    }
   }, 600_000);
 });
