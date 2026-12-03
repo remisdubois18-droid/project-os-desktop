@@ -506,3 +506,32 @@ seulement si le propriétaire veut imposer la mise à jour de tous les postes av
   tableau du point 4 et celui des minuteries viennent d'une lecture du code, relue en partie seulement (lignes ✓) ; `npm run
   verify` et les e2e n'ont pas été lancés (étude sans code produit, rejeu fixé par la consigne).
   *(Session SD-REALIGNEMENT-REFUSE, D-274.)*
+
+### 2026-12-03 — moment C et intégration (coordination)
+
+- **Relecture indépendante du moment C** (niveau 3, Fable 5.2) : « **à reprendre** » sur un seul point, le reste exact et dans le
+  périmètre (mesures des points 3 et 4 rejouées ou recontrôlées ; balayage de la relecture : 560 méthodes du catalogue, ~20
+  variantes chacune, aucune marque du projet retiré dans une réponse ni un message, sauf les identifiants de `sync.conflicts`).
+  La reprise est faite par la coordination dans cette note et par le correctif **SD-CONTENUS-EMPREINTE** (CH-299), plutôt que par
+  une relance de l'étude. Intégrée dans `claude/orch-sauvegarde`. *(Orchestrateur, moment C, D-274.)*
+- **Fuite constatée (relecture, mesurée)** : `cardfile.add` et `meetings.addAttachment` en forme `fileRef`, appelées au premier
+  niveau par Noor sur un objet ou une réunion d'**Alpha** avec l'empreinte et la taille du fichier joint de **Beta** : servies,
+  fichier posé avec les octets de Beta (55 octets, « SDRR-OCTETS… »), puis déposé au point sous Alpha au cycle suivant (`PUT` →
+  200). Cause : `cardfiles/service.ts` l. 213-218 et `meetings/service.ts` l. 903-905 lisent le magasin local par empreinte sans
+  décision d'accès. Les phrases du journal « **Aucune fuite constatée** », « l'API ne sert rien » (point 5), et « signe
+  d'existence seulement » pour `sync.fetchContent` et la proposition (e) 1 sont **remplacées** par ce constat. Correctif :
+  SD-CONTENUS-EMPREINTE, lancé à part, prioritaire. *(Orchestrateur, moment C, D-274.)*
+- **Compléments de la relecture** : `providers.answers` rend, pour une réponse masquée de Beta, l'identifiant du projet (contenu
+  jamais rendu) — même classe que `sync.conflicts`, limite écrite ; `report.latestByProject` mesuré avec un rapport de Beta et de
+  Gamma : rien de Beta servi ; le motif du refus de réalignement n'est **jamais affiché** (lecture du code : `realign.ts` l. 1447
+  ferme l'espace, `SyncPage` est démontée et perd son bilan ; vaut aussi pour un réalignement réussi) — à prouver par un e2e.
+  *(Orchestrateur, moment C, D-274.)*
+- **Propositions, décisions de la coordination** (au plus prudent, réversibles) : **(e) 1 élargie** → SD-CONTENUS-EMPREINTE
+  (ne se voit pas ; correctif de sécurité à dire au propriétaire) ; **(a)** message clair et bandeau qui lit `needsRealign`, étendu
+  aux autres refus durables du point 4, avec l'e2e du motif perdu, **(d′)** version du logiciel exposée par le point pour le
+  message, et **(e) 2** (dépôt reproposé écarté pour un projet que le compte ne lit plus) : retenues, **à faire dans une tranche
+  ultérieure de SD** (non lancée ; le texte du bandeau sera montré au propriétaire) ; **(b)**, **(c)** et **(d)** strict :
+  écartées (irréversible, prive d'Alpha sans rien protéger, empêche le retrait d'arriver). **(e) 3** (les saisies de temps d'un
+  projet retiré, propres au poste, supprimées par le réalignement sans avis) : **question au propriétaire**. **(e) 4** (sauvegarde
+  d'avant migration qui contient encore le projet retiré) : limite Q-16, redite au propriétaire. **(e) 5** : couverte par (a).
+  *(Orchestrateur, moment C, D-274.)*
