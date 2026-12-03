@@ -15,6 +15,9 @@
  * quatre types ; ses trois éléments ; une entité sans type ; Bêta ; son élément), puis, après « / », la réponse du service
  * (`access.effective`) sans projet, sur Alpha, sur Bêta. `a` toujours permise, `g` accordée, `p` partielle, `-` refusée.
  * Une méthode ajoutée au catalogue après G1a n'est pas comparée (elle n'a pas de motif d'avant) ; une méthode retirée non plus.
+ *
+ * S3a-1b (bascule) : le sens **change** pour les trois comptes à rôle système à profil (Paul, Tom, Nadia), et pour eux seuls : `CHANGED` fige leur
+ * instantané d'aujourd'hui, l'essai prouve qu'aucune case ne dépasse celle d'avant et que les méthodes perdues sont celles du tableau du journal.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -22,7 +25,17 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import type { AccessAccount } from '../../src/core/contracts/api/access';
-import { buildRules, decide, derivedReads, profileGrants, type AccessState, type CallTarget } from '../../src/core/access';
+import {
+  buildRules,
+  decide,
+  derivedReads,
+  profileGrants,
+  PROFILE_ASSISTANT_HISTORY_READS,
+  PROFILE_DELETE_METHODS,
+  PROFILE_WHOLE_PROJECT_METHODS,
+  type AccessState,
+  type CallTarget,
+} from '../../src/core/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -181,6 +194,71 @@ const SNAPSHOT: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+/**
+ * S3a-1b (bascule, D-276) : Paul, Tom et Nadia tiennent un rôle système à profil ; leurs décisions sont désormais calculées. Instantané **nouveau**
+ * pour eux seuls, méthode par méthode : [motif d'avant (celui de `SNAPSHOT`), motif d'aujourd'hui, méthodes]. Une méthode absente d'ici n'a pas
+ * changé. Marc, Sophie, Carla et Lina gardent `SNAPSHOT` tel quel. Mesuré le 2026-12-03 (relance 2 de S3a-1b).
+ */
+const CHANGED: Readonly<Record<'Paul' | 'Tom' | 'Nadia', readonly (readonly [string, string, readonly string[]])[]>> = {
+  Paul: [
+    ['-ggggggggg--/pgp', '------------/---', [
+      'analysis.archive', 'analysis.restore', 'assistantFill.marks', 'automation.archiveButton', 'automation.archiveRepeat',
+      'automation.restoreButton', 'automation.restoreRepeat', 'board.archiveCards', 'board.archiveColumn', 'board.archiveColumnCards',
+      'board.archiveTemplate', 'board.removeColumn', 'board.restoreCards', 'board.restoreColumn', 'board.restoreTemplate', 'cardfile.remove',
+      'communications.archive', 'connectors.archive', 'docReview.withdraw', 'documents.addFromLibrary', 'documents.associateTemplate',
+      'documents.copyTemplate', 'documents.discardTemplateDraft', 'documents.dissociateTemplate', 'documents.importTemplate',
+      'documents.importTemplateVersion', 'documents.recordTemplate', 'documents.recordTemplateVersion', 'documents.setArchived',
+      'documents.setBindings', 'documents.setDeliverableTemplate', 'documents.setFolder', 'documents.updateTemplate', 'extensions.create',
+      'extensions.panelAction', 'extensions.run', 'extensions.stop', 'imports.revert', 'items.delete', 'items.restore', 'label.remove',
+      'links.delete', 'meetings.removeAttachment', 'methods.archiveDraft', 'methods.createDraft', 'methods.deleteDraft', 'methods.restoreDraft',
+      'methods.updateDraft', 'packs.create', 'packs.import', 'packs.record', 'portfolio.archiveCriterion', 'portfolio.saveCriterion',
+      'portfolio.setCapacity', 'portfolio.setScore', 'projects.archive', 'projects.close', 'projects.delete', 'projects.migrate', 'projects.reopen',
+      'projects.resolveLeftBehind', 'projects.restore', 'projects.revertMigration', 'projects.unarchive', 'providers.askRuns', 'providers.runs',
+      'providers.test', 'report.remove', 'resources.setRate', 'rule.archive', 'rule.restore', 'survey.remove', 'survey.removeResponse',
+      'timesheets.erasePerson',
+    ]],
+    ['-ggggggggg--/pgp', '-----g------/ppp', [
+      'docReview.open', 'documents.applyDivergence', 'documents.createDiagram', 'documents.importFile', 'documents.importVersion',
+      'documents.saveDiagramVersion',
+    ]],
+    ['-ggggggggg--/pgp', '----g-------/ppp', [
+      'meetings.addAgendaPoint', 'meetings.addAttachment', 'meetings.addParticipant', 'meetings.createProposal', 'meetings.generateMinutes',
+      'meetings.publishMinutes', 'meetings.saveMinutesDraft', 'meetings.schedule', 'meetings.setMeetingType', 'meetings.setMinutesMode',
+      'meetings.setSpokenMark', 'meetings.updateNotes', 'recordings.importAudio', 'recordings.recordConsent', 'recordings.startCapture',
+    ]],
+    ['gggggggggg--/ggp', '------------/---', [
+      'assistantSettings.dataClasses', 'connectors.m365Archive', 'connectors.m365Connect', 'connectors.m365Create', 'connectors.m365Disconnect',
+      'connectors.m365Test', 'people.merge', 'people.remove',
+    ]],
+    ['gggggggggg--/ggp', 'g-----------/g--', [
+      'boardmodel.archive', 'boardmodel.restore', 'boardmodel.save', 'projects.create', 'workspace.allowMount', 'workspace.forgetMount',
+    ]],
+  ],
+  Tom: [
+    ['-ggggggggg--/pgp', '------------/---', [
+      'assistantFill.marks', 'assistantFill.preview', 'providers.askPreview', 'providers.askRuns', 'providers.preview', 'providers.runs',
+    ]],
+    ['gggggggggg--/ggp', '------------/---', [
+      'assistantSettings.dataClasses', 'people.list',
+    ]],
+  ],
+  Nadia: [
+    ['gggggggggggg/ggg', '------------/---', [
+      'assistantFill.marks', 'assistantFill.preview', 'assistantSettings.dataClasses', 'people.list', 'providers.askPreview', 'providers.askRuns',
+      'providers.preview', 'providers.runs',
+    ]],
+  ],
+};
+/** Rang d'une case : une case d'aujourd'hui ne dépasse jamais celle d'avant (jamais un droit là où il n'y en avait pas). */
+const RANK: Readonly<Record<string, number>> = { '-': 0, i: 1, p: 1, g: 2, a: 3 };
+/** Les huit lectures que « Partage : Lecture » ne donne plus (tableau du journal de S3a-1b). */
+const READ_LOSSES = ['assistantFill.marks', 'assistantFill.preview', 'assistantSettings.dataClasses', 'people.list', 'providers.askPreview', 'providers.askRuns', 'providers.preview', 'providers.runs'];
+/** Les 53 méthodes que « Partage : Modification » ne donne plus (même tableau ; mêmes listes que `tests/unit/equipe-droits-s3a-ecart.test.ts`). */
+const WRITE_LOSSES = [
+  ...PROFILE_DELETE_METHODS, ...PROFILE_WHOLE_PROJECT_METHODS, ...PROFILE_ASSISTANT_HISTORY_READS, 'people.remove', 'people.merge',
+  'connectors.m365Archive', 'connectors.m365Connect', 'connectors.m365Create', 'connectors.m365Disconnect', 'connectors.m365Test', 'portfolio.setScore', 'extensions.panelAction',
+].sort();
+
 describe('G1a : sens inchangé pour les comptes sans accès personnalisé (témoin pour G1b)', () => {
   it('décisions d’aujourd’hui de Marc, Paul, Tom, Nadia, Sophie, Carla (type) et Lina (« @moi »), sur les API réelles', async () => {
     env = testEnv();
@@ -273,12 +351,61 @@ describe('G1a : sens inchangé pour les comptes sans accès personnalisé (témo
 
     const expected = new Map<string, string>();
     for (const [m, methods] of Object.entries(SNAPSHOT)) for (const method of methods) expected.set(method, m);
+    // S3a-1b : l'instantané d'aujourd'hui = celui d'avant, où seuls les segments de Paul, Tom et Nadia sont remplacés pour les méthodes de `CHANGED`.
+    const today = new Map(expected);
+    for (const name of ['Paul', 'Tom', 'Nadia'] as const) {
+      const at = ORDER.indexOf(name);
+      for (const [was, is, methods] of CHANGED[name]) {
+        for (const method of methods) {
+          const segments = today.get(method)!.split(' ');
+          expect(segments[at], `${name} ${method} : motif d'avant`).toBe(was);
+          segments[at] = is;
+          today.set(method, segments.join(' '));
+        }
+      }
+    }
+    const actualOf = new Map<string, string>();
     const actual: Record<string, string[]> = {};
-    for (const method of [...RULES.keys()].filter((m) => expected.has(m))) (actual[motif(method)] ??= []).push(method);
+    for (const method of [...RULES.keys()].filter((m) => expected.has(m))) {
+      const m = motif(method);
+      actualOf.set(method, m);
+      (actual[m] ??= []).push(method);
+    }
     const wanted: Record<string, string[]> = {};
-    for (const [method, m] of expected) if (RULES.has(method)) (wanted[m] ??= []).push(method);
+    for (const [method, m] of today) if (RULES.has(method)) (wanted[m] ??= []).push(method);
     for (const list of Object.values(wanted)) list.sort();
     expect(actual).toEqual(wanted);
+
+    // Marc, Sophie, Carla et Lina : instantané d'avant, inchangé (dit à part, pour que l'essai le prouve sans `CHANGED`).
+    // Paul, Tom et Nadia : chaque case est au plus celle d'avant.
+    const lostBy: Record<string, string[]> = { Paul: [], Tom: [], Nadia: [] };
+    for (const [method, now] of actualOf) {
+      const before = expected.get(method)!.split(' ');
+      const after = now.split(' ');
+      ORDER.forEach((name, at) => {
+        if (!(name in lostBy)) {
+          expect(after[at], `${name} ${method}`).toBe(before[at]);
+          return;
+        }
+        [...after[at]!].forEach((c, i) => {
+          if (c !== '/') expect(RANK[c]!, `${name} ${method}, case ${i} : ${before[at]} -> ${after[at]}`).toBeLessThanOrEqual(RANK[before[at]![i]!]!);
+        });
+        // Méthode perdue : tenue avant sur une cible qu'un appel réel peut produire, plus tenue sur aucune. Une méthode d'espace ne vise jamais un
+        // projet (`resolveTarget`) : seule sa première case (l'espace) compte ; les autres cases sont celles d'Alpha et de Bêta (même règle que
+        // l'« écart exact » de `tests/unit/equipe-droits-s3a-ecart.test.ts`).
+        const cells = (segment: string) => {
+          const pure = segment.split('/')[0]!;
+          return RULES.get(method)!.target.kind === 'workspace' ? pure.slice(0, 1) : pure;
+        };
+        if (/[^-]/.test(cells(before[at]!)) && !/[^-]/.test(cells(after[at]!))) lostBy[name]!.push(method);
+      });
+    }
+    // Les méthodes perdues sont exactement celles du tableau du journal de S3a-1b : les 53 de la Modification (Paul), les 8 de la Lecture (Tom sur
+    // Alpha, Nadia sur tout l'espace). Les autres méthodes de `CHANGED.Paul` ne perdent que des cases qu'aucun appel réel ne produit (une méthode
+    // d'espace jugée sur Alpha) ou se resserrent sur le type de leur objet (un document, une réunion) : dit au journal de la relance 2.
+    expect(lostBy.Paul!.sort()).toEqual(WRITE_LOSSES);
+    expect(lostBy.Tom!.sort()).toEqual(READ_LOSSES);
+    expect(lostBy.Nadia!.sort()).toEqual(READ_LOSSES);
     expect(expected.size, 'instantané vide').toBeGreaterThan(600);
   });
 });

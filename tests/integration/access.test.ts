@@ -74,10 +74,11 @@ describe('espace d’équipe', () => {
     const owner = status.currentAccount!;
     // Le propriétaire devient le premier compte administrateur (copie du préréglage).
     const roles = await app.call('access.roles');
-    // Suivent les trois rôles système du partage de projet (P1a, migration `access.0003`, identifiants fixes).
+    // Suivent les rôles système du partage de projet (P1a, migration `access.0003`, identifiants fixes) et, depuis S3a-1b, « Partage : Suppression »
+    // (migration `access.0005`).
     expect(roles.filter((r) => r.fromPreset === 'administrateur')).toEqual([expect.objectContaining({ name: 'Administrateur' })]);
-    expect(roles.map((r) => r.id).filter((id) => id.startsWith('systeme-')).sort()).toEqual(['systeme-lecture', 'systeme-modification', 'systeme-proprietaire']);
-    expect(roles).toHaveLength(4);
+    expect(roles.map((r) => r.id).filter((id) => id.startsWith('systeme-')).sort()).toEqual(['systeme-lecture', 'systeme-modification', 'systeme-proprietaire', 'systeme-suppression']);
+    expect(roles).toHaveLength(5);
     await expect(app.call('access.enableTeam', { confirm: true })).rejects.toMatchObject({ code: 'CONFLICT' });
 
     const bob = await app.call('access.createAccount', { name: 'Bob' });
