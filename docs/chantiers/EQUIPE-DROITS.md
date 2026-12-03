@@ -5683,6 +5683,26 @@ Essais (`tests/unit/equipe-droits-s2c-parametre.test.ts`, 13 → 24) : écrits d
 
 **Limites.** **[O]** Les cinq fonctions ne sont appelées par aucun service : tant que S3a-2b ne les branche pas, la Modification « hors des projets » archive et fait revenir un modèle, et la Modification de Temps vide une case des heures d'une autre personne ; `PROPOSED` vide ne remplit que la première moitié de la condition de publication de S3a. **[O]** Elles ne valent qu'à l'origine ; le rejeu est pour S3b. **[O]** Aucun essai ne tombe si le corps de `updateTemplate`, de `set` (temps) ou de `roundAmount` change de sens : les conditions sont des lectures du code à `9b1d8634d` ; seul l'import de `roundAmount` suit un changement de l'arrondi lui-même. **[O]** Les lignes intérieures des raisons de `recordings.*` autres que celles nommées ci-dessus (l. 1005-1006, 1012-1022) n'ont pas été recontrôlées ici. **[H]** Point B : choix de la coordination, le moins strict côté droits ; à dire au propriétaire avant la publication de S3a (je ne l'ai pas tranché).
 
+### 2026-12-03 — S2c-2c : moment C et intégration (coordination)
+
+Relecture indépendante du moment C (niveau 3, Fable 5.2) : **« conforme »**, aucun bloquant. Vérifié : `templateUpdateNeedsDelete`
+et `timesheetEntriesNeedDelete` exactes contre `documents/service.ts` l. 1981-2002 et `timesheets/service.ts` l. 507-622 (aucun
+cas qui archive ou efface laissé à faux ; seul autre effacement de `set` : les refus de visa d'un jour changé, détail du § 2.2) ;
+`roundAmount` importée de `'../finance/format'`, jamais recopiée ; tous les cas dictés dans l'essai ; six clés dans
+`PROFILE_PARAMETER_DELETE_METHODS` ; deux méthodes d'enregistrement dans `PROFILE_KEPT_EDIT_METHODS`, raisons conformes ;
+`PROPOSED` vide ; `PROFILE_DELETE_METHODS` à 31 ; rejeu vert (419 essais), typecheck, frontières, chevauchements ; trois
+mutations de la relecture tuées. Intégrée dans `claude/orch-sauvegarde`. Le § 2.2 de la conception (ligne Réunions, colonne
+« détail ») est complété par la coordination. *(Orchestrateur, moment C, D-276.)*
+- **Pour S3a-2b** (complément de la coordination) : (1) `templateUpdateNeedsDelete` **sans affinage** (l'écran n'envoie `archived`
+  que pour archiver ou faire revenir) ; (2) `timesheetEntriesNeedDelete` sans affinage pour l'écran de la semaine (seules les
+  cases changées partent : `src/renderer/features/timesheets/model.ts` l. 80-110) ; (3) **appel interne** : `extensions/service.ts`
+  l. 1139 et 1184 appellent `documents.updateTemplate` avec `archived: true|false` (mise hors service et retour d'une
+  extension) : S3a-2b lit par où passe cet appel et dit au journal s'il est soumis à la garde ; s'il l'est, un essai montre que
+  la mise hors service d'une extension par un compte autorisé à gérer les extensions n'est pas bloquée à tort, sinon la raison.
+  *(Orchestrateur, moment C, D-276.)*
+- Mineurs gardés : titre périmé d'un essai de `-s2c-parametre` (boucle sans tour, garde utile) ; ordre d'écriture dans
+  `-s2a-suppression` (sans effet). La condition de publication de S3a reste : gardes branchées par S3a-2b. *(Orchestrateur, moment C, D-276.)*
+
 ## Étape S3a — droits simples branchés sur un poste : calcul, bascule, méthodes, gardes (D-275, D-276, D-277), lancement (moment A, ORCH)
 
 - Préalables : S1 (contrat), S2a, S2b, S2c-1, S2c-3 et l'étude S0-D6 intégrés ; **S2c-2a, S2c-2b et S2c-2c préalables de S3a-2b
