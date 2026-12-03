@@ -128,10 +128,11 @@ const COLS = (x: BackendApp) => x.requireSession().db.all<{ column_id: string; p
 const colEvents = (x: BackendApp) => x.requireSession().db.all<{ action: string; entity_id: string; data: string }>(`SELECT action, entity_id, data FROM events WHERE action IN ('board.columnArchived','board.columnRestored') ORDER BY seq`);
 
 /** Projets partagés avec Nina : deux tableaux libres de trois colonnes chacun, une carte rangée dans la dernière colonne du premier. */
-async function boards(w: World) {
+async function boards(w: World, options: { suppression?: boolean } = {}) {
   const mk = async (name: string) => {
     const p = await w.a.call('projects.create', { name, methodKey: 'essai.libre' });
     await w.a.call('access.shareProject', { projectId: p.id, accountId: w.nina.id, level: 'write' });
+    if (options.suppression !== false) await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: p.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     return p;
   };
   const libre = await mk('Libre');
@@ -271,5 +272,35 @@ describe('T4b : compte à lecture partielle et réplication d’équipe (P7, rel
     expect(named, 'le nom de la colonne ne parvient pas à ce poste').toEqual([]);
     await expect(w.n.call('board.getArchive', { projectId: projet.id, viewKey: VIEW })).rejects.toBeTruthy();
     await expect(w.n.call('board.archiveColumn', { projectId: projet.id, viewKey: VIEW, id: first.id })).rejects.toBeTruthy();
+  }, 300_000);
+});
+
+/**
+ * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, sans « Partage : Suppression », le second compte
+ * n'archive plus une colonne, ne la fait plus revenir et ne la retire plus (`board.archiveColumn`, `board.restoreColumn`, `board.removeColumn`). Essai à part, avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait
+ * les comparaisons entre postes des essais ci-dessus.
+ */
+describe('S3a-1b : T4b, second compte en Modification seule', () => {
+  it('archiver, faire revenir, retirer une colonne : FORBIDDEN, rien d’écrit', async () => {
+    const w = await world();
+    const { libre, a, b, c } = await boards(w, { suppression: false });
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    let opsBefore = ops();
+    await expect(archiveColumn(w.n, libre.id, c.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(replayAsOldPost(w.n, 'board.removeColumn', { projectId: libre.id, viewKey: VIEW, id: b.id, destinationId: a.id, cardIds: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    await settle(w);
+    expect(sameCols(w)).toEqual([]);
+    // Archivée par Camille et reçue : le retour est refusé de la même façon.
+    await archiveColumn(w.a, libre.id, c.id);
+    await settle(w);
+    const archived = sameCols(w);
+    expect(archived).toHaveLength(1);
+    opsBefore = ops();
+    await expect(restoreColumn(w.n, libre.id, c.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    await settle(w);
+    expect(sameCols(w)).toEqual(archived);
+    expect(refusedHere(w.n)).toEqual([]);
   }, 300_000);
 });

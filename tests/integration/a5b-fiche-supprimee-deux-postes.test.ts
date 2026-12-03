@@ -114,9 +114,11 @@ describe('A5B : fiche d’un élément supprimé, deux postes simulés et un poi
   const targeted = (x: BackendApp, projectId: string, id: string) => x.call('items.list', { projectId, ids: [id], includeDeleted: true });
 
   /** Alpha (Nina y écrit ou y lit selon `level`) avec deux cartes ; Bêta (Nina y lit) avec une carte ; A-1 supprimée ; synchronisés. */
-  async function projects(w: Awaited<ReturnType<typeof world>>, level: 'write' | 'read' = 'write') {
+  async function projects(w: Awaited<ReturnType<typeof world>>, level: 'write' | 'read' = 'write', options: { suppression?: boolean } = {}) {
     const alpha = await w.a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: alpha.id, accountId: w.nina.id, level });
+    // S3a-1b : la Modification ne supprime ni ne restaure plus ; Nina reçoit aussi « Partage : Suppression » sur Alpha, pour que les essais gardent leur objet.
+    if (level === 'write' && options.suppression !== false) await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: alpha.id } });
     const a1 = await w.a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Première' });
     const a2 = await w.a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Seconde' });
     const beta = await w.a.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' });
@@ -189,6 +191,7 @@ describe('A5B : fiche d’un élément supprimé, deux postes simulés et un poi
       const { alpha, beta, a1 } = await projects(w, 'read');
       // une opération réelle de Nina pour donner la forme : elle écrit dans Alpha seulement après un partage en écriture, puis le partage repasse en lecture
       await w.a.call('access.shareProject', { projectId: alpha.id, accountId: w.nina.id, level: 'write' });
+      await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: alpha.id } }); // S3a-1b : la Modification ne supprime plus ; le retour en Lecture ci-dessous retire aussi la Suppression (R1)
       await settle(w);
       const a2 = (await w.n.call('items.list', { projectId: alpha.id })).find((i) => i.title === 'Seconde')!;
       await w.n.call('items.delete', { id: a2.id, rev: a2.rev });
@@ -270,5 +273,27 @@ describe('A5B : fiche d’un élément supprimé, deux postes simulés et un poi
     expect(goneAt(w.p, a1.id), 'toujours supprimée au point').not.toBeNull();
     expect(ITEMS(w.p).some((i) => i.title === 'Après le refus, dans Bêta')).toBe(true);
     for (const x of [w.a, w.p]) expect(failedHere(x)).toEqual([]);
+  }, 300_000);
+
+  /**
+   * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, Nina ne supprime ni ne restaure plus une fiche. Essai à part,
+   * avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait les comparaisons entre postes des essais ci-dessus.
+   */
+  it('S3a-1b : Nina en Modification seule ne supprime ni ne restaure une fiche d’Alpha (FORBIDDEN, rien d’écrit) ; elle la modifie toujours', async () => {
+    const w = await world();
+    const { a1, a2 } = await projects(w, 'write', { suppression: false });
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const opsBefore = ops();
+    const before = ALL(w.n);
+    await expect(w.n.call('items.delete', { id: a2.id, rev: await itemRev(w.n, a2.id) })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(w.n.call('items.restore', { id: a1.id, rev: await itemRev(w.p, a1.id) })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    expect(ALL(w.n)).toEqual(before);
+    await settle(w);
+    expect(same(w)).toEqual(before);
+    await w.n.call('items.update', { id: a2.id, rev: await itemRev(w.n, a2.id), title: 'Seconde, modifiée par Nina' });
+    await settle(w);
+    same(w);
+    for (const x of [w.a, w.n, w.p]) expect(failedHere(x)).toEqual([]);
   }, 300_000);
 });

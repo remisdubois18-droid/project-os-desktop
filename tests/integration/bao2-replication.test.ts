@@ -137,6 +137,7 @@ describe('BAO-2 : parent sur deux postes et un point (UC-16, UC-42)', () => {
     const w = await world();
     const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     const [x, y, z] = [
       await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'X' }),
       await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Y' }),
@@ -166,6 +167,7 @@ describe('BAO-2 : parent sur deux postes et un point (UC-16, UC-42)', () => {
     const w = await world();
     const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     const pp = await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'P' });
     await settle(w);
     await w.n.call('items.delete', { id: pp.id, rev: pp.rev });
@@ -188,6 +190,7 @@ describe('BAO-2 : parent sur deux postes et un point (UC-16, UC-42)', () => {
     const w = await world();
     const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     const x = await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'X' });
     const y = await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Y' });
     await settle(w);
@@ -221,5 +224,29 @@ describe('BAO-2 : parent sur deux postes et un point (UC-16, UC-42)', () => {
     // La réception refusée reste tracée sur A (rien n'est effacé en silence).
     expect(failedHere(w.a).map((f) => f.method)).toEqual(['items.setParent']);
     for (const s of [w.a, w.n, w.p]) noCycle(s);
+  }, 300_000);
+});
+
+/**
+ * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, sans « Partage : Suppression », le second compte
+ * ne supprime plus une fiche (`items.delete`). Essai à part, avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait
+ * les comparaisons entre postes des essais ci-dessus.
+ */
+describe('S3a-1b : BAO-2, second compte en Modification seule', () => {
+  it('supprimer une fiche (items.delete) : FORBIDDEN, rien d’écrit', async () => {
+    const w = await world();
+    const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });
+    await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    const pp = await w.a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'P' });
+    await settle(w);
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const opsBefore = ops();
+    const before = ROWS(w.n);
+    await expect(w.n.call('items.delete', { id: pp.id, rev: pp.rev })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    expect(ROWS(w.n)).toEqual(before);
+    await settle(w);
+    expect(ROWS(w.p)).toEqual(before);
+    expect((await w.a.call('items.get', { id: pp.id })).deletedAt ?? null).toBeNull();
   }, 300_000);
 });

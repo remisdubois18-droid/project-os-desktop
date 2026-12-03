@@ -86,10 +86,11 @@ async function world() {
 
 const SWOT = { strengths: ['Équipe stable'], weaknesses: [], opportunities: [], threats: [] };
 
-async function shared() {
+async function shared(options: { suppression?: boolean } = {}) {
   const w = await world();
   const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });
   await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+  if (options.suppression !== false) await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
   const analysis = await w.a.call('analysis.create', { projectId: project.id, kind: 'swot', title: 'Analyse partagée', data: SWOT });
   await w.a.call('sync.syncNow');
   await w.b.call('sync.syncNow');
@@ -207,5 +208,25 @@ describe('BAO-22 : analyse modifiée en concurrence sur deux postes et un point'
     // Avant D-260 : B gardait sa propre date et son propre nom d'archivage (archivage reçu alors que B l'avait déjà archivée).
     expect(ROW(w.b, w.id)).toEqual(atPoint);
     expect(ROW(w.a, w.id)).toEqual(atPoint);
+  }, 240_000);
+});
+
+/**
+ * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, sans « Partage : Suppression », le second compte
+ * n'archive plus une analyse (`analysis.archive`). Essai à part, avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait
+ * les comparaisons entre postes des essais ci-dessus.
+ */
+describe('S3a-1b : BAO-22, second compte en Modification seule', () => {
+  it('archiver une analyse (analysis.archive) : FORBIDDEN, rien d’écrit', async () => {
+    const w = await shared({ suppression: false });
+    const before = ROW(w.b, w.id);
+    const ops = () => w.b.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const opsBefore = ops();
+    await expect(w.b.call('analysis.archive', { projectId: w.projectId, id: w.id, rev: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    expect(ROW(w.b, w.id)).toEqual(before);
+    await settle(w);
+    expect(ROW(w.p, w.id)).toEqual(before);
+    expect(ROW(w.a, w.id)).toEqual(before);
   }, 240_000);
 });

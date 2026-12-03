@@ -206,7 +206,9 @@ describe('SONDAGES-REUNIONS — rattacher un sondage à une réunion', () => {
     const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });
     const other = await w.a.call('projects.create', { name: 'Autre projet', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     await w.a.call('access.shareProject', { projectId: other.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: other.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     const meeting = (await w.a.call('meetings.schedule', { projectId: project.id, title: MEETING_TITLE, date: '2026-11-26' })).meeting;
     const elsewhere = (await w.a.call('meetings.schedule', { projectId: other.id, title: 'Réunion d’ailleurs', date: '2026-11-26' })).meeting;
     await sync(w.a);
@@ -248,6 +250,7 @@ describe('SONDAGES-REUNIONS — rattacher un sondage à une réunion', () => {
     w = await world();
     const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });
     await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
+    await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     const meeting = (await w.a.call('meetings.schedule', { projectId: project.id, title: MEETING_TITLE, date: '2026-11-26' })).meeting;
     const gone = (await w.a.call('meetings.schedule', { projectId: project.id, title: 'Réunion retirée', date: '2026-11-27' })).meeting;
     await sync(w.a);

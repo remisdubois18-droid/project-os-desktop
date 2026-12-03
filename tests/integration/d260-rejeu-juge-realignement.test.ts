@@ -43,11 +43,13 @@ const QN: Questionnaire = { ...Q, title: 'Satisfaction — version de N', questi
 
 /** Projet partagé avec Nina en écriture, et un second projet qu'elle lit aussi (retiré ensuite pour provoquer le réalignement). */
 let secondProject: string | undefined;
-async function shared(x: World): Promise<string> {
+async function shared(x: World, options: { suppression?: boolean } = {}): Promise<string> {
   const project = await x.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });
   await x.a.call('access.shareProject', { projectId: project.id, accountId: x.nina.id, level: 'write' });
+  if (options.suppression !== false) await x.a.call('access.assign', { accountId: x.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: project.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
   const other = await x.a.call('projects.create', { name: 'Second projet', methodKey: 'builtin.simple' });
   await x.a.call('access.shareProject', { projectId: other.id, accountId: x.nina.id, level: 'write' });
+  if (options.suppression !== false) await x.a.call('access.assign', { accountId: x.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: other.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
   secondProject = other.id;
   return project.id;
 }
@@ -353,5 +355,29 @@ describe('D-260 — une écriture de sondage en attente au réalignement est rej
       sameEverywhere: [true, true],
       responsesEverywhere: [true, true],
     });
+  });
+});
+
+/**
+ * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, sans « Partage : Suppression », le second compte
+ * n'archive plus une analyse (`analysis.archive`) et ne retire plus un sondage (`survey.remove`). Essai à part, avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait
+ * les comparaisons entre postes des essais ci-dessus.
+ */
+describe('S3a-1b : D-260, second compte en Modification seule', () => {
+  it('archiver une analyse, retirer un brouillon de sondage : FORBIDDEN, rien d’écrit, rien en attente', async () => {
+    w = await world();
+    const projectId = await shared(w, { suppression: false });
+    const analysis = await w.a.call('analysis.create', { projectId, kind: 'swot', title: 'Analyse partagée', data: SWOT });
+    const draft = await w.a.call('survey.create', { projectId, mode: 'named', questionnaire: Q });
+    await sync(w.a);
+    await sync(w.n);
+    const n = w.n;
+    const ops = () => n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const opsBefore = ops();
+    await expect(n.call('analysis.archive', { projectId, id: analysis.id, rev: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(n.call('survey.remove', { id: draft.id, rev: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    expect((await n.call('analysis.get', { projectId, id: analysis.id })).archivedAt ?? null).toBeNull();
+    expect(await n.call('survey.get', { id: draft.id })).toMatchObject({ id: draft.id, rev: 1 });
   });
 });

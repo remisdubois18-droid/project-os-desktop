@@ -132,10 +132,11 @@ const RANKS = (x: BackendApp) => x.requireSession().db.all<{ id: string; rank: s
 const evs = (x: BackendApp, re: string) => x.requireSession().db.all<{ action: string; entity_id: string; data: string }>(`SELECT action, entity_id, data FROM events WHERE action IN (${re}) ORDER BY seq`);
 
 /** Un projet partagé avec Nina : trois colonnes, trois cartes sans rangement (donc dans la première) et deux cartes dans la deuxième ; un second projet. */
-async function boards(w: World) {
+async function boards(w: World, options: { suppression?: boolean } = {}) {
   const mk = async (name: string) => {
     const p = await w.a.call('projects.create', { name, methodKey: 'essai.libre' });
     await w.a.call('access.shareProject', { projectId: p.id, accountId: w.nina.id, level: 'write' });
+    if (options.suppression !== false) await w.a.call('access.assign', { accountId: w.nina.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: p.id } }); // S3a-1b : la Modification ne supprime plus ; l'essai garde son objet
     return p;
   };
   const libre = await mk('Libre');
@@ -250,5 +251,28 @@ describe('T4b : « tout archiver » et « tout déplacer » forgés, reçus (le�
     const traced = [...failedHere(w.a), ...failedHere(w.n), ...failedHere(w.p), ...refusedHere(w.a), ...refusedHere(w.n)];
     expect(traced.length).toBeGreaterThan(0);
     for (const t of traced) expect(['board.archiveColumnCards', 'board.moveAllCards']).toContain(t.method);
+  }, 300_000);
+});
+
+/**
+ * S3a-1b, relance 2 (perte décidée par la bascule) : en « Partage : Modification » seule, sans « Partage : Suppression », le second compte
+ * n'archive plus toutes les cartes d'une colonne (`board.archiveColumnCards`) ; il les déplace toujours. Essai à part, avec son propre montage : un refus laisse une trace `access.denied` sur le poste et fausserait
+ * les comparaisons entre postes des essais ci-dessus.
+ */
+describe('S3a-1b : T4b « tout archiver », second compte en Modification seule', () => {
+  it('archiver toutes les cartes d’une colonne : FORBIDDEN, rien d’écrit ; « tout déplacer » passe toujours', async () => {
+    const w = await world();
+    const { libre, a, b, todo } = await boards(w, { suppression: false });
+    const ops = () => w.n.requireSession().db.all<{ id: string }>('SELECT id FROM sync_ops').length;
+    const opsBefore = ops();
+    await expect(archiveAll(w.n, libre.id, a.id, todo.map((x) => x.id))).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ops(), 'aucune opération écrite').toBe(opsBefore);
+    await settle(w);
+    expect(same(w, ARCH)).toEqual([]);
+    expect(refusedHere(w.n)).toEqual([]);
+    const ranks = ['zA', 'zB', 'zC'];
+    await moveAll(w.n, libre.id, a.id, b.id, todo.map((x, i) => ({ itemId: x.id, rank: ranks[i]! })));
+    await settle(w);
+    for (const x of todo) expect(PLACED(w.p).find((r) => r.item_id === x.id)?.column_id).toBe(b.id);
   }, 300_000);
 });
