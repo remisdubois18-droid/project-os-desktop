@@ -86,17 +86,28 @@ describe('SONDAGES — droits en équipe', () => {
     expect(surveyRows(w.app)).toBe(before);
   });
 
-  it('qui peut modifier le projet (partage « Modification ») : crée, ouvre, saisit, lit les réponses une à une, clôt', async () => {
+  it('qui peut modifier le projet (partage « Modification ») : crée, ouvre, saisit, lit, clôt ; ne retire ni une réponse ni un sondage (S3a-1b) ; avec « Partage : Suppression », les retire', async () => {
     const w = await team();
     await w.app.call('access.selectAccount', { accountId: w.editor.id });
     expect(await outcome(w.app.call('projects.update', { id: w.project.id, rev: (await w.app.call('projects.get', { id: w.project.id })).project.rev, description: 'Peut modifier' }))).toBe('ok');
-    const order = ['survey.responses', 'survey.create', 'survey.update', 'survey.copy', 'survey.answer', 'survey.removeResponse', 'survey.checkUrn', 'survey.castBallot', 'survey.close', 'survey.close (anonyme)'];
+    // S3a-1b (perte décidée par la bascule) : retirer une réponse ou un sondage n'est plus à la Modification. Refusés d'abord, rien d'écrit.
+    const untouched = surveyRows(w.app);
+    expect(await outcome(w.app.call('survey.removeResponse', { id: w.response.id })), 'survey.removeResponse').toBe('FORBIDDEN');
+    expect(await outcome(w.app.call('survey.remove', { id: w.draft.id, rev: w.draft.rev })), 'survey.remove').toBe('FORBIDDEN');
+    expect(surveyRows(w.app)).toBe(untouched);
+    const order = ['survey.responses', 'survey.create', 'survey.update', 'survey.copy', 'survey.answer', 'survey.checkUrn', 'survey.castBallot', 'survey.close', 'survey.close (anonyme)'];
     const writes = WRITES(w);
     for (const name of order) expect(await outcome(writes[name]!()), name).toBe('ok');
     const draft = await w.app.call('survey.get', { id: w.draft.id });
     expect(await outcome(w.app.call('survey.open', { id: draft.id, rev: draft.rev }))).toBe('ok');
     const opened = await w.app.call('survey.get', { id: w.draft.id });
-    expect(await outcome(w.app.call('survey.remove', { id: opened.id, rev: opened.rev }))).toBe('ok');
+    expect(await outcome(w.app.call('survey.remove', { id: opened.id, rev: opened.rev }))).toBe('FORBIDDEN');
+    // Le même compte, une fois « Partage : Suppression » reçu sur le projet, retire la réponse et le sondage.
+    await w.app.call('access.selectAccount', { accountId: w.admin.id });
+    await w.app.call('access.assign', { accountId: w.editor.id, roleId: 'systeme-suppression', scope: { kind: 'project', projectId: w.project.id } });
+    await w.app.call('access.selectAccount', { accountId: w.editor.id });
+    expect(await outcome(w.app.call('survey.removeResponse', { id: w.response.id })), 'survey.removeResponse').toBe('ok');
+    expect(await outcome(w.app.call('survey.remove', { id: opened.id, rev: opened.rev })), 'survey.remove').toBe('ok');
   });
 
   it('un refus ne dit rien du sondage : même refus pour un identifiant inconnu', async () => {
