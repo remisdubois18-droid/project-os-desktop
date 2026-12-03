@@ -15,6 +15,7 @@ import type { AccessGridLineKey, AccessPermission, AccessProfile, AccessProfileC
 import { ACCESS_PROFILE_FORMAT, ACCESS_PROFILE_VERSION, ACCESS_RUBRICS, accessProfileRight, accessProfileSchema, accessRightAtLeast } from '../contracts/api/access';
 import { ACTION_KINDS } from '../domain/automation-rules';
 import { STEP_KINDS } from '../domain/automation-steps';
+import { roundAmount } from '../finance/format';
 import { CAPABILITY_PRECISIONS, type CapabilityPrecision } from './catalog';
 import { GRID_ELEMENT_LINES, GRID_LINE_DOMAINS, GRID_OWN_TIME_WRITES, gridLineOfTraits, gridPlaceOf, parseGridPlace } from './domains';
 import { gridTargetTyping, type GridTypeDef } from './grid';
@@ -283,11 +284,16 @@ export const PROFILE_DELETE_METHODS = [
  * cocher, son propre commentaire, une étiquette sur une carte, un visa, un point d'ordre du jour, un participant, sa propre
  * capture ou son propre partage (jamais bloqué : protection des personnes), un réglage d'import, une fusion de noms.
  * `assistantFill.fill` y figure pour son libellé (« annulable »).
+ *
+ * `recordings.recordConsent` et `recordings.recoverCapture` y figurent par décision de la coordination (moment C de S2c-2b,
+ * décision 2, D-276 ; choix réversible, à dire au propriétaire avant la publication de S3a) : elles retirent le fichier
+ * partiel d'une capture, comme `recordings.abortCapture` — aucun enregistrement n'existe encore, la ligne de capture reste.
+ * Refuser un refus ou un retrait d'accord à qui n'a pas la Suppression laisserait une voix captée sans accord.
  */
 export const PROFILE_KEPT_EDIT_METHODS = [
   'checklist.remove', 'checklist.removeList', 'comment.remove', 'label.detach', 'automation.markUndone', 'assistantFill.undo', 'assistantFill.fill',
   'timesheets.unapprove',
-  'meetings.removeAgendaPoint', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'recordings.abortCapture', 'recordingShares.stop', 'recordingShares.purge',
+  'meetings.removeAgendaPoint', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'recordings.abortCapture', 'recordings.recordConsent', 'recordings.recoverCapture', 'recordingShares.stop', 'recordingShares.purge',
   'imports.mappings.delete',
   'people.unmerge',
 ] as const;
@@ -461,8 +467,8 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'recordings.correctTranscript': 'recordings/service.ts l. 1515-1558 : ajoute une version corrigée de la transcription (`INSERT`, version suivante, l. 1532-1554) ; la version corrigée reste intacte.',
   'recordings.importAudio': 'recordings/service.ts l. 1123-1179 : copie un fichier audio sous un identifiant neuf et crée sa ligne `recordings` ; aucun enregistrement existant remplacé ; ne retire que la copie de l’appel en cours si la transaction échoue (l. 1175).',
   'recordings.pauseCapture': 'recordings/service.ts l. 850-863 : met la capture en pause (`UPDATE` d’état) ; le partiel reste.',
-  'recordings.recordConsent': 'SELON LE PARAMÈTRE (fonction proposée, non codée : demande S2c-2b n° 2), recordings/service.ts l. 1078-1119 : ajoute une décision d’accord (`INSERT`, les décisions s’empilent). `decision` autre que `granted` (refus, retrait) arrête toutes les captures ouvertes de la réunion et retire leurs fichiers partiels sans retour (`endCapturesOf` l. 1067-1076, l. 1117) et met en file le signalement des partages actifs (l. 1114) ; l’audio déjà enregistré est gardé.',
-  'recordings.recoverCapture': 'SELON LE PARAMÈTRE (fonction proposée, non codée : demande S2c-2b n° 2), recordings/service.ts l. 978-1026 : `keep: false` retire sans retour le fichier partiel d’une capture interrompue (l. 985-992), la ligne de capture reste « non conservée » ; `keep: true` en fait un enregistrement neuf (l. 1005-1006), sauf accord retiré entre-temps (l. 1012-1022).',
+  'recordings.recordConsent': 'recordings/service.ts l. 1078-1119 : ajoute une décision d’accord (`INSERT`, les décisions s’empilent). `decision` autre que `granted` (refus, retrait) arrête toutes les captures ouvertes de la réunion et retire leurs fichiers partiels sans retour (`endCapturesOf` l. 1067-1076, l. 1117) et met en file le signalement des partages actifs (l. 1114) ; l’audio déjà enregistré est gardé. Reste une Modification : suite de R-31 (M3-M-1), un refus ou un retrait d’accord termine les captures ouvertes et retire leur partiel.',
+  'recordings.recoverCapture': 'recordings/service.ts l. 978-1026 : `keep: false` retire sans retour le fichier partiel d’une capture interrompue (l. 985-992), la ligne de capture reste « non conservée » ; `keep: true` en fait un enregistrement neuf (l. 1005-1006), sauf accord retiré entre-temps (l. 1012-1022). Reste une Modification : abandon d’une capture interrompue, de même nature que `recordings.abortCapture` (§ 2.2, détail).',
   'recordings.resumeCapture': 'recordings/service.ts l. 865-882 : reprend une capture en pause (`UPDATE` d’état) ; accord de départ plus en vigueur : capture arrêtée, partiel retiré (l. 870-872), suite du retrait d’accord.',
   'recordings.startCapture': 'recordings/service.ts l. 753-807 : crée une capture (ligne `recording_captures`, fichier partiel neuf en création exclusive) ; ne retire que son propre partiel vide en cas d’échec.',
   'recordings.stopCapture': 'recordings/service.ts l. 918-966 : termine la capture : le partiel prend son nom final sans rien remplacer et devient un enregistrement (`INSERT recordings`) ; accord de départ plus en vigueur ou aucun son : rien n’est conservé (l. 925-931, 949-962), suite du retrait d’accord.',
@@ -487,7 +493,7 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'resources.assign': 'resources/service.ts l. 400-445 : remplace en bloc les parts d’affectation d’un élément (`DELETE` puis `INSERT`, l. 427-430 ; une liste vide les retire), avant et après à l’historique : des parts, un détail (§ 2.2). `reconcile` (l. 321-347) reporte aussi, sur tous les projets modifiables, les parts d’une personne absorbée par une fusion de noms (constat, demande S2c-2b n° 6).',
   'timesheets.approve': 'timesheets/service.ts l. 945-1005 (`decide`) : pose un visa sur les temps d’une personne pour une période, ou change un refus en visa (`UPDATE` l. 980-988) ; ne retire que des visas sans effet que la période chevauche (l. 1001) ; un visa est un détail (§ 2.2) ; aucune heure touchée.',
   'timesheets.refuse': 'timesheets/service.ts l. 945-1005 (`decide`) : pose un refus motivé, ou en change le motif (`UPDATE` l. 980-988) ; ne retire que des visas sans effet chevauchés (l. 1001) ; aucune heure touchée.',
-  'timesheets.setFor': 'SELON LE PARAMÈTRE (fonction proposée, non codée : demande S2c-2b n° 1), timesheets/service.ts l. 507-622 (`set` avec `personId`) : saisit les temps d’une autre personne (`ON CONFLICT … DO UPDATE` sur la case, l. 584-597). Une case envoyée à `null` ou à zéro après arrondi efface la ligne d’heures de cette personne, note comprise, sans retour ni valeur à l’historique (l. 553, 557, 580-581) ; retire aussi ses refus couvrant un jour changé (l. 603-607). `timesheets.erasePerson` (Suppression) efface en bloc les heures d’une personne hors liste (l. 677-702).',
+  'timesheets.setFor': 'SELON LE PARAMÈTRE (`timesheetEntriesNeedDelete`, droit exigé : `timesheets.erasePerson` ; demande S2c-2b n° 1), timesheets/service.ts l. 507-622 (`set` avec `personId`) : saisit les temps d’une autre personne (`ON CONFLICT … DO UPDATE` sur la case, l. 584-597). Une case envoyée à `null` ou à zéro après arrondi efface la ligne d’heures de cette personne, note comprise, sans retour ni valeur à l’historique (l. 553, 557, 580-581) ; retire aussi ses refus couvrant un jour changé (l. 603-607). `timesheets.erasePerson` (Suppression) efface en bloc les heures d’une personne hors liste (l. 677-702).',
   'timesheets.setReviewSettings': 'timesheets/service.ts l. 909-939 : change le mode de validation des temps du projet et sa période (`ON CONFLICT … DO UPDATE` sur la ligne de réglage) ; les visas posés ne sont pas touchés.',
   'timesheets.unapprove': 'timesheets/service.ts l. 945-1005 (`decide`, l. 961-965) : retire le visa ou le refus posé sur une période (`DELETE` de sa ligne, l. 963, sans trace à l’historique) ; un visa est un détail (§ 2.2) : reste une Modification, la raison tient dans le corps ; aucune heure touchée.',
   // Hors des projets (S2c-2b).
@@ -502,7 +508,7 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'documents.recordTemplateVersion': 'REJEU, documents/service.ts l. 3786-3789 et `applyTemplateVersionRecord` l. 3749-3778 : ne peut porter que l’ajout d’une version en brouillon à un modèle ; ni effacement, ni archivage, ni remplacement d’une version.',
   'documents.setBindings': 'documents/service.ts l. 2004-2014 : remplace en bloc les correspondances d’une version de modèle en brouillon (`UPDATE` d’une colonne de sa ligne, l. 2009) ; des détails ; version publiée refusée.',
   'documents.setDeliverableTemplate': 'documents/service.ts l. 1289-1318 : pose, change ou retire (`templateId: null`, `DELETE` l. 1296) le lien entre un document attendu d’une méthode et un modèle (`ON CONFLICT … DO UPDATE`, l. 1307-1308) ; un lien propre au poste, détail ; aucun modèle touché.',
-  'documents.updateTemplate': 'SELON LE PARAMÈTRE (fonction proposée, non codée : demande S2c-2b n° 1), documents/service.ts l. 1981-2002 : change le nom ou la description du modèle (`UPDATE`) ; `archived: true` archive le modèle et `archived: false` le fait revenir (`archived_at`, l. 1993-1994) : aucune autre méthode n’archive un modèle de documents.',
+  'documents.updateTemplate': 'SELON LE PARAMÈTRE (`templateUpdateNeedsDelete`, droit exigé : `documents.discardTemplateDraft` ; demande S2c-2b n° 1), documents/service.ts l. 1981-2002 : change le nom ou la description du modèle (`UPDATE`) ; `archived: true` archive le modèle et `archived: false` le fait revenir (`archived_at`, l. 1993-1994) : aucune autre méthode n’archive un modèle de documents.',
   'methods.createDraft': 'core/methods.ts l. 385-531 : crée un brouillon de méthode (`INSERT method_versions`, l. 506-521) ; clé ou version déjà présente, ou clé d’un brouillon archivé : refus `CONFLICT` (l. 434-438, 462-464), jamais un remplacement.',
   'methods.updateDraft': 'core/methods.ts l. 533-562 : change le nom, la description et la définition d’un brouillon (`UPDATE` de sa ligne, l. 550-558 ; contenu d’une chose qui garde son identifiant, critère borné R1) ; version publiée refusée (l. 536) ; archiver un brouillon est `methods.archiveDraft`.',
   'packs.create': 'packs/service.ts l. 176-221 : ajoute une version de pack (`INSERT`, `applyRecord` l. 142-174) ; version existante refusée, jamais remplacée (l. 191-193).',
@@ -822,15 +828,22 @@ export function ruleActionsNeedDelete(then: readonly { readonly kind: string }[]
  *   carte).
  * - `survey.open` → `survey.removeResponse` (`surveyOpenNeedsDelete`).
  * - `survey.answer`, `survey.importResponse` → `survey.removeResponse` (`surveyAnswerNeedsDelete`).
+ * - `documents.updateTemplate` → `documents.discardTemplateDraft` (`templateUpdateNeedsDelete`) : la Suppression **hors des
+ *   projets** (`PROFILE_OUTSIDE_PROJECT_DELETE_METHODS`), les deux méthodes étant hors des projets ; seule méthode exigée qui
+ *   ne soit ni dans `PROFILE_DELETE_METHODS` ni `items.delete` (décision de la coordination après S2c-2b, demande 1).
+ * - `timesheets.setFor` → `timesheets.erasePerson` (`timesheetEntriesNeedDelete`) : la Suppression de Temps, même rubrique.
+ *   `timesheets.set` (ses propres heures) n'y est pas : remettre sa propre case à zéro reste une Modification.
  *
  * `connectors.apply` n'y est pas : son service redécide déjà `items.delete` pour le compte (demande 2 de S2c-1).
- * Les trois fonctions ne valent qu'**à l'origine** : le droit du rejeu se tranche en S3b. Rien n'est branché ici.
+ * Les cinq fonctions ne valent qu'**à l'origine** : le droit du rejeu se tranche en S3b. Rien n'est branché ici.
  */
 export const PROFILE_PARAMETER_DELETE_METHODS: Readonly<Record<string, string>> = {
   'automation.setDueRepeat': 'items.delete',
   'survey.open': 'survey.removeResponse',
   'survey.answer': 'survey.removeResponse',
   'survey.importResponse': 'survey.removeResponse',
+  'documents.updateTemplate': 'documents.discardTemplateDraft',
+  'timesheets.setFor': 'timesheets.erasePerson',
 };
 
 /**
@@ -880,6 +893,50 @@ export function surveyAnswerNeedsDelete(input: { readonly onDuplicate?: 'replace
   if (input === null || typeof input !== 'object') return true;
   const onDuplicate: unknown = input.onDuplicate;
   return onDuplicate !== undefined && onDuplicate !== 'keep';
+}
+
+/**
+ * Vrai si modifier un modèle de documents (`documents.updateTemplate`) peut l'**archiver** ou le **faire revenir** : le
+ * service exigera alors le droit de `documents.discardTemplateDraft` (Suppression hors des projets).
+ *
+ * Faux sans `archived` (`undefined`) : seuls le nom ou la description changent. Vrai dès que `archived` est donné — `true`
+ * archive, `false` fait revenir (src/backend/modules/documents/service.ts l. 1993-1994) — **même si le modèle est déjà dans
+ * cet état** : prudence assumée, la fonction ne voit pas le modèle (le service peut affiner sur l'état courant). Au plus
+ * prudent : toute autre valeur de `archived` répond vrai, `null` compris, et une entrée qui n'est pas un objet aussi.
+ */
+export function templateUpdateNeedsDelete(input: { readonly archived?: boolean | undefined }): boolean {
+  if (input === null || typeof input !== 'object') return true;
+  const archived: unknown = input.archived;
+  return archived !== undefined;
+}
+
+/**
+ * Vrai si saisir les temps d'une autre personne (`timesheets.setFor`) peut **effacer une ligne d'heures** : le service
+ * exigera alors le droit de `timesheets.erasePerson` (Suppression de Temps).
+ *
+ * Le service retire la ligne d'une case dont la quantité est `null`, ou nulle ou négative **après son arrondi au centième**
+ * (`roundAmount`, src/backend/modules/timesheets/service.ts l. 553, 557, 580-581) : le même arrondi est appliqué ici, par la
+ * même fonction (0,004 efface, 0,005 écrit 0,01). Vrai dès qu'une case est dans ce cas — **même si aucune ligne n'existe**
+ * pour elle, et même pour sa propre personne : prudence assumée, la fonction ne voit ni les lignes ni le compte (le service
+ * peut affiner). Faux pour un tableau vide et quand toutes les cases portent un nombre fini strictement positif après
+ * l'arrondi.
+ *
+ * Au plus prudent : répond vrai si l'entrée n'est pas un objet, si `entries` n'est pas un tableau, si une case n'est pas un
+ * objet (`null`, texte, case absente d'un tableau à trous : parcours par indice, `some` les sauterait) ou si sa quantité
+ * n'est pas un nombre fini (`undefined`, `NaN`, `Infinity`, texte, booléen).
+ */
+export function timesheetEntriesNeedDelete(input: { readonly entries: readonly { readonly quantity: number | null }[] }): boolean {
+  if (input === null || typeof input !== 'object') return true;
+  const entries: unknown = input.entries;
+  if (!Array.isArray(entries)) return true;
+  for (let i = 0; i < entries.length; i += 1) {
+    const cell: unknown = entries[i];
+    if (cell === null || typeof cell !== 'object') return true;
+    const quantity: unknown = (cell as { quantity?: unknown }).quantity;
+    if (typeof quantity !== 'number' || !Number.isFinite(quantity)) return true;
+    if (!(roundAmount(quantity) > 0)) return true;
+  }
+  return false;
 }
 
 /* --------------------------------------------------------------------------------------- S2b, point 4 : mots des refus */
