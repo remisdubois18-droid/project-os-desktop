@@ -30,9 +30,9 @@ const PLACES: PlaceVerdicts[] = [
   {
     place: 'rubrique reunions',
     count: 36,
-    byParameter: ['recordings.recordConsent', 'recordings.recoverCapture'],
+    byParameter: [],
     replay: [],
-    kept: ['meetings.removeAgendaPoint', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'recordingShares.purge', 'recordingShares.stop', 'recordings.abortCapture'],
+    kept: ['meetings.removeAgendaPoint', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'recordingShares.purge', 'recordingShares.stop', 'recordings.abortCapture', 'recordings.recordConsent', 'recordings.recoverCapture'],
   },
   {
     place: 'rubrique documents',
@@ -98,7 +98,7 @@ describe('S2c-2b, point 2 : verdicts de la relecture, place par place', () => {
     expect(PROFILE_DELETE_METHODS).toHaveLength(31);
   });
 
-  it('les raisons ne portent ni apostrophe droite ni le mot réservé de la garde SM-27', () => {
+  it('les raisons ne portent pas le mot réservé de la garde SM-27', () => {
     for (const [m, reason] of Object.entries(PROFILE_EDIT_METHODS)) {
       if (reason === null) continue;
       expect(/\bphases?\b/iu.test(reason), m).toBe(false);
@@ -106,8 +106,36 @@ describe('S2c-2b, point 2 : verdicts de la relecture, place par place', () => {
   });
 });
 
+describe('S2c-2c, point B : accord et reprise de capture, gardées en Modification', () => {
+  /** Fin exacte de la raison (décision 2 de la coordination au moment C de S2c-2b), recopiée en clair. */
+  const ENDING: Record<string, string> = {
+    'recordings.recordConsent': 'Reste une Modification : suite de R-31 (M3-M-1), un refus ou un retrait d’accord termine les captures ouvertes et retire leur partiel.',
+    'recordings.recoverCapture': 'Reste une Modification : abandon d’une capture interrompue, de même nature que `recordings.abortCapture` (§ 2.2, détail).',
+  };
+
+  it('les deux sont dans `PROFILE_KEPT_EDIT_METHODS`, après `recordings.abortCapture`, et demandent la Modification', () => {
+    const kept = PROFILE_KEPT_EDIT_METHODS as readonly string[];
+    const at = kept.indexOf('recordings.abortCapture');
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(kept.slice(at + 1, at + 3)).toEqual(['recordings.recordConsent', 'recordings.recoverCapture']);
+    for (const m of Object.keys(ENDING)) expect(profileRightOf(m), m).toBe('edit');
+  });
+
+  it('leur raison garde la description du corps (fichier et lignes), n’est plus « selon le paramètre » et finit par la raison décidée', () => {
+    for (const [m, ending] of Object.entries(ENDING)) {
+      const reason = PROFILE_EDIT_METHODS[m]!;
+      expect(reason.includes('SELON LE PARAMÈTRE'), m).toBe(false);
+      expect(reason.includes('fonction proposée'), m).toBe(false);
+      expect(reason.startsWith('recordings/service.ts l. '), m).toBe(true);
+      expect(reason.endsWith(` ${ending}`), m).toBe(true);
+    }
+    expect(PROFILE_EDIT_METHODS['recordings.recordConsent']).toContain('`endCapturesOf` l. 1067-1076');
+    expect(PROFILE_EDIT_METHODS['recordings.recoverCapture']).toContain('`keep: false` retire sans retour le fichier partiel d’une capture interrompue (l. 985-992)');
+  });
+});
+
 describe('S2c-2b : Réunions', () => {
-  it('les deux « selon le paramètre » restent ouvertes par la Modification de Réunions, à leur place (rien n’est déplacé avant la décision)', () => {
+  it('les deux méthodes d’accord et de reprise de capture, gardées en Modification, restent ouvertes par la Modification de Réunions seule', () => {
     const edit = onAlpha(prof({ reunions: 'edit' }));
     const others = onAlpha(prof({ pilotage: 'delete', temps: 'delete', documents: 'delete' }));
     for (const m of ['recordings.recordConsent', 'recordings.recoverCapture']) {

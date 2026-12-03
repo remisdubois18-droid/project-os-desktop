@@ -38,6 +38,8 @@ const EXPECTED_DELETE = Object.values(SECTION_2_2).flat();
 const EXPECTED_KEPT_EDIT = [
   'checklist.remove', 'checklist.removeList', 'comment.remove', 'label.detach', 'automation.markUndone', 'assistantFill.undo', 'assistantFill.fill', 'timesheets.unapprove',
   'meetings.removeAgendaPoint', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'recordings.abortCapture', 'recordingShares.stop', 'recordingShares.purge',
+  // S2c-2c, point B : accord et reprise de capture gardées en Modification (décision 2 de la coordination, moment C de S2c-2b).
+  'recordings.recordConsent', 'recordings.recoverCapture',
   'imports.mappings.delete', 'people.unmerge',
 ];
 const CASE_20 = ['methods.archiveDraft', 'boardmodel.archive', 'portfolio.archiveCriterion', 'documents.discardTemplateDraft', 'people.remove'];
