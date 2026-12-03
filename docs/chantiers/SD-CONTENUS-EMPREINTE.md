@@ -246,3 +246,81 @@ légitime rejoué, mutations, commandes et sorties réelles, limites, demandes. 
   Beta, son magasin tient le contenu) reçoit l'opération, le **rejeu pose les 55 octets de Beta sous la carte d'Alpha**, puis
   O **dépose le contenu au point sous Alpha** (`PUT` → 200) ; le même `GET` sous le jeton de Sacha rend alors **200 et les
   octets de Beta**. Condition : connaître l'empreinte et la taille. Non corrigé ici (rejeu et point) : demande D-2.
+
+#### 2026-12-03 — point 4 (mutations), contrôle de fin, limites et demandes
+
+- **Mutations** [Résultat vérifié] — chacune appliquée seule au code produit, `npx vitest run
+  tests/integration/sd-contenus-empreinte.test.ts` (24 essais), puis fichier rétabli (`git status` propre après) :
+
+  | Mutation | Résultat | Essais rougis |
+  |---|---|---|
+  | M1 décision retirée de `cardfile.add` | 10 rouges | refus carte (3 montages), « aucun octet de Beta sous Alpha », marque consommée, ajout refusé avant dépôt |
+  | M2 décision retirée de `meetings.addAttachment` | 9 rouges | refus réunion (3 montages), « aucun octet… », marque consommée (réunion) |
+  | M3 décision retirée de `sync.fetchContent` | 3 rouges | `fetchContent` (montages 1 et 2), empreinte non désignée sans requête |
+  | M4c, M4d accordé **sans marque** si le contenu est au magasin (carte, réunion) | 10 et 9 rouges | les mêmes que M1 et M2 |
+  | M4e, M4f marque ni consommée ni bornée par le `finally` (carte, réunion) | 1 rouge chacune | « la marque de dépôt est consommée » |
+  | M5a, M5b, M5c message distinct « existe mais non lisible » (carte, réunion, `fetchContent`) | 5, 4 et 2 rouges | les refus « présent ou non au magasin : même message » |
+  | M6 marque exigée aussi en espace individuel | 1 rouge | espace individuel |
+  | M7 marque exigée aussi au rejeu | 1 rouge | rejeu d'une opération reçue |
+  | M8 décision de `fetchContent` placée **après** `files.has` | 2 rouges | `fetchContent` (montages 1 et 2) |
+  | **M4a, M4b** marque non consommée, `finally` gardé | **0 rouge (survit)** | — |
+  | **M4g** marque consommée, `finally` sans effet (carte) | **0 rouge (survit)** | — |
+
+  **Deux mutations survivent** [Résultat vérifié] : consommation et `finally` se couvrent l'une l'autre **en séquence** (un
+  appel après l'autre) ; seule leur mutation commune rougit (M4e, M4f). Ce que chacune apporte seule n'est **pas essayé** :
+  la consommation ferme la fenêtre d'un second appel `fileRef` **pendant** l'appel `sourcePath` en cours (appels simultanés,
+  non déterministes depuis l'API) ; le `finally` retire la marque d'un rappel refusé **avant** d'atteindre la forme `fileRef`
+  (aucun moyen trouvé de provoquer ce refus depuis l'API). Limite écrite, pas de preuve.
+- **Contrôle à la fin** [Résultat vérifié] : `node scripts/controle/check-overlaps.mjs --statique --chantier
+  SD-CONTENUS-EMPREINTE` → « Verdict : aucun chevauchement trouvé », mêmes constats qu'au début (1 « à examiner » sur
+  `sync/recovery-fields.ts`, non touché ; 12 informations). `git fetch --all` : `claude/orch-sauvegarde` a avancé d'un commit
+  (`27fa182f5`, D-279 : `docs/DECISIONS.md` et `docs/chantiers/EQUIPE-DROITS.md` seulement) ; aucun commit d'une autre branche
+  sur `cardfiles/**`, `meetings/service.ts`, `sync/service.ts`, `sync/station.ts` depuis le début. Rien touché sous
+  `src/backend/modules/access/**`, ni aux essais de EQUIPE-DROITS, ni sous `.github/`. `npm run typecheck` : sans erreur ;
+  `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- **Fichiers modifiés** : `src/backend/modules/cardfiles/service.ts`, `src/backend/modules/meetings/service.ts`,
+  `src/backend/modules/sync/service.ts` (`fetchContent`, un import), `src/backend/modules/sync/content-reading.ts` (nouveau),
+  `src/backend/modules/sync/station.ts` (type d'un paramètre de deux fonctions, annonce P-6),
+  `tests/integration/sd-contenus-empreinte.test.ts`, `-monde.ts`, `-decision.test.ts`, `-client-modifie.test.ts` (nouveaux),
+  `tests/integration/sd-realign-refuse.test.ts` (deux attentes, annonce P-6), cette fiche (journal). Aucun contrat, aucune
+  migration, pas de catalogue, ni `types.ts`, ni `backend-app.ts`, ni `check-boundaries.mjs`.
+- **UC** : UC-42 (reste « non vérifié »), UC-37, UC-08. Statut : correctif **sur branche**, non intégré ; un essai existant
+  rouge (D-1) : **pas « terminé »**.
+
+##### Demandes au coordinateur
+
+- **D-1 (arrêt demandé par la consigne, point 2 : « si un parcours existant en dépend, s'arrêter et le demander »)** —
+  `tests/integration/copies-v2.test.ts`, essai « fetchContent : présent sans demande, récupéré et vérifié… » (l. 277-306) :
+  **rouge** depuis le correctif (`NOT_FOUND` « Contenu absent du point… » à la l. 295, au lieu de `fetched`). Le compte Lou y
+  lit Alpha **en partie** (rôle à règle « responsable = @moi ») et est **invité** de la réunion qui porte la pièce : le point
+  lui sert le contenu (règle L4.7 des invités, `authority.ts` l. 2333-2343), la règle « projet lu en entier » de ce correctif
+  le lui refuse sur le poste. [Supposé, lu dans le code] aucun écran n'emprunte cette voie pour un invité (ses pièces passent
+  par `sync.fetchCopyAttachment` ; `meetings.restoreAttachmentFile` exige la ligne `meeting_attachments`, qu'une copie
+  d'invité ne tient pas) : seul cet essai en dépend. Je ne l'ai pas modifié (hors des essais attribués). **Choix à trancher** :
+  (a) garder la règle écrite, au plus prudent, et faire changer l'attente de `copies-v2` (Lou lit Alpha en entier dans le
+  montage, ou attente `NOT_FOUND`) par son responsable ; (b) élargir la décision du poste à la règle du point : un contenu
+  listé par une **copie de réunion détenue** par le titulaire du jeton (`heldMeetingCopy`, même condition que
+  `sync.fetchCopyAttachment`) est lisible — élargissement de la consigne, dans `sync/content-reading.ts` et `fetchContent`
+  seulement. Ma proposition : (a), la voie des invités existe déjà ; (b) si la coordination tient à l'équivalence avec le point.
+- **D-2 (sécurité, hors de ce correctif : rejeu et point)** — la limite du client modifié est **mesurée**
+  (`sd-contenus-empreinte-client-modifie.test.ts`) : une opération `fileRef` poussée au point sans son contenu est acceptée,
+  un poste honnête qui tient l'empreinte la pose au rejeu et la dépose sous le projet cible, et le compte du client modifié
+  lit alors les octets au point. Pistes (propositions, non essayées) : le point refuse ou retient une opération qui porte une
+  référence tant que son contenu n'est pas déposé **sous le projet cible par le compte de l'opération** ; ou, au rejeu
+  « reçu », un poste ne pose un contenu de son magasin que s'il le tient déjà pour ce projet (clé empreinte + projet), et ne
+  dépose jamais au point un contenu qu'il n'a pas reçu ou déposé lui-même sous ce projet. À dire au propriétaire avec le
+  correctif (même condition : connaître l'empreinte et la taille).
+- **D-3 (à vérifier, même classe)** [Supposé, lu dans le code, **non mesuré**] — `documents.recordCreation`,
+  `documents.recordVersion`, `documents.recordTemplate*` prennent des `fileRefs` (au pluriel) et écrivent une ligne
+  `document_versions` qui **désigne** l'empreinte donnée ; `documents/index.ts` l. 116-125 (`recomputeTexts`) lit alors le
+  magasin par empreinte (`ctx.files.has` puis copie pour extraire le texte). Si ces méthodes sont servies au premier niveau à
+  l'origine, la même fuite existe par elles (texte extrait, puis fichier posé et déposé) — et la ligne ainsi écrite rendrait
+  le contenu « lisible » pour `sync.fetchContent`. Hors de mes fichiers : à mesurer et, s'il y a lieu, à corriger par le
+  responsable des documents.
+- **D-4 (EQUIPE-DROITS, lecture seule)** — citations de lignes décalées dans `src/core/access/profiles.ts` (l. 336, l. 440-457) :
+  valeurs au point 3.
+- **D-5 (information)** — `sync/station.ts` : type d'un paramètre élargi (annonce P-6 ci-dessus) ; `sd-realign-refuse.test.ts` :
+  deux attentes et le titre de l'essai changés ; le journal de l'étude SD-REALIGNEMENT-REFUSE (point 2, « présent sans
+  question au point ») décrit désormais l'état d'avant.
+- **D-6 (essais non faits)** — les deux mutations survivantes (M4a/M4b, M4g) ; la ligne de portée espace (versions de
+  modèles) n'est essayée que sur la décision seule (tables témoins), pas par `sync.fetchContent` de bout en bout.
