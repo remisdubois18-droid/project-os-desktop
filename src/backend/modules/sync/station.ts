@@ -372,7 +372,7 @@ export async function pruneUndesignatedContents(directory: string, designated: R
 }
 
 /** Empreintes désignées par les lignes des tables `managedFiles` (C5) de la copie. */
-export function designatedContents(db: SqliteDb, modules: readonly BackendModule[], present: ReadonlySet<string>): Set<string> {
+export function designatedContents(db: Pick<SqliteDb, 'all'>, modules: readonly BackendModule[], present: ReadonlySet<string>): Set<string> {
   const out = new Set<string>();
   for (const m of modules) {
     for (const f of m.replication?.managedFiles ?? []) {
@@ -392,7 +392,7 @@ export function designatedContents(db: SqliteDb, modules: readonly BackendModule
  * portée n'est pas prouvée ; seule la copie servie (`designatedContents` sur elle) peut alors désigner leur contenu.
  * Noms contrôlés comme `designatedContents` (identifiants SQL simples, cités).
  */
-export function designatedContentsOfProjects(db: SqliteDb, modules: readonly BackendModule[], present: ReadonlySet<string>, keep: (projectId: string) => boolean): Set<string> {
+export function designatedContentsOfProjects(db: Pick<SqliteDb, 'all'>, modules: readonly BackendModule[], present: ReadonlySet<string>, keep: (projectId: string) => boolean): Set<string> {
   const out = new Set<string>();
   for (const m of modules) {
     for (const f of m.replication?.managedFiles ?? []) {

@@ -92,6 +92,7 @@ import { quoteIdent } from '../../db/sqlite';
 import { sha256File } from '../../util/hash';
 import { differingTables, replicatedFingerprints } from './concordance';
 import { CONTENT_RECEPTION_IN_CYCLE, ContentFlows, contentPath, ManagedFiles, SPACE_SCOPE, type ContentCycle } from './contents';
+import { contentReadableByDesignation } from './content-reading';
 import { rowScopesOf, scopedLookup } from './scopes';
 import type { SecretStore } from '../../app/secrets';
 import { isStationHistory, stationDataOf } from './station';
@@ -1603,7 +1604,9 @@ export class SyncService {
 
   /**
    * Contenu géré à la demande (`sync.fetchContent`, REP-20261009-2230 §3 ; « Récupérer » des pièces jointes
-   * indisponibles) : déjà au magasin — `present` **sans aucune demande** ; sinon `GET /v1/contents/<empreinte>`
+   * indisponibles) : réservé au compte qui **lit** le contenu (`contentReadableByDesignation`, décidé avant le magasin et
+   * avant toute requête ; sinon `NOT_FOUND`, même message qu'un contenu absent du point) ; déjà au magasin — `present`
+   * **sans aucune demande** ; sinon `GET /v1/contents/<empreinte>`
    * en flux vers un temporaire, taille et empreinte vérifiées, rangé au magasin de l'espace — `fetched`.
    * `NOT_FOUND` pour `404`/`410` du point ; erreurs lisibles sans point ni jeton (`tokenFor`), transport
    * `UNSUPPORTED` (`pointRequest`), contenu non conforme `VALIDATION` — jamais un fichier tronqué au magasin.
@@ -1613,6 +1616,14 @@ export class SyncService {
     this.requireTokenHolder();
     const ref = fileRefSchema.parse({ sha256: params.sha256, size: params.size, fileName: 'contenu' });
     if (!this.files) throw new PosError('INTERNAL', 'Magasin des contenus non branché : récupération impossible.');
+    // Décision de lecture d'abord (SD-CONTENUS-EMPREINTE, CH-299) : avant le magasin et avant toute requête, le compte choisi
+    // doit lire en entier un projet dont une ligne gérée désigne l'empreinte (ou la ligne est de portée espace). Sinon le
+    // refus du contenu absent du point, mot pour mot, que le contenu soit au magasin de ce poste ou non : jamais un signe
+    // d'existence. Décision sans trace (`entireProjectsNow`).
+    const entire = await this.entireProjectsNow();
+    if (!contentReadableByDesignation(this.s.db, this.modules, ref.sha256, (projectId) => entire.has(projectId))) {
+      throw new PosError('NOT_FOUND', 'Contenu absent du point (jamais déposé, ou retiré).');
+    }
     if (this.files.has(ref)) return { state: 'present' };
     const token = this.tokenFor();
     const managed = new ManagedFiles(
