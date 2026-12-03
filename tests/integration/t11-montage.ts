@@ -124,7 +124,8 @@ export const forge = (x: BackendApp, from: OpRow, id: string, params: unknown): 
 
 
 /** Deux projets libres partagés avec Nina, des colonnes, des cartes ; échange complet fait. */
-export async function boards(w: World) {
+export async function boards(w: World, options: { suppression?: boolean } = {}) {
+  void options;
   const mk = async (name: string) => {
     const p = await w.a.call('projects.create', { name, methodKey: 'essai.libre' });
     await w.a.call('access.shareProject', { projectId: p.id, accountId: w.nina.id, level: 'write' });
