@@ -161,6 +161,8 @@ légitime rejoué, mutations, commandes et sorties réelles, limites, demandes. 
 
 ##### Journal de la relance 1
 
+- **2026-12-04 — Relance 1 reprise** à 22:53Z (`session_01FeHsbmKC1mQMs5P5Vq2mLC`, depuis la branche du chantier, fusion de `claude/orch-sauvegarde` `7098e144c` en première étape, niveau 3, Fable 5.2). *(Orchestrateur, D-281.)*
+
 
 - **2026-12-04, D-281 (ordre du propriétaire)** : relance 1 **interrompue** par la coordination peu après son lancement ; ses
   commits déjà poussés sur `claude/sd-contenus-empreinte` sont gardés ; la relance reprend, avec ses réponses du moment B (à faire
