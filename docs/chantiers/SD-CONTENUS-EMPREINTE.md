@@ -142,3 +142,7 @@ légitime rejoué, mutations, commandes et sorties réelles, limites, demandes. 
 
 ##### Journal de la relance 1
 
+
+- **2026-12-04, D-281 (ordre du propriétaire)** : relance 1 **interrompue** par la coordination peu après son lancement ; ses
+  commits déjà poussés sur `claude/sd-contenus-empreinte` sont gardés ; la relance reprend, avec ses réponses du moment B (à faire
+  relire), quand « tout le reste » sera fini. *(Orchestrateur, D-281.)*
