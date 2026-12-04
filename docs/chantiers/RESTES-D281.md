@@ -211,3 +211,23 @@ puis, pour le point 4 s'il change l'écran, les trois e2e nommés au point 4 par
 5. Vérifications : `npm run typecheck`, `npm run lint:boundaries`, vitest un à la fois (`restes-d281-*`, `bao14-*`) ;
    `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts`. Note de
    livraison au journal.
+
+- 2026-12-04 — **Lancement de la relance 2** (base `6867cedd1`, niveau 2, Sonnet 5.5). *(Orchestrateur, D-281.)*
+
+### Note de livraison (relance 2, session Sonnet 5.5, 2026-12-04)
+
+**UC couverts** : UC-25 (procès-verbal de campagne). Aucun contrat, aucune migration, aucun droit changé.
+
+**Fait (essais rouges d'abord, puis verts)** :
+- **R1** : plus de plafond silencieux dans `pvDialogProps`. Au-delà de 20 types (restriction + listes laissées vides), la restriction part telle quelle au contrat et la phrase « Ce modèle a plus de 20 types de liste : la génération limitée à une campagne sera refusée. » est ajoutée (une fois). Aucune liste ne montre tout le projet : chaque type ajouté est vide. Essai : la phrase, et le refus du contrat (« Une génération restreinte porte sur 20 types au plus. ») par `documentsParams['documents.generate']` ; exactement 20 types : pas de phrase.
+- **R2** : une phrase déjà présente dans `restrictNotes` n'est pas ajoutée une seconde fois (deux types au même libellé, deux restrictions, une phrase).
+- **R3** : `tests/unit-web/restes-d281-recette-versions.test.ts` (`openProcesVerbal` de `RecetteTab`) : v1 avec liste des réserves, v2 sans → `{ typeKey: 'reserve', itemIds: [] }` ; brouillon ignoré ; lecture du modèle refusée → restriction de la campagne et phrase prudente. **Mutation « dernière version seule » (`published?.bindings`) : essai rouge** ; rétablie, `git diff` vide sur `RecetteTab.tsx`.
+- **R4** : guide 05, trois retouches (anomalie reliée au cas de test ; modèle choisi à la main ou lecture refusée : autres listes non limitées, dit par la fenêtre ; « déclarez le rôle « réserves » »).
+
+**Fichiers** : `src/core/quality/proces-verbal.ts`, `tests/unit/restes-d281-pv-liste-vide.test.ts`, nouveau `tests/unit-web/restes-d281-recette-versions.test.ts`, `docs/guide/05-phases-jalons.md`, ce journal. `sources.ts`, le contrat, `GenerateDialog.tsx`, `RecetteTab.tsx` non modifiés.
+
+**Commandes** : `npm run typecheck` OK ; `npm run lint:boundaries` conformes ; vitest un à la fois : `restes-d281` 6 fichiers/23 essais, `bao14` 15 fichiers/111 essais, verts ; `node scripts/build.mjs` OK ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts` : 3 passés. Contrôle statique des chevauchements au début : aucun chevauchement.
+
+**Limites** : l'essai unit-web simule le lecteur (pas de deux versions publiées réelles) ; pas d'e2e sur un modèle de plus de 20 types ; pas de `npm run verify` (coordination). Aucune exécution GitHub Actions.
+
+**Question ouverte** : aucune nouvelle.

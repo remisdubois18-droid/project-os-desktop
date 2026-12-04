@@ -1,10 +1,10 @@
 /**
  * RESTES-D281, relance 1 (UC-25) — `pvDialogProps` : une liste du modèle dont le type n'est pas dans la restriction rendue par
  * `campaignRestriction` est laissée vide (`{ typeKey, itemIds: [] }`) et la fenêtre le dit ; jamais `@etapes` ni une clé hors du motif
- * du contrat ; un type une seule fois, 20 types au plus ; phrases exactes quand les correspondances ne sont pas lues.
+ * du contrat ; un type et une phrase une seule fois, plus de 20 types : phrase exacte et refus du contrat ; phrases exactes quand les correspondances ne sont pas lues.
  */
 import { describe, expect, it } from 'vitest';
-import type { Binding, ListBinding } from '../../src/core/contracts/api/documents';
+import { documentsParams, type Binding, type ListBinding } from '../../src/core/contracts/api/documents';
 import type { Item } from '../../src/core/contracts/entities';
 import { resolveQualityConfig } from '../../src/core/quality';
 import { campaignRestriction, pvDialogProps } from '../../src/core/quality/proces-verbal';
@@ -62,11 +62,32 @@ describe('pvDialogProps : une liste non limitée par la recette est laissée vid
     expect(p.restrictNotes).toHaveLength(2);
   });
 
-  it('au plus 20 types ; les phrases restent cohérentes', () => {
+  it('R1 : plus de 20 types : phrase exacte, restriction rendue telle quelle (jamais une liste complète), refus propre du contrat', () => {
     const many = Array.from({ length: 30 }, (_, i) => list(`s${i}`, `type_${i}`));
     const p = props(config, many);
+    const base = campaignRestriction(def, config, ITEMS, 'c1');
+    expect(p.restrictLists).toHaveLength(base.length + 30);
+    expect(new Set(p.restrictLists.map((r) => r.typeKey)).size).toBe(p.restrictLists.length);
+    // Chaque type ajouté est vide : aucune liste ne montre tous les éléments du projet.
+    expect(p.restrictLists.slice(base.length).every((r) => r.itemIds.length === 0)).toBe(true);
+    expect(p.restrictNotes).toContain('Ce modèle a plus de 20 types de liste : la génération limitée à une campagne sera refusée.');
+    expect(p.restrictNotes.filter((n) => n.startsWith('Ce modèle a plus de 20')).length).toBe(1);
+    const refus = documentsParams['documents.generate'].safeParse({ projectId: 'p1', templateId: 't1', fields: {}, restrictLists: p.restrictLists });
+    expect(refus.success).toBe(false);
+    expect(JSON.stringify(refus.error?.issues)).toContain('Une génération restreinte porte sur 20 types au plus.');
+  });
+
+  it('R1 : exactement 20 types : pas de phrase de dépassement', () => {
+    const base = campaignRestriction(def, config, ITEMS, 'c1');
+    const p = props(config, Array.from({ length: 20 - base.length }, (_, i) => list(`s${i}`, `type_${i}`)));
     expect(p.restrictLists).toHaveLength(20);
-    expect(new Set(p.restrictLists.map((r) => r.typeKey)).size).toBe(20);
+    expect(p.restrictNotes.some((n) => n.includes('plus de 20'))).toBe(false);
+  });
+
+  it('R2 : deux types au même libellé : la phrase n’est dite qu’une fois', () => {
+    const p = props(config, [list('a', 'type_a', 'Doublon'), list('b', 'type_b', 'Doublon')]);
+    expect(p.restrictLists.filter((r) => r.typeKey.startsWith('type_'))).toHaveLength(2);
+    expect(p.restrictNotes).toEqual([FIRST, 'Liste « Doublon » laissée vide : la recette ne limite pas ce type à une campagne.']);
   });
 
   it('versions publiées plus anciennes : leurs listes comptent (une liste absente de la dernière version est vide aussi)', () => {
