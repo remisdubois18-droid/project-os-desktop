@@ -288,7 +288,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
           <ul className="small">
             {sends.data!.map((s) => (
               <li key={s.id}>
-                {formatDateTime(s.at)} par {s.by} — « {s.subject} » à {s.recipients.join(', ')} — {s.outcome === 'sent' ? 'envoyé' : `échec : ${s.error ?? ''}`}
+                {formatDateTime(s.at)} par {s.by} — « {s.subject} » à {s.recipients.join(', ')}{s.attachment ? `, pièce jointe ${s.attachment.fileName}` : ''} — {s.outcome === 'sent' ? 'envoyé' : `échec : ${s.error ?? ''}`}
               </li>
             ))}
           </ul>
