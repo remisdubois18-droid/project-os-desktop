@@ -459,7 +459,8 @@ lignes du budget et le dit (« Coût des personnes non compté… »).
 
 Chantier BAO-24 (étapes 2a et 2b). Intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-12-01) ;
 Windows non vérifié. Courbe en S (étape 3, chantier FINITIONS-D280) : essayée sous Linux par le chantier (e2e
-`bao24-valeur-acquise.spec.ts`, thème clair et sombre), pas encore intégrée ; Windows non vérifié.
+`bao24-valeur-acquise.spec.ts`, thème clair et sombre), intégrée ; Windows non vérifié. La valeur acquise n'est connue qu'à la
+date d'état : sa « courbe » est aujourd'hui un point seul (les valeurs prévue et réelle, elles, sont cumulées par période).
 
 ## Charge et capacité
 
@@ -1008,7 +1009,7 @@ choisissez-le au Studio.
 
 **Raccord au budget.** Les commandes et factures liées à une ligne budgétaire sont montrées **sous** la ligne, dans
 l’onglet Budget et dans l’export du budget, à côté des montants saisis, qui ne sont jamais remplacés : par ligne liée, le
-nombre de commandes, le commandé, le facturé et la part payée (« dont payé »). Facturé ne vaut jamais payé : « dont payé :
+nombre de commandes, le facturé et la part payée (« dont payé »). Facturé ne vaut jamais payé : « dont payé :
 1 000 € » ne compte que les factures qui ont une date de paiement ; « dont payé : non connu » quand aucun type de facture
 lié ne désigne la date de paiement ; entre les deux, le montant payé suivi du nombre de factures d’un type sans date de
 paiement. Si le montant saisi diffère des pièces, la ligne porte « Écart avec les pièces : … » ; l’écart est dit sur la

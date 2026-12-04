@@ -445,3 +445,18 @@ dates), e2e aligné ; titre d'un essai ; guide 04 l. ~105 (« Pas d'arbre dans l
 essai (antérieur, à BAO-15 plus tard). Les six propositions de la session vont à la page des confirmations du propriétaire (la 4 :
 sur la ligne d'un parent, Début et Fin calculés mais Durée, marges et « Critique » sur ses dates propres). Intégrée dans
 `claude/orch-sauvegarde`. *(Orchestrateur, moment C, D-280.)*
+
+### 2026-12-04 — F1 : moment C et intégration (coordination)
+
+Relecture indépendante du moment C (niveau 1, Opus 5.5) : **« conforme avec réserves »**. Vérifié : trois séries en courbe, mêmes
+clés, tons et valeurs, tableau gardé, impression et export inchangés ; Pareto : part en barres et part cumulée en courbe, repère à
+80 %, `components/chart/**` non touché ; recalages des guides 06, 07, 03 justes sauf un ; mutation tuée. Repris à l'intégration par
+la coordination : (1) la copie sombre ne prouvait pas le mode sombre (thème posé sur la racine, graphique non redessiné : grille au
+jeton clair) : l'e2e choisit maintenant le thème comme la personne (événement `storage`, comme `bao-6-graphiques.spec.ts`), copie
+`bao24-05` refaite (grille au jeton sombre #2c3441, mesurée) ; la phrase du journal F1 sur « les couleurs de l'enveloppe commune »
+est remplacée par ce constat ; (2) guide 06 « Raccord au budget » : « le commandé » retiré (l'écran montre le nombre de commandes,
+le facturé et « dont payé ») ; (3) guide 06 : courbe en S « intégrée », et la limite dite : la valeur acquise n'est connue qu'à la
+date d'état, sa « courbe » est un point seul (à dire au propriétaire). Rejoués après correction : `bao24-valeur-acquise.spec.ts` et
+`gantt-arbre.spec.ts`, 2 réussis. Demandes F1-D1 (second axe du modèle commun, et deux tons trop proches en courbe) au titulaire
+de `components/chart/**`, plus tard ; F1-D2 (pointillé de la valeur planifiée) retenue (accessibilité, précédent de BAO-19).
+Intégrée dans `claude/orch-sauvegarde`. *(Orchestrateur, moment C, D-280.)*

@@ -141,12 +141,13 @@ test('budget : section « Valeur acquise » (4 j sur 4, plafond à 5 j, compte s
   // Thème sombre : même courbe, tons du thème.
   const surface = () => page.evaluate(`getComputedStyle(document.querySelector('[data-finance="valeur-acquise"]')).backgroundColor`) as Promise<string>;
   const light = await surface();
-  await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { setAttribute(n: string, v: string): void } } }).document.documentElement.setAttribute('data-theme', 'dark'));
+  // Choix du thème comme la personne (événement `storage`) : le graphique est redessiné aux jetons sombres (relecture du moment C de F1).
+  await page.evaluate("localStorage.setItem('projectos.ui.theme', 'sombre'); window.dispatchEvent(new StorageEvent('storage', { key: 'projectos.ui.theme' }))");
   await expect.poll(surface).not.toBe(light);
   await expect(chart).toHaveAttribute('data-chart-status', 'ready');
   await chart.scrollIntoViewIfNeeded();
   await shot(page, 'bao24-05-courbe-en-s-sombre', { hideNotifications: true });
-  await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { removeAttribute(n: string): void } } }).document.documentElement.removeAttribute('data-theme'));
+  await page.evaluate("localStorage.setItem('projectos.ui.theme', 'clair'); window.dispatchEvent(new StorageEvent('storage', { key: 'projectos.ui.theme' }))");
 
   // En équipe : Noé lit le budget, les ressources du projet et la valeur acquise, pas les taux → la phrase, aucun montant, aucun refus.
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
