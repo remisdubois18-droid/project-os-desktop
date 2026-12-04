@@ -81,15 +81,9 @@ function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & st
     'access.createAccount': (p) => svc().createAccount(p.name, p.note),
     'access.updateAccount': (p) => svc().updateAccount(p),
     'access.roles': () => svc().roles(),
-    // S1 (D-275) : le profil est déclaré au contrat ; la tranche du stockage le construit. D'ici là, refus net, rien d'écrit.
-    'access.createRole': (p) => {
-      if (p.profile !== undefined) throw new PosError('UNSUPPORTED', 'Les profils de droits ne sont pas encore disponibles dans cette version.');
-      return svc().createRole(p);
-    },
-    'access.updateRole': (p) => {
-      if (p.profile !== undefined) throw new PosError('UNSUPPORTED', 'Les profils de droits ne sont pas encore disponibles dans cette version.');
-      return svc().updateRole(p);
-    },
+    // Profils (S1, D-275 ; disponibles depuis S3a-2a) : le service crée, change et copie un profil par ces deux méthodes.
+    'access.createRole': (p) => svc().createRole(p),
+    'access.updateRole': (p) => svc().updateRole(p),
     'access.deleteRole': (p) => svc().deleteRole(p.id, p.rev),
     'access.assignments': () => svc().assignments(),
     'access.assign': (p) => svc().assign(p.accountId, p.roleId, p.scope),

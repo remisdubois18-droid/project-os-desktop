@@ -16,7 +16,12 @@
  *     ligne d'un rôle n'est lue que derrière la garde `profileOfRole(role) === undefined` ; `g.permissions` est le **calcul** ;
  *   - passage en équipe (`role?.permissions.some(… 'all' …)`) : lit un rôle servi par `toRole`, donc jamais la ligne d'un profil ;
  *   - `insertRole`, `createRole`, `updateRole`, `deleteRole` : paramètres de l'appel (`p.permissions`), préréglage, ou rôle
- *     servi par `toRole` (`source`, `current`, `next`) ; créer ou changer un profil est refusé avant le service jusqu'à S3a-2a.
+ *     servi par `toRole` (`source`, `current`, `next`) ;
+ *   - relu en S3a-2a (profils par les méthodes) : les lignes ajoutées lisent `p.permissions`, le **paramètre de l'appel**,
+ *     pour le refuser avec un profil (refus croisés) ou pour un rôle d'avant ; un profil est écrit avec des permissions
+ *     vides (`insertRole` : `profile === undefined ? p.permissions : []`) ; `updateRole` quitte par `updateProfile` avant
+ *     toute lecture de `current.permissions` dès que le rôle porte un profil ; `deleteRole` ne lit `current.permissions`
+ *     que pour un rôle qui n'est pas un profil ordinaire (`asProfile === null`), servi par `toRole`.
  *
  * Limite : la liste ne voit ni une déstructuration (`const { permissions } = role`) ni une lecture hors de ces deux dossiers.
  * Le second essai ci-dessous cherche les déstructurations ; hors des dossiers, relu à la main en S3a-1b (`grep` au journal).
@@ -37,12 +42,16 @@ const FROZEN: Record<string, string[]> = {
     'granted(g.permissions, g.projectId === null ? { kind: \'workspace\' } : { kind: \'project\', projectId: g.projectId }),',
     'return !!role?.permissions.some((p) => p.grant.kind === \'all\' && p.scope.kind === \'workspace\' && !p.rule);',
     'const role = this.insertRole({ name: this.freeRoleName(preset.name), description: preset.description, permissions: preset.permissions, fromPreset: preset.key });',
-    'JSON.stringify(p.permissions),',
-    '{ field: \'permissions\', before: null, after: this.permissionTexts(p.permissions) },',
-    'data: { summary: `Rôle « ${p.name} » créé${p.fromPreset ? ` (copie du préréglage « ${findPreset(p.fromPreset)?.name ?? p.fromPreset} »)` : \'\'} : ${plural(p.permissions.length, \'permission\', \'permissions\')}` },',
+    'const values = [id, p.name, p.description, JSON.stringify(profile === undefined ? p.permissions : []), p.fromPreset, now, this.s.actor.name, now, this.s.actor.name];',
+    'changes: [{ field: \'name\', before: null, after: p.name }, profile === undefined ? { field: \'permissions\', before: null, after: this.permissionTexts(p.permissions) } : { field: \'profile\', before: null, after: profileWords(profile) }],',
+    '? `Rôle « ${p.name} » créé${p.fromPreset ? ` (copie du préréglage « ${findPreset(p.fromPreset)?.name ?? p.fromPreset} »)` : \'\'} : ${plural(p.permissions.length, \'permission\', \'permissions\')}`',
+    'if (p.permissions !== undefined || p.fromPreset !== undefined || p.fromRole !== undefined) throw new PosError(\'VALIDATION\', \'Un profil se crée avec son réglage seul, sans permissions ni copie.\');',
     'let permissions = p.permissions ?? [];',
     'permissions = p.permissions ?? preset.permissions.map((x) => structuredClone(x));',
+    'if (p.permissions !== undefined) throw new PosError(\'VALIDATION\', \'Un profil se copie avec son réglage seul, sans permissions ni préréglage.\');',
     'permissions = p.permissions ?? structuredClone(source.permissions);',
+    'if (p.profile !== undefined && p.permissions !== undefined) throw new PosError(\'VALIDATION\', \'Un profil porte un réglage, jamais des permissions.\');',
+    'if (p.permissions !== undefined && current.profile !== undefined) throw new PosError(\'VALIDATION\', \'Ce rôle est un profil : il porte un réglage par rubrique, jamais des permissions.\');',
     'if (p.permissions) {',
     'const issues = this.validatePermissions(p.permissions);',
     'const next = { name: p.name ?? current.name, description: p.description ?? current.description, permissions: p.permissions ?? current.permissions };',
@@ -53,7 +62,7 @@ const FROZEN: Record<string, string[]> = {
     'const after = new Set(next.permissions.map(key));',
     'const touched = [...next.permissions.filter((x) => !before.has(key(x))), ...current.permissions.filter((x) => !after.has(key(x)))];',
     'JSON.stringify(next.permissions),',
-    '{ field: \'permissions\', before: this.permissionTexts(current.permissions), after: null },',
+    'changes: [{ field: \'name\', before: current.name, after: null }, asProfile === null ? { field: \'permissions\', before: this.permissionTexts(current.permissions), after: null } : { field: \'profile\', before: asProfile, after: null }],',
   ],
   'src/core/access/decision.ts': [
     'role.permissions.forEach((perm: AccessPermission, index) => {',

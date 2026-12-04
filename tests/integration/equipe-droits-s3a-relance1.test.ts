@@ -184,8 +184,8 @@ describe('S3a-1b, relance 1 — R1 : le partage simple retire « Partage : Suppr
   }, 120_000);
 });
 
-describe('S3a-1b, relance 1 — R5 : un rôle qui porte un profil ne se copie pas', () => {
-  it('copier un rôle système à profil, un profil ordinaire ou un profil illisible est refusé avec un motif, rien n’est écrit ; un rôle d’avant et « Partage : Propriétaire » se copient comme avant', async () => {
+describe('S3a-1b, relance 1 — R5, repris par S3a-2a (point 1) : un profil se copie par son réglage, jamais par des permissions', () => {
+  it('copier un profil (de base ou ordinaire) copie son réglage, jamais un rôle vide ; un profil illisible ou des permissions fournies à la main : refus avec un motif, rien n’est écrit ; un rôle d’avant et « Partage : Propriétaire » se copient comme avant', async () => {
     t = await team();
     insertProfileRole(t, 'profil-illisible', 'Profil illisible', '{"version":99}');
     const lisible = t.db().get<{ profile: string }>('SELECT profile FROM access_roles WHERE id = ?', SHARING_ROLE_IDS.read)!.profile;
@@ -196,13 +196,22 @@ describe('S3a-1b, relance 1 — R5 : un rôle qui porte un profil ne se copie pa
     expect(roles.find((r) => r.id === 'profil-illisible')?.profile).toBeNull();
     const rows = () => JSON.stringify(t!.db().all('SELECT * FROM access_roles ORDER BY id'));
     const before = rows();
+    // Avant S3a-2a (R5) : tout rôle à profil → `VALIDATION`, « Ce rôle porte un profil : il ne se copie pas ici. ».
+    // Depuis S3a-2a : des permissions fournies à la main ne se mêlent jamais à un profil ; un profil illisible ne se copie pas.
     for (const fromRole of [SHARING_ROLE_IDS.read, SHARING_ROLE_IDS.write, DELETE_SHARING_ROLE_ID, 'profil-ordinaire', 'profil-illisible']) {
-      const e = await refused(t.app.call('access.createRole', { name: `Copie de ${fromRole}`, fromRole }), 'VALIDATION');
-      expect(e.message, fromRole).toBe('Ce rôle porte un profil : il ne se copie pas ici.');
-      // Des permissions fournies à la main ne contournent pas le refus.
-      await refused(t.app.call('access.createRole', { name: `Copie de ${fromRole}`, fromRole, permissions: [] }), 'VALIDATION');
+      const e = await refused(t.app.call('access.createRole', { name: `Copie de ${fromRole}`, fromRole, permissions: [] }), 'VALIDATION');
+      expect(e.message, fromRole).toBe('Un profil se copie avec son réglage seul, sans permissions ni préréglage.');
     }
+    const e = await refused(t.app.call('access.createRole', { name: 'Copie de profil-illisible', fromRole: 'profil-illisible' }), 'VALIDATION');
+    expect(e.message).toBe('Ce profil est illisible sur ce poste : il ne se copie pas.');
     expect(rows()).toBe(before);
+    // Un profil lisible se copie : le réglage de la source, des permissions vides — jamais un rôle d'avant vide.
+    for (const fromRole of [SHARING_ROLE_IDS.read, SHARING_ROLE_IDS.write, DELETE_SHARING_ROLE_ID, 'profil-ordinaire']) {
+      const made = await t.app.call('access.createRole', { name: `Copie de ${fromRole}`, fromRole });
+      expect(made.profile, fromRole).toEqual(roles.find((r) => r.id === fromRole)!.profile);
+      expect(made.permissions).toEqual([]);
+      expect(t.db().get<{ profile: string | null }>('SELECT profile FROM access_roles WHERE id = ?', made.id)!.profile).not.toBeNull();
+    }
 
     const legacy = await t.app.call('access.createRole', { name: 'Rôle d’avant', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
     const copy = await t.app.call('access.createRole', { name: 'Copie du rôle d’avant', fromRole: legacy.id });
