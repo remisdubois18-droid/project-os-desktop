@@ -16,6 +16,7 @@ import { toIsoDate } from '../../../../core/domain/dates';
 import { findType } from '../../../../core/domain/method-model';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { callIfAllowed } from '../../../components/permissions';
 import { PhraseRestore, usePhraseBody } from '../../../components/send-by-mail/phrase';
 import { useMinutesPhrases } from '../../../components/send-by-mail/PhraseSettings';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
@@ -268,12 +269,13 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
 
 export function MicrosoftMeetingPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const uid = useId();
-  const accounts = useQuery(() => call('connectors.m365Accounts'), []);
+  const accounts = useQuery(() => callIfAllowed('connectors.m365Accounts', undefined), []);
   const projectId = ctx.project.project.id;
-  const sends = useQuery(() => call('connectors.m365Sends', { projectId }), [projectId]);
+  const sends = useQuery(() => callIfAllowed('connectors.m365Sends', { projectId }, projectId), [projectId]);
   const [accountId, setAccountId] = useState('');
   const connected = (accounts.data ?? []).filter((a) => a.mine && a.state === 'connected' && (a.uses.invitation || a.uses.mail));
-  // Aucun compte connecté relié par le compte actif (ou lecture refusée par ses droits) : le panneau ne rend rien.
+  // Aucun compte connecté relié par le compte actif (ou lecture sans le droit `import:view` : `callIfAllowed` s'abstient, aucun refus inscrit ;
+  // une décision « partielle » vaut abstention, RESTES-D281) : le panneau ne rend rien.
   if (connected.length === 0) return null;
   const account = connected.find((a) => a.id === accountId) ?? connected[0]!;
   const mine = (sends.data ?? []).filter((s) => s.meetingId === ctx.meetingId);
