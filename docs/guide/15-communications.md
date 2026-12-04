@@ -83,16 +83,21 @@ L’envoi est refusé avant tout aperçu si l’objet est vide ou s’il reste u
 
 Limites : les adresses saisies **ne sont gardées nulle part par l’écran** (boîte refermée puis rouverte : champ vide) ; la
 **trace** d’un envoi (destinataires et objet, jamais le texte) est celle de la voie employée : celle de la messagerie du
-projet suit le projet d’un poste à l’autre, comme aujourd’hui. La liste des envois de la messagerie du projet ne nomme pas
-la pièce jointe ; le Journal du projet garde son nom, sa version, son format et son empreinte, jamais son contenu. Le
+projet suit le projet d’un poste à l’autre, comme aujourd’hui. La liste des envois de la messagerie du projet (page
+« Connecteurs », « Envois ») nomme la pièce jointe d’un envoi fait depuis cette version, après les destinataires
+(« , pièce jointe CR-R-1-v1.docx ») ; la trace garde aussi sa taille et son empreinte, jamais son contenu. Les envois
+faits avant cette version restent affichés sans pièce, même s’ils en avaient une. Le Journal du projet garde le nom de
+la pièce, sa version, son format et son empreinte, jamais son contenu. Le
 même texte renvoyé dans la minute aux mêmes destinataires par la messagerie du projet est refusé, même avec une autre
 pièce : attendez la minute suivante.
 
 **Adresses dans le Journal (messagerie du projet).** Chaque envoi réussi par la messagerie du projet inscrit au Journal du
 projet un événement « envoyé » dont le résumé cite l’objet et **les adresses des destinataires en clair** (jamais le
 texte). Cet événement suit le projet : il part avec l’**export** du projet et avec la **synchronisation d’équipe** vers
-les autres postes. L’export anonymisé ne masque pas encore ces adresses : c’est l’objet du chantier SAV-ANON-COURRIELS,
-pas encore livré. N’employez donc pas cette voie pour des adresses qui ne doivent pas figurer au Journal du projet.
+les autres postes. Ces adresses restent au Journal, comme pour un envoi par Microsoft 365.
+L’**export anonymisé** les remplace par des adresses fictives, dans ce résumé comme dans la trace de
+l’envoi ; l’export complet et la synchronisation d’équipe les gardent en clair. N’employez donc pas cette voie pour des
+adresses qui ne doivent pas figurer au Journal du projet.
 
 **Pièce jointe : ce que l’aperçu montre.** Sans pièce jointe, le message montré est le message remis, octet
 pour octet (essayé). Avec une pièce jointe, l’écran ne montre pas le contenu encodé de la pièce (« non affiché ici ») :
