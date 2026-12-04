@@ -189,5 +189,45 @@
 
 ### Journal de F3
 
+- **Début (2026-12-04, session F3, branche `claude/finitions-f3-complements` partie de `93371cf90`).** `git fetch --all --prune` ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier FINITIONS-D280` : « aucun chevauchement trouvé », 0 bloquant,
+  4 « à examiner » (aucun ne porte sur un fichier de F3 hors `archive-paths.ts`, ligne TECH.chemin-archive de la coordination :
+  attribution prévue par la consigne, annonce P-6 au point 6) et 2 informations (CH-134 `bao16-portfolio.ts` avec SD ; balayage
+  des fuites avec SEC, annonce P-6 au point 5). Branches non intégrées : relevé des commits postérieurs au 2026-11-25 qui touchent
+  un fichier de F3 sur toutes les branches `origin/claude/*` ; les seuls sont des commits de chantiers déjà intégrés (contenu égal
+  à la tête, ex. `ee550d974` EQUIPE-DROITS 1b : `git diff ee550d974 origin/claude/orch-sauvegarde --
+  tests/integration/acces-fuites-balayage-complet.test.ts` vide ; `db2834bf1`/`7944ab9c3` BAO-7 : `WeatherTag` et
+  `PortfolioWeather.tsx` présents sur la tête). Rien d'autre en cours sur ces fichiers.
+- **Point 1, BAO-18-D4 — fait (commit « F3 point 1 »).** Relevé sur la tête : `runCardCopy` appelait `items.create` à la l. 119
+  de `card-copy-run.ts` (sans `parentId`) ; `checkParent` l. 507-525 de `items.ts` (refus `VALIDATION`, détail `[{ path:
+  'parentId' }]`) ; `STATUS_HELP` l. 9-10, `statusCreated` l. 30, appel l. 63 de `status-repeat-screen.ts`, essais l. 15 et
+  l. 49 : tels que cités. Guide 04 : la puce est l. 911.
+  - *Avant* : l'action suivante d'une sous-tâche était créée à la racine (aide, guide et deux essais le disaient).
+  - *Après* : `runCardCopy` reçoit une option `{ keepParent }` (6e argument, `CopyOptions`) passée **seulement** par
+    `runStatusRepeat` ; avec elle, `items.create` reçoit `parentId` ; un refus `VALIDATION` dont un détail porte le chemin
+    `parentId` déclenche **un seul** second `items.create` sans parent ; `CopyResult.parentDropped` (facultatif, pour ne pas
+    retoucher les essais de T5 qui bâtissent un `CopyResult` à la main) et `StatusRepeatResult.parentDropped` le disent ;
+    `statusCreated(ref, due, skipped, parentDropped)` ajoute `STATUS_PARENT_DROPPED` (« L’élément parent de l’action terminée
+    n’a pas pu être repris (supprimé entre-temps) : l’action suivante est créée sans parent. ») ; l'écran (l. 63) passe le champ.
+    Tout autre refus (`FORBIDDEN`, `VALIDATION` sur un autre chemin ou sans détail) reste un échec sans repli. La copie Kanban
+    (`use-card-copy.ts`) et la répétition par date (`automation-due.ts`) ne passent pas l'option : inchangées (non touchées).
+    `STATUS_HELP`, guide 04 (l. 911-912) et les deux essais (attente « élément parent » inversée) recalés.
+  - *Essais* (rouges d'abord : 5/6 et 3/3 en échec avant le code) : `tests/unit/finitions-f3-copie-parent.test.ts` (6, `call`
+    simulé : sans option jamais de `parentId` ; repli unique ; second refus sans troisième appel ; autres refus sans repli) ;
+    `tests/integration/finitions-f3-parent-suivant.test.ts` (3, vrai module : parent repris en un seul `items.create` ; parent
+    supprimé par `items.delete` → deux `items.create`, le second sans clé `parentId`, action à la racine, échéance suivante ;
+    action sans parent). Rejeu, un vitest à la fois, des 19 fichiers qui citent `runStatusRepeat`, `runCardCopy` ou
+    `status-repeat` : tous verts (dont `t5-copie` 11, `t5-deux-postes` 8, `t6-copie-api` 8, `t7-copie-listes` 6, `t10-cases` 10 + 1
+    ignoré, `bao18-repetition-suite` 5, `bao18-repetition-ecrans` 12) ; `t5-textes` 8 verts. `npm run typecheck` : 0 erreur ;
+    `npm run lint:boundaries` : conformes.
+  - *Mutations* : `keepParent: false` dans `status-repeat-run.ts` → 2 échecs sur 3 (intégration) ; `isParentRefusal` toujours vrai
+    → 1 échec sur 6 (unitaire). Fichiers rétablis.
+  - *Limites* : si la suite s'arrête en route (statut « partiel »), la phrase `statusPartial` ne dit pas le parent abandonné
+    (`statusCreated` seul est cité par la consigne). L'e2e `bao18-repetition.spec.ts` n'est pas rejoué ici (aucun parent dans son
+    parcours).
+  - *Proposition (question ouverte de la fiche BAO-18 l. 290, rien changé)* : l'étape reprise reste l'étape courante du projet.
+    Proposition au plus prudent : la garder ainsi (une action suivante créée dans une étape close serait invisible des écrans de
+    l'étape en cours) ; au propriétaire.
+
 ### Journal de F4
 
