@@ -250,6 +250,42 @@
     (`push('note', a.notes)`) sont hors de la demande et lues comme avant.
   - *Demande F3-1 (au titulaire de `src/core/domain/rich-text.ts`)* : retirer « Rien ne l'utilise encore » du commentaire de
     `renderPlain` (utilisé désormais par `search/service.ts` et `kanban-filter.ts`).
+- **Point 3, BAO-7-D16 — fait (commit « F3 point 3 »).** Relevé sur la tête : « Détails par projet » l. 81-84 de
+  `portfolio-print.ts` (11 colonnes, « Projet » en tête) ; `exportPortfolio` (29 lignes) dans `bao16-portfolio.ts` ;
+  `reads.ts` l. 91-96 (`checkServiceWrite`, action `update`) ; `PortfolioWeather.tsx` l. 74-80 (date du point montrée) ;
+  `REPORT_PROJECTS_MAX` = 2000 (`reports.ts` l. 114) ; guide 07 l. 64-66 (« pas encore intégré ») et l. 80-81 (« ne reprend pas
+  encore cette colonne ») : tels que cités.
+  - *Avant* : l'export ne contenait pas la météo ; le guide le disait.
+  - *Après* : `PortfolioPrintInput.weather` (facultatif, `ReadonlyMap<projectId, WeatherLevel>`) ; colonne « Météo » insérée
+    juste après « Projet » dans « Détails par projet » seulement (un seul `PrintDocument` : PDF et classeur) ; cellule
+    `weatherText(niveau)` (`src/core/reports/weather.ts`), sinon `NO_VALUE` « — » sans point. `exportPortfolio` : décision à
+    blanc sans trace `session.checkServiceWrite({ operation: { kind: 'portfolioExport', … }, action: 'update', method:
+    'report.latestByProject', target: { projectId: null } })` dans un `try` (échec → non) ; accordée : un seul appel
+    `ctx.app.call('report.latestByProject', { projectIds })` sous les droits du compte, sur les `REPORT_PROJECTS_MAX` premiers
+    projets du fichier ; refusée : aucun appel, « — » partout. Guide 07 : paragraphe de l'export (l. 54-71) dit la colonne, les
+    cas « — » et l'absence de trace ; « pas encore intégré » (l. 64-66) recalé — la colonne « Dépassement du payé » et « (lignes
+    lues) » sont dans le code de la tête (`portfolio-print.ts` l. 65) ; phrase l. 80-81 recalée.
+  - *Recalage de positions (dit ici, annonce P-6 à BAO-16 et à BAO-8)* : `tests/unit/bao-16-portefeuille-document.test.ts`
+    l. 38, 41-42 et 67 (indices +1) **et l. 48** (aide `cells`, `.slice(8, 10)` → `.slice(9, 11)`), hors des lignes citées par la
+    consigne (« l. 37-43 et 67 ») mais de même nature (position d'une colonne de « Détails par projet ») : sans elle l'essai
+    restait rouge ; `tests/integration/bao-16-portefeuille.test.ts` l. 93-94 (`detail[5]` → `detail[6]`, `slice(5, 9)` →
+    `slice(6, 10)`). Aucune autre attente changée.
+  - *Essais* (rouges d'abord : 2/2 et 2/2) : `tests/unit/finitions-f3-portefeuille-meteo.test.ts` (2 : position, mots, « — »
+    sans lecture) ; `tests/integration/finitions-f3-portefeuille-meteo.test.ts` (3 : compte qui lit tout, PDF et classeur ;
+    compte sans `report.latestByProject` — rôle `group portfolio` + `projects.list`, `projects.get`, `items.list` — fichier
+    écrit, « — » partout, `access.denied` inchangé, et témoin : l'appel direct est refusé et inscrit +1 ; lecteur d'un seul
+    projet avec l'export sur l'espace : météo de son projet, comme l'appel direct, sans trace). Rejeu, un vitest à la fois,
+    des 13 fichiers qui citent l'export du portefeuille : tous verts (`bao-16-portefeuille` 9, `bao8-portefeuille-marque` 20,
+    `export-chemin-dossier` 24, `coord-d268-relance3-portefeuille` 6, `equipe-droits-2-portefeuille-marque` 5, `bao-7-portefeuille`
+    unit-web 9…). `typecheck` 0 erreur, `lint:boundaries` conformes.
+  - *Mutations* : décision à blanc retirée (appel toujours fait) → 1 échec sur 3 (compte sans droit) ; météo non passée au
+    document → 2 échecs sur 3. Rétablis.
+  - *Limites* : la borne de 2 000 projets n'a pas d'essai (2 001 projets à créer) ; elle est lue dans le code (`slice(0,
+    REPORT_PROJECTS_MAX)`). Si `report.latestByProject` échoue alors que la décision à blanc l'accorde, l'export échoue (pas de
+    repli silencieux).
+  - *Proposition (au plus prudent, rien fait)* : la date du point, montrée à l'écran (`PortfolioWeather.tsx` l. 74-80), n'est pas
+    reprise dans le fichier ; si le propriétaire la veut, l'écrire dans la même cellule (« ⛅ À surveiller · 20/01/2031 »), sans
+    nouvelle colonne.
 
 ### Journal de F4
 
