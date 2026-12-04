@@ -197,6 +197,33 @@ describe('S3a-2a, point 1 : un profil se crée, se donne, se change, se supprime
   }, 120_000);
 });
 
+describe('S3a-2a, point 1 : le N+1 d’un compte à profil donné par l’onglet Partage', () => {
+  it('Sophie lit Alpha dès que Paul y a « Contributeur », jamais plus que lui : aucune écriture ; le profil retiré, elle ne lit plus', async () => {
+    t = await team();
+    const { alpha, task } = await rubricsOf(t);
+    await t.as(t.admin.id);
+    const contributeur = await t.app.call('access.createRole', { name: 'Contributeur', profile: CONTRIBUTEUR });
+    await t.as(t.sophie.id);
+    await refused(t.app.call('items.list', { projectId: alpha.id }));
+    await t.as(t.marc.id);
+    const view = await t.app.call('access.shareProject', { projectId: alpha.id, accountId: t.paul.id, level: 'profile', profileId: contributeur.id });
+    expect(view.managerReaders).toEqual([{ accountId: t.sophie.id, name: 'Sophie', viaName: 'Paul' }]);
+    await t.as(t.sophie.id);
+    expect(await t.app.call('items.list', { projectId: alpha.id })).toHaveLength(3);
+    await refused(update(t, task.id, 'Refusé : Sophie ne fait que lire'));
+    await refused(remove(t, task.id));
+    // Jamais plus que Paul : chaque capacité que Sophie tient sur Alpha, Paul la tient aussi.
+    const sophie = await t.effective(t.sophie.id, alpha.id);
+    const paul = await t.effective(t.paul.id, alpha.id);
+    const more = [...sophie].filter(([method, decision]) => decision === 'granted' && paul.get(method) === 'denied').map(([method]) => method);
+    expect(more).toEqual([]);
+    await t.as(t.marc.id);
+    await t.app.call('access.shareProject', { projectId: alpha.id, accountId: t.paul.id, level: 'none' });
+    await t.as(t.sophie.id);
+    await refused(t.app.call('items.list', { projectId: alpha.id }));
+  }, 120_000);
+});
+
 describe('S3a-2a, point 1 : pas d’élévation à la création et au changement d’un profil', () => {
   it('Zoé ne tient que « Modifier un rôle » : elle ne passe pas « Contributeur » en Suppression, ni en rien d’autre ; refus inscrit, ligne inchangée', async () => {
     t = await team();
