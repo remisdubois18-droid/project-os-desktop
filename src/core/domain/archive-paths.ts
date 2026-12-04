@@ -80,9 +80,9 @@ function headOf(s: string, length: number): string {
 
 /**
  * Nom de fichier portable à partir d'un nom quelconque (nom d'origine d'un fichier, titre) : caractères interdits, contrôles
- * C0, DEL (U+007F, RESTES-D281) et C1, non-caractères et moitiés isolées de paires UTF-16 remplacés par `_`, blancs regroupés, points et espaces de bord retirés, longueur
- * bornée sans jamais couper une paire (revue MC50-CO-1), nom réservé évité ; `fallback` si rien ne reste. Règle unique
- * des fichiers que le logiciel écrit dans l'espace.
+ * C0, DEL (U+007F, RESTES-D281) et C1, non-caractères et moitiés isolées de paires UTF-16 remplacés par `_`, blancs
+ * regroupés, points et espaces de bord retirés, longueur bornée sans jamais couper une paire (revue MC50-CO-1), nom réservé
+ * évité ; `fallback` si rien ne reste. Règle unique des fichiers que le logiciel écrit dans l'espace.
  */
 export function portableFileName(name: string, fallback: string, maxLength: number): string {
   const cleaned = name
