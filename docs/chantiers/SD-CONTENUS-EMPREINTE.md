@@ -121,24 +121,43 @@ légitime rejoué, mutations, commandes et sorties réelles, limites, demandes. 
 - **D-1, tranchée (a), au plus prudent** : la règle « le compte lit en entier un projet dont une ligne désigne le contenu » est
   gardée pour `sync.fetchContent` ; un invité obtient les pièces d'une réunion par sa voie propre (`sync.fetchCopyAttachment`, copie
   détenue), jamais par `sync.fetchContent`. L'attente de `tests/integration/copies-v2.test.ts` (essai « fetchContent : présent sans
-  demande, récupéré et vérifié… », l. 277-306) est changée par cette relance : pour Lou (lecture partielle d'Alpha, invitée de la
-  réunion), `sync.fetchContent` rend `NOT_FOUND` « Contenu absent du point (jamais déposé, ou retiré). », sans requête ; le même
-  contenu reste obtenu par `sync.fetchCopyAttachment` (attente ajoutée si l'essai n'en a pas) ; le cas « présent puis récupéré »
-  est gardé pour un compte qui lit Alpha en entier (ajouté au même essai). Annonce P-6 au journal au chantier qui tient
-  `copies-v2.test.ts` (titulaire dit par le registre). *(Orchestrateur, moment B, D-274.)*
+  demande, récupéré et vérifié… ») est changée par cette relance : **corps de l'essai l. 276-306, sans toucher l'aide `chain`** ;
+  sous Lou (lecture partielle d'Alpha, invitée de la réunion), `NOT_FOUND` « Contenu absent du point (jamais déposé, ou retiré). »
+  deux fois (contenu absent puis présent au magasin), sans requête ; `fetched`, `present` et taille fausse → `VALIDATION` passent
+  sous un compte qui lit Alpha en entier (poste joint dans l'essai avec un jeton de Camille, contenu retiré du magasin pour obtenir
+  `fetched`) ; le même contenu reste obtenu par Lou par `sync.fetchCopyAttachment` (attente ajoutée si l'essai n'en a pas) ; garder
+  un cas où le point répond 404/410 pour une empreinte **désignée** (contenu retiré du point), ou nommer l'essai qui le couvre déjà
+  (`SHA_ABSENT`, l. 298, est désormais refusé sur le poste, sans requête). Annonce P-6 au journal du chantier K, d'où vient l'essai
+  (`docs/chantiers/K-collaboration.md` l. 12659 ; le registre ne nomme pas d'autre titulaire). **Limite à dire au propriétaire,
+  avec D-2** : un invité, ou un lecteur partiel invité, ne récupère plus un contenu par son empreinte nue (`sync.fetchContent`) ;
+  il garde les pièces de la réunion par la copie. *(Orchestrateur, moment B, D-274 ; corrigé après relecture, D-281.)*
 - **D-2** : limite réelle du point (client modifié), mesurée ; portée à une tranche SD ultérieure (point et rejeu), niveau 3, avec
   les deux pistes de la session ; **à dire au propriétaire** avec ce correctif. *(Orchestrateur, moment B, D-274.)*
 - **D-3** : non atteignable à l'origine : `documents.recordCreation`, `recordVersion`, `recordTemplate*` sont des méthodes de rejeu
   seulement, refusées `FORBIDDEN` au premier niveau par la garde du dispatcher (`src/backend/api/dispatcher.ts` l. ~298-307,
   `REPLAY_ONLY_METHODS` de `src/core/contracts/capture.ts` l. ~63-77 ; relecture du moment A du correctif). La relance **l'écrit au
   journal avec une attente** (un appel de premier niveau de `documents.recordVersion` avec un `fileRefs` étranger : `FORBIDDEN`,
-  rien d'écrit). *(Orchestrateur, moment B, D-274.)*
+  rien d'écrit ; l'essai passe des **paramètres valides**, le schéma étant contrôlé avant la garde, `dispatcher.ts` l. 287-297, sinon
+  il obtient `VALIDATION`). **Voie du rejeu** : une opération `documents.record*` poussée par un client modifié avec un `fileRefs`
+  étranger relève de D-2 ; un `recordTemplate*` écrirait une ligne de portée espace, lisible par tout compte via `sync.fetchContent` :
+  à inscrire dans la tranche D-2. *(Orchestrateur, moment B, D-274 ; complété après relecture, D-281.)*
 - **D-4** : notée pour EQUIPE-DROITS (citations de `profiles.ts`). **D-5** : notée. **D-6** : la relance **tue les deux mutations
-  survivantes** (M4a/M4b, M4g) par des essais, ou dit pourquoi elles sont équivalentes ; elle essaie la ligne de portée espace
+  survivantes** (M4a/M4b, M4g) par des essais **au niveau du service** (`deps.call` témoin), dans
+  `tests/integration/sd-contenus-empreinte*`, sans couture ajoutée au produit (M4a/M4b : le témoin rappelle deux fois la forme
+  `fileRef`, le second rappel doit être refusé ; M4g : le témoin lève avant la forme `fileRef`, un appel direct `fileRef` ensuite doit
+  être refusé) ; elle essaie la ligne de portée espace
   (versions de modèles) par `sync.fetchContent` de bout en bout. *(Orchestrateur, moment B, D-274.)*
 - **Relance 1** : même branche `claude/sd-contenus-empreinte`, fusionner d'abord `claude/orch-sauvegarde` ; fichiers : ceux de la
-  consigne, plus `tests/integration/copies-v2.test.ts` (attentes de l'essai l. 277-306 seulement). Journal sous « ##### Journal de la
-  relance 1 ». *(Orchestrateur, moment B, D-274.)*
+  consigne, plus `tests/integration/copies-v2.test.ts` (corps de l'essai l. 276-306 seulement). Conflit attendu à la fusion, dans cette fiche
+  seulement : garder en entier le journal de la session, puis la section du moment B, puis le journal de la relance 1. Journal sous
+  « ##### Journal de la relance 1 ». *(Orchestrateur, moment B, D-274 ; complété après relecture, D-281.)*
+- **Ajout de la relance (signalé par la relecture du moment B, choix de la coordination au plus prudent, D-267)** : `teamSpace()`
+  rend `false` si `access_settings` est illisible (`src/backend/modules/cardfiles/service.ts` et `src/backend/modules/meetings/service.ts`,
+  bloc `catch`) : la marque n'est alors pas exigée, la garde s'ouvre en cas d'erreur. La relance la **ferme** : réglage illisible →
+  traité comme un espace d'équipe (marque exigée), refus clair si la marque manque ; essai et mutation. *(Orchestrateur, D-281.)*
+- Relecture indépendante du moment B (niveau 3, Fable 5.2, 2026-12-04) : « prête avec corrections » ; cinq corrections reprises
+  ci-dessus, plus le signalement de `teamSpace()`. Fusion à blanc avec `origin/main` (`c08da9a7e`) : un seul conflit, dans cette
+  fiche ; aucun fichier du code touché par la branche n'a bougé sur `main`. *(Orchestrateur, D-281.)*
 
 ##### Journal de la relance 1
 
