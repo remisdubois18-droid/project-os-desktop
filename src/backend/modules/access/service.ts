@@ -5626,13 +5626,18 @@ export class AccessService {
     return sharesView(this.load(), projectId);
   }
 
-  shareProject(p: { projectId: string; accountId: string; level: 'read' | 'write' | 'none' }): ProjectSharesView {
+  shareProject(p: { projectId: string; accountId: string; level: 'read' | 'write' | 'none' | 'custom' | 'profile'; profileId?: string | undefined }): ProjectSharesView {
     this.write(() => {
-      // Niveau inconnu : refusé, jamais lu comme une Modification (S3a-1b). Les profils se donnent par une autre voie (S3a-2a).
+      // L'appelant d'abord (R-A, S3a-2a) : un compte qui ne gère pas la liste des accès reçoit `FORBIDDEN`, avec un refus inscrit
+      // au Journal, quel que soit le niveau demandé. Le niveau n'est contrôlé qu'ensuite.
+      this.assertSharingCaller('access.shareProject', p.projectId);
+      // G0 (D-274 (1)) : l'accès personnalisé est déclaré au contrat ; la grille fine est arrêtée (D-275). Refus net, rien d'écrit.
+      if (p.level === 'custom') throw new PosError('UNSUPPORTED', 'L’accès personnalisé (grille des droits) n’est pas encore disponible dans cette version.');
+      if (p.level === 'profile') throw new PosError('UNSUPPORTED', 'Les profils de droits ne sont pas encore disponibles dans cette version.');
+      // Niveau inconnu : refusé, jamais lu comme une Modification (S3a-1b).
       if (p.level !== 'read' && p.level !== 'write' && p.level !== 'none') {
         throw new PosError('VALIDATION', 'Niveau de partage inconnu : seuls la Lecture, la Modification et le retrait de l’accès se donnent ici.');
       }
-      this.assertSharingCaller('access.shareProject', p.projectId);
       const state = this.load();
       const account = state.accounts.find((a) => a.id === p.accountId);
       if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
