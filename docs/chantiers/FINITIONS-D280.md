@@ -261,3 +261,12 @@
   fenêtre de capture avec une demande approuvée) ; `npm run test` complet non rejoué (un vitest à la fois, rejeu ciblé par
   `grep -l`). **Demandes** : aucune ; à la coordination, retirer au registre les mentions « copie » de BAO-15-D1, BAO-26
   (`isOverload`) et BAO-12-D1 lors de l'intégration. *(F4.)*
+
+### 2026-12-04 — F4 : moment C et intégration (coordination)
+
+Relecture indépendante du moment C (niveau 1, Opus 5.5) : **« conforme avec réserves »**, aucun bloquant. Vérifié ligne à ligne :
+`approvedChanges`, `isOverload` et `definitionAdditions` donnent exactement le résultat des copies retirées ; aucun essai existant
+changé ; mutation de la relecture tuée ; typecheck, frontières, chevauchements conformes. Réserves reprises à l'intégration par la
+coordination : C1, un essai de plus dans `tests/unit/f4-definition-additions.test.ts` (l'exemple Finances du Studio annonce le
+champ de projet de l'enveloppe ; vert) ; C2, les lignes BAO-12, BAO-15 et BAO-26 du registre disent les restes faits par F4.
+Intégrée dans `claude/orch-sauvegarde` ; publication avec la vérification complète des finitions. *(Orchestrateur, moment C, D-280.)*
