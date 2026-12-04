@@ -102,7 +102,7 @@ Les éléments annulés et supprimés sont hors des cumuls. Les cumuls portent s
 parent, marqué « parent supprimé ou hors de votre vue » ; restaurer le parent les remet à leur place.
 
 **Limites.**
-- Pas d'arbre dans le Gantt ni dans les exports pour l'instant ; une copie partielle montre l'arbre à plat.
+- Le Gantt montre l'arbre (voir « Le Gantt ») ; pas d'arbre dans les exports pour l'instant ; une copie partielle montre l'arbre à plat.
 - Équipe : mettez à jour le point de synchronisation d'abord, puis tous les postes, **avant** de créer des sous-éléments ;
   un poste plus ancien refuse ces opérations (« reçue non appliquée ici »).
 - Si deux personnes placent en même temps A sous B et B sous A, aucune boucle n'est créée : le second déplacement est

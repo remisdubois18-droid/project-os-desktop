@@ -70,7 +70,7 @@ describe('projet sans sous-élément : exactement comme avant', () => {
     ]);
   });
 
-  it('un parent hors du Planning (autre type de vue) ne fait pas d’arbre : l’enfant reste une ligne ordinaire', () => {
+  it('un parent hors de la vue (outsideIds) ne fait pas d’arbre : l’enfant reste une ligne ordinaire', () => {
     const dehors = item('d', 9, '2031-10-13', '2031-10-13');
     const enfant = item('e', 1, '2031-10-14', '2031-10-14', { parentId: 'd' });
     const m = buildGanttModel({ ...input([enfant]), projectItems: [enfant, dehors] });
