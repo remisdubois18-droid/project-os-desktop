@@ -73,3 +73,5 @@ puis, pour le point 4 s'il change l'écran, les trois e2e nommés au point 4 par
 <fichiers>`. À la fin, note de livraison au journal : UC, fichiers, commandes et résultats, limites, questions.
 
 ## Journal
+
+- 2026-12-04 — **Lancement** à 18:28Z (`session_01FeHsbipS6626JoALrTEbtM`, base `050f867a6`, niveau 2, Sonnet 5.5). *(Orchestrateur, D-281.)*
