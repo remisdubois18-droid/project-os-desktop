@@ -639,3 +639,8 @@ devenu faux, demande F3-1). **Points ouverts** : `statusPartial` ne dit pas le p
 après un repli (demande F3-2, petite, plus tard) ; DEL (U+007F) gardé par `portableFileName` (point ouvert COORD) ; coût de
 `renderPlain` à chaque passage du filtre non mesuré ; deux propositions au propriétaire (étape de l'action suivante ; date du point
 dans la cellule Météo). Intégrée dans `claude/orch-sauvegarde`. *(Orchestrateur, moment C, D-280.)*
+
+- **2026-12-04 — Clôture (D-281)** : F1 à F4 intégrées et vérifiées dans `integ-d274c` (`713ddd2c2`) ; chantier clos au registre.
+  Restes confiés à RESTES-D281 (passage CH-306) : F3-2 (`statusPartial` qui ne dit pas le parent abandonné), DEL (U+007F) dans
+  `portableFileName`, essai de la remise en ordre de deux dates dans `report-plan.ts` l. 80. Les propositions de la session F2 vont à
+  la page des confirmations du propriétaire (n° 28 et 29). *(Orchestrateur, D-281.)*
