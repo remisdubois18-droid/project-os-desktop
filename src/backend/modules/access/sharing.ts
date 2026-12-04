@@ -12,6 +12,21 @@ export function projectSystemAssignments(state: AccessState, projectId: string):
   return state.assignments.filter((a) => a.scope.kind === 'project' && a.scope.projectId === projectId && levelOfRole(a.roleId) !== null);
 }
 
+/**
+ * Accès **de partage** d'un compte sur un projet, Propriétaire exclu (S3a-2a, point 2) : ses attributions limitées à ce
+ * projet dont le rôle est Lecture, Modification, « Partage : Suppression » ou **tout profil** (colonne `profile` remplie,
+ * lisible ou non). Ce sont elles que donner un accès remplace. Une attribution d'un rôle d'avant, du Propriétaire ou d'un
+ * rôle introuvable n'en fait pas partie.
+ */
+export function projectShareAssignments(state: AccessState, projectId: string, accountId: string): AccessAssignment[] {
+  const roles = new Map(state.roles.map((r) => [r.id, r]));
+  return state.assignments.filter((a) => {
+    if (a.accountId !== accountId || a.scope.kind !== 'project' || a.scope.projectId !== projectId || a.roleId === SHARING_ROLE_IDS.owner) return false;
+    const role = roles.get(a.roleId);
+    return levelOfRole(a.roleId) !== null || a.roleId === DELETE_SHARING_ROLE_ID || (role !== undefined && role.profile !== undefined);
+  });
+}
+
 /** Attributions « Propriétaire » d'un projet (une seule en régime normal). */
 export function ownerAssignments(state: AccessState, projectId: string): AccessAssignment[] {
   return projectSystemAssignments(state, projectId).filter((a) => a.roleId === SHARING_ROLE_IDS.owner);

@@ -115,8 +115,6 @@ import {
   selectorCovers,
   ME,
   isLockedSystemRole,
-  levelOfRole,
-  DELETE_SHARING_ROLE_ID,
   PROFILE_RIGHT_LABELS,
   PROFILE_RUBRIC_LABELS,
   maskDependencyOverview,
@@ -140,7 +138,7 @@ import { relativeWithin } from '../../util/paths';
 import { documentsFolderOf } from '../../workspace/integrity';
 import { MOUNT_LABEL_DOCUMENTS, MOUNT_LABEL_TEMPLATES } from '../../workspace/mount-port';
 import { copyReadGranted, guestReadGranted, projectReach } from './reach';
-import { levelOf, ownerAssignments, sharesView } from './sharing';
+import { levelOf, ownerAssignments, projectShareAssignments, sharesView } from './sharing';
 import { citedItemOf, creationRecordOf, meetingCreations, proposalFor, reducedCreations, type CreationEventRow, type CreationRecord } from './citations';
 import { makePinVerifier, verifyPin } from './pin';
 import {
@@ -5694,29 +5692,25 @@ export class AccessService {
   }
 
   /**
-   * Remplace les accès Lecture / Modification d'un compte sur un projet par `roleId` (ou aucun). Le partage simple pose
-   * **exactement** le niveau demandé : « Partage : Suppression » tenue par ce compte sur ce projet est retirée aussi
-   * (S3a-1b, relance 1, R1) — sans quoi « aucun accès » ou « Lecture » laisserait le compte supprimer. Le Propriétaire n'est
-   * jamais retiré ici. Le niveau demandé déjà tenu reste la même ligne (ni retirée ni reposée).
+   * Remplace **tous** les accès de partage d'un compte sur un projet par `roleId` (ou aucun) — S3a-2a, point 2 : Lecture,
+   * Modification, « Partage : Suppression » et tout profil (`projectShareAssignments`) sont retirés avant de poser le
+   * nouveau ; sans quoi « aucun accès » ou « Lecture » laisserait le compte changer ou supprimer par un profil gardé. Le
+   * Propriétaire n'est jamais retiré ici ; une attribution d'un rôle d'avant n'est pas touchée (les droits s'ajoutent,
+   * conception § 2.6 v). L'accès demandé déjà tenu reste la même ligne (ni retirée ni reposée).
    */
   private setProjectLevel(account: AccessAccount, projectId: string, roleId: string | null): void {
     let kept = false;
-    for (const asg of this.load().assignments) {
-      if (asg.accountId !== account.id || asg.scope.kind !== 'project' || asg.scope.projectId !== projectId) continue;
-      if (asg.roleId === SHARING_ROLE_IDS.owner) continue;
-      if (roleId !== null && asg.roleId === roleId) {
-        kept = true;
-        continue;
-      }
-      if (levelOfRole(asg.roleId) === null && asg.roleId !== DELETE_SHARING_ROLE_ID) continue;
-      this.deleteAssignment(asg);
+    for (const asg of projectShareAssignments(this.load(), projectId, account.id)) {
+      if (roleId !== null && asg.roleId === roleId && !kept) kept = true;
+      else this.deleteAssignment(asg);
     }
     if (roleId && !kept) this.insertAssignment(account, this.sharingRole(roleId), { kind: 'project', projectId });
   }
 
-  /** Ce compte tient-il « Partage : Suppression » sur ce projet (attribution limitée à ce projet) ? */
-  private holdsProjectDelete(state: AccessState, projectId: string, accountId: string): boolean {
-    return state.assignments.some((a) => a.accountId === accountId && a.roleId === DELETE_SHARING_ROLE_ID && a.scope.kind === 'project' && a.scope.projectId === projectId);
+  /** L'accès de partage du compte sur ce projet est-il déjà exactement `roleId` (ou aucun) ? Alors il n'y a rien à écrire. */
+  private projectLevelIs(state: AccessState, projectId: string, accountId: string, roleId: string | null): boolean {
+    const held = projectShareAssignments(state, projectId, accountId);
+    return roleId === null ? held.length === 0 : held.length === 1 && held[0]!.roleId === roleId;
   }
 
   /** Propriétaire d'un projet créé : le créateur (crochet `afterProjectCreate`). Hors équipe ou sans compte : rien. */
@@ -5800,12 +5794,11 @@ export class AccessService {
       if (given) {
         // Pas d'élévation : on ne donne un profil que si l'on tient soi-même, sur ce projet, ce qu'il peut donner.
         this.assertDelegation('access.shareProject', this.profileDelegation([profileOfRole(given)!], p.projectId), `donner le profil « ${given.name} » sur le projet « ${this.projectName(p.projectId)} »`, p.projectId);
-        this.setProjectLevel(account, p.projectId, given.id);
-        return;
       }
-      // Niveau déjà tenu : rien à écrire, sauf s'il reste une « Partage : Suppression » à retirer (R1).
-      if (held === (p.level === 'none' ? null : p.level) && !this.holdsProjectDelete(state, p.projectId, account.id)) return;
-      this.setProjectLevel(account, p.projectId, p.level === 'none' ? null : p.level === 'read' ? SHARING_ROLE_IDS.read : SHARING_ROLE_IDS.write);
+      // Accès déjà tenu, seul : rien à écrire. Sinon tout accès de partage du compte sur ce projet est remplacé (point 2).
+      const roleId = given ? given.id : p.level === 'none' ? null : p.level === 'read' ? SHARING_ROLE_IDS.read : SHARING_ROLE_IDS.write;
+      if (this.projectLevelIs(state, p.projectId, account.id, roleId)) return;
+      this.setProjectLevel(account, p.projectId, roleId);
     });
     return sharesView(this.load(), p.projectId);
   }
@@ -5824,13 +5817,9 @@ export class AccessService {
       this.setProjectLevel(next, p.projectId, null);
       this.insertAssignment(next, this.sharingRole(SHARING_ROLE_IDS.owner), { kind: 'project', projectId: p.projectId });
       for (const o of owners) this.deleteAssignment(o);
-      for (const f of former) {
-        // L'ancien propriétaire perd aussi sa « Partage : Suppression » sur ce projet, quel que soit l'accès gardé (R1).
-        for (const asg of this.load().assignments) {
-          if (asg.accountId === f.id && asg.roleId === DELETE_SHARING_ROLE_ID && asg.scope.kind === 'project' && asg.scope.projectId === p.projectId) this.deleteAssignment(asg);
-        }
-        if (p.formerAccess !== 'none') this.insertAssignment(f, this.sharingRole(p.formerAccess === 'read' ? SHARING_ROLE_IDS.read : SHARING_ROLE_IDS.write), { kind: 'project', projectId: p.projectId });
-      }
+      // L'ancien propriétaire garde **exactement** l'accès choisi (Lecture, Modification ou rien) : « Partage : Suppression » (R1)
+      // et tout profil qu'il tenait en plus sur ce projet sont retirés (S3a-2a, point 2 ; choix de la session, à confirmer).
+      for (const f of former) this.setProjectLevel(f, p.projectId, p.formerAccess === 'none' ? null : p.formerAccess === 'read' ? SHARING_ROLE_IDS.read : SHARING_ROLE_IDS.write);
       this.assertOwnerRemains(p.projectId);
       const names = former.map((f) => `« ${f.name} »`).join(', ') || 'aucun';
       const kept = p.formerAccess === 'none' ? 'sans accès' : `en ${LEVEL_LABELS[p.formerAccess]}`;
