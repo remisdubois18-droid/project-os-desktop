@@ -286,6 +286,20 @@
   - *Proposition (au plus prudent, rien fait)* : la date du point, montrée à l'écran (`PortfolioWeather.tsx` l. 74-80), n'est pas
     reprise dans le fichier ; si le propriétaire la veut, l'écrire dans la même cellule (« ⛅ À surveiller · 20/01/2031 »), sans
     nouvelle colonne.
+- **Point 4, BAO-9-D2 — fait (commit « F3 point 4 »).** Relevé sur la tête : `splitAddresses` l. 39-44 de `shared.ts` ;
+  `MicrosoftMeetingPanel.tsx` l. 24 (import), 56 et 160 (appels) ; `recipientsOf` l. 55-65 de `send-choice.ts`, même corps
+  (`split(/[,;\n]/)`, `trim`, `filter(Boolean)`) : tels que cités.
+  - *Avant* : deux copies identiques. *Après* : `shared.ts` ne la définit plus ; le panneau importe `recipientsOf` du noyau
+    (ligne d'import existante de `send-choice`, l. 14) et l'appelle l. 56 et 160 ; le commentaire « Provisoire » de
+    `recipientsOf` dit qu'elle est la seule copie. Aucun changement de comportement (même corps). `MailPanel.tsx` l. 149
+    (`to.split(/[,;\s]+/)`, découpe aussi sur les blancs) est une autre règle : non touchée.
+  - *Essais* : nouveau `tests/unit/finitions-f3-adresses.test.ts` (2 ; le premier, lecture des sources, rouge d'abord : 1 échec
+    sur 2) ; rejeu, un vitest à la fois, des 11 fichiers qui citent le panneau, `shared`, `send-choice` ou `recipientsOf`
+    (`bao9-*` 3+4+13+12+9+11+11+11+12+14) et des 10 fichiers `conn-m365-*` : tous verts. `typecheck` 0, `lint:boundaries`
+    conformes.
+  - *Mutation* : `recipientsOf` découpant aussi sur les blancs → 1 échec sur 2 dans le nouvel essai ; `bao9-voies-envoi` (14)
+    et `bao9-panneau-reunion` (12) restent verts : aucun essai existant ne fixait qu'un blanc seul ne coupe pas, ni l'appel
+    du panneau (seul le nouvel essai, par lecture des sources, couvre l'appel). Rétabli.
 
 ### Journal de F4
 
