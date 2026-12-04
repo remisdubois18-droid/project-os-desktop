@@ -212,7 +212,7 @@ puis, pour le point 4 s'il change l'écran, les trois e2e nommés au point 4 par
    `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts`. Note de
    livraison au journal.
 
-- 2026-12-04 — **Lancement de la relance 2** (base `6867cedd1`, niveau 2, Sonnet 5.5). *(Orchestrateur, D-281.)*
+- 2026-12-04 — **Lancement de la relance 2** à 19:52Z (`session_01FeHsbjkWyDftkPgrXqDxZA`, base `6867cedd1`, niveau 2, Sonnet 5.5) ; ligne écrite par la session, confirmée par la coordination au moment C. *(Orchestrateur, D-281.)*
 
 ### Note de livraison (relance 2, session Sonnet 5.5, 2026-12-04)
 
@@ -231,3 +231,11 @@ puis, pour le point 4 s'il change l'écran, les trois e2e nommés au point 4 par
 **Limites** : l'essai unit-web simule le lecteur (pas de deux versions publiées réelles) ; pas d'e2e sur un modèle de plus de 20 types ; pas de `npm run verify` (coordination). Aucune exécution GitHub Actions.
 
 **Question ouverte** : aucune nouvelle.
+
+- 2026-12-04 — **Moment C de la relance 2** : relecture indépendante (niveau 1, Opus 5.5) « conforme avec réserves », aucun
+  bloquant : R1 (restriction jamais tronquée, phrase dite une fois, refus lisible du contrat), R2, R3 (vraie fonction de
+  `RecetteTab.tsx`, mutation « dernière version seule » tuée par raisonnement), R4 conformes ; fichiers touchés tous attribués.
+  Réserves gardées comme limites : la phrase « Ce modèle a plus de 20 types de liste » compte aussi les types des rôles de la
+  recette (4 rôles et 17 listes propres donnent 21 : refus juste, phrase alors approximative ; cas très rare) ; une ligne de
+  commentaire longue dans `tests/unit/restes-d281-pv-liste-vide.test.ts` l. 4 (cosmétique). Intégrée dans `integ-d274c`
+  (`97da42a4c`, avance rapide) ; vérification complète g90 de cette tête lancée. *(Orchestrateur, moment C, D-281.)*
