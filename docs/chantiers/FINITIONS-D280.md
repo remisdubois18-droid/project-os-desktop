@@ -625,3 +625,17 @@ date d'état, sa « courbe » est un point seul (à dire au propriétaire). Rejo
 `gantt-arbre.spec.ts`, 2 réussis. Demandes F1-D1 (second axe du modèle commun, et deux tons trop proches en courbe) au titulaire
 de `components/chart/**`, plus tard ; F1-D2 (pointillé de la valeur planifiée) retenue (accessibilité, précédent de BAO-19).
 Intégrée dans `claude/orch-sauvegarde`. *(Orchestrateur, moment C, D-280.)*
+
+### 2026-12-04 — F3 : moment C et intégration (coordination)
+
+Relecture indépendante du moment C (niveau 3, Fable 5.2) : **« conforme avec réserves »**, aucun bloquant. Vérifié point par
+point : parent repris seulement par la répétition à statuts, repli à la racine sur le seul refus `checkParent`, un seul second
+appel ; `renderPlain` aux deux lieux seulement ; colonne Météo lue après une décision à blanc sans trace (compteur `access.denied`
+inchangé, projet non lu absent) ; une seule copie de `recipientsOf` ; balayage des fuites : deux lignes, rien figé en vert, aucune
+fuite (une mutation de `seenForPlanning` fait rougir le balayage) ; `portableFileName` : C1 et non-caractères remplacés, aucun
+fichier existant renommé ; quatre mutations de la relecture tuées ; périmètre CH-302. Repris à l'intégration par la coordination :
+commentaire de l'essai « projet non lu » (le témoin est le mode individuel) ; commentaire de `renderPlain` (« rien ne l'utilise »
+devenu faux, demande F3-1). **Points ouverts** : `statusPartial` ne dit pas le parent abandonné si la suite s'arrête en route
+après un repli (demande F3-2, petite, plus tard) ; DEL (U+007F) gardé par `portableFileName` (point ouvert COORD) ; coût de
+`renderPlain` à chaque passage du filtre non mesuré ; deux propositions au propriétaire (étape de l'action suivante ; date du point
+dans la cellule Météo). Intégrée dans `claude/orch-sauvegarde`. *(Orchestrateur, moment C, D-280.)*
