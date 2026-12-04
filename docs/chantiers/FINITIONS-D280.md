@@ -5,7 +5,7 @@
   de l'état de 35 chantiers (quatre lectures en parallèle, niveau 2) : tous les chantiers de ces points sont livrés et publiés sur
   la branche officielle ; il reste des **finitions**, réparties ici en quatre tranches qui ne touchent pas les mêmes fichiers.
   Consigne relue au moment A (niveau 1, Opus 5.5 : F1, F2, F4 « prêtes avec corrections », F3 « à reprendre » ; vingt corrections
-  reprises mot pour mot ; F3 relue une seconde fois avant son lancement) ; passages CH-300 à CH-303. *(Orchestrateur, moment A, D-280.)*
+  reprises mot pour mot ; F3 relue une seconde fois avant son lancement : « prête avec corrections », trois reprises) ; passages CH-300 à CH-303. *(Orchestrateur, moment A, D-280.)*
 - **Hors de ce chantier** (zones en pause par D-280, portés à leur titulaire) : masquage de `parentId` en équipe (BAO-2 demande 2,
   fuite possible → EQUIPE-DROITS, S3a) ; message « poste ancien » de `items.setParent` et des `links.*` (BAO-2 demande 3,
   GANTT-LIENS demande 4 → SD) ; déplacements croisés sans conflit (BAO-2 demande 13 → SD) ; lecteur de recherche des `.posschema`
@@ -41,11 +41,15 @@
   attentes), `tests/unit-web/bao3-bascule-gantt.test.ts`, `tests/e2e/bao3-gantt.spec.ts` (rejeu ; attentes seulement si un projet à
   sous-tâches y figure, dit au journal), `docs/guide/04-projets-vues.md` (« ### Le Gantt » seulement).
 - **F3** : `src/renderer/features/projects/views/card-copy-run.ts`, `src/renderer/features/projects/status-repeat/status-repeat-run.ts`,
-  `src/renderer/features/projects/status-repeat/status-repeat-messages.ts`, `tests/unit/bao18-relance1-guide.test.ts`,
+  `src/renderer/features/projects/status-repeat/status-repeat-messages.ts`,
+  `src/renderer/features/projects/status-repeat/status-repeat-screen.ts` (l. 63, appel de `statusCreated`, seulement),
+  `tests/unit/bao18-relance1-guide.test.ts`,
   `tests/unit-web/bao18-relance1-ecrans.test.ts` (BAO-18-D4) ; `src/backend/modules/search/service.ts`,
   `src/renderer/features/projects/views/kanban-filter.ts`, `tests/integration/editeur-voyage.test.ts` (EDITEUR-D4) ;
   `src/core/documents/portfolio-print.ts`, `src/backend/modules/documents/bao16-portfolio.ts`,
-  `tests/integration/bao-16-portefeuille.test.ts` (attentes de position des colonnes seulement) (BAO-7-D16) ;
+  `tests/integration/bao-16-portefeuille.test.ts` (attentes de position des colonnes seulement),
+  `tests/unit/bao-16-portefeuille-document.test.ts` (attentes de position des colonnes de « Détails par projet » seulement, l. 37-43
+  et 67 ; annonce P-6) (BAO-7-D16) ;
   `src/renderer/features/connectors/microsoft/shared.ts`, `src/renderer/features/connectors/microsoft/MicrosoftMeetingPanel.tsx`,
   `src/core/connectors/send-choice.ts` (BAO-9-D2) ; `tests/integration/acces-fuites-balayage-complet.test.ts` (BAO-17 DEM 1 et 3) ;
   `src/core/domain/archive-paths.ts`, `tests/unit/archive-paths.test.ts`, `tests/integration/bao-16-nettoyage-d.test.ts`
@@ -117,7 +121,11 @@
   1. **BAO-18-D4** : l'action suivante d'une action à statuts reprend le `parentId` de l'action terminée, par une option de
      `runCardCopy` (`card-copy-run.ts`) passée **seulement** par `src/renderer/features/projects/status-repeat/status-repeat-run.ts` ;
      la copie Kanban (`use-card-copy.ts`) et la répétition par date (`automation-due.ts`) ne changent pas ; un parent supprimé ou
-     refusé : action créée à la racine, dit dans le message ; l'étape reprise reste celle d'aujourd'hui (question ouverte de la
+     refusé (`items.create` refusé en `VALIDATION` sur `parentId`, `checkParent` de `src/backend/modules/core/items.ts`
+     l. 507-525) : un seul second `items.create` sans `parentId`, l'action est créée à la racine ; `CopyResult` le dit par un champ
+     nouveau, et `statusCreated` (`status-repeat-messages.ts` l. 30) le dit dans le message, appelé avec ce champ par
+     `src/renderer/features/projects/status-repeat/status-repeat-screen.ts` (l. 63 seulement) ; tout autre refus de `items.create`
+     reste un échec, sans repli ; l'étape reprise reste celle d'aujourd'hui (question ouverte de la
      fiche, l. 290 : proposition au journal, rien changé). Textes à corriger : `STATUS_HELP` (`status-repeat-messages.ts` l. 9),
      guide 04 l. ~912, essais `tests/unit/bao18-relance1-guide.test.ts` l. 15 et `tests/unit-web/bao18-relance1-ecrans.test.ts`
      l. 49 (attente « élément parent » inversée).
@@ -129,8 +137,12 @@
   3. **BAO-7-D16** : colonne « Météo » juste après « Projet » dans « Détails par projet » de l'export du portefeuille (PDF et
      classeur, un seul `PrintDocument` : `src/core/documents/portfolio-print.ts`), lue dans
      `src/backend/modules/documents/bao16-portfolio.ts` par `ctx.app.call('report.latestByProject', …)` sous les droits du compte,
-     bornée à `REPORT_PROJECTS_MAX` ; mots de `weatherText` (`src/core/reports/weather.ts`) ; « — » sans point, au-delà de la borne
-     et si la lecture est refusée (`FORBIDDEN` : l'export réussit) ; guide 07 l. ~80-81 corrigé ; essai de l'export, et
+     **seulement** si une décision à blanc, sans trace (`session.checkServiceWrite` sur `report.latestByProject`, cible `{ projectId:
+     null }`, comme `src/backend/modules/portfolio/reads.ts` l. 91-96), l'accorde ; sinon aucun appel et « — » partout (un appel
+     imbriqué refusé inscrit `access.denied` au Journal) ; essai : un compte qui exporte sans `report.latestByProject` obtient le
+     fichier, la colonne à « — », et aucun `access.denied` de plus ; bornée à `REPORT_PROJECTS_MAX` ; mots de `weatherText` (`src/core/reports/weather.ts`) ; « — » sans point, au-delà de la borne
+     et si la décision à blanc refuse (l'export réussit, rien n'est inscrit) ; la date du point, montrée à l'écran
+     (`PortfolioWeather.tsx` l. 74-80), n'est pas reprise : proposition au journal ; guide 07 l. ~80-81 corrigé ; essai de l'export, et
      `tests/integration/bao-16-portefeuille.test.ts` recalé si une position de colonne bouge (dit au journal).
   4. **BAO-9-D2** : `splitAddresses` en une seule copie, celle du noyau (`recipientsOf` de `src/core/connectors/send-choice.ts`) ;
      `src/renderer/features/connectors/microsoft/shared.ts` ne la définit plus ;
