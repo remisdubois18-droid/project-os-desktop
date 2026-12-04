@@ -115,3 +115,30 @@ légitime rejoué, mutations, commandes et sorties réelles, limites, demandes. 
 
 ### Journal de SD-CONTENUS-EMPREINTE
 
+
+#### 2026-12-04 — réponses de la coordination aux demandes (moment B) et relance 1 *(Orchestrateur, moment B, D-274.)*
+
+- **D-1, tranchée (a), au plus prudent** : la règle « le compte lit en entier un projet dont une ligne désigne le contenu » est
+  gardée pour `sync.fetchContent` ; un invité obtient les pièces d'une réunion par sa voie propre (`sync.fetchCopyAttachment`, copie
+  détenue), jamais par `sync.fetchContent`. L'attente de `tests/integration/copies-v2.test.ts` (essai « fetchContent : présent sans
+  demande, récupéré et vérifié… », l. 277-306) est changée par cette relance : pour Lou (lecture partielle d'Alpha, invitée de la
+  réunion), `sync.fetchContent` rend `NOT_FOUND` « Contenu absent du point (jamais déposé, ou retiré). », sans requête ; le même
+  contenu reste obtenu par `sync.fetchCopyAttachment` (attente ajoutée si l'essai n'en a pas) ; le cas « présent puis récupéré »
+  est gardé pour un compte qui lit Alpha en entier (ajouté au même essai). Annonce P-6 au journal au chantier qui tient
+  `copies-v2.test.ts` (titulaire dit par le registre). *(Orchestrateur, moment B, D-274.)*
+- **D-2** : limite réelle du point (client modifié), mesurée ; portée à une tranche SD ultérieure (point et rejeu), niveau 3, avec
+  les deux pistes de la session ; **à dire au propriétaire** avec ce correctif. *(Orchestrateur, moment B, D-274.)*
+- **D-3** : non atteignable à l'origine : `documents.recordCreation`, `recordVersion`, `recordTemplate*` sont des méthodes de rejeu
+  seulement, refusées `FORBIDDEN` au premier niveau par la garde du dispatcher (`src/backend/api/dispatcher.ts` l. ~298-307,
+  `REPLAY_ONLY_METHODS` de `src/core/contracts/capture.ts` l. ~63-77 ; relecture du moment A du correctif). La relance **l'écrit au
+  journal avec une attente** (un appel de premier niveau de `documents.recordVersion` avec un `fileRefs` étranger : `FORBIDDEN`,
+  rien d'écrit). *(Orchestrateur, moment B, D-274.)*
+- **D-4** : notée pour EQUIPE-DROITS (citations de `profiles.ts`). **D-5** : notée. **D-6** : la relance **tue les deux mutations
+  survivantes** (M4a/M4b, M4g) par des essais, ou dit pourquoi elles sont équivalentes ; elle essaie la ligne de portée espace
+  (versions de modèles) par `sync.fetchContent` de bout en bout. *(Orchestrateur, moment B, D-274.)*
+- **Relance 1** : même branche `claude/sd-contenus-empreinte`, fusionner d'abord `claude/orch-sauvegarde` ; fichiers : ceux de la
+  consigne, plus `tests/integration/copies-v2.test.ts` (attentes de l'essai l. 277-306 seulement). Journal sous « ##### Journal de la
+  relance 1 ». *(Orchestrateur, moment B, D-274.)*
+
+##### Journal de la relance 1
+
