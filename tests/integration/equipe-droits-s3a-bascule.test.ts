@@ -65,11 +65,13 @@ describe('S3a-1b : bascule des rôles système sur leur profil de base', () => {
     paul = await t.effective(t.paul.id, alpha.id);
     for (const m of PROFILE_DELETE_METHODS) expect(paul.get(m), m).not.toBe('denied');
     for (const m of [...PROFILE_WHOLE_PROJECT_METHODS, ...PROFILE_ASSISTANT_HISTORY_READS]) expect(paul.get(m), m).toBe('denied');
-    // Limite connue jusqu'à S3a-2a : la liste des accès ne montre que le niveau Modification de Paul.
+    // Avant S3a-2a (limite connue) : la liste des accès ne montrait que le niveau Modification de Paul, `profileShares` absent.
+    // Depuis S3a-2a (point 3) : Paul, qui tient la Modification et la Suppression, figure dans `profileShares` (une ligne par
+    // profil), plus dans `shares`.
     await t.as(t.marc.id);
     const shares = await t.app.call('access.projectShares', { projectId: alpha.id });
-    expect(shares.shares.find((s) => s.accountId === t!.paul.id)?.level).toBe('write');
-    expect(shares.profileShares).toBeUndefined();
+    expect(shares.shares.find((s) => s.accountId === t!.paul.id)).toBeUndefined();
+    expect(shares.profileShares!.filter((s) => s.accountId === t!.paul.id).map((s) => s.profileId)).toEqual([SHARING_ROLE_IDS.write, DELETE_SHARING_ROLE_ID]);
   }, 120_000);
 
   it('Tom en Lecture lit le projet ; il ne lit plus la liste des personnes ni les sept lectures de l’assistant ; aucune écriture', async () => {

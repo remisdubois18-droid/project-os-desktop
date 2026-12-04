@@ -138,7 +138,7 @@ import { relativeWithin } from '../../util/paths';
 import { documentsFolderOf } from '../../workspace/integrity';
 import { MOUNT_LABEL_DOCUMENTS, MOUNT_LABEL_TEMPLATES } from '../../workspace/mount-port';
 import { copyReadGranted, guestReadGranted, projectReach } from './reach';
-import { levelOf, ownerAssignments, projectShareAssignments, sharesView } from './sharing';
+import { levelOf, ownerAssignments, projectShareAssignments, readableProfileRoles, sharesView } from './sharing';
 import { citedItemOf, creationRecordOf, meetingCreations, proposalFor, reducedCreations, type CreationEventRow, type CreationRecord } from './citations';
 import { makePinVerifier, verifyPin } from './pin';
 import {
@@ -5760,7 +5760,30 @@ export class AccessService {
 
   projectShares(projectId: string): ProjectSharesView {
     this.assertSharingCaller('access.projectShares', projectId);
-    return sharesView(this.load(), projectId);
+    return this.sharesFor(projectId);
+  }
+
+  /**
+   * La liste des accès d'un projet telle qu'elle est servie à l'appelant (S3a-2a, point 3) : la vue pure (`sharesView`, avec
+   * `profileShares`) et `profiles`, les profils que **ce compte** peut donner sur ce projet.
+   */
+  private sharesFor(projectId: string): ProjectSharesView {
+    const state = this.load();
+    return { ...sharesView(state, projectId), profiles: this.givableProfiles(state, projectId) };
+  }
+
+  /**
+   * Profils lisibles que l'appelant peut donner sur ce projet : **la même comparaison** que `shareProject` avec un profil
+   * (`profileDelegation`, « pas d'élévation ») — ce qui est servi ici se donne, ce qui n'y est pas est refusé. Rien pour un
+   * compte qui ne gère pas (ou plus) la liste des accès. Jamais un rôle d'avant, « Partage : Propriétaire » ni un profil illisible.
+   */
+  private givableProfiles(state: AccessState, projectId: string): NonNullable<ProjectSharesView['profiles']> {
+    const caller = state.accounts.find((a) => a.id === this.s.actor.id) ?? null;
+    if (!caller || !this.managesAccessList(state, caller, projectId)) return [];
+    const held = heldPermissions(state, caller.id);
+    return readableProfileRoles(state)
+      .filter(({ profile }) => this.profileDelegation([profile], projectId).every((wanted) => canDelegate(held, wanted, ACCESS_RULES, this.lookup, this.projectName).ok))
+      .map(({ role, profile }) => ({ profileId: role.id, profileName: role.name, profile }));
   }
 
   shareProject(p: { projectId: string; accountId: string; level: 'read' | 'write' | 'none' | 'custom' | 'profile'; profileId?: string | undefined }): ProjectSharesView {
@@ -5800,7 +5823,7 @@ export class AccessService {
       if (this.projectLevelIs(state, p.projectId, account.id, roleId)) return;
       this.setProjectLevel(account, p.projectId, roleId);
     });
-    return sharesView(this.load(), p.projectId);
+    return this.sharesFor(p.projectId);
   }
 
   transferProjectOwner(p: { projectId: string; newOwnerId: string; formerAccess: 'read' | 'write' | 'none'; motif: string }): ProjectSharesView {
@@ -5838,7 +5861,7 @@ export class AccessService {
         },
       });
     });
-    return sharesView(this.load(), p.projectId);
+    return this.sharesFor(p.projectId);
   }
 
   /**
