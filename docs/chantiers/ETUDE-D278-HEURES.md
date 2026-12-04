@@ -234,3 +234,89 @@ et coût, questions au propriétaire, commandes et sorties réelles, limites. *(
   de la base (M7) ; la portée d'un poste partagé suit le compte du jeton, pas le compte choisi (M10, M11).
   Chevauchements à contrôler au moment A de chaque tranche : T1d (`sd-T1d`, registre l. 1297), BAO-4 (module `timesheets`),
   BAO-5 (module `resources`), EQUIPE-DROITS (écran « Membres et rôles », retrait d'accès).
+
+- 2026-12-04 — **Point 4 rendu : questions au propriétaire** (rédigées par la session, **aucune posée** : la coordination les
+  porte ou les tranche). Chacune dit ce qu'elle débloque.
+
+  **Q1 — Qui voit les heures de Paul dans le projet ?** (débloque a1)
+  « Paul saisit 2 jours sur la tâche “Recette” du projet Alpha. Ses heures sont maintenant inscrites dans le projet. Marc gère
+  Alpha ; Tom lit Alpha sans rien y modifier. Qui voit quoi ? »
+  - **Marc voit le détail, Tom le total (Recommandé)** — Marc voit jour par jour les heures de Paul. Tom voit seulement
+    « Recette : 2 jours faits », sans savoir par qui. C'est la règle d'aujourd'hui sur un même ordinateur.
+  - **Tous ceux qui lisent Alpha voient le détail** — Tom voit aussi « Paul, lundi, 2 jours ».
+  - **Personne ne voit le détail** — le projet ne reçoit qu'un total par personne et par semaine ; le détail reste sur
+    l'ordinateur de Paul et sera perdu s'il quitte le projet.
+  *Note pour la coordination* : avec la première option, le fichier de l'espace sur l'ordinateur de Tom contient quand même les
+  lignes de Paul (une table à portée projet est remise à tout lecteur du projet) ; l'écran ne les montre pas.
+
+  **Q2 — La note de Paul suit-elle ses heures ?** (débloque a1 ; D-265, question 16, dit déjà « La personne et le responsable »)
+  « Paul a écrit une note sur ses 2 jours (“recette avec le prestataire”). Quand ses heures sont inscrites dans le projet Alpha,
+  la note part-elle avec ? »
+  - **Oui, lue par Paul et par Marc seulement (Recommandé)** — comme décidé pour un même ordinateur ; après son départ d'Alpha,
+    Marc la lit encore.
+  - **Non, la note reste sur l'ordinateur de Paul** — Marc voit les heures sans la note ; la note disparaît si Paul quitte Alpha.
+
+  **Q3 — Les heures que Paul n'a pas encore envoyées quand Marc lui retire l'accès** (débloque l'étape 5, et c)
+  « Vendredi, Paul travaille sans réseau et saisit 1 jour sur Alpha. Lundi, Marc lui retire l'accès à Alpha. Mardi, l'ordinateur
+  de Paul se reconnecte. Que devient ce jour ? »
+  - **Mis de côté sur l'ordinateur de Paul, avec un message (Recommandé)** — « 1 saisie de temps d'un projet retiré est gardée
+    dans le dossier de récupération ». Paul la transmet à Marc, qui l'inscrit pour lui. Aucune exception aux droits.
+  - **Inscrit quand même dans le projet** — le jour est accepté parce qu'il date d'avant le retrait. Plus simple pour Paul, mais
+    c'est une écriture acceptée d'une personne qui n'a plus l'accès.
+  - **Effacé, avec un message** — Paul est prévenu, le jour est perdu.
+
+  **Q4 — Sophie reprend : tout d'un coup, ou tâche par tâche ?** (débloque b1)
+  « Paul avait 3 tâches en cours sur Alpha (14 jours restant à faire). Marc lui retire l'accès et choisit qui reprend. »
+  - **Tout à une personne, modifiable ensuite (Recommandé)** — Marc choisit Sophie, voit la liste des 3 tâches, confirme une
+    fois ; il peut ensuite changer une tâche à la main, ou annuler le tout.
+  - **Tâche par tâche dès le retrait** — Marc donne “Recette” à Sophie et “Câblage” à Tom dans la même fenêtre.
+  - **Plus tard seulement** — le retrait ne propose rien ; Alpha affiche « 14 jours de Paul à réattribuer » jusqu'à ce que Marc
+    s'en occupe.
+
+  **Q5 — Paul peut-il garder une copie de ses propres heures d'Alpha ?** (débloque c ; précise D-278 (3))
+  « Après son départ d'Alpha, ses heures sont dans le projet et Paul ne voit plus Alpha. Sur son ordinateur, le dossier de
+  récupération garde-t-il ses propres saisies (jours, durées, ses notes — pas les noms des tâches) ? »
+  - **Oui, tant que le projet ne les a pas reçues (Recommandé)** — c'est le seul exemplaire ; dès qu'elles sont dans le projet,
+    elles quittent son ordinateur.
+  - **Oui, sans limite** — c'est son propre travail ; il vide le dossier quand il veut (règle actuelle du dossier de récupération).
+  - **Non, jamais** — rien d'Alpha ne reste chez Paul ; tant que les heures ne sont pas inscrites dans le projet, elles sont perdues.
+
+  **Q6 — Paul revient sur Alpha** (débloque b1 : faut-il garder le lien avec l'ancien responsable ?)
+  « Deux mois plus tard, Marc redonne à Paul l'accès à Alpha. Sophie a repris ses 3 tâches. »
+  - **Il revoit ses heures faites ; les tâches restent à Sophie (Recommandé)** — Marc lui redonne des tâches à la main s'il le veut.
+  - **Ses tâches lui reviennent** — ce que Sophie n'a pas terminé repasse à Paul automatiquement.
+  - **Marc choisit au moment de redonner l'accès** — la fenêtre propose « rendre à Paul les tâches reprises par Sophie ».
+
+- 2026-12-04 — **Note de livraison de ETUDE-D278-HEURES** (session de l'étude).
+  - **UC** : UC-18 (temps passés), UC-08, UC-42. **Étude** : aucun fichier de `src/`, aucune migration, aucun contrat, aucun essai
+    existant, ni le registre ni `.github/` ne sont touchés (`git diff --name-only 34d96f6 HEAD -- src .github` : 0 fichier).
+  - **Fichiers** : `tests/integration/etude-d278-monde.ts` (nouveau, montage), `tests/integration/etude-d278-etat.test.ts`
+    (nouveau, 8 essais), cette fiche (journal seulement). Quatre commits, un par point : `9ee6745c2`, `938453ace`, `647726c89`,
+    puis celui-ci.
+  - **Constats vérifiés** (point 1) : saisies, reste réestimé, visas, réglage, parts, taux **et liste des personnes** sont propres
+    au poste ; le chef de projet ne lit que les heures saisies sur son poste ; au retrait, le réalignement supprime sans avis ni
+    copie tout ce qui porte le projet sur le poste retiré (2 saisies, 1 reste, 1 réglage, 1 visa, 1 affectation dans la mesure),
+    en 0,4 s ; rien ne revient si l'accès est rendu ; rien ne signale chez le chef de projet ; un poste partagé suit le compte
+    du jeton. **Écarts** (point 2) : 8 cas contraires, 3 déjà conformes (dont 2 sur un seul poste), 2 sans objet aujourd'hui.
+  - **Propositions** (point 3) : P0 (une heure porte le compte et un nom gardé), a1 (saisies répliquées à portée projet,
+    recommandée), b1 à b3 (geste de réattribution, signal, parts répliquées), c (rangement en récupération et phrase au bilan,
+    à faire en premier) ; ordre : c, puis P0 + a1, puis a1-2 et b3, b1 et b2 en parallèle, puis réduction de c.
+  - **Questions au propriétaire** (point 4) : Q1 à Q6, non posées.
+  - **Commandes et sorties réelles** (un vitest à la fois) :
+    - `npx vitest run tests/integration/etude-d278-etat.test.ts` → « Test Files 1 passed (1) ; Tests 8 passed (8) », 12,9 s ;
+    - `npm run typecheck` → code 0, aucune sortie d'erreur ;
+    - `npm run lint:boundaries` → « Frontières d'architecture : conformes. » ;
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier ETUDE-D278-HEURES`, au début et à la fin → 0 bloquant,
+      0 à examiner, « Verdict : aucun chevauchement trouvé », code 0.
+    Non exécutés : la suite complète (`npm run test`), les parcours e2e, toute action GitHub Actions.
+  - **Limites** : postes simulés sous Linux, aucun écran ; le rôle de Paul dans le montage (« Collaboration » : lire et écrire)
+    porte aussi `timesheets.setFor`, le réglage du visa et `resources.assign` — avec un rôle plus étroit, Paul n'aurait sur son
+    poste que ses propres saisies, ce qui ne change aucun verdict ; les hypothèses h1 à h3 ne sont pas rejouées ; la recherche
+    dans les branches non intégrées s'est faite par nom (5 branches sur 586) ; les coûts des propositions sont des estimations
+    de périmètre (modules, contrats, migrations), sans chiffrage en jours ; la réplication (a1, b3) n'a pas été prototypée :
+    le comportement du rejeu des droits au point pour `timesheets.set` est une **hypothèse** à vérifier au lancement.
+  - **Points ouverts pour la coordination** : (1) qui porte c — c'est la tranche T1d de `sync-documents`, zone SD, en pause
+    (D-281) ; (2) P0 touche le contrat de BAO-4 : un seul responsable ; (3) M7 et M10-M11 à porter à SD ; (4) question 6 de la
+    fiche BAO-5 (« à qui va la part d'une personne retirée ») : b1 lui donne une réponse, à relier ; (5) les essais de cette étude
+    décrivent l'état actuel : ceux marqués « contraire à D-278 » devront être **retournés** par la tranche qui corrige (M4, M5, M9
+    pour c et a1 ; M2, M3 pour a1 ; M8 pour b2).
