@@ -204,3 +204,16 @@
   (« Frontières d’architecture : conformes. ») propres. **Mutation** (aide commune, `isApprovedChange` inversé dans
   `approvedChanges`) : `changements-cumul.test.ts` rougit (1 échec sur 6) et `baselines.spec.ts` rougit (« element(s) not found ») ;
   mutation retirée. *(F4.)*
+- **Point 2, BAO-26 (`isOverload`) — fait.** Relevé sur la tête : la copie est à `src/core/portfolio/workload.ts` **l. 247**
+  (`judged !== null && load > judged + 1e-9`, dans `computeSharedWorkload`) ; l'aide commune `isOverload(load, capacity)` est à
+  `src/core/finance/workload.ts` **l. 425** (`capacity !== null && load > capacity + 1e-9`), exportée par le barillet
+  `src/core/finance/index.ts` (`export * from './workload'`) que `portfolio/workload.ts` importait déjà (l. 17). Même expression,
+  `judged: number | null`. Remplacement : `isOverload` ajouté à l'import existant de `'../finance'`, `const overload = isOverload(load, judged);`.
+  `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ; `npm run typecheck` propre. Essais qui touchent ces
+  fichiers (`grep -rlE "computeSharedWorkload|portfolio/workload|isOverload|portfolio\.workload|sharedWorkload" tests`, plus
+  `tests/integration/t8-sans-effet.test.ts` qui parcourt `src/core/portfolio`) : **39 fichiers** (26 d'intégration, 2 `unit-web`,
+  10 `unit`, t8), un seul vitest : « Test Files 38 passed | 1 skipped (39) ; Tests 395 passed | 1 expected fail | 7 skipped (403) »,
+  sans retouche (sauts et échec attendu déclarés dans `portfolio-bench`, `portfolio-perf`, `sec2a-portefeuille-totaux`,
+  `sync-capacites-equipe`). **Mutation** (aide commune : `load >= capacity - 1e-9`) : 18 échecs, chez les **deux appelants** —
+  `tests/unit/aud-3-trous-pilotage.test.ts` (« une charge égale à la capacité partagée n’est pas une surcharge », par
+  `computeSharedWorkload`) et `tests/unit/bao26-nivellement.test.ts` (lissage, 17 cas) ; mutation retirée. *(F4.)*
