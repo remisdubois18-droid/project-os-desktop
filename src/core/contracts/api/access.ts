@@ -202,7 +202,11 @@ export interface EffectivePermissions {
   reach: ProjectReachEntry[];
 }
 
-/** Niveau d'accès d'un compte sur un projet (partage simple, P1a). */
+/**
+ * Niveau d'accès d'un compte sur un projet (partage simple, P1a). `write` : « Modification **sans** Suppression » (D-276,
+ * réponse 2). La Suppression n'est pas un quatrième niveau : c'est un profil (rôle système « Partage : Suppression »),
+ * montré dans `ProjectSharesView.profileShares` (S3a-2a).
+ */
 export type ProjectAccessLevel = 'read' | 'write' | 'owner';
 
 export interface ProjectShareEntry {
@@ -230,13 +234,14 @@ export interface ProjectSharesView {
   gridShares?: ProjectGridShareEntry[] | undefined;
   /**
    * Profils donnés sur le projet (S1, D-275) : un compte y figure **au lieu** de figurer dans `shares` ; jamais le
-   * propriétaire. Absent tant que la tranche du stockage n'est pas livrée (aucun profil ne peut alors être donné).
+   * propriétaire. Servi depuis S3a-2a (liste vide : aucun profil donné). Un compte qui tient plusieurs profils sur le projet
+   * (posés par `access.assign`) y a une ligne par profil ; la Lecture, comprise dans tout profil, n'y est pas répétée.
    */
   profileShares?: ProjectProfileShareEntry[] | undefined;
   /**
    * Profils que **ce compte** peut donner sur ce projet (les trois de base et les exemples compris), servis par
-   * `access.projectShares` : jamais plus que ce qu'il a lui-même (« pas d'élévation »). Absent tant que la tranche du
-   * stockage n'est pas livrée.
+   * `access.projectShares` : jamais plus que ce qu'il a lui-même (« pas d'élévation »). Servi depuis S3a-2a ; un profil
+   * illisible n'y figure jamais.
    */
   profiles?: { profileId: string; profileName: string; profile: AccessProfile }[] | undefined;
 }
@@ -734,8 +739,9 @@ export const accessParams = {
   'access.roles': noParams,
   /**
    * Crée un rôle vide, copié d'un préréglage (`fromPreset`) ou d'un rôle existant (`fromRole`). `profile` (S1, D-275) : crée un
-   * **profil** ; il ne se combine ni avec `permissions` ni avec `fromPreset` (pour copier un profil : `fromRole` seul). Tant
-   * que la tranche du stockage n'est pas livrée, `profile` répond `UNSUPPORTED`.
+   * **profil** ; il ne se combine ni avec `permissions` ni avec `fromPreset` (pour copier un profil : `fromRole` seul, qui
+   * copie son réglage ; copier un profil de base donne un profil ordinaire). Disponible depuis S3a-2a ; « pas d'élévation » :
+   * l'appelant détient lui-même, sur tout l'espace, ce que le profil peut donner (`FORBIDDEN` sinon).
    */
   'access.createRole': z
     .strictObject({
@@ -749,7 +755,8 @@ export const accessParams = {
     .refine((p) => p.profile === undefined || (p.permissions === undefined && p.fromPreset === undefined && p.fromRole === undefined), 'Un profil se crée avec son réglage seul, sans permissions ni copie.'),
   /**
    * `profile` (S1, D-275) : change le réglage d'un profil, pour tous les comptes qui l'ont ; jamais avec `permissions`.
-   * `permissions` est refusé sur un rôle qui porte un profil ; `profile` est refusé sur un rôle d'avant.
+   * `permissions` est refusé sur un rôle qui porte un profil ; `profile` est refusé sur un rôle d'avant. Disponible depuis
+   * S3a-2a ; les rôles système restent verrouillés.
    */
   'access.updateRole': z
     .strictObject({
@@ -789,7 +796,8 @@ export const accessParams = {
    * livrée, `custom` répond `UNSUPPORTED`. `profile` (S1, D-275) : donne le profil `profileId` (un rôle qui porte un
    * `profile`), qui remplace Lecture ou Modification ; `profileId` est exigé avec `profile` et refusé avec tout autre niveau.
    * Un `profileId` qui ne nomme pas un rôle à profil lisible (rôle d'avant, profil `null`, inconnu) est refusé (essai en S3a).
-   * Tant que la tranche du stockage n'est pas livrée, `profile` répond `UNSUPPORTED`. « Suppression » se donne par
+   * Disponible depuis S3a-2a. Tout niveau, `none` compris, **remplace** les accès de partage du compte sur ce projet
+   * (Lecture, Modification, « Suppression », tout profil) ; un rôle d'avant n'est pas touché. « Suppression » se donne par
    * `level: 'profile'` avec le rôle système « Suppression » et figure dans `profileShares` ; `write` veut dire
    * « Modification sans Suppression » (D-276, réponse 2).
    */

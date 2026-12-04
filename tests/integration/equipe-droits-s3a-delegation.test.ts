@@ -178,7 +178,9 @@ describe('S3a-1b : verrou et niveau inconnu', () => {
     await refused(t.app.call('access.shareProject', { projectId: alpha.id, accountId: t.paul.id, level: 'profile', profileId: DELETE_SHARING_ROLE_ID }), 'UNSUPPORTED');
     // Au service, quel que soit l'appelant : `custom`, `profile` ou tout autre mot n'est jamais converti en Modification.
     const access = accessService(t.app.requireSession());
-    for (const level of ['custom', 'profile', 'delete', 'owner', '', undefined]) {
+    // S3a-2a, point 0 : `custom` et `profile` sont contrôlés par le service, après l'appelant (essais :
+    // `equipe-droits-s3a-niveau-apres-appelant`, `equipe-droits-s3a-methodes`) ; ils ne passent plus par ce refus.
+    for (const level of ['delete', 'owner', '', undefined]) {
       expect(() => access.shareProject({ projectId: alpha.id, accountId: t!.paul.id, level: level as never }), String(level)).toThrowError(/Niveau de partage inconnu/);
     }
     expect(assignmentsOf(t)).toBe(before);
