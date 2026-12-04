@@ -1,4 +1,4 @@
-# CF-COURRIEL-SUITES — Messagerie du projet : adresses retirées du Journal, pièce nommée dans la liste des envois, boîte commune
+# CF-COURRIEL-SUITES — Messagerie du projet : pièce nommée dans la liste des envois, boîte commune d'aperçu et d'accord
 
 - Chantier inscrit le 2026-12-04 par la coordination (D-280, « lance tout ceux que tu peux ») ; restes BAO-9 D4, D7, D11 portés à la
   zone des connecteurs (CF : session de domaine sans activité depuis le 2026-10-25, passage accordé) ; consigne relue au moment A ;
@@ -6,6 +6,15 @@
 - Relecture indépendante du moment A (niveau 3, Fable 5.2) : « prête avec corrections » ; sept corrections reprises (résumé
   `send_failed` qui peut nommer un destinataire, essais de l'export anonymisé, forme du contrat, affichage, D4 par `ExactPreview` et
   `consent`, voie Outlook incluse au plus prudent, guide). *(Orchestrateur, moment A, D-280.)*
+
+- **Correction de la coordination (2026-12-04, avant tout travail de la session, interrompue puis relancée)** : le point 1 (BAO-9-D7)
+  est **retiré**. Le propriétaire a répondu le 2026-11-18 (D-255), à « Adresses des destinataires dans ce résumé partagé : les
+  garder, ou ne garder que leur nombre ? », « **Adresses complètes** » (résumé partagé d'un envoi Microsoft 365) ; la messagerie du
+  projet pose la même question : la coordination applique la même réponse (lecture fidèle, réversible). Les résumés `sent`,
+  `send_failed` et `m365_send` **ne changent pas** ; `microsoft/service.ts` et les essais `sav-anon-courriels.test.ts` (l. 77-78,
+  155, 163, 189) et `bao9-piece-smtp.test.ts` (l. 157) ne sont plus attribués. Reste du guide 15 : la phrase « L'export anonymisé
+  ne masque pas encore ces adresses […] pas encore livré » est fausse depuis D-260 et se corrige (l'export anonymisé les remplace).
+  *(Orchestrateur, moment A, D-280.)*
 
 ## Lancement (moment A, ORCH)
 
@@ -27,35 +36,17 @@
 - `tests/integration/cf-courriel-suites*` (nouveaux) et les attentes des essais existants de la messagerie qui changent (nommés au journal)
 - `tests/integration/sav-anon-inventaire.test.ts` (`INVENTAIRE.connector_mail_sends` seulement : les trois colonnes nouvelles,
   classées comme celles de `connector_m365_sends`, l. 141-143)
-- `tests/integration/sav-anon-courriels.test.ts` (l. 77-78, 155, 163, 189 seulement) et `tests/integration/bao9-piece-smtp.test.ts`
-  (l. 157 seulement)
-- `src/backend/modules/connectors/microsoft/service.ts` (l. 983-990 seulement : résumé de l'événement `m365_send`)
 - `docs/CONTRACTS.md` (une ligne en fin de journal § 8)
 - `docs/guide/15-communications.md` (« Adresses dans le Journal », l. 91-95 : la phrase « L'export anonymisé ne masque pas encore ces
-  adresses […] pas encore livré » est fausse depuis D-260, à corriger ; dire que les événements d'avant gardent leurs adresses et
-  que l'export anonymisé les remplace ; la voie Outlook ; l. 86-87 sur la liste des envois)
+  adresses […] pas encore livré » est fausse depuis D-260, à corriger : les adresses restent au Journal (D-255) et l'export anonymisé
+  les remplace ; l. 86-87 sur la liste des envois)
 - `docs/chantiers/CF-COURRIEL-SUITES.md` (sous « Journal de CF-COURRIEL-SUITES » seulement)
 
 ## Attendu
 
 **Attendu**, un commit par point *(Orchestrateur, moment A, D-280.)*
 
-1. **BAO-9-D7 (données personnelles ; décision de la coordination, au plus prudent)** : le résumé de l'événement `sent` de la
-   messagerie (`mail-service.ts` l. 432, `mail.to.join(', ')`) ne contient plus les adresses ; texte exact : `Message « <objet> »
-   envoyé à <N destinataire(s)> par <hôte> (accord explicite ; texte non conservé)`, avec `plural(mail.to.length, 'destinataire',
-   'destinataires')`. Le résumé `send_failed` (l. 426) ne reprend plus la cause, qui peut nommer un destinataire refusé
-   (`mail-wire.ts` l. 699, « Destinataire « adresse » : refusé… ») ; texte exact : `Envoi « <objet> » à <N destinataire(s)> : échec
-   (cause gardée dans la liste des envois du compte)`. La cause reste dans `connector_mail_sends.error`, inchangée. **Voie Outlook,
-   même règle** (décision de la coordination, au plus prudent) : le résumé de l'événement `m365_send` (`microsoft/service.ts`
-   l. 983-990, courriel et invitation) ne cite plus les destinataires ni l'adresse du compte (`depuis ${r.username}`) : il dit le
-   nombre de destinataires et le **libellé** du compte ; attentes de `sav-anon-courriels.test.ts` l. 77-78 changées. Aucune adresse
-   ne reste dans les champs de ces événements inscrits au Journal (`changes`, `data`) : les lire et le dire. Les événements **déjà
-   inscrits** ne sont pas réécrits (le Journal est en ajout seul) : limite au guide. L'export anonymisé couvre déjà les anciens
-   résumés (`src/backend/modules/backup/anonymize.ts`, `ADDRESS_LIST_COLUMNS` ; essai `tests/integration/sav-anon-courriels.test.ts`,
-   bloc « connector_mail_sends : destinataires de la messagerie (R2, R3, R3 ter) »). Ses attentes l. 155, 163 et 189 et celle de
-   `tests/integration/bao9-piece-smtp.test.ts` l. 157 changent : passage accordé sur ces lignes seulement. La couverture des
-   événements déjà inscrits ne doit pas disparaître : un essai nouveau (`tests/integration/cf-courriel-suites*`) inscrit un
-   événement `sent` à l'ancienne forme (adresses dans le résumé) et prouve que l'export anonymisé les remplace. Essai rouge d'abord.
+1. **BAO-9-D7** : retiré (voir la correction ci-dessus, D-255).
 2. **BAO-9-D11** : la liste des envois de la page Connecteurs nomme la pièce jointe d'un envoi. Migration `connectors.0010` :
    `attachment_name TEXT`, `attachment_size INTEGER`, `attachment_sha256 TEXT` sur `connector_mail_sends` (table en ajout seul :
    `ALTER TABLE … ADD COLUMN` seulement, déclencheurs inchangés, précédent `connectors.0009`). `MailSendTrace` reçoit un seul champ
