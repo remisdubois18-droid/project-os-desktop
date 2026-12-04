@@ -20,6 +20,9 @@
 
 ## Lancement (moment A, ORCH)
 
+- **Relance après la correction D-255** : 2026-12-04 à 18:14Z (`session_01FeHsbhQgJyLsu62k7WUjvd`, base `b540551ce`, niveau 3) ; la
+  première session (`session_01FeHsbkWJjJMwpXWKrBedoB`) a été arrêtée avant tout travail (rien poussé). *(Orchestrateur, D-281.)*
+
 - **⚠️ Niveau 3 : Fable 5.2, effort moyen.** Raison : contrat et migration (table en ajout seul), nom de pièce jointe dans l'export anonymisé. Branche
   `claude/cf-courriel-suites`, partie de `claude/orch-sauvegarde` (tête du lancement). **UC** : UC-18 (communications), UC-42.
   Passage **CH-304**. *(Orchestrateur, moment A, D-280.)*
