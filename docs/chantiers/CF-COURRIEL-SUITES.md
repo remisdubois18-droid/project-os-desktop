@@ -42,6 +42,7 @@
 - `tests/integration/sav-anon-inventaire.test.ts` (`INVENTAIRE.connector_mail_sends` seulement : les trois colonnes nouvelles,
   classées comme celles de `connector_m365_sends`, l. 141-143)
 - `docs/CONTRACTS.md` (une ligne en fin de journal § 8)
+- `tests/e2e/cf-courriel-suites-envoi.spec.ts` (nouveau ; e2e demandé au point 3, inscrit au moment C)
 - `docs/guide/15-communications.md` (« Adresses dans le Journal », l. 91-95 : la phrase « L'export anonymisé ne masque pas encore ces
   adresses […] pas encore livré » est fausse depuis D-260, à corriger : les adresses restent au Journal (D-255) et l'export anonymisé
   les remplace ; l. 86-87 sur la liste des envois)
@@ -181,3 +182,16 @@ les essais de l'export anonymisé (`sav-anon*`) ; un vitest à la fois ; `npm ru
   d'un envoi en échec ; (3) confirmer les écarts (a) à (e) de la boîte commune, surtout (b) ; (4) rappel de la coordination,
   inchangé : D-255 appliquée par analogie à la messagerie du projet reste à confirmer par le propriétaire (ligne 74 bis).
   *(Session CF-COURRIEL-SUITES.)*
+
+- 2026-12-04 — **Moment C** : relecture indépendante (niveau 3, Fable 5.2) « conforme avec réserves », aucun bloquant. Vérifié : D7
+  sans changement (résumés `sent` et `send_failed` identiques, rien sous `microsoft/**`), migration `connectors.0010` en ajout seul
+  (lignes d'avant intactes, `UPDATE`/`DELETE` toujours refusés), contrat compatible, aucune seconde implémentation de l'aperçu et de
+  l'accord ; 19 fichiers d'essai, 365 réussis ; trois mutations tuées. Suites de la coordination :
+  (1) l'e2e `tests/e2e/cf-courriel-suites-envoi.spec.ts` est inscrit aux fichiers attribués et au passage CH-304 ;
+  (2) écarts visibles venus de la boîte commune (dont : après un envoi refusé, l'aperçu et l'accord sont vidés) : **gardés**, règle
+  écrite de `consent.ts`, même conduite que les autres panneaux d'envoi (un accord ne sert qu'une fois) ;
+  (3) limite du nom de pièce dans l'export anonymisé écrite au guide 15 ;
+  (4) pièce gardée dans la trace d'un envoi en échec : **gardée** (alignée sur Microsoft 365, réversible) ;
+  (5) l'e2e est rejoué dans la vérification complète du produit assemblé ;
+  (6) branches non intégrées relues par la coordination sur les quatre fichiers du code : seuls d'anciens commits du chantier M
+  (octobre), déjà remplacés. Intégrée dans `integ-d274c` (`530c43392`). *(Orchestrateur, moment C, D-281.)*

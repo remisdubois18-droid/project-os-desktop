@@ -86,7 +86,9 @@ Limites : les adresses saisies **ne sont gardées nulle part par l’écran** (b
 projet suit le projet d’un poste à l’autre, comme aujourd’hui. La liste des envois de la messagerie du projet (page
 « Connecteurs », « Envois ») nomme la pièce jointe d’un envoi fait depuis cette version, après les destinataires
 (« , pièce jointe CR-R-1-v1.docx ») ; la trace garde aussi sa taille et son empreinte, jamais son contenu. Les envois
-faits avant cette version restent affichés sans pièce, même s’ils en avaient une. Le Journal du projet garde le nom de
+faits avant cette version restent affichés sans pièce, même s’ils en avaient une. Dans l’export anonymisé, ce nom de
+pièce suit la règle des textes : un nom de personne connu de l’espace et une adresse y sont remplacés, un nom inconnu
+reste (le produit nomme la pièce d’après la référence de la réunion, « CR-R-1-v1.docx », jamais d’après son titre). Le Journal du projet garde le nom de
 la pièce, sa version, son format et son empreinte, jamais son contenu. Le
 même texte renvoyé dans la minute aux mêmes destinataires par la messagerie du projet est refusé, même avec une autre
 pièce : attendez la minute suivante.
