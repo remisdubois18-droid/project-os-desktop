@@ -61,6 +61,16 @@ export function avoidReservedName(name: string): string {
 /** Moitié isolée d'une paire UTF-16 (substitut sans son partenaire) : un nom qui en contient n'est pas un texte valide. */
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
+/**
+ * Contrôles C1 (U+0080 à U+009F) et non-caractères (U+FDD0 à U+FDEF, U+xFFFE et U+xFFFF des 17 plans), remplacés par `_` comme les
+ * autres caractères refusés (BAO-16-D13, décision de la coordination, FINITIONS-D280 F3). Lu par points de code (`u`) : un
+ * non-caractère du plan astral donne un seul `_`.
+ */
+const C1_AND_NONCHARACTERS = new RegExp(
+  `[\\u0080-\\u009F\\uFDD0-\\uFDEF${Array.from({ length: 17 }, (_, plane) => `\\u{${(plane * 0x10000 + 0xfffe).toString(16)}}\\u{${(plane * 0x10000 + 0xffff).toString(16)}}`).join('')}]`,
+  'gu',
+);
+
 /** Les `length` premières unités de `s`, sans couper une paire UTF-16 (revue MC50-CO-1). */
 function headOf(s: string, length: number): string {
   const end = Math.max(0, length);
@@ -69,8 +79,8 @@ function headOf(s: string, length: number): string {
 }
 
 /**
- * Nom de fichier portable à partir d'un nom quelconque (nom d'origine d'un fichier, titre) : caractères interdits et
- * moitiés isolées de paires UTF-16 remplacés par `_`, blancs regroupés, points et espaces de bord retirés, longueur
+ * Nom de fichier portable à partir d'un nom quelconque (nom d'origine d'un fichier, titre) : caractères interdits, contrôles
+ * C1, non-caractères et moitiés isolées de paires UTF-16 remplacés par `_`, blancs regroupés, points et espaces de bord retirés, longueur
  * bornée sans jamais couper une paire (revue MC50-CO-1), nom réservé évité ; `fallback` si rien ne reste. Règle unique
  * des fichiers que le logiciel écrit dans l'espace.
  */
@@ -78,6 +88,7 @@ export function portableFileName(name: string, fallback: string, maxLength: numb
   const cleaned = name
     .replace(LONE_SURROGATE, '_')
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+    .replace(C1_AND_NONCHARACTERS, '_')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^[.\s]+|[.\s]+$/g, '');
