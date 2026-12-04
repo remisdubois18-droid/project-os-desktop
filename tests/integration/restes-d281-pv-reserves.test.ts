@@ -1,16 +1,15 @@
 /**
- * RESTES-D281, point 5 (D1 de SD-LIAISONS-SANS-EMPLACEMENT, BAO-14 ; UC-25) — ESSAI QUI CONSTATE le comportement d'aujourd'hui, sans le
- * juger : quand le rôle « réserves » n'est pas déclaré dans la configuration qualité, `campaignRestriction` ne rend aucune restriction
- * pour le type des réserves ; un procès-verbal généré pour une campagne, avec un modèle qui liste les réserves, liste-t-il alors les
- * réserves d'autres campagnes ? La décision (garder, ou restreindre à vide) revient à la coordination (moment C). `proces-verbal.ts`
- * n'est pas modifié. API réelle, base temporaire ; montage repris de `bao14-proces-verbal.test.ts`.
+ * RESTES-D281, point 5 puis relance 1 (D-267 ; UC-25) — quand le rôle « réserves » n'est pas déclaré dans la configuration qualité,
+ * `campaignRestriction` ne rend aucune restriction pour le type des réserves (constat inchangé) ; `pvDialogProps` laisse alors la
+ * liste des réserves du modèle **vide** et le dit : aucune réserve d'une autre campagne dans le procès-verbal, même avec une version
+ * plus ancienne du modèle. API réelle, base temporaire ; montage repris de `bao14-proces-verbal.test.ts`.
  */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { resolveQualityConfig } from '../../src/core/quality/config';
-import { campaignRestriction } from '../../src/core/quality/proces-verbal';
+import { campaignRestriction, pvDialogProps } from '../../src/core/quality/proces-verbal';
 import { readPart } from '../fixtures/documents/docx-builder';
 import { BLOC_RECETTE, methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -54,7 +53,7 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-describe('rôle « réserves » non déclaré : constat du comportement d’aujourd’hui', () => {
+describe('rôle « réserves » non déclaré : liste des réserves vide', () => {
   it('campaignRestriction ne rend aucune restriction pour le type des réserves', async () => {
     const def = methodeSansRoleReserves();
     const config = resolveQualityConfig(def).config!;
@@ -64,16 +63,50 @@ describe('rôle « réserves » non déclaré : constat du comportement d’aujo
     expect(restriction.some((r) => r.typeKey === 'reserve')).toBe(false);
   });
 
-  it('procès-verbal de la campagne 1 : les exécutions sont limitées, les réserves de la campagne 2 sont listées aussi', async () => {
+  async function dialogProps() {
     const def = methodeSansRoleReserves();
-    const restrictLists = campaignRestriction(def, resolveQualityConfig(def).config!, await app.call('items.list', { projectId }), ids.c1!);
-    const g = await app.call('documents.generate', { projectId, templateId, title: 'PV campagne 1', restrictLists });
+    const detail = await app.call('documents.getTemplate', { templateId });
+    const bindings = detail.versions.find((v) => v.status === 'published')!.bindings;
+    const templates = await app.call('documents.listTemplates', { projectId });
+    return pvDialogProps({
+      def,
+      config: resolveQualityConfig(def).config!,
+      items: await app.call('items.list', { projectId }),
+      campaign: (await app.call('items.list', { projectId })).find((i) => i.id === ids.c1)!,
+      templates,
+      docTypes: ['document'],
+      bindings,
+    });
+  }
+
+  it('procès-verbal de la campagne 1 : exécutions limitées, aucune réserve de la campagne 2 ; la fenêtre dit la liste vide', async () => {
+    const props = await dialogProps();
+    expect(props.restrictLists).toContainEqual({ typeKey: 'reserve', itemIds: [] });
+    expect(props.restrictNotes.some((n) => /^Liste « .+ » laissée vide/.test(n))).toBe(true);
+    const g = await app.call('documents.generate', { projectId, templateId, title: 'PV campagne 1', restrictLists: props.restrictLists });
     const xml = readPart(g.version.absolutePath);
-    // Exécutions : restreintes à la campagne 1.
     expect(xml).toContain('Exécution C1 a');
     expect(xml).not.toContain('Exécution C2 a');
-    // Réserves : aucune restriction reçue pour ce type, donc la liste du projet entière (constat).
-    expect(xml).toContain('Réserve de la campagne 1');
-    expect(xml).toContain('Réserve de la campagne 2');
+    expect(xml).not.toContain('Réserve de la campagne 1');
+    expect(xml).not.toContain('Réserve de la campagne 2');
+  });
+
+  it('version ancienne du modèle (dernière version sans liste des réserves) : la liste reste vide', async () => {
+    const detail = await app.call('documents.getTemplate', { templateId });
+    const anciennes = detail.versions.find((v) => v.status === 'published')!.bindings;
+    const def = methodeSansRoleReserves();
+    const props = pvDialogProps({
+      def,
+      config: resolveQualityConfig(def).config!,
+      items: await app.call('items.list', { projectId }),
+      campaign: (await app.call('items.list', { projectId })).find((i) => i.id === ids.c1)!,
+      templates: await app.call('documents.listTemplates', { projectId }),
+      docTypes: ['document'],
+      bindings: anciennes.filter((b) => b.kind !== 'list'),
+      listBindings: anciennes,
+    });
+    expect(props.restrictLists).toContainEqual({ typeKey: 'reserve', itemIds: [] });
+    const g = await app.call('documents.generate', { projectId, templateId, title: 'PV ancien', restrictLists: props.restrictLists });
+    expect(readPart(g.version.absolutePath)).not.toContain('Réserve de la campagne 2');
   });
 });
