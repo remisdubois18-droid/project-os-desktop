@@ -167,8 +167,13 @@ describe('S3a-2a, point 3 : la liste des accès d’un projet montre les profils
     const { alpha } = await alphaOf(t);
     await t.as(t.admin.id);
     const contributeur = await t.app.call('access.createRole', { name: 'Contributeur', profile: CONTRIBUTEUR });
+    // Marc lit et écrit tout l'espace par un rôle d'avant (sans gérer les droits) : il tiendrait donc tout ce qu'un profil
+    // peut donner — mais, n'étant plus propriétaire, il ne gère plus la liste : aucun profil ne lui est servi.
+    const wide = await t.app.call('access.createRole', { name: 'Lit et écrit tout', permissions: [nature('read'), nature('write')] });
+    await t.app.call('access.assign', { accountId: t.marc.id, roleId: wide.id, scope: WS });
     await t.as(t.marc.id);
     await t.app.call('access.shareProject', { projectId: alpha.id, accountId: t.paul.id, level: 'profile', profileId: contributeur.id });
+    expect((await t.app.call('access.projectShares', { projectId: alpha.id })).profiles!.length).toBe(4);
     const view = await t.app.call('access.transferProjectOwner', { projectId: alpha.id, newOwnerId: t.paul.id, formerAccess: 'write', motif: 'Paul reprend le projet' });
     expect(view.profiles).toEqual([]);
     expect(view.profileShares).toEqual([]);
