@@ -101,12 +101,16 @@ export class CardFileService {
     if (e.calls <= 0) this.staged.delete(key);
   }
 
-  /** Espace d'équipe (`access_settings.team`, lecture seule) : en espace individuel, la marque de dépôt n'est pas exigée. */
+  /**
+   * Espace d'équipe (`access_settings.team`, lecture seule) : en espace individuel, la marque de dépôt n'est pas exigée.
+   * **Fermé en cas d'erreur** : un réglage illisible vaut espace d'équipe — la marque est exigée, la garde ne s'ouvre
+   * jamais sur une lecture en échec (la forme `sourcePath`, qui pose sa marque, reste servie).
+   */
   private teamSpace(): boolean {
     try {
       return this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
     } catch {
-      return false;
+      return true;
     }
   }
 
