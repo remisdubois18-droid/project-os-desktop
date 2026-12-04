@@ -179,3 +179,28 @@
 
 ### Journal de F4
 
+
+- **Début (moment A, F4).** Branche `claude/finitions-f4-nettoyages` partie de `44df334a2`. `node scripts/controle/check-overlaps.mjs
+  --statique --chantier FINITIONS-D280` : « **Verdict : aucun chevauchement trouvé** » (4 signes « à examiner » déjà connus, dont
+  `BaselinesTab.tsx` à PIL et UC19.jalons-references et `module-blocks.ts` à UC17.blocs-studio, attribués à F4 par CH-303).
+  Branches non intégrées (P-8, `git fetch --all --prune`, clone superficiel) : les 40 branches les plus récentes comparées à la tête
+  sur mes six fichiers (les quatre attribués, `src/core/changes/impacts.ts`, `src/core/finance/workload.ts`) ; seules des
+  versions **plus anciennes** de `BaselinesTab.tsx` diffèrent (sans `useReadsEachItem`, déjà intégré) : rien à reprendre.
+  *(F4.)*
+- **Annonce P-6** : à **PIL** et à **UC19.jalons-references** : F4 modifie `src/renderer/features/projects/BaselinesTab.tsx`
+  (copie privée `approvedChanges` retirée, import de l'aide commune ; aucun autre changement). À **UC17.blocs-studio** (coordination) :
+  F4 modifie `src/core/studio/module-blocks.ts` (point 5). *(F4.)*
+- **Point 1, BAO-15-D1 — fait.** Relevé sur la tête : la copie est à `BaselinesTab.tsx` **l. 30-34** (fiche : l. 29-33, décalée d'une
+  ligne par l'import `useReadsEachItem`), appelée l. 243 et 333 ; l'aide commune est `approvedChanges(def, items)` de
+  `src/core/changes/impacts.ts` **l. 78** (signature différente : la définition et les éléments, non le contexte). Règle identique :
+  copie = type à trait `change` et `findState(findWorkflow(def, typeKey), state)?.category === 'done'` ; aide =
+  `changeTypeKeys(def)` (même filtre) et `isApprovedChange` → `changeStatus` → `stateCategory` (même `findState(findWorkflow(...))`),
+  `'done'` → `approved` ; même ordre (`filter`). Remplacement : la fonction privée et l'import `findState, findWorkflow` retirés,
+  `import { approvedChanges } from '../../../core/changes/impacts'`, appels `approvedChanges(ctx.method.definition, ctx.items)`.
+  Essais qui touchent ces fichiers (`grep -rl BaselinesTab tests` et `grep -rl approvedChanges tests`) : `tests/integration/equipe-droits-1b-suite-aide.test.ts`,
+  `tests/unit/bao8-mots-outil.test.ts`, `tests/unit-web/{cal-planning-pret-ecrans,cal-planning-ecrans,pil-boutons-droits,aud-2-references}.test.ts`,
+  `tests/unit/changements-cumul.test.ts` : **7 fichiers, 78 essais passés**, sans retouche ; e2e (après `node scripts/build.mjs`)
+  `tests/e2e/baselines.spec.ts` et `tests/e2e/changements.spec.ts` : **2 passés**. `npm run typecheck` et `npm run lint:boundaries`
+  (« Frontières d’architecture : conformes. ») propres. **Mutation** (aide commune, `isApprovedChange` inversé dans
+  `approvedChanges`) : `changements-cumul.test.ts` rougit (1 échec sur 6) et `baselines.spec.ts` rougit (« element(s) not found ») ;
+  mutation retirée. *(F4.)*
