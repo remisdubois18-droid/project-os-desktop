@@ -160,3 +160,54 @@ puis, pour le point 4 s'il change l'écran, les trois e2e nommés au point 4 par
    tests/e2e/bao14-recette.spec.ts`. Note de livraison au journal.
 
 - 2026-12-04 — **Lancement de la relance 1** à 19:01Z (`session_01FeHsbiyCgYujHCmifFKXZd`, base `c026167e6`, niveau 2, Sonnet 5.5). *(Orchestrateur, D-281.)*
+
+### Note de livraison (relance 1, session Sonnet 5.5, 2026-12-04)
+
+**UC couverts** : UC-25 (procès-verbal de campagne) ; UC-03 pour le commentaire de `archive-paths`. Aucun contrat, aucune migration, aucun droit changé.
+
+**Fait (résultat vérifié, essais rouges d'abord puis verts)** :
+- `pvDialogProps` (`proces-verbal.ts`) : une liste du modèle dont le type n'est pas dans la restriction rendue par `campaignRestriction` reçoit `{ typeKey, itemIds: [] }` et une phrase « Liste « … » laissée vide : la recette ne limite pas ce type à une campagne. » (libellé de la correspondance, sinon libellé du type, sinon clé). Jamais `@etapes` ni une clé hors de `KEY_PATTERN` ; un type et une phrase une seule fois ; 20 types au plus (au-delà, une phrase le dit : *choix de la session, à confirmer*). La phrase « Listes limitées à la campagne… » reste la première. `campaignRestriction` reste la seule règle d'appartenance.
+- Correspondances non lues : phrase construite sur la restriction rendue (« Listes des exécutions, des cas de test et des anomalies limitées à la campagne « … » ; une autre liste du modèle n’est pas limitée. ») ; restriction vide : « Aucune liste ne peut être limitée à la campagne « … » : la génération sera refusée. ». Le même cas (restriction vide, correspondances lues, aucune liste ajoutable) donne cette seconde phrase.
+- Nouveau paramètre facultatif `listBindings` (correspondances de toutes les versions publiées) ; `RecetteTab.tsx` le passe ; l'avertissement « signataires » reste sur la dernière version.
+- Guide 05 : une phrase sur la liste laissée vide et la portée des anomalies. `archive-paths.ts` (JSDoc recoupée) et son essai (commentaire juste).
+
+**Fichiers** : `src/core/quality/proces-verbal.ts`, `src/renderer/features/quality/RecetteTab.tsx`, `src/core/domain/archive-paths.ts`, `tests/unit/archive-paths.test.ts`, `tests/unit/bao14-restriction.test.ts` (phrase du cas `bindings` nul), `tests/integration/restes-d281-pv-reserves.test.ts` (attente nouvelle), nouveau `tests/unit/restes-d281-pv-liste-vide.test.ts`, `docs/guide/05-phases-jalons.md`, ce journal. `sources.ts`, le contrat et `GenerateDialog.tsx` non touchés.
+
+**Commandes** : `npm run typecheck` OK ; `npm run lint:boundaries` conformes ; vitest un à la fois : `restes-d281` 5 fichiers/18 essais, `bao14` 15/111, `archive-paths` 6, tous verts ; `node scripts/build.mjs` OK ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts` : 3 passés. Essai unitaire : 8 rouges sur 9 avant le code ; essai d'intégration : 2 rouges avec l'ancien `proces-verbal.ts` remis, verts avec le nouveau.
+
+**Limites** : la version ancienne est essayée en intégration par composition (`bindings` sans liste, `listBindings` de la version publiée), pas en publiant deux versions réelles ; pas d'e2e qui ouvre la fenêtre sur un modèle à liste vide ; pas de `npm run verify` (coordination). Une anomalie compte dans chaque campagne qui exécute son cas de test.
+
+**Question ouverte** : confirmer la phrase de dépassement des 20 types (cas très rare).
+
+- 2026-12-04 — **Moment C de la relance 1** : relecture indépendante (niveau 1, Opus 5.5) « conforme avec réserves », aucun
+  bloquant ; liste vide, écart de `@etapes`, phrase du cas `bindings` nul, lecture de toutes les versions publiées vérifiés ;
+  21 fichiers d'essai, 135 réussis ; mutations M1 et M2 tuées, M3 (`RecetteTab` limité à la dernière version) et M4 (phrase des
+  plus de 20 types supprimée) survivent. Réserves : R1 au-delà de 20 types, les listes en trop montrent tout le projet (contraire
+  à la règle) ; R2 phrases en double pour deux types de même libellé ; R3 essai de `listBindings` ; R4 guide 05 (anomalie reliée au
+  cas de test, modèle choisi à la main ou lecture refusée, « le rôle « réserves » »). Intégrée dans `integ-d274c` (amélioration
+  stricte ; réserves confiées à la relance 2). *(Orchestrateur, moment C, D-281.)*
+
+## Relance 2 (moment A, ORCH) — réserves de la relecture de la relance 1
+
+- Consigne faite des corrections de la relecture indépendante du moment C de la relance 1 (niveau 1), reprises telles quelles ; R1
+  tranchée par la coordination au plus prudent (D-267). **Niveau 2 : Sonnet 5.5, effort moyen.** Même branche, partie de la tête
+  de `claude/orch-sauvegarde`. Mêmes fichiers attribués que la relance 1, plus `tests/unit-web/restes-d281-*` (nouveaux).
+  *(Orchestrateur, moment A, D-281.)*
+
+1. **R1 (plus de 20 types)** : ne plus plafonner en silence. Si la restriction (types limités plus listes laissées vides) dépasse
+   20 types, rendre une phrase exacte : « Ce modèle a plus de 20 types de liste : la génération limitée à une campagne sera
+   refusée. » ; la restriction rendue va telle quelle au contrat, qui refuse proprement (« Une génération restreinte porte sur
+   20 types au plus. »). **Jamais** une liste qui montre tous les éléments du projet. Essai : la phrase et le refus.
+2. **R2** : une phrase déjà présente dans `restrictNotes` n'est pas ajoutée une seconde fois (deux types au même libellé).
+   Essai.
+3. **R3** : essai unit-web `tests/unit-web/restes-d281-recette-versions.test.ts` sur l'ouverture du procès-verbal depuis
+   `RecetteTab` (`openProcesVerbal` ou son équivalent) avec deux versions publiées : v1 avec une liste des réserves, v2 sans ;
+   attendre `{ typeKey: 'reserve', itemIds: [] }` ; et une lecture refusée qui donne la phrase prudente. Il doit tuer la
+   mutation « dernière version seule ».
+4. **R4, guide 05 (l. 232-235)** : a) « Si la méthode relie une anomalie au cas de test, elle figure dans le procès-verbal de
+   chaque campagne qui exécute ce cas de test. » ; b) la liste est laissée vide pour le modèle proposé dont les correspondances
+   sont lues ; si la personne choisit elle-même le modèle ou si la lecture est refusée, les autres listes ne sont pas limitées et
+   la fenêtre le dit ; c) « déclarez le rôle « réserves » pour la rétablir ».
+5. Vérifications : `npm run typecheck`, `npm run lint:boundaries`, vitest un à la fois (`restes-d281-*`, `bao14-*`) ;
+   `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts`. Note de
+   livraison au journal.
