@@ -143,3 +143,25 @@
 .gantt-add-link {
   margin: var(--space-3) 0;
 }
+/* Arbre (FINITIONS-D280 F2) : barre d'un parent calculée, dessinée à part (fond sombre, bords en crochet, curseur ordinaire : elle ne se déplace
+   pas), jamais par la seule couleur — le texte de la liste dit « dates calculées des sous-éléments ». */
+.pos-gantt .wx-bar:has(.pos-gantt-bar.is-summary) {
+  background: var(--text-2);
+  border-color: var(--text-2);
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - 6px) 70%, 6px 70%, 0 100%);
+  cursor: default;
+}
+.pos-gantt .wx-bar:has(.pos-gantt-bar.is-summary) .pos-gantt-bar {
+  color: var(--surface);
+  font-weight: 600;
+  line-height: 17px;
+}
+.gantt-fold {
+  min-width: 1.5em;
+  padding-inline: 0;
+}
+.gantt-table th.gantt-tree-cell {
+  text-align: left;
+  min-width: 14em;
+}
