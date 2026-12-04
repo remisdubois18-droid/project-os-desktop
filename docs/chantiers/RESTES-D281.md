@@ -239,3 +239,9 @@ puis, pour le point 4 s'il change l'écran, les trois e2e nommés au point 4 par
   recette (4 rôles et 17 listes propres donnent 21 : refus juste, phrase alors approximative ; cas très rare) ; une ligne de
   commentaire longue dans `tests/unit/restes-d281-pv-liste-vide.test.ts` l. 4 (cosmétique). Intégrée dans `integ-d274c`
   (`97da42a4c`, avance rapide) ; vérification complète g90 de cette tête lancée. *(Orchestrateur, moment C, D-281.)*
+- 2026-12-04 — **Correctif de la coordination pendant la vérification complète g90** : `tests/integration/bao8-ressources.test.ts`
+  (BAO-8, clos) rouge une fois sur la tête vérifiée, vert trois fois seul. Cause établie : la recherche des montants cachés
+  (« 2 100 », « 4 060 »…) portait aussi sur des identifiants tirés au hasard ; un identifiant comme « 5f3c2100-… » contient
+  « 2100 » (mesuré : environ 4 identifiants sur 10 000). Aucune fuite. Correctif : les identifiants (forme UUID) sont retirés avant
+  la recherche (aide `noIds`, cinq recherches de montants) ; les montants restent cherchés tels quels. Essai vert deux fois de
+  suite, `typecheck` 0. *(Orchestrateur, D-281.)*
