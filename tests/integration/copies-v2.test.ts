@@ -273,35 +273,92 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     expect(port).toBeGreaterThan(0);
   });
 
-  it('fetchContent : présent sans demande, récupéré et vérifié, 404 → NOT_FOUND, taille fausse → VALIDATION', { timeout: 180_000 }, async () => {
+  it('fetchContent : réservé au compte qui lit le projet en entier (invitée : NOT_FOUND sans requête, pièce par la copie) ; présent sans demande, récupéré et vérifié, 404 → NOT_FOUND, taille fausse → VALIDATION', { timeout: 180_000 }, async () => {
+    const { readdirSync, rmSync } = await import('node:fs');
     env = testEnv();
-    const { a, alpha, lou, mallory, tokLou, joinPoste } = await chain(async (a, alpha, ids) => {
+    let meetingId!: string;
+    let att!: { id: string };
+    const { a, root, camille, lou, mallory, tokLou, joinPoste } = await chain(async (a, alpha, ids) => {
       const { meeting } = await a.call('meetings.schedule', { projectId: alpha.id, title: 'Copil', date: '2026-10-10' });
+      meetingId = meeting.id;
       await a.call('meetings.addParticipant', { meetingId: meeting.id, accountId: ids.lou.id });
       const src = join(env.root, 'annexe.txt');
       writeFileSync(src, PIECE);
-      await a.call('meetings.addAttachment', { meetingId: meeting.id, sourcePath: src });
+      att = await a.call('meetings.addAttachment', { meetingId: meeting.id, sourcePath: src });
     });
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true }); // dépôt PUT au point
     const b = await joinPoste('B', lou.id, tokLou);
     expect(await b.x.call('sync.syncNow')).toMatchObject({ ok: true });
 
+    const ABSENT = 'Contenu absent du point (jamais déposé, ou retiré).';
+    const ref = { sha256: SHA, size: PIECE_BYTES };
+    const magasin = (dir: string): string => join(dir, 'files', '.contents', SHA);
+    // Relevé des demandes de contenu reçues par le point (écoute seule).
+    const demandes: string[] = [];
+    server!.on('request', (req) => {
+      if ((req.url ?? '').startsWith('/v1/contents/')) demandes.push(`${req.method} ${req.url}`);
+    });
+
     // Compte choisi non titulaire du jeton (même règle de compte, §3) : FORBIDDEN, même pour un contenu présent.
     await b.x.call('access.selectAccount', { accountId: mallory.id });
-    await rejects(b.x.call('sync.fetchContent', { sha256: SHA, size: PIECE_BYTES }), 'FORBIDDEN');
+    await rejects(b.x.call('sync.fetchContent', ref), 'FORBIDDEN');
     await b.x.call('access.selectAccount', { accountId: lou.id });
 
-    // Absent du magasin → récupéré en flux vérifié ; seconde demande : `present` sans requête.
-    expect(await b.x.call('sync.fetchContent', { sha256: SHA, size: PIECE_BYTES })).toEqual({ state: 'fetched' });
-    expect(await b.x.call('sync.fetchContent', { sha256: SHA, size: PIECE_BYTES })).toEqual({ state: 'present' });
-    // Empreinte inconnue du point → NOT_FOUND ; taille fausse → VALIDATION (rien de rangé).
-    await rejects(b.x.call('sync.fetchContent', { sha256: SHA_ABSENT, size: 1 }), 'NOT_FOUND');
-    await rejects(b.x.call('sync.fetchContent', { sha256: SHA, size: PIECE_BYTES + 1 }), 'VALIDATION');
-    // Jamais configuré : erreur lisible (VALIDATION), pas de crash.
+    // SD-CONTENUS-EMPREINTE (D-1, choix (a)) : Lou lit Alpha **en partie** et n'est qu'invitée de la réunion — aucun projet
+    // lu en entier ne désigne l'empreinte : refus du contenu absent, deux fois (contenu absent du magasin du poste, puis
+    // présent), sans aucune demande au point.
+    expect(existsSync(magasin(b.dir))).toBe(false);
+    expect((await rejects(b.x.call('sync.fetchContent', ref), 'NOT_FOUND')).message).toBe(ABSENT);
+    mkdirSync(join(b.dir, 'files', '.contents'), { recursive: true });
+    writeFileSync(magasin(b.dir), PIECE);
+    expect((await rejects(b.x.call('sync.fetchContent', ref), 'NOT_FOUND')).message).toBe(ABSENT);
+    rmSync(magasin(b.dir), { force: true });
+    expect(demandes).toEqual([]);
+    // La voie de l'invitée reste ouverte : la pièce listée par la copie de réunion détenue est obtenue à l'octet.
+    const copie = (await b.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id })) as { absolutePath: string };
+    expect(readFileSync(copie.absolutePath, 'utf8')).toBe(PIECE);
+    expect(existsSync(magasin(b.dir))).toBe(false);
+
+    // Un compte qui lit Alpha en entier (Camille, poste D joint avec son jeton) : contenu retiré du magasin → récupéré en
+    // flux vérifié ; seconde demande : `present` sans requête.
+    const tokCamille = (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token as string;
+    const d = await joinPoste('D', camille.id, tokCamille);
+    expect(await d.x.call('sync.syncNow')).toMatchObject({ ok: true });
+    rmSync(magasin(d.dir), { force: true });
+    demandes.length = 0;
+    expect(await d.x.call('sync.fetchContent', ref)).toEqual({ state: 'fetched' });
+    expect(demandes).toHaveLength(1);
+    expect(readFileSync(magasin(d.dir), 'utf8')).toBe(PIECE);
+    expect(await d.x.call('sync.fetchContent', ref)).toEqual({ state: 'present' });
+    expect(demandes).toHaveLength(1);
+    // Taille fausse → VALIDATION (rien de rangé sous cette référence).
+    await rejects(d.x.call('sync.fetchContent', { sha256: SHA, size: PIECE_BYTES + 1 }), 'VALIDATION');
+    // Empreinte qu'aucune ligne ne désigne : refusée sur le poste, sans demande (elle était demandée au point avant le correctif).
+    demandes.length = 0;
+    expect((await rejects(d.x.call('sync.fetchContent', { sha256: SHA_ABSENT, size: 1 }), 'NOT_FOUND')).message).toBe(ABSENT);
+    expect(demandes).toEqual([]);
+    // Empreinte **désignée** dont le contenu n'est plus au point (fichier retiré de son magasin) : le point répond 404/410 → NOT_FOUND.
+    const auPoint = (readdirSync(join(root, 'point'), { recursive: true }) as string[]).filter((f) => f.includes(SHA));
+    expect(auPoint.length).toBeGreaterThan(0);
+    for (const f of auPoint) rmSync(join(root, 'point', f), { recursive: true, force: true });
+    rmSync(magasin(d.dir), { force: true });
+    expect((await rejects(d.x.call('sync.fetchContent', ref), 'NOT_FOUND')).message).toBe(ABSENT);
+    expect(demandes).toHaveLength(1);
+    expect(existsSync(magasin(d.dir))).toBe(false);
+    // Jamais configuré : erreur lisible (VALIDATION), pas de crash — pour un contenu qu'une ligne d'un projet lu désigne
+    // (pièce jointe sur ce poste, puis contenu retiré de son magasin). Une empreinte qu'aucune ligne ne désigne y est
+    // refusée avant, comme partout : « absent du point ».
     const h = app('H');
-    await h.call('workspace.create', { directory: join(env.root, 'espaces', 'H'), name: 'H' });
+    const dirH = join(env.root, 'espaces', 'H');
+    await h.call('workspace.create', { directory: dirH, name: 'H' });
     await h.call('access.enableTeam', { confirm: true, accountName: 'Henri' });
-    const e = await rejects(h.call('sync.fetchContent', { sha256: SHA, size: PIECE_BYTES }), 'VALIDATION');
+    expect((await rejects(h.call('sync.fetchContent', ref), 'NOT_FOUND')).message).toBe(ABSENT);
+    const beta = await h.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
+    const { meeting: reunionH } = await h.call('meetings.schedule', { projectId: beta.id, title: 'Point', date: '2026-10-10' });
+    await h.call('meetings.addAttachment', { meetingId: reunionH.id, sourcePath: join(env.root, 'annexe.txt') });
+    expect(await h.call('sync.fetchContent', ref)).toEqual({ state: 'present' });
+    rmSync(magasin(dirH), { force: true });
+    const e = await rejects(h.call('sync.fetchContent', ref), 'VALIDATION');
     expect(e.message).toContain('point');
   });
 
