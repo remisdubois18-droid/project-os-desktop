@@ -59,7 +59,7 @@ test('Gantt en arbre : retrait, barre de parent calculée et fixe, plier au clav
   // Arbre : le lot suivi de ses sous-éléments en retrait ; une phrase le dit.
   await expect(view.getByTestId('gantt-tree-sentence')).toBeVisible();
   await expect(chart.locator('.wx-bar[data-task-id]')).toHaveCount(4);
-  const order = await view.locator('tbody tr').evaluateAll((trs) => trs.map((t) => [t.getAttribute('data-row-id'), t.getAttribute('data-level'), t.getAttribute('data-summary')]));
+  const order = await view.locator('tbody tr').evaluateAll((trs) => trs.map((t) => [t.getAttribute('data-row-id'), t.getAttribute('data-level'), t.getAttribute('data-parent-row')]));
   expect(order).toEqual([
     [X.id, '1', 'false'],
     [L.id, '1', 'true'],
@@ -71,7 +71,7 @@ test('Gantt en arbre : retrait, barre de parent calculée et fixe, plier au clav
   await expect(row(L)).toContainText('22/10/2031');
   await expect(row(L).getByTestId('gantt-parent-dates')).toHaveText('(dates calculées des sous-éléments ; dates propres : 15/10/2031 → 16/10/2031 ; dates propres plus courtes)');
   const lotBar = chart.locator(`.wx-bar[data-task-id=":${L.id}"]`);
-  await expect(lotBar.locator('[data-pos-summary="true"]')).toBeAttached();
+  await expect(lotBar.locator('[data-pos-parent="true"]')).toBeAttached();
   await expect(lotBar).toContainText('dates propres plus courtes');
   const width = async (it: ItemLite) => (await chart.locator(`.wx-bar[data-task-id=":${it.id}"]`).boundingBox())!.width;
   // 15 → 22 : 8 cases ; A 15 → 17 : 3 cases.

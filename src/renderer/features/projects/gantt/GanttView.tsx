@@ -95,7 +95,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [def, viewItems, filter.kept.map((i) => `${i.id}:${i.rev}`).join(','), ctx.items, links.data, phases.data, collapsed],
   );
-  const isTree = model.rows.some((r) => r.summary === true || (r.level ?? 1) > 1);
+  const isTree = model.rows.some((r) => r.hasChildren === true || (r.level ?? 1) > 1);
   // Jours de chaque ligne : la personne en charge, sinon l'équipe (avec une mention si ses jours ne se lisent pas). Tant que la lecture des jours des
   // personnes n'est pas revenue, l'équipe sans mention.
   const rowDays = useMemo(() => {
@@ -203,7 +203,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     const refused = refusal(row);
     if (refused) return say(refused);
     // Arbre : la barre d'un parent suit ses sous-éléments (jamais déplacée ni allongée).
-    if (row.summary) return say(M.PARENT_FIXED);
+    if (row.hasChildren) return say(M.PARENT_FIXED);
     const item = currentItem(row.id);
     if (!item) return say(M.ITEM_GONE);
     // Un jour de travail de la personne en charge (sinon de l'équipe) ; la fin montrée est relue sur l'élément le plus récent.
@@ -284,7 +284,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         L.say(refused);
         return false;
       }
-      if (row.summary) {
+      if (row.hasChildren) {
         L.say(M.PARENT_FIXED);
         return false;
       }
@@ -514,7 +514,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                   data-row-id={r.id}
                   data-critical={s?.critical ? 'true' : 'false'}
                   className={s?.critical ? 'is-critical' : undefined}
-                  {...(r.level !== undefined ? { 'data-level': r.level, 'data-summary': r.summary ? 'true' : 'false' } : {})}
+                  {...(r.level !== undefined ? { 'data-level': r.level, 'data-parent-row': r.hasChildren ? 'true' : 'false' } : {})}
                 >
                   <th scope="row" {...(r.level !== undefined ? { className: 'gantt-tree-cell', style: { paddingInlineStart: `calc(${r.level - 1} * 1.5em)` } } : {})}>
                     {r.expanded !== undefined && <GanttFold refText={r.ref} expanded={r.expanded} onToggle={() => toggleFold(r.id)} />}
@@ -541,7 +541,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                   <td>{formatDateFr(r.start)}</td>
                   <td>
                     {formatDateFr(r.end)}
-                    {r.summary && (
+                    {r.hasChildren && (
                       <span className="muted small gantt-parent-dates" data-testid="gantt-parent-dates">
                         {' '}
                         ({M.PARENT_COMPUTED} ; {M.ownDates(r.own ?? null)}
@@ -758,11 +758,11 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   );
 }
 
-/** Contenu d'une barre : le texte, et « ! » devant un élément critique (marqué autrement que par la couleur) ; barre d'un parent : `is-summary`. */
+/** Contenu d'une barre : le texte, et « ! » devant un élément critique (marqué autrement que par la couleur) ; barre d'un parent : `is-parent`. */
 function GanttBarText({ data }: { data: ITask }) {
-  const cls = `pos-gantt-bar${data.posCritical ? ' is-critical' : ''}${data.posPhase ? ' is-step' : ''}${data.posCancelled ? ' is-cancelled' : ''}${data.posSummary ? ' is-summary' : ''}`;
+  const cls = `pos-gantt-bar${data.posCritical ? ' is-critical' : ''}${data.posPhase ? ' is-step' : ''}${data.posCancelled ? ' is-cancelled' : ''}${data.posParent ? ' is-parent' : ''}`;
   return (
-    <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} {...(data.posSummary ? { 'data-pos-summary': 'true' } : {})} title={String(data.text ?? '')}>
+    <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} {...(data.posParent ? { 'data-pos-parent': 'true' } : {})} title={String(data.text ?? '')}>
       {data.type === 'milestone' ? '' : String(data.text ?? '')}
     </span>
   );

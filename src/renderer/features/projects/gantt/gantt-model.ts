@@ -45,7 +45,7 @@ export interface GanttRow {
   /** Arbre : ligne du parent affiché, `null` à la racine. */
   parentRow?: string | null;
   /** Arbre : parent (élément qui a des sous-éléments) — barre calculée, jamais déplacée ni redimensionnée. */
-  summary?: boolean;
+  hasChildren?: boolean;
   /** Arbre : parent dont des sous-éléments sont dans le diagramme — déplié (vrai) ou plié (faux) ; absent sinon. */
   expanded?: boolean;
   /** Arbre, parent : dates propres (`planningSpan`), `null` sans date ; et mention de `wbs-rollup` quand elles ne couvrent pas les sous-éléments. */
@@ -162,19 +162,19 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
           walk(n.children, level, parentRow);
           continue;
         }
-        const summary = n.children.length > 0;
-        const row = rowOf(n.item, span, !summary && isMilestoneType(a.def, n.item.typeKey));
+        const hasKids = n.children.length > 0;
+        const row = rowOf(n.item, span, !hasKids && isMilestoneType(a.def, n.item.typeKey));
         row.level = level;
         row.parentRow = parentRow;
-        if (summary) {
-          row.summary = true;
+        if (hasKids) {
+          row.hasChildren = true;
           row.own = planningSpan(a.def, n.item);
           row.ownOutside = rollups.byId.get(n.item.id)?.dates?.ownOutside ?? false;
           if (hasRows(n)) row.expanded = !collapsed.has(n.item.id);
         }
         if (!keptIds.has(n.item.id)) row.outOfFilter = true;
         rows.push(row);
-        if (summary && !collapsed.has(n.item.id)) walk(n.children, level + 1, n.item.id);
+        if (hasKids && !collapsed.has(n.item.id)) walk(n.children, level + 1, n.item.id);
       }
     };
     walk(tree.roots, 1, null);

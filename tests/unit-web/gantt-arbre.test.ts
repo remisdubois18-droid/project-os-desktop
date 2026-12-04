@@ -81,7 +81,7 @@ describe('projet sans sous-élément : exactement comme avant', () => {
 describe('arbre : parent puis sous-éléments en retrait, barre calculée', () => {
   it('ordre, niveaux, parent affiché, barre du parent = sous-éléments (jamais ses dates propres)', () => {
     const m = buildGanttModel(input(tree));
-    expect(m.rows.map((r) => [r.id, r.level, r.parentRow, r.start, r.end, !!r.summary, r.expanded])).toEqual([
+    expect(m.rows.map((r) => [r.id, r.level, r.parentRow, r.start, r.end, !!r.hasChildren, r.expanded])).toEqual([
       ['R', 1, null, '2031-10-20', '2031-10-21', false, undefined],
       ['P', 1, null, '2031-10-13', '2031-10-22', true, true],
       ['B', 2, 'P', '2031-10-16', '2031-10-22', true, true],
@@ -99,18 +99,18 @@ describe('arbre : parent puis sous-éléments en retrait, barre calculée', () =
 
   it('dates propres qui couvrent : pas de mention', () => {
     const m = buildGanttModel(input([item('P', 1, '2031-10-01', '2031-10-31'), item('A', 2, '2031-10-13', '2031-10-15', { parentId: 'P' })]));
-    expect(m.rows[0]).toMatchObject({ id: 'P', start: '2031-10-13', end: '2031-10-15', summary: true, ownOutside: false });
+    expect(m.rows[0]).toMatchObject({ id: 'P', start: '2031-10-13', end: '2031-10-15', hasChildren: true, ownOutside: false });
     expect(ganttTasks(m, noSchedule)[0]!.text).toBe('R-1 Titre P');
   });
 
-  it('barres de SVAR : parent marqué `posSummary`, mention dans son texte, dates calculées ; aucune hiérarchie de SVAR', () => {
+  it('barres de SVAR : parent marqué `posParent`, mention dans son texte, dates calculées ; aucune hiérarchie de SVAR', () => {
     const tasks = ganttTasks(buildGanttModel(input(tree)), noSchedule);
     const p = tasks.find((t) => t.id === 'P')!;
-    expect(p.posSummary).toBe(true);
+    expect(p.posParent).toBe(true);
     expect(p.text).toBe(`R-2 Titre P (${M.OWN_OUTSIDE})`);
     expect(p.start).toEqual(new Date(2031, 9, 13));
     expect(p.end).toEqual(new Date(2031, 9, 23));
-    expect(tasks.find((t) => t.id === 'A')!.posSummary).toBeUndefined();
+    expect(tasks.find((t) => t.id === 'A')!.posParent).toBeUndefined();
     for (const t of tasks) expect(t.parent).toBeUndefined();
   });
 
@@ -177,8 +177,8 @@ describe('écran : bouton plier / déplier, barre de parent jamais déplacée', 
   });
 
   it('souris et clavier : la barre d’un parent est refusée avant toute écriture, avec une phrase', () => {
-    expect(viewSource).toContain('if (row.summary) return say(M.PARENT_FIXED);');
-    expect(viewSource).toMatch(/if \(row\.summary\) \{\n\s+L\.say\(M\.PARENT_FIXED\);\n\s+return false;/);
+    expect(viewSource).toContain('if (row.hasChildren) return say(M.PARENT_FIXED);');
+    expect(viewSource).toMatch(/if \(row\.hasChildren\) \{\n\s+L\.say\(M\.PARENT_FIXED\);\n\s+return false;/);
     expect(viewSource).toContain('<GanttFold refText={r.ref} expanded={r.expanded} onToggle={() => toggleFold(r.id)} />');
     // Aucun raccourci nouveau : les seules touches lues restent Alt + flèches (et Maj pour allonger).
     expect(viewSource.match(/onKeyDown=/g)?.length).toBe(1);

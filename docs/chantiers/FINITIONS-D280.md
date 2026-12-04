@@ -644,3 +644,9 @@ dans la cellule Météo). Intégrée dans `claude/orch-sauvegarde`. *(Orchestrat
   Restes confiés à RESTES-D281 (passage CH-306) : F3-2 (`statusPartial` qui ne dit pas le parent abandonné), DEL (U+007F) dans
   `portableFileName`, essai de la remise en ordre de deux dates dans `report-plan.ts` l. 80. Les propositions de la session F2 vont à
   la page des confirmations du propriétaire (n° 28 et 29). *(Orchestrateur, D-281.)*
+- **2026-12-04 — Correctif de la coordination après la vérification complète g89** : la garde de licence
+  `tests/unit/bao3-garde-licence.test.ts` (aucune propriété de l'édition PRO de SVAR dans `projects/gantt/`, D-226) était rouge depuis
+  F2 : le mot `summary` (propriété PRO de SVAR) servait de nom à notre propre marque de parent. La garde n'est pas changée ; nos noms le
+  sont : champ `hasChildren` de la ligne (`gantt-model.ts`), marque `posParent` (`gantt-tasks.ts`), classe `is-parent` et attributs
+  `data-parent-row` / `data-pos-parent` (`GanttView.tsx`, `gantt.css`), essais `gantt-arbre` (unit-web et e2e) alignés. Aucun
+  comportement changé. `typecheck` 0 ; garde et essais du Gantt : 8 fichiers, 75 réussis. *(Orchestrateur, D-281.)*
