@@ -239,3 +239,13 @@
   `bao12-plan-rappels.test.ts` pour les parties prenantes) ; (b) option `projectFields` ignorée → 1 échec
   (`f4-definition-additions.test.ts`, « sans les champs de projet ») : aucun essai d'appelant ne pouvait voir cette option, d'où
   l'essai nouveau. Mutations retirées. *(F4.)*
+- **Points 3 et 4** : rien à faire (consigne). **Fin (F4).** Fichiers changés depuis `44df334a2` : `BaselinesTab.tsx`,
+  `src/core/portfolio/workload.ts`, `src/core/studio/module-blocks.ts`, `src/core/stakeholders/recommended.ts`,
+  `tests/unit/f4-definition-additions.test.ts` (nouveau), ce journal : tous attribués à F4. `check-overlaps --statique --chantier
+  FINITIONS-D280` : « Bloquants nouveaux (0) », « **Verdict : aucun chevauchement trouvé** » (mêmes signes qu'au début). Branche F1
+  poussée : aucun fichier commun ; F2 et F3 pas encore poussées à ce moment. Tête d'orchestration avancée à `93371cf90`
+  (consigne F3, registre) : fusion à blanc (`git merge-tree`) sans conflit. **UC** : aucun clos (nettoyages, aucun changement de
+  comportement). **Limites** : la mutation du point 1 côté écran est vue par l'e2e seulement (aucun essai `unit-web` ne rend la
+  fenêtre de capture avec une demande approuvée) ; `npm run test` complet non rejoué (un vitest à la fois, rejeu ciblé par
+  `grep -l`). **Demandes** : aucune ; à la coordination, retirer au registre les mentions « copie » de BAO-15-D1, BAO-26
+  (`isOverload`) et BAO-12-D1 lors de l'intégration. *(F4.)*
