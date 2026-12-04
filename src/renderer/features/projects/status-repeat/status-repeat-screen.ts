@@ -61,7 +61,7 @@ export async function advanceStatus(cur: { projectId: string; def: MethodDefinit
     if (out.failures.some((f) => f.reason === LENT_REASON)) return { text: dueLentRefused, undo: null };
     const undo = out.run && out.next ? { run: out.run, nextId: out.next.id, nextRev: out.nextRev } : null;
     if (out.status === 'done' && out.next) return { text: statusCreated(out.next.ref, out.nextDue!, out.skipped, out.parentDropped), undo };
-    return { text: statusPartial(out.next?.ref ?? null, out.failures[0]?.message ?? 'une étape a échoué.'), undo };
+    return { text: statusPartial(out.next?.ref ?? null, out.failures[0]?.message ?? 'une étape a échoué.', out.parentDropped), undo };
   } catch (e) {
     return { text: statusRefused(toApiError(e).message), undo: null };
   }
