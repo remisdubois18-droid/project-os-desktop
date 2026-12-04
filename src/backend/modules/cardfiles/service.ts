@@ -59,12 +59,59 @@ export interface CardFileRefCall {
   projectId: string;
 }
 
+/** Refus du contenu absent du magasin de ce poste — le seul message d'un refus par empreinte (présent ou non : même texte). */
+const CARD_FILE_CONTENT_ABSENT_MESSAGE = 'Le contenu de la pièce jointe n’est pas sur ce poste : ajoutez le fichier depuis la carte.';
+
 export class CardFileService {
   constructor(private readonly s: WorkspaceSession) {}
 
   private deps: { files: FilesPort; call: (params: CardFileRefCall) => Promise<CardFileList> } | null = null;
   attachDeps(deps: NonNullable<CardFileService['deps']>): void {
     this.deps = deps;
+  }
+
+  /**
+   * Marques de dépôt (SD-CONTENUS-EMPREINTE, CH-299). La forme `fileRef` lit le magasin de ce poste **par empreinte**, sans
+   * décision d'accès sur le contenu : à l'origine, en espace d'équipe, elle n'est donc acceptée que pour un contenu que
+   * l'appel `sourcePath` **en cours** de ce service vient d'y déposer. Clé : carte, empreinte, taille. Marque posée juste
+   * avant le rappel hors opération, **consommée** par la forme `fileRef`, et bornée dans le `finally` de l'appel `sourcePath`
+   * (aucune marque ne survit aux appels en cours). Mémoire seule (une instance par session, la même pour l'appel et son
+   * rappel) : jamais un paramètre, jamais en base ni sur disque, jamais lue au rejeu. Deux compteurs plutôt qu'un ensemble :
+   * deux ajouts simultanés du même fichier sur la même carte ont chacun leur marque, et la fin de l'un ne retire pas celle de l'autre.
+   */
+  private readonly staged = new Map<string, { calls: number; marks: number }>();
+  private static stagedKey(targetId: string, ref: { sha256: string; size: number }): string {
+    return `${targetId}\n${ref.sha256}\n${ref.size}`;
+  }
+  private markStaged(key: string): void {
+    const e = this.staged.get(key) ?? { calls: 0, marks: 0 };
+    this.staged.set(key, { calls: e.calls + 1, marks: e.marks + 1 });
+  }
+  private takeStaged(key: string): boolean {
+    const e = this.staged.get(key);
+    if (!e || e.marks <= 0) return false;
+    e.marks -= 1;
+    return true;
+  }
+  private endStaged(key: string): void {
+    const e = this.staged.get(key);
+    if (!e) return;
+    e.calls -= 1;
+    e.marks = Math.min(e.marks, e.calls);
+    if (e.calls <= 0) this.staged.delete(key);
+  }
+
+  /**
+   * Espace d'équipe (`access_settings.team`, lecture seule) : en espace individuel, la marque de dépôt n'est pas exigée.
+   * **Fermé en cas d'erreur** : un réglage illisible vaut espace d'équipe — la marque est exigée, la garde ne s'ouvre
+   * jamais sur une lecture en échec (la forme `sourcePath`, qui pose sa marque, reste servie).
+   */
+  private teamSpace(): boolean {
+    try {
+      return this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+    } catch {
+      return true;
+    }
   }
 
   /** Contrôles d'usage (bornes, programme) : à l'origine et au point, pas au rejeu d'une opération reçue du point. */
@@ -192,11 +239,24 @@ export class CardFileService {
     const staged = await deps.files.stage(sourcePath, { maxBytes: CARD_FILE_MAX_BYTES });
     // Le nom rangé est portable : un nom que la référence refuserait (espace de bord, nom réservé, point final) est renommé.
     const ref: FileRef = { ...staged, fileName: cardFileName(staged.fileName) };
-    return this.s.outsideOperation(() => deps.call({ itemId: c.item.id, fileRef: ref, projectId: c.project.id }));
+    // Marque de dépôt : seul ce rappel, pour cette carte et ce contenu, est accepté en forme `fileRef` à l'origine.
+    const key = CardFileService.stagedKey(c.item.id, ref);
+    this.markStaged(key);
+    try {
+      return await this.s.outsideOperation(() => deps.call({ itemId: c.item.id, fileRef: ref, projectId: c.project.id }));
+    } finally {
+      this.endStaged(key);
+    }
   }
 
   private async addFromRef(c: { item: Item; project: Project }, ref: FileRef, projectId: string | undefined): Promise<CardFileList> {
     if (projectId !== c.project.id) throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de la carte : pièce refusée.');
+    // À l'origine, en espace d'équipe : sans marque de dépôt, le refus exact du contenu absent — avant toute lecture du
+    // magasin, que le contenu y soit ou non (jamais un signe d'existence). Un rejeu applique une opération déjà décidée.
+    const replayed = this.s.callInfo().replayed;
+    if (!replayed && this.teamSpace() && !this.takeStaged(CardFileService.stagedKey(c.item.id, ref))) {
+      throw new PosError('NOT_FOUND', CARD_FILE_CONTENT_ABSENT_MESSAGE);
+    }
     const fileName = cardFileName(ref.fileName);
     if (this.checkedHere) {
       if (!isAttachable(ref.fileName) || !isAttachable(fileName)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
@@ -208,7 +268,6 @@ export class CardFileService {
     assertPathId(id, CARD_FILE_INVALID_MESSAGE);
     const relativePath = `files/cards/${c.item.id}/${id}-${fileName}`;
     const files = this.deps?.files ?? null;
-    const replayed = this.s.callInfo().replayed;
     let placed = false;
     if (files) {
       if (files.has(ref)) {
@@ -221,7 +280,7 @@ export class CardFileService {
           if (!replayed) throw new PosError('INTERNAL', `La copie du fichier dans l’espace a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la carte.`, { cause: ioCode(e) });
         }
       } else if (!replayed) {
-        throw new PosError('NOT_FOUND', 'Le contenu de la pièce jointe n’est pas sur ce poste : ajoutez le fichier depuis la carte.');
+        throw new PosError('NOT_FOUND', CARD_FILE_CONTENT_ABSENT_MESSAGE);
       }
     }
     try {
