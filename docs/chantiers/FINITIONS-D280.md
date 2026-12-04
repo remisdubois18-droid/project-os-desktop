@@ -185,6 +185,80 @@
 
 ### Journal de F1
 
+- **Début (2026-12-04)** : branche `claude/finitions-f1-graphiques` partie de `44df334a2` ; `git fetch --all --prune` ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier FINITIONS-D280` → « Verdict : aucun chevauchement trouvé »
+  (0 bloquant ; les quatre points « à examiner » portent sur F3 et F4, pas sur F1). Modèle commun relu sans le toucher :
+  `ChartSeries.shape?: 'bar' | 'line'` et `dashed?` (`src/renderer/components/chart/model.ts` l. 26-29), `asLine` (`option.ts`
+  l. 33-45) ; rien n'y manque pour les deux points. *(Session F1.)*
+- **Lignes relevées sur la tête** : fiche BAO-24 l. 22 (étape 3), l. 56 (« Étape 3 : la courbe en S remplace… »), l. 219-221
+  (forme `line` de BAO-19) : à leur place ; fiche BAO-22 l. 432-435 (D6) : à sa place ; guide 06 l. 235-236 (`claude/equipe-droits-2`),
+  l. 438 (« Un graphique en barres »), l. 1004 (« Raccord au budget (à venir) »), l. 1061 et 1149 (Pareto en barres) ; guide 07
+  l. 31-33 et 40-42 (au lieu de ~32 et ~41-42) ; guide 03 l. 171. *(Session F1.)*
+- **Point 1, BAO-24 étape 3 (commit `1a85d4b27`)** : `earnedValueChartModel` (`EarnedValueSection.tsx` l. 75-92) rend les trois
+  cumuls en `shape: 'line'`, mêmes clés, libellés, tons (`planned`, `progress`, `actual`) et valeurs ; titre du graphique
+  « Valeur acquise : courbe en S des cumuls par période » ; tableau par période inchangé ; `BudgetTab.tsx` non touché.
+  Impression et export : la valeur acquise n'y figure pas (aucune occurrence dans `src/core/documents/**` ni
+  `src/backend/modules/documents/**`), rien à changer. **Proposition (choix visible que la fiche ne tranche pas, au plus
+  prudent)** : la valeur planifiée cumulée en **pointillé** (`dashed: true`, déjà au modèle commun) — en courbe, les tons
+  `planned` et `progress` sont deux bleus proches et les motifs des barres (`decal`) ne s'appliquent plus ; sans cela, la
+  valeur planifiée et la valeur acquise ne se distinguaient que par la couleur (constaté sur la première copie). Réversible
+  en retirant `dashed`. Essais : `tests/unit-web/bao24-valeur-acquise-ecran.test.ts` — attentes inversées (forme `line`, titre ;
+  l'essai « ni courbe dans la section » devient « aucun dessin propre », trois `shape: 'line'`) : **rouge d'abord** (2 échecs sur
+  34), puis vert (34/34). e2e `tests/e2e/bao24-valeur-acquise.spec.ts` : dans le SVG, au moins une courbe pleine et une en
+  pointillé (chemin ouvert, sans remplissage, trait 2 ; grille et axes ont un trait 1), tableau visible, description du
+  graphique ; thème sombre (`data-theme="dark"`, fond relu différent). Copies : `bao24-02` refaite (phrase de règle à jour,
+  demande 2a-R3-D1), `bao24-04-courbe-en-s` (claire) et `bao24-05-courbe-en-s-sombre` (sombre), copiées dans
+  `tests/fixtures/bao24/captures/`. *(Session F1.)*
+- **Point 2, BAO-22-D6 (commit `1656403d0`)** : `pareto-chart.ts` seul : part en barres (`progress`), part cumulée en courbe
+  (`planned`, `shape: 'line'`), unité pour cent, repère à 80 % gardé, remarques « à égalité » gardées ; `ParetoContent.tsx` et le
+  tableau non touchés. `tests/unit-web/bao22-pareto-ecran.test.ts` : **rouge d'abord** (1 échec sur 14), puis vert (14/14). e2e
+  `tests/e2e/bao22-analyses.spec.ts` (attentes du graphique seulement) : exactement une courbe pleine de trait 2 (le repère à
+  80 % a le même trait, en pointillé), « Part cumulée » dans la légende ; copie `bao22-03-pareto` (part cumulée en courbe
+  au-dessus des barres, vue à l'écran). *(Session F1.)*
+- **Mutation (e2e, produit construit)** : les trois `shape: 'line'` de la section et celui du Pareto retirés, `node scripts/build.mjs`,
+  puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao24-valeur-acquise.spec.ts tests/e2e/bao22-analyses.spec.ts` →
+  **2 échecs, 3 réussis** : Pareto « Expected: 1, Received: 0 » (l. 192), valeur acquise « Expected: >= 1, Received: 0 » (l. 134) ;
+  sources rétablies, reconstruites, rejouées : 5 réussis. Les essais `unit-web` rougissaient déjà sans la forme (rouge d'abord).
+  *(Session F1.)*
+- **Point 3, guides (commit `0f22a0a8d`)**, chaque phrase vérifiée dans le code ou à l'écran :
+  guide 06 « Par période » : courbe en S, pointillé, point seul de la valeur acquise (`earnedCumulative` connue seulement pour
+  la période de la date d'état, tableau l. 436-437 et copie `bao24-04`), trou au lieu de 0 (`asLine`, `connectNulls: false`) ;
+  état de l'étape 3 : « essayée sous Linux par le chantier, pas encore intégrée » ; Pareto (l. 1061 et limite l. 1149) : part en
+  barres, part cumulée en courbe, nombres dans le tableau seulement (`ChartModel.unit` unique, `model.ts` l. 45) ; « Raccord au
+  budget » sans « à venir » : explication des pièces et « Écart avec les pièces » sous la ligne, à l'écran
+  (`BudgetTab.tsx` l. 149) et à l'export (`src/core/finance/budget-export.ts`), par `linkedPiecesText`
+  (`src/core/finance/budget.ts` l. 119-127), « dont payé » de `src/core/procurement/budget-feed.ts` l. 73-81 ; l. 235-236 :
+  EQUIPE-DROITS étape 2 intégrée (`1efa44424`, 2026-12-01, `git merge-base --is-ancestor` : incluse dans
+  `origin/claude/cool-curie-c6snmd`), contenue dans la vérification complète du 2026-12-01 sur `eb198fa54` (`docs/STATUS.md`
+  l. 140). Guide 07 l. 31-33 : « Lignes que vous lisez » (`IndicatorsPanel.tsx` l. 265), même intégration ; l. 40-42 : graphique
+  d'avancement de BAO-6 (`ProgressChart.tsx`), BAO-6 « intégré et clos le 2026-11-19 (D-257) » au registre. Guide 03 l. 171 :
+  versions 2.2.0 (six méthodes) et 1.2.0 (quatre), inscrites dans `src/core/methods/library/index.ts` l. 37-46, vue « Registre
+  des documents » gardée, libellés « Montant commandé » et « Montant payé », clés `montant_engage` et `montant_realise`
+  inchangées (`etapes-2.2.0.ts` l. 247-248 et ses pareilles). `node docs/guide/verifier-guide.mjs` : mêmes signalements avant et
+  après (liens du guide 04, captures non produites par un rejeu partiel), aucun nouveau. *(Session F1.)*
+- **Vérifications** : `npm run typecheck` → 0 ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. » ;
+  `npx vitest run` (un à la fois) sur `tests/unit-web/bao24-*`, `tests/unit-web/bao22-*`, `tests/unit/bao24-*`, `tests/unit/bao22-*`
+  et les cinq essais qui lisent les guides 03, 06 et 07 (`guide-limites-uc08`, `bao8-mots-outil`, `cal-charge-pret`,
+  `cal-mots-depart`, `bao26-nivellement`) → 18 fichiers, 299 essais réussis ; e2e `bao24-valeur-acquise.spec.ts` et
+  `bao22-analyses.spec.ts` sur le produit construit → 5 réussis. Fin : `git fetch --all --prune`, contrôle statique →
+  « aucun chevauchement trouvé » ; branches F2, F3, F4 pas encore poussées (aucun recouvrement constatable) ; F3 écrit le
+  guide 07 l. ~56-81, F1 seulement l. 31-33 et 40-42. *(Session F1.)*
+- **Annonce P-6** : fichiers de BAO-24 (clos) touchés dans le périmètre attribué : `EarnedValueSection.tsx`,
+  `tests/unit-web/bao24-valeur-acquise-ecran.test.ts`, `tests/e2e/bao24-valeur-acquise.spec.ts`, et **`tests/fixtures/bao24/captures/`**
+  (hors de la liste de F1, mais demandé par la consigne « copie d'écran `bao24-02` refaite » : `bao24-02` remplacée, `bao24-04` et
+  `bao24-05` ajoutées) ; fichiers de BAO-22 (clos) : `pareto-chart.ts`, `tests/unit-web/bao22-pareto-ecran.test.ts`,
+  `tests/e2e/bao22-analyses.spec.ts` (attentes du graphique seulement) ; guide 03 l. 171 (reste de
+  METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS, clos). `src/renderer/components/chart/**` non touché (CH-151). *(Session F1.)*
+- **Limites** : la valeur acquise cumulée n'est rendue par le serveur que pour la période de la date d'état : sa « courbe » est
+  un point seul ; une vraie courbe de la valeur acquise demanderait un calcul par période passée, que le calcul actuel ne peut
+  pas faire (temps passés, restes et taux « ceux d'aujourd'hui », note de la section) — hors de F1. Copie sombre : les lignes
+  de grille y sont très claires ; elles viennent des couleurs de l'enveloppe commune (`colors.ts`), non touchées, pas comparées à
+  une autre copie sombre. Windows non vérifié. Non intégré : à relire au moment C. *(Session F1.)*
+- **Demandes** : **F1-D1** (au titulaire de `src/renderer/components/chart/**`, BAO-22-D6 reste) : un second axe (ou une unité par
+  série) dans le modèle commun, pour dessiner les nombres du Pareto en barres avec l'unité « quantité » à côté de la part
+  cumulée en pour cent ; non fait. **F1-D2** (au propriétaire, proposition) : garder la valeur planifiée en pointillé dans la
+  courbe en S, ou la remettre en trait plein. *(Session F1.)*
+
 ### Journal de F2
 
 **2026-12-04 — F2 livrée sur `claude/finitions-f2-gantt-arbre` (deux commits, un par point).** *(Session F2.)*

@@ -233,7 +233,8 @@ des lignes du budget **que votre compte lit**, par référence de ligne puis par
   passés **de ces lignes-là** ; une ligne qu’il lit sans lire son historique reste à l’état présent, avec la phrase
   « Historique de cette ligne non lu par votre compte. ». À l’écran, pour une telle ligne, la demande est refusée par l’outil et ce
   refus est inscrit au Journal (au plus une fois par ligne et par minute) : c’est attendu ; l’export du budget, lui, ne demande rien
-  pour cette ligne et n’inscrit aucun refus (livré sur la branche `claude/equipe-droits-2`, pas encore intégré) ;
+  pour cette ligne et n’inscrit aucun refus (chantier EQUIPE-DROITS, étape 2 ; intégré et vérifié sur le produit assemblé, Linux,
+  vérification complète du 2026-12-01 ; Windows non vérifié) ;
 - il ne lit aucun historique : l’état présent seulement — le dépassement d’aujourd’hui, sa cause et son « vu », qui sont
   des données de la ligne — sans dates ni gestes passés, avec la phrase « L’historique des dépassements n’est pas montré :
   votre compte ne lit pas l’historique de ce projet. » ; rien n’est demandé, donc rien n’est inscrit au Journal.
@@ -435,7 +436,10 @@ réalisé valorisé ou un payé **sans date** n’est pas compté : son montant 
 
 **Par période.** Un tableau donne, pour chaque période de la charge (semaine ou mois), la valeur planifiée et le coût
 réel de la période, leurs cumuls, et la valeur acquise cumulée, connue seulement pour la période de la date d’état
-(« — » ailleurs). Un graphique en barres montre les mêmes cumuls ; « Voir les données du graphique » en donne le tableau.
+(« — » ailleurs). Sous le tableau, une **courbe en S** montre les mêmes cumuls : une courbe pour la valeur planifiée
+cumulée (en pointillé), une pour la valeur acquise cumulée, une pour le coût réel cumulé. La valeur acquise cumulée n’étant
+connue que pour la période de la date d’état, elle y est un point seul ; une valeur absente est un trou dans la courbe,
+jamais 0. « Voir les données du graphique » en donne le tableau.
 
 **Qui lit cette section.** Ces chiffres se calculent avec les taux des personnes. La section n’apparaît que pour un
 compte qui a le droit « Lire la valeur acquise » sur le projet ; aucun refus n’est inscrit au Journal pour les autres.
@@ -454,7 +458,8 @@ Quand aucun taux n’est appliqué, ou qu’il n’y a ni charge ni temps passé
 lignes du budget et le dit (« Coût des personnes non compté… »).
 
 Chantier BAO-24 (étapes 2a et 2b). Intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-12-01) ;
-Windows non vérifié.
+Windows non vérifié. Courbe en S (étape 3, chantier FINITIONS-D280) : essayée sous Linux par le chantier (e2e
+`bao24-valeur-acquise.spec.ts`, thème clair et sombre), pas encore intégrée ; Windows non vérifié.
 
 ## Charge et capacité
 
@@ -1001,14 +1006,13 @@ chaque type de facture du bloc ; laissé vide, aucune facture de ce type n’est
 méthode qui a déjà appliqué l’exemple avant cette version n’est pas changée : ajoutez le champ au type « Facture » et
 choisissez-le au Studio.
 
-**Raccord au budget (à venir).** Les commandes et factures liées à une ligne budgétaire seront montrées **à côté** des
-montants saisis de la ligne, avec une alerte d’écart ; la saisie n’est jamais remplacée.
-Le calcul du raccord est prêt : par ligne liée, le commandé, le facturé et la part payée (« dont payé »), avec la date de
-chaque pièce et la date de paiement de chaque facture. Facturé ne vaut jamais payé : « dont payé : 1 000 € » ne compte que
-les factures qui ont une date de paiement ; « dont payé : non connu » quand aucun type de facture lié ne désigne la date de
-paiement ; entre les deux, le montant payé suivi du nombre de factures d’un type sans date de paiement. L’écart avec les
-pièces sera montré sous la ligne du budget, sans alerte du projet ; l’affichage dans l’onglet Budget vient avec une
-prochaine version du budget. Cet affichage est intégré et vérifié sur le produit assemblé (chantier BAO-8, sous-étape 4c-3 ; Linux,
+**Raccord au budget.** Les commandes et factures liées à une ligne budgétaire sont montrées **sous** la ligne, dans
+l’onglet Budget et dans l’export du budget, à côté des montants saisis, qui ne sont jamais remplacés : par ligne liée, le
+nombre de commandes, le commandé, le facturé et la part payée (« dont payé »). Facturé ne vaut jamais payé : « dont payé :
+1 000 € » ne compte que les factures qui ont une date de paiement ; « dont payé : non connu » quand aucun type de facture
+lié ne désigne la date de paiement ; entre les deux, le montant payé suivi du nombre de factures d’un type sans date de
+paiement. Si le montant saisi diffère des pièces, la ligne porte « Écart avec les pièces : … » ; l’écart est dit sur la
+ligne seulement, sans alerte du projet ni total modifié. Cet affichage est intégré et vérifié sur le produit assemblé (chantier BAO-8, sous-étape 4c-3 ; Linux,
 vérification complète du 2026-11-27 ; Windows non vérifié) : voir « Par année et par nature », « Pièces d’achat liées à une ligne ».
 
 **Droits.** Lire les marchés et achats relève du groupe « Budget et charge » (« Lire les marchés et achats »). En équipe,
@@ -1058,7 +1062,8 @@ copie n’en ont pas besoin).
   projet » : un type et un de ses champs à options, puis « Compter »). Le résultat est trié du plus grand au plus petit nombre, avec la part, la part
   cumulée et le **repère des 80 %** (les premières catégories qui, ensemble, atteignent 80 % du total : un repère d’usage, pas une règle). Deux
   catégories de même nombre gardent l’ordre de saisie et sont dites « à égalité ». Un total nul ne donne ni part ni repère. Un graphique montre la
-  part et la part cumulée (en barres), avec ses données en tableau.
+  part en barres et la part cumulée en courbe (en pour cent, avec le repère des 80 %), avec ses données en tableau ; les nombres sont
+  dans le tableau seulement.
   - Le comptage prend **tous les éléments du type** dans le projet, sans le filtre des vues ; un parent et ses sous-tâches comptent chacun. Les
     cartes archivées et les éléments à la corbeille sont écartés ; un élément au champ vide compte dans « Sans valeur ». Il faut pouvoir lire les cartes
     archivées du projet pour compter. Si une valeur écrite porte déjà le libellé « Sans valeur », les champs vides sont comptés à part, dans
@@ -1146,7 +1151,7 @@ Données : l’historique d’une modification garde le nouveau contenu, pas l�
 noms des autres » remplace les noms des autres comptes, y compris dans le texte d’une analyse.
 
 Limites : l’historique du projet nomme ces événements par leur code (`analysis.created`…), avec un résumé lisible (« Analyse SWOT créée ») ; le
-graphique de Pareto montre la part cumulée en barres, sans courbe ; le dessin de l’Ishikawa relie chaque famille directement à l’effet (pas d’arête centrale au trait près) ; le
+graphique de Pareto est en pour cent seulement (les nombres, avec leur unité, sont dans le tableau : le graphique commun n’a qu’un axe) ; le dessin de l’Ishikawa relie chaque famille directement à l’effet (pas d’arête centrale au trait près) ; le
 dossier d’opportunité ne reprend aucun montant du budget (tout est tapé) ; ses textes, comme ceux des autres analyses, sont gardés dans
 l’historique du projet à chaque modification ; la limite de l’archivage refusé (ci-dessus) vaut aussi pour un dossier ; le PDF du dossier n’a pas
 de graphique.
