@@ -3,16 +3,26 @@
  * le coffre du poste, test sans lecture ni envoi, lecture seule des derniers messages, message → proposition à valider,
  * envoi après aperçu exact et accord explicite, trace des envois (sans le texte).
  *
+ * Aperçu et accord (CF-COURRIEL-SUITES, BAO-9-D4) : ceux de la boîte commune (`components/send-by-mail/ExactPreview.tsx`
+ * et `consent.ts`), comme le panneau de réunion `features/mailsend/`. Un aperçu et un accord ne valent que pour une
+ * saisie exacte et un compte ; toute saisie changée, tout avis sur les comptes ou les droits, tout envoi (réussi ou
+ * refusé) les vide. L'aperçu et l'envoi partent par `callFor`, épinglés au compte du poste lu (`access.status`, lecture
+ * sans trace) à l'instant où l'aperçu est demandé : si le compte du poste change avant l'envoi, le noyau refuse sans
+ * rien lire ni écrire. Les champs, le bouton « Voir le message exact » et le découpage des adresses (l'espace sépare
+ * aussi) sont ceux de ce panneau.
+ *
  * Tranche CF-E0 (fiche `connecteurs-familles` v11) : bandeau d'équipe en tête du panneau — comptes de messagerie et
  * propositions créés ici restent sur ce poste.
  */
-import { useId, useState } from 'react';
-import type { MailAccount, MailListing, MailSendPreview, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { MailAccount, MailListing, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
+import { accountOfStatus, call, onAppEvent, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
+import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
+import '../../components/send-by-mail/send-by-mail.css';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { TeamNotice } from './TeamNotice';
-import { plural } from '../../components/text';
 
 type Security = 'tls' | 'starttls' | 'none';
 
@@ -142,11 +152,42 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
-  const [preview, setPreview] = useState<MailSendPreview | null>(null);
-  const [consent, setConsent] = useState(false);
+  // Aperçu et accord de la boîte commune (`consent.ts`) ; `pin` : compte du poste lu quand l'aperçu a été demandé.
+  const [state, setState] = useState<SendState>(NOTHING);
+  const [pin, setPin] = useState<AccountPin>(undefined);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, error, run] = useRun();
-  const sendInput = { id: a.id, to: to.split(/[,;\s]+/).filter(Boolean), subject, body };
+  // Découpage des adresses de ce panneau : la virgule, le point-virgule et l'espace séparent.
+  const what: SendInput = { kind: 'smtp', input: { id: a.id, to: to.split(/[,;\s]+/).filter(Boolean), subject, body } };
+  const currentWhat = useRef(what);
+  currentWhat.current = what;
+  const inputKey = inputKeyOf(pin, what);
+  const preview = previewOf(state, inputKey);
+  const consent = consentOf(state, inputKey);
+  // Toute saisie changée (destinataires, objet, texte) vide l'aperçu et l'accord, pour de bon.
+  useEffect(() => setState((s) => afterInput(s, inputKey)), [inputKey]);
+  // Tout avis sur les comptes ou les droits (`access.*`) vide l'aperçu et l'accord.
+  useEffect(() => onAppEvent('data.changed', (notices) => setState((s) => afterNotices(s, notices))), []);
+  const requestPreview = () =>
+    run(async () => {
+      setState(NOTHING);
+      // Compte du poste à cet instant (lecture sans trace) : l'aperçu puis l'envoi lui sont épinglés.
+      const account = accountOfStatus(await call('access.status'));
+      const asked = currentWhat.current;
+      const next = await askPreview(account, inputKeyOf(account, asked), asked);
+      setPin(account);
+      // La saisie a pu changer pendant l'attente : l'aperçu d'une autre saisie n'est pas gardé.
+      setState(afterInput(next, inputKeyOf(account, currentWhat.current)));
+    });
+  const send = () =>
+    run(async () => {
+      const attempt = await attemptSend(state, pin, inputKey, what);
+      setState(attempt.state);
+      if (attempt.error) throw attempt.error;
+      if (!attempt.sent) return;
+      setNotice(sentNotice(attempt.sent));
+      sends.reload();
+    });
   return (
     <li className="card connectors-mail-account" data-mail-account={a.label}>
       <h3>
@@ -241,42 +282,18 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
             <fieldset className="connectors-fieldset">
               <legend>Envoyer un message</legend>
               <FormField label="Destinataires" htmlFor={`${uid}-to`} hint="Adresses séparées par des virgules.">
-                <input id={`${uid}-to`} value={to} onChange={(e) => { setTo(e.target.value); setPreview(null); }} />
+                <input id={`${uid}-to`} value={to} onChange={(e) => setTo(e.target.value)} />
               </FormField>
               <FormField label="Objet" htmlFor={`${uid}-subj`}>
-                <input id={`${uid}-subj`} value={subject} onChange={(e) => { setSubject(e.target.value); setPreview(null); }} />
+                <input id={`${uid}-subj`} value={subject} onChange={(e) => setSubject(e.target.value)} />
               </FormField>
               <FormField label="Texte" htmlFor={`${uid}-body`}>
-                <textarea id={`${uid}-body`} rows={5} value={body} onChange={(e) => { setBody(e.target.value); setPreview(null); }} />
+                <textarea id={`${uid}-body`} rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
               </FormField>
-              <Button disabled={busy || !to.trim() || !subject.trim() || !body.trim()} onClick={() => void run(async () => { setConsent(false); setPreview(await call('connectors.mailPreviewSend', sendInput)); })}>
+              <Button disabled={busy || !to.trim() || !subject.trim() || !body.trim()} onClick={() => void requestPreview()}>
                 Voir le message exact
               </Button>
-              {preview && (
-                <div aria-label="Message exact" className="connectors-mail-preview">
-                  <p className="small">
-                    Destination : {preview.destination} — {plural(preview.to.length, 'destinataire', 'destinataires')} — {preview.size} octets
-                  </p>
-                  <pre className="small">{preview.message}</pre>
-                  <label className="connectors-check">
-                    <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> J’accepte que ce message soit envoyé à ces destinataires.
-                  </label>
-                  <Button
-                    variant="primary"
-                    disabled={busy || !consent}
-                    onClick={() =>
-                      void run(async () => {
-                        await call('connectors.mailSend', { ...sendInput, fingerprint: preview.fingerprint, consent: true });
-                        setPreview(null);
-                        setNotice(`Message « ${subject} » envoyé.`);
-                        sends.reload();
-                      })
-                    }
-                  >
-                    Envoyer
-                  </Button>
-                </div>
-              )}
+              {preview && <ExactPreview preview={preview} consent={consent} busy={busy} onConsent={(checked) => setState((st) => withConsent(st, inputKey, checked))} onSend={() => void send()} />}
             </fieldset>
           )}
           <ErrorBanner error={error} />
@@ -288,7 +305,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
           <ul className="small">
             {sends.data!.map((s) => (
               <li key={s.id}>
-                {formatDateTime(s.at)} par {s.by} — « {s.subject} » à {s.recipients.join(', ')} — {s.outcome === 'sent' ? 'envoyé' : `échec : ${s.error ?? ''}`}
+                {formatDateTime(s.at)} par {s.by} — « {s.subject} » à {s.recipients.join(', ')}{s.attachment ? `, pièce jointe ${s.attachment.fileName}` : ''} — {s.outcome === 'sent' ? 'envoyé' : `échec : ${s.error ?? ''}`}
               </li>
             ))}
           </ul>
