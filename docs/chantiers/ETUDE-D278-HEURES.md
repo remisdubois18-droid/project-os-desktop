@@ -53,3 +53,5 @@ et coût, questions au propriétaire, commandes et sorties réelles, limites. *(
 
 ### Journal de ETUDE-D278-HEURES
 
+
+- 2026-12-04 — **Lancement** à 22:49Z (`session_01FeHsbmWjYfZ477KWhyBSvK`, base `c08da9a7e`, niveau 3, Fable 5.2), après la fin de « tout le reste » (D-281). *(Orchestrateur, D-281.)*
