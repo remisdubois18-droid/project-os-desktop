@@ -28,8 +28,8 @@ Dans la colonne **Budget** de ce détail, un projet dont une ligne a un payé au
 ni expliqué porte une marque, à côté de « Dépassement » s’il y a lieu : « Dépassement à expliquer » quand la méthode du
 projet rend la cause obligatoire, sinon « Dépassement du commandé » (un projet qui a les deux cas porte la première) ;
 cette marque ne change pas le filtre « Dépassement de budget ». Un compte qui ne lit pas tous les éléments du projet voit la
-marque de ses seules lignes, avec la mention « Lignes que vous lisez » sous les montants (livré sur la branche
-`claude/equipe-droits-2`, pas encore intégré ; avant : aucune marque pour lui). Le reste est intégré au produit
+marque de ses seules lignes, avec la mention « Lignes que vous lisez » sous les montants (chantier EQUIPE-DROITS,
+étape 2 ; intégré et vérifié sur le produit assemblé, vérification complète du 2026-12-01). Le reste est intégré au produit
 assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié.
 
 ![Synthèse « Priorités par projet » du portefeuille](images/ui-d-05-portefeuille-priorites.webp)
@@ -38,9 +38,8 @@ assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Window
 terminée de chaque projet affiché (en pour cent) : la recherche et les filtres s’y appliquent comme à la synthèse. Un
 projet dont l’avancement est sans objet, ou qui n’a encore aucun objet de travail, n’a pas de barre (jamais « 0 % ») et
 reste nommé dans **Voir les données du graphique**, avec la raison. Aucun montant n’y figure : les projets peuvent avoir
-des devises différentes. Un clic sur une barre ouvre le projet ; au clavier, le même lien est dans la synthèse. Pas encore
-intégré ni vérifié sur le produit assemblé ; essayé sous Linux par le chantier (e2e `bao-6-graphiques.spec.ts`) ;
-Windows non vérifié.
+des devises différentes. Un clic sur une barre ouvre le projet ; au clavier, le même lien est dans la synthèse. Chantier
+BAO-6 : intégré au produit assemblé (2026-11-19) et vérifié sous Linux (e2e `bao-6-graphiques.spec.ts`) ; Windows non vérifié.
 
 Viennent ensuite les **synthèses du portefeuille**, recalculées par le noyau sur les projets retenus par le filtre du
 portefeuille (actifs, ou actifs + clôturés et archivés si la case « Inclure les projets clôturés et archivés » est

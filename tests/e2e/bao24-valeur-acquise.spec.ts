@@ -119,6 +119,35 @@ test('budget : section « Valeur acquise » (4 j sur 4, plafond à 5 j, compte s
   await top();
   await shot(page, 'bao24-02-valeur-acquise-5j-sur-4', { hideNotifications: true });
 
+  // Courbe en S (BAO-24 étape 3, FINITIONS-D280 F1) : trois courbes (forme `line` du modèle commun), aucune barre ; le tableau
+  // par période reste ; le tableau équivalent et la phrase de l'enveloppe commune disent les trois séries.
+  const chart = section.locator('[data-chart="valeur-acquise"]');
+  await expect(chart).toHaveAttribute('data-chart-status', 'ready');
+  const svg = chart.locator('.chart-canvas svg');
+  for (const label of ['Valeur planifiée cumulée', 'Valeur acquise cumulée', 'Coût réel cumulé']) await expect(svg).toContainText(label);
+  // Une courbe est un chemin ouvert, sans remplissage, de trait 2 (forme `line` du modèle commun) ; la grille et les axes ont un trait 1,
+  // une barre est un chemin rempli. Coût réel : trait plein ; valeur planifiée : trait pointillé (distinguée autrement que par la couleur).
+  const paths = await svg.locator('path').evaluateAll((list) =>
+    list.map((p) => ({ fill: p.getAttribute('fill'), width: p.getAttribute('stroke-width'), dash: p.getAttribute('stroke-dasharray'), d: p.getAttribute('d') ?? '' })),
+  );
+  const curves = paths.filter((p) => (p.fill === 'none' || p.fill === null) && p.width === '2' && /L/.test(p.d));
+  expect(curves.filter((p) => !p.dash).length).toBeGreaterThanOrEqual(1);
+  expect(curves.filter((p) => p.dash).length).toBeGreaterThanOrEqual(1);
+  await expect(section.locator('[data-finance="valeur-acquise-periodes"]')).toBeVisible();
+  await expect(chart.locator('[data-chart-description]')).toContainText('Valeur acquise : courbe en S des cumuls par période');
+  await chart.scrollIntoViewIfNeeded();
+  await shot(page, 'bao24-04-courbe-en-s', { hideNotifications: true });
+
+  // Thème sombre : même courbe, tons du thème.
+  const surface = () => page.evaluate(`getComputedStyle(document.querySelector('[data-finance="valeur-acquise"]')).backgroundColor`) as Promise<string>;
+  const light = await surface();
+  await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { setAttribute(n: string, v: string): void } } }).document.documentElement.setAttribute('data-theme', 'dark'));
+  await expect.poll(surface).not.toBe(light);
+  await expect(chart).toHaveAttribute('data-chart-status', 'ready');
+  await chart.scrollIntoViewIfNeeded();
+  await shot(page, 'bao24-05-courbe-en-s-sombre', { hideNotifications: true });
+  await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { removeAttribute(n: string): void } } }).document.documentElement.removeAttribute('data-theme'));
+
   // En équipe : Noé lit le budget, les ressources du projet et la valeur acquise, pas les taux → la phrase, aucun montant, aucun refus.
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
   await sansCodeSurCePoste(page);
