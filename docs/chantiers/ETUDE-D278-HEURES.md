@@ -54,4 +54,6 @@ et coût, questions au propriétaire, commandes et sorties réelles, limites. *(
 ### Journal de ETUDE-D278-HEURES
 
 
-- 2026-12-04 — **Lancement** à 22:49Z (`session_01FeHsbmWjYfZ477KWhyBSvK`, base `c08da9a7e`, niveau 3, Fable 5.2), après la fin de « tout le reste » (D-281). *(Orchestrateur, D-281.)*
+- 2026-12-04 — **Lancement** : une première session (22:49Z, `session_01FeHsbmWjYfZ477KWhyBSvK`) n'a jamais démarré (référence de
+  commit fausse donnée par la coordination) ; relancée à 23:36Z (`session_01FeHsbh8rnw78ifmry6T9HK`, base `34d96f6f1`, niveau 3, Fable
+  5.2), après la fin de « tout le reste » (D-281). *(Orchestrateur, D-281.)*
