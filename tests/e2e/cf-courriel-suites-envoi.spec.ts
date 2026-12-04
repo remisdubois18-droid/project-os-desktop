@@ -6,7 +6,7 @@
  *
  * Parcours : champs « Destinataires » (l'espace sépare aussi les adresses), « Objet », « Texte » ; « Voir le message
  * exact » ; rien ne part sans la case d'accord ; envoi ; un seul message reçu, celui que l'aperçu montrait ; ligne dans
- * « Envois ». Écrit d'abord sur le formulaire d'avant (vert), puis rejoué sur la boîte commune d'aperçu et d'accord
+ * « Envois » ; puis (BAO-9-D11) un envoi avec pièce jointe est nommé dans cette liste. Écrit d'abord sur le formulaire d'avant (vert), puis rejoué sur la boîte commune d'aperçu et d'accord
  * (`components/send-by-mail/ExactPreview.tsx`, `consent.ts`) avec les seuls écarts admis par la consigne : la ligne
  * « Envoyé depuis … », le bloc « Texte lu dans le message exact », le titre « Message exact, tel qu'il sera remis ».
  */
@@ -14,7 +14,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedMail } from '../helpers/simulated/mail-server';
-import { ensureTestVault, launch, sandbox } from './app';
+import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -73,9 +73,13 @@ test('messagerie du projet, page Connecteurs : aperçu exact, accord, envoi, lig
 
     // 2. Aperçu exact : destination, nombre de destinataires, taille, message tel qu'il sera remis.
     const preview = card.getByLabel('Message exact');
-    await expect(preview).toContainText(`Destination : 127.0.0.1:${mail.smtpPort} — 2 destinataires — `);
-    await expect(preview).toContainText(/\d+ octets/);
-    const exact = preview.locator('pre');
+    await expect(preview).toContainText(`Envoyé depuis projet@exemple.test par 127.0.0.1:${mail.smtpPort} — 2 destinataires : alice@exemple.test, bruno@exemple.test — `);
+    await expect(preview).toContainText(/\d+ octets, sans pièce jointe/);
+    await expect(preview.locator('[data-send-mail-piece]')).toHaveCount(0);
+    await expect(preview.locator('[data-send-mail-readable]')).toContainText('Texte lu dans le message exact — Objet : Point d’étape');
+    await expect(preview.locator('[data-send-mail-readable] pre')).toContainText('le point d’étape est avancé à jeudi.');
+    await expect(preview).toContainText('Message exact, tel qu’il sera remis');
+    const exact = preview.locator('[data-send-mail-exact]');
     await expect(exact).toContainText('From: projet@exemple.test');
     await expect(exact).toContainText('To: alice@exemple.test, bruno@exemple.test');
     const shown = await exact.evaluate((e) => e.textContent ?? '');
@@ -122,6 +126,22 @@ test('messagerie du projet, page Connecteurs : aperçu exact, accord, envoi, lig
     expect(traces).toHaveLength(1);
     expect(traces[0]).toMatchObject({ recipients: ['alice@exemple.test', 'bruno@exemple.test'], subject: 'Point d’étape', outcome: 'sent' });
     expect(JSON.stringify(traces)).not.toContain('avancé à jeudi');
+
+    // 7. BAO-9-D11 : un envoi avec le compte rendu publié en pièce jointe (fait par l'API, comme le panneau de la
+    //    réunion) est nommé dans la liste, après les destinataires ; la ligne de l'envoi sans pièce ne change pas.
+    const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de suivi', date: isoToday() });
+    await api(page, 'meetings.generateMinutes', { meetingId: meeting.id });
+    await api(page, 'meetings.publishMinutes', { meetingId: meeting.id });
+    const joined = { id: account.id, to: ['chloe@exemple.test'], subject: 'Compte rendu — Comité de suivi', body: 'Bonjour.', meetingId: meeting.id, minutes: { version: 1, format: 'html' } };
+    await awayFromMinuteEnd();
+    const shownJoined = await api<{ fingerprint: string; attachment: { fileName: string } }>(page, 'connectors.mailPreviewSend', joined);
+    await api(page, 'connectors.mailSend', { ...joined, fingerprint: shownJoined.fingerprint, consent: true });
+    expect(shownJoined.attachment.fileName).toBe('CR-R-1-v1.html');
+    await expect(sends.locator('summary')).toHaveText('Envois (2)');
+    await expect(sends.locator('li')).toHaveCount(2);
+    await expect(sends.locator('li').filter({ hasText: 'Comité de suivi' })).toHaveText(/^.+ par Camille Essai — « Compte rendu — Comité de suivi » à chloe@exemple\.test, pièce jointe CR-R-1-v1\.html — envoyé$/);
+    await expect(sends.locator('li').filter({ hasText: 'Point d’étape' })).toHaveText(/^.+ par Camille Essai — « Point d’étape » à alice@exemple\.test, bruno@exemple\.test — envoyé$/);
+    await shot(page, 'cf-courriel-suites-envois', { hideNotifications: true });
   } finally {
     await app.close();
     await mail.close();
