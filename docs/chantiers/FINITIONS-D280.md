@@ -317,7 +317,7 @@
     une erreur interne, pas une fuite : écartée.
   - *Limite* : le balayage par type ne peut pas juger `portfolio.priorities` (aucun objet dans la réponse) ; la ligne y est
     ajoutée comme demandé, son verdict « net » ne prouve rien seul : l'essai par projet le complète.
-- **Point 6, BAO-16-D13 — code et essais commités ; rejeu des autres appelants EN COURS (commit « F3 point 6 »).** *Annonce
+- **Point 6, BAO-16-D13 — fait (commit « F3 point 6 » ; rejeu terminé après ce commit, résultat ci-dessous).** *Annonce
   P-6 à la coordination (COORD, `TECH.chemin-archive`)* : `src/core/domain/archive-paths.ts` modifié. Relevé sur la tête :
   `portableFileName` l. 77-89, remplacement `[<>:"/\\|?*\u0000-\u001f]` l. 80 ; témoin « hors les contrôles C1 » l. 82-88
   de `bao-16-nettoyage-d.test.ts` ; `grep -rl portableFileName src` : **24 fichiers** (dont `archive-paths.ts` lui-même,
@@ -334,8 +334,25 @@
     U+00A0, U+00A1, U+FDCF, U+FDF0, U+FFFD, U+1FFFD inchangés) ; témoin inversé de `bao-16-nettoyage-d.test.ts` (`A\u0085B` →
     `A_B`, `\uFFFEa` → `_a`, les deux dans la boucle `hasInvisibleChar`). Verts : 6/6 et 32/32. `typecheck` 0, `lint:boundaries`
     conformes.
-  - *Rejeu* : 274 fichiers d'essai qui citent un appelant ou son API, un vitest à la fois : **en cours au moment de ce commit**,
-    résultat ajouté ci-dessous dès la fin ; si un essai d'un autre appelant rougit, ce point est retiré (arrêt, écart au journal).
+  - *Rejeu* : 274 fichiers qui citent un appelant ou son API (`archive-paths`, `project-file`, `project-relay`, `projectfile`,
+    `content-store`, `backup/schedule`, `recordings/audio`, les 13 écrans d'export, `documents.importFile`, `imports.start`,
+    `meetings.attach`…), un vitest à la fois : **266 fichiers verts, 3 594 essais, aucun échec** (13 fichiers avec des essais
+    ignorés déjà présents) ; 8 fichiers sans essai (aides de montage : `f1a-montage.ts`, `f2-montage.ts`, `f3*-montage.ts`,
+    `sd-realign-refuse-monde.ts`, `fixtures/bao21/visa-fichier-projet.ts`). Aucun essai d'un autre appelant n'a rougi.
+  - *Mutation* : remplacement `C1_AND_NONCHARACTERS` retiré → `archive-paths` 1 échec sur 6, `bao-16-nettoyage-d` 1 sur 32. Rétabli.
+- **E2e (produit construit).** `node scripts/build.mjs` (sortie : « Build terminé : dist/ (78 paquets regroupés…) ») puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao18-repetition.spec.ts tests/e2e/bao-16-portefeuille.spec.ts
+  tests/e2e/bao-7-portefeuille.spec.ts tests/e2e/t10-recherche-globale.spec.ts tests/e2e/editeur-description.spec.ts` :
+  **16 passed (1.1m)**. Aucun e2e nouveau : aucun de ces parcours ne montre un parent repris, la colonne exportée ni une adresse
+  cherchée ; ces comportements sont prouvés par les essais d'intégration du vrai module.
+- **Fin (contrôle des chevauchements).** `git fetch --all --prune` ; `check-overlaps.mjs --statique --chantier FINITIONS-D280` :
+  « aucun chevauchement trouvé », 0 bloquant, mêmes 4 « à examiner » et 2 informations qu'au début (annonces P-6 faites aux
+  points 3, 5 et 6). Fichiers communs avec F1, F2, F4 : seulement la fiche (journaux distincts), guide 07 avec F1 (l. ~32 et
+  ~41-42 contre l. 54-81 ici), guide 04 avec F2 (« Le Gantt » contre l. 574 et 911-912 ici) ; `git merge-tree` de la branche
+  avec chacune des trois : aucun conflit.
+- **Demandes de F3** : F3-1 (commentaire de `renderPlain`, titulaire de `rich-text.ts`) ; propositions au propriétaire : étape
+  de l'action suivante (point 1), date du point dans l'export (point 3). Constat sans demande : U+007F (DEL) reste dans les noms
+  bâtis par `portableFileName` (hors de BAO-16-D13).
 
 ### Journal de F4
 
