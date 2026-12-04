@@ -73,3 +73,24 @@ puis, pour le point 4 s'il change l'écran, les trois e2e nommés au point 4 par
 <fichiers>`. À la fin, note de livraison au journal : UC, fichiers, commandes et résultats, limites, questions.
 
 ## Journal
+
+### Note de livraison (session Sonnet 5.5, 2026-12-04)
+
+**UC couverts** : UC-15, UC-16, UC-19, UC-25, UC-39 (UC-03 pour le nom de fichier proposé). Aucun contrat, aucune migration, aucun droit changé.
+
+**Points** (résultat vérifié = essai rouge d'abord, puis vert) :
+1. `statusPartial(ref, why, parentDropped = false)` dit `STATUS_PARENT_DROPPED` (phrase commune, pas de seconde phrase) quand l'action suivante existe ; l'écran passe `out.parentDropped`. Sans action suivante créée, la phrase n'est pas dite (rien n'a été créé, aucun parent à reprendre) : *choix de la session, à confirmer*.
+2. `portableFileName` remplace U+007F par `_` (classe C0 étendue, commentaire mis à jour) ; témoin « DEL gardé » devenu « DEL remplacé » ; autres témoins aux bords inchangés.
+3. Essai `restes-d281-report-plan` ajouté. Mutation locale (échange de `pushed` retiré) : essai rouge ; rétablie ; `git diff` vide sur `report-plan.ts`.
+4. Constat d'abord : un compte sans `import:view` inscrivait **2 refus** (un par lecture) à l'ouverture du panneau. Les deux lectures passent par `callIfAllowed` (`m365Sends` avec `projectId`). Témoin positif : un Responsable de projet avec son compte Microsoft 365 voit le panneau et son envoi, sans refus. Limite : une décision « partielle » vaut abstention (`permissions.ts` l. 7-10) : le panneau ne s'affiche pas dans ce cas.
+5. Essai seul `restes-d281-pv-reserves` (vert sur le comportement réel) ; `proces-verbal.ts` non modifié.
+
+**Fichiers modifiés** : `status-repeat-messages.ts`, `status-repeat-screen.ts`, `archive-paths.ts`, `MicrosoftMeetingPanel.tsx`, `tests/unit/archive-paths.test.ts`, nouveaux `tests/unit-web/restes-d281-status-partiel.test.ts`, `tests/unit-web/restes-d281-panneau-m365.test.ts`, `tests/unit/restes-d281-report-plan.test.ts`, `tests/integration/restes-d281-pv-reserves.test.ts`, ce journal.
+
+**Commandes et résultats** : `npm run typecheck` OK ; `npm run lint:boundaries` conformes ; vitest un à la fois, tous verts : `restes-d281-*` (4 fichiers), `archive-paths`, `bao-16-nettoyage-d`, `sync-magasin-espace`, `contrat-c5`, `bao18-relance1-ecrans`, `bao18-repetition-ecrans`, `finitions-f3-parent-suivant`, `changements-report-planning` (unit + intégration), `bao14-proces-verbal` (intégration + unit-web), `sd-liaisons-sans-emplacement`, `bao14-restriction`, `bao9-voies-droits`, `conn-m365-droits` ; `node scripts/build.mjs` OK ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `conn-m365-ecrans`, `bao9-phrase-reglee`, `bao9-phrase-type` : 5 passés. Contrôle statique des chevauchements au début et à la fin : aucun chevauchement (une ligne « à examiner » : `TECH.chemin-archive`, responsabilité de la coordination sur `archive-paths.ts`, passage CH-306 accordé).
+
+**Limites** : l'essai du panneau est un rendu statique (pas de DOM dans unit-web) : `useQuery` est remplacé par un enregistreur qui exécute les lectures réelles du panneau contre le vrai backend ; il ne prouve pas un affichage navigateur (les e2e nommés le font). Pas de vérification complète (`npm run verify`) ni de rejeu sous charge : à la coordination. Aucune exécution GitHub Actions.
+
+**Questions ouvertes** :
+- **Constat du point 5, en mots simples** : quand la méthode ne déclare pas le rôle « réserves », le procès-verbal d'une campagne limite bien les exécutions (et cas de test, anomalies) à la campagne, mais **la liste des réserves n'est pas limitée : le fichier montre les réserves de toutes les campagnes du projet**. Le produit ne rend aucune restriction pour ce type. Garder ainsi, ou rendre une liste vide, est une décision de la coordination au moment C.
+- Point 1 : confirmer que la phrase du parent n'est pas dite quand aucune action suivante n'a été créée.
