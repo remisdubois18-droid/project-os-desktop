@@ -376,3 +376,105 @@ légitime rejoué, mutations, commandes et sorties réelles, limites, demandes. 
 - **2026-12-04, D-281 (ordre du propriétaire)** : relance 1 **interrompue** par la coordination peu après son lancement ; ses
   commits déjà poussés sur `claude/sd-contenus-empreinte` sont gardés ; la relance reprend, avec ses réponses du moment B (à faire
   relire), quand « tout le reste » sera fini. *(Orchestrateur, D-281.)*
+
+- **2026-12-04 — Relance 1, note de livraison** (session de la branche `claude/sd-contenus-empreinte`).
+  - **Fusion** [Résultat vérifié] : `git fetch origin claude/orch-sauvegarde && git merge --no-edit FETCH_HEAD` → un seul conflit,
+    dans cette fiche ; résolu comme demandé (journal de la session en entier, puis section du moment B, puis ce journal) ; aucun
+    fichier de code en conflit ; les fichiers du correctif (`cardfiles/**`, `meetings/**`, `sync/**`, essais attribués) ne sont
+    pas modifiés par la fusion.
+  - **Contrôle au début** [Résultat vérifié] : `node scripts/controle/check-overlaps.mjs --statique --chantier
+    SD-CONTENUS-EMPREINTE` → « Verdict : aucun chevauchement trouvé » ; 12 informations (CH-113, CH-238, CH-294, déjà acceptées).
+  - **UC** : UC-42 (reste « non vérifié »), UC-37, UC-08. Aucun écran touché (pas d'e2e à rejouer).
+  - **Ajout — `teamSpace()` fermé en cas d'erreur** [Résultat vérifié] : `src/backend/modules/cardfiles/service.ts` et
+    `src/backend/modules/meetings/service.ts`, bloc `catch` de `teamSpace()` : `return true` (au lieu de `false`). Réglage
+    `access_settings` illisible → traité comme un espace d'équipe : à l'origine, la forme `fileRef` sans marque est refusée
+    `NOT_FOUND` avec le message exact du contenu absent (**choix de la session, à confirmer** : le « refus clair » demandé est
+    ce même message, jamais un texte qui dise que le réglage est illisible ou que le contenu existe) ; la forme `sourcePath`
+    pose sa marque et reste servie. **Rouge d'abord** : les deux essais (carte, réunion) rougissaient avant le changement
+    (`{ servi: true }` : les 55 octets de Beta auraient été posés sous Alpha), verts après. Essai : un service construit sur
+    une session dont la seule lecture de `access_settings` lève (témoin de l'essai, la session de l'application n'est pas
+    touchée) — aucun moyen trouvé de rendre ce réglage illisible par l'API sans casser aussi la garde d'accès du dispatcher.
+    **Effet de bord écrit** : en espace **individuel** dont le réglage serait illisible, un appel direct en forme `fileRef`
+    est désormais refusé lui aussi (au plus prudent ; l'écran n'envoie jamais cette forme).
+  - **D-6, mutations survivantes tuées, au niveau du service** [Résultat vérifié] :
+    `tests/integration/sd-contenus-empreinte-marque.test.ts` (nouveau, 8 essais). Le service est celui de la session (celui
+    que l'API emploie) ; seul son canal `deps.call` est remplacé par un témoin le temps d'un appel `sourcePath` direct — aucune
+    couture ajoutée au produit (`attachDeps` existait). M4a/M4b : le témoin rappelle **deux fois** la forme `fileRef` par
+    l'API réelle pendant l'appel `sourcePath` en cours ; le premier rappel est servi, le second refusé `NOT_FOUND` (message du
+    contenu absent), une seule ligne, un seul fichier. M4g (carte **et** réunion) : le témoin lève avant la forme `fileRef` ;
+    le contenu est au magasin ; l'appel direct `fileRef` ensuite est refusé, rien d'écrit.
+  - **D-6, portée espace de bout en bout** [Résultat vérifié] : Camille importe un modèle sur A (`documents.importTemplate`),
+    le point le reçoit, O tire la ligne `document_template_versions` (table sans colonne de projet) ; aucune ligne d'un projet
+    ne désigne l'empreinte ; sous Noor, `sync.fetchContent` → `present`, **zéro** requête. **Limite trouvée, d'avant le
+    correctif (demande D-7)** : le même contenu retiré du magasin n'est **pas** repris par cette voie — la décision du poste
+    l'accorde, mais `fetchContent` demande `GET /v1/contents/<empreinte>` **sans** la portée espace (`fetchToStore(ref, null)`,
+    `sync/service.ts`), le point répond 404, le poste rend `NOT_FOUND` « Contenu absent du point… ». L'essai **décrit cet état**
+    (non voulu, non corrigé : hors du correctif de sécurité, ce serait une fonction de plus).
+  - **D-3, écrit avec une attente** [Résultat vérifié] : même fichier d'essais — `documents.recordVersion` appelée au premier
+    niveau sous Noor avec des **paramètres valides** (contrôlés par `API_PARAM_SCHEMAS['documents.recordVersion'].safeParse`
+    dans l'essai) et un `fileRefs` étranger (empreinte et taille du fichier de Beta, présent au magasin), sur Alpha puis sur le
+    document de Beta : `FORBIDDEN`, « Cette méthode n’est appelée que par la synchronisation de l’équipe, jamais directement :
+    … », aucune ligne `document_versions`, aucune opération, aucun fichier, aucune requête. La voie du rejeu reste dans D-2.
+  - **D-1 (a), `tests/integration/copies-v2.test.ts`** [Résultat vérifié] : corps de l'essai seulement (l. 276-306 d'avant,
+    l. 276-371 maintenant ; titre de l'essai complété ; aide `chain` et imports non touchés — `readdirSync` et `rmSync` sont
+    pris par un `import()` dans le corps). Sous Lou (lecture partielle d'Alpha, invitée) : `NOT_FOUND` « Contenu absent du
+    point (jamais déposé, ou retiré). » deux fois (contenu absent du magasin, puis fichier posé au magasin du poste par
+    l'essai), **zéro** demande de contenu au point ; la même pièce obtenue par `sync.fetchCopyAttachment` (octets conformes,
+    attente ajoutée). Sous Camille (poste D joint dans l'essai avec son jeton, contenu retiré du magasin) : `fetched` (une
+    demande), `present` (aucune de plus), taille fausse → `VALIDATION`. `SHA_ABSENT` : `NOT_FOUND` sur le poste, zéro demande.
+    **Cas 404/410 gardé pour une empreinte désignée** : fichier du contenu retiré du magasin du point par l'essai, puis du
+    poste D → une demande, `NOT_FOUND`, rien de rangé. **Écart constaté, attente adaptée** : l'ancien dernier cas (« jamais
+    configuré : `VALIDATION` qui nomme le point ») portait sur une empreinte qu'aucune ligne du poste H ne désigne ; depuis
+    le correctif la décision passe avant `tokenFor`, ce poste répond `NOT_FOUND` « absent du point ». L'essai attend
+    désormais ce refus, **puis** garde l'erreur lisible pour un contenu désigné (pièce jointe sur H, contenu retiré de son
+    magasin : `VALIDATION`, message qui nomme le point). **Choix de la session, à confirmer** : un poste sans point configuré
+    à qui l'on demande une empreinte non désignée reçoit « absent du point » plutôt que « configurez le point » (aucun écran
+    ne fait cette demande : « Récupérer » part d'une ligne). Mutation M3 (décision retirée de `fetchContent`) rejouée sur ce
+    fichier : l'essai rougit. **Annonce P-6** : l'essai vient du chantier K (`docs/chantiers/K-collaboration.md` l. 12659) ;
+    ce journal-là n'est pas dans mes fichiers : annonce écrite ici, **à reporter par la coordination**.
+  - **Mutations de la relance** [Résultat vérifié] — chacune appliquée seule au produit, `npx vitest run
+    tests/integration/sd-contenus-empreinte-marque.test.ts` (8 essais), fichier rétabli ensuite (`git status` propre) :
+
+    | Mutation | Résultat |
+    |---|---|
+    | M4a carte, M4b réunion : marque non consommée (`takeStaged` sans retrait), `finally` gardé | 1 rouge chacune — **tuées** |
+    | M4g carte, M4g réunion : marque consommée, `finally` sans effet | 1 rouge chacune — **tuées** |
+    | M9a carte, M9b réunion : `teamSpace()` rend `false` en cas d'erreur (état d'avant) | 1 rouge chacune |
+    | M10 : branche « portée espace » retirée de `contentReadableByDesignation` | 1 rouge |
+    | M3 (rejouée sur `copies-v2.test.ts`) : décision retirée de `sync.fetchContent` | 1 rouge sur 5 |
+
+  - **Rejeu, un vitest à la fois** [Résultat vérifié] : 76 fichiers, **842 essais, tous verts, 0 rouge** — les fichiers
+    `tests/integration/` dont le nom commence par `sd-contenus-empreinte`, `copies-v2`, `sd-realign-refuse`, `meetings`,
+    `cardfiles` (aucun fichier de ce nom), `sync`, plus `d2b-pieces-*`, `acces-canaux-reunion`,
+    `documents-replication-deux-postes`, `scr-a5-export` et `tests/unit/access.test.ts`. Notables : `sd-contenus-empreinte`
+    24/24, `-marque` 8/8, `-decision` 5/5, `-client-modifie` 1/1, `copies-v2` 5/5, `sd-realign-refuse` 15/15 et `-duree` 7/7,
+    `meetings-attachments` 3/3, `meetings-attachments-indisponibles` 12/12, `d2b-pieces-api` 17/17, `d2b-pieces-deux-postes`
+    8/8, `sync-dossier-recuperation` 22/22 et `-renvoi` 9/9, `acces-canaux-reunion` 34/34, `access` (unité) 26/26.
+    `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. ». e2e : non
+    rejoués (aucun écran touché, aucun fichier du rendu modifié).
+  - **Contrôle à la fin** [Résultat vérifié] : même commande → « Verdict : aucun chevauchement trouvé » ; 0 bloquant ;
+    4 « à examiner » (`sync/recovery-fields.ts` attribué à AP sous le motif `sync/**` — non touché ; UC-42, UC-08, UC-37
+    partagés entre fiches sans découpage au registre) ; 12 informations. Rien touché sous `.github/`, ni contrat, ni
+    migration, ni catalogue, ni `types.ts`, ni `backend-app.ts`, ni `check-boundaries.mjs`, ni `src/backend/modules/access/**`.
+  - **Fichiers modifiés par la relance** : `src/backend/modules/cardfiles/service.ts` et
+    `src/backend/modules/meetings/service.ts` (`teamSpace()` : le `catch` et son commentaire) ;
+    `tests/integration/sd-contenus-empreinte-marque.test.ts` (nouveau) ; `tests/integration/copies-v2.test.ts` (corps d'un
+    essai) ; cette fiche (résolution du conflit de fusion, ce journal). Citations de lignes décalées : `cardfiles/service.ts`
+    et `meetings/service.ts`, **+4** après `teamSpace()` (l. 104 et l. 257 d'avant) — s'ajoute à D-4.
+  - **Limites** : (1) l'essai du réglage illisible passe par un service construit par l'essai sur une session témoin, pas
+    par l'API ; (2) la consommation de la marque est essayée par un second rappel **en séquence** dans l'appel en cours, pas
+    par deux appels réellement simultanés ; (3) portée espace : `present` essayé de bout en bout, la reprise au point ne
+    marche pas par cette voie (D-7) ; (4) les autres modules qui lisent `access_settings` avec le même `catch { return false }`
+    (`comments`, `docreviews`, `imports`, `workcal`, `sync/service.ts` l. 594, `meetings/spoken.ts`…) ne sont pas dans mes
+    fichiers : non regardés, non changés ; (5) correctif **sur branche**, non intégré : pas « terminé ».
+  - **Questions et demandes** :
+    - **D-7 (nouvelle)** — `sync.fetchContent` ne reprend pas au point un contenu de **portée espace** (version de modèle)
+      absent du magasin : requête sans `?scope=space`, 404. État d'avant le correctif, mesuré. À trancher : le corriger
+      (dans `fetchContent`, demander sous la portée espace quand seule une ligne d'espace désigne l'empreinte) ou l'écrire
+      comme limite voulue.
+    - **D-8 (nouvelle, même classe que l'ajout)** — faut-il fermer de la même façon les autres lectures de
+      `access_settings.team` qui rendent « espace individuel » en cas d'erreur (liste à la limite 4) ? Hors de mes fichiers.
+    - **À confirmer** : le message du refus sous réglage illisible (celui du contenu absent) ; le refus « absent du point »
+      d'un poste sans point configuré pour une empreinte non désignée ; l'annonce P-6 à reporter au journal du chantier K.
+    - **À dire au propriétaire**, avec D-2 (inchangé) : un invité, ou un lecteur partiel invité, ne récupère plus un contenu
+      par son empreinte nue ; il garde les pièces de la réunion par la copie (essayé dans `copies-v2`).
