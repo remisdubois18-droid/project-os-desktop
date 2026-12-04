@@ -36,9 +36,3 @@ export const M365_STATE_TONES: Record<M365State, string> = {
   locked: 'warning',
 };
 
-/** Adresses saisies, séparées par des virgules, des points-virgules ou des retours à la ligne. */
-export const splitAddresses = (text: string): string[] =>
-  text
-    .split(/[,;\n]/)
-    .map((x) => x.trim())
-    .filter(Boolean);
