@@ -104,3 +104,30 @@ export function insertProfileRole(t: Team, id: string, name: string, profile: st
     profile,
   );
 }
+
+/**
+ * S3a-2a — Alpha sur une méthode qui a un type par rubrique utile aux profils d'exemple : « action » (Tâches), « risque »
+ * (Risques), « depense » (Budget). L'administratrice publie la méthode ; Marc crée Alpha (il en est propriétaire) et un
+ * élément de chaque type. Retour sur le compte de Marc.
+ */
+export async function rubricsOf(t: Team) {
+  await t.as(t.admin.id);
+  const draft = await t.app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.profils', name: 'Méthode à trois rubriques' });
+  const action = draft.definition.objectTypes.find((o) => o.key === 'action')!;
+  const definition = {
+    ...draft.definition,
+    objectTypes: [
+      ...draft.definition.objectTypes,
+      { ...action, key: 'risque', label: 'Risque', pluralLabel: 'Risques', refPrefix: 'K', traits: ['risk'] },
+      { ...action, key: 'depense', label: 'Dépense', pluralLabel: 'Dépenses', refPrefix: 'B', traits: ['cost'] },
+    ],
+  };
+  await t.app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition });
+  await t.app.call('methods.publish', { key: draft.key, version: draft.version });
+  await t.as(t.marc.id);
+  const alpha = await t.app.call('projects.create', { name: 'Alpha', methodKey: draft.key, methodVersion: draft.version });
+  const task = await t.app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Tâche d’Alpha' });
+  const risk = await t.app.call('items.create', { projectId: alpha.id, typeKey: 'risque', title: 'Risque d’Alpha' });
+  const cost = await t.app.call('items.create', { projectId: alpha.id, typeKey: 'depense', title: 'Dépense d’Alpha' });
+  return { alpha, task, risk, cost };
+}

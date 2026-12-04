@@ -173,9 +173,10 @@ describe('S3a-1b : verrou et niveau inconnu', () => {
     t = await team();
     const { alpha } = await alphaOf(t);
     const before = assignmentsOf(t);
-    // Par l'API : le contrat refuse un niveau hors liste, le module refuse `custom` et `profile` (pas encore disponibles).
+    // Par l'API : le contrat refuse un niveau hors liste, et un profil qui n'est pas nommé. (Avant S3a-2a, `level: 'profile'`
+    // répondait `UNSUPPORTED` ; il est disponible depuis : `equipe-droits-s3a-profils`.)
     await refused(t.app.call('access.shareProject', { projectId: alpha.id, accountId: t.paul.id, level: 'delete' } as never), 'VALIDATION');
-    await refused(t.app.call('access.shareProject', { projectId: alpha.id, accountId: t.paul.id, level: 'profile', profileId: DELETE_SHARING_ROLE_ID }), 'UNSUPPORTED');
+    await refused(t.app.call('access.shareProject', { projectId: alpha.id, accountId: t.paul.id, level: 'profile' } as never), 'VALIDATION');
     // Au service, quel que soit l'appelant : `custom`, `profile` ou tout autre mot n'est jamais converti en Modification.
     const access = accessService(t.app.requireSession());
     // S3a-2a, point 0 : `custom` et `profile` sont contrôlés par le service, après l'appelant (essais :

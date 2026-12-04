@@ -130,37 +130,33 @@ describe('S0-D6 : poste à jour, point d’avant (table répliquée de portée e
     const node = (await c.call('sync.node')).node!;
     const qui = { accountId: m.camille.id, accountName: 'Camille', node };
     const idProfil = newId();
-    // (a) `access.createRole` avec `profile` : à cette tête le contrat connaît le champ (`api/access.ts` l. 747) et le
-    //     gestionnaire le refuse `UNSUPPORTED` (`access/index.ts` l. 85-87). C'est le point d'**aujourd'hui**.
+    // (a) `access.createRole` avec `profile` : le contrat connaît le champ (`api/access.ts`). À l'étude S0-D6, le
+    //     gestionnaire le refusait `UNSUPPORTED` (« le point d'aujourd'hui ») ; **S3a-2a a levé ce refus** : un point à ce
+    //     code crée le profil. Le modèle d'un point qui ne connaît pas un champ reste (b).
     const opProfil = ecritureFaconnee(c, { ...qui, method: 'access.createRole', params: { name: 'Profil S0D6', profile: { format: 'project-os/access-profile', version: 1, cells: { taches: 'edit' } } }, createdIds: [idProfil] });
     // (b) Clé inconnue du contrat : modèle d'un point **d'avant S1**, dont le schéma strict (`z.strictObject`,
     //     `api/access.ts` l. 740-741) ne connaît pas `profile`. Refus `VALIDATION` au contrôle des paramètres
     //     (`src/backend/api/dispatcher.ts` l. 287-296) : la clé n'est ni retirée ni ignorée, rien n'est écrit.
     const opInconnu = ecritureFaconnee(c, { ...qui, method: 'access.createRole', params: { name: 'Champ inconnu', champInconnuDuPoint: 'x' }, createdIds: [newId()] });
-    // (c) Attribution du profil que le point n'a pas : refusée parce qu'elle dépend de la création refusée.
+    // (c) Attribution du profil : à l'étude, refusée parce qu'elle dépendait de la création refusée ; depuis S3a-2a, acceptée
+    //     avec elle.
     const opAttrib = ecritureFaconnee(c, { ...qui, method: 'access.assign', params: { accountId: m.lou.id, roleId: idProfil, scope: { kind: 'project', projectId: m.alpha } }, createdIds: [newId()] });
 
     const res = (await c.call('sync.syncNow')) as { ok: boolean; message: string; sent: number; refused: number };
-    // Le poste n'est pas arrêté : la synchronisation aboutit et dit trois refus.
-    expect(res).toMatchObject({ ok: true, sent: 0, refused: 3 });
-    expect(res.message).toContain('3 refusées par le point');
+    // Le poste n'est pas arrêté : la synchronisation aboutit et dit le refus (avant S3a-2a : trois refus, aucun envoi).
+    expect(res).toMatchObject({ ok: true, sent: 2, refused: 1 });
+    expect(res.message).toContain('refusée par le point');
     // Le poste garde chaque écriture au journal, « refusée », avec le motif du point (`sync/service.ts` l. 2959).
-    expect(ecriture(c, opProfil)).toEqual({ state: 'refused', reason: null, error: JSON.stringify({ code: 'UNSUPPORTED', message: 'Les profils de droits ne sont pas encore disponibles dans cette version.' }) });
+    expect(ecriture(c, opProfil)).toMatchObject({ state: 'applied', error: null });
     expect(ecriture(c, opInconnu)).toEqual({ state: 'refused', reason: null, error: JSON.stringify({ code: 'VALIDATION', message: 'Paramètres invalides.' }) });
-    expect(ecriture(c, opAttrib)).toEqual({
-      state: 'refused',
-      reason: null,
-      error: JSON.stringify({ code: 'NOT_FOUND', message: 'Refusée : l’opération « access.createRole » de ce poste dont elle dépend a été refusée au point (Les profils de droits ne sont pas encore disponibles dans cette version.).' }),
-    });
-    // Au point : aucun rôle, aucune attribution orpheline ; les trois refus sont au journal du point.
+    expect(ecriture(c, opAttrib)).toMatchObject({ state: 'applied', error: null });
+    // Au point : le profil et son attribution existent ; le rôle au champ inconnu n'existe pas ; le refus est au journal du point.
     const pdb = m.point().requireSession().db;
-    expect(pdb.all(`SELECT id FROM access_roles WHERE name IN ('Profil S0D6', 'Champ inconnu')`)).toEqual([]);
-    expect(pdb.all(`SELECT id FROM access_assignments WHERE role_id = ?`, idProfil)).toEqual([]);
-    expect(pdb.all<{ status: string; code: string }>(`SELECT status, code FROM sync_authority_log WHERE id IN (?, ?, ?) ORDER BY rowid`, opProfil, opInconnu, opAttrib)).toEqual([
-      { status: 'refused', code: 'UNSUPPORTED' },
-      { status: 'refused', code: 'VALIDATION' },
-      { status: 'refused', code: 'NOT_FOUND' },
+    expect(pdb.all(`SELECT name, permissions, profile FROM access_roles WHERE name IN ('Profil S0D6', 'Champ inconnu')`)).toEqual([
+      { name: 'Profil S0D6', permissions: '[]', profile: '{"format":"project-os/access-profile","version":1,"cells":{"taches":"edit"}}' },
     ]);
+    expect(pdb.all(`SELECT account_id FROM access_assignments WHERE role_id = ?`, idProfil)).toEqual([{ account_id: m.lou.id }]);
+    expect(pdb.all<{ status: string; code: string | null }>(`SELECT status, code FROM sync_authority_log WHERE id = ?`, opInconnu)).toEqual([{ status: 'refused', code: 'VALIDATION' }]);
   }, 120_000);
 });
 

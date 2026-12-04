@@ -34,8 +34,10 @@ import type {
   ProjectReachEntry,
   OwnerlessProject,
   ProjectSharesView,
+  AccessProfile,
+  AccessProfileCellRight,
 } from '../../../core/contracts/api/access';
-import { parseStoredAccessProfile } from '../../../core/contracts/api/access';
+import { ACCESS_PROFILE_FORMAT, ACCESS_PROFILE_VERSION, ACCESS_RUBRICS, accessProfileSchema, parseStoredAccessProfile } from '../../../core/contracts/api/access';
 import type {
   Actor,
   Baseline,
@@ -115,6 +117,8 @@ import {
   isLockedSystemRole,
   levelOfRole,
   DELETE_SHARING_ROLE_ID,
+  PROFILE_RIGHT_LABELS,
+  PROFILE_RUBRIC_LABELS,
   maskDependencyOverview,
   grantsFor,
   type GrantedPermission,
@@ -641,6 +645,49 @@ const toAssignment = (r: AssignmentRow): AccessAssignment => ({
 });
 
 const same = (a: string, b: string) => a.localeCompare(b, 'fr', { sensitivity: 'base' }) === 0;
+
+/* ------------------------------------------------------------ Profils (droits simples, S3a-2a ; D-275, D-276, D-277) */
+
+/** Réglage tel qu'il est enregistré : cases dans l'ordre des rubriques — mêmes octets sur tous les postes, quel que soit l'ordre reçu. */
+function canonicalProfile(profile: AccessProfile): AccessProfile {
+  const cells: AccessProfile['cells'] = {};
+  for (const rubric of ACCESS_RUBRICS) {
+    const right = profile.cells[rubric];
+    if (right !== undefined) cells[rubric] = right;
+  }
+  return { format: ACCESS_PROFILE_FORMAT, version: ACCESS_PROFILE_VERSION, cells };
+}
+
+/**
+ * Un réglage en mots, pour le Journal : « Lecture du projet entier ; Modification sur « Tâches », « Risques » ; Suppression sur
+ * « Budget » ». Libellés des rubriques et des droits seulement (`profiles.ts`) : jamais une clé de rubrique ni de droit.
+ * Profil illisible : dit tel quel (il ne donne aucun droit).
+ */
+function profileWords(profile: AccessProfile | null): string {
+  if (profile === null) return 'profil illisible sur ce poste (il ne donne aucun droit)';
+  const parts = [`${PROFILE_RIGHT_LABELS.read} du projet entier`];
+  for (const right of ['edit', 'delete'] as const satisfies readonly AccessProfileCellRight[]) {
+    const rubrics = ACCESS_RUBRICS.filter((r) => profile.cells[r] === right);
+    if (rubrics.length === ACCESS_RUBRICS.length) parts.push(`${PROFILE_RIGHT_LABELS[right]} sur toutes les rubriques`);
+    else if (rubrics.length > 0) parts.push(`${PROFILE_RIGHT_LABELS[right]} sur ${rubrics.map((r) => `« ${PROFILE_RUBRIC_LABELS[r].label} »`).join(', ')}`);
+  }
+  return parts.join(' ; ');
+}
+
+/** Profil ordinaire (ni rôle d'avant, ni rôle système) : le Journal en parle comme d'un profil, avec son réglage en mots. */
+function isOrdinaryProfile(role: Pick<AccessRole, 'id' | 'profile'>): role is Pick<AccessRole, 'id'> & { profile: AccessProfile | null } {
+  return role.profile !== undefined && !isLockedSystemRole(role.id);
+}
+
+/** Phrase du Journal d'une attribution donnée ou retirée : en mots de rubriques et de droits pour un profil ordinaire ; inchangée sinon. */
+function assignmentSummary(given: boolean, role: AccessRole | undefined, accountName: string, where: string): string {
+  if (role && isOrdinaryProfile(role)) {
+    return given
+      ? `Profil « ${role.name} » donné à « ${accountName} » sur ${where} : ${profileWords(role.profile)}`
+      : `Profil « ${role.name} » retiré à « ${accountName} » sur ${where} ; il donnait : ${profileWords(role.profile)}`;
+  }
+  return given ? `Rôle « ${role?.name ?? '?'} » attribué à « ${accountName} » sur ${where}` : `Rôle « ${role?.name ?? '?'} » retiré à « ${accountName} » sur ${where}`;
+}
 
 /**
  * Écritures qui contrôlent ou photographient tout le projet (PIL-V, REV-PI-5 d) : refusées au compte qui ne voit pas tout le projet,
@@ -5253,44 +5300,73 @@ export class AccessService {
     return issues;
   }
 
-  private insertRole(p: { name: string; description: string; permissions: AccessPermission[]; fromPreset: string | null }): AccessRole {
+  /**
+   * Écrit un rôle. `profile` (S3a-2a) : un **profil** — réglage enregistré dans la colonne `profile`, permissions **vides**
+   * (obligation 1 de S3a : ses droits sont calculés, jamais écrits) ; la trace au Journal le dit en mots.
+   */
+  private insertRole(p: { name: string; description: string; permissions: AccessPermission[]; fromPreset: string | null; profile?: AccessProfile | undefined; copiedFrom?: string | undefined }): AccessRole {
     const id = this.s.newEntityId();
     const now = this.s.now();
-    this.s.db.run(
-      'INSERT INTO access_roles (id, name, description, permissions, from_preset, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      id,
-      p.name,
-      p.description,
-      JSON.stringify(p.permissions),
-      p.fromPreset,
-      now,
-      this.s.actor.name,
-      now,
-      this.s.actor.name,
-    );
+    const profile = p.profile === undefined ? undefined : canonicalProfile(p.profile);
+    // Rôle d'avant : l'écriture d'avant, à l'identique (la colonne `profile` reste vide). Profil : permissions vides, réglage écrit.
+    const columns = 'id, name, description, permissions, from_preset, created_at, created_by, updated_at, updated_by';
+    const values = [id, p.name, p.description, JSON.stringify(profile === undefined ? p.permissions : []), p.fromPreset, now, this.s.actor.name, now, this.s.actor.name];
+    if (profile === undefined) this.s.db.run(`INSERT INTO access_roles (${columns}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...values);
+    else this.s.db.run(`INSERT INTO access_roles (${columns}, profile) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...values, JSON.stringify(profile));
     this.s.record({
       projectId: null,
       entityKind: 'access_role',
       entityId: id,
       action: 'access.role_created',
-      changes: [
-        { field: 'name', before: null, after: p.name },
-        { field: 'permissions', before: null, after: this.permissionTexts(p.permissions) },
-      ],
-      data: { summary: `Rôle « ${p.name} » créé${p.fromPreset ? ` (copie du préréglage « ${findPreset(p.fromPreset)?.name ?? p.fromPreset} »)` : ''} : ${plural(p.permissions.length, 'permission', 'permissions')}` },
+      changes: [{ field: 'name', before: null, after: p.name }, profile === undefined ? { field: 'permissions', before: null, after: this.permissionTexts(p.permissions) } : { field: 'profile', before: null, after: profileWords(profile) }],
+      data: {
+        summary:
+          profile === undefined
+            ? `Rôle « ${p.name} » créé${p.fromPreset ? ` (copie du préréglage « ${findPreset(p.fromPreset)?.name ?? p.fromPreset} »)` : ''} : ${plural(p.permissions.length, 'permission', 'permissions')}`
+            : `Profil « ${p.name} » créé${p.copiedFrom ? ` (copie du profil « ${p.copiedFrom} »)` : ''} : ${profileWords(profile)}`,
+      },
     });
     this.invalidate();
     return this.roles().find((r) => r.id === id)!;
+  }
+
+  /**
+   * Pas d'élévation pour un profil (décision de la coordination pour S3a, réversible) : créer, changer ou donner un profil
+   * demande de détenir soi-même, sur la portée (tout l'espace pour créer et changer ; le projet pour donner), **les lectures**
+   * et, dès qu'une case n'est pas en Lecture, **les écritures** — borne : tout profil ⊆ « Partage : Modification » d'avant.
+   * Même refus, même trace que `assertDelegation`.
+   */
+  private profileDelegation(profiles: readonly (AccessProfile | null)[], projectId: string | null): GrantedPermission[] {
+    const scope = projectId === null ? ({ kind: 'workspace' } as const) : ({ kind: 'project', projectId } as const);
+    // Un profil illisible : ce poste ne sait pas ce qu'il donnera une fois compris — les écritures sont exigées (au plus prudent).
+    const writes = profiles.some((profile) => profile === null || Object.keys(profile.cells).length > 0);
+    return [
+      { grant: { kind: 'nature', nature: 'read' }, scope, rule: null },
+      ...(writes ? [{ grant: { kind: 'nature', nature: 'write' } as const, scope, rule: null }] : []),
+    ];
   }
 
   private permissionTexts(perms: AccessPermission[]): string[] {
     return perms.map((p) => permissionText(p, this.labelOf, this.projectName));
   }
 
-  createRole(p: { name: string; description?: string | undefined; permissions?: AccessPermission[] | undefined; fromPreset?: string | undefined; fromRole?: string | undefined }): AccessRole {
+  createRole(p: {
+    name: string;
+    description?: string | undefined;
+    permissions?: AccessPermission[] | undefined;
+    fromPreset?: string | undefined;
+    fromRole?: string | undefined;
+    profile?: AccessProfile | undefined;
+  }): AccessRole {
     let role!: AccessRole;
     this.write(() => {
       if (this.load().roles.some((r) => same(r.name, p.name))) throw new PosError('CONFLICT', `Un rôle porte déjà le nom « ${p.name} ».`);
+      // Profil (S3a-2a) : son réglage seul — refus croisé du contrat, redit ici pour un appel qui ne passe pas par le schéma.
+      if (p.profile !== undefined) {
+        if (p.permissions !== undefined || p.fromPreset !== undefined || p.fromRole !== undefined) throw new PosError('VALIDATION', 'Un profil se crée avec son réglage seul, sans permissions ni copie.');
+        role = this.createProfile(p.name, p.description ?? '', p.profile);
+        return;
+      }
       let permissions = p.permissions ?? [];
       let description = p.description ?? '';
       let fromPreset: string | null = null;
@@ -5303,9 +5379,15 @@ export class AccessService {
       } else if (p.fromRole) {
         const source = this.load().roles.find((r) => r.id === p.fromRole);
         if (!source) throw new PosError('NOT_FOUND', 'Rôle à copier introuvable.');
-        // Un rôle qui porte un profil (les trois rôles système à profil compris) n'a pas de permissions à copier : refus dit,
-        // jamais un rôle vide créé en silence (S3a-1b, relance 1, R5).
-        if (profileOfRole(source) !== undefined) throw new PosError('VALIDATION', 'Ce rôle porte un profil : il ne se copie pas ici.');
+        // Copier un profil (S3a-2a) copie son **réglage** — jamais des permissions, vides sur sa ligne. Un profil de base
+        // (rôle système) donne un profil ordinaire ; un profil illisible ne se copie pas (ce poste ne sait pas ce qu'il vaut).
+        const copied = profileOfRole(source);
+        if (copied !== undefined) {
+          if (p.permissions !== undefined) throw new PosError('VALIDATION', 'Un profil se copie avec son réglage seul, sans permissions ni préréglage.');
+          if (copied === null) throw new PosError('VALIDATION', 'Ce profil est illisible sur ce poste : il ne se copie pas.');
+          role = this.createProfile(p.name, p.description ?? source.description, copied, source.name);
+          return;
+        }
         permissions = p.permissions ?? structuredClone(source.permissions);
         description = p.description ?? source.description;
       }
@@ -5317,13 +5399,29 @@ export class AccessService {
     return role;
   }
 
-  updateRole(p: { id: string; rev: number; name?: string | undefined; description?: string | undefined; permissions?: AccessPermission[] | undefined }): AccessRole {
+  /** Crée un profil (dans la transaction de l'appelant) : réglage relu par le schéma du contrat, « pas d'élévation », écriture. */
+  private createProfile(name: string, description: string, setting: AccessProfile, copiedFrom?: string): AccessRole {
+    const parsed = accessProfileSchema.safeParse(setting);
+    if (!parsed.success) throw new PosError('VALIDATION', 'Réglage du profil invalide.');
+    this.assertDelegation('access.createRole', this.profileDelegation([parsed.data], null), 'créer un profil qui donne un droit qu’il ne détient pas sur tout l’espace', null);
+    return this.insertRole({ name, description, permissions: [], fromPreset: null, profile: parsed.data, copiedFrom });
+  }
+
+  updateRole(p: { id: string; rev: number; name?: string | undefined; description?: string | undefined; permissions?: AccessPermission[] | undefined; profile?: AccessProfile | undefined }): AccessRole {
     this.write(() => {
       const current = this.load().roles.find((r) => r.id === p.id);
       if (!current) throw new PosError('NOT_FOUND', 'Rôle introuvable.');
       if (isLockedSystemRole(current.id)) throw systemRoleLocked();
+      // Refus croisés du contrat (S3a-2a) : un réglage ne se pose pas sur un rôle d'avant ; un profil ne reçoit jamais de permissions.
+      if (p.profile !== undefined && p.permissions !== undefined) throw new PosError('VALIDATION', 'Un profil porte un réglage, jamais des permissions.');
+      if (p.profile !== undefined && current.profile === undefined) throw new PosError('VALIDATION', 'Ce rôle n’est pas un profil : il porte des permissions, pas un réglage par rubrique.');
+      if (p.permissions !== undefined && current.profile !== undefined) throw new PosError('VALIDATION', 'Ce rôle est un profil : il porte un réglage par rubrique, jamais des permissions.');
       if (current.rev !== p.rev) throw new PosError('CONFLICT', 'Ce rôle a été modifié entre-temps. Rechargez puis recommencez.');
       if (p.name !== undefined && this.load().roles.some((r) => r.id !== p.id && same(r.name, p.name!))) throw new PosError('CONFLICT', `Un rôle porte déjà le nom « ${p.name} ».`);
+      if (current.profile !== undefined) {
+        this.updateProfile(current as AccessRole & { profile: AccessProfile | null }, p);
+        return;
+      }
       if (p.permissions) {
         const issues = this.validatePermissions(p.permissions);
         if (issues.length) throw new PosError('VALIDATION', 'Permissions invalides.', issues);
@@ -5372,6 +5470,43 @@ export class AccessService {
     return this.roles().find((r) => r.id === p.id)!;
   }
 
+  /** Change un profil (dans la transaction de `updateRole`, contrôles communs faits) : nom, description, réglage. */
+  private updateProfile(current: AccessRole & { profile: AccessProfile | null }, p: { id: string; name?: string | undefined; description?: string | undefined; profile?: AccessProfile | undefined }): void {
+    let setting = current.profile;
+    if (p.profile !== undefined) {
+      // Profil illisible (écrit par une version plus récente) : ce poste ne le remplace pas par un réglage qu'il comprend.
+      if (current.profile === null) throw new PosError('VALIDATION', 'Ce profil est illisible sur ce poste : son réglage ne se change pas ici.');
+      const parsed = accessProfileSchema.safeParse(p.profile);
+      if (!parsed.success) throw new PosError('VALIDATION', 'Réglage du profil invalide.');
+      setting = canonicalProfile(parsed.data);
+    }
+    const next = { name: p.name ?? current.name, description: p.description ?? current.description };
+    const settingChanged = setting !== null && current.profile !== null && JSON.stringify(canonicalProfile(current.profile)) !== JSON.stringify(setting);
+    const changes = [
+      ...(next.name !== current.name ? [{ field: 'name', before: current.name, after: next.name }] : []),
+      ...(next.description !== current.description ? [{ field: 'description', before: current.description, after: next.description }] : []),
+      ...(settingChanged ? [{ field: 'profile', before: profileWords(current.profile), after: profileWords(setting) }] : []),
+    ];
+    if (changes.length === 0) return;
+    // Pas d'élévation : le réglage d'avant et celui d'après (changer un profil change les droits de tous ceux qui l'ont).
+    if (settingChanged) this.assertDelegation('access.updateRole', this.profileDelegation([current.profile, setting], null), 'changer un profil qui donne ou donnait un droit qu’il ne détient pas sur tout l’espace', null);
+    if (settingChanged) {
+      this.s.db.run('UPDATE access_roles SET name = ?, description = ?, profile = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', next.name, next.description, JSON.stringify(setting), this.s.now(), this.s.actor.name, p.id);
+    } else {
+      // Nom ou description seuls : la colonne `profile` n'est pas réécrite (un profil illisible garde ses octets).
+      this.s.db.run('UPDATE access_roles SET name = ?, description = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', next.name, next.description, this.s.now(), this.s.actor.name, p.id);
+    }
+    this.invalidate();
+    this.s.record({
+      projectId: null,
+      entityKind: 'access_role',
+      entityId: p.id,
+      action: 'access.role_updated',
+      changes,
+      data: { summary: `Profil « ${next.name} » modifié${settingChanged ? ` ; avant : ${profileWords(current.profile)} ; après : ${profileWords(setting)}` : ''}` },
+    });
+  }
+
   deleteRole(id: string, rev: number): null {
     this.write(() => {
       const current = this.load().roles.find((r) => r.id === id);
@@ -5379,18 +5514,23 @@ export class AccessService {
       if (isLockedSystemRole(current.id)) throw systemRoleLocked();
       if (current.rev !== rev) throw new PosError('CONFLICT', 'Ce rôle a été modifié entre-temps. Rechargez puis recommencez.');
       const used = this.load().assignments.filter((a) => a.roleId === id).length;
-      if (used > 0) throw new PosError('CONFLICT', `Le rôle « ${current.name} » est attribué ${used} fois : retirez d’abord ses attributions.`);
+      if (used > 0) {
+        throw new PosError(
+          'CONFLICT',
+          isOrdinaryProfile(current)
+            ? `Le profil « ${current.name} » est donné ${used} fois : retirez-le d’abord aux comptes qui l’ont, ou donnez-leur un autre profil.`
+            : `Le rôle « ${current.name} » est attribué ${used} fois : retirez d’abord ses attributions.`,
+        );
+      }
       this.s.db.run('DELETE FROM access_roles WHERE id = ?', id);
+      const asProfile = isOrdinaryProfile(current) ? profileWords(current.profile) : null;
       this.s.record({
         projectId: null,
         entityKind: 'access_role',
         entityId: id,
         action: 'access.role_deleted',
-        changes: [
-          { field: 'name', before: current.name, after: null },
-          { field: 'permissions', before: this.permissionTexts(current.permissions), after: null },
-        ],
-        data: { summary: `Rôle « ${current.name} » supprimé` },
+        changes: [{ field: 'name', before: current.name, after: null }, asProfile === null ? { field: 'permissions', before: this.permissionTexts(current.permissions), after: null } : { field: 'profile', before: asProfile, after: null }],
+        data: { summary: asProfile === null ? `Rôle « ${current.name} » supprimé` : `Profil « ${current.name} » supprimé ; il donnait : ${asProfile}` },
       });
       this.invalidate();
     });
@@ -5422,7 +5562,7 @@ export class AccessService {
       entityId: id,
       action: 'access.assigned',
       changes: [{ field: 'assignment', before: null, after: `${account.name} — ${role.name} — ${where}` }],
-      data: { summary: `Rôle « ${role.name} » attribué à « ${account.name} » sur ${where}`, accountId: account.id, roleId: role.id },
+      data: { summary: assignmentSummary(true, role, account.name, where), accountId: account.id, roleId: role.id },
     });
     this.invalidate();
     return this.assignments().find((a) => a.id === id)!;
@@ -5477,7 +5617,7 @@ export class AccessService {
         entityId: id,
         action: 'access.unassigned',
         changes: [{ field: 'assignment', before: `${account?.name} — ${role?.name} — ${where}`, after: null }],
-        data: { summary: `Rôle « ${role?.name ?? '?'} » retiré à « ${account?.name ?? '?'} » sur ${where}`, accountId: asg.accountId, roleId: asg.roleId },
+        data: { summary: assignmentSummary(false, role, account?.name ?? '?', where), accountId: asg.accountId, roleId: asg.roleId },
       });
     });
     return null;
@@ -5549,7 +5689,7 @@ export class AccessService {
       entityId: asg.id,
       action: 'access.unassigned',
       changes: [{ field: 'assignment', before: `${account?.name} — ${role?.name} — ${where}`, after: null }],
-      data: { summary: `Rôle « ${role?.name ?? '?'} » retiré à « ${account?.name ?? '?'} » sur ${where}`, accountId: asg.accountId, roleId: asg.roleId },
+      data: { summary: assignmentSummary(false, role, account?.name ?? '?', where), accountId: asg.accountId, roleId: asg.roleId },
     });
   }
 
@@ -5564,9 +5704,12 @@ export class AccessService {
     for (const asg of this.load().assignments) {
       if (asg.accountId !== account.id || asg.scope.kind !== 'project' || asg.scope.projectId !== projectId) continue;
       if (asg.roleId === SHARING_ROLE_IDS.owner) continue;
+      if (roleId !== null && asg.roleId === roleId) {
+        kept = true;
+        continue;
+      }
       if (levelOfRole(asg.roleId) === null && asg.roleId !== DELETE_SHARING_ROLE_ID) continue;
-      if (roleId !== null && asg.roleId === roleId) kept = true;
-      else this.deleteAssignment(asg);
+      this.deleteAssignment(asg);
     }
     if (roleId && !kept) this.insertAssignment(account, this.sharingRole(roleId), { kind: 'project', projectId });
   }
@@ -5633,17 +5776,33 @@ export class AccessService {
       this.assertSharingCaller('access.shareProject', p.projectId);
       // G0 (D-274 (1)) : l'accès personnalisé est déclaré au contrat ; la grille fine est arrêtée (D-275). Refus net, rien d'écrit.
       if (p.level === 'custom') throw new PosError('UNSUPPORTED', 'L’accès personnalisé (grille des droits) n’est pas encore disponible dans cette version.');
-      if (p.level === 'profile') throw new PosError('UNSUPPORTED', 'Les profils de droits ne sont pas encore disponibles dans cette version.');
       // Niveau inconnu : refusé, jamais lu comme une Modification (S3a-1b).
-      if (p.level !== 'read' && p.level !== 'write' && p.level !== 'none') {
-        throw new PosError('VALIDATION', 'Niveau de partage inconnu : seuls la Lecture, la Modification et le retrait de l’accès se donnent ici.');
+      if (p.level !== 'read' && p.level !== 'write' && p.level !== 'none' && p.level !== 'profile') {
+        throw new PosError('VALIDATION', 'Niveau de partage inconnu : seuls la Lecture, la Modification, un profil et le retrait de l’accès se donnent ici.');
       }
       const state = this.load();
+      // Profil (S3a-2a) : `profileId` nomme un rôle à profil **lisible** — les trois profils de base compris ; jamais un rôle
+      // d'avant, « Partage : Propriétaire », un profil illisible ou un identifiant inconnu (même refus : rien n'est dit de plus).
+      let given: AccessRole | null = null;
+      if (p.level === 'profile') {
+        if (p.profileId === undefined) throw new PosError('VALIDATION', 'Donner un profil demande de le nommer ; Lecture, Modification et le retrait n’en portent pas.');
+        const role = state.roles.find((r) => r.id === p.profileId);
+        if (!role || !profileOfRole(role)) throw new PosError('VALIDATION', 'Ce profil ne peut pas être donné : il est introuvable, illisible sur ce poste, ou ce n’est pas un profil.');
+        given = role;
+      } else if (p.profileId !== undefined) {
+        throw new PosError('VALIDATION', 'Donner un profil demande de le nommer ; Lecture, Modification et le retrait n’en portent pas.');
+      }
       const account = state.accounts.find((a) => a.id === p.accountId);
       if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
       const held = levelOf(state, p.projectId, account.id);
       if (held === 'owner') throw new PosError('CONFLICT', `« ${account.name} » est propriétaire de ce projet : pour changer de propriétaire, utilisez « Changer le propriétaire ».`);
       if (p.level !== 'none' && !account.active) throw new PosError('VALIDATION', `Le compte « ${account.name} » est désactivé : réactivez-le avant de partager un projet avec lui.`);
+      if (given) {
+        // Pas d'élévation : on ne donne un profil que si l'on tient soi-même, sur ce projet, ce qu'il peut donner.
+        this.assertDelegation('access.shareProject', this.profileDelegation([profileOfRole(given)!], p.projectId), `donner le profil « ${given.name} » sur le projet « ${this.projectName(p.projectId)} »`, p.projectId);
+        this.setProjectLevel(account, p.projectId, given.id);
+        return;
+      }
       // Niveau déjà tenu : rien à écrire, sauf s'il reste une « Partage : Suppression » à retirer (R1).
       if (held === (p.level === 'none' ? null : p.level) && !this.holdsProjectDelete(state, p.projectId, account.id)) return;
       this.setProjectLevel(account, p.projectId, p.level === 'none' ? null : p.level === 'read' ? SHARING_ROLE_IDS.read : SHARING_ROLE_IDS.write);
