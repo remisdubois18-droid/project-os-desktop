@@ -27,7 +27,7 @@ describe('F3 point 5 : feuille de route et priorités, projet non lu', () => {
     const tokens = [beta.id, 'SECRET', act.id, '2031-03-09'];
     const hits = (v: unknown) => tokens.filter((t) => JSON.stringify(v).includes(t));
     const full = await read();
-    // Essai non vide : le compte qui lit tout reçoit Beta dans les deux réponses.
+    // Essai non vide : en mode individuel (tout est lu), Beta est dans les deux réponses.
     expect(hits(full.roadmap)).toEqual([beta.id, 'SECRET', '2031-03-09']);
     expect(hits(full.priorities)).toEqual([beta.id, 'SECRET']);
     await app.call('access.enableTeam', { confirm: true });
