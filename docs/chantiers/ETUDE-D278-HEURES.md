@@ -128,3 +128,28 @@ et coût, questions au propriétaire, commandes et sorties réelles, limites. *(
   l'étude SD-REALIGNEMENT-REFUSE, non rejouée ici) ; (h2) une sauvegarde faite par Paul avant le retrait contient ses heures
   d'Alpha (limite écrite Q-16, non rejouée) ; (h3) à l'écran, la page « Synchronisation » affiche la phrase du bilan telle quelle
   (lecture du code par SD-REALIGNEMENT-REFUSE, point (d)).
+
+- 2026-12-04 — **Point 2 rendu : écarts avec D-278, cas par cas** (session de l'étude). Les trois volets sont ceux de la lecture de
+  la coordination (`docs/DECISIONS.md`, D-278) : (1) heures faites gardées dans le projet, au nom de Paul, lues par qui lit les
+  temps du projet ; (2) heures prévues passées à qui reprend, sinon gardées à Paul **et signalées** ; (3) rien d'Alpha lisible par
+  Paul. Tous les verdicts sont des constats vérifiés (mesure citée), sauf mention.
+
+  | Cas | Verdict | Ce qui est mesuré |
+  |---|---|---|
+  | **Heures faites**, saisies par Paul sur son poste | **contraire** à (1) | jamais dans le projet (M1, M2) ; supprimées au réalignement sans avis ni copie (M4, M5) ; plus nulle part ensuite |
+  | Heures faites, saisies par Marc pour Paul sur le poste de Marc | **déjà conforme** à (1), sur ce poste seulement | gardées, au nom de Paul, lues par Marc (M8) ; les autres lecteurs des temps d'Alpha, sur d'autres postes, ne les ont pas (M1) |
+  | Heures faites, si Paul est ensuite retiré de la liste des personnes | **contraire** à (1) « à son nom » | comptées sans nom, proposées à l'effacement en bloc (M13) |
+  | **Heures prévues** : champ « Responsable » et charge de l'élément | **déjà conforme** à « restent à Paul tant que personne n'est choisi » ; **contraire** à « le projet le signale » | inchangé chez tous, aucun signal (M8) |
+  | Heures prévues : parts d'affectation | **contraire** à (2) | celles du poste de Paul supprimées (M5) ; celles du poste de Marc gardées à Paul sans signal (M8) ; aucun geste de reprise ; à la main, deux écritures par élément, dont une ne quitte pas le poste (M14) |
+  | **Visas et refus**, réglage du visa | **contraire** à (1) pour ceux du poste de Paul ; **sans objet aujourd'hui** entre postes | supprimés avec le projet (M5) ; un visa posé chez Marc ne porte que sur les heures présentes chez Marc ; le réglage diffère d'un poste à l'autre (M2) |
+  | **Reste à faire** réestimé | **contraire** à (2) | porté par l'élément, propre au poste : celui de Paul (9 j) est supprimé (M5), n'a jamais atteint Marc (M2) ; il ne « passe » à personne |
+  | **Coût valorisé** (coût réel de la valeur acquise, coût prévu des personnes) | **contraire** à (1) par conséquence | ne compte que les heures et les taux du poste de qui lit : 400 € au lieu de 1 200 € (M3) ; tombe à 0 si Paul quitte la liste (M13) |
+  | **Poste partagé**, jeton d'un compte qui garde l'accès | **déjà conforme** à (1) et (3) sur ce poste, par effet de bord | heures gardées, lues par Sophie, plus par Paul (M10) ; ni au point ni chez Marc |
+  | Poste partagé, jeton de Paul | **contraire** à (1), et au-delà de D-278 | le retrait de Paul supprime du poste les heures de **Sophie**, qui garde pourtant son accès (M11) |
+  | **Paul retrouve l'accès** plus tard | **contraire** à (1) | ses heures ne reviennent pas ; tableau à zéro (M9) |
+  | (3) Rien d'Alpha lisible par Paul | **déjà conforme** par l'API ; **écart** dans le fichier de la base | toutes les lectures refusées (M6, M10) ; l'historique propre au poste garde le titre « Recette », « Reste à faire réestimé : 9 j », « Affectations de A-1 : Paul 100 % » (M7), non rendus par `history.list` |
+  | Paul hors ligne, heures pas encore saisies ou poste jamais resynchronisé | **sans objet aujourd'hui** (rien n'est envoyé) ; deviendra un cas dès que les heures quitteront le poste | hypothèse h1, question Q3 |
+
+  **Lecture d'ensemble [constat]** : le défaut que D-278 corrige n'est pas d'abord le réalignement. Les heures faites ne sont
+  **jamais** « dans le projet » : elles sont dans le poste de qui les saisit, sous un identifiant de personne qui n'existe que sur
+  ce poste. Le retrait d'accès ne fait que rendre visible cette limite en détruisant le seul exemplaire.
