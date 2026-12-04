@@ -158,3 +158,5 @@ puis, pour le point 4 s'il change l'écran, les trois e2e nommés au point 4 par
 6. Vérifications : `npm run typecheck`, `npm run lint:boundaries`, vitest (un à la fois) : `restes-d281-*`, `bao14-*`,
    `archive-paths` ; puis `node scripts/build.mjs` et `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
    tests/e2e/bao14-recette.spec.ts`. Note de livraison au journal.
+
+- 2026-12-04 — **Lancement de la relance 1** à 19:01Z (`session_01FeHsbiyCgYujHCmifFKXZd`, base `c026167e6`, niveau 2, Sonnet 5.5). *(Orchestrateur, D-281.)*
