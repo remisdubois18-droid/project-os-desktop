@@ -7,7 +7,7 @@ import { formatDateFr } from '../../../../core/domain/dates';
 import { dueSkipped } from '../views/automation-due-messages';
 
 export const STATUS_HELP =
-  'Quand vous passez cette action à un statut terminé depuis sa fiche, l’action suivante est créée : mêmes titre, informations, étiquettes et liste à cocher (cases décochées), avec l’échéance suivante, au statut de départ. L’action terminée reste telle quelle, avec son statut, ses commentaires et son historique, et compte comme terminée dans l’avancement ; l’action suivante compte comme une action du projet. L’action suivante ne reprend pas l’élément parent (sous-tâche), l’étape (elle prend l’étape courante du projet), les pièces jointes, les dépendances ni les commentaires. Rien n’est créé sans votre geste, et rien ne se fait application fermée.';
+  'Quand vous passez cette action à un statut terminé depuis sa fiche, l’action suivante est créée : mêmes titre, informations, étiquettes et liste à cocher (cases décochées), avec l’échéance suivante, au statut de départ. L’action terminée reste telle quelle, avec son statut, ses commentaires et son historique, et compte comme terminée dans l’avancement ; l’action suivante compte comme une action du projet. Une sous-tâche garde son élément parent (s’il a été supprimé entre-temps, l’action suivante est créée sans parent et le message le dit). L’action suivante ne reprend pas l’étape (elle prend l’étape courante du projet), les pièces jointes, les dépendances ni les commentaires. Rien n’est créé sans votre geste, et rien ne se fait application fermée.';
 export const STATUS_ELSEWHERE = 'Une action passée à un statut terminé ailleurs (le tableau de réunion, un autre poste, un import) ne crée rien toute seule : ouvrez sa fiche et choisissez « Créer l’action suivante ».';
 export const STATUS_CREATE_NEXT = 'Créer l’action suivante';
 export const STATUS_OFFER = 'Cette action est terminée et son échéance n’a pas encore avancé.';
@@ -26,9 +26,12 @@ export const STATUS_UNDO_KEPT = (why: string): string => `La série est revenue 
 export const STATUS_UNDO_NOTHING = 'Cette exécution n’a pas créé d’action suivante : rien à annuler. L’action terminée n’a pas changé.';
 export const STATUS_UNDONE = 'C’est annulé : l’action suivante est dans la corbeille du projet (vous pouvez la restaurer). L’action terminée n’a pas changé.';
 
-/** Message après la création de l'action suivante. */
-export function statusCreated(ref: string, nextDue: string, skipped: number): string {
-  return `Action suivante créée : ${ref}, échéance le ${formatDateFr(nextDue)}, au statut de départ.${dueSkipped(skipped).replace('(la carte était en retard)', '(l’action était en retard)')} L’action terminée reste telle quelle.`;
+/** Le parent de l'action terminée a été refusé (supprimé…) : l'action suivante est à la racine (FINITIONS-D280 F3, BAO-18-D4). */
+export const STATUS_PARENT_DROPPED = 'L’élément parent de l’action terminée n’a pas pu être repris (supprimé entre-temps) : l’action suivante est créée sans parent.';
+
+/** Message après la création de l'action suivante. `parentDropped` : le parent n'a pas pu être repris, la phrase le dit. */
+export function statusCreated(ref: string, nextDue: string, skipped: number, parentDropped = false): string {
+  return `Action suivante créée : ${ref}, échéance le ${formatDateFr(nextDue)}, au statut de départ.${dueSkipped(skipped).replace('(la carte était en retard)', '(l’action était en retard)')}${parentDropped ? ` ${STATUS_PARENT_DROPPED}` : ''} L’action terminée reste telle quelle.`;
 }
 
 /** Message quand la suite s'est arrêtée en route (non atomique : ce qui est créé reste, et se dit). */
