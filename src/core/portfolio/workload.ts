@@ -14,7 +14,7 @@ import type { SharedCapacity, SharedContribution, SharedNameWarning, SharedResou
 import { foldText, plural } from '../domain/text';
 import { chooseCapacity, closeReasonText, groupedText, isDistinctPair, mergeProposals, personResolver, type PeopleDirectory } from '../people';
 import { formatDateFr } from '../domain/dates';
-import { computeWorkloadDetailed, formatAmount, periodsBetween, resolveFinanceConfig, roundAmount, usableDate, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam, type WorkloadRemainingParam } from '../finance';
+import { computeWorkloadDetailed, formatAmount, isOverload, periodsBetween, resolveFinanceConfig, roundAmount, usableDate, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam, type WorkloadRemainingParam } from '../finance';
 
 export interface WorkloadProjectInput {
   project: Project;
@@ -244,7 +244,7 @@ export function computeSharedWorkload(
             const isReduced = capacity !== null && periodCapacity !== null && periodCapacity < capacity - 1e-9;
             if (isReduced) reduced = true;
             const judged = isReduced ? periodCapacity! : capacity;
-            const overload = judged !== null && load > judged + 1e-9;
+            const overload = isOverload(load, judged);
             if (overload) {
               const projectsCount = new Set(contributions.map((x) => x.projectId)).size;
               alerts.push({

@@ -62,7 +62,9 @@ export async function openProcesVerbal(p: { ctx: Pick<ProjectContext, 'project' 
   const proposed = pvTemplateChoice(templates, docTypes);
   const detail = proposed ? await p.read('documents.getTemplate', { templateId: proposed }, projectId) : null;
   const published = detail?.versions.find((v) => v.status === 'published' && v.version === detail.publishedVersion);
-  p.generate(pvDialogProps({ def, config: p.config, items: p.ctx.items, campaign: p.campaign, templates, docTypes, bindings: published?.bindings ?? null }));
+  // Listes : les correspondances de toutes les versions publiées (une version plus ancienne, choisie dans la fenêtre, ne rouvre pas une liste).
+  const listBindings = detail ? detail.versions.filter((v) => v.status === 'published').flatMap((v) => v.bindings) : null;
+  p.generate(pvDialogProps({ def, config: p.config, items: p.ctx.items, campaign: p.campaign, templates, docTypes, bindings: published?.bindings ?? null, listBindings }));
 }
 
 /** La méthode du projet a-t-elle un bloc `modules.quality` valide ? */

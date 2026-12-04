@@ -12,6 +12,7 @@ import type { SearchKind, SearchRawResult, SearchRawRow, SearchRawField, SearchS
 import type { FieldValues } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findType, roleValue } from '../../../core/domain/method-model';
+import { renderPlain } from '../../../core/domain/rich-text';
 import { resolveMeetingsConfig, meetingTypeOf } from '../../../core/meetings/config';
 import { SEARCH_RAW_MAX, type SearchField } from '../../../core/domain/search-rank';
 import { matchText, parseQuery, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
@@ -206,7 +207,9 @@ export class SearchService {
             }
           }
           if (values) {
-            push('description', textOf(roleValue(type, 'description', values)));
+            // Description d'une carte : texte sans marques ; d'un lien, son texte sans son adresse (FINITIONS-D280 F3, EDITEUR-D4).
+            // Nom, code et description d'un projet : lus comme avant.
+            push('description', renderPlain(textOf(roleValue(type, 'description', values))));
             push('assignee', textOf(roleValue(type, 'assignee', values)));
           }
         }

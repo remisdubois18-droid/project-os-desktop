@@ -46,18 +46,27 @@ export function setModuleBlock(def: MethodDefinition, id: string, block: unknown
   return next;
 }
 
-/** Ce que « Partir de l'exemple recommandé » ajouterait à la définition (libellés lisibles). */
-export function recommendedAdditions(def: MethodDefinition, id: EditableModule): string[] {
-  const after = startFromRecommended(def, id);
+/**
+ * Différence entre deux définitions (CH-12, BAO-12-D1, aide commune) : ce que `after` ajoute à `before`, en libellés lisibles, dans
+ * cet ordre : types d'élément, workflows (« statuts »), champs de projet (seulement avec `projectFields`), champs ajoutés à un type
+ * déjà là. Clés seules comparées ; rien n'est dit de ce qui est retiré ou changé. Appelée par `recommendedAdditions` (avec les
+ * champs de projet) et par `recommendedStakeholderAdditions` (`core/stakeholders/recommended.ts`, sans eux).
+ */
+export function definitionAdditions(before: MethodDefinition, after: MethodDefinition, opts: { projectFields: boolean }): string[] {
   const out: string[] = [];
-  for (const t of after.objectTypes) if (!def.objectTypes.some((x) => x.key === t.key)) out.push(`type d’élément « ${t.label} »`);
-  for (const w of after.workflows) if (!def.workflows.some((x) => x.key === w.key)) out.push(`statuts « ${w.label} »`);
-  for (const f of after.projectFields) if (!def.projectFields.some((x) => x.key === f.key)) out.push(`champ de projet « ${f.label} »`);
+  for (const t of after.objectTypes) if (!before.objectTypes.some((x) => x.key === t.key)) out.push(`type d’élément « ${t.label} »`);
+  for (const w of after.workflows) if (!before.workflows.some((x) => x.key === w.key)) out.push(`statuts « ${w.label} »`);
+  if (opts.projectFields) for (const f of after.projectFields) if (!before.projectFields.some((x) => x.key === f.key)) out.push(`champ de projet « ${f.label} »`);
   for (const t of after.objectTypes) {
-    const before = def.objectTypes.find((x) => x.key === t.key);
-    if (before) for (const f of t.fields) if (!before.fields.some((x) => x.key === f.key)) out.push(`champ « ${f.label} » du type « ${t.label} »`);
+    const was = before.objectTypes.find((x) => x.key === t.key);
+    if (was) for (const f of t.fields) if (!was.fields.some((x) => x.key === f.key)) out.push(`champ « ${f.label} » du type « ${t.label} »`);
   }
   return out;
+}
+
+/** Ce que « Partir de l'exemple recommandé » ajouterait à la définition (libellés lisibles). */
+export function recommendedAdditions(def: MethodDefinition, id: EditableModule): string[] {
+  return definitionAdditions(def, startFromRecommended(def, id), { projectFields: true });
 }
 
 /**

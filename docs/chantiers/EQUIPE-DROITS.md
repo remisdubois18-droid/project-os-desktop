@@ -5910,6 +5910,15 @@ essais donnent des profils par les méthodes de S3a-2a ; elle touche `decision.t
    `survey.removeResponse` ; `templateUpdateNeedsDelete` → `documents.discardTemplateDraft` ; `timesheetEntriesNeedDelete` →
    `timesheets.erasePerson` (S2c-2c, complément de la coordination du 2026-12-02 ; un essai d'intégration par clé de
    `PROFILE_PARAMETER_DELETE_METHODS` : refus sans la Suppression, accord avec). Chaque garde : refus avec la phrase du point 1.
+   **D-279 (décision du propriétaire, 2026-12-03)** : faire avancer une échéance qui se répète est une **Modification** ;
+   l'archivage de l'occurrence terminée fait partie de l'avance (`src/renderer/features/projects/views/automation-due.ts`
+   l. 116-206 : `automation.beginRun`, création de la carte suivante, `board.archiveCards` de la précédente,
+   `automation.finishRun`), et l'annulation d'une avance suit la même règle. S3a-2b propose au moment A la forme (par exemple :
+   `board.archiveCards` accordé à la Modification **seulement** pour l'occurrence terminée d'une exécution d'échéance ouverte par
+   `automation.beginRun` du même compte, ou l'archivage porté par `automation.finishRun`), sans jamais ouvrir `board.archiveCards`
+   à la Modification hors de l'avance ; `readDueRights` (`use-due-repeat.ts` l. 37-56) suit ; essais d'intégration (avance et
+   annulation par un compte en Modification seule : complètes ; archivage direct d'une carte : refusé) et un e2e de l'avance.
+   *(Orchestrateur, moment A, D-279.)*
 3. **Essais sans code** : `connectors.apply` (`items.delete` redécidé pour le compte, demande 2 de S2c-1) ; « ses propres heures »
    (Paul « Contributeur » saisit ses heures, pas celles d'un autre ; Tom non ; `timesheets.set` et `timesheets.setFor` sont deux
    méthodes, aucun passage sur le service des temps).

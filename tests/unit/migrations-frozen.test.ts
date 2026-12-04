@@ -247,6 +247,9 @@ const INTEGRATED: Record<string, string> = {
   // CONN-M365-2 (2026-11-18, D-256 ; passage borné) : nom, taille et empreinte de la pièce jointe à un courriel, dans la trace de
   // l'envoi — trois ALTER TABLE ADD COLUMN seuls, aucune lecture (empreinte « lectures » identique).
   'connectors.0009_m365_piece_jointe': '4125f0bb1d15f4762aeb3382f5cc93db239c9fcd2b400b315c4b184d6efb28eb',
+  // CF-COURRIEL-SUITES (2026-12-04, D-280 ; passage CH-304) : nom, taille et empreinte de la pièce jointe à un message de la
+  // messagerie du projet, dans la trace de l'envoi — trois ALTER TABLE ADD COLUMN seuls, aucune lecture (empreinte « lectures » identique).
+  'connectors.0010_mail_piece_jointe': '09b71a5bfddb63c297794449db990b03b259a7167747de2c578afde108441b89',
   // Tranche T0 (fiche `assistants-projet-admin` v8, COORD) : traces des demandes aux assistants — `provider_runs` (propre
   // au poste) reconstruite, colonnes copiées par leur nom ; INSERT SELECT dans le même `exec`, aucune lecture préalable
   // (empreinte « lectures » identique).
