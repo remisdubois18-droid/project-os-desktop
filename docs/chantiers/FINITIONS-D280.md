@@ -357,3 +357,17 @@ changé ; mutation de la relecture tuée ; typecheck, frontières, chevauchement
 coordination : C1, un essai de plus dans `tests/unit/f4-definition-additions.test.ts` (l'exemple Finances du Studio annonce le
 champ de projet de l'enveloppe ; vert) ; C2, les lignes BAO-12, BAO-15 et BAO-26 du registre disent les restes faits par F4.
 Intégrée dans `claude/orch-sauvegarde` ; publication avec la vérification complète des finitions. *(Orchestrateur, moment C, D-280.)*
+
+### 2026-12-04 — F2 : moment C et intégration (coordination)
+
+Relecture indépendante du moment C (niveau 1, Opus 5.5) : **« conforme avec réserves »**, aucun bloquant. Vérifié : barre de parent
+par `computeWbsRollups`, refusée au clavier et à la souris avant toute écriture ; pli en mémoire, bouton avec `aria-expanded` ;
+chemin critique et successeurs repoussés inchangés ; un projet sans sous-tâche identique (essai des clés exactes, mutation tuée) ;
+`shifted`, `shiftWritesOf`, `daysNote` communs, équivalence relue, essais `changements-report-*` verts sans retouche ; périmètre
+CH-301. Repris à l'intégration par la coordination : `isTree` vrai seulement s'il y a un parent ou un retrait réel
+(`GanttView.tsx` l. 98) ; message `PARENT_FIXED` qui ne dit plus « elle suit ses sous-éléments » (faux quand ceux-ci n'ont pas de
+dates), e2e aligné ; titre d'un essai ; guide 04 l. ~105 (« Pas d'arbre dans le Gantt » devenu faux). Notés : en mode arbre,
+« Non planifiés » suit l'ordre de l'arbre ; une remise en ordre de deux dates dans `report-plan.ts` l. 80 n'est protégée par aucun
+essai (antérieur, à BAO-15 plus tard). Les six propositions de la session vont à la page des confirmations du propriétaire (la 4 :
+sur la ligne d'un parent, Début et Fin calculés mais Durée, marges et « Critique » sur ses dates propres). Intégrée dans
+`claude/orch-sauvegarde`. *(Orchestrateur, moment C, D-280.)*

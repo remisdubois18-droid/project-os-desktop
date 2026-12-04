@@ -95,7 +95,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [def, viewItems, filter.kept.map((i) => `${i.id}:${i.rev}`).join(','), ctx.items, links.data, phases.data, collapsed],
   );
-  const isTree = model.rows.some((r) => r.level !== undefined);
+  const isTree = model.rows.some((r) => r.summary === true || (r.level ?? 1) > 1);
   // Jours de chaque ligne : la personne en charge, sinon l'équipe (avec une mention si ses jours ne se lisent pas). Tant que la lecture des jours des
   // personnes n'est pas revenue, l'équipe sans mention.
   const rowDays = useMemo(() => {
