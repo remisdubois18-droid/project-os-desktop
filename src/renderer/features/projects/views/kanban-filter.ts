@@ -10,6 +10,7 @@
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { addDays } from '../../../../core/domain/dates';
+import { renderPlain } from '../../../../core/domain/rich-text';
 import { foldText } from '../../../../core/domain/text';
 import { periodOf } from '../../../../core/finance/workload';
 import { dateOf, roleOf } from './common';
@@ -104,7 +105,8 @@ export function makeFilterEnv(args: { def: MethodDefinition; items: readonly Ite
     descriptionOf: (c) => {
       const item = byId.get(c.id);
       const value = item ? roleOf(args.def, item, 'description') : undefined;
-      return value === undefined || value === null ? null : String(value);
+      // Texte sans marques ; d'un lien, son texte sans son adresse (`renderPlain` du noyau, FINITIONS-D280 F3, EDITEUR-D4).
+      return value === undefined || value === null ? null : renderPlain(String(value));
     },
   };
 }
