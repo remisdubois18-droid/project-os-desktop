@@ -1,0 +1,62 @@
+# RESTES-D281 — Petits restes avant les droits et la synchronisation
+
+- Chantier inscrit le 2026-12-04 par la coordination (D-281 : « termine tout avant de lancer les droits et équipes et la
+  synchronisation ») ; il réunit cinq restes laissés par des chantiers clos (FINITIONS-D280 F3 et F2, BAO-9, BAO-14,
+  SD-LIAISONS-SANS-EMPLACEMENT) ; passage CH-306. *(Orchestrateur, moment A, D-281.)*
+- Le sixième reste de la liste de la coordination (rejeu sous charge d'E2E-INSTABLES) n'est pas confié ici : il se fait dans la
+  vérification complète de la coordination (e2e en 12 paquets). *(Orchestrateur, moment A, D-281.)*
+
+## Lancement (moment A, ORCH)
+
+- **Niveau 2 : Sonnet 5.5, effort moyen.** Raison : corrections bornées et essais, aucun contrat, aucune migration, aucun droit
+  changé. Branche `claude/restes-d281`, partie de `claude/orch-sauvegarde` (tête du lancement). **UC** : UC-15, UC-16, UC-25, UC-39.
+  Passage **CH-306**. *(Orchestrateur, moment A, D-281.)*
+- **Au début et à la fin** : `node scripts/controle/check-overlaps.mjs --statique --chantier RESTES-D281`. Chaque point : essai rouge
+  d'abord (ou mutation qui le fait échouer pour un essai seul), puis vert. *(Orchestrateur, moment A, D-281.)*
+
+## Fichiers attribués
+
+- `src/renderer/features/projects/status-repeat/status-repeat-messages.ts` (`statusPartial` seulement) et
+  `src/renderer/features/projects/status-repeat/status-repeat-screen.ts` (l'appel de `statusPartial` seulement)
+- `src/core/domain/archive-paths.ts` (`portableFileName` seulement)
+- `src/renderer/features/connectors/microsoft/MicrosoftMeetingPanel.tsx` (lectures `connectors.m365Accounts` et
+  `connectors.m365Sends`, l. 271-273, seulement)
+- `tests/unit-web/restes-d281-*`, `tests/unit/restes-d281-*`, `tests/integration/restes-d281-*` (nouveaux)
+- `tests/unit/archive-paths.test.ts` (le témoin U+007F seulement)
+- `docs/chantiers/RESTES-D281.md` (journal)
+- **Lecture seule** : `src/core/changes/report-plan.ts`, `src/core/quality/proces-verbal.ts`, `src/core/quality/campaigns.ts`,
+  `src/renderer/components/permissions.ts`.
+
+## Points
+
+1. **F3-2 (FINITIONS-D280, BAO-18-D4)** : quand la suite d'une action à statuts s'arrête en route (statut « partiel »), la phrase
+   `statusPartial` (`status-repeat-messages.ts` l. 38) ne dit pas que le parent n'a pas pu être repris. Lui donner le même paramètre
+   facultatif que `statusCreated` (l. 33, `parentDropped = false`) et la même phrase commune `STATUS_PARENT_DROPPED` (CH-12 : pas de
+   seconde phrase) ; l'écran (`status-repeat-screen.ts`) le passe quand le repli à la racine a eu lieu. Essai rouge d'abord.
+2. **DEL dans `portableFileName` (FINITIONS-D280 F3, BAO-16-D13)** : U+007F reste aujourd'hui dans un nom de fichier proposé, alors
+   que les caractères de contrôle C0 et C1 sont remplacés par `_`. **Choix de la coordination, au plus prudent** : U+007F est un
+   caractère de contrôle invisible ; il est remplacé par `_` comme les autres. Retourner le témoin de `tests/unit/archive-paths.test.ts`
+   (« DEL gardé » devient « DEL remplacé ») ; les autres témoins aux bords (U+00A0, U+00A1, U+FDCF, U+FDF0, U+FFFD, U+1FFFD) restent
+   inchangés.
+3. **Essai de `report-plan.ts` l. 80 (FINITIONS-D280 F2, BAO-15)** : la remise en ordre de deux dates inversées dans `pushed` n'est
+   protégée par aucun essai. Écrire l'essai dans `tests/unit/restes-d281-report-plan.test.ts` (un élément dont le début est après la
+   fin, repoussé de n jours) ; prouver qu'il protège : retirer l'échange le fait échouer (puis rétablir). Aucun code changé.
+4. **BAO-9-D5** : `MicrosoftMeetingPanel.tsx` (l. 271-273) lit `connectors.m365Accounts` et `connectors.m365Sends` par `call`, alors
+   que toute lecture facultative d'un écran passe par `callIfAllowed` (`src/renderer/components/permissions.ts`) : un compte sans le
+   droit voit-il un refus inscrit au Journal à l'ouverture du panneau ? Essai du comportement d'aujourd'hui d'abord (sur le modèle des
+   essais de BAO-9 « aucun refus inscrit ») ; s'il inscrit un refus, passer ces deux lectures par `callIfAllowed`, sans rien changer à
+   ce que voit un compte qui a le droit. Aucun droit, aucun contrat changé.
+5. **`campaignRestriction` (D1 de SD-LIAISONS-SANS-EMPLACEMENT, BAO-14)** : quand le rôle « réserves » n'est pas déclaré dans la
+   configuration qualité, `campaignRestriction` (`proces-verbal.ts` l. 30-39) ne rend aucune restriction pour le type des réserves.
+   **Essai seulement** (`tests/integration/restes-d281-pv-reserves.test.ts`) : un procès-verbal généré pour une campagne, avec un
+   modèle qui liste un type de réserves non déclaré comme rôle, liste-t-il des réserves d'autres campagnes ? Écrire l'essai qui
+   **constate** le comportement d'aujourd'hui (vert sur le comportement réel), et le décrire au journal en mots simples. **Ne pas
+   changer** `proces-verbal.ts` : la décision revient à la coordination au moment C.
+
+## Vérifications
+
+`npm run typecheck`, `npm run lint:boundaries`, les essais vitest touchés et voisins (un seul vitest à la fois) ; `node scripts/build.mjs`
+puis, pour le point 4 s'il change l'écran, l'e2e du panneau Microsoft 365 par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+<fichier>`. À la fin, note de livraison au journal : UC, fichiers, commandes et résultats, limites, questions.
+
+## Journal
