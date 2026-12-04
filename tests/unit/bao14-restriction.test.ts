@@ -151,6 +151,6 @@ describe('pvDialogProps : de quoi ouvrir la fenêtre depuis une campagne', () =>
     expect(props.restrictNotes[0]).toBe('Listes limitées à la campagne « CP-1 — Titre c1 ».');
     expect(props.restrictNotes[1]).toMatch(/personne/);
     expect(Object.keys(props).sort()).toEqual(['restrictLists', 'restrictNotes', 'templateId']);
-    expect(pvDialogProps({ def, config, items: ITEMS, campaign: C1, templates: [], docTypes: ['document'], bindings: null })).toMatchObject({ templateId: null, restrictNotes: ['Listes limitées à la campagne « CP-1 — Titre c1 ».'] });
+    expect(pvDialogProps({ def, config, items: ITEMS, campaign: C1, templates: [], docTypes: ['document'], bindings: null })).toMatchObject({ templateId: null, restrictNotes: ['Listes des exécutions, des cas de test, des anomalies et des réserves limitées à la campagne « CP-1 — Titre c1 » ; une autre liste du modèle n’est pas limitée.'] });
   });
 });
