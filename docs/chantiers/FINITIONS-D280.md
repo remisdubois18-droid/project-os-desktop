@@ -226,8 +226,30 @@
     (`statusCreated` seul est cité par la consigne). L'e2e `bao18-repetition.spec.ts` n'est pas rejoué ici (aucun parent dans son
     parcours).
   - *Proposition (question ouverte de la fiche BAO-18 l. 290, rien changé)* : l'étape reprise reste l'étape courante du projet.
-    Proposition au plus prudent : la garder ainsi (une action suivante créée dans une étape close serait invisible des écrans de
-    l'étape en cours) ; au propriétaire.
+    Proposition au plus prudent : la garder ainsi (comportement de toute action créée, aucune règle nouvelle) ; la question
+    reste au propriétaire.
+- **Point 2, EDITEUR-D4 — fait (commit « F3 point 2 »).** Relevé sur la tête : `push('description', …)` à la l. 209 de
+  `search/service.ts` (rôle `description` d'une carte) ; `descriptionOf` l. 104-107 et lecture l. 179 de `kanban-filter.ts` ;
+  bloc « recherche : constat » l. 127-155 d'`editeur-voyage.test.ts` ; guide 04 l. 574 : tels que cités.
+  - *Avant* : la description était cherchée avec ses marques (extrait avec `**`, `++`, `[texte](adresse)` ; adresse cherchable ;
+    `**ré**union` introuvable sous « réunion »).
+  - *Après* : la recherche globale lit `renderPlain(textOf(…))` pour le rôle `description` d'une carte seulement (titre,
+    référence, responsable, notes de réunion, nom, code et description d'un projet inchangés) ; `descriptionOf` du filtre du
+    tableau rend `renderPlain(String(valeur))` (la l. 179 lit ce résultat, inchangée). `renderPlain` est l'aide du noyau
+    (`src/core/domain/rich-text.ts`), importée, pas recopiée ; `src/backend/modules/access/**` non touché. Bloc d'essai inversé
+    (extrait sans marques ni adresse, « fournisseur » → 0 résultat, « réunion » → les deux cartes) et en-tête de l'essai recalé ;
+    guide 04 l. 574 réécrit.
+  - *Essais* (rouges d'abord : 1 sur 6 et 2 sur 2) : `editeur-voyage.test.ts` 6 verts ; nouveau
+    `tests/unit-web/finitions-f3-filtre-texte.test.ts` 2 verts. Rejeu, un vitest à la fois, des 33 fichiers qui citent
+    `kanban-filter`, `search.run`, `modules/search` ou `SearchService` : tous verts (dont `t10-recherche-api` 11,
+    `t10-recherche-droits` 10, `t10-recherche-archives` 5, `tl3-filtre-pur` 31, `d2a-kanban-ecrans` 38, balayage des fuites 8).
+    `npm run typecheck` 0 erreur ; `lint:boundaries` conformes.
+  - *Mutations* : `renderPlain` retiré du service → 1 échec sur 6 ; retiré de `descriptionOf` → 2 sur 2. Rétablis.
+  - *Limites* : le commentaire de `renderPlain` (« Rien ne l'utilise encore : il attend une demande (P6) », `rich-text.ts`
+    l. 191) devient inexact ; ce fichier n'est pas à F3 : à recaler par son titulaire (demande ci-dessous). Les notes de réunion
+    (`push('note', a.notes)`) sont hors de la demande et lues comme avant.
+  - *Demande F3-1 (au titulaire de `src/core/domain/rich-text.ts`)* : retirer « Rien ne l'utilise encore » du commentaire de
+    `renderPlain` (utilisé désormais par `search/service.ts` et `kanban-filter.ts`).
 
 ### Journal de F4
 
