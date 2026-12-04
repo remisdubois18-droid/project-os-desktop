@@ -217,3 +217,25 @@
   `sync-capacites-equipe`). **Mutation** (aide commune : `load >= capacity - 1e-9`) : 18 échecs, chez les **deux appelants** —
   `tests/unit/aud-3-trous-pilotage.test.ts` (« une charge égale à la capacité partagée n’est pas une surcharge », par
   `computeSharedWorkload`) et `tests/unit/bao26-nivellement.test.ts` (lissage, 17 cas) ; mutation retirée. *(F4.)*
+- **Point 5, BAO-12-D1 — fait.** Relevé sur la tête : `recommendedAdditions` à `src/core/studio/module-blocks.ts` **l. 50** et
+  `recommendedStakeholderAdditions` à `src/core/stakeholders/recommended.ts` **l. 243**, comme la consigne. Les deux copies font la
+  même boucle (types, statuts, champs ajoutés à un type déjà là), la seconde **sans** la ligne des champs de projet. Aide commune
+  ajoutée dans `module-blocks.ts` : `definitionAdditions(before, after, { projectFields })` (même ordre : types, statuts, champs
+  de projet seulement avec `projectFields: true`, champs de type) ; `recommendedAdditions` l'appelle avec `true`,
+  `recommendedStakeholderAdditions` avec `false` ; les lignes propres aux parties prenantes (configuration, RACI, plan) restent dans
+  `recommended.ts`, son en-tête recalé (l'aide commune est maintenant appelée). Aucun champ de projet compté côté parties
+  prenantes : `withRecommendedStakeholders` ne touche jamais `projectFields` (`grep projectFields src/core/stakeholders` : seul
+  l'appel), et l'option l'exclut de toute façon. Import `core/stakeholders` → `core/studio/module-blocks` : même sens que
+  `quality/insert.ts`, `agile/insert.ts`, `analyses/config.ts` ; `module-blocks.ts` n'importe rien des parties prenantes (pas de
+  boucle). `npm run typecheck` propre, `npm run lint:boundaries` conforme. Essais qui touchent ces fichiers
+  (`grep -rlE "recommendedAdditions|recommendedStakeholderAdditions|definitionAdditions|module-blocks|stakeholders/recommended|withRecommendedStakeholders" tests`,
+  plus ceux de l'écran « ajouterait » / `ModulesEditor`) : `tests/integration/{bao12-config,bao12-reprise}`,
+  `tests/unit/{bao12-plan-rappels,bao12-raci,bao12-recommande,bao12-reprise,bao19-config,e-methode-questions,studio-2,bao8-mots-outil}`,
+  `tests/unit-web/{bao8-annees-studio,bao8-depassement-outil-ecran,w4-4-confirmations}` : **13 fichiers, 187 essais passés** sans
+  retouche ; essai nouveau `tests/unit/f4-definition-additions.test.ts` (3 cas : avec et sans champs de projet, ordre, rien
+  d'ajouté) ; ensemble « 14 passed, 190 passed ». e2e (après `node scripts/build.mjs`) `tests/e2e/bao12-registre-carte.spec.ts`
+  et `tests/e2e/baselines.spec.ts` : **2 passés**. **Mutations** de l'aide commune : (a) ligne des statuts retirée → 3 échecs chez
+  les **deux appelants** (`studio-2.test.ts` « méthode sans type de risque… » pour le Studio ; `bao12-recommande.test.ts` et
+  `bao12-plan-rappels.test.ts` pour les parties prenantes) ; (b) option `projectFields` ignorée → 1 échec
+  (`f4-definition-additions.test.ts`, « sans les champs de projet ») : aucun essai d'appelant ne pouvait voir cette option, d'où
+  l'essai nouveau. Mutations retirées. *(F4.)*
