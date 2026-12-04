@@ -9,18 +9,22 @@
 ## Lancement (moment A, ORCH)
 
 - **Niveau 2 : Sonnet 5.5, effort moyen.** Raison : corrections bornées et essais, aucun contrat, aucune migration, aucun droit
-  changé. Branche `claude/restes-d281`, partie de `claude/orch-sauvegarde` (tête du lancement). **UC** : UC-15, UC-16, UC-25, UC-39.
+  changé. Branche `claude/restes-d281`, partie de `claude/orch-sauvegarde` (tête du lancement). **UC** : UC-15, UC-16, UC-19, UC-25, UC-39 (UC-03 pour les noms de sauvegarde et d'import).
   Passage **CH-306**. *(Orchestrateur, moment A, D-281.)*
 - **Au début et à la fin** : `node scripts/controle/check-overlaps.mjs --statique --chantier RESTES-D281`. Chaque point : essai rouge
   d'abord (ou mutation qui le fait échouer pour un essai seul), puis vert. *(Orchestrateur, moment A, D-281.)*
+- Relecture indépendante du moment A (niveau 1, Opus 5.5) : « prête avec corrections » ; six corrections reprises (import de
+  `callIfAllowed`, CF et CONN-M365-2 au passage, précisions du point 4, UC-19, bornes du point 2, mutation jamais commitée).
+  *(Orchestrateur, moment A, D-281.)*
 
 ## Fichiers attribués
 
 - `src/renderer/features/projects/status-repeat/status-repeat-messages.ts` (`statusPartial` seulement) et
   `src/renderer/features/projects/status-repeat/status-repeat-screen.ts` (l'appel de `statusPartial` seulement)
-- `src/core/domain/archive-paths.ts` (`portableFileName` seulement)
-- `src/renderer/features/connectors/microsoft/MicrosoftMeetingPanel.tsx` (lectures `connectors.m365Accounts` et
-  `connectors.m365Sends`, l. 271-273, seulement)
+- `src/core/domain/archive-paths.ts` (`portableFileName`, son commentaire l. 81-86, et la classe l. 90 ou `C1_AND_NONCHARACTERS`
+  l. 64-72, son seul utilisateur)
+- `src/renderer/features/connectors/microsoft/MicrosoftMeetingPanel.tsx` (import de `callIfAllowed` en tête du fichier, lectures
+  l. 271-273 et commentaire l. 276, seulement)
 - `tests/unit-web/restes-d281-*`, `tests/unit/restes-d281-*`, `tests/integration/restes-d281-*` (nouveaux)
 - `tests/unit/archive-paths.test.ts` (le témoin U+007F seulement)
 - `docs/chantiers/RESTES-D281.md` (journal)
@@ -37,15 +41,24 @@
    que les caractères de contrôle C0 et C1 sont remplacés par `_`. **Choix de la coordination, au plus prudent** : U+007F est un
    caractère de contrôle invisible ; il est remplacé par `_` comme les autres. Retourner le témoin de `tests/unit/archive-paths.test.ts`
    (« DEL gardé » devient « DEL remplacé ») ; les autres témoins aux bords (U+00A0, U+00A1, U+FDCF, U+FDF0, U+FFFD, U+1FFFD) restent
-   inchangés.
+   inchangés. Essais voisins à rejouer : `bao-16-nettoyage-d`, `sync-magasin-espace`, `contrat-c5`.
 3. **Essai de `report-plan.ts` l. 80 (FINITIONS-D280 F2, BAO-15)** : la remise en ordre de deux dates inversées dans `pushed` n'est
    protégée par aucun essai. Écrire l'essai dans `tests/unit/restes-d281-report-plan.test.ts` (un élément dont le début est après la
-   fin, repoussé de n jours) ; prouver qu'il protège : retirer l'échange le fait échouer (puis rétablir). Aucun code changé.
+   fin, repoussé de n jours) ; prouver qu'il protège : retirer l'échange le fait échouer, puis rétablir. La mutation reste locale et
+   n'est jamais commitée ; à la fin, `git diff` est vide sur `report-plan.ts`. Aucun code changé.
 4. **BAO-9-D5** : `MicrosoftMeetingPanel.tsx` (l. 271-273) lit `connectors.m365Accounts` et `connectors.m365Sends` par `call`, alors
    que toute lecture facultative d'un écran passe par `callIfAllowed` (`src/renderer/components/permissions.ts`) : un compte sans le
    droit voit-il un refus inscrit au Journal à l'ouverture du panneau ? Essai du comportement d'aujourd'hui d'abord (sur le modèle des
    essais de BAO-9 « aucun refus inscrit ») ; s'il inscrit un refus, passer ces deux lectures par `callIfAllowed`, sans rien changer à
-   ce que voit un compte qui a le droit. Aucun droit, aucun contrat changé.
+   ce que voit un compte qui a le droit. Aucun droit, aucun contrat changé. Précisions (relecture du moment A) :
+   - les deux méthodes sont du domaine `import:view` (`domains.ts` l. 208-211) ; le compte d'essai lit la réunion **sans**
+     `import:view` ; `connectors.m365Sends` se lit avec `projectId` ;
+   - modèles d'essai : `tests/integration/bao9-voies-droits.test.ts` (refus relus par `history.list`, genre `access_denial`) et
+     `tests/unit-web/audit-identity-copies.test.ts` (vrai backend en unit-web) ;
+   - **témoin positif** : un Responsable de projet avec son propre compte Microsoft 365 voit toujours le panneau et ses envois ;
+   - limite à écrire au journal : une décision « partielle » vaut abstention (`permissions.ts` l. 7-10) ;
+   - e2e qui ouvrent le panneau, à rejouer : `tests/e2e/conn-m365-ecrans.spec.ts`, `tests/e2e/bao9-phrase-reglee.spec.ts`,
+     `tests/e2e/bao9-phrase-type.spec.ts`.
 5. **`campaignRestriction` (D1 de SD-LIAISONS-SANS-EMPLACEMENT, BAO-14)** : quand le rôle « réserves » n'est pas déclaré dans la
    configuration qualité, `campaignRestriction` (`proces-verbal.ts` l. 30-39) ne rend aucune restriction pour le type des réserves.
    **Essai seulement** (`tests/integration/restes-d281-pv-reserves.test.ts`) : un procès-verbal généré pour une campagne, avec un
@@ -56,7 +69,7 @@
 ## Vérifications
 
 `npm run typecheck`, `npm run lint:boundaries`, les essais vitest touchés et voisins (un seul vitest à la fois) ; `node scripts/build.mjs`
-puis, pour le point 4 s'il change l'écran, l'e2e du panneau Microsoft 365 par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
-<fichier>`. À la fin, note de livraison au journal : UC, fichiers, commandes et résultats, limites, questions.
+puis, pour le point 4 s'il change l'écran, les trois e2e nommés au point 4 par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+<fichiers>`. À la fin, note de livraison au journal : UC, fichiers, commandes et résultats, limites, questions.
 
 ## Journal
