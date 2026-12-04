@@ -594,6 +594,27 @@ export const BASE_PROFILES: Readonly<Record<'read' | 'write' | 'delete', AccessP
   delete: { format: ACCESS_PROFILE_FORMAT, version: ACCESS_PROFILE_VERSION, cells: cellsOf('delete') },
 };
 
+/**
+ * Profils d'exemple livrés (S3a-2a ; D-276 réponse 1, D-277 ; conception § 2.4) : des profils **ordinaires** — ni rôles
+ * système ni verrouillés —, que l'administrateur change, copie ou supprime comme les autres. Ils ne sont créés par **aucune
+ * migration** : l'administrateur les ajoute d'un geste (« Ajouter les profils d'exemple », écran en S4), qui fait un
+ * `access.createRole` par exemple avec ce nom, cette description et ce réglage ; un nom déjà pris répond `CONFLICT` (l'exemple
+ * n'est pas ajouté, le geste le dit) ; supprimé, un exemple ne revient jamais seul. Aucun des deux n'a la Suppression.
+ * Contenu : lecture de la coordination (D-276), réversible.
+ */
+export const EXAMPLE_PROFILES: readonly { readonly name: string; readonly description: string; readonly profile: AccessProfile }[] = [
+  {
+    name: 'Contributeur',
+    description: 'Lit tout le projet ; change les tâches et les risques ; ne supprime rien.',
+    profile: { format: ACCESS_PROFILE_FORMAT, version: ACCESS_PROFILE_VERSION, cells: { taches: 'edit', risques: 'edit' } },
+  },
+  {
+    name: 'Contrôleur de budget',
+    description: 'Lit tout le projet ; change le budget ; ne supprime rien.',
+    profile: { format: ACCESS_PROFILE_FORMAT, version: ACCESS_PROFILE_VERSION, cells: { budget: 'edit' } },
+  },
+];
+
 /** Profil tel que le schéma du contrat l'admet, sinon `null` : ce qui n'est pas compris n'accorde rien. */
 function readable(profile: AccessProfile | null): AccessProfile | null {
   if (profile === null) return null;
