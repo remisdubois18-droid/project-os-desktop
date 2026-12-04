@@ -47,6 +47,8 @@ export interface StatusRepeatResult {
   nextRev: number | null;
   nextDue: string | null;
   skipped: number;
+  /** `true` : le parent de l'action terminée a été refusé (supprimé…) ; l'action suivante est à la racine (FINITIONS-D280 F3, BAO-18-D4). */
+  parentDropped: boolean;
   counted?: { origin: string };
   failures: StatusFailure[];
   effects: RunEffects;
@@ -69,7 +71,7 @@ const errOf = (e: unknown): { message: string; reason: string | null } => {
   return { message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', reason: typeof err?.details?.reason === 'string' ? err.details.reason : null };
 };
 
-const empty = (refusal: string | null): StatusRepeatResult => ({ started: false, refusal, run: null, status: null, next: null, nextRev: null, nextDue: null, skipped: 0, failures: [], effects: { cards: [] } });
+const empty = (refusal: string | null): StatusRepeatResult => ({ started: false, refusal, run: null, status: null, next: null, nextRev: null, nextDue: null, skipped: 0, parentDropped: false, failures: [], effects: { cards: [] } });
 
 export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Promise<StatusRepeatResult> {
   const { ctx, item, rights } = a;
@@ -121,7 +123,9 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
     const f = errOf(e);
     result.failures.push({ stage: 'place', message: f.message, reason: f.reason });
   }
-  const copy = await runCardCopy(call, { ...item, fields: nextActionFields(item.fields, plan) }, type, placement, rights);
+  // L'élément parent de l'action terminée est repris (BAO-18-D4) ; s'il est refusé, l'action suivante est créée à la racine et le résultat le dit.
+  const copy = await runCardCopy(call, { ...item, fields: nextActionFields(item.fields, plan) }, type, placement, rights, { keepParent: true });
+  result.parentDropped = copy.parentDropped === true;
   for (const f of copy.failures) result.failures.push({ stage: f.stage === 'create' ? 'create' : f.stage === 'place' ? 'place' : 'copy', message: f.message, reason: f.reason });
   result.next = copy.item;
   if (copy.item) {

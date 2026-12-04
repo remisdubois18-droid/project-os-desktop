@@ -58,11 +58,13 @@ portent sur tous les projets retenus par le filtre du portefeuille (le fichier l
 indicateur sans objet pour la méthode d’un projet est écrit « Sans objet » avec la raison, une valeur absente « — »,
 jamais 0 ; chaque montant garde la devise de son projet et **des devises différentes ne sont jamais additionnées**. Les
 valeurs sont recalculées au moment de l’export, sous les droits de votre compte : un projet que vous ne lisez pas n’est
-jamais dans le fichier. Dans « Détails par projet », la colonne « Dépassement du payé », après « Dépassement », reprend
-la marque de l’écran (« Dépassement à expliquer » ou « Dépassement du commandé ») et écrit « — » sans marque ; pour un compte
-qui ne lit pas tous les éléments du projet, elle est suivie de « (lignes lues) » (branche `claude/equipe-droits-2`, pas encore
-intégré) (colonne livrée sur la branche `claude/bao-8-portefeuille`, pas
-encore intégré ni vérifié sur le produit assemblé ; Windows non vérifié). Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur l’onglet
+jamais dans le fichier. Dans « Détails par projet », la colonne **Météo**, juste après « Projet », écrit la météo du
+dernier point d’avancement avec les mots de l’écran (« ☀ Bon », « ⛅ À surveiller », « ⛈ En difficulté »), sans la date du
+point ; elle écrit « — » pour un projet sans point, au-delà des 2 000 premiers projets du fichier, et partout si votre compte
+ne lit pas la météo du portefeuille (le fichier est écrit quand même, et rien n’est noté au Journal). La colonne
+« Dépassement du payé », après « Dépassement », reprend la marque de l’écran (« Dépassement à expliquer » ou « Dépassement du
+commandé ») et écrit « — » sans marque ; pour un compte qui ne lit pas tous les éléments du projet, elle est suivie de
+« (lignes lues) » (Windows non vérifié). Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur l’onglet
 « Indicateurs », s’il y a au moins un projet affiché et si votre compte peut exporter ; le fichier est enregistré hors du
 dossier de l’espace.
 
@@ -76,8 +78,8 @@ du point) ; un clic ouvre les points d’avancement du projet (voir le [chapitre
 posée par une personne lors d’un point, jamais calculée par le logiciel : un projet sans point montre « — », comme un
 projet dont votre compte ne lit pas la météo (rien n’en est dit de plus). La colonne suit la recherche et les filtres ;
 au-delà des 2 000 premiers projets affichés (la borne d’une lecture de la météo, `REPORT_PROJECTS_MAX` dans le logiciel),
-la météo n’est pas lue et une phrase le dit. **Exporter…** ne reprend pas
-encore cette colonne (ni dans le PDF ni dans le classeur).
+la météo n’est pas lue et une phrase le dit. **Exporter…** reprend cette colonne (PDF et classeur), avec la météo seule,
+sans la date du point (voir plus haut).
 
 ## Dépendances entre projets
 
