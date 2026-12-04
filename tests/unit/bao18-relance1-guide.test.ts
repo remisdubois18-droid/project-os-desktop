@@ -12,7 +12,11 @@ describe('BAO-18 relance 1 : guide', () => {
     const start = guide.indexOf('### L\'échéance qui se répète sur une action à statuts');
     const section = guide.slice(start, guide.indexOf('### Cartes qui se répètent', start));
     expect(start).toBeGreaterThan(0);
-    for (const w of ['ne reprend pas', 'élément parent', 'étape courante du projet', 'pièces jointes', 'dépendances', 'commentaires']) expect(section).toContain(w);
+    for (const w of ['ne reprend pas', 'étape courante du projet', 'pièces jointes', 'dépendances', 'commentaires']) expect(section).toContain(w);
+    // FINITIONS-D280 F3 (BAO-18-D4) : l'élément parent est repris, et le guide dit le cas du parent supprimé.
+    expect(section).toContain('Une sous-tâche garde son élément parent');
+    expect(section).toContain('créée sans parent');
+    expect(section).not.toContain('une sous-tâche redevient une action sans parent');
     expect(section).toContain('ailleurs que dans la fiche (tableau de réunion, proposition acceptée');
   });
 });

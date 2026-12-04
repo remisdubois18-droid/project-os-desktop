@@ -90,8 +90,9 @@ describe('indicateurs du portefeuille exportés', () => {
     const r = await exportTo('na.xlsx', [p.none!], { format: 'xlsx' });
     const rows = xlsxRows(r.path);
     const detail = rows.find((x) => x[0] === 'NB — Sans budget' && x.length > 8)!;
-    expect(detail[5]).toBe('Sans objet (La méthode du projet ne configure pas de budget.)');
-    expect(detail.slice(5, 9).every((c) => c.startsWith('Sans objet'))).toBe(true);
+    // FINITIONS-D280 F3 (BAO-7-D16) : colonne « Météo » juste après « Projet » ; le budget avance d'une place.
+    expect(detail[6]).toBe('Sans objet (La méthode du projet ne configure pas de budget.)');
+    expect(detail.slice(6, 10).every((c) => c.startsWith('Sans objet'))).toBe(true);
     const priority = rows.find((x) => x[0] === 'NB — Sans budget')!;
     expect(priority[2]).toBe('—');
     expect(rows.flat()).not.toContain('0 €');

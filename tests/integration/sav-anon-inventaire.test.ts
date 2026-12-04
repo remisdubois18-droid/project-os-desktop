@@ -203,6 +203,9 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     size: SHA,
     outcome: ETAT,
     error: libre('cause de l’échec rendue par le serveur : peut citer une adresse (remplacée)'),
+    attachment_name: libre('nom du fichier joint (porte la référence de la réunion)'),
+    attachment_size: SHA,
+    attachment_sha256: SHA,
   },
   people: {
     id: ID,

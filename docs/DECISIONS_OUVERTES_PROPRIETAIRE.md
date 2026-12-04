@@ -528,6 +528,7 @@ Intégration des 25 chantiers des vagues D-258 et D-259 sur la branche `integ-g5
 *Envoi par courriel (BAO-9)* — UC-25, UC-32, UC-39. (La question 1 est retirée.)
 73. BAO-9 Q2 : envoi quand il reste une valeur « à compléter ». Appliqué : envoi bloqué avec la liste des valeurs manquantes (« Copier » reste permis).
 74. BAO-9 Q3 : liste de destinataires gardée par communication. Appliqué : non.
+74 bis. BAO-9-D7 : adresses des destinataires dans le résumé d'envoi (`sent`, `send_failed`) de la messagerie du projet au Journal. Appliqué : gardées, comme D-255 (« Adresses complètes ») pour Microsoft 365 ; choix de la coordination par analogie, 2026-12-04 (à confirmer).
 
 *Marchés et achats (BAO-10)* — UC-08, UC-15, UC-18.
 75. BAO-10 Q1 : commandes et factures liées à une ligne budgétaire qui a déjà un montant saisi. Appliqué : pièces montrées à côté, valeur saisie jamais remplacée, alerte d'écart.

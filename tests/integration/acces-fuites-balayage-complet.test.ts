@@ -502,6 +502,8 @@ describe('balayage complet : comptes qui lisent un seul type (et chaque groupe d
       'portfolio.targets': () => app.call('portfolio.targets', { projectId: alpha.id }),
       'portfolio.workload': () => app.call('portfolio.workload', { period: 'week' }),
       'portfolio.capacities': () => app.call('portfolio.capacities', undefined),
+      'portfolio.roadmap': () => app.call('portfolio.roadmap', { today: '2026-10-19' }),
+      'portfolio.priorities': () => app.call('portfolio.priorities', {}),
       'imports.list': () => app.call('imports.list', { projectId: alpha.id }),
       'imports.get': () => app.call('imports.get', { id: batch.id }),
       'imports.exportReport': async () => {
