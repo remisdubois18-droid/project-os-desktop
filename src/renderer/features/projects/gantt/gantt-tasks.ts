@@ -1,6 +1,6 @@
 /**
  * Barres passées à SVAR (BAO-3), sans React : une par ligne du modèle, dans l'ordre des lignes. Arbre (FINITIONS-D280 F2) : la barre d'un parent
- * porte ses dates calculées (celles de la ligne), une marque `posSummary` (dessin à part, jamais déplacée : la vue refuse le geste) et, quand ses
+ * porte ses dates calculées (celles de la ligne), une marque `posParent` (dessin à part, jamais déplacée : la vue refuse le geste) et, quand ses
  * dates propres ne couvrent pas ses sous-éléments, la mention de `wbs-rollup` dans son texte. Aucune hiérarchie de SVAR (`parent`) : la liste reste
  * à plat, dans l'ordre de l'arbre ; le pli est celui de la vue. Un projet sans sous-élément donne exactement les barres d'avant.
  */
@@ -25,7 +25,7 @@ export function ganttTasks(model: GanttModel, scheduled: ReadonlyMap<string, Sch
       posCritical: critical,
       posPhase: r.phase,
       posCancelled: model.cancelled.has(r.id),
-      ...(r.summary ? { posSummary: true } : {}),
+      ...(r.hasChildren ? { posParent: true } : {}),
     };
   });
 }
