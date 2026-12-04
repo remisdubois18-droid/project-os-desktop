@@ -11,10 +11,12 @@
  * `interet`, `attentes`, `communication`) : une telle méthode garde son type et ne reçoit que le champ et le bloc qui manquent.
  * L'exemple n'est jamais posé à la place d'un élément de même clé.
  *
- * La liste « ce que l'exemple ajouterait » (`recommendedStakeholderAdditions`) est écrite ici, car l'aide commune du Studio
- * (`recommendedAdditions`) ne sert que ses trois modules (demande D1 de la fiche : aide commune à extraire par la coordination).
+ * La liste « ce que l'exemple ajouterait » (`recommendedStakeholderAdditions`) appelle l'aide commune du Studio
+ * `definitionAdditions` (`core/studio/module-blocks.ts`, demande D1 de la fiche, FINITIONS-D280 F4) pour les types, statuts et
+ * champs, sans les champs de projet ; les lignes propres aux parties prenantes sont écrites ici.
  */
 import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
+import { definitionAdditions } from '../studio/module-blocks';
 import { STAKEHOLDERS_MODULE_ID, crossCheckStakeholdersConfig, validateStakeholdersConfig, type StakeholderTypeConfig, type StakeholdersConfig } from './config';
 
 export const RECOMMENDED_STAKEHOLDER_TYPE: ObjectTypeDef = {
@@ -242,13 +244,9 @@ function recommendedRaci(def: MethodDefinition, config: StakeholdersConfig): Sta
 /** Ce que « Partir de l'exemple recommandé » ajouterait à la définition (libellés lisibles) ; vide : rien à ajouter. */
 export function recommendedStakeholderAdditions(def: MethodDefinition): string[] {
   const after = withRecommendedStakeholders(def);
-  const out: string[] = [];
-  for (const t of after.objectTypes) if (!def.objectTypes.some((x) => x.key === t.key)) out.push(`type d’élément « ${t.label} »`);
-  for (const w of after.workflows) if (!def.workflows.some((x) => x.key === w.key)) out.push(`statuts « ${w.label} »`);
-  for (const t of after.objectTypes) {
-    const before = def.objectTypes.find((x) => x.key === t.key);
-    if (before) for (const f of t.fields) if (!before.fields.some((x) => x.key === f.key)) out.push(`champ « ${f.label} » du type « ${t.label} »`);
-  }
+  // Types, statuts et champs ajoutés : aide commune du Studio (CH-12, BAO-12-D1), sans les champs de projet ; les lignes propres
+  // aux parties prenantes (configuration, RACI, plan) restent ici.
+  const out = definitionAdditions(def, after, { projectFields: false });
   if (def.modules?.[STAKEHOLDERS_MODULE_ID] === undefined) out.push('configuration « Parties prenantes » (registre et carte)');
   const before = validateStakeholdersConfig(def.modules?.[STAKEHOLDERS_MODULE_ID]).config;
   const now = validateStakeholdersConfig(after.modules?.[STAKEHOLDERS_MODULE_ID]).config;
