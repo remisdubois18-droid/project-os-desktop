@@ -478,3 +478,25 @@ légitime rejoué, mutations, commandes et sorties réelles, limites, demandes. 
       d'un poste sans point configuré pour une empreinte non désignée ; l'annonce P-6 à reporter au journal du chantier K.
     - **À dire au propriétaire**, avec D-2 (inchangé) : un invité, ou un lecteur partiel invité, ne récupère plus un contenu
       par son empreinte nue ; il garde les pièces de la réunion par la copie (essayé dans `copies-v2`).
+
+- **2026-12-04 — Moment C (correctif et relance 1)** : relecture indépendante (niveau 3, Fable 5.2) « conforme avec réserves », aucun
+  bloquant. Vérifié : la décision d'accès passe avant toute lecture du magasin, avant le jeton et avant toute requête
+  (`sync.fetchContent`) ; marque exigée avant `files.has` pour les formes `fileRef` des fiches et des réunions, refus identique que
+  le contenu soit présent ou non ; rejeu inchangé ; pièces d'une copie de réunion toujours servies par `sync.fetchCopyAttachment`
+  (essayé à l'octet) ; D-1, D-3, D-6 et `teamSpace()` fermé conformes ; 72 fichiers d'essai, 751 verts ; mutations tuées ; fusion
+  avec `claude/orch-sauvegarde` sans conflit. Intégré dans la ligne publiable (`4fec4a734`). *(Orchestrateur, moment C, D-281.)*
+- **D-7, tranchée au plus prudent (D-267)** : écrite comme **limite voulue**, pas corrigée ici : aucun écran n'en dépend (seul appelant
+  `meetings.restoreAttachmentFile`), le cycle reprend déjà les contenus d'espace sous `SPACE_SCOPE` ; corriger ouvrirait une lecture
+  de plus au point tant que D-2 est ouverte (un `recordTemplate*` rejoué peut fabriquer une ligne d'espace) : à réexaminer avec D-2.
+- **D-8** : pas de fermeture en bloc. Seule vraie garde ouverte en cas d'erreur : `meetings/spoken.ts` l. 17-23 (`isTeamSpace`,
+  titulaire C1-COMPTE-RENDU-CHOIX), à fermer dans une tranche à part (moment A à écrire) ; les autres lectures relevées servent à la
+  journalisation (étude avant tout changement) ou sont déjà fermées ; la limite 4 du journal de la session est corrigée par ce
+  constat (`comments`, `docreviews`, `workcal` n'ont pas de `catch`).
+- **Choix de la session acceptés** (réversibles) : refus sous réglage illisible avec le message du contenu absent ; « Contenu absent
+  du point » pour une empreinte non désignée sur un poste sans point ; forme `fileRef` directe refusée en espace individuel au réglage
+  illisible. `sync/station.ts` (type d'un paramètre élargi, sans effet) entériné au passage CH-299. Annonce P-6 portée au journal du
+  chantier K (`copies-v2`) ; D-4 (citations de lignes de `profiles.ts`) portée à EQUIPE-DROITS. **À dire au propriétaire, avec D-2** :
+  un invité ou un lecteur partiel ne récupère plus un contenu par son empreinte nue ; « Récupérer » une pièce de réunion dont le
+  contenu manque au poste échoue pour un lecteur partiel du projet ; les pièces restent obtenues par la copie de la réunion.
+  *(Orchestrateur, moment C, D-281.)*
+
