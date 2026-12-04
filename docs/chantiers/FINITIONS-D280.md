@@ -317,6 +317,25 @@
     une erreur interne, pas une fuite : écartée.
   - *Limite* : le balayage par type ne peut pas juger `portfolio.priorities` (aucun objet dans la réponse) ; la ligne y est
     ajoutée comme demandé, son verdict « net » ne prouve rien seul : l'essai par projet le complète.
+- **Point 6, BAO-16-D13 — code et essais commités ; rejeu des autres appelants EN COURS (commit « F3 point 6 »).** *Annonce
+  P-6 à la coordination (COORD, `TECH.chemin-archive`)* : `src/core/domain/archive-paths.ts` modifié. Relevé sur la tête :
+  `portableFileName` l. 77-89, remplacement `[<>:"/\\|?*\u0000-\u001f]` l. 80 ; témoin « hors les contrôles C1 » l. 82-88
+  de `bao-16-nettoyage-d.test.ts` ; `grep -rl portableFileName src` : **24 fichiers** (dont `archive-paths.ts` lui-même,
+  `capture.ts` et `types.ts` qui ne la citent qu'en commentaire ; appelants réels : `content-store/store.ts`,
+  `backup/schedule.ts`, `documents/service.ts`, `imports/service.ts`, `meetings/service.ts`, `project-file.ts` (et par lui
+  `project-relay.ts`), `recordings/audio.ts`, et 13 écrans d'export du renderer). `capture.ts` non touché.
+  - *Avant* : les contrôles C1 (U+0080 à U+009F) et les non-caractères restaient dans les noms construits.
+  - *Après* : `C1_AND_NONCHARACTERS` (U+0080-U+009F, U+FDD0-U+FDEF, U+xFFFE et U+xFFFF des 17 plans, drapeau `u`) remplacé par
+    `_` juste après les caractères interdits ; commentaire de `portableFileName` à jour. Seuls les **nouveaux** noms changent ;
+    aucun fichier existant renommé (aucun appelant ne retrouve un fichier en recalculant son nom : `projectFileName` et
+    `relayFileName` servent au nom proposé d'un dépôt neuf).
+  - *Essais* (rouges d'abord : 1 échec sur 6, 1 sur 32) : `tests/unit/archive-paths.test.ts` reçoit les cas C1, non-caractères du
+    BMP et du plan astral (un seul `_` par paire) et des témoins aux bords (U+007F DEL **gardé** : hors de cette règle, constaté ;
+    U+00A0, U+00A1, U+FDCF, U+FDF0, U+FFFD, U+1FFFD inchangés) ; témoin inversé de `bao-16-nettoyage-d.test.ts` (`A\u0085B` →
+    `A_B`, `\uFFFEa` → `_a`, les deux dans la boucle `hasInvisibleChar`). Verts : 6/6 et 32/32. `typecheck` 0, `lint:boundaries`
+    conformes.
+  - *Rejeu* : 274 fichiers d'essai qui citent un appelant ou son API, un vitest à la fois : **en cours au moment de ce commit**,
+    résultat ajouté ci-dessous dès la fin ; si un essai d'un autre appelant rougit, ce point est retiré (arrêt, écart au journal).
 
 ### Journal de F4
 
