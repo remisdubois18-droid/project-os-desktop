@@ -103,43 +103,58 @@ puis, pour le point 4 s'il change l'écran, les trois e2e nommés au point 4 par
   l. 145-152, `status-repeat-run.ts` l. 127-138). Point 5 : constat exact, et aggravé — la fenêtre dit toujours « Listes limitées à la
   campagne », phrase inexacte dans ce cas. Intégrée dans `integ-d274c` (`e3c6fb658`). *(Orchestrateur, moment C, D-281.)*
 
-## Relance 1 (moment A, ORCH) — procès-verbal : jamais les réserves d'une autre campagne
+## Relance 1 (moment A, ORCH) — procès-verbal : une liste que la recette ne limite pas à la campagne est laissée vide
 
-- **Décision de la coordination (D-267, cas rare tranché au plus prudent, réversible)** : quand le rôle « réserves » (ou un autre rôle)
-  n'est pas déclaré dans la configuration de la recette, un procès-verbal de campagne ne montre **jamais** les éléments d'une autre
-  campagne. La liste du modèle dont le type n'est couvert par aucun rôle déclaré est **laissée vide**, et la fenêtre le dit avant la
-  génération. Règle déjà écrite dans le module : « jamais toute la liste du projet ». *(Orchestrateur, moment A, D-281.)*
+- **Décision de la coordination (D-267, cas rare tranché au plus prudent, réversible)** : dans un procès-verbal de campagne, toute
+  liste du modèle dont le type **n'est pas dans la restriction rendue par `campaignRestriction`** (rôle non déclaré, comme
+  « réserves » ; ou type que la recette ne limite jamais à une campagne : exigences, campagnes ; ou cas de test quand les exécutions
+  ne sont pas déclarées) est **laissée vide**, et la fenêtre le dit avant la génération. Règle déjà écrite dans le module : « jamais
+  toute la liste du projet ». Limite à dire telle quelle : une liste limitée suit la règle d'appartenance de la recette ; par
+  exemple, avec la portée « cas de test », une anomalie compte dans chaque campagne qui exécute son cas de test. Déclarer le rôle ou
+  relier autrement la liste rétablit l'affichage. *(Orchestrateur, moment A, D-281.)*
+- Relecture indépendante du moment A de la relance (niveau 1, Opus 5.5) : « prête avec corrections » ; sept corrections reprises
+  (`@etapes` et motif des clés, bornes du contrat, règle fondée sur la restriction, phrase du cas `bindings` nul et restriction
+  vide, essai `bao14-restriction` l. 154, versions anciennes du modèle, portée des anomalies). *(Orchestrateur, moment A, D-281.)*
 - **Niveau 2 : Sonnet 5.5, effort moyen.** Même branche `claude/restes-d281`, partie de la tête de `claude/orch-sauvegarde`.
   *(Orchestrateur, moment A, D-281.)*
 
 ### Fichiers attribués (relance 1)
 
-- `src/core/quality/proces-verbal.ts` (`pvDialogProps` et, si besoin, une aide locale ; `campaignRestriction` reste la règle
+- `src/core/quality/proces-verbal.ts` (`pvDialogProps` et une aide locale si besoin ; `campaignRestriction` reste la règle
   d'appartenance, CH-12 : aucune seconde règle)
+- `src/renderer/features/quality/RecetteTab.tsx` (l. 63-65 seulement : passer à `pvDialogProps` les correspondances de **toutes**
+  les versions publiées du modèle proposé ; l'avertissement « signataires » reste calculé sur la dernière)
 - `tests/integration/restes-d281-pv-reserves.test.ts` (l'attente du constat devient l'attente nouvelle), `tests/unit/restes-d281-*`
-  (nouveaux)
+  (nouveaux), `tests/unit/bao14-restriction.test.ts` (l. 154 seulement : la phrase du cas `bindings` nul)
 - `docs/guide/05-phases-jalons.md` (l. 225-238, procès-verbal : la phrase sur les listes)
 - `src/core/domain/archive-paths.ts` (JSDoc l. 83 seulement, coupée à la largeur du fichier) et `tests/unit/archive-paths.test.ts`
   (commentaire l. 71 seulement : le témoin DEL change, les autres restent)
 - journal
 - **Ne pas toucher** `src/core/documents/sources.ts` (règle « type absent de la carte = liste complète », valable pour toutes les
-  générations) ni `src/renderer/features/**` (`GenerateDialog.tsx` affiche déjà `restrictNotes`).
+  générations), ni le contrat, ni `GenerateDialog.tsx` (il affiche déjà `restrictNotes`).
 
 ### Travail (relance 1)
 
-1. Dans `pvDialogProps`, quand les correspondances du modèle proposé sont lues (`bindings` non nul) : pour chaque correspondance de
-   genre liste (`kind: 'list'`) dont le `typeKey` n'est dans aucune restriction rendue par `campaignRestriction`, ajouter
-   `{ typeKey, itemIds: [] }` et une phrase dans `restrictNotes` qui nomme la liste (libellé de la correspondance, sinon nom du type)
-   et la raison, par exemple : « Liste « Réserves » laissée vide : ce type n'est relié à aucun rôle de la recette ; aucun élément
-   d'une autre campagne n'est montré. » La phrase « Listes limitées à la campagne… » reste pour les listes limitées.
-2. Quand les correspondances ne sont pas lues (`bindings` nul) : on ne sait pas quelles listes le modèle porte ; remplacer la phrase
-   « Listes limitées à la campagne… » par une phrase exacte, par exemple : « Listes des exécutions, cas de test, anomalies et réserves
-   déclarés limitées à la campagne « … » ; une autre liste du modèle n'est pas limitée. » (selon les rôles déclarés).
-3. Essais rouges d'abord : unitaire de `pvDialogProps` (rôle « réserves » non déclaré, modèle qui liste le type des réserves →
-   restriction vide et phrase ; `bindings` nul → phrase exacte ; rôle déclaré → inchangé) ; l'intégration `restes-d281-pv-reserves`
-   attend maintenant qu'aucune réserve de la campagne 2 n'apparaisse dans le procès-verbal de la campagne 1.
-4. Guide 05 : dire ce cas en une phrase.
+1. Dans `pvDialogProps`, quand les correspondances sont lues (`bindings` non nul, toutes versions publiées) : pour chaque
+   correspondance de genre liste (`kind: 'list'`) dont le `typeKey` **respecte le motif des clés du contrat**
+   (`/^[a-z][a-z0-9_]*$/`, `src/core/contracts/api/documents.ts` l. 1119 : **jamais** `@etapes`, `PHASES_LIST` de `sources.ts`
+   l. 58, qui reste complète) et n'est pas dans la restriction rendue par `campaignRestriction`, ajouter `{ typeKey, itemIds: [] }`
+   et une phrase dans `restrictNotes`, par exemple : « Liste « Réserves » laissée vide : la recette ne limite pas ce type à une
+   campagne. » (libellé de la correspondance, sinon nom du type). Respecter les bornes du contrat : un type une seule fois
+   (dédoublonner par `typeKey`, et les phrases aussi), au plus 20 types. La phrase « Listes limitées à la campagne… » reste la
+   première (l'e2e `tests/e2e/bao14-recette.spec.ts` l. 213 l'attend).
+2. Quand les correspondances ne sont pas lues (`bindings` nul : aucun modèle proposé, ou modèle non lu) : la phrase est construite
+   à partir de la restriction **réellement rendue**, par exemple : « Listes des exécutions, des anomalies et des réserves limitées à
+   la campagne « … » ; une autre liste du modèle n'est pas limitée. » Si la restriction rendue est vide (configuration réduite aux
+   campagnes, exigences et cas de test : le contrat refuse `restrictLists: []`), une phrase claire le dit (aucune liste ne peut être
+   limitée à cette campagne ; la génération sera refusée).
+3. Essais rouges d'abord : unitaires de `pvDialogProps` (rôle « réserves » non déclaré → restriction vide et phrase ; liste
+   `@etapes` et type non couvert → génération possible, étapes complètes ; deux listes du même type → une seule restriction et une
+   seule phrase ; `bindings` nul → phrase exacte ; restriction vide → phrase ; rôles tous déclarés → inchangé) ; intégration
+   `restes-d281-pv-reserves` : aucune réserve de la campagne 2 dans le procès-verbal de la campagne 1, et une version ancienne du
+   modèle choisie dans la fenêtre ne rouvre pas la liste.
+4. Guide 05 : dire ce cas en une phrase, avec la limite de la portée des anomalies.
 5. Cosmétique : JSDoc `archive-paths.ts` l. 83 coupée ; commentaire l. 71 de `archive-paths.test.ts` juste.
 6. Vérifications : `npm run typecheck`, `npm run lint:boundaries`, vitest (un à la fois) : `restes-d281-*`, `bao14-*`,
-   `archive-paths`, puis `node scripts/build.mjs` et l'e2e du procès-verbal (`grep -l "Procès-verbal\|proces-verbal" tests/e2e/*.spec.ts`)
-   par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>`. Note de livraison au journal.
+   `archive-paths` ; puis `node scripts/build.mjs` et `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+   tests/e2e/bao14-recette.spec.ts`. Note de livraison au journal.
