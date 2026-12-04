@@ -68,8 +68,8 @@ describe('chemin sûr d’une entrée d’archive', () => {
     expect(portableFileName('\uFFFEa\uFFFF', 'fichier', 150)).toBe('_a_');
     expect(portableFileName('x\uFDD0y\uFDEFz', 'fichier', 150)).toBe('x_y_z');
     expect(portableFileName('p\u{1FFFE}q\u{10FFFF}r', 'fichier', 150)).toBe('p_q_r');
-    // Témoins, inchangés : juste avant et après les plages (U+007F, DEL, n'est pas de cette règle et reste ; U+00A0 est un blanc).
-    expect(portableFileName('a\u007Fb', 'fichier', 150)).toBe('a\u007Fb');
+    // Témoins, inchangés : juste avant et après les plages (U+00A0 est un blanc ; U+007F, DEL, est remplacé : RESTES-D281 point 2).
+    expect(portableFileName('a\u007Fb', 'fichier', 150)).toBe('a_b'); // DEL remplacé
     expect(portableFileName('a\u00A0b\u00A1c', 'fichier', 150)).toBe('a b\u00A1c');
     expect(portableFileName('a\uFDCFb\uFDF0c\uFFFDd\u{1FFFD}e', 'fichier', 150)).toBe('a\uFDCFb\uFDF0c\uFFFDd\u{1FFFD}e');
     // Le `_` d'un nom réservé ne fait pas dépasser la longueur (NOUVEAU-D-15).
