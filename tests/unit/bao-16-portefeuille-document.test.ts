@@ -35,17 +35,18 @@ describe('BAO-16 — indicateurs du portefeuille en document imprimable', () => 
     const r = row({});
     const doc = portfolioPrintDocument({ overview: overview([r]), rows: [r], footer: 'f' });
     const detail = doc.tables[1]!.rows[0]!;
-    expect(detail.slice(5, 9)).toEqual(['—', '250 CHF', '—', 'Non']);
+    // FINITIONS-D280 F3 (BAO-7-D16) : colonne « Météo » juste après « Projet » ; les colonnes suivantes avancent d'une place.
+    expect(detail.slice(6, 10)).toEqual(['—', '250 CHF', '—', 'Non']);
     expect(JSON.stringify(doc)).not.toMatch(/\b0 CHF/);
     // D-271, réponse 25 (CH-224 élargi) : colonne « Dépassement du payé » juste après « Dépassement » ; sorte absente : « — ».
-    expect(doc.tables[1]!.columns.slice(8)).toEqual(['Dépassement', 'Dépassement du payé', 'Dernière activité']);
-    expect(detail.slice(8)).toEqual(['Non', '—', '—']);
+    expect(doc.tables[1]!.columns.slice(9)).toEqual(['Dépassement', 'Dépassement du payé', 'Dernière activité']);
+    expect(detail.slice(9)).toEqual(['Non', '—', '—']);
     expect(detail).toHaveLength(doc.tables[1]!.columns.length);
   });
 
   it('colonne « Dépassement du payé » (D-271, réponse 25) : mots de l’écran d’après la sorte ; « — » sans marque ; « Sans objet » sans budget', () => {
     const budget = (over: Record<string, unknown>) => row({ budget: { applicable: true, value: { currency: '€', planned: 100, committed: 50, actual: 80, overrun: false, alerts: ['paid_overrun — dépassement à expliquer'], ...over } } });
-    const cells = (r: PortfolioProjectRow) => portfolioPrintDocument({ overview: overview([r]), rows: [r], footer: 'f' }).tables[1]!.rows[0]!.slice(8, 10);
+    const cells = (r: PortfolioProjectRow) => portfolioPrintDocument({ overview: overview([r]), rows: [r], footer: 'f' }).tables[1]!.rows[0]!.slice(9, 11);
     expect(cells(budget({ paidOverrunKind: 'paid_overrun' }))).toEqual(['Non', 'Dépassement à expliquer']);
     expect(cells(budget({ paidOverrunKind: 'paid_overrun_optional' }))).toEqual(['Non', 'Dépassement du commandé']);
     expect(cells(budget({ paidOverrunKind: 'paid_overrun_optional', overrun: true }))).toEqual(['Oui', 'Dépassement du commandé']);
@@ -64,7 +65,7 @@ describe('BAO-16 — indicateurs du portefeuille en document imprimable', () => 
     expect(priority[2]).toBe('—');
     expect(priority[4]).toBe('Sans objet (La méthode ne connaît pas d’état bloqué.)');
     expect(priority[7]).toBe('Recette (non planifié)');
-    expect(doc.tables[1]!.rows[0]![2]).toBe('Sans objet : la méthode n’a pas d’étapes.');
+    expect(doc.tables[1]!.rows[0]![3]).toBe('Sans objet : la méthode n’a pas d’étapes.');
     expect(doc.orientation).toBe('landscape');
   });
 

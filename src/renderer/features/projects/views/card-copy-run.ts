@@ -63,7 +63,23 @@ export interface CopyResult {
   labelsDone: number;
   entriesTotal: number;
   entriesDone: number;
+  /**
+   * `true` : l'option `keepParent` était donnée, `items.create` a refusé le parent (`VALIDATION` sur `parentId` : parent supprimé ou refusé), et la
+   * copie a été créée à la racine par un second `items.create` sans parent (FINITIONS-D280 F3, BAO-18-D4). Toujours `false` sans l'option (champ facultatif : absent vaut `false`).
+   */
+  parentDropped?: boolean;
   failures: CopyFailure[];
+}
+
+/** Options de la copie. `keepParent` : reprendre l'élément parent de l'original (passé seulement par l'action suivante d'une action à statuts). */
+export interface CopyOptions {
+  keepParent?: boolean | undefined;
+}
+
+/** Refus de `items.create` portant sur le parent seul (`checkParent` du module : code `VALIDATION`, détail au chemin `parentId`). */
+function isParentRefusal(e: unknown): boolean {
+  const err = e as { code?: unknown; details?: unknown };
+  return err?.code === 'VALIDATION' && Array.isArray(err.details) && err.details.some((d) => (d as { path?: unknown } | null)?.path === 'parentId');
 }
 
 function failureOf(stage: CopyStage, e: unknown): CopyFailure {
@@ -102,8 +118,9 @@ export async function runCardCopy(
   type: ObjectTypeDef,
   placement: CopyPlacement | null,
   rights: CopyRights,
+  options: CopyOptions = {},
 ): Promise<CopyResult> {
-  const result: CopyResult = { item: null, placed: false, labelsTotal: 0, labelsDone: 0, entriesTotal: 0, entriesDone: 0, failures: [] };
+  const result: CopyResult = { item: null, placed: false, labelsTotal: 0, labelsDone: 0, entriesTotal: 0, entriesDone: 0, parentDropped: false, failures: [] };
   let source: Awaited<ReturnType<typeof readCopySource>>;
   try {
     source = await readCopySource(call, item, type, rights);
@@ -115,11 +132,23 @@ export async function runCardCopy(
   result.labelsTotal = recipe.labelNames.length;
   result.entriesTotal = recipe.entries.length;
   let copy: Item;
+  const base = { projectId: item.projectId, typeKey: recipe.typeKey, title: recipe.title, fields: recipe.fields };
+  const parentId = options.keepParent ? item.parentId : undefined;
   try {
-    copy = (await call('items.create', { projectId: item.projectId, typeKey: recipe.typeKey, title: recipe.title, fields: recipe.fields })) as Item;
+    copy = (await call('items.create', parentId ? { ...base, parentId } : base)) as Item;
   } catch (e) {
-    result.failures.push(failureOf('create', e));
-    return result;
+    // Parent refusé (supprimé, ou refusé par `checkParent`) : un seul second essai, sans parent ; tout autre refus reste un échec.
+    if (!parentId || !isParentRefusal(e)) {
+      result.failures.push(failureOf('create', e));
+      return result;
+    }
+    try {
+      copy = (await call('items.create', base)) as Item;
+      result.parentDropped = true;
+    } catch (e2) {
+      result.failures.push(failureOf('create', e2));
+      return result;
+    }
   }
   result.item = copy;
   if (placement && placement.rank !== null && (placement.columnId === null ? rights.reorder : rights.placeCard)) {

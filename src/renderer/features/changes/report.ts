@@ -4,7 +4,8 @@
  * - le plan est `planChangeReport` (`core/changes/report-plan.ts`), qui appelle le plan de GANTT-LIENS (`planSuccessorShift`) en boucle ;
  * - l'entrée vient du modèle du Gantt (`buildGanttModel` : périodes, jalons, catégories, dépendances), les jours de chaque élément de `rowDaysOf`
  *   (personne en charge, sinon l'équipe avec la mention) ;
- * - les clés réelles des dates sont lues par `planMove` du Gantt, décalées par `shiftWorkdays` du calendrier de l'élément (comme `successorWrites`) ;
+ * - les clés réelles des dates sont lues par `planMove` du Gantt, décalées par `shiftWorkdays` du calendrier de l'élément : aide commune
+ *   `shiftWritesOf` (`gantt-shift.ts`), la même que `successorWrites` (CH-12, BAO-15 demande 5) ;
  * - l'écriture est `writeShift` et l'annulation `undoChange` (`gantt-write.ts`) : un élément à la fois, avec son `rev` (un élément changé entre
  *   l'aperçu et la confirmation est refusé par le serveur : le report s'arrête et le dit) ; un seul « Annuler », à rebours, chaque élément relu.
  *
@@ -17,13 +18,13 @@ import type { ImpactValue } from '../../../core/changes/impacts';
 import type { Item, Link } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { DueDaysOf } from '../../../core/domain/automation-steps';
-import { shiftWorkdays } from '../../../core/domain/link-timing';
 import type { ShiftTask } from '../../../core/domain/successor-shift';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import type { WorkcalOrigin } from '../../../core/contracts/api/workcal';
 import { assigneeOf } from '../../../core/reminders/compute';
-import { buildGanttModel, planMove } from '../projects/gantt/gantt-model';
+import { buildGanttModel } from '../projects/gantt/gantt-model';
 import { rowDaysOf, type RowDays } from '../projects/gantt/gantt-row-days';
+import { shiftWritesOf } from '../projects/gantt/gantt-shift';
 import { undoChange, writeShift, type GanttCall, type ShiftUndo, type ShiftWrite } from '../projects/gantt/gantt-write';
 import * as G from '../projects/gantt/gantt-messages';
 import { REPORTED_LINK } from './load';
@@ -60,7 +61,7 @@ export function reportPlanOf(d: ReportData, change: { approved: boolean; delay: 
 
 export type ReportWrite = ShiftWrite & { ref: string; title: string; days: number; direct: boolean };
 
-/** Écritures d'un plan sur les clés réelles des dates ; un élément qu'on ne peut pas écrire est gardé avec la raison. */
+/** Écritures d'un plan sur les clés réelles des dates ; un élément qu'on ne peut pas écrire est gardé avec la raison (aide commune du Gantt, CH-12). */
 export function reportWrites(
   def: MethodDefinition,
   steps: readonly ReportStep[],
@@ -68,24 +69,12 @@ export function reportWrites(
   rowDays: ReadonlyMap<string, RowDays>,
   team: WorkCalendar,
 ): { writes: ReportWrite[]; kept: { ref: string; why: { text: string } }[] } {
-  const writes: ReportWrite[] = [];
-  const kept: { ref: string; why: { text: string } }[] = [];
-  for (const step of steps) {
-    const item = itemOf(step.id);
-    if (!item) {
-      // Jamais l'identifiant interne à l'écran : la phrase existante du Gantt (relance 1).
-      kept.push({ ref: 'Un élément', why: { text: G.ITEM_GONE } });
-      continue;
-    }
-    const cal = rowDays.get(step.id)?.calendar ?? team;
-    const p = planMove(def, item, (iso) => shiftWorkdays(cal, iso, step.days));
-    if (!p.ok) {
-      kept.push({ ref: item.ref, why: { text: p.why } });
-      continue;
-    }
-    writes.push({ item, fields: p.fields, before: p.before, ref: item.ref, title: item.title, days: step.days, direct: step.direct });
-  }
-  return { writes, kept };
+  const w = shiftWritesOf(def, steps, itemOf, rowDays, team);
+  return {
+    writes: w.writes.map(({ item, fields, before, step }) => ({ item, fields, before, ref: item.ref, title: item.title, days: step.days, direct: step.direct })),
+    // Jamais l'identifiant interne à l'écran : un élément introuvable se dit « Un élément » avec la phrase existante du Gantt (relance 1).
+    kept: w.kept.map((k) => ({ ref: k.item?.ref ?? 'Un élément', why: { text: k.why } })),
+  };
 }
 
 /** Sous-ensemble de `call` employé ici, celui du Gantt (essais : un faux, ou l'application réelle). */

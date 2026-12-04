@@ -98,25 +98,48 @@ export function successorWrites(
   if (plan.status === 'cycle') return { ok: false, why: M.SHIFT_CYCLE };
   if (plan.status === 'too_many') return { ok: false, why: M.SHIFT_TOO_MANY(plan.max) };
   if (plan.status === 'no_calendar') return { ok: true, writes: [], kept: [], note: M.SHIFT_NO_CALENDAR };
-  const writes: (ShiftWrite & { ref: string; days: number })[] = [];
-  const kept: { ref: string; why: M.KeptWhy | { text: string } }[] = plan.kept.map((k) => ({ ref: ctx.refOf(k.id), why: k.reason }));
-  for (const step of plan.shifts) {
-    const ref = ctx.refOf(step.id);
-    const item = ctx.currentItem(step.id);
+  const w = shiftWritesOf(ctx.def, plan.shifts, ctx.currentItem, ctx.rowDays, ctx.team!);
+  const writes = w.writes.map((x) => ({ item: x.item, fields: x.fields, before: x.before, ref: ctx.refOf(x.step.id), days: x.step.days }));
+  const kept: { ref: string; why: M.KeptWhy | { text: string } }[] = [...plan.kept.map((k) => ({ ref: ctx.refOf(k.id), why: k.reason })), ...w.kept.map((k) => ({ ref: ctx.refOf(k.step.id), why: { text: k.why } }))];
+  return { ok: true, writes, kept, note: daysNote(plan.shifts) };
+}
+
+/**
+ * Aide commune (CH-12, BAO-15 demande 5) : écritures des pas d'un plan de décalage — chaque élément relu (`itemOf`), ses clés réelles de dates lues par
+ * `planMove`, décalées de `days` jours de travail **de son calendrier** (`rowDays`, sinon l'équipe) par `shiftWorkdays`. Un élément introuvable
+ * (`M.ITEM_GONE`) ou que `planMove` refuse (sa raison) est gardé, dans l'ordre des pas. Appelée par le Gantt (`successorWrites`) et par le report d'une
+ * demande de changement (`reportWrites`), qui mettent chacun leurs références.
+ */
+export function shiftWritesOf<S extends { id: string; days: number }>(
+  def: MethodDefinition,
+  steps: readonly S[],
+  itemOf: (id: string) => Item | undefined,
+  rowDays: ReadonlyMap<string, RowDays>,
+  team: WorkCalendar,
+): { writes: (ShiftWrite & { item: Item; step: S })[]; kept: { step: S; item: Item | undefined; why: string }[] } {
+  const writes: (ShiftWrite & { item: Item; step: S })[] = [];
+  const kept: { step: S; item: Item | undefined; why: string }[] = [];
+  for (const step of steps) {
+    const item = itemOf(step.id);
     if (!item) {
-      kept.push({ ref, why: { text: M.ITEM_GONE } });
+      kept.push({ step, item, why: M.ITEM_GONE });
       continue;
     }
-    const cal = ctx.rowDays.get(step.id)?.calendar ?? ctx.team!;
-    const p = planMove(ctx.def, item, (iso) => shiftWorkdays(cal, iso, step.days));
+    const cal = rowDays.get(step.id)?.calendar ?? team;
+    const p = planMove(def, item, (iso) => shiftWorkdays(cal, iso, step.days));
     if (!p.ok) {
-      kept.push({ ref, why: { text: p.why } });
+      kept.push({ step, item, why: p.why });
       continue;
     }
-    writes.push({ item, fields: p.fields, before: p.before, ref, days: step.days });
+    writes.push({ item, fields: p.fields, before: p.before, step });
   }
-  const mentions = [...new Set(plan.shifts.map((s) => s.mention).filter((m): m is string => !!m))];
-  return { ok: true, writes, kept, note: mentions.length > 0 ? `Jours comptés : ${mentions.join(' ; ')}.` : null };
+  return { writes, kept };
+}
+
+/** Aide commune (CH-12) : phrase « Jours comptés : … » des mentions des pas (repli sur les jours de l'équipe), sans doublon ; `null` sans mention. */
+export function daysNote(steps: readonly { mention?: string | null }[]): string | null {
+  const mentions = [...new Set(steps.map((s) => s.mention).filter((m): m is string => !!m))];
+  return mentions.length > 0 ? `Jours comptés : ${mentions.join(' ; ')}.` : null;
 }
 
 /** Phrase d'un geste composé : l'annonce du geste, puis les éléments repoussés, les éléments non déplacés et la mention des jours. */

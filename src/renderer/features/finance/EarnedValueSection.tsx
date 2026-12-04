@@ -14,7 +14,7 @@
  *
  * Règle CH-12 : aucun calcul ici. Montants par `OutlookAmount` (BAO-8), indices par `formatIndex` (noyau), date par
  * `formatDateFr`, phrases, explications et notes du serveur montrées telles quelles, graphique par l'enveloppe commune
- * (`Chart`, barres ; la courbe est l'étape 3).
+ * (`Chart`, forme `line` du modèle commun de BAO-19 : courbe en S, étape 3, FINITIONS-D280 F1).
  */
 import './earned-value.css';
 import type { EarnedValueSummary } from '../../../core/contracts/api/finance';
@@ -70,17 +70,21 @@ function decide(state: Pick<QueryState<EarnedValueLoad>, 'data' | 'error'>, proj
   return state_ && typeof s.message === 'string' && s.message !== '' ? { kind: 'message', state: state_, message: s.message } : NONE;
 }
 
-/** Graphique : barres des valeurs cumulées par période, telles que le serveur les rend (valeur absente : jamais dessinée comme 0). */
+/**
+ * Graphique : courbe en S (BAO-24 étape 3) des valeurs cumulées par période, telles que le serveur les rend ; forme `line` du
+ * modèle commun (une valeur absente y est un trou, jamais 0). Mêmes séries, tons et mots que le tableau ; il remplace les barres.
+ * La valeur planifiée en pointillé : ses tons `planned` et `progress` sont proches et une courbe n'a pas les motifs des barres.
+ */
 export function earnedValueChartModel(s: EarnedValueSummary): ChartModel {
   return {
-    title: 'Valeur acquise : cumuls par période',
+    title: 'Valeur acquise : courbe en S des cumuls par période',
     categoryHeader: 'Période',
     categoryNoun: ['période', 'périodes'],
     categories: s.periods.map((p) => p.label),
     series: [
-      { key: 'plannedCumulative', label: 'Valeur planifiée cumulée', tone: 'planned', values: s.periods.map((p) => p.plannedCumulative) },
-      { key: 'earnedCumulative', label: 'Valeur acquise cumulée', tone: 'progress', values: s.periods.map((p) => p.earnedCumulative) },
-      { key: 'actualCumulative', label: 'Coût réel cumulé', tone: 'actual', values: s.periods.map((p) => p.actualCumulative) },
+      { key: 'plannedCumulative', shape: 'line', dashed: true, label: 'Valeur planifiée cumulée', tone: 'planned', values: s.periods.map((p) => p.plannedCumulative) },
+      { key: 'earnedCumulative', shape: 'line', label: 'Valeur acquise cumulée', tone: 'progress', values: s.periods.map((p) => p.earnedCumulative) },
+      { key: 'actualCumulative', shape: 'line', label: 'Coût réel cumulé', tone: 'actual', values: s.periods.map((p) => p.actualCumulative) },
     ],
     unit: { kind: 'amount', currency: s.currency },
   };

@@ -7,6 +7,11 @@
  *   décalage (GANTT-LIENS) : portés par la vue du lien et l'entrée du calcul **seulement s'ils diffèrent** de « fin → début, 0 jour ».
  * - Écriture : clés réelles des rôles (`startKeyOf`, `dueKeyOf`) et valeurs réellement écrites, jamais la période complétée par `planningSpan`
  *   (qui remplace un rôle absent par l'autre et remet dans l'ordre deux dates inversées).
+ * - Arbre (FINITIONS-D280 F2, BAO-2 demande 6) : seulement si un élément du Planning a un sous-élément du Planning (`buildWbsTree`) ; sinon les
+ *   lignes sont exactement celles d'avant. Chaque parent est suivi de ses sous-éléments (même ordre des frères qu'avant : numéro de la référence) ;
+ *   sa barre est **calculée** par `computeWbsRollups` (début le plus tôt, fin la plus tardive des sous-éléments), jamais écrite, et ne se déplace
+ *   pas (proposition de la question 2 de BAO-2, ouverte chez le propriétaire). Un élément retenu par le filtre garde ses ancêtres, « hors filtre ».
+ *   Le calcul (chemin critique, marges) et le plan de repoussement restent sur les dates propres de chaque élément, inchangés.
  */
 import type { Item, Link, PhaseState } from '../../../../core/contracts/entities';
 import type { MethodDefinition, StateCategory } from '../../../../core/contracts/method';
@@ -18,6 +23,8 @@ import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { planningSpan } from '../../../../core/domain/workday-spans';
+import { computeWbsRollups } from '../../../../core/domain/wbs-rollup';
+import { buildWbsTree, type WbsNode } from '../../../../core/domain/wbs-tree';
 import { END_BEFORE_START, NO_DATE_ROLE, NO_START_ROLE, NO_START_VALUE } from './gantt-messages';
 
 export interface GanttRow {
@@ -33,6 +40,19 @@ export interface GanttRow {
   category: StateCategory | null;
   /** Personne en charge (rôle « responsable », `assigneeOf`) ; `null` : l'équipe. */
   assignee: string | null;
+  /** Arbre seulement (champs absents d'un projet sans sous-élément) : niveau, 1 à la racine. */
+  level?: number;
+  /** Arbre : ligne du parent affiché, `null` à la racine. */
+  parentRow?: string | null;
+  /** Arbre : parent (élément qui a des sous-éléments) — barre calculée, jamais déplacée ni redimensionnée. */
+  hasChildren?: boolean;
+  /** Arbre : parent dont des sous-éléments sont dans le diagramme — déplié (vrai) ou plié (faux) ; absent sinon. */
+  expanded?: boolean;
+  /** Arbre, parent : dates propres (`planningSpan`), `null` sans date ; et mention de `wbs-rollup` quand elles ne couvrent pas les sous-éléments. */
+  own?: { start: string; end: string } | null;
+  ownOutside?: boolean;
+  /** Arbre : ancêtre gardé pour un élément retenu par le filtre. */
+  outOfFilter?: boolean;
 }
 
 /** Jalon de phase : identifiant de ligne réservé, jamais celui d'un élément. */
@@ -86,6 +106,8 @@ export interface GanttModelInput {
   projectItems: readonly Item[];
   links: readonly Link[] | null;
   phases: readonly PhaseState[] | null;
+  /** Parents pliés (état de l'écran, rien d'enregistré) : leurs sous-éléments ne sont pas montrés. */
+  collapsed?: ReadonlySet<string>;
 }
 
 const refNumber = (ref: string): number => {
@@ -96,25 +118,66 @@ const refNumber = (ref: string): number => {
 export function buildGanttModel(a: GanttModelInput): GanttModel {
   const rows: GanttRow[] = [];
   const unplanned: Item[] = [];
-  const sorted = [...a.kept].sort((x, y) => refNumber(x.ref) - refNumber(y.ref) || (x.ref < y.ref ? -1 : x.ref > y.ref ? 1 : 0));
-  for (const item of sorted) {
-    const span = planningSpan(a.def, item);
-    if (!span) {
-      unplanned.push(item);
-      continue;
+  const byRef = (x: Item, y: Item) => refNumber(x.ref) - refNumber(y.ref) || (x.ref < y.ref ? -1 : x.ref > y.ref ? 1 : 0);
+  const rowOf = (item: Item, span: { start: string; end: string }, milestone: boolean): GanttRow => ({
+    id: item.id,
+    ref: item.ref,
+    title: item.title,
+    start: milestone ? span.end : span.start,
+    end: span.end,
+    milestone,
+    phase: false,
+    category: stateCategory(a.def, item.typeKey, item.state),
+    assignee: assigneeOf(a.def, item),
+  });
+  const viewIds = new Set(a.viewItems.map((i) => i.id));
+  const tree = buildWbsTree(a.viewItems, { outsideIds: new Set(a.projectItems.filter((i) => !viewIds.has(i.id)).map((i) => i.id)) });
+  if (![...tree.byId.values()].some((n) => n.children.length > 0)) {
+    // Aucun sous-élément : exactement les lignes d'avant.
+    for (const item of [...a.kept].sort(byRef)) {
+      const span = planningSpan(a.def, item);
+      if (!span) {
+        unplanned.push(item);
+        continue;
+      }
+      rows.push(rowOf(item, span, isMilestoneType(a.def, item.typeKey)));
     }
-    const milestone = isMilestoneType(a.def, item.typeKey);
-    rows.push({
-      id: item.id,
-      ref: item.ref,
-      title: item.title,
-      start: milestone ? span.end : span.start,
-      end: span.end,
-      milestone,
-      phase: false,
-      category: stateCategory(a.def, item.typeKey, item.state),
-      assignee: assigneeOf(a.def, item),
-    });
+  } else {
+    const rollups = computeWbsRollups(a.def, tree.roots);
+    const keptIds = new Set(a.kept.map((i) => i.id));
+    const collapsed = a.collapsed ?? new Set<string>();
+    const keepNode = (n: WbsNode<Item>): boolean => keptIds.has(n.item.id) || n.children.some(keepNode);
+    /** Période montrée : celle des sous-éléments pour un parent (sinon ses dates propres), `planningSpan` pour une feuille. */
+    const spanOf = (n: WbsNode<Item>): { start: string; end: string } | null => {
+      const computed = n.children.length > 0 ? rollups.byId.get(n.item.id)?.dates : undefined;
+      return computed ? { start: computed.start, end: computed.end } : planningSpan(a.def, n.item);
+    };
+    const hasRows = (n: WbsNode<Item>): boolean => n.children.some((c) => keepNode(c) && (spanOf(c) !== null || hasRows(c)));
+    const walk = (nodes: readonly WbsNode<Item>[], level: number, parentRow: string | null) => {
+      for (const n of nodes.filter(keepNode).sort((x, y) => byRef(x.item, y.item))) {
+        const span = spanOf(n);
+        if (!span) {
+          // Sans période (ni propre ni calculée) : non planifié ; ses sous-éléments datés restent sous le parent affiché le plus proche.
+          if (keptIds.has(n.item.id)) unplanned.push(n.item);
+          walk(n.children, level, parentRow);
+          continue;
+        }
+        const hasKids = n.children.length > 0;
+        const row = rowOf(n.item, span, !hasKids && isMilestoneType(a.def, n.item.typeKey));
+        row.level = level;
+        row.parentRow = parentRow;
+        if (hasKids) {
+          row.hasChildren = true;
+          row.own = planningSpan(a.def, n.item);
+          row.ownOutside = rollups.byId.get(n.item.id)?.dates?.ownOutside ?? false;
+          if (hasRows(n)) row.expanded = !collapsed.has(n.item.id);
+        }
+        if (!keptIds.has(n.item.id)) row.outOfFilter = true;
+        rows.push(row);
+        if (hasKids && !collapsed.has(n.item.id)) walk(n.children, level + 1, n.item.id);
+      }
+    };
+    walk(tree.roots, 1, null);
   }
   for (const p of a.phases ?? []) {
     if (!p.plannedEnd || !isIsoDate(p.plannedEnd)) continue;

@@ -259,4 +259,18 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0010_mail_piece_jointe',
+    description: 'Connecteurs (chantier CF-COURRIEL-SUITES) : nom, taille et empreinte de la pièce jointe à un message de la messagerie du projet, gardés dans la trace de l’envoi',
+    up(db) {
+      db.exec(`
+        -- Message avec le compte rendu publié en pièce jointe (BAO-9, étape 2) : nom du fichier, taille et empreinte
+        -- SHA-256, jamais le contenu. NULL : message sans pièce, et toute ligne d'avant cette migration. Colonnes
+        -- ajoutées, aucune ligne réécrite, déclencheurs inchangés (trace en ajout seul, non modifiable).
+        ALTER TABLE connector_mail_sends ADD COLUMN attachment_name TEXT;
+        ALTER TABLE connector_mail_sends ADD COLUMN attachment_size INTEGER;
+        ALTER TABLE connector_mail_sends ADD COLUMN attachment_sha256 TEXT;
+      `);
+    },
+  },
 ];

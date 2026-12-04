@@ -160,3 +160,14 @@ export const LINK_CHANGED_SINCE = 'le lien a été changé depuis';
 export const BUSY = 'Un changement est en cours : réessayez dans un instant.';
 export const ITEM_GONE = 'Cet élément n’est plus dans la liste du projet : la vue va être relue.';
 export const ACCOUNT_UNREAD = 'Le compte de cet écran n’a pas pu être lu : jours de l’équipe.';
+
+/* -------------------------------------------------------------------------------------------------- Arbre (FINITIONS-D280 F2) */
+
+export const TREE_SENTENCE =
+  'Sous-éléments en retrait sous leur parent. La barre d’un parent est calculée à partir de ses sous-éléments (début le plus tôt, fin la plus tardive, annulés exclus) : elle ne se déplace pas et ne s’allonge pas ; changez les dates des sous-éléments, ou les dates propres du parent dans sa fiche.';
+export const PARENT_FIXED = 'Barre d’un parent : elle ne se déplace pas ici. Changez les dates des sous-éléments, ou les dates propres du parent dans sa fiche.';
+export const PARENT_COMPUTED = 'dates calculées des sous-éléments';
+export const OWN_OUTSIDE = 'dates propres plus courtes';
+export const ownDates = (own: { start: string; end: string } | null): string => (own ? `dates propres : ${formatDateFr(own.start)} → ${formatDateFr(own.end)}` : 'sans dates propres');
+export const OUT_OF_FILTER = 'hors filtre';
+export const foldLabel = (expanded: boolean, ref: string): string => (expanded ? `Replier ${ref}` : `Déplier ${ref}`);

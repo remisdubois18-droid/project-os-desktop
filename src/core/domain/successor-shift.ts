@@ -89,8 +89,8 @@ const ordered = (t: ShiftTask): TimedTask | null => {
   return { start: t.milestone ? end : start, end, milestone: t.milestone };
 };
 
-/** Dates de `t` repoussées de `k` jours de travail de `cal` ; `null` hors bornes. */
-function shifted(cal: WorkCalendar, t: TimedTask, k: number): TimedTask | null {
+/** Dates de `t` repoussées de `k` jours de travail de `cal` (jalon : d'un bloc, à sa date) ; `null` hors bornes. Aide commune (CH-12) : aussi appelée par le report d'une demande de changement (`core/changes/report-plan.ts`). */
+export function shifted(cal: WorkCalendar, t: TimedTask, k: number): TimedTask | null {
   if (t.milestone) {
     const d = shiftWorkdays(cal, t.end, k);
     return d === null ? null : { start: d, end: d, milestone: true };

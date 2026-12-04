@@ -13,6 +13,8 @@
  *   Microsoft 365 (appels imbriqués `meetings.get` et `meetings.exportMinutes`, droits du compte qui envoie compris ;
  *   dossier de travail privé effacé dans tous les cas). L'empreinte de l'accord couvre le message entier, pièce
  *   comprise, et la dernière version publiée. La garde « déjà envoyé » ne connaît pas la pièce (limite écrite).
+ *   La trace de l'envoi garde le nom, la taille et l'empreinte de la pièce (CF-COURRIEL-SUITES, BAO-9-D11), jamais
+ *   son contenu ; réussi ou en échec, comme la trace Microsoft 365.
  * - Mot de passe (d'application) commun aux deux serveurs, dans le coffre du poste, lié aux serveurs et à
  *   l'identifiant ; jamais dans l'espace ni dans un message d'erreur.
  */
@@ -74,6 +76,10 @@ interface SendRow {
   size: number;
   outcome: 'sent' | 'failed';
   error: string | null;
+  /** Pièce jointe (CF-COURRIEL-SUITES, `connectors.0010`) : `NULL` sans pièce et pour les lignes d'avant. */
+  attachment_name: string | null;
+  attachment_size: number | null;
+  attachment_sha256: string | null;
 }
 
 const originOf = (imap: ImapConfig, smtp: SmtpConfig | null) => `mail:${imap.host}:${imap.port}|${smtp ? `${smtp.host}:${smtp.port}` : '-'}`;
@@ -417,18 +423,22 @@ export class MailService {
     const secret = smtp.username ? this.secretOf(r) : null;
     const id = newId();
     const base = { id, account_id: r.id, at: this.s.now(), by_name: this.s.actor.name, recipients: JSON.stringify(mail.to), subject: mail.subject, body_sha256: sha256(new TextEncoder().encode(p.body)), size: preview.size };
+    // Pièce de l'envoi (BAO-9-D11) : nom, taille et empreinte du fichier joint, jamais son contenu ; `NULL` sans pièce.
+    const joined = { attachment_name: piece?.info.fileName ?? null, attachment_size: piece?.info.size ?? null, attachment_sha256: piece?.info.sha256 ?? null };
+    const INSERT_SEND =
+      'INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error, attachment_name, attachment_size, attachment_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
     try {
       await smtpSend(smtp, secret, mail);
     } catch (e) {
       const error = this.scrub(r.id, errorMessages(e).join(' '));
       this.s.tx(() => {
-        this.s.db.run('INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...Object.values({ ...base, outcome: 'failed', error }));
+        this.s.db.run(INSERT_SEND, ...Object.values({ ...base, outcome: 'failed', error, ...joined }));
         this.record(r, 'send_failed', `Envoi « ${mail.subject} » à ${plural(mail.to.length, 'destinataire', 'destinataires')} : échec (${error})`, { sendId: id });
       });
       throw new PosError(PosError.is(e) ? e.code : 'CONFLICT', error);
     }
     this.s.tx(() => {
-      this.s.db.run('INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...Object.values({ ...base, outcome: 'sent', error: null }));
+      this.s.db.run(INSERT_SEND, ...Object.values({ ...base, outcome: 'sent', error: null, ...joined }));
       this.record(r, 'sent', `Message « ${mail.subject} » envoyé à ${mail.to.join(', ')} par ${smtp.host} (accord explicite ; texte non conservé)`, {
         sendId: id,
         // BAO-9, étape 2 : la pièce jointe (nom, version, format, empreinte) et sa réunion ; jamais son contenu.
@@ -442,6 +452,6 @@ export class MailService {
     this.row(id);
     return this.s.db
       .all<SendRow>('SELECT * FROM connector_mail_sends WHERE account_id = ? ORDER BY at DESC, id DESC', id)
-      .map((x) => ({ id: x.id, accountId: x.account_id, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error }));
+      .map((x) => ({ id: x.id, accountId: x.account_id, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error, attachment: x.attachment_name ? { fileName: x.attachment_name, size: Number(x.attachment_size ?? 0), sha256: x.attachment_sha256 ?? '' } : null }));
   }
 }

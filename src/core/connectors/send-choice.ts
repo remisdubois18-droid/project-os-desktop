@@ -52,10 +52,8 @@ export function sendRoutes(mail: readonly MailAccount[], outlook: readonly M365A
 }
 
 /**
- * Adresses saisies, séparées par des virgules, des points-virgules ou des retours à la ligne.
- * Provisoire (demande D2 de BAO-9) : même règle que `splitAddresses` de `features/connectors/microsoft/shared.ts`, que
- * la boîte commune ne peut pas importer (isolement des modules d'interface) ; la coordination remplacera ce corps par
- * l'aide commune déplacée dans `core/connectors/`.
+ * Adresses saisies, séparées par des virgules, des points-virgules ou des retours à la ligne. **Seule copie** de cette règle
+ * (demande D2 de BAO-9, FINITIONS-D280 F3) : la boîte commune, l'onglet des comptes rendus et le panneau Microsoft l'appellent.
  */
 export function recipientsOf(text: string): string[] {
   return text

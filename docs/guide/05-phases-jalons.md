@@ -229,7 +229,12 @@ propres états « réussi » et « en échec ».
   inventée. La décision, la date de la décision et les signataires se saisissent dans la fenêtre : le logiciel n’en
   propose aucune, même s’il existe un procès-verbal précédent. Chaque procès-verbal est un nouveau document ;
   « Régénérer » garde les éléments retenus la première fois. Reliez « signataires » à un champ de type « personne » du
-  document, sinon les noms ne sont pas remplacés dans un export anonymisé (la fenêtre le rappelle). Le bouton n’apparaît
+  document, sinon les noms ne sont pas remplacés dans un export anonymisé (la fenêtre le rappelle). Une liste du modèle
+  que la recette ne limite pas à une campagne (réserves sans rôle « réserves » déclaré, exigences…) est **laissée vide**
+  pour le modèle proposé dont les correspondances sont lues, et la fenêtre le dit ; déclarez le rôle « réserves » pour la
+  rétablir. Si vous choisissez vous-même le modèle, ou si la lecture du modèle est refusée, les autres listes ne sont pas
+  limitées et la fenêtre le dit. Si la méthode relie une anomalie au cas de test, elle figure dans le procès-verbal de
+  chaque campagne qui exécute ce cas de test. Le bouton n’apparaît
   qu’avec le droit de générer un document, sur un projet qui n’est ni clôturé ni archivé. Limites : après la version 2 du
   modèle, générez un nouveau procès-verbal ; un modèle déjà ajouté en version 1 reste en version 1, sans liste des
   réserves (sa fiche signale la version 2) : ajoutez de nouveau le procès-verbal générique depuis la bibliothèque. Un poste

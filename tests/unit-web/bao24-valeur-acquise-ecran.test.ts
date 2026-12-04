@@ -160,13 +160,14 @@ describe('2b — section « Valeur acquise » : chiffres du serveur, tels quels'
     expect(rows[3]![0]).toMatch(/période de la date d’état/);
   });
 
-  it('graphique : barres des cumuls par période (tons `planned`, `progress`, `actual`), valeurs du serveur, aucune courbe', () => {
+  it('graphique : courbe en S des cumuls par période (BAO-24 étape 3 ; tons `planned`, `progress`, `actual`), valeurs du serveur, aucune barre', () => {
     const s = shown();
     const m = earnedValueChartModel(s);
-    expect(m.series.map((x) => [x.label, x.tone, x.shape])).toEqual([
-      ['Valeur planifiée cumulée', 'planned', undefined],
-      ['Valeur acquise cumulée', 'progress', undefined],
-      ['Coût réel cumulé', 'actual', undefined],
+    expect(m.title).toBe('Valeur acquise : courbe en S des cumuls par période');
+    expect(m.series.map((x) => [x.label, x.tone, x.shape, x.dashed])).toEqual([
+      ['Valeur planifiée cumulée', 'planned', 'line', true],
+      ['Valeur acquise cumulée', 'progress', 'line', undefined],
+      ['Coût réel cumulé', 'actual', 'line', undefined],
     ]);
     expect(m.categories).toEqual(s.periods.map((p) => p.label));
     expect(m.series.map((x) => x.values)).toEqual([
@@ -376,9 +377,10 @@ describe('2b — mots de l’outil, montage et styles', () => {
     expect(fs.readFileSync('src/renderer/features/finance/finance.css', 'utf8')).not.toContain('finance-ev');
   });
 
-  it('aucun calcul à l’écran : ni règle d’arrondi, ni calcul du noyau, ni courbe dans la section', () => {
+  it('aucun calcul à l’écran : ni règle d’arrondi, ni calcul du noyau ; la courbe est la forme du modèle commun (aucun dessin propre)', () => {
     const src = fs.readFileSync('src/renderer/features/finance/EarnedValueSection.tsx', 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-    expect(src).not.toMatch(/computeEarnedValue|roundAmount|toFixed|Math\.|reduce\(|shape\s*:/);
+    expect(src).not.toMatch(/computeEarnedValue|roundAmount|toFixed|Math\.|reduce\(|echarts|<svg|<path/);
+    expect(src.match(/shape: 'line'/g)?.length).toBe(3);
     expect(src).toMatch(/formatIndex/);
   });
 });

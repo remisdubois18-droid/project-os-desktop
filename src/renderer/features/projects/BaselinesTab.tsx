@@ -8,7 +8,7 @@ import type { Baseline, BaselineBudgetComparison, BaselineComparison } from '../
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { workdayGap } from '../../../core/domain/workday-spans';
 import type { ResolvedCalendar } from '../../../core/domain/workcal-resolve';
-import { findState, findWorkflow } from '../../../core/domain/method-model';
+import { approvedChanges } from '../../../core/changes/impacts';
 import { formatAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -25,12 +25,6 @@ import { useReadsEachItem } from './reads-each-item';
 /** Vrai si la méthode du projet porte des demandes de changement (onglet affiché). */
 export function hasChangeType(ctx: ProjectContext): boolean {
   return ctx.method.definition.objectTypes.some((t) => t.traits.includes('change'));
-}
-
-function approvedChanges(ctx: ProjectContext) {
-  const def = ctx.method.definition;
-  const changeTypes = new Set(def.objectTypes.filter((t) => t.traits.includes('change')).map((t) => t.key));
-  return ctx.items.filter((i) => changeTypes.has(i.typeKey) && findState(findWorkflow(def, i.typeKey), i.state)?.category === 'done');
 }
 
 function show(value: unknown): string {
@@ -240,7 +234,7 @@ function Comparison({ comparison, ctx, calendar }: { comparison: BaselineCompari
 function CaptureDialog({ ctx, baselines, onClose }: { ctx: ProjectContext; baselines: Baseline[]; onClose: () => void }) {
   const toast = useToast();
   const used = new Set(baselines.map((b) => b.changeId).filter(Boolean));
-  const candidates = approvedChanges(ctx).filter((c) => !used.has(c.id));
+  const candidates = approvedChanges(ctx.method.definition, ctx.items).filter((c) => !used.has(c.id));
   const [changeId, setChangeId] = useState(candidates[0]?.id ?? '');
   const initialLabel = (id: string) => {
     const c = candidates.find((x) => x.id === id);
@@ -330,7 +324,7 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
   if (!list) return baselines.error ? <ErrorBanner error={baselines.error} /> : <Spinner />;
   const itemsById = new Map(ctx.items.map((i) => [i.id, i]));
   const used = new Set(list.map((b) => b.changeId).filter(Boolean));
-  const pending = approvedChanges(ctx).filter((c) => !used.has(c.id));
+  const pending = approvedChanges(ctx.method.definition, ctx.items).filter((c) => !used.has(c.id));
 
   return (
     <div className="baselines-tab">
