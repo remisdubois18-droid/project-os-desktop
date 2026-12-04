@@ -165,7 +165,7 @@ export const ACCOUNT_UNREAD = 'Le compte de cet écran n’a pas pu être lu : j
 
 export const TREE_SENTENCE =
   'Sous-éléments en retrait sous leur parent. La barre d’un parent est calculée à partir de ses sous-éléments (début le plus tôt, fin la plus tardive, annulés exclus) : elle ne se déplace pas et ne s’allonge pas ; changez les dates des sous-éléments, ou les dates propres du parent dans sa fiche.';
-export const PARENT_FIXED = 'Barre d’un parent : elle suit ses sous-éléments et ne se déplace pas ici. Changez les dates des sous-éléments, ou les dates propres du parent dans sa fiche.';
+export const PARENT_FIXED = 'Barre d’un parent : elle ne se déplace pas ici. Changez les dates des sous-éléments, ou les dates propres du parent dans sa fiche.';
 export const PARENT_COMPUTED = 'dates calculées des sous-éléments';
 export const OWN_OUTSIDE = 'dates propres plus courtes';
 export const ownDates = (own: { start: string; end: string } | null): string => (own ? `dates propres : ${formatDateFr(own.start)} → ${formatDateFr(own.end)}` : 'sans dates propres');

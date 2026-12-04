@@ -23,7 +23,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   ) as Promise<T>;
 }
 type ItemLite = { id: string; ref: string; title: string; rev: number; fields: Record<string, unknown> };
-const PARENT_FIXED = 'Barre d’un parent : elle suit ses sous-éléments et ne se déplace pas ici. Changez les dates des sous-éléments, ou les dates propres du parent dans sa fiche.';
+const PARENT_FIXED = 'Barre d’un parent : elle ne se déplace pas ici. Changez les dates des sous-éléments, ou les dates propres du parent dans sa fiche.';
 
 test('Gantt en arbre : retrait, barre de parent calculée et fixe, plier au clavier, parent successeur, thème sombre', async () => {
   test.setTimeout(300_000);
