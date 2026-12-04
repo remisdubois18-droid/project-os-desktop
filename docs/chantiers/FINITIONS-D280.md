@@ -187,6 +187,93 @@
 
 ### Journal de F2
 
+**2026-12-04 — F2 livrée sur `claude/finitions-f2-gantt-arbre` (deux commits, un par point).** *(Session F2.)*
+
+- **Contrôle des chevauchements** : début et fin, `node scripts/controle/check-overlaps.mjs --statique --chantier FINITIONS-D280` →
+  « **aucun chevauchement trouvé** » (les quatre signes « à examiner » visent F3 et F4, aucun F2). `git fetch --all --prune`, puis
+  `git diff --name-only HEAD...<branche>` de toutes les branches distantes sur les fichiers de F2 : aucune ne les touche (F3 n'était
+  pas encore poussée en fin de tranche). La tête `claude/orch-sauvegarde` a reçu `93371cf90` (relecture de F3) pendant la tranche :
+  non fusionnée ici.
+- **Relevé des lignes citées, sur la tête** : `shifted` est l. 92-100 de `successor-shift.ts` (fiche BAO-15 : 93-101) ; `pushed` l. 76-86
+  de `report-plan.ts`, la boucle l. 103-117 et la phrase l. 118 de `gantt-shift.ts`, `reportWrites` l. 64-88 de `report.ts`,
+  `buildPreview` l. 83 et 89 de `ReportSection.tsx` : inchangés. Fiche BAO-2 : `gantt-messages.ts` l. 15-16 (Alt + Maj + flèches,
+  « allonger ») inchangées.
+
+**Point 1 — Gantt en arbre (BAO-2 demande 6 ; UC-16, UC-19)**, commit `8eba3943c`.
+
+- Fichiers : `gantt-model.ts` (lignes de l'arbre), `gantt-tasks.ts` (nouveau : barres passées à SVAR, sorties de `GanttView.tsx`),
+  `GanttFold.tsx` (nouveau : bouton plier / déplier), `GanttView.tsx`, `gantt-messages.ts`, `gantt.css` ; essais
+  `tests/unit-web/gantt-arbre.test.ts` (12), `tests/e2e/gantt-arbre.spec.ts` (1) ; guide 04, « ### Le Gantt » (paragraphe
+  « Sous-éléments (Gantt en arbre) »).
+- **Règles appliquées (consigne)** : arbre seulement si un élément du Planning a un sous-élément du Planning (`buildWbsTree`, parent hors
+  de la vue = `outsideIds`, comme la vue Arbre) ; sinon le code d'avant, tel quel. Barre d'un parent = `computeWbsRollups(...).dates`
+  (aucune seconde règle), **jamais écrite** ; refusée à la souris (`update-task`) et au clavier (Alt + flèches, Alt + Maj + flèches)
+  avant toute écriture, avec la phrase `PARENT_FIXED` ; mention `ownOutside` (« dates propres plus courtes ») dans le texte de la barre
+  et dans la liste ; pli par un bouton (`aria-expanded`, « Replier / Déplier R-n »), état `useState` de l'écran, rien d'enregistré ;
+  aucun raccourci nouveau, ni abaisser ni remonter dans le Gantt ; chemin critique (`critical-path.ts` non touché), liens et
+  repoussement sur les dates propres, inchangés (`cpmTasks`, `cpmLinks`, `planTasks` identiques avec ou sans parents : essai).
+  Les autres appelants de `buildGanttModel` (report des changements, nivellement `LevelingTab.tsx`, déplacement au calendrier
+  `use-calendar-move.tsx`) ne lisent que ces trois champs : aucun effet.
+- **Propositions (choix visibles que la consigne ne tranche pas, au plus prudent ; au propriétaire)** :
+  1. ordre des frères = ordre actuel du Gantt (numéro de la référence), pas le `rank` de la vue Arbre : un projet sans sous-élément
+     garde exactement son ordre ;
+  2. toute ligne qui a un sous-élément du Planning est un parent (barre fixe), même si ses sous-éléments sont sans dates ; sa barre est
+     alors celle de ses dates propres (repli de `wbs-rollup`), toujours fixe ; un parent sans aucune date → « Non planifiés », ses
+     sous-éléments datés restent montrés sous le parent affiché le plus proche ;
+  3. filtre : comme la vue Arbre, un élément retenu garde ses ancêtres, marqués « hors filtre » ; la barre d'un parent reste celle de
+     **tous** ses sous-éléments (filtrés ou non, pliés ou non) ;
+  4. ligne d'un parent dans la liste : « Début » et « Fin » = dates calculées ; « Durée », marges et « Critique » = calcul sur ses
+     dates propres (calcul inchangé), avec la mention « dates calculées des sous-éléments ; dates propres : … » ;
+  5. SVAR reçoit une liste à plat dans l'ordre de l'arbre (aucun champ `parent`, aucun type `summary` de SVAR, qui recalcule et déplace
+     les enfants) ; la barre d'un parent est dessinée à part (fond `--text-2`, bouts en crochet) ;
+  6. chemin critique « seules les feuilles » (fiche BAO-2 l. 473-474) : **non fait**, reste au propriétaire ; question 2 de BAO-2
+     (dates de parent calculées, jamais écrites) : appliquée comme proposition, dite au guide.
+- **Vérifications** :
+  - `npx vitest run tests/unit-web/gantt-arbre.test.ts` → 12/12 (rouge avant le code : module `GanttFold` introuvable) ;
+  - mutations de `gantt-model.ts`, toutes tuées : barre = dates propres (6 rouges), pli ignoré (1), arbre toujours (2), « hors filtre »
+    oublié (1), mention `ownOutside` oubliée (2) ;
+  - rejeu sans retouche : `bao3-bascule-gantt`, `gantt-liens-ecran`, `gantt-liens-suites-bao3`, `bao3-adaptateur-gantt`,
+    `bao3-ecriture-gantt`, `gantt-liens-chemin-critique`, `gantt-liens-decalage`, `gantt-liens-historique-portefeuille`,
+    `bao2-arbre-vue` → 10 fichiers, 98/98 ; aucune attente de `bao3-bascule-gantt.test.ts` ni de `bao3-gantt.spec.ts` changée (aucun
+    projet à sous-tâches n'y figure) ;
+  - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/gantt-arbre.spec.ts
+    tests/e2e/bao3-gantt.spec.ts tests/e2e/gantt-liens.spec.ts tests/e2e/changements-report-planning.spec.ts` → 7/7 (ordre,
+    niveaux, barre 15 → 22 et dates propres, refus clavier et souris sans écriture, Tab puis Entrée plie, Espace déplie, aucune
+    écriture du pli, parent successeur repoussé sur ses dates propres et barre restée 15 → 22, thème sombre) ; copies d'écran
+    `test-results/screens/gantt-arbre.png`, `gantt-arbre-liste.png`, `gantt-arbre-sombre.png` (non versionnées) ;
+  - `npm run typecheck` et `npm run lint:boundaries` verts.
+
+**Point 2 — aides communes des décalages (BAO-15 demande 5, CH-12)**, commit `42c3dc79d`.
+
+- `shifted` exporté de `src/core/domain/successor-shift.ts` (seule ligne touchée : `export` et son commentaire) ; `pushed`
+  (`report-plan.ts`) l'appelle (la remise en ordre de deux dates inversées y reste) ; import `shiftWorkdays` retiré.
+- `gantt-shift.ts` : `shiftWritesOf(def, steps, itemOf, rowDays, team)` (boucle d'écritures) et `daysNote(steps)` (« Jours comptés : … ») ;
+  appelées par `successorWrites` (Gantt), `reportWrites` (`report.ts`) et `buildPreview` (`ReportSection.tsx`, appel seulement). Chaque
+  appelant met ses références comme avant (Gantt : `refOf` ; report : `item.ref`, « Un élément » pour un introuvable).
+- **Aucun changement de comportement** : sans retouche, `changements-report-planning` (unitaire et intégration), `changements-report`,
+  `changements-report-budget` (trois), `bao26-nivellement`, `changements-config`, `realign-report`, `gantt-liens-*`,
+  `bao3-ecriture-gantt` → verts (81 + 81 essais en deux lancements) ; e2e `changements-report-planning.spec.ts` 2/2.
+- **Mutations** : sur `shifted` (fin + 1) → rouges dans `gantt-liens-decalage`, `gantt-liens-ecran`, `changements-report-planning`,
+  `changements-report` (les deux appelants) ; sur `shiftWritesOf` (jours de l'équipe toujours ; refus de `planMove` perdu) et `daysNote`
+  (séparateur) → **aucun essai existant ne rougissait** (107/107) : essai nouveau `tests/unit-web/gantt-aides-decalage.test.ts` (3), qui
+  rougit chez les deux appelants pour ces trois mutations ; « introuvable perdu » ne rougit que côté report (le Gantt relit toujours
+  ses éléments dans cet essai).
+
+**Limites** : pas de flèche de SVAR entre un parent plié et un sous-élément caché (le lien reste dans la liste) ; la barre d'un parent
+ne porte pas l'avancement cumulé (non demandé) ; le pli est perdu en quittant l'écran (voulu : rien d'enregistré) ; pas de recette
+Windows.
+
+**Demandes (P-6, P-9)** :
+1. **Guide 04, l. 105** (section « Sous-éléments et découpage du projet », hors de « ### Le Gantt ») : « Pas d'arbre dans le Gantt ni
+   dans les exports pour l'instant » est devenu faux pour le Gantt. Proposition : « Pas d'arbre dans les exports pour l'instant ; le
+   Gantt montre l'arbre (voir « Le Gantt ») ; une copie partielle montre l'arbre à plat. » — à la coordination (F2 n'écrit pas hors de
+   sa section).
+2. **Propriétaire** : question 2 de BAO-2 (dates de parent calculées, jamais écrites, barre fixe) et chemin critique « seules les
+   feuilles » ; propositions 1 à 5 ci-dessus.
+3. **Annonce P-6** : fichiers de GANTT-LIENS (intégré, sans session) touchés comme attribués : `successor-shift.ts` (export seul),
+   `gantt-shift.ts` ; de BAO-15 : `report-plan.ts`, `report.ts`, `ReportSection.tsx` (appel des aides seulement).
+
+
 ### Journal de F3
 
 ### Journal de F4
