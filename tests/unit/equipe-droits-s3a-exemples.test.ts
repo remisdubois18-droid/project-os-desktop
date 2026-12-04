@@ -4,10 +4,10 @@
  * réglages admis par le schéma du contrat ; jamais plus que « Partage : Modification ».
  */
 import { describe, expect, it } from 'vitest';
-import { BASE_PROFILES, EXAMPLE_PROFILES, compileProfile, mergeProfiles } from '../../src/core/access';
+import { BASE_PROFILES, EXAMPLE_PROFILES, compileProfile, mergeProfiles, type GridTypeDef } from '../../src/core/access';
 import { accessProfileSchema } from '../../src/core/contracts/api/access';
 
-const TYPES = [
+const TYPES: GridTypeDef[] = [
   { key: 'action', traits: ['action'] },
   { key: 'risque', traits: ['risk'] },
   { key: 'depense', traits: ['cost'] },
