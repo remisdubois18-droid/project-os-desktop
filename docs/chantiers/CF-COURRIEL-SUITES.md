@@ -165,6 +165,13 @@ les essais de l'export anonymisé (`sav-anon*`) ; un vitest à la fois ; `npm ru
     changement du point 3 (formulaire d'avant), 1 réussi après.
   - `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `cf-courriel-suites-envoi`, `connectors-mail`,
     `bao9-compte-rendu-smtp`, `bao9-envoi-courriel` : 5 réussis.
+  - `npx vitest run` (suite entière, une passe, après le point 3) : 2 180 fichiers réussis, 2 en échec, 5 ignorés
+    (24 948 essais réussis, 2 en échec). Les deux échecs sont hors des fichiers du chantier et de ce qu'il touche :
+    `tests/unit-web/ui-sombre-clair-identique.test.ts` (« la base est lisible (historique git présent) » : le commit de
+    base n'est pas dans le dépôt de la session, dont l'histoire est tronquée) et `tests/unit/bao3-garde-licence.test.ts`
+    (mot `summary` trouvé dans `GanttView.tsx`, fichier non modifié par ce chantier). Non rejoués sur la tête d'avant le
+    chantier : « antérieurs au chantier » est une déduction (fichiers non touchés), pas un résultat vérifié. Signalés à la
+    coordination, non corrigés (hors attribution).
 - **Limites** :
   - Serveurs IMAP/SMTP simulés seulement : aucun serveur de messagerie réel, aucune exécution sous Windows.
   - L'épinglage au compte (`callFor`) dans `MailPanel` n'est pas exercé en équipe par un e2e de ce panneau ; la règle est
