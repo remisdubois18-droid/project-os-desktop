@@ -188,7 +188,7 @@ export function parseRichText(text: string): RichBlock[] {
 
 const plain = (spans: readonly RichSpan[]): string => spans.map((s) => s.text).join('');
 
-/** Le texte sans marques (`**`, `*`, `++`, `## `) ; d'un lien, son texte sans son adresse ; les puces `- ` et les numéros de liste sont gardés (numérotés de 1). Rien ne l'utilise encore : il attend une demande (P6). */
+/** Le texte sans marques (`**`, `*`, `++`, `## `) ; d'un lien, son texte sans son adresse ; les puces `- ` et les numéros de liste sont gardés (numérotés de 1). Employé par la recherche globale et le filtre du tableau (EDITEUR-D4, FINITIONS-D280 F3). */
 export function renderPlain(text: string): string {
   return parseRichText(text)
     .map((b) => {

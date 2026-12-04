@@ -12,11 +12,13 @@
  * comme à l'écran) ; le document le dit.
  */
 import type { Indicator, PortfolioOverview, PortfolioProjectRow } from '../contracts/api/portfolio';
+import type { WeatherLevel } from '../contracts/api/reports';
 import type { ProjectStatus } from '../contracts/entities';
 import { formatDateFr } from '../domain/dates';
 import { plural } from '../domain/text';
 import { paidOverrunAlertLabel } from '../finance/budget-export';
 import { formatAmount } from '../finance/format';
+import { weatherText } from '../reports/weather';
 import { NO_VALUE } from './dashboard-print';
 import type { PrintDocument, PrintTable } from './print-html';
 
@@ -45,10 +47,13 @@ function priorityRow(r: PortfolioProjectRow): string[] {
   ];
 }
 
-function detailRow(r: PortfolioProjectRow): string[] {
+function detailRow(r: PortfolioProjectRow, weather: ReadonlyMap<string, WeatherLevel> | null | undefined): string[] {
   const budget = (k: 'planned' | 'committed' | 'actual') => cell(r.budget, (b) => money(b[k], b.currency));
+  const level = weather?.get(r.projectId);
   return [
     projectLabel(r),
+    // Météo du dernier point (BAO-7-D16) : mots de l'écran (`weatherText`) ; « — » sans point, sans lecture ou au-delà de la borne.
+    level ? weatherText(level) : NO_VALUE,
     `${r.methodName} v${r.methodVersion}`,
     cell(r.phase, (p) => `${p.label}${p.position !== null ? ` (${p.position}/${p.count})` : ''}`),
     cell(r.risks, (x) => String(x.open)),
@@ -67,9 +72,14 @@ export interface PortfolioPrintInput {
   /** Projets affichés, déjà croisés avec `overview.rows` par l'appelant (ordre du portefeuille). */
   rows: PortfolioProjectRow[];
   footer: string;
+  /**
+   * Météo du dernier point de chaque projet (`report.latestByProject`, lue par l'appelant sous les droits du compte ; FINITIONS-D280 F3,
+   * BAO-7-D16). Absente, `null` ou sans entrée pour un projet : « — » (compte qui ne lit pas la météo, projet sans point, au-delà de la borne).
+   */
+  weather?: ReadonlyMap<string, WeatherLevel> | null | undefined;
 }
 
-export function portfolioPrintDocument({ overview, rows, footer }: PortfolioPrintInput): PrintDocument {
+export function portfolioPrintDocument({ overview, rows, footer, weather }: PortfolioPrintInput): PrintDocument {
   const scope = overview.includeClosed ? 'actifs, clôturés et archivés' : 'actifs';
   const tables: PrintTable[] = [
     {
@@ -79,8 +89,8 @@ export function portfolioPrintDocument({ overview, rows, footer }: PortfolioPrin
     },
     {
       heading: 'Détails par projet',
-      columns: ['Projet', 'Méthode', 'Étape', 'Risques ouverts', 'Niveau le plus élevé', 'Budget prévu', 'Budget commandé', 'Budget payé', 'Dépassement', 'Dépassement du payé', 'Dernière activité'],
-      rows: rows.map(detailRow),
+      columns: ['Projet', 'Météo', 'Méthode', 'Étape', 'Risques ouverts', 'Niveau le plus élevé', 'Budget prévu', 'Budget commandé', 'Budget payé', 'Dépassement', 'Dépassement du payé', 'Dernière activité'],
+      rows: rows.map((r) => detailRow(r, weather)),
     },
     {
       heading: `Synthèses du portefeuille — ${plural(overview.rows.length, 'projet retenu', 'projets retenus')} par le filtre (${scope}) ; la recherche et les filtres d’affichage ne les modifient pas`,

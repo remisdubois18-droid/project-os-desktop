@@ -11,17 +11,18 @@ import { M365_MINUTES_FORMATS, type M365Account, type M365InvitePreview, type M3
 import { invitationDefaults } from '../../../../core/connectors/microsoft/invitation';
 import { mimeForDisplay } from '../../../../core/connectors/microsoft/mime';
 import { minutesReadState, previewBlocked } from '../../../../core/connectors/microsoft/minutes-read';
-import { minutesMailBody, publicationDay } from '../../../../core/connectors/send-choice';
+import { minutesMailBody, publicationDay, recipientsOf } from '../../../../core/connectors/send-choice';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { findType } from '../../../../core/domain/method-model';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { callIfAllowed } from '../../../components/permissions';
 import { PhraseRestore, usePhraseBody } from '../../../components/send-by-mail/phrase';
 import { useMinutesPhrases } from '../../../components/send-by-mail/PhraseSettings';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { plural } from '../../../components/text';
 import type { MeetingPanelContext } from '../../types';
-import { splitAddresses, useRun } from './shared';
+import { useRun } from './shared';
 
 type M365MinutesFormat = (typeof M365_MINUTES_FORMATS)[number];
 
@@ -53,7 +54,7 @@ function Invite({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M
     end: `${date}T${end}`,
     timeZone,
     ...(location.trim() ? { location: location.trim() } : {}),
-    attendees: splitAddresses(attendees),
+    attendees: recipientsOf(attendees),
   };
   const edit = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
@@ -157,7 +158,7 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
     id: account.id,
     projectId: ctx.project.project.id,
     meetingId: ctx.meetingId,
-    to: splitAddresses(to),
+    to: recipientsOf(to),
     subject: subject.trim(),
     body,
     ...(version !== null ? { minutes: { version, format } } : {}),
@@ -268,12 +269,13 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
 
 export function MicrosoftMeetingPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const uid = useId();
-  const accounts = useQuery(() => call('connectors.m365Accounts'), []);
+  const accounts = useQuery(() => callIfAllowed('connectors.m365Accounts', undefined), []);
   const projectId = ctx.project.project.id;
-  const sends = useQuery(() => call('connectors.m365Sends', { projectId }), [projectId]);
+  const sends = useQuery(() => callIfAllowed('connectors.m365Sends', { projectId }, projectId), [projectId]);
   const [accountId, setAccountId] = useState('');
   const connected = (accounts.data ?? []).filter((a) => a.mine && a.state === 'connected' && (a.uses.invitation || a.uses.mail));
-  // Aucun compte connecté relié par le compte actif (ou lecture refusée par ses droits) : le panneau ne rend rien.
+  // Aucun compte connecté relié par le compte actif (ou lecture sans le droit `import:view` : `callIfAllowed` s'abstient, aucun refus inscrit ;
+  // une décision « partielle » vaut abstention, RESTES-D281) : le panneau ne rend rien.
   if (connected.length === 0) return null;
   const account = connected.find((a) => a.id === accountId) ?? connected[0]!;
   const mine = (sends.data ?? []).filter((s) => s.meetingId === ctx.meetingId);

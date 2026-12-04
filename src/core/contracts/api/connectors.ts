@@ -821,6 +821,12 @@ export interface MailSendTrace {
   size: number;
   outcome: 'sent' | 'failed';
   error: string | null;
+  /**
+   * Message avec pièce jointe (CF-COURRIEL-SUITES, BAO-9-D11) : nom, taille et empreinte du fichier joint — jamais son
+   * contenu ; `null` sans pièce et pour les envois d'avant `connectors.0010`. Facultatif dans la forme ;
+   * `M365SendTrace` l'exige.
+   */
+  attachment?: { fileName: string; size: number; sha256: string } | null;
 }
 
 /* ------------------------------------------------------------------ Microsoft 365 (CONN-M365) */

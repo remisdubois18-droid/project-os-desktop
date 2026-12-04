@@ -13,7 +13,7 @@
  */
 import type { Binding, ListRestriction } from '../contracts/api/documents';
 import type { Item } from '../contracts/entities';
-import type { MethodDefinition } from '../contracts/method';
+import { KEY_PATTERN, type MethodDefinition } from '../contracts/method';
 import { findType } from '../domain/method-model';
 import { campaignMembership } from './campaigns';
 import type { QualityConfig } from './config';
@@ -58,11 +58,40 @@ export function signatairesWarning(def: MethodDefinition, docTypeKey: string, bi
   return 'L’emplacement « signataires » n’est pas relié à un champ « personne » du document : les noms saisis ne seront pas remplacés dans un export anonymisé.';
 }
 
+/** Types au plus dans une restriction (`restrictLists`, contrat `documents.generate`, qui refuse au-delà). */
+const RESTRICT_TYPES_MAX = 20;
+
+/** Phrase dite quand la restriction dépasse le plafond du contrat (la génération sera refusée). */
+const TOO_MANY_TYPES = `Ce modèle a plus de ${RESTRICT_TYPES_MAX} types de liste : la génération limitée à une campagne sera refusée.`;
+
+/** « a, b et c » (français). */
+const joinFr = (words: readonly string[]): string => (words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} et ${words.at(-1)}`);
+
+/** Phrase dite quand les correspondances du modèle ne sont pas lues : ce que la restriction **rendue** limite, et pas le reste. */
+function unreadSentence(config: QualityConfig, restriction: readonly ListRestriction[], campaign: { ref: string; title: string }): string {
+  const typeKeys = new Set(restriction.map((r) => r.typeKey));
+  const roles = [
+    config.executions && typeKeys.has(config.executions.typeKey) ? 'des exécutions' : null,
+    config.tests && typeKeys.has(config.tests.typeKey) ? 'des cas de test' : null,
+    config.anomalies && typeKeys.has(config.anomalies.typeKey) ? 'des anomalies' : null,
+    config.reserves && typeKeys.has(config.reserves.typeKey) ? 'des réserves' : null,
+  ].filter((x): x is string => x !== null);
+  const name = `« ${campaign.ref} — ${campaign.title} »`;
+  if (roles.length === 0) return `Aucune liste ne peut être limitée à la campagne ${name} : la génération sera refusée.`;
+  return `Listes ${joinFr(roles)} limitées à la campagne ${name} ; une autre liste du modèle n’est pas limitée.`;
+}
+
 /**
  * Ce qu'il faut pour ouvrir la fenêtre de génération depuis une campagne (`GenerateDialog`, props `templateId`,
  * `restrictLists`, `restrictNotes`) : modèle proposé, restriction de la campagne, phrase de la restriction et, pour le modèle
  * proposé, l'avertissement « signataires » (`bindings` : correspondances de sa dernière version publiée, si elles sont lues).
  * Aucune valeur de formulaire : `decision`, `signataires` et `date_decision` restent à la personne.
+ *
+ * RESTES-D281 (D-267) : une liste du modèle dont le type n'est pas dans la restriction rendue par `campaignRestriction` (rôle non
+ * déclaré, type jamais limité à une campagne) est **laissée vide** (`itemIds: []`), jamais « toute la liste du projet », et la
+ * phrase le dit. `listBindings` : correspondances de **toutes** les versions publiées du modèle (défaut : `bindings`) ; une version
+ * plus ancienne, choisie dans la fenêtre, ne rouvre donc pas la liste. Ne sont jamais ajoutées : `@etapes` (liste complète) ni une
+ * clé hors du motif du contrat. `null` : correspondances non lues, la phrase dit ce que la restriction rendue limite.
  */
 export function pvDialogProps(p: {
   def: MethodDefinition;
@@ -72,9 +101,27 @@ export function pvDialogProps(p: {
   templates: readonly { id: string; originRef: string | null; typeKey: string | null; publishedVersion: number | null }[];
   docTypes: readonly string[];
   bindings: readonly Binding[] | null;
+  listBindings?: readonly Binding[] | null;
 }): { templateId: string | null; restrictLists: ListRestriction[]; restrictNotes: string[] } {
   const templateId = pvTemplateChoice(p.templates, p.docTypes);
   const typeKey = p.templates.find((t) => t.id === templateId)?.typeKey ?? null;
   const warning = templateId && typeKey && p.bindings ? signatairesWarning(p.def, typeKey, p.bindings) : null;
-  return { templateId, restrictLists: campaignRestriction(p.def, p.config, p.items, p.campaign.id), restrictNotes: [restrictionSentence(p.campaign), ...(warning ? [warning] : [])] };
+  const restriction = campaignRestriction(p.def, p.config, p.items, p.campaign.id);
+  const lists = p.listBindings === undefined ? p.bindings : p.listBindings;
+  if (!lists) return { templateId, restrictLists: restriction, restrictNotes: [unreadSentence(p.config, restriction, p.campaign), ...(warning ? [warning] : [])] };
+
+  const restrictLists = [...restriction];
+  const notes: string[] = [];
+  const seen = new Set(restriction.map((r) => r.typeKey));
+  for (const b of lists) {
+    if (b.kind !== 'list' || !KEY_PATTERN.test(b.typeKey) || seen.has(b.typeKey)) continue;
+    seen.add(b.typeKey);
+    restrictLists.push({ typeKey: b.typeKey, itemIds: [] });
+    const note = `Liste « ${b.label.trim() || findType(p.def, b.typeKey)?.label || b.typeKey} » laissée vide : la recette ne limite pas ce type à une campagne.`;
+    if (!notes.includes(note)) notes.push(note);
+  }
+  // Plus de 20 types : la restriction part telle quelle et le contrat refuse proprement ; jamais une liste qui montre tout le projet.
+  if (restrictLists.length > RESTRICT_TYPES_MAX) notes.push(TOO_MANY_TYPES);
+  const first = restrictLists.length === 0 ? unreadSentence(p.config, restriction, p.campaign) : restrictionSentence(p.campaign);
+  return { templateId, restrictLists, restrictNotes: [first, ...notes, ...(warning ? [warning] : [])] };
 }
