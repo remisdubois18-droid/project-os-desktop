@@ -350,6 +350,171 @@ Windows.
 
 ### Journal de F3
 
+- **Début (2026-12-04, session F3, branche `claude/finitions-f3-complements` partie de `93371cf90`).** `git fetch --all --prune` ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier FINITIONS-D280` : « aucun chevauchement trouvé », 0 bloquant,
+  4 « à examiner » (aucun ne porte sur un fichier de F3 hors `archive-paths.ts`, ligne TECH.chemin-archive de la coordination :
+  attribution prévue par la consigne, annonce P-6 au point 6) et 2 informations (CH-134 `bao16-portfolio.ts` avec SD ; balayage
+  des fuites avec SEC, annonce P-6 au point 5). Branches non intégrées : relevé des commits postérieurs au 2026-11-25 qui touchent
+  un fichier de F3 sur toutes les branches `origin/claude/*` ; les seuls sont des commits de chantiers déjà intégrés (contenu égal
+  à la tête, ex. `ee550d974` EQUIPE-DROITS 1b : `git diff ee550d974 origin/claude/orch-sauvegarde --
+  tests/integration/acces-fuites-balayage-complet.test.ts` vide ; `db2834bf1`/`7944ab9c3` BAO-7 : `WeatherTag` et
+  `PortfolioWeather.tsx` présents sur la tête). Rien d'autre en cours sur ces fichiers.
+- **Point 1, BAO-18-D4 — fait (commit « F3 point 1 »).** Relevé sur la tête : `runCardCopy` appelait `items.create` à la l. 119
+  de `card-copy-run.ts` (sans `parentId`) ; `checkParent` l. 507-525 de `items.ts` (refus `VALIDATION`, détail `[{ path:
+  'parentId' }]`) ; `STATUS_HELP` l. 9-10, `statusCreated` l. 30, appel l. 63 de `status-repeat-screen.ts`, essais l. 15 et
+  l. 49 : tels que cités. Guide 04 : la puce est l. 911.
+  - *Avant* : l'action suivante d'une sous-tâche était créée à la racine (aide, guide et deux essais le disaient).
+  - *Après* : `runCardCopy` reçoit une option `{ keepParent }` (6e argument, `CopyOptions`) passée **seulement** par
+    `runStatusRepeat` ; avec elle, `items.create` reçoit `parentId` ; un refus `VALIDATION` dont un détail porte le chemin
+    `parentId` déclenche **un seul** second `items.create` sans parent ; `CopyResult.parentDropped` (facultatif, pour ne pas
+    retoucher les essais de T5 qui bâtissent un `CopyResult` à la main) et `StatusRepeatResult.parentDropped` le disent ;
+    `statusCreated(ref, due, skipped, parentDropped)` ajoute `STATUS_PARENT_DROPPED` (« L’élément parent de l’action terminée
+    n’a pas pu être repris (supprimé entre-temps) : l’action suivante est créée sans parent. ») ; l'écran (l. 63) passe le champ.
+    Tout autre refus (`FORBIDDEN`, `VALIDATION` sur un autre chemin ou sans détail) reste un échec sans repli. La copie Kanban
+    (`use-card-copy.ts`) et la répétition par date (`automation-due.ts`) ne passent pas l'option : inchangées (non touchées).
+    `STATUS_HELP`, guide 04 (l. 911-912) et les deux essais (attente « élément parent » inversée) recalés.
+  - *Essais* (rouges d'abord : 5/6 et 3/3 en échec avant le code) : `tests/unit/finitions-f3-copie-parent.test.ts` (6, `call`
+    simulé : sans option jamais de `parentId` ; repli unique ; second refus sans troisième appel ; autres refus sans repli) ;
+    `tests/integration/finitions-f3-parent-suivant.test.ts` (3, vrai module : parent repris en un seul `items.create` ; parent
+    supprimé par `items.delete` → deux `items.create`, le second sans clé `parentId`, action à la racine, échéance suivante ;
+    action sans parent). Rejeu, un vitest à la fois, des 19 fichiers qui citent `runStatusRepeat`, `runCardCopy` ou
+    `status-repeat` : tous verts (dont `t5-copie` 11, `t5-deux-postes` 8, `t6-copie-api` 8, `t7-copie-listes` 6, `t10-cases` 10 + 1
+    ignoré, `bao18-repetition-suite` 5, `bao18-repetition-ecrans` 12) ; `t5-textes` 8 verts. `npm run typecheck` : 0 erreur ;
+    `npm run lint:boundaries` : conformes.
+  - *Mutations* : `keepParent: false` dans `status-repeat-run.ts` → 2 échecs sur 3 (intégration) ; `isParentRefusal` toujours vrai
+    → 1 échec sur 6 (unitaire). Fichiers rétablis.
+  - *Limites* : si la suite s'arrête en route (statut « partiel »), la phrase `statusPartial` ne dit pas le parent abandonné
+    (`statusCreated` seul est cité par la consigne). L'e2e `bao18-repetition.spec.ts` n'est pas rejoué ici (aucun parent dans son
+    parcours).
+  - *Proposition (question ouverte de la fiche BAO-18 l. 290, rien changé)* : l'étape reprise reste l'étape courante du projet.
+    Proposition au plus prudent : la garder ainsi (comportement de toute action créée, aucune règle nouvelle) ; la question
+    reste au propriétaire.
+- **Point 2, EDITEUR-D4 — fait (commit « F3 point 2 »).** Relevé sur la tête : `push('description', …)` à la l. 209 de
+  `search/service.ts` (rôle `description` d'une carte) ; `descriptionOf` l. 104-107 et lecture l. 179 de `kanban-filter.ts` ;
+  bloc « recherche : constat » l. 127-155 d'`editeur-voyage.test.ts` ; guide 04 l. 574 : tels que cités.
+  - *Avant* : la description était cherchée avec ses marques (extrait avec `**`, `++`, `[texte](adresse)` ; adresse cherchable ;
+    `**ré**union` introuvable sous « réunion »).
+  - *Après* : la recherche globale lit `renderPlain(textOf(…))` pour le rôle `description` d'une carte seulement (titre,
+    référence, responsable, notes de réunion, nom, code et description d'un projet inchangés) ; `descriptionOf` du filtre du
+    tableau rend `renderPlain(String(valeur))` (la l. 179 lit ce résultat, inchangée). `renderPlain` est l'aide du noyau
+    (`src/core/domain/rich-text.ts`), importée, pas recopiée ; `src/backend/modules/access/**` non touché. Bloc d'essai inversé
+    (extrait sans marques ni adresse, « fournisseur » → 0 résultat, « réunion » → les deux cartes) et en-tête de l'essai recalé ;
+    guide 04 l. 574 réécrit.
+  - *Essais* (rouges d'abord : 1 sur 6 et 2 sur 2) : `editeur-voyage.test.ts` 6 verts ; nouveau
+    `tests/unit-web/finitions-f3-filtre-texte.test.ts` 2 verts. Rejeu, un vitest à la fois, des 33 fichiers qui citent
+    `kanban-filter`, `search.run`, `modules/search` ou `SearchService` : tous verts (dont `t10-recherche-api` 11,
+    `t10-recherche-droits` 10, `t10-recherche-archives` 5, `tl3-filtre-pur` 31, `d2a-kanban-ecrans` 38, balayage des fuites 8).
+    `npm run typecheck` 0 erreur ; `lint:boundaries` conformes.
+  - *Mutations* : `renderPlain` retiré du service → 1 échec sur 6 ; retiré de `descriptionOf` → 2 sur 2. Rétablis.
+  - *Limites* : le commentaire de `renderPlain` (« Rien ne l'utilise encore : il attend une demande (P6) », `rich-text.ts`
+    l. 191) devient inexact ; ce fichier n'est pas à F3 : à recaler par son titulaire (demande ci-dessous). Les notes de réunion
+    (`push('note', a.notes)`) sont hors de la demande et lues comme avant.
+  - *Demande F3-1 (au titulaire de `src/core/domain/rich-text.ts`)* : retirer « Rien ne l'utilise encore » du commentaire de
+    `renderPlain` (utilisé désormais par `search/service.ts` et `kanban-filter.ts`).
+- **Point 3, BAO-7-D16 — fait (commit « F3 point 3 »).** Relevé sur la tête : « Détails par projet » l. 81-84 de
+  `portfolio-print.ts` (11 colonnes, « Projet » en tête) ; `exportPortfolio` (29 lignes) dans `bao16-portfolio.ts` ;
+  `reads.ts` l. 91-96 (`checkServiceWrite`, action `update`) ; `PortfolioWeather.tsx` l. 74-80 (date du point montrée) ;
+  `REPORT_PROJECTS_MAX` = 2000 (`reports.ts` l. 114) ; guide 07 l. 64-66 (« pas encore intégré ») et l. 80-81 (« ne reprend pas
+  encore cette colonne ») : tels que cités.
+  - *Avant* : l'export ne contenait pas la météo ; le guide le disait.
+  - *Après* : `PortfolioPrintInput.weather` (facultatif, `ReadonlyMap<projectId, WeatherLevel>`) ; colonne « Météo » insérée
+    juste après « Projet » dans « Détails par projet » seulement (un seul `PrintDocument` : PDF et classeur) ; cellule
+    `weatherText(niveau)` (`src/core/reports/weather.ts`), sinon `NO_VALUE` « — » sans point. `exportPortfolio` : décision à
+    blanc sans trace `session.checkServiceWrite({ operation: { kind: 'portfolioExport', … }, action: 'update', method:
+    'report.latestByProject', target: { projectId: null } })` dans un `try` (échec → non) ; accordée : un seul appel
+    `ctx.app.call('report.latestByProject', { projectIds })` sous les droits du compte, sur les `REPORT_PROJECTS_MAX` premiers
+    projets du fichier ; refusée : aucun appel, « — » partout. Guide 07 : paragraphe de l'export (l. 54-71) dit la colonne, les
+    cas « — » et l'absence de trace ; « pas encore intégré » (l. 64-66) recalé — la colonne « Dépassement du payé » et « (lignes
+    lues) » sont dans le code de la tête (`portfolio-print.ts` l. 65) ; phrase l. 80-81 recalée.
+  - *Recalage de positions (dit ici, annonce P-6 à BAO-16 et à BAO-8)* : `tests/unit/bao-16-portefeuille-document.test.ts`
+    l. 38, 41-42 et 67 (indices +1) **et l. 48** (aide `cells`, `.slice(8, 10)` → `.slice(9, 11)`), hors des lignes citées par la
+    consigne (« l. 37-43 et 67 ») mais de même nature (position d'une colonne de « Détails par projet ») : sans elle l'essai
+    restait rouge ; `tests/integration/bao-16-portefeuille.test.ts` l. 93-94 (`detail[5]` → `detail[6]`, `slice(5, 9)` →
+    `slice(6, 10)`). Aucune autre attente changée.
+  - *Essais* (rouges d'abord : 2/2 et 2/2) : `tests/unit/finitions-f3-portefeuille-meteo.test.ts` (2 : position, mots, « — »
+    sans lecture) ; `tests/integration/finitions-f3-portefeuille-meteo.test.ts` (3 : compte qui lit tout, PDF et classeur ;
+    compte sans `report.latestByProject` — rôle `group portfolio` + `projects.list`, `projects.get`, `items.list` — fichier
+    écrit, « — » partout, `access.denied` inchangé, et témoin : l'appel direct est refusé et inscrit +1 ; lecteur d'un seul
+    projet avec l'export sur l'espace : météo de son projet, comme l'appel direct, sans trace). Rejeu, un vitest à la fois,
+    des 13 fichiers qui citent l'export du portefeuille : tous verts (`bao-16-portefeuille` 9, `bao8-portefeuille-marque` 20,
+    `export-chemin-dossier` 24, `coord-d268-relance3-portefeuille` 6, `equipe-droits-2-portefeuille-marque` 5, `bao-7-portefeuille`
+    unit-web 9…). `typecheck` 0 erreur, `lint:boundaries` conformes.
+  - *Mutations* : décision à blanc retirée (appel toujours fait) → 1 échec sur 3 (compte sans droit) ; météo non passée au
+    document → 2 échecs sur 3. Rétablis.
+  - *Limites* : la borne de 2 000 projets n'a pas d'essai (2 001 projets à créer) ; elle est lue dans le code (`slice(0,
+    REPORT_PROJECTS_MAX)`). Si `report.latestByProject` échoue alors que la décision à blanc l'accorde, l'export échoue (pas de
+    repli silencieux).
+  - *Proposition (au plus prudent, rien fait)* : la date du point, montrée à l'écran (`PortfolioWeather.tsx` l. 74-80), n'est pas
+    reprise dans le fichier ; si le propriétaire la veut, l'écrire dans la même cellule (« ⛅ À surveiller · 20/01/2031 »), sans
+    nouvelle colonne.
+- **Point 4, BAO-9-D2 — fait (commit « F3 point 4 »).** Relevé sur la tête : `splitAddresses` l. 39-44 de `shared.ts` ;
+  `MicrosoftMeetingPanel.tsx` l. 24 (import), 56 et 160 (appels) ; `recipientsOf` l. 55-65 de `send-choice.ts`, même corps
+  (`split(/[,;\n]/)`, `trim`, `filter(Boolean)`) : tels que cités.
+  - *Avant* : deux copies identiques. *Après* : `shared.ts` ne la définit plus ; le panneau importe `recipientsOf` du noyau
+    (ligne d'import existante de `send-choice`, l. 14) et l'appelle l. 56 et 160 ; le commentaire « Provisoire » de
+    `recipientsOf` dit qu'elle est la seule copie. Aucun changement de comportement (même corps). `MailPanel.tsx` l. 149
+    (`to.split(/[,;\s]+/)`, découpe aussi sur les blancs) est une autre règle : non touchée.
+  - *Essais* : nouveau `tests/unit/finitions-f3-adresses.test.ts` (2 ; le premier, lecture des sources, rouge d'abord : 1 échec
+    sur 2) ; rejeu, un vitest à la fois, des 11 fichiers qui citent le panneau, `shared`, `send-choice` ou `recipientsOf`
+    (`bao9-*` 3+4+13+12+9+11+11+11+12+14) et des 10 fichiers `conn-m365-*` : tous verts. `typecheck` 0, `lint:boundaries`
+    conformes.
+  - *Mutation* : `recipientsOf` découpant aussi sur les blancs → 1 échec sur 2 dans le nouvel essai ; `bao9-voies-envoi` (14)
+    et `bao9-panneau-reunion` (12) restent verts : aucun essai existant ne fixait qu'un blanc seul ne coupe pas, ni l'appel
+    du panneau (seul le nouvel essai, par lecture des sources, couvre l'appel). Rétabli.
+- **Point 5, BAO-17 DEM 1 et 3 — fait, aucune fuite constatée (commit « F3 point 5 »).** *Annonce P-6 à SEC* : deux lignes
+  ajoutées à la table des lectures de `tests/integration/acces-fuites-balayage-complet.test.ts`, après `'portfolio.capacities'`
+  (l. 504 de la tête), texte des fiches DEM-BAO17-1 et 3 ; rien d'autre (ni `KNOWN_LIMITS`, ni `ID_ONLY`, ni attente).
+  - *Vérification d'abord (essai non vide)*, sortie réelle du rapport `POS_SWEEP_REPORT` du balayage (8 essais verts) :
+    `portfolio.roadmap` → Tia `leaks: [] before: 2`, Dora `leaks: [] before: 2`, Rea `leaks: [] before: 0` (en mode
+    individuel, le compte qui lit tout reçoit deux jetons d'objets que Tia et Dora ne lisent pas : la ligne n'est pas vide) ;
+    `portfolio.priorities` → `leaks: [] before: 0` pour les trois : la réponse ne porte **aucun objet** (projets, critères,
+    notes), le balayage par type n'en voit rien. La question de la consigne étant « une donnée d'un projet non lu », un essai
+    par projet est ajouté (fichier nouveau de F3) : `tests/integration/finitions-f3-portefeuille-projet-non-lu.test.ts`.
+    Compte qui lit tout : Beta (« SECRET », identifiant, date `2031-03-09` d'une action) présent dans les deux réponses ; Lou
+    (« Lire » sur Alpha, groupe « portefeuille » sur l'espace) : lignes `[alpha]` seulement, aucun jeton de Beta. Vert.
+  - *Fuite constatée* : aucune. Rien corrigé, rien figé.
+  - *Mutation* (temporaire, `portfolio/service.ts` rétabli) : `seenProjects` garde aussi les projets non vus → l'essai par
+    projet rougit (lignes `[alpha, beta]`). Une première mutation (lecture des éléments par une méthode inexistante) faisait
+    une erreur interne, pas une fuite : écartée.
+  - *Limite* : le balayage par type ne peut pas juger `portfolio.priorities` (aucun objet dans la réponse) ; la ligne y est
+    ajoutée comme demandé, son verdict « net » ne prouve rien seul : l'essai par projet le complète.
+- **Point 6, BAO-16-D13 — fait (commit « F3 point 6 » ; rejeu terminé après ce commit, résultat ci-dessous).** *Annonce
+  P-6 à la coordination (COORD, `TECH.chemin-archive`)* : `src/core/domain/archive-paths.ts` modifié. Relevé sur la tête :
+  `portableFileName` l. 77-89, remplacement `[<>:"/\\|?*\u0000-\u001f]` l. 80 ; témoin « hors les contrôles C1 » l. 82-88
+  de `bao-16-nettoyage-d.test.ts` ; `grep -rl portableFileName src` : **24 fichiers** (dont `archive-paths.ts` lui-même,
+  `capture.ts` et `types.ts` qui ne la citent qu'en commentaire ; appelants réels : `content-store/store.ts`,
+  `backup/schedule.ts`, `documents/service.ts`, `imports/service.ts`, `meetings/service.ts`, `project-file.ts` (et par lui
+  `project-relay.ts`), `recordings/audio.ts`, et 13 écrans d'export du renderer). `capture.ts` non touché.
+  - *Avant* : les contrôles C1 (U+0080 à U+009F) et les non-caractères restaient dans les noms construits.
+  - *Après* : `C1_AND_NONCHARACTERS` (U+0080-U+009F, U+FDD0-U+FDEF, U+xFFFE et U+xFFFF des 17 plans, drapeau `u`) remplacé par
+    `_` juste après les caractères interdits ; commentaire de `portableFileName` à jour. Seuls les **nouveaux** noms changent ;
+    aucun fichier existant renommé (aucun appelant ne retrouve un fichier en recalculant son nom : `projectFileName` et
+    `relayFileName` servent au nom proposé d'un dépôt neuf).
+  - *Essais* (rouges d'abord : 1 échec sur 6, 1 sur 32) : `tests/unit/archive-paths.test.ts` reçoit les cas C1, non-caractères du
+    BMP et du plan astral (un seul `_` par paire) et des témoins aux bords (U+007F DEL **gardé** : hors de cette règle, constaté ;
+    U+00A0, U+00A1, U+FDCF, U+FDF0, U+FFFD, U+1FFFD inchangés) ; témoin inversé de `bao-16-nettoyage-d.test.ts` (`A\u0085B` →
+    `A_B`, `\uFFFEa` → `_a`, les deux dans la boucle `hasInvisibleChar`). Verts : 6/6 et 32/32. `typecheck` 0, `lint:boundaries`
+    conformes.
+  - *Rejeu* : 274 fichiers qui citent un appelant ou son API (`archive-paths`, `project-file`, `project-relay`, `projectfile`,
+    `content-store`, `backup/schedule`, `recordings/audio`, les 13 écrans d'export, `documents.importFile`, `imports.start`,
+    `meetings.attach`…), un vitest à la fois : **266 fichiers verts, 3 594 essais, aucun échec** (13 fichiers avec des essais
+    ignorés déjà présents) ; 8 fichiers sans essai (aides de montage : `f1a-montage.ts`, `f2-montage.ts`, `f3*-montage.ts`,
+    `sd-realign-refuse-monde.ts`, `fixtures/bao21/visa-fichier-projet.ts`). Aucun essai d'un autre appelant n'a rougi.
+  - *Mutation* : remplacement `C1_AND_NONCHARACTERS` retiré → `archive-paths` 1 échec sur 6, `bao-16-nettoyage-d` 1 sur 32. Rétabli.
+- **E2e (produit construit).** `node scripts/build.mjs` (sortie : « Build terminé : dist/ (78 paquets regroupés…) ») puis
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao18-repetition.spec.ts tests/e2e/bao-16-portefeuille.spec.ts
+  tests/e2e/bao-7-portefeuille.spec.ts tests/e2e/t10-recherche-globale.spec.ts tests/e2e/editeur-description.spec.ts` :
+  **16 passed (1.1m)**. Aucun e2e nouveau : aucun de ces parcours ne montre un parent repris, la colonne exportée ni une adresse
+  cherchée ; ces comportements sont prouvés par les essais d'intégration du vrai module.
+- **Fin (contrôle des chevauchements).** `git fetch --all --prune` ; `check-overlaps.mjs --statique --chantier FINITIONS-D280` :
+  « aucun chevauchement trouvé », 0 bloquant, mêmes 4 « à examiner » et 2 informations qu'au début (annonces P-6 faites aux
+  points 3, 5 et 6). Fichiers communs avec F1, F2, F4 : seulement la fiche (journaux distincts), guide 07 avec F1 (l. ~32 et
+  ~41-42 contre l. 54-81 ici), guide 04 avec F2 (« Le Gantt » contre l. 574 et 911-912 ici) ; `git merge-tree` de la branche
+  avec chacune des trois : aucun conflit.
+- **Demandes de F3** : F3-1 (commentaire de `renderPlain`, titulaire de `rich-text.ts`) ; propositions au propriétaire : étape
+  de l'action suivante (point 1), date du point dans l'export (point 3). Constat sans demande : U+007F (DEL) reste dans les noms
+  bâtis par `portableFileName` (hors de BAO-16-D13).
+
 ### Journal de F4
 
 

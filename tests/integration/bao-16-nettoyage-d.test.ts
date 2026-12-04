@@ -79,12 +79,12 @@ describe('nom d’une sauvegarde programmée : règle des noms de fichiers (lot 
     expect(long.slice(0, long.indexOf(' '))).toBe('x'.repeat(60));
   });
 
-  it('aucun nom rendu ne porte de caractère que la liste unique refuse, hors les contrôles C1 (écart connu, noté au journal)', () => {
-    const hostile = ['Mon\tEspace', 'Projet\u00ADX', 'Projet\u061CX', 'facture\uFE0F', 'Projet\u{E0041}X', 'Projet\uD83DX', 'a\u202Eb\u2066c\u2069', `${MAN}${ZWJ}${WOMAN}`, '\uFFFEa'];
-    // U+FFFE (non-caractère) n'est pas de la règle des noms de fichiers : gardé aujourd'hui comme avant ; il est exclu ici.
-    for (const workspaceName of hostile.slice(0, -1)) expect(hasInvisibleChar(nameOf(workspaceName)), JSON.stringify(workspaceName)).toBe(false);
-    expect(nameOf('A\u0085B')).toBe(`A\u0085B${SUFFIX}`);
-    expect(nameOf('\uFFFEa')).toBe(`\uFFFEa${SUFFIX}`);
+  it('aucun nom rendu ne porte de caractère que la liste unique refuse, contrôles C1 et non-caractères compris (BAO-16-D13, FINITIONS-D280 F3)', () => {
+    const hostile = ['Mon\tEspace', 'Projet\u00ADX', 'Projet\u061CX', 'facture\uFE0F', 'Projet\u{E0041}X', 'Projet\uD83DX', 'a\u202Eb\u2066c\u2069', `${MAN}${ZWJ}${WOMAN}`, '\uFFFEa', 'A\u0085B'];
+    for (const workspaceName of hostile) expect(hasInvisibleChar(nameOf(workspaceName)), JSON.stringify(workspaceName)).toBe(false);
+    // Règle des noms de fichiers (`portableFileName`) : contrôles C1 (U+0080 à U+009F) et non-caractères remplacés par `_`.
+    expect(nameOf('A\u0085B')).toBe(`A_B${SUFFIX}`);
+    expect(nameOf('\uFFFEa')).toBe(`_a${SUFFIX}`);
   });
 });
 

@@ -11,7 +11,7 @@ import { M365_MINUTES_FORMATS, type M365Account, type M365InvitePreview, type M3
 import { invitationDefaults } from '../../../../core/connectors/microsoft/invitation';
 import { mimeForDisplay } from '../../../../core/connectors/microsoft/mime';
 import { minutesReadState, previewBlocked } from '../../../../core/connectors/microsoft/minutes-read';
-import { minutesMailBody, publicationDay } from '../../../../core/connectors/send-choice';
+import { minutesMailBody, publicationDay, recipientsOf } from '../../../../core/connectors/send-choice';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { findType } from '../../../../core/domain/method-model';
 import { call } from '../../../api/client';
@@ -21,7 +21,7 @@ import { useMinutesPhrases } from '../../../components/send-by-mail/PhraseSettin
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { plural } from '../../../components/text';
 import type { MeetingPanelContext } from '../../types';
-import { splitAddresses, useRun } from './shared';
+import { useRun } from './shared';
 
 type M365MinutesFormat = (typeof M365_MINUTES_FORMATS)[number];
 
@@ -53,7 +53,7 @@ function Invite({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M
     end: `${date}T${end}`,
     timeZone,
     ...(location.trim() ? { location: location.trim() } : {}),
-    attendees: splitAddresses(attendees),
+    attendees: recipientsOf(attendees),
   };
   const edit = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
@@ -157,7 +157,7 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
     id: account.id,
     projectId: ctx.project.project.id,
     meetingId: ctx.meetingId,
-    to: splitAddresses(to),
+    to: recipientsOf(to),
     subject: subject.trim(),
     body,
     ...(version !== null ? { minutes: { version, format } } : {}),
