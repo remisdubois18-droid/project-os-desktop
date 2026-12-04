@@ -191,3 +191,73 @@
 
 ### Journal de F4
 
+
+- **Début (moment A, F4).** Branche `claude/finitions-f4-nettoyages` partie de `44df334a2`. `node scripts/controle/check-overlaps.mjs
+  --statique --chantier FINITIONS-D280` : « **Verdict : aucun chevauchement trouvé** » (4 signes « à examiner » déjà connus, dont
+  `BaselinesTab.tsx` à PIL et UC19.jalons-references et `module-blocks.ts` à UC17.blocs-studio, attribués à F4 par CH-303).
+  Branches non intégrées (P-8, `git fetch --all --prune`, clone superficiel) : les 40 branches les plus récentes comparées à la tête
+  sur mes six fichiers (les quatre attribués, `src/core/changes/impacts.ts`, `src/core/finance/workload.ts`) ; seules des
+  versions **plus anciennes** de `BaselinesTab.tsx` diffèrent (sans `useReadsEachItem`, déjà intégré) : rien à reprendre.
+  *(F4.)*
+- **Annonce P-6** : à **PIL** et à **UC19.jalons-references** : F4 modifie `src/renderer/features/projects/BaselinesTab.tsx`
+  (copie privée `approvedChanges` retirée, import de l'aide commune ; aucun autre changement). À **UC17.blocs-studio** (coordination) :
+  F4 modifie `src/core/studio/module-blocks.ts` (point 5). *(F4.)*
+- **Point 1, BAO-15-D1 — fait.** Relevé sur la tête : la copie est à `BaselinesTab.tsx` **l. 30-34** (fiche : l. 29-33, décalée d'une
+  ligne par l'import `useReadsEachItem`), appelée l. 243 et 333 ; l'aide commune est `approvedChanges(def, items)` de
+  `src/core/changes/impacts.ts` **l. 78** (signature différente : la définition et les éléments, non le contexte). Règle identique :
+  copie = type à trait `change` et `findState(findWorkflow(def, typeKey), state)?.category === 'done'` ; aide =
+  `changeTypeKeys(def)` (même filtre) et `isApprovedChange` → `changeStatus` → `stateCategory` (même `findState(findWorkflow(...))`),
+  `'done'` → `approved` ; même ordre (`filter`). Remplacement : la fonction privée et l'import `findState, findWorkflow` retirés,
+  `import { approvedChanges } from '../../../core/changes/impacts'`, appels `approvedChanges(ctx.method.definition, ctx.items)`.
+  Essais qui touchent ces fichiers (`grep -rl BaselinesTab tests` et `grep -rl approvedChanges tests`) : `tests/integration/equipe-droits-1b-suite-aide.test.ts`,
+  `tests/unit/bao8-mots-outil.test.ts`, `tests/unit-web/{cal-planning-pret-ecrans,cal-planning-ecrans,pil-boutons-droits,aud-2-references}.test.ts`,
+  `tests/unit/changements-cumul.test.ts` : **7 fichiers, 78 essais passés**, sans retouche ; e2e (après `node scripts/build.mjs`)
+  `tests/e2e/baselines.spec.ts` et `tests/e2e/changements.spec.ts` : **2 passés**. `npm run typecheck` et `npm run lint:boundaries`
+  (« Frontières d’architecture : conformes. ») propres. **Mutation** (aide commune, `isApprovedChange` inversé dans
+  `approvedChanges`) : `changements-cumul.test.ts` rougit (1 échec sur 6) et `baselines.spec.ts` rougit (« element(s) not found ») ;
+  mutation retirée. *(F4.)*
+- **Point 2, BAO-26 (`isOverload`) — fait.** Relevé sur la tête : la copie est à `src/core/portfolio/workload.ts` **l. 247**
+  (`judged !== null && load > judged + 1e-9`, dans `computeSharedWorkload`) ; l'aide commune `isOverload(load, capacity)` est à
+  `src/core/finance/workload.ts` **l. 425** (`capacity !== null && load > capacity + 1e-9`), exportée par le barillet
+  `src/core/finance/index.ts` (`export * from './workload'`) que `portfolio/workload.ts` importait déjà (l. 17). Même expression,
+  `judged: number | null`. Remplacement : `isOverload` ajouté à l'import existant de `'../finance'`, `const overload = isOverload(load, judged);`.
+  `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ; `npm run typecheck` propre. Essais qui touchent ces
+  fichiers (`grep -rlE "computeSharedWorkload|portfolio/workload|isOverload|portfolio\.workload|sharedWorkload" tests`, plus
+  `tests/integration/t8-sans-effet.test.ts` qui parcourt `src/core/portfolio`) : **39 fichiers** (26 d'intégration, 2 `unit-web`,
+  10 `unit`, t8), un seul vitest : « Test Files 38 passed | 1 skipped (39) ; Tests 395 passed | 1 expected fail | 7 skipped (403) »,
+  sans retouche (sauts et échec attendu déclarés dans `portfolio-bench`, `portfolio-perf`, `sec2a-portefeuille-totaux`,
+  `sync-capacites-equipe`). **Mutation** (aide commune : `load >= capacity - 1e-9`) : 18 échecs, chez les **deux appelants** —
+  `tests/unit/aud-3-trous-pilotage.test.ts` (« une charge égale à la capacité partagée n’est pas une surcharge », par
+  `computeSharedWorkload`) et `tests/unit/bao26-nivellement.test.ts` (lissage, 17 cas) ; mutation retirée. *(F4.)*
+- **Point 5, BAO-12-D1 — fait.** Relevé sur la tête : `recommendedAdditions` à `src/core/studio/module-blocks.ts` **l. 50** et
+  `recommendedStakeholderAdditions` à `src/core/stakeholders/recommended.ts` **l. 243**, comme la consigne. Les deux copies font la
+  même boucle (types, statuts, champs ajoutés à un type déjà là), la seconde **sans** la ligne des champs de projet. Aide commune
+  ajoutée dans `module-blocks.ts` : `definitionAdditions(before, after, { projectFields })` (même ordre : types, statuts, champs
+  de projet seulement avec `projectFields: true`, champs de type) ; `recommendedAdditions` l'appelle avec `true`,
+  `recommendedStakeholderAdditions` avec `false` ; les lignes propres aux parties prenantes (configuration, RACI, plan) restent dans
+  `recommended.ts`, son en-tête recalé (l'aide commune est maintenant appelée). Aucun champ de projet compté côté parties
+  prenantes : `withRecommendedStakeholders` ne touche jamais `projectFields` (`grep projectFields src/core/stakeholders` : seul
+  l'appel), et l'option l'exclut de toute façon. Import `core/stakeholders` → `core/studio/module-blocks` : même sens que
+  `quality/insert.ts`, `agile/insert.ts`, `analyses/config.ts` ; `module-blocks.ts` n'importe rien des parties prenantes (pas de
+  boucle). `npm run typecheck` propre, `npm run lint:boundaries` conforme. Essais qui touchent ces fichiers
+  (`grep -rlE "recommendedAdditions|recommendedStakeholderAdditions|definitionAdditions|module-blocks|stakeholders/recommended|withRecommendedStakeholders" tests`,
+  plus ceux de l'écran « ajouterait » / `ModulesEditor`) : `tests/integration/{bao12-config,bao12-reprise}`,
+  `tests/unit/{bao12-plan-rappels,bao12-raci,bao12-recommande,bao12-reprise,bao19-config,e-methode-questions,studio-2,bao8-mots-outil}`,
+  `tests/unit-web/{bao8-annees-studio,bao8-depassement-outil-ecran,w4-4-confirmations}` : **13 fichiers, 187 essais passés** sans
+  retouche ; essai nouveau `tests/unit/f4-definition-additions.test.ts` (3 cas : avec et sans champs de projet, ordre, rien
+  d'ajouté) ; ensemble « 14 passed, 190 passed ». e2e (après `node scripts/build.mjs`) `tests/e2e/bao12-registre-carte.spec.ts`
+  et `tests/e2e/baselines.spec.ts` : **2 passés**. **Mutations** de l'aide commune : (a) ligne des statuts retirée → 3 échecs chez
+  les **deux appelants** (`studio-2.test.ts` « méthode sans type de risque… » pour le Studio ; `bao12-recommande.test.ts` et
+  `bao12-plan-rappels.test.ts` pour les parties prenantes) ; (b) option `projectFields` ignorée → 1 échec
+  (`f4-definition-additions.test.ts`, « sans les champs de projet ») : aucun essai d'appelant ne pouvait voir cette option, d'où
+  l'essai nouveau. Mutations retirées. *(F4.)*
+- **Points 3 et 4** : rien à faire (consigne). **Fin (F4).** Fichiers changés depuis `44df334a2` : `BaselinesTab.tsx`,
+  `src/core/portfolio/workload.ts`, `src/core/studio/module-blocks.ts`, `src/core/stakeholders/recommended.ts`,
+  `tests/unit/f4-definition-additions.test.ts` (nouveau), ce journal : tous attribués à F4. `check-overlaps --statique --chantier
+  FINITIONS-D280` : « Bloquants nouveaux (0) », « **Verdict : aucun chevauchement trouvé** » (mêmes signes qu'au début). Branche F1
+  poussée : aucun fichier commun ; F2 et F3 pas encore poussées à ce moment. Tête d'orchestration avancée à `93371cf90`
+  (consigne F3, registre) : fusion à blanc (`git merge-tree`) sans conflit. **UC** : aucun clos (nettoyages, aucun changement de
+  comportement). **Limites** : la mutation du point 1 côté écran est vue par l'e2e seulement (aucun essai `unit-web` ne rend la
+  fenêtre de capture avec une demande approuvée) ; `npm run test` complet non rejoué (un vitest à la fois, rejeu ciblé par
+  `grep -l`). **Demandes** : aucune ; à la coordination, retirer au registre les mentions « copie » de BAO-15-D1, BAO-26
+  (`isOverload`) et BAO-12-D1 lors de l'intégration. *(F4.)*
