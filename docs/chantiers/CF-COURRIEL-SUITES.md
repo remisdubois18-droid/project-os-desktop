@@ -8,9 +8,11 @@
   `consent`, voie Outlook incluse au plus prudent, guide). *(Orchestrateur, moment A, D-280.)*
 
 - **Correction de la coordination (2026-12-04, avant tout travail de la session, interrompue puis relancée)** : le point 1 (BAO-9-D7)
-  est **retiré**. Le propriétaire a répondu le 2026-11-18 (D-255), à « Adresses des destinataires dans ce résumé partagé : les
+  est **retiré**. Le propriétaire a répondu le 2026-11-18 (D-255 ; question 12 de `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md`, l. 217,
+  posée pour Microsoft 365), à « Adresses des destinataires dans ce résumé partagé : les
   garder, ou ne garder que leur nombre ? », « **Adresses complètes** » (résumé partagé d'un envoi Microsoft 365) ; la messagerie du
-  projet pose la même question : la coordination applique la même réponse (lecture fidèle, réversible). Les résumés `sent`,
+  projet pose la même question : **choix de la coordination**, par analogie : la même réponse (réversible, à confirmer par le propriétaire ; ligne 74 bis de
+  `DECISIONS_OUVERTES_PROPRIETAIRE.md`). Les résumés `sent`,
   `send_failed` et `m365_send` **ne changent pas** ; `microsoft/service.ts` et les essais `sav-anon-courriels.test.ts` (l. 77-78,
   155, 163, 189) et `bao9-piece-smtp.test.ts` (l. 157) ne sont plus attribués. Reste du guide 15 : la phrase « L'export anonymisé
   ne masque pas encore ces adresses […] pas encore livré » est fausse depuis D-260 et se corrige (l'export anonymisé les remplace).
@@ -18,7 +20,7 @@
 
 ## Lancement (moment A, ORCH)
 
-- **⚠️ Niveau 3 : Fable 5.2, effort moyen.** Raison : données personnelles (adresses au Journal), contrat et migration. Branche
+- **⚠️ Niveau 3 : Fable 5.2, effort moyen.** Raison : contrat et migration (table en ajout seul), nom de pièce jointe dans l'export anonymisé. Branche
   `claude/cf-courriel-suites`, partie de `claude/orch-sauvegarde` (tête du lancement). **UC** : UC-18 (communications), UC-42.
   Passage **CH-304**. *(Orchestrateur, moment A, D-280.)*
 - **Au début et à la fin** : `node scripts/controle/check-overlaps.mjs --statique --chantier CF-COURRIEL-SUITES` ; recherche dans
