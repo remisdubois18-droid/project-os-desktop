@@ -300,6 +300,23 @@
   - *Mutation* : `recipientsOf` découpant aussi sur les blancs → 1 échec sur 2 dans le nouvel essai ; `bao9-voies-envoi` (14)
     et `bao9-panneau-reunion` (12) restent verts : aucun essai existant ne fixait qu'un blanc seul ne coupe pas, ni l'appel
     du panneau (seul le nouvel essai, par lecture des sources, couvre l'appel). Rétabli.
+- **Point 5, BAO-17 DEM 1 et 3 — fait, aucune fuite constatée (commit « F3 point 5 »).** *Annonce P-6 à SEC* : deux lignes
+  ajoutées à la table des lectures de `tests/integration/acces-fuites-balayage-complet.test.ts`, après `'portfolio.capacities'`
+  (l. 504 de la tête), texte des fiches DEM-BAO17-1 et 3 ; rien d'autre (ni `KNOWN_LIMITS`, ni `ID_ONLY`, ni attente).
+  - *Vérification d'abord (essai non vide)*, sortie réelle du rapport `POS_SWEEP_REPORT` du balayage (8 essais verts) :
+    `portfolio.roadmap` → Tia `leaks: [] before: 2`, Dora `leaks: [] before: 2`, Rea `leaks: [] before: 0` (en mode
+    individuel, le compte qui lit tout reçoit deux jetons d'objets que Tia et Dora ne lisent pas : la ligne n'est pas vide) ;
+    `portfolio.priorities` → `leaks: [] before: 0` pour les trois : la réponse ne porte **aucun objet** (projets, critères,
+    notes), le balayage par type n'en voit rien. La question de la consigne étant « une donnée d'un projet non lu », un essai
+    par projet est ajouté (fichier nouveau de F3) : `tests/integration/finitions-f3-portefeuille-projet-non-lu.test.ts`.
+    Compte qui lit tout : Beta (« SECRET », identifiant, date `2031-03-09` d'une action) présent dans les deux réponses ; Lou
+    (« Lire » sur Alpha, groupe « portefeuille » sur l'espace) : lignes `[alpha]` seulement, aucun jeton de Beta. Vert.
+  - *Fuite constatée* : aucune. Rien corrigé, rien figé.
+  - *Mutation* (temporaire, `portfolio/service.ts` rétabli) : `seenProjects` garde aussi les projets non vus → l'essai par
+    projet rougit (lignes `[alpha, beta]`). Une première mutation (lecture des éléments par une méthode inexistante) faisait
+    une erreur interne, pas une fuite : écartée.
+  - *Limite* : le balayage par type ne peut pas juger `portfolio.priorities` (aucun objet dans la réponse) ; la ligne y est
+    ajoutée comme demandé, son verdict « net » ne prouve rien seul : l'essai par projet le complète.
 
 ### Journal de F4
 
