@@ -58,8 +58,11 @@ export function signatairesWarning(def: MethodDefinition, docTypeKey: string, bi
   return 'L’emplacement « signataires » n’est pas relié à un champ « personne » du document : les noms saisis ne seront pas remplacés dans un export anonymisé.';
 }
 
-/** Types au plus dans une restriction (`restrictLists`, contrat `documents.generate`). */
+/** Types au plus dans une restriction (`restrictLists`, contrat `documents.generate`, qui refuse au-delà). */
 const RESTRICT_TYPES_MAX = 20;
+
+/** Phrase dite quand la restriction dépasse le plafond du contrat (la génération sera refusée). */
+const TOO_MANY_TYPES = `Ce modèle a plus de ${RESTRICT_TYPES_MAX} types de liste : la génération limitée à une campagne sera refusée.`;
 
 /** « a, b et c » (français). */
 const joinFr = (words: readonly string[]): string => (words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} et ${words.at(-1)}`);
@@ -110,18 +113,15 @@ export function pvDialogProps(p: {
   const restrictLists = [...restriction];
   const notes: string[] = [];
   const seen = new Set(restriction.map((r) => r.typeKey));
-  let dropped = 0;
   for (const b of lists) {
     if (b.kind !== 'list' || !KEY_PATTERN.test(b.typeKey) || seen.has(b.typeKey)) continue;
     seen.add(b.typeKey);
-    if (restrictLists.length >= RESTRICT_TYPES_MAX) {
-      dropped++;
-      continue;
-    }
     restrictLists.push({ typeKey: b.typeKey, itemIds: [] });
-    notes.push(`Liste « ${b.label.trim() || findType(p.def, b.typeKey)?.label || b.typeKey} » laissée vide : la recette ne limite pas ce type à une campagne.`);
+    const note = `Liste « ${b.label.trim() || findType(p.def, b.typeKey)?.label || b.typeKey} » laissée vide : la recette ne limite pas ce type à une campagne.`;
+    if (!notes.includes(note)) notes.push(note);
   }
-  if (dropped > 0) notes.push(`${dropped} autre${dropped > 1 ? 's' : ''} type${dropped > 1 ? 's' : ''} de liste du modèle ne peu${dropped > 1 ? 'vent' : 't'} pas être limité${dropped > 1 ? 's' : ''} (${RESTRICT_TYPES_MAX} types au plus par génération).`);
+  // Plus de 20 types : la restriction part telle quelle et le contrat refuse proprement ; jamais une liste qui montre tout le projet.
+  if (restrictLists.length > RESTRICT_TYPES_MAX) notes.push(TOO_MANY_TYPES);
   const first = restrictLists.length === 0 ? unreadSentence(p.config, restriction, p.campaign) : restrictionSentence(p.campaign);
   return { templateId, restrictLists, restrictNotes: [first, ...notes, ...(warning ? [warning] : [])] };
 }
