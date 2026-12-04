@@ -96,3 +96,50 @@ puis, pour le point 4 s'il change l'écran, les trois e2e nommés au point 4 par
 **Questions ouvertes** :
 - **Constat du point 5, en mots simples** : quand la méthode ne déclare pas le rôle « réserves », le procès-verbal d'une campagne limite bien les exécutions (et cas de test, anomalies) à la campagne, mais **la liste des réserves n'est pas limitée : le fichier montre les réserves de toutes les campagnes du projet**. Le produit ne rend aucune restriction pour ce type. Garder ainsi, ou rendre une liste vide, est une décision de la coordination au moment C.
 - Point 1 : confirmer que la phrase du parent n'est pas dite quand aucune action suivante n'a été créée.
+
+- 2026-12-04 — **Moment C** : relecture indépendante (niveau 1, Opus 5.5) « conforme avec réserves », aucun bloquant ; points 1 à 4
+  vérifiés (mutations refaites : `report-plan.ts` et retour à `call` dans le panneau, toutes deux tuées) ; 43 fichiers d'essai,
+  347 réussis, 0 échec. Question du point 1 close : `parentDropped` vrai implique toujours une action suivante créée (`card-copy-run.ts`
+  l. 145-152, `status-repeat-run.ts` l. 127-138). Point 5 : constat exact, et aggravé — la fenêtre dit toujours « Listes limitées à la
+  campagne », phrase inexacte dans ce cas. Intégrée dans `integ-d274c` (`e3c6fb658`). *(Orchestrateur, moment C, D-281.)*
+
+## Relance 1 (moment A, ORCH) — procès-verbal : jamais les réserves d'une autre campagne
+
+- **Décision de la coordination (D-267, cas rare tranché au plus prudent, réversible)** : quand le rôle « réserves » (ou un autre rôle)
+  n'est pas déclaré dans la configuration de la recette, un procès-verbal de campagne ne montre **jamais** les éléments d'une autre
+  campagne. La liste du modèle dont le type n'est couvert par aucun rôle déclaré est **laissée vide**, et la fenêtre le dit avant la
+  génération. Règle déjà écrite dans le module : « jamais toute la liste du projet ». *(Orchestrateur, moment A, D-281.)*
+- **Niveau 2 : Sonnet 5.5, effort moyen.** Même branche `claude/restes-d281`, partie de la tête de `claude/orch-sauvegarde`.
+  *(Orchestrateur, moment A, D-281.)*
+
+### Fichiers attribués (relance 1)
+
+- `src/core/quality/proces-verbal.ts` (`pvDialogProps` et, si besoin, une aide locale ; `campaignRestriction` reste la règle
+  d'appartenance, CH-12 : aucune seconde règle)
+- `tests/integration/restes-d281-pv-reserves.test.ts` (l'attente du constat devient l'attente nouvelle), `tests/unit/restes-d281-*`
+  (nouveaux)
+- `docs/guide/05-phases-jalons.md` (l. 225-238, procès-verbal : la phrase sur les listes)
+- `src/core/domain/archive-paths.ts` (JSDoc l. 83 seulement, coupée à la largeur du fichier) et `tests/unit/archive-paths.test.ts`
+  (commentaire l. 71 seulement : le témoin DEL change, les autres restent)
+- journal
+- **Ne pas toucher** `src/core/documents/sources.ts` (règle « type absent de la carte = liste complète », valable pour toutes les
+  générations) ni `src/renderer/features/**` (`GenerateDialog.tsx` affiche déjà `restrictNotes`).
+
+### Travail (relance 1)
+
+1. Dans `pvDialogProps`, quand les correspondances du modèle proposé sont lues (`bindings` non nul) : pour chaque correspondance de
+   genre liste (`kind: 'list'`) dont le `typeKey` n'est dans aucune restriction rendue par `campaignRestriction`, ajouter
+   `{ typeKey, itemIds: [] }` et une phrase dans `restrictNotes` qui nomme la liste (libellé de la correspondance, sinon nom du type)
+   et la raison, par exemple : « Liste « Réserves » laissée vide : ce type n'est relié à aucun rôle de la recette ; aucun élément
+   d'une autre campagne n'est montré. » La phrase « Listes limitées à la campagne… » reste pour les listes limitées.
+2. Quand les correspondances ne sont pas lues (`bindings` nul) : on ne sait pas quelles listes le modèle porte ; remplacer la phrase
+   « Listes limitées à la campagne… » par une phrase exacte, par exemple : « Listes des exécutions, cas de test, anomalies et réserves
+   déclarés limitées à la campagne « … » ; une autre liste du modèle n'est pas limitée. » (selon les rôles déclarés).
+3. Essais rouges d'abord : unitaire de `pvDialogProps` (rôle « réserves » non déclaré, modèle qui liste le type des réserves →
+   restriction vide et phrase ; `bindings` nul → phrase exacte ; rôle déclaré → inchangé) ; l'intégration `restes-d281-pv-reserves`
+   attend maintenant qu'aucune réserve de la campagne 2 n'apparaisse dans le procès-verbal de la campagne 1.
+4. Guide 05 : dire ce cas en une phrase.
+5. Cosmétique : JSDoc `archive-paths.ts` l. 83 coupée ; commentaire l. 71 de `archive-paths.test.ts` juste.
+6. Vérifications : `npm run typecheck`, `npm run lint:boundaries`, vitest (un à la fois) : `restes-d281-*`, `bao14-*`,
+   `archive-paths`, puis `node scripts/build.mjs` et l'e2e du procès-verbal (`grep -l "Procès-verbal\|proces-verbal" tests/e2e/*.spec.ts`)
+   par `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>`. Note de livraison au journal.
