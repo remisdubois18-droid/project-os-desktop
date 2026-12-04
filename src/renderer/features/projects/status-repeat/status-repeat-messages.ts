@@ -34,10 +34,13 @@ export function statusCreated(ref: string, nextDue: string, skipped: number, par
   return `Action suivante créée : ${ref}, échéance le ${formatDateFr(nextDue)}, au statut de départ.${dueSkipped(skipped).replace('(la carte était en retard)', '(l’action était en retard)')}${parentDropped ? ` ${STATUS_PARENT_DROPPED}` : ''} L’action terminée reste telle quelle.`;
 }
 
-/** Message quand la suite s'est arrêtée en route (non atomique : ce qui est créé reste, et se dit). */
-export function statusPartial(ref: string | null, why: string): string {
+/**
+ * Message quand la suite s'est arrêtée en route (non atomique : ce qui est créé reste, et se dit). `parentDropped` : le parent n'a pas pu être
+ * repris, la phrase commune le dit (seulement si l'action suivante existe ; RESTES-D281, F3-2).
+ */
+export function statusPartial(ref: string | null, why: string, parentDropped = false): string {
   return ref
-    ? `L’action suivante ${ref} est créée, mais pas entièrement (${why.replace(/[.]$/, '')}) : complétez-la dans sa fiche. L’action terminée reste telle quelle.`
+    ? `L’action suivante ${ref} est créée, mais pas entièrement (${why.replace(/[.]$/, '')}) : complétez-la dans sa fiche.${parentDropped ? ` ${STATUS_PARENT_DROPPED}` : ''} L’action terminée reste telle quelle.`
     : `L’action suivante n’a pas été créée (${why.replace(/[.]$/, '')}). L’action terminée reste telle quelle.`;
 }
 
