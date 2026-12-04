@@ -17,7 +17,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, Spinner } from '../../components/ui';
 import * as G from '../projects/gantt/gantt-messages';
-import { dueDaysRefresh } from '../projects/gantt/gantt-shift';
+import { daysNote, dueDaysRefresh } from '../projects/gantt/gantt-shift';
 import { loadDueDays } from '../projects/views/use-automations';
 import { readScreenScope } from '../projects/views/use-current-person';
 import { loadTeamCalendar } from '../projects/views/use-plan-days';
@@ -81,13 +81,12 @@ export function buildPreview(data: ReportData, change: ChangeRow, affects: reado
   const refOf = (id: string) => byId.get(id)?.ref ?? G.OTHER_PROJECT_END;
   const w = reportWrites(data.def, plan.steps, (id) => byId.get(id), rowDays, data.team.calendar);
   const kept = [...plan.kept.map((k) => ({ ref: refOf(k.id), why: k.reason })), ...w.kept];
-  const mentions = [...new Set(plan.steps.map((s) => s.mention).filter((m): m is string => !!m))];
   return {
     change,
     plan,
     writes: w.writes,
     kept,
-    note: mentions.length > 0 ? `Jours comptés : ${mentions.join(' ; ')}.` : null,
+    note: daysNote(plan.steps),
   };
 }
 

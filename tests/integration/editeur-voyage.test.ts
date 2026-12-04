@@ -1,7 +1,7 @@
 /**
  * EDITEUR, étape 6 (UC-16, UC-42) — une description avec `++souligné++` et un lien voyage sans transformation : fichier du projet
  * signé (à l'octet près, second poste), export de la Liste (CSV, classeur), document produit. Les marques sont gardées (P6). La
- * recherche lit le texte avec ses marques : constat écrit ici, aucun changement de la recherche (demande au journal de la fiche).
+ * recherche lit la description d'une carte sans ses marques (`renderPlain`, FINITIONS-D280 F3, demande EDITEUR-D4).
  * Postes simulés (deux applications dans un même processus) ; aucun essai ne dépend du jour.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -124,8 +124,8 @@ describe('document produit', () => {
   }, 60_000);
 });
 
-describe('recherche : constat (aucun changement de la recherche)', () => {
-  it('le texte est lu avec ses marques : marques et adresse dans l’extrait, mot coupé par une marque non trouvé', async () => {
+describe('recherche : le texte sans marques (FINITIONS-D280 F3, EDITEUR-D4)', () => {
+  it('la description d’une carte est lue par renderPlain : ni marque ni adresse dans l’extrait, adresse non cherchable, mot coupé par une marque trouvé', async () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
@@ -136,21 +136,18 @@ describe('recherche : constat (aucun changement de la recherche)', () => {
     const cut = (await import('../../src/core/domain/rich-text')).parseRichText(description)[0]!;
     expect(cut.kind === 'paragraph' && cut.spans.map((s) => s.kind)).toEqual(['text', 'strong', 'text', 'u', 'text', 'link', 'text']);
     await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Carte cherchée', fields: { description } });
-    // Témoin : la même phrase sans marque. Elle prouve que « réunion » se trouve quand aucune marque ne coupe le mot.
+    // Témoin : la même phrase sans marque.
     await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Carte témoin', fields: { description: 'Préparer la réunion avec Jean Dupont demain' } });
     const run = (query: string): Promise<SearchResult> => app.call('search.run', { query }) as Promise<SearchResult>;
     const titles = (r: SearchResult): string[] => r.hits.map((h) => h.title).sort();
-    // Constat 1 : les marques et l'adresse sont visibles dans l'extrait.
+    // 1 : l'extrait montre le texte sans marques ; d'un lien, son texte sans son adresse.
     const found = await run('prestataire');
     expect(found.hits).toHaveLength(1);
-    expect(found.hits[0]!.snippet).toContain('**ré**union');
-    expect(found.hits[0]!.snippet).toContain('[prestataire](https://fournisseur.example/contrat)');
-    // Constat 2 : l'adresse d'un lien se trouve par un de ses morceaux.
-    expect((await run('fournisseur')).hits).toHaveLength(1);
-    // Constat 3 (limite connue EDITEUR-D4, demande E5 à la recherche) : un mot coupé par une marque n'est pas trouvé sous sa forme
-    // entière ; seule la carte témoin, sans marque, l'est.
-    const reunion = await run('réunion');
-    expect(reunion.hits).toHaveLength(1);
-    expect(titles(reunion)).toEqual(['Carte témoin']);
+    expect(found.hits[0]!.snippet).toContain('réunion avec Jean Dupont et le prestataire demain');
+    expect(found.hits[0]!.snippet).not.toMatch(/\*\*|\+\+|\]\(|https?:/);
+    // 2 : l'adresse d'un lien n'est plus cherchable (fiche EDITEUR l. 569).
+    expect((await run('fournisseur')).hits).toHaveLength(0);
+    // 3 : un mot coupé par une marque est trouvé sous sa forme entière ; la carte témoin aussi.
+    expect(titles(await run('réunion'))).toEqual(['Carte cherchée', 'Carte témoin']);
   });
 });

@@ -182,6 +182,15 @@ test('analyses : une Pareto comptée depuis les éléments (corbeille et archiv�
   await expect(rows.nth(2)).toContainText('Sans valeur');
   await expect(rows.nth(2)).toContainText('80 % atteint');
   await expect(editor.locator('[data-chart="pareto"]')).toBeVisible();
+  // BAO-22-D6 (FINITIONS-D280 F1) : part en barres, part cumulée en courbe (chemin ouvert, sans remplissage), repère à 80 %.
+  const paretoChart = editor.locator('[data-chart="pareto"]');
+  await expect(paretoChart).toHaveAttribute('data-chart-status', 'ready');
+  // Courbe : chemin ouvert, sans remplissage, trait plein de 2 (le repère à 80 % a le même trait, mais en pointillé ; grille et axes : 1).
+  const paretoPaths = await paretoChart.locator('.chart-canvas svg path').evaluateAll((paths) =>
+    paths.map((p) => ({ fill: p.getAttribute('fill'), width: p.getAttribute('stroke-width'), dash: p.getAttribute('stroke-dasharray'), d: p.getAttribute('d') ?? '' })),
+  );
+  expect(paretoPaths.filter((p) => (p.fill === 'none' || p.fill === null) && p.width === '2' && !p.dash && /L/.test(p.d)).length).toBe(1);
+  await expect(paretoChart.locator('.chart-canvas svg')).toContainText('Part cumulée');
   await editor.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.locator('[data-analyses="liste"]')).toContainText('Pareto du projet');
   await shot(page, 'bao22-03-pareto');

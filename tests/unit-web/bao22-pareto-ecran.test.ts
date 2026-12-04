@@ -1,6 +1,6 @@
 /**
- * BAO-22 (D-259), étape 2 — écrans Pareto et Ishikawa : modèle du graphique (enveloppe commune BAO-6, pour cent seulement tant
- * que BAO-19 n'a pas ajouté la courbe), tableau du résultat, lecture seule sans bouton ni champ, cartes archivées lues par
+ * BAO-22 (D-259), étape 2 — écrans Pareto et Ishikawa : modèle du graphique (enveloppe commune BAO-6, pour cent ; part cumulée
+ * en courbe depuis BAO-22-D6, FINITIONS-D280 F1), tableau du résultat, lecture seule sans bouton ni champ, cartes archivées lues par
  * `callIfAllowed` seulement (aucun appel « pour voir »), comptage depuis `ctx.items`. Rendus réels (`react-dom/server`).
  */
 import { createElement } from 'react';
@@ -61,14 +61,15 @@ describe('cartes archivées : lues seulement si le droit est acquis', () => {
 });
 
 describe('graphique de Pareto par l’enveloppe commune', () => {
-  it('part et part cumulée en pour cent, repère à 80, égalités en remarque ; aucune unité ni forme nouvelle', () => {
+  it('part en barres et part cumulée en courbe (BAO-22-D6), pour cent, repère à 80, égalités en remarque ; aucune unité nouvelle', () => {
     const model = paretoChartModel('Pareto', computePareto([{ label: 'A', count: 2 }, { label: 'B', count: 1 }, { label: 'C', count: 1 }]));
     expect(model.categories).toEqual(['A', 'B', 'C']);
     expect(model.unit).toEqual({ kind: 'percent' });
-    expect(model.series.map((s) => [s.label, s.values])).toEqual([
-      ['Part', [50, 25, 25]],
-      ['Part cumulée', [50, 75, 100]],
+    expect(model.series.map((s) => [s.label, s.shape, s.values])).toEqual([
+      ['Part', undefined, [50, 25, 25]],
+      ['Part cumulée', 'line', [50, 75, 100]],
     ]);
+    expect(model.series.map((s) => s.tone)).toEqual(['progress', 'planned']);
     expect(model.marker).toEqual({ label: 'Repère 80 %', value: 80 });
     expect(model.notes).toEqual([null, 'à égalité', 'à égalité']);
   });

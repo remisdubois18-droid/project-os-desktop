@@ -441,6 +441,9 @@ describe('BAO-8, sous-étape 4b — budget complet et alerte réservée au droit
   const ALERT_19000 = 'Budget complet au-delà de l’enveloppe : le budget complet (19 000 €) dépasse « Enveloppe budgétaire » (18 000 €) de 1 000 €.';
   const ALERT = 'Budget complet au-delà de l’enveloppe : le budget complet (19 060 €) dépasse « Enveloppe budgétaire » (18 000 €) de 1 060 €.';
   const norm = (t: string) => t.replace(/\s/g, ' ');
+  /** Identifiants (UUID, tirés au hasard) retirés avant la recherche des montants : « 5f3c2100-… » contient parfois « 2100 »
+   *  (environ 4 identifiants sur 10 000) et rendait un essai rouge sans fuite (vérification g90 du 2026-12-04). */
+  const noIds = (t: string) => t.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, 'ID');
   const RATE_STAGES: ([number, number] | null)[] = [null, [210, 105], [355, 305]];
   const rowsOf = (file: string) => {
     const sheet = zipEntries(file).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');
@@ -547,7 +550,7 @@ describe('BAO-8, sous-étape 4b — budget complet et alerte réservée au droit
         expectHiddenResources(r.budget);
         expect('alerts' in r.budget.outlook!.resources!, name).toBe(false);
         // Ni le budget complet, ni son alerte, ni un coût, ni un taux — dans la réponse comme dans le classeur.
-        const text = norm(JSON.stringify({ ...r.budget, lines: [] }) + JSON.stringify(r.sheet));
+        const text = noIds(norm(JSON.stringify({ ...r.budget, lines: [] }) + JSON.stringify(r.sheet)));
         expect(text, name).not.toMatch(/Budget complet au-delà|Alerte du budget complet|(?<!\d)(19 ?060|17 ?100|4 ?060|2 ?100|2 ?840|1 ?680|1 ?220|1 ?060)(?!\d)/);
         expect(text, name).toContain('Coût des ressources non montré (droit)');
       }
@@ -602,7 +605,7 @@ describe('BAO-8, sous-étape 4b — budget complet et alerte réservée au droit
       expect(seen[1]![k], k).toEqual(seen[0]![k]);
       expect(seen[2]![k], k).toEqual(seen[0]![k]);
     }
-    expect(norm(JSON.stringify(seen))).not.toMatch(/Budget complet|(?<!\d)(19 ?060|17 ?100|4 ?060|2 ?100)(?!\d)/);
+    expect(noIds(norm(JSON.stringify(seen)))).not.toMatch(/Budget complet|(?<!\d)(19 ?060|17 ?100|4 ?060|2 ?100)(?!\d)/);
     expect((seen[0]!.latest as string[]).map(norm)).toEqual(['Budget au JJ/MM/AAAA : prévu 12 000 €, commandé 14 000 €, payé 6 000 €']);
     // Contre-épreuve : au même moment, le budget lu par l'administrateur porte bien l'alerte.
     expect((await w.a.call('finance.budget', { projectId: w.alpha.id })).outlook!.resources!.alerts).toHaveLength(1);
@@ -627,7 +630,7 @@ describe('BAO-8, sous-étape 4b — budget complet et alerte réservée au droit
       expect(r.alerts!.map((x) => norm(x.message)), String(envelope)).toEqual(alerts);
       expect(norm(r.explanations.find((e) => e.key === 'budget_complete')!.text)).toMatch(/^Somme des coûts finaux estimés des lignes \+ coût prévu des ressources : 6 000 € \+ 2 840 € = 8 840 €\./);
       // Rien du projet entier : ni 19 060, ni 15 000, ni 4 060, ni 1 220, ni la ligne et l'action cachées.
-      expect(norm(JSON.stringify({ ...s, lines: [] }))).not.toMatch(/(?<!\d)(19 ?060|15 ?000|4 ?060|1 ?220)(?!\d)/);
+      expect(noIds(norm(JSON.stringify({ ...s, lines: [] })))).not.toMatch(/(?<!\d)(19 ?060|15 ?000|4 ?060|1 ?220)(?!\d)/);
       expect(JSON.stringify(s)).not.toMatch(/Licences|Recette/);
       expect(denials(w.a)).toBe(before);
       // Même réponse qu'un projet qui n'aurait que la ligne et l'action lues (lu par l'administrateur, sans filtre).
@@ -691,7 +694,7 @@ describe('BAO-8, sous-étape 4b — budget complet et alerte réservée au droit
         expect('alerts' in r.budget.outlook!.resources!, name).toBe(false);
         // (« 840 » n'est pas cherché après un point : millisecondes d'une heure.)
         // Ni budget complet (du compte comme du projet entier), ni alerte, ni dépassement, ni coût, ni taux, ni ligne ou action cachée.
-        const text = norm(JSON.stringify({ ...r.budget, lines: [] }) + JSON.stringify(r.sheet));
+        const text = noIds(norm(JSON.stringify({ ...r.budget, lines: [] }) + JSON.stringify(r.sheet)));
         expect(text, name).not.toMatch(/Budget complet au-delà|Alerte du budget complet|(?<!\d)(19 ?060|17 ?100|15 ?000|4 ?060|2 ?100|2 ?840|1 ?680|1 ?220|1 ?060|7 ?680|8 ?840|(?<!\.)840)(?!\d)/);
         expect(text, name).not.toMatch(/Licences|Recette/);
         expect(text, name).toContain('Coût des ressources non montré (droit)');
@@ -708,7 +711,7 @@ describe('BAO-8, sous-étape 4b — budget complet et alerte réservée au droit
     expect([c2!.status, c2!.total!.cost, c2!.complete, c2!.alerts]).toEqual(['shown', 1680, 1680, []]);
     expect([c3!.status, c3!.total!.cost, c3!.complete, c3!.alerts]).toEqual(['shown', 2840, 2840, []]);
     expect(norm(c3!.explanations.find((e) => e.key === 'budget_complete')!.text)).toMatch(/^Somme des coûts finaux estimés des lignes \+ coût prévu des ressources : 0 € \+ 2 840 € = 2 840 €\./);
-    const all = norm(JSON.stringify(read.zoe));
+    const all = noIds(norm(JSON.stringify(read.zoe)));
     expect(all).not.toMatch(/Budget complet au-delà|(?<!\d)(19 ?060|17 ?100|15 ?000|4 ?060|2 ?100|1 ?220|1 ?060|7 ?680|8 ?840)(?!\d)/);
     expect(all).not.toMatch(/Licences|Matériel|Recette/);
     /* Même réponse et même classeur, à chaque lecture, qu'un projet qui n'aurait aucune ligne (ni l'action cachée), lu par l'administrateur. */
