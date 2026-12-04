@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod } from '../../src/core/methods/builtin';
-import { definitionAdditions } from '../../src/core/studio/module-blocks';
+import { definitionAdditions, recommendedAdditions } from '../../src/core/studio/module-blocks';
 
 function withAdditions(def: MethodDefinition): MethodDefinition {
   const after: MethodDefinition = structuredClone(def);
@@ -42,5 +42,12 @@ describe('definitionAdditions (aide commune, BAO-12-D1)', () => {
   it('rien d’ajouté : liste vide ; ce qui est retiré n’est pas dit', () => {
     expect(definitionAdditions(before, structuredClone(before), { projectFields: true })).toEqual([]);
     expect(definitionAdditions(after, before, { projectFields: true })).toEqual([]);
+  });
+});
+
+// Relecture du moment C de F4 (C1) : la ligne « champ de projet » vue par l'appelant du Studio (l'enveloppe des Finances).
+describe('F4, appelant du Studio', () => {
+  it('Studio : l’exemple Finances annonce le champ de projet de l’enveloppe', () => {
+    expect(recommendedAdditions(simpleMethod, 'finance').some((l) => l.startsWith('champ de projet « '))).toBe(true);
   });
 });
