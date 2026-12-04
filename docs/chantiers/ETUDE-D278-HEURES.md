@@ -153,3 +153,84 @@ et coût, questions au propriétaire, commandes et sorties réelles, limites. *(
   **Lecture d'ensemble [constat]** : le défaut que D-278 corrige n'est pas d'abord le réalignement. Les heures faites ne sont
   **jamais** « dans le projet » : elles sont dans le poste de qui les saisit, sous un identifiant de personne qui n'existe que sur
   ce poste. Le retrait d'accès ne fait que rendre visible cette limite en détruisant le seul exemplaire.
+
+- 2026-12-04 — **Point 3 rendu : propositions [P]** (session de l'étude ; rien n'est décidé ici, la coordination et le
+  propriétaire choisissent). Exemple commun : Paul part d'Alpha, Sophie reprend ses fonctions, Marc gère Alpha.
+
+  **Préalable commun aux propositions (a) et (b) — [constat] puis [P0]**
+  [Constat] Une heure désigne une personne par un identifiant de la liste des personnes **du poste** (M1) : envoyée telle quelle
+  au point, elle ne désignerait personne chez les autres. La seule identité commune à l'équipe est le **compte** (répliqué).
+  **[P0]** Une heure qui quitte le poste porte : le **compte** de la personne quand elle en a un (Paul), sinon rien ; un **nom
+  gardé** au moment de la saisie (« Paul ») ; le compte de qui a saisi. Chaque poste retrouve « sa » personne par le lien
+  compte ↔ personne qu'il a déjà (`people.account_id`) ; sans personne locale, l'heure est comptée sous le nom gardé (jamais
+  « sans nom », ce qui répond à M13). Coût : une migration de `timesheets` (colonnes), aucune de `people`. Variante plus lourde,
+  non recommandée ici : répliquer toute la liste des personnes (zone RES-PERS ; fusions, autres écritures, liens à rejouer).
+  Ouvert : une personne **sans compte** saisie par Marc (« Hugo », prestataire) n'a que son nom gardé ; deux « Hugo » de deux
+  postes seraient deux lignes distinctes de même nom.
+
+  **(a) Les heures faites quittent le poste vers le projet**
+
+  | Option | Ce qui part | Qui lit | Coût | Risques, ouvert |
+  |---|---|---|---|---|
+  | **a1 — répliquer les saisies** *(recommandée)* | `timesheets_entries` devient une table répliquée de **portée projet** (comme `finance_capacities`) ; `timesheets.set` et `.setFor` captées et rejouées | sur chaque poste qui lit Alpha, les règles d'aujourd'hui, inchangées : la personne lit les siennes ; `timesheets.setFor` lit le détail de tous ; les autres le cumul par élément (`service.ts` l. 349-352, 459-493) | `timesheets` (déclaration de réplication, P0, clé d'une saisie, rejeu des droits au point) ; contrat `CONTRACTS.md` § 8 (fin de « propre au poste », D-259) ; 1 à 2 migrations ; `sync` : aucune mécanique nouvelle (table à portée projet, conflits de case « dernier écrit » à arbitrer) ; guide ; essais deux postes | la copie de **tout lecteur d'Alpha** contient les lignes de chacun dans le fichier de sa base, même si l'API ne les lui rend pas (question Q1) ; la **note** part avec l'heure (D-265, question 16 : « La personne et le responsable ») ou reste sur le poste (à dire) ; l'export anonymisé et l'envoi à un assistant IA déjà traités par BAO-4 restent à rejouer |
+  | a2 — répliquer un **résumé** par personne, élément et semaine | une table neuve, calculée à chaque enregistrement ; le détail (jour, note) reste sur le poste | qui lit les temps du projet lit des totaux par semaine | plus de code que a1 (table, calcul, moment de l'envoi), même contrat, même P0 | deux vérités (détail local, résumé d'équipe) qui peuvent diverger ; visa au jour et coût réel « jusqu'à une date » dégradés à la semaine ; le détail reste perdu au retrait |
+  | a3 — dépôt **au moment du retrait** seulement | le poste de Paul enverrait ses heures quand il apprend le retrait | — | canal d'exception au point (accepter une écriture d'un compte qui n'a plus l'accès) | **écartée** : le poste de Paul peut ne jamais revenir ; exception aux droits rejoués ; rien pour le chef de projet avant le retrait |
+
+  Avec a1, D-278 (1) est vraie par construction : au réalignement, les lignes d'Alpha quittent le poste de Paul (3) mais restent
+  au point et chez les lecteurs d'Alpha, à son nom ; Marc lit enfin les heures de son équipe (M2) et le coût réel est juste (M3).
+  Les visas, le réglage du visa et le reste à faire réestimé doivent suivre la même voie (tranche a1-2), sinon un visa posé chez
+  Marc et un reste réestimé chez Paul restent invisibles l'un à l'autre. **Ce que la personne verrait** : rien de nouveau à
+  l'écran de Paul ; chez Marc, l'onglet « Temps » d'Alpha montre les heures de chacun dès la synchronisation ; après le retrait,
+  la ligne « Paul » reste dans le tableau d'Alpha.
+
+  **(b) Un geste « Réattribuer le reste à faire »**
+
+  [Constat] « Le prévu de Paul » est fait de trois choses : le champ « Responsable » des éléments ouverts (répliqué), ses parts
+  d'affectation (propres au poste), le reste à faire des éléments (par élément : il suit l'élément, rien à déplacer).
+  **[P] b1 — le geste, sur ce qui existe** : une méthode nouvelle du module `resources` (par exemple `resources.reassign`),
+  offerte (i) dans la confirmation du retrait d'un accès (« Paul porte 3 éléments ouverts, 14 j de reste à faire sur Alpha : les
+  passer à… ») et (ii) depuis la page des ressources du projet. Choix de la personne qui reprend parmi celles qui lisent Alpha ;
+  **aperçu** (éléments, charge, reste, parts) ; **une seule écriture** : dans une transaction, le champ « Responsable » des
+  éléments **ouverts** de Paul passe à Sophie et ses parts passent à Sophie ; les éléments terminés et les heures faites ne
+  bougent pas ; un seul événement garde l'état d'avant, **annulable** tant qu'aucun élément touché n'a changé depuis (contrôle
+  de révision). Coût : `resources` (méthode, contrat `api/resources.ts`, droit au catalogue — celui de `resources.assign`),
+  écriture des éléments par le service du noyau (une opération captée par élément, ou une opération groupée : à dire par SD),
+  écran (page des ressources, confirmation du retrait dans « Membres et rôles », zone EQUIPE-DROITS) ; aucune migration.
+  Limite de b1 seul : les parts déplacées ne le sont que sur le poste de Marc (M14).
+  **[P] b2 — le signal** : tant que personne n'est choisi, la page des ressources et l'onglet « Temps » d'Alpha disent « Paul
+  n'a plus accès à ce projet : 3 éléments, 14 j de reste à faire à réattribuer ». Calcul à la lecture, par compte lié (P0) ;
+  demande au module `access` une décision à blanc pour **un autre compte** (`access.effective` existe ; passage par une clé de
+  service, jamais un import entre modules). Aucune migration.
+  **[P] b3 — les parts d'affectation répliquées** (portée projet, P0) : alors seulement la reprise vaut pour toute l'équipe.
+  Même nature et même coût que a1 pour `resources_assignments` ; les taux restent propres au poste (donnée personnelle, hors
+  de D-278).
+  Ouvert : reprise par **plusieurs** personnes (question Q4) ; Paul retiré de **tout** l'espace (compte désactivé) plutôt que
+  d'un projet : même geste, projet par projet ou d'un coup (à dire) ; capacités saisies au nom de « Paul » (`finance_capacities`) :
+  gardées, sans objet après la reprise.
+
+  **(c) Au minimum, jamais de suppression sans avis (petit, transitoire)**
+
+  **[P] c** — au réalignement, les lignes de `timesheets_entries` (et `timesheets_remaining`) d'un projet perdu sont **rangées au
+  dossier de récupération** du poste (sorte `station-row`, déjà déclarée au contrat et à la table, jamais écrite : tranche T1d
+  prévue par `sync-documents`) et le bilan le dit : « 2 saisies de temps du projet retiré gardées dans le dossier de
+  récupération ». Coût : `sync` seul (`realign.ts` étape 6, `recovery.ts`, phrase du bilan, rendu de `sync.recoveryOpen` et de
+  l'export) ; **aucune migration, aucun contrat nouveau**. Paul peut exporter ses heures et les remettre à Marc, qui les saisit
+  pour lui (`timesheets.setFor`) : D-278 (1) devient **possible à la main**, pas automatique. Risques : (i) tension avec D-278 (3)
+  — Paul relit sur son poste ses propres jours, quantités et notes d'Alpha (pas les titres : seulement des identifiants), comme
+  D-SD-9 A le permet déjà pour son travail refusé (question Q5) ; (ii) poste partagé à jeton de Paul (M11) : les heures de Sophie
+  iraient au même dossier, lisible par qui ouvre ce dossier sur ce poste (à borner par compte) ; (iii) à retirer ou réduire aux
+  seules heures **non encore envoyées** quand a1 est livré.
+
+  **Ordre recommandé et tranches [P]**
+
+  1. **c** d'abord (zone SD, une tranche, niveau 3 : synchronisation et données d'une personne) : arrête la perte sans avis, ne
+     dépend de rien. C'est aussi le seul remède pour M9 et M11 tant que a1 n'existe pas.
+  2. **P0 + a1-1** (zone BAO-4 avec SD : saisies répliquées, portée projet) après la réponse à Q1 ; contrat stabilisé par un
+     seul responsable avant tout module dépendant.
+  3. **a1-2** (visas, réglage, reste réestimé répliqués) puis **b3** (parts répliquées, zone BAO-5).
+  4. **b1** (geste) peut partir en parallèle de 2, puisqu'il écrit d'abord un champ déjà répliqué ; **b2** (signal) avec lui.
+  5. Reprendre **c** : ne garder en récupération que les heures saisies hors ligne et jamais envoyées (question Q3).
+  Hors de cette étude, à porter à SD : l'historique propre au poste d'un projet retiré garde un titre d'élément dans le fichier
+  de la base (M7) ; la portée d'un poste partagé suit le compte du jeton, pas le compte choisi (M10, M11).
+  Chevauchements à contrôler au moment A de chaque tranche : T1d (`sd-T1d`, registre l. 1297), BAO-4 (module `timesheets`),
+  BAO-5 (module `resources`), EQUIPE-DROITS (écran « Membres et rôles », retrait d'accès).
