@@ -25,7 +25,7 @@
   Passage **CH-304**. *(Orchestrateur, moment A, D-280.)*
 - **Au début et à la fin** : `node scripts/controle/check-overlaps.mjs --statique --chantier CF-COURRIEL-SUITES` ; recherche dans
   les branches non intégrées (`git log --all --oneline -- src/backend/modules/connectors/mail-service.ts src/core/contracts/api/connectors.ts`).
-  Ne touche pas `src/renderer/features/connectors/microsoft/**` (tranche FINITIONS-D280 F3, non encore intégrée) : BAO-9-D5 attend.
+  Ne touche pas `src/renderer/features/connectors/microsoft/**` : BAO-9-D5 reste à la coordination (après F3, intégrée le 2026-12-04).
   *(Orchestrateur, moment A, D-280.)*
 
 ## Fichiers attribués
