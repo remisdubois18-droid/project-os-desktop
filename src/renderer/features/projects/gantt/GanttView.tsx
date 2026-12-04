@@ -12,6 +12,8 @@
  * - droits : lus sans trace (`decisionFor`, `callIfAllowed`), `projectWritable`, `isCopy` ; sinon lecture seule, dite par une phrase.
  * Accessibilité : une liste lisible au lecteur d'écran donne chaque ligne (début, fin, durée, marges, critique, prédécesseurs) ; Alt + flèches y déplacent
  * et allongent d'un jour de travail ; chaque changement est annoncé dans une zone `aria-live` ; « Annuler » est un bouton atteignable au clavier.
+ * Arbre (FINITIONS-D280 F2) : sous-éléments en retrait, barre d'un parent calculée (`gantt-model.ts`), jamais déplacée (souris et clavier refusés, dit
+ * par une phrase) ; plier et déplier par un bouton (`GanttFold`), état de l'écran seulement ; aucun raccourci nouveau.
  */
 import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
 import '@svar-ui/react-gantt/style.css';
@@ -35,12 +37,14 @@ import { readScreenScope } from '../views/use-current-person';
 import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
 import { useViewFilter } from '../views/use-shared-filter';
 import { rowDaysOf, type RowDays } from './gantt-row-days';
-import { dropShift, isoOf, localDate, stepper, svarEnd } from './gantt-dates';
+import { dropShift, isoOf, stepper } from './gantt-dates';
 import * as M from './gantt-messages';
+import { GanttFold } from './GanttFold';
 import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
 import { ganttRights, isReadonly, NO_RIGHTS, readOnlySentence as readOnlyOf, type GanttRights } from './gantt-rights';
 import { createLink, deleteLink, undoChange, updateLink, writeShift, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
 import { accessChanged, accountUnreadSentence, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, type ShiftContext } from './gantt-shift';
+import { ganttTasks } from './gantt-tasks';
 import './gantt.css';
 
 export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
@@ -78,11 +82,20 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const can = rights.data ?? NO_RIGHTS;
   const readOnlySentence = readOnlyOf(copy, writableProject);
 
+  // Parents pliés (arbre) : état de l'écran, rien d'enregistré.
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleFold = (id: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const model = useMemo(
-    () => buildGanttModel({ def, viewItems, kept: filter.kept, projectItems: ctx.items, links: links.data ?? null, phases: phases.data?.phases ?? null }),
+    () => buildGanttModel({ def, viewItems, kept: filter.kept, projectItems: ctx.items, links: links.data ?? null, phases: phases.data?.phases ?? null, collapsed }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [def, viewItems, filter.kept.map((i) => `${i.id}:${i.rev}`).join(','), ctx.items, links.data, phases.data],
+    [def, viewItems, filter.kept.map((i) => `${i.id}:${i.rev}`).join(','), ctx.items, links.data, phases.data, collapsed],
   );
+  const isTree = model.rows.some((r) => r.level !== undefined);
   // Jours de chaque ligne : la personne en charge, sinon l'équipe (avec une mention si ses jours ne se lisent pas). Tant que la lecture des jours des
   // personnes n'est pas revenue, l'équipe sans mention.
   const rowDays = useMemo(() => {
@@ -189,6 +202,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     if (busyRef.current) return say(M.BUSY);
     const refused = refusal(row);
     if (refused) return say(refused);
+    // Arbre : la barre d'un parent suit ses sous-éléments (jamais déplacée ni allongée).
+    if (row.summary) return say(M.PARENT_FIXED);
     const item = currentItem(row.id);
     if (!item) return say(M.ITEM_GONE);
     // Un jour de travail de la personne en charge (sinon de l'équipe) ; la fin montrée est relue sur l'élément le plus récent.
@@ -269,6 +284,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         L.say(refused);
         return false;
       }
+      if (row.summary) {
+        L.say(M.PARENT_FIXED);
+        return false;
+      }
       const item = L.currentItem(row.id);
       const blocked = gestureBlocked(L.busy(), !!item);
       if (blocked || !item) {
@@ -338,25 +357,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const undoLabel = busy ? M.WORKING : M.UNDO;
 
   // Données passées à SVAR (mémorisées : un changement d'identité réinitialise son magasin).
-  const tasks = useMemo<ITask[]>(
-    () =>
-      model.rows.map((r) => {
-        const s = scheduled.get(r.id);
-        const start = localDate(r.start)!;
-        const critical = !!s?.critical;
-        return {
-          id: r.id,
-          text: r.phase ? r.ref : `${critical ? '! ' : ''}${r.ref} ${r.title}`,
-          start,
-          end: r.milestone ? start : svarEnd(r.end)!,
-          type: r.milestone ? 'milestone' : 'task',
-          posCritical: critical,
-          posPhase: r.phase,
-          posCancelled: model.cancelled.has(r.id),
-        };
-      }),
-    [model, scheduled],
-  );
+  const tasks = useMemo<ITask[]>(() => ganttTasks(model, scheduled), [model, scheduled]);
   // Chaque flèche prend son vrai type (GANTT-LIENS) ; SVAR ne dessine pas le décalage : la liste et la phrase de l'annonce le disent en texte.
   const svarLinks = useMemo(() => model.links.map((l) => ({ id: l.id, source: l.pred, target: l.succ, type: TYPE_TO_SVAR[l.type ?? 'fs'] })), [model]);
   const scales = useMemo(
@@ -440,6 +441,11 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       <p className="muted small" data-testid="gantt-rule">
         {M.RULE_SENTENCE} {M.CRITICAL_LEGEND}
       </p>
+      {isTree && (
+        <p className="muted small" data-testid="gantt-tree-sentence">
+          {M.TREE_SENTENCE}
+        </p>
+      )}
       {accountUnread && (
         <p className="muted small" role="note" data-testid="gantt-account-unread">
           {accountUnread}
@@ -503,8 +509,15 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
               const preds = model.links.filter((l) => l.succ === r.id);
               const externals = model.external.filter((x) => x.itemId === r.id && x.direction === 'pred');
               return (
-                <tr key={r.id} data-row-id={r.id} data-critical={s?.critical ? 'true' : 'false'} className={s?.critical ? 'is-critical' : undefined}>
-                  <th scope="row">
+                <tr
+                  key={r.id}
+                  data-row-id={r.id}
+                  data-critical={s?.critical ? 'true' : 'false'}
+                  className={s?.critical ? 'is-critical' : undefined}
+                  {...(r.level !== undefined ? { 'data-level': r.level, 'data-summary': r.summary ? 'true' : 'false' } : {})}
+                >
+                  <th scope="row" {...(r.level !== undefined ? { className: 'gantt-tree-cell', style: { paddingInlineStart: `calc(${r.level - 1} * 1.5em)` } } : {})}>
+                    {r.expanded !== undefined && <GanttFold refText={r.ref} expanded={r.expanded} onToggle={() => toggleFold(r.id)} />}
                     {r.phase ? (
                       <span>
                         {r.ref} <span className="muted">({M.PHASE_MILESTONE})</span>
@@ -523,9 +536,19 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                         {r.milestone ? ` (${M.MILESTONE})` : ''}
                       </button>
                     )}
+                    {r.outOfFilter && <span className="muted small"> ({M.OUT_OF_FILTER})</span>}
                   </th>
                   <td>{formatDateFr(r.start)}</td>
-                  <td>{formatDateFr(r.end)}</td>
+                  <td>
+                    {formatDateFr(r.end)}
+                    {r.summary && (
+                      <span className="muted small gantt-parent-dates" data-testid="gantt-parent-dates">
+                        {' '}
+                        ({M.PARENT_COMPUTED} ; {M.ownDates(r.own ?? null)}
+                        {r.ownOutside ? <strong data-testid="gantt-own-outside"> ; {M.OWN_OUTSIDE}</strong> : null})
+                      </span>
+                    )}
+                  </td>
                   <td>{r.phase || model.cancelled.has(r.id) || !s ? '—' : String(s.duration)}</td>
                   <td data-testid="gantt-total-float">{marginOf(r, s, 'totalFloat')}</td>
                   <td>{marginOf(r, s, 'freeFloat')}</td>
@@ -735,11 +758,11 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   );
 }
 
-/** Contenu d'une barre : le texte, et « ! » devant un élément critique (marqué autrement que par la couleur). */
+/** Contenu d'une barre : le texte, et « ! » devant un élément critique (marqué autrement que par la couleur) ; barre d'un parent : `is-summary`. */
 function GanttBarText({ data }: { data: ITask }) {
-  const cls = `pos-gantt-bar${data.posCritical ? ' is-critical' : ''}${data.posPhase ? ' is-step' : ''}${data.posCancelled ? ' is-cancelled' : ''}`;
+  const cls = `pos-gantt-bar${data.posCritical ? ' is-critical' : ''}${data.posPhase ? ' is-step' : ''}${data.posCancelled ? ' is-cancelled' : ''}${data.posSummary ? ' is-summary' : ''}`;
   return (
-    <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} title={String(data.text ?? '')}>
+    <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} {...(data.posSummary ? { 'data-pos-summary': 'true' } : {})} title={String(data.text ?? '')}>
       {data.type === 'milestone' ? '' : String(data.text ?? '')}
     </span>
   );
