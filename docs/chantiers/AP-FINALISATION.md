@@ -298,3 +298,7 @@ Relecture indépendante : **A, B1 et C conformes avec réserves**. Fusion sans c
 Réserves gardées : A (message d'écart prouvé par rendu statique, pas d'e2e), B1 (union écrite à la main, mention de
 l'Administration à confirmer), C (anciennes traces non purgées : décision du propriétaire, M1 ; Q1 (a) à confirmer, M6).
 Suites : **B2** (après B1) et **E** (après A). Vérification complète de l'assemblage : à venir (g92).
+
+**Lancement de B2 et E (ORCH, 2026-12-05)** : niveau 1, Opus 5.5, effort moyen ; branches `claude/ap-fin-b2` et `claude/ap-fin-e`, parties
+de l'assemblage qui contient A, B1 et C. Chacune écrit seulement sous sa sous-section « ### AP-FIN-B2 » ou « ### AP-FIN-E » (créée en fin de
+fichier).
