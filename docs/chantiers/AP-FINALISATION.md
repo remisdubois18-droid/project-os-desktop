@@ -399,3 +399,17 @@ fichier).
   l'accord est à renouveler (le renouvellement garde sa confirmation de retrait d'ap-T4, inchangée).
 - **Questions ouvertes** : Q3 reste à confirmer par le propriétaire (M6) ; libellé de l'historique d'une modification d'accord
   (suite possible côté serveur, hors de E).
+
+### Moment C de B2 et E (coordination, 2026-12-05)
+
+Relecture indépendante : **B2 et E conformes avec réserves**, aucune bloquante. Intégrées dans `claude/orch-sauvegarde` (`88fef4d60`,
+`bf3821d62`) ; seul conflit : ce journal (deux sections gardées). Retouches de la coordination (CH-317) : empreinte de
+`providers.0008_runs_classes` dans `migrations-frozen` ; liste des migrations et colonne `classes` dans `providers-migration-0003` ;
+ligne de `docs/CONTRACTS.md` § 8. Réserves gardées : B2 — clés réelles `project.*` (la consigne écrivait `amounts`), échec et résumé de
+réunion rendus `null` : choix de la session, à confirmer ; écriture par `session.db.transaction` (table propre au poste) ; `runClasses`
+proche de `readClasses` (factorisation plus tard) ; aucun écran ne montre encore les classes. E — la règle D6 n'est gardée que par
+l'e2e `providers-assistants-accord` ; **un pas d'e2e manque** (cocher une autre case après l'alerte d'ajout, l'alerte disparaît : mutation
+E-M6 non gardée) → à faire dans **AP-FIN-F** ; toute « Modifier l'accord », même un retrait, redonne une date à l'accord et rend caduc
+l'accord par classe de l'assistant Projet (envois avec classes refusés jusqu'à un nouvel accord) : **choix de la coordination au plus
+prudent (D-267), gardé** ; à dire dans le dialogue et le guide par AP-FIN-F ; Q3 (historique : une modification notée comme une
+activation) reste au propriétaire.
