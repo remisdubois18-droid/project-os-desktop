@@ -46,6 +46,13 @@ function serialized<T>(key: string, job: () => Promise<T>): Promise<T> {
 
 export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.exportMinutes'>): Promise<ApiResult<'meetings.exportMinutes'>> {
   const session = ctx.requireSession();
+  // Garde CR-MODELE (étape 0, contrat v3) : le rendu avec modèle (Word, ODT, PDF) arrive à l'étape 2 ; d'ici là, refus net
+  // avant toute lecture ou écriture — jamais un fichier `.html` ou Word simple produit en silence à la place.
+  if (p.templateId !== undefined || p.format === 'odt' || p.format === 'pdf') {
+    throw new PosError('UNSUPPORTED', 'Le compte rendu avec le modèle de l’organisation (Word, ODT ou PDF) n’est pas encore disponible : exportez-le en Word ou en page web sans modèle.', {
+      format: p.format ?? null,
+    });
+  }
   // Destination contrôlée avant toute lecture ou écriture : refus d'un chemin dans l'espace (R-41).
   const ext = p.format === 'docx' ? 'docx' : 'html';
   const target = p.targetPath
