@@ -14,6 +14,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { ensureTestVault, launch, passerEnEquipe, prendreCompte, sandbox, type Sandbox } from './app';
+import { archiveInitiale } from './helpers/archive-initiale';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -73,7 +74,7 @@ async function posteA(s: Sandbox) {
   const accounts = await invoke<{ id: string; name: string }[]>(page, 'access.accounts');
   const owner = accounts.find((a) => a.name === 'Camille Test')!;
   const archive = join(s.root, 'etat-initial.zip');
-  await invoke(page, 'backup.create', { destination: archive });
+  await archiveInitiale(page, archive);
   const port = await startPoint(s.root, archive);
   const url = `http://127.0.0.1:${port}`;
   await ensureTestVault(page);

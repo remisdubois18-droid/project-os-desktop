@@ -121,3 +121,14 @@ Relecture indépendante (niveau 1, Opus 5.5) : « prête avec corrections » ; T
 ### C0
 
 ### T-A
+
+**Annonces P-6 (T-A, 2026-12-05)** : passages de **la ligne d'appel seulement** (`backup.create` sans mot de passe → `archiveInitiale(page, archive)` + une ligne d'import), annoncés aux responsables des fichiers d'essais suivants (CH-313) : e2e `access-consequences-reach`, `connectors-equipe-bandeau`, `copie-partielle`, `d233-reception-signal`, `d2a-kanban-etiquettes-filtres`, `documents-dossier-poste-neuf`, `fin-a-collaboration`, `team-setup` (le bloc `page.evaluate` de 4 lignes est remplacé par l'appel), `uc08-copie-regle` ; qualité `aides.ts`, `coffre-restart`, `equipe-deux-instances`, `roles-projet-equipe`. Aucun fichier de `src/`, aucune autre ligne des essais touchée.
+
+**Note de livraison T-A (SAV-1b-1)** — UC-02, UC-03.
+
+- **Fichiers** : nouveau `tests/e2e/helpers/archive-initiale.ts` (sauvegarde chiffrée par le pont avec un mot de passe jetable, `decryptPayload` de `backup/crypto.ts` vers un `.zip`, fichier chiffré retiré) ; les 13 fichiers ci-dessus ; ce journal.
+- **Rouge d'abord [vérifié]** : refus de T-D injecté localement dans `backup/index.ts` (copie de travail, **annulée par `git checkout`, jamais commitée** ; aucun fichier de `src/` dans le commit), construction, essais non adaptés : **9 e2e rouges sur 9** (`ROUGE-LOCAL`) ; qualité : **7 rouges** (3 fichiers + `aides.ts` par ceux qui l'utilisent).
+- **Vert avec le refus [vérifié]** : 9 e2e, 2 passes, `23 passed` chacune ; qualité : 7 « skipped » (voir limites), l'aide a réussi avant le saut, aucun `ROUGE-LOCAL`.
+- **Vert sans le refus [vérifié]** : `npm run typecheck` ; `node scripts/build.mjs` ; 9 e2e en 2 passes (`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs …`), `23 passed` chacune ; aucun rouge, `team-setup.spec.ts` compris (aucun rejeu nécessaire). Contrôle statique des chevauchements au début et à la fin : « aucun chevauchement trouvé ».
+- **Limites** : (1) aucun trousseau (`gnome-keyring` absent) : les 4 parcours qualité s'arrêtent par `test.skip` au `sync.setToken`, après la création de l'archive ; la suite (inscription, deux postes) **n'a pas été exécutée ici** — à rejouer par `sh tests/qualite/avec-trousseau.sh` sur un poste équipé. (2) `decryptPayload` lit l'archive en mémoire : adapté aux petits espaces d'essai seulement. (3) Les essais d'intégration et les e2e en processus (`desktop: false`) ne sont pas touchés. (4) Rien n'est commité ni poussé de `src/` ; T-D reste à faire (refus réel).
+- **Questions** : aucune.

@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { ensureTestVault, launch, sandbox, shot, passerEnEquipe, prendreCompte, creerCompte } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { archiveInitiale } from './helpers/archive-initiale';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-l53b-0123456789';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -128,7 +129,7 @@ test('copie partielle : bandeau permanent, onglets réduits, aucune écriture, c
   // Point réel amorcé sur l'état courant ; jeton de compte pour Max.
   // État initial du point : transport interne en clair sous un nom « .zip » (« .posbackup » = chiffré, SEC-01).
   const archive = join(sA.root, 'etat-initial.zip');
-  await invoke(pageA, 'backup.create', { destination: archive });
+  await archiveInitiale(pageA, archive);
   const port = await startPoint(sA.root, archive);
   await invoke(pageA, 'sync.configure', { url: `http://127.0.0.1:${port}`, profile: 'poste' });
   const accounts = await invoke<{ id: string; name: string }[]>(pageA, 'access.accounts');

@@ -16,6 +16,7 @@ import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { CSV_BOM, csvLines } from '../../src/core/domain/csv';
 import { ensureTestVault, launch, prendreCompte, sandbox, shot } from './app';
+import { archiveInitiale } from './helpers/archive-initiale';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-cf-e0-0123456789';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -84,7 +85,7 @@ test('bandeau d’équipe des connecteurs : texte « point » dans les trois emp
 
   // Point réel amorcé sur l'état courant ; jeton de compte pour Bob.
   const archive = join(sA.root, 'etat-initial.zip');
-  await invoke(pageA, 'backup.create', { destination: archive });
+  await archiveInitiale(pageA, archive);
   const port = await startPoint(sA.root, archive);
   await invoke(pageA, 'sync.configure', { url: `http://127.0.0.1:${port}`, profile: 'poste' });
   const issued = await invoke<{ token: string }>(pageA, 'sync.issueAccountToken', { accountId: bob.id, bootstrapToken: BOOTSTRAP });

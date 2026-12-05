@@ -20,6 +20,7 @@ import { noteMethod, NOTE_METHOD_KEY } from '../fixtures/documents/method';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { ensureTestVault, launch, passerEnEquipe, prendreCompte, sandbox, type Sandbox } from './app';
 import { motsInterdits } from './helpers/w4-3-mots';
+import { archiveInitiale } from './helpers/archive-initiale';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -75,7 +76,7 @@ async function posteA(s: Sandbox) {
   const accounts = await invoke<{ id: string; name: string }[]>(page, 'access.accounts');
   const owner = accounts.find((a) => a.name === 'Camille Test')!;
   const archive = join(s.root, 'etat-initial.zip');
-  await invoke(page, 'backup.create', { destination: archive });
+  await archiveInitiale(page, archive);
   const port = await startPoint(s.root, archive);
   const url = `http://127.0.0.1:${port}`;
   await ensureTestVault(page);

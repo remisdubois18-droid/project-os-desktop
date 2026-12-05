@@ -15,6 +15,7 @@ import { applyHostedDisplay, dragCardToColumn, dragCardToPosition, START_COLUMN 
 import { columnMenuButton, openLimitDialog } from './helpers/tl2-menus';
 import { existsSync, readFileSync } from 'node:fs';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { archiveInitiale } from './helpers/archive-initiale';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -1005,7 +1006,7 @@ test('copie partielle : la vue Kanban n’y est pas proposée ; ni pastille, ni 
   await pageA.getByRole('button', { name: 'Attribuer' }).click();
 
   const archive = join(sA.root, 'etat-initial.zip');
-  await api(pageA, 'backup.create', { destination: archive });
+  await archiveInitiale(pageA, archive);
   const port = await startPoint(sA.root, archive);
   await api(pageA, 'sync.configure', { url: `http://127.0.0.1:${port}`, profile: 'poste' });
   const accounts = await api<{ id: string; name: string }[]>(pageA, 'access.accounts', {});
