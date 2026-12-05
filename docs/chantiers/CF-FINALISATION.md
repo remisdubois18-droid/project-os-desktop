@@ -10,7 +10,7 @@
 - Trois tranches **en parallèle** (fichiers disjoints, sauf une ligne de `src/core/connectors/descriptors/index.ts` partagée par T3
   et T4 : **intégration l'une après l'autre**, T3 d'abord) : **T1** (niveau 3, Fable 5.2, effort moyen : coffre et secrets),
   **T3** (niveau 1, Opus 5.5, effort moyen), **T4** (niveau 1, Opus 5.5, effort moyen). Branches `claude/cf-fin-t1`,
-  `claude/cf-fin-t3`, `claude/cf-fin-t4`, parties de `claude/orch-sauvegarde`. **UC** : UC-39. Passage **CH-309**.
+  `claude/cf-fin-t3`, `claude/cf-fin-t4`, parties de `claude/orch-sauvegarde`. **UC** : UC-39 (UC-06 pour T6, D-284). Passage **CH-309**.
   *(Orchestrateur, moment A, D-282.)*
 - **Au début et à la fin** de chaque tranche : `node scripts/controle/check-overlaps.mjs --statique --chantier CF-FINALISATION`.
 - **Pas maintenant** : T2 (CF-R, proxy et certificats du système : après le choix DT-2 et l'ordre avec AP sur `types.ts`) ; T5
@@ -50,8 +50,8 @@
   `src/core/connectors/catalog.ts`, une ligne dans `src/core/connectors/descriptors/index.ts`,
   `tests/helpers/simulated/rest-profiles/glpi.ts`, `tests/integration/connectors-glpi.test.ts`, `tests/e2e/conn-glpi.spec.ts`
   (nouveaux), ce journal.
-- **T6 — profil d'import du CSV de GLPI (D-284)** : `src/core/imports/profiles.ts` (profil `glpi`), `src/core/imports/mapping.ts`
-  (SYNONYMS, ajout), `tests/unit/imports-profils.test.ts` (ajout), `tests/e2e/imports-glpi.spec.ts` (nouveau),
+- **T6 — profil d'import du CSV de GLPI (D-284)** : `src/core/imports/profiles.ts` (profil `glpi`),
+  `tests/unit/imports-profils.test.ts` (ajout de cas et liste des clés), `tests/e2e/imports-glpi.spec.ts` (nouveau),
   `tests/fixtures/imports/glpi/**` (nouveau), `docs/guide/10-import.md` (une ou deux phrases), ce journal (sous « ### T6 »).
 - **T7 — lecture automatique de GLPI, étape 0 (D-284)** : `docs/conception/glpi-lecture-2026-12-05.md` (nouveau), ce journal (sous
   « ### T7 »).
@@ -361,8 +361,8 @@ profils d'outils dans `src/core/imports/profiles.ts`).
    séparateur `;`, BOM UTF-8) ; profil reconnu ; statut correspondant ; clé externe = ID ; réimport du même fichier sans doublon ;
    colonnes de personnes non importées par défaut ; e2e de l'assistant.
 
-**Fichiers attribués T6** : `src/core/imports/profiles.ts` (ajout du profil `glpi`), `src/core/imports/mapping.ts` (SYNONYMS, ajout
-seulement), `tests/unit/imports-profils.test.ts` (ajout de cas), `tests/e2e/imports-glpi.spec.ts` (nouveau), `tests/fixtures/imports/glpi/**` (nouveau), `docs/guide/10-import.md` (une ou deux
+**Fichiers attribués T6** : `src/core/imports/profiles.ts` (ajout du profil `glpi`), `tests/unit/imports-profils.test.ts` (ajout de
+cas et mise à jour de la liste des clés, l. 23-24), `tests/e2e/imports-glpi.spec.ts` (nouveau), `tests/fixtures/imports/glpi/**` (nouveau), `docs/guide/10-import.md` (une ou deux
 phrases), ce journal (sous « ### T6 »).
 
 ### T7 — lecture automatique de GLPI (niveau 3 : secrets ; Opus 5.5, effort élevé tant que Fable 5.2 manque)
@@ -388,3 +388,53 @@ seule partout ailleurs.
 
 **Jamais** (T6, T7) : le registre, `.github/`, `src/core/access/**`, `src/backend/modules/sync/**`, `docs/CONTRACTS.md` (écrit par la
 coordination), une recette Windows, un vrai serveur GLPI ou un vrai compte.
+
+### Corrections de la relecture du moment A de T6 et T7 (prévalent sur le texte ci-dessus) *(Orchestrateur, moment A, D-284.)*
+
+Relecture indépendante (niveau 1, Opus 5.5) : T6 « prête avec corrections », T7 « prête avec corrections » ; reprises ici.
+
+**T6** — branche `claude/cf-fin-t6`, partie de `claude/orch-sauvegarde` ; **UC-06** (`UC06.profil-glpi`).
+1. `src/core/imports/mapping.ts` **n'est pas attribué** : `applyToolProfile` n'utilise pas `SYNONYMS` (seulement `suggestMapping`) ;
+   y ajouter des noms changerait la suggestion de tous les fichiers sans profil, et un synonyme de personne réintroduirait des données
+   personnelles.
+2. Sources du profil : le type n'accepte que `'[N]' | 'lu dans le code'` (`profiles.ts` l. 54-57) : vu → `'lu dans le code'` avec
+   `read` à la **vraie date de lecture** ; sinon `'[N]'` sans `read`. Ne pas employer `readFrom`/`READ_DATE` (date du 2026-10-26) ; ne
+   pas ajouter `glpi` à `onSite` (l. 126-135 de l'essai) : écrire un essai propre à `glpi`.
+3. Statuts : libellés **exacts** des fichiers de traduction de GLPI (fr et en, variantes de casse selon la version ; la
+   correspondance est au texte exact, `convert.ts` l. 56-59). Nouveau / New → todo ; En cours (attribué), En cours (planifié) et
+   équivalents anglais → active ; En attente / Pending → blocked ; Clos / Closed → done ; Résolu / Solved → done **seulement** si le
+   code lu le range parmi les statuts résolus ou clos, sinon laissé à la main (comme « Résolu » de Redmine).
+4. Données personnelles : **toute** colonne qui désigne une personne, un compte ou un groupe (demandeur, observateur, technicien et
+   groupe attribués, rédacteur, dernier modificateur…) et **tout texte libre** (description, suivis, solution, tâches) restent hors
+   de `columns` : essai `mapping[i] === ''` et présence dans `unrecognized` ; le guide dit qu'elles apparaissent sous « Colonnes non
+   reconnues ».
+5. Séparateur et encodage : les fichiers fabriqués suivent ce qui est **lu** ; à défaut, un fichier `;` avec BOM et un fichier `,`
+   sans BOM (le lecteur détecte le séparateur, `csv.ts` l. 282-295). Si l'export met un séparateur de milliers dans les nombres
+   (à vérifier dans le code de GLPI), un fichier avec un ID ≥ 1 000 et son réimport.
+6. Le réimport sans doublon se prouve en **e2e** (modèle `tests/e2e/imports-profils.spec.ts`).
+7. Vérifications : `check-overlaps` (statique) au début et à la fin ; `npm run typecheck` ; `npm run lint:boundaries` ;
+   `npx vitest run tests/unit/imports-profils.test.ts` puis `tests/unit-web/import-profil-neutre.test.ts` ; `node scripts/build.mjs` ;
+   `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/imports-glpi.spec.ts tests/e2e/imports-profils.spec.ts` ;
+   mutations : profil retiré ; colonne de personne envoyée vers `field:responsable` ; ID envoyé vers `ref`.
+8. Guide 10 : liste des outils (l. 14 et l. 123-127), puce des sources (l. 139-142), une phrase sur les données personnelles ; dire
+   « essayé sur fichier fabriqué ; recette sur un vrai export GLPI à faire par le propriétaire (version installée inconnue, D-284) ».
+9. Journal : note de livraison sous un titre « #### Note de livraison T6 » **à la fin de cette section de corrections** ; T6 et T7
+   écrivent le même fichier : la coordination les intègre l'une après l'autre.
+
+**T7** — branche `claude/cf-fin-t7`, partie de `claude/orch-sauvegarde` ; **UC-39**.
+1. Point (f) : serveurs simulés et essais rouges **décrits** pour l'étape 1 ; **aucun** fichier d'essai, de serveur simulé ni de
+   fixture n'est créé.
+2. « GLPI 11 » devient : « la dernière version publiée à la date de la note, numéro et date vérifiés à la source officielle (11.x
+   attendu [H]) ». La note cite D-284 (5) **mot pour mot**, montre comment chaque choix répond à « dernière version » et à
+   « compatible avec les autres versions », et borne ces autres versions (9.5 et 10 est une lecture de la coordination) avec leur
+   état de support à la source.
+3. Point (d) : « octroi OAuth2 à secret de client » devient « l'octroi ou les octrois que (a) établit » ; pour chacun : ce que le
+   coffre garderait (mot de passe d'un compte ? jeton d'actualisation ?), navigateur et adresse de retour nécessaires ou non, portée ;
+   réemploi évalué de `src/backend/modules/connectors/oauth.ts`, `oauth-browser.ts`, `oauth-store.ts`. Un octroi qui oblige à garder
+   le mot de passe d'une personne devient une **question au propriétaire** (point h).
+4. Point (c) : la voie est **choisie par la personne** au branchement ; une détection éventuelle se fait sans aucun secret et ne fait
+   que proposer ; les secrets saisis fixent la voie ; aucun changement de voie après un échec d'authentification.
+5. Documentation officielle injoignable : le point est [H] et devient une question ; **jamais** d'instance publique de démonstration.
+6. Point (d) traite aussi `MAX_PAGES` = 50 (`paging.ts` l. 17), `fullPageIsNotEnd` et le refus d'une autre origine ou d'un autre
+   chemin, fichiers cités.
+7. Journal : note de livraison sous un titre « #### Note de livraison T7 » à la fin de cette section de corrections.
