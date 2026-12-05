@@ -438,3 +438,5 @@ Relecture indépendante (niveau 1, Opus 5.5) : T6 « prête avec corrections »,
 6. Point (d) traite aussi `MAX_PAGES` = 50 (`paging.ts` l. 17), `fullPageIsNotEnd` et le refus d'une autre origine ou d'un autre
    chemin, fichiers cités.
 7. Journal : note de livraison sous un titre « #### Note de livraison T7 » à la fin de cette section de corrections.
+
+- *(Coordination, 2026-12-05, g92, CH-318)* : en-tête `User-Agent` du descripteur GitHub corrigé en « Project-OS-Desktop » (règle AUD-4 : nom du produit en deux mots, `tests/unit/aud-4-mots.test.ts`).
