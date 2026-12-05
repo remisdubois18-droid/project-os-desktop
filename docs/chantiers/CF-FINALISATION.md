@@ -438,3 +438,57 @@ Relecture indépendante (niveau 1, Opus 5.5) : T6 « prête avec corrections »,
 6. Point (d) traite aussi `MAX_PAGES` = 50 (`paging.ts` l. 17), `fullPageIsNotEnd` et le refus d'une autre origine ou d'un autre
    chemin, fichiers cités.
 7. Journal : note de livraison sous un titre « #### Note de livraison T7 » à la fin de cette section de corrections.
+
+#### Note de livraison T6 *(session T6, 2026-12-05, branche `claude/cf-fin-t6`)*
+
+**UC couverts** : UC-06 (`UC06.profil-glpi`), voie C de `CONN-GLPI.md`. **Résultat vérifié** sous Linux, sur fichiers fabriqués ;
+aucun vrai serveur ni vrai export GLPI.
+
+**Fichiers modifiés** : `src/core/imports/profiles.ts` (profil `glpi`, en-tête des sources) ; `tests/unit/imports-profils.test.ts`
+(liste des clés, 11 cas GLPI) ; `tests/e2e/imports-glpi.spec.ts` (nouveau) ; `tests/fixtures/imports/glpi/` (nouveau :
+`export-fr.csv`, `export-fr-2.csv`, `export-en.csv`, `export-9.5.csv`, `LISEZ-MOI.txt`) ; `docs/guide/10-import.md` (tableau d'état,
+liste des outils, puce des sources, puce des données personnelles) ; ce journal. `mapping.ts` non touché.
+
+**Profil** : `ID` → clé externe (jamais la référence) ; `Titre`/`Title` → titre ; `Statut`/`Status` → état ; « Référence ProjectOS »
+→ référence (comme les autres profils). Statuts (libellés exacts, identiques en 9.5, 10 et 11) : Nouveau/New → à faire ; En cours
+(Attribué)/Processing (assigned) et En cours (Planifié)/Processing (planned) → en cours ; En attente/Pending → bloquée ; Résolu/Solved
+et Clos/Closed → terminée (« Résolu » est le statut résolu de GLPI : `getSolvedStatusArray` = [SOLVED]). « Approval »/« Validation »
+(GLPI 11 seulement) : laissé à la main. Aucune colonne de personne, de compte ou de groupe ni texte libre dans le profil : listées
+sous « Colonnes non reconnues ».
+
+**Sources lues [V]** (code de GLPI, GPL, sur `raw.githubusercontent.com`, **lu le 2026-12-05** ; aucune ligne copiée ; liste exacte
+dans `read` du profil) : branches `11.0/bugfixes` (et `main`), `10.0/bugfixes`, `9.5/bugfixes` — sortie CSV (`Search.php` /
+`search.class.php` pour 9.5 et 10 ; `Glpi/Search/Output/Csv.php` et `Spreadsheet.php` pour 11), options de recherche des tickets
+(`CommonITILObject.php`, `Ticket.php`), mise en forme des nombres (`Dropdown::getValueWithUnit`, `Html::formatNumber`), réglages par
+défaut (`install/empty_data.php` : `csv_delimiter` « ; », `number_format` 0), traductions (`locales/fr_FR.po`). Établi : BOM UTF-8
+(trois versions) ; séparateur = préférence, « ; » par défaut ; 9.5 et 10 : valeurs entre guillemets suivies du séparateur (séparateur
+final), fin de ligne LF ; 11 : PhpSpreadsheet, CRLF ; en-têtes hors du groupe « Caractéristiques » préfixés par leur groupe
+(« Demandeur - Demandeur ») ; l'ID écrit avec le format de nombre de la personne (« 1 234 » par défaut). **[H]** : guillemets exacts
+de PhpSpreadsheet (11) ; espace de tête devant le statut en 9.5 (`Html::clean`) — le lecteur accepte les deux (fixtures `export-en.csv`
+et `export-9.5.csv`).
+
+**Commandes et résultats** (2026-12-05) :
+- `node scripts/controle/check-overlaps.mjs --statique --chantier CF-FINALISATION` au début et à la fin : « aucun chevauchement
+  trouvé » (signes connus du registre seulement : `ATTRIBUTION_DOUBLE`, `FICHIER_ATTRIBUE_AILLEURS` hors T6).
+- Essais rouges d'abord : `npx vitest run tests/unit/imports-profils.test.ts` → 10 échecs avant le profil, puis 39/39.
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : conformes ; `npx vitest run tests/unit-web/import-profil-neutre.test.ts`
+  : 7/7 ; `node scripts/build.mjs` : terminé.
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/imports-glpi.spec.ts tests/e2e/imports-profils.spec.ts` : 4/4
+  (premier import de 6 tickets dont « 1 234 », statuts rattachés, personnes et description vides ; second export : 2 mis à jour,
+  4 inchangés, 1 créé, 7 éléments, aucun doublon).
+- Mutations (chacune rouge à l'unitaire **et** à l'e2e, puis fichier rétabli à l'identique) : profil retiré (10 échecs ; e2e : profil
+  introuvable) ; « Attribué à - Technicien » vers `field:responsable` (3 échecs ; e2e rouge) ; ID vers `ref` (3 échecs ; e2e rouge).
+  Une première version de la troisième mutation touchait par erreur le profil Azure DevOps (lignes identiques) ; corrigée et rejouée.
+
+**Choix de la session, à confirmer** (prudents, réversibles) : (1) dates (ouverture, dernière modification, « TTR »/« Time to
+resolve ») non rattachées à `field:debut`/`field:echeance` (sens différent et date avec heure) ; (2) « Approval »/« Validation » non
+rattaché ; (3) seuls les libellés lus (« En cours (Attribué) », majuscule) sont rattachés, pas de variante en minuscules inventée ;
+(4) la clé externe garde l'ID tel qu'écrit (aucune normalisation, qui demanderait `convert.ts`, non attribué).
+
+**Limites** : essayé sur fichier fabriqué ; recette sur un vrai export GLPI à faire par le propriétaire (version installée inconnue,
+D-284) ; un ID ≥ 1 000 écrit avec un autre format de nombre d'un export à l'autre (« 1 234 » puis « 1234 ») n'est pas retrouvé par la
+clé (rapprochement par titre ensuite) ; une interface dans une autre langue que le français ou l'anglais donne des colonnes non
+reconnues ; un statut ajouté par l'administrateur reste à choisir à la main.
+
+**Questions au propriétaire** : aucune bloquante ; à la recette, fournir un export réel (avec la version de GLPI) pour confirmer
+en-têtes, guillemets et écriture de l'ID.
