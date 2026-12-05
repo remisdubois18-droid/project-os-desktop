@@ -5,11 +5,10 @@
  * une confirmation ; une connexion de transcription n'a aucune case d'assistant. Rendu statique, sans importer le
  * serveur.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import providersPageSource from '../../src/renderer/features/providers/ProvidersPage.tsx?raw';
 import type { ProviderConfig, ProvidersCatalog } from '../../src/core/contracts/api/providers';
 import { ASK_ASSISTANTS } from '../../src/core/providers/ask';
 import { ASSISTANTS } from '../../src/core/providers/assistants';
@@ -205,7 +204,6 @@ describe('« Modifier l’accord » (AP-FIN-E)', () => {
   });
 
   it('la page des fournisseurs monte le bouton à côté de « Renouveler l’accord »', () => {
-    const src = readFileSync(join(__dirname, '../../src/renderer/features/providers/ProvidersPage.tsx'), 'utf8');
-    expect(src).toMatch(/<AssistantConsentModify config=\{c\} onDone=\{\(\) => configs\.reload\(\)\} \/>/);
+    expect(providersPageSource).toMatch(/<AssistantConsentModify config=\{c\} onDone=\{\(\) => configs\.reload\(\)\} \/>/);
   });
 });
