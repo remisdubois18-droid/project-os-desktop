@@ -1533,12 +1533,14 @@ export class ImportService {
   }
 
   /**
-   * Le lot est-il montré au compte de l'appel (`imports.get`, SEC-4A) ? Lot introuvable : `NOT_FOUND` du module. La
-   * garde vit ici et dans le gestionnaire, jamais dans `get()` : la lecture interne sert de réponse à l'import, à
-   * l'annulation et à l'enregistrement de documents, dont l'écriture est déjà validée.
+   * Le lot existe-t-il sans être montré au compte de l'appel (`imports.get`, `imports.exportReport`, SEC-4A) ? Lot
+   * introuvable : faux (la lecture répond « introuvable »). La garde vit ici et dans les gestionnaires, jamais dans
+   * `get()` : la lecture interne sert de réponse à l'import, à l'annulation et à l'enregistrement de documents, dont
+   * l'écriture est déjà validée.
    */
-  shows(id: string): boolean {
-    return this.readsWholeProject(this.batchRow(id).project_id);
+  hidden(id: string): boolean {
+    const row = this.s.db.get<{ project_id: string }>('SELECT project_id FROM import_batches WHERE id = ?', id);
+    return !!row && !this.readsWholeProject(row.project_id);
   }
 
   /** Refus d'un identifiant de lot inconnu (texte unique du module). */
