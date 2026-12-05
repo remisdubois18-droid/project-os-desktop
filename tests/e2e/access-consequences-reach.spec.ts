@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { ensureTestVault, launch, sandbox, shot, passerEnEquipe, prendreCompte, creerCompte } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { archiveInitiale } from './helpers/archive-initiale';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-l34-0123456789';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -212,7 +213,7 @@ test('invitations listées chez l’invité après remise par le point (second p
   // État initial du point : sauvegarde de l'espace, puis point réel de test (boucle locale).
   // État initial du point : transport interne en clair sous un nom « .zip » (« .posbackup » = chiffré, SEC-01).
   const archive = join(sA.root, 'etat-initial.zip');
-  await invoke(pageA, 'backup.create', { destination: archive });
+  await archiveInitiale(pageA, archive);
   const port = await startPoint(sA.root, archive);
   await invoke(pageA, 'sync.configure', { url: `http://127.0.0.1:${port}`, profile: 'poste' });
   const issued = await invoke<{ token: string }>(pageA, 'sync.issueAccountToken', { accountId: leaId, bootstrapToken: BOOTSTRAP });
