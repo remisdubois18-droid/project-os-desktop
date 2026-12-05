@@ -144,6 +144,35 @@ Relecture indépendante (niveau 3, Fable 5.2) : « prête avec corrections » ; 
 
 ### AP-FIN-A
 
+*(Session AP-FIN-A, 2026-12-05, branche `claude/ap-fin-a`.)*
+
+- **UC** : UC-40, UC-41 (activation d'une connexion), UC-31 (aperçu de l'extraction d'actions d'une réunion, demande O-22).
+- **Fait [vérifié]** :
+  1. `EnableDialog` (`ProvidersPage.tsx`) ne sert que la transcription (`usesAssistantChoices` faux) : la branche « assistant » et l'appel
+     `providers.catalog` sont retirés ; la fonction est exportée pour l'essai. Texte des données envoyées inchangé.
+  2. `RecordingsPage.tsx` : nouveau composant exporté `ExtractionGapsNotice`, monté dans l'aperçu de l'extraction, qui affiche
+     `consentGaps` : « Votre accord ne couvre pas : la transcription d’une réunion. L’envoi sera refusé tant que l’accord n’est pas
+     renouvelé dans « Fournisseurs ». » (message exact de la fiche AP, l. ~1550-1552) ; rien sans écart ; plusieurs écarts nommés,
+     séparés par une virgule ; la rubrique est lue par `rubriqueLabel('providers', 'Fournisseurs')`.
+- **Fichiers** : `src/renderer/features/providers/ProvidersPage.tsx` (`EnableDialog` seulement) ;
+  `src/renderer/features/recordings/RecordingsPage.tsx` (bloc de l'aperçu, plus le composant `ExtractionGapsNotice` et deux imports
+  placés juste avant `TranscriptPanel`, hors des lignes ~318-345 : nécessaire pour un essai sans effet) ; nouveau
+  `tests/unit-web/ap-fin-ecrans.test.ts` (6 essais) ; ce journal.
+- **Essais rouges d'abord** : avant le code, 5 essais sur 5 rouges (appel réel à `providers.catalog` ; composant absent).
+  **Mutations tuées** : (M1) appel au catalogue remis dans `EnableDialog` → 2 essais rouges ; (M2) composant qui renvoie `null` → 2
+  rouges ; (M3) montage retiré du panneau → 1 rouge (garde de source).
+- **Commandes et résultats** : `npm run typecheck` OK ; `npm run lint:boundaries` conformes ; vitest `ap-fin-ecrans` 6/6, puis
+  `assistant-*`, `recordings-*` d'unit-web (80/80) et `c2-panneau-etats`, `c2-vocabulaire`, `m1-mots-ecrans`,
+  `session-console-meeting-id` (116/116) ; `node scripts/build.mjs` OK ; e2e `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+  providers.spec.ts providers-meeting-source.spec.ts recordings.spec.ts` : 4/4 verts. Contrôle statique des chevauchements au début et
+  à la fin : « aucun chevauchement trouvé » (le détail d'attribution conditionnelle de `docs/CONTRACTS.md` est connu, hors de cette tranche).
+- **Limites** : essais en rendu statique (`useQuery` simulé pour exécuter son chargeur) ; aucun e2e ne fabrique un écart d'accord sur
+  l'aperçu de la réunion : le message est prouvé par l'essai de composant et la garde de source, pas par un parcours Electron.
+  La zone AUDIO est close : **passage COORD annoncé** pour `RecordingsPage.tsx`.
+- **Choix de la session, à confirmer** : libellé court « la transcription d’une réunion » (message exact d'O-22) ; pour les autres
+  genres d'écart (non prévus avec « Réunion — actions »), le libellé complet de l'accord (`DATA_KIND_LABELS`) est repris.
+- **Questions ouvertes** : aucune.
+
 ### AP-FIN-B1
 
 ### AP-FIN-C
