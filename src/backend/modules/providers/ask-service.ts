@@ -44,8 +44,6 @@ import { retentionNotice } from '../../../core/providers/retention';
 import { classNouns, sameClasses, type DataClassKey } from '../../../core/providers/data-classes';
 import { DATA_CLASS_ASSISTANT, DataClassStore, SETTING_CHANGED_DURING_SEND, type AccordTarget } from './data-classes';
 
-/** Message du bouchon de la tranche T0 : plus levé depuis T2 (les deux assistants répondent) ; conservé pour les essais qui le citent. */
-export const ASK_UNAVAILABLE = 'Les assistants « Projet » et « Administration » ne sont pas encore disponibles dans cette version : rien n’a été lu ni envoyé.';
 export const ASK_PICK_ACCOUNT = ANSWERS_PICK_ACCOUNT;
 export const ASK_IN_FLIGHT = 'Une demande est déjà en cours.';
 const CHANGED_SINCE_PREVIEW = 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.';
@@ -172,11 +170,7 @@ export class AskService {
     return { preview, conn, built, context, masked, token: context.text.match(/<donnees-([0-9A-Za-z]+)>/)?.[1] ?? '' };
   }
 
-  askPreview(_p: AskInput): Promise<AskPreview> {
-    return this.#askPreview(_p);
-  }
-
-  async #askPreview(p: AskInput): Promise<AskPreview> {
+  async askPreview(p: AskInput): Promise<AskPreview> {
     const actor = await this.#actor();
     const prepared = await this.#prepare(p, 'preview');
     this.#remember(prepared.preview.fingerprint, prepared.token, actor);
@@ -292,7 +286,7 @@ export class AskService {
 
     const summary = p.assistant === 'meeting-summary';
     // Réponse retraduite sur le poste avant toute lecture (IA-ANON) : la réponse rendue et la réponse gardée portent les vraies valeurs.
-    const read = readAnswer(masked ? masked.restore(reply.text) : reply.text, { entries: context.entries, partialNotice: context.partialNotice, ...(summary ? { plain: true } : {}) });
+    const read = readAnswer(masked ? masked.restore(reply.text) : reply.text, { entries: context.entries, partialNotice: context.partialNotice, assistant: p.assistant, ...(summary ? { plain: true } : {}) });
     if (!read.ok) return fail(read.error, usage);
     const { answer } = read;
     // Réponse gardée pour son seul auteur, après l'envoi réussi : si l'écriture échoue, la réponse est rendue avec

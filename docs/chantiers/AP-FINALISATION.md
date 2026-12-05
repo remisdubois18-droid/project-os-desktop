@@ -175,4 +175,18 @@ Relecture indépendante (niveau 3, Fable 5.2) : « prête avec corrections » ; 
 
 ### AP-FIN-B1
 
+**Note de livraison (2026-12-05).** UC-41 (assistants Projet et Administration). Niveau 2.
+
+- **Fait (résultat vérifié)** :
+  - Mention propre à l'Administration pour une réponse sans source : `NOTICE_NO_VERIFIED_SOURCE_ADMIN` (« Aucune source vérifiée : cette réponse ne s'appuie sur aucune méthode publiée envoyée. »), choisie par l'option `assistant` de `readAnswer`, que `ask-service.ts` transmet. `NOTICE_NO_VERIFIED_SOURCE` du Projet est inchangée au mot près (M5) ; sans `assistant`, c'est la mention du Projet.
+  - Code mort retiré sans changer de comportement : `ASK_UNAVAILABLE` (cité nulle part) ; l'enveloppe `askPreview(_p)` : `askPreview` est désormais la méthode réelle (`#askPreview` retiré). Commentaires périmés mis à jour (`providers/index.ts`, `contexts/types.ts`, `core/providers/ask.ts`, commentaire de `contracts/api/providers.ts` : aucun changement de code dans le contrat).
+  - Témoin FP-1 (M4) : ancre déplacée sur la ligne réelle `  async askPreview(p: AskInput): Promise<AskPreview> {`, avec un `expect(head).toContain(anchor)` explicite avant le remplacement.
+- **Fichiers** : `answer.ts`, `ask-service.ts`, `providers/index.ts`, `contexts/types.ts`, `core/providers/ask.ts`, `contracts/api/providers.ts` (commentaire), `tests/unit/providers-secret-confinement.test.ts`, `tests/unit/providers-answer.test.ts`, `tests/integration/providers-admin-ask.test.ts`, ce journal.
+- **Essais rouges d'abord** (3 rouges constatés avant le code) : `providers-answer` (mention Administration, Projet inchangé), `providers-admin-ask` (réponse sans source), `providers-secret-confinement` (nouvelle ancre).
+- **Mutations tuées** : ancre absente (M4 : le `toContain` échoue, pas de faux vert) ; mention Administration ignorée ; `assistant` non transmis à `readAnswer` ; mot du Projet modifié ; fuite `.stored` ajoutée dans `ask-service.ts` (4 essais du confinement échouent).
+- **Commandes** : `npm run typecheck` OK ; `npm run lint:boundaries` OK ; vitest un fichier à la fois sur 34 fichiers (`providers*` unit et intégration, `assistant-*` unit-web, `c1-resume-ia`) tous verts ; `node scripts/build.mjs` OK ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `providers-assistant-projet` et `providers-assistant-administration` : 2 passés. `check-overlaps --statique --chantier AP-FINALISATION` au début et à la fin : « aucun chevauchement trouvé » (trois attributions conditionnelles de `docs/CONTRACTS.md`, déjà connues).
+- **Limites** : serveur simulé seulement, aucune recette Windows ni vrai fournisseur ; l'écran de l'Administration montre déjà le badge « Aucune source vérifiée » (inchangé) ; la mention propre aux méthodes n'est vérifiée qu'en unitaire et en intégration (l'e2e Administration cite une source vérifiée).
+- **Choix de la session, à confirmer** : formulation « aucune méthode publiée envoyée » (mot « méthode publiée » repris du genre de données `methods.published`) ; sans option `assistant`, la mention du Projet reste (le plus prudent, comportement existant).
+- **Questions** : aucune bloquante.
+
 ### AP-FIN-C

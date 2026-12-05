@@ -19,6 +19,8 @@ const REF_IN_PROSE = /\[([A-Za-z][A-Za-z0-9]*-\d+)\]/g;
 
 export const NOTICE_SOURCE_NOT_PROOF = 'Une source citée montre d’où vient l’information, pas qu’elle est exacte.';
 export const NOTICE_NO_VERIFIED_SOURCE = 'Aucune source vérifiée : cette réponse ne s’appuie sur aucun élément du projet envoyé.';
+/** Mention propre à l'Administration (AP-FIN-B1) : ses sources sont des méthodes publiées, pas des éléments d'un projet. */
+export const NOTICE_NO_VERIFIED_SOURCE_ADMIN = 'Aucune source vérifiée : cette réponse ne s’appuie sur aucune méthode publiée envoyée.';
 export const WARNING_OFF_FORMAT = 'Réponse hors du format attendu.';
 const WARNING_MAYBE_CUT = 'Réponse peut-être coupée avant sa fin.';
 const WARNING_TRUNCATED = 'Réponse raccourcie à 20 000 caractères.';
@@ -35,6 +37,8 @@ export interface ReadAnswerOptions {
    * sans avertissement de format ni mention « aucune source vérifiée » qui n'ont pas de sens ici.
    */
   plain?: boolean;
+  /** Assistant interrogé : `administration` change seulement la mention « aucune source vérifiée » ; autrement, mention du Projet. */
+  assistant?: 'project' | 'administration' | 'meeting-summary';
 }
 
 export interface ReadAnswer {
@@ -115,7 +119,7 @@ export function readAnswer(raw: string, options: ReadAnswerOptions): ReadAnswerR
     return { ref, verified, itemId: verified ? (known.get(ref) ?? null) : null };
   });
   const noVerifiedSource = !sources.some((s) => s.verified);
-  const notices = [NOTICE_SOURCE_NOT_PROOF, ...(noVerifiedSource ? [NOTICE_NO_VERIFIED_SOURCE] : [])];
+  const notices = [NOTICE_SOURCE_NOT_PROOF, ...(noVerifiedSource ? [options.assistant === 'administration' ? NOTICE_NO_VERIFIED_SOURCE_ADMIN : NOTICE_NO_VERIFIED_SOURCE] : [])];
   return { ok: true, answer: { text, sources, notices, warnings, noVerifiedSource } };
 }
 
