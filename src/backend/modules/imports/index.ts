@@ -13,6 +13,7 @@ import { accessStatus } from './access';
 import { odbStatus } from './odb';
 import { PosError } from '../../../core/contracts/errors';
 import { SavedMappingService } from './mappings';
+import { newId } from '../../../core/domain/ids';
 
 const service = (s: WorkspaceSession, active: () => WorkspaceSession, guests: GuestPort) => s.service('imports', (x) => new ImportService(x, () => {
   if (active() !== s) throw new PosError('CONFLICT', 'L’espace actif a changé pendant la lecture ; relancez l’aperçu.');
@@ -32,10 +33,25 @@ export const importsModule: BackendModule = {
       'imports.preview': (p) => svc().preview(p),
       'imports.execute': (p) => svc().execute(p),
       'imports.apply': (p) => svc().apply(p),
-      'imports.list': (p) => svc().list(p.projectId),
-      'imports.get': (p) => svc().get(p.id),
+      // SEC-4A (Q1, D-267) : un lot n'est montré qu'à un compte qui lit tout le projet (`listShown`, `shows`).
+      'imports.list': (p) => svc().listShown(p.projectId),
+      'imports.get': async (p) => {
+        const s = svc();
+        if (s.shows(p.id)) return s.get(p.id);
+        // Lot caché : la réponse d'un identifiant inconnu pour ce même compte, relevée par l'API elle-même (appel
+        // imbriqué sur un identifiant neuf : refus neutre du contrôle d'accès, ou « introuvable » du module pour qui
+        // atteint le module) — aucun texte du module des droits n'est recopié ici.
+        const probe = newId();
+        const refusal = await ctx.app.call('imports.get', { id: probe }).then(
+          () => null,
+          (e: unknown) => e,
+        );
+        if (refusal instanceof PosError && !(refusal.code === 'NOT_FOUND' && refusal.message === s.unknownBatch(probe).message)) throw refusal;
+        throw s.unknownBatch(p.id);
+      },
       'imports.revert': (p) => svc().revert(p.id, p.reason),
-      'imports.exportReport': (p) => svc().exportReport(p.id, p.targetPath, p.overwrite),
+      // SEC-4A (R1) : détail lu par l'appel filtré, jamais par la lecture interne du module.
+      'imports.exportReport': (p) => svc().exportReport(() => ctx.app.call('imports.get', { id: p.id }), p.targetPath, p.overwrite),
       'imports.scanDocuments': (p) => svc().scanDocuments(p),
       'imports.recordDocuments': (p) => svc().recordDocuments(p),
       'imports.mappings.list': (p) => mappings().list(p.projectId, p.typeKey),
