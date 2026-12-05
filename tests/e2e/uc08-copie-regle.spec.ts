@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { ensureTestVault, launch, sandbox } from './app';
 import { CODE_ESSAI } from './helpers/compte-equipe';
+import { archiveInitiale } from './helpers/archive-initiale';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-uc08-0123456789';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -97,7 +98,7 @@ test('poste à copie, lecture à règle « @moi » : la page du projet copié re
 
   // Point réel amorcé sur l'état courant ; jeton de compte pour Lou.
   const archive = join(sA.root, 'etat-initial.zip');
-  await invoke(pageA, 'backup.create', { destination: archive });
+  await archiveInitiale(pageA, archive);
   const port = await startPoint(sA.root, archive);
   await invoke(pageA, 'sync.configure', { url: `http://127.0.0.1:${port}`, profile: 'poste' });
   const issued = await invoke<{ token: string }>(pageA, 'sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOTSTRAP });
