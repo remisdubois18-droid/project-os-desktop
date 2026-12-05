@@ -147,3 +147,96 @@ Relecture indépendante (niveau 3, Fable 5.2) : « prête avec corrections » ; 
 ### AP-FIN-B1
 
 ### AP-FIN-C
+
+*Session AP-FIN-C, 2026-12-05 (branche `claude/ap-fin-c`, base `4adb278`) ; niveau prévu 3, mené sous Opus 5.5, effort élevé,
+par décision du propriétaire.*
+
+**UC** : UC-41 (trace des envois d'assistant), UC-31 (extraction depuis une transcription). **Décisions appliquées** : Q1 (a)
+de la coordination (D-267, D-255), corrections C1 à C4 et M1 du moment A.
+
+**Résultat (vérifié)** — la trace d'une extraction « Réunion — actions » (`provider_runs.warnings`, rendue par
+`providers.runs`) ne garde plus aucun texte écrit par le modèle :
+- **formes codées** dans `src/core/providers/assistants.ts` : `ASSISTANT_WARNING_CODES` (citation retirée, citation absente,
+  échéance non reprise, responsable non repris, élément sans titre, plafond de propositions, doublons (nombre), parties
+  (nombre), étiquette inconnue, valeurs non reprises (code d'erreur), refus (code d'erreur), générique), `CodedWarning`
+  (rang de partie et d'élément, nombre, motif fixe, code d'erreur), `codedWarningText` (phrase fixe choisie par le code,
+  rangs et nombres seulement), `keptWarningTexts` (une forme par avertissement, même ordre ; **code générique pour tout
+  avertissement sans forme codée, jamais son texte** : C2), `padWarningCodes` ;
+- `ParsedActions.coded?` (ajout facultatif) ; `parseMeetingActions` et `mergeActions` remplissent les formes, sans
+  changement de signature (C4) ; `AssistantRun.warnings` reste `string[]` : ni contrat, ni migration ;
+- `src/backend/modules/providers/service.ts` : `keptWarnings` tirée des formes codées ; avertissements ajoutés par
+  `withoutUnknownLabels` codés « étiquette inconnue » de leur partie (`anonymize.ts` inchangé) ; « Texte envoyé en N
+  parties » gardé comme code avec son nombre ; **branche « mode équipe »** (C1) : la trace garde les formes codées et la
+  mention fixe, la réponse de l'appel garde le texte complet ; refus et valeurs non reprises : mêmes textes qu'avant, produits
+  par le formateur (code d'erreur filtré : une valeur qui n'est pas un code de Project OS devient `ERREUR`) ;
+- `warnings` de la réponse de l'appel (au seul appelant) : **inchangée**, y compris pour les brouillons du mode équipe ;
+- avertissements fixes de Project OS (« Aucune proposition n'a pu être créée pour ce compte (droits). », « L'assistant n'a
+  proposé aucune action. », mention du mode équipe) : gardés tels quels (textes fixes, aucun contenu du modèle).
+
+**Fichiers modifiés** : `src/core/providers/assistants.ts` ; `src/backend/modules/providers/service.ts` (bloc
+l. ~1035-1165 et, en plus de la plage, cinq noms ajoutés à la liste d'import l. ~49-78) ;
+`tests/integration/ap-fin-trace-reunion.test.ts` (nouveau) ; `tests/integration/audit-provider-citations.test.ts` (assertion
+SEC-005 l. ~44 seulement, C3 : avertissement persistant, désormais codé, sans titre ni citation) ; ce journal.
+`tests/integration/providers-message-garde.test.ts` : **aucun changement nécessaire** (formes de refus et de valeurs non
+reprises identiques).
+
+**Essais rouges d'abord** (commit `889ecc0`, poussé avant le code) : cinq cas de `ap-fin-trace-reunion`, tous rouges sur la
+base pour la bonne raison (témoins trouvés dans `provider_runs`) : (1) mode individuel, titre et nom témoins « Relancer Sophie
+avant le 12 », « Sophie », échéance « le 12 mars », responsable, citation inventée : absents de `provider_runs` (recherche brute,
+toutes colonnes) et des événements `provider_run` de l'historique, présents dans la réponse de l'appel ; formes codées
+exactes ; relues identiques après réouverture ; (2) **mode équipe** (`recordings.extractActions` après `access.enableTeam`,
+`recordingGuard.defer`, issue `drafted`) : mêmes vérifications ; (3) texte en deux parties : nombre de parties, doublon
+(nombre), partie citée ; (4) étiquette que ce poste n'a pas posée (IA-ANON en ligne simulé) : ni l'étiquette, ni le titre, ni le
+nom dans la trace ; (5) règle générale : avertissement sans forme codée → code générique ; code d'erreur non conforme → `ERREUR`.
+
+**Mutations** (une à la fois, fichier restauré après chacune) : **11 sur 11 tuées**. M1 `keptWarnings = [...parsed.warnings]`
+(mutation de la consigne) : 3 essais rouges ; M2 trace des brouillons en texte : 1 ; M3 brouillons rendus à l'appelant sans
+texte : 1 ; M4 étiquette inconnue sans code (`padWarningCodes` retiré) : 1 ; M5 repli sur le texte d'un avertissement sans
+forme : 1 ; M6 nombre de parties sans forme codée : 1 ; M7 doublons sans forme codée : 1 ; M8 codes de citation inversés : 5 ;
+M9 partie citée pour un envoi d'une seule partie : 4 ; M10 refus sans le nom du compte : `providers-message-garde` 1 ; M11 code
+d'erreur recopié tel quel : 1.
+
+**Vérifications exécutées** (2026-12-05) :
+- `node scripts/controle/check-overlaps.mjs --statique --chantier AP-FINALISATION` au début : code 0, « aucun chevauchement
+  trouvé » (3 constats « à examiner » de la fiche AP, hors de cette tranche ; 3 informations sur `docs/CONTRACTS.md`).
+- `npm run typecheck` : réussi ; `npm run lint:boundaries` : « conformes » ; `node scripts/build.mjs` : réussi.
+- vitest, **un fichier à la fois**, 63 fichiers nommés (`tests/unit` et `tests/integration` : `providers*`, `ap-fin*`,
+  `acces-fuites-*`, `audit-provider-*`, `ia-anon-*`, `recordings*`, `access-recordings`, `acces-rattachement-*`) : **62 fichiers
+  entièrement réussis** ; **1 échec attendu**, voir la demande D-C1 ci-dessous. Vérifiés sans y toucher (C3) :
+  `tests/unit/providers.test.ts` 23/23, `tests/integration/recordings.test.ts` 71/71 (l. ~486 lit la réponse de l'appel),
+  `ia-anon-etape4.test.ts` 7/7, `providers-message-garde.test.ts` 11/11, `acces-fuites-balayage-complet.test.ts` 8/8.
+- e2e : en cours au moment de ce commit, résultats ajoutés au commit suivant.
+
+**Demande au coordinateur D-C1 (fichier hors attribution, non modifié)** :
+`tests/integration/acces-fuites-executions-assistant.test.ts`, cas « compte qui ne lit pas les propositions créées… » échoue
+désormais : sa **sonde de départ** (l. ~113) exige que la trace cite les deux titres et la valeur d'échéance — c'est la fuite
+que cette tranche supprime. La relecture du moment A (C3) le croyait fait de traces fabriquées à la main ; ce cas-là lance un vrai
+envoi. Correctif proposé, **vérifié ici puis retiré** (7 essais sur 7 réussis avec lui) :
+`l. ~113 : …toEqual(['SECRET-IA-UN', 'SECRET-IA-DEUX', 'pas-une-da'])` → `…toEqual([])` (commentaire : « la trace ne cite plus
+ni titre ni valeur, dès l'écriture (AP-FIN-C) ») ; `l. ~123 : expect(run).toEqual({ ...original, proposalIds: [], warnings:
+[...original.warnings.filter((w) => !w.startsWith('« ')), NEUTRAL_DETAIL] })` → `expect(run).toEqual({ ...original, proposalIds:
+[] })` (plus aucun avertissement à retirer, donc plus de message neutre). À appliquer par la coordination (ou passage P-6) à
+l'intégration.
+
+**Limites** :
+- **M1** : seules les nouvelles traces changent ; les lignes déjà écrites de `provider_runs.warnings` gardent leur texte
+  (titres, échéances, responsables, étiquettes) : **aucune purge**, point ouvert pour le propriétaire (irréversible). Le filtre
+  d'accès (`filterAssistantRun`, `access/service.ts`) continue de les traiter comme avant.
+- Le nom du compte reste dans la forme du refus (« pour le compte « Noé » ») comme avant (M1 : non étendu) ; il figure aussi
+  dans `by_name`.
+- La trace dit le rang de l'élément dans la liste rendue par le modèle (« Élément 2 »), pas son titre : pour comprendre un
+  refus, il faut la réponse montrée à l'envoi (choix (a) de Q1 : moins utile que (b), plus sûr).
+- Un avertissement ajouté plus tard par un autre traitement que `parseMeetingActions`, `mergeActions` ou
+  `withoutUnknownLabels`, sans forme codée, apparaîtra dans la trace sous le code générique (jamais son texte), au risque
+  d'un code moins précis. Si `withoutUnknownLabels` ajoutait un jour un autre genre d'avertissement en fin de liste, il serait
+  codé « étiquette inconnue » (imprécis, jamais son texte).
+- Les propositions elles-mêmes (`proposals`) gardent leur titre et leurs valeurs : c'est leur objet (« rien ne reste hors des
+  propositions »). Linux seulement, serveurs d'IA simulés.
+
+**Choix de la session, à confirmer** :
+- phrases fixes des formes codées en français lisible (pas d'identifiant brut du code dans le texte), pour l'historique affiché ;
+- textes fixes de Project OS gardés tels quels, et formes du refus et des valeurs non reprises inchangées (nom du compte
+  compris, M1).
+
+**Questions ouvertes** : Q1 reste à confirmer par le propriétaire (M6) ; purge des anciennes traces (M1) : décision du
+propriétaire ; D-C1 à appliquer par la coordination.
