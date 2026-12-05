@@ -11,7 +11,7 @@
  * Toute écriture est transactionnelle et tracée dans l'historique (entités `document` et `document_template`).
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, constants, copyFileSync, existsSync, fchmodSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
+import { chmodSync, closeSync, constants, copyFileSync, existsSync, fchmodSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type {
@@ -67,7 +67,7 @@ import {
 import { computeCockpit } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { projectBudget } from '../../../core/finance/project-budget';
-import type { ReadControl } from '../../../core/documents/wordml';
+import type { ReadControl, RenderReport } from '../../../core/documents/wordml';
 import { LIBRARY, libraryTemplate, previewLibrary } from '../../../core/documents/library';
 import { toIsoDate } from '../../../core/domain/dates';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
@@ -98,6 +98,11 @@ import { CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
 import { documentsFolderOf } from '../../workspace/integrity';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { keptBindings } from '../../../core/documents/auto-bindings';
+// CR-MODELE étape 1 : modèle de compte rendu de réunion (liste de sources fermée, marque déduite C-d, modèle neutre).
+import { buildMinutesRenderModel, isMinutesTemplate, minutesDataOf, minutesSourceCatalog, minutesTemplateOutputs, reservedMinutesIssues, validateMinutesBindings, type MinutesOutputFormat } from '../../../core/documents/minutes-sources';
+import { libraryBindings } from '../../../core/documents/library-minutes';
+import type { MeetingDetail } from '../../../core/contracts/api/meetings';
+import { ZipReader, ZipWriter } from '../../util/zip';
 import { generationStartValues } from '../../../core/documents/generation-fields';
 import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, checkOtherProjectSource, OTHER_PROJECT_NOTE, parseCarryOver, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, isOtherProjectTrace, type CarryOverTrace, type CarryOverValue } from '../../../core/documents/reuse';
 import { normalizeFieldValue } from '../../../core/domain/fields';
@@ -969,6 +974,18 @@ const normSearch = (s: string) =>
 
 /* ------------------------------------------------------------------ Service */
 
+/** Date fixe des entrées d'un paquet rendu reproductible (CH-154) : 1980-01-01 00:00, heure locale comme `dosDateTime`. */
+const MINUTES_FIXED_DATE = new Date(1980, 0, 1, 0, 0, 0);
+
+/** Réécrit un paquet ZIP rendu avec des dates d'entrées fixes (ordre et entrées stockées gardés) : deux rendus égaux à l'octet. */
+function reproducibleZip(raw: Buffer): Buffer {
+  const z = ZipReader.fromBytes(raw);
+  const w = ZipWriter.inMemory();
+  for (const e of z.entries) w.add(e.name, z.read(e), MINUTES_FIXED_DATE, { store: e.method === 0 });
+  w.finish();
+  return w.bytes();
+}
+
 export class DocumentService {
   /**
    * Empreintes resservies (chemin → identité réutilisable, empreinte des octets) à l'**affichage** : la fiche, la liste,
@@ -1147,6 +1164,31 @@ export class DocumentService {
     const def = this.s.methods.definition(methodKey, version);
     const type = this.documentType(def, typeKey);
     return { methodKey, methodVersion: version, typeKey, ...sourceCatalog(def, type) };
+  }
+
+  /**
+   * CR-MODELE (point 3) : catalogue d'un modèle de compte rendu — liste fermée ; avec une réunion **déjà lue par l'API sous le
+   * compte de l'appel** (`meetings.get`, au module), ses sections et les champs de son type (hors `reference`).
+   */
+  minutesSources(meeting: MeetingDetail | null): SourceCatalog {
+    if (!meeting) return { methodKey: '', methodVersion: '', typeKey: '', ...minutesSourceCatalog() };
+    const sections = meeting.minutesVersions[meeting.minutesVersions.length - 1]?.sections ?? meeting.minutesDraft?.sections ?? [];
+    return { methodKey: '', methodVersion: '', typeKey: '', ...minutesSourceCatalog({ fields: this.meetingFieldDefs(meeting).fields, sections }) };
+  }
+
+  /** Champs du type de la réunion et libellé de son statut, lus dans la méthode du projet (aucun élément du projet). */
+  private meetingFieldDefs(meeting: MeetingDetail): { fields: FieldDef[]; stateLabel: string | null; project: Project } {
+    const project = this.s.projects.get(meeting.meeting.projectId);
+    const def = this.s.projects.methodOf(project);
+    const fields = findType(def, meeting.meeting.typeKey)?.fields ?? [];
+    const stateLabel = findState(findWorkflow(def, meeting.meeting.typeKey), meeting.meeting.state)?.label ?? meeting.meeting.state ?? null;
+    return { fields, stateLabel, project };
+  }
+
+  /** Marque déduite (C-d) : correspondances de la dernière version (brouillon s'il existe, sinon publiée). */
+  private minutesMarked(t: TemplateRow, versions = this.templateVersions(t.id)): boolean {
+    const latest = versions[versions.length - 1];
+    return isMinutesTemplate(t.method_key, latest ? parseJson<Binding[]>(latest.bindings, []) : []);
   }
 
   /* ============================================================ Modèles */
@@ -1850,7 +1892,8 @@ export class DocumentService {
     });
     const name = p.name ?? lib.name;
     this.writeNewTemplate(
-      { templateId: id, name, description: lib.description, methodKey: null, typeKey: null, format: stored.adapter.format, origin: 'library', originRef: `${lib.key} v${lib.version}`, scope: 'private', ...this.recordedTemplateVersion(versionId, 1, stored, [], null) },
+      // CR-MODELE : le modèle neutre de compte rendu arrive avec ses correspondances (liste fermée) ; les autres, sans.
+      { templateId: id, name, description: lib.description, methodKey: null, typeKey: null, format: stored.adapter.format, origin: 'library', originRef: `${lib.key} v${lib.version}`, scope: 'private', ...this.recordedTemplateVersion(versionId, 1, stored, libraryBindings(lib.key), null) },
       stored,
     );
     return this.getTemplate(id);
@@ -1909,6 +1952,10 @@ export class DocumentService {
       if (t.method_key === p.methodKey && t.type_key === p.typeKey) return;
       if (t.scope === 'library') {
         throw new PosError('CONFLICT', 'Un modèle de la bibliothèque générique reste sans rattachement : copiez-le (copie privée) pour l’associer à une méthode.');
+      }
+      // CR-MODELE (C-d) : un modèle de compte rendu ne se rattache pas à une méthode (ses sources ne lisent que la réunion).
+      if (this.minutesMarked(t)) {
+        throw new PosError('CONFLICT', 'Ce modèle est un modèle de compte rendu de réunion : il reste sans rattachement. Retirez d’abord ses sources de compte rendu (cr.*, reunion.*, sections) pour l’associer à une méthode.');
       }
       if (this.templateVersions(t.id).some((v) => v.status === 'published')) {
         throw new PosError('CONFLICT', 'Ce modèle a déjà des versions publiées pour une autre association : copiez-le pour l’associer à une autre méthode (l’original et ses documents restent inchangés).');
@@ -2015,13 +2062,28 @@ export class DocumentService {
 
   private issuesFor(v: TemplateVersionRow, t: TemplateRow, def: MethodDefinition): BindingIssue[] {
     const fileProblems: BindingIssue[] = parseJson<string[]>(v.problems, []).map((m) => ({ slot: null, severity: 'error', message: m }));
-    return [...fileProblems, ...validateBindings(parseJson<Binding[]>(v.bindings, []), parseJson<TemplateSlot[]>(v.slots, []), { def, docTypeKey: this.requireAssociation(t, 'valider ses correspondances').typeKey })];
+    const bindings = parseJson<Binding[]>(v.bindings, []);
+    // CR-MODELE : sources `cr.*`, `reunion.*` et liste `@cr.sections` interdites dans un modèle rattaché (refus explicite).
+    const reserved = reservedMinutesIssues(bindings);
+    const ordinary = validateBindings(bindings, parseJson<TemplateSlot[]>(v.slots, []), { def, docTypeKey: this.requireAssociation(t, 'valider ses correspondances').typeKey });
+    return [...fileProblems, ...reserved, ...ordinary.filter((i) => !reserved.some((r) => r.slot !== null && r.slot === i.slot))];
+  }
+
+  /** CR-MODELE (points 2 et 4) : problèmes d'un modèle de compte rendu contre la liste fermée (fichier, format, sources). */
+  private minutesIssuesFor(v: TemplateVersionRow, t: TemplateRow): BindingIssue[] {
+    const fileProblems: BindingIssue[] = parseJson<string[]>(v.problems, []).map((m) => ({ slot: null, severity: 'error', message: m }));
+    return [...fileProblems, ...validateMinutesBindings(parseJson<Binding[]>(v.bindings, []), parseJson<TemplateSlot[]>(v.slots, []), { format: t.format })];
   }
 
   validateBindingsOf(versionId: string, methodVersion?: string): BindingValidation {
     const v = this.versionRow(versionId);
     const t = this.templateRow(v.template_id);
     const a = this.association(t);
+    if (!a && this.minutesMarked(t)) {
+      // CR-MODELE : modèle de compte rendu (marque déduite) → liste fermée, sans méthode.
+      const issues = this.minutesIssuesFor(v, t);
+      return { versionId, methodKey: '', methodVersion: '', issues, valid: !issues.some((i) => i.severity === 'error') };
+    }
     if (!a) {
       // Modèle conservé sans association : rien n'est bloqué, seule la publication attend une association.
       return {
@@ -2073,7 +2135,9 @@ export class DocumentService {
         if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version du modèle est déjà publiée.');
         const t = this.templateRow(v.template_id);
         if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant de publier.');
-        this.requireAssociation(t, 'le publier');
+        // CR-MODELE (point 2) : un modèle de compte rendu (marque déduite de ce brouillon) se publie sans rattachement.
+        const minutes = !this.association(t) && this.minutesMarked(t);
+        if (!minutes) this.requireAssociation(t, 'le publier');
         // D231-MODELES-SANS-LIEN (2) : lien (même sans cible) à la place du fichier ou d'un dossier : refus avant toute inscription
         // (geste local) ; reçu : jamais refusé, la protection est seulement omise et l'historique le dit.
         if (received) held.linked = this.copyLink(v.relative_path) !== null;
@@ -2090,7 +2154,9 @@ export class DocumentService {
         if (errors.length) {
           throw new PosError(
             'VALIDATION',
-            `Le modèle ne peut pas être publié : ${plural(errors.length, 'problème', 'problèmes')} de correspondance avec la méthode ${t.method_key} ${validation.methodVersion}.`,
+            minutes
+              ? `Le modèle de compte rendu ne peut pas être publié : ${plural(errors.length, 'problème', 'problèmes')} au regard de la liste de sources fermée du compte rendu.`
+              : `Le modèle ne peut pas être publié : ${plural(errors.length, 'problème', 'problèmes')} de correspondance avec la méthode ${t.method_key} ${validation.methodVersion}.`,
             errors.map<Issue>((i) => ({ path: i.slot ?? undefined, message: i.message })),
           );
         }
@@ -2098,7 +2164,7 @@ export class DocumentService {
           `UPDATE document_template_versions SET status = 'published', published_at = ?, published_by = ?, validated_method_version = ? WHERE id = ?`,
           this.s.now(),
           this.s.actor.name,
-          validation.methodVersion,
+          minutes ? null : validation.methodVersion,
           v.id,
         );
         this.touchTemplate(t.id);
@@ -2107,8 +2173,8 @@ export class DocumentService {
           TEMPLATE_ENTITY,
           t.id,
           'template_published',
-          `Modèle « ${t.name} » : version ${v.version} publiée (méthode ${t.method_key} ${validation.methodVersion})${held.linked ? ' ; le fichier ou un dossier de cette version est un lien : Project OS n’y a rien protégé ni changé' : held.named ? ' ; ce fichier a un autre nom ailleurs sur le disque (lien physique) : rien protégé' : held.changed ? ' ; le fichier de cette version a changé pendant la publication : rien protégé' : ''}`,
-          { version: Number(v.version), methodVersion: validation.methodVersion, ...(held.linked || held.changed || held.named ? { notProtected: true } : {}) },
+          `Modèle « ${t.name} » : version ${v.version} publiée (${minutes ? 'modèle de compte rendu de réunion' : `méthode ${t.method_key} ${validation.methodVersion}`})${held.linked ? ' ; le fichier ou un dossier de cette version est un lien : Project OS n’y a rien protégé ni changé' : held.named ? ' ; ce fichier a un autre nom ailleurs sur le disque (lien physique) : rien protégé' : held.changed ? ' ; le fichier de cette version a changé pendant la publication : rien protégé' : ''}`,
+          { version: Number(v.version), methodVersion: minutes ? null : validation.methodVersion, ...(minutes ? { minutes: true } : {}), ...(held.linked || held.changed || held.named ? { notProtected: true } : {}) },
         );
         return t.id;
       });
@@ -2305,6 +2371,93 @@ export class DocumentService {
     const built = buildRenderModel(keptBindings(bindings, slots), this.dataContext(project, def, type, null, null));
     const out = adapter.preview(this.templateFile(v), built.model);
     return { versionId, mode: 'project', paragraphs: out.paragraphs, report: this.report(t, v, def.version, out.report, validateBindings(bindings, slots, { def, docTypeKey: t.type_key }), built.rows, built.missing) };
+  }
+
+  /**
+   * CR-MODELE (point 5, service) : aperçu d'une version de modèle de compte rendu (brouillon compris) sur une réunion **déjà
+   * lue par l'API sous le compte de l'appel** (`meetings.get`, au module), avec une version **publiée** de son compte rendu
+   * (la dernière par défaut). Seules les sources de la liste fermée sont lues ; les problèmes sont rendus dans le rapport.
+   */
+  previewMinutes(versionId: string, meeting: MeetingDetail, minutesVersion?: number): TemplatePreview {
+    const v = this.versionRow(versionId);
+    const t = this.templateRow(v.template_id);
+    if (this.association(t) || !this.minutesMarked(t)) {
+      throw new PosError('VALIDATION', `Le modèle « ${t.name} » n’est pas un modèle de compte rendu de réunion : prévisualisez-le avec les données d’un projet.`);
+    }
+    const version = this.publishedMinutes(meeting, minutesVersion);
+    const built = this.minutesModel(v, meeting, version);
+    const out = adapterOf(t.format).preview(this.templateFile(v), built.model);
+    return { versionId, mode: 'meeting', paragraphs: out.paragraphs, report: this.report(t, v, null, out.report, this.minutesIssuesFor(v, t), built.rows, built.missing) };
+  }
+
+  /** Version publiée du compte rendu d'une réunion lue : celle demandée, ou la dernière ; jamais le brouillon. */
+  private publishedMinutes(meeting: MeetingDetail, number?: number): MeetingDetail['minutesVersions'][number] {
+    const versions = meeting.minutesVersions;
+    const version = number === undefined ? versions[versions.length - 1] : versions.find((x) => x.version === number);
+    if (!version) {
+      throw new PosError('NOT_FOUND', number === undefined ? 'Le compte rendu de cette réunion n’a aucune version publiée : publiez-le d’abord.' : `La version ${number} du compte rendu n’est pas publiée : publiez le compte rendu avant de l’utiliser.`, { version: number ?? null });
+    }
+    return version;
+  }
+
+  private minutesModel(v: TemplateVersionRow, meeting: MeetingDetail, version: MeetingDetail['minutesVersions'][number]) {
+    const m = this.meetingFieldDefs(meeting);
+    const data = minutesDataOf(meeting, version, { project: { name: m.project.name, code: m.project.code || null }, fieldDefs: m.fields, stateLabel: m.stateLabel });
+    return buildMinutesRenderModel(keptBindings(parseJson<Binding[]>(v.bindings, []), parseJson<TemplateSlot[]>(v.slots, [])), data);
+  }
+
+  /**
+   * CR-MODELE (point 7, rendu natif) : remplit la **dernière version publiée** d'un modèle de compte rendu avec une version
+   * publiée du compte rendu d'une réunion **déjà lue par l'API sous le compte de l'appel**. Contrôles avant toute lecture de
+   * données : modèle marqué (C-d), sans rattachement, publié, au format admis (`docx`, `odt` : jamais `docm`), format demandé
+   * permis par celui du modèle ; correspondances revalidées contre la liste fermée. Rendu reproductible à l'octet (entrées
+   * datées 1980-01-01 comme CH-154, ordre et compression gardés) : l'empreinte du nom de la pièce en dépend. Rien n'est
+   * écrit dans l'espace ni enregistré ; la conversion PDF est faite au module (convertisseur facultatif).
+   */
+  minutesTemplateCheck(templateId: string, format: MinutesOutputFormat): { t: TemplateRow; v: TemplateVersionRow } {
+    const t = this.templateRow(templateId);
+    if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le pour l’utiliser de nouveau.');
+    if (this.association(t) || !this.minutesMarked(t)) {
+      throw new PosError('VALIDATION', `Le modèle « ${t.name} » n’est pas un modèle de compte rendu de réunion (sources de la réunion et de sa version publiée seulement).`);
+    }
+    const outputs = minutesTemplateOutputs(t.format);
+    if (!outputs) throw new PosError('VALIDATION', `Le modèle « ${t.name} » est au format « ${t.format} » : un modèle de compte rendu est un document Word (.docx) ou OpenDocument texte (.odt), sans macros.`, { format: t.format });
+    if (!outputs.includes(format)) throw new PosError('VALIDATION', `Le modèle « ${t.name} » (${t.format}) donne un fichier ${outputs.join(' ou ').toUpperCase()} : le format « ${format} » n’est pas possible avec lui.`, { format, outputs });
+    const published = this.templateVersions(t.id).filter((x) => x.status === 'published');
+    const v = published[published.length - 1];
+    if (!v) throw new PosError('VALIDATION', `Le modèle « ${t.name} » n’a aucune version publiée : publiez-le avant de l’utiliser.`);
+    const errors = this.minutesIssuesFor(v, t).filter((i) => i.severity === 'error');
+    if (errors.length) {
+      throw new PosError('VALIDATION', `Le modèle « ${t.name} » (version ${v.version}) ne respecte pas la liste de sources fermée du compte rendu.`, errors.map<Issue>((i) => ({ path: i.slot ?? undefined, message: i.message })));
+    }
+    return { t, v };
+  }
+
+  renderMinutesNative(checked: { t: TemplateRow; v: TemplateVersionRow }, meeting: MeetingDetail, number: number): { bytes: Buffer; extension: 'docx' | 'odt'; templateName: string; templateVersion: number; digest: string; report: GenerationReport } {
+    const { t, v } = checked;
+    const version = this.publishedMinutes(meeting, number);
+    const built = this.minutesModel(v, meeting, version);
+    const adapter = adapterOf(t.format);
+    const extension = t.format as 'docx' | 'odt';
+    const dir = mkdtempSync(join(tmpdir(), 'project-os-compte-rendu-'));
+    let raw: Buffer;
+    let rendered: RenderReport;
+    try {
+      const out = join(dir, `rendu.${extension}`);
+      rendered = adapter.render(this.templateFile(v), built.model, out);
+      raw = readFileSync(out);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    const bytes = reproducibleZip(raw);
+    return {
+      bytes,
+      extension,
+      templateName: t.name,
+      templateVersion: Number(v.version),
+      digest: createHash('sha256').update(bytes).digest('hex').slice(0, 8),
+      report: this.report(t, v, null, rendered, [], built.rows, built.missing),
+    };
   }
 
   private report(
