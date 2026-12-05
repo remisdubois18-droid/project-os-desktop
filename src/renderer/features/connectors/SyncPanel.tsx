@@ -8,6 +8,11 @@
  *
  * Tranche CF-E0 (fiche `connecteurs-familles` v11) : bandeau d'équipe avant l'analyse et la confirmation ; quand rien
  * n'est à écrire, les lignes signalées sont citées au lieu de « Rien à synchroniser … à jour ».
+ *
+ * CF-FINALISATION T1 (= CF-Tb, fiche §3.5 point 8) : une analyse refusée parce que la clé de comparaison manque, est
+ * indéchiffrable ou n'est pas celle des liens (`details.linkKeyMissing`) propose « Réinitialiser la comparaison de cette
+ * connexion… » ; le premier geste relit la connexion et demande la confirmation, seule la confirmation appelle
+ * `connectors.rekeyLinks` (révision lue au premier geste) ; puis nouvelle analyse, où les champs qui diffèrent sont à arbitrer.
  */
 import { useEffect, useId, useState } from 'react';
 import type {
@@ -40,6 +45,12 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
   const [confirmDecisions, setConfirmDecisions] = useState(false);
   const [done, setDone] = useState<ConnectorSyncDetail | null>(null);
   const [showUnchanged, setShowUnchanged] = useState(false);
+  // Sortie « Réinitialiser la comparaison » (CF-Tb) : étape, révision lue au premier geste, refus, avis du succès.
+  const [resetStep, setResetStep] = useState<ResetStep>('offer');
+  const [resetRev, setResetRev] = useState<number | null>(null);
+  const [resetError, setResetError] = useState<ApiError | null>(null);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const refusal = linkKeyRefusal(error);
 
   const run = async (next: SyncChoices) => {
     setLoading(true);
@@ -79,6 +90,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
       });
       setDone(result);
       setAnalysis(null);
+      setResetNotice(null);
     } catch (e) {
       setApplyError(toApiError(e));
     } finally {
@@ -86,7 +98,39 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
     }
   };
 
+  const askReset = async () => {
+    setResetError(null);
+    try {
+      // La confirmation porte sur l'état relu ici : un changement entre-temps est refusé (`CONFLICT`).
+      const current = await call('connectors.get', { id: connection.id });
+      setResetRev(current.rev);
+      setResetStep((s) => resetTransition(s, 'ask').step);
+    } catch (e) {
+      setResetError(toApiError(e));
+    }
+  };
+  const confirmReset = async () => {
+    const t = resetTransition(resetStep, 'confirm');
+    setResetStep(t.step);
+    if (!t.call || resetRev === null) return;
+    setResetError(null);
+    try {
+      const r = await call('connectors.rekeyLinks', { id: connection.id, rev: resetRev });
+      setResetNotice(`Comparaison réinitialisée : ${plural(r.reset, 'lien à comparer', 'liens à comparer')} de nouveau ; les champs dont les deux valeurs diffèrent sont à arbitrer.`);
+      setResetStep('offer');
+      setResetRev(null);
+      restart();
+    } catch (e) {
+      setResetError(toApiError(e));
+      setResetStep((s) => resetTransition(s, 'failed').step);
+    }
+  };
+  const cancelReset = () => setResetStep((s) => resetTransition(s, 'cancel').step);
+
   const restart = () => {
+    // Une confirmation en attente ne survit pas à une nouvelle analyse : elle porterait sur un état relu avant.
+    setResetStep('offer');
+    setResetRev(null);
     setDone(null);
     setApplyError(null);
     setChoices({});
@@ -123,7 +167,14 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
       <p className="muted">Rien n’est modifié tant que vous n’avez pas confirmé l’application. Chaque choix relance l’analyse.</p>
       <TeamNotice genre={connection.kind} place="sync" />
       {loading && <Spinner label="Analyse en cours…" />}
+      {resetNotice && (
+        <p className="connectors-done" role="status">
+          {resetNotice}
+        </p>
+      )}
       <ErrorBanner error={error} title="L’analyse n’a pas pu être faite" />
+      {!analysis && refusal && <ComparisonResetOffer refusal={refusal} step={resetStep} onAsk={() => void askReset()} onConfirm={() => void confirmReset()} onCancel={cancelReset} />}
+      <ErrorBanner error={resetError} title="La comparaison n’a pas été réinitialisée" />
       {analysis && (
         <>
           <p>{analysisLine(analysis, peer)}</p>
@@ -191,6 +242,91 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
         </div>
       )}
     </section>
+  );
+}
+
+/** Refus de l'analyse qui ouvre la sortie « Réinitialiser la comparaison » (CF-Tb) : clé absente, illisible, ou d'un autre identifiant. */
+export type LinkKeyRefusal = 'missing' | 'unreadable' | 'mismatch';
+export function linkKeyRefusal(error: ApiError | null): LinkKeyRefusal | null {
+  if (!error || error.code !== 'VALIDATION') return null;
+  const d = error.details as { linkKeyMissing?: unknown; linkKeyUnreadable?: unknown; linkKeyMismatch?: unknown } | null | undefined;
+  if (d?.linkKeyMissing !== true) return null;
+  return d.linkKeyUnreadable === true ? 'unreadable' : d.linkKeyMismatch === true ? 'mismatch' : 'missing';
+}
+
+/**
+ * Pas à pas de la confirmation (CF-Tb, essai W-4 ; défaut D-W4 « action sans confirmation ») : le premier geste demande la
+ * confirmation sans appel ; seule la confirmation, à l'étape de confirmation, appelle `connectors.rekeyLinks` ; annuler ou un
+ * échec revient à l'offre ; un geste rejoué pendant l'appel ne fait rien.
+ */
+export type ResetStep = 'offer' | 'confirm' | 'running';
+export type ResetEvent = 'ask' | 'confirm' | 'cancel' | 'failed';
+export function resetTransition(step: ResetStep, event: ResetEvent): { step: ResetStep; call: boolean } {
+  if (step === 'offer' && event === 'ask') return { step: 'confirm', call: false };
+  if (step === 'confirm' && event === 'confirm') return { step: 'running', call: true };
+  if (step === 'confirm' && event === 'cancel') return { step: 'offer', call: false };
+  if (step === 'running' && event === 'failed') return { step: 'offer', call: false };
+  return { step, call: false };
+}
+
+const REFUSAL_WHY: Record<LinkKeyRefusal, string> = {
+  missing: 'La clé de comparaison de cette connexion est absente de ce poste (coffre des secrets remplacé, poste restauré).',
+  unreadable: 'La clé de comparaison de cette connexion ne peut pas être déchiffrée sur ce poste (autre session ou autre poste).',
+  mismatch: 'La clé de comparaison rangée sur ce poste n’est pas celle des liens de cette connexion (coffre des secrets créé, migré ou retiré).',
+};
+
+/** Sortie proposée après le refus (CF-Tb) : explication, action, puis confirmation explicite de ce qu'elle fait. */
+export function ComparisonResetOffer({
+  refusal,
+  step,
+  onAsk,
+  onConfirm,
+  onCancel,
+}: {
+  refusal: LinkKeyRefusal;
+  step: ResetStep;
+  onAsk: () => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="banner banner-warning" data-comparison-reset={step}>
+      <p>
+        Les liens de cette connexion ne peuvent plus être comparés sur ce poste. {REFUSAL_WHY[refusal]} Une personne qui administre l’espace peut
+        réinitialiser la comparaison.
+      </p>
+      {step === 'offer' && (
+        <div className="connectors-actions">
+          <Button onClick={onAsk}>Réinitialiser la comparaison de cette connexion…</Button>
+        </div>
+      )}
+      {step !== 'offer' && (
+        <div role="alertdialog" aria-label="Réinitialiser la comparaison de cette connexion">
+          <p>
+            <strong>Réinitialiser la comparaison de cette connexion ?</strong>
+          </p>
+          <p>
+            Le dernier état connu de chaque lien est oublié et la prochaine analyse tirera une clé de comparaison neuve : les champs dont les deux valeurs
+            diffèrent seront à arbitrer, les autres reprendront leur comparaison. Aucun lien n’est supprimé et aucun objet n’est modifié. Action réservée à
+            l’administration de l’espace, inscrite au Journal.
+          </p>
+          <div className="connectors-actions">
+            {step === 'confirm' ? (
+              <>
+                <Button variant="primary" onClick={onConfirm}>
+                  Confirmer la réinitialisation
+                </Button>
+                <Button variant="ghost" onClick={onCancel}>
+                  Annuler
+                </Button>
+              </>
+            ) : (
+              <Button disabled>Réinitialisation en cours…</Button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

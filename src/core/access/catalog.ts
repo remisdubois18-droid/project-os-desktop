@@ -661,6 +661,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'connectors.setSecret': a('Enregistrer le secret d’une connexion (coffre du poste)', 'connectors', entity()),
   'connectors.clearSecret': a('Effacer le secret d’une connexion', 'connectors', entity()),
   'connectors.setPolicy': a('Régler la politique d’une connexion', 'connectors', entity()),
+  'connectors.rekeyLinks': a('Réinitialiser la comparaison d’une connexion', 'connectors', entity()),
   'connectors.testRemote': w('Tester une connexion distante', 'connectors', entity()),
   'connectors.run': w('Exécuter une connexion distante', 'connectors', entity()),
   // Messagerie (M-10, choix prudent de la coordination, réversible) : lister les comptes et les traces d'envoi = lecture ;
