@@ -22,6 +22,13 @@ La présence d’un exécutable ne suffit pas : la commande « Réessayer » vé
 ressources, le profil de runtime et relit les deux témoins embarqués. Chaque moteur
 doit conserver leurs valeurs exactes et refuser une vraie insertion en lecture
 seule. Sans isolation opérationnelle, aucun repli ne lance LibreOffice directement.
+Hors Debian 13 amd64 (Windows, macOS, autre Linux), l'état est `unsupported` : l'écran d'import ne montre
+aucun bouton « Réessayer » et dit la conduite, en mots simples : ouvrir la base dans LibreOffice Base, copier la
+table dans Calc, l'enregistrer en XLSX ou CSV, puis l'importer (même principe que le refus des `.ods`). Choisir
+un `.odb` y est refusé avec ce même message, sans écriture. Aucun lecteur `.odb` sous Windows n'est prévu dans
+ce chantier : c'est la question ouverte P2 du propriétaire. Dernière preuve réelle : 13 octobre 2026 ; la
+refaire avant la diffusion est la question ouverte P1.
+
 Les diagnostics distinguent plateforme, composant manquant/incomplet, isolation
 indisponible, source refusée et limites atteintes.
 
