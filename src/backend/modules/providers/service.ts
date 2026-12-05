@@ -46,7 +46,11 @@ import {
   findProvider,
   isActivatable,
   meetingActionsRequest,
+  codedWarningText,
+  GENERIC_WARNING,
+  keptWarningTexts,
   mergeActions,
+  padWarningCodes,
   splitForAssistant,
   TRANSCRIPTION_MAX_UPLOAD_BYTES,
   LOCAL_STT_DEFAULT_TIMEOUT_MS,
@@ -71,6 +75,7 @@ import {
   SECRET_OTHER_ADDRESS,
   withAssistantNote,
   type BoundSecret,
+  type CodedWarning,
   type AssistantRequest,
   type HttpRequestSpec,
   type StoredConsent,
@@ -1030,14 +1035,21 @@ export class ProviderService {
     // Réponse retraduite sur le poste avant lecture (IA-ANON) : titres, responsables et citations portent les vraies valeurs,
     // et la citation est comparée au texte lui aussi retraduit (jamais une réponse masquée contre un texte d'origine).
     // Une proposition qui cite encore une étiquette que ce poste n'a pas posée n'est pas créée ; un avertissement le dit (relance 1, M6).
+    // AP-FIN-C : chaque avertissement a sa forme codée (rang, code, nombres) ; ceux que `withoutUnknownLabels` ajoute en
+    // fin de liste reçoivent le code « étiquette inconnue » de leur partie (jamais l'étiquette, tirée de la réponse).
     const parsedParts = responses.map((t, i) => {
       const restored = prepared.masked ? prepared.masked.restoreReplyChecked(t) : { text: t, unknown: [] };
       const source = prepared.sources?.[i];
+      const read = parseMeetingActions(restored.text, type, { text: source ? source.restored : prepared.sourceParts[i]!, part: i + 1 });
       // Citation retrouvée dans le texte retraduit, puis ramenée sur le texte d'origine de la partie (relance 2).
-      return citedOnOriginal(withoutUnknownLabels(parseMeetingActions(restored.text, type, { text: source ? source.restored : prepared.sourceParts[i]!, part: i + 1 }), restored.unknown), source);
+      return citedOnOriginal(padWarningCodes(withoutUnknownLabels(read, restored.unknown), { code: 'etiquette-inconnue', part: i + 1 }), source);
     });
     const parsed = parsedParts.every((x) => x !== null) ? mergeActions(parsedParts as NonNullable<(typeof parsedParts)[number]>[]) : null;
-    if (parsed && responses.length > 1) parsed.warnings.unshift(`Texte envoyé en ${responses.length} parties (20 000 caractères au plus chacune).`);
+    if (parsed && responses.length > 1) {
+      const partsNote: CodedWarning = { code: 'parties', count: responses.length };
+      parsed.warnings.unshift(codedWarningText(partsNote));
+      parsed.coded = [partsNote, ...(parsed.coded ?? parsed.warnings.slice(1).map(() => GENERIC_WARNING))];
+    }
     if (!parsed) return fail(new AssistantError('invalid_response', 'La réponse de l’assistant n’est pas exploitable (liste d’actions JSON attendue) : aucune proposition créée.'));
     // La connexion a pu changer ou être désactivée pendant l'envoi : rien n'est créé.
     const now = this.row(preview.config.id);
@@ -1066,12 +1078,14 @@ export class ProviderService {
       const recordingIdDraft =
         this.s.db.get<{ recording_id: string }>('SELECT recording_id FROM recording_transcripts WHERE id = ?', p.recordingGuard.transcriptId)?.recording_id ?? null;
       const drafts = parsed.actions.map((a) => ({ proposalId: newId(), title: a.title, fields: a.fields as FieldValues, excerpt: a.excerpt ?? null }));
+      // AP-FIN-C (C1) : la trace garde les formes codées et la mention fixe ; le texte complet est rendu à l'appelant seul.
+      const teamNote = 'Mode équipe : les propositions ne sont pas créées ici — à publier dans l’équipe depuis la transcription.';
       try {
         this.s.tx(() => {
           for (const d of drafts) {
             if (d.excerpt) this.s.db.run('INSERT INTO recording_excerpts (proposal_id, excerpt, recording_id, created_at) VALUES (?, ?, ?, ?)', d.proposalId, d.excerpt, recordingIdDraft, this.s.now());
           }
-          this.insertRun({ ...base, at: this.s.now(), outcome: 'drafted', error: null, error_kind: null, proposal_ids: JSON.stringify(drafts.map((x) => x.proposalId)), warnings: JSON.stringify([...parsed.warnings, 'Mode équipe : les propositions ne sont pas créées ici — à publier dans l’équipe depuis la transcription.']) });
+          this.insertRun({ ...base, at: this.s.now(), outcome: 'drafted', error: null, error_kind: null, proposal_ids: JSON.stringify(drafts.map((x) => x.proposalId)), warnings: JSON.stringify([...keptWarningTexts(parsed, responses.length), teamNote]) });
           this.s.record({
             projectId: p.projectId,
             entityKind: PROVIDER_RUN_ENTITY,
@@ -1083,7 +1097,7 @@ export class ProviderService {
       } catch (e) {
         return fail(notSaved(e, 'Les brouillons n’ont pas pu être enregistrés', 'Aucun brouillon conservé.'));
       }
-      return { run: this.getRun(runId), proposals: [], drafts };
+      return { run: { ...this.getRun(runId), warnings: [...parsed.warnings, teamNote] }, proposals: [], drafts };
     }
     const proposals: Proposal[] = [];
     // Deux listes d'avertissements (chantier `fuites-message-fournisseur`, relecture du tour 1) : `warnings`, rendue au
@@ -1091,13 +1105,13 @@ export class ProviderService {
     // rendue par `providers.runs` à d'autres comptes). Les branches d'erreur de la création ci-dessous (refus pour le
     // compte, valeurs non reprises) n'y gardent ni titre ni détail : le titre vient de la réponse de l'assistant, tirée
     // du texte envoyé, et le détail peut citer une valeur de cette réponse ; seuls le rang de l'action et le code de
-    // l'erreur sont gardés. Les avertissements de lecture de la réponse (`parsed.warnings`) restent identiques dans les
-    // deux listes : leur texte est produit hors de ce module, et leur persistance est vérifiée telle quelle (SEC-005) —
-    // point ouvert du chantier.
+    // l'erreur sont gardés. AP-FIN-C (décision Q1 (a), D-255) : les avertissements de lecture de la réponse
+    // (`parsed.warnings`, qui citent titres, échéances, responsables, citations, étiquettes) ne sont gardés que sous leur
+    // forme codée (`keptWarningTexts` : rang, code, nombres ; code générique pour tout avertissement sans forme codée) ;
+    // la persistance de SEC-005 vaut pour cette forme. Seules les nouvelles traces changent (M1, aucune purge).
     const warnings = [...parsed.warnings];
-    const keptWarnings = [...parsed.warnings];
-    const rank = (i: number) => `Action ${i + 1} sur ${parsed.actions.length} ${parsed.actions.length > 1 ? 'retenues' : 'retenue'} de la réponse`;
-    const notKept = 'titre et détail montrés à l’envoi seulement, non conservés.';
+    const keptWarnings = keptWarningTexts(parsed, responses.length);
+    const position = (i: number) => ({ rank: i + 1, of: parsed.actions.length });
     // Propositions créées au nom du compte qui a lancé l'assistant (décision d'accès des écritures de service, D3-3) ;
     // un refus touche sa seule proposition, signalé dans les avertissements, jamais une annulation de l'ensemble.
     const actor = this.s.actor;
@@ -1133,7 +1147,7 @@ export class ProviderService {
             } catch (e) {
               if (!Object.keys(a.fields).length || !PosError.is(e) || e.code !== 'VALIDATION') throw e;
               warnings.push(`« ${a.title} » : valeurs non reprises (${errorMessages(e).join(' ; ')}).`);
-              keptWarnings.push(`${rank(i)} : valeurs non reprises (${e.code}) ; ${notKept}`);
+              keptWarnings.push(codedWarningText({ code: 'valeurs-non-reprises', ...position(i), error: e.code }));
               proposals.push(create({}));
             }
             this.s.db.exec('RELEASE assistant_proposal');
@@ -1143,7 +1157,7 @@ export class ProviderService {
             if (!PosError.is(e) || e.code !== 'FORBIDDEN') throw e;
             refused++;
             warnings.push(`« ${a.title} » : proposition refusée pour le compte « ${actor.name} » (${errorMessages(e).join(' ; ')}).`);
-            keptWarnings.push(`${rank(i)} : proposition refusée pour le compte « ${actor.name} » (${e.code}) ; ${notKept}`);
+            keptWarnings.push(codedWarningText({ code: 'refus', ...position(i), error: e.code, account: actor.name }));
           }
         }
         // Avertissements fixes de Project OS : les mêmes dans les deux listes.

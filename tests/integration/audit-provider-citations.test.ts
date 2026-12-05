@@ -40,7 +40,13 @@ it('SEC-005 : une citation inventée est retirée, avertissement persistant et v
   expect(result.proposals[1]!.sourceExcerpt).toContain('Aucune citation vérifiée');
   await app.call('workspace.close');
   await app.call('workspace.open', { directory });
-  expect((await app.call('providers.runs', { projectId }))[0]!.warnings).toEqual(result.run.warnings);
+  // Avertissement persistant, sous sa forme codée (AP-FIN-C, Q1 (a)) : rang et code, sans titre ni citation du modèle.
+  const kept = (await app.call('providers.runs', { projectId }))[0]!.warnings;
+  expect(kept).toEqual([
+    'Élément 2 : citation non retrouvée mot pour mot dans la partie envoyée, retirée ; vérifiez la justification avant de valider ; titre et citation montrés à l’envoi seulement, non conservés.',
+    'Élément 3 : citation absente ; vérifiez la justification avant de valider ; titre montré à l’envoi seulement, non conservé.',
+  ]);
+  for (const text of ['Verser les fonds', 'Le comité autorise', 'Autre suggestion']) expect(JSON.stringify(kept)).not.toContain(text);
   expect((await app.call('proposals.list', { projectId })).every(p => p.status === 'pending')).toBe(true);
 
   const type = (await app.call('projects.get', { id: projectId })).method.definition.objectTypes.find(t => t.key === 'action')!;
