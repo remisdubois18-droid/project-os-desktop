@@ -92,6 +92,9 @@ encarts : **En retard**, **Réunions de la semaine**, **Décisions à prendre** 
 propositions viennent des réunions, des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md)).
 Chaque ligne citée ouvre l’élément dans son projet. Un projet que votre compte ne lit qu’en partie, ou qui n’a pas pu
 être lu en entier, est signalé en bas de page.
+Les encarts s’ouvrent sur **Ce qui me concerne** : les actions dont le champ « personne » porte votre nom, les réunions
+dont vous êtes participant, et les propositions de ces réunions. Le bouton **Tous mes projets** montre tout ce que votre
+compte peut lire. Si rien ne vous concerne, l’écran s’ouvre sur **Tous mes projets** et une note le dit.
 Sous les encarts, le bloc **Mes temps de la semaine, tous projets** montre et saisit vos temps de la semaine sur tous vos
 projets : voir « Temps passés », [chapitre 6](06-risques-budget.md).
 
