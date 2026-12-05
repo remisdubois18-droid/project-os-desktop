@@ -74,14 +74,20 @@ export function splitForAssistant(text: string, max = ASSISTANT_MAX_INPUT): stri
   return chunks;
 }
 
-/** Fusion des actions de plusieurs parties : doublons (même titre, casse et espaces ignorés) retirés, premier gardé. */
+/**
+ * Fusion des actions de plusieurs parties : doublons (même titre, casse et espaces ignorés) retirés, premier gardé.
+ * Les formes codées (`coded`) suivent les avertissements une à une ; un avertissement d'une partie sans forme codée
+ * reçoit le code générique (AP-FIN-C, C2).
+ */
 export function mergeActions(parts: ParsedActions[]): ParsedActions {
   const seen = new Set<string>();
   const actions: ProposedAction[] = [];
   const warnings: string[] = [];
+  const coded: CodedWarning[] = [];
   let dropped = 0;
-  for (const p of parts) {
+  for (const [index, p] of parts.entries()) {
     warnings.push(...p.warnings);
+    coded.push(...p.warnings.map((_, j) => p.coded?.[j] ?? GENERIC_WARNING));
     for (const a of p.actions) {
       const key = a.title.toLowerCase().replace(/\s+/g, ' ').trim();
       if (seen.has(key)) {
@@ -91,13 +97,123 @@ export function mergeActions(parts: ParsedActions[]): ParsedActions {
       seen.add(key);
       if (actions.length >= ASSISTANT_MAX_PROPOSALS) {
         warnings.push(`« ${a.title} » ignorée : ${ASSISTANT_MAX_PROPOSALS} propositions au plus par envoi.`);
+        coded.push({ code: 'plafond-propositions', part: index + 1 });
         continue;
       }
       actions.push(a);
     }
   }
-  if (dropped) warnings.push(`${dropped > 1 ? `${dropped} actions en double entre les parties du texte : non reprises` : '1 action en double entre les parties du texte : non reprise'}.`);
-  return { actions, warnings };
+  if (dropped) {
+    warnings.push(`${dropped > 1 ? `${dropped} actions en double entre les parties du texte : non reprises` : '1 action en double entre les parties du texte : non reprise'}.`);
+    coded.push({ code: 'doublons', count: dropped });
+  }
+  return { actions, warnings, coded };
+}
+
+/* ------------------------------------------------------------------ Formes codées des avertissements (AP-FIN-C) */
+
+/**
+ * Codes des avertissements de « Réunion — actions » (AP-FIN-C ; décision Q1 (a) de la coordination, D-255 « on
+ * anonymise au maximum »). La trace d'un envoi (`provider_runs.warnings`, rendue par `providers.runs` à d'autres
+ * comptes) ne garde que ces formes : un code, des rangs et des nombres, jamais un texte écrit par le modèle (titre,
+ * échéance, responsable, citation, étiquette). Le texte complet reste dans la réponse de l'appel, au seul appelant.
+ * `generique` : tout avertissement sans forme codée (C2).
+ */
+export const ASSISTANT_WARNING_CODES = [
+  'citation-retiree',
+  'citation-absente',
+  'echeance-non-reprise',
+  'responsable-non-repris',
+  'element-sans-titre',
+  'plafond-propositions',
+  'doublons',
+  'parties',
+  'etiquette-inconnue',
+  'valeurs-non-reprises',
+  'refus',
+  'generique',
+] as const;
+export type AssistantWarningCode = (typeof ASSISTANT_WARNING_CODES)[number];
+
+/**
+ * Avertissement sous forme codée. Aucun champ ne reçoit un texte de la réponse : `part` et `item` sont des rangs
+ * (partie envoyée, élément de la liste rendue pour cette partie), `count` un nombre, `reason` un motif fixe, `error` un
+ * code d'erreur de Project OS ; `rank`/`of` situent une action retenue. `account` (refus seulement) est le nom du compte
+ * qui a lancé l'assistant, déjà gardé par la trace (`by_name`) : repris tel qu'avant cette tranche (M1), pas étendu.
+ */
+export interface CodedWarning {
+  code: AssistantWarningCode;
+  part?: number;
+  item?: number;
+  count?: number;
+  reason?: 'sans-champ' | 'format';
+  rank?: number;
+  of?: number;
+  error?: string;
+  account?: string;
+}
+
+/** Forme codée d'un avertissement qui n'en a pas (C2). */
+export const GENERIC_WARNING: CodedWarning = { code: 'generique' };
+
+const whole = (v: number | undefined): number => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : 0);
+/** Un code d'erreur de Project OS (`FORBIDDEN`, `VALIDATION`…) ; toute autre valeur est remplacée, jamais recopiée. */
+const errorCode = (v: string | undefined): string => (typeof v === 'string' && /^[A-Z][A-Z_]{0,39}$/.test(v) ? v : 'ERREUR');
+const NOT_KEPT_TITLE = 'titre montré à l’envoi seulement, non conservé.';
+
+/**
+ * Texte d'un avertissement codé, gardé dans la trace : phrase fixe choisie par le code, rangs et nombres seulement.
+ * `parts` : nombre de parties envoyées (la partie n'est citée qu'au-delà d'une).
+ */
+export function codedWarningText(w: CodedWarning, parts = 1): string {
+  const of = whole(parts) > 1 && whole(w.part) > 0 ? ` de la partie ${whole(w.part)}` : '';
+  const element = `Élément ${whole(w.item)}${of}`;
+  switch (w.code) {
+    case 'citation-retiree':
+      return `${element} : citation non retrouvée mot pour mot dans la partie envoyée, retirée ; vérifiez la justification avant de valider ; titre et citation montrés à l’envoi seulement, non conservés.`;
+    case 'citation-absente':
+      return `${element} : citation absente ; vérifiez la justification avant de valider ; ${NOT_KEPT_TITLE}`;
+    case 'echeance-non-reprise':
+      return `${element} : échéance non reprise (${w.reason === 'sans-champ' ? 'le type ne déclare pas de champ d’échéance' : 'date AAAA-MM-JJ attendue'}) ; titre et valeur montrés à l’envoi seulement, non conservés.`;
+    case 'responsable-non-repris':
+      return `${element} : responsable non repris (le type ne déclare pas de champ de responsable) ; titre et valeur montrés à l’envoi seulement, non conservés.`;
+    case 'element-sans-titre':
+      return `${element} ignoré : aucun titre.`;
+    case 'plafond-propositions':
+      return w.item ? `${element} ignoré : ${ASSISTANT_MAX_PROPOSALS} propositions au plus par envoi.` : `Une action${of} ignorée : ${ASSISTANT_MAX_PROPOSALS} propositions au plus par envoi ; ${NOT_KEPT_TITLE}`;
+    case 'doublons':
+      return whole(w.count) > 1 ? `${whole(w.count)} actions en double entre les parties du texte : non reprises.` : '1 action en double entre les parties du texte : non reprise.';
+    case 'parties':
+      return `Texte envoyé en ${whole(w.count)} parties (20 000 caractères au plus chacune).`;
+    case 'etiquette-inconnue':
+      return `Une proposition${of} n’a pas été créée : la réponse y cite une étiquette que ce poste n’a pas posée ; titre et étiquette montrés à l’envoi seulement, non conservés.`;
+    case 'valeurs-non-reprises':
+    case 'refus': {
+      const rank = `Action ${whole(w.rank)} sur ${whole(w.of)} ${whole(w.of) > 1 ? 'retenues' : 'retenue'} de la réponse`;
+      const what = w.code === 'refus' ? `proposition refusée pour le compte « ${w.account ?? ''} »` : 'valeurs non reprises';
+      return `${rank} : ${what} (${errorCode(w.error)}) ; titre et détail montrés à l’envoi seulement, non conservés.`;
+    }
+    default:
+      return 'Avertissement de lecture de la réponse : détail montré à l’envoi seulement, non conservé.';
+  }
+}
+
+/**
+ * Avertissements gardés dans la trace : un par avertissement de la lecture, dans le même ordre, tirés des seules formes
+ * codées (jamais du texte : un avertissement sans forme codée reçoit le code générique, C2).
+ */
+export function keptWarningTexts(parsed: Pick<ParsedActions, 'warnings' | 'coded'>, parts = 1): string[] {
+  return parsed.warnings.map((_, i) => codedWarningText(parsed.coded?.[i] ?? GENERIC_WARNING, parts));
+}
+
+/**
+ * Formes codées complétées jusqu'au nombre d'avertissements par `fallback` : avertissements ajoutés en fin de liste
+ * par un traitement qui ne connaît pas les codes (étiquettes inconnues d'IA-ANON, `withoutUnknownLabels`).
+ */
+export function padWarningCodes<P extends Pick<ParsedActions, 'warnings' | 'coded'>>(parsed: P | null, fallback: CodedWarning): P | null {
+  if (!parsed) return parsed;
+  const coded = parsed.coded ?? [];
+  return { ...parsed, coded: parsed.warnings.map((_, i) => coded[i] ?? fallback) };
 }
 /** Nombre maximal de propositions tirées d'une réponse. */
 export const ASSISTANT_MAX_PROPOSALS = 50;
@@ -123,8 +239,13 @@ export interface ProposedAction {
 
 export interface ParsedActions {
   actions: ProposedAction[];
-  /** Éléments de la réponse ignorés ou valeurs non retenues, avec la raison. */
+  /** Éléments de la réponse ignorés ou valeurs non retenues, avec la raison (texte rendu au seul appelant). */
   warnings: string[];
+  /**
+   * Forme codée de chaque avertissement, au même rang que `warnings` (AP-FIN-C) : seule forme gardée dans la trace.
+   * Absente ou plus courte : le reste reçoit le code générique (`keptWarningTexts`).
+   */
+  coded?: CodedWarning[];
 }
 
 /** Premier objet JSON de la réponse (bloc ```json toléré), `null` s'il n'y en a pas. */
@@ -157,6 +278,13 @@ export function parseMeetingActions(text: string, type: ObjectTypeDef, source?: 
   if (!json || typeof json !== 'object' || !Array.isArray((json as { actions?: unknown }).actions)) return null;
   const raw = (json as { actions: unknown[] }).actions;
   const warnings: string[] = [];
+  const coded: CodedWarning[] = [];
+  /** Texte (réponse de l'appel) et forme codée (trace), toujours ensemble. */
+  const warn = (text: string, form: CodedWarning) => {
+    warnings.push(text);
+    coded.push(form);
+  };
+  const part = source?.part;
   const dueField = type.roles?.due ? type.fields.find((f) => f.key === type.roles!.due && f.type === 'date') : undefined;
   const assigneeField = type.roles?.assignee ? type.fields.find((f) => f.key === type.roles!.assignee && (f.type === 'text' || f.type === 'person')) : undefined;
   const actions: ProposedAction[] = [];
@@ -164,23 +292,23 @@ export function parseMeetingActions(text: string, type: ObjectTypeDef, source?: 
     const e = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : {};
     const title = str(e.title, 500);
     if (!title) {
-      warnings.push(`Élément ${i + 1} ignoré : aucun titre.`);
+      warn(`Élément ${i + 1} ignoré : aucun titre.`, { code: 'element-sans-titre', part, item: i + 1 });
       return;
     }
     if (actions.length >= ASSISTANT_MAX_PROPOSALS) {
-      warnings.push(`Élément ${i + 1} ignoré : ${ASSISTANT_MAX_PROPOSALS} propositions au plus par envoi.`);
+      warn(`Élément ${i + 1} ignoré : ${ASSISTANT_MAX_PROPOSALS} propositions au plus par envoi.`, { code: 'plafond-propositions', part, item: i + 1 });
       return;
     }
     const fields: FieldValues = {};
     const due = str(e.due, 10);
     if (due) {
-      if (!dueField) warnings.push(`« ${title} » : échéance « ${due} » non reprise (le type ne déclare pas de champ d’échéance).`);
-      else if (!isIsoDate(due)) warnings.push(`« ${title} » : échéance « ${due} » non reprise (date AAAA-MM-JJ attendue).`);
+      if (!dueField) warn(`« ${title} » : échéance « ${due} » non reprise (le type ne déclare pas de champ d’échéance).`, { code: 'echeance-non-reprise', part, item: i + 1, reason: 'sans-champ' });
+      else if (!isIsoDate(due)) warn(`« ${title} » : échéance « ${due} » non reprise (date AAAA-MM-JJ attendue).`, { code: 'echeance-non-reprise', part, item: i + 1, reason: 'format' });
       else fields[dueField.key] = due;
     }
     const assignee = str(e.assignee, 200);
     if (assignee && assignee.toLowerCase() !== 'null') {
-      if (!assigneeField) warnings.push(`« ${title} » : responsable « ${assignee} » non repris (le type ne déclare pas de champ de responsable).`);
+      if (!assigneeField) warn(`« ${title} » : responsable « ${assignee} » non repris (le type ne déclare pas de champ de responsable).`, { code: 'responsable-non-repris', part, item: i + 1, reason: 'sans-champ' });
       else fields[assigneeField.key] = assignee;
     }
     let excerpt = str(e.excerpt, 2000);
@@ -188,7 +316,7 @@ export function parseMeetingActions(text: string, type: ObjectTypeDef, source?: 
     if (source) {
       const start = excerpt ? source.text.indexOf(excerpt) : -1;
       if (start < 0) {
-        warnings.push(`« ${title} » : citation ${excerpt ? 'non retrouvée mot pour mot dans la partie envoyée, retirée' : 'absente'} ; vérifiez la justification avant de valider.`);
+        warn(`« ${title} » : citation ${excerpt ? 'non retrouvée mot pour mot dans la partie envoyée, retirée' : 'absente'} ; vérifiez la justification avant de valider.`, { code: excerpt ? 'citation-retiree' : 'citation-absente', part, item: i + 1 });
         excerpt = null;
       } else {
         citation = { part: source.part, start, end: start + excerpt!.length };
@@ -196,5 +324,5 @@ export function parseMeetingActions(text: string, type: ObjectTypeDef, source?: 
     }
     actions.push({ title, fields, excerpt, ...(citation ? { citation } : {}) });
   });
-  return { actions, warnings };
+  return { actions, warnings, coded };
 }
