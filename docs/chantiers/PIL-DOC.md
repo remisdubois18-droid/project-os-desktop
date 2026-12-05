@@ -54,3 +54,13 @@ Relecture indépendante (niveau 1, Opus 5.5) : « prête avec corrections » (mi
    l'invité (B3).
 
 ## Journal
+
+### Note de livraison (2026-12-05, session PIL-DOC, branche `claude/pil-doc`)
+
+- **UC** : UC-15, UC-19, UC-20, UC-22. Passage CH-311. Aucun code de comportement changé.
+- **Fichiers modifiés** : `docs/guide/05-phases-jalons.md` (la puce « Références » corrigée, une puce ajoutée sur les boutons absents et « voir tout le projet »), `docs/guide/01-installer-demarrer.md` (§ « Mon travail » : « Ce qui me concerne » par défaut, comportement actuel, choix (b), sans le cas de l'invité), `src/renderer/features/projects/BaselinesTab.tsx` (commentaire d'en-tête seulement), nouveau `tests/unit/pil-guide-constat.test.ts`, ce journal.
+- **Essai rouge d'abord** : `pil-guide-constat` écrit avec la normalisation demandée (sans `**`, sans préfixes de puce ou de commentaire, blancs fusionnés, `’` → `'`) ; constaté rouge à la tête, 4 essais sur 4 en échec, avant toute correction ; vert après.
+- **Vérifications exécutées** : `npm run typecheck` : sans erreur. Vitest, un fichier à la fois : `pil-guide-constat` 4/4 ; témoins `cal-mots-depart` 7/7, `t10-recherche-textes` 7/7, `bao8-mots-outil` 9/9, `pil-reference-constat` 2/2. Contrôle des chevauchements en mode statique : au début et à la fin, aucun chevauchement trouvé ; un seul signe à examiner, déjà présent au début (UC19.jalons-references, ligne 594 du registre : `BaselinesTab.tsx` attribué à PIL-DOC par CH-311).
+- **Limite** : `node docs/guide/verifier-guide.mjs` sort en erreur (code 1), à l'identique avant et après mes changements (sortie comparée) : liens « … » et « adresse » du chapitre 4, et commit de référence `a7e7ec32` inconnu de git dans ce clone. Non causé par ce chantier ; non corrigé (hors fichiers attribués).
+- **Non fait, à dessein** : les textes définitifs des notes de boutons absents (EQUIPE-DROITS, B2) ne sont pas recopiés ; le cas de l'invité (B3) n'est pas décrit ; la grille des droits simples (en pause, D-282) n'est pas promise.
+- **Point ouvert** : « Ce qui me concerne » décrit le choix (b) tant que le propriétaire n'a pas répondu à Q1 ; à reprendre si la réponse est (a).
