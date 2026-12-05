@@ -1,0 +1,8 @@
+﻿"ID","Title","Entity","Status","Last update","Opening date","Priority","Requester - Requester","Assigned to - Technician","Assigned to - Technician group","Category","Time to resolve","Description"
+"57","Second floor printer out of order","Root entity","New","2026-09-02 10:15","2026-09-02 09:40","Medium","Alex Durand","","","Hardware > Printing","2026-09-04 09:40","Nothing prints since this morning."
+"58","Access to the shared folder","Root entity","Processing (assigned)","2026-09-03 14:02","2026-09-03 08:20","High","Sam Martin","Lou Bernard","Support L1","Network","2026-09-05 08:20",""
+"59","Install the front desk computer","Root entity","Processing (planned)","2026-09-04 11:00","2026-09-01 16:30","Medium","Alex Durand","Lou Bernard","Support L2","Hardware","2026-09-10 16:30",""
+"60","Payroll software licence","Root entity","Pending","2026-09-05 09:12","2026-08-28 10:00","Low","Sam Martin","Lou Bernard","","Software","2026-09-15 10:00",""
+"61","Mailbox password","Root entity","Solved","2026-09-05 17:45","2026-09-05 15:00","High","Alex Durand","Lou Bernard","Support L1","Mail","2026-09-05 19:00",""
+"1,234","Council room cabling","Root entity","Closed","2026-09-06 08:30","2026-08-20 13:00","Medium","Sam Martin","Lou Bernard","Support L2","Network","2026-09-01 13:00",""
+"1,236","New laptop for the mayor office","Root entity","Approval","2026-09-07 08:30","2026-09-07 08:00","Medium","Alex Durand","","","Hardware","2026-09-12 08:00",""

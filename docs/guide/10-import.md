@@ -11,7 +11,7 @@ Cas d’usage : UC-06. [Retour au sommaire](README.md)
 | Import de documents existants d’un dossier | Vérifié sous Linux |
 | Décisions importées comme prises, confirmation distincte | Vérifié sous Linux |
 | Limites de taille (EC-57, EC-58, relances de R) | CSV lu en temps linéaire ; tableau de plus de 500 colonnes ou de 5 000 000 de cellules, ou texte de plus de 100 000 caractères : import refusé avec un message ; depuis le moment C MC18, CSV de plus de 5 000 lignes refusé avant le plan (un CSV de 5 millions de lignes est refusé en 0,25 s au lieu de figer l’application) ; depuis le moment C MC19, le classeur XLSX est lu de façon bornée (1,1 million de lignes refusé en 0,6 s) ; depuis le moment C MC21 (limite MC19-R-1 levée), un classeur ou un CSV suivi seulement de lignes vides est lu comme complet ; une valeur placée après la coupe fait refuser le fichier avec un message exact, jamais perdue en silence |
-| Menu Profil d’outil (Jira, Microsoft Project, Smartsheet, Asana, monday.com, Redmine, OpenProject, GitLab, Azure DevOps Server) et numéro de ticket — UC-06 | `STATUS.md`, UC-06 (2026-10-26) : e2e `imports-profils.spec.ts` (Jira, Asana, Redmine, numéro de ticket) réussi sous Linux sur **fichiers fabriqués** ; les autres profils par essais unitaires seulement ; colonnes lues dans le code pour Redmine, OpenProject et GitLab, **non lues à la source ([N])** pour les six autres ; recette sur export réel à faire par le propriétaire |
+| Menu Profil d’outil (Jira, Microsoft Project, Smartsheet, Asana, monday.com, Redmine, OpenProject, GitLab, Azure DevOps Server, GLPI) et numéro de ticket — UC-06 | `STATUS.md`, UC-06 (2026-10-26) : e2e `imports-profils.spec.ts` (Jira, Asana, Redmine, numéro de ticket) réussi sous Linux sur **fichiers fabriqués** ; les autres profils par essais unitaires seulement ; colonnes lues dans le code pour Redmine, OpenProject et GitLab, **non lues à la source ([N])** pour les six autres ; recette sur export réel à faire par le propriétaire. GLPI (2026-12-05, D-284) : e2e `imports-glpi.spec.ts` réussi sous Linux, **essayé sur fichier fabriqué** d'après le code de GLPI 9.5, 10 et 11 ; recette sur un vrai export GLPI à faire par le propriétaire (version installée inconnue, D-284) |
 | Import en équipe (réplication entre postes) — UC-06, UC-42 | `STATUS.md`, UC-06 et UC-42 (2026-10-26) : **essais d’intégration seulement** (`imports-replication-deux-postes.test.ts`, `imports-replication-durcissement.test.ts`), ni e2e ni deux postes réels ; fichier source jamais partagé ; lot de plus de 4 Mio refusé en équipe ; ligne périmée ignorée et comptée |
 | Contacts `.vcf`, planifications `.mpx`, XML de projet (MSPDI) — lot R6 du chantier R | `STATUS.md` : « `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés » ; e2e `imports-formats-extra.spec.ts` pour le MPX seulement, les autres par des tests |
 
@@ -124,7 +124,7 @@ fichier les donne), dans l'ordre de la colonne **Prédécesseurs** : associez-le
 À l'étape **Correspondances**, le menu **Profil d’outil** pré-remplit les destinations des colonnes d'après l'export de
 Jira (Cloud ou Data Center, même export), Microsoft Project (export CSV ou Excel de la liste des tâches ; les fichiers
 XML et MPX sont déjà lus), Smartsheet, Asana ou monday.com, ou d'après l'export d'un outil **sur site** : Redmine,
-OpenProject, GitLab auto-hébergé ou Azure DevOps Server (Jira Data Center et Microsoft Project Server produisent les
+OpenProject, GitLab auto-hébergé, Azure DevOps Server ou GLPI (export CSV de la liste des tickets) (Jira Data Center et Microsoft Project Server produisent les
 mêmes exports que Jira et Microsoft Project : utilisez ces profils). **Appliquer le profil** remplit aussi la correspondance des
 statuts de l'outil (« To Do », « In Progress », « Done »… vers les états de la méthode du projet) lorsqu'un état de la
 méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la main.
@@ -143,6 +143,15 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   ticket (colonne « URL »), unique sur l'instance : deux projets GitLab peuvent donc être importés dans un même projet
   ProjectOS sans confusion. Si l'export n'a plus de colonne « URL », ou si un projet GitLab est renommé ou déplacé
   (son adresse change), les tickets déjà importés ne sont plus retrouvés par la clé et le rapprochement se fait par titre.
+  Pour GLPI, le format a été lu dans le code de GLPI 9.5, 10 et 11 (le 2026-12-05) : en-têtes en français ou en anglais,
+  séparateur de la préférence de l'utilisateur (« ; » par défaut), numéro « ID » en clé externe, statuts « Nouveau »,
+  « En cours (Attribué) », « En cours (Planifié) », « En attente », « Résolu » et « Clos » rattachés (« Validation » de
+  GLPI 11 reste à choisir). Le numéro est gardé tel que GLPI l'écrit (« 1 234 » avec le format de nombre par défaut) :
+  gardez le même format de nombre d'un export à l'autre. **Essayé sur fichier fabriqué ; recette sur un vrai export
+  GLPI à faire par le propriétaire (version installée inconnue, D-284).**
+- **Données personnelles (GLPI).** Par prudence, le profil GLPI ne reprend aucune colonne de personne, de compte ou de
+  groupe (demandeur, observateur, technicien, groupes, rédacteur…) ni de texte libre (description, suivis, solution) :
+  elles apparaissent sous « Colonnes non reconnues » et ne sont importées que si vous leur choisissez une destination.
 - **Essayé sur fichier fabriqué.** Les noms de colonnes viennent de la mémoire de la documentation des outils, sans
   page lue à la source : ils sont à confirmer sur un export réel lors d'une recette. Les formats de date propres à un
   outil (par exemple « 30/Sep/26 »), s'ils diffèrent de ceux que l'import lit, apparaissent comme lignes en erreur dans
