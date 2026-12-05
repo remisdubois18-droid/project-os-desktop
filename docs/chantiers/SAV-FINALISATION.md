@@ -163,3 +163,52 @@ correction 1 du moment A (ni `backup.checkDirectory`, ni `docs/CONTRACTS.md`).
   coordination. Remarque pour T-D : `documents-dossier-poste-neuf` restaure encore un `.zip` en clair. Intégrées (`a9cf9921d`).
   T-B et T-C lancées. *(Orchestrateur, moment C, D-282.)*
 
+### T-B
+
+**Annonce P-6 (T-B, 2026-12-05)** : passages étroits de la correction 1 du moment A, annoncés à EQUIPE-DROITS (en pause) :
+une ligne `'backup.checkDirectory': always('Signaler un dossier synchronisé', 'backup', POSTE)` dans `src/core/access/catalog.ts`
+(après `backup.listAutomatic`) ; `tests/unit/equipe-droits-g0-contrat.test.ts` (`always` 95 → 96) ; `tests/unit/equipe-droits-s2b-totaux.test.ts`
+(total 677, « toujours-permise » 96). Aucune autre ligne de ces fichiers.
+
+**Note de livraison T-B (SAV-6b, 2026-12-05)**, branche `claude/sav-fin-tb`, commit `4cbda91` (code et essais) — UC-02, UC-03.
+
+- **Fichiers** : `src/core/contracts/api/backup.ts` (méthode `backup.checkDirectory({ path, name? })` → `DirectoryCheck
+  { synced, alternative }`, après `backup.listAutomatic`) ; `src/backend/modules/backup/index.ts` (gestionnaire après
+  `backup.listAutomatic` et aide `checkDirectory`, loin de `backup.create` et des `audit*` ; réutilise `detectSyncedFolder` et
+  `suggestLocalAlternative`, `synced-folder.ts` inchangé) ; `src/core/access/catalog.ts` (une ligne) ; nouveau
+  `src/renderer/features/backup/SyncedFolderNotice.tsx` (avis et vérification retardée de 300 ms) ; `src/renderer/shell/Welcome.tsx`
+  (passage zone U : avis sous « Dossier de l’espace ») ; `src/renderer/features/backup/RestoreBackupDialog.tsx` (avis sous
+  « Dossier du nouvel espace ») ; `docs/guide/02-espace-sauvegarde.md` (§ « L’espace de travail » et renvoi depuis « Restaurer » ;
+  chapitre 1 non touché) ; les deux essais figés ci-dessus ; nouveaux `tests/integration/sav-6b-dossier-synchronise.test.ts` (8),
+  `tests/unit-web/sav-6b-avis-dossier.test.ts` (4), `tests/e2e/sav-6b-dossier-synchronise.spec.ts` (3) ; ce journal.
+- **Rouge d'abord [vérifié]** : sur le code d'avant, intégration 8 rouges sur 8 (« Opération inconnue »), écran rouge (module absent),
+  e2e 3 rouges sur 3 après `node scripts/build.mjs` (accueil : dossier par défaut sans avis réussi, puis avis introuvable sous
+  `~/Dropbox` ; restauration : sauvegarde vérifiée, avis introuvable ; Observateur : opération inconnue).
+- **Vert [vérifié]** : `npm run typecheck` (sortie 0) ; `npm run lint:boundaries` (« conformes ») ; `node scripts/build.mjs` (0) ;
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sav-6b-dossier-synchronise.spec.ts` : 3 passed ; vitest un fichier à
+  la fois : `sav-6b-*`, G0 (15), S2b (3) verts ; série de 122 fichiers voisins (`backup*`, `equipe-droits*`, et tout essai citant
+  `API_MODULE_PARAMS`, `backupParams`, `RestoreBackupDialog` ou `shell/Welcome`) : 116 fichiers d'essais verts (1418 essais),
+  4 fichiers d'aides sans essai (`*-monde.ts`, `*-tirage.ts`), `ap-t15-relance1` rouge au premier passage puis **12/12 au rejeu
+  seul** (un `git stash` de ma part, le temps de comparer `verifier-guide`, a retiré mes fichiers pendant ce passage), et **un rouge
+  réel : `tests/unit/access.test.ts`** (voir points ouverts).
+- **Mutations [vérifié]** : avis retiré (`SyncedFolderNotice` ne rend rien) → essai d'écran 2 rouges sur 4 ; ligne du catalogue
+  retirée (la méthode suit la règle par défaut : administrateur seul) → intégration 2 rouges (catalogue, et refus inscrit au Journal
+  pour l'Observateur). La mutation « appel sans lecture préalable du droit » de la consigne d'origine est sans objet depuis la
+  correction 1 (méthode toujours permise, aucun droit à lire) : la mutation du catalogue la remplace.
+- **Guide** : `node docs/guide/verifier-guide.mjs` sort 1 avec 4 erreurs, **identiques avant et après** la modification (référence
+  `a7e7ec32` inconnue du clone superficiel ; liens de `04-projets-vues.md`) : aucune erreur ajoutée.
+- **Contrôle des chevauchements** (statique, début et fin) : « aucun chevauchement trouvé » ; mêmes signalements qu'à C0, plus
+  `UC02.dossier-synchronise` hors de la ligne UC de la fiche (à la coordination).
+- **Choix de la session, à confirmer** : (1) le dossier proposé est `<profil>/Project OS/<nom>` (règle existante de
+  `suggestLocalAlternative`), `<nom>` étant le dernier segment du dossier saisi (l'écran ne passe pas `name`) ; (2) un dossier
+  synchronisé reste **permis** (avis seulement, création et restauration possibles, essayé en e2e) ; (3) l'avis se tait si la
+  vérification échoue ; (4) texte de l'avis : risque de conflits ou d'espace abîmé, conseil de la sauvegarde chiffrée pour une copie
+  hors du PC.
+- **Points ouverts** : (a) **`tests/unit/access.test.ts` l. ~196** fige le plafond des méthodes toujours permises à 95
+  (`toBeLessThanOrEqual(95)`) : troisième essai figé non nommé par la correction 1, hors des fichiers de T-B ; **non modifié** ; il
+  faut un passage P-6 (plafond 96 et une ligne de motif « 95 + 1 = 96 (SAV-6b) : `backup.checkDirectory` … ») par la coordination
+  ou son responsable avant l'intégration ; (b) ligne de `docs/CONTRACTS.md` § 8 pour `backup.checkDirectory` : à écrire par la
+  coordination ; (c) `UC02.dossier-synchronise` peut passer à « intégré » après l'intégration (registre, coordination).
+- **Limites** : vérifié sous Linux seulement, avec un dossier Dropbox simulé (`HOME` du bac à sable posé le temps du lancement dans
+  l'essai e2e ; le produit lit seulement `os.homedir()`) ; Windows, OneDrive réel et « Documents » redirigé non essayés (recette
+  Windows) ; services non reconnus inchangés (limites écrites de `synced-folder.ts`) ; pas de passe complète vitest ni des autres e2e.
