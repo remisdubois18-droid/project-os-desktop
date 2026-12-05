@@ -440,3 +440,45 @@ Relecture indépendante (niveau 1, Opus 5.5) : T6 « prête avec corrections »,
 7. Journal : note de livraison sous un titre « #### Note de livraison T7 » à la fin de cette section de corrections.
 
 - *(Coordination, 2026-12-05, g92, CH-318)* : en-tête `User-Agent` du descripteur GitHub corrigé en « Project-OS-Desktop » (règle AUD-4 : nom du produit en deux mots, `tests/unit/aud-4-mots.test.ts`).
+
+#### Note de livraison T7
+
+**Étape 0, conception seule (2026-12-05, session T7, branche `claude/cf-fin-t7`, partie de `4bff5b1`).** UC-39 (`UC39.glpi` reste
+« prévu » ; registre non touché).
+
+- **Livrable** : `docs/conception/glpi-lecture-2026-12-05.md` (nouveau). Aucun code, aucun essai, aucun serveur simulé, aucune fixture
+  (correction 1). Fichiers modifiés : cette note et ce journal (cette sous-section seulement ; la partie T6 n'est pas touchée).
+- **Sources lues (2026-12-05)** : dépôt officiel `glpi-project/glpi` en texte brut, branches `12.0/bugfixes`, `11.0/bugfixes`,
+  `10.0/bugfixes`, `9.5/bugfixes`, `main` (`CHANGELOG.md`, `SECURITY.md`, licences, `apirest.md`, `resources/api_doc.MD`, code de l'API
+  historique, de l'API de haut niveau et d'OAuth, `composer.lock`) ; page des versions du dépôt ; bibliothèque `thephpleague/oauth2-server`
+  (MIT) 9.2.0 et 9.4.1, lue seulement. **Injoignables** : `glpi-project.org`, `help.glpi-project.org`, `glpi-*.readthedocs.io` (refus du
+  réseau) : points marqués [H], aucun bloquant (O-T7-6). Aucune instance de démonstration, aucun vrai serveur ni compte ; aucune ligne de
+  GLPI copiée.
+- **Faits vérifiés qui changent la consigne** : la dernière version publiée est **GLPI 12.0.3 (2026-12-02)**, pas la 11 (« 11.x attendu
+  [H] » réfuté) ; l'éditeur ne soutient que 12.0.x et 11.0.x (9.5 et 10 : « < 11.0 ❌ ») ; l'API historique est encore servie par 11 et 12
+  (aussi sous `api.php/v1`) ; l'API de haut niveau (11, 12) n'accepte, pour lire des tickets, que l'octroi par **code d'autorisation**
+  ou par **mot de passe**, toujours avec le **secret du client** (client toujours confidentiel), renouvellement d'un mois par rotation ;
+  adresse de retour en boucle locale reconnue pour `127.0.0.1` (port libre), pas pour `localhost` ; listes paginées par `Content-Range`
+  et réponse **206** dans les deux API.
+- **Choix proposés [P]** : un connecteur `glpi`, **deux voies** dans un même descripteur (`variants`, colonnes communes) : **v2**
+  (méthode de la dernière version, GLPI 11 et 12, chemin `api.php/v2` servi par les deux ; v3 écartée pour l'instant) et **historique**
+  (`apirest.php`, clé d'accès distant, compatible 9.5 → 12) ; voie **choisie par la personne**, détection facultative par un seul
+  `GET api.php/` sans secret qui ne fait que présélectionner ; aucun changement de voie après un échec ; toutes les requêtes sous
+  l'origine et le chemin de base saisis (`allowedUrl`) ; jeton de session en mémoire seulement, fermé dans tous les cas ; pagination
+  `content-range` avec 206 accepté, `MAX_PAGES` = 50 inchangé (50 × 100 = 5 000 = `CONNECTOR_MAX_ROWS`), `fullPageIsNotEnd` inutile ;
+  coffre : clé d'accès distant (+ jeton d'application s'il est exigé) pour l'historique, secret du client et jeton de renouvellement pour
+  la v2, **aucun mot de passe** par défaut ; réemploi d'`oauth.ts` avec `client_secret` et `127.0.0.1` ajoutés. Nouveaux écarts du
+  moteur nommés E7 à E10.
+- **Découpage [P], tailles [H] en unités de la fiche CF** : **E7-0 contrat** (seul responsable : `descriptor.ts`, `paging.ts`,
+  `contracts/api/connectors.ts`) 0,4-0,6 ; **E7-1 voie historique** 0,8-1,2 ; **E7-2 voie v2** 1,0-1,5 ; **E7-3 choix à l'écran et
+  guide** 0,3-0,5 ; total 2,5-3,8 ; tout de niveau 3 ; E7-2 avant E7-1 si Q-T7-1 est répondue, sinon E7-1 d'abord. Serveurs simulés
+  (GLPI 10 et 12 historiques, GLPI 11 et 12 v2) et seize essais rouges à défaut nommé **décrits** (§ 7), non créés.
+- **Questions au propriétaire** : **Q-T7-1** (connexion à la v2 : navigateur (Recommandé), mot de passe tapé jamais gardé, mot de passe
+  gardé (déconseillé), ou pas de v2) ; **Q-T7-2** (l'administrateur de GLPI peut-il déclarer un client OAuth « Project OS »). Points
+  ouverts : O-G1, O-G2 (repris), O-T7-3 (v3), O-T7-4 (`variants` ou deux entrées de catalogue), O-T7-5 (champs exacts à lire en
+  étape 1), O-T7-6 (sites injoignables).
+- **Vérifications exécutées** : lecture du moteur sur `4bff5b1` ; recherche de travaux GLPI existants (branches distantes et commits :
+  rien d'autre que T4 et D-284) ; `node scripts/controle/check-overlaps.mjs --statique --chantier CF-FINALISATION` au début et à la fin :
+  « aucun chevauchement trouvé ». Typecheck, vitest, construction, e2e **non lancés** : aucun code.
+- **Limites** : conception non relue ; la relecture du moment A de l'étape 1 précède tout code et toute modification du contrat du
+  descripteur (consigne T7, point 2). Rien n'est « terminé ».
