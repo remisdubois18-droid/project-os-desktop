@@ -128,6 +128,9 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
   const cancelReset = () => setResetStep((s) => resetTransition(s, 'cancel').step);
 
   const restart = () => {
+    // Une confirmation en attente ne survit pas à une nouvelle analyse : elle porterait sur un état relu avant.
+    setResetStep('offer');
+    setResetRev(null);
     setDone(null);
     setApplyError(null);
     setChoices({});
