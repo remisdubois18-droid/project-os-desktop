@@ -33,6 +33,7 @@ import type {
   ConnectorAnalysis,
   ConnectorFileOutcome,
   ConnectorCatalogEntry,
+  ConnectorComparisonReset,
   ConnectorKind,
   ConnectorInspection,
   ConnectorPolicy,
@@ -75,6 +76,7 @@ import {
   explainCreationClashes,
   columnIndex,
   predictedItem,
+  REKEYED_BASE,
   type CalendarLinkBase,
   type PlannedSheetRow,
   type SheetLink,
@@ -655,6 +657,88 @@ export class ConnectorService {
       this.s.record({ projectId: r.project_id, entityKind: CONNECTOR_ENTITY, entityId: r.id, action: 'policy_set', data: { ref: 'Connecteur', title: r.label, summary: `Politique d’écriture de « ${r.label} » : ${what}`, policy: stored } });
     });
     return this.get(p.id);
+  }
+
+  /**
+   * « Réinitialiser la comparaison de cette connexion » (CF-FINALISATION T1 = CF-Tb ; fiche `connecteurs-familles` §2.20 point
+   * 5 et §3.5 ; corrections C3 et C4 de la relecture du moment A) : sortie d'une clé de comparaison absente, indéchiffrable sur
+   * ce poste ou d'un autre identifiant que les liens (refus `linkKeyMissing` de `linkFingerprint`). Action d'administration
+   * (`access/catalog.ts`), confirmée à l'écran. Dans l'ordre, rien n'étant changé avant la transaction sauf l'effacement d'une
+   * entrée illisible :
+   * 1. source seulement (`VALIDATION`), connexion active (`IMMUTABLE`), règle d'usage ; révision contrôlée **avant** toute
+   *    lecture du coffre (`CONFLICT`) ;
+   * 2. aucun coffre en service → refus `vaultUnavailable` ; coffre verrouillé → `vaultLocked` tel quel (invite, rejeu) ;
+   *    fichier du coffre illisible ou autre erreur → remonte telle quelle ;
+   * 3. clé indéchiffrable (`INTERNAL` dont `details.key` est cette clé) → entrée **effacée** : elle n'est jamais nécessaire ;
+   * 4. clé lisible : si aucune base n'est d'un autre identifiant de clé → refus `linkKeyPresent` (rien à réinitialiser) ;
+   *    sinon (`linkKeyMismatch`) → réinitialisation, la clé présente gardée (C3) ;
+   * 5. clé absente sans aucune base en empreinte → refus `nothingToReset` (l'analyse tirera une clé ; choix de la session T1,
+   *    à confirmer) ;
+   * 6. transaction : révision contrôlée de nouveau ; chaque champ de chaque base marqué `rekeyed` (liens gardés, aucun objet
+   *    touché) ; `rev + 1` ; historique par l'action `updated` existante, sans clé, identifiant de clé, empreinte ni valeur (C4).
+   * Aucune clé n'est tirée : l'analyse suivante en tire une (aucune base `hmac1:` ne reste). Rend `{ id, rev, reset }`.
+   */
+  rekeyLinks(p: { id: string; rev: number }): ConnectorComparisonReset {
+    const r = this.row(p.id);
+    if (!this.isSource(r)) throw new PosError('VALIDATION', 'Seule une source d’enregistrements a une clé de comparaison : rien à réinitialiser.');
+    if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée : elle ne se modifie plus.');
+    this.assertUsable(r);
+    requireRev(Number(r.rev), p.rev);
+    const name = linkKeyName(r.id);
+    if (!this.secrets.available())
+      throw new PosError(
+        'VALIDATION',
+        'Aucun coffre des secrets n’est en service sur ce poste : la comparaison d’une source garde sa clé dans ce coffre. Ouvrez « Coffre des secrets » pour en créer ou en déclarer un. Rien n’est réinitialisé.',
+        { vaultUnavailable: true },
+      );
+    const links = this.s.db.all<LinkRow>('SELECT * FROM connector_links WHERE connection_id = ? ORDER BY entry_key', r.id);
+    const hashedBases = links.flatMap((l) => Object.values(parseJson<Record<string, unknown>>(l.base, {})).filter((v): v is string => typeof v === 'string' && v.startsWith(HASHED_PREFIX)));
+    let unreadable = false;
+    let key: string | null = null;
+    try {
+      key = this.secrets.get(name);
+    } catch (e) {
+      if (!(PosError.is(e) && e.code === 'INTERNAL' && (e.details as { key?: unknown } | undefined)?.key === name)) throw e;
+      unreadable = true;
+    }
+    if (key !== null) {
+      const own = `${HASHED_PREFIX}${linkKeyId(key)}:`;
+      if (!hashedBases.some((v) => !v.startsWith(own)))
+        throw new PosError('VALIDATION', 'La clé de comparaison de cette connexion est présente et lisible : rien à réinitialiser.', { linkKeyPresent: true });
+    } else if (!unreadable && hashedBases.length === 0) {
+      throw new PosError(
+        'VALIDATION',
+        'Aucun lien de cette connexion n’est gardé en empreinte : la prochaine analyse tirera une clé de comparaison neuve. Rien n’est réinitialisé.',
+        { nothingToReset: true },
+      );
+    }
+    // Entrée indéchiffrable sur ce poste : effacée avant la transaction (elle ne sert plus ; une transaction refusée ensuite
+    // laisse une clé absente, d'où la même sortie).
+    if (unreadable) this.secrets.delete(name);
+    return this.s.tx((): ConnectorComparisonReset => {
+      const cur = this.row(p.id);
+      requireRev(Number(cur.rev), p.rev);
+      const now = this.s.now();
+      const rows = this.s.db.all<LinkRow>('SELECT * FROM connector_links WHERE connection_id = ? ORDER BY entry_key', cur.id);
+      for (const l of rows) {
+        const base = parseJson<Record<string, unknown>>(l.base, {});
+        const marked = Object.fromEntries(Object.keys(base).map((k) => [k, REKEYED_BASE]));
+        this.s.db.run('UPDATE connector_links SET base = ? WHERE connection_id = ? AND entry_key = ?', JSON.stringify(marked), cur.id, l.entry_key);
+      }
+      this.s.db.run('UPDATE connector_connections SET rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', now, this.s.actor.name, cur.id);
+      this.s.record({
+        projectId: cur.project_id,
+        entityKind: CONNECTOR_ENTITY,
+        entityId: cur.id,
+        action: 'updated',
+        data: {
+          ref: 'Connecteur',
+          title: cur.label,
+          summary: `Comparaison de la connexion « ${cur.label} » réinitialisée : ${plural(rows.length, 'lien à comparer', 'liens à comparer')} de nouveau ; les champs qui diffèrent seront à arbitrer.`,
+        },
+      });
+      return { id: cur.id, rev: Number(cur.rev) + 1, reset: rows.length };
+    });
   }
 
   /** Compte de la politique (celui qui l'a configurée) ; `null` pour une politique enregistrée sans lui (à reconfirmer). */

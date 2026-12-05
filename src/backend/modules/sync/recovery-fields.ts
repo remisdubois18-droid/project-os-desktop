@@ -255,6 +255,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'connectors.archive': station(STATION_CONNECTION),
   'connectors.testRemote': station(STATION_CONNECTION),
   'connectors.setPolicy': station(STATION_CONNECTION),
+  'connectors.rekeyLinks': station(STATION_CONNECTION),
   // Relevé appliqué : objets créés ou modifiés (tables répliquées du noyau).
   'connectors.apply': none(),
   'connectors.run': none(),
