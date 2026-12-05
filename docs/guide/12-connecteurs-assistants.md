@@ -108,7 +108,10 @@ serveur simulé** — aucun Redmine réel n’a été essayé.
 
 Un compte qui ne voit pas tous les objets du projet ne crée rien par une synchronisation (garde « compte partiel »). Un refus
 (clé inconnue ou API non activée) est rendu comme « accès refusé par l’outil (401 ou 403) » : vérifiez la clé, puis le réglage
-de l’API sur l’instance.
+de l’API sur l’instance. Si l’analyse d’une connexion « Depuis un outil » est refusée parce que sa **clé de comparaison** manque
+ou est illisible sur ce poste (coffre des secrets remplacé, autre session, poste restauré), une personne qui administre l’espace
+peut choisir **Réinitialiser la comparaison de cette connexion…** puis confirmer : aucun lien n’est supprimé ni aucun objet
+modifié, et les champs dont la valeur diffère entre l’outil et le projet sont rendus en conflit, à arbitrer.
 
 ## GitLab (auto-hébergé) — simulé seulement
 
