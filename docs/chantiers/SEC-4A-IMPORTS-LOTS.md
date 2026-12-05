@@ -185,3 +185,17 @@ n'atteint : aucun refus ne cite l'identifiant de sonde, et aucune décision de p
 
 Rien n'est annoncé « terminé » : l'intégration sur le produit assemblé (moment C) reste à faire par la coordination.
 *(Session SEC-4A, reprise.)*
+
+- 2026-12-05 — **Moment C** : relecture indépendante (Opus 5.5, effort élevé ; niveau 3 prévu, Fable indisponible, ordre du
+  propriétaire) « conforme avec réserves », aucun bloquant. Vérifié : R1 (export par l'appel filtré, après la destination contrôlée)
+  et R2 (décision (a)) fermés ; `get()` interne inchangé (un compte partiel importe toujours) ; sonde octet pour octet : lot caché =
+  identifiant inconnu pour cinq comptes, `imports.get` et `imports.exportReport` ; témoins « lit tout » et mode individuel inchangés ;
+  `access/service.ts` intact ; 12 fichiers d'essai (56 + 63 verts, 30 sautés : Access non préparé) ; deux mutations refaites tuées ;
+  fusion sans conflit ; l'échec de `verifier-guide.mjs` (trois liens de `04-projets-vues.md`) existe déjà sur `origin/main`.
+  Réserves acceptées par la coordination : lignes hors des plages nommées sans effet (`batchRow`, `hidden` et `unknownBatch` publiques,
+  `PROBE_SALT` et `probeId`) ; choix de la session gardés (une décision qui échoue vaut un refus ; sonde stable par lot ; Journal porte
+  l'identifiant de la sonde) ; M11 et M12 (gardes de réserve sans chemin atteignable) : point ouvert, sans essai. Retouche de la
+  coordination à l'intégration : la phrase « rapport d'import » retirée des limites écrites d'`ACCESS_NOTICES` (`access/service.ts`
+  l. 177), devenue fausse. Restes transmis à EQUIPE-DROITS : `imports.revert`, `ENTITY_READS.imports`, `fileReaders`. Intégré dans la
+  ligne publiable (`96692f3fc`). *(Orchestrateur, moment C, D-282.)*
+
