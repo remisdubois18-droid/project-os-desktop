@@ -5,7 +5,7 @@
  * permise (ligne `always(…, POSTE)` du catalogue) : un Observateur l'appelle sans qu'aucun refus soit inscrit au Journal.
  * Profil simulé : `HOME` du processus d'essai renvoyé vers un dossier temporaire (détection réelle, `os.homedir()`).
  */
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildRules } from '../../src/core/access/catalog';
@@ -33,6 +33,8 @@ describe('backup.checkDirectory (SAV-6b)', () => {
     const app = env.makeApp();
     const r = await app.call('backup.checkDirectory', { path: join(home, 'Dropbox', 'Projets', 'Mon espace'), name: 'Mon espace' });
     expect(r).toEqual({ synced: { service: 'Dropbox', root: join(home, 'Dropbox') }, alternative: join(home, 'Project OS', 'Mon espace') });
+    // La vérification n'écrit rien : le dossier proposé n'est pas créé (relecture C de T-B).
+    expect(existsSync(join(home, 'Project OS'))).toBe(false);
   });
 
   it('sans nom : le dernier segment du dossier ; une proposition existante est numérotée', async () => {

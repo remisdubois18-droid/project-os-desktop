@@ -50,7 +50,10 @@
   du fichier de réglage) ; `src/renderer/features/backup/BackupPage.tsx` ; nouveaux `tests/integration/sav-5b-garder-n.test.ts`,
   `tests/unit-web/sav-5b-confirmation.test.ts`.
 - **T-D (SAV-1b-2, après T-A, T-B et C0)** : `src/backend/modules/backup/index.ts` (gestionnaire `backup.create` seulement) ; nouveaux
-  `tests/integration/sav-1b-toujours-chiffree.test.ts`, `tests/e2e/sav-1b-sauvegarde-chiffree.spec.ts`.
+  `tests/integration/sav-1b-toujours-chiffree.test.ts`, `tests/e2e/sav-1b-sauvegarde-chiffree.spec.ts` ; `tests/e2e/documents-dossier-poste-neuf.spec.ts` (une ligne
+  d'appel de l'aide de T-A, passage P-6, moment C de T-B et T-C).
+- **T-C r1 (après T-C, moment C de T-B et T-C)** : `src/backend/modules/backup/schedule.ts`, `src/renderer/features/backup/BackupPage.tsx`,
+  essais `sav-5b-*` (existants ou nouveaux).
 
 ## Travail
 
@@ -252,3 +255,24 @@ une ligne `'backup.checkDirectory': always('Signaler un dossier synchronisé', '
   fenêtre n'apparaît que sur ce qui est présent à la lecture ; non qualifié sous Windows (casse des noms, lecture seule).
 - **Pour la coordination** : la ligne `UC03.sauvegarde-programmee` et la note du bilan (« SAV-5b fait ») sont à mettre à jour au
   registre à l'intégration (hors zone de T-C).
+
+### Moment C de T-B et T-C, lancement de T-C r1 et T-D (coordination, 2026-12-05)
+
+Relecture indépendante : **T-B et T-C conformes avec réserves**. Intégrées dans `claude/orch-sauvegarde` (`d0caacce1`, `1a5c09ebb`) ;
+seul conflit : ce journal (deux sections gardées). Retouches de la coordination (CH-316) : plafond `always` de `tests/unit/access.test.ts`
+à 96 ; attentes de S2b à 678 et « administration » 117 (la seconde vient de `connectors.rekeyLinks`, CF-FIN T1) ; essai « le dossier
+proposé n'est pas créé » ajouté au premier cas de `sav-6b-dossier-synchronise` ; ligne de `docs/CONTRACTS.md` § 8. 58/58 sur les essais
+touchés. `UC02.dossier-synchronise` intégrée.
+
+**T-C r1** (niveau 1, Opus 5.5, effort moyen ; branche `claude/sav-fin-tc-r1`) — réserves de la relecture, **choix de la coordination
+au plus prudent (D-267, réversibles)** : (1) le nombre annoncé est **exactement** celui que la rotation effacera (cas rare : liste
+suivie incohérente, deux entrées au même sel, copie récente parmi les N gardées ; l'écran annonçait 2, la rotation en efface 3) : le
+calcul à blanc suit la même règle que la rotation, essai rouge d'abord sur ce cas ; (2) **destination absente** (clé débranchée) :
+le nombre est « inconnu » → `trackedCount` omis de la vue et **confirmation sans nombre** en baissant N (rien n'est jamais effacé sans
+confirmation) ; essai rouge d'abord ; (3) l'essai « Annuler » vérifie le vrai gestionnaire (pas un `onCancel` simulé). Fichiers :
+`src/backend/modules/backup/schedule.ts`, `src/renderer/features/backup/BackupPage.tsx`, essais `sav-5b-*`, ce journal sous
+« ### T-C r1 ». Aucune nouvelle version du fichier de réglage ; aucun contrat changé (`trackedCount?` reste facultatif).
+
+**T-D** (niveau 3 : sécurité ; Opus 5.5, effort élevé tant que Fable 5.2 manque ; branche `claude/sav-fin-td`) : section « T-D »
+ci-dessus, plus la remarque de T-A : `tests/e2e/documents-dossier-poste-neuf.spec.ts` restaure encore un `.zip` en clair → une ligne
+d'appel de l'aide de T-A (passage P-6 dit ici). Journal sous « ### T-D ». *(Orchestrateur, moment C et lancement, D-282.)*
