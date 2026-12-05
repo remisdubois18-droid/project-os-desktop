@@ -120,7 +120,8 @@ describe('fenêtre de confirmation (KeepLoweringConfirm)', () => {
     expect(html).not.toMatch(/\d+ sauvegardes? programmées? (seront|sera) effacée/);
   });
 
-  it('« Annuler » : aucun scheduleSet, rien de confirmé', () => {
+  // Le bouton de la fenêtre seul ; les vrais gestionnaires de la carte sont éprouvés dans `sav-5b-annuler-gestionnaire` (T-C r1).
+  it('« Annuler » de la fenêtre appelle onCancel seul : aucun scheduleSet, rien de confirmé', () => {
     const { el, onCancel, onConfirm } = render(keepLowering(view(null, 5), 2)!);
     const all = buttons(el);
     const cancel = all.find((b) => label(b) === 'Annuler')!;

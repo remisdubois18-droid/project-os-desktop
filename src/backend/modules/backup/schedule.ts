@@ -474,34 +474,86 @@ export function previewRotation(files: readonly ScheduleWrittenFile[], keep: num
   return { frozen, listFull: files.length >= SCHEDULE_FILES_MAX ? files.length : 0 };
 }
 
+/** Emplacement d'une entrée : chemin sûr dans le dossier réel de la destination, `'elsewhere'` ou `'unsafe'`. */
+type Locate = (f: ScheduleWrittenFile) => string | 'elsewhere' | 'unsafe';
+
+/** Règle commune à la rotation et à son calcul à blanc : où se trouve une entrée de la liste. */
+function locator(destinationReal: string | null, workspaceDir: string, sameText: (a: string, b: string) => boolean): Locate {
+  return (f) => {
+    if (!safeName(f.name)) return 'unsafe';
+    // Dossier changé, absent (clé retirée) ou devenu un lien : rien n'est effacé ; l'entrée reste (le dossier peut revenir).
+    if (destinationReal === null || !sameText(f.directory, destinationReal)) return 'elsewhere';
+    const path = join(destinationReal, f.name);
+    return relative(destinationReal, path) !== f.name || isWithinDirectory(workspaceDir, path) ? 'unsafe' : path;
+  };
+}
+
 /**
- * Sauvegardes suivies que la rotation pourrait effacer (SAV-5b), **à blanc** comme `previewRotation` : ni effacement, ni
- * écriture, aucune nouvelle version du fichier d'état ; calculé quel que soit `keep` (l'écran l'annonce avant de baisser N).
- * Comptent les entrées de la suite cohérente (gelées exclues : avant la dernière incohérence ou de même sel qu'une telle
- * entrée), au nom sûr, dans le dossier réel de la destination actuelle (hors de l'espace), présentes par leurs attributs
- * (`presentAt` : fichier ordinaire, même taille, inscriptible). Ne comptent pas : une sauvegarde effacée à la main, mise en
- * lecture seule (jamais effacée), dans un autre dossier (jamais effacée tant que la destination n'y revient pas). Le nombre
- * effacé au passage suivant est alors `max(0, compte − (N − 1))` : la sauvegarde écrite compte parmi les N gardées.
+ * Règle commune à la rotation et à son calcul à blanc : la fenêtre des N gardées. En remontant depuis la plus récente,
+ * `newest` (la sauvegarde qui vient d'être écrite) compte toujours ; les autres comptent seulement si `present` les
+ * retrouve dans le dossier. Rend l'indice de la première entrée de la fenêtre : les entrées d'avant sont les candidates.
  */
-export function trackedPresentCount(files: readonly ScheduleWrittenFile[], destination: string, workspaceDir: string, now: Date): number {
+function keptWindowStart(suffix: readonly ScheduleWrittenFile[], keep: number, newest: (f: ScheduleWrittenFile) => boolean, present: (f: ScheduleWrittenFile) => boolean): number {
+  let counted = 0;
+  for (let i = suffix.length - 1; i >= 0; i--) {
+    if (counted >= keep) return i + 1;
+    const f = suffix[i]!;
+    // Jamais de sortie de la liste dans la fenêtre : une lecture manquée ne rend pas la liste orpheline.
+    if (newest(f) || present(f)) counted++;
+  }
+  return 0;
+}
+
+/**
+ * Sauvegardes que la rotation effacerait (SAV-5b, T-C r1), **à blanc** comme `previewRotation` : ni effacement, ni
+ * écriture, aucune nouvelle version du fichier d'état ; calculé quel que soit `keep` (l'écran l'annonce avant de baisser N).
+ *
+ * Le passage suivant est rejoué avec **les mêmes règles que la rotation** (`coherentStart`, `locator`, `keptWindowStart`) :
+ * une sauvegarde fictive, datée `now`, est ajoutée en dernier ; pour chaque N de 1 à 99, sont comptées les candidates
+ * effaçables (au nom sûr, dans le dossier réel de la destination, hors de l'espace, de sel différent des gelées, présentes
+ * par leurs attributs : `presentAt`). L'écran annonce `max(0, T − (N − 1))` (contrat `trackedCount`, inchangé) : `T` est
+ * rendu seulement si cette formule donne **exactement** le nombre effacé pour **chaque** N ; sinon (liste incohérente avec une
+ * copie d'une gelée parmi les récentes : le nombre dépend de N d'une façon que la formule ne suit pas) `null`, comme quand la
+ * destination est absente (clé débranchée), n'est pas un dossier ou est un lien : nombre **inconnu**, l'écran confirme sans
+ * nombre. Ne comptent pas : une sauvegarde effacée à la main, mise en lecture seule (jamais effacée), gelée, dans un autre
+ * dossier (jamais effacée tant que la destination n'y revient pas). Le plafond par passage (`ROTATION_MAX_DELETIONS`) n'est
+ * pas appliqué : le nombre est le total, l'écran dit que l'effacement se fait sur plusieurs passages. Risque accepté (celui
+ * de la fenêtre) : un fichier étranger de même nom, même taille et inscriptible compte comme effaçable (la rotation, qui lit
+ * l'en-tête, ne l'efface pas) : le nombre annoncé peut alors dépasser le nombre effacé, jamais l'inverse.
+ */
+export function trackedPresentCount(files: readonly ScheduleWrittenFile[], destination: string, workspaceDir: string, now: Date): number | null {
   const foldCase = process.platform === 'win32' || process.platform === 'darwin';
   const sameText = (a: string, b: string) => (foldCase ? a.toLowerCase() === b.toLowerCase() : a === b);
   let destinationReal: string;
   try {
     const d = lstatSync(destination);
-    if (d.isSymbolicLink() || !d.isDirectory()) return 0;
+    if (d.isSymbolicLink() || !d.isDirectory()) return null;
     destinationReal = realPathOf(destination);
   } catch {
-    return 0;
+    return null;
   }
-  if (isWithinDirectory(workspaceDir, destinationReal)) return 0;
-  const { start } = coherentStart(files, now, foldCase);
-  const frozenSalts = new Set(files.slice(0, start).map((f) => f.salt));
-  return files.filter((f, i) => {
-    if (i < start || frozenSalts.has(f.salt) || !safeName(f.name) || !sameText(f.directory, destinationReal)) return false;
-    const path = join(destinationReal, f.name);
-    return relative(destinationReal, path) === f.name && !isWithinDirectory(workspaceDir, path) && presentAt(path, f);
-  }).length;
+  const newest: ScheduleWrittenFile = { directory: destinationReal, name: '\u0000prochaine', size: 0, salt: '\u0000prochaine', noncePrefix: '', createdAt: now.toISOString() };
+  const all = [...files, newest];
+  const { start } = coherentStart(all, now, foldCase);
+  const frozenSalts = new Set(all.slice(0, start).map((f) => f.salt));
+  const suffix = all.slice(start);
+  const locate = locator(destinationReal, workspaceDir, sameText);
+  const presence = new Map<ScheduleWrittenFile, boolean>();
+  const present = (f: ScheduleWrittenFile) => {
+    let p = presence.get(f);
+    if (p === undefined) {
+      const where = locate(f);
+      p = where !== 'unsafe' && where !== 'elsewhere' && presentAt(where, f);
+      presence.set(f, p);
+    }
+    return p;
+  };
+  const isNewest = (f: ScheduleWrittenFile) => f === newest;
+  const erased = (keep: number) =>
+    suffix.slice(0, keptWindowStart(suffix, keep, isNewest, present)).filter((f) => !isNewest(f) && !frozenSalts.has(f.salt) && present(f)).length;
+  const total = erased(1);
+  for (let keep = 2; keep <= 99; keep++) if (erased(keep) !== Math.max(0, total - (keep - 1))) return null;
+  return total;
 }
 
 /**
@@ -607,36 +659,23 @@ function prune(input: PruneInput, hooks: PruneHooks): PruneResult {
     const frozenSalts = new Set(files.slice(0, start).map((f) => f.salt));
     const suffix = files.slice(start);
 
-    /** Chemin sûr de l'entrée dans le dossier de destination, `'elsewhere'` ou `'unsafe'`. */
-    const locate = (f: ScheduleWrittenFile): string | 'elsewhere' | 'unsafe' => {
-      if (!safeName(f.name)) return 'unsafe';
-      // Dossier changé, absent (clé retirée) ou devenu un lien : rien n'est effacé ; l'entrée reste (le dossier peut revenir).
-      if (destinationReal === null || !sameText(f.directory, destinationReal)) return 'elsewhere';
-      const path = join(destinationReal, f.name);
-      return relative(destinationReal, path) !== f.name || isWithinDirectory(input.workspaceDir, path) ? 'unsafe' : path;
-    };
+    const locate = locator(destinationReal, input.workspaceDir, sameText);
     const drop = (f: ScheduleWrittenFile, reason: 'unsafe' | 'other-file') => {
       leave.add(f);
       result.dropped.push({ ...item(f), reason });
     };
 
-    // Les N gardées : en remontant depuis la plus récente, seules comptent les sauvegardes présentes, identité prouvée.
-    let counted = 0;
-    let boundary = 0;
-    for (let i = suffix.length - 1; i >= 0; i--) {
-      if (counted >= keep) {
-        boundary = i + 1;
-        break;
-      }
-      const f = suffix[i]!;
-      if (sameFile(f, input.justWritten)) {
-        counted++;
-        continue;
-      }
-      // Jamais de sortie de la liste dans la fenêtre : une lecture manquée ne rend pas la liste orpheline.
-      const where = locate(f);
-      if (where !== 'unsafe' && where !== 'elsewhere' && presentAt(where, f)) counted++;
-    }
+    // Les N gardées : en remontant depuis la plus récente, seules comptent les sauvegardes présentes (règle commune avec le
+    // calcul à blanc `trackedPresentCount`).
+    const boundary = keptWindowStart(
+      suffix,
+      keep,
+      (f) => sameFile(f, input.justWritten),
+      (f) => {
+        const where = locate(f);
+        return where !== 'unsafe' && where !== 'elsewhere' && presentAt(where, f);
+      },
+    );
     // Candidates : les plus anciennes au-delà, dans l'ordre de la liste (le plafond efface d'abord les plus anciennes).
     let parks = 0;
     for (const f of suffix.slice(0, boundary)) {
@@ -755,6 +794,13 @@ const STATUS_MESSAGES: Record<Exclude<ScheduleStatus, 'off' | 'ready'>, string> 
   unreadable: 'Le réglage de la sauvegarde programmée est illisible (une copie est gardée à côté) : refaites-le.',
   newer: 'Le réglage a été écrit par une version plus récente de Project OS : mettez le logiciel à jour.',
 };
+
+/** Nombre annoncé avant de baisser N (SAV-5b) : absent sans réglage et quand il est inconnu (destination absente, cas incohérent). */
+function trackedNote(entry: ScheduleEntry | null | undefined, workspaceDir: string, now: Date): { trackedCount?: number } {
+  if (!entry) return {};
+  const tracked = trackedPresentCount(entry.files, entry.destination, workspaceDir, now);
+  return tracked === null ? {} : { trackedCount: tracked };
+}
 
 /** Messages de rotation de l'écran : champs ajoutés seulement quand ils valent plus que zéro (absents = zéro). */
 function rotationNotes(entry: ScheduleEntry | null | undefined, now: Date): { frozenCount?: number; listFullCount?: number } {
@@ -903,7 +949,7 @@ export class ScheduleRunner {
       failureStreak: entry?.failureStreak ?? 0,
       lastFileName: entry?.files.at(-1)?.name ?? null,
       ...rotationNotes(entry, now),
-      ...(entry ? { trackedCount: trackedPresentCount(entry.files, entry.destination, this.ctx.requireSession().info.directory, now) } : {}),
+      ...trackedNote(entry, this.ctx.requireSession().info.directory, now),
       automatic: this.ctx.app.opts.desktop === true,
       synced: synced ? { service: synced.service, root: synced.root } : null,
       localAlternative: alternative,

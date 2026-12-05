@@ -88,7 +88,8 @@ export function KeepLoweringConfirm({ lowering, busy, onCancel, onConfirm }: { l
   );
 }
 
-function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRunning: (label: string | null) => void; account: AccountPin }) {
+/** Carte de la sauvegarde programmée ; exportée pour que les essais actionnent ses vrais gestionnaires (SAV-5b, T-C r1). */
+export function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRunning: (label: string | null) => void; account: AccountPin }) {
   const toast = useToast();
   // Lecture épinglée au compte dont le droit a été lu (D-116) : après un changement de compte, refusée sans trace.
   const view = useQuery(() => callFor(account, 'backup.scheduleGet'), [account], (n) => n.some((x) => x.entityKind === 'workspace'));
