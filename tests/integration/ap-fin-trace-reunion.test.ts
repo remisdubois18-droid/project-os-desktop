@@ -204,6 +204,7 @@ describe('AP-FIN-C : trace de « Réunion — actions » sans texte du modèle',
       const needles = ['Personne 9', 'Relancer', 'devis', 'Mia Durand-Vasseur'];
       expect(runsWith(app, needles)).toEqual([]);
       expect((await app.call('providers.runs', { projectId })).find((x) => x.id === r.run.id)!.warnings).toEqual([
+        'Élément 1 : citation absente ; vérifiez la justification avant de valider ; titre montré à l’envoi seulement, non conservé.',
         'Une proposition n’a pas été créée : la réponse y cite une étiquette que ce poste n’a pas posée ; titre et étiquette montrés à l’envoi seulement, non conservés.',
         'L’assistant n’a proposé aucune action.',
       ]);
