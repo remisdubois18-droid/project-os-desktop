@@ -227,6 +227,24 @@ Sous chaque version publiée, choisissez le **Format** (**Page web (HTML)** ou *
 
 Seules les versions publiées s’exportent, pas le brouillon.
 
+**Avec un modèle de l’organisation** (CR-MODELE) : si l’espace a au moins un modèle de compte rendu **publié** (chapitre 8,
+« Modèle de compte rendu de réunion »), cochez **Avec un modèle de l’organisation**, choisissez le **Modèle** et le
+**Format**. Le choix se fait à chaque export ; le modèle publié en dernier est proposé d’abord. Sans la case, l’export reste
+la page web ou le Word simple ci-dessus, inchangé (les courriels joignent toujours ce fichier simple).
+
+- le fichier est au format du modèle : **Word** pour un modèle Word, **ODT** pour un modèle ODT (pas de conversion de l’un
+  à l’autre) ; **PDF** seulement si **LibreOffice est installé** sur le poste, sinon le choix est grisé avec le message
+  « LibreOffice n’est pas installé » ;
+- la copie rangée s’appelle `CR-<référence>-v<version>-<nom du modèle>-m<version du modèle>-<empreinte>.<extension>` : le
+  nom du modèle (40 signes au plus), la version du modèle publiée utilisée et 8 signes tirés du contenu. Si le modèle change
+  de version, si le modèle est renommé ou si une donnée lue change, une **nouvelle** copie est rangée et l’ancienne reste ;
+  un même export refait ne s’ajoute pas ;
+- le fichier est rempli avec la version **publiée** du compte rendu choisie (jamais le brouillon) ; il faut pouvoir lire la
+  réunion, sinon l’export est refusé et rien n’est rangé.
+
+**Limite connue** : si le type de la réunion a changé après la publication, le champ « type de réunion » du modèle donne la
+clé du type de la version publiée (pas son libellé).
+
 ### Ouvrir des diapositives jointes
 
 Un fichier de diapositives (.pptx) se joint comme toute pièce (**Joindre** dans l’onglet **Tenue**). Le bouton **Ouvrir**

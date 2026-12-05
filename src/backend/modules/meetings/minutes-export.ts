@@ -1,5 +1,5 @@
 /**
- * Export d'une version publiée du compte rendu en HTML ou Word (UC-32, UC-23, UC-25 ; SCR-A5, décision du propriétaire du
+ * Export d'une version publiée du compte rendu en HTML ou Word, ou avec un modèle de l'organisation en Word, ODT ou PDF (UC-32, UC-23, UC-25 ; SCR-A5, décision du propriétaire du
  * 2026-10-25) : sans `targetPath`, copie rangée comme pièce jointe de la réunion (circuit `files.stage` puis
  * `meetings.addAttachment`) ; avec `targetPath`, fichier écrit au chemin choisi, jamais dans l'espace (R-41,
  * `prepareExportTarget` / `writeExportFile`). Source : version publiée seulement.
@@ -12,6 +12,8 @@ import { PosError } from '../../../core/contracts/errors';
 import { printHtml } from '../../../core/documents/print-html';
 import { minutesDocxParts } from '../../../core/meetings/minutes-docx';
 import { minutesPrintDocument } from '../../../core/meetings/minutes-print';
+import { MINUTES_RENDER_SERVICE, type MinutesOutputFormat, type MinutesRenderService, type MinutesRendering } from '../../../core/documents/minutes-sources';
+import { MINUTES_TEMPLATE_NAME_MAX } from '../../../core/contracts/api/meetings';
 import { ZipWriter } from '../../util/zip';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
@@ -44,17 +46,29 @@ function serialized<T>(key: string, job: () => Promise<T>): Promise<T> {
   return run;
 }
 
+
+/** Service interne de rendu du module des documents (inscrit à l'ouverture de l'espace) ; absent : refus net, jamais un export simple à la place. */
+function renderer(session: ReturnType<ModuleContext['requireSession']>): MinutesRenderService {
+  return session.service<MinutesRenderService>(MINUTES_RENDER_SERVICE, () => {
+    throw new PosError('UNSUPPORTED', 'Le rendu du compte rendu avec un modèle n’est pas disponible dans cet espace.');
+  });
+}
+
+/**
+ * Nom de la pièce avec un modèle : `CR-<référence>-v<n>-<nom>-m<k>-<empreinte>.<ext>` (contrat v3, nom avec code confirmé D-284 (4)).
+ * `<nom>` = nom du modèle au moment du rendu, borné ; l'empreinte (rendu natif) et l'extension ne sont jamais tronquées.
+ */
+function minutesPieceName(ref: string, version: number, r: MinutesRendering): string {
+  const name = Array.from(r.templateName).slice(0, MINUTES_TEMPLATE_NAME_MAX).join('');
+  const base = safeFileName(`CR-${ref}-v${version}-${name}`);
+  return `${base}-m${r.templateVersion}-${r.digest}.${r.extension}`;
+}
+
 export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.exportMinutes'>): Promise<ApiResult<'meetings.exportMinutes'>> {
   const session = ctx.requireSession();
-  // Garde CR-MODELE (étape 0, contrat v3) : le rendu avec modèle (Word, ODT, PDF) arrive à l'étape 2 ; d'ici là, refus net
-  // avant toute lecture ou écriture — jamais un fichier `.html` ou Word simple produit en silence à la place.
-  if (p.templateId !== undefined || p.format === 'odt' || p.format === 'pdf') {
-    throw new PosError('UNSUPPORTED', 'Le compte rendu avec le modèle de l’organisation (Word, ODT ou PDF) n’est pas encore disponible : exportez-le en Word ou en page web sans modèle.', {
-      format: p.format ?? null,
-    });
-  }
   // Destination contrôlée avant toute lecture ou écriture : refus d'un chemin dans l'espace (R-41).
-  const ext = p.format === 'docx' ? 'docx' : 'html';
+  // Avec un modèle : le format demandé (`docx`, `odt`, `pdf`, contrat v3) ; sans modèle : `docx` ou `html`, comme avant.
+  const ext = p.templateId !== undefined ? (p.format as 'docx' | 'odt' | 'pdf') : p.format === 'docx' ? 'docx' : 'html';
   const target = p.targetPath
     ? prepareExportTarget(p.targetPath, {
         workspaceDir: session.info.directory,
@@ -64,14 +78,26 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
         extension: `.${ext}`,
       })
     : null;
-  const detail = await ctx.app.call('meetings.get', { meetingId: p.meetingId });
+  // Lecture de la réunion **par l'API, sous le compte de l'appel** (R3) : le refus d'une réunion non lisible est propagé tel quel,
+  // le rendu avec modèle n'a aucune lecture privilégiée.
+  const readMeeting = (meetingId: string) => ctx.app.call('meetings.get', { meetingId });
+  const detail = await readMeeting(p.meetingId);
   const version = detail.minutesVersions.find((v) => v.version === p.version);
   if (!version) {
     throw new PosError('NOT_FOUND', `La version ${p.version} du compte rendu n’est pas publiée : publiez le compte rendu avant de l’exporter.`, { version: p.version });
   }
-  const title = `${detail.meeting.ref} — ${detail.meeting.title}`;
-  const content: string | Buffer = ext === 'docx' ? docxBytes(minutesDocxParts(title, version, version.sections)) : printHtml(minutesPrintDocument(title, version, version.sections));
-  const fileName = safeFileName(`CR-${detail.meeting.ref}-v${version.version}.${ext}`);
+  let content: string | Buffer;
+  let fileName: string;
+  if (p.templateId !== undefined) {
+    // Modèle de l'organisation : service interne du module des documents (modèle contrôlé avant toute lecture de données).
+    const rendering = await renderer(session).render(readMeeting, { templateId: p.templateId, meetingId: p.meetingId, version: p.version, format: ext as MinutesOutputFormat });
+    content = Buffer.from(rendering.bytes);
+    fileName = minutesPieceName(detail.meeting.ref, version.version, rendering);
+  } else {
+    const title = `${detail.meeting.ref} — ${detail.meeting.title}`;
+    content = ext === 'docx' ? docxBytes(minutesDocxParts(title, version, version.sections)) : printHtml(minutesPrintDocument(title, version, version.sections));
+    fileName = safeFileName(`CR-${detail.meeting.ref}-v${version.version}.${ext}`);
+  }
 
   if (target) {
     const w = writeExportFile(target, content, 'Le compte rendu n’a pas pu être écrit à cet emplacement.');
