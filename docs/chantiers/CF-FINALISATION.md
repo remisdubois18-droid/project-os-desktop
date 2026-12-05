@@ -318,3 +318,15 @@ administration (lecture de `access.myPermissions` dans l'écran) ou garder le re
   installée (O-G1), API et `App-Token` activés (O-G2). **Choix de la session, à confirmer** : recommander C d'abord, puis A selon la
   version ; l'entrée GLPI reste absente du catalogue (état le plus prudent et réversible). La fonction `UC39.glpi` reste « prévu »
   au registre (non touché).
+
+### Moment C (coordination, 2026-12-05)
+
+Relecture indépendante : **T1 conforme avec réserves, T3 et T4 conformes**. Fusion dans `claude/orch-sauvegarde`
+(`48594539e`, `c9d9b7183`, `6ba369270`) : seuls conflits, le journal et `docs/CONTRACTS.md` § 8 (deux lignes gardées).
+Registre (CH-314) : `UC39.reinitialiser-comparaison` et `UC39.github` intégrées ; `UC39.glpi` reste prévue.
+
+Réserves gardées de T1 : branche « rekeyed » non gardée par un essai (elle ne change que le texte de la note) ; refus
+`nothingToReset` (Q-T1-1) et action visible à tout compte puis `FORBIDDEN` (Q-T1-2) à confirmer ; cas « clé illisible » et « autre
+identifiant » joués en intégration seulement. T3 : serveur simulé seulement, statut « testé sur serveur simulé ».
+**T4** : la note conclut que GLPI n'est pas exprimable par le moteur actuel ; la relecture recommande la voie **C** (import CSV
+d'une recherche de tickets) — **choix du propriétaire**, avec la version de GLPI installée. Suites : T2 (après DT-2 et AP), T5.

@@ -230,7 +230,7 @@ const mailSendInput = {
   subject: z.string().trim().min(1).max(500),
   body: z.string().min(1).max(200_000),
 };
-/** Formats du compte rendu publié qui se joint à un courriel : ceux de `meetings.exportMinutes` (Word, page web). */
+/** Formats du compte rendu publié qui se joint à un courriel : Word et page web, ceux de l'export simple de `meetings.exportMinutes` (sans modèle ; les formats par modèle ODT et PDF ne se joignent pas). */
 export const M365_MINUTES_FORMATS = ['docx', 'html'] as const;
 /**
  * Taille maximale de la pièce jointe à un courriel Microsoft 365 (octets) : au-delà, refus net, aucun envoi en morceaux.
