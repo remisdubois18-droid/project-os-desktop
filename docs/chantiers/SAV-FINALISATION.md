@@ -153,3 +153,13 @@ correction 1 du moment A (ni `backup.checkDirectory`, ni `docs/CONTRACTS.md`).
 - **Vert sans le refus [vérifié]** : `npm run typecheck` ; `node scripts/build.mjs` ; 9 e2e en 2 passes (`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs …`), `23 passed` chacune ; aucun rouge, `team-setup.spec.ts` compris (aucun rejeu nécessaire). Contrôle statique des chevauchements au début et à la fin : « aucun chevauchement trouvé ».
 - **Limites** : (1) aucun trousseau (`gnome-keyring` absent) : les 4 parcours qualité s'arrêtent par `test.skip` au `sync.setToken`, après la création de l'archive ; la suite (inscription, deux postes) **n'a pas été exécutée ici** — à rejouer par `sh tests/qualite/avec-trousseau.sh` sur un poste équipé. (2) `decryptPayload` lit l'archive en mémoire : adapté aux petits espaces d'essai seulement. (3) Les essais d'intégration et les e2e en processus (`desktop: false`) ne sont pas touchés. (4) Rien n'est commité ni poussé de `src/` ; T-D reste à faire (refus réel).
 - **Questions** : aucune.
+
+- 2026-12-05 — **Moment C de C0 et T-A** : relecture indépendante (Opus 5.5) « conformes » toutes deux. C0 : seul le champ facultatif
+  `trackedCount?` et le commentaire de `backup.create` ; rouge d'abord rejoué (2 rouges sur 6, puis 6 sur 6) ; 24 + 109 essais verts.
+  T-A : aide sous `tests/` sans porte dans le produit (essai jetable : `.zip` déchiffré identique à l'archive en clair, restauration
+  réussie) ; les 13 fichiers du bilan, une ligne d'appel chacun ; preuve rouge (refus injecté localement, 9 e2e et 7 parcours rouges)
+  puis vert (deux passes, 23 réussis) ; rien d'injecté commité ; parcours qualité à rejouer sur un poste avec trousseau
+  (`sh tests/qualite/avec-trousseau.sh`), limite écrite. Fusion octopus propre. Ligne de `docs/CONTRACTS.md` § 8 écrite par la
+  coordination. Remarque pour T-D : `documents-dossier-poste-neuf` restaure encore un `.zip` en clair. Intégrées (`a9cf9921d`).
+  T-B et T-C lancées. *(Orchestrateur, moment C, D-282.)*
+
