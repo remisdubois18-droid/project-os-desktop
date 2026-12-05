@@ -253,4 +253,13 @@ export const providersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'providers.0008_runs_classes',
+    description:
+      'UC-41 (chantier AP-FINALISATION, tranche B2 ; D10 d’AP-T15, D-255) : la trace d’un envoi réussi de l’assistant Projet nomme les classes de données parties — colonne qui peut être vide, clés de classe seulement (jamais une valeur) ; vide pour les traces d’avant',
+    up(db) {
+      // Liste JSON de clés de classe (`project.amounts`…) ; NULL : sans objet (autre assistant, échec, trace d'avant).
+      db.exec(`ALTER TABLE provider_runs ADD COLUMN classes TEXT`);
+    },
+  },
 ];
