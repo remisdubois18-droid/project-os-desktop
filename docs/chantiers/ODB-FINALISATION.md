@@ -97,3 +97,63 @@ Branche `claude/odb-fin-2`, partie de `claude/orch-sauvegarde` ; en parallèle d
 - **Questions ouvertes du propriétaire** : **P1** (prouver l'import `.odb` avant la diffusion : (a) session cloud avec `snapshot.debian.org`, recommandé ; (b) poste Debian 13 ; (c) ne pas prouver) et **P2** (lecteur `.odb` sous Windows : (a) non, conduite affichée, recommandé ; (b) lecteur WebAssembly ; (c) confinement Windows). Le volet preuve n'est pas répondu.
 
 ### Tranche 2
+
+Note de livraison (2026-12-05, branche `claude/odb-fin-2`, niveau 1). **UC** : UC-06 (préparation des essais réels seulement ;
+UC-06 n'est pas clos par cette tranche). Aucun fichier de `src/`, du registre ni de `.github/` modifié ; aucune exécution GitHub Actions ;
+PR #12 et issue #7 non touchées.
+
+**Fichiers modifiés**
+- `tests/fixtures/imports/odb/e2e-installation.ts` : nouvelle fonction pure `installationLauncherArguments({ hostRoot, repository,
+  mirror, mirrored })` qui calcule les arguments Bubblewrap du lanceur à partir de la racine injectée (`/` en vrai) ; plus de
+  `--bind /workspace /workspace` sans condition : le dépôt courant (`resolve('.')`) est monté en écriture, en dernier ; `/tmp` et `/dev`
+  ne sont montés que s'ils existent ; un dépôt absent est refusé par un message clair. `prepareE2eInstallation` construit le miroir
+  comme avant puis appelle cette fonction ; elle demande le profil de polices `desktop`.
+- `tests/fixtures/imports/odb/runtime.ts` : profils de polices `data` (défaut) et `desktop` (repris de `f0567502d`, voir ci-dessous).
+- `tests/unit/odb-fixtures.test.ts` (nouveau) : 32 essais.
+
+**Repris de `f0567502d` (branche `origin/reprise/2026-10-14-odb-nonregression`), ligne par ligne** — les deux fixtures sur `HEAD`
+étaient exactement la base de ce commit (blobs `0cf40834` et `663d03cf`), la reprise s'applique donc sans adaptation :
+- `runtime.ts` : commentaire « Data-only checks keep the prepared fonts… » (3 lignes) ; `export type OdbTestFontProfile = 'data' | 'desktop';` ;
+  signature `runtimeForTest(configuration, fontProfile: OdbTestFontProfile = 'data')` ; contrôle `if (fontProfile !== 'data' &&
+  fontProfile !== 'desktop') throw new Error('Unsupported ODB fixture font profile');` placé avant tout accès disque ; branche
+  `else if (slot.slot === 'fonts' && fontProfile === 'desktop') source = slot.target;`. Le fichier est identique à celui de `f0567502d`.
+- `e2e-installation.ts` : commentaire « Preserve the host's visual font coverage only for desktop recipes… » et appel
+  `runtimeForTest(join(root, 'configuration'), 'desktop')`. Le reste de ce fichier (fonction pure, montages) est de cette tranche.
+- **Non repris** : `diagnostics/reprise-2026-10-14-odb/*`, `SUIVI_REPRISE_PROJECTOS.md`, `tests/odb-fonts/*` (le chargeur
+  `fixture-loader.mjs` par `node:vm` `SourceTextModule` est remplacé par `vi.mock` ; `profile.node.mjs` est porté, pas copié ;
+  `fontconfig-witness.mjs`, qui lance le vrai Fontconfig, n'est pas porté).
+
+**Portage de `profile.node.mjs`** (lu par `git show f0567502d:tests/odb-fonts/profile.node.mjs`) : ses 28 essais sont portés un pour un
+(dont les 8 profils invalides et les 2 cas « Bubblewrap intérieur absent ») ; différences : `node:fs` est enveloppé par `vi.mock` et
+redirige `/usr/share/fonts` et `/etc/fonts` vers une arborescence fictive (l'original lisait les vrais dossiers de l'hôte), si bien que
+les essais tournent aussi sous Windows ; le mode `0o400` n'est vérifié que hors Windows ; l'essai du lien symbolique crée une jonction
+(type `junction`, sans effet hors Windows). Ajouts de la tranche : le profil bureau demande bien `realpathSync('/usr/share/fonts')`, et
+4 essais du lanceur (pas de `/workspace` absent, dépôt monté en écriture après les montages en lecture seule, `/workspace` présent
+monté en lecture seule, `/tmp` et `/dev` absents non montés, dépôt absent refusé).
+
+**Commandes et résultats** (ce conteneur Linux, qui n'est pas un Debian 13 ; aucun `PROJECT_OS_ODB_TEST_RUNTIME`)
+- `node scripts/controle/check-overlaps.mjs --statique --chantier ODB-FINALISATION` au début et à la fin : « aucun chevauchement
+  trouvé » (une information : CH-137, responsabilité de la coordination sur `src/backend/modules/imports/**`, fichier de la tranche 1).
+- Rouge d'abord : `npx vitest run tests/unit/odb-fixtures.test.ts` sur les fixtures d'origine → 17 échecs, 15 réussites (les 15 sont
+  les comportements conservés : défaut `data`, préparé absent, repli sur l'hôte, octets de Firebird…). Après les fixtures : 32/32.
+- Mutations : remettre `--bind /workspace /workspace` → 2 échecs ; retirer la branche `desktop` de `runtime.ts` → 3 échecs ; rétabli.
+- `npm run typecheck` : sans erreur. `npm run lint:boundaries` : conformes.
+- Vitest, un fichier à la fois : `tests/unit/imports-odb.test.ts` 41/41 ; `tests/unit/odb-isolation.test.ts` 53/53 ;
+  `tests/unit/package-odb.test.ts` 33/33 ; `tests/unit/aud-4-odb-message.test.ts` 3/3.
+
+**Limites**
+- Aucune preuve réelle : ni Electron, ni Bubblewrap, ni LibreOffice Base n'ont tourné ; `tests/e2e/imports-odb.spec.ts` et
+  `tests/integration/imports-odb.test.ts` restent ignorés ici (environnement préparé absent). La preuve sur Debian 13 (T-D) reste à faire
+  et attend P1.
+- Le portage ne reprend pas le témoin Fontconfig réel de `f0567502d` (`fontconfig-witness.mjs`) : la couverture visuelle des polices
+  n'est pas démontrée par cette tranche.
+- Le lanceur n'a pas été exécuté sur une vraie racine : seule la fonction pure est essayée, sur une arborescence fictive.
+
+**Choix de la session, à confirmer** (prudents et réversibles)
+- `/workspace`, quand il existe et ne contient pas le dépôt, est monté **en lecture seule** comme les autres dossiers (avant : en écriture,
+  sans condition). Seuls le dépôt courant et `/tmp` restent en écriture. Si une recette écrivait ailleurs sous `/workspace`, elle
+  échouerait visiblement : rétablir alors un montage en écriture ciblé.
+- Les entrées de la racine sont parcourues dans l'ordre trié (avant : ordre de `readdirSync`), pour des arguments reproductibles.
+
+**Questions ouvertes** : P1 (prouver avant la diffusion) et P2 (lecteur Windows), inchangées ; décider si le témoin Fontconfig réel doit
+être porté pour la preuve T-D.
