@@ -302,3 +302,50 @@ Suites : **B2** (après B1) et **E** (après A). Vérification complète de l'as
 **Lancement de B2 et E (ORCH, 2026-12-05)** : niveau 1, Opus 5.5, effort moyen ; branches `claude/ap-fin-b2` et `claude/ap-fin-e`, parties
 de l'assemblage qui contient A, B1 et C. Chacune écrit seulement sous sa sous-section « ### AP-FIN-B2 » ou « ### AP-FIN-E » (créée en fin de
 fichier).
+
+### AP-FIN-E
+
+*(Session AP-FIN-E, 2026-12-05, branche `claude/ap-fin-e`, partie de l'assemblage `86c2c96` qui contient A, B1 et C.)*
+
+- **UC** : UC-41 (accord par assistant, D6), UC-40 (connexions des fournisseurs). Décision appliquée : Q3 (1) de la coordination
+  (à confirmer par le propriétaire, M6).
+- **Vérification du moment A de E [vérifié]** : `providers.enable` sur une connexion déjà activée **n'est pas refusé** (aucun contrôle
+  « déjà activée » dans `providers/service.ts` l. ~775 ; le renouvellement s'en sert déjà ; seul un réglage d'adresse ou de modèle
+  désactive la connexion). `src/backend/modules/providers/service.ts` n'est donc **pas touché**.
+- **Fait [vérifié]** :
+  1. Bouton « Modifier l'accord » (`AssistantConsentModify`) sur une connexion d'assistant activée dont l'accord est à jour
+     (`canModifyConsent`) ; absent pour une connexion désactivée, sans accord, de transcription, ou dont l'accord est à renouveler
+     (« Renouveler l'accord » y reste seul). Monté dans `ProvidersPage.tsx` à côté de « Renouveler l'accord ».
+  2. Le même dialogue (`AccordDialog`, mode `modify`) rouvre **les mêmes cases**, cochées comme l'accord en cours (`modifyDefault`).
+  3. **Tout ajout redemande l'accord (D6)** (`modificationStep` → `confirm-addition`) : une étape nomme l'ajout, ses données envoyées
+     et la destination ; **rien n'est appelé** avant « Je donne mon accord pour cet ajout ». L'accord réécrit nomme les assistants
+     cochés, signé de la personne et daté (comme une activation).
+  4. **Un retrait seul est immédiat** (`remove-now`) : appliqué dès « Enregistrer », sans étape ; l'envoi de l'assistant retiré est
+     refusé avant tout réseau. Rien de changé : aucun appel. Aucune case : refus, avec « Pour tout retirer, désactivez la connexion. »
+  5. Un assistant accordé sans case ici (moteur non intégré) n'est ni retiré ni compté comme ajout (même règle que le renouvellement).
+- **Fichiers** : `src/renderer/features/providers/AssistantConsentChoices.tsx` ; `src/renderer/features/providers/ProvidersPage.tsx`
+  (import et point de montage, 2 lignes) ; `tests/unit-web/assistant-accord.test.ts` (fichier **existant** d'ap-T4, complété d'un
+  bloc « Modifier l'accord » de 9 essais ; la fiche le disait « nouveau ») ; `tests/e2e/providers-assistants-accord.spec.ts` (nouvel
+  essai, le premier inchangé) ; ce journal.
+- **Essais rouges d'abord** (commit `a79f829`, poussé avant le code) : unit-web 9 rouges sur 20 (fonctions et bouton absents) ; e2e
+  rouge pour la bonne raison (préparation de « Mistral » réussie jusqu'à l'activation, bouton « Modifier l'accord » introuvable).
+- **Mutations** (une à la fois, fichier restauré après chacune) : **5 sur 5 tuées**. M1 ajout traité sans accord (2 rouges unit) ;
+  M2 retrait avec étape (1) ; M3 bouton offert aussi quand l'accord est à renouveler (1) ; M4 cases vides à l'ouverture (2) ; M5
+  dialogue qui envoie l'ajout sans étape (e2e rouge : l'étape d'accord n'apparaît pas).
+- **Commandes et résultats** : `node scripts/controle/check-overlaps.mjs --statique --chantier AP-FINALISATION` au début et à la fin :
+  « aucun chevauchement trouvé » (mêmes constats « à examiner » sur la fiche AP et informations sur `docs/CONTRACTS.md`, hors de cette
+  tranche) ; `npm run typecheck` réussi ; `npm run lint:boundaries` « conformes » ; vitest un fichier à la fois : `assistant-accord`
+  20/20, `assistant-accord-lectures` 2/2, `assistant-accord-onglet` 3/3, `assistant-administration-accord` 3/3,
+  `assistant-administration` 13/13, `assistant-projet` 16/16, `ap-fin-ecrans` 6/6, `sm25-assistant-ecrans` 4/4, `sm25-assistant-flux`
+  14/14 ; `node scripts/build.mjs` réussi ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs providers-assistants-accord.spec.ts
+  fin-b2-fournisseurs.spec.ts providers.spec.ts --trace off` : 4/4 réussis (Marc, « Mistral » sur serveur simulé local, clé au coffre).
+- **Limites** : serveur d'IA simulé, Linux seulement ; suite complète (`npm run verify`) et fusion à blanc non faites ici (moment C).
+  Si une connexion activée avait un empêchement d'activation (clé retirée du coffre, par exemple), `providers.enable` refuse aussi un
+  retrait : le message d'erreur s'affiche et « Désactiver » reste le geste immédiat (le plus prudent : aucun envoi n'en résulte).
+  L'historique de la connexion note la modification comme une activation (« Connexion … activée — données envoyées acceptées … »),
+  sans dire ce qui a été ajouté ou retiré (le serveur est hors de la tranche).
+- **Choix de la session, à confirmer** : un ajout accompagné d'un retrait passe par l'étape d'accord (rien ne change avant l'accord,
+  retrait compris) ; décocher toutes les cases est refusé plutôt que de désactiver la connexion ; le bouton n'est pas offert quand
+  l'accord est à renouveler (le renouvellement garde sa confirmation de retrait d'ap-T4, inchangée).
+- **Questions ouvertes** : Q3 reste à confirmer par le propriétaire (M6) ; libellé de l'historique d'une modification d'accord
+  (suite possible côté serveur, hors de E).
