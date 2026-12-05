@@ -10,6 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BOOT, api, apiRaw, attendreFin, createWorkspace, espaceRouvert, launchAvecCoffre, sandbox, startPoint } from './aides';
+import { archiveInitiale } from '../e2e/helpers/archive-initiale';
 
 type Run = { ok: boolean; message: string; sent: number; received: number };
 type Etat = { ok: boolean; message: string };
@@ -30,7 +31,7 @@ test('N2 jeton et nœud gardés par le coffre à travers un redémarrage complet
     const archive = join(pointDir, 'etat-initial.zip');
     const { mkdirSync } = await import('node:fs');
     mkdirSync(pointDir, { recursive: true });
-    await api(p1, 'backup.create', { destination: archive });
+    await archiveInitiale(p1, archive);
     point = await startPoint(pointDir, archive);
     await api(p1, 'sync.configure', { url: point.url, profile: 'poste' });
     const tok = await api<{ token: string }>(p1, 'sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT });

@@ -11,6 +11,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { BOOT, api, apiRaw, createWorkspace, launchAvecCoffre, nav, sandbox, startPoint, choisirCompte, donnerLeDroitDInviter } from './aides';
 import { ongletProjet } from '../e2e/helpers/onglets-projet';
+import { archiveInitiale } from '../e2e/helpers/archive-initiale';
 
 function methodeARoles(): MethodDefinition {
   const d = structuredClone(phasesMethod);
@@ -57,7 +58,7 @@ async function deuxPostes(corps: (c: { pa: Page; pb: Page; project: { id: string
     await api(pa, 'access.assign', { accountId: obs.id, roleId: ro.id, scope: { kind: 'project', projectId: project.id } });
     await donnerLeDroitDInviter(pa, lou.id);
     const archive = join(pointDir, 'etat-initial.zip');
-    await api(pa, 'backup.create', { destination: archive });
+    await archiveInitiale(pa, archive);
     point = await startPoint(pointDir, archive);
     await api(pa, 'sync.configure', { url: point.url, profile: 'poste' });
     const stored = await apiRaw(pa, 'sync.setToken', { token: (await api<{ token: string }>(pa, 'sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
