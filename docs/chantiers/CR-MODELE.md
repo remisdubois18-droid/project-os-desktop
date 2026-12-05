@@ -175,3 +175,12 @@ avec un autre mécanisme d'unicité ? (b) `reunion.*` est lu au moment de l'expo
 ces valeurs à la publication demanderait une migration (hors chantier). (c) Rappel coordination : `docs/CONTRACTS.md` § 8, annonce
 P-6 à SD avant l'étape 1, commentaire de `connectors.ts` l. ~233 (`M365_MINUTES_FORMATS`) devenu inexact pour la zone des
 connecteurs (les courriels restent `docx | html`, ce qui est voulu par C-a).
+
+### Moment C de l'étape 0 (coordination, 2026-12-05)
+
+Relecture indépendante : **conforme avec réserves**. Intégrée dans `claude/orch-sauvegarde` (`1bd6ea178`). Retouches de la
+coordination (CH-314) : `docs/CONTRACTS.md` § 8 écrit ; commentaire de `M365_MINUTES_FORMATS` (`connectors.ts`) corrigé ;
+`tests/qualite/params.ts` : le balayage des droits sonde de nouveau `meetings.exportMinutes` (il la sautait sans le dire, car
+`templateId` était rempli sans `format`). Jeton CH-131 gardé par CR-MODELE jusqu'à l'étape 2 ; annonce P-6 à SD avant l'étape 1.
+**Choix 3 (empreinte dans le nom de la pièce) remonté au propriétaire** ; les choix 1, 2, 4 à 7 restent des choix de la coordination,
+prudents et réversibles. Suite : étape 1.
