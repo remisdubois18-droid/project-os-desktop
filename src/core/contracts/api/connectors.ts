@@ -335,6 +335,15 @@ export const connectorsParams = {
   /** Politique d'écriture de la connexion (révision optimiste) ; `confirm` rétablit la confirmation de chaque synchronisation. */
   'connectors.setPolicy': z.strictObject({ id: idSchema, rev: revSchema, policy: connectorPolicySchema }),
   /**
+   * Réinitialiser la comparaison d'une source entrante (CF-FINALISATION T1 = CF-Tb, fiche `connecteurs-familles` §2.20
+   * point 5 ; révision optimiste ; administration) : sortie d'une clé de comparaison absente, indéchiffrable sur ce poste ou
+   * d'un autre identifiant que les liens. L'entrée illisible est effacée du coffre, chaque base des liens est marquée
+   * `rekeyed` (liens gardés, aucun objet touché) ; aucune clé n'est tirée (l'analyse suivante le fait) ; un champ dont les
+   * deux valeurs diffèrent devient un conflit à arbitrer. Refus : clé présente et lisible (`details.linkKeyPresent`), rien à
+   * réinitialiser (`details.nothingToReset`), coffre verrouillé ou hors service, connexion qui n'est pas une source.
+   */
+  'connectors.rekeyLinks': z.strictObject({ id: idSchema, rev: revSchema }),
+  /**
    * Application **par politique** : analyse, puis application sans confirmation si rien n'est sensible ni hors du
    * périmètre accordé ; sinon rien n'est écrit et les raisons sont rendues (à confirmer par l'analyse habituelle).
    */
@@ -708,12 +717,23 @@ export interface ConnectorPolicyRun {
   sync: ConnectorSyncDetail | null;
 }
 
+/**
+ * Résultat de `connectors.rekeyLinks` (CF-Tb) : révision de la connexion après, nombre de liens remis à comparer. Jamais un
+ * `ConnectorSummary` : aucune dernière synchronisation, donc aucune cause d'échec à neutraliser ; l'écran relit la connexion.
+ */
+export interface ConnectorComparisonReset {
+  id: string;
+  rev: number;
+  reset: number;
+}
+
 export interface ConnectorsResults {
   'connectors.catalog': ConnectorCatalogEntry[];
   'connectors.setSecret': ConnectorSummary;
   'connectors.clearSecret': ConnectorSummary;
   'connectors.testRemote': ConnectorRemoteTest;
   'connectors.setPolicy': ConnectorSummary;
+  'connectors.rekeyLinks': ConnectorComparisonReset;
   'connectors.run': ConnectorPolicyRun;
   'connectors.list': ConnectorSummary[];
   'connectors.get': ConnectorSummary;

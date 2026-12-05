@@ -108,6 +108,13 @@ export function sheetText(parts: SheetPart[], delimiter: string): string {
   return parts.map((p) => (p.raw !== undefined ? p.raw : csvLines([p.cells], delimiter).slice(0, -2)) + p.end).join('');
 }
 
+/**
+ * Marqueur d'une base de lien dont la comparaison a été réinitialisée (`connectors.rekeyLinks`, CF-FINALISATION T1 = CF-Tb ;
+ * fiche `connecteurs-familles` §2.20 point 7) : aucune empreinte de l'ancienne clé n'est plus comparable. **Lu seulement quand
+ * `fingerprint` est donnée** (source entrante) : un tableur ou un agenda compare des valeurs, et « rekeyed » y est une valeur.
+ */
+export const REKEYED_BASE = 'rekeyed';
+
 export interface SheetInput {
   /**
    * Tableau entrant (rien n'est jamais écrit dans le fichier ni la source ; identifiant exact, aucun rapprochement par
@@ -987,7 +994,18 @@ function compareRow(
     let conflictId: string | null = null;
     let resolution: ConnectorResolution | null = null;
     if (sameValue(posV, fileV)) {
+      // Base `rekeyed` comprise (CF-Tb) : valeurs égales, la base est refaite sous la clé neuve.
       final = posV;
+    } else if (fp && baseV === REKEYED_BASE) {
+      // Comparaison réinitialisée (CF-Tb) et valeurs différentes : conflit à arbitrer, jamais « le maître l'emporte »
+      // (branche suivante), qui écraserait une modification sans le dire.
+      direction = 'conflict';
+      conflictId = `${id}|${f.target}`;
+      resolution = input.choices.conflicts?.[conflictId] ?? null;
+      noteText = 'Comparaison réinitialisée : le dernier état n’est plus connu et les deux valeurs diffèrent ; à arbitrer.';
+      if (resolution === 'project') final = posV;
+      else if (resolution === 'file') final = fileV;
+      else if (resolution === null) unresolved = true;
     } else if (baseV === undefined) {
       final = f.master === 'project' ? posV : fileV;
       direction = f.master === 'project' ? 'to_file' : 'to_project';
