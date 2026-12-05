@@ -16,9 +16,8 @@
  *   ne crée que des **propositions** (D-08), validées ou rejetées par un humain avec `proposals.accept`/`reject` ;
  * - aucun appel réseau sans action explicite (test, liste des modèles, envoi) ; aucun modèle figé ; coûts et limites
  *   jamais inventés (« inconnu » sauf saisie) ;
- * - assistants « Projet » et « Administration » (UC-41, fiche `assistants-projet-admin` v8, tranche T0 de la
- *   coordination) : `providers.askPreview`, `providers.ask`, `providers.askRuns` (contrat seulement ; les moteurs
- *   viennent avec T1 et T2, d'ici là `UNSUPPORTED`). Le serveur assemble le contexte : l'écran ne donne que la question
+ * - assistants « Projet » et « Administration » (UC-41, fiche `assistants-projet-admin`) : `providers.askPreview`,
+ *   `providers.ask`, `providers.askRuns` (moteurs : `backend/modules/providers/ask-service.ts`). Le serveur assemble le contexte : l'écran ne donne que la question
  *   et le périmètre ; une demande porte sur un seul projet ou sur l'espace, jamais les deux. Les traces de ces demandes
  *   (`askRuns`) ne portent ni question, ni réponse, ni référence, ni identifiant de proposition, ni avertissement libre.
  */

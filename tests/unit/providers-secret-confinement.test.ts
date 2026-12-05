@@ -395,8 +395,11 @@ describe('textes témoins : paires négative et positive', () => {
     expect(violations(INDEX, index.replace(get, `${get}\n      'providers.list': () => Reflect.get(svc(), 'prepare') as never,`))).toEqual([`${INDEX} : nomme prepare dans une chaîne`]);
     // Admis : AskService de T1 plausible (FP-1 de la relecture) : RunLedger par le constructeur, `prepare` privé à lui,
     // variable locale `stored`, épuration, `spec` passé tel quel à `send`, appels par `call`.
+    // Ancre : ligne réelle de `ask-service.ts` qui reste (AP-FIN-B1, M4) ; absente, le témoin ne doit pas passer faussement.
+    const anchor = '  async askPreview(p: AskInput): Promise<AskPreview> {';
+    expect(head, 'ancre du témoin FP-1').toContain(anchor);
     const t1 = head.replace(
-      '  askPreview(_p: AskInput): Promise<AskPreview> {',
+      anchor,
       [
         "  /** Préparation commune à l'aperçu et à l'envoi (nom naturel pour T1). */",
         '  private prepare(p: AskInput) {',
@@ -414,7 +417,7 @@ describe('textes témoins : paires négative et positive', () => {
         "    return this.ledger.scrub(conn.configId, answer.text) + ' ' + req.shown.url;",
         '  }',
         '',
-        '  askPreview(_p: AskInput): Promise<AskPreview> {',
+        anchor,
       ].join('\n'),
     );
     expect(t1).toContain('private prepare(p: AskInput)');

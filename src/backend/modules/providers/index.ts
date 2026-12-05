@@ -6,9 +6,9 @@
  * src/core/contracts/api/providers.ts). Secrets : vue du coffre du poste `ctx.secrets`, clés `providers/<connexion>`,
  * passée au seul `ProviderService` (essai `providers-secret-confinement`). Catalogue des fournisseurs, connexions
  * (désactivées par défaut), test de connexion, activation après accord sur les données envoyées, assistant « Réunion —
- * actions » qui ne crée que des propositions (D-08). Assistants « Projet » et « Administration » (UC-41, tranche T0 de
- * la fiche `assistants-projet-admin` v8) : trois gestionnaires branchés sur le moteur des questions (`ask-service.ts`,
- * bouchon `UNSUPPORTED` jusqu'à T1 et T2), qui passe par le registre des envois de `ProviderService` (`runLedger()`).
+ * actions » qui ne crée que des propositions (D-08). Assistants « Projet » et « Administration » (UC-41, fiche
+ * `assistants-projet-admin`) : trois gestionnaires branchés sur le moteur des questions (`ask-service.ts`), qui passe par
+ * le registre des envois de `ProviderService` (`runLedger()`).
  */
 import type { AssistantFillApi, AssistantSettingsApi, ProvidersApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
