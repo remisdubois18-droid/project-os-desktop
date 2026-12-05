@@ -668,3 +668,14 @@ touché). Contrat seulement : **aucun moteur, aucune méthode d'API, aucun descr
 - **Limites** : aucune lecture GLPI possible, aucune session ni connexion OAuth ouverte ; suite vitest complète (2 217 fichiers) et e2e
   non lancés (aucun écran changé) ; aucune exécution GitHub Actions ; aucun vrai serveur. Rien n'est « terminé » au sens de l'UC :
   le contrat est prêt pour E7-1, intégration sur le produit assemblé à faire au moment C.
+
+#### Moment C d'E7-0 (coordination, 2026-12-05)
+
+Relecture indépendante : **conforme avec réserves**, aucune bloquante ; 18 mutations rouges ; descripteurs existants inchangés.
+Intégrée (`0cadafd86`). `remote.source.variant` acté dans E7-0 ; ligne de `docs/CONTRACTS.md` § 8 écrite (CH-322). **À reprendre par
+E7-1** : R4, défaut réel de `paging.ts` (`contentRangeNext` : une page courte saute des enregistrements ; motif si `records <
+min(pageSize, total − début)`, essai rouge d'abord ; aujourd'hui impossible dans le produit, `rest.ts` refusant tout statut autre que
+200) ; R5 (`descriptorForSource` dans `descriptor-source.ts`, `service.ts`, `rest.ts` ; `{ origin: 'fourni' }` ; `firstPageUrl`,
+`acceptsPartialContent`, `accessUrl` puis `allowedUrl` ; `authChoices` ; champs de `setSecret`) ; R6 (convention de l'adresse de base :
+racine de GLPI ou chemin `apirest.php`) ; `usable.ts` attribué à E7-1 (retirer `session-key` des genres non traités) puis à E7-2
+(`oauth2`). *(Orchestrateur, D-284, D-285.)*

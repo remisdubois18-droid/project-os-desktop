@@ -183,6 +183,7 @@ export const TEMOINS_VITEST = Object.freeze([
     composant: 'LibreOffice',
     fichiers: Object.freeze([
       'tests/integration/b1-visionneuse-api.test.ts',
+      'tests/integration/cr-modele-rendu.test.ts',
       'tests/integration/documents-xlsb.test.ts',
       'tests/integration/formats-office-export.test.ts',
       'tests/integration/formats-publisher.test.ts',

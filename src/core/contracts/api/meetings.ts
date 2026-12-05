@@ -507,8 +507,6 @@ export const meetingsParams = {
    *   telle quelle (unicité par le nom, comme SCR-A5b) ; si le modèle change de version, est renommé, ou si une donnée lue
    *   (titre ou date de la réunion, nom du projet…) a changé, le nom change et une **nouvelle** pièce est rangée, l'ancienne
    *   restant intacte : jamais une pièce périmée rendue pour la bonne, même pour deux modèles de même nom ;
-   * - garde de l'étape 0 : tant que l'étape 2 n'a pas branché le rendu, tout appel avec `templateId` est refusé (`UNSUPPORTED`,
-   *   `minutes-export.ts`), rien n'est écrit.
    */
   'meetings.exportMinutes': z
     .strictObject({
