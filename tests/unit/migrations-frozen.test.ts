@@ -265,6 +265,8 @@ const INTEGRATED: Record<string, string> = {
   'providers.0006_fills': '423c69d67f71a52309cc52e740bd5cf499a506ae596d93ddde3caa04579a107d',
   // IA-ANON relance 1 (2026-11-19, D-256) : trace des demandes de formule, sans contenu, propre au poste (demande D10).
   'providers.0007_formula_runs': 'b47c0bd1b61c4e518db496888404dc43431672f5c70cd485d58553156927008d',
+  // AP-FIN-B2 (2026-12-05, D-282) : classes parties nommées dans la trace d'un envoi réussi de l'assistant Projet, une colonne ajoutée (`ALTER TABLE`, DDL seul).
+  'providers.0008_runs_classes': '2621253dc36dfdb764d96325525daafe7e0f84ea1eb32d470f82d37a47985e31',
   // RES-PERS2 (2026-11-18, D-256) : refus de fusion mémorisés (« deux personnes différentes »), propres au poste (demande 1).
   'people.0002_distinct': 'e1bdc132aca83083603ec4fe4a921d3d4547230833d9a188c00b0dfd05cd91c2',
   'people.0003_account_links': 'f960e37255a70024c64ec6683a5a36eae32c71134741a33bfa781f2dd475376f', // EQUIPE-DROITS 5 (2026-12-01, D-274) : historique du lien personne-compte, propre au poste.

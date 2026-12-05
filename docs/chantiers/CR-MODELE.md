@@ -287,3 +287,16 @@ seulement ses parties déjà écrites au contrat (nom et version du modèle, emp
 dépend ; (b) où proposer le modèle neutre (bibliothèque visible ou écran des modèles de compte rendu) ; (c) coordination :
 `docs/CONTRACTS.md` § 8 à compléter des points 3 et 5 désormais aux schémas (`documents.sources` union, `previewTemplate`
 `meetingId`/`minutesVersion`, `TemplatePreview.mode` `'meeting'`).
+
+### Moment C de l'étape 1 (coordination, 2026-12-05)
+
+Relecture indépendante : **conforme avec réserves**, aucune bloquante. Intégrée dans `claude/orch-sauvegarde` (`2a952c250`). Retouches
+de la coordination (CH-317) : commentaire de `cr.publishedAt` aligné sur le rendu (JJ/MM/AAAA, R4) ; `tests/qualite/params.ts` garde la
+sonde de la portée projet de `documents.previewTemplate` (R6) ; `docs/CONTRACTS.md` § 8 ; registre (nom de pièce avec code **confirmé
+par D-284 (4)**, R7). **À faire par l'étape 2** : R1 (essai d'aperçu discriminant : un compte qui lit les modèles de tout l'espace mais
+pas la réunion → `FORBIDDEN`) ; R2 (version 1 du modèle publiée, version 2 en brouillon : le rendu prend la version 1,
+`templateVersion` = 1) ; R3 (`minutes-export.ts` passe `(id) => ctx.app.call('meetings.get', { meetingId: id })` et un essai garde le
+refus) ; R5 (libellé de `cr.meetingType` quand le type a changé après la publication). Ouverts : placement du modèle neutre (choix 1
+de la session : **écran des modèles de compte rendu**, choix de la coordination au plus prudent, réversible) ; choix 2 à 4 de la session
+gardés ; l'aperçu sur une réunion exige la lecture des modèles de tout l'espace (catalogue des droits : EQUIPE-DROITS, en pause) ;
+rejeu par un poste d'avant (SD, en pause). Suite : **étape 2**.
