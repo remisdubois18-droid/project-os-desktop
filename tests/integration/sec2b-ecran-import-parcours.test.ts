@@ -645,6 +645,12 @@ describe('SEC-2b — reprise : import de dossier arrêté au changement de compt
         { batch: r3.batch!, file: 'Cachette.docx', ref: 'DOC-1', title: 'Cachette' },
         { batch: r4.batch!, file: 'Zcachette.docx', ref: hiddenZ, title: 'Zcachette' },
       ];
+      // SEC-4A (Q1 de la coordination, D-267 au plus strict) : Rita ne lit pas tout le projet, le lot ne lui est plus
+      // montré (réponse d'un identifiant inconnu). Ce que le module a écrit dans le lot (lignes enregistrées, les mêmes
+      // pour tout lecteur) reste vérifié sur le détail lu par l'administrateur.
+      for (const c of cases) await expect(app.call('imports.get', { id: c.batch.id })).rejects.toMatchObject({ code: 'NOT_FOUND', message: `Lot d’import introuvable : ${c.batch.id}` });
+      expect(await app.call('imports.list', { projectId: cases[0]!.batch.projectId })).toEqual([]);
+      await as(ownerId);
       for (const c of cases) {
         const seen = await app.call('imports.get', { id: c.batch.id });
         // Hors du nom de fichier (enregistré tel quel, limite du noyau), rien ne cite le document caché ni son titre.
