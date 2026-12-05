@@ -42,7 +42,7 @@ import { documentsExportsParams, type DocumentsExportsResults } from './document
  * branché à l'étape 1). Un tel modèle ne lit que la réunion, la version publiée exportée et l'identité du projet ; jamais un
  * élément du projet (sinon fuite vers qui lit seulement la réunion). Valeurs simples, toutes énumérées
  * (`MINUTES_SCALAR_SOURCES`, plus `reunion.fields.<clé>`) :
- * - version publiée (`cr.*`, figée) : `cr.version` (numéro), `cr.publishedAt` (date de publication, AAAA-MM-JJ),
+ * - version publiée (`cr.*`, figée) : `cr.version` (numéro), `cr.publishedAt` (date de publication, JJ/MM/AAAA comme `generation.date`),
  *   `cr.publishedBy` (qui a publié), `cr.reason` (motif de correction ; absent en version 1, signalé), `cr.meetingType`
  *   (libellé du type de réunion de la version), `cr.participants` (texte de la première section de nature `participants` de
  *   la version publiée, jamais la liste vivante), `cr.section.<clé>` (texte de la section de clé `<clé>` de la version
