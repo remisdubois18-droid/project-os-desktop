@@ -217,10 +217,6 @@ export function ReadOnlyNote() {
   return <p className="small muted" role="status" data-project-readonly>Projet clôturé : lecture seule.</p>;
 }
 
-/**
- * Détail d'une transcription (texte, extraction d'actions). `afterText` : **point d'insertion unique** placé après le texte,
- * où C1 ou ORCH branche « Corriger le texte » à l'intégration (C2 n'ajoute aucun bouton de correction).
- */
 /** Libellés courts des genres de données d'un écart d'accord (O-22) ; le reste reprend le libellé de l'accord. */
 const GAP_LABELS: Partial<Record<DataKind, string>> = { 'meeting.transcription': 'la transcription d’une réunion' };
 
@@ -237,6 +233,10 @@ export function ExtractionGapsNotice({ gaps }: { gaps: readonly DataKind[] }) {
   );
 }
 
+/**
+ * Détail d'une transcription (texte, extraction d'actions). `afterText` : **point d'insertion unique** placé après le texte,
+ * où C1 ou ORCH branche « Corriger le texte » à l'intégration (C2 n'ajoute aucun bouton de correction).
+ */
 export function TranscriptPanel({ transcriptId, projectId, recordingId, afterText }: { transcriptId: string; projectId: string; recordingId?: string; afterText?: ReactNode }) {
   const uid = useId();
   const transcript = useQuery(() => call('recordings.transcript', { id: transcriptId }), [transcriptId]);

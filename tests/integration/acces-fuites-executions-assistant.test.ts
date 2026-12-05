@@ -108,9 +108,9 @@ describe('providers.runs : avertissements qui citent une action (défaut majeur 
 
   it('compte qui ne lit pas les propositions créées : ni titre, ni valeur, ni identifiant ; un seul message neutre', async () => {
     const s = await runSetup();
-    // Sonde de départ : la trace cite les deux titres et la valeur d'échéance proposée.
+    // Sonde de départ : les propositions gardent leurs titres ; la trace ne cite plus ni titre ni valeur, dès l'écriture (AP-FIN-C).
     expect(s.ran.proposals.map((p) => p.payload.title)).toEqual(['Action SECRET-IA-UN', 'Action SECRET-IA-DEUX']);
-    expect(leaks(s.individual, ['SECRET-IA-UN', 'SECRET-IA-DEUX', 'pas-une-da'])).toEqual(['SECRET-IA-UN', 'SECRET-IA-DEUX', 'pas-une-da']);
+    expect(leaks(s.individual, ['SECRET-IA-UN', 'SECRET-IA-DEUX', 'pas-une-da'])).toEqual([]);
     const owner = (await s.app.call('access.enableTeam', { confirm: true })).currentAccount!;
     expect(await s.app.call('providers.runs', { projectId: s.alpha.id })).toEqual(s.individual);
     await member(s.app, owner.id, 'Dora', [...GROUPS.map((g) => group(g)), readType('decision')]);
@@ -120,7 +120,8 @@ describe('providers.runs : avertissements qui citent une action (défaut majeur 
       expect(runs).toHaveLength(1);
       const [run] = runs;
       const original = s.individual[0]!;
-      expect(run).toEqual({ ...original, proposalIds: [], warnings: [...original.warnings.filter((w) => !w.startsWith('« ')), NEUTRAL_DETAIL] });
+      // Plus aucun avertissement à retirer, donc plus de message neutre (AP-FIN-C, demande D-C1).
+      expect(run).toEqual({ ...original, proposalIds: [] });
     }
   }, 60_000);
 
