@@ -35,7 +35,7 @@ export const GITHUB_DESCRIPTOR: RestSourceDescriptor = {
   },
   auth: ['bearer'],
   tokenHint: 'Jeton d’accès personnel (à portée fine : lecture des tickets du dépôt ; ou classique : portée « repo » pour un dépôt privé). Paramètres, Developer settings. Rien n’est renvoyé à GitHub.',
-  headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'ProjectOS-Desktop' },
+  headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Project-OS-Desktop' },
   resource: {
     path: 'repos/{owner}/{repo}/issues',
     params: [
