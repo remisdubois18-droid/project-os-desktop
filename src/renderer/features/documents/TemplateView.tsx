@@ -10,6 +10,7 @@ import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
 import { acknowledgeMacros, concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS, formatSize, macroAcknowledged, useRunner } from './common';
 import { autoBind, type AutoBindResult } from '../../../core/documents/auto-bindings';
+import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import { controlSummary, describeField } from '../../../core/documents/field-controls';
 import { AutoBindSummary, FieldControlsPanel, useDocFields } from './FieldControlsPanel';
 import { MOTS } from './mots-modeles';
@@ -277,26 +278,58 @@ function BindingsEditor({ t, version, catalog, issues, editable, onSaved }: { t:
   );
 }
 
-function PreviewPanel({ version, associated }: { version: TemplateVersion; associated: boolean }) {
+/** Réunions dont le compte rendu est publié, lisibles par le compte (une lecture refusée est ignorée) : données de l'aperçu d'un modèle de compte rendu. */
+function usePublishedMeetings(enabled: boolean) {
+  return useQuery(
+    async () => {
+      if (!enabled) return [];
+      const projects = await call('projects.list');
+      const lists = await Promise.all(projects.map((pr) => call('meetings.list', { projectId: pr.id }).then((l) => l.map((m) => ({ ...m, projectName: pr.name })), () => [])));
+      return lists.flat().filter((m) => m.minutesVersion !== null);
+    },
+    [enabled],
+  );
+}
+
+function PreviewPanel({ version, associated, minutes = false }: { version: TemplateVersion; associated: boolean; minutes?: boolean }) {
   const [projectId, setProjectId] = useState('');
+  const [meetingId, setMeetingId] = useState('');
   const projects = useQuery(() => call('projects.list'), []);
-  const preview = useQuery(() => call('documents.previewTemplate', { versionId: version.id, ...(projectId ? { projectId } : {}) }), [version.id, projectId, version.bindings]);
+  const meetings = usePublishedMeetings(minutes);
+  // Modèle de compte rendu : aperçu sur une réunion dont le compte rendu est publié (jamais sur un projet ni des données d'exemple).
+  const preview = useQuery(
+    () => (minutes ? (meetingId ? call('documents.previewTemplate', { versionId: version.id, meetingId }) : Promise.resolve(null)) : call('documents.previewTemplate', { versionId: version.id, ...(projectId ? { projectId } : {}) })),
+    [version.id, projectId, meetingId, minutes, version.bindings],
+  );
   const p = preview.data;
   return (
     <section className="documents-block" aria-labelledby={`documents-preview-${version.id}`}>
       <h3 id={`documents-preview-${version.id}`}>Aperçu</h3>
-      <FormField label="Données de l’aperçu" htmlFor={`documents-preview-source-${version.id}`}>
-        <select id={`documents-preview-source-${version.id}`} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-          <option value="">{MOTS.donneesExemple}</option>
-          {(associated ? (projects.data ?? []) : []).map((pr) => (
-            <option key={pr.id} value={pr.id}>
-              Projet « {pr.name} »
-            </option>
-          ))}
-        </select>
-      </FormField>
+      {minutes ? (
+        <FormField label="Réunion de l’aperçu" htmlFor={`documents-preview-meeting-${version.id}`} hint="Dernière version publiée du compte rendu de la réunion choisie.">
+          <select id={`documents-preview-meeting-${version.id}`} value={meetingId} onChange={(e) => setMeetingId(e.target.value)}>
+            <option value="">{meetings.loading ? 'Chargement…' : (meetings.data ?? []).length === 0 ? 'Aucune réunion avec un compte rendu publié' : 'Choisir une réunion…'}</option>
+            {(meetings.data ?? []).map((m) => (
+              <option key={m.item.id} value={m.item.id}>
+                {m.item.ref} — {m.item.title} ({m.projectName}, v{m.minutesVersion})
+              </option>
+            ))}
+          </select>
+        </FormField>
+      ) : (
+        <FormField label="Données de l’aperçu" htmlFor={`documents-preview-source-${version.id}`}>
+          <select id={`documents-preview-source-${version.id}`} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <option value="">{MOTS.donneesExemple}</option>
+            {(associated ? (projects.data ?? []) : []).map((pr) => (
+              <option key={pr.id} value={pr.id}>
+                Projet « {pr.name} »
+              </option>
+            ))}
+          </select>
+        </FormField>
+      )}
       <ErrorBanner error={preview.error} />
-      {!p && preview.loading && <Spinner />}
+      {!p && preview.loading && !(minutes && !meetingId) && <Spinner />}
       {p && (
         <>
           {p.report.missing.length > 0 && (
@@ -306,7 +339,7 @@ function PreviewPanel({ version, associated }: { version: TemplateVersion; assoc
           )}
           <div className="documents-preview" aria-label="Texte du document rendu">
             {p.paragraphs.map((t, i) => (
-              <p key={i}>{t || ' '}</p>
+              <p key={i}>{t || ' '}</p>
             ))}
           </div>
         </>
@@ -416,7 +449,7 @@ function AssociatePanel({ t }: { t: TemplateDetail }) {
   );
 }
 
-export function TemplateView({ templateId, onCopied }: { templateId: string; onCopied?: (id: string) => void }) {
+export function TemplateView({ templateId, onCopied, minutesIntent = false }: { templateId: string; onCopied?: (id: string) => void; minutesIntent?: boolean }) {
   const detail = useQuery(() => call('documents.getTemplate', { templateId }), [templateId], concernsDocuments(null));
   const t: TemplateDetail | undefined = detail.data;
   const [versionId, setVersionId] = useState<string | null>(null);
@@ -424,6 +457,9 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
   // Dernier fichier proposé comme nouvelle version : réutilisé si son contenu actif est accepté (écart EC-31).
   const [lastVersionPath, setLastVersionPath] = useState('');
   const [copying, setCopying] = useState(false);
+  // Modèle de compte rendu de réunion (C-d) : marque DÉDUITE des correspondances ; ce choix d'écran seul ouvre le catalogue du compte
+  // rendu pour un brouillon encore sans correspondance (aucune colonne, aucune migration).
+  const [minutesChoice, setMinutesChoice] = useState(minutesIntent);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // D-SD-6 A : version à macros ajoutée par un autre membre de l'équipe, ouverte après un avertissement la première fois sur ce poste.
   const access = useQuery(() => call('access.status'), [], () => false);
@@ -431,9 +467,15 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
   const runner = useRunner();
   const { run, error, busy } = runner;
   const version = t?.versions.find((v) => v.id === versionId) ?? t?.versions[t.versions.length - 1];
+  const minutes = !!t && !t.methodKey && (minutesChoice || isMinutesTemplate(null, version?.bindings ?? [])) && (t.format === 'docx' || t.format === 'odt');
   const catalog = useQuery(
-    () => (t?.methodKey && t.typeKey ? call('documents.sources', { methodKey: t.methodKey, typeKey: t.typeKey }) : Promise.resolve(null)),
-    [t?.methodKey, t?.typeKey],
+    () =>
+      t?.methodKey && t.typeKey
+        ? call('documents.sources', { methodKey: t.methodKey, typeKey: t.typeKey })
+        : minutes
+          ? call('documents.sources', { usage: 'minutes' })
+          : Promise.resolve(null),
+    [t?.methodKey, t?.typeKey, minutes],
   );
   const validation = useQuery(() => (version ? call('documents.validateBindings', { versionId: version.id }) : Promise.resolve(null)), [version?.id, version?.bindings], concernsDocuments(null));
 
@@ -630,20 +672,41 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
           </ul>
         </div>
       )}
-      {!t.methodKey && !t.archived && t.scope === 'private' && <AssociatePanel t={t} />}
+      {!t.methodKey && !t.archived && t.scope === 'private' && !minutes && <AssociatePanel t={t} />}
+      {!t.methodKey && !t.archived && t.scope === 'private' && (t.format === 'docx' || t.format === 'odt') && !minutes && (
+        <section className="documents-block" aria-labelledby="documents-minutes-choice-title" data-minutes-choice="true">
+          <h3 id="documents-minutes-choice-title">Compte rendu de réunion</h3>
+          <p className="small">
+            Ce modèle peut aussi servir à remplir le compte rendu publié d’une réunion (Word ou ODT ; PDF si LibreOffice est installé) : ses champs se relient alors aux
+            données du compte rendu, jamais à un élément du projet. Un modèle de compte rendu n’est rattaché à aucune méthode.
+          </p>
+          <Button onClick={() => setMinutesChoice(true)}>Utiliser comme modèle de compte rendu de réunion</Button>
+        </section>
+      )}
+      {minutes && (
+        <p className="documents-note small" role="note" data-minutes-note="true">
+          Modèle de compte rendu de réunion : sans méthode, il ne lit que la réunion et sa version publiée (liste fermée de données). Reliez chaque champ,
+          prévisualisez-le sur une réunion, puis publiez-le : il sera proposé à l’export du compte rendu.
+        </p>
+      )}
       {t.scope === 'library' && (
         <p className="documents-note small" role="note">
           {MOTS.modeleBibliotheque}
         </p>
       )}
       {catalog.error && <ErrorBanner error={catalog.error} />}
-      {t.methodKey &&
+      {(t.methodKey || minutes) &&
         (catalog.data ? <BindingsEditor t={t} version={version} catalog={catalog.data} issues={v?.issues ?? []} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />)}
       <FieldControlsPanel t={t} version={version} draftMethodVersion={catalog.data?.methodVersion} />
 
       <section className="documents-block" aria-labelledby="documents-validation-title">
         <h3 id="documents-validation-title">Validation</h3>
-        {v && !t.methodKey && <p role="status">{MOTS.publicationApresMethode}</p>}
+        {v && !t.methodKey && !minutes && <p role="status">{MOTS.publicationApresMethode}</p>}
+        {v && minutes && (
+          <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>
+            {v.valid ? 'Tous les champs sont reliés à la liste de données du compte rendu : le modèle peut être publié.' : `${errors.length} problème${errors.length > 1 ? 's' : ''} à corriger avant de publier (voir les champs ci-dessus).`}
+          </p>
+        )}
         {v && t.methodKey && (
           <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>
             {v.valid ? MOTS.toutLie(t.methodName ?? '', v.methodVersion) : MOTS.problemesBloquants(errors.length, t.methodName ?? '', v.methodVersion)}
@@ -683,7 +746,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
         {editable && t.versions.length > 1 && <DraftCorrectionAdvice version={version.version} />}
       </section>
 
-      <PreviewPanel version={version} associated={!!t.methodKey} />
+      <PreviewPanel version={version} associated={!!t.methodKey} minutes={minutes} />
       {copying && (
         <CopyDialog
           t={t}
