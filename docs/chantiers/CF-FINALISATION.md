@@ -600,3 +600,71 @@ en-têtes, guillemets et écriture de l'ID.
   de 9.5, 10, 11 ; aucune colonne de personne ni texte libre importé par défaut ; mutations rouges). Intégrée (`3bbdd2b94`).
   Choix de la session gardés au plus prudent (D-267) : dates non rattachées, « Validation » (GLPI 11) laissée à la main, pas de
   variantes de casse, ID non normalisé. Recette sur un vrai export GLPI : au propriétaire.
+
+#### Note de livraison E7-0
+
+**Contrat du descripteur (2026-12-05, session E7-0, branche `claude/cf-fin-e7-0`).** UC-39 (`UC39.glpi` reste « prévu » ; registre non
+touché). Contrat seulement : **aucun moteur, aucune méthode d'API, aucun descripteur `glpi`**, aucun écran, aucune bibliothèque nouvelle.
+
+- **Fichiers modifiés** (tous attribués à E7-0) : `src/core/connectors/descriptor.ts`, `src/core/connectors/paging.ts`,
+  `src/core/connectors/auth-labels.ts`, `src/core/connectors/descriptor-variants.ts` (nouveau), `src/core/contracts/api/connectors.ts`
+  (`WEBDAV_AUTHS`, `remote.source.variant`), `src/backend/modules/connectors/usable.ts`, `tests/unit/connectors-descriptor-variants.test.ts`
+  (nouveau, 55 essais), `tests/unit/conn-jt2-cle-jeton.test.ts` (l. 95-96 seulement : la l. 144 reste vraie, le motif de « oauth2 » sans
+  bloc garde ses mots), `tests/unit/conn-jt2-relance1.test.ts` (l. 68-69), ce journal.
+- **Contrat écrit** :
+  - **Noms d'authentification génériques** (correction 10) : `WEBDAV_AUTHS` = `none, basic, bearer, key-token` (inchangés) puis
+    `session-key` (clé d'accès personnelle échangée contre un jeton de session) et `oauth2` (connexion par la page de l'outil) ;
+    `DESCRIPTOR_AUTHS` (énumération du descripteur) = la même liste sans `none`, dérivée d'elle ; un libellé chacun dans `AUTH_LABELS`.
+  - **Bloc `session`** : `open { path, scheme }` (schéma d'`Authorization` dans une liste fermée : `user_token` seul ; jamais `Basic`),
+    `token { pointer, header }`, `appTokenHeader` facultatif, `close { path }` obligatoire ; seulement avec `auth = ['session-key']`.
+    En-têtes : jamais interdits ni de contrôle (`forbiddenTokenHeader`), distincts, jamais un en-tête fixe du descripteur.
+  - **Bloc `oauth`** (D-285) : `grant` = `authorization-code` seul (mot de passe et tout autre octroi refusés avec motif), `authorizePath`,
+    `tokenPath`, `scopes` (1 à 10 mots), `redirectPath` (chemin de retour en boucle locale, sans hôte), `clientAuth` = `secret-in-body`
+    seul ; seulement avec `auth = ['oauth2']` ; adresse suggérée en https seulement. Un bloc ou l'autre, jamais les deux.
+  - **Réservés aux descripteurs fournis** (correction 13) : `parseDescriptor(json, { origin: 'fourni' })` / `providedSourceDescriptorSchema`
+    les acceptent ; `parseDescriptor(json)` et `restSourceDescriptorSchema` (descripteur de l'espace, origine inconnue) les refusent.
+  - **Sous l'origine et le chemin de base** : chemins d'accès relatifs (lettres, chiffres, `. _ ~ -`, `/` ; ni `/` en tête, ni `:`,
+    `%`, `?`, `#`, ni segment `.`/`..`) ; `accessUrl(base, chemin)` résout sous la racine saisie et refuse toute autre origine, tout
+    chemin hors de la base, une adresse saisie avec requête, fragment ou identifiants.
+  - **Pagination** `range-param` (`range=<début>-<fin>`) et `start-limit` (`start`, `limit`) : fenêtre posée par le moteur dès la
+    première page (`firstPageUrl`) et interdite dans la requête du descripteur ; total lu dans `Content-Range` (`parseContentRange`,
+    `0--1/0` = vide) ; suivante si `début + pageSize < total` ; en-tête absent, illisible ou incohérent (début rendu ≠ demandé, début ≥
+    total) avec des enregistrements → motif ; total > `CONNECTOR_MAX_ROWS` → motif dès la première page ; `acceptsPartialContent` (206)
+    vrai pour ces deux genres seulement ; `MAX_PAGES` et l'anti-rebouclage inchangés.
+  - **Voies** (`descriptor-variants.ts`, correction 9, écart E10) : `parseVariantDescriptor` (deux voies exactement, colonnes communes :
+    même liste, même ordre, mêmes genres ; chaque voie validée comme descripteur plat pour son origine) ; `resolveVariant` (fonction
+    pure : rend un `RestSourceDescriptor` plat validé, copie indépendante de l'entrée) ; `descriptorForSource(d, remote.source, origin)`
+    (voie choisie par `remote.source.variant`, champ facultatif ajouté à `remoteConfigSchema` : absente, inconnue, ou demandée à un
+    connecteur à une voie → motif). Consommateurs du descripteur plat inchangés.
+  - **Règle d'usage** (correction 11) : descripteur de la voie choisie ; blocs d'accès seulement d'un descripteur fourni (seconde
+    défense) ; voie `oauth` jamais en http, même avec l'accord explicite ; authentification offerte par la voie ; « aucune » refusée
+    pour une voie à session ou OAuth ; `session-key` et `oauth2` réservés aux sources REST (`SOURCE_ONLY_AUTHS`) et **refusés tant
+    que le moteur ne les traite pas** (`UNTREATED_SOURCE_AUTHS`) : aucune connexion de ces genres n'est utilisable après E7-0.
+- **Commandes et résultats** (2026-12-05) : essais rouges d'abord (`8ca520973` : module absent, aucun essai chargé) ; `npm run typecheck` :
+  sortie 0 ; `npm run lint:boundaries` : « conformes » ; vitest **un fichier à la fois** : les 66 fichiers `tests/{unit,integration,unit-web}/conn*`
+  verts (960 essais, dont `connectors-descriptor-variants` 55), puis 38 fichiers d’essais de garde touchant les contrats (`aud-4-*`, `acces-fuites-*`,
+  `tl3-sans-effet`, `secrets-bornes`, `providers*`, `recovery-fields-inventory`, `t12-sans-methode-cachee`, `mineurs-passe-v11`,
+  `m1-mots-ecrans`…) verts ; avant recalage, seules les deux attentes figées prévues échouaient ; `node scripts/build.mjs` : sortie 0 ;
+  contrôle des chevauchements statique au début et à la fin : « aucun chevauchement trouvé » (signaux préexistants seulement) ; recherche
+  dans les 610 branches distantes : aucun `descriptor-variants`.
+- **Mutations** (une par règle, 53, script hors dépôt) : 51 tuées. Survivantes, expliquées : (a) le contrôle d'origine et de chemin de
+  base qui suit la forme dans `accessUrl` (seconde défense inatteignable : la forme refuse déjà tout chemin qui sortirait) ; (b) la copie
+  de l'assemblage dans `resolveVariant` (redondante : la validation par le schéma rend déjà une copie ; gardée par prudence).
+- **Choix de la session, à confirmer** : (1) noms `session-key` et `oauth2` (la note proposait `glpi-cle` et `oauth2-client`) ; (2) deux
+  genres de pagination distincts, comme le dit la consigne E7-0, au lieu d'un genre `content-range` à sous-mode (note) ; (3) position de
+  la page suivante calculée sur la fenêtre demandée, le total seul lu dans l'en-tête ; (4) deux voies **exactement**, clés de forme
+  libre (`^[a-z][a-z0-9_-]{0,31}$`, la note proposait la liste fermée `v2`, `historique`), libellé de voie obligatoire ; en-têtes fixes
+  et en-tête de jeton par voie, documentation commune ; (5) `remote.source.variant` lu comme « type du descripteur » de
+  `contracts/api/connectors.ts` (écart E10 attribué à E7-0 par la note) ; (6) ouverture et fermeture de session en `GET` fixé par le
+  moteur, pas par le descripteur ; fermeture obligatoire ; (7) « aucune » reste admise pour un descripteur sans bloc d'accès (point ouvert
+  de CONN-JT2 inchangé) ; (8) refus de `session-key` et `oauth2` jusqu'à leur moteur.
+- **À reprendre par E7-1 et suivantes** : `descriptor-source.ts`, `service.ts` et `sources/rest.ts` lisent le descripteur par
+  `descriptorForSource` (le même que juge la règle) et élargissent `AvailableDescriptor.descriptor` et `PROVIDED_DESCRIPTORS` à
+  `AnySourceDescriptor` ; la lecture pose la première fenêtre par `firstPageUrl`, accepte 206 par `acceptsPartialContent`, bâtit chaque
+  adresse d'accès par `accessUrl` puis `allowedUrl` ; retirer `session-key` (E7-1) puis `oauth2` (E7-2) d'`UNTREATED_SOURCE_AUTHS`
+  (`usable.ts` : attribution à demander) ; le formulaire (`authChoices`) filtre encore les nouveaux genres ; les champs de
+  `connectors.setSecret` (clé d'accès distant, jeton d'application, identifiant et secret du client) ne sont **pas** ajoutés (hors
+  attribution E7-0). `docs/CONTRACTS.md` : à écrire par la coordination (P-6 : contrat du descripteur, `WEBDAV_AUTHS`, `remote.source.variant`).
+- **Limites** : aucune lecture GLPI possible, aucune session ni connexion OAuth ouverte ; suite vitest complète (2 217 fichiers) et e2e
+  non lancés (aucun écran changé) ; aucune exécution GitHub Actions ; aucun vrai serveur. Rien n'est « terminé » au sens de l'UC :
+  le contrat est prêt pour E7-1, intégration sur le produit assemblé à faire au moment C.
