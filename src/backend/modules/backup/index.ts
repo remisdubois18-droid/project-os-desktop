@@ -336,6 +336,12 @@ export const backupModule: BackendModule = {
         ops.run('create', 'Préparation de la sauvegarde', async (ctl) => {
           const s = ctx.requireSession();
           const destination = resolve(p.destination);
+          // Toujours chiffrée dans l'application de bureau (SAV-1b-2, UC-03, REV-DE-2) : un appel de premier niveau (l'écran,
+          // le pont) sans mot de passe est refusé, quel que soit le nom, avant toute écriture. Restent permis : l'appel
+          // imbriqué d'un module (archive d'état initial d'un point, `hosting`) et le processus du serveur commun (hors bureau).
+          if (p.password === undefined && ctx.app.opts.desktop && s.callInfo().depth === 0) {
+            throw new PosError('VALIDATION', 'Une sauvegarde est toujours chiffrée : choisissez un mot de passe (sans lui le fichier sera illisible, aucune récupération possible).', { destination });
+          }
           refuseInsideWorkspace(ctx, destination, 'La sauvegarde');
           // « .posbackup » est réservé aux archives chiffrées (SEC-01) : sans mot de passe, seuls les
           // instantanés internes (état servi par un point, archive initiale d'un point) sont produits,
