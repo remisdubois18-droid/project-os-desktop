@@ -246,3 +246,46 @@ root, bwrap 0.9.0). Branche `claude/odb-fin-td`, partie de `claude/orch-sauvegar
 15. Téléchargements un à la fois, cache local, tentatives bornées ; un 403 : arrêt sans relance ; 429 ou 503 : tentatives bornées ; la
     fabrication tourne en arrière-plan.
 16. Journal : sous un titre « ### T-D » créé à la fin de cette section de corrections.
+
+### T-D
+
+**Note de livraison (2026-12-05).** Branche `claude/odb-fin-td`. **UC** : UC-06 (import `.odb` : preuve réelle reproductible du
+lecteur sur le profil qualifié ; UC-06 n'est pas clos ici, voir les limites). Rapport détaillé : `docs/formats/ODB_PREUVE_2026-12.md`.
+
+- **Fichiers** : `scripts/odb/preuve-debian13.sh` et `scripts/odb/debian13-versions.txt` (nouveaux), `docs/formats/ODB_PREUVE_2026-12.md`
+  (nouveau), `docs/formats/ODB.md` (paragraphe de preuve de « Disponibilité »), `docs/formats/COMPOSANTS_FACULTATIFS.md` (ligne ODB :
+  « aucun script dans le dépôt » corrigé, Bubblewrap vérifié sur l'archive, dernière preuve), ce journal. `runtime.ts` et
+  `e2e-installation.ts` **non modifiés** (la racine ne l'a pas exigé). Rien de `src/`, `resources/odb/`, la passerelle, les bornes de
+  sécurité, `.github/` ni le registre ; aucune action GitHub ; PR #12 et issue #7 non touchées.
+- **Environnement** : `snapshot.debian.org` joignable (HTTP 200, vérifié d'abord). Seule installation sur l'hôte : `mmdebstrap 1.4.3-6`
+  (Ubuntu, Expat). Racine et `.deb` hors du dépôt (`/home/user/odb-td-work`).
+- **Commandes et résultats** (racine Debian **13.8**, instantané `debian` `20261130T210532Z`, compte non root `odbessai`, entrée par le
+  bwrap de l'hôte puis `setpriv`) :
+  - `preuve-debian13.sh … confiance` : chaîne Ubuntu → clé bookworm → InRelease de trixie → `Packages` → `debian-archive-keyring 2025.1`
+    → trois signatures valides ; aucune option d'assouplissement. `racine` : 371 paquets, 374 adresses toutes `snapshot.debian.org`.
+    `verifier` : racine conforme au fichier figé (noms, versions, SHA-256, index signé), **`bubblewrap 0.12.0`** dans la racine ;
+    mutations (empreinte, version) → arrêt. Seconde fabrication indépendante : conforme.
+  - Rouge d'abord : `PROJECT_OS_REQUIRE_ODB=1` sans runtime → `formats:odb:import` **manquante**.
+  - `tests/integration/imports-odb.test.ts` avec `PROJECT_OS_ODB_TEST_RUNTIME=/` : **25/25**, puis **25/25** (LibreOffice 25.2.3.2,
+    HSQLDB 1.8.0, Firebird 4.0.5 ; empreinte du runtime identique aux deux passes).
+  - Matrice avec `PROJECT_OS_ODB_TEST_RUNTIME=/ PROJECT_OS_REQUIRE_ODB=1` : `formats:odb:import` **prouvée** (restent « manquantes »
+    `one:import` et `one:preview`, lecteur OneNote non construit dans la racine : limite d'environnement) ; pas de `FORMATS_PROOF_STRICT`.
+  - `node scripts/build.mjs` puis e2e `tests/e2e/imports-odb.spec.ts` sous `xvfb-run` : **2/2**, puis **2/2**.
+  - `tests/unit/odb-fixtures.test.ts` : **31/32** sous le compte non root (32/32 en root) : défaut d'essai, voir ci-dessous.
+  - Bornes de l'empreinte : 4 203 entrées, 591 870 913 octets (bornes 30 000 et 2 Gio).
+  - Hôte : `tests/unit/package-odb.test.ts` 33/33, `tests/unit/formats-tiers.test.ts` 2/2 ; `check-overlaps --statique --chantier
+    ODB-FINALISATION` au début et à la fin : aucun chevauchement.
+- **Écarts à la consigne, constatés** : `--proc /proc` (correction 8) empêche le bwrap intérieur de monter son `/proc` (EPERM) ;
+  l'entrée lie le `/proc` de l'hôte. `/dev/shm` posé en 1777 (sinon Electron s'arrête). L'archive `debian-security` est vérifiée mais
+  pas employée : Bubblewrap 0.12.0-1~deb13u1 est aussi dans `debian` (même fichier), et la sécurité apporterait LibreOffice 26.8.
+- **Défauts et propositions (non corrigés ici)** : (1) **LibreOffice 26.8 dans `trixie-security` depuis le 2026-11-30**, refusé par
+  la passerelle et `probeSchema` (`^25.2.`) : sur un Debian 13 à jour, l'import `.odb` est indisponible [déduit du code, non exécuté] ;
+  proposition : tranche de qualification de 26.8 (niveau 3). (2) L'inventaire exige `libXft`, `libpaper`, `libtcl8.6`, `libtk8.6`
+  qu'aucune dépendance du profil n'amène (ajoutés à part) ; proposition : réduire l'inventaire ou nommer ces paquets. (3)
+  `odb-fixtures.test.ts` réécrit un fichier 0400 au second appel de `runtimeForTest` (EACCES hors root) ; proposition : un dossier par
+  appel. (4) Toute consigne future d'entrée doit éviter `--proc /proc`.
+- **Limites** : pas un vrai bureau (9 fichiers de polices, xvfb), noyau et Node de l'hôte, Debian 13.8 sans les mises à jour de
+  sécurité de LibreOffice ; e2e par la recette d'installation simulée, pas d'installation native ; témoin Fontconfig non porté ;
+  rien sous Windows ni macOS.
+- **Questions ouvertes** : qualifier LibreOffice 26.8 (ou quoi faire du lecteur sur un Debian 13 à jour) ; mise à jour de la ligne
+  `limits` de `formats.ts` et de `MATRICE.md` (coordination, moment C) ; sort de la PR #12 et de l'issue #7 (coordination).
