@@ -205,7 +205,9 @@ d'erreur recopié tel quel : 1.
   entièrement réussis** ; **1 échec attendu**, voir la demande D-C1 ci-dessous. Vérifiés sans y toucher (C3) :
   `tests/unit/providers.test.ts` 23/23, `tests/integration/recordings.test.ts` 71/71 (l. ~486 lit la réponse de l'appel),
   `ia-anon-etape4.test.ts` 7/7, `providers-message-garde.test.ts` 11/11, `acces-fuites-balayage-complet.test.ts` 8/8.
-- e2e : en cours au moment de ce commit, résultats ajoutés au commit suivant.
+- e2e (après la construction, un fichier à la fois, `node scripts/run-e2e.mjs <fichier> --trace off`) : `providers-meeting-source` 1/1, `recordings` 2/2, `recordings-shares` 2/2, `fin-b2-transcription-externe` 1/1, `ia-anon-etape4` 1/1, `fin-b2-fournisseurs` 1/1 (l'essentiel sans fournisseur) : tous réussis.
+- `node scripts/controle/check-overlaps.mjs --statique --chantier AP-FINALISATION` à la fin : code 0, « aucun chevauchement trouvé » (mêmes constats « à examiner » et informations qu'au début, hors de cette tranche).
+- Non fait ici : suite complète (`npm run verify`) et fusion à blanc sur l'assemblage (moment C, coordination).
 
 **Demande au coordinateur D-C1 (fichier hors attribution, non modifié)** :
 `tests/integration/acces-fuites-executions-assistant.test.ts`, cas « compte qui ne lit pas les propositions créées… » échoue
