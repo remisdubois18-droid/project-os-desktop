@@ -276,3 +276,51 @@ confirmation) ; essai rouge d'abord ; (3) l'essai « Annuler » vérifie le vrai
 **T-D** (niveau 3 : sécurité ; Opus 5.5, effort élevé tant que Fable 5.2 manque ; branche `claude/sav-fin-td`) : section « T-D »
 ci-dessus, plus la remarque de T-A : `tests/e2e/documents-dossier-poste-neuf.spec.ts` restaure encore un `.zip` en clair → une ligne
 d'appel de l'aide de T-A (passage P-6 dit ici). Journal sous « ### T-D ». *(Orchestrateur, moment C et lancement, D-282.)*
+
+### T-C r1
+
+**Note de livraison T-C r1 (SAV-5b, réserves du moment C, 2026-12-05)**, branche `claude/sav-fin-tc-r1` — UC-03 (R-14 : rien n'est
+effacé sans choix explicite).
+
+- **Fichiers modifiés** : `src/backend/modules/backup/schedule.ts` (règles communes `locator` et `keptWindowStart` extraites de la
+  rotation, utilisées par `prune` et par le calcul à blanc ; `trackedPresentCount` rejoue le passage suivant avec elles et rend
+  `number | null` ; `trackedNote` omet `trackedCount` quand il vaut `null`) ; `src/renderer/features/backup/BackupPage.tsx` (seul
+  changement : `ScheduleCard` exportée pour l'essai des vrais gestionnaires) ; `tests/integration/sav-5b-garder-n.test.ts`
+  (+9 essais) ; `tests/unit-web/sav-5b-confirmation.test.ts` (intitulé de l'essai « Annuler » de la fenêtre précisé) ; nouveau
+  `tests/unit-web/sav-5b-annuler-gestionnaire.test.ts` (4 essais) ; ce journal. **Aucune nouvelle version du fichier de réglage ;
+  aucun contrat changé** (`trackedCount?` reste facultatif, « absent = inconnu »).
+- **(1) Nombre exact [vérifié]** : le calcul à blanc ajoute une sauvegarde fictive datée `now` en dernier et applique
+  `coherentStart`, `locator` et `keptWindowStart` (les fonctions mêmes de la rotation, pas une seconde implémentation) ; pour
+  chaque N de 1 à 99 il compte les candidates effaçables (nom sûr, dossier réel de la destination, sel différent des gelées,
+  `presentAt`). `trackedCount` n'est donné que si `max(0, T − (N − 1))` égale ce nombre **pour tout N** ; sinon il est omis.
+  Cas relevé reproduit (4 sauvegardes, copie de la gelée b0 ajoutée en dernier) : **avant** « garder 2 » annonçait 2 pour 3
+  effacées (rouge, de même pour N = 3 et 4) ; **après** aucun nombre faux : `trackedCount` absent, confirmation sans nombre. Copie
+  placée en tête de la suite : `trackedCount` = 3, exact pour N = 1 à 4 (rotation réelle à chaque fois).
+- **(2) Destination absente [vérifié]** : dossier retiré (clé débranchée), absent, lien ou non-dossier → `trackedCount` absent
+  (avant : 0, rouge) ; il revient (3) avec la clé ; la lecture n'écrit rien. Côté écran, `keepLowering` demandait déjà la
+  confirmation sans nombre quand le nombre est inconnu : éprouvé par la vraie carte (5 → 2, fenêtre `toDelete: null`).
+- **(3) Vrai gestionnaire [vérifié]** : `ScheduleCard` est appelée comme une fonction (crochets `useState`/`useEffect` remplacés
+  par un petit état rejoué, `useQuery`, `useToast` et le client simulés) ; l'essai remplit le formulaire par ses `onChange`, clique
+  « Enregistrer la programmation » (vrai `save`), puis « Annuler » (vrai `onCancel` de la carte) : fenêtre fermée, aucun appel au
+  noyau ; l'accord envoie un seul `backup.scheduleSet` ; monter N envoie sans fenêtre. Rouge d'abord (carte non exportée : 4/4).
+- **Mutations (annulées)** : contrôle par N retiré (T rendu tel quel) → 3 rouges ; destination absente → 0 → 1 rouge ; « Annuler »
+  de la carte qui envoie aussi → 2 rouges.
+- **Vérifications exécutées [vérifié]** : contrôle des chevauchements statique au début et à la fin : « aucun chevauchement
+  trouvé » ; `npm run typecheck` (sortie 0) ; `npm run lint:boundaries` (« conformes ») ; vitest un fichier à la fois, tous verts :
+  `sav-5b-garder-n` 15, `sav-5b-confirmation` 14, `sav-5b-annuler-gestionnaire` 4, `backup-schedule-{echeances,rotation,run,sav4,store}`
+  25/76/20/16/16, `sav-fin-contrat` 6, `bao-16-nettoyage-d` 32, `equipe-droits-g1a-sens-inchange` 1, `w3-4-coffre-nom-de-la-rubrique`
+  3, `unit-web/backup-*` 2/2/5, `equipe-droits-3a-sauvegardes` 6, `m1-mots-ecrans` 78, `sav-6b-avis-dossier` 4,
+  `sav-barre-tete-{detection,ecran}` 9/18, `sav4-annulation-refusee` 3, `sav4b-mention-programmee` 3,
+  `v2-4-ecran-sauvegarde-sans-format` 1, `sav-anon-ecran-sauvegarde` 3 ; `node scripts/build.mjs` (terminé) ;
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/sauvegarde-programmee.spec.ts` : 1 réussi.
+- **Choix de la session, à confirmer** (au plus prudent, réversible) : quand aucun nombre unique ne suit la formule de l'écran
+  pour tous les N (cas rare : copie d'une gelée parmi les récentes), le nombre est déclaré **inconnu** plutôt qu'annoncé pour un
+  seul N ; annoncer le nombre exact dans ce cas demanderait que l'écran transmette N au noyau (ou un tableau par N), donc un
+  changement de contrat, hors de cette tranche.
+- **Limites** : le calcul à blanc lit la présence par attributs (`presentAt`), la rotation lit l'en-tête : un fichier étranger de
+  même nom, même taille et inscriptible serait annoncé sans être effacé (le nombre peut dépasser, jamais être inférieur) ; le
+  plafond de 20 par passage n'entre pas dans le nombre (total, la fenêtre le dit) ; une erreur de lecture au passage (clé
+  défaillante) peut reporter un effacement annoncé ; vérifié sous Linux seulement (casse des noms, lecture seule Windows non
+  qualifiées) ; essai de la carte sans DOM (crochets rejoués), pas d'e2e nouveau ; pas de passe complète vitest ni des autres e2e.
+- **Pour la coordination** : la ligne `UC03.sauvegarde-programmee` du registre (« T-C r1 … lancée ») est à mettre à jour à
+  l'intégration (hors zone).
