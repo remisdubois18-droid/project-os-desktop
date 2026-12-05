@@ -324,3 +324,11 @@ effacé sans choix explicite).
   qualifiées) ; essai de la carte sans DOM (crochets rejoués), pas d'e2e nouveau ; pas de passe complète vitest ni des autres e2e.
 - **Pour la coordination** : la ligne `UC03.sauvegarde-programmee` du registre (« T-C r1 … lancée ») est à mettre à jour à
   l'intégration (hors zone).
+
+### Moment C de T-C r1 (coordination, 2026-12-05)
+
+Relecture indépendante : **conforme avec réserves**. Intégrée (`b72c5f250`). Retouche de la coordination (CH-320) : la sauvegarde
+fictive du calcul à blanc est datée `now` + `FUTURE_SLACK_MS` ; sans cela, une sauvegarde datée jusqu'à 10 minutes dans le futur
+(horloge reculée) faisait annoncer 0 alors que la rotation, après rattrapage de l'horloge, en efface : essai ajouté, rouge sans la
+retouche (0 au lieu de 3), 110/110 avec. Choix gardé au plus prudent (D-267) : dans le cas rare d'une copie d'une sauvegarde gelée
+parmi les récentes, le nombre est « inconnu » (confirmation sans nombre) plutôt qu'exact, sans changer le contrat. *(Orchestrateur, D-282.)*

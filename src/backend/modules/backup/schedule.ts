@@ -532,7 +532,9 @@ export function trackedPresentCount(files: readonly ScheduleWrittenFile[], desti
   } catch {
     return null;
   }
-  const newest: ScheduleWrittenFile = { directory: destinationReal, name: '\u0000prochaine', size: 0, salt: '\u0000prochaine', noncePrefix: '', createdAt: now.toISOString() };
+  // Sauvegarde fictive datée au bout de la marge du futur : une sauvegarde déjà écrite jusqu'à `FUTURE_SLACK_MS` dans le futur
+  // (horloge reculée) ne crée pas ici une anomalie que la vraie rotation, plus tard, n'aurait pas (relecture C de T-C r1).
+  const newest: ScheduleWrittenFile = { directory: destinationReal, name: '\u0000prochaine', size: 0, salt: '\u0000prochaine', noncePrefix: '', createdAt: new Date(now.getTime() + FUTURE_SLACK_MS).toISOString() };
   const all = [...files, newest];
   const { start } = coherentStart(all, now, foldCase);
   const frozenSalts = new Set(all.slice(0, start).map((f) => f.salt));
