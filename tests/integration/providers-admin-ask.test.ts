@@ -230,6 +230,14 @@ describe('envoi, réponse, traces et réponse gardée', () => {
     expect(leaksInWorkspace([question, 'Réponse Administration', 'Proposition à ignorer 7711', KEY], { skip: keepsAnswers })).toEqual([]);
   });
 
+  it('réponse sans source vérifiée : la mention parle des méthodes, pas du projet', async () => {
+    const c = await connect(server.base.openai);
+    server.set({ mode: 'ok', delayMs: 0, reply: () => JSON.stringify({ answer: 'Sans source.', sources: [] }) });
+    const { result } = await askAll(adminInput(c.id));
+    expect(result.answer!.notices).toContain('Aucune source vérifiée : cette réponse ne s’appuie sur aucune méthode publiée envoyée.');
+    expect(result.answer!.notices.join(' ')).not.toContain('du projet');
+  });
+
   it('réponse gardée à portée nulle, pour son seul auteur : l’autre compte ne la voit pas et ne peut pas l’effacer', async () => {
     const c = await connect(server.base.openai);
     const { owner, member, as } = await team();

@@ -1,12 +1,12 @@
 /**
  * Constructeurs de contexte des assistants « Projet » et « Administration » — interface **interne** au module
- * `providers`, non partagée (fiche `assistants-projet-admin` v8, §2.7, tranche T0). Le serveur assemble le contexte :
+ * `providers`, non partagée (fiche `assistants-projet-admin`, §2.7). Le serveur assemble le contexte :
  * l'écran ne donne que la question et le périmètre ; chaque lecture passe par le dispatcher (`ctx.app.call`), donc par
  * les contrôles et les filtres du compte appelant, et est **notée** sans contenu (`{ method, params }`) pour être relue
  * après la réponse (T1, T2) et à la relecture des réponses gardées (T6).
  *
- * T0 : bouchons (`UNSUPPORTED`). T1b : le constructeur du Projet assemble le contexte (`contexts/project.ts`) ; celui de
- * l'Administration reste un bouchon jusqu'à T2.
+ * Le constructeur du Projet assemble le contexte dans `contexts/project.ts`, celui de l'Administration dans
+ * `contexts/admin.ts`.
  */
 import type { AskInput } from '../../../../core/contracts/api/providers';
 import type { AskAssistantKind, DataKind } from '../../../../core/providers';
