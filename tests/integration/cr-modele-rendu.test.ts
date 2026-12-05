@@ -23,6 +23,7 @@ import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/document
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { contentXml, readZipPart, tp, writeOdt } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -197,7 +198,7 @@ describe('rendu depuis la version publiée', () => {
     await expect(renderer().render(reader, { templateId: t.id, meetingId, version: 2, format: 'pdf' })).rejects.toMatchObject({ code: 'UNSUPPORTED' });
   });
 
-  it.skipIf(!locateConverter().path)('PDF avec LibreOffice installé : conversion du rendu natif, empreinte du rendu natif', async () => {
+  it.skipIf(!exigerLibreOffice(!!locateConverter().path, 'LibreOffice non trouvé par le convertisseur'))('PDF avec LibreOffice installé : conversion du rendu natif, empreinte du rendu natif', async () => {
     const { meetingId } = await meetingWithVersions();
     const t = await minutesTemplate('docx');
     const native = await renderer().render(reader, { templateId: t.id, meetingId, version: 2, format: 'docx' });

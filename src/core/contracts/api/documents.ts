@@ -121,7 +121,8 @@ export const MINUTES_TEMPLATE_OUTPUTS = { docx: ['docx', 'pdf'], odt: ['odt', 'p
  * 5. Aperçu sur une réunion (étape 1 pour le service, étape 2 pour l'écran) : `documents.previewTemplate` accepte en plus
  *    `meetingId` et `minutesVersion` (exclusifs de `projectId`) ; `TemplatePreview.mode` reçoit `'meeting'`. La réunion est lue
  *    par `meetings.get` sous le compte de l'appel (refus s'il ne la lit pas), la version doit être publiée (dernière par défaut).
- * 6. Présélection (C-b, étape 2) : `documents.listTemplates` accepte `usage: 'minutes'` → modèles marqués ayant une version
+ * 6. Présélection (C-b, étape 2) : **faite par l'écran** sur `documents.listTemplates` (le paramètre `usage: 'minutes'` n'est pas
+ *    implanté ; règle appliquée par `TemplatesPage.tsx` et `MinutesPanel.tsx`) → modèles marqués ayant une version
  *    publiée et non archivés, triés par date de publication de leur dernière version publiée, la plus récente d'abord ; le
  *    premier est présélectionné, le choix se fait à chaque création ; aucun lien à un type de réunion. Un modèle neutre de
  *    compte rendu est fourni (bibliothèque, étape 1, `library-minutes.ts`).

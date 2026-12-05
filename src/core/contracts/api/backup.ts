@@ -38,8 +38,9 @@ export const backupParams = {
    * archive **héritée en clair** (`*.zip`), réservée aux instantanés internes produits par
    * l'application elle-même (état servi par un point de synchronisation, archive initiale d'un
    * point — transport interne hors périmètre SEC-01, restauré sans mot de passe sur un autre poste).
-   * Règle (REV-DE-2) : sans mot de passe : appels internes seulement. Le refus d'un appel direct depuis l'écran est à
-   * venir (SAV-1b) ; aujourd'hui seul un nom `*.posbackup` sans mot de passe est refusé.
+   * Règle (REV-DE-2, SAV-1b) : sans mot de passe : appels internes seulement. Dans l'application de bureau, un appel de
+   * premier niveau sans mot de passe est refusé (`VALIDATION`, rien n'est écrit) ; restent permis l'appel imbriqué de
+   * `hosting.createLocal` et le processus du serveur commun (`desktop: false`).
    */
   'backup.create': z.strictObject({ destination: filePath, password: backupPassword.optional() }),
   /**

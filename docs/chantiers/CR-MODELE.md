@@ -389,3 +389,13 @@ Aucune dépendance ajoutée.
 
 **Questions** : (a) attribuer R5 et le point 6 (ou confirmer la règle écrite) ; (b) regrouper la détection des modèles de compte
 rendu à un seul endroit ; (c) le modèle neutre reste proposé uniquement à l'écran des modèles de compte rendu (choix de la coordination).
+
+### Moment C de l'étape 2 (coordination, 2026-12-05)
+
+Relecture indépendante : **conforme avec réserves**, aucune bloquante ; Word et ODT relus, PDF réellement produit avec LibreOffice ;
+non vérifiés : ouverture dans Microsoft Word, ODT → PDF, Windows. Intégrée (`bd48d3e49`). Retouches de la coordination (CH-322) : essai
+R3 avec un fichier choisi (rien n'est écrit ; tue le mutant « lecture sans `ctx.app.call` ») ; commentaires de `meetings.ts` (garde
+levée) et du point 6 de `documents.ts` (présélection faite par l'écran) ; essai PDF de `cr-modele-rendu` gardé par `exigerLibreOffice`
+et classé témoin (seul rouge de g93) ; `docs/CONTRACTS.md` § 8 ; passage acté pour `cr-modele-contrat.test.ts`. Restent : **R5** (libellé
+du type de réunion changé après la publication, `minutes-sources.ts` ~l. 250) et la règle de présélection écrite deux fois
+(`TemplatesPage.tsx`, `MinutesPanel.tsx`) : petite étape 3, puis clôture. *(Orchestrateur, D-282.)*

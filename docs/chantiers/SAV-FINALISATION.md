@@ -370,3 +370,12 @@ parmi les récentes, le nombre est « inconnu » (confirmation sans nombre) plut
 - **Pour la coordination** : la ligne `UC03.sauvegarde-toujours-chiffree` peut passer à « intégré » après intégration, en citant `backup/index.ts`
   (bilan SAV, constat C-4) ; ligne de `docs/CONTRACTS.md` § 8 éventuelle à la coordination.
 - **Questions** : aucune autre que le choix (1).
+
+### Moment C de T-D (coordination, 2026-12-05)
+
+Relecture indépendante : **conforme avec réserves**, aucune bloquante ; aucun contournement trouvé (profondeur d'appel, `ctx.app.opts`
+en lecture seule, appelants imbriqués, mot de passe vide impossible, rien écrit avant le refus). Intégrée (`2b9149673`). Retouches de la
+coordination (CH-322) : commentaire de `backup.create` (`backup.ts`) remis à la règle livrée ; ligne de `docs/CONTRACTS.md` § 8. La ligne
+d'appel de `documents-dossier-poste-neuf.spec.ts` existait déjà (T-A). **Point ouvert, hors SAV** : `hosting.backupPoint` et la
+sauvegarde automatique du point écrivent un ZIP en clair du dossier du point (espace d'équipe complet) ; l'archive
+`etat-initial-<id>.zip` reste dans les réglages du poste : à décider avec SD (en pause). Restent : T-F (clôture). *(Orchestrateur, D-282.)*
