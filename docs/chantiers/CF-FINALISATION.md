@@ -50,6 +50,11 @@
   `src/core/connectors/catalog.ts`, une ligne dans `src/core/connectors/descriptors/index.ts`,
   `tests/helpers/simulated/rest-profiles/glpi.ts`, `tests/integration/connectors-glpi.test.ts`, `tests/e2e/conn-glpi.spec.ts`
   (nouveaux), ce journal.
+- **T6 — profil d'import du CSV de GLPI (D-284)** : `src/core/imports/profiles.ts` (profil `glpi`), `src/core/imports/mapping.ts`
+  (SYNONYMS, ajout), `tests/unit/imports-profils.test.ts` (ajout), `tests/e2e/imports-glpi.spec.ts` (nouveau),
+  `tests/fixtures/imports/glpi/**` (nouveau), `docs/guide/10-import.md` (une ou deux phrases), ce journal (sous « ### T6 »).
+- **T7 — lecture automatique de GLPI, étape 0 (D-284)** : `docs/conception/glpi-lecture-2026-12-05.md` (nouveau), ce journal (sous
+  « ### T7 »).
 
 ## Travail
 
@@ -330,3 +335,56 @@ Réserves gardées de T1 : branche « rekeyed » non gardée par un essai (elle 
 identifiant » joués en intégration seulement. T3 : serveur simulé seulement, statut « testé sur serveur simulé ».
 **T4** : la note conclut que GLPI n'est pas exprimable par le moteur actuel ; la relecture recommande la voie **C** (import CSV
 d'une recherche de tickets) — **choix du propriétaire**, avec la version de GLPI installée. Suites : T2 (après DT-2 et AP), T5.
+
+## Suite D-284 : GLPI par fichier (T6) et lecture automatique (T7) — moment A *(Orchestrateur, moment A, 2026-12-05)*
+
+Décision **D-284** du propriétaire : « les deux cas lecture automatique et import » ; pour la version : « bas la méthode pour la
+dernière version de glpi et surtout que ce soit compatible avec les autres versions ». Les questions Q1 à Q5 du bilan sont répondues
+(« pas maintenant », D-284) ; Q6 (recette Windows payante) reste ouverte : **aucune recette**. La note `CONN-GLPI.md` (T4, étape 0)
+fait foi sur les écarts du moteur (E1 : relire une valeur d'une réponse puis la renvoyer ; `oauth2` refusé ; pagination `Content-Range`).
+
+### T6 — profil d'import du CSV de GLPI (niveau 1 : Opus 5.5, effort moyen)
+
+Voie C de `CONN-GLPI.md`. Responsable du module des imports pour ce profil : **CF-FINALISATION** (comme CONN-S1a, S1a2, S1a3,
+profils d'outils dans `src/core/imports/profiles.ts`).
+1. Un profil `glpi` pour l'export CSV d'une recherche de tickets de GLPI (bouton d'export de la liste des tickets), dans l'assistant
+   d'import, sur le modèle des profils Redmine et OpenProject : correspondance de colonnes et de statuts pré-remplie, suggestion
+   corrigible. Colonnes et séparateur **lus dans la documentation ou le code de GLPI**, source citée au journal ([V] vu, [H] sinon) ;
+   en-têtes en français **et** en anglais ; GLPI 9.5, 10 et 11 si les en-têtes diffèrent. Lire le code de GLPI (GPL) pour connaître
+   un format est permis ; **n'en copier aucune ligne**.
+2. Le numéro du ticket (« ID ») devient la clé externe (`externalKey`, UC06.cle-externe) ; statuts GLPI (Nouveau, En cours
+   (attribué), En cours (planifié), En attente, Résolu, Clos) vers les statuts du projet, corrigibles.
+3. **Données personnelles, au plus prudent** : les colonnes de personnes (demandeur, observateur, technicien attribué, groupe) et la
+   description ne sont **pas** reprises par défaut (laissées « ne pas importer », la personne peut les choisir) ; choix de la
+   coordination, réversible, à rappeler au guide 10 en une phrase.
+4. Essais rouges d'abord : fichiers fabriqués d'après la documentation (`tests/fixtures/imports/glpi/**`, français et anglais,
+   séparateur `;`, BOM UTF-8) ; profil reconnu ; statut correspondant ; clé externe = ID ; réimport du même fichier sans doublon ;
+   colonnes de personnes non importées par défaut ; e2e de l'assistant.
+
+**Fichiers attribués T6** : `src/core/imports/profiles.ts` (ajout du profil `glpi`), `src/core/imports/mapping.ts` (SYNONYMS, ajout
+seulement), `tests/unit/imports-profils.test.ts` (ajout de cas), `tests/e2e/imports-glpi.spec.ts` (nouveau), `tests/fixtures/imports/glpi/**` (nouveau), `docs/guide/10-import.md` (une ou deux
+phrases), ce journal (sous « ### T6 »).
+
+### T7 — lecture automatique de GLPI (niveau 3 : secrets ; Opus 5.5, effort élevé tant que Fable 5.2 manque)
+
+Voies B puis A de `CONN-GLPI.md`, dans **un seul connecteur** `glpi`. **Étape 0 : conception seule, aucun code produit.**
+1. Note `docs/conception/glpi-lecture-2026-12-05.md` : (a) ce que demandent l'API de GLPI 11 (v2, OAuth2 : octrois disponibles,
+   déclaration du client, jetons, portée, pagination) et l'API historique (`apirest.php` : `initSession`, `user_token`, `App-Token`,
+   `Session-Token`, `killSession`, `range`/`Content-Range`), **vérifié dans la documentation officielle de GLPI** (sources citées,
+   [V]/[H]) ; présence de l'API historique dans GLPI 11 ; (b) matrice de compatibilité 9.5 / 10 / 11 ; (c) **choix de la voie au
+   branchement** : v2 d'abord quand le serveur l'offre, historique sinon, jamais de repli silencieux qui enverrait un secret à une
+   autre adresse ; (d) contrat proposé du descripteur (`src/core/connectors/descriptor.ts`, noyau) : bloc d'ouverture et de fermeture
+   de session, octroi OAuth2 à secret de client, pagination `range-header`, **même origine et même chemin de base** que la ressource,
+   jeton de session jamais rangé, affiché ni journalisé ; (e) coffre : secrets nécessaires (clé d'accès distant, jeton d'application,
+   identifiant et secret de client), sur le modèle de `key-token.ts` ; (f) serveurs simulés (GLPI 10 historique, GLPI 11 v2 et
+   historique) et essais rouges ; (g) découpage en tranches (contrat d'abord, un seul responsable du contrat), tailles [H],
+   licences (GLPI est GPL : aucune ligne copiée ; aucune bibliothèque GPL/AGPL) ; (h) questions au propriétaire, s'il y en a, avec
+   exemples à prénoms et recommandation en premier.
+2. La note est **relue** (moment A de l'étape 1) avant tout code ; le contrat du descripteur n'est changé que par la tranche qui le
+   reçoit, après cette relecture.
+
+**Fichiers attribués T7, étape 0** : `docs/conception/glpi-lecture-2026-12-05.md` (nouveau), ce journal (sous « ### T7 »). Lecture
+seule partout ailleurs.
+
+**Jamais** (T6, T7) : le registre, `.github/`, `src/core/access/**`, `src/backend/modules/sync/**`, `docs/CONTRACTS.md` (écrit par la
+coordination), une recette Windows, un vrai serveur GLPI ou un vrai compte.
