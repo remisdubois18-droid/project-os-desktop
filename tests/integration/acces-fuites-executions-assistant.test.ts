@@ -239,7 +239,11 @@ describe('mutations survivantes du cinquième tour (M5, M7, M10)', () => {
     const admin = await app.call('imports.list', { projectId: p.id });
     expect(admin[0]!.revertible).toEqual({ ok: true, reasons: [] });
     await member(app, owner.id, 'Ivo', [group('projects'), group('imports'), group('imports', 'write'), readType('decision'), writeType('decision')]);
-    const seen = await app.call('imports.list', { projectId: p.id });
+    // SEC-4A (Q1 de la coordination, D-267 au plus strict) : Ivo ne lit pas tout le projet, aucun lot ne lui est montré.
+    expect(await app.call('imports.list', { projectId: p.id })).toEqual([]);
+    // Le filtre des motifs reste en place derrière la garde (simulation sur la liste du module) : lot réversible inchangé.
+    const seen = accessService(app.requireSession()).filterResult('imports.list', admin, profileOf(app)) as typeof admin;
+    expect(seen).toEqual(admin);
     expect(seen[0]!.revertible).toEqual({ ok: true, reasons: [] });
     expect(leaks(seen, ['SECRET-HORS-IMPORT'])).toEqual([]);
   }, 60_000);
@@ -274,7 +278,10 @@ describe('mutations survivantes du cinquième tour (M5, M7, M10)', () => {
     await member(app, owner.id, 'Dana', [group('projects'), group('imports'), group('documents'), readObject(lue.item.id)]);
     await expect(app.call('items.get', { id: hidden.item.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     const seen = accessService(app.requireSession()).filterResult('imports.recordDocuments', lot, profileOf(app)) as ImportBatchDetail;
-    const detail = await app.call('imports.get', { id: lot.id });
+    // SEC-4A (Q1, D-267) : Dana ne lit pas tout le projet, le lot ne lui est plus montré (réponse d'un identifiant
+    // inconnu) ; la réduction d'`imports.get` est comparée par simulation du filtre sur le même détail du module.
+    await expect(app.call('imports.get', { id: lot.id })).rejects.toMatchObject({ code: 'NOT_FOUND', message: `Lot d’import introuvable : ${lot.id}` });
+    const detail = accessService(app.requireSession()).filterResult('imports.get', lot, profileOf(app)) as ImportBatchDetail;
     // Ligne du document illisible : sans objet, référence, titre ni message (le nom du fichier reste celui du dossier).
     expect(leaks(seen.rows, [hidden.item.id, hidden.item.ref])).toEqual([]);
     expect(seen.rows).toEqual(detail.rows);
