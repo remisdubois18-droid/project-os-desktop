@@ -5,7 +5,7 @@
  * efface réellement au passage suivant. Une sauvegarde effacée à la main, gelée (incohérence de dates) ou mise en lecture
  * seule n'est pas comptée. Lecture à blanc : ni écriture du réglage, ni effacement. Backend réel, horloge injectée.
  */
-import { chmodSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -138,5 +138,72 @@ describe('trackedCount dans la vue (SAV-5b)', () => {
     mkdirSync(other);
     await c.app.call('backup.scheduleSet', { destination: other, rhythm: DAILY, keep: null } as never);
     expect((await c.app.call('backup.scheduleGet')).trackedCount).toBe(0);
+  });
+});
+
+/**
+ * T-C r1 (réserves du moment C, choix D-267 de la coordination) : le nombre annoncé est exactement celui que la rotation
+ * efface, y compris quand la liste suivie est incohérente (deux entrées au même sel : une copie récente d'une sauvegarde
+ * gelée compte parmi les N gardées) ; destination absente (clé débranchée) : nombre inconnu, `trackedCount` absent.
+ */
+describe('T-C r1 : nombre exact, destination absente', () => {
+  /**
+   * 4 sauvegardes b0…b3, puis une copie de b0 (même sel) ajoutée à la liste, datée maintenant : la suite cohérente commence
+   * à b1 (b0 gelée) ; la copie, récente et présente, compte parmi les N gardées ; elle n'est jamais effacée (même sel que la
+   * gelée). `copyFirst` : la copie est placée juste après b0 (la plus ancienne de la suite).
+   */
+  async function withRecentCopy(copyFirst = false): Promise<Ctx> {
+    const c = await withBackups(4);
+    const b0 = programmed(c.dest)[0]!;
+    const copy = 'copie de b0 (programmée).posbackup';
+    writeFileSync(join(c.dest, copy), readFileSync(join(c.dest, b0)));
+    edit(c, (e) => {
+      const first = e.files[0]!;
+      if (copyFirst) {
+        const t = (Date.parse(String(first.createdAt)) + Date.parse(String(e.files[1]!.createdAt))) / 2;
+        e.files.splice(1, 0, { ...first, name: copy, createdAt: new Date(t).toISOString() });
+      } else e.files.push({ ...first, name: copy, createdAt: new Date(c.clock.t).toISOString() });
+    });
+    return c;
+  }
+  /** Effacées par le passage suivant après « garder `keep` », comptées dans le dossier. */
+  async function erasedAfter(c: Ctx, keep: number): Promise<number> {
+    const before = programmed(c.dest).length;
+    await set(c, keep);
+    c.clock.t += DAY;
+    expect(await runScheduleTick(c.app)).toBe('ran');
+    return before + 1 - programmed(c.dest).length;
+  }
+
+  it.each([1, 2, 3, 4])('copie récente parmi les gardées, « garder %i » : aucun nombre faux n’est annoncé (avant : 2 annoncées pour 3 effacées)', async (keep) => {
+    const c = await withRecentCopy();
+    const view = await c.app.call('backup.scheduleGet');
+    const erased = await erasedAfter(c, keep);
+    // b1, b2, b3 sont effaçables ; la copie (même sel que la gelée b0) occupe une place parmi les N dès que N ≥ 2.
+    expect(erased).toBe(keep === 1 ? 3 : Math.max(0, 5 - keep));
+    if (view.trackedCount !== undefined) expect(announced(view.trackedCount, keep)).toBe(erased);
+    // Aucun T unique ne suit `max(0, T − (N − 1))` ici (3 effacées pour N = 1 comme pour N = 2) : nombre inconnu, l'écran
+    // confirme sans nombre (choix prudent, T-C r1).
+    expect(view).not.toHaveProperty('trackedCount');
+  });
+
+  it.each([1, 2, 3, 4])('copie la plus ancienne de la suite, « garder %i » : le nombre est donné et il est exact', async (keep) => {
+    const c = await withRecentCopy(true);
+    const view = await c.app.call('backup.scheduleGet');
+    expect(view.trackedCount).toBe(3);
+    expect(announced(view.trackedCount!, keep)).toBe(await erasedAfter(c, keep));
+  });
+
+  it('destination absente (clé débranchée) : nombre inconnu, trackedCount absent ; il revient avec la clé', async () => {
+    const c = await withBackups(3);
+    const away = join(env.root, 'cle-retiree');
+    renameSync(c.dest, away);
+    const before = readFileSync(c.settingsFile, 'utf8');
+    const view = await c.app.call('backup.scheduleGet');
+    expect(view.settings).not.toBeNull();
+    expect(view).not.toHaveProperty('trackedCount');
+    expect(readFileSync(c.settingsFile, 'utf8')).toBe(before);
+    renameSync(away, c.dest);
+    expect((await c.app.call('backup.scheduleGet')).trackedCount).toBe(3);
   });
 });
