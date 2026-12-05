@@ -8,6 +8,7 @@ Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connexion directe en lecture seule : Redmine | **Simulé seulement** : testé sur serveur simulé, aucun Redmine réel essayé (e2e `connectors-sources.spec.ts`, `STATUS.md` UC-39) |
 | Connexion directe en lecture seule : GitLab auto-hébergé, OpenProject | **Simulé seulement** : tests d’intégration sur serveur simulé (`connectors-gitlab.test.ts`, `connectors-openproject.test.ts`), sans e2e ; aucune instance réelle essayée |
+| Connexion directe en lecture seule : GitHub (github.com et GitHub Enterprise Server), tickets d’un dépôt | **Simulé seulement** : testé sur serveur simulé (test d’intégration `connectors-github.test.ts`, e2e `conn-github.spec.ts`), demandes de fusion écartées ; aucun GitHub réel essayé |
 | Connexion directe en lecture seule : Azure DevOps Server (sur site) | **Simulé seulement** : test d’intégration sur serveur simulé écrit d’après les clients publics de Microsoft (`connectors-azure-devops-server.test.ts`), sans e2e ; aucun serveur réel essayé |
 | Connexion directe en lecture seule : Jira Cloud | **Simulé seulement** : testé sur serveur simulé, aucun Jira réel essayé (e2e `conn-jt-jira.spec.ts`, section « Jira et Trello ») |
 | Connexion directe : Trello | **Non réalisée** : conçue seulement (authentification à trancher) |
