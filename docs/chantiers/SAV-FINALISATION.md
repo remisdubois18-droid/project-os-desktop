@@ -95,4 +95,29 @@ complète, plus les 13 essais de T-A.
 **Jamais** (toutes tranches) : le registre, `.github/`, `src/core/access/**` (dont `catalog.ts`), `src/backend/modules/sync/**`,
 `src/backend/sync-server/**`.
 
+## Corrections de la relecture du moment A (prévalent sur le texte ci-dessus) *(Orchestrateur, moment A, D-282.)*
+
+Relecture indépendante (niveau 1, Opus 5.5) : « prête avec corrections » ; T-A lançable ; C0 réduite.
+
+- **1 (C0, bloquant levé)** : `backup.checkDirectory` ne peut pas entrer seule au contrat (la table des gestionnaires de
+  `backup/index.ts` l. ~318 exige un gestionnaire pour chaque méthode ; `tests/unit/equipe-droits-g0-contrat.test.ts` l. ~164 et
+  `tests/unit/equipe-droits-s2b-totaux.test.ts` l. ~24-41, ~57-58 figent le catalogue). **Choix de la coordination (option 1)** : C0
+  garde seulement `trackedCount?` dans `ScheduleView` et le commentaire de `backup.create`. **La méthode `backup.checkDirectory`, son
+  gestionnaire et sa ligne au catalogue passent à T-B** : ligne `always(…, POSTE)` comme `workspace.suggestDirectory` (elle lit seulement
+  un chemin du poste, aucune donnée de l'espace ; l'écran n'a plus à lire le droit ; aucun refus au Journal) ; passages P-6 étroits à
+  T-B sur `src/core/access/catalog.ts` (une ligne) et sur les deux essais figés (G0 : `always` 95 → 96 ; S2b : total 677,
+  « toujours-permise » 96), annoncés à EQUIPE-DROITS (en pause ; précédents D-233 et `finance.earnedValue`). La décision « SAV-6b sans
+  `catalog.ts` » et l'interdit « Jamais `src/core/access/**` » sont levés **pour cette seule ligne**.
+- **2** : journal en sous-sections, une par tranche (« ### C0 », « ### T-A », puis les suivantes) ; chaque session écrit seulement sous
+  la sienne.
+- **3** : `docs/CONTRACTS.md` § 8 : la ligne de chaque contrat est écrite **par la coordination à l'intégration**, dans l'ordre
+  d'intégration (comme AP-B2) ; C0 ne touche pas `docs/CONTRACTS.md`.
+- **5** : `UC03.sauvegarde-programmee` (P8b, clos) passe à SAV-FINALISATION avant le moment A de T-C (fait au registre le 2026-12-05).
+- **7** : `docs/exploitation/POINT_SYNCHRONISATION.md` : renvoi à l'avertissement depuis le tableau (`POS_SYNC_ARCHIVE`) et nom réel de
+  l'archive (`.zip`) au § 2 (fait par la coordination le 2026-12-05).
+
 ## Journal
+
+### C0
+
+### T-A
