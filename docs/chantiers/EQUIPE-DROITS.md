@@ -6348,3 +6348,5 @@ Acceptée sur la ligne des droits. *(Orchestrateur, moment C, D-281.)*
 - 2026-12-04 — **Lancement** à 23:05Z (`session_01FeHsbmThVEyMLApHG16wEy`, depuis `claude/equipe-droits-s3a-1b` fusionnée avec `claude/orch-sauvegarde` `98cc01b5b`, niveau 3, Fable 5.2 ; ligne des droits). *(Orchestrateur, D-281.)*
 
 ### Journal de S3a-2b
+
+- 2026-12-05 — **Annonce d’ORCH (P-6), D-282** : SAV-FINALISATION T-B ajoutera une ligne `always(…, POSTE)` pour `backup.checkDirectory` à `src/core/access/catalog.ts` et recalera `tests/unit/equipe-droits-g0-contrat.test.ts` (`always` 95 → 96) et `tests/unit/equipe-droits-s2b-totaux.test.ts` (total 677) ; CF-FINALISATION T1 ajoute une ligne `a(...)` pour `connectors.rekeyLinks`. À reprendre sur la ligne des droits à la fusion. *(Orchestrateur, D-282.)*
