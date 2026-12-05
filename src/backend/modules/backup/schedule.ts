@@ -475,6 +475,36 @@ export function previewRotation(files: readonly ScheduleWrittenFile[], keep: num
 }
 
 /**
+ * Sauvegardes suivies que la rotation pourrait effacer (SAV-5b), **à blanc** comme `previewRotation` : ni effacement, ni
+ * écriture, aucune nouvelle version du fichier d'état ; calculé quel que soit `keep` (l'écran l'annonce avant de baisser N).
+ * Comptent les entrées de la suite cohérente (gelées exclues : avant la dernière incohérence ou de même sel qu'une telle
+ * entrée), au nom sûr, dans le dossier réel de la destination actuelle (hors de l'espace), présentes par leurs attributs
+ * (`presentAt` : fichier ordinaire, même taille, inscriptible). Ne comptent pas : une sauvegarde effacée à la main, mise en
+ * lecture seule (jamais effacée), dans un autre dossier (jamais effacée tant que la destination n'y revient pas). Le nombre
+ * effacé au passage suivant est alors `max(0, compte − (N − 1))` : la sauvegarde écrite compte parmi les N gardées.
+ */
+export function trackedPresentCount(files: readonly ScheduleWrittenFile[], destination: string, workspaceDir: string, now: Date): number {
+  const foldCase = process.platform === 'win32' || process.platform === 'darwin';
+  const sameText = (a: string, b: string) => (foldCase ? a.toLowerCase() === b.toLowerCase() : a === b);
+  let destinationReal: string;
+  try {
+    const d = lstatSync(destination);
+    if (d.isSymbolicLink() || !d.isDirectory()) return 0;
+    destinationReal = realPathOf(destination);
+  } catch {
+    return 0;
+  }
+  if (isWithinDirectory(workspaceDir, destinationReal)) return 0;
+  const { start } = coherentStart(files, now, foldCase);
+  const frozenSalts = new Set(files.slice(0, start).map((f) => f.salt));
+  return files.filter((f, i) => {
+    if (i < start || frozenSalts.has(f.salt) || !safeName(f.name) || !sameText(f.directory, destinationReal)) return false;
+    const path = join(destinationReal, f.name);
+    return relative(destinationReal, path) === f.name && !isWithinDirectory(workspaceDir, path) && presentAt(path, f);
+  }).length;
+}
+
+/**
  * Rotation « garder les N dernières » (R-14, REV-DE-1 : rien n'est effacé sauf ce choix explicite). À appeler **seulement
  * après une sauvegarde programmée réussie et relue**, `justWritten`, déjà ajoutée **en dernier** à `files`, avec `now` pris
  * **après** l'écriture. `keep: null` (tout garder, par défaut) : rien n'est effacé, aucune cohérence n'est exigée.
@@ -873,6 +903,7 @@ export class ScheduleRunner {
       failureStreak: entry?.failureStreak ?? 0,
       lastFileName: entry?.files.at(-1)?.name ?? null,
       ...rotationNotes(entry, now),
+      ...(entry ? { trackedCount: trackedPresentCount(entry.files, entry.destination, this.ctx.requireSession().info.directory, now) } : {}),
       automatic: this.ctx.app.opts.desktop === true,
       synced: synced ? { service: synced.service, root: synced.root } : null,
       localAlternative: alternative,
