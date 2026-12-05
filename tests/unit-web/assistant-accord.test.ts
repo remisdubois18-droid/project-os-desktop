@@ -5,6 +5,8 @@
  * une confirmation ; une connexion de transcription n'a aucune case d'assistant. Rendu statique, sans importer le
  * serveur.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -13,11 +15,16 @@ import { ASK_ASSISTANTS } from '../../src/core/providers/ask';
 import { ASSISTANTS } from '../../src/core/providers/assistants';
 import { assistantConsentKinds } from '../../src/core/providers/consent';
 import {
+  addedAssistants,
   AssistantConsentChoices,
+  AssistantConsentModify,
   AssistantConsentRenewal,
+  canModifyConsent,
   consentChoices,
   enableArguments,
   enableRefusal,
+  modificationStep,
+  modifyDefault,
   needsRenewal,
   removedAssistants,
   renewalDefault,
@@ -135,5 +142,70 @@ describe('« Renouveler l’accord » (ap-T4)', () => {
     expect(removedAssistants(c, new Set(['project']))).toEqual(['meeting-actions']);
     expect(removedAssistants(c, new Set(['meeting-actions', 'project']))).toEqual([]);
     expect(removedAssistants(c, new Set(['meeting-actions']))).toEqual([]);
+  });
+});
+
+/**
+ * AP-FIN-E (Q3 (1), D6) : « Modifier l'accord » rouvre les mêmes cases, cochées comme l'accord en cours ; tout ajout
+ * redemande l'accord (étape de confirmation nommant l'ajout et ses données) avant tout appel ; un retrait seul s'applique
+ * tout de suite, sans étape ; aucune case : refus ; rien de changé : aucun appel.
+ */
+describe('« Modifier l’accord » (AP-FIN-E)', () => {
+  it('bouton présent pour une connexion d’assistant activée dont l’accord est à jour', () => {
+    expect(canModifyConsent(config())).toBe(true);
+    const html = renderToStaticMarkup(createElement(AssistantConsentModify, { config: config(), onDone: () => undefined }));
+    expect(html).toContain('Modifier l’accord');
+  });
+
+  it('absent pour une connexion désactivée, sans accord, de transcription, ou dont l’accord est à renouveler', () => {
+    const old = config({ consent: { by: 'Alix', at: 'x', destination: 'ce poste', dataSent: [], assistants: ['meeting-actions', 'project'], kinds: allKinds('meeting-actions').concat(['project.summary']) } });
+    for (const c of [config({ enabled: false }), config({ consent: null }), config({ capability: 'transcription' }), old]) {
+      expect(canModifyConsent(c)).toBe(false);
+      expect(renderToStaticMarkup(createElement(AssistantConsentModify, { config: c, onDone: () => undefined }))).toBe('');
+    }
+  });
+
+  it('les mêmes cases rouvertes, cochées comme l’accord en cours', () => {
+    const c = config();
+    expect([...modifyDefault(c)]).toEqual(['meeting-actions']);
+  });
+
+  it('ajouter « Projet » à « Réunion — actions » redemande l’accord (D6) : étape de confirmation, pas d’appel direct', () => {
+    const c = config();
+    const checked = new Set(['meeting-actions', 'project']);
+    expect(addedAssistants(c, checked)).toEqual(['project']);
+    expect(modificationStep(c, checked)).toBe('confirm-addition');
+    expect(enableArguments(c, checked).assistants).toEqual(['meeting-actions', 'project']);
+  });
+
+  it('un ajout accompagné d’un retrait redemande aussi l’accord', () => {
+    expect(modificationStep(config(), new Set(['project']))).toBe('confirm-addition');
+  });
+
+  it('un retrait seul est immédiat : aucune étape de confirmation', () => {
+    const c = config({ consent: { by: 'Alix', at: 'x', destination: 'ce poste', dataSent: [], assistants: ['meeting-actions', 'project'], kinds: [...allKinds('meeting-actions'), ...allKinds('project')] } });
+    const checked = new Set(['project']);
+    expect(addedAssistants(c, checked)).toEqual([]);
+    expect(modificationStep(c, checked)).toBe('remove-now');
+    expect(enableArguments(c, checked).assistants).toEqual(['project']);
+  });
+
+  it('aucune case : refus (désactiver reste le geste pour tout retirer) ; rien de changé : aucun appel', () => {
+    expect(modificationStep(config(), new Set())).toBe('refused');
+    expect(modificationStep(config(), new Set(['meeting-actions']))).toBe('unchanged');
+  });
+
+  it('un assistant accordé sans case ici n’est jamais retiré ni compté comme ajout', () => {
+    const c = config({ consent: { by: 'Alix', at: 'x', destination: 'ce poste', dataSent: [], assistants: ['meeting-actions', 'futur-assistant'], kinds: [] } });
+    const checked = modifyDefault(c);
+    expect(modificationStep(c, checked)).toBe('unchanged');
+    checked.delete('meeting-actions');
+    checked.add('project');
+    expect(enableArguments(c, checked).assistants).toContain('futur-assistant');
+  });
+
+  it('la page des fournisseurs monte le bouton à côté de « Renouveler l’accord »', () => {
+    const src = readFileSync(join(__dirname, '../../src/renderer/features/providers/ProvidersPage.tsx'), 'utf8');
+    expect(src).toMatch(/<AssistantConsentModify config=\{c\} onDone=\{\(\) => configs\.reload\(\)\} \/>/);
   });
 });
