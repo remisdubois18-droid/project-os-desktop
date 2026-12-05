@@ -2671,6 +2671,22 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
   inchangées (matrice) ; BAO-8, `finance/budget-export.ts` : décision à blanc avant `history.list`, plus aucun refus inscrit par
   l'export. *(EQUIPE-DROITS, étape 2.)*
 
+### 2026-12-05 — demandes reçues à la clôture de PIL (annonce P-6 de la coordination, D-282)
+
+PIL (pilotage et comptes rendus) est clos (bilan `docs/chantiers/bilans-2026-12-05/PIL.md`, § 3 B) ; ses restes qui touchent les
+droits sont confiés à ce chantier, **en pause** (D-282), à reprendre avec lui. *(Orchestrateur, D-282.)*
+- **B1** : REV-PI-1 (case « Valider » sur la ligne Phases) : se règle dans la conception S0 (D-275 : trois droits par rubrique ;
+  « décider un jalon » rangé dans la Modification, clôturer et rouvrir chez le propriétaire et l'administrateur) ; la place
+  `phases:validate` de `src/core/access/domains.ts` (l. ~170) n'est branchée à rien.
+- **B2** : textes définitifs des notes de PIL-B (« vous n'avez pas le droit… », D-PIL-1) : point n° 21 de cette fiche.
+- **B3** : `readsWholeProject` sans option compte la lecture dérivée « invité » (`src/backend/modules/access/service.ts`
+  l. ~2402-2415, `derived = true`) : pour PIL-V, une invitation à une réunion peut compter pour « lire tout le projet », alors que
+  D-275 dit qu'elle ne compte jamais (conception S0 l. ~120). Cas rare ; à aligner.
+- **B4** : D-PIL-10 : `phases.assignRole` accepte un compte désactivé (`src/backend/modules/core/phases.ts` l. ~406-408 ; rôle
+  informatif, sans droit).
+- **B5** : REGEN-P, déjà rangé dans les « Étapes suivantes » de cette fiche.
+- **B6** : l'en-tête de `src/core/access/designation.ts` (l. 3-4) dit « sans appelant à ce jour », faux depuis PIL-M (constat F-10).
+
 ## Questions au propriétaire
 
 - **2-D2.1 (relecture du moment C de l'étape 2 : une invitation à une réunion compte-t-elle pour « lire tout le projet » ?) — close par D-275 (1)** : une invitation ne donne aucun droit sur le projet ; « lire tout le projet » se juge par la Lecture du projet. *(Orchestrateur, D-275.)*
