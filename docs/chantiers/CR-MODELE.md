@@ -104,3 +104,74 @@ Relecture indépendante (niveau 1, Opus 5.5) : « prête avec corrections ».
    `meetings.exportMinutes` ») deviendra inexact : noté pour la zone des connecteurs.
 
 ## Journal
+
+### 2026-12-05 — Étape 0 (contrat v3), note de livraison *(session CR-MODELE, étape 0)*
+
+**Contrat écrit** (résultat vérifié par l'essai ; `docs/CONTRACTS.md` non touché, à écrire par la coordination à l'intégration) :
+
+- `meetings.exportMinutes` (`src/core/contracts/api/meetings.ts`) : `templateId?` facultatif ; `format` ∈ `MINUTES_EXPORT_FORMATS`
+  (`html | docx | odt | pdf`) ; `odt`/`pdf` sans modèle → `VALIDATION` ; avec modèle, format obligatoire et jamais `html` →
+  `VALIDATION`. Anciens appels (`html`, `docx`, `targetPath`, `overwrite`, courriels) acceptés et rendus à l'identique.
+- Formats selon le modèle (`MINUTES_TEMPLATE_OUTPUTS`, `documents.ts`) : modèle `docx` → `docx` ou `pdf` ; modèle `odt` → `odt`
+  ou `pdf` ; aucun autre format de modèle (ni `docm` et variantes à macros, ni `fodt`, `rtf`…) ; pas de conversion DOCX ↔ ODT ;
+  `pdf` = conversion du rendu natif par le convertisseur facultatif, absent → `UNSUPPORTED` (C-c).
+- Nom de la pièce : `CR-<référence>-v<n>-<nom>-m<k>-<empreinte>.<ext>` (`<nom>` du modèle borné à `MINUTES_TEMPLATE_NAME_MAX` = 40,
+  `<k>` version publiée du modèle utilisée, `<empreinte>` 8 signes hexadécimaux du SHA-256 du rendu natif DOCX/ODT), passé par
+  `safeFileName`, empreinte et extension jamais tronquées. Unicité par le nom (comme SCR-A5b) ; toute variation (version ou nom du
+  modèle, donnée lue) change le nom → nouvelle pièce, l'ancienne intacte ; deux modèles de même nom ne se confondent jamais.
+- Liste de sources fermée écrite dans le commentaire de `SourcePath` et en constantes (`MINUTES_SCALAR_SOURCES`,
+  `MINUTES_SOURCE_PATTERNS`, `MINUTES_SOURCE_PREFIXES`, `MINUTES_SECTIONS_LIST = '@cr.sections'`, `MINUTES_LIST_COLUMNS`,
+  `MINUTES_REUNION_EXCLUDED_FIELD_TYPES = ['reference']`) : `cr.*` champ par champ (version publiée, figée), `reunion.*` champ par
+  champ, `reunion.fields.<clé>` hors `reference`, `project.name|code`, `generation.*` ; préfixes `cr.`/`reunion.` et `@cr.sections`
+  interdits ailleurs.
+- Contrat des étapes 1-2 **déclaré** en commentaire dans `documents.ts` (points 1 à 7) : marque C-d déduite (brouillon sans
+  correspondance compris), publication sans rattachement, `documents.sources` `{ usage: 'minutes', meetingId? }`,
+  `validateBindings`, `previewTemplate` `meetingId`/`minutesVersion` (mode `'meeting'`), `listTemplates` `usage: 'minutes'`
+  (présélection C-b), service interne `session.service`. Ces paramètres ne sont **pas** encore dans les schémas : l'étape qui les
+  implémente les ajoute dans le même commit (jamais un paramètre accepté puis ignoré). Aucune méthode nouvelle, donc aucune clé au
+  catalogue des droits.
+- Garde (`src/backend/modules/meetings/minutes-export.ts`) : `templateId`, `odt` ou `pdf` → `UNSUPPORTED` avant toute lecture ou
+  écriture, jusqu'à l'étape 2.
+
+**Fichiers** : `src/core/contracts/api/meetings.ts`, `src/core/contracts/api/documents.ts`, `src/backend/modules/meetings/minutes-export.ts`
+(garde seulement), `tests/unit/cr-modele-contrat.test.ts` (nouveau), ce journal. Aucune migration.
+
+**Commandes et résultats** (résultats vérifiés, Linux) :
+
+- `node scripts/controle/check-overlaps.mjs --statique --chantier CR-MODELE` au début et à la fin : « aucun chevauchement trouvé »
+  (0 bloquant ; signalements déjà connus : attributions doubles SD/CR-MODELE sur `documents/**` et `docs/CONTRACTS.md`, CH-131).
+- Rouge d'abord : `npx vitest run tests/unit/cr-modele-contrat.test.ts` → 6 échecs sur 8 avant le contrat ; 8/8 après.
+- Mutation : garde neutralisée → l'essai `app.call` échoue (1 échec) ; garde rétablie.
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture : conformes ».
+- Témoins nommés, un à la fois, tous verts sans adaptation : `scr-a5-export` 4/4, `scr-a5b-doublon` 3/3, `scr-a6-docx` 3/3,
+  `coord-d267-docx-date` 1/1, `c1-compte-rendu-choix` (intégration 16/16, unit-web 14/14), `bao9-piece-smtp` 17/17,
+  `conn-m365-piece` 10/10. Autres appelants : `bao9-piece-commune` 9/9, `acces-canaux-reunion` 34/34,
+  `sondages-reunion-compte-rendu` 15/15, `equipe-droits-g1a-compilation` 36/36, `equipe-droits-g1a-sens-inchange` 1/1, `access`
+  26/26, `contrat-c5` 17/17, `contrat-k14` 23/23, `capture-declarations` 6/6, `contrats-bornes-sec-d7` 12/12.
+- Non exécuté : suite complète, e2e (hors consigne de l'étape 0).
+
+**Ce que l'étape 1 devra faire** : `minutes-sources.ts` (validation et résolution de la liste fermée sur ces constantes),
+`library-minutes.ts` (modèle neutre), publication sans rattachement d'un modèle marqué, refus `cr.*`/`reunion.*`/`@cr.sections`
+dans tout autre modèle, ajouts de schémas des points 3 à 5 avec leur implémentation, service interne de rendu reproductible à
+l'octet, PDF par le convertisseur existant ; essais rouges listés plus haut, plus « deux rendus égaux à l'octet » (l'empreinte du
+nom en dépend). **Étape 2** : remplacer la garde par le branchement (nom de pièce ci-dessus), point 6 (`listTemplates`
+`usage: 'minutes'`), écrans et guides ; garder les témoins nommés verts.
+
+**Choix de la session, à confirmer** (au plus prudent, réversibles) :
+
+1. Avec modèle, `format` obligatoire (pas de format implicite).
+2. Modèles admis : `docx` et `odt` seulement (`fodt`, `rtf`, variantes à macros exclues) ; pas de conversion croisée DOCX ↔ ODT.
+3. Empreinte du contenu dans le nom de la pièce (plutôt qu'un fragment d'identifiant du modèle) : garantit qu'aucune pièce périmée
+   n'est rendue, y compris quand le titre ou la date de la réunion change après publication — ce qu'un nom sans empreinte ne
+   garantissait pas.
+4. `generation.date` / `generation.author` / `generation.version` = date de publication, auteur de la publication, numéro de la
+   version (pas la date du jour) : rendu reproductible.
+5. Marque C-d : un brouillon sans correspondance reste un modèle ordinaire ; rattacher un modèle marqué à une méthode est refusé.
+6. Liste `@cr.sections` : filtre `all` seulement.
+7. Contrat des étapes 1-2 déclaré en commentaire, schémas ajoutés par l'étape qui implémente.
+
+**Questions** : (a) le nom de pièce avec empreinte (`…-m3-1a2b3c4d.docx`) convient-il à l'usage, ou faut-il un nom plus lisible
+avec un autre mécanisme d'unicité ? (b) `reunion.*` est lu au moment de l'export (comme le titre de l'export simple actuel) : figer
+ces valeurs à la publication demanderait une migration (hors chantier). (c) Rappel coordination : `docs/CONTRACTS.md` § 8, annonce
+P-6 à SD avant l'étape 1, commentaire de `connectors.ts` l. ~233 (`M365_MINUTES_FORMATS`) devenu inexact pour la zone des
+connecteurs (les courriels restent `docx | html`, ce qui est voulu par C-a).

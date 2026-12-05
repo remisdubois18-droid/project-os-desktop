@@ -204,6 +204,15 @@ export interface MinutesVersion {
   checksum: string;
 }
 
+/**
+ * Formats de `meetings.exportMinutes` (contrat v3, CR-MODELE) : `html` et `docx` sans modèle (inchangés) ; `docx`, `odt` et
+ * `pdf` avec un modèle de compte rendu. Ordre stable : les anciens d'abord.
+ */
+export const MINUTES_EXPORT_FORMATS = ['html', 'docx', 'odt', 'pdf'] as const;
+export type MinutesExportFormat = (typeof MINUTES_EXPORT_FORMATS)[number];
+/** Signes au plus du nom du modèle dans le nom de la pièce (`CR-<référence>-v<n>-<nom>-m<k>-<empreinte>.<ext>`). */
+export const MINUTES_TEMPLATE_NAME_MAX = 40;
+
 /** Résultat de l'export : pièce jointe rangée **ou** fichier écrit au chemin choisi. */
 export interface MinutesExport {
   fileName: string;
@@ -479,15 +488,47 @@ export const meetingsParams = {
    * Exporte une version **publiée** du compte rendu en HTML autonome (SCR-A5). Sans `targetPath` : copie rangée comme
    * pièce jointe de la réunion (`CR-<référence>-v<n>.html`, une seule par version). Avec `targetPath` : fichier écrit à
    * ce chemin, jamais dans l'espace ; un fichier existant n'est remplacé que si `overwrite` (fenêtre d'enregistrement).
+   *
+   * **Contrat v3 (CR-MODELE, D-282, CH-312)** — modèle de l'organisation, à côté des exports « sans modèle » (C-a) :
+   * - sans `templateId` : `html` (défaut) ou `docx`, à l'identique d'avant (SCR-A5, SCR-A6, courriels BAO-9 et CONN-M365-2) ;
+   *   `odt` et `pdf` sont refusés sans modèle (D-259 : pas de PDF simple) ;
+   * - avec `templateId` : `format` obligatoire, jamais `html` ; il doit être l'un de ceux que donne le format du modèle
+   *   (`MINUTES_TEMPLATE_OUTPUTS` de `documents.ts` : modèle `docx` → `docx` ou `pdf`, modèle `odt` → `odt` ou `pdf`), sinon
+   *   `VALIDATION` au module. Le modèle doit être un modèle de compte rendu (marque déduite de ses correspondances, C-d) avec
+   *   une version publiée ; la **dernière version publiée** sert. Le rendu lit seulement la liste de sources fermée (voir
+   *   `SourcePath`) sous les droits du compte de l'appel ; `pdf` = rendu dans le format du modèle puis conversion par le
+   *   convertisseur facultatif du poste (LibreOffice installé) ; absent → `UNSUPPORTED` avec un message (C-c) ;
+   * - nom du fichier avec modèle : `CR-<référence>-v<n>-<modèle>.<ext>`, où `<modèle>` = `<nom>-m<k>-<empreinte>` : `<nom>` est
+   *   le nom du modèle au moment de l'export, borné à `MINUTES_TEMPLATE_NAME_MAX` signes, `<k>` le numéro de sa version publiée
+   *   utilisée, `<empreinte>` les 8 premiers signes hexadécimaux du SHA-256 du fichier rendu dans le format du modèle (DOCX ou
+   *   ODT, avant toute conversion PDF) ; le tout passé par `safeFileName`, l'empreinte et l'extension jamais tronquées. Le rendu
+   *   est reproductible à l'octet (dates d'entrées fixes comme CH-154 ; aucune lecture de l'horloge : `generation.*` vient de
+   *   la version publiée). Une pièce par version de compte rendu, format, modèle et contenu : une pièce de même nom est rendue
+   *   telle quelle (unicité par le nom, comme SCR-A5b) ; si le modèle change de version, est renommé, ou si une donnée lue
+   *   (titre ou date de la réunion, nom du projet…) a changé, le nom change et une **nouvelle** pièce est rangée, l'ancienne
+   *   restant intacte : jamais une pièce périmée rendue pour la bonne, même pour deux modèles de même nom ;
+   * - garde de l'étape 0 : tant que l'étape 2 n'a pas branché le rendu, tout appel avec `templateId` est refusé (`UNSUPPORTED`,
+   *   `minutes-export.ts`), rien n'est écrit.
    */
-  'meetings.exportMinutes': z.strictObject({
-    meetingId: idSchema,
-    version: z.number().int().min(1),
-    /** Format du fichier : `html` par défaut, `docx` (Word, SCR-A6 ; nom `CR-<référence>-v<n>.docx`). */
-    format: z.enum(['html', 'docx']).optional(),
-    targetPath: z.string().min(1).max(4096).optional(),
-    overwrite: z.boolean().optional(),
-  }),
+  'meetings.exportMinutes': z
+    .strictObject({
+      meetingId: idSchema,
+      version: z.number().int().min(1),
+      /** Format du fichier : `html` par défaut, `docx` (Word, SCR-A6 ; nom `CR-<référence>-v<n>.docx`) ; `odt`, `pdf` avec un modèle seulement. */
+      format: z.enum(MINUTES_EXPORT_FORMATS).optional(),
+      /** Modèle de compte rendu de l'organisation (contrat v3) ; absent : export simple, inchangé. */
+      templateId: idSchema.optional(),
+      targetPath: z.string().min(1).max(4096).optional(),
+      overwrite: z.boolean().optional(),
+    })
+    .refine((p) => p.templateId !== undefined || (p.format !== 'odt' && p.format !== 'pdf'), {
+      message: 'Les formats ODT et PDF passent par un modèle de compte rendu : choisissez un modèle, ou exportez en Word ou en page web.',
+      path: ['format'],
+    })
+    .refine((p) => p.templateId === undefined || (p.format !== undefined && p.format !== 'html'), {
+      message: 'Avec un modèle, choisissez le format Word, ODT ou PDF (la page web se fait sans modèle).',
+      path: ['format'],
+    }),
 
   /* ---- R-48 : invitations et copies de réunion (branché au lot L4 ; copies remises en L4.4+, lues en L4.8) */
   ...meetingsR48Params,
