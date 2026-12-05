@@ -8,6 +8,7 @@
 - **Mission** : distribuer et inspecter uniquement la passerelle Python Project OS,
   son manifeste et les deux sondes synthétiques de capacité du lecteur ODB.
 - **Intégration locale** : Distribution bornée des quatre ressources ODB intégrés dans 88be8801 le 13 octobre 2026 ; qualification composée favorable, preuves/QUALIFICATION_COMPOSEE.json et revue-moment-c-qualification-composee.md (dossier corrections-project-os-2026-10-12). Chantier actif, relançable ; limites ONE/XLSB/Windows et ODB partiel maintenues.
+- **Note d'état (2026-12-05, D-282)** : accord A/B du 13 octobre ; chantier **clos le 2026-12-05 (D-282)**, rien ne reste dans ses fichiers ; les restes de l'ensemble ODB (documents, conduite hors Debian 13, essais réels préparés) sont repris par ODB-FINALISATION (`docs/chantiers/ODB-FINALISATION.md`). La preuve réelle sur Debian 13 attend la question ouverte P1 du propriétaire ; rien n'est dit « répondu » pour ce volet.
 
 ## Fichiers attribués (seuls modifiables)
 
