@@ -1416,7 +1416,7 @@ export class ImportService {
 
   private batchRow(id: string): BatchRow {
     const row = this.s.db.get<BatchRow>('SELECT * FROM import_batches WHERE id = ?', id);
-    if (!row) throw new PosError('NOT_FOUND', `Lot d’import introuvable : ${id}`);
+    if (!row) throw this.unknownBatch(id);
     return row;
   }
 
@@ -1510,6 +1510,47 @@ export class ImportService {
       revertReason: b.revert_reason,
       revertible: { ok: reasons.length === 0, reasons },
     };
+  }
+
+  /**
+   * SEC-4A (Q1 de la coordination, D-267 au plus strict) : le compte de l'appel lit-il tout le projet, sans condition ?
+   * Fiche du projet et tout élément (décision (a) : `reads.project && reads.allItems`, cibles « projet » seulement) : ni
+   * invitation, ni copie détenue (jamais de cible d'espace, voir `reads.ts`), ni portées « type » couvrantes. Mode
+   * individuel : toujours vrai. Décision qui échoue : non (côté prudent ; le lot est caché et répond comme un identifiant
+   * inconnu, jamais par une erreur qui lui serait propre).
+   */
+  private readsWholeProject(projectId: string): boolean {
+    try {
+      const reads = readDecider(this.s, 'import', this.guests);
+      return reads.project(projectId) && reads.allItems(projectId);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Lots du projet tels que l'API les montre (`imports.list`, SEC-4A) : aucun pour un compte qui ne lit pas tout le
+   * projet (nom du fichier, nombres, auteur et motif d'annulation sont des données du projet entier).
+   */
+  listShown(projectId: string): ImportBatch[] {
+    this.s.projects.get(projectId);
+    return this.readsWholeProject(projectId) ? this.list(projectId) : [];
+  }
+
+  /**
+   * Le lot existe-t-il sans être montré au compte de l'appel (`imports.get`, `imports.exportReport`, SEC-4A) ? Lot
+   * introuvable : faux (la lecture répond « introuvable »). La garde vit ici et dans les gestionnaires, jamais dans
+   * `get()` : la lecture interne sert de réponse à l'import, à l'annulation et à l'enregistrement de documents, dont
+   * l'écriture est déjà validée.
+   */
+  hidden(id: string): boolean {
+    const row = this.s.db.get<{ project_id: string }>('SELECT project_id FROM import_batches WHERE id = ?', id);
+    return !!row && !this.readsWholeProject(row.project_id);
+  }
+
+  /** Refus d'un identifiant de lot inconnu (texte unique du module). */
+  unknownBatch(id: string): PosError {
+    return new PosError('NOT_FOUND', `Lot d’import introuvable : ${id}`);
   }
 
   list(projectId: string): ImportBatch[] {
@@ -1631,7 +1672,12 @@ export class ImportService {
     }
   }
 
-  exportReport(id: string, targetPath: string, overwrite?: boolean | undefined): { path: string; replaced: boolean } {
+  /**
+   * Compte rendu CSV d'un lot. SEC-4A (R1) : le détail est lu par l'appelant, par l'appel filtré (`imports.get` en appel
+   * imbriqué : contrôles, garde « lit tout le projet » et filtre des droits ; aucune seconde règle ici), après le
+   * contrôle de la destination ; jamais par la lecture interne `get()`.
+   */
+  async exportReport(read: () => Promise<ImportBatchDetail>, targetPath: string, overwrite?: boolean | undefined): Promise<{ path: string; replaced: boolean }> {
     // Destination contrôlée par l'aide commune des exports (R-41) : jamais dans l'espace (un compte rendu ne remplace
     // ni la base ni un fichier d'un projet, R3-K-2) ; remplacement atomique seulement s'il a été confirmé.
     const target = prepareExportTarget(targetPath, {
@@ -1640,7 +1686,7 @@ export class ImportService {
       what: 'Le compte rendu d’import',
       example: 'C:\\Users\\vous\\Documents\\compte-rendu.csv',
     });
-    const text = reportCsv(this.get(id));
+    const text = reportCsv(await read());
     const bom = '﻿';
     // Écriture commune des exports : un fichier de l'utilisateur voisin de la cible n'est jamais touché.
     const written = writeExportFile(target, bom + text, 'Le compte rendu n’a pas pu être écrit à cet emplacement.');

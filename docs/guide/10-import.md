@@ -43,7 +43,9 @@ parcours e2e ni sur un `.mpp` réel ; les autres formats s'importent à plat.
 ![Aperçu](images/h02-apercu.webp)
 
 6. **Importer N lignes** (« Importer 1 ligne » s’il n’y en a qu’une) : tout est écrit en une fois. Le compte rendu peut être enregistré (**Exporter le compte
-   rendu…**).
+   rendu…**). En équipe, cet export demande de **lire tout le projet** : un compte qui n’en lit qu’une partie voit le
+   résultat de son import à l’écran, mais l’export du compte rendu lui répond comme pour un lot qui n’existe pas
+   (« Lot d’import introuvable », ou un refus d’accès si son rôle est limité à certains projets).
 
 ![Compte rendu](images/h03-compte-rendu.webp)
 
@@ -62,6 +64,11 @@ Une décision importée avec un statut « prise » est signalée ; l’import de
 
 Onglet **Imports** du projet : chaque lot est listé avec son auteur. **Annuler ce lot…** (motif obligatoire) défait
 les créations et mises à jour du lot.
+
+En équipe, les lots ne sont montrés qu’à un compte qui **lit tout le projet** (sa fiche et tous ses éléments, sans
+condition). Un compte qui n’en lit qu’une partie garde l’onglet **Imports**, mais sa liste reste vide, même pour un
+lot qu’il a lancé lui-même : il ne peut donc ni le revoir, ni l’annuler à l’écran, ni en exporter le compte rendu.
+Demandez-le à une personne qui lit tout le projet.
 
 ![Après annulation du lot](images/h06-annulation.webp)
 
