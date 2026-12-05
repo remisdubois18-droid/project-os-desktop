@@ -189,3 +189,101 @@ prudents et réversibles. Suite : étape 1.
 faite** : SD est en pause (D-282), aucune session SD n'est ouverte ; l'étape 1 écrit dans `src/backend/modules/documents/**` sous le
 jeton CH-131, gardé par CR-MODELE jusqu'à l'étape 2. Le choix 3 (nom de la pièce) attend le propriétaire : l'étape 1 garde le nom
 écrit à l'étape 0 sans l'étendre et ne rend aucune pièce visible tant que la garde de l'étape 0 reste en place.
+
+### Étape 1
+
+#### 2026-12-05 — Étape 1 (moteur), note de livraison *(session CR-MODELE, étape 1)*
+
+**UC couverts** (moteur seulement, sans écran ni export branché) : UC-32 (compte rendu d'une réunion avec le modèle de
+l'organisation), UC-23 (modèle de compte rendu importé, publié sans rattachement), UC-25 (remplissage depuis la version publiée).
+**Rien n'est visible de l'utilisateur** : la garde `UNSUPPORTED` de `minutes-export.ts` (étape 0) est en place, intacte ; aucune
+pièce n'est rangée ; le nom de la pièce (choix 3, en attente du propriétaire) n'est ni construit ni étendu : le service rend
+seulement ses parties déjà écrites au contrat (nom et version du modèle, empreinte du rendu natif).
+
+**Fait (résultat vérifié par les essais)** :
+
+- `src/core/documents/minutes-sources.ts` (nouveau, pur) : marque déduite C-d (`isMinutesTemplate` : sans rattachement et
+  correspondances de la dernière version nommant `cr.*`, `reunion.*` ou `@cr.sections`) ; catalogue de la liste fermée
+  (`minutesSourceCatalog`) ; validation contre la liste fermée (`validateMinutesBindings` : format `docx`/`odt` seulement, sources,
+  liste `@cr.sections` filtre `all` et colonnes `title|body|kind|key`, champ `reunion.fields.<clé>` de type `reference` refusé
+  quand le type est connu) ; refus des sources réservées dans un modèle rattaché (`reservedMinutesIssues`) ; résolution
+  (`resolveMinutesScalar`, `buildMinutesRenderModel`) depuis la **version publiée** seulement (`cr.participants` = texte de la
+  section `participants` de la version, jamais la liste vivante ; `generation.*` = publication ; sauts de ligne gardés) ; tout
+  chemin hors liste rendu absent, jamais lu ; clé et types du service interne (`MINUTES_RENDER_SERVICE`, `MinutesRenderService`).
+- `src/core/documents/library-minutes.ts` (nouveau) : modèle neutre `generique.compte_rendu_reunion` v1 et ses correspondances
+  fournies (`libraryBindings`) ; `library.ts` : `libraryTemplate` le trouve par sa clé (une ligne, plus son import).
+- `src/backend/modules/documents/service.ts` (passage limité) : `minutesSources`, `minutesMarked`, `minutesIssuesFor`,
+  `previewMinutes`, `minutesTemplateCheck`, `renderMinutesNative` (rendu natif réécrit avec des dates d'entrées fixes, ordre et
+  entrées stockées gardés : **égal à l'octet**) ; `validateBindingsOf` (modèle marqué → liste fermée) ; `publishTemplateVersion`
+  (modèle marqué publié sans rattachement, `validated_method_version` nul, historique « modèle de compte rendu de réunion ») ;
+  `issuesFor` (sources réservées refusées dans un modèle rattaché, motif explicite) ; `associateTemplate` (modèle marqué →
+  `CONFLICT`) ; `addFromLibrary` (correspondances fournies du modèle neutre, `[]` pour les autres : inchangé).
+- `src/backend/modules/documents/index.ts` (passage limité, sans migration) : `documents.sources` `{ usage: 'minutes',
+  meetingId? }` et `documents.previewTemplate` `meetingId`/`minutesVersion` lisent la réunion par `ctx.app.call('meetings.get')`
+  (refus propagé) ; service interne inscrit à l'ouverture de l'espace (`onSessionOpen`, précédent `PEOPLE_DIRECTORY_SERVICE`) :
+  modèle contrôlé **avant** toute lecture de la réunion, réunion lue par le lecteur donné (l'API sous le compte de l'appel), PDF
+  par `derivePdf` (famille texte) → `UNSUPPORTED` sans LibreOffice (C-c).
+- `src/core/contracts/api/documents.ts` (jeton CH-131) : points 3 et 5 du contrat ajoutés aux schémas **avec** leur
+  implémentation (union de `documents.sources` ; `previewTemplate` avec `meetingId` et `minutesVersion`, exclusifs de
+  `projectId` ; `TemplatePreview.mode` reçoit `'meeting'`). Point 4 sans changement de schéma ; point 6 (`listTemplates`
+  `usage: 'minutes'`) laissé à l'étape 2, comme prévu. Aucune méthode nouvelle, aucune clé au catalogue des droits.
+
+**Fichiers** : `src/core/documents/minutes-sources.ts` (nouveau), `src/core/documents/library-minutes.ts` (nouveau),
+`src/core/documents/library.ts`, `src/backend/modules/documents/service.ts`, `src/backend/modules/documents/index.ts`,
+`src/core/contracts/api/documents.ts`, `tests/unit/cr-modele-sources.test.ts` (nouveau), `tests/integration/cr-modele-rendu.test.ts`
+(nouveau), ce journal. Aucune migration ; `migrations-frozen` inchangé ; `docs/CONTRACTS.md`, registre, `.github/`,
+`src/core/access/**`, `minutes-export.ts` non touchés.
+
+**Commandes et résultats** (Linux, résultats vérifiés) :
+
+- `node scripts/controle/check-overlaps.mjs --statique --chantier CR-MODELE` au début : « aucun chevauchement trouvé » (signalements
+  déjà connus : attributions doubles SD/CR-MODELE, CH-131, CH-134 ; `TemplatesPage.tsx` à l'étape 2). À la fin : voir ci-dessous.
+- Rouge d'abord : `cr-modele-sources` sans le module → échec de l'import (aucun essai exécutable) ; `cr-modele-rendu` sur la base
+  sans `service.ts`, `index.ts`, `documents.ts` de l'étape → **12 échecs sur 12**. Après : `cr-modele-sources` **11/11**,
+  `cr-modele-rendu` **13/13** (dont le PDF réel par le LibreOffice du poste d'essai ; essai sauté là où il manque).
+- Mutations, une par refus, toutes tuées : source hors liste acceptée ; `cr.*` acceptée dans un modèle ordinaire ; PDF rendu en
+  Word sans convertisseur ; réunion lue directement sans l'API (lecture privilégiée) — le rendu permis reste vert, seul le refus
+  la détecte ; contrôle du format `docm` retiré (au rendu et à la validation) ; version non publiée prise au brouillon ; version
+  demandée remplacée par la dernière ; participants pris dans la liste vivante ; champ `reference` lu ; rattachement d'un modèle
+  marqué ; aperçu « réunion » d'un modèle ordinaire ; rendu d'un modèle ordinaire ; format croisé DOCX → ODT ; dates d'entrées
+  non fixées (reproductibilité). Deux mutants ont d'abord survécu (rattachement masqué par la règle « déjà publié », rendu d'un
+  modèle ordinaire non essayé) : essais renforcés, puis tués.
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d'architecture : conformes » ;
+  `node scripts/build.mjs` : « Build terminé ».
+- Témoins, un fichier à la fois, tous verts sans adaptation : intégration `documents-*` (21 fichiers, de 1/1 à 32/32, dont
+  `documents` 32/32 et `documents-replication-deux-postes` 27/27), unitaires `documents*` (5 fichiers), unit-web `documents-*` (3)
+  et `minutes-motif` 3/3, `scr-a5-export` 4/4, `scr-a5b-doublon` 3/3, `scr-a6-docx` 3/3, `minutes-*` unitaires (5 fichiers),
+  `cr-modele-contrat` 8/8, `migrations-frozen` 176 passés, 1 sauté (inchangé). Autres appelants des schémas touchés :
+  `bao13-bibliotheque` 13/13, `doc-modeles-deux-postes` 16/16, `equipe-droits-g1a-compilation` 36/36,
+  `equipe-droits-g1a-sens-inchange` 1/1, `sm19-modele-herite` 7/7, `acces-fuites-imports-apercu` 5/5.
+- Contrôle statique de fin : « aucun chevauchement trouvé » (mêmes signalements qu'au début).
+- Non exécuté : suite complète, e2e (dont `tests/qualite/droits-balayage.spec.ts`, qui sonde les schémas élargis de
+  `documents.sources` et `documents.previewTemplate` : à faire au moment C par la fusion à blanc complète), `npm run licenses`
+  (aucune dépendance ajoutée).
+
+**Limites** :
+
+- Le service interne ne contrôle pas lui-même un droit sur le modèle (modèle d'espace, comme `documents.getTemplate`) : le droit
+  de l'export est celui de `meetings.exportMinutes`, contrôlé par l'appel à l'étape 2 ; la réunion est toujours lue par l'API.
+- `reunion.fields.<clé>` : refus d'un champ `reference` à la validation seulement quand on connaît le type (catalogue avec
+  `meetingId`) ; sans réunion, accepté par sa forme et **jamais rendu** (contrôle au rendu, essayé).
+- Le catalogue `{ usage: 'minutes', meetingId }` donne les sections de la dernière version publiée (ou du brouillon s'il n'y en a
+  aucune) : ce sont seulement des clés et des titres, lus par `meetings.get` sous le compte de l'appel.
+- Rendu PDF : dérivé du rendu natif par LibreOffice ; le PDF lui-même n'est pas reproductible à l'octet (l'empreinte du nom porte
+  sur le rendu natif, comme écrit au contrat).
+
+**Choix de la session, à confirmer** (au plus prudent, réversibles) :
+
+1. Modèle neutre **hors** de la liste `documents.library` (catalogue d'avant et témoins inchangés), ajouté par sa clé
+   `generique.compte_rendu_reunion` ; l'écran de l'étape 2 décide où le proposer. `library.ts` reçoit une ligne et son import.
+2. Un modèle de compte rendu au brouillon qui retire toutes ses sources de compte rendu redevient ordinaire (C-d) : son rendu est
+   alors refusé même si une version publiée en avait.
+3. Le contrôle du modèle (marque, format, version publiée, liste fermée revalidée) précède toute lecture de la réunion ; le format
+   `docm` et les autres variantes sont refusés à la validation, à la publication et au rendu (`VALIDATION`).
+4. Aperçu « réunion » : permis pour un brouillon de modèle marqué ; les problèmes de liste fermée vont au rapport, sans refus ;
+   les sources hors liste y sont absentes, jamais lues.
+
+**Questions** : (a) choix 3 de l'étape 0 (empreinte dans le nom de la pièce) toujours en attente du propriétaire : l'étape 2 en
+dépend ; (b) où proposer le modèle neutre (bibliothèque visible ou écran des modèles de compte rendu) ; (c) coordination :
+`docs/CONTRACTS.md` § 8 à compléter des points 3 et 5 désormais aux schémas (`documents.sources` union, `previewTemplate`
+`meetingId`/`minutesVersion`, `TemplatePreview.mode` `'meeting'`).

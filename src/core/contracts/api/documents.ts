@@ -384,8 +384,11 @@ export interface BindingValidation {
 /** Aperçu d'un modèle rendu avec des données d'exemple ou celles d'un projet. */
 export interface TemplatePreview {
   versionId: string;
-  /** `sample` : valeurs d'exemple (libellés des sources) ; `project` : données réelles du projet. */
-  mode: 'sample' | 'project';
+  /**
+   * `sample` : valeurs d'exemple (libellés des sources) ; `project` : données réelles du projet ; `meeting` (CR-MODELE,
+   * point 5) : réunion et version publiée de son compte rendu, lues sous le compte de l'appel (modèle de compte rendu).
+   */
+  mode: 'sample' | 'project' | 'meeting';
   paragraphs: string[];
   report: GenerationReport;
 }
@@ -778,7 +781,11 @@ const recordedTemplateVersionSchema = z
 
 export const documentsParams = {
   /** Données disponibles pour un type de document (version de méthode : dernière publiée par défaut). */
-  'documents.sources': z.strictObject({ methodKey: z.string().min(1), methodVersion: z.string().min(1).optional(), typeKey: z.string().min(1) }),
+  'documents.sources': z.union([
+    z.strictObject({ methodKey: z.string().min(1), methodVersion: z.string().min(1).optional(), typeKey: z.string().min(1) }),
+    /** CR-MODELE (point 3) : catalogue d'un modèle de compte rendu ; avec `meetingId`, sections et champs de cette réunion (lue sous le compte de l'appel). */
+    z.strictObject({ usage: z.literal('minutes'), meetingId: idSchema.optional() }),
+  ]),
 
   'documents.listTemplates': z
     .strictObject({
@@ -1100,7 +1107,15 @@ export const documentsParams = {
    */
   'documents.publishTemplateVersion': z.strictObject({ versionId: idSchema, methodVersion: z.string().min(1).optional() }),
   'documents.discardTemplateDraft': z.strictObject({ versionId: idSchema }),
-  'documents.previewTemplate': z.strictObject({ versionId: idSchema, projectId: idSchema.optional() }),
+  /**
+   * Aperçu : exemple, projet (`projectId`) ou, pour un modèle de compte rendu (CR-MODELE, point 5), réunion (`meetingId`, lue
+   * sous le compte de l'appel) et version **publiée** de son compte rendu (`minutesVersion`, la dernière par défaut) ;
+   * `meetingId` et `projectId` s'excluent, `minutesVersion` exige `meetingId`.
+   */
+  'documents.previewTemplate': z
+    .strictObject({ versionId: idSchema, projectId: idSchema.optional(), meetingId: idSchema.optional(), minutesVersion: z.number().int().min(1).optional() })
+    .refine((p) => p.projectId === undefined || p.meetingId === undefined, { message: 'Aperçu sur un projet ou sur une réunion, pas les deux.', path: ['meetingId'] })
+    .refine((p) => p.minutesVersion === undefined || p.meetingId !== undefined, { message: 'Une version de compte rendu se choisit avec sa réunion.', path: ['minutesVersion'] }),
 
   /**
    * **Méthode interne de rejeu** (DOC-0 : contrat posé, rien n'est encore implémenté) : écrit les lignes d'un document
