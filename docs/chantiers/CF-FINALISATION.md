@@ -92,4 +92,34 @@
 **Jamais** (toutes tranches) : le registre, `.github/`, un fichier des droits hors de la ligne de `catalog.ts` permise à T1,
 `src/backend/modules/sync/**` hors de la ligne de classement de T1, une dépendance GPL ou AGPL.
 
+## Corrections de la relecture du moment A (prévalent sur le texte ci-dessus) *(Orchestrateur, moment A, D-282.)*
+
+Relecture indépendante (niveau 3, Fable 5.2) : « prête avec corrections » ; contrôle automatique : aucun chevauchement.
+
+- **C1 (T3, T4) — fichiers communs en plus de `descriptors/index.ts`**, attribués aux deux tranches, intégration **T3 puis T4** :
+  `tests/unit-web/connectors-source-form.test.ts` (nombre de descripteurs l. ~251 et son titre l. ~244, listes l. ~69 et ~77-78) ;
+  `tests/unit/connectors-verification.test.ts` (liste exacte du catalogue l. ~136-157, une ligne par entrée nouvelle) ;
+  `docs/guide/12-connecteurs-assistants.md` (tableau l. ~10-11, une ligne par outil ; déjà attribué à T1 pour une phrase :
+  intégration **T1, puis T3, puis T4** pour ce fichier).
+- **C2 (T3, T4)** : ne pas « séparer GitHub de GitLab » : **ajouter une entrée `github`** dans `src/core/connectors/catalog/github.ts` ;
+  l'entrée combinée `github-gitlab` garde son identifiant et son état « conçu » (`tests/unit/connectors-contract.test.ts` l. ~96-100,
+  précédent CONN-S3a) ; corriger le commentaire l. ~2-4. Pour T4, `src/core/connectors/catalog.ts` demande deux lignes (import
+  l. ~24-36 et liste l. ~130-136).
+- **C3 (T1)** : `linkKeyMismatch` (clé présente mais d'un autre identifiant) : réinitialisation permise, clé présente gardée ; essai et
+  défaut nommé à écrire (fiche CF l. ~4906-4908, « non sondé »). Refus nommés et essayés : clé lisible → `linkKeyPresent` ; coffre
+  verrouillé → refus ; aucun coffre → rien de changé ; `rev` ancienne → `CONFLICT`. La méthode entre aussi dans `CONNECTION_BY_ID`
+  de `src/backend/modules/connectors/access.ts` (l. ~30-41), sinon la cible d'accès n'est pas résolue.
+- **C4 (T1)** : l'historique et la trace ne portent ni clé, ni identifiant de clé, ni empreinte, ni valeur reçue (essai) ; l'action
+  réutilise `updated` ; `action-labels.ts` n'est pas touché.
+- **C5 (registre, coordination)** : `cf-fin-t1` (ex `cf-CF-Tb`) passe avant `sd-FUITE-PC` dans la file de `recovery-fields.ts`, par
+  passage étroit annoncé (une ligne de classement ; précédents D-152, D-233) ; son rang dans la file de `catalog.ts` est venu.
+  Lignes de fonctions « prévu » ajoutées : `UC39.reinitialiser-comparaison`, `UC39.github`, `UC39.glpi` (responsable CF-FINALISATION).
+
+## Annonces P-6 (2026-12-05) *(Orchestrateur, moment A, D-282.)*
+
+- À EQUIPE-DROITS : une ligne `a(...)` de niveau administrateur (`nature 'admin'`, comme `connectors.setSecret`, `clearSecret`,
+  `setPolicy`) ajoutée à `src/core/access/catalog.ts` pour `connectors.rekeyLinks` (CF-FINALISATION T1) ; aucun droit élargi.
+- À SD : une ligne de classement `station(STATION_CONNECTION)` ajoutée à `src/backend/modules/sync/recovery-fields.ts` pour
+  `connectors.rekeyLinks` (comme `setPolicy`), par passage étroit avant `sd-FUITE-PC`.
+
 ## Journal
