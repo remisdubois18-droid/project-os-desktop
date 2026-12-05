@@ -57,11 +57,11 @@ async function world() {
   };
   const individual = await exportTo(batch.id);
   const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-  const member = async (name: string, permissions: AccessPermission[]) => {
+  const member = async (name: string, permissions: AccessPermission[], scope: { kind: 'workspace' } | { kind: 'project'; projectId: string } = WS) => {
     await app.call('access.selectAccount', { accountId: owner.id });
     const acc = await app.call('access.createAccount', { name });
     const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
+    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
     await app.call('access.selectAccount', { accountId: acc.id });
     return acc;
   };
@@ -85,6 +85,20 @@ describe('SEC-4A R1 : compte rendu d’import écrit depuis le détail filtré',
     for (const x of ['SECRET', w.batch.id, w.alpha.id, w.ref]) expect(JSON.stringify(seen)).not.toContain(x);
     expect(seen).toEqual({ answer: unknown.answer, bytes: null });
     expect(unknown.bytes).toBeNull();
+  }, 120_000);
+
+  it('rôle de Pia limité au projet Alpha : export d’un lot caché refusé comme celui d’un identifiant inconnu (refus de l’export, pas de la lecture)', async () => {
+    const w = await world();
+    await w.member('Pia', [group('projects'), group('imports'), readType('decision')], { kind: 'project', projectId: w.alpha.id });
+    const unknown = await w.exportTo(newId());
+    expect(unknown).toMatchObject({ answer: { code: 'FORBIDDEN', details: { capability: 'imports.exportReport', projectId: null } }, bytes: null });
+    const seen = await w.exportTo(w.batch.id);
+    for (const x of ['SECRET', w.batch.id, w.alpha.id, w.ref]) expect(JSON.stringify(seen)).not.toContain(x);
+    expect(seen).toEqual(unknown);
+    // Destination dans l'espace : même réponse pour le lot caché et pour un identifiant inconnu.
+    const inside = join(w.dir, 'files', 'documents', 'x.csv');
+    const tryInside = async (id: string) => JSON.parse(JSON.stringify(await failure(w.app.call('imports.exportReport', { id, targetPath: inside }))).replaceAll(id, '<id>')) as unknown;
+    expect(await tryInside(w.batch.id)).toEqual(await tryInside(newId()));
   }, 120_000);
 
   it('destination contrôlée avant la lecture du lot : dans l’espace, même refus pour un lot caché, un lot inconnu et un lot lu', async () => {

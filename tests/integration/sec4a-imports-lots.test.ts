@@ -137,6 +137,27 @@ describe('SEC-4A R2 : lots d’import montrés seulement à qui lit tout le proj
     expect((await w.app.call('imports.list', { projectId: w.alpha.id })).map((b) => [b.fileName, b.createdBy])[0]).toEqual(['decisions-de-dora.csv', 'Dora']);
   }, 120_000);
 
+  it('rôle de Pia limité au projet Alpha (décisions seulement) : identifiant inconnu refusé par le contrôle d’accès, lot caché refusé à l’identique, trace comprise', async () => {
+    const w = await world();
+    await w.member('Pia', [group('projects'), group('imports'), readType('decision')], { kind: 'project', projectId: w.alpha.id });
+    const denials = () => w.app.requireSession().db.all<{ data: string }>("SELECT data FROM events WHERE action = 'access.denied'");
+    const unknownId = newId();
+    const before = denials().length;
+    const unknown = await w.answer(unknownId);
+    // Réponse d'un identifiant inconnu pour Pia (relevée par l'essai) : refus neutre du contrôle d'accès, avant le module.
+    expect(unknown).toMatchObject({ code: 'FORBIDDEN', details: { capability: 'imports.get', projectId: null } });
+    await w.answer(unknownId);
+    const afterUnknown = denials().length;
+    expect(await w.hidden()).toEqual(unknown);
+    const afterFirst = denials().length;
+    await w.answer(w.risks.id);
+    await w.answer(w.risks.id);
+    // Même trace : un refus inscrit par identifiant demandé, répété ou non ; aucune trace ne nomme le lot ni le projet.
+    expect([afterUnknown - before, denials().length - afterFirst]).toEqual([1, 0]);
+    const text = JSON.stringify(denials());
+    for (const x of [w.risks.id, w.actions.id, w.alpha.id]) expect(text).not.toContain(x);
+  }, 120_000);
+
   it('portées « type » couvrant tous les types (Tom) : lots d’Alpha cachés ; lecteur de tout Beta seulement (Bea) : refusé en amont', async () => {
     const w = await world();
     const types = (await w.app.call('methods.get', { key: 'test.sec4a', version: w.alpha.methodVersion })).definition.objectTypes.map((t) => t.key);
