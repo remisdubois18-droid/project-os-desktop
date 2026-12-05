@@ -123,3 +123,29 @@ Relecture indépendante (niveau 3, Fable 5.2) : « prête avec corrections » ; 
   `connectors.rekeyLinks` (comme `setPolicy`), par passage étroit avant `sd-FUITE-PC`.
 
 ## Journal
+
+### T4 — GLPI
+
+**Note de livraison (2026-12-05, session T4, branche `claude/cf-fin-t4`).**
+
+- **Résultat vérifié — étape 0** : `docs/chantiers/CONN-GLPI.md`. L'API historique de GLPI (`apirest.php`) exige une ouverture de
+  session (`initSession`, `Authorization: user_token …`, `App-Token` facultatif) puis l'en-tête `Session-Token` sur toute autre
+  adresse ; l'API v2 (GLPI 11 et suivants) exige un jeton OAuth2 à secret de client. Le moteur des sources REST
+  (`descriptor.ts`, `remote.ts`, `sources/rest.ts`, `paging.ts`) n'envoie qu'un secret du coffre tel quel et refuse `oauth2` :
+  **non exprimable sans changer le contrat du descripteur ni le moteur** (écarts E1 à E6 de la note ; pagination `range` aussi
+  absente).
+- **Arrêt conforme à la consigne** : aucun descripteur, aucune entrée de catalogue, aucun serveur simulé, aucun essai ; aucune ligne
+  de `descriptors/index.ts`, `catalog.ts`, `connectors-source-form.test.ts`, `connectors-verification.test.ts` ni du guide 12 n'est
+  touchée par T4 (C1 sans objet pour T4 ; l'ordre d'intégration T1, T3 n'attend plus rien de T4 hormis cette note et ce journal).
+- **UC** : UC-39 (GLPI : non couvert ; étude seulement). **Fichiers modifiés** : `docs/chantiers/CONN-GLPI.md` (nouveau), cette
+  sous-section du journal.
+- **Vérifications exécutées** : lecture du moteur sur `8af52b1` ; documentation et code de GLPI consultés (dépôt
+  `glpi-project/glpi`) ; recherche de travaux existants (aucune occurrence dans `src/`, aucune branche distante ni commit citant
+  GLPI) ; `node scripts/controle/check-overlaps.mjs --statique --chantier CF-FINALISATION` au début et à la fin : « aucun
+  chevauchement trouvé ». Typecheck, frontières, vitest, construction et e2e **non lancés** : aucun code n'a été écrit.
+- **Licences** : rien d'ajouté ; GLPI (licence GPL) ne serait qu'un serveur appelé par HTTP, jamais du code incorporé.
+- **Décisions ouvertes (propriétaire)** : voie A (étape d'ouverture de session et pagination `range` dans le moteur, niveau 3), B
+  (OAuth2 de l'API v2), C (profil d'import par fichier, hors zone CF), D (pas de GLPI dans cette version) ; version de GLPI
+  installée (O-G1), API et `App-Token` activés (O-G2). **Choix de la session, à confirmer** : recommander C d'abord, puis A selon la
+  version ; l'entrée GLPI reste absente du catalogue (état le plus prudent et réversible). La fonction `UC39.glpi` reste « prévu »
+  au registre (non touché).
