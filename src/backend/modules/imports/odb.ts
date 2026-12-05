@@ -29,6 +29,8 @@ const CONFIG = 'urn:oasis:names:tc:opendocument:xmlns:config:1.0';
 const DB_ELEMENTS = new Set(['data-source', 'connection-data', 'connection-resource', 'login', 'driver-settings',
   'application-connection-settings', 'table-filter', 'table-include-filter', 'table-filter-pattern', 'queries', 'forms', 'reports',
   'data-source-settings', 'data-source-setting', 'data-source-setting-value']);
+/** Conduite montrée à tout poste sans lecteur ODB : aucune clé technique, même principe que le refus des `.ods`. */
+const ODB_CONDUITE = 'Les bases LibreOffice (.odb) ne sont pas lues sur ce poste. Ouvrez la base dans LibreOffice Base, copiez la table dans Calc, enregistrez-la en XLSX ou CSV, puis importez ce fichier.';
 const reject = (code: OdbStatusCode, message: string, unsupported = false): never => { throw new PosError(unsupported ? 'UNSUPPORTED' : 'VALIDATION', message, { reason: code }); };
 const reasonOf = (error: unknown): string | undefined => {
   const detail = error instanceof PosError ? error.details : undefined;
@@ -228,7 +230,7 @@ async function verifyInterpreters(runtime: VerifiedOdbRuntime, run: typeof runEx
 
 async function installedRuntime(configurationDirectory: string): Promise<VerifiedOdbRuntime> {
   const release = readFileSync('/etc/os-release', 'utf8');
-  if (!/^ID=debian$/m.test(release) || !/^VERSION_ID="?13"?$/m.test(release)) return reject('PLATFORM_UNSUPPORTED', 'Le lecteur ODB est qualifié uniquement pour Debian 13 amd64.', true);
+  if (!/^ID=debian$/m.test(release) || !/^VERSION_ID="?13"?$/m.test(release)) return reject('PLATFORM_UNSUPPORTED', ODB_CONDUITE, true);
   const config = writeOdbPrivateConfiguration(configurationDirectory);
   const bwrapPath = '/usr/bin/bwrap';
   if (!existsSync(bwrapPath)) return reject('SANDBOX_UNAVAILABLE', 'Bubblewrap 0.12.0 est requis pour lire les bases ODB.', true);
@@ -257,7 +259,7 @@ export function createOdbReader(port: OdbReaderPort = {}) {
   const run = port.run ?? runExternal;
   const platform = port.platform ?? process.platform, architecture = port.architecture ?? process.arch;
   async function withRuntime<T>(action: (root: string, c: Component, runtime: VerifiedOdbRuntime) => Promise<T>): Promise<T> {
-    if (platform !== 'linux' || architecture !== 'x64') return reject('PLATFORM_UNSUPPORTED', 'La lecture ODB est disponible uniquement sur le profil Linux Debian 13 amd64 qualifié. Windows n’est pas activé.', true);
+    if (platform !== 'linux' || architecture !== 'x64') return reject('PLATFORM_UNSUPPORTED', ODB_CONDUITE, true);
     const c = component(port);
     const root = mkdtempSync(join(tmpdir(), 'project-os-odb-'));
     try {
