@@ -169,14 +169,19 @@ describe('AP-FIN-B2 : classes nommées dans la trace d’un envoi réussi', () =
     expect(JSON.stringify(result.run)).not.toContain(String(AMOUNT));
   });
 
-  it('valeur inattendue dans la colonne (écrite hors de Project OS) : seules les clés de classe connues sont rendues', async () => {
+  it('valeur inattendue dans la colonne (écrite hors de Project OS) : null (« on ne sait pas »), jamais la valeur ni une liste réduite', async () => {
     const c = await connect(['project']);
     await seed();
     const result = await askAll(projectInput(c.id));
-    db().run('UPDATE provider_runs SET classes = ? WHERE id = ?', JSON.stringify(['project.amounts', 'valeur 736251', 42]), result.run.id);
-    expect((await app.call('providers.askRuns', { projectId }))[0]!.classes).toEqual(['project.amounts']);
-    db().run('UPDATE provider_runs SET classes = ? WHERE id = ?', '{pas du json', result.run.id);
-    expect((await app.call('providers.askRuns', { projectId }))[0]!.classes).toBeNull();
+    const classesOf = async () => (await app.call('providers.askRuns', { projectId }))[0]!.classes;
+    db().run('UPDATE provider_runs SET classes = ? WHERE id = ?', JSON.stringify(['project.amounts', 'project.people', 'project.amounts']), result.run.id);
+    expect(await classesOf()).toEqual(['project.people', 'project.amounts']);
+    for (const odd of [JSON.stringify(['project.amounts', 'valeur 736251']), JSON.stringify(['project.amounts', 42]), JSON.stringify({ k: 'project.amounts' }), '{pas du json']) {
+      db().run('UPDATE provider_runs SET classes = ? WHERE id = ?', odd, result.run.id);
+      const runs = await app.call('providers.askRuns', { projectId });
+      expect(runs[0]!.classes, odd).toBeNull();
+      expect(JSON.stringify(runs), odd).not.toContain('736251');
+    }
   });
 });
 
@@ -199,6 +204,11 @@ describe('migration providers.0008_runs_classes : une base d’avant reste lisib
       migrate(legacy, modules(7), '0.0.0-test', AT);
       legacy.run(`INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by) VALUES ('m', '1', 'published', 'builtin', 'M', '', '{}', 'x', ?, 'u')`, AT);
       legacy.run(`INSERT INTO projects (id, name, method_key, method_version, status, created_at, created_by, updated_at, updated_by) VALUES ('pa', 'A', 'm', '1', 'active', ?, 'u', ?, 'u')`, AT, AT);
+      legacy.run(
+        `INSERT INTO provider_configs (id, provider_id, label, base_url, model, options, enabled, consent, rev, created_at, created_by, updated_at, updated_by) VALUES ('c1', 'openai', 'Ma connexion', 'https://api.exemple', 'm', '{}', 1, NULL, 1, ?, 'u', ?, 'u')`,
+        AT,
+        AT,
+      );
       legacy.run(
         `INSERT INTO provider_runs (id, config_id, project_id, assistant, task, account_id, at, by_name, destination, model, sent_chars, sent_sha256, outcome, error, error_kind, proposal_ids, warnings, usage)
          VALUES ('r1', 'c1', 'pa', 'project', 'project.question', NULL, ?, 'Alix', 'hors du poste', 'm', 10, ?, 'answered', NULL, NULL, '[]', '[]', NULL)`,
