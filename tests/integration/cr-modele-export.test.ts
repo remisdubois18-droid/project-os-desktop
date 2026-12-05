@@ -9,7 +9,7 @@
  * - R5 : libellé de `cr.meetingType` quand le type a changé après la publication ;
  * - les anciens exports (HTML, Word simple) restent inchangés.
  */
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -224,6 +224,10 @@ describe('R3 : la lecture de la réunion passe par ctx.app.call', () => {
     await expect(exportMinutes(ctx, { meetingId, version: 1, templateId: t.id, format: 'docx' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(calls).toEqual(['meetings.get']);
     expect((await app.call('meetings.get', { meetingId })).attachments).toEqual([]);
+    // Même refus avec un fichier choisi : rien n'est écrit à l'emplacement demandé (relecture C de l'étape 2, R3).
+    const targetPath = join(mkdtempSync(join(env.root, 'r3-')), 'cr.docx');
+    await expect(exportMinutes(ctx, { meetingId, version: 1, templateId: t.id, format: 'docx', targetPath })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(existsSync(targetPath)).toBe(false);
   });
 });
 
