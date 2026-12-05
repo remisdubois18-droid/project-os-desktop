@@ -54,6 +54,10 @@
   `docs/guide/08-documents-modeles.md`, `docs/guide/09-reunions-enregistrements.md` ; nouveaux `tests/integration/cr-modele-export.test.ts`,
   `tests/unit-web/cr-modele-panneau.test.ts`, `tests/e2e/cr-modele.spec.ts`.
 
+- **Étape 3 (réserves R5, présélection unique)** : `src/core/documents/minutes-sources.ts`, `src/renderer/features/documents/TemplatesPage.tsx`,
+  `src/renderer/features/meetings/MinutesPanel.tsx`, une aide nouvelle sous `src/renderer/features/documents/` si nécessaire,
+  `tests/integration/cr-modele-export.test.ts`, `tests/unit/cr-modele-sources.test.ts`, `docs/guide/09-reunions-enregistrements.md`, ce journal.
+
 ## Travail
 
 ### Étape 0 (niveau 1)
@@ -399,3 +403,15 @@ levée) et du point 6 de `documents.ts` (présélection faite par l'écran) ; es
 et classé témoin (seul rouge de g93) ; `docs/CONTRACTS.md` § 8 ; passage acté pour `cr-modele-contrat.test.ts`. Restent : **R5** (libellé
 du type de réunion changé après la publication, `minutes-sources.ts` ~l. 250) et la règle de présélection écrite deux fois
 (`TemplatesPage.tsx`, `MinutesPanel.tsx`) : petite étape 3, puis clôture. *(Orchestrateur, D-282.)*
+
+### Étape 3 (niveau 2 ; Sonnet 5.5, effort moyen) — dernières réserves *(Orchestrateur, moment A, 2026-12-05.)*
+
+1. **R5** : `cr.meetingType` donne le **libellé** du type de la version publiée, même quand le type de la réunion a changé après la
+   publication, tant que ce type existe encore dans la méthode ; sinon la clé (jamais le libellé d'un autre type). Essai rouge d'abord
+   (le cas figé par l'étape 2 change en conséquence) ; guide 9 mis à jour.
+2. Règle de présélection écrite une seule fois (aide commune lue par `TemplatesPage.tsx` et `MinutesPanel.tsx`, CH-12) ; essais
+   unit-web inchangés ou ajoutés.
+**Fichiers attribués étape 3** : `src/core/documents/minutes-sources.ts`, `src/renderer/features/documents/TemplatesPage.tsx`,
+`src/renderer/features/meetings/MinutesPanel.tsx`, une aide nouvelle sous `src/renderer/features/documents/` (si nécessaire),
+`tests/integration/cr-modele-export.test.ts`, `tests/unit/cr-modele-sources.test.ts`, `docs/guide/09-*.md` (une phrase), ce journal sous
+« ### Étape 3 ». **Jamais** : migration, `src/core/access/**`, `src/backend/modules/sync/**`, `docs/CONTRACTS.md`, `.github/`, le registre.

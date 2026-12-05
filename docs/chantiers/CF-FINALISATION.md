@@ -55,6 +55,7 @@
   `tests/fixtures/imports/glpi/**` (nouveau), `docs/guide/10-import.md` (une ou deux phrases), ce journal (sous « ### T6 »).
 - **T7 — lecture automatique de GLPI, étape 0 (D-284)** : `docs/conception/glpi-lecture-2026-12-05.md` (nouveau), ce journal (sous
   « ### T7 »).
+- **E7-0 et E7-1 — GLPI lecture automatique (D-285, D-287)** : voir les sections « E7-0 » et « E7-1 » (fichiers attribués détaillés).
 
 ## Travail
 
@@ -679,3 +680,28 @@ min(pageSize, total − début)`, essai rouge d'abord ; aujourd'hui impossible d
 `acceptsPartialContent`, `accessUrl` puis `allowedUrl` ; `authChoices` ; champs de `setSecret`) ; R6 (convention de l'adresse de base :
 racine de GLPI ou chemin `apirest.php`) ; `usable.ts` attribué à E7-1 (retirer `session-key` des genres non traités) puis à E7-2
 (`oauth2`). *(Orchestrateur, D-284, D-285.)*
+
+### E7-1 — voie historique de GLPI, 9.5 → 12 (niveau 3 ; Opus 5.5, effort élevé) *(Orchestrateur, moment A, D-284, D-285, D-287.)*
+
+Base : l'assemblage qui contient E7-0. Contenu (note § 8, tranche E7-1, et corrections ci-dessus, qui prévalent) : accès « session »
+autour de la lecture et du test (ouverture par la clé d'accès distant de la personne, « Jeton d'API », plus jeton d'application
+facultatif ; fermeture même en cas d'échec, avec son propre délai court) ; jeton de session jamais rangé, affiché ni journalisé ;
+pagination `range-param` (toujours envoyer `range` ; un 206 jamais lu comme « page suivante » ; **R4** : une page courte donne un
+motif, jamais un saut silencieux) ; `rest.ts` accepte 206 pour ces genres seulement ; chaque requête bâtie par `accessUrl` puis contrôlée
+par `allowedUrl` ; refus lisibles par le **code** d'erreur de GLPI seulement (liste fermée) ; descripteur `glpi` (variante
+`historique`), entrée de catalogue en « testé sur serveur simulé » ; **R5** (`descriptorForSource` partout, `{ origin: 'fourni' }`,
+`authChoices`, champs de `setSecret` pour la clé et le jeton d'application) ; **R6** (adresse de base : racine de GLPI, chemin
+`apirest.php` ajouté par le descripteur ; essayé) ; `usable.ts` : `session-key` retiré des genres non traités ; correspondances de même
+forme d'une voie à l'autre (14) ; interface de l'« accès » fixée pour les deux voies (15). Serveurs simulés GLPI 10 et 12 (API
+historique), d'après la documentation des échanges, **aucune ligne de GLPI copiée**. Guide 12 : réglages à demander à l'administrateur
+de GLPI (API activée, client d'API qui couvre les postes, connexion par jeton) et « la clé donne tous les droits du compte ».
+
+**Fichiers attribués E7-1** : `src/backend/modules/connectors/{remote,usable,service,descriptor-source}.ts`,
+`src/backend/modules/connectors/sources/{rest,index}.ts`, `src/backend/modules/connectors/session-key.ts` (nouveau, nom générique),
+`src/core/connectors/paging.ts` (R4), `src/core/connectors/descriptors/{glpi,index}.ts` (`glpi.ts` nouveau),
+`src/core/connectors/catalog/glpi.ts` (nouveau) et sa ligne d'import dans `src/core/connectors/catalog.ts`,
+`src/renderer/features/connectors/{ConnectionForm,ConnectionAccess}.tsx`, `src/renderer/features/connectors/sources/{RestSourceForm.tsx,source-choice.ts}`,
+`tests/helpers/simulated/rest-profiles/glpi.ts` (nouveau), `tests/integration/connectors-glpi.test.ts` (nouveau),
+`tests/e2e/conn-glpi.spec.ts` (nouveau), `docs/guide/12-connecteurs-assistants.md`, ce journal sous « #### Note de livraison E7-1 ».
+Passage P-6 seulement si une méthode d'API nouvelle est inévitable (à éviter : la clé passe par `connectors.setSecret`). **Jamais** :
+le registre, `.github/`, `src/core/access/**`, `src/backend/modules/sync/**`, `docs/CONTRACTS.md`, un vrai serveur GLPI.

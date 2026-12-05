@@ -85,6 +85,8 @@ Branche `claude/odb-fin-2`, partie de `claude/orch-sauvegarde` ; en parallèle d
   `docs/formats/ODB_PREUVE_2026-12.md` (nouveaux), `docs/formats/ODB.md` (paragraphe de preuve), `docs/formats/COMPOSANTS_FACULTATIFS.md`
   (ligne ODB), `tests/fixtures/imports/odb/runtime.ts` et `tests/fixtures/imports/odb/e2e-installation.ts` (seulement si la racine
   l'exige), ce journal **sous « ### T-D » seulement**.
+- Tranche T-E (D-286, voir sa section) : `src/backend/modules/imports/odb.ts` (message et cause « version » seulement), `src/renderer/features/imports/ImportWizard.tsx`,
+  `tests/unit/imports-odb.test.ts`, `tests/unit/aud-4-odb-message.test.ts`, `tests/e2e/imports-odb-conduite.spec.ts`, ce journal **sous « ### T-E » seulement**.
 
 ## Journal
 
@@ -303,3 +305,21 @@ conduite Calc → XLSX/CSV : **question au propriétaire**. Tranches proposées 
 sans bouton « Réessayer » ; (b) qualification de LibreOffice 26.8 (niveau 3) ; (c) inventaire (libXft, libpaper, libtcl, libtk) ;
 (d) `odb-fixtures.test.ts` sous un compte non root ; (e) facultatif : `gpgv --output` dans `hash_index`. PR #12 et issue #7 : non
 touchées.
+
+## Tranche T-E — conduite quand la version de LibreOffice n'est pas qualifiée (moment A, 2026-12-05) *(Orchestrateur, D-286.)*
+
+**Niveau 2** (Sonnet 5.5, effort moyen) : messages et écran, aucune borne de sécurité. Sous Debian 13 à jour (LibreOffice 26.8), le
+lecteur répond « version non qualifiée » (`ENGINE_INCOMPLETE`) sans conduite et avec un bouton « Réessayer » inutile.
+1. Quand le refus vient d'une **version de LibreOffice non qualifiée** (passerelle `project_os_odb.py` l. ~279-281, `probeSchema`
+   `^25\.2\.` de `odb.ts`), l'écran d'import donne la même conduite que hors Debian 13 (`ODB_CONDUITE` : Base → Calc → XLSX ou CSV),
+   précédée d'une phrase simple (« La version de LibreOffice de ce poste n'est pas encore reconnue par Project OS. »), **sans** bouton
+   « Réessayer le lecteur ODB » ; à l'analyse d'un `.odb`, refus avec la même conduite. Le refus reste un refus : rien n'est lu, rien
+   n'est écrit.
+2. Les autres causes d'« incomplet » (empreinte, permissions, inventaire, confinement) gardent leur message et leur bouton.
+3. Essais rouges d'abord : version 26.8 simulée par la doublure de la tranche 2 → conduite, pas de bouton ; autre cause → inchangé ;
+   `aud-4-odb-message` et e2e `imports-odb-conduite` verts.
+**Fichiers attribués T-E** : `src/backend/modules/imports/odb.ts` (message et classement de la cause « version », sans toucher aux
+bornes, à l'inventaire ni à l'empreinte de la passerelle), `src/renderer/features/imports/ImportWizard.tsx` (bouton et conduite),
+`tests/unit/imports-odb.test.ts`, `tests/unit/aud-4-odb-message.test.ts`, `tests/e2e/imports-odb-conduite.spec.ts`, ce journal sous
+« ### T-E ». **Jamais** : `scripts/odb/project_os_odb.py` et son empreinte, `resources/odb/**`, `odb-isolation.ts`, `.github/`, le
+registre. Ensuite : **T-F** (qualification de LibreOffice 26.8, niveau 3), après T-E.
