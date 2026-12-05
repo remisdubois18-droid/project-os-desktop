@@ -6305,6 +6305,28 @@ typecheck 0, frontières conformes, 36 fichiers d'unité (579 verts) et 112 d'in
 
 ### Journal de S3a-1b
 
+### 2026-12-05 — S3a-2a : moment C (coordination)
+
+Relecture indépendante (niveau 3, Fable 5.2) : **« conforme avec réserves »**, aucun bloquant, aucun droit élargi. Vérifié sur
+`git diff 45bfc86ea e1092ff7d` (19 fichiers) : points 0 à 4 faits (R-A : `assertSharingCaller` en premier, refus inscrit ; profils
+créés, changés, copiés, donnés ; `CONFLICT` pour un profil donné ; pas d'élévation, plus stricte que nécessaire, jamais plus large ;
+Journal en libellés, jamais en clés ; remplacement complet au partage ; `profiles` limité aux profils que l'appelant peut donner ;
+exemples D-277 sans Suppression ni nom Montluçon) ; contrat : commentaires seulement ; typecheck 0, frontières conformes ; 120
+fichiers, 1 055 essais verts ; trois mutations demandées tuées ; fusion à blanc avec `claude/orch-sauvegarde` sans conflit.
+Acceptée sur la ligne des droits. *(Orchestrateur, moment C, D-281.)*
+
+- **R1 (régression de vue, à lever avant de publier la chaîne)** : l'onglet Partage ne lit que `shares` et `candidates` ; un compte à
+  profil ou en Suppression n'y apparaît plus et ne peut plus être retiré depuis l'écran. **Décision de la coordination** : la chaîne
+  des droits ne sera pas publiée tant que l'écran ne montre pas `profileShares` (lignes de profil affichées et retirables) : une
+  tranche d'écran minimale entre dans la chaîne avant S3b, ou S4 y entre.
+- **R2** : écarts au registre acceptés (fonctions `projectShareAssignments`, `readableProfileRoles`, `shownProfiles` ; essais
+  `equipe-droits-s0d6-realignement`, `equipe-droits-s1-indisponible`, attentes seules) : CH-297 complété.
+- **R3, R5 (3)** : deux questions au propriétaire (ancien propriétaire qui avait un profil ; donner un niveau qu'on n'a pas soi-même).
+  R3 : à mesurer par un essai avant toute correction (le cas « à elle-même » est une lecture du code).
+- **R4** (mineurs : `noKeys` sans `budget`, compte des attentes, numéro de fusion) et **R5 (5)** : sept attentes changées confirmées ;
+  note pour S0-D6 : la mesure « 3 refus, 0 envoi » date d'avant S3a-2a (désormais 2 envois, 1 refus) ; rejeu sur deux postes à
+  prouver en S3b. *(Orchestrateur, moment C, D-281.)*
+
 ### Journal de S3a-2a
 
 - 2026-12-04 — **Lancement** à 23:05Z (`session_01FeHsbmThVEyMLApHG16wEy`, depuis `claude/equipe-droits-s3a-1b` fusionnée avec `claude/orch-sauvegarde` `98cc01b5b`, niveau 3, Fable 5.2 ; ligne des droits). *(Orchestrateur, D-281.)*
