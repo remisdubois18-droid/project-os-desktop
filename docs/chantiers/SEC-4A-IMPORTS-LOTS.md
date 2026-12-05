@@ -87,3 +87,101 @@
   `ACCESS_NOTICES`, forme, mutations, point ouvert transmis). *(Orchestrateur, moment A, D-282.)*
 
 ## Journal
+
+### 2026-12-05 — Note de livraison (session de reprise)
+
+**Session reprise.** Une première session a écrit R1, R2 et les essais (`19339cb5c`, `d256e9584`), puis s'est arrêtée (quota
+épuisé) sans rien écrire au journal. La session de reprise (effort élevé, par décision du propriétaire) a relu ce travail,
+relancé toutes les vérifications, trouvé et fermé un oracle d'existence restant (`237e70765`, `c47cd29d6`), puis écrit cette
+note. *(Session SEC-4A, reprise.)*
+
+**UC couverts** : UC-06 (imports), UC-08 (droits). Passage CH-307.
+
+**Résultat vérifié**
+
+- **R1** : `imports.exportReport` lit le détail par l'appel filtré (`ctx.app.call('imports.get', …)`, appel imbriqué) après la
+  destination contrôlée (`prepareExportTarget`) ; plus aucune lecture interne. Un rôle qui a `imports.exportReport` sans
+  `imports.get` est refusé (`FORBIDDEN`), même s'il lit tout le projet (essai « Max »).
+- **R2 (Q1, décision (a))** : `imports.list` rend `[]` et `imports.get` répond comme pour un identifiant inconnu à un compte
+  qui ne lit pas tout le projet sans condition (`reads.project && reads.allItems`). La garde vit dans les gestionnaires et
+  dans les méthodes publiques `listShown` et `hidden`, jamais dans le `get()` interne : le compte partiel qui importe reçoit
+  la réponse de son import (essai « Dora importe une décision »).
+- **Oracle trouvé à la reprise, fermé** : pour un rôle limité au projet Alpha (« Pia »), un identifiant inconnu est refusé
+  par le contrôle d'accès avant le module. La première version répondait à l'export d'un lot caché par le refus de la
+  **lecture** (« Lire un import »), et à l'export d'un identifiant inconnu par celui de l'**export** (« Exporter le rapport
+  d'un import ») : l'existence du lot se lisait. Désormais, un lot caché répond par le **même appel** (même méthode, mêmes
+  paramètres) sur un identifiant de sonde qui ne désigne aucun lot (`asUnknown`, `imports/index.ts`). Ce qui est rendu :
+  le refus d'accès, le refus de la destination ou « introuvable » ; l'identifiant de sonde est remplacé par celui demandé.
+  Aucun texte du module des droits n'est recopié, et `access/service.ts` n'a pas été modifié.
+- **Trace des refus** : la sonde est stable pour un même lot pendant le processus (empreinte salée). Un refus répété sur un
+  lot caché n'est donc inscrit qu'une fois, comme un refus répété sur un identifiant inconnu. Avec une sonde aléatoire, il
+  était inscrit à chaque appel (essai rouge : 2 inscriptions au lieu de 0). Aucune trace ne nomme le lot ni le projet.
+- **Décision « lit tout le projet » qui échoue** : tenue pour un refus (lot caché, réponse d'un identifiant inconnu), jamais
+  une erreur propre au lot. *Choix de la session, à confirmer.*
+
+**Fichiers modifiés (session de reprise)** : `src/backend/modules/imports/index.ts` (gestionnaires `imports.get`,
+`imports.exportReport`, aide `asUnknown`, `probeId`), `src/backend/modules/imports/service.ts` (`hidden` à la place de
+`shows`, `readsWholeProject` prudent), `tests/integration/sec4a-imports-lots.test.ts` (essai Pia, trace comprise),
+`tests/integration/sec4a-imports-rapport.test.ts` (essai Pia à l'export, destination dans l'espace), `docs/guide/10-import.md`
+(l'export peut aussi répondre par un refus d'accès), ce journal. Fichiers de la première session : voir `19339cb5c` et
+`d256e9584` (`acces-fuites-balayage-complet`, `acces-fuites-balayage`, `acces-fuites-executions-assistant`,
+`sec2b-ecran-import-parcours`, guide). Aucun autre fichier n'a été touché ; `.github/` n'a pas été touché.
+
+**Commandes exécutées et résultats (code final)**
+
+- `node scripts/controle/check-overlaps.mjs --statique --chantier SEC-4A` (début) : exit 0, « aucun chevauchement trouvé »,
+  0 bloquant, 0 « à examiner », 1 information (CH-137, `imports/**`).
+- `npm run typecheck` : vert. `npm run lint:boundaries` : « Frontières d'architecture : conformes ».
+- vitest, un fichier à la fois : `sec4a-imports-lots` 7/7, `sec4a-imports-rapport` 6/6, `acces-fuites-balayage-complet`
+  8/8, `acces-fuites-balayage` 7/7, `acces-fuites-executions-assistant` 7/7, `acces-fuites-charge-colonnes` 7/7,
+  `acces-fuites-historique` 12/12, `acces-fuites-imports-apercu` 5/5, `acces-fuites-listes` 6/6,
+  `acces-fuites-preparation-divergences` 39/39, `access-review-r3` 7/7, `coord-d268-refus-element` 10/10, `imports-access`
+  32/32, `imports` 20/20, `sec-imports-documents` 4/4, `sec-imports-oracle` 18/18, `sec2b-ecran-import-dossier` 6/6,
+  `sec2b-ecran-import-parcours` 21/21. `access-review-r3`, `coord-d268-refus-element`, `imports-access` et
+  `sec2b-ecran-import-dossier` passent sans changement.
+- Essais rouges d'abord : les deux essais Pia, lancés sur le code de la première session, échouent (trace : `[1, 2]` au lieu
+  de `[1, 0]` ; export : refus de la lecture au lieu de celui de l'export). Ils sont verts sur le code final.
+- `node docs/guide/verifier-guide.mjs` : exit 1, à cause de trois « lien introuvable » dans `04-projets-vues.md` (fichier
+  non attribué). La sortie est identique avec et sans les changements de SEC-4A, donc rien ne vient de `10-import.md`. Une
+  quatrième erreur (référence `a7e7ec32` inconnue) venait du clone superficiel ; elle a disparu après `git fetch --unshallow`.
+- `node scripts/build.mjs` : exit 0.
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/imports-access.spec.ts tests/e2e/sec2b-import-dossier.spec.ts --trace off` :
+  3/3 verts.
+- `node scripts/controle/check-overlaps.mjs --statique --chantier SEC-4A` (fin, journal écrit) : exit 0, « aucun chevauchement
+  trouvé », 0 bloquant, 0 « à examiner », 1 information (CH-137).
+
+**Mutations** (une à la fois, essais `sec4a-*`) — toutes celles de la consigne sont tuées :
+M1 `this.get(id)` direct dans l'export : tuée ; M1b export sans garde du lot caché : tuée ; M2 garde de `list` retirée :
+tuée ; M3 garde de `get` retirée : tuée ; M4 accord par une cible d'espace (copie partielle) : tuée ; M5 témoin « lit tout »
+inversé : tuée ; M6 garde posée dans le `get()` interne : tuée ; M7 réponse propre au lot caché (« introuvable » direct sans
+sonde ; ou refus `FORBIDDEN` propre) : tuées ; M8 décision (b) (`everyItem: 'withDeleted'`) : tuée. Mutations de la reprise :
+M9 sonde aléatoire : tuée ; M10 export d'un lot caché sondé par la lecture : tuée. **Survivent** M11 (identifiant de sonde
+rendu tel quel) et M12 (décision qui échoue : lot montré). Ce sont deux gardes de réserve qu'aucun chemin d'aujourd'hui
+n'atteint : aucun refus ne cite l'identifiant de sonde, et aucune décision de projet n'a été amenée à échouer.
+
+**Limites**
+
+- La trace d'un refus sur un lot caché (Journal, administrateur seulement : refus neutre sans projet) porte l'identifiant de
+  sonde en `objectId`, et non celui du lot. Le compte refusé ne la voit pas. L'administrateur y lit un identifiant qui ne
+  désigne rien, comme pour un identifiant inconnu.
+- Un appel sur un lot caché fait un appel imbriqué de plus (sonde), soit un coût de lecture légèrement supérieur.
+- Conséquences acceptées par Q1, écrites au guide : un compte partiel ne revoit plus son lot, ne peut plus l'annuler ni en
+  exporter le compte rendu à l'écran ; l'onglet Imports reste visible et vide. Le bouton « Exporter le compte rendu » de
+  l'écran de résultat répond alors comme pour un lot inexistant ; aucun fichier de `src/renderer/` n'est attribué.
+- La phrase « rapport d'import » d'`ACCESS_NOTICES` (`access/service.ts`) est fausse depuis R1. Elle n'est pas modifiée
+  (lecture seule) : retouche par la coordination à l'intégration.
+
+**Points ouverts et questions**
+
+- *Choix de la session, à confirmer* : décision « lit tout le projet » qui échoue tenue pour un refus ; sonde stable par
+  lot ; identifiant de sonde remplacé par celui demandé dans un refus.
+- Transmis à EQUIPE-DROITS (inchangé ici) : `ENTITY_READS.imports`, `fileReaders` (dossier `files/imports`), réponse
+  d'`imports.revert` (rend le détail à qui connaît l'identifiant) ; Q2 (`documents.importFile`, D-SEC-1).
+- Les essais adaptés comparent le filtre des lignes et des motifs par simulation (`filterResult` sur le détail du module),
+  puisque le lot n'est plus montré au compte partiel. Si la coordination retire ce filtre devenu sans usage direct, ces
+  simulations sont à revoir.
+- Les mutations M11 et M12 survivent : couvrir ces deux gardes demande un essai qui provoque un refus citant la sonde, ou une
+  décision de projet qui échoue. Faut-il un tel essai ? À trancher par la coordination.
+
+Rien n'est annoncé « terminé » : l'intégration sur le produit assemblé (moment C) reste à faire par la coordination.
+*(Session SEC-4A, reprise.)*
