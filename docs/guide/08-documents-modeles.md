@@ -12,6 +12,7 @@ Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 | Statut, versions, recherche, archivage — UC-27 | Vérifié sous Linux (e2e `documents.spec.ts`) |
 | Divergence entre document et données — UC-28 | Vérifié sous Linux pour DOCX, ODT, XLSX et ODS (e2e `documents.spec.ts`, `fin-d-divergence-formats.spec.ts`) ; présentation PowerPoint `.pptx` relue depuis FMT-PPTX (intégré sous Linux avec LibreOffice Impress, PowerPoint non essayé) ; `.odp` et `.pptm` : l’écran dit que les valeurs ne sont pas relues, pourquoi et quoi faire |
 | Documents, versions et fichiers partagés entre les postes d’une équipe — UC-42, UC-25, UC-27 (tranche DOC-1a) | **Intégré (Linux), deux postes simulés** (`tests/integration/documents-replication-deux-postes.test.ts`) ; **non prouvé** à deux instances réelles (tranche DOC-4) ni sous Windows. Les **modèles** et les **packs** ne sont pas encore partagés (DOC-2, DOC-3) |
+| Compte rendu de réunion rempli avec un modèle de l’organisation (Word, ODT ; PDF si LibreOffice) — UC-32, UC-23, UC-25 (CR-MODELE, étape 2) | Intégré (Linux) : essais d’intégration `cr-modele-export` et e2e `cr-modele.spec.ts` ; **Word et LibreOffice réels non essayés** (fichiers relus par l’application) ; PDF vérifié seulement là où LibreOffice est installé |
 | Formats pris en charge | Écran « Formats pris en charge » vérifié sous Linux (e2e `formats.spec.ts`) ; la matrice `docs/formats/MATRICE.md` fait foi |
 | Lecture bornée des fichiers lus (pièces, recherche) | Intégré (`STATUS.md`, UC-23 : limite MC16-R-1 levée) : toute coupure de lecture est annoncée dans l’aperçu des pièces et dans le texte rangé pour la recherche |
 | Export en XML de projet (MSPDI) d’un planning importé comme pièce | Intégré (`STATUS.md`, UC-23) ; planning coupé : refus expliqué, rien d’écrit ; **limite** (`.mpp`) : une perte non annoncée laisse l’export s’écrire, une perte annoncée le fait refuser |
@@ -116,6 +117,26 @@ L’effet d’un catalogue plus récent sur la concordance à l’inscription d�
    partager.
 5. Si le fichier contient du **contenu actif** (macros, modèle attaché externe, objets incorporés), il est signalé ;
    l’import demande une confirmation explicite. Project OS **n’exécute jamais les macros**.
+
+## Modèle de compte rendu de réunion
+
+Le compte rendu **publié** d’une réunion peut être rempli dans un modèle de l’organisation (par exemple « CR Mairie »).
+C’est un modèle **sans méthode** : il ne lit que la réunion et sa version publiée, **jamais un élément du projet**.
+
+1. Menu **Modèles de documents**, bloc **Modèles de compte rendu de réunion**, **Importer un modèle de compte rendu…** :
+   fichier Word (`.docx`) ou ODT (`.odt`) avec des champs `{{nom}}`. Les variantes à macros (`.docm`…) et les autres formats
+   sont refusés pour cet usage. **Ajouter le modèle neutre de compte rendu** donne un modèle prêt à adapter.
+2. Sur la fiche du modèle, **Utiliser comme modèle de compte rendu de réunion** (le modèle neutre est déjà reconnu), puis
+   reliez chaque champ à une donnée de la liste : référence, objet, date, statut et type de la réunion, champs de la
+   réunion (hors champs de type référence), participants, sections, version, date de publication, auteur et motif de la
+   version publiée, nom et code du projet. Toute autre donnée est refusée à la publication, et ces données sont refusées
+   dans les autres modèles.
+3. **Aperçu** : choisissez une réunion dont le compte rendu est publié ; le texte montre la dernière version publiée. Un
+   compte qui ne lit pas la réunion n’a pas d’aperçu (refus).
+4. **Publier la version** : c’est la dernière version **publiée** du modèle qui sert à l’export, jamais un brouillon.
+
+Le modèle est reconnu comme modèle de compte rendu **d’après ses correspondances** (rien n’est stocké de plus). Pour l’exporter,
+voir le chapitre 9, « Exporter un compte rendu publié ».
 
 ## Relier le modèle aux données
 
