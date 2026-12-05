@@ -6847,4 +6847,117 @@ fichiers en un seul vitest : 188 verts, **24 rouges, 57 essais** ; rejoués seul
 
 - 2026-12-04 — **Lancement** à 23:05Z (`session_01FeHsbmThVEyMLApHG16wEy`, depuis `claude/equipe-droits-s3a-1b` fusionnée avec `claude/orch-sauvegarde` `98cc01b5b`, niveau 3, Fable 5.2 ; ligne des droits). *(Orchestrateur, D-281.)*
 
+#### Note de livraison de S3a-2a
+
+*(Session S3a-2a, 2026-12-04 ; branche `claude/equipe-droits-s3a-2a` ; UC-08, UC-36 ; passages CH-297 (S3a-2a) et CH-296 (constante des exemples).)*
+
+**État : livrée sur sa branche, poussée ; rien n'est intégré (ligne des droits : la chaîne entre dans `claude/orch-sauvegarde` avec S3b).** Points 0 à 4 faits, un commit par point (plus deux commits d'essais : un correctif de type, un essai renforcé). Aucun écran touché ; pas d'e2e.
+
+**Effet sur le produit, en mots simples (pour le propriétaire) — résultats vérifiés par les essais nommés plus bas.**
+
+- **Nadia (administratrice)** crée un profil (un nom, et pour chaque rubrique Lecture, Modification ou Suppression), le change, le copie, le supprime. Changer un profil change les droits de tous ceux qui l'ont, au calcul suivant. Supprimer un profil que quelqu'un a encore est refusé, et le message le dit.
+- **Marc (propriétaire d'Alpha)** donne un profil à Paul sur Alpha. Il ne crée pas de profil et n'en change pas. La liste des accès lui sert les profils qu'il peut donner (les trois de base et les autres) et montre qui a quel profil.
+- **Paul**, avec « Contributeur » sur Alpha : il lit tout le projet, change une tâche et un risque, ne change pas le budget, ne supprime rien. Donner un autre accès à Paul **remplace** le précédent : de « Suppression » à « Lecture », il ne supprime plus.
+- **Tom (Lecture)** : rien ne change.
+- **Sophie (N+1 de Paul)** : rien de nouveau dans cette tranche ; la règle de S3a-1a et S3a-1b tient. Essayé ici avec un profil donné par l'onglet Partage (`equipe-droits-s3a-profils`, essai du N+1, vert au premier lancement : c'est une non-régression, pas un essai rouge d'abord) : elle lit Alpha dès que Paul y a « Contributeur », n'y écrit rien, ne tient aucune capacité que Paul n'a pas, et ne lit plus Alpha quand le profil est retiré.
+- **Profils d'exemple** : « Contributeur » et « Contrôleur de budget » existent comme constante ; le bouton qui les ajoute est pour l'écran (S4). Sans le geste, aucun exemple n'existe.
+- **Limite visible à l'écran, à lire avant de publier la chaîne** : l'onglet « Partage » d'aujourd'hui ne lit que `shares` et `candidates` (`src/renderer/features/access/SharingTab.tsx` l. 69-70, 103, 140-147). Un compte qui tient un profil ou « Partage : Suppression » sur un projet **n'y apparaît plus du tout** (ni dans la liste, ni parmi les comptes à inviter, ni parmi les comptes à qui passer la propriété) jusqu'à S4. Avant cette tranche, un compte en Suppression y figurait en « Modification ». Aucun droit n'est élargi ; c'est une perte de vue (demande 1).
+
+**Résultat vérifié — fusion et contrôle du début.** `git fetch origin claude/orch-sauvegarde` puis `git merge --no-edit FETCH_HEAD` : sans conflit, commit `45bfc8672` (la branche partait de `6398f88`, tête de `claude/equipe-droits-s3a-1b`). `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` : « aucun chevauchement trouvé ».
+
+**Point 0 (R-A), commit `6afe635`.** `access.shareProject` : `assertSharingCaller` passe **avant** tout contrôle du niveau (`access/service.ts`, `shareProject`). Le refus `UNSUPPORTED` de `custom` est descendu du gestionnaire (`access/index.ts`) dans le service, après l'appelant, pour que la règle vaille aussi par l'API. Essai rouge d'abord (2 rouges sur 3), puis vert : `tests/integration/equipe-droits-s3a-niveau-apres-appelant.test.ts` — Paul, en Modification, non propriétaire, appelle le service avec `custom`, `profile` (nommé ou non), un niveau inconnu : `FORBIDDEN` (`owner-or-admin`), refus inscrit au Journal à son nom, rien d'écrit ; par l'API, Zoé, qui tient « Partager un projet » par un rôle d'avant sans gérer la liste : `FORBIDDEN` et refus inscrit (avant : `UNSUPPORTED`, sans trace) ; Marc, propriétaire : `custom` reste `UNSUPPORTED`, un niveau inconnu `VALIDATION`, aucun refus d'accès inscrit. Commentaires du contrat mis à jour dans ce commit (`src/core/contracts/api/access.ts` : `ProjectAccessLevel`, `profileShares`, `profiles`, `access.createRole`, `access.updateRole`, `access.shareProject`) ; **aucune forme changée** (vérifié : le diff du fichier ne contient que des lignes de commentaire).
+
+**Point 1, commit `a5038dd`.** Refus `UNSUPPORTED` de S1 levé (`access/index.ts`). Dans `access/service.ts` :
+
+- **Créer** (`createRole`, `createProfile`, `insertRole`) : réglage relu par le schéma du contrat ; permissions enregistrées **vides** ; réglage enregistré dans l'ordre des rubriques (mêmes octets quel que soit l'ordre reçu). Un rôle d'avant est écrit par la même requête qu'avant, à l'identique.
+- **Changer** (`updateRole`, `updateProfile`) : `profile` refusé sur un rôle d'avant, `permissions` refusées sur un profil (`VALIDATION`) ; un rôle système reste verrouillé (`FORBIDDEN`, contrôlé en premier) ; nom ou description seuls : la colonne `profile` n'est pas réécrite ; réglage identique : rien n'est écrit.
+- **Copier** : `fromRole` d'un profil copie son réglage ; copier un profil de base donne un profil ordinaire (qui se change et se supprime) ; avec des `permissions` : `VALIDATION`. **Le refus R5 de la relance 1 de S3a-1b est remplacé** par cette copie.
+- **Supprimer** (`deleteRole`) : profil donné → `CONFLICT`, « Le profil « … » est donné n fois : retirez-le d'abord aux comptes qui l'ont, ou donnez-leur un autre profil. »
+- **Donner** (`shareProject`, `level: 'profile'`) : `profileId` doit nommer un rôle à profil lisible (les trois de base compris) ; rôle d'avant, « Partage : Propriétaire », profil illisible, identifiant inconnu : même refus `VALIDATION`, rien d'écrit.
+- **Pas d'élévation** (`profileDelegation`, par `assertDelegation` : même refus, même trace) : créer ou changer un profil demande de détenir **sur tout l'espace** les lectures et, dès qu'une case n'est pas en Lecture, les écritures ; donner un profil demande la même chose **sur le projet**. Au changement, le réglage d'avant et celui d'après comptent tous les deux.
+- **Journal** (`profileWords`, `assignmentSummary`) : « Profil « Contributeur » créé : Lecture du projet entier ; Modification sur « Tâches », « Risques » » ; « … modifié ; avant : … ; après : … » ; « … donné à « Paul » sur le projet « Alpha » : … » ; « … retiré à « Paul » … ; il donnait : … » ; « … supprimé ; il donnait : … ». Libellés des rubriques et des droits de `profiles.ts`, jamais une clé (essai : aucune clé dans le résumé ni dans les changements). Les phrases des rôles d'avant et des rôles système ne changent pas.
+- **Essais** : `tests/integration/equipe-droits-s3a-profils.test.ts` (8 essais ; les 7 premiers rouges d'abord, le huitième — N+1 — ajouté en fin de tranche, commit `77f6016`) — le parcours Marc, Paul, Nadia de la consigne ; refus croisés ; rôles système verrouillés ; `profileId` refusé ; « Zoé ne tient que « Modifier un rôle » : elle ne passe pas « Contributeur » en Suppression » ; Zoé lit l'espace sans y écrire : profil en Lecture créé, profil à case refusé ; lecture et écriture limitées à un projet : refusé ; copie.
+
+**Point 2, commit `ccfddba`.** `projectShareAssignments` (`access/sharing.ts`) : les accès de partage d'un compte sur un projet = ses attributions limitées à ce projet dont le rôle est Lecture, Modification, « Partage : Suppression » ou tout profil (colonne remplie, lisible ou non), Propriétaire exclu. `setProjectLevel` les retire toutes avant de poser le nouvel accès ; l'accès demandé déjà tenu garde sa ligne ; déjà tenu **seul** : rien n'est écrit (`projectLevelIs`). Un rôle d'avant, un profil donné sur un autre projet ou sur tout l'espace : non touchés. `transferProjectOwner` : le nouveau propriétaire ne garde que « Propriétaire ». Essais : `tests/integration/equipe-droits-s3a-remplacement.test.ts` (5 essais ; 3 rouges d'abord, les deux autres étaient déjà tenus par R1) — dont « Paul passe de « Suppression » à « Lecture », puis ne supprime plus ».
+
+**Point 3, commit `95d9a48` (essai renforcé : `d03f865`).** `sharesView` (`access/sharing.ts`) sert `profileShares` ; le service ajoute `profiles` (`sharesFor`, `givableProfiles`), aussi dans la vue rendue par `access.shareProject` et `access.transferProjectOwner`. `profiles` applique **la même comparaison** que le don (`profileDelegation`) : ce qui est servi se donne, ce qui n'y est pas est refusé ; liste vide pour un compte qui ne gère pas (ou plus) la liste. Ordre : Lecture, Modification, Suppression, puis les autres par nom. Jamais un rôle d'avant, le Propriétaire ni un profil illisible. Essais : `tests/integration/equipe-droits-s3a-liste.test.ts` (5 essais ; 5 rouges d'abord).
+
+**Point 4, commit `9db3123` (correctif de type d'un essai : `68ff3c2`).** `EXAMPLE_PROFILES` dans `src/core/access/profiles.ts` (seul ajout à ce fichier) : « Contributeur » (Modification sur Tâches et Risques), « Contrôleur de budget » (Modification sur Budget), chacun avec une description d'une phrase ; aucune Suppression. Essais : `tests/unit/equipe-droits-s3a-exemples.test.ts` (2) et `tests/integration/equipe-droits-s3a-exemples.test.ts` (4 ; rouges d'abord) — sans le geste, aucun exemple ; le geste (un `access.createRole` par exemple) ajoute les deux ; le refaire n'ajoute rien, table des rôles identique ; un rôle d'avant nommé « Contributeur » : `CONFLICT`, sa ligne identique octet pour octet, l'autre exemple ajouté ; supprimé, un exemple est absent après deux redémarrages ; le geste refait n'ajoute que lui ; Marc donne l'exemple à Paul (tâche et risque changés, budget refusé, rien de supprimé).
+
+**Choix de la session, à confirmer** (au plus prudent, réversibles ; aucun n'élargit un droit).
+
+1. **Liste des accès, plusieurs accès de partage sur un même projet** (possible seulement par `access.assign`, puisque `access.shareProject` remplace) : dès qu'un compte tient un profil lisible autre que la Lecture et la Modification de base, il figure dans `profileShares`, **une ligne par profil tenu**, la Modification de base comprise s'il la tient aussi (rien n'est caché) ; la Lecture n'est pas répétée (tout profil la comprend). Le contrat dit « un compte y figure au lieu de figurer dans `shares` » sans dire le cas de plusieurs profils ; commentaire du contrat complété.
+2. **Profil illisible tenu sur un projet** : il n'accorde rien ; le compte ne figure ni dans `shares` ni dans `profileShares` (l'entrée du contrat exige un réglage lisible) ; s'il est actif, il figure parmi les comptes à inviter. Lui donner un accès retire l'attribution illisible (« tout profil »).
+3. **Changement de propriétaire, ancien propriétaire** : il garde **exactement** l'accès choisi (Lecture, Modification ou rien) ; tout autre accès de partage qu'il tenait sur ce projet (Suppression, profil, et aussi une Lecture ou une Modification posée en plus) est retiré. La relance 1 de S3a-1b ne retirait que la Suppression (son choix (2)) : ce point-là change, vers moins de droits.
+4. **Donner un profil de base par `level: 'profile'`** (identifiant de « Partage : Lecture » ou « Partage : Modification ») : accepté, et soumis à « pas d'élévation » comme tout profil. `level: 'read'` et `level: 'write'` restent sans cette comparaison, comme avant (demande 3).
+5. **Changer le réglage d'un profil illisible** : refusé (`VALIDATION`) ; son nom et sa description se changent, sa colonne n'est pas réécrite ; il se supprime s'il n'est plus donné. Le copier : refusé.
+6. **Mots du Journal** : phrases ci-dessus ; « Lecture du projet entier » est toujours dite en premier ; neuf cases égales : « sur toutes les rubriques ».
+7. **Réglage enregistré dans l'ordre des rubriques**, pour des octets identiques d'un poste à l'autre.
+
+**Attentes existantes changées** (toutes dans des essais d'EQUIPE-DROITS ; aucune dans un autre chantier ; chacune fige une chose que la consigne de S3a-2a change).
+
+| Fichier (`tests/`) | Avant | Après |
+|---|---|---|
+| `integration/equipe-droits-s1-indisponible.test.ts` (essai entier) | créer un profil, poser un réglage, donner un profil : `UNSUPPORTED`, rien d'écrit | le profil est créé (permissions vides) et donné ; un réglage sur un rôle d'avant et un `profileId` de rôle d'avant : `VALIDATION` ; refus du schéma et refus de Tom inchangés ; en-tête et titre réécrits |
+| `integration/equipe-droits-s0d6-realignement.test.ts`, (iii) | le point refuse la création d'un profil (`UNSUPPORTED`) et l'attribution qui en dépend : 3 refus, 0 envoi | le point crée le profil et l'attribution : 2 envois, 1 refus (le champ inconnu, `VALIDATION`, inchangé) ; lignes du point vérifiées |
+| `integration/equipe-droits-s3a-relance1.test.ts`, R5 | copier un rôle à profil : `VALIDATION`, « Ce rôle porte un profil : il ne se copie pas ici. » | copie du réglage pour un profil lisible ; `VALIDATION` avec des permissions ou pour un profil illisible ; titre réécrit |
+| `integration/equipe-droits-s3a-relance1.test.ts`, liste du partage | un compte en Suppression figure dans `shares` en `write` | il figure dans `profileShares` (Suppression ; Modification et Suppression pour qui tient les deux), plus dans `shares` |
+| `integration/equipe-droits-s3a-bascule.test.ts` (fin du premier essai) | Paul (Modification + Suppression) : `shares` en `write`, `profileShares` absent | Paul absent de `shares`, deux lignes dans `profileShares` |
+| `integration/equipe-droits-s3a-delegation.test.ts`, niveau inconnu | par l'API `level: 'profile'` → `UNSUPPORTED` ; au service `custom` et `profile` → « Niveau de partage inconnu » | par l'API, profil non nommé → `VALIDATION` ; `custom` et `profile` sortis de la boucle (essais du point 0 et du point 1) |
+| `unit/equipe-droits-s3a-lectures.test.ts` | liste figée des lectures de `.permissions` | liste refaite après relecture ligne par ligne : les lignes nouvelles lisent le paramètre de l'appel ou un rôle qui n'est pas un profil ; commentaire de tête complété |
+
+`tests/integration/equipe-droits-s3a-monde.ts` : aide `rubricsOf` ajoutée (méthode d'essai à trois rubriques : Tâches, Risques, Budget).
+
+**Mutations** (une à la fois, source remise par `git checkout` après chacune ; rejeu des six fichiers `equipe-droits-s3a-{niveau-apres-appelant,profils,remplacement,liste,exemples,relance1}`, 33 essais).
+
+| Mutation | Rouges |
+|---|---|
+| **Demandée** — remplacement qui laisse l'ancienne attribution (les profils ordinaires ne sont plus retirés) | 8 |
+| Remplacement qui ne retire rien | 14 |
+| **Demandée** — création d'un profil plus large que l'appelant (création sans « pas d'élévation ») | 2 |
+| Les écritures ne sont plus exigées pour un profil qui porte une case | 2 |
+| Changement d'un profil sans « pas d'élévation » | 2 |
+| **Demandée** — `profiles` sert tout profil lisible, sans la comparaison | 1 |
+| `profiles` servi à un compte qui ne gère plus la liste | 0 d'abord (**survivante**), 1 après l'essai renforcé (`d03f865`) |
+| Don d'un profil sans « pas d'élévation » | 1 |
+| R-A : niveau contrôlé avant l'appelant | 2 |
+| Un profil illisible ou un rôle d'avant se donne | 1 |
+| Liste : un compte à profil reste aussi dans `shares` | 2 |
+| Liste : le propriétaire figure dans `profileShares` | 2 |
+| `permissions` acceptées sur un profil | 1 |
+| Un profil illisible se copie | 2 |
+| Transfert : le nouveau propriétaire garde son profil | 2 |
+| Journal : le réglage écrit en clés | 2 |
+
+**Résultat vérifié — commandes et sorties.**
+
+- `npm run typecheck` : aucune erreur (après le correctif `68ff3c2` ; le commit `9db3123` du point 4 est parti avec une erreur de type dans un essai d'unité, vue aussitôt et corrigée au commit suivant — écart de procédure de la session). `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- Vitest, un seul à la fois, après le point 3 : `tests/unit/equipe-droits-`, `tests/unit/access`, `tests/unit/partage-projet` : 33 fichiers, 373 verts ; `tests/integration/equipe-droits-`, `access`, `acces-`, `partage-projet` : 82 fichiers, 621 verts.
+- `npx vitest run tests/unit` (une fois, à la fin, 417 s) : 1 190 fichiers (1 187 verts, 2 sautés, **1 rouge**), 15 316 essais : 15 266 verts, 49 sautés, **1 rouge**. Le rouge : `tests/unit-web/ui-sombre-clair-identique.test.ts` l. 112, « la base est lisible (historique git présent) ». Cause lue dans la sortie, rejouée seule : `fatal: invalid object name '990da057'` — la copie de travail de cette session est un clone **peu profond** (`git rev-parse --is-shallow-repository` : `true`) qui n'a pas ce commit. Fichier d'un autre chantier, hors du code touché ici (aucun fichier de `src/renderer/**` modifié) ; **non repris, non comparé à une copie complète du dépôt** : à rejouer au moment C sur un clone entier.
+- `npx vitest run tests/integration` (une fois, à la fin, 2 257 s) : 1 014 fichiers (1 011 verts, 3 sautés, **0 rouge**), 9 869 essais : 9 787 verts, 80 sautés, 2 échecs attendus, **0 rouge**. (L'essai du N+1 a été ajouté pendant la passe d'unité, avant le début de celle-ci ; rejoué seul : 8 verts dans son fichier.)
+- e2e : non rejoués (aucun écran touché, consigne).
+- Contrôle des chevauchements à la fin (après `git fetch --all --prune`) : `node scripts/controle/check-overlaps.mjs --statique --chantier EQUIPE-DROITS` → « aucun chevauchement trouvé ». Le contrôle sans `--statique` n'est pas fait (consigne : statique seulement).
+- Aucune exécution GitHub Actions lancée ; aucun push forcé ; aucune pull request.
+
+**Fichiers modifiés** (hors fusion). `src/backend/modules/access/service.ts`, `src/backend/modules/access/index.ts`, `src/backend/modules/access/sharing.ts`, `src/core/access/profiles.ts` (constante seule), `src/core/contracts/api/access.ts` (commentaires seuls) ; essais nouveaux : `tests/integration/equipe-droits-s3a-{niveau-apres-appelant,profils,remplacement,liste,exemples}.test.ts`, `tests/unit/equipe-droits-s3a-exemples.test.ts` ; essais repris : le tableau ci-dessus ; cette fiche. Jamais touchés : `catalog.ts`, `sync-server/**`, `access/reach.ts`, `src/renderer/**`, le registre, `.github/`.
+
+**Écart à la liste des passages du registre, à relire au moment C.** Dans `access/service.ts`, hors des méthodes nommées par CH-297 pour S3a-2a : trois phrases du Journal passent par `assignmentSummary` (`insertAssignment`, `unassign`, `deleteAssignment` — une ligne chacune, texte inchangé pour tout rôle qui n'est pas un profil ordinaire) ; fonctions nouvelles du fichier (`canonicalProfile`, `profileWords`, `isOrdinaryProfile`, `assignmentSummary`, `profileDelegation`, `createProfile`, `updateProfile`, `projectLevelIs`, `sharesFor`, `givableProfiles`) ; `holdsProjectDelete` retirée (remplacée par `projectLevelIs`) ; deux imports devenus sans usage retirés. Dans `access/sharing.ts` : `projectShareAssignments`, `readableProfileRoles`, `shownProfiles` ajoutées ; `shownLevel` (R1) retirée. Sans ces trois lignes du Journal, « donné, retiré un profil … en mots » n'était pas possible sans recopier l'écriture d'une attribution.
+
+**Limites.**
+
+- **Un poste seulement.** Rien n'est prouvé sur deux postes ni au point (S3b) : rejeu d'un profil créé, changé ou donné ; poste ancien ; réalignement. L'essai S0-D6 (iii) montre seulement qu'un point à ce code crée le profil et son attribution.
+- **Aucun écran.** L'onglet « Partage » ne montre pas les profils (limite ci-dessus) ; « Membres et rôles » montre un profil comme un rôle sans permission (limite connue depuis le lancement de S3a) ; le bouton des exemples n'existe pas.
+- Le libellé du catalogue de `access.shareProject` reste « Partager un projet (Lecture ou Modification) » (`catalog.ts`, jamais touché) : le texte d'un refus de cette méthode ne dit pas « profil ».
+- **Changer un profil donné sur tout l'espace** : essayé seulement pour un profil donné sur un projet.
+- La phrase du refus quand un profil ne suffit pas reste celle de `decide` (S3a-2b).
+- La comparaison « pas d'élévation » d'un profil est faite sur les natures (lectures, écritures), pas rubrique par rubrique : un compte qui tient les écritures seulement par un profil partiel ne peut ni créer ni donner un profil à case, même plus étroit que le sien. Plus strict que nécessaire, jamais plus large. **[H]** Je n'ai pas mesuré le cas d'un compte en « Partage : Modification » sur tout l'espace qui tiendrait aussi « Créer un rôle » (les lectures de l'assistant que la Modification ne donne plus lui manqueraient sans doute : refus).
+
+**Demandes au coordinateur.**
+
+1. **Onglet « Partage » avant S4** : un compte à profil ou en Suppression n'y apparaît plus. Faut-il que S4 (écran) entre dans la chaîne avant sa publication, ou une tranche d'écran minimale avant ? Je n'ai rien touché dans `src/renderer/**`.
+2. Les **sept choix de la session** ci-dessus, dont le (3) (ancien propriétaire : exactement l'accès choisi) qui change un choix accepté de la relance 1.
+3. **`level: 'read'` et `level: 'write'` ne passent par aucune comparaison « pas d'élévation »** (état d'avant, non changé) : un compte qui gère les droits de l'espace sans lire les projets donne la Lecture ou la Modification d'un projet par l'onglet Partage, alors que `profiles` ne lui sert rien et que le même profil de base donné par `level: 'profile'` lui est refusé. À aligner (et dans quel sens) ?
+4. **Écart au registre** ci-dessus (trois lignes du Journal hors des méthodes nommées) : à accepter ou à reprendre autrement.
+5. Les six attentes d'essais changées (tableau) : à confirmer, en particulier S0-D6 (iii), qui était une mesure de l'étude.
+
 ### Journal de S3a-2b
