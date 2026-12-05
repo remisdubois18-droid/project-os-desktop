@@ -32,7 +32,7 @@ empreintes : `scripts/odb/debian13-versions.txt`), sous un compte non root : int
 `formats:odb:import` prouvée, e2e Electron 2/2 deux fois ; rapport `ODB_PREUVE_2026-12.md`. Elle vaut pour
 LibreOffice 25.2.3 et Bubblewrap 0.12.0 ; ce n'est ni un vrai bureau ni le noyau de Debian. Depuis le 30 novembre
 2026, l'archive de sécurité de Debian 13 porte LibreOffice 26.8, que le lecteur refuse (« version non qualifiée ») :
-sur un Debian 13 tenu à jour, l'import `.odb` est donc indisponible tant que 26.8 n'est pas qualifiée (question
+sur un Debian 13 tenu à jour, l'import `.odb` serait donc indisponible (déduit du code, non exécuté) tant que 26.8 n'est pas qualifiée (question
 ouverte, rapport § 6.1).
 
 Les diagnostics distinguent plateforme, composant manquant/incomplet, isolation
