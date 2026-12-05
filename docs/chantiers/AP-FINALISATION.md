@@ -104,4 +104,46 @@
 **Jamais** (toutes tranches) : le registre, `.github/`, `src/core/access/**`, `src/backend/modules/sync/**`, une dépendance
 obligatoire à un modèle d'IA (l'essentiel marche sans fournisseur : e2e `fin-b2-fournisseurs`).
 
+## Corrections de la relecture du moment A (prévalent sur le texte ci-dessus) *(Orchestrateur, moment A, D-282.)*
+
+Relecture indépendante (niveau 3, Fable 5.2) : « prête avec corrections » ; A et B1 lançables avec M2 à M5 ; C après C1 à C4 et M1.
+
+- **M2 (toutes)** : le journal a une sous-section par tranche (« ### AP-FIN-A », « ### AP-FIN-B1 », « ### AP-FIN-C ») ; chaque session
+  écrit seulement sous la sienne, en ajout.
+- **M3 (A)** : le message exact d'O-22 est dans la fiche AP, `docs/conception/propositions-2026-10-17/assistants-projet-admin.md`
+  l. ~1550-1552 (lecture seule).
+- **M4 (B1)** : le témoin FP-1 de `tests/unit/providers-secret-confinement.test.ts` est ancré sur la ligne
+  `  askPreview(_p: AskInput): Promise<AskPreview> {` (essai l. ~399 et ~417), et le garde-fou l. ~420 exige
+  `private prepare(p: AskInput)`. Si B1 retire l'enveloppe, B1 déplace l'ancre sur une ligne réelle qui reste, et prouve la
+  **mutation exacte** : ancre absente → le `toContain` échoue (pas de faux vert). Les membres `#` de `providers/service.ts` sont
+  hors de B1.
+- **M5 (B1)** : la constante du Projet `NOTICE_NO_VERIFIED_SOURCE` reste **au mot près** (vérifiée par
+  `tests/unit-web/assistant-projet.test.ts` et `tests/e2e/providers-assistant-projet.spec.ts`) ; une constante **distincte** sert à
+  l'Administration.
+- **C1 (C)** : la branche « mode équipe » (`providers/service.ts` l. ~1074, issue `drafted`, `warnings: JSON.stringify([...parsed.warnings,
+  'Mode équipe…'])`) écrit aussi du texte du modèle : la plage attribuée à C devient **l. ~1040-1156** ; cas rouge ajouté avec
+  `recordingGuard.defer`.
+- **C2 (C)** : règle générale, sans toucher `anonymize.ts` : **tout avertissement sans forme codée devient un code générique dans la
+  trace, jamais son texte** (couvre `withoutUnknownLabels` d'`anonymize.ts` l. ~224-235, qui cite des étiquettes venues de la réponse,
+  et « Texte envoyé en N parties », l. ~1040, gardé comme code avec son nombre).
+- **C3 (C)** : essais existants attribués à C (assertions nommées seulement ; passage COORD, SEC et fuites étant clos) :
+  `tests/integration/audit-provider-citations.test.ts` l. ~44 (SEC-005 : la trace garde un avertissement persistant, désormais codé) ;
+  `tests/integration/providers-message-garde.test.ts` l. ~402-405 et ~441 si la forme des lignes gardées change. À vérifier sans y
+  toucher : `tests/unit/providers.test.ts`, `recordings.test.ts` l. ~486, `ia-anon-etape4.test.ts` l. ~132-135 (lisent la réponse de
+  l'appel, inchangée) ; `acces-fuites-executions-assistant.test.ts` (traces fabriquées à la main).
+- **C4 (C)** : forme codée : `AssistantRun.warnings` reste `string[]` (ni contrat, ni migration) ; les signatures de
+  `parseMeetingActions` et `mergeActions` ne reçoivent que des ajouts ; liste minimale des codes (rien d'utile perdu, intention de
+  SEC-005 gardée) : citation retirée, citation absente, échéance non reprise, responsable non repris, élément sans titre, plafond de
+  propositions, doublons (nombre), parties (nombre), étiquette inconnue, valeurs non reprises (code d'erreur), refus (code d'erreur).
+- **M1 (C)** : seulement les nouvelles traces ; les lignes déjà écrites de `provider_runs.warnings` gardent leur texte : **aucune
+  purge** (irréversible, décision du propriétaire) ; point ouvert au journal. Le nom du compte déjà présent dans les lignes gardées
+  (« pour le compte « Noé » », l. ~1146 ; aussi dans `by_name`) n'est pas étendu.
+- **M6** : Q1 (appliquée (a) en attendant) et Q3 (tranchée (1) comme ergonomie) restent **à confirmer par le propriétaire**, comme Q2.
+
 ## Journal
+
+### AP-FIN-A
+
+### AP-FIN-B1
+
+### AP-FIN-C
