@@ -169,7 +169,7 @@ describe('CF-Tb : réinitialiser la comparaison après une clé effacée', () =>
     for (const forbidden of [k1, k2!, kidOf(k1), kidOf(k2!), 'hmac1:', SENT, REKEYED]) expect({ forbidden, found: text.includes(forbidden) }).toEqual({ forbidden, found: false });
   });
 
-  it('T-7 b : clé indéchiffrable (autre session) → refus ; réinitialisation permise, entrée illisible effacée ; clé neuve, ligne inchangée — D-T7e, D-T7f, D-T7g, D-T7b', async () => {
+  it('T-7 b : clé indéchiffrable (autre session) → refus ; réinitialisation permise, entrée illisible effacée ; clé neuve, ligne inchangée — D-T7e, D-T7f, D-T7b', async () => {
     const cipher = sessionCipher();
     vault.current = new FileSecretStore(join(g.env.root, 'secrets-essai.json'), cipher);
     g.rest!.issues.push(...genericIssues(1));
@@ -178,7 +178,7 @@ describe('CF-Tb : réinitialiser la comparaison après une clé effacée', () =>
     cipher.session = 'B';
     expect(await analyse(id)).toMatchObject({ resolved: false, code: 'VALIDATION', details: { linkKeyMissing: true, linkKeyUnreadable: true } });
     const before = state(id);
-    // D-T7e « clé illisible refusée » ; D-T7g « erreur de lecture de la clé avalée » (non : elle est lue comme illisible).
+    // D-T7e « clé illisible refusée ».
     expect(await rekey(id)).toMatchObject({ resolved: true, value: { id, rev: before.rev + 1, reset: 1 } });
     // D-T7f « entrée illisible gardée ».
     expect(linkKeys()).toEqual([]);
@@ -189,7 +189,7 @@ describe('CF-Tb : réinitialiser la comparaison après une clé effacée', () =>
     expect(g.secrets.get(keyName(id))).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
-  it('T-7 c : clé lisible → linkKeyPresent ; coffre verrouillé → vaultLocked ; aucun coffre → vaultUnavailable ; coffre illisible → erreur du coffre ; rien de changé — D-T7d, D-T7h, D-T7g', async () => {
+  it('T-7 c : clé lisible → linkKeyPresent ; coffre verrouillé → vaultLocked ; aucun coffre → vaultUnavailable ; coffre illisible → erreur du coffre ; rien de changé — D-T7d, D-T7h', async () => {
     const file = join(g.env.root, 'secrets-essai.json');
     const cipher = sessionCipher();
     const fileStore = new FileSecretStore(file, cipher);
@@ -205,7 +205,7 @@ describe('CF-Tb : réinitialiser la comparaison après une clé effacée', () =>
     expect(present).toMatchObject({ resolved: false, code: 'VALIDATION', details: { linkKeyPresent: true } });
     expect(state(id)).toEqual(before);
 
-    // Coffre applicatif verrouillé : refus du coffre tel quel (D-T7g : jamais lu comme une clé illisible à effacer).
+    // Coffre applicatif verrouillé : refus du coffre tel quel (jamais lu comme une clé illisible à effacer).
     const locked = new AppVaultSecretStore(join(g.env.root, 'coffre.posvault'));
     locked.create('mot-de-passe-essai');
     locked.lock();
@@ -216,7 +216,7 @@ describe('CF-Tb : réinitialiser la comparaison après une clé effacée', () =>
     const none = await rekey(id);
     expect(none).toMatchObject({ resolved: false, code: 'VALIDATION', details: { vaultUnavailable: true } });
     expect((none as { details: Record<string, unknown> }).details.linkKeyMissing).toBeUndefined();
-    // Fichier du coffre illisible : erreur du coffre rendue telle quelle (D-T7g), jamais une entrée effacée.
+    // Fichier du coffre illisible : erreur du coffre rendue telle quelle, jamais une entrée effacée.
     vault.current = fileStore;
     const saved = (await import('node:fs')).readFileSync(file, 'utf8');
     writeFileSync(file, '{ corrompu');
@@ -225,6 +225,31 @@ describe('CF-Tb : réinitialiser la comparaison après une clé effacée', () =>
 
     expect(state(id)).toEqual(before);
     expect(g.secrets.get(keyName(id))).toBe(key);
+  });
+
+  it('T-7 c3 : lecture de la clé en échec pour une autre cause (trousseau qui ne répond pas) → erreur remontée (INTERNAL), clé jamais effacée, rien de changé — D-T7g', async () => {
+    g.rest!.issues.push(...genericIssues(1));
+    const id = await createSource();
+    await sync(id);
+    const memory = vault.current;
+    const key = memory.get(keyName(id));
+    const before = state(id);
+    // Coffre dont la lecture échoue sans viser cette clé (erreur du trousseau), mais dont l'effacement marcherait.
+    vault.current = {
+      available: () => true,
+      set: (k, v) => memory.set(k, v),
+      get: () => {
+        throw new Error('Le trousseau du système ne répond pas.');
+      },
+      delete: (k) => memory.delete(k),
+      keys: (prefix) => memory.keys(prefix),
+    };
+    const r = await rekey(id);
+    vault.current = memory;
+    // Erreur brute : rendue par le répartiteur comme erreur interne (jamais lue comme une clé illisible à effacer).
+    expect(r).toMatchObject({ resolved: false, code: 'INTERNAL' });
+    expect(memory.get(keyName(id))).toBe(key);
+    expect(state(id)).toEqual(before);
   });
 
   it('T-7 c2 (choix de la session) : rien à réinitialiser (clé absente, aucun lien en empreinte) → refus nothingToReset ; deuxième réinitialisation refusée de même', async () => {
