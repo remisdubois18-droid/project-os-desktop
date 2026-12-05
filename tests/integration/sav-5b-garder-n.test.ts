@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { VaultManager } from '../../src/backend/app/vault';
-import { runScheduleTick } from '../../src/backend/modules/backup/schedule';
+import { runScheduleTick, trackedPresentCount } from '../../src/backend/modules/backup/schedule';
 import { SCHEDULE_DIR, SCHEDULE_FILE } from '../../src/backend/modules/backup/schedule-store';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -205,5 +205,22 @@ describe('T-C r1 : nombre exact, destination absente', () => {
     expect(readFileSync(c.settingsFile, 'utf8')).toBe(before);
     renameSync(away, c.dest);
     expect((await c.app.call('backup.scheduleGet')).trackedCount).toBe(3);
+  });
+});
+
+describe('calcul à blanc et horloge reculée (relecture C de T-C r1)', () => {
+  it('une sauvegarde datée de 5 minutes dans le futur : le nombre annoncé ne tombe pas à 0 (il vaut ce que la rotation effacera)', () => {
+    env = testEnv();
+    const dest = join(env.root, 'cle-horloge');
+    mkdirSync(dest, { recursive: true });
+    const now = new Date(2026, 11, 5, 12, 0, 0);
+    const files = [-120, -60, 5].map((min, i) => {
+      const name = `sauvegarde-${i}.projectos-backup`;
+      writeFileSync(join(dest, name), 'x'.repeat(10 + i));
+      return { directory: dest, name, size: 10 + i, salt: `sel-${i}`, noncePrefix: `n${i}`, createdAt: new Date(now.getTime() + min * 60_000).toISOString() };
+    });
+    const ws = join(env.workspacesDir, 'ailleurs');
+    expect(trackedPresentCount(files, dest, ws, now)).toBe(3);
+    expect(trackedPresentCount(files, dest, ws, new Date(now.getTime() + 6 * 60_000))).toBe(3);
   });
 });
