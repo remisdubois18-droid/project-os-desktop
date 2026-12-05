@@ -583,7 +583,7 @@ touché). Contrat seulement : **aucun moteur, aucune méthode d'API, aucun descr
     que le moteur ne les traite pas** (`UNTREATED_SOURCE_AUTHS`) : aucune connexion de ces genres n'est utilisable après E7-0.
 - **Commandes et résultats** (2026-12-05) : essais rouges d'abord (`8ca520973` : module absent, aucun essai chargé) ; `npm run typecheck` :
   sortie 0 ; `npm run lint:boundaries` : « conformes » ; vitest **un fichier à la fois** : les 66 fichiers `tests/{unit,integration,unit-web}/conn*`
-  verts (960 essais, dont `connectors-descriptor-variants` 55), puis 39 essais de garde touchant les contrats (`aud-4-*`, `acces-fuites-*`,
+  verts (960 essais, dont `connectors-descriptor-variants` 55), puis 38 fichiers d’essais de garde touchant les contrats (`aud-4-*`, `acces-fuites-*`,
   `tl3-sans-effet`, `secrets-bornes`, `providers*`, `recovery-fields-inventory`, `t12-sans-methode-cachee`, `mineurs-passe-v11`,
   `m1-mots-ecrans`…) verts ; avant recalage, seules les deux attentes figées prévues échouaient ; `node scripts/build.mjs` : sortie 0 ;
   contrôle des chevauchements statique au début et à la fin : « aucun chevauchement trouvé » (signaux préexistants seulement) ; recherche
