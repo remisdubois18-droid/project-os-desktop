@@ -78,4 +78,29 @@ Témoins verts sans adaptation : `scr-a5-export`, `scr-a5b-doublon`, `scr-a6-doc
 
 **Jamais** : le registre, `.github/`, une migration sur une table copiée entre PC, `src/core/access/**`, `src/backend/modules/sync/**`.
 
+## Corrections de la relecture du moment A (prévalent sur le texte ci-dessus) *(Orchestrateur, moment A, D-282.)*
+
+Relecture indépendante (niveau 1, Opus 5.5) : « prête avec corrections ».
+
+1. **Garde (étape 0)** : `src/backend/modules/meetings/minutes-export.ts` (l. ~50, `const ext = p.format === 'docx' ? 'docx' : 'html'`)
+   est attribué à l'étape 0 **pour une garde seulement** : `templateId`, `odt` ou `pdf` → `UNSUPPORTED` jusqu'à l'étape 2 (jamais un
+   fichier `.html` produit en silence) ; un cas passé par `app.call` dans l'essai rouge.
+2. **Formats selon le modèle** : `html` avec `templateId` est refusé ; écrire quel format de modèle (`TEMPLATE_FORMATS`,
+   `src/core/contracts/api/documents.ts` l. ~114) donne `docx`, `odt` ou `pdf` ; cas dans l'essai rouge.
+3. **Nom de la pièce** : définir `<modèle>` dans `CR-<référence>-v<n>-<modèle>.<ext>` (nom du modèle passé par `safeFileName` **et sa
+   version**) et la règle quand le modèle change de version (deux modèles de même nom, modèle renommé : jamais une pièce périmée prise
+   pour la bonne ; l'unicité se fait par le nom, `minutes-export.ts` l. ~78).
+4. **Liste fermée** : énumérer `reunion.*` champ par champ et **exclure** les champs `reunion.fields.*` de type référence (ils
+   nommeraient un élément du projet) ; écrire la liste dans le commentaire de `SourcePath` (`documents.ts` l. ~30-40 : le passage sur
+   `documents.ts` est donc nécessaire, pas « si besoin ») ; dire sous quelle clé de liste vit `cr.sections` (précédent `@etapes`).
+5. **Contrat des étapes 1 et 2** : déclarer dès l'étape 0 ce qu'il faut pour l'aperçu sur une réunion (`documents.previewTemplate`
+   n'accepte que `projectId`), l'édition des correspondances d'un modèle sans rattachement (`documents.sources` n'accepte que
+   `methodKey` et `typeKey`), la présélection C-b, et la règle de déduction C-d (brouillon encore sans correspondance compris) — ou la
+   règle écrite qui permet de s'en passer. `src/renderer/features/documents/TemplateView.tsx` est ajouté à l'étape 2.
+6. **Témoins nommés** (à garder verts sans adaptation) : `scr-a5-export`, `scr-a5b-doublon`, `scr-a6-docx`, `coord-d267-docx-date`,
+   `c1-compte-rendu-choix`, `bao9-piece-smtp`, `conn-m365-piece`.
+7. **Coordination** : `docs/CONTRACTS.md` § 8 est écrit par la coordination à l'intégration (pas par la session) ; jeton CH-131
+   (contrat des documents) donné à CR-MODELE ; annonce P-6 à SD avant l'étape 1 ; le commentaire de `connectors.ts` l. ~233 (« ceux de
+   `meetings.exportMinutes` ») deviendra inexact : noté pour la zone des connecteurs.
+
 ## Journal

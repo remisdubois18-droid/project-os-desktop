@@ -12496,3 +12496,4 @@ SD est **en pause** (D-282) ; les points suivants lui sont confiés, à reprendr
   `docs/exploitation/POINT_SYNCHRONISATION.md` ne marche donc pas aujourd'hui (note ajoutée à ce document). Question Q2 du bilan
   `docs/chantiers/bilans-2026-12-05/SAV.md` à poser au propriétaire à la reprise de SD.
 
+- 2026-12-05 — **Annonce d’ORCH (P-6), D-282** : CR-MODELE (passage CH-312) touchera, aux étapes 1 et 2, des passages bornés de la zone des documents (`src/backend/modules/documents/service.ts` : publication sans rattachement pour le seul modèle de compte rendu, validation, rendu ; `documents/index.ts` ; `src/renderer/features/documents/TemplatesPage.tsx`, `TemplateView.tsx`) ; aucune migration sur une table copiée entre PC. *(Orchestrateur, D-282.)*
