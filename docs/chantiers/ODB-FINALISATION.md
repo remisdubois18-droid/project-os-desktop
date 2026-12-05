@@ -3,7 +3,7 @@
 - Chantier inscrit le 2026-12-05 par la coordination (D-282 : finaliser les anciens chantiers actifs) ; reprend les restes de ODB
   (`CORR-ODB.md`) et ODB-PACK (`CORR-ODB-PACK.md`), d'après leur bilan de reprise (lecture seule, niveau 1) ; passage CH-308.
   ODB-PACK : clos le 2026-12-05 (D-282), rien ne reste dans ses fichiers ; sa fiche est mise à jour par la tranche 1. La preuve réelle
-  sur Debian 13 (tranche « T-D ») attend une décision du propriétaire (P1) et n'est pas dans cette consigne. *(Orchestrateur, moment A, D-282.)*
+  sur Debian 13 (tranche « T-D ») a été ajoutée le 2026-12-05 après la réponse du propriétaire à P1 (D-284) : voir sa section. *(Orchestrateur, moment A, D-282 ; mis à jour D-284.)*
 - Relecture indépendante du moment A (niveau 1, Opus 5.5) : prête avec corrections ; neuf corrections reprises (C1 état d'ODB-PACK ;
   C2 volet preuve jamais dit « répondu », P1 et P2 inscrits comme questions ouvertes ; C3 conduite comparée au refus des `.ods` ;
   C4 ligne `limits` obligatoire et outil nommé ; C5 journal par tranche ; C6 essais (message de la l. 231 laissé à l'e2e, e2e ignoré
@@ -201,3 +201,48 @@ tourne dans un environnement cloud qui autorise **la seule adresse** `snapshot.d
 réelle ») ; `tests/fixtures/imports/odb/runtime.ts` et `tests/fixtures/imports/odb/e2e-installation.ts` seulement si la racine
 l'exige (changement borné, dit au journal) ; ce journal (sous « ### T-D »). **Jamais** : `src/**`, `resources/odb/**`, les bornes de
 sécurité, la passerelle Python, `.github/`, le registre.
+
+### Corrections de la relecture du moment A de T-D (prévalent sur le texte ci-dessus) *(Orchestrateur, moment A, D-284.)*
+
+Relecture indépendante (niveau 1, Opus 5.5) : « prête avec corrections » ; faisabilité essayée sur un hôte identique (Ubuntu 24.04.5,
+root, bwrap 0.9.0). Branche `claude/odb-fin-td`, partie de `claude/orch-sauvegarde` ; **UC-06** ; `check-overlaps --statique
+--chantier ODB-FINALISATION` au début et à la fin.
+1. **Environnement** : la coordination lance la session dans un environnement personnel qui autorise `snapshot.debian.org` (approuvé
+   par le propriétaire). Vérifier d'abord l'accès ; s'il est refusé (403 du relais) : **arrêt** et rapport, sans autre adresse.
+2. **Adresses** : uniquement `https://snapshot.debian.org/archive/debian/<AAAAMMJJTHHMMSSZ>/` et `…/archive/debian-security/<…>/`
+   (le relais ne sert que le HTTPS, `/root/.ccr/README.md`) ; apt passe par `https_proxy` et le magasin de certificats du système ;
+   une redirection vers une autre adresse : arrêt.
+3. **Outil de fabrication** : `mmdebstrap` (dépôts Ubuntu, licence Expat), installé sur l'hôte et cité au rapport ; c'est la seule
+   installation permise sur l'hôte.
+4. **Signatures** : interdits `--no-check-gpg`, `trusted=yes`, `--allow-insecure-repositories`. Le trousseau d'Ubuntu n'a que les
+   clés jusqu'à bookworm : si les InRelease de trixie ne se vérifient pas, soit arrêt et rapport, soit chaîne de confiance (paquet
+   `debian-archive-keyring` de trixie pris dans le même instantané et contrôlé par son empreinte dans un `Packages` déjà vérifié).
+   `check-valid-until=no` est normal pour un instantané.
+5. **Bubblewrap** : vérifier d'abord, sur `snapshot.debian.org` lui-même, que 0.12.0 existe et dans quelle archive ; fixer la version
+   exacte trouvée (ex. `bubblewrap=0.12.0-1~deb13u1`) ; contrôle d'entrée du script : `/usr/bin/bwrap --version` = `bubblewrap
+   0.12.0` dans la racine (le harnais **déclare** 0.12.0 sans la vérifier, `runtime.ts` l. 47 : un vert avec une autre version serait
+   une fausse preuve). « Arrêt » = aucun document mis à jour, rapport négatif (versions trouvées par archive et par date), proposition
+   pour une tranche suivante.
+6. **Fichier de versions** : `nom=version` et SHA-256 de chaque paquet, pas seulement les dates ; le script vérifie la racine contre ce
+   fichier et s'arrête au moindre écart.
+7. Paquets d'essai permis en plus du profil, listés à part : `xvfb`, `xauth`, bibliothèques d'Electron, `util-linux`.
+8. **Entrée dans la racine** : **jamais par chroot** (`unshare -Ur` y échoue) ni par un espace utilisateur extérieur (les fichiers de
+   root y apparaissent en 65534, refusés par `odb.ts` l. 158-159) ; bwrap de l'hôte lancé en root, sans `--unshare-user`, avec `--bind
+   <racine> / --proc /proc --dev /dev`, puis `setpriv` vers un **vrai** compte non root inscrit au `passwd` de la racine, `HOME` et
+   `TMPDIR` accessibles en écriture.
+9. **Node** : celui de l'hôte (≥ 22.13, `node:sqlite`), monté en lecture seule, jamais celui de Debian ; copie du dépôt et de
+   `node_modules` accessible en écriture au compte d'essai (vitest écrit `node_modules/.vite`, l'intégration `test-results/`).
+10. **Electron** : si son binaire ne peut pas être téléchargé, `npm ci --ignore-scripts` ; l'e2e devient une limite déclarée ; aucune
+    adresse ajoutée.
+11. **Rouge d'abord, dans la racine** : `PROJECT_OS_REQUIRE_ODB=1` sans runtime → case ODB « manquante » (`formats-matrix.test.ts`
+    l. 90-94, 106-111) ; puis `PROJECT_OS_ODB_TEST_RUNTIME=/` (`runtime.ts` l. 30-43) ; intégration jouée **deux fois** avec le
+    décompte des cas ; lire le **seul** verdict `odb/import` de la matrice (une autre case « manquante » dans la racine est une limite
+    d'environnement) ; pas de `FORMATS_PROOF_STRICT` ; mesurer les bornes de 2 Gio et 30 000 entrées.
+12. Témoin Fontconfig : **non porté** ; limite dite.
+13. Si la preuve passe : la ligne `limits` de `src/core/imports/formats.ts` (l. 54) et `MATRICE.md` (l. 528, « 13 octobre 2026 ») sont
+    mises à jour **par la coordination au moment C** ; `COMPOSANTS_FACULTATIFS.md` l. 36 (« aucun script dans le dépôt ») est corrigée
+    dans tous les cas par T-D.
+14. Rien de la racine, des `.deb` ni des caches dans le dépôt ; dossiers de travail hors du dépôt.
+15. Téléchargements un à la fois, cache local, tentatives bornées ; un 403 : arrêt sans relance ; 429 ou 503 : tentatives bornées ; la
+    fabrication tourne en arrière-plan.
+16. Journal : sous un titre « ### T-D » créé à la fin de cette section de corrections.
