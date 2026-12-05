@@ -6276,7 +6276,9 @@ typecheck 0, frontières conformes, 36 fichiers d'unité (579 verts) et 112 d'in
 1 160 verts, 0 rouge ; trois mutations de `access/service.ts` tuées. *(Orchestrateur, moment C, D-281.)*
 
 - **Réponses aux six demandes de la session** (au plus prudent, D-267) : (1) avance d'une échéance répétée par un compte en
-  Modification seule : refus entier gardé (état mesuré), **question au propriétaire** ; rien dans `src/` avant sa réponse ;
+  Modification seule : **déjà tranchée par le propriétaire, D-279** (« faire avancer une tâche qui se répète est une Modification ») ;
+  pas de question ; le refus entier mesuré reste jusqu'à S3a-2b, qui applique D-279 (consigne de S3a-2b, point D-279) ; *note
+  corrigée le 2026-12-05 : la première version disait par erreur « question au propriétaire »* ;
   (2) droit changé entre lecture et appel (deux cartes de même titre, ligne `partial`) : point ouvert de T11, sans correction ici,
   aucun droit gagné ; (3) `equipe-droits-g1a-sens-inchange` : lecture « perdue = cible qu'un appel réel produit » confirmée ; les 56
   autres motifs de `access.effective` à regarder à l'écran en S4/S5 (limite, pas acquis) ; (4) `a5-projet-corbeille-deux-postes`
