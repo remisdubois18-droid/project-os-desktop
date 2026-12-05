@@ -18,6 +18,7 @@ import { rubriqueLabel } from './transcription-rubrique';
 import { takeFreshResult, TranscribeStep, type Access } from './TranscribeStep';
 import { EMPTY_RESULT, REVIEW_SENTENCE } from './transcription-text';
 import { plural } from '../../components/text';
+import { DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent';
 
 function ConsentState({ st }: { st: RecordingConsentState }) {
   return st.inForce ? (
@@ -220,6 +221,22 @@ export function ReadOnlyNote() {
  * Détail d'une transcription (texte, extraction d'actions). `afterText` : **point d'insertion unique** placé après le texte,
  * où C1 ou ORCH branche « Corriger le texte » à l'intégration (C2 n'ajoute aucun bouton de correction).
  */
+/** Libellés courts des genres de données d'un écart d'accord (O-22) ; le reste reprend le libellé de l'accord. */
+const GAP_LABELS: Partial<Record<DataKind, string>> = { 'meeting.transcription': 'la transcription d’une réunion' };
+
+/**
+ * Écarts entre l'accord de la connexion et la tâche « Réunion — actions » (`consentGaps` de l'aperçu, O-22) : l'envoi
+ * serait refusé avant tout réseau ; l'aperçu le dit d'avance. Rien si l'accord couvre tout.
+ */
+export function ExtractionGapsNotice({ gaps }: { gaps: readonly DataKind[] }) {
+  if (gaps.length === 0) return null;
+  return (
+    <div className="banner banner-warning" role="alert">
+      Votre accord ne couvre pas : {gaps.map((k) => GAP_LABELS[k] ?? DATA_KIND_LABELS[k]).join(', ')}. L’envoi sera refusé tant que l’accord n’est pas renouvelé dans « {rubriqueLabel('providers', 'Fournisseurs')} ».
+    </div>
+  );
+}
+
 export function TranscriptPanel({ transcriptId, projectId, recordingId, afterText }: { transcriptId: string; projectId: string; recordingId?: string; afterText?: ReactNode }) {
   const uid = useId();
   const transcript = useQuery(() => call('recordings.transcript', { id: transcriptId }), [transcriptId]);
@@ -321,6 +338,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
               {preview && (
                 <div className="recordings-preview" aria-label="Données envoyées à l’assistant">
                   <ConsentState st={preview.recordingConsent} />
+                  <ExtractionGapsNotice gaps={preview.assistant.consentGaps} />
                   <p className="small">
                     Destination : <strong>{preview.assistant.config.destination}</strong> — {preview.assistant.size} caractères
                     {preview.assistant.requests.length > 1 ? ` en ${preview.assistant.requests.length} parties` : ''} (la transcription et des consignes fixes).
