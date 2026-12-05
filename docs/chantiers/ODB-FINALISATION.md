@@ -81,6 +81,10 @@ Branche `claude/odb-fin-2`, partie de `claude/orch-sauvegarde` ; en parallèle d
   seulement**.
 - Tranche 2 : `tests/fixtures/imports/odb/e2e-installation.ts`, `tests/fixtures/imports/odb/runtime.ts`,
   `tests/unit/odb-fixtures.test.ts` (nouveau), ce journal **sous « ### Tranche 2 » seulement**.
+- Tranche T-D (D-284, voir sa section) : `scripts/odb/preuve-debian13.sh`, `scripts/odb/debian13-versions.txt`,
+  `docs/formats/ODB_PREUVE_2026-12.md` (nouveaux), `docs/formats/ODB.md` (paragraphe de preuve), `docs/formats/COMPOSANTS_FACULTATIFS.md`
+  (ligne ODB), `tests/fixtures/imports/odb/runtime.ts` et `tests/fixtures/imports/odb/e2e-installation.ts` (seulement si la racine
+  l'exige), ce journal **sous « ### T-D » seulement**.
 
 ## Journal
 
@@ -168,3 +172,32 @@ Relecture indépendante : **tranche 1 conforme avec réserves, tranche 2 conform
 4. `tests/e2e/imports-odb-conduite.spec.ts` : le refus à l'analyse vise le bandeau d'erreur (`getByRole('alert')`).
 Restent : T-D (preuve réelle sur Debian 13) attend **P1** ; **P2** (pas de lecteur Windows) au propriétaire ; témoin Fontconfig
 seulement dans T-D si P1 (a) ou (b).
+
+## Tranche T-D — preuve réelle sur Debian 13 en session cloud (moment A, 2026-12-05) *(Orchestrateur, moment A, D-284)*
+
+Décision **D-284** du propriétaire, P1 : « Preuve en session cloud (Recommandé) » (voie (a) du bilan ODB § 4) ; P2 : (a), pas de
+lecteur Windows. **Niveau 3** (confinement Bubblewrap du lecteur) : Opus 5.5, effort élevé tant que Fable 5.2 manque. La session
+tourne dans un environnement cloud qui autorise **la seule adresse** `snapshot.debian.org` (en plus des registres de paquets).
+1. Script reproductible `scripts/odb/preuve-debian13.sh` (nouveau, environ 200 lignes [H]) : fabrique une racine Debian 13 amd64
+   **figée à une date d'instantané** de `snapshot.debian.org` (dates écrites dans un fichier de versions figées
+   `scripts/odb/debian13-versions.txt`, nouveau), avec les paquets du profil qualifié (`ODB.md`, `COMPOSANTS_FACULTATIFS.md` :
+   LibreOffice Base 25.2.x, pilotes HSQLDB et Firebird, pyuno, Python 3.13, Java 21, Bubblewrap **0.12.0** exacte depuis
+   `debian-security` ; si 0.12.0 n'existe pas dans l'archive, **arrêt** et rapport : rien n'est assoupli). Aucune autre adresse ;
+   aucun secret ; rien d'installé sur l'hôte hors de la racine fabriquée et des dossiers de travail.
+2. Dans cette racine, sous un compte **non privilégié** (le bilan a vérifié l'imbrication de bwrap sous uid 65534 ; elle échoue en
+   root), jouer les essais réels déjà préparés par la tranche 2 : `tests/unit/odb-fixtures.test.ts`,
+   `tests/integration/imports-odb.test.ts` (avec `PROJECT_OS_ODB_TEST_RUNTIME`), puis la case `formats:odb:import` avec
+   `PROJECT_OS_REQUIRE_ODB=1` ; si le paquet Electron peut tourner dans la racine, l'e2e d'installation de la tranche 2 ; sinon le
+   dire (limite, pas un échec du produit).
+3. Rapport `docs/formats/ODB_PREUVE_2026-12.md` (nouveau) : commandes, versions réellement installées (avec empreintes des paquets),
+   résultats essai par essai, limites (pas un vrai bureau ; noyau de l'hôte ; polices) ; témoin Fontconfig seulement s'il sert la
+   preuve (relecture C d'ODB) ; **aucune** modification du produit : un défaut trouvé est décrit avec une proposition, pour une
+   tranche suivante. Mettre à jour la ligne « Dernière preuve réelle » de `docs/formats/COMPOSANTS_FACULTATIFS.md` et le paragraphe de
+   preuve d'`ODB.md` **seulement** si la preuve passe.
+4. **Ne fermer ni la PR #12 ni l'issue #7** (la coordination décidera au moment C) ; aucune action GitHub.
+
+**Fichiers attribués T-D** : `scripts/odb/preuve-debian13.sh`, `scripts/odb/debian13-versions.txt`, `docs/formats/ODB_PREUVE_2026-12.md`
+(nouveaux) ; `docs/formats/ODB.md` (paragraphe de preuve), `docs/formats/COMPOSANTS_FACULTATIFS.md` (ligne ODB, « Dernière preuve
+réelle ») ; `tests/fixtures/imports/odb/runtime.ts` et `tests/fixtures/imports/odb/e2e-installation.ts` seulement si la racine
+l'exige (changement borné, dit au journal) ; ce journal (sous « ### T-D »). **Jamais** : `src/**`, `resources/odb/**`, les bornes de
+sécurité, la passerelle Python, `.github/`, le registre.
