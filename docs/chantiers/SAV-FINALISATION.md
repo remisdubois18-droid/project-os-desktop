@@ -212,3 +212,43 @@ une ligne `'backup.checkDirectory': always('Signaler un dossier synchronisé', '
 - **Limites** : vérifié sous Linux seulement, avec un dossier Dropbox simulé (`HOME` du bac à sable posé le temps du lancement dans
   l'essai e2e ; le produit lit seulement `os.homedir()`) ; Windows, OneDrive réel et « Documents » redirigé non essayés (recette
   Windows) ; services non reconnus inchangés (limites écrites de `synced-folder.ts`) ; pas de passe complète vitest ni des autres e2e.
+
+
+### T-C
+
+**Note de livraison T-C (SAV-5b, 2026-12-05)**, branche `claude/sav-fin-tc` — UC-03 (R-14 : rien n'est effacé sans choix explicite).
+
+- **Fichiers modifiés** : `src/backend/modules/backup/schedule.ts` (nouvelle fonction à blanc `trackedPresentCount`, `trackedCount`
+  ajouté à la vue quand un réglage existe ; **aucune nouvelle version du fichier de réglage**, le nombre n'y est jamais écrit) ;
+  `src/renderer/features/backup/BackupPage.tsx` (décision `keepLowering`, fenêtre `KeepLoweringConfirm`, « Enregistrer la
+  programmation » passe par elles ; un seul `backup.scheduleSet`, envoyé seulement sans baisse ou après l'accord) ; nouveaux
+  `tests/integration/sav-5b-garder-n.test.ts` (6 essais), `tests/unit-web/sav-5b-confirmation.test.ts` (14 essais) ; ce journal.
+- **Calcul** [vérifié] : `trackedCount` = sauvegardes de la suite cohérente (gelées exclues), au nom sûr, dans le dossier réel de la
+  destination actuelle, présentes par leurs attributs (même taille, inscriptibles). L'écran annonce `max(0, trackedCount − (N − 1))`
+  effacées (la sauvegarde suivante compte parmi les N) ; l'essai d'intégration montre que c'est **exactement** le nombre effacé au
+  passage suivant (5 présentes, « garder 2 » : 4 annoncées, 4 effacées ; avec une effacée à la main : 3 et 3 ; avec une gelée : 3 et 3,
+  la gelée reste).
+- **Rouge d'abord [vérifié]** : sur le code d'avant, 6/6 (intégration) et 14/14 (écran) rouges ; après : 6/6 et 14/14 verts.
+  Mutations (annulées) : gelées comptées → 1 rouge ; présence non vérifiée → 2 rouges ; confirmation aussi en montant N → 1 rouge.
+- **Vérifications exécutées [vérifié]** : `npm run typecheck` (sortie 0) ; `npm run lint:boundaries` (« conformes ») ; vitest un
+  fichier à la fois, tous verts : `sav-fin-contrat` 6, `backup-schedule-{echeances,rotation,run,sav4,store}` 25/76/20/16/16,
+  `unit-web/backup-*` et `sav*` (dont `sav-5b-confirmation` 14), et les fichiers qui lisent `BackupPage` ou `scheduleGet`
+  (`sav-anon-ecran-sauvegarde`, `equipe-droits-3a-sauvegardes`, `v2-4-ecran-sauvegarde-sans-format`, `m1-mots-ecrans`,
+  `equipe-droits-g1a-sens-inchange`, `bao-16-nettoyage-d`, `w3-4-coffre-nom-de-la-rubrique`) ; `node scripts/build.mjs` ; e2e
+  `sauvegarde-programmee.spec.ts` : 1 réussi. **Parcours jetable sur l'application assemblée** (fichier e2e temporaire, effacé, jamais
+  commité) : 3 sauvegardes, « garder 2 » → fenêtre « 2 sauvegardes programmées seront effacées définitivement … des 3 présentes » ;
+  « Annuler » → réglage inchangé (`keep` nul au fichier) ; accord → `keep` 2, aucun fichier effacé avant la réussite suivante ; monter à
+  5 → aucune fenêtre.
+- **Contrôle des chevauchements** (statique, début et fin) : « aucun chevauchement trouvé ».
+- **Choix de la session, à confirmer** (au plus prudent, réversibles) : (1) nombre inconnu (vue sans `trackedCount`) : la
+  confirmation est demandée quand même, sans nombre ; (2) baisse qui n'effacerait rien (assez peu de sauvegardes présentes) ou premier
+  réglage : pas de confirmation ; (3) au-delà de 20 effacements, la fenêtre dit qu'ils se font sur plusieurs passages ; (4) une
+  baisse faite en même temps qu'un changement de dossier est confirmée avec le nombre du dossier actuel (les sauvegardes de l'ancien
+  dossier ne sont pas effacées tant que la destination n'y revient pas) ; (5) les sauvegardes mises en lecture seule ne sont pas
+  comptées (la rotation ne les efface jamais).
+- **Limites** : la fenêtre est éprouvée sans DOM (fonction pure, gestionnaires des boutons, lecture de la source) et par le parcours
+  jetable ci-dessus, pas par un e2e commité (aucun e2e attribué à T-C) ; si la destination est retirée (clé débranchée), `trackedCount`
+  vaut 0 et aucune confirmation n'est demandée alors que des sauvegardes de la clé pourraient être effacées quand elle revient : la
+  fenêtre n'apparaît que sur ce qui est présent à la lecture ; non qualifié sous Windows (casse des noms, lecture seule).
+- **Pour la coordination** : la ligne `UC03.sauvegarde-programmee` et la note du bilan (« SAV-5b fait ») sont à mettre à jour au
+  registre à l'intégration (hors zone de T-C).
