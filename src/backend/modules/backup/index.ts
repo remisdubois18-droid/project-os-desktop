@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import type { BackupApi } from '../../../core/contracts/api';
-import type { AutomaticBackup } from '../../../core/contracts/api/backup';
+import type { AutomaticBackup, DirectoryCheck } from '../../../core/contracts/api/backup';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
 import { logTech } from '../../app/tech-log';
@@ -26,6 +26,7 @@ import { OperationTracker, cleanStaleTemps } from './operation';
 import { AuditService } from './audit';
 import { exportData, writePosencExport } from './export';
 import { ScheduleRunner, attachSchedule } from './schedule';
+import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
 
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
   // Règle commune (chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace, écart EC-32).
@@ -240,6 +241,12 @@ function cleanAutoTemps(directory: string): string[] {
   return cleanStaleTemps(autoDir(directory), LEGACY_CREATE_TEMP_PREFIX, { legacyWithoutMarker: true });
 }
 
+/** Dossier proposé pour un espace (SAV-6b) : service de nuage reconnu et dossier du PC proposé, jamais d'exception. */
+function checkDirectory(path: string, name: string | undefined): DirectoryCheck {
+  const synced = detectSyncedFolder(path);
+  return { synced, alternative: synced ? suggestLocalAlternative(path, name !== undefined ? { name } : {}) : null };
+}
+
 async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<AutomaticBackup[]> {
   const dir = autoDir(s.info.directory);
   if (!existsSync(dir)) return [];
@@ -437,6 +444,8 @@ export const backupModule: BackendModule = {
           return r;
         }),
       'backup.listAutomatic': () => listAutomatic(ctx.requireSession(), ctx),
+      // SAV-6b : dossier d'un espace sous un service de nuage ? Dit seulement (jamais un refus), sans espace ouvert comme avec.
+      'backup.checkDirectory': (p) => checkDirectory(p.path, p.name),
       'backup.progress': () => ops.progress(),
       // `backup.cancel` reste toujours permise pour une opération lancée par la personne ; un passage de la sauvegarde
       // programmée ne s'annule qu'avec le droit de sauvegarder l'espace (contrôle ici, catalogue inchangé ; fiche SAV, § 4.A 6).
