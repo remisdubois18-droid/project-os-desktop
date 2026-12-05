@@ -275,7 +275,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
           {accessReader.data && <p className="small" role="status">{accessReader.data.message}</p>}
           {!odbReader.error && odbReader.data && <p className="small" role="status">{odbReader.data.message}</p>}
           <ErrorBanner error={odbReader.error} />
-          <Button size="sm" onClick={odbReader.reload} disabled={odbReader.loading || busy}>{odbReader.loading ? 'Vérification du lecteur ODB…' : 'Réessayer le lecteur ODB'}</Button>
+          {odbReader.data?.state !== 'unsupported' && <Button size="sm" onClick={odbReader.reload} disabled={odbReader.loading || busy}>{odbReader.loading ? 'Vérification du lecteur ODB…' : 'Réessayer le lecteur ODB'}</Button>}
           <div className="imports-actions">
             <Button type="submit" variant="primary" disabled={!target || !sourcePath.trim() || !selectedType || busy}>
               {busy ? 'Analyse…' : 'Analyser le fichier'}

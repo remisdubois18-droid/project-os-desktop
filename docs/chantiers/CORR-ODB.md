@@ -5,6 +5,7 @@
 - **État** : actif
 - **Mission** : FONC-002, adaptateur facultatif Linux Debian 13 qualifié, Base/UNO déjà installé séparément, bwrap obligatoire ; aucun repli non confiné ni activation Windows.
 - **Intégration locale** : Lecteur ODB partiel F2 Debian 13 amd64 intégrés dans 88be8801 le 13 octobre 2026 ; qualification composée favorable, preuves/QUALIFICATION_COMPOSEE.json et revue-moment-c-qualification-composee.md (dossier corrections-project-os-2026-10-12). Chantier actif, relançable ; limites ONE/XLSB/Windows et ODB partiel maintenues.
+- **Note d'état (2026-12-05, D-282)** : accord A/B du 13 octobre ; les restes (documents à jour, conduite hors Debian 13, essais réels préparés) sont repris par le chantier ODB-FINALISATION (`docs/chantiers/ODB-FINALISATION.md`). La preuve réelle sur Debian 13 attend la question ouverte P1 du propriétaire ; rien n'est dit « répondu » pour ce volet.
 
 ## Fichiers attribués (seuls modifiables)
 
