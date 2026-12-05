@@ -25,9 +25,15 @@ seule. Sans isolation opérationnelle, aucun repli ne lance LibreOffice directem
 Hors Debian 13 amd64 (Windows, macOS, autre Linux), l'état est `unsupported` : l'écran d'import ne montre
 aucun bouton « Réessayer » et dit la conduite, en mots simples : ouvrir la base dans LibreOffice Base, copier la
 table dans Calc, l'enregistrer en XLSX ou CSV, puis l'importer (même principe que le refus des `.ods`). Choisir
-un `.odb` y est refusé avec ce même message, sans écriture. Aucun lecteur `.odb` sous Windows n'est prévu dans
-ce chantier : c'est la question ouverte P2 du propriétaire. Dernière preuve réelle : 13 octobre 2026 ; la
-refaire avant la diffusion est la question ouverte P1.
+un `.odb` y est refusé avec ce même message, sans écriture. Aucun lecteur `.odb` sous Windows n'est prévu
+(P2 (a), D-284). Dernière preuve réelle : **5 décembre 2026** (P1 (a), D-284), dans une racine Debian 13.8 amd64
+figée, fabriquée en session cloud depuis `snapshot.debian.org` par `scripts/odb/preuve-debian13.sh` (versions et
+empreintes : `scripts/odb/debian13-versions.txt`), sous un compte non root : intégration réelle 25/25 deux fois,
+`formats:odb:import` prouvée, e2e Electron 2/2 deux fois ; rapport `ODB_PREUVE_2026-12.md`. Elle vaut pour
+LibreOffice 25.2.3 et Bubblewrap 0.12.0 ; ce n'est ni un vrai bureau ni le noyau de Debian. Depuis le 30 novembre
+2026, l'archive de sécurité de Debian 13 porte LibreOffice 26.8, que le lecteur refuse (« version non qualifiée ») :
+sur un Debian 13 tenu à jour, l'import `.odb` est donc indisponible tant que 26.8 n'est pas qualifiée (question
+ouverte, rapport § 6.1).
 
 Les diagnostics distinguent plateforme, composant manquant/incomplet, isolation
 indisponible, source refusée et limites atteintes.
