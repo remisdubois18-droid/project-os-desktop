@@ -184,3 +184,8 @@ coordination (CH-314) : `docs/CONTRACTS.md` § 8 écrit ; commentaire de `M365_M
 `templateId` était rempli sans `format`). Jeton CH-131 gardé par CR-MODELE jusqu'à l'étape 2 ; annonce P-6 à SD avant l'étape 1.
 **Choix 3 (empreinte dans le nom de la pièce) remonté au propriétaire** ; les choix 1, 2, 4 à 7 restent des choix de la coordination,
 prudents et réversibles. Suite : étape 1.
+
+**Lancement de l'étape 1 (ORCH, 2026-12-05)** : niveau 1, Opus 5.5, effort moyen, branche `claude/cr-modele-1`. **Annonce P-6 à SD
+faite** : SD est en pause (D-282), aucune session SD n'est ouverte ; l'étape 1 écrit dans `src/backend/modules/documents/**` sous le
+jeton CH-131, gardé par CR-MODELE jusqu'à l'étape 2. Le choix 3 (nom de la pièce) attend le propriétaire : l'étape 1 garde le nom
+écrit à l'étape 0 sans l'étendre et ne rend aucune pièce visible tant que la garde de l'étape 0 reste en place.
