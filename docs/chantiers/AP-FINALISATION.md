@@ -302,3 +302,53 @@ Suites : **B2** (après B1) et **E** (après A). Vérification complète de l'as
 **Lancement de B2 et E (ORCH, 2026-12-05)** : niveau 1, Opus 5.5, effort moyen ; branches `claude/ap-fin-b2` et `claude/ap-fin-e`, parties
 de l'assemblage qui contient A, B1 et C. Chacune écrit seulement sous sa sous-section « ### AP-FIN-B2 » ou « ### AP-FIN-E » (créée en fin de
 fichier).
+
+### AP-FIN-B2
+
+*Session AP-FIN-B2, 2026-12-05, branche `claude/ap-fin-b2` (base `86c2c96`, qui contient A, B1 et C).*
+
+- **UC** : UC-41 (trace des demandes à l'assistant Projet ; D10 d'AP-T15, D-255).
+- **Fait (vérifié)** :
+  - migration `providers.0008_runs_classes`, après `providers.0007_formula_runs` : `ALTER TABLE provider_runs ADD COLUMN classes TEXT`
+    (peut être vide, sans valeur par défaut ; aucune migration existante touchée) ;
+  - contrat : `AskRun.classes: DataClassKey[] | null` (ajout seulement) ; `[]` = minimum seul ; `null` = sans objet ;
+  - `ask-service.ts` : pour un envoi **réussi** de l'assistant Projet, la trace et ses classes sont écrites dans une même transaction
+    (`insertRun` puis mise à jour de la seule colonne `classes`, sans toucher `providers/service.ts`) : clés des classes jointes à
+    l'envoi (`context.classes`, celles relues après la réponse), ordre fixe ; jamais une valeur. Lecture (`askRuns`, réponse de
+    l'appel) par `runClasses` : une valeur illisible, de forme inattendue ou avec une clé inconnue de cette version rend `null`.
+- **Fichiers** : `src/backend/modules/providers/migrations.ts`, `src/backend/modules/providers/ask-service.ts`,
+  `src/core/contracts/api/providers.ts` (import de type et champ), nouveau `tests/integration/ap-fin-trace-classes.test.ts`, ce journal.
+- **Essais rouges d'abord** (commit `188d562`, 8 rouges sur 8 pour la bonne raison : champ absent, migration absente) :
+  « Montants » cochée et acceptée → `['project.amounts']` (réponse de l'appel, `providers.askRuns`, colonne) ; sans classe → `[]` ;
+  Administration (même avec « Montants » cochée) → `null` ; échec d'un envoi Projet → `null` ; montant témoin envoyé : l'ensemble des
+  cellules de **toutes les tables** qui le contiennent (recherche brute, UUID retirés avant la recherche) est le même avant et après
+  l'envoi (seulement la donnée de l'élément), et ni la ligne de trace ni `AskRun` ne le portent ; valeur inattendue dans la colonne →
+  `null`, jamais la valeur ; base au niveau de 0007 migrée : seule 0008 s'applique, la trace existante reste identique, `classes`
+  nulle, colonne `notnull = 0` ; trace sans classes → rendue par `askRuns` avec `null`.
+  Retouche du sixième essai avant le code (choix plus prudent, voir plus bas) : une liste avec une clé inconnue rend `null`, pas
+  une liste réduite.
+- **Mutations** (une à la fois, fichier restauré, `cmp` vérifié) : 5 sur 5 tuées — écriture retirée (3 rouges) ; écriture pour
+  tous les assistants (1) ; lecture laxiste (1) ; nombres du texte envoyé écrits à la place des clés (2) ; texte illisible lu
+  comme `[]` (1).
+- **Commandes et résultats** : `check-overlaps --statique --chantier AP-FINALISATION` au début et à la fin : code 0, « aucun
+  chevauchement trouvé » (trois attributions conditionnelles connues de `docs/CONTRACTS.md`) ; `npm run typecheck` OK ;
+  `npm run lint:boundaries` conformes ; vitest **un fichier à la fois**, 43 fichiers (`providers*`, `ap-t15*`, `ap-fin*`,
+  `ia-anon*`, `acces-fuites-executions-assistant`, `audit-provider-citations`, `migrations-frozen`) : 40 entièrement verts,
+  3 échecs **attendus, à la charge de la coordination** (ci-dessous) ; `node scripts/build.mjs` OK ;
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs providers-assistant-projet.spec.ts providers-assistant-administration.spec.ts
+  ap-t15-donnees-ia.spec.ts fin-b2-fournisseurs.spec.ts --trace off` : 4 passés.
+- **À appliquer par la coordination à l'intégration** (fichiers non modifiés ici) :
+  - `tests/unit/migrations-frozen.test.ts`, liste `INTEGRATED` : `'providers.0008_runs_classes':
+    '2621253dc36dfdb764d96325525daafe7e0f84ea1eb32d470f82d37a47985e31'` (empreinte du SQL `ALTER TABLE provider_runs ADD COLUMN
+    classes TEXT`, calculée comme `migrationFingerprints`) ; aujourd'hui seul l'essai de complétude échoue ;
+  - `tests/integration/providers-migration-0003.test.ts` : l. ~90, ajouter `'providers.0008_runs_classes'` à la liste appliquée ;
+    **en plus de la consigne**, le premier essai compare `SELECT *` d'après migration aux lignes d'avant (retirer aussi `classes`
+    du reste, nulle) et l'essai « schéma » (l. ~111-131) liste les colonnes : ajouter `'classes'` en fin de liste ;
+  - `docs/CONTRACTS.md` : ligne `AskRun.classes` (ajout).
+- **Limites** : serveur simulé, Linux seulement ; aucun écran ne montre encore les classes de la trace (hors attribution) ; les
+  traces d'avant la migration et celles des échecs rendent `null` (pas de reconstitution).
+- **Choix de la session, à confirmer** : (1) clés réelles `project.amounts`… (la consigne écrit `['amounts']`) ; (2) échec d'un
+  envoi Projet → `null` (consigne : « envoi réussi » ; le résumé d'historique d'un échec nomme déjà les classes) ; (3) résumé de
+  réunion → `null` comme l'Administration ; (4) valeur stockée inattendue → `null` (« on ne sait pas ») plutôt qu'une liste réduite,
+  qui dirait moins que ce qui est parti.
+- **Questions ouvertes** : afficher les classes dans l'historique des demandes (écran) : à décider, hors B2.
