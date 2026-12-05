@@ -27,6 +27,13 @@ fonctionne sans réseau.
   après une coupure), l’application l’indique et vous demande de confirmer que l’autre poste ne l’utilise plus avant
   de le reprendre. La reprise est inscrite au journal. Un espace placé dans un dossier réseau est signalé, sans
   blocage.
+- **Dossier synchronisé** (OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud, Box…). Si le dossier choisi pour
+  un espace, à la création comme à la restauration, est sous un tel service, l’écran le signale sous le champ du
+  dossier : le service copie les fichiers pendant que le logiciel les modifie, ce qui peut créer des conflits ou abîmer
+  l’espace. Le bouton **Utiliser …** remplace le dossier par un dossier du PC (`Project OS` dans votre dossier
+  personnel). Ce n’est jamais un refus : vous pouvez garder votre choix. Pour garder une copie hors du PC, faites plutôt
+  une sauvegarde chiffrée. Un service non reconnu n’est pas signalé. Vérifié sous Linux avec un dossier Dropbox simulé
+  (e2e `sav-6b-dossier-synchronise.spec.ts`) ; **Windows et OneDrive réels non vérifiés**.
 
 ![Espace ouvert sur un autre poste](images/ec24-reprise-verrou.webp)
 
@@ -141,7 +148,8 @@ sauvegarde). Il invite à brancher le support puis à ouvrir **Sauvegarde et res
 
 Depuis l’accueil (nouvelle installation) ou le menu **Sauvegarde et restauration** : **Restaurer une sauvegarde…**,
 **Parcourir…**, saisissez le **mot de passe de la sauvegarde** si le fichier est chiffré, vérifiez, puis choisissez
-le **Dossier du nouvel espace** et le mode :
+le **Dossier du nouvel espace** (un dossier synchronisé y est signalé, avec un dossier du PC proposé : voir
+[L’espace de travail](#lespace-de-travail)) et le mode :
 
 - **Comme copie** (proposé par défaut) : nouvel identifiant d’espace et nom distinct (par exemple « … (copie) ») ;
   l’historique est conservé et la restauration est inscrite au journal ;
