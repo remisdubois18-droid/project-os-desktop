@@ -131,7 +131,7 @@ correction 1 du moment A (ni `backup.checkDirectory`, ni `docs/CONTRACTS.md`).
 - **Rouge d'abord [vérifié]** : avant la modification du contrat, vitest 2 rouges sur 6 (champ absent, phrase absente) et
   `tsc -p tsconfig.node.json` 4 erreurs, toutes sur `trackedCount` ; après : 6/6 verts.
 - **Vérifications exécutées [vérifié]** : `npm run typecheck` (sortie 0) ; `npm run lint:boundaries` (« conformes ») ; vitest un
-  fichier à la fois : `sav-fin-contrat` 6/6 et les 23 fichiers `tests/{unit,unit-web,integration}/backup*` tous verts (473 essais).
+  fichier à la fois : `sav-fin-contrat` 6/6 et les 23 fichiers `tests/{unit,unit-web,integration}/backup*` tous verts (424 essais).
 - **Contrôle des chevauchements** (statique, début et fin) : « aucun chevauchement trouvé » ; signalés à la revue, sans lien avec C0 :
   `schedule-store.ts` hors attribution (ligne `UC03.sauvegarde-programmee`), `docs/CONTRACTS.md` attribué conditionnellement à
   plusieurs chantiers, `backup/index.ts` partagé (CH-111).
