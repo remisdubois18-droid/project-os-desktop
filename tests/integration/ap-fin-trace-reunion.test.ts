@@ -14,7 +14,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { withoutUnknownLabels } from '../../src/backend/modules/providers/anonymize';
-import { keptWarningTexts, padWarningCodes, parseMeetingActions, type ParsedActions } from '../../src/core/providers/assistants';
+import { codedWarningText, keptWarningTexts, padWarningCodes, parseMeetingActions, type ParsedActions } from '../../src/core/providers/assistants';
 import type { ObjectTypeDef } from '../../src/core/contracts/method';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
@@ -232,5 +232,9 @@ describe('AP-FIN-C : trace de « Réunion — actions » sans texte du modèle',
     ]);
     expect(JSON.stringify(keptWarningTexts(foreign, 1))).not.toContain(PERSON);
     expect(JSON.stringify(keptWarningTexts(coded, 2))).not.toContain('Personne 9');
+    // Un « code d'erreur » qui ne serait pas un code de Project OS n'est jamais recopié (M11).
+    expect(codedWarningText({ code: 'valeurs-non-reprises', rank: 1, of: 2, error: `Responsable « ${PERSON} » refusé` })).toBe(
+      'Action 1 sur 2 retenues de la réponse : valeurs non reprises (ERREUR) ; titre et détail montrés à l’envoi seulement, non conservés.',
+    );
   });
 });
