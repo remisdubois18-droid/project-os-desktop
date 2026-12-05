@@ -237,7 +237,7 @@ seulement ses parties déjà écrites au contrat (nom et version du modèle, emp
 **Commandes et résultats** (Linux, résultats vérifiés) :
 
 - `node scripts/controle/check-overlaps.mjs --statique --chantier CR-MODELE` au début : « aucun chevauchement trouvé » (signalements
-  déjà connus : attributions doubles SD/CR-MODELE, CH-131, CH-134 ; `TemplatesPage.tsx` à l'étape 2). À la fin : voir ci-dessous.
+  déjà connus : attributions doubles SD/CR-MODELE, CH-131, CH-134 ; `TemplatesPage.tsx` à l'étape 2). À la fin : « aucun chevauchement trouvé » (mêmes signalements).
 - Rouge d'abord : `cr-modele-sources` sans le module → échec de l'import (aucun essai exécutable) ; `cr-modele-rendu` sur la base
   sans `service.ts`, `index.ts`, `documents.ts` de l'étape → **12 échecs sur 12**. Après : `cr-modele-sources` **11/11**,
   `cr-modele-rendu` **13/13** (dont le PDF réel par le LibreOffice du poste d'essai ; essai sauté là où il manque).
@@ -343,7 +343,7 @@ Aucune dépendance ajoutée.
 **Commandes et résultats** (Linux) :
 
 - `node scripts/controle/check-overlaps.mjs --statique --chantier CR-MODELE` au début : « aucun chevauchement trouvé » (mêmes
-  signalements connus : attributions doubles SD/CR-MODELE, CH-131). À la fin : voir ci-dessous.
+  signalements connus : attributions doubles SD/CR-MODELE, CH-131). À la fin : « aucun chevauchement trouvé » (mêmes signalements).
 - Rouge d'abord : `cr-modele-export` sur la base (garde en place) → **8 échecs sur 10** (R1 déjà vert : il est tenu par la
   couche des droits, essai gardé) ; après le branchement **10/10**. Mutation R3 (lecture de la réunion sans `ctx.app.call`) → l'essai
   R3 échoue (tué), rétabli.
@@ -353,7 +353,7 @@ Aucune dépendance ajoutée.
   4/4, `bao9-phrase-droits` 7/7, `c1-compte-rendu-choix` 16/16 (intégration) et 14/14 (unit-web), `cr-modele-sources` 11/11,
   `cr-modele-rendu` 13/13, `cr-modele-panneau` 4/4, `cr-modele-contrat` 8/8 (après l'adaptation ci-dessus), `cr-modele-export` 10/10.
 - `node docs/guide/verifier-guide.mjs` : seuls les 3 « liens introuvables » connus du chapitre 4 ; aucun écart sur les chapitres 8 et 9.
-- e2e : voir ci-dessous (résultat ajouté après exécution).
+- e2e (`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, après `node scripts/build.mjs`) : `cr-modele` 1/1, `scr-seance-compte-rendu` 1/1, `bao9-compte-rendu-smtp` 1/1, `c1-compte-rendu-choix` 2/2 — **5 passés sur 5**.
 
 **Limites** :
 
