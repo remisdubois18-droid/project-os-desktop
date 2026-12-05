@@ -38,6 +38,8 @@ export const backupParams = {
    * archive **héritée en clair** (`*.zip`), réservée aux instantanés internes produits par
    * l'application elle-même (état servi par un point de synchronisation, archive initiale d'un
    * point — transport interne hors périmètre SEC-01, restauré sans mot de passe sur un autre poste).
+   * Règle (REV-DE-2) : sans mot de passe : appels internes seulement. Le refus d'un appel direct depuis l'écran est à
+   * venir (SAV-1b) ; aujourd'hui seul un nom `*.posbackup` sans mot de passe est refusé.
    */
   'backup.create': z.strictObject({ destination: filePath, password: backupPassword.optional() }),
   /**
@@ -283,6 +285,12 @@ export interface ScheduleView {
   frozenCount?: number;
   /** Taille de la liste suivie quand elle a atteint son plafond (200) : les plus anciennes en sortent sans être effacées (D-30, O-11) ; absent = zéro. */
   listFullCount?: number;
+  /**
+   * Nombre de sauvegardes programmées présentes dans le dossier et suivies par la rotation (gelées non comptées ; une
+   * sauvegarde effacée à la main n'est pas comptée), pour annoncer combien « garder N » en effacerait (SAV-5b) ; absent =
+   * inconnu (le producteur ne le calcule pas encore).
+   */
+  trackedCount?: number;
   /** Le minuteur interne tourne (application de bureau) ; sinon seul « Sauvegarder maintenant » exécute. */
   automatic: boolean;
   /** Le dossier est synchronisé par un service de nuage : à dire (jamais un refus). */
