@@ -10,10 +10,27 @@
  * défense, un segment du chemin qui vaut « . » ou « .. » une fois les valeurs substituées (la règle 6 de la règle d'usage,
  * `sourceValuesProblem`, les refuse d'abord).
  *
- * Lecture seule : une clé `write` est refusée (l'écriture d'une source est la tranche CF-W) ; l'authentification
- * `oauth2` est refusée avec son motif (tranche CF5). Noyau pur : n'importe que `src/core/**` et `zod`.
+ * Lecture seule : une clé `write` est refusée (l'écriture d'une source est la tranche CF-W). Noyau pur : n'importe que
+ * `src/core/**` et `zod`.
+ *
+ * CF-FINALISATION E7-0 (note de conception de T7 du 2026-12-05, § 4, corrections 9 à 13 de sa relecture ;
+ * D-285) — ajouts **facultatifs**, `formatVersion` inchangé, descripteurs existants valides tels quels :
+ * - bloc `session` (ouverture par une clé d'accès personnelle, en-tête du jeton de session rendu, fermeture) avec
+ *   l'authentification générique `session-key`, et bloc `oauth` (octroi par **code d'autorisation seul**, jamais par mot
+ *   de passe) avec `oauth2` ; l'un ou l'autre, jamais les deux, **réservés aux descripteurs fournis avec l'application**
+ *   (`parseDescriptor(…, { origin: 'fourni' })`, `providedSourceDescriptorSchema`) ; un descripteur de l'espace ne peut
+ *   pas les porter (`restSourceDescriptorSchema`) ;
+ * - leurs chemins sont **relatifs** à la racine de l'adresse saisie (lettres, chiffres, « . _ ~ - » et « / », ni « : »,
+ *   ni « % », ni « . » ou « .. » en segment) : `accessUrl` les résout et refuse, en seconde défense, toute adresse hors
+ *   de l'origine et du chemin de base ; l'échange du service les contrôle de nouveau avant l'envoi (`allowedUrl`, E7-1) ;
+ * - `oauth` jamais en http : adresse suggérée en https seulement (la règle d'usage refuse une connexion en http) ;
+ * - genres de pagination `range-param` et `start-limit` (`paging.ts`) ;
+ * - noms d'authentification identiques à `WEBDAV_AUTHS` (`DESCRIPTOR_AUTHS`, correction 10).
+ * Les **voies** d'un même outil (`variants`) sont dans `descriptor-variants.ts` : chaque voie se résout en un descripteur
+ * plat validé par ce schéma.
  */
 import { z } from 'zod';
+import { WEBDAV_AUTHS } from '../contracts/api/connectors';
 import { PosError } from '../contracts/errors';
 import { canonicalJson } from '../domain/canonical';
 import type { CsvTable } from '../imports/csv';
@@ -83,10 +100,75 @@ export function forbiddenTokenHeader(name: string): boolean {
 const QUERY_PARAM = /\{([a-z][a-z0-9_-]*)\}/g;
 
 const COLUMN_KINDS = ['text', 'date', 'datetime', 'list', 'url'] as const;
-const PAGINATION_KINDS = ['link-header', 'next-page-header', 'offset-total', 'body-cursor', 'odata-next-link'] as const;
+/** Genres de pagination ; `range-param` et `start-limit` (E7-0) lisent le total dans l'en-tête `Content-Range`. */
+const PAGINATION_KINDS = ['link-header', 'next-page-header', 'offset-total', 'body-cursor', 'odata-next-link', 'range-param', 'start-limit'] as const;
+/** Genres lus par `Content-Range` : fenêtre demandée par le moteur, jamais par la requête du descripteur. */
+export const CONTENT_RANGE_KINDS = ['range-param', 'start-limit'] as const;
+/** Paramètres de requête réservés à la fenêtre des genres `Content-Range` (comparaison sans casse). */
+const WINDOW_PARAMS = ['range', 'start', 'limit'];
+/** Champs de pagination propres aux autres genres, refusés avec un genre `Content-Range`. */
+const OTHER_PAGING_FIELDS = ['cursorPointer', 'nextLinkPointer', 'totalPointer', 'offsetParam', 'cursorParam', 'fullPageIsNotEnd'] as const;
 
-export const restSourceDescriptorSchema = z
-  .strictObject({
+/**
+ * Authentifications d'un descripteur : `WEBDAV_AUTHS` sans « none », même ordre (correction 10 : un seul nom par genre,
+ * à l'écran, au coffre et dans le descripteur ; `usable.ts` les compare).
+ */
+export const DESCRIPTOR_AUTHS = WEBDAV_AUTHS.filter((a): a is Exclude<(typeof WEBDAV_AUTHS)[number], 'none'> => a !== 'none') as unknown as readonly [
+  Exclude<(typeof WEBDAV_AUTHS)[number], 'none'>,
+  ...Exclude<(typeof WEBDAV_AUTHS)[number], 'none'>[],
+];
+
+/** Origine d'un descripteur : `fourni` (livré avec l'application) ; toute autre valeur (CF-S : `espace`) n'est pas fournie. */
+export interface DescriptorOrigin {
+  origin?: string | undefined;
+}
+const PROVIDED_ONLY = 'réservé aux connecteurs fournis avec l’application (jamais un descripteur de l’espace).';
+
+/**
+ * Chemin d'accès relatif (blocs `session` et `oauth`) : segments de lettres, chiffres et « . _ ~ - », séparés par « / »,
+ * « / » final permis ; ni « / » en tête, ni « : » (schéma), ni « % » (segment encodé), ni « ? », « # », « \ », espace.
+ */
+const ACCESS_PATH = /^[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*\/?$/;
+const DOT_SEGMENT_RE = /^\.{1,2}$/;
+const accessPathOk = (p: string) => ACCESS_PATH.test(p) && !p.split('/').some((seg) => DOT_SEGMENT_RE.test(seg));
+const accessPath = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine(accessPathOk, 'Chemin d’accès invalide : relatif à l’adresse de l’outil (lettres, chiffres, « . _ ~ - » et « / »), sans « / » en tête, sans « : », « % », « ? », « # », ni segment « . » ou « .. ».');
+const headerName = z.string().regex(/^[A-Za-z0-9-]{1,64}$/, 'Nom d’en-tête invalide.');
+
+/**
+ * Schémas d'ouverture de session (`Authorization: <schéma> <clé>`, ouverture seulement) : liste fermée. Jamais `Basic`
+ * avec un mot de passe (D-JT-4) ; un schéma de plus est un ajout explicite au contrat.
+ */
+export const SESSION_SCHEMES = ['user_token'] as const;
+
+/** Bloc `session` (note § 4.2) : ouverture, jeton de session rendu (pointeur et en-tête de renvoi), fermeture. */
+const sessionBlock = z.strictObject({
+  open: z.strictObject({ path: accessPath, scheme: z.enum(SESSION_SCHEMES) }),
+  token: z.strictObject({ pointer, header: headerName }),
+  /** En-tête du jeton d'application, envoyé seulement si le coffre en porte un (jamais dans l'adresse). */
+  appTokenHeader: headerName.optional(),
+  close: z.strictObject({ path: accessPath }),
+});
+
+/** Bloc `oauth` (note § 4.3, D-285) : code d'autorisation seul, client confidentiel, retour en boucle locale. */
+const oauthBlock = z.strictObject({
+  grant: z.enum(['authorization-code'], { error: 'Seul l’octroi par code d’autorisation est permis (D-285) : l’octroi par mot de passe et tout autre octroi sont refusés.' }),
+  authorizePath: accessPath,
+  tokenPath: accessPath,
+  scopes: z.array(z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/, 'Portée invalide : un mot sans espace.')).min(1).max(10),
+  /** Chemin de l'adresse de retour en boucle locale (`http://127.0.0.1:<port libre><chemin>`), écrit par le moteur. */
+  redirectPath: z
+    .string()
+    .regex(/^\/[A-Za-z0-9._~-]{1,64}(?:\/[A-Za-z0-9._~-]{1,64}){0,3}$/, 'Chemin de retour invalide : « /segment », sans hôte, sans requête.')
+    .refine((p) => !p.split('/').some((seg) => DOT_SEGMENT_RE.test(seg)), 'Chemin de retour invalide : ni « . » ni « .. ».'),
+  /** Le secret du client part dans le corps de la demande de jetons, jamais dans une adresse. */
+  clientAuth: z.enum(['secret-in-body']),
+});
+
+const restSourceObject = z.strictObject({
     format: z.literal('project-os/connector-descriptor'),
     formatVersion: z.literal(1),
     id: sourceKey,
@@ -96,11 +178,7 @@ export const restSourceDescriptorSchema = z
     family: z.enum(CONNECTOR_FAMILIES),
     alsoFamilies: z.array(z.enum(CONNECTOR_FAMILIES)).max(6).optional(),
     baseUrl: z.strictObject({ suggested: z.string().max(2000).nullable(), hint: z.string().max(500) }),
-    auth: z
-      .array(z.enum(['bearer', 'basic', 'oauth2', 'key-token']))
-      .min(1)
-      .max(3)
-      .refine((a) => !a.includes('oauth2'), 'L’authentification « oauth2 » n’est pas encore traitée par cette version : jeton ou identifiant seulement.'),
+    auth: z.array(z.enum(DESCRIPTOR_AUTHS)).min(1).max(3),
     tokenHint: z.string().max(500),
     /**
      * Nom (jamais une valeur) de l'en-tête qui porte le jeton du coffre à la place de `Authorization: Bearer` (par exemple
@@ -154,8 +232,17 @@ export const restSourceDescriptorSchema = z
     }),
     docsUrl: z.string().max(500),
     checkedAgainst: z.string().max(200),
-  })
-  .superRefine((d, ctx) => {
+    /** Accès par session (E7-0, facultatif) : seulement avec `auth = ['session-key']`, descripteur fourni. */
+    session: sessionBlock.optional(),
+    /** Accès OAuth (E7-0, facultatif) : seulement avec `auth = ['oauth2']`, descripteur fourni, jamais en http. */
+    oauth: oauthBlock.optional(),
+  });
+
+type DescriptorShape = z.infer<typeof restSourceObject>;
+
+/** Règles croisées du descripteur ; `provided` : descripteur fourni avec l'application (blocs d'accès permis). */
+function refineDescriptor(d: DescriptorShape, ctx: z.RefinementCtx, provided: boolean): void {
+  {
     if (d.tokenHeader !== undefined) {
       if (forbiddenTokenHeader(d.tokenHeader)) ctx.addIssue({ code: 'custom', path: ['tokenHeader'], message: 'En-tête interdit pour porter le jeton : Authorization, Cookie, Host, Proxy-* et les en-têtes de contrôle de la requête.' });
       if (!d.auth.includes('bearer')) ctx.addIssue({ code: 'custom', path: ['tokenHeader'], message: 'Un en-tête de jeton suppose l’authentification « bearer ».' });
@@ -181,16 +268,67 @@ export const restSourceDescriptorSchema = z
     }
     if (d.pagination.kind === 'body-cursor' && !d.pagination.cursorPointer) ctx.addIssue({ code: 'custom', path: ['pagination'], message: 'Pagination par curseur : `cursorPointer` est obligatoire.' });
     if (d.pagination.kind === 'offset-total' && !d.pagination.totalPointer) ctx.addIssue({ code: 'custom', path: ['pagination'], message: 'Pagination par décalage : `totalPointer` est obligatoire.' });
-  });
+  }
+  // E7-0 : fenêtre des genres `Content-Range` fixée par le moteur (`paging.ts`), jamais par la requête ; champs des autres
+  // genres refusés (ils seraient ignorés en silence).
+  if ((CONTENT_RANGE_KINDS as readonly string[]).includes(d.pagination.kind)) {
+    for (const name of Object.keys(d.resource.query)) {
+      if (WINDOW_PARAMS.includes(name.toLowerCase())) ctx.addIssue({ code: 'custom', path: ['resource', 'query', name], message: `Paramètre « ${name} » réservé à la fenêtre de pagination « ${d.pagination.kind} » : posé par le moteur, jamais par le descripteur.` });
+    }
+    for (const f of OTHER_PAGING_FIELDS) {
+      if (d.pagination[f] !== undefined) ctx.addIssue({ code: 'custom', path: ['pagination', f], message: `« ${f} » ne vaut pas avec la pagination « ${d.pagination.kind} ».` });
+    }
+  }
+  // E7-0 (correction 11 côté descripteur) : authentification cohérente avec le bloc d'accès.
+  if (d.auth.includes('oauth2') && !d.oauth) ctx.addIssue({ code: 'custom', path: ['auth'], message: 'L’authentification « oauth2 » n’est pas encore traitée par cette version sans bloc « oauth » d’un connecteur fourni avec l’application : jeton ou identifiant seulement.' });
+  if (d.auth.includes('session-key') && !d.session) ctx.addIssue({ code: 'custom', path: ['auth'], message: 'L’authentification « session-key » suppose un bloc « session » (ouverture, jeton, fermeture).' });
+  if (d.session && !(d.auth.length === 1 && d.auth[0] === 'session-key')) ctx.addIssue({ code: 'custom', path: ['auth'], message: 'Un bloc « session » suppose l’authentification « session-key » seule.' });
+  if (d.oauth && !(d.auth.length === 1 && d.auth[0] === 'oauth2')) ctx.addIssue({ code: 'custom', path: ['auth'], message: 'Un bloc « oauth » suppose l’authentification « oauth2 » seule.' });
+  if (d.session && d.oauth) ctx.addIssue({ code: 'custom', path: ['oauth'], message: 'Un descripteur porte un bloc « session » ou un bloc « oauth », jamais les deux.' });
+  // Correction 13 : blocs d'accès réservés aux descripteurs fournis avec l'application.
+  if (!provided) {
+    if (d.session) ctx.addIssue({ code: 'custom', path: ['session'], message: `Bloc « session » ${PROVIDED_ONLY}` });
+    if (d.oauth) ctx.addIssue({ code: 'custom', path: ['oauth'], message: `Bloc « oauth » ${PROVIDED_ONLY}` });
+  }
+  if (d.session) {
+    const fixed = Object.keys(d.headers ?? {}).map((h) => h.toLowerCase());
+    const tokenHeader = d.session.token.header.toLowerCase();
+    if (forbiddenTokenHeader(tokenHeader)) ctx.addIssue({ code: 'custom', path: ['session', 'token', 'header'], message: 'En-tête interdit pour porter le jeton de session : Authorization, Cookie, Host, Proxy-* et les en-têtes de contrôle de la requête.' });
+    if (fixed.includes(tokenHeader)) ctx.addIssue({ code: 'custom', path: ['session', 'token', 'header'], message: 'L’en-tête du jeton de session est déjà un en-tête fixe du descripteur.' });
+    const app = d.session.appTokenHeader?.toLowerCase();
+    if (app !== undefined) {
+      if (forbiddenTokenHeader(app)) ctx.addIssue({ code: 'custom', path: ['session', 'appTokenHeader'], message: 'En-tête interdit pour porter le jeton d’application : Authorization, Cookie, Host, Proxy-* et les en-têtes de contrôle de la requête.' });
+      if (app === tokenHeader) ctx.addIssue({ code: 'custom', path: ['session', 'appTokenHeader'], message: 'Le jeton d’application et le jeton de session partent dans deux en-têtes distincts.' });
+      if (fixed.includes(app)) ctx.addIssue({ code: 'custom', path: ['session', 'appTokenHeader'], message: 'L’en-tête du jeton d’application est déjà un en-tête fixe du descripteur.' });
+    }
+  }
+  // Correction 2 : OAuth jamais en http.
+  if (d.oauth && d.baseUrl.suggested !== null && !/^https:\/\//i.test(d.baseUrl.suggested.trim())) {
+    ctx.addIssue({ code: 'custom', path: ['baseUrl', 'suggested'], message: 'Un connecteur à bloc « oauth » ne suggère qu’une adresse en https : la connexion par la page de l’outil n’est jamais faite en http.' });
+  }
+}
+
+/** Schéma d'un descripteur de l'espace (ou d'origine inconnue) : blocs `session` et `oauth` refusés (correction 13). */
+export const restSourceDescriptorSchema = restSourceObject.superRefine((d, ctx) => refineDescriptor(d, ctx, false));
+/** Schéma d'un descripteur fourni avec l'application : blocs `session` et `oauth` permis. */
+export const providedSourceDescriptorSchema = restSourceObject.superRefine((d, ctx) => refineDescriptor(d, ctx, true));
+
+/** Schéma selon l'origine : `fourni` seulement pour un descripteur livré avec l'application. */
+export function descriptorSchemaFor(opts: DescriptorOrigin = {}): typeof restSourceDescriptorSchema {
+  return opts.origin === 'fourni' ? providedSourceDescriptorSchema : restSourceDescriptorSchema;
+}
+
+/** Objet du descripteur sans les règles croisées (base du schéma des voies, `descriptor-variants.ts`). */
+export const restSourceDescriptorObject = restSourceObject;
 
 export type RestSourceDescriptor = z.infer<typeof restSourceDescriptorSchema>;
 export type DescriptorPagination = RestSourceDescriptor['pagination'];
 
 /**
- * Lecture d'un descripteur (texte JSON ou objet) : descripteur validé, ou refus `VALIDATION` avec le motif du premier
- * écart en message et chaque écart en détail. Une clé `write` est refusée avec son propre motif (lecture seule).
+ * Lecture validée d'un descripteur (texte JSON ou objet) par un schéma : valeur validée, ou refus `VALIDATION` avec le
+ * motif du premier écart en message et chaque écart en détail. Une clé `write` est refusée avec son propre motif.
  */
-export function parseDescriptor(json: unknown): RestSourceDescriptor {
+export function parseWithSchema<T>(schema: z.ZodType<T>, json: unknown): T {
   let value: unknown = json;
   if (typeof json === 'string') {
     try {
@@ -202,10 +340,40 @@ export function parseDescriptor(json: unknown): RestSourceDescriptor {
   if (value !== null && typeof value === 'object' && !Array.isArray(value) && 'write' in value) {
     throw new PosError('VALIDATION', 'Descripteur de connecteur refusé : l’écriture vers une source (« write ») n’est pas traitée par cette version ; un descripteur décrit une lecture seule.');
   }
-  const r = restSourceDescriptorSchema.safeParse(value);
+  const r = schema.safeParse(value);
   if (r.success) return r.data;
   const issues = r.error.issues.map((i) => ({ message: `${i.path.join('.') || '(racine)'} : ${i.message}` }));
   throw new PosError('VALIDATION', `Descripteur de connecteur refusé : ${issues[0]!.message}`, issues);
+}
+
+/**
+ * Lecture d'un descripteur plat (texte JSON ou objet). Sans `{ origin: 'fourni' }`, les blocs `session` et `oauth` sont
+ * refusés (correction 13) : seul un descripteur livré avec l'application peut les porter.
+ */
+export function parseDescriptor(json: unknown, opts: DescriptorOrigin = {}): RestSourceDescriptor {
+  return parseWithSchema(descriptorSchemaFor(opts), json);
+}
+
+/**
+ * Adresse d'accès (ouverture et fermeture de session, autorisation, jetons) : chemin relatif d'un bloc `session` ou
+ * `oauth`, résolu sous la **racine** de l'adresse saisie (chemin de base terminé par « / »). Seconde défense : refus
+ * `VALIDATION` si le chemin n'a pas la forme d'un chemin d'accès ou si l'adresse obtenue sort de l'origine ou du chemin
+ * de base (l'échange du service la contrôle de nouveau avant l'envoi). L'adresse saisie ne porte ni requête ni fragment.
+ */
+export function accessUrl(base: string, path: string): string {
+  const refused = new PosError('VALIDATION', `Adresse refusée : le chemin d’accès « ${path.slice(0, 200)} » sortirait de l’adresse de l’outil saisie. ${NOTHING}`);
+  if (!accessPathOk(path)) throw refused;
+  let root: URL;
+  try {
+    const b = base.trim();
+    root = new URL(b.endsWith('/') ? b : `${b}/`);
+  } catch {
+    throw new PosError('VALIDATION', `Adresse de l’outil illisible. ${NOTHING}`);
+  }
+  if (root.search !== '' || root.hash !== '' || root.username !== '' || root.password !== '') throw refused;
+  const url = new URL(path, root);
+  if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname) || url.search !== '' || url.hash !== '') throw refused;
+  return url.toString();
 }
 
 /** Valeur désignée par un pointeur JSON (RFC 6901 : `~1` vaut « / », `~0` vaut « ~ ») ; `undefined` si absente. */

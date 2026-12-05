@@ -66,7 +66,15 @@ describe('pagination : une page pleine sans page suivante n’est pas une fin s�
 describe('libellés d’authentification : une seule liste (CH-12)', () => {
   it('un libellé par authentification du contrat', () => {
     expect(Object.keys(AUTH_LABELS).sort()).toEqual([...WEBDAV_AUTHS].sort());
-    expect(AUTH_LABELS).toEqual({ basic: 'Identifiant et mot de passe d’application', bearer: 'Jeton', none: 'Aucune', 'key-token': 'Clé d’API et jeton' });
+    expect(AUTH_LABELS).toEqual({
+      basic: 'Identifiant et mot de passe d’application',
+      bearer: 'Jeton',
+      none: 'Aucune',
+      'key-token': 'Clé d’API et jeton',
+      // CF-FINALISATION E7-0 : genres génériques ajoutés.
+      'session-key': 'Clé d’accès personnelle (session ouverte à chaque lecture)',
+      oauth2: 'Connexion par la page de l’outil, dans le navigateur',
+    });
   });
 
   it('la règle d’usage et le formulaire lisent cette liste et n’en écrivent plus aucune', () => {

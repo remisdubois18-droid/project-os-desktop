@@ -133,8 +133,17 @@ export type ConnectorTransport = (typeof CONNECTOR_TRANSPORTS)[number];
  * Authentification WebDAV : aucune, mot de passe d'application (Basic), jeton (Bearer) ; le secret est dans le coffre.
  * `key-token` (CONN-JT2) : clé d'API et jeton, deux secrets d'une source REST gardés ensemble au coffre et envoyés dans un
  * en-tête ; la clé d'API se nomme `apiKey` dans `connectors.setSecret` (règle de nommage des secrets, `capture.ts`).
+ *
+ * CF-FINALISATION E7-0 (correction 10 de la relecture de la conception de T7) : deux noms **génériques** (aucun nom
+ * d'outil), les mêmes que l'énumération du descripteur (`DESCRIPTOR_AUTHS` de `descriptor.ts` = cette liste sans `none`) :
+ * - `session-key` : clé d'accès personnelle échangée contre un jeton de session à chaque lecture (bloc `session` du
+ *   descripteur) ; le jeton de session n'est jamais rangé ;
+ * - `oauth2` : connexion par la page de l'outil dans le navigateur, octroi par code d'autorisation seul (bloc `oauth`,
+ *   D-285).
+ * Réservés à une source REST dont la voie les offre ; refusés par la règle d'usage tant que le moteur ne les traite pas
+ * (E7-1, E7-2). Ajoutés en fin de liste : les genres existants et leur ordre sont inchangés.
  */
-export const WEBDAV_AUTHS = ['none', 'basic', 'bearer', 'key-token'] as const;
+export const WEBDAV_AUTHS = ['none', 'basic', 'bearer', 'key-token', 'session-key', 'oauth2'] as const;
 export type WebdavAuth = (typeof WEBDAV_AUTHS)[number];
 
 /**
@@ -179,6 +188,11 @@ export const remoteConfigSchema = z.strictObject({
       version: z.number().int().min(1),
       params: sourceValues,
       filters: sourceValues.optional(),
+      /**
+       * Voie choisie (CF-FINALISATION E7-0, écart E10) : clé d'une des voies (`variants`) d'un descripteur à deux voies ;
+       * absente pour un descripteur plat. Jamais un secret. Contrôlée par la règle d'usage (`descriptorForSource`).
+       */
+      variant: sourceKey.optional(),
     })
     .optional(),
 });

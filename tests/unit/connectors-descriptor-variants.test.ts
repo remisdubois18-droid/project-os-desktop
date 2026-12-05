@@ -157,7 +157,8 @@ const VARIANTS = {
     },
   },
 } as const;
-const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- copies modifiées à la main pour les refus
+const clone = (v: unknown): any => JSON.parse(JSON.stringify(v));
 
 describe('noms d’authentification génériques (correction 10)', () => {
   it('`WEBDAV_AUTHS` : les quatre genres existants inchangés, puis « session-key » et « oauth2 »', () => {
@@ -300,6 +301,13 @@ describe('`accessUrl` : toute adresse reste sous l’origine et le chemin de bas
       expect(message(() => accessUrl('https://intranet.exemple.test/outil/', path)), path).toContain('Adresse refusée');
     }
   });
+
+  it('adresse saisie avec requête, fragment ou identifiants : refus ; adresse illisible : refus', () => {
+    for (const base of ['https://intranet.exemple.test/outil?x=1', 'https://intranet.exemple.test/outil#x', 'https://moi:secret@intranet.exemple.test/outil/']) {
+      expect(message(() => accessUrl(base, 'api.php/token')), base).toContain('Adresse refusée');
+    }
+    expect(message(() => accessUrl('pas une adresse', 'api.php/token'))).toContain('illisible');
+  });
 });
 
 describe('pagination `range-param` et `start-limit` (Content-Range, 206)', () => {
@@ -395,9 +403,9 @@ describe('pagination `range-param` et `start-limit` (Content-Range, 206)', () =>
 
   it('fenêtre de la page lue illisible (adresse sans `range` ni `start`) : motif', () => {
     const s = nextPage(RANGE, { url: BASE, headers: H({ 'content-range': '0-99/250' }), body: [], records: 100 }, pagingState(BASE));
-    expect(s.kind).toBe('problem');
-    const t = nextPage(START, { url: BASE, headers: H({ 'content-range': '0-99/250' }), body: [], records: 100 }, pagingState(BASE));
-    expect(t.kind).toBe('problem');
+    expect(s.kind === 'problem' && s.reason).toContain('Fenêtre de la page lue illisible');
+    const t = nextPage(START, { url: `${BASE}&start=x`, headers: H({ 'content-range': '0-99/250' }), body: [], records: 100 }, pagingState(BASE));
+    expect(t.kind === 'problem' && t.reason).toContain('Fenêtre de la page lue illisible');
   });
 
   it(`total annoncé au-delà de ${CONNECTOR_MAX_ROWS} lignes : refus dès la première page`, () => {
@@ -593,6 +601,11 @@ describe('règle d’usage (correction 11)', () => {
   it('blocs d’accès d’un descripteur qui ne serait pas fourni : refus', () => {
     const espace = variantCtx(parseVariantDescriptor(VARIANTS, FOURNI), 'espace');
     expect(usageProblem('spreadsheet', { kind: 'rest', url: 'https://outil.exemple.test/', auth: 'session-key', source: { descriptor: 'essai-voies', version: 1, params: {}, variant: 'historique' } }, sheet, espace)).toContain('réservé aux connecteurs fournis');
+  });
+
+  it('descripteur plat à session venu d’ailleurs que l’application : refus (seconde défense)', () => {
+    const espace = variantCtx(FLAT_SESSION, 'espace');
+    expect(usageProblem('spreadsheet', { kind: 'rest', url: 'https://outil.exemple.test/', auth: 'session-key', source: { descriptor: 'essai-session', version: 1, params: {} } }, sheet, espace)).toContain('réservé aux connecteurs fournis');
   });
 
   it('« session-key » et « oauth2 » jamais pour un fichier WebDAV ni un agenda', () => {

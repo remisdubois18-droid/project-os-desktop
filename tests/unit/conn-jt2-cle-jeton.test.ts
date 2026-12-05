@@ -92,8 +92,8 @@ describe('aide « clé et jeton » (key-token.ts)', () => {
 });
 
 describe('contrat : genre « key-token » et champ « apiKey »', () => {
-  it('« key-token » en fin de WEBDAV_AUTHS ; les trois premiers genres inchangés', () => {
-    expect([...WEBDAV_AUTHS]).toEqual(['none', 'basic', 'bearer', 'key-token']);
+  it('« key-token » après les trois premiers genres, inchangés ; puis les genres d’E7-0 (CF-FINALISATION)', () => {
+    expect([...WEBDAV_AUTHS]).toEqual(['none', 'basic', 'bearer', 'key-token', 'session-key', 'oauth2']);
   });
 
   it('connectors.setSecret : apiKey facultatif, même plancher (4) et même plafond (4000) que secret ; nom reconnu comme secret', () => {
