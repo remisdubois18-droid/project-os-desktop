@@ -595,3 +595,8 @@ reconnues ; un statut ajouté par l'administrateur reste à choisir à la main.
 
 **Questions au propriétaire** : aucune bloquante ; à la recette, fournir un export réel (avec la version de GLPI) pour confirmer
 en-têtes, guillemets et écriture de l'ID.
+
+- *(Coordination, 2026-12-05, moment C de T6, CH-320)* : T6 **conforme** (statuts relus dans `Ticket::getAllStatusArray` et `fr_FR.po`
+  de 9.5, 10, 11 ; aucune colonne de personne ni texte libre importé par défaut ; mutations rouges). Intégrée (`3bbdd2b94`).
+  Choix de la session gardés au plus prudent (D-267) : dates non rattachées, « Validation » (GLPI 11) laissée à la main, pas de
+  variantes de casse, ID non normalisé. Recette sur un vrai export GLPI : au propriétaire.
