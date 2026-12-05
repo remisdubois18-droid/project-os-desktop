@@ -113,7 +113,7 @@ PR #12 et issue #7 non touchées.
   `fixture-loader.mjs` par `node:vm` `SourceTextModule` est remplacé par `vi.mock` ; `profile.node.mjs` est porté, pas copié ;
   `fontconfig-witness.mjs`, qui lance le vrai Fontconfig, n'est pas porté).
 
-**Portage de `profile.node.mjs`** (lu par `git show f0567502d:tests/odb-fonts/profile.node.mjs`) : ses 27 essais sont portés un pour un
+**Portage de `profile.node.mjs`** (lu par `git show f0567502d:tests/odb-fonts/profile.node.mjs`) : ses 28 essais sont portés un pour un
 (dont les 8 profils invalides et les 2 cas « Bubblewrap intérieur absent ») ; différences : `node:fs` est enveloppé par `vi.mock` et
 redirige `/usr/share/fonts` et `/etc/fonts` vers une arborescence fictive (l'original lisait les vrais dossiers de l'hôte), si bien que
 les essais tournent aussi sous Windows ; le mode `0o400` n'est vérifié que hors Windows ; l'essai du lien symbolique crée une jonction
