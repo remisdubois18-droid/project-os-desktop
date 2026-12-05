@@ -146,11 +146,12 @@ avec ODB. `formats:accdb:import` y est « non éprouvée sur ce poste » (Access
 ## 6. Constats et propositions (aucune correction faite ici)
 
 1. **LibreOffice 26.8 dans `trixie-security` depuis le 2026-11-30** [V archive] : `libreoffice 4:26.8.3.1-0+deb13u1` est vu pour
-   la première fois dans `debian-security` à `20261130T220659Z` (dans l'archive `debian` dès le 2026-11-10, suite
-   non vérifiée, probablement `trixie-proposed-updates`). Avec les sources de sécurité, `apt` installerait 26.8 à la place de 25.2.3. Le produit refuserait alors le lecteur
+   la première fois dans `debian-security` à `20261130T220659Z` (dans l'archive `debian`, seules les archives amont
+   `orig*.tar.xz`, communes avec unstable, sont présentes depuis le 2026-11-10 ; le paquet `-0+deb13u1` n'est que dans
+   `debian-security`, depuis le 2026-11-30 ; relecture C, archive relue). Avec les sources de sécurité, `apt` installerait 26.8 à la place de 25.2.3. Le produit refuserait alors le lecteur
    [D] : la passerelle (`scripts/odb/project_os_odb.py` l. 280) répond `ENGINE_INCOMPLETE` « Cette version de LibreOffice Base
    n'est pas qualifiée. » et `probeSchema` (`src/backend/modules/imports/odb.ts`) exige `^25\.2\.`. Autrement dit, **sur un
-   Debian 13 tenu à jour, l'import `.odb` est indisponible aujourd'hui** (état « incomplet », sans danger). Non exécuté : aucune
+   Debian 13 tenu à jour, l'import `.odb` serait indisponible aujourd'hui (déduit du code, non exécuté)** (état « incomplet », sans danger). Non exécuté : aucune
    racine 26.8 fabriquée. [P] Une tranche suivante (type « T-E ») : qualifier LibreOffice 26.8 (racine du même script avec
    `debian-security`, essais réels, revue du profil `debian13-amd64-base25.2-v1`, de la passerelle et du manifeste, relecture de
    sécurité de niveau 3), ou décider de ne pas suivre la sécurité de LibreOffice (déconseillé). **Question pour le propriétaire.**

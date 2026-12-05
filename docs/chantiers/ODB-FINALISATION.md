@@ -289,3 +289,17 @@ lecteur sur le profil qualifié ; UC-06 n'est pas clos ici, voir les limites). R
   rien sous Windows ni macOS.
 - **Questions ouvertes** : qualifier LibreOffice 26.8 (ou quoi faire du lecteur sur un Debian 13 à jour) ; mise à jour de la ligne
   `limits` de `formats.ts` et de `MATRICE.md` (coordination, moment C) ; sort de la PR #12 et de l'issue #7 (coordination).
+
+### Moment C de T-D (coordination, 2026-12-05)
+
+Relecture indépendante : **conforme avec réserves**, aucune bloquante ; la fabrication et les essais dans la racine sont ceux déclarés
+par la session (non refaits ici). Intégrée (`951f4c9f6`). Retouches de la coordination (CH-321) : origine du paquet 26.8 corrigée au
+rapport (archives amont seulement dans `debian` le 2026-11-10 ; paquet `-0+deb13u1` seulement dans `debian-security`, le 2026-11-30) ;
+« serait indisponible (déduit du code, non exécuté) » ; phrase « installation Debian 13 ordinaire » dans `COMPOSANTS_FACULTATIFS.md` ;
+ligne `limits` de `formats.ts` et `MATRICE.md` régénéré (correction 13). **La correction 8 de la consigne était inexacte** :
+`--proc /proc` à l'extérieur empêche l'imbrication de Bubblewrap (reproduit par la relecture : code 1, EPERM) ; `--bind /proc /proc`
+est accepté. Constat majeur : sous Debian 13 à jour (LibreOffice 26.8), le lecteur répond « version non qualifiée » sans donner la
+conduite Calc → XLSX/CSV : **question au propriétaire**. Tranches proposées : (a) conduite quand la version n'est pas qualifiée,
+sans bouton « Réessayer » ; (b) qualification de LibreOffice 26.8 (niveau 3) ; (c) inventaire (libXft, libpaper, libtcl, libtk) ;
+(d) `odb-fixtures.test.ts` sous un compte non root ; (e) facultatif : `gpgv --output` dans `hash_index`. PR #12 et issue #7 : non
+touchées.
