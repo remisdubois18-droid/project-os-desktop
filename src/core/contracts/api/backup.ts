@@ -94,6 +94,14 @@ export const backupParams = {
     .refine((p) => (p.password !== undefined) !== (p.plain === true), 'Choisissez un export chiffré (mot de passe) ou en clair, l’un des deux seulement.'),
   /** Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord). */
   'backup.listAutomatic': noParams,
+  /**
+   * Dossier synchronisé (SAV-6b, REV-DE-3 e ; chantier SAV-FINALISATION) : dit si le dossier proposé pour un **espace**
+   * (création à l'accueil, restauration) est synchronisé par un service de nuage (OneDrive, Dropbox…), et propose un dossier
+   * du PC (`<profil>/Project OS/<nom>`). `name` : nom du dossier proposé, déjà nettoyé par l'appelant (par défaut, le dernier
+   * segment de `path`). Lit seulement un chemin du poste, aucune donnée de l'espace ; utilisable sans espace ouvert ;
+   * jamais un refus (rien n'est écrit, aucun dossier créé).
+   */
+  'backup.checkDirectory': z.strictObject({ path: filePath, name: z.string().trim().min(1).max(120).optional() }),
   /** Progression de l'opération longue en cours (sauvegarde, vérification, restauration, export), ou `null`. */
   'backup.progress': noParams,
   /** Demande l'annulation de l'opération en cours ; rien de partiel n'est conservé. */
@@ -350,12 +358,21 @@ export interface AuditIntegrity {
   messages: string[];
 }
 
+/** Réponse de `backup.checkDirectory` (SAV-6b). */
+export interface DirectoryCheck {
+  /** Service et racine synchronisée reconnus, ou `null` (dossier du PC, chemin relatif ou service non reconnu). */
+  synced: { service: string; root: string } | null;
+  /** Dossier du PC proposé à la place (inexistant au moment de l'appel), ou `null` (non synchronisé, aucune proposition). */
+  alternative: string | null;
+}
+
 export interface BackupResults {
   'backup.create': BackupInfo;
   'backup.inspect': BackupInspection;
   'backup.restore': RestoreResult;
   'backup.exportData': ExportResult;
   'backup.listAutomatic': AutomaticBackup[];
+  'backup.checkDirectory': DirectoryCheck;
   'backup.progress': BackupProgress | null;
   'backup.cancel': { cancelled: boolean };
   'backup.scheduleGet': ScheduleView;

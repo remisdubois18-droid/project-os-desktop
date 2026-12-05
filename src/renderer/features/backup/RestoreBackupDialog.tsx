@@ -10,6 +10,7 @@ import type { BackupInspection, RestoreResult } from '../../../core/contracts/ap
 import { call, joinPath, toApiError, type ApiError } from '../../api/client';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { SyncedFolderNotice, useSyncedFolderCheck } from './SyncedFolderNotice';
 import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, isCancelled, useBackupProgress } from './common';
 
 /** Erreur « mot de passe requis » d'un fichier chiffré (details.passwordRequired, module backup). */
@@ -112,6 +113,8 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
   const [documentsFolder, setDocumentsFolder] = useState('');
   const docsId = useId();
   const progress = useBackupProgress(!!busy);
+  /** Dossier du nouvel espace synchronisé par un service de nuage (SAV-6b) : dit sous le champ, dossier du PC proposé. */
+  const synced = useSyncedFolderCheck(directory);
   // Fermer le dialogue pendant une vérification ou une restauration l'annule : rien ne se termine en silence.
   const close = () => {
     if (busy) void call('backup.cancel');
@@ -324,6 +327,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
                 </Button>
               </div>
             </FormField>
+            <SyncedFolderNotice check={synced} disabled={!!busy} onUse={setDirectory} />
             {needsDocumentsFolder && (
               <DocumentsFolderField id={docsId} value={documentsFolder} busy={!!busy} error={error} onChange={setDocumentsFolder} onChoose={() => void chooseDocumentsFolder()} />
             )}
