@@ -217,3 +217,78 @@ rendre `CONFLICT` d'ici là. `docs/STATUS.md` (ligne UC-39) n'est pas mis à jou
 **Questions (à la coordination)** : Q-T1-1 confirmer le refus `nothingToReset` (choix 1) ; Q-T1-2 masquer l'action aux comptes sans
 administration (lecture de `access.myPermissions` dans l'écran) ou garder le refus inscrit ; Q-T1-3 passer `UC39.reinitialiser-comparaison`
 à « intégré » au moment C.
+
+### T3 — GitHub en lecture
+
+#### Étape 0 — faisabilité (2026-12-05, session T3)
+
+- **Résultat vérifié par lecture du code** (`src/core/connectors/descriptor.ts`, `paging.ts`, `rate-limit.ts`,
+  `src/backend/modules/connectors/sources/rest.ts`, `remote.ts`, `src/core/providers/transport.ts`) : **aucun contrat ne change**.
+  Le moteur actuel exprime tout ce que demande la lecture des tickets d'un dépôt GitHub :
+  - jeton `Authorization: Bearer …` (`auth: ['bearer']`, sans `tokenHeader`), accepté par GitHub pour les jetons classiques et
+    à portée fine ;
+  - pagination `link-header` (RFC 8288) : l'adresse `rel="next"` est suivie **telle que rendue** (GitHub la donne sous la forme
+    `…/repositories/<id>/issues?page=2`, chemin différent de la première page) ; l'échange la contrôle avant l'envoi (même
+    origine, sous le chemin de base terminé par « / ») : vrai pour `https://api.github.com/` comme pour
+    `https://<instance>/api/v3/` ;
+  - demandes de fusion écartées par `records.skipIf: ['/pull_request']` (GitHub rend les demandes de fusion dans la liste des
+    tickets, avec une clé `pull_request`) ; un enregistrement écarté compte pour la page (`records + skipped`), donc une page
+    faite seulement de demandes de fusion n'arrête pas la lecture ;
+  - redirections jamais suivies (`redirect: 'manual'`, refus lisible) ; quota GitHub (`403` ou `429` avec
+    `X-RateLimit-Remaining: 0`, `X-RateLimit-Reset` en secondes depuis 1970) déjà lu par `rate-limit.ts` ;
+  - en-têtes fixes permis par le schéma : `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`,
+    `User-Agent` (exigé par GitHub ; valeur générique, sans donnée personnelle).
+- **Proposition retenue (choix de la session, à confirmer)** : un seul descripteur `github-repo-issues` pour github.com et
+  GitHub Enterprise Server ; l'adresse de base saisie est la racine de l'API (`https://api.github.com`, ou
+  `https://<instance>/api/v3` pour Enterprise Server) et le chemin du descripteur est relatif (`repos/{owner}/{repo}/issues`) :
+  aucun `/api/v3` codé, aucune adresse de github.com dans le chemin. Les tickets GitHub n'ont pas d'échéance : aucune colonne
+  « Échéance » n'est proposée (l'échéance d'un jalon n'est pas celle du ticket).
+
+#### Essais rouges d'abord (2026-12-05, session T3)
+
+- Essais écrits avant le descripteur : `npx vitest run tests/integration/connectors-github.test.ts` → **rouge** (module
+  `descriptors/github` absent). Puis, descripteur écrit, chaque défaut nommé rejoué par **mutation locale non gardée** (fichier
+  rendu à l'identique après chaque essai, `git diff` vide) :
+  - **D1 demandes de fusion non écartées** (`skipIf` retiré) → 3 essais rouges sur 13 ;
+  - **D2 deuxième page ignorée** sous la forme `…/repositories/<id>/issues` (pagination `next-page-header` au lieu de
+    `link-header`) → 5 rouges ;
+  - **D3 jeton envoyé hors de l'origine** (contrôle d'origine de `allowedUrl` neutralisé dans `remote.ts`) → 1 rouge ; **jeton
+    suivi en redirection** (`redirect: 'follow'` dans `transport.ts`) → 1 rouge ; ces deux fichiers, hors de T3, ont été remis
+    par `git checkout` aussitôt, jamais validés ;
+  - **D4 chemin d'Enterprise faux** (`api/v3` codé dans le chemin) → 8 rouges.
+
+#### Note de livraison T3 (2026-12-05)
+
+- **UC couverts** : UC-39 (fonction `UC39.github`, cible D-39) : tickets d'un dépôt GitHub en lecture seule, github.com et
+  GitHub Enterprise Server — **testé sur serveur simulé** seulement, aucun GitHub réel essayé, jamais « vérifié ».
+- **Fichiers** : `src/core/connectors/descriptors/github.ts` (nouveau, `github-repo-issues` v1) ;
+  `src/core/connectors/descriptors/index.ts` (une ligne d'import, un élément de liste) ; `src/core/connectors/catalog/github.ts`
+  (entrée `github` ajoutée, « testé sur serveur simulé » ; entrée `github-gitlab` gardée, « conçu » ; commentaire corrigé) ;
+  `tests/helpers/simulated/rest-profiles/github.ts`, `tests/integration/connectors-github.test.ts`,
+  `tests/e2e/conn-github.spec.ts` (nouveaux) ; fichiers communs C1 : `tests/unit-web/connectors-source-form.test.ts` (liste et
+  nombre de descripteurs : dix), `tests/unit/connectors-verification.test.ts` (ligne `github`),
+  `docs/guide/12-connecteurs-assistants.md` (une ligne du tableau) ; ce journal. **Aucun contrat changé.**
+- **Vérifications exécutées** : `npm run typecheck` (0) ; `npm run lint:boundaries` (« conformes ») ; vitest un fichier à la
+  fois, tous verts : `connectors-github` 13/13, `connectors-gitlab` 9/9, `connectors-usage-guard-{carddav,catalogue,feed,git,ldap}`,
+  `connectors-verification` 47/47, `connectors-contract` 8/8, `connectors-source-form` 18/18, et les essais qui énumèrent le
+  catalogue ou les descripteurs (`connectors-{openproject,azure-devops-server,redmine,policy,descriptor-source}`,
+  `conn-jt-jira`, `conn-jt2-trello`, `conn-jt2-relance1`, `conn-jt2-cle-jeton`, `providers-familles`, `providers-textes`,
+  `conn-m365-core`, `mineurs-passe-v11`) ; `node scripts/build.mjs` (terminé) ;
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/conn-github.spec.ts` (1 réussi : parcours Enterprise Server
+  sous `/api/v3`, 2 pages, demandes de fusion écartées, application, relance sans doublon) et
+  `tests/e2e/connectors-sources.spec.ts` (2 réussis). `node docs/guide/verifier-guide.mjs` : sortie identique avant et après
+  la ligne ajoutée (écarts antérieurs, hors de T3 : `04-projets-vues.md`, référence `a7e7ec32`). Contrôle statique des
+  chevauchements au début et à la fin : « aucun chevauchement trouvé ».
+- **Choix de la session, à confirmer** (prudents et réversibles) : un seul descripteur pour github.com et Enterprise Server,
+  racine de l'API saisie (`https://api.github.com` proposée ; `…/api/v3` pour Enterprise Server), chemin relatif ; famille
+  « Développement » avec « Gestion de projet » en famille couverte (`alsoFamilies`) ; pas de colonne « Échéance » ni
+  « Description » ; colonne « Statut » non reliée d'office (valeurs `open` / `closed` à faire correspondre par la personne) ;
+  `state=all` par défaut ; en-tête `User-Agent: ProjectOS-Desktop` (générique, exigé par GitHub).
+- **Limites** : serveur simulé écrit d'après la documentation publique, aucun compte réel (essai réel : au propriétaire,
+  bilan § 3.K) ; un dépôt renommé (301) est refusé, jamais suivi : la personne corrige le nom ; un ticket transféré vers un
+  autre dépôt se lirait comme nouveau ; quota GitHub lu par le moteur existant (une attente de 10 s au plus) ; réseau
+  d'entreprise (proxy, certificats) : tranche T2, non faite ; Windows non essayé.
+- **Intégration** : T3 avant T4 sur `descriptors/index.ts`, `connectors-source-form.test.ts`, `connectors-verification.test.ts`
+  et le guide 12 (après T1 pour ce dernier). Rien n'est « terminé » avant l'intégration vérifiée sur le produit assemblé.
+- **Ouvert** : passage de la ligne `UC39.github` de « prévu » à son état suivant au registre (coordination ; registre non
+  touché ici).
