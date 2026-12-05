@@ -123,3 +123,29 @@ Relecture indépendante (niveau 3, Fable 5.2) : « prête avec corrections » ; 
   `connectors.rekeyLinks` (comme `setPolicy`), par passage étroit avant `sd-FUITE-PC`.
 
 ## Journal
+
+### T3 — GitHub en lecture
+
+#### Étape 0 — faisabilité (2026-12-05, session T3)
+
+- **Résultat vérifié par lecture du code** (`src/core/connectors/descriptor.ts`, `paging.ts`, `rate-limit.ts`,
+  `src/backend/modules/connectors/sources/rest.ts`, `remote.ts`, `src/core/providers/transport.ts`) : **aucun contrat ne change**.
+  Le moteur actuel exprime tout ce que demande la lecture des tickets d'un dépôt GitHub :
+  - jeton `Authorization: Bearer …` (`auth: ['bearer']`, sans `tokenHeader`), accepté par GitHub pour les jetons classiques et
+    à portée fine ;
+  - pagination `link-header` (RFC 8288) : l'adresse `rel="next"` est suivie **telle que rendue** (GitHub la donne sous la forme
+    `…/repositories/<id>/issues?page=2`, chemin différent de la première page) ; l'échange la contrôle avant l'envoi (même
+    origine, sous le chemin de base terminé par « / ») : vrai pour `https://api.github.com/` comme pour
+    `https://<instance>/api/v3/` ;
+  - demandes de fusion écartées par `records.skipIf: ['/pull_request']` (GitHub rend les demandes de fusion dans la liste des
+    tickets, avec une clé `pull_request`) ; un enregistrement écarté compte pour la page (`records + skipped`), donc une page
+    faite seulement de demandes de fusion n'arrête pas la lecture ;
+  - redirections jamais suivies (`redirect: 'manual'`, refus lisible) ; quota GitHub (`403` ou `429` avec
+    `X-RateLimit-Remaining: 0`, `X-RateLimit-Reset` en secondes depuis 1970) déjà lu par `rate-limit.ts` ;
+  - en-têtes fixes permis par le schéma : `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`,
+    `User-Agent` (exigé par GitHub ; valeur générique, sans donnée personnelle).
+- **Proposition retenue (choix de la session, à confirmer)** : un seul descripteur `github-repo-issues` pour github.com et
+  GitHub Enterprise Server ; l'adresse de base saisie est la racine de l'API (`https://api.github.com`, ou
+  `https://<instance>/api/v3` pour Enterprise Server) et le chemin du descripteur est relatif (`repos/{owner}/{repo}/issues`) :
+  aucun `/api/v3` codé, aucune adresse de github.com dans le chemin. Les tickets GitHub n'ont pas d'échéance : aucune colonne
+  « Échéance » n'est proposée (l'échéance d'un jalon n'est pas celle du ticket).
