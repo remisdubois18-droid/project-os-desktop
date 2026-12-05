@@ -482,3 +482,62 @@ Relecture indépendante (niveau 1, Opus 5.5) : T6 « prête avec corrections »,
   « aucun chevauchement trouvé ». Typecheck, vitest, construction, e2e **non lancés** : aucun code.
 - **Limites** : conception non relue ; la relecture du moment A de l'étape 1 précède tout code et toute modification du contrat du
   descripteur (consigne T7, point 2). Rien n'est « terminé ».
+
+## Suite de T7 : lecture automatique de GLPI, tranches E7 (moment C de l'étape 0, moment A d'E7-0) *(Orchestrateur, 2026-12-05, D-284, D-285.)*
+
+Note de conception `docs/conception/glpi-lecture-2026-12-05.md` intégrée (`cdd510129`). Relecture indépendante (niveau 1, Opus 5.5,
+faits revérifiés dans le code officiel de GLPI 9.5 à 12.0 et de la bibliothèque OAuth) : **prête avec corrections**. **D-285** : pour
+GLPI 11 et suivants, connexion par la page de GLPI dans le navigateur (octroi par code d'autorisation seul ; octroi par mot de passe
+écarté). Q-T7-2 (l'administrateur de GLPI peut-il déclarer le client) : fait à vérifier auprès de lui, non bloquant.
+**Ordre** : E7-0 (contrat), E7-1 (voie historique, 9.5 → 12), E7-2a (moteur de la voie v2), E7-2b (connexion et écran de la voie v2),
+E7-3 (détection, choix de la voie, guide). Toutes de **niveau 3** (secrets) : Opus 5.5, effort élevé tant que Fable 5.2 manque. Une
+tranche à la fois sur le moteur ; T2 (CF-R) passe après E7.
+
+### Corrections de la relecture de la conception (prévalent sur la note ; à reprendre par chaque tranche E7)
+
+Faits corrigés : un **206** de l'API historique arrive aussi sur la **dernière** page (jamais « page suivante ») ; en v2, la fin de
+`Content-Range` se calcule sur `limit` (`0-99/99` est lisible) ; toujours envoyer `range` (sinon la préférence `glpilist_limit` de la
+personne) ; tri v2 `sort=id:asc`, historique par `id` croissant ; `user_token` = « Jeton d'API » de la personne ; durée du jeton
+d'accès : toujours lire `expires_in` ; à l'installation, `enable_api` et `enable_hlapi` valent 0, et le client de l'API historique ne
+couvre que `127.0.0.1`/`::1` (`ERROR_NOT_ALLOWED_IP`) ; la dernière version publiée est 12.0.3 (2026-12-02), seules 11 et 12 sont
+soutenues ; GLPI impose un client **confidentiel** (pas de client public + PKCE sans modifier GLPI). Numéros de ligne de la note à
+relire avant usage.
+
+Sécurité : (1) **chaque** requête (session, lecture, fermeture, autorisation, jetons, détection) est bâtie depuis la racine saisie et un
+chemin relatif, puis contrôlée `allowedUrl(...) === null` avant l'envoi (les jetons d'`oauth.ts` passent aujourd'hui par `boundedFetch`
+avec seulement `assertEndpoint`) ; un essai par voie ; (2) **v2 jamais en http** ; (3) rotation du jeton de renouvellement : discipline
+de `microsoft/service.ts` (marque « à reconnecter » avant l'envoi, écriture au coffre avant usage, renouvellement partagé entre lectures
+simultanées), jeton d'accès gardé **en mémoire** jusqu'à son échéance ; (4) client OAuth limité au code d'autorisation, portée `api`,
+adresse de retour en boucle locale, filtre IP facultatif ; octroi par mot de passe **interdit** ; (5) `oauth-store.ts` : liaison sur
+l'origine **et** le chemin de base, `parse` sans `accessToken` obligatoire, secret du client masqué ; (6) refus lisibles : seul le
+**code** d'erreur de GLPI est lu, dans une liste fermée (`ERROR_NOT_ALLOWED_IP`, `ERROR_APP_TOKEN_PARAMETERS_MISSING`,
+`ERROR_WRONG_APP_TOKEN_PARAMETER`, `ERROR_LOGIN_WITH_TOKEN_DISABLED`, API désactivée), jamais le message (il contient l'adresse IP) ;
+(7) `killSession` avec son propre délai court ; (8) le guide dit que la clé comme le jeton donnent tous les droits du compte.
+
+Contrat : (9) `variants` résolues par une **fonction pure** en un `RestSourceDescriptor` plat validé par le schéma actuel (consommateurs
+inchangés : `rest.ts`, `usable.ts`, `service.ts`, `descriptor-source.ts`, `RestSourceForm.tsx`, `source-choice.ts`) ; Redmine, GitLab,
+Jira, GitHub, Trello restent valides (ajouts facultatifs) ; (10) noms d'authentification **génériques** (aucun nom d'outil dans le
+noyau), identiques dans l'énumération du descripteur et `WEBDAV_AUTHS` (`usable.ts` l. 134-136 les compare) ; (11) règle d'usage :
+authentification offerte par la variante, cohérente, « aucune » refusée pour une variante à session ou OAuth ; (12) méthodes d'API
+(lancer, annuler, suivre la connexion OAuth ; détection sans secret) et leurs lignes de `catalog.ts`/`recovery-fields.ts` : avec la
+tranche qui les **implémente** (E7-2b, E7-3 ; jamais une méthode sans gestionnaire), passages P-6 annoncés ; (13) blocs `session` et
+`oauth` réservés aux descripteurs fournis avec l'application (`origin: 'fourni'`) ; (14) au changement de voie, les correspondances ne
+sont gardées que si les valeurs ont la même forme dans les deux voies : essai exigé ; (15) l'interface de l'« accès » (ouvrir, lire,
+fermer) est fixée par E7-1 pour les deux modes.
+
+### E7-0 — contrat du descripteur (niveau 3 ; Opus 5.5, effort élevé) — seul responsable du contrat
+
+1. Schéma du descripteur : variantes (corrections 9, 13), blocs `session` (ouverture, en-tête du jeton rendu, fermeture) et `oauth`
+   (code d'autorisation seul), genres de pagination `range-param` et `start-limit` avec `Content-Range` et 206 (faits corrigés ci-dessus),
+   noms d'authentification génériques (10) et libellés (`auth-labels.ts`), règle d'usage (11) ; **aucune** méthode d'API nouvelle,
+   aucun moteur, aucun descripteur `glpi` (E7-1).
+2. Essais rouges d'abord : schéma (refus compris : `oauth` hors `fourni`, mot de passe, http pour `oauth`, autre origine) ; résolution
+   pure des variantes ; descripteurs existants inchangés (essais des connecteurs verts) ; attentes figées recalées seulement là où le
+   genre d'authentification s'ajoute.
+
+**Fichiers attribués E7-0** : `src/core/connectors/descriptor.ts`, `src/core/connectors/paging.ts`, `src/core/connectors/auth-labels.ts`,
+`src/core/connectors/descriptor-variants.ts` (nouveau, résolution pure), `src/core/contracts/api/connectors.ts` (`WEBDAV_AUTHS` et types
+du descripteur seulement), `src/backend/modules/connectors/usable.ts` (règle d'usage), `tests/unit/connectors-descriptor-variants.test.ts`
+(nouveau), `tests/unit/conn-jt2-cle-jeton.test.ts` et `tests/unit/conn-jt2-relance1.test.ts` (attentes figées, l. 95-96, 144 et 68),
+ce journal sous « #### Note de livraison E7-0 ». `docs/CONTRACTS.md` : écrit par la coordination. **Jamais** : le registre,
+`.github/`, `src/core/access/**`, `src/backend/modules/sync/**`, un vrai serveur GLPI.
