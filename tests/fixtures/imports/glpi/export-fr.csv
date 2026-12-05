@@ -1,0 +1,8 @@
+﻿"ID";"Titre";"Entité";"Statut";"Dernière modification";"Date d'ouverture";"Priorité";"Demandeur - Demandeur";"Attribué à - Technicien";"Attribué à - Groupe de techniciens";"Catégorie";"TTR";"Description";
+"57";"Imprimante du 2e étage hors service";"Entité racine";"Nouveau";"2026-09-02 10:15";"2026-09-02 09:40";"Moyenne";"Alex Durand";"";"";"Matériel > Impression";"2026-09-04 09:40";"Plus rien ne sort depuis ce matin.";
+"58";"Accès au dossier partagé des marchés";"Entité racine";"En cours (Attribué)";"2026-09-03 14:02";"2026-09-03 08:20";"Haute";"Sam Martin";"Lou Bernard";"Support N1";"Réseau > Partages";"2026-09-05 08:20";"Demande d'accès en lecture.
+Validée par le chef de service.";
+"59";"Installer le poste de l'accueil";"Entité racine";"En cours (Planifié)";"2026-09-04 11:00";"2026-09-01 16:30";"Moyenne";"Alex Durand";"Lou Bernard";"Support N2";"Matériel > Poste";"2026-09-10 16:30";"";
+"60";"Licence du logiciel de paie";"Entité racine";"En attente";"2026-09-05 09:12";"2026-08-28 10:00";"Basse";"Sam Martin";"Lou Bernard";"";"Logiciel";"2026-09-15 10:00";"En attente du fournisseur.";
+"61";"Mot de passe de la messagerie";"Entité racine";"Résolu";"2026-09-05 17:45";"2026-09-05 15:00";"Haute";"Alex Durand";"Lou Bernard";"Support N1";"Messagerie";"2026-09-05 19:00";"";
+"1 234";"Câblage de la salle du conseil";"Entité racine";"Clos";"2026-09-06 08:30";"2026-08-20 13:00";"Moyenne";"Sam Martin";"Lou Bernard";"Support N2";"Réseau > Câblage";"2026-09-01 13:00";"Prises RJ45 posées.";
