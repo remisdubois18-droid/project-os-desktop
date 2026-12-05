@@ -21,7 +21,8 @@ const THIRTEEN = [
 ];
 
 /** Tête de S2b (`b657b2932` et le point 2 : `people.merge` passe de « people-list » à « workspace »). */
-const TOTAL = 676;
+// 677 et « toujours-permise » 96 : `backup.checkDirectory` (SAV-FINALISATION T-B, SAV-6b ; passage P-6 annoncé à EQUIPE-DROITS, CH-313).
+const TOTAL = 677;
 const EXPECTED: Record<string, number> = {
   read: 201,
   'people-names': 1,
@@ -35,7 +36,7 @@ const EXPECTED: Record<string, number> = {
   'people-list': 6,
   workspace: 28,
   'hors rubriques (administration)': 116,
-  'hors rubriques (toujours-permise)': 95,
+  'hors rubriques (toujours-permise)': 96,
   'hors rubriques (projet-entier)': 9,
   'hors rubriques (tout-compte)': 3,
   'hors rubriques (a-confirmer)': 17,
