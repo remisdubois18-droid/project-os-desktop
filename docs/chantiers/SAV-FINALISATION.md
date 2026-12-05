@@ -1,0 +1,98 @@
+# SAV-FINALISATION — Sauvegarde : toujours chiffrée, dossier synchronisé signalé, confirmation avant de baisser N
+
+- Chantier inscrit le 2026-12-05 par la coordination (D-282 : finaliser les anciens chantiers actifs) ; reprend les restes du chantier
+  SAV (sauvegarde programmée et export, 2026-10-23), d'après son bilan de reprise `docs/chantiers/bilans-2026-12-05/SAV.md` (lecture
+  seule) ; passage CH-313. SAV est clos à cette inscription : ses restes passent ici. *(Orchestrateur, moment A, D-282.)*
+
+## Lancement (moment A, ORCH)
+
+- **Lancées maintenant, en parallèle** (fichiers disjoints) : **C0, contrat** (niveau 1, Opus 5.5, effort moyen ; une seule
+  personne modifie le contrat ; passe avant T-B, T-C et T-D) et **T-A, SAV-1b-1** (aide d'essai et adaptation des essais, niveau 2,
+  Sonnet 5.5, effort moyen). Branches `claude/sav-fin-c0` et `claude/sav-fin-ta`, parties de `claude/orch-sauvegarde`. **UC** : UC-02,
+  UC-03. Passage **CH-313**. *(Orchestrateur, moment A, D-282.)*
+- **Ensuite** (consignes ci-dessous) : **T-B, SAV-6b** et **T-C, SAV-5b** *après l'intégration de C0* (en parallèle l'une de
+  l'autre) ; **T-D, SAV-1b-2** *après l'intégration de T-A, de T-B et de C0* (même `backup/index.ts`, règle O-20). **T-F, clôture** :
+  coordination, à la fin. **Pas de T-E** (voir Q1).
+- **Au début et à la fin** de chaque tranche : `node scripts/controle/check-overlaps.mjs --statique --chantier SAV-FINALISATION`.
+
+## Décisions de la coordination (D-267, au plus prudent, réversibles)
+
+- **Q1 (SAV-7, sauvegarde « à la fermeture »)** : (a) **non** : une échéance manquée est déjà rattrapée 2 minutes après l'ouverture
+  suivante (`src/backend/modules/backup/schedule.ts` l. ~711 et ~1209-1213) et le rappel s'affiche après 7 jours ; pas de tranche T-E ;
+  à dire au propriétaire.
+- **SAV-1b** : lancée (O-6 acceptée, D-21 sans objet, D-19 réglée par une aide d'essai commune) ; l'ancien point D-20 (serveur
+  commun installé ailleurs) en est détaché.
+- **SAV-10** (archive d'état initial sans données du poste, serveur commun hébergé ailleurs) et l'ancien **D-20** → **SD**, en pause
+  (ligne « prévu », responsable SD).
+- **SAV-6b** se fait **sans `catalog.ts`** : en équipe, l'écran lit le droit avant d'appeler, sans aucun refus inscrit au Journal.
+- **SAV-5b** : confirmation avant de baisser le nombre de sauvegardes gardées (R-14 : pas d'effacement sans choix explicite).
+
+## Fichiers attribués
+
+- **C0** : `src/core/contracts/api/backup.ts` (`backup.checkDirectory({ path, name? })` → `{ synced, alternative }` ; champ facultatif
+  `trackedCount?` dans `ScheduleView`, l. ~263 ; commentaire de `backup.create`, l. ~42 : « sans mot de passe : appels internes
+  seulement ») ; `docs/CONTRACTS.md` (journal § 8) ; nouveau `tests/unit/sav-fin-contrat.test.ts` ; ce journal.
+- **T-A (SAV-1b-1)** : nouveau `tests/e2e/helpers/archive-initiale.ts` (sauvegarde chiffrée par le pont, puis `decryptPayload` de
+  `src/backend/modules/backup/crypto.ts` l. ~719 vers un `.zip`) ; **passages annoncés (P-6), lignes de l'appel seulement** : e2e
+  `tests/e2e/access-consequences-reach.spec.ts` (l. ~215), `connectors-equipe-bandeau.spec.ts` (l. ~87), `copie-partielle.spec.ts`
+  (l. ~131), `d233-reception-signal.spec.ts` (l. ~78), `d2a-kanban-etiquettes-filtres.spec.ts` (l. ~1008),
+  `documents-dossier-poste-neuf.spec.ts` (l. ~60), `fin-a-collaboration.spec.ts` (l. ~76), `team-setup.spec.ts` (l. ~247),
+  `uc08-copie-regle.spec.ts` (l. ~100) ; qualité `tests/qualite/aides.ts` (l. ~324), `tests/qualite/coffre-restart.spec.ts` (l. ~33),
+  `tests/qualite/equipe-deux-instances.spec.ts` (l. ~69), `tests/qualite/roles-projet-equipe.spec.ts` (l. ~60) ; ce journal.
+- **T-B (SAV-6b, après C0)** : `src/backend/modules/backup/index.ts` (un gestionnaire nouveau, après `backup.listAutomatic`, loin du
+  gestionnaire `backup.create` et des lignes `audit*`) ; nouveau `src/renderer/features/backup/SyncedFolderNotice.tsx` ;
+  `src/renderer/features/backup/RestoreBackupDialog.tsx` ; `src/renderer/shell/Welcome.tsx` (passage, zone U) ;
+  `src/backend/modules/backup/synced-folder.ts` (détection existante, si le gestionnaire doit l'étendre) ;
+  `docs/guide/02-espace-sauvegarde.md` (le chapitre 1 est tenu par PIL-DOC : y renvoyer, ne pas l'écrire) ; nouveaux
+  `tests/integration/sav-6b-dossier-synchronise.test.ts`, `tests/unit-web/sav-6b-avis-dossier.test.ts`,
+  `tests/e2e/sav-6b-dossier-synchronise.spec.ts`.
+- **T-C (SAV-5b, après C0)** : `src/backend/modules/backup/schedule.ts` (calcul de `trackedCount` dans la vue, sans nouvelle version
+  du fichier de réglage) ; `src/renderer/features/backup/BackupPage.tsx` ; nouveaux `tests/integration/sav-5b-garder-n.test.ts`,
+  `tests/unit-web/sav-5b-confirmation.test.ts`.
+- **T-D (SAV-1b-2, après T-A, T-B et C0)** : `src/backend/modules/backup/index.ts` (gestionnaire `backup.create` seulement) ; nouveaux
+  `tests/integration/sav-1b-toujours-chiffree.test.ts`, `tests/e2e/sav-1b-sauvegarde-chiffree.spec.ts`.
+
+## Travail
+
+### C0 (niveau 1)
+
+Contrat ci-dessus ; essai **rouge d'abord** (`sav-fin-contrat`) : schéma accepté et refusé ; anciens appels inchangés. Vérifications :
+`npm run typecheck`, `npm run lint:boundaries`, vitest (`sav-fin-contrat`, `backup*`). Aucune migration, aucun comportement changé.
+
+### T-A (niveau 2)
+
+1. Constat [vérifié par lecture] : un appel direct de `backup.create` sans mot de passe vers un `.zip` écrit une archive complète **en
+   clair** (`backup/index.ts` l. ~328-371) ; T-D le refusera au premier niveau dans l'application de bureau ; ces 13 fichiers passent
+   aujourd'hui par cet appel avec `desktop: true` et casseraient.
+2. Aide commune `archive-initiale.ts` ; chaque fichier passe par elle (une ligne par appel). **Rouge d'abord** : injecter localement
+   le refus de T-D dans une copie jetable (jamais commitée) : les 13 fichiers rougissent avant l'adaptation et restent verts après,
+   avec le refus et sans lui. Les essais d'intégration et les e2e en processus (`testEnv`, `desktop: false`) ne sont pas touchés.
+3. Vérifications : `npm run typecheck`, `node scripts/build.mjs`, les 9 e2e en **deux passes** par
+   `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` (`team-setup.spec.ts` est connu instable : dire chaque rouge et
+   son rejeu) ; les 4 parcours qualité là où un coffre existe (sinon le dire).
+
+### T-B (niveau 1, après C0)
+
+Essais rouges sur le code actuel : un dossier sous `~/Dropbox` d'un profil simulé (`HOME` du bac à sable e2e) donne l'avertissement et
+le bouton « Utiliser <dossier du PC> », à l'accueil et à la restauration ; aucun avertissement hors d'un dossier synchronisé ; un
+Observateur ne produit aucun refus au Journal. Mutations : avertissement retiré ; appel sans lecture préalable du droit.
+
+### T-C (niveau 1, après C0)
+
+Essais rouges d'abord : de « tout garder » à « garder 2 » avec 5 sauvegardes présentes, la confirmation annonce le nombre et
+« Annuler » n'envoie aucun `scheduleSet` ; en montant N, pas de confirmation ; une sauvegarde effacée à la main n'est pas comptée ;
+les sauvegardes gelées ne sont jamais annoncées comme effacées.
+
+### T-D (niveau 3, Fable 5.2 : sécurité ; après T-A, T-B et C0)
+
+Refus de l'archive en clair au premier niveau dans l'application de bureau (profondeur par `session.callInfo().depth`, bureau par
+`ctx.app.opts`). Essais : `desktop: true`, appel direct sans mot de passe vers `x.zip` → `VALIDATION`, aucun fichier ni temporaire
+écrit ; `hosting.createLocal` produit toujours son archive (appel imbriqué, `hosting/service.ts` l. ~400-421) ; `desktop: false` :
+le clair reste permis (processus du serveur commun, `sync-server/authority.ts` l. ~564, 571) ; avec mot de passe : réussite ; e2e :
+refus par le pont, en mots simples. Mutations : sans le contrôle de profondeur ; sans le contrôle `desktop`. Vérifications : passe
+complète, plus les 13 essais de T-A.
+
+**Jamais** (toutes tranches) : le registre, `.github/`, `src/core/access/**` (dont `catalog.ts`), `src/backend/modules/sync/**`,
+`src/backend/sync-server/**`.
+
+## Journal

@@ -1,0 +1,81 @@
+# CR-MODELE — Compte rendu de réunion avec le modèle de l'organisation (Word, ODT, PDF)
+
+- Chantier inscrit le 2026-12-05 par la coordination (D-282) ; reprend `UC32.compte-rendu-fichier` (REV-RE-4) du chantier PIL, clos
+  à cette inscription, d'après son bilan de reprise `docs/chantiers/bilans-2026-12-05/PIL.md` (§ 3 A1, § 5) ; fiche écrite sur le
+  code actuel (la § 4.6 de la fiche PIL, écrite sur une tête ancienne, est périmée) ; passage CH-312. *(Orchestrateur, moment A, D-282.)*
+
+## Lancement (moment A, ORCH)
+
+- **Étape 0 lancée maintenant** (contrat v3) : **niveau 1, Opus 5.5, effort moyen**. Branche `claude/cr-modele-0`, partie de
+  `claude/orch-sauvegarde`. **UC** : UC-32, UC-23, UC-25. Passage **CH-312**. En parallèle de PIL-DOC.
+- **Étapes 1 (moteur) et 2 (écran et branchement)** : écrites ci-dessous, lancées **après l'intégration de l'étape 0**.
+- **Au début et à la fin** : `node scripts/controle/check-overlaps.mjs --statique --chantier CR-MODELE`.
+
+## Constat de départ (bilan, vérifié par lecture de `origin/main` `c08da9a7e`)
+
+- Fait : `meetings.exportMinutes` (`src/core/contracts/api/meetings.ts` l. ~483-490, `format: 'html' | 'docx'`), rendu par
+  `src/backend/modules/meetings/minutes-export.ts`, choix du format dans `src/renderer/features/meetings/MinutesPanel.tsx` ; les
+  courriels (BAO-9, CONN-M365-2) joignent ce même fichier.
+- Manque : le **modèle de l'organisation**, l'**ODT** et le **PDF**. `src/core/documents/sources.ts` n'a aucune source « réunion » ;
+  publier un modèle exige un rattachement à une méthode et un type ; le modèle fourni `generique.compte_rendu`
+  (`src/core/documents/library.ts` l. 50) tire ses lignes des éléments du projet, pas de la réunion.
+
+## Décisions de la coordination (C-a à C-e du bilan, D-267, au plus prudent, réversibles)
+
+- **C-a** : le Word et le HTML « sans modèle » restent à côté du modèle ; rien ne disparaît ; les courriels sont inchangés (Marc
+  exporte toujours le Word simple ; Léa choisit « CR Mairie »).
+- **C-b** : s'il y a plusieurs modèles, on choisit à chaque création ; le dernier publié est présélectionné ; un modèle neutre est
+  fourni ; pas de modèle rattaché à un type de réunion.
+- **C-c** : PDF seulement par LibreOffice installé ; sinon Word et ODT, avec un message (suite de D-259 : pas de PDF simple sans
+  modèle).
+- **C-d** : la marque « modèle de compte rendu » ne change **aucune table copiée entre PC** (`document_templates` est copiée) : elle
+  est déduite des correspondances du modèle. Toute variante avec une colonne nouvelle attend la synchronisation (SD, en pause).
+- **C-e** : le point ouvert de PIL-V (« fiche + éléments ») est sans objet avec D-275.
+- **Liste de sources fermée** : un modèle de compte rendu ne lit que la réunion et sa version publiée (`cr.*`, `reunion.*`,
+  `project.name|code`, `generation.*`, liste `cr.sections`) ; les sources `cr.*` sont interdites ailleurs ; jamais un élément du
+  projet (sinon fuite).
+- Hors de ce chantier : la remise du fichier du compte rendu à un invité sur son PC (D-PIL-12, C1 du bilan) → SD ; les points B1 à
+  B6 du bilan → EQUIPE-DROITS (demandes reçues, en pause).
+
+## Fichiers attribués
+
+- **Étape 0 (contrat v3)** : `src/core/contracts/api/meetings.ts` (`meetings.exportMinutes` : `templateId?` facultatif, `format`
+  étendu à `html | docx | odt | pdf`, `odt` et `pdf` seulement avec un modèle ; anciens appels inchangés, courriels compris) ;
+  `src/core/contracts/api/documents.ts` (seulement si une forme du rendu interne doit y être déclarée) ; `docs/CONTRACTS.md` (ligne
+  § 8) ; nouveau `tests/unit/cr-modele-contrat.test.ts` ; ce journal.
+- **Étape 1 (moteur, après l'étape 0)** : nouveaux `src/core/documents/minutes-sources.ts` et `src/core/documents/library-minutes.ts`,
+  une ligne dans `src/core/documents/library.ts` ; **passages limités** sur `src/backend/modules/documents/service.ts` (publication
+  sans rattachement pour ce seul usage, validation des sources, rendu, conversion PDF par le convertisseur existant) et
+  `src/backend/modules/documents/index.ts` (zone SD en pause : passage annoncé, sans migration) ; service interne rendu par le module
+  des documents (précédent : `PEOPLE_DIRECTORY_SERVICE`, sans clé de catalogue nouvelle) ; nouveaux `tests/unit/cr-modele-sources.test.ts`,
+  `tests/integration/cr-modele-rendu.test.ts`.
+- **Étape 2 (écran, après l'étape 1)** : `src/backend/modules/meetings/minutes-export.ts`, `src/renderer/features/meetings/MinutesPanel.tsx`,
+  `src/renderer/features/documents/TemplatesPage.tsx` (import d'un modèle de compte rendu, aperçu sur une réunion),
+  `docs/guide/08-documents-modeles.md`, `docs/guide/09-reunions-enregistrements.md` ; nouveaux `tests/integration/cr-modele-export.test.ts`,
+  `tests/unit-web/cr-modele-panneau.test.ts`, `tests/e2e/cr-modele.spec.ts`.
+
+## Travail
+
+### Étape 0 (niveau 1)
+
+1. Contrat v3 de `meetings.exportMinutes` (ci-dessus) ; nom du fichier `CR-<référence>-v<n>-<modèle>.<ext>`, une pièce par version,
+   format et modèle ; décrire au contrat la liste de sources fermée et l'interdiction des sources `cr.*` ailleurs.
+2. Essai **rouge d'abord** (`cr-modele-contrat`) : `odt` ou `pdf` sans modèle refusés ; anciens appels (`html`, `docx`, sans modèle)
+   acceptés à l'identique. Vérifications : `npm run typecheck`, `npm run lint:boundaries`, vitest (`cr-modele-contrat`, essais du
+   contrat des réunions), `node scripts/controle/check-overlaps.mjs --statique --chantier CR-MODELE`. Aucune migration.
+
+### Étape 1 (niveau 1, après l'étape 0)
+
+Essais rouges d'abord : source d'élément refusée dans un modèle de compte rendu ; `cr.*` refusée dans un modèle ordinaire ;
+participants pris dans la version publiée ; texte sur plusieurs lignes ; fichier rempli depuis la version 2 (ni le brouillon ni la
+version 1) ; DOCX et ODT relus ; PDF sans LibreOffice refusé (`UNSUPPORTED`) ; compte qui ne lit pas la réunion refusé ; modèle
+DOCM refusé. Témoins verts : `documents*`, `scr-a5*`, `scr-a6*`, `minutes-*` ; `migrations-frozen` inchangé ; une mutation par refus.
+
+### Étape 2 (niveau 2, après l'étape 1)
+
+Parcours : Léa importe le modèle, le publie, crée le Word avec le modèle et l'exporte ; PDF seulement si LibreOffice est présent.
+Témoins verts sans adaptation : `scr-a5-export`, `scr-a5b-doublon`, `scr-a6-docx`, `bao9-*`, `conn-m365-*`. Guide 8 et 9.
+
+**Jamais** : le registre, `.github/`, une migration sur une table copiée entre PC, `src/core/access/**`, `src/backend/modules/sync/**`.
+
+## Journal
