@@ -15,7 +15,7 @@ import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner } from '../../co
 import { connectorFamilyText, groupConnectorsByFamily } from './connector-families';
 import { ProviderDialog, TestSteps } from './ProviderDialog';
 import { badgeText, splitTechnical } from './technical';
-import { AssistantConsentRenewal, AssistantEnableDialog, usesAssistantChoices } from './AssistantConsentChoices';
+import { AssistantConsentModify, AssistantConsentRenewal, AssistantEnableDialog, usesAssistantChoices } from './AssistantConsentChoices';
 import { AdminAssistantPanel, adminConnections } from './AdminAssistantPanel';
 import { DataSettingsPanel } from './DataSettingsPanel';
 
@@ -210,6 +210,7 @@ export function ProvidersPage() {
                       Régler
                     </Button>
                     <AssistantConsentRenewal config={c} onDone={() => configs.reload()} />
+                    <AssistantConsentModify config={c} onDone={() => configs.reload()} />
                     {c.enabled ? (
                       <Button size="sm" onClick={() => act(() => call('providers.disable', { id: c.id, rev: c.rev }))}>
                         Désactiver
