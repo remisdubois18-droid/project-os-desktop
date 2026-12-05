@@ -1,7 +1,7 @@
 /**
  * CR-MODELE, étape 0 (UC-32, UC-23, UC-25 ; D-282, CH-312) : contrat v3 de `meetings.exportMinutes` (modèle de l'organisation,
- * formats Word, ODT, PDF) et liste de sources fermée d'un modèle de compte rendu. Garde de l'étape 0 : tant que l'étape 2
- * n'a pas branché le rendu, un export avec modèle est refusé (`UNSUPPORTED`), jamais remplacé en silence par un HTML.
+ * formats Word, ODT, PDF) et liste de sources fermée d'un modèle de compte rendu. La garde `UNSUPPORTED` de l'étape 0 est retirée
+ * à l'étape 2 (rendu branché) : le seul essai qui la prouvait attend maintenant le refus du vrai rendu (modèle inconnu).
  */
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -89,14 +89,14 @@ describe('liste de sources fermée d’un modèle de compte rendu', () => {
   });
 });
 
-describe('garde de l’étape 0 (par app.call)', () => {
+describe('garde de l’étape 0 retirée à l’étape 2 : plus de UNSUPPORTED de principe (par app.call)', () => {
   let env: TestEnv | null = null;
   afterEach(() => {
     env?.cleanup();
     env = null;
   });
 
-  it('refuse un export avec modèle (UNSUPPORTED) sans rien produire, et laisse passer l’ancien appel', async () => {
+  it('un modèle inconnu est refusé par le vrai rendu (NOT_FOUND, jamais UNSUPPORTED) sans rien produire, et laisse passer l’ancien appel', async () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
@@ -110,8 +110,8 @@ describe('garde de l’étape 0 (par app.call)', () => {
     const out = join(env.root, 'sortie');
     mkdirSync(out);
     for (const format of ['docx', 'odt', 'pdf'] as const) {
-      await expect(app.call('meetings.exportMinutes', { meetingId, version: 1, format, templateId: TPL })).rejects.toMatchObject({ code: 'UNSUPPORTED' });
-      await expect(app.call('meetings.exportMinutes', { meetingId, version: 1, format, templateId: TPL, targetPath: join(out, `cr-${format}`) })).rejects.toMatchObject({ code: 'UNSUPPORTED' });
+      await expect(app.call('meetings.exportMinutes', { meetingId, version: 1, format, templateId: TPL })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(app.call('meetings.exportMinutes', { meetingId, version: 1, format, templateId: TPL, targetPath: join(out, `cr-${format}`) })).rejects.toMatchObject({ code: 'NOT_FOUND' });
       expect(existsSync(join(out, `cr-${format}.${format}`))).toBe(false);
       expect(existsSync(join(out, `cr-${format}.html`))).toBe(false);
     }

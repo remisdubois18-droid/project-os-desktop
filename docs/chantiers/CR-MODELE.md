@@ -300,3 +300,92 @@ refus) ; R5 (libellé de `cr.meetingType` quand le type a changé après la publ
 de la session : **écran des modèles de compte rendu**, choix de la coordination au plus prudent, réversible) ; choix 2 à 4 de la session
 gardés ; l'aperçu sur une réunion exige la lecture des modèles de tout l'espace (catalogue des droits : EQUIPE-DROITS, en pause) ;
 rejeu par un poste d'avant (SD, en pause). Suite : **étape 2**.
+
+### Étape 2
+
+#### 2026-12-05 — Étape 2 (écran et branchement), note de livraison *(session CR-MODELE, étape 2)*
+
+**UC couverts** : UC-32 (compte rendu d'une réunion exporté avec le modèle de l'organisation), UC-23 (import et publication d'un
+modèle de compte rendu à l'écran), UC-25 (fichier rempli depuis la version publiée). Branchement **visible** : la garde
+`UNSUPPORTED` de l'étape 0 est **retirée**, remplacée par le vrai rendu (jamais un paramètre accepté puis ignoré).
+
+**Fait (résultat vérifié, voir les commandes)** :
+
+- `src/backend/modules/meetings/minutes-export.ts` : avec `templateId`, appel du service interne `documents.minutesRender`
+  (`MINUTES_RENDER_SERVICE`) ; format `docx | odt | pdf` demandé et contrôlé par le service ; **R3** : la réunion est lue par
+  `(id) => ctx.app.call('meetings.get', { meetingId: id })` (même lecteur pour le service), refus propagé tel quel, rien rangé ni
+  écrit ; nom de la pièce `CR-<réf>-v<n>-<nom du modèle, 40 signes>-m<k>-<empreinte>.<ext>` (nom avec code confirmé D-284 (4)) ;
+  rangement et fichier choisi (R-41) comme avant ; un seul rangement par nom (SCR-A5b). Les exports sans modèle (HTML, Word
+  simple, courriels) sont inchangés.
+- `src/renderer/features/documents/TemplatesPage.tsx` : bloc **Modèles de compte rendu de réunion** (import dédié sans méthode
+  ni destination, **modèle neutre proposé ici** par sa clé `generique.compte_rendu_reunion`, liste des modèles marqués avec
+  leur état de publication) ; `src/renderer/features/documents/TemplateView.tsx` : « Utiliser comme modèle de compte rendu de
+  réunion » (état d'écran seul, marque déduite, C-d), correspondances sur le catalogue `documents.sources { usage: 'minutes' }`,
+  publication, **aperçu sur une réunion** dont le compte rendu est publié (`documents.previewTemplate { meetingId }`).
+- `src/renderer/features/meetings/MinutesPanel.tsx` : case **Avec un modèle de l'organisation** (décochée : export simple
+  inchangé), liste des modèles publiés, le dernier publié présélectionné (C-b), choix refait à chaque export ; formats selon le
+  modèle (Word ou ODT ; PDF grisé avec son message sans LibreOffice, `documents.converterStatus`).
+- Guides `docs/guide/08-documents-modeles.md` (section « Modèle de compte rendu de réunion », ligne d'état) et
+  `09-reunions-enregistrements.md` (export avec modèle, nom de la pièce, limite R5).
+- **R1** : un compte qui lit les modèles de tout l'espace (`templates`) mais pas la réunion → `FORBIDDEN` à l'aperçu **et** à
+  l'export ; **R2** : version 1 du modèle publiée, version 2 en brouillon → rendu et nom de la version 1 (`-m1-`), publiée →
+  nouvelle pièce `-m2-`, ancienne intacte ; **R3** : essai du refus avec un `ctx` dont `meetings.get` refuse ; **R5** : voir limites.
+
+**Fichiers** : `src/backend/modules/meetings/minutes-export.ts`, `src/renderer/features/meetings/MinutesPanel.tsx`,
+`src/renderer/features/documents/TemplatesPage.tsx`, `src/renderer/features/documents/TemplateView.tsx`,
+`docs/guide/08-documents-modeles.md`, `docs/guide/09-reunions-enregistrements.md`, `tests/integration/cr-modele-export.test.ts`
+(nouveau), `tests/unit-web/cr-modele-panneau.test.ts` (nouveau), `tests/e2e/cr-modele.spec.ts` (nouveau), ce journal ;
+**un essai de l'étape 0 adapté** : `tests/unit/cr-modele-contrat.test.ts` (le seul essai qui prouvait la garde `UNSUPPORTED` que
+la consigne retire attend maintenant `NOT_FOUND` d'un modèle inconnu, rien produit). Aucune migration ; ni registre, ni
+`.github/`, ni `docs/CONTRACTS.md`, ni `src/core/access/**`, ni `sync/**`, ni `documents.ts`/`service.ts`/`index.ts` touchés.
+Aucune dépendance ajoutée.
+
+**Commandes et résultats** (Linux) :
+
+- `node scripts/controle/check-overlaps.mjs --statique --chantier CR-MODELE` au début : « aucun chevauchement trouvé » (mêmes
+  signalements connus : attributions doubles SD/CR-MODELE, CH-131). À la fin : voir ci-dessous.
+- Rouge d'abord : `cr-modele-export` sur la base (garde en place) → **8 échecs sur 10** (R1 déjà vert : il est tenu par la
+  couche des droits, essai gardé) ; après le branchement **10/10**. Mutation R3 (lecture de la réunion sans `ctx.app.call`) → l'essai
+  R3 échoue (tué), rétabli.
+- `npm run typecheck` sans erreur ; `npm run lint:boundaries` conforme ; `node scripts/build.mjs` : « Build terminé ».
+- Témoins un à un, verts sans adaptation : `scr-a5-export` 4/4, `scr-a5b-doublon` 3/3, `scr-a6-docx` 3/3, `coord-d267-docx-date`
+  1/1, `bao9-piece-smtp` 17/17, `conn-m365-piece` 10/10, `conn-m365-droits` 20/20, `conn-m365-outlook` 27/27, `bao9-voies-droits`
+  4/4, `bao9-phrase-droits` 7/7, `c1-compte-rendu-choix` 16/16 (intégration) et 14/14 (unit-web), `cr-modele-sources` 11/11,
+  `cr-modele-rendu` 13/13, `cr-modele-panneau` 4/4, `cr-modele-contrat` 8/8 (après l'adaptation ci-dessus), `cr-modele-export` 10/10.
+- `node docs/guide/verifier-guide.mjs` : seuls les 3 « liens introuvables » connus du chapitre 4 ; aucun écart sur les chapitres 8 et 9.
+- e2e : voir ci-dessous (résultat ajouté après exécution).
+
+**Limites** :
+
+- **R5 non corrigé** : la version publiée ne garde que la **clé** du type de réunion ; quand le type a changé après la publication,
+  `cr.meetingType` donne cette clé (jamais le libellé d'un autre type), pas son libellé. Le libellé de l'ancien type n'est pas dans
+  `meetings.get` ; la correction (lecture de `meetings.config`) est dans `minutes-sources.ts` / `documents/service.ts`, hors des
+  fichiers de l'étape 2. Comportement tenu par un essai (`cr-modele-export`, R5) et écrit au guide 9. **À attribuer.**
+- **Point 6 du contrat (`documents.listTemplates` `usage: 'minutes'`) non ajouté au schéma** : `documents.ts`, `service.ts` et
+  `index.ts` ne sont pas attribués à l'étape 2 (CH-312). Règle écrite qui permet de s'en passer : l'écran lit `listTemplates` puis
+  `getTemplate` des modèles sans rattachement, non archivés, de format Word ou ODT, et applique `isMinutesTemplate` (marque déduite
+  de la dernière version) ; tri par date de publication de la dernière version publiée. Coût : un `getTemplate` par modèle sans
+  méthode. Cette lecture est écrite **deux fois** (`TemplatesPage.tsx` pour la liste, `MinutesPanel.tsx` pour l'export) car la
+  frontière d'interface interdit à `meetings` d'importer `documents` : à regrouper en un point commun si la coordination l'attribue.
+- L'éditeur de correspondances n'est pas rejoué à l'écran par l'e2e (posées par l'API ; l'éditeur est celui de `b2-modeles-champs`
+  appliqué au catalogue du compte rendu) ; l'aperçu, la publication, l'import et l'export le sont.
+- PDF : essayé seulement là où LibreOffice est installé (essai d'intégration sauté sinon ; l'e2e vérifie le grisage et le message
+  quand il est absent). Word et LibreOffice réels non ouverts (fichiers relus par l'application).
+- Le commentaire du contrat `meetings.ts` (« garde de l'étape 0 : … refusé `UNSUPPORTED` ») est devenu inexact : fichier de
+  contrat non attribué à l'étape 2, à corriger par la coordination, ainsi que `docs/CONTRACTS.md` § 8 (nom de la pièce déjà écrit).
+- Le catalogue de l'aperçu n'est pas ouvert sur une réunion (`documents.sources { usage: 'minutes', meetingId }` n'est pas appelé à
+  l'écran) : les champs `reunion.fields.<clé>` du type de la réunion ne sont pas proposés à l'éditeur, seuls ceux de la liste fixe.
+- Non exécuté : suite complète, `droits-balayage` (moment C), `npm run licenses` (aucune dépendance ajoutée).
+
+**Choix de la session, à confirmer** (au plus prudent, réversibles) :
+
+1. Export sans modèle **par défaut** (case décochée) : la présélection C-b joue dans la liste des modèles une fois la case cochée,
+   afin de ne rien changer pour Marc ni pour les témoins.
+2. Seuls les modèles **publiés** sont proposés à l'export ; les modèles non publiés restent visibles à l'écran des modèles.
+3. Un modèle de compte rendu est un modèle `private` de format Word ou ODT ; les autres formats n'ont pas le bouton « Utiliser comme
+   modèle de compte rendu ».
+4. L'aperçu d'un modèle de compte rendu exige le choix d'une réunion (pas de données d'exemple).
+5. R5 : comportement actuel (clé du type de la version) conservé et décrit, plutôt qu'un contournement dans le lecteur de réunion.
+
+**Questions** : (a) attribuer R5 et le point 6 (ou confirmer la règle écrite) ; (b) regrouper la détection des modèles de compte
+rendu à un seul endroit ; (c) le modèle neutre reste proposé uniquement à l'écran des modèles de compte rendu (choix de la coordination).
