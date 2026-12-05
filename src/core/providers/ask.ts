@@ -1,6 +1,6 @@
 /**
  * Demandes aux assistants « Projet » et « Administration » (UC-41 ; décisions D1, D2, D3, D6 du propriétaire, 18
- * octobre 2026). Fiche `assistants-projet-admin` v8, §2.2 à §2.4 et §2.7, tranche T0 : assistants, tâches et genres
+ * octobre 2026). Fiche `assistants-projet-admin`, §2.2 à §2.4 et §2.7 : assistants, tâches et genres
  * de données exigés par chaque tâche. Données pures, sans base ni réseau.
  *
  * - **Chaque tâche nomme ses genres** (`kinds`, clés de `consent.ts`) : l'accord d'une connexion doit les couvrir tous
@@ -8,8 +8,7 @@
  *   saisi ou transcription).
  * - Une clé de tâche n'est jamais réutilisée. Tranches suivantes (ajouts) : T11 (`admin.methodDraft`), T12
  *   (`admin.guide`), CF-IA (création assistée d'un connecteur).
- * - Les moteurs (T1, T2) ne sont pas dans cette tranche : `providers.askPreview`, `providers.ask` et
- *   `providers.askRuns` répondent `UNSUPPORTED` jusqu'à eux.
+ * - Les moteurs des deux assistants sont dans `backend/modules/providers/ask-service.ts`.
  */
 import type { DataKind } from './consent';
 

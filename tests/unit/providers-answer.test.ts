@@ -61,6 +61,16 @@ describe('format JSON {answer, sources}', () => {
     }
   });
 
+  it('Administration : la mention d’une réponse sans source parle des méthodes, jamais du projet ; Projet inchangé', () => {
+    const admin = okOf(JSON.stringify({ answer: 'x', sources: [] }), { assistant: 'administration' });
+    expect(admin.noVerifiedSource).toBe(true);
+    expect(admin.notices).toContain('Aucune source vérifiée : cette réponse ne s’appuie sur aucune méthode publiée envoyée.');
+    expect(admin.notices.join(' ')).not.toContain('du projet');
+    const project = okOf(JSON.stringify({ answer: 'x', sources: [] }), { assistant: 'project' });
+    expect(project.notices).toContain('Aucune source vérifiée : cette réponse ne s’appuie sur aucun élément du projet envoyé.');
+    expect(okOf(JSON.stringify({ answer: 'x', sources: [] })).notices).toContain('Aucune source vérifiée : cette réponse ne s’appuie sur aucun élément du projet envoyé.');
+  });
+
   it('mention fixe : une source citée montre d’où vient l’information, pas qu’elle est exacte', () => {
     const a = okOf(JSON.stringify({ answer: 'x', sources: ['A-12'] }));
     expect(a.notices).toContain('Une source citée montre d’où vient l’information, pas qu’elle est exacte.');
