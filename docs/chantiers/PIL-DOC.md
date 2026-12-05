@@ -39,4 +39,18 @@
 
 **Jamais** : le registre, `.github/`, un fichier de `src/` hors du commentaire nommé.
 
+## Corrections de la relecture du moment A (prévalent sur le texte ci-dessus) *(Orchestrateur, moment A, D-282.)*
+
+Relecture indépendante (niveau 1, Opus 5.5) : « prête avec corrections » (mineures).
+
+1. **Essai rouge réel** : comparer **après normalisation** (sans `**`, sans les préfixes ` * `, blancs fusionnés, `’` ramené à `'`) ;
+   constater l'essai rouge à la tête avant toute correction.
+2. **Bornes** : dans le chapitre 5, seulement la puce l. ~186-188 ; témoins à garder verts : `tests/unit/cal-mots-depart.test.ts`
+   (l. ~145, lit la phrase voisine « +10 jours de travail » l. ~191), `tests/unit-web/t10-recherche-textes.test.ts` (importe le
+   chapitre 1), `tests/unit/bao8-mots-outil.test.ts` (balaie `BaselinesTab.tsx`).
+3. **« Ce qui me concerne »** : décrire le comportement **actuel** (choix (b) tant que le propriétaire n'a pas répondu à Q1) : actions
+   dont le champ « personne » porte votre nom, réunions dont vous êtes participant, et leurs propositions (`my-work/data.ts` l. ~9-13).
+   Ne pas recopier mot pour mot les notes des boutons absents (textes définitifs à EQUIPE-DROITS, B2) ; ne rien dire du cas de
+   l'invité (B3).
+
 ## Journal
