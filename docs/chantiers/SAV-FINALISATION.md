@@ -332,3 +332,41 @@ fictive du calcul à blanc est datée `now` + `FUTURE_SLACK_MS` ; sans cela, une
 (horloge reculée) faisait annoncer 0 alors que la rotation, après rattrapage de l'horloge, en efface : essai ajouté, rouge sans la
 retouche (0 au lieu de 3), 110/110 avec. Choix gardé au plus prudent (D-267) : dans le cas rare d'une copie d'une sauvegarde gelée
 parmi les récentes, le nombre est « inconnu » (confirmation sans nombre) plutôt qu'exact, sans changer le contrat. *(Orchestrateur, D-282.)*
+
+### T-D
+
+**Note de livraison T-D (SAV-1b-2)** — UC-03 (REV-DE-2 : une sauvegarde est toujours chiffrée) ; UC-02 indirectement (restauration d'un poste neuf rejouée).
+
+- **Fichiers** : `src/backend/modules/backup/index.ts` (gestionnaire `backup.create` seulement : 6 lignes, avant toute écriture) ; nouveaux
+  `tests/integration/sav-1b-toujours-chiffree.test.ts` (4 cas) et `tests/e2e/sav-1b-sauvegarde-chiffree.spec.ts` (1 parcours) ; ce journal.
+  `tests/e2e/documents-dossier-poste-neuf.spec.ts` : **non modifié** (voir « Choix de la session »).
+- **Règle livrée [vérifié]** : sans mot de passe, `backup.create` est refusé (`VALIDATION`, « Une sauvegarde est toujours chiffrée : choisissez
+  un mot de passe… ») quand l'application est celle de bureau (`ctx.app.opts.desktop`) **et** que l'appel est de premier niveau
+  (`session.callInfo().depth === 0` : l'écran, le pont ; aussi un appel hors de tout appel d'API, au plus prudent), quel que soit le nom
+  du fichier. Le refus précède `refuseInsideWorkspace` et `createArchive` : ni archive ni dossier temporaire. Restent permis : l'appel
+  imbriqué de `hosting.createLocal` (archive d'état initial `.zip`) et le processus du serveur commun (`desktop: false`). Aucun contrôle
+  existant assoupli : la règle « `.posbackup` = chiffré » reste en vigueur partout (vérifiée en `desktop: false`).
+- **Rouge d'abord [vérifié]** : sur le code d'avant, l'essai d'intégration « bureau, appel direct sans mot de passe vers x.zip » rouge (1 sur 4 ;
+  les 3 autres, qui gardent contre les mutations, verts) ; l'e2e rouge (`refus.ok` vrai : archive écrite par le pont).
+- **Mutations [vérifié]** (copie de travail, restaurée, jamais commitée) : sans le contrôle de profondeur → « `hosting.createLocal` produit
+  toujours son archive » rouge ; sans le contrôle `desktop` → « `desktop: false` : le clair reste permis » rouge. Les deux mutants sont tués.
+- **Commandes et résultats [vérifié]** : contrôle statique des chevauchements au début et à la fin : « aucun chevauchement trouvé » (0 bloquant) ;
+  `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « conformes » ; vitest, **un fichier à la fois**, les 49 fichiers
+  `backup*`, `sav-*`, `hosting*` de `tests/integration`, `tests/unit`, `tests/unit-web` : **49 verts, 653 essais réussis, 0 rouge** ;
+  `node scripts/build.mjs` : réussi ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur le nouvel e2e, les 9 e2e adaptés par T-A
+  (dont `documents-dossier-poste-neuf.spec.ts`) avec `--trace off` : **24 passed** en une passe, `team-setup.spec.ts` compris (aucun rejeu) ;
+  parcours qualité `coffre-restart`, `equipe-deux-instances`, `roles-projet-equipe` par le même lanceur (`-c tests/qualite/playwright.config.ts`) :
+  **7 skipped**, aucun rouge (aucun trousseau ici, comme chez T-A).
+- **Choix de la session, à confirmer** : (1) `documents-dossier-poste-neuf.spec.ts` appelle déjà l'aide de T-A (l. 61, `archiveInitiale`,
+  commit de T-A) et passe avec le refus : la ligne d'appel demandée existe ; le fichier n'est pas touché. Il restaure encore un `.zip` en
+  clair produit par l'aide : c'est une archive ancienne que le produit sait toujours relire ; le faire passer par une `.posbackup`
+  chiffrée demanderait le mot de passe au dialogue de restauration (plusieurs lignes, hors de la ligne d'appel attribuée) : à décider par
+  la coordination. (2) Un appel sans aucun appel d'API en cours (profondeur lue 0) est refusé lui aussi dans le bureau : aucun appelant
+  connu dans `src/` ; règle la plus prudente, réversible.
+- **Limites** : (1) parcours qualité non exécutés au-delà du saut (pas de `gnome-keyring`) : à rejouer par `sh tests/qualite/avec-trousseau.sh`
+  sur un poste équipé ; (2) non qualifié sous Windows ; (3) pas de passe complète `npm run verify` (la consigne demande les essais ciblés) ;
+  (4) une extension ou un autre module qui appellerait `backup.create` en imbriqué sans mot de passe resterait permis : seul `hosting` le fait
+  aujourd'hui (lecture de `src/`, destination fixe dans les réglages du poste).
+- **Pour la coordination** : la ligne `UC03.sauvegarde-toujours-chiffree` peut passer à « intégré » après intégration, en citant `backup/index.ts`
+  (bilan SAV, constat C-4) ; ligne de `docs/CONTRACTS.md` § 8 éventuelle à la coordination.
+- **Questions** : aucune autre que le choix (1).
