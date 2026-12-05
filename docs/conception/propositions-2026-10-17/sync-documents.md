@@ -12481,3 +12481,18 @@ et `tests/qualite/equipe-deux-instances.spec.ts` (attente QA-13) (CH-155).
 ### 2026-11-27 — annonce P-6 de la coordination (D-274, BAO-14 étape 4)
 
 BAO-14 étape 4 (procès-verbal de recette généré) tient le jeton du contrat des documents pendant sa tranche (CH-131, CH-250, CH-251) : `documents.generate` (restriction de listes par type, rangée dans le compte rendu de génération et jamais rendue), `sources.ts`, `src/backend/modules/documents/service.ts` et `GenerateDialog.tsx`, bornés par la fiche BAO-14, section « Étape 4, lancement (moment A, ORCH) ». *(Orchestrateur, moment A, D-274.)*
+
+### 2026-12-05 — annonce P-6 de la coordination (D-282, clôture de PIL et de SAV)
+
+SD est **en pause** (D-282) ; les points suivants lui sont confiés, à reprendre avec lui. *(Orchestrateur, D-282.)*
+
+- **C1 (PIL, D-PIL-12)** : sur le poste d'un invité, la copie de réunion ne reçoit pas les pièces jointes, donc pas le fichier du
+  compte rendu (`src/backend/modules/access/reach.ts` l. ~101-110 ; `src/core/meetings/guest.ts` l. ~99 ne copie que les
+  métadonnées), alors que REV-RE-4 décide que Paul, invité avec son compte, le reçoit. Bilan `docs/chantiers/bilans-2026-12-05/PIL.md`.
+- **Ex-SAV-10 et ancien D-20** (ligne `UC42.archive-etat-initial-serveur`, « prévu ») : archive d'état initial sans données du poste
+  pour un serveur commun installé ailleurs (`sd-HEBERGE`, D-28), et amorçage d'un serveur commun distant : par lecture du code, non
+  rejoué, le serveur restaure l'archive sans mot de passe (`src/backend/sync-server/authority.ts` l. ~2622-2630 →
+  `src/backend/modules/sync/station.ts` l. ~613) alors que l'écran ne produit que des `.posbackup` chiffrées : la procédure de
+  `docs/exploitation/POINT_SYNCHRONISATION.md` ne marche donc pas aujourd'hui (note ajoutée à ce document). Question Q2 du bilan
+  `docs/chantiers/bilans-2026-12-05/SAV.md` à poser au propriétaire à la reprise de SD.
+
