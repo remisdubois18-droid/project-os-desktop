@@ -184,8 +184,13 @@ Quelques précisions de lecture :
 ## Changements majeurs et références
 
 - Onglet **Références**, **Créer une référence…** : enregistre l’état du projet (dates, périmètre, jalons). Une
-  référence ne se modifie jamais. La première est libre ; les suivantes s’appuient sur une **demande de changement
-  approuvée**.
+  référence ne se modifie jamais. Une référence de simple constat est permise à tout moment, sans demande de changement :
+  Marc peut en prendre une sur le projet Alpha avant les congés, puis une autre à son retour. Les suivantes peuvent
+  s’appuyer sur une **demande de changement approuvée** : la référence garde alors le lien avec cette demande.
+- Quand votre compte n’a pas le droit d’une action de pilotage (décider un jalon, clôturer le projet, prendre une
+  référence…), le bouton n’apparaît pas et une note le dit. Décider un jalon, clôturer le projet et prendre une référence
+  demandent aussi de voir **tous les éléments du projet** : un compte qui n’en voit qu’une partie est refusé, même avec le droit,
+  et le message le dit.
 - Onglet **Changements**, **+ Demande de changement** : titre et justification. Après **Instruire**,
   **Approuver** exige au moins un impact (délai, coût ou périmètre) et un commentaire.
 - L’onglet **Références** compare l’état actuel à une référence : écarts de dates en **jours de travail de l’équipe**
