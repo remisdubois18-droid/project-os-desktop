@@ -16,6 +16,7 @@ import { attr, depthExceeds, elements, rawElementsExceed, parseXml, rootElement,
 import { inspectPart, Renderer, paragraphTexts, summarizeInspection, type PartInspection } from './wordml';
 import { sampleRenderModel } from './sources';
 import { DELIVERABLE_TEMPLATES } from './library-deliverables';
+import { MINUTES_LIBRARY } from './library-minutes';
 
 export interface LibraryTemplate {
   /** Clé stable du catalogue (ex. `generique.note`). */
@@ -86,7 +87,7 @@ export const LIBRARY: readonly LibraryTemplate[] = [
 ];
 
 export function libraryTemplate(key: string): LibraryTemplate | undefined {
-  return LIBRARY.find((t) => t.key === key);
+  return LIBRARY.find((t) => t.key === key) ?? MINUTES_LIBRARY.find((t) => t.key === key); // CR-MODELE : modèle neutre de compte rendu, ajouté par sa clé.
 }
 
 /** XML du corps d'un modèle de la bibliothèque. */

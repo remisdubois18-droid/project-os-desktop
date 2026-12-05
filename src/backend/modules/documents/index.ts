@@ -13,14 +13,15 @@ import { documentsMigrations } from './migrations';
 import { changeFolder, checkFolderAtOpen, folderState, resolveDocumentPath } from './folder';
 import { exportView } from './export-view';
 import { converterStatus } from './converter';
-import { conversionNote, exportPdf, LEGACY_FORMATS, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
+import { conversionNote, derivePdf, exportPdf, LEGACY_FORMATS, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
 import { exportPlanningPdf, exportProjectXml } from './planning-export';
 import { exportOfficeFile } from './office-export';
 import { DocumentService, type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service';
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
-import { mkdtempSync, rmSync, copyFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, copyFileSync, writeFileSync } from 'node:fs';
+import { MINUTES_RENDER_SERVICE, type MinutesRenderService } from '../../../core/documents/minutes-sources';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
@@ -33,6 +34,33 @@ import { listDiagrams, readDiagram } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
 import { exportDashboard } from './bao16-dashboard';
 import { exportPortfolio } from './bao16-portfolio';
+
+/**
+ * CR-MODELE (point 7) : rendu d'un compte rendu avec un modèle de l'organisation. Ordre : modèle contrôlé (marque, format,
+ * version publiée, liste fermée) **avant** toute lecture de données ; réunion lue par `readMeeting` (l'API, sous le compte de
+ * l'appel : refus propagé) ; rendu natif reproductible ; `pdf` = conversion de ce rendu par le convertisseur facultatif
+ * (`derivePdf`, famille « texte ») ; absent → `UNSUPPORTED` (C-c). Rien n'est écrit dans l'espace.
+ */
+function minutesRenderService(documents: DocumentService): MinutesRenderService {
+  return {
+    async render(readMeeting, p) {
+      const checked = documents.minutesTemplateCheck(p.templateId, p.format);
+      const meeting = await readMeeting(p.meetingId);
+      const native = documents.renderMinutesNative(checked, meeting, p.version);
+      if (p.format !== 'pdf') return native;
+      const dir = mkdtempSync(join(tmpdir(), 'project-os-compte-rendu-pdf-'));
+      try {
+        const fileName = `compte-rendu.${native.extension}`;
+        const path = join(dir, fileName);
+        writeFileSync(path, native.bytes);
+        const pdf = await derivePdf({ path, fileName }, 'Compte rendu en PDF', 'text');
+        return { ...native, bytes: pdf.pdf, extension: 'pdf' };
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  };
+}
 
 // Un refus peut contenir des pertes dérivées de la source : le contrôle s'applique aussi avant cette restitution.
 const readOneOutcome = (source: OneSourceSnapshot) => readOne(source).then(
@@ -160,7 +188,12 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
    */
   const releveFirst = (documentId: string) => ctx.requireSession().outsideOperation(() => ctx.app.call('documents.syncExternal', { documentId }));
   return {
-    'documents.sources': (p) => d().sources(p.methodKey, p.methodVersion, p.typeKey),
+    // CR-MODELE (point 3) : la réunion désignée est lue par l'API sous le compte de l'appel (refus propagé), jamais en base.
+    'documents.sources': async (p) => {
+      if (!('usage' in p)) return d().sources(p.methodKey, p.methodVersion, p.typeKey);
+      const documents = d();
+      return documents.minutesSources(p.meetingId ? await ctx.app.call('meetings.get', { meetingId: p.meetingId }) : null);
+    },
     'documents.listTemplates': (p) => d().listTemplates(p ?? {}),
     'documents.getTemplate': (p) => d().getTemplate(p.templateId),
     // FMT-5 : un format binaire ancien est d'abord converti (convertisseur facultatif), puis suit le chemin ordinaire.
@@ -230,7 +263,12 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
       return d().publishTemplateVersion(p.versionId, p.methodVersion);
     },
     'documents.discardTemplateDraft': (p) => d().discardTemplateDraft(p.versionId),
-    'documents.previewTemplate': (p) => d().previewTemplate(p.versionId, p.projectId),
+    // CR-MODELE (point 5) : aperçu sur une réunion lue par l'API sous le compte de l'appel.
+    'documents.previewTemplate': async (p) => {
+      if (p.meetingId === undefined) return d().previewTemplate(p.versionId, p.projectId);
+      const documents = d();
+      return documents.previewMinutes(p.versionId, await ctx.app.call('meetings.get', { meetingId: p.meetingId }), p.minutesVersion);
+    },
     // Méthodes internes de rejeu (DOC-1a) : écrivent les lignes d'un document créé ou versionné sur un autre poste. Jamais
     // appelées à la main (garde `REPLAY_ONLY_METHODS` du répartiteur) ; les octets sont déjà au magasin (réception avant rejeu).
     'documents.recordCreation': (p) => d().recordCreation(p, recomputeTexts(ctx, d(), p)),
@@ -494,5 +532,9 @@ export const documentsModule: BackendModule = {
   ],
   createHandlers: createDocumentsHandlers,
   // Contrôle du « Dossier des documents » à l'ouverture (P4B) : informatif, l'espace s'ouvre même si le dossier est injoignable.
-  onSessionOpen: (session) => void checkFolderAtOpen(session.db),
+  onSessionOpen: (session) => {
+    void checkFolderAtOpen(session.db);
+    // CR-MODELE (point 7) : service interne de rendu d'un compte rendu avec un modèle, retrouvé par sa clé (aucune méthode d'API).
+    session.service<MinutesRenderService>(MINUTES_RENDER_SERVICE, (s) => minutesRenderService(s.service('documents', (x) => new DocumentService(x))));
+  },
 };
