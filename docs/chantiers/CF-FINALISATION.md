@@ -123,3 +123,97 @@ Relecture indépendante (niveau 3, Fable 5.2) : « prête avec corrections » ; 
   `connectors.rekeyLinks` (comme `setPolicy`), par passage étroit avant `sd-FUITE-PC`.
 
 ## Journal
+
+### T1 — CF-Tb « Réinitialiser la comparaison »
+
+**Note de livraison (2026-12-05, branche `claude/cf-fin-t1`, session T1).** Rien n'est intégré : intégration par la coordination
+(moment C), T1 d'abord sur `docs/guide/12-connecteurs-assistants.md` (puis T3, puis T4). Aucune clé, aucun identifiant de clé, aucune
+empreinte ni aucun secret n'est écrit ici.
+
+- **UC** : UC-39 ; fonction `UC39.reinitialiser-comparaison` (registre : « prévu », non touché par T1).
+- **Contrôle des chevauchements** (`node scripts/controle/check-overlaps.mjs --statique --chantier CF-FINALISATION`) [V] : au début,
+  code 0, « aucun chevauchement trouvé » (0 bloquant, 0 à examiner, 7 informations déjà connues : attributions conditionnelles de
+  `recovery-fields.ts`, `catalog.ts`, `docs/CONTRACTS.md`, CH-113, CH-126) ; à la fin, même résultat (code 0, mêmes 7 informations).
+- **Constat de départ** [V, tête `4adb278`] : `connectors.rekeyLinks` absent ; l'analyse d'une source sans clé lisible est refusée
+  (`linkKeyMissing`, `linkKeyUnreadable`, `linkKeyMismatch`) et l'écran n'offre aucune sortie (e2e rouge exactement à ce point, ci-dessous).
+
+**Fichiers modifiés** : `src/backend/modules/connectors/service.ts` (méthode `rekeyLinks`), `src/backend/modules/connectors/index.ts`
+(gestionnaire), `src/core/connectors/spreadsheet.ts` (`REKEYED_BASE`, branche « comparaison réinitialisée »),
+`src/renderer/features/connectors/SyncPanel.tsx` (sortie, confirmation, nouvelle analyse) ; passages bornés annoncés (P-6) :
+`src/core/contracts/api/connectors.ts` (`connectors.rekeyLinks` `{ id, rev }`, résultat `ConnectorComparisonReset` `{ id, rev, reset }`),
+`src/core/access/catalog.ts` (une ligne `a(...)`, cible `entity()` comme `setPolicy`), `src/backend/modules/sync/recovery-fields.ts`
+(une ligne `station(STATION_CONNECTION)`), `src/backend/modules/connectors/access.ts` (`CONNECTION_BY_ID`, une ligne) ; essais nouveaux
+`tests/integration/connectors-reinitialiser-comparaison.test.ts` (10 essais), `tests/unit-web/connectors-reinitialiser-comparaison.test.ts`
+(4), `tests/e2e/connectors-reinitialiser-comparaison.spec.ts` (1) ; `docs/CONTRACTS.md` (une ligne § 8) ;
+`docs/guide/12-connecteurs-assistants.md` (une phrase, section Redmine). Non touchés : `access/service.ts` (résultat sans dernière
+synchronisation, branche `default` du filtre), `action-labels.ts` (action `updated` réutilisée), `.github/`, registre.
+
+**Comportement livré** [V par les essais ci-dessous] : action d'administration, confirmée à l'écran ; source seulement (`VALIDATION`),
+connexion retirée → `IMMUTABLE`, règle d'usage, révision contrôlée avant toute lecture du coffre (`CONFLICT`) ; aucun coffre →
+`vaultUnavailable` ; coffre verrouillé → `vaultLocked` tel quel ; fichier du coffre illisible ou toute autre erreur de lecture → remonte,
+la clé n'est jamais effacée ; clé indéchiffrable → entrée effacée ; clé lisible sans base d'un autre identifiant → `linkKeyPresent` ;
+clé lisible mais bases d'un autre identifiant (C3) → réinitialisation, clé présente gardée ; transaction : chaque champ de chaque base
+marqué `rekeyed`, liens gardés, aucun objet touché, `rev + 1`, historique `updated` « Comparaison de la connexion « … » réinitialisée :
+N liens à comparer de nouveau ; les champs qui diffèrent seront à arbitrer. » (C4 : ni clé, ni identifiant de clé, ni empreinte, ni valeur) ;
+aucune clé tirée. Planificateur : `rekeyed` lu seulement avec une fonction d'empreinte ; valeurs égales → base refaite sous la clé neuve ;
+valeurs différentes → conflit à arbitrer (jamais « le maître l'emporte »). Écran : refus `linkKeyMissing` → explication et « Réinitialiser
+la comparaison de cette connexion… » ; le premier geste relit la connexion et ouvre la confirmation (rien n'est changé) ; « Confirmer la
+réinitialisation » appelle `connectors.rekeyLinks` avec la révision relue ; puis avis « Comparaison réinitialisée : … » et nouvelle analyse.
+
+**Essais rouges d'abord** [V, à la tête avant tout code] : intégration 8 rouges sur 9 (méthode inconnue, `UNSUPPORTED` ; T-8 a « absente de
+l'API ») et 1 témoin vert attendu (T-6 d, garde du défaut D-T7j) ; unit-web 4 rouges sur 4 (exports absents) ; e2e rouge au clic sur
+« Réinitialiser la comparaison de cette connexion… » (refus affiché, aucune sortie : l'impasse décrite). Ajout après la première passe
+des mutations : T-7 c3 (la mutation D-T7g restait verte, voir ci-dessous).
+
+**Mutations** (chaque défaut injecté seul, essai rejoué, fichier remis par `git checkout`) [V] — toutes rouges :
+
+| Défaut nommé | Essais rouges |
+|---|---|
+| D-T7a `rekeyed` lu comme jamais synchronisé (**écrasement d'un lien en conflit**) | T-7, T-7 d |
+| D-T7b liens supprimés au lieu d'être marqués | T-7, T-7 b, T-7 d |
+| D-T7c `rev` non contrôlée | T-7 |
+| D-T8d résultat `ConnectorSummary` | T-7, T-7 b, T-7 d, T-8 b |
+| D-T7e clé illisible refusée | T-7 b |
+| D-T7f entrée illisible gardée | T-7 b |
+| D-T7g erreur de lecture de la clé avalée | T-7 c3 (verte à la première passe : avec un coffre verrouillé ou un fichier illisible, l'effacement relance la même erreur ; le cas qui la montre — lecture en échec pour une autre cause, effacement possible : la clé valide serait détruite — est T-7 c3) |
+| D-T7d réinitialisation permise avec une clé lisible | T-7 c |
+| D-T7h coffre hors service non vérifié | T-7 c |
+| D-T7i clé d'un autre identifiant refusée (C3) ; D-T7i b la même effacée | T-7 d ; T-7 d |
+| D-T7j `rekeyed` lu sans empreinte (tableur local) | T-6 d |
+| D-T9 identifiant de clé dans l'historique (C4) | T-7 d |
+| D-T8a précision `w` au lieu de `a` (**action permise hors administrateur**) | T-8 a, T-8 b |
+| D-T8c précision absente | T-8 a, `connectors-acces-realignement` |
+| D-T8b méthode absente de `CONNECTION_BY_ID` | `connectors-acces-realignement` |
+| D-T8e méthode non classée dans `recovery-fields.ts` | `recovery-fields-inventory` |
+| D-W4 **réinitialisation sans confirmation** (pas à pas) | W-4 b (unit-web) |
+| D-W4 b même défaut dans le câblage de l'écran (premier geste qui appelle directement) | e2e (dialogue de confirmation introuvable) |
+
+**Vérifications finales sur l'état livré** [V, 2026-12-05, Linux] : `npm run typecheck` code 0 ; `npm run lint:boundaries` « conformes » ;
+vitest, un passage à la fois : `recovery-fields-inventory` 14/14, `connectors-acces-realignement` 9/9, `access*` (intégration, unit,
+unit-web) 29 fichiers 172/172, `acces-fuites-*` 8 fichiers 91/91, `connectors*` (intégration, unit, unit-web) 47 fichiers 696/696 (dont les
+essais nouveaux) ; `node scripts/build.mjs` code 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+tests/e2e/connectors-reinitialiser-comparaison.spec.ts tests/e2e/connectors-sources.spec.ts` : 3 réussis sur 3.
+`node docs/guide/verifier-guide.mjs` : même sortie avant et après la phrase ajoutée (échecs préexistants hors T1 : liens de
+`04-projets-vues.md`, référence `a7e7ec32`).
+
+**Choix de la session, à confirmer** (au plus prudent, réversibles) :
+1. Clé absente **et** aucune base en empreinte (connexion jamais synchronisée, ou déjà réinitialisée) → refus `nothingToReset`, rien écrit
+   (l'analyse suivante tire une clé d'elle-même) ; une clé illisible reste toujours réinitialisable (son entrée est effacée).
+2. L'écran relit la connexion au premier geste ; la confirmation porte sur cette révision (un changement entre-temps → `CONFLICT`,
+   montré, retour à l'offre) ; « Relancer l'analyse » annule une confirmation en attente.
+3. Tous les champs de chaque base sont marqués `rekeyed`, pas seulement les valeurs `hmac1:` (aucune valeur ne reste dans la base).
+4. L'entrée illisible est effacée avant la transaction : si celle-ci est refusée ensuite (`CONFLICT`), la clé reste absente et la même
+   sortie reste offerte.
+5. L'e2e simule « coffre remplacé » par les gestes du produit (`vault.forget` puis `vault.create` d'un coffre neuf), faute d'autre moyen
+   d'effacer une seule entrée depuis l'interface ; le jeton de l'outil est ressaisi.
+
+**Limites** : Linux et Redmine simulé seulement ; recette Windows non faite. Les cas « clé indéchiffrable » et « clé d'un autre
+identifiant » ne sont joués qu'en intégration (classes du coffre du produit), pas de bout en bout. L'action est montrée à tout compte après
+le refus ; un compte non administrateur reçoit le refus `FORBIDDEN` (inscrit au Journal) dans le bandeau « La comparaison n'a pas été
+réinitialisée » — l'écran ne consulte pas les droits pour la masquer. Après la réinitialisation, la connexion choisie dans la page des
+connecteurs (`ConnectorsPage.tsx`, hors T1) garde sa révision d'avant jusqu'à la relecture de la liste ; un autre geste sur elle peut
+rendre `CONFLICT` d'ici là. `docs/STATUS.md` (ligne UC-39) n'est pas mis à jour : fichier de T5 ou de la coordination.
+
+**Questions (à la coordination)** : Q-T1-1 confirmer le refus `nothingToReset` (choix 1) ; Q-T1-2 masquer l'action aux comptes sans
+administration (lecture de `access.myPermissions` dans l'écran) ou garder le refus inscrit ; Q-T1-3 passer `UC39.reinitialiser-comparaison`
+à « intégré » au moment C.
