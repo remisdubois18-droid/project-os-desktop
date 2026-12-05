@@ -44,7 +44,8 @@ parcours e2e ni sur un `.mpp` réel ; les autres formats s'importent à plat.
 
 6. **Importer N lignes** (« Importer 1 ligne » s’il n’y en a qu’une) : tout est écrit en une fois. Le compte rendu peut être enregistré (**Exporter le compte
    rendu…**). En équipe, cet export demande de **lire tout le projet** : un compte qui n’en lit qu’une partie voit le
-   résultat de son import à l’écran, mais l’export du compte rendu lui répond « Lot d’import introuvable ».
+   résultat de son import à l’écran, mais l’export du compte rendu lui répond comme pour un lot qui n’existe pas
+   (« Lot d’import introuvable », ou un refus d’accès si son rôle est limité à certains projets).
 
 ![Compte rendu](images/h03-compte-rendu.webp)
 
