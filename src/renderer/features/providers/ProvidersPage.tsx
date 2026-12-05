@@ -69,21 +69,21 @@ function TechnicalDetails({ items, first = 'Fournisseur' }: { items: { id: strin
   );
 }
 
-function EnableDialog({ config, onClose, onDone }: { config: ProviderConfig; onClose: () => void; onDone: () => void }) {
+/**
+ * Activation d'une connexion de **transcription** (les connexions d'assistant passent par `AssistantEnableDialog`,
+ * `usesAssistantChoices`) : l'accord porte sur l'audio, rien à lire dans le catalogue des assistants.
+ */
+export function EnableDialog({ config, onClose, onDone }: { config: ProviderConfig; onClose: () => void; onDone: () => void }) {
   const uid = useId();
   const [ok, setOk] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const catalog = useQuery(() => call('providers.catalog'), []);
   // Mêmes données que celles tracées par `providers.enable` : l'accord affiché est celui réellement enregistré.
-  const dataSent =
-    config.capability === 'transcription'
-      ? config.embedded
-        ? [
-            'l’audio de l’enregistrement choisi, préparé et transcrit sur ce poste à chaque demande, seulement après votre accord pour cet envoi : aucune donnée ne quitte le poste',
-            'un contrôle du moteur lors du test de connexion (aucun réseau, aucun audio de l’espace)',
-          ]
-        : ['l’audio de l’enregistrement choisi, à chaque envoi et seulement après votre accord pour cet envoi', 'une demande de la liste des modèles lors du test de connexion (aucun audio)']
-      : [...new Set((catalog.data?.assistants ?? []).flatMap((a) => a.dataSent)), 'un court message fixe lors du test de connexion'];
+  const dataSent = config.embedded
+    ? [
+        'l’audio de l’enregistrement choisi, préparé et transcrit sur ce poste à chaque demande, seulement après votre accord pour cet envoi : aucune donnée ne quitte le poste',
+        'un contrôle du moteur lors du test de connexion (aucun réseau, aucun audio de l’espace)',
+      ]
+    : ['l’audio de l’enregistrement choisi, à chaque envoi et seulement après votre accord pour cet envoi', 'une demande de la liste des modèles lors du test de connexion (aucun audio)'];
   return (
     <Modal
       title={`Activer « ${config.label} »`}
