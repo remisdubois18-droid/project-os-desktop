@@ -6,6 +6,7 @@ import { useQuery } from '../api/hooks';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../components/ui';
 import { RestoreBackupDialog } from '../features/backup';
 import { isCancelled } from '../features/backup/common';
+import { SyncedFolderNotice, useSyncedFolderCheck } from '../features/backup/SyncedFolderNotice';
 import { foreignLockOf, LockTakeOverPanel, type ForeignLock } from './LockTakeOver';
 import { welcomeActions } from '../features/registry';
 import { WelcomeActionList } from './welcome-actions';
@@ -43,6 +44,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [docsPrompt, setDocsPrompt] = useState<{ directory: string; original: ApiError } | null>(null);
   const [documentsFolder, setDocumentsFolder] = useState('');
   const docsId = useId();
+  /** Dossier synchronisé par un service de nuage (SAV-6b) : dit sous le champ, avec un dossier du PC proposé. */
+  const synced = useSyncedFolderCheck(directory);
 
   /** Nom de session confirmé au premier partage de projet (F2) : il ne se change plus ici, mais par la rubrique « Partage de projets » (une seule fois). */
   const [nameConfirmed, setNameConfirmed] = useState(false);
@@ -227,6 +230,14 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
                 )}
               </div>
             </FormField>
+            <SyncedFolderNotice
+              check={synced}
+              disabled={busy}
+              onUse={(d) => {
+                setDirectory(d);
+                setDirEdited(true);
+              }}
+            />
             <FormField
               label="Votre nom"
               htmlFor="ws-user"

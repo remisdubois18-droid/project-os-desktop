@@ -303,6 +303,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'backup.scheduleClear': a('Désactiver la sauvegarde programmée', 'backup'),
   'backup.scheduleRunNow': a('Lancer la sauvegarde programmée maintenant', 'backup'),
   'backup.listAutomatic': r('Lister les sauvegardes automatiques', 'backup'),
+  // SAV-6b (SAV-FINALISATION, T-B) : lit seulement un chemin du poste (dossier synchronisé ?), comme `workspace.suggestDirectory`.
+  'backup.checkDirectory': always('Signaler un dossier synchronisé', 'backup', POSTE),
   'backup.progress': always('Progression d’une sauvegarde en cours', 'backup', 'Suit une opération déjà autorisée, lancée sur ce poste.'),
   'backup.cancel': always('Annuler une sauvegarde en cours', 'backup', 'Arrête une opération déjà autorisée, lancée sur ce poste.'),
 
