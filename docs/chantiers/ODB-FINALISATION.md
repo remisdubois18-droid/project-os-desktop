@@ -157,3 +157,14 @@ monté en lecture seule, `/tmp` et `/dev` absents non montés, dépôt absent re
 
 **Questions ouvertes** : P1 (prouver avant la diffusion) et P2 (lecteur Windows), inchangées ; décider si le témoin Fontconfig réel doit
 être porté pour la preuve T-D.
+
+### Moment C (coordination, 2026-12-05)
+
+Relecture indépendante : **tranche 1 conforme avec réserves, tranche 2 conforme**. Fusion sans conflit dans
+`claude/orch-sauvegarde` (`11f82cc6d`, `3f5696efd`). Réserves de la tranche 1 traitées par la coordination (CH-314) :
+1. `docs/formats/ODB.md` : l'ancien message est daté (constat du 17 octobre) et le message actuel décrit ;
+2. `docs/chantiers/CORR-ODB-PACK.md` : « État : clos le 2026-12-05 (D-282) » ;
+3. `docs/formats/COMPOSANTS_FACULTATIFS.md` : hors Linux x64, la marque ODB est toujours écartée, même exigée ;
+4. `tests/e2e/imports-odb-conduite.spec.ts` : le refus à l'analyse vise le bandeau d'erreur (`getByRole('alert')`).
+Restent : T-D (preuve réelle sur Debian 13) attend **P1** ; **P2** (pas de lecteur Windows) au propriétaire ; témoin Fontconfig
+seulement dans T-D si P1 (a) ou (b).

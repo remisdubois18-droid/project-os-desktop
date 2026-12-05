@@ -285,3 +285,16 @@ l'intégration.
 
 **Questions ouvertes** : Q1 reste à confirmer par le propriétaire (M6) ; purge des anciennes traces (M1) : décision du
 propriétaire ; D-C1 à appliquer par la coordination.
+
+### Moment C (coordination, 2026-12-05)
+
+Relecture indépendante : **A, B1 et C conformes avec réserves**. Fusion sans conflit dans `claude/orch-sauvegarde`
+(`6d45bba7d`, `35bc23052`, `be0b3ddaf`). Retouches de la coordination (passage CH-314) :
+- demande **D-C1 appliquée** : `tests/integration/acces-fuites-executions-assistant.test.ts`, sonde de départ `toEqual([])` et
+  attente finale `{ ...original, proposalIds: [] }` (la trace ne cite plus ni titre ni valeur) ; 12/12 avec `ap-fin-trace-reunion` ;
+- réserve A n° 2 : commentaire de `TranscriptPanel` rattaché à sa fonction (`RecordingsPage.tsx`) ;
+- `docs/CONTRACTS.md` § 8 : ligne de B1 (commentaire seulement).
+
+Réserves gardées : A (message d'écart prouvé par rendu statique, pas d'e2e), B1 (union écrite à la main, mention de
+l'Administration à confirmer), C (anciennes traces non purgées : décision du propriétaire, M1 ; Q1 (a) à confirmer, M6).
+Suites : **B2** (après B1) et **E** (après A). Vérification complète de l'assemblage : à venir (g92).

@@ -64,3 +64,9 @@ Relecture indépendante (niveau 1, Opus 5.5) : « prête avec corrections » (mi
 - **Limite** : `node docs/guide/verifier-guide.mjs` sort en erreur (code 1), à l'identique avant et après mes changements (sortie comparée) : liens « … » et « adresse » du chapitre 4, et commit de référence `a7e7ec32` inconnu de git dans ce clone. Non causé par ce chantier ; non corrigé (hors fichiers attribués).
 - **Non fait, à dessein** : les textes définitifs des notes de boutons absents (EQUIPE-DROITS, B2) ne sont pas recopiés ; le cas de l'invité (B3) n'est pas décrit ; la grille des droits simples (en pause, D-282) n'est pas promise.
 - **Point ouvert** : « Ce qui me concerne » décrit le choix (b) tant que le propriétaire n'a pas répondu à Q1 ; à reprendre si la réponse est (a).
+
+### Moment C (coordination, 2026-12-05)
+
+Relecture indépendante : **conforme**. Intégrée dans `claude/orch-sauvegarde` (`75db82594`) ; chantier **clos** (CH-314).
+Remarque non bloquante gardée : le guide pourrait préciser « écrit exactement comme votre nom ». Le « lien introuvable » du
+chapitre 4 de `verifier-guide.mjs` existe déjà sur la base, il n'est pas dû à PIL-DOC. Q1 (« Mon travail ») reste au propriétaire.

@@ -48,7 +48,8 @@ test('hors Debian 13 : conduite XLSX ou CSV, pas de bouton Réessayer, refus san
   }, resolve('resources/odb/probes/hsqldb.odb'));
   await page.getByRole('button', { name: 'Parcourir…' }).click();
   await page.getByRole('button', { name: 'Analyser le fichier' }).click();
-  await expect(page.getByText(/XLSX ou CSV/).first()).toBeVisible({ timeout: 30_000 });
+  // Le refus à l'analyse est le bandeau d'erreur (la ligne d'état affiche déjà la conduite avant l'analyse).
+  await expect(page.getByRole('alert').filter({ hasText: 'XLSX ou CSV' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByLabel('Table de la base ODB')).toHaveCount(0);
   expect(await api<unknown[]>(page, 'projects.list')).toEqual([]);
   await app.close();

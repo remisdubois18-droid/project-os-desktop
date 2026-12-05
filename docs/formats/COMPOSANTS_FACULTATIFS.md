@@ -78,8 +78,9 @@ réellement passé (ni ignoré, ni « à faire », ni en échec, ni `it.fails`).
     Sur Linux x64, ces preuves restent exigées.
   - « non éprouvée sur ce poste » : `formats:accdb:import`, quand le composant Access n'est ni préparé ni exigé
     (`PROJECT_OS_REQUIRE_ACCESS=1`), sur toute plate-forme. Préparé ou exigé, la preuve est exigée.
-  - « non éprouvée sur ce poste » : aussi `formats:odb:import`, quand le lecteur ODB n'est ni préparé (`PROJECT_OS_ODB_TEST_RUNTIME`)
-    ni exigé (`PROJECT_OS_REQUIRE_ODB=1`), sur toute plate-forme (D-267 (4)).
+  - « non éprouvée sur ce poste » : aussi `formats:odb:import`, sur Linux x64 quand le lecteur ODB n'est ni préparé
+    (`PROJECT_OS_ODB_TEST_RUNTIME`) ni exigé (`PROJECT_OS_REQUIRE_ODB=1`), et toujours hors Linux x64, même exigé (D-267 (4) ;
+    `ODB_ABSENT_HERE`, `tests/unit/formats-matrix.test.ts`).
 - L'exception ne couvre pas un essai en échec, un essai « à faire », ni une marque que plus aucun essai ne porte.
 - `FORMATS_PROOF_STRICT=1` supprime toute exception (poste de référence qui doit tout prouver).
 
