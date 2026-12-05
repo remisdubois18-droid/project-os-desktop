@@ -1516,11 +1516,16 @@ export class ImportService {
    * SEC-4A (Q1 de la coordination, D-267 au plus strict) : le compte de l'appel lit-il tout le projet, sans condition ?
    * Fiche du projet et tout élément (décision (a) : `reads.project && reads.allItems`, cibles « projet » seulement) : ni
    * invitation, ni copie détenue (jamais de cible d'espace, voir `reads.ts`), ni portées « type » couvrantes. Mode
-   * individuel : toujours vrai. Décision qui échoue : la lecture échoue (rien n'est rendu).
+   * individuel : toujours vrai. Décision qui échoue : non (côté prudent ; le lot est caché et répond comme un identifiant
+   * inconnu, jamais par une erreur qui lui serait propre).
    */
   private readsWholeProject(projectId: string): boolean {
-    const reads = readDecider(this.s, 'import', this.guests);
-    return reads.project(projectId) && reads.allItems(projectId);
+    try {
+      const reads = readDecider(this.s, 'import', this.guests);
+      return reads.project(projectId) && reads.allItems(projectId);
+    } catch {
+      return false;
+    }
   }
 
   /**
