@@ -25,6 +25,7 @@ import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter } from '../helpers/print';
+import { AUTHOR_PARTIAL_SCOPE } from '../../src/core/reports/report-values';
 
 const WS = { kind: 'workspace' } as const;
 const TODAY = '2026-06-01';
@@ -211,7 +212,9 @@ describe('m1 (relecture r4) — la portée gardée avec un point suit ce que son
     expect(created.budget).toEqual(PARTIAL);
     await w.app.call('access.selectAccount', { accountId: w.admin!.id });
     const gaps = (await w.app.call('report.latest', { projectId: w.projectId, sections }))!.context.gaps!;
-    expect(gaps).toHaveLength(1);
+    // MANDAT-AUTONOMIE l3-1 (relecture R1 ; ajusté par la coordination, CH-329) : un point d'auteur partiel porte aussi la mention
+    // de portée limitée après la ligne du budget.
+    expect(gaps).toEqual([expect.any(String), AUTHOR_PARTIAL_SCOPE]);
     expect(gaps[0]).toMatch(/^Budget au 01\/06\/2026 \(lignes que lisait l’auteur du point\) : prévu 2\s000 €, commandé 500 €, payé 100 €$/);
     for (const text of await exportsOf(w, created.id, 'partiel')) expect(text).toContain(MENTION);
     // La portée gardée n'est pas « tout le projet » : les types des éléments que l'auteur lisait.
