@@ -100,10 +100,13 @@ export interface DisplayLike {
 }
 
 /**
- * Écran de projection : un écran autre que celui de la fenêtre principale (le plus proche d'elle, à égalité le
+ * Écran de projection : l'écran **choisi** par la personne (mandat D-288, B-4, L2bis-D2) s'il est branché et n'est pas celui
+ * de la fenêtre principale ; sinon un écran autre que celui de la fenêtre principale (le plus proche d'elle, à égalité le
  * premier), sinon `null` : l'appelant ouvre alors une fenêtre ordinaire.
  */
-export function choosePublicDisplay<D extends DisplayLike>(displays: readonly D[], mainDisplayId: number): D | null {
+export function choosePublicDisplay<D extends DisplayLike>(displays: readonly D[], mainDisplayId: number, preferredId: number | null = null): D | null {
+  const preferred = preferredId !== null && preferredId !== mainDisplayId ? displays.find((d) => d.id === preferredId) : undefined;
+  if (preferred) return preferred;
   const main = displays.find((d) => d.id === mainDisplayId);
   const others = displays.filter((d) => d.id !== mainDisplayId);
   if (others.length === 0) return null;
@@ -135,9 +138,9 @@ export type DisplayPlan<D extends DisplayLike> = { action: 'aucune' } | { action
  * écran) ; fenêtre ordinaire (repliée, ou ouverte sans second écran) et un écran de projection disponible → l'y placer en
  * plein écran ; sinon rien. Même choix d'écran qu'à l'ouverture (`choosePublicDisplay`).
  */
-export function planDisplayChange<D extends DisplayLike>(displays: readonly D[], mainDisplayId: number, placement: PublicPlacement): DisplayPlan<D> {
+export function planDisplayChange<D extends DisplayLike>(displays: readonly D[], mainDisplayId: number, placement: PublicPlacement, preferredId: number | null = null): DisplayPlan<D> {
   if (placement.ecran !== null) return displays.some((d) => d.id === placement.ecran) ? { action: 'aucune' } : { action: 'replier' };
-  const target = choosePublicDisplay(displays, mainDisplayId);
+  const target = choosePublicDisplay(displays, mainDisplayId, preferredId);
   return target ? { action: 'placer', display: target } : { action: 'aucune' };
 }
 
@@ -176,5 +179,47 @@ export function publicWindowKey(input: PublicKeyInput): { action: 'noir' } | { a
 /** Événement du principal vers la console : touche reçue par la fenêtre publique (`{ touche }`). */
 export const PUBLIC_KEY_EVENT = 'publicScreen.key';
 
+/* ------------------------------------------------------------------ Choix de l'écran (mandat D-288, B-4, L2bis-D2) */
+
+/** Écran du poste tel que la console le montre pour le choix de l'écran de projection (aucune autre donnée du système). */
+export interface DisplayChoice {
+  id: number;
+  /** Nom donné par le système (borné), sinon « Écran n ». */
+  libelle: string;
+  largeur: number;
+  hauteur: number;
+  /** Écran de la fenêtre principale (console) : jamais proposé pour la projection. */
+  console: boolean;
+  /** Écran qui recevra la projection (choisi, sinon choix automatique), `false` partout s'il n'y en a pas. */
+  projection: boolean;
+}
+
+const DISPLAY_LABEL_MAX = 60;
+
+/** Liste des écrans pour la console : ordre du système, écran de la console marqué, écran de projection désigné. */
+export function describeDisplays(displays: ReadonlyArray<DisplayLike & { label?: string }>, mainDisplayId: number, preferredId: number | null): DisplayChoice[] {
+  const target = choosePublicDisplay(displays, mainDisplayId, preferredId);
+  return displays.map((d, i) => ({
+    id: d.id,
+    libelle: (typeof d.label === 'string' && d.label.trim() !== '' ? d.label.trim() : `Écran ${i + 1}`).slice(0, DISPLAY_LABEL_MAX),
+    largeur: d.bounds.width,
+    hauteur: d.bounds.height,
+    console: d.id === mainDisplayId,
+    projection: target !== null && target.id === d.id,
+  }));
+}
+
+/**
+ * Écran demandé à l'ouverture (`ecran` des paramètres de `publicScreen.open`) : identifiant entier d'écran, `null` (revenir au
+ * choix automatique) ou absent (`undefined` : garder le choix en cours). Toute autre forme est refusée (`'invalide'`).
+ */
+export function parseDisplayRequest(raw: unknown): number | null | undefined | 'invalide' {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  if (!('ecran' in raw)) return undefined;
+  const v = (raw as { ecran: unknown }).ecran;
+  if (v === null) return null;
+  return typeof v === 'number' && Number.isSafeInteger(v) ? v : 'invalide';
+}
+
 /** Méthodes du canal d'appel servies par le principal lui-même (jamais transmises au backend). */
-export const PUBLIC_SCREEN_METHODS = ['publicScreen.open', 'publicScreen.update', 'publicScreen.close'] as const;
+export const PUBLIC_SCREEN_METHODS = ['publicScreen.open', 'publicScreen.update', 'publicScreen.close', 'publicScreen.displays'] as const;
