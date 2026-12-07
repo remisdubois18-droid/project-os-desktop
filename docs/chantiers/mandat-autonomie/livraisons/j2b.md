@@ -26,10 +26,10 @@ et à la preuve du jalon, Claire voit combien de sections restent « à rédiger
 | L2.4-e (question l. 115) — visa avec réserves refusé si exclu ; « Défavorable » jamais ; visa changé en « Favorable » fait preuve | U (règle `carrierEvidence`) ; I `tests/integration/mandat-j2b-preuve.test.ts` (refus du jalon, exception justifiée seule possible, changement de visa BAO-21, ancien visa dans l'historique, version 2 gardée avec la décision) ; E (inscription « avec réserves » puis changement à l'écran dans l'encart « Visas ») |
 | L2.4-h — manque dit et où agir | UW (ligne « Documents à fournir », `whereToProvide(['reserves'])`) ; E (texte du manque, « faites changer le visa en « Favorable » dans l’encart « Visas »… », « Validé » non proposé au jalon) |
 | L2.4-i — comportement d'avant préservé | U « bibliothèque inchangée » (aucune méthode fournie ne porte `reserves`) ; I « méthode sans le membre : le visa avec réserves suffit » ; non-régression `sm17-obligations`, `mandat-l2-preuve-jalon` (I et E) |
-| Comparaison des versions (aperçu de migration, `MigrationPanel`) : « preuve exigée modifiée » | U et I (`diffMethods`) |
+| Comparaison des versions (aperçu de migration, `MigrationPanel`) : « preuve exigée modifiée » | U (`diffMethods`) ; I (définitions publiées lues par `methods.get`, comme l'écran ; projet resté en 1.0.0 inchangé ; `projects.migrate` vers 1.1.0 : le même visa avec réserves ne fait plus preuve) |
 | (b) Q23 — `sectionsToWrite(blocks)` : une seule règle | U (libellé nommé de doc-b3, ancien libellé « À rédiger dans le document », cellule de tableau ; jamais une autre valeur absente ; bloc verrouillé ignoré) ; I (Note de cadrage de doc-b3 sur Services 2.2.0 : 13 ; V2 avec deux sections rédigées : 11 ; V1 relue : 13 ; le jalon passe) |
 | (b) au visa : encart « Visas » | UW (« 3 sections à rédiger dans la version 2 — le visa reste possible » sur le circuit, près de « Version à viser », circuits précédents ; rien si non lu ou nul) ; E (« 13 sections à rédiger dans la version 1 — le visa reste possible » au formulaire et sur le circuit ; « 11 … version 2 » après la V2) |
-| (b) à la preuve du jalon : « Documents à fournir » | UW (version qui fait preuve, sinon courante) ; E (« 13 sections à rédiger dans la version 1 », puis « 11 sections à rédiger dans la version 2 » une fois la preuve faite ; jalon validé) |
+| (b) à la preuve du jalon : « Documents à fournir » | UW (version qui fait preuve, sinon courante ; chargeur réel : aucune lecture en « déclaration simple », version validée lue seulement si elle peut faire preuve) ; E (« 13 sections à rédiger dans la version 1 », puis « 11 sections à rédiger dans la version 2 » une fois la preuve faite ; jalon validé) |
 | Panne : version altérée sur le disque | I (lecture refusée, aucun nombre, jalon inchangé) ; UW (`readSectionsToWrite` : échec, fichier altéré, pas un DOCX → `null`, aucun appel sans DOCX intact) ; E (V2 altérée : circuit et visas toujours là, aucun nombre pour la V2, jamais « 0 » ; la V1 intacte garde « 13 ») |
 | Accès limité (espace d'équipe simulé, D-291 Q25) | E (Olga lit projet, jalons et éléments, pas le module Documents : ligne « pièce non vérifiable… », ni nombre, ni version, ni nom ; encart « Visas non lus ») ; UW (`callIfAllowed` rend `null` sans appel → aucun nombre ; encart `list: null` → ni nombre ni version) |
 
@@ -106,6 +106,7 @@ Non couvert : aucun.
 | `npm run lint:boundaries` | « Frontières d’architecture : conformes. » |
 | `npm run lint:overlaps` (statique) | « aucun chevauchement trouvé » |
 | `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-j2b-reserves-a-rediger.spec.ts --trace off` | 2 / 2 (parcours complet ; accès limité) |
+| Après relecture : j2b (U, I, UW) et voisins vitest, plus `sm17-ecrans-*`, `sm26-ecrans-*` | 26 fichiers, 288 / 288 ; e2e `mandat-j2b-*`, `mandat-l2-preuve-jalon`, `bao21-visa` : 4 / 4 |
 | E2e voisins : `mandat-l2-preuve-jalon`, `bao21-visa`, `mandat-j3-go-mep`, `mandat-doc-b3-livrables`, `sm26-changement-version` (avec les deux j2b) | 11 / 11 |
 
 ## Mutations (une à la fois, source restaurée par `git checkout --` après chacune)
@@ -120,13 +121,32 @@ Non couvert : aucun.
 | M5b version non lisible rendue comme 0 | `sectionsToWriteOf` rend `0` | 3 (U M5, UW accès limité, UW M5) |
 | M6 `reserves` accepté hors du niveau « visas » | contrôle de validation neutralisé | 2 (U M6, I refus de la méthode) |
 | M7 passage bloqué par les sections | ligne « Fourni » soumise à l'absence de sections | 1 (UW « il ne change pas « Fourni » ») |
+| M8 lecture en « déclaration simple » (après relecture) | filtre `needsDocumentFacts` retiré du chargeur | 2 (UW chargeur réel) |
 
 M7 ne peut pas se poser dans le noyau sans y ajouter une lecture qu'il n'a pas : `carrierEvidence` et `phases.ts` ne lisent jamais les
 sections (I « le jalon passe quand même » et E « jalon validé » avec 11 sections le prouvent sur le produit).
 
+## Reprise après relecture indépendante (agent en lecture seule, sans mes conclusions)
+
+Verdict : aucun défaut grave. Retenu et corrigé :
+- **Chargeur de « Documents à fournir » non essayé** (la règle « aucune lecture en déclaration simple » n'était prouvée nulle part) :
+  essai UW qui exécute le vrai chargeur ; mutation M8.
+- **Essai d'intégration « aperçu de migration » faible** : il lit maintenant les deux définitions publiées par `methods.get` (ce que
+  compare `MigrationPanel`), vérifie le projet resté en 1.0.0, migre par `projects.migrate` et constate que le visa avec réserves ne fait
+  plus preuve.
+- **Lectures en trop** : la version validée n'est lue que si elle peut faire preuve (niveau « version », ou visas de la version validée).
+
+Non retenu, avec la raison :
+- `VisaPanel.load` sans essai unitaire : fonction non exportée ; couvert par l'e2e (formulaire, circuit, circuits précédents, panne,
+  accès limité). L'encart relit les versions à circuit à chaque notification « document » : voulu (le nombre suit la nouvelle version).
+- Comptage lié au libellé de la correspondance : conforme à la consigne (marqueur « [Valeur absente : À rédiger… ») ; écrit en limite.
+- Deux essais UW de l'encart peu discriminants (accès limité avec `list: null`, circuit précédent) : le vrai chemin est joué en e2e.
+- Import de `readSectionsToWrite` depuis `features/projects/ExpectedDocuments.tsx` : seul fichier attribué possible ; voir passage n° 5.
+- Visa avec réserves sur une autre version non cité comme « visé » sous l'option : voulu et essayé (cohérent avec l'option).
+
 ## Commits
 
-Hashes complets à la fin de cette note (section « Commits »).
+Voir la liste finale ci-dessous (hashes complets).
 
 ## Choix de la session, à confirmer
 
@@ -160,6 +180,8 @@ Hashes complets à la fin de cette note (section « Commits »).
    « Paragraphe N (à rédiger) ») : l'éditeur peut compter ses sections par `sectionsToWrite(doc.blocks)` de `sources.ts` (même règle que
    l'encart « Visas » et la preuve du jalon) au lieu d'un repérage propre.
 4. `tests/unit-web/equipe-droits-5-visa-ecran.test.ts` : rejoué, vert ; aucun passage.
+5. (facultatif) Déplacer `readSectionsToWrite` d'`ExpectedDocuments.tsx` vers un module neutre de l'interface (par exemple
+   `src/renderer/features/documents/` ou `components/`), importé par `projects` et `docreviews` : couplage moindre entre écrans.
 
 ## Phrases du guide pour la coordination
 
@@ -180,7 +202,18 @@ Aucune question bloquante. Points tranchés prudemment ci-dessus (« Choix de la
 - **Q12** : aucun poste Windows ni fichier Office réel joué ; DOCX produits par le générateur d'essai.
 - Un poste plus ancien refuse une version de méthode qui porte `reserves` (schéma strict) ; sans effet en V1 (D-289, poste seul).
 - Accès limité essayé en espace d'équipe simulé sur un poste (D-291 Q25), pas sur deux postes.
+- Une section « à rédiger » n'est comptée que si son marqueur porte le libellé « À rédiger — … » (doc-b3) ou l'ancien « À rédiger dans
+  le document » ; une correspondance `redaction.texte` importée avec un autre libellé n'est pas comptée.
 - Le nombre de sections se lit par `documents.readNative`, borné par `NATIVE_LIMITS.fileBytes` : un DOCX plus gros, ou hors du sous-ensemble
   lisible en blocs, ne dit rien.
 - Une lecture par version et par porteur à chaque rechargement de « Documents à fournir » et de l'encart « Visas » (au plus deux versions
   par porteur, plus les versions qui ont un circuit) ; non mesuré sur un gros projet.
+
+### Liste des commits (avant ce commit de note)
+
+- `cdd1f311c64079018ce30ad1561e06b5628ecc6b` MANDAT j2b : essais (rouges sur la base) — visa avec réserves exclu, sections « à rédiger »
+- `f07758bee4aa6eea732755f69980e8af0e12311f` MANDAT j2b : option « Un visa « Favorable avec réserves » ne suffit pas » (D-291 Q14) et sections « à rédiger » au visa et à la preuve (D-291 Q23)
+- `e0d630d99ad158df1ae472a10a24212b33e5541b` MANDAT j2b : guides 03 (case du Studio) et 05 (visa avec réserves, sections à rédiger)
+- `cd8c8ba5f0e091b792b680b357714db40a6d71ec` MANDAT j2b : note de livraison (avant relecture indépendante)
+- `fa238260af2a60e3b58f9fc4ed067223c81522dc` MANDAT j2b : reprise après relecture — une seule version utile lue, chargeur essayé (aucune lecture en déclaration simple), migration jouée en intégration
+- le commit qui porte cette version de la note : tête de la branche, donnée dans le compte rendu.
