@@ -256,6 +256,11 @@ export interface SharedContribution {
   ref: string;
   title: string;
   load: number;
+  /**
+   * Mandat D-288, tranche l4-1 (EXT-C-a ; ajout) : reste **en retard** — élément ouvert dont la fin (ou la seule date) est avant le jour du serveur,
+   * compté « non planifié », qui attend un arbitrage (onglet « Temps » du projet, section « À replanifier »). Absent : charge placée ou sans date.
+   */
+  late?: true;
 }
 
 export interface SharedCell {
@@ -265,6 +270,22 @@ export interface SharedCell {
   contributions: SharedContribution[];
   /** Capacité partagée de cette période (CAL-g, Q6 (a)) : la capacité saisie réduite des jours non travaillés ; absente tant que la période est pleine. */
   capacity?: number;
+  /** Mandat D-288, tranche l4-1 (L4.9-e ; ajout) : capacité partagée de la période moins la charge (`periodAvailable`) ; négatif = surcharge ; absent sans capacité. */
+  available?: number;
+}
+
+/**
+ * Mandat D-288, tranche l4-1 (EXT-C-a, L4.9-e ; ajout) : la période qui contient le jour du serveur, pour une ressource — charge déjà prévue
+ * sur le plan, capacité partagée de la période et disponible (capacité − charge, négatif = surcharge). Dite même sans charge cette période-là.
+ * Seul son libellé la désigne (aucune date AAAA-MM-JJ de plus dans la réponse) ; quand elle a une charge, c'est la période de même libellé de `periods`.
+ */
+export interface SharedCurrentPeriod {
+  label: string;
+  load: number;
+  /** Capacité partagée de la période (réduite des jours non travaillés) ; null si aucune capacité partagée n'est saisie. */
+  capacity: number | null;
+  /** `capacity − load` au centième ; null sans capacité. */
+  available: number | null;
 }
 
 export interface SharedResource {
@@ -276,6 +297,10 @@ export interface SharedResource {
   cells: SharedCell[];
   total: number;
   unscheduled: number;
+  /** Mandat D-288, tranche l4-1 (EXT-C-a ; ajout) : part de `unscheduled` en retard, à replanifier ; le reste est sans date. Absent si nul. */
+  late?: number;
+  /** Mandat D-288, tranche l4-1 (EXT-C-a ; ajout) : période du jour du serveur ; absente sans ce jour (paramètre absent ou illisible). */
+  current?: SharedCurrentPeriod;
   overloadedPeriods: number;
   /** Charge totale par projet. */
   byProject: { projectId: Id; projectName: string; total: number }[];
