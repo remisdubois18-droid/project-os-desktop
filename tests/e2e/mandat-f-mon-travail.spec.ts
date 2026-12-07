@@ -4,7 +4,8 @@
  *
  * 1. Geste du chef de projet et du décideur (EXT-F-1, EXT-F-2a, EXT-F-2b) : Bruno Morel, décideur d'une décision et décideur attendu
  *    de la fin du cadrage, arrive sur « Ce qui me concerne » et y lit ses deux décisions, chacune avec son décideur et sa date
- *    attendue ; « Tous mes projets » montre aussi la décision de Carla, avec son décideur. La ligne de fin d'étape ouvre l'onglet
+ *    attendue ; le nombre de l'encart compte la fin d'étape (2, puis 3 en « Tous mes projets ») ; « Tous mes projets » montre aussi
+ *    la décision de Carla, avec son décideur. La ligne de fin d'étape ouvre l'onglet
  *    « Étapes et jalons » du projet, où le même décideur attendu est rappelé.
  * 2. Donnée manquante (panne) : rôle décideur retiré, date prévue effacée — la ligne le dit (« non attribué », « date non planifiée »)
  *    au lieu de disparaître.
@@ -73,6 +74,9 @@ test('X-F1 — « Mon travail » : décisions et fin d’étape à décider, dé
   await expect(decisions).not.toContainText('Valider le budget');
   const exit = decisions.locator('li[data-stage-exit]');
   await expect(exit).toHaveCount(1);
+  // Le nombre de l'encart compte la fin d'étape : une décision et une fin d'étape.
+  const count = decisions.locator('.cockpit-count');
+  await expect(count).toHaveText('2');
   await expect(exit).toContainText('Validation du cadrage');
   await expect(exit).toContainText(`Travaux de la médiathèque · fin d’étape à décider · décideur : Bruno Morel (Sponsor) · attendue le ${formatDateFr('2031-03-20')}`);
 
@@ -80,6 +84,7 @@ test('X-F1 — « Mon travail » : décisions et fin d’étape à décider, dé
   await page.getByRole('button', { name: 'Tous mes projets' }).click();
   await expect(decisions.locator('li[data-item-ref]', { hasText: 'Valider le budget' })).toContainText('décideur : Carla Petit');
   await expect(decisions.locator('li[data-stage-exit]')).toHaveCount(1);
+  await expect(count).toHaveText('3');
 
   // La ligne de fin d'étape ouvre l'onglet « Étapes et jalons » du projet : même décideur attendu.
   await exit.getByRole('button', { name: /Validation du cadrage/ }).click();
@@ -114,9 +119,11 @@ test('X-F1 — « Mon travail » : décisions et fin d’étape à décider, dé
   await expect(decisions).not.toContainText('Choisir le prestataire');
   await expect(decisions.locator('li[data-stage-exit]')).toHaveCount(0);
   await expect(decisions.getByTestId('my-work-exits-note')).toContainText('votre compte ne lit pas les étapes');
+  await expect(count).toHaveText('1');
   await page.getByRole('button', { name: 'Tous mes projets' }).click();
   await expect(decisions.locator('li[data-stage-exit]')).toHaveCount(0);
   await expect(decisions).not.toContainText('Validation du cadrage');
+  await expect(count).toHaveText('2');
 
   // Aucun refus inscrit pendant le parcours de Carla.
   await nav.getByRole('button', { name: 'Aide', exact: true }).click();
