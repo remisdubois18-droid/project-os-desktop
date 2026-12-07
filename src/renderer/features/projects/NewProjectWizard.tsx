@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { methodToUse } from '../../../core/studio/gallery';
-import { starterCheckedByDefault, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
+import { findStarterMeeting, isStarterMeeting, starterCheckedByDefault, starterFailureUncertain, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { initialFieldValues, isEmpty, missingRequired } from '../../../core/domain/fields';
 import { compareSemver } from '../../../core/domain/semver';
@@ -77,13 +77,19 @@ function MethodSummary({ record }: { record: MethodVersionRecord | undefined }) 
   );
 }
 
-/** Résultat de la création d'un élément de départ : créé, ou raison de l'échec (message et problèmes par champ). */
-export type StarterOutcome = { ok: true } | { ok: false; message: string; issues: { path?: string | undefined; message: string }[] };
+/**
+ * Résultat de la création d'un élément de départ : créé, ou raison de l'échec (message et problèmes par champ). `uncertain`
+ * (L1-B2) : échec sans réponse certaine (réponse perdue, panne interne) — l'élément a pu être créé malgré tout.
+ */
+export type StarterOutcome = { ok: true } | { ok: false; message: string; issues: { path?: string | undefined; message: string }[]; uncertain?: true };
 
 /**
  * Crée les éléments de départ `pending` un par un, au nom de la personne (stu-T7). Mandat D-288, L1-B : **un seul appel par
  * élément**, l'étape comprise — une réunion naît dans son étape (`meetings.schedule` avec `phase`, une transaction) ; un échec
  * n'a donc rien créé et un nouvel essai ne la crée qu'une fois. Un élément déjà créé (`outcomes`) n'est jamais renvoyé.
+ * L1-B2 : après un échec **incertain** d'une réunion (réponse perdue, panne interne : `starterFailureUncertain`), le nouvel
+ * essai relit d'abord les réunions du projet ; une réunion de même identité (`findStarterMeeting`) vaut création, rien n'est
+ * renvoyé ; une relecture impossible ne renvoie rien non plus (l'échec reste incertain).
  * `running` (garde de l'étape) : un lancement pendant un autre (double clic, deux essais simultanés) est ignoré et rend
  * `null`. `onProgress` reçoit les résultats après chaque élément.
  */
@@ -103,13 +109,29 @@ export async function createStarterItems(args: {
     for (const item of args.pending) {
       if (next[item.key]?.ok === true) continue;
       const req = starterRequest(args.def, item, args.projectId, args.asked[item.key] ?? {});
+      const before = next[item.key];
+      if (req.method === 'meetings.schedule' && before?.ok === false && before.uncertain) {
+        try {
+          const found = findStarterMeeting(item, await call('meetings.list', { projectId: args.projectId }));
+          if (found) {
+            next[item.key] = { ok: true };
+            args.onProgress?.({ ...next });
+            continue;
+          }
+        } catch (err) {
+          const e = toApiError(err);
+          next[item.key] = { ok: false, message: `Impossible de vérifier si la réunion a déjà été créée (${e.message}) : rien n’a été renvoyé.`, issues: [], uncertain: true };
+          args.onProgress?.({ ...next });
+          continue;
+        }
+      }
       try {
         if (req.method === 'meetings.schedule') await call('meetings.schedule', req.params as never);
         else await call('items.create', req.params as never);
         next[item.key] = { ok: true };
       } catch (err) {
         const e = toApiError(err);
-        next[item.key] = { ok: false, message: e.message, issues: e.issues };
+        next[item.key] = { ok: false, message: e.message, issues: e.issues, ...(starterFailureUncertain(err instanceof ApiError ? err : null) ? { uncertain: true as const } : {}) };
       }
       args.onProgress?.({ ...next });
     }
@@ -137,7 +159,7 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
   /** Envoi en cours, lu sans attendre le rendu suivant : un second clic dans le même instant ne relance rien (L1-B). */
   const running = useRef(false);
   const listRef = useRef<HTMLUListElement>(null);
-  const isMeeting = (i: StarterItemDef) => def.objectTypes.find((t) => t.key === i.typeKey)?.traits.includes('meeting') ?? false;
+  const isMeeting = (i: StarterItemDef) => isStarterMeeting(def, i);
   useEffect(() => {
     let live = true;
     Promise.all([permissionFor('items.create', projectId), permissionFor('meetings.schedule', projectId)]).then(
@@ -161,7 +183,11 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
     if (busy) return; // création en cours : l'étape reste ouverte jusqu'à la fin
     const losing = pending.length > 0 && (!explicit || touched);
     if (losing) {
-      void askConfirm({ title: 'Quitter sans créer les éléments de départ ?', message: 'Quitter sans créer les éléments de départ cochés ? Ils ne seront plus proposés pour ce projet.', confirmLabel: 'Quitter sans créer', cancelLabel: 'Rester ici' }).then((yes) => {
+      // L1-B2 : une réunion non créée reste proposée, dans son étape, par « Planifier une réunion » (onglet Réunions).
+      const message = pending.some(isMeeting)
+        ? 'Quitter sans créer les éléments de départ cochés ? Une réunion prévue restera proposée, dans son étape, par « Planifier une réunion » (onglet Réunions du projet) ; les autres éléments ne seront plus proposés.'
+        : 'Quitter sans créer les éléments de départ cochés ? Ils ne seront plus proposés pour ce projet.';
+      void askConfirm({ title: 'Quitter sans créer les éléments de départ ?', message, confirmLabel: 'Quitter sans créer', cancelLabel: 'Rester ici' }).then((yes) => {
         if (yes) onDone();
       });
       return;
@@ -270,7 +296,11 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
                 <p className="field-error">
                   Non créé : {outcome.message}
                   {outcome.issues.length > 0 && ` ${outcome.issues.map((i) => i.message).join(' ')}`}
+                  {outcome.uncertain && isMeeting(item) && ' La réponse n’a pas été confirmée : un nouvel essai vérifie d’abord que la réunion n’existe pas déjà.'}
                 </p>
+              )}
+              {outcome?.ok === false && isMeeting(item) && (
+                <p className="muted small">Si vous quittez cette étape, la réunion reste proposée, dans son étape, par « Planifier une réunion » (onglet Réunions du projet).</p>
               )}
             </li>
           );

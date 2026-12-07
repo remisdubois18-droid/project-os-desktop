@@ -1,9 +1,18 @@
-/** Onglet « Réunions » d'un projet : réunions à venir et passées, planification, réunion sélectionnée. */
-import { useState, type FormEvent } from 'react';
+/**
+ * Onglet « Réunions » d'un projet : réunions à venir et passées, planification, réunion sélectionnée. Mandat D-288, L1-B2 :
+ * « Planifier une réunion » propose aussi les réunions de départ de la méthode que le projet n'a pas encore (assistant fermé
+ * sur un échec, ou réunion décochée), chacune dans son étape prévue, et ne la crée jamais deux fois.
+ */
+import { useRef, useState, type FormEvent } from 'react';
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
+import type { FieldValue } from '../../../core/contracts/entities';
+import type { MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { toIsoDate, formatDateFr } from '../../../core/domain/dates';
+import { isEmpty } from '../../../core/domain/fields';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { findStarterMeeting, isStarterMeeting, plannedStarterMeetings, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { call } from '../../api/client';
+import { FieldInput } from '../../components/FieldInput';
 import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
@@ -14,7 +23,35 @@ import { takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
 
-function ScheduleDialog({ ctx, onClose, onScheduled }: { ctx: ProjectContext; onClose: () => void; onScheduled: (id: string) => void }) {
+/**
+ * Planifie la réunion de départ `starter` dans le projet (L1-B2), au nom de la personne : les réunions du projet sont
+ * **relues d'abord** ; une réunion de même identité (`findStarterMeeting`) est rendue telle quelle (`existed`), jamais
+ * recréée — c'est ce qui rend sûr un nouvel essai après une réponse perdue. Sinon, un seul appel `meetings.schedule`,
+ * construit par la règle de l'assistant (`starterRequest`) : étape prévue, type de réunion, date et valeurs demandées.
+ * Une relecture impossible n'envoie rien (l'erreur est rendue).
+ */
+export async function scheduleStarterMeeting(args: {
+  def: MethodDefinition;
+  starter: StarterItemDef;
+  projectId: string;
+  asked: Record<string, unknown>;
+}): Promise<{ id: string; ref: string; existed: boolean }> {
+  const found = findStarterMeeting(args.starter, await call('meetings.list', { projectId: args.projectId }));
+  if (found) return { id: found.item.id, ref: found.item.ref, existed: true };
+  const req = starterRequest(args.def, args.starter, args.projectId, args.asked);
+  if (req.method !== 'meetings.schedule') throw new Error('Cet élément de départ n’est pas une réunion.');
+  const made = await call('meetings.schedule', req.params as never);
+  return { id: made.meeting.id, ref: made.meeting.ref, existed: false };
+}
+
+/** Libellé de l'étape prévue d'un élément de départ (absente : étape courante du projet ; `null` : hors étape). */
+function plannedPhaseLabel(def: MethodDefinition, item: StarterItemDef): string {
+  if (item.phase === null) return 'hors étape';
+  if (item.phase === undefined) return 'étape courante du projet';
+  return `étape « ${def.phases.find((p) => p.key === item.phase)?.label ?? item.phase} »`;
+}
+
+function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectContext; meetings: readonly MeetingSummary[]; onClose: () => void; onScheduled: (id: string) => void }) {
   const def = ctx.method.definition;
   const objectTypes = typesWithTrait(def, 'meeting');
   const config = useQuery(() => call('meetings.config', { projectId: ctx.project.id }), [ctx.project.id]);
@@ -22,24 +59,67 @@ function ScheduleDialog({ ctx, onClose, onScheduled }: { ctx: ProjectContext; on
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(toIsoDate(new Date()));
   const [meetingType, setMeetingType] = useState('');
+  /** Réunion de départ choisie (L1-B2) : titre, type et étape viennent de la méthode, non modifiables ici. */
+  const [starterKey, setStarterKey] = useState('');
+  const [asked, setAsked] = useState<Record<string, FieldValue>>({});
+  const [missing, setMissing] = useState<Set<string>>(new Set());
+  /** Envoi en cours, lu sans attendre le rendu suivant : un second clic dans le même instant ne relance rien. */
+  const sending = useRef(false);
   const { run, error, busy } = useRunner();
-  const objectType = objectTypes.find((t) => t.key === typeKey);
+  const starter = starterKey ? starterItems(def).find((i) => i.key === starterKey && isStarterMeeting(def, i)) : undefined;
+  // Proposées : réunions de départ encore absentes du projet ; la réunion choisie reste affichée si elle vient d'apparaître.
+  const planned = plannedStarterMeetings(def, meetings);
+  const options = starter && !planned.some((i) => i.key === starter.key) ? [...planned, starter] : planned;
+  const objectType = objectTypes.find((t) => t.key === (starter?.typeKey ?? typeKey));
+  const dateKey = objectType?.roles?.date;
+  const toAsk = starter ? starterFieldsToAsk(def, starter).filter((f) => f.key !== dateKey) : [];
   const types = config.data?.config.meetingTypes ?? [];
+
+  const chooseStarter = (key: string) => {
+    const item = planned.find((i) => i.key === key);
+    setStarterKey(item ? key : '');
+    setAsked({});
+    setMissing(new Set());
+    if (!item) {
+      if (starter) setTitle(''); // retour à une réunion libre : le titre prévu n'est pas gardé
+      return;
+    }
+    setTypeKey(item.typeKey);
+    setTitle(item.title);
+    setMeetingType(item.meetingType ?? '');
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (sending.current) return;
+    if (!starter) {
+      sending.current = true;
+      const r = await run(
+        () =>
+          call('meetings.schedule', {
+            projectId: ctx.project.id,
+            typeKey,
+            title,
+            ...(objectType?.roles?.date && date ? { date } : {}),
+            ...(meetingType ? { meetingType } : {}),
+          }),
+        (d) => `Réunion planifiée : ${d.meeting.ref}`,
+      );
+      sending.current = false;
+      if (r) onScheduled(r.meeting.id);
+      return;
+    }
+    // Valeurs obligatoires demandées (personne…) : contrôlées avant tout envoi, comme dans l'assistant.
+    const empty = new Set(toAsk.filter((f) => isEmpty((asked[f.key] ?? null) as never)).map((f) => f.key));
+    setMissing(empty);
+    if (empty.size > 0) return;
+    sending.current = true;
     const r = await run(
-      () =>
-        call('meetings.schedule', {
-          projectId: ctx.project.id,
-          typeKey,
-          title,
-          ...(objectType?.roles?.date && date ? { date } : {}),
-          ...(meetingType ? { meetingType } : {}),
-        }),
-      (d) => `Réunion planifiée : ${d.meeting.ref}`,
+      () => scheduleStarterMeeting({ def, starter, projectId: ctx.project.id, asked: { ...asked, ...(dateKey && date ? { [dateKey]: date } : {}) } }),
+      (d) => (d.existed ? `« ${starter.title} » existe déjà (${d.ref}) : rien n’a été recréé.` : `Réunion planifiée : ${d.ref}`),
     );
-    if (r) onScheduled(r.meeting.id);
+    sending.current = false;
+    if (r) onScheduled(r.id);
   };
 
   return (
@@ -62,9 +142,30 @@ function ScheduleDialog({ ctx, onClose, onScheduled }: { ctx: ProjectContext; on
         </div>
       )}
       <form id="meetings-schedule" onSubmit={submit}>
+        {options.length > 0 && (
+          <FormField
+            label="Réunion prévue par la méthode"
+            htmlFor="meetings-starter"
+            hint={starter ? undefined : 'Une réunion prévue est créée dans son étape, une seule fois. Sinon, la réunion est rattachée à l’étape courante du projet.'}
+          >
+            <select id="meetings-starter" value={starterKey} onChange={(e) => chooseStarter(e.target.value)}>
+              <option value="">Aucune : nouvelle réunion</option>
+              {options.map((i) => (
+                <option key={i.key} value={i.key}>
+                  {i.title} — {plannedPhaseLabel(def, i)}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
+        {starter && (
+          <p className="small" data-testid="meetings-starter-phase">
+            Réunion prévue par la méthode : elle sera créée {starter.phase === null ? 'hors étape' : `dans l’${plannedPhaseLabel(def, starter)}`}, avec le titre et le type de réunion prévus.
+          </p>
+        )}
         {objectTypes.length > 1 && (
           <FormField label="Type d’élément" htmlFor="meetings-object-type">
-            <select id="meetings-object-type" value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
+            <select id="meetings-object-type" value={typeKey} disabled={!!starter} onChange={(e) => setTypeKey(e.target.value)}>
               {objectTypes.map((t) => (
                 <option key={t.key} value={t.key}>
                   {t.label}
@@ -74,7 +175,7 @@ function ScheduleDialog({ ctx, onClose, onScheduled }: { ctx: ProjectContext; on
           </FormField>
         )}
         <FormField label={objectType?.titleLabel ?? 'Titre'} htmlFor="meetings-title" required>
-          <input id="meetings-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} required />
+          <input id="meetings-title" value={title} readOnly={!!starter} onChange={(e) => setTitle(e.target.value)} maxLength={500} required />
         </FormField>
         {objectType?.roles?.date && (
           <FormField label="Date de la réunion" htmlFor="meetings-date" required={!!objectType.fields.find((f) => f.key === objectType.roles?.date)?.required}>
@@ -82,7 +183,7 @@ function ScheduleDialog({ ctx, onClose, onScheduled }: { ctx: ProjectContext; on
           </FormField>
         )}
         <FormField label="Type de réunion" htmlFor="meetings-meeting-type" hint="Détermine les sections du compte rendu.">
-          <select id="meetings-meeting-type" value={meetingType} onChange={(e) => setMeetingType(e.target.value)}>
+          <select id="meetings-meeting-type" value={types[0]?.key === meetingType ? '' : meetingType} disabled={!!starter} onChange={(e) => setMeetingType(e.target.value)}>
             {types.map((t, i) => (
               <option key={t.key} value={i === 0 ? '' : t.key}>
                 {t.label}
@@ -90,6 +191,11 @@ function ScheduleDialog({ ctx, onClose, onScheduled }: { ctx: ProjectContext; on
             ))}
           </select>
         </FormField>
+        {toAsk.map((f) => (
+          <FormField key={f.key} label={f.label} htmlFor={`meetings-ask-${f.key}`} required error={missing.has(f.key) ? 'Obligatoire.' : undefined}>
+            <FieldInput def={f} id={`meetings-ask-${f.key}`} value={asked[f.key]} aria-invalid={missing.has(f.key) ? true : undefined} onChange={(v) => setAsked({ ...asked, [f.key]: v })} />
+          </FormField>
+        ))}
       </form>
     </Modal>
   );
@@ -171,6 +277,7 @@ export function MeetingsTab({ ctx }: { ctx: ProjectContext }) {
       {scheduling && (
         <ScheduleDialog
           ctx={ctx}
+          meetings={meetings}
           onClose={() => setScheduling(false)}
           onScheduled={(id) => {
             setScheduling(false);
