@@ -24,6 +24,10 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-M), points 1 et 2 débloqués (LIV-20260929-0850-M), point 7 débloqué (LIV-20260929-1031-M) ; évaluation Windows de la transcription locale (précision R-34, LIV-20260929-1205-M) |
 | N — extensions à code | `session_01PxEk2xhamsWWerisv9LeeM` | `claude/chantier-n-extensions-code` | lancé le 2026-09-28 à 07:48:24Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-N), point 4 débloqué (LIV-20260929-1135-N) |
 | U — ergonomie | `session_01WbM7LBBHw2vnKr7Ap5gqPh` | `claude/chantier-u-ergonomie` | lancé le 2026-10-05 à 10:42:47Z (moment A du 2026-10-05, base `4b34514`, LIV-20261005-LANCE-U) |
+| MANDAT-AUTONOMIE vague 4 — doc-g | `session_01FeHsbkkuZ21Kxfohxa6spj` | `claude/mandat-doc-g` | lancée le 2026-12-07 à 23:04:08Z depuis `d8e89efb9` (LIV-20261207-LANCE-V4) |
+| MANDAT-AUTONOMIE vague 4 — j2b | `session_01FeHsbj9R6MvNMipAfWTmLA` | `claude/mandat-j2b` | lancée le 2026-12-07 à 23:04:11Z depuis `d8e89efb9` (LIV-20261207-LANCE-V4) |
+| MANDAT-AUTONOMIE vague 4 — l3-5 | `session_01FeHsbh2wrCRsyXpuJGQdf2` | `claude/mandat-l3-5` | lancée le 2026-12-07 à 23:04:13Z depuis `d8e89efb9` (LIV-20261207-LANCE-V4) |
+| MANDAT-AUTONOMIE vague 4 — j3b | `session_01FeHsbhCfFDWMXu2nwFJTiV` | `claude/mandat-j3b` | lancée le 2026-12-07 à 23:04:15Z depuis `d8e89efb9` (LIV-20261207-LANCE-V4) |
 
 ## Registre
 
@@ -2276,3 +2280,16 @@ projet dans les e2e ») : un e2e n'ouvre, n'attend ni ne liste un onglet de la b
 BAO-4 relance 3, est intégrée et son fichier `bao4-temps.spec.ts` adapté par ORCH, `b0d0bb4c`). **Mécanisme pour la
 suite** : ORCH recopie la règle dans chaque message de lancement ou de relance d'un chantier dont les e2e ouvrent un
 projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9 sur 9 sur `b0d0bb4c`.
+
+2026-12-07 — **LIV-20261207-LANCE-V4 — Mandat D-288, vague 4 : première vague sous D-292 (« un chantier = une conversation »)**.
+- Mécanisme : `create_session` (claude-code-remote), une session par tranche, source `remisdubois18-droid/project-os-desktop`
+  à la révision exacte `d8e89efb99301f19765665242e219fcc03e574a2` (tête de `claude/mandat-autonomie-cp`, qui contient les
+  consignes), branche de sortie `claude/mandat-<code>`, étiquettes `mandat-d288` et `vague-4`, environnement de la
+  coordination (script d'installation : `npm ci`, Electron, `build/one`, `build/access`).
+- Consignes versionnées : `docs/chantiers/mandat-autonomie/consignes/COMMUN.md` et `consignes/{doc-g,j2b,l3-5,j3b}.md` ;
+  inscription CTRL-5 : CH-335, fiche `docs/chantiers/MANDAT-AUTONOMIE.md` (« Vague 4 »).
+- Preuve : sessions créées à 23:04:08Z (doc-g, `session_01FeHsbkkuZ21Kxfohxa6spj`), 23:04:11Z (j2b,
+  `session_01FeHsbj9R6MvNMipAfWTmLA`), 23:04:13Z (l3-5, `session_01FeHsbh2wrCRsyXpuJGQdf2`) et 23:04:15Z (j3b,
+  `session_01FeHsbhCfFDWMXu2nwFJTiV`), message initial compris (renvoi aux consignes, révision exacte, branche, pas de
+  question au propriétaire dans la session : questions écrites dans la note de livraison).
+- Résultat : lancées. Suite : relecture indépendante, intégration et vérification complète par la coordination (moment C).
