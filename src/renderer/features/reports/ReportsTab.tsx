@@ -16,29 +16,29 @@
  * projet que le compte lit, par identifiant, sans copie) ; « Voir la photographie » montre, sous le titre « Photographie du
  * JJ/MM/AAAA », les indicateurs de comité gardés au jour du point (valeur, unité, date d'arrêté, règle, exclusions, sources lisibles)
  * et ses pièces, distincts du pilotage du jour (tableau de bord, « Aujourd'hui »).
+ *
+ * MANDAT-AUTONOMIE, tranche l3-4b (D-288 ; L3.8-e, L3.8-d, S31) : « Diffuser… » (geste explicite, `DiffuseDialog`) range l'export du
+ * point dans les documents du projet et le rattache au point ; la photographie montre ses **éditions diffusées** (consultables dans
+ * la visionneuse commune, `documents.viewVersion`, seulement si le compte peut l'appeler) et ses **pièces ajoutées après le point**
+ * (« Ajouter des pièces… », distinctes des pièces figées). Diffuser n'est pas approuver (Q16).
  */
 import { useId, useState } from 'react';
-import { REPORT_NOTE_MAX, REPORT_PIECES_MAX, WEATHER_LEVELS, type ProgressReportSummary, type WeatherLevel } from '../../../core/contracts/api/reports';
+import { REPORT_NOTE_MAX, REPORT_PIECES_MAX, WEATHER_LEVELS, type ProgressReportSummary, type ReportEdition, type WeatherLevel } from '../../../core/contracts/api/reports';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { HISTORY_INCOMPLETE, photographTitle, pieceLines, WEATHER_DISPLAY } from '../../../core/reports';
+import { ADDED_PIECES_TITLE, HISTORY_INCOMPLETE, photographTitle, pieceLines, removedEditionsText, WEATHER_DISPLAY } from '../../../core/reports';
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
-import { portableFileName } from '../../../core/domain/archive-paths';
-import type { ReportSection } from '../../../core/contracts/api/reports';
+import { callIfAllowed } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { ViewerContentView, ViewerFrame } from '../../components/viewer/DocumentViewer';
+import { isPresentationName } from '../../components/viewer/viewer-text';
 import type { ProjectContext } from '../types';
-import { concernsReports, useReportRights } from './data';
+import { concernsReports, useReportRights, type ReportRights } from './data';
+import { DiffuseDialog } from './DiffuseDialog';
+import { chooseTarget, editionLine, EXPORT_KINDS, permittedSections, type Caller, type ExportKind } from './diffuse-steps';
 import { WeatherTag } from './Weather';
-
-/** Fichiers du rapport d'un point : Word (étape 2), PDF (étape 2 b, même texte que le Word), diaporama (étape 4). */
-type ExportKind = 'word' | 'pdf' | 'deck';
-const EXPORT_KINDS = {
-  word: { method: 'report.exportWord', title: 'Enregistrer le rapport', stem: 'Rapport', fallback: 'Rapport', extension: 'docx', filter: { name: 'Document Word (DOCX)', extensions: ['docx'] }, done: 'Rapport' },
-  pdf: { method: 'report.exportPdf', title: 'Enregistrer le rapport en PDF', stem: 'Rapport', fallback: 'Rapport', extension: 'pdf', filter: { name: 'Document PDF', extensions: ['pdf'] }, done: 'Rapport' },
-  deck: { method: 'report.exportDeck', title: 'Enregistrer le diaporama', stem: 'Comité', fallback: 'Comite', extension: 'pptx', filter: { name: 'Présentation PowerPoint (PPTX)', extensions: ['pptx'] }, done: 'Diaporama' },
-} as const satisfies Record<ExportKind, { method: 'report.exportWord' | 'report.exportPdf' | 'report.exportDeck'; [k: string]: unknown }>;
 
 interface Draft {
   reportDate: string;
@@ -54,9 +54,23 @@ interface Draft {
  * Relecture R1 : une pièce cochée qui n'est plus listée (document supprimé, droit retiré, pendant que le formulaire est ouvert)
  * reste montrée, cochée, avec ce qui lui arrive : la personne la décoche et enregistre, sans perdre sa météo ni son commentaire.
  */
-function PiecesChoice({ projectId, value, onChange }: { projectId: string; value: string[]; onChange(v: string[]): void }) {
+function PiecesChoice({
+  projectId,
+  value,
+  onChange,
+  exclude,
+  max = REPORT_PIECES_MAX,
+}: {
+  projectId: string;
+  value: string[];
+  onChange(v: string[]): void;
+  /** Tranche l3-4b : documents déjà liés au point (pièces figées ou déjà ajoutées), non proposés. */
+  exclude?: ReadonlySet<string>;
+  /** Pièces encore possibles (tranche l3-4b : `REPORT_PIECES_MAX` moins celles déjà liées). */
+  max?: number;
+}) {
   const docs = useQuery(() => callIfAllowed('documents.list', { projectId }, projectId), [projectId]);
-  const list = docs.data;
+  const list = docs.data?.filter((d) => !exclude?.has(d.item.id)) ?? docs.data;
   // Libellés déjà vus : ceux d'une pièce cochée qui disparaît de la liste (jamais lus ailleurs).
   const [seen, setSeen] = useState<ReadonlyMap<string, string>>(new Map());
   const label = (d: NonNullable<typeof list>[number]) => `${d.item.ref ? `${d.item.ref} — ` : ''}${d.item.title}`;
@@ -76,13 +90,13 @@ function PiecesChoice({ projectId, value, onChange }: { projectId: string; value
         <p className="small muted">Aucun document dans le projet.</p>
       ) : (
         <>
-          <p className="small muted">Facultatif. Le point garde un lien vers chaque document choisi et le numéro de sa version courante, sans copier son contenu ({REPORT_PIECES_MAX} au plus).</p>
+          <p className="small muted">Facultatif. Le point garde un lien vers chaque document choisi et le numéro de sa version courante, sans copier son contenu ({max} au plus).</p>
           {list.map((d) => (
             <label key={d.item.id} className="report-piece-option">
               <input
                 type="checkbox"
                 checked={value.includes(d.item.id)}
-                disabled={!value.includes(d.item.id) && value.length >= REPORT_PIECES_MAX}
+                disabled={!value.includes(d.item.id) && value.length >= max}
                 onChange={(e) => {
                   if (e.target.checked && !seen.has(d.item.id)) setSeen(new Map(seen).set(d.item.id, label(d)));
                   toggle(d.item.id, e.target.checked);
@@ -107,12 +121,18 @@ function PiecesChoice({ projectId, value, onChange }: { projectId: string; value
  * Photographie d'un point (tranche l3-4, L3.7-b, L3.8-d, S31) : indicateurs de comité au jour du point et pièces, tels que le serveur
  * les rend au lecteur (`report.get`). Rien n'est recalculé ici ; une valeur absente dit pourquoi.
  */
-function PointPhotograph({ reportId }: { reportId: string }) {
-  const got = useQuery(() => call('report.get', { id: reportId }), [reportId]);
+function PointPhotograph({ reportId, projectId, rights }: { reportId: string; projectId: string; rights: ReportRights | null }) {
+  const got = useQuery(() => call('report.get', { id: reportId }), [reportId], concernsReports(projectId));
+  const [viewing, setViewing] = useState<ReportEdition | null>(null);
+  const [adding, setAdding] = useState(false);
   if (got.error) return <ErrorBanner error={got.error} />;
   if (!got.data) return <Spinner />;
   const set = got.data.indicators ?? null;
   const pieces = pieceLines(got.data.frozen?.pieces, got.data.frozen?.piecesRemoved);
+  const annex = got.data.annex;
+  const added = pieceLines(annex?.addedPieces, annex?.addedPiecesRemoved);
+  const editions = annex?.editions ?? [];
+  const linked = new Set([...(got.data.frozen?.pieces ?? []).map((x) => x.id), ...(annex?.addedPieces ?? []).map((x) => x.id)]);
   return (
     <section className="report-photograph" data-testid="report-photograph" aria-label="Photographie du point">
       {set === null ? (
@@ -156,8 +176,133 @@ function PointPhotograph({ reportId }: { reportId: string }) {
           ))}
         </ul>
       )}
+      {/* Tranche l3-4b (L3.8-d) : pièces ajoutées après le point, distinctes des pièces figées à sa création. */}
+      <h4>{ADDED_PIECES_TITLE}</h4>
+      {added.length === 0 ? (
+        <p className="small muted" data-report-added-pieces="none">
+          Aucune pièce ajoutée après le point que votre compte puisse lire.
+        </p>
+      ) : (
+        <ul data-report-added-pieces="">
+          {added.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
+      )}
+      {rights?.addPieces &&
+        (adding ? (
+          <AddPiecesForm report={got.data} linked={linked} onDone={() => setAdding(false)} />
+        ) : (
+          <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
+            Ajouter des pièces…
+          </Button>
+        ))}
+      {/* Tranche l3-4b (L3.8-e) : éditions diffusées, gardées avec le point et consultables. */}
+      <h4>Éditions diffusées</h4>
+      {editions.length === 0 && !annex?.editionsRemoved ? (
+        <p className="small muted" data-report-editions="none">
+          Aucune édition diffusée de ce point que votre compte puisse lire.
+        </p>
+      ) : (
+        <ul data-report-editions="">
+          {editions.map((e) => (
+            <li key={e.versionId} data-edition={e.version}>
+              {editionLine(e)}{' '}
+              <Button size="sm" variant="ghost" onClick={() => setViewing(e)} aria-label={`Consulter l’édition diffusée, version ${e.version}`}>
+                Consulter
+              </Button>
+            </li>
+          ))}
+          {annex?.editionsRemoved ? <li data-editions-removed="">{removedEditionsText(annex.editionsRemoved)}</li> : null}
+        </ul>
+      )}
+      {viewing && <EditionViewer projectId={projectId} edition={viewing} onClose={() => setViewing(null)} />}
     </section>
   );
+}
+
+/**
+ * Visionneuse d'une édition diffusée (tranche l3-4b) : la visionneuse commune, octets de **cette** version (`documents.viewVersion`),
+ * appelée seulement si le compte peut l'appeler (`callIfAllowed` : aucun refus inscrit) ; sinon, dit.
+ */
+function EditionViewer({ projectId, edition, onClose }: { projectId: string; edition: ReportEdition; onClose(): void }) {
+  const view = useQuery(() => callIfAllowed('documents.viewVersion', { documentId: edition.documentId, versionId: edition.versionId }, projectId), [edition.documentId, edition.versionId, projectId]);
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <ViewerFrame title={`Édition diffusée — ${edition.fileName} (version ${edition.version})`} onClose={onClose}>
+      {view.error ? (
+        <ErrorBanner error={view.error} />
+      ) : view.data === undefined ? (
+        <Spinner />
+      ) : view.data === null ? (
+        <p className="small muted" role="note">
+          Votre compte ne peut pas ouvrir ce document dans Project OS.
+        </p>
+      ) : failed ? (
+        <ErrorBanner error={{ message: failed }} />
+      ) : (
+        <ViewerContentView content={view.data} presentation={isPresentationName(edition.fileName)} alt={edition.fileName} onError={setFailed} />
+      )}
+    </ViewerFrame>
+  );
+}
+
+/**
+ * Pièces ajoutées après le point (tranche l3-4b, L3.8-d) : documents du projet que le compte lit, hors pièces déjà liées ; le point
+ * est relu (révision, météo et commentaire) puis changé par `report.update`, en ajout seul. Refus (document supprimé…) : dit.
+ */
+function AddPiecesForm({ report, linked, onDone }: { report: { id: string; projectId: string }; linked: ReadonlySet<string>; onDone(): void }) {
+  const [value, setValue] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | { message: string } | null>(null);
+  const toast = useToast();
+  const submit = async () => {
+    if (value.length === 0) {
+      setError({ message: 'Cochez au moins une pièce à ajouter.' });
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const cur = await call('report.get', { id: report.id });
+      await call('report.update', { id: report.id, weather: cur.weather, weatherNote: cur.weatherNote, rev: cur.rev, addedPieces: value });
+      toast.success(value.length === 1 ? 'Pièce ajoutée au point' : 'Pièces ajoutées au point');
+      onDone();
+    } catch (e) {
+      setError(e as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="card report-form"
+      aria-label="Ajouter des pièces au point"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <PiecesChoice projectId={report.projectId} value={value} onChange={setValue} exclude={linked} max={Math.max(0, REPORT_PIECES_MAX - linked.size)} />
+      {error && <ErrorBanner error={error} />}
+      <div className="reports-actions">
+        <Button variant="primary" type="submit" disabled={busy}>
+          Ajouter les pièces
+        </Button>
+        <Button onClick={onDone} disabled={busy}>
+          Annuler
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Fenêtre « Diffuser… » ouverte sur un point : l'annexe lue par le compte dit où ranger (nouvelle version ou nouveau document). */
+function DiffuseFor({ projectId, projectName, def, report, onClose }: { projectId: string; projectName: string; def: MethodDefinition; report: ProgressReportSummary; onClose(): void }) {
+  const got = useQuery(() => call('report.get', { id: report.id }), [report.id]);
+  if (got.error) return <ErrorBanner error={got.error} />;
+  if (!got.data) return <Spinner />;
+  return <DiffuseDialog projectId={projectId} projectName={projectName} def={def} report={report} annex={got.data.annex} onClose={onClose} caller={call as Caller} />;
 }
 
 /** Choix de la météo : trois boutons radio, chacun avec son symbole et son mot. */
@@ -250,6 +395,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [shown, setShown] = useState<string | null>(null);
+  const [diffusing, setDiffusing] = useState<ProgressReportSummary | null>(null);
 
   const create = async (d: Draft & { weather: WeatherLevel }) => {
     const pieces = d.pieces ?? [];
@@ -263,27 +409,15 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
     toast.success('Météo modifiée');
   };
 
-  /** Sections facultatives que le compte lit (droits lus sans trace) : le serveur ne lit que celles-là. */
-  const permittedSections = async (): Promise<ReportSection[]> => {
-    const out: ReportSection[] = [];
-    if ((await permissionFor('risks.register', projectId)) === 'yes') out.push('risks');
-    if ((await permissionFor('finance.budget', projectId)) === 'yes') out.push('budget');
-    if ((await permissionFor('baselines.compare', projectId)) === 'yes') out.push('baseline');
-    return out;
-  };
   const [exportError, setExportError] = useState<ApiError | null>(null);
   /** Fichier du rapport d'un point (Word, PDF ou diaporama), au chemin choisi dans la fenêtre du système. */
   const exportFile = async (r: ProgressReportSummary, kind: ExportKind) => {
     setExportError(null);
     const k = EXPORT_KINDS[kind];
     try {
-      const target = await call('shell.chooseSaveTarget', {
-        title: `${k.title} du point du ${formatDateFr(r.reportDate)}`,
-        defaultPath: `${portableFileName(`${k.stem} ${ctx.project.name} ${r.reportDate}`, k.fallback, 120)}.${k.extension}`,
-        filters: [{ name: k.filter.name, extensions: [...k.filter.extensions] }],
-      });
+      const target = await chooseTarget(call as Caller, kind, ctx.project.name, r);
       if (!target) return;
-      const params = { projectId, reportId: r.id, targetPath: target.path, overwrite: target.replaceConfirmed, sections: await permittedSections() };
+      const params = { projectId, reportId: r.id, targetPath: target.path, overwrite: target.replaceConfirmed, sections: await permittedSections(projectId) };
       const done = await call(k.method, params);
       toast.success(`${k.done} enregistré : ${done.written.path}`);
     } catch (e) {
@@ -372,6 +506,12 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                     <Button size="sm" variant="ghost" onClick={() => void exportFile(r, 'deck')} aria-label={`Exporter le diaporama de comité du point du ${formatDateFr(r.reportDate)}`}>
                       Exporter le diaporama
                     </Button>
+                    {/* Tranche l3-4b (L3.8-e) : geste explicite, seulement avec les droits de changer le point et de ranger un document. */}
+                    {rights?.diffuse && (
+                      <Button size="sm" variant="ghost" onClick={() => setDiffusing(r)} aria-label={`Diffuser le rapport du point du ${formatDateFr(r.reportDate)}`}>
+                        Diffuser…
+                      </Button>
+                    )}
                     {/* Tranche l3-4 (S31) : la photographie du point, distincte du pilotage du jour. */}
                     <Button
                       size="sm"
@@ -383,12 +523,24 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                       {shown === r.id ? 'Masquer la photographie' : 'Voir la photographie'}
                     </Button>
                   </div>
-                  {shown === r.id && <PointPhotograph reportId={r.id} />}
+                  {shown === r.id && <PointPhotograph reportId={r.id} projectId={projectId} rights={rights} />}
                 </>
               )}
             </li>
           ))}
         </ul>
+      )}
+      {diffusing && (
+        <DiffuseFor
+          projectId={projectId}
+          projectName={ctx.project.name}
+          def={ctx.method.definition}
+          report={diffusing}
+          onClose={() => {
+            setDiffusing(null);
+            setShown(diffusing.id);
+          }}
+        />
       )}
     </div>
   );

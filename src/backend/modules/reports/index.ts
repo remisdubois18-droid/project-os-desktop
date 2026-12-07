@@ -20,7 +20,8 @@ function createReportHandlers(ctx: ModuleContext): Handlers<keyof ReportsApi & s
     'report.exportDeck': (p) => r().exportDeck(p),
     'report.exportPdf': (p) => r().exportPdf(p),
     'report.create': (p) => r().create(p),
-    'report.update': (p) => r().update(p.id, p.weather, p.weatherNote, p.rev),
+    // Tranche l3-4b (L3.8-e, L3.8-d) : édition diffusée et pièces ajoutées après le point, transmises au service (aucun chemin local).
+    'report.update': (p) => r().update(p.id, p.weather, p.weatherNote, p.rev, { edition: p.edition, addedPieces: p.addedPieces }),
     'report.remove': (p) => r().remove(p.id),
     'report.record': (p) => r().record(p),
   };

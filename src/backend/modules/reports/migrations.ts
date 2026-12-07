@@ -29,4 +29,16 @@ export const reportsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    // MANDAT-AUTONOMIE, tranche l3-4b (L3.8-e, L3.8-d ; D-288) : annexe du point, à part du cliché (jamais dans `snapshot`).
+    id: 'reports.0002_point_annex',
+    description: 'Annexe d’un point d’avancement : éditions diffusées et pièces ajoutées après le point, en ajout seul, sans aucun nom',
+    up(db) {
+      db.exec(`
+        -- annex : JSON { editions, addedPieces } ou NULL (point sans édition ni pièce ajoutée). Éditions : document, version, nom du
+        -- fichier, empreinte, taille et date de la version ; pièces : identifiant, référence, titre, version. Aucun nom de personne.
+        ALTER TABLE progress_reports ADD COLUMN annex TEXT;
+      `);
+    },
+  },
 ];
