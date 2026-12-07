@@ -1228,6 +1228,18 @@ fin du Word et du PDF et dans le diaporama ; le tableau de bord, lui, montre le 
 supprimée après le point y est dite « supprimée depuis le point », sans son titre ; un document coché qui disparaît pendant que
 vous remplissez le point reste affiché avec ce qui lui arrive : décochez-le pour enregistrer.
 
+**Diffuser…**, sur chaque point (si votre compte peut changer le point et ranger des documents dans le projet), garde l’**édition
+diffusée** avec le point : choisissez le format (PDF par défaut, Word ou diaporama) et l’emplacement du fichier ; Project OS écrit
+l’export, le range comme document du projet (le premier type « document » de la méthode ; une nouvelle diffusion du même point en
+fait une nouvelle version), vérifie que le fichier rangé a la même empreinte que le fichier écrit, puis le rattache au point. Ce
+n’est pas une approbation : aucun état, aucun visa ni aucune décision n’est posé. Si le rattachement échoue (point modifié entre-temps,
+par exemple), le fichier reste rangé et **Réessayer le rattachement** le rattache sans exporter ni ranger de nouveau. Dans **Voir la
+photographie**, la partie « Éditions diffusées » donne chaque version (fichier, date, début de l’empreinte) et **Consulter** l’ouvre
+dans la visionneuse. **Ajouter des pièces…** lie au point, après coup, d’autres documents du projet : ce sont les « Pièces ajoutées
+après le point », à part des pièces cochées en faisant le point, reprises à la fin du Word et du PDF et dans le diaporama. Vous ne
+voyez que les éditions et pièces des documents que vous lisez ; une édition dont le document a été supprimé est dite « 1 édition
+supprimée » au seul compte qui lit tout le projet, sans son titre.
+
 ### Exporter ou imprimer le tableau de bord
 
 **Exporter…**, en haut à droite du tableau de bord, enregistre le tableau de bord du jour dans un fichier : choisissez
@@ -1246,7 +1258,10 @@ masqués par « Personnaliser le tableau de bord », avec « À vérifier », le
 dernières modifications (huit au plus, comme l’écran) et les documents à examiner (tous, l’écran n’en montre que cinq).
 Le graphique du budget est dans le PDF, après les tableaux, suivi de son tableau de valeurs ; dans le classeur Excel, ses
 valeurs sont un tableau (sans image ni formule) ; si votre compte ne lit pas le budget, ni le graphique ni ses valeurs ne
-sont dans le fichier. Limite : la section « Répartition des cartes du tableau », sous les encarts, n’est pas dans le fichier. Le fichier est enregistré hors du dossier de l’espace ; un fichier
+sont dans le fichier. Si la méthode suit la charge, le tableau « Avancement » est suivi des **quatre mesures** de l’encart
+(éléments terminés, part de la charge prévue portée par les éléments terminés, charge réalisée, reste à faire), chacune avec sa
+valeur, son unité, sa date d’arrêté (jour de l’export), sa règle, ses exclusions et ses sources, puis des remarques de l’encart ;
+si les temps saisis ne se lisent pas, la charge réalisée et le reste à faire sont dits non lus, jamais 0. Limite : la section « Répartition des cartes du tableau », sous les encarts, n’est pas dans le fichier. Le fichier est enregistré hors du dossier de l’espace ; un fichier
 existant n’est remplacé que si vous l’avez confirmé. Le bouton n’apparaît que si votre compte peut exporter.
 
 **Imprimer**, à côté, imprime l’écran du tableau de bord par la fenêtre d’impression de votre système (choix de
