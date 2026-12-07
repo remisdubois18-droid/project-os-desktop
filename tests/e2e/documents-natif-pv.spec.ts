@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
-import { readPart } from '../fixtures/documents/docx-builder';
+import { editDocx, readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -207,5 +207,93 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   // Jamais d'éditeur du poste ; aucune requête hors du poste.
   expect(await ouvertures(app)).toEqual([]);
   expect(requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
+  await app.close();
+});
+
+/**
+ * Relecture indépendante (R4, R1) — « Mettre à jour depuis les données » (L2.3-f) : la réserve est renommée dans les données du
+ * projet après la génération ; le bouton reprend la valeur reliée dans le brouillon, la version 2 l'enregistre et ne garde aucun
+ * écart. Puis la copie de travail est modifiée dans l'éditeur du poste pendant une nouvelle saisie (S15-a) : l'enregistrement est
+ * refusé, la modification hors de Project OS devient la version 3, le brouillon est enregistré comme version 4 à partir de la 2.
+ */
+test('PV : mise à jour depuis les données, puis copie modifiée dans l’éditeur du poste pendant la saisie (version concurrente reprise)', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await observerOuverture(app);
+  await page.getByLabel('Nom de l’espace').fill('Recette paie');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette paie'));
+  await page.getByLabel('Votre nom').fill('Camille');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette paie');
+
+  await api(page, 'methods.importDefinition', { definition: methodePV('test.pv') });
+  const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Paie agents', methodKey: 'test.pv' })).id;
+  const tpl = await api<{ id: string; versions: { id: string }[] }>(page, 'documents.addFromLibrary', { libraryKey: 'generique.pv_recette' });
+  await api(page, 'documents.associateTemplate', { templateId: tpl.id, methodKey: 'test.pv', typeKey: 'document' });
+  await api(page, 'documents.setBindings', { versionId: tpl.versions[0]!.id, bindings: PV_BINDINGS });
+  const templateId = (await api<{ id: string }>(page, 'documents.publishTemplateVersion', { versionId: tpl.versions[0]!.id })).id;
+  const mk = (typeKey: string, title: string, fields: Record<string, unknown> = {}) => api<ItemLite & { rev: number }>(page, 'items.create', { projectId, typeKey, title, fields });
+  const c1 = await mk('campagne', 'Recette paie', { debut: '2031-10-01', fin: '2031-10-31' });
+  const t1 = await mk('cas_test', 'Calcul du net', { niveau: 'validation' });
+  const e1 = await mk('execution', 'Exécution du calcul du net', { cas_test: t1.id, campagne: c1.id });
+  const r1 = await mk('reserve', 'Bulletin de décembre à revoir', { campagne: c1.id });
+  const g = await api<{ document: { item: { id: string; ref: string } } }>(page, 'documents.generate', {
+    projectId,
+    templateId,
+    title: 'PV recette paie',
+    restrictLists: [
+      { typeKey: 'execution', itemIds: [e1.id] },
+      { typeKey: 'reserve', itemIds: [r1.id] },
+    ],
+  });
+  const documentId = g.document.item.id;
+  const ref = g.document.item.ref;
+  // La réserve est renommée dans les données du projet après la génération.
+  await api(page, 'items.update', { id: r1.id, rev: r1.rev, title: 'Bulletin de décembre corrigé, à revoir' });
+
+  await page.getByRole('button', { name: 'Paie agents' }).first().click();
+  await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
+  await page.locator(`.documents-row[data-item-ref="${ref}"]`).click();
+  const docView = page.locator(`.documents-document[data-document-ref="${ref}"]`);
+  await docView.getByTestId('document-native').click();
+  let editor = page.getByTestId('native-editor');
+  await editor.getByTestId('native-start').click();
+  const reservesTable = editor.locator('[data-native-table]').nth(1);
+  const n = Number(await reservesTable.getAttribute('data-native-table')) + 1;
+  const cellule = reservesTable.getByLabel(`Intitulé — ligne 1 du tableau ${n}`);
+  await expect(cellule).toHaveValue('Bulletin de décembre à revoir');
+  await editor.getByRole('button', { name: 'Mettre à jour depuis les données' }).click();
+  await expect(editor.locator('[data-native-notice]')).toContainText('1 valeur reliée reprise des données');
+  await expect(cellule).toHaveValue('Bulletin de décembre corrigé, à revoir');
+  await editor.getByTestId('native-save').click();
+  await expect(page.getByText('Version 2 enregistrée (les versions précédentes sont conservées)')).toBeVisible();
+  let detail = await api<{ workingPath: string; versions: (Version & { source: string })[] }>(page, 'documents.get', { documentId });
+  expect(readPart(detail.versions[1]!.absolutePath)).toContain('Bulletin de décembre corrigé, à revoir');
+  const ecarts = await api<{ unavailable: string | null; divergences: unknown[] }>(page, 'documents.divergences', { documentId, versionId: detail.versions[1]!.id });
+  expect(ecarts).toEqual({ ...ecarts, unavailable: null, divergences: [] });
+
+  // Nouvelle saisie sur la version 2 ; pendant ce temps, la copie de travail est modifiée dans l'éditeur du poste.
+  editor = page.getByTestId('native-editor');
+  await expect(editor).toHaveAttribute('data-native-version', '2');
+  await editor.getByTestId('native-start').click();
+  const decision = editor.getByLabel('Décision', { exact: true });
+  await decision.fill('prononcée');
+  editDocx(detail.workingPath, (xml, name) => (name === 'word/document.xml' ? xml.replace('<w:sectPr>', '<w:p><w:r><w:t>Paragraphe ajouté dans Word</w:t></w:r></w:p><w:sectPr>') : xml));
+  await editor.getByTestId('native-save').click();
+  const conflict = editor.locator('[data-native-conflict="3"]');
+  await expect(conflict).toContainText('modifiée hors de Project OS (éditeur du poste) : cette modification vient d’être enregistrée comme version 3. Votre brouillon n’a pas été enregistré');
+  await expect(decision).toHaveValue('prononcée');
+  await conflict.getByRole('button', { name: 'Voir la version 3' }).click();
+  await expect(editor.getByTestId('native-other')).toContainText('Paragraphe ajouté dans Word');
+  await shot(page, 'doca-pv-copie-modifiee');
+  await conflict.getByRole('button', { name: 'Enregistrer mon brouillon comme version 4' }).click();
+  await expect(page.getByText('Version 4 enregistrée (les versions précédentes sont conservées)')).toBeVisible();
+  detail = await api(page, 'documents.get', { documentId });
+  expect(detail.versions.map((v) => [v.version, v.source])).toEqual([[1, 'generated'], [2, 'imported'], [3, 'external'], [4, 'imported']]);
+  expect(detail.versions[3]!.note).toBe('Modifiée dans Project OS à partir de la version 2');
+  expect(readPart(detail.versions[2]!.absolutePath)).toContain('Paragraphe ajouté dans Word');
+  expect(readPart(detail.versions[3]!.absolutePath)).toContain('prononcée');
+  expect(await ouvertures(app)).toEqual([]);
   await app.close();
 });
