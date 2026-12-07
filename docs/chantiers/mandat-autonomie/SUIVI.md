@@ -220,6 +220,25 @@ SAV-FINALISATION actif), J3b (droit nouveau, Q19), effet chiffré d'un glissemen
 - **Q25** (j3) : en équipe, un compte ne peut plus se nommer lui-même à un rôle réservé (le chef de projet pourrait sinon se nommer sponsor pour valider seul). Garder ce refus, ou seulement le tracer ? Recommandation : garder le refus.
 - **Q26** (l3-4b) : chaque édition diffusée d'un point est un document du projet, compté dans l'avancement des documents (dit dans la fenêtre). Faut-il l'exclure de l'avancement ? Recommandation : l'exclure (passage décrit sur `cockpit.ts`).
 
+### Vague 4 : inscrite le 2026-12-07 (CH-335), première vague sous D-292
+
+Une session Claude Code par tranche, créée par la coordination depuis la révision qui contient les consignes
+(`consignes/COMMUN.md` et `consignes/<code>.md`) ; branches `claude/mandat-<code>` ; lancements notés dans
+`docs/coordination/LIVRAISONS.md`. Cadrage en lecture seule de la coordination sur `ae768fef0`.
+
+| Tranche | Geste du chef de projet | Décision | Taille |
+|---|---|---|---|
+| doc-g | Modifier dans Project OS un PPTX reçu (texte, notes, cellules de tableau) et la valeur d'une cellule sans formule d'un XLSX reçu ; nouvelle version, original intact, pertes dites avant la saisie | D-289 Q1 ; Q20 provisoire | L |
+| j2b | Exclure, dans la méthode, le visa « Favorable avec réserves » pour un document attendu ; voir le nombre de sections « à rédiger » au visa et à la preuve du jalon | D-291 Q14, Q23 | M |
+| l3-5 | Diffuser un point sans fausser l'avancement (édition comptée seulement si son document est prévu par la méthode) ; le point garde le responsable de chaque retard | D-291 Q26 ; D-290 Q13 | L |
+| j3b | « Préparer la demande de décision… » : message à copier pour le décideur nommé d'un jalon, sans écriture | D-290 Q19 | S à M |
+
+Lectures de la coordination, réversibles : « document prévu par la méthode » = élément porteur d'un document attendu ; nom
+du responsable tel qu'il est écrit dans l'élément ; seuls les points nouveaux portent le nom et l'exclusion ; pas de message
+sans décideur nommé. Reportés : l3-5b (ranger une édition sur le porteur d'un document attendu), l3-5c (portefeuille et
+nombres d'éléments à la génération des documents), liste des commentaires d'un DOCX annoté (S14-a), « Paragraphe N (à
+rédiger) » de l'éditeur natif (passage après doc-g et j2b). Q2 et Q12 restent des limites écrites.
+
 ### Questions au propriétaire (arbitrages indispensables)
 
 **Réponses du 2026-12-07 (D-289)** : Q1 « Modifs ciblées » ; Q3 « Refus et nommer » ; Q6 « Oui, si partagé » ; Q4 : « il faut que tout soit possible depuis le poste, l'outil est que pour le chef de projet dans sa V1 donc pas de serveur ou autre tout doit être intégré et disponible depuis un poste windows » → V1 sur un seul poste Windows, sans serveur ; salle à distance avec invités par Internet et exigences d'équipe : hors V1. Q2, Q5, Q7 à Q12 : ouvertes.
