@@ -20,7 +20,7 @@ import { ProjectTabBar } from './tab-bar/ProjectTabBar';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { documentGenerator, projectTabs } from '../registry';
-import { takePreparedOpening, type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
+import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
 import { projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
@@ -150,7 +150,6 @@ export function ProjectPage({
   const closeDocRequest = () => setDocRequest(null);
   useEffect(() => setDocRequest(null), [projectId]);
 
-  const projectOfCtx = detail.data?.project.id ?? projectId;
   const ctx: ProjectContext | null = useMemo(
     () =>
       detail.data && items.data
@@ -171,11 +170,10 @@ export function ProjectPage({
                     afterLeaveGuards(() => setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) }));
                   },
             // Onglets propres à l'écran du projet (« Fiche projet », « Historique ») atteints aussi par leur clé (R11).
-            // Tranche l3-1b : le paramètre d'ouverture est donné, ou déposé dans le même geste par `prepareReportOf` (pris tout de
-            // suite, avant la garde de sortie : un geste abandonné ne laisse aucun choix en attente).
-            showTab: (tabKey, given) => {
-              const value = given ?? takePreparedOpening(projectOfCtx);
-              afterLeaveGuards(() => goTab(SCREEN_TABS.has(tabKey) ? tabKey : `tab:${tabKey}`, value));
+            // Tranche l3-1b : le paramètre d'ouverture est donné par l'appelant (« Préparer le rapport » : `{ reportId }`) ; un geste
+            // abandonné à la garde de sortie ne laisse aucun choix en attente.
+            showTab: (tabKey, opening) => {
+              afterLeaveGuards(() => goTab(SCREEN_TABS.has(tabKey) ? tabKey : `tab:${tabKey}`, opening));
             },
             showView: (viewKey) => {
               afterLeaveGuards(() => goTab(`view:${viewKey}`));

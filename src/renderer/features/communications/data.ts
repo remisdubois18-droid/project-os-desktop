@@ -31,19 +31,12 @@ export interface ChosenPoint {
   snapshot: readonly ReportSnapshotItem[];
 }
 
-/** Clé du standard repris par l'onglet ouvert sur un point choisi (texte « Rapport d'avancement ou de comité », BAO-7). */
-export const REPORT_STANDARD_KEY = 'rapport_comite';
-
 /**
- * Tranche l3-1b : texte à sélectionner à l'ouverture sur un point choisi — la copie du projet du standard « rapport_comite »,
- * non archivée ; s'il y en a plusieurs, la plus récemment modifiée (ordre de `communications.list`). Aucune : `null`, l'onglet
- * propose alors « Ajouter ce standard », déjà réglé sur ce standard.
- * Même règle que les exports Word et PDF du point (`reportTemplate`, src/backend/modules/reports/service.ts) ; une fonction commune
- * aux deux reste à poser (note de livraison l3-1b, « Points ouverts »).
+ * Tranche l3-1b : texte à sélectionner à l'ouverture sur un point choisi — la copie du projet du standard « rapport_comite » qui fait
+ * foi (`reportStandardCopy`, règle commune avec les exports Word et PDF du point, src/core/communications/library.ts) ; aucune :
+ * l'onglet propose « Ajouter ce standard », déjà réglé sur ce standard.
  */
-export function reportStandardCopy<T extends { standardKey: string | null; archived: boolean }>(records: readonly T[]): T | null {
-  return records.find((r) => r.standardKey === REPORT_STANDARD_KEY && !r.archived) ?? null;
-}
+export { REPORT_STANDARD_KEY, reportStandardCopy } from '../../../core/communications';
 
 /** Point vide : parties « à compléter » (point disparu, illisible ou en cours de lecture), jamais le dernier point à sa place. */
 const EMPTY_POINT: ChosenPoint = { reportDate: null, context: null, frozen: null, snapshot: [] };

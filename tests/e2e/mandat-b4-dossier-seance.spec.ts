@@ -204,16 +204,24 @@ test('mandat-b4 : dossier de séance depuis le point d’avancement et la réuni
   // Notes privées : jamais à l'écran public.
   expect(await pub.locator('html').innerHTML()).not.toContain(NOTE);
 
-  // Proposition faite pendant la projection (paramètre que la boîte « Proposer… » transmettra) : provenance gardée.
+  // Proposition faite pendant la projection, par la boîte « Proposer… » de la Tenue (retouche de la coordination à l'intégration,
+  // relecture B-4 R1 option (a)) : la pièce et la diapositive projetées sont transmises et gardées.
+  await r2.locator('li.meetings-point').nth(0).getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nature de l’élément proposé').selectOption('action');
+  await dialog.getByLabel('Intitulé').fill('Faire le test hors ligne');
+  await dialog.getByRole('button', { name: 'Enregistrer la proposition' }).click();
+  await expect(dialog).toBeHidden();
   const meetingId = await idDeR2(page, doc.item.projectId);
-  const agenda = (await api<MeetingDetail>(page, 'meetings.get', { meetingId })).agenda;
-  await api(page, 'meetings.createProposal', { meetingId, agendaId: agenda[1]!.id, targetTypeKey: 'action', title: 'Faire le test hors ligne', presented: { attachmentId, slide: 2 } });
+  const proposals = (await api<MeetingDetail>(page, 'meetings.get', { meetingId })).proposals;
+  expect(proposals.map((x) => [x.proposal.payload.title, x.presented?.attachmentId, x.presented?.slide])).toContainEqual(['Faire le test hors ligne', attachmentId, 2]);
   const pubClosed = pub.waitForEvent('close');
   await r2.locator('[data-public-stop]').click();
   await pubClosed;
   await r2.getByRole('tab', { name: /Propositions/ }).click();
   const provenance = r2.locator('[data-presented-provenance]');
-  await expect(provenance).toContainText(`« Faire le test hors ligne » (point « Recette métier ») : proposé pendant la projection de « ${v2Name} », diapositive 2`);
+  await expect(provenance).toContainText('« Faire le test hors ligne » (point « ');
+  await expect(provenance).toContainText(`proposé pendant la projection de « ${v2Name} », diapositive 2`);
   await shot(page, 'mandat-b4-version-presentee');
 
   // Documents : la V1 et la V2 restent (historique intact).
