@@ -90,9 +90,14 @@ describe('L1-B : l’assistant crée la réunion de départ en un seul appel, da
     const running = { current: false };
     const a = createStarterItems({ def, projectId: 'p1', pending: [items[1]!], asked, outcomes: {}, running });
     const b = createStarterItems({ def, projectId: 'p1', pending: [items[1]!], asked, outcomes: {}, running });
-    expect(await b).toBeNull();
+    // Le second lancement doit rendre la main sans attendre la porte (`null` dès les microtâches). On ne l'attend donc pas
+    // seul : course contre un minuteur nul, puis la porte est ouverte avant toute assertion. Sans garde, `b` envoie lui
+    // aussi et reste bloqué à la porte : échec d'assertion net (« en attente » au lieu de `null`), pas un dépassement de délai.
+    const second = await Promise.race([b, new Promise((r) => setTimeout(r, 0, 'en attente'))]);
     open();
-    expect(await a).toEqual({ lancement: { ok: true } });
+    const [first] = await Promise.all([a, b]);
+    expect(second).toBeNull();
+    expect(first).toEqual({ lancement: { ok: true } });
     expect(schedules()).toHaveLength(1);
     expect(running.current).toBe(false);
     // Garde relâchée après un échec aussi : l'essai suivant part.
