@@ -81,12 +81,47 @@ ici n'a été rouvert par Word.
    projet sont signalées, à reprendre par **Régénérer depuis le modèle**.
 8. Bornes : 16 Mio par fichier, 2 000 blocs, 2 000 lignes, 30 colonnes, 20 000 caractères par bloc.
 
-## Vérifications exécutées (résultats ci-dessous, section « Résultats »)
+## Vérifications exécutées (Linux, 2026-12-07)
+
+- Rouge d'abord : `tests/integration/documents-natif.test.ts` sur la base (`src` de `d826d5f7d`) : 11 échecs sur 11 ; e2e
+  `documents-natif-pv.spec.ts` construit sur la base : échec (aucun « Modifier dans Project OS »).
+- Vert : intégration 11/11 ; e2e 1/1 (application construite, `PROJECT_OS_REQUIRE_ACCESS=1`) avec ses voisins `bao14-recette`,
+  `bao21-visa`, `documents`, `b1-visionneuse`, `documents-export-pdf`, `fin-b1-editeur` : 15 réussis, 1 sauté (cas manuel
+  `B1_SANS_LIBREOFFICE`) ; `npm run typecheck` sans erreur ; `tests/unit-web` 473 fichiers verts.
+- Suites complètes : `tests/unit` 1 197 fichiers verts, 3 rouges — `recette-windows-flux` (rouge aussi sur la base, sans lien) et
+  `equipe-droits-g0-contrat`, `equipe-droits-s2b-totaux` (attendus : trois méthodes sans précision d'accès) ; `tests/integration`
+  1 018 verts, 2 rouges attendus pour la même raison (`f3b-garde-inventaire`, `recovery-fields-inventory` : écriture nouvelle non
+  classée). Tous les cinq passent dès les passages ci-dessous.
+- Mutations (l'essai rougit, puis restauration) : garde de version concurrente retirée ; bloc verrouillé non exigé ; lien jamais
+  recalé ; PDF interne sans refus des blocs verrouillés ; marqueur de valeur absente ignoré (intégration) ; marqueur ignoré à
+  l'écran (e2e rouge : « Décision : (à compléter) » absent).
+- Panne : arrêt de l'écriture du fichier de version (dossier à la place du fichier) → aucune ligne, aucun fichier, copie de travail
+  inchangée, réessai réussi. Version concurrente : API et écran. Accès limité : un compte sans le projet n'obtient ni blocs ni
+  export ni version ; un lecteur des documents n'enregistre rien.
+- Défaut trouvé par l'e2e et corrigé : une version arrivée pendant la saisie remontait l'éditeur et effaçait le brouillon ; la
+  version lue est désormais épinglée et la base de l'enregistrement figée au début de la modification.
 
 ## Passages demandés à la coordination (fichiers non attribués, non touchés)
 
-Voir le compte structuré (`openQuestions`) : précisions d'accès des trois méthodes, classement des champs de récupération,
-listes figées des essais d'accès, ligne de `docs/CONTRACTS.md` § 8.
+1. `src/core/access/catalog.ts`, après `'documents.readDiagram'` :
+   `'documents.readNative': r('Lire un document en blocs (édition dans Project OS)', 'documents', item('documentId')),`
+   `'documents.saveNativeVersion': w('Enregistrer une version modifiée dans Project OS', 'documents', item('documentId')),`
+   `'documents.exportNative': r('Exporter un document sans programme tiers (DOCX, PDF)', 'documents', item('documentId')),`
+2. `src/core/access/domains.ts` : `documents:view` + `documents.exportNative`, `documents.readNative` ; `documents:edit` +
+   `documents.saveNativeVersion` (mêmes ajouts dans les listes figées de `tests/unit/equipe-droits-g1a-compilation.test.ts` et,
+   s'il les énumère, `tests/integration/equipe-droits-g1a-sens-inchange.test.ts`).
+3. `src/core/access/profiles.ts`, après `'documents.saveDiagramVersion'` : « documents/service.ts `saveNativeVersion` : ajoute une
+   version DOCX modifiée dans Project OS (`INSERT`, fichier `vN` neuf ; refus si la base n'est pas la dernière version) ; les
+   versions d'avant restent ; seule la copie de travail est remplacée. »
+4. `src/backend/modules/sync/recovery-fields.ts`, après `'documents.saveDiagramVersion'` : `'documents.saveNativeVersion': create('note'),`
+   (et le compte 267 → 268 du commentaire de `tests/unit/t10-sans-methode-ecriture.test.ts`).
+5. `tests/integration/f3b-garde-inventaire.test.ts` l. 98 : ajouter `'documents.saveNativeVersion'` (garde `assertDocWritable`).
+6. `tests/unit/equipe-droits-s2b-totaux.test.ts` : totaux recalculés après le point 1 (`TOTAL` 678 → 681).
+7. `docs/CONTRACTS.md` § 8 : « 2026-12-07 | Module `documents` (MANDAT-AUTONOMIE, Doc-A, D-288) | Ajout `documents.readNative`,
+   `documents.saveNativeVersion` (`baseVersion` exigée, `sourceVersion` facultative, `CONFLICT` avec `details.latestVersion`),
+   `documents.exportNative` (`docx`, `pdf`) ; types `NativeBlock`, `NativeLink`, `NativeSpan`, `NativeDocument`, `NativeEditBlock`,
+   `NATIVE_LIMITS`, `NATIVE_EXPORT_FORMATS` ; `PrintDocument.body` facultatif | Additif ; aucune migration (version rangée
+   `imported`) ».
 
 ## Limites
 
