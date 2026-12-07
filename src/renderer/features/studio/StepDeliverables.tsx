@@ -3,11 +3,14 @@
  * obligation (« Obligatoire » : le passage est refusé tant qu'il n'est pas fourni ; « Facultatif » : jamais), une catégorie et, s'il y en
  * a, le point de validation qui le demande ; sans point, il est contrôlé à la sortie de l'étape (à la clôture pour la fin du projet).
  * Sans droit d'écrire, rien ne s'édite : tout reste écrit. Aucune clé ni aucun identifiant à l'écran.
+ * Mandat D-288 (L2.4-a) : « Preuve exigée au jalon » — déclaration simple (par défaut, comportement d'avant), pièce obligatoire,
+ * version identifiée ou visas nominatifs des rôles choisis, sur la version courante ou la version validée.
  */
 import { useState } from 'react';
 import { linkedTemplate, templateChoices } from '../../../core/documents/template-serving';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import type { Deliverable } from '../../../core/contracts/method-v2';
+import type { Deliverable, DeliverableEvidence, EvidenceLevel, VisaTarget } from '../../../core/contracts/method-v2';
+import { EVIDENCE_LABELS, evidenceOf, VISA_TARGET_LABELS, withDeliverableEvidence } from '../../../core/domain/obligations';
 import {
   addCategory,
   addDeliverable,
@@ -27,6 +30,16 @@ import { useCan } from './ArchiveDialogs';
 
 const OBLIGATION_LABELS = { required: 'Obligatoire', optional: 'Facultatif' } as const;
 const EXIT_CHOICE = 'La sortie de l’étape';
+const LEVELS: readonly EvidenceLevel[] = ['state', 'file', 'version', 'visa'];
+
+/** Preuve exigée au jalon en toutes lettres (mandat D-288, L2.4-a) ; déclaration simple : rien à dire (comportement d'avant). */
+export function evidenceText(def: MethodDefinition, d: Deliverable): string | null {
+  const e = evidenceOf(d);
+  if (e.level === 'state') return null;
+  if (e.level !== 'visa') return EVIDENCE_LABELS[e.level];
+  const label = (key: string) => (def.projectRoles ?? []).find((r) => r.key === key)?.label ?? 'rôle absent de la méthode';
+  return `${EVIDENCE_LABELS.visa} (${e.visaRoles.map(label).join(', ') || 'aucun rôle'}) ${VISA_TARGET_LABELS[e.visaOf]}`;
+}
 
 export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: MethodDefinition; stepKey: string | null; canEdit: boolean; onChange: (def: MethodDefinition) => void }) {
   // Dernier refus ou dernière information de l'écran : il disparaît à l'action suivante.
@@ -62,6 +75,12 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
     if ('refused' in r) setRefusal(r.refused);
     else apply(r.def);
   };
+  const roles = def.projectRoles ?? [];
+  const setEvidence = (d: Deliverable, evidence: DeliverableEvidence | null) => {
+    const r = withDeliverableEvidence(def, d.id, evidence);
+    if ('refused' in r) setRefusal(r.refused);
+    else apply(r.def);
+  };
 
   return (
     <div className="studio-step-deliverables" data-step-deliverables>
@@ -84,6 +103,7 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
               <strong>{d.label}</strong> — {OBLIGATION_LABELS[d.obligation]}
               {categoryName(d) ? ` — ${categoryName(d)}` : ''}
               {pointName(d) ? ` — demandé pour « ${pointName(d)} »` : ''}
+              {evidenceText(def, d) ? ` — preuve exigée : ${evidenceText(def, d)}` : ''}
               {linkedTemplate(templates.data ?? [], d.id) ? ` — modèle « ${linkedTemplate(templates.data ?? [], d.id)!.name} »` : ''}
             </p>
           );
@@ -153,6 +173,64 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
                     ))}
                   </select>
                 </label>
+              )}
+              <label className="studio-inline-label">
+                Preuve exigée au jalon{' '}
+                <select
+                  aria-label={`Preuve exigée au jalon pour le document « ${d.label} »`}
+                  value={evidenceOf(d).level}
+                  onChange={(e) => {
+                    const level = e.target.value as EvidenceLevel;
+                    const current = evidenceOf(d);
+                    setEvidence(d, level === 'visa' ? { level, visaRoles: [...current.visaRoles], visaOf: current.visaOf } : { level });
+                  }}
+                >
+                  {LEVELS.map((l) => (
+                    <option key={l} value={l}>
+                      {EVIDENCE_LABELS[l]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {evidenceOf(d).level === 'visa' && (
+                <fieldset className="studio-inline-label" data-visa-roles>
+                  <legend>Visas attendus</legend>
+                  {roles.length === 0 && <span className="small muted">Aucun rôle de projet dans la méthode : ajoutez-en un dans « Rôles du projet ».</span>}
+                  {roles.map((r) => {
+                    const e = evidenceOf(d);
+                    const checked = e.visaRoles.includes(r.key);
+                    return (
+                      <label key={r.key} className="small">
+                        <input
+                          type="checkbox"
+                          aria-label={`Visa du rôle « ${r.label} » pour le document « ${d.label} »`}
+                          checked={checked}
+                          onChange={() => setEvidence(d, { level: 'visa', visaRoles: checked ? e.visaRoles.filter((k) => k !== r.key) : [...e.visaRoles, r.key], visaOf: e.visaOf })}
+                        />{' '}
+                        {r.label}
+                      </label>
+                    );
+                  })}
+                  {/* Rôle cité mais retiré de la méthode : montré, jamais effacé en silence (la validation le signale). */}
+                  {evidenceOf(d)
+                    .visaRoles.filter((k) => !roles.some((r) => r.key === k))
+                    .map((k) => (
+                      <span key={k} className="small muted">
+                        Rôle absent de la méthode{' '}
+                      </span>
+                    ))}
+                  <label className="small">
+                    Version visée{' '}
+                    <select
+                      aria-label={`Version visée pour le document « ${d.label} »`}
+                      value={evidenceOf(d).visaOf}
+                      onChange={(ev) => setEvidence(d, { level: 'visa', visaRoles: [...evidenceOf(d).visaRoles], visaOf: ev.target.value as VisaTarget })}
+                    >
+                      <option value="current">La version courante</option>
+                      <option value="validated">La version validée</option>
+                    </select>
+                  </label>
+                </fieldset>
               )}
               <label className="studio-inline-label">
                 Description{' '}

@@ -14,7 +14,14 @@ import {
   deliverableStatuses,
   providesDeliverable,
   statusesAt,
+  carrierEvidence,
+  evidenceOf,
+  withDeliverableEvidence,
+  type DocumentEvidenceFacts,
+  type EvidenceSources,
 } from '../../src/core/domain/obligations';
+import { MethodDefinitionV2Schema } from '../../src/core/contracts/method-v2';
+import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 
 type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -216,3 +223,129 @@ describe('g33 (D-195, revue) — éléments encore en cours parmi les porteurs',
   });
 });
 
+
+/* ------------------------------------------------------------------ Mandat D-288, lot 2 point 4 : preuve exigée au jalon (L2.4) */
+
+describe('L2.4-a — le membre « evidence » : facultatif, fermé, absent = déclaration simple', () => {
+  it('le schéma accepte les quatre niveaux, refuse une clé inconnue et un niveau inconnu', () => {
+    const avec = (evidence: unknown) => {
+      const d: Souple = structuredClone(DEF);
+      d.deliverables[0].evidence = evidence;
+      return MethodDefinitionV2Schema.safeParse(d).success;
+    };
+    for (const level of ['state', 'file', 'version']) expect(avec({ level }), level).toBe(true);
+    expect(avec({ level: 'visa', visaRoles: ['sponsor'], visaOf: 'validated' })).toBe(true);
+    expect(avec({ level: 'signature' })).toBe(false);
+    expect(avec({ level: 'file', autre: 1 })).toBe(false);
+    expect(avec({ level: 'visa', visaOf: 'toutes' })).toBe(false);
+  });
+
+  it('absent : niveau « déclaration » ; visa sans cible : la version courante', () => {
+    expect(evidenceOf({})).toEqual({ level: 'state', visaRoles: [], visaOf: 'current' });
+    expect(evidenceOf({ evidence: { level: 'visa', visaRoles: ['a'] } })).toEqual({ level: 'visa', visaRoles: ['a'], visaOf: 'current' });
+    // Des rôles sans le niveau « visa » ne sont jamais lus.
+    expect(evidenceOf({ evidence: { level: 'file', visaRoles: ['a'] } }).visaRoles).toEqual([]);
+  });
+
+  it('les méthodes fournies ne portent aucune preuve : leur lecture et leurs obligations ne changent pas (L2.4-i)', () => {
+    expect(JSON.stringify(DEF)).not.toContain('"evidence"');
+    expect(deliverableStatuses(MODEL, [item()]).every((x) => x.evidence.level === 'state' && x.evidence.gaps.length === 0)).toBe(true);
+  });
+
+  it('Studio : régler, changer et retirer la preuve ; rôle neuf inconnu refusé ; « déclaration » retire le membre', () => {
+    const d: Souple = structuredClone(DEF);
+    d.projectRoles = [{ key: 'sponsor', label: 'Sponsor' }];
+    const r1 = withDeliverableEvidence(d, 'doc_pv', { level: 'visa', visaRoles: ['sponsor', 'sponsor'], visaOf: 'validated' });
+    expect('def' in r1 && r1.def.deliverables!.find((x) => x.id === 'doc_pv')!.evidence).toEqual({ level: 'visa', visaRoles: ['sponsor'], visaOf: 'validated' });
+    expect(withDeliverableEvidence(d, 'doc_pv', { level: 'visa', visaRoles: ['comite'] })).toEqual({ refused: 'Ce rôle de projet n’existe pas dans la méthode.' });
+    const r2 = withDeliverableEvidence((r1 as { def: MethodDefinition }).def, 'doc_pv', { level: 'file', visaRoles: ['sponsor'] });
+    expect('def' in r2 && r2.def.deliverables!.find((x) => x.id === 'doc_pv')!.evidence).toEqual({ level: 'file' });
+    const r3 = withDeliverableEvidence((r2 as { def: MethodDefinition }).def, 'doc_pv', { level: 'state' });
+    expect('def' in r3 && 'evidence' in r3.def.deliverables!.find((x) => x.id === 'doc_pv')!).toBe(false);
+    expect(withDeliverableEvidence(d, 'inconnu', null)).toEqual({ refused: 'Ce document n’existe plus.' });
+  });
+
+  it('validation : visa sans rôle, rôle absent, rôles sans niveau visa, sorte sans fichier : bloquants, au chemin du membre', () => {
+    const d: Souple = structuredClone(DEF);
+    d.projectRoles = [{ key: 'sponsor', label: 'Sponsor' }];
+    const issues = (evidence: unknown, documentaire = true) => {
+      const x: Souple = structuredClone(d);
+      x.deliverables[0].evidence = evidence;
+      if (documentaire) x.objectTypes.find((t: Souple) => t.key === 'livrable').traits.push('document');
+      return validateMethodDefinition(x).issues.filter((i: Souple) => String(i.path).includes('evidence'));
+    };
+    expect(issues({ level: 'visa', visaRoles: [] }).map((i: Souple) => i.path)).toEqual(['deliverables[0].evidence.visaRoles']);
+    expect(issues({ level: 'visa', visaRoles: ['comite'] })[0]!.message).toContain('rôle de projet absent');
+    expect(issues({ level: 'visa', visaRoles: ['sponsor'] })).toEqual([]);
+    expect(issues({ level: 'state', visaOf: 'current' })[0]!.path).toBe('deliverables[0].evidence.level');
+    // « livrable » de la méthode fournie n'a pas le trait « document » : aucune pièce ne peut y être déposée.
+    expect(issues({ level: 'file' }, false)[0]!.message).toContain('ne porte pas de fichier');
+    expect(issues({ level: 'state' }, false)).toEqual([]);
+  });
+});
+
+describe('L2.4-c à L2.4-g — jugement d’un porteur (une seule règle, lue par le noyau et par l’écran)', () => {
+  const role = (person: string | null, accountId: string | null = null): Pick<EvidenceSources, 'role'> => ({ role: (key) => ({ key, label: 'Sponsor', person, accountId }) });
+  const facts = (over: Partial<DocumentEvidenceFacts> = {}): DocumentEvidenceFacts => ({ versions: 1, currentVersion: 1, lastValidatedVersion: 1, circuits: [], ...over });
+  const visa = (version: number, verdict: string | null, accountId: string | null = 'acc_lucie', name = 'Lucie', state: 'open' | 'closed' | 'withdrawn' = 'open') => ({ version, state, reviewers: [{ accountId, name, verdict }] });
+  const VISA = { evidence: { level: 'visa' as const, visaRoles: ['sponsor'] } };
+
+  it('pièce : aucun fichier, puis fichier ; pièce illisible : jamais fournie (repli fermé)', () => {
+    const d = { evidence: { level: 'file' as const } };
+    expect(carrierEvidence(d, true, facts({ versions: 0, currentVersion: null }), undefined).gaps.map((g) => g.kind)).toEqual(['file']);
+    expect(carrierEvidence(d, true, facts(), undefined)).toEqual({ gaps: [], version: 1 });
+    expect(carrierEvidence(d, true, undefined, undefined).gaps.map((g) => g.kind)).toEqual(['unreadable']);
+    expect(carrierEvidence(d, false, facts(), undefined).gaps.map((g) => g.kind)).toEqual(['state']);
+  });
+
+  it('version identifiée : version à examiner, validation avant tout fichier ; preuve = la version validée', () => {
+    const d = { evidence: { level: 'version' as const } };
+    expect(carrierEvidence(d, true, facts({ currentVersion: 3, versions: 3, lastValidatedVersion: 3 }), undefined)).toEqual({ gaps: [], version: 3 });
+    expect(carrierEvidence(d, true, facts({ currentVersion: 2, versions: 2 }), undefined).gaps[0]!.text).toBe('version 2 à examiner, la version validée est la 1');
+    expect(carrierEvidence(d, true, facts({ lastValidatedVersion: null }), undefined).gaps.map((g) => g.kind)).toEqual(['validation']);
+  });
+
+  it('visa de la version courante : V1 visée puis V2 créée → manquant sur V2, « visé en version 1 seulement » ; V2 visée → preuve V2', () => {
+    const lucie = role('Lucie', 'acc_lucie');
+    expect(carrierEvidence(VISA, true, facts({ circuits: [visa(1, 'favorable')] }), lucie)).toEqual({ gaps: [], version: 1 });
+    const v2 = facts({ versions: 2, currentVersion: 2, circuits: [visa(1, 'favorable', 'acc_lucie', 'Lucie', 'closed')] });
+    expect(carrierEvidence(VISA, true, v2, lucie).gaps[0]!.text).toBe('visa de Lucie (« Sponsor ») manquant sur la version 2, visé en version 1 seulement');
+    expect(carrierEvidence(VISA, true, { ...v2, circuits: [visa(2, 'favorable_with_reserves'), ...v2.circuits!] }, lucie)).toEqual({ gaps: [], version: 2 });
+  });
+
+  it('visa de la version validée : la V1 validée et visée reste la preuve après une V2', () => {
+    const d = { evidence: { level: 'visa' as const, visaRoles: ['sponsor'], visaOf: 'validated' as const } };
+    expect(carrierEvidence(d, true, facts({ versions: 2, currentVersion: 2, circuits: [visa(1, 'favorable')] }), role('Lucie', 'acc_lucie'))).toEqual({ gaps: [], version: 1 });
+  });
+
+  it('identité : compte attribué → même compte (un homonyme ne compte pas) ; sans compte → même nom, relecteur sans compte', () => {
+    expect(carrierEvidence(VISA, true, facts({ circuits: [visa(1, 'favorable', 'acc_autre', 'Lucie')] }), role('Lucie', 'acc_lucie')).gaps.map((g) => g.kind)).toEqual(['visa']);
+    expect(carrierEvidence(VISA, true, facts({ circuits: [visa(1, 'favorable', null, ' Dominique  Durand')] }), role('Dominique Durand')).gaps).toEqual([]);
+    expect(carrierEvidence(VISA, true, facts({ circuits: [visa(1, 'favorable', 'acc_x', 'Dominique Durand')] }), role('Dominique Durand')).gaps.map((g) => g.kind)).toEqual(['visa']);
+  });
+
+  it('défavorable, circuit retiré, rôle non attribué, visas illisibles : jamais une preuve', () => {
+    const lucie = role('Lucie', 'acc_lucie');
+    expect(carrierEvidence(VISA, true, facts({ circuits: [visa(1, 'unfavorable')] }), lucie).gaps[0]!.text).toBe('visa défavorable de Lucie (« Sponsor ») sur la version 1');
+    expect(carrierEvidence(VISA, true, facts({ circuits: [visa(1, 'favorable', 'acc_lucie', 'Lucie', 'withdrawn')] }), lucie).gaps.map((g) => g.kind)).toEqual(['visa']);
+    expect(carrierEvidence(VISA, true, facts(), role(null)).gaps[0]!.text).toBe('rôle « Sponsor » non attribué');
+    expect(carrierEvidence(VISA, true, facts({ circuits: undefined }), lucie).gaps.map((g) => g.kind)).toEqual(['unreadable']);
+  });
+
+  it('L2.4-h : le prérequis dit le manque entre parenthèses ; un porteur suffit, la couverture compte les porteurs qui font preuve', () => {
+    const d: Souple = structuredClone(DEF);
+    d.deliverables = [{ id: 'doc_pv', label: 'Procès-verbal de recette', phase: 'cadrage', point: 'pt_recette', typeKey: 'livrable', obligation: 'required', evidence: { level: 'file' } }];
+    const model = interpretMethod(d as MethodDefinition);
+    const a = item({ state: 'valide' });
+    const b = item({ state: 'en_redaction' });
+    const sources = (m: [string, DocumentEvidenceFacts][]): EvidenceSources => ({ documents: new Map(m), role: role(null).role });
+    const at = { kind: 'point', phaseKey: 'cadrage', pointId: 'pt_recette' } as const;
+    const sans = deliverablesCheck(statusesAt(deliverableStatuses(model, [a, b], undefined, undefined, sources([[a.id, facts({ versions: 0, currentVersion: null })]])), at))!;
+    expect(sans.detail).toBe('0 sur 1 fourni. Manquant : « Procès-verbal de recette » (aucun fichier déposé).');
+    expect(isItemCheckDetail(sans.detail)).toBe(true);
+    const avec = deliverableStatuses(model, [a, b], undefined, undefined, sources([[b.id, facts()], [a.id, facts()]]));
+    expect(avec[0]).toMatchObject({ provided: true, providedIds: [a.id], evidence: { level: 'file', gaps: [], proof: { itemId: a.id, version: 1 } } });
+    // Sans sources (module absent) : jamais fourni.
+    expect(deliverableStatuses(model, [a])[0]!.provided).toBe(false);
+  });
+});

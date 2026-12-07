@@ -47,6 +47,7 @@ import {
   type VisaVerdict,
 } from '../../../core/doc-reviews';
 import type { WorkspaceSession } from '../../workspace/session';
+import { provideReviewEvidence } from '../core/phases';
 
 interface CircuitRow {
   id: string;
@@ -231,6 +232,27 @@ export class DocReviewService {
   }
 
   /**
+   * Port de lecture de la preuve exigée au jalon (mandat D-288, L2.4-e ; `provideReviewEvidence` du noyau) : circuits de chaque
+   * document cité, avec la version visée, l'état et le visa en place de chaque relecteur. Lecture seule : le circuit ne bloque
+   * toujours rien par lui-même ; c'est le contrôle du jalon, choisi par l'auteur de la méthode, qui lit ces visas.
+   */
+  evidenceCircuits(documentIds: readonly string[]): Map<string, { version: number; state: CircuitState; reviewers: { accountId: string | null; name: string; verdict: VisaVerdict | null }[] }[]> {
+    const out = new Map<string, { version: number; state: CircuitState; reviewers: { accountId: string | null; name: string; verdict: VisaVerdict | null }[] }[]>();
+    for (const id of documentIds) {
+      const circuits = this.s.db.all<CircuitRow>('SELECT * FROM doc_review_circuits WHERE document_id = ? ORDER BY id DESC', id);
+      out.set(
+        id,
+        circuits.map((c) => ({
+          version: Number(c.version),
+          state: c.state,
+          reviewers: this.s.db.all<ReviewerRow>('SELECT * FROM doc_review_reviewers WHERE circuit_id = ? ORDER BY position, id', c.id).map((r) => ({ accountId: r.reviewer_account_id, name: r.reviewer_name, verdict: r.verdict })),
+        })),
+      );
+    }
+    return out;
+  }
+
+  /**
    * Ouvre un circuit. `detail` : le document lu par `documents.get` sous les droits de l'appel (à l'origine et au point) ; `null`
    * au rejeu d'une opération reçue, que le point a déjà acceptée.
    */
@@ -380,3 +402,6 @@ export class DocReviewService {
     return this.end(circuitId, 'withdrawn');
   }
 }
+
+// Preuve exigée au jalon (mandat D-288, L2.4-e) : le noyau lit les visas par ce port, sans importer ce module.
+provideReviewEvidence((session) => session.service('docreviews', (s) => new DocReviewService(s)));

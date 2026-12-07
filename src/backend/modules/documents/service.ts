@@ -120,6 +120,7 @@ import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/
 import type { ListRestriction } from '../../../core/contracts/api/documents';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { plural } from '../../../core/domain/text';
+import { provideDocumentEvidence } from '../core/phases';
 
 export const DOCUMENT_ENTITY = 'document';
 /**
@@ -3083,6 +3084,27 @@ export class DocumentService {
   }
 
   /**
+   * Port de lecture de la preuve exigée au jalon (mandat D-288, L2.4-c, L2.4-d ; `provideDocumentEvidence` du noyau) : pour chaque
+   * élément cité qui est un document géré, nombre de versions, version courante et version validée, par les mêmes règles que la fiche
+   * du document (`get`). Lecture seule : ni copie de travail relue, ni fichier touché ; un élément qui n'est pas un document est absent.
+   */
+  evidenceFacts(documentIds: readonly string[]): Map<string, { versions: number; currentVersion: number | null; lastValidatedVersion: number | null }> {
+    const out = new Map<string, { versions: number; currentVersion: number | null; lastValidatedVersion: number | null }>();
+    for (const id of documentIds) {
+      let c: ReturnType<DocumentService['docContext']>;
+      try {
+        c = this.docContext(id);
+      } catch (e) {
+        if (e instanceof PosError) continue;
+        throw e;
+      }
+      const rows = this.versionRows(id);
+      out.set(id, { versions: rows.length, currentVersion: rows.length > 0 ? Number(rows[rows.length - 1]!.version) : null, lastValidatedVersion: this.lastValidatedVersion(c.item, c.def, rows) });
+    }
+    return out;
+  }
+
+  /**
    * Copie de travail **modifiée** qui part d'une version plus ancienne que la dernière (une version est arrivée d'un autre
    * poste depuis) : « votre copie part de la version N ; la version M est arrivée ». Sans objet (champ absent) pour une copie
    * intacte (rafraîchie à l'ouverture) ou qui part de la dernière version.
@@ -5637,3 +5659,6 @@ export class DocumentService {
 
 /** Service des documents de la session (le même que celui du module : clé « documents »), pour `app/mount-permits.ts`. */
 export const documentServiceOf = (session: WorkspaceSession): DocumentService => session.service('documents', (s) => new DocumentService(s));
+
+// Preuve exigée au jalon (mandat D-288, L2.4) : le noyau lit les versions par ce port, sans importer ce module.
+provideDocumentEvidence((session) => documentServiceOf(session));
