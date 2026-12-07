@@ -39,3 +39,19 @@ le Gantt compte en jours de travail, dates comprises (`linkGap`). Correctif : `d
 par `critical-path.ts` et `portfolio/dependencies.ts` (période `planningSpan`, jalon `isMilestoneType`, jours de l'amont lus par le
 serveur) ; liens typés : renvoi au Gantt gardé (D-258 Q2). Aucun genre de conflit ajouté, aucun contrat changé. Essais
 `mandat-l1-dependances` (unitaire 23, intégration 9, e2e 1) ; détail et limites dans le compte de la piste.
+
+### 2026-12-07 — L1-A, reprise après relecture indépendante (branche `claude/mandat-l1a`)
+Compte rectifié : sur la base `c45633769`, l'essai unitaire de la piste donne 13 échecs sur 23 (et non 14), l'intégration 5 sur 9 ;
+le cas du mandat est reproduit (Gantt 1 jour, portefeuille 0 conflit). Réserves traitées :
+- droits sur les jours d'une personne (D-136 Q2) : essai d'intégration (espace d'équipe, Sophie ne lit qu'un projet) ; il rougit sous
+  `const name = who` et sous le retrait de `sameName` (`portfolio/service.ts`, `edgeContext`) ;
+- projet tenu par un prêt : essai d'intégration (jour fermé chez le prêteur, chômé pour le lien chez l'emprunteuse) ; il rougit quand
+  `carried === 'carried'` est neutralisé ;
+- texte affiché : `DEPENDENCY_RULES` et le guide 07 disent « si votre compte peut lire ses jours » et nomment les jours portés par un
+  prêt (essai unitaire rouge, puis vert) ;
+- e2e : la semaine du cas est repoussée tant que le lundi, le mardi ou le mercredi est chômé au calendrier de départ (mardi 1er mai 2029
+  montré rouge avec l'ancien choix, sur un essai jetable).
+Point ouvert, non appliqué : `isMilestoneType` existe encore en double (`link-timing.ts` et `gantt-model.ts`, gardé par un essai
+d'égalité sur 7 formes). Le correctif tient en une ligne (`gantt-model.ts` réexporte la fonction du noyau), mais ce fichier n'est pas
+attribué à la piste : il attend l'autorisation de la coordination.
+État : livré sur branche, à intégrer (aucune vérification sur le produit assemblé).
