@@ -328,21 +328,27 @@ export class ReportService {
     reader: { ids: ReadonlySet<string>; scope: ReportScope },
   ): Promise<{ frozen: ReportFrozen | null; context: ReportContextValues; indicators: CommitteeIndicators | null }> {
     const sections = this.readSections(project.id);
-    const frozen = this.frozenFor(project.id, r, reader.ids, sections);
+    const whole = this.readsEachItem(project.id, true);
+    const frozen = this.frozenFor(project.id, r, reader.ids, sections, whole);
     // Tranche l3-4 (L3.7-b, S31) : indicateurs de comité du point, photographie au jour du point, réduite au lecteur.
-    const indicators = pointIndicators(frozen, readableSnapshot(storedSnapshot(r).items, reader.ids), reader.scope !== null);
+    const indicators = pointIndicators(frozen, readableSnapshot(storedSnapshot(r).items, reader.ids), !whole);
     return { frozen, context: await this.contextOf(project, r, sections, reader), indicators };
   }
 
-  /** Valeurs figées du point réduites aux éléments et aux sections que le lecteur lit ; `null` : historique incomplet. */
-  private frozenFor(projectId: string, r: Row, readable: ReadonlySet<string>, sections: readonly ReportSection[]): ReportFrozen | null {
+  /**
+   * Valeurs figées du point réduites aux éléments et aux sections que le lecteur lit ; `null` : historique incomplet.
+   * Tranche l3-4 : `whole`, le lecteur lit chaque élément du projet, **supprimés compris** (`readsEachItem(…, true)`, même garde que
+   * les totaux du budget) : à lui seul les sommes de charge et de temps, les comptes sur le cliché entier (relecture R2) et le nombre
+   * de pièces supprimées depuis le point (R3). Un lecteur qui ne lit pas les supprimés lit une partie du point (sources « que votre
+   * compte lit »).
+   */
+  private frozenFor(projectId: string, r: Row, readable: ReadonlySet<string>, sections: readonly ReportSection[], whole: boolean): ReportFrozen | null {
     const stored = storedSnapshot(r);
     if (!stored.frozen || !stored.scopeKnown) return null;
     return readableFrozen(stored.frozen, readable, {
       risks: sections.includes('risks') && this.may('risks.register', projectId),
       baseline: sections.includes('baseline') && this.may('baselines.compare', projectId),
-      // Tranche l3-4 : sommes de charge et de temps de tout ce que lisait l'auteur : au seul lecteur qui lit chaque élément (supprimés compris).
-      measures: this.readsEachItem(projectId, true),
+      whole: whole ? { snapshot: stored.items } : undefined,
     });
   }
 
@@ -500,7 +506,8 @@ export class ReportService {
     const project = this.s.projects.get(r.project_id);
     const { items, scope } = await this.readableItems(project);
     const readable = new Set(items.map((i) => i.id));
-    const frozen = this.frozenFor(project.id, r, readable, sections);
+    const whole = this.readsEachItem(project.id, true);
+    const frozen = this.frozenFor(project.id, r, readable, sections, whole);
     const snapshot = readableSnapshot(storedSnapshot(r).items, readable);
     const team = await this.teamCalendar(project.id);
     const context = pointCommunicationContext({
@@ -510,7 +517,7 @@ export class ReportService {
       snapshot,
       report: await this.contextOf(project, r, sections, { ids: readable, scope }),
     });
-    const indicators = pointIndicators(frozen, snapshot, scope !== null);
+    const indicators = pointIndicators(frozen, snapshot, !whole);
     return { r, project, frozen, snapshot, indicators, context };
   }
 
@@ -534,7 +541,7 @@ export class ReportService {
     const { project, context, frozen, indicators } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
     const rendered = renderedBlocks(await this.reportTemplate(project.id), context);
     // Tranche l3-4 : indicateurs de comité et pièces du point à la suite du texte (même ajout que le PDF).
-    const blocks = [...rendered.blocks, ...pointAnnexBlocks(indicators, frozen?.pieces)];
+    const blocks = [...rendered.blocks, ...pointAnnexBlocks(indicators, frozen)];
     return this.written(target, packageBytes(minimalPackageParts(documentXmlOf(toLibraryBlocks(rendered.subject, blocks)))), 'Le rapport n’a pas pu être écrit à cet emplacement.');
   }
 
@@ -573,7 +580,7 @@ export class ReportService {
     });
     const { project, context, frozen, indicators } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
     const rendered = renderedBlocks(await this.reportTemplate(project.id), context);
-    const doc = reportPrintDocument(rendered.subject, [...rendered.blocks, ...pointAnnexBlocks(indicators, frozen?.pieces)], printedBy(new Date()));
+    const doc = reportPrintDocument(rendered.subject, [...rendered.blocks, ...pointAnnexBlocks(indicators, frozen)], printedBy(new Date()));
     // Bornes du document imprimable (lignes, cellules, octets) contrôlées par `printHtml` avant tout appel au port.
     const pdf = Buffer.from(await this.print.htmlToPdf(printHtml(doc), { orientation: 'portrait', pageSize: 'A4' }));
     if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression du rapport n’a pas produit un PDF ; rien n’a été écrit.');

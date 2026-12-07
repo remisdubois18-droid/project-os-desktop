@@ -11,6 +11,10 @@
  * - Accès limité : un compte qui ne lit que les actions n'obtient ni les sommes de charge et de temps, ni la pièce, ni la décision ;
  *   aucun refus inscrit au Journal.
  * - Rejeu (deux postes simulés) : mesures et pièces reçues gardées telles quelles ; mesures abîmées refusées.
+ * - Reprise après relecture (R2, R3, R5) : un élément et la pièce supprimés après le point ne changent pas la photographie du
+ *   lecteur qui lit tout le projet, supprimés compris (comptes sur le cliché entier ; « 1 pièce supprimée depuis le point ») ;
+ *   un lecteur qui lit chaque élément vivant mais pas les supprimés n'obtient pas les sommes ; un auteur partiel laisse les
+ *   valeurs « à compléter » (`report.get` et Word), pour tout lecteur.
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,7 +29,7 @@ import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { computeProgressMeasures } from '../../src/core/domain/cockpit';
 import { newId } from '../../src/core/domain/ids';
 import { withRecommendedDocuments } from '../../src/core/documents/recommended';
-import { INDICATOR_MEASURES_NOT_KEPT, INDICATOR_MEASURES_WITHHELD } from '../../src/core/reports';
+import { INDICATOR_AUTHOR_PARTIAL, INDICATOR_MEASURES_NOT_KEPT, INDICATOR_MEASURES_WITHHELD } from '../../src/core/reports';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -241,5 +245,92 @@ describe('mandat-l3-4 — indicateur de comité figé, pièces, situation 31', (
     expect(received.frozen?.measures).toEqual(env0.frozen['measures']);
     expect(received.frozen?.pieces).toEqual(env0.frozen['pieces']);
     expect(received.indicators!.indicators.find((i) => i.key === 'part-charge')!.value).toBe('10 %');
+  }, 90_000);
+
+  it('R2, R3 (S31) : action et pièce supprimées après le point — pour le lecteur de tout le projet (supprimés compris), photographie, Word et diaporama gardent les comptes ; la pièce est dite supprimée, sans titre', async () => {
+    const w = await world();
+    const point = await w.app.call('report.create', { projectId: w.p.id, reportDate: JAN, weather: 'watch', weatherNote: '', pieces: [w.doc.item.id] });
+    const line = `${w.doc.item.ref} — Plan de déploiement (version 1)`;
+    const before = { get: await w.app.call('report.get', { id: point.id }), word: await word(w, point.id, 'avant.docx'), deck: await deck(w, point.id, 'avant.pptx') };
+    const byKey = (g: typeof before.get) => Object.fromEntries(g.indicators!.indicators.map((i) => [i.key, `${i.value} (${i.detail}) ${i.sources.join(' ; ')}`]));
+    expect(byKey(before.get)['termines:action']).toBe('50 % (1 sur 2) éléments « Actions » du projet (2)');
+    expect(before.word).toContain(line);
+    // Après le point : l'action à 9 j et le document sont supprimés.
+    for (const id of [w.a2.id, w.doc.item.id]) await w.app.call('items.delete', { id, rev: (await w.app.call('items.get', { id })).rev });
+    const after = { get: await w.app.call('report.get', { id: point.id }), word: await word(w, point.id, 'apres.docx'), deck: await deck(w, point.id, 'apres.pptx') };
+    // Plus jamais « 100 % (1 sur 1) » à côté de « 10 % (1 j sur 10 j prévus) » : les deux chiffres restent ceux du jour du point.
+    expect(after.get.indicators).toEqual(before.get.indicators);
+    const gone = '1 pièce supprimée depuis le point';
+    expect(after.get.frozen?.pieces).toEqual([]);
+    expect(after.get.frozen?.piecesRemoved).toBe(1);
+    for (const text of [after.word, after.deck]) {
+      expect(text).toContain(gone);
+      expect(text).not.toContain('Plan de déploiement');
+      expect(text).not.toContain('100 %');
+    }
+    expect(after.word).toContain('50 % (1 sur 2)');
+    expect(after.deck).toContain('50 % (1 sur 2)');
+    // Ce qui ne dépend que des comptes et de la pièce est identique, au mot près.
+    const annex = (t: string) => t.slice(t.indexOf('Indicateurs du comité — '));
+    expect(annex(after.word)).toBe(annex(before.word).replace(line, gone));
+  }, 90_000);
+
+  it('R5 : lecteur qui lit chaque élément vivant mais pas les supprimés — sommes non communiquées, sources « que votre compte lit » ; aucun refus inscrit', async () => {
+    const w = await world();
+    const point = await w.app.call('report.create', { projectId: w.p.id, reportDate: JAN, weather: 'watch', weatherNote: '' });
+    const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
+    const others = (await w.app.call('items.list', { projectId: w.p.id })).map((i) => i.id).filter((id) => id !== w.a2.id);
+    const scope = { kind: 'project', projectId: w.p.id } as const;
+    const perms: AccessPermission[] = [
+      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope },
+      { grant: { kind: 'capability', method: 'items.list' }, scope },
+      ...others.map((objectId): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } })),
+    ];
+    const vivants = await w.app.call('access.createAccount', { name: 'Véra' });
+    const role = await w.app.call('access.createRole', { name: 'Chaque élément vivant', permissions: perms });
+    await w.app.call('access.assign', { accountId: vivants.id, roleId: role.id, scope });
+    // L'action à 9 j, la seule qu'elle ne lit pas, est supprimée : Véra lit désormais chaque élément vivant du projet.
+    await w.app.call('items.delete', { id: w.a2.id, rev: (await w.app.call('items.get', { id: w.a2.id })).rev });
+    await w.app.call('access.selectAccount', { accountId: vivants.id });
+    const denied = () => w.app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
+    const n = denied();
+    expect((await w.app.call('items.list', { projectId: w.p.id })).map((i) => i.id).sort()).toEqual([...others].sort());
+    const got = await w.app.call('report.get', { id: point.id });
+    expect(got.frozen?.measures).toBeNull();
+    expect(got.indicators!.notes).toEqual([INDICATOR_MEASURES_WITHHELD]);
+    expect(got.indicators!.indicators.map((i) => i.key)).toEqual(expect.not.arrayContaining(['part-charge', 'charge-realisee', 'reste']));
+    expect(got.indicators!.indicators.find((i) => i.key === 'termines:action')!.sources).toEqual(['éléments « Actions » que votre compte lit (1)']);
+    const text = await word(w, point.id, 'vera.docx');
+    expect(text).toContain(INDICATOR_MEASURES_WITHHELD);
+    for (const t of ['10 j prévus', '9 j']) expect(text, t).not.toContain(t);
+    expect(denied()).toBe(n);
+    await w.app.call('access.selectAccount', { accountId: camille.id });
+  }, 90_000);
+
+  it('R5 : auteur partiel — valeurs « à compléter » dans `report.get` et dans le Word, pour lui comme pour un lecteur de tout le projet', async () => {
+    const w = await world();
+    const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
+    const scope = { kind: 'project', projectId: w.p.id } as const;
+    const perms: AccessPermission[] = [
+      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope },
+      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: w.p.id } },
+      { grant: { kind: 'capability', method: 'report.create' }, scope },
+    ];
+    const bob = await w.app.call('access.createAccount', { name: 'Bob' });
+    const role = await w.app.call('access.createRole', { name: 'Actions et points', permissions: perms });
+    await w.app.call('access.assign', { accountId: bob.id, roleId: role.id, scope });
+    await w.app.call('access.selectAccount', { accountId: bob.id });
+    const point = await w.app.call('report.create', { projectId: w.p.id, reportDate: JAN, weather: 'watch', weatherNote: '' });
+    for (const who of [bob.id, camille.id]) {
+      await w.app.call('access.selectAccount', { accountId: who });
+      const got = await w.app.call('report.get', { id: point.id });
+      expect(got.frozen?.incompleteParts, who).toContain('progress');
+      const termines = got.indicators!.indicators.find((i) => i.key === 'termines:action')!;
+      expect(termines, who).toMatchObject({ value: null, detail: null, missing: INDICATOR_AUTHOR_PARTIAL });
+      for (const i of got.indicators!.indicators) expect(i.value, `${who} ${i.key}`).toBeNull();
+      const text = await word(w, point.id, `auteur-partiel-${who}.docx`);
+      expect(text, who).toContain(INDICATOR_AUTHOR_PARTIAL);
+      for (const t of ['50 %', '1 sur 2', '10 %', '1 j sur 10 j prévus']) expect(text, `${who} ${t}`).not.toContain(t);
+    }
   }, 90_000);
 });

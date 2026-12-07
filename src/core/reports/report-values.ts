@@ -38,7 +38,6 @@ import type {
   ReportFrozenGaps,
   ReportFrozenMeasures,
   ReportFrozenPart,
-  ReportFrozenPiece,
   ReportSnapshotItem,
 } from '../contracts/api/reports';
 import type { BaselineComparison } from '../contracts/entities';
@@ -49,7 +48,7 @@ import { workdayGap } from '../domain/workday-spans';
 import type { WorkCalendar } from '../domain/workdays';
 import { formatAmount } from '../finance/format';
 import { unknownRemainingText } from '../timesheets/summary';
-import { pieceLine, type ReportDeckInput } from './deck';
+import { pieceLines, type ReportDeckInput } from './deck';
 import { sinceLastReport, type ReportScope } from './since';
 import { weatherText } from './weather';
 
@@ -174,13 +173,24 @@ export function reportContextValues(input: ReportValuesInput): ReportContextValu
  * Valeurs figées réduites à ce que le lecteur lit maintenant : éléments par identifiant (`readable`, `items.list` sous ses
  * droits) ; risques et écarts seulement s'il lit ces sections (décisions à blanc du serveur). Prochaine action ou réunion
  * illisible : absente (« à compléter »), jamais remplacée par une autre.
+ * Tranche l3-4 : `whole`, donné par le serveur au seul lecteur qui lit chaque élément du projet **supprimés compris**, avec le cliché
+ * entier du point. À ce lecteur seulement : sommes de la charge et du temps (`measures`) ; comptes des éléments terminés sur le
+ * cliché entier (`wholeProgress`, relecture R2 : un élément supprimé après le point ne les change plus) ; nombre de pièces
+ * supprimées depuis le point (`piecesRemoved`, relecture R3 : il lit les supprimés, une pièce absente de sa liste l'a été).
  */
-export function readableFrozen(f: ReportFrozen, readable: ReadonlySet<string>, sections: { risks: boolean; baseline: boolean; measures?: boolean }): ReportFrozen {
+export function readableFrozen(
+  f: ReportFrozen,
+  readable: ReadonlySet<string>,
+  sections: { risks: boolean; baseline: boolean; whole?: { snapshot: readonly ReportSnapshotItem[] } | undefined },
+): ReportFrozen {
   const keep = (e: ReportFrozenEntry | null) => (e && readable.has(e.id) ? e : null);
   const list = (l: readonly ReportFrozenEntry[]) => l.filter((e) => readable.has(e.id));
+  const whole = sections.whole;
   // Tranche l3-4 : mesures de la charge (sommes sur tout ce que lisait l'auteur) rendues seulement à un lecteur qui lit chaque
-  // élément du projet (`measures`, décidé par le serveur) ; une méthode qui ne suit pas la charge n'a aucune somme à taire.
-  const measures = f.measures === undefined ? {} : { measures: f.measures && (sections.measures || f.measures.unit === null) ? f.measures : null };
+  // élément du projet, supprimés compris ; une méthode qui ne suit pas la charge n'a aucune somme à taire.
+  const measures = f.measures === undefined ? {} : { measures: f.measures && (whole || f.measures.unit === null) ? f.measures : null };
+  const pieces = f.pieces?.filter((x) => readable.has(x.id));
+  const removed = whole && f.pieces && pieces ? f.pieces.length - pieces.length : 0;
   return {
     asOf: f.asOf,
     phase: f.phase,
@@ -194,8 +204,17 @@ export function readableFrozen(f: ReportFrozen, readable: ReadonlySet<string>, s
     baselineGaps: sections.baseline && f.baselineGaps ? { unit: f.baselineGaps.unit, lines: f.baselineGaps.lines.filter((l) => l.id === null || readable.has(l.id)) } : null,
     incompleteParts: f.incompleteParts,
     ...measures,
-    ...(f.pieces === undefined ? {} : { pieces: f.pieces.filter((x) => readable.has(x.id)) }),
+    ...(pieces === undefined ? {} : { pieces }),
+    // Seulement si un élément du cliché a disparu de sa liste (supprimé depuis le point) : sinon les comptes réduits sont les mêmes
+    // et la réponse reste celle d'avant.
+    ...(whole && whole.snapshot.some((x) => !readable.has(x.id)) ? { wholeProgress: countedProgress(f, whole.snapshot) } : {}),
+    ...(removed > 0 ? { piecesRemoved: removed } : {}),
   };
+}
+
+/** Éléments terminés par type du point, comptés sur un cliché (règle unique `progressOfType`) ; types sans élément omis. */
+function countedProgress(f: ReportFrozen, snapshot: readonly ReportSnapshotItem[]): TypeProgress[] {
+  return f.progressTypes.map((t) => progressOfType(t.typeKey, t.label, snapshot.filter((s) => s.typeKey === t.typeKey).map((s) => s.category))).filter((p) => p.total > 0);
 }
 
 type ContextCockpit = ContextInput['cockpit'];
@@ -203,12 +222,12 @@ const asCockpitEntry = (e: ReportFrozenEntry): CockpitEntry => ({ ...e, assignee
 
 /**
  * Tableau de bord du rapport d'un point, tiré de ses valeurs figées (déjà réduites au lecteur) : avancement recompté sur le
- * cliché réduit (catégories gardées au jour du point), listes et prochaines échéances telles qu'elles étaient.
+ * cliché réduit (catégories gardées au jour du point), listes et prochaines échéances telles qu'elles étaient. Relecture R2 de la
+ * tranche l3-4 : pour le lecteur qui lit chaque élément du projet, supprimés compris, les comptes du cliché entier
+ * (`wholeProgress`, faits par `readableFrozen`) — les mêmes à l'écran « Communications », au Word, au PDF et au diaporama.
  */
 export function frozenCockpit(f: ReportFrozen, snapshot: readonly ReportSnapshotItem[]): ContextCockpit {
-  const progress: Cockpit['progress'] = f.progressTypes
-    .map((t) => progressOfType(t.typeKey, t.label, snapshot.filter((s) => s.typeKey === t.typeKey).map((s) => s.category)))
-    .filter((p) => p.total > 0);
+  const progress: Cockpit['progress'] = f.wholeProgress ?? countedProgress(f, snapshot);
   return {
     progress,
     overdue: f.overdue.map(asCockpitEntry),
@@ -402,7 +421,7 @@ export function pointDeckInput(
   f: ReportFrozen | null,
   snapshot: readonly ReportSnapshotItem[],
   indicators: CommitteeIndicators | null,
-): Pick<ReportDeckInput, 'overdue' | 'assigneeColumn' | 'decisions' | 'pointValues' | 'indicators' | 'pieces'> {
+): Pick<ReportDeckInput, 'overdue' | 'assigneeColumn' | 'decisions' | 'pointValues' | 'indicators' | 'pieces' | 'piecesRemoved'> {
   const c = f ? frozenCockpit(f, snapshot) : null;
   const known = (part: ReportFrozenPart) => !!f && !f.incompleteParts.includes(part);
   return {
@@ -412,23 +431,26 @@ export function pointDeckInput(
     pointValues: true,
     indicators,
     pieces: f?.pieces,
+    piecesRemoved: f?.piecesRemoved,
   };
 }
 
 /**
  * Parties ajoutées au texte des fichiers Word et PDF d'un point (tranche l3-4) : indicateurs de comité (photographie du jour du
- * point) et pièces du point. Rien pour un point sans indicateurs ni pièces (historique incomplet : la mention suffit).
+ * point) et pièces du point, avec le nombre de pièces supprimées depuis (relecture R3). Rien pour un point sans indicateurs ni
+ * pièces (historique incomplet : la mention suffit).
  */
-export function pointAnnexBlocks(indicators: CommitteeIndicators | null, pieces: readonly ReportFrozenPiece[] | undefined): Block[] {
+export function pointAnnexBlocks(indicators: CommitteeIndicators | null, frozen: Pick<ReportFrozen, 'pieces' | 'piecesRemoved'> | null): Block[] {
   const out: Block[] = [];
   if (indicators && (indicators.indicators.length > 0 || indicators.notes.length > 0)) {
     out.push({ type: 'heading', text: `Indicateurs du comité — ${photographTitle(indicators.asOf).toLowerCase()}` });
     if (indicators.indicators.length > 0) out.push({ type: 'bullets', items: indicators.indicators.map(committeeIndicatorLine) });
     if (indicators.notes.length > 0) out.push({ type: 'paragraph', lines: [...indicators.notes] });
   }
-  if (pieces && pieces.length > 0) {
+  const pieces = pieceLines(frozen?.pieces, frozen?.piecesRemoved);
+  if (pieces.length > 0) {
     out.push({ type: 'heading', text: 'Pièces du point' });
-    out.push({ type: 'bullets', items: pieces.map(pieceLine) });
+    out.push({ type: 'bullets', items: pieces });
   }
   return out;
 }

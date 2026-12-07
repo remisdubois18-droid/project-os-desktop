@@ -21,10 +21,13 @@ import {
   INDICATOR_AUTHOR_PARTIAL,
   INDICATOR_MEASURES_NOT_KEPT,
   INDICATOR_MEASURES_WITHHELD,
+  frozenCockpit,
+  pieceLines,
   pointAnnexBlocks,
   pointDeckInput,
   pointIndicators,
   readableFrozen,
+  readableSnapshot,
   reportDeckSlides,
 } from '../../src/core/reports';
 import { unknownRemainingText } from '../../src/core/timesheets';
@@ -140,17 +143,42 @@ describe('mandat-l3-4 — valeurs figées réduites au lecteur (L3.7-b, L3.8-d)'
 
   it('lecteur qui ne lit pas chaque élément : mesures tues (null) ; méthode sans charge : rien à taire ; pièce non lue retirée', () => {
     const all = new Set(['a1', 'a2', 'd1', 'doc']);
-    expect(readableFrozen(frozenPoint, all, { risks: true, baseline: true, measures: true }).measures).toEqual(loadMeasures);
-    const partial = readableFrozen(frozenPoint, new Set(['a1', 'a2']), { risks: true, baseline: true, measures: false });
+    expect(readableFrozen(frozenPoint, all, { risks: true, baseline: true, whole: { snapshot } }).measures).toEqual(loadMeasures);
+    const partial = readableFrozen(frozenPoint, new Set(['a1', 'a2']), { risks: true, baseline: true });
     expect(partial.measures).toBeNull();
     expect(partial.pieces).toEqual([]);
     const noLoad = { ...frozenPoint, measures: { ...loadMeasures, unit: null } };
-    expect(readableFrozen(noLoad, all, { risks: true, baseline: true, measures: false }).measures).toEqual(noLoad.measures);
+    expect(readableFrozen(noLoad, all, { risks: true, baseline: true }).measures).toEqual(noLoad.measures);
     // Point d'avant la tranche : pas de clé ajoutée (mesures « non conservées »).
     const { measures: _m, pieces: _p, ...older } = frozenPoint;
-    const r = readableFrozen(older, all, { risks: true, baseline: true, measures: true });
+    const r = readableFrozen(older, all, { risks: true, baseline: true, whole: { snapshot } });
     expect('measures' in r).toBe(false);
     expect('pieces' in r).toBe(false);
+    expect('piecesRemoved' in r).toBe(false);
+  });
+
+  it('relecture R2, R3 : lecteur de tout le projet, supprimés compris — comptes sur le cliché entier, pièce supprimée comptée (sans titre) ; autre lecteur : comptes réduits, rien dit', () => {
+    // Après le point, « a2 » (terminée) et le document sont supprimés : ils ne sont plus dans la liste du lecteur.
+    const live = new Set(['a1', 'd1']);
+    const whole = readableFrozen(frozenPoint, live, { risks: true, baseline: true, whole: { snapshot } });
+    expect(whole.wholeProgress).toEqual([{ typeKey: 'action', label: 'Actions', total: 2, done: 1, cancelled: 0, open: 1, ratio: 0.5 }]);
+    expect(whole.pieces).toEqual([]);
+    expect(whole.piecesRemoved).toBe(1);
+    const reduced = readableSnapshot(snapshot, live);
+    expect(frozenCockpit(whole, reduced).progress).toEqual(whole.wholeProgress);
+    expect(pointIndicators(whole, reduced, false)!.indicators[0]).toMatchObject({ value: '50 %', detail: '1 sur 2' });
+    expect(pieceLines(whole.pieces, whole.piecesRemoved)).toEqual(['1 pièce supprimée depuis le point']);
+    // Rien de supprimé : aucune clé ajoutée (réponse d'avant), les comptes réduits sont les mêmes.
+    expect('wholeProgress' in readableFrozen(frozenPoint, new Set(['a1', 'a2', 'd1', 'doc']), { risks: true, baseline: true, whole: { snapshot } })).toBe(false);
+    const other = readableFrozen(frozenPoint, live, { risks: true, baseline: true });
+    expect('wholeProgress' in other).toBe(false);
+    expect('piecesRemoved' in other).toBe(false);
+    expect(pointIndicators(other, reduced, true)!.indicators[0]).toMatchObject({ value: '0 %', detail: '0 sur 1', sources: ['éléments « Actions » que votre compte lit (1)'] });
+  });
+
+  it('valeurs rendues seulement : `wholeProgress` et `piecesRemoved` ne sont jamais gardées (schéma enregistré strict)', () => {
+    expect(reportFrozenSchema.safeParse({ ...frozenPoint, piecesRemoved: 1 }).success).toBe(false);
+    expect(reportFrozenSchema.safeParse({ ...frozenPoint, wholeProgress: [] }).success).toBe(false);
   });
 });
 
@@ -204,7 +232,7 @@ describe('mandat-l3-4 — diaporama d’un point par options (L2bis-B9)', () => 
 
 describe('mandat-l3-4 — Word et PDF d’un point : indicateurs et pièces à la suite du texte', () => {
   it('photographie datée du jour du point, une ligne par indicateur, puis les pièces ; rien pour un point à l’historique incomplet', () => {
-    const blocks = pointAnnexBlocks(pointIndicators(frozenPoint, snapshot, false), frozenPoint.pieces);
+    const blocks = pointAnnexBlocks(pointIndicators(frozenPoint, snapshot, false), frozenPoint);
     expect(blocks[0]).toEqual({ type: 'heading', text: 'Indicateurs du comité — photographie du 14/01/2027' });
     expect(blocks[1]).toMatchObject({ type: 'bullets' });
     expect(blocks[1]!.type === 'bullets' && blocks[1]!.items[0]).toBe(
@@ -214,6 +242,7 @@ describe('mandat-l3-4 — Word et PDF d’un point : indicateurs et pièces à l
       { type: 'heading', text: 'Pièces du point' },
       { type: 'bullets', items: ['DOC-1 — Plan (version 1)'] },
     ]);
-    expect(pointAnnexBlocks(null, undefined)).toEqual([]);
+    expect(pointAnnexBlocks(null, null)).toEqual([]);
+    expect(pointAnnexBlocks(null, { pieces: [], piecesRemoved: 2 })).toEqual([{ type: 'heading', text: 'Pièces du point' }, { type: 'bullets', items: ['2 pièces supprimées depuis le point'] }]);
   });
 });

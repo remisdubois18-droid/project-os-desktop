@@ -20,7 +20,7 @@
 import { useId, useState } from 'react';
 import { REPORT_NOTE_MAX, REPORT_PIECES_MAX, WEATHER_LEVELS, type ProgressReportSummary, type WeatherLevel } from '../../../core/contracts/api/reports';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { HISTORY_INCOMPLETE, photographTitle, pieceLine, WEATHER_DISPLAY } from '../../../core/reports';
+import { HISTORY_INCOMPLETE, photographTitle, pieceLines, WEATHER_DISPLAY } from '../../../core/reports';
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
@@ -51,10 +51,18 @@ interface Draft {
 /**
  * Pièces du point (tranche l3-4, L3.8-d) : documents du projet que le compte lit (`documents.list` lu seulement si permis, sans
  * trace), cochés par la personne ; liés par identifiant, aucun contenu copié. Sans droit de lecture des documents : dit.
+ * Relecture R1 : une pièce cochée qui n'est plus listée (document supprimé, droit retiré, pendant que le formulaire est ouvert)
+ * reste montrée, cochée, avec ce qui lui arrive : la personne la décoche et enregistre, sans perdre sa météo ni son commentaire.
  */
 function PiecesChoice({ projectId, value, onChange }: { projectId: string; value: string[]; onChange(v: string[]): void }) {
   const docs = useQuery(() => callIfAllowed('documents.list', { projectId }, projectId), [projectId]);
   const list = docs.data;
+  // Libellés déjà vus : ceux d'une pièce cochée qui disparaît de la liste (jamais lus ailleurs).
+  const [seen, setSeen] = useState<ReadonlyMap<string, string>>(new Map());
+  const label = (d: NonNullable<typeof list>[number]) => `${d.item.ref ? `${d.item.ref} — ` : ''}${d.item.title}`;
+  const listed = new Set((list ?? []).map((d) => d.item.id));
+  const gone = list === undefined || docs.error ? [] : value.filter((id) => !listed.has(id));
+  const toggle = (id: string, checked: boolean) => onChange(checked ? [...value, id] : value.filter((x) => x !== id));
   return (
     <fieldset className="report-pieces-choice" data-testid="report-pieces-choice">
       <legend>Pièces du point</legend>
@@ -75,14 +83,22 @@ function PiecesChoice({ projectId, value, onChange }: { projectId: string; value
                 type="checkbox"
                 checked={value.includes(d.item.id)}
                 disabled={!value.includes(d.item.id) && value.length >= REPORT_PIECES_MAX}
-                onChange={(e) => onChange(e.target.checked ? [...value, d.item.id] : value.filter((x) => x !== d.item.id))}
+                onChange={(e) => {
+                  if (e.target.checked && !seen.has(d.item.id)) setSeen(new Map(seen).set(d.item.id, label(d)));
+                  toggle(d.item.id, e.target.checked);
+                }}
               />{' '}
-              {d.item.ref ? `${d.item.ref} — ` : ''}
-              {d.item.title} <span className="small muted">({d.currentVersion === null ? 'sans version' : `version ${d.currentVersion}`})</span>
+              {label(d)} <span className="small muted">({d.currentVersion === null ? 'sans version' : `version ${d.currentVersion}`})</span>
             </label>
           ))}
         </>
       )}
+      {gone.map((id) => (
+        <label key={id} className="report-piece-option" data-piece-gone="">
+          <input type="checkbox" checked onChange={(e) => toggle(id, e.target.checked)} /> {seen.get(id) ?? 'Pièce cochée'}{' '}
+          <span className="small">— n’est plus un document que votre compte lit dans ce projet (supprimé, ou droit retiré) : décochez-la pour enregistrer le point.</span>
+        </label>
+      ))}
     </fieldset>
   );
 }
@@ -96,7 +112,7 @@ function PointPhotograph({ reportId }: { reportId: string }) {
   if (got.error) return <ErrorBanner error={got.error} />;
   if (!got.data) return <Spinner />;
   const set = got.data.indicators ?? null;
-  const pieces = got.data.frozen?.pieces ?? [];
+  const pieces = pieceLines(got.data.frozen?.pieces, got.data.frozen?.piecesRemoved);
   return (
     <section className="report-photograph" data-testid="report-photograph" aria-label="Photographie du point">
       {set === null ? (
@@ -135,8 +151,8 @@ function PointPhotograph({ reportId }: { reportId: string }) {
         <p className="small muted" data-report-pieces="none">Aucune pièce liée à ce point que votre compte puisse lire.</p>
       ) : (
         <ul data-report-pieces="">
-          {pieces.map((x) => (
-            <li key={x.id}>{pieceLine(x)}</li>
+          {pieces.map((line, i) => (
+            <li key={i}>{line}</li>
           ))}
         </ul>
       )}

@@ -20,6 +20,7 @@ import { TO_COMPLETE, type CommunicationContext, type VariableValue } from '../c
 import type { CommitteeIndicator, CommitteeIndicators, ReportFrozenPiece } from '../contracts/api/reports';
 import type { CockpitEntry } from '../domain/cockpit';
 import { formatDateFr } from '../domain/dates';
+import { plural } from '../domain/text';
 import type { DeckDecision, DeckSlide } from '../presentations/deck-build';
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -77,6 +78,8 @@ export interface ReportDeckInput {
   indicators?: CommitteeIndicators | null | undefined;
   /** Pièces du point (L3.8-d) : diapositive « Pièces du point » si la liste n'est pas vide. */
   pieces?: readonly ReportFrozenPiece[] | undefined;
+  /** Pièces du point supprimées depuis (relecture R3 de l3-4 ; lecteur de tout le projet, supprimés compris) : dites sur la même diapositive. */
+  piecesRemoved?: number | undefined;
   /**
    * Décisions en attente du tableau de bord (mêmes que `{{decisions_attendues}}`), relues à l'export : diapositive « décision »
    * reliée aux objets. Absent : la liste en texte d'avant.
@@ -174,8 +177,15 @@ export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
     { ...listSlide('Risques ouverts', c.risques), notes: `${fromData}\nRisques ouverts du registre, si le compte peut le lire et si la section a été demandée.` },
     decisions,
     { kind: 'bullets', title: 'Prochaines échéances', items: [`Prochaine action : ${textOf(c.prochaine_action)}`, `Prochaine réunion : ${textOf(c.prochaine_reunion)}`], notes: fromData },
-    ...(input.pieces && input.pieces.length > 0
-      ? [{ kind: 'bullets', title: 'Pièces du point', items: input.pieces.map(pieceLine), notes: `${fromPoint}\nDocuments du projet liés au point, avec la version courante au jour du point (aucun contenu copié).` } satisfies DeckSlide]
+    ...(pieceLines(input.pieces, input.piecesRemoved).length > 0
+      ? [
+          {
+            kind: 'bullets',
+            title: 'Pièces du point',
+            items: pieceLines(input.pieces, input.piecesRemoved),
+            notes: `${fromPoint}\nDocuments du projet liés au point, avec la version courante au jour du point (aucun contenu copié).`,
+          } satisfies DeckSlide,
+        ]
       : []),
   ];
   return input.speakerNotes ? slides : slides.map((s) => ({ ...s, notes: undefined }));
@@ -240,4 +250,15 @@ export function committeeIndicatorCells(i: CommitteeIndicator): string[] {
 /** Ligne d'une pièce du point : « REF — Titre (version N) ». */
 export function pieceLine(p: ReportFrozenPiece): string {
   return `${p.ref ? `${p.ref} — ` : ''}${oneLine(p.title)} (${p.version === null ? 'sans version' : `version ${p.version}`})`;
+}
+
+/** Pièces du point supprimées depuis (relecture R3 de l3-4) : « 1 pièce supprimée depuis le point ». */
+export const removedPiecesText = (n: number) => plural(n, 'pièce supprimée depuis le point', 'pièces supprimées depuis le point');
+
+/**
+ * Lignes des pièces d'un point (relecture R3 de l3-4) : une par pièce lue, puis le nombre de pièces supprimées depuis le point
+ * (sans titre). Une seule écriture pour la photographie (écran), le Word, le PDF et le diaporama.
+ */
+export function pieceLines(pieces: readonly ReportFrozenPiece[] | undefined, removed: number | undefined): string[] {
+  return [...(pieces ?? []).map(pieceLine), ...(removed && removed > 0 ? [removedPiecesText(removed)] : [])];
 }
