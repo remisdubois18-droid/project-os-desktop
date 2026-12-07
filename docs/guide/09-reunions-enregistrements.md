@@ -95,6 +95,12 @@ l’écran public au titre et au chronomètre. Le rendu passe par LibreOffice (g
 console écrit « Pour voir ce fichier dans l’application, installez LibreOffice (gratuit). », donne la marche à suivre
 (l’adresse s’affiche en texte à copier) et propose **Vérifier de nouveau** ; si le rendu échoue, elle l’indique et propose
 **Ouvrir le .pptx**. Les images sont jetables : rien n’est enregistré ni synchronisé.
+Le volet propose aussi les documents du projet que vous pouvez lire (PDF et images sans LibreOffice, fichiers Office
+convertis ; version courante, dont le numéro s’affiche) et l’on y change de diapositive au clavier ou à la télécommande
+(Page suivante ou flèche droite, Page précédente ou flèche gauche, **B** pour l’écran noir), sauf pendant une saisie. Si
+l’écran de projection est débranché, l’écran public se replie dans une fenêtre ordinaire et revient en plein écran au
+rebranchement ; après une fermeture ou un arrêt brutal, le retour dans « Tenue » propose **Reprendre la projection** (même
+point, minuteur en pause, même diapositive, gardés sur ce poste seulement) ou **Repartir du début**.
 
 ### Saisir un élément en séance
 
