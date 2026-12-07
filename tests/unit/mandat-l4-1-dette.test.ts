@@ -111,8 +111,9 @@ describe('mandat-l4-1 — onglet « Charge » du projet : l’enveloppe du proje
     expect(claire.cells.find((c) => c.period === WEEK)).toMatchObject({ load: 3, overload: true, available: -1 });
     expect(claire.late).toBe(2);
     expect(claire.unscheduled).toBe(3.5);
-    // La liste de l'onglet garde sa forme (aucun champ ajouté) ; les éléments en retard sont donnés à part au calcul partagé.
-    expect(w.unscheduled.map((x) => Object.keys(x).sort())).toEqual([['itemId', 'load', 'ref', 'title'], ['itemId', 'load', 'ref', 'title']]);
+    // Mandat D-288, suites-v2 : la liste de l'onglet marque l'élément en retard (`late`, ajout seul) ; la charge sans date garde sa forme.
+    expect(w.unscheduled.map((x) => Object.keys(x).sort())).toEqual([['itemId', 'late', 'load', 'ref', 'title'], ['itemId', 'load', 'ref', 'title']]);
+    expect(w.unscheduled.map((x) => [x.itemId, x.late ?? false])).toEqual([[retard.id, true], [sansDate.id, false]]);
     expect([...computeWorkloadDetailed(def, state, [prevu, retard, sansDate], { Claire: 2 }, undefined, null, null, { asOf: TODAY, byItem: new Map() }).lateItems]).toEqual([retard.id]);
   });
 

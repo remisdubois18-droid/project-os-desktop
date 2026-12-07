@@ -652,7 +652,8 @@ export function computeWorkloadDetailed(
     period: kind,
     periods,
     resources,
-    unscheduled: entries.filter((e) => e.shares.size === 0).map((e) => e.contribution),
+    // Mandat D-288, tranche suites-v2 (EXT-C-a) : marque `late` par élément, dans la liste « non planifiée » seulement (contrat, ajout seul).
+    unscheduled: entries.filter((e) => e.shares.size === 0).map((e) => (e.late ? { ...e.contribution, late: true as const } : e.contribution)),
     alerts,
     ignoredCapacities: [],
     explanations: [

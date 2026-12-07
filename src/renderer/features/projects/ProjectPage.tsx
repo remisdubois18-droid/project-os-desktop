@@ -14,7 +14,7 @@ import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { ViewDef } from '../../../core/contracts/method';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { useNavigation } from '../../shell/navigation';
+import { useNavigation, type Route } from '../../shell/navigation';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { ProjectTabBar } from './tab-bar/ProjectTabBar';
 import { afterLeaveGuards } from '../../components/leave-guard';
@@ -82,7 +82,7 @@ export function ProjectPage({
   /** Fiche à ouvrir à l'arrivée (panneaux des modules, P3-7) : ouverte seulement si l'objet appartient au projet. */
   initialItemId?: string | undefined;
 }) {
-  const { navigate } = useNavigation();
+  const { navigate, route } = useNavigation();
   // Changement de compte ou d'espace : les lectures du projet repartent sous le nouveau compte (UI-10 —
   // aucun résultat de l'ancien compte), et les repères de session sont effacés (plus bas).
   const concerns = (n: ChangeNotice[]) =>
@@ -239,8 +239,31 @@ export function ProjectPage({
     if (detail.data?.project.deletedAt) setEditor(null);
   }, [detail.data?.project.deletedAt]);
   // Fiche ouverte par un lien direct puis fermée : si rien n'a repris le focus, il va au titre de la page.
+  // Mandat D-288, suites-v2 (S33) : fiche ouverte depuis « Mon travail » (route `returnTo: 'my-work'`) — retenue pour cette route ; la fermeture de
+  // **cette** fiche ramène à « Mon travail » (focus ordinaire de l'écran, mode non repris) ; toute autre fiche (passage depuis la fiche, ouverture
+  // depuis le projet) laisse sur le projet. Le retour est consommé à la première fermeture. Règles : `myWorkReturnOf`, `closesToMyWork` (bas du fichier).
+  const returnOf = useRef<{ route: unknown; itemId: string | null }>({ route: null, itemId: null });
+  if (returnOf.current.route !== route) {
+    returnOf.current = { route, itemId: myWorkReturnOf(route, projectId) };
+  }
+  // La navigation part une fois la fiche **retirée de l'écran** : React retire la garde de saisie de la fiche démontée avant cet effet, la
+  // navigation ne redemande donc rien (« Quitter sans enregistrer ? » une seule fois). Un délai ne suffit pas : après « Enregistrer et fermer »
+  // ou « Enregistrer », la fermeture vient d'une promesse, le rendu n'est pas encore fait et la garde, encore « sale », bloquait le retour.
+  const [backToMyWork, setBackToMyWork] = useState(false);
+  useEffect(() => {
+    if (!backToMyWork || editor !== null) return;
+    setBackToMyWork(false);
+    navigate({ kind: 'my-work' });
+  }, [backToMyWork, editor]);
   const closeEditor = () => {
+    const back = closesToMyWork(editor, returnOf.current.itemId);
+    returnOf.current = { ...returnOf.current, itemId: null };
     setEditor(null);
+    if (back) {
+      openedByLink.current = false;
+      setBackToMyWork(true);
+      return;
+    }
     if (!openedByLink.current) return;
     openedByLink.current = false;
     window.setTimeout(() => {
@@ -435,4 +458,18 @@ export function CreateItemGroup({
       )}
     </div>
   );
+}
+
+/**
+ * Retour à « Mon travail » (mandat D-288, suites-v2, S33) : les deux règles de `closeEditor`, pures pour être essayées seules.
+ * `myWorkReturnOf` : l'élément dont la fermeture de la fiche ramène à « Mon travail » — celui d'une route du projet `projectId` venue de
+ * « Mon travail » (`returnTo: 'my-work'`) ; `null` sans élément, sans retour ou pour un autre projet.
+ * `closesToMyWork` : la fiche fermée est-elle cet élément ? Fiche de création, autre fiche ou retour déjà consommé (`null`) : non.
+ */
+export function myWorkReturnOf(route: Route, projectId: string): string | null {
+  return route.kind === 'project' && route.projectId === projectId && route.returnTo === 'my-work' ? (route.itemId ?? null) : null;
+}
+
+export function closesToMyWork(editor: EditorTarget | null, returnItemId: string | null): boolean {
+  return editor?.mode === 'edit' && returnItemId !== null && editor.itemId === returnItemId;
 }

@@ -89,13 +89,13 @@ describe('BAO-4 étape 2 : le reste à faire dans la charge du projet', () => {
     const before = await w.workload();
     expect(totals(before)).toEqual([['Claire', 10, 10]]);
     expect(before.periods).toEqual([]);
-    expect(before.unscheduled).toEqual([{ itemId: a.id, ref: a.ref, title: 'En retard', load: 10 }]);
+    expect(before.unscheduled).toEqual([{ itemId: a.id, ref: a.ref, title: 'En retard', load: 10, late: true }]);
     expect(before.explanations.find((e) => e.includes(LATE))).toMatch(/^1 élément garde un reste à faire/);
     await w.setFor('Claire', a.id, 4);
     const after = await w.workload();
     expect(totals(after)).toEqual([['Claire', 6, 6]]);
     expect(after.periods).toEqual([]);
-    expect(after.unscheduled).toEqual([{ itemId: a.id, ref: a.ref, title: 'En retard', load: 6 }]);
+    expect(after.unscheduled).toEqual([{ itemId: a.id, ref: a.ref, title: 'En retard', load: 6, late: true }]);
     expect(after.explanations.filter((e) => e.includes(LATE))).toHaveLength(1);
     expect(after.explanations.find((e) => e.includes(LATE))).toMatch(/^1 élément garde un reste à faire/);
   });
