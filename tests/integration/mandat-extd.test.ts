@@ -43,11 +43,17 @@ let L: Record<string, AnyFn>;
 let P: Record<string, AnyFn>;
 let call: AnyFn;
 let resetExpectedAccount: () => void;
+const RUNTIME = {
+  budget: '../../src/renderer/features/changes/report-budget',
+  load: '../../src/renderer/features/changes/load',
+  permissions: '../../src/renderer/components/permissions',
+  client: '../../src/renderer/api/client',
+};
 beforeAll(async () => {
-  B = (await import('../../src/renderer/features/changes/report-budget')) as typeof B;
-  L = (await import('../../src/renderer/features/changes/load')) as typeof L;
-  P = (await import('../../src/renderer/components/permissions')) as typeof P;
-  ({ call, resetExpectedAccount } = (await import('../../src/renderer/api/client')) as { call: AnyFn; resetExpectedAccount: () => void });
+  B = (await import(RUNTIME.budget)) as typeof B;
+  L = (await import(RUNTIME.load)) as typeof L;
+  P = (await import(RUNTIME.permissions)) as typeof P;
+  ({ call, resetExpectedAccount } = (await import(RUNTIME.client)) as { call: AnyFn; resetExpectedAccount: () => void });
 });
 
 let env: TestEnv;

@@ -88,6 +88,10 @@ facultatif au contenu JSON d'une analyse.
   - `tests/integration/changements-report-budget.test.ts` et `tests/unit-web/changements-report-budget.test.ts`.
   - e2e `mandat-extd.spec.ts`, `changements-report-budget.spec.ts` et `bao22-dossier.spec.ts` (3 sur 3).
   - `npm run typecheck`, `lint:boundaries`, `lint:overlaps --statique`.
+- **Suite vitest complète** (`npx vitest run`) : 2 233 fichiers verts, 5 en échec (6 essais), dont :
+  - `bao22-dossier-ecran` (voir plus bas) ;
+  - 4 fichiers déjà rouges sur la base `7a2401a84`, rejoués sur ses sources : `equipe-droits-s2c-liste` (2),
+    `equipe-droits-s2c-relecture-2b`, `sm26-ecrans-attendus` et `mandat-b2-diaporama`. Ils sont hors tranche.
 - **Parcours d'écran** (e2e) : report de la hausse, lecture des écarts et des deux décisions, puis rapprochement du dossier, figé et
   enregistré.
 - **Pannes** :

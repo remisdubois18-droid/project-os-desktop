@@ -172,7 +172,7 @@ describe('écarts initial / révisé expliqués par les décisions (EXT-D5, S19)
   it('l’économie approuvée n’explique aucun écart (aucun effet posé) ; devise changée : aucun écart calculé', () => {
     const rows = budgetVariances({ baseline: snap(2000, null, null, null), current: snap(2000, null, null, null), currencyChanged: false }, '2026-12-03T00:00:00.000Z', DECISIONS);
     expect(rows).toEqual([{ measure: 'planned', label: 'Prévu', initial: 2000, revised: 2000, delta: 0, byDecisions: 0, unexplained: 0 }]);
-    const changed = budgetVariances({ baseline: snap(2000, null, null, null), current: { ...snap(3000, null, null, null), currency: 'CHF' }, currencyChanged: true }, AT_REF, DECISIONS);
+    const changed = budgetVariances({ baseline: snap(2000, null, null, null), current: snap(3000, null, null, null), currencyChanged: true }, AT_REF, DECISIONS);
     expect(changed[0]).toMatchObject({ delta: null, byDecisions: null, unexplained: null });
   });
 });
