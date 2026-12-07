@@ -69,8 +69,17 @@
  *
  * Un successeur est repoussé du plus petit nombre k de **ses** jours de travail (`sh(calendrier de S, …, k)` sur son début et sa fin) qui rend l'écart du
  * lien positif ou nul ; jamais avancé (D-258 : « Non, seulement repousser »).
+ *
+ * ## Une seule règle pour le Gantt et le portefeuille (MANDAT-AUTONOMIE, lot 1, tranche L1-A)
+ *
+ * `dependencyGap` (calendrier du lien, puis `linkGap`) est **la** règle d'un lien entre deux tâches datées : le chemin critique du Gantt
+ * (`critical-path.ts`, retards `lateLinks`) et les conflits de dates du portefeuille (`portfolio/dependencies.ts`, onglet « Dépendances ») l'emploient
+ * tous deux, sans seconde copie. Dates comprises et « fin → début, 0 jour » : S doit commencer le premier jour de travail après la fin de P ; S qui
+ * commence le jour où P finit a 1 jour de travail de retard. `isMilestoneType` dit quel type est un jalon, comme le Gantt (`gantt-model.ts`).
  */
+import type { MethodDefinition } from '../contracts/method';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
+import { findType } from './method-model';
 import { workdayGap } from './workday-spans';
 import { addWorkdays, countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 import { DEPENDENCY_TYPES, type DependencyType } from '../contracts/entities';
@@ -190,6 +199,32 @@ export function linkGap(c: WorkCalendar, type: DependencyType, lag: number, p: T
   if (ps === ss) return gapTo(c, pv, sDay);
   const from = dayBefore(pv);
   return from === null ? null : gapTo(c, from, sDay);
+}
+
+/**
+ * Écart d'un lien entre deux tâches datées, sur le calendrier du lien (`linkCalendar` : celui de P pour « fin → début, 0 jour », sinon celui de S) :
+ * positif = marge, négatif = retard, `null` = inconnu (hors de 2000 à 2999). **Seule règle** du Gantt (chemin critique) et du portefeuille (L1-A).
+ */
+export function dependencyGap(
+  t: { type?: DependencyType | null | undefined; lag?: number | null | undefined },
+  p: TimedTask,
+  predCal: WorkCalendar,
+  s: TimedTask,
+  succCal: WorkCalendar,
+): number | null {
+  const { type, lag } = effectiveTiming(t);
+  return linkGap(linkCalendar(t, predCal, succCal), type, lag, p, s);
+}
+
+/**
+ * Un type est-il un jalon (0 jour, au soir de sa date) ? Trait « jalon », ou seule date (rôle `date`, sans début ni échéance). Même règle que le
+ * Gantt (`isMilestoneType` de `gantt-model.ts`, égalité vérifiée par `tests/unit/mandat-l1-dependances.test.ts`), lue ici par le portefeuille.
+ */
+export function isMilestoneType(def: MethodDefinition, typeKey: string): boolean {
+  const type = findType(def, typeKey);
+  if (!type) return false;
+  if (type.traits.includes('milestone')) return true;
+  return type.roles?.start === undefined && type.roles?.due === undefined && type.roles?.date !== undefined;
 }
 
 /**
