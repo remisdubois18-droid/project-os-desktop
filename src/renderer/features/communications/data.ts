@@ -2,12 +2,13 @@
  * Données de l'onglet « Communications » : contexte réel du projet (cockpit, risques, compte rendu publié, auteur).
  *
  * MANDAT-AUTONOMIE, tranche l3-1 (L3.8-a, L3.8-b, L3.8-g ; D-288) : « Préparer le rapport » d'un point choisi (onglet « Points
- * d'avancement ») ouvre cet onglet sur **ce** point (`prepareReportOf`, `features/types.ts`). Tant que l'onglet reste ouvert, les variables du rapport
+ * d'avancement ») ouvre cet onglet sur **ce** point (tranche l3-1b : paramètre d'ouverture `ctx.opening`, `features/types.ts`,
+ * gardé par la page projet avec l'onglet affiché). Tant que l'onglet reste ouvert, les variables du rapport
  * viennent de ce point seul (`report.get` : valeurs figées réduites au lecteur, `pointCommunicationContext`, le même chemin que
  * les exports) : rien du jour, rien d'un autre point. Point disparu ou illisible : parties « à compléter », jamais le dernier point
  * à sa place. Sans choix, l'onglet garde son comportement : valeurs du jour et dernier point (`report.latest`).
  */
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { buildCommunicationContext, type CommunicationContext, type ContextMinutes, type ContextRisk } from '../../../core/communications';
 import type { ReportContextValues, ReportFrozen, ReportSnapshotItem } from '../../../core/contracts/api/reports';
 import { computeCockpit } from '../../../core/domain/cockpit';
@@ -18,32 +19,77 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
 import { callIfAllowed, decisionFor, permissionFor, readProjectRights } from '../../components/permissions';
-import { chosenReportOf, reportChoiceClosed, reportChoiceOpened, type ProjectContext } from '../types';
+import type { ProjectContext } from '../types';
 
 const isMeetingNotice = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'meeting' || x.entityKind.startsWith('meeting_') || x.entityKind === 'item');
 
-/**
- * Ouverture et fermeture de l'onglet (appelée une fois par l'onglet, par `useCanWrite`) : le point choisi (`prepareReportOf`,
- * `features/types.ts`) vit avec l'onglet ouvert et est oublié à sa fermeture.
- */
-function useChoiceLifetime(projectId: string): void {
-  useEffect(() => {
-    reportChoiceOpened(projectId);
-    return () => reportChoiceClosed(projectId);
-  }, [projectId]);
-}
-
 /** Point repris par l'onglet : valeurs de rapport de ce point et ses valeurs figées (réduites au lecteur), ou point introuvable. */
-interface ChosenPoint {
+export interface ChosenPoint {
   reportDate: string | null;
   context: ReportContextValues | null;
   frozen: ReportFrozen | null;
   snapshot: readonly ReportSnapshotItem[];
 }
 
+/** Clé du standard repris par l'onglet ouvert sur un point choisi (texte « Rapport d'avancement ou de comité », BAO-7). */
+export const REPORT_STANDARD_KEY = 'rapport_comite';
+
+/**
+ * Tranche l3-1b : texte à sélectionner à l'ouverture sur un point choisi — la copie du projet du standard « rapport_comite »,
+ * non archivée ; s'il y en a plusieurs, la plus récemment modifiée (ordre de `communications.list`). Aucune : `null`, l'onglet
+ * propose alors « Ajouter ce standard », déjà réglé sur ce standard.
+ */
+export function reportStandardCopy<T extends { standardKey: string | null; archived: boolean }>(records: readonly T[]): T | null {
+  return records.find((r) => r.standardKey === REPORT_STANDARD_KEY && !r.archived) ?? null;
+}
+
+/** Point vide : parties « à compléter » (point disparu, illisible ou en cours de lecture), jamais le dernier point à sa place. */
+const EMPTY_POINT: ChosenPoint = { reportDate: null, context: null, frozen: null, snapshot: [] };
+
+/**
+ * Point choisi lu par `report.get` (sections décidées par le serveur, droit lu sans trace) : `found` faux si le point a disparu, est
+ * illisible pour ce compte ou appartient à un autre projet ; jamais de repli sur `report.latest`.
+ */
+export async function loadChosenPoint(projectId: string, reportId: string): Promise<{ reportId: string; found: boolean; point: ChosenPoint }> {
+  try {
+    const r = await callIfAllowed('report.get', { id: reportId }, projectId);
+    if (r && r.projectId === projectId && r.id === reportId) {
+      return { reportId, found: true, point: { reportDate: r.reportDate, context: r.context ?? null, frozen: r.frozen ?? null, snapshot: r.snapshot } };
+    }
+  } catch {
+    /* point disparu ou illisible : ci-dessous */
+  }
+  return { reportId, found: false, point: EMPTY_POINT };
+}
+
+/** État du point choisi pour l'onglet : `loading` tant que ce point-là n'est pas lu (le point vide sert alors). */
+export interface ChosenPointState {
+  reportId: string;
+  loading: boolean;
+  found: boolean;
+  point: ChosenPoint;
+}
+
+/**
+ * Point choisi de l'onglet ouvert par « Préparer le rapport » (`ctx.opening.reportId`), relu à chaque écriture d'un point ou d'un
+ * élément du projet (point supprimé pendant la préparation : `found` faux). Onglet ouvert directement : `null`.
+ */
+export function useChosenPoint(ctx: ProjectContext): ChosenPointState | null {
+  const projectId = ctx.project.id;
+  const reportId = ctx.opening?.reportId ?? null;
+  const q = useQuery(
+    async () => (reportId ? loadChosenPoint(projectId, reportId) : null),
+    [projectId, reportId],
+    (n) => n.some((x) => x.projectId === projectId && (x.entityKind === 'report' || x.entityKind === 'item')),
+  );
+  if (!reportId) return null;
+  // Réponse d'un autre point (lecture précédente encore affichée) : ignorée.
+  const data = q.data && q.data.reportId === reportId ? q.data : null;
+  return data ? { reportId, loading: false, found: data.found, point: data.point } : { reportId, loading: true, found: false, point: EMPTY_POINT };
+}
+
 /** Le compte courant peut-il modifier les communications du projet ? `null` : pas encore lu ; lecture en échec : oui (le noyau décide à l'appel). */
 export function useCanWrite(project: { id: string; copy?: true }): boolean | null {
-  useChoiceLifetime(project.id);
   const q = useQuery(
     async () => {
       const can = await (await readProjectRights(['communications.create'])).forProject(project.id, project.copy === true);
@@ -72,7 +118,13 @@ export interface ContextNeeds {
  * Contexte de la communication en cours : cockpit du projet (règle unique des retards), nom de l'auteur, et, seulement si
  * le modèle les utilise, les risques ouverts et le compte rendu publié de la réunion choisie.
  */
-export function useCommunicationContext(ctx: ProjectContext, needs: ContextNeeds, choice: { assignee: string | null; meetingId: string | null }) {
+export function useCommunicationContext(
+  ctx: ProjectContext,
+  needs: ContextNeeds,
+  choice: { assignee: string | null; meetingId: string | null },
+  /** Point choisi (`useChosenPoint`), lu une fois par l'onglet ; `null` ou absent : onglet ouvert directement. */
+  chosen: ChosenPointState | null = null,
+) {
   const today = toIsoDate(new Date());
   const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today), [ctx.method.definition, ctx.items, today]);
   const profile = useQuery(() => call('profile.get'), []);
@@ -139,35 +191,27 @@ export function useCommunicationContext(ctx: ProjectContext, needs: ContextNeeds
 
   // BAO-7 (D-259) : dernier point d'avancement et ses valeurs, calculées par le serveur pour les sections que le compte lit
   // (droits lus sans trace) ; aucun point ou lecture non permise : `null`, les variables du rapport restent « à compléter ».
-  // Tranche l3-1 (L3.8-a) : point choisi par « Préparer le rapport » : `report.get` de ce point seul (sections décidées par le
-  // serveur) ; introuvable ou illisible : point vide, jamais le dernier point à sa place.
-  const chosen = chosenReportOf(projectId);
+  // Tranche l3-1 (L3.8-a) : point choisi par « Préparer le rapport » : `report.get` de ce point seul (`useChosenPoint`, lu par
+  // l'onglet) ; introuvable ou illisible : point vide, jamais le dernier point à sa place (aucun appel à `report.latest`).
+  const choosing = chosen !== null;
   const report = useQuery(
-    async (): Promise<{ latest: ReportContextValues | null; point: ChosenPoint | null }> => {
-      if (chosen) {
-        try {
-          const r = await callIfAllowed('report.get', { id: chosen }, projectId);
-          if (r && r.projectId === projectId) return { latest: null, point: { reportDate: r.reportDate, context: r.context ?? null, frozen: r.frozen ?? null, snapshot: r.snapshot } };
-        } catch {
-          /* point disparu ou illisible : ci-dessous */
-        }
-        return { latest: null, point: { reportDate: null, context: null, frozen: null, snapshot: [] } };
-      }
+    async (): Promise<{ latest: ReportContextValues | null }> => {
+      if (choosing) return { latest: null };
       try {
         const sections = [
           ...((await permissionFor('baselines.compare', projectId)) === 'yes' ? (['baseline'] as const) : []),
           ...((await permissionFor('finance.budget', projectId)) === 'yes' ? (['budget'] as const) : []),
         ];
-        return { latest: (await callIfAllowed('report.latest', { projectId, sections }, projectId))?.context ?? null, point: null };
+        return { latest: (await callIfAllowed('report.latest', { projectId, sections }, projectId))?.context ?? null };
       } catch {
-        return { latest: null, point: null };
+        return { latest: null };
       }
     },
-    [projectId, chosen],
+    [projectId, choosing],
     (n) => n.some((x) => x.projectId === projectId && (x.entityKind === 'report' || x.entityKind === 'item')),
   );
   // Pendant la lecture du point choisi : point vide (« à compléter »), jamais les valeurs du jour à sa place.
-  const point: ChosenPoint | null = chosen ? (report.data?.point ?? { reportDate: null, context: null, frozen: null, snapshot: [] }) : null;
+  const point: ChosenPoint | null = chosen ? chosen.point : null;
 
   // Pendant la lecture : le départ (lundi à vendredi) ; lecture refusée ou en échec : les jours du calendrier (`null`).
   const calendars = workdays.data ? workdays.data.calendars : undefined;
@@ -190,7 +234,7 @@ export function useCommunicationContext(ctx: ProjectContext, needs: ContextNeeds
       today,
       cockpit,
       risks: needs.risks ? (risks.data ?? null) : null,
-      report: report.data?.latest ?? null,
+      report: choosing ? null : (report.data?.latest ?? null),
     });
   }, [calendarOf, ctx.project.name, ctx.project.code, ctx.project.currentPhase, today, profile.data, cockpit, choice.assignee, needs.risks, needs.minutes, risks.data, detail.data, report.data, point]);
   // Relance d'un responsable : sur le point choisi, les retards de ce jour-là (sans nom gardé) ; sinon ceux du jour.

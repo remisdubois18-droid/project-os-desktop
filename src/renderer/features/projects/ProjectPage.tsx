@@ -8,7 +8,7 @@
  * aucun onglet de module (leurs données ne sont pas rendues en copie) et aucune écriture (création, modification,
  * transitions, phases, références, propositions). La liste des objets et l'historique restent des lectures.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { ViewDef } from '../../../core/contracts/method';
@@ -20,7 +20,7 @@ import { ProjectTabBar } from './tab-bar/ProjectTabBar';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { documentGenerator, projectTabs } from '../registry';
-import type { DocumentGenerator, GenerateDocumentRequest, ProjectContext } from '../types';
+import { takePreparedOpening, type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
 import { projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
@@ -133,6 +133,14 @@ export function ProjectPage({
   );
   // UI-10 : sous-onglet repris de la session à l'arrivée (le lien demandé, `initialTab`, prime toujours).
   const [tab, setTab] = useState<string | null>(initialTab ?? rememberedNavTab(projectId));
+  // Tranche l3-1b (L3.8-a) : paramètre d'ouverture de l'onglet demandé par `showTab(clé, opening)` (« Préparer le rapport » d'un
+  // point). Il vit avec cet onglet seul : tout autre changement d'onglet (barre, vue, lien, projet, compte) l'oublie (`goTab`).
+  const [opening, setOpening] = useState<{ tab: string; seq: number; value: TabOpening } | null>(null);
+  const openingSeq = useRef(0);
+  const goTab = (key: string | null, value?: TabOpening) => {
+    setTab(key);
+    setOpening(key !== null && value ? { tab: key, seq: ++openingSeq.current, value } : null);
+  };
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [pendingItem, setPendingItem] = useState<string | null>(initialItemId ?? null);
   const [itemNotice, setItemNotice] = useState<string | null>(null);
@@ -142,6 +150,7 @@ export function ProjectPage({
   const closeDocRequest = () => setDocRequest(null);
   useEffect(() => setDocRequest(null), [projectId]);
 
+  const projectOfCtx = detail.data?.project.id ?? projectId;
   const ctx: ProjectContext | null = useMemo(
     () =>
       detail.data && items.data
@@ -162,17 +171,22 @@ export function ProjectPage({
                     afterLeaveGuards(() => setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) }));
                   },
             // Onglets propres à l'écran du projet (« Fiche projet », « Historique ») atteints aussi par leur clé (R11).
-            showTab: (tabKey) => {
-              afterLeaveGuards(() => setTab(SCREEN_TABS.has(tabKey) ? tabKey : `tab:${tabKey}`));
+            // Tranche l3-1b : le paramètre d'ouverture est donné, ou déposé dans le même geste par `prepareReportOf` (pris tout de
+            // suite, avant la garde de sortie : un geste abandonné ne laisse aucun choix en attente).
+            showTab: (tabKey, given) => {
+              const value = given ?? takePreparedOpening(projectOfCtx);
+              afterLeaveGuards(() => goTab(SCREEN_TABS.has(tabKey) ? tabKey : `tab:${tabKey}`, value));
             },
             showView: (viewKey) => {
-              afterLeaveGuards(() => setTab(`view:${viewKey}`));
+              afterLeaveGuards(() => goTab(`view:${viewKey}`));
             },
             ...generateDocumentEntry(generator, isCopy(detail.data.project), setDocRequest),
           }
         : null,
     [detail.data, items.data, generator],
   );
+  // Contexte remis à l'onglet ouvert avec un paramètre d'ouverture (tranche l3-1b) ; les autres onglets reçoivent `ctx`, sans lui.
+  const openedCtx = useMemo(() => (ctx && opening ? { ...ctx, opening: opening.value } : ctx), [ctx, opening]);
 
   // Fiche demandée par un panneau de module ou un lien direct (P3-7) : un élément absent de ce projet n'est jamais ouvert ici.
   // Un élément supprimé (A5B) se lit par une lecture ciblée, pour qui lit tout le projet ; pour tout autre échec (introuvable,
@@ -239,13 +253,13 @@ export function ProjectPage({
   // UI-10 : les repères mémorisés appartiennent au compte observé ; à un changement de compte ils sont
   // effacés et l'écran repart du premier onglet (ou du lien explicitement demandé).
   useEffect(() => {
-    if (navScopeChanged(accountKey)) setTab(initialTab ?? null);
+    if (navScopeChanged(accountKey)) goTab(initialTab ?? null);
   }, [accountKey]);
 
   // Lien profond arrivé pendant que la page reste montée (autre onglet du même projet) ou changement de
   // projet : le repère demandé gagne ; sans lien, la mémoire du projet (vidée pour un autre projet).
   useEffect(() => {
-    setTab(initialTab ?? rememberedNavTab(projectId));
+    goTab(initialTab ?? rememberedNavTab(projectId));
   }, [projectId, initialTab]);
 
   // UI-06 : les onglets affichés sont rangés en six familles par l'adaptateur de présentation — les clés
@@ -269,6 +283,10 @@ export function ProjectPage({
   useEffect(() => {
     if (active) rememberNavTab(projectId, active);
   }, [projectId, active]);
+  // Onglet demandé indisponible (l'écran en montre un autre) : le paramètre d'ouverture est oublié, il ne revient pas plus tard.
+  useEffect(() => {
+    if (opening && active !== null && opening.tab !== active) setOpening(null);
+  }, [opening, active]);
 
   if (detail.error) return <div className="page"><ErrorBanner error={detail.error} /></div>;
   if (items.error) return <div className="page"><ErrorBanner error={items.error} /></div>;
@@ -319,7 +337,7 @@ export function ProjectPage({
         active={active!}
         onChange={(k) => {
           // Onglet changé : un formulaire « sali » (fiche projet, autre panneau) demande d'abord (UI-02).
-          afterLeaveGuards(() => setTab(k));
+          afterLeaveGuards(() => goTab(k));
         }}
         panelClassName="tab-panel"
       >
@@ -337,7 +355,12 @@ export function ProjectPage({
           </div>
         )}
         {activeView && renderView(activeView, ctx)}
-        {activeModuleTab && activeModuleTab.render(ctx)}
+        {/* Ouvert avec un paramètre (l3-1b) : contexte qui le porte, et nouveau montage à chaque ouverture ainsi demandée. */}
+        {activeModuleTab && (
+          <Fragment key={opening && opening.tab === active ? `ouverture-${opening.seq}` : 'direct'}>
+            {activeModuleTab.render(opening && opening.tab === active && openedCtx ? openedCtx : ctx)}
+          </Fragment>
+        )}
         {active === 'elements' && <CopyItemsTable ctx={ctx} />}
         {active === 'sheet' && copy && <CopyProjectSheet project={project} method={ctx.method} />}
         {active === 'sheet' && !copy && <ProjectSheet key={`${project.id}:${project.rev}`} project={project} method={ctx.method} ctx={ctx} />}
