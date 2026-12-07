@@ -18,8 +18,10 @@
  * Doc-B3 : pour la copie **préparée par le geste**, un emplacement sans aucune donnée de même nom se relie au repli « à rédiger
  * dans le document » (ou au tableau à remplir) : la note de cadrage, le relevé de décisions et le procès-verbal de mise en
  * production aboutissent sur les méthodes fournies. Une copie que la personne a déjà associée n'est **jamais complétée** par
- * le geste : arrêt nommé, ses liens intacts. Une donnée de même nom inutilisable (plusieurs, saisie réservée à une personne
- * hors du document, liste à moitié reliée) arrête toujours le geste avant toute écriture.
+ * le geste : arrêt nommé, ses liens intacts ; une copie associée **sans aucune correspondance** (geste coupé entre
+ * l'association et l'enregistrement des liens, relecture R1) est reprise comme copie préparée. Une donnée de même nom
+ * inutilisable (plusieurs, saisie réservée à une personne hors du document, liste à moitié reliée) arrête toujours le geste
+ * avant toute écriture.
  */
 import type { Binding, LibraryEntry, TemplateDetail, TemplateSlot, TemplateSummary } from '../../../core/contracts/api/documents';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -119,7 +121,9 @@ export async function createDeliverable(call: StepCall, env: DeliverableEnv): Pr
       ({ name, slots } = lib);
     }
     // Repli « à rédiger » seulement pour une copie que le geste prépare ; jamais sur la copie de la personne (liens intacts).
-    const prepared = detail === null;
+    // Relecture R1 : une copie associée dont le brouillon n'a **aucune** correspondance est celle d'un geste coupé entre
+    // `associateTemplate` et `setBindings` (rien à préserver) : elle est reprise comme copie préparée par le geste.
+    const prepared = detail === null || existing.length === 0;
     const planned = proposeDeliverableBindings(env.libraryKey, slots, existing, env.def, docType, { redaction: prepared });
     if (planned.remaining.length > 0) return { ok: false, templateId: detail?.id ?? null, message: remainingMessage(name, planned.remaining, detail !== null), remaining: planned.remaining };
 
