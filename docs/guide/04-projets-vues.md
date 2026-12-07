@@ -1206,8 +1206,8 @@ Faire ou modifier un point demande le droit de modifier le projet ; un projet cl
 points se lisent. En équipe, un point fait sur un poste arrive sur les autres avec son cliché, tel qu’il a été pris.
 
 Chaque point propose **Préparer le rapport** : l’onglet « Communications » (voir le [chapitre 15](15-communications.md)) s’ouvre
-sur ce point et en reprend seulement les valeurs — ouvert directement, il reprend le dernier point ; vous y choisissez encore le texte
-« Rapport d’avancement ou de comité ». Les retards, éléments bloqués, décisions attendues, risques ouverts et écarts à la référence
+sur ce point et en reprend seulement les valeurs, avec le bandeau « Rapport du point du JJ/MM/AAAA » et le texte « Rapport d’avancement
+ou de comité » déjà choisi (ou prêt à ajouter) ; ouvert directement, il reprend le dernier point. Les retards, éléments bloqués, décisions attendues, risques ouverts et écarts à la référence
 (en jours de travail de l’équipe, comme l’onglet « Références ») sont gardés au jour du point et ne changent plus ; un point plus
 ancien qui ne les a pas porte la mention **Historique incomplet** et ces parties restent « à compléter », jamais remplies avec les
 données du jour. Un point fait par une personne qui ne lisait pas tout le projet laisse de même « à compléter » les parties qu’elle
