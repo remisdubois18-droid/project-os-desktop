@@ -18,6 +18,10 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PhaseStatus } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
 import { toIsoDate } from '../../../core/domain/dates';
+import { newId } from '../../../core/domain/ids';
+import { assigneeOf } from '../../../core/reminders/work';
+import { calendarFor, sameName, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
+import type { WorkCalendar } from '../../../core/domain/workdays';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
 import { foldText } from '../../../core/domain/text';
@@ -26,7 +30,7 @@ import { toEvent } from '../core/history';
 // GANTT-LIENS (relance 1) : même lecture des liens que `links.list`, type et décalage compris (CH-12 : plus de copie locale).
 import { toLink, type LinkRow } from '../core/links';
 import { parseJson } from '../../util/json';
-import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
+import { buildEdges, type EdgeContext, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import { historyLastKeptOf } from '../../../core/access/history-last-kept';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
@@ -574,7 +578,7 @@ export class PortfolioService {
     const whole = new Set(seen.filter((x) => x.whole).map((x) => x.project.id));
     const links = this.ownedLinks(ids);
     cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
-    const edges = buildEdges(links, cache, today);
+    const edges = buildEdges(links, this.edgeContext(cache, today), today);
     const conflictsByProject = new Map<string, number>();
     for (const e of edges) {
       if (!e.conflicts.length) continue;
@@ -621,6 +625,66 @@ export class PortfolioService {
     };
   }
 
+  /**
+   * Contexte des arêtes de dépendance (L1-A, MANDAT-AUTONOMIE) : objets du cache, et jours de travail de l'amont pour la règle du Gantt — ceux de la
+   * personne en charge (rôle « responsable »), sinon de l'équipe, ou du projet porté pour un projet tenu par un prêt ; lus par le serveur
+   * (`readCalendars`), jamais envoyés par l'écran, au jour `today`. Même repli que le Gantt (`gantt-row-days.ts`) : les jours d'une personne ne servent
+   * qu'à qui les lit (`workcal.people`, décision à blanc sans trace, ou la personne elle-même), sinon ceux de l'équipe ; jours portés illisibles :
+   * `null` (dates non comparées, jamais un repli sur d'autres jours). Lus une fois par appel.
+   */
+  private edgeContext(cache: ReadCache, today: string): EdgeContext {
+    let common: WorkcalCalendars | null | undefined;
+    const byProject = new Map<string, WorkcalCalendars | null>();
+    const resolved = new Map<string, WorkCalendar | null>();
+    let readsPeople: boolean | undefined;
+    const calendarsOf = (projectId: string): WorkcalCalendars | null => {
+      if (!byProject.has(projectId)) {
+        let v: WorkcalCalendars | null;
+        try {
+          const carried = carriedStateOf(this.s.db, projectId);
+          if (carried === 'unreadable') v = null;
+          else if (carried === 'carried') v = readCalendars(this.s.db, { projectId });
+          else v = common === undefined ? (common = readCalendars(this.s.db)) : common;
+        } catch {
+          v = null;
+        }
+        byProject.set(projectId, v);
+      }
+      return byProject.get(projectId)!;
+    };
+    const mayReadPeople = (): boolean => {
+      if (readsPeople === undefined) {
+        try {
+          const actor = this.s.actor;
+          const operation = { kind: PORTFOLIO_READ, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
+          readsPeople = this.s.checkServiceWrite({ operation, action: 'update', method: 'workcal.people', target: { projectId: null } }).allowed;
+        } catch {
+          readsPeople = false;
+        }
+      }
+      return readsPeople;
+    };
+    return {
+      item: (id) => cache.item(id),
+      calendarOf: ({ item, def, project }) => {
+        const who = assigneeOf(def, item);
+        const name = who !== null && (sameName(who, this.s.actor.name) || mayReadPeople()) ? who : null;
+        const key = `${project.id}\u0000${name ?? ''}`;
+        if (!resolved.has(key)) {
+          const calendars = calendarsOf(project.id);
+          let cal: WorkCalendar | null = null;
+          try {
+            cal = calendars ? calendarFor(name, calendars, { asOf: today }).calendar : null;
+          } catch {
+            cal = null;
+          }
+          resolved.set(key, cal);
+        }
+        return resolved.get(key)!;
+      },
+    };
+  }
+
   dependencies(today: string, projectId: string | undefined, includeClosed: boolean): DependencyOverview {
     const cache = new ReadCache(this.s);
     let edges: DependencyEdge[];
@@ -629,12 +693,12 @@ export class PortfolioService {
       const links = this.s.links.list({ projectId, kind: DEPENDENCY_KIND, includeIncoming: true });
       cache.preloadItems([projectId]);
       cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
-      edges = buildEdges(links, cache, today);
+      edges = buildEdges(links, this.edgeContext(cache, today), today);
     } else {
       const ids = this.selected(cache, includeClosed).map((p) => p.id);
       const links = this.ownedLinks(ids);
       cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
-      edges = buildEdges(links, cache, today);
+      edges = buildEdges(links, this.edgeContext(cache, today), today);
     }
     return {
       today,

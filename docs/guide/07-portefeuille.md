@@ -86,6 +86,10 @@ sans la date du point (voir plus haut).
 Dans un projet, onglet **Dépendances** : choisissez l’**Élément du projet (aval)**, recherchez la cible dans un autre
 projet, puis **Ajouter la dépendance**. Un conflit de dates est expliqué (« L’échéance de l’amont … dépasse le début
 de l’aval … ») ; une dépendance circulaire est refusée. Le projet amont voit la dépendance sous « nécessaire à ».
+Les dates se comptent comme dans le Gantt, en jours de travail du responsable de l’amont si votre compte peut lire ses
+jours (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt) et dates comprises :
+un aval qui commence le jour même où l’amont finit est en conflit (« 1 jour de travail de retard »), un aval qui
+commence le premier jour de travail suivant (le lundi après un vendredi) ne l’est pas.
 Pour une méthode sans dates, l’onglet l’indique.
 
 ![Dépendance en conflit](images/f01-dependances-projet.webp)
