@@ -427,6 +427,17 @@ export function isOverload(load: number, capacity: number | null): boolean {
 }
 
 /**
+ * Disponible d'une période (mandat D-288, tranche l4-1, L4.9-e ; une seule règle, onglet « Charge » et charge partagée) : la capacité jugée moins la
+ * charge, au centième ; négatif = surcharge (même seuil que `isOverload` pour des charges et capacités au centième) ; `null` sans capacité (rien à dire).
+ */
+export function periodAvailable(load: number, capacity: number | null): number | null {
+  if (capacity === null) return null;
+  const available = roundAmount(capacity - load);
+  // Jamais « -0 » (affiché « -0 ») : zéro disponible.
+  return available === 0 ? 0 : available;
+}
+
+/**
  * Comme `computeWorkload`, avec le nombre d'éléments répartis en jours du calendrier (la charge partagée l'additionne pour sa phrase).
  *
  * RES-PERS (`people`, facultatif) : avec la liste des personnes, la ressource d'un élément est **la personne** dont le nom saisi est le nom ou un alias
@@ -448,9 +459,16 @@ export function computeWorkloadDetailed(
   assignments?: ReadonlyMap<string, readonly { resource: string; percent: number }[]> | null,
   /** BAO-4 (facultatif) : restes à faire connus, voir `WorkloadRemainingParam`. Absent ou `null` : inchangé. */
   remaining?: WorkloadRemainingParam,
-): { summary: WorkloadSummary; calendarFallback: number; unusableDates: number; grouped: Map<string, string> } {
+): {
+  summary: WorkloadSummary;
+  calendarFallback: number;
+  unusableDates: number;
+  grouped: Map<string, string>;
+  /** Mandat D-288, tranche l4-1 (EXT-C-a) : éléments dont le reste est en retard (fin passée au jour du serveur), comptés « non planifiés ». */
+  lateItems: ReadonlySet<string>;
+} {
   const config = state.config?.workload;
-  if (!config) return { summary: emptySummary(state), calendarFallback: 0, unusableDates: 0, grouped: new Map() };
+  if (!config) return { summary: emptySummary(state), calendarFallback: 0, unusableDates: 0, grouped: new Map(), lateItems: new Set() };
   const kind = config.period;
   const unit = config.unit;
   const resolver = personResolver(people);
@@ -479,7 +497,9 @@ export function computeWorkloadDetailed(
     }));
   const byType = new Map(resolved.map((r) => [r.type.key, r]));
 
-  type Entry = { resource: string | null; contribution: WorkloadContribution; shares: Map<string, number> };
+  // Mandat D-288, tranche l4-1 (EXT-C-a) : `late`, reste en retard (fin passée au jour du serveur), propagé à chaque part ; hors du contrat de la contribution.
+  type Entry = { resource: string | null; contribution: WorkloadContribution; shares: Map<string, number>; late: boolean };
+  const lateItems = new Set<string>();
   const entries: Entry[] = [];
   let skippedDone = 0;
   let calendarFallback = 0;
@@ -508,6 +528,7 @@ export function computeWorkloadDetailed(
     let start = usableDate(rawStart);
     let end = usableDate(rawEnd);
     if ((rawStart !== null && start === null) || (rawEnd !== null && end === null)) unusableDates++;
+    let late = false;
     if (asOf !== null) {
       // Le reste part d'aujourd'hui, ce jour compris : une fin (ou une seule date) avant aujourd'hui ne le place nulle part ; un début passé est ramené à aujourd'hui.
       // D-264 q. 4 (relecture m1) : un élément ouvert **sans aucun temps** dont la fin est passée suit la même règle — son reste (sa charge saisie)
@@ -517,6 +538,8 @@ export function computeWorkloadDetailed(
         start = null;
         end = null;
         lateRemaining++;
+        late = true;
+        lateItems.add(it.id);
       } else if (known !== undefined && start !== null && end !== null && start < asOf) start = asOf;
     }
     // BAO-5 : élément affecté — une entrée par personne (parts d'une même personne réunies, reste compris), chacune avec ses jours de travail.
@@ -534,14 +557,14 @@ export function computeWorkloadDetailed(
         const partLoad = roundAmount((load * percent) / 100);
         const partSpread = distributeLoadDetailed(kind, partLoad, start, end, days === null ? null : daysOf(who).calendar);
         if (partSpread.fallback) fallback = true;
-        entries.push({ resource: who, contribution: { itemId: it.id, ref: it.ref, title: it.title, load: partLoad }, shares: partSpread.shares });
+        entries.push({ resource: who, contribution: { itemId: it.id, ref: it.ref, title: it.title, load: partLoad }, shares: partSpread.shares, late });
       }
       if (fallback) calendarFallback++;
       continue;
     }
     const spread = distributeLoadDetailed(kind, load, start, end, days === null ? null : daysOf(resource).calendar);
     if (spread.fallback) calendarFallback++;
-    entries.push({ resource, contribution: { itemId: it.id, ref: it.ref, title: it.title, load }, shares: spread.shares });
+    entries.push({ resource, contribution: { itemId: it.id, ref: it.ref, title: it.title, load }, shares: spread.shares, late });
   }
 
   /* Périodes : de la première à la dernière période chargée, sans trou. */
@@ -585,9 +608,11 @@ export function computeWorkloadDetailed(
               : `Surcharge : ${name} — ${p.label} : ${formatAmount(load)} ${unit} pour une capacité du projet de ${formatAmount(judged!)} ${unit} (dépassement de ${formatAmount(load - judged!)} ${unit}).`,
           });
         }
-        return { period: p.key, load, overload, contributions, ...(isReduced ? { capacity: periodCapacity! } : {}) };
+        const available = periodAvailable(load, judged);
+        return { period: p.key, load, overload, contributions, ...(isReduced ? { capacity: periodCapacity! } : {}), ...(available !== null ? { available } : {}) };
       });
       const unscheduled = roundAmount(mine.filter((e) => e.shares.size === 0).reduce((acc, e) => acc + e.contribution.load, 0));
+      const late = roundAmount(mine.filter((e) => e.shares.size === 0 && e.late).reduce((acc, e) => acc + e.contribution.load, 0));
       return {
         resource: name,
         label: name ?? 'Sans ressource',
@@ -595,6 +620,7 @@ export function computeWorkloadDetailed(
         cells,
         total: roundAmount(mine.reduce((acc, e) => acc + e.contribution.load, 0)),
         unscheduled,
+        ...(late > 0 ? { late } : {}),
         overloadedPeriods: cells.filter((c) => c.overload).length,
         ...(mine.length > 0 ? { days: resourceDays.days } : {}),
       };
@@ -640,5 +666,5 @@ export function computeWorkloadDetailed(
         : `Surcharge = charge de la période supérieure à la capacité du projet de cette période : la capacité saisie dans cet onglet pour la ressource (en ${unit} par ${periodWord}), réduite de ses jours non travaillés. La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`,
     ],
   };
-  return { summary, calendarFallback, unusableDates, grouped };
+  return { summary, calendarFallback, unusableDates, grouped, lateItems };
 }
