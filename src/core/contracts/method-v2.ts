@@ -106,6 +106,32 @@ export type Obligation = (typeof OBLIGATIONS)[number];
 export const DeliverableCategorySchema = z.strictObject({ id: MethodElementIdSchema, label: labelSchema });
 export type DeliverableCategory = z.infer<typeof DeliverableCategorySchema>;
 
+/**
+ * Preuve exigée au jalon (mandat D-288, lot 2 point 4 ; L2.4-a) : membre FACULTATIF d'un document attendu. Absent, ou niveau
+ * `state` : « déclaration simple », le comportement d'avant (l'élément qui porte le document est à un état de catégorie « fait »,
+ * D-139 Q-FOURNI). Chaque niveau ajoute une exigence au précédent :
+ * - `file` (pièce obligatoire) : au moins une version de document déposée sur cet élément ;
+ * - `version` (version identifiée) : une version validée (version en place au passage à « fait », D-Q6), sans version plus récente
+ *   à examiner ; la version qui fait preuve est dite et gardée avec la décision ;
+ * - `visa` (visas nominatifs) : la version identifiée (une version validée ; avec `visaOf: current`, aucune version plus récente à
+ *   examiner) et, sur la version visée (`visaOf` : `current` = version courante, valeur par défaut ; `validated` = version validée,
+ *   une version plus récente n'y change rien), un visa favorable ou favorable avec réserves, posé ou reçu et inscrit, de la personne
+ *   attribuée à chacun des rôles de projet `visaRoles`. Le circuit de visa ne bloque toujours rien : c'est le contrôle du jalon,
+ *   choisi ici, qui le lit.
+ * Le membre n'agit que dans une version de méthode qui le porte : une version déjà publiée ne change pas.
+ */
+export const EVIDENCE_LEVELS = ['state', 'file', 'version', 'visa'] as const;
+export type EvidenceLevel = (typeof EVIDENCE_LEVELS)[number];
+export const VISA_TARGETS = ['current', 'validated'] as const;
+export type VisaTarget = (typeof VISA_TARGETS)[number];
+export const DeliverableEvidenceSchema = z.strictObject({
+  level: z.enum(EVIDENCE_LEVELS),
+  /** Rôles de projet (`projectRoles`) dont la personne attribuée doit viser ; niveau `visa` seulement. */
+  visaRoles: z.array(keySchema).optional(),
+  visaOf: z.enum(VISA_TARGETS).optional(),
+});
+export type DeliverableEvidence = z.infer<typeof DeliverableEvidenceSchema>;
+
 /** Document attendu. `phase` est REQUIS : une clé d'étape, ou `null` (vérifié à la clôture). */
 export const DeliverableSchema = z.strictObject({
   id: MethodElementIdSchema,
@@ -119,6 +145,8 @@ export const DeliverableSchema = z.strictObject({
   typeKey: keySchema,
   obligation: z.enum(OBLIGATIONS),
   appliesByDefault: z.boolean().optional(),
+  /** Preuve exigée au jalon (mandat D-288, L2.4-a) ; absente : déclaration simple, comme avant. */
+  evidence: DeliverableEvidenceSchema.optional(),
 });
 export type Deliverable = z.infer<typeof DeliverableSchema>;
 

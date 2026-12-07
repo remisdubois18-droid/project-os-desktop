@@ -22,7 +22,33 @@ import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/met
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { interpretMethod, type MethodModel, type PointModel } from '../../../core/domain/method-reader';
-import { currentLeftBehind, deliverablesCheck, effectivePoints, deliverableStatuses, expectedObligationViews, meetingsCheck, meetingStatuses, notApplicableLines, resolveRules, statusesAt, type CheckpointSelector, type LeftBehindEffect, type RuleFieldChange, type RuleResolution, type RuleVersionChange, type UnevaluableRule } from '../../../core/domain/obligations';
+import {
+  currentLeftBehind,
+  deliverablesCheck,
+  effectivePoints,
+  deliverableStatuses,
+  expectedObligationViews,
+  meetingsCheck,
+  meetingStatuses,
+  needsDocumentFacts,
+  needsVisaFacts,
+  notApplicableLines,
+  proofWords,
+  resolveRules,
+  statusesAt,
+  type CheckpointSelector,
+  type DeliverableStatus,
+  type DocumentEvidenceFacts,
+  type EvidenceCircuit,
+  type EvidenceReasons,
+  type EvidenceSources,
+  type LeftBehindEffect,
+  type RuleFieldChange,
+  type RuleResolution,
+  type RuleVersionChange,
+  type UnevaluableRule,
+} from '../../../core/domain/obligations';
+import { historyModuleRuleOf } from '../../../core/access/history-module-rule';
 import { evaluateMilestone, evaluatePoint, missingRequiredPoints, phaseMilestoneLabel, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
 import type { StepCounting } from '../../../core/domain/step-durations';
 import { logTech, type TechEvent } from '../../app/tech-log';
@@ -67,6 +93,34 @@ export function reportUnevaluableRules(projectId: string, ref: string, rules: re
   for (const r of fresh) reportedRules.add(`${projectId}|${r.ruleId}`);
   log({ code: 'RULE_UNEVALUABLE', ref, count: fresh.length });
 }
+
+/**
+ * Ports de lecture de la preuve exigée au jalon (mandat D-288, L2.4-c à L2.4-e) : le noyau ne connaît ni le module Documents ni le
+ * circuit de visa (isolement des modules) ; chacun inscrit ici, au chargement de son service, une fabrique qui rend son lecteur pour
+ * une session. Lecture seule, sans aucun effet sur les modules lus. **Le noyau lit ainsi les pièces et les visas sans les droits du
+ * compte** (comme le reste du contrôle : le drapeau du prérequis est calculé sur tout) ; ce qu'il en dit à un compte suit la lecture
+ * du module Documents par ce compte (`readsPieces`), et ce qu'il garde avec une décision n'en dit rien (voir `documentEvidence`).
+ * Sans lecteur inscrit (module absent) : aucun fait, donc preuve non faite pour un document qui l'exige (repli fermé, qui vaut aussi
+ * à l'écran pour une pièce que le compte ne lit pas) ; un document en « déclaration simple » ne lit rien, comme avant.
+ */
+export interface DocumentEvidenceReader {
+  /** Versions, version courante et version validée de chaque document cité (élément porteur) ; un élément sans pièce gérée : absent. */
+  evidenceFacts(documentIds: readonly string[]): Map<string, Omit<DocumentEvidenceFacts, 'circuits'>>;
+}
+export interface ReviewEvidenceReader {
+  /** Circuits de visa de chaque document cité (tous états), visa en place de chaque relecteur. */
+  evidenceCircuits(documentIds: readonly string[]): Map<string, EvidenceCircuit[]>;
+}
+const evidencePorts: { documents?: (s: WorkspaceSession) => DocumentEvidenceReader; reviews?: (s: WorkspaceSession) => ReviewEvidenceReader } = {};
+export function provideDocumentEvidence(factory: (s: WorkspaceSession) => DocumentEvidenceReader): void {
+  evidencePorts.documents = factory;
+}
+export function provideReviewEvidence(factory: (s: WorkspaceSession) => ReviewEvidenceReader): void {
+  evidencePorts.reviews = factory;
+}
+
+/** Aucune preuve à garder (refus, point pour information). */
+const NO_PROOF = { data: {}, summary: '', record: (): void => undefined };
 
 /** Méthode d'API de chaque changement de statut, pour la décision des écritures de service (revue P31-13). */
 const STATUS_METHODS = { reopened: 'projects.reopen', archived: 'projects.archive', unarchived: 'projects.unarchive' } as const;
@@ -164,10 +218,11 @@ export class PhaseService {
     return { def, items: this.s.items.list({ projectId: project.id }), projectName: project.name, projectFields: project.fields, phaseKey };
   }
 
-  private checks(project: Project, def: MethodDefinition, milestone: MilestoneDef | undefined, phaseKey: string | null): CheckResult[] {
+  /** `record` : texte gardé avec une décision (raison d'un document manquant sans rien des pièces, `documentEvidence`). */
+  private checks(project: Project, def: MethodDefinition, milestone: MilestoneDef | undefined, phaseKey: string | null, record = false): CheckResult[] {
     const ctx = this.checkContext(project, def, phaseKey);
     // Documents (SM-17) et réunions (SM-20) attendus : un prérequis de plus de chaque sorte à la sortie de l'étape, ou à la clôture quand `phaseKey` vaut null.
-    const lines = [...evaluateMilestone(milestone, ctx), ...this.documentChecks(project, ctx.items, phaseKey === null ? { kind: 'closure' } : { kind: 'exit', phaseKey })];
+    const lines = [...evaluateMilestone(milestone, ctx), ...this.documentChecks(project, ctx.items, phaseKey === null ? { kind: 'closure' } : { kind: 'exit', phaseKey }, record)];
     // Bilan (D-145) : un « non applicable » validé compte comme fait ; la décision en est la preuve, avec la version sous laquelle le projet était géré.
     if (phaseKey === null) {
       const effects = this.leftBehind(project);
@@ -198,20 +253,99 @@ export class PhaseService {
    * Prérequis « Documents obligatoires fournis » (SM-17, D-139 Q-FOURNI) et « Réunions obligatoires tenues » (SM-20) à un point de contrôle. Calculé à chaque lecture depuis le modèle
    * interprété et les éléments du projet : rien n'est stocké. Une méthode sans document ni réunion attendu (toute v1) : aucun prérequis de plus.
    */
-  private documentChecks(project: Project, items: readonly Item[], at: CheckpointSelector): CheckResult[] {
+  private documentChecks(project: Project, items: readonly Item[], at: CheckpointSelector, record = false): CheckResult[] {
+    return this.documentEvidence(project, items, at, record).checks;
+  }
+
+  /**
+   * Prérequis des documents et réunions à un point de contrôle, et les preuves qui y sont faites (mandat D-288, L2.4-d) : pour chaque
+   * document obligatoire fourni au-delà d'une déclaration simple, l'élément et la version qui font preuve, gardés avec la décision.
+   * Raison d'un document manquant (relecture de j2, D-267) : `record` (texte gardé avec une décision, relu plus tard par d'autres
+   * comptes) — la preuve exigée par la méthode seulement ; sinon, pour le compte de l'appel, ce que disent les pièces et les visas s'il
+   * lit le module Documents du projet, et la raison que lui donne l'écran (« pièce non vérifiable… ») s'il ne le lit pas.
+   */
+  private documentEvidence(project: Project, items: readonly Item[], at: CheckpointSelector, record = false): { checks: CheckResult[]; proofs: DeliverableStatus[] } {
     const model = this.s.methods.model(project.methodKey, project.methodVersion);
     const rules = this.ruleResolution(project);
     const checks: CheckResult[] = [];
+    let proofs: DeliverableStatus[] = [];
     if (model.deliverables.length > 0) {
-      const documents = deliverablesCheck(statusesAt(deliverableStatuses(model, items, rules), at));
+      const sources = this.evidenceSources(project, model.deliverables, items);
+      const statuses = statusesAt(deliverableStatuses(model, items, rules, undefined, sources), at);
+      const reasons: EvidenceReasons = !sources ? 'facts' : record ? 'record' : this.readsPieces(project.id) ? 'facts' : 'withoutFacts';
+      const documents = deliverablesCheck(statuses, reasons);
       if (documents) checks.push(documents);
+      proofs = statuses.filter((s) => s.obligation.required && s.evidence.level !== 'state' && s.evidence.proof !== null);
     }
     // Réunions attendues (SM-20, ARB-I-09) : « tenue » seulement ; même point de contrôle, même exception, même historique.
     if (model.expectedMeetings.length > 0) {
       const meetings = meetingsCheck(statusesAt(meetingStatuses(model, items, rules), at));
       if (meetings) checks.push(meetings);
     }
-    return checks;
+    return { checks, proofs };
+  }
+
+  /**
+   * Faits lus pour la preuve (mandat D-288, L2.4) : seulement les porteurs d'un document dont la méthode exige une pièce, une version
+   * ou des visas ; une méthode sans ce réglage (toute version publiée avant) ne lit rien de plus qu'avant. Lecture faite pour tous les
+   * éléments et **sans les droits du compte**, comme le reste du contrôle : le drapeau du prérequis est calculé sur tout. Le texte suit
+   * le lecteur : sans le module Documents, rien des pièces (`readsPieces`, `documentEvidence`) ; sans tous les éléments, recompté par
+   * le service d'accès (couverture déclarée, D-60 (14)).
+   */
+  private evidenceSources(project: Project, deliverables: MethodModel['deliverables'], items: readonly Item[]): EvidenceSources | undefined {
+    const wanted = deliverables.filter(needsDocumentFacts);
+    if (wanted.length === 0) return undefined;
+    const ids = new Set(wanted.map((d) => d.id));
+    const visas = new Set(wanted.filter(needsVisaFacts).map((d) => d.id));
+    const carriers = items.filter((i) => !i.deletedAt && i.methodElement !== undefined && ids.has(i.methodElement));
+    const facts = new Map<string, DocumentEvidenceFacts>();
+    const documents = evidencePorts.documents?.(this.s).evidenceFacts(carriers.map((i) => i.id)) ?? new Map<string, Omit<DocumentEvidenceFacts, 'circuits'>>();
+    const withVisas = carriers.filter((i) => visas.has(i.methodElement!)).map((i) => i.id);
+    const circuits = withVisas.length > 0 ? (evidencePorts.reviews?.(this.s).evidenceCircuits(withVisas) ?? null) : null;
+    for (const [id, f] of documents) facts.set(id, withVisas.includes(id) ? { ...f, ...(circuits ? { circuits: circuits.get(id) ?? [] } : {}) } : f);
+    const assigned = this.assignments(project.id);
+    const def = this.s.projects.methodOf(project);
+    return {
+      documents: facts,
+      role: (key) => ({ key, label: (def.projectRoles ?? []).find((r) => r.key === key)?.label ?? assigned[key]?.label ?? key, person: assigned[key]?.person ?? null, accountId: assigned[key]?.accountId ?? null }),
+    };
+  }
+
+  /**
+   * Le compte de l'appel lit-il le module Documents de ce projet ? Même règle que celle des événements du module dans l'historique
+   * (`historyModuleRuleOf`, inscrite par le module `access` : « Lister les documents » du projet ; poste seul ou espace individuel :
+   * oui). Sans règle inscrite : non (repli fermé). Un compte qui lit les versions et les visas d'un document dans l'historique lit
+   * donc les mêmes faits dans la raison du prérequis, et aucun autre.
+   */
+  private readsPieces(projectId: string): boolean {
+    return historyModuleRuleOf(this.s).readerFor(this.s.actor.id)({ projectId, entityKind: 'document' });
+  }
+
+  /**
+   * Preuves faites à un point de contrôle (L2.4-d). La ligne de la décision dit quel document attendu a fait preuve et par quel
+   * élément (identifiants, lisibles par qui lit l'élément) ; le **numéro de version**, fait du module Documents, est gardé dans une
+   * ligne d'historique à part, du genre `document_proof` (relecture de j2, D-267) : l'historique ne la rend qu'à un compte qui lit
+   * le module Documents du projet (règle des événements de module), jamais à un compte qui ne lit que les éléments. Sa ligne s'affiche
+   * « Preuve « <jalon, point ou clôture> » : Preuve gardée avec la décision : « PV de recette » version 2 » (`ref`, `title`, `summary`).
+   */
+  private proofData(project: Project, items: readonly Item[], at: CheckpointSelector): { data: Record<string, unknown>; summary: string; record: (decisionId: string, title: string) => void } {
+    const { proofs } = this.documentEvidence(project, items, at, true);
+    if (proofs.length === 0) return { data: {}, summary: '', record: () => undefined };
+    const evidence = proofs.map((s) => ({ deliverableId: s.obligation.deliverable.id, label: s.obligation.deliverable.label, level: s.evidence.level, documentId: s.evidence.proof!.itemId }));
+    const versions = proofs.map((s, i) => ({ ...evidence[i]!, version: s.evidence.proof!.version }));
+    return {
+      data: { evidence },
+      summary: ` — preuve : ${proofWords(versions, false)}`,
+      record: (decisionId, title) =>
+        void this.s.record({
+          projectId: project.id,
+          entityKind: 'document_proof',
+          entityId: decisionId,
+          action: 'milestone_proof',
+          changes: [],
+          data: { decisionId, evidence: versions, ref: 'Preuve', title, summary: `Preuve gardée avec la décision : ${proofWords(versions, true)}` },
+        }),
+    };
   }
 
   /** Points de validation d'une étape selon le modèle interprété (SM-14) : jamais la forme stockée. */
@@ -297,10 +431,10 @@ export class PhaseService {
   }
 
   /** Prérequis d'un point (SM-14) et, pour un point « obligatoire », les documents attendus qu'il demande (SM-17) ; un point « pour information » n'arrête rien. */
-  private pointEvaluation(project: Project, point: PointModel, ctx: CheckContext, phaseKey: string): { checks: CheckResult[]; canApprove: boolean } {
+  private pointEvaluation(project: Project, point: PointModel, ctx: CheckContext, phaseKey: string, record = false): { checks: CheckResult[]; canApprove: boolean } {
     const ev = evaluatePoint(point, ctx);
     if (point.level === 'info' || point.id === null) return ev;
-    const documents = this.documentChecks(project, ctx.items, { kind: 'point', phaseKey, pointId: point.id });
+    const documents = this.documentChecks(project, ctx.items, { kind: 'point', phaseKey, pointId: point.id }, record);
     return { checks: [...ev.checks, ...documents], canApprove: ev.canApprove && documents.every((c) => c.ok) };
   }
 
@@ -616,7 +750,8 @@ export class PhaseService {
         this.decidePoint(project, def, phase.key, { ...params, pointKey: params.pointKey });
         return;
       }
-      const checks = this.checks(project, def, phase.exit, phase.key);
+      // Texte gardé avec la décision (`record`) : relu plus tard par d'autres comptes, il ne dit rien des pièces (relecture de j2).
+      const checks = this.checks(project, def, phase.exit, phase.key, true);
       const comment = params.comment?.trim() || null;
       const reserves = params.reserves?.trim() || null;
       // Points « obligatoires » (SM-14) : le passage est refusé tant qu'un point qui s'applique n'est pas décidé, par exception
@@ -632,6 +767,8 @@ export class PhaseService {
       const decisionId = this.recordDecision(project, phase.key, params.kind, comment, reserves, checks);
       // Décideur attendu (ADR-R7) : information ; une décision prise par une autre personne est acceptée et tracée (par compte : EXT-A-3).
       const decider = this.deciderTrace(project, def, phase.exit?.deciderRole);
+      // Versions qui font preuve (mandat D-288, L2.4-d), lues avant tout changement d'étape ; aucune pour un refus.
+      const proof = params.kind === 'rejected' ? NO_PROOF : this.proofData(project, this.s.items.list({ projectId: project.id }), { kind: 'exit', phaseKey: phase.key });
       const now = this.s.now();
       // ARB-I-04 : une étape validée n'est jamais rouverte ; la suivante est la première non passée située APRÈS l'étape décidée.
       const passed = new Set(this.rows(project.id).filter((r) => r.status === 'passed').map((r) => r.phase_key));
@@ -654,6 +791,8 @@ export class PhaseService {
         this.s.actor.name,
         project.id,
       );
+      // Ligne de la version qui fait preuve (module Documents), écrite juste avant celle de la décision (qui reste la dernière).
+      proof.record(decisionId, phase.exit?.label ?? phase.label);
       this.s.record({
         projectId: project.id,
         entityKind: 'project',
@@ -669,9 +808,11 @@ export class PhaseService {
           unmet: checks.filter((c) => !c.ok).map((c) => c.message),
           ...(caughtUp.length > 0 ? { caughtUp: caughtUp.map((p) => p.label) } : {}),
           ...decider.data,
+          ...proof.data,
           summary:
             `Jalon « ${phase.exit?.label ?? phase.label} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}` +
             (caughtUp.length > 0 ? ` — étape rattrapée : ${caughtUp.map((p) => `« ${p.label} »`).join(', ')}` : '') +
+            proof.summary +
             decider.summary,
         },
       });
@@ -701,14 +842,17 @@ export class PhaseService {
     if (!point.appliesByDefault) throw new PosError('VALIDATION', 'Ce point de validation ne s’applique pas à ce projet.');
     const comment = params.comment?.trim() || null;
     const reserves = params.reserves?.trim() || null;
-    const evaluation = this.pointEvaluation(project, point, this.checkContext(project, def, phaseKey), phaseKey);
+    // Texte gardé avec la décision du point : rien des pièces (relecture de j2).
+    const evaluation = this.pointEvaluation(project, point, this.checkContext(project, def, phaseKey), phaseKey, true);
     if (point.level === 'info' && params.kind === 'derogation') {
       throw new PosError('VALIDATION', 'Un point pour information n’arrête rien : il n’a pas d’exception justifiée.');
     }
     this.validateDecision(params.kind, point.level === 'info' ? [] : evaluation.checks, point.derogable, comment, reserves);
     const decisionId = this.recordDecision(project, phaseKey, params.kind, comment, reserves, evaluation.checks, point.id);
     const decider = this.deciderTrace(project, def, point.deciderRole);
+    const proof = params.kind === 'rejected' || point.level === 'info' || point.id === null ? NO_PROOF : this.proofData(project, this.s.items.list({ projectId: project.id }), { kind: 'point', phaseKey, pointId: point.id });
     this.s.db.run('UPDATE projects SET updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, project.id);
+    proof.record(decisionId, point.label ?? '');
     this.s.record({
       projectId: project.id,
       entityKind: 'project',
@@ -724,19 +868,20 @@ export class PhaseService {
         reserves,
         unmet: evaluation.checks.filter((c) => !c.ok).map((c) => c.message),
         ...decider.data,
-        summary: `Point « ${point.label ?? ''} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}` + decider.summary,
+        ...proof.data,
+        summary: `Point « ${point.label ?? ''} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}` + proof.summary + decider.summary,
       },
     });
   }
 
-  closureOverview(projectId: string): ClosureOverview {
+  closureOverview(projectId: string, record = false): ClosureOverview {
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
     const { rows } = this.effective(project, def);
     // Une étape tranchée « non applicable » au changement de version compte comme faite (D-145) ; la décision en est la preuve, visible au bilan.
     const notApplicable = this.leftBehind(project);
     const phasesComplete = def.phases.length === 0 || def.phases.every((p) => rows.find((r) => r.phase_key === p.key)?.status === 'passed' || notApplicable.get(`phase:${p.key}`)?.decision === 'not_applicable');
-    const checks = this.checks(project, def, def.closure, null);
+    const checks = this.checks(project, def, def.closure, null, record);
     return {
       status: project.status,
       phasesComplete,
@@ -758,16 +903,19 @@ export class PhaseService {
       this.s.projects.assertLentConfirmed(project);
       this.s.authorizeServiceWrite('decide', 'projects.close', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
-      const overview = this.closureOverview(project.id);
+      // Texte gardé avec la décision de clôture : rien des pièces (relecture de j2).
+      const overview = this.closureOverview(project.id, true);
       const comment = params.comment.trim() || null;
       const reserves = params.reserves?.trim() || null;
       if (!comment) throw new PosError('VALIDATION', 'Le bilan de clôture est obligatoire.');
       const blocking = overview.phasesComplete ? [] : ['Toutes les étapes doivent avoir passé leur jalon.'];
       this.validateDecision(params.kind, overview.checks, def.closure?.derogable ?? false, comment, reserves, blocking);
-      this.recordDecision(project, null, params.kind, comment, reserves, overview.checks);
+      const decisionId = this.recordDecision(project, null, params.kind, comment, reserves, overview.checks);
       // Décideur attendu de la clôture (SM-14) : lu pour information, comme celui d'une sortie ; la décision d'une autre personne est acceptée et tracée.
       const decider = this.deciderTrace(project, def, def.closure?.deciderRole);
+      const proof = this.proofData(project, this.s.items.list({ projectId: project.id }), { kind: 'closure' });
       this.s.db.run(`UPDATE projects SET status = 'closed', updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?`, this.s.now(), this.s.actor.name, project.id);
+      proof.record(decisionId, 'Clôture du projet');
       this.s.record({
         projectId: project.id,
         entityKind: 'project',
@@ -779,7 +927,8 @@ export class PhaseService {
           comment,
           reserves,
           ...decider.data,
-          summary: `Projet clôturé (${KIND_LABELS[params.kind]}) — bilan : « ${comment} »` + decider.summary,
+          ...proof.data,
+          summary: `Projet clôturé (${KIND_LABELS[params.kind]}) — bilan : « ${comment} »` + proof.summary + decider.summary,
         },
       });
       return this.s.projects.get(project.id);
