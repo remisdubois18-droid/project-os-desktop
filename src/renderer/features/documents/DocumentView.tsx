@@ -9,7 +9,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime }
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { acknowledgeMacros, concernsDocuments, DIVERGENCE_LABELS, formatSize, MACRO_FILE, macroAcknowledged, SOURCE_LABELS, useRunner } from './common';
-import { ExportOfficeAction } from './ExportOfficeAction';
+import { ExportCopyAction, ExportOfficeAction } from './ExportOfficeAction';
 import { ExportPdfAction } from './ExportPdfAction';
 import { ExportPlanningPdfAction, ExportProjectXmlAction, isPlanningFile } from './ExportProjectXmlAction';
 import { PreviewFileAction } from './PreviewFileAction';
@@ -20,6 +20,8 @@ import { isDiagramFileName } from '../../../core/diagrams';
 import { requestOpenDiagram } from '../../components/diagram/open-request';
 // D-288 (Doc-A, ajout) : point d'entrée de l'éditeur natif d'un document Word (le reste est dans NativeEditor.tsx).
 import { NativeEditor } from './NativeEditor';
+// D-288 (Doc-C, ajout) : fil de commentaires de la fiche, affiché sur la page du document (même stockage).
+import { CardComments, versionTopic } from '../projects/CardComments';
 
 function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
   const [path, setPath] = useState('');
@@ -453,6 +455,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
                         </Button>
                       )}
                       {v.intact && <PreviewFileAction documentId={documentId} versionId={v.id} version={v.version} />}
+                      {v.intact && <ExportCopyAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
                       {v.intact && <ExportOfficeAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
                       {v.intact && <ExportPdfAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
                       {v.intact && isPlanningFile(v.fileName) && <ExportProjectXmlAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
@@ -465,6 +468,8 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
           </div>
         )}
       </section>
+
+      <CardComments itemId={d.item.id} projectId={ctx.project.id} deleted={!!d.item.deletedAt} topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
 
       {lastGenerated?.report && (
         <section className="documents-block" aria-labelledby="documents-report-title">
