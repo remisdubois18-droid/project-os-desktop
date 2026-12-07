@@ -47,7 +47,8 @@ export interface WorkloadProjectInput {
  */
 const FINANCE_STATES = new WeakMap<MethodDefinition, FinanceConfigState>();
 
-function financeStateOf(def: MethodDefinition): FinanceConfigState {
+/** Configuration du module Finance d'une méthode, mémorisée par définition (exportée pour la simulation d'un arbitrage, mandat D-288, tranche l4-2). */
+export function financeStateOf(def: MethodDefinition): FinanceConfigState {
   let state = FINANCE_STATES.get(def);
   if (!state) {
     state = resolveFinanceConfig(def);
