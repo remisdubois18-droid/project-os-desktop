@@ -10,7 +10,7 @@
  *   = `items.delete` avec le `rev` de création puis `links.delete`, pluriels par `plural()`.
  * (Fichier `.test.ts` : la configuration des essais ne prend que ce suffixe dans `tests/unit-web`.)
  */
-import { createElement } from 'react';
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/renderer/api/client';
@@ -70,7 +70,11 @@ const { RaidTab } = await import('../../src/renderer/features/raid/RaidTab');
 const { loadTreatments } = await import('../../src/renderer/features/raid/raid-data');
 const { RecetteTab, RecetteView, PvRefusal, requestProcesVerbal, PARTIAL_TEXT } = await import('../../src/renderer/features/quality/RecetteTab');
 const { FailedExecutions, readChainRights } = await import('../../src/renderer/features/quality/FailedExecutions');
-const { LinkedCreation, LinkedCreateView } = await import('../../src/renderer/components/linked-create');
+const { LinkedCreation, LinkedCreateView, LinkedCreate } = await import('../../src/renderer/components/linked-create');
+const { treatmentColumn } = await import('../../src/renderer/features/raid/RaidTreatments');
+const { computeTreatments, treatmentTypes, REALIZED_NOTE } = await import('../../src/core/raid/treatments');
+const { resolveRaidConfig } = await import('../../src/core/raid/config');
+const { pvRefusalNote } = await import('../../src/core/quality/chains');
 const { failedExecutions } = await import('../../src/core/quality/chains');
 const { qualityOverview } = await import('../../src/core/quality/campaigns');
 
@@ -128,6 +132,37 @@ describe('RAID : colonne « Traitement »', () => {
     expect(risks).toContain('aria-label="RQ-2 : le risque s’est réalisé"');
     expect(risks).toContain('aria-label="Créer une action de traitement pour RQ-1"');
     expect(risks).not.toContain('aria-label="RQ-1 : le risque s’est réalisé"');
+  });
+
+  it('« réalisé » relu : le geste reste monté (son état, sa phrase et « Annuler » restent), seul le bouton initial est masqué', () => {
+    // Relecture X-Q (bloquant S22) : démonter le geste dès que le lien posé est relu perdait la confirmation et « Annuler ».
+    const ctx = rctx();
+    const state0 = resolveRaidConfig(rdef);
+    const links = [rl('l2', 'id-PB-1', 'id-RQ-1')];
+    const t = computeTreatments(rdef, state0, raidItems(), links);
+    const col = treatmentColumn(ctx, 'risks', t, { links, create: true, undo: true }, treatmentTypes(rdef, state0), true)!;
+    const gestures = (id: string) => {
+      const cell = col.cells({ id })[0] as ReactElement<object>;
+      const tree = (cell.type as (p: object) => ReactNode)(cell.props);
+      const found: ReactElement<{ offered?: boolean; label: string }>[] = [];
+      const walk = (n: ReactNode): void => {
+        if (Array.isArray(n)) return n.forEach(walk);
+        if (!isValidElement(n)) return;
+        if (n.type === LinkedCreate) found.push(n as never);
+        walk((n.props as { children?: ReactNode }).children);
+      };
+      walk(tree);
+      return found.map((g) => [String(g.key).slice(0, 2), g.props.offered !== false]);
+    };
+    // RQ-1 a déjà un problème relié : le geste « réalisé » est toujours là (même clé), non offert ; RQ-2 : offert.
+    expect(gestures('id-RQ-1')).toEqual([
+      ['a-', true],
+      ['p-', false],
+    ]);
+    expect(gestures('id-RQ-2')).toEqual([
+      ['a-', true],
+      ['p-', true],
+    ]);
   });
 
   it('sans les droits : aucun bouton (Observateur)', () => {
@@ -311,6 +346,90 @@ describe('Recette : garde du procès-verbal', () => {
     expect(h).toContain('data-quality="pv-refus"');
   });
 
+  /** Rendu de `RecetteTab` dont on garde l'arbre rendu (`RecetteView` et ses props) pour appeler les gestes câblés. */
+  const tabTree = (ctx: unknown) => {
+    let tree: ReactElement<Record<string, unknown>> | null = null;
+    const Capture = () => {
+      tree = (RecetteTab as unknown as (p: { ctx: unknown }) => ReactElement<Record<string, unknown>>)({ ctx });
+      return null;
+    };
+    renderToStaticMarkup(createElement(Capture));
+    return tree! as ReactElement<{ pv: { busy: boolean; open: (c: Item) => void; openRefusal?: (c: Item, b: Item[]) => void } | null; links: Link[] }>;
+  };
+  // Méthode sans `reserves.campaignField` : la réserve bloquante n'est reliée à la campagne que par un lien `relates` vers l'exécution.
+  const sansChamp = () => {
+    const def = methodePV('test.sans.champ');
+    (def.modules!.quality as { reserves: Record<string, unknown> }).reserves = { typeKey: 'reserve' };
+    const items = qitems().map((i) => (i.id === 'r1' ? { ...i, fields: {} } : i));
+    return { def, items, config: resolveQualityConfig(def).config! };
+  };
+  const ctxOf = (def: ReturnType<typeof methodePV>, items: Item[], generate: unknown) =>
+    ({ ...(qctx(items, {}, { generateDocument: generate }) as object), method: { key: def.key, version: def.version, definition: def } }) as never;
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  it('onglet câblé : réserve bloquante reliée seulement par lien (méthode sans champ de campagne) → « Procès-verbal » refusé, `generate` non appelé', async () => {
+    const { def, items } = sansChamp();
+    state.pv.data = { permission: 'yes', account: undefined };
+    state.qlinks.data = [qlink('r1', 'x1', 'relates')];
+    state.allowed = [];
+    const generate = vi.fn();
+    const tree = tabTree(ctxOf(def, items, generate));
+    expect(tree.props.pv!.busy).toBe(false);
+    tree.props.pv!.open(items[0]!);
+    await flush();
+    expect(generate).not.toHaveBeenCalled();
+    expect(state.allowedCalls).not.toContain('documents.listTemplates');
+    // Même onglet sans le lien : la fenêtre s'ouvre (la garde ne refuse que ce qu'elle compte).
+    state.qlinks.data = [];
+    tabTree(ctxOf(def, items, generate)).props.pv!.open(items[0]!);
+    await flush();
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('onglet câblé : « Procès-verbal de refus ou d’ajournement » ouvre la fenêtre avec la phrase du refus en tête', async () => {
+    const { def, items } = sansChamp();
+    state.pv.data = { permission: 'yes', account: undefined };
+    state.qlinks.data = [qlink('r1', 'x1', 'relates')];
+    state.allowed = [];
+    const generate = vi.fn();
+    const tree = tabTree(ctxOf(def, items, generate));
+    tree.props.pv!.openRefusal!(items[0]!, [items[3]!]);
+    await flush();
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect((generate.mock.calls[0]![0] as { restrictNotes: string[] }).restrictNotes[0]).toBe(pvRefusalNote([items[3]!]));
+  });
+
+  it('liens en cours de lecture : « Procès-verbal » désactivé ; liens refusés : la page le dit près du bouton', () => {
+    state.pv.data = { permission: 'yes', account: undefined };
+    state.qlinks.data = undefined;
+    const pending = recette(qitems(), {}, { generateDocument: () => undefined });
+    expect(pending).toMatch(/<button[^>]*disabled[^>]*data-quality="proces-verbal"/);
+    expect(tabTree(qctx(qitems(), {}, { generateDocument: () => undefined })).props.pv!.busy).toBe(true);
+    state.qlinks.data = [];
+    expect(recette(qitems(), {}, { generateDocument: () => undefined })).not.toMatch(/<button[^>]*disabled[^>]*data-quality="proces-verbal"/);
+    expect(recette(qitems(), {}, { generateDocument: () => undefined })).not.toContain('data-quality="pv-sans-liens"');
+    state.qlinks.data = null;
+    const denied = recette(qitems(), {}, { generateDocument: () => undefined });
+    expect(denied).toContain('data-quality="pv-sans-liens"');
+    expect(denied).toContain('une réserve bloquante reliée seulement par un lien n’est pas comptée');
+    expect(denied).not.toMatch(/<button[^>]*disabled[^>]*data-quality="proces-verbal"/);
+    // Sans le bouton (droit absent), la phrase n'est pas dite.
+    state.pv.data = { permission: 'no', account: undefined };
+    expect(recette(qitems(), {}, { generateDocument: () => undefined })).not.toContain('data-quality="pv-sans-liens"');
+  });
+
+  it('tableau des campagnes : les réserves reliées seulement par lien sont dites à côté du compte (même règle que la garde)', () => {
+    const { def, items } = sansChamp();
+    state.qlinks.data = [qlink('r1', 'x1', 'relates')];
+    const h = renderToStaticMarkup(createElement(RecetteTab, { ctx: ctxOf(def, items, undefined) }));
+    const row = h.slice(h.indexOf('data-campaign="CP-1"'), h.indexOf('</tr>', h.indexOf('data-campaign="CP-1"')));
+    expect(row).toContain('data-count="reserves">0<');
+    expect(row).toContain('data-count="reserves-liens"');
+    expect(row).toContain('+ 1 reliée par lien, dont 1 bloquante');
+    state.qlinks.data = [];
+    expect(renderToStaticMarkup(createElement(RecetteTab, { ctx: ctxOf(def, items, undefined) }))).not.toContain('data-count="reserves-liens"');
+  });
+
   it('sans le droit `documents.generate` : bouton « Procès-verbal » absent', () => {
     state.pv.data = { permission: 'no', account: undefined };
     expect(recette(qitems(), {}, { generateDocument: () => undefined })).not.toContain('data-quality="proces-verbal"');
@@ -401,5 +520,24 @@ describe('geste commun : créer puis relier', () => {
     expect(view({ phase: 'undone', item: it12, removedLinks: 1 })).toContain('1 lien retiré');
     expect(view({ phase: 'undone', item: it12, removedLinks: 0 })).toContain('aucun lien à retirer');
     expect(view({ phase: 'kept', item: it12, link: { id: 'lk1' } })).toContain('modifié depuis sa création : il est gardé, avec son lien');
+  });
+
+  it('vue non offerte (élément déjà relié, relu) : rien à l’état initial ; confirmation, phrase et « Annuler » gardés ensuite', () => {
+    const base = { label: 'Le risque s’est réalisé', ariaLabel: 'RQ-1 : le risque s’est réalisé', sourceRef: 'RQ-1', canUndo: true, note: REALIZED_NOTE, onCreate: () => undefined, onRelink: () => undefined, onUndo: () => undefined, onOpen: () => undefined };
+    const pb = { id: 'n1', ref: 'PB-4', title: 'Retard', rev: 3 } as Item;
+    const view = (snapshot: object, offered: boolean) =>
+      renderToStaticMarkup(createElement(LinkedCreateView, { ...base, offered, busy: false, snapshot: { item: null, link: null, error: null, removedLinks: 0, ...snapshot } as never }));
+    expect(view({ phase: 'idle' }, false)).toBe('');
+    expect(view({ phase: 'idle' }, true)).toContain('aria-label="RQ-1 : le risque s’est réalisé"');
+    const linked = view({ phase: 'linked', item: pb, link: { id: 'lk1' } }, false);
+    expect(linked).toContain('Élément PB-4 créé et relié à RQ-1.');
+    expect(linked).toContain(REALIZED_NOTE);
+    expect(linked).toContain('Ouvrir PB-4');
+    expect(linked).toContain('>Annuler<');
+    const undone = view({ phase: 'undone', item: pb, removedLinks: 1 }, false);
+    expect(undone).toContain('Élément PB-4 mis à la corbeille (restaurable) ; 1 lien retiré');
+    expect(undone).not.toContain('<button');
+    expect(view({ phase: 'failed', error: 'Refusé.' }, false)).toContain('Rien n’a été créé : Refusé.');
+    expect(view({ phase: 'failed', error: 'Refusé.' }, false)).not.toContain('<button');
   });
 });
