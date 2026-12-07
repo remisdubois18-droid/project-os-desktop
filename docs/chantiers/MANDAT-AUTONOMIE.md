@@ -210,3 +210,29 @@ Correction après la poussée `6ad99f9ab` (relevée par la tranche x-d2 sur sa b
 était rouge. Le genre `document_proof` avait reçu son libellé dans `ENTITY_KIND_LABELS` (serveur) mais pas dans `KIND_LABELS` de
 l'écran du Journal (`JournalPage.tsx`), que l'essai veut identiques ; je n'avais rejoué que les deux essais rouges, pas ce voisin.
 Libellé ajouté ; les 12 fichiers d'essai qui lisent ces tables rejoués (108 verts) ; vérification de types de l'écran sans erreur.
+
+### 2026-12-07 — Vague 3 : moment C et intégration (neuf tranches), CH-332, CH-334
+Cadrage en lecture seule `wf_d4d0d7ff-aa9` (dix candidates, contrôle croisé des fichiers ; B-3 et l'export du dossier complet
+reportés). Déroulés `wf_b9ea5f77-7c6` (j3, x-q, doc-e), `wf_a8d4108c-412` (l4-3, l4-4, suites-v2) et `wf_2faa960f-a77` (doc-b3,
+l3-4b, x-s), base `0b5c9fbb8` (passages préalables PA-1 et PA-2 faits, PA-4 accordé) : implémentation (essais rouges d'abord,
+mutations), relecture adverse indépendante, reprise. Verdicts : conforme avec réserves (doc-e, doc-b3, x-s, l4-3, l4-4, suites-v2) ;
+non conforme puis repris : j3 (le chef de projet pouvait se nommer lui-même au rôle réservé pour valider seul : auto-désignation
+refusée en équipe, trace d'une désignation antérieure), x-q (le geste « Le risque s'est réalisé » disparaissait à la relecture
+des liens ; garde du procès-verbal non câblée pour une réserve reliée seulement par lien), l3-4b (seconde diffusion dans un autre
+format refusée après écriture ; effet de chaque diffusion sur l'avancement des documents non dit : dit dans la fenêtre, Q26).
+Toutes les réserves jugées justes appliquées, essai rouge d'abord ; aucune n'a été refusée sans raison écrite (détail :
+`livraisons/<code>.md`). Aucun `git stash` (consigne tirée de l'incident de la vague 2).
+
+Fusion sans conflit. Retouches de la coordination (CH-334) : phrases des guides rédigées par une tranche pour un guide tenu par
+une autre (04, 05, 06, 07, 08), ouverture d'un résultat de recherche sur la version trouvée (PI-3), sections « à rédiger » comptées
+à part à la génération, empreinte de la migration `reports.0002_point_annex`, inventaire d'anonymisation, essai BAO-16 recalé,
+aperçu de migration d'un jalon devenu réservé (essai, mutation rouge), note ADR-R7 de R-noyau. CONTRACTS § 8 : sept lignes.
+
+Vérification sur le produit assemblé (Linux, `29e1f0cee`) : `npm run typecheck` sans erreur ; `lint:boundaries` conforme ;
+contrôle statique des chevauchements : aucun ; vitest `tests/unit/` 11 121 verts ; `tests/unit-web/` 4 907 verts ;
+`tests/integration/` 10 095 verts (2 échecs attendus, déclarés) ; build puis 72 fichiers e2e (les 34 parcours `mandat-*` et
+38 écrans voisins : rôles et jalons, RAID, recette, formats, portefeuille, charge, documents, points, tableau de bord,
+recherche, réunions, budget) : **158 sur 158 verts**. Aucun rouge.
+
+Limites : Windows, Office réel, deux postes, lecteur d'écran : non joués (Q12). Espace d'équipe : filtres serveur à faire
+(PI-10, EQUIPE-DROITS en pause). Recherche dans les pièces lente sur un très gros espace (DEM-X-S-1). Aucune publication.
