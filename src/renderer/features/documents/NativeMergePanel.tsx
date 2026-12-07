@@ -64,8 +64,9 @@ export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable,
   }, [base.blocks, mine, theirs.blocks]);
   const merge = computed.merge;
   // Brouillon modifié pendant la comparaison : les conflits sont recalculés et chaque choix est redemandé (jamais reporté sur un
-  // autre conflit).
-  useEffect(() => setChoices({}), [merge]);
+  // autre conflit). Une simple relecture des mêmes versions (rafraîchissement de la page) garde les choix.
+  const mergeKey = useMemo(() => (merge ? JSON.stringify(merge) : ''), [merge]);
+  useEffect(() => setChoices({}), [mergeKey]);
   const missing = merge ? missingChoices(merge, choices) : [];
   const choose = (id: string, side: NativeMergeSide) => setChoices((c) => ({ ...c, [id]: side }));
   const v = theirs.version;
