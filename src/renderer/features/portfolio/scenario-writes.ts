@@ -66,6 +66,10 @@ export const partsChanged = (label: string): string => `Rien n’est écrit : le
 export const personMissing = (name: string, label: string): string =>
   `Rien n’est écrit : « ${name} » n’est pas dans la liste des personnes ; sa part sur ${label} ne peut pas lui être donnée. Vérifiez le nom ou ajoutez la personne à la liste.`;
 
+export const STALE_SIMULATION =
+  'La simulation affichée ne correspond plus aux changements composés (la nouvelle simulation n’a pas abouti) : elle ne peut pas être appliquée. Retirez ou ajoutez un changement pour simuler de nouveau.';
+export const DECISION_UNDONE = 'Scénario annulé : il n’y a plus de décision « retenu et appliqué » à consigner pour lui.';
+
 /** Libellé d'un élément écrit : référence et projet. */
 export const writeLabel = (w: Pick<WorkloadScenarioWrite, 'ref' | 'projectName'>): string => `${w.ref} (${w.projectName})`;
 
@@ -76,6 +80,20 @@ export function applyLabel(changes: readonly WorkloadScenarioChange[], letter: s
 
 /** Le scénario demande-t-il la case D-274 (un report d'élément commencé qui touche d'autres tâches ou la fin du projet) ? */
 export const needsD274 = (option: Pick<WorkloadScenarioOption, 'applied'>): boolean => option.applied.some((a) => a.warning !== null);
+
+/** Demande de simulation pour les scénarios composés : B n'est envoyé que s'il a au moins un changement. */
+export function scenarioRequest(resource: string, unit: string, options: readonly (readonly WorkloadScenarioChange[])[]): WorkloadScenarioRequest {
+  const used = (options[1]?.length ?? 0) > 0 ? options : options.slice(0, 1);
+  return { resource, unit, options: used.map((changes) => ({ changes: [...changes] })) };
+}
+
+/**
+ * La simulation montrée (produite par `shownFor`) vaut-elle pour les changements composés à l'écran ? Faux si elle n'a pas encore été relue, ou si
+ * la nouvelle simulation a échoué après un changement composé : l'ancienne reste affichée, mais ne s'applique pas.
+ */
+export function shownIsCurrent(shownFor: WorkloadScenarioRequest | null, composed: WorkloadScenarioRequest): boolean {
+  return shownFor !== null && JSON.stringify(shownFor) === JSON.stringify(composed);
+}
 
 /** Peut-on proposer d'appliquer ce scénario ? `null` si oui, sinon la phrase. */
 export function notApplicable(option: Pick<WorkloadScenarioOption, 'refused' | 'writes'>): string | null {
@@ -273,6 +291,18 @@ export interface DecisionDraft {
   title: string;
   description: string;
 }
+
+/** Dernier scénario appliqué dans la fenêtre : son « Annuler » (tant qu'il reste à faire), la décision préparée, les projets touchés. */
+export interface AppliedState {
+  undo: ScenarioUndo | null;
+  draft: DecisionDraft;
+  projects: { id: string; name: string }[];
+  /** Vrai après « Annuler » : la décision « retenu et appliqué » ne se consigne plus. */
+  undone: boolean;
+}
+
+/** Après « Annuler » (même si un élément changé depuis a été gardé) : plus d'annulation, plus de décision « appliqué » à consigner. */
+export const afterUndo = (s: AppliedState): AppliedState => ({ ...s, undo: null, undone: true });
 
 /**
  * Titre et texte d'une décision qui consigne le scénario retenu (S10-c) : changements, chiffres de chaque personne avant et après, projets touchés

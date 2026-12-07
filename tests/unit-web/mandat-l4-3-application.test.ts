@@ -114,6 +114,8 @@ function fake(over: Partial<State> = {}) {
 const decideAll =
   (map: Record<string, 'yes' | 'partial' | 'no'> = {}) =>
   async (method: string, projectId: string) => ({ permission: map[`${method}:${projectId}`] ?? 'yes' });
+/** Simulation montrée issue des changements composés (cas ordinaire) : `shownFor` et `composed` identiques. */
+const current = { shownFor: { resource: 'Claire', unit: 'j', options: [{ changes: [] }] }, composed: { resource: 'Claire', unit: 'j', options: [{ changes: [] }] } };
 const ask = (shown: WorkloadScenarioOption, confirmed = false): ApplyAsk => ({
   period: 'week',
   includeClosed: false,
@@ -234,7 +236,7 @@ describe('mandat-l4-3 — case D-274', () => {
   });
 
   it('la fenêtre montre la case et garde le bouton désactivé tant qu’elle n’est pas cochée', () => {
-    const props = { option: warned, label: 'Appliquer le scénario A', letter: 'A', onConfirm: () => undefined, disabled: false, onApply: () => undefined };
+    const props = { option: warned, label: 'Appliquer le scénario A', letter: 'A', ...current, onConfirm: () => undefined, disabled: false, onApply: () => undefined };
     const off = renderToStaticMarkup(createElement(dialog.ApplyBar, { ...props, confirmed: false }));
     expect(off).toContain('data-scenario="d274"');
     expect(off).toContain(w.D274_CHECK);
@@ -256,7 +258,7 @@ describe('mandat-l4-3 — boutons', () => {
 
   it('un scénario avec un changement refusé, ou qui ne change rien, n’offre aucun bouton', async () => {
     const refused = { ...optionOf([ancien]), refused: [{ index: 1, text: 'Changement 2 non simulé' }] };
-    const html = renderToStaticMarkup(createElement(dialog.ApplyBar, { option: refused, label: 'Appliquer le scénario A', letter: 'A', confirmed: false, onConfirm: () => undefined, disabled: false, onApply: () => undefined }));
+    const html = renderToStaticMarkup(createElement(dialog.ApplyBar, { option: refused, label: 'Appliquer le scénario A', letter: 'A', ...current, confirmed: false, onConfirm: () => undefined, disabled: false, onApply: () => undefined }));
     expect(html).toContain(w.NOT_APPLICABLE_REFUSED);
     expect(html).not.toContain('<button');
     expect(w.notApplicable(optionOf([]))).toBe(w.NOTHING_TO_WRITE);
@@ -272,11 +274,12 @@ describe('mandat-l4-3 — boutons', () => {
       { id: 'pf', name: 'École Ferry' },
       { id: 'pj', name: 'École Jaurès' },
     ];
-    const html = renderToStaticMarkup(createElement(dialog.AppliedBar, { canUndo: true, disabled: false, onUndo: () => undefined, draft, projects, onConsigned: () => undefined }));
+    const undo = { steps: [], assigns: [], labels: {} };
+    const html = renderToStaticMarkup(createElement(dialog.AppliedBar, { state: { undo, draft, projects, undone: false }, disabled: false, onUndo: () => undefined, onConsigned: () => undefined }));
     expect(html).toContain('>Annuler</button>');
     expect(html).toContain('<option value="" selected="">— choisir —</option>');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Consigner la décision<\/button>/);
-    const done = renderToStaticMarkup(createElement(dialog.AppliedBar, { canUndo: false, disabled: false, onUndo: () => undefined, draft, projects, onConsigned: () => undefined }));
+    const done = renderToStaticMarkup(createElement(dialog.AppliedBar, { state: { undo: null, draft, projects, undone: false }, disabled: false, onUndo: () => undefined, onConsigned: () => undefined }));
     expect(done).not.toContain('>Annuler</button>');
     expect(clientCalls).toEqual([]);
   });
@@ -336,5 +339,93 @@ describe('mandat-l4-3 — S10-c : la décision consignée', () => {
     const guide = fs.readFileSync(new URL('../../docs/guide/07-portefeuille.md', import.meta.url), 'utf8');
     expect(guide).toContain(SCENARIO_NOTHING_WRITTEN);
     for (const t of ['« Appliquer le scénario A »', '« Confirmer la reprise »', '« Consigner la décision »', 'un seul « Annuler »']) expect(guide).toContain(t);
+  });
+});
+
+/* ------------------------------------------------------------------ Reprise après relecture indépendante */
+
+describe('mandat-l4-3 (relecture) — « Annuler » : une affectation changée depuis est gardée, et dite', () => {
+  it('renfort de Paul, puis parts remplacées par Zoé 30 % : « Annuler » garde A-5 et ses parts restent [Zoé 30]', async () => {
+    const f = fake({ people: [{ personId: 'p-claire', name: 'Claire' }, { personId: 'p-paul', name: 'Paul' }, { personId: 'p-zoe', name: 'Zoé' }] });
+    const r = await w.applyScenario(f.call, decideAll(), ask(optionOf([ancien, baies, renfort])));
+    if (!r.ok) throw new Error(r.text);
+    expect(f.st.parts.get('c')).toEqual([{ personId: 'p-paul', percent: 50 }]);
+    // Les parts de « Serveurs » sont remplacées à la main après l'application.
+    f.st.parts.set('c', [{ personId: 'p-zoe', percent: 30 }]);
+    const before = f.writes().length;
+    const report = await w.undoScenario(f.call, r.undo);
+    expect(report.kept).toEqual([{ label: 'A-5 (École Ferry)', why: 'affectations changées depuis' }]);
+    expect(report.restored.sort()).toEqual(['A-2 (École Jaurès)', 'A-3 (École Ferry)']);
+    expect(f.st.parts.get('c')).toEqual([{ personId: 'p-zoe', percent: 30 }]);
+    // Aucun `resources.assign` pendant l'annulation : seules les dates sont remises.
+    expect(f.writes().slice(before).map(([m]) => m)).toEqual(['items.update', 'items.update']);
+    expect(w.undoText(report)).toContain('Gardés : A-5 (École Ferry) (affectations changées depuis).');
+  });
+});
+
+describe('mandat-l4-3 (relecture) — « Consigner la décision » dans un projet clos ou une copie', () => {
+  const withProject = (f: ReturnType<typeof fake>, project: Record<string, unknown>) =>
+    (async (method: string, params: Record<string, unknown>) =>
+      method === 'projects.get' ? { project: { id: params.id, ...project }, method: { definition: def }, moduleData: {} } : f.call(method as never, params as never)) as unknown as ScenarioCall;
+  for (const [label, project] of [
+    ['projet clos', { status: 'closed' }],
+    ['copie partielle', { status: 'active', copy: true }],
+  ] as const) {
+    it(`${label} : la fiche de décision ne s’ouvre pas, la phrase le dit, rien n’est lu de plus`, async () => {
+      const f = fake();
+      expect(await w.prepareDecision(withProject(f, project), decideAll(), 'pf', { title: 'T', description: 'D' })).toEqual({ ok: false, why: w.DECISION_PROJECT_CLOSED });
+      expect(f.calls.map(([m]) => m)).toEqual([]);
+    });
+  }
+});
+
+describe('mandat-l4-3 (relecture) — après « Annuler », plus de décision « appliqué » à consigner', () => {
+  const applied = {
+    undo: { steps: [], assigns: [], labels: {} },
+    draft: { title: 'Arbitrage de charge : scénario A retenu (Claire)', description: 'Scénario A retenu et appliqué le 09/12/2026…' },
+    projects: [{ id: 'pf', name: 'École Ferry' }],
+    undone: false,
+  };
+  const render = (state: typeof applied) =>
+    renderToStaticMarkup(createElement(dialog.AppliedBar, { state, disabled: false, onUndo: () => undefined, onConsigned: () => undefined }));
+
+  it('appliqué : « Annuler » et « Consigner la décision » ; annulé : ni l’un ni l’autre, la phrase le dit', () => {
+    const before = render(applied);
+    expect(before).toContain('>Annuler</button>');
+    expect(before).toContain('data-scenario="decision"');
+    const after = w.afterUndo(applied);
+    expect(after).toMatchObject({ undo: null, undone: true });
+    const html = render(after as typeof applied);
+    expect(html).not.toContain('>Annuler</button>');
+    expect(html).not.toContain('data-scenario="decision"');
+    expect(html).not.toContain('Consigner la décision');
+    expect(html).toContain(w.DECISION_UNDONE);
+  });
+});
+
+describe('mandat-l4-3 (relecture) — simulation en échec après un changement composé : l’ancienne ne s’applique pas', () => {
+  const requests = () => ({
+    a: w.scenarioRequest('Claire', 'j', [[{ kind: 'postpone', itemId: 'b', workdays: 5 }], []]),
+    b: w.scenarioRequest('Claire', 'j', [[{ kind: 'postpone', itemId: 'b', workdays: 5 }], [{ kind: 'reassign', itemId: 'b', to: 'Paul', percent: 50 }]]),
+  });
+
+  it('demande : B vide n’est pas envoyé ; la simulation montrée vaut seulement pour la composition qui l’a produite', () => {
+    const { a, b } = requests();
+    expect(a).toEqual({ resource: 'Claire', unit: 'j', options: [{ changes: [{ kind: 'postpone', itemId: 'b', workdays: 5 }] }] });
+    expect(b.options).toHaveLength(2);
+    expect(w.shownIsCurrent(a, structuredClone(a))).toBe(true);
+    expect(w.shownIsCurrent(a, b)).toBe(false);
+    expect(w.shownIsCurrent(null, a)).toBe(false);
+  });
+
+  it('la fenêtre ne propose pas d’appliquer une simulation qui ne correspond plus aux changements composés', () => {
+    const { a, b } = requests();
+    const props = { option: optionOf([baies]), label: 'Appliquer le scénario A', letter: 'A', confirmed: false, onConfirm: () => undefined, disabled: false, onApply: () => undefined };
+    const ok = renderToStaticMarkup(createElement(dialog.ApplyBar, { ...props, shownFor: a, composed: a }));
+    expect(ok).toMatch(/<button[^>]*>Appliquer le scénario A<\/button>/);
+    expect(ok).not.toMatch(/<button[^>]*disabled=""[^>]*>Appliquer le scénario A<\/button>/);
+    const stale = renderToStaticMarkup(createElement(dialog.ApplyBar, { ...props, shownFor: a, composed: b }));
+    expect(stale).not.toContain('<button');
+    expect(stale).toContain(w.STALE_SIMULATION);
   });
 });
