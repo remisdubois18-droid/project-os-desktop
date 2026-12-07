@@ -8,8 +8,8 @@
 - Fichiers du produit : `src/core/contracts/api/finance.ts` (ajout seul), `src/core/finance/workload.ts` (une ligne), `src/core/reminders/due-label.ts`
   (nouveau), `src/renderer/features/reminders/reminders-model.ts`, `src/renderer/features/finance/WorkloadTab.tsx`,
   `src/renderer/features/my-work/data.ts`, `src/renderer/features/my-work/MyWorkPage.tsx`, `src/renderer/features/projects/ProjectPage.tsx`
-  (`useNavigation` et `closeEditor` seulement), `src/backend/modules/analyses/export-pdf.ts`, `docs/guide/06-risques-budget.md`.
-- Essais : nouveaux `tests/unit/mandat-suites-v2.test.ts` (6), `tests/unit-web/mandat-suites-v2.test.ts` (10),
+  (`useNavigation`, `closeEditor` et son effet de retour, deux fonctions pures en bas du fichier), `src/backend/modules/analyses/export-pdf.ts`, `docs/guide/06-risques-budget.md`.
+- Essais : nouveaux `tests/unit/mandat-suites-v2.test.ts` (6), `tests/unit-web/mandat-suites-v2.test.ts` (12),
   `tests/integration/mandat-suites-v2.test.ts` (8), `tests/e2e/mandat-suites-v2.spec.ts` (3) ; mis à jour (attribués) :
   `tests/unit-web/mandat-l4-1b-charge-retard.test.ts`, `tests/e2e/mandat-l4-1b-charge-retard.spec.ts`, `tests/unit/mandat-l4-1-dette.test.ts`,
   `tests/unit/bao4-charge-reste.test.ts`, `tests/unit/bao4-ra-regles.test.ts`, `tests/integration/bao4-charge.test.ts`,
@@ -27,9 +27,9 @@
   de l'encart le dit.
 - **Dossier d'opportunité, « Exporter en PDF… »** : sur un poste en mode individuel (V1, D-289 Q4), le PDF imprime le rapprochement figé avec ses
   montants (ceux du jour où il a été figé). En équipe, la mention seule (date et auteur), même pour l'administrateur.
-- **Retour à « Mon travail »** : une fiche ouverte depuis « Mon travail » y ramène quand on la ferme (Échap, ou « Abandonner les modifications »
-  après « Quitter sans enregistrer ? », posée une seule fois ; vérifiés en e2e). Toute fermeture de la fiche passe par la même fonction
-  (`closeEditor`) : « Enregistrer et fermer » ramène aussi, non rejoué en e2e.
+- **Retour à « Mon travail »** : une fiche ouverte depuis « Mon travail » y ramène quand on la ferme : Échap, « Abandonner les modifications »
+  ou « Enregistrer et fermer » après « Quitter sans enregistrer ? » (posée une seule fois), ou le bouton « Enregistrer » de la fiche ; les
+  quatre gestes sont rejoués en e2e, le titre enregistré relu par `items.get`.
 
 ## Comment
 
@@ -69,10 +69,29 @@
 - `MyWorkPage.tsx` : `openItem` pose `returnTo: 'my-work'` (toutes les lignes qui ouvrent une fiche : retards, semaine, décisions, jalons,
   prédécesseur, liste complète, panneaux d'espace). La fin d'étape (onglet « Étapes et jalons ») et « Propositions » n'en posent pas.
 - `ProjectPage.tsx` : `useNavigation()` rend aussi `route` ; avant `closeEditor`, l'élément de la route (`returnTo === 'my-work'`, même projet) est
-  retenu pour cette route ; `closeEditor` revient à « Mon travail » seulement si la fiche fermée est cet élément ; le retour est consommé à la
-  première fermeture. La navigation part après le démontage de la fiche (`window.setTimeout(…, 0)`) : sa garde de saisie est retirée, la
-  question « Quitter sans enregistrer ? » n'est pas posée deux fois (mutation MD3). Rien d'autre n'est touché dans ce fichier (EQUIPE-DROITS en
-  pause, `9cdf6b4ec` : l.73-130 et 301 ; ni le bouton ni le menu de création).
+  retenu pour cette route (`myWorkReturnOf`) ; `closeEditor` revient à « Mon travail » seulement si la fiche fermée est cet élément
+  (`closesToMyWork`) ; le retour est consommé à la première fermeture. Les deux règles sont des fonctions pures exportées en bas du fichier
+  (essayées seules en unit-web). La navigation part dans un effet de la page, **une fois la fiche retirée de l'écran** (`editor === null`) :
+  React retire la garde de saisie de la fiche démontée avant les effets de la page, la question « Quitter sans enregistrer ? » n'est donc pas
+  posée deux fois (mutations MD3, ME1). Hors de ce passage, de l'import du type `Route` et des deux fonctions du bas, rien n'est touché dans ce fichier (EQUIPE-DROITS en pause, `9cdf6b4ec` : l.73-130 et 301 ; ni
+  le bouton ni le menu de création).
+
+### Reprise après relecture indépendante (S33)
+
+- **Réserve 1 retenue, défaut réel trouvé.** L'étape e2e demandée (« Enregistrer et fermer » depuis une fiche ouverte depuis « Mon travail »)
+  a été écrite d'abord ; elle était **rouge sur la tête de la tranche** (`7845f31c9`) : le titre était enregistré et la fiche fermée, mais une
+  seconde « Quitter sans enregistrer ? » (garde de la fenêtre) s'ouvrait et l'écran restait sur le projet. Cause : la navigation partait dans
+  un `window.setTimeout(…, 0)` ; après « Abandonner » (clic, rendu immédiat) la fiche était déjà démontée, mais après « Enregistrer et fermer »
+  ou « Enregistrer », la fermeture vient d'une promesse (enregistrement), le rendu n'était pas fait au moment du délai et la garde de la fiche
+  (`dirty` encore vrai) était toujours inscrite. Correctif : navigation dans un effet déclenché quand `editor` est `null` (ci-dessus). L'étape
+  « Enregistrer » (bouton de la fiche, même chemin) est ajoutée aussi. Le passage « La navigation part après le démontage de la fiche
+  (`window.setTimeout`) » de la première version de cette note était donc faux pour les deux gestes qui enregistrent.
+- **Réserve 2 retenue.** Le describe S33 de `tests/unit-web/mandat-suites-v2.test.ts` ne faisait que chercher des chaînes dans le source. Les
+  deux règles de `closeEditor` sont sorties en fonctions pures (`myWorkReturnOf`, `closesToMyWork`) et essayées par leur résultat (autre
+  projet, sans `returnTo`, sans élément, autre écran ; autre fiche, création, retour consommé, aucune fiche). Il reste deux **gardes de source**,
+  nommées comme telles (portée, pas comportement) : `openItem` de « Mon travail » pose `returnTo` et aucune sortie d'étape n'en pose ;
+  `closeEditor` appelle les deux règles et la page ne nomme le retour nulle part ailleurs. **Limite écrite** : le rendu unit-web est statique
+  (sans DOM) ; l'enchaînement à l'écran (fiche retirée puis navigation, une seule question, consommation du retour) n'est prouvé que par l'e2e.
 
 ## Changements visibles (justifiés, testés)
 
@@ -107,6 +126,11 @@ En équipe, le PDF est inchangé (mention seule). Les projets sans retard, les f
     `bao4-*` (6), `mandat-ext-c-dette`, `mandat-l4-2-simulation`, `portfolio`, `bao5-ressources`, `finance`, `cal-charge-*` (2), `mandat-f-*` (3),
     `mandat-s33-*` (2), `pil-mon-travail`, `ux-mon-travail-liste`, `a4-rappels`, `tl1b-rappels-cartes`, `mandat-extd`, `bao22-dossier`,
     `changements-report-budget`.
+- **Reprise (après relecture)** : étape e2e « Enregistrer et fermer » rouge sur `7845f31c9` (l.176), puis verte ; unit-web S33 rouge (3
+  échecs : règles pures absentes) puis vert (12 sur 12) ; `npm run typecheck` code 0 ; `npm run lint:boundaries` conforme ;
+  `npm run lint:overlaps` aucun chevauchement ; vitest : 26 fichiers (les 3 nouveaux et les 23 qui lisent `ProjectPage`, `MyWorkPage` ou
+  `leave-guard`) : 313 réussis, 0 échec ; e2e (produit reconstruit) : `mandat-suites-v2`, `aud-8-menu-garde-sortie`, `mandat-s33-clavier`,
+  `mandat-s33-petit-ecran`, `pil-mon-travail`, `ux-garde-sortie`, `ux-mon-travail-liste`, `a5b-fiche-supprimee` : **13 réussis, 0 échec**.
 - **Parcours d'écran** (e2e `mandat-suites-v2.spec.ts`) :
   1. « Charge » : Migration (10 j, fin en janvier 2020) sous « En retard, à replanifier », Bilan et Recette sous « sans date » ; Lou (lecture de
      ce seul projet) voit la même chose, « dont 10 j en retard » pour Claire, rien de « Confidentiel » (autre projet), **zéro refus** inscrit.
@@ -115,6 +139,8 @@ En équipe, le PDF est inchangé (mention seule). Les projets sans retard, les f
      referme (saisie gardée, toujours sur le projet) ; « Abandonner les modifications » → « Mon travail », sans seconde question, titre inchangé ;
      fiche « Visite du chantier », passage au sous-élément « Préparer la visite » (section « Découpage »), Échap → reste sur le projet ; fiche
      ouverte depuis « Projets » (projet, « Historique ») → reste sur le projet ; un nouveau passage par « Mon travail » ramène encore.
+     Ajouté à la reprise : saisie, Échap, « Enregistrer et fermer » → « Mon travail », sans seconde question, titre relu par `items.get` et
+     visible dans l'encart ; saisie, bouton « Enregistrer » → même retour, titre relu.
   3. PDF (lu par `pdfjs-dist`) : mode individuel → « Rapprochement figé le … par Rita » et 98 765 €, 150 000 €, 1 234 € ; équipe (administrateur)
      → « ses montants ne sont pas montrés ici », aucun montant du budget ; Lou (projet et éléments, sans budget) → la mention seule, aucun refus.
 - **Accès limité** : Lou (charge, PDF) ; lecteur partiel (intégration : marques sur « Ancien » et « Sans date » qu'il lit, rien de « Vieux reste »
@@ -131,7 +157,11 @@ En équipe, le PDF est inchangé (mention seule). Les projets sans retard, les f
   - MC1 montants toujours imprimés (intégration : 2) ; MC2 mode lu avant la destination (intégration et `bao22-dossier-pdf` : 4) ; MC3 mode lu
     sans rapprochement (intégration : 1) ;
   - MD1 `returnTo` non posé (unit-web et e2e) ; MD2 retour pour toute fiche (unit-web et e2e : passage à une autre fiche) ; MD3 navigation
-    immédiate (unit-web et e2e : « Quitter sans enregistrer ? » posée deux fois).
+    immédiate (e2e : « Quitter sans enregistrer ? » posée deux fois ; la garde de source unit-web qui la voyait a été retirée à la reprise).
+  - À la reprise : MD2b `closesToMyWork` sans comparer l'élément (unit-web : 1) ; MD4 `myWorkReturnOf` sans comparer le projet (unit-web : 1) ;
+    MD5 `closesToMyWork` vrai pour une fiche de création (unit-web : 1) ; ME1 navigation immédiate dans `closeEditor` au lieu de l'effet (e2e
+    rouge l.165 : seconde question après « Abandonner ») ; l'ancienne version (`window.setTimeout`) est elle-même rouge sur l'étape
+    « Enregistrer et fermer » (l.176). Toutes restaurées, `git diff` vérifié après chacune.
 
 ## Choix de la session, à confirmer
 
@@ -176,6 +206,9 @@ l4-3 après les deux intégrations (`mandat-l4-2-simulation` e2e vert ici).
   > d’étape ouvre « Étapes et jalons » du projet, sans retour.
 
 ## Limites et à qualifier
+
+- Retour à « Mon travail » : la consommation du retour à la première fermeture et l'ordre « fiche retirée puis navigation » ne sont prouvés
+  qu'en e2e (le rendu unit-web est statique) ; les règles de décision, elles, sont essayées comme fonctions pures.
 
 - Windows (échelle 125 et 150 %), lecteur d'écran réel, essai humain des trois profils : non faits (Q12).
 - PDF en équipe : la mention seule tant qu'EQUIPE-DROITS (en pause) ne réserve pas le rapprochement aux lecteurs de tout le budget.

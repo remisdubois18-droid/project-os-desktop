@@ -7,7 +7,9 @@
  * - EXT-F-3 (suite) : « Mon travail » dit, à part, l'échéance d'un jalon à surveiller (« dans N jours de travail »), avec la règle du noyau
  *   (`watchDue`) ; sans jours de travail lus, les jours du calendrier.
  * - S33 (ergonomie) : une fiche ouverte depuis « Mon travail » porte `returnTo: 'my-work'` ; à la fermeture de **cette** fiche, la page du
- *   projet revient à « Mon travail » (le parcours réel est l'e2e `mandat-suites-v2.spec.ts`).
+ *   projet revient à « Mon travail ». Les deux règles de `closeEditor` (`myWorkReturnOf`, `closesToMyWork`) sont essayées ici comme fonctions
+ *   pures ; l'enchaînement à l'écran (fiche démontée puis navigation, une seule question « Quitter sans enregistrer ? », consommation du
+ *   retour) n'est prouvé que par l'e2e `mandat-suites-v2.spec.ts` (rendu statique, sans DOM).
  * Rendu statique (`useQuery` simulé), comme `mandat-l4-1b-charge-retard.test.ts`.
  */
 import { createElement, type ReactElement } from 'react';
@@ -55,6 +57,7 @@ const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
 const tab = await import('../../src/renderer/features/finance/WorkloadTab');
 const { watchDue, watchMeta } = await import('../../src/renderer/features/my-work/data');
+const { closesToMyWork, myWorkReturnOf } = await import('../../src/renderer/features/projects/ProjectPage');
 
 const ctx = { project: { id: 'p1', name: 'Travaux', status: 'active', rev: 3, fields: {}, methodKey: 'builtin.phases', methodVersion: '1.0.0' }, method: { definition: phasesMethod }, items: [], openItem: () => undefined, showTab: () => undefined } as never;
 const nav = { route: { kind: 'section', key: 'portfolio' }, navigate: () => undefined } as never;
@@ -206,7 +209,34 @@ describe('suites-v2 — retour à « Mon travail » à la fermeture de la fiche 
     expect(other).toBeDefined();
   });
 
-  it('« Mon travail » : toute fiche ouverte porte `returnTo: "my-work"` ; une sortie d’étape (onglet « Étapes et jalons ») n’en porte pas', () => {
+  it('règle pure `myWorkReturnOf` : l’élément de la route seulement si elle vient de « Mon travail », pour ce projet, avec un élément', () => {
+    expect(myWorkReturnOf({ kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'my-work' }, 'p1')).toBe('i1');
+    // Autre projet que celui de la page : aucun retour.
+    expect(myWorkReturnOf({ kind: 'project', projectId: 'p2', itemId: 'i1', returnTo: 'my-work' }, 'p1')).toBeNull();
+    // Fiche ouverte depuis le projet, l'historique, un panneau… (aucun `returnTo`) : aucun retour.
+    expect(myWorkReturnOf({ kind: 'project', projectId: 'p1', itemId: 'i1' }, 'p1')).toBeNull();
+    expect(myWorkReturnOf({ kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: undefined }, 'p1')).toBeNull();
+    // Route sans élément (onglet seul) : rien à fermer, aucun retour.
+    expect(myWorkReturnOf({ kind: 'project', projectId: 'p1', tab: 'phases', returnTo: 'my-work' }, 'p1')).toBeNull();
+    // Autre écran.
+    expect(myWorkReturnOf({ kind: 'my-work' } as Route, 'p1')).toBeNull();
+  });
+
+  it('règle pure `closesToMyWork` : seule la fermeture de la fiche retenue ramène ; autre fiche, création, retour consommé : non', () => {
+    expect(closesToMyWork({ mode: 'edit', itemId: 'i1' }, 'i1')).toBe(true);
+    // Passage à une autre fiche depuis la fiche venue de « Mon travail ».
+    expect(closesToMyWork({ mode: 'edit', itemId: 'i2' }, 'i1')).toBe(false);
+    // Fiche de création ouverte sur le projet.
+    expect(closesToMyWork({ mode: 'create', typeKey: 'action' }, 'i1')).toBe(false);
+    // Retour déjà consommé (première fermeture faite) ou route sans retour.
+    expect(closesToMyWork({ mode: 'edit', itemId: 'i1' }, null)).toBe(false);
+    // Aucune fiche ouverte.
+    expect(closesToMyWork(null, 'i1')).toBe(false);
+  });
+
+  // Gardes de source (portée, non comportement) : la preuve du geste est l'e2e `mandat-suites-v2.spec.ts` (Échap, « Abandonner les
+  // modifications », « Enregistrer et fermer », « Enregistrer », passage à une autre fiche, fiche ouverte depuis le projet).
+  it('garde de source : « Mon travail » pose `returnTo` à l’ouverture d’une fiche, jamais sur une sortie d’étape', () => {
     const page = source('features/my-work/MyWorkPage.tsx');
     expect(page).toContain("const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId, returnTo: 'my-work' });");
     const projectRoutes = page.match(/navigate\(\{ kind: 'project'[^}]*\}\)/g) ?? [];
@@ -214,17 +244,16 @@ describe('suites-v2 — retour à « Mon travail » à la fermeture de la fiche 
     for (const r of projectRoutes) if (r.includes("tab: 'phases'") || !r.includes('itemId')) expect(r).not.toContain('returnTo');
   });
 
-  it('page du projet : retour seulement à la fermeture de la fiche demandée par la route, après le démontage de la fiche', () => {
+  it('garde de source : `closeEditor` applique les deux règles pures, sans seconde copie ; aucune autre mention du retour dans la page', () => {
     const page = source('features/projects/ProjectPage.tsx');
-    expect(page).toContain('const { navigate, route } = useNavigation();');
     const close = page.slice(page.indexOf('// Fiche ouverte par un lien direct puis fermée'), page.indexOf('// UI-10 : les repères mémorisés'));
-    expect(close).toContain('const closeEditor = () => {');
-    expect(close).toContain("route.returnTo === 'my-work'");
-    expect(close).toMatch(/editor\.itemId === /);
-    expect(close).toContain("navigate({ kind: 'my-work' })");
-    // La navigation attend le démontage de la fiche : sa garde de saisie n'est pas consultée une seconde fois.
-    expect(close.indexOf('window.setTimeout(')).toBeLessThan(close.indexOf("navigate({ kind: 'my-work' })"));
-    // Hors de ces deux endroits, la page n'est pas touchée (EQUIPE-DROITS en pause sur ce fichier) : aucune autre mention du retour.
-    expect(page.split('returnTo').length - 1).toBe(close.split('returnTo').length - 1);
+    expect(close).toContain('myWorkReturnOf(route, projectId)');
+    expect(close).toContain('closesToMyWork(editor, returnOf.current.itemId)');
+    expect(close).not.toContain('route.returnTo');
+    expect(close).not.toMatch(/editor\??\.itemId ===/);
+    const rules = page.slice(page.indexOf('/**\n * Retour à « Mon travail » (mandat D-288, suites-v2, S33)'));
+    expect(rules).toContain('export function myWorkReturnOf(');
+    // Hors de `closeEditor` et des règles pures, la page ne nomme pas le retour (EQUIPE-DROITS en pause sur ce fichier).
+    expect(page.split('returnTo').length - 1).toBe(close.split('returnTo').length - 1 + rules.split('returnTo').length - 1);
   });
 });
