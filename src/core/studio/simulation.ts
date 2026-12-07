@@ -28,7 +28,7 @@ import type { MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef } from
 import { boardMode } from '../domain/board';
 import { impossibleReasons } from './condition-analysis';
 import { checkExpression } from './expression-editing';
-import { milestoneProblems } from './milestone-editing';
+import { milestoneProblems, projectRoleUsed } from './milestone-editing';
 
 /**
  * Remarque unique sur un tableau libre (vue Kanban dont aucun type n'a d'étapes ; D1B, E1-METHODE-GUIDEE) : reprise telle quelle par
@@ -357,8 +357,7 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
   // Rôles de projet (ADR-R7, chantier R) : rôle jamais référencé, phases sans pilote quand des rôles existent.
   const roles = def.projectRoles ?? [];
   roles.forEach((r, i) => {
-    const used = def.phases.some((ph) => ph.ownerRole === r.key || ph.exit?.deciderRole === r.key) || def.closure?.deciderRole === r.key;
-    if (!used) {
+    if (!projectRoleUsed(def, r.key)) {
       findings.push({ rule: 'project_role', severity: 'warning', path: `projectRoles[${i}]`, message: `Le rôle de projet « ${r.label} » n’est cité par aucune étape ni aucun jalon.` });
     }
   });

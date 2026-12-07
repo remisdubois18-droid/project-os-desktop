@@ -7,7 +7,7 @@ import { addStep, move, uniqueKey, withoutUnavailableCards } from '../../../core
 import type { DurationUnit } from '../../../core/contracts/method-v2';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
 import { Button } from '../../components/ui';
-import { withClosure, withDeliverableTypes, withExit } from '../../../core/studio/milestone-editing';
+import { projectRoleUsed, withClosure, withDeliverableTypes, withExit } from '../../../core/studio/milestone-editing';
 import { BUILTIN_COLUMNS, VIEW_KIND_LABELS } from './labels';
 import { DeliverableTypesEditor, MilestoneEditor } from './MilestoneEditor';
 import { fid } from './paths';
@@ -204,7 +204,7 @@ function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange
     const { projectRoles: _r, ...rest } = def;
     onChange(next.length ? { ...rest, projectRoles: next } : rest);
   };
-  const usedBy = (key: string) => def.phases.some((p) => p.ownerRole === key || p.exit?.deciderRole === key) || def.closure?.deciderRole === key;
+  const usedBy = (key: string) => projectRoleUsed(def, key);
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!label.trim()) return;

@@ -195,13 +195,13 @@ export const GRID_CAPABILITY_PLACES: Readonly<Partial<Record<GridPlaceKey, reado
   ],
   'documents:view': [
     'docReview.list', 'documents.checkFolder', 'documents.divergences', 'documents.exportDiagram', 'documents.exportDiagramPng', 'documents.exportOfficeFile',
-    'documents.exportPdf', 'documents.exportPlanningPdf', 'documents.exportProjectXml', 'documents.get', 'documents.getFolder', 'documents.inspectFile', 'documents.list',
-    'documents.listDiagrams', 'documents.pathToOpen', 'documents.previewFile', 'documents.previewPdf', 'documents.previewTemplate', 'documents.readDiagram',
-    'documents.reusePlan', 'documents.reuseSources', 'documents.search', 'documents.sources', 'documents.viewVersion', 'sync.contentDeliveries',
+    'documents.exportNative', 'documents.exportPdf', 'documents.exportPlanningPdf', 'documents.exportProjectXml', 'documents.get', 'documents.getFolder',
+    'documents.inspectFile', 'documents.list', 'documents.listDiagrams', 'documents.pathToOpen', 'documents.previewFile', 'documents.previewPdf',
+    'documents.previewTemplate', 'documents.readDiagram', 'documents.readNative', 'documents.reusePlan', 'documents.reuseSources', 'documents.search', 'documents.sources', 'documents.viewVersion', 'sync.contentDeliveries',
   ],
   'documents:edit': [
     'documents.applyDivergence', 'documents.createDiagram', 'documents.generate', 'documents.importFile', 'documents.importVersion', 'documents.recordCreation',
-    'documents.recordVersion', 'documents.saveDiagramVersion', 'documents.setArchived', 'documents.syncExternal',
+    'documents.recordVersion', 'documents.saveDiagramVersion', 'documents.saveNativeVersion', 'documents.setArchived', 'documents.syncExternal',
   ],
   'documents:validate': ['docReview.changeVisa', 'docReview.close', 'docReview.giveVisa', 'docReview.inscribeVisa', 'docReview.open', 'docReview.withdraw'],
   'historique:view': ['backup.auditExportCsv', 'backup.auditQuery', 'history.list'],

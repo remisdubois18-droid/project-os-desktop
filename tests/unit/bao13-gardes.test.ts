@@ -29,8 +29,9 @@ describe('BAO-13 — neutralité du catalogue', () => {
   it('le catalogue réel ne contient aucun terme de la liste fermée', () => {
     expect(termesTrouves(LIBRARY)).toEqual([]);
   });
-  it('sept modèles ; aucun « expression de besoin »', () => {
-    expect(LIBRARY).toHaveLength(7);
+  // Neuf modèles depuis MANDAT-AUTONOMIE Doc-B1 (relevé de décisions, PV de mise en production), passage de la coordination.
+  it('neuf modèles ; aucun « expression de besoin »', () => {
+    expect(LIBRARY).toHaveLength(9);
     expect(LIBRARY.map((t) => t.name).join(' ')).not.toMatch(/expression/i);
   });
   // Mutations : la garde doit les voir.

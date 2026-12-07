@@ -449,6 +449,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.createDiagram': w('Créer un schéma', 'documents', { kind: 'newItem', project: 'projectId', type: 'typeKey', title: 'title', fields: 'fields' }),
   'documents.saveDiagramVersion': w('Enregistrer une version d’un schéma', 'documents', item('documentId')),
   'documents.readDiagram': r('Lire un schéma', 'documents', item('documentId')),
+  // MANDAT-AUTONOMIE, Doc-A (D-288) : édition native par blocs et export sans programme tiers (passage de la coordination).
+  'documents.readNative': r('Lire un document en blocs (édition dans Project OS)', 'documents', item('documentId')),
+  'documents.saveNativeVersion': w('Enregistrer une version modifiée dans Project OS', 'documents', item('documentId')),
+  'documents.exportNative': r('Exporter un document sans programme tiers (DOCX, PDF)', 'documents', item('documentId')),
   'documents.listDiagrams': r('Lister les schémas', 'documents', project()),
   'documents.exportDiagram': r('Exporter un schéma (SVG, Visio, PDF)', 'documents', item('documentId')),
   'documents.exportDiagramPng': r('Exporter un schéma en image PNG', 'documents', item('documentId')),
