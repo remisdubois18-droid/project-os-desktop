@@ -39,24 +39,28 @@
 
 ## Fichiers attribués
 
-- **Étape 0 (contrat v3)** : `src/core/contracts/api/meetings.ts` (`meetings.exportMinutes` : `templateId?` facultatif, `format`
-  étendu à `html | docx | odt | pdf`, `odt` et `pdf` seulement avec un modèle ; anciens appels inchangés, courriels compris) ;
-  `src/core/contracts/api/documents.ts` (seulement si une forme du rendu interne doit y être déclarée) ; `docs/CONTRACTS.md` (ligne
-  § 8) ; nouveau `tests/unit/cr-modele-contrat.test.ts` ; ce journal.
-- **Étape 1 (moteur, après l'étape 0)** : nouveaux `src/core/documents/minutes-sources.ts` et `src/core/documents/library-minutes.ts`,
-  une ligne dans `src/core/documents/library.ts` ; **passages limités** sur `src/backend/modules/documents/service.ts` (publication
-  sans rattachement pour ce seul usage, validation des sources, rendu, conversion PDF par le convertisseur existant) et
-  `src/backend/modules/documents/index.ts` (zone SD en pause : passage annoncé, sans migration) ; service interne rendu par le module
-  des documents (précédent : `PEOPLE_DIRECTORY_SERVICE`, sans clé de catalogue nouvelle) ; nouveaux `tests/unit/cr-modele-sources.test.ts`,
-  `tests/integration/cr-modele-rendu.test.ts`.
-- **Étape 2 (écran, après l'étape 1)** : `src/backend/modules/meetings/minutes-export.ts`, `src/renderer/features/meetings/MinutesPanel.tsx`,
-  `src/renderer/features/documents/TemplatesPage.tsx` (import d'un modèle de compte rendu, aperçu sur une réunion),
-  `docs/guide/08-documents-modeles.md`, `docs/guide/09-reunions-enregistrements.md` ; nouveaux `tests/integration/cr-modele-export.test.ts`,
-  `tests/unit-web/cr-modele-panneau.test.ts`, `tests/e2e/cr-modele.spec.ts`.
+*(Coordination, 2026-12-07, CH-327 : les étapes 0 à 2 sont livrées et intégrées ; leurs fichiers ne sont plus attribués à CR-MODELE et sont listés plus bas pour l'historique. CR-MODELE, en pause depuis le 2026-12-05, ne garde que l'étape 3.)*
 
 - **Étape 3 (réserves R5, présélection unique)** : `src/core/documents/minutes-sources.ts`, `src/renderer/features/documents/TemplatesPage.tsx`,
-  `src/renderer/features/meetings/MinutesPanel.tsx`, une aide nouvelle sous `src/renderer/features/documents/` si nécessaire,
+  `src/renderer/features/meetings/MinutesPanel.tsx`, une aide nouvelle `src/renderer/features/documents/minutes-preselection.ts` si nécessaire,
   `tests/integration/cr-modele-export.test.ts`, `tests/unit/cr-modele-sources.test.ts`, `docs/guide/09-reunions-enregistrements.md`, ce journal.
+
+## Fichiers des étapes livrées (historique, plus attribués)
+
+- **Étape 0 (contrat v3)** : src/core/contracts/api/meetings.ts (meetings.exportMinutes : templateId? facultatif, format
+  étendu à html | docx | odt | pdf, odt et pdf seulement avec un modèle ; anciens appels inchangés, courriels compris) ;
+  src/core/contracts/api/documents.ts (seulement si une forme du rendu interne doit y être déclarée) ; docs/CONTRACTS.md (ligne
+  § 8) ; nouveau tests/unit/cr-modele-contrat.test.ts ; ce journal.
+- **Étape 1 (moteur, après l'étape 0)** : nouveaux src/core/documents/minutes-sources.ts et src/core/documents/library-minutes.ts,
+  une ligne dans src/core/documents/library.ts ; **passages limités** sur src/backend/modules/documents/service.ts (publication
+  sans rattachement pour ce seul usage, validation des sources, rendu, conversion PDF par le convertisseur existant) et
+  src/backend/modules/documents/index.ts (zone SD en pause : passage annoncé, sans migration) ; service interne rendu par le module
+  des documents (précédent : PEOPLE_DIRECTORY_SERVICE, sans clé de catalogue nouvelle) ; nouveaux tests/unit/cr-modele-sources.test.ts,
+  tests/integration/cr-modele-rendu.test.ts.
+- **Étape 2 (écran, après l'étape 1)** : src/backend/modules/meetings/minutes-export.ts, src/renderer/features/meetings/MinutesPanel.tsx,
+  src/renderer/features/documents/TemplatesPage.tsx (import d'un modèle de compte rendu, aperçu sur une réunion),
+  docs/guide/08-documents-modeles.md, docs/guide/09-reunions-enregistrements.md ; nouveaux tests/integration/cr-modele-export.test.ts,
+  tests/unit-web/cr-modele-panneau.test.ts, tests/e2e/cr-modele.spec.ts.
 
 ## Travail
 
