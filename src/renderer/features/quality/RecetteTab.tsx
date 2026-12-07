@@ -28,7 +28,7 @@ import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model'
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import { qualityOverview, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
-import { failedExecutions, pvBlockingReserves } from '../../../core/quality/chains';
+import { failedExecutions, linkedReserveCounts, pvBlockingReserves } from '../../../core/quality/chains';
 import { pvDialogProps, pvTemplateChoice } from '../../../core/quality/proces-verbal';
 import { callFor } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -84,6 +84,9 @@ export async function openProcesVerbal(p: {
 }
 
 export const PV_REFUSED_TITLE = 'Procès-verbal favorable refusé.';
+/** Liens non lus (droit absent ou lecture en échec) : la garde ne voit pas les réserves reliées seulement par lien ; dit près du bouton. */
+export const PV_NO_LINKS =
+  'Les liens de ce projet ne sont pas lus (droit absent ou lecture en échec) : une réserve bloquante reliée seulement par un lien n’est pas comptée avant le procès-verbal.';
 export const PV_REFUSAL_BUTTON = 'Procès-verbal de refus ou d’ajournement';
 export const PV_REFUSED_HINT =
   'Levez chaque réserve dans sa fiche, selon les statuts de la méthode, puis demandez de nouveau le procès-verbal ; ou générez un procès-verbal de refus ou d’ajournement : la décision reste à écrire par la personne.';
@@ -166,11 +169,30 @@ function Severity({ counts }: { counts: AnomalyCounts }) {
 
 /** Bouton « Procès-verbal » d'une campagne (`null` : non offert). */
 export interface PvAction {
+  /** Vrai pendant une ouverture, et tant que les liens (comptés par la garde) sont en cours de lecture. */
   busy: boolean;
   open: (campaign: Item) => void;
+  /** « Procès-verbal de refus ou d'ajournement » (X-Q) : la fenêtre, avec la phrase du refus en tête. */
+  openRefusal?: (campaign: Item, blocking: Item[]) => void;
 }
 
-function CampaignsTable({ ctx, overview, byId, pv }: { ctx: Pick<ProjectContext, 'openItem'>; overview: QualityOverview; byId: Map<string, Item>; pv: PvAction | null }) {
+/** Réserves de la campagne connues seulement par lien (X-Q) : dites à côté du compte, par la règle de la garde (`linkedReserveCounts`). */
+function LinkedReserves({ counts }: { counts: { open: number; blocked: number } }) {
+  const n = counts.open + counts.blocked;
+  if (n === 0) return null;
+  return (
+    <>
+      {' '}
+      <span className="small" data-count="reserves-liens">
+        + {plural(n, 'reliée par lien', 'reliées par lien')}
+        {counts.blocked > 0 && `, dont ${plural(counts.blocked, 'bloquante', 'bloquantes')}`}
+      </span>
+    </>
+  );
+}
+
+function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; def: MethodDefinition; config: QualityConfig; links: readonly Link[]; overview: QualityOverview; byId: Map<string, Item>; pv: PvAction | null }) {
+  const { ctx, overview, byId, pv } = p;
   if (overview.campaigns.length === 0) return <p className="muted">Aucune campagne visible.</p>;
   return (
     <div className="table-wrap">
@@ -205,7 +227,10 @@ function CampaignsTable({ ctx, overview, byId, pv }: { ctx: Pick<ProjectContext,
               <td>
                 <Severity counts={c.anomalies} />
               </td>
-              <td data-count="reserves">{c.reserves.open + c.reserves.blocked}</td>
+              <td>
+                <span data-count="reserves">{c.reserves.open + c.reserves.blocked}</span>
+                <LinkedReserves counts={linkedReserveCounts(p.def, p.config, ctx.items, c.id, p.links)} />
+              </td>
               {pv && (
                 <td>
                   {byId.has(c.id) && (
@@ -402,6 +427,8 @@ export function RecetteView(p: {
   pvError?: string | null;
   /** Panneau du refus du procès-verbal (X-Q), dit sous le tableau des campagnes. */
   refusal?: ReactNode;
+  /** Liens non lus (X-Q) : la phrase `PV_NO_LINKS` près du bouton « Procès-verbal ». */
+  linksUnread?: boolean;
   /** Section « Exécutions en échec » (X-Q). */
   failed?: ReactNode;
 }) {
@@ -416,7 +443,12 @@ export function RecetteView(p: {
       {config.campaigns && (
         <section className="quality-block" aria-labelledby="quality-campaigns-title">
           <h2 id="quality-campaigns-title">Campagnes</h2>
-          <CampaignsTable ctx={ctx} overview={overview} byId={byId} pv={writable ? (p.pv ?? null) : null} />
+          <CampaignsTable ctx={ctx} def={def} config={config} links={p.links ?? []} overview={overview} byId={byId} pv={writable ? (p.pv ?? null) : null} />
+          {writable && p.pv && p.linksUnread && (
+            <p className="small muted" data-quality="pv-sans-liens">
+              {PV_NO_LINKS}
+            </p>
+          )}
           {p.pvError && (
             <p className="quality-error" role="alert">
               {p.pvError}
@@ -502,15 +534,25 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
     <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} decision={d} deleteDecision={del} call={call} />
   ) : null;
   const generate = ctx.generateDocument;
+  // Garde du procès-verbal (X-Q) : le bouton attend la lecture des liens ; liens refusés ou en échec : la page le dit (`PV_NO_LINKS`).
+  const linksPending = links.data === undefined && !links.error;
+  const linksUnread = links.data === null || (links.data === undefined && !!links.error);
   const pv: PvAction | null =
     generate && writable && pvRight.data?.permission === 'yes'
       ? {
-          busy: pvBusy,
+          busy: pvBusy || linksPending,
           open: (campaign) => {
             setPvBusy(true);
             setPvError(null);
             setRefusedId(null);
             requestProcesVerbal({ ctx, config, campaign, links: links.data ?? [], read: callIfAllowed, generate, refuse: (c) => setRefusedId(c.id) })
+              .catch(() => setPvError(PV_READ_ERROR))
+              .finally(() => setPvBusy(false));
+          },
+          openRefusal: (campaign, blocking) => {
+            setPvBusy(true);
+            setPvError(null);
+            openProcesVerbal({ ctx, config, campaign, read: callIfAllowed, generate, blocking })
               .catch(() => setPvError(PV_READ_ERROR))
               .finally(() => setPvBusy(false));
           },
@@ -527,17 +569,7 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
         reserves={blocking}
         partial={isCopy(ctx.project)}
         onClose={() => setRefusedId(null)}
-        onRefusalPv={
-          generate && pv
-            ? () => {
-                setPvBusy(true);
-                setPvError(null);
-                openProcesVerbal({ ctx, config, campaign: refusedCampaign, read: callIfAllowed, generate, blocking })
-                  .catch(() => setPvError(PV_READ_ERROR))
-                  .finally(() => setPvBusy(false));
-              }
-            : null
-        }
+        onRefusalPv={pv?.openRefusal ? () => pv.openRefusal!(refusedCampaign, blocking) : null}
       />
     ) : null;
   const chainRights = chain.data as { link?: string; unlink?: string } | null | undefined;
@@ -566,6 +598,7 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
       prepare={prepare}
       pv={pv}
       pvError={pvError}
+      linksUnread={linksUnread}
       refusal={refusal}
       failed={failedSection}
     />
