@@ -38,7 +38,7 @@ describe('X-S — sources de la famille « Documents »', () => {
       const present = db.all<{ name: string }>(`PRAGMA table_info(${table})`).map((c) => c.name);
       for (const c of columns) expect(present, `${table}.${c}`).toContain(c);
     }
-    expect(db.all(SQL.documentVersionsPage, 'x', '', 10)).toEqual([]);
+    expect(db.all(SQL.documentVersionsPage, 'x', '', 0, 10)).toEqual([]);
     expect(db.all(SQL.reviewCircuits, 'x')).toEqual([]);
     expect(db.all(SQL.reviewVerdicts, 'x')).toEqual([]);
     expect(db.get(SQL.accessSettingsTable)).toEqual({ x: 1 });

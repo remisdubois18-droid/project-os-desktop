@@ -80,14 +80,18 @@ export const SQL = {
   /**
    * Versions des documents d'un projet (mandat D-288, X-S) : **toutes** les versions, pas seulement la dernière, avec leur document
    * (jointure sur le même projet : une version forgée d'un autre projet est ignorée) et l'archivage du document (détails joints sur
-   * le même projet ; absents, le document n'est pas archivé). Une version sans texte n'est jamais lue.
+   * le même projet ; absents, le document n'est pas archivé ; leur présence dit « document géré » comme le module Documents). Une
+   * version sans texte n'est jamais lue. Ordre : document puis numéro de version (clé unique `document_id, version`), pour comparer
+   * une version à la précédente du même document. Paramètres : projet, document et version après lesquels lire, taille de la page.
    */
   documentVersionsPage:
     'SELECT v.id AS id, v.document_id AS document_id, v.version AS version, v.content_text AS content_text, v.created_at AS created_at, ' +
-    'i.type_key AS type_key, i.ref AS ref, i.title AS title, i.deleted_at AS item_deleted_at, d.archived_at AS archived_at ' +
+    'i.type_key AS type_key, i.ref AS ref, i.title AS title, i.deleted_at AS item_deleted_at, d.archived_at AS archived_at, ' +
+    'd.document_id AS details_id ' +
     'FROM document_versions v JOIN items i ON i.id = v.document_id AND i.project_id = v.project_id ' +
     'LEFT JOIN document_details d ON d.document_id = v.document_id AND d.project_id = v.project_id ' +
-    "WHERE v.project_id = ? AND v.content_text <> '' AND v.id > ? ORDER BY v.id LIMIT ?",
+    "WHERE v.project_id = ?1 AND v.content_text <> '' AND (v.document_id > ?2 OR (v.document_id = ?2 AND v.version > ?3)) " +
+    'ORDER BY v.document_id, v.version LIMIT ?4',
   /** Circuits de visa d'un projet (X-S), joints à leur document sur le même projet ; lus seulement si une version est trouvée. */
   reviewCircuits:
     'SELECT c.id AS id, c.document_id AS document_id, c.version_id AS version_id, c.state AS state FROM doc_review_circuits c ' +
