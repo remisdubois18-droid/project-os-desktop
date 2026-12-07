@@ -30,7 +30,7 @@
  */
 import { z } from 'zod';
 import type { Issue } from '../contracts/errors';
-import { METHOD_FORMAT, METHOD_FORMAT_VERSION_MAX, MethodDefinitionSchema, type MethodDefinition } from '../contracts/method';
+import { METHOD_FORMAT, METHOD_FORMAT_VERSION_MAX, MethodDefinitionSchema, type MethodDefinition, type MilestoneApproval } from '../contracts/method';
 import {
   MethodDefinitionV2Schema,
   type ConditionalRule,
@@ -249,6 +249,14 @@ export interface PointModel {
   /** Exception justifiée : réglage de chaque point, gardé tel quel. */
   derogable: boolean;
   deciderRole: string | null;
+  /**
+   * Approbation (mandat D-288, EXT-A-4), présente seulement si la définition la porte : absente = `indicative` (information
+   * seulement, comme avant), et le modèle d'une méthode qui ne la porte pas reste identique à celui d'avant. `reserved` n'a d'effet
+   * qu'avec un `deciderRole` (la validation l'exige).
+   */
+  approval?: MilestoneApproval;
+  /** Rôles délégataires prévus par la méthode (EXT-A-7), présents seulement si la définition les porte (même tableau). */
+  delegateRoles?: readonly string[];
   /** Prérequis de la définition stockée (même tableau, jamais copié). */
   checks: readonly PhaseCheckV2[];
 }
@@ -274,7 +282,18 @@ export interface MethodModel {
   conditionalRules: readonly ConditionalRule[];
 }
 
-type PointSource = { id?: string | undefined; label?: string | undefined; description?: string | undefined; level?: PointLevel | undefined; appliesByDefault?: boolean | undefined; derogable?: boolean | undefined; deciderRole?: string | undefined; checks: readonly PhaseCheckV2[] };
+type PointSource = {
+  id?: string | undefined;
+  label?: string | undefined;
+  description?: string | undefined;
+  level?: PointLevel | undefined;
+  appliesByDefault?: boolean | undefined;
+  derogable?: boolean | undefined;
+  deciderRole?: string | undefined;
+  approval?: MilestoneApproval | undefined;
+  delegateRoles?: readonly string[] | undefined;
+  checks: readonly PhaseCheckV2[];
+};
 const point = (kind: PointModel['kind'], phaseKey: string | null, p: PointSource): PointModel => ({
   kind,
   phaseKey,
@@ -285,6 +304,8 @@ const point = (kind: PointModel['kind'], phaseKey: string | null, p: PointSource
   appliesByDefault: p.appliesByDefault ?? true,
   derogable: p.derogable ?? false,
   deciderRole: p.deciderRole ?? null,
+  ...(p.approval !== undefined ? { approval: p.approval } : {}),
+  ...(p.delegateRoles !== undefined ? { delegateRoles: p.delegateRoles } : {}),
   checks: p.checks,
 });
 const NONE: readonly never[] = Object.freeze([]);

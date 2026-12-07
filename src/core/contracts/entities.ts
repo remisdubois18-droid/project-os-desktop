@@ -486,6 +486,31 @@ export interface ProjectRoleView {
   phases: { key: string; label: string; as: 'owner' | 'decider' }[];
 }
 
+/**
+ * Approbation réservée d'un jalon (sortie, point ou clôture), vue par le compte de l'appel (mandat D-288, EXT-A-4 à EXT-A-8). Présente
+ * seulement quand la méthode réserve l'approbation au rôle décideur (`approval: 'reserved'`) ; absente pour un jalon indicatif, dont
+ * la vue ne change pas. Calculée par la garde même du noyau (`assertReservedDecider`) : l'écran ne recalcule rien. Ne cite que des
+ * rôles de la méthode et les personnes qui leur sont attribuées, déjà rendus dans `PhaseOverview.roles`.
+ */
+export interface MilestoneApprovalView {
+  mode: 'reserved';
+  /** Rôle décideur et personne attribuée (null : non nommé). */
+  role: { key: string; label: string; person: string | null };
+  /** Rôles délégataires prévus par la méthode, dans son ordre, et leur personne attribuée. */
+  delegates: { key: string; label: string; person: string | null }[];
+  /**
+   * Le compte de l'appel peut valider ou passer par exception justifiée. Le refus de passage reste ouvert à qui a le droit de décider
+   * (sans objet pour la clôture). Ne dit rien des droits (`phases.decide`, `projects.close`), contrôlés à part.
+   */
+  canDecide: boolean;
+  /** À quel titre il décide : titulaire du rôle, délégataire (motif obligatoire), personne d'un poste seul ; null s'il ne peut pas. */
+  as: 'holder' | 'delegate' | 'station' | null;
+  /** Rôle délégataire par lequel il décide (`as: 'delegate'`). */
+  delegateRole?: { key: string; label: string };
+  /** Pourquoi il ne peut pas (même phrase que le refus du noyau) ; null s'il peut. */
+  reason: string | null;
+}
+
 /** État d'un point de validation d'étape : sa dernière décision, ou « non décidé » (SM-14). */
 export type PointState = 'undecided' | 'approved' | 'approved_with_reserves' | 'refused' | 'derogated';
 
@@ -506,6 +531,8 @@ export interface PointOverview {
   checks: CheckResult[];
   /** Validation possible sans exception : toujours vraie pour un point « pour information ». */
   canApprove: boolean;
+  /** Approbation réservée au rôle décideur du point (mandat D-288) ; absente pour un point indicatif. */
+  approval?: MilestoneApprovalView;
 }
 
 export interface PhaseOverview {
@@ -530,6 +557,8 @@ export interface PhaseOverview {
    * Absent d'une réponse d'une version plus ancienne.
    */
   expected?: { documents: ExpectedObligationView[]; meetings: ExpectedObligationView[] };
+  /** Approbation réservée du jalon de sortie de l'étape courante (mandat D-288) ; absente pour un jalon indicatif. */
+  approval?: MilestoneApprovalView;
 }
 
 /** Obligation effective d'un document ou d'une réunion attendus (jamais de porteur : seuls les éléments que le compte lit en ont). */
@@ -557,6 +586,8 @@ export interface ClosureOverview {
   decisions: MilestoneDecision[];
   /** Décideur attendu de la clôture (rôle de la méthode et personne attribuée), lu pour information (SM-14) ; absent sans rôle déclaré. */
   decider?: { key: string; label: string; person: string | null } | null;
+  /** Approbation réservée du jalon de clôture (mandat D-288) ; absente pour une clôture indicative. */
+  approval?: MilestoneApprovalView;
 }
 
 /* ------------------------------------------------ Références et changements */

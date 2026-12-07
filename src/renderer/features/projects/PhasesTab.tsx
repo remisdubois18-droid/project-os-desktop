@@ -3,7 +3,7 @@
  * décision humaine (validation, réserves, refus, dérogation motivée) et historique des décisions.
  */
 import { useEffect, useState } from 'react';
-import type { CheckResult, MilestoneDecision, MilestoneDecisionKind, PhaseOverview, PointOverview, PointState, ProjectRoleView } from '../../../core/contracts/entities';
+import type { CheckResult, MilestoneApprovalView, MilestoneDecision, MilestoneDecisionKind, PhaseOverview, PointOverview, PointState, ProjectRoleView } from '../../../core/contracts/entities';
 import { findType } from '../../../core/domain/method-model';
 import { formatDateFr } from '../../../core/domain/dates';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
@@ -37,10 +37,51 @@ export const POINT_STATE_LABELS: Record<PointState, string> = {
 };
 export const POINT_LEVEL_LABELS = { info: 'Pour information', required: 'Obligatoire' } as const;
 
-/** Décisions offertes pour un point : « pour information » n'a ni prérequis bloquant ni exception ; « obligatoire » comme une sortie. */
-export function pointKinds(p: Pick<PointOverview, 'level' | 'canApprove' | 'derogable'>): MilestoneDecisionKind[] {
+/**
+ * Décisions offertes pour un point : « pour information » n'a ni prérequis bloquant ni exception ; « obligatoire » comme une sortie.
+ * Approbation réservée à un autre que le compte de l'appel (mandat D-288) : seul « Refusé » reste proposé.
+ */
+export function pointKinds(p: Pick<PointOverview, 'level' | 'canApprove' | 'derogable' | 'approval'>): MilestoneDecisionKind[] {
+  if (p.approval && !p.approval.canDecide) return ['rejected'];
   if (p.level === 'info') return ['approved', 'approved_with_reserves', 'rejected'];
   return [...(p.canApprove ? (['approved', 'approved_with_reserves'] as const) : []), 'rejected', ...(p.derogable && !p.canApprove ? (['derogation'] as const) : [])];
+}
+
+/** Décisions offertes pour la sortie de l'étape courante (même règle que les points ; un point obligatoire manquant n'a pas d'exception de sortie). */
+export function exitKinds(o: Pick<PhaseOverview, 'canApprove' | 'derogable' | 'missingPoints' | 'approval'>): MilestoneDecisionKind[] {
+  if (o.approval && !o.approval.canDecide) return ['rejected'];
+  return [...(o.canApprove ? (['approved', 'approved_with_reserves'] as const) : []), 'rejected', ...(o.derogable && !o.canApprove && (o.missingPoints ?? []).length === 0 ? (['derogation'] as const) : [])];
+}
+
+/** « Sponsor (Marie Martin) » ; rôle non nommé : « Sponsor (non attribué) ». */
+const roleWords = (r: { label: string; person: string | null }) => `${r.label} (${r.person ?? 'non attribué'})`;
+
+/**
+ * Approbation réservée d'un jalon, dite à l'écran (mandat D-288, EXT-A-1, EXT-A-6 à EXT-A-8) : qui décide, les délégataires prévus et,
+ * pour un compte qui ne peut pas valider, la raison donnée par le noyau (même phrase que son refus). `refusalOpen` : sortie d'étape et
+ * point, où un refus reste possible ; la clôture n'en a pas.
+ */
+export function ApprovalNote({ approval, what, refusalOpen, canDecideRight }: { approval: MilestoneApprovalView; what: string; refusalOpen: boolean; canDecideRight: boolean }) {
+  return (
+    <div className="small" data-approval="reserved">
+      <p>
+        Approbation {what} réservée au rôle {roleWords(approval.role)}
+        {approval.delegates.length > 0 ? ` ; délégataires prévus par la méthode : ${approval.delegates.map(roleWords).join(', ')}` : ''}.
+        {approval.as === 'delegate' && approval.delegateRole ? ` Vous décidez par délégation (rôle « ${approval.delegateRole.label} ») : le motif est obligatoire.` : ''}
+      </p>
+      {canDecideRight && !approval.canDecide && approval.reason && (
+        <p data-approval="reason" role="note">
+          {approval.reason}
+          {refusalOpen ? ' Vous pouvez seulement enregistrer un refus.' : ''}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Décision par délégation (mandat D-288, EXT-A-7) : le motif est obligatoire, quel que soit le genre choisi. */
+function delegateComment(approval: MilestoneApprovalView | undefined): { commentLabel?: string; commentAlwaysRequired?: boolean } {
+  return approval?.as === 'delegate' ? { commentLabel: 'Motif de la décision par délégation', commentAlwaysRequired: true } : {};
 }
 
 export function PhaseStepper({ overview }: { overview: PhaseOverview }) {
@@ -400,7 +441,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   const deliverables = phaseDef ? ctx.items.filter((i) => i.phase === phaseDef.key && (phaseDef.deliverableTypes ?? []).includes(i.typeKey)) : [];
   const missing = o.missingPoints ?? [];
   // Un point obligatoire manquant ne se règle pas par l'exception de la sortie : chaque point a la sienne (SM-14).
-  const kinds: MilestoneDecisionKind[] = [...(o.canApprove ? (['approved', 'approved_with_reserves'] as const) : []), 'rejected', ...(o.derogable && !o.canApprove && missing.length === 0 ? (['derogation'] as const) : [])];
+  const kinds = exitKinds(o);
   const labelOf = (key: string | null) => def.phases.find((p) => p.key === key)?.label ?? key ?? '';
   const pointLabel = (key: string) => def.phases.flatMap((p) => p.points ?? []).find((x) => x.id === key)?.label ?? 'point de validation';
   const canDecide = ctx.project.status === 'active' && !!can?.('phases.decide');
@@ -440,7 +481,8 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           <ExpectedMeetings ctx={ctx} phaseKey={phaseDef.key} />
           {(() => {
             const owner = o.roles?.find((r) => r.key === phaseDef.ownerRole);
-            const decider = o.roles?.find((r) => r.key === phaseDef.exit?.deciderRole);
+            // Approbation réservée : la phrase « une autre personne reste possible » ne vaut plus (bloc ci-dessous).
+            const decider = o.approval ? undefined : o.roles?.find((r) => r.key === phaseDef.exit?.deciderRole);
             return owner || decider ? (
               <p className="small" data-phases="roles-phase">
                 {owner && (
@@ -472,6 +514,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
                       </span>
                     )}
                     {p.description && <div className="small muted">{p.description}</div>}
+                    {p.approval && <ApprovalNote approval={p.approval} what="de ce point" refusalOpen canDecideRight={canDecide} />}
                     <CheckList checks={p.checks} ctx={ctx} />
                     {canDecide && (
                       <Button size="sm" onClick={() => setDecidingPoint(p)}>
@@ -489,6 +532,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               Points obligatoires à décider avant le passage : {missing.map((p) => `« ${p.label} »`).join(', ')}.
             </p>
           )}
+          {o.approval && <ApprovalNote approval={o.approval} what="du jalon" refusalOpen canDecideRight={canDecide} />}
           <CheckList checks={o.checks} ctx={ctx} />
           {ctx.project.status === 'active' && can && !can('phases.decide') && <NoRightNote>Vous pouvez suivre ce jalon ; vous n’avez pas le droit de le décider.</NoRightNote>}
           {ctx.project.status === 'active' && can?.('phases.decide') && (
@@ -496,7 +540,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               <Button variant="primary" onClick={() => setDeciding(true)}>
                 Décider le jalon…
               </Button>
-              {!o.canApprove && (
+              {!o.canApprove && (!o.approval || o.approval.canDecide) && (
                 <span className="small muted">
                   {' '}
                   {missing.length > 0
@@ -520,6 +564,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
         <DecisionDialog
           title={`Point « ${decidingPoint.label} »`}
           kinds={pointKinds(decidingPoint)}
+          {...delegateComment(decidingPoint.approval)}
           onClose={() => setDecidingPoint(null)}
           onSubmit={async (kind, comment, reserves) => {
             await call('phases.decide', {
@@ -539,6 +584,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
         <DecisionDialog
           title={`Jalon « ${o.milestoneLabel} »`}
           kinds={kinds}
+          {...delegateComment(o.approval)}
           onClose={() => setDeciding(false)}
           onSubmit={async (kind, comment, reserves) => {
             await call('phases.decide', {

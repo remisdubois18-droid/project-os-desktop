@@ -326,6 +326,11 @@ cochez les **rôles du projet** qui doivent viser et la **version visée** (la v
 dépose que sur une sorte de document ; des visas sans rôle, ou un rôle absent de la méthode, bloquent la publication. Le réglage ne
 vaut que pour la version que vous publiez (mandat D-288, lot 2).
 
+Dès qu’un jalon a un rôle décideur (sortie d’étape dans l’onglet **Étapes** des réglages, point de validation ou clôture sous
+**Décideurs attendus**), l’**Approbation** se choisit : **Rôle indicatif** (par défaut, comme avant) ou **Approbation réservée au rôle**,
+avec les cases **Délégataires prévus** ; une approbation réservée sans décideur, ou un délégataire inconnu, en double ou égal au
+décideur, bloque la publication, et retirer le décideur retire aussi ce réglage (mandat D-288, tranche J3).
+
 La **couleur de l’étape** se choisit dans une liste de huit couleurs nommées (Bleu, Vert, Orange, Rouge, Violet, Gris, Turquoise,
 Rose) ou « Aucune » ; le nom est toujours écrit à côté de l’échantillon, jamais l’échantillon seul. Une couleur que la liste ne
 connaît pas s’affiche « Couleur personnalisée ».
