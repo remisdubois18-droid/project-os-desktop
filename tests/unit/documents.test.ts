@@ -389,6 +389,8 @@ describe('Doc-B1 — relevé de décisions et procès-verbal de mise en producti
       'Fenêtre de mise en production : ‹fenetre›', 'Mises en production et changements', 'Retour arrière prévu', 'Réserves', 'Décision', 'Visas',
       'Décision (go / no-go) : ‹decision›', 'Date de la décision : ‹date_decision›', 'Signataires : ‹signataires›', 'Nom, fonction, date, visa : ',
     ]));
+    // Trois lignes de visa vides, comme le procès-verbal de recette, et rien après elles.
+    expect(pv.paragraphs.slice(pv.paragraphs.lastIndexOf('Visas') + 1)).toEqual(['Nom, fonction, date, visa : ', 'Nom, fonction, date, visa : ', 'Nom, fonction, date, visa : ']);
     // Texte d'aide : les formulations sont proposées, jamais choisies ; chaque emplacement saisi est seul dans son paragraphe.
     expect(pv.paragraphs.join('\n')).toContain('À compléter par une personne habilitée. Formulations possibles : « go », « go avec réserves », « no-go ».');
     for (const slot of SAISIS) {
