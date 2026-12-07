@@ -7,6 +7,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { useToast } from '../../components/toast';
+import { takeRequestedDocument } from '../../shell/menu/document-request';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { AddDocumentDialog } from './AddDocumentDialog';
@@ -83,7 +84,10 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
     [ctx.project.id, query, archived],
     concernsDocuments(ctx.project.id),
   );
-  const [selected, setSelected] = useState<string | null>(null);
+  // Mandat D-288, X-S (passage PI-3 de la coordination) : un résultat « Documents » de la recherche globale ouvre ce document sur la
+  // version trouvée ; la demande est prise une seule fois au montage de l'onglet du même projet.
+  const [requested] = useState(() => takeRequestedDocument(ctx.project.id));
+  const [selected, setSelected] = useState<string | null>(() => requested?.documentId ?? null);
   const [generating, setGenerating] = useState(false);
   const [adding, setAdding] = useState(false);
   /** Modèle choisi pour ouvrir « Générer un document » directement (modèle d'exemple ajouté). */
@@ -163,7 +167,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
                   « {deliverable.title} » est généré et ouvert ci-dessous dans Project OS. Pour rédiger les sections « À rédiger — … » et compléter les valeurs signalées « [Valeur absente : …] », cliquez « Modifier dans Project OS » dans l’éditeur ci-dessous, juste au-dessus du texte du document, puis enregistrez une nouvelle version.
                 </p>
               )}
-              <DocumentView key={current} documentId={current} ctx={ctx} openNative={deliverable?.step === 'generated' && deliverable.documentId === current} />
+              <DocumentView key={current} documentId={current} ctx={ctx} openNative={deliverable?.step === 'generated' && deliverable.documentId === current} initialVersionId={current === requested?.documentId ? requested.versionId : undefined} />
             </>
           ) : (
             <>

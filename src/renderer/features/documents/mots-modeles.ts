@@ -57,6 +57,8 @@ export const MOTS = {
   /** Aperçu. */
   donneesExemple: 'Données d’exemple',
   valeursAbsentes: (n: number) => plural(n, 'valeur absente signalée', 'valeurs absentes signalées'),
+  /** Mandat D-288, Doc-B3 (relecture R2, passage de la coordination) : sections « à rédiger », comptées à part des données manquantes. */
+  sectionsARediger: (n: number) => plural(n, 'section à rédiger', 'sections à rédiger'),
 
   /** Génération. */
   autresInformations: 'Autres informations (facultatif)',

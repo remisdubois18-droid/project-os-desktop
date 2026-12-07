@@ -305,6 +305,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     snapshot: libre('JSON du cliché (BAO-7 D2) : références, titres, états et échéances des éléments — titres traités comme ceux des éléments'),
     baseline_id: ID,
     budget: libre('JSON des totaux du budget au jour du point (devise, montants) : contenu du projet, gardé comme les montants des éléments'),
+    annex: libre('JSON de l’annexe du point (MANDAT-AUTONOMIE l3-4b) : éditions diffusées (document, version, nom de fichier, empreinte, taille, date) et pièces ajoutées (références, titres et versions de documents) — titres traités comme ceux des éléments ; aucun nom de personne'),
     created_at: DATE,
     updated_at: DATE,
     rev: REV,
