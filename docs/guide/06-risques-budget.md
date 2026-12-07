@@ -843,7 +843,7 @@ compte son **reste à faire** à la place de sa charge entière : 10 jours prév
 partir d’aujourd’hui, ce jour compris, jusqu’à la fin de l’élément (un début à venir est gardé) : le travail du jour compte au jour même. Il est réparti selon les parts des personnes affectées : 6 jours restants, à 60 % et
 40 %, donnent 3,6 jours et 2,4 jours. Un élément sans aucun temps compte pour sa charge entière, qui est son reste. Un élément **en retard** (sa
 fin, ou sa seule date, est avant aujourd’hui ; une fin aujourd’hui reste planifiée aujourd’hui) qui garde un reste est compté « non planifié » : son reste n’est reporté sur aucune date, et une
-phrase de l’onglet le dit. Il est listé à part, sous **« En retard, à replanifier »**, dont chaque ligne ouvre l’onglet « Temps », section « À replanifier » ; la charge sans date reste sous « Charge non planifiée (sans date) », et la colonne « Non planifiée » dit « dont … en retard » pour chaque personne (la fiche ressource dit aussi ce reste en retard). Si l’écran ne peut pas lire quels éléments sont en retard (la charge partagée du portefeuille n’est pas permise à votre compte), il montre une seule liste « Charge non planifiée (en retard ou sans date) » qui dit la part en retard. C’est vrai aussi d’un élément en retard **sans aucun temps** : sa charge entière est « non planifiée », et il figure
+phrase de l’onglet le dit. Il est listé à part, sous **« En retard, à replanifier »**, dont chaque ligne ouvre l’onglet « Temps », section « À replanifier » ; la charge sans date reste sous « Charge non planifiée (sans date) », et la colonne « Non planifiée » dit « dont … en retard » pour chaque personne (la fiche ressource dit aussi ce reste en retard). Chaque élément en retard est marqué par la charge du projet elle-même : l’onglet ne lit jamais la charge partagée du portefeuille, et un compte qui ne lit que ce projet, ou qu’une partie de ses éléments, voit la même séparation sur les éléments qu’il lit. Si ces marques ne redonnent pas la part en retard dite pour chaque personne, l’écran montre une seule liste « Charge non planifiée (en retard ou sans date) » qui dit la part en retard, sans distinguer les éléments. C’est vrai aussi d’un élément en retard **sans aucun temps** : sa charge entière est « non planifiée », et il figure
 dans la section « À replanifier » de l’onglet « Temps » (les deux listent les mêmes éléments). Un reste nul ne compte plus. Un compte qui ne lit qu’une partie des éléments voit la même règle, sur les seuls éléments
 qu’il lit. L’onglet « Charge » montre le travail qui **reste à faire** : un élément terminé n’y compte **jamais**, ni un élément annulé, même si la
 méthode coche « compter les terminés » ; cette case n’a plus d’effet sur l’onglet « Charge », ni sur la charge partagée du portefeuille.
@@ -1102,8 +1102,10 @@ copie n’en ont pas besoin).
   - **Rapprochement avec le budget** (facultatif, seulement sur un poste en mode individuel qui lit le budget) : « Rapprocher du budget » montre
     à côté des hypothèses tapées le prévu, l’enveloppe, l’engagé, le réalisé et le coût final estimé du jour, avec l’écart à l’investissement ;
     « Figer ce rapprochement » en garde dans le dossier, et donc dans l’historique du projet, une copie datée et signée (à enregistrer), sans
-    jamais remplacer les montants tapés. Ailleurs, l’écran n’en montre que la date et l’auteur, et le PDF n’imprime que cette mention. En équipe,
-    il n’est pas offert : ses montants ne sont pas encore réservés par Project OS aux comptes qui lisent tout le budget.
+    jamais remplacer les montants tapés. Sur ce poste en mode individuel, le PDF du dossier imprime aussi le rapprochement figé, avec ses montants du jour
+    où il a été figé (jamais ceux du budget d’aujourd’hui). En équipe, il n’est pas offert, et l’écran comme le PDF n’en montrent que la date et
+    l’auteur, même à un compte qui lit tout le budget : ses montants ne sont pas encore réservés par Project OS aux comptes qui lisent tout le
+    budget.
   - Le résultat est calculé sur le poste à chaque lecture, avec ces définitions (écrites aussi à l’écran et dans le PDF) :
     - **gain net** = somme des gains − somme des coûts − investissement de départ ;
     - **retour en pour cent** = gain net ÷ (investissement + somme des coûts) ; « sans objet » si ce total est nul ;

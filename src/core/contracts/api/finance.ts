@@ -423,6 +423,12 @@ export interface WorkloadContribution {
   ref: string;
   title: string;
   load: number;
+  /**
+   * Mandat D-288, tranche suites-v2 (EXT-C-a ; ajout) : l'élément est un reste **en retard** (fin, ou seule date, passée au jour du serveur ; même
+   * règle que `WorkloadResource.late`). Posé **seulement** dans `WorkloadSummary.unscheduled`, jamais dans les contributions d'une période ;
+   * absent sinon (jamais `false`). La somme, par ressource, des éléments marqués redonne `WorkloadResource.late`.
+   */
+  late?: true;
 }
 
 /**

@@ -101,7 +101,7 @@ describe('R-a — le reste à faire part d’aujourd’hui inclus (D-264, questi
   it('fin hier : « non planifié », et la phrase dit « avant le » jour du serveur', () => {
     const a = action({ responsable: 'Marie Durand', charge: 5, echeance: '2026-10-05' });
     const w = computeWorkload(def, state, [a], {}, undefined, people, null, { asOf: '2026-10-06', byItem: new Map([[a.id, 2]]) });
-    expect(w.unscheduled).toEqual([{ itemId: a.id, ref: a.ref, title: a.title, load: 2 }]);
+    expect(w.unscheduled).toEqual([{ itemId: a.id, ref: a.ref, title: a.title, load: 2, late: true }]);
     expect(w.explanations).toContain(workloadLateRemainingText(1, '2026-10-06'));
     expect(workloadLateRemainingText(1, '2026-10-06')).toContain('fin (ou sa seule date) est avant le 06/10/2026');
     expect(workloadLateRemainingText(2, '2026-10-06')).toContain('fin (ou leur seule date) est avant le 06/10/2026');
