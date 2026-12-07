@@ -225,6 +225,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
   const lastGenerated = [...d.versions].reverse().find((v) => v.report && v.version <= (version?.version ?? 0));
   // Garde de l'éditeur natif : celle du bouton, et celle de l'ouverture d'office (Doc-B3).
   // D-288 (Doc-G) : aussi une présentation (.pptx) ou un classeur (.xlsx) reçus, modifiés par réécriture ciblée.
+  // L'ouverture d'office (Doc-B3, livrable tout juste généré) reste réservée au document Word (relecture de Doc-G).
   const nativeAllowed = !!latest?.intact && NATIVE_EDITABLE.test(latest.fileName);
 
   const openNow = async (versionId?: string) => {
@@ -382,7 +383,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
         </div>
       )}
 
-      {native && native.documentId === documentId && (!native.auto || nativeAllowed) && (
+      {native && native.documentId === documentId && (!native.auto || (nativeAllowed && /\.docx$/i.test(latest?.fileName ?? ''))) && (
         <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} />
       )}
       {viewing && viewing.documentId === documentId && (() => {

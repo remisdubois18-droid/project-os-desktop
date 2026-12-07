@@ -102,7 +102,55 @@ Essais existants ajustés (attentes rendues fausses par la tranche seulement) : 
 
 ## Vérifications exécutées (Linux)
 
-RESULTATS
+Toutes exécutées dans cette session, sur la branche.
+
+| Commande | Résultat |
+|---|---|
+| Essais rouges sur la base `d8e89ef` (fichiers d'essai nouveaux seuls) | unitaires PPTX et XLSX : échec au chargement (modules absents) ; intégration `edition` + `pannes` : **10 en échec**, 2 réussis (forme DOCX, version altérée) ; e2e : pas de bouton sur un `.pptx` (constaté par `mandat-doc-e.spec.ts` sur la base) |
+| `npx vitest run` des 5 fichiers `mandat-doc-g-*` (unitaires, unit-web, intégration) | **45 réussis** sur 45 (après reprise de la relecture) |
+| Intégration voisine : `documents-natif`, `mandat-doc-c`, `mandat-doc-e`, `mandat-doc-h-fusion`, `formats-*`, `fmt-pptx-*`, `bao21-visa-*`, `b1-visionneuse-api`, `recovery-fields-inventory`, `mandat-doc-g-*` | **33 fichiers, 348 réussis, 2 ignorés** (composants facultatifs), avant et après la reprise |
+| `tests/integration/f3b-garde-inventaire.test.ts` | 22 réussis |
+| `tests/unit/` entier (avant la reprise) | **757 fichiers réussis, 2 ignorés ; 11 158 essais réussis, 53 ignorés** |
+| `mandat-doc-e`, `equipe-droits-s2b-totaux`, `equipe-droits-g0-contrat`, `formats-matrix` (unitaires, après la reprise) | 46 réussis, 1 ignoré ; **sans retouche** pour les trois gardes d'équipe et la matrice |
+| unit-web voisins (`mandat-doc-*`, `b1-visionneuse-*`, `bao21-visa-*`, `formats`, `a2-*`, `sm10`, `sm11`, `e-methode`) | 17 fichiers, 308 réussis |
+| `npm run formats:matrice` | 17 réussis, 1 ignoré ; `MATRICE.md` régénérée (« Aucun écart bloquant. ») |
+| `npm run typecheck` | sans erreur (code 0) |
+| `npm run lint:boundaries` | « Frontières d’architecture : conformes. » |
+| `npm run lint:overlaps` (statique) | « Verdict : aucun chevauchement trouvé » |
+| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off` : `mandat-doc-g-fichiers-recus`, `mandat-doc-e`, `formats`, `audit-formats`, `documents-natif-pv`, `mandat-doc-h-fusion`, `b1-visionneuse`, `mandat-doc-b2-livrables`, `mandat-doc-b3-livrables` | **20 réussis, 1 ignoré** (`B1_SANS_LIBREOFFICE`, préexistant) ; après la reprise : `mandat-doc-g`, `mandat-doc-e`, `mandat-doc-b3`, `documents-natif-pv`, `mandat-doc-h-fusion` : **11 réussis** |
+| python-pptx et openpyxl (présents ici) | V2 relue : titre et notes, valeurs, `=SUM(B2:B4)`, `fullCalcOnLoad` — jamais seule preuve |
+
+Parcours e2e (geste réel) : ajout du PPTX par « Ajouter un document… », « Modifier dans Project OS », bandeau des pertes visible et placé
+au-dessus des diapositives (position mesurée), aucun champ avant la saisie, titre + cellule + notes, « Enregistrer comme version 2 » ;
+XLSX : D2 verrouillée avec son motif (infobulle et liste), B2 modifiée ; **panne** : version 2 arrivée pendant la saisie → refus, brouillon
+gardé, « Comparer et fusionner » absent, reprise en version 3 ; « Formats pris en charge » ; fermeture et relance : V2 relue. **Accès
+limité** : prouvé en intégration (espace d'équipe simulé, D-291 Q25 : lecteur → `FORBIDDEN` à l'enregistrement, compte sans le projet →
+`FORBIDDEN` à la lecture), pas à l'écran.
+
+## Reprise après relecture indépendante
+
+Relecture par un agent en lecture seule, avec le code et la consigne, sans mes conclusions. Retenus et corrigés :
+1. Partie « Tableau » mal formée d'un classeur : erreur interne → refus `VALIDATION` expliqué (profondeur et taille contrôlées aussi) ;
+   essai unitaire ajouté.
+2. L'ouverture d'office de l'éditeur (Doc-B3, livrable tout juste généré) s'étendait aux `.pptx`/`.xlsx` générés : remise au DOCX seul ;
+   essai unit-web ajouté ; `mandat-doc-b3-livrables.spec.ts` vert.
+3. `sheetProtection` sans `sheet` actif verrouillait la feuille : corrigé (défaut « faux » du schéma) ; essai ajouté.
+4. Des cellules vides mises en forme au-delà des données verrouillaient la feuille (« plus de 30 colonnes ») : la largeur ne compte plus que
+   les cellules qui portent une valeur ou une formule ; essai ajouté.
+5. `show="false"` n'était pas reconnu comme masquée : corrigé ; essai ajouté.
+7. L'essai du `.pptx` « avec macros » pouvait passer sans assertion : la sortie anticipée est retirée.
+10. Pertes : un tableau croisé dynamique et les graphiques d'un classeur sont maintenant dits (non actualisés par le recalcul) ; essai ajouté.
+
+Non retenus, avec la raison :
+- 6 (la vérification `blocked` du vrai appel d'écriture n'est atteinte par aucun essai) : c'est une seconde garde de la même règle ; la
+  règle elle-même est prouvée par M1 sur l'appel « à blanc ». Écrit ici comme limite.
+- 8 (l'essai « réponse DOCX identique » compare les clés, pas les valeurs) : le code DOCX n'est pas modifié ; les valeurs sont couvertes par
+  `documents-natif`, `mandat-doc-e`, `mandat-doc-b3` et `mandat-doc-h-fusion`, inchangés et verts.
+- 9 (≈ 1 s par feuille de 2 000 × 30, toutes les feuilles relues à l'enregistrement) : mesuré par la relecture, gardé tel quel ; limite écrite.
+- 11 (la case « Modifier » de la ligne `.pptx, .potx, .ppsx` paraît couvrir `.potx` et `.ppsx`) : la matrice a une ligne par format ; la
+  limite de la case dit que modèles et diaporamas ne se modifient pas ici. Question pour la coordination si une ligne à part est voulue.
+- Remarque hors défaut (Doc-A) : la reprise après `CONFLICT` bâtit la V3 depuis la version de départ ; les changements de la V2 n'y sont
+  pas repris (la V2 reste intacte). Comportement de Doc-A, gardé.
 
 ## Mutations (une à la fois, essai rouge constaté, puis restauration vérifiée par empreinte)
 
@@ -122,7 +170,9 @@ Remarque M1 : l'appel direct qui vise D2 reste refusé même sous M1, par la lis
 
 ## Commits
 
-COMMITS
+- `5706e3be1567d5d9d8b6228dbc79883a339b71d5` — implémentation, essais, matrice, guide.
+- `4627b908dd9fb216c26c85df790568a87014ae99` — brouillon de cette note.
+- Commit suivant (tête de branche) : reprise de la relecture et note complétée ; hash donné dans le message de fin de session.
 
 ## Choix de la session, à confirmer
 
@@ -190,6 +240,8 @@ Aucune : seul le guide 08 était concerné, et il est attribué à cette tranche
 - DOCX annoté : commentaires et révisions non listés ; **S14-a reste partiel**. **S14-b** reste à Doc-F.
 - La disposition n'est pas recalculée ; les résultats des formules ne le sont qu'à l'ouverture dans un tableur ; les listes de validation ne
   sont pas contrôlées (pertes dites à l'écran).
-- Une grille de 2 000 lignes × 30 colonnes affiche jusqu'à 60 000 champs : utilisable mais lourde (non mesurée sur un poste Windows).
+- Une grille de 2 000 lignes × 30 colonnes affiche jusqu'à 60 000 champs, et sa lecture (appel « à blanc ») prend environ 1 s par feuille,
+  à chaque lecture et à chaque enregistrement : utilisable mais lourde (non mesurée sur un poste Windows).
+- La seconde garde `blocked` à l'écriture n'est atteinte par aucun essai (la première garde refuse avant).
 - `build/access` absent de cet environnement (seul `build/one` est préparé) ; les e2e ont été lancés avec `PROJECT_OS_REQUIRE_ACCESS=1`
   comme demandé et n'en dépendent pas.

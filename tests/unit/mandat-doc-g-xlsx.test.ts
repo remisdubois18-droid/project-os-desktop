@@ -70,6 +70,27 @@ describe('grille d’une feuille', () => {
   });
 });
 
+describe('reprise de la relecture indépendante', () => {
+  it('protection sans « sheet » actif : feuille modifiable ; cellules vides mises en forme au-delà des données : ignorées pour la largeur', () => {
+    const open = readSheetGrid({ name: 'Ouverte', xml: BUDGET.replace('</sheetData>', '</sheetData><sheetProtection objects="1"/>'), hidden: false, tables: [] }, ctx, LIMITS);
+    expect(open.locked).toBeNull();
+    const styled = BUDGET.replace('</row>', '<c r="AH1" s="2"/></row>');
+    const g = readSheetGrid({ name: 'Mise en forme', xml: styled, hidden: false, tables: [] }, ctx, LIMITS);
+    expect(g.locked).toBeNull();
+    expect(g.columns).toBe(2);
+  });
+
+  it('partie « Tableau » mal formée : refus expliqué (VALIDATION), jamais une erreur interne', () => {
+    const bad = recuXlsxEntries().map((e) => (e.name === 'xl/tables/table1.xml' ? { name: e.name, data: Buffer.from('<table ref="A1:D4"', 'utf8') } : e));
+    expect(() => readNativeWorkbook(bad)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+  });
+
+  it('tableau croisé dynamique : perte dite (non actualisé par le recalcul)', () => {
+    const withPivot = [...recuXlsxEntries(), { name: 'xl/pivotTables/pivotTable1.xml', data: Buffer.from('<pivotTableDefinition/>', 'utf8') }];
+    expect(readNativeWorkbook(withPivot).losses.join('\n')).toContain('1 tableau croisé dynamique : gardé tel quel, non actualisé');
+  });
+});
+
 describe('valeurs saisies', () => {
   it('nombre à la française : espaces de milliers, virgule ; refus du point', () => {
     expect(parseFrenchNumber('1 234,5')).toBe(1234.5);
