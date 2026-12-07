@@ -23,8 +23,18 @@
  *   saisis par une personne (`decision` go/no-go, `date_decision`, `signataires`), jamais préremplis ; liste
  *   `mises_en_production` (`ref`, `titre`, `changement`, `debut`, `fin`, `statut`), fenêtre, retour arrière prévu, réserves
  *   (texte `reserves` et liste `reserves_suivies`), visas.
+ *
+ * Mandat D-288, tranche Doc-B2 (L2.3-a, L2.3-l) : « Créer ce livrable » depuis l'onglet Documents du projet
+ * (`PROJECT_DELIVERABLES`, `proposeDeliverableBindings`). Aucune correspondance figée vers une méthode : les liens proposés
+ * viennent de la **liaison par le nom déjà en place** (`autoBind`, `auto-bindings.ts`), appliquée aux valeurs simples, puis
+ * au type d'une liste (nom de la liste = libellé pluriel du type) et à ses colonnes (nom de la colonne = clé ou libellé de
+ * l'attribut ou du champ). Ce qui ne se relie pas seul reste à relier : aucun lien deviné, aucune valeur inventée.
  */
+import type { Binding, ListColumnBinding, TemplateSlot } from '../contracts/api/documents';
+import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { autoBind } from './auto-bindings';
 import type { LibraryTemplate } from './library';
+import { itemColumnOptions, sourceCatalog } from './sources';
 
 const ELEMENT_COLUMNS = [
   { header: 'Réf.', column: 'ref' },
@@ -235,3 +245,97 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
     ],
   },
 ];
+
+/* ------------------------------------------------------------------ « Créer ce livrable » (Doc-B2) */
+
+/**
+ * Livrables proposés par « Créer ce livrable » dans l'onglet Documents du projet, dans cet ordre. Le procès-verbal de
+ * recette n'y est pas : il se crée depuis une campagne de l'onglet Recette (listes limitées à la campagne).
+ */
+export const PROJECT_DELIVERABLES: readonly { key: string; label: string; summary: string }[] = [
+  { key: 'generique.note_cadrage', label: 'Note de cadrage', summary: 'Contexte, besoin et objectifs, périmètre, parties prenantes, contraintes, risques initiaux, jalons, moyens, décisions attendues, critères de réussite.' },
+  { key: 'generique.releve_decisions', label: 'Relevé de décisions', summary: 'Toutes les décisions du projet : référence, intitulé, décideur, date et statut.' },
+  { key: 'generique.pv_mep', label: 'Procès-verbal de mise en production', summary: 'Fenêtre, mises en production et changements, retour arrière, réserves ; décision go/no-go, date et signataires saisis par une personne.' },
+];
+
+/**
+ * Emplacements saisis par une personne (procès-verbaux) : jamais reliés seuls à une donnée du projet ni de la génération.
+ * Seul un champ du document (`doc.fields.*`), que la personne remplit, peut les porter.
+ */
+export const HUMAN_SLOTS: readonly string[] = ['decision', 'date_decision', 'signataires', 'reserves'];
+
+export interface DeliverableProposal {
+  /** Correspondances existantes (inchangées), puis les liens proposés. */
+  bindings: Binding[];
+  /** Emplacements reliés par le nom dans cette proposition (valeurs simples et listes). */
+  linked: string[];
+  /** Emplacements qui restent à relier (aucune donnée de même nom, plusieurs, ou saisie réservée à une personne). */
+  remaining: string[];
+}
+
+/** Emplacements d'un modèle de livrable dans l'ordre où le document les montre. */
+function slotOrder(key: string): string[] {
+  const out: string[] = [];
+  for (const b of DELIVERABLE_TEMPLATES.find((t) => t.key === key)?.blocks ?? []) {
+    if (b.kind === 'table') out.push(b.list);
+    else for (const m of b.text.matchAll(/\{\{\s*([A-Za-z0-9_]+)/g)) out.push(m[1]!);
+  }
+  return out;
+}
+
+/**
+ * Proposition de correspondances pour un livrable, contre la méthode du projet et son type Document. Les correspondances
+ * déjà enregistrées par la personne ne sont jamais remplacées. Une liste n'est reliée que si son type **et chacune de ses
+ * colonnes** se relient par le nom (jamais une liste à moitié reliée) ; filtre « tous » (choix de la session, à confirmer,
+ * comme le relevé de Doc-B1). Fonction pure : rien n'est enregistré ici.
+ */
+export function proposeDeliverableBindings(key: string, slots: readonly TemplateSlot[], existing: readonly Binding[], def: MethodDefinition, docType: ObjectTypeDef): DeliverableProposal {
+  const catalog = sourceCatalog(def, docType);
+  const scalars = autoBind(
+    slots.filter((s) => s.kind === 'scalar'),
+    existing,
+    catalog.scalars,
+  );
+  const bindings: Binding[] = [...existing];
+  const linked: string[] = [];
+  const remaining: string[] = [...scalars.remaining, ...scalars.ambiguous.map((a) => a.slot), ...scalars.notComparable];
+  for (const l of scalars.linked) {
+    if (HUMAN_SLOTS.includes(l.slot) && !l.source.startsWith('doc.fields.')) {
+      remaining.push(l.slot);
+      continue;
+    }
+    bindings.push({ slot: l.slot, kind: 'scalar', source: l.source, label: l.label });
+    linked.push(l.slot);
+  }
+  // Listes : le type par son libellé pluriel (ou sa clé), puis chaque colonne, par la même règle de liaison par le nom.
+  const listOptions = catalog.lists.map((o) => ({ source: o.typeKey, label: o.label }));
+  for (const s of slots) {
+    if (s.kind !== 'list' || existing.some((b) => b.slot === s.slot)) continue;
+    const type = autoBind([{ slot: s.slot, kind: 'scalar' }], [], listOptions).linked[0];
+    const option = type ? catalog.lists.find((o) => o.typeKey === type.source) : undefined;
+    const typeDef = option ? def.objectTypes.find((t) => t.key === option.typeKey) : undefined;
+    if (!option || !typeDef) {
+      remaining.push(s.slot);
+      continue;
+    }
+    const cols = autoBind(
+      s.columns.map((c) => ({ slot: c, kind: 'scalar' })),
+      [],
+      itemColumnOptions(typeDef),
+    );
+    if (cols.linked.length !== s.columns.length) {
+      remaining.push(s.slot);
+      continue;
+    }
+    const columns: ListColumnBinding[] = s.columns.map((c) => {
+      const found = cols.linked.find((x) => x.slot === c)!;
+      return { column: c, source: found.source, label: found.label };
+    });
+    bindings.push({ slot: s.slot, kind: 'list', typeKey: option.typeKey, label: option.label, filter: 'all', columns });
+    linked.push(s.slot);
+  }
+  // Ordre de lecture du modèle (le service rend les emplacements par ordre alphabétique) ; sinon l'ordre reçu.
+  const order = [...slotOrder(key), ...slots.map((s) => s.slot)];
+  remaining.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  return { bindings, linked, remaining };
+}
