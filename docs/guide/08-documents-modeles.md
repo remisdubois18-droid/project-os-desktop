@@ -227,6 +227,16 @@ jamais préremplis ni reliés par le nom). Limite : chaque emplacement doit êtr
 procès-verbal utile suppose d’ajouter ces champs au type « Document » dans **Studio** (sur une copie de la méthode), dans
 une méthode qui a un type « Mise en production » (parmi les méthodes fournies, seule « Services et changements » en a un).
 
+*Paragraphe du mandat D-288, tranche Doc-B2 (L2.3-a, L2.3-l) : livré sur sa branche et vérifié sous Linux ; pas encore
+intégré au produit assemblé ; Windows non vérifié.*
+
+Depuis le projet, onglet **Documents**, **Créer un livrable…** puis **Créer ce livrable** (note de cadrage, relevé de
+décisions, procès-verbal de mise en production) : la copie du modèle fourni est ajoutée à vos modèles si elle manque,
+associée au type Document, reliée **par le nom** (valeurs simples, puis liste et colonnes) sans jamais remplacer un lien déjà
+choisi, publiée, puis générée ; le document généré est sélectionné et **Modifier dans Project OS** permet de le compléter et
+d’enregistrer la version 2. Un emplacement sans donnée de même nom (par exemple les sections libres de la note de cadrage
+sur les méthodes fournies) arrête le geste en le nommant, **avant toute écriture** : rien n’est ajouté, généré ni inventé.
+
 *Paragraphe du chantier BAO-13, étape 2 (UC-22, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-30) ;
 Windows non vérifié (l’état fait foi dans `STATUS.md`).*
 
