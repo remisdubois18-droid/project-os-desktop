@@ -3,11 +3,14 @@
  * du projet, « Créer un livrable… » puis « Créer ce livrable ».
  *
  * 1. Méthode fournie « Services et changements » 2.2.0 : la note de cadrage s'arrête, nommée (sections sans donnée de même
- *    nom), rien n'est généré ; le relevé de décisions est préparé, généré (liste « Modèle » nommée « Modèle »), ouvert dans
- *    l'éditeur natif ; le décideur absent est signalé « [Valeur absente : …] », complété par la personne, enregistré en V2.
+ *    nom), **rien n'est écrit** (aucun modèle ajouté) ni généré ; le relevé de décisions est préparé, généré (liste « Modèle »
+ *    nommée « Modèle »), sélectionné ; « Modifier dans Project OS » de la page du document ouvre l'unique éditeur natif ; le
+ *    décideur absent est signalé « [Valeur absente : …] », complété par la personne, enregistré en V2.
  * 2. Copie d'essai de la méthode adaptée dans Studio (champs du procès-verbal sur le type Document) : le procès-verbal de mise
  *    en production est préparé et généré ; l'avertissement « signataires » de la recette est dit ; la décision go/no-go est
  *    signalée à compléter, saisie par la personne dans l'éditeur natif, enregistrée en V2.
+ * 3. Espace d'équipe, compte qui lit le projet et ses documents sans droit d'écrire les modèles : la phrase des droits (lus
+ *    sans trace) est dite à l'écran, rien n'est écrit, aucun refus inscrit au Journal.
  * Aucune ouverture par l'éditeur du poste ; aucune requête hors du poste. Données fictives.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -15,7 +18,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { methodeLivrables } from '../fixtures/mandat-doc-b2/methode-livrables';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -71,9 +74,11 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   await choix.getByRole('button', { name: 'Créer ce livrable : Note de cadrage' }).click();
   const arret = choix.locator('[data-deliverable="generique.note_cadrage"] [data-deliverable-stop]');
   await expect(arret).toContainText('contexte, besoin, objectifs, perimetre');
-  await expect(arret).toContainText('Rien n’a été généré et aucune valeur n’a été inventée.');
+  await expect(arret).toContainText('Rien n’a été écrit ni généré, et aucune valeur n’a été inventée.');
   await shot(page, 'doc-b2-arret-cadrage');
   expect(await api<unknown[]>(page, 'documents.list', { projectId: project.id })).toEqual([]);
+  // Relecture doc-b2 : arrêt calculé d'avance, aucun modèle à moitié relié laissé dans « Modèles de documents ».
+  expect(await api<unknown[]>(page, 'documents.listTemplates', {})).toEqual([]);
 
   // 2. Relevé de décisions : préparé, généré, ouvert dans l'éditeur natif, complété, V2.
   await choix.getByRole('button', { name: 'Créer ce livrable : Relevé de décisions' }).click();
@@ -87,6 +92,10 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   await expect(gen.getByLabel('Titre du document')).toHaveValue('Relevé de décisions');
   await gen.getByRole('button', { name: 'Générer', exact: true }).click();
   await expect(gen).toBeHidden();
+  await expect(page.locator('[data-deliverable-generated]')).toContainText('« Relevé de décisions » est généré.');
+  await page.getByTestId('document-native').click();
+  // Un seul éditeur natif : celui de la page du document (gardes de DocumentView).
+  await expect(page.getByTestId('native-editor')).toHaveCount(1);
   const editor = page.getByTestId('native-editor');
   await expect(editor).toHaveAttribute('data-native-version', '1');
   await expect(editor.getByTestId('native-read')).toContainText('Relevé de décisions — Messagerie fictive');
@@ -120,6 +129,8 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   await gen2.getByLabel('Objet', { exact: true }).fill('Bascule de la messagerie');
   await gen2.getByRole('button', { name: 'Générer', exact: true }).click();
   await expect(gen2).toBeHidden();
+  await page.getByTestId('document-native').click();
+  await expect(page.getByTestId('native-editor')).toHaveCount(1);
   const editor2 = page.getByTestId('native-editor');
   await expect(editor2.getByTestId('native-read')).toContainText('Objet : Bascule de la messagerie');
   await expect(editor2.getByTestId('native-read')).toContainText('Décision (go / no-go) : (à compléter)');
@@ -134,5 +145,49 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
 
   expect(await ouvertures(app)).toEqual([]);
   expect(requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
+  await app.close();
+});
+
+test('équipe : compte sans droit d’écrire les modèles, phrase des droits à l’écran, rien écrit, aucun refus au Journal', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Équipe livrables');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe livrables'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Équipe livrables');
+  await api(page, 'methods.importDefinition', { definition: services_2_2_0 });
+  await api(page, 'projects.create', { name: 'Messagerie fictive', code: 'SVC', methodKey: services_2_2_0.key, fields: { chef_projet: 'Camille Exemple' } });
+  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
+  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
+  const lecture = await api<{ id: string }>(page, 'access.createRole', {
+    name: 'Tout lire, sans écrire',
+    permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }],
+  });
+  await api(page, 'access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'workspace' } });
+  const before = await api<{ seq: number }[]>(page, 'history.list', { limit: 1 });
+  const fromSeq = before[0]?.seq ?? 0;
+
+  await api(page, 'access.selectAccount', { accountId: lou.id });
+  await expect(page.getByTestId('current-account')).toContainText('Lou');
+  await documentsDuProjet(page, 'Messagerie fictive');
+  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
+  const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
+  const bouton = choix.getByRole('button', { name: 'Créer ce livrable : Relevé de décisions' });
+  await expect(bouton).toBeEnabled();
+  await bouton.click();
+  // Droits lus sans trace, transmis par l'écran à l'enchaînement : la phrase des droits, pas un refus du noyau.
+  await expect(choix.locator('[data-deliverable="generique.releve_decisions"] [data-deliverable-stop]')).toHaveText('Vous n’avez pas le droit d’ajouter, relier et publier un modèle : demandez-le à un administrateur.');
+  await shot(page, 'doc-b2-droits-equipe', { hideNotifications: true });
+
+  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
+  await expect(page.getByTestId('current-account')).not.toContainText('Lou');
+  expect(await api<unknown[]>(page, 'documents.listTemplates', {})).toEqual([]);
+  const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
+  // Aucune écriture de modèle tentée (donc aucun refus inscrit pour elle). Constat hors tranche : l'onglet Documents inscrit
+  // déjà, sur la base, un refus de `documents.syncExternal` pour un compte qui ne fait que lire (décrit dans la note).
+  const refus = events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId);
+  expect(refus.filter((m) => m !== 'documents.syncExternal')).toEqual([]);
   await app.close();
 });

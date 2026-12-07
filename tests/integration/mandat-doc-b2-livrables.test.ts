@@ -5,9 +5,10 @@
  *
  * - Relevé de décisions : tout se relie par le nom ; décideur absent signalé « [Valeur absente : …] », complété par une
  *   personne en V2 ; un second « Créer ce livrable » réutilise la copie (aucun doublon, rien d'écrit).
- * - Note de cadrage : sections libres sans donnée de même nom → arrêt nommé, rien publié, aucun document ; relancé, même
- *   copie (aucun doublon), correspondances gardées.
- * - Copie sans méthode : jamais modifiée. Droits manquants : arrêt avant toute écriture.
+ * - Note de cadrage : sections libres sans donnée de même nom → arrêt nommé calculé d'avance, **rien écrit** (aucune copie,
+ *   aucun lien), rien publié, aucun document ; une copie déjà associée par la personne n'est pas modifiée.
+ * - Copie sans méthode, archivée, ou associée à un autre type Document : jamais réutilisée ni modifiée. Droits manquants :
+ *   arrêt avant toute écriture.
  * - Accès limité (équipe) : un compte qui ne lit pas les décisions réutilise la copie mais la génération est refusée, rien
  *   n'est écrit ; un compte sans droit d'écriture ne crée aucune copie.
  */
@@ -17,7 +18,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { NativeBlock, NativeEditBlock } from '../../src/core/contracts/api/documents';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
-import { methodeLivrables } from '../fixtures/mandat-doc-b2/methode-livrables';
+import { methodeDeuxDocuments, methodeLivrables } from '../fixtures/mandat-doc-b2/methode-livrables';
 import { createDeliverable, remainingMessage } from '../../src/renderer/features/documents/create-deliverable-steps';
 import type { StepCall } from '../../src/renderer/features/documents/example-model-steps';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -112,24 +113,68 @@ describe('Doc-B2 — procès-verbal de mise en production (méthode adaptée dan
 });
 
 describe('Doc-B2 — panne : donnée manquante, copie d’un autre usage, droits', () => {
-  it('note de cadrage : arrêt nommé, rien publié ni généré ; relancé, même copie et correspondances gardées', async () => {
+  it('note de cadrage : arrêt nommé calculé d’avance, rien écrit (aucune copie, aucun lien), rien publié ni généré ; relancé : pareil', async () => {
     const docs = count('document_versions');
+    const templates = count('document_templates');
     const r = await run('generique.note_cadrage');
     expect(r.ok).toBe(false);
     if (r.ok) return;
+    expect(r.templateId).toBeNull();
     expect(r.remaining).toEqual(['contexte', 'besoin', 'objectifs', 'perimetre', 'exclusions', 'parties_prenantes', 'contraintes', 'hypotheses', 'jalons', 'moyens', 'organisation', 'decisions_attendues', 'criteres_reussite']);
-    expect(r.message).toBe(remainingMessage('Note de cadrage (modèle générique)', r.remaining));
-    expect(r.message).toContain('Rien n’a été généré et aucune valeur n’a été inventée.');
-    const t = await app.call('documents.getTemplate', { templateId: r.templateId! });
-    expect(t).toMatchObject({ methodKey: services_2_2_0.key, typeKey: 'document', publishedVersion: null });
-    const bound = t.versions[0]!.bindings.map((b) => b.slot).sort();
-    expect(bound).toEqual(['chef_projet', 'code', 'date', 'enveloppe_budgetaire', 'nom', 'risques']);
+    expect(r.message).toBe(remainingMessage('Note de cadrage (modèle générique)', r.remaining, false));
+    expect(r.message).toContain('Rien n’a été écrit ni généré, et aucune valeur n’a été inventée.');
+    expect(r.message).toContain('Ajoutez-le depuis « Modèles de documents »');
+    // Relecture doc-b2 : aucune copie à moitié reliée laissée dans « Modèles de documents ».
+    expect(count('document_templates')).toBe(templates);
+    expect(await app.call('documents.listTemplates', {})).toEqual([]);
     expect(count('document_versions')).toBe(docs);
 
-    const again = await run('generique.note_cadrage');
-    expect(again).toMatchObject({ ok: false, templateId: r.templateId });
-    expect((await app.call('documents.listTemplates', {})).filter((x) => x.originRef?.startsWith('generique.note_cadrage'))).toHaveLength(1);
-    expect((await app.call('documents.getTemplate', { templateId: r.templateId! })).versions[0]!.bindings.map((b) => b.slot).sort()).toEqual(bound);
+    expect(await run('generique.note_cadrage')).toMatchObject({ ok: false, templateId: null, remaining: r.remaining });
+    expect(count('document_templates')).toBe(templates);
+  });
+
+  it('copie déjà associée par la personne, à moitié reliée : arrêt nommé sur cette copie, rien écrit (ses liens inchangés)', async () => {
+    const added = await app.call('documents.addFromLibrary', { libraryKey: 'generique.note_cadrage' });
+    const mine = await app.call('documents.associateTemplate', { templateId: added.id, methodKey: services_2_2_0.key, typeKey: 'document' });
+    const draft = mine.versions.find((v) => v.status === 'draft')!;
+    await app.call('documents.setBindings', { versionId: draft.id, bindings: [{ slot: 'contexte', kind: 'scalar', source: 'project.description', label: 'Projet — Description' }] });
+    const r = await run('generique.note_cadrage');
+    expect(r).toMatchObject({ ok: false, templateId: added.id });
+    if (r.ok) return;
+    expect(r.remaining).not.toContain('contexte');
+    expect(r.remaining[0]).toBe('besoin');
+    expect(r.message).toBe(remainingMessage(mine.name, r.remaining, true));
+    const after = await app.call('documents.getTemplate', { templateId: added.id });
+    expect(after.publishedVersion).toBeNull();
+    expect(after.versions[0]!.bindings).toEqual([{ slot: 'contexte', kind: 'scalar', source: 'project.description', label: 'Projet — Description' }]);
+    expect(await app.call('documents.listTemplates', {})).toHaveLength(1);
+  });
+
+  it('copie archivée par la personne : jamais réutilisée ni reprise, une nouvelle copie est préparée', async () => {
+    const first = await run('generique.releve_decisions');
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    await app.call('documents.updateTemplate', { templateId: first.templateId, archived: true });
+    const r = await run('generique.releve_decisions');
+    expect(r).toMatchObject({ ok: true, reused: false });
+    if (!r.ok) return;
+    expect(r.templateId).not.toBe(first.templateId);
+    expect(await app.call('documents.getTemplate', { templateId: first.templateId })).toMatchObject({ archived: true, publishedVersion: 1 });
+  });
+
+  it('méthode à deux types Document : la copie associée à l’autre type n’est jamais réutilisée ni modifiée', async () => {
+    await app.call('methods.importDefinition', { definition: methodeDeuxDocuments });
+    const deux = (type: string) => createDeliverable(stepCall, { libraryKey: 'generique.releve_decisions', def: methodeDeuxDocuments, docTypeKey: type, writeRefusal: null });
+    const a = await deux('document');
+    expect(a).toMatchObject({ ok: true, reused: false });
+    if (!a.ok) return;
+    const b = await deux('document_projet');
+    expect(b).toMatchObject({ ok: true, reused: false });
+    if (!b.ok) return;
+    expect(b.templateId).not.toBe(a.templateId);
+    expect(await app.call('documents.getTemplate', { templateId: a.templateId })).toMatchObject({ typeKey: 'document', publishedVersion: 1 });
+    expect(await app.call('documents.getTemplate', { templateId: b.templateId })).toMatchObject({ methodKey: methodeDeuxDocuments.key, typeKey: 'document_projet', publishedVersion: 1 });
+    expect(await deux('document_projet')).toEqual({ ok: true, templateId: b.templateId, reused: true });
   });
 
   it('une copie sans méthode (autre usage) n’est jamais modifiée : une nouvelle copie est préparée', async () => {

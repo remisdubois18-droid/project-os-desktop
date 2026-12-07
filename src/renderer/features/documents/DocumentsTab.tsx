@@ -12,7 +12,7 @@ import type { ProjectContext } from '../types';
 import { AddDocumentDialog } from './AddDocumentDialog';
 import { concernsDocuments } from './common';
 // D-288 (Doc-B2) : point d'entrée « Créer un livrable » ; le reste est dans CreateDeliverableDialog.tsx.
-import { CreateDeliverableDialog, CreatedDeliverableEditor } from './CreateDeliverableDialog';
+import { CreateDeliverableDialog } from './CreateDeliverableDialog';
 import { DocumentView } from './DocumentView';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
@@ -83,8 +83,11 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const [adding, setAdding] = useState(false);
   /** Modèle choisi pour ouvrir « Générer un document » directement (modèle d'exemple ajouté). */
   const [generateWith, setGenerateWith] = useState<string | null>(null);
-  /** Doc-B2 : choix « Créer un livrable », titre proposé à la génération, livrable généré ouvert dans l'éditeur natif. */
-  const [deliverable, setDeliverable] = useState<{ step: 'choose' } | { step: 'generate'; title: string } | { step: 'edit'; documentId: string; title: string } | null>(null);
+  /**
+   * Doc-B2 : choix « Créer un livrable », titre proposé à la génération, puis livrable généré sélectionné ; sa page (`DocumentView`)
+   * porte « Modifier dans Project OS » (un seul éditeur natif, avec ses gardes).
+   */
+  const [deliverable, setDeliverable] = useState<{ step: 'choose' } | { step: 'generate'; title: string } | { step: 'generated'; documentId: string; title: string } | null>(null);
   const canAdd = writable && typesWithTrait(ctx.method.definition, 'document').length > 0;
   const hits = list.data ?? [];
   const current = hits.some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
@@ -150,8 +153,12 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
         <section className="documents-detail" aria-label="Document sélectionné">
           {current ? (
             <>
+              {deliverable?.step === 'generated' && deliverable.documentId === current && (
+                <p className="banner banner-info small" role="status" data-deliverable-generated>
+                  « {deliverable.title} » est généré. Pour compléter les valeurs signalées « [Valeur absente : …] », cliquez « Modifier dans Project OS » sur la page du document.
+                </p>
+              )}
               <DocumentView key={current} documentId={current} ctx={ctx} />
-              {deliverable?.step === 'edit' && deliverable.documentId === current && <CreatedDeliverableEditor ctx={ctx} documentId={current} title={deliverable.title} onClose={() => setDeliverable(null)} />}
             </>
           ) : (
             <>
@@ -208,7 +215,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             setGenerateWith(null);
             setQuery('');
             setSelected(id);
-            setDeliverable((d) => (d?.step === 'generate' ? { step: 'edit', documentId: id, title: d.title } : null));
+            setDeliverable((d) => (d?.step === 'generate' ? { step: 'generated', documentId: id, title: d.title } : null));
           }}
         />
       )}
