@@ -19,7 +19,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Attachment } from '../../../core/contracts/api/meetings';
-import type { ConverterFamily } from '../../../core/contracts/api/documents';
+import type { ConverterFamily, DocumentSummary } from '../../../core/contracts/api/documents';
+import { viewKindOf } from '../../../core/documents/view-formats';
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
@@ -31,8 +32,14 @@ import { evictExcept, slideWindow } from '../../components/viewer/deck-window';
 /** Pièces jointes que le convertisseur sait rendre en PDF (famille « présentation »). */
 export const isPresentationFile = (fileName: string): boolean => /\.(pptx|ppsx|ppt|pps|odp)$/i.test(fileName);
 
-/** Pièces jointes PDF ou image : pas encore projetables depuis la réunion (le service des réunions ne les lit pas). */
-export const isPdfOrImageFile = (fileName: string): boolean => /\.(pdf|png|jpe?g|gif|webp)$/i.test(fileName);
+/**
+ * Pièces jointes PDF ou image : pas encore projetables depuis la réunion (le service des réunions ne les lit pas). Même
+ * liste que la visionneuse (`viewKindOf`, `core/documents/view-formats.ts`) : aucune seconde liste d'extensions.
+ */
+export const isPdfOrImageFile = (fileName: string): boolean => {
+  const kind = viewKindOf(fileName);
+  return kind === 'pdf' || kind === 'image';
+};
 
 /** Source projetable : présentation jointe à la réunion, ou document du projet (version courante). */
 export type SlideSource = { key: string; kind: 'attachment'; attachment: Attachment; label: string } | { key: string; kind: 'document'; documentId: string; label: string };
@@ -77,6 +84,21 @@ function helpOf(e: unknown, fallback: ConverterFamily): HelpNeeded | undefined {
   return { state: c, family: f === 'text' || f === 'spreadsheet' || f === 'presentation' || f === 'drawing' ? f : fallback };
 }
 
+/** Lecture des droits puis appel (aide unique `callIfAllowed`) ; remplaçable par les essais. */
+export type AskIfAllowed = typeof callIfAllowed;
+
+/**
+ * Documents du projet proposés à la projection : ceux que `documents.list` rend au compte (sans le droit : aucun), non
+ * archivés, avec une version courante, hors schémas natifs (pas encore projetables). Sans la liste des schémas (droit
+ * absent ou partiel, ou refus) : **aucun** document, plutôt que des schémas proposés qui échoueraient à l'ouverture.
+ */
+export async function projectDocuments(projectId: string, ask: AskIfAllowed = callIfAllowed): Promise<DocumentSummary[]> {
+  const [all, diagrams] = await Promise.all([ask('documents.list', { projectId }, projectId), ask('documents.listDiagrams', { projectId }, projectId).catch(() => null)]);
+  if (!all || !diagrams) return [];
+  const skip = new Set(diagrams.map((d) => d.item.id));
+  return all.filter((d) => d.currentVersion !== null && !d.archived && !skip.has(d.item.id));
+}
+
 /** Page de départ bornée au document ouvert. */
 export const clampStartPage = (page: number, count: number): number => (count < 1 ? 1 : Math.min(count, Math.max(1, Math.floor(page) || 1)));
 
@@ -95,12 +117,7 @@ export function SlidesPane({
   const detail = useQuery(() => call('meetings.get', { meetingId }), [meetingId]);
   const projectId = detail.data?.meeting.projectId ?? null;
   // Documents du projet lisibles par le compte (filtrage d'accès de `documents.list`) ; sans le droit : aucun.
-  const docs = useQuery(async () => {
-    if (!projectId) return [];
-    const [all, diagrams] = await Promise.all([callIfAllowed('documents.list', { projectId }, projectId), callIfAllowed('documents.listDiagrams', { projectId }, projectId).catch(() => null)]);
-    const skip = new Set((diagrams ?? []).map((d) => d.item.id));
-    return (all ?? []).filter((d) => d.currentVersion !== null && !d.archived && !skip.has(d.item.id));
-  }, [projectId]);
+  const docs = useQuery(async () => (projectId ? projectDocuments(projectId) : []), [projectId]);
   const attachments = detail.data?.attachments ?? [];
   const sources: SlideSource[] = [
     ...attachments.filter((a) => isPresentationFile(a.fileName)).map<SlideSource>((a) => ({ key: `a:${a.id}`, kind: 'attachment', attachment: a, label: a.fileName })),
