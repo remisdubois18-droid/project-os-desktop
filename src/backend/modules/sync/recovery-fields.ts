@@ -130,7 +130,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ Atelier (`studio`, sans réplication) */
   'studio.importPack': none(),
   /* ------------------------------------------------------------ Réunions */
-  'meetings.schedule': create('title', 'date', 'meetingType', 'fields.*'),
+  'meetings.schedule': create('title', 'date', 'meetingType', 'phase', 'fields.*'),
   'meetings.setMeetingType': none(),
   // `meetings/service.ts` : `generalNotes` écrit tel quel, rien si égal ; COLLAB-S2-REUNIONS : clé `generalNotes` dans
   // l'événement (changement de la seule entité notifiée, la réunion).

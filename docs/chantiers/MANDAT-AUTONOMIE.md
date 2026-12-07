@@ -82,3 +82,26 @@ attribué à la piste : il attend l'autorisation de la coordination.
 - Ligne de contrat à écrire par la coordination (`docs/CONTRACTS.md` § 8) : voir le compte rendu de la tranche.
 - Limites : l'étape « Éléments de départ » n'est pas reproposée après fermeture ou relance (comportement existant) ; `phase` n'est
   pas versé au dossier de récupération de la synchronisation (`sync/recovery-fields.ts`, hors piste, demande à la coordination).
+
+### 2026-12-07 — moment C et intégration du lot 1 (coordination)
+
+Relectures indépendantes adverses : **L1-A et L1-B conformes avec réserves**, aucune bloquante ; réserves reprises par les pistes
+(essais des droits sur les jours d'une personne et du projet porté, texte de la règle et guide, e2e indépendant de la date ; essai du
+double clic net, rouges de la base qualifiés). Fusion dans `claude/mandat-autonomie-cp` (`b37472f45`, `4c6e8bcd8`) ; seuls conflits :
+ce journal et le suivi (lignes dédoublonnées). Retouches de la coordination (CH-325) : `isMilestoneType` du Gantt réexporté du noyau
+(une seule définition) ; `phase` versé au dossier de récupération de `meetings.schedule` ; `thenPhase` retiré avec ses deux essais ;
+ligne de `docs/CONTRACTS.md` § 8. **Vérifié sur l'assemblage** (Linux) : `npm run typecheck` 0 ; `npm run lint:boundaries` conformes ;
+vitest 78 fichiers (essais du lot, `stu-depart`, `recovery-fields`, Gantt, BAO-3, chemin critique, portefeuille, lissage, jalons) :
+852 réussis, 7 ignorés, 0 échec ; `node scripts/build.mjs` (composants OneNote et Access copiés en vrais dossiers : la construction
+refuse un lien) ; e2e : `mandat-l1-dependances`, `mandat-l1-reunion-unique`, `stu-depart`, `bao3-gantt`, `gantt-liens`, `gantt-arbre`,
+`portfolio`, `bao-7-portefeuille`, `bao-16-portefeuille`, `bao8-portefeuille-marque`, `portfolio-export-vsdx`, `meetings` : **16 réussis
+sur 16**. Non fait ici : suite complète (à rejouer avant toute publication), Windows.
+
+**Changements visibles pour les projets existants (à annoncer)** : au portefeuille, un aval qui commence le jour même où l'amont finit
+devient un conflit (comme au Gantt) ; un écart qui ne porte que sur des jours chômés n'en est plus un ; une tâche datée d'une seule date
+compte pour un jour. Aucune migration.
+
+**Points ouverts** (au suivi) : liens typés au portefeuille (renvoi au Gantt, D-258 Q2, gardé) ; nombre de jours écrit dans les
+anciens textes (non fait : textes attendus par des essais existants) ; arête « dates non comparées » (champ de contrat à décider) ;
+relance des éléments de départ après fermeture de l'assistant et étape prévue depuis l'onglet Réunions (L1-B2) ; clé d'idempotence
+générale pour une réponse perdue après validation (limite écrite).

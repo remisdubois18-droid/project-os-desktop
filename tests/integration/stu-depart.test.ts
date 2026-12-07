@@ -25,9 +25,7 @@ async function workspace(): Promise<BackendApp> {
 /** Même aiguillage que l'assistant de création (`NewProjectWizard.tsx`). */
 async function send(app: BackendApp, req: StarterRequest): Promise<{ id: string }> {
   if (req.method === 'meetings.schedule') {
-    const created = (await app.call('meetings.schedule', req.params as never)).meeting;
-    if (req.thenPhase !== undefined && created.phase !== req.thenPhase) return app.call('items.update', { id: created.id, rev: created.rev, phase: req.thenPhase });
-    return created;
+    return (await app.call('meetings.schedule', req.params as never)).meeting;
   }
   return app.call('items.create', req.params as never);
 }
