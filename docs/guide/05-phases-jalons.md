@@ -68,8 +68,9 @@ projet, onglet **Étapes et jalons**, attribuez une personne à chaque rôle (**
 l’étape rappelle alors le décideur attendu du jalon et le pilote. L’attribution est inscrite à l’historique.
 Le panneau d’une étape, sous **Décideurs attendus**, désigne aussi le **Rôle décideur du point « … »** de chaque point de validation
 et, sur la dernière étape, le **Rôle décideur du jalon de clôture**. En espace d’équipe, l’écart entre l’auteur d’une décision et le
-décideur attendu se compare par compte, jamais par le nom : un compte homonyme est tracé, le compte attribué renommé ne l’est pas, et
-une personne attribuée sans compte est signalée « personne sans compte » (mandat D-288, tranche J1).
+décideur attendu se compare par compte, jamais par le nom : un compte homonyme est tracé, le compte attribué renommé ne l’est pas. Une
+personne attribuée sans compte se compare par son nom ; si le nom de l’auteur diffère, l’écart porte la mention « personne sans compte ».
+En mode individuel, y compris après un retour au mode individuel, la comparaison reste celle des noms (mandat D-288, tranche J1).
 
 Ces rôles **ne donnent ni ne retirent aucun droit** : ce sont des informations. Les droits relèvent des comptes et
 rôles d’espace ([chapitre 13](13-comptes-equipe.md)). En espace d’équipe, l’attribution est une écriture sur le projet : le responsable de projet peut attribuer les rôles
