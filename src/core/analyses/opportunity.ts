@@ -197,6 +197,23 @@ export function reconciliationBudgetOf(summary: BudgetSummary): ReconciliationBu
   };
 }
 
+/** État de la section « Rapprochement » pour le compte de l'écran (`reconciliationAccess`). */
+export type ReconciliationAccess = 'open' | 'team' | 'no_right' | 'unknown';
+
+/**
+ * **Une seule règle** (EXT-D4 ; D-267, D-274 : rien d'un budget non lu ne sort ; V1 = un poste seul, D-289) : rapprocher, figer et voir
+ * les montants d'un rapprochement figé seulement sur un **poste en mode individuel** (aucun compte : tout le budget est lu) **avec** le
+ * droit « Lire le budget » (`yes`). En équipe (`team`) : rien d'offert ni de montré, même à un lecteur du budget, tant que le serveur ne
+ * réserve pas le rapprochement aux lecteurs de **tout** le budget (`analysis.get`, `analysis.list`, événements `analysis.*` de
+ * `history.list`) — un compte qui ne lit qu'une partie des lignes figerait des totaux partiels, ou lirait des totaux complets. Mode
+ * inconnu (`individual` à `null`) : rien d'offert. Choix de la session, à confirmer (prudent, réversible).
+ */
+export function reconciliationAccess(individual: boolean | null, budget: 'yes' | 'no' | 'partial' | null): ReconciliationAccess {
+  if (budget !== 'yes') return 'no_right';
+  if (individual === null) return 'unknown';
+  return individual ? 'open' : 'team';
+}
+
 /**
  * Rapprochement à figer : **copie** des hypothèses tapées (investissement, somme des coûts des années, devise) et des totaux du budget,
  * avec la date et l'auteur. Pur : le dossier reçu n'est pas modifié ; l'appelant pose le résultat dans `reconciliation` seulement.
