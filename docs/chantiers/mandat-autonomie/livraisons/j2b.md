@@ -1,0 +1,186 @@
+# Livraison j2b — visa « avec réserves » exclu par la méthode, sections « à rédiger » au visa et à la preuve (mandat D-288, vague 4)
+
+- Branche `claude/mandat-j2b`, base `d8e89efb99301f19765665242e219fcc03e574a2` (consigne `consignes/j2b.md`, règles `consignes/COMMUN.md`).
+- Décisions du propriétaire appliquées : **D-291, Q14** (« Oui, l'auteur peut l'exclure ») et **D-291, Q23** (« Oui, en le montrant »).
+- Lignes : **L2.4-a**, **L2.4-e** (question de `cartographie/L2-jalons.md:115`), **L2.4-h**, **L2.4-i** ; suites de **V2-j2** (Q14) et de
+  **V3-doc-b3** (Q23).
+- Données fictives (Claire, Marie Martin, Olga). Statut : **livré sur la branche, non intégré** ; « terminé » attend l'intégration et la
+  vérification sur le produit assemblé par la coordination.
+
+## Statut
+
+**Livré** (branche poussée, essais verts sous Linux). Restent ouverts : les passages et phrases demandés à la coordination (plus bas),
+Q12 (aucun poste Windows ni fichier Office réel joué).
+
+## Ce que le chef de projet peut faire
+
+L'auteur d'une méthode coche, pour un document attendu au niveau « Visas nominatifs », **Un visa « Favorable avec réserves » ne suffit
+pas** ; avec un tel visa, Claire voit au jalon ce qui manque et où agir, fait changer le visa en « Favorable », et le jalon passe. Au visa
+et à la preuve du jalon, Claire voit combien de sections restent « à rédiger » dans la version concernée ; ce nombre ne bloque rien.
+
+## Lignes couvertes et preuves
+
+| Ligne / geste | Preuve |
+|---|---|
+| L2.4-a — membre `reserves` (`accepted` par défaut, `excluded`), niveau « visas » seulement ; case du Studio | U `tests/unit/mandat-j2b-preuve.test.ts` (schéma, validation, `withDeliverableEvidence`, libellé) ; UW `tests/unit-web/mandat-j2b-ecrans.test.ts` (case sous les rôles, cochée/non cochée, absente hors visas, lecture seule) ; E `tests/e2e/mandat-j2b-reserves-a-rediger.spec.ts` (case cochée à l'écran, brouillon enregistré `{ level: 'visa', visaRoles: ['sponsor'], reserves: 'excluded' }`, publication 1.1.0 à l'écran) |
+| L2.4-e (question l. 115) — visa avec réserves refusé si exclu ; « Défavorable » jamais ; visa changé en « Favorable » fait preuve | U (règle `carrierEvidence`) ; I `tests/integration/mandat-j2b-preuve.test.ts` (refus du jalon, exception justifiée seule possible, changement de visa BAO-21, ancien visa dans l'historique, version 2 gardée avec la décision) ; E (inscription « avec réserves » puis changement à l'écran dans l'encart « Visas ») |
+| L2.4-h — manque dit et où agir | UW (ligne « Documents à fournir », `whereToProvide(['reserves'])`) ; E (texte du manque, « faites changer le visa en « Favorable » dans l’encart « Visas »… », « Validé » non proposé au jalon) |
+| L2.4-i — comportement d'avant préservé | U « bibliothèque inchangée » (aucune méthode fournie ne porte `reserves`) ; I « méthode sans le membre : le visa avec réserves suffit » ; non-régression `sm17-obligations`, `mandat-l2-preuve-jalon` (I et E) |
+| Comparaison des versions (aperçu de migration, `MigrationPanel`) : « preuve exigée modifiée » | U et I (`diffMethods`) |
+| (b) Q23 — `sectionsToWrite(blocks)` : une seule règle | U (libellé nommé de doc-b3, ancien libellé « À rédiger dans le document », cellule de tableau ; jamais une autre valeur absente ; bloc verrouillé ignoré) ; I (Note de cadrage de doc-b3 sur Services 2.2.0 : 13 ; V2 avec deux sections rédigées : 11 ; V1 relue : 13 ; le jalon passe) |
+| (b) au visa : encart « Visas » | UW (« 3 sections à rédiger dans la version 2 — le visa reste possible » sur le circuit, près de « Version à viser », circuits précédents ; rien si non lu ou nul) ; E (« 13 sections à rédiger dans la version 1 — le visa reste possible » au formulaire et sur le circuit ; « 11 … version 2 » après la V2) |
+| (b) à la preuve du jalon : « Documents à fournir » | UW (version qui fait preuve, sinon courante) ; E (« 13 sections à rédiger dans la version 1 », puis « 11 sections à rédiger dans la version 2 » une fois la preuve faite ; jalon validé) |
+| Panne : version altérée sur le disque | I (lecture refusée, aucun nombre, jalon inchangé) ; UW (`readSectionsToWrite` : échec, fichier altéré, pas un DOCX → `null`, aucun appel sans DOCX intact) ; E (V2 altérée : circuit et visas toujours là, aucun nombre pour la V2, jamais « 0 » ; la V1 intacte garde « 13 ») |
+| Accès limité (espace d'équipe simulé, D-291 Q25) | E (Olga lit projet, jalons et éléments, pas le module Documents : ligne « pièce non vérifiable… », ni nombre, ni version, ni nom ; encart « Visas non lus ») ; UW (`callIfAllowed` rend `null` sans appel → aucun nombre ; encart `list: null` → ni nombre ni version) |
+
+Non couvert : aucun.
+
+## Changements visibles (justifiés, testés)
+
+- Studio, document attendu au niveau « Visas nominatifs » : nouvelle case **Un visa « Favorable avec réserves » ne suffit pas**, sous les
+  rôles et la version visée, non cochée par défaut. En lecture seule, le texte de la preuve exigée finit par « — Un visa « Favorable avec
+  réserves » ne suffit pas » quand l'option est posée.
+- « Documents à fournir » : même suffixe dans « preuve exigée : … » ; nouveau manque « visa de Marie Martin (« Sponsor ») avec réserves
+  sur la version 2 : la méthode demande un visa favorable sans réserve » ; « Où : faites changer le visa en « Favorable » dans l’encart
+  « Visas » de la fiche du document (l’ancien visa reste dans l’historique) ».
+- « Documents à fournir », pour un document au niveau pièce, version ou visas : « — 11 sections à rédiger dans la version 2 (pour
+  information : le jalon n’en dépend pas) », si le nombre est lu et non nul.
+- Encart « Visas » : « 13 sections à rédiger dans la version 1 — le visa reste possible » sous « Version à viser » et sur chaque circuit
+  (courant et précédents), si le nombre est lu et non nul.
+- Projets existants : aucun changement sans l'option ; une méthode sans le membre se lit à l'identique (essais de non-régression). Un
+  document généré sans section « à rédiger », ou une version qui n'est pas un DOCX, ne montre rien de neuf.
+
+## Règles (une seule implémentation chacune)
+
+- `evidenceOf` (`obligations.ts`) rend `reserves` au niveau « visas » seulement (`undefined` = accepté, comme avant ; forme gardée pour ne
+  pas changer l'égalité attendue par `sm17-obligations`).
+- `carrierEvidence` : `FAVORABLE` ou `FAVORABLE_WITHOUT_RESERVES` selon l'option, dans la boucle des rôles ; « Défavorable » n'est dans
+  aucun des deux ; nouveau manque `kind: 'reserves'` ; un visa avec réserves sur une autre version n'est pas cité comme « visé » quand
+  l'option l'exclut.
+- `withDeliverableEvidence` : `reserves: 'excluded'` gardé au niveau « visas » seulement ; `accepted` n'écrit rien (forme minimale).
+- `RESERVES_EXCLUDED_LABEL` : libellé unique (case du Studio, texte de la preuve exigée).
+- `validateMethodDefinition` : `reserves` hors du niveau « visas » → bloquant au chemin `deliverables[i].evidence.reserves`.
+- `sectionsToWrite(blocks)`, `sectionsToWriteOf(doc)` (null si non lisible, jamais 0), `sectionsToWriteText(n, version)` dans
+  `sources.ts`, à côté de `redactionLabel`. La forme du marqueur (`[Valeur absente : …]`) y est reprise par une expression régulière, car
+  `wordml.ts` importe `sources.ts` ; l'essai unitaire construit ses blocs avec `missingMarker(redactionLabel(…))` de `wordml.ts`, ce qui
+  lie les deux.
+- `readSectionsToWrite(projectId, documentId, version)` (`ExpectedDocuments.tsx`, exportée ; lue aussi par `VisaPanel.tsx`, le module
+  `docreviews` pouvant importer `projects`) : `.docx` intact seulement, `callIfAllowed('documents.readNative', { documentId, versionId })`,
+  `null` sur refus, échec ou fichier non lisible en blocs.
+
+## Contrat et migration
+
+- `src/core/contracts/method-v2.ts` : ajout seul — `RESERVES_RULES`, `ReservesRule`, membre facultatif `reserves` de
+  `DeliverableEvidenceSchema`.
+- Aucune méthode d'API, aucun droit nouveau, aucune migration (empreinte de `tests/unit/migrations-frozen.test.ts` inchangée).
+- Ligne proposée pour `docs/CONTRACTS.md` § 8 :
+
+  | 2026-12-07 | `src/core/contracts/method-v2.ts` (`DeliverableEvidenceSchema.reserves?: 'accepted' \| 'excluded'`, `RESERVES_RULES`, `ReservesRule`) (mandat D-288, tranche j2b ; D-291 Q14) | **Visa avec réserves au jalon.** Membre facultatif de la preuve exigée, valable au niveau `visa` seulement (refusé ailleurs par la validation) : absent ou `accepted`, un visa « Favorable avec réserves » fait preuve, comme avant ; `excluded`, seul « Favorable » fait preuve et le manque `reserves` est dit. « Défavorable » ne fait jamais preuve. | Additif. Aucune méthode fournie ne le porte. Un poste plus ancien refuse une version de méthode qui le porte (schéma strict) ; sans effet en V1 (D-289). |
+
+## Fichiers modifiés
+
+- Code : `src/core/contracts/method-v2.ts`, `src/core/domain/method-validation.ts`, `src/core/domain/obligations.ts`,
+  `src/core/documents/sources.ts`, `src/renderer/features/studio/StepDeliverables.tsx`, `src/renderer/features/projects/ExpectedDocuments.tsx`,
+  `src/renderer/features/docreviews/VisaPanel.tsx`, `src/renderer/features/docreviews/VisaPanelView.tsx`.
+- Guides : `docs/guide/03-methodes-studio.md`, `docs/guide/05-phases-jalons.md`.
+- Essais nouveaux : `tests/unit/mandat-j2b-preuve.test.ts`, `tests/integration/mandat-j2b-preuve.test.ts`,
+  `tests/unit-web/mandat-j2b-ecrans.test.ts`, `tests/e2e/mandat-j2b-reserves-a-rediger.spec.ts`.
+- Note : ce fichier. Aucun autre fichier touché ; `phases.ts` et `docreviews/service.ts` lus seulement, inchangés.
+- Signatures exportées de `expectedDocumentRows`, `whereToProvide` et `evidenceWords` inchangées (j3b) ; `whereToProvide` accepte la
+  nouvelle sorte `reserves` par le type `EvidenceGapKind` élargi.
+
+## Commandes exécutées et résultats (Linux)
+
+| Commande | Résultat |
+|---|---|
+| Rouges sur la base (arbre jetable `git worktree add … d8e89efb9`, seuls les essais neufs copiés) : `npx vitest run tests/unit/mandat-j2b-preuve.test.ts tests/integration/mandat-j2b-preuve.test.ts` | 17 rouges, 7 verts (les verts sont les comportements d'avant gardés : « Défavorable », défaut accepté, visa changé, comparaison, bibliothèque, méthode sans membre, panne) ; dont « le schéma refuse `reserves` » et « un visa avec réserves est toujours accepté » |
+| idem `tests/unit-web/mandat-j2b-ecrans.test.ts` sur la base | 11 rouges, 1 vert (accès limité de l'encart, déjà vrai) |
+| `npx vitest run tests/unit/mandat-j2b-preuve.test.ts` | 16 / 16 |
+| `npx vitest run tests/integration/mandat-j2b-preuve.test.ts` | 8 / 8 |
+| `npx vitest run tests/unit-web/mandat-j2b-ecrans.test.ts` | 12 / 12 |
+| Voisins : `sm17-obligations`, `mandat-l2-preuve-jalon` (I), `mandat-j3-*` (U, I, UW), `bao21-visa*` (U, I, UW), `mandat-doc-b3-*` (U, I, UW), `sm26-changement-version`, `mandat-coord-v2`, `sm02-reference`, `equipe-droits-5-visa-ecran` (rejoué seulement), plus les essais j2b | 24 fichiers, 264 / 264 ; `equipe-droits-5-visa-ecran` vert (aucun passage nécessaire) |
+| `npx vitest run tests/unit/` | 756 fichiers verts, 2 ignorés ; 11 156 essais verts, 49 ignorés |
+| `npx vitest run tests/unit-web/` | 494 fichiers verts ; 1 rouge `ui-sombre-clair-identique` (« la base est lisible (historique git présent) ») : **rouge aussi sur la base**, dû au clone peu profond de l'environnement, sans lien avec j2b |
+| Essais qui lisent les guides (`grep -rl docs/guide tests/unit tests/unit-web`) | 30 fichiers, 404 / 404 |
+| `npm run typecheck` | sans erreur |
+| `npm run lint:boundaries` | « Frontières d’architecture : conformes. » |
+| `npm run lint:overlaps` (statique) | « aucun chevauchement trouvé » |
+| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-j2b-reserves-a-rediger.spec.ts --trace off` | 2 / 2 (parcours complet ; accès limité) |
+| E2e voisins : `mandat-l2-preuve-jalon`, `bao21-visa`, `mandat-j3-go-mep`, `mandat-doc-b3-livrables`, `sm26-changement-version` (avec les deux j2b) | 11 / 11 |
+
+## Mutations (une à la fois, source restaurée par `git checkout --` après chacune)
+
+| Mutation | Changement | Essais rougis |
+|---|---|---|
+| M1 option ignorée | `favorable = FAVORABLE` | 4 (U M1, U « autre version », I refus du jalon, I exception) |
+| M2 défaut inversé | `reserves !== 'accepted' ? …` | 3 (U M2, U « autre version », I « méthode sans le membre ») |
+| M3 « Défavorable » accepté | `FAVORABLE_WITHOUT_RESERVES` avec `unfavorable` | 2 (U M3, I « Défavorable ») |
+| M4 toutes les valeurs absentes comptées | `l.missing` seul | 3 (U M4, U « texte rédigé », U M5) |
+| M5a échec de lecture rendu comme 0 | `catch { return 0 }` dans `readSectionsToWrite` | 1 (UW M5) |
+| M5b version non lisible rendue comme 0 | `sectionsToWriteOf` rend `0` | 3 (U M5, UW accès limité, UW M5) |
+| M6 `reserves` accepté hors du niveau « visas » | contrôle de validation neutralisé | 2 (U M6, I refus de la méthode) |
+| M7 passage bloqué par les sections | ligne « Fourni » soumise à l'absence de sections | 1 (UW « il ne change pas « Fourni » ») |
+
+M7 ne peut pas se poser dans le noyau sans y ajouter une lecture qu'il n'a pas : `carrierEvidence` et `phases.ts` ne lisent jamais les
+sections (I « le jalon passe quand même » et E « jalon validé » avec 11 sections le prouvent sur le produit).
+
+## Commits
+
+Hashes complets à la fin de cette note (section « Commits »).
+
+## Choix de la session, à confirmer
+
+1. **Rien dans la ligne de décision ni dans les prérequis du noyau** : le nombre de sections n'est montré qu'à l'écran (« Documents à
+   fournir », encart « Visas »), jamais dans `phases.overview`, le prérequis ou le texte gardé avec une décision (choix prudent de la consigne).
+2. **Aucune lecture nouvelle au niveau « déclaration simple »** : les sections ne sont lues que pour un document qui exige pièce, version
+   ou visas (choix prudent de la consigne).
+3. **Nombre nul : rien n'est dit.** Un document sans section « à rédiger » (cas de tous les documents existants non générés par
+   « Créer ce livrable ») ne montre aucune phrase neuve ; c'est pourquoi M5a ne se voit qu'au niveau de la lecture (essai unit-web), pas
+   à l'écran.
+4. **Encart « Visas »** : le nombre est montré pour la version courante, pour les versions qui ont un circuit (courant et précédents) et,
+   au formulaire d'ouverture, pour la version choisie seulement si elle est l'une d'elles (aucune lecture de toutes les versions).
+5. **Ordre des manques** : si une même personne a, sur la version visée, un visa « Défavorable » et un visa « avec réserves » (deux
+   circuits), le manque dit « défavorable » (le plus grave).
+6. **Texte de la preuve exigée** : l'option s'ajoute par « — Un visa « Favorable avec réserves » ne suffit pas » (libellé unique de la
+   case, repris tel quel).
+7. **Migration dans l'e2e** : la case et la publication se font à l'écran ; le changement de version du projet est fait par le pont
+   (`projects.migrate`), déjà couvert à l'écran par `sm26-changement-version`. La V2 du PV (deux sections rédigées) est enregistrée par
+   `documents.saveNativeVersion` (éditeur natif de Doc-A, couvert par `mandat-doc-b3-livrables`).
+
+## Passages demandés à la coordination
+
+1. **Aperçu de migration côté noyau** — `src/backend/modules/core/project-migration.ts`, l. 162-171 (impacts de `projects.migrationPlan`) :
+   la comparaison ne lit que le niveau (`EVIDENCE_LABELS[level]`) ; un passage de « visas » à « visas, réserves exclues » n'y est pas dit
+   (l'écran `MigrationPanel` le dit par `diffMethods` : « preuve exigée modifiée »). Passage proposé : comparer aussi `reserves` et
+   écrire « Le document « PV de recette » : un visa « Favorable avec réserves » ne suffit plus, pour les points à venir ; un point déjà
+   décidé n’est pas rouvert. » (et l'inverse « suffit de nouveau »). Facultatif.
+2. **Libellé de la comparaison** (facultatif, prévu par la consigne) — `src/core/domain/method-diff.ts`, l. 222-225 : « preuve exigée
+   modifiée » pourrait dire « visa avec réserves : accepté → exclu » quand seul `reserves` change, à partir de `RESERVES_EXCLUDED_LABEL`.
+3. **NativeEditor** (après doc-g et j2b) — `src/renderer/features/documents/NativeEditor.tsx`, point ouvert de doc-b3 (l. 188-191,
+   « Paragraphe N (à rédiger) ») : l'éditeur peut compter ses sections par `sectionsToWrite(doc.blocks)` de `sources.ts` (même règle que
+   l'encart « Visas » et la preuve du jalon) au lieu d'un repérage propre.
+4. `tests/unit-web/equipe-droits-5-visa-ecran.test.ts` : rejoué, vert ; aucun passage.
+
+## Phrases du guide pour la coordination
+
+- **Guide 08** (`docs/guide/08-documents-modeles.md`, tenu par doc-g), encart « Visas », à la fin du paragraphe qui présente l'encart :
+  « Quand le document a des sections encore « à rédiger », l’encart le dit près de la version à viser et sur chaque circuit
+  (« 3 sections à rédiger dans la version 2 — le visa reste possible ») : c’est une information, le visa reste possible. Rien n’est dit
+  si la version n’est pas un document Word lisible ou si votre compte ne la lit pas. Si la méthode indique qu’un visa « Favorable avec
+  réserves » ne suffit pas pour ce document, un tel visa ne fait pas la preuve du jalon : changez-le en « Favorable » quand les réserves
+  sont levées (l’ancien visa et la cause restent dans l’historique). »
+
+## Questions pour le propriétaire
+
+Aucune question bloquante. Points tranchés prudemment ci-dessus (« Choix de la session, à confirmer ») ; le plus visible est le n° 3
+(nombre nul non dit).
+
+## Limites
+
+- **Q12** : aucun poste Windows ni fichier Office réel joué ; DOCX produits par le générateur d'essai.
+- Un poste plus ancien refuse une version de méthode qui porte `reserves` (schéma strict) ; sans effet en V1 (D-289, poste seul).
+- Accès limité essayé en espace d'équipe simulé sur un poste (D-291 Q25), pas sur deux postes.
+- Le nombre de sections se lit par `documents.readNative`, borné par `NATIVE_LIMITS.fileBytes` : un DOCX plus gros, ou hors du sous-ensemble
+  lisible en blocs, ne dit rien.
+- Une lecture par version et par porteur à chaque rechargement de « Documents à fournir » et de l'encart « Visas » (au plus deux versions
+  par porteur, plus les versions qui ont un circuit) ; non mesuré sur un gros projet.
