@@ -6,7 +6,7 @@ import type { RiskLevelRef } from '../../../core/contracts/api/risks';
 import type { Link } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { DECIDED_IN } from '../../../core/raid/decisions';
-import { TREATMENT_LINK_KIND } from '../../../core/raid/treatments';
+import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { calendarFor, type ResolvedCalendar } from '../../../core/domain/workcal-resolve';
 import type { CalendarOfPerson } from '../../../core/reminders/compute';
 import { call } from '../../api/client';
@@ -110,7 +110,7 @@ export interface TreatmentData {
  * sans liens lus : l'écran ne montrerait pas ce qu'il vient de relier.
  */
 export async function loadTreatments(projectId: string, writable: boolean): Promise<TreatmentData> {
-  const links = await callIfAllowed('links.list', { projectId, kind: TREATMENT_LINK_KIND }, projectId);
+  const links = await callIfAllowed('links.list', { projectId, kind: CHAIN_LINK_KIND }, projectId);
   if (links === null || !writable) return { links, create: false, undo: false };
   const create = (await canWrite('items.create', projectId)) && (await canWrite('links.create', projectId));
   const undo = create && (await canWrite('items.delete', projectId)) && (await canWrite('links.delete', projectId));
