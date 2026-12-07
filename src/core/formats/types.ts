@@ -15,7 +15,15 @@
  *   « couvert ».
  */
 
-export const FORMAT_OPERATIONS = ['import', 'preview', 'generate', 'export'] as const;
+/**
+ * Opérations de la matrice. `edit` (« Modifier dans Project OS ») et `distribute` (« Diffuser ») ajoutées EN FIN de liste
+ * par la tranche Doc-E du mandat D-288 (ligne L2.3-o) : l'ordre I, P, G, E des colonnes existantes est gardé.
+ * - Modifier dans Project OS : changer le contenu d'une version dans l'application et l'enregistrer comme nouvelle version
+ *   (la précédente reste intacte), sans éditeur du poste.
+ * - Diffuser : remettre une version à un destinataire, depuis Project OS, sans programme tiers (choix de la session, à
+ *   confirmer, Q7 : copie à l'identique de la version à l'emplacement choisi ; aucun envoi par messagerie).
+ */
+export const FORMAT_OPERATIONS = ['import', 'preview', 'generate', 'export', 'edit', 'distribute'] as const;
 export type FormatOperation = (typeof FORMAT_OPERATIONS)[number];
 
 export const OPERATION_LABELS: Record<FormatOperation, string> = {
@@ -23,6 +31,18 @@ export const OPERATION_LABELS: Record<FormatOperation, string> = {
   preview: 'Prévisualiser',
   generate: 'Générer',
   export: 'Exporter',
+  edit: 'Modifier dans Project OS',
+  distribute: 'Diffuser',
+};
+
+/** Abréviations des colonnes de `docs/formats/MATRICE.md` (M = modifier dans Project OS, D = diffuser). */
+export const OPERATION_ABBREVIATIONS: Record<FormatOperation, string> = {
+  import: 'I',
+  preview: 'P',
+  generate: 'G',
+  export: 'E',
+  edit: 'M',
+  distribute: 'D',
 };
 
 /** Fidélité (FORMATS.md §2) : F1 texte seul, F2 structure conservée, F3 fidèle. F0 = non pris en charge. */
@@ -121,6 +141,13 @@ export interface FormatDeclaration {
 export interface ExpectedTargets {
   module: FormatModule;
   targets: Partial<Record<FormatOperation, Fidelity | null>>;
+  /**
+   * Opérations **indispensables** de ce module pour ce format (tranche Doc-E, L2.3-o ; liste provisoire, choix de la session à
+   * confirmer, Q20) : une opération indispensable que le module ne déclare pas est un « écart bloquant » dans la matrice et à
+   * l'écran, jamais un simple « à faire ». Chaque opération citée doit avoir une cible (sinon, incohérence signalée par
+   * `declarationProblems`).
+   */
+  essential?: readonly FormatOperation[];
 }
 
 export interface InventoryFormat {
