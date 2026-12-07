@@ -29,3 +29,17 @@ export const methodeLivrables: MethodDefinition = {
     { key: 'reserve_suivie', label: 'Réserve suivie', pluralLabel: 'Réserves suivies', refPrefix: 'RS', traits: [], workflow: 'probleme', fields: [] },
   ],
 } as MethodDefinition;
+
+/**
+ * Relecture doc-b2 (R1) — copie d'essai de « Services et changements » 2.2.0 à **deux** types Document : le type « Document »
+ * fourni et un second type « Document de projet », de mêmes champs. Sert à vérifier qu'une copie associée à l'un n'est
+ * jamais réutilisée pour l'autre.
+ */
+const documentFourni = services_2_2_0.objectTypes.find((t) => t.key === 'document')!;
+export const methodeDeuxDocuments: MethodDefinition = {
+  ...services_2_2_0,
+  key: 'essai.services_deux_documents',
+  version: '1.0.0',
+  name: 'Services à deux types Document (copie d’essai)',
+  objectTypes: [...services_2_2_0.objectTypes, { ...documentFourni, key: 'document_projet', label: 'Document de projet', pluralLabel: 'Documents de projet', refPrefix: 'DP' }],
+} as MethodDefinition;
