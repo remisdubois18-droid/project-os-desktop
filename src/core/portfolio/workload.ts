@@ -9,12 +9,12 @@
  */
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import type { FinanceConfigState, WorkloadPeriodKind } from '../contracts/api/finance';
-import type { SharedCapacity, SharedContribution, SharedNameWarning, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../contracts/api/portfolio';
+import type { FinanceConfigState, WorkloadPeriod, WorkloadPeriodKind } from '../contracts/api/finance';
+import type { SharedCapacity, SharedContribution, SharedCurrentPeriod, SharedNameWarning, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../contracts/api/portfolio';
 import { foldText, plural } from '../domain/text';
 import { chooseCapacity, closeReasonText, groupedText, isDistinctPair, mergeProposals, personResolver, type PeopleDirectory } from '../people';
 import { formatDateFr } from '../domain/dates';
-import { computeWorkloadDetailed, formatAmount, isOverload, periodsBetween, resolveFinanceConfig, roundAmount, usableDate, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam, type WorkloadRemainingParam } from '../finance';
+import { computeWorkloadDetailed, formatAmount, isOverload, periodAvailable, periodOf, periodsBetween, resolveFinanceConfig, roundAmount, usableDate, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam, type WorkloadRemainingParam } from '../finance';
 
 export interface WorkloadProjectInput {
   project: Project;
@@ -61,6 +61,8 @@ interface Acc {
   /** Charge de la cellule = somme des cellules telles que l'onglet « Charge » de chaque projet les affiche (arrondies). */
   loads: Map<string, number>;
   unscheduled: number;
+  /** Mandat D-288, tranche l4-1 (EXT-C-a) : part de `unscheduled` en retard (somme des `late` de l'onglet « Charge » de chaque projet). */
+  late: number;
   byProject: Map<string, { projectId: string; projectName: string; total: number }>;
 }
 
@@ -205,7 +207,7 @@ export function computeSharedWorkload(
     groups.set(config.unit, g);
     for (const p of w.periods) g.periodKeys.add(p.key);
     for (const r of w.resources) {
-      const acc = g.resources.get(r.resource) ?? { cells: new Map(), loads: new Map(), unscheduled: 0, byProject: new Map() };
+      const acc = g.resources.get(r.resource) ?? { cells: new Map(), loads: new Map(), unscheduled: 0, late: 0, byProject: new Map() };
       g.resources.set(r.resource, acc);
       for (const c of r.cells) {
         if (c.contributions.length === 0) continue;
@@ -215,9 +217,11 @@ export function computeSharedWorkload(
         acc.loads.set(c.period, roundAmount((acc.loads.get(c.period) ?? 0) + c.load));
       }
       acc.unscheduled = roundAmount(acc.unscheduled + r.unscheduled);
+      acc.late = roundAmount(acc.late + (r.late ?? 0));
       if (r.total > 0) acc.byProject.set(project.id, { projectId: project.id, projectName: project.name, total: r.total });
     }
-    g.unscheduled.push(...w.unscheduled.map((x) => ({ projectId: project.id, projectName: project.name, ...x })));
+    // Mandat D-288, tranche l4-1 (EXT-C-a) : le reste en retard est marqué, pour être listé à part de la charge sans date.
+    g.unscheduled.push(...w.unscheduled.map((x) => ({ projectId: project.id, projectName: project.name, ...x, ...(detailed.lateItems.has(x.itemId) ? { late: true as const } : {}) })));
   }
 
   const capacityOf = (unit: string, resource: string | null): number | null =>
@@ -230,20 +234,24 @@ export function computeSharedWorkload(
       const keys = [...g.periodKeys].map((k) => (period === 'week' ? k : `${k}-01`)).sort();
       const periods = keys.length ? periodsBetween(period, keys[0]!, keys[keys.length - 1]!) : [];
       // Ressources ayant une capacité partagée dans cette unité et cette période, même sans charge.
-      for (const c of capacities) if (c.unit === unit && c.period === period && !g.resources.has(c.resource)) g.resources.set(c.resource, { cells: new Map(), loads: new Map(), unscheduled: 0, byProject: new Map() });
+      for (const c of capacities) if (c.unit === unit && c.period === period && !g.resources.has(c.resource)) g.resources.set(c.resource, { cells: new Map(), loads: new Map(), unscheduled: 0, late: 0, byProject: new Map() });
       const resources: SharedResource[] = [...g.resources.entries()]
         .sort(([a], [b]) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b, 'fr')))
         .map(([resource, acc]) => {
           const capacity = capacityOf(unit, resource);
           const resourceDays = daysOf(resource);
+          // Capacité partagée de la période : la capacité saisie réduite des jours non travaillés de la ressource ; absente de la cellule tant que la période est pleine.
+          // Une seule règle pour les cellules et pour la période du jour du serveur (mandat D-288, tranche l4-1).
+          const capacityOfPeriod = (p: WorkloadPeriod): { judged: number | null; periodCapacity: number | null; isReduced: boolean } => {
+            const periodCapacity = capacity === null || acc.byProject.size === 0 ? null : resourceDays.capacity(capacity, period, p);
+            const isReduced = capacity !== null && periodCapacity !== null && periodCapacity < capacity - 1e-9;
+            return { judged: isReduced ? periodCapacity! : capacity, periodCapacity, isReduced };
+          };
           const cells = periods.map((p) => {
             const contributions = acc.cells.get(p.key) ?? [];
             const load = acc.loads.get(p.key) ?? 0;
-            // Capacité partagée de la période : la capacité saisie réduite des jours non travaillés de la ressource ; absente de la cellule tant que la période est pleine.
-            const periodCapacity = capacity === null || acc.byProject.size === 0 ? null : resourceDays.capacity(capacity, period, p);
-            const isReduced = capacity !== null && periodCapacity !== null && periodCapacity < capacity - 1e-9;
+            const { judged, periodCapacity, isReduced } = capacityOfPeriod(p);
             if (isReduced) reduced = true;
-            const judged = isReduced ? periodCapacity! : capacity;
             const overload = isOverload(load, judged);
             if (overload) {
               const projectsCount = new Set(contributions.map((x) => x.projectId)).size;
@@ -256,8 +264,18 @@ export function computeSharedWorkload(
                   : `Surcharge : ${resource} — ${p.label} : ${formatAmount(load)} ${unit} sur ${plural(projectsCount, 'projet', 'projets')} pour une capacité partagée de ${formatAmount(judged!)} ${unit} (dépassement de ${formatAmount(load - judged!)} ${unit}).`,
               });
             }
-            return { period: p.key, load, overload, contributions, ...(isReduced ? { capacity: periodCapacity! } : {}) };
+            const available = periodAvailable(load, judged);
+            return { period: p.key, load, overload, contributions, ...(isReduced ? { capacity: periodCapacity! } : {}), ...(available !== null ? { available } : {}) };
           });
+          // Mandat D-288, tranche l4-1 (EXT-C-a, L4.9-e) : période du jour du serveur — même charge et même capacité de période que sa cellule,
+          // calculées par la même règle quand la période n'a aucune charge (hors du tableau) ; jamais sans le jour du serveur.
+          let current: SharedCurrentPeriod | null = null;
+          if (day !== null) {
+            const p = periodOf(period, day);
+            const load = acc.loads.get(p.key) ?? 0;
+            const { judged } = capacityOfPeriod(p);
+            current = { label: p.label, load, capacity: judged, available: periodAvailable(load, judged) };
+          }
           const byProject = [...acc.byProject.values()].sort((a, b) => a.projectName.localeCompare(b.projectName, 'fr'));
           return {
             resource,
@@ -266,6 +284,8 @@ export function computeSharedWorkload(
             cells,
             total: roundAmount(byProject.reduce((a, x) => a + x.total, 0)),
             unscheduled: acc.unscheduled,
+            ...(acc.late > 0 ? { late: acc.late } : {}),
+            ...(current ? { current } : {}),
             overloadedPeriods: cells.filter((c) => c.overload).length,
             byProject,
             ...(acc.byProject.size > 0 ? { days: resourceDays.days } : {}),
@@ -300,10 +320,36 @@ export function computeSharedWorkload(
       day !== null
         ? `Seuls les objets non terminés comptent : un objet qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire, les autres pour leur charge saisie, en entier ; objets terminés et annulés exclus ; un objet non terminé dont la fin (ou la seule date) est avant le ${formatDateFr(day)} est compté « non planifié », comme dans l’onglet « Charge » du projet.`
         : 'Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus.',
+      // Mandat D-288, tranche l4-1 (EXT-C-a, L4.9-e) : disponible de la période et reste en retard, dits à part.
+      ...(day !== null
+        ? [
+            `Disponible = capacité partagée de la période moins la charge prévue sur le plan (négatif : surcharge) ; « ${period === 'week' ? 'cette semaine' : 'ce mois-ci'} » est la période du ${formatDateFr(day)}. Le reste en retard (fin passée) n’y est pas compté : il est dit à part, « à replanifier », et attend un arbitrage dans l’onglet « Temps » de son projet, section « À replanifier ». La charge sans date reste « non planifiée ».`,
+          ]
+        : []),
       'Les charges d’unités différentes ne sont jamais additionnées : un tableau par unité.',
       `Surcharge = charge de la période supérieure à la capacité partagée ${days === null ? 'saisie ici pour la ressource' : 'de la période : la capacité saisie ici pour la ressource, réduite de ses jours non travaillés'} (dans l’unité du tableau, par ${periodWord}). Les capacités saisies dans l’onglet « Charge » de chaque projet ne sont pas reprises : elles ne valent que pour ce projet.`,
       'Charge d’une cellule = somme des cellules affichées dans l’onglet « Charge » de chaque projet (mêmes arrondis au centième).',
       'Ressource = valeur libre du champ, comparée à l’écriture exacte après suppression des espaces de bord, faute de comptes utilisateurs : un même nom dans plusieurs projets est additionné (homonymie possible) et des écritures voisines ne le sont pas ; les deux cas sont signalés.',
     ],
   };
+}
+
+/**
+ * Mandat D-288, tranche l4-1 (EXT-C-a, L4.9-e) : phrase de la période du jour du serveur pour une ressource — disponible sur le plan (capacité
+ * partagée de la période moins la charge prévue), surcharge, ou disponible non calculé faute de capacité. Les nombres viennent du calcul.
+ */
+export function currentPeriodText(current: SharedCurrentPeriod, unit: string, kind: WorkloadPeriodKind): string {
+  const when = kind === 'week' ? 'Cette semaine' : 'Ce mois-ci';
+  const load = `${formatAmount(current.load)} ${unit}`;
+  if (current.capacity === null || current.available === null) return `${when} : charge prévue ${load} ; disponible non calculé, faute de capacité partagée saisie.`;
+  const detail = `(capacité partagée ${formatAmount(current.capacity)} ${unit}, charge prévue ${load})`;
+  return current.available >= 0
+    ? `${when} : ${formatAmount(current.available)} ${unit} disponible sur le plan ${detail}.`
+    : `${when} : aucun disponible sur le plan, surcharge de ${formatAmount(-current.available)} ${unit} ${detail}.`;
+}
+
+/** Mandat D-288, tranche l4-1 (EXT-C-a) : phrase du reste en retard d'une ressource (part de la charge non planifiée), `null` si aucun. */
+export function lateRemainingText(late: number | undefined, unit: string): string | null {
+  if (!late || late <= 0) return null;
+  return `${formatAmount(late)} ${unit} à replanifier : reste en retard (fin passée), compté « non planifié », non inclus dans le disponible.`;
 }
