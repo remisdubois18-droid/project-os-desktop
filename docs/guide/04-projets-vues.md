@@ -1681,6 +1681,10 @@ projets actifs lisibles. Chaque ligne donne la référence, le titre, le projet,
 Au-delà de douze lignes, **Voir les N éléments** ouvre la liste complète. L’encart se masque, se déplace ou se remet en place
 par **Personnaliser** comme les autres ; une disposition enregistrée avant son arrivée le reçoit en dernière position.
 
+Dans **Décisions à prendre**, chaque décision dit son **décideur** et sa **date attendue** ; un projet à étapes y ajoute une ligne
+**fin d’étape à décider** (jalon de l’étape en cours, décideur attendu, date prévue), qui ouvre « Étapes et jalons ». « Ce qui me
+concerne » y montre aussi les décisions dont vous êtes le décideur : c’est un affichage, il ne change aucun droit.
+
 ## Dupliquer un projet
 
 Sur la page **Projets**, le bouton **Dupliquer un projet…** crée un projet neuf à partir d’un projet existant, de **la même méthode
