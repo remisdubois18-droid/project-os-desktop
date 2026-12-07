@@ -152,6 +152,40 @@ export function isStarterMeeting(def: MethodDefinition, item: StarterItemDef): b
   return def.objectTypes.find((t) => t.key === item.typeKey)?.traits.includes('meeting') ?? false;
 }
 
+/**
+ * Identité d'un élément de départ : son type et son titre, casse et espaces ignorés. C'est la clé du contrôle des doublons
+ * du bloc (`starterBlockIssues` : deux éléments ne peuvent pas la partager) ; elle sert aussi à repérer, dans un projet,
+ * la réunion déjà créée pour un élément de départ (mandat D-288, L1-B2), sans aucun stockage de plus.
+ */
+export function starterIdentity(typeKey: string, title: string): string {
+  return `${typeKey}\u0000${title.trim().toLowerCase()}`;
+}
+
+/** Réunion du projet de même identité que cet élément de départ (`starterIdentity`), s'il y en a une. */
+export function findStarterMeeting<M extends { item: { typeKey: string; title: string } }>(item: StarterItemDef, meetings: readonly M[]): M | undefined {
+  const key = starterIdentity(item.typeKey, item.title);
+  return meetings.find((m) => starterIdentity(m.item.typeKey, m.item.title) === key);
+}
+
+/**
+ * Réunions de départ de la méthode que le projet n'a pas encore (L1-B2) : proposées par « Planifier une réunion » (onglet
+ * Réunions), dans l'étape prévue, après une fermeture de l'assistant sur un échec ou un décochage. Une réunion du projet
+ * de même identité, quelle que soit son étape, suffit : la réunion n'est plus proposée (jamais une seconde).
+ */
+export function plannedStarterMeetings(def: MethodDefinition, meetings: readonly { item: { typeKey: string; title: string } }[]): StarterItemDef[] {
+  return starterItems(def).filter((item) => isStarterMeeting(def, item) && !findStarterMeeting(item, meetings));
+}
+
+/**
+ * Échec d'une création dont on ne sait pas s'il a écrit (L1-B2) : réponse perdue (aucune réponse du service, `error`
+ * absent) ou panne interne (`INTERNAL`, qui peut survenir après l'écriture). Un refus motivé (droits, valeurs, conflit…)
+ * est rendu avant toute écriture conservée : il est certain. Avant de renvoyer une réunion dont l'échec est incertain, on
+ * relit les réunions du projet (`findStarterMeeting`).
+ */
+export function starterFailureUncertain(error: { code: string } | null | undefined): boolean {
+  return !error || error.code === 'INTERNAL';
+}
+
 /** Proposé coché à la création d'un projet, sauf `checked: false` (Q-STU-4 : décochable). */
 export function starterCheckedByDefault(item: StarterItemDef): boolean {
   return item.checked !== false;
@@ -308,7 +342,7 @@ export function starterBlockIssues(def: MethodDefinition): Issue[] {
     const path = `${PATH}.items[${i}]`;
     if (keys.has(item.key)) issues.push({ path: `${path}.key`, message: `Nom court d’élément de départ en double : ${item.key}.` });
     keys.add(item.key);
-    const pair = `${item.typeKey}\u0000${item.title.trim().toLowerCase()}`;
+    const pair = starterIdentity(item.typeKey, item.title);
     if (pairs.has(pair)) issues.push({ path: `${path}.title`, message: `Élément de départ en double : « ${item.title} » (même type, même titre).` });
     pairs.add(pair);
     issues.push(...itemIssues(def, item, path));
