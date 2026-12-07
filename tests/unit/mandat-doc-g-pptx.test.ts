@@ -130,6 +130,11 @@ describe('adaptateur PPTX : diapositives dans l’ordre, masquées signalées, n
     expect(losses.join('\n')).toMatch(/3 paragraphes verrouillés/);
   });
 
+  it('diapositive masquée par show="false" : signalée aussi', () => {
+    const entries = recuPptxEntries().map((e) => (e.name === 'ppt/slides/slide2.xml' ? { name: e.name, data: Buffer.from(e.data.toString('utf8').replace('<p:sld ', '<p:sld show="false" '), 'utf8') } : e));
+    expect(readNativeSlides(entries).slides.map((s) => s.hidden)).toEqual([false, true, true]);
+  });
+
   it('seules les parties touchées sont réécrites ; partie inconnue ou masque visé : refus', () => {
     const entries = recuPptxEntries();
     const out = editNativeSlides(entries, [{ part: 'ppt/notesSlides/notesSlide2.xml', paragraph: 1, text: 'Remercier Claire et Marie' }]);

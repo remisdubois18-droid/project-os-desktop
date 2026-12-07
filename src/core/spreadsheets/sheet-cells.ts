@@ -170,7 +170,8 @@ export function readSheetGrid(sheet: SheetInput, ctx: SheetCellContext, limits: 
     return locked('feuille illisible');
   }
   const protection = kids(root, 'sheetProtection')[0];
-  if (protection && !['0', 'false'].includes(attrOf(protection, 'sheet') ?? '1')) return locked('feuille protégée');
+  // `sheet` vaut « faux » par défaut (schéma OOXML) : seule une feuille dont la protection est active est verrouillée.
+  if (protection && ['1', 'true'].includes(attrOf(protection, 'sheet') ?? '0')) return locked('feuille protégée');
   const tooManyRows = locked(`feuille de plus de ${limits.rows.toLocaleString('fr-FR')} lignes : modifiable seulement dans un tableur`);
   let read: ReturnType<typeof readSheet>;
   try {
@@ -182,13 +183,12 @@ export function readSheetGrid(sheet: SheetInput, ctx: SheetCellContext, limits: 
   if (read.truncated && !read.blankTail) return tooManyRows;
   const lastLine = read.records.reduce((m, r) => Math.max(m, r.line), 0);
   if (lastLine > limits.rows) return tooManyRows;
-  const columns = read.records.reduce((m, r) => Math.max(m, r.cells.length), 0);
 
   // Éléments des cellules (type, style, texte enrichi en ligne), par référence.
   const infos = new Map<string, CellInfo>();
   let expected = 1;
   const sheetData = kids(root, 'sheetData')[0];
-  let maxCol = columns - 1;
+  let maxCol = -1;
   for (const row of sheetData ? kids(sheetData, 'row') : []) {
     const line = Number(attrOf(row, 'r') ?? expected);
     expected = line + 1;
@@ -197,13 +197,14 @@ export function readSheetGrid(sheet: SheetInput, ctx: SheetCellContext, limits: 
       const ref = attrOf(c, 'r');
       const col = ref ? colOf(/^[A-Z]{1,3}/.exec(ref.toUpperCase())?.[0] ?? 'A') : next;
       next = col + 1;
-      maxCol = Math.max(maxCol, col);
       const type = attrOf(c, 't') ?? 'n';
       const v = kids(c, 'v')[0];
       const raw = v ? v.children.map((x) => (x.type === 'text' ? x.raw : '')).join('') : '';
       const is = kids(c, 'is')[0];
       const rich = (type === 's' && ctx.rich.has(Number(raw))) || (type === 'inlineStr' && !!is && kids(is, 'r').length > 0);
       infos.set(`${columnLetters(col)}${line}`, { type, style: Number(attrOf(c, 's') ?? 0), rich });
+      // Largeur : cellules qui portent une valeur ou une formule seulement (une cellule vide mise en forme ne compte pas).
+      if (line <= lastLine && (v || is || kids(c, 'f').length > 0)) maxCol = Math.max(maxCol, col);
     }
   }
   const width = maxCol + 1;
