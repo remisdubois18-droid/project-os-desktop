@@ -49,6 +49,8 @@ export function commentWithTopic(topic: string | null, text: string): string {
   return topic ? `${topic} : ${text}` : text;
 }
 
+const NO_TOPICS: readonly string[] = [];
+
 /** Ce que la fiche montre : le fil, le droit d'écrire, la raison d'une lecture seule. */
 export interface CommentsModel {
   itemId: string;
@@ -69,6 +71,11 @@ export interface CommentsModel {
   topics?: readonly string[];
   /** Mention choisie ; `null` : le commentaire porte sur l'ensemble. */
   topic?: string | null;
+  /**
+   * D-288 (Doc-C) : portée des identifiants du bloc quand le même fil est affiché deux fois (page du document et fiche ouverte
+   * par-dessus) ; absent : identifiants de la fiche, inchangés.
+   */
+  idScope?: string;
   actions: {
     setTopic?: (topic: string | null) => void;
     setDraft: (text: string) => void;
@@ -90,7 +97,9 @@ export function useProjectActive(projectId: string): boolean {
 }
 
 /** Chargement, droits et gestes d'un fil. `null` : le compte ne lit pas les commentaires de cette carte (le bloc est absent). */
-export function useCardComments(itemId: string, projectId: string, cardDeleted: boolean, topics: readonly string[] = []): CommentsModel | null {
+export function useCardComments(itemId: string, projectId: string, cardDeleted: boolean, options: { topics?: readonly string[]; idScope?: string } = {}): CommentsModel | null {
+  const topics = options.topics ?? NO_TOPICS;
+  const { idScope } = options;
   const thread = useQuery(
     () => callIfAllowed('comment.list', { itemId }, projectId),
     [itemId, projectId],
@@ -119,9 +128,9 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   useEffect(() => {
     if (!focusAfter) return;
     if (focusAfter.kind === 'field') fieldRef.current?.focus();
-    else document.querySelector<HTMLElement>(`[data-comment-id="${focusAfter.id}"] [data-action="edit"]`)?.focus();
+    else document.querySelector<HTMLElement>(`[data-comments-scope="${idScope ?? 'fiche'}"] [data-comment-id="${focusAfter.id}"] [data-action="edit"]`)?.focus();
     setFocusAfter(null);
-  }, [focusAfter, thread.data]);
+  }, [focusAfter, thread.data, idScope]);
 
   /** Un geste à la fois : un double clic n'envoie qu'un seul commentaire. */
   const run = async (fn: () => Promise<CommentThread>, announce: string, after: () => void): Promise<void> => {
@@ -156,6 +165,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
     status,
     fieldRef,
     ...(topics.length ? { topics, topic } : {}),
+    ...(idScope ? { idScope } : {}),
     actions: {
       ...(topics.length ? { setTopic } : {}),
       setDraft,
@@ -203,8 +213,8 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
 }
 
 /** Bloc « Commentaires » de la fiche d'une carte (chargé). */
-export function CardComments({ itemId, projectId, deleted, topics }: { itemId: string; projectId: string; deleted: boolean; topics?: readonly string[] }) {
-  const model = useCardComments(itemId, projectId, deleted, topics);
+export function CardComments({ itemId, projectId, deleted, topics, idScope }: { itemId: string; projectId: string; deleted: boolean; topics?: readonly string[]; idScope?: string }) {
+  const model = useCardComments(itemId, projectId, deleted, { ...(topics ? { topics } : {}), ...(idScope ? { idScope } : {}) });
   return model ? <CommentsPanel model={model} /> : null;
 }
 
@@ -218,14 +228,15 @@ const onCtrlEnter = (submit: () => void) => (e: KeyboardEvent<HTMLTextAreaElemen
 /** Affichage pur du fil et de ses commandes. */
 export function CommentsPanel({ model }: { model: CommentsModel }) {
   const { thread, canWrite, actions } = model;
-  const headingId = `comments-h-${model.itemId}`;
-  const fieldId = `comment-new-${model.itemId}`;
+  const scope = model.idScope ? `${model.idScope}-` : '';
+  const headingId = `comments-h-${scope}${model.itemId}`;
+  const fieldId = `comment-new-${scope}${model.itemId}`;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     actions.publish();
   };
   return (
-    <section className="card-comments" data-testid="comments-block" aria-labelledby={headingId}>
+    <section className="card-comments" data-testid="comments-block" data-comments-scope={model.idScope ?? 'fiche'} aria-labelledby={headingId}>
       <h3 id={headingId}>
         {COMMENTS_TITLE}{' '}
         {thread && (
@@ -257,11 +268,11 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
                 </div>
                 {isEditing ? (
                   <div className="card-comment-edit">
-                    <label className="small" htmlFor={`comment-edit-${c.id}`}>
+                    <label className="small" htmlFor={`comment-edit-${scope}${c.id}`}>
                       {COMMENT_EDIT_FIELD}
                     </label>
                     <MentionTextarea
-                      id={`comment-edit-${c.id}`}
+                      id={`comment-edit-${scope}${c.id}`}
                       rows={3}
                       value={model.editing!.text}
                       autoFocus
