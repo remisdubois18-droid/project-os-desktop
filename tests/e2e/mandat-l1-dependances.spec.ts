@@ -3,13 +3,16 @@
  *
  * Cas du mandat (données fictives) : deux tâches ordinaires A et B, lundi à vendredi, dates comprises, lien fin → début sans décalage. A du lundi
  * au mardi, B du mardi au mercredi (le lundi 7 décembre 2026 le jour de la tranche ; sinon le lundi qui vient, pour que l'amont ne soit jamais
- * « en retard » à la date de l'essai). Le Gantt montre « B commence 1 jour de travail avant la fin de A » ; l'onglet « Dépendances » du projet et
+ * « en retard » à la date de l'essai ; une semaine plus tard tant que le lundi, le mardi ou le mercredi est chômé dans le calendrier de départ du
+ * produit, fériés de métropole compris : un mardi férié, le 1er mai 2029 par exemple, annulerait l'écart). Le Gantt montre « B commence 1 jour de travail avant la fin de A » ; l'onglet « Dépendances » du projet et
  * celui de la section « Portefeuille » montrent le même conflit, avec le même jour de retard. B déplacé au mercredi : aucun retard, aucun conflit.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays, dayNumber, formatDateFr } from '../../src/core/domain/dates';
+import { calendarFor } from '../../src/core/domain/workcal-resolve';
+import { isWorkday } from '../../src/core/domain/workdays';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -32,9 +35,17 @@ function monday(today: string): string {
   return weekday === 0 ? today : addDays(today, 7 - weekday);
 }
 
+/** Lundi du cas : `monday(today)`, repoussé d'une semaine tant que le lundi, le mardi ou le mercredi est chômé dans le calendrier de départ. */
+function caseMonday(today: string): string {
+  const start = calendarFor(null, { team: null, people: [], project: null }).calendar;
+  let lundi = monday(today);
+  while (![0, 1, 2].every((d) => isWorkday(start, addDays(lundi, d)))) lundi = addDays(lundi, 7);
+  return lundi;
+}
+
 test('dépendance fin → début : même retard au Gantt et aux onglets « Dépendances », aucun conflit quand B commence le mercredi', async () => {
   test.setTimeout(240_000);
-  const lundi = monday(isoToday());
+  const lundi = caseMonday(isoToday());
   const [mardi, mercredi] = [addDays(lundi, 1), addDays(lundi, 2)];
   const s = sandbox();
   const { app, page } = await launch(s);
