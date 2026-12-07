@@ -66,10 +66,12 @@ test('« À replanifier » : alerte, propositions, « Appliquer cette date », �
   await expect(section).not.toContainText('À venir');
   await shot(page, 'bao4-replanifier-01-alerte', { hideNotifications: true });
 
-  // « Charge » : avant, les deux restes sont « non planifiés », et la phrase renvoie à la section.
+  // « Charge » : avant, les deux restes sont « non planifiés », et la phrase renvoie à la section. Mandat D-288, tranche l4-1b : ils sont listés
+  // sous « En retard, à replanifier », à part de la charge sans date (il n'y en a pas ici).
   await ongletProjet(page, 'Charge', { exact: true });
-  const unscheduled = page.locator('[data-finance="non-planifiee"] li');
+  const unscheduled = page.locator('[data-finance="a-replanifier"] li');
   await expect(unscheduled.filter({ hasText: 'Migration' })).toContainText(': 6 j');
+  await expect(page.locator('[data-finance="non-planifiee"]')).toHaveCount(0);
   await expect(page.locator('[data-finance="explications-charge"]')).toContainText('Voir l’onglet « Temps », section « À replanifier ».');
 
   // « Appliquer cette date » : la fin proposée au rythme prévu est écrite par la modification ordinaire de l'élément.
@@ -92,10 +94,11 @@ test('« À replanifier » : alerte, propositions, « Appliquer cette date », �
   await expect(li(ancien.ref)).toHaveCount(0);
   expect((await api<{ rev: number }>(page, 'items.get', { id: ancien.id })).rev).toBe(before.rev);
 
-  // « Charge » : « Migration » sort de « Charge non planifiée ».
+  // « Charge » : « Migration » sort de la charge non planifiée (« Ancien » reste en retard).
   await ongletProjet(page, 'Charge', { exact: true });
   await expect(unscheduled.filter({ hasText: 'Ancien' })).toContainText(': 2 j');
   await expect(unscheduled.filter({ hasText: 'Migration' })).toHaveCount(0);
+  await expect(page.locator('[data-finance="non-planifiee"]')).toHaveCount(0);
   await shot(page, 'bao4-replanifier-02-applique', { hideNotifications: true });
   await app.close();
 
