@@ -161,6 +161,9 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
   expect(back.echeance).toBe('2020-01-15');
   expect(back.debut ?? null).toBeNull();
   await expect(dialog.locator('[data-scenario="applique"]').getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(0);
+  // Relecture : un scénario défait ne se consigne plus comme « retenu et appliqué ».
+  await expect(dialog.locator('[data-scenario="decision"]')).toHaveCount(0);
+  await expect(dialog.locator('[data-scenario="decision-annulee"]')).toHaveText('Scénario annulé : il n’y a plus de décision « retenu et appliqué » à consigner pour lui.');
   await dialog.getByRole('button', { name: 'Fermer' }).last().click();
   await app.close();
 });
