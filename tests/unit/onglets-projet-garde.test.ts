@@ -158,6 +158,7 @@ export const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'tests/e2e/ux-garde-sortie.spec.ts', motif: '[data-tab', nombre: 3, raison: 'Mêmes trois lignes que `[role="tablist"]` ci-dessus (`[role="tablist"] [data-tab]`, l. 102, 103 et 112) : essai au clavier (UI-04), borné à ces lignes.' },
   { fichier: 'tests/qualite/parcours3-reunion-assistee.spec.ts', motif: 'Propositions', nombre: 2, raison: 'Réunion : étape « Propositions (N en attente) » de la barre de la réunion ouverte (`r1`, `MeetingView.tsx`), hors mission.' },
   { fichier: 'tests/e2e/providers-meeting-source.spec.ts', motif: 'Propositions', nombre: 1, raison: 'Réunion : étape « Propositions » de la barre de la réunion ouverte (`r1`, `MeetingView.tsx`), hors mission.' },
+  { fichier: 'tests/e2e/mandat-b4-dossier-seance.spec.ts', motif: 'Propositions', nombre: 1, raison: 'Réunion : étape « Propositions » de la barre de la réunion ouverte (`r2`, `MeetingView.tsx`), où se lit la version présentée (mandat D-288, B-4).' },
 ];
 
 /**

@@ -11,6 +11,7 @@
  *   motif d'échec) ; choix de l'écran de projection parmi ceux du poste et essai de l'écran public (première diapositive).
  * Rien n'est décidé à la place de la personne : chaque reprise est un geste explicite.
  */
+import { plural } from '../../components/text';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Attachment, MeetingDetail, Participant, PreparationEntry } from '../../../core/contracts/api/meetings';
 import type { DocumentDetail, DocumentVersion } from '../../../core/contracts/api/documents';
@@ -105,7 +106,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
     run(async () => {
       for (const itemId of pending) await call('meetings.addAgendaPoint', { meetingId, itemId });
       return pending.length;
-    }, (n) => `${n} décision${n > 1 ? 's' : ''} attendue${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''} à l’ordre du jour`);
+    }, (n) => `${plural(n, 'décision attendue ajoutée', 'décisions attendues ajoutées')} à l’ordre du jour`);
   const attachDeck = () =>
     run(async () => {
       if (!r) return null;
@@ -126,7 +127,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
       const toAdd = participantsToCopy(previous.participants, detail.participants);
       for (const p of toAdd) await call('meetings.addParticipant', { meetingId, ...p });
       return toAdd.length;
-    }, (n) => (n ? `${n} participant${n > 1 ? 's' : ''} repris de la réunion précédente` : 'Tous les participants de la réunion précédente sont déjà inscrits'));
+    }, (n) => (n ? `${plural(n, 'participant repris', 'participants repris')} de la réunion précédente` : 'Tous les participants de la réunion précédente sont déjà inscrits'));
   const attachVersion = () =>
     run(async () => {
       if (!version) return null;
@@ -176,7 +177,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
                   </p>
                   {canAgenda && (
                     <Button size="sm" disabled={busy || pending.length === 0} onClick={() => void addDecisions()} data-seance-add-decisions>
-                      {pending.length === 0 ? 'Décisions attendues déjà à l’ordre du jour' : `Ajouter ${pending.length} décision${pending.length > 1 ? 's' : ''} attendue${pending.length > 1 ? 's' : ''} à l’ordre du jour`}
+                      {pending.length === 0 ? 'Décisions attendues déjà à l’ordre du jour' : `Ajouter ${plural(pending.length, 'décision attendue', 'décisions attendues')} à l’ordre du jour`}
                     </Button>
                   )}
                 </>
@@ -346,7 +347,7 @@ function Rehearse({ detail }: { detail: MeetingDetail }) {
               <strong>{x.fileName}</strong>{' '}
               {x.ok ? (
                 <span>
-                  — {x.pages} diapositive{x.pages > 1 ? 's' : ''}
+                  — {plural(x.pages, 'diapositive', 'diapositives')}
                   {x.withNotes === null ? ', notes non lisibles pour ce format' : `, notes sur ${x.withNotes}`}
                   {x.converter ? ` (converti par ${x.converter})` : ' (sans convertisseur)'}.
                   {x.effects.length > 0 && (

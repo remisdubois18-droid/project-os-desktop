@@ -454,7 +454,7 @@ export function SlidesPane({
           </p>
           {pageEffects.length > 0 && (
             <p className="small" role="note" data-slide-effects>
-              Diapositive {page} : {effectWords(pageEffects)} non restituée{pageEffects.length > 1 ? 's' : ''} (image fixe à l’écran public ; si l’effet est indispensable, ouvrez le fichier dans l’éditeur du poste).
+              Diapositive {page} : {effectWords(pageEffects)} {pageEffects.length > 1 ? 'non restituées' : 'non restituée'} (image fixe à l’écran public ; si l’effet est indispensable, ouvrez le fichier dans l’éditeur du poste).
             </p>
           )}
           <div className="meetings-slides-images">
