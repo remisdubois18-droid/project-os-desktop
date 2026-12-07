@@ -98,7 +98,7 @@ describe('lecture en blocs du PV généré (L2.3-d, L2.3-e)', () => {
     const kinds = doc.blocks.map((b) => b.kind);
     expect(kinds[0]).toBe('title');
     expect(kinds).not.toContain('locked');
-    const title = doc.blocks[0] as Extract<NativeBlock, { kind: 'title' }>;
+    const title = doc.blocks[0] as Extract<NativeBlock, { kind: 'title' | 'heading' }>;
     expect(title.text).toBe('Procès-verbal de recette — Recette Paie');
     expect(title.links).toEqual([{ key: 'nom', text: 'Recette Paie', missing: false }]);
     for (const label of ['Décision', 'Date de la décision', 'Signataires']) {

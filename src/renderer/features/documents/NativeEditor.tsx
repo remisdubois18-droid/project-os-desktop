@@ -107,7 +107,7 @@ function NativeReadView({ blocks }: { blocks: readonly NativeBlock[] }) {
             </div>
           );
         }
-        return <LockedBlock key={i} block={b} />;
+        return b.kind === 'locked' ? <LockedBlock key={i} block={b} /> : null;
       })}
     </div>
   );
@@ -399,6 +399,7 @@ function DraftBlockEditor({ d, index, onText, onMarks, onCell, onAddRow, onRemov
       </FormField>
     );
   }
+  if (b.kind !== 'table') return null;
   return (
     <div className="table-wrap" data-native-table={index}>
       <table className="table">
