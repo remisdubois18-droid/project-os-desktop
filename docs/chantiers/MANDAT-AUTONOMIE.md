@@ -249,3 +249,10 @@ Vérification sur le produit assemblé : `npm run typecheck` sans erreur ; front
 `tests/unit/` et `tests/unit-web/` : 16 067 verts ; intégration (x-d2, extd, changements, journal, inventaire, 34 essais qui lisent
 les guides) : 483 verts ; build puis e2e `mandat-x-d2-economie`, `changements-report-budget`, `mandat-extd`, `mandat-suites-v2`,
 `changements`, `changements-fins`, `changements-report-planning` : 10 sur 10.
+
+### 2026-12-07 — Rappel du propriétaire : un chantier = une conversation (D-292)
+Le propriétaire rappelle qu'un chantier se mène dans sa propre conversation, ce qui n'a pas été le cas aujourd'hui : les vagues 1,
+2, 3 et 3 bis ont été implémentées par des déroulés et des agents dans la conversation de la coordination. Elles restent intégrées
+et vérifiées, et ne sont pas refaites. À partir de la vague 4, chaque tranche est lancée dans sa propre conversation, depuis sa
+consigne versionnée (`docs/chantiers/mandat-autonomie/consignes/<code>.md`), et le lancement est noté dans
+`docs/coordination/LIVRAISONS.md`. Règle écrite dans `CLAUDE.md`, `PROCEDURE.md` et `DECISIONS.md` (D-292).
