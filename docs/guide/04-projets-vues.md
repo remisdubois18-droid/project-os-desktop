@@ -1209,7 +1209,9 @@ logiciel, avec les mêmes données que le rapport, une diapositive par partie : 
 avancement, retards (tableau), éléments bloqués, écarts, risques ouverts, décisions attendues, prochaines échéances. Il
 n’utilise pas le modèle PowerPoint de votre organisation : pour cela, la génération de documents depuis un modèle reste
 disponible (onglet « Documents »). Le fichier est enregistré à l’endroit choisi, hors du dossier de l’espace ; il ne contient
-ni image, ni lien, ni macro.
+ni image, ni lien, ni macro. L’avancement y est une tuile datée : « Arrêté au » jour de l’export (il est calculé ce jour-là,
+sur les éléments que votre compte lit, et non au jour du point), avec sa source. Le fichier ne contient pas de notes
+d’orateur.
 
 ### Exporter ou imprimer le tableau de bord
 
