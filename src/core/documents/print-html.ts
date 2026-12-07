@@ -16,6 +16,8 @@ import { escapeXml } from './xml';
 import { checkDiagram, diagramSvg, outlineEntries, type AnyDiagramModel } from '../diagrams';
 // BAO-16 (E5, ajout) : la figure d'un graphique est dessinée par l'écrivain du noyau, depuis un modèle revalidé.
 import { chartSvg, chartTable, checkChartModel, type ChartModel } from './chart-svg';
+// D-288 (Doc-A, ajout) : impression d'une version rédigée depuis ses blocs.
+import type { NativeBlock } from '../contracts/api/documents';
 
 /** Tableau imprimé : en-têtes et lignes de texte. */
 export interface PrintTable {
@@ -39,7 +41,24 @@ export interface PrintDocument {
    * du noyau ; le plan textuel du schéma suit la figure (impression accessible). Absent ou vide : document inchangé à l'octet.
    */
   figures?: PrintFigure[];
+  /**
+   * D-288 (Doc-A, ajout) : corps d'un document rédigé (intertitres, paragraphes, champs « libellé : valeur », tableaux), imprimé
+   * dans l'ordre après le sous-titre et avant `tables`. Absent ou vide : document inchangé à l'octet.
+   */
+  body?: PrintBodyBlock[];
 }
+
+/** Passage d'un paragraphe imprimé : texte, mis en forme ou non. */
+export interface PrintSpan {
+  kind: 'text' | 'strong' | 'em' | 'u';
+  text: string;
+}
+
+/** Bloc du corps d'un document rédigé (D-288, Doc-A). */
+export type PrintBodyBlock =
+  | { kind: 'heading'; text: string }
+  | { kind: 'paragraph'; spans: PrintSpan[]; label?: string }
+  | { kind: 'table'; columns: string[]; rows: string[][] };
 
 /**
  * Figure imprimée : un schéma validé du produit (`model`) ou, BAO-16 (E5, ajout), un **graphique** (`kind: 'chart'`,
@@ -96,7 +115,9 @@ footer { margin-top: 6mm; color: #555; font-size: 8pt; }
 
 /** Document HTML autonome ; refus expliqué au-delà des bornes (cellules, taille d'une cellule, taille totale). */
 export function printHtml(doc: PrintDocument): string {
-  const rows = doc.tables.reduce((n, t) => n + t.rows.length, 0);
+  // D-288 (Doc-A) : les tableaux du corps comptent dans les mêmes bornes que les tables.
+  const bodyTables = (doc.body ?? []).flatMap((b) => (b.kind === 'table' ? [b] : []));
+  const rows = doc.tables.reduce((n, t) => n + t.rows.length, 0) + bodyTables.reduce((n, t) => n + t.rows.length, 0);
   if (rows > PRINT_HTML_LIMITS.maxRows) {
     throw new PosError(
       'VALIDATION',
@@ -104,7 +125,7 @@ export function printHtml(doc: PrintDocument): string {
       { rows, maxRows: PRINT_HTML_LIMITS.maxRows },
     );
   }
-  const cells = doc.tables.reduce((n, t) => n + (t.rows.length + 1) * Math.max(t.columns.length, 1), 0);
+  const cells = [...doc.tables, ...bodyTables].reduce((n, t) => n + (t.rows.length + 1) * Math.max(t.columns.length, 1), 0);
   if (cells > PRINT_HTML_LIMITS.maxCells) {
     throw new PosError('VALIDATION', `Impression impossible : ${cells.toLocaleString('fr-FR')} cellules, au-delà de ${PRINT_HTML_LIMITS.maxCells.toLocaleString('fr-FR')}. Réduisez le contenu, puis recommencez.`, { cells, maxCells: PRINT_HTML_LIMITS.maxCells });
   }
@@ -135,6 +156,29 @@ export function printHtml(doc: PrintDocument): string {
   push(`<meta http-equiv="Content-Security-Policy" content="${escapeXml(PRINT_CSP)}">`);
   push(`<title>${cell(doc.title)}</title><style>${STYLE(orientation)}</style></head>`);
   push(`<body><h1>${cell(doc.title)}</h1>${doc.subtitle ? `<p class="sub">${cell(doc.subtitle)}</p>` : ''}`);
+  // D-288 (Doc-A, ajout) : corps rédigé, dans l'ordre ; tout texte échappé, mise en forme en liste blanche.
+  if (doc.body !== undefined && !Array.isArray(doc.body)) throw new PosError('VALIDATION', 'Impression impossible : le corps du document est une liste de blocs. Rien n’a été imprimé.');
+  for (const b of doc.body ?? []) {
+    if (b.kind === 'heading') push(`<h2>${cell(String(b.text))}</h2>`);
+    else if (b.kind === 'paragraph') {
+      const tag = { strong: 'strong', em: 'em', u: 'u', text: '' } as const;
+      const spans = b.spans.map((sp) => {
+        const t = tag[sp.kind] ?? '';
+        return t ? `<${t}>${cell(String(sp.text))}</${t}>` : cell(String(sp.text));
+      });
+      push(`<p style="margin: 0 0 2mm; white-space: pre-wrap;">${b.label !== undefined ? `<strong>${cell(String(b.label))} :</strong> ` : ''}${spans.join('')}</p>`);
+    } else if (b.kind === 'table') {
+      push('<table style="margin: 0 0 3mm;"><thead><tr>');
+      for (const c of b.columns) push(`<th>${cell(String(c))}</th>`);
+      push('</tr></thead><tbody>');
+      for (const r of b.rows) {
+        push('<tr>');
+        for (let i = 0; i < b.columns.length; i++) push(`<td>${cell(String(r[i] ?? ''))}</td>`);
+        push('</tr>');
+      }
+      push('</tbody></table>');
+    } else throw new PosError('VALIDATION', 'Impression impossible : bloc de corps inconnu. Rien n’a été imprimé.');
+  }
   for (const t of doc.tables) {
     if (t.heading) push(`<h2>${cell(t.heading)}</h2>`);
     if (t.rows.length === 0) {
@@ -239,4 +283,24 @@ const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet'
 export function printedBy(at: Date): string {
   const two = (n: number) => String(n).padStart(2, '0');
   return `Produit par Project OS le ${at.getDate()} ${MONTHS[at.getMonth()]} ${at.getFullYear()} à ${two(at.getHours())}:${two(at.getMinutes())}`;
+}
+
+/**
+ * D-288 (Doc-A, ajout) : document imprimable d'une version rédigée, depuis ses blocs (`documents.readNative`). Le premier bloc,
+ * s'il est un titre, devient le titre imprimé ; sinon le titre du document. Un bloc verrouillé n'est jamais imprimé ici (l'appelant
+ * refuse l'impression avant). Portrait, comme le document Word.
+ */
+export function nativePrintDocument(documentTitle: string, blocks: readonly NativeBlock[], footer: string): PrintDocument {
+  const first = blocks[0];
+  const title = first?.kind === 'title' && first.text.trim() ? first.text : documentTitle;
+  const rest = first?.kind === 'title' ? blocks.slice(1) : blocks;
+  const body: PrintBodyBlock[] = [];
+  for (const b of rest) {
+    if (b.kind === 'title' || b.kind === 'heading') body.push({ kind: 'heading', text: b.text });
+    else if (b.kind === 'field') body.push({ kind: 'paragraph', label: b.label, spans: [{ kind: 'text', text: b.text }] });
+    else if (b.kind === 'text') body.push({ kind: 'paragraph', spans: b.spans.length ? b.spans : [{ kind: 'text', text: b.text }] });
+    else if (b.kind === 'table') body.push({ kind: 'table', columns: b.columns, rows: b.rows.map((r) => r.cells) });
+    else throw new PosError('UNSUPPORTED', 'Impression impossible : un passage verrouillé ne s’imprime pas sans convertisseur.');
+  }
+  return { title, tables: [], body, footer, orientation: 'portrait' };
 }
