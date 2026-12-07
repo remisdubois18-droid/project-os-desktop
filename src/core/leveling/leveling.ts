@@ -175,6 +175,21 @@ export function levelTasksOf(
   });
 }
 
+/**
+ * Élément qui ne peut pas être repoussé (règles de la fiche BAO-26, dans cet ordre) : terminé, annulé, jalon, sans début ou sans fin, avec des
+ * sous-éléments, ou dont la charge ne suit pas les dates du planning. Une seule règle : le lissage d'un projet et la simulation d'un arbitrage entre
+ * projets (mandat D-288, tranche l4-2, `core/portfolio/workload-scenario.ts`) l'emploient. `dated` : l'élément a une période (début et fin lisibles).
+ */
+export function levelExclusion(t: Pick<LevelTask, 'category' | 'milestone' | 'bothDates' | 'parent' | 'loadDates'>, dated: boolean): Exclude<LevelExclusion, 'not_scheduled' | 'no_room'> | null {
+  if (t.category === 'done') return 'done';
+  if (t.category === 'cancelled') return 'cancelled';
+  if (t.milestone) return 'milestone';
+  if (!t.bothDates || !dated) return 'no_dates';
+  if (t.parent) return 'parent';
+  if (!t.loadDates) return 'load_dates';
+  return null;
+}
+
 const EPS = 1e-9;
 
 type Shares = Map<string, number>;
@@ -273,12 +288,8 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   const exclusion = (id: string): LevelExclusion | null => {
     const t = taskById.get(id);
     if (!t) return 'not_scheduled';
-    if (t.category === 'done') return 'done';
-    if (t.category === 'cancelled') return 'cancelled';
-    if (t.milestone) return 'milestone';
-    if (!t.bothDates || !dates.has(id)) return 'no_dates';
-    if (t.parent) return 'parent';
-    if (!t.loadDates) return 'load_dates';
+    const why = levelExclusion(t, dates.has(id));
+    if (why) return why;
     if (!totalFloat.has(id)) return 'not_scheduled';
     return null;
   };

@@ -337,6 +337,127 @@ export interface SharedWorkload {
   /** Signalements liés aux noms de ressources (jamais masqués par une somme). */
   nameWarnings: SharedNameWarning[];
   explanations: string[];
+  /** Mandat D-288, tranche l4-2 (ajout) : simulation demandée par `scenario` ; absente sans demande. Rien n'est écrit. */
+  scenario?: WorkloadScenarioResult;
+}
+
+/* ------------------------------------------------------------------ Simulation d'un arbitrage de charge (mandat D-288, tranche l4-2 ; ajout) */
+
+/**
+ * Mandat D-288, tranche l4-2 (L4.9-b, L4.9-c, EXT-C-b ; ajout) : un changement simulé, **jamais écrit**.
+ * - `postpone` : repousser un élément de `workdays` jours de travail (règle du lissage et du Gantt : `shiftWorkdays`, suivantes du même projet par
+ *   `planSuccessorShift`) ;
+ * - `reassign` : réaffecter à `to` la charge que la personne visée porte sur l'élément — en entier (`percent` absent ou 100 : sa part change de
+ *   personne), ou en partie (`percent` de 1 à 99 : renfort, part d'affectation BAO-5 prise sur la sienne) ;
+ * - `catchUp` : reprendre le reste **en retard** d'un élément (règle du retard de l'onglet « Charge ») du jour du serveur à la fin de la période en
+ *   cours (`periods` = 1) ou des `periods − 1` suivantes.
+ */
+export type WorkloadScenarioChange =
+  | { kind: 'postpone'; itemId: Id; workdays: number }
+  | { kind: 'reassign'; itemId: Id; to: string; percent?: number }
+  | { kind: 'catchUp'; itemId: Id; periods: number };
+
+/** Mandat D-288, tranche l4-2 (ajout) : demande d'une simulation — personne visée (unité du tableau) et un ou deux scénarios à comparer à l'état actuel. */
+export interface WorkloadScenarioRequest {
+  resource: string;
+  unit: string;
+  options: { changes: WorkloadScenarioChange[] }[];
+}
+
+/** Chiffres d'une personne dans un état (actuel ou simulé), calculés par la règle de la charge partagée. */
+export interface WorkloadScenarioFigures {
+  /** Capacité partagée saisie (par période) ; null sans capacité. */
+  capacity: number | null;
+  /** Période du jour du serveur (charge, capacité de la période, disponible) ; null sans ce jour. */
+  current: SharedCurrentPeriod | null;
+  /** Charge totale comptée sur les projets (reste à faire quand il est connu, sinon charge saisie). */
+  total: number;
+  /** Charge non planifiée, dont `late` en retard. */
+  unscheduled: number;
+  late: number;
+  overloadedPeriods: number;
+  /** Somme des dépassements des périodes en surcharge. */
+  overload: number;
+}
+
+export interface WorkloadScenarioPeriodRow {
+  period: string;
+  label: string;
+  /** Charge de la période dans l'état actuel, puis dans chaque scénario (même ordre que `options`). */
+  loads: number[];
+  overloads: boolean[];
+  /** Capacité jugée de la période (réduite des jours non travaillés) ; null sans capacité. */
+  capacity: number | null;
+}
+
+export interface WorkloadScenarioPerson {
+  resource: string;
+  /** État actuel, puis chaque scénario. */
+  figures: WorkloadScenarioFigures[];
+  periods: WorkloadScenarioPeriodRow[];
+}
+
+/** Un élément dont les dates ou la personne changent dans un scénario. */
+export interface WorkloadScenarioMove {
+  itemId: Id;
+  ref: string;
+  title: string;
+  /** `lead` : élément du changement ; `follower` : suivante repoussée ; `milestone` : jalon repoussé. */
+  role: 'lead' | 'follower' | 'milestone';
+  before: { start: string | null; end: string | null };
+  after: { start: string | null; end: string | null };
+  resourceBefore?: string | null;
+  resourceAfter?: string | null;
+  text: string;
+}
+
+export interface WorkloadScenarioProject {
+  projectId: Id;
+  projectName: string;
+  /** Fin du projet (dernière fin des éléments lus, annulés exclus), avant et après ; null : aucun élément daté. */
+  endBefore: string | null;
+  endAfter: string | null;
+  moves: WorkloadScenarioMove[];
+  /** Éléments touchés sans être déplacés (lien vers un autre projet, terminé, sans dates…), avec la raison. */
+  affected: { itemId: Id; ref: string; title: string; text: string }[];
+}
+
+export interface WorkloadScenarioOption {
+  /** Changements simulés, une phrase chacun ; ceux qui ne s'appliquent pas, avec la raison. */
+  applied: { index: number; text: string; warning: string | null }[];
+  refused: { index: number; text: string }[];
+  projects: WorkloadScenarioProject[];
+  /** Surcharges (toutes personnes de l'unité) dans ce scénario. */
+  alerts: number;
+}
+
+/** Élément que la personne visée porte, proposé au choix des changements. */
+export interface WorkloadScenarioCandidate {
+  itemId: Id;
+  projectId: Id;
+  projectName: string;
+  ref: string;
+  title: string;
+  /** Charge comptée pour la personne (somme de ses parts). */
+  load: number;
+  late: boolean;
+  start: string | null;
+  end: string | null;
+  /** Raison pour laquelle l'élément ne peut pas être repoussé (règle du lissage) ; null s'il le peut. */
+  noPostpone: string | null;
+}
+
+/** Mandat D-288, tranche l4-2 (ajout) : résultat d'une simulation ; rien n'est écrit. */
+export interface WorkloadScenarioResult {
+  resource: string;
+  unit: string;
+  candidates: WorkloadScenarioCandidate[];
+  /** Personne visée d'abord, puis les autres personnes touchées. */
+  persons: WorkloadScenarioPerson[];
+  /** Surcharges actuelles (toutes personnes de l'unité). */
+  alerts: number;
+  options: WorkloadScenarioOption[];
+  explanations: string[];
 }
 
 export interface SharedCapacity {
@@ -486,6 +607,24 @@ export interface PortfolioScoreSet {
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 const periodKind = z.enum(['week', 'month']);
 
+/** Mandat D-288, tranche l4-2 (ajout) : changements simulés (au plus 20 par scénario, deux scénarios au plus). */
+const scenarioItemId = z.string().min(1).max(64);
+const scenarioChange = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('postpone'), itemId: scenarioItemId, workdays: z.number().int('Nombre entier de jours de travail.').min(1, 'Au moins 1 jour de travail.').max(130, 'Au plus 130 jours de travail.') }),
+  z.strictObject({
+    kind: z.literal('reassign'),
+    itemId: scenarioItemId,
+    to: z.string().trim().min(1, 'Personne obligatoire.').max(200),
+    percent: z.number().int('Part entière en %.').min(1, 'Part de 1 à 100 %.').max(100, 'Part de 1 à 100 %.').optional(),
+  }),
+  z.strictObject({ kind: z.literal('catchUp'), itemId: scenarioItemId, periods: z.number().int().min(1, 'Au moins 1 période.').max(12, 'Au plus 12 périodes.') }),
+]);
+const workloadScenario = z.strictObject({
+  resource: z.string().trim().min(1, 'Personne obligatoire.').max(200),
+  unit: z.string().trim().min(1, 'Unité obligatoire.').max(20),
+  options: z.array(z.strictObject({ changes: z.array(scenarioChange).max(20, 'Au plus 20 changements par scénario.') })).min(1).max(2, 'Deux scénarios au plus.'),
+});
+
 export const portfolioParams = {
   /** Tableau du portefeuille : indicateurs par projet et synthèses, calculés à la date `today` (poste de l'utilisateur). */
   'portfolio.overview': z.strictObject({ today: isoDate, includeClosed: z.boolean().optional() }),
@@ -514,8 +653,11 @@ export const portfolioParams = {
     query: z.string().max(200).optional(),
     limit: z.number().int().min(1).max(200).optional(),
   }),
-  /** Charge partagée par ressource et par période, sur l'ensemble des projets. */
-  'portfolio.workload': z.strictObject({ period: periodKind.default('week'), includeClosed: z.boolean().optional() }),
+  /**
+   * Charge partagée par ressource et par période, sur l'ensemble des projets. Mandat D-288, tranche l4-2 (ajout) : avec `scenario`, la réponse porte
+   * aussi la simulation (`SharedWorkload.scenario`) — calculée en mémoire, sur les seuls éléments lus ; rien n'est écrit.
+   */
+  'portfolio.workload': z.strictObject({ period: periodKind.default('week'), includeClosed: z.boolean().optional(), scenario: workloadScenario.optional() }),
   'portfolio.capacities': noParams,
   /** Saisit (ou retire avec `null`) la capacité partagée d'une ressource, dans une unité et par période. */
   'portfolio.setCapacity': z.strictObject({
