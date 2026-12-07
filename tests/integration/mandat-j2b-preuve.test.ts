@@ -146,14 +146,20 @@ describe('j2b (a) — « Un visa « Favorable avec réserves » ne suffit pas »
     expect(JSON.stringify(r)).toContain('Le document « PV de recette » règle le visa « Favorable avec réserves » sans exiger de visa');
   });
 
-  it('aperçu de migration (comparaison des versions de méthode) : « preuve exigée modifiée »', async () => {
-    const changes = diffMethods(methode(VISA, '1.0.0'), methode(EXCLU, '1.1.0'));
-    expect(JSON.stringify(changes)).toContain('preuve exigée modifiée');
-    await app.call('methods.importDefinition', { definition: methode(VISA, '1.0.0') });
+  it('aperçu de migration (MigrationPanel : comparaison des versions lues par methods.get) : « preuve exigée modifiée » ; le projet migré exige alors un visa sans réserve', async () => {
+    const w = await goMep(VISA, 'favorable_with_reserves');
+    expect(await docCheck(w.id)).toMatchObject({ ok: true });
     await app.call('methods.importDefinition', { definition: methode(EXCLU, '1.1.0') });
-    const id = (await app.call('projects.create', { name: 'Projet à migrer', methodKey: KEY } as never)).id;
-    // Le projet créé sur la dernière version porte l'option ; un projet resté en 1.0.0 ne change pas (version publiée intacte).
-    expect((await app.call('projects.get', { id })).project.methodVersion).toBe('1.1.0');
+    // Le projet resté en 1.0.0 ne change pas.
+    expect((await app.call('projects.get', { id: w.id })).project.methodVersion).toBe('1.0.0');
+    expect(await docCheck(w.id)).toMatchObject({ ok: true });
+    // Ce que l'écran de migration compare : les deux définitions publiées, lues par l'API.
+    const before = (await app.call('methods.get', { key: KEY, version: '1.0.0' })).definition;
+    const after = (await app.call('methods.get', { key: KEY, version: '1.1.0' })).definition;
+    expect(JSON.stringify(diffMethods(before, after))).toContain('preuve exigée modifiée');
+    await app.call('projects.migrate', { id: w.id, rev: await rev(w.id), toVersion: '1.1.0' } as never);
+    expect((await app.call('projects.get', { id: w.id })).project.methodVersion).toBe('1.1.0');
+    expect((await docCheck(w.id)).detail).toContain('avec réserves sur la version 2 : la méthode demande un visa favorable sans réserve');
   });
 });
 

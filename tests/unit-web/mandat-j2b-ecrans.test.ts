@@ -21,12 +21,13 @@ import { VisaPanelView, type VisaPanelViewProps } from '../../src/renderer/featu
 
 type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const mocks = vi.hoisted(() => ({ queries: [] as unknown[], call: vi.fn(), callIfAllowed: vi.fn() }));
+const mocks = vi.hoisted(() => ({ queries: [] as unknown[], fetchers: [] as (() => Promise<unknown>)[], call: vi.fn(), callIfAllowed: vi.fn() }));
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
 vi.mock('../../src/renderer/api/hooks', () => {
   let n = 0;
   return {
-    useQuery: () => {
+    useQuery: (fetcher: () => Promise<unknown>) => {
+      mocks.fetchers.push(fetcher);
       const data = mocks.queries.length ? mocks.queries[n++ % mocks.queries.length] : undefined;
       return { data, loading: false, error: null, reload: () => undefined };
     },
@@ -55,6 +56,7 @@ const CASE = 'Un visa « Favorable avec réserves » ne suffit pas';
 
 beforeEach(() => {
   mocks.queries = [];
+  mocks.fetchers = [];
   mocks.call.mockReset();
   mocks.callIfAllowed.mockReset();
 });
@@ -183,5 +185,44 @@ describe('Encart « Visas » — sections à rédiger, le visa reste possible', 
     const out = html({ list: null, versions: null, currentVersion: null, sections: new Map([[2, 3]]) });
     expect(out).not.toContain('à rédiger');
     expect(out).not.toContain('version 2');
+  });
+});
+
+describe('« Documents à fournir » — chargeur réel des faits et des sections (relecture j2b)', () => {
+  /** Deux documents attendus : « PV de recette » (preuve exigée) et « Note » (déclaration simple), chacun avec un porteur. */
+  function deux(evidence: DeliverableEvidence): { ctx: Souple } {
+    const def: Souple = methode(evidence);
+    def.deliverables.push({ id: 'doc_note', label: 'Note', phase: def.phases[0].key, typeKey: 'pv', obligation: 'required' });
+    const items = [
+      { id: 'pv1', ref: 'PV-1', title: 'PV de recette', typeKey: 'pv', methodElement: 'doc_pv', state: 'x', deletedAt: null, rev: 1, fields: {} },
+      { id: 'note1', ref: 'PV-2', title: 'Note', typeKey: 'pv', methodElement: 'doc_note', state: 'x', deletedAt: null, rev: 1, fields: {} },
+    ];
+    return { ctx: { project: { id: 'p1', rev: 1, status: 'active' }, method: { definition: def }, items, openItem: () => undefined } };
+  }
+  const detail = { versions: [{ id: 'v1', version: 1, fileName: 'PV.docx', intact: true }, { id: 'v2', version: 2, fileName: 'PV.docx', intact: true }], currentVersion: 2, lastValidatedVersion: 1 };
+  async function charge(evidence: DeliverableEvidence): Promise<Souple> {
+    const { ctx } = deux(evidence);
+    mocks.call.mockImplementation(async (m: string) => (m === 'documents.get' ? detail : { circuits: [] }));
+    mocks.callIfAllowed.mockResolvedValue({ editable: true, blocks: [] });
+    renderToStaticMarkup(createElement(ExpectedDocuments, { ctx, phaseKey: ctx.method.definition.phases[0].key }));
+    return mocks.fetchers[1]!();
+  }
+  const lus = () => mocks.callIfAllowed.mock.calls.map((c) => [c[1].documentId, c[1].versionId]);
+
+  it('déclaration simple : aucune lecture (ni fiche, ni blocs) ; visas sur la version courante : la seule version courante lue', async () => {
+    const r = await charge(VISA);
+    expect(mocks.call.mock.calls.map((c) => c[1].documentId)).not.toContain('note1');
+    expect(lus()).toEqual([['pv1', 'v2']]);
+    expect(r.sections.get('pv1')).toEqual({ current: 2, counts: new Map([[2, 0]]) });
+    expect(r.sections.has('note1')).toBe(false);
+  });
+
+  it('version identifiée (ou visas de la version validée) : la version validée est lue aussi', async () => {
+    await charge({ level: 'version' });
+    expect(lus()).toEqual([['pv1', 'v2'], ['pv1', 'v1']]);
+    mocks.callIfAllowed.mockReset();
+    mocks.fetchers = [];
+    await charge({ ...VISA, visaOf: 'validated' });
+    expect(lus()).toEqual([['pv1', 'v2'], ['pv1', 'v1']]);
   });
 });

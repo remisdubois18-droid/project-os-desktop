@@ -135,7 +135,10 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
           if (visas) circuits = await readCircuits(i.id);
           out.set(i.id, evidenceFactsOf(detail, circuits));
           const counts = new Map<number, number>();
-          for (const n of new Set([detail.currentVersion, detail.lastValidatedVersion])) {
+          // Version courante (montrée tant que la preuve n'est pas faite), et version validée seulement si elle peut faire preuve
+          // (niveau « version », ou visas de la version validée) : aucune lecture inutile (relecture j2b).
+          const byValidated = wanted.some((d) => d.id === i.methodElement && (evidenceOf(d).level === 'version' || (evidenceOf(d).level === 'visa' && evidenceOf(d).visaOf === 'validated')));
+          for (const n of new Set([detail.currentVersion, byValidated ? detail.lastValidatedVersion : null])) {
             if (n === null) continue;
             const count = await readSectionsToWrite(ctx.project.id, i.id, detail.versions.find((v) => v.version === n));
             if (count !== null) counts.set(n, count);
