@@ -13,14 +13,16 @@ import {
   type ReportFrozen,
   type ReportFrozenEntry,
   type ReportFrozenGaps,
+  type ReportFrozenMeasures,
   type ReportFrozenPart,
+  type ReportFrozenPiece,
   type ReportFrozenRisk,
   type ReportSnapshotItem,
 } from '../contracts/api/reports';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { snapshotItems } from '../domain/baselines';
-import { computeCockpit, type CockpitEntry } from '../domain/cockpit';
+import { computeCockpit, type CockpitEntry, type ProgressMeasures } from '../domain/cockpit';
 import { stateCategory } from '../domain/method-model';
 import type { ReportScope } from './since';
 
@@ -93,7 +95,17 @@ export function authorIncompleteParts(def: MethodDefinition, author: ReportAutho
 export function buildReportFrozen(
   def: MethodDefinition,
   items: readonly Item[],
-  p: { reportDate: string; phase: string | null; risks: ReportFrozenRisk[] | null; baselineGaps: ReportFrozenGaps | null; author: ReportAuthorReading },
+  p: {
+    reportDate: string;
+    phase: string | null;
+    risks: ReportFrozenRisk[] | null;
+    baselineGaps: ReportFrozenGaps | null;
+    author: ReportAuthorReading;
+    /** Tranche l3-4 (L3.7-b) : mesures de l'encart « Avancement » calculées sur les mêmes éléments (`computeProgressMeasures`). */
+    measures?: ProgressMeasures | undefined;
+    /** Tranche l3-4 (L3.8-d) : pièces choisies, déjà vérifiées par le service (documents du projet que l'auteur lit). */
+    pieces?: readonly ReportFrozenPiece[] | undefined;
+  },
 ): ReportFrozen {
   const c = computeCockpit(def, [...items], p.reportDate);
   return {
@@ -108,6 +120,25 @@ export function buildReportFrozen(
     risks: p.risks ? p.risks.slice(0, REPORT_SNAPSHOT_MAX).map((r) => ({ id: r.id, ref: cut(r.ref, REPORT_REF_MAX), title: cut(r.title, REPORT_TITLE_MAX), level: cutOrNull(r.level, LABEL_MAX), score: r.score })) : null,
     baselineGaps: p.baselineGaps ? { unit: p.baselineGaps.unit, lines: p.baselineGaps.lines.map((l) => ({ id: l.id, text: cut(l.text, GAP_TEXT_MAX) })) } : null,
     incompleteParts: authorIncompleteParts(def, p.author),
+    ...(p.measures ? { measures: frozenMeasures(p.measures) } : {}),
+    ...(p.pieces ? { pieces: p.pieces.map((x) => ({ id: x.id, ref: cut(x.ref, REPORT_REF_MAX), title: cut(x.title, REPORT_TITLE_MAX), version: x.version })) } : {}),
+  };
+}
+
+/**
+ * Mesures de la charge gardées avec un point (tranche l3-4, L3.7-b) : celles de `computeProgressMeasures`, sans le nombre
+ * d'éléments terminés (recompté sur le cliché réduit au lecteur) ; phrases bornées comme celles du contrat.
+ */
+export function frozenMeasures(m: ProgressMeasures): ReportFrozenMeasures {
+  const na = (x: { status: 'na'; reason: string }) => ({ status: 'na' as const, reason: cut(x.reason, 2000) });
+  return {
+    unit: cutOrNull(m.unit, LABEL_MAX),
+    scope: m.scope,
+    loadShare: m.loadShare.status === 'ok' ? { status: 'ok', ratio: m.loadShare.ratio, doneLoad: m.loadShare.doneLoad, plannedLoad: m.loadShare.plannedLoad } : na(m.loadShare),
+    unloaded: m.unloaded,
+    actual: m.actual.status === 'ok' ? { status: 'ok', value: m.actual.value, noTimes: m.actual.noTimes } : na(m.actual),
+    remaining: m.remaining.status === 'ok' ? { status: 'ok', value: m.remaining.value, unknown: m.remaining.unknown } : na(m.remaining),
+    notes: m.notes.slice(0, 50).map((n) => cut(n, 2000)),
   };
 }
 

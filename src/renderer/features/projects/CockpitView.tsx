@@ -3,6 +3,10 @@
  * prochaine réunion et prochain jalon, calculés à partir des données réelles (computeCockpit). Une méthode peut
  * composer son tableau de bord (UC-08, écart EC-13 : encarts choisis et ordonnés, listes de vues) ; sinon, disposition
  * par défaut.
+ *
+ * Mandat D-288, tranche l3-4 (L3.7-b, S31) : sous les quatre mesures de l'encart « Avancement », « Unité, date d'arrêté, exclusions et
+ * sources » montre chaque mesure en indicateur de comité (`committeeIndicators`, la fonction unique du noyau, la même que la
+ * photographie d'un point), sous le titre « Aujourd'hui » : le pilotage du jour, distinct de la photographie gardée par un point.
  */
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import type { DashboardBuiltinCard, DashboardCardDef } from '../../../core/contracts/method';
@@ -31,6 +35,8 @@ import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { plural } from '../../components/text';
 import { PARTIAL_READ_DASHBOARD_NOTE } from '../../../core/finance/earned-value';
 import { useReadsEachItem } from './reads-each-item';
+import { committeeIndicators } from '../../../core/reports/report-values';
+import type { CommitteeIndicators } from '../../../core/contracts/api/reports';
 import { callIfAllowed } from '../../components/permissions';
 import { BoardSpreadSection } from './BoardSpreadSection';
 import { DashboardExportButton } from '../../components/print/DashboardExportButton';
@@ -88,7 +94,31 @@ function ViewListCard({ card, index, ctx }: { card: Extract<DashboardCardDef, { 
  * mesure non calculable dit pourquoi, et les données absentes ou d'une autre unité sont dites sous la liste. `timesLoading` : le
  * tableau « Temps » est en cours de lecture.
  */
-function ProgressMeasuresList({ m, timesLoading }: { m: ProgressMeasures; timesLoading: boolean }) {
+/**
+ * Tranche l3-4 (L3.7-b, S31) : les mesures du jour en indicateurs de comité — unité, date d'arrêté, règle, exclusions et sources que
+ * le compte lit. Aucun calcul ici : `committeeIndicators` (noyau) met en forme les mesures déjà calculées.
+ */
+function TodayIndicators({ set }: { set: CommitteeIndicators }) {
+  return (
+    <details className="cockpit-indicators" data-testid="indicateurs-comite">
+      <summary>Unité, date d’arrêté, exclusions et sources</summary>
+      <p className="small muted" data-indicators-title="">
+        Aujourd’hui, arrêté au {formatDateFr(set.asOf)} : pilotage du jour. Un point d’avancement garde sa propre photographie (onglet « Points d’avancement »).
+      </p>
+      {/* Liste, et non `dl` : les quatre libellés des mesures (`.cockpit-measures dt`) restent les seuls de l'encart. */}
+      <ul className="small" data-indicators-list="">
+        {set.indicators.map((i) => (
+          <li key={i.key} data-indicator={i.key}>
+            <strong>{i.label}</strong> — Unité : {i.unit} · Arrêté au {formatDateFr(i.asOf)} · Règle : {i.rule} · Exclusions :{' '}
+            {i.exclusions.length > 0 ? i.exclusions.join(', ') : 'aucune'} · Sources : {i.sources.join(', ')}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function ProgressMeasuresList({ m, timesLoading, indicators }: { m: ProgressMeasures; timesLoading: boolean; indicators: CommitteeIndicators | null }) {
   const pct = (r: number) => `${Math.round(r * 100)} %`;
   const qty = (n: number) => `${formatAmount(n)} ${m.unit ?? ''}`.trim();
   const reading = <span className="muted">Lecture des temps saisis…</span>;
@@ -148,6 +178,7 @@ function ProgressMeasuresList({ m, timesLoading }: { m: ProgressMeasures; timesL
           </p>
         </>
       )}
+      {!timesLoading && indicators && <TodayIndicators set={indicators} />}
     </div>
   );
 }
@@ -366,6 +397,13 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const timesRead = times.error ? null : (times.data ?? null);
   const timesLoading = tracksLoad && !times.error && times.data === undefined;
   const measures = useMemo(() => computeProgressMeasures(ctx.method.definition, ctx.items, timesRead), [ctx.method.definition, ctx.items, timesRead]);
+  // Tranche l3-4 : mêmes mesures en indicateurs de comité du jour ; sources « que votre compte lit » s'il ne lit pas chaque élément
+  // (aide commune `useReadsEachItem`, la même que la phrase sous le titre du tableau de bord).
+  const readsEach = useReadsEachItem(ctx.project);
+  const indicators = useMemo(
+    () => (readsEach === null ? null : committeeIndicators({ asOf: today, progress: measures.done, measures, readerPartial: !readsEach })),
+    [today, measures, readsEach],
+  );
 
   const builtin: Record<DashboardBuiltinCard, () => ReactNode> = {
     avancement: () => (
@@ -393,7 +431,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
             })}
           </ul>
         )}
-        {cockpit.progress.length > 0 && <ProgressMeasuresList m={measures} timesLoading={timesLoading} />}
+        {cockpit.progress.length > 0 && <ProgressMeasuresList m={measures} timesLoading={timesLoading} indicators={indicators} />}
       </DashboardCard>
     ),
     'prochaine-action': () => (
