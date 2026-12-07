@@ -53,7 +53,11 @@ export type DeckSlide = Notes &
     | { kind: 'kpi'; title: string; value: string; unit?: string | undefined; detail?: string | undefined; measuredOn: string | null; source: string }
     /** Image (L2bis-B4, B5, B6, B8) : octets PNG ou JPEG ré-encodés ; `alt` : texte de remplacement (lecteur d'écran). */
     | { kind: 'image'; title: string; image: Uint8Array; alt: string; caption?: string | undefined }
-    | { kind: 'decision'; title: string; decisions: readonly DeckDecision[]; empty?: string | undefined }
+    /**
+     * Décisions reliées (L2bis-B9). `more` : ligne visible écrite après la dernière décision quand l'appelant a borné la liste
+     * (« … », puis ce texte), une seule fois, sur la dernière diapositive de la suite.
+     */
+    | { kind: 'decision'; title: string; decisions: readonly DeckDecision[]; empty?: string | undefined; more?: string | undefined }
   );
 
 export interface DeckPart {
@@ -190,8 +194,10 @@ function slideShapes(s: DeckSlide, img: PlacedImage | null): string {
       return heading(s.title) + textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, s.items.length ? s.items.map((i) => para(i, 1800, { bullet: true })).join('') : para(s.empty ?? '', 1800));
     case 'table':
       return heading(s.title) + (s.rows.length ? table(3, s.columns, s.rows, BODY_Y) : textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, para(s.empty ?? '', 1800)));
-    case 'decision':
-      return heading(s.title) + (s.decisions.length ? table(3, DECK_DECISION_COLUMNS, s.decisions.map(decisionRow), BODY_Y) : textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, para(s.empty ?? '', 1800)));
+    case 'decision': {
+      const rows = [...s.decisions.map(decisionRow), ...(s.more?.trim() ? [['…', s.more, '', '', '']] : [])];
+      return heading(s.title) + (rows.length ? table(3, DECK_DECISION_COLUMNS, rows, BODY_Y) : textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, para(s.empty ?? '', 1800)));
+    }
     case 'kpi': {
       const value = s.value.trim() ? s.value : MISSING;
       const unit = s.unit?.trim() ? ` ${s.unit.trim()}` : '';
@@ -218,7 +224,11 @@ export function paginateDeck(slides: readonly DeckSlide[]): DeckSlide[] {
     } else if (s.kind === 'table' && s.rows.length > DECK_ROWS_PER_SLIDE) {
       for (let i = 0; i < s.rows.length; i += DECK_ROWS_PER_SLIDE) out.push({ ...s, title: i === 0 ? s.title : `${s.title} (suite)`, rows: s.rows.slice(i, i + DECK_ROWS_PER_SLIDE) });
     } else if (s.kind === 'decision' && s.decisions.length > DECK_ROWS_PER_SLIDE) {
-      for (let i = 0; i < s.decisions.length; i += DECK_ROWS_PER_SLIDE) out.push({ ...s, title: i === 0 ? s.title : `${s.title} (suite)`, decisions: s.decisions.slice(i, i + DECK_ROWS_PER_SLIDE) });
+      // La ligne « … » de la borne (`more`) n'est écrite qu'après la dernière décision.
+      for (let i = 0; i < s.decisions.length; i += DECK_ROWS_PER_SLIDE) {
+        const last = i + DECK_ROWS_PER_SLIDE >= s.decisions.length;
+        out.push({ ...s, title: i === 0 ? s.title : `${s.title} (suite)`, decisions: s.decisions.slice(i, i + DECK_ROWS_PER_SLIDE), more: last ? s.more : undefined });
+      }
     } else out.push(s);
   }
   return out.slice(0, DECK_MAX_SLIDES);

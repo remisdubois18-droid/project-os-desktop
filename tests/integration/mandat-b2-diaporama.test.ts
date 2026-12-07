@@ -2,9 +2,9 @@
  * Mandat D-288, tranche B-2 (L2bis-B3, B4 à B6, B8 à B10) — essai d'intégration sur une application réelle et relecture par
  * des lecteurs **indépendants du produit** :
  * - `report.exportDeck` : le diaporama de comité porte une tuile d'avancement datée (« Arrêté au » jour de l'export, source)
- *   et des notes d'orateur sur chaque diapositive ; relu par python-pptx (bibliothèque MIT, essai seulement, jamais une
- *   dépendance du produit ; essai sauté et dit si absente) et par le lecteur des notes du produit (`slideNotes`, aller-retour) ;
- *   ouvert par LibreOffice si installé ;
+ *   et **aucune note d'orateur** (notes générées sur demande seulement : relecture, réserve 4) ; relu par python-pptx
+ *   (bibliothèque MIT, essai seulement, jamais une dépendance du produit ; essai sauté et dit si absente) et par le lecteur des
+ *   notes du produit (`slideNotes`) ; ouvert par LibreOffice si installé ;
  * - accès limité : un compte qui ne lit que les actions n'obtient ni la décision qu'il ne lit pas, ni son compte dans la tuile ;
  * - briques images et décision : un paquet avec graphique, frise, photo et schéma (octets réellement ré-encodés par la fenêtre,
  *   relevés par TB-7), une décision reliée et des notes, écrit par l'archive du produit, relu par python-pptx et LibreOffice ;
@@ -20,7 +20,8 @@ import { ZipWriter } from '../../src/backend/util/zip';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { formatDateFr, toIsoDate } from '../../src/core/domain/dates';
 import { buildDeckParts, type DeckSlide } from '../../src/core/presentations/deck-build';
-import { DECK_PROGRESS_SOURCE } from '../../src/core/reports';
+import { buildCommunicationContext } from '../../src/core/communications';
+import { DECK_PROGRESS_SOURCE, reportDeckSlides } from '../../src/core/reports';
 import { STORED_JPEG_PASTED, STORED_PNG_PASTED, STORED_PNG_TRANSPARENT } from '../fixtures/tableau-blanc/images-rangees';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -77,7 +78,7 @@ async function setup() {
 }
 
 describe('Mandat B-2 — diaporama de comité relu par un lecteur indépendant', () => {
-  it('KPI daté et notes d’orateur sur chaque diapositive ; mêmes notes pour le lecteur du produit ; LibreOffice l’ouvre', async (t) => {
+  it('KPI daté ; aucune note d’orateur par défaut (python-pptx et le lecteur du produit) ; LibreOffice l’ouvre', async (t) => {
     const bin = python();
     if (!bin) {
       t.skip();
@@ -90,13 +91,9 @@ describe('Mandat B-2 — diaporama de comité relu par un lecteur indépendant',
     expect(slides).toHaveLength(10);
     const kpi = slides.find((s) => s.texts[0] === 'Avancement')!;
     expect(kpi.texts).toEqual(['Avancement', '0 %', '0 élément terminé sur 2', `Arrêté au ${today}`, `Source : ${DECK_PROGRESS_SOURCE}`]);
-    expect(kpi.notes).toContain(`Avancement mesuré le ${today} (jour de l’export), et non au jour du point (19/11/2026).`);
-    for (const s of slides) expect(s.notes, s.texts[0]).toMatch(/\S/);
-    expect(slides[0]!.notes).toBe(`Rapport du point d’avancement du 19/11/2026, exporté le ${today}.\nMême contenu que le rapport Word de ce point.`);
-    // Aller-retour : le lecteur de séance du produit (notes en console seulement, D-42) lit les mêmes notes.
-    expect(slideNotes(r.written.path)).toEqual(slides.map((s) => s.notes));
-    // Les notes ne sont jamais sur la diapositive.
-    expect(slides.flatMap((s) => s.texts).some((x) => x.includes('jour de l’export'))).toBe(false);
+    // Par défaut, aucune note : rien de plus ne voyage avec le fichier diffusé (choix de la session, à confirmer).
+    expect(slides.map((s) => s.notes)).toEqual(Array.from({ length: 10 }, () => null));
+    expect(slideNotes(r.written.path)).toEqual(Array.from({ length: 10 }, () => null));
     const lo = soffice();
     if (lo) {
       openWithLibreOffice(lo, r.written.path, w.out);
@@ -176,6 +173,30 @@ describe('Mandat B-2 — briques images, décision et notes relues hors du produ
       expect((readFileSync(join(dir, 'briques.pdf')).toString('latin1').match(/\/Subtype\s*\/Image/g) ?? []).length).toBeGreaterThanOrEqual(3);
     } else t.annotate('LibreOffice absent : ouverture non essayée');
   }, 180_000);
+
+  it('notes générées sur demande (`speakerNotes`) : une note par diapositive, provenance exacte des écarts, jamais sur la diapositive', (t) => {
+    const bin = python();
+    if (!bin) {
+      t.skip();
+      return;
+    }
+    const context = buildCommunicationContext({
+      projectName: 'Tablettes',
+      today: '2026-12-07',
+      calendarOf: null,
+      cockpit: { progress: [], overdue: [], blocked: [], nextAction: null, pendingDecisions: [], nextMeeting: null },
+      report: { weather: '☀ Bon', weatherNote: null, since: [], sinceEmpty: 'Premier point : rien à comparer.', gaps: ['Budget au 19/11/2026 : prévu 10 €, commandé 0 €, payé 0 €'] },
+    } as Parameters<typeof buildCommunicationContext>[0]);
+    const dir = mkdtempSync(join(tmpdir(), 'mandat-b2-notes-'));
+    const file = join(dir, 'notes.pptx');
+    write(file, reportDeckSlides({ projectLabel: 'Tablettes', reportDate: '2026-11-19', context, overdue: [], speakerNotes: true }));
+    const slides = readIndependently(bin, file);
+    expect(slides).toHaveLength(10);
+    for (const x of slides) expect(x.notes, x.texts[0]).toMatch(/\S/);
+    expect(slides.find((x) => x.texts[0] === 'Écarts')!.notes).toBe('Écarts de dates relus à l’export, le 07/12/2026, par rapport à la référence du point ; budget au jour du point (19/11/2026).');
+    expect(slideNotes(file)).toEqual(slides.map((x) => x.notes));
+    expect(slides.flatMap((x) => x.texts).some((x) => x.includes('jour de l’export') || x.includes('relus à l’export'))).toBe(false);
+  });
 
   it('panne : une photo hostile (texte déguisé) arrête tout ; aucun fichier écrit', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mandat-b2-panne-'));
