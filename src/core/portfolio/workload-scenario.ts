@@ -418,7 +418,7 @@ function itemSpan(input: WorkloadProjectInput, item: Item): { start: string | nu
 }
 
 /** Écrit, dans la copie, une période du planning (rôles début, échéance, date unique), seulement dans les champs déjà datés. */
-function writeSpan(input: WorkloadProjectInput, item: Item, start: string, end: string): void {
+export function writeSpan(input: WorkloadProjectInput, item: Item, start: string, end: string): void {
   const roles = findType(input.def, item.typeKey)?.roles;
   if (!roles) return;
   if (roles.start && isIsoDate(item.fields[roles.start])) item.fields[roles.start] = start;
@@ -427,7 +427,7 @@ function writeSpan(input: WorkloadProjectInput, item: Item, start: string, end: 
 }
 
 /** Fin d'un projet vue par la simulation : dernière fin du planning des éléments lus non annulés ; `null` sans élément daté. */
-function projectEnd(input: WorkloadProjectInput, items: readonly Item[]): string | null {
+export function projectEnd(input: WorkloadProjectInput, items: readonly Item[]): string | null {
   let last: string | null = null;
   for (const i of items) {
     if (i.deletedAt) continue;
