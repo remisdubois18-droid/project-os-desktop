@@ -1,4 +1,7 @@
-/** Liste des résultats de la recherche (T10) : motif ARIA « listbox » ; aucune couleur seule ne porte le sens. */
+/**
+ * Liste des résultats de la recherche (T10) : motif ARIA « listbox » ; aucune couleur seule ne porte le sens. Une version d'un
+ * document (X-S) montre le titre du document, puis « Version n · état des visas » et le projet, puis l'extrait de son texte.
+ */
 import type { SearchHit } from '../../../core/contracts/api/search';
 import { KIND_LABEL, KIND_ORDER, STATE_LABEL } from './search-messages';
 
@@ -56,7 +59,7 @@ export function SearchResults({
                   {h.state && <span className="badge search-state">{STATE_LABEL[h.state]}</span>}
                 </span>
                 <span className="small muted search-option-meta">
-                  {[h.kind === 'card' || h.kind === 'meeting' ? h.typeLabel : '', h.kind === 'comment' || h.kind === 'case' ? `sur la carte « ${h.title} »` : '', h.kind === 'project' ? '' : h.projectName ?? '']
+                  {[h.kind === 'card' || h.kind === 'meeting' || h.kind === 'document' ? h.typeLabel : '', h.kind === 'comment' || h.kind === 'case' ? `sur la carte « ${h.title} »` : '', h.kind === 'project' ? '' : h.projectName ?? '']
                     .filter((x) => x !== '')
                     .join(' · ')}
                 </span>

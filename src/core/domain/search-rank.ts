@@ -9,7 +9,8 @@
  *
  * Score (chiffres de poids, justifiés) : pour chaque mot de la requête, on garde la **meilleure** contribution parmi les champs
  * où il est trouvé ; contribution = poids du champ × poids de la correspondance ; le score est la somme sur les mots.
- * - champ : titre ou nom 40 ; référence ou code 30 ; description, responsable ou type 20 ; note, commentaire ou case 10.
+ * - champ : titre ou nom 40 ; référence ou code 30 ; description, responsable ou type 20 ; note, commentaire, case ou texte d'une
+ *   version de document (`content`, mandat D-288 X-S) 10.
  *   Raison : ce que la personne a choisi pour nommer l'objet passe avant ce qu'elle a écrit à son sujet, et un texte long
  *   (note, commentaire) trouve plus facilement un mot par hasard.
  * - correspondance : mot entier 3 ; début de mot 2 ; morceau de mot 1. Raison : « réunion » est plus sûr que « réuni », qui l'est
@@ -19,7 +20,7 @@
  */
 import type { MatchKind } from './search-text';
 
-export type SearchField = 'title' | 'name' | 'ref' | 'code' | 'description' | 'assignee' | 'type' | 'note' | 'comment' | 'case';
+export type SearchField = 'title' | 'name' | 'ref' | 'code' | 'description' | 'assignee' | 'type' | 'note' | 'comment' | 'case' | 'content';
 
 export const FIELD_WEIGHT: Record<SearchField, number> = {
   title: 40,
@@ -32,6 +33,8 @@ export const FIELD_WEIGHT: Record<SearchField, number> = {
   note: 10,
   comment: 10,
   case: 10,
+  /** Texte d'une version d'un document (X-S) : un texte long, comme une note. */
+  content: 10,
 };
 
 export const KIND_WEIGHT: Record<MatchKind, number> = { word: 3, prefix: 2, part: 1 };
