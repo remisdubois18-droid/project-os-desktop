@@ -10,10 +10,16 @@
  *   d'écrit ; conflit de révision au rattachement.
  * - Météo seule : comportement d'avant (aucune annexe, aucune clé `annex`).
  * - Situation 31 : point de janvier diffusé ; données corrigées en mars ; l'édition reste la même (empreinte), la photographie aussi.
+ * - Relecture B1 : diffusion en PDF puis en Word puis de nouveau en PDF, par les étapes de l'écran (`storeExport`, `editionDocument`) sur
+ *   l'application réelle : le Word est un nouveau document (jamais une version refusée après l'écriture du fichier), le second PDF la
+ *   version 2 du document PDF ; document archivé → nouveau document.
+ * - Relecture B2 : effet mesuré d'une diffusion sur l'avancement (`computeCockpit`, `frozenCockpit` du point suivant) : un document
+ *   « En rédaction » de plus ; une nouvelle version ne change rien ; une édition validée puis rediffusée est « à examiner ».
+ * - Relecture R1 : fichier de la version altéré ou disparu avant le rattachement → refus, rien d'écrit. R2 : 51e édition refusée.
  * - Accès limité : Bob (actions seulement) — éditions et pièces ajoutées vides, aucun refus inscrit ; Véra (chaque élément vivant) —
  *   aucune mention de suppression ; lecteur de tout le projet — « 1 édition supprimée », sans titre.
  */
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,7 +28,12 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
+import { REPORT_EDITIONS_MAX } from '../../src/core/contracts/api/reports';
+import { documentReviewSignal } from '../../src/core/documents/columns';
 import { withRecommendedDocuments } from '../../src/core/documents/recommended';
+import { computeCockpit } from '../../src/core/domain/cockpit';
+import { frozenCockpit } from '../../src/core/reports';
+import { attachEdition, editionDocument, storeExport, type Caller, type ExportKind } from '../../src/renderer/features/reports/diffuse-steps';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -58,7 +69,7 @@ async function world() {
   const ailleurs = await app.call('documents.importFile', { projectId: other.id, typeKey: 'document', sourcePath: pdf('ailleurs.pdf', 1), title: 'Document d’un autre projet' });
   const out = mkdtempSync(join(tmpdir(), 'l3-4b-edition-'));
   const point = await app.call('report.create', { projectId: p.id, reportDate: JAN, weather: 'watch', weatherNote: 'Comité de janvier', pieces: [plan.item.id] });
-  return { app, printer, p, other, a1, a2, plan, recette, ailleurs, out, point };
+  return { app, printer, def, p, other, a1, a2, plan, recette, ailleurs, out, point };
 }
 type W = Awaited<ReturnType<typeof world>>;
 
@@ -291,4 +302,108 @@ describe('mandat-l3-4b — édition diffusée et pièces ajoutées après le poi
     expect(denials(w)).toBe(m);
     await w.app.call('access.selectAccount', { accountId: camille.id });
   }, 120_000);
+
+  /** « Diffuser » par les étapes de l'écran, sur l'application réelle : document choisi comme l'écran le choisit (relecture B1). */
+  async function diffuseAs(w: W, kind: ExportKind, name: string) {
+    const call = ((m: never, prm: never) => w.app.call(m, prm)) as unknown as Caller;
+    const annex = (await w.app.call('report.get', { id: w.point.id })).annex;
+    const versionable = new Set((await w.app.call('documents.list', { projectId: w.p.id })).filter((d) => !d.archived && !d.item.deletedAt).map((d) => d.item.id));
+    const documentId = editionDocument(annex, kind, versionable);
+    const stored = await storeExport(call, { projectId: w.p.id, report: w.point, kind, typeKey: 'document', documentId, target: { path: join(w.out, name), replaceConfirmed: false }, sections: [] });
+    await attachEdition(call, w.point.id, stored);
+    return { documentId, stored };
+  }
+
+  it('relecture B1 : PDF puis Word puis PDF — le Word est un nouveau document, le second PDF la version 2 ; document archivé → nouveau document', async () => {
+    const w = await world();
+    const pdf1 = await diffuseAs(w, 'pdf', 'a.pdf');
+    expect(pdf1.documentId).toBeNull();
+    const word1 = await diffuseAs(w, 'word', 'b.docx');
+    expect(word1.documentId).toBeNull();
+    expect(word1.stored.documentId).not.toBe(pdf1.stored.documentId);
+    const pdf2 = await diffuseAs(w, 'pdf', 'c.pdf');
+    expect(pdf2.documentId).toBe(pdf1.stored.documentId);
+    expect(pdf2.stored.version).toBe(2);
+    const word2 = await diffuseAs(w, 'word', 'd.docx');
+    expect(word2.documentId).toBe(word1.stored.documentId);
+    expect(word2.stored.version).toBe(2);
+    const got = await w.app.call('report.get', { id: w.point.id });
+    expect(got.annex!.editions.map((e) => [e.documentId, e.version, e.fileName.slice(-4)])).toEqual([
+      [pdf1.stored.documentId, 1, '.pdf'],
+      [word1.stored.documentId, 1, 'docx'],
+      [pdf1.stored.documentId, 2, '.pdf'],
+      [word1.stored.documentId, 2, 'docx'],
+    ]);
+    // Document PDF archivé : il n'accepte plus de version ; la diffusion suivante en PDF range un nouveau document.
+    await w.app.call('documents.setArchived', { documentId: pdf1.stored.documentId, archived: true });
+    const pdf3 = await diffuseAs(w, 'pdf', 'e.pdf');
+    expect(pdf3.documentId).toBeNull();
+    expect(pdf3.stored.documentId).not.toBe(pdf1.stored.documentId);
+    expect((await w.app.call('report.get', { id: w.point.id })).annex!.editions).toHaveLength(5);
+  }, 120_000);
+
+  it('relecture B2 : une diffusion ajoute un document « En rédaction » à l’avancement ; une nouvelle version ne change rien ; validée puis rediffusée → « à examiner »', async () => {
+    const w = await world();
+    const documents = async () => computeCockpit(w.def as never, await w.app.call('items.list', { projectId: w.p.id }), '2027-01-20').progress.find((x) => x.typeKey === 'document')!;
+    const before = await documents();
+    expect(before).toMatchObject({ total: 2, open: 2, done: 0 });
+    const first = await diffuseAs(w, 'pdf', 'a.pdf');
+    const after = await documents();
+    // Effet dit dans la fenêtre, la note et le guide (choix de la session, à confirmer) : un document ouvert de plus.
+    expect(after).toMatchObject({ total: 3, open: 3, done: 0 });
+    const doc = await w.app.call('documents.get', { documentId: first.stored.documentId });
+    expect(doc.item.state).toBe('en_redaction');
+    expect(doc.stateLabel).toBe('En rédaction');
+    expect(documentReviewSignal(doc)).toBeNull();
+    // Point suivant : ses valeurs figées comptent l'édition (même règle `progressOfType`).
+    const next = await w.app.call('report.create', { projectId: w.p.id, reportDate: '2027-02-11', weather: 'good', weatherNote: '' });
+    const nextGot = await w.app.call('report.get', { id: next.id });
+    expect(frozenCockpit(nextGot.frozen!, nextGot.snapshot).progress.find((x) => x.typeKey === 'document')).toMatchObject({ total: 3, open: 3 });
+    // Nouvelle version du même document : l'avancement ne change pas.
+    await diffuseAs(w, 'pdf', 'b.pdf');
+    expect(await documents()).toEqual(after);
+    // Une personne valide l'édition (sa décision), puis le point est rediffusé : la nouvelle version la signale « à examiner ».
+    await w.app.call('items.transition', { id: doc.item.id, rev: (await w.app.call('items.get', { id: doc.item.id })).rev, to: 'valide' });
+    await diffuseAs(w, 'pdf', 'c.pdf');
+    const listed = (await w.app.call('documents.list', { projectId: w.p.id })).find((d) => d.item.id === doc.item.id)!;
+    expect(listed.awaitingReview).toBe(true);
+    expect(documentReviewSignal(listed)).not.toBeNull();
+  }, 120_000);
+
+  it('relecture R1 : fichier de la version altéré puis disparu avant le rattachement → refus, rien d’écrit', async () => {
+    const w = await world();
+    const before = rowOf(w, w.point.id);
+    const v = (await w.app.call('documents.get', { documentId: w.recette.item.id })).versions[0]!;
+    chmodSync(v.absolutePath, 0o644);
+    writeFileSync(v.absolutePath, Buffer.concat([readFileSync(v.absolutePath), Buffer.from('%altere\n')]));
+    const upd = () => w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité de janvier', rev: w.point.rev, edition: { documentId: w.recette.item.id, versionId: v.id } });
+    await expect(upd()).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('a disparu ou a été altéré') });
+    expect(rowOf(w, w.point.id)).toEqual(before);
+    rmSync(v.absolutePath, { force: true });
+    await expect(upd()).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('a disparu ou a été altéré') });
+    expect(rowOf(w, w.point.id)).toEqual(before);
+  }, 90_000);
+
+  it(`relecture R2 : ${REPORT_EDITIONS_MAX} éditions au plus — la suivante est refusée, rien d’écrit`, async () => {
+    const w = await world();
+    const src = join(env.root, 'sources');
+    const versions: string[] = [w.recette.versions[0]!.id];
+    for (let i = 2; i <= REPORT_EDITIONS_MAX + 1; i++) {
+      const f = join(src, `recette-${i}.pdf`);
+      writeFileSync(f, Buffer.concat([makePdf(1), Buffer.from(`%${i}\n`)]));
+      const d = await w.app.call('documents.importVersion', { documentId: w.recette.item.id, sourcePath: f });
+      versions.push(d.versions.find((x) => x.version === i)!.id);
+    }
+    let rev = w.point.rev;
+    for (const versionId of versions.slice(0, REPORT_EDITIONS_MAX)) {
+      rev = (await w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité de janvier', rev, edition: { documentId: w.recette.item.id, versionId } })).rev;
+    }
+    expect((await w.app.call('report.get', { id: w.point.id })).annex!.editions).toHaveLength(REPORT_EDITIONS_MAX);
+    const kept = rowOf(w, w.point.id);
+    await expect(w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité de janvier', rev, edition: { documentId: w.recette.item.id, versionId: versions[REPORT_EDITIONS_MAX]! } })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining(`${REPORT_EDITIONS_MAX} éditions diffusées au plus`),
+    });
+    expect(rowOf(w, w.point.id)).toEqual(kept);
+  }, 240_000);
 });

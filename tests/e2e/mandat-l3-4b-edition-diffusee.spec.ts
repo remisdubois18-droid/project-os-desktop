@@ -3,6 +3,8 @@
  * fait le point de janvier, le **diffuse** (« Diffuser… », PDF par défaut, phrase « Ce n'est pas une approbation »), ajoute une pièce
  * après le point, consulte l'édition diffusée dans la visionneuse ; les données sont corrigées en mars ; l'application est fermée puis
  * rouverte : l'édition, la pièce ajoutée et la photographie de janvier sont là, identiques.
+ * Relecture B1-B2 : seconde diffusion en Word — la fenêtre dit « nouvelle version » pour le PDF et « nouveau document » pour le Word,
+ * et ce que le nouveau document change à l'avancement ; le Word est rangé comme nouveau document (aucune version refusée).
  * Panne : le point est modifié entre l'ouverture de la fenêtre et le rattachement (révision périmée) : refus dit, l'édition est rangée
  * mais pas rattachée ; « Réessayer le rattachement » la rattache sans second export ni second import.
  */
@@ -92,6 +94,9 @@ test('situation 31 : point de janvier diffusé, pièce ajoutée, édition consul
   const dialog = page.getByRole('dialog', { name: 'Diffuser le rapport du point du 14/01/2027' });
   await expect(dialog).toContainText('Ce n’est pas une approbation');
   await expect(dialog.getByRole('radio', { name: 'PDF' })).toBeChecked();
+  await expect(dialog.locator('[data-diffuse-place]')).toHaveAttribute('data-diffuse-place', 'new');
+  await expect(dialog.locator('[data-diffuse-progress]')).toContainText('créé à l’état « En rédaction »');
+  await expect(dialog.locator('[data-diffuse-progress]')).toContainText('dont le pourcentage baisse');
   await shot(page, 'mandat-l3-4b-01-diffuser', { hideNotifications: true });
   await dialog.getByRole('button', { name: 'Diffuser', exact: true }).click();
   await expect(dialog.locator('[data-diffuse-done]')).toContainText('Édition rattachée au point');
@@ -127,6 +132,26 @@ test('situation 31 : point de janvier diffusé, pièce ajoutée, édition consul
   await expect(photo.locator('[data-report-pieces]')).not.toContainText('Cahier de recette');
   const janvier = await photo.locator('.report-indicators').innerText();
 
+  // Relecture B1-B2 : seconde diffusion, en Word. PDF choisi : « nouvelle version » ; Word : « nouveau document », compté dans
+  // l'avancement. Le Word est rangé comme nouveau document : aucune version refusée après l'écriture du fichier.
+  const outWord = join(s.root, 'edition-janvier.docx');
+  await stubSave(app, outWord);
+  await tab.getByRole('button', { name: 'Diffuser le rapport du point du 14/01/2027' }).click();
+  await expect(dialog.locator('[data-diffuse-place]')).toHaveAttribute('data-diffuse-place', 'version');
+  await expect(dialog.locator('[data-diffuse-progress]')).toContainText('Une nouvelle version ne change ni l’état du document ni l’encart « Avancement »');
+  await dialog.getByRole('radio', { name: 'Word (DOCX)' }).check();
+  await expect(dialog.locator('[data-diffuse-place]')).toContainText('Format Word (DOCX) : aucune édition de ce point dans ce format ne peut recevoir une version');
+  await expect(dialog.locator('[data-diffuse-progress]')).toContainText('dont le pourcentage baisse');
+  await dialog.getByRole('button', { name: 'Diffuser', exact: true }).click();
+  await expect(dialog.locator('[data-diffuse-done]')).toContainText('version 1');
+  await dialog.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
+  await expect(dialog).toBeHidden();
+  const deux = (await api<Got>(page, 'report.get', { id: point.id })).annex!.editions;
+  expect(deux).toHaveLength(2);
+  expect(deux[1]!.documentId).not.toBe(deux[0]!.documentId);
+  expect(deux[1]!.sha256).toBe(createHash('sha256').update(readFileSync(outWord)).digest('hex'));
+  await expect(photo.locator('[data-report-editions] li[data-edition]')).toHaveCount(2);
+
   // Mars : temps saisis, l'autre action terminée.
   const claire = (await api<{ people: { id: string; name: string }[] }>(page, 'people.add', { name: 'Claire' })).people.find((x) => x.name === 'Claire')!.id;
   await api(page, 'timesheets.setFor', { projectId: project.id, personId: claire, entries: [{ itemId: a2.id, day: '2027-03-01', quantity: 3 }] });
@@ -149,7 +174,8 @@ test('situation 31 : point de janvier diffusé, pièce ajoutée, édition consul
   expect(await photo2.locator('.report-indicators').innerText()).toBe(janvier);
   await expect(photo2.locator('[data-report-editions]')).toContainText('Version 1 — ');
   await expect(photo2.locator('[data-report-added-pieces]')).toContainText('Cahier de recette (version 1)');
-  await photo2.getByRole('button', { name: 'Consulter l’édition diffusée, version 1' }).click();
+  await expect(photo2.locator('[data-report-editions] li[data-edition]')).toHaveCount(2);
+  await photo2.getByRole('button', { name: 'Consulter l’édition diffusée, version 1' }).first().click();
   await expect(photo2.locator('[data-viewer] canvas, [data-viewer] img').first()).toBeVisible({ timeout: 30_000 });
   await shot(page, 'mandat-l3-4b-03-reouverture', { hideNotifications: true });
   expect(erreurs).toEqual([]);

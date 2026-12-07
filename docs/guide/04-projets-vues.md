@@ -1230,9 +1230,14 @@ vous remplissez le point reste affiché avec ce qui lui arrive : décochez-le po
 
 **Diffuser…**, sur chaque point (si votre compte peut changer le point et ranger des documents dans le projet), garde l’**édition
 diffusée** avec le point : choisissez le format (PDF par défaut, Word ou diaporama) et l’emplacement du fichier ; Project OS écrit
-l’export, le range comme document du projet (le premier type « document » de la méthode ; une nouvelle diffusion du même point en
-fait une nouvelle version), vérifie que le fichier rangé a la même empreinte que le fichier écrit, puis le rattache au point. Ce
-n’est pas une approbation : aucun état, aucun visa ni aucune décision n’est posé. Si le rattachement échoue (point modifié entre-temps,
+l’export, le range comme document du projet (le premier type « document » de la méthode ; une nouvelle diffusion du même point
+**dans le même format** en fait une nouvelle version du même document, sauf s’il est archivé ; dans un autre format, c’est un nouveau
+document, la fenêtre le dit), vérifie que le fichier rangé a la même empreinte que le fichier écrit, puis le rattache au point. Ce
+n’est pas une approbation : aucun état, aucun visa ni aucune décision n’est posé. Le document rangé est pourtant un document
+ordinaire, créé à l’état initial de son type (« En rédaction » dans les méthodes de la bibliothèque) : il compte dans l’encart
+« Avancement » (un document ouvert de plus, dont le pourcentage baisse, à l’écran, dans l’export du tableau de bord et dans les
+valeurs figées des points suivants) tant que personne ne change son état ; la fenêtre le rappelle. Ne changez son état que si c’est
+votre décision ; une fois validé, une nouvelle diffusion le fait apparaître dans « Documents à examiner ». Si le rattachement échoue (point modifié entre-temps,
 par exemple), le fichier reste rangé et **Réessayer le rattachement** le rattache sans exporter ni ranger de nouveau. Dans **Voir la
 photographie**, la partie « Éditions diffusées » donne chaque version (fichier, date, début de l’empreinte) et **Consulter** l’ouvre
 dans la visionneuse. **Ajouter des pièces…** lie au point, après coup, d’autres documents du projet : ce sont les « Pièces ajoutées
