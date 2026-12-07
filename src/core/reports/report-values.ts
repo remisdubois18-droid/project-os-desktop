@@ -14,18 +14,42 @@
  * - L3.8-h : un point sans valeurs figées est dit « historique incomplet » ; rien n'est complété avec la date du jour.
  * - Relecture du 2026-12-07 : R1, les parties qu'un auteur à la lecture partielle ne pouvait pas voir entières (`incompleteParts`)
  *   restent « à compléter » pour tout lecteur, et `AUTHOR_PARTIAL_SCOPE` le dit (sur le modèle de la mention m6 du budget) ; R5,
- *   aucun nom n'est gardé : ni « retards du responsable », ni colonne « Responsable » au diaporama d'un point (`pointDeckSlides`).
+ *   aucun nom n'est gardé : ni « retards du responsable », ni colonne « Responsable » au diaporama d'un point.
+ *
+ * MANDAT-AUTONOMIE, tranche l3-4 (D-288 ; L3.7-b, L3.8-d, S31, L2bis-B9) :
+ * - `committeeIndicators` est la **seule** fonction qui met en indicateurs de comité (valeur, unité, date d'arrêté, règle,
+ *   exclusions, sources lisibles par le lecteur) les mesures de l'encart « Avancement » : celles du jour (écran) comme la
+ *   photographie d'un point (rapport, exports) ;
+ * - `pointDeckInput` remplace l'adaptation après coup du diaporama d'un point : retards inconnus, colonne « Responsable »,
+ *   décisions figées reliées à leurs objets, indicateurs et pièces passent par les options de `reportDeckSlides` ;
+ * - `pointAnnexBlocks` : indicateurs et pièces du point ajoutés au texte des fichiers Word et PDF (même texte pour les deux).
  */
 import { buildCommunicationContext, type ContextInput, type ContextRisk } from '../communications/context';
 import { TO_COMPLETE, type CommunicationContext } from '../communications/model';
-import type { ProgressReportSummary, ReportBudgetTotals, ReportContextValues, ReportFrozen, ReportFrozenEntry, ReportFrozenGaps, ReportFrozenPart, ReportSnapshotItem } from '../contracts/api/reports';
+import type { Block } from '../communications/render';
+import type {
+  CommitteeIndicator,
+  CommitteeIndicators,
+  ProgressReportSummary,
+  ReportBudgetTotals,
+  ReportContextValues,
+  ReportFrozen,
+  ReportFrozenEntry,
+  ReportFrozenGaps,
+  ReportFrozenMeasures,
+  ReportFrozenPart,
+  ReportFrozenPiece,
+  ReportSnapshotItem,
+} from '../contracts/api/reports';
 import type { BaselineComparison } from '../contracts/entities';
-import { progressOfType, type Cockpit, type CockpitEntry } from '../domain/cockpit';
+import { progressOfType, type Cockpit, type CockpitEntry, type TypeProgress } from '../domain/cockpit';
 import { formatDateFr } from '../domain/dates';
+import { plural } from '../domain/text';
 import { workdayGap } from '../domain/workday-spans';
 import type { WorkCalendar } from '../domain/workdays';
 import { formatAmount } from '../finance/format';
-import type { DeckSlide } from '../presentations/deck-build';
+import { unknownRemainingText } from '../timesheets/summary';
+import { pieceLine, type ReportDeckInput } from './deck';
 import { sinceLastReport, type ReportScope } from './since';
 import { weatherText } from './weather';
 
@@ -151,9 +175,12 @@ export function reportContextValues(input: ReportValuesInput): ReportContextValu
  * droits) ; risques et écarts seulement s'il lit ces sections (décisions à blanc du serveur). Prochaine action ou réunion
  * illisible : absente (« à compléter »), jamais remplacée par une autre.
  */
-export function readableFrozen(f: ReportFrozen, readable: ReadonlySet<string>, sections: { risks: boolean; baseline: boolean }): ReportFrozen {
+export function readableFrozen(f: ReportFrozen, readable: ReadonlySet<string>, sections: { risks: boolean; baseline: boolean; measures?: boolean }): ReportFrozen {
   const keep = (e: ReportFrozenEntry | null) => (e && readable.has(e.id) ? e : null);
   const list = (l: readonly ReportFrozenEntry[]) => l.filter((e) => readable.has(e.id));
+  // Tranche l3-4 : mesures de la charge (sommes sur tout ce que lisait l'auteur) rendues seulement à un lecteur qui lit chaque
+  // élément du projet (`measures`, décidé par le serveur) ; une méthode qui ne suit pas la charge n'a aucune somme à taire.
+  const measures = f.measures === undefined ? {} : { measures: f.measures && (sections.measures || f.measures.unit === null) ? f.measures : null };
   return {
     asOf: f.asOf,
     phase: f.phase,
@@ -166,6 +193,8 @@ export function readableFrozen(f: ReportFrozen, readable: ReadonlySet<string>, s
     risks: sections.risks && f.risks ? f.risks.filter((r) => readable.has(r.id)) : null,
     baselineGaps: sections.baseline && f.baselineGaps ? { unit: f.baselineGaps.unit, lines: f.baselineGaps.lines.filter((l) => l.id === null || readable.has(l.id)) } : null,
     incompleteParts: f.incompleteParts,
+    ...measures,
+    ...(f.pieces === undefined ? {} : { pieces: f.pieces.filter((x) => readable.has(x.id)) }),
   };
 }
 
@@ -238,19 +267,168 @@ export function pointCommunicationContext(p: {
   return toComplete(context, ['retards_responsable', ...f.incompleteParts.flatMap((part) => PART_VARIABLES[part])]);
 }
 
+/* ------------------------------------------------------------------ indicateurs de comité (tranche l3-4, L3.7-b) */
+
+/** Mesures de la charge d'un point non communiquées au lecteur : il ne lit pas chaque élément du projet. */
+export const INDICATOR_MEASURES_WITHHELD =
+  'Mesures de la charge arrêtées sur tout le projet : votre compte ne lit pas chaque élément, elles ne vous sont pas communiquées.';
+/** Point enregistré avant la conservation des mesures de la charge : elles ne sont pas remplacées par celles du jour. */
+export const INDICATOR_MEASURES_NOT_KEPT =
+  'Mesures de la charge non conservées pour ce point (enregistré avant leur conservation) : Project OS ne les remplace pas par celles d’aujourd’hui.';
+/** Valeur d'un point dont l'auteur ne lisait pas tout ce qui y entre (relecture R1 de la tranche l3-1). */
+export const INDICATOR_AUTHOR_PARTIAL = 'À compléter : l’auteur de ce point ne lisait pas tout le projet.';
+
+const percent = (r: number) => `${Math.round(r * 100)} %`;
+const quantity = (n: number, unit: string) => `${formatAmount(n)} ${unit}`;
+
+export interface CommitteeIndicatorsInput {
+  /** Date d'arrêté, `AAAA-MM-JJ` : le jour (écran) ou le jour du point (photographie). */
+  asOf: string;
+  /** Éléments terminés par type (règle de l'encart, `typeProgress`), sur les éléments que le lecteur lit. */
+  progress: readonly TypeProgress[];
+  /**
+   * Mesures de la charge (`computeProgressMeasures` du jour, ou figées au point) ; `undefined` : non conservées (point plus ancien) ;
+   * `null` : non communiquées au lecteur (il ne lit pas chaque élément).
+   */
+  measures: ReportFrozenMeasures | null | undefined;
+  /** Le lecteur ne lit pas chaque élément du projet : les sources le disent. */
+  readerPartial: boolean;
+  /** L'auteur d'un point ne voyait pas tout ce qui entre dans l'avancement (R1) : valeurs « à compléter ». */
+  authorPartial?: boolean | undefined;
+}
+
 /**
- * Diaporama du rapport d'**un point** (R5) : diapositives de `reportDeckSlides`, tableau des retards adapté aux valeurs figées. Le
- * point ne garde aucun nom : la colonne « Responsable », toujours vide, est retirée. Point sans valeurs figées, ou retards que
- * l'auteur ne pouvait pas voir entiers : le tableau devient « à compléter » (jamais « Aucun élément en retard. »).
+ * Indicateurs de comité (mandat D-288, lot 3, point 7 ; L3.7-b) — seule mise en indicateurs des mesures de l'encart « Avancement »
+ * (`computeProgressMeasures`, tranche l3-3) : pour chacune, valeur, unité, date d'arrêté, règle, exclusions et sources **lisibles
+ * par le lecteur**. Aucun calcul nouveau : les valeurs viennent des mesures ; une valeur absente dit pourquoi (`missing`), jamais 0.
  */
-export function pointDeckSlides(slides: readonly DeckSlide[], frozen: ReportFrozen | null): DeckSlide[] {
-  const unknown = !frozen || frozen.incompleteParts.includes('overdue');
-  return slides.map((s) => {
-    if (s.kind !== 'table' || s.title !== 'Retards') return s;
-    if (unknown) return { kind: 'bullets', title: s.title, items: [TO_COMPLETE] };
-    const at = s.columns.indexOf('Responsable');
-    if (at < 0) return s;
-    const keep = <T>(row: readonly T[]) => row.filter((_, i) => i !== at);
-    return { ...s, columns: keep(s.columns), rows: s.rows.map(keep) };
+export function committeeIndicators(p: CommitteeIndicatorsInput): CommitteeIndicators {
+  const { asOf } = p;
+  const whose = p.readerPartial ? 'que votre compte lit' : 'du projet';
+  const unknown = p.authorPartial ? INDICATOR_AUTHOR_PARTIAL : null;
+  const indicators: CommitteeIndicator[] = p.progress.map((t) => {
+    const base = t.total - t.cancelled;
+    return {
+      key: `termines:${t.typeKey}`,
+      label: `${t.label} : éléments terminés`,
+      value: unknown || t.ratio === null ? null : percent(t.ratio),
+      detail: unknown ? null : `${t.done} sur ${base}`,
+      unit: '% des éléments (en nombre)',
+      asOf,
+      rule: 'éléments terminés sur éléments du type, annulés exclus',
+      exclusions: t.cancelled > 0 ? [plural(t.cancelled, 'élément annulé', 'éléments annulés')] : [],
+      sources: [`éléments « ${t.label} » ${whose} (${t.total})`],
+      missing: unknown ?? (t.ratio === null ? 'Tous les éléments de ce type sont annulés : rien à compter.' : null),
+    };
   });
+  const notes: string[] = [];
+  const m = p.measures;
+  if (m === undefined) notes.push(INDICATOR_MEASURES_NOT_KEPT);
+  else if (m === null) notes.push(INDICATOR_MEASURES_WITHHELD);
+  else if (m.unit === null) {
+    if (m.loadShare.status === 'na') notes.push(m.loadShare.reason);
+  } else {
+    const unit = m.unit;
+    const loadWhat = m.scope === 'actions' ? 'actions terminées' : 'éléments terminés';
+    indicators.push(
+      {
+        key: 'part-charge',
+        label: `Part de la charge prévue portée par les ${loadWhat}`,
+        value: unknown ? null : m.loadShare.status === 'ok' ? percent(m.loadShare.ratio) : null,
+        detail: unknown || m.loadShare.status !== 'ok' ? null : `${quantity(m.loadShare.doneLoad, unit)} sur ${quantity(m.loadShare.plannedLoad, unit)} prévus`,
+        unit: `% de la charge prévue (${unit})`,
+        asOf,
+        rule: 'charge prévue des éléments terminés sur charge prévue des éléments suivis (un parent dont des sous-éléments sont chargés compte pour eux)',
+        exclusions: [...(m.unloaded > 0 ? [plural(m.unloaded, 'élément sans charge prévue', 'éléments sans charge prévue')] : []), 'éléments annulés ou supprimés'],
+        sources: [`charge prévue des éléments ${whose}`],
+        missing: unknown ?? (m.loadShare.status === 'na' ? m.loadShare.reason : null),
+      },
+      {
+        key: 'charge-realisee',
+        label: 'Charge réalisée (temps saisis)',
+        value: unknown ? null : m.actual.status === 'ok' ? (m.actual.noTimes ? 'Aucun temps saisi' : quantity(m.actual.value, unit)) : null,
+        detail: null,
+        unit,
+        asOf,
+        rule: `somme des temps saisis en « ${unit} » (onglet « Temps »)`,
+        exclusions: ['temps saisis dans une autre unité (dits sous les indicateurs)'],
+        sources: [`temps saisis sur les éléments ${whose} (onglet « Temps »)`],
+        missing: unknown ?? (m.actual.status === 'na' ? m.actual.reason : null),
+      },
+      {
+        key: 'reste',
+        label: 'Reste à faire',
+        value: unknown ? null : m.remaining.status === 'ok' ? quantity(m.remaining.value, unit) : null,
+        detail: null,
+        unit,
+        asOf,
+        rule: 'somme des restes connus : prévu moins temps saisis, ou dernière réestimation (onglet « Temps »)',
+        exclusions: m.remaining.status === 'ok' && m.remaining.unknown > 0 ? [unknownRemainingText(m.remaining.unknown)] : [],
+        sources: [`prévus, temps saisis et réestimations des éléments ${whose} (onglet « Temps »)`],
+        missing: unknown ?? (m.remaining.status === 'na' ? m.remaining.reason : null),
+      },
+    );
+    if (!unknown) notes.push(...m.notes);
+  }
+  return { asOf, indicators, notes };
+}
+
+/** Ligne d'un indicateur pour un texte (Word, PDF) : valeur, unité, date d'arrêté, règle, exclusions, sources. */
+export function committeeIndicatorLine(i: CommitteeIndicator): string {
+  const value = i.value === null ? `non disponible — ${i.missing ?? TO_COMPLETE}` : i.detail ? `${i.value} (${i.detail})` : i.value;
+  const exclusions = i.exclusions.length > 0 ? i.exclusions.join(', ') : 'aucune';
+  return `${i.label} : ${value} · unité : ${i.unit} · arrêté au ${formatDateFr(i.asOf)} · règle : ${i.rule} · exclusions : ${exclusions} · sources : ${i.sources.join(', ')}`;
+}
+
+/** Titre de la photographie d'un point (S31) : distincte du pilotage du jour. */
+export const photographTitle = (asOf: string) => `Photographie du ${formatDateFr(asOf)}`;
+
+/**
+ * Indicateurs de comité d'un point, tirés de ses valeurs figées réduites au lecteur (tranche l3-4) : nombre recompté sur le cliché
+ * réduit (`frozenCockpit`), mesures de la charge gardées au jour du point ; date d'arrêté = jour du point. `null` : historique incomplet.
+ */
+export function pointIndicators(f: ReportFrozen | null, snapshot: readonly ReportSnapshotItem[], readerPartial: boolean): CommitteeIndicators | null {
+  if (!f) return null;
+  return committeeIndicators({ asOf: f.asOf, progress: frozenCockpit(f, snapshot).progress, measures: f.measures, readerPartial, authorPartial: f.incompleteParts.includes('progress') });
+}
+
+/**
+ * Parties du diaporama d'un **point** (tranche l3-4 ; remplace l'adaptation après coup `pointDeckSlides`) : le point ne garde aucun
+ * nom (pas de colonne « Responsable ») ; retards inconnus (point sans valeurs figées, ou auteur qui ne les voyait pas entiers) :
+ * `null` ; décisions attendues **figées** du point reliées à leurs objets (L2bis-B9), seulement si l'auteur les voyait entières
+ * (sinon la liste « à compléter » du texte).
+ */
+export function pointDeckInput(
+  f: ReportFrozen | null,
+  snapshot: readonly ReportSnapshotItem[],
+  indicators: CommitteeIndicators | null,
+): Pick<ReportDeckInput, 'overdue' | 'assigneeColumn' | 'decisions' | 'pointValues' | 'indicators' | 'pieces'> {
+  const c = f ? frozenCockpit(f, snapshot) : null;
+  const known = (part: ReportFrozenPart) => !!f && !f.incompleteParts.includes(part);
+  return {
+    overdue: c && known('overdue') ? c.overdue : null,
+    assigneeColumn: false,
+    decisions: c && known('pendingDecisions') ? c.pendingDecisions : undefined,
+    pointValues: true,
+    indicators,
+    pieces: f?.pieces,
+  };
+}
+
+/**
+ * Parties ajoutées au texte des fichiers Word et PDF d'un point (tranche l3-4) : indicateurs de comité (photographie du jour du
+ * point) et pièces du point. Rien pour un point sans indicateurs ni pièces (historique incomplet : la mention suffit).
+ */
+export function pointAnnexBlocks(indicators: CommitteeIndicators | null, pieces: readonly ReportFrozenPiece[] | undefined): Block[] {
+  const out: Block[] = [];
+  if (indicators && (indicators.indicators.length > 0 || indicators.notes.length > 0)) {
+    out.push({ type: 'heading', text: `Indicateurs du comité — ${photographTitle(indicators.asOf).toLowerCase()}` });
+    if (indicators.indicators.length > 0) out.push({ type: 'bullets', items: indicators.indicators.map(committeeIndicatorLine) });
+    if (indicators.notes.length > 0) out.push({ type: 'paragraph', lines: [...indicators.notes] });
+  }
+  if (pieces && pieces.length > 0) {
+    out.push({ type: 'heading', text: 'Pièces du point' });
+    out.push({ type: 'bullets', items: pieces.map(pieceLine) });
+  }
+  return out;
 }
