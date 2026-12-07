@@ -540,12 +540,33 @@ export class PhaseService {
   }
 
   /**
-   * Décideur attendu d'un rôle (ADR-R7), lu pour information : renvoyé seulement si une personne est attribuée et que ce n'est pas
-   * l'auteur de la décision, qui reste acceptée et tracée.
+   * Écart entre l'auteur d'une décision (sortie, point, clôture) et le décideur attendu du rôle cité par la méthode (ADR-R7), lu pour
+   * information : la décision reste acceptée, seule sa trace change (qui peut décider ne change pas : question Q3 du mandat D-288).
+   * Une seule règle pour les trois décisions (mandat D-288, EXT-A-3), alignée sur BAO-21 (« le nom n'est qu'un libellé ») :
+   * - auteur qui agit par un compte de l'espace et personne attribuée avec un compte : comparaison des comptes, jamais des noms
+   *   (un compte homonyme est tracé, le compte attribué renommé ne l'est pas) ;
+   * - auteur qui agit par un compte et personne attribuée sans compte : un compte n'est jamais cette personne, l'écart est toujours
+   *   tracé, avec la mention « personne sans compte » ;
+   * - auteur sans compte (poste seul) : comparaison des noms, comme avant (seule identité connue du poste) ;
+   * - rôle cité mais non attribué : `unassignedDecider` dans les données de la ligne ; le texte de la ligne reste celui d'avant.
+   * Renvoie les données à joindre à l'événement et la fin du résumé.
    */
-  private expectedDecider(project: Project, roleKey: string | null | undefined): { roleKey: string; label: string; person: string } | null {
-    const expected = roleKey ? this.assignments(project.id)[roleKey] : undefined;
-    return roleKey && expected && expected.person !== this.s.actor.name ? { roleKey, label: expected.label, person: expected.person } : null;
+  private deciderTrace(project: Project, def: MethodDefinition, roleKey: string | null | undefined): { data: Record<string, unknown>; summary: string } {
+    if (!roleKey) return { data: {}, summary: '' };
+    const expected = this.assignments(project.id)[roleKey];
+    if (!expected) return { data: { unassignedDecider: { roleKey, label: (def.projectRoles ?? []).find((r) => r.key === roleKey)?.label ?? roleKey } }, summary: '' };
+    const actor = this.s.actor;
+    const actorIsAccount = !!this.s.db.get('SELECT 1 AS x FROM access_accounts WHERE id = ?', actor.id);
+    const accountId = expected.accountId ?? null;
+    const comparedBy: 'account' | 'name' = actorIsAccount && accountId ? 'account' : 'name';
+    const differs = comparedBy === 'account' ? actor.id !== accountId : actorIsAccount || expected.person !== actor.name;
+    if (!differs) return { data: {}, summary: '' };
+    const withoutAccount = actorIsAccount && !accountId;
+    const by = comparedBy === 'account' && actor.name === expected.person ? `${actor.name} (autre compte)` : actor.name;
+    return {
+      data: { expectedDecider: { roleKey, label: expected.label, person: expected.person, accountId, comparedBy } },
+      summary: ` — décision prise par ${by}, décideur attendu : ${expected.person}${withoutAccount ? ', personne sans compte' : ''} (rôle « ${expected.label} »)`,
+    };
   }
 
   /** Contrôle commun aux décisions de jalon et de clôture. */
@@ -606,8 +627,8 @@ export class PhaseService {
       }
       this.validateDecision(params.kind, checks, phase.exit?.derogable ?? false, comment, reserves);
       const decisionId = this.recordDecision(project, phase.key, params.kind, comment, reserves, checks);
-      // Décideur attendu (ADR-R7) : information ; une décision prise par une autre personne est acceptée et tracée.
-      const expectedDecider = this.expectedDecider(project, phase.exit?.deciderRole);
+      // Décideur attendu (ADR-R7) : information ; une décision prise par une autre personne est acceptée et tracée (par compte : EXT-A-3).
+      const decider = this.deciderTrace(project, def, phase.exit?.deciderRole);
       const now = this.s.now();
       // ARB-I-04 : une étape validée n'est jamais rouverte ; la suivante est la première non passée située APRÈS l'étape décidée.
       const passed = new Set(this.rows(project.id).filter((r) => r.status === 'passed').map((r) => r.phase_key));
@@ -644,11 +665,11 @@ export class PhaseService {
           reserves,
           unmet: checks.filter((c) => !c.ok).map((c) => c.message),
           ...(caughtUp.length > 0 ? { caughtUp: caughtUp.map((p) => p.label) } : {}),
-          ...(expectedDecider ? { expectedDecider } : {}),
+          ...decider.data,
           summary:
             `Jalon « ${phase.exit?.label ?? phase.label} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}` +
             (caughtUp.length > 0 ? ` — étape rattrapée : ${caughtUp.map((p) => `« ${p.label} »`).join(', ')}` : '') +
-            (expectedDecider ? ` — décision prise par ${this.s.actor.name}, décideur attendu : ${expectedDecider.person} (rôle « ${expectedDecider.label} »)` : ''),
+            decider.summary,
         },
       });
     });
@@ -683,7 +704,7 @@ export class PhaseService {
     }
     this.validateDecision(params.kind, point.level === 'info' ? [] : evaluation.checks, point.derogable, comment, reserves);
     const decisionId = this.recordDecision(project, phaseKey, params.kind, comment, reserves, evaluation.checks, point.id);
-    const expectedDecider = this.expectedDecider(project, point.deciderRole);
+    const decider = this.deciderTrace(project, def, point.deciderRole);
     this.s.db.run('UPDATE projects SET updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, project.id);
     this.s.record({
       projectId: project.id,
@@ -699,10 +720,8 @@ export class PhaseService {
         comment,
         reserves,
         unmet: evaluation.checks.filter((c) => !c.ok).map((c) => c.message),
-        ...(expectedDecider ? { expectedDecider } : {}),
-        summary:
-          `Point « ${point.label ?? ''} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}` +
-          (expectedDecider ? ` — décision prise par ${this.s.actor.name}, décideur attendu : ${expectedDecider.person} (rôle « ${expectedDecider.label} »)` : ''),
+        ...decider.data,
+        summary: `Point « ${point.label ?? ''} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}` + decider.summary,
       },
     });
   }
@@ -744,7 +763,7 @@ export class PhaseService {
       this.validateDecision(params.kind, overview.checks, def.closure?.derogable ?? false, comment, reserves, blocking);
       this.recordDecision(project, null, params.kind, comment, reserves, overview.checks);
       // Décideur attendu de la clôture (SM-14) : lu pour information, comme celui d'une sortie ; la décision d'une autre personne est acceptée et tracée.
-      const expectedDecider = this.expectedDecider(project, def.closure?.deciderRole);
+      const decider = this.deciderTrace(project, def, def.closure?.deciderRole);
       this.s.db.run(`UPDATE projects SET status = 'closed', updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?`, this.s.now(), this.s.actor.name, project.id);
       this.s.record({
         projectId: project.id,
@@ -756,10 +775,8 @@ export class PhaseService {
           kind: params.kind,
           comment,
           reserves,
-          ...(expectedDecider ? { expectedDecider } : {}),
-          summary:
-            `Projet clôturé (${KIND_LABELS[params.kind]}) — bilan : « ${comment} »` +
-            (expectedDecider ? ` — décision prise par ${this.s.actor.name}, décideur attendu : ${expectedDecider.person} (rôle « ${expectedDecider.label} »)` : ''),
+          ...decider.data,
+          summary: `Projet clôturé (${KIND_LABELS[params.kind]}) — bilan : « ${comment} »` + decider.summary,
         },
       });
       return this.s.projects.get(project.id);
