@@ -14,10 +14,12 @@ import type {
   SourceOption,
   SourcePath,
   TemplateSlot,
+  NativeBlock,
 } from '../contracts/api/documents';
 import type { FieldValue, Item, PhaseStatus, Project } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { formatDateFr } from '../domain/dates';
+import { plural } from '../domain/text';
 import { xmlLineText } from './xml';
 import { displayValue } from '../domain/fields';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
@@ -107,6 +109,40 @@ export function redactionLabel(slot: string): string {
  */
 export function isRedactionMissing(m: Pick<MissingValue, 'reason'>): boolean {
   return m.reason === REDACTION_LABEL;
+}
+
+/**
+ * Marqueur d'une section « à rédiger » encore en place (`missingMarker` de `wordml.ts` appliqué à `redactionLabel(slot)`, ou à
+ * l'ancien libellé « À rédiger dans le document ») ; la forme du marqueur est reprise ici pour ne pas importer `wordml.ts`, qui
+ * importe ce fichier (l'essai `mandat-j2b-preuve` lie les deux).
+ */
+const REDACTION_MARKER_RE = new RegExp(`^\\[Valeur absente : (?:${redactionLabel('')}.+|${REDACTION_LABEL})\\]$`, 's');
+
+/**
+ * Mandat D-288, tranche j2b (D-291, Q23) — nombre de sections encore « à rédiger » d'une version lue en blocs
+ * (`documents.readNative`) : valeurs reliées absentes dont le texte est le marqueur d'une section « à rédiger ». Une autre valeur
+ * absente (donnée du projet manquante) ne compte pas ; un bloc verrouillé n'est pas lu. Le nombre informe : il ne bloque rien.
+ */
+export function sectionsToWrite(blocks: readonly NativeBlock[]): number {
+  const isSection = (l: { text: string; missing: boolean }) => l.missing && REDACTION_MARKER_RE.test(l.text);
+  let n = 0;
+  for (const b of blocks) {
+    if (b.kind === 'locked') continue;
+    if (b.kind === 'table') n += b.rows.reduce((sum, r) => sum + r.links.flat().filter(isSection).length, 0);
+    else n += b.links.filter(isSection).length;
+  }
+  return n;
+}
+
+/** Nombre pour une version lue ; `null` (rien n'est dit, jamais 0) si la lecture a échoué ou si la version n'est pas lisible en blocs. */
+export function sectionsToWriteOf(doc: { editable: boolean; blocks: readonly NativeBlock[] } | null | undefined): number | null {
+  return doc && doc.editable ? sectionsToWrite(doc.blocks) : null;
+}
+
+/** « 13 sections à rédiger dans la version 1 » ; rien quand le nombre est inconnu ou nul. */
+export function sectionsToWriteText(n: number | null | undefined, version: number): string | null {
+  if (n === null || n === undefined || n === 0) return null;
+  return `${plural(n, 'section à rédiger', 'sections à rédiger')} dans la version ${version}`;
 }
 const PHASES_UNREAD = 'Étapes du projet non lisibles par ce compte';
 const COUNTS_UNREAD = 'Nombres d’éléments non lisibles par ce compte';
