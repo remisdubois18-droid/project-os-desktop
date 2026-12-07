@@ -124,11 +124,19 @@ export const EVIDENCE_LEVELS = ['state', 'file', 'version', 'visa'] as const;
 export type EvidenceLevel = (typeof EVIDENCE_LEVELS)[number];
 export const VISA_TARGETS = ['current', 'validated'] as const;
 export type VisaTarget = (typeof VISA_TARGETS)[number];
+/**
+ * Visa « Favorable avec réserves » (mandat D-288, tranche j2b ; D-291, Q14) : `accepted` (valeur par défaut, membre absent) — il fait
+ * preuve, comme avant ; `excluded` — l'auteur de la méthode demande un visa favorable sans réserve. Niveau `visa` seulement.
+ */
+export const RESERVES_RULES = ['accepted', 'excluded'] as const;
+export type ReservesRule = (typeof RESERVES_RULES)[number];
 export const DeliverableEvidenceSchema = z.strictObject({
   level: z.enum(EVIDENCE_LEVELS),
   /** Rôles de projet (`projectRoles`) dont la personne attribuée doit viser ; niveau `visa` seulement. */
   visaRoles: z.array(keySchema).optional(),
   visaOf: z.enum(VISA_TARGETS).optional(),
+  /** Visa avec réserves accepté (absent) ou exclu ; niveau `visa` seulement (mandat D-288, j2b ; ajout). */
+  reserves: z.enum(RESERVES_RULES).optional(),
 });
 export type DeliverableEvidence = z.infer<typeof DeliverableEvidenceSchema>;
 
