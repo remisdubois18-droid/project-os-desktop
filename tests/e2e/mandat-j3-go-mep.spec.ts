@@ -2,8 +2,9 @@
  * Mandat D-288, tranche J3 (EXT-A-1, EXT-A-4, EXT-A-6 à EXT-A-8) : « Go MEP strict ». Au Studio, l'auteur réserve l'approbation du point
  * « Go MEP » au Sponsor et prévoit le Suppléant comme délégataire ; la panne de saisie (approbation réservée sans décideur) est
  * signalée puis corrigée à l'écran ; la version est publiée. Espace d'équipe préparé par l'API (comme `phase-roles.spec.ts`) : Paul,
- * chef de projet, voit seulement « Refusé » avec la raison ; Marie, Sponsor, valide. Second parcours : sur un poste seul, la personne
- * du poste décide et l'historique dit « aucun décideur attribué ».
+ * chef de projet, voit seulement « Refusé » avec la raison et ne peut pas se nommer lui-même Sponsor (relecture B1) ; Marie, Sponsor,
+ * valide le point ; Luc, Suppléant, passe la sortie réservée par délégation, motif obligatoire, et l'historique le dit (relecture R2).
+ * Second parcours : sur un poste seul, la personne du poste décide et l'historique dit « aucun décideur attribué ».
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -48,6 +49,8 @@ test('Go MEP strict : réservé au Studio, Paul ne peut que refuser (raison affi
   Object.assign(source, { key, version: '1.0.0', name: 'Go MEP strict', formatVersion: 2 });
   source.projectRoles = [{ key: 'sponsor', label: 'Sponsor' }, { key: 'suppleant', label: 'Suppléant' }];
   source.phases[0].points = [{ id: 'pt_go', label: 'Go MEP', level: 'info', approval: 'reserved', checks: [] }];
+  // Sortie de la première étape réservée elle aussi, avec le Suppléant prévu (relecture R2 : geste du délégataire à l'écran).
+  source.phases[0].exit = { ...source.phases[0].exit, deciderRole: 'sponsor', approval: 'reserved', delegateRoles: ['suppleant'] };
   await api(page, 'methods.createDraft', { key, version: '1.0.0', name: source.name, definition: source });
 
   await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
@@ -65,7 +68,7 @@ test('Go MEP strict : réservé au Studio, Paul ne peut que refuser (raison affi
   await panneau.getByLabel('Rôle décideur du point « Go MEP »').selectOption({ label: 'Sponsor' });
   const approbation = panneau.getByRole('group', { name: 'Approbation du point « Go MEP »' });
   await expect(approbation.getByRole('radio', { name: 'Approbation réservée au rôle' })).toBeChecked();
-  await expect(validation).toContainText(/0 bloquant/);
+  await expect(validation).toContainText(/0 bloquant|aucune erreur bloquante/);
   const delegataires = panneau.getByRole('group', { name: 'Délégataires prévus du point « Go MEP »' });
   await expect(delegataires.getByRole('checkbox', { name: 'Sponsor' })).toHaveCount(0);
   await delegataires.getByRole('checkbox', { name: 'Suppléant' }).check();
@@ -109,6 +112,14 @@ test('Go MEP strict : réservé au Studio, Paul ne peut que refuser (raison affi
   await expect(dialog.getByRole('radio', { name: 'Validé', exact: true })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(dialog).toBeHidden();
+  // Relecture B1 : Paul ne peut pas se nommer lui-même Sponsor pour valider ensuite ; le refus du noyau s'affiche, rien ne change.
+  const sponsor = page.locator('[data-phases="roles"] tr[data-role="sponsor"]');
+  await sponsor.getByLabel('Personne du rôle « Sponsor »').fill('Paul');
+  await sponsor.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.locator('[data-phases="roles"]')).toContainText('Vous ne pouvez pas vous attribuer le rôle « Sponsor »');
+  await expect(page.locator('[data-phases="roles"]')).toContainText('Un autre compte autorisé à attribuer les rôles du projet doit vous nommer.');
+  const roles = (await api<{ roles: { key: string; person: string | null; accountId: string | null }[] }>(page, 'phases.overview', { projectId: project.id })).roles;
+  expect(roles.find((r) => r.key === 'sponsor')).toMatchObject({ person: 'Marie Martin', accountId: marie.id });
 
   // Marie : titulaire, elle valide.
   await api(page, 'access.selectAccount', { accountId: marie.id });
@@ -120,8 +131,26 @@ test('Go MEP strict : réservé au Studio, Paul ne peut que refuser (raison affi
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
   await expect(dialog).toBeHidden();
   await expect(point.locator('.point-state')).toHaveText('Validé');
+
+  // Luc : délégataire prévu, il passe la sortie par exception justifiée ; le motif de la délégation est obligatoire (relecture R2).
+  await api(page, 'access.selectAccount', { accountId: luc.id });
+  await expect(page.getByTestId('current-account')).toContainText('Luc Petit');
+  await ouvrir();
+  await expect(page.getByText('Vous décidez par délégation (rôle « Suppléant ») : le motif est obligatoire.').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Décider le jalon…' }).click();
+  await dialog.getByRole('radio', { name: 'Passage par exception justifiée' }).check();
+  const motif = dialog.getByLabel('Motif de la décision par délégation');
+  await expect(motif).toBeVisible();
+  const enregistrer = dialog.getByRole('button', { name: 'Enregistrer la décision' });
+  await expect(enregistrer).toBeDisabled();
+  await motif.fill('Marie en congé');
+  await enregistrer.click();
+  await expect(dialog).toBeHidden();
   await ongletProjet(page, 'Historique');
   await expect(page.locator('.project-history')).toContainText('Point « Go MEP » : validé');
+  await expect(page.locator('.project-history')).toContainText(
+    `Jalon « ${source.phases[0].exit.label} » : passage par exception justifiée — « Marie en congé » — décidé par délégation (rôle « Suppléant ») à la place de Marie Martin (rôle « Sponsor »)`,
+  );
   expect(erreurs).toEqual([]);
   await app.close();
 });

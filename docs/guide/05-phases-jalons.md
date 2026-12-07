@@ -72,14 +72,21 @@ décideur attendu se compare par compte, jamais par le nom : un compte homonyme 
 personne attribuée sans compte se compare par son nom ; si le nom de l’auteur diffère, l’écart porte la mention « personne sans compte ».
 En mode individuel, y compris après un retour au mode individuel, la comparaison reste celle des noms (mandat D-288, tranche J1).
 
-Ces rôles **ne donnent ni ne retirent aucun droit** : ce sont des informations. Les droits relèvent des comptes et
-rôles d’espace ([chapitre 13](13-comptes-equipe.md)).
+Ces rôles **ne donnent ni ne retirent aucun droit** : ce sont des informations. Pour un jalon à approbation réservée seulement, le rôle
+décideur restreint en plus qui peut valider (ci-dessous), sans donner aucun droit. Les droits relèvent des comptes et rôles d’espace ([chapitre 13](13-comptes-equipe.md)). En espace d’équipe, l’attribution est une
+écriture sur le projet : le responsable de projet peut attribuer les rôles de son projet (depuis `4a75ee7`), comme un administrateur.
+
 **Approbation réservée** (mandat D-288, tranche J3) : si la méthode réserve un jalon au rôle décideur, en espace d’équipe seul le compte
 de la personne qui tient ce rôle, ou d’un délégataire prévu par la méthode (motif obligatoire, tracé « par délégation »), valide ou
 passe par exception justifiée ; les autres comptes qui ont le droit de décider ne peuvent que refuser, l’écran dit pourquoi, et un rôle
-non nommé ou sans compte bloque la validation (« Nommez le décideur… », « Associez un compte… »). Sur un poste seul, la personne du
-poste décide, et l’historique le dit. En espace d’équipe, l’attribution est une écriture sur le projet : le responsable de projet peut attribuer les rôles
-de son projet (depuis `4a75ee7`), comme un administrateur.
+non nommé ou sans compte bloque la validation (« Nommez le décideur… », « Associez un compte… »). Aucun compte ne remplace un décideur
+non nommé, l’administrateur compris. Sur un poste seul, la personne du poste décide, et l’historique le dit.
+
+En espace d’équipe, un compte **ne peut pas se nommer lui-même** à un rôle qui décide, ou décide par délégation, un jalon à
+approbation réservée : l’écran répond « Vous ne pouvez pas vous attribuer le rôle « … » », et un autre compte autorisé à attribuer les
+rôles du projet doit le nommer. Se retirer d’un tel rôle reste possible. Si une personne tient un rôle qu’elle s’était attribué
+elle-même avant que le jalon soit réservé (autre version de la méthode), sa décision le dit à l’historique (« rôle « … » que … s’était
+attribué le … »).
 
 ## Décider un jalon
 
