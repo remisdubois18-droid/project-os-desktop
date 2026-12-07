@@ -838,8 +838,8 @@ qui saisit pour les autres sans lire les ressources du projet, « par personne �
 compte son **reste à faire** à la place de sa charge entière : 10 jours prévus et 4 jours passés comptent pour 6 jours. Ce reste est réparti à
 partir d’aujourd’hui, ce jour compris, jusqu’à la fin de l’élément (un début à venir est gardé) : le travail du jour compte au jour même. Il est réparti selon les parts des personnes affectées : 6 jours restants, à 60 % et
 40 %, donnent 3,6 jours et 2,4 jours. Un élément sans aucun temps compte pour sa charge entière, qui est son reste. Un élément **en retard** (sa
-fin, ou sa seule date, est avant aujourd’hui ; une fin aujourd’hui reste planifiée aujourd’hui) qui garde un reste est compté dans « Charge non planifiée » : son reste n’est reporté sur aucune date, et une
-phrase de l’onglet le dit. C’est vrai aussi d’un élément en retard **sans aucun temps** : sa charge entière est « non planifiée », et il figure
+fin, ou sa seule date, est avant aujourd’hui ; une fin aujourd’hui reste planifiée aujourd’hui) qui garde un reste est compté « non planifié » : son reste n’est reporté sur aucune date, et une
+phrase de l’onglet le dit. Il est listé à part, sous **« En retard, à replanifier »**, dont chaque ligne ouvre l’onglet « Temps », section « À replanifier » ; la charge sans date reste sous « Charge non planifiée (sans date) », et la colonne « Non planifiée » dit « dont … en retard » pour chaque personne (la fiche ressource dit aussi ce reste en retard). Si l’écran ne peut pas lire quels éléments sont en retard (la charge partagée du portefeuille n’est pas permise à votre compte), il montre une seule liste « Charge non planifiée (en retard ou sans date) » qui dit la part en retard. C’est vrai aussi d’un élément en retard **sans aucun temps** : sa charge entière est « non planifiée », et il figure
 dans la section « À replanifier » de l’onglet « Temps » (les deux listent les mêmes éléments). Un reste nul ne compte plus. Un compte qui ne lit qu’une partie des éléments voit la même règle, sur les seuls éléments
 qu’il lit. L’onglet « Charge » montre le travail qui **reste à faire** : un élément terminé n’y compte **jamais**, ni un élément annulé, même si la
 méthode coche « compter les terminés » ; cette case n’a plus d’effet sur l’onglet « Charge », ni sur la charge partagée du portefeuille.
@@ -916,8 +916,7 @@ Ce que le bloc ne fait pas, et ses limites :
 Limites : les temps sont **gardés sur ce poste** et ne sont pas encore copiés sur les autres postes de l’équipe — la charge d’un projet peut donc
 différer d’un poste à l’autre tant que les temps n’y sont pas les mêmes ; la **charge partagée du portefeuille** applique la même règle du retard
 (un élément ouvert dont la fin est passée y est « non planifié », comme dans l’onglet « Charge »), et elle reprend les temps et les restes à faire (voir
-« Charge partagée du portefeuille » ci-dessus) ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
-le reste d’un élément en retard ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet ni sur la charge ni sur le coût ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
+« Charge partagée du portefeuille » ci-dessus) ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet ni sur la charge ni sur le coût ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
 (c’est la charge totale), alors que l’onglet « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; la feuille de temps commune à tous les projets est celle de « Mon travail », pour ses propres temps seulement (voir ci-dessus) ; il n’y a pas
 d’export des temps ; après la fusion confirmée de deux personnes de la liste, les temps de la personne absorbée **suivent la personne gardée** (même élément et même
 jour : additionnés ; ni la date ni l’auteur de la saisie ne changent ; un visa dont la période reçoit ainsi des temps est levé, sans ligne au Journal),
