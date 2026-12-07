@@ -95,6 +95,13 @@ export interface ReportFrozenGaps {
 }
 
 /**
+ * Parties du rapport d'un point qui dépendent des types d'éléments lus par l'auteur (relecture R1 de la tranche l3-1) : avancement,
+ * retards, blocages, décisions attendues, prochaine action, prochaine réunion, risques ouverts.
+ */
+export const REPORT_FROZEN_PARTS = ['progress', 'overdue', 'blocked', 'pendingDecisions', 'nextAction', 'nextMeeting', 'risks'] as const;
+export type ReportFrozenPart = (typeof REPORT_FROZEN_PARTS)[number];
+
+/**
  * Valeurs du rapport figées à la création d'un point (tranche l3-1, L3.8-b) : calculées par le serveur sous les droits de
  * l'auteur, au jour du point, jamais recalculées. Lues réduites aux éléments que le lecteur lit maintenant.
  */
@@ -114,6 +121,12 @@ export interface ReportFrozen {
   risks: ReportFrozenRisk[] | null;
   /** `null` : aucune référence comparée (aucune, ou non lue par l'auteur ou le lecteur). */
   baselineGaps: ReportFrozenGaps | null;
+  /**
+   * Relecture R1 : parties que l'auteur ne pouvait pas voir entières (il ne lisait pas tous les types qui y entrent, ou pas chaque
+   * élément du projet). Pour **tout** lecteur, elles restent « à compléter » et une mention le dit : jamais « aucune décision en
+   * attente » affirmé d'après une lecture partielle. Liste vide : l'auteur lisait tout ce qui y entre.
+   */
+  incompleteParts: ReportFrozenPart[];
 }
 
 /** Point d'avancement sans son cliché (listes). */
@@ -258,6 +271,7 @@ export const reportFrozenSchema = z.strictObject({
       lines: z.array(z.strictObject({ id: idSchema.nullable(), text: z.string().max(2 * REPORT_TITLE_MAX + 1000) })).max(2 * REPORT_SNAPSHOT_MAX + 500),
     })
     .nullable(),
+  incompleteParts: z.array(z.enum(REPORT_FROZEN_PARTS)).max(REPORT_FROZEN_PARTS.length),
 });
 
 export const reportParams = {

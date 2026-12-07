@@ -5,6 +5,9 @@
  * - L3.8-b : les valeurs figées d'un point ne gardent aucun nom ; relues, elles sont réduites aux éléments et aux sections que le
  *   lecteur lit ; une prochaine action illisible n'est jamais remplacée par une autre.
  * - L3.8-g, L3.8-h : le contexte d'un point ne lit rien du jour ; sans valeurs figées, les parties du jour restent « à compléter ».
+ * - Relecture du 2026-12-07, R1 : un auteur qui ne lisait qu'une partie du projet laisse « à compléter » les parties qu'il ne
+ *   pouvait pas voir entières ; R5 : aucun nom gardé, donc ni « retards du responsable » ni colonne « Responsable » dans le
+ *   diaporama d'un point ; tableau des retards « à compléter » quand la liste l'est.
  */
 import { describe, expect, it } from 'vitest';
 import type { ReportFrozen, ReportSnapshotItem } from '../../src/core/contracts/api/reports';
@@ -12,8 +15,21 @@ import type { Item } from '../../src/core/contracts/entities';
 import { workdayGap } from '../../src/core/domain/workday-spans';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import { renderCommunication, standardCommunication } from '../../src/core/communications';
-import { baselineGapLines, buildReportFrozen, frozenBaselineGaps, gapLinesOf, HISTORY_INCOMPLETE, pointCommunicationContext, readableFrozen } from '../../src/core/reports';
+import {
+  AUTHOR_PARTIAL_SCOPE,
+  authorIncompleteParts,
+  baselineGapLines,
+  buildReportFrozen,
+  frozenBaselineGaps,
+  gapLinesOf,
+  HISTORY_INCOMPLETE,
+  pointCommunicationContext,
+  pointDeckSlides,
+  readableFrozen,
+  reportDeckSlides,
+} from '../../src/core/reports';
 import { simpleMethod } from '../../src/core/methods/builtin';
+import { withRecommendedRisks } from '../../src/core/risks';
 
 const team = calendarFor(null, { team: null, people: [], project: null }).calendar;
 const comparison = (baseline: string, current: string) => ({
@@ -67,6 +83,7 @@ describe('mandat-l3-1 — L3.8-b : valeurs figées au jour du point', () => {
     phase: 'Réalisation',
     risks: [{ id: 'd1', ref: 'R-1', title: 'Risque lu', level: 'Fort', score: 9 }],
     baselineGaps: frozenBaselineGaps(comparison('2026-11-30', '2026-12-14'), team),
+    author: { scope: null, everyItem: true },
   });
 
   it('retards au jour du point, décisions attendues, aucun nom gardé', () => {
@@ -124,8 +141,68 @@ describe('mandat-l3-1 — L3.8-h : historique incomplet', () => {
   });
 
   it('valeurs figées présentes : rien n’est mis « à compléter » (témoin)', () => {
-    const empty: ReportFrozen = { asOf: '2026-11-01', phase: null, progressTypes: [], overdue: [], blocked: [], pendingDecisions: [], nextAction: null, nextMeeting: null, risks: null, baselineGaps: null };
+    const empty: ReportFrozen = { asOf: '2026-11-01', phase: null, progressTypes: [], overdue: [], blocked: [], pendingDecisions: [], nextAction: null, nextMeeting: null, risks: null, baselineGaps: null, incompleteParts: [] };
     const ctx = pointCommunicationContext({ base: { projectName: 'Alpha' }, reportDate: '2026-11-01', frozen: empty, snapshot: [], report: null });
     expect(ctx.retards).toMatchObject({ items: [], empty: 'Aucun élément en retard.' });
+  });
+});
+
+describe('mandat-l3-1 — relecture R1 : auteur qui ne lisait qu’une partie du projet', () => {
+  // Méthode simple avec le type « risque » recommandé (trait `risk`), comme le projet de l'essai d'intégration.
+  const method = withRecommendedRisks(simpleMethod);
+  const keys = method.objectTypes.map((t) => t.key);
+
+  it('tout le projet lu : aucune partie limitée ; tous les types lus un par un : aucune non plus', () => {
+    expect(keys).toContain('risque');
+    expect(authorIncompleteParts(method, { scope: null, everyItem: true })).toEqual([]);
+    expect(authorIncompleteParts(method, { scope: keys, everyItem: true })).toEqual([]);
+  });
+
+  it('actions seules : décisions, risques, retards, blocages, avancement limités ; la prochaine action reste sûre', () => {
+    const parts = authorIncompleteParts(method, { scope: ['action'], everyItem: true });
+    expect(parts).toEqual(['progress', 'overdue', 'blocked', 'pendingDecisions', 'nextMeeting', 'risks']);
+  });
+
+  it('liste du projet sans lecture de chaque élément : toutes les parties sont limitées (types manquants inconnus)', () => {
+    expect(authorIncompleteParts(method, { scope: keys, everyItem: false })).toEqual(['progress', 'overdue', 'blocked', 'pendingDecisions', 'nextAction', 'nextMeeting', 'risks']);
+  });
+
+  it('contexte du point : parties limitées « à compléter », jamais « Aucune décision en attente. »', () => {
+    const items = [item('a1', 'action', 'a_faire', { echeance: '2026-11-10' }, 'Relancer le fournisseur')];
+    const frozen = buildReportFrozen(method, items, { reportDate: '2026-11-19', phase: null, risks: [], baselineGaps: null, author: { scope: ['action'], everyItem: true } });
+    expect(frozen.incompleteParts).toContain('pendingDecisions');
+    const snapshot: ReportSnapshotItem[] = [{ id: 'a1', ref: 'A1', title: 'Relancer le fournisseur', typeKey: 'action', category: 'todo', due: '2026-11-10' }];
+    const ctx = pointCommunicationContext({ base: { projectName: 'Alpha' }, reportDate: '2026-11-19', frozen, snapshot, report: { weather: 'x', weatherNote: null, since: null, sinceEmpty: '', gaps: [AUTHOR_PARTIAL_SCOPE] } });
+    for (const name of ['decisions_attendues', 'risques', 'retards', 'blocages', 'avancement']) {
+      const v = ctx[name]!;
+      expect(v.kind === 'list' ? v.items : v.kind === 'text' ? v.value : v.sections, name).toBeNull();
+    }
+    expect(ctx.prochaine_action).toMatchObject({ value: expect.stringContaining('Relancer le fournisseur') });
+    const text = renderCommunication(standardCommunication('rapport_comite')!, ctx, 'text').body;
+    for (const t of ['Aucune décision en attente.', 'Aucun risque ouvert.', 'Aucun élément en retard.']) expect(text, t).not.toContain(t);
+    expect(text).toContain(AUTHOR_PARTIAL_SCOPE);
+  });
+});
+
+describe('mandat-l3-1 — relecture R5 : aucun nom dans le rapport d’un point', () => {
+  const items = [item('a1', 'action', 'a_faire', { echeance: '2026-11-10', responsable: 'Zed Secret' }, 'Relancer le fournisseur')];
+  const frozen = buildReportFrozen(simpleMethod, items, { reportDate: '2026-11-19', phase: null, risks: null, baselineGaps: null, author: { scope: null, everyItem: true } });
+  const snapshot: ReportSnapshotItem[] = [{ id: 'a1', ref: 'A1', title: 'Relancer le fournisseur', typeKey: 'action', category: 'todo', due: '2026-11-10' }];
+
+  it('« retards du responsable » à compléter, même si une personne est choisie (jamais « Aucun élément en retard pour … »)', () => {
+    const ctx = pointCommunicationContext({ base: { projectName: 'Alpha', assignee: 'Zed Secret' }, reportDate: '2026-11-19', frozen, snapshot, report: null });
+    expect(ctx.retards_responsable).toMatchObject({ kind: 'list', items: null });
+  });
+
+  it('diaporama d’un point : tableau des retards sans colonne « Responsable » ; liste limitée ou point sans valeurs : « à compléter »', () => {
+    const ctx = pointCommunicationContext({ base: { projectName: 'Alpha' }, reportDate: '2026-11-19', frozen, snapshot, report: null });
+    const overdue = frozen.overdue.map((e) => ({ ...e, assignee: null }));
+    const table = pointDeckSlides(reportDeckSlides({ projectLabel: 'Alpha', reportDate: '2026-11-19', context: ctx, overdue }), frozen).find((s) => s.title === 'Retards')!;
+    expect(table).toMatchObject({ kind: 'table', columns: ['Réf.', 'Titre', 'Échéance'] });
+    expect(table.kind === 'table' && table.rows.every((r) => r.length === 3)).toBe(true);
+    for (const f of [null, { ...frozen, incompleteParts: ['overdue' as const] }]) {
+      const slide = pointDeckSlides(reportDeckSlides({ projectLabel: 'Alpha', reportDate: '2026-11-19', context: ctx, overdue: [] }), f).find((s) => s.title === 'Retards')!;
+      expect(slide).toEqual({ kind: 'bullets', title: 'Retards', items: ['à compléter'] });
+    }
   });
 });
