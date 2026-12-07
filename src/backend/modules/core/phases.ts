@@ -288,8 +288,9 @@ export class PhaseService {
   /**
    * Faits lus pour la preuve (mandat D-288, L2.4) : seulement les porteurs d'un document dont la méthode exige une pièce, une version
    * ou des visas ; une méthode sans ce réglage (toute version publiée avant) ne lit rien de plus qu'avant. Lecture faite pour tous les
-   * éléments, comme le reste du contrôle : le drapeau du prérequis est calculé sur tout ; le texte est recompté pour un compte à lecture
-   * partielle par le service d'accès (couverture déclarée, D-60 (14)).
+   * éléments et **sans les droits du compte**, comme le reste du contrôle : le drapeau du prérequis est calculé sur tout. Le texte suit
+   * le lecteur : sans le module Documents, rien des pièces (`readsPieces`, `documentEvidence`) ; sans tous les éléments, recompté par
+   * le service d'accès (couverture déclarée, D-60 (14)).
    */
   private evidenceSources(project: Project, deliverables: MethodModel['deliverables'], items: readonly Item[]): EvidenceSources | undefined {
     const wanted = deliverables.filter(needsDocumentFacts);
