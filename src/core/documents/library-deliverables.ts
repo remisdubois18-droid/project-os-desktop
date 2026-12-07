@@ -29,12 +29,18 @@
  * viennent de la **liaison par le nom déjà en place** (`autoBind`, `auto-bindings.ts`), appliquée aux valeurs simples, puis
  * au type d'une liste (nom de la liste = libellé pluriel du type) et à ses colonnes (nom de la colonne = clé ou libellé de
  * l'attribut ou du champ). Ce qui ne se relie pas seul reste à relier : aucun lien deviné, aucune valeur inventée.
+ *
+ * Mandat D-288, tranche Doc-B3 (L2.3-a, L2.3-l) : **repli « à rédiger dans le document »** dans la proposition, pour un
+ * emplacement **sans aucune donnée de même nom** dans la méthode : valeur simple reliée à `redaction.texte` (toujours absente,
+ * marqueur visible à compléter), liste reliée au tableau à remplir `@a_remplir` (aucune ligne). Une donnée de même nom
+ * qu'on ne peut pas employer (plusieurs données de ce nom, saisie réservée à une personne hors du document, liste dont une
+ * colonne ne se relie pas) n'est jamais remplacée par le repli : l'emplacement reste à relier. Catalogue des modèles inchangé.
  */
 import type { Binding, ListColumnBinding, TemplateSlot } from '../contracts/api/documents';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { autoBind } from './auto-bindings';
 import type { LibraryTemplate } from './library';
-import { itemColumnOptions, sourceCatalog } from './sources';
+import { FILL_LIST, isRedactionSource, itemColumnOptions, redactionLabel, sourceCatalog } from './sources';
 
 const ELEMENT_COLUMNS = [
   { header: 'Réf.', column: 'ref' },
@@ -269,6 +275,8 @@ export interface DeliverableProposal {
   bindings: Binding[];
   /** Emplacements reliés par le nom dans cette proposition (valeurs simples et listes). */
   linked: string[];
+  /** Doc-B3 : emplacements sans donnée de même nom, reliés au repli « à rédiger dans le document » (ou tableau à remplir). */
+  redacted: string[];
   /** Emplacements qui restent à relier (aucune donnée de même nom, plusieurs, ou saisie réservée à une personne). */
   remaining: string[];
 }
@@ -288,8 +296,18 @@ function slotOrder(key: string): string[] {
  * déjà enregistrées par la personne ne sont jamais remplacées. Une liste n'est reliée que si son type **et chacune de ses
  * colonnes** se relient par le nom (jamais une liste à moitié reliée) ; filtre « tous » (choix de la session, à confirmer,
  * comme le relevé de Doc-B1). Fonction pure : rien n'est enregistré ici.
+ *
+ * `redaction` (Doc-B3, vrai par défaut) : repli « à rédiger dans le document » pour un emplacement sans aucune donnée de même
+ * nom. Faux pour une copie que la personne a déjà associée : elle la relie elle-même, le geste ne la complète jamais.
  */
-export function proposeDeliverableBindings(key: string, slots: readonly TemplateSlot[], existing: readonly Binding[], def: MethodDefinition, docType: ObjectTypeDef): DeliverableProposal {
+export function proposeDeliverableBindings(
+  key: string,
+  slots: readonly TemplateSlot[],
+  existing: readonly Binding[],
+  def: MethodDefinition,
+  docType: ObjectTypeDef,
+  options: { redaction?: boolean } = {},
+): DeliverableProposal {
   const catalog = sourceCatalog(def, docType);
   const scalars = autoBind(
     slots.filter((s) => s.kind === 'scalar'),
@@ -298,7 +316,20 @@ export function proposeDeliverableBindings(key: string, slots: readonly Template
   );
   const bindings: Binding[] = [...existing];
   const linked: string[] = [];
-  const remaining: string[] = [...scalars.remaining, ...scalars.ambiguous.map((a) => a.slot), ...scalars.notComparable];
+  const redacted: string[] = [];
+  const remaining: string[] = [...scalars.ambiguous.map((a) => a.slot), ...scalars.notComparable];
+  // Repli : sources du catalogue (libellés jamais écrits à la main), seulement sans donnée de même nom.
+  const redaction = options.redaction === false ? undefined : catalog.scalars.find((s) => isRedactionSource(s.source));
+  const fill = redaction ? catalog.lists.find((l) => l.typeKey === FILL_LIST) : undefined;
+  for (const slot of scalars.remaining) {
+    if (!redaction) {
+      remaining.push(slot);
+      continue;
+    }
+    // Relecture R2 : libellé propre à la section (marqueur, contrôle du DOCX, compte rendu), jamais le même pour toutes.
+    bindings.push({ slot, kind: 'scalar', source: redaction.source, label: redactionLabel(slot) });
+    redacted.push(slot);
+  }
   for (const l of scalars.linked) {
     if (HUMAN_SLOTS.includes(l.slot) && !l.source.startsWith('doc.fields.')) {
       remaining.push(l.slot);
@@ -308,10 +339,17 @@ export function proposeDeliverableBindings(key: string, slots: readonly Template
     linked.push(l.slot);
   }
   // Listes : le type par son libellé pluriel (ou sa clé), puis chaque colonne, par la même règle de liaison par le nom.
-  const listOptions = catalog.lists.map((o) => ({ source: o.typeKey, label: o.label }));
+  const listOptions = catalog.lists.filter((o) => o.typeKey !== FILL_LIST).map((o) => ({ source: o.typeKey, label: o.label }));
   for (const s of slots) {
     if (s.kind !== 'list' || existing.some((b) => b.slot === s.slot)) continue;
-    const type = autoBind([{ slot: s.slot, kind: 'scalar' }], [], listOptions).linked[0];
+    const byName = autoBind([{ slot: s.slot, kind: 'scalar' }], [], listOptions);
+    // Aucun type de même nom (jamais une ambiguïté) : tableau à remplir dans le document, chaque colonne « à rédiger ».
+    if (fill && redaction && byName.remaining.includes(s.slot)) {
+      bindings.push({ slot: s.slot, kind: 'list', typeKey: fill.typeKey, label: fill.label, filter: 'all', columns: s.columns.map((c) => ({ column: c, source: redaction.source, label: redaction.label })) });
+      redacted.push(s.slot);
+      continue;
+    }
+    const type = byName.linked[0];
     const option = type ? catalog.lists.find((o) => o.typeKey === type.source) : undefined;
     const typeDef = option ? def.objectTypes.find((t) => t.key === option.typeKey) : undefined;
     if (!option || !typeDef) {
@@ -337,5 +375,6 @@ export function proposeDeliverableBindings(key: string, slots: readonly Template
   // Ordre de lecture du modèle (le service rend les emplacements par ordre alphabétique) ; sinon l'ordre reçu.
   const order = [...slotOrder(key), ...slots.map((s) => s.slot)];
   remaining.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  return { bindings, linked, remaining };
+  redacted.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  return { bindings, linked, redacted, remaining };
 }

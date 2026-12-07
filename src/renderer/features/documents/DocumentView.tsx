@@ -20,6 +20,7 @@ import { isDiagramFileName } from '../../../core/diagrams';
 import { requestOpenDiagram } from '../../components/diagram/open-request';
 // D-288 (Doc-A, ajout) : point d'entrée de l'éditeur natif d'un document Word (le reste est dans NativeEditor.tsx).
 import { NativeEditor } from './NativeEditor';
+import { isRedactionMissing } from '../../../core/documents/sources';
 // D-288 (Doc-C, ajout) : fil de commentaires de la fiche, affiché sur la page du document (même stockage).
 import { CardComments, versionTopic } from '../projects/CardComments';
 
@@ -194,7 +195,11 @@ export function workingCopyNotice(d: Pick<DocumentDetail, 'workingCopyBase' | 'c
     : `Le fichier a été modifié hors de l’application depuis la version ${d.currentVersion}.`;
 }
 
-export function DocumentView({ documentId, ctx }: { documentId: string; ctx: ProjectContext }) {
+/**
+ * `openNative` (Doc-B3, facultative) : l'éditeur natif de la page est ouvert d'office au montage (livrable tout juste généré
+ * par « Créer ce livrable »), avec la même garde que « Modifier dans Project OS » ; toujours le seul `NativeEditor`.
+ */
+export function DocumentView({ documentId, ctx, openNative }: { documentId: string; ctx: ProjectContext; openNative?: boolean }) {
   const detail = useQuery(() => call('documents.get', { documentId }), [documentId], concernsDocuments(ctx.project.id));
   const access = useQuery(() => call('access.status'), [], () => false);
   const [macroAsk, setMacroAsk] = useState<{ version: DocumentVersion; versionId?: string } | null>(null);
@@ -202,7 +207,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
   const [regenerate, setRegenerate] = useState(false);
   const [importing, setImporting] = useState(false);
   const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(null);
-  const [native, setNative] = useState<{ documentId: string; versionId?: string } | null>(null);
+  const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true } | null>(openNative ? { documentId, auto: true } : null);
   const runner = useRunner();
   const { run, error, busy } = runner;
 
@@ -214,6 +219,8 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
   const latest = d.versions.at(-1);
   const version = d.versions.find((v) => v.id === selectedVersion) ?? latest;
   const lastGenerated = [...d.versions].reverse().find((v) => v.report && v.version <= (version?.version ?? 0));
+  // Garde de l'éditeur natif : celle du bouton, et celle de l'ouverture d'office (Doc-B3).
+  const nativeAllowed = !!latest?.intact && /\.docx$/i.test(latest.fileName);
 
   const openNow = async (versionId?: string) => {
     const target = await run(() => call('documents.pathToOpen', { documentId, ...(versionId ? { versionId } : {}) }));
@@ -265,7 +272,9 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
               Voir dans l’application
             </Button>
           )}
-          {latest?.intact && /\.docx$/i.test(latest.fileName) && (
+          {/* Relecture R3 (Doc-B3) : pendant l'ouverture d'office, l'éditeur affiche déjà la dernière version ; ce bouton n'y
+              ferait rien (même clé, mode lecture gardé) : seul « Modifier dans Project OS » de l'éditeur est proposé. */}
+          {nativeAllowed && !(native?.auto && native.documentId === documentId) && (
             <Button disabled={busy} onClick={() => setNative({ documentId })} data-testid="document-native">
               {writable ? 'Modifier dans Project OS' : 'Lire dans Project OS'}
             </Button>
@@ -368,7 +377,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
         </div>
       )}
 
-      {native && native.documentId === documentId && (
+      {native && native.documentId === documentId && (!native.auto || nativeAllowed) && (
         <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} />
       )}
       {viewing && viewing.documentId === documentId && (() => {
@@ -438,7 +447,10 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
                       </div>
                     </td>
                     <td>{v.stateAtCreation ? (findState(wf, v.stateAtCreation)?.label ?? v.stateAtCreation) : '—'}</td>
-                    <td>{v.report ? v.report.missing.length : '—'}</td>
+                    <td>
+                      {v.report ? v.report.missing.filter((m) => !isRedactionMissing(m)).length : '—'}
+                      {v.report?.missing.some(isRedactionMissing) && <span className="muted small"> (+{v.report.missing.filter(isRedactionMissing).length} à rédiger)</span>}
+                    </td>
                     <td className="documents-version-actions">
                       <Button size="sm" disabled={!v.intact} onClick={() => setViewing({ documentId, versionId: v.id })} aria-label={`Voir la version ${v.version} dans l’application`}>
                         Voir
@@ -479,20 +491,34 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
             {plural(lastGenerated.report.filled.length, 'emplacement rempli', 'emplacements remplis')}
             {lastGenerated.report.lists.map((l) => ` · ${l.label} : ${plural(l.rows, 'ligne', 'lignes')}`).join('')}
           </p>
-          {lastGenerated.report.missing.length === 0 ? (
-            <p className="documents-ok">Toutes les valeurs étaient renseignées.</p>
-          ) : (
-            <>
-              <p>{plural(lastGenerated.report.missing.length, 'valeur absente signalée', 'valeurs absentes signalées')} dans le document par un marqueur surligné :</p>
-              <ul className="documents-missing">
-                {lastGenerated.report.missing.map((m, i) => (
-                  <li key={i}>
-                    <strong>{m.label}</strong> — {m.reason}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+          {(() => {
+            // Relecture R2 (Doc-B3) : les sections « à rédiger » sont nommées à part, jamais comptées comme données manquantes.
+            const toWrite = lastGenerated.report.missing.filter(isRedactionMissing);
+            const absent = lastGenerated.report.missing.filter((m) => !isRedactionMissing(m));
+            return (
+              <>
+                {toWrite.length > 0 && (
+                  <p data-testid="documents-to-write">
+                    {plural(toWrite.length, 'section à rédiger', 'sections à rédiger')} dans le document (marqueur surligné « À rédiger ») : {toWrite.map((m) => m.slot).join(', ')}.
+                  </p>
+                )}
+                {absent.length === 0 ? (
+                  <p className="documents-ok">{toWrite.length > 0 ? 'Toutes les valeurs reliées à une donnée étaient renseignées.' : 'Toutes les valeurs étaient renseignées.'}</p>
+                ) : (
+                  <>
+                    <p>{plural(absent.length, 'valeur absente signalée', 'valeurs absentes signalées')} dans le document par un marqueur surligné :</p>
+                    <ul className="documents-missing">
+                      {absent.map((m, i) => (
+                        <li key={i}>
+                          <strong>{m.label}</strong> — {m.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </>
+            );
+          })()}
           {(lastGenerated.report.notices ?? []).map((n, i) => (
             <p key={`notice-${i}`} className="banner banner-info small" role="note" data-generation-notice="true">
               {n}
