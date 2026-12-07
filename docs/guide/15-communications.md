@@ -300,7 +300,7 @@ Ces quatre valeurs sont calculées par le logiciel à partir des points enregist
 restent « à compléter ». Chacun n’y voit que les éléments qu’il peut lire, et les écarts seulement s’il peut lire la
 référence ou le budget.
 
-Depuis le point le plus récent (le rapport reprend toujours le dernier point), **Préparer le rapport** ouvre cet onglet : choisissez le modèle (ou votre copie) dans la liste.
+Depuis un point de l’onglet « Points d’avancement », **Préparer le rapport** ouvre cet onglet sur ce point : un bandeau dit « Rapport du point du JJ/MM/AAAA », votre copie de « Rapport d’avancement ou de comité » est sélectionnée (sans copie, « Ajouter ce standard » est déjà réglé sur ce modèle), et un point supprimé entre-temps est dit introuvable, jamais remplacé par le dernier ; ouvert directement, l’onglet reprend le dernier point.
 **Exporter en Word** écrit le rapport du point dans un fichier `.docx`, à l’endroit que vous choisissez hors du dossier de
 l’espace ; si votre projet a sa propre copie du modèle, c’est elle qui est utilisée.
 **Exporter en PDF** écrit le même rapport, mot pour mot, dans un fichier `.pdf` (A4 portrait), au même genre d’endroit ; il

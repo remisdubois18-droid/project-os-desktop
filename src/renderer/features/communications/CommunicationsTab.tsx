@@ -3,6 +3,12 @@
  * à variables), voir l'aperçu aux valeurs réelles du projet, choisir le format (texte, mail, Teams, Word) et copier.
  * Aucune planification. La copie passe par le processus principal (`communications.copy`). L'envoi par courriel (BAO-9) est
  * facultatif : boîte commune `components/send-by-mail/`, par une voie existante, toujours après aperçu exact et accord.
+ *
+ * MANDAT-AUTONOMIE, tranche l3-1b (L3.8-a ; Demande BAO-7-D6) : ouvert par « Préparer le rapport » d'un point (`ctx.opening`),
+ * l'onglet sélectionne la copie du projet du standard « Rapport d'avancement ou de comité » (non archivée), ou, s'il n'y en a pas,
+ * règle « Modèle standard » sur lui pour « Ajouter ce standard » ; un bandeau dit « Rapport du point du JJ/MM/AAAA ». Point
+ * disparu ou illisible : le bandeau le dit et les valeurs restent « à compléter », jamais le dernier point à sa place. Ouvert
+ * directement, l'onglet garde son comportement d'avant (aucune sélection, premier standard, dernier point).
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
@@ -25,7 +31,7 @@ import { SendByMail } from '../../components/send-by-mail/SendByMail';
 // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu réglée pour ce projet.
 import { MinutesPhraseSettings } from '../../components/send-by-mail/PhraseSettings';
 import type { ProjectContext } from '../types';
-import { useCanWrite, useCommunicationContext } from './data';
+import { REPORT_STANDARD_KEY, reportStandardCopy, useCanWrite, useChosenPoint, useCommunicationContext, type ChosenPointState } from './data';
 
 const variableLabel = (name: string) => COMMUNICATION_VARIABLES.find((v) => v.name === name)?.label ?? name;
 
@@ -39,6 +45,8 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const toast = useToast();
   const canWrite = useCanWrite(ctx.project);
+  // Tranche l3-1b : point choisi par « Préparer le rapport » (lu une fois ici, pour le bandeau et pour le texte), ou `null`.
+  const chosen = useChosenPoint(ctx);
   const [showArchived, setShowArchived] = useState(false);
   const list = useQuery(
     () => call('communications.list', { projectId, includeArchived: showArchived }),
@@ -57,13 +65,22 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
       }
       return { ...all, [id]: d };
     });
-  const [standardKey, setStandardKey] = useState(STANDARD_COMMUNICATIONS[0]!.key);
+  // Ouvert sur un point choisi : « Modèle standard » réglé d'avance sur « Rapport d'avancement ou de comité ».
+  const [standardChoice, setStandardKey] = useState<string | null>(null);
+  const standardKey = standardChoice ?? (chosen ? REPORT_STANDARD_KEY : STANDARD_COMMUNICATIONS[0]!.key);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const standardId = useId();
 
   const records = list.data ?? [];
-  const selected = records.find((r) => r.id === selectedId) ?? null;
+  // Ouvert sur un point choisi et rien encore sélectionné : la copie du projet du standard du rapport (non archivée), puis gardée
+  // (une autre copie modifiée ensuite ne prend pas sa place).
+  const reportCopy = chosen ? reportStandardCopy(records) : null;
+  useEffect(() => {
+    if (selectedId === null && reportCopy) setSelectedId(reportCopy.id);
+  }, [reportCopy?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownId = selectedId ?? reportCopy?.id ?? null;
+  const selected = records.find((r) => r.id === shownId) ?? null;
 
   const run = async <T,>(fn: () => Promise<T>): Promise<T | null> => {
     setBusy(true);
@@ -104,7 +121,7 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
           <ul className="comm-list" data-comm="liste">
             {records.map((r) => (
               <li key={r.id}>
-                <button type="button" className="comm-item" aria-current={r.id === selectedId} onClick={() => setSelectedId(r.id)}>
+                <button type="button" className="comm-item" aria-current={r.id === shownId} onClick={() => setSelectedId(r.id)}>
                   {r.title} {r.archived && <Badge>archivée</Badge>}
                 </button>
               </li>
@@ -142,8 +159,9 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
         <ErrorBanner error={error} />
       </aside>
       <section className="comm-main" aria-label="Communication">
+        {chosen && <ChosenPointBanner chosen={chosen} hasCopy={reportCopy !== null} canWrite={canWrite} />}
         {selected ? (
-          <Editor key={selected.id} ctx={ctx} record={selected} kept={drafts[selected.id]} onKeep={keepDraft} canWrite={canWrite === true} onChanged={(r) => setSelectedId(r.id)} onError={setError} run={run} />
+          <Editor key={selected.id} ctx={ctx} record={selected} kept={drafts[selected.id]} onKeep={keepDraft} canWrite={canWrite === true} onChanged={(r) => setSelectedId(r.id)} onError={setError} run={run} chosen={chosen} />
         ) : (
           <EmptyState title="Choisissez une communication">Le texte s’affiche avec les valeurs réelles du projet (retards, décisions, prochaine réunion…), prêt à copier.</EmptyState>
         )}
@@ -152,6 +170,37 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
       <div className="send-mail-phrase-row">
         <MinutesPhraseSettings level="project" projectId={projectId} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * Tranche l3-1b : bandeau de l'onglet ouvert sur un point choisi. Il dit la date du point lu, ou que le point est introuvable ou
+ * illisible pour ce compte (aucune date, rien du dernier point) ; sans copie du texte du rapport, il dit comment l'ajouter.
+ */
+function ChosenPointBanner({ chosen, hasCopy, canWrite }: { chosen: ChosenPointState; hasCopy: boolean; canWrite: boolean | null }) {
+  const state = chosen.loading ? 'lecture' : chosen.found ? 'lu' : 'introuvable';
+  return (
+    <div className="banner banner-info" role="status" data-comm="point-choisi" data-point={state}>
+      {chosen.loading ? (
+        <strong>Rapport d’un point choisi : lecture du point…</strong>
+      ) : chosen.found && chosen.point.reportDate ? (
+        <>
+          <strong>Rapport du point du {formatDateFr(chosen.point.reportDate)}</strong>
+          <span className="small"> — les valeurs du texte sont celles de ce point, et de lui seul. Ouvert directement, l’onglet reprend le dernier point.</span>
+        </>
+      ) : (
+        <>
+          <strong>Rapport d’un point choisi : point introuvable ou illisible.</strong>
+          <span className="small"> Les valeurs du rapport restent « à compléter » ; le dernier point n’est pas repris à sa place.</span>
+        </>
+      )}
+      {!hasCopy &&
+        (canWrite === false ? (
+          <p className="small" data-comm="point-sans-texte">Ce projet n’a pas de texte « Rapport d’avancement ou de comité » ; l’ajouter demande le droit de modification du projet.</p>
+        ) : (
+          canWrite === true && <p className="small" data-comm="point-sans-texte">Ajoutez le standard « Rapport d’avancement ou de comité » (déjà choisi dans « Modèle standard ») pour préparer ce rapport.</p>
+        ))}
     </div>
   );
 }
@@ -165,6 +214,7 @@ function Editor({
   onChanged,
   onError,
   run,
+  chosen,
 }: {
   ctx: ProjectContext;
   record: CommunicationRecord;
@@ -175,6 +225,8 @@ function Editor({
   onChanged: (r: CommunicationRecord) => void;
   onError: (e: ApiError | null) => void;
   run: <T>(fn: () => Promise<T>) => Promise<T | null>;
+  /** Point choisi de l'onglet (tranche l3-1b), ou `null` : onglet ouvert directement. */
+  chosen: ChosenPointState | null;
 }) {
   const projectId = ctx.project.id;
   const toast = useToast();
@@ -195,7 +247,7 @@ function Editor({
     minutes: used.some((v) => v === 'compte_rendu' || v === 'reunion' || v === 'version_compte_rendu'),
   };
   const wantsAssignee = used.includes('responsable') || used.includes('retards_responsable');
-  const { context, cockpit, published, meetingId, minutesLoading } = useCommunicationContext(ctx, needs, { assignee, meetingId: meetingChoice });
+  const { context, cockpit, published, meetingId, minutesLoading } = useCommunicationContext(ctx, needs, { assignee, meetingId: meetingChoice }, chosen);
   const rendered = useMemo(() => renderCommunication(draft, context, format), [draft, context, format]);
   const assignees = overdueAssignees(cockpit);
 

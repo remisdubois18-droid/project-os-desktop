@@ -30,8 +30,16 @@ export interface ProjectContext {
   openItem(id: string): void;
   /** Ouvre le formulaire de création d'un objet du type donné, avec valeurs initiales facultatives. */
   createItem(typeKey: string, preset?: { title?: string; fields?: Record<string, unknown> }): void;
-  /** Affiche l'onglet de module de clé donnée (`ProjectTab.key`), s'il est disponible pour le projet. */
-  showTab(tabKey: string): void;
+  /**
+   * Affiche l'onglet de module de clé donnée (`ProjectTab.key`), s'il est disponible pour le projet. `opening` (tranche l3-1b,
+   * facultatif) : paramètre d'ouverture remis à cet onglet seul (`opening` ci-dessous), tant qu'il reste affiché.
+   */
+  showTab(tabKey: string, opening?: TabOpening): void;
+  /**
+   * Tranche l3-1b (L3.8-a) : paramètre d'ouverture de l'onglet affiché, s'il a été ouvert par `showTab(clé, opening)` ; absent
+   * pour un onglet ouvert directement (barre d'onglets, lien) et pour tout autre onglet. Oublié dès qu'un autre onglet est choisi.
+   */
+  opening?: TabOpening;
   /** Affiche une vue de la méthode du projet (clé de la vue) : encarts de liste du tableau de bord (EC-13). */
   showView(viewKey: string): void;
   /**
@@ -40,6 +48,14 @@ export interface ProjectContext {
    * Aucun droit n'est décidé ici : la fenêtre et le serveur gardent leurs contrôles (`documents.generate`).
    */
   generateDocument?(p: GenerateDocumentRequest): void;
+}
+
+/**
+ * Tranche l3-1b (L3.8-a ; Demande BAO-7-D6) : paramètre d'ouverture d'un onglet de projet. `reportId` : point d'avancement dont
+ * l'onglet « Communications » prépare le rapport (texte « Rapport d'avancement ou de comité », valeurs de ce point seul).
+ */
+export interface TabOpening {
+  reportId: string;
 }
 
 /** D-274 (demande 5 de BAO-14) : demande d'ouverture de la fenêtre de génération (modèle choisi d'avance, listes restreintes). */
@@ -259,41 +275,28 @@ export interface WelcomeAction {
 }
 
 /*
- * MANDAT-AUTONOMIE, tranche l3-1 (L3.8-a ; Demande BAO-7-D6) — point d'avancement choisi par « Préparer le rapport » (module
- * « reports ») et repris par l'onglet « Communications » (module « communications ») : les deux modules ne s'importent pas, ce
- * passage commun le porte. Le choix vaut pour l'onglet « Communications » ouvert juste après (30 secondes au plus pour l'ouvrir),
- * tant qu'il reste ouvert ; il est oublié à sa fermeture. Aucun droit n'est décidé ici : la lecture du point reste `report.get`.
+ * MANDAT-AUTONOMIE, tranches l3-1 et l3-1b (L3.8-a ; Demande BAO-7-D6) — point d'avancement choisi par « Préparer le rapport »
+ * (module « reports ») et repris par l'onglet « Communications » (module « communications ») : les deux modules ne s'importent pas.
+ * Tranche l3-1b : le choix n'est plus un état de module valable 30 secondes ; c'est le paramètre d'ouverture de l'onglet
+ * (`TabOpening`), gardé par la page projet avec l'onglet affiché et oublié dès qu'un autre onglet est choisi.
+ * `prepareReportOf` reste le geste du module « reports » (fichier hors tranche) : il dépose le choix pour l'appel de `showTab`
+ * qui le suit **dans le même geste** ; la page projet le prend aussitôt (`takePreparedOpening`), et tout choix non pris est
+ * effacé à la fin du geste (micro-tâche). Aucun droit n'est décidé ici : la lecture du point reste `report.get`.
  */
-const REPORT_CHOICE_DELAY_MS = 30_000;
-const reportChoices = new Map<string, { reportId: string; at: number; attached: boolean }>();
-const openCommunicationTabs = new Map<string, number>();
+let preparedOpening: { projectId: string; opening: TabOpening } | null = null;
 
-/** Prépare le rapport du point `reportId` : l'onglet « Communications » ouvert ensuite reprend ce point, et lui seul. */
+/** Prépare le rapport du point `reportId` : l'onglet ouvert par l'appel de `showTab` qui suit, dans le même geste, reprend ce point. */
 export function prepareReportOf(projectId: string, reportId: string): void {
-  reportChoices.set(projectId, { reportId, at: Date.now(), attached: false });
+  const prepared = { projectId, opening: { reportId } };
+  preparedOpening = prepared;
+  queueMicrotask(() => {
+    if (preparedOpening === prepared) preparedOpening = null;
+  });
 }
 
-/** Point choisi pour ce projet, ou `null` : aucun, ou choix trop ancien jamais repris par un onglet ouvert. */
-export function chosenReportOf(projectId: string): string | null {
-  const c = reportChoices.get(projectId);
-  if (!c) return null;
-  if (!c.attached && Date.now() - c.at > REPORT_CHOICE_DELAY_MS) {
-    reportChoices.delete(projectId);
-    return null;
-  }
-  return c.reportId;
-}
-
-/** L'onglet « Communications » du projet s'ouvre : le choix en cours lui est attaché. */
-export function reportChoiceOpened(projectId: string): void {
-  if (chosenReportOf(projectId) !== null) reportChoices.get(projectId)!.attached = true;
-  openCommunicationTabs.set(projectId, (openCommunicationTabs.get(projectId) ?? 0) + 1);
-}
-
-/** L'onglet se ferme : le choix est oublié — après coup, pour qu'un démontage suivi d'un remontage immédiat (mode strict de React) le garde. */
-export function reportChoiceClosed(projectId: string): void {
-  openCommunicationTabs.set(projectId, (openCommunicationTabs.get(projectId) ?? 1) - 1);
-  setTimeout(() => {
-    if ((openCommunicationTabs.get(projectId) ?? 0) <= 0) reportChoices.delete(projectId);
-  }, 0);
+/** Page projet seulement : prend (et efface) le choix déposé par `prepareReportOf` pour ce projet dans le geste en cours. */
+export function takePreparedOpening(projectId: string): TabOpening | undefined {
+  const prepared = preparedOpening;
+  preparedOpening = null;
+  return prepared && prepared.projectId === projectId ? prepared.opening : undefined;
 }
