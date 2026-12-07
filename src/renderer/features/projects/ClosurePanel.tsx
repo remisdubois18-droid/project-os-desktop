@@ -4,26 +4,38 @@
  * seconde porte, jamais une seconde règle) les appellent, avec les mêmes propriétés, les mêmes textes et les mêmes refus.
  */
 import { useState } from 'react';
-import type { MilestoneDecisionKind, Project } from '../../../core/contracts/entities';
+import type { ClosureOverview, MilestoneDecisionKind, Project } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
-import { CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory } from './PhasesTab';
+import { ApprovalNote, CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory } from './PhasesTab';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
 import { readOnlyNote } from '../../../core/domain/project-writable';
 
-/** Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun. */
-export function closureKinds(o: { canClose: boolean; derogable: boolean }): MilestoneDecisionKind[] {
+/**
+ * Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun.
+ * Clôture à approbation réservée à un autre que le compte de l'appel (mandat D-288) : aucun (la clôture n'a pas de refus).
+ */
+export function closureKinds(o: Pick<ClosureOverview, 'canClose' | 'derogable' | 'approval'>): MilestoneDecisionKind[] {
+  if (o.approval && !o.approval.canDecide) return [];
   return o.canClose ? ['approved', 'approved_with_reserves'] : o.derogable ? ['derogation'] : [];
 }
 
 /** Phrases d'indisponibilité de la clôture (mêmes mots dans la fiche et dans le menu). */
 export const PHASES_FIRST_NOTE = 'Toutes les étapes doivent d’abord avoir passé leur jalon (onglet « Étapes et jalons »).';
 export const CLOSE_BLOCKED_NOTE = 'Clôture impossible tant que les prérequis ne sont pas remplis.';
+
+/**
+ * Pourquoi la clôture n'est pas proposée (mêmes mots dans la fiche et dans le menu du tableau) : la raison du noyau quand
+ * l'approbation est réservée à un autre compte (mandat D-288), sinon les prérequis.
+ */
+export function closureBlockedNote(o: Pick<ClosureOverview, 'approval'>): string {
+  return o.approval && !o.approval.canDecide && o.approval.reason ? o.approval.reason : CLOSE_BLOCKED_NOTE;
+}
 
 /** Fenêtre « Clôturer le projet » : décision, bilan obligatoire ; `kinds` non vide. */
 export function ClosureDialog({ project, kinds, onClose }: { project: Project; kinds: MilestoneDecisionKind[]; onClose: () => void }) {
@@ -118,7 +130,9 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       {project.status === 'active' && project.handedBack === undefined && (
         <>
           {!o.phasesComplete && <p className="small">{PHASES_FIRST_NOTE}</p>}
-          {o.decider && (
+          {o.approval ? (
+            <ApprovalNote approval={o.approval} what="de la clôture" refusalOpen={false} canDecideRight={false} />
+          ) : o.decider && (
             <p className="small" data-closure="decider">
               Décideur attendu de la clôture : {o.decider.label} ({o.decider.person ?? 'non attribué'}) ; une clôture décidée par une autre personne reste possible et est tracée.
             </p>
@@ -131,7 +145,12 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
               <Button variant="primary" disabled={kinds.length === 0} onClick={() => setClosing(true)}>
                 Clôturer le projet…
               </Button>
-              {kinds.length === 0 && <span className="small muted"> {CLOSE_BLOCKED_NOTE}</span>}
+              {kinds.length === 0 && (
+                <span className="small muted" data-closure="blocked">
+                  {' '}
+                  {closureBlockedNote(o)}
+                </span>
+              )}
             </p>
           )}
           {can && !can('projects.close') && <NoRightNote>Vous pouvez consulter les contrôles de clôture ; vous n’avez pas le droit de clôturer le projet.</NoRightNote>}

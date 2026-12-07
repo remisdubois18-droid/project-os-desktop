@@ -395,14 +395,34 @@ export const ProjectRoleSchema = z.strictObject({
 });
 export type ProjectRoleDef = z.infer<typeof ProjectRoleSchema>;
 
+/** Approbation d'un jalon (mandat D-288, EXT-A-4) : absente = `indicative`. */
+export const MILESTONE_APPROVALS = ['indicative', 'reserved'] as const;
+export type MilestoneApproval = (typeof MILESTONE_APPROVALS)[number];
+
 /** Jalon de décision : prérequis contrôlés, puis décision humaine obligatoire (D-08, UC-20). */
 export const MilestoneSchema = z.strictObject({
   label: z.string().trim().min(1).max(120).optional(),
   checks: z.array(PhaseCheckSchema),
   /** Autorise le passage par dérogation motivée quand des prérequis ne sont pas remplis. */
   derogable: z.boolean().optional(),
-  /** Rôle de projet qui décide de ce jalon (`projectRoles`, ADR-R7) : information, jamais une condition. */
+  /**
+   * Rôle de projet qui décide de ce jalon (`projectRoles`, ADR-R7). Information seulement (décideur attendu, écart tracé), sauf si
+   * l'auteur réserve l'approbation au rôle (`approval: 'reserved'`, mandat D-288, D-289 Q3) : ce rôle devient alors une condition.
+   */
   deciderRole: keySchema.optional(),
+  /**
+   * Approbation du jalon (mandat D-288, EXT-A-4). Absente ou `indicative` : le rôle décideur est une information (ADR-R7 § 4), comme
+   * avant. `reserved` : en espace d'équipe, seul le compte attribué au rôle décideur, ou à un rôle délégataire prévu ici, valide ou
+   * passe par exception justifiée ; le refus de passage reste ouvert à qui a le droit de décider ; sur un poste seul, la personne du
+   * poste décide (D-289 Q4). Exige `deciderRole`. Le Studio n'écrit jamais `indicative` (il retire le membre).
+   */
+  approval: z.enum(MILESTONE_APPROVALS).optional(),
+  /**
+   * Rôles délégataires prévus par la méthode (mandat D-288, EXT-A-7) : leur compte attribué décide à la place du titulaire, avec un
+   * motif, sans dates (la délégation datée relève d'une autre tranche). Seulement avec `approval: 'reserved'` ; clés de
+   * `projectRoles`, distinctes du rôle décideur et entre elles ; jamais une liste vide.
+   */
+  delegateRoles: z.array(keySchema).optional(),
 });
 export type MilestoneDef = z.infer<typeof MilestoneSchema>;
 
