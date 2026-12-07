@@ -2,9 +2,11 @@
  * Mandat D-288, tranche x-d2 (EXT-D2, EXT-D5, S19, EXT-D3 ; décision D-290, Q10) — règles pures de l'effet d'une économie approuvée
  * (`src/core/changes/report-budget.ts`) : montant de l'économie (même règle du signe que le report), enveloppe libérée et ses cas prudents
  * (jamais négative), lignes qui peuvent porter ou recevoir l'économie, prévu changé (jamais négatif), réaffectation à prévu total
- * inchangé, effet posé des décisions (libérée, réaffectée, à constater plus tard par défaut ; une trace du report l'emporte) et part des
- * décisions dans l'écart du prévu (hausses reportées − économies libérées après la référence). EXT-D3 : aucun paramètre écrit ne porte un
- * nombre négatif, aucune ligne n'est créée. Valeurs écrites à la main, données fictives.
+ * inchangé, effet posé des décisions (libérée sur l'enveloppe seule ou aussi sur le prévu d'une ligne, réaffectée, réaffectation
+ * interrompue, à constater plus tard par défaut ; une trace du report l'emporte) et part des décisions dans l'écart du prévu (hausses
+ * reportées, économies libérées avec le prévu, réaffectations interrompues, après la référence). EXT-D3 : aucun paramètre écrit ne porte un
+ * nombre négatif, aucune ligne n'est créée. Reprise (relecture indépendante) : « Libérer » baisse l'enveloppe seule par défaut ; la baisse du
+ * prévu de la ligne est facultative. Valeurs écrites à la main, données fictives.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -129,60 +131,79 @@ const ROWS = [
   { id: 'c4', ref: 'C-4', title: 'Option retirée', cost: v(-300) },
   { id: 'c5', ref: 'C-5', title: 'Sur une ligne non lue', cost: v(-100) },
   { id: 'c6', ref: 'C-6', title: 'Hausse devenue économie', cost: v(-50) },
+  { id: 'c7', ref: 'C-7', title: 'Enveloppe seule', cost: v(-400) },
+  { id: 'c8', ref: 'C-8', title: 'Réaffectation interrompue', cost: v(-150) },
 ];
 const REPORTED: Record<string, BudgetTrace[]> = { c1: [{ ref: 'B-2', at: '2026-12-02T09:00:00.000Z' }], c6: [{ ref: 'B-9', at: '2026-12-02T10:00:00.000Z' }] };
-const none = { released: [], reallocated: [], reallocatedTo: [] };
-const SAVINGS: Record<string, { released: BudgetTrace[]; reallocated: BudgetTrace[]; reallocatedTo: BudgetTrace[] }> = {
-  c2: { ...none, released: [{ ref: 'B-1', at: '2026-12-03T09:00:00.000Z' }] },
-  c3: { ...none, reallocated: [{ ref: 'B-1', at: '2026-12-04T09:00:00.000Z' }], reallocatedTo: [{ ref: 'B-2', at: '2026-12-04T09:00:01.000Z' }] },
-  c5: { ...none, released: [{ ref: '(élément non lu)', at: '' }] },
-  c6: { ...none, released: [{ ref: 'B-1', at: '2026-12-05T09:00:00.000Z' }] },
+type Traces = { released: BudgetTrace[]; releasedPlanned: BudgetTrace[]; reallocated: BudgetTrace[]; reallocatedTo: BudgetTrace[] };
+const none: Traces = { released: [], releasedPlanned: [], reallocated: [], reallocatedTo: [] };
+const at = (ref: string, when: string) => [{ ref, at: when }];
+const SAVINGS: Record<string, Traces> = {
+  // Libérée, enveloppe et prévu de B-1 : deux traces (une par écriture).
+  c2: { ...none, released: at('B-1', '2026-12-03T09:00:00.000Z'), releasedPlanned: at('B-1', '2026-12-03T09:00:01.000Z') },
+  c3: { ...none, reallocated: at('B-1', '2026-12-04T09:00:00.000Z'), reallocatedTo: at('B-2', '2026-12-04T09:00:01.000Z') },
+  c5: { ...none, released: at('(élément non lu)', '') },
+  c6: { ...none, released: at('B-1', '2026-12-05T09:00:00.000Z') },
+  // Libérée, enveloppe seule (choix par défaut) : ligne ancre de la trace, prévu inchangé.
+  c7: { ...none, released: at('B-1', '2026-12-06T09:00:00.000Z') },
+  // Réaffectation interrompue : la source a baissé, la cible n'a rien reçu (trace de ce qui a été écrit).
+  c8: { ...none, reallocated: at('B-1', '2026-12-06T10:00:00.000Z') },
 };
 const DECISIONS = budgetDecisions(ROWS, (id) => REPORTED[id] ?? [], (id) => SAVINGS[id] ?? none);
 
 describe('effet posé des décisions (libérée, réaffectée, à constater plus tard)', () => {
-  it('libérée : ligne et date ; réaffectée : de, vers, date ; sans trace : « saving » (à constater plus tard) ; élément non lu compté', () => {
+  it('libérée : ligne, date, prévu baissé ou non ; réaffectée : de, vers, date ; sans trace : « saving » ; élément non lu compté', () => {
     expect(DECISIONS.map((d) => [d.ref, d.amount, d.effect])).toEqual([
       ['C-1', 1000, { kind: 'reported', refs: ['B-2'], at: '2026-12-02T09:00:00.000Z' }],
-      ['C-2', -500, { kind: 'released', refs: ['B-1'], at: '2026-12-03T09:00:00.000Z' }],
+      ['C-2', -500, { kind: 'released', refs: ['B-1'], at: '2026-12-03T09:00:00.000Z', planned: true }],
       ['C-3', -200, { kind: 'reallocated', from: ['B-1'], to: ['B-2'], at: '2026-12-04T09:00:00.000Z' }],
       ['C-4', -300, { kind: 'saving' }],
-      ['C-5', -100, { kind: 'released', refs: ['(élément non lu)'], at: null }],
+      ['C-5', -100, { kind: 'released', refs: ['(élément non lu)'], at: null, planned: false }],
       // Une trace du report (`changes.reported`) l'emporte toujours.
       ['C-6', -50, { kind: 'reported', refs: ['B-9'], at: '2026-12-02T10:00:00.000Z' }],
+      ['C-7', -400, { kind: 'released', refs: ['B-1'], at: '2026-12-06T09:00:00.000Z', planned: false }],
+      ['C-8', -150, { kind: 'reallocated', from: ['B-1'], to: [], at: '2026-12-06T10:00:00.000Z' }],
     ]);
   });
   it('sans le troisième paramètre : comme avant (l’économie reste « saving »)', () => {
-    expect(budgetDecisions(ROWS, (id) => REPORTED[id] ?? []).map((d) => d.effect.kind)).toEqual(['reported', 'saving', 'saving', 'saving', 'saving', 'reported']);
+    expect(budgetDecisions(ROWS, (id) => REPORTED[id] ?? []).map((d) => d.effect.kind)).toEqual(['reported', 'saving', 'saving', 'saving', 'saving', 'reported', 'saving', 'saving']);
   });
 });
 
 describe('part des décisions dans l’écart du prévu (EXT-D5, S19)', () => {
   const snap = (planned: number | null, envelope: number | null) => ({ planned, committed: null, actual: null, envelope: { value: envelope } });
-  const two = (savingAt: string, kind: 'released' | 'reallocated') =>
+  const two = (savingAt: string, traces: Partial<Traces>) =>
     budgetDecisions(
       [ROWS[0]!, ROWS[1]!],
       (id) => REPORTED[id] ?? [],
-      (id) => (id === 'c2' ? (kind === 'released' ? { ...none, released: [{ ref: 'B-1', at: savingAt }] } : { ...none, reallocated: [{ ref: 'B-1', at: savingAt }], reallocatedTo: [{ ref: 'B-2', at: savingAt }] }) : none),
+      (id) => (id === 'c2' ? { ...none, ...Object.fromEntries(Object.entries(traces).map(([k, refs]) => [k, refs!.map((t) => ({ ...t, at: savingAt }))])) } : none),
     );
+  const RELEASED_PLANNED = { released: at('B-1', ''), releasedPlanned: at('B-1', '') };
 
-  it('hausse +1 000 puis économie libérée −500 après la référence : prévu 2 000 → 2 500, dont décisions +500, reste 0 ; enveloppe « — »', () => {
-    const rows = budgetVariances({ baseline: snap(2000, 10000), current: snap(2500, 10500), currencyChanged: false }, AT_REF, two('2026-12-03T09:00:00.000Z', 'released'));
+  it('hausse +1 000 puis économie libérée −500 (enveloppe et prévu) après la référence : prévu 2 000 → 2 500, dont décisions +500, reste 0 ; enveloppe « — »', () => {
+    const rows = budgetVariances({ baseline: snap(2000, 10000), current: snap(2500, 10500), currencyChanged: false }, AT_REF, two('2026-12-03T09:00:00.000Z', RELEASED_PLANNED));
     expect(rows).toEqual([
       { measure: 'planned', label: 'Prévu', initial: 2000, revised: 2500, delta: 500, byDecisions: 500, unexplained: 0 },
       { measure: 'envelope', label: 'Enveloppe', initial: 10000, revised: 10500, delta: 500, byDecisions: null, unexplained: null },
     ]);
   });
+  it('économie libérée sur l’enveloppe seule (défaut) : le prévu ne bouge pas, 0 dans la part des décisions', () => {
+    const rows = budgetVariances({ baseline: snap(2000, 10000), current: snap(3000, 10500), currencyChanged: false }, AT_REF, two('2026-12-03T09:00:00.000Z', { released: at('B-1', '') }));
+    expect(rows[0]).toMatchObject({ delta: 1000, byDecisions: 1000, unexplained: 0 });
+    expect(rows[1]).toMatchObject({ measure: 'envelope', delta: 500, byDecisions: null });
+  });
   it('économie libérée avant la référence : déjà dans l’initial, non comptée', () => {
-    const rows = budgetVariances({ baseline: snap(2000, 10000), current: snap(3000, 11000), currencyChanged: false }, AT_REF, two('2026-11-30T09:00:00.000Z', 'released'));
+    const rows = budgetVariances({ baseline: snap(2000, 10000), current: snap(3000, 11000), currencyChanged: false }, AT_REF, two('2026-11-30T09:00:00.000Z', RELEASED_PLANNED));
     expect(rows[0]).toMatchObject({ delta: 1000, byDecisions: 1000, unexplained: 0 });
   });
-  it('économie réaffectée : 0 dans la part des décisions (prévu total inchangé)', () => {
-    const rows = budgetVariances({ baseline: snap(2000, 10000), current: snap(3000, 11000), currencyChanged: false }, AT_REF, two('2026-12-03T09:00:00.000Z', 'reallocated'));
-    expect(rows[0]).toMatchObject({ delta: 1000, byDecisions: 1000, unexplained: 0 });
+  it('économie réaffectée : 0 (prévu total inchangé) ; réaffectation interrompue (source seule) : −500', () => {
+    const full = budgetVariances({ baseline: snap(2000, 10000), current: snap(3000, 11000), currencyChanged: false }, AT_REF, two('2026-12-03T09:00:00.000Z', { reallocated: at('B-1', ''), reallocatedTo: at('B-2', '') }));
+    expect(full[0]).toMatchObject({ delta: 1000, byDecisions: 1000, unexplained: 0 });
+    const cut = budgetVariances({ baseline: snap(2000, 10000), current: snap(2500, 11000), currencyChanged: false }, AT_REF, two('2026-12-03T09:00:00.000Z', { reallocated: at('B-1', '') }));
+    expect(cut[0]).toMatchObject({ delta: 500, byDecisions: 500, unexplained: 0 });
   });
   it('à constater plus tard : 0 ; montants décimaux au centime', () => {
-    const d = budgetDecisions([{ id: 'c9', ref: 'C-9', title: 'x', cost: v(-0.3) }], () => [], () => ({ ...none, released: [{ ref: 'B-1', at: '2026-12-03T09:00:00.000Z' }] }));
+    const d = budgetDecisions([{ id: 'c9', ref: 'C-9', title: 'x', cost: v(-0.3) }], () => [], () => ({ ...none, released: at('B-1', '2026-12-03T09:00:00.000Z'), releasedPlanned: at('B-1', '2026-12-03T09:00:00.000Z') }));
     expect(budgetVariances({ baseline: snap(0.3, null), current: snap(0, null), currencyChanged: false }, AT_REF, d)[0]).toMatchObject({ delta: -0.3, byDecisions: -0.3, unexplained: 0 });
     const later = budgetDecisions([{ id: 'c9', ref: 'C-9', title: 'x', cost: v(-0.3) }], () => [], () => none);
     expect(budgetVariances({ baseline: snap(0.3, null), current: snap(0.3, null), currencyChanged: false }, AT_REF, later)[0]).toMatchObject({ delta: 0, byDecisions: 0, unexplained: 0 });
@@ -192,21 +213,21 @@ describe('part des décisions dans l’écart du prévu (EXT-D5, S19)', () => {
 /* EXT-D3 sur le vrai code de l'écran (`report-budget.ts` de l'interface, chargé à l'exécution : pas de types du DOM ici). */
 const RUNTIME = '../../src/renderer/features/changes/report-budget';
 type AnyFn = (...a: never[]) => unknown;
+const SAVING_ROW = { id: 'c2', ref: 'C-2', title: 'Marché renégocié', typeKey: 'changement', state: 'approuvee', status: 'approved', delay: { kind: 'unset' }, cost: v(-500) };
 
 describe('EXT-D3 : aucun nombre négatif écrit, aucune ligne créée', () => {
-  it('libérer et réaffecter : paramètres envoyés tous ≥ 0 ; ni items.create ni recette ; montants hors bornes refusés', async () => {
+  it('libérer (enveloppe seule, puis avec le prévu) et réaffecter : paramètres envoyés tous ≥ 0 ; ni items.create ni recette ; montants hors bornes refusés', async () => {
     const B = (await import(RUNTIME)) as Record<string, AnyFn>;
     const ITEMS = [line('b1', 'B-1', { montant_prevu: 2000 }), line('b2', 'B-2', { montant_prevu: 1000 })];
-    const row = { id: 'c2', ref: 'C-2', title: 'Marché renégocié', typeKey: 'changement', state: 'approuvee', status: 'approved', delay: { kind: 'unset' }, cost: v(-500) };
-    const preview = B.savingPreviewOf!(DEF as never, row as never, ITEMS as never, { value: 11000, rev: 7, canRelease: true } as never) as { lines: { id: string }[] };
+    const preview = B.savingPreviewOf!(DEF as never, SAVING_ROW as never, ITEMS as never, { value: 11000, rev: 7, canRelease: true } as never) as { lines: { id: string }[] };
     const sent: { method: string; params: unknown }[] = [];
     const fake = async (method: string, params: unknown) => {
       sent.push({ method, params });
       if (method === 'links.create') return { id: `l${sent.length}` };
       return { id: (params as { id?: string }).id, rev: 9, ref: 'B-1', fields: {} };
     };
-    for (const [choice, src, dst] of [['release', 'b1', ''], ['reallocate', 'b1', 'b2']] as const) {
-      const w = B.savingWriteOf!('p1' as never, preview as never, choice as never, src as never, dst as never) as { ok: boolean; write: unknown };
+    for (const [choice, src, dst, lower] of [['release', 'b1', '', false], ['release', 'b1', '', true], ['reallocate', 'b1', 'b2', false]] as const) {
+      const w = B.savingWriteOf!('p1' as never, preview as never, choice as never, src as never, dst as never, lower as never) as { ok: boolean; write: unknown };
       expect(w.ok).toBe(true);
       await B.applySavingEffect!(fake as never, w.write as never);
     }
@@ -215,9 +236,20 @@ describe('EXT-D3 : aucun nombre négatif écrit, aucune ligne créée', () => {
     for (const s of sent) for (const n of numbers(s.params)) expect(n, `${s.method} ${JSON.stringify(s.params)}`).toBeGreaterThanOrEqual(0);
     expect(sent.map((s) => s.method).filter((m) => !['projects.update', 'items.update', 'links.create'].includes(m))).toEqual([]);
     // Montant plus grand que la ligne ou que l'enveloppe : aucune écriture possible.
-    const big = B.savingPreviewOf!(DEF as never, { ...row, cost: v(-2500) } as never, ITEMS as never, { value: 2400, rev: 7, canRelease: true } as never) as { lines: { canGive: boolean }[]; envelope: { kind: string } };
+    const big = B.savingPreviewOf!(DEF as never, { ...SAVING_ROW, cost: v(-2500) } as never, ITEMS as never, { value: 2400, rev: 7, canRelease: true } as never) as { lines: { canGive: boolean }[]; envelope: { kind: string } };
     expect(big.lines.every((l) => !l.canGive)).toBe(true);
     expect(big.envelope.kind).toBe('insufficient');
-    for (const choice of ['release', 'reallocate']) expect((B.savingWriteOf!('p1' as never, big as never, choice as never, 'b1' as never, 'b2' as never) as { ok: boolean }).ok).toBe(false);
+    for (const choice of ['release', 'reallocate']) expect((B.savingWriteOf!('p1' as never, big as never, choice as never, 'b1' as never, 'b2' as never, true as never) as { ok: boolean }).ok).toBe(false);
+  });
+
+  it('deux lignes, la source choisie n’a pas assez de prévu (300 < 500) : réaffecter et libérer avec le prévu refusés, rien d’écrit ; libérer l’enveloppe seule reste possible', async () => {
+    const B = (await import(RUNTIME)) as Record<string, AnyFn>;
+    const ITEMS = [line('b1', 'B-1', { montant_prevu: 2000 }), line('b2', 'B-2', { montant_prevu: 300 })];
+    const p = B.savingPreviewOf!(DEF as never, SAVING_ROW as never, ITEMS as never, { value: 11000, rev: 7, canRelease: true } as never);
+    const write = (choice: string, src: string, dst: string, lower: boolean) => B.savingWriteOf!('p1' as never, p as never, choice as never, src as never, dst as never, lower as never) as { ok: boolean; why?: string };
+    expect(write('reallocate', 'b2', 'b1', false)).toEqual({ ok: false, why: 'Le prévu de B-2 est inférieur à l’économie : il deviendrait négatif.' });
+    expect(write('release', 'b2', '', true)).toEqual({ ok: false, why: 'Le prévu de B-2 est inférieur à l’économie : il deviendrait négatif.' });
+    expect(write('release', 'b2', '', false).ok).toBe(true);
+    expect(write('reallocate', 'b1', 'b2', false).ok).toBe(true);
   });
 });
