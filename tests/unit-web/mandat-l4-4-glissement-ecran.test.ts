@@ -10,7 +10,9 @@ import type { DependencyEdge, DependencyEnd, DependencyOverview, SharedWorkload 
 import type { Item, Link, Project } from '../../src/core/contracts/entities';
 import { simpleMethod as def } from '../../src/core/methods/builtin';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
-import { SLIP_NOTHING_WRITTEN, SLIP_RULES, SLIP_UNREAD } from '../../src/core/portfolio/dependency-slip';
+import { MASKED_ITEM_LABEL, MASKED_PROJECT_LABEL } from '../../src/core/access/masking';
+import { SHIFT_MAX } from '../../src/core/domain/successor-shift';
+import { SLIP_MAX_PROJECTS, SLIP_NOTHING_WRITTEN, SLIP_RULES, SLIP_UNREAD } from '../../src/core/portfolio/dependency-slip';
 
 let overview: DependencyOverview | null = null;
 vi.mock('../../src/renderer/api/hooks', () => ({
@@ -51,15 +53,25 @@ const link = (id: string, succ: Item, pred: Item): Link =>
 const LINKS = [link('lien-1', baies, fibre), link('lien-2', cablage, fibre)];
 const team = calendarFor(null, { team: null, people: [], project: null });
 
+type ReadOpts = { fail?: string[]; deny?: string[]; workload?: SharedWorkload | null };
+
+/** Lectures de la situation 10 écrites à la main. */
+const reads = (opts: ReadOpts = {}) =>
+  readsOf(
+    [
+      [RESEAU, [fibre]],
+      [FERRY, [baies]],
+      [JAURES, [cablage]],
+    ],
+    LINKS,
+    opts,
+  );
+
 /** Lectures écrites à la main : chaque projet, ses éléments, ses liens (avec les entrants) ; `fail` : projets dont la lecture échoue. */
-function reads(opts: { fail?: string[]; deny?: string[]; workload?: SharedWorkload | null } = {}): Reads & { calls: string[] } {
+function readsOf(held: [Project, Item[]][], allLinks: Link[], opts: ReadOpts = {}): Reads & { calls: string[] } {
   const calls: string[] = [];
-  const projects = new Map([RESEAU, FERRY, JAURES].map((p) => [p.id, p]));
-  const items = new Map([
-    [RESEAU.id, [fibre]],
-    [FERRY.id, [baies]],
-    [JAURES.id, [cablage]],
-  ]);
+  const projects = new Map(held.map(([p]) => [p.id, p]));
+  const items = new Map(held.map(([p, list]) => [p.id, list]));
   const guard = (id: string) => {
     calls.push(id);
     if (opts.fail?.includes(id)) throw new Error('lecture en échec');
@@ -69,7 +81,7 @@ function reads(opts: { fail?: string[]; deny?: string[]; workload?: SharedWorklo
     calls,
     project: async (id) => (guard(id) ? { project: projects.get(id)!, def } : null),
     items: async (id) => items.get(id) ?? [],
-    links: async (id) => LINKS.filter((l) => l.projectId === id || items.get(id)!.some((i) => i.id === l.toId)),
+    links: async (id) => allLinks.filter((l) => l.projectId === id || items.get(id)!.some((i) => i.id === l.toId)),
     team: async () => team,
     people: async () => null,
     workload: async () => opts.workload ?? null,
@@ -126,6 +138,17 @@ describe('mandat-l4-4 — bouton « Simuler un glissement » dans l’onglet « 
     const replaced = { ...end(fibre, RESEAU), nature: 'replacement' } as DependencyEnd;
     overview = { edges: [edge('lien-1', end(baies, FERRY), replaced)], rules: [] } as unknown as DependencyOverview;
     expect(render(createElement(DependenciesTab, { ctx: ctxOf(RESEAU, [fibre]) }))).not.toContain('Simuler un glissement');
+    // Amont masqué, sous ses deux formes (`isMaskedEnd`) : la marque `nature: 'masked'`, ou le triplet neutre (réf. « — », titre et projet
+    // masqués) sur une extrémité `nature: 'real'`. Une ligne en clair à côté : la table est bien rendue, seul son bouton paraît.
+    const soudure = action('soudure', RESEAU.id, 'R-2', 'Soudure', '2026-12-15', '2026-12-16');
+    const neutral = { ...end(soudure, RESEAU), ref: '—', title: MASKED_ITEM_LABEL, projectName: MASKED_PROJECT_LABEL } as DependencyEnd;
+    for (const masked of [{ ...neutral, nature: 'real' }, { ...neutral, nature: 'masked' }] as DependencyEnd[]) {
+      overview = { edges: [edge('lien-2', end(cablage, JAURES), end(fibre, RESEAU)), edge('lien-9', end(baies, FERRY), masked)], rules: [] } as unknown as DependencyOverview;
+      const incoming = render(createElement(DependenciesTab, { ctx: ctxOf(RESEAU, [fibre, soudure]) })).split('data-portfolio="necessaire-a"')[1]!.split('</table>')[0]!;
+      expect(incoming, masked.nature).toContain(MASKED_ITEM_LABEL);
+      expect(incoming.match(/data-portfolio="simuler-glissement"/g), masked.nature).toHaveLength(1);
+      expect(incoming, masked.nature).toContain('aria-label="Simuler un glissement de R-1 Fibre"');
+    }
   });
 });
 
@@ -201,5 +224,46 @@ describe('mandat-l4-4 — fenêtre « Simuler un glissement »', () => {
     const r = reads();
     await loadDependencySlip(r, { projectId: RESEAU.id, itemId: fibre.id, workdays: 3 });
     expect(r.calls).toEqual([RESEAU.id, FERRY.id, JAURES.id]);
+  });
+
+  it(`plafond des projets : sur une chaîne de ${SLIP_MAX_PROJECTS + 1} projets, ${SLIP_MAX_PROJECTS} sont lus, le dernier jamais appelé ni nommé ; c’est dit`, async () => {
+    // Chaîne P-0 ← P-1 ← … ← P-30 : l'élément de chaque projet dépend de celui du projet précédent.
+    const held: [Project, Item[]][] = Array.from({ length: SLIP_MAX_PROJECTS + 1 }, (_, k) => {
+      const p = project(`p-${k}`, `Projet ${k}`);
+      return [p, [action(`e-${k}`, p.id, `C${k}-1`, `Étape ${k}`, '2027-03-01', '2027-03-01')]];
+    });
+    const chain = held.slice(1).map(([, [succ]], k) => link(`lien-${k + 1}`, succ!, held[k]![1][0]!));
+    const r = readsOf(held, chain);
+    const outcome = await loadDependencySlip(r, { projectId: 'p-0', itemId: 'e-0', workdays: 1 });
+    if (outcome.kind !== 'ok' || outcome.result.status !== 'ok') throw new Error(`simulation attendue : ${JSON.stringify(outcome)}`);
+    expect(r.calls).toEqual(held.slice(0, SLIP_MAX_PROJECTS).map(([p]) => p.id));
+    expect(outcome.projectsRead).toBe(SLIP_MAX_PROJECTS);
+    const note = `Plus de ${SLIP_MAX_PROJECTS} projets liés : les projets au-delà ne sont pas lus ici ; leurs liens sont dits « ${SLIP_UNREAD} ».`;
+    expect(outcome.result.notes).toContain(note);
+    expect(outcome.result.links.find((l) => l.linkId === `lien-${SLIP_MAX_PROJECTS}`)).toMatchObject({ outcome: 'unread', succ: null, text: SLIP_UNREAD });
+    const html = render(createElement(SlipOutcomeView, { outcome }));
+    expect(html).toContain(note);
+    for (const hidden of [`Projet ${SLIP_MAX_PROJECTS}`, `Étape ${SLIP_MAX_PROJECTS}`, `p-${SLIP_MAX_PROJECTS}`, `e-${SLIP_MAX_PROJECTS}`]) expect(JSON.stringify(outcome) + html, hidden).not.toContain(hidden);
+  });
+
+  it(`plafond des éléments : plus de ${SHIFT_MAX} éléments atteints, aucun projet nouveau n’est lu ; c’est dit, rien n’est nommé`, async () => {
+    const start = project('p-depart', 'Départ');
+    const wide = project('p-large', 'Projet large');
+    const src = action('depart', start.id, 'D-1', 'Fondations', '2027-03-01', '2027-03-01');
+    const many = Array.from({ length: SHIFT_MAX + 1 }, (_, k) => action(`aval-${k}`, wide.id, `L-${k}`, `Aval ${k}`, '2027-03-08', '2027-03-08'));
+    const r = readsOf(
+      [
+        [start, [src]],
+        [wide, many],
+      ],
+      many.map((m, k) => link(`lien-${k}`, m, src)),
+    );
+    const outcome = await loadDependencySlip(r, { projectId: start.id, itemId: src.id, workdays: 1 });
+    if (outcome.kind !== 'ok' || outcome.result.status !== 'ok') throw new Error(`simulation attendue : ${JSON.stringify(outcome)}`);
+    expect(r.calls).toEqual([start.id]);
+    expect(outcome.projectsRead).toBe(1);
+    expect(outcome.result.notes).toContain(`Plus de ${SHIFT_MAX} éléments atteints par les liens : les projets au-delà ne sont pas lus ici ; leurs liens sont dits « ${SLIP_UNREAD} ».`);
+    expect(outcome.result.links.every((l) => l.outcome === 'unread' && l.succ === null)).toBe(true);
+    for (const hidden of ['Projet large', 'Aval ', 'L-0']) expect(JSON.stringify(outcome), hidden).not.toContain(hidden);
   });
 });
