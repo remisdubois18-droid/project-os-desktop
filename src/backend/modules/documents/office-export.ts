@@ -77,7 +77,11 @@ export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p
   }
   const sameDrawing = format.family === 'drawing' && extname(v.fileName).toLowerCase() === `.${p.format}`;
   const converter = sameDrawing ? null : await requireConverter(format.family, `Export ${format.label}`);
-  const bytes = converter ? await withOutboundSource(v, `Export ${format.label}`, (src) => convertFile(converter.path, src, format.filter, `Export ${format.label}`)) : readFileSync(v.path);
+  // Dessin dans son propre format : copie à l'identique par la règle unique `identicalVersionCopy` (D-288, Doc-C), octets relus
+  // et comparés à l'empreinte de la version.
+  const bytes = converter
+    ? await withOutboundSource(v, `Export ${format.label}`, (src) => convertFile(converter.path, src, format.filter, `Export ${format.label}`))
+    : (await identicalVersionCopy(v, `Export ${format.label}`)).bytes;
   // Ne jamais publier une erreur texte, une archive OOXML renommée ou un binaire d'une autre famille.
   if (format.stream) {
     const root = openCfb(bytes);
@@ -110,7 +114,7 @@ function withLeftoverNotice(e: unknown, notice: string): PosError {
 
 /**
  * D-288 (Doc-C, ajout) — octets d'une **copie à l'identique** d'une version (règle unique des copies `docx` et `original` de
- * `documents.exportNative`) : fichier de la version relu et comparé à son empreinte (`WORKSPACE_INVALID` sinon, rien n'est écrit),
+ * `documents.exportNative` et du dessin exporté dans son propre format par `exportOfficeFile`) : fichier de la version relu et comparé à son empreinte (`WORKSPACE_INVALID` sinon, rien n'est écrit),
  * aucun convertisseur. Seule exception, décidée (D-255/D-256) : une présentation OOXML qui porte des repères invisibles sort sans
  * eux (`withOutboundSource`, copie nettoyée et contrôlée dans un dossier de travail privé) ; la version de l'espace n'est jamais
  * réécrite. `what` : début des messages de refus du nettoyage (« Copie de la version »…).

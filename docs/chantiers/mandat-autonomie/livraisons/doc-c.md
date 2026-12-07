@@ -39,10 +39,11 @@ E = e2e (`tests/e2e/mandat-doc-c.spec.ts`, 1 parcours, application construite, `
 - `src/core/documents/office-exports.ts` (ajout) : `identicalCopyExtension` — règle unique de l'extension d'une copie (écran et module).
 - `src/backend/modules/documents/office-export.ts` (ajout) : `identicalVersionCopy` (octets relus, comparés à l'empreinte ;
   repères retirés d'une présentation par `withOutboundSource`), `exportVersionCopy` (format `original` : destination d'abord,
-  `versionFile`, extension exigée, `writeExportFile`).
+  `versionFile`, extension exigée, `writeExportFile`). Reprise après relecture : la copie d'un dessin dans son propre format
+  (`exportOfficeFile`, `odg`→`odg` sans convertisseur) passe elle aussi par `identicalVersionCopy` au lieu d'un `readFileSync` à part.
 - `src/backend/modules/documents/index.ts` : `exportNative` aiguille `original` vers `exportVersionCopy` ; la copie `docx` de Doc-A
-  passe désormais par `identicalVersionCopy` (une seule implémentation de la copie ; comportement inchangé, `identical: true` ajouté
-  au résultat) ; imports `readFileSync`/`createHash` devenus inutiles retirés.
+  passe désormais par `identicalVersionCopy` (comportement inchangé, `identical: true` ajouté au résultat). Les trois copies à
+  l'identique du module (`original`, `docx`, dessin dans son format) n'ont plus qu'une implémentation (voir « Reprise ») ; imports `readFileSync`/`createHash` devenus inutiles retirés.
 - `src/renderer/features/documents/ExportOfficeAction.tsx` (ajout) : `ExportCopyAction`.
 - `src/renderer/features/documents/DocumentView.tsx` : bouton par ligne de version intacte ; bloc `CardComments` avec les mentions.
 - `src/renderer/features/projects/CardComments.tsx` (ajout) : `versionTopic`, `commentWithTopic`, paramètres facultatifs `topics`
@@ -91,6 +92,32 @@ E = e2e (`tests/e2e/mandat-doc-c.spec.ts`, 1 parcours, application construite, `
   fil de commentaires du document (`FORBIDDEN`) ; contrôle positif : il lit le fil d'une action ; un lecteur des notes obtient la
   copie et le fil (intégration ; e2e par l'API). Aucune règle d'accès nouvelle : celles du catalogue existant (`documents.exportNative`
   lecture du document, `comment.list` lecture de l'élément) — non mutées ici (fichiers non attribués).
+
+## Reprise après relecture indépendante (2026-12-07)
+
+Trois réserves, toutes jugées justes et appliquées (aucun bloquant).
+
+1. **Rattachement du commentaire non protégé (L2.3-h)** : l'e2e ne publiait qu'avec la mention proposée par défaut. Ajout à
+   `tests/e2e/mandat-doc-c.spec.ts` (étape 4 bis) : la présentation reçoit une seconde version (`documents.importVersion`,
+   `objet-lie.pptx`) ; sur sa page, la personne choisit « À propos de la version 1 » (pas la dernière) puis « Au document en
+   général » ; le texte publié est vérifié à l'identique (« À propos de la version 1 : … », puis le texte seul). Mutations,
+   application construite : **MI** (`const chosen = topics[0] ?? null;`) → rouge (« À propos de la version 2 : … » reçu) ;
+   **MI2** (`const chosen = topic ?? topics[0] ?? null;`, « en général » ignoré) → rouge. Code restauré : vert.
+2. **Nom de fichier non utilisable non essayé pour `original`** : ajout au cas « destination (R-41) » de
+   `tests/integration/mandat-doc-c.test.ts` : `CON.xlsx` et `a:b.xlsx` refusés (`VALIDATION`, « nom de fichier »), aucun fichier
+   écrit (Linux accepterait les deux noms). Mutation **MB** (`checkFileName(target.path)` retiré de `exportVersionCopy`) → rouge
+   (1 échec sur 6) ; chaque nom seul suffit à rougir (`a:b.xlsx` seul essayé aussi). Code restauré : vert.
+3. **« Une seule implémentation » était exagéré** : `exportOfficeFile` gardait pour un dessin exporté dans son propre format un
+   `readFileSync(v.path)` à part. Il passe désormais par `(await identicalVersionCopy(v, `Export ${format.label}`)).bytes`.
+   Effet visible : aucun dans le cas normal (`versionFile` contrôlait déjà le fichier avant) ; seule nouveauté, un fichier modifié
+   **entre** ce contrôle et la lecture est refusé (`WORKSPACE_INVALID`, rien n'est écrit) au lieu d'être exporté. Couvert par
+   l'essai existant `formats-office-export` (« sans convertisseur : copie Draw identique possible ») ; la fenêtre de course
+   elle-même n'est pas reproduite par un essai (limite).
+
+Vérifications de la reprise (Linux) : `npm run typecheck` sans erreur ; `npm run lint:boundaries` conforme ; vitest
+`mandat-doc-c` (intégration 6/6, unit-web), `formats-office-export`, `documents-natif`, `fmt-pptx2-sortie`,
+`documents-export-r41`, `documents-xlsb`, `documents-xlsb-export-leftover` : 8 fichiers, 81/81 verts ; e2e (application
+reconstruite, `PROJECT_OS_REQUIRE_ACCESS=1`) `mandat-doc-c` + `documents-natif-pv` : 3/3 verts.
 
 ## Passages demandés à la coordination (fichiers non attribués, non touchés)
 

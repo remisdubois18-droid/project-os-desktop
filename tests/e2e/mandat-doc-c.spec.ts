@@ -3,7 +3,9 @@
  * importé (XLSX) → ligne de la version 1 → « Exporter une copie (.xlsx)… » : copie à l'identique (empreinte de la version) écrite
  * à l'emplacement choisi, sans programme tiers ; même geste sur une présentation (PPTX). Panne : fichier de la version altéré
  * pendant que la page est ouverte → refus affiché, rien n'est écrit. Commentaire écrit sur la page du document, rattaché à la
- * version 1 (« À propos de la version 1 : … »), retrouvé dans le fil de la fiche (même stockage). Accès limité (API) : un compte
+ * version 1 (« À propos de la version 1 : … »), retrouvé dans le fil de la fiche (même stockage) ; sur une présentation à deux
+ * versions, le choix de la personne est respecté (version 1, qui n'est pas la dernière, puis « Au document en général », sans
+ * mention). Accès limité (API) : un compte
  * qui ne lit pas le document n'obtient ni la copie ni le fil. L'éditeur du poste (`shell.openPath`) n'est jamais appelé.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -78,6 +80,8 @@ test('copie à l’identique de toute version et commentaire rattaché à une ve
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Archives', code: 'ARC', methodKey: 'test.documents' })).id;
   const budget = await api<DocumentDetail>(page, 'documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'tableur', 'note.xlsx'), title: 'Budget' });
   const comite = await api<DocumentDetail>(page, 'documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'presentation', 'note.pptx'), title: 'Comité' });
+  // Seconde version : la mention proposée par défaut (dernière version) n'est plus celle que la personne choisira.
+  await api(page, 'documents.importVersion', { documentId: comite.item.id, sourcePath: join(CORPUS_DIR, 'presentation', 'objet-lie.pptx') });
   const envoi = join(s.root, 'envoi');
   mkdirSync(envoi, { recursive: true });
 
@@ -130,6 +134,21 @@ test('copie à l’identique de toute version et commentaire rattaché à une ve
   await copieDeck.click();
   await expect(page.getByText(/Version 1 copiée à l’identique, sans programme tiers/).last()).toBeVisible();
   expect(sha(pptx)).toBe(comite.versions[0]!.sha256);
+
+  // 4 bis. Rattachement choisi par la personne (présentation à deux versions) : la version 1, qui n'est pas la dernière, puis
+  // « Au document en général » ; le texte publié porte la mention choisie, ou aucune.
+  const filDeck = deckView.getByTestId('comments-block');
+  const sujet = filDeck.getByTestId('comment-topic');
+  await expect(sujet).toHaveValue('À propos de la version 2');
+  await sujet.selectOption({ label: 'À propos de la version 1' });
+  await filDeck.getByLabel('Votre commentaire').fill('Diapositive 2 à reprendre avant le comité.');
+  await filDeck.getByRole('button', { name: 'Publier' }).click();
+  await expect(filDeck.locator('.card-comment-text').filter({ hasText: 'Diapositive 2 à reprendre' })).toHaveText('À propos de la version 1 : Diapositive 2 à reprendre avant le comité.');
+  await sujet.selectOption({ label: 'Au document en général' });
+  await filDeck.getByLabel('Votre commentaire').fill('Présentation à diffuser après le comité.');
+  await filDeck.getByRole('button', { name: 'Publier' }).click();
+  await expect(filDeck.locator('.card-comment-text').filter({ hasText: 'Présentation à diffuser' })).toHaveText('Présentation à diffuser après le comité.');
+  await expect(filDeck.locator('.card-comment-text')).toHaveCount(2);
 
   // 5. Accès limité : Max lit les actions du projet, pas les notes → ni copie, ni fil de commentaires.
   await api(page, 'access.enableTeam', { confirm: true });
