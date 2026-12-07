@@ -130,6 +130,18 @@ pour un document de la fin du projet : le passage est refusé tant qu’il manqu
 empêcher. Un compte qui ne lit pas tous les éléments ne voit que le nombre des éléments qu’il lit, avec la phrase « Vérification
 incomplète… ».
 
+**Preuve exigée au jalon** (mandat D-288, lot 2). L’auteur de la méthode peut exiger, document par document, plus qu’un statut
+« fait » : une **pièce** (au moins un fichier déposé), une **version identifiée** (une version validée, sans version plus récente à
+examiner) ou, en plus de la version identifiée, des **visas nominatifs** des rôles choisis (favorables, avec ou sans réserves, posés
+ou reçus et inscrits) sur la version courante ou sur la version validée. La ligne de **Documents à fournir** dit alors ce qui manque
+(« aucun fichier déposé », « visa de … manquant sur la version 2, visé en version 1 seulement », « rôle « Sponsor » non attribué »…) et
+où le fournir ; le prérequis du jalon dit la même chose. Un visa reste attaché à la version visée : après une version 2, une méthode qui
+exige le visa de la version courante attend que la version 2 soit validée et visée. La décision cite le document qui a fait preuve ; une
+ligne « Preuve » de l’historique, lue avec le module Documents, garde sa version (« « PV de recette » version 2 »). Un compte qui ne
+lit pas le module Documents voit que la preuve manque, sans rien des pièces (« pièce non vérifiable avec vos droits… ») ; le texte
+gardé avec une décision ne dit que la preuve exigée. Sans ce réglage, rien ne change ; une version de méthode déjà publiée et les
+projets qui la suivent ne changent pas.
+
 Au Studio, le panneau de l’étape permet d’**ajouter**, de nommer et de **retirer** des documents, de choisir leur obligation, leur
 catégorie et le point qui les demande ; la fin du projet a sa propre liste, dans le panneau de la dernière étape. Les méthodes qui
 n’ont aucun document attendu gardent leur forme d’avant, et les projets existants ne changent pas.
