@@ -278,4 +278,6 @@ consigne versionnée (`docs/chantiers/mandat-autonomie/consignes/<code>.md`), et
   prouvé.
 - Hors vague, notés : portefeuille et nombres d'éléments à la génération (l3-5c) ; liste des commentaires d'un DOCX annoté
   (S14-a reste partiel) ; « Paragraphe N (à rédiger) » de l'éditeur natif (passage de la coordination après doc-g et j2b).
-
+- Lancement (LIV-20261207-LANCE-V4) : quatre sessions créées le 2026-12-07 de 23:04:08Z à 23:04:15Z depuis `d8e89efb9` —
+  doc-g `session_01FeHsbkkuZ21Kxfohxa6spj`, j2b `session_01FeHsbj9R6MvNMipAfWTmLA`, l3-5 `session_01FeHsbh2wrCRsyXpuJGQdf2`,
+  j3b `session_01FeHsbhCfFDWMXu2nwFJTiV`.
