@@ -7,6 +7,10 @@
  * chemin choisi (`report.exportWord`, sections lues seulement si permises) ; étape 2 b : « Exporter en PDF », même texte
  * (`report.exportPdf`, application de bureau seulement : ailleurs, l'erreur `UNSUPPORTED` est dite). Étape 4 : « Exporter le diaporama » écrit la
  * présentation neutre de comité (`report.exportDeck`, mêmes données).
+ *
+ * MANDAT-AUTONOMIE, tranche l3-1 (D-288) : « Préparer le rapport » est offert sur **chaque** point et ouvre « Communications » sur
+ * ce point (`prepareReportOf`, L3.8-a ; Demande BAO-7-D6) ; un point sans valeurs figées porte la mention « Historique
+ * incomplet » (L3.8-h) : ses rapports ne reprennent rien de la date du jour.
  */
 import { useId, useState } from 'react';
 import { REPORT_NOTE_MAX, WEATHER_LEVELS, type ProgressReportSummary, type WeatherLevel } from '../../../core/contracts/api/reports';
@@ -18,7 +22,8 @@ import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import type { ReportSection } from '../../../core/contracts/api/reports';
 import { useToast } from '../../components/toast';
-import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { prepareReportOf } from '../communications/data';
 import type { ProjectContext } from '../types';
 import { concernsReports, useReportRights } from './data';
 import { WeatherTag } from './Weather';
@@ -195,12 +200,18 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
         <EmptyState title="Aucun point d’avancement.">{rights?.create ? 'Faites un premier point pour poser la météo du projet.' : null}</EmptyState>
       ) : (
         <ul className="report-list">
-          {rows.map((r, index) => (
+          {rows.map((r) => (
             <li key={r.id} className="card report-entry" data-report-date={r.reportDate}>
               <div className="report-head">
                 <strong>{formatDateFr(r.reportDate)}</strong> <WeatherTag level={r.weather} />
                 <span className="small muted"> · {r.updatedBy}</span>
+                {r.historyIncomplete && <Badge>Historique incomplet</Badge>}
               </div>
+              {r.historyIncomplete && (
+                <p className="small muted" role="note" data-report="historique-incomplet">
+                  Ce point a été enregistré sans ses retards, risques, décisions et écarts du jour du point : ses rapports laissent ces parties à compléter, sans reprendre celles d’aujourd’hui.
+                </p>
+              )}
               {editing === r.id ? (
                 <ReportForm
                   initial={{ reportDate: r.reportDate, weather: r.weather, weatherNote: r.weatherNote }}
@@ -218,13 +229,18 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                         Modifier la météo
                       </Button>
                     )}
-                    {/* « Communications » prend toujours le dernier point (`report.latest`, même ordre que cette liste) : le bouton
-                        n'est offert que sur le plus récent (ouverture sur un point choisi : Demande BAO-7-D6). */}
-                    {index === 0 && (
-                      <Button size="sm" variant="ghost" onClick={() => ctx.showTab('communications')} aria-label={`Préparer le rapport du point du ${formatDateFr(r.reportDate)}`}>
-                        Préparer le rapport
-                      </Button>
-                    )}
+                    {/* Tranche l3-1 (L3.8-a) : sur chaque point ; « Communications » s'ouvre sur ce point, et sur lui seul. */}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        prepareReportOf(projectId, r.id);
+                        ctx.showTab('communications');
+                      }}
+                      aria-label={`Préparer le rapport du point du ${formatDateFr(r.reportDate)}`}
+                    >
+                      Préparer le rapport
+                    </Button>
                     <Button size="sm" variant="ghost" onClick={() => void exportFile(r, 'word')} aria-label={`Exporter en Word le rapport du point du ${formatDateFr(r.reportDate)}`}>
                       Exporter en Word
                     </Button>
