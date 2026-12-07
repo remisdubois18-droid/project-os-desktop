@@ -13,10 +13,18 @@
  * - **Avancement** : part des sous-éléments sans enfants (feuilles) terminés, en nombre ; feuilles sans statut hors du
  *   compte ; si la méthode suit la charge, part pondérée par la charge en plus.
  * - Éléments **annulés** et **supprimés** : hors des cumuls (chacun pour lui-même ; ses sous-éléments vivants comptent).
+ * - **Projet** (mandat D-288, lot 3, point 7) : la même accumulation sur toutes les racines donne l'avancement du projet entier
+ *   (`project`) : nombre de feuilles terminées, et part de la charge prévue portée par les éléments terminés. La base de cette part
+ *   suit la règle de la **charge** ci-dessus : un parent dont des sous-éléments sont chargés compte pour eux (sa charge propre n'est
+ *   jamais ajoutée) ; un parent compté dont **aucun** sous-élément n'est chargé apporte sa charge propre, comme une feuille (son état
+ *   dit si elle est terminée), et ses sous-éléments non chargés, couverts par elle, ne sont pas dits « sans charge ». La charge prévue
+ *   est celle de l'onglet « Temps » (`plannedLoad` : nombre strictement positif ; 0 ou négatif : « sans charge prévue »). La part
+ *   pondérée **par parent** (`byId`) garde la règle BAO-2 (feuilles chargées seulement) : elle n'est pas changée ici.
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { resolveFinanceConfig } from '../finance/config';
+import { plannedLoad } from '../timesheets/summary';
 import { stateCategory } from './method-model';
 import { planningSpan } from './workday-spans';
 import type { WbsNode } from './wbs-tree';
@@ -56,9 +64,23 @@ export interface WbsRollup {
   progress: WbsProgressRollup;
 }
 
+/** Avancement du projet entier : la même accumulation que pour un parent, sur toutes les racines. */
+export interface WbsProjectProgress extends WbsProgressRollup {
+  /**
+   * Charge prévue des éléments terminés, et charge prévue de tous les éléments comptés (unité de la méthode ; 0 sans configuration) :
+   * feuilles chargées, plus la charge propre des parents dont aucun sous-élément n'est chargé.
+   */
+  loadDone: number;
+  loadTotal: number;
+  /** Feuilles comptées d'un type qui porte une charge, sans charge prévue ni parent chargé qui les couvre : hors de la part (0 sans configuration). */
+  unloaded: number;
+}
+
 export interface WbsRollups {
   /** Un cumul par parent (élément qui a au moins un sous-élément dans l'arbre). */
   byId: Map<string, WbsRollup>;
+  /** Avancement du projet entier (mandat D-288, lot 3, point 7). */
+  project: WbsProjectProgress;
   /** Unité de la charge de la méthode, `null` sans configuration. */
   loadUnit: string | null;
   /** Phrase à afficher quand la méthode ne suit pas la charge. */
@@ -75,6 +97,15 @@ interface Acc {
   total: number;
   loadDone: number;
   loadTotal: number;
+  /** Base de la part de la charge du projet (`project`) : voir l'en-tête. */
+  share: Share;
+}
+
+/** Part de la charge prévue du projet : charge des éléments terminés, charge comptée, éléments sans charge prévue. */
+interface Share {
+  done: number;
+  total: number;
+  unloaded: number;
 }
 
 /** Calcule les cumuls de chaque parent d'un arbre (`buildWbsTree`) d'éléments. */
@@ -86,6 +117,14 @@ export function computeWbsRollups(def: MethodDefinition, roots: readonly ItemNod
     const key = loadFieldOf.get(i.typeKey);
     const v = key ? i.fields[key] : undefined;
     return typeof v === 'number' && Number.isFinite(v) ? v : null;
+  };
+  /** Ce qu'un élément apporte, seul, à la base de la part du projet (`null` hors statut : rien). */
+  const ownShare = (i: Item): Share => {
+    const category = stateCategory(def, i.typeKey, i.state);
+    const key = loadFieldOf.get(i.typeKey);
+    const planned = key ? plannedLoad(i.fields[key]) : null;
+    if (category === null) return { done: 0, total: 0, unloaded: 0 };
+    return { done: category === 'done' && planned !== null ? planned : 0, total: planned ?? 0, unloaded: key && planned === null ? 1 : 0 };
   };
   const byId = new Map<string, WbsRollup>();
   const add = (a: number | null, b: number | null): number | null => (a === null ? b : b === null ? a : a + b);
@@ -104,6 +143,11 @@ export function computeWbsRollups(def: MethodDefinition, roots: readonly ItemNod
       const total = parts.reduce((s, p) => s + p.total, 0);
       const loadTotal = parts.reduce((s, p) => s + p.loadTotal, 0);
       const loadDone = parts.reduce((s, p) => s + p.loadDone, 0);
+      const childShare: Share = {
+        done: parts.reduce((s, p) => s + p.share.done, 0),
+        total: parts.reduce((s, p) => s + p.share.total, 0),
+        unloaded: parts.reduce((s, p) => s + p.share.unloaded, 0),
+      };
       byId.set(node.item.id, {
         childCount: node.children.filter((c) => counted(c.item)).length,
         load: workload ? { sum, own, differs: own !== null && sum !== null && own !== sum } : null,
@@ -116,7 +160,10 @@ export function computeWbsRollups(def: MethodDefinition, roots: readonly ItemNod
       if (parts.length) {
         const start = span?.start ?? ownSpan?.start ?? null;
         const end = span?.end ?? ownSpan?.end ?? null;
-        return { load: sum ?? own, start, end, done, total, loadDone, loadTotal };
+        // Base de la part du projet : aucun sous-élément chargé, le parent apporte sa charge propre (comme pour la charge, `sum ?? own`).
+        const mine = childShare.total > 0 ? null : ownShare(node.item);
+        const share = mine && mine.total > 0 ? mine : childShare;
+        return { load: sum ?? own, start, end, done, total, loadDone, loadTotal, share };
       }
     }
     if (!counted(node.item)) return null;
@@ -133,8 +180,22 @@ export function computeWbsRollups(def: MethodDefinition, roots: readonly ItemNod
       total: inProgress,
       loadDone: inProgress && isDone && load !== null ? load : 0,
       loadTotal: inProgress && load !== null ? load : 0,
+      share: ownShare(node.item),
     };
   };
-  for (const r of roots) visit(r);
-  return { byId, loadUnit: workload?.unit ?? null, loadNote: workload ? null : WBS_NO_LOAD_TEXT };
+  const top = roots.map(visit).filter((x): x is Acc => x !== null);
+  const done = top.reduce((s, p) => s + p.done, 0);
+  const count = top.reduce((s, p) => s + p.total, 0);
+  const loadDone = top.reduce((s, p) => s + p.share.done, 0);
+  const loadTotal = top.reduce((s, p) => s + p.share.total, 0);
+  const project: WbsProjectProgress = {
+    done,
+    total: count,
+    ratio: count > 0 ? done / count : null,
+    weighted: workload && loadTotal > 0 ? loadDone / loadTotal : null,
+    loadDone,
+    loadTotal,
+    unloaded: top.reduce((s, p) => s + p.share.unloaded, 0),
+  };
+  return { byId, project, loadUnit: workload?.unit ?? null, loadNote: workload ? null : WBS_NO_LOAD_TEXT };
 }
