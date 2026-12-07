@@ -205,3 +205,8 @@ puis 6 fichiers e2e (13 verts : réunion manuelle, preuve au jalon, dossier de s
 
 Limites : Windows, Word, Excel et PowerPoint réels, deux écrans, télécommande, lecteur d'écran, deux postes : non joués (Q12).
 Espace d'équipe : trois filtres serveur restent à faire (SUIVI, vague 2). Aucune publication.
+
+Correction après la poussée `6ad99f9ab` (relevée par la tranche x-d2 sur sa base) : `tests/integration/w4-1-journal-genres-ecran.test.ts`
+était rouge. Le genre `document_proof` avait reçu son libellé dans `ENTITY_KIND_LABELS` (serveur) mais pas dans `KIND_LABELS` de
+l'écran du Journal (`JournalPage.tsx`), que l'essai veut identiques ; je n'avais rejoué que les deux essais rouges, pas ce voisin.
+Libellé ajouté ; les 12 fichiers d'essai qui lisent ces tables rejoués (108 verts) ; vérification de types de l'écran sans erreur.
