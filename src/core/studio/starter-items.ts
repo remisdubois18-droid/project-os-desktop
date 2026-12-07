@@ -165,15 +165,25 @@ export type StarterRequest =
     }
   | {
       method: 'meetings.schedule';
-      params: { projectId: string; typeKey: string; title: string; date?: string; meetingType?: string; fields?: Record<string, unknown> };
-      /** Phase à donner ensuite par `items.update` (`meetings.schedule` n'en a pas) ; absente : phase courante. */
+      /**
+       * `phase` (mandat D-288, L1-B) : la réunion est créée directement dans son étape, en un seul appel ; absente : étape
+       * courante du projet. Plus aucun rattachement après coup : un échec du second appel laissait une réunion dans la
+       * mauvaise étape, et « Réessayer » en créait une autre.
+       */
+      params: { projectId: string; typeKey: string; title: string; date?: string; meetingType?: string; fields?: Record<string, unknown>; phase?: string | null };
+      /**
+       * Obsolète (L1-B) : même valeur que `params.phase`, que `meetings.schedule` applique désormais lui-même. Ne doit plus
+       * être appliquée par `items.update` ; gardée pour les appelants qui la lisent encore (essai `tests/unit/stu-depart.test.ts`),
+       * à retirer avec eux.
+       */
       thenPhase?: string | null;
     };
 
 /**
  * Appel de création d'un élément de départ : valeurs d'exemple de la méthode, puis valeurs demandées à la création
  * (`asked`, champs de `starterFieldsToAsk`). Une réunion passe par `meetings.schedule` : sa date (rôle `date` du type)
- * devient le paramètre `date` ; `meetings.schedule` n'a pas de phase : elle est donnée ensuite (`thenPhase`, par `items.update`).
+ * devient le paramètre `date` ; son étape est donnée à `meetings.schedule` (`phase`), qui la crée directement dans cette étape
+ * (L1-B : un seul appel, jamais de rattachement après coup).
  */
 export function starterRequest(def: MethodDefinition, item: StarterItemDef, projectId: string, asked: Record<string, unknown> = {}): StarterRequest {
   const filled = Object.fromEntries(Object.entries(asked).filter(([, v]) => !isEmpty(v as never)));
@@ -191,6 +201,7 @@ export function starterRequest(def: MethodDefinition, item: StarterItemDef, proj
         ...(typeof date === 'string' && date ? { date } : {}),
         ...(item.meetingType ? { meetingType: item.meetingType } : {}),
         ...(Object.keys(fields).length ? { fields } : {}),
+        ...(item.phase !== undefined ? { phase: item.phase } : {}),
       },
       ...(item.phase !== undefined ? { thenPhase: item.phase } : {}),
     };
