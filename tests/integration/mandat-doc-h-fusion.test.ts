@@ -5,13 +5,14 @@
  * version arrivée pendant la fusion (refus, rien d'écrit, nouvelle comparaison) ; passages verrouillés gardés à l'octet ; accès
  * limité (un lecteur compare mais n'enregistre rien ; un compte sans le projet ne lit aucune des deux versions).
  */
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Binding, NativeBlock, NativeDocument, NativeEditBlock } from '../../src/core/contracts/api/documents';
-import { mergeNativeVersions, nativeMergeEdits, type NativeMergeMine } from '../../src/core/documents/native-merge';
-import { readPart, writeDocx } from '../fixtures/documents/docx-builder';
+import { compareNativeVersions, mergeNativeVersions, nativeMergeEdits, type NativeMergeMine } from '../../src/core/documents/native-merge';
+import { editDocx, readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -107,9 +108,9 @@ describe('mandat-doc-h — deux brouillons concurrents fusionnés en une nouvell
     expect(nativeMergeEdits(merge, {}, mineEditOf(mine))).toEqual({ missing: [signataires] });
     const result = nativeMergeEdits(merge, { [signataires]: 'theirs' }, mineEditOf(mine));
     if (!('edits' in result)) throw new Error('choix attendu');
-    const saved = await app.call('documents.saveNativeVersion', { documentId, baseVersion: 2, blocks: result.edits, note: 'Fusion de mon brouillon (à partir de la version 1) et de la version 2' });
+    const saved = await app.call('documents.saveNativeVersion', { documentId, baseVersion: 2, blocks: result.edits, note: 'Fusion d’un brouillon (à partir de la version 1) et de la version 2' });
     expect(saved.versions.map((v) => v.version)).toEqual([1, 2, 3]);
-    expect(saved.versions[2]!.note).toBe('Modifiée dans Project OS — Fusion de mon brouillon (à partir de la version 1) et de la version 2');
+    expect(saved.versions[2]!.note).toBe('Modifiée dans Project OS — Fusion d’un brouillon (à partir de la version 1) et de la version 2');
 
     const v3 = await app.call('documents.readNative', { documentId, versionId: saved.versions[2]!.id });
     const text = (label: string) => (v3.blocks[fieldIndex(v3.blocks, label)] as Extract<NativeBlock, { kind: 'field' }>).text;
@@ -180,6 +181,29 @@ function mixedDocx(path: string): string {
   return writeDocx(path, body, 'En-tête du fournisseur');
 }
 
+describe('mandat-doc-h — version reçue comparée à la précédente (lecture seule)', () => {
+  it('fichier reçu importé comme version 2 : comparé à la version 1 bloc par bloc et ligne par ligne, rien n’est écrit', async () => {
+    const documentId = await generatePv();
+    const v1 = await app.call('documents.readNative', { documentId });
+    const received = join(env.workspacesDir, '..', 'recu', 'PV recette paie (prestataire).docx');
+    mkdirSync(join(received, '..'), { recursive: true });
+    copyFileSync((await app.call('documents.get', { documentId })).versions[0]!.absolutePath, received);
+    editDocx(received, (xml, name) => (name === 'word/document.xml' ? xml.replace('Bulletin de décembre à revoir', 'Bulletin de décembre refait par le prestataire') : xml));
+    await app.call('documents.importVersion', { documentId, sourcePath: received, note: 'Retour du prestataire' });
+    const detail = await app.call('documents.get', { documentId });
+    expect(detail.versions.map((v) => v.version)).toEqual([1, 2]);
+    const v2 = await app.call('documents.readNative', { documentId, versionId: detail.versions[1]!.id });
+    expect(v2.editable).toBe(true);
+    const c = compareNativeVersions(v1.blocks, v2.blocks);
+    expect(c.counts).toEqual({ same: v1.blocks.length - 1, changed: 1, added: 0, removed: 0 });
+    const ri = reservesIndex(v1.blocks);
+    const changed = c.pieces.find((p) => p.status === 'changed')!;
+    expect(changed).toMatchObject({ before: ri, after: ri });
+    expect(changed.rows!.filter((r) => r.status !== 'same')).toEqual([{ status: 'changed', before: expect.arrayContaining(['Bulletin de décembre à revoir']), after: expect.arrayContaining(['Bulletin de décembre refait par le prestataire']) }]);
+    expect((await app.call('documents.get', { documentId })).versions).toHaveLength(2);
+  });
+});
+
 describe('mandat-doc-h — passages verrouillés jamais fusionnés', () => {
   it('le statut changé par l’un, le paragraphe par l’autre : fusion sans conflit, style, image et révision gardés à l’octet', async () => {
     const d = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: mixedDocx(join(env.root, 'fournisseur.docx')), title: 'CR fournisseur' });
@@ -225,8 +249,13 @@ describe('mandat-doc-h — accès limité', () => {
     const result = nativeMergeEdits(merge, Object.fromEntries(merge.conflicts.map((id) => [id, 'theirs' as const])), mineEditOf(mine));
     if (!('edits' in result)) throw new Error('choix attendu');
     await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 2, blocks: result.edits })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // Comparaison en lecture seule de la version 2 et de la précédente (chemin de l'écran : liste des versions, puis lecture en blocs).
+    const lv1 = (await app.call('documents.get', { documentId })).versions.find((v) => v.version === 1)!;
+    const before = await app.call('documents.readNative', { documentId, versionId: lv1.id });
+    expect(compareNativeVersions(before.blocks, v2.blocks).counts).toMatchObject({ changed: 3, added: 0, removed: 0 });
 
     await app.call('access.selectAccount', { accountId: max.id });
+    await expect(app.call('documents.get', { documentId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(app.call('documents.readNative', { documentId, versionId: v2id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(app.call('documents.readNative', { documentId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 2, blocks: result.edits })).rejects.toMatchObject({ code: 'FORBIDDEN' });

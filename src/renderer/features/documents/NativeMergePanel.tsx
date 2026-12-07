@@ -87,7 +87,7 @@ export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable,
     const result = nativeMergeEdits(merge, choices, mineEdit);
     if ('missing' in result) return;
     setNewer(null);
-    const fullNote = `Fusion de mon brouillon (à partir de la version ${base.version}) et de la version ${v}${note.trim() ? ` — ${note.trim()}` : ''}`.slice(0, 2000);
+    const fullNote = `Fusion d’un brouillon (à partir de la version ${base.version}) et de la version ${v}${note.trim() ? ` — ${note.trim()}` : ''}`.slice(0, 2000);
     const saved = await run(
       () => call('documents.saveNativeVersion', { documentId: theirs.documentId, baseVersion: v, blocks: result.edits, note: fullNote }),
       (r) => `Version ${r.currentVersion} enregistrée : fusion de votre brouillon et de la version ${v} (les versions précédentes sont conservées)`,

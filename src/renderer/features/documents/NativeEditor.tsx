@@ -8,10 +8,12 @@
  * s'affiche comme un champ vide à saisir par une personne. Exports DOCX (copie à l'identique) et PDF (impression interne).
  * Tranche Doc-H (S15-b) : sur un refus pour version concurrente, « Comparer et fusionner » ouvre `NativeMergePanel` (brouillon et
  * version arrivée comparés bloc par bloc à partir de la version de départ ; conflits au choix de la personne ; nouvelle version).
+ * En lecture, « Comparer avec la version N-1 » compare la version lue (par exemple un fichier reçu et importé) à la précédente, en
+ * lecture seule (`compareNativeVersions`) : rien n'est fusionné ni écrit.
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { NativeBlock, NativeDocument, NativeEditBlock, NativeLink, NativeSpan } from '../../../core/contracts/api/documents';
-import type { NativeMergeMine } from '../../../core/documents/native-merge';
+import { compareNativeVersions, type NativeCompareRow, type NativeMergeMine } from '../../../core/documents/native-merge';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { parseRichText, renderPlain } from '../../../core/domain/rich-text';
 import { call, type ApiError } from '../../api/client';
@@ -153,6 +155,92 @@ function NativeReadView({ blocks }: { blocks: readonly NativeBlock[] }) {
   );
 }
 
+const COMPARE_LABEL = { same: 'Identique', changed: 'Modifié', added: 'Ajouté', removed: 'Retiré' } as const;
+
+/**
+ * Comparaison en lecture seule de la version lue et de la précédente (Doc-H) : seuls les blocs qui diffèrent sont montrés (avant,
+ * après), un tableau modifié ligne par ligne ; les blocs identiques sont seulement comptés.
+ */
+function NativeCompareView({ before, after, onClose }: { before: NativeDocument; after: NativeDocument; onClose: () => void }) {
+  const cmp = useMemo(() => (before.editable && after.editable ? compareNativeVersions(before.blocks, after.blocks) : null), [before, after]);
+  const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
+  const headingId = `native-compare-${after.documentId}`;
+  return (
+    <section className="documents-block" aria-labelledby={headingId} data-testid="native-compare" data-compare-before={before.version} data-compare-after={after.version}>
+      <h4 id={headingId}>Comparer la version {before.version} et la version {after.version} (lecture seule)</h4>
+      {!cmp && (
+        <p className="banner banner-warning" role="alert" data-native-compare-refusal="true">
+          La version {before.version} ne peut pas être lue en blocs : {before.refusal} Comparez les deux versions dans l’éditeur du poste.
+        </p>
+      )}
+      {cmp && (
+        <>
+          <p className="small" role="status" data-testid="native-compare-summary">
+            {plural(cmp.counts.changed, 'modifié')} · {plural(cmp.counts.added, 'ajouté')} · {plural(cmp.counts.removed, 'retiré')} · {plural(cmp.counts.same, 'identique')} (non montré{cmp.counts.same > 1 ? 's' : ''})
+          </p>
+          {cmp.pieces.length > 0 && cmp.counts.same === cmp.pieces.length && <p className="muted small">Aucune différence entre les deux versions.</p>}
+          <ol style={{ listStyle: 'none', padding: 0 }}>
+            {cmp.pieces.map((p, i) =>
+              p.status === 'same' ? null : (
+                <li key={i} data-compare-status={p.status} style={{ margin: '0 0 12px' }}>
+                  <strong>{COMPARE_LABEL[p.status]}</strong>
+                  <span className="muted small"> {p.status === 'removed' ? `dans la version ${after.version} (était dans la version ${before.version})` : `dans la version ${after.version}`}</span>
+                  {p.status === 'changed' && p.rows ? (
+                    <CompareRows columns={(after.blocks[p.after] as Extract<NativeBlock, { kind: 'table' }>).columns} rows={p.rows} beforeVersion={before.version} afterVersion={after.version} />
+                  ) : p.status === 'changed' ? (
+                    <div className="native-compare-sides">
+                      <div data-compare-side="before"><span className="small muted">Version {before.version} (avant)</span><NativeReadView blocks={[before.blocks[p.before]!]} /></div>
+                      <div data-compare-side="after"><span className="small muted">Version {after.version} (après)</span><NativeReadView blocks={[after.blocks[p.after]!]} /></div>
+                    </div>
+                  ) : (
+                    <NativeReadView blocks={[p.status === 'added' ? after.blocks[p.after]! : before.blocks[p.before]!]} />
+                  )}
+                </li>
+              ),
+            )}
+          </ol>
+        </>
+      )}
+      <div className="documents-actions">
+        <Button size="sm" variant="ghost" onClick={onClose}>Fermer la comparaison</Button>
+      </div>
+    </section>
+  );
+}
+
+/** Tableau modifié, ligne par ligne : une ligne modifiée montre ses cellules avant et après. */
+function CompareRows({ columns, rows, beforeVersion, afterVersion }: { columns: readonly string[]; rows: readonly NativeCompareRow[]; beforeVersion: number; afterVersion: number }) {
+  return (
+    <div className="table-wrap">
+      <table className="table">
+        <thead>
+          <tr>
+            <th scope="col">État</th>
+            {columns.map((c, n) => <th key={n} scope="col">{c}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, n) => (
+            <tr key={n} data-compare-row={r.status}>
+              <td>{COMPARE_LABEL[r.status]}</td>
+              {(r.after ?? r.before ?? []).map((_, m) => {
+                const was = r.before?.[m];
+                const now = r.after?.[m];
+                if (r.status !== 'changed' || was === now) return <td key={m}>{now ?? was}</td>;
+                return (
+                  <td key={m}>
+                    <del title={`Version ${beforeVersion}`}>{was}</del> <ins title={`Version ${afterVersion}`}>{now}</ins>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function LockedBlock({ block }: { block: Extract<NativeBlock, { kind: 'locked' }> }) {
   return (
     <div className="banner banner-info small" role="note" data-native-locked="true">
@@ -206,6 +294,8 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const [notice, setNotice] = useState<string | null>(null);
   /** Doc-H : version arrivée comparée au brouillon (fusion à l'écran), ou rien. */
   const [merging, setMerging] = useState<NativeDocument | null>(null);
+  /** Version précédente comparée en lecture seule à la version lue, ou rien. */
+  const [previous, setPrevious] = useState<NativeDocument | null>(null);
   const mergeInput = useMemo(() => draftForMerge(draft), [draft]);
   const dirty = useMemo(() => draft.some((b) => b.dirty || b.from === null) || draft.length !== doc.blocks.length, [draft, doc.blocks.length]);
   const canEdit = writable && doc.editable && doc.version === doc.latestVersion;
@@ -226,6 +316,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const removeBlock = (key: string) => setDraft((all) => all.filter((b) => b.key !== key));
 
   const startEditing = () => {
+    setPrevious(null);
     setBase(doc.latestVersion);
     setEditing(true);
   };
@@ -255,6 +346,19 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
       setOther(null);
       setMerging(latest);
     }
+  };
+
+  /** Version précédente de la version lue, relue en blocs pour une comparaison en lecture seule (rien n'est écrit). */
+  const openCompare = async () => {
+    const detail = await run(() => call('documents.get', { documentId: doc.documentId }));
+    if (!detail) return;
+    const prev = detail.versions.find((v) => v.version === doc.version - 1);
+    if (!prev) {
+      setNotice(`La version ${doc.version - 1} n’est pas disponible : aucune comparaison possible.`);
+      return;
+    }
+    const read = await run(() => call('documents.readNative', { documentId: doc.documentId, versionId: prev.id }));
+    if (read) setPrevious(read);
   };
 
   const showOther = async () => {
@@ -368,6 +472,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
           onCancel={() => setMerging(null)}
         />
       )}
+      {previous && !editing && <NativeCompareView before={previous} after={doc} onClose={() => setPrevious(null)} />}
       {other && (
         <div className="documents-block" data-testid="native-other" aria-label={`Version ${other.version} arrivée`}>
           <h4>Version {other.version} arrivée (lecture seule)</h4>
@@ -384,6 +489,11 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
         {editing && (
           <Button disabled={busy} onClick={() => void refreshFromData()} title="Reprend dans le brouillon les valeurs reliées dont la donnée du projet a changé depuis la génération ; le texte saisi n’est pas modifié.">
             Mettre à jour depuis les données
+          </Button>
+        )}
+        {!editing && doc.editable && doc.version > 1 && !previous && (
+          <Button disabled={busy} onClick={() => void openCompare()} data-testid="native-compare-open" title="Montre ce qui a changé depuis la version précédente, en lecture seule (rien n’est fusionné ni enregistré)">
+            Comparer avec la version {doc.version - 1}
           </Button>
         )}
         {!editing && doc.editable && (

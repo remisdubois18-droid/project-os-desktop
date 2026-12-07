@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { NativeBlock, NativeEditBlock } from '../../src/core/contracts/api/documents';
-import { mergeNativeVersions, missingChoices, nativeMergeEdits, type NativeMergeMine, type NativeMergePiece } from '../../src/core/documents/native-merge';
+import { compareNativeVersions, mergeNativeVersions, missingChoices, nativeMergeEdits, type NativeComparePiece, type NativeMergeMine, type NativeMergePiece } from '../../src/core/documents/native-merge';
 
 const title = (text: string): NativeBlock => ({ kind: 'title', text, links: [] });
 const field = (label: string, text: string, linked = false): NativeBlock => ({ kind: 'field', label, text, links: linked ? [{ key: label.toLowerCase(), text, missing: false }] : [] });
@@ -178,6 +178,49 @@ describe('mandat-doc-h — tableaux : ligne par ligne, cellule par cellule', () 
   });
 });
 
+describe('mandat-doc-h — lignes de tableau ajoutées ou supprimées d’un seul côté : jamais devinées', () => {
+  const R = (rows: string[][]) => table(['Réf.', 'Intitulé'], rows);
+  const withTable = (t: NativeBlock) => BASE.map((b, i) => (i === 4 ? t : b));
+
+  it('ligne supprimée dans mon brouillon, modifiée dans la version arrivée : conflit de ligne (la modification de l’autre auteur n’est jamais perdue)', () => {
+    const mine = draft(BASE, { 4: R([['R1', 'Bulletin à revoir']]) });
+    const theirs = withTable(R([['R1', 'Bulletin à revoir'], ['R2', 'Export vérifié par Lucie']]));
+    const m = mergeNativeVersions(BASE, mine, theirs);
+    expect(m.conflicts).toEqual(['b4.l1']);
+    const t = m.pieces[4]!;
+    expect(t.kind === 'table' && t.rows[1]).toMatchObject({ kind: 'conflict', id: 'b4.l1', reason: 'Ligne supprimée dans mon brouillon, modifiée dans la version arrivée' });
+    expect(nativeMergeEdits(m, {}, mineEditOf(mine))).toEqual({ missing: ['b4.l1'] });
+    const kept = nativeMergeEdits(m, { 'b4.l1': 'theirs' }, mineEditOf(mine));
+    expect('edits' in kept && kept.edits[4]).toMatchObject({ rows: [{ cells: ['R1', 'Bulletin à revoir'], from: 0 }, { cells: ['R2', 'Export vérifié par Lucie'], from: 1 }] });
+    const removed = nativeMergeEdits(m, { 'b4.l1': 'mine' }, mineEditOf(mine));
+    expect('edits' in removed && removed.edits[4]).toMatchObject({ rows: [{ cells: ['R1', 'Bulletin à revoir'], from: 0 }] });
+  });
+
+  it('ligne modifiée dans mon brouillon, supprimée dans la version arrivée : conflit de ligne (ma correction n’est jamais perdue)', () => {
+    const mine = draft(BASE, { 4: R([['R1', 'Bulletin à revoir'], ['R2', 'Export corrigé par moi']]) });
+    const theirs = withTable(R([['R1', 'Bulletin à revoir']]));
+    const m = mergeNativeVersions(BASE, mine, theirs);
+    expect(m.conflicts).toEqual(['b4.l1']);
+    const t = m.pieces[4]!;
+    expect(t.kind === 'table' && t.rows[1]).toMatchObject({ kind: 'conflict', id: 'b4.l1', reason: 'Ligne modifiée dans mon brouillon, supprimée dans la version arrivée' });
+    expect(nativeMergeEdits(m, {}, mineEditOf(mine))).toEqual({ missing: ['b4.l1'] });
+    const mineKept = nativeMergeEdits(m, { 'b4.l1': 'mine' }, mineEditOf(mine));
+    // Ma ligne reprise au terme du conflit : réécrite sans rang (aucun lien rattaché à une ligne supprimée).
+    expect('edits' in mineKept && mineKept.edits[4]).toEqual({ kind: 'table', from: 4, columns: ['Réf.', 'Intitulé'], rows: [{ cells: ['R1', 'Bulletin à revoir'], from: 0 }, { cells: ['R2', 'Export corrigé par moi'] }] });
+  });
+
+  it('ligne ajoutée par mon seul brouillon, la version arrivée changeant une autre ligne : ma ligne gardée, état « mine »', () => {
+    const mine = draft(BASE, { 4: R([['R1', 'Bulletin à revoir'], ['R2', 'Export à vérifier'], ['R3', 'Virement ajouté par moi']]) });
+    const theirs = withTable(R([['R1', 'Bulletin refait'], ['R2', 'Export à vérifier']]));
+    const m = mergeNativeVersions(BASE, mine, theirs);
+    expect(m.conflicts).toEqual([]);
+    const t = m.pieces[4]!;
+    expect(t.kind === 'table' && t.rows[2]).toEqual({ kind: 'row', cells: [{ text: 'R3', status: 'mine' }, { text: 'Virement ajouté par moi', status: 'mine' }], theirs: null, status: 'mine' });
+    const r = nativeMergeEdits(m, {}, mineEditOf(mine));
+    expect('edits' in r && r.edits[4]).toEqual({ kind: 'table', from: 4, columns: ['Réf.', 'Intitulé'], rows: [{ cells: ['R1', 'Bulletin refait'], from: 0 }, { cells: ['R2', 'Export à vérifier'], from: 1 }, { cells: ['R3', 'Virement ajouté par moi'] }] });
+  });
+});
+
 describe('mandat-doc-h — passages verrouillés : jamais fusionnés, jamais au choix', () => {
   const base = [title('CR fournisseur'), locked('Chapitre stylé'), para('Paragraphe simple.'), locked('')];
 
@@ -238,5 +281,57 @@ describe('mandat-doc-h — repérage et garde-fous', () => {
     expect(missingChoices(m, {})).toEqual(['b2', 'b4.l0.c1']);
     expect(missingChoices(m, { b2: 'theirs' })).toEqual(['b4.l0.c1']);
     expect(missingChoices(m, { b2: 'theirs', 'b4.l0.c1': 'mine' })).toEqual([]);
+  });
+});
+
+/** Comparaison en lecture seule de deux versions enregistrées (version reçue et version précédente), sans brouillon. */
+describe('mandat-doc-h — comparer une version et la précédente (lecture seule, sans version commune)', () => {
+  const states = (pieces: NativeComparePiece[]) => pieces.map((p) => `${p.status}:${p.before ?? '-'}>${p.after ?? '-'}`);
+
+  it('versions identiques : tout identique, rien de modifié', () => {
+    const c = compareNativeVersions(BASE, BASE);
+    expect(states(c.pieces)).toEqual(['same:0>0', 'same:1>1', 'same:2>2', 'same:3>3', 'same:4>4']);
+    expect(c.counts).toEqual({ same: 5, changed: 0, added: 0, removed: 0 });
+  });
+
+  it('champ modifié, paragraphe ajouté, paragraphe retiré : chacun à sa place, avant et après', () => {
+    const after = [BASE[0]!, field('Décision', 'prononcée avec réserves', true), BASE[2]!, BASE[4]!, para('Paragraphe ajouté par le prestataire.')];
+    const c = compareNativeVersions(BASE, after);
+    expect(states(c.pieces)).toEqual(['same:0>0', 'changed:1>1', 'same:2>2', 'removed:3>-', 'same:4>3', 'added:->4']);
+    // Un paragraphe remplacé au même endroit est apparié à son voisin : « modifié » (avant, après), comme dans la fusion.
+    expect(states(compareNativeVersions(BASE, BASE.map((b, i) => (i === 3 ? para('Autre texte.') : b))).pieces)[3]).toBe('changed:3>3');
+    expect(c.counts).toEqual({ same: 3, changed: 1, added: 1, removed: 1 });
+  });
+
+  it('mise en forme seule changée : modifié (jamais dit identique)', () => {
+    const c = compareNativeVersions([para('Recette menée.')], [bold('Recette menée.')]);
+    expect(states(c.pieces)).toEqual(['changed:0>0']);
+  });
+
+  it('tableau : ligne modifiée, ligne retirée, ligne ajoutée, ligne par ligne', () => {
+    const before = [table(['Réf.', 'Intitulé'], [['R1', 'Bulletin à revoir'], ['R2', 'Export à vérifier'], ['R3', 'Virement en retard']])];
+    const after = [table(['Réf.', 'Intitulé'], [['R1', 'Bulletin refait'], ['R3', 'Virement en retard'], ['R4', 'Nouvelle réserve']])];
+    const c = compareNativeVersions(before, after);
+    expect(states(c.pieces)).toEqual(['changed:0>0']);
+    expect(c.pieces[0]!.rows).toEqual([
+      { status: 'changed', before: ['R1', 'Bulletin à revoir'], after: ['R1', 'Bulletin refait'] },
+      { status: 'removed', before: ['R2', 'Export à vérifier'], after: null },
+      { status: 'same', before: ['R3', 'Virement en retard'], after: ['R3', 'Virement en retard'] },
+      { status: 'added', before: null, after: ['R4', 'Nouvelle réserve'] },
+    ]);
+  });
+
+  it('tableau dont le nombre de colonnes change : comparé en entier (avant, après), sans détail de lignes deviné', () => {
+    const before = [table(['Réf.', 'Intitulé'], [['R1', 'x']])];
+    const after = [table(['Réf.', 'Intitulé', 'État'], [['R1', 'x', 'ouvert']])];
+    const c = compareNativeVersions(before, after);
+    expect(c.pieces).toEqual([{ status: 'changed', before: 0, after: 0, rows: null }]);
+  });
+
+  it('passage verrouillé : identique s’il n’a pas bougé, modifié sinon ; rien n’est écrit (fonction pure, déterministe)', () => {
+    const before = [title('CR'), locked('Image')];
+    expect(states(compareNativeVersions(before, before).pieces)).toEqual(['same:0>0', 'same:1>1']);
+    expect(states(compareNativeVersions(before, [title('CR'), locked('Image remplacée')]).pieces)).toEqual(['same:0>0', 'changed:1>1']);
+    expect(compareNativeVersions(BASE, BASE.slice(1))).toEqual(compareNativeVersions(BASE, BASE.slice(1)));
   });
 });
