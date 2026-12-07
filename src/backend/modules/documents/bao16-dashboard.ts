@@ -11,9 +11,15 @@
  * du budget) n'est faite que si elle est demandée dans `sections`
  * (l'écran ne la demande que si le compte a le droit) **et** que l'encart qui la montre est affiché ; un refus d'une
  * section demandée est une erreur claire (`FORBIDDEN`), rien n'est écrit.
+ *
+ * MANDAT-AUTONOMIE, tranche l3-4b (D-288) : quatre mesures de l'avancement en indicateurs de comité sous l'encart « Avancement »
+ * (`computeProgressMeasures` puis `committeeIndicators`, les règles de l'écran) ; le tableau « Temps » (`timesheets.summary`, lecture
+ * toujours permise, réduite par le service aux éléments lus) n'est lu que si l'encart est repris **et** que la méthode suit la charge.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
-import { computeCockpit } from '../../../core/domain/cockpit';
+import { computeCockpit, computeProgressMeasures } from '../../../core/domain/cockpit';
+import { resolveFinanceConfig } from '../../../core/finance/config';
+import { committeeIndicators } from '../../../core/reports/report-values';
 import { DASHBOARD_ACTIVITY_LIMIT, dashboardExportPlan, dashboardPrintDocument, type DashboardPhaseMilestone } from '../../../core/documents/dashboard-print';
 import { printedBy } from '../../../core/documents/print-html';
 import { PARTIAL_READ_DASHBOARD_NOTE, wholeProjectReadable } from '../../../core/finance/earned-value';
@@ -41,6 +47,12 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
     (mine) => !wholeProjectReadable(mine),
     () => true,
   );
+  // Tranche l3-4b : quatre mesures en indicateurs de comité, arrêtées à la date de situation ; tableau « Temps » lu seulement si l'encart
+  // « Avancement » est repris et la méthode suit la charge. Lecture en échec : réalisé et reste dits non lus (jamais 0).
+  const progressShown = plan.cards.some((c) => c.kind === 'builtin' && c.key === 'avancement');
+  const tracksLoad = !!resolveFinanceConfig(def).config?.workload;
+  const times = progressShown && tracksLoad ? await ctx.app.call('timesheets.summary', { projectId: p.projectId }).catch(() => null) : null;
+  const indicators = progressShown && tracksLoad ? committeeIndicators({ asOf: p.today, progress: cockpit.progress, measures: computeProgressMeasures(def, items, times), readerPartial: partial }) : undefined;
 
   let phase: DashboardPhaseMilestone | undefined;
   if (sections.has('milestone') && def.phases.length > 0) {
@@ -85,6 +97,7 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
     ...(weather !== undefined ? { weather } : {}),
     ...(procurement ? { procurement } : {}),
     ...(sections.has('budgetChart') ? { budgetChart: true } : {}),
+    ...(indicators ? { indicators } : {}),
     footer: printedBy(new Date()),
   });
   if (partial) doc.subtitle = doc.subtitle ? `${doc.subtitle} — ${PARTIAL_READ_DASHBOARD_NOTE}` : PARTIAL_READ_DASHBOARD_NOTE;
