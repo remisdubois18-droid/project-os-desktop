@@ -15,6 +15,9 @@
  * retard. »), colonne « Responsable » retirée (`assigneeColumn: false`, le point ne garde aucun nom), décisions figées du point
  * reliées à leurs objets (L2bis-B9), indicateurs de comité (L3.7-b : unité, date d'arrêté, règle, exclusions, sources) et pièces
  * du point (L3.8-d). `pointValues` : les notes d'orateur disent que les données sont celles du point, pas de l'export.
+ *
+ * Mandat D-288, tranche l3-4b : diapositive « Pièces ajoutées après le point » (L3.8-d), distincte des pièces figées ; prédicat unique
+ * `showsLoadIndicators` (diapositive des indicateurs ici, tableau des indicateurs dans l'export du tableau de bord).
  */
 import { TO_COMPLETE, type CommunicationContext, type VariableValue } from '../communications/model';
 import type { CommitteeIndicator, CommitteeIndicators, ReportFrozenPiece } from '../contracts/api/reports';
@@ -80,6 +83,10 @@ export interface ReportDeckInput {
   pieces?: readonly ReportFrozenPiece[] | undefined;
   /** Pièces du point supprimées depuis (relecture R3 de l3-4 ; lecteur de tout le projet, supprimés compris) : dites sur la même diapositive. */
   piecesRemoved?: number | undefined;
+  /** Tranche l3-4b : pièces ajoutées après le point (annexe), diapositive « Pièces ajoutées après le point » si la liste n'est pas vide. */
+  addedPieces?: readonly ReportFrozenPiece[] | undefined;
+  /** Tranche l3-4b : pièces ajoutées supprimées depuis (même règle que `piecesRemoved`). */
+  addedPiecesRemoved?: number | undefined;
   /**
    * Décisions en attente du tableau de bord (mêmes que `{{decisions_attendues}}`), relues à l'export : diapositive « décision »
    * reliée aux objets. Absent : la liste en texte d'avant.
@@ -187,6 +194,16 @@ export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
           } satisfies DeckSlide,
         ]
       : []),
+    ...(pieceLines(input.addedPieces, input.addedPiecesRemoved).length > 0
+      ? [
+          {
+            kind: 'bullets',
+            title: ADDED_PIECES_TITLE,
+            items: pieceLines(input.addedPieces, input.addedPiecesRemoved),
+            notes: `Documents du projet liés au point après sa création, avec leur version courante au jour de l’ajout (aucun contenu copié) ; distincts des pièces du point.`,
+          } satisfies DeckSlide,
+        ]
+      : []),
   ];
   return input.speakerNotes ? slides : slides.map((s) => ({ ...s, notes: undefined }));
 }
@@ -215,12 +232,23 @@ function overdueSlide(overdue: readonly CockpitEntry[] | null, assignee: boolean
 /** Colonnes de la diapositive des indicateurs de comité (L3.7-b). */
 export const DECK_INDICATOR_COLUMNS = ['Indicateur', 'Valeur', 'Unité', 'Arrêté au', 'Règle et exclusions', 'Sources'] as const;
 
+/** Titre de la partie des pièces ajoutées après le point (tranche l3-4b) : diaporama, Word, PDF et écran. */
+export const ADDED_PIECES_TITLE = 'Pièces ajoutées après le point';
+
+/**
+ * Les indicateurs portent-ils une mesure que la tuile ou le tableau « Avancement » ne porte pas (mesures de la charge) ? Prédicat
+ * unique (tranche l3-4b) : diapositive « Indicateurs du comité » du diaporama, tableau des indicateurs de l'export du tableau de bord.
+ */
+export function showsLoadIndicators(set: CommitteeIndicators | null | undefined): set is CommitteeIndicators {
+  return !!set && set.indicators.some((i) => !i.key.startsWith('termines:'));
+}
+
 /**
  * Diapositive « Indicateurs du comité » (tranche l3-4, L3.7-b) : seulement si les indicateurs portent une mesure que la tuile
  * « Avancement » ne porte pas (mesures de la charge) ; une ligne par indicateur, valeur absente dite par sa raison.
  */
 function indicatorSlides(set: CommitteeIndicators | null | undefined, notes: string): DeckSlide[] {
-  if (!set || !set.indicators.some((i) => !i.key.startsWith('termines:'))) return [];
+  if (!showsLoadIndicators(set)) return [];
   return [
     {
       kind: 'table',
@@ -234,7 +262,7 @@ function indicatorSlides(set: CommitteeIndicators | null | undefined, notes: str
 
 /**
  * Cellules d'un indicateur de comité, dans l'ordre de `DECK_INDICATOR_COLUMNS` : une seule écriture pour tout tableau d'indicateurs
- * (diaporama ; à reprendre par l'export du tableau de bord).
+ * (diaporama ; tableau des indicateurs de l'export du tableau de bord, tranche l3-4b).
  */
 export function committeeIndicatorCells(i: CommitteeIndicator): string[] {
   return [

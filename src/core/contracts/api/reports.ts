@@ -24,6 +24,12 @@
  *   (`ReportFrozenPiece` : documents du projet liés par identifiant, sans copie de contenu). Le rapport d'un point rend ses
  *   **indicateurs de comité** (`CommitteeIndicators` : valeur, unité, date d'arrêté, règle, exclusions, sources lisibles par le
  *   lecteur), calculés par la seule fonction `committeeIndicators` du noyau, la même que l'encart « Avancement » du jour.
+ * - MANDAT-AUTONOMIE, tranche l3-4b (L3.8-e, L3.8-d, S31 ; D-288) : par ajout, un point porte une **annexe** (`ReportAnnex`), gardée à
+ *   part du cliché (colonne `annex`, jamais dans `snapshot`), en ajout seul et sans aucun nom : ses **éditions diffusées** (versions
+ *   de documents du projet où l'export du point a été rangé, avec numéro, nom de fichier, empreinte, taille et date de la version) et
+ *   ses **pièces ajoutées après le point** (distinctes des pièces figées à la création). `report.update` les reçoit (`edition`,
+ *   `addedPieces`) ; le serveur relit chaque document sous les droits du compte. Diffuser n'est pas approuver (Q16, choix de la
+ *   session) : aucun état, aucun visa, aucune décision n'est posé.
  */
 import { z } from 'zod';
 import type { StateCategory } from '../method';
@@ -144,6 +150,46 @@ export interface ReportFrozenPiece {
   title: string;
   /** Version courante du document à la création du point ; `null` : document sans version. */
   version: number | null;
+}
+
+/** Éditions diffusées d'un point au plus (tranche l3-4b, L3.8-e) : très au-delà de l'usage réel. */
+export const REPORT_EDITIONS_MAX = 50;
+
+/**
+ * Édition diffusée d'un point (tranche l3-4b, L3.8-e) : une **version** d'un document du projet où l'export du point (PDF, Word ou
+ * diaporama) a été rangé par « Diffuser… ». Relue par le serveur dans le module Documents au rattachement (numéro, nom du fichier,
+ * empreinte, taille, date d'enregistrement de la version) ; aucun nom n'est gardé avec le point (l'auteur de la version se lit dans
+ * l'historique du document). Lue seulement par un lecteur qui lit ce document ; consultable par `documents.viewVersion`.
+ */
+export interface ReportEdition {
+  documentId: string;
+  versionId: string;
+  /** Numéro de la version du document. */
+  version: number;
+  fileName: string;
+  /** Empreinte SHA-256 du fichier de la version, en hexadécimal. */
+  sha256: string;
+  size: number;
+  /** Enregistrement de la version (horodatage du module Documents). */
+  at: Timestamp;
+}
+
+/**
+ * Annexe d'un point (tranche l3-4b ; L3.8-e, L3.8-d) : gardée **à part** du cliché et des valeurs figées (jamais dans `snapshot`), en
+ * ajout seul : éditions diffusées et pièces ajoutées après le point (documents liés par identifiant, distincts des pièces figées à la
+ * création). Réduite aux documents que le lecteur lit.
+ */
+export interface ReportAnnex {
+  editions: ReportEdition[];
+  /** Pièces ajoutées après la création du point (référence, titre et version courante au jour de l'ajout ; aucun contenu). */
+  addedPieces: ReportFrozenPiece[];
+  /**
+   * **Rendu seulement, jamais gardé** : éditions dont le document a été supprimé depuis, dites par leur nombre, sans titre, au seul
+   * lecteur qui lit chaque élément du projet, supprimés compris (même règle que `piecesRemoved`).
+   */
+  editionsRemoved?: number;
+  /** **Rendu seulement** : pièces ajoutées supprimées depuis, même règle. */
+  addedPiecesRemoved?: number;
 }
 
 /**
@@ -276,6 +322,11 @@ export interface ProgressReport extends ProgressReportSummary {
    * réduits à ce que le lecteur lit ; `null` : historique incomplet. Rendu par `report.get` et `report.create`.
    */
   indicators?: CommitteeIndicators | null;
+  /**
+   * Tranche l3-4b (L3.8-e, L3.8-d) : annexe du point (éditions diffusées, pièces ajoutées après le point), réduite aux documents que le
+   * lecteur lit. Absente : le point n'a ni édition ni pièce ajoutée. Rendu par `report.get`.
+   */
+  annex?: ReportAnnex;
 }
 
 /** Sections facultatives d'un rapport : l'écran n'envoie que celles qu'il a le droit de lire (`permissionFor`). */
@@ -363,6 +414,8 @@ const frozenEntries = z.array(frozenEntrySchema).max(REPORT_SNAPSHOT_MAX);
 const finite = z.number().finite();
 const count = z.number().int().nonnegative();
 const reason = z.strictObject({ status: z.literal('na'), reason: z.string().max(2000) });
+/** Pièce d'un point (tranches l3-4 et l3-4b) : même schéma pour les pièces figées et les pièces ajoutées après le point. */
+const pieceSchema = z.strictObject({ id: idSchema, ref: z.string().max(REPORT_REF_MAX), title: z.string().max(REPORT_TITLE_MAX), version: z.number().int().nonnegative().nullable() });
 /** Mesure figée (tranche l3-4) : `ok` et ses valeurs, ou `na` et sa raison. */
 const frozenMeasure = <T extends z.ZodRawShape>(shape: T) => z.discriminatedUnion('status', [z.strictObject({ status: z.literal('ok'), ...shape }), reason]);
 export const reportFrozenSchema = z.strictObject({
@@ -397,10 +450,28 @@ export const reportFrozenSchema = z.strictObject({
     })
     .nullable()
     .optional(),
-  pieces: z
-    .array(z.strictObject({ id: idSchema, ref: z.string().max(REPORT_REF_MAX), title: z.string().max(REPORT_TITLE_MAX), version: z.number().int().nonnegative().nullable() }))
-    .max(REPORT_PIECES_MAX)
-    .optional(),
+  pieces: z.array(pieceSchema).max(REPORT_PIECES_MAX).optional(),
+});
+
+/**
+ * Annexe gardée d'un point (tranche l3-4b) : colonne `annex`, à part du cliché. Revalidée à chaque lecture (ligne illisible : aucune
+ * annexe, jamais une exception) et au rejeu de `report.update` (le serveur la refait depuis les documents relus).
+ */
+export const reportAnnexSchema = z.strictObject({
+  editions: z
+    .array(
+      z.strictObject({
+        documentId: idSchema,
+        versionId: idSchema,
+        version: z.number().int().positive(),
+        fileName: z.string().max(REPORT_TITLE_MAX),
+        sha256: z.string().regex(/^[0-9a-f]{64}$/),
+        size: z.number().int().nonnegative(),
+        at: z.string().max(64),
+      }),
+    )
+    .max(REPORT_EDITIONS_MAX),
+  addedPieces: z.array(pieceSchema).max(REPORT_PIECES_MAX),
 });
 
 export const reportParams = {
@@ -429,8 +500,26 @@ export const reportParams = {
       .refine((l) => new Set(l).size === l.length, 'Une pièce figure une seule fois.')
       .optional(),
   }),
-  /** Change la météo et le commentaire ; le cliché ne change jamais. `rev` : révision lue (règle commune). */
-  'report.update': z.strictObject({ id: idSchema, weather, weatherNote: note, rev: revSchema }),
+  /**
+   * Change la météo et le commentaire ; le cliché ne change jamais. `rev` : révision lue (règle commune).
+   * Tranche l3-4b (ajout) : `edition` rattache au point une **édition diffusée** (version d'un document du projet que le compte lit,
+   * relue par le serveur ; la même version deux fois ne change rien) ; `addedPieces` ajoute des **pièces après le point** (documents
+   * du projet que le compte lit ; une pièce figée à la création est refusée, une pièce déjà ajoutée ne change rien ; pièces figées et
+   * ajoutées : `REPORT_PIECES_MAX` au plus). En ajout seul : rien n'est retiré. Aucun chemin local (l'opération reste captée).
+   */
+  'report.update': z.strictObject({
+    id: idSchema,
+    weather,
+    weatherNote: note,
+    rev: revSchema,
+    edition: z.strictObject({ documentId: idSchema, versionId: idSchema }).optional(),
+    addedPieces: z
+      .array(idSchema)
+      .min(1)
+      .max(REPORT_PIECES_MAX, `Un point garde ${REPORT_PIECES_MAX} pièces au plus.`)
+      .refine((l) => new Set(l).size === l.length, 'Une pièce figure une seule fois.')
+      .optional(),
+  }),
   'report.remove': z.strictObject({ id: idSchema }),
   /**
    * Méthode interne de rejeu (`REPLAY_ONLY_METHODS`) : `report.create` se journalise sous elle, cliché compris. Jamais
