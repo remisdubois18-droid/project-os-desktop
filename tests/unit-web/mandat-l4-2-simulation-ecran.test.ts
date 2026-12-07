@@ -27,7 +27,8 @@ const fs = (await import(nodeFs)) as { readFileSync(p: URL, e: string): string }
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
 const { WorkloadPanel } = await import('../../src/renderer/features/portfolio/WorkloadPanel');
-const { Comparison, OptionOutcome } = await import('../../src/renderer/features/portfolio/WorkloadScenarioDialog');
+const dialogModule = (await import('../../src/renderer/features/portfolio/WorkloadScenarioDialog')) as Record<string, unknown>;
+const { Comparison, OptionOutcome } = dialogModule as unknown as typeof import('../../src/renderer/features/portfolio/WorkloadScenarioDialog');
 
 const nav = { route: { kind: 'section', key: 'portfolio' }, navigate: () => undefined } as never;
 const render = (el: ReactElement) => renderToStaticMarkup(createElement(ToastProvider, null, createElement(NavigationContext.Provider, { value: nav }, el)));
@@ -62,6 +63,42 @@ describe('mandat-l4-2 — « Simuler un arbitrage » dans la charge partagée', 
     expect(rowOf(html, 'Claire')).toContain('aria-label="Simuler un arbitrage pour Claire (j)"');
     expect(rowOf(html, 'Paul')).not.toContain('Simuler un arbitrage');
     expect(rowOf(html, 'Sans ressource')).not.toContain('Simuler un arbitrage');
+  });
+
+  it('EXT-C-b : « Simuler la reprise cette semaine » à côté du reste en retard d’une personne ; jamais sans retard ni pour « Sans ressource »', () => {
+    const current = { period: period.key, label: period.label, load: 3, capacity: 4, available: 1 };
+    shared = sharedOf([
+      { ...resource('Claire', 3), unscheduled: 2, late: 2, current },
+      { ...resource('Paul', 3), current },
+      { ...resource(null, 0), unscheduled: 1, late: 1, current },
+    ]);
+    const html = render(createElement(WorkloadPanel, { includeClosed: false }));
+    expect(rowOf(html, 'Claire')).toContain('data-portfolio="simuler-reprise"');
+    expect(rowOf(html, 'Claire')).toContain('Simuler la reprise cette semaine');
+    expect(rowOf(html, 'Claire')).toContain('aria-label="Simuler la reprise du retard de Claire cette semaine (j)"');
+    expect(rowOf(html, 'Paul')).not.toContain('simuler-reprise');
+    expect(rowOf(html, 'Sans ressource')).not.toContain('simuler-reprise');
+  });
+});
+
+describe('mandat-l4-2 — L4.9-c : la personne d’une réaffectation se choisit dans la liste de l’unité', () => {
+  type Choice = { name: string; accountId: string | null };
+  const reassignChoices = dialogModule.reassignChoices as ((people: readonly string[], focus: string) => Choice[]) | undefined;
+  const personOutsideUnit = dialogModule.personOutsideUnit as ((typed: string, focus: string, choices: readonly Choice[]) => string | null) | undefined;
+
+  it('personnes proposées : celles de l’unité, sans la personne visée, sans doublon, triées', () => {
+    expect(reassignChoices).toBeTypeOf('function');
+    expect(reassignChoices!(['Paul', 'Claire', 'Amélie', 'Paul'], 'Claire').map((c) => c.name)).toEqual(['Amélie', 'Paul']);
+  });
+
+  it('une faute de frappe (« Pual ») est signalée ; un nom de la liste, une écriture voisine ou la personne visée ne le sont pas', () => {
+    expect(personOutsideUnit).toBeTypeOf('function');
+    const choices = reassignChoices!(['Paul', 'Claire'], 'Claire');
+    expect(personOutsideUnit!('Pual', 'Claire', choices)).toBe('Pual');
+    expect(personOutsideUnit!(' Paul ', 'Claire', choices)).toBeNull();
+    expect(personOutsideUnit!('paul', 'Claire', choices)).toBeNull();
+    expect(personOutsideUnit!('Claire', 'Claire', choices)).toBeNull();
+    expect(personOutsideUnit!('', 'Claire', choices)).toBeNull();
   });
 });
 

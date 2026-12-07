@@ -4,14 +4,18 @@
  * et l'écran montre côte à côte l'état actuel et chaque scénario — capacité, charge de la période en cours, reste en retard, surcharges, charge
  * par période, éléments déplacés, jalons et fin de chaque projet. Tout est calculé par le serveur (`portfolio.workload` avec `scenario`) sur les
  * seuls éléments lus ; **rien n'est écrit** (l'application d'un scénario est une tranche suivante). Aucun calcul à l'écran.
+ * Ouverte par « Simuler la reprise cette semaine » (EXT-C-b), le scénario A reçoit d'emblée la reprise de chaque élément que le serveur dit en retard.
+ * Réaffectation (L4.9-c) : la personne se choisit parmi celles de l'unité (liste proposée) ; un autre nom reste permis, mais l'écran prévient.
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
 import type { WorkloadScenarioChange, WorkloadScenarioResult } from '../../../core/contracts/api/portfolio';
 import { formatDateFr } from '../../../core/domain/dates';
 import { formatAmount } from '../../../core/finance/format';
 import { SCENARIO_NOTHING_WRITTEN, scenarioFiguresText } from '../../../core/portfolio/workload-scenario';
 import { call, toApiError, type ApiError } from '../../api/client';
+import { PersonInput } from '../../components/PersonInput';
+import { closeChoice, type PersonChoice } from '../../components/people-context';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 
 type Kind = WorkloadScenarioChange['kind'];
@@ -31,18 +35,22 @@ export function WorkloadScenarioDialog({
   unit,
   period,
   includeClosed,
-  initial,
+  catchUpLate = false,
+  people = [],
   onClose,
 }: {
   resource: string;
   unit: string;
   period: WorkloadPeriodKind;
   includeClosed: boolean;
-  /** Changements déjà choisis pour le scénario A (reprise d'un élément en retard, depuis sa ligne). */
-  initial?: WorkloadScenarioChange[];
+  /** EXT-C-b : le scénario A reçoit d'emblée la reprise, sur la période en cours, de chaque élément que le serveur dit en retard pour la personne. */
+  catchUpLate?: boolean;
+  /** L4.9-c : personnes de l'unité (charge partagée déjà lue), proposées pour une réaffectation. */
+  people?: readonly string[];
   onClose: () => void;
 }) {
-  const [options, setOptions] = useState<WorkloadScenarioChange[][]>([initial ?? [], []]);
+  const [options, setOptions] = useState<WorkloadScenarioChange[][]>([[], []]);
+  const seeded = useRef(!catchUpLate);
   const [result, setResult] = useState<WorkloadScenarioResult | null>(null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -67,6 +75,14 @@ export function WorkloadScenarioDialog({
     };
     // `key` résume les scénarios composés.
   }, [key, resource, unit, period, includeClosed]);
+
+  // EXT-C-b : une seule fois, à la première réponse, la reprise des éléments en retard (lus dans les candidats du serveur, jamais jugés ici).
+  useEffect(() => {
+    if (seeded.current || !result) return;
+    seeded.current = true;
+    const late = result.candidates.filter((c) => c.late);
+    if (late.length > 0) setOptions((all) => [[...all[0]!, ...late.map((c): WorkloadScenarioChange => ({ kind: 'catchUp', itemId: c.itemId, periods: 1 }))], all[1]!]);
+  }, [result]);
 
   const nameOf = (itemId: string) => {
     const c = result?.candidates.find((x) => x.itemId === itemId);
@@ -93,7 +109,7 @@ export function WorkloadScenarioDialog({
           <Spinner label="Simulation…" />
         ) : result ? (
           <>
-            <ChangeForm result={result} period={period} disabled={busy} onAdd={add} />
+            <ChangeForm result={result} period={period} disabled={busy} people={people} onAdd={add} />
             <section className="portfolio-block" aria-label="Scénarios composés" data-scenario="composes">
               {LETTERS.map((letter, o) => (
                 <div key={letter} data-scenario-option={letter}>
@@ -130,8 +146,38 @@ export function WorkloadScenarioDialog({
   );
 }
 
+/** L4.9-c : personnes proposées pour une réaffectation — celles de l'unité, sans la personne visée, sans doublon, par ordre alphabétique. */
+export function reassignChoices(people: readonly string[], focus: string): PersonChoice[] {
+  return [...new Set(people)]
+    .filter((p) => p !== focus)
+    .sort((a, b) => a.localeCompare(b, 'fr'))
+    .map((name) => ({ name, accountId: null }));
+}
+
+/**
+ * L4.9-c : nom saisi hors de la liste (faute de frappe, personne sans capacité connue) ; `null` s'il est dans la liste, vide, la personne visée,
+ * ou voisin d'un nom de la liste (la saisie propose alors « Vouliez-vous dire »).
+ */
+export function personOutsideUnit(typed: string, focus: string, choices: readonly PersonChoice[]): string | null {
+  const t = typed.trim();
+  if (t === '' || t === focus || choices.some((c) => c.name === t) || closeChoice(t, choices)) return null;
+  return t;
+}
+
 /** Ajout d'un changement : scénario, élément de la personne, nature et paramètre. */
-function ChangeForm({ result, period, disabled, onAdd }: { result: WorkloadScenarioResult; period: WorkloadPeriodKind; disabled: boolean; onAdd: (o: number, c: WorkloadScenarioChange) => void }) {
+function ChangeForm({
+  result,
+  period,
+  disabled,
+  people,
+  onAdd,
+}: {
+  result: WorkloadScenarioResult;
+  period: WorkloadPeriodKind;
+  disabled: boolean;
+  people: readonly string[];
+  onAdd: (o: number, c: WorkloadScenarioChange) => void;
+}) {
   const [option, setOption] = useState(0);
   const [itemId, setItemId] = useState('');
   const [kind, setKind] = useState<Kind>('postpone');
@@ -151,6 +197,9 @@ function ChangeForm({ result, period, disabled, onAdd }: { result: WorkloadScena
     } else onAdd(option, { kind, itemId, periods: Math.max(1, Math.round(Number(periods) || 1)) });
   };
   const periodWord = period === 'week' ? 'semaines' : 'mois';
+  // L4.9-c : personnes de l'unité, sauf la personne visée ; un nom hors de la liste (faute de frappe, personne sans capacité) est signalé.
+  const choices = reassignChoices(people, result.resource);
+  const outside = personOutsideUnit(to, result.resource, choices);
   return (
     <form className="portfolio-new-capacity" onSubmit={submit} data-scenario="ajout">
       <div>
@@ -196,7 +245,13 @@ function ChangeForm({ result, period, disabled, onAdd }: { result: WorkloadScena
         <>
           <div>
             <label htmlFor="scenario-to">À la personne</label>
-            <input id="scenario-to" value={to} onChange={(e) => setTo(e.target.value)} />
+            <PersonInput id="scenario-to" value={to} onChange={setTo} choices={choices} />
+            {outside && (
+              <span className="portfolio-flag portfolio-flag-warning" data-scenario="personne-hors-liste" style={{ display: 'block' }}>
+                « {outside} » n’est pas une personne de l’unité « {result.unit} » dans la charge partagée : aucune capacité ne lui est connue, la comparaison ne
+                dira pas sa surcharge. Vérifiez le nom.
+              </span>
+            )}
           </div>
           <div>
             <label htmlFor="scenario-percent">Part (%)</label>

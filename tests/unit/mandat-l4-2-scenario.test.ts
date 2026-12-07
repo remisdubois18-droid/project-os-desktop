@@ -125,6 +125,35 @@ describe('mandat-l4-2 — situation 08 : report et réaffectation comparés à l
   });
 });
 
+describe('mandat-l4-2 — L4.9-d : jalon repoussé et élément d’un autre projet touché', () => {
+  it('report de « Baies » : la réunion (jalon) qui en dépend est repoussée et dite « jalon » ; l’action de Jaurès liée à « Baies » est signalée, non déplacée', () => {
+    const { base, baies, cablage } = situation08();
+    const point = { ...action('pf', 'Point d’étape des baies', { date_reunion: '2026-12-11' }), typeKey: 'reunion', state: 'planifiee' } as Item;
+    const withLinks: WorkloadScenarioBase = {
+      ...base,
+      projects: base.projects.map((p) => (p.project.id === 'pf' ? { ...p, items: [...p.items, point] } : p)),
+      // Le jalon dépend de « Baies » (même projet) ; « Câblage » (École Jaurès) dépend de « Baies » : lien vers un autre projet.
+      links: [...(base.links ?? []), { pred: baies.id, succ: point.id }, { pred: baies.id, succ: cablage.id }],
+    };
+    const r = simulateWorkloadScenario(withLinks, ask([{ kind: 'postpone', itemId: baies.id, workdays: 5 }]));
+    const opt = r.options[0]!;
+    expect(opt.refused).toEqual([]);
+    const pf = opt.projects.find((p) => p.projectId === 'pf')!;
+    const milestone = pf.moves.find((m) => m.itemId === point.id)!;
+    expect(milestone.role).toBe('milestone');
+    expect(milestone.text).toMatch(/^jalon repoussé de /);
+    expect(milestone.before).toEqual({ start: '2026-12-11', end: '2026-12-11' });
+    expect(milestone.after.end! > '2026-12-11').toBe(true);
+    // L'élément de l'autre projet n'est pas déplacé : il est signalé « touché, à vérifier » dans son projet.
+    const pj = opt.projects.find((p) => p.projectId === 'pj')!;
+    expect(pj.moves).toEqual([]);
+    expect(pj.affected.map((a) => a.itemId)).toEqual([cablage.id]);
+    expect(pj.affected[0]!.text).toContain('un lien vers un autre projet n’est jamais suivi');
+    expect(pj.affected[0]!.text).toContain('à vérifier');
+    expect(pj.endAfter).toBe(pj.endBefore);
+  });
+});
+
 describe('mandat-l4-2 — extension C : reprise du retard (EXT-C-b)', () => {
   it('recette : 4 j de capacité, 3 j prévus, 2 j en retard → reprise cette semaine = 1 j de surcharge ; rien n’est écrit', () => {
     const prevu = action('pj', 'Câblage', { responsable: 'Claire', charge: 3, echeance: TODAY });
@@ -177,6 +206,24 @@ describe('mandat-l4-2 — refus et panne : la simulation dit pourquoi, sans rien
     expect(opt.refused[2]!.text).toContain('sans début ou sans fin');
     expect(opt.refused[3]!.text).toContain('déjà la personne visée');
     // Rien ne change : l'état simulé est l'état actuel.
+    expect(r.persons[0]!.figures[1]).toEqual(r.persons[0]!.figures[0]);
+  });
+
+  it('reprise d’un élément sans date (reste non planifié qui n’est pas en retard) : refusée, la charge ne bouge pas', () => {
+    const { base, sansDate } = (() => {
+      const s = situation08();
+      const sansDate = action('pj', 'Sans date', { responsable: 'Claire', charge: 1.5 });
+      return { base: { ...s.base, projects: s.base.projects.map((p) => (p.project.id === 'pj' ? { ...p, items: [...p.items, sansDate] } : p)) }, sansDate };
+    })();
+    const shared = computeSharedWorkload(base.projects, 'week', base.capacities, false, undefined, null, TODAY);
+    // Le reste sans date est bien non planifié, mais pas en retard.
+    const row = shared.groups[0]!.unscheduled.find((x) => x.itemId === sansDate.id);
+    expect(row?.load).toBe(1.5);
+    expect(row?.late).toBeFalsy();
+    const r = simulateWorkloadScenario(base, ask([{ kind: 'catchUp', itemId: sansDate.id, periods: 1 }]), shared);
+    const opt = r.options[0]!;
+    expect(opt.applied).toEqual([]);
+    expect(opt.refused[0]!.text).toContain('n’est pas en retard');
     expect(r.persons[0]!.figures[1]).toEqual(r.persons[0]!.figures[0]);
   });
 
