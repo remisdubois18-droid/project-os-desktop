@@ -429,6 +429,36 @@ export interface WorkloadScenarioOption {
   projects: WorkloadScenarioProject[];
   /** Surcharges (toutes personnes de l'unité) dans ce scénario. */
   alerts: number;
+  /**
+   * Mandat D-288, tranche l4-3 (L4.9-g, EXT-C-c ; ajout) : ce qu'appliquer ce scénario écrirait, **calculé par différence** entre la copie simulée et
+   * les éléments lus — une écriture par élément changé, dans l'ordre de sa première modification ; aucune pour un changement refusé. La simulation
+   * n'écrit rien : l'écran applique exactement ces écritures, après une nouvelle simulation identique.
+   */
+  writes: WorkloadScenarioWrite[];
+}
+
+/** Mandat D-288, tranche l4-3 (ajout) : une part d'affectation telle que la charge la compte (nom de la personne, pourcentage). */
+export interface WorkloadScenarioPart {
+  resource: string;
+  percent: number;
+}
+
+/**
+ * Mandat D-288, tranche l4-3 (L4.9-g, EXT-C-c ; ajout) : l'écriture d'un élément qu'appliquer un scénario ferait. `fields` : valeurs simulées des
+ * seuls champs changés (clés réelles : dates du planning, champ personne de la charge) ; `before` : leur valeur lue (`null` : vide). `parts` : parts
+ * d'affectation lues et simulées, seulement si elles changent (réaffectation ou renfort). `rev` : révision de l'élément lu ; le serveur refuse une
+ * écriture sur une révision dépassée.
+ */
+export interface WorkloadScenarioWrite {
+  projectId: Id;
+  projectName: string;
+  itemId: Id;
+  ref: string;
+  title: string;
+  rev: number;
+  fields: Record<string, string>;
+  before: Record<string, string | null>;
+  parts?: { before: WorkloadScenarioPart[]; after: WorkloadScenarioPart[] };
 }
 
 /** Élément que la personne visée porte, proposé au choix des changements. */
@@ -447,7 +477,7 @@ export interface WorkloadScenarioCandidate {
   noPostpone: string | null;
 }
 
-/** Mandat D-288, tranche l4-2 (ajout) : résultat d'une simulation ; rien n'est écrit. */
+/** Mandat D-288, tranche l4-2 (ajout) : résultat d'une simulation ; rien n'est écrit (tranche l4-3 : chaque scénario dit ses écritures, `writes`). */
 export interface WorkloadScenarioResult {
   resource: string;
   unit: string;
