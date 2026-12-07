@@ -1098,12 +1098,13 @@ copie n’en ont pas besoin).
   **recommandation**), une **matrice de décision du projet citée** (facultative, choisie dans la liste des matrices du projet) et le calcul du
   **retour sur investissement**. Le dossier ne décrit pas le besoin détaillé : celui-ci reste dans la Note de cadrage.
   - **Montants tapés** : la devise (une seule, jamais convertie ; « € » proposé), l’investissement de départ, puis les gains et les coûts de
-    chaque année (« Ajouter une année » ; la durée est le nombre d’années). **Rien n’est repris du budget** du projet : le dossier se lit sans le
-    droit « Lire le budget », et ne contient que ce qui y a été tapé.
-  - **Rapprochement avec le budget** (facultatif) : si votre compte lit le budget, « Rapprocher du budget » montre à côté des hypothèses tapées
-    le prévu, l’enveloppe, l’engagé, le réalisé et le coût final estimé du jour, avec l’écart à l’investissement ; « Figer ce rapprochement » en
-    garde dans le dossier une copie datée et signée (à enregistrer), sans jamais remplacer les montants tapés. Un compte qui ne lit pas le budget
-    n’en voit que la date et l’auteur, et le PDF n’imprime que cette mention.
+    chaque année (« Ajouter une année » ; la durée est le nombre d’années). **Rien n’est repris du budget** dans ces montants : sans
+    rapprochement figé, le dossier ne contient que ce qui y a été tapé.
+  - **Rapprochement avec le budget** (facultatif, seulement sur un poste en mode individuel qui lit le budget) : « Rapprocher du budget » montre
+    à côté des hypothèses tapées le prévu, l’enveloppe, l’engagé, le réalisé et le coût final estimé du jour, avec l’écart à l’investissement ;
+    « Figer ce rapprochement » en garde dans le dossier, et donc dans l’historique du projet, une copie datée et signée (à enregistrer), sans
+    jamais remplacer les montants tapés. Ailleurs, l’écran n’en montre que la date et l’auteur, et le PDF n’imprime que cette mention. En équipe,
+    il n’est pas offert : ses montants ne sont pas encore réservés par Project OS aux comptes qui lisent tout le budget.
   - Le résultat est calculé sur le poste à chaque lecture, avec ces définitions (écrites aussi à l’écran et dans le PDF) :
     - **gain net** = somme des gains − somme des coûts − investissement de départ ;
     - **retour en pour cent** = gain net ÷ (investissement + somme des coûts) ; « sans objet » si ce total est nul ;

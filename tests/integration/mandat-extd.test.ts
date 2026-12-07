@@ -9,13 +9,16 @@
  *   dossier (le rapprochement figé n'écrase rien) ;
  * - accès limité : compte qui lit le projet et ses références mais pas le budget : aucun montant initial ni révisé, aucun refus inscrit ;
  *   le PDF du dossier ne porte pas les montants du rapprochement ;
- * - EXT-D4 : rapprochement du dossier d'opportunité, lu sur demande et figé ; montants tapés jamais remplacés.
+ * - EXT-D4 : rapprochement du dossier d'opportunité, lu sur demande et figé ; montants tapés jamais remplacés ; accès limité sur l'API :
+ *   la règle de l'écran (`reconciliationAccess`, lue avec le vrai `readScreenScope` et le vrai `permissionFor`) n'ouvre le rapprochement
+ *   qu'en mode individuel ; en équipe, rien n'est figé, et un compte sans « Lire le budget » ne reçoit aucun montant du budget par
+ *   `analysis.get`, `analysis.list` ni `history.list`.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { reconciliationBudgetOf, reconciliationOf, type OpportunityData } from '../../src/core/analyses/opportunity';
+import { reconciliationAccess, reconciliationBudgetOf, reconciliationOf, type OpportunityData } from '../../src/core/analyses/opportunity';
 import { computeChangeImpacts } from '../../src/core/changes/impacts';
 import { budgetDecisions, budgetLineParams, budgetVariances, type BudgetLineType, type BudgetTrace } from '../../src/core/changes/report-budget';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
@@ -41,6 +44,7 @@ type AnyFn = (...a: never[]) => unknown;
 let B: Record<string, AnyFn>;
 let L: Record<string, AnyFn>;
 let P: Record<string, AnyFn>;
+let readScreenScope: () => Promise<{ me: string | null; accountKey: string | null }>;
 let call: AnyFn;
 let resetExpectedAccount: () => void;
 const RUNTIME = {
@@ -48,11 +52,13 @@ const RUNTIME = {
   load: '../../src/renderer/features/changes/load',
   permissions: '../../src/renderer/components/permissions',
   client: '../../src/renderer/api/client',
+  person: '../../src/renderer/features/projects/views/use-current-person',
 };
 beforeAll(async () => {
   B = (await import(RUNTIME.budget)) as typeof B;
   L = (await import(RUNTIME.load)) as typeof L;
   P = (await import(RUNTIME.permissions)) as typeof P;
+  ({ readScreenScope } = (await import(RUNTIME.person)) as { readScreenScope: typeof readScreenScope });
   ({ call, resetExpectedAccount } = (await import(RUNTIME.client)) as { call: AnyFn; resetExpectedAccount: () => void });
 });
 
@@ -261,5 +267,55 @@ describe('EXT-D4 : rapprochement du dossier d’opportunité', () => {
     expect(html).toContain('par Marc : ses montants ne sont pas montrés ici');
     expect(html).not.toContain(formatAmount(11000));
     expect(html).toContain(`${formatAmount(2500)} €`);
+  });
+
+  /** État de la section pour le compte courant, comme l'écran : personne de l'écran, puis aperçu du droit, puis la règle du noyau. */
+  const screenAccess = async (projectId: string) => {
+    resetExpectedAccount();
+    const { accountKey } = await readScreenScope();
+    const right = await (P.permissionFor as (m: string, p: string) => Promise<'yes' | 'no' | 'partial'>)('finance.budget', projectId);
+    return reconciliationAccess(accountKey === null ? null : accountKey === 'local', right);
+  };
+
+  it('accès limité sur l’API : ouvert en mode individuel seulement ; en équipe rien n’est figé et Lou (sans « Lire le budget ») ne reçoit aucun montant par analysis.get, analysis.list ni history.list', async () => {
+    const { app, projectId, def, approve } = await setup();
+    // Montant repérable du budget (fictif) : rien de lui ne doit sortir vers Lou.
+    await app.call('items.create', { projectId, typeKey: 'ligne_budgetaire', title: 'Signalétique', fields: { montant_prevu: 7777 } });
+    const hausse = await approve('Mobilier en plus', 1000);
+    await report(app, def, projectId, hausse.id);
+    expect(await screenAccess(projectId)).toBe('open');
+
+    await app.call('access.enableTeam', { confirm: true });
+    const WS = { kind: 'workspace' } as const;
+    const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
+    const role = await app.call('access.createRole', { name: 'Lecteur des analyses sans budget', permissions: ['projects', 'items', 'links', 'history'].map(group) });
+    const lou = await app.call('access.createAccount', { name: 'Lou' });
+    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: WS });
+
+    // Compte qui lit le budget, en équipe : la section est fermée (aucun « Rapprocher », aucun « Figer »). Le dossier est enregistré
+    // comme l'écran le peut alors : sans rapprochement.
+    expect(await (P.permissionFor as (m: string, p: string) => Promise<string>)('finance.budget', projectId)).toBe('yes');
+    expect(await screenAccess(projectId)).toBe('team');
+    const dossier = await app.call('analysis.create', { projectId, kind: 'opportunity', title: 'Dossier de la médiathèque', data: DOSSIER });
+    await app.call('analysis.update', { projectId, id: dossier.id, rev: dossier.rev, title: dossier.title, data: { ...DOSSIER, recommendation: 'Retenir B.' } });
+
+    const before = denials(app);
+    await app.call('access.selectAccount', { accountId: lou.id });
+    expect(await screenAccess(projectId)).toBe('no_right');
+    expect(await (P.callIfAllowed as AnyFn)('finance.budget' as never, { projectId } as never, projectId as never)).toBeNull();
+    const got = await app.call('analysis.get', { projectId, id: dossier.id });
+    const listed = await app.call('analysis.list', { projectId });
+    // Historique : seuls les événements du dossier comptent ici (Lou lit les éléments, donc les lignes budgétaires une à une : règle
+    // existante des groupes, hors tranche).
+    const history = ((await app.call('history.list', { projectId } as never)) as { entityKind: string; entityId: string; action: string }[]).filter((e) => e.entityId === dossier.id);
+    expect(history.map((e) => e.action)).toEqual(expect.arrayContaining(['analysis.created', 'analysis.updated']));
+    expect((got.data as OpportunityData).reconciliation ?? null).toBeNull();
+    expect((got.data as OpportunityData).recommendation).toBe('Retenir B.');
+    for (const out of [got, listed, history]) {
+      const text = JSON.stringify(out);
+      expect(text).not.toContain('"reconciliation":{');
+      for (const n of ['7777', '10777', '11000']) expect(text).not.toContain(n);
+    }
+    expect(denials(app)).toBe(before);
   });
 });

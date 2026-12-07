@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { parseAnalysisData } from '../../src/core/analyses/model';
 import {
   OPPORTUNITY_RECONCILIATION_PROBLEM,
+  reconciliationAccess,
+  reconciliationBudgetOf,
   reconciliationOf,
   reconciliationRows,
   type OpportunityData,
@@ -71,6 +73,43 @@ describe('rapprochement : copie figée, montants tapés jamais remplacés', () =
     const rows = reconciliationRows(reconciliationOf(DOSSIER, { ...BUDGET, currency: 'CHF' }, AT, 'Marc'));
     expect(rows.every((x) => x.gap === null)).toBe(true);
     expect(rows.find((x) => x.measure === 'planned')!.currency).toBe('CHF');
+  });
+});
+
+describe('totaux lus du budget (`reconciliationBudgetOf`)', () => {
+  type Summary = Parameters<typeof reconciliationBudgetOf>[0];
+  const summary = (envelope: { label: string; value: number | null } | null): Summary =>
+    ({
+      configured: true,
+      currency: '€',
+      measures: (['planned', 'committed', 'actual'] as const).map((key) => ({ key, available: true })),
+      totals: { planned: 2_000, committed: 0, actual: 0 },
+      envelope,
+    }) as unknown as Summary;
+
+  it('sans enveloppe, ou enveloppe vide : `null` (« non suivi »), jamais 0 ; une enveloppe saisie est copiée', () => {
+    expect(reconciliationBudgetOf(summary(null))).toEqual({ currency: '€', planned: 2_000, committed: 0, actual: 0, envelope: null, forecast: null });
+    expect(reconciliationBudgetOf(summary({ label: 'Enveloppe', value: null }))!.envelope).toBeNull();
+    expect(reconciliationBudgetOf(summary({ label: 'Enveloppe', value: 10_000 }))!.envelope).toBe(10_000);
+    const rows = reconciliationRows(reconciliationOf(DOSSIER, reconciliationBudgetOf(summary(null))!, AT, 'Marc'));
+    expect(rows.find((x) => x.measure === 'envelope')).toMatchObject({ value: null, gap: null });
+  });
+
+  it('méthode sans budget : `null`, rien d’inventé', () => {
+    expect(reconciliationBudgetOf({ configured: false } as unknown as Summary)).toBeNull();
+  });
+});
+
+describe('une seule règle d’accès au rapprochement (`reconciliationAccess`)', () => {
+  it('ouvert seulement sur un poste en mode individuel avec « Lire le budget » ; en équipe : fermé ; sans le droit : fermé', () => {
+    expect(reconciliationAccess(true, 'yes')).toBe('open');
+    expect(reconciliationAccess(false, 'yes')).toBe('team');
+    for (const p of ['no', 'partial', null] as const) {
+      expect(reconciliationAccess(true, p)).toBe('no_right');
+      expect(reconciliationAccess(false, p)).toBe('no_right');
+    }
+    // Mode inconnu (lecture du statut en échec ou pas encore faite) : rien d'offert.
+    expect(reconciliationAccess(null, 'yes')).toBe('unknown');
   });
 });
 
