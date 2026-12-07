@@ -160,6 +160,21 @@ export interface ProposalAlert {
   score: number;
 }
 
+/**
+ * Mandat D-288, tranche B-4 (L2bis-E1) — ce qui était projeté en séance quand la proposition a été faite : la **pièce de la
+ * réunion** projetée (son identifiant, son nom et son empreinte, soit la version exacte) et la diapositive ; jamais une
+ * copie du contenu. Gardé dans le journal de la réunion (événement `meetings.proposal_presented`). Un document du projet
+ * projeté sans être joint n'y entre pas : la réunion ne cite que son propre contenu (lisible par tout lecteur de la réunion).
+ */
+export interface PresentedSource {
+  attachmentId: string;
+  /** Nom et empreinte de la pièce au moment de la proposition (la version exacte, même si la pièce est retirée ensuite). */
+  fileName: string;
+  sha256: string;
+  /** Diapositive (page) affichée, à partir de 1 ; `null` si elle n'a pas été donnée. */
+  slide: number | null;
+}
+
 export interface MeetingProposal {
   proposal: Proposal;
   /** Point de l'ordre du jour d'où vient la proposition. */
@@ -167,6 +182,8 @@ export interface MeetingProposal {
   alerts: ProposalAlert[];
   /** Objet créé à l'acceptation (même référence partout). */
   resultItem: Item | null;
+  /** Mandat D-288, B-4 (L2bis-E1), ajout : version présentée au moment de la proposition ; `null` ou absent : aucune. */
+  presented?: PresentedSource | null;
 }
 
 export interface MinutesSection {
@@ -453,6 +470,12 @@ export const meetingsParams = {
     title: text(500).min(1),
     fields: fieldValuesSchema.optional(),
     excerpt: text(10_000).optional(),
+    /**
+     * Mandat D-288, B-4 (L2bis-E1), ajout facultatif : la pièce **de cette réunion** projetée à ce moment (volet
+     * « Diapositives ») et la diapositive affichée. Le service y ajoute le nom et l'empreinte de la pièce (`PresentedSource`)
+     * et le garde dans le journal de la réunion. Pièce d'une autre réunion ou inconnue : `VALIDATION`, rien d'écrit.
+     */
+    presented: z.strictObject({ attachmentId: idSchema, slide: z.number().int().min(1).max(100_000).optional() }).optional(),
   }),
   /** Acceptation humaine, avec modification facultative (UC-33). */
   'meetings.acceptProposal': z.strictObject({
@@ -567,6 +590,18 @@ export interface MeetingsResults extends MeetingsR48Results {
     pdfBase64: string;
     /** Notes de l'orateur par numéro de diapositive (index 0 = diapositive 1), `null` sans notes ; absent si non lisibles (SCR-E5c). */
     notes?: Array<string | null>;
+    /**
+     * Mandat D-288, B-4 (L2bis-D4), ajout : `pdf` (pièce PDF rendue telle quelle, ou présentation convertie) ou `image`
+     * (pièce PNG, JPEG, GIF ou WebP : `pdfBase64` porte alors les octets de l'image, de type `imageType`). Absent : `pdf`.
+     * Une pièce PDF ou image est lue sans convertisseur (`converter` vide), contrôlée sur ses octets et son empreinte.
+     */
+    kind?: 'pdf' | 'image';
+    imageType?: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
+    /**
+     * Mandat D-288, B-4 (L2bis-D10), ajout : diapositives (rang = page du PDF) qui portent une transition, une animation, une
+     * vidéo ou un son, que la séance ne restitue pas (image fixe, D-42 D6 (a)). `.pptx` seulement ; absent sinon.
+     */
+    effects?: Array<{ slide: number; kinds: Array<'transition' | 'animation' | 'video' | 'audio'> }>;
   };
   'meetings.checkProposal': ProposalAlert[];
   'meetings.createProposal': MeetingProposal;

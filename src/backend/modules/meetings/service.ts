@@ -29,6 +29,7 @@ import {
   type MinutesVersion,
   type Participant,
   type Preparation,
+  type PresentedSource,
   type ProposalAlert,
 } from '../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Project, Proposal } from '../../../core/contracts/entities';
@@ -200,6 +201,27 @@ export interface AttachmentRefCall {
 
 /** Refus du contenu absent du magasin de l'espace — le seul message d'un refus par empreinte (présent ou non : même texte). */
 const ATTACHMENT_CONTENT_ABSENT_MESSAGE = 'Contenu de la pièce jointe absent du magasin de l’espace : déposez-le d’abord (files.stage).';
+
+/** Mandat D-288, B-4 (L2bis-E1) : événement du journal de la réunion qui garde la version présentée d'une proposition. */
+const PRESENTED_ACTION = 'meetings.proposal_presented';
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/** Donnée d'un événement `meetings.proposal_presented`, relue strictement ; toute autre forme → `null`. */
+export function parsePresentedEvent(data: string | null): { proposalId: string; presented: PresentedSource } | null {
+  let v: unknown;
+  try {
+    v = data ? JSON.parse(data) : null;
+  } catch {
+    return null;
+  }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const { proposalId, presented } = v as Record<string, unknown>;
+  if (typeof proposalId !== 'string' || proposalId === '' || typeof presented !== 'object' || presented === null || Array.isArray(presented)) return null;
+  const { attachmentId, fileName, sha256: hash, slide } = presented as Record<string, unknown>;
+  if (typeof attachmentId !== 'string' || attachmentId === '' || typeof fileName !== 'string' || typeof hash !== 'string' || !SHA256_HEX.test(hash)) return null;
+  if (slide !== null && !(typeof slide === 'number' && Number.isInteger(slide) && slide >= 1)) return null;
+  return { proposalId, presented: { attachmentId, fileName, sha256: hash, slide } };
+}
 
 export class MeetingService {
   constructor(private readonly s: WorkspaceSession) {}
@@ -431,6 +453,7 @@ export class MeetingService {
   private meetingProposals(c: MeetingContext): MeetingProposal[] {
     const all = this.s.proposals.list({ projectId: c.project.id, sourceKind: MEETING_SOURCE_KIND, sourceId: c.meeting.id });
     if (all.length === 0) return [];
+    const presentedOf = this.presentedByProposal(c.meeting.id);
     const agendaOf = new Map(
       this.s.db.all<{ proposal_id: string; agenda_id: string | null }>('SELECT proposal_id, agenda_id FROM meeting_proposals WHERE meeting_id = ?', c.meeting.id).map((r) => [r.proposal_id, r.agenda_id]),
     );
@@ -444,7 +467,37 @@ export class MeetingService {
           ? proposalAlerts({ method: c.def, targetTypeKey: proposal.targetTypeKey, title: proposal.payload.title, items, pendingProposals: pending, selfProposalId: proposal.id })
           : [],
       resultItem: proposal.resultItemId ? this.safeItem(proposal.resultItemId) : null,
+      presented: presentedOf.get(proposal.id) ?? null,
     }));
+  }
+
+  /**
+   * Mandat D-288, B-4 (L2bis-E1) : version présentée de chaque proposition, relue dans le journal de la réunion (événement
+   * `meetings.proposal_presented`, en ajout seul ; index `events_entity`) ; le premier événement d'une proposition fait foi.
+   * Lecture tolérante : une donnée de forme inattendue est ignorée (aucune provenance plutôt qu'une provenance fausse).
+   */
+  private presentedByProposal(meetingId: string): Map<string, PresentedSource> {
+    const out = new Map<string, PresentedSource>();
+    const rows = this.s.db.all<{ data: string | null }>("SELECT data FROM events WHERE entity_id = ? AND entity_kind = 'meeting' AND action = ? ORDER BY seq", meetingId, PRESENTED_ACTION);
+    for (const r of rows) {
+      const parsed = parsePresentedEvent(r.data);
+      if (parsed && !out.has(parsed.proposalId)) out.set(parsed.proposalId, parsed.presented);
+    }
+    return out;
+  }
+
+  /**
+   * Pièce projetée donnée à la proposition (L2bis-E1) : une pièce **de cette réunion** ; nom et empreinte relevés sur sa
+   * ligne (répliquée : même résultat au rejeu). Au rejeu, une pièce introuvable n'empêche pas la proposition déjà acceptée
+   * au point : la provenance est seulement omise (jamais devinée).
+   */
+  private presentedSource(c: MeetingContext, p: { attachmentId: string; slide?: number | undefined }): PresentedSource | null {
+    const row = this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', p.attachmentId);
+    if (!row || row.meeting_id !== c.meeting.id) {
+      if (this.s.callInfo().replayed) return null;
+      throw new PosError('VALIDATION', 'La pièce projetée n’est pas une pièce jointe de cette réunion : rien n’a été enregistré.', { attachmentId: p.attachmentId });
+    }
+    return { attachmentId: row.id, fileName: row.file_name, sha256: row.sha256, slide: p.slide ?? null };
   }
 
   private safeItem(id: string): Item | null {
@@ -1105,6 +1158,7 @@ export class MeetingService {
     title: string;
     fields?: FieldValues | undefined;
     excerpt?: string | undefined;
+    presented?: { attachmentId: string; slide?: number | undefined } | undefined;
   }): MeetingProposal {
     const proposalId = this.s.tx(() => {
       const c = this.context(params.meetingId);
@@ -1114,6 +1168,7 @@ export class MeetingService {
         const row = this.agendaRow(params.agendaId);
         if (row.meeting_id !== c.meeting.id) throw new PosError('VALIDATION', 'Le point indiqué n’appartient pas à cette réunion.');
       }
+      const presented = params.presented ? this.presentedSource(c, params.presented) : null;
       this.ensureDetails(c);
       const p = this.s.proposals.create({
         projectId: c.project.id,
@@ -1124,6 +1179,9 @@ export class MeetingService {
         payload: { title: params.title, ...(params.fields ? { fields: params.fields } : {}) },
       });
       this.s.db.run('INSERT INTO meeting_proposals (proposal_id, meeting_id, agenda_id) VALUES (?, ?, ?)', p.id, c.meeting.id, params.agendaId ?? null);
+      if (presented) {
+        this.record(c, 'proposal_presented', `Proposition « ${params.title} » faite pendant la projection de « ${presented.fileName} »${presented.slide ? `, diapositive ${presented.slide}` : ''}`, { proposalId: p.id, presented });
+      }
       this.touch(c.meeting.id);
       return p.id;
     });
