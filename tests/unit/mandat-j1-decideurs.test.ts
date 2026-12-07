@@ -18,7 +18,7 @@ function methode(): MethodDefinition {
     version: '1.0.0',
     formatVersion: 2,
     projectRoles: [{ key: 'chef', label: 'Chef de projet' }, { key: 'sponsor', label: 'Sponsor' }],
-    phases: d.phases.map((p, i) => (i === 0 ? { ...p, points: [{ id: 'pt_revue', label: 'Revue', level: 'info', checks: [] }] } : p)),
+    phases: d.phases.map((p, i) => (i === 0 ? { ...p, points: [{ id: 'pt_revue', label: 'Revue', level: 'info', checks: [] }, { id: 'pt_autre', label: 'Autre revue', level: 'info', checks: [] }] } : p)),
   } as MethodDefinition;
 }
 const ok = <T,>(r: { def: T } | { refused: string }): T => {
@@ -32,6 +32,9 @@ describe('EXT-A-10 : décideur d’un point et de la clôture', () => {
     const base = methode();
     const pose = ok(withPointDeciderRole(base, stepKey, 'pt_revue', 'sponsor'));
     expect(pose.phases[0]!.points![0]).toEqual({ id: 'pt_revue', label: 'Revue', level: 'info', checks: [], deciderRole: 'sponsor' });
+    // Seul le point visé change : le second point de la même étape reste tel quel.
+    expect(pose.phases[0]!.points![1]).toEqual(base.phases[0]!.points![1]);
+    expect('deciderRole' in pose.phases[0]!.points![1]!).toBe(false);
     expect(pose.phases.slice(1)).toEqual(base.phases.slice(1));
     expect(validateMethodDraft(pose).issues).toEqual([]);
     const retire = ok(withPointDeciderRole(pose, stepKey, 'pt_revue', null));
