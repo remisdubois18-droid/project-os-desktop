@@ -6,12 +6,18 @@
  * processus principal que le titre du point, l'état du minuteur et l'écran noir — jamais de notes ni de point suivant.
  * Diapositives (SCR-E5c) : le volet `SlidesPane` rend la diapositive courante ; son image (jetable) s'ajoute à l'état
  * relayé, les notes de l'orateur restent dans la console.
+ *
+ * Mandat D-288, tranche B-1 : touches de la séance (L2bis-D1, D7 : « B » ou « . » pour l'écran noir, depuis la console ou
+ * la fenêtre publique) ; avis d'écran de projection débranché ou rebranché (L2bis-D8) ; reprise après interruption
+ * (L2bis-D9) : le point courant, le minuteur et la position dans les diapositives sont gardés **sur ce poste** pour chaque
+ * réunion (stockage local, jamais dans l'espace ni synchronisés ; ni notes, ni image) et proposés au retour dans la Tenue.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AgendaPoint } from '../../../core/contracts/api/meetings';
 import { Button } from '../../components/ui';
 import type { AppEventName } from '../../../core/contracts/bridge';
-import { SlidesPane } from './SlidesPane';
+import { consoleKeyCommand, slideKeyCommand } from '../../components/viewer/deck-session';
+import { PUBLIC_KEY_EVENT, SlidesPane, type SlidePosition, type SlideResume } from './SlidesPane';
 
 /** Durée écoulée en « mm:ss » (« h:mm:ss » au-delà d'une heure). */
 export function formatElapsed(totalSeconds: number): string {
@@ -28,20 +34,121 @@ export function currentIndex(points: AgendaPoint[], currentId: string | null): n
   return i >= 0 ? i : 0;
 }
 
+/* ------------------------------------------------------------------ Reprise après interruption (L2bis-D9) */
+
+/** Clé du stockage local du poste (même famille que les saisies non enregistrées des réunions). */
+export const SEANCE_PREFIX = 'project-os.meetings.seance.';
+const SECONDS_MAX = 366 * 24 * 3600;
+const SOURCE_MAX = 200;
+
+/** Position de la séance gardée sur ce poste : point, minuteur, diapositive ; rien d'autre (ni notes, ni image, ni titre). */
+export interface SeanceMemory {
+  pointId: string | null;
+  secondes: number;
+  diapo: SlidePosition | null;
+  /** Heure du dernier changement de la position (ISO) ; pas forcément celle de la coupure (minuteur en pause). */
+  at: string;
+}
+
+/** Lecture tolérante : toute forme inattendue donne `null` (aucune reprise plutôt qu'une reprise fausse). */
+export function parseSeanceMemory(raw: string | null): SeanceMemory | null {
+  if (!raw) return null;
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const { pointId, secondes, diapo, at } = v as Record<string, unknown>;
+  if (pointId !== null && (typeof pointId !== 'string' || pointId.length === 0 || pointId.length > SOURCE_MAX)) return null;
+  if (typeof secondes !== 'number' || !Number.isFinite(secondes) || secondes < 0 || secondes > SECONDS_MAX) return null;
+  if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) return null;
+  let position: SlidePosition | null = null;
+  if (diapo !== null && diapo !== undefined) {
+    const d = diapo as Record<string, unknown>;
+    if (typeof d !== 'object' || typeof d.source !== 'string' || !/^[ad]:/.test(d.source) || d.source.length > SOURCE_MAX || typeof d.page !== 'number' || !Number.isInteger(d.page) || d.page < 1) return null;
+    position = { source: d.source, page: d.page };
+  }
+  return { pointId, secondes: Math.floor(secondes), diapo: position, at };
+}
+
+/** Une mémoire qui mérite une reprise : un point autre que le premier, un minuteur entamé ou une diapositive ouverte. */
+export function worthResuming(memory: SeanceMemory | null, points: AgendaPoint[]): boolean {
+  if (!memory) return false;
+  return (memory.pointId !== null && currentIndex(points, memory.pointId) > 0) || memory.secondes > 0 || memory.diapo !== null;
+}
+
+export function readSeance(meetingId: string): SeanceMemory | null {
+  try {
+    return parseSeanceMemory(window.localStorage.getItem(SEANCE_PREFIX + meetingId));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Écrit la position de la séance (ou l'efface quand rien n'a avancé). Position inchangée : rien n'est récrit, l'heure
+ * gardée reste celle du dernier changement (rouvrir la Tenue ne la déplace pas).
+ */
+export function writeSeance(meetingId: string, memory: Omit<SeanceMemory, 'at'>): void {
+  try {
+    const key = SEANCE_PREFIX + meetingId;
+    if (memory.pointId === null && memory.secondes === 0 && memory.diapo === null) {
+      window.localStorage.removeItem(key);
+      return;
+    }
+    const prev = parseSeanceMemory(window.localStorage.getItem(key));
+    const same = prev !== null && prev.pointId === memory.pointId && prev.secondes === memory.secondes && prev.diapo?.source === memory.diapo?.source && prev.diapo?.page === memory.diapo?.page;
+    if (!same) window.localStorage.setItem(key, JSON.stringify({ ...memory, at: new Date().toISOString() }));
+  } catch {
+    /* stockage local indisponible : la séance continue sans reprise possible */
+  }
+}
+
+function clearSeance(meetingId: string): void {
+  try {
+    window.localStorage.removeItem(SEANCE_PREFIX + meetingId);
+  } catch {
+    /* sans effet */
+  }
+}
+
+/** « le 07/12 à 10:42 » (heure locale du poste). */
+function when(at: string): string {
+  const d = new Date(at);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `le ${two(d.getDate())}/${two(d.getMonth() + 1)} à ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** État de l'écran public tel que le principal le dit (L2bis-D8 : `ecran`). */
+type PublicMode = 'plein-ecran' | 'fenetre' | 'replie';
+
 export function SessionConsole({ points, meetingId, children }: { points: AgendaPoint[]; meetingId?: string; children: (point: AgendaPoint, index: number, current: boolean) => ReactNode }) {
-  const [currentId, setCurrentId] = useState<string | null>(null);
-  const [seconds, setSeconds] = useState(0);
+  // Mémoire de la séance sur ce poste, lue une fois à l'ouverture de la Tenue (L2bis-D9).
+  const [memory] = useState<SeanceMemory | null>(() => (meetingId ? readSeance(meetingId) : null));
+  const [currentId, setCurrentId] = useState<string | null>(() => memory?.pointId ?? null);
+  const [seconds, setSeconds] = useState(() => memory?.secondes ?? 0);
   const [running, setRunning] = useState(false);
+  const [reprise, setReprise] = useState<SeanceMemory | null>(() => (worthResuming(memory, points) ? memory : null));
+  const [slidePos, setSlidePos] = useState<SlidePosition | null>(() => memory?.diapo ?? null);
+  const [resume, setResume] = useState<SlideResume | null>(null);
+  const [paneKey, setPaneKey] = useState(0);
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [running]);
+  // Écrite à chaque changement (un plantage ne perd au plus qu'une seconde du minuteur) ; rien au montage sans changement.
+  useEffect(() => {
+    if (meetingId) writeSeance(meetingId, { pointId: currentId, secondes: seconds, diapo: slidePos });
+  }, [meetingId, currentId, seconds, slidePos]);
 
   // Écran public : le principal est l'unique relais ; la fenêtre publique calcule son chronomètre depuis l'ancre.
-  const [anchor, setAnchor] = useState({ base: 0, at: Date.now() });
+  const [anchor, setAnchor] = useState(() => ({ base: memory?.secondes ?? 0, at: Date.now() }));
   const [projecting, setProjecting] = useState(false);
   const [noir, setNoir] = useState(false);
+  const [mode, setMode] = useState<{ now: PublicMode; back: boolean }>({ now: 'fenetre', back: false });
   const projectingRef = useRef(false);
   projectingRef.current = projecting;
   const title = points[currentIndex(points, currentId)]?.title ?? '';
@@ -51,9 +158,12 @@ export function SessionConsole({ points, meetingId, children }: { points: Agenda
     window.projectOs?.invoke(method, params).catch(() => undefined);
   };
   useEffect(() => {
-    const off = window.projectOs?.on('publicScreen.state' as AppEventName, ((p: { ouvert: boolean; noir: boolean }) => {
+    const off = window.projectOs?.on('publicScreen.state' as AppEventName, ((p: { ouvert: boolean; noir: boolean; ecran?: PublicMode }) => {
       setProjecting(p.ouvert);
       setNoir(p.noir);
+      const now = p.ecran === 'plein-ecran' || p.ecran === 'replie' ? p.ecran : 'fenetre';
+      // « Rebranché » : passage de replié à plein écran, dit jusqu'au changement suivant.
+      setMode((m) => ({ now, back: now === 'plein-ecran' && (m.now === 'replie' || (m.back && m.now === 'plein-ecran')) }));
     }) as never);
     return () => {
       off?.();
@@ -65,24 +175,99 @@ export function SessionConsole({ points, meetingId, children }: { points: Agenda
     if (projecting) callPublic('publicScreen.update', publicState);
   }, [projecting, title, running, anchor, noir, slide]);
 
+  // Écran noir au clavier ou à la télécommande (« B » ou « . », L2bis-D1 et D7) : seulement pendant une projection.
+  const toggleBlackRef = useRef<() => boolean>(() => false);
+  toggleBlackRef.current = () => {
+    if (!projectingRef.current) return false;
+    setNoir((n) => !n);
+    return true;
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (consoleKeyCommand(e) === 'noir' && toggleBlackRef.current()) e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    const off = window.projectOs?.on(PUBLIC_KEY_EVENT as never, ((p: { touche?: unknown }) => {
+      if (typeof p?.touche === 'string' && slideKeyCommand(p.touche) === 'noir') toggleBlackRef.current();
+    }) as never);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      off?.();
+    };
+  }, []);
+
+  const resumeProjection = () => {
+    if (reprise?.diapo) setResume((r) => ({ position: reprise.diapo!, n: (r?.n ?? 0) + 1 }));
+    if (!projecting) callPublic('publicScreen.open', publicState);
+    setReprise(null);
+  };
+  const restart = () => {
+    if (meetingId) clearSeance(meetingId);
+    setReprise(null);
+    setResume(null);
+    setRunning(false);
+    setCurrentId(null);
+    setSeconds(0);
+    setAnchor({ base: 0, at: Date.now() });
+    setSlidePos(null);
+    setSlide(null);
+    setPaneKey((k) => k + 1);
+  };
+  const repriseBanner = reprise && (
+    <div className="banner" role="status" data-seance-reprise>
+      <p>
+        <strong>Position de la séance enregistrée {when(reprise.at)}.</strong> Reprise au point « {points[currentIndex(points, reprise.pointId)]?.title ?? ''} », minuteur à {formatElapsed(reprise.secondes)} (en pause)
+        {reprise.diapo ? `, diapositive ${reprise.diapo.page}` : ''}.
+      </p>
+      <div>
+        <Button size="sm" variant="primary" data-seance-reprendre onClick={resumeProjection}>
+          Reprendre la projection
+        </Button>{' '}
+        <Button size="sm" variant="ghost" data-seance-recommencer onClick={restart}>
+          Repartir du début
+        </Button>{' '}
+        <Button size="sm" variant="ghost" onClick={() => setReprise(null)}>
+          Masquer
+        </Button>
+      </div>
+    </div>
+  );
+  const displayNotice = projecting && (mode.now === 'replie' || mode.back || mode.now === 'fenetre') && (
+    <p className={mode.now === 'replie' ? 'banner' : 'small muted'} role="status" data-public-display={mode.now === 'replie' ? 'replie' : mode.back ? 'rebranche' : 'fenetre'}>
+      {mode.now === 'replie'
+        ? 'L’écran de projection a été débranché : l’écran public est replié dans une fenêtre ordinaire sur cet écran. Rebranchez le câble : la projection y reviendra en plein écran.'
+        : mode.back
+          ? 'Écran de projection rebranché : la projection est revenue en plein écran.'
+          : 'Aucun second écran détecté : l’écran public est une fenêtre ordinaire. Branchez le projecteur : elle s’y placera en plein écran.'}
+    </p>
+  );
+  const pane = (id: string) => <SlidesPane key={paneKey} meetingId={id} onSlide={setSlide} onPosition={setSlidePos} resume={resume} />;
+
   if (points.length === 0) {
     return (
       <div className="meetings-console" data-console>
         <p className="muted">L’ordre du jour est vide : ajoutez des points dans l’étape « Préparation ».</p>
         {meetingId && (
           <>
+            {repriseBanner}
             <div className="meetings-console-public" role="group" aria-label="Écran public">
               {projecting ? (
-                <Button size="sm" variant="ghost" data-public-stop onClick={() => callPublic('publicScreen.close')}>
-                  Arrêter la projection
-                </Button>
+                <>
+                  <Button size="sm" aria-pressed={noir} data-public-black onClick={() => setNoir(!noir)}>
+                    Écran noir
+                  </Button>
+                  <Button size="sm" variant="ghost" data-public-stop onClick={() => callPublic('publicScreen.close')}>
+                    Arrêter la projection
+                  </Button>
+                </>
               ) : (
                 <Button size="sm" data-public-start onClick={() => callPublic('publicScreen.open', publicState)}>
                   Projeter
                 </Button>
               )}
             </div>
-            <SlidesPane meetingId={meetingId} onSlide={setSlide} />
+            {displayNotice}
+            {pane(meetingId)}
           </>
         )}
       </div>
@@ -98,6 +283,7 @@ export function SessionConsole({ points, meetingId, children }: { points: Agenda
   };
   return (
     <div className="meetings-console" data-console>
+      {repriseBanner}
       <div className="meetings-console-bar">
         <div>
           <div className="small muted">
@@ -146,7 +332,8 @@ export function SessionConsole({ points, meetingId, children }: { points: Agenda
           </Button>
         </div>
       </div>
-      <SlidesPane meetingId={point.meetingId} onSlide={setSlide} />
+      {displayNotice}
+      {pane(point.meetingId)}
       {/* Tous les points restent montés (seul le courant est visible) : changer de point ne perd aucune saisie non enregistrée. */}
       <ol className="meetings-points">{points.map((p, i) => children(p, i, i === index))}</ol>
     </div>
