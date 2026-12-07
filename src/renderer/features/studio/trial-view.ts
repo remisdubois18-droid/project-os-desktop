@@ -204,7 +204,7 @@ export function whereWords(where: ScenarioItem['where']): string {
 
 export const SCENARIO_INDICATORS_TITLE = 'Indicateurs de ce projet';
 export const SCENARIO_INDICATORS_NOTE =
-  'Ils dépendent de la méthode, pas des réponses à la fiche : ils sont les mêmes pour chaque scénario. « Calculable » veut dire que le tableau de bord et le portefeuille sauront le calculer dès que le projet aura des données ; « non applicable » n’est jamais compté comme zéro.';
+  'Ils dépendent de la méthode, pas des réponses à la fiche : ils sont les mêmes pour chaque scénario. « Calculable » veut dire que le portefeuille et le tableau de bord sauront le calculer dès que le projet aura des données. « Non applicable » vaut pour le portefeuille : le projet est exclu des totaux de cet indicateur, jamais compté comme zéro. Sur le tableau de bord du projet, l’encart correspondant reste affiché, vide ou à 0 (par exemple « Aucun élément en retard ») : ce n’est pas une valeur mesurée.';
 
 /** Libellés des indicateurs du portefeuille, comme l'écran du portefeuille les nomme. */
 export const INDICATOR_LABELS: Record<ScenarioIndicatorKey, string> = {
@@ -219,6 +219,12 @@ export const INDICATOR_LABELS: Record<ScenarioIndicatorKey, string> = {
 };
 
 const judged = (label: string, calculable: boolean, reason: string | null): string => (calculable ? `${label} : calculable` : `${label} : non applicable — ${reason ?? ''}`.trimEnd());
+/**
+ * Un encart du tableau de bord : le tableau de bord du projet (`CockpitView.tsx`) l'affiche toujours, vide ou à 0, même quand
+ * l'indicateur du portefeuille est « non applicable » (relecture R2) ; la raison reste celle du portefeuille.
+ */
+const cardJudged = (label: string, calculable: boolean, reason: string | null): string =>
+  calculable ? `${label} : calculable` : `${label} : l’encart restera vide ou à 0 ; au portefeuille, non applicable — ${reason ?? ''}`.trimEnd();
 
 export interface ScenarioIndicatorsView {
   indicators: string[];
@@ -234,6 +240,6 @@ export function scenarioIndicatorsView(def: MethodDefinition, scenarios: readonl
   return {
     indicators: ind.indicators.map((i) => judged(INDICATOR_LABELS[i.key], i.calculable, i.reason)),
     dashboardTitle: ind.composedByMethod ? 'Encarts du tableau de bord composé par la méthode' : 'Encarts du tableau de bord d’un projet neuf (composition par défaut)',
-    dashboard: ind.dashboard.map((c) => judged(c.label, c.calculable, c.reason)),
+    dashboard: ind.dashboard.map((c) => cardJudged(c.label, c.calculable, c.reason)),
   };
 }

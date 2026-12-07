@@ -7,6 +7,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { deliverableStatuses, meetingStatuses, resolveRules } from '../../src/core/domain/obligations';
 import { interpretMethod } from '../../src/core/domain/method-reader';
 import { phasesMethod, simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
+import { etapes_2_2_0 } from '../../src/core/methods/library/etapes-2.2.0';
 import {
   compareScenarios,
   defaultAnswers,
@@ -312,7 +313,7 @@ describe('tranche l3-2 (L3.5-b) — le rôle qui décide de chaque point, lu dan
 });
 
 describe('tranche l3-2 (L3.5-c) — indicateurs calculables : la règle du portefeuille, jamais recopiée', () => {
-  it('méthode sans échéance : « En retard » non applicable avec la raison du portefeuille ; l’encart composé le dit aussi', () => {
+  it('méthode sans échéance : « En retard » non applicable avec la raison du portefeuille ; l’encart composé porte la même raison (l’écran dit qu’il restera vide ou à 0, relecture R2)', () => {
     const d: Souple = atelier('user.sans_echeance_l32');
     for (const t of d.objectTypes) if (t.roles) delete t.roles.due;
     d.dashboard = { cards: [{ kind: 'builtin', key: 'retards' }, { kind: 'builtin', key: 'activite' }] };
@@ -333,6 +334,71 @@ describe('tranche l3-2 (L3.5-c) — indicateurs calculables : la règle du porte
     d.objectTypes = d.objectTypes.filter((t: Souple) => !t.traits.includes('document'));
     expect(scenarioIndicators(d as MethodDefinition, S1).dashboard.map((c) => c.label)).not.toContain('Documents à examiner');
     expect(scenarioIndicators(atelier(), S1).dashboard.map((c) => c.label)).toContain('Documents à examiner');
+  });
+  // Relecture R1 : la table d'affichage encart → indicateur (`CARD_INDICATOR`) est épinglée entrée par entrée, et chaque entrée
+  // l'est aussi par un cas où son indicateur est « non applicable » (une entrée retirée ou mal associée rougit l'essai).
+  const tous: Souple = [
+    { kind: 'builtin', key: 'avancement' },
+    { kind: 'builtin', key: 'retards' },
+    { kind: 'builtin', key: 'blocages' },
+    { kind: 'builtin', key: 'decisions' },
+    { kind: 'builtin', key: 'prochain-jalon' },
+    { kind: 'module', key: 'risks' },
+    { kind: 'module', key: 'finance' },
+    { kind: 'builtin', key: 'activite' },
+  ];
+  it('chaque encart qui a un pendant au portefeuille est associé au bon indicateur ; méthode qui les permet tous : tout est calculable', () => {
+    const d: Souple = structuredClone(etapes_2_2_0);
+    d.dashboard = { cards: tous };
+    const ind = scenarioIndicators(d as MethodDefinition, {});
+    expect(ind.dashboard.map((c) => [c.label, c.indicator, c.calculable])).toEqual([
+      ['Avancement', 'progress', true],
+      ['En retard', 'overdue', true],
+      ['Blocages', 'blocked', true],
+      ['Décisions attendues', 'pendingDecisions', true],
+      ['Prochain jalon', 'nextMilestone', true],
+      ['Risques principaux', 'risks', true],
+      ['Budget', 'budget', true],
+      ['Dernières modifications', null, true],
+    ]);
+  });
+  it('méthode sans type de décision mais avec un état « bloqué » : « Blocages » calculable, « Décisions attendues » non applicable', () => {
+    const d: Souple = atelier('user.sans_decision_l32');
+    d.objectTypes = d.objectTypes.filter((t: Souple) => !t.traits.includes('decision'));
+    d.dashboard = { cards: [{ kind: 'builtin', key: 'blocages' }, { kind: 'builtin', key: 'decisions' }] };
+    expect(scenarioIndicators(d as MethodDefinition, S1).dashboard).toEqual([
+      { label: 'Blocages', indicator: 'blocked', calculable: true, reason: null },
+      { label: 'Décisions attendues', indicator: 'pendingDecisions', calculable: false, reason: 'Sans objet : la méthode n’a pas de type de décision.' },
+    ]);
+  });
+  it('méthode sans étape ni type jalon : « Prochain jalon » non applicable (et l’encart le dit)', () => {
+    const d: Souple = structuredClone(simpleMethod_1_6_0);
+    d.key = 'user.sans_jalon_l32';
+    d.objectTypes = d.objectTypes.filter((t: Souple) => !t.traits.includes('milestone'));
+    d.dashboard = { cards: [{ kind: 'builtin', key: 'prochain-jalon' }, { kind: 'builtin', key: 'avancement' }] };
+    const ind = scenarioIndicators(d as MethodDefinition, {});
+    expect(d.phases).toEqual([]);
+    expect(ind.dashboard).toEqual([
+      { label: 'Prochain jalon', indicator: 'nextMilestone', calculable: false, reason: 'Sans objet : la méthode n’a pas de jalons.' },
+      { label: 'Avancement', indicator: 'progress', calculable: true, reason: null },
+    ]);
+  });
+  it('encart « Risques » composé alors que la configuration des risques est invalide : non applicable, raison du portefeuille', () => {
+    const d: Souple = atelier('user.risques_invalides_l32');
+    d.modules = { ...(d.modules ?? {}), risks: { types: 'invalide' } };
+    d.dashboard = { cards: [{ kind: 'module', key: 'risks' }, { kind: 'module', key: 'finance' }] };
+    expect(scenarioIndicators(d as MethodDefinition, S1).dashboard).toEqual([
+      { label: 'Risques principaux', indicator: 'risks', calculable: false, reason: 'La configuration des risques de la méthode est invalide.' },
+      { label: 'Budget', indicator: 'budget', calculable: false, reason: 'La méthode du projet ne configure pas de budget.' },
+    ]);
+  });
+  it('méthode sans élément à suivre : « Avancement » non applicable', () => {
+    const d: Souple = atelier('user.sans_travail_l32');
+    for (const t of d.objectTypes) delete t.workflow;
+    d.dashboard = { cards: [{ kind: 'builtin', key: 'avancement' }] };
+    expect(scenarioIndicators(d as MethodDefinition, S1).dashboard).toEqual([
+      { label: 'Avancement', indicator: 'progress', calculable: false, reason: 'Sans objet : la méthode n’a pas d’éléments à suivre (hors risques et lignes budgétaires).' },
+    ]);
   });
   it('la définition n’est pas touchée', () => {
     const def = atelier();
