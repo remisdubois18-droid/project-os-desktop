@@ -2,7 +2,7 @@
  * Mandat D-288, tranche x-d — arbitrages financiers, sur l'API réelle (SQLite temporaire) et le vrai code de l'écran (`report-budget.ts`,
  * `load.ts`, `permissions.ts`) branchés par un pont d'essai. Données fictives écrites à la main.
  * - EXT-D5 et S19 (recette du mandat) : référence initiale (Licences prévu 2 000 €, enveloppe 10 000 €), hausse approuvée de 1 000 € reportée
- *   (ligne et enveloppe), économie approuvée de 500 € (aucun effet : Q10 non répondue), commande et réalisé saisis ; on retrouve initial,
+ *   (ligne et enveloppe), économie approuvée de 500 € (aucun effet choisi : « constater plus tard », D-290), commande et réalisé saisis ; on retrouve initial,
  *   révisé, réalisé et les deux décisions ; totaux sans double comptage ;
  * - EXT-D3 : aucune ligne, aucun montant négatif, aucune baisse d'enveloppe venus de l'économie ;
  * - pannes : report antérieur à la référence (déjà dans l'initial, jamais compté deux fois) ; aucune référence ; version concurrente du
