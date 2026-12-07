@@ -94,6 +94,14 @@ export interface TimesheetSummaryCore {
 const sum = (values: readonly number[]): number => roundAmount(values.reduce((a, b) => a + b, 0));
 
 /**
+ * Charge prévue d'un élément (valeur de son champ de charge) : un nombre fini **strictement positif** ; sinon `null`, l'élément est
+ * « sans prévu ». Règle unique : tableau « Temps » (`summarize`) et base de la part de la charge du projet (`computeWbsRollups().project`).
+ */
+export function plannedLoad(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
  * Tableau « prévu, réalisé, reste à faire, écart » des éléments qui portent une charge (types du bloc `workload`), hors éléments supprimés :
  * leurs temps ne comptent plus, sans être effacés (ils reviennent à la restauration). Ordre : type (ordre du bloc), puis référence.
  */
@@ -115,8 +123,8 @@ export function summarize(
     .sort((a, b) => types.get(a.typeKey)!.order - types.get(b.typeKey)!.order || a.ref.localeCompare(b.ref, 'fr', { numeric: true }) || (a.id < b.id ? -1 : 1));
   for (const it of kept) {
     const cfg = types.get(it.typeKey)!.cfg;
-    const load = it.fields[cfg.loadField];
-    const planned = typeof load === 'number' && Number.isFinite(load) && load > 0 ? roundAmount(load) : null;
+    const load = plannedLoad(it.fields[cfg.loadField]);
+    const planned = load === null ? null : roundAmount(load);
     const mine = byItem.get(it.id) ?? [];
     const counted = mine.filter((e) => e.unit === workload.unit);
     const actual = sum(counted.map((e) => e.quantity));
@@ -179,4 +187,67 @@ export function remainingSourceText(row: Pick<ItemSummary, 'remainingSource' | '
     default:
       return 'sans prévu';
   }
+}
+
+/* ------------------------------------------------------------------ Mesures du projet (mandat D-288, lot 3, point 7) */
+
+/**
+ * Ce que les mesures du projet lisent du tableau « prévu, réalisé, reste à faire » : le tableau du noyau (`summarize`) ou celui que rend
+ * le service (`timesheets.summary`, réduit aux éléments que le compte lit). `unit` nul ou `configured` faux : la méthode ne suit pas la
+ * charge.
+ */
+export interface TimesheetMeasuresInput {
+  unit: string | null;
+  configured?: boolean;
+  rows: readonly Pick<ItemSummary, 'actual' | 'remainingSource'>[];
+  totals: Pick<TimesheetTotals, 'planned' | 'actual' | 'remaining'>;
+  otherUnitEntries: number;
+  otherUnitEstimates: number;
+}
+
+/** Charge réalisée et reste à faire du projet : les totaux du tableau « Temps », sans autre règle. */
+export interface TimesheetMeasures {
+  unit: string;
+  /** Somme des prévus du tableau (tous les éléments qui en ont un, hors annulés) : la base du reste à faire. */
+  planned: number;
+  /** Somme des temps saisis dans l'unité de la méthode (totaux du tableau). */
+  actual: number;
+  /** Vrai quand aucun temps n'est saisi sur les éléments lus (ni dans l'unité de la méthode, ni dans une autre). */
+  noTimes: boolean;
+  /** Somme des restes à faire connus. */
+  remaining: number;
+  /** Éléments ouverts sans prévu ni réestimation : leur reste est inconnu, il n'est pas compté. */
+  unknownRemaining: number;
+  otherUnitEntries: number;
+  otherUnitEstimates: number;
+}
+
+/** Charge réalisée et reste à faire d'un tableau « Temps » ; `null` si la méthode ne suit pas la charge. */
+export function timesheetMeasures(s: TimesheetMeasuresInput): TimesheetMeasures | null {
+  if (s.configured === false || s.unit === null) return null;
+  return {
+    unit: s.unit,
+    planned: s.totals.planned,
+    actual: s.totals.actual,
+    // Un temps de quantité nulle est retiré (contrat du module) : réalisé nul et aucun temps d'une autre unité, c'est aucune saisie.
+    noTimes: s.totals.actual === 0 && s.rows.every((r) => r.actual === 0) && s.otherUnitEntries === 0,
+    remaining: s.totals.remaining,
+    unknownRemaining: s.rows.filter((r) => r.remainingSource === 'none').length,
+    otherUnitEntries: s.otherUnitEntries,
+    otherUnitEstimates: s.otherUnitEstimates,
+  };
+}
+
+/** Éléments ouverts sans prévu ni réestimation : leur reste à faire est inconnu, il n'entre pas dans le total. */
+export function unknownRemainingText(count: number): string {
+  return count === 1
+    ? '1 élément ouvert sans prévu ni réestimation : son reste à faire est inconnu et n’est pas compté.'
+    : `${count} éléments ouverts sans prévu ni réestimation : leur reste à faire est inconnu et n’est pas compté.`;
+}
+
+/** Réestimations d'une autre unité que celle de la méthode : non appliquées, le calcul vaut (même phrase que l'onglet « Temps »). */
+export function otherUnitEstimatesText(count: number): string {
+  return count === 1
+    ? '1 reste à faire réestimé dans une autre unité : non appliqué, le calcul vaut.'
+    : `${count} restes à faire réestimés dans une autre unité : non appliqués, le calcul vaut.`;
 }
