@@ -2,7 +2,7 @@
  * Mandat D-288, tranche x-d (EXT-D5, EXT-D1, EXT-D3, S19, EXT-D4) — produit construit, données fictives écrites à la main. Recette du mandat :
  * une référence initiale (Licences prévu 2 000 €, enveloppe 10 000 €), une hausse approuvée de 1 000 € et une économie approuvée de 500 € ;
  * le chef de projet reporte la hausse (geste à l'écran), lit dans « Impacts et fins réelles » les montants initiaux, révisés et réalisés et les
- * deux décisions qui expliquent les écarts (l'économie montrée sans effet : Q10 non répondue) ; puis, dans le dossier d'opportunité, rapproche
+ * deux décisions qui expliquent les écarts (l'économie montrée sans effet choisi : « constater plus tard », D-290) ; puis, dans le dossier d'opportunité, rapproche
  * ses hypothèses du budget et fige le rapprochement (montants tapés jamais remplacés). Panne : version concurrente du dossier, refusée, le
  * rapprochement figé reste. L'accès limité est vérifié par l'essai d'intégration `mandat-extd.test.ts` (comptes d'équipe).
  */

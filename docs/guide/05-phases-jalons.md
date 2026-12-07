@@ -338,8 +338,9 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   (ni commandé, ni payé, ni devis) et aucune date, sauf un champ que le type rend obligatoire, demandé dans l’aperçu.
   Si la méthode a plusieurs types de lignes qui suivent le prévu, vous choisissez le type. **Confirmer le report au
   budget** crée la ligne et dit « Ligne budgétaire créée : prévu 1 000 € » ; elle est comptée par l’onglet **Budget**
-  comme toute autre ligne. Les autres lignes ne changent jamais ; l’enveloppe monte du même montant (voir plus bas). Une économie (impact négatif) ou un
-  impact nul est montré, jamais reporté. **Annuler** met la ligne à la corbeille (restaurable ; l’historique garde tout)
+  comme toute autre ligne. Les autres lignes ne changent jamais ; l’enveloppe monte du même montant (voir plus bas). Une économie (impact négatif) n’est
+  jamais reportée en ligne nouvelle : son effet se choisit à part (voir « Effet d’une économie approuvée ») ; un impact nul est
+  montré, jamais reporté. **Annuler** met la ligne à la corbeille (restaurable ; l’historique garde tout)
   et retire la trace ; une ligne modifiée depuis le report est gardée, et la page le dit. Un second report de la même
   demande est refusé tant que la trace existe ; sans le droit de retirer un lien, **Annuler** met la ligne à la
   corbeille, garde la trace et le dit. Le bouton n’apparaît que si vous pouvez créer des éléments et des liens dans le
@@ -351,7 +352,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   du projet du même montant, dans la même action. Une enveloppe de 10 000 € et une demande de +1 000 € donnent une
   ligne prévue à 1 000 € et une enveloppe de 11 000 € ; l’aperçu le dit avant (« Enveloppe : 10 000 € → 11 000 € ») et
   le message après (« Ligne budgétaire créée : prévu 1 000 € ; enveloppe relevée à 11 000 € »). Les autres lignes ne
-  changent pas ; une économie n’est toujours pas reportée, enveloppe comprise. Si la fiche du projet a changé depuis
+  changent pas ; une économie n’est jamais reportée : son effet sur l’enveloppe se choisit à part (voir « Effet d’une économie approuvée »). Si la fiche du projet a changé depuis
   l’ouverture de l’aperçu, rien n’est écrit : « La fiche du projet a changé : rouvrez l’aperçu. ».
 - **Quand seule la ligne est créée** : si le budget de la méthode n’a pas de champ d’enveloppe (« Pas d’enveloppe dans
   la méthode : seule la ligne est créée. ») ; si l’enveloppe du projet n’est pas saisie (« Enveloppe non saisie : rien
@@ -364,6 +365,25 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   depuis le report, ou sans le droit de supprimer) garde aussi l’enveloppe relevée.
 - **Limite** : si deux postes reportent la même demande avant de s’être synchronisés, chacun relève l’enveloppe ; la
   seconde hausse se voit à la synchronisation et se corrige à la main sur la fiche du projet.
+- **Effet d’une économie approuvée** (décision du propriétaire, D-290 : au choix de la personne) : sur la rangée d’une économie
+  approuvée, la phrase « Impact sur le coût négatif (économie) : montré, jamais reporté. » reste, et **Choisir l’effet** ouvre un panneau
+  à trois choix. **Constater plus tard** est coché par défaut : rien n’est écrit (« Rien n’est écrit : l’économie reste à constater plus
+  tard. »). **Libérer** baisse l’enveloppe du projet du montant de l’économie ; vous choisissez la ligne qui porte la trace de l’effet, et
+  son prévu ne change pas, sauf si vous cochez **Baisser aussi le prévu de …** (case décochée par défaut). Une économie de 500 €, une
+  enveloppe de 11 000 € et une ligne « Licences » prévue à 2 000 € donnent « Enveloppe : 11 000 € → 10 500 € » et, case cochée,
+  « B-1 Licences : prévu 2 000 € → 1 500 € ». Si cette ligne est répartie par année, l’aperçu annonce le signal « Répartition supérieure
+  au prévu » que l’onglet **Budget** montrera ; la répartition n’est pas changée. **Réaffecter** baisse le prévu d’une ligne qui couvre
+  l’économie et monte d’autant une autre ligne existante ; l’enveloppe et le prévu total ne changent pas. L’aperçu dit chaque montant avant
+  toute écriture ; seul **Confirmer l’effet** écrit. Aucun montant ne devient négatif : **Libérer** n’est pas offert sans enveloppe dans
+  la méthode, avec une enveloppe non saisie, sans le droit de modifier la fiche du projet, ou avec une enveloppe inférieure à l’économie,
+  et la page dit pourquoi ; un prévu ne baisse que s’il couvre l’économie. La demande garde une trace de chaque écriture : si une écriture
+  échoue en cours, la page dit ce qui a été écrit et la décision le montre ; un second effet est refusé tant qu’une trace existe (« Effet
+  déjà posé (…) »), et la même trace refuse le report au budget de cette demande. **Annuler**, aussitôt après le geste, remet ce qui a été
+  écrit, retire les traces et remet l’enveloppe si elle n’a pas changé depuis ; une ligne modifiée depuis l’effet est gardée, avec ses
+  traces et l’enveloppe, et la page le dit. Si la fiche du projet a changé entre l’aperçu et la confirmation, rien n’est écrit. Le bouton
+  n’apparaît que si vous pouvez modifier les éléments et créer des liens dans le projet ; sinon la page dit pourquoi, et l’économie reste à
+  constater plus tard. Limite : après une relance, l’effet ne s’annule plus depuis cette page ; deux postes peuvent poser un effet sur la
+  même économie avant de se synchroniser.
 
 ## Clôturer, archiver, rouvrir
 

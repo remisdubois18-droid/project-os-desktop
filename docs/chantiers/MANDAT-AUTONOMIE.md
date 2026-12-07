@@ -236,3 +236,16 @@ recherche, réunions, budget) : **158 sur 158 verts**. Aucun rouge.
 
 Limites : Windows, Office réel, deux postes, lecteur d'écran : non joués (Q12). Espace d'équipe : filtres serveur à faire
 (PI-10, EQUIPE-DROITS en pause). Recherche dans les pièces lente sur un très gros espace (DEM-X-S-1). Aucune publication.
+
+### 2026-12-07 — Vague 3 bis : x-d2 (effet d'une économie approuvée, D-290 Q10), CH-333
+Cadrage en lecture seule `wf_8fa599a8-8c5` (fichiers disjoints de la vague 3, aucun droit nouveau). Implémentée sur
+`claude/mandat-x-d2` (base `9a389c79c`), relue par un relecteur adverse indépendant : conforme avec réserves — une panne au milieu
+d'un effet laissait l'enveloppe baissée sans trace (un second « Libérer » la baissait deux fois), un effet d'économie n'empêchait
+pas le report de la même demande, trois gardes sans essai, une seconde écriture de l'enveloppe. Reprise : une trace par écriture,
+report refusé après un effet d'économie, aide unique `writeEnvelope`, essais et mutations. « Libérer » ramené au texte de D-290 par
+la coordination : enveloppe seule, la baisse du prévu de la ligne devient une case décochée par défaut (choix à confirmer).
+Intégration : phrases des guides 05 et 06 posées par la coordination ; en-têtes de `mandat-extd` mis à jour (D-290).
+Vérification sur le produit assemblé : `npm run typecheck` sans erreur ; frontières conformes ; aucun chevauchement ; vitest
+`tests/unit/` et `tests/unit-web/` : 16 067 verts ; intégration (x-d2, extd, changements, journal, inventaire, 34 essais qui lisent
+les guides) : 483 verts ; build puis e2e `mandat-x-d2-economie`, `changements-report-budget`, `mandat-extd`, `mandat-suites-v2`,
+`changements`, `changements-fins`, `changements-report-planning` : 10 sur 10.
