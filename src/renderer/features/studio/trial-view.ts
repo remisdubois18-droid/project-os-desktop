@@ -9,12 +9,16 @@ import { plural } from '../../../core/domain/text';
 import {
   compareScenarios,
   evaluateScenario,
+  scenarioIndicators,
   scenarioQuestions,
   trialBoards,
   trialColumns,
   trialOptions,
   trialSummary,
+  type ScenarioDecider,
   type ScenarioDiffLine,
+  type ScenarioIndicatorKey,
+  type ScenarioIndicators,
   type ScenarioItem,
   type ScenarioOutcome,
   type ScenarioPresence,
@@ -121,7 +125,7 @@ export function summaryLines(p: TrialProject, today: string): string[] {
 /* ----------------------------------------------------------------------------------------------- Scénarios (SM-23) */
 
 export const SCENARIO_INTRO =
-  'Choisissez des réponses à la fiche du projet : les étapes, les points de validation, les documents, les réunions et ce qui bloquerait le passage s’affichent aussitôt. Aucun projet n’est créé.';
+  'Choisissez des réponses à la fiche du projet : les étapes, les points de validation et le rôle qui en décide, les documents, les réunions, ce qui bloquerait le passage et les indicateurs calculables s’affichent aussitôt. Aucun projet n’est créé.';
 export const SCENARIO_NO_STEPS = 'Cette méthode n’a pas de statut à montrer ici. Essayez des cartes dans l’onglet « Cartes ».';
 export const SCENARIO_MAX = 3;
 /** « Ce que cet essai ne montre pas », côté scénarios : chaque limite, dite sans détour. */
@@ -130,8 +134,16 @@ export const SCENARIO_NOT_SHOWN: readonly string[] = [
   'Une obligation qui naît après coup, quand une réponse change en cours de projet.',
   'Les prérequis propres à une étape, qui lisent de vrais éléments.',
   'Les droits des personnes et les rappels.',
+  'Les personnes nommées à chaque rôle : l’essai dit seulement quel rôle la méthode désigne pour décider.',
+  'Les valeurs des indicateurs : un projet d’essai n’a aucune donnée ; seul ce qui pourra être calculé est montré.',
   'Un défaut qui n’apparaît que dans un vrai projet peut donc vous échapper.',
 ];
+
+/** Le rôle qui décide d'un point, en mots (tranche l3-2, L3.5-b) ; jamais la clé du rôle. */
+export function deciderWords(decider: ScenarioDecider | null): string {
+  if (decider === null) return 'Rôle qui décide : non précisé par la méthode';
+  return `Rôle qui décide : ${decider.label ?? 'un rôle qui n’existe plus dans la méthode'}`;
+}
 
 export const presenceWord = (p: ScenarioPresence): string => (p === 'required' ? 'obligatoire' : p === 'optional' ? 'facultatif' : 'absent');
 const KIND_WORD: Record<ScenarioDiffLine['kind'], string> = { point: 'Point', document: 'Document', meeting: 'Réunion' };
@@ -145,7 +157,9 @@ export function diffSentences(lines: readonly ScenarioDiffLine[], nameA: string,
     else if (l.b === 'required' && l.a !== 'required') body = `obligatoire seulement dans ${nameB} (${presenceWord(l.a)} dans ${nameA}).`;
     else body = `présent seulement dans ${l.a === 'absent' ? nameB : nameA}.`;
     const why = l.because.length === 0 ? '' : ` ${l.because.length > 1 ? 'Règles' : 'Règle'} de la méthode : ${l.because.map((r) => `« ${r} »`).join(', ')}.`;
-    return head + body + why;
+    // Tranche l3-2 : un point présent d'un seul côté dit qui en décide ; un point sans rôle ne dit rien de plus (comportement d'avant).
+    const who = l.kind === 'point' && l.decider ? ` ${deciderWords(l.decider)}.` : '';
+    return head + body + why + who;
   });
 }
 
@@ -184,4 +198,42 @@ export function whereWords(where: ScenarioItem['where']): string {
   if (where.kind === 'reminder') return 'simple rappel dans cette étape';
   if (where.kind === 'uncontrolled') return where.label === null ? 'non contrôlé : son point de validation ne s’applique pas ici' : `non contrôlé : le point « ${where.label} » ne s’applique pas ou n’est que pour information`;
   return where.label === null ? 'contrôlé à la sortie' : `contrôlé à « ${where.label} »`;
+}
+
+/* ------------------------------------------------------------------ Indicateurs de ce projet (tranche l3-2, L3.5-c) */
+
+export const SCENARIO_INDICATORS_TITLE = 'Indicateurs de ce projet';
+export const SCENARIO_INDICATORS_NOTE =
+  'Ils dépendent de la méthode, pas des réponses à la fiche : ils sont les mêmes pour chaque scénario. « Calculable » veut dire que le tableau de bord et le portefeuille sauront le calculer dès que le projet aura des données ; « non applicable » n’est jamais compté comme zéro.';
+
+/** Libellés des indicateurs du portefeuille, comme l'écran du portefeuille les nomme. */
+export const INDICATOR_LABELS: Record<ScenarioIndicatorKey, string> = {
+  phase: 'Étape en cours',
+  nextMilestone: 'Prochain jalon',
+  progress: 'Avancement',
+  overdue: 'En retard',
+  blocked: 'Éléments bloqués',
+  pendingDecisions: 'Décisions en attente',
+  risks: 'Risques',
+  budget: 'Budget',
+};
+
+const judged = (label: string, calculable: boolean, reason: string | null): string => (calculable ? `${label} : calculable` : `${label} : non applicable — ${reason ?? ''}`.trimEnd());
+
+export interface ScenarioIndicatorsView {
+  indicators: string[];
+  dashboardTitle: string;
+  dashboard: string[];
+}
+
+/** Indicateurs et encarts en phrases, pour le premier scénario (ils ne dépendent pas des réponses : `scenarioIndicators`). */
+export function scenarioIndicatorsView(def: MethodDefinition, scenarios: readonly TrialScenario[]): ScenarioIndicatorsView | null {
+  const first = scenarios[0];
+  if (!first) return null;
+  const ind: ScenarioIndicators = scenarioIndicators(def, first.answers, first.title);
+  return {
+    indicators: ind.indicators.map((i) => judged(INDICATOR_LABELS[i.key], i.calculable, i.reason)),
+    dashboardTitle: ind.composedByMethod ? 'Encarts du tableau de bord composé par la méthode' : 'Encarts du tableau de bord d’un projet neuf (composition par défaut)',
+    dashboard: ind.dashboard.map((c) => judged(c.label, c.calculable, c.reason)),
+  };
 }
