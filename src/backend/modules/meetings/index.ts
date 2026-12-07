@@ -13,14 +13,58 @@ import { meetingsMigrations } from './migrations';
 import { exportMinutes } from './minutes-export';
 import { MeetingService } from './service';
 import { deriveSlideDeckPdf, PreviewStore } from '../documents/conversions';
+import { slideEffects } from '../documents/pptx';
+import { IMAGE_MAX_PIXELS, imageDimensions, isPdfHeader, readVerifiedBytes, sniffImage } from '../documents/view';
+import { viewKindOf } from '../../../core/documents/view-formats';
 import { lstatSync } from 'node:fs';
-import { resolve, sep } from 'node:path';
+import { extname, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 
-/** Dérivation du PDF d'une présentation jointe (D-42) : dossier privé jetable, ligne et fichier relevés sur ce poste. */
-async function slideDeck(ctx: ModuleContext, id: string): Promise<MeetingsApi['meetings.slideDeck']['result']> {
+type SlideDeckResult = MeetingsApi['meetings.slideDeck']['result'];
+const UNREADABLE = 'Ce fichier n’a pas pu être lu : il est abîmé ou n’est pas du format annoncé.';
+
+/**
+ * Mandat D-288, B-4 (L2bis-D4 ; question ouverte 1 de B-1) : pièce PDF ou image jointe à la réunion, rendue **sans
+ * convertisseur**. Mêmes contrôles que la visionneuse des documents (`documents/view.ts`) : lecture bornée et empreinte de
+ * la ligne recontrôlée sur les octets lus (`readVerifiedBytes`), en-tête `%PDF-` (`isPdfHeader`), type d'image lu sur les
+ * octets et conforme à l'extension (`sniffImage`), plafond de pixels (`IMAGE_MAX_PIXELS`).
+ */
+function pdfOrImageDeck(row: { id: string; file_name: string; sha256: string }, path: string, kind: 'pdf' | 'image'): SlideDeckResult {
+  const bytes = readVerifiedBytes(path, row.sha256, row.file_name);
+  const base = { attachmentId: row.id, path, converter: '', pdfBase64: bytes.toString('base64') };
+  if (kind === 'pdf') {
+    if (!isPdfHeader(bytes)) throw new PosError('VALIDATION', UNREADABLE, { fileName: row.file_name });
+    return { ...base, kind: 'pdf' };
+  }
+  // Type annoncé par l'extension (liste de `viewKindOf` : .png, .jpg, .jpeg, .gif, .webp), puis contrôlé sur les octets.
+  const ext = extname(row.file_name).toLowerCase();
+  const announced = ext === '.jpg' ? 'image/jpeg' : `image/${ext.slice(1)}`;
+  const sniffed = sniffImage(bytes);
+  if (!sniffed || sniffed !== announced) throw new PosError('VALIDATION', UNREADABLE, { fileName: row.file_name });
+  const dims = imageDimensions(bytes);
+  if (dims && dims.width * dims.height > IMAGE_MAX_PIXELS) {
+    throw new PosError('UNSUPPORTED', `Cette image est trop grande pour être projetée (plus de 100 millions de pixels : ${dims.width} × ${dims.height}). La pièce est conservée en entier ; ouvrez-la dans l’éditeur du poste.`, { fileName: row.file_name, ...dims });
+  }
+  return { ...base, kind: 'image', imageType: sniffed };
+}
+
+/** Effets non restitués d'une présentation `.pptx` (L2bis-D10) ; lecture impossible ou autre format : champ absent. */
+function effectsOf(path: string, fileName: string): SlideDeckResult['effects'] {
+  if (extname(fileName).toLowerCase() !== '.pptx') return undefined;
+  try {
+    return slideEffects(path);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Diapositives d'une pièce jointe (D-42) : présentation → PDF dérivé (dossier privé jetable) ; PDF ou image (B-4) → octets
+ * de la pièce, sans convertisseur. Ligne et fichier relevés sur ce poste.
+ */
+async function slideDeck(ctx: ModuleContext, id: string): Promise<SlideDeckResult> {
   const session = ctx.requireSession();
-  const row = session.db.get<{ id: string; file_name: string; relative_path: string }>('SELECT id, file_name, relative_path FROM meeting_attachments WHERE id = ?', id);
+  const row = session.db.get<{ id: string; file_name: string; relative_path: string; sha256: string }>('SELECT id, file_name, relative_path, sha256 FROM meeting_attachments WHERE id = ?', id);
   if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
   const root = resolve(session.info.directory);
   const path = resolve(root, ...row.relative_path.split('/'));
@@ -28,8 +72,11 @@ async function slideDeck(ctx: ModuleContext, id: string): Promise<MeetingsApi['m
   if (!path.startsWith(root + sep)) throw new PosError('VALIDATION', `Le chemin de « ${row.file_name} » sort du dossier de l’espace ; rien n’a été lu.`, { id });
   const st = lstatSync(path, { throwIfNoEntry: false });
   if (!st || !st.isFile() || st.isSymbolicLink()) throw new PosError('NOT_FOUND', `Le fichier de « ${row.file_name} » n’est pas disponible sur ce poste ; rétablissez la pièce jointe d’abord.`, { id });
+  const kind = viewKindOf(row.file_name);
+  if (kind === 'pdf' || kind === 'image') return pdfOrImageDeck(row, path, kind);
   const out = await deriveSlideDeckPdf(session.service('documents.previews', () => new PreviewStore()), { path, fileName: row.file_name, key: row.id });
-  return { attachmentId: row.id, ...out };
+  const effects = effectsOf(path, row.file_name);
+  return { attachmentId: row.id, ...out, ...(effects ? { effects } : {}) };
 }
 
 function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi & string> {
