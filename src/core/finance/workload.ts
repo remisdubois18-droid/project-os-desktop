@@ -377,6 +377,16 @@ export function computeWorkload(
  * **avant** `asOf`, le reste est « non planifié » : il n'est reporté sur aucune date. Un reste nul ne compte plus. Les parts de BAO-5 répartissent le reste comme elles répartissaient la charge. Un élément ouvert **non cité** (sans aucun temps) dont la fin (ou la seule
  * date) est avant `asOf` suit la même règle : sa charge saisie, qui est son reste, est « non planifiée » (D-264 q. 4). Absent, `null`, ou `asOf` illisible : inchangé.
  */
+/**
+ * Règle unique « en retard » (mandat D-288, passage 3 de la tranche l4-2, posé par la coordination à l'intégration) : la fin, ou la
+ * seule date, d'un élément est avant le jour `asOf` (ce jour-là n'est pas en retard). Employée par la charge (reste « non planifié »,
+ * marque `late`) et par la section « À replanifier » (`lateItems`, src/core/timesheets/replan.ts), sans seconde écriture.
+ */
+export function endPassed(start: string | null, end: string | null, asOf: string): boolean {
+  const last = end ?? start;
+  return last !== null && last < asOf;
+}
+
 export type WorkloadRemainingParam = { asOf: string; byItem: ReadonlyMap<string, number> } | null | undefined;
 
 /** Phrase des éléments dont le reste à faire est « non planifié » parce que leur fin est passée (BAO-4) ; `null` si aucun. */
@@ -533,8 +543,7 @@ export function computeWorkloadDetailed(
       // Le reste part d'aujourd'hui, ce jour compris : une fin (ou une seule date) avant aujourd'hui ne le place nulle part ; un début passé est ramené à aujourd'hui.
       // D-264 q. 4 (relecture m1) : un élément ouvert **sans aucun temps** dont la fin est passée suit la même règle — son reste (sa charge saisie)
       // est « non planifié », comme dans la section « À replanifier » ; sa répartition n'est pas autrement changée (début gardé).
-      const last = end ?? start;
-      if (last !== null && last < asOf) {
+      if (endPassed(start, end, asOf)) {
         start = null;
         end = null;
         lateRemaining++;

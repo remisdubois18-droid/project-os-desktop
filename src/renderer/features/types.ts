@@ -277,26 +277,8 @@ export interface WelcomeAction {
 /*
  * MANDAT-AUTONOMIE, tranches l3-1 et l3-1b (L3.8-a ; Demande BAO-7-D6) — point d'avancement choisi par « Préparer le rapport »
  * (module « reports ») et repris par l'onglet « Communications » (module « communications ») : les deux modules ne s'importent pas.
- * Tranche l3-1b : le choix n'est plus un état de module valable 30 secondes ; c'est le paramètre d'ouverture de l'onglet
- * (`TabOpening`), gardé par la page projet avec l'onglet affiché et oublié dès qu'un autre onglet est choisi.
- * `prepareReportOf` reste le geste du module « reports » (fichier hors tranche) : il dépose le choix pour l'appel de `showTab`
- * qui le suit **dans le même geste** ; la page projet le prend aussitôt (`takePreparedOpening`), et tout choix non pris est
- * effacé à la fin du geste (micro-tâche). Aucun droit n'est décidé ici : la lecture du point reste `report.get`.
+ * Le choix est le paramètre d'ouverture de l'onglet (`showTab('communications', { reportId })`, type `TabOpening`), gardé par la page
+ * projet avec l'onglet affiché et oublié dès qu'un autre onglet est choisi ; plus aucun état de module (le dépôt `prepareReportOf`
+ * est retiré par la coordination à l'intégration, passage décrit par l3-1b). Aucun droit n'est décidé ici : la lecture du point
+ * reste `report.get`.
  */
-let preparedOpening: { projectId: string; opening: TabOpening } | null = null;
-
-/** Prépare le rapport du point `reportId` : l'onglet ouvert par l'appel de `showTab` qui suit, dans le même geste, reprend ce point. */
-export function prepareReportOf(projectId: string, reportId: string): void {
-  const prepared = { projectId, opening: { reportId } };
-  preparedOpening = prepared;
-  queueMicrotask(() => {
-    if (preparedOpening === prepared) preparedOpening = null;
-  });
-}
-
-/** Page projet seulement : prend (et efface) le choix déposé par `prepareReportOf` pour ce projet dans le geste en cours. */
-export function takePreparedOpening(projectId: string): TabOpening | undefined {
-  const prepared = preparedOpening;
-  preparedOpening = null;
-  return prepared && prepared.projectId === projectId ? prepared.opening : undefined;
-}

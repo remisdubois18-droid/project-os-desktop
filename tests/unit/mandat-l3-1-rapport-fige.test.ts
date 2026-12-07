@@ -24,7 +24,7 @@ import {
   gapLinesOf,
   HISTORY_INCOMPLETE,
   pointCommunicationContext,
-  pointDeckSlides,
+  pointDeckInput,
   readableFrozen,
   reportDeckSlides,
 } from '../../src/core/reports';
@@ -196,12 +196,11 @@ describe('mandat-l3-1 — relecture R5 : aucun nom dans le rapport d’un point'
 
   it('diaporama d’un point : tableau des retards sans colonne « Responsable » ; liste limitée ou point sans valeurs : « à compléter »', () => {
     const ctx = pointCommunicationContext({ base: { projectName: 'Alpha' }, reportDate: '2026-11-19', frozen, snapshot, report: null });
-    const overdue = frozen.overdue.map((e) => ({ ...e, assignee: null }));
-    const table = pointDeckSlides(reportDeckSlides({ projectLabel: 'Alpha', reportDate: '2026-11-19', context: ctx, overdue }), frozen).find((s) => s.title === 'Retards')!;
+    const table = reportDeckSlides({ projectLabel: 'Alpha', reportDate: '2026-11-19', context: ctx, ...pointDeckInput(frozen, snapshot, null) }).find((s) => s.title === 'Retards')!;
     expect(table).toMatchObject({ kind: 'table', columns: ['Réf.', 'Titre', 'Échéance'] });
     expect(table.kind === 'table' && table.rows.every((r) => r.length === 3)).toBe(true);
     for (const f of [null, { ...frozen, incompleteParts: ['overdue' as const] }]) {
-      const slide = pointDeckSlides(reportDeckSlides({ projectLabel: 'Alpha', reportDate: '2026-11-19', context: ctx, overdue: [] }), f).find((s) => s.title === 'Retards')!;
+      const slide = reportDeckSlides({ projectLabel: 'Alpha', reportDate: '2026-11-19', context: ctx, ...pointDeckInput(f, snapshot, null) }).find((s) => s.title === 'Retards')!;
       expect(slide).toEqual({ kind: 'bullets', title: 'Retards', items: ['à compléter'] });
     }
   });

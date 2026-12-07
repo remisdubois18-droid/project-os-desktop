@@ -113,10 +113,12 @@ test('mandat-b1 : PDF et image du projet projetés, clavier et télécommande, �
   const r1 = reunion(page);
   await r1.locator('li.meetings-point').nth(0).getByRole('textbox').fill(NOTE);
   const slides = r1.locator('[data-slides]');
-  // La pièce PDF jointe à la réunion est signalée, pas proposée (le service des réunions ne la lit pas encore).
-  await expect(slides.locator('[data-slides-not-projectable]')).toContainText('« pv-recette.pdf »');
-  await expect(slides.getByLabel('Présentation').locator('option')).toHaveCount(2);
-  expect((await slides.getByLabel('Présentation').locator('option').allInnerTexts()).sort()).toEqual(['Photo du terrain (version 1)', 'Support du comité (version 1)']);
+  // Tranche B-4 (question ouverte 1 de B-1) : la pièce PDF jointe à la réunion est désormais projetable, proposée sous
+  // « Pièces de la réunion » ; plus aucun avis « non projetable » (retouche de la coordination à l'intégration).
+  await expect(slides.locator('[data-slides-not-projectable]')).toHaveCount(0);
+  await expect(slides.getByLabel('Présentation').locator('option')).toHaveCount(3);
+  expect(await slides.getByLabel('Présentation').locator('optgroup[label="Pièces de la réunion"] option').allInnerTexts()).toEqual(['pv-recette.pdf']);
+  expect((await slides.getByLabel('Présentation').locator('optgroup[label="Documents du projet"] option').allInnerTexts()).sort()).toEqual(['Photo du terrain (version 1)', 'Support du comité (version 1)']);
 
   await choisir(r1, pdfId);
   const number = slides.locator('[data-slide-number]');

@@ -9,7 +9,7 @@
  * présentation neutre de comité (`report.exportDeck`, mêmes données).
  *
  * MANDAT-AUTONOMIE, tranche l3-1 (D-288) : « Préparer le rapport » est offert sur **chaque** point et ouvre « Communications » sur
- * ce point (`prepareReportOf`, L3.8-a ; Demande BAO-7-D6) ; un point sans valeurs figées porte la mention « Historique
+ * ce point (paramètre d'ouverture de l'onglet, tranche l3-1b, L3.8-a ; Demande BAO-7-D6) ; un point sans valeurs figées porte la mention « Historique
  * incomplet » (L3.8-h) : ses rapports ne reprennent rien de la date du jour.
  *
  * MANDAT-AUTONOMIE, tranche l3-4 (D-288 ; L3.7-b, L3.8-d, S31) : « Nouveau point » propose de lier des **pièces** (documents du
@@ -28,7 +28,7 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import type { ReportSection } from '../../../core/contracts/api/reports';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
-import { prepareReportOf, type ProjectContext } from '../types';
+import type { ProjectContext } from '../types';
 import { concernsReports, useReportRights } from './data';
 import { WeatherTag } from './Weather';
 
@@ -354,14 +354,11 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                         Modifier la météo
                       </Button>
                     )}
-                    {/* Tranche l3-1 (L3.8-a) : sur chaque point ; « Communications » s'ouvre sur ce point, et sur lui seul. */}
+                    {/* Tranches l3-1 et l3-1b (L3.8-a) : sur chaque point ; « Communications » s'ouvre sur ce point, et sur lui seul. */}
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => {
-                        prepareReportOf(projectId, r.id);
-                        ctx.showTab('communications');
-                      }}
+                      onClick={() => ctx.showTab('communications', { reportId: r.id })}
                       aria-label={`Préparer le rapport du point du ${formatDateFr(r.reportDate)}`}
                     >
                       Préparer le rapport
