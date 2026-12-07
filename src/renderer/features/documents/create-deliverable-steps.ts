@@ -119,11 +119,11 @@ export async function createDeliverable(call: StepCall, env: DeliverableEnv): Pr
       ({ name, slots } = lib);
     }
     // Repli « à rédiger » seulement pour une copie que le geste prépare ; jamais sur la copie de la personne (liens intacts).
-    const planned = proposeDeliverableBindings(env.libraryKey, slots, existing, env.def, docType, { redaction: detail === null });
+    const prepared = detail === null;
+    const planned = proposeDeliverableBindings(env.libraryKey, slots, existing, env.def, docType, { redaction: prepared });
     if (planned.remaining.length > 0) return { ok: false, templateId: detail?.id ?? null, message: remainingMessage(name, planned.remaining, detail !== null), remaining: planned.remaining };
 
     // Tout se relie : écritures.
-    const prepared = detail === null;
     if (!detail) {
       detail = await call<TemplateDetail>('documents.addFromLibrary', { libraryKey: env.libraryKey });
       templateId = detail.id;
