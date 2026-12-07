@@ -11,7 +11,7 @@
  * - `formats:<docx|xlsx|pptx|pdf|odt>:distribute` : copie à l'identique d'une version pour un destinataire, sans programme
  *   tiers (mêmes octets que le fichier reçu, empreinte de la version) ; destination jamais dans le dossier de l'espace,
  *   remplacement seulement confirmé ; présentation générée : copie sans ses repères invisibles, version de l'espace à l'octet ;
- * - pannes : un classeur XLSX ou une présentation PPTX reçus ne se modifient pas dans Project OS (refus qui renvoie à
+ * - pannes : une présentation avec macros (.pptm), un classeur avec macros (.xlsm) ou un document ODT reçus ne se modifient pas dans Project OS (refus qui renvoie à
  *   « Ouvrir pour modifier », aucune version écrite) ; version altérée : copie refusée, rien d'écrit ;
  * - concordance : chaque opération indispensable de la matrice dit ce que fait réellement le produit (écart bloquant = refus,
  *   partiel = geste réussi).
@@ -223,9 +223,10 @@ describe('Diffuser : copie à l’identique pour un destinataire', () => {
 });
 
 describe('pannes', () => {
-  it('classeur XLSX et présentation PPTX reçus : modification refusée avec renvoi à « Ouvrir pour modifier », aucune version écrite', async () => {
-    const files = received();
-    for (const format of ['xlsx', 'pptx']) {
+  // D-288, tranche Doc-G : un .xlsx ou un .pptx reçu se modifie désormais ; le refus ne vaut plus que pour .pptm, .xlsm et .odt.
+  it('présentation .pptm, classeur .xlsm et document .odt reçus : modification refusée avec renvoi à « Ouvrir pour modifier », aucune version écrite', async () => {
+    const files: Record<string, string> = { pptm: join(CORPUS_DIR, 'presentation', 'note.pptm'), xlsm: join(CORPUS_DIR, 'tableur', 'note.xlsm'), odt: received().odt! };
+    for (const format of ['pptm', 'xlsm', 'odt']) {
       const { documentId, version } = await importDoc(`Reçu ${format}`, files[format]!);
       const doc = await app.call('documents.readNative', { documentId });
       expect(doc.editable, format).toBe(false);

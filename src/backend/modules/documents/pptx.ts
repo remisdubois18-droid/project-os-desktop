@@ -211,18 +211,21 @@ interface PartRelationship {
   target: string;
 }
 
-/** Relations d'une partie (`ppt/slides/slide2.xml` → `ppt/slides/_rels/slide2.xml.rels`) ; internes seulement, sauf `withExternal`. */
-function relationshipsOf(entries: Entry[], part: string, withExternal = false): PartRelationship[] {
+/**
+ * Relations d'une partie (`ppt/slides/slide2.xml` → `ppt/slides/_rels/slide2.xml.rels`) ; internes seulement, sauf `withExternal`.
+ * Règle de l'OPC commune aux paquets : reprise par les classeurs (Doc-G, objets « Tableau » d'une feuille), avec leur refus.
+ */
+export function relationshipsOf(entries: Entry[], part: string, withExternal = false, invalid = defaultInvalid): PartRelationship[] {
   const slash = part.lastIndexOf('/');
   const rels = entryByPartName(entries, `${part.slice(0, slash + 1)}_rels/${part.slice(slash + 1)}.rels`);
   if (!rels) return [];
-  return elements(rootElement(parsePart(rels)), 'Relationship')
+  return elements(rootElement(parsePart(rels, invalid)), 'Relationship')
     .filter((r) => withExternal || attr(r, 'TargetMode') !== 'External')
     .map((r) => ({ id: attr(r, 'Id') ?? '', type: attr(r, 'Type') ?? '', target: attr(r, 'Target') ?? '' }));
 }
 
 /** Nom de partie visé par une relation : absolu (`/ppt/…`) ou relatif au dossier de la partie source (`../notesSlides/…`). */
-function relatedPart(from: string, target: string): string {
+export function relatedPart(from: string, target: string): string {
   const parts = target.startsWith('/') ? [] : from.split('/').slice(0, -1);
   for (const seg of target.split('/')) {
     if (seg === '' || seg === '.') continue;
@@ -350,4 +353,109 @@ export function slideEffects(file: string): Array<{ slide: number; kinds: SlideE
   return out;
 }
 
+/* ============================================================ Modification ciblée d'une présentation reçue (D-288, tranche Doc-G) */
+
+/** Présentation sans macros, seule variante modifiée dans Project OS (Doc-G) : un `.pptm`, un modèle ou un diaporama ne l'est pas. */
+const NATIVE_WHAT = 'une présentation PowerPoint sans macros (.pptx)';
+
+/** Entrées d'une présentation `.pptx` à modifier : type principal « présentation sans macros » exigé (refus expliqué sinon). */
+export function nativePresentationEntries(file: string): Entry[] {
+  const invalid = invalidPackage(NATIVE_WHAT);
+  const entries = readPackage(file, invalid, [CONTENT_TYPES, PRESENTATION]);
+  checkMainType(entries, PRESENTATION, [MAIN], NATIVE_WHAT, 'présentation PowerPoint sans macros', invalid);
+  return entries;
+}
+
+/**
+ * Toutes les diapositives, dans l'ordre de présentation (`sldIdLst`), **masquées comprises** (signalées) ; notes trouvées par la
+ * relation `notesSlide` de chaque diapositive (règle de `slideNotes`), jamais par le numéro de fichier. Relation ou partie
+ * absente : diapositive ignorée (rien à lire).
+ */
+function allSlides(entries: Entry[]): { part: string; entry: Entry; hidden: boolean; notes: Entry | undefined }[] {
+  const slideRels = relationshipsOf(entries, PRESENTATION);
+  const ids = elements(firstElement(rootElement(parsePart(entryByPartName(entries, PRESENTATION)!)), 'p:sldIdLst') ?? el('x'), 'p:sldId');
+  const out: { part: string; entry: Entry; hidden: boolean; notes: Entry | undefined }[] = [];
+  for (const sld of ids) {
+    const rel = slideRels.find((r) => r.id === attr(sld, 'r:id') && /\/slide$/.test(r.type));
+    const part = rel ? relatedPart(PRESENTATION, rel.target) : null;
+    const entry = part ? entryByPartName(entries, part) : undefined;
+    if (!entry) continue;
+    const notesRel = relationshipsOf(entries, entry.name).find((r) => /\/notesSlide$/.test(r.type));
+    const notes = notesRel ? entryByPartName(entries, relatedPart(entry.name, notesRel.target)) : undefined;
+    out.push({ part: entry.name, entry, hidden: attr(rootElement(parsePart(entry)), 'show') === '0', notes });
+  }
+  return out;
+}
+
+const nativeParagraphs = (part: string, doc: XmlDocument, kind: 'slide' | 'notes'): NativeSlideParagraph[] => readSlideText(doc, kind).map((p) => ({ part, ...p }));
+
+/**
+ * Diapositives d'une présentation reçue (texte modifiable ou verrouillé avec motif, notes de l'orateur) et pertes dites avant
+ * toute saisie : règles communes (`SLIDE_LOSSES`), puis ce que cette présentation contient et qui est gardé tel quel.
+ */
+export function readNativeSlides(entries: Entry[]): { slides: NativeSlide[]; losses: string[] } {
+  const slides = allSlides(entries).map((s, i): NativeSlide => ({
+    number: i + 1,
+    part: s.part,
+    hidden: s.hidden,
+    paragraphs: nativeParagraphs(s.part, parsePart(s.entry), 'slide'),
+    notes: s.notes ? nativeParagraphs(s.notes.name, parsePart(s.notes), 'notes') : [],
+  }));
+  const count = (re: RegExp) => entries.filter((e) => re.test(e.name)).length;
+  const charts = count(/^ppt\/charts\/chart[^/]*\.xml$/i);
+  const diagrams = count(/^ppt\/diagrams\/data[^/]*\.xml$/i);
+  const media = count(/^ppt\/media\//i);
+  const hidden = slides.filter((s) => s.hidden).length;
+  const locked = slides.flatMap((s) => [...s.paragraphs, ...s.notes]).filter((p) => p.locked !== null).length;
+  const kept = [charts ? plural(charts, 'graphique', 'graphiques') : '', diagrams ? plural(diagrams, 'SmartArt', 'SmartArt') : '', media ? plural(media, 'image ou média', 'images ou médias') : ''].filter(Boolean);
+  const losses = [...SLIDE_LOSSES];
+  if (kept.length) losses.push(`Gardés tels quels, non modifiables ici : ${kept.join(', ')}.`);
+  if (hidden) losses.push(`${plural(hidden, 'diapositive masquée', 'diapositives masquées')} : ${hidden > 1 ? 'comprises et signalées' : 'comprise et signalée'}.`);
+  if (locked) losses.push(`${plural(locked, 'paragraphe verrouillé', 'paragraphes verrouillés')} (mise en forme différente selon les passages, champ, fusion…) : ${locked > 1 ? 'montrés et gardés' : 'montré et gardé'} tel${locked > 1 ? 's' : ''} quel${locked > 1 ? 's' : ''}.`);
+  return { slides, losses };
+}
+
+/**
+ * Applique les paragraphes réécrits à une présentation reçue : seules les parties touchées (diapositive ou notes) sont
+ * réécrites, les autres entrées sont rendues telles quelles (masques, dispositions, thème, graphiques et leur classeur, SmartArt,
+ * médias, `presentation.xml`). Partie hors des diapositives et de leurs notes, paragraphe inconnu, verrouillé ou visé deux fois,
+ * demande vide : `VALIDATION`, rien n'est écrit.
+ */
+export function editNativeSlides(entries: Entry[], edits: readonly { part: string; paragraph: number; text: string }[]): Entry[] {
+  const refuse = (why: string) => new PosError('VALIDATION', `${why} : rien n’a été enregistré.`);
+  if (edits.length === 0) throw new PosError('VALIDATION', 'Aucune modification à enregistrer.');
+  const kinds = new Map<string, 'slide' | 'notes'>();
+  const labels = new Map<string, string>();
+  allSlides(entries).forEach((s, i) => {
+    kinds.set(s.part, 'slide');
+    labels.set(s.part, `Diapositive ${i + 1}`);
+    if (s.notes) {
+      kinds.set(s.notes.name, 'notes');
+      labels.set(s.notes.name, `Notes de la diapositive ${i + 1}`);
+    }
+  });
+  const byPart = new Map<string, { paragraph: number; text: string }[]>();
+  for (const e of edits) {
+    if (!kinds.has(e.part)) throw refuse(`La partie ${e.part} n’est ni une diapositive ni des notes de cette présentation`);
+    byPart.set(e.part, [...(byPart.get(e.part) ?? []), { paragraph: e.paragraph, text: e.text }]);
+  }
+  const rewritten = new Map<string, Buffer>();
+  for (const [part, list] of byPart) {
+    const entry = entries.find((x) => x.name === part)!;
+    const doc = parsePart(entry);
+    try {
+      if (rewriteSlideText(doc, kinds.get(part)!, list) > 0) rewritten.set(part, encodeLike(entry, serializeXml(doc)));
+    } catch (err) {
+      if (err instanceof SlideTextError) throw refuse(`${labels.get(part)!} : ${err.message}`);
+      throw err;
+    }
+  }
+  if (rewritten.size === 0) throw new PosError('VALIDATION', 'Aucune modification à enregistrer : les textes envoyés sont ceux de la version de départ.');
+  return entries.map((e) => (rewritten.has(e.name) ? { name: e.name, data: rewritten.get(e.name)! } : e));
+}
+
+import { PosError } from '../../../core/contracts/errors';
+import type { NativeSlide, NativeSlideParagraph } from '../../../core/contracts/api/documents';
+import { plural } from '../../../core/domain/text';
+import { readSlideText, rewriteSlideText, SLIDE_LOSSES, SlideTextError } from '../../../core/presentations/slide-text';
 import { attr, el, elements, firstElement, rootElement, walk } from '../../../core/documents/xml';

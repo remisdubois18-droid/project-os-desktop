@@ -1,10 +1,10 @@
 /**
  * D-288, tranche Doc-E (L2.3-o) — parcours d'écran du chef de projet sur l'application construite : menu « Formats pris en
  * charge » → colonnes « Modifier dans Project OS » et « Diffuser » ; document Word « partiellement pris en charge » ; classeur
- * Excel et présentation PowerPoint : « écart bloquant » (badge d'alerte) ; ligne des écarts bloquants ; « Détails techniques »
+ * Excel et présentation PowerPoint : « partiellement pris en charge » depuis Doc-G ; ligne « Aucun écart bloquant » ; « Détails techniques »
  * avec la fidélité ; introduction corrigée (plus de « la modification se fait dans l'éditeur du poste ») ; aucun mot interdit.
- * Recoupement avec le produit : sur la page d'un classeur importé, seul « Ouvrir pour modifier » est offert (aucun « Modifier
- * dans Project OS »), alors qu'un document Word l'offre ; la case « Diffuser » nomme le bouton « Exporter une copie… » de la
+ * Recoupement avec le produit : sur la page d'un classeur importé, « Modifier dans Project OS » est offert depuis la tranche
+ * Doc-G (D-288), comme pour un document Word, à côté d'« Ouvrir pour modifier » ; la case « Diffuser » nomme le bouton « Exporter une copie… » de la
  * version, présent sur la ligne de la version du classeur (« Exporter une copie (.xlsx)… ») et du document Word (relecture,
  * réserve R2). Case « Modifier » du document Word : commentaires et révisions « montrés verrouillés », jamais « non listés »
  * (réserve R3). L'écran des formats ne lit aucune donnée de projet.
@@ -59,19 +59,20 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
   await expect(word.locator('td[data-operation="edit"]')).not.toContainText('non listés');
   await expect(word.locator('td[data-operation="distribute"] .badge')).toHaveText('partiellement pris en charge');
   await expect(word.locator('td[data-operation="distribute"] .small')).toContainText('Bouton « Exporter une copie… » de la version');
+  // D-288, tranche Doc-G : modifier un classeur Excel et une présentation PowerPoint ne sont plus des écarts bloquants.
   for (const format of ['xlsx', 'pptx']) {
     const edit = page.locator(`.documents-formats-table tr[data-format="${format}"][data-module="documents"] td[data-operation="edit"]`);
-    await expect(edit.locator('.badge-danger')).toHaveText('écart bloquant');
+    await expect(edit.locator('.badge')).toHaveText('partiellement pris en charge');
   }
-  await expect(page.locator('.documents-formats-table .badge-danger')).toHaveCount(2);
+  await expect(page.locator('.documents-formats-table .badge-danger')).toHaveCount(0);
   for (const format of ['xlsx', 'pptx', 'pdf', 'odt']) {
     await expect(page.locator(`.documents-formats-table tr[data-format="${format}"][data-module="documents"] td[data-operation="distribute"] .badge`)).toHaveText('partiellement pris en charge');
   }
   await expect(page.locator('.documents-formats-table tr[data-format="odt"][data-module="documents"] td[data-operation="edit"]')).toHaveText('à faire');
   await expect(page.locator('.documents-formats-table tr[data-format="rtf"] td[data-operation="edit"]')).toHaveText('sans objet');
   const blocking = page.locator('[data-formats-blocking]');
-  await expect(blocking).toHaveAttribute('data-formats-blocking', '2');
-  await expect(blocking).toHaveText('2 écarts bloquants parmi les opérations indispensables : Classeur Excel (Modifier dans Project OS), Présentation PowerPoint (Modifier dans Project OS).');
+  await expect(blocking).toHaveAttribute('data-formats-blocking', '0');
+  await expect(blocking).toHaveText('Aucun écart bloquant parmi les opérations indispensables.');
   // Résumé inchangé : formats distincts dont au moins une opération est couverte.
   await expect(page.locator('[data-formats-summary]')).toHaveText('31 formats pris en charge.');
   // Aucune fidélité dans le tableau principal ; libellé complet dans « Détails techniques ».
@@ -84,7 +85,7 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
   await expect(techWord.locator('td[data-operation="distribute"]')).toContainText('partiel F3 — Bouton « Exporter une copie… » de la version : copie à l’identique');
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });
   await page.locator('.documents-formats-details').first().locator('summary').click();
-  await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="documents"] td[data-operation="edit"]')).toHaveText('écart bloquant (cible F3)');
+  await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="documents"] td[data-operation="edit"]')).toContainText('partiel F2 — Valeurs des cellules sans formule');
   await page.getByLabel('Famille').selectOption('all');
 
   // Textes visibles : aucun mot interdit (introduction, ligne des écarts, colonnes nouvelles).
@@ -93,7 +94,8 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
   expect(motsInterdits(texts.join('\n'))).toEqual([]);
   expect(texts.join('\n')).not.toContain('Project OS'.replace(' ', ''));
 
-  // 2. Recoupement : un classeur importé n'offre que « Ouvrir pour modifier » ; un document Word offre « Modifier dans Project OS ».
+  // 2. Recoupement : un classeur importé offre « Modifier dans Project OS » (Doc-G), comme un document Word ; « Ouvrir pour
+  //    modifier » reste proposé.
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Archives', code: 'ARC', methodKey: 'test.documents' })).id;
   const budget = await api<DocumentDetail>(page, 'documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'tableur', 'note.xlsx'), title: 'Budget' });
@@ -104,8 +106,8 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
   await page.locator(`.documents-row[data-item-ref="${budget.item.ref}"]`).click();
   const sheetView = page.locator(`.documents-document[data-document-ref="${budget.item.ref}"]`);
   await expect(sheetView.getByRole('button', { name: 'Ouvrir pour modifier' })).toBeVisible();
-  await expect(sheetView.getByTestId('document-native')).toHaveCount(0);
-  await expect(sheetView.getByRole('button', { name: 'Modifier dans Project OS' })).toHaveCount(0);
+  await expect(sheetView.getByTestId('document-native')).toBeVisible();
+  await expect(sheetView.getByRole('button', { name: 'Modifier dans Project OS' })).toBeVisible();
   // « Diffuser » : le bouton nommé par la case est sur la ligne de la version du classeur.
   await expect(sheetView.getByTestId('document-export-copy')).toHaveText('Exporter une copie (.xlsx)…');
   await page.locator(`.documents-row[data-item-ref="${courrier.item.ref}"]`).click();
