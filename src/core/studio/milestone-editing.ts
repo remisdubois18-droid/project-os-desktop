@@ -662,6 +662,18 @@ export function withPointDeciderRole(def: MethodDefinition, phaseKey: string, po
 }
 
 /**
+ * Un rôle de projet est-il cité par la méthode (pilote d'étape, décideur d'une sortie, d'un point de validation ou de la clôture) ?
+ * Règle unique lue par l'éditeur des rôles (« Retirer » désactivé) et par la simulation (« rôle jamais cité ») : depuis EXT-A-10,
+ * un rôle peut n'être cité que par un point (MANDAT-AUTONOMIE J1, retouche de la coordination).
+ */
+export function projectRoleUsed(def: MethodDefinition, roleKey: string): boolean {
+  return (
+    def.phases.some((p) => p.ownerRole === roleKey || p.exit?.deciderRole === roleKey || (p.points ?? []).some((pt) => pt.deciderRole === roleKey)) ||
+    def.closure?.deciderRole === roleKey
+  );
+}
+
+/**
  * Rôle décideur du jalon de clôture (EXT-A-10), même règle que pour un point. Sans jalon de clôture, choisir un rôle en crée un sans
  * prérequis ; retirer le rôle d'un jalon qui ne porte plus rien le retire (comme l'éditeur du jalon : `milestoneIsEmpty`).
  */

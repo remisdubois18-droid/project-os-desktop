@@ -179,6 +179,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // SCHEMAS (ajout) : créer un schéma et en enregistrer une version (le contenu est versé à part, sorte `contents`, comme un fichier importé).
   'documents.createDiagram': create('title', 'fields.*'),
   'documents.saveDiagramVersion': create('note'),
+  'documents.saveNativeVersion': create('note'),
   'documents.syncExternal': none(),
   // DOC-1a : `generate` (nouveau document), `importFile` et le relevé d'un document se journalisent sous
   // `documents.recordCreation` / `documents.recordVersion` (rejeu seul, jamais saisies par un écran). Une création non

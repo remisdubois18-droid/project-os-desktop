@@ -16,6 +16,7 @@ import { useQuery } from '../../api/hooks';
 import { RichEditor } from '../../components/rich-editor/RichEditor';
 import { spansToMarks } from '../../components/rich-editor/marks-text';
 import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { permissionFor } from '../../components/permissions';
 import { concernsDocuments, useRunner } from './common';
 
 /** Bloc du brouillon : rang dans la version de départ (`null` : nouveau), bloc courant, modifié ou non. */
@@ -139,13 +140,18 @@ export function NativeEditor({ documentId, versionId, projectId, title, writable
   const [shown, setShown] = useState<string | undefined>(versionId);
   const doc = useQuery(() => call('documents.readNative', { documentId, ...(shown ? { versionId: shown } : {}) }), [documentId, shown], concernsDocuments(projectId));
   const d = doc.data;
+  // Retouche de la coordination (CH-328) : en espace d'équipe, un compte qui lit le document sans pouvoir l'enregistrer le lit
+  // seulement (au lieu d'un refus « FORBIDDEN » à l'enregistrement) ; un droit limité à certains documents (« partial ») garde
+  // l'édition, le service tranche pour ce document. Tant que la réponse n'est pas connue : lecture seule.
+  const permission = useQuery(() => permissionFor('documents.saveNativeVersion', projectId), [projectId], (n) => n.some((x) => x.entityKind.startsWith('access'))).data;
+  const allowed = permission === 'yes' || permission === 'partial';
   // La version lue est épinglée : une version arrivée d'un autre poste ou d'un autre auteur ne remplace jamais le brouillon à l'écran.
   useEffect(() => {
     if (!shown && d) setShown(d.versionId);
   }, [d, shown]);
   if (doc.error) return <ErrorBanner error={doc.error} />;
   if (!d) return <Spinner />;
-  return <NativeEditorBody key={d.versionId} doc={d} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} />;
+  return <NativeEditorBody key={d.versionId} doc={d} title={title} writable={writable && allowed} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} />;
 }
 
 function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onShowVersion }: { doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
