@@ -24,6 +24,9 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => {
       S.calls.push({ method, params });
       if (S.gate) await S.gate;
       if (S.failNext.delete(method)) throw new real.ApiError('INTERNAL', 'Panne simulée.');
+      // Tranche L1-B2 : une panne INTERNAL est incertaine (le service relit la réunion après l'écriture) ; le nouvel essai relit la
+      // liste avant de planifier de nouveau (retouche de la coordination à l'intégration).
+      if (method === 'meetings.list') return [];
       return method === 'meetings.schedule' ? { meeting: { id: `m-${S.calls.length}`, rev: 1, phase: params.phase ?? 'cadrage' } } : { id: `i-${S.calls.length}` };
     },
   });
@@ -79,7 +82,7 @@ describe('L1-B : l’assistant crée la réunion de départ en un seul appel, da
     // « Réessayer les éléments en échec » : mêmes éléments cochés, résultats gardés.
     const retry = await createStarterItems({ def, projectId: 'p1', pending: items, asked, outcomes: first!, running: { current: false } });
     expect(retry).toEqual({ note: { ok: true }, lancement: { ok: true } });
-    expect(S.calls.map((c) => c.method)).toEqual(['items.create', 'meetings.schedule', 'meetings.schedule']);
+    expect(S.calls.map((c) => c.method)).toEqual(['items.create', 'meetings.schedule', 'meetings.list', 'meetings.schedule']);
     expect(S.calls.filter((c) => c.method === 'items.create')).toHaveLength(1);
     expect(S.calls.some((c) => c.method === 'items.update')).toBe(false);
   });

@@ -6,9 +6,8 @@
  */
 import type { PhaseOverview, ProjectSummary } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
-import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
-import type { WorkCalendar } from '../../../core/domain/workdays';
-import { computeReminders, MODULE_DEADLINES, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
+import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
+import { calendarOfPersons, computeReminders, MODULE_DEADLINES, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
 import { call, callFor } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
@@ -65,18 +64,10 @@ export async function loadReminders(): Promise<RemindersLoad> {
   }
   rights.ensureCurrent();
   // Un calendrier par nom, mémorisé pour le chargement ; chaque jour compté prend le rythme en vigueur ce jour-là (CAL-r, Demande 21). Les rappels ne lisent rien des règles d'échéance.
-  const calendarFn = (cals: WorkcalCalendars): CalendarOfPerson => {
-    const memo = new Map<string, WorkCalendar>();
-    return (who) => {
-      const key = who ?? '';
-      let cal = memo.get(key);
-      if (!cal) memo.set(key, (cal = calendarFor(who, cals, { asOf: today }).calendar));
-      return cal;
-    };
-  };
-  const calendarOf: CalendarOfPerson | null = calendars ? calendarFn(calendars) : null;
+  // Mandat D-288, X-F2 : enveloppe unique `calendarOfPersons` (noyau des rappels), partagée avec « Mon travail » (retouche de la coordination, CH-12).
+  const calendarOf: CalendarOfPerson | null = calendars ? calendarOfPersons(calendars, today) : null;
   const carriedOf = new Map<string, CalendarOfPerson | null>();
-  for (const [id, cals] of loaded?.byProject ?? []) carriedOf.set(id, cals ? calendarFn(cals) : null);
+  for (const [id, cals] of loaded?.byProject ?? []) carriedOf.set(id, cals ? calendarOfPersons(cals, today) : null);
   const list: ProjectSummary[] | null = await callIfAllowed('projects.list', { status: ['active'] });
   rights.ensureCurrent();
   if (list === null) return { today, reminders: computeReminders([], today, calendarOf), skipped: { ...skipped, list: true }, boardProjects: [], caseProjects: [] };

@@ -10,7 +10,7 @@ import type { FieldValues, Item, LeftBehindDecision, LeftBehindItem, LeftBehindK
 import { diffRecords } from '../../../core/domain/diff';
 import { findType } from '../../../core/domain/method-model';
 import { migrateFieldValues, migrateState, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
-import { currentLeftBehind, deliverableObligations, leftBehindOf, meetingObligations, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
+import { currentLeftBehind, deliverableObligations, EVIDENCE_LABELS, leftBehindOf, meetingObligations, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
 import type { MethodModel } from '../../../core/domain/method-reader';
 import { logTech } from '../../app/tech-log';
 import { parseJson } from '../../util/json';
@@ -156,7 +156,19 @@ export class ProjectMigrationService {
       }
       for (const [id, o] of was) if (!is.has(id)) out.push(`${words.article} « ${labelOf(o)} » ${words.gone} pour ce projet.`);
     };
-    compare(deliverableObligations(from, fromRules), deliverableObligations(to, toRules), (o) => o.deliverable.id, (o) => o.deliverable.label, { article: 'Le document', feminine: false, gone: 'n’est plus demandé', added: 'est ajouté' });
+    const fromDeliverables = deliverableObligations(from, fromRules);
+    const toDeliverables = deliverableObligations(to, toRules);
+    compare(fromDeliverables, toDeliverables, (o) => o.deliverable.id, (o) => o.deliverable.label, { article: 'Le document', feminine: false, gone: 'n’est plus demandé', added: 'est ajouté' });
+    // Mandat D-288, tranche j2 (L2.4-i) : une preuve exigée au jalon qui change pour un document demandé des deux côtés est dite au
+    // chef de projet qui migre ; un point déjà décidé n'est jamais rouvert (Q-RETROACTIF). Passage de la coordination à l'intégration.
+    const evidenceOf = (d: { evidence?: { level: keyof typeof EVIDENCE_LABELS } | undefined }) => EVIDENCE_LABELS[d.evidence?.level ?? 'state'];
+    const beforeById = new Map(fromDeliverables.map((o) => [o.deliverable.id, o.deliverable]));
+    for (const o of toDeliverables) {
+      const old = beforeById.get(o.deliverable.id);
+      if (old && evidenceOf(old) !== evidenceOf(o.deliverable)) {
+        out.push(`Le document « ${o.deliverable.label} » : preuve exigée au jalon « ${evidenceOf(old)} » → « ${evidenceOf(o.deliverable)} » pour les points à venir ; un point déjà décidé n’est pas rouvert.`);
+      }
+    }
     compare(meetingObligations(from, fromRules), meetingObligations(to, toRules), (o) => o.meeting.id, (o) => o.meeting.label, { article: 'La réunion', feminine: true, gone: 'n’est plus demandée', added: 'est ajoutée' });
     return out;
   }
