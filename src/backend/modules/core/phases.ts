@@ -543,11 +543,12 @@ export class PhaseService {
    * Écart entre l'auteur d'une décision (sortie, point, clôture) et le décideur attendu du rôle cité par la méthode (ADR-R7), lu pour
    * information : la décision reste acceptée, seule sa trace change (qui peut décider ne change pas : question Q3 du mandat D-288).
    * Une seule règle pour les trois décisions (mandat D-288, EXT-A-3), alignée sur BAO-21 (« le nom n'est qu'un libellé ») :
-   * - auteur qui agit par un compte de l'espace et personne attribuée avec un compte : comparaison des comptes, jamais des noms
+   * - espace d'équipe, auteur qui agit par un compte et personne attribuée avec un compte : comparaison des comptes, jamais des noms
    *   (un compte homonyme est tracé, le compte attribué renommé ne l'est pas) ;
-   * - auteur qui agit par un compte et personne attribuée sans compte : un compte n'est jamais cette personne, l'écart est toujours
-   *   tracé, avec la mention « personne sans compte » ;
-   * - auteur sans compte (poste seul) : comparaison des noms, comme avant (seule identité connue du poste) ;
+   * - personne attribuée sans compte : comparaison des noms (seule identité connue de l'attribution) ; en espace d'équipe, un écart
+   *   tracé porte la mention « personne sans compte » (cartographie, tranche minimale d'EXT-A-3) ;
+   * - poste seul (espace individuel, y compris après un retour au mode individuel où les comptes sont conservés) : comparaison des
+   *   noms, comme avant, sans mention ;
    * - rôle cité mais non attribué : `unassignedDecider` dans les données de la ligne ; le texte de la ligne reste celui d'avant.
    * Renvoie les données à joindre à l'événement et la fin du résumé.
    */
@@ -556,12 +557,14 @@ export class PhaseService {
     const expected = this.assignments(project.id)[roleKey];
     if (!expected) return { data: { unassignedDecider: { roleKey, label: (def.projectRoles ?? []).find((r) => r.key === roleKey)?.label ?? roleKey } }, summary: '' };
     const actor = this.s.actor;
-    const actorIsAccount = !!this.s.db.get('SELECT 1 AS x FROM access_accounts WHERE id = ?', actor.id);
+    // L'auteur agit par un compte seulement en espace d'équipe : après un retour au mode individuel, les comptes restent en base.
+    const team = this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+    const actorIsAccount = team && !!this.s.db.get('SELECT 1 AS x FROM access_accounts WHERE id = ?', actor.id);
     const accountId = expected.accountId ?? null;
     const comparedBy: 'account' | 'name' = actorIsAccount && accountId ? 'account' : 'name';
-    const differs = comparedBy === 'account' ? actor.id !== accountId : actorIsAccount || expected.person !== actor.name;
+    const differs = comparedBy === 'account' ? actor.id !== accountId : expected.person !== actor.name;
     if (!differs) return { data: {}, summary: '' };
-    const withoutAccount = actorIsAccount && !accountId;
+    const withoutAccount = team && !accountId;
     const by = comparedBy === 'account' && actor.name === expected.person ? `${actor.name} (autre compte)` : actor.name;
     return {
       data: { expectedDecider: { roleKey, label: expected.label, person: expected.person, accountId, comparedBy } },

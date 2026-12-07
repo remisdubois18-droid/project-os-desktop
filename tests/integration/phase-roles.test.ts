@@ -177,16 +177,54 @@ describe('EXT-A-3 : écart de décideur tracé par compte (équipe)', () => {
     expect(data.summary).toContain('décideur attendu : Dominique Durand (rôle « Sponsor »)');
   });
 
-  it('personne attribuée sans compte : toute décision prise par un compte est tracée, avec la mention « personne sans compte »', async () => {
+  it('personne attribuée sans compte : comparaison des noms ; un nom différent est tracé avec la mention « personne sans compte »', async () => {
     const w = await equipe(method('1.0.0'));
     await w.as(w.camille);
     await app.call('phases.assignRole', { projectId: w.project.id, roleKey: 'sponsor', person: 'Dominique Durand', accountId: null });
     const phaseKey = (await app.call('phases.overview', { projectId: w.project.id })).current!;
+    // Compte du même nom que la personne attribuée : rien ne distingue l'auteur de la personne, aucun écart n'est tracé.
     await w.as(w.homonyme);
     await app.call('phases.decide', { projectId: w.project.id, rev: await w.rev(), phaseKey, kind: 'rejected', comment: 'Non' });
+    expect(await w.last('milestone_decided')).not.toHaveProperty('expectedDecider');
+    // Compte d'un autre nom : écart tracé, la personne attribuée est signalée sans compte.
+    await w.as(w.camille);
+    await app.call('phases.decide', { projectId: w.project.id, rev: await w.rev(), phaseKey, kind: 'rejected', comment: 'Toujours non' });
     const data = await w.last('milestone_decided');
     expect(data.expectedDecider).toMatchObject({ person: 'Dominique Durand', accountId: null, comparedBy: 'name' });
-    expect(data.summary).toContain('décideur attendu : Dominique Durand, personne sans compte (rôle « Sponsor »)');
+    expect(data.summary).toContain('décision prise par Camille, décideur attendu : Dominique Durand, personne sans compte (rôle « Sponsor »)');
+  });
+
+  it('espace existant passé en équipe : la personne attribuée par son nom, devenue un compte du même nom, n’est pas tracée', async () => {
+    const project = await app.call('projects.create', { name: 'Ancien projet', methodKey: 'exemple.roles', methodVersion: '1.0.0' });
+    await app.call('phases.assignRole', { projectId: project.id, roleKey: 'sponsor', person: 'Camille' });
+    const camille = (await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
+    expect(camille.name).toBe('Camille');
+    const phaseKey = (await app.call('phases.overview', { projectId: project.id })).current!;
+    const rev = async () => (await app.call('projects.get', { id: project.id })).project.rev;
+    await app.call('phases.decide', { projectId: project.id, rev: await rev(), phaseKey, kind: 'rejected', comment: 'Dossier incomplet' });
+    const data = (await app.call('history.list', { projectId: project.id })).find((e) => e.action === 'milestone_decided')!.data as Record<string, unknown> & { summary: string };
+    expect(data).not.toHaveProperty('expectedDecider');
+    expect(data.summary).not.toContain('décideur attendu');
+  });
+
+  it('retour au mode individuel : la personne du poste, attribuée par son nom, n’est pas tracée ; une autre l’est, par nom, sans mention de compte', async () => {
+    const project = await app.call('projects.create', { name: 'Poste seul', methodKey: 'exemple.roles', methodVersion: '1.0.0' });
+    await app.call('access.enableTeam', { confirm: true });
+    // Compte créé pendant le mode d'équipe : conservé en base après le retour au mode individuel.
+    const dominique = await app.call('access.createAccount', { name: 'Dominique Durand' });
+    await app.call('access.disableTeam', { reason: 'Retour au poste seul' });
+    await app.call('phases.assignRole', { projectId: project.id, roleKey: 'sponsor', person: 'Testeur' });
+    const phaseKey = (await app.call('phases.overview', { projectId: project.id })).current!;
+    const rev = async () => (await app.call('projects.get', { id: project.id })).project.rev;
+    const last = async () => (await app.call('history.list', { projectId: project.id })).find((e) => e.action === 'milestone_decided')!.data as Record<string, unknown> & { summary: string };
+    await app.call('phases.decide', { projectId: project.id, rev: await rev(), phaseKey, kind: 'rejected', comment: 'Dossier incomplet' });
+    expect(await last()).not.toHaveProperty('expectedDecider');
+    // Attribution qui garde un compte de l'espace : en poste seul, la comparaison reste celle des noms, comme avant.
+    await app.call('phases.assignRole', { projectId: project.id, roleKey: 'sponsor', person: 'Dominique Durand', accountId: dominique.id });
+    await app.call('phases.decide', { projectId: project.id, rev: await rev(), phaseKey, kind: 'rejected', comment: 'Toujours incomplet' });
+    const data = await last();
+    expect(data.expectedDecider).toMatchObject({ person: 'Dominique Durand', accountId: dominique.id, comparedBy: 'name' });
+    expect(data.summary).toBe(`Jalon « ${method('1.0.0').phases[0]!.exit?.label ?? method('1.0.0').phases[0]!.label} » : refusé — « Toujours incomplet » — décision prise par Testeur, décideur attendu : Dominique Durand (rôle « Sponsor »)`);
   });
 
   it('rôle cité par la méthode mais non attribué : « aucun décideur attribué » est tracé dans les données de la ligne', async () => {
