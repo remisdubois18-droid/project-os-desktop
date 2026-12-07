@@ -115,8 +115,10 @@ d’alerte de la méthode, enveloppe de la fiche projet, **dépassement du payé
 traité) et les ventilations. Une ligne annulée est exclue des totaux, et c’est écrit.
 
 Pour retrouver **pourquoi** le budget a bougé, l’onglet **Impacts et fins réelles** montre le bloc **Écarts au budget et décisions** :
-montants de la première référence et d’aujourd’hui, part due aux hausses approuvées reportées depuis, et chaque demande approuvée avec l’effet
-posé (une économie approuvée n’a encore aucun effet au budget ; sans le droit de lire tout le budget, aucun montant n’est montré).
+montants de la première référence et d’aujourd’hui, part due aux décisions posées depuis (hausses approuvées reportées, prévus baissés par
+une économie), et chaque demande approuvée avec l’effet posé : une économie approuvée reste « à constater plus tard » tant qu’aucun effet
+n’est choisi ; libérée, elle a baissé l’enveloppe, et le prévu d’une ligne si la case a été cochée ; réaffectée, elle a déplacé du prévu
+d’une ligne vers une autre, sans changer le total (sans le droit de lire tout le budget, aucun montant n’est montré).
 
 ![Budget](images/e03-budget.webp)
 
