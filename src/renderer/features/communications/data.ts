@@ -1,7 +1,17 @@
-/** Données de l'onglet « Communications » : contexte réel du projet (cockpit, risques, compte rendu publié, auteur). */
-import { useMemo } from 'react';
+/**
+ * Données de l'onglet « Communications » : contexte réel du projet (cockpit, risques, compte rendu publié, auteur).
+ *
+ * MANDAT-AUTONOMIE, tranche l3-1 (L3.8-a, L3.8-b, L3.8-g ; D-288) : « Préparer le rapport » d'un point choisi (onglet « Points
+ * d'avancement ») ouvre cet onglet sur **ce** point (`prepareReportOf`). Tant que l'onglet reste ouvert, les variables du rapport
+ * viennent de ce point seul (`report.get` : valeurs figées réduites au lecteur, `pointCommunicationContext`, le même chemin que
+ * les exports) : rien du jour, rien d'un autre point. Point disparu ou illisible : parties « à compléter », jamais le dernier point
+ * à sa place. Sans choix, l'onglet garde son comportement : valeurs du jour et dernier point (`report.latest`).
+ */
+import { useEffect, useMemo } from 'react';
 import { buildCommunicationContext, type CommunicationContext, type ContextMinutes, type ContextRisk } from '../../../core/communications';
+import type { ReportContextValues, ReportFrozen, ReportSnapshotItem } from '../../../core/contracts/api/reports';
 import { computeCockpit } from '../../../core/domain/cockpit';
+import { frozenCockpit, pointCommunicationContext } from '../../../core/reports';
 import { toIsoDate } from '../../../core/domain/dates';
 import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { call } from '../../api/client';
@@ -12,8 +22,57 @@ import type { ProjectContext } from '../types';
 
 const isMeetingNotice = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'meeting' || x.entityKind.startsWith('meeting_') || x.entityKind === 'item');
 
+/*
+ * Point choisi par « Préparer le rapport » (tranche l3-1, L3.8-a). Passage par ce module, sans paramètre de `showTab` : la page
+ * projet et l'onglet ne sont pas dans la tranche (voir la note de livraison). Le choix vaut pour l'onglet « Communications »
+ * ouvert juste après (30 secondes au plus pour l'ouvrir), tant qu'il reste ouvert ; il est oublié à sa fermeture.
+ */
+const CHOICE_DELAY_MS = 30_000;
+const choices = new Map<string, { reportId: string; at: number; attached: boolean }>();
+const openTabs = new Map<string, number>();
+
+/** Prépare le rapport du point `reportId` : l'onglet « Communications » ouvert ensuite reprend ce point (et seulement lui). */
+export function prepareReportOf(projectId: string, reportId: string): void {
+  choices.set(projectId, { reportId, at: Date.now(), attached: false });
+}
+
+/** Point choisi pour ce projet, ou `null` : aucun, ou choix trop ancien jamais repris par un onglet ouvert. */
+export function chosenReportOf(projectId: string): string | null {
+  const c = choices.get(projectId);
+  if (!c) return null;
+  if (!c.attached && Date.now() - c.at > CHOICE_DELAY_MS) {
+    choices.delete(projectId);
+    return null;
+  }
+  return c.reportId;
+}
+
+/** Ouverture et fermeture de l'onglet (appelée une fois par l'onglet, par `useCanWrite`) : le choix vit avec l'onglet ouvert. */
+function useChoiceLifetime(projectId: string): void {
+  useEffect(() => {
+    if (chosenReportOf(projectId) !== null) choices.get(projectId)!.attached = true;
+    openTabs.set(projectId, (openTabs.get(projectId) ?? 0) + 1);
+    return () => {
+      openTabs.set(projectId, (openTabs.get(projectId) ?? 1) - 1);
+      // Après coup : un démontage suivi d'un remontage immédiat (mode strict de React) ne perd pas le choix.
+      setTimeout(() => {
+        if ((openTabs.get(projectId) ?? 0) <= 0) choices.delete(projectId);
+      }, 0);
+    };
+  }, [projectId]);
+}
+
+/** Point repris par l'onglet : valeurs de rapport de ce point et ses valeurs figées (réduites au lecteur), ou point introuvable. */
+interface ChosenPoint {
+  reportDate: string | null;
+  context: ReportContextValues | null;
+  frozen: ReportFrozen | null;
+  snapshot: readonly ReportSnapshotItem[];
+}
+
 /** Le compte courant peut-il modifier les communications du projet ? `null` : pas encore lu ; lecture en échec : oui (le noyau décide à l'appel). */
 export function useCanWrite(project: { id: string; copy?: true }): boolean | null {
+  useChoiceLifetime(project.id);
   const q = useQuery(
     async () => {
       const can = await (await readProjectRights(['communications.create'])).forProject(project.id, project.copy === true);
@@ -109,43 +168,62 @@ export function useCommunicationContext(ctx: ProjectContext, needs: ContextNeeds
 
   // BAO-7 (D-259) : dernier point d'avancement et ses valeurs, calculées par le serveur pour les sections que le compte lit
   // (droits lus sans trace) ; aucun point ou lecture non permise : `null`, les variables du rapport restent « à compléter ».
+  // Tranche l3-1 (L3.8-a) : point choisi par « Préparer le rapport » : `report.get` de ce point seul (sections décidées par le
+  // serveur) ; introuvable ou illisible : point vide, jamais le dernier point à sa place.
+  const chosen = chosenReportOf(projectId);
   const report = useQuery(
-    async () => {
+    async (): Promise<{ latest: ReportContextValues | null; point: ChosenPoint | null }> => {
+      if (chosen) {
+        try {
+          const r = await callIfAllowed('report.get', { id: chosen }, projectId);
+          if (r && r.projectId === projectId) return { latest: null, point: { reportDate: r.reportDate, context: r.context ?? null, frozen: r.frozen ?? null, snapshot: r.snapshot } };
+        } catch {
+          /* point disparu ou illisible : ci-dessous */
+        }
+        return { latest: null, point: { reportDate: null, context: null, frozen: null, snapshot: [] } };
+      }
       try {
         const sections = [
           ...((await permissionFor('baselines.compare', projectId)) === 'yes' ? (['baseline'] as const) : []),
           ...((await permissionFor('finance.budget', projectId)) === 'yes' ? (['budget'] as const) : []),
         ];
-        return (await callIfAllowed('report.latest', { projectId, sections }, projectId))?.context ?? null;
+        return { latest: (await callIfAllowed('report.latest', { projectId, sections }, projectId))?.context ?? null, point: null };
       } catch {
-        return null;
+        return { latest: null, point: null };
       }
     },
-    [projectId],
+    [projectId, chosen],
     (n) => n.some((x) => x.projectId === projectId && (x.entityKind === 'report' || x.entityKind === 'item')),
   );
+  // Pendant la lecture du point choisi : point vide (« à compléter »), jamais les valeurs du jour à sa place.
+  const point: ChosenPoint | null = chosen ? (report.data?.point ?? { reportDate: null, context: null, frozen: null, snapshot: [] }) : null;
 
   // Pendant la lecture : le départ (lundi à vendredi) ; lecture refusée ou en échec : les jours du calendrier (`null`).
   const calendars = workdays.data ? workdays.data.calendars : undefined;
   const calendarOf = useMemo(() => (calendars === undefined ? undefined : calendars ? (who: string | null) => calendarFor(who, calendars, { asOf: today }).calendar : null), [calendars, today]);
 
-  const context: CommunicationContext = useMemo(
-    () =>
-      buildCommunicationContext({
-        calendarOf,
-        projectName: ctx.project.name,
-        projectCode: ctx.project.code,
-        phase: ctx.project.currentPhase,
-        today,
-        author: profile.data?.name ?? null,
-        cockpit,
-        assignee: choice.assignee,
-        risks: needs.risks ? (risks.data ?? null) : null,
-        minutes: needs.minutes ? (detail.data ?? null) : null,
-        report: report.data ?? null,
-      }),
-    [calendarOf, ctx.project.name, ctx.project.code, ctx.project.currentPhase, today, profile.data, cockpit, choice.assignee, needs.risks, needs.minutes, risks.data, detail.data, report.data],
-  );
+  const context: CommunicationContext = useMemo(() => {
+    const base = {
+      calendarOf,
+      projectName: ctx.project.name,
+      projectCode: ctx.project.code,
+      author: profile.data?.name ?? null,
+      assignee: choice.assignee,
+      minutes: needs.minutes ? (detail.data ?? null) : null,
+    };
+    // Point choisi : ses valeurs seules (chemin commun avec les exports) ; rien du jour, rien d'un autre point.
+    if (point) return pointCommunicationContext({ base, reportDate: point.reportDate ?? today, frozen: point.frozen, snapshot: point.snapshot, report: point.context });
+    return buildCommunicationContext({
+      ...base,
+      phase: ctx.project.currentPhase,
+      today,
+      cockpit,
+      risks: needs.risks ? (risks.data ?? null) : null,
+      report: report.data?.latest ?? null,
+    });
+  }, [calendarOf, ctx.project.name, ctx.project.code, ctx.project.currentPhase, today, profile.data, cockpit, choice.assignee, needs.risks, needs.minutes, risks.data, detail.data, report.data, point]);
+  // Relance d'un responsable : sur le point choisi, les retards de ce jour-là (sans nom gardé) ; sinon ceux du jour.
+  const shownCockpit = useMemo(() => (point ? (point.frozen ? { ...cockpit, ...frozenCockpit(point.frozen, point.snapshot) } : { ...cockpit, overdue: [], blocked: [], pendingDecisions: [] }) : cockpit), [point, cockpit]);
 
-  return { context, cockpit, published, meetingId, minutesLoading: needs.minutes && (meetings.loading || detail.loading) };
+  return { context, cockpit: shownCockpit, published, meetingId, minutesLoading: needs.minutes && (meetings.loading || detail.loading) };
 }

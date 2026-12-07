@@ -3,6 +3,7 @@
  * par le lecteur Word du produit (`docxAdapter.read`) : titres du texte fourni, météo, « fait depuis le dernier point »,
  * retards présents ; un élément que le compte ne lit pas est absent (essai deux comptes) ; paquet minimal sans métadonnées ;
  * destination R-41 (refus dans l'espace, pas de remplacement sans accord) ; aucun refus inscrit pour un lecteur partiel.
+ * MANDAT-AUTONOMIE l3-1 (L3.8-g) : le fichier d'un point ancien est le même avant et après les points suivants.
  */
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -70,6 +71,23 @@ describe('BAO-7 — rapport en Word', () => {
     const r = await w.app.call('report.exportWord', { projectId: w.p.id, reportId: w.point.id, targetPath: existing, overwrite: true });
     expect(r.written.replaced).toBe(true);
     expect(read(existing)).toContain('Rapport d’avancement');
+  });
+
+  it('MANDAT-AUTONOMIE l3-1 (L3.8-g) : point 1, modifications, point 2 — le Word du point 1 est identique avant et après, sans rien du point 2 ni du jour', async () => {
+    const w = await setup();
+    const points = await w.app.call('report.list', { projectId: w.p.id });
+    const first = points.find((x) => x.reportDate === '2026-11-01')!;
+    const before = read((await w.app.call('report.exportWord', { projectId: w.p.id, reportId: first.id, targetPath: join(w.out, 'p1-avant.docx') })).written.path);
+    expect(before).toContain('☀ Bon (point du 01/11/2026)');
+    expect(before).toContain('Relancer le fournisseur');
+    // Après le point 2 (déjà fait par `setup`), le retard est levé et une décision est prise en compte : rien ne change pour le point 1.
+    const late = await w.app.call('items.get', { id: w.late.id });
+    await w.app.call('items.transition', { id: late.id, rev: late.rev, to: 'terminee' });
+    await w.app.call('items.create', { projectId: w.p.id, typeKey: 'decision', title: 'Décision du jour' });
+    await w.app.call('report.create', { projectId: w.p.id, reportDate: '2026-12-03', weather: 'good', weatherNote: 'Troisième comité' });
+    const after = read((await w.app.call('report.exportWord', { projectId: w.p.id, reportId: first.id, targetPath: join(w.out, 'p1-apres.docx') })).written.path);
+    expect(after).toBe(before);
+    for (const t of ['Décision confidentielle', 'Décision du jour', 'Fournisseur absent', 'Troisième comité', 'En difficulté']) expect(after, t).not.toContain(t);
   });
 
   it('deux comptes : l’élément que B ne lit pas est absent de son fichier (cliché, fait depuis, décisions) ; aucun refus inscrit', async () => {
