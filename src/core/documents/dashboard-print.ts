@@ -20,6 +20,13 @@
  * « graphique » du document (`budgetCockpitChartModel`, la règle de l'écran, modèle validé par `checkChartModel`), placée
  * après les tableaux et suivie de son tableau de valeurs dans le PDF ; dans le classeur, ses valeurs en tableau. Il n'est là
  * que si le budget a été lu (section `budgetChart` demandée, encart « Budget » affiché) : sinon, aucun signe du graphique.
+ *
+ * MANDAT-AUTONOMIE, tranche l3-4b (D-288 ; suites de l3-3 et l3-4, complète L3.7-b) : sous le tableau « Avancement », les quatre
+ * mesures de l'avancement en indicateurs de comité (`indicators`, faits par la seule fonction `committeeIndicators` du noyau, la
+ * même que l'encart de l'écran et que la photographie d'un point) : un tableau **sans titre** aux colonnes du diaporama
+ * (`DECK_INDICATOR_COLUMNS`, cellules `committeeIndicatorCells`), puis les remarques (phrases dites sous les mesures, rappel
+ * `MEASURE_DISTINCT_TEXT`). Seulement si les indicateurs portent une mesure de la charge (prédicat unique `showsLoadIndicators`) :
+ * une méthode qui ne suit pas la charge donne un fichier identique à l'octet. Sans titre : les titres des tableaux ne changent pas.
  */
 import type { DocumentSummary } from '../contracts/api/documents';
 import type { DashboardExportSection } from '../contracts/api/documents-exports';
@@ -28,7 +35,8 @@ import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { RiskRegister } from '../contracts/api/risks';
 import type { HistoryEvent, Item, Proposal } from '../contracts/entities';
 import type { DashboardBuiltinCard, MethodDefinition, StateCategory } from '../contracts/method';
-import { viewCardEntries, type Cockpit, type CockpitEntry } from '../domain/cockpit';
+import type { CommitteeIndicators } from '../contracts/api/reports';
+import { MEASURE_DISTINCT_TEXT, viewCardEntries, type Cockpit, type CockpitEntry } from '../domain/cockpit';
 import { BUILTIN_CARD_LABELS, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../domain/dashboard';
 import { formatDateFr } from '../domain/dates';
 import { journalActionText } from '../journal/action-labels';
@@ -40,6 +48,7 @@ import { formatAmount } from '../finance/format';
 import { paidOverrunAlertLabel } from '../finance/budget-export';
 import { procurementCockpitFigures } from '../procurement/screen';
 import { weatherCardText, type WeatherCardSource } from '../reports/weather';
+import { committeeIndicatorCells, DECK_INDICATOR_COLUMNS, showsLoadIndicators } from '../reports/deck';
 import { budgetCockpitChartModel, checkChartModel } from './chart-svg';
 import type { PrintDocument, PrintFigure, PrintTable } from './print-html';
 
@@ -159,6 +168,11 @@ export interface DashboardPrintInput {
   procurement?: ProcurementSummary;
   /** Graphique du budget demandé (section `budgetChart`, étape E5) ; dessiné seulement si `budget` a été lu. */
   budgetChart?: boolean;
+  /**
+   * Tranche l3-4b : quatre mesures de l'avancement en indicateurs de comité, arrêtées à la date de situation (`committeeIndicators`) ;
+   * absent : non lues (encart « Avancement » masqué, ou méthode qui ne suit pas la charge).
+   */
+  indicators?: CommitteeIndicators;
   footer: string;
 }
 
@@ -258,6 +272,21 @@ function activityTable(list: HistoryEvent[] | undefined, items: Item[]): PrintTa
   };
 }
 
+/** Colonne des remarques sous les indicateurs (tranche l3-4b). */
+export const DASHBOARD_REMARKS_COLUMN = 'Remarques';
+
+/**
+ * Tranche l3-4b : indicateurs de comité sous le tableau « Avancement » — tableau sans titre (une ligne par indicateur : valeur, unité,
+ * date d'arrêté, règle et exclusions, sources), puis les remarques. Rien sans mesure de la charge (`showsLoadIndicators`).
+ */
+function indicatorTables(set: CommitteeIndicators | undefined): PrintTable[] {
+  if (!showsLoadIndicators(set)) return [];
+  return [
+    { columns: [...DECK_INDICATOR_COLUMNS], rows: set.indicators.map(committeeIndicatorCells) },
+    { columns: [DASHBOARD_REMARKS_COLUMN], rows: [...set.notes, MEASURE_DISTINCT_TEXT].map((n) => [n]) },
+  ];
+}
+
 function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): PrintTable[] {
   const c = input.cockpit;
   switch (key) {
@@ -268,6 +297,7 @@ function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): P
           columns: ['Type', 'Terminés', 'Ouverts', 'Annulés', 'Suivis (hors annulés)', 'Part terminée'],
           rows: c.progress.map((p) => [p.label, String(p.done), String(p.open), String(p.cancelled), String(p.total - p.cancelled), p.ratio === null ? 'Sans objet' : `${Math.round(p.ratio * 100)} %`]),
         },
+        ...indicatorTables(input.indicators),
       ];
     case 'prochaine-action':
       return [entries('Prochaine action', c.nextAction ? [c.nextAction] : [], 'Échéance')];
