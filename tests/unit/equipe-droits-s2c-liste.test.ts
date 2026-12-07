@@ -18,7 +18,8 @@ const EXPECTED: Record<string, number> = {
   'all-elements': 33,
   element: 31,
   workspace: 19,
-  'rubrique documents': 14,
+  // 15 depuis `documents.saveNativeVersion` (MANDAT-AUTONOMIE, Doc-A, D-288 ; attente recalée par la coordination, CH-328).
+  'rubrique documents': 15,
   'rubrique temps': 7,
   'people-list': 6,
   'own-time': 2,
@@ -27,15 +28,15 @@ const EXPECTED: Record<string, number> = {
 describe('S2c, point 1 : écritures ouvertes par la Modification, tirées du code', () => {
   const writes = editOpenedWrites();
 
-  it('191 écritures, place par place (191 à la tête de départ ; 189 à la fin de S2c-1 ; 191 depuis S2c-2a, les deux « à confirmer » rendues à la Modification)', () => {
+  it('192 écritures, place par place (191 à la tête de départ ; 189 à la fin de S2c-1 ; 191 depuis S2c-2a, les deux « à confirmer » rendues à la Modification ; 192 avec `documents.saveNativeVersion`, MANDAT-AUTONOMIE)', () => {
     expect(countByPlace(writes)).toEqual(EXPECTED);
-    expect(writes).toHaveLength(191);
+    expect(writes).toHaveLength(192);
     expect(new Set(writes.map((w) => w.method)).size).toBe(writes.length);
   });
 
-  it('partage : 107 pour S2c-1 (un élément, toutes les rubriques d’éléments, Projet et étapes ; 105 à sa fin, 107 depuis S2c-2a), 84 pour S2c-2', () => {
+  it('partage : 107 pour S2c-1 (un élément, toutes les rubriques d’éléments, Projet et étapes ; 105 à sa fin, 107 depuis S2c-2a), 85 pour S2c-2 (84, plus `documents.saveNativeVersion`)', () => {
     expect(writes.filter((w) => S2C1_PLACES.has(w.place))).toHaveLength(107);
-    expect(writes.filter((w) => !S2C1_PLACES.has(w.place))).toHaveLength(84);
+    expect(writes.filter((w) => !S2C1_PLACES.has(w.place))).toHaveLength(85);
   });
 
   it('le tirage ne laisse rien de côté : toute écriture du catalogue est ouverte par la Modification, demande la Suppression, ou n’est donnée par aucun profil', () => {

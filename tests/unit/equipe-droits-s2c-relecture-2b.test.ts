@@ -36,7 +36,8 @@ const PLACES: PlaceVerdicts[] = [
   },
   {
     place: 'rubrique documents',
-    count: 14,
+    // 15 depuis `documents.saveNativeVersion` (MANDAT-AUTONOMIE, Doc-A, D-288 ; raison écrite dans profiles.ts ; attente recalée par la coordination, CH-328).
+    count: 15,
     byParameter: [],
     replay: ['documents.recordCreation', 'documents.recordVersion'],
     kept: [],
