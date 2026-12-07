@@ -19,6 +19,12 @@
  * réduites au lecteur ; un point qui ne les a pas est « historique incomplet » (mention, parties « à compléter »).
  * Relecture R1 : un auteur qui ne lisait pas tout le projet laisse « à compléter » les parties qu'il ne pouvait pas voir entières
  * (`incompleteParts`), pour tout lecteur, et la mention `AUTHOR_PARTIAL_SCOPE` le dit.
+ *
+ * MANDAT-AUTONOMIE, tranche l3-4 (D-288 ; L3.7-b, L3.8-d, S31, L2bis-B9) : à la création, les valeurs figées gardent aussi les mesures
+ * de la charge de l'encart « Avancement » (`computeProgressMeasures`, tableau « Temps » lu sous les droits de l'auteur) et les pièces
+ * choisies (documents du projet que l'auteur lit, par identifiant, sans contenu). Le rapport d'un point rend ses indicateurs de
+ * comité (`pointIndicators` : photographie au jour du point), repris par les fichiers Word et PDF (`pointAnnexBlocks`) et le
+ * diaporama (`pointDeckInput` : décisions figées reliées à leurs objets, retards inconnus, aucune colonne « Responsable »).
  */
 import { basename } from 'node:path';
 import type { ReportsApi } from '../../../core/contracts/api';
@@ -41,7 +47,10 @@ import {
   type ReportSnapshotItem,
   type WeatherLevel,
 } from '../../../core/contracts/api/reports';
+import type { CommitteeIndicators, ReportFrozenPiece } from '../../../core/contracts/api/reports';
 import type { Item, Project } from '../../../core/contracts/entities';
+import { computeProgressMeasures, type ProgressMeasures } from '../../../core/domain/cockpit';
+import { resolveFinanceConfig } from '../../../core/finance/config';
 import { PosError } from '../../../core/contracts/errors';
 import { standardCommunication, type CommunicationTemplate } from '../../../core/communications';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
@@ -57,11 +66,12 @@ import {
   buildReportFrozen,
   buildReportSnapshot,
   frozenBaselineGaps,
-  frozenCockpit,
   gapLinesOf,
   HISTORY_INCOMPLETE,
+  pointAnnexBlocks,
   pointCommunicationContext,
-  pointDeckSlides,
+  pointDeckInput,
+  pointIndicators,
   readableFrozen,
   readableSnapshot,
   renderedBlocks,
@@ -312,18 +322,33 @@ export class ReportService {
    * Tranche l3-1 (L3.8-a) : valeurs figées du point réduites au lecteur, et ses valeurs de rapport, sections lues seulement —
    * ce que l'onglet « Communications » reprend pour préparer le rapport de **ce** point.
    */
-  private async pointValues(project: Project, r: Row, reader: { ids: ReadonlySet<string>; scope: ReportScope }): Promise<{ frozen: ReportFrozen | null; context: ReportContextValues }> {
+  private async pointValues(
+    project: Project,
+    r: Row,
+    reader: { ids: ReadonlySet<string>; scope: ReportScope },
+  ): Promise<{ frozen: ReportFrozen | null; context: ReportContextValues; indicators: CommitteeIndicators | null }> {
     const sections = this.readSections(project.id);
-    return { frozen: this.frozenFor(project.id, r, reader.ids, sections), context: await this.contextOf(project, r, sections, reader) };
+    const whole = this.readsEachItem(project.id, true);
+    const frozen = this.frozenFor(project.id, r, reader.ids, sections, whole);
+    // Tranche l3-4 (L3.7-b, S31) : indicateurs de comité du point, photographie au jour du point, réduite au lecteur.
+    const indicators = pointIndicators(frozen, readableSnapshot(storedSnapshot(r).items, reader.ids), !whole);
+    return { frozen, context: await this.contextOf(project, r, sections, reader), indicators };
   }
 
-  /** Valeurs figées du point réduites aux éléments et aux sections que le lecteur lit ; `null` : historique incomplet. */
-  private frozenFor(projectId: string, r: Row, readable: ReadonlySet<string>, sections: readonly ReportSection[]): ReportFrozen | null {
+  /**
+   * Valeurs figées du point réduites aux éléments et aux sections que le lecteur lit ; `null` : historique incomplet.
+   * Tranche l3-4 : `whole`, le lecteur lit chaque élément du projet, **supprimés compris** (`readsEachItem(…, true)`, même garde que
+   * les totaux du budget) : à lui seul les sommes de charge et de temps, les comptes sur le cliché entier (relecture R2) et le nombre
+   * de pièces supprimées depuis le point (R3). Un lecteur qui ne lit pas les supprimés lit une partie du point (sources « que votre
+   * compte lit »).
+   */
+  private frozenFor(projectId: string, r: Row, readable: ReadonlySet<string>, sections: readonly ReportSection[], whole: boolean): ReportFrozen | null {
     const stored = storedSnapshot(r);
     if (!stored.frozen || !stored.scopeKnown) return null;
     return readableFrozen(stored.frozen, readable, {
       risks: sections.includes('risks') && this.may('risks.register', projectId),
       baseline: sections.includes('baseline') && this.may('baselines.compare', projectId),
+      whole: whole ? { snapshot: stored.items } : undefined,
     });
   }
 
@@ -481,7 +506,8 @@ export class ReportService {
     const project = this.s.projects.get(r.project_id);
     const { items, scope } = await this.readableItems(project);
     const readable = new Set(items.map((i) => i.id));
-    const frozen = this.frozenFor(project.id, r, readable, sections);
+    const whole = this.readsEachItem(project.id, true);
+    const frozen = this.frozenFor(project.id, r, readable, sections, whole);
     const snapshot = readableSnapshot(storedSnapshot(r).items, readable);
     const team = await this.teamCalendar(project.id);
     const context = pointCommunicationContext({
@@ -491,8 +517,8 @@ export class ReportService {
       snapshot,
       report: await this.contextOf(project, r, sections, { ids: readable, scope }),
     });
-    const overdue = frozen ? frozenCockpit(frozen, snapshot).overdue : [];
-    return { r, project, overdue, frozen, context };
+    const indicators = pointIndicators(frozen, snapshot, !whole);
+    return { r, project, frozen, snapshot, indicators, context };
   }
 
   private written(target: ExportTarget, bytes: Buffer, failure: string): ReportExport {
@@ -512,9 +538,11 @@ export class ReportService {
       example: 'C:\\Users\\vous\\Documents\\rapport.docx',
       extension: '.docx',
     });
-    const { project, context } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
+    const { project, context, frozen, indicators } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
     const rendered = renderedBlocks(await this.reportTemplate(project.id), context);
-    return this.written(target, packageBytes(minimalPackageParts(documentXmlOf(toLibraryBlocks(rendered.subject, rendered.blocks)))), 'Le rapport n’a pas pu être écrit à cet emplacement.');
+    // Tranche l3-4 : indicateurs de comité et pièces du point à la suite du texte (même ajout que le PDF).
+    const blocks = [...rendered.blocks, ...pointAnnexBlocks(indicators, frozen)];
+    return this.written(target, packageBytes(minimalPackageParts(documentXmlOf(toLibraryBlocks(rendered.subject, blocks)))), 'Le rapport n’a pas pu être écrit à cet emplacement.');
   }
 
   /**
@@ -529,10 +557,11 @@ export class ReportService {
       example: 'C:\\Users\\vous\\Documents\\comite.pptx',
       extension: '.pptx',
     });
-    const { r, project, overdue, frozen, context } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
+    const { r, project, frozen, snapshot, indicators, context } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
     const projectLabel = project.code ? `${project.code} — ${project.name}` : project.name;
-    // Relecture R5 : aucun nom gardé (pas de colonne « Responsable » vide) ; retards inconnus ou limités : « à compléter ».
-    const slides = pointDeckSlides(reportDeckSlides({ projectLabel, reportDate: r.report_date, context, overdue }), frozen);
+    // Relecture R5 et tranche l3-4 : aucun nom gardé (pas de colonne « Responsable ») ; retards inconnus ou limités : « à compléter » ;
+    // décisions figées du point reliées à leurs objets (L2bis-B9) ; indicateurs de comité et pièces du point.
+    const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, ...pointDeckInput(frozen, snapshot, indicators) });
     return this.written(target, packageBytes(buildDeck(slides)), 'Le diaporama n’a pas pu être écrit à cet emplacement.');
   }
 
@@ -549,9 +578,9 @@ export class ReportService {
       example: 'C:\\Users\\vous\\Documents\\rapport.pdf',
       extension: '.pdf',
     });
-    const { project, context } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
+    const { project, context, frozen, indicators } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
     const rendered = renderedBlocks(await this.reportTemplate(project.id), context);
-    const doc = reportPrintDocument(rendered.subject, rendered.blocks, printedBy(new Date()));
+    const doc = reportPrintDocument(rendered.subject, [...rendered.blocks, ...pointAnnexBlocks(indicators, frozen)], printedBy(new Date()));
     // Bornes du document imprimable (lignes, cellules, octets) contrôlées par `printHtml` avant tout appel au port.
     const pdf = Buffer.from(await this.print.htmlToPdf(printHtml(doc), { orientation: 'portrait', pageSize: 'A4' }));
     if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression du rapport n’a pas produit un PDF ; rien n’a été écrit.');
@@ -565,7 +594,7 @@ export class ReportService {
    * référence et totaux du budget s'il les lit), cliché, journalisation sous `report.record`, puis écriture par le même chemin
    * que le rejeu.
    */
-  async create(p: { projectId: string; reportDate: string; weather: WeatherLevel; weatherNote: string }): Promise<ProgressReport> {
+  async create(p: { projectId: string; reportDate: string; weather: WeatherLevel; weatherNote: string; pieces?: readonly string[] | undefined }): Promise<ProgressReport> {
     const project = this.s.projects.get(p.projectId);
     this.s.projects.assertWritable(project);
     const input = validateReportInput(p);
@@ -582,6 +611,8 @@ export class ReportService {
     if (!snap.ok) throw new PosError('VALIDATION', snap.message, [{ path: 'snapshot', message: snap.message }]);
     const baselineId = await this.latestBaselineId(project);
     const budget = await this.budgetTotals(project);
+    // Tranche l3-4 (L3.8-d) : pièces choisies, vérifiées avant toute écriture (documents du projet que l'auteur lit).
+    const pieces = await this.piecesAtCreation(project, p.pieces ?? []);
     // Tranche l3-1 (L3.8-b) : valeurs du rapport au jour du point, sous les droits de l'auteur, sans aucun nom.
     const frozen = buildReportFrozen(this.s.projects.methodOf(project), items, {
       reportDate: input.value.reportDate,
@@ -590,6 +621,9 @@ export class ReportService {
       baselineGaps: await this.baselineGapsAtCreation(project.id, baselineId, new Set(items.map((i) => i.id))),
       // Relecture R1 : ce que l'auteur lisait, pour dire « à compléter » les parties qu'il ne pouvait pas voir entières.
       author: { scope, everyItem },
+      // Tranche l3-4 (L3.7-b) : mesures de l'encart « Avancement » sur les mêmes éléments, tableau « Temps » lu sous les droits de l'auteur.
+      measures: await this.measuresAtCreation(project, items),
+      ...(pieces.length > 0 ? { pieces } : {}),
     });
     const params = reportParams['report.record'].parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, snapshotScope: scope, baselineId, budget, frozen });
     // Appel imbriqué : l'opération de premier niveau reste celle de l'appelant ; seul un geste direct se journalise ici.
@@ -604,6 +638,41 @@ export class ReportService {
     const row = this.row(id);
     const reader = { ids: new Set(items.map((i) => i.id)), scope: read.scope };
     return { ...toSummary(row), snapshot: params.snapshot, baselineId: params.baselineId, budget: params.budget, ...(await this.pointValues(project, row, reader)) };
+  }
+
+  /**
+   * Mesures de l'encart « Avancement » au jour du point (tranche l3-4, L3.7-b) : la règle unique `computeProgressMeasures` sur les
+   * éléments lus par l'auteur, avec le tableau « Temps » (`timesheets.summary`, décision à blanc, lu seulement si la méthode suit la
+   * charge). Tableau non lu (refus, échec) : réalisé et reste « non lus », dits, jamais 0.
+   */
+  private async measuresAtCreation(project: Project, items: readonly Item[]): Promise<ProgressMeasures> {
+    const def = this.s.projects.methodOf(project);
+    let times = null;
+    if (resolveFinanceConfig(def).config?.workload && this.may('timesheets.summary', project.id)) {
+      try {
+        times = await this.app.call('timesheets.summary', { projectId: project.id });
+      } catch {
+        times = null;
+      }
+    }
+    return computeProgressMeasures(def, items, times);
+  }
+
+  /**
+   * Pièces d'un point (tranche l3-4, L3.8-d) : chaque identifiant doit être un document du projet que l'auteur lit — `documents.list`
+   * (archivés compris, lecture décidée à blanc), qui ne rend que les documents non supprimés dont il lit l'élément. Sinon : refus
+   * clair, rien n'est enregistré. Gardées : référence, titre et version courante ; aucun contenu.
+   */
+  private async piecesAtCreation(project: Project, ids: readonly string[]): Promise<ReportFrozenPiece[]> {
+    if (ids.length === 0) return [];
+    const refuse = (message: string) => new PosError('VALIDATION', message, [{ path: 'pieces', message }]);
+    if (!this.may('documents.list', project.id)) throw refuse('Votre compte ne lit pas les documents de ce projet : aucune pièce ne peut être liée au point. Rien n’a été enregistré.');
+    const docs = new Map((await this.app.call('documents.list', { projectId: project.id, includeArchived: true })).map((d) => [d.item.id, d]));
+    return ids.map((id) => {
+      const d = docs.get(id);
+      if (!d) throw refuse('Une pièce choisie n’est plus un document lisible de ce projet (supprimée, ou non lue par votre compte). Rien n’a été enregistré.');
+      return { id, ref: d.item.ref, title: d.item.title, version: d.currentVersion };
+    });
   }
 
   /** Dernière référence du projet, si le compte lit les références ; sinon `null`. */
