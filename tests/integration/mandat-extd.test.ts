@@ -8,7 +8,7 @@
  * - pannes : report antérieur à la référence (déjà dans l'initial, jamais compté deux fois) ; aucune référence ; version concurrente du
  *   dossier (le rapprochement figé n'écrase rien) ;
  * - accès limité : compte qui lit le projet et ses références mais pas le budget : aucun montant initial ni révisé, aucun refus inscrit ;
- *   le PDF du dossier ne porte pas les montants du rapprochement ;
+ *   le PDF du dossier ne porte les montants du rapprochement figé qu'en mode individuel (suites-v2 ; équipe : `mandat-suites-v2.test.ts`) ;
  * - EXT-D4 : rapprochement du dossier d'opportunité, lu sur demande et figé ; montants tapés jamais remplacés ; accès limité sur l'API :
  *   la règle de l'écran (`reconciliationAccess`, lue avec le vrai `readScreenScope` et le vrai `permissionFor`) n'ouvre le rapprochement
  *   qu'en mode individuel ; en équipe, rien n'est figé, et un compte sans « Lire le budget » ne reçoit aucun montant du budget par
@@ -260,12 +260,16 @@ describe('EXT-D4 : rapprochement du dossier d’opportunité', () => {
     await report(app, def, projectId, h2.id);
     expect(((await app.call('analysis.get', { projectId, id: dossier.id })).data as OpportunityData).reconciliation!.planned).toBe(3000);
 
-    // PDF : l'export ne lit pas le budget ; la mention dit date et auteur, sans montant du budget (choix prudent, à confirmer).
+    // PDF (mandat D-288, suites-v2) : l'export ne lit pas le budget ; sur ce poste en mode individuel, il imprime le rapprochement **figé**, avec ses
+    // montants du jour où il a été figé (prévu 3 000 €, enveloppe 11 000 €), jamais ceux du budget d'aujourd'hui (3 400 € prévus).
     const r = await app.call('analysis.exportPdf', { projectId, id: dossier.id, targetPath: join(env.root, 'dossier.pdf') });
     expect(readFileSync(r.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     const html = printer.calls[printer.calls.length - 1]!.html;
-    expect(html).toContain('par Marc : ses montants ne sont pas montrés ici');
-    expect(html).not.toContain(formatAmount(11000));
+    expect(html).toMatch(/Rapprochement figé le \d\d\/\d\d\/\d{4} par Marc/);
+    expect(html).not.toContain('ses montants ne sont pas montrés ici');
+    expect(html).toContain(`${formatAmount(11000)} €`);
+    expect(html).toContain(`${formatAmount(3000)} €`);
+    expect(html).not.toContain(formatAmount(3400));
     expect(html).toContain(`${formatAmount(2500)} €`);
   });
 

@@ -82,7 +82,7 @@ export function ProjectPage({
   /** Fiche à ouvrir à l'arrivée (panneaux des modules, P3-7) : ouverte seulement si l'objet appartient au projet. */
   initialItemId?: string | undefined;
 }) {
-  const { navigate } = useNavigation();
+  const { navigate, route } = useNavigation();
   // Changement de compte ou d'espace : les lectures du projet repartent sous le nouveau compte (UI-10 —
   // aucun résultat de l'ancien compte), et les repères de session sont effacés (plus bas).
   const concerns = (n: ChangeNotice[]) =>
@@ -239,8 +239,25 @@ export function ProjectPage({
     if (detail.data?.project.deletedAt) setEditor(null);
   }, [detail.data?.project.deletedAt]);
   // Fiche ouverte par un lien direct puis fermée : si rien n'a repris le focus, il va au titre de la page.
+  // Mandat D-288, suites-v2 (S33) : fiche ouverte depuis « Mon travail » (route `returnTo: 'my-work'`) — retenue pour cette route ; la fermeture de
+  // **cette** fiche ramène à « Mon travail » (focus ordinaire de l'écran, mode non repris) ; toute autre fiche (passage depuis la fiche, ouverture
+  // depuis le projet) laisse sur le projet. Le retour est consommé à la première fermeture.
+  const returnOf = useRef<{ route: unknown; itemId: string | null }>({ route: null, itemId: null });
+  if (returnOf.current.route !== route) {
+    returnOf.current = { route, itemId: route.kind === 'project' && route.projectId === projectId && route.returnTo === 'my-work' ? (route.itemId ?? null) : null };
+  }
   const closeEditor = () => {
+    const back = editor?.mode === 'edit' && returnOf.current.itemId !== null && editor.itemId === returnOf.current.itemId;
+    returnOf.current = { ...returnOf.current, itemId: null };
     setEditor(null);
+    if (back) {
+      openedByLink.current = false;
+      // Après le démontage de la fiche : sa garde de saisie est retirée, la navigation ne redemande rien (« Quitter sans enregistrer ? » une fois).
+      window.setTimeout(() => {
+        if (alive.current) navigate({ kind: 'my-work' });
+      }, 0);
+      return;
+    }
     if (!openedByLink.current) return;
     openedByLink.current = false;
     window.setTimeout(() => {

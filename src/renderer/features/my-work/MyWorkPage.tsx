@@ -48,6 +48,7 @@ import {
   scopeOf,
   scopeWork,
   watchCoverage,
+  watchDue,
   watchMeta,
   watchRows,
   workRows,
@@ -166,7 +167,8 @@ export function MyWorkPage() {
   const [fullList, setFullList] = useState<MyWorkListKind | null>(null);
   const home = prefs?.home;
   const encarts = home ? visibleEncarts(home) : [...myWorkEncarts()];
-  const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId });
+  // Fiche ouverte depuis « Mon travail » (suites-v2, S33) : sa fermeture y ramène (`returnTo`) ; une sortie d'étape (onglet) n'en a pas.
+  const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId, returnTo: 'my-work' });
   // Mode (PIL-M) : choix de la personne pendant cette visite, sinon mode par défaut figé au premier chargement de cette personne
   // qui a des projets ; jamais changé seul par une relecture ; remis à zéro quand la personne change (`nextScopeMemory`).
   const loaded: MyWork | undefined = data.data;
@@ -356,6 +358,12 @@ export function MyWorkPage() {
                     {l.ref && <span className="ref">{l.ref}</span>} {l.title}
                   </button>
                   <span className="small muted">{watchMeta(l)}</span>
+                  {/* Échéance à part (suites-v2, EXT-F-3) : jours de travail de la personne responsable, sinon de l'équipe ; non lus, jours du calendrier. */}
+                  {watchDue(l) !== null && (
+                    <span className="small muted" data-milestone-due="">
+                      {watchDue(l)}
+                    </span>
+                  )}
                   {l.threats.length > 0 && (
                     <ul className="plain-list my-work-threats" aria-label={`Prédécesseurs en retard de ${l.ref ?? ''} ${l.title}`.replace(/\s+/g, ' ')}>
                       {l.threats.map((t) => (

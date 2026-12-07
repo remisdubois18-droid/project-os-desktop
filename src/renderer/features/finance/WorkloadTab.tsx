@@ -7,7 +7,7 @@
  */
 import { useId, useState, type FormEvent } from 'react';
 import type { WorkloadContribution, WorkloadResource, WorkloadSummary } from '../../../core/contracts/api/finance';
-import type { SharedCapacity, SharedWorkload } from '../../../core/contracts/api/portfolio';
+import type { SharedCapacity } from '../../../core/contracts/api/portfolio';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { workloadCapacityLabel, workloadDaysLabel } from '../../../core/finance/workload';
@@ -312,12 +312,11 @@ function NewCapacity({ onSave, busy, unit, period }: { onSave: (r: string, v: nu
 /**
  * Mandat D-288, tranche l4-1b (EXT-C-a) — la liste « non planifiée » de l'onglet sépare le reste **en retard** (fin passée, à replanifier) de la
  * charge **sans date**, comme la charge partagée. L'écran ne juge aucun retard : il lit ce que le serveur rend.
- * - `WorkloadResource.late` (onglet « Charge ») : part en retard du non planifié de chaque ressource ;
- * - la marque `late` d'un élément n'existe que dans la charge partagée (`SharedContribution.late`, même calcul du serveur) : elle n'est lue que si
- *   les totaux ne suffisent pas (mélange de retard et de sans date), par `callIfAllowed` (jamais un appel « pour voir »), et n'est retenue que si
- *   sa somme redonne le retard rendu par ressource ;
- * - sinon (droit absent, erreur, projet non retenu, lecture d'un autre moment) : une seule liste « en retard ou sans date », qui dit la part en retard,
- *   jamais un titre faux ; pendant la lecture, la même liste, sans dire la charge partagée « non lue ».
+ * Tranche suites-v2 : la marque vient de la charge du projet elle-même (`WorkloadContribution.late`, rendue par `finance.workload`, recalculée
+ * pour un lecteur partiel sur ses seuls éléments) ; l'onglet ne lit **jamais** la charge partagée du portefeuille.
+ * - `WorkloadResource.late` : part en retard du non planifié de chaque ressource ;
+ * - la marque n'est retenue que si sa somme redonne le retard rendu par ressource (règle de somme gardée) ; sinon, une seule liste « en retard
+ *   ou sans date », qui dit la part en retard, jamais un titre faux.
  */
 export type UnscheduledLists = { split: true; late: WorkloadContribution[]; undated: WorkloadContribution[] } | { split: false; all: WorkloadContribution[]; late: number };
 
@@ -331,28 +330,15 @@ function allLate(w: Pick<WorkloadSummary, 'resources'>): boolean {
   return w.resources.every((r) => (r.late ?? 0) === r.unscheduled);
 }
 
-/** La marque des éléments est nécessaire : du retard et de la charge sans date à la fois. */
-export function needsLateMarks(w: Pick<WorkloadSummary, 'resources'>): boolean {
-  return lateTotalOf(w) > 0 && !allLate(w);
-}
-
-/** Éléments du projet marqués « en retard » par la charge partagée ; `null` : non lue. */
-export function lateMarksOf(shared: SharedWorkload | null | undefined, projectId: string): Set<string> | null {
-  if (!shared) return null;
-  return new Set(shared.groups.flatMap((g) => g.unscheduled.filter((x) => x.projectId === projectId && x.late === true).map((x) => x.itemId)));
-}
-
 /** Partage de la liste « non planifiée » (pure) ; voir ci-dessus. */
-export function splitUnscheduled(w: Pick<WorkloadSummary, 'resources' | 'unscheduled'>, marks: ReadonlySet<string> | null): UnscheduledLists {
+export function splitUnscheduled(w: Pick<WorkloadSummary, 'resources' | 'unscheduled'>): UnscheduledLists {
   const late = lateTotalOf(w);
-  if (late === 0) return { split: true, late: [], undated: [...w.unscheduled] };
-  if (allLate(w)) return { split: true, late: [...w.unscheduled], undated: [] };
-  if (marks) {
-    const marked = w.unscheduled.filter((u) => marks.has(u.itemId));
-    // Somme au centième ; une marge d'un demi-centième par ressource couvre les arrondis par ressource du serveur.
-    const sum = roundAmount(marked.reduce((acc, u) => acc + u.load, 0));
-    if (Math.abs(sum - late) <= 0.005 * Math.max(1, w.resources.length) + 1e-9) return { split: true, late: marked, undated: w.unscheduled.filter((u) => !marks.has(u.itemId)) };
-  }
+  const marked = w.unscheduled.filter((u) => u.late === true);
+  // Somme au centième ; une marge d'un demi-centième par ressource couvre les arrondis par ressource du serveur.
+  const sum = roundAmount(marked.reduce((acc, u) => acc + u.load, 0));
+  if (Math.abs(sum - late) <= 0.005 * Math.max(1, w.resources.length) + 1e-9) return { split: true, late: marked, undated: w.unscheduled.filter((u) => u.late !== true) };
+  // Aucune marque rendue (réponse sans le champ) et tout le non planifié en retard : les totaux suffisent.
+  if (marked.length === 0 && late > 0 && allLate(w)) return { split: true, late: [...w.unscheduled], undated: [] };
   return { split: false, all: [...w.unscheduled], late };
 }
 
@@ -390,24 +376,14 @@ function UnscheduledList({ items, unit, ctx, late }: { items: WorkloadContributi
 }
 
 function Unscheduled({ w, ctx }: { w: WorkloadSummary; ctx: ProjectContext }) {
-  const needed = needsLateMarks(w);
-  // Relue avec la charge du projet (`w` change à chaque relecture) ; rien n'est demandé quand les totaux suffisent.
-  const shared = useQuery<SharedWorkload | null>(
-    () => (needed ? callIfAllowed('portfolio.workload', { period: w.period ?? 'week', includeClosed: true }) : Promise.resolve(null)),
-    [ctx.project.id, needed, w],
-    () => false,
-  );
-  const lists = splitUnscheduled(w, needed && !shared.error ? lateMarksOf(shared.data, ctx.project.id) : null);
+  const lists = splitUnscheduled(w);
   if (!lists.split) {
     return (
       <section className="finance-block" aria-labelledby="finance-unscheduled-title" data-finance="non-planifiee-melee">
         <h2 id="finance-unscheduled-title">Charge non planifiée (en retard ou sans date)</h2>
-        {/* Pendant la lecture de la charge partagée, rien n'est dit « non lu » : la phrase reste vraie à toute réponse (relecture indépendante). */}
         <p className="muted small" data-finance="non-planifiee-melee-phrase">
-          dont {formatAmount(lists.late)} {w.unit} en retard (fin passée), à replanifier ; le reste n’a pas de date.{' '}
-          {shared.loading
-            ? 'Les éléments en retard sont listés dans l’onglet « Temps », section « À replanifier ».'
-            : 'Les éléments en retard ne sont pas distingués ici (charge partagée non lue) : ils sont listés dans l’onglet « Temps », section « À replanifier ».'}
+          {lists.late > 0 ? `dont ${formatAmount(lists.late)} ${w.unit} en retard (fin passée), à replanifier ; le reste n’a pas de date. ` : ''}
+          Les éléments en retard ne sont pas distingués ici : ils sont listés dans l’onglet « Temps », section « À replanifier ».
         </p>
         <UnscheduledList items={lists.all} unit={w.unit} ctx={ctx} late={false} />
         <OpenReplan ctx={ctx} />
