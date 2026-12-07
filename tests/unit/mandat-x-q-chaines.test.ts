@@ -6,14 +6,16 @@
  * - `pvDialogProps` identique sans réserve bloquante ; matrice : réserves et actions reliées à une exécution comptées.
  * Données fictives (fixtures RAID et BAO-14).
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import { resolveQualityConfig } from '../../src/core/quality/config';
-import { failedExecutions, pvBlockingReserves, pvRefusalNote, reserveDraft } from '../../src/core/quality/chains';
+import { failedExecutions, linkedOnlyReserves, linkedReserveCounts, pvBlockingReserves, pvRefusalNote, reserveDraft } from '../../src/core/quality/chains';
 import { pvDialogProps } from '../../src/core/quality/proces-verbal';
 import { traceabilityMatrix } from '../../src/core/quality/traceability';
 import { resolveRaidConfig } from '../../src/core/raid/config';
-import { actionDraft, computeTreatments, problemDraft, riskMeasures, TREATMENT_LINK_KIND, treatmentTypes } from '../../src/core/raid/treatments';
+import { actionDraft, CHAIN_LINK_KIND, computeTreatments, problemDraft, riskMeasures, treatmentTypes } from '../../src/core/raid/treatments';
 import { item as q, link } from '../fixtures/bao14/items';
 import { methodePV, methodeRecette } from '../fixtures/bao14/methode';
 import { raidItems, raidMethod, item as r } from '../fixtures/raid/projet';
@@ -25,8 +27,15 @@ describe('RAID : traitements dans les deux sens', () => {
   const state = resolveRaidConfig(def);
   const items = raidItems();
 
-  it('genre de lien : `relates` (lien simple existant)', () => {
-    expect(TREATMENT_LINK_KIND).toBe('relates');
+  it('genre de lien : `relates` (lien simple existant), défini une seule fois pour l’écriture et pour la lecture', () => {
+    expect(CHAIN_LINK_KIND).toBe('relates');
+    // Relecture X-Q : une seule source (`core/raid/treatments.ts`) ; l'écriture (geste commun) et les lectures (RAID, recette) l'importent.
+    const src = (f: string) => readFileSync(join(__dirname, '../../src', f), 'utf8');
+    expect(src('core/raid/treatments.ts').match(/'relates'/g)).toHaveLength(1);
+    for (const f of ['core/quality/chains.ts', 'renderer/components/linked-create.tsx', 'renderer/features/raid/raid-data.ts']) {
+      expect(src(f)).not.toContain("'relates'");
+      expect(src(f)).toContain('CHAIN_LINK_KIND');
+    }
   });
 
   it('types proposés : actions (trait « action ») et problèmes (types cochés au Studio)', () => {
@@ -118,6 +127,9 @@ describe('Recette : exécutions en échec, réserve proposée, réserves bloquan
     q('x1', 'execution', 'en_echec', { cas_test: 't1', campagne: 'c1' }, { ref: 'EXE-1', title: 'Contre-test connexion' }),
     q('x2', 'execution', 'reussie', { cas_test: 't1', campagne: 'c2' }, { ref: 'EXE-2' }),
     q('x3', 'execution', 'en_echec', { cas_test: 't1', campagne: 'c2' }, { ref: 'EXE-3', deletedAt: '2026-11-02T00:00:00.000Z' }),
+    // Relecture X-Q : une exécution « à exécuter » et une « abandonnée » ne sont jamais « en échec ».
+    q('x4', 'execution', 'a_executer', { cas_test: 't1', campagne: 'c1' }, { ref: 'EXE-4' }),
+    q('x5', 'execution', 'abandonnee', { cas_test: 't1', campagne: 'c1' }, { ref: 'EXE-5' }),
     q('r1', 'reserve', 'ouverte', { campagne: 'c1' }, { ref: 'RS-1' }),
     q('r2', 'reserve', 'bloquante', { campagne: 'c1' }, { ref: 'RS-2' }),
     q('r3', 'reserve', 'levee', { campagne: 'c1' }, { ref: 'RS-3' }),
@@ -126,6 +138,7 @@ describe('Recette : exécutions en échec, réserve proposée, réserves bloquan
   ];
 
   it('exécutions en échec : état « en échec » déclaré, supprimées écartées ; réserves reliées par `relates` (deux sens)', () => {
+    expect(items().filter((i) => i.typeKey === 'execution' && i.deletedAt === null).map((i) => i.state)).toEqual(['en_echec', 'reussie', 'a_executer', 'abandonnee']);
     const f = failedExecutions(def, config, items(), [link('r1', 'x1', 'relates'), link('x1', 'r3', 'relates'), link('r2', 'x1', 'depends_on')]);
     expect(f.map((x) => [x.ref, x.testId, x.campaignId])).toEqual([['EXE-1', 't1', 'c1']]);
     expect(f[0]!.reserves.map((x) => [x.ref, x.status])).toEqual([
@@ -167,6 +180,19 @@ describe('Recette : exécutions en échec, réserve proposée, réserves bloquan
     expect(pvBlockingReserves(def, config, items(), 'c1', links).map((i) => i.ref)).toEqual(['RS-2', 'RS-5']);
     const lifted = items().map((i) => (i.id === 'r2' || i.id === 'r5' ? { ...i, state: 'levee' } : i));
     expect(pvBlockingReserves(def, config, lifted, 'c1', links)).toEqual([]);
+  });
+
+  it('réserves reliées seulement par lien (hors champ de campagne) : listées et comptées à part, une seule règle avec la garde', () => {
+    const cfg = { ...config, reserves: { typeKey: 'reserve' } };
+    const links = [link('r5', 'x1', 'relates'), link('x1', 'r3', 'relates'), link('r1', 'c1', 'relates'), link('r4', 'x2', 'relates')];
+    // Sans champ de campagne : aucune réserve n'est « de la campagne » ; celles reliées à c1 ou à l'une de ses exécutions comptent.
+    expect(linkedOnlyReserves(def, cfg, items(), 'c1', links).map((i) => i.ref)).toEqual(['RS-1', 'RS-3', 'RS-5']);
+    expect(linkedReserveCounts(def, cfg, items(), 'c1', links)).toEqual({ open: 1, blocked: 1 });
+    expect(pvBlockingReserves(def, cfg, items(), 'c1', links).map((i) => i.ref)).toEqual(['RS-5']);
+    // Avec le champ : une réserve déjà de la campagne n'est pas comptée deux fois.
+    expect(linkedOnlyReserves(def, config, items(), 'c1', links).map((i) => i.ref)).toEqual(['RS-5']);
+    expect(linkedReserveCounts(def, config, items(), 'c1', links)).toEqual({ open: 0, blocked: 1 });
+    expect(linkedReserveCounts(def, config, items(), 'c1', [])).toEqual({ open: 0, blocked: 0 });
   });
 
   it('phrase du refus : nombre accordé et références', () => {
