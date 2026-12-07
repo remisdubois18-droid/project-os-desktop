@@ -308,9 +308,23 @@ describe('L2.4-c à L2.4-g — jugement d’un porteur (une seule règle, lue pa
   it('visa de la version courante : V1 visée puis V2 créée → manquant sur V2, « visé en version 1 seulement » ; V2 visée → preuve V2', () => {
     const lucie = role('Lucie', 'acc_lucie');
     expect(carrierEvidence(VISA, true, facts({ circuits: [visa(1, 'favorable')] }), lucie)).toEqual({ gaps: [], version: 1 });
-    const v2 = facts({ versions: 2, currentVersion: 2, circuits: [visa(1, 'favorable', 'acc_lucie', 'Lucie', 'closed')] });
-    expect(carrierEvidence(VISA, true, v2, lucie).gaps[0]!.text).toBe('visa de Lucie (« Sponsor ») manquant sur la version 2, visé en version 1 seulement');
+    // V2 validée (repassée à « fait ») mais pas encore visée.
+    const v2 = facts({ versions: 2, currentVersion: 2, lastValidatedVersion: 2, circuits: [visa(1, 'favorable', 'acc_lucie', 'Lucie', 'closed')] });
+    expect(carrierEvidence(VISA, true, v2, lucie).gaps.map((g) => g.text)).toEqual(['visa de Lucie (« Sponsor ») manquant sur la version 2, visé en version 1 seulement']);
     expect(carrierEvidence(VISA, true, { ...v2, circuits: [visa(2, 'favorable_with_reserves'), ...v2.circuits!] }, lucie)).toEqual({ gaps: [], version: 2 });
+  });
+
+  it('relecture de j2 — visas = version identifiée + visas : sans version validée, ou V2 visée mais à examiner, pas de preuve', () => {
+    const lucie = role('Lucie', 'acc_lucie');
+    // Passé à « fait » avant le dépôt du fichier, puis V1 visée : le niveau « version » le refuse, le niveau « visas » aussi.
+    const avantFichier = facts({ lastValidatedVersion: null, circuits: [visa(1, 'favorable')] });
+    expect(carrierEvidence(VISA, true, avantFichier, lucie)).toEqual({ gaps: [{ kind: 'validation', text: 'aucune version validée : passé à « fait » avant le dépôt du fichier' }], version: null });
+    expect(carrierEvidence({ evidence: { level: 'visa', visaRoles: ['sponsor'], visaOf: 'validated' } }, true, avantFichier, lucie).version).toBeNull();
+    // V2 arrivée après la validation de V1, visée, pas encore validée : à examiner.
+    const v2Visee = facts({ versions: 2, currentVersion: 2, lastValidatedVersion: 1, circuits: [visa(2, 'favorable')] });
+    expect(carrierEvidence(VISA, true, v2Visee, lucie)).toEqual({ gaps: [{ kind: 'review', text: 'version 2 à examiner, la version validée est la 1' }], version: null });
+    // Visas de la version validée : la V2 ne change rien (choix de l'auteur, L2.4-g).
+    expect(carrierEvidence({ evidence: { level: 'visa', visaRoles: ['sponsor'], visaOf: 'validated' } }, true, facts({ versions: 2, currentVersion: 2, circuits: [visa(1, 'favorable')] }), lucie)).toEqual({ gaps: [], version: 1 });
   });
 
   it('visa de la version validée : la V1 validée et visée reste la preuve après une V2', () => {
@@ -347,5 +361,26 @@ describe('L2.4-c à L2.4-g — jugement d’un porteur (une seule règle, lue pa
     expect(avec[0]).toMatchObject({ provided: true, providedIds: [a.id], evidence: { level: 'file', gaps: [], proof: { itemId: a.id, version: 1 } } });
     // Sans sources (module absent) : jamais fourni.
     expect(deliverableStatuses(model, [a])[0]!.provided).toBe(false);
+  });
+
+  it('relecture de j2 (D-267) — raison selon le lecteur : faits, sans les faits (texte de l’écran), texte gardé avec une décision', () => {
+    const d: Souple = structuredClone(DEF);
+    d.projectRoles = [{ key: 'sponsor', label: 'Sponsor' }];
+    d.deliverables = [{ id: 'doc_pv', label: 'Procès-verbal de recette', phase: 'cadrage', point: 'pt_recette', typeKey: 'livrable', obligation: 'required', evidence: { level: 'visa', visaRoles: ['sponsor'] } }];
+    const model = interpretMethod(d as MethodDefinition);
+    const a = item({ state: 'valide' });
+    const sources: EvidenceSources = { documents: new Map([[a.id, facts({ circuits: [visa(1, 'unfavorable')] })]]), role: role('Lucie', 'acc_lucie').role };
+    const statuses = statusesAt(deliverableStatuses(model, [a], undefined, undefined, sources), { kind: 'point', phaseKey: 'cadrage', pointId: 'pt_recette' });
+    expect(statuses[0]!.evidence.gapsWithoutFacts.map((g) => g.kind)).toEqual(['unreadable']);
+    const lu = deliverablesCheck(statuses)!;
+    expect(lu.detail).toBe('0 sur 1 fourni. Manquant : « Procès-verbal de recette » (visa défavorable de Lucie (« Sponsor ») sur la version 1).');
+    const sansFaits = deliverablesCheck(statuses, 'withoutFacts')!;
+    expect(sansFaits).toMatchObject({ ok: false, detail: '0 sur 1 fourni. Manquant : « Procès-verbal de recette » (pièce non vérifiable avec vos droits ou sur ce poste).' });
+    // Même texte que l'écran pour ce compte (lectures refusées : aucun fait).
+    expect(sansFaits.detail).toBe(deliverablesCheck(statusesAt(deliverableStatuses(model, [a], undefined, undefined, { ...sources, documents: new Map() }), { kind: 'point', phaseKey: 'cadrage', pointId: 'pt_recette' }))!.detail);
+    const garde = deliverablesCheck(statuses, 'record')!;
+    expect(garde.detail).toBe('0 sur 1 fourni. Manquant : « Procès-verbal de recette » (preuve exigée : visas nominatifs).');
+    expect(isItemCheckDetail(garde.detail)).toBe(true);
+    for (const t of [sansFaits.detail, garde.detail]) for (const secret of ['Lucie', 'défavorable', 'version']) expect(t).not.toContain(secret);
   });
 });
