@@ -4,7 +4,7 @@
  */
 import type { CheckResult, ExpectedObligationView, FieldValues, Item, LeftBehindDecision, LeftBehindItem, MilestoneDecisionKind } from '../contracts/entities';
 import type { FieldDef, MethodDefinition } from '../contracts/method';
-import type { ConditionalRule, Deliverable, ExpectedMeeting, MethodRuleCondition, PointState } from '../contracts/method-v2';
+import type { ConditionalRule, Deliverable, DeliverableEvidence, EvidenceLevel, ExpectedMeeting, MethodRuleCondition, PointState, VisaTarget } from '../contracts/method-v2';
 import { evaluateCondition } from './conditions';
 import { formatDateFr, isIsoDate, toIsoDate } from './dates';
 import { findState, findWorkflow } from './method-model';
@@ -46,6 +46,11 @@ export interface DeliverableStatus {
   providedIds: string[];
   /** Porteurs encore en cours : ni « Abandonné » ni « Annulé » (catégorie « annulé »). Sans eux, le document peut être recréé. */
   openCarrierIds: string[];
+  /**
+   * Preuve exigée au jalon (mandat D-288, L2.4) : niveau, ce qui manque sur l'élément examiné et la version qui fait preuve. Niveau
+   * « déclaration simple » (membre absent) : `gaps` vide, `proof` nul, comme avant.
+   */
+  evidence: EvidenceStatus;
 }
 
 export const DELIVERABLES_CHECK_MESSAGE = 'Documents obligatoires fournis';
@@ -85,8 +90,18 @@ export function providesDeliverable(def: MethodDefinition, deliverable: Delivera
 }
 const isCarrier = (d: Deliverable, item: Item): boolean => !item.deletedAt && item.methodElement === d.id && item.typeKey === d.typeKey;
 
-/** État de chaque document attendu : un seul parcours des éléments, quel que soit le nombre de documents. */
-export function deliverableStatuses(model: MethodModel, items: readonly Item[], rules?: RuleResolution, obligations: readonly DeliverableObligation[] = deliverableObligations(model, rules)): DeliverableStatus[] {
+/**
+ * État de chaque document attendu : un seul parcours des éléments, quel que soit le nombre de documents. `sources` (mandat D-288, L2.4) :
+ * faits des pièces et des visas, lus seulement pour un document dont la méthode exige plus qu'une déclaration ; sans eux, un tel
+ * document n'est jamais fourni (repli fermé : « pièce non vérifiable »).
+ */
+export function deliverableStatuses(
+  model: MethodModel,
+  items: readonly Item[],
+  rules?: RuleResolution,
+  obligations: readonly DeliverableObligation[] = deliverableObligations(model, rules),
+  sources?: EvidenceSources,
+): DeliverableStatus[] {
   const byDocument = new Map<string, Item[]>();
   for (const item of items) {
     if (!item.methodElement || item.deletedAt) continue;
@@ -95,11 +110,189 @@ export function deliverableStatuses(model: MethodModel, items: readonly Item[], 
     else byDocument.set(item.methodElement, [item]);
   }
   return obligations.map((obligation) => {
-    const carriers = (byDocument.get(obligation.deliverable.id) ?? []).filter((i) => isCarrier(obligation.deliverable, i));
-    const provided = carriers.filter((i) => providesDeliverable(model.definition, obligation.deliverable, i));
+    const d = obligation.deliverable;
+    const carriers = (byDocument.get(d.id) ?? []).filter((i) => isCarrier(d, i));
+    const done = carriers.filter((i) => providesDeliverable(model.definition, d, i));
     const open = carriers.filter((i) => findState(findWorkflow(model.definition, i.typeKey), i.state)?.category !== 'cancelled');
-    return { obligation, provided: provided.length > 0, carrierIds: carriers.map((i) => i.id), providedIds: provided.map((i) => i.id), openCarrierIds: open.map((i) => i.id) };
+    const level = evidenceOf(d).level;
+    if (level === 'state') {
+      return { obligation, provided: done.length > 0, carrierIds: carriers.map((i) => i.id), providedIds: done.map((i) => i.id), openCarrierIds: open.map((i) => i.id), evidence: { level, gaps: [], proof: null } };
+    }
+    // Niveau plus exigeant : chaque porteur est jugé ; un seul qui remplit tout suffit. Sinon, ce qui manque est dit pour le porteur
+    // le plus avancé (un porteur « fait », sinon un porteur en cours) ; aucun porteur : rien à dire de plus que « Créer ce document ».
+    const verdicts = carriers.map((i) => ({ item: i, v: carrierEvidence(d, done.includes(i), sources?.documents.get(i.id), sources) }));
+    const ok = verdicts.filter((x) => x.v.gaps.length === 0);
+    const shown = ok[0] ?? verdicts.find((x) => done.includes(x.item)) ?? verdicts.find((x) => open.includes(x.item));
+    return {
+      obligation,
+      provided: ok.length > 0,
+      carrierIds: carriers.map((i) => i.id),
+      providedIds: ok.map((x) => x.item.id),
+      openCarrierIds: open.map((i) => i.id),
+      evidence: { level, gaps: ok.length > 0 || !shown ? [] : shown.v.gaps, proof: ok[0] ? { itemId: ok[0].item.id, version: ok[0].v.version } : null },
+    };
   });
+}
+
+/* ------------------------------------------------------------------ Preuve exigée au jalon (mandat D-288, lot 2 point 4) */
+
+/** Ce que la preuve lit d'un circuit de visa : sa version, son état et le visa en place de chaque relecteur (BAO-21). */
+export interface EvidenceCircuit {
+  version: number;
+  state: 'open' | 'closed' | 'withdrawn';
+  reviewers: readonly { accountId: string | null; name: string; verdict: string | null }[];
+}
+/** Faits d'une pièce (l'élément document qui porte le document attendu), lus par le module Documents et le circuit de visa. */
+export interface DocumentEvidenceFacts {
+  /** Nombre de versions déposées (0 : aucun fichier). */
+  versions: number;
+  currentVersion: number | null;
+  /** Version validée (version en place au passage à « fait », D-Q6), quel que soit l'état courant ; `null` sans validation. */
+  lastValidatedVersion: number | null;
+  /** Circuits de visa du document ; absents : non lus (niveau sans visa, ou lecture refusée au compte). */
+  circuits?: readonly EvidenceCircuit[] | undefined;
+}
+/** Personne attribuée à un rôle de projet (ADR-R7) : `person` nul quand le rôle n'est pas attribué. */
+export interface EvidenceRole {
+  key: string;
+  label: string;
+  person: string | null;
+  accountId: string | null;
+}
+/** Sources de la preuve : faits par élément porteur (absent : pièce illisible pour ce compte ou sur ce poste) et rôles du projet. */
+export interface EvidenceSources {
+  documents: ReadonlyMap<string, DocumentEvidenceFacts>;
+  role(key: string): EvidenceRole;
+}
+/** Ce qui manque, et où le fournir : l'élément (son état), ses versions, ses visas, les rôles du projet, ou rien de lisible. */
+export type EvidenceGapKind = 'unreadable' | 'file' | 'state' | 'validation' | 'review' | 'role' | 'visa';
+export interface EvidenceGap {
+  kind: EvidenceGapKind;
+  text: string;
+}
+export interface EvidenceStatus {
+  level: EvidenceLevel;
+  gaps: EvidenceGap[];
+  /** Élément et version qui font preuve (version nulle au niveau « déclaration ») ; nul tant que le document n'est pas fourni. */
+  proof: { itemId: string; version: number | null } | null;
+}
+
+/** Preuve demandée par la méthode : absente = déclaration simple ; visa sans cible = version courante. */
+export function evidenceOf(d: Pick<Deliverable, 'evidence'>): { level: EvidenceLevel; visaRoles: readonly string[]; visaOf: VisaTarget } {
+  const e = d.evidence;
+  return { level: e?.level ?? 'state', visaRoles: e?.level === 'visa' ? (e.visaRoles ?? []) : [], visaOf: e?.visaOf ?? 'current' };
+}
+
+/** Un visa favorable, ou favorable avec réserves, fait preuve ; « Défavorable » et l'absence de visa, jamais (choix de la session). */
+const FAVORABLE = new Set(['favorable', 'favorable_with_reserves']);
+const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' ') === b.trim().replace(/\s+/g, ' ');
+/**
+ * Le relecteur est-il la personne attribuée au rôle ? Attribution avec compte : même compte, jamais le nom (règle de BAO-21 et
+ * d'EXT-A-3). Attribution sans compte (poste seul, ou personne sans compte) : relecteur sans compte du même nom (visa reçu inscrit).
+ */
+function isRolePerson(role: EvidenceRole, reviewer: { accountId: string | null; name: string }): boolean {
+  if (role.accountId) return reviewer.accountId === role.accountId;
+  return reviewer.accountId === null && role.person !== null && sameName(reviewer.name, role.person);
+}
+
+/** Jugement d'un porteur : ce qui manque (vide : la preuve est faite) et la version qui fait preuve. Une seule règle, lue par le noyau et par l'écran. */
+export function carrierEvidence(d: Pick<Deliverable, 'evidence'>, done: boolean, facts: DocumentEvidenceFacts | undefined, sources: Pick<EvidenceSources, 'role'> | undefined): { gaps: EvidenceGap[]; version: number | null } {
+  const { level, visaRoles, visaOf } = evidenceOf(d);
+  const gaps: EvidenceGap[] = [];
+  if (level === 'state') return { gaps: done ? [] : [{ kind: 'state', text: 'pas encore à un état « fait »' }], version: null };
+  if (!facts) {
+    gaps.push({ kind: 'unreadable', text: 'pièce non vérifiable avec vos droits ou sur ce poste' });
+    if (!done) gaps.push({ kind: 'state', text: 'pas encore à un état « fait »' });
+    return { gaps, version: null };
+  }
+  if (facts.versions === 0) gaps.push({ kind: 'file', text: 'aucun fichier déposé' });
+  if (!done) gaps.push({ kind: 'state', text: 'pas encore à un état « fait »' });
+  if (level === 'file') return { gaps, version: gaps.length === 0 ? facts.currentVersion : null };
+  const validated = facts.lastValidatedVersion;
+  if (level === 'version' || visaOf === 'validated') {
+    if (done && facts.versions > 0 && validated === null) gaps.push({ kind: 'validation', text: 'aucune version validée : passé à « fait » avant le dépôt du fichier' });
+    // Une version plus récente que la version validée reste à examiner (signal du module Documents) ; au niveau « visa de la version
+    // validée », c'est la version validée qui fait preuve, quelle que soit la suite (l'auteur de la méthode l'a choisi).
+    if (level === 'version' && done && validated !== null && facts.currentVersion !== null && facts.currentVersion > validated) {
+      gaps.push({ kind: 'review', text: `version ${facts.currentVersion} à examiner, la version validée est la ${validated}` });
+    }
+  }
+  if (level === 'version') return { gaps, version: gaps.length === 0 ? validated : null };
+  const target = visaOf === 'validated' ? validated : facts.currentVersion;
+  if (target === null) return { gaps, version: null };
+  const which = visaOf === 'validated' ? `la version validée ${target}` : `la version ${target}`;
+  if (!facts.circuits) {
+    gaps.push({ kind: 'unreadable', text: 'visas non vérifiables avec vos droits' });
+    return { gaps, version: null };
+  }
+  const live = facts.circuits.filter((c) => c.state !== 'withdrawn');
+  for (const key of visaRoles) {
+    const role = sources?.role(key) ?? { key, label: key, person: null, accountId: null };
+    if (role.person === null) {
+      gaps.push({ kind: 'role', text: `rôle « ${role.label} » non attribué` });
+      continue;
+    }
+    const mine = (c: EvidenceCircuit) => c.reviewers.filter((r) => isRolePerson(role, r));
+    const onTarget = live.filter((c) => c.version === target).flatMap(mine);
+    if (onTarget.some((r) => r.verdict !== null && FAVORABLE.has(r.verdict))) continue;
+    if (onTarget.some((r) => r.verdict === 'unfavorable')) {
+      gaps.push({ kind: 'visa', text: `visa défavorable de ${role.person} (« ${role.label} ») sur ${which}` });
+      continue;
+    }
+    // Un visa posé sur une autre version reste attaché à elle (L2.4-f) : il est cité, il ne compte pas.
+    const elsewhere = live.filter((c) => c.version !== target && c.reviewers.some((r) => isRolePerson(role, r) && r.verdict !== null && FAVORABLE.has(r.verdict))).map((c) => c.version);
+    const earlier = elsewhere.length > 0 ? `, visé en version ${Math.max(...elsewhere)} seulement` : '';
+    gaps.push({ kind: 'visa', text: `visa de ${role.person} (« ${role.label} ») manquant sur ${which}${earlier}` });
+  }
+  return { gaps, version: gaps.length === 0 ? target : null };
+}
+
+/** Faits d'une pièce tels que la fiche du document (`documents.get`) et ses circuits (`docReview.list`) les donnent : même lecture au noyau et à l'écran. */
+export function evidenceFactsOf(
+  detail: { versions: readonly unknown[]; currentVersion: number | null; lastValidatedVersion: number | null },
+  circuits?: readonly { version: number; state: EvidenceCircuit['state']; reviewers: readonly { accountId: string | null; name: string; verdict: string | null }[] }[],
+): DocumentEvidenceFacts {
+  return {
+    versions: detail.versions.length,
+    currentVersion: detail.currentVersion,
+    lastValidatedVersion: detail.lastValidatedVersion,
+    ...(circuits ? { circuits: circuits.map((c) => ({ version: c.version, state: c.state, reviewers: c.reviewers.map((r) => ({ accountId: r.accountId, name: r.name, verdict: r.verdict })) })) } : {}),
+  };
+}
+
+/** Le document attendu demande-t-il de lire ses pièces (et ses visas) ? Déclaration simple : non, rien n'est lu de plus qu'avant. */
+export const needsDocumentFacts = (d: Pick<Deliverable, 'evidence'>): boolean => evidenceOf(d).level !== 'state';
+export const needsVisaFacts = (d: Pick<Deliverable, 'evidence'>): boolean => evidenceOf(d).level === 'visa';
+
+/** Mots de l'écran pour chaque niveau de preuve (Studio, fiche de l'étape). */
+export const EVIDENCE_LABELS: Record<EvidenceLevel, string> = {
+  state: 'Déclaration simple',
+  file: 'Pièce obligatoire',
+  version: 'Version identifiée',
+  visa: 'Visas nominatifs',
+};
+export const VISA_TARGET_LABELS: Record<VisaTarget, string> = { current: 'sur la version courante', validated: 'sur la version validée' };
+
+/**
+ * Règle la preuve exigée d'un document attendu (Studio, L2.4-a). `null` ou niveau « déclaration » : le membre est retiré (forme
+ * minimale, comportement d'avant). Les rôles et la cible ne sont gardés qu'au niveau « visas ». Rôle inconnu : refus.
+ */
+export function withDeliverableEvidence(def: MethodDefinition, id: string, evidence: DeliverableEvidence | null): { def: MethodDefinition } | { refused: string } {
+  const list = def.deliverables ?? [];
+  const current = list.find((d) => d.id === id);
+  if (!current) return { refused: 'Ce document n’existe plus.' };
+  const next: Deliverable = { ...current };
+  if (!evidence || evidence.level === 'state') delete next.evidence;
+  else if (evidence.level !== 'visa') next.evidence = { level: evidence.level };
+  else {
+    const roles = [...new Set(evidence.visaRoles ?? [])];
+    const known = new Set((def.projectRoles ?? []).map((r) => r.key));
+    // Un rôle déjà cité puis retiré de la méthode reste cité (jamais effacé en silence : la validation le signale) ; un rôle neuf doit exister.
+    const before = new Set(evidenceOf(current).visaRoles);
+    if (roles.some((r) => !known.has(r) && !before.has(r))) return { refused: 'Ce rôle de projet n’existe pas dans la méthode.' };
+    next.evidence = { level: 'visa', visaRoles: roles, ...(evidence.visaOf === 'validated' ? { visaOf: 'validated' as const } : {}) };
+  }
+  return { def: { ...def, deliverables: list.map((d) => (d.id === id ? next : d)) } };
 }
 
 export type CheckpointSelector = { kind: 'point'; phaseKey: string; pointId: string } | { kind: 'exit'; phaseKey: string } | { kind: 'closure' };
@@ -121,7 +314,9 @@ export function statusesAt<S extends { obligation: { checkpoint: Checkpoint } }>
 export function deliverablesCheck(statuses: readonly DeliverableStatus[]): CheckResult | null {
   const required = statuses.filter((s) => s.obligation.required);
   if (required.length === 0) return null;
-  const missing = required.filter((s) => !s.provided).map((s) => `« ${s.obligation.deliverable.label} »${lateWords(s.obligation.rule, 'manquant', 'devenu')}`);
+  // Preuve exigée (mandat D-288, L2.4-h) : ce qui manque est dit entre parenthèses ; au niveau « déclaration », rien n'est ajouté (texte d'avant).
+  const why = (s: DeliverableStatus) => (s.evidence.gaps.length > 0 ? ` (${s.evidence.gaps.map((g) => g.text).join(' ; ')})` : '');
+  const missing = required.filter((s) => !s.provided).map((s) => `« ${s.obligation.deliverable.label} »${lateWords(s.obligation.rule, 'manquant', 'devenu')}${why(s)}`);
   const provided = required.length - missing.length;
   const result: CheckResult = {
     message: DELIVERABLES_CHECK_MESSAGE,
