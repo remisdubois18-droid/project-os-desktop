@@ -26,7 +26,12 @@ PI-3 de la coordination après doc-b3 (voir « Consommateur à poser »).
 - **Espace d'équipe** : la famille n'est **jamais lue** (garde du module, `access_settings.team = '1'`, même règle que `isTeamDb`
   de `workcal/read.ts` et `isTeamSpace` de `meetings/spoken.ts`) : aucune ligne pour aucun compte, rien à filtrer ni à deviner. Une
   lecture ratée du réglage fait échouer la recherche (jamais une famille montrée par défaut).
-- Pages de versions plus courtes (100) que les autres (1 000) : un texte de version peut être long.
+- **Document géré** : même règle que le module Documents (`docContext`, `documents/service.ts`) — type présent dans la méthode **et**
+  (trait « document » **ou** fiche `document_details`, conservation d'un document dont le type a perdu le trait). Une version portée
+  par une carte ou une réunion sans fiche n'est jamais lue (reprise, réserve 3 de la relecture).
+- Pages de versions plus courtes (100) que les autres (1 000) : un texte de version peut être long. Lecture par document puis par
+  numéro de version (clé unique `document_id, version`) : une version dont le texte est **identique** à celui de la version précédente
+  du même document n'est pas relue (son résultat est repris) ; elle **garde sa ligne** et son propre état de visas.
 - Écran : groupe « Documents » ajouté en fin ; `routeOfHit` mène à l'onglet « Documents » du projet et porte en plus `document`
   (document et version) ; les autres familles gardent exactement leur forme (`{ route, meetingId }`). `SearchDialog` dépose la demande
   par `requestDocument` (nouveau `shell/menu/document-request.ts`, sur le modèle exact de `meeting-request.ts`).
@@ -130,6 +135,101 @@ contrôle positif : l'administratrice a le PV dans `documents.search` et dans se
 Scénario de panne : `kinds` inconnu refusé (`VALIDATION`) ; plafond de 5 000 lignes atteint (5 005 versions fabriquées) : `capped`,
 50 lignes, « Voir la suite » ; aucune écriture (toutes les tables, Journal du projet, détail du document identiques avant et après).
 
+## Reprise après relecture indépendante (2026-12-07)
+
+Relecture : aucun bloquant, trois réserves. Chacune vérifiée ; essais rouges d'abord.
+
+### Réserve 1 — lenteur non mesurée : **juste**, mesurée, allègement appliqué, Demande posée
+
+Mesure à la manière de T10 (étape 12) : `tests/integration/mandat-x-s-mesure.test.ts` (nouveau, sauté hors `T10_MESURE`, n'asserte
+aucune durée). Lancer : `T10_MESURE=<fichier> npx vitest run tests/integration/mandat-x-s-mesure.test.ts`. Conteneur Linux du
+service, Node 22.23.5 ; médiane de trois passes, `search.run` complet filtre compris, mode individuel. Monde : 20 projets × 20
+documents × 5 versions d'environ 30 000 signes (2 000 versions, environ 60 millions de signes), sans carte en plus. « sans » =
+toutes les familles sauf Documents ; « avec » = toutes.
+
+| Monde | Mot | sans Documents | avec Documents, **avant** reprise | avec Documents, **après** reprise |
+|---|---|---|---|---|
+| versions toutes différentes | courant (2 000 lignes) | 13-14 ms | 2 325 ms | 2 232 ms |
+| versions toutes différentes | rare (25 lignes) | 8-12 ms | 2 188 ms | 1 864 ms |
+| versions toutes différentes | absent | 7 ms | 1 730 ms | 2 063 ms |
+| versions identiques à la précédente | courant | 7 ms | 2 474 ms | 538 ms |
+| versions identiques à la précédente | rare | 7-13 ms | 1 782 ms | 549 ms |
+| versions identiques à la précédente | absent | 10-13 ms | 1 779 ms | 467 ms |
+| espace d'équipe (administratrice) | courant | — | 7 ms | 8 ms (famille jamais lue) |
+
+Mémoire tas : 390 à 934 Mo (espace d'essai entier compris). Les écarts avant/après sur les versions différentes sont du bruit de la
+machine partagée (même travail). Coût : **environ 1 ms par version de 30 000 signes** (le pliage du texte, `searchFold`, sur tout
+le texte, à chaque recherche), linéaire.
+
+**Verdict** : le seuil [H] de 500 ms (T10-RECHERCHE-GLOBALE.md, étape 12, médiane d'un mot courant) est **dépassé d'environ quatre
+fois** dès 2 000 versions différentes ; il est atteint vers **500 versions de 30 000 signes** (environ 15 millions de signes de texte
+de versions dans l'espace). Le verdict « pas d'index » de T10 (D-111, D-113, D-122) **ne tient plus** pour un espace qui garde
+beaucoup de versions longues ; il tient pour un petit espace (50 documents × 3 versions de 20 000 signes : de l'ordre de 100 ms,
+estimé par la pente, non mesuré). La recherche est relancée à chaque pause de frappe (`SEARCH_PAUSE_MS` = 300 ms) et le serveur ne
+s'arrête pas quand une recherche est remplacée par la suivante (comportement T10 de toutes les familles, non changé ici) : sur un
+gros espace, les recherches se succèdent.
+
+**Allègement appliqué** (proposé par la relecture) : une version au texte identique à celui de la version précédente du même document
+n'est pas relue — environ quatre fois plus rapide dans ce cas (538 ms au lieu de 2 474). Il ne change rien quand chaque version change
+le texte (cas courant). **Refusé : supprimer la ligne de cette version** (« lignes en double ») : chaque version a son propre état de
+visas ; une version 2 identique à une version 1 visée doit rester trouvable comme version 2, et la version 1 comme version 1 (choix 3,
+« une ligne par version » ; essai « allègement » ci-dessous).
+
+**Demande à la coordination (DEM-X-S-1)** : décider pour la famille « Documents » entre (a) le lot **T10d** (index propre au poste,
+jamais partagé ni envoyé, décrit à l'étape 12 de T10 ; FTS5 non sondé sous Electron et Windows), (b) une **borne** écrite (par exemple
+les seules N dernières versions de chaque document, ou un budget de temps avec la phrase « recherche partielle » : décision
+d'affichage), (c) l'arrêt côté serveur d'une recherche remplacée (contrat `search.run`, T10, toutes familles), ou (d) garder l'état
+actuel avec la limite écrite. **Choix de la session, à confirmer** : (d) en attendant, le plus réversible — aucun résultat perdu, rien
+de construit ; la limite est écrite ici et dans « Limites et points ouverts ».
+
+### Réserve 2 — quatre règles non tenues : **juste**, quatre essais ajoutés
+
+- **MC** (circuit le plus récent) : essai « deux circuits sur la version 1 (le premier retiré, le second rouvert) » : la ligne dit
+  « Version 1 · 1 visa sur 1 » (second circuit). Vert sur le code d'avant (la règle était juste, non tenue) ; rouge sous MC.
+- **ME** (projet à la corbeille) : essai « projet mis à la corbeille, case cochée : état `trash` ». Vert avant ; rouge sous ME.
+- **MF** (types exclus) : remplacée par la règle alignée (réserve 3) ; essai « même règle que le module Documents » : rouge sur le code
+  d'avant (une carte « action » portant une version forgée était trouvée), rouge sous trois mutations de la règle.
+- **MG** (demande de version) : le geste d'ouverture est sorti de `SearchDialog` en une fonction unique `requestOpening`
+  (`use-search.ts`) qui dépose la demande (réunion ou version) et rend la route ; `SearchDialog` l'appelle (aucune seconde copie).
+  Essai de comportement (unit-web) : un résultat « Documents » dépose sa version, une réunion la sienne, une carte aucune. Rouge sur
+  le code d'avant (fonction absente) et sous MG. Le comportement visible ne change pas (mêmes demandes, même ordre : demande, fermeture,
+  navigation).
+
+### Réserve 3 — deux règles « document géré » : **juste sur le fond, inexacte sur une conséquence**, règle alignée
+
+Vérifié : la recherche lisait « type de la méthode et pas réunion » ; le module Documents lit « type de la méthode et (trait
+« document » ou fiche) » (`docContext`, `documents/service.ts:2826`). Écart réel : une version portée par une carte (type sans trait,
+sans fiche) était trouvée. **Inexact** : « un document géré dont le type a disparu de la méthode reste listé dans l'onglet Documents » —
+l'onglet (`documents.list`) passe par `items.list`, qui **refuse tout le projet** (`WORKSPACE_INVALID`, `core/items.ts:156`) quand un
+élément a un type absent de la méthode, et `documents.get` refuse l'élément (`VALIDATION`) ; la formule proposée
+(`type?.traits.includes('document') || fiche`) aurait donc fait trouver par la recherche un élément que le module Documents refuse. Règle
+appliquée, celle de `docContext` : `type && (type.traits.includes('document') || fiche présente)`, la fiche lue par la jointure
+`LEFT JOIN document_details` déjà présente (`d.document_id AS details_id`). `documents/service.ts` n'est pas touché ; la règle reste
+écrite deux fois (module Documents, recherche) : voir « Limites et points ouverts ».
+
+### Fichiers de la reprise
+
+`src/backend/modules/search/service.ts`, `src/backend/modules/search/sources.ts`, `src/renderer/features/search/use-search.ts`,
+`src/renderer/features/search/SearchDialog.tsx`, `tests/integration/mandat-x-s-recherche-pieces.test.ts` (+4 essais),
+`tests/unit-web/mandat-x-s-recherche-ecran.test.ts` (+1 essai, contrôle du source adapté), `tests/unit/mandat-x-s-sources.test.ts`
+(paramètres de la requête), `tests/integration/mandat-x-s-mesure.test.ts` (nouveau), cette note.
+
+### Preuves de la reprise
+
+- Rouges d'abord, sur le code d'avant la reprise (`b9ab921d9`, fichiers source remis par `git show` puis restaurés, identité
+  vérifiée par `cmp`) : 3 rouges (règle « document géré » ; `requestOpening` ×2). Sur la base `0b5c9fbb8`, tous ces essais sont
+  rouges (famille et module de demande absents, voir « Preuves »).
+- Mutations, chacune restaurée (script hors dépôt) : MC 1 rouge ; ME 1 rouge ; MF (tout type de la méthode) 1 rouge ; MF2 (fiche
+  ignorée) 1 rouge ; MF3 (ancienne règle « pas réunion ») 1 rouge ; MG 1 rouge ; MH (reprise sans comparer le texte) 7 rouges ; MI
+  (version identique sans ligne) 1 rouge.
+- Après : `mandat-x-s-recherche-pieces` 11/11, `mandat-x-s-recherche-ecran` 6/6, `mandat-x-s-sources` 5/5, `mandat-x-s-invite` 1/1.
+  Non-régression : t10-* (unit, unit-web, intégration), mandat-x-s-*, documents-natif, documents, mandat-doc-c (unit-web et
+  intégration), bao21-visa-circuit, access : 24 fichiers, 211 réussis, 3 sautés (les deux mesures T10 et la mesure X-S, hors
+  `T10_MESURE`), 0 échec.
+- `npm run typecheck` vert ; `npm run lint:boundaries` conforme.
+- e2e (écran changé : ouverture d'un résultat) : `node scripts/build.mjs` puis `run-e2e.mjs` de `mandat-x-s-recherche-pieces`,
+  `t10-recherche-globale` (ouverture de la bonne fiche, dont une réunion), `t10-comptes-limites`, `t10-cases` : 8/8.
+
 ## Limites et points ouverts
 
 - Ouverture sur la version : après PI-3 (ci-dessus). Jamais « terminé » avant l'e2e joué sur le produit assemblé.
@@ -137,3 +237,9 @@ Scénario de panne : `kinds` inconnu refusé (`VALIDATION`) ; plafond de 5 000 l
   (image, PDF scanné) n'est pas trouvé ; une version reçue d'un autre poste sans texte non plus.
 - Export du dossier (S36-a et la partie « export » de S32-b) : reporté (zone SAV-FINALISATION et EQUIPE-DROITS).
 - Windows (Q12) : non qualifié.
+- **Lenteur sur un gros espace** (reprise, réserve 1) : environ 1 ms par version de 30 000 signes, à chaque recherche ; seuil de
+  500 ms dépassé vers 500 versions longues et différentes. Demande DEM-X-S-1 à la coordination (index T10d, borne, arrêt d'une
+  recherche remplacée, ou limite écrite).
+- **Règle « document géré » écrite deux fois** (module Documents, `docContext` et `list` ; recherche, `documentRows`) : une seule
+  implémentation demanderait d'exporter un prédicat depuis le module Documents ou le noyau (`core/domain`), fichiers non attribués à
+  X-S ; l'essai « même règle que le module Documents » tient l'égalité des deux.

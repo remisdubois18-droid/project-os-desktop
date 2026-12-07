@@ -86,6 +86,8 @@ interface DocumentVersionRow {
   title: string;
   item_deleted_at: string | null;
   archived_at: string | null;
+  /** Fiche de document (`document_details`) présente : non nul ; règle « document géré » du module Documents. */
+  details_id: string | null;
 }
 
 /** Circuit de visa retenu pour une version : le plus récent ouvert sur elle (ordre des identifiants, triables dans le temps). */
@@ -393,6 +395,11 @@ export class SearchService {
    * 30 versions rendrait 30 lignes pour un mot de son titre) ; l'extrait reste celui du texte. Document supprimé ou projet à la
    * corbeille : seulement avec la case « corbeille » ; document archivé : état `archived`, que le filtre de droits ne montre qu'avec
    * la case « archivées ». L'état des visas est celui du circuit le plus récent ouvert sur **cette** version.
+   *
+   * « Document géré » : même règle que le module Documents (`docContext`, `documents/service.ts`) — un type de la méthode, portant
+   * le trait « document » ou doté d'une fiche de document (conservation d'un document dont le type a perdu le trait). Lecture par
+   * document puis par numéro de version : une version dont le texte est identique à celui de la version précédente du même document
+   * n'est pas relue (son résultat est repris) ; elle garde sa ligne, puisqu'elle a son propre état de visas.
    */
   private async documentRows(
     project: ProjectRow,
@@ -404,26 +411,23 @@ export class SearchService {
     isCapped: () => boolean,
   ): Promise<void> {
     let circuits: Map<string, VersionCircuit> | null = null;
-    let after = '';
+    let afterDocument = '';
+    let afterVersion = 0;
+    let previous: { documentId: string; text: string; fields: SearchRawField[] | null } | null = null;
     for (;;) {
-      const page = this.s.db.all<DocumentVersionRow>(SQL.documentVersionsPage, project.id, after, DOCUMENT_PAGE_SIZE);
+      const page = this.s.db.all<DocumentVersionRow>(SQL.documentVersionsPage, project.id, afterDocument, afterVersion, DOCUMENT_PAGE_SIZE);
       if (page.length === 0) return;
-      after = page[page.length - 1]!.id;
+      afterDocument = page[page.length - 1]!.document_id;
+      afterVersion = Number(page[page.length - 1]!.version);
       for (const v of page) {
         const trashed = projectDeleted || v.item_deleted_at !== null;
         if (trashed && !p.includeTrash) continue;
         const type = findType(def, v.type_key);
-        if (!type || type.traits.includes('meeting')) continue;
-        const fields: SearchRawField[] = [];
-        for (const chunk of contentChunks(v.content_text)) {
-          const m = matchText(chunk, words);
-          if (m.hits.length > 0) fields.push({ field: 'content', hits: m.hits, snippet: m.snippet });
-        }
-        if (fields.length === 0) continue;
-        // Le titre complète les mots ; l'extrait reste celui du texte de la version.
-        const title = matchText(v.title, words);
-        if (title.hits.length > 0) fields.push({ field: 'content', hits: title.hits, snippet: fields[0]!.snippet });
-        if (!covers(fields, words.length)) continue;
+        if (!type || (!type.traits.includes('document') && v.details_id === null)) continue;
+        const same: boolean = previous !== null && previous.documentId === v.document_id && previous.text === v.content_text;
+        const fields: SearchRawField[] | null = same && previous ? previous.fields : versionFields(v, words);
+        previous = { documentId: v.document_id, text: v.content_text, fields };
+        if (!fields) continue;
         circuits ??= this.versionCircuits(project.id);
         const circuit = circuits.get(v.id);
         const state: SearchState = trashed ? 'trash' : v.archived_at !== null ? 'archived' : null;
@@ -439,7 +443,7 @@ export class SearchService {
           state,
           projectDeleted,
           updatedAt: v.created_at,
-          fields,
+          fields: [...fields],
         })) return;
       }
       if (isCapped()) return;
@@ -496,6 +500,22 @@ export class SearchService {
 }
 
 /** Les champs trouvés couvrent-ils tous les mots ? (le filtre de droits le redécide sur les seuls champs lisibles) */
+/**
+ * Champs trouvés dans une version (X-S) : son texte, lu en morceaux, et le titre du document, qui complète les mots sans faire trouver
+ * seul ; l'extrait reste celui du texte. `null` : la version n'est pas trouvée.
+ */
+function versionFields(v: Pick<DocumentVersionRow, 'content_text' | 'title'>, words: readonly string[]): SearchRawField[] | null {
+  const fields: SearchRawField[] = [];
+  for (const chunk of contentChunks(v.content_text)) {
+    const m = matchText(chunk, words);
+    if (m.hits.length > 0) fields.push({ field: 'content', hits: m.hits, snippet: m.snippet });
+  }
+  if (fields.length === 0) return null;
+  const title = matchText(v.title, words);
+  if (title.hits.length > 0) fields.push({ field: 'content', hits: title.hits, snippet: fields[0]!.snippet });
+  return covers(fields, words.length) ? fields : null;
+}
+
 function covers(fields: readonly SearchRawField[], wordCount: number): boolean {
   const seen = new Set<number>();
   for (const f of fields) for (const h of f.hits) seen.add(h.word);
