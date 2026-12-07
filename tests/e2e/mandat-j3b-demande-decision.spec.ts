@@ -100,7 +100,7 @@ test('demande de décision du Go MEP : message prêt à copier, presse-papiers r
   await expect(apercu).toContainText('visa de Marie Martin (« Sponsor ») manquant sur la version 2');
   await expect(dialog.locator('[data-decision-request="attach"]')).toContainText('Exporter une copie (.docx)…');
   // Le texte reste sélectionnable.
-  expect(await apercu.evaluate((el) => getComputedStyle(el).userSelect)).not.toBe('none');
+  expect(await apercu.evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { userSelect: string } }).getComputedStyle(el).userSelect)).not.toBe('none');
 
   // 3. « Copier » : le presse-papiers, relu par le processus principal, contient le message.
   await dialog.getByRole('button', { name: 'Copier', exact: true }).click();
