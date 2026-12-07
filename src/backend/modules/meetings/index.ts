@@ -14,14 +14,13 @@ import { exportMinutes } from './minutes-export';
 import { MeetingService } from './service';
 import { deriveSlideDeckPdf, PreviewStore } from '../documents/conversions';
 import { slideEffects } from '../documents/pptx';
-import { IMAGE_MAX_PIXELS, imageDimensions, isPdfHeader, readVerifiedBytes, sniffImage } from '../documents/view';
+import { verifiedPdfOrImage } from '../documents/view';
 import { viewKindOf } from '../../../core/documents/view-formats';
 import { lstatSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 
 type SlideDeckResult = MeetingsApi['meetings.slideDeck']['result'];
-const UNREADABLE = 'Ce fichier n’a pas pu être lu : il est abîmé ou n’est pas du format annoncé.';
 
 /**
  * Mandat D-288, B-4 (L2bis-D4 ; question ouverte 1 de B-1) : pièce PDF ou image jointe à la réunion, rendue **sans
@@ -30,22 +29,11 @@ const UNREADABLE = 'Ce fichier n’a pas pu être lu : il est abîmé ou n’est
  * octets et conforme à l'extension (`sniffImage`), plafond de pixels (`IMAGE_MAX_PIXELS`).
  */
 function pdfOrImageDeck(row: { id: string; file_name: string; sha256: string }, path: string, kind: 'pdf' | 'image'): SlideDeckResult {
-  const bytes = readVerifiedBytes(path, row.sha256, row.file_name);
-  const base = { attachmentId: row.id, path, converter: '', pdfBase64: bytes.toString('base64') };
-  if (kind === 'pdf') {
-    if (!isPdfHeader(bytes)) throw new PosError('VALIDATION', UNREADABLE, { fileName: row.file_name });
-    return { ...base, kind: 'pdf' };
-  }
-  // Type annoncé par l'extension (liste de `viewKindOf` : .png, .jpg, .jpeg, .gif, .webp), puis contrôlé sur les octets.
-  const ext = extname(row.file_name).toLowerCase();
-  const announced = ext === '.jpg' ? 'image/jpeg' : `image/${ext.slice(1)}`;
-  const sniffed = sniffImage(bytes);
-  if (!sniffed || sniffed !== announced) throw new PosError('VALIDATION', UNREADABLE, { fileName: row.file_name });
-  const dims = imageDimensions(bytes);
-  if (dims && dims.width * dims.height > IMAGE_MAX_PIXELS) {
-    throw new PosError('UNSUPPORTED', `Cette image est trop grande pour être projetée (plus de 100 millions de pixels : ${dims.width} × ${dims.height}). La pièce est conservée en entier ; ouvrez-la dans l’éditeur du poste.`, { fileName: row.file_name, ...dims });
-  }
-  return { ...base, kind: 'image', imageType: sniffed };
+  // Même contrôle que la visionneuse des documents (`verifiedPdfOrImage`, une seule règle) ; seuls les mots du refus d'une image
+  // trop grande disent « projetée » et « pièce ».
+  const checked = verifiedPdfOrImage(path, row.sha256, row.file_name, kind, (d) => `Cette image est trop grande pour être projetée (plus de 100 millions de pixels : ${d.width} × ${d.height}). La pièce est conservée en entier ; ouvrez-la dans l’éditeur du poste.`);
+  const base = { attachmentId: row.id, path, converter: '', pdfBase64: checked.bytes.toString('base64') };
+  return checked.kind === 'pdf' ? { ...base, kind: 'pdf' } : { ...base, kind: 'image', imageType: checked.imageType };
 }
 
 /** Effets non restitués d'une présentation `.pptx` (L2bis-D10) ; lecture impossible ou autre format : champ absent. */

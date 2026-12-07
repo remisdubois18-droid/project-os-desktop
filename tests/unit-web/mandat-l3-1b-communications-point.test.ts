@@ -2,7 +2,7 @@
  * MANDAT-AUTONOMIE, tranche l3-1b (D-288 ; L3.8-a, Demande BAO-7-D6) — onglet « Communications » ouvert sur un point choisi.
  * Rendu statique (`react-dom/server`, sans DOM) : la liste (`useQuery`), le droit d'écrire (`useCanWrite`) et le point lu
  * (`useChosenPoint`) sont remplacés par des valeurs données ; `loadChosenPoint` (lecture du point) et le passage
- * `prepareReportOf` / `takePreparedOpening` (`features/types.ts`) sont essayés tels quels.
+ * le paramètre d'ouverture de l'onglet (`showTab('communications', { reportId })`) est gardé par lecture des sources.
  * - ouvert sur un point : la copie du projet du standard « rapport_comite » non archivée est sélectionnée, et le bandeau dit
  *   « Rapport du point du JJ/MM/AAAA » ; sans copie, « Modèle standard » est déjà réglé sur ce standard (« Ajouter ce standard ») ;
  * - point disparu ou illisible (panne, accès limité) : le bandeau le dit, aucune date, et `report.latest` n'est jamais appelé ;
@@ -52,7 +52,12 @@ vi.mock('../../src/renderer/features/communications/data', async (original) => (
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { CommunicationsTab } = await import('../../src/renderer/features/communications/CommunicationsTab');
 const { loadChosenPoint, reportStandardCopy } = await import('../../src/renderer/features/communications/data');
-const { prepareReportOf, takePreparedOpening } = await import('../../src/renderer/features/types');
+
+// Lecture des sources (le projet web n'a pas les types de Node : import par nom variable, comme `w5-1-gardes-navigation`).
+const nodeFs = 'node:fs';
+const { readFileSync } = (await import(nodeFs)) as { readFileSync(f: string, e: 'utf8'): string };
+const nodeUrl = 'node:url';
+const { fileURLToPath } = (await import(nodeUrl)) as { fileURLToPath(u: URL): string };
 
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, '’').replace(/&quot;/g, '"').replace(/\s+/g, ' ');
 const ctxOf = (opening?: { reportId: string }) => ({ project: { id: 'p', name: 'Projet COPIL', code: null }, showTab: () => undefined, ...(opening ? { opening } : {}) }) as never;
@@ -174,20 +179,14 @@ describe('mandat-l3-1b — ouvert directement : comportement d’avant', () => {
   });
 });
 
-describe('mandat-l3-1b — paramètre d’ouverture (`prepareReportOf`, `takePreparedOpening`)', () => {
-  it('pris par la page projet dans le même geste, une seule fois, pour ce projet seul', async () => {
-    prepareReportOf('p', 'r1');
-    expect(takePreparedOpening('p')).toEqual({ reportId: 'r1' });
-    expect(takePreparedOpening('p')).toBeUndefined();
-    prepareReportOf('p', 'r2');
-    expect(takePreparedOpening('autre')).toBeUndefined();
-    expect(takePreparedOpening('p')).toBeUndefined();
-  });
-
-  it('non pris dans le geste : oublié à sa fin (aucun délai où une ouverture directe le reprendrait)', async () => {
-    prepareReportOf('p', 'r1');
-    await Promise.resolve();
-    expect(takePreparedOpening('p')).toBeUndefined();
+describe('mandat-l3-1b — paramètre d’ouverture de l’onglet (passage de la coordination à l’intégration)', () => {
+  it('« Préparer le rapport » passe le point à `showTab`, sans aucun état de module (aucun délai où une ouverture directe le reprendrait)', () => {
+    const read = (rel: string) => readFileSync(fileURLToPath(new URL(`../../src/renderer/features/${rel}`, import.meta.url)), 'utf8');
+    expect(read('reports/ReportsTab.tsx')).toContain("ctx.showTab('communications', { reportId: r.id })");
+    const types = read('types.ts');
+    expect(types).not.toMatch(/export function (prepareReportOf|takePreparedOpening)\b/);
+    expect(types).not.toMatch(/^let /m);
+    expect(read('projects/ProjectPage.tsx')).not.toContain('takePreparedOpening');
   });
 
   it('copie du standard : la plus récente non archivée (ordre de la liste), sinon aucune', () => {

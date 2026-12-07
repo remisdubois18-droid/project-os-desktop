@@ -52,7 +52,7 @@ import type { Item, Project } from '../../../core/contracts/entities';
 import { computeProgressMeasures, type ProgressMeasures } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { PosError } from '../../../core/contracts/errors';
-import { standardCommunication, type CommunicationTemplate } from '../../../core/communications';
+import { REPORT_STANDARD_KEY, reportStandardCopy, standardCommunication, type CommunicationTemplate } from '../../../core/communications';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { documentXmlOf, minimalPackageParts } from '../../../core/documents/wordml-build';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -455,13 +455,13 @@ export class ReportService {
   private async reportTemplate(projectId: string): Promise<CommunicationTemplate> {
     if (this.may('communications.list', projectId)) {
       try {
-        const own = (await this.app.call('communications.list', { projectId })).find((c) => c.standardKey === 'rapport_comite');
+        const own = reportStandardCopy(await this.app.call('communications.list', { projectId }));
         if (own) return { title: own.title, subject: own.subject, body: own.body };
       } catch {
         /* texte fourni */
       }
     }
-    const std = standardCommunication('rapport_comite');
+    const std = standardCommunication(REPORT_STANDARD_KEY);
     if (!std) throw new PosError('NOT_FOUND', 'Le texte « Rapport d’avancement ou de comité » est introuvable.');
     return std;
   }

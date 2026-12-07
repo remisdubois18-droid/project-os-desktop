@@ -25,6 +25,11 @@ const MODULE_IMPORT_EXCEPTIONS = [
   { from: 'backend/modules/backup/audit.ts', to: 'backend/modules/sync/station.ts', names: ['retiredStationEventRanges', 'RetiredStationEventRange'] },
   // D-42 (SCR-E5b) : le module des réunions dérive le PDF d'une pièce jointe par le convertisseur facultatif du module des documents.
   { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/conversions.ts', names: ['PreviewStore', 'deriveSlideDeckPdf'] },
+  // Mandat D-288, B-4 (L2bis-D4, D10) : une pièce PDF ou image jointe à la réunion est projetée avec le contrôle unique de la visionneuse des
+  // documents (`verifiedPdfOrImage`) ; les effets non restitués d'une présentation sont relevés par le lecteur des paquets. Jamais recopiés.
+  // Passage accordé le 2026-12-07 par ORCH (mandat D-288, CTRL-5, CH-331).
+  { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/view.ts', names: ['verifiedPdfOrImage'] },
+  { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/pptx.ts', names: ['slideEffects'] },
   // F1A (fichier du projet) : la sélection des lignes d'un projet lit les portées déclarées des tables et les données propres
   // au poste par les fonctions de K, sans les recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
   { from: 'backend/modules/projectfile/select.ts', to: 'backend/modules/sync/scopes.ts', names: ['scopedTables'] },

@@ -94,7 +94,9 @@ beforeEach(() => {
 describe('éditeur du dossier : aucune lecture du budget', () => {
   it('garde de source : aucune méthode `finance.*`, aucun bouton « reprendre du budget »', () => {
     for (const src of sources) {
-      expect(src).not.toMatch(/['"`]finance\.[a-zA-Z]/);
+      // Mandat D-288, tranche x-d (EXT-D4) : seuls la lecture du droit sans trace et l'appel gardé de « Rapprocher du budget »
+      // (bouton, jamais au rendu) sont permis ; toute autre méthode `finance.*` reste interdite (retouche de la coordination).
+      expect(src.replace(/(permissionFor|callIfAllowed)\('finance\.budget'/g, '')).not.toMatch(/['"`]finance\.[a-zA-Z]/);
       expect(src).not.toMatch(/reprendre du budget|repris du budget le/i);
     }
   });

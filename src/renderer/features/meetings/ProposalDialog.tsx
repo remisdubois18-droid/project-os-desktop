@@ -11,6 +11,7 @@ import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { AlertList } from '../projects/AlertList';
 import { proposableTypes, useRunner } from './common';
+import { presentedNow } from './SlidesPane';
 
 export function ProposalDialog({
   ctx,
@@ -59,7 +60,12 @@ export function ProposalDialog({
     e.preventDefault();
     const fields = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null && v !== ''));
     const r = await run(
-      () => call('meetings.createProposal', { meetingId, ...(agendaId ? { agendaId } : {}), targetTypeKey: typeKey, title, fields, ...(source.trim() ? { excerpt: source } : {}) }),
+      () => {
+        // Mandat D-288, B-4 (L2bis-E1) : une proposition faite pendant la projection d'une pièce de la réunion garde la pièce et la
+        // diapositive projetées (provenance) ; rien quand rien n'est projeté ou qu'un document du projet l'est (retouche de la coordination).
+        const presented = presentedNow(meetingId);
+        return call('meetings.createProposal', { meetingId, ...(agendaId ? { agendaId } : {}), targetTypeKey: typeKey, title, fields, ...(source.trim() ? { excerpt: source } : {}), ...(presented ? { presented } : {}) });
+      },
       `Proposition enregistrée (${type?.label ?? 'élément'}) : en attente d’examen`,
     );
     if (r) onClose();
