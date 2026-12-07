@@ -31,3 +31,19 @@
 ### 2026-12-07 — ouverture
 Révisions : `main` `c08da9a7e` ; `claude/orch-sauvegarde` `ea8516a99` (base) ; vérification complète g93 sur `d0f84ced7` (e2e 838/838 ;
 vitest 1 rouge corrigé en CH-322, non rejoué en suite complète sur `ea8516a99`).
+
+### 2026-12-07 — L1-B : réunion de lancement créée une seule fois (branche `claude/mandat-l1b`)
+- **Reproduit** sur la base `c45633769` : réunion de départ prévue en « Réalisation », projet en « Cadrage ». L'assistant appelait
+  `meetings.schedule` puis `items.update` pour le rattachement. Un compte d'équipe qui peut planifier une réunion et créer un élément,
+  mais pas modifier un élément, voyait deux essais « Non créé » laisser deux réunions (R-1, R-2), toutes deux en « Cadrage ».
+- **Règle retenue : écriture atomique.** `meetings.schedule` reçoit l'étape facultative `phase` (ajout seulement), transmise à
+  `items.create` dans la transaction de la planification : même contrôle d'étape (`resolvePhase`), même défaut (étape courante), même
+  droit (celui de planifier). L'assistant n'envoie plus qu'un appel par élément (`createStarterItems`), sous une garde contre le double
+  lancement ; un élément déjà créé n'est jamais renvoyé. `StarterRequest.thenPhase` est gardé, mais obsolète (lu par
+  `tests/unit/stu-depart.test.ts`).
+- Preuves : `tests/integration/mandat-l1-reunion-unique.test.ts` (6), `tests/unit-web/mandat-l1-reunion-unique.test.ts` (5), tous
+  rouges sur la base et verts après ; `tests/e2e/mandat-l1-reunion-unique.spec.ts` (panne simulée dans le processus principal, pour
+  l'essai seulement ; « Réessayer » ; application relancée) : rouge sur la base, vert après.
+- Ligne de contrat à écrire par la coordination (`docs/CONTRACTS.md` § 8) : voir le compte rendu de la tranche.
+- Limites : l'étape « Éléments de départ » n'est pas reproposée après fermeture ou relance (comportement existant) ; `phase` n'est
+  pas versé au dossier de récupération de la synchronisation (`sync/recovery-fields.ts`, hors piste, demande à la coordination).
