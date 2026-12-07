@@ -6,11 +6,14 @@
  * son lien gardé tant que le texte fixe autour d'elle ne change pas ; contenu hors du sous-ensemble : verrouillé, montré avec son
  * motif, gardé tel quel. Le produit ne remplit jamais une décision, une date ni un signataire : un marqueur de valeur absente
  * s'affiche comme un champ vide à saisir par une personne. Exports DOCX (copie à l'identique) et PDF (impression interne).
+ * Tranche Doc-H (S15-b) : sur un refus pour version concurrente, « Comparer et fusionner » ouvre `NativeMergePanel` (brouillon et
+ * version arrivée comparés bloc par bloc à partir de la version de départ ; conflits au choix de la personne ; nouvelle version).
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { NativeBlock, NativeDocument, NativeEditBlock, NativeLink } from '../../../core/contracts/api/documents';
+import type { NativeBlock, NativeDocument, NativeEditBlock, NativeLink, NativeSpan } from '../../../core/contracts/api/documents';
+import type { NativeMergeMine } from '../../../core/documents/native-merge';
 import { portableFileName } from '../../../core/domain/archive-paths';
-import { parseRichText } from '../../../core/domain/rich-text';
+import { parseRichText, renderPlain } from '../../../core/domain/rich-text';
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { RichEditor } from '../../components/rich-editor/RichEditor';
@@ -18,6 +21,7 @@ import { spansToMarks } from '../../components/rich-editor/marks-text';
 import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { permissionFor } from '../../components/permissions';
 import { concernsDocuments, useRunner } from './common';
+import { NativeMergePanel } from './NativeMergePanel';
 
 /** Bloc du brouillon : rang dans la version de départ (`null` : nouveau), bloc courant, modifié ou non. */
 interface DraftBlock {
@@ -58,25 +62,60 @@ function initialDraft(doc: NativeDocument): DraftBlock[] {
   }));
 }
 
+/**
+ * Demande d'un bloc du brouillon. Sans `at` : un bloc inchangé est gardé à l'octet (`keep`), un bloc modifié ou nouveau est réécrit
+ * avec son rang de départ. Avec `at` (fusion, Doc-H) : le bloc est réécrit avec ce rang dans la version arrivée (tableau identique à
+ * celui de départ : rangs de lignes gardés), ou sans aucun rang (`null` : valeurs reliées jamais rattachées à un autre texte).
+ */
+export function draftEdit(d: DraftBlock, at?: number | null): NativeEditBlock {
+  const merging = at !== undefined;
+  const start = merging ? at : d.from;
+  const from = start === null ? {} : { from: start };
+  if (!merging && !d.dirty && d.from !== null) return { kind: 'keep', from: d.from };
+  const b = d.block;
+  switch (b.kind) {
+    case 'title':
+    case 'heading':
+      return { kind: b.kind, text: b.text, ...from };
+    case 'field':
+      return { kind: 'field', label: b.label, text: b.text, ...from };
+    case 'text':
+      return d.marks !== null ? { kind: 'text', text: d.marks, marks: true, ...from } : { kind: 'text', text: b.text, ...from };
+    case 'table':
+      return { kind: 'table', columns: b.columns, rows: (b.rows as DraftRow[]).map((r) => ({ cells: r.cells, ...(r.from !== undefined && start !== null ? { from: r.from } : {}) })), ...from };
+    case 'locked':
+      return { kind: 'keep', from: start ?? 0 };
+  }
+}
+
 /** Demande d'enregistrement : un bloc inchangé est gardé à l'octet (`keep`), un bloc modifié ou nouveau est réécrit. */
 export function nativeEdits(draft: readonly DraftBlock[]): NativeEditBlock[] {
-  return draft.map((d): NativeEditBlock => {
-    const from = d.from === null ? {} : { from: d.from };
-    if (!d.dirty && d.from !== null) return { kind: 'keep', from: d.from };
+  return draft.map((d) => draftEdit(d));
+}
+
+/** Passages d'un paragraphe écrit avec les marques de l'éditeur riche (lien : « texte (adresse) », comme à l'enregistrement). */
+function spansOfMarks(marks: string): { text: string; spans: NativeSpan[] } {
+  const read = parseRichText(marks);
+  if (read.length === 1 && read[0]!.kind === 'paragraph') {
+    const spans = read[0]!.spans.map((s): NativeSpan => (s.kind === 'link' ? { kind: 'text', text: `${s.text} (${s.href})` } : { kind: s.kind, text: s.text }));
+    return { text: spans.map((s) => s.text).join(''), spans };
+  }
+  const text = renderPlain(marks);
+  return { text, spans: text ? [{ kind: 'text', text }] : [] };
+}
+
+/** Le brouillon tel que la fusion le compare (Doc-H) : chaque bloc avec son rang de départ, lignes de tableau comprises. */
+export function draftForMerge(draft: readonly DraftBlock[]): NativeMergeMine[] {
+  return draft.map((d): NativeMergeMine => {
     const b = d.block;
-    switch (b.kind) {
-      case 'title':
-      case 'heading':
-        return { kind: b.kind, text: b.text, ...from };
-      case 'field':
-        return { kind: 'field', label: b.label, text: b.text, ...from };
-      case 'text':
-        return d.marks !== null ? { kind: 'text', text: d.marks, marks: true, ...from } : { kind: 'text', text: b.text, ...from };
-      case 'table':
-        return { kind: 'table', columns: b.columns, rows: (b.rows as DraftRow[]).map((r) => ({ cells: r.cells, ...(r.from !== undefined ? { from: r.from } : {}) })), ...from };
-      case 'locked':
-        return { kind: 'keep', from: d.from ?? 0 };
+    if (b.kind === 'table') {
+      const rows = b.rows as DraftRow[];
+      return { from: d.from, block: { kind: 'table', columns: b.columns, rows: rows.map((r) => ({ cells: r.cells, links: r.links })) }, rowsFrom: rows.map((r) => r.from ?? null) };
     }
+    if (b.kind === 'text' && d.marks !== null && d.dirty) return { from: d.from, block: { kind: 'text', links: [], ...spansOfMarks(d.marks) } };
+    // Paragraphe modifié en texte simple : ses passages sont le texte saisi.
+    if (b.kind === 'text' && d.dirty) return { from: d.from, block: { ...b, spans: b.text ? [{ kind: 'text', text: b.text }] : [] } };
+    return { from: d.from, block: b };
   });
 }
 
@@ -165,6 +204,9 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const [conflict, setConflict] = useState<{ message: string; latest: number } | null>(null);
   const [other, setOther] = useState<NativeDocument | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Doc-H : version arrivée comparée au brouillon (fusion à l'écran), ou rien. */
+  const [merging, setMerging] = useState<NativeDocument | null>(null);
+  const mergeInput = useMemo(() => draftForMerge(draft), [draft]);
   const dirty = useMemo(() => draft.some((b) => b.dirty || b.from === null) || draft.length !== doc.blocks.length, [draft, doc.blocks.length]);
   const canEdit = writable && doc.editable && doc.version === doc.latestVersion;
   const canResume = writable && doc.editable;
@@ -203,6 +245,15 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
       setEditing(false);
       setOther(null);
       onShowVersion(saved.versions[saved.versions.length - 1]?.id);
+    }
+  };
+
+  /** Doc-H : relit la dernière version et ouvre la comparaison avec le brouillon (rien n'est écrit avant le choix de la personne). */
+  const openMerge = async () => {
+    const latest = await run(() => call('documents.readNative', { documentId: doc.documentId }));
+    if (latest) {
+      setOther(null);
+      setMerging(latest);
     }
   };
 
@@ -285,14 +336,37 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
           <p>{conflict.message}</p>
           <div className="documents-actions">
             <Button size="sm" disabled={busy} onClick={() => void showOther()}>Voir la version {conflict.latest}</Button>
+            <Button size="sm" disabled={busy || !canResume} onClick={() => void openMerge()} data-testid="native-merge-open">
+              Comparer et fusionner
+            </Button>
             <Button size="sm" variant="primary" disabled={busy || !canResume} onClick={() => void save(conflict.latest)}>
               Enregistrer mon brouillon comme version {conflict.latest + 1}
             </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setConflict(null); setEditing(false); setDraft(initialDraft(doc)); }}>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setConflict(null); setMerging(null); setEditing(false); setDraft(initialDraft(doc)); }}>
               Abandonner mon brouillon
             </Button>
           </div>
         </div>
+      )}
+      {merging && (
+        <NativeMergePanel
+          key={merging.versionId}
+          base={doc}
+          mine={mergeInput}
+          theirs={merging}
+          mineEdit={(i, at) => draftEdit(draft[i]!, at)}
+          note={note}
+          writable={canResume}
+          renderBlock={(b) => <NativeReadView blocks={[b]} />}
+          onSaved={(saved) => {
+            setMerging(null);
+            setConflict(null);
+            setEditing(false);
+            onShowVersion(saved.versions[saved.versions.length - 1]?.id);
+          }}
+          onCompareAgain={() => void openMerge()}
+          onCancel={() => setMerging(null)}
+        />
       )}
       {other && (
         <div className="documents-block" data-testid="native-other" aria-label={`Version ${other.version} arrivée`}>
