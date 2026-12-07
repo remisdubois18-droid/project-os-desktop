@@ -5,11 +5,24 @@
  * même échéance par `roleDate`) puis n'en garde que l'identifiant, la référence, le titre, le type, la **catégorie** d'état
  * et l'échéance : les champs (`fields`), la phase et la clé d'état sont retirés. Aucun nom de personne n'y entre.
  */
-import { REPORT_SNAPSHOT_MAX, REPORT_TITLE_MAX, type ReportSnapshotItem } from '../contracts/api/reports';
+import {
+  REPORT_FROZEN_PARTS,
+  REPORT_REF_MAX,
+  REPORT_SNAPSHOT_MAX,
+  REPORT_TITLE_MAX,
+  type ReportFrozen,
+  type ReportFrozenEntry,
+  type ReportFrozenGaps,
+  type ReportFrozenPart,
+  type ReportFrozenRisk,
+  type ReportSnapshotItem,
+} from '../contracts/api/reports';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { snapshotItems } from '../domain/baselines';
+import { computeCockpit, type CockpitEntry } from '../domain/cockpit';
 import { stateCategory } from '../domain/method-model';
+import type { ReportScope } from './since';
 
 export type SnapshotResult = { ok: true; snapshot: ReportSnapshotItem[] } | { ok: false; message: string };
 
@@ -31,6 +44,70 @@ export function buildReportSnapshot(def: MethodDefinition, items: readonly Item[
       category: stateCategory(def, b.typeKey, b.state),
       due: b.due,
     })),
+  };
+}
+
+const LABEL_MAX = 500;
+const GAP_TEXT_MAX = 2 * REPORT_TITLE_MAX + 1000;
+const cut = (v: string, max: number) => (v.length > max ? v.slice(0, max) : v);
+const cutOrNull = (v: string | null, max: number) => (v === null ? null : cut(v, max));
+
+/** Élément du tableau de bord sans le nom du responsable (aucun nom dans un cliché), aux bornes du contrat. */
+function frozenEntry(e: CockpitEntry): ReportFrozenEntry {
+  return { id: e.id, ref: cut(e.ref, REPORT_REF_MAX), title: cut(e.title, REPORT_TITLE_MAX), typeLabel: cut(e.typeLabel, LABEL_MAX), stateLabel: cutOrNull(e.stateLabel, LABEL_MAX), date: e.date };
+}
+
+/** Ce que l'auteur d'un point lisait : `scope` (types listés, `null` : tout le projet) et `everyItem` (chaque élément de ces types). */
+export interface ReportAuthorReading {
+  scope: ReportScope;
+  everyItem: boolean;
+}
+
+/** Partie du rapport réservée à un trait de type (le tableau de bord ne la remplit qu'avec des éléments de ce trait). */
+const PART_TRAIT: Partial<Record<ReportFrozenPart, string>> = { pendingDecisions: 'decision', nextAction: 'action', nextMeeting: 'meeting', risks: 'risk' };
+
+/**
+ * Parties du rapport que l'auteur ne pouvait pas voir entières (relecture R1 de la tranche l3-1). Règle prudente, sans refaire le
+ * tableau de bord : un type que l'auteur ne lisait pas rend incomplètes les parties communes à tous les types (avancement,
+ * retards, blocages) et celles de son trait (décision, action, réunion, risque). Liste du projet sans lecture de chaque élément
+ * (`everyItem` faux) : les éléments manquants ne sont pas connus, toutes les parties le sont.
+ */
+export function authorIncompleteParts(def: MethodDefinition, author: ReportAuthorReading): ReportFrozenPart[] {
+  if (author.scope === null) return [];
+  if (!author.everyItem) return [...REPORT_FROZEN_PARTS];
+  const read = new Set(author.scope);
+  const unread = def.objectTypes.filter((t) => !read.has(t.key));
+  if (unread.length === 0) return [];
+  return REPORT_FROZEN_PARTS.filter((part) => {
+    const trait = PART_TRAIT[part];
+    return trait === undefined || unread.some((t) => (t.traits as readonly string[]).includes(trait));
+  });
+}
+
+/**
+ * Valeurs du rapport figées à la création d'un point (MANDAT-AUTONOMIE, tranche l3-1, L3.8-b) : le tableau de bord du produit
+ * (`computeCockpit`, règle unique des retards) sur les éléments que l'auteur lit, **au jour du point** ; risques ouverts et
+ * écarts déjà lus par le service sous les droits de l'auteur. Aucun nom (le responsable n'est pas gardé), aucun champ libre.
+ * Parties que l'auteur ne pouvait pas voir entières : `incompleteParts` (relecture R1), relues « à compléter » par tout lecteur.
+ */
+export function buildReportFrozen(
+  def: MethodDefinition,
+  items: readonly Item[],
+  p: { reportDate: string; phase: string | null; risks: ReportFrozenRisk[] | null; baselineGaps: ReportFrozenGaps | null; author: ReportAuthorReading },
+): ReportFrozen {
+  const c = computeCockpit(def, [...items], p.reportDate);
+  return {
+    asOf: p.reportDate,
+    phase: cutOrNull(p.phase, LABEL_MAX),
+    progressTypes: c.progress.map((t) => ({ typeKey: t.typeKey, label: cut(t.label, LABEL_MAX) })),
+    overdue: c.overdue.map(frozenEntry),
+    blocked: c.blocked.map(frozenEntry),
+    pendingDecisions: c.pendingDecisions.map(frozenEntry),
+    nextAction: c.nextAction ? frozenEntry(c.nextAction) : null,
+    nextMeeting: c.nextMeeting ? frozenEntry(c.nextMeeting) : null,
+    risks: p.risks ? p.risks.slice(0, REPORT_SNAPSHOT_MAX).map((r) => ({ id: r.id, ref: cut(r.ref, REPORT_REF_MAX), title: cut(r.title, REPORT_TITLE_MAX), level: cutOrNull(r.level, LABEL_MAX), score: r.score })) : null,
+    baselineGaps: p.baselineGaps ? { unit: p.baselineGaps.unit, lines: p.baselineGaps.lines.map((l) => ({ id: l.id, text: cut(l.text, GAP_TEXT_MAX) })) } : null,
+    incompleteParts: authorIncompleteParts(def, p.author),
   };
 }
 
