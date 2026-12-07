@@ -61,3 +61,25 @@ export function atelierRules(): Souple[] {
     { id: 'regle_fourn', label: 'Lancement si fournisseur', when: { op: 'eq', field: 'fournisseur', value: 'oui' }, then: [{ do: 'require', target: { kind: 'meeting', id: 'reu_lancement' } }] },
   ];
 }
+
+/**
+ * Tranche X-F2 du mandat D-288 (EXT-F-4b, parcours à trois profils) : l'Atelier avec un type « Jalon » (trait jalon, date et responsable),
+ * pour que le chef de projet voie dès « Mon travail » quel jalon risque de glisser. `atelier()` reste inchangée pour ses autres essais.
+ */
+export function atelierAvecJalons(key = 'user.atelier_f2'): MethodDefinition {
+  const d: Souple = atelier(key);
+  d.objectTypes.push({
+    key: 'jalon',
+    label: 'Jalon',
+    pluralLabel: 'Jalons',
+    refPrefix: 'J',
+    traits: ['milestone'],
+    workflow: 'action',
+    fields: [
+      { key: 'date_jalon', label: 'Date du jalon', type: 'date' },
+      { key: 'porteur', label: 'Porteur du jalon', type: 'person' },
+    ],
+    roles: { date: 'date_jalon', assignee: 'porteur' },
+  });
+  return d as MethodDefinition;
+}

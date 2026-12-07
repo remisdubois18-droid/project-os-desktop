@@ -11,6 +11,10 @@
  *
  * Extension F (tranche X-F1, mandat D-288) : « Décisions à prendre » commence par la fin d'étape à décider de chaque projet à étapes
  * (une ligne par projet, qui ouvre « Étapes et jalons ») ; chaque ligne dit son décideur et sa date attendue ; étapes non lues : dit.
+ *
+ * Tranche X-F2 : encart « Jalons à surveiller » (« quel jalon risque de glisser ») — jalons dépassés ou proches, sortie d'étape dépassée ou
+ * proche, jalons menacés par un prédécesseur en retard, chacun avec son projet et son responsable ; le prédécesseur (l'objet bloquant) s'ouvre
+ * depuis la ligne. Placé après « Décisions à prendre » quand la disposition enregistrée ne le connaît pas encore.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { HomeLayout } from '../../../core/ui/layout';
@@ -32,15 +36,20 @@ import {
   exitMeta,
   hasDeciding,
   hasMine,
+  hasWatching,
   loadMyWork,
   mineCoverage,
   myWorkEncarts,
+  MY_WORK_MILESTONES,
   MY_WORK_WEEK,
   nextScopeMemory,
   personKeyOf,
   rowMeta,
   scopeOf,
   scopeWork,
+  watchCoverage,
+  watchMeta,
+  watchRows,
   workRows,
   type MyWork,
   type MyWorkListKind,
@@ -55,14 +64,30 @@ const ENCART_LABELS: Record<string, string> = {
   decisions: 'Décisions à prendre',
   proposals: 'Propositions à valider',
   [MY_WORK_WEEK]: 'À faire cette semaine',
+  [MY_WORK_MILESTONES]: 'Jalons à surveiller',
 };
 
-/** Encarts à afficher, dans l'ordre de la disposition ; un encart inconnu de l'application est ignoré. */
-export function visibleEncarts(home: HomeLayout): string[] {
+/**
+ * Tous les encarts connus, dans l'ordre de la disposition, avec leur masquage ; un encart inconnu de l'application est ignoré. Un encart que
+ * la disposition ne connaît pas encore s'ajoute à la fin, sauf « Jalons à surveiller » (X-F2), placé juste après « Décisions à prendre »
+ * pour répondre dès l'ouverture à « quel jalon risque de glisser » (à la fin si « Décisions à prendre » n'est pas dans la disposition).
+ */
+export function orderedEncarts(home: HomeLayout): { key: string; hidden: boolean }[] {
   const known = new Set<string>(myWorkEncarts());
-  const listed = home.encarts.filter((e) => known.has(e.key));
-  const missing = myWorkEncarts().filter((k) => !listed.some((e) => e.key === k)).map((key) => ({ key, hidden: false }));
-  return [...listed, ...missing].filter((e) => !e.hidden).map((e) => e.key);
+  const out = home.encarts.filter((e) => known.has(e.key)).map((e) => ({ key: e.key, hidden: !!e.hidden }));
+  for (const key of myWorkEncarts().filter((k) => !out.some((e) => e.key === k))) {
+    const after = key === MY_WORK_MILESTONES ? out.findIndex((e) => e.key === 'decisions') : -1;
+    if (after >= 0) out.splice(after + 1, 0, { key, hidden: false });
+    else out.push({ key, hidden: false });
+  }
+  return out;
+}
+
+/** Encarts à afficher, dans l'ordre de la disposition (`orderedEncarts`). */
+export function visibleEncarts(home: HomeLayout): string[] {
+  return orderedEncarts(home)
+    .filter((e) => !e.hidden)
+    .map((e) => e.key);
 }
 
 /**
@@ -80,12 +105,8 @@ export function encartsToSave(home: HomeLayout, list: { key: string; hidden: boo
 }
 
 function Customizer({ home, onSave, onReset, onClose, canSave, reason }: { home: HomeLayout; onSave: (h: HomeLayout) => void; onReset: () => void; onClose: () => void; canSave: boolean; reason: string | null }) {
-  const initial = myWorkEncarts().map((key) => ({ key, hidden: !!home.encarts.find((e) => e.key === key)?.hidden }));
-  const ordered = [...initial].sort((a, b) => {
-    const ia = home.encarts.findIndex((e) => e.key === a.key);
-    const ib = home.encarts.findIndex((e) => e.key === b.key);
-    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-  });
+  // Même ordre que l'écran (`orderedEncarts`), chaque encart une fois.
+  const ordered = orderedEncarts(home).filter((e, i, all) => all.findIndex((x) => x.key === e.key) === i);
   const [list, setList] = useState(ordered);
   const move = (i: number, d: number) => {
     const next = [...list];
@@ -138,7 +159,7 @@ export function MyWorkPage() {
   useEffect(() => () => cancelMyWork(), []);
   // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, droits, espace
   // (MC73-UB-7) ; jamais pour une préférence d'interface.
-  const data = useQuery(() => loadMyWork(currentPerson, { stageExits: true }), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
+  const data = useQuery(() => loadMyWork(currentPerson, { stageExits: true, milestones: true }), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   // Liste complète ouverte (UI-09) : catégorie de l'encart tronqué, ou rien.
@@ -158,7 +179,8 @@ export function MyWorkPage() {
   const setChosenScope = (chosen: MyWorkScope) =>
     setMemory({ person: (loaded && personKeyOf(loaded)) ?? '', initial: nextMemory?.initial ?? null, chosen });
   // Note de repli (G2) : seulement quand, sur les données du moment, rien de ce qui est affiché ne concerne la personne.
-  const fallback = !!loaded && scope === 'all' && nextMemory?.chosen == null && loaded.activeCount > 0 && !hasMine(loaded, encarts) && !hasDeciding(loaded, encarts);
+  const fallback =
+    !!loaded && scope === 'all' && nextMemory?.chosen == null && loaded.activeCount > 0 && !hasMine(loaded, encarts) && !hasDeciding(loaded, encarts) && !hasWatching(loaded, encarts);
   const coverage = loaded ? mineCoverage(loaded) : { rights: false, errors: false };
   const w: MyWork | undefined = loaded ? scopeWork(loaded, scope) : undefined;
   const otherExist = (w?.otherCount ?? 0) > 0;
@@ -302,6 +324,62 @@ export function MyWorkPage() {
               ]
                 .filter(Boolean)
                 .join(' ')}
+            </p>
+          )}
+        </DashboardCard>
+      );
+    },
+    [MY_WORK_MILESTONES]: () => {
+      // Jalons à surveiller (X-F2, EXT-F-3) : tous affichés (aucune liste complète à ouvrir), chacun avec son projet et son responsable.
+      const rows = watchRows(w);
+      const hidden = scope === 'mine' && loaded ? watchRows(loaded).length - rows.length : 0;
+      const cov = w ? watchCoverage(w) : null;
+      const exitsUnread = w ? exitCoverage(w) : { rights: 0, errors: 0 };
+      const notes = [
+        cov && cov.dependencies.rights > 0
+          ? `Jalons menacés non vérifiés pour ${plural(cov.dependencies.rights, 'projet', 'projets')} : votre compte ne lit pas les dépendances.`
+          : null,
+        cov && cov.dependencies.errors > 0 ? `Jalons menacés non vérifiés pour ${plural(cov.dependencies.errors, 'projet', 'projets')} (erreur).` : null,
+        exitsUnread.rights > 0 ? `Sorties d’étape non vérifiées pour ${plural(exitsUnread.rights, 'projet', 'projets')} : votre compte ne lit pas les étapes.` : null,
+        exitsUnread.errors > 0 ? `Sorties d’étape non vérifiées pour ${plural(exitsUnread.errors, 'projet', 'projets')} (erreur).` : null,
+        cov?.workdays ? 'Les jours de travail ne sont pas lus par ce compte : la proximité des jalons est comptée en jours du calendrier.' : null,
+      ].filter(Boolean);
+      return (
+        <DashboardCard title="Jalons à surveiller" count={rows.length} testId="my-work-milestones">
+          {rows.length === 0 ? (
+            <p className="muted small">Aucun jalon dépassé, proche ou menacé{mineTail}.</p>
+          ) : (
+            <ul className="cockpit-list">
+              {rows.map(({ p, l }) => (
+                <li key={`${p.project.id}:${l.itemId ?? `exit:${l.phaseKey}`}`} className="cockpit-entry" {...(l.ref ? { 'data-milestone-ref': l.ref } : { 'data-milestone-exit': l.phaseKey ?? '' })}>
+                  <button type="button" className="link-button" onClick={() => (l.itemId === null ? navigate({ kind: 'project', projectId: l.projectId, tab: 'phases' }) : openItem(l.projectId, l.itemId))}>
+                    {l.ref && <span className="ref">{l.ref}</span>} {l.title}
+                  </button>
+                  <span className="small muted">{watchMeta(l)}</span>
+                  {l.threats.length > 0 && (
+                    <ul className="plain-list my-work-threats" aria-label={`Prédécesseurs en retard de ${l.ref ?? ''} ${l.title}`.replace(/\s+/g, ' ')}>
+                      {l.threats.map((t) => (
+                        <li key={t.itemId} data-threat-ref={t.ref}>
+                          <button type="button" className="link-button small" onClick={() => openItem(t.projectId, t.itemId)}>
+                            Prédécesseur en retard : <span className="ref">{t.ref}</span> {t.title}
+                          </button>
+                          <span className="small muted">{t.message}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {hidden > 0 && (
+            <p className="muted small" data-testid="my-work-milestones-others">
+              {plural(hidden, 'autre jalon à surveiller est affiché', 'autres jalons à surveiller sont affichés')} dans « Tous mes projets ».
+            </p>
+          )}
+          {notes.length > 0 && (
+            <p className="muted small" role="status" data-testid="my-work-milestones-note">
+              {notes.join(' ')}
             </p>
           )}
         </DashboardCard>
