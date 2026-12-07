@@ -639,3 +639,35 @@ export function milestoneIsEmpty(m: MilestoneDef): boolean {
   }
   return true;
 }
+
+/**
+ * Rôle décideur d'un point de validation (mandat D-288, EXT-A-10) : clé d'un rôle de projet de la méthode, ou `null` pour le retirer
+ * (le membre disparaît, jamais une chaîne vide). Information seulement, comme le décideur d'une sortie (ADR-R7 § 4) : qui peut
+ * décider ne change pas. Rôle inconnu de la méthode : refusé (la validation le refuserait à l'enregistrement).
+ */
+export function withPointDeciderRole(def: MethodDefinition, phaseKey: string, pointId: string, roleKey: string | null): { def: MethodDefinition } | { refused: string } {
+  if (roleKey !== null && !(def.projectRoles ?? []).some((r) => r.key === roleKey)) return { refused: 'Ce rôle n’existe pas dans la méthode : choisissez un rôle de projet déclaré.' };
+  const phase = def.phases.find((p) => p.key === phaseKey);
+  if (!phase?.points?.some((p) => p.id === pointId)) return { refused: 'Ce point de validation n’existe plus.' };
+  return {
+    def: mapPhase(def, phaseKey, (p) => ({
+      ...p,
+      points: (p.points ?? []).map((pt) => {
+        if (pt.id !== pointId) return pt;
+        const { deciderRole: _d, ...rest } = pt;
+        return roleKey ? { ...rest, deciderRole: roleKey } : rest;
+      }),
+    })),
+  };
+}
+
+/**
+ * Rôle décideur du jalon de clôture (EXT-A-10), même règle que pour un point. Sans jalon de clôture, choisir un rôle en crée un sans
+ * prérequis ; retirer le rôle d'un jalon qui ne porte plus rien le retire (comme l'éditeur du jalon : `milestoneIsEmpty`).
+ */
+export function withClosureDeciderRole(def: MethodDefinition, roleKey: string | null): { def: MethodDefinition } | { refused: string } {
+  if (roleKey !== null && !(def.projectRoles ?? []).some((r) => r.key === roleKey)) return { refused: 'Ce rôle n’existe pas dans la méthode : choisissez un rôle de projet déclaré.' };
+  const { deciderRole: _d, ...rest } = def.closure ?? emptyMilestone();
+  const closure: MilestoneDef = roleKey ? { ...rest, deciderRole: roleKey } : rest;
+  return { def: withClosure(def, milestoneIsEmpty(closure) ? undefined : closure) };
+}
