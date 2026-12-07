@@ -22,6 +22,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { PLACEHOLDER_RE } from '../../../core/documents/wordml';
 import type { DocumentFormatAdapter } from './adapters';
 import { relatedPart, relationshipsOf } from './pptx';
+import { plural } from '../../../core/domain/text';
 import { anonymizedCopy, checkMainType, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
@@ -305,7 +306,15 @@ function sheetTables(entries: Entry[], sheetPath: string): { ref: string; header
       const entry = entryByPartName(entries, relatedPart(sheetPath, r.target));
       const t = entry ? partText(entry) : undefined;
       if (!t) return [];
-      const root = rootElement(parseXml(t));
+      // Partie mal formée, trop profonde ou trop grande : refus expliqué (« paquet illisible »), jamais une erreur interne.
+      if (rawDepthExceeds(t)) throw depthError(entry!.name);
+      if (rawElementsExceed(t)) throw sizeError(entry!.name);
+      let root: XmlElement;
+      try {
+        root = rootElement(parseXml(t));
+      } catch (e) {
+        throw nativeInvalid(`${entry!.name} : ${e instanceof Error ? e.message : String(e)}`);
+      }
       const raw = (name: string) => root.attrs.find((a) => a.name === name)?.raw;
       return [{ ref: raw('ref') ?? '', headerRows: Number(raw('headerRowCount') ?? 1) }];
     });
@@ -359,6 +368,11 @@ export function readNativeWorkbook(entries: Entry[]): { sheets: NativeSheet[]; l
   const { grids } = nativeWorkbook(entries);
   const losses = [...SHEET_LOSSES];
   const locked = grids.filter((g) => g.locked !== null).length;
+  // Contenu calculé hors des cellules : non rafraîchi par le recalcul à l'ouverture (relecture de Doc-G).
+  const pivots = entries.filter((e) => /^xl\/pivotTables\/[^/]+\.xml$/i.test(e.name)).length;
+  const charts = entries.filter((e) => /^xl\/charts\/chart[^/]*\.xml$/i.test(e.name)).length;
+  if (pivots) losses.push(`${plural(pivots, 'tableau croisé dynamique', 'tableaux croisés dynamiques')} : ${pivots > 1 ? 'gardés' : 'gardé'} tel${pivots > 1 ? 's' : ''} quel${pivots > 1 ? 's' : ''}, non ${pivots > 1 ? 'actualisés' : 'actualisé'} ici ni par le recalcul à l’ouverture (à actualiser dans le tableur).`);
+  if (charts) losses.push(`${plural(charts, 'graphique', 'graphiques')} : valeurs affichées mises à jour seulement par le tableur.`);
   if (locked) losses.push(locked > 1 ? `${locked} feuilles ne sont pas modifiables ici (protégées, masquées ou trop grandes) : gardées à l’identique.` : '1 feuille n’est pas modifiable ici (protégée, masquée ou trop grande) : gardée à l’identique.');
   return { sheets: grids, losses };
 }

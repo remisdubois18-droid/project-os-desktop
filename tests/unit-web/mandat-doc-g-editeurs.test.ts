@@ -150,6 +150,7 @@ describe('aiguillage et points d’entrée (sources)', () => {
     expect(documentViewSource).toContain('const NATIVE_EDITABLE = /\\.(docx|pptx|xlsx)$/i;');
     expect(documentViewSource).toContain('const nativeAllowed = !!latest?.intact && NATIVE_EDITABLE.test(latest.fileName);');
     expect(documentViewSource).toContain('{v.intact && NATIVE_EDITABLE.test(v.fileName) && (');
-    expect(documentViewSource).not.toMatch(/\/\\\.docx\$\/i\.test/);
+    // Ouverture d'office d'un livrable tout juste généré (Doc-B3) : réservée au document Word.
+    expect(documentViewSource).toContain("(!native.auto || (nativeAllowed && /\\.docx$/i.test(latest?.fileName ?? '')))");
   });
 });

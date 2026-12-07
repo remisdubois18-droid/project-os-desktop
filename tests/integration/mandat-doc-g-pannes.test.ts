@@ -133,8 +133,7 @@ describe('fichiers non modifiables ici', () => {
   });
 
   it('un .pptx dont la partie principale est « avec macros » : non modifiable, motif dit', async () => {
-    const { documentId } = await importRecu('Déguisé', writeRecuPptx(join(env.root, 'deguise.pptx'), { main: PPTM_MAIN_TYPE })).catch(() => ({ documentId: null, v1: null }));
-    if (!documentId) return; // l'import refuse déjà ce fichier : rien ne peut être modifié.
+    const { documentId } = await importRecu('Déguisé', writeRecuPptx(join(env.root, 'deguise.pptx'), { main: PPTM_MAIN_TYPE }));
     const doc = await app.call('documents.readNative', { documentId });
     expect(doc.editable).toBe(false);
     expect(doc.refusal).toMatch(/sans macros/);

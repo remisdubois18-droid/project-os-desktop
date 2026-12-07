@@ -382,7 +382,7 @@ function allSlides(entries: Entry[]): { part: string; entry: Entry; hidden: bool
     if (!entry) continue;
     const notesRel = relationshipsOf(entries, entry.name).find((r) => /\/notesSlide$/.test(r.type));
     const notes = notesRel ? entryByPartName(entries, relatedPart(entry.name, notesRel.target)) : undefined;
-    out.push({ part: entry.name, entry, hidden: attr(rootElement(parsePart(entry)), 'show') === '0', notes });
+    out.push({ part: entry.name, entry, hidden: ['0', 'false'].includes(attr(rootElement(parsePart(entry)), 'show') ?? ''), notes });
   }
   return out;
 }
