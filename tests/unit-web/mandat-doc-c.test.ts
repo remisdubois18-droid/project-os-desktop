@@ -32,6 +32,14 @@ describe('commentaire rattaché à une version', () => {
     const card = render(model());
     expect(card).not.toContain('Rattacher le commentaire');
   });
+  it('page du document et fiche ouverte par-dessus : identifiants distincts ; la fiche garde les siens', () => {
+    const page = render(model({ idScope: 'document' }));
+    const card = render(model());
+    expect(page).toMatch(/<label for="comment-new-document-d1">Votre commentaire<\/label>/);
+    expect(page).toContain('data-comments-scope="document"');
+    expect(card).toMatch(/<label for="comment-new-d1">Votre commentaire<\/label>/);
+    expect(card).toContain('data-comments-scope="fiche"');
+  });
 });
 
 describe('extension d’une copie à l’identique', () => {

@@ -469,7 +469,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
         )}
       </section>
 
-      <CardComments itemId={d.item.id} projectId={ctx.project.id} deleted={!!d.item.deletedAt} topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
+      <CardComments itemId={d.item.id} projectId={ctx.project.id} deleted={!!d.item.deletedAt} idScope="document" topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
 
       {lastGenerated?.report && (
         <section className="documents-block" aria-labelledby="documents-report-title">
