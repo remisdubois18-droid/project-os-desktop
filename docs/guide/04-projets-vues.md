@@ -1217,8 +1217,9 @@ saisi, sans compte). Le Word et le PDF disent « responsable : Marie Martin », 
 « Responsable », et « Préparer le rapport » propose la relance de cette personne. Si l’action est réaffectée après le point, le point
 garde le nom du jour du point. Aucun autre nom n’est gardé (ni pour les blocages ni pour les décisions). Un point fait avant cette
 règle n’a pas ces noms : son diaporama n’a pas de colonne « Responsable » et les retards d’un responsable y restent « à compléter ».
-Vous ne voyez que le nom des éléments que vous lisez ; dans un export anonymisé, ce nom prend le même pseudonyme que dans
-l’élément. Chaque point propose aussi **Exporter en Word** et **Exporter le diaporama**. Le diaporama est une présentation PowerPoint neutre produite par le
+Vous ne voyez que le nom des éléments que vous lisez. Dans un export anonymisé, ce nom prend le même pseudonyme que dans
+l’élément ; limite : un nom saisi à la main (qui n’est pas une personne de l’équipe) puis remplacé dans l’élément reste en clair
+dans l’export anonymisé, comme il le reste déjà dans l’historique de l’élément. Chaque point propose aussi **Exporter en Word** et **Exporter le diaporama**. Le diaporama est une présentation PowerPoint neutre produite par le
 logiciel, avec les mêmes données que le rapport, une diapositive par partie : titre et météo, fait depuis le dernier point,
 avancement, retards (tableau), éléments bloqués, écarts, risques ouverts, décisions attendues, prochaines échéances. Il
 n’utilise pas le modèle PowerPoint de votre organisation : pour cela, la génération de documents depuis un modèle reste
@@ -1244,7 +1245,7 @@ créé à l’état initial de son type (« En rédaction » dans les méthodes 
 la méthode** : il **ne compte pas** dans l’encart « Avancement » ni dans les indicateurs, à l’écran, dans l’export du tableau de
 bord et dans les valeurs figées des points suivants ; la fenêtre le rappelle, et sous « Avancement » une phrase le dit (« 1 édition
 diffusée d’un point n’est pas comptée : ce n’est pas un document prévu par la méthode »). Seule une édition rangée dans un élément
-qui porte un document attendu par la méthode compterait. Si les points du projet ne peuvent pas être lus, rien n’est retiré et
+qui porte un document attendu par la méthode compterait. Si la lecture des points du projet échoue, rien n’est retiré et
 l’encart le dit. Un point fait avant cette règle garde ses comptes tels qu’ils étaient. Si un point est supprimé, ses éditions
 redeviennent des documents ordinaires et comptent de nouveau. Ne changez l’état de l’édition que si c’est votre décision ; une fois validé, une nouvelle diffusion le fait apparaître dans « Documents à examiner ». Si le rattachement échoue (point modifié entre-temps,
 par exemple), le fichier reste rangé et **Réessayer le rattachement** le rattache sans exporter ni ranger de nouveau. Dans **Voir la
