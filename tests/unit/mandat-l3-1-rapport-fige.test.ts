@@ -90,7 +90,9 @@ describe('mandat-l3-1 — L3.8-b : valeurs figées au jour du point', () => {
     expect(frozen.asOf).toBe('2026-11-19');
     expect(frozen.overdue.map((e) => e.ref)).toEqual(['A1']);
     expect(frozen.pendingDecisions.map((e) => e.ref)).toEqual(['D1']);
-    expect(JSON.stringify(frozen)).not.toContain('Zed');
+    // Tranche l3-5 (D-290 Q13) : le responsable d'un retard est gardé ; aucun autre nom.
+    expect(frozen.overdue.map((e) => e.assignee)).toEqual(['Zed Secret']);
+    expect(JSON.stringify({ ...frozen, overdue: [] })).not.toContain('Zed');
   });
 
   it('relecture réduite au lecteur : éléments, risques et écarts selon ce qu’il lit ; prochaine action illisible absente', () => {
@@ -114,7 +116,8 @@ describe('mandat-l3-1 — L3.8-b : valeurs figées au jour du point', () => {
     const ctx = pointCommunicationContext({ base: { projectName: 'Alpha', calendarOf: () => team }, reportDate: '2026-11-19', frozen, snapshot, report: null });
     expect(ctx.date).toEqual({ kind: 'text', value: '19/11/2026' });
     expect(ctx.phase).toEqual({ kind: 'text', value: 'Réalisation' });
-    expect(ctx.retards).toMatchObject({ items: ['A1 — Relancer le fournisseur (échéance 10/11/2026, 6 jours de travail de retard)'] }); // 11 novembre férié
+    // Tranche l3-5 : le nom figé du responsable est dit ; ses jours de travail sont ceux de l'équipe (calendrier donné).
+    expect(ctx.retards).toMatchObject({ items: ['A1 — Relancer le fournisseur (échéance 10/11/2026, 6 jours de travail de retard ; responsable : Zed Secret)'] }); // 11 novembre férié
     expect(ctx.avancement).toEqual({ kind: 'text', value: '50 % (1 élément terminé sur 2)' });
     expect(ctx.risques).toMatchObject({ items: ['R-1 — Risque lu (niveau : Fort)'] });
   });
@@ -188,15 +191,18 @@ describe('mandat-l3-1 — relecture R5 : aucun nom dans le rapport d’un point'
   const items = [item('a1', 'action', 'a_faire', { echeance: '2026-11-10', responsable: 'Zed Secret' }, 'Relancer le fournisseur')];
   const frozen = buildReportFrozen(simpleMethod, items, { reportDate: '2026-11-19', phase: null, risks: null, baselineGaps: null, author: { scope: null, everyItem: true } });
   const snapshot: ReportSnapshotItem[] = [{ id: 'a1', ref: 'A1', title: 'Relancer le fournisseur', typeKey: 'action', category: 'todo', due: '2026-11-10' }];
+  // Tranche l3-5 (D-290 Q13) : les points créés depuis gardent le responsable de leurs retards (essais mandat-l3-5-responsable) ; ces
+  // attentes valent désormais pour un point plus ancien, sans ce nom (comportement d'avant gardé, S31).
+  const ancien = { ...frozen, overdue: frozen.overdue.map(({ assignee: _a, ...e }) => e) };
 
   it('« retards du responsable » à compléter, même si une personne est choisie (jamais « Aucun élément en retard pour … »)', () => {
-    const ctx = pointCommunicationContext({ base: { projectName: 'Alpha', assignee: 'Zed Secret' }, reportDate: '2026-11-19', frozen, snapshot, report: null });
+    const ctx = pointCommunicationContext({ base: { projectName: 'Alpha', assignee: 'Zed Secret' }, reportDate: '2026-11-19', frozen: ancien, snapshot, report: null });
     expect(ctx.retards_responsable).toMatchObject({ kind: 'list', items: null });
   });
 
   it('diaporama d’un point : tableau des retards sans colonne « Responsable » ; liste limitée ou point sans valeurs : « à compléter »', () => {
-    const ctx = pointCommunicationContext({ base: { projectName: 'Alpha' }, reportDate: '2026-11-19', frozen, snapshot, report: null });
-    const table = reportDeckSlides({ projectLabel: 'Alpha', reportDate: '2026-11-19', context: ctx, ...pointDeckInput(frozen, snapshot, null) }).find((s) => s.title === 'Retards')!;
+    const ctx = pointCommunicationContext({ base: { projectName: 'Alpha' }, reportDate: '2026-11-19', frozen: ancien, snapshot, report: null });
+    const table = reportDeckSlides({ projectLabel: 'Alpha', reportDate: '2026-11-19', context: ctx, ...pointDeckInput(ancien, snapshot, null) }).find((s) => s.title === 'Retards')!;
     expect(table).toMatchObject({ kind: 'table', columns: ['Réf.', 'Titre', 'Échéance'] });
     expect(table.kind === 'table' && table.rows.every((r) => r.length === 3)).toBe(true);
     for (const f of [null, { ...frozen, incompleteParts: ['overdue' as const] }]) {
