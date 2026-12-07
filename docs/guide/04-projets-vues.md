@@ -1700,6 +1700,11 @@ Dans **Décisions à prendre**, chaque décision dit son **décideur** et sa **d
 **fin d’étape à décider** (jalon de l’étape en cours, décideur attendu, date prévue), qui ouvre « Étapes et jalons ». « Ce qui me
 concerne » y montre aussi les décisions dont vous êtes le décideur : c’est un affichage, il ne change aucun droit.
 
+L’encart **Jalons à surveiller**, placé juste après « Décisions à prendre », dit quel jalon risque de glisser : jalon **dépassé**, jalon
+**proche** (mêmes jours que le centre « Rappels »), fin d’étape dépassée ou proche, et jalon **menacé par un prédécesseur en retard**
+(même conflit que l’onglet « Dépendances ») ; chaque ligne donne le projet et le responsable, et le prédécesseur s’ouvre depuis la ligne.
+Un objet que votre compte ne lit pas n’y apparaît jamais ; si votre compte ne lit pas les dépendances, l’encart le dit.
+
 ## Dupliquer un projet
 
 Sur la page **Projets**, le bouton **Dupliquer un projet…** crée un projet neuf à partir d’un projet existant, de **la même méthode
