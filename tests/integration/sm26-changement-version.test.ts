@@ -90,6 +90,18 @@ const decisions = async (id: string): Promise<Json[]> => (await app.call('projec
 const TOUT = (decision: string) => ({ 'phase:etude': decision, 'deliverable:doc_charte': decision, 'meeting:reu_bilan': decision });
 
 describe('SM-26 (1) — avant « Passer à la version » : les impacts complets et la liste des éléments nouveaux restés derrière', () => {
+  it('mandat D-288 (j3, passage de la coordination) : un jalon qui devient « approbation réservée au rôle » est dit ; rien n’est rouvert', async () => {
+    const { id } = await projetApresCadrage();
+    const v = await publier((d) => {
+      d.projectRoles = [...(d.projectRoles ?? []), { key: 'sponsor_coord', label: 'Sponsor' }];
+      const exit = d.phases.find((p: Json) => p.key === 'realisation').exit;
+      exit.deciderRole = 'sponsor_coord';
+      exit.approval = 'reserved';
+    });
+    const p = await plan(id, v);
+    expect(p.impacts).toContain('Jalon sortie de l’étape « Réalisation » : approbation réservée au rôle « Sponsor » pour les décisions à venir ; aucune décision prise n’est rouverte.');
+    expect(p.impacts.filter((x: string) => x.startsWith('Jalon '))).toHaveLength(1);
+  });
   it('mandat D-288 (j2, passage de la coordination) : une preuve exigée au jalon qui change pour un document demandé est dite ; rien n’est rouvert', async () => {
     const { id } = await projetApresCadrage();
     const v = await publier((d) => {

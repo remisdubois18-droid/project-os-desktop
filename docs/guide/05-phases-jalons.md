@@ -252,8 +252,14 @@ propres états « réussi » et « en échec ».
 - **Réserves** : ouvertes, bloquantes et levées, avec la personne qui les a saisies et leur origine (réunion ou campagne).
   Une réserve se **lève dans sa fiche**, par une personne : l’onglet n’a pas de bouton pour le faire. Les réserves écrites
   dans une décision de jalon « validé avec réserves » sont citées telles quelles ; créez une réserve pour en suivre une.
+- **Exécutions en échec** : chaque exécution en échec, son cas de test, sa campagne et les réserves déjà reliées.
+  **Ouvrir une réserve** crée une réserve à l’état initial de ses statuts, reliée à l’exécution et, si la méthode relie
+  une réserve à sa campagne, à cette campagne (sinon la page le dit). La rendre bloquante ou la lever se fait dans sa
+  fiche. Le bouton n’apparaît qu’avec le droit de créer des éléments et des liens, sur un projet qui n’est ni clôturé ni
+  archivé.
 - **Matrice de traçabilité** : une ligne par exigence, ses cas de test, le dernier résultat (celui de la campagne la plus
-  récente, sinon l’état du cas de test), les anomalies ouvertes, les actions et les réserves reliées. La campagne la plus
+  récente, sinon l’état du cas de test), les anomalies ouvertes, les actions et les réserves reliées (à l’exigence, à un cas de test ou à l’une de ses
+  exécutions). La campagne la plus
   récente est celle dont la date de fin est la plus tardive ; une campagne sans date de fin est rangée par sa date de
   début, et une campagne sans aucune date passe après les autres. Une exigence sans cas de test et un cas de test sans
   exigence sont signalés ; un cas de test dont l’exigence n’est pas visible (hors de votre périmètre ou à la corbeille)
@@ -275,6 +281,12 @@ propres états « réussi » et « en échec ».
   réserves (sa fiche signale la version 2) : ajoutez de nouveau le procès-verbal générique depuis la bibliothèque. Un poste
   d’une version plus ancienne qui régénère ou compare ce document élargit la liste ; un compte qui ne lit pas toutes les
   exécutions du projet, ni toutes les réserves, ne génère pas le procès-verbal.
+  Si la campagne a une **réserve bloquante** ouverte, **Procès-verbal** n’ouvre pas la fenêtre : un avis nomme les
+  réserves et propose **Procès-verbal de refus ou d’ajournement** (la décision reste à écrire par vous) ; levez la réserve
+  dans sa fiche pour générer un procès-verbal favorable. Une réserve reliée à la campagne seulement par un lien (méthode
+  qui ne relie pas une réserve à sa campagne) compte aussi : le tableau des campagnes l’indique à côté de « Réserves
+  ouvertes » (« + 1 reliée par lien, dont 1 bloquante »). Si votre compte ne lit pas les liens du projet, une phrase sous
+  le tableau dit que ces réserves ne sont pas comptées.
 
 Sur une copie partielle, les compteurs ne portent que sur les éléments visibles, et la page le dit. Le logiciel n’écrit
 jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un procès-verbal.

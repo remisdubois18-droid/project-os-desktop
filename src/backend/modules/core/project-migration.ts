@@ -170,6 +170,29 @@ export class ProjectMigrationService {
       }
     }
     compare(meetingObligations(from, fromRules), meetingObligations(to, toRules), (o) => o.meeting.id, (o) => o.meeting.label, { article: 'La réunion', feminine: true, gone: 'n’est plus demandée', added: 'est ajoutée' });
+    // Mandat D-288, tranche j3 (EXT-A-4) : un jalon qui devient (ou cesse d'être) « approbation réservée au rôle » est dit au chef de
+    // projet qui migre ; une décision déjà prise n'est jamais rouverte. Passage de la coordination à l'intégration (PI-7, P3).
+    const reservedOf = (m: MethodModel) => {
+      const def = m.definition;
+      const roles = new Map((def.projectRoles ?? []).map((r) => [r.key, r.label] as const));
+      const out = new Map<string, { label: string; role: string }>();
+      const add = (key: string, label: string, ms: { approval?: string | undefined; deciderRole?: string | undefined } | undefined) => {
+        if (ms?.approval === 'reserved' && ms.deciderRole) out.set(key, { label, role: roles.get(ms.deciderRole) ?? ms.deciderRole });
+      };
+      for (const p of def.phases) {
+        add(`exit:${p.key}`, `sortie de l’étape « ${p.label} »`, p.exit);
+        for (const pt of p.points ?? []) add(`point:${pt.id}`, `point « ${pt.label} »`, pt);
+      }
+      add('closure', 'clôture du projet', def.closure);
+      return out;
+    };
+    const reservedBefore = reservedOf(from);
+    const reservedAfter = reservedOf(to);
+    for (const [key, r] of reservedAfter) {
+      const old = reservedBefore.get(key);
+      if (!old || old.role !== r.role) out.push(`Jalon ${r.label} : approbation réservée au rôle « ${r.role} » pour les décisions à venir ; aucune décision prise n’est rouverte.`);
+    }
+    for (const [key, r] of reservedBefore) if (!reservedAfter.has(key)) out.push(`Jalon ${r.label} : l’approbation n’est plus réservée au rôle « ${r.role} » ; le décideur attendu redevient une information.`);
     return out;
   }
 
