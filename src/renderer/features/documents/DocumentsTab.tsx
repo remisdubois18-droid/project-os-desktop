@@ -11,6 +11,8 @@ import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { AddDocumentDialog } from './AddDocumentDialog';
 import { concernsDocuments } from './common';
+// D-288 (Doc-B2) : point d'entrée « Créer un livrable » ; le reste est dans CreateDeliverableDialog.tsx.
+import { CreateDeliverableDialog, CreatedDeliverableEditor } from './CreateDeliverableDialog';
 import { DocumentView } from './DocumentView';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
@@ -81,6 +83,8 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const [adding, setAdding] = useState(false);
   /** Modèle choisi pour ouvrir « Générer un document » directement (modèle d'exemple ajouté). */
   const [generateWith, setGenerateWith] = useState<string | null>(null);
+  /** Doc-B2 : choix « Créer un livrable », titre proposé à la génération, livrable généré ouvert dans l'éditeur natif. */
+  const [deliverable, setDeliverable] = useState<{ step: 'choose' } | { step: 'generate'; title: string } | { step: 'edit'; documentId: string; title: string } | null>(null);
   const canAdd = writable && typesWithTrait(ctx.method.definition, 'document').length > 0;
   const hits = list.data ?? [];
   const current = hits.some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
@@ -108,6 +112,11 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           {writable && (
             <Button variant="primary" onClick={() => setGenerating(true)} className="documents-wide-btn">
               Générer un document
+            </Button>
+          )}
+          {canAdd && (
+            <Button onClick={() => setDeliverable({ step: 'choose' })} className="documents-wide-btn">
+              Créer un livrable…
             </Button>
           )}
           {canAdd && (
@@ -140,7 +149,10 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
         </nav>
         <section className="documents-detail" aria-label="Document sélectionné">
           {current ? (
-            <DocumentView key={current} documentId={current} ctx={ctx} />
+            <>
+              <DocumentView key={current} documentId={current} ctx={ctx} />
+              {deliverable?.step === 'edit' && deliverable.documentId === current && <CreatedDeliverableEditor ctx={ctx} documentId={current} title={deliverable.title} onClose={() => setDeliverable(null)} />}
+            </>
           ) : (
             <>
               <EmptyState title={hits.length ? 'Sélectionnez un document' : 'Aucun document pour l’instant'}>
@@ -170,19 +182,33 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           }}
         />
       )}
+      {deliverable?.step === 'choose' && (
+        <CreateDeliverableDialog
+          ctx={ctx}
+          onClose={() => setDeliverable(null)}
+          onReady={(templateId, title) => {
+            setDeliverable({ step: 'generate', title });
+            setGenerateWith(templateId);
+            setGenerating(true);
+          }}
+        />
+      )}
       {generating && (
         <GenerateDialog
           ctx={ctx}
           templateId={generateWith}
+          initialTitle={deliverable?.step === 'generate' ? deliverable.title : undefined}
           onClose={() => {
             setGenerating(false);
             setGenerateWith(null);
+            setDeliverable(null);
           }}
           onDone={(id) => {
             setGenerating(false);
             setGenerateWith(null);
             setQuery('');
             setSelected(id);
+            setDeliverable((d) => (d?.step === 'generate' ? { step: 'edit', documentId: id, title: d.title } : null));
           }}
         />
       )}
