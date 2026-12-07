@@ -4,7 +4,8 @@
  * montre ses indicateurs de comité (valeur, unité, date d'arrêté, règle, exclusions, sources) et sa pièce. Les données sont
  * corrigées ensuite (temps saisis, action terminée, nouvelle version de la pièce) : rouverte, la photographie est identique, et
  * le tableau de bord montre le pilotage du jour, sous « Aujourd'hui ».
- * Panne : la pièce cochée est supprimée avant l'enregistrement : refus dit, aucun point créé.
+ * Panne : la pièce cochée est supprimée avant l'enregistrement : refus dit, aucun point créé ; reprise (relecture R1) : la pièce
+ * disparue reste montrée, cochée, avec ce qui lui arrive ; décochée, le point s'enregistre avec sa météo et son commentaire.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
@@ -119,7 +120,7 @@ test('situation 31 : point de janvier avec sa pièce ; données corrigées ; pho
   await app.close();
 });
 
-test('situation 31, panne : la pièce cochée est supprimée avant l’enregistrement — refus dit, aucun point créé', async () => {
+test('situation 31, panne : la pièce cochée est supprimée avant l’enregistrement — refus dit, aucun point créé ; décochée, le point s’enregistre', async () => {
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -130,6 +131,7 @@ test('situation 31, panne : la pièce cochée est supprimée avant l’enregistr
   await tab.getByRole('button', { name: 'Nouveau point' }).click();
   const form = page.getByRole('form', { name: 'Enregistrer le point' });
   await form.getByRole('radio', { name: 'Bon' }).check();
+  await form.getByLabel('Commentaire').fill('Point de reprise');
   await form.getByRole('checkbox', { name: /Plan de déploiement/ }).check();
   // Pendant ce temps, la pièce est supprimée (autre fenêtre, autre geste).
   const d = await api<{ id: string; rev: number }>(page, 'items.get', { id: doc.item.id });
@@ -138,6 +140,23 @@ test('situation 31, panne : la pièce cochée est supprimée avant l’enregistr
   await expect(form).toContainText('Une pièce choisie n’est plus un document lisible de ce projet');
   await expect(form).toBeVisible();
   expect(await api<unknown[]>(page, 'report.list', { projectId: project.id })).toEqual([]);
+  // Reprise (relecture R1) : la pièce disparue reste montrée, cochée, avec ce qui lui arrive ; la personne la décoche.
+  const gone = form.locator('[data-piece-gone]');
+  await expect(gone).toHaveCount(1);
+  await expect(gone).toContainText('Plan de déploiement');
+  await expect(gone).toContainText('n’est plus un document que votre compte lit dans ce projet');
+  await shot(page, 'mandat-l3-4-03-piece-disparue', { hideNotifications: true });
+  // Un clic décoche : la case quitte la liste (elle n'est plus choisie), d'où un clic plutôt que `uncheck` qui relit son état.
+  await gone.getByRole('checkbox').click();
+  await expect(gone).toHaveCount(0);
+  await expect(form.getByLabel('Commentaire')).toHaveValue('Point de reprise');
+  await form.getByRole('button', { name: 'Enregistrer le point' }).click();
+  await expect(form).toBeHidden();
+  const points = await api<{ id: string; weather: string; weatherNote: string }[]>(page, 'report.list', { projectId: project.id });
+  expect(points).toHaveLength(1);
+  expect(points[0]).toMatchObject({ weather: 'good', weatherNote: 'Point de reprise' });
+  const saved = await api<{ frozen: { pieces?: unknown[] } | null }>(page, 'report.get', { id: points[0]!.id });
+  expect(saved.frozen?.pieces ?? []).toEqual([]);
   expect(erreurs).toEqual([]);
   await app.close();
 });

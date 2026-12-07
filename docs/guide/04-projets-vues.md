@@ -1223,7 +1223,9 @@ d’orateur.
 En faisant le point, vous pouvez cocher des **pièces** (documents du projet que vous lisez) : le point garde un lien vers chacune et
 le numéro de sa version, sans copier son contenu. **Voir la photographie** montre, datés du jour du point et sans plus changer, ses
 indicateurs de comité (valeur, unité, date d’arrêté, règle, exclusions et sources que votre compte lit) et ses pièces, repris à la
-fin du Word et du PDF et dans le diaporama ; le tableau de bord, lui, montre le pilotage du jour (« Aujourd’hui »).
+fin du Word et du PDF et dans le diaporama ; le tableau de bord, lui, montre le pilotage du jour (« Aujourd’hui »). Une pièce
+supprimée après le point y est dite « supprimée depuis le point », sans son titre ; un document coché qui disparaît pendant que
+vous remplissez le point reste affiché avec ce qui lui arrive : décochez-le pour enregistrer.
 
 ### Exporter ou imprimer le tableau de bord
 
