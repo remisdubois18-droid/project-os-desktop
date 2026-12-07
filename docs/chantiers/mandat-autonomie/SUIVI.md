@@ -125,6 +125,8 @@ Dénominateur : 244 gestes distincts après dédoublonnage. Les 8 domaines fourn
 
 ### Questions au propriétaire (arbitrages indispensables)
 
+**Réponses du 2026-12-07 (D-289)** : Q1 « Modifs ciblées » ; Q3 « Refus et nommer » ; Q6 « Oui, si partagé » ; Q4 : « il faut que tout soit possible depuis le poste, l'outil est que pour le chef de projet dans sa V1 donc pas de serveur ou autre tout doit être intégré et disponible depuis un poste windows » → V1 sur un seul poste Windows, sans serveur ; salle à distance avec invités par Internet et exigences d'équipe : hors V1. Q2, Q5, Q7 à Q12 : ouvertes.
+
 - **Q1. L'édition interne exigée par D-288 couvre-t-elle seulement les livrables produits par Project OS (note de cadrage, relevé de décisions, PV), ou aussi les DOCX, XLSX et PPTX reçus de tiers ? Pour les fichiers reçus, quelles opérations sont indispensables : texte et notes d'une présentation, valeurs d'un classeur, ou aussi formules, mises en forme, graphiques, révisions et commentaires ?**
   - Impact : Fixe la taille du lot 2 : du L pour les livrables, à plusieurs L ou XL pour les fichiers reçus (T-PPTX, T-XLSX, S14-a). Décide combien de gestes restent des sorties imposées vers Office à la recette (31 aujourd'hui sur la bureautique). Conditionne la ligne de décision qui amende D-14 et UC-26.
   - Recommandation : Tout de suite : les livrables produits par Project OS (éditeur natif du sous-ensemble wordml-build). Pour les fichiers reçus, une édition ciblée limitée : texte, notes et cellules de tableau d'un PPTX ; valeurs sans formule d'un XLSX ; lecture des commentaires et révisions d'un DOCX. Tout le reste passe par l'ouverture volontaire dans Office, inscrite comme écart mesuré.
