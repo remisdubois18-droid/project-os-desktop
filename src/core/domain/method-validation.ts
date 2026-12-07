@@ -649,6 +649,23 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
         issues.push({ path: `${p}.typeKey`, message: `Le document « ${d.label} » ${be}, mais la sorte d’élément « ${kind.label} » n’a aucun statut « fait » : il ne pourrait jamais être fourni.` });
       }
     }
+    // Preuve exigée au jalon (mandat D-288, L2.4-a) : membre facultatif ; absent, rien n'est contrôlé ici (comportement d'avant).
+    const ev = d.evidence;
+    if (ev) {
+      const ep = `${p}.evidence`;
+      // Une pièce, une version ou un visa ne se déposent que sur une sorte de trait « document » (module Documents).
+      if (ev.level !== 'state' && kind && !kind.traits.includes('document')) {
+        issues.push({ path: `${ep}.level`, message: `Le document « ${d.label} » exige un fichier déposé, mais la sorte d’élément « ${kind.label} » ne porte pas de fichier : choisissez une sorte de document ou la déclaration simple.` });
+      }
+      const roles = ev.visaRoles ?? [];
+      if (ev.level === 'visa') {
+        if (roles.length === 0) issues.push({ path: `${ep}.visaRoles`, message: `Le document « ${d.label} » exige des visas : nommez au moins un rôle de projet qui doit viser.` });
+        if (roles.some((r) => !roleKeys.has(r))) issues.push({ path: `${ep}.visaRoles`, message: `Le document « ${d.label} » attend le visa d’un rôle de projet absent de la méthode.` });
+        if (new Set(roles).size !== roles.length) issues.push({ path: `${ep}.visaRoles`, message: `Le document « ${d.label} » cite deux fois le même rôle de visa.` });
+      } else if (ev.visaRoles !== undefined || ev.visaOf !== undefined) {
+        issues.push({ path: `${ep}.level`, message: `Le document « ${d.label} » nomme des visas sans exiger de visa : choisissez le niveau « visas nominatifs » ou retirez les rôles.` });
+      }
+    }
   });
   // Revue g35 (D-198) : types de réunion du bloc des réunions (lu sans le valider ici : le bloc a son propre contrôle) et sortes « réunion ».
   const meetingsBlock = (def.modules as Record<string, unknown> | undefined)?.meetings as { meetingTypes?: unknown } | undefined;
