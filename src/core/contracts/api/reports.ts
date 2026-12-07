@@ -206,6 +206,30 @@ export interface ReportFrozen {
   measures?: ReportFrozenMeasures | null;
   /** Tranche l3-4 (L3.8-d) : pièces du point (documents liés par identifiant), réduites aux documents que le lecteur lit. */
   pieces?: ReportFrozenPiece[];
+  /**
+   * Relecture de la tranche l3-4 (R2, S31) — **rendu seulement, jamais gardé** (absent du schéma enregistré) : éléments terminés
+   * par type comptés sur le cliché **entier** du point, rendus au seul lecteur qui lit chaque élément du projet, supprimés compris.
+   * Un élément supprimé après le point ne change donc plus ses comptes. Présent seulement quand un élément du cliché a été supprimé
+   * depuis ; absent : comptes refaits sur le cliché réduit au lecteur (les mêmes quand rien n'a été supprimé).
+   */
+  wholeProgress?: ReportFrozenProgress[];
+  /**
+   * Relecture de la tranche l3-4 (R3) — **rendu seulement, jamais gardé** : nombre de pièces du point supprimées depuis, dit au seul
+   * lecteur qui lit chaque élément du projet, supprimés compris (sans leur titre, comme tout élément supprimé après le point).
+   */
+  piecesRemoved?: number;
+}
+
+/** Éléments terminés d'un type, comptés sur le cliché d'un point (même forme que `TypeProgress` du noyau). */
+export interface ReportFrozenProgress {
+  typeKey: string;
+  label: string;
+  total: number;
+  done: number;
+  cancelled: number;
+  open: number;
+  /** Part terminée parmi les éléments non annulés (0 à 1) ; `null` si aucun. */
+  ratio: number | null;
 }
 
 /** Point d'avancement sans son cliché (listes). */
