@@ -256,6 +256,10 @@ formulaire. Le document reçoit une référence et une **version 1**. Une valeur
 
 ![Document généré](images/d02-document-genere.webp)
 
+## Modifier dans Project OS (document Word généré)
+
+Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, intertitres, champs « libellé : valeur », paragraphes, tableaux), **Modifier dans Project OS** ouvre l’éditeur intégré : vous saisissez la décision, la date et les signataires (jamais préremplis), complétez les tableaux (**Ajouter une ligne**), écrivez des paragraphes avec gras, italique ou souligné, puis **Enregistrer comme version N** crée une nouvelle version DOCX sans remplacer les précédentes (un visa posé sur la version 1 reste sur la version 1) ; si une version plus récente est arrivée entre-temps, rien n’est écrit, votre brouillon reste à l’écran et vous pouvez **Voir la version N** puis **Enregistrer mon brouillon comme version N+1**. Un passage que Project OS ne sait pas réécrire sans perte (image, style, révision, commentaire, cellule fusionnée…) est montré « verrouillé » avec son motif et gardé tel quel ; **Lire dans Project OS** relit n’importe quelle version, et **Exporter en DOCX…**, **Exporter en PDF…** (ou **PDF sans LibreOffice…** sur la ligne d’une version) écrivent une copie sans programme tiers — l’ouverture dans l’éditeur du poste reste proposée.
+
 ## Modifier avec l’éditeur du poste — non vérifié de bout en bout
 
 **Ouvrir pour modifier** ouvre une copie de travail avec l’éditeur installé sur le poste. À votre retour,
@@ -282,8 +286,8 @@ versions ne sont jamais remplacées.
 Dans la page d’un document, **Voir dans l’application** (en haut, pour la dernière version) ou **Voir** (sur la ligne
 d’une version) ouvre un panneau « Visionneuse » sous la barre d’outils : vous lisez le fichier sans quitter Project OS ni
 ouvrir PowerPoint, Word ou Excel. **Fermer la visionneuse** le referme ; un seul fichier est ouvert à la fois, et changer
-de version ou de document ferme le panneau. La visionneuse ne modifie jamais le fichier : pour le modifier, **Ouvrir pour
-modifier** reste le chemin (l’éditeur du poste).
+de version ou de document ferme le panneau. La visionneuse ne modifie jamais le fichier : pour le modifier, **Modifier dans Project OS** (document Word généré) ou
+**Ouvrir pour modifier** (l’éditeur du poste).
 
 - **PDF** : les pages se feuillettent avec **Page précédente** et **Page suivante**, par la colonne de vignettes, par
   **Aller à la page** ou au clavier (flèches gauche et droite, Page haut et Page bas, Début, Fin, quand le panneau a le
