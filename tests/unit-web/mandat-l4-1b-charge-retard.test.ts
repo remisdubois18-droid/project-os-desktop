@@ -1,8 +1,9 @@
 /**
  * Mandat D-288, tranche l4-1b (EXT-C-a) — onglet « Charge » du projet et fiche ressource : le reste **en retard** est dit à part de la charge
  * **sans date**, et mène à l'onglet « Temps », section « À replanifier ». L'écran ne compte rien et ne juge aucun retard : il montre ce que le
- * serveur rend (`WorkloadResource.late`, total par ressource ; marque `late` des éléments de la charge partagée). Quand il ne peut pas séparer
- * les éléments sans se tromper, il le dit (liste « en retard ou sans date », part en retard du serveur), jamais un titre faux.
+ * serveur rend (`WorkloadResource.late`, total par ressource ; depuis la tranche suites-v2, marque `late` de chaque élément de la liste « non
+ * planifiée » de `finance.workload` — la charge partagée du portefeuille n'est plus jamais lue). Quand il ne peut pas séparer les éléments sans se
+ * tromper (marques incohérentes), il le dit (liste « en retard ou sans date », part en retard du serveur), jamais un titre faux.
  * Rendu statique (`useQuery` simulé selon la lecture demandée), comme `cal-charge-ecrans.test.ts`.
  */
 import { createElement, type ReactElement } from 'react';
@@ -11,10 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { phasesMethod } from '../../src/core/methods/builtin/phases';
 
 let workload: unknown = null;
-let shared: unknown = null;
-/** Charge partagée en cours de lecture (état de `useQuery` avant la réponse : `data` absente, `loading` vrai). */
-let sharedLoading = false;
-/** Appels réels de `callIfAllowed('portfolio.workload', …)` faits par la fonction de lecture de l'onglet. */
+/** Lectures de la charge partagée demandées par l'onglet (suites-v2 : toujours 0). */
 let sharedAsked = 0;
 let card: unknown = null;
 let cardWorkload: unknown = null;
@@ -33,9 +31,8 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
     if (src.includes('readProjectRights')) return q({ can: () => true });
     if (src.includes('portfolio.workload')) {
-      // La fonction de lecture est réellement exécutée : `callIfAllowed` (simulé) compte les lectures demandées.
-      void fn();
-      return sharedLoading ? { data: undefined, error: null, loading: true, reload: () => undefined } : q(shared);
+      sharedAsked++;
+      return q(null);
     }
     if (src.includes('resources.person')) return q(card);
     if (src.includes('finance.workload') && src.includes('callIfAllowed')) return q(cardWorkload);
@@ -59,8 +56,8 @@ const block = (html: string, attr: string) => (html.includes(`data-finance="${at
 const rowOf = (html: string, name: string) => html.split(`data-resource="${name}"`)[1]!.split('</tr>')[0]!;
 
 const period = { key: '2026-12-07', label: 'Semaine du 07/12/2026', start: '2026-12-07', end: '2026-12-13' };
-const item = (title: string, load: number) => ({ itemId: `id-${title}`, ref: `A-${title.length}`, title, load });
-/** Charge du projet rendue par le serveur : Claire a 2 j en retard (« Migration ») et 1 j sans date (« Bilan ») ; Dan 3 j sans date. */
+const item = (title: string, load: number, late?: true) => ({ itemId: `id-${title}`, ref: `A-${title.length}`, title, load, ...(late ? { late } : {}) });
+/** Charge du projet rendue par le serveur : Claire a 2 j en retard (« Migration », marqué) et 1 j sans date (« Bilan ») ; Dan 3 j sans date. */
 function workloadOf(over: { claireLate?: number; claireUnscheduled?: number; danUnscheduled?: number; unscheduled?: object[] } = {}) {
   const res = (name: string, unscheduled: number, late?: number) => ({
     resource: name,
@@ -79,72 +76,45 @@ function workloadOf(over: { claireLate?: number; claireUnscheduled?: number; dan
     period: 'week',
     periods: [period],
     resources: [res('Claire', over.claireUnscheduled ?? 3, over.claireLate ?? 2), res('Dan', over.danUnscheduled ?? 3)],
-    unscheduled: over.unscheduled ?? [item('Migration', 2), item('Bilan', 1), item('Recette', 3)],
+    unscheduled: over.unscheduled ?? [item('Migration', 2, true), item('Bilan', 1), item('Recette', 3)],
     explanations: ['1 élément garde un reste à faire alors que sa fin (ou sa seule date) est avant le 07/12/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir l’onglet « Temps », section « À replanifier ».'],
     alerts: [],
     ignoredCapacities: [],
   };
 }
-/** Charge partagée : la marque `late` des éléments non planifiés, par projet (seule source de la marque, calculée par le serveur). */
-function sharedOf(marked: { projectId: string; title: string; load: number; late?: boolean }[]) {
-  return {
-    period: 'week',
-    includeClosed: true,
-    groups: [{ unit: 'j', periods: [period], resources: [], unscheduled: marked.map((m) => ({ projectId: m.projectId, projectName: m.projectId, ...item(m.title, m.load), ...(m.late ? { late: true } : {}) })) }],
-    projects: [],
-    alerts: [],
-    nameWarnings: [],
-    explanations: [],
-  };
-}
-
 beforeEach(() => {
   workload = workloadOf();
-  shared = null;
-  sharedLoading = false;
   sharedAsked = 0;
 });
 
-describe('mandat-l4-1b — partage de la liste « non planifiée » (règle d’écran, pure)', () => {
-  it('aucun retard rendu par le serveur : tout est « sans date », sans autre lecture', () => {
-    const w = workloadOf({ claireLate: 0 }) as never;
-    expect(tab.needsLateMarks(w)).toBe(false);
-    const s = tab.splitUnscheduled(w, null);
-    expect(s).toEqual({ split: true, late: [], undated: [item('Migration', 2), item('Bilan', 1), item('Recette', 3)] });
+describe('mandat-l4-1b — partage de la liste « non planifiée » (règle d’écran, pure ; marque de `finance.workload`, suites-v2)', () => {
+  it('aucun retard rendu par le serveur ni marque : tout est « sans date »', () => {
+    const w = workloadOf({ claireLate: 0, unscheduled: [item('Migration', 2), item('Bilan', 1), item('Recette', 3)] }) as never;
+    expect(tab.splitUnscheduled(w)).toEqual({ split: true, late: [], undated: [item('Migration', 2), item('Bilan', 1), item('Recette', 3)] });
   });
-  it('tout le non planifié de chaque ressource est en retard : tout est « en retard », sans autre lecture', () => {
-    const w = workloadOf({ claireLate: 3, claireUnscheduled: 3, danUnscheduled: 0, unscheduled: [item('Migration', 2), item('Ancien', 1)] }) as never;
-    expect(tab.needsLateMarks(w)).toBe(false);
-    expect(tab.splitUnscheduled(w, null)).toEqual({ split: true, late: [item('Migration', 2), item('Ancien', 1)], undated: [] });
+  it('tout le non planifié de chaque ressource est en retard : tout est « en retard » (marqué, ou totaux seuls)', () => {
+    const over = { claireLate: 3, claireUnscheduled: 3, danUnscheduled: 0 };
+    expect(tab.splitUnscheduled(workloadOf({ ...over, unscheduled: [item('Migration', 2, true), item('Ancien', 1, true)] }) as never)).toEqual({ split: true, late: [item('Migration', 2, true), item('Ancien', 1, true)], undated: [] });
+    // Réponse sans marque : les totaux suffisent encore.
+    expect(tab.splitUnscheduled(workloadOf({ ...over, unscheduled: [item('Migration', 2), item('Ancien', 1)] }) as never)).toEqual({ split: true, late: [item('Migration', 2), item('Ancien', 1)], undated: [] });
   });
   it('mélange : la marque du serveur sépare, si sa somme redonne le retard rendu par ressource', () => {
-    const w = workloadOf() as never;
-    expect(tab.needsLateMarks(w)).toBe(true);
-    const marks = tab.lateMarksOf(sharedOf([{ projectId: 'p1', title: 'Migration', load: 2, late: true }, { projectId: 'p1', title: 'Bilan', load: 1 }, { projectId: 'p2', title: 'Recette', load: 3, late: true }]) as never, 'p1');
-    // La marque d'un autre projet ne compte pas (même identifiant d'élément impossible, mais le projet est vérifié).
-    expect([...marks!]).toEqual(['id-Migration']);
-    expect(tab.splitUnscheduled(w, marks)).toEqual({ split: true, late: [item('Migration', 2)], undated: [item('Bilan', 1), item('Recette', 3)] });
+    expect(tab.splitUnscheduled(workloadOf() as never)).toEqual({ split: true, late: [item('Migration', 2, true)], undated: [item('Bilan', 1), item('Recette', 3)] });
   });
-  it('mélange sans marque lisible, ou marque qui ne redonne pas le total : aucune séparation, le retard total est dit', () => {
-    const w = workloadOf() as never;
-    const all = [item('Migration', 2), item('Bilan', 1), item('Recette', 3)];
-    expect(tab.splitUnscheduled(w, null)).toEqual({ split: false, all, late: 2 });
-    // Marque incomplète (projet non retenu par la charge partagée, élément non lu…) : somme 0 au lieu de 2.
-    expect(tab.splitUnscheduled(w, new Set())).toEqual({ split: false, all, late: 2 });
-    // Marque en trop (lecture d'un autre moment) : somme 3 au lieu de 2.
-    expect(tab.splitUnscheduled(w, new Set(['id-Migration', 'id-Bilan']))).toEqual({ split: false, all, late: 2 });
-    expect(tab.lateMarksOf(null, 'p1')).toBeNull();
-    expect(tab.lateMarksOf(undefined, 'p1')).toBeNull();
+  it('mélange dont la marque ne redonne pas le total (manquante, en trop) : aucune séparation, le retard total est dit', () => {
+    const missing = [item('Migration', 2), item('Bilan', 1), item('Recette', 3)];
+    expect(tab.splitUnscheduled(workloadOf({ unscheduled: missing }) as never)).toEqual({ split: false, all: missing, late: 2 });
+    const extra = [item('Migration', 2, true), item('Bilan', 1, true), item('Recette', 3)];
+    expect(tab.splitUnscheduled(workloadOf({ unscheduled: extra }) as never)).toEqual({ split: false, all: extra, late: 2 });
   });
   it('un élément partagé entre deux personnes (deux parts) suit la même marque', () => {
-    const w = workloadOf({ claireLate: 2, claireUnscheduled: 2.5, danUnscheduled: 1.5, unscheduled: [item('Migration', 1.2), item('Migration', 0.8), item('Bilan', 2)] }) as never;
-    expect(tab.splitUnscheduled(w, new Set(['id-Migration']))).toEqual({ split: true, late: [item('Migration', 1.2), item('Migration', 0.8)], undated: [item('Bilan', 2)] });
+    const w = workloadOf({ claireLate: 2, claireUnscheduled: 2.5, danUnscheduled: 1.5, unscheduled: [item('Migration', 1.2, true), item('Migration', 0.8, true), item('Bilan', 2)] }) as never;
+    expect(tab.splitUnscheduled(w)).toEqual({ split: true, late: [item('Migration', 1.2, true), item('Migration', 0.8, true)], undated: [item('Bilan', 2)] });
   });
 });
 
 describe('mandat-l4-1b — onglet « Charge » du projet', () => {
   it('séparé : « En retard, à replanifier » avec le lien vers « À replanifier », puis « Charge non planifiée (sans date) »', () => {
-    shared = sharedOf([{ projectId: 'p1', title: 'Migration', load: 2, late: true }, { projectId: 'p1', title: 'Bilan', load: 1 }, { projectId: 'p1', title: 'Recette', load: 3 }]);
     const html = render(createElement(WorkloadTab, { ctx }));
     const late = block(html, 'a-replanifier');
     expect(late).toContain('En retard, à replanifier');
@@ -163,8 +133,8 @@ describe('mandat-l4-1b — onglet « Charge » du projet', () => {
     expect(html).not.toContain('data-finance="non-planifiee-melee"');
     // Le retard ne se place qu'avant la charge sans date.
     expect(html.indexOf('data-finance="a-replanifier"')).toBeLessThan(html.indexOf('data-finance="non-planifiee"'));
-    // Mélange : la charge partagée est demandée, une fois, par `callIfAllowed`.
-    expect(sharedAsked).toBe(1);
+    // Suites-v2 : la marque vient de la charge du projet ; la charge partagée n'est jamais demandée.
+    expect(sharedAsked).toBe(0);
   });
   it('colonne « Non planifiée » : la part en retard rendue par le serveur est dite sous la ressource qui l’a', () => {
     const html = render(createElement(WorkloadTab, { ctx }));
@@ -172,54 +142,41 @@ describe('mandat-l4-1b — onglet « Charge » du projet', () => {
     expect(rowOf(html, 'Dan')).not.toContain('en retard');
   });
   it('aucun retard : une seule liste « Charge non planifiée (sans date) », et la charge partagée n’est pas lue', () => {
-    workload = workloadOf({ claireLate: 0 });
-    shared = sharedOf([{ projectId: 'p1', title: 'Migration', load: 2, late: true }]);
+    workload = workloadOf({ claireLate: 0, unscheduled: [item('Migration', 2), item('Bilan', 1), item('Recette', 3)] });
     const html = render(createElement(WorkloadTab, { ctx }));
     expect(block(html, 'a-replanifier')).toBe('');
     expect(block(html, 'non-planifiee')).toContain('Migration');
     expect(html).not.toContain('en retard');
-    // Les totaux suffisent : aucune lecture de la charge partagée n'est demandée.
     expect(sharedAsked).toBe(0);
   });
   it('tout en retard : une seule liste « En retard, à replanifier »', () => {
-    workload = workloadOf({ claireLate: 3, claireUnscheduled: 3, danUnscheduled: 0, unscheduled: [item('Migration', 2), item('Ancien', 1)] });
+    workload = workloadOf({ claireLate: 3, claireUnscheduled: 3, danUnscheduled: 0, unscheduled: [item('Migration', 2, true), item('Ancien', 1, true)] });
     const html = render(createElement(WorkloadTab, { ctx }));
     expect(block(html, 'a-replanifier')).toContain('Ancien');
     expect(block(html, 'a-replanifier')).toContain('Migration');
     expect(block(html, 'non-planifiee')).toBe('');
     expect(sharedAsked).toBe(0);
   });
-  it('lecture de la charge partagée en cours : la liste unique au titre juste, sans dire « non lue »', () => {
-    sharedLoading = true;
-    const html = render(createElement(WorkloadTab, { ctx }));
-    const mixed = block(html, 'non-planifiee-melee');
-    expect(mixed).toContain('Charge non planifiée (en retard ou sans date)');
-    expect(mixed).toContain('dont 2 j en retard');
-    expect(mixed).toContain('listés dans l’onglet « Temps », section « À replanifier »');
-    expect(mixed).not.toContain('non lue');
-    expect(mixed).not.toContain('ne sont pas distingués');
-    expect(sharedAsked).toBe(1);
-  });
-  it('panne (charge partagée non lue : droit absent, erreur) : une liste « en retard ou sans date » qui dit la part en retard, jamais un titre faux', () => {
-    shared = null;
+  it('panne (marques incohérentes : la somme des éléments marqués ne redonne pas le retard rendu) : une liste « en retard ou sans date » qui dit la part en retard, jamais un titre faux', () => {
+    workload = workloadOf({ unscheduled: [item('Migration', 2), item('Bilan', 1), item('Recette', 3)] });
     const html = render(createElement(WorkloadTab, { ctx }));
     const mixed = block(html, 'non-planifiee-melee');
     expect(mixed).toContain('Charge non planifiée (en retard ou sans date)');
     expect(mixed).toContain('dont 2 j en retard');
     expect(mixed).toContain('Ouvrir « À replanifier » (onglet « Temps »)');
+    expect(mixed).toContain('Les éléments en retard ne sont pas distingués ici : ils sont listés dans l’onglet « Temps », section « À replanifier ».');
     for (const t of ['Migration', 'Bilan', 'Recette']) expect(mixed).toContain(t);
     expect(block(html, 'a-replanifier')).toBe('');
     expect(block(html, 'non-planifiee')).toBe('');
     expect(html).not.toContain('(sans date)</h2>');
-    // La lecture a répondu sans rien (droit absent) : c'est seulement alors que l'écran dit « non lue ».
-    expect(block(html, 'non-planifiee-melee')).toContain('charge partagée non lue');
+    expect(mixed).not.toContain('charge partagée');
+    expect(sharedAsked).toBe(0);
   });
-  it('la charge partagée n’est lue que par `callIfAllowed` (jamais un appel « pour voir ») et seulement pour un mélange', async () => {
+  it('la charge partagée n’est jamais lue par l’onglet (suites-v2) ; l’écran ne juge aucun retard', async () => {
     const nodeFs = 'node:fs';
     const fs = (await import(nodeFs)) as { readFileSync(p: URL, e: string): string };
     const source = fs.readFileSync(new URL('../../src/renderer/features/finance/WorkloadTab.tsx', import.meta.url), 'utf8');
-    expect(source).toContain("callIfAllowed('portfolio.workload'");
-    expect(source).not.toMatch(/[^A-Za-z]call\('portfolio\.workload'/);
+    expect(source).not.toContain('portfolio.workload');
     // L'écran ne juge aucun retard : aucune date, aucun jour du serveur, aucune règle du retard recopiée.
     for (const sign of ['asOf', 'lateItems(', 'echeance', 'new Date(']) expect(source, sign).not.toContain(sign);
   });
@@ -269,5 +226,11 @@ describe('mandat-l4-1b — guide 06', () => {
     expect(guide).toContain('Il est listé à part, sous **« En retard, à replanifier »**, dont chaque ligne ouvre l’onglet « Temps », section « À replanifier »');
     expect(guide).toContain('« Charge non planifiée (en retard ou sans date) »');
     expect(guide).not.toContain('garde son titre « éléments sans date »');
+    // Suites-v2 : la marque vient de la charge du projet ; la phrase sur la charge partagée « non permise » est retirée.
+    expect(guide).toContain('l’onglet ne lit jamais la charge partagée du portefeuille');
+    expect(guide).not.toContain('la charge partagée du portefeuille n’est pas permise à votre compte');
+    // Suites-v2 (EXT-D4) : montants du rapprochement figé au PDF en mode individuel seulement.
+    expect(guide).toContain('Sur ce poste en mode individuel, le PDF du dossier imprime aussi le rapprochement figé, avec ses montants');
+    expect(guide).not.toContain('le PDF n’imprime que cette mention');
   });
 });

@@ -41,6 +41,7 @@ import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { dueThisWeek } from '../../../core/domain/my-work-week';
 import { searchFold } from '../../../core/domain/search-text';
 import { calendarOfPersons, computeMilestoneWatch, hasItemTrait, type CalendarOfPerson, type MilestoneWatchLine } from '../../../core/reminders/compute';
+import { lineDueLabel } from '../../../core/reminders/due-label';
 import { call, callFor } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { plural } from '../../components/text';
@@ -374,6 +375,16 @@ export function watchMeta(l: WatchLine): string {
     WATCH_REASON[l.reason],
     l.date ? `prévu le ${formatDateFr(l.date)}` : 'date non planifiée',
   ].join(' · ');
+}
+
+/**
+ * Échéance d'un jalon à surveiller en toutes lettres (mandat D-288, tranche suites-v2, EXT-F-3) : « dans 3 jours de travail », « en retard de
+ * 2 jours de travail », « demain »… — la règle du centre de rappels (`lineDueLabel`, noyau), sur le compte que `computeMilestoneWatch` a fait
+ * avec les jours de la personne responsable (sinon de l'équipe). Jours de travail non lus : jours du calendrier (l'encart le dit). `null` pour
+ * une ligne sans date (elle dit déjà « date non planifiée »).
+ */
+export function watchDue(l: WatchLine): string | null {
+  return l.date === null ? null : lineDueLabel(l);
 }
 
 /** Ce que l'encart « Jalons à surveiller » n'a pas pu vérifier (X-F2) : dépendances et étapes non lues, par projet ; jours de travail. */
