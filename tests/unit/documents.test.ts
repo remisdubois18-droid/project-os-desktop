@@ -404,12 +404,14 @@ describe('Doc-B1 — relevé de décisions et procès-verbal de mise en producti
     const { typesWithTrait } = await import('../../src/core/domain/method-model');
     const pv = await modele(PV_MEP);
     const releve = await modele(RELEVE);
+    // Emplacements des lignes « Décision », « Date de la décision », « Signataires », retrouvés par leur libellé (pas par leur nom).
+    const saisis = pv.t.blocks.flatMap((b) => (b.kind === 'field' && ['Décision (go / no-go)', 'Date de la décision', 'Signataires'].includes(b.label) ? [...b.text.matchAll(/\{\{([^}]+)\}\}/g)].map((m) => m[1]!) : []));
     let essais = 0;
     for (const { definition: def } of METHOD_LIBRARY) {
       for (const docType of typesWithTrait(def, 'document')) {
         const { scalars } = sourceCatalog(def, docType);
         const lies = autoBind(previewLibrary(pv.t).slots, [], scalars).linked.map((l) => l.slot);
-        expect(lies.filter((s) => SAISIS.includes(s)), `${def.key} ${def.version}`).toEqual([]);
+        expect(lies.filter((s) => saisis.includes(s)), `${def.key} ${def.version}`).toEqual([]);
         // Le relevé : seules des données du projet ou de la génération se relient seules ; jamais la liste des décisions.
         const r = autoBind(previewLibrary(releve.t).slots, [], scalars);
         expect(r.lists).toEqual(['decisions']);
@@ -418,6 +420,7 @@ describe('Doc-B1 — relevé de décisions et procès-verbal de mise en producti
       }
     }
     expect(essais).toBeGreaterThan(10);
+    expect(saisis).toEqual(SAISIS);
   });
 
   /** Projet fictif sur la méthode fournie « Services et changements » 2.2.0 (décisions, mises en production, documents). */

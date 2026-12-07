@@ -191,7 +191,7 @@ publication** de la méthode et dans l’écran de migration.
 
 ## Bibliothèque générique
 
-**Modèles de documents**, panneau **Modèles fournis (exemples modifiables)** : sept modèles neutres, sans
+**Modèles de documents**, panneau **Modèles fournis (exemples modifiables)** : neuf modèles neutres, sans
 appartenance. **Aperçu**, puis **Ajouter à mes modèles** : la copie rejoint vos modèles, dans le champ **Afficher**
 de la liste à « Tous les modèles » ou « Sans méthode » (badge « Bibliothèque générique » qui rappelle son
 origine), sans méthode ; vous pouvez ensuite lui **Choisir la méthode**, la
@@ -200,7 +200,7 @@ origine), sans méthode ; vous pouvez ensuite lui **Choisir la méthode**, la
 *Paragraphe du chantier BAO-13 (UC-23, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-20) ; Windows non vérifié
 (l’état fait foi dans `STATUS.md`).*
 
-Quatre de ces sept modèles sont des **livrables** : **Note de cadrage** (contexte, besoin et objectifs, périmètre,
+Quatre de ces neuf modèles sont des **livrables** : **Note de cadrage** (contexte, besoin et objectifs, périmètre,
 parties prenantes, contraintes et hypothèses, risques initiaux, jalons, moyens, décisions attendues, critères de
 réussite), **Fiche projet** (identité, responsable, dates, objectifs, budget envisagé, étape en cours, prochaines
 actions), **Procès-verbal de recette** et **Bilan de projet** (objectifs, livrables, écarts, décisions, risques,
@@ -213,6 +213,14 @@ décision** sont saisis par une personne (jamais préremplis) ; la préparation 
 l’onglet **Recette** (chantier BAO-14), qui ouvre la génération du procès-verbal depuis une campagne (guide 05). Aucune
 signature électronique. La version 2 du procès-verbal ajoute la liste « Réserves » de la campagne (emplacement
 `reserves_campagne` : référence, intitulé, statut) ; une copie déjà ajoutée garde sa version.
+
+Deux livrables complètent la liste : le **Relevé de décisions** (liste `decisions` : référence, intitulé, décideur, date,
+statut ; reliée aux décisions avec le filtre « Tous », elle reprend aussi les décisions prises ou abandonnées) et le
+**Procès-verbal de mise en production**, calqué sur celui de recette (fenêtre, mises en production et changements, retour
+arrière prévu, réserves, visas ; la décision « go » ou « no-go », sa date et les signataires sont saisis par une personne,
+jamais préremplis ni reliés par le nom).
+*(Mandat D-288, tranche Doc-B1, L2.3-b et L2.3-c : livré sur sa branche et vérifié sous Linux (essais unitaires,
+d’intégration et d’écran) ; pas encore intégré au produit assemblé ; Windows non vérifié.)*
 
 *Paragraphe du chantier BAO-13, étape 2 (UC-22, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-30) ;
 Windows non vérifié (l’état fait foi dans `STATUS.md`).*
