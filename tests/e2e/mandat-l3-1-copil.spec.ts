@@ -5,6 +5,8 @@
  * météo, le commentaire et les retards **de ce point**, sans la décision ni la météo du second. Demandé ensuite sur le second,
  * l'aperçu montre le second. Revenu sans choix (onglet rouvert directement), l'onglet reprend le dernier point, comme avant.
  * Limite écrite : la personne choisit encore le texte dans la liste (l'onglet « Communications » n'est pas dans la tranche).
+ * Panne (relecture R2) : le point choisi est supprimé pendant que l'onglet « Communications » est ouvert sur lui ; l'aperçu passe
+ * « à compléter » et ne reprend jamais le dernier point à sa place (règle de `communications/data.ts`, chemin d'échec).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -35,14 +37,10 @@ async function newPoint(page: Page, date: string, weather: string, note: string)
   await expect(form).toBeHidden();
 }
 
-test('COPIL : préparer le rapport du premier de deux points, sans rien du second', async () => {
-  test.setTimeout(240_000);
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  const erreurs: string[] = [];
-  page.on('pageerror', (e) => erreurs.push(e.message));
+/** Espace, projet « Projet COPIL » avec une action en retard ; ouvre l'onglet « Points d'avancement ». */
+async function start(page: Page, workspaces: string): Promise<string> {
   await page.getByLabel('Nom de l’espace').fill('Comité');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Comite'));
+  await page.getByLabel('Dossier de l’espace').fill(join(workspaces, 'Comite'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
@@ -56,9 +54,19 @@ test('COPIL : préparer le rapport du premier de deux points, sans rien du secon
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   const projectId = (await api<Array<{ id: string; name: string }>>(page, 'projects.list')).find((p) => p.name === 'Projet COPIL')!.id;
+  await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
+  return projectId;
+}
+
+test('COPIL : préparer le rapport du premier de deux points, sans rien du second', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  const erreurs: string[] = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+  const projectId = await start(page, s.workspaces);
 
   // Premier point, puis une décision apparaît, puis le second point.
-  await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
   const tab = page.getByTestId('reports-tab');
   await newPoint(page, '2026-11-19', 'À surveiller', 'Comité du jeudi');
   await api(page, 'items.create', { projectId, typeKey: 'decision', title: 'Décision du second comité' });
@@ -98,6 +106,37 @@ test('COPIL : préparer le rapport du premier de deux points, sans rien du secon
   await ongletProjet(page, 'Communications');
   await page.locator('[data-comm="liste"]').getByRole('button', { name: 'Rapport d’avancement ou de comité' }).click();
   await expect(apercu).toContainText('⛈ En difficulté (point du 03/12/2026)');
+  expect(erreurs).toEqual([]);
+  await app.close();
+});
+
+test('COPIL, panne : point choisi supprimé pendant la préparation : « à compléter », jamais le dernier point à sa place', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  const erreurs: string[] = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+  const projectId = await start(page, s.workspaces);
+  const tab = page.getByTestId('reports-tab');
+  await newPoint(page, '2026-11-19', 'À surveiller', 'Comité du jeudi');
+  await newPoint(page, '2026-12-03', 'En difficulté', 'Hébergeur en retard');
+  await expect(tab.locator('.report-entry')).toHaveCount(2);
+  const first = (await api<Array<{ id: string; reportDate: string }>>(page, 'report.list', { projectId })).find((r) => r.reportDate === '2026-11-19')!;
+
+  await tab.getByRole('button', { name: 'Préparer le rapport du point du 19/11/2026' }).click();
+  await expect(page.locator('[data-comm="racine"]')).toBeVisible();
+  await page.getByLabel('Modèle standard').selectOption({ label: 'Rapport d’avancement ou de comité' });
+  await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
+  const apercu = page.locator('[data-comm="apercu"]');
+  await expect(apercu).toContainText('⛅ À surveiller (point du 19/11/2026)');
+  await expect(apercu).toContainText('Comité du jeudi');
+
+  // Le point disparaît (autre personne, autre poste) pendant que l'onglet est ouvert sur lui.
+  await api(page, 'report.remove', { id: first.id });
+  await expect(apercu).not.toContainText('Comité du jeudi');
+  await expect(apercu).toContainText('à compléter');
+  // Jamais le dernier point à sa place : ni sa météo, ni son commentaire.
+  for (const t of ['En difficulté', 'Hébergeur en retard', 'point du 03/12/2026']) await expect(apercu, t).not.toContainText(t);
   expect(erreurs).toEqual([]);
   await app.close();
 });

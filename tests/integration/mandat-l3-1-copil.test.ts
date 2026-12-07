@@ -10,6 +10,10 @@
  * - Rejeu (deux postes simulés) : `report.record` reçu avec ses valeurs figées les garde telles quelles ; reçu d'un poste qui ne les
  *   gardait pas : point « historique incomplet », jamais complété.
  * - Accès limité : un compte qui ne lit que les actions n'obtient ni les décisions, ni les risques, ni leurs titres.
+ * - Relecture du 2026-12-07 : R1 (auteur qui ne lisait qu'une partie du projet : les parties qu'il ne pouvait pas voir restent
+ *   « à compléter » pour tout lecteur, et la mention le dit), R4 (retards comptés en jours de travail de l'équipe, jour fermé
+ *   compris, dans le Word d'un point ; le diaporama ne compte pas les jours), R5 (diaporama d'un point sans colonne « Responsable » vide ; point à
+ *   l'historique incomplet : « Retards » à compléter, jamais « Aucun élément en retard. »).
  */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,7 +29,8 @@ import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { newId } from '../../src/core/domain/ids';
 import { workdayGap } from '../../src/core/domain/workday-spans';
-import { HISTORY_INCOMPLETE } from '../../src/core/reports';
+import { countWorkdays } from '../../src/core/domain/workdays';
+import { AUTHOR_PARTIAL_SCOPE, HISTORY_INCOMPLETE } from '../../src/core/reports';
 import { withRecommendedRisks } from '../../src/core/risks';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -84,6 +89,9 @@ describe('mandat-l3-1 — rapport d’un point choisi, données figées', () => 
     expect(JSON.stringify(before.get.frozen)).not.toContain('Zed');
     expect(before.get.historyIncomplete).toBeUndefined();
     for (const t of ['Relancer le fournisseur', 'Choisir l’hébergeur', 'Départ d’un expert', 'Comité du jeudi', '19/11/2026']) expect(before.word, t).toContain(t);
+    // R5 : le point ne garde aucun nom ; son diaporama n'a donc plus de colonne « Responsable » (toujours vide).
+    expect(before.deck).toContain('Relancer le fournisseur');
+    expect(before.deck).not.toContain('Responsable');
 
     const { second, d2, r2 } = await twoPoints({ ...w });
     const after = { get: await w.app.call('report.get', { id: first.id }), word: await word(w, first.id, 'apres.docx'), deck: await deck(w, first.id, 'apres.pptx') };
@@ -146,6 +154,10 @@ describe('mandat-l3-1 — rapport d’un point choisi, données figées', () => 
       // Rien du jour : ni le retard, ni la décision, ni le risque actuels.
       for (const t of ['Relancer le fournisseur', 'Choisir l’hébergeur', 'Départ d’un expert', 'Aucun élément en retard']) expect(text, `${label} : ${t}`).not.toContain(t);
       expect(text, label).toContain('à compléter');
+      // R5 : le diaporama ne dit pas non plus « Aucun élément en retard. » (tableau des retards « à compléter »).
+      const slides = await deck(w, point.id, `ancien-${label.length}.pptx`);
+      for (const t of ['Relancer le fournisseur', 'Aucun élément en retard', 'Choisir l’hébergeur']) expect(slides, `${label} : ${t}`).not.toContain(t);
+      expect(slides, label).toMatch(/Retards[\s\S]*à compléter/);
     }
   }, 60_000);
 
@@ -219,6 +231,53 @@ describe('mandat-l3-1 — rapport d’un point choisi, données figées', () => 
     expect(text).toContain('Relancer le fournisseur');
     expect(denied()).toBe(n);
     await w.app.call('access.selectAccount', { accountId: camille.id });
+  }, 60_000);
+
+  it('R1 : point fait par un auteur qui ne lisait que les actions : pour l’administrateur, décisions, risques et retards restent « à compléter », la mention le dit', async () => {
+    const w = await world();
+    const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
+    const basile = await w.app.call('access.createAccount', { name: 'Basile' });
+    const scope = { kind: 'project', projectId: w.p.id } as const;
+    const perms: AccessPermission[] = [
+      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope },
+      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: w.p.id } },
+      { grant: { kind: 'capability', method: 'report.create' }, scope },
+    ];
+    const role = await w.app.call('access.createRole', { name: 'Actions et points', permissions: perms });
+    await w.app.call('access.assign', { accountId: basile.id, roleId: role.id, scope });
+    await w.app.call('access.selectAccount', { accountId: basile.id });
+    const point = await w.app.call('report.create', { projectId: w.p.id, reportDate: '2026-11-19', weather: 'watch', weatherNote: '' });
+    await w.app.call('access.selectAccount', { accountId: camille.id });
+    // L'administrateur lit tout : il voyait la décision avant la tranche ; le point de Basile ne peut pas dire « aucune ».
+    const got = await w.app.call('report.get', { id: point.id });
+    expect(got.historyIncomplete).toBeUndefined();
+    expect(got.frozen?.incompleteParts).toEqual(expect.arrayContaining(['pendingDecisions', 'risks', 'overdue', 'blocked', 'progress']));
+    expect(got.frozen?.incompleteParts).not.toContain('nextAction');
+    expect(got.context?.gaps).toContain(AUTHOR_PARTIAL_SCOPE);
+    for (const [name, text] of [
+      ['Word', await word(w, point.id, 'basile.docx')],
+      ['diaporama', await deck(w, point.id, 'basile.pptx')],
+    ] as const) {
+      for (const t of ['Aucune décision en attente', 'Aucun risque ouvert', 'Aucun élément en retard', 'Aucun élément bloqué']) expect(text, `${name} : ${t}`).not.toContain(t);
+      expect(text, name).toContain('à compléter');
+      expect(text, name).toContain('ne lisait pas tout le projet');
+    }
+    // Témoin : un point fait par l'administrateur lui-même n'a aucune partie limitée.
+    const own = await w.app.call('report.create', { projectId: w.p.id, reportDate: '2026-11-20', weather: 'watch', weatherNote: '' });
+    expect(own.frozen?.incompleteParts).toEqual([]);
+    expect(own.context?.gaps ?? []).not.toContain(AUTHOR_PARTIAL_SCOPE);
+    expect(await word(w, own.id, 'camille.docx')).toContain('Choisir l’hébergeur');
+  }, 60_000);
+
+  it('R4 : retards d’un point comptés en jours de travail de l’équipe (jour fermé compris), dans son Word', async () => {
+    const w = await world();
+    await w.app.call('workcal.setTeam', { rhythm: null, closed: [{ from: '2026-11-05', to: '2026-11-05', part: 'day' }], worked: [], alsaceMoselle: false, holidaysOff: [] });
+    const point = await w.app.call('report.create', { projectId: w.p.id, reportDate: '2026-11-19', weather: 'watch', weatherNote: '' });
+    const cal = readCalendarOf(w.app.requireSession().db, null, { projectId: w.p.id }).calendar;
+    const n = countWorkdays(cal, '2026-11-03', '2026-11-19');
+    expect(n).toBe(11); // 12 jours ouvrés (11 novembre férié), moins le jeudi 5 fermé par l'équipe
+    const line = `échéance 02/11/2026, ${n} jours de travail de retard`;
+    expect(await word(w, point.id, 'r4.docx')).toContain(line);
   }, 60_000);
 
   it('panne : point supprimé entre le choix et la préparation : `report.get` le dit introuvable (l’écran ne prend jamais un autre point)', async () => {
