@@ -2,11 +2,17 @@
  * Diapositives du diaporama de comité (BAO-7, étape 4) : **les mêmes données que le rapport** (contexte des communications
  * refait par le serveur), une diapositive par partie, dans l'ordre du texte fourni « Rapport d'avancement ou de comité ».
  * Une valeur absente est dite « à compléter », comme dans le texte. Noyau pur.
+ *
+ * Mandat D-288, tranche B-2 : l'avancement est une tuile KPI **datée** (L2bis-B3 : valeur, unité, date d'arrêté, source). Il est
+ * calculé par le serveur au jour de l'export (`date` du contexte), sur les éléments que le compte lit, et non au jour du point :
+ * la tuile le dit. Chaque diapositive porte des notes d'orateur (L2bis-B10) : provenance et date des données, jamais une
+ * donnée que la diapositive ne montre pas. Les décisions attendues sont reliées à leurs objets (L2bis-B9) quand l'appelant
+ * les fournit (`decisions`) ; sinon la liste d'avant.
  */
 import { TO_COMPLETE, type CommunicationContext, type VariableValue } from '../communications/model';
 import type { CockpitEntry } from '../domain/cockpit';
 import { formatDateFr } from '../domain/dates';
-import type { DeckSlide } from '../presentations/deck-build';
+import type { DeckDecision, DeckSlide } from '../presentations/deck-build';
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 
@@ -46,17 +52,79 @@ export interface ReportDeckInput {
   context: CommunicationContext;
   /** Éléments en retard du tableau de bord (mêmes que `{{retards}}`), pour le tableau. */
   overdue: readonly CockpitEntry[];
+  /**
+   * Décisions en attente du tableau de bord (mêmes que `{{decisions_attendues}}`), relues à l'export : diapositive « décision »
+   * reliée aux objets. Absent : la liste en texte d'avant.
+   */
+  decisions?: readonly CockpitEntry[] | undefined;
+}
+
+/** Source de la tuile d'avancement (règle de `{{avancement}}` : part des éléments terminés, annulés exclus). */
+export const DECK_PROGRESS_SOURCE = 'Project OS, éléments du projet (terminés sur total, annulés exclus)';
+
+/**
+ * Tuile KPI de l'avancement depuis `{{avancement}}` (« 50 % (1 élément terminé sur 2) ») : valeur, unité et détail ; une valeur
+ * absente reste « à compléter » ; une forme inconnue est rendue entière, sans unité (rien n'est recalculé ici).
+ */
+export function progressKpi(context: CommunicationContext): DeckSlide & { kind: 'kpi' } {
+  const v = context.avancement;
+  const text = v && v.kind === 'text' && v.value?.trim() ? oneLine(v.value) : null;
+  const date = context.date?.kind === 'text' ? isoOf(context.date.value) : null;
+  const m = text ? /^(\d+) % \((.+)\)$/.exec(text) : null;
+  return {
+    kind: 'kpi',
+    title: 'Avancement',
+    value: m ? m[1]! : (text ?? TO_COMPLETE),
+    unit: m ? '%' : undefined,
+    detail: m ? m[2] : undefined,
+    measuredOn: date,
+    source: DECK_PROGRESS_SOURCE,
+  };
+}
+
+/** JJ/MM/AAAA (date du contexte) → AAAA-MM-JJ ; `null` sinon. */
+function isoOf(fr: string | null): string | null {
+  const m = fr ? /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(fr.trim()) : null;
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+}
+
+/** Décision du tableau de bord → décision reliée de la diapositive (référence, intitulé, statut, date, décideur). */
+export function deckDecision(e: CockpitEntry): DeckDecision {
+  return { id: e.id, ref: e.ref, label: oneLine(e.title), status: e.stateLabel ? oneLine(e.stateLabel) : null, date: e.date, decider: e.assignee ? oneLine(e.assignee) : null };
 }
 
 export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
   const c = input.context;
   const weather = textOf(c.meteo);
   const note = c.meteo_commentaire?.kind === 'text' && c.meteo_commentaire.value?.trim() ? oneLine(c.meteo_commentaire.value) : null;
+  const point = formatDateFr(input.reportDate);
+  const today = textOf(c.date);
+  // Notes d'orateur : provenance et date des données de chaque diapositive (jamais une donnée absente de la diapositive).
+  const fromPoint = `Données du point d’avancement du ${point}.`;
+  const fromToday = `Données relues à l’export, le ${today}, sur les éléments du projet que le compte qui exporte peut lire.`;
+  const kpi = progressKpi(c);
+  const decisions = input.decisions
+    ? ({
+        kind: 'decision',
+        title: 'Décisions attendues',
+        decisions: input.decisions.slice(0, DECK_LIST_MAX).map(deckDecision),
+        empty: 'Aucune décision en attente.',
+        notes: `${fromToday}\nChaque ligne est l’objet décision du projet : référence, statut et date tels qu’enregistrés à l’export.${input.decisions.length > DECK_LIST_MAX ? `\nListe bornée à ${DECK_LIST_MAX} décisions : la liste complète est dans le rapport Word.` : ''}`,
+      } satisfies DeckSlide)
+    : { ...listSlide('Décisions attendues', c.decisions_attendues), notes: fromToday };
   return [
-    { kind: 'title', title: `${input.projectLabel} — Rapport d’avancement`, subtitle: `Point du ${formatDateFr(input.reportDate)} · Météo : ${weather}` },
-    { kind: 'bullets', title: 'Météo', items: note ? [weather, note] : [weather] },
-    listSlide('Fait depuis le dernier point', c.fait_depuis),
-    { kind: 'bullets', title: 'Avancement', items: [textOf(c.avancement)] },
+    {
+      kind: 'title',
+      title: `${input.projectLabel} — Rapport d’avancement`,
+      subtitle: `Point du ${point} · Météo : ${weather}`,
+      notes: `Rapport du point d’avancement du ${point}, exporté le ${today}.\nMême contenu que le rapport Word de ce point.`,
+    },
+    { kind: 'bullets', title: 'Météo', items: note ? [weather, note] : [weather], notes: `${fromPoint}\nMétéo et commentaire saisis au point.` },
+    { ...listSlide('Fait depuis le dernier point', c.fait_depuis), notes: `${fromPoint}\nComparaison avec le point d’avancement précédent.` },
+    {
+      ...kpi,
+      notes: `Avancement mesuré le ${today} (jour de l’export), et non au jour du point (${point}).\nCalcul : éléments terminés sur le total, annulés exclus, parmi les éléments que le compte qui exporte peut lire.`,
+    },
     {
       kind: 'table',
       title: 'Retards',
@@ -66,11 +134,12 @@ export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
         ...(input.overdue.length > DECK_TABLE_MAX ? [['…', `et ${input.overdue.length - DECK_TABLE_MAX} autres éléments en retard`, '', '']] : []),
       ],
       empty: 'Aucun élément en retard.',
+      notes: `${fromToday}\nRetard : échéance dépassée, élément ni terminé ni annulé.`,
     },
-    listSlide('Éléments bloqués', c.blocages),
-    listSlide('Écarts', c.ecarts),
-    listSlide('Risques ouverts', c.risques),
-    listSlide('Décisions attendues', c.decisions_attendues),
-    { kind: 'bullets', title: 'Prochaines échéances', items: [`Prochaine action : ${textOf(c.prochaine_action)}`, `Prochaine réunion : ${textOf(c.prochaine_reunion)}`] },
+    { ...listSlide('Éléments bloqués', c.blocages), notes: fromToday },
+    { ...listSlide('Écarts', c.ecarts), notes: fromPoint },
+    { ...listSlide('Risques ouverts', c.risques), notes: `${fromToday}\nRisques ouverts du registre, si le compte peut le lire et si la section a été demandée.` },
+    decisions,
+    { kind: 'bullets', title: 'Prochaines échéances', items: [`Prochaine action : ${textOf(c.prochaine_action)}`, `Prochaine réunion : ${textOf(c.prochaine_reunion)}`], notes: fromToday },
   ];
 }

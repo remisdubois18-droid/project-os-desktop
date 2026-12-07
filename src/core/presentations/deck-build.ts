@@ -1,24 +1,70 @@
 /**
  * Écrivain de présentation minimal (BAO-7, étape 4 ; Question 3 de la fiche, proposition appliquée en attendant) : un paquet
  * PowerPoint neutre **généré par le produit**, sans modèle importé. Diapositives de titre, de texte à puces et de tableau ;
- * polices du système (Arial) ; aucune image, aucun lien externe, aucune macro, aucune métadonnée (`docProps` absent), aucun
+ * polices du système (Arial) ; aucun lien externe, aucune macro, aucune métadonnée (`docProps` absent), aucun
  * repère FMT-PPTX (la présentation n'est pas remplie depuis un modèle : rien à relire). Logique pure.
+ *
+ * Briques du mandat D-288, tranche B-2 (L2bis-B3, B4 à B6, B8 à B10) :
+ * - `kpi` : une valeur, son unité, **sa date de mesure** (jamais sans date : « date de mesure à compléter » si elle manque) et
+ *   sa source ;
+ * - `image` : graphique, frise, photo ou schéma, en PNG ou JPEG **ré-encodé par la fenêtre** (règle unique du tableau blanc,
+ *   `inspectWhiteboardImage` au stade `stored` : type jugé par les octets, dimensions bornées, aucune métadonnée), écrit en
+ *   `p:pic` et partie `ppt/media/` ; une image refusée arrête tout (rien n'est produit) ;
+ * - `decision` : décisions reliées à leur objet (référence, intitulé, statut, date, décideur), relues par l'appelant au
+ *   moment de l'export ;
+ * - `notes` (toute diapositive) : notes d'orateur en partie `notesSlide` (avec masque des notes et son thème), lues par
+ *   `slideNotes` comme celles d'un PPTX reçu ; jamais sur la diapositive (D-42).
+ * Un diaporama sans notes ni image garde exactement le paquet d'avant (mêmes parties, mêmes textes).
  *
  * Paquet : types de contenu, relations, `ppt/presentation.xml`, un masque, une mise en page vide, `ppt/theme/theme1.xml`
  * (référencé par le masque et la présentation : sans thème, PowerPoint refuse le fichier), une partie par diapositive. Les
  * textes passent par `escapeXml` (caractères interdits retirés, `&`, `<`, `>`, `"` échappés). Une liste trop longue pour
  * une diapositive continue sur la suivante (« (suite) »).
  */
+import { PosError } from '../contracts/errors';
+import { inspectWhiteboardImage, WHITEBOARD_IMAGE_LIMITS } from '../diagrams/whiteboard-image';
+import { formatDateFr } from '../domain/dates';
 import { escapeXml } from '../documents/xml';
 
-export type DeckSlide =
-  | { kind: 'title'; title: string; subtitle?: string | undefined }
-  | { kind: 'bullets'; title: string; items: readonly string[]; empty?: string | undefined }
-  | { kind: 'table'; title: string; columns: readonly string[]; rows: readonly (readonly string[])[]; empty?: string | undefined };
+/** Décision reliée à son objet (L2bis-B9) : valeurs relues au moment de l'export, jamais saisies à part. */
+export interface DeckDecision {
+  /** Identifiant de l'objet du projet (lien gardé pour un diaporama enregistré). */
+  id: string;
+  ref: string;
+  label: string;
+  /** Statut du flux de l'objet ; `null` : inconnu. */
+  status: string | null;
+  /** Date utile de l'objet (date de décision ou échéance), AAAA-MM-JJ ; `null` : absente. */
+  date: string | null;
+  decider: string | null;
+}
+
+/** Notes d'orateur (L2bis-B10) : facultatives sur toute diapositive ; une ligne par paragraphe. */
+interface Notes {
+  notes?: string | undefined;
+}
+
+export type DeckSlide = Notes &
+  (
+    | { kind: 'title'; title: string; subtitle?: string | undefined }
+    | { kind: 'bullets'; title: string; items: readonly string[]; empty?: string | undefined }
+    | { kind: 'table'; title: string; columns: readonly string[]; rows: readonly (readonly string[])[]; empty?: string | undefined }
+    /** KPI daté (L2bis-B3) : `measuredOn` AAAA-MM-JJ, `null` si inconnue (dit sur la diapositive). */
+    | { kind: 'kpi'; title: string; value: string; unit?: string | undefined; detail?: string | undefined; measuredOn: string | null; source: string }
+    /** Image (L2bis-B4, B5, B6, B8) : octets PNG ou JPEG ré-encodés ; `alt` : texte de remplacement (lecteur d'écran). */
+    | { kind: 'image'; title: string; image: Uint8Array; alt: string; caption?: string | undefined }
+    | { kind: 'decision'; title: string; decisions: readonly DeckDecision[]; empty?: string | undefined }
+  );
 
 export interface DeckPart {
   name: string;
   text: string;
+}
+
+/** Partie binaire du paquet (image). */
+export interface DeckMediaPart {
+  name: string;
+  bytes: Uint8Array;
 }
 
 /** Puces par diapositive, lignes de tableau par diapositive : au-delà, la suite passe sur une diapositive suivante. */
@@ -28,6 +74,14 @@ export const DECK_ROWS_PER_SLIDE = 10;
 export const DECK_MAX_SLIDES = 200;
 /** Longueur maximale d'un texte de diapositive (coupé au-delà, avec « … »). */
 export const DECK_TEXT_MAX = 1000;
+/** Paragraphes de notes d'orateur au plus par diapositive (au-delà : « … »). */
+export const DECK_NOTES_LINES_MAX = 60;
+/** Images au plus dans un diaporama : borne du tableau blanc, reprise (une seule règle). */
+export const DECK_IMAGES_MAX = WHITEBOARD_IMAGE_LIMITS.images;
+/** Colonnes d'une diapositive « décision ». */
+export const DECK_DECISION_COLUMNS = ['Réf.', 'Intitulé', 'Statut', 'Date', 'Décideur'] as const;
+/** Ce qui manque à une décision ou à un KPI : dit, jamais inventé. */
+const MISSING = 'à compléter';
 
 const NS_A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -90,7 +144,42 @@ const BODY_Y = TITLE_Y + TITLE_H + 91440;
 const BODY_H = H - BODY_Y - MARGIN;
 const heading = (title: string) => textBox(2, 'Titre', MARGIN, TITLE_Y, W - 2 * MARGIN, TITLE_H, para(title, 2800, { bold: true }));
 
-function slideShapes(s: DeckSlide): string {
+/** Date de mesure dite sur la tuile : « Arrêté au JJ/MM/AAAA », ou ce qui manque. */
+export function kpiDateLine(measuredOn: string | null): string {
+  const fr = formatDateFr(measuredOn);
+  return fr ? `Arrêté au ${fr}` : `Date de mesure : ${MISSING}`;
+}
+
+/** Ligne d'une décision dans le tableau (colonnes `DECK_DECISION_COLUMNS`). */
+export function decisionRow(d: DeckDecision): string[] {
+  return [d.ref, d.label, d.status?.trim() ? d.status : MISSING, formatDateFr(d.date) || MISSING, d.decider?.trim() ? d.decider : MISSING];
+}
+
+const CAPTION_H = 548640;
+/** Image placée dans la zone du corps, proportions gardées, centrée. */
+function picture(id: number, relId: string, img: { width: number; height: number }, alt: string, withCaption: boolean): string {
+  const boxW = W - 2 * MARGIN;
+  const boxH = BODY_H - (withCaption ? CAPTION_H : 0);
+  const scale = Math.min(boxW / img.width, boxH / img.height);
+  const cx = Math.max(1, Math.floor(img.width * scale));
+  const cy = Math.max(1, Math.floor(img.height * scale));
+  const x = MARGIN + Math.floor((boxW - cx) / 2);
+  const y = BODY_Y + Math.floor((boxH - cy) / 2);
+  return (
+    `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Image" descr="${escapeXml(clip(alt))}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
+    `<p:blipFill><a:blip r:embed="${relId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
+    `<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`
+  );
+}
+
+/** Image d'une diapositive, contrôlée : relation et dimensions. */
+interface PlacedImage {
+  relId: string;
+  width: number;
+  height: number;
+}
+
+function slideShapes(s: DeckSlide, img: PlacedImage | null): string {
   switch (s.kind) {
     case 'title':
       return (
@@ -101,6 +190,22 @@ function slideShapes(s: DeckSlide): string {
       return heading(s.title) + textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, s.items.length ? s.items.map((i) => para(i, 1800, { bullet: true })).join('') : para(s.empty ?? '', 1800));
     case 'table':
       return heading(s.title) + (s.rows.length ? table(3, s.columns, s.rows, BODY_Y) : textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, para(s.empty ?? '', 1800)));
+    case 'decision':
+      return heading(s.title) + (s.decisions.length ? table(3, DECK_DECISION_COLUMNS, s.decisions.map(decisionRow), BODY_Y) : textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, para(s.empty ?? '', 1800)));
+    case 'kpi': {
+      const value = s.value.trim() ? s.value : MISSING;
+      const unit = s.unit?.trim() ? ` ${s.unit.trim()}` : '';
+      const lines = [para(`${value}${unit}`, 6000, { bold: true }), ...(s.detail?.trim() ? [para(s.detail, 2000)] : []), para(kpiDateLine(s.measuredOn), 2000, { bold: true }), para(`Source : ${s.source.trim() || MISSING}`, 1400)];
+      return heading(s.title) + textBox(3, 'Indicateur', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, lines.join(''));
+    }
+    case 'image': {
+      const caption = s.caption?.trim() ? s.caption : '';
+      return (
+        heading(s.title) +
+        (img ? picture(3, img.relId, img, s.alt, !!caption) : '') +
+        (caption ? textBox(4, 'Légende', MARGIN, BODY_Y + BODY_H - CAPTION_H, W - 2 * MARGIN, CAPTION_H, para(caption, 1400)) : '')
+      );
+    }
   }
 }
 
@@ -112,6 +217,8 @@ export function paginateDeck(slides: readonly DeckSlide[]): DeckSlide[] {
       for (let i = 0; i < s.items.length; i += DECK_BULLETS_PER_SLIDE) out.push({ ...s, title: i === 0 ? s.title : `${s.title} (suite)`, items: s.items.slice(i, i + DECK_BULLETS_PER_SLIDE) });
     } else if (s.kind === 'table' && s.rows.length > DECK_ROWS_PER_SLIDE) {
       for (let i = 0; i < s.rows.length; i += DECK_ROWS_PER_SLIDE) out.push({ ...s, title: i === 0 ? s.title : `${s.title} (suite)`, rows: s.rows.slice(i, i + DECK_ROWS_PER_SLIDE) });
+    } else if (s.kind === 'decision' && s.decisions.length > DECK_ROWS_PER_SLIDE) {
+      for (let i = 0; i < s.decisions.length; i += DECK_ROWS_PER_SLIDE) out.push({ ...s, title: i === 0 ? s.title : `${s.title} (suite)`, decisions: s.decisions.slice(i, i + DECK_ROWS_PER_SLIDE) });
     } else out.push(s);
   }
   return out.slice(0, DECK_MAX_SLIDES);
@@ -138,23 +245,79 @@ const EMPTY_TREE = `<p:cSld><p:spTree>${GROUP}</p:spTree></p:cSld>`;
 const MASTER = `${HEAD}<p:sldMaster xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}">${EMPTY_TREE}${CLR_MAP}<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>`;
 const LAYOUT = `${HEAD}<p:sldLayout xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" type="blank" preserve="1"><p:cSld name="Vide"><p:spTree>${GROUP}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
 
-/** Parties du paquet PowerPoint (`.pptx`) des diapositives données (paginées), types de contenu en tête. */
-export function buildDeck(input: readonly DeckSlide[]): DeckPart[] {
+/** Masque des notes (L2bis-B10) : emplacements de la vignette et du corps, mêmes couleurs que le masque des diapositives. */
+const NOTES_MASTER =
+  `${HEAD}<p:notesMaster xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"><p:cSld><p:spTree>${GROUP}` +
+  `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Image de la diapositive"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg" idx="2"/></p:nvPr></p:nvSpPr>` +
+  `<p:spPr><a:xfrm><a:off x="685800" y="1143000"/><a:ext cx="5486400" cy="3086100"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr></p:sp>` +
+  `<p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" sz="quarter" idx="3"/></p:nvPr></p:nvSpPr>` +
+  `<p:spPr><a:xfrm><a:off x="685800" y="4400550"/><a:ext cx="5486400" cy="3600450"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>` +
+  `<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="fr-FR"/></a:p></p:txBody></p:sp>` +
+  `</p:spTree></p:cSld>${CLR_MAP}</p:notesMaster>`;
+
+/** Lignes des notes : une par paragraphe, chacune ramenée à une ligne et bornée ; au plus `DECK_NOTES_LINES_MAX`. */
+function notesLines(notes: string): string[] {
+  const lines = notes
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .filter((l) => l !== '');
+  return lines.length > DECK_NOTES_LINES_MAX ? [...lines.slice(0, DECK_NOTES_LINES_MAX - 1), '…'] : lines;
+}
+
+const notesXml = (lines: readonly string[]) =>
+  `${HEAD}<p:notes xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"><p:cSld><p:spTree>${GROUP}` +
+  `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Image de la diapositive"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg" idx="2"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp>` +
+  `<p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="3"/></p:nvPr></p:nvSpPr><p:spPr/>` +
+  `<p:txBody><a:bodyPr/><a:lstStyle/>${lines.map((l) => para(l, 1200)).join('')}</p:txBody></p:sp>` +
+  `</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`;
+
+/** Image contrôlée par la règle du tableau blanc (stade `stored` : ré-encodée, sans métadonnée), ou refus en français. */
+function checkedImage(s: { title: string; image: Uint8Array }): { mime: 'image/png' | 'image/jpeg'; width: number; height: number } {
+  const verdict = inspectWhiteboardImage(s.image, 'stored');
+  if (!verdict.ok) throw new PosError('VALIDATION', `Image de la diapositive « ${clip(s.title)} » refusée : ${verdict.problem} Rien n’a été produit.`, { reason: 'deck_image' });
+  return verdict;
+}
+
+/**
+ * Parties du paquet PowerPoint (`.pptx`) des diapositives données (paginées), types de contenu en tête ; images en parties
+ * binaires (`ppt/media/`). Une image refusée, ou plus de `DECK_IMAGES_MAX` images : refus, aucune partie rendue.
+ */
+export function buildDeckParts(input: readonly DeckSlide[]): (DeckPart | DeckMediaPart)[] {
   const slides = paginateDeck(input.length ? input : [{ kind: 'title', title: '' }]);
   const slideNames = slides.map((_, i) => `ppt/slides/slide${i + 1}.xml`);
+  // Images : contrôlées avant toute écriture ; une partie média par diapositive « image ».
+  const imageCount = slides.filter((s) => s.kind === 'image').length;
+  if (imageCount > DECK_IMAGES_MAX) throw new PosError('VALIDATION', `Ce diaporama compte ${imageCount} images : ${DECK_IMAGES_MAX} au plus. Rien n’a été produit.`, { reason: 'deck_image' });
+  const media = slides.map((s, i) => {
+    if (s.kind !== 'image') return null;
+    const info = checkedImage(s);
+    const ext = info.mime === 'image/png' ? 'png' : 'jpeg';
+    return { ...info, ext, part: `ppt/media/image${i + 1}.${ext}`, bytes: s.image };
+  });
+  const notes = slides.map((s) => (s.notes ? notesLines(s.notes) : []));
+  const withNotes = notes.some((n) => n.length > 0);
+  const exts = [...new Set(media.flatMap((m) => (m ? [m.ext] : [])))].sort();
   const contentTypes =
     `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
+    exts.map((e) => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('') +
     `<Override PartName="/ppt/presentation.xml" ContentType="${CT}.presentationml.presentation.main+xml"/>` +
     `<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="${CT}.presentationml.slideMaster+xml"/>` +
     `<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="${CT}.presentationml.slideLayout+xml"/>` +
     `<Override PartName="/ppt/theme/theme1.xml" ContentType="${CT}.theme+xml"/>` +
+    (withNotes
+      ? `<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="${CT}.presentationml.notesMaster+xml"/><Override PartName="/ppt/theme/theme2.xml" ContentType="${CT}.theme+xml"/>`
+      : '') +
     slideNames.map((s) => `<Override PartName="/${s}" ContentType="${CT}.presentationml.slide+xml"/>`).join('') +
+    notes.map((n, i) => (n.length ? `<Override PartName="/ppt/notesSlides/notesSlide${i + 1}.xml" ContentType="${CT}.presentationml.notesSlide+xml"/>` : '')).join('') +
     `</Types>`;
+  // Relations de la présentation : masque (rId1), thème (rId2), diapositives (rId3…), puis le masque des notes s'il y a des notes.
+  const notesMasterRel = `rId${slides.length + 3}`;
   const presentation =
     `${HEAD}<p:presentation xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>` +
+    (withNotes ? `<p:notesMasterIdLst><p:notesMasterId r:id="${notesMasterRel}"/></p:notesMasterIdLst>` : '') +
     `<p:sldIdLst>${slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 3}"/>`).join('')}</p:sldIdLst>` +
     `<p:sldSz cx="${W}" cy="${H}"/><p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle/></p:presentation>`;
-  return [
+  const parts: (DeckPart | DeckMediaPart)[] = [
     { name: '[Content_Types].xml', text: contentTypes },
     { name: '_rels/.rels', text: rels([{ id: 'rId1', type: 'officeDocument', target: 'ppt/presentation.xml' }]) },
     { name: 'ppt/presentation.xml', text: presentation },
@@ -164,6 +327,7 @@ export function buildDeck(input: readonly DeckSlide[]): DeckPart[] {
         { id: 'rId1', type: 'slideMaster', target: 'slideMasters/slideMaster1.xml' },
         { id: 'rId2', type: 'theme', target: 'theme/theme1.xml' },
         ...slides.map((_, i) => ({ id: `rId${i + 3}`, type: 'slide', target: `slides/slide${i + 1}.xml` })),
+        ...(withNotes ? [{ id: notesMasterRel, type: 'notesMaster', target: 'notesMasters/notesMaster1.xml' }] : []),
       ]),
     },
     { name: 'ppt/slideMasters/slideMaster1.xml', text: MASTER },
@@ -177,9 +341,43 @@ export function buildDeck(input: readonly DeckSlide[]): DeckPart[] {
     { name: 'ppt/slideLayouts/slideLayout1.xml', text: LAYOUT },
     { name: 'ppt/slideLayouts/_rels/slideLayout1.xml.rels', text: rels([{ id: 'rId1', type: 'slideMaster', target: '../slideMasters/slideMaster1.xml' }]) },
     { name: 'ppt/theme/theme1.xml', text: THEME },
-    ...slides.flatMap((s, i) => [
-      { name: slideNames[i]!, text: slideXml(slideShapes(s)) },
-      { name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, text: rels([{ id: 'rId1', type: 'slideLayout', target: '../slideLayouts/slideLayout1.xml' }]) },
-    ]),
+    ...(withNotes
+      ? [
+          { name: 'ppt/notesMasters/notesMaster1.xml', text: NOTES_MASTER },
+          { name: 'ppt/notesMasters/_rels/notesMaster1.xml.rels', text: rels([{ id: 'rId1', type: 'theme', target: '../theme/theme2.xml' }]) },
+          { name: 'ppt/theme/theme2.xml', text: THEME },
+        ]
+      : []),
   ];
+  slides.forEach((s, i) => {
+    const m = media[i];
+    const slideRels = [{ id: 'rId1', type: 'slideLayout', target: '../slideLayouts/slideLayout1.xml' }];
+    const placed = m ? { relId: 'rId2', width: m.width, height: m.height } : null;
+    if (m) slideRels.push({ id: 'rId2', type: 'image', target: `../media/${m.part.slice('ppt/media/'.length)}` });
+    if (notes[i]!.length) slideRels.push({ id: `rId${slideRels.length + 1}`, type: 'notesSlide', target: `../notesSlides/notesSlide${i + 1}.xml` });
+    parts.push({ name: slideNames[i]!, text: slideXml(slideShapes(s, placed)) }, { name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, text: rels(slideRels) });
+    if (notes[i]!.length) {
+      parts.push(
+        { name: `ppt/notesSlides/notesSlide${i + 1}.xml`, text: notesXml(notes[i]!) },
+        {
+          name: `ppt/notesSlides/_rels/notesSlide${i + 1}.xml.rels`,
+          text: rels([
+            { id: 'rId1', type: 'notesMaster', target: '../notesMasters/notesMaster1.xml' },
+            { id: 'rId2', type: 'slide', target: `../slides/slide${i + 1}.xml` },
+          ]),
+        },
+      );
+    }
+    if (m) parts.push({ name: m.part, bytes: m.bytes });
+  });
+  return parts;
+}
+
+/**
+ * Parties texte du paquet (diaporama sans image) : celles de `buildDeckParts`. Un diaporama qui contient une image passe par
+ * `buildDeckParts` (parties binaires) : ici, refus plutôt qu'une image écrite comme du texte.
+ */
+export function buildDeck(input: readonly DeckSlide[]): DeckPart[] {
+  if (input.some((s) => s.kind === 'image')) throw new PosError('VALIDATION', 'Ce diaporama contient des images : il s’écrit avec ses parties binaires (buildDeckParts).');
+  return buildDeckParts(input).filter((p): p is DeckPart => 'text' in p);
 }

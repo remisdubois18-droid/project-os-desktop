@@ -13,6 +13,10 @@ import { drawingParagraphTexts } from '../../src/core/presentations/drawingml';
 import { buildDeck, DECK_BULLETS_PER_SLIDE, type DeckSlide } from '../../src/core/presentations/deck-build';
 import { buildCommunicationContext } from '../../src/core/communications';
 import { reportDeckSlides } from '../../src/core/reports';
+import * as deckModule from '../../src/core/presentations/deck-build';
+import * as reportsModule from '../../src/core/reports';
+import { exif, jpeg, png, pngChunk } from '../fixtures/tableau-blanc/images';
+import { STORED_JPEG_PASTED, STORED_PNG_PASTED } from '../fixtures/tableau-blanc/images-rangees';
 
 const HOSTILE = 'Lot <b>2</b> & "fournisseur"';
 const SLIDES: DeckSlide[] = [
@@ -121,5 +125,130 @@ describe('BAO-7 — bornes (relecture indépendante)', () => {
     expect(bytes).toBeGreaterThan(REPORT_MAX_REPLICATED_BYTES);
     expect(reportRecordBytes({ snapshot: [] })).toBeLessThan(REPORT_MAX_REPLICATED_BYTES);
     expect(reportTooLargeMessage(bytes)).toMatch(/limite 4 Mo\) .*Rien n’a été enregistré\./);
+  });
+});
+
+/**
+ * Mandat D-288, tranche B-2 (L2bis-B3, B4 à B6, B8 à B10) : briques du diaporama. KPI daté (valeur, unité, date d'arrêté,
+ * source), notes d'orateur en parties `notesSlide`, image PNG ou JPEG ré-encodée (règle du tableau blanc, stade `stored`),
+ * décisions reliées à leur objet. Un diaporama sans notes ni image garde le paquet d'avant. Les nouvelles fonctions sont lues
+ * par l'espace de noms : sur la base (sans elles), seuls ces essais rougissent.
+ */
+describe('Mandat B-2 — briques du diaporama', () => {
+  const deckNs = deckModule as unknown as Record<string, unknown>;
+  const reportsNs = reportsModule as unknown as Record<string, unknown>;
+  type AnyPart = { name: string; text?: string; bytes?: Uint8Array };
+  const buildDeckParts = (slides: unknown[]) => (deckNs.buildDeckParts as (s: unknown[]) => AnyPart[])(slides);
+  const b64 = (s: string) => Uint8Array.from(Buffer.from(s, 'base64'));
+  const textOf = (parts: AnyPart[], name: string) => parts.find((p) => p.name === name)?.text ?? '';
+  const textsOf = (parts: AnyPart[]) => slideTexts(parts.filter((p): p is { name: string; text: string } => typeof p.text === 'string'));
+  const base = {
+    projectName: 'Alpha',
+    today: '2026-12-07',
+    calendarOf: null,
+    cockpit: {
+      progress: [{ typeKey: 'action', label: 'Actions', total: 3, done: 1, cancelled: 1, open: 1, ratio: 0.5 }],
+      overdue: [],
+      blocked: [],
+      nextAction: null,
+      pendingDecisions: [{ id: 'd1', ref: 'D-1', title: 'Choisir le <fournisseur>', typeLabel: 'Décision', stateLabel: 'À instruire', date: '2026-12-15', assignee: 'Direction' }],
+      nextMeeting: null,
+    },
+    report: { weather: '☀ Bon', weatherNote: null, since: [], sinceEmpty: 'Premier point : rien à comparer.', gaps: null },
+  };
+  const deckOf = (over: Record<string, unknown> = {}) => {
+    const context = buildCommunicationContext({ ...base, ...over } as Parameters<typeof buildCommunicationContext>[0]);
+    return (reportsNs.reportDeckSlides as (i: unknown) => DeckSlide[])({ projectLabel: 'Alpha', reportDate: '2026-11-19', context, overdue: [], ...('decisions' in over ? { decisions: over.decisions } : {}) });
+  };
+
+  it('B3 : l’avancement est une tuile KPI datée (valeur, unité, détail, arrêté au jour de l’export, source)', () => {
+    const slides = deckOf();
+    expect(slides.map((s) => s.title)[3]).toBe('Avancement');
+    expect(slides[3]).toMatchObject({ kind: 'kpi', value: '50', unit: '%', detail: '1 élément terminé sur 2', measuredOn: '2026-12-07', source: reportsNs.DECK_PROGRESS_SOURCE });
+    const texts = textsOf(buildDeckParts(slides));
+    expect(texts[3]).toEqual(['Avancement', '50 %', '1 élément terminé sur 2', 'Arrêté au 07/12/2026', `Source : ${String(reportsNs.DECK_PROGRESS_SOURCE)}`]);
+  });
+
+  it('B3 : valeur absente « à compléter », toujours datée ; date absente dite, jamais inventée', () => {
+    const slides = deckOf({ cockpit: { ...base.cockpit, progress: [] } });
+    expect(slides[3]).toMatchObject({ kind: 'kpi', value: 'à compléter', unit: undefined, measuredOn: '2026-12-07' });
+    const noDate = buildDeckParts([{ kind: 'kpi', title: 'Budget consommé', value: '42', unit: 'k€', measuredOn: null, source: 'Saisie' }]);
+    expect(textsOf(noDate)[0]).toEqual(['Budget consommé', '42 k€', 'Date de mesure : à compléter', 'Source : Saisie']);
+  });
+
+  it('B10 : notes d’orateur en parties notesSlide reliées (masque des notes, thème) ; jamais sur la diapositive', () => {
+    const parts = buildDeckParts([
+      { kind: 'title', title: 'Comité', notes: 'Accueillir les référents.\nRappeler l’ordre du jour & <les> "règles".' },
+      { kind: 'bullets', title: 'Points', items: ['Un'] },
+    ]);
+    const names = parts.map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(['ppt/notesSlides/notesSlide1.xml', 'ppt/notesSlides/_rels/notesSlide1.xml.rels', 'ppt/notesMasters/notesMaster1.xml', 'ppt/notesMasters/_rels/notesMaster1.xml.rels', 'ppt/theme/theme2.xml']));
+    expect(names).not.toContain('ppt/notesSlides/notesSlide2.xml');
+    expect(textOf(parts, 'ppt/slides/_rels/slide1.xml.rels')).toContain('Target="../notesSlides/notesSlide1.xml"');
+    expect(textOf(parts, 'ppt/slides/_rels/slide2.xml.rels')).not.toContain('notesSlide');
+    expect(textOf(parts, 'ppt/notesSlides/_rels/notesSlide1.xml.rels')).toContain('Target="../slides/slide1.xml"');
+    expect(textOf(parts, 'ppt/presentation.xml')).toMatch(/<p:sldMasterIdLst>.*<\/p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id="rId5"\/><\/p:notesMasterIdLst><p:sldIdLst>/);
+    expect(textOf(parts, 'ppt/_rels/presentation.xml.rels')).toContain('Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster" Target="notesMasters/notesMaster1.xml"');
+    expect(textOf(parts, '[Content_Types].xml')).toContain('PartName="/ppt/notesSlides/notesSlide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"');
+    expect(drawingParagraphTexts(parseXml(textOf(parts, 'ppt/notesSlides/notesSlide1.xml')))).toEqual(['Accueillir les référents.', 'Rappeler l’ordre du jour & <les> "règles".']);
+    expect(textsOf(parts)[0]).toEqual(['Comité']);
+    for (const p of parts) if (p.text !== undefined) expect(() => parseXml(p.text!), p.name).not.toThrow();
+  });
+
+  it('B10 : le diaporama de comité porte des notes sur chaque diapositive (provenance et date) ; sans notes, le paquet d’avant', () => {
+    const slides = deckOf();
+    expect(slides.every((s) => typeof s.notes === 'string' && s.notes.length > 0)).toBe(true);
+    expect(slides[3]!.notes).toContain('mesuré le 07/12/2026 (jour de l’export), et non au jour du point (19/11/2026)');
+    const plain = buildDeck(SLIDES);
+    expect(plain.map((p) => p.name).some((n) => /notes/i.test(n))).toBe(false);
+    expect(textOf(plain, 'ppt/presentation.xml')).not.toContain('notesMasterIdLst');
+    expect(buildDeckParts(SLIDES)).toEqual(plain);
+  });
+
+  it('B4, B5, B6, B8 : image PNG ou JPEG ré-encodée écrite en p:pic et partie média, proportions gardées, texte de remplacement', () => {
+    const chart = b64(STORED_PNG_PASTED);
+    const photo = b64(STORED_JPEG_PASTED);
+    const parts = buildDeckParts([
+      { kind: 'image', title: 'Budget', image: chart, alt: 'Graphique <budget> & "réalisé"', caption: 'Source : Project OS' },
+      { kind: 'image', title: 'Chantier', image: photo, alt: 'Photo du chantier' },
+    ]);
+    const media = parts.filter((p) => p.name.startsWith('ppt/media/'));
+    expect(media.map((p) => p.name)).toEqual(['ppt/media/image1.png', 'ppt/media/image2.jpeg']);
+    expect(media[0]!.bytes).toEqual(chart);
+    expect(media[1]!.bytes).toEqual(photo);
+    const types = textOf(parts, '[Content_Types].xml');
+    expect(types).toContain('<Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/>');
+    expect(textOf(parts, 'ppt/slides/_rels/slide1.xml.rels')).toContain('Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"');
+    const slide1 = textOf(parts, 'ppt/slides/slide1.xml');
+    expect(slide1).toContain('<a:blip r:embed="rId2"/>');
+    expect(slide1).toContain('descr="Graphique &lt;budget&gt; &amp; &quot;réalisé&quot;"');
+    const ext = /<p:pic>.*?<a:ext cx="(\d+)" cy="(\d+)"\/>/.exec(slide1)!;
+    expect(Math.abs(Number(ext[1]) / Number(ext[2]) - 64 / 48)).toBeLessThan(0.001);
+    expect(textsOf(parts)[0]).toEqual(['Budget', 'Source : Project OS']);
+    expect(findActiveContent(parts.filter((p) => p.text !== undefined).map((p) => ({ name: p.name, text: p.text! })))).toEqual([]);
+  });
+
+  it('panne : image refusée (type par les octets, métadonnées, morceau étranger, trop d’images) ; rien n’est produit', () => {
+    const one = (image: Uint8Array) => () => buildDeckParts([{ kind: 'title', title: 'T' }, { kind: 'image', title: 'Photo <x>', image, alt: 'p' }]);
+    expect(one(new TextEncoder().encode('GIF89a……'))).toThrow(/Image de la diapositive « Photo <x> » refusée : seules les images PNG et JPEG.*Rien n’a été produit\./);
+    expect(one(jpeg(40, 30, { extra: [exif()] }))).toThrow(/refusée/);
+    expect(one(png(8, 8, { extra: [pngChunk('tEXt', [...new TextEncoder().encode('Author\u0000Bernard')])] }))).toThrow(/morceau « tEXt » non admis/);
+    expect(one(png(5000, 1))).toThrow(/dimensions hors des bornes/);
+    const many = Array.from({ length: Number(deckNs.DECK_IMAGES_MAX) + 1 }, () => ({ kind: 'image', title: 'G', image: png(4, 4), alt: 'g' }));
+    expect(() => buildDeckParts(many)).toThrow(/21 images : 20 au plus\. Rien n’a été produit\./);
+    expect(() => buildDeck([{ kind: 'image', title: 'G', image: png(4, 4), alt: 'g' } as DeckSlide])).toThrow(/buildDeckParts/);
+  });
+
+  it('B9 : décisions reliées à leur objet (référence, intitulé, statut, date, décideur) ; manquants « à compléter » ; liste d’avant sans objets', () => {
+    const decisions = [...base.cockpit.pendingDecisions, { id: 'd2', ref: 'D-2', title: 'Valider le lot 2', typeLabel: 'Décision', stateLabel: null, date: null, assignee: null }];
+    const slides = deckOf({ decisions });
+    const slide = slides.find((s) => s.title === 'Décisions attendues')!;
+    expect(slide).toMatchObject({ kind: 'decision', decisions: [{ id: 'd1', ref: 'D-1', label: 'Choisir le <fournisseur>', status: 'À instruire', date: '2026-12-15', decider: 'Direction' }, { id: 'd2', ref: 'D-2' }] });
+    const texts = textsOf(buildDeckParts([slide]));
+    expect(texts[0]).toEqual(['Décisions attendues', 'Réf.', 'Intitulé', 'Statut', 'Date', 'Décideur', 'D-1', 'Choisir le <fournisseur>', 'À instruire', '15/12/2026', 'Direction', 'D-2', 'Valider le lot 2', 'à compléter', 'à compléter', 'à compléter']);
+    const many = Array.from({ length: 13 }, (_, i) => ({ id: `d${i}`, ref: `D-${i}`, label: 'x', status: 'À instruire', date: null, decider: null }));
+    expect(textsOf(buildDeckParts([{ kind: 'decision', title: 'Décisions', decisions: many }])).map((t) => t[0])).toEqual(['Décisions', 'Décisions (suite)']);
+    const before = deckOf().find((s) => s.title === 'Décisions attendues');
+    expect(before).toMatchObject({ kind: 'bullets', items: ['D-1 — Choisir le <fournisseur> (le 15/12/2026 ; responsable : Direction)'] });
   });
 });
