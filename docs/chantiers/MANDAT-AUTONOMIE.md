@@ -31,3 +31,11 @@
 ### 2026-12-07 — ouverture
 Révisions : `main` `c08da9a7e` ; `claude/orch-sauvegarde` `ea8516a99` (base) ; vérification complète g93 sur `d0f84ced7` (e2e 838/838 ;
 vitest 1 rouge corrigé en CH-322, non rejoué en suite complète sur `ea8516a99`).
+
+### 2026-12-07 — L1-A (Gantt et portefeuille : même règle de dépendance), branche `claude/mandat-l1a`
+Reproduit sur la base `c45633769` : cas A/B du mandat, Gantt `lateLinks` = 1 jour, portefeuille 0 conflit (essai unitaire de
+reproduction ; essai d'intégration rouge 5/9). Cause : le portefeuille comparait des dates civiles (`upstream.due > downstream.start`),
+le Gantt compte en jours de travail, dates comprises (`linkGap`). Correctif : `dependencyGap` (`link-timing.ts`) seule règle, employée
+par `critical-path.ts` et `portfolio/dependencies.ts` (période `planningSpan`, jalon `isMilestoneType`, jours de l'amont lus par le
+serveur) ; liens typés : renvoi au Gantt gardé (D-258 Q2). Aucun genre de conflit ajouté, aucun contrat changé. Essais
+`mandat-l1-dependances` (unitaire 23, intégration 9, e2e 1) ; détail et limites dans le compte de la piste.

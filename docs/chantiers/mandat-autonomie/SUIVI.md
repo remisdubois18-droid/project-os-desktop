@@ -14,5 +14,5 @@ Electron) · **W** installation Windows · **H** recette humaine. États : `ouve
 ## Registre des écarts
 | N° | Source | Geste du chef de projet | Point d'entrée actuel | Sortie externe | Critère d'acceptation | Preuve | État |
 |---|---|---|---|---|---|---|---|
-| L1-A | Lot 1.1 | Lire la même règle de dépendance au Gantt et au portefeuille | Gantt du projet ; onglet Dépendances du portefeuille | aucune | Cas A/B du mandat : 1 jour de retard dans les deux vues ; B au mercredi 9 : aucun conflit ; jalons, jours chômés, calendrier individuel, informations manquantes ou masquées | à produire | en cours |
+| L1-A | Lot 1.1 | Lire la même règle de dépendance au Gantt et au portefeuille | Gantt du projet ; onglet Dépendances du portefeuille | aucune | Cas A/B du mandat : 1 jour de retard dans les deux vues ; B au mercredi 9 : aucun conflit ; jalons, jours chômés, calendrier individuel, informations manquantes ou masquées | L, U, I, E (`mandat-l1-dependances`) | livré (branche `claude/mandat-l1a`) |
 | L1-B | Lot 1.2 | Créer un projet avec sa réunion de lancement sans doublon | Assistant de création de projet, éléments de départ | aucune | Échec du rattachement, nouvel essai, réouverture : exactement une réunion, dans la bonne phase | à produire | en cours |
