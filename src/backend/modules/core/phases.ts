@@ -556,6 +556,18 @@ export class PhaseService {
       const accountBefore = before?.accountId ?? null;
       const accountAfter = person ? (params.accountId ?? null) : null;
       if ((before?.person ?? null) === person && accountBefore === accountAfter) return;
+      // Approbation réservée (mandat D-288, relecture B1 ; choix de la session, à confirmer) : en espace d'équipe, un compte ne se nomme
+      // pas lui-même à un rôle qui décide, ou peut décider par délégation, un jalon réservé de la méthode du projet ; un autre compte
+      // autorisé à attribuer les rôles le nomme. Se retirer, ou garder une attribution déjà faite, reste permis.
+      if (accountAfter !== null && accountAfter === this.s.actor.id && accountBefore !== accountAfter && this.actsByAccount()) {
+        const uses = this.reservedRoleUses(project).get(params.roleKey);
+        if (uses) {
+          throw new PosError(
+            'FORBIDDEN',
+            `Vous ne pouvez pas vous attribuer le rôle « ${label} » : la méthode lui réserve l’approbation, comme décideur ou délégataire, de : ${uses.join(', ')}. Un autre compte autorisé à attribuer les rôles du projet doit vous nommer.`,
+          );
+        }
+      }
       // Écriture canonique (revue RV1) : rôles triés, forme interne fixe — le texte ne dépend pas de l'ordre des rejeux.
       const canonical = Object.fromEntries(Object.keys(assigned).sort().map((k) => [k, { person: assigned[k]!.person, accountId: assigned[k]!.accountId ?? null, label: assigned[k]!.label }]));
       this.s.db.run('UPDATE projects SET role_assignments = ? WHERE id = ?', Object.keys(canonical).length ? JSON.stringify(canonical) : null, project.id);
@@ -733,7 +745,8 @@ export class PhaseService {
    * indicatif (méthode sans `approval`, ou sans décideur). Comparaison par compte, jamais par le nom (règle de BAO-21 et d'EXT-A-3) :
    * - poste seul (l'auteur n'agit pas par un compte, même critère que `deciderTrace`) : la personne du poste décide ;
    * - espace d'équipe, rôle décideur non attribué, ou attribué à une personne sans compte : personne ne valide (« Nommez le décideur »,
-   *   « Associez un compte »), aucun repli sur l'Administrateur (D-289 Q3, choix de la session sans le passage P1) ;
+   *   « Associez un compte »), aucun repli sur l'Administrateur (D-289 Q3 « Refus et nommer » ; la lecture de la coordination, D-289 (2), prévoit un repli
+   *   tracé : écarté, choix de la session à confirmer) ;
    * - compte attribué au rôle décideur : titulaire ; sinon compte attribué à un rôle délégataire prévu par le jalon : délégataire ;
    * - tout autre compte, homonyme compris : non. Les droits (`phases.decide`, `projects.close`) restent contrôlés à part : la garde
    *   s'y ajoute, elle n'en donne aucun.
@@ -764,6 +777,40 @@ export class PhaseService {
     );
   }
 
+  /**
+   * Rôles qui décident ou délèguent un jalon à approbation réservée de la version de méthode du projet (sortie, point, clôture), avec
+   * le libellé des jalons concernés (relecture B1). Lu sur le modèle interprété, comme les points (`stepPoints`).
+   */
+  private reservedRoleUses(project: Project): Map<string, string[]> {
+    const model = this.s.methods.model(project.methodKey, project.methodVersion);
+    const uses = new Map<string, string[]>();
+    const add = (m: PointModel | null, label: string) => {
+      if (m?.approval !== 'reserved' || !m.deciderRole) return;
+      for (const key of [m.deciderRole, ...(m.delegateRoles ?? [])]) uses.set(key, [...(uses.get(key) ?? []), label]);
+    };
+    for (const phase of model.phases) {
+      add(phase.exit, `jalon « ${phase.exit?.label ?? phase.phase.label} »`);
+      for (const point of phase.points) add(point, `point « ${point.label ?? ''} »`);
+    }
+    add(model.closure, 'clôture du projet');
+    return uses;
+  }
+
+  /**
+   * Attribution que le compte de l'appel s'est faite à lui-même (relecture B1) : dernière ligne `role_assigned` qui a posé le compte
+   * actuel du rôle, écrite par ce même compte. Le refus d'`assignRole` empêche désormais ce cas pour un rôle réservé ; il reste possible
+   * pour une attribution faite avant (jalon indicatif, autre version de la méthode) : la décision le trace.
+   */
+  private selfAssignedAt(projectId: string, roleKey: string): string | null {
+    const field = `roles.${roleKey}.accountId`;
+    const rows = this.s.db.all<{ at: string; actor_id: string | null; changes: string }>(
+      `SELECT at, actor_id, changes FROM events WHERE project_id = ? AND action = 'role_assigned' ORDER BY seq DESC`,
+      projectId,
+    );
+    const last = rows.find((r) => parseJson<{ field: string }[]>(r.changes, []).some((c) => c.field === field));
+    return last && last.actor_id === this.s.actor.id ? last.at : null;
+  }
+
   /** Membre `approval` d'une vue : présent seulement pour un jalon réservé (la vue d'un jalon indicatif ne change pas). */
   private approvalView(project: Project, def: MethodDefinition, m: ApprovalSource): { approval?: MilestoneApprovalView } {
     const view = this.reservedApproval(project, def, m);
@@ -788,6 +835,9 @@ export class PhaseService {
     }
     const as = view.canDecide ? view.as! : 'other';
     const delegate = view.as === 'delegate' ? view.delegateRole! : null;
+    // Titulaire ou délégataire qui s'est nommé lui-même (relecture B1) : la décision le dit, avec la date de l'attribution.
+    const heldRole = as === 'holder' ? view.role : delegate;
+    const selfAt = heldRole && kind !== 'rejected' ? this.selfAssignedAt(project.id, heldRole.key) : null;
     return {
       data: {
         reservedApproval: {
@@ -797,9 +847,12 @@ export class PhaseService {
           holder: view.role.person,
           ...(delegate ? { delegateRoleKey: delegate.key, delegateLabel: delegate.label } : {}),
           ...(as === 'station' && view.role.person === null ? { unassigned: true } : {}),
+          ...(selfAt ? { selfAssigned: { at: selfAt } } : {}),
         },
       },
-      summary: delegate ? ` — décidé par délégation (rôle « ${delegate.label} ») à la place de ${view.role.person} (rôle « ${view.role.label} »)` : '',
+      summary:
+        (delegate ? ` — décidé par délégation (rôle « ${delegate.label} ») à la place de ${view.role.person} (rôle « ${view.role.label} »)` : '') +
+        (selfAt && heldRole ? ` — rôle « ${heldRole.label} » que ${this.s.actor.name} s’était attribué le ${formatDateFr(selfAt.slice(0, 10))}` : ''),
     };
   }
 
