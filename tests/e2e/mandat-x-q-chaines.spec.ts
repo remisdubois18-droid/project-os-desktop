@@ -193,7 +193,7 @@ test('(c) projet clôturé ou archivé : aucun bouton de chaîne', async () => {
   const t1 = await api<ItemLite>(page, 'items.create', { projectId: qId, typeKey: 'cas_test', title: 'Cas 1', fields: { niveau: 'validation' } });
   const x1 = await api<ItemLite>(page, 'items.create', { projectId: qId, typeKey: 'execution', title: 'Exécution 1', fields: { cas_test: t1.id, campagne: c1.id } });
   await api(page, 'items.transition', { id: x1.id, rev: x1.rev, to: 'en_echec' });
-  const rev = async (id: string) => (await api<{ rev: number }>(page, 'projects.get', { id })).rev;
+  const rev = async (id: string) => (await api<{ project: { rev: number } }>(page, 'projects.get', { id })).project.rev;
 
   // RAID : boutons présents tant que le projet est actif, absents une fois clôturé, puis archivé.
   await page.getByRole('button', { name: 'Chantier clos' }).first().click();
@@ -210,7 +210,7 @@ test('(c) projet clôturé ou archivé : aucun bouton de chaîne', async () => {
   await ongletProjet(page, 'Recette', { exact: true });
   const failed = page.locator('[data-quality="echecs"]');
   await expect(failed.getByRole('button', { name: `Ouvrir une réserve pour ${x1.ref}` })).toBeVisible();
-  await api(page, 'projects.close', { id: qId, rev: await rev(qId), kind: 'approved', comment: 'Terminé' });
+  await api(page, 'projects.close', { id: qId, rev: await rev(qId), kind: 'derogation', comment: 'Clôture d’essai par exception (données fictives).' });
   await expect(failed.getByRole('button', { name: /Ouvrir une réserve/ })).toHaveCount(0);
   await api(page, 'projects.archive', { id: qId, rev: await rev(qId) });
   await expect(failed).toContainText(x1.ref);
