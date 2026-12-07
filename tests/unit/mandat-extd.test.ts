@@ -130,7 +130,7 @@ describe('PDF du dossier (document imprimable)', () => {
 
   it('compte qui lit le budget : tableau des rangées, écarts signés et règle', () => {
     const d = doc(reconciliationOf(DOSSIER, BUDGET, AT, 'Marc'), true);
-    const t = d.tables.find((x) => x.heading.startsWith('Rapprochement figé le'))!;
+    const t = d.tables.find((x) => x.heading?.startsWith('Rapprochement figé le'))!;
     expect(t.columns).toEqual(['Rubrique', 'Mesure', 'Montant', 'Écart à l’investissement']);
     expect(t.rows[2]).toEqual(['Budget approuvé', 'Prévu au budget', euros(13_000), `+${euros(1_000)}`]);
     expect(t.rows[5]).toEqual(['Réalisé et prévision', 'Réalisé (payé)', euros(4_500), `−${euros(7_500)}`]);
