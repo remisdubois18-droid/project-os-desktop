@@ -14,8 +14,8 @@ import { ApiError } from '../../src/renderer/api/client';
 
 (globalThis as unknown as { window: object }).window = { localStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } };
 
-const { decisionsToAdd, participantsToCopy } = await import('../../src/renderer/features/meetings/PreparationPanel');
-const { effectWords, isProjectableAttachment, presentedNow, rehearseAttachment } = await import('../../src/renderer/features/meetings/SlidesPane');
+const { attachDocumentVersion, decisionsToAdd, participantsToCopy } = await import('../../src/renderer/features/meetings/PreparationPanel');
+const { effectWords, isProjectableAttachment, presentedNow, rehearseAttachment, rememberPresented } = await import('../../src/renderer/features/meetings/SlidesPane');
 const { PresentedProvenance } = await import('../../src/renderer/features/meetings/MeetingView');
 
 const person = (id: string, name: string, role: string | null, accountId: string | null = null): Participant => ({ id, meetingId: 'm', name, role, attendance: 'unknown' as Participant['attendance'], position: 0, member: accountId !== null, accountId });
@@ -146,5 +146,54 @@ describe('L2bis-E1 : version présentée avec les propositions', () => {
     expect(html).not.toContain('Sans projection');
     expect(renderToStaticMarkup(createElement(PresentedProvenance, { detail: detail([proposal('p3', 'Sans projection', null)], []) }))).toBe('');
     expect(presentedNow('m')).toBeNull();
+  });
+
+  it('pièce projetée retenue pour la réunion (pièce et diapositive), oubliée à la fermeture ; une autre réunion n’en voit rien', () => {
+    rememberPresented('m', { id: 'att-1' }, 4);
+    expect(presentedNow('m')).toEqual({ attachmentId: 'att-1', slide: 4 });
+    expect(presentedNow('autre')).toBeNull();
+    rememberPresented('m', { id: 'att-1' }, 5);
+    expect(presentedNow('m')).toEqual({ attachmentId: 'att-1', slide: 5 });
+    rememberPresented('m', null, 5);
+    expect(presentedNow('m')).toBeNull();
+  });
+});
+
+describe('L2bis-C2 : version jointe contrôlée sur son empreinte (réserve R2)', () => {
+  const version = { version: 2, absolutePath: '/espace/documents/d/v2-Support.pdf', sha256: 'b'.repeat(64), intact: true };
+  const joined = (sha256: string): Attachment => ({ ...attachment('v2-Support.pdf'), id: 'att-v2', sha256 });
+
+  it('même empreinte : la pièce est gardée, aucun retrait', async () => {
+    const calls: Array<[string, unknown]> = [];
+    const ask = (async (m: string, p: unknown) => {
+      calls.push([m, p]);
+      return joined('b'.repeat(64));
+    }) as never;
+    const a = await attachDocumentVersion('m', version, ask);
+    expect(a?.id).toBe('att-v2');
+    expect(calls).toEqual([['meetings.addAttachment', { meetingId: 'm', sourcePath: version.absolutePath }]]);
+  });
+
+  it('panne : fichier de la version altéré après l’affichage de la liste → pièce retirée aussitôt, refus clair', async () => {
+    const calls: Array<[string, unknown]> = [];
+    const ask = (async (m: string, p: unknown) => {
+      calls.push([m, p]);
+      return m === 'meetings.addAttachment' ? joined('c'.repeat(64)) : null;
+    }) as never;
+    await expect(attachDocumentVersion('m', version, ask)).rejects.toThrow('Le fichier de la version 2 a été altéré');
+    expect(calls).toEqual([
+      ['meetings.addAttachment', { meetingId: 'm', sourcePath: version.absolutePath }],
+      ['meetings.removeAttachment', { id: 'att-v2' }],
+    ]);
+  });
+
+  it('version déjà connue comme altérée : aucun appel', async () => {
+    let called = 0;
+    const ask = (async () => {
+      called += 1;
+      return null;
+    }) as never;
+    expect(await attachDocumentVersion('m', { ...version, intact: false }, ask)).toBeNull();
+    expect(called).toBe(0);
   });
 });

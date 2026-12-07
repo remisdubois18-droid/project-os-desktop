@@ -72,6 +72,12 @@ export function presentedNow(meetingId: string): PresentedNow | null {
   return presentedByMeeting.get(meetingId) ?? null;
 }
 
+/** Tient à jour la pièce projetée (ou l'oublie) pour la réunion : seule écriture de `presentedNow`. */
+export function rememberPresented(meetingId: string, shown: { id: string } | null, slide: number): void {
+  if (shown) presentedByMeeting.set(meetingId, { attachmentId: shown.id, slide });
+  else presentedByMeeting.delete(meetingId);
+}
+
 /** Libellés des effets non restitués (L2bis-D10). */
 const EFFECT_LABELS: Record<SlideEffectKind, string> = { transition: 'transition', animation: 'animation', video: 'vidéo', audio: 'son' };
 type SlideEffectKind = 'transition' | 'animation' | 'video' | 'audio';
@@ -237,7 +243,7 @@ export function SlidesPane({
     setEffects([]);
     setPage(1);
     setState({ kind: 'idle' });
-    presentedByMeeting.delete(meetingId);
+    rememberPresented(meetingId, null, 0);
     onSlideRef.current(null);
   };
   // Quitter la console ou changer de réunion libère le document et retire l'image de l'écran public.
@@ -245,7 +251,7 @@ export function SlidesPane({
     () => () => {
       session.current.close();
       loaded.current = null;
-      presentedByMeeting.delete(meetingId);
+      rememberPresented(meetingId, null, 0);
     },
     [],
   );
@@ -330,10 +336,7 @@ export function SlidesPane({
   }, [state.kind, page]);
   // Version présentée (L2bis-E1) : pièce de la réunion projetée et diapositive affichée ; rien pour un document du projet.
   const shown = state.kind === 'ready' && loaded.current?.source.kind === 'attachment' ? loaded.current.source.attachment : null;
-  useEffect(() => {
-    if (shown) presentedByMeeting.set(meetingId, { attachmentId: shown.id, slide: page });
-    else presentedByMeeting.delete(meetingId);
-  }, [shown?.id, page, meetingId]);
+  useEffect(() => rememberPresented(meetingId, shown, page), [shown?.id, page, meetingId]);
 
   // Clavier et télécommande (L2bis-D1) : dans la console (jamais pendant une saisie) et relayés depuis la fenêtre publique.
   const commandRef = useRef<(c: SlideCommand) => boolean>(() => false);
@@ -446,7 +449,7 @@ export function SlidesPane({
             </Button>
           </div>
           <p className="small muted" data-slides-keys>
-            {version !== null ? `Version ${version} présentée. ` : shown ? `Pièce « ${shown.fileName} » présentée (gardée avec les propositions faites maintenant). ` : ''}Clavier ou
+            {version !== null ? `Version ${version} présentée. ` : shown ? `Pièce « ${shown.fileName} » présentée. ` : ''}Clavier ou
             télécommande : Page suivante ou flèche droite, Page précédente ou flèche gauche, B pour l’écran noir.
           </p>
           {pageEffects.length > 0 && (

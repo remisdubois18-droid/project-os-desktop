@@ -13,12 +13,12 @@
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Attachment, MeetingDetail, Participant, PreparationEntry } from '../../../core/contracts/api/meetings';
-import type { DocumentDetail } from '../../../core/contracts/api/documents';
+import type { DocumentDetail, DocumentVersion } from '../../../core/contracts/api/documents';
 import type { ProgressReport } from '../../../core/contracts/api/reports';
 import type { AppEventName } from '../../../core/contracts/bridge';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { formatDateFr } from '../../../core/domain/dates';
-import { call } from '../../api/client';
+import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
@@ -59,6 +59,23 @@ export function participantsToCopy(previous: readonly Participant[], current: re
 export function decisionsToAdd(report: Pick<ProgressReport, 'frozen'>, agendaItemIds: readonly string[]): string[] {
   const present = new Set(agendaItemIds);
   return (report.frozen?.pendingDecisions ?? []).map((d) => d.id).filter((id) => !present.has(id));
+}
+
+/**
+ * Joint une version d'un document à la réunion (L2bis-C2) et vérifie que la pièce reçue est bien cette version : l'état
+ * « intact » de la liste date de son chargement ; si le fichier a été altéré depuis, l'empreinte de la pièce diffère de
+ * celle de la version, la pièce est retirée aussitôt et la jointure refusée. Version connue altérée : aucun appel.
+ */
+export async function attachDocumentVersion(
+  meetingId: string,
+  version: Pick<DocumentVersion, 'version' | 'absolutePath' | 'sha256' | 'intact'>,
+  ask: typeof call = call,
+): Promise<Attachment | null> {
+  if (!version.intact) return null;
+  const a = await ask('meetings.addAttachment', { meetingId, sourcePath: version.absolutePath });
+  if (a.sha256 === version.sha256) return a;
+  await ask('meetings.removeAttachment', { id: a.id });
+  throw new ApiError('VALIDATION', `Le fichier de la version ${version.version} a été altéré ou remplacé depuis l’affichage de la liste : il n’a pas été joint. Rechargez le document et choisissez une version intacte.`);
 }
 
 /* ------------------------------------------------------------------ Dossier de séance */
@@ -112,8 +129,12 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
     }, (n) => (n ? `${n} participant${n > 1 ? 's' : ''} repris de la réunion précédente` : 'Tous les participants de la réunion précédente sont déjà inscrits'));
   const attachVersion = () =>
     run(async () => {
-      if (!version || !version.intact) return null;
-      return call('meetings.addAttachment', { meetingId, sourcePath: version.absolutePath });
+      if (!version) return null;
+      try {
+        return await attachDocumentVersion(meetingId, version);
+      } finally {
+        doc.reload();
+      }
     }, (a) => (a ? `Version jointe au dossier de séance : ${a.fileName}` : 'Rien n’a été joint'));
 
   return (
