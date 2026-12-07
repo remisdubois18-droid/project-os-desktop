@@ -8,7 +8,7 @@ petit écran), D-255/D-256 et lot 1 L1-A (règle de dépendance du Gantt), MC19-
 
 | Ligne | Avant | Livré | Preuve (U unitaire, E e2e) |
 |---|---|---|---|
-| EXT-F-3 | « quel jalon risque de glisser » : seulement dans « Rappels », le Gantt, le portefeuille | Encart **Jalons à surveiller** dans « Mon travail » : jalons dépassés ou proches, sortie de l'étape courante dépassée ou proche, jalons **menacés par un prédécesseur en retard** ; chaque ligne : projet, responsable, raison, date prévue ; le prédécesseur (objet bloquant) s'ouvre depuis la ligne | U `tests/unit/mandat-f-jalons.test.ts` (9), U `tests/unit-web/mandat-f-jalons.test.ts` (9), E `tests/e2e/mandat-f-jalons.spec.ts` |
+| EXT-F-3 | « quel jalon risque de glisser » : seulement dans « Rappels », le Gantt, le portefeuille | Encart **Jalons à surveiller** dans « Mon travail » : jalons dépassés ou proches, sortie de l'étape courante dépassée ou proche, jalons **menacés par un prédécesseur en retard** ; chaque ligne : projet, responsable, raison, date prévue ; le prédécesseur (objet bloquant) s'ouvre depuis la ligne | U `tests/unit/mandat-f-jalons.test.ts` (10), U `tests/unit-web/mandat-f-jalons.test.ts` (9), E `tests/e2e/mandat-f-jalons.spec.ts` |
 | S33-a | aucun e2e clavier sur « Mon travail », une décision ou une action | Parcours au **clavier seul** (Tab, Entrée, Échap) : décisions à prendre, objet bloquant, action suivante ; erreur (motif = description accessible du bouton), annulation (« Quitter sans enregistrer ? »), refus de droit (alerte), geste permis ; noms accessibles et ordre de tabulation vérifiés. **Lecteur d'écran réel : à qualifier** | E `tests/e2e/mandat-s33-clavier.spec.ts` |
 | S33-b | débordement vérifié pour le Studio seulement | « Mon travail » (deux modes, encart des jalons et ses prédécesseurs), fiche d'un jalon, centre « Rappels », recherche globale : 1024×640, 1366×768, 1920×1080 et zoom 200 % sans défilement horizontal ni contrôle hors fenêtre (sonde de l'instrument rejouée). Aucun défaut trouvé, aucun CSS changé. **Windows 125/150 % : à qualifier** | E `tests/e2e/mandat-s33-petit-ecran.spec.ts` |
 | EXT-F-4b | aucun e2e n'enchaîne les trois profils | Auteur (nouvelle version publiée au Studio), chef de projet (projet, action en retard, jalon, décision confiée), décideur (décision prise depuis « Mon travail ») rejoués sur un même espace d'équipe ; écrans traversés et ressaisies comptés. **Essai humain : à qualifier** (protocole X-F1) | E `tests/e2e/mandat-f-trois-profils.spec.ts` |
@@ -22,7 +22,11 @@ petit écran), D-255/D-256 et lot 1 L1-A (règle de dépendance du Gantt), MC19-
   `upstream_after_due` (`LATE_PREDECESSOR_KINDS`). Les conflits sont ceux du module (`buildEdges`, règle du Gantt du lot 1), lus par l'API ;
   `src/core/portfolio/dependencies.ts` n'est ni recopié ni modifié. Le texte affiché est mot pour mot celui de l'onglet « Dépendances ».
 - `compute.ts` : deux aides sorties du corps de `computeReminders` sans changement de règle (`plannedDateOf`, `workFor`) pour servir les
-  deux calculs ; `calendarOfPersons` (mémo de `calendarFor`, même résolution que le chargeur des rappels).
+  deux calculs ; `calendarOfPersons` (mémo de `calendarFor`, même résolution que le chargeur des rappels) ; `hasItemTrait` (trait
+  « jalon » ou « réunion » d'un élément par son type), **seul prédicat de trait** : `computeReminders`, `computeMilestoneWatch` et
+  `my-work/data.ts` (`watchOf`, faut-il lire les dépendances) l'appellent, aucun ne refait `findType(…).traits.includes(…)` (reprise après
+  relecture). Il reste distinct de `isMilestoneType` (Gantt), qui compte aussi un type à seul rôle « date » : changer l'un pour l'autre
+  changerait les rappels.
 - Les jours de travail sont lus comme le centre de rappels (`loadCalendarsByProject`, un `workcal.get`, toujours permis).
 
 ## Changements visibles (justifiés et testés)
@@ -89,7 +93,8 @@ permission « Modifier un objet » … ».
 - Mutations (l'essai unitaire rougit à chaque fois, puis restauration ; `git diff -- src/` vide après) : M1 extrémités masquées retenues ;
   M2 jalon pris par « En retard » ignoré ; M3 amont annulé compté comme menace ; M4 aval non-jalon retenu ; M5 dépendances lues sans le
   droit ; M6 responsable comparé sans la casse ; M7 mode d'arrivée sans les jalons ; M8 échec des dépendances tu ; M9 encart toujours à la
-  fin ; M10 copie partielle lue. 10 sur 10 rouges. Aucune mutation e2e jouée (coût de construction) : les règles sont tenues par l'unitaire.
+  fin ; M10 copie partielle lue ; R7 (relecture) jalon du jour compté « dépassé »
+  (`line.days < 0` → `<= 0`). 11 sur 11 rouges. Aucune mutation e2e jouée (coût de construction) : les règles sont tenues par l'unitaire.
 - Parcours d'écran : geste du chef de projet (E jalons, E trois profils) ; panne (U : dépendances et jours de travail en échec ; E : responsable
   retiré, date effacée) ; accès limité (U et E : compte sans les dépendances, prédécesseur d'un projet illisible ; aucun refus au Journal).
 
@@ -105,3 +110,18 @@ permission « Modifier un objet » … ».
 - Jalon = type de trait « jalon » (comme les rappels) ; le Gantt dessine aussi en losange un type daté par une seule date sans ce trait :
   il n'entre pas dans l'encart.
 - Encart « Bloqués » (option de S33-a, `cockpit.blocked`) non ajouté : l'objet bloquant d'un jalon est donné par son prédécesseur en retard.
+
+## Reprise après relecture indépendante (2026-12-07)
+
+| Réserve | Suite | Preuve |
+|---|---|---|
+| Frontière « dépassé / proche » non fixée (mutation R7 laissait 18 essais verts) | **Appliquée.** Essai ajouté dans `tests/unit/mandat-f-jalons.test.ts` : jalon prévu la veille → `overdue` (−1) ; jalon et sortie d'étape prévus aujourd'hui → `soon` (0), comme `computeReminders` où « dépassé » veut dire `dayNumber(date) < base`. Pas de défaut du code : l'essai manquait. | Vert sur la branche (10 sur 10) ; sous R7 : 1 échec sur 19 (cet essai), puis `compute.ts` restauré |
+| Seconde enveloppe `calendarOfPersons` / `calendarFn` | **Juste, hors de mes fichiers.** `calendarFn` est une fermeture locale non exportée de `src/renderer/features/reminders/data.ts` (non attribué) : la tranche ne pouvait ni l'importer ni la retirer. La règle (`calendarFor`) reste unique ; l'enveloppe du noyau est la bonne place. Passage exact pour la coordination ci-dessous. | — |
+| Trait « jalon » testé trois fois | **Appliquée.** `hasItemTrait` exporté de `compute.ts`, appelé par `computeReminders` (`hasTrait`), `computeMilestoneWatch` (`isMilestone`) et `watchOf` (`hasMilestone`) ; import de `findType` retiré de `my-work/data.ts`. Même expression, comportement et écran inchangés : e2e non rejoués. | `npm run typecheck` sans erreur ; `lint:boundaries` conforme ; `lint:overlaps` aucun chevauchement ; vitest : fichiers de la tranche et voisins (imports de `reminders/*`, `my-work/data`, `my-work/MyWorkPage`, `sm22-atelier`, `a4-rappels-notification`, noms en « reminder »/« rappel ») : 58 fichiers, 692 essais sur 692 |
+
+**Pour la coordination (à inscrire au registre avant l'intégration)** : dans `src/renderer/features/reminders/data.ts` (vers les lignes 67-79),
+supprimer la fermeture `calendarFn` et écrire
+`const calendarOf: CalendarOfPerson | null = calendars ? calendarOfPersons(calendars, today) : null;` puis
+`carriedOf.set(id, cals ? calendarOfPersons(cals, today) : null);`, avec `calendarOfPersons` importé de `../../../core/reminders/compute`
+(et les imports devenus inutiles, `calendarFor`, `WorkCalendar`, retirés s'ils ne servent plus). Même mémo par nom, même `asOf` : aucun
+changement de comportement attendu ; essais à rejouer : `a4-rappels*`, `reminder*`.
