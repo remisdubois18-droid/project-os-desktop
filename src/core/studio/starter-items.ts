@@ -171,12 +171,6 @@ export type StarterRequest =
        * mauvaise étape, et « Réessayer » en créait une autre.
        */
       params: { projectId: string; typeKey: string; title: string; date?: string; meetingType?: string; fields?: Record<string, unknown>; phase?: string | null };
-      /**
-       * Obsolète (L1-B) : même valeur que `params.phase`, que `meetings.schedule` applique désormais lui-même. Ne doit plus
-       * être appliquée par `items.update` ; gardée pour les appelants qui la lisent encore (essai `tests/unit/stu-depart.test.ts`),
-       * à retirer avec eux.
-       */
-      thenPhase?: string | null;
     };
 
 /**
@@ -203,7 +197,6 @@ export function starterRequest(def: MethodDefinition, item: StarterItemDef, proj
         ...(Object.keys(fields).length ? { fields } : {}),
         ...(item.phase !== undefined ? { phase: item.phase } : {}),
       },
-      ...(item.phase !== undefined ? { thenPhase: item.phase } : {}),
     };
   }
   return {

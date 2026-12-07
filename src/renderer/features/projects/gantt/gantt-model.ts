@@ -17,7 +17,7 @@ import type { Item, Link, PhaseState } from '../../../../core/contracts/entities
 import type { MethodDefinition, StateCategory } from '../../../../core/contracts/method';
 import { dueKeyOf, startKeyOf } from '../../../../core/domain/automation-dates';
 import type { CriticalPathLink, CriticalPathTask } from '../../../../core/domain/critical-path';
-import type { DependencyType } from '../../../../core/domain/link-timing';
+import { isMilestoneType, type DependencyType } from '../../../../core/domain/link-timing';
 import { isIsoDate } from '../../../../core/domain/dates';
 import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
@@ -59,12 +59,8 @@ export interface GanttRow {
 export const phaseRowId = (key: string): string => `phase:${key}`;
 export const isPhaseRow = (id: string): boolean => id.startsWith('phase:');
 
-export function isMilestoneType(def: MethodDefinition, typeKey: string): boolean {
-  const type = findType(def, typeKey);
-  if (!type) return false;
-  if (type.traits.includes('milestone')) return true;
-  return type.roles?.start === undefined && type.roles?.due === undefined && type.roles?.date !== undefined;
-}
+/** Jalon : une seule définition, celle du noyau (`link-timing.ts`), partagée avec le portefeuille (MANDAT-AUTONOMIE L1-A). */
+export { isMilestoneType };
 
 export interface GanttLinkView {
   id: string;
