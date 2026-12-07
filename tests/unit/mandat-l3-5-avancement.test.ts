@@ -43,6 +43,11 @@ describe('mandat-l3-5 — règle unique : édition hors de l’avancement si ell
     expect([...editionsOutOfProgress(def, [...items, mauvaisType], ['mt'])]).toEqual(['mt']);
   });
 
+  it('document attendu qui ne s’applique pas d’office (ajouté par une règle du projet) : son porteur compte (relecture, constat 4)', () => {
+    const regle = { ...def, deliverables: def.deliverables!.map((d) => (d.id === 'doc_lettre_mission' ? { ...d, appliesByDefault: false } : d)) };
+    expect([...editionsOutOfProgress(regle, [...base(), edition, porteuse], ['ed', 'edp'])]).toEqual(['ed']);
+  });
+
   it('`editionIdsOf` : documents des éditions de tous les points, sans doublon ; point sans éditions : rien', () => {
     const s = (ids?: string[]) => ({ id: 'r', editionDocumentIds: ids }) as unknown as ProgressReportSummary;
     expect([...editionIdsOf([s(['ed', 'x']), s(), s(['ed'])])].sort()).toEqual(['ed', 'x']);

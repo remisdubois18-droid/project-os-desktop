@@ -253,10 +253,11 @@ type ContextCockpit = ContextInput['cockpit'];
 const asCockpitEntry = ({ assignee, ...e }: ReportFrozenEntry): CockpitEntry => ({ ...e, assignee: assignee ?? null });
 
 /**
- * Le point garde-t-il le responsable de ses retards (tranche l3-5) ? Faux pour un point plus ancien dont un retard n'a pas le membre
- * `assignee` : « retards du responsable » reste alors « à compléter » et le diaporama garde le tableau sans colonne « Responsable ».
+ * Le point garde-t-il le responsable de ses retards (tranche l3-5) ? Marqueur au niveau du point (relecture, constat 1 : jamais déduit
+ * d'une liste de retards vide) : `progressExcluded`, posé sur chaque point créé depuis la tranche. Point plus ancien : « retards du
+ * responsable » reste « à compléter » et le diaporama garde le tableau sans colonne « Responsable ».
  */
-export const keepsOverdueAssignees = (f: Pick<ReportFrozen, 'overdue'>): boolean => f.overdue.every((e) => e.assignee !== undefined);
+export const keepsOverdueAssignees = (f: Pick<ReportFrozen, 'progressExcluded'>): boolean => f.progressExcluded !== undefined;
 
 /**
  * Tableau de bord du rapport d'un point, tiré de ses valeurs figées (déjà réduites au lecteur) : avancement recompté sur le

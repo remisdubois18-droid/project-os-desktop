@@ -408,10 +408,12 @@ export class ReportService {
     const rows = this.rows(projectId);
     const annexes = rows.map(storedAnnex);
     if (!annexes.some((a) => a && a.editions.length > 0)) return rows.map(toSummary);
-    const readable = await this.readableIds(projectId);
+    // Relecture (constat 3) : un lecteur de chaque élément vivant (décision à blanc, sans trace) reçoit les documents des éditions sans
+    // relire toute la liste des éléments ; un document supprimé depuis n'entre plus dans aucun compte. Sinon : éléments qu'il lit.
+    const readable = this.readsEachItem(projectId, false) ? null : await this.readableIds(projectId);
     return rows.map((r, i) => {
       const a = annexes[i];
-      const ids = a ? [...new Set(readableAnnex(a, readable, false).editions.map((e) => e.documentId))] : [];
+      const ids = a ? [...new Set((readable ? readableAnnex(a, readable, false) : a).editions.map((e) => e.documentId))] : [];
       return ids.length > 0 ? { ...toSummary(r), editionDocumentIds: ids } : toSummary(r);
     });
   }
