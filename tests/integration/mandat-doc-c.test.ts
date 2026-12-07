@@ -2,7 +2,7 @@
  * D-288, tranche Doc-C (L2.3-j, L2.3-h) — copie à l'identique de **toute** version d'un document (XLSX, PPTX, DOCX, PDF, ODT…)
  * à l'emplacement choisi, sans programme tiers, par l'API réelle (base temporaire) : `documents.exportNative` au format
  * `original` (ajout au contrat). Octets relus et comparés à l'empreinte de la version ; destination d'abord (R-41 : jamais dans
- * l'espace, remplacement seulement confirmé, extension de la version) ; présentation générée : repères invisibles retirés
+ * l'espace, remplacement seulement confirmé, nom utilisable, extension de la version) ; présentation générée : repères invisibles retirés
  * (D-255/D-256, `pptx-outbound`), la version de l'espace reste à l'octet. Pannes : fichier de version altéré ou absent, rien
  * n'est écrit. Accès limité : un compte qui ne lit pas le document n'obtient ni la copie ni le fil de commentaires de sa fiche
  * (fil réutilisé sur la page du document, sans nouveau stockage).
@@ -108,6 +108,11 @@ describe('copie à l’identique de toute version (L2.3-j)', () => {
     const { documentId, version } = await importDoc('Budget', join(CORPUS_DIR, 'tableur', 'note.xlsx'));
     await expect(app.call('documents.exportNative', { documentId, format: 'original', targetPath: join(out, 'budget.docx') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('.xlsx') });
     expect(existsSync(join(out, 'budget.docx'))).toBe(false);
+    // Nom non utilisable (aide commune `checkFileName`) : nom réservé de Windows, « : » — acceptés par Linux, refusés ici.
+    for (const name of ['CON.xlsx', 'a:b.xlsx']) {
+      await expect(app.call('documents.exportNative', { documentId, format: 'original', targetPath: join(out, name) })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('nom de fichier') });
+      expect(existsSync(join(out, name))).toBe(false);
+    }
     const inside = join(env.workspacesDir, 'ws', 'budget.xlsx');
     await expect(app.call('documents.exportNative', { documentId, format: 'original', targetPath: inside })).rejects.toThrow();
     expect(existsSync(inside)).toBe(false);
