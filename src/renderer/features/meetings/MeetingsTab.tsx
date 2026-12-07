@@ -81,7 +81,12 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
     setAsked({});
     setMissing(new Set());
     if (!item) {
-      if (starter) setTitle(''); // retour à une réunion libre : le titre prévu n'est pas gardé
+      // Retour à une réunion libre : rien de la réunion prévue n'est gardé (titre, type d'élément, type de réunion).
+      if (starter) {
+        setTitle('');
+        setTypeKey(objectTypes[0]?.key ?? '');
+        setMeetingType('');
+      }
       return;
     }
     setTypeKey(item.typeKey);

@@ -15,6 +15,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STARTER_MODULE_ID, type MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod_1_0_0 } from '../../src/core/methods/builtin';
 import { findStarterMeeting, plannedStarterMeetings, starterFailureUncertain, starterItems } from '../../src/core/studio/starter-items';
+import { METHOD_LIBRARY } from '../../src/core/methods/library';
 
 type Meeting = { item: { id: string; ref: string; typeKey: string; title: string; phase: string | null } };
 /** Appels reçus ; `meetings` : réunions du projet côté « serveur » ; `fail` : réponse imposée au prochain appel d'une méthode. */
@@ -96,6 +97,40 @@ describe('L1-B2 : règle du noyau — réunion de départ déjà créée, réuni
     expect(starterFailureUncertain(null)).toBe(true);
     expect(starterFailureUncertain({ code: 'INTERNAL' })).toBe(true);
     for (const code of ['FORBIDDEN', 'VALIDATION', 'CONFLICT', 'NOT_FOUND', 'TRANSITION_BLOCKED']) expect(starterFailureUncertain({ code })).toBe(false);
+  });
+});
+
+describe('L1-B2 : projets existants des méthodes de la bibliothèque — changement visible (choix de la session, à confirmer)', () => {
+  it('chaque méthode de la bibliothèque propose sa réunion de départ (sans étape) tant que le projet n’en a pas une de même titre', () => {
+    const proposees = new Map<string, string>();
+    for (const { definition } of METHOD_LIBRARY) {
+      const planned = plannedStarterMeetings(definition, []);
+      expect(planned, definition.key + '@' + definition.version).toHaveLength(1);
+      expect(planned[0]!.phase).toBeUndefined(); // étape courante du projet
+      expect(planned[0]!.checked).not.toBe(false);
+      proposees.set(definition.key, planned[0]!.title);
+    }
+    expect(Object.fromEntries(proposees)).toEqual({
+      'pret.agile': 'Planification de la première itération',
+      'pret.agilepm': 'Atelier des exigences',
+      'pret.cinq_temps': 'Réunion de lancement',
+      'pret.cycle_v': 'Comité de lancement',
+      'pret.etapes': 'Comité de lancement',
+      'pret.flux': 'Premier réapprovisionnement',
+      'pret.hybride': 'Comité de lancement',
+      'pret.iterations_courtes': 'Planification du sprint 1',
+      'pret.safe': 'Planification commune du premier cycle',
+      'pret.services': 'Premier comité des changements',
+    });
+  });
+
+  it('projet existant : une réunion libre ne retire pas la proposition et n’est pas modifiée ; une réunion de même titre la retire', () => {
+    const etapes = METHOD_LIBRARY.find((e) => e.definition.key === 'pret.etapes' && e.definition.version === '2.2.0')!.definition;
+    const libre = meeting('Point d’équipe existant', 'reunion', 'lancement');
+    const avant = structuredClone(libre);
+    expect(plannedStarterMeetings(etapes, [libre]).map((i) => i.title)).toEqual(['Comité de lancement']);
+    expect(libre).toEqual(avant);
+    expect(plannedStarterMeetings(etapes, [libre, meeting('comité de lancement', 'reunion', 'preparation')])).toEqual([]);
   });
 });
 
