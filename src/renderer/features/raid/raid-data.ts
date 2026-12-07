@@ -6,6 +6,7 @@ import type { RiskLevelRef } from '../../../core/contracts/api/risks';
 import type { Link } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { DECIDED_IN } from '../../../core/raid/decisions';
+import { TREATMENT_LINK_KIND } from '../../../core/raid/treatments';
 import { calendarFor, type ResolvedCalendar } from '../../../core/domain/workcal-resolve';
 import type { CalendarOfPerson } from '../../../core/reminders/compute';
 import { call } from '../../api/client';
@@ -66,7 +67,7 @@ export async function loadReviewCalendar(projectId: string, today: string): Prom
 }
 
 /** Droit de créer, modifier ou lier dans le projet : « oui » seulement (« selon l'élément » vaut « non » : aucun bouton, aucun appel pour voir). */
-export async function canWrite(method: 'items.create' | 'items.update' | 'links.create' | 'links.delete', projectId: string): Promise<boolean> {
+export async function canWrite(method: 'items.create' | 'items.update' | 'items.delete' | 'links.create' | 'links.delete', projectId: string): Promise<boolean> {
   return (await permissionFor(method, projectId)) === 'yes';
 }
 
@@ -90,4 +91,28 @@ export async function linkMeeting(projectId: string, decisionId: string, meeting
 /** Délier : `links.delete` du lien `decided_in`. */
 export async function unlinkMeeting(linkId: string): Promise<void> {
   await call('links.delete', { id: linkId });
+}
+
+/* ------------------------------------------------------------------ Mandat D-288, X-Q : chaînes du risque */
+
+/** Liens `relates` du projet et droits des gestes de chaîne ; `links: null` : droit de lire les liens absent, rien appelé. */
+export interface TreatmentData {
+  links: Link[] | null;
+  /** « Créer une action de traitement » et « Le risque s’est réalisé » : `items.create` et `links.create` à « oui ». */
+  create: boolean;
+  /** « Annuler » : de plus `items.delete` et `links.delete` à « oui ». */
+  undo: boolean;
+}
+
+/**
+ * Chargeur de la colonne « Traitement » : liens lus par `callIfAllowed` (sans droit : aucun appel, aucun refus inscrit) ; droits
+ * d'écrire lus sans trace par `canWrite`, et seulement si les liens sont lus et si le projet se modifie (`writable`). Aucun geste
+ * sans liens lus : l'écran ne montrerait pas ce qu'il vient de relier.
+ */
+export async function loadTreatments(projectId: string, writable: boolean): Promise<TreatmentData> {
+  const links = await callIfAllowed('links.list', { projectId, kind: TREATMENT_LINK_KIND }, projectId);
+  if (links === null || !writable) return { links, create: false, undo: false };
+  const create = (await canWrite('items.create', projectId)) && (await canWrite('links.create', projectId));
+  const undo = create && (await canWrite('items.delete', projectId)) && (await canWrite('links.delete', projectId));
+  return { links, create, undo };
 }

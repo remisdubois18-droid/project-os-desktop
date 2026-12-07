@@ -240,7 +240,7 @@ describe('Recette : exécutions en échec', () => {
     state.qlinks.data = [qlink('r1', 'x1', 'relates')];
     const failed = failedExecutions(qdef, qconfig, qitems(), state.qlinks.data as Link[]);
     const h = renderToStaticMarkup(
-      createElement(FailedExecutions, { ctx: qctx(qitems(), { copy: true } as Partial<Project>), def: qdef, config: qconfig, failed, linksRead: true, canCreate: false, canUndo: false, call: (async () => null) as never, partial: true }),
+      createElement(FailedExecutions, { ctx: qctx(qitems(), { copy: true } as Partial<Project>), def: qdef, config: qconfig, failed, linksRead: true, canCreate: false, canUndo: false, call: (async () => null) as never, partial: PARTIAL_TEXT }),
     );
     expect(h).toContain(PARTIAL_TEXT);
     expect(h).toContain('RS-1');
