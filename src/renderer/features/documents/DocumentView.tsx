@@ -194,7 +194,11 @@ export function workingCopyNotice(d: Pick<DocumentDetail, 'workingCopyBase' | 'c
     : `Le fichier a été modifié hors de l’application depuis la version ${d.currentVersion}.`;
 }
 
-export function DocumentView({ documentId, ctx }: { documentId: string; ctx: ProjectContext }) {
+/**
+ * `openNative` (Doc-B3, facultative) : l'éditeur natif de la page est ouvert d'office au montage (livrable tout juste généré
+ * par « Créer ce livrable »), avec la même garde que « Modifier dans Project OS » ; toujours le seul `NativeEditor`.
+ */
+export function DocumentView({ documentId, ctx, openNative }: { documentId: string; ctx: ProjectContext; openNative?: boolean }) {
   const detail = useQuery(() => call('documents.get', { documentId }), [documentId], concernsDocuments(ctx.project.id));
   const access = useQuery(() => call('access.status'), [], () => false);
   const [macroAsk, setMacroAsk] = useState<{ version: DocumentVersion; versionId?: string } | null>(null);
@@ -202,7 +206,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
   const [regenerate, setRegenerate] = useState(false);
   const [importing, setImporting] = useState(false);
   const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(null);
-  const [native, setNative] = useState<{ documentId: string; versionId?: string } | null>(null);
+  const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true } | null>(openNative ? { documentId, auto: true } : null);
   const runner = useRunner();
   const { run, error, busy } = runner;
 
@@ -214,6 +218,8 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
   const latest = d.versions.at(-1);
   const version = d.versions.find((v) => v.id === selectedVersion) ?? latest;
   const lastGenerated = [...d.versions].reverse().find((v) => v.report && v.version <= (version?.version ?? 0));
+  // Garde de l'éditeur natif : celle du bouton, et celle de l'ouverture d'office (Doc-B3).
+  const nativeAllowed = !!latest?.intact && /\.docx$/i.test(latest.fileName);
 
   const openNow = async (versionId?: string) => {
     const target = await run(() => call('documents.pathToOpen', { documentId, ...(versionId ? { versionId } : {}) }));
@@ -265,7 +271,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
               Voir dans l’application
             </Button>
           )}
-          {latest?.intact && /\.docx$/i.test(latest.fileName) && (
+          {nativeAllowed && (
             <Button disabled={busy} onClick={() => setNative({ documentId })} data-testid="document-native">
               {writable ? 'Modifier dans Project OS' : 'Lire dans Project OS'}
             </Button>
@@ -368,7 +374,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
         </div>
       )}
 
-      {native && native.documentId === documentId && (
+      {native && native.documentId === documentId && (!native.auto || nativeAllowed) && (
         <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} />
       )}
       {viewing && viewing.documentId === documentId && (() => {

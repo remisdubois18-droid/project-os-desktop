@@ -70,6 +70,28 @@ const DERIVED_ATTRS: Record<'phases' | 'stats' | 'budget', { group: string; attr
   budget: { group: 'Budget', attrs: [{ key: 'totals', label: 'Totaux du budget' }] },
 };
 const PHASE_STATUS_LABELS: Record<PhaseStatus, string> = { pending: 'À venir', active: 'En cours', passed: 'Passée' };
+
+/*
+ * Rédaction dans le document (mandat D-288, tranche Doc-B3 ; L2.3-a, L2.3-l) : une section ou un tableau que la personne
+ * rédige elle-même dans le document généré, jamais une donnée du projet. Entrées ajoutées **à la fin** du catalogue (catalogue
+ * d'avant inchangé), dans toute méthode :
+ * - valeur simple `redaction.texte` (« À rédiger dans le document ») : **toujours absente** (marqueur visible à compléter),
+ *   jamais une valeur, jamais une valeur de référence (`values`) : aucun écart ne la vise, rien ne s'écrit vers le projet ;
+ * - liste réservée `@a_remplir` (« Tableau à remplir dans le document », `@` impossible dans une clé de type) : **aucune
+ *   ligne**, chaque colonne reliée à `redaction.texte` ; la personne remplit le tableau dans le document.
+ * Aucune lecture de plus à la génération : ni le projet, ni un élément, ni une étape (chemin inconnu de `parseSource`, type
+ * inconnu de la méthode).
+ */
+export const REDACTION_SOURCE = 'redaction.texte';
+const REDACTION_LABEL = 'À rédiger dans le document';
+const REDACTION_GROUP = 'Rédaction';
+export const FILL_LIST = '@a_remplir';
+const FILL_LIST_LABEL = 'Tableau à remplir dans le document';
+
+/** Vrai pour la source « à rédiger dans le document » (valeur simple ou colonne d'un tableau à remplir). */
+export function isRedactionSource(source: SourcePath): boolean {
+  return source === REDACTION_SOURCE;
+}
 const PHASES_UNREAD = 'Étapes du projet non lisibles par ce compte';
 const COUNTS_UNREAD = 'Nombres d’éléments non lisibles par ce compte';
 
@@ -101,11 +123,14 @@ export function sourceCatalog(def: MethodDefinition, docType: ObjectTypeDef): { 
     ...(def.phases.length > 0 ? derivedOptions('phases') : []),
     ...derivedOptions('stats'),
     ...derivedOptions('budget'),
+    // Doc-B3 : à la fin, après le catalogue d'avant.
+    { source: REDACTION_SOURCE, label: REDACTION_LABEL, group: REDACTION_GROUP },
   ];
   const lists: ListSourceOption[] = def.objectTypes.filter((t) => t.key !== docType.key).map((t) => ({ typeKey: t.key, label: t.pluralLabel, columns: itemColumnOptions(t) }));
   if (def.phases.length > 0) {
     lists.push({ typeKey: PHASES_LIST, label: PHASES_LIST_LABEL, columns: PHASE_COLUMNS.map((c) => ({ source: c.key, label: c.label, group: PHASES_LIST_LABEL })) });
   }
+  lists.push({ typeKey: FILL_LIST, label: FILL_LIST_LABEL, columns: [{ source: REDACTION_SOURCE, label: REDACTION_LABEL, group: FILL_LIST_LABEL }] });
   return { scalars, lists };
 }
 
@@ -184,6 +209,7 @@ export interface ValidationTarget {
 
 /** Contrôle d'une source simple dans une version de méthode ; `null` si elle est valide. */
 function checkScalarSource(b: { slot: string; source: SourcePath; label: string }, def: MethodDefinition, docType: ObjectTypeDef): BindingIssue | null {
+  if (isRedactionSource(b.source)) return null;
   const d = parseDerivedSource(b.source);
   if (d) {
     if (d.scope === 'phases' && def.phases.length === 0) return { slot: b.slot, severity: 'error', message: `« ${b.slot} » : la méthode ${def.key} ${def.version} ne déclare aucune étape (${b.source}).` };
@@ -214,9 +240,17 @@ function checkPhasesList(b: ListBinding, slot: TemplateSlot | undefined, def: Me
   if (def.phases.length === 0) {
     return [{ slot: b.slot, severity: 'error', message: `« ${b.slot} » : le type d’élément « ${PHASES_LIST_LABEL} » (${PHASES_LIST}) n’existe pas dans la méthode ${def.key} ${def.version}.` }];
   }
+  return checkReservedColumns(b, slot, (source) => parsePhaseColumn(source) !== null);
+}
+
+/**
+ * Colonnes d'une liste réservée (`@etapes`, `@a_remplir`) : colonne inconnue = erreur ; colonne du modèle sans correspondance =
+ * erreur ; correspondance sans colonne dans le modèle = avertissement. Une seule règle pour les deux listes.
+ */
+function checkReservedColumns(b: ListBinding, slot: TemplateSlot | undefined, known: (source: SourcePath) => boolean): BindingIssue[] {
   const issues: BindingIssue[] = [];
   for (const c of b.columns) {
-    if (!parsePhaseColumn(c.source)) issues.push({ slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : colonne inconnue (${c.source}).` });
+    if (!known(c.source)) issues.push({ slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : colonne inconnue (${c.source}).` });
   }
   for (const col of slot?.columns ?? []) {
     if (!b.columns.some((c) => c.column === col)) issues.push({ slot: b.slot, severity: 'error', message: `« ${b.slot}.${col} » : colonne du modèle sans correspondance.` });
@@ -229,6 +263,8 @@ function checkPhasesList(b: ListBinding, slot: TemplateSlot | undefined, def: Me
 
 function checkList(b: ListBinding, slot: TemplateSlot | undefined, def: MethodDefinition, docTypeKey: string): BindingIssue[] {
   if (b.typeKey === PHASES_LIST) return checkPhasesList(b, slot, def);
+  // Doc-B3 : tableau à remplir dans le document, dans toute méthode ; chaque colonne « à rédiger ».
+  if (b.typeKey === FILL_LIST) return checkReservedColumns(b, slot, isRedactionSource);
   const issues: BindingIssue[] = [];
   const type = findType(def, b.typeKey);
   if (!type || type.key === docTypeKey) {
@@ -446,6 +482,8 @@ function resolveDerived(d: DerivedSource, source: SourcePath, ctx: DataContext):
 }
 
 export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedValue {
+  // Doc-B3 : toujours absente (la personne rédige dans le document) ; aucune lecture.
+  if (isRedactionSource(source)) return absent(REDACTION_LABEL, REDACTION_LABEL);
   const d = parseDerivedSource(source);
   if (d) return resolveDerived(d, source, ctx);
   const p = parseSource(source);
@@ -557,6 +595,11 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
       const r = resolveScalar(b.source, ctx);
       const label = b.label || b.slot;
       out.model.scalars[b.slot] = { text: r.text, label };
+      // Doc-B3 : « à rédiger » est signalée à compléter, jamais une valeur de référence (aucun écart, aucune écriture vers le projet).
+      if (isRedactionSource(b.source)) {
+        out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: r.reason ?? REDACTION_LABEL });
+        continue;
+      }
       out.values[b.slot] = { text: r.text, raw: r.raw, source: b.source, provenance: r.provenance, itemId: r.itemId, label, reason: r.reason };
       if (r.text === null) out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: r.reason ?? 'Valeur absente' });
       continue;
@@ -564,6 +607,12 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
     const label = b.label || b.slot;
     if (b.typeKey === PHASES_LIST) {
       buildPhasesList(out, b, label, ctx);
+      continue;
+    }
+    // Doc-B3 : tableau à remplir dans le document, sans ligne ni valeur de référence.
+    if (b.typeKey === FILL_LIST) {
+      out.model.lists[b.slot] = { label, rows: [] };
+      out.rows[b.slot] = [];
       continue;
     }
     const type = findType(ctx.def, b.typeKey);
