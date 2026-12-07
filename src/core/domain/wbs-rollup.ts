@@ -13,6 +13,9 @@
  * - **Avancement** : part des sous-éléments sans enfants (feuilles) terminés, en nombre ; feuilles sans statut hors du
  *   compte ; si la méthode suit la charge, part pondérée par la charge en plus.
  * - Éléments **annulés** et **supprimés** : hors des cumuls (chacun pour lui-même ; ses sous-éléments vivants comptent).
+ * - **Projet** (mandat D-288, lot 3, point 7) : la même accumulation sur toutes les racines donne l'avancement du projet entier
+ *   (`project`) : nombre de feuilles terminées et part de la charge prévue portée par les feuilles terminées. Un parent qui porte sa
+ *   propre charge n'est donc jamais compté en plus de ses sous-éléments.
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
@@ -56,9 +59,20 @@ export interface WbsRollup {
   progress: WbsProgressRollup;
 }
 
+/** Avancement du projet entier : la même accumulation que pour un parent, sur toutes les racines. */
+export interface WbsProjectProgress extends WbsProgressRollup {
+  /** Charge des feuilles terminées et charge de toutes les feuilles comptées qui en ont une (unité de la méthode ; 0 sans configuration). */
+  loadDone: number;
+  loadTotal: number;
+  /** Feuilles comptées d'un type qui porte une charge, mais sans charge : hors de la part pondérée (0 sans configuration). */
+  unloaded: number;
+}
+
 export interface WbsRollups {
   /** Un cumul par parent (élément qui a au moins un sous-élément dans l'arbre). */
   byId: Map<string, WbsRollup>;
+  /** Avancement du projet entier (mandat D-288, lot 3, point 7). */
+  project: WbsProjectProgress;
   /** Unité de la charge de la méthode, `null` sans configuration. */
   loadUnit: string | null;
   /** Phrase à afficher quand la méthode ne suit pas la charge. */
@@ -75,6 +89,7 @@ interface Acc {
   total: number;
   loadDone: number;
   loadTotal: number;
+  unloaded: number;
 }
 
 /** Calcule les cumuls de chaque parent d'un arbre (`buildWbsTree`) d'éléments. */
@@ -104,6 +119,7 @@ export function computeWbsRollups(def: MethodDefinition, roots: readonly ItemNod
       const total = parts.reduce((s, p) => s + p.total, 0);
       const loadTotal = parts.reduce((s, p) => s + p.loadTotal, 0);
       const loadDone = parts.reduce((s, p) => s + p.loadDone, 0);
+      const unloaded = parts.reduce((s, p) => s + p.unloaded, 0);
       byId.set(node.item.id, {
         childCount: node.children.filter((c) => counted(c.item)).length,
         load: workload ? { sum, own, differs: own !== null && sum !== null && own !== sum } : null,
@@ -116,7 +132,7 @@ export function computeWbsRollups(def: MethodDefinition, roots: readonly ItemNod
       if (parts.length) {
         const start = span?.start ?? ownSpan?.start ?? null;
         const end = span?.end ?? ownSpan?.end ?? null;
-        return { load: sum ?? own, start, end, done, total, loadDone, loadTotal };
+        return { load: sum ?? own, start, end, done, total, loadDone, loadTotal, unloaded };
       }
     }
     if (!counted(node.item)) return null;
@@ -133,8 +149,20 @@ export function computeWbsRollups(def: MethodDefinition, roots: readonly ItemNod
       total: inProgress,
       loadDone: inProgress && isDone && load !== null ? load : 0,
       loadTotal: inProgress && load !== null ? load : 0,
+      unloaded: inProgress && load === null && loadFieldOf.has(node.item.typeKey) ? 1 : 0,
     };
   };
-  for (const r of roots) visit(r);
-  return { byId, loadUnit: workload?.unit ?? null, loadNote: workload ? null : WBS_NO_LOAD_TEXT };
+  const top = roots.map(visit).filter((x): x is Acc => x !== null);
+  const total = (k: 'done' | 'total' | 'loadDone' | 'loadTotal' | 'unloaded') => top.reduce((s, p) => s + p[k], 0);
+  const [done, count, loadDone, loadTotal] = [total('done'), total('total'), total('loadDone'), total('loadTotal')];
+  const project: WbsProjectProgress = {
+    done,
+    total: count,
+    ratio: count > 0 ? done / count : null,
+    weighted: workload && loadTotal > 0 ? loadDone / loadTotal : null,
+    loadDone,
+    loadTotal,
+    unloaded: total('unloaded'),
+  };
+  return { byId, project, loadUnit: workload?.unit ?? null, loadNote: workload ? null : WBS_NO_LOAD_TEXT };
 }

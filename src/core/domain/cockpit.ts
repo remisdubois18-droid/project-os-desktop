@@ -8,6 +8,10 @@ import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../contract
 import { findState, findType, findWorkflow, roleDate } from './method-model';
 import { evaluateRules } from './rules';
 import { OPEN_STATE_CATEGORIES } from './dashboard';
+import { resolveFinanceConfig } from '../finance/config';
+import { otherUnitEstimatesText, otherUnitText, timesheetMeasures, unknownRemainingText, type TimesheetMeasuresInput } from '../timesheets';
+import { computeWbsRollups, WBS_NO_LOAD_TEXT } from './wbs-rollup';
+import { buildWbsTree } from './wbs-tree';
 
 export interface CockpitEntry {
   id: string;
@@ -98,15 +102,14 @@ export function viewCardEntries(
   return { total: matches.length, entries: matches.slice(0, opts.limit) };
 }
 
-export function computeCockpit(def: MethodDefinition, items: Item[], today: string): Cockpit {
+/**
+ * Avancement en nombre, par type (encart « Avancement ») : objets de travail terminés parmi les non annulés. Les risques et les
+ * lignes budgétaires ont leurs propres encarts (modules) : un risque clos ou une dépense payée ne mesure pas l'avancement du projet.
+ */
+export function typeProgress(def: MethodDefinition, items: readonly Item[]): TypeProgress[] {
   const live = items.filter((i) => !i.deletedAt);
   const category = (i: Item): StateCategory | null => findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
-  const isOpen = (i: Item) => OPEN.includes(category(i));
-  const hasTrait = (i: Item, t: ObjectTypeDef['traits'][number]) => !!findType(def, i.typeKey)?.traits.includes(t);
-
-  // Avancement : objets de travail. Les risques et les lignes budgétaires ont leurs propres encarts (modules) :
-  // un risque clos ou une dépense payée ne mesure pas l'avancement du projet.
-  const progress: TypeProgress[] = def.objectTypes
+  return def.objectTypes
     .filter((t) => t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost'))
     .map((t) => {
       const list = live.filter((i) => i.typeKey === t.key);
@@ -124,6 +127,15 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
       };
     })
     .filter((p) => p.total > 0);
+}
+
+export function computeCockpit(def: MethodDefinition, items: Item[], today: string): Cockpit {
+  const live = items.filter((i) => !i.deletedAt);
+  const category = (i: Item): StateCategory | null => findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
+  const isOpen = (i: Item) => OPEN.includes(category(i));
+  const hasTrait = (i: Item, t: ObjectTypeDef['traits'][number]) => !!findType(def, i.typeKey)?.traits.includes(t);
+
+  const progress = typeProgress(def, live);
 
   const overdue = live
     .filter((i) => isOpen(i))
@@ -175,4 +187,85 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
     noMilestoneType: !def.objectTypes.some((t) => t.traits.includes('milestone')),
     noMeetingType: !def.objectTypes.some((t) => t.traits.includes('meeting')),
   };
+}
+
+/* ------------------------------------------------------------------ Quatre mesures (mandat D-288, lot 3, point 7) */
+
+/** Aucune charge prévue sur les éléments suivis : la part de la charge n'a pas de base. */
+export const MEASURE_NO_PLANNED_TEXT = 'Aucun élément suivi n’a de charge prévue : la part de la charge n’est pas calculable.';
+/** Le tableau « Temps » n'a pas pu être lu : réalisé et reste ne sont pas affichés (jamais un zéro supposé). */
+export const MEASURE_TIMES_UNREAD_TEXT = 'Les temps saisis n’ont pas pu être lus : charge réalisée et reste à faire non affichés.';
+/** Rappel affiché sous les mesures : les temps consommés ne sont pas de l'avancement, et la part de la charge n'est pas un montant. */
+export const MEASURE_DISTINCT_TEXT =
+  'Les temps saisis mesurent la charge consommée, pas l’avancement. La part de la charge prévue se compte en charge, pas en euros : ce n’est pas la valeur acquise du budget.';
+
+export function measureUnitMismatchText(timesUnit: string, loadUnit: string): string {
+  return `Les temps sont comptés en « ${timesUnit} », la charge prévue en « ${loadUnit} » : unités différentes, ni comparées ni converties.`;
+}
+
+function unloadedText(count: number): string {
+  return count === 1 ? '1 élément sans charge prévue : hors de la part de la charge.' : `${count} éléments sans charge prévue : hors de la part de la charge.`;
+}
+
+export type Measure<T> = ({ status: 'ok' } & T) | { status: 'na'; reason: string };
+
+/**
+ * Les quatre mesures de l'avancement d'un projet, **distinctes** (mandat D-288, lot 3, point 7 ; lignes L3.7-a, L3.7-c, L3.7-d, L3.7-e,
+ * S11-b). Aucune n'est déduite d'une autre :
+ *   1. `done` — éléments terminés, **en nombre**, par type (règle de l'encart « Avancement », `typeProgress`) ;
+ *   2. `loadShare` — **part de la charge prévue portée par les éléments terminés** (règle des cumuls du découpage au niveau du projet,
+ *      `computeWbsRollups(...).project` : feuilles chargées, annulés et supprimés hors du compte). Elle ne lit que l'état terminé et la
+ *      charge prévue : un temps saisi ne la change pas. Ce n'est pas la valeur acquise en euros du budget (BAO-24) ;
+ *   3. `actual` — **charge réalisée** : la somme des temps saisis (totaux du tableau « Temps », `timesheetMeasures`) ;
+ *   4. `remaining` — **reste à faire** (même tableau).
+ * Absence de données et unités : chaque mesure dit pourquoi elle n'est pas calculable (`status: 'na'`, `reason`) ; les temps et
+ * réestimations d'une autre unité, les éléments sans charge et les restes inconnus sont comptés à part et dits (`notes`).
+ * `times` : le tableau « Temps » lu pour les mêmes éléments ; `null` : non lu.
+ */
+export interface ProgressMeasures {
+  done: TypeProgress[];
+  /** Unité de la charge de la méthode ; `null` : la méthode ne suit pas la charge. */
+  unit: string | null;
+  /** `actions` : tous les types qui portent une charge ont le trait `action` ; sinon `elements` (libellé de la part). */
+  scope: 'actions' | 'elements';
+  loadShare: Measure<{ ratio: number; doneLoad: number; plannedLoad: number }>;
+  /** Éléments suivis d'un type qui porte une charge, sans charge prévue : hors de la part. */
+  unloaded: number;
+  actual: Measure<{ value: number; noTimes: boolean }>;
+  remaining: Measure<{ value: number; unknown: number }>;
+  /** Phrases à dire sous les mesures (données absentes, unités différentes). */
+  notes: string[];
+}
+
+export function computeProgressMeasures(def: MethodDefinition, items: readonly Item[], times: TimesheetMeasuresInput | null): ProgressMeasures {
+  const done = typeProgress(def, items);
+  const workload = resolveFinanceConfig(def).config?.workload ?? null;
+  const scope: ProgressMeasures['scope'] =
+    workload && workload.types.length > 0 && workload.types.every((t) => findType(def, t.typeKey)?.traits.includes('action')) ? 'actions' : 'elements';
+  if (!workload) {
+    const na = { status: 'na', reason: WBS_NO_LOAD_TEXT } as const;
+    return { done, unit: null, scope, loadShare: na, unloaded: 0, actual: na, remaining: na, notes: [] };
+  }
+  const notes: string[] = [];
+  const project = computeWbsRollups(def, buildWbsTree(items.filter((i) => !i.deletedAt)).roots).project;
+  const loadShare: ProgressMeasures['loadShare'] =
+    project.weighted === null
+      ? { status: 'na', reason: MEASURE_NO_PLANNED_TEXT }
+      : { status: 'ok', ratio: project.weighted, doneLoad: project.loadDone, plannedLoad: project.loadTotal };
+  if (project.unloaded > 0) notes.push(unloadedText(project.unloaded));
+
+  let actual: ProgressMeasures['actual'];
+  let remaining: ProgressMeasures['remaining'];
+  const t = times ? timesheetMeasures(times) : null;
+  if (!times) actual = remaining = { status: 'na', reason: MEASURE_TIMES_UNREAD_TEXT };
+  else if (!t) actual = remaining = { status: 'na', reason: WBS_NO_LOAD_TEXT };
+  else if (t.unit !== workload.unit) actual = remaining = { status: 'na', reason: measureUnitMismatchText(t.unit, workload.unit) };
+  else {
+    actual = { status: 'ok', value: t.actual, noTimes: t.noTimes };
+    remaining = { status: 'ok', value: t.remaining, unknown: t.unknownRemaining };
+    if (t.unknownRemaining > 0) notes.push(unknownRemainingText(t.unknownRemaining));
+    if (t.otherUnitEntries > 0) notes.push(otherUnitText(t.otherUnitEntries, t.unit)!);
+    if (t.otherUnitEstimates > 0) notes.push(otherUnitEstimatesText(t.otherUnitEstimates));
+  }
+  return { done, unit: workload.unit, scope, loadShare, unloaded: project.unloaded, actual, remaining, notes };
 }

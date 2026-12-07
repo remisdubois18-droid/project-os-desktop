@@ -6,7 +6,16 @@
  */
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import type { DashboardBuiltinCard, DashboardCardDef } from '../../../core/contracts/method';
-import { computeCockpit, viewCardEntries, type CockpitEntry } from '../../../core/domain/cockpit';
+import {
+  computeCockpit,
+  computeProgressMeasures,
+  MEASURE_DISTINCT_TEXT,
+  viewCardEntries,
+  type CockpitEntry,
+  type ProgressMeasures,
+} from '../../../core/domain/cockpit';
+import { resolveFinanceConfig } from '../../../core/finance/config';
+import { formatAmount } from '../../../core/finance/format';
 import { DEFAULT_VIEW_CARD_LIMIT, projectDefaultDashboard } from '../../../core/domain/dashboard';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
@@ -70,6 +79,76 @@ function ViewListCard({ card, index, ctx }: { card: Extract<DashboardCardDef, { 
         Ouvrir la vue « {view.label} »
       </button>
     </DashboardCard>
+  );
+}
+
+/**
+ * Quatre mesures distinctes de l'avancement (mandat D-288, lot 3, point 7) : éléments terminés en nombre, part de la charge prévue
+ * portée par les éléments terminés, charge réalisée (temps saisis), reste à faire. Calculées par `computeProgressMeasures` ; chaque
+ * mesure non calculable dit pourquoi, et les données absentes ou d'une autre unité sont dites sous la liste. `timesLoading` : le
+ * tableau « Temps » est en cours de lecture.
+ */
+function ProgressMeasuresList({ m, timesLoading }: { m: ProgressMeasures; timesLoading: boolean }) {
+  const pct = (r: number) => `${Math.round(r * 100)} %`;
+  const qty = (n: number) => `${formatAmount(n)} ${m.unit ?? ''}`.trim();
+  const reading = <span className="muted">Lecture des temps saisis…</span>;
+  return (
+    <div className="cockpit-measures" data-testid="mesures-avancement" style={{ marginTop: 12 }}>
+      <dl className="cockpit-figures">
+        <div>
+          <dt>Éléments terminés (en nombre)</dt>
+          <dd data-measure="termines">
+            {m.done.map((p) => `${p.label} : ${p.done} sur ${p.total - p.cancelled}${p.ratio === null ? '' : ` (${pct(p.ratio)})`}`).join(' · ')}
+          </dd>
+        </div>
+        {m.unit !== null && (
+          <>
+            <div>
+              <dt>Part de la charge prévue portée par les {m.scope === 'actions' ? 'actions terminées' : 'éléments terminés'}</dt>
+              <dd data-measure="part-charge">
+                {m.loadShare.status === 'ok' ? (
+                  <>
+                    {pct(m.loadShare.ratio)} <span className="small muted">({qty(m.loadShare.doneLoad)} sur {qty(m.loadShare.plannedLoad)} prévus)</span>
+                  </>
+                ) : (
+                  <span className="small muted">{m.loadShare.reason}</span>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Charge réalisée (temps saisis)</dt>
+              <dd data-measure="charge-realisee">
+                {timesLoading ? reading : m.actual.status === 'ok' ? (m.actual.noTimes ? 'Aucun temps saisi' : qty(m.actual.value)) : <span className="small muted">{m.actual.reason}</span>}
+              </dd>
+            </div>
+            <div>
+              <dt>Reste à faire</dt>
+              <dd data-measure="reste">
+                {timesLoading ? reading : m.remaining.status === 'ok' ? qty(m.remaining.value) : <span className="small muted">{m.remaining.reason}</span>}
+              </dd>
+            </div>
+          </>
+        )}
+      </dl>
+      {m.unit === null ? (
+        <p className="small muted" data-measure="sans-charge">
+          {m.loadShare.status === 'na' ? m.loadShare.reason : null}
+        </p>
+      ) : (
+        <>
+          {!timesLoading && m.notes.length > 0 && (
+            <ul className="small muted" data-measure="notes">
+              {m.notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          )}
+          <p className="small muted" data-measure="distinctes">
+            {MEASURE_DISTINCT_TEXT}
+          </p>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -275,6 +354,16 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const moduleCards = cockpitCards().filter((c) => c.isAvailable(ctx));
   const milestoneDate = phases.data?.phases.find((p) => p.key === phases.data?.current)?.plannedEnd ?? null;
   const milestoneLate = !!milestoneDate && milestoneDate < today && ctx.project.status === 'active';
+  // Mandat D-288, lot 3, point 7 : le tableau « Temps » (prévu, réalisé, reste) n'est lu que si la méthode suit la charge. Le service ne
+  // rend que les éléments que le compte lit, avec un réalisé cumulé par élément ; un échec de lecture est dit, jamais lu comme un zéro.
+  const tracksLoad = !!resolveFinanceConfig(ctx.method.definition).config?.workload;
+  const times = useQuery(
+    () => (tracksLoad ? callIfAllowed('timesheets.summary', { projectId: ctx.project.id }, ctx.project.id).catch(() => null) : Promise.resolve(null)),
+    [ctx.project.id, tracksLoad],
+    concerns,
+  );
+  const timesLoading = tracksLoad && times.data === undefined;
+  const measures = useMemo(() => computeProgressMeasures(ctx.method.definition, ctx.items, times.data ?? null), [ctx.method.definition, ctx.items, times.data]);
 
   const builtin: Record<DashboardBuiltinCard, () => ReactNode> = {
     avancement: () => (
@@ -302,6 +391,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
             })}
           </ul>
         )}
+        {cockpit.progress.length > 0 && <ProgressMeasuresList m={measures} timesLoading={timesLoading} />}
       </DashboardCard>
     ),
     'prochaine-action': () => (
