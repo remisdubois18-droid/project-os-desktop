@@ -8,7 +8,8 @@
  * Tranche l4-3 : « Appliquer le scénario A » (ou B ; « Confirmer la reprise » pour une reprise du retard) écrit exactement les écritures que le
  * serveur a rendues (`writes`), après une nouvelle simulation identique, les droits entiers de chaque projet touché et, s'il le faut, la case D-274
  * (`scenario-writes.ts`) ; un seul « Annuler ». Puis « Consigner la décision » ouvre la fiche de création d'une décision, préremplie, dans le projet
- * que la personne choisit (aucun par défaut) : rien n'est créé sans son clic.
+ * que la personne choisit (aucun par défaut) : rien n'est créé sans son clic. Après « Annuler », plus de décision à consigner (`afterUndo`) ; une
+ * simulation affichée qui ne correspond plus aux changements composés (nouvelle simulation en échec) n'offre pas de bouton (`shownIsCurrent`).
  * Ouverte par « Simuler la reprise cette semaine » (EXT-C-b), le scénario A reçoit d'emblée la reprise de chaque élément que le serveur dit en retard.
  * Réaffectation (L4.9-c) : la personne se choisit parmi celles de l'unité (liste proposée) ; un autre nom reste permis, mais l'écran prévient.
  */
@@ -29,17 +30,22 @@ import { ItemEditor, type EditorTarget } from '../projects/ItemEditor';
 import {
   APPLY_INTRO,
   D274_CHECK,
+  DECISION_UNDONE,
+  STALE_SIMULATION,
+  afterUndo,
   applyLabel,
   applyScenario,
   decisionDraft,
   needsD274,
   notApplicable,
   prepareDecision,
+  scenarioRequest,
+  shownIsCurrent,
   undoScenario,
   undoText,
+  type AppliedState,
   type DecisionDraft,
   type ScenarioCall,
-  type ScenarioUndo,
 } from './scenario-writes';
 
 type Kind = WorkloadScenarioChange['kind'];
@@ -86,15 +92,16 @@ export function WorkloadScenarioDialog({
   const [confirmed, setConfirmed] = useState<[boolean, boolean]>([false, false]);
   const [writing, setWriting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [last, setLast] = useState<{ undo: ScenarioUndo | null; draft: DecisionDraft; projects: { id: string; name: string }[] } | null>(null);
+  const [last, setLast] = useState<AppliedState | null>(null);
 
   const key = JSON.stringify(options);
+  // La demande des changements composés à l'écran ; la simulation montrée (`asked`) ne s'applique que si elle en est issue.
+  const composed = scenarioRequest(resource, unit, options);
   useEffect(() => {
     let live = true;
     setBusy(true);
     setError(null);
-    const used = options[1]!.length > 0 ? options : [options[0]!];
-    const request: WorkloadScenarioRequest = { resource, unit, options: used.map((changes) => ({ changes })) };
+    const request = scenarioRequest(resource, unit, options);
     call('portfolio.workload', { period, includeClosed, scenario: request })
       .then((w) => {
         if (!live) return;
@@ -115,7 +122,7 @@ export function WorkloadScenarioDialog({
 
   const scall = call as unknown as ScenarioCall;
   const apply = async (index: number) => {
-    if (!result || !asked || writing) return;
+    if (!result || !asked || writing || !shownIsCurrent(asked, composed)) return;
     const shown = result.options[index];
     if (!shown) return;
     setWriting(true);
@@ -126,7 +133,7 @@ export function WorkloadScenarioDialog({
       if (r.ok) {
         const draft = decisionDraft({ result, index, written: r.written, period, today: toIsoDate(new Date()) });
         const projects = [...new Map(r.written.map((w: WorkloadScenarioWrite) => [w.projectId, w.projectName])).entries()].map(([id, name]) => ({ id, name }));
-        setLast({ undo: r.undo, draft, projects });
+        setLast({ undo: r.undo, draft, projects, undone: false });
         // Scénarios vidés : la simulation relue montre l'état réel après l'application.
         setOptions([[], []]);
         setVersion((v) => v + 1);
@@ -146,7 +153,8 @@ export function WorkloadScenarioDialog({
     try {
       const report = await undoScenario(scall, u);
       setMessage(`Annulation : ${undoText(report)}`);
-      setLast((l) => (l ? { ...l, undo: null } : l));
+      // Annulé : plus d'« Annuler », et plus de décision « retenu et appliqué » à consigner.
+      setLast((l) => (l ? afterUndo(l) : l));
       setVersion((v) => v + 1);
     } finally {
       setWriting(false);
@@ -183,14 +191,7 @@ export function WorkloadScenarioDialog({
           </p>
         )}
         {last && (
-          <AppliedBar
-            canUndo={last.undo !== null}
-            disabled={writing}
-            onUndo={() => void undo()}
-            draft={last.draft}
-            projects={last.projects}
-            onConsigned={(text) => setMessage(text)}
-          />
+          <AppliedBar state={last} disabled={writing} onUndo={() => void undo()} onConsigned={(text) => setMessage(text)} />
         )}
         {missing && (
           <p className="muted" data-scenario="indisponible">
@@ -226,6 +227,8 @@ export function WorkloadScenarioDialog({
                       option={result.options[o]!}
                       label={applyLabel(options[o]!, letter)}
                       letter={letter}
+                      shownFor={asked}
+                      composed={composed}
                       confirmed={confirmed[o]!}
                       onConfirm={(v) => setConfirmed((c) => (o === 0 ? [v, c[1]] : [c[0], v]))}
                       disabled={busy || writing}
@@ -490,6 +493,8 @@ export function ApplyBar({
   option,
   label,
   letter,
+  shownFor,
+  composed,
   confirmed,
   onConfirm,
   disabled,
@@ -498,6 +503,9 @@ export function ApplyBar({
   option: WorkloadScenarioResult['options'][number];
   label: string;
   letter: string;
+  /** La demande qui a produit la simulation montrée, et celle des changements composés : un bouton seulement si elles sont identiques. */
+  shownFor: WorkloadScenarioRequest | null;
+  composed: WorkloadScenarioRequest;
   confirmed: boolean;
   onConfirm: (v: boolean) => void;
   disabled: boolean;
@@ -505,6 +513,14 @@ export function ApplyBar({
 }) {
   const blocked = notApplicable(option);
   const d274 = needsD274(option);
+  if (!blocked && !shownIsCurrent(shownFor, composed) && !disabled)
+    return (
+      <div data-scenario-apply={letter}>
+        <p className="portfolio-flag portfolio-flag-warning" data-scenario="perimee">
+          {STALE_SIMULATION}
+        </p>
+      </div>
+    );
   return (
     <div data-scenario-apply={letter}>
       {blocked ? (
@@ -528,30 +544,25 @@ export function ApplyBar({
   );
 }
 
-/** Tranche l4-3 : après une application, « Annuler » (une seule annulation) et « Consigner la décision » (S10-c). */
-export function AppliedBar({
-  canUndo,
-  disabled,
-  onUndo,
-  draft,
-  projects,
-  onConsigned,
-}: {
-  canUndo: boolean;
-  disabled: boolean;
-  onUndo: () => void;
-  draft: DecisionDraft;
-  projects: readonly { id: string; name: string }[];
-  onConsigned: (text: string) => void;
-}) {
+/**
+ * Tranche l4-3 : après une application, « Annuler » (une seule annulation) et « Consigner la décision » (S10-c). Après « Annuler », ni l'un ni
+ * l'autre : la décision dirait « retenu et appliqué » d'un scénario défait (relecture de la tranche).
+ */
+export function AppliedBar({ state, disabled, onUndo, onConsigned }: { state: AppliedState; disabled: boolean; onUndo: () => void; onConsigned: (text: string) => void }) {
   return (
     <section className="portfolio-block" aria-label="Scénario appliqué" data-scenario="applique">
-      {canUndo && (
+      {state.undo !== null && (
         <Button onClick={onUndo} disabled={disabled}>
           Annuler
         </Button>
       )}
-      <DecisionPanel draft={draft} projects={projects} onConsigned={onConsigned} />
+      {state.undone ? (
+        <p className="muted small" data-scenario="decision-annulee">
+          {DECISION_UNDONE}
+        </p>
+      ) : (
+        <DecisionPanel draft={state.draft} projects={state.projects} onConsigned={onConsigned} />
+      )}
     </section>
   );
 }
