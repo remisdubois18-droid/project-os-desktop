@@ -50,6 +50,11 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
    instruire, suites de la réunion précédente. Le bouton **Ajouter à l’ordre du jour**, en face d’un élément (par exemple A-1), le reprend.
 4. Ajoutez vos propres points avec **Nouveau point** puis **Ajouter le point** ; réordonnez-les avec les boutons
    **↑** et **↓**.
+5. **Dossier de séance** : choisissez un **point d’avancement** pour ajouter ses décisions attendues à l’ordre du jour et
+   **Joindre le diaporama du point** ; **Reprendre les participants et leurs rôles** de la réunion précédente ; joignez une
+   **version** choisie d’un document du projet (**Joindre cette version** : le fichier « v2-… » tel quel, l’original reste
+   dans Documents). **Répéter** ouvre chaque pièce projetable comme en séance (diapositives, notes, effets non restitués,
+   motif d’un échec), puis **Essayer l’écran de projection** sur l’écran choisi parmi ceux du poste.
 
 ![Ordre du jour préparé](images/c01-preparation.webp)
 

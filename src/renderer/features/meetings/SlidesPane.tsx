@@ -16,11 +16,21 @@
  *   (jamais pendant une saisie) et relayés depuis la fenêtre publique ; table unique `slideKeyCommand`.
  * - L2bis-D9 : la position (source et page) est remise à la console, qui la garde sur le poste ; une reprise demandée par
  *   la console rouvre la même source à la même page.
+ *
+ * Mandat D-288, tranche B-4 :
+ * - L2bis-D4 / C3 : les pièces **PDF et images** jointes à la réunion se projettent aussi (`meetings.slideDeck` les rend sans
+ *   convertisseur) ; une version d'un document jointe au dossier de séance (« v2-… ») se projette comme pièce de la réunion.
+ * - L2bis-D10 : effets non restitués (transition, animation, vidéo, son) signalés **dans la console** pour la diapositive
+ *   courante (jamais à l'écran public).
+ * - L2bis-E1 : la pièce projetée et la diapositive affichée sont tenues à jour sur ce poste (`presentedNow`) pour la
+ *   provenance d'une proposition faite à ce moment (`meetings.createProposal`, champ `presented`).
+ * - L2bis-D2 : `rehearseAttachment` (« Répéter », étape Préparation) ouvre chaque pièce comme en séance, sans rien projeter.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Attachment } from '../../../core/contracts/api/meetings';
 import type { ConverterFamily, DocumentSummary } from '../../../core/contracts/api/documents';
 import { viewKindOf } from '../../../core/documents/view-formats';
+import type { ApiResult } from '../../../core/contracts/api';
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
@@ -33,13 +43,95 @@ import { evictExcept, slideWindow } from '../../components/viewer/deck-window';
 export const isPresentationFile = (fileName: string): boolean => /\.(pptx|ppsx|ppt|pps|odp)$/i.test(fileName);
 
 /**
- * Pièces jointes PDF ou image : pas encore projetables depuis la réunion (le service des réunions ne les lit pas). Même
- * liste que la visionneuse (`viewKindOf`, `core/documents/view-formats.ts`) : aucune seconde liste d'extensions.
+ * Pièces jointes PDF ou image : projetées sans convertisseur depuis B-4 (`meetings.slideDeck`). Même liste que la
+ * visionneuse (`viewKindOf`, `core/documents/view-formats.ts`) : aucune seconde liste d'extensions.
  */
 export const isPdfOrImageFile = (fileName: string): boolean => {
   const kind = viewKindOf(fileName);
   return kind === 'pdf' || kind === 'image';
 };
+
+/** Pièce de la réunion projetable depuis la console : présentation (convertie), PDF ou image (B-4). */
+export const isProjectableAttachment = (fileName: string): boolean => isPresentationFile(fileName) || isPdfOrImageFile(fileName);
+
+/* ------------------------------------------------------------------ Version présentée (L2bis-E1) */
+
+/** Pièce de la réunion projetée et diapositive affichée, sur ce poste ; rien pour un document du projet (choix B-4). */
+export interface PresentedNow {
+  attachmentId: string;
+  slide: number;
+}
+
+const presentedByMeeting = new Map<string, PresentedNow>();
+
+/**
+ * Ce qui est projeté maintenant dans la réunion (pièce et diapositive), pour la provenance d'une proposition
+ * (`meetings.createProposal`, `presented`) ; `null` quand rien n'est projeté ou qu'un document du projet l'est.
+ */
+export function presentedNow(meetingId: string): PresentedNow | null {
+  return presentedByMeeting.get(meetingId) ?? null;
+}
+
+/** Tient à jour la pièce projetée (ou l'oublie) pour la réunion : seule écriture de `presentedNow`. */
+export function rememberPresented(meetingId: string, shown: { id: string } | null, slide: number): void {
+  if (shown) presentedByMeeting.set(meetingId, { attachmentId: shown.id, slide });
+  else presentedByMeeting.delete(meetingId);
+}
+
+/** Libellés des effets non restitués (L2bis-D10). */
+const EFFECT_LABELS: Record<SlideEffectKind, string> = { transition: 'transition', animation: 'animation', video: 'vidéo', audio: 'son' };
+type SlideEffectKind = 'transition' | 'animation' | 'video' | 'audio';
+export type SlideEffects = NonNullable<ApiResult<'meetings.slideDeck'>['effects']>;
+
+/** « transition, animation » : effets d'une diapositive dits en mots. */
+export const effectWords = (kinds: readonly SlideEffectKind[]): string => kinds.map((k) => EFFECT_LABELS[k]).join(', ');
+
+/* ------------------------------------------------------------------ Répétition avant séance (L2bis-D2) */
+
+/** Résultat de la répétition d'une pièce : pages, notes, effets non restitués, ou motif clair de l'échec. */
+export interface Rehearsal {
+  attachmentId: string;
+  fileName: string;
+  ok: boolean;
+  pages: number;
+  /** Diapositives qui portent des notes de l'orateur ; `null` : notes non lisibles pour ce format. */
+  withNotes: number | null;
+  effects: SlideEffects;
+  /** Rendu sans convertisseur (PDF ou image) ou par le convertisseur nommé. */
+  converter: string;
+  message: string | null;
+  /** LibreOffice absent ou incomplet (même aide qu'en séance). */
+  help?: HelpNeeded;
+  /** Image de la première diapositive (JPEG en `data:`) : essai de l'écran de projection. */
+  firstSlide: string | null;
+}
+
+/**
+ * Ouvre une pièce comme en séance (même lecture, même rendu), compte ses pages et ses notes, relève ses effets non
+ * restitués et rend la première diapositive ; ne projette rien et n'écrit rien. Fichier absent, convertisseur manquant,
+ * fichier abîmé : `ok` faux et motif lisible.
+ */
+export async function rehearseAttachment(attachment: Attachment, ask: typeof call = call, makeSession: () => DeckSession = () => new DeckSession()): Promise<Rehearsal> {
+  const base = { attachmentId: attachment.id, fileName: attachment.fileName, pages: 0, withNotes: null, effects: [] as SlideEffects, converter: '', firstSlide: null };
+  if (attachment.file.state !== 'available' && attachment.file.state !== 'modified') {
+    return { ...base, ok: false, message: 'le fichier de la pièce n’est pas disponible sur ce poste ; rétablissez-le dans l’étape « Tenue ».' };
+  }
+  const deck = makeSession();
+  try {
+    const r = await ask('meetings.slideDeck', { id: attachment.id });
+    const g = deck.begin();
+    const opened = r.kind === 'image' ? await deck.openImage(g, `data:${r.imageType ?? 'image/png'};base64,${r.pdfBase64}`) : await deck.open(g, bytesOf(r.pdfBase64));
+    if (!opened) return { ...base, ok: false, message: 'répétition interrompue.' };
+    const pages = deck.pageCount;
+    const firstSlide = pages > 0 ? await deck.render(g, 1, 1280) : null;
+    return { ...base, ok: true, pages, withNotes: r.notes ? r.notes.filter((n) => n !== null && n.trim() !== '').length : null, effects: r.effects ?? [], converter: r.converter, message: null, firstSlide };
+  } catch (e) {
+    const help = helpOf(e, 'presentation');
+    return { ...base, ok: false, message: messageOf(e), ...(help ? { help } : {}) };
+  } finally {
+    deck.close();
+  }
+}
 
 /** Source projetable : présentation jointe à la réunion, ou document du projet (version courante). */
 export type SlideSource = { key: string; kind: 'attachment'; attachment: Attachment; label: string } | { key: string; kind: 'document'; documentId: string; label: string };
@@ -120,10 +212,9 @@ export function SlidesPane({
   const docs = useQuery(async () => (projectId ? projectDocuments(projectId) : []), [projectId]);
   const attachments = detail.data?.attachments ?? [];
   const sources: SlideSource[] = [
-    ...attachments.filter((a) => isPresentationFile(a.fileName)).map<SlideSource>((a) => ({ key: `a:${a.id}`, kind: 'attachment', attachment: a, label: a.fileName })),
+    ...attachments.filter((a) => isProjectableAttachment(a.fileName)).map<SlideSource>((a) => ({ key: `a:${a.id}`, kind: 'attachment', attachment: a, label: a.fileName })),
     ...(docs.data ?? []).map<SlideSource>((d) => ({ key: `d:${d.item.id}`, kind: 'document', documentId: d.item.id, label: `${d.item.title} (version ${d.currentVersion})` })),
   ];
-  const notProjectable = attachments.filter((a) => isPdfOrImageFile(a.fileName));
   const [choice, setChoice] = useState('');
   const [state, setState] = useState<{ kind: 'idle' } | { kind: 'loading' } | { kind: 'error'; message: string; source: SlideSource | null; help?: HelpNeeded } | { kind: 'ready' }>({ kind: 'idle' });
   const session = useRef(new DeckSession());
@@ -132,6 +223,7 @@ export function SlidesPane({
   const [count, setCount] = useState(0);
   const [notes, setNotes] = useState<Array<string | null> | undefined>(undefined);
   const [version, setVersion] = useState<number | null>(null);
+  const [effects, setEffects] = useState<SlideEffects>([]);
   const [images, setImages] = useState<Record<number, string>>({});
   const cache = useRef(new Map<number, string>());
   const token = useRef(0);
@@ -148,8 +240,10 @@ export function SlidesPane({
     setCount(0);
     setNotes(undefined);
     setVersion(null);
+    setEffects([]);
     setPage(1);
     setState({ kind: 'idle' });
+    rememberPresented(meetingId, null, 0);
     onSlideRef.current(null);
   };
   // Quitter la console ou changer de réunion libère le document et retire l'image de l'écran public.
@@ -157,6 +251,7 @@ export function SlidesPane({
     () => () => {
       session.current.close();
       loaded.current = null;
+      rememberPresented(meetingId, null, 0);
     },
     [],
   );
@@ -170,10 +265,14 @@ export function SlidesPane({
     try {
       let notesOf: Array<string | null> | undefined;
       let versionOf: number | null = null;
+      let effectsOf: SlideEffects = [];
       if (source.kind === 'attachment') {
         const r = await call('meetings.slideDeck', { id: source.attachment.id });
-        if (!(await session.current.open(g, bytesOf(r.pdfBase64)))) return;
+        // B-4 : pièce image (octets de l'image, sans convertisseur) ou PDF (pièce PDF, ou présentation convertie).
+        const opened = r.kind === 'image' ? await session.current.openImage(g, `data:${r.imageType ?? 'image/png'};base64,${r.pdfBase64}`) : await session.current.open(g, bytesOf(r.pdfBase64));
+        if (!opened) return;
         notesOf = r.notes;
+        effectsOf = r.effects ?? [];
       } else {
         const v = await call('documents.viewVersion', { documentId: source.documentId });
         versionOf = v.version;
@@ -189,6 +288,7 @@ export function SlidesPane({
       setPage(clampStartPage(startPage, session.current.pageCount));
       setNotes(notesOf);
       setVersion(versionOf);
+      setEffects(effectsOf);
       setState({ kind: 'ready' });
     } catch (e) {
       if (session.current.isCurrent(g)) setState({ kind: 'error', message: messageOf(e), source, help: helpOf(e, source.kind === 'attachment' ? 'presentation' : 'text') });
@@ -234,6 +334,9 @@ export function SlidesPane({
   useEffect(() => {
     if (state.kind === 'ready' && loaded.current) onPositionRef.current?.({ source: loaded.current.source.key, page });
   }, [state.kind, page]);
+  // Version présentée (L2bis-E1) : pièce de la réunion projetée et diapositive affichée ; rien pour un document du projet.
+  const shown = state.kind === 'ready' && loaded.current?.source.kind === 'attachment' ? loaded.current.source.attachment : null;
+  useEffect(() => rememberPresented(meetingId, shown, page), [shown?.id, page, meetingId]);
 
   // Clavier et télécommande (L2bis-D1) : dans la console (jamais pendant une saisie) et relayés depuis la fenêtre publique.
   const commandRef = useRef<(c: SlideCommand) => boolean>(() => false);
@@ -275,14 +378,15 @@ export function SlidesPane({
   }, [resume?.n, sourcesReady]);
 
   const selected = sources.find((s) => s.key === choice) ?? sources[0];
-  if (sources.length === 0 && notProjectable.length === 0 && state.kind !== 'error') return null;
+  if (sources.length === 0 && state.kind !== 'error') return null;
   const openable = (s: SlideSource | null | undefined): boolean => !!s && (s.kind === 'document' || s.attachment.file.state === 'available' || s.attachment.file.state === 'modified');
   const note = notes?.[page - 1] ?? null;
+  const pageEffects = effects.find((e) => e.slide === page)?.kinds ?? [];
   const pieces = sources.filter((s) => s.kind === 'attachment');
   const documents = sources.filter((s) => s.kind === 'document');
   const errorSource = state.kind === 'error' ? state.source : null;
   return (
-    <section className="meetings-slides" aria-label="Diapositives" data-slides>
+    <section className="meetings-slides" aria-label="Diapositives" data-slides data-presented-attachment={shown?.id} data-presented-slide={shown ? page : undefined}>
       <div className="meetings-slides-bar">
         <label>
           Présentation{' '}
@@ -317,11 +421,6 @@ export function SlidesPane({
           </Button>
         )}
       </div>
-      {notProjectable.length > 0 && (
-        <p className="small muted" data-slides-not-projectable>
-          {notProjectable.map((a) => `« ${a.fileName} »`).join(', ')} : les pièces PDF et images jointes à la réunion ne se projettent pas encore d’ici ; importez-les dans les documents du projet pour les projeter.
-        </p>
-      )}
       {state.kind === 'error' && (
         <div className="banner" role="alert" data-slides-error>
           {state.help ? (
@@ -331,7 +430,7 @@ export function SlidesPane({
           )}
           {errorSource?.kind === 'attachment' && openable(errorSource) && (
             <Button size="sm" onClick={() => void call('shell.openPath', { path: errorSource.attachment.absolutePath }).catch(() => undefined)}>
-              Ouvrir le .pptx
+              {isPresentationFile(errorSource.attachment.fileName) ? 'Ouvrir le .pptx' : 'Ouvrir le fichier'}
             </Button>
           )}
         </div>
@@ -350,8 +449,14 @@ export function SlidesPane({
             </Button>
           </div>
           <p className="small muted" data-slides-keys>
-            {version !== null ? `Version ${version} présentée. ` : ''}Clavier ou télécommande : Page suivante ou flèche droite, Page précédente ou flèche gauche, B pour l’écran noir.
+            {version !== null ? `Version ${version} présentée. ` : shown ? `Pièce « ${shown.fileName} » présentée. ` : ''}Clavier ou
+            télécommande : Page suivante ou flèche droite, Page précédente ou flèche gauche, B pour l’écran noir.
           </p>
+          {pageEffects.length > 0 && (
+            <p className="small" role="note" data-slide-effects>
+              Diapositive {page} : {effectWords(pageEffects)} non restituée{pageEffects.length > 1 ? 's' : ''} (image fixe à l’écran public ; si l’effet est indispensable, ouvrez le fichier dans l’éditeur du poste).
+            </p>
+          )}
           <div className="meetings-slides-images">
             <figure>
               {current ? <img src={current} alt={`Diapositive ${page}`} data-slide-current /> : <p className="muted">Rendu de la diapositive…</p>}

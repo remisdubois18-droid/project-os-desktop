@@ -25,6 +25,33 @@ import { SessionPanel } from './SessionPanel';
 type Step = 'preparation' | 'session' | 'review' | 'minutes';
 
 /**
+ * Mandat D-288, tranche B-4 (L2bis-E1) : version présentée au moment de chaque proposition — pièce de la réunion (nom gardé
+ * avec son empreinte, même si la pièce est retirée depuis) et diapositive. Lecture seule ; rien n'est affiché sans
+ * proposition faite pendant une projection.
+ */
+export function PresentedProvenance({ detail }: { detail: MeetingDetail }) {
+  const rows = detail.proposals.filter((mp) => mp.presented);
+  if (rows.length === 0) return null;
+  const agendaTitle = new Map(detail.agenda.map((p) => [p.id, p.title]));
+  const stillAttached = new Set(detail.attachments.map((a) => a.id));
+  return (
+    <section className="meetings-block" aria-labelledby="meetings-presented-h" data-presented-provenance>
+      <h3 id="meetings-presented-h">Version présentée</h3>
+      <ul className="meetings-dossier">
+        {rows.map(({ proposal, presented, agendaId }) => (
+          <li key={proposal.id} data-presented-for={proposal.payload.title}>
+            « {proposal.payload.title} »{agendaId && agendaTitle.has(agendaId) ? ` (point « ${agendaTitle.get(agendaId)} »)` : ''} : proposé pendant la projection de « {presented!.fileName} »
+            {presented!.slide ? `, diapositive ${presented!.slide}` : ''}
+            {stillAttached.has(presented!.attachmentId) ? '' : ' — pièce retirée depuis'}
+            <span className="muted small"> — empreinte {presented!.sha256.slice(0, 12)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
  * R3 (chantier U, constat 12 de l'audit) : compte rendu publié mais réunion encore à venir ou en cours. Propose le
  * passage à un état « terminé » du workflow de la réunion par la transition ordinaire (`items.transition`, mêmes
  * conditions et même historique que depuis la fiche) ; un commentaire exigé, un refus ou plusieurs états « terminé »
@@ -180,7 +207,12 @@ export function MeetingContent({
       >
         {step === 'preparation' && <PreparationPanel detail={d} ctx={ctx} />}
         {step === 'session' && <SessionPanel detail={d} ctx={ctx} onRefresh={reload} />}
-        {step === 'review' && <ReviewPanel detail={d} ctx={ctx} />}
+        {step === 'review' && (
+          <>
+            <ReviewPanel detail={d} ctx={ctx} />
+            <PresentedProvenance detail={d} />
+          </>
+        )}
         {step === 'minutes' && <MinutesPanel detail={d} />}
         {/* Sous le compte rendu, là où l'on vient de publier (R3). */}
         {suggestHeld && step === 'minutes' && <MarkHeldSuggestion meeting={m} ctx={ctx} />}
