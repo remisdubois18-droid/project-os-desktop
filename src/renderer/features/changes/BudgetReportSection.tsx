@@ -10,18 +10,34 @@
  * jamais. Le bouton n'existe que si `items.create` **et** `links.create` sont permis (lus sans trace) et si le projet est modifiable ;
  * `projects.update` est lu hors de ce droit. L'aperçu ne lit pas le budget (D-267) : seulement la demande, la méthode et la valeur du champ
  * d'enveloppe dans la fiche du projet déjà chargée.
+ *
+ * Mandat D-288, tranche x-d (EXT-D5, S19) : bloc « Écarts au budget et décisions », en lecture : montants initiaux (première référence du
+ * projet), révisés et réalisés (aujourd'hui), par `baselines.compare` (même calcul que l'onglet des références ; budget retiré par le serveur
+ * pour qui ne lit pas tout le budget), et chaque demande approuvée avec l'effet posé (hausse reportée, ligne et date ; économie : aucun effet,
+ * le choix de son effet attend une décision). Rien n'est écrit par ce bloc.
  */
-import { useRef, useState } from 'react';
-import { budgetLineParams, budgetReportAmount, missingAsked, type BudgetRefusal } from '../../../core/changes/report-budget';
+import { useRef, useState, type ReactNode } from 'react';
+import {
+  budgetDecisions,
+  budgetLineParams,
+  budgetReportAmount,
+  budgetVariances,
+  missingAsked,
+  type BudgetDecision,
+  type BudgetRefusal,
+  type BudgetTrace,
+} from '../../../core/changes/report-budget';
 import type { ChangeRow } from '../../../core/changes/impacts';
-import type { FieldValue, FieldValues, Item } from '../../../core/contracts/entities';
+import type { BaselineComparison, FieldValue, FieldValues, Item, Link } from '../../../core/contracts/entities';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { loadReportedLinks } from './load';
+import { signed } from './format';
+import { loadInitialComparison, loadReportedLinks, REPORTED_LINK } from './load';
 import {
   applyBudgetReport,
   budgetDoneSentence,
@@ -55,6 +71,106 @@ export const BUDGET_REFUSAL: Record<BudgetRefusal, string> = {
   zero: 'Impact sur le coût nul : rien à reporter.',
   negative: 'Impact sur le coût négatif (économie) : montré, jamais reporté.',
 };
+
+/* ------------------------------------------------ Écarts au budget et décisions (mandat D-288, tranche x-d : EXT-D5, S19) */
+
+export const VARIANCE_INTRO =
+  'Montants initiaux (première référence du projet), révisés et réalisés (aujourd’hui), et les demandes approuvées qui expliquent les écarts. Lecture seule : rien n’est écrit ici.';
+export const VARIANCE_NO_RIGHT = 'Les références du projet ne sont pas lues pour votre compte : montants initiaux non montrés.';
+export const VARIANCE_NONE = 'Aucune référence : prenez une référence du projet pour garder ses montants initiaux.';
+export const VARIANCE_NOT_CAPTURED = 'La première référence ne capturait pas le budget : montants initiaux non connus.';
+export const VARIANCE_NO_BUDGET = 'Montants non montrés : votre compte ne lit pas tout le budget du projet, ou la méthode ne configure pas de budget.';
+export const VARIANCE_CURRENCY = 'La devise du budget a changé depuis la référence : montants côte à côte, aucun écart calculé.';
+export const DECISION_SAVING =
+  'économie approuvée : aucun effet au budget (le choix de son effet, libérer, réaffecter ou constater plus tard, n’est pas encore offert).';
+export const DECISION_NOT_REPORTED = 'hausse approuvée, pas encore reportée au budget.';
+export const DECISION_NO_AMOUNT = 'aucun montant à reporter.';
+
+/** Jour d'une heure ISO dans le fuseau du poste ; illisible : vide. */
+const dayOf = (iso: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : formatDateFr(toIsoDate(d));
+};
+/** Montant signé : « +1 000 € », « −500 € », « 0 € » (règle `signed` de l'onglet). */
+const signedMoney = (n: number, currency: string) => signed(n, (x) => money(x, currency));
+
+/** Effet posé d'une décision, en une phrase. */
+export function decisionEffectText(d: BudgetDecision): string {
+  const e = d.effect;
+  if (e.kind === 'reported') return `reportée au budget (${e.refs.join(', ')})${e.at ? ` le ${dayOf(e.at)}` : ''}.`;
+  if (e.kind === 'saving') return DECISION_SAVING;
+  if (e.kind === 'not_reported') return DECISION_NOT_REPORTED;
+  return DECISION_NO_AMOUNT;
+}
+
+type InitialComparison = Awaited<ReturnType<typeof loadInitialComparison>>;
+
+/** Bloc des écarts (lecture seule). `comparison` : `undefined` pendant la lecture. */
+export function BudgetVarianceBlock({ comparison, decisions, currency }: { comparison: InitialComparison | undefined; decisions: readonly BudgetDecision[]; currency: string }) {
+  let body: ReactNode = null;
+  if (comparison === undefined) body = <Spinner />;
+  else if (comparison.status === 'no_right') body = <p className="small muted">{VARIANCE_NO_RIGHT}</p>;
+  else if (comparison.status === 'none') body = <p className="small muted">{VARIANCE_NONE}</p>;
+  else {
+    const cmp: BaselineComparison = comparison.comparison;
+    const b = cmp.budget;
+    if (b === null) body = <p className="small muted">{cmp.budgetCaptured ? VARIANCE_NO_BUDGET : VARIANCE_NOT_CAPTURED}</p>;
+    else {
+      const cur = b.current?.currency ?? b.baseline?.currency ?? currency;
+      const rows = budgetVariances(b, cmp.baseline.capturedAt, decisions);
+      const amount = (n: number | null) => (n === null ? '—' : money(n, cur));
+      body = (
+        <>
+          {b.currencyChanged && <p className="small text-warning">{VARIANCE_CURRENCY}</p>}
+          <div className="table-wrap">
+            <table className="table" data-changes="budget-ecarts-table">
+              <caption>{`Référence n° ${cmp.baseline.number} « ${cmp.baseline.label} » du ${dayOf(cmp.baseline.capturedAt)}, comparée à aujourd’hui`}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Mesure</th>
+                  <th scope="col">Initial</th>
+                  <th scope="col">Révisé ou réalisé</th>
+                  <th scope="col">Écart</th>
+                  <th scope="col">Dont hausses reportées depuis</th>
+                  <th scope="col">Reste sans décision</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.measure} data-ecart={r.measure}>
+                    <th scope="row">{r.label}</th>
+                    <td>{amount(r.initial)}</td>
+                    <td>{amount(r.revised)}</td>
+                    <td>{r.delta === null ? '—' : signedMoney(r.delta, cur)}</td>
+                    <td>{r.byDecisions === null ? '—' : signedMoney(r.byDecisions, cur)}</td>
+                    <td>{r.unexplained === null ? '—' : signedMoney(r.unexplained, cur)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      );
+    }
+  }
+  return (
+    <div data-changes="budget-ecarts">
+      <h3>Écarts au budget et décisions</h3>
+      <p className="small muted">{VARIANCE_INTRO}</p>
+      {body}
+      {decisions.length > 0 && (
+        <ul className="changes-report-list" aria-label="Décisions qui expliquent les écarts">
+          {decisions.map((d) => (
+            <li key={d.id} data-decision={d.ref}>
+              <span className="ref">{d.ref}</span> {d.title} — {d.amount === null ? 'non chiffrée' : signedMoney(d.amount, currency)} : {decisionEffectText(d)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /** Aperçu de la ligne nouvelle ; rien n'est écrit ni lu. */
 export function BudgetPreview({
@@ -128,6 +244,7 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
   const access = (n: { entityKind: string }[]) => n.some((x) => x.entityKind.startsWith('access') || x.entityKind === 'workspace');
   const reported = useQuery(() => loadReportedLinks(projectId), [projectId], concerns);
   const rights = useQuery(() => loadBudgetReportRights(projectId), [projectId], access);
+  const initial = useQuery(() => loadInitialComparison(projectId), [projectId, 'ecarts'], concerns);
   const [preview, setPreview] = useState<BudgetPreviewData | null>(null);
   const [typeKey, setTypeKey] = useState('');
   const [answers, setAnswers] = useState<FieldValues>({});
@@ -153,6 +270,10 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
             ? BUDGET_LINKS_UNREAD
             : null;
   const loading = reported.data === undefined || rights.data === undefined;
+  const linkAt = new Map<string, string>((reported.data ?? []).map((l: Link) => [`${l.fromId}>${l.toId}`, l.kind === REPORTED_LINK ? l.createdAt : '']));
+  const tracesOf = (changeId: string): BudgetTrace[] =>
+    budgetTraces(reported.data, changeId, ctx.items, setup.lineTypeKeys).map((id) => ({ ref: refOf(id), at: linkAt.get(`${changeId}>${id}`) ?? '' }));
+  const decisions = budgetDecisions(approved, tracesOf);
 
   const open = (row: ChangeRow) => {
     const p = budgetPreviewOf(def, row, { value: envelopeValueOf(setup, ctx.project), rev: ctx.project.rev, canRaise: can.envelope });
@@ -258,6 +379,7 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
           onClose={() => setPreview(null)}
         />
       )}
+      {approved.length > 0 && Array.isArray(reported.data) && <BudgetVarianceBlock comparison={initial.data} decisions={decisions} currency={setup.currency} />}
       <p role="status" aria-live="polite" data-changes="budget-message">
         {message.text}
         {message.undo && (

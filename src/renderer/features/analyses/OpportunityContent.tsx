@@ -5,6 +5,12 @@
  * définitions et l'exemple. **Aucune reprise du budget** (D-274) : aucun appel `finance.*`, aucun bouton « reprendre du
  * budget ». Les matrices citables sont lues par `callIfAllowed` seulement (`loadCitableMatrices`). Le dossier n'est pas
  * l'ancienne « Expression_Besoin » : aucun besoin détaillé.
+ *
+ * Mandat D-288, tranche x-d (EXT-D4) : section facultative « Rapprochement » **sur demande** : le bouton « Rapprocher du budget »
+ * n'existe que si `finance.budget` est lu permis (aperçu des droits, sans trace) ; il lit le budget une fois (`callIfAllowed`), montre
+ * côte à côte les hypothèses tapées, le budget approuvé et le réalisé, puis « Figer ce rapprochement » en pose une copie datée et
+ * signée dans le dossier (enregistrée par « Enregistrer », comme le reste). Les montants tapés ne sont jamais remplacés. Un compte qui
+ * ne lit pas le budget voit seulement qu'un rapprochement a été figé (date, auteur), jamais ses montants.
  */
 import { useId, useState } from 'react';
 import {
@@ -18,10 +24,23 @@ import {
   type OpportunityData,
   type OpportunitySection,
 } from '../../../core/analyses/opportunity';
-import { money, OPPORTUNITY_NO_RATE, rateText } from '../../../core/analyses/opportunity-print';
+import {
+  RECONCILIATION_RULE,
+  reconciliationBudgetOf,
+  reconciliationCurrencyNote,
+  reconciliationOf,
+  reconciliationRows,
+  reconciliationSameCurrency,
+  type OpportunityReconciliation,
+  type ReconciliationBudget,
+} from '../../../core/analyses/opportunity';
+import { money, OPPORTUNITY_NO_RATE, rateText, reconciliationAmount, reconciliationFrozenText, reconciliationGap, reconciliationHiddenText } from '../../../core/analyses/opportunity-print';
 import { computeRoi, paybackText, ROI_DEFINITIONS, roiPercentText } from '../../../core/analyses/roi';
+import { toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { Button } from '../../components/ui';
+import { useCurrentPerson } from '../projects/views/use-current-person';
 import type { ProjectContext } from '../types';
 import { OPPORTUNITY_NO_MATRIX, OPPORTUNITY_NOT_A_NEED, OPPORTUNITY_RATE_NOTE, OPPORTUNITY_TYPED_NOTE, parseAmountInput, parseRateInput } from './analyses-text';
 import { loadCitableMatrices } from './data';
@@ -92,6 +111,139 @@ function SectionView({ section, text, editable, onChange }: { section: Opportuni
           {text.trim() === '' ? <p className="small muted">Rien d’écrit.</p> : <p className="analyses-text">{text}</p>}
         </>
       )}
+    </section>
+  );
+}
+
+export const RECONCILIATION_INTRO =
+  'Facultatif : rapprocher, à la date du jour, les hypothèses tapées dans ce dossier du budget approuvé et du réalisé du projet. Rien n’est repris dans les montants tapés.';
+export const RECONCILIATION_NOT_CONFIGURED = 'La méthode du projet ne configure pas de budget : rien à rapprocher.';
+export const RECONCILIATION_UNREAD = 'Votre compte ne lit pas le budget de ce projet : le rapprochement n’est pas offert.';
+export const RECONCILIATION_FREEZE_NOTE =
+  'Figé, le rapprochement entre dans le dossier avec sa date et son auteur ; ses montants restent réservés aux comptes qui lisent le budget, à l’écran comme dans le PDF.';
+export const RECONCILIATION_FROZEN_SAVE = 'Rapprochement figé dans le dossier : enregistrez le dossier pour le garder.';
+export const RECONCILIATION_REMOVED_SAVE = 'Rapprochement figé retiré : enregistrez le dossier pour confirmer (l’historique du projet garde l’enregistrement qui l’avait figé).';
+export const RECONCILIATION_NO_NAME = 'Votre nom n’est pas connu sur ce poste : le rapprochement ne peut pas être figé sans auteur.';
+
+/** Tableau d'un rapprochement (en cours ou figé) : rangées de `reconciliationRows`, montants et écarts dans leur devise. */
+function ReconciliationTable({ r, caption }: { r: Omit<OpportunityReconciliation, 'frozenAt' | 'frozenBy'>; caption: string }) {
+  return (
+    <div className="table-wrap">
+      <table className="analyses-table" data-dossier="rapprochement-table">
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Rubrique</th>
+            <th scope="col">Mesure</th>
+            <th scope="col" className="analyses-num">
+              Montant
+            </th>
+            <th scope="col" className="analyses-num">
+              Écart à l’investissement
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {reconciliationRows(r).map((x) => (
+            <tr key={x.measure} data-rapprochement={x.measure}>
+              <td>{x.group}</td>
+              <th scope="row">{x.label}</th>
+              <td className="analyses-num">{reconciliationAmount(x.value, x.currency)}</td>
+              <td className="analyses-num">{reconciliationGap(x.gap, x.currency)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="small muted">{reconciliationSameCurrency(r) ? RECONCILIATION_RULE : reconciliationCurrencyNote(r.currency, r.budgetCurrency)}</p>
+    </div>
+  );
+}
+
+type LiveReconciliation = { status: 'ok'; budget: ReconciliationBudget; at: string } | { status: 'not_configured' } | { status: 'unread' } | { status: 'failed'; why: string };
+
+/** Section « Rapprochement » (EXT-D4) : sur demande, réservée aux comptes qui lisent le budget ; figée par « Figer ce rapprochement ». */
+function ReconciliationSection({ data, editable, onChange, ctx }: Props) {
+  const projectId = ctx.project.id;
+  const access = (n: { entityKind: string }[]) => n.some((x) => x.entityKind.startsWith('access') || x.entityKind === 'workspace');
+  const canBudget = useQuery(() => permissionFor('finance.budget', projectId), [projectId, 'budget-right'], access).data === 'yes';
+  const me = useCurrentPerson().me;
+  const [live, setLive] = useState<LiveReconciliation | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const frozen = data.reconciliation ?? null;
+
+  const read = async () => {
+    setBusy(true);
+    setNote('');
+    try {
+      const summary = await callIfAllowed('finance.budget', { projectId }, projectId);
+      const budget = summary === null ? null : reconciliationBudgetOf(summary);
+      setLive(summary === null ? { status: 'unread' } : budget === null ? { status: 'not_configured' } : { status: 'ok', budget, at: new Date().toISOString() });
+    } catch (e) {
+      setLive({ status: 'failed', why: toApiError(e).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const freeze = () => {
+    if (live?.status !== 'ok' || me === null) return;
+    onChange({ ...data, reconciliation: reconciliationOf(data, live.budget, new Date().toISOString(), me) });
+    setLive(null);
+    setNote(RECONCILIATION_FROZEN_SAVE);
+  };
+  const remove = () => {
+    onChange({ ...data, reconciliation: null });
+    setNote(RECONCILIATION_REMOVED_SAVE);
+  };
+  // Rien à montrer : ni droit de lire le budget, ni rapprochement figé.
+  if (!canBudget && frozen === null) return null;
+  const draft = live?.status === 'ok' ? reconciliationOf(data, live.budget, live.at, me ?? '') : null;
+
+  return (
+    <section className="analyses-field" data-dossier="rapprochement" aria-label="Rapprochement avec le budget">
+      <h3>Rapprochement avec le budget</h3>
+      {canBudget && <p className="small muted">{RECONCILIATION_INTRO}</p>}
+      {frozen !== null &&
+        (canBudget ? (
+          <div data-dossier="rapprochement-fige">
+            <ReconciliationTable r={frozen} caption={reconciliationFrozenText(frozen)} />
+          </div>
+        ) : (
+          <p className="small" data-dossier="rapprochement-fige">
+            {reconciliationHiddenText(frozen)}
+          </p>
+        ))}
+      {frozen !== null && editable && (
+        <Button size="sm" variant="ghost" onClick={remove}>
+          Retirer le rapprochement figé
+        </Button>
+      )}
+      {canBudget && (
+        <p>
+          <Button size="sm" disabled={busy} onClick={() => void read()}>
+            Rapprocher du budget
+          </Button>
+        </p>
+      )}
+      {live?.status === 'not_configured' && <p className="small muted">{RECONCILIATION_NOT_CONFIGURED}</p>}
+      {live?.status === 'unread' && <p className="small muted">{RECONCILIATION_UNREAD}</p>}
+      {live?.status === 'failed' && <p className="small text-warning">{`Budget non lu (${live.why}) : rien n’est rapproché.`}</p>}
+      {draft !== null && (
+        <div data-dossier="rapprochement-apercu">
+          <ReconciliationTable r={draft} caption="Rapprochement du jour, non figé" />
+          {editable && (
+            <>
+              <p className="small muted">{me === null ? RECONCILIATION_NO_NAME : RECONCILIATION_FREEZE_NOTE}</p>
+              <Button size="sm" disabled={me === null} onClick={freeze}>
+                {frozen === null ? 'Figer ce rapprochement' : 'Figer ce rapprochement (remplace celui déjà figé)'}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      <p role="status" aria-live="polite" className="small" data-dossier="rapprochement-message">
+        {note}
+      </p>
     </section>
   );
 }
@@ -214,6 +366,7 @@ export function OpportunityContent({ data, editable, onChange, ctx }: Props) {
           ))}
         </ul>
       </section>
+      <ReconciliationSection data={data} editable={editable} onChange={onChange} ctx={ctx} />
     </div>
   );
 }
