@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest';
 import type { SearchHit } from '../../src/core/contracts/api/search';
 import { SearchResults } from '../../src/renderer/features/search/SearchResults';
 import { KIND_LABEL, KIND_ORDER } from '../../src/renderer/features/search/search-messages';
-import { groupedHits, routeOfHit } from '../../src/renderer/features/search/use-search';
+import { groupedHits, requestOpening, routeOfHit } from '../../src/renderer/features/search/use-search';
+import { takeRequestedMeeting } from '../../src/renderer/shell/menu/meeting-request';
 import { requestDocument, takeRequestedDocument } from '../../src/renderer/shell/menu/document-request';
 import dialogSource from '../../src/renderer/features/search/SearchDialog.tsx?raw';
 import requestSource from '../../src/renderer/shell/menu/document-request.ts?raw';
@@ -79,8 +80,23 @@ describe('X-S — ouverture d’un résultat', () => {
     expect(takeRequestedDocument('R')).toEqual({ documentId: 'D2', versionId: 'V9' });
   });
 
-  it('l’écran dépose la demande à l’ouverture ; aucun appel, aucun stockage du navigateur', () => {
-    expect(dialogSource).toContain('requestDocument(hit.projectId, document.documentId, document.versionId)');
+  it('ouvrir un résultat (reprise, mutation MG) : un résultat « Documents » dépose la demande de sa version, une réunion la sienne, une carte aucune', () => {
+    takeRequestedDocument('P');
+    takeRequestedMeeting('P');
+    expect(requestOpening(pv)).toEqual({ kind: 'project', projectId: 'P', tab: 'tab:documents' });
+    expect(takeRequestedDocument('P')).toEqual({ documentId: 'D1', versionId: 'V1' });
+    expect(takeRequestedMeeting('P')).toBeNull();
+    expect(requestOpening(hit('meeting', 'm1'))).toEqual({ kind: 'project', projectId: 'P', tab: 'tab:meetings' });
+    expect(takeRequestedMeeting('P')).toBe('item-m1');
+    expect(takeRequestedDocument('P')).toBeNull();
+    expect(requestOpening(hit('card', 'k1'))).toEqual({ kind: 'project', projectId: 'P', itemId: 'item-k1' });
+    expect(takeRequestedDocument('P')).toBeNull();
+    expect(takeRequestedMeeting('P')).toBeNull();
+  });
+
+  it('l’écran ouvre par `requestOpening` (une seule implémentation) ; aucun appel, aucun stockage du navigateur', () => {
+    expect(dialogSource).toContain('const route = requestOpening(hit);');
+    expect(dialogSource).not.toMatch(/requestDocument\(|requestMeeting\(/);
     const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     expect(code(requestSource)).not.toMatch(/localStorage|sessionStorage|indexedDB|\bcall\(|callIfAllowed/);
   });

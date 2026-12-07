@@ -190,3 +190,92 @@ describe('S32-a — espace d’équipe : aucune ligne « Documents » (Q4, choix
     expect((await run(app, 'recette paie')).hits.some((h) => h.kind === 'card' && h.title === TITLE)).toBe(true);
   });
 });
+
+/**
+ * Relecture indépendante (reprise de X-S) : règles que les essais ci-dessus ne tenaient pas (mutations MC, ME, MF de la relecture).
+ */
+describe('S32-a — reprise : circuit le plus récent, projet à la corbeille, même règle « document géré » que l’onglet Documents', () => {
+  it('deux circuits sur la version 1 (le premier retiré, le second rouvert) : la ligne dit l’état du second', async () => {
+    env = testEnv();
+    const app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
+    const project = await app.call('projects.create', { name: 'Refonte paie', methodKey: 'builtin.simple' });
+    const imported = await app.call('documents.importFile', { projectId: project.id, typeKey: 'document', sourcePath: pvDocx(join(env.root, 'pv.docx')), title: TITLE });
+    const documentId = imported.item.id;
+    const v1 = imported.versions[0]!;
+    const first = await app.call('docReview.open', { documentId, versionId: v1.id, version: 1, reviewers: [{ accountId: null, name: 'Maître Durand' }, { accountId: null, name: 'Mme Leroy' }] });
+    await app.call('docReview.withdraw', { circuitId: first.circuits[0]!.id });
+    // Identifiants triables dans le temps : le second circuit est ouvert à une milliseconde distincte.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const second = await app.call('docReview.open', { documentId, versionId: v1.id, version: 1, reviewers: [{ accountId: null, name: 'Maître Durand' }] });
+    const reopened = second.circuits.find((c) => c.id !== first.circuits[0]!.id)!;
+    await app.call('docReview.inscribeVisa', { reviewerId: reopened.reviewers[0]!.id, verdict: 'favorable', source: 'courriel du 12 octobre' });
+    const found = docs(await run(app, 'bordereau'));
+    expect(found.map((h) => [h.id, h.typeLabel])).toEqual([[v1.id, 'Version 1 · 1 visa sur 1']]);
+  });
+
+  it('projet mis à la corbeille, case « corbeille » cochée : la version porte l’état « trash » ; sans la case, rien', async () => {
+    const { app, project, v1Id } = await monde();
+    const current = await app.call('projects.get', { id: project.id });
+    await app.call('projects.delete', { id: project.id, rev: current.project.rev });
+    expect(docs(await run(app, 'bordereau'))).toEqual([]);
+    const trashed = docs(await run(app, 'bordereau', { includeTrash: true }));
+    expect(trashed.map((h) => [h.id, h.state])).toEqual([[v1Id, 'trash']]);
+  });
+
+  it('allègement : une version au texte identique à la précédente n’est pas relue mais garde sa ligne et son propre état de visas', async () => {
+    const { app, project, documentId, v1Id } = await monde();
+    const db = app.requireSession().db;
+    const v1Text = db.get<{ content_text: string }>('SELECT content_text FROM document_versions WHERE id = ?', v1Id)!.content_text;
+    // Version 3 forgée avec le texte exact de la version 2, puis version 4 avec le texte exact de la version 1 (non contiguë : relue).
+    const v2Text = db.get<{ content_text: string }>('SELECT content_text FROM document_versions WHERE document_id = ? AND version = 2', documentId)!.content_text;
+    for (const [n, text] of [[3, v2Text], [4, v1Text]] as const) {
+      db.run(
+        "INSERT INTO document_versions (id, document_id, version, source, file_name, relative_path, size, sha256, content_text, created_at, created_by, project_id) VALUES (?, ?, ?, 'imported', 'x.docx', ?, 1, 'x', ?, '2026-01-01T00:00:00.000Z', 'essai', ?)",
+        `ffffffff-0000-7000-8000-00000000000${n}`, documentId, n, `essai/v${n}.docx`, text, project.id,
+      );
+    }
+    expect(docs(await run(app, 'correctif attendu')).map((h) => h.typeLabel).sort()).toEqual(['Version 2 · aucun circuit de visa', 'Version 3 · aucun circuit de visa']);
+    expect(docs(await run(app, 'bordereau')).map((h) => h.typeLabel).sort()).toEqual(['Version 1 · 1 visa sur 1', 'Version 4 · aucun circuit de visa']);
+  });
+
+  it('même règle que le module Documents (`docContext`) : type de la méthode ET (trait « document » OU fiche de document) ; une version portée par une carte ou une réunion sans fiche jamais', async () => {
+    const { app, project } = await monde();
+    const db = app.requireSession().db;
+    const now = '2026-01-01T00:00:00.000Z';
+    const forge = (projectId: string, typeKey: string, ref: string, seq: number, title: string, text: string, details: boolean): string => {
+      const id = `eeeeeeee-0000-7000-8000-${String(seq).padStart(12, '0')}`;
+      db.run(
+        'INSERT INTO items (id, project_id, type_key, ref, seq, title, state, fields, origin, created_at, created_by, updated_at, updated_by, rev) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, 1)',
+        id, projectId, typeKey, ref, seq, title, '{}', '{"kind":"manual"}', now, 'essai', now, 'essai',
+      );
+      if (details) {
+        db.run('INSERT INTO document_details (document_id, project_id, template_id, working_path, created_at, created_by) VALUES (?, ?, NULL, ?, ?, ?)', id, projectId, `essai/${ref}.docx`, now, 'essai');
+      }
+      db.run(
+        "INSERT INTO document_versions (id, document_id, version, source, file_name, relative_path, size, sha256, content_text, created_at, created_by, project_id) VALUES (?, ?, 1, 'imported', 'x.docx', ?, 1, 'x', ?, ?, 'essai', ?)",
+        `dddddddd-0000-7000-8000-${String(seq).padStart(12, '0')}`, id, `essai/v-${ref}.docx`, text, now, projectId,
+      );
+      return id;
+    };
+    // Conservation du module Documents : un document déjà géré (fiche présente) dont le type n'a plus le trait « document » reste
+    // un document (ici une « action » avec sa fiche) : listé par l'onglet et trouvé.
+    const kept = forge(project.id, 'action', 'A-900', 900, 'Ancien cahier', 'Clause de réversibilité des données', true);
+    // Carte « action » et réunion qui portent une version forgée, sans fiche de document : ni listées ni trouvées.
+    forge(project.id, 'action', 'A-901', 901, 'Carte forgée', 'Clause de réversibilité de la carte', false);
+    forge(project.id, 'reunion', 'R-901', 902, 'Réunion forgée', 'Clause de réversibilité de la réunion', false);
+    const listed = (await app.call('documents.list', { projectId: project.id })).map((d) => d.item.id);
+    const found = docs(await run(app, 'réversibilité')).map((h) => h.itemId);
+    expect(found).toEqual([kept]);
+    expect(listed).toContain(kept);
+    for (const id of found) expect(listed, 'tout document trouvé est listé par l’onglet Documents').toContain(id);
+    // Type absent de la méthode (espace incohérent) : le module Documents refuse l'élément (`documents.get`) et l'onglet du projet
+    // (`documents.list`, par `items.list`) ; la recherche
+    // ne le rend pas non plus, même avec sa fiche, et ne tombe pas en panne.
+    const other = await app.call('projects.create', { name: 'Autre projet', methodKey: 'builtin.simple' });
+    const lost = forge(other.id, 'type_disparu', 'X-903', 903, 'Type disparu', 'Clause de réversibilité orpheline', true);
+    await expect(app.call('documents.get', { documentId: lost })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('documents.list', { projectId: other.id })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+    expect(docs(await run(app, 'réversibilité')).map((h) => h.itemId)).toEqual([kept]);
+  });
+});

@@ -12,6 +12,8 @@ import { parseQuery } from '../../../core/domain/search-text';
 import { call } from '../../api/client';
 import { dirtyGuards } from '../../components/leave-guard';
 import { callIfAllowed } from '../../components/permissions';
+import { requestDocument } from '../../shell/menu/document-request';
+import { requestMeeting } from '../../shell/menu/meeting-request';
 import type { Route } from '../../shell/navigation';
 import { KIND_ORDER, SEARCH_DENIED, SEARCH_ERROR, SEARCH_NO_ACCOUNT, SEARCH_TOO_SHORT_MESSAGE } from './search-messages';
 
@@ -260,6 +262,18 @@ export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'i
   if (hit.kind === 'document' && hit.itemId) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:documents' }, meetingId: null, document: { documentId: hit.itemId, versionId: hit.id } };
   if (hit.kind === 'meeting' && hit.itemId) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:meetings' }, meetingId: hit.itemId };
   return { route: { kind: 'project', projectId: hit.projectId, ...(hit.itemId ? { itemId: hit.itemId } : {}) }, meetingId: null };
+}
+
+/**
+ * Ouvrir un résultat : dépose la demande de la réunion (onglet « Réunions ») ou de la version d'un document (onglet « Documents »,
+ * X-S) pour le projet visé, puis rend l'écran où aller. Seule implémentation du geste, appelée par `SearchDialog` ; l'ouverture ne
+ * restaure ni ne désarchive rien.
+ */
+export function requestOpening(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'>): Route {
+  const { route, meetingId, document } = routeOfHit(hit);
+  if (meetingId) requestMeeting(hit.projectId, meetingId);
+  if (document) requestDocument(hit.projectId, document.documentId, document.versionId);
+  return route;
 }
 
 /** Résultats rangés par famille (Projets, Cartes, Réunions, Commentaires, Cases à cocher, Documents), l'ordre du classement gardé dans chaque famille. */
