@@ -1,6 +1,6 @@
 /**
  * Geste commun « créer un élément relié » (mandat D-288, tranche X-Q ; CH-RA, CH-TR, S22) : `items.create`, puis `links.create`
- * (genre `relates`, de l'élément créé vers l'élément d'origine). Partagé par l'onglet RAID et l'onglet Recette, il vit ici parce
+ * (genre `CHAIN_LINK_KIND`, défini une seule fois dans `core/raid/treatments.ts`, de l'élément créé vers l'élément d'origine). Partagé par l'onglet RAID et l'onglet Recette, il vit ici parce
  * qu'un module de `features/` n'en importe pas un autre (`scripts/check-boundaries.mjs` ; précédent : `restore-item.tsx`).
  *
  * - Verrou contre le double clic : tant qu'une étape court, un second appel rend la même promesse (aucun second élément).
@@ -14,11 +14,10 @@
 import { useRef, useState } from 'react';
 import type { ApiParams, ApiResult } from '../../core/contracts/api';
 import type { FieldValue, Item, Link } from '../../core/contracts/entities';
+import { CHAIN_LINK_KIND } from '../../core/raid/treatments';
 import { toApiError } from '../api/client';
 import { plural } from './text';
 import { Button } from './ui';
-
-export const LINKED_KIND = 'relates';
 
 type Written = 'items.create' | 'links.create' | 'items.delete' | 'links.delete';
 export type LinkedCall = <M extends Written>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
@@ -82,7 +81,7 @@ export class LinkedCreation {
   private async linkStep(item: Item): Promise<LinkedSnapshot> {
     const input = this.input!;
     try {
-      const link = await this.call('links.create', { projectId: input.projectId, fromId: item.id, toId: input.sourceId, kind: LINKED_KIND });
+      const link = await this.call('links.create', { projectId: input.projectId, fromId: item.id, toId: input.sourceId, kind: CHAIN_LINK_KIND });
       return this.set({ ...this.snap, phase: 'linked', item, link, error: null });
     } catch (e) {
       return this.set({ ...this.snap, phase: 'unlinked', item, link: null, error: toApiError(e).message });
@@ -146,6 +145,11 @@ export interface LinkedViewProps {
   canUndo: boolean;
   /** Phrase dite après la création (par exemple : le risque garde son état). */
   note?: string | undefined;
+  /**
+   * Faux : le geste n'est plus offert (par exemple : un problème est déjà relié au risque). Seul le bouton initial est masqué ; un
+   * geste déjà engagé garde sa confirmation, sa phrase, « Ouvrir » et « Annuler » (le composant reste monté, avec son état).
+   */
+  offered?: boolean | undefined;
   onCreate: () => void;
   onRelink: () => void;
   onUndo: () => void;
@@ -197,7 +201,9 @@ export function LinkedCreateView(p: LinkedViewProps) {
       </div>
     );
   }
-  const button = (
+  const offered = p.offered !== false;
+  if (!offered && s.phase === 'idle') return null;
+  const button = offered && (
     <Button size="sm" disabled={busy} aria-label={p.ariaLabel} aria-busy={busy || undefined} onClick={p.onCreate}>
       {p.label}
     </Button>

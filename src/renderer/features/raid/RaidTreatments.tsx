@@ -71,20 +71,22 @@ function RiskCell(p: { ctx: ProjectContext; risk: Item; t: RaidTreatments; types
               input={() => ({ projectId: ctx.project.id, sourceId: risk.id, draft: actionDraft(def, risk, type.key) })}
             />
           ))}
-          {entry.problems.length === 0 &&
-            types.problems.map((type) => (
-              <LinkedCreate
-                key={`p-${type.key}`}
-                label={several(types.problems) ? `Le risque s’est réalisé (${type.label})` : 'Le risque s’est réalisé'}
-                ariaLabel={several(types.problems) ? `${risk.ref} : le risque s’est réalisé (${type.label})` : `${risk.ref} : le risque s’est réalisé`}
-                sourceRef={risk.ref}
-                canUndo={gestures.undo}
-                note={REALIZED_NOTE}
-                call={writeCall}
-                onOpen={ctx.openItem}
-                input={() => ({ projectId: ctx.project.id, sourceId: risk.id, draft: problemDraft(def, risk, type.key) })}
-              />
-            ))}
+          {/* Toujours monté (relecture X-Q, S22) : quand le problème posé est relu, seul le bouton initial disparaît ; la
+              confirmation, la phrase REALIZED_NOTE, « Ouvrir » et « Annuler » restent. */}
+          {types.problems.map((type) => (
+            <LinkedCreate
+              key={`p-${type.key}`}
+              label={several(types.problems) ? `Le risque s’est réalisé (${type.label})` : 'Le risque s’est réalisé'}
+              ariaLabel={several(types.problems) ? `${risk.ref} : le risque s’est réalisé (${type.label})` : `${risk.ref} : le risque s’est réalisé`}
+              sourceRef={risk.ref}
+              canUndo={gestures.undo}
+              note={REALIZED_NOTE}
+              offered={entry.problems.length === 0}
+              call={writeCall}
+              onOpen={ctx.openItem}
+              input={() => ({ projectId: ctx.project.id, sourceId: risk.id, draft: problemDraft(def, risk, type.key) })}
+            />
+          ))}
         </div>
       )}
     </div>

@@ -17,12 +17,9 @@ import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { plural } from '../domain/text';
 import { findType } from '../domain/method-model';
-import { boundedTitle, describeInto } from '../raid/treatments';
+import { boundedTitle, CHAIN_LINK_KIND, describeInto } from '../raid/treatments';
 import { byRef, campaignMembership, outcomeOf, refField, reserveStatus, type ReserveStatus } from './campaigns';
 import type { QualityConfig } from './config';
-
-/** Genre du lien réserve ↔ exécution : le lien simple existant, déjà lu par la matrice de traçabilité. */
-export const RESERVE_LINK_KIND = 'relates';
 
 export interface ReserveRef {
   id: string;
@@ -55,7 +52,7 @@ export interface ReserveDraft {
 function relatedIds(links: readonly Link[], ids: ReadonlySet<string>): Set<string> {
   const out = new Set<string>();
   for (const l of links) {
-    if (l.kind !== RESERVE_LINK_KIND) continue;
+    if (l.kind !== CHAIN_LINK_KIND) continue;
     if (ids.has(l.fromId)) out.add(l.toId);
     if (ids.has(l.toId)) out.add(l.fromId);
   }
@@ -109,18 +106,38 @@ export function reserveDraft(def: MethodDefinition, config: QualityConfig, execu
 }
 
 /**
- * Réserves bloquantes ouvertes d'une campagne, par référence : de la campagne (`campaignMembership`) ou reliées par `relates` à la
- * campagne ou à l'une de ses exécutions. Une réserve levée ou annulée n'est jamais comptée (`reserveStatus`).
+ * Réserves d'une campagne connues seulement par lien : reliées par `relates` à la campagne ou à l'une de ses exécutions, mais pas
+ * « de la campagne » au sens de `campaignMembership` (méthode sans `reserves.campaignField`, ou champ vide), non supprimées, par
+ * référence, quel que soit leur état. Règle unique, employée par la garde (`pvBlockingReserves`) et par le tableau des campagnes
+ * (`linkedReserveCounts`), qui le dit à côté de son compte.
  */
-export function pvBlockingReserves(def: MethodDefinition, config: QualityConfig, items: readonly Item[], campaignId: string, links: readonly Link[] = []): Item[] {
+export function linkedOnlyReserves(def: MethodDefinition, config: QualityConfig, items: readonly Item[], campaignId: string, links: readonly Link[] = []): Item[] {
   const part = config.reserves;
   if (!part) return [];
   const members = campaignMembership(def, config, items)(campaignId);
   const viaLinks = relatedIds(links, new Set([campaignId, ...members.executions.map((e) => e.id)]));
-  const found = new Map<string, Item>();
-  for (const r of members.reserves) found.set(r.id, r);
-  for (const i of items) if (i.deletedAt === null && i.typeKey === part.typeKey && viaLinks.has(i.id)) found.set(i.id, i);
-  return [...found.values()].filter((r) => reserveStatus(def, r) === 'blocked').sort(byRef);
+  const inCampaign = new Set(members.reserves.map((r) => r.id));
+  return items.filter((i) => i.deletedAt === null && i.typeKey === part.typeKey && viaLinks.has(i.id) && !inCampaign.has(i.id)).sort(byRef);
+}
+
+/** Réserves connues seulement par lien (`linkedOnlyReserves`) encore ouvertes : `open` (ouvertes) et `blocked` (bloquantes). */
+export function linkedReserveCounts(def: MethodDefinition, config: QualityConfig, items: readonly Item[], campaignId: string, links: readonly Link[] = []): { open: number; blocked: number } {
+  const out = { open: 0, blocked: 0 };
+  for (const r of linkedOnlyReserves(def, config, items, campaignId, links)) {
+    const s = reserveStatus(def, r);
+    if (s === 'open' || s === 'blocked') out[s] += 1;
+  }
+  return out;
+}
+
+/**
+ * Réserves bloquantes ouvertes d'une campagne, par référence : de la campagne (`campaignMembership`) ou reliées par `relates` à la
+ * campagne ou à l'une de ses exécutions (`linkedOnlyReserves`). Une réserve levée ou annulée n'est jamais comptée (`reserveStatus`).
+ */
+export function pvBlockingReserves(def: MethodDefinition, config: QualityConfig, items: readonly Item[], campaignId: string, links: readonly Link[] = []): Item[] {
+  if (!config.reserves) return [];
+  const members = campaignMembership(def, config, items)(campaignId).reserves;
+  return [...members, ...linkedOnlyReserves(def, config, items, campaignId, links)].filter((r) => reserveStatus(def, r) === 'blocked').sort(byRef);
 }
 
 /** Phrase du refus : nombre accordé et références des réserves bloquantes. */

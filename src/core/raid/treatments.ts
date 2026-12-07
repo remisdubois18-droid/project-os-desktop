@@ -18,8 +18,12 @@ import { resolveRisksConfig } from '../risks/config';
 import type { RaidConfigState } from './config';
 import { problemTypeKeys, sectionOfType, type RaidSectionKey } from './overview';
 
-/** Genre du lien d'une chaîne : le lien simple existant (aucun genre nouveau). */
-export const TREATMENT_LINK_KIND = 'relates';
+/**
+ * Genre du lien de toutes les chaînes X-Q (risque ↔ action ou problème, exécution ↔ réserve) : le lien simple existant (aucun
+ * genre nouveau). Seule définition : le geste commun (`renderer/components/linked-create.tsx`) l'écrit, le RAID et la recette le
+ * lisent (`computeTreatments`, `quality/chains.ts`, `raid-data.ts`).
+ */
+export const CHAIN_LINK_KIND = 'relates';
 
 /** Longueur maximale d'un titre (`items.create`). */
 const TITLE_MAX = 500;
@@ -80,7 +84,7 @@ export function computeTreatments(def: MethodDefinition, state: RaidConfigState,
   const risksOf = new Map<string, TreatmentRef[]>();
   const refOf = (i: Item, linkId: string): TreatmentRef => ({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, linkId });
   for (const l of links) {
-    if (l.kind !== TREATMENT_LINK_KIND) continue;
+    if (l.kind !== CHAIN_LINK_KIND) continue;
     const a = live.get(l.fromId);
     const b = live.get(l.toId);
     if (!a || !b) continue;
