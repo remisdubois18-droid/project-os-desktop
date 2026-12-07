@@ -14,6 +14,7 @@
  */
 import type { FieldDef, MethodDefinition, PhaseCheck } from '../contracts/method';
 import { jsonEqual } from './canonical';
+import { EVIDENCE_LABELS } from './obligations';
 
 export type ChangeKind = 'step' | 'type' | 'field' | 'state' | 'role' | 'view' | 'category' | 'document' | 'meeting' | 'rule' | 'point' | 'setting';
 export type ChangeType = 'added' | 'removed' | 'modified' | 'renamed';
@@ -217,6 +218,11 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
       if (a.typeKey !== b.typeKey) d.push(`type d’élément : ${nb.type(a.typeKey)} → ${na.type(b.typeKey)}`);
       if ((a.appliesByDefault ?? true) !== (b.appliesByDefault ?? true)) d.push(DEFAULT[String(b.appliesByDefault ?? true) as 'true' | 'false']);
       if ((a.description ?? '') !== (b.description ?? '')) d.push('description modifiée');
+      // Mandat D-288, tranche j2 (L2.4) : la preuve exigée au jalon fait partie de la comparaison des versions (passage de la coordination).
+      if (!same(a.evidence ?? null, b.evidence ?? null)) {
+        const level = (x: typeof a) => EVIDENCE_LABELS[x.evidence?.level ?? 'state'];
+        d.push(level(a) !== level(b) ? `preuve exigée : ${level(a)} → ${level(b)}` : 'preuve exigée modifiée');
+      }
       return d;
     },
   );

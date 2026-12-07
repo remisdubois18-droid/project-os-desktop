@@ -90,6 +90,18 @@ const decisions = async (id: string): Promise<Json[]> => (await app.call('projec
 const TOUT = (decision: string) => ({ 'phase:etude': decision, 'deliverable:doc_charte': decision, 'meeting:reu_bilan': decision });
 
 describe('SM-26 (1) — avant « Passer à la version » : les impacts complets et la liste des éléments nouveaux restés derrière', () => {
+  it('mandat D-288 (j2, passage de la coordination) : une preuve exigée au jalon qui change pour un document demandé est dite ; rien n’est rouvert', async () => {
+    const { id } = await projetApresCadrage();
+    const v = await publier((d) => {
+      // Une pièce ne se dépose que sur une sorte de trait « document » (contrôle de j2).
+      const livrable = d.objectTypes.find((t: Json) => t.key === 'livrable');
+      if (!livrable.traits.includes('document')) livrable.traits.push('document');
+      d.deliverables.find((x: Json) => x.id === 'doc_note').evidence = { level: 'file' };
+    });
+    const p = await plan(id, v);
+    expect(p.impacts).toContain('Le document « Note de cadrage » : preuve exigée au jalon « Déclaration simple » → « Pièce obligatoire » pour les points à venir ; un point déjà décidé n’est pas rouvert.');
+    expect(p.impacts.filter((x: string) => x.includes('preuve exigée'))).toHaveLength(1);
+  });
   it('liste l’étape ajoutée avant l’étape en cours, le document et la réunion neufs d’une étape déjà passée ; pas ce qui est devant', async () => {
     const { id } = await projetApresCadrage();
     const v = await publier((d) => AJOUTS_DERRIERE(d));
