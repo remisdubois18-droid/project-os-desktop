@@ -7,7 +7,7 @@
  *
  * Conflit de dates d'un lien « fin → début, 0 jour » (MANDAT-AUTONOMIE, lot 1, tranche L1-A) : **la règle du Gantt**, `dependencyGap`
  * (`link-timing.ts`), sur la période que le Gantt lit (`planningSpan`, jalon par `isMilestoneType`) et sur les jours de travail du lien (ceux du
- * responsable de l'amont, sinon de son équipe ou de son projet porté : `EdgeContext.calendarOf`). Dates comprises : l'aval doit commencer le premier
+ * responsable de l'amont si le compte les lit, sinon de son équipe ; ceux que porte le prêt pour un projet porté : `EdgeContext.calendarOf`). Dates comprises : l'aval doit commencer le premier
  * jour de travail après la fin de l'amont ; l'aval qui commence le jour où l'amont finit a 1 jour de travail de retard, comme au Gantt. Avant : une
  * comparaison de dates civiles (« échéance de l'amont postérieure au début de l'aval »), qui ne voyait ni ce jour ni les jours chômés.
  */
@@ -213,7 +213,7 @@ export function buildEdges(links: Link[], ctx: EdgeContext, today: string): Depe
 
 export const DEPENDENCY_RULES = [
   '« A dépend de B » : B (amont) est nécessaire à A (aval). Le lien appartient au projet de A ; B peut appartenir à un autre projet.',
-  'Conflit signalé seulement si l’aval est encore ouvert : amont supprimé ou annulé ; amont non terminé dont l’échéance est dépassée ; aval placé avant le premier jour de travail qui suit la fin de l’amont (dates comprises : commencer le jour où l’amont finit, c’est 1 jour de retard), compté comme au Gantt, sur les jours de travail du responsable de l’amont, sinon de son équipe ; jours illisibles : dates non comparées.',
+  'Conflit signalé seulement si l’aval est encore ouvert : amont supprimé ou annulé ; amont non terminé dont l’échéance est dépassée ; aval placé avant le premier jour de travail qui suit la fin de l’amont (dates comprises : commencer le jour où l’amont finit, c’est 1 jour de retard), compté comme au Gantt, sur les jours de travail du responsable de l’amont si votre compte peut lire ses jours, sinon ceux de son équipe ; pour un projet tenu par un prêt, ceux que porte le prêt ; jours illisibles : dates non comparées.',
   'Dates lues par les rôles de la méthode de chaque projet : début (rôle « start »), échéance (rôle « due », à défaut « date »).',
   'Dépendances circulaires refusées à la création (noyau).',
   'Lien début → début, fin → fin, début → fin ou avec décalage : dates contrôlées dans le Gantt du projet.',
