@@ -92,6 +92,10 @@ test('onglet « Charge » : « En retard, à replanifier » séparé de la charg
   await expect(page.locator('[data-resources="reste-retard"]')).toContainText('onglet « Temps » du projet, section « À replanifier »');
   await shot(page, 'mandat-l4-1b-02-fiche-ressource-retard', { hideNotifications: true });
   await page.getByRole('button', { name: 'Fermer' }).click();
+  // Fiche de Paul : le retard dit est celui de la personne, pas celui du projet (Claire en a, Paul non).
+  await page.getByRole('button', { name: 'Ouvrir la fiche ressource de Paul' }).first().click();
+  await expect(page.locator('[data-resources="reste-retard"]')).toHaveText('aucun reste en retard dans ce projet');
+  await page.getByRole('button', { name: 'Fermer' }).click();
 
   // Espace d'équipe : Olga lit tout l'espace ; Lou ne lit que le « Chantier » (la charge partagée du portefeuille ne lui est pas permise).
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
