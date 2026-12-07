@@ -5,19 +5,23 @@
  *
  * Ce que l'on cherche : projet (nom, code, description) ; carte (titre, référence, description et responsable, **par les rôles
  * de la méthode** — jamais en parcourant toutes les valeurs) ; réunion (titre, référence, type, notes générales et points de
- * l'ordre du jour) ; commentaire (texte non supprimé) ; case d'une liste à cocher (texte de la case, aidé du titre de sa liste). Un élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : `node:sqlite` est synchrone.
+ * l'ordre du jour) ; commentaire (texte non supprimé) ; case d'une liste à cocher (texte de la case, aidé du titre de sa liste) ;
+ * version d'un document (texte de **chaque** version, aidé du titre du document ; mandat D-288, X-S ; jamais en espace d'équipe). Un
+ * élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : `node:sqlite` est
+ * synchrone.
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { SearchKind, SearchRawResult, SearchRawRow, SearchRawField, SearchState } from '../../../core/contracts/api/search';
 import type { FieldValues } from '../../../core/contracts/entities';
+import { circuitSummary, type CircuitState, type VisaVerdict } from '../../../core/doc-reviews';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findType, roleValue } from '../../../core/domain/method-model';
 import { renderPlain } from '../../../core/domain/rich-text';
 import { resolveMeetingsConfig, meetingTypeOf } from '../../../core/meetings/config';
 import { SEARCH_RAW_MAX, type SearchField } from '../../../core/domain/search-rank';
-import { matchText, parseQuery, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
+import { matchText, parseQuery, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
 import type { WorkspaceSession } from '../../workspace/session';
-import { PAGE_SIZE, SQL } from './sources';
+import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL } from './sources';
 
 export interface SearchRunParams {
   query: string;
@@ -71,6 +75,50 @@ interface CaseRow {
   item_deleted_at: string | null;
 }
 
+interface DocumentVersionRow {
+  id: string;
+  document_id: string;
+  version: number;
+  content_text: string;
+  created_at: string;
+  type_key: string;
+  ref: string;
+  title: string;
+  item_deleted_at: string | null;
+  archived_at: string | null;
+  /** Fiche de document (`document_details`) présente : non nul ; règle « document géré » du module Documents. */
+  details_id: string | null;
+}
+
+/** Circuit de visa retenu pour une version : le plus récent ouvert sur elle (ordre des identifiants, triables dans le temps). */
+interface VersionCircuit {
+  documentId: string;
+  state: CircuitState;
+  verdicts: { verdict: VisaVerdict | null }[];
+}
+
+/**
+ * Texte d'une version découpé en morceaux de `SEARCH_FIELD_TEXT_MAX` signes qui se chevauchent de `CONTENT_OVERLAP` signes : la règle
+ * de mots (`matchText`) ne lit que les 20 000 premiers signes d'un champ ; un document plus long est ainsi lu en entier, et un mot
+ * (200 signes au plus, borne de la requête) n'est jamais coupé entre deux morceaux sans figurer entier dans l'un d'eux.
+ */
+const CONTENT_OVERLAP = 200;
+export function contentChunks(text: string): string[] {
+  if (text.length <= SEARCH_FIELD_TEXT_MAX) return [text];
+  const out: string[] = [];
+  const step = SEARCH_FIELD_TEXT_MAX - CONTENT_OVERLAP;
+  for (let at = 0; at < text.length; at += step) {
+    out.push(text.slice(at, at + SEARCH_FIELD_TEXT_MAX));
+    if (at + SEARCH_FIELD_TEXT_MAX >= text.length) break;
+  }
+  return out;
+}
+
+/** « Version 2 · 1 visa sur 1 » : le décompte du noyau (`circuitSummary`), jamais une décision ; sans circuit, il est dit. */
+export function versionLabel(version: number, circuit: Pick<VersionCircuit, 'state' | 'verdicts'> | null): string {
+  return `Version ${version} · ${circuit ? circuitSummary(circuit.state, circuit.verdicts).text : 'aucun circuit de visa'}`;
+}
+
 const yieldTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
 /** Texte d'un champ de rôle : une chaîne, ou une liste de chaînes jointes ; tout le reste n'est pas un texte à chercher. */
@@ -101,6 +149,9 @@ export class SearchService {
       return true;
     };
 
+    // Versions des documents (X-S) : jamais dans un espace d'équipe (choix de la session, à confirmer, Q4 / D-289) ; aucune ligne,
+    // donc rien à filtrer ni à deviner, pour aucun compte.
+    const documents = wants('document') && !this.teamSpace();
     const projects = p.projectId === undefined ? this.s.db.all<ProjectRow>(SQL.projects) : this.s.db.all<ProjectRow>(SQL.project, p.projectId);
     for (const row of projects) {
       if (capped) break;
@@ -108,7 +159,7 @@ export class SearchService {
       // Un projet supprimé n'est cherché qu'avec la case « corbeille » ; ses éléments suivent.
       if (projectDeleted && !p.includeTrash) continue;
       if (wants('project')) this.projectRow(row, projectDeleted, words, add);
-      if (wants('card') || wants('meeting') || wants('comment') || wants('case')) {
+      if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents) {
         let def: MethodDefinition | null = null;
         try {
           def = this.s.methods.definition(row.method_key, row.method_version);
@@ -120,6 +171,7 @@ export class SearchService {
           if (wants('card') || wants('meeting')) await this.itemRows(row, def, projectDeleted, words, p, wants, add, () => capped, archived);
           if (wants('comment') && !capped) await this.commentRows(row, def, projectDeleted, words, p, add, () => capped, archived);
           if (wants('case') && !capped) await this.caseRows(row, def, projectDeleted, words, p, add, () => capped, archived);
+          if (documents && !capped) await this.documentRows(row, def, projectDeleted, words, p, add, () => capped);
         }
       }
       await yieldTurn();
@@ -337,6 +389,92 @@ export class SearchService {
   }
 
   /**
+   * Versions des documents (mandat D-288, X-S, S32-a) : une ligne par **version** dont le texte porte au moins un mot de la requête
+   * (toutes les versions, pas seulement la dernière : une phrase de la version 1 changée en version 2 est retrouvée sur la version 1).
+   * Le titre du document aide à couvrir les autres mots mais **ne fait jamais trouver une version seul** (sinon un document de
+   * 30 versions rendrait 30 lignes pour un mot de son titre) ; l'extrait reste celui du texte. Document supprimé ou projet à la
+   * corbeille : seulement avec la case « corbeille » ; document archivé : état `archived`, que le filtre de droits ne montre qu'avec
+   * la case « archivées ». L'état des visas est celui du circuit le plus récent ouvert sur **cette** version.
+   *
+   * « Document géré » : même règle que le module Documents (`docContext`, `documents/service.ts`) — un type de la méthode, portant
+   * le trait « document » ou doté d'une fiche de document (conservation d'un document dont le type a perdu le trait). Lecture par
+   * document puis par numéro de version : une version dont le texte est identique à celui de la version précédente du même document
+   * n'est pas relue (son résultat est repris) ; elle garde sa ligne, puisqu'elle a son propre état de visas.
+   */
+  private async documentRows(
+    project: ProjectRow,
+    def: MethodDefinition,
+    projectDeleted: boolean,
+    words: readonly string[],
+    p: SearchRunParams,
+    add: (r: SearchRawRow) => boolean,
+    isCapped: () => boolean,
+  ): Promise<void> {
+    let circuits: Map<string, VersionCircuit> | null = null;
+    let afterDocument = '';
+    let afterVersion = 0;
+    let previous: { documentId: string; text: string; fields: SearchRawField[] | null } | null = null;
+    for (;;) {
+      const page = this.s.db.all<DocumentVersionRow>(SQL.documentVersionsPage, project.id, afterDocument, afterVersion, DOCUMENT_PAGE_SIZE);
+      if (page.length === 0) return;
+      afterDocument = page[page.length - 1]!.document_id;
+      afterVersion = Number(page[page.length - 1]!.version);
+      for (const v of page) {
+        const trashed = projectDeleted || v.item_deleted_at !== null;
+        if (trashed && !p.includeTrash) continue;
+        const type = findType(def, v.type_key);
+        if (!type || (!type.traits.includes('document') && v.details_id === null)) continue;
+        const same: boolean = previous !== null && previous.documentId === v.document_id && previous.text === v.content_text;
+        const fields: SearchRawField[] | null = same && previous ? previous.fields : versionFields(v, words);
+        previous = { documentId: v.document_id, text: v.content_text, fields };
+        if (!fields) continue;
+        circuits ??= this.versionCircuits(project.id);
+        const circuit = circuits.get(v.id);
+        const state: SearchState = trashed ? 'trash' : v.archived_at !== null ? 'archived' : null;
+        if (!add({
+          kind: 'document',
+          id: v.id,
+          projectId: project.id,
+          itemId: v.document_id,
+          projectName: project.name,
+          title: v.title,
+          ref: v.ref,
+          typeLabel: versionLabel(Number(v.version), circuit && circuit.documentId === v.document_id ? circuit : null),
+          state,
+          projectDeleted,
+          updatedAt: v.created_at,
+          fields: [...fields],
+        })) return;
+      }
+      if (isCapped()) return;
+      await yieldTurn();
+    }
+  }
+
+  /** Circuit le plus récent de chaque version d'un projet, avec les seuls visas (ni nom, ni motif). */
+  private versionCircuits(projectId: string): Map<string, VersionCircuit> {
+    const byCircuit = new Map<string, { verdict: VisaVerdict | null }[]>();
+    for (const r of this.s.db.all<{ circuit_id: string; verdict: VisaVerdict | null }>(SQL.reviewVerdicts, projectId)) {
+      (byCircuit.get(r.circuit_id) ?? byCircuit.set(r.circuit_id, []).get(r.circuit_id)!).push({ verdict: r.verdict });
+    }
+    const out = new Map<string, VersionCircuit>();
+    // Ordre des identifiants croissant : le dernier circuit lu pour une version est le plus récent.
+    for (const c of this.s.db.all<{ id: string; document_id: string; version_id: string; state: CircuitState }>(SQL.reviewCircuits, projectId)) {
+      out.set(c.version_id, { documentId: c.document_id, state: c.state, verdicts: byCircuit.get(c.id) ?? [] });
+    }
+    return out;
+  }
+
+  /**
+   * Espace d'équipe : même règle que `isTeamDb` (`workcal/read.ts`) ; un tout ancien espace sans la table n'est pas d'équipe. Toute
+   * autre erreur de lecture remonte (la recherche échoue) : jamais une famille montrée par défaut d'une lecture ratée.
+   */
+  private teamSpace(): boolean {
+    if (!this.s.db.get<{ x: number }>(SQL.accessSettingsTable)) return false;
+    return this.s.db.get<{ value: string }>(SQL.teamSetting)?.value === '1';
+  }
+
+  /**
    * Cartes archivées d'un projet : archivées une à une, ou rangées dans une colonne archivée d'un tableau dont elles sont d'un type
    * (même règle que le module des tableaux, lue en SQL). Un projet sans vue Kanban ne masque rien.
    */
@@ -362,6 +500,22 @@ export class SearchService {
 }
 
 /** Les champs trouvés couvrent-ils tous les mots ? (le filtre de droits le redécide sur les seuls champs lisibles) */
+/**
+ * Champs trouvés dans une version (X-S) : son texte, lu en morceaux, et le titre du document, qui complète les mots sans faire trouver
+ * seul ; l'extrait reste celui du texte. `null` : la version n'est pas trouvée.
+ */
+function versionFields(v: Pick<DocumentVersionRow, 'content_text' | 'title'>, words: readonly string[]): SearchRawField[] | null {
+  const fields: SearchRawField[] = [];
+  for (const chunk of contentChunks(v.content_text)) {
+    const m = matchText(chunk, words);
+    if (m.hits.length > 0) fields.push({ field: 'content', hits: m.hits, snippet: m.snippet });
+  }
+  if (fields.length === 0) return null;
+  const title = matchText(v.title, words);
+  if (title.hits.length > 0) fields.push({ field: 'content', hits: title.hits, snippet: fields[0]!.snippet });
+  return covers(fields, words.length) ? fields : null;
+}
+
 function covers(fields: readonly SearchRawField[], wordCount: number): boolean {
   const seen = new Set<number>();
   for (const f of fields) for (const h of f.hits) seen.add(h.word);
