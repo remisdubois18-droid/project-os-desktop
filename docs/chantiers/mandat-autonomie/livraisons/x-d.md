@@ -27,7 +27,8 @@ par le geste à l'écran, économie C-2 de −500 € approuvée, réalisé 1 20
 - les deux décisions qui expliquent les écarts.
 
 **Onglet « Analyses » > dossier d'opportunité > « Rapprochement avec le budget »** (EXT-D4). La section est facultative. Le bouton « Rapprocher
-du budget » n'existe que si le compte lit le budget. Il lit le budget **une fois, sur demande**, et montre côte à côte :
+du budget » n'existe que **sur un poste en mode individuel** (V1, D-289) **et** si le compte lit le budget (une seule règle,
+`reconciliationAccess`, voir le choix 3). Il lit le budget **une fois, sur demande**, et montre côte à côte :
 
 - les hypothèses tapées : investissement de départ et coûts sur la durée ;
 - le budget approuvé : prévu et enveloppe ;
@@ -44,7 +45,7 @@ figé.
 | Avant | Après | Pourquoi |
 |---|---|---|
 | Rien ne reliait les écarts du budget aux décisions. | Bloc « Écarts au budget et décisions » sous « Report au budget ». | EXT-D5, S19 (recette du mandat). |
-| Le dossier d'opportunité n'offrait aucun rapprochement (D-274). | Section facultative « Rapprochement avec le budget », réservée aux comptes qui lisent le budget, figée à la main. | EXT-D4 : demande explicite du mandat D-288, qui précise D-274. |
+| Le dossier d'opportunité n'offrait aucun rapprochement (D-274). | Section facultative « Rapprochement avec le budget », offerte seulement en mode individuel avec « Lire le budget », figée à la main. En équipe : une phrase dit pourquoi elle n'est pas offerte (lecteur du budget) ; rien sinon. | EXT-D4 : demande explicite du mandat D-288, qui précise D-274 ; prudence D-267 (relecture, voir plus bas). |
 | PDF du dossier | Sans rapprochement figé : inchangé. Avec : une table « Rapprochement figé » qui dit la date et l'auteur, **sans les montants** (voir le choix 2). | EXT-D4, prudence D-267. |
 | Guide 06 | Une phrase sur le bloc des écarts (§ Budget). Une puce sur le rapprochement (§ Analyses), et la limite précisée. | Documentation. |
 
@@ -64,6 +65,8 @@ avant ; un essai le vérifie.
   refus n'est inscrit.
 - `src/core/analyses/opportunity.ts` : clé facultative `reconciliation` du dossier, avec un schéma strict ; un refus illisible est dit en
   une phrase. Fonctions :
+  - `reconciliationAccess` : **la seule règle d'accès** (ouvert = mode individuel et « Lire le budget » à `yes`) ; elle commande à la fois
+    « Rapprocher », « Figer » et la lecture des montants figés à l'écran ;
   - `reconciliationBudgetOf` réutilise `snapshotBudget`, la règle des références ;
   - `reconciliationOf` copie les hypothèses et les totaux ;
   - `reconciliationRows` donne les rangées et les écarts, pour l'écran et pour le PDF.
@@ -106,12 +109,13 @@ facultatif au contenu JSON d'une analyse.
   - le PDF de Lou ne porte pas les montants du rapprochement ;
   - l'export anonymisé donne un pseudonyme à l'auteur du rapprochement.
 
-## Essai existant rouge (hors des fichiers attribués)
+## Essai existant rouge (hors des fichiers attribués, toujours rouge)
 
 `tests/unit-web/bao22-dossier-ecran.test.ts`, essai « garde de source : aucune méthode `finance.*` » (ligne 97). Il interdit toute chaîne
 `'finance.…'` dans `OpportunityContent.tsx`. C'est la règle D-274 que EXT-D4 précise : la section appelle `permissionFor('finance.budget', …)`
 et `callIfAllowed('finance.budget', …)`, derrière le bouton seulement. Aucun appel n'a lieu au rendu ; l'essai voisin « aucun appel fait au
-rendu » reste vert. Passage proposé à la coordination (fichier non touché) :
+rendu » reste vert. Passage proposé à la coordination (fichier non touché ; essayé sur une copie locale : 11 sur 11 verts), ou toute garde
+équivalente qui n'admet que `permissionFor` et `callIfAllowed` sur `'finance.budget'` :
 
 ```ts
 // avant
@@ -125,9 +129,14 @@ expect(src.replace(/(permissionFor|callIfAllowed)\('finance\.budget'/g, '')).not
 1. **Première référence = montants initiaux** : celle dont le numéro est le plus petit. La personne ne choisit pas la référence.
 2. **PDF du dossier** : le serveur (`export-pdf.ts`, hors tranche) ne lit pas le budget. Le PDF dit donc seulement « Rapprochement figé le …
    par … », sans les montants, pour tous les comptes (D-267). L'impression des montants est prête (`budgetReadable`) mais n'est pas branchée.
-3. **Écran** : un compte qui lit le dossier sans lire le budget voit la date et l'auteur, jamais les montants. **Limite** : `analysis.get`
-   rend toujours le contenu complet du dossier, rapprochement compris, à qui lit les analyses (groupe « Projets »). Le filtre du serveur est
-   hors tranche.
+3. **Rapprochement seulement sur un poste en mode individuel** (`reconciliationAccess`, relecture du 2026-12-07). En équipe, ni « Rapprocher »,
+   ni « Figer », ni les montants d'un rapprochement figé ne sont montrés, même à un lecteur du budget ; « Retirer » reste offert à un lecteur
+   du budget (il ne montre rien). Raisons : le serveur ne filtre pas le rapprochement figé (voir « Limites restantes ») ; et un compte qui ne
+   lit qu'une partie des lignes reçoit un `finance.budget` recalculé sur ses seules lignes (`access/service.ts`, `budgetOfReadLines`) : il
+   figerait des totaux partiels sous l'étiquette « Budget approuvé », ou lirait des totaux complets qu'il ne doit pas déduire. L'écran ne sait
+   pas dire qu'un compte lit **tout** le budget (la règle existe au serveur pour `baselines.compare`, `readsEveryItem`/`readsWholeProject`) :
+   le mode individuel (aucun compte, tout est lu) est la seule condition sûre. Prudent et réversible : il suffira d'élargir
+   `reconciliationAccess` quand le serveur filtrera.
 4. **Auteur du figé** : le nom lu comme « Mes cartes » (`readScreenScope` : compte choisi en équipe, sinon nom de session du poste). Sans nom
    connu, « Figer » est refusé avec une phrase. La date est l'heure du poste ; l'historique du projet garde aussi l'auteur réel de
    l'enregistrement.
@@ -137,10 +146,70 @@ expect(src.replace(/(permissionFor|callIfAllowed)\('finance\.budget'/g, '')).not
 7. Un poste d'une version plus ancienne refusera au rejeu un dossier qui porte `reconciliation` (schéma strict). C'est sans effet en V1 sur
    un seul poste (D-289).
 
+## Reprise après relecture indépendante (2026-12-07)
+
+Chaque point a été vérifié ; tous sont justes et appliqués (ou écrits ici quand ils sortent des fichiers attribués).
+
+- **Bloquant, fuite des montants à un compte sans « Lire le budget » : confirmé et fermé côté écran.** Essai jetable exécuté puis retiré
+  (mode équipe, Lou : groupes projects, items, links, history en lecture ; `finance.budget` refusé) : `analysis.get`, `analysis.list` et
+  `history.list` portent tous les trois le montant 7 777 du rapprochement figé. Correctif dans les fichiers attribués : `reconciliationAccess`
+  (noyau) n'ouvre le rapprochement qu'en mode individuel (choix 3). Essai rouge d'abord : 5 essais rouges sur les sources d'avant la reprise
+  (`tests/unit/mandat-extd.test.ts`, `tests/unit-web/mandat-extd-rapprochement-ecran.test.ts`, `tests/integration/mandat-extd.test.ts`).
+  **Accès limité éprouvé sur l'API** (`tests/integration/mandat-extd.test.ts`, dernier essai) : avec le vrai `readScreenScope` et le vrai
+  `permissionFor`, la règle rend `open` en mode individuel, `team` pour un lecteur du budget en équipe, `no_right` pour Lou ; le dossier
+  enregistré en équipe ne porte aucun rapprochement ; Lou ne reçoit ni `"reconciliation":{`, ni 7 777, 10 777 ou 11 000 par `analysis.get`,
+  `analysis.list` et les événements du dossier dans `history.list` ; aucun refus inscrit.
+- **Réserve, totaux partiels sous « Budget approuvé » : juste (lu dans le code, non exécuté).** Fermée par la même règle : en équipe rien
+  n'est lu ni figé ; en mode individuel tout le budget est lu. Aucune seconde règle.
+- **Réserve, masquage à l'écran non protégé (mutation A) : juste.** Nouvel essai `tests/unit-web/mandat-extd-rapprochement-ecran.test.ts`
+  (rendus réels) : sans le droit (`no`, `partial`), en individuel comme en équipe, la date et l'auteur seulement, aucun des montants, ni
+  « Rapprocher », ni « Figer », ni « Retirer » ; en équipe, aucun montant même pour un lecteur du budget ; mode inconnu : rien d'offert.
+- **Réserve, mutation B (enveloppe vide figée à 0) : juste.** Essai ajouté sur `reconciliationBudgetOf` sans enveloppe et avec une
+  enveloppe vide : `null`, jamais 0 ; rangée « non suivi ».
+- **Réserve, rapprochement inventé par `analysis.update` : juste.** Le retrait est maintenant réservé à `canBudget` (écran et fonction
+  `remove`). Le serveur, lui, accepte toujours un rapprochement écrit par tout compte qui modifie les analyses, avec des montants et un
+  auteur quelconques : le schéma (`opportunity.ts`) contrôle la forme, pas le droit ni l'auteur. Voir « Limites restantes ».
+- **Réserve, garde rouge de `bao22-dossier-ecran` : juste.** Le passage proposé ne suffisait pas : le commentaire d'en-tête citait
+  `` `finance.budget` `` entre accents graves. Commentaire reformulé ; le passage proposé (plus bas) a été **essayé** sur une copie locale de
+  l'essai, puis l'essai remis tel quel : 11 sur 11 verts.
+- **Réserve, guide 06 § Analyses : juste.** La phrase « le dossier se lit sans le droit « Lire le budget », et ne contient que ce qui y a
+  été tapé » est corrigée dans la même puce (« sans rapprochement figé, le dossier ne contient que ce qui y a été tapé »), et la puce du
+  rapprochement dit « mode individuel » et l'historique.
+- **Réserve, mutation D (dates des traces perdues dans `BudgetReportSection.tsx`) : juste.** Seul l'e2e `mandat-extd.spec.ts` la tue
+  (« dont hausses reportées » attendu +1 000 €) : l'essai d'intégration recopie le branchement `tracesOf` au lieu d'appeler l'écran. Accepté,
+  l'e2e couvre ce cas.
+
+Mutations de la reprise, chacune rougit puis est restaurée : A, table figée montrée quel que soit le droit : 3 rouges ; B, enveloppe vide
+figée à 0 : 1 rouge ; C, `reconciliationAccess` ouvert en équipe : 3 rouges (dont l'essai d'API) ; D', « Retirer » sans `canBudget` : 1 rouge.
+
+Revérification de la reprise, toutes exécutées :
+
+- `npm run typecheck`, `npm run lint:boundaries` (conformes), `npm run lint:overlaps -- --statique` (aucun chevauchement) ;
+- vitest ciblés : `tests/unit/mandat-extd.test.ts`, `tests/unit-web/mandat-extd-rapprochement-ecran.test.ts`,
+  `tests/integration/mandat-extd.test.ts`, `tests/unit/changements-report-budget.test.ts`, `tests/integration/changements-report-budget.test.ts`,
+  `tests/unit-web/changements-report-budget.test.ts`, et tous les `bao22-*` (16 fichiers) : tout vert sauf la garde déjà rouge de
+  `bao22-dossier-ecran` (1 essai, plus haut) ;
+- e2e (build, puis `PROJECT_OS_REQUIRE_ACCESS=1`) : `mandat-extd.spec.ts`, `bao22-dossier.spec.ts`, `changements-report-budget.spec.ts` :
+  3 sur 3. L'e2e reste en mode individuel ; le mode équipe de l'écran est couvert par les rendus réels (unit-web) et l'essai d'API.
+
+## Limites restantes (hors fichiers attribués, pour la coordination)
+
+- **Dossier figé en mode individuel, puis passage en équipe** : le rapprochement reste dans `data` et dans l'événement `analysis.updated`
+  (`changes.after = data`, `src/backend/modules/analyses/service.ts`). Vérifié par l'essai jetable : Lou lit alors 7 777 par `analysis.get`,
+  `analysis.list` et `history.list`. « Retirer » enlève le rapprochement du dossier, pas de l'historique. Passage à prévoir dans
+  `src/backend/modules/access/service.ts` (`filterResult`) : pour un compte qui ne lit pas **tout** le budget du projet (même règle que
+  `baselines.compare`), retirer `data.reconciliation` (ou le réduire à `frozenAt`, `frozenBy`) dans `analysis.get`, `analysis.list` et
+  `changes[].after` des événements `analysis.*` de `history.list` (et dans tout export de l'historique). Tant que ce filtre manque, le passage
+  en équipe d'un espace qui a figé un rapprochement expose ses montants aux lecteurs des analyses. Sans effet en V1 (un poste seul, D-289).
+- **Écriture d'un rapprochement par l'API** : `analysis.update` accepte un rapprochement inventé (montants, `frozenBy`) de tout compte qui
+  modifie les analyses. Passage à prévoir au serveur (`analyses/service.ts`, `checkedData`, ou `access`) : refuser un `reconciliation`
+  nouveau ou changé d'un compte qui ne lit pas tout le budget, et poser `frozenBy` d'après le compte. Hors tranche.
+
 ## Points ouverts
 
 - **Q10** (EXT-D2) : l'économie reste « montrée, aucun effet ». Le bloc des écarts est prêt pour l'effet posé : il suffira d'ajouter son
   genre à `BudgetDecisionEffect`.
-- Le filtre de `analysis.get` pour un compte sans « Lire le budget » (`access/service.ts`, `filterResult`) et le branchement de
-  `budgetReadable` dans `export-pdf.ts` relèvent de la coordination ou de leur responsable.
+- Le filtre du rapprochement au serveur (`analysis.get`, `analysis.list`, événements `analysis.*` de `history.list`, voir « Limites
+  restantes ») et le branchement de `budgetReadable` dans `export-pdf.ts` relèvent de la coordination ou de leur responsable. Ouvrir le
+  rapprochement en équipe (élargir `reconciliationAccess`) attend ce filtre : décision à confirmer.
 - Recette sur poste Windows et par une personne réelle : à qualifier (Q12).
