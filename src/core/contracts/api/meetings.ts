@@ -361,6 +361,13 @@ export const meetingsParams = {
     date: isoDate.optional(),
     meetingType: z.string().min(1).max(64).optional(),
     fields: fieldValuesSchema.optional(),
+    /**
+     * Ajout du mandat D-288 (tranche L1-B), facultatif : étape de rattachement de la réunion, donnée **à la création**, dans
+     * la même transaction (plus de rattachement après coup par `items.update`). Même règle que `items.create` : absente →
+     * étape courante du projet ; `null` → hors étape ; étape inconnue de la méthode, ou méthode sans étapes → `VALIDATION`
+     * sur `phase`, rien d'écrit.
+     */
+    phase: z.string().min(1).max(200).nullable().optional(),
   }),
   'meetings.setMeetingType': z.strictObject({ meetingId: idSchema, meetingType: z.string().min(1).max(64) }),
   'meetings.updateNotes': z.strictObject({ meetingId: idSchema, generalNotes: text(100_000) }),
