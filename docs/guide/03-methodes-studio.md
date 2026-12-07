@@ -196,7 +196,7 @@ dont vous n’avez pas besoin, renseignez la date d’une réunion ou une person
 éléments cochés**. Le projet est déjà créé à cette étape : **Passer cette étape** ne crée rien de plus. Un élément qui ne peut
 pas être créé (droit manquant, valeur refusée) est signalé avec sa raison, sans annuler le projet ni les autres éléments ;
 **Réessayer les éléments en échec** le recrée. Une méthode sans éléments de départ garde un assistant en deux étapes.
-Une réunion de départ non créée (étape quittée sur un échec, ou décochée) reste proposée dans le projet, onglet **Réunions**,
+Une réunion de départ absente du projet (étape quittée sur un échec, décochée, ou projet créé avant) reste proposée dans le projet, onglet **Réunions**,
 **Planifier une réunion**, champ **Réunion prévue par la méthode** : elle y est créée dans son étape prévue, et jamais une seconde
 fois, même si une réponse s’est perdue (la réunion déjà créée est retrouvée).
 
