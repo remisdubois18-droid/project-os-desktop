@@ -12,6 +12,7 @@ import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { ApprovalNote, CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory } from './PhasesTab';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
+import { DecisionRequestButton, DecisionRequestDialog } from './DecisionRequestDialog';
 import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
 import { readOnlyNote } from '../../../core/domain/project-writable';
@@ -102,6 +103,9 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
   const overview = useQuery(() => call('projects.closureOverview', { id: project.id }), [project.id], concerns);
   const [closing, setClosing] = useState(false);
   const [reopening, setReopening] = useState(false);
+  // Demande de décision à copier (mandat D-288, EXT-A-5) : obligations effectives lues comme « Documents à fournir » ; rien n'est écrit.
+  const [requesting, setRequesting] = useState(false);
+  const phases = useQuery(() => call('phases.overview', { projectId: project.id }), [project.id, project.rev], concerns);
   const [error, setError] = useState<ApiError | null>(null);
   // Boutons absents quand le refus est certain (PIL-B, D-UC08-3) ; aucun bouton tant que les droits ne sont pas lus.
   const can = usePilotRights(project);
@@ -140,6 +144,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
           <ExpectedDocuments ctx={ctx} phaseKey={null} />
           <ExpectedMeetings ctx={ctx} phaseKey={null} />
           <CheckList checks={o.checks} ctx={ctx} />
+          <DecisionRequestButton decider={o.approval?.role ?? o.decider} label="Préparer la demande de décision de la clôture…" onOpen={() => setRequesting(true)} />
           {can?.('projects.close') && (
             <p>
               <Button variant="primary" disabled={kinds.length === 0} onClick={() => setClosing(true)}>
@@ -182,6 +187,21 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       <h3>Décisions de clôture</h3>
       <DecisionHistory decisions={o.decisions} label={() => 'clôture'} />
       {closing && <ClosureDialog project={project} kinds={kinds} onClose={() => setClosing(false)} />}
+      {requesting && (o.approval?.role ?? o.decider) && (
+        <DecisionRequestDialog
+          ctx={ctx}
+          target={{
+            milestone: { kind: 'closure' },
+            phaseKey: null,
+            at: { kind: 'closure' },
+            decider: (o.approval?.role ?? o.decider)!,
+            delegates: o.approval?.delegates ?? [],
+            checks: o.checks,
+          }}
+          views={phases.data?.expected?.documents}
+          onClose={() => setRequesting(false)}
+        />
+      )}
       {reopening && <ReopenDialog project={project} onClose={() => setReopening(false)} />}
     </section>
   );
