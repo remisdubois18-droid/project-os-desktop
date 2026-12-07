@@ -36,9 +36,9 @@ export interface TraceRow {
   ref: string;
   title: string;
   tests: TraceTest[];
-  /** Actions reliées à l'exigence ou à l'un de ses cas de test. */
+  /** Actions reliées à l'exigence, à l'un de ses cas de test ou à l'une de leurs exécutions. */
   actionIds: string[];
-  /** Réserves reliées à l'exigence ou à l'un de ses cas de test. */
+  /** Réserves reliées à l'exigence, à l'un de ses cas de test ou à l'une de leurs exécutions. */
   reserveIds: string[];
   /** Vrai si l'exigence n'a aucun cas de test (signalé). */
   untested: boolean;
@@ -107,7 +107,10 @@ export function traceabilityMatrix(def: MethodDefinition, config: QualityConfig,
   const reqIds = new Set(requirements.map((r) => r.id));
   const rows: TraceRow[] = requirements.map((r) => {
     const mine = allTests.filter((t) => refOf(t, tests.requirementField) === r.id);
-    const related = linkedTo(new Set([r.id, ...mine.map((t) => t.id)]));
+    // Mandat D-288, X-Q : une réserve ou une action reliée à une exécution de ses cas de test compte aussi, comme les anomalies.
+    const mineIds = new Set(mine.map((t) => t.id));
+    const theirRuns = exec ? executions.filter((e) => mineIds.has(refOf(e, exec.testField) ?? '')).map((e) => e.id) : [];
+    const related = linkedTo(new Set([r.id, ...mineIds, ...theirRuns]));
     return {
       id: r.id,
       ref: r.ref,
