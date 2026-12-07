@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { newScenario, setScenarioAnswer, type TrialScenario } from '../../src/core/studio/trial';
 import { atelier } from '../helpers/sm22-atelier';
+import { interventionReseau_1_0_0 } from '../fixtures/methods/intervention-reseau';
 import scenarioSource from '../../src/renderer/features/studio/ScenarioCompare.tsx?raw';
 
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
@@ -121,5 +122,47 @@ describe('trial-view : fonctions pures', () => {
     expect(s).toEqual(['Point « Revue intermédiaire » : obligatoire seulement dans Scénario 1 (absent dans Scénario 2).']);
     const t = view.diffSentences([{ kind: 'document', key: 'd', label: 'Plan', stepLabel: 'Étude', a: 'absent', b: 'optional', because: ['R'] }], 'A', 'B');
     expect(t).toEqual(['Document « Plan » : présent seulement dans B. Règle de la méthode : « R ».']);
+  });
+});
+
+describe('tranche l3-2 — rôle qui décide et indicateurs de ce projet, à l’écran (L3.5-b, L3.5-c)', () => {
+  const def = interventionReseau_1_0_0();
+  let petit = newScenario(def, 's1', 'Scénario 1');
+  let critique = newScenario(def, 's2', 'Scénario 2', petit);
+  petit = setScenarioAnswer(petit, 'criticite', 'petit');
+  critique = setScenarioAnswer(critique, 'criticite', 'critique');
+  const html = render(def, [petit, critique]);
+  const text = plain(html);
+
+  it('sous chaque point, le rôle qui décide ; sans rôle, « non précisé par la méthode »', () => {
+    expect(text).toContain('Préparation validée obligatoire Rôle qui décide : Responsable technique');
+    expect(text).toContain('Réception de l’intervention obligatoire Rôle qui décide : Commanditaire');
+    expect(text).toContain('Clôture du projet obligatoire Rôle qui décide : non précisé par la méthode');
+    expect(text).toContain('Revue des risques obligatoire — ajouté par une règle de la méthode Rôle qui décide : Commanditaire');
+  });
+  it('l’écart d’un point dit son décideur, en phrase', () => {
+    expect(text).toContain('Point « Revue des risques » : obligatoire seulement dans Scénario 2 (absent dans Scénario 1). Rôle qui décide : Commanditaire.');
+    expect(text).toContain('Document « Plan de retour arrière » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1). Règle de la méthode : « Projet critique ».');
+  });
+  it('une section « Indicateurs de ce projet » : calculable, ou non applicable avec la raison', () => {
+    expect(html).toContain('aria-label="Indicateurs de ce projet"');
+    expect(text).toContain(view.SCENARIO_INDICATORS_NOTE);
+    expect(text).toContain('Avancement : calculable');
+    expect(text).toContain('Étape en cours : calculable');
+    expect(text).toContain('Risques : non applicable — Sans objet : la méthode n’a pas de registre des risques.');
+    expect(text).toContain('Budget : non applicable — La méthode du projet ne configure pas de budget.');
+    expect(text).toContain('Encarts du tableau de bord d’un projet neuf (composition par défaut)');
+    expect(text).toContain('En retard : calculable');
+    // Une seule section, pas une par colonne : les indicateurs ne dépendent pas des réponses.
+    expect(html.match(/aria-label="Indicateurs de ce projet"/g)).toHaveLength(1);
+  });
+  it('mots du décideur : rôle connu, rôle absent de la méthode, aucun rôle', () => {
+    expect(view.deciderWords({ roleKey: 'x', label: 'Commanditaire' })).toBe('Rôle qui décide : Commanditaire');
+    expect(view.deciderWords({ roleKey: 'role_disparu', label: null })).toBe('Rôle qui décide : un rôle qui n’existe plus dans la méthode');
+    expect(view.deciderWords(null)).toBe('Rôle qui décide : non précisé par la méthode');
+  });
+  it('aucune clé technique (rôles, documents, points)', () => {
+    for (const k of ['responsable_technique', 'commanditaire', 'pt_revue_risques', 'doc_retour', 'regle_critique', 'criticite']) expect(text).not.toContain(k);
+    expect(text.replace(/règles? de la méthode/gi, '')).not.toMatch(/\brègles?\b/i);
   });
 });

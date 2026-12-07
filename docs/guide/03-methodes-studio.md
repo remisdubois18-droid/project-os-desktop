@@ -385,6 +385,11 @@ projet les colonnes sont libres et ne changent jamais le statut). Les raisons de
 sont celles du moteur partagé, dans les mêmes mots que les autres textes de « Méthodes » (« élément », « statuts »). L’onglet
 **Simulation** reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
 
+Dans l’onglet **Scénarios**, chaque point de validation dit aussi le **rôle qui décide** (« non précisé par la méthode » s’il
+n’y en a pas), et la section **Indicateurs de ce projet** dit, pour chaque indicateur et chaque encart du tableau de bord, s’il
+sera calculable ou « non applicable », avec la raison du portefeuille ; ils dépendent de la méthode et non des réponses (mandat
+D-288, tranche l3-2 : essais automatiques sous Linux, jamais essayé par une personne ni sous Windows).
+
 ## Publier et versionner
 
 **Enregistrer le brouillon**, puis **Publier…** : la fenêtre de publication dit en clair que la publication est
