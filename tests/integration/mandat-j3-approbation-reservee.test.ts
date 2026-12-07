@@ -187,6 +187,93 @@ describe('EXT-A-7 : délégation prévue par la méthode, avec motif', () => {
     await w.as(w.nina);
     await sansEcriture(id, async () => app.call('phases.decide', { projectId: id, rev: await rev(id), phaseKey, kind: 'derogation', comment: 'Je suis cheffe de projet' }));
   });
+
+  it('Luc (Suppléant) passe la sortie par exception justifiée : la ligne dit la délégation, pas seulement l’écart de décideur (relecture R1)', async () => {
+    const w = await equipe(methode());
+    const id = w.project.id;
+    await w.as(w.luc);
+    await app.call('phases.decide', { projectId: id, rev: await rev(id), phaseKey, kind: 'derogation', comment: 'Marie absente' });
+    const data = await lastData(id, 'milestone_decided');
+    expect(data.reservedApproval).toEqual({ roleKey: 'sponsor', label: 'Sponsor', as: 'delegate', holder: 'Marie Martin', delegateRoleKey: 'suppleant', delegateLabel: 'Suppléant' });
+    expect(data.summary).toBe(
+      `Jalon « ${phasesMethod.phases[0]!.exit!.label} » : passage par exception justifiée — « Marie absente » — décidé par délégation (rôle « Suppléant ») à la place de Marie Martin (rôle « Sponsor »)`,
+    );
+    expect(data.expectedDecider).toMatchObject({ person: 'Marie Martin', comparedBy: 'account' });
+    expect((await app.call('phases.overview', { projectId: id })).current).not.toBe(phaseKey);
+    expect(decisionRows(id).map((r) => [r.kind, r.decided_by, r.comment])).toEqual([['derogation', 'Luc Petit', 'Marie absente']]);
+  });
+});
+
+describe('B1 (relecture) : un compte ne se nomme pas lui-même au rôle qui décide un jalon réservé', () => {
+  /** Lignes d'attribution de rôle et attributions du projet : rien ne doit changer sur un refus. */
+  const roleState = (projectId: string) => ({
+    events: app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND action = 'role_assigned'`, projectId)!.n,
+    assignments: app.requireSession().db.get<{ role_assignments: string | null }>('SELECT role_assignments FROM projects WHERE id = ?', projectId)!.role_assignments,
+  });
+
+  it('Paul (Administrateur) ne se nomme ni Sponsor ni Suppléant : FORBIDDEN, rien d’écrit ; un autre rôle reste libre ; le Go MEP lui reste refusé', async () => {
+    const w = await equipe(methode());
+    const id = w.project.id;
+    for (const roleKey of ['sponsor', 'suppleant']) {
+      const before = roleState(id);
+      const err = await refus(app.call('phases.assignRole', { projectId: id, roleKey, person: 'Paul', accountId: w.paul.id }));
+      expect(err.code).toBe('FORBIDDEN');
+      expect(err.message).toContain('Vous ne pouvez pas vous attribuer le rôle');
+      expect(err.message).toContain('Un autre compte autorisé à attribuer les rôles du projet doit vous nommer.');
+      expect(roleState(id)).toEqual(before);
+    }
+    // Rôle qui ne décide ni ne délègue aucun jalon réservé : l'attribution à soi-même reste permise (comme avant).
+    await app.call('phases.assignRole', { projectId: id, roleKey: 'chef', person: 'Paul', accountId: w.paul.id });
+    expect((await app.call('phases.overview', { projectId: id })).roles!.find((r) => r.key === 'chef')).toMatchObject({ person: 'Paul', accountId: w.paul.id });
+    await sansEcriture(id, async () => app.call('phases.decide', { projectId: id, rev: await rev(id), phaseKey, pointKey: 'pt_go', kind: 'approved' }));
+    expect(decisionRows(id)).toEqual([]);
+  });
+
+  it('un autre compte qui a le droit d’attribuer les rôles nomme Paul : Paul décide, sans trace d’auto-désignation ; il peut se retirer', async () => {
+    const w = await equipe(methode());
+    const id = w.project.id;
+    const zoe = await app.call('access.createAccount', { name: 'Zoé' });
+    const admins = await app.call('access.createRole', { name: 'Administration', fromPreset: 'administrateur' });
+    await app.call('access.assign', { accountId: zoe.id, roleId: admins.id, scope: { kind: 'workspace' } });
+    await w.as(zoe);
+    await app.call('phases.assignRole', { projectId: id, roleKey: 'sponsor', person: 'Paul', accountId: w.paul.id });
+    await w.as(w.paul);
+    await app.call('phases.decide', { projectId: id, rev: await rev(id), phaseKey, pointKey: 'pt_go', kind: 'approved' });
+    const data = await lastData(id, 'milestone_decided');
+    expect(data.reservedApproval).toEqual({ roleKey: 'sponsor', label: 'Sponsor', as: 'holder', holder: 'Paul' });
+    expect(data.summary).toBe('Point « Go MEP » : validé');
+    // Se retirer d'un rôle réservé n'est pas se nommer : permis.
+    await app.call('phases.assignRole', { projectId: id, roleKey: 'sponsor', person: null });
+    expect((await app.call('phases.overview', { projectId: id })).roles!.find((r) => r.key === 'sponsor')!.person).toBeNull();
+  });
+
+  it('auto-désignation antérieure (rôle pris quand le jalon était indicatif, puis version réservée) : la décision le trace', async () => {
+    const indicatif = { ...methode({ reserved: false }), key: 'user.go_mep' };
+    const project = await projet(indicatif);
+    const id = project.id;
+    const paul = (await app.call('access.enableTeam', { confirm: true, accountName: 'Paul' })).currentAccount!;
+    // Jalon indicatif : se nommer Sponsor est permis (information seulement, comme avant).
+    await app.call('phases.assignRole', { projectId: id, roleKey: 'sponsor', person: 'Paul', accountId: paul.id });
+    const assignedAt = (await app.call('history.list', { projectId: id })).find((e) => e.action === 'role_assigned')!.at;
+    await app.call('methods.importDefinition', { definition: { ...methode(), version: '1.1.0' } });
+    await app.call('projects.migrate', { id, rev: await rev(id), toVersion: '1.1.0' });
+    await app.call('phases.decide', { projectId: id, rev: await rev(id), phaseKey, pointKey: 'pt_go', kind: 'approved' });
+    const data = await lastData(id, 'milestone_decided');
+    expect(data.reservedApproval).toEqual({ roleKey: 'sponsor', label: 'Sponsor', as: 'holder', holder: 'Paul', selfAssigned: { at: assignedAt } });
+    const jour = `${assignedAt.slice(8, 10)}/${assignedAt.slice(5, 7)}/${assignedAt.slice(0, 4)}`;
+    expect(data.summary).toBe(`Point « Go MEP » : validé — rôle « Sponsor » que Paul s’était attribué le ${jour}`);
+  });
+
+  it('poste seul, y compris après un retour au mode individuel : attribuer reste permis (aucun compte n’agit), comme avant', async () => {
+    const project = await projet(methode());
+    await app.call('phases.assignRole', { projectId: project.id, roleKey: 'sponsor', person: 'Marie Martin' });
+    expect((await app.call('phases.overview', { projectId: project.id })).roles!.find((r) => r.key === 'sponsor')!.person).toBe('Marie Martin');
+    // Retour au mode individuel : les comptes restent en base, le poste n'agit plus par eux (même critère que la garde des décisions).
+    const w = await equipe(methode());
+    await app.call('access.disableTeam', { reason: 'Retour au poste seul' });
+    await app.call('phases.assignRole', { projectId: w.project.id, roleKey: 'sponsor', person: 'Paul', accountId: w.paul.id });
+    expect((await app.call('phases.overview', { projectId: w.project.id })).roles!.find((r) => r.key === 'sponsor')).toMatchObject({ person: 'Paul', accountId: w.paul.id });
+  });
 });
 
 describe('EXT-A-8 : personne nommée au rôle, ou attribution sans compte', () => {
