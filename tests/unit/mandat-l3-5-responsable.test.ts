@@ -24,6 +24,8 @@ const items = [
   item('a3', 'action', 'bloquee', { echeance: '2027-07-30', responsable: 'Claire' }, 'Installer'),
   item('d1', 'decision', 'a_instruire', { date_decision: '2027-06-20', decideur: 'Claire' }, 'Choisir l’hébergeur'),
 ];
+/** Liste d'une variable du contexte (`kind: 'list'`). */
+const listOf = (v: unknown) => (v as { items: string[] | null }).items;
 const snapshot: ReportSnapshotItem[] = items.map((i) => ({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, category: 'todo', due: null }));
 const frozen = buildReportFrozen(def, items, { reportDate: '2027-06-15', phase: null, risks: null, baselineGaps: null, author: { scope: null, everyItem: true } });
 
@@ -51,9 +53,9 @@ describe('mandat-l3-5 — gel du nom du responsable d’un retard (Q13)', () => 
   it('rapport du point : « responsable : Marie Martin » ; « retards du responsable » sur le nom figé', () => {
     const ctx = pointCommunicationContext({ base: { projectName: 'Tablettes', assignee: 'Marie Martin' }, reportDate: '2027-06-15', frozen, snapshot, report: null });
     expect(ctx.retards).toMatchObject({ kind: 'list' });
-    expect(ctx.retards.kind === 'list' && ctx.retards.items!.join('\n')).toContain('responsable : Marie Martin');
+    expect(listOf(ctx.retards)!.join('\n')).toContain('responsable : Marie Martin');
     expect(ctx.retards_responsable).toMatchObject({ kind: 'list' });
-    expect(ctx.retards_responsable.kind === 'list' && ctx.retards_responsable.items).toEqual([expect.stringContaining('Relancer le fournisseur')]);
+    expect(listOf(ctx.retards_responsable)).toEqual([expect.stringContaining('Relancer le fournisseur')]);
     const text = renderCommunication(standardCommunication('relance')! as never, ctx, 'text' as never).body;
     expect(text).toContain('Relancer le fournisseur');
     expect(text).not.toContain('Commander les tablettes');
@@ -78,7 +80,7 @@ describe('mandat-l3-5 — gel du nom du responsable d’un retard (Q13)', () => 
     const later = items.map((i) => (i.id === 'a1' ? { ...i, fields: { ...i.fields, responsable: 'Claire' } } : i));
     void later; // le rapport d'un point ne lit que ses valeurs figées
     const ctx = pointCommunicationContext({ base: { projectName: 'Tablettes', assignee: 'Claire' }, reportDate: '2027-06-15', frozen, snapshot, report: null });
-    expect(ctx.retards_responsable.kind === 'list' && ctx.retards_responsable.items).toEqual([]);
+    expect(listOf(ctx.retards_responsable)).toEqual([]);
   });
 
   it('lecteur partiel : il n’a que le nom des éléments qu’il lit', () => {

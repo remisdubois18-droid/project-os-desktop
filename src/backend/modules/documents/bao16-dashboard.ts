@@ -15,11 +15,13 @@
  * MANDAT-AUTONOMIE, tranche l3-4b (D-288) : quatre mesures de l'avancement en indicateurs de comité sous l'encart « Avancement »
  * (`computeProgressMeasures` puis `committeeIndicators`, les règles de l'écran) ; le tableau « Temps » (`timesheets.summary`, lecture
  * toujours permise, réduite par le service aux éléments lus) n'est lu que si l'encart est repris **et** que la méthode suit la charge.
+ * Tranche l3-5 (D-291 Q26) : éditions diffusées hors de la méthode retirées de l'avancement (`report.list`, aperçu des droits d'abord).
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { computeCockpit, computeProgressMeasures } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { committeeIndicators } from '../../../core/reports/report-values';
+import { editionIdsOf, editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { DASHBOARD_ACTIVITY_LIMIT, dashboardExportPlan, dashboardPrintDocument, type DashboardPhaseMilestone } from '../../../core/documents/dashboard-print';
 import { printedBy } from '../../../core/documents/print-html';
 import { PARTIAL_READ_DASHBOARD_NOTE, wholeProjectReadable } from '../../../core/finance/earned-value';
@@ -39,20 +41,23 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   const wanted = new Set(plan.sections);
   const sections = new Set(p.sections.filter((s) => wanted.has(s)));
   const items = await ctx.app.call('items.list', { projectId: p.projectId });
-  const cockpit = computeCockpit(def, items, p.today);
   // EQUIPE-DROITS, relance 1 de 1b, décision (f) (demande 1b-D5) : `items.list` ne rend que les éléments lus ; pour un compte qui ne lit pas
   // chaque élément (aperçu des droits, sans trace ; prédicat unique `wholeProjectReadable`), le fichier le dit sous son titre.
   // Aperçu illisible : tenu pour partiel (au plus prudent : la mention est écrite plutôt qu'un total présenté comme complet).
-  const partial = await ctx.app.call('access.myPermissions', { projectId: p.projectId }).then(
-    (mine) => !wholeProjectReadable(mine),
-    () => true,
-  );
+  const mine = await ctx.app.call('access.myPermissions', { projectId: p.projectId }).catch(() => null);
+  const partial = mine ? !wholeProjectReadable(mine) : true;
+  const progressShown = plan.cards.some((c) => c.kind === 'builtin' && c.key === 'avancement');
+  // Tranche l3-5 (D-291 Q26) : éditions diffusées des points hors de la méthode retirées de l'avancement, comme à l'écran — lues seulement
+  // si l'encart est repris et que l'aperçu des droits permet `report.list` (aucun refus inscrit) ; sinon rien n'est retiré.
+  const reportsReadable = !!mine && (!mine.account || ['always', 'granted'].includes(mine.capabilities.find((c) => c.method === 'report.list')?.decision ?? ''));
+  const editions = progressShown && reportsReadable ? await ctx.app.call('report.list', { projectId: p.projectId }).catch(() => []) : [];
+  const excluded = editionsOutOfProgress(def, items, editionIdsOf(editions));
+  const cockpit = computeCockpit(def, items, p.today, excluded);
   // Tranche l3-4b : quatre mesures en indicateurs de comité, arrêtées à la date de situation ; tableau « Temps » lu seulement si l'encart
   // « Avancement » est repris et la méthode suit la charge. Lecture en échec : réalisé et reste dits non lus (jamais 0).
-  const progressShown = plan.cards.some((c) => c.kind === 'builtin' && c.key === 'avancement');
   const tracksLoad = !!resolveFinanceConfig(def).config?.workload;
   const times = progressShown && tracksLoad ? await ctx.app.call('timesheets.summary', { projectId: p.projectId }).catch(() => null) : null;
-  const indicators = progressShown && tracksLoad ? committeeIndicators({ asOf: p.today, progress: cockpit.progress, measures: computeProgressMeasures(def, items, times), readerPartial: partial }) : undefined;
+  const indicators = progressShown && tracksLoad ? committeeIndicators({ asOf: p.today, progress: cockpit.progress, measures: computeProgressMeasures(def, items, times, excluded), readerPartial: partial }) : undefined;
 
   let phase: DashboardPhaseMilestone | undefined;
   if (sections.has('milestone') && def.phases.length > 0) {

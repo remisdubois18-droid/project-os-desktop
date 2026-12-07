@@ -86,12 +86,15 @@ describe('mandat-l3-1 — rapport d’un point choisi, données figées', () => 
     expect(before.get.frozen?.overdue.map((e) => e.id)).toEqual([w.late.id]);
     expect(before.get.frozen?.pendingDecisions.map((e) => e.id)).toEqual([w.decision1.id]);
     expect(before.get.frozen?.risks?.map((r) => r.id)).toEqual([w.risk1.id]);
-    expect(JSON.stringify(before.get.frozen)).not.toContain('Zed');
+    // Tranche l3-5 (D-290 Q13) : seul le responsable d'un retard est gardé, figé.
+    expect(before.get.frozen?.overdue.map((e) => e.assignee)).toEqual(['Zed Secret']);
+    expect(JSON.stringify({ ...before.get.frozen, overdue: [] })).not.toContain('Zed');
     expect(before.get.historyIncomplete).toBeUndefined();
     for (const t of ['Relancer le fournisseur', 'Choisir l’hébergeur', 'Départ d’un expert', 'Comité du jeudi', '19/11/2026']) expect(before.word, t).toContain(t);
-    // R5 : le point ne garde aucun nom ; son diaporama n'a donc plus de colonne « Responsable » (toujours vide).
+    // R5, puis tranche l3-5 : le point garde le responsable de ses retards ; son diaporama retrouve la colonne « Responsable ».
     expect(before.deck).toContain('Relancer le fournisseur');
-    expect(before.deck).not.toContain('Responsable');
+    expect(before.deck).toContain('Responsable');
+    expect(before.deck).toContain('Zed Secret');
 
     const { second, d2, r2 } = await twoPoints({ ...w });
     const after = { get: await w.app.call('report.get', { id: first.id }), word: await word(w, first.id, 'apres.docx'), deck: await deck(w, first.id, 'apres.pptx') };

@@ -80,11 +80,12 @@ export function editionPlaceText(kind: ExportKind, documentId: string | null, ty
 }
 
 /**
- * Effet d'une **nouvelle** édition rangée sur l'avancement (relecture B2 ; choix de la session, à confirmer, question au propriétaire) :
- * le document rangé est un élément ordinaire de son type, à l'état initial de son flux ; s'il a un flux, il compte dans l'encart
- * « Avancement » (règle unique `typeProgress`, lue ici sur l'élément tel qu'il sera créé, sans seconde copie de la règle) — à l'écran,
- * dans l'export du tableau de bord et dans les valeurs figées des points suivants. Rien n'est changé ici : la phrase le dit seulement.
- * Type sans flux, ou non compté : `null`.
+ * Effet d'une **nouvelle** édition rangée sur l'avancement (tranche l3-5, D-291 Q26 : « Si c'est un document prévu par la méthodologie il
+ * compte sinon il compte pas ») : le document rangé est un élément ordinaire de son type, à l'état initial de son flux, qui ne porte
+ * aucun document attendu par la méthode ; il n'est donc pas compté dans l'encart « Avancement », à l'écran, dans l'export du tableau de
+ * bord, dans les indicateurs et dans les valeurs figées des points suivants (règle unique `editionsOutOfProgress`). Rien n'est changé
+ * ici : la phrase le dit seulement. Type sans flux, ou non compté dans l'avancement (règle `typeProgress`) : `null`.
+ * (Relecture B2 de l3-4b : avant cette tranche, l'édition comptait et faisait baisser le pourcentage.)
  */
 export function editionProgressText(def: MethodDefinition, type: { key: string; label: string }): string | null {
   const workflow = findWorkflow(def, type.key);
@@ -93,8 +94,7 @@ export function editionProgressText(def: MethodDefinition, type: { key: string; 
   const p = typeProgress(def, [created])[0];
   if (!p) return null;
   const state = findState(workflow, workflow.initial)?.label ?? workflow.initial;
-  const effect = p.open > 0 ? `il s’ajoute aux « ${p.label} » ouverts de l’encart « Avancement », dont le pourcentage baisse` : `il compte dans les « ${p.label} » de l’encart « Avancement »`;
-  return `Le document rangé est un document « ${type.label} » ordinaire, créé à l’état « ${state} » : ${effect} (à l’écran, dans l’export du tableau de bord et dans les valeurs figées des points suivants) tant que personne ne change son état. Diffuser ne le valide pas : ne changez son état que si c’est votre décision.`;
+  return `Le document rangé est un document « ${type.label} » ordinaire, créé à l’état « ${state} ». Ce n’est pas un document prévu par la méthode : il n’est pas compté dans les « ${p.label} » de l’encart « Avancement » (ni à l’écran, ni dans l’export du tableau de bord, ni dans les valeurs figées des points suivants). Diffuser ne le valide pas : ne changez son état que si c’est votre décision.`;
 }
 
 /** Une nouvelle version ne crée aucun document : l'avancement ne change pas ; un document validé est signalé « à examiner ». */
