@@ -317,6 +317,12 @@ Un point neuf est « Obligatoire ». **Monter**, **Descendre** et **Retirer** ch
 détache aussi ce qui le citait). Passer un point à « Pour information » est refusé, par une phrase qui nomme le document, tant
 qu’un document obligatoire le demande ; la vérification avant publication refuse aussi cette combinaison. Tout se fait au clavier.
 
+Pour chaque document attendu, la liste **Preuve exigée au jalon** choisit ce que le passage vérifie : **Déclaration simple** (par
+défaut : un statut « fait » suffit, comme avant), **Pièce obligatoire**, **Version identifiée** ou **Visas nominatifs** ; pour les visas,
+cochez les **rôles du projet** qui doivent viser et la **version visée** (la version courante ou la version validée). Une pièce ne se
+dépose que sur une sorte de document ; des visas sans rôle, ou un rôle absent de la méthode, bloquent la publication. Le réglage ne
+vaut que pour la version que vous publiez (mandat D-288, lot 2).
+
 La **couleur de l’étape** se choisit dans une liste de huit couleurs nommées (Bleu, Vert, Orange, Rouge, Violet, Gris, Turquoise,
 Rose) ou « Aucune » ; le nom est toujours écrit à côté de l’échantillon, jamais l’échantillon seul. Une couleur que la liste ne
 connaît pas s’affiche « Couleur personnalisée ».
