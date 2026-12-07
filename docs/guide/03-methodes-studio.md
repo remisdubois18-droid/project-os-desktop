@@ -386,9 +386,11 @@ sont celles du moteur partagé, dans les mêmes mots que les autres textes de «
 **Simulation** reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
 
 Dans l’onglet **Scénarios**, chaque point de validation dit aussi le **rôle qui décide** (« non précisé par la méthode » s’il
-n’y en a pas), et la section **Indicateurs de ce projet** dit, pour chaque indicateur et chaque encart du tableau de bord, s’il
-sera calculable ou « non applicable », avec la raison du portefeuille ; ils dépendent de la méthode et non des réponses (mandat
-D-288, tranche l3-2 : essais automatiques sous Linux, jamais essayé par une personne ni sous Windows).
+n’y en a pas), et la section **Indicateurs de ce projet** dit, pour chaque indicateur du portefeuille, s’il sera calculable ou
+« non applicable » avec la raison (le projet est alors exclu des totaux, jamais compté comme zéro) ; pour chaque encart du tableau
+de bord, s’il sera calculable ou s’il restera affiché vide ou à 0, car le tableau de bord du projet montre toujours ses encarts.
+Ils dépendent de la méthode et non des réponses (mandat D-288, tranche l3-2 : essais automatiques sous Linux, jamais essayé par
+une personne ni sous Windows).
 
 ## Publier et versionner
 

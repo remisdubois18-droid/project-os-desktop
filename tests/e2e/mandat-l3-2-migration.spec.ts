@@ -5,7 +5,8 @@
  * publier (petit contre critique : étapes, documents exigés, rôle qui décide, indicateurs calculables — L3.5-a, b, c), la publier, puis
  * migrer UN SEUL projet : l'autre reste en 1.0.0, intact, et n'exige pas le procès-verbal.
  *
- * Pannes : un pack abîmé est refusé sans rien importer ; une migration sur une révision dépassée est refusée et le projet ne change pas.
+ * Pannes : un pack abîmé est refusé sans rien importer ; un projet modifié ailleurs pendant que sa migration est examinée à l'écran
+ * ferme l'examen sans rien migrer, et une migration sur la révision dépassée est refusée par le noyau ; le projet ne change pas.
  * Accès limité : un compte qui ne lit que le projet resté en 1.0.0 ne voit pas l'autre, ne l'obtient pas et ne peut pas migrer.
  *
  * Les étapes se suivent (mode série) : une étape rouge arrête les suivantes. Sélecteurs par rôle et nom accessible ; l'API ne sert
@@ -288,11 +289,28 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     await expect(v11.locator('td').nth(4)).toHaveText('1');
   });
 
-  test('panne — version concurrente : B est modifié entre la lecture et la migration ; la migration est refusée, B reste en 1.0.0', async () => {
+  test('panne — version concurrente : B est modifié ailleurs pendant que sa migration est examinée à l’écran ; rien n’est migré, B reste en 1.0.0', async () => {
     const lu = await projetNomme(page, 'Intervention B');
-    // Une autre personne (ou un autre geste) modifie B pendant ce temps : sa révision avance.
+    // Le geste du chef de projet : ouvrir l'examen de la migration de B à l'écran.
+    await ouvrirProjet(page, 'Intervention B');
+    await ongletProjet(page, 'Fiche projet');
+    await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Migration vers la version 1.1.0' });
+    await expect(dialog).toContainText('Ce qui change pour ce projet');
+    await expect(dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' })).toBeEnabled();
+    // Pendant ce temps, B est modifié hors de cette fenêtre (simulé par l'API) : sa révision avance.
     await api(page, 'projects.update', { id: lu.id, rev: lu.rev, description: 'Créneau d’intervention déplacé.' });
     const apresModif = await instantane(page, lu.id);
+    expect(apresModif.rev).toBeGreaterThan(lu.rev);
+    // Relecture R3, constat : l'écran ne laisse pas confirmer sur la révision dépassée. La fiche est remontée à chaque révision
+    // (`ProjectPage.tsx`, clé `id:rev`) : la fenêtre d'examen se ferme, la fiche montre la nouvelle révision, rien n'est migré.
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(`révision ${apresModif.rev}`)).toBeVisible();
+    await expect(page.getByLabel('Description')).toHaveValue('Créneau d’intervention déplacé.');
+    await expect(page.getByText(`${NOM} · v1.0.0`)).toBeVisible();
+    expect(await instantane(page, lu.id)).toEqual(apresModif);
+    // Le refus du noyau sur la révision lue avant la modification (ce que ferait un clic parti juste avant la notification) :
+    // aucun geste d'écran ne le produit de façon reproductible, il est donc joué par l'API.
     const r = await refus(page, 'projects.migrate', { id: lu.id, rev: lu.rev, toVersion: '1.1.0' });
     expect(r.ok).toBe(false);
     expect(r.code).toBe('CONFLICT');
