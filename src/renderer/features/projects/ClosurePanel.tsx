@@ -103,9 +103,14 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
   const overview = useQuery(() => call('projects.closureOverview', { id: project.id }), [project.id], concerns);
   const [closing, setClosing] = useState(false);
   const [reopening, setReopening] = useState(false);
-  // Demande de décision à copier (mandat D-288, EXT-A-5) : obligations effectives lues comme « Documents à fournir » ; rien n'est écrit.
+  // Demande de décision à copier (mandat D-288, EXT-A-5) : rien n'est écrit. Obligations effectives (vue du noyau, comme « Documents à
+  // fournir ») lues seulement à l'ouverture de la fenêtre ; lecture refusée ou en échec : la méthode seule.
   const [requesting, setRequesting] = useState(false);
-  const phases = useQuery(() => call('phases.overview', { projectId: project.id }), [project.id, project.rev], concerns);
+  const expected = useQuery(
+    async () => (requesting ? ((await call('phases.overview', { projectId: project.id }).catch(() => null))?.expected?.documents ?? null) : null),
+    [project.id, project.rev, requesting],
+    concerns,
+  );
   const [error, setError] = useState<ApiError | null>(null);
   // Boutons absents quand le refus est certain (PIL-B, D-UC08-3) ; aucun bouton tant que les droits ne sont pas lus.
   const can = usePilotRights(project);
@@ -187,7 +192,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       <h3>Décisions de clôture</h3>
       <DecisionHistory decisions={o.decisions} label={() => 'clôture'} />
       {closing && <ClosureDialog project={project} kinds={kinds} onClose={() => setClosing(false)} />}
-      {requesting && (o.approval?.role ?? o.decider) && (
+      {requesting && !expected.loading && (o.approval?.role ?? o.decider) && (
         <DecisionRequestDialog
           ctx={ctx}
           target={{
@@ -198,7 +203,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
             delegates: o.approval?.delegates ?? [],
             checks: o.checks,
           }}
-          views={phases.data?.expected?.documents}
+          views={expected.data ?? undefined}
           onClose={() => setRequesting(false)}
         />
       )}
