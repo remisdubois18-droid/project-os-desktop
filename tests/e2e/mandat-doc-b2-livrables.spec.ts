@@ -2,8 +2,8 @@
  * Doc-B2 (mandat D-288, L2.3-a, L2.3-l) — parcours du chef de projet sur l'application construite : depuis l'onglet Documents
  * du projet, « Créer un livrable… » puis « Créer ce livrable ».
  *
- * 1. Méthode fournie « Services et changements » 2.2.0 : la note de cadrage s'arrête, nommée (sections sans donnée de même
- *    nom), **rien n'est écrit** (aucun modèle ajouté) ni généré ; le relevé de décisions est préparé, généré (liste « Modèle »
+ * 1. Méthode fournie « Services et changements » 2.2.0 : la note de cadrage ne s'arrête plus (Doc-B3 : sections « à rédiger »),
+ *    la génération s'ouvre puis est annulée, rien n'est généré ; le relevé de décisions est préparé, généré (liste « Modèle »
  *    nommée « Modèle »), sélectionné ; « Modifier dans Project OS » de la page du document ouvre l'unique éditeur natif ; le
  *    décideur absent est signalé « [Valeur absente : …] », complété par la personne, enregistré en V2.
  * 2. Copie d'essai de la méthode adaptée dans Studio (champs du procès-verbal sur le type Document) : le procès-verbal de mise
@@ -67,20 +67,24 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   await api(page, 'items.transition', { id: d1.id, rev: d1.rev, to: 'prise' });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'decision', title: 'Arbitrer la formation', fields: {} });
 
-  // 1. Note de cadrage : arrêt nommé, rien généré.
+  // 1. Note de cadrage : Doc-B3, plus d'arrêt sur la méthode fournie (sections « à rédiger ») ; la génération s'ouvre,
+  // annulée ici : aucun document (le parcours complet est dans `mandat-doc-b3-livrables.spec.ts`).
   await documentsDuProjet(page, 'Messagerie fictive');
   await page.getByRole('button', { name: 'Créer un livrable…' }).click();
-  const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
-  await choix.getByRole('button', { name: 'Créer ce livrable : Note de cadrage' }).click();
-  const arret = choix.locator('[data-deliverable="generique.note_cadrage"] [data-deliverable-stop]');
-  await expect(arret).toContainText('contexte, besoin, objectifs, perimetre');
-  await expect(arret).toContainText('Rien n’a été écrit ni généré, et aucune valeur n’a été inventée.');
-  await shot(page, 'doc-b2-arret-cadrage');
+  const choix0 = page.getByRole('dialog', { name: 'Créer un livrable' });
+  await choix0.getByRole('button', { name: 'Créer ce livrable : Note de cadrage' }).click();
+  await expect(choix0).toBeHidden();
+  const gen0 = page.getByRole('dialog', { name: 'Générer un document' });
+  await expect(gen0.getByRole('combobox', { name: 'Modèle', exact: true })).toContainText('Note de cadrage (modèle générique)');
+  await shot(page, 'doc-b2-cadrage-preparee');
+  await gen0.getByRole('button', { name: 'Annuler' }).click();
+  await expect(gen0).toBeHidden();
   expect(await api<unknown[]>(page, 'documents.list', { projectId: project.id })).toEqual([]);
-  // Relecture doc-b2 : arrêt calculé d'avance, aucun modèle à moitié relié laissé dans « Modèles de documents ».
-  expect(await api<unknown[]>(page, 'documents.listTemplates', {})).toEqual([]);
+  expect(await api<unknown[]>(page, 'documents.listTemplates', {})).toHaveLength(1);
 
   // 2. Relevé de décisions : préparé, généré, ouvert dans l'éditeur natif, complété, V2.
+  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
+  const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
   await choix.getByRole('button', { name: 'Créer ce livrable : Relevé de décisions' }).click();
   await expect(choix).toBeHidden();
   const gen = page.getByRole('dialog', { name: 'Générer un document' });
@@ -92,8 +96,9 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   await expect(gen.getByLabel('Titre du document')).toHaveValue('Relevé de décisions');
   await gen.getByRole('button', { name: 'Générer', exact: true }).click();
   await expect(gen).toBeHidden();
-  await expect(page.locator('[data-deliverable-generated]')).toContainText('« Relevé de décisions » est généré.');
-  await page.getByTestId('document-native').click();
+  await expect(page.locator('[data-deliverable-generated]')).toContainText('« Relevé de décisions » est généré');
+  // Doc-B3 : l'éditeur est ouvert d'office ; relecture R3 : le bouton de la page, qui n'y ferait rien, n'est pas proposé.
+  await expect(page.getByTestId('document-native')).toHaveCount(0);
   // Un seul éditeur natif : celui de la page du document (gardes de DocumentView).
   await expect(page.getByTestId('native-editor')).toHaveCount(1);
   const editor = page.getByTestId('native-editor');
@@ -101,6 +106,7 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   await expect(editor.getByTestId('native-read')).toContainText('Relevé de décisions — Messagerie fictive');
   await expect(editor.getByTestId('native-read')).toContainText('[Valeur absente : D-2 — Décideur]');
   await editor.getByTestId('native-start').click();
+  await expect(editor).toHaveAttribute('data-native-mode', 'edit');
   const table = editor.locator('[data-native-table]').first();
   const n = Number(await table.getAttribute('data-native-table')) + 1;
   await table.getByLabel(`Décideur — ligne 2 du tableau ${n}`).fill('Dominique Exemple');
@@ -129,12 +135,13 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   await gen2.getByLabel('Objet', { exact: true }).fill('Bascule de la messagerie');
   await gen2.getByRole('button', { name: 'Générer', exact: true }).click();
   await expect(gen2).toBeHidden();
-  await page.getByTestId('document-native').click();
+  await expect(page.getByTestId('document-native')).toHaveCount(0);
   await expect(page.getByTestId('native-editor')).toHaveCount(1);
   const editor2 = page.getByTestId('native-editor');
   await expect(editor2.getByTestId('native-read')).toContainText('Objet : Bascule de la messagerie');
   await expect(editor2.getByTestId('native-read')).toContainText('Décision (go / no-go) : (à compléter)');
   await editor2.getByTestId('native-start').click();
+  await expect(editor2).toHaveAttribute('data-native-mode', 'edit');
   const decision = editor2.getByLabel('Décision (go / no-go)', { exact: true });
   await expect(decision).toHaveValue('');
   await decision.fill('go avec réserves');
@@ -185,9 +192,8 @@ test('équipe : compte sans droit d’écrire les modèles, phrase des droits à
   await expect(page.getByTestId('current-account')).not.toContainText('Lou');
   expect(await api<unknown[]>(page, 'documents.listTemplates', {})).toEqual([]);
   const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
-  // Aucune écriture de modèle tentée (donc aucun refus inscrit pour elle). Constat hors tranche : l'onglet Documents inscrit
-  // déjà, sur la base, un refus de `documents.syncExternal` pour un compte qui ne fait que lire (décrit dans la note).
+  // Aucune écriture de modèle tentée, et (Doc-B3) aucun relevé automatique pour un compte qui ne fait que lire : aucun refus.
   const refus = events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId);
-  expect(refus.filter((m) => m !== 'documents.syncExternal')).toEqual([]);
+  expect(refus).toEqual([]);
   await app.close();
 });

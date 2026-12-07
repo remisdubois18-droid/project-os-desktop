@@ -5,6 +5,7 @@
 import type { Binding } from '../contracts/api/documents';
 // Forme de comparaison de tout le noyau (`normalizeLabel`) : jamais une seconde règle.
 import { normalizeLabel, plural, stripAccents } from '../domain/text';
+import { isRedactionSource } from './sources';
 
 /** Emplacement détecté dans un fichier : nom et nature (valeur simple ou liste). */
 export interface SlotShape {
@@ -53,8 +54,12 @@ function comparable(name: string): string | null {
   return norm === '' ? null : norm;
 }
 
-/** Noms sous lesquels une donnée se reconnaît : la clé de son champ ou attribut, et son libellé après « — ». */
+/**
+ * Noms sous lesquels une donnée se reconnaît : la clé de son champ ou attribut, et son libellé après « — ». La source « à
+ * rédiger dans le document » (Doc-B3) n'en a aucun : elle n'est jamais reliée par le nom, seulement choisie.
+ */
 function namesOf(source: ScalarSource): string[] {
+  if (isRedactionSource(source.source)) return [];
   const key = source.source.split('.').at(-1) ?? '';
   const part = source.label.includes(' — ') ? source.label.slice(source.label.lastIndexOf(' — ') + 3) : source.label;
   return [key, part].map(comparable).filter((n): n is string => n !== null);
