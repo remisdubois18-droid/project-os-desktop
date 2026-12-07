@@ -3,10 +3,8 @@
  * Ctrl + K, une phrase qui ne figure que dans la version 1 d'un procès-verbal (visée, puis changée en version 2 par l'éditeur natif),
  * groupe « Documents », ligne « Version 1 · 1 visa sur 1 », Entrée, onglet « Documents » du projet.
  *
- * LIMITE ÉCRITE (jamais « terminé ») : l'étape « version 1 sélectionnée (`aria-current`) et visionneuse ouverte » attend le
- * consommateur de `takeRequestedDocument` dans `DocumentsTab` et `DocumentView` (fichiers tenus par doc-b3 pendant la vague 3) ;
- * la coordination l'ajoute à cet essai au passage PI-3 (texte exact dans `docs/chantiers/mandat-autonomie/livraisons/x-s.md`).
- * Jusque-là, l'essai prouve l'arrivée sur l'onglet « Documents » du bon projet, le document listé, sans sélection.
+ * Passage PI-3 (coordination, après doc-b3) : à l'arrivée, la version 1 est sélectionnée (`aria-current`) et la visionneuse est
+ * ouverte sur elle (consommateur de `takeRequestedDocument` dans `DocumentsTab` et `DocumentView`).
  */
 import { expect, type Page } from '@playwright/test';
 import { test } from '@playwright/test';
@@ -82,6 +80,10 @@ test('Ctrl + K, phrase de la version 1, groupe « Documents », Entrée : onglet
   const docs = page.getByRole('navigation', { name: 'Documents du projet' });
   await expect(docs).toBeVisible();
   await expect(docs).toContainText('PV de recette paie');
+  // Passage PI-3 de la coordination : le document est ouvert sur la version trouvée (la 1), visionneuse ouverte sur elle.
+  await expect(page.locator('tr[data-version="1"]')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('tr[data-version="2"]')).not.toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('[data-viewer]')).toBeVisible();
   await shot(page, 'mandat-x-s-02-onglet-documents', { hideNotifications: true });
   // L'ouverture n'a rien écrit : toujours deux versions, rien restauré ni désarchivé.
   const after = await api<DocumentDetail>(page, 'documents.get', { documentId: d.item.id });

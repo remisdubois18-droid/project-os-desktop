@@ -121,15 +121,16 @@ describe('tableau de bord exporté : les nombres du calcul unique', () => {
     expect(html).toContain('Votre compte ne lit pas le budget de ce projet.');
     expect(html).not.toContain('Secret ailleurs');
     // Disposition de la méthode (aucune personnalisation) : 7 encarts de base, Météo (E3), Risques, Budget, Documents à
-    // examiner (E2), « À vérifier », Propositions, Dernières modifications ; plus rien d'omis (méthode sans marchés).
-    expect(r.tables).toBe(14);
+    // examiner (E2), « À vérifier », Propositions, Dernières modifications ; plus rien d'omis (méthode sans marchés). Mandat D-288,
+    // l3-4b : la méthode de l'essai suit la charge, l'encart « Avancement » ajoute ses deux tableaux de mesures (retouche de la coordination).
+    expect(r.tables).toBe(16);
     expect(r.omitted).toEqual([]);
     expect(html).not.toContain('Encarts non repris');
   });
 
   it('classeur : une feuille, valeurs du même calcul, relu par le lecteur du produit', async () => {
     const r = await exportTo('tdb.xlsx', { format: 'xlsx' });
-    expect(r).toMatchObject({ format: 'xlsx', tables: 14 });
+    expect(r).toMatchObject({ format: 'xlsx', tables: 16 });
     expect(printer.calls).toHaveLength(0);
     const rows = xlsxRows(r.path);
     expect(rows[0]).toEqual(['Tableau de bord — PRJ — Refonte intranet']);
@@ -192,7 +193,8 @@ describe('le serveur ne croit pas l’écran', () => {
     expect(sent[0]).toContain('<td>Actions</td><td>0</td><td>1</td><td>0</td><td>1</td>');
     // Sans section demandée, seules les lectures de base partent (aucune lecture « pour voir ») : projet, disposition, éléments, et
     // l'aperçu des droits (toujours permis, sans trace) qui décide la mention « lecture partielle » (1b-R1-D4, D-274, intégration).
-    expect([...new Set(calls)]).toEqual(['projects.get', 'ui.getPreferences', 'items.list', 'access.myPermissions']);
+    // Mandat D-288, l3-4b : le tableau « Temps » est lu pour les mesures de l'avancement (lecture toujours permise, aucun refus).
+    expect([...new Set(calls)]).toEqual(['projects.get', 'ui.getPreferences', 'items.list', 'access.myPermissions', 'timesheets.summary']);
   });
 
   it('projet hors des droits du compte : refusé, rien d’écrit, port non appelé', async () => {
