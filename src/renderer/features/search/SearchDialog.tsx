@@ -8,6 +8,7 @@ import { useId, useState, type KeyboardEvent } from 'react';
 import { Modal } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
 import { requestMeeting } from '../../shell/menu/meeting-request';
+import { requestDocument } from '../../shell/menu/document-request';
 import { SearchResults } from './SearchResults';
 import {
   SEARCH_ARCHIVED_LABEL,
@@ -57,8 +58,10 @@ export function SearchDialog({ team, onClose }: { team: boolean; onClose(): void
       setRefusal(SEARCH_DRAFT_REFUSAL);
       return;
     }
-    const { route, meetingId } = routeOfHit(hit);
+    const { route, meetingId, document } = routeOfHit(hit);
     if (meetingId) requestMeeting(hit.projectId, meetingId);
+    // Version d'un document (X-S) : demande déposée pour l'onglet « Documents » du projet ; l'ouverture ne restaure ni ne désarchive rien.
+    if (document) requestDocument(hit.projectId, document.documentId, document.versionId);
     onClose();
     navigate(route);
   };
