@@ -3,9 +3,9 @@
  * refait par le serveur), une diapositive par partie, dans l'ordre du texte fourni « Rapport d'avancement ou de comité ».
  * Une valeur absente est dite « à compléter », comme dans le texte. Noyau pur.
  *
- * Mandat D-288, tranche B-2 : l'avancement est une tuile KPI **datée** (L2bis-B3 : valeur, unité, date d'arrêté, source). Il est
- * calculé par le serveur au jour de l'export (`date` du contexte), sur les éléments que le compte lit, et non au jour du point :
- * la tuile le dit. Sur demande seulement (`speakerNotes`), chaque diapositive porte des notes d'orateur (L2bis-B10) :
+ * Mandat D-288, tranche B-2 : l'avancement est une tuile KPI **datée** (L2bis-B3 : valeur, unité, date d'arrêté, source), datée de
+ * la `date` du contexte. Depuis l'intégration de l3-1, le rapport d'un point est fait de ses valeurs figées : cette date est celle du
+ * point et les notes le disent ; un contexte daté d'un autre jour (calcul du jour) garde les notes d'avant. Sur demande seulement (`speakerNotes`), chaque diapositive porte des notes d'orateur (L2bis-B10) :
  * provenance et date des données, jamais une donnée que la diapositive ne montre pas ; par défaut, aucune note (les notes
  * voyagent avec le fichier diffusé). Les décisions attendues sont reliées à leurs objets (L2bis-B9) quand l'appelant les
  * fournit (`decisions`) ; sinon la liste d'avant. Une liste bornée le dit toujours sur la diapositive (« … et N autres »).
@@ -111,7 +111,11 @@ export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
   const today = textOf(c.date);
   // Notes d'orateur : provenance et date des données de chaque diapositive (jamais une donnée absente de la diapositive).
   const fromPoint = `Données du point d’avancement du ${point}.`;
-  const fromToday = `Données relues à l’export, le ${today}, sur les éléments du projet que le compte qui exporte peut lire.`;
+  // Valeurs figées du point (l3-1) : la date du contexte est celle du point (retouche de la coordination à l'intégration).
+  const frozen = today === point;
+  const fromToday = frozen
+    ? `Données figées au jour du point (${point}), sur les éléments que lisait l’auteur du point.`
+    : `Données relues à l’export, le ${today}, sur les éléments du projet que le compte qui exporte peut lire.`;
   const kpi = progressKpi(c);
   const decisionsRest = input.decisions ? input.decisions.length - DECK_LIST_MAX : 0;
   const decisions = input.decisions
@@ -135,7 +139,9 @@ export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
     { ...listSlide('Fait depuis le dernier point', c.fait_depuis), notes: `${fromPoint}\nComparaison avec le point d’avancement précédent.` },
     {
       ...kpi,
-      notes: `Avancement mesuré le ${today} (jour de l’export), et non au jour du point (${point}).\nCalcul : éléments terminés sur le total, annulés exclus, parmi les éléments que le compte qui exporte peut lire.`,
+      notes: frozen
+        ? `Avancement figé au jour du point (${point}).\nCalcul : éléments terminés sur le total, annulés exclus, parmi les éléments que lisait l’auteur du point.`
+        : `Avancement mesuré le ${today} (jour de l’export), et non au jour du point (${point}).\nCalcul : éléments terminés sur le total, annulés exclus, parmi les éléments que le compte qui exporte peut lire.`,
     },
     {
       kind: 'table',
@@ -149,9 +155,9 @@ export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
       notes: `${fromToday}\nRetard : échéance dépassée, élément ni terminé ni annulé.`,
     },
     { ...listSlide('Éléments bloqués', c.blocages), notes: fromToday },
-    // Écarts : les lignes de dates sont recalculées à l'export (référence du point comparée aux éléments actuels) ; seule la
-    // ligne du budget est lue au jour du point (`contextOf` du service des points).
-    { ...listSlide('Écarts', c.ecarts), notes: `Écarts de dates relus à l’export, le ${today}, par rapport à la référence du point ; budget au jour du point (${point}).` },
+    // Écarts : pour un point aux valeurs figées (l3-1), lignes de dates et budget sont ceux du jour du point ; un contexte calculé un
+    // autre jour compare la référence du point aux éléments actuels, seul le budget étant lu au jour du point (`contextOf`).
+    { ...listSlide('Écarts', c.ecarts), notes: frozen ? `Écarts à la référence et budget figés au jour du point (${point}).` : `Écarts de dates relus à l’export, le ${today}, par rapport à la référence du point ; budget au jour du point (${point}).` },
     { ...listSlide('Risques ouverts', c.risques), notes: `${fromToday}\nRisques ouverts du registre, si le compte peut le lire et si la section a été demandée.` },
     decisions,
     { kind: 'bullets', title: 'Prochaines échéances', items: [`Prochaine action : ${textOf(c.prochaine_action)}`, `Prochaine réunion : ${textOf(c.prochaine_reunion)}`], notes: fromToday },

@@ -197,7 +197,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
         <>
           <Button onClick={onClose}>Annuler</Button>
           {migrateRight === 'no' && <span className="small muted" data-migration="sans-droit">Vous n’avez pas le droit de migrer ce projet : demandez à un administrateur.</span>}
-          <Button variant="primary" disabled={busy || !mayMigrate || !p || p.blocking.length > 0 || (p.dataLoss.length > 0 && !acceptLoss)} onClick={() => void migrate()}>
+          <Button variant="primary" disabled={busy || !p || p.blocking.length > 0 || (p.dataLoss.length > 0 && !acceptLoss) || !mayMigrate} onClick={() => void migrate()}>
             {switching ? `Passer à « ${target.name} » v${toVersion}` : `Migrer vers la version ${toVersion}`}
           </Button>
         </>

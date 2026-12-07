@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { slideNotes } from '../../src/backend/modules/documents/pptx';
 import { ZipWriter } from '../../src/backend/util/zip';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
-import { formatDateFr, toIsoDate } from '../../src/core/domain/dates';
+import { formatDateFr } from '../../src/core/domain/dates';
 import { buildDeckParts, type DeckSlide } from '../../src/core/presentations/deck-build';
 import { buildCommunicationContext } from '../../src/core/communications';
 import { DECK_PROGRESS_SOURCE, reportDeckSlides } from '../../src/core/reports';
@@ -85,12 +85,14 @@ describe('Mandat B-2 — diaporama de comité relu par un lecteur indépendant',
       return;
     }
     const w = await setup();
-    const today = formatDateFr(toIsoDate(new Date()));
+    // Depuis l'intégration de l3-1 (valeurs figées du point, D-288), l'avancement est celui du jour du point, et la tuile le date
+    // de ce jour (L2bis-B3 : « rempli depuis le cliché du point ») ; recalé par la coordination à l'intégration.
+    const pointDay = formatDateFr(w.point.reportDate);
     const r = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'comite.pptx') });
     const slides = readIndependently(bin, r.written.path);
     expect(slides).toHaveLength(10);
     const kpi = slides.find((s) => s.texts[0] === 'Avancement')!;
-    expect(kpi.texts).toEqual(['Avancement', '0 %', '0 élément terminé sur 2', `Arrêté au ${today}`, `Source : ${DECK_PROGRESS_SOURCE}`]);
+    expect(kpi.texts).toEqual(['Avancement', '0 %', '0 élément terminé sur 2', `Arrêté au ${pointDay}`, `Source : ${DECK_PROGRESS_SOURCE}`]);
     // Par défaut, aucune note : rien de plus ne voyage avec le fichier diffusé (choix de la session, à confirmer).
     expect(slides.map((s) => s.notes)).toEqual(Array.from({ length: 10 }, () => null));
     expect(slideNotes(r.written.path)).toEqual(Array.from({ length: 10 }, () => null));

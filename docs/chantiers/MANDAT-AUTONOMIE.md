@@ -129,3 +129,33 @@ compte pour un jour. Aucune migration.
 anciens textes (non fait : textes attendus par des essais existants) ; arête « dates non comparées » (champ de contrat à décider) ;
 relance des éléments de départ après fermeture de l'assistant et étape prévue depuis l'onglet Réunions (L1-B2) ; clé d'idempotence
 générale pour une réponse perdue après validation (limite écrite).
+
+### 2026-12-07 — Vague 1 : moment C et intégration (dix tranches), CH-326, CH-328, CH-329
+Déroulés `wf_735f4af2-ec2` (doc-a, doc-b1, j1, b1, b2) et `wf_c5aa8020-9a7` (l3-1, l3-2, l3-3, l4-1, x-f1) : chaque tranche
+implémentée sur `claude/mandat-<code>` à partir de `d826d5f7d` (essais rouges d'abord, mutations), relue par un relecteur adverse
+indépendant, puis reprise. Verdicts de relecture : conforme avec réserves (doc-a, doc-b1, b1, b2, l3-1, l3-2, x-f1) ; non conforme
+puis repris (j1 : fausses lignes d'historique après un passage en équipe ou un retour au mode individuel ; l3-3 : charge d'un parent
+découpé perdue sans le dire ; l4-1 : vérification de types rouge annoncée verte). Toutes les réserves jugées justes ont été appliquées
+par les tranches, avec un essai rouge d'abord pour chaque défaut (détail : `docs/chantiers/mandat-autonomie/livraisons/<code>.md`).
+
+Fusion dans `claude/mandat-autonomie-cp` sans conflit. Retouches de la coordination hors attribution (CH-328, CH-329) : catalogue
+d'accès des trois méthodes natives et totaux figés (s2b, s2c), champ de reprise, inventaire f3b ; compteurs du catalogue de modèles
+(7 → 9) dans six essais ; règle unique « rôle de projet cité » (`projectRoleUsed`) et règle unique d'avancement par type
+(`progressOfType`, dette R6 de l3-1) ; phrase unique des réestimations d'une autre unité dans l'onglet « Temps » ; éditeur natif en
+lecture sans droit d'enregistrer ; bouton « Migrer » inactif sans le droit `projects.migrate` ; cinq essais BAO-7 et budget ajustés
+au rapport figé d'un point ; `cr-modele-rendu` retiré des témoins de la recette Windows (le flux `.github` n'avait pas sa ligne ; mon
+raccord CH-322 avait rendu `recette-windows-flux` rouge) ; CONTRACTS § 8 (documents, reports, finance et portefeuille) ; UC-26 précisé
+(D-288, D-289).
+
+Vérification sur le produit assemblé (Linux) : `npm run typecheck` sans erreur ; `lint:boundaries` conforme ; contrôle statique des
+chevauchements sans bloquant ; build puis 29 fichiers e2e (les dix tranches et les écrans voisins : documents, BAO-7, BAO-13, BAO-14,
+séance publique, diapositives, portefeuille, tableau de bord, temps, migration, recette principale du Studio, « Mon travail », lot 1) :
+**82 sur 82 verts** ; vitest `tests/unit` (unit-web compris) : 15 618 verts, 4 rouges, tous des attentes figées touchées par les
+retouches (compteurs de droits s2b/s2c, ordre lu dans le code du bouton de migration), corrigés puis rejoués (5 fichiers, 45 verts) ;
+vitest `tests/unit-web` : 4 725 verts sur 4 725 ; vitest `tests/integration` : 9 923 verts, 1 rouge : interaction b2 × l3-1 — la
+tuile « Avancement » d'un point est désormais datée du jour du point (valeurs figées de l3-1 ; c'est ce que demandait L2bis-B3,
+« rempli depuis le cliché du point »), l'essai de b2 attendait le jour de l'export ; essai recalé, notes d'orateur (désactivées par
+défaut) et phrase du guide 04 rendues exactes dans les deux cas ; 11 fichiers liés rejoués (107 verts), vérification de types sans
+erreur, e2e du diaporama et des migrations rejoués (15 sur 15).
+
+Limites : Windows, Word et PowerPoint réels, deux écrans et télécommande, deux postes : non joués (Q12). Aucune publication.
