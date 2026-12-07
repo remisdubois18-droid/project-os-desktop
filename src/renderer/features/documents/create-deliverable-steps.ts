@@ -1,0 +1,131 @@
+/**
+ * Enchaînement « Créer ce livrable » (mandat D-288, tranche Doc-B2 ; L2.3-a, L2.3-l) : appels existants seulement, `call`
+ * injecté (essai sans application), comme le modèle d'exemple (`example-model-steps.ts`).
+ *
+ * 1. Copie du livrable déjà prête pour la méthode du projet (publiée, même méthode, **même type Document**, non archivée) :
+ *    réutilisée telle quelle, rien n'est écrit. Une copie archivée par la personne n'est jamais reprise.
+ * 2. Correspondances **calculées d'avance, sans rien écrire** (relecture doc-b2) : sur la copie déjà associée à cette méthode
+ *    et à ce type, non publiée (lue par `documents.getTemplate`), sinon sur les emplacements du modèle fourni (lus par
+ *    `documents.library`), par la liaison par le nom (`proposeDeliverableBindings`, fonction pure) ; celles que la personne a
+ *    déjà enregistrées ne sont jamais remplacées. S'il reste des emplacements sans donnée, l'enchaînement s'arrête et les
+ *    nomme : **aucune écriture** (aucune copie ajoutée, aucun lien enregistré), aucune publication, aucun document, aucune
+ *    valeur inventée.
+ * 3. Sinon : nouvelle copie (`documents.addFromLibrary`) associée au type Document (`documents.associateTemplate`), ou la
+ *    copie existante ; correspondances enregistrées (`documents.setBindings`), publication (`documents.publishTemplateVersion`,
+ *    qui revalide) ; l'écran ouvre ensuite la génération. Une copie sans méthode, d'une autre méthode ou d'un autre type
+ *    Document n'est jamais modifiée : elle appartient à un autre usage.
+ */
+import type { Binding, LibraryEntry, TemplateDetail, TemplateSlot, TemplateSummary } from '../../../core/contracts/api/documents';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { proposeDeliverableBindings } from '../../../core/documents/library-deliverables';
+import { findType } from '../../../core/domain/method-model';
+import { exampleModelRights, type StepCall, type StepPermission } from './example-model-steps';
+
+export interface DeliverableEnv {
+  libraryKey: string;
+  def: MethodDefinition;
+  /** Type Document du projet auquel le livrable est destiné. */
+  docTypeKey: string;
+  /**
+   * Droits des écritures de modèles lus **sans trace** avant tout appel (`deliverableRights`) : phrase du refus, ou `null`.
+   * Une copie déjà prête n'en a pas besoin ; sinon l'enchaînement s'arrête avant toute écriture (en équipe, un appel refusé
+   * s'inscrirait au Journal).
+   */
+  writeRefusal?: string | null;
+}
+
+export type DeliverableOutcome =
+  | { ok: true; templateId: string; reused: boolean }
+  | { ok: false; templateId: string | null; message: string; remaining: string[] };
+
+/** Copie de ce livrable (référence « clé vN »), non archivée. */
+const isCopyOf = (t: TemplateSummary, key: string) => t.origin === 'library' && (t.originRef === key || (t.originRef ?? '').startsWith(`${key} v`)) && !t.archived;
+
+/** « a, b et c ». */
+const joinFr = (words: readonly string[]): string => (words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} et ${words.at(-1)}`);
+
+/**
+ * Phrase de l'arrêt quand des emplacements restent sans donnée : ce qui manque, que rien n'a été écrit, où le fournir.
+ * `inModels` : une copie de ce livrable, associée à la méthode du projet, est déjà dans « Modèles de documents ».
+ */
+export function remainingMessage(name: string, remaining: readonly string[], inModels: boolean): string {
+  const what = remaining.length > 1 ? 'ces champs à remplir n’ont' : 'ce champ à remplir n’a';
+  const where = inModels
+    ? `Reliez-les sur « ${name} » dans « Modèles de documents »`
+    : `Ajoutez-le depuis « Modèles de documents » (« Ajouter à mes modèles »), associez-le à la méthode du projet et reliez-les`;
+  return (
+    `« ${name} » ne peut pas être préparé seul pour la méthode du projet : ${what} pas de donnée de même nom dans la méthode : ${joinFr(remaining)}. ` +
+    'Rien n’a été écrit ni généré, et aucune valeur n’a été inventée. ' +
+    `${where} (ou ajoutez au type Document des champs de même nom dans « Méthodes », sur une copie de la méthode), puis relancez « Créer ce livrable ».`
+  );
+}
+
+/**
+ * Droits des écritures de « Créer ce livrable », lus **sans trace** : la règle unique du modèle d'exemple
+ * (`exampleModelRights`, mêmes quatre écritures), réutilisée telle quelle ; seule la phrase du droit « selon l'élément »
+ * est dite pour ce geste (celle du modèle d'exemple parle du « modèle d'exemple »). `null` : les quatre écritures sont permises.
+ */
+export async function deliverableRights(permission: (method: string) => Promise<StepPermission>): Promise<string | null> {
+  let last = 'yes' as StepPermission;
+  const refusal = await exampleModelRights(async (method) => (last = await permission(method)));
+  if (refusal === null) return null;
+  return last === 'partial'
+    ? 'Votre droit sur les modèles dépend de l’élément visé : Project OS ne peut pas préparer ce livrable pour vous. Ajoutez-le depuis « Modèles de documents » ou demandez le droit à un administrateur.'
+    : refusal;
+}
+
+function messageOf(e: unknown): string {
+  const base = e instanceof Error ? e.message : String(e);
+  const issues = (e as { issues?: { message: string }[] } | null)?.issues;
+  return issues?.length ? `${base} ${issues.map((i) => i.message).join(' ')}` : base;
+}
+
+export async function createDeliverable(call: StepCall, env: DeliverableEnv): Promise<DeliverableOutcome> {
+  let templateId: string | null = null;
+  try {
+    const docType = findType(env.def, env.docTypeKey);
+    if (!docType) throw new Error('Le type Document du projet est introuvable dans sa méthode.');
+    const copies = (await call<TemplateSummary[]>('documents.listTemplates', {})).filter((t) => isCopyOf(t, env.libraryKey) && t.methodKey === env.def.key && t.typeKey === env.docTypeKey);
+    const ready = copies.find((t) => t.publishedVersion !== null);
+    if (ready) return { ok: true, templateId: ready.id, reused: true };
+    if (env.writeRefusal) return { ok: false, templateId: null, message: env.writeRefusal, remaining: [] };
+
+    // Calcul d'avance, lectures seulement : la copie à reprendre, sinon le modèle fourni.
+    let name: string;
+    let slots: readonly TemplateSlot[];
+    let existing: readonly Binding[] = [];
+    let detail: TemplateDetail | null = null;
+    if (copies[0]) {
+      detail = await call<TemplateDetail>('documents.getTemplate', { templateId: copies[0].id });
+      const draft = detail.versions.find((v) => v.status === 'draft');
+      if (!draft) throw new Error('Ce modèle n’a pas de version à publier.');
+      ({ name } = detail);
+      slots = draft.slots;
+      existing = draft.bindings;
+    } else {
+      const lib = (await call<LibraryEntry[]>('documents.library', {})).find((l) => l.key === env.libraryKey);
+      if (!lib) throw new Error('Ce modèle ne figure pas (ou plus) dans la bibliothèque de cette version de l’application.');
+      ({ name, slots } = lib);
+    }
+    const planned = proposeDeliverableBindings(env.libraryKey, slots, existing, env.def, docType);
+    if (planned.remaining.length > 0) return { ok: false, templateId: detail?.id ?? null, message: remainingMessage(name, planned.remaining, detail !== null), remaining: planned.remaining };
+
+    // Tout se relie : écritures.
+    if (!detail) {
+      detail = await call<TemplateDetail>('documents.addFromLibrary', { libraryKey: env.libraryKey });
+      templateId = detail.id;
+      detail = await call<TemplateDetail>('documents.associateTemplate', { templateId: detail.id, methodKey: env.def.key, typeKey: env.docTypeKey });
+    }
+    templateId = detail.id;
+    const draft = detail.versions.find((v) => v.status === 'draft');
+    if (!draft) throw new Error('Ce modèle n’a pas de version à publier.');
+    // Même règle sur la copie écrite (ses emplacements sont ceux du modèle fourni) : jamais une publication incomplète.
+    const proposal = proposeDeliverableBindings(env.libraryKey, draft.slots, draft.bindings, env.def, docType);
+    if (proposal.remaining.length > 0) return { ok: false, templateId, message: remainingMessage(detail.name, proposal.remaining, true), remaining: proposal.remaining };
+    if (proposal.bindings.length !== draft.bindings.length) await call('documents.setBindings', { versionId: draft.id, bindings: proposal.bindings as Binding[] });
+    await call('documents.publishTemplateVersion', { versionId: draft.id });
+    return { ok: true, templateId, reused: false };
+  } catch (e) {
+    return { ok: false, templateId, message: messageOf(e), remaining: [] };
+  }
+}
