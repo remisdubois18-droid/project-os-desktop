@@ -413,6 +413,22 @@ describe('pannes', () => {
     expect(await savingLinksOf(app, projectId)).toEqual([]);
   });
 
+  it('réaffectation : source changée entre l’aperçu et la confirmation : rien n’est écrit, l’écran dit de rouvrir l’aperçu', async () => {
+    const { app, projectId, def, licences, b2, economie } = await scenario();
+    const p = await savingPreview(app, def, projectId, economie.id);
+    const lic = await app.call('items.get', { id: licences.id });
+    await app.call('items.update', { id: lic.id, rev: lic.rev, title: 'Licences (renommée)' });
+    const before = events(app);
+    const w = writeOf(projectId, p, 'reallocate', licences.id, b2.id);
+    const out = await apply(w);
+    expect(out).toMatchObject({ why: 'La ligne B-1 a changé depuis l’aperçu : rouvrez l’aperçu.', stale: true, envelopeWritten: false, undo: null });
+    expect((B.savingDoneSentence as AnyFn)(out as never, writeIn(w), '€' as never)).toBe('La ligne B-1 a changé depuis l’aperçu : rouvrez l’aperçu.');
+    expect(events(app)).toBe(before);
+    expect(await plannedOf(app, licences.id)).toBe(2000);
+    expect(await plannedOf(app, b2.id)).toBe(1000);
+    expect(await savingLinksOf(app, projectId)).toEqual([]);
+  });
+
   it('réaffectation : cible changée entre l’aperçu et la confirmation, la source seule est écrite et dite ; une ligne changée depuis l’effet garde les deux', async () => {
     const { app, projectId, def, licences, b2, economie } = await scenario();
     const p = await savingPreview(app, def, projectId, economie.id);
