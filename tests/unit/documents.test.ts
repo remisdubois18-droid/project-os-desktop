@@ -203,7 +203,8 @@ describe('sources de données et correspondances', () => {
   it('catalogue : champs du projet, de l’objet document, génération et listes des autres types', () => {
     const cat = sourceCatalog(def, note);
     expect(cat.scalars.map((s) => s.source)).toEqual(expect.arrayContaining(['project.name', 'project.fields.objectif', 'doc.ref', 'doc.fields.redacteur', 'generation.date']));
-    expect(cat.lists.map((l) => l.typeKey)).toEqual(['action', 'decision', 'reunion']);
+    // Doc-B3 : « Tableau à remplir dans le document » proposé à la fin.
+    expect(cat.lists.map((l) => l.typeKey)).toEqual(['action', 'decision', 'reunion', '@a_remplir']);
     expect(cat.lists[0]!.columns.map((c) => c.source)).toContain('fields.echeance');
   });
 

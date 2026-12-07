@@ -42,8 +42,10 @@ describe('Doc-B2 — livrables proposés depuis le projet', () => {
     expect(validateBindings(r.bindings, slotsOf('generique.releve_decisions'), { def: hybride_1_0_0, docTypeKey: 'document' }).filter((i) => i.severity === 'error')).toEqual([]);
   });
 
-  it('note de cadrage (hybride 1.0.0) : données de même nom et risques reliés ; sections libres nommées, jamais reliées', () => {
+  it('note de cadrage (hybride 1.0.0) : données de même nom et risques reliés ; sections libres « à rédiger » (Doc-B3), jamais reliées à une donnée', () => {
     const r = propose('generique.note_cadrage', hybride_1_0_0);
+    // Doc-B3 : les sections sans donnée de même nom sont reliées à « À rédiger dans le document » (toujours absente).
+    const libres = ['contexte', 'besoin', 'exclusions', 'parties_prenantes', 'contraintes', 'hypotheses', 'jalons', 'moyens', 'organisation', 'decisions_attendues', 'criteres_reussite'];
     expect(sources(r.bindings)).toEqual({
       nom: 'project.name',
       code: 'project.code',
@@ -53,17 +55,23 @@ describe('Doc-B2 — livrables proposés depuis le projet', () => {
       perimetre: 'project.fields.perimetre',
       enveloppe_budgetaire: 'project.fields.enveloppe_budgetaire',
       risques: 'risque:all:ref=ref,statut=state,titre=title',
+      ...Object.fromEntries(libres.map((s) => [s, 'redaction.texte'])),
     });
-    expect(r.remaining).toEqual(['contexte', 'besoin', 'exclusions', 'parties_prenantes', 'contraintes', 'hypotheses', 'jalons', 'moyens', 'organisation', 'decisions_attendues', 'criteres_reussite']);
+    expect(r.redacted).toEqual(libres);
+    expect(r.remaining).toEqual([]);
   });
 
   it('PV de mise en production (Services 2.2.0) : mises en production reliées ; décision, date, signataires et réserves jamais reliés seuls', () => {
     const r = propose('generique.pv_mep', services_2_2_0);
+    // Doc-B3 : sans donnée de même nom, « à rédiger » (saisies humaines comprises) ; « réserves suivies » : tableau à remplir.
+    const libres = ['objet', 'version_livree', 'fenetre', 'participants', 'retour_arriere', 'reserves', 'decision', 'date_decision', 'signataires'];
     expect(sources(r.bindings)).toEqual({
       nom: 'project.name',
       mises_en_production: 'mise_en_production:all:changement=fields.changement,debut=fields.debut,fin=fields.fin,ref=ref,statut=state,titre=title',
+      reserves_suivies: '@a_remplir:all:ref=redaction.texte,statut=redaction.texte,titre=redaction.texte',
+      ...Object.fromEntries(libres.map((s) => [s, 'redaction.texte'])),
     });
-    expect(r.remaining).toEqual(['objet', 'version_livree', 'fenetre', 'participants', 'retour_arriere', 'reserves', 'reserves_suivies', 'decision', 'date_decision', 'signataires']);
+    expect(r.remaining).toEqual([]);
   });
 
   it('emplacements saisis par une personne : reliés seulement à un champ du document, jamais au projet', () => {
@@ -123,7 +131,8 @@ describe('Doc-B2 — livrables proposés depuis le projet', () => {
       if (!dt) continue;
       for (const d of PROJECT_DELIVERABLES) {
         const r = propose(d.key, def);
-        for (const b of r.bindings) if (HUMAN_SLOTS.includes(b.slot)) expect(b.kind === 'scalar' && b.source.startsWith('doc.fields.'), `${def.key} ${def.version} ${d.key} ${b.slot}`).toBe(true);
+        // Doc-B3 : un champ du document, ou « à rédiger dans le document » (toujours absente) ; jamais le projet.
+        for (const b of r.bindings) if (HUMAN_SLOTS.includes(b.slot)) expect(b.kind === 'scalar' && (b.source.startsWith('doc.fields.') || b.source === 'redaction.texte'), `${def.key} ${def.version} ${d.key} ${b.slot}`).toBe(true);
         if (r.remaining.length === 0) {
           const errors = validateBindings(r.bindings, slotsOf(d.key), { def, docTypeKey: dt.key }).filter((i) => i.severity === 'error');
           expect(errors, `${def.key} ${def.version} ${d.key}`).toEqual([]);
@@ -132,8 +141,10 @@ describe('Doc-B2 — livrables proposés depuis le projet', () => {
     }
   });
 
-  it('agile 1.0.0 (sans champ « chef de projet ») : le relevé s’arrête sur chef_projet, rien n’est deviné', () => {
-    expect(propose('generique.releve_decisions', agile_1_0_0).remaining).toEqual(['chef_projet']);
+  it('agile 1.0.0 (sans champ « chef de projet ») : le relevé aboutit, chef_projet « à rédiger » (Doc-B3), rien n’est deviné', () => {
+    const r = propose('generique.releve_decisions', agile_1_0_0);
+    expect(r.remaining).toEqual([]);
+    expect(sources(r.bindings).chef_projet).toBe('redaction.texte');
   });
 
   it('droits de « Créer ce livrable » (lus sans trace) : règle du modèle d’exemple, phrase propre au geste pour « selon l’élément »', async () => {

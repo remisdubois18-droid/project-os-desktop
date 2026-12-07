@@ -14,6 +14,12 @@
  *    copie existante ; correspondances enregistrées (`documents.setBindings`), publication (`documents.publishTemplateVersion`,
  *    qui revalide) ; l'écran ouvre ensuite la génération. Une copie sans méthode, d'une autre méthode ou d'un autre type
  *    Document n'est jamais modifiée : elle appartient à un autre usage.
+ *
+ * Doc-B3 : pour la copie **préparée par le geste**, un emplacement sans aucune donnée de même nom se relie au repli « à rédiger
+ * dans le document » (ou au tableau à remplir) : la note de cadrage, le relevé de décisions et le procès-verbal de mise en
+ * production aboutissent sur les méthodes fournies. Une copie que la personne a déjà associée n'est **jamais complétée** par
+ * le geste : arrêt nommé, ses liens intacts. Une donnée de même nom inutilisable (plusieurs, saisie réservée à une personne
+ * hors du document, liste à moitié reliée) arrête toujours le geste avant toute écriture.
  */
 import type { Binding, LibraryEntry, TemplateDetail, TemplateSlot, TemplateSummary } from '../../../core/contracts/api/documents';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -45,18 +51,23 @@ const isCopyOf = (t: TemplateSummary, key: string) => t.origin === 'library' && 
 const joinFr = (words: readonly string[]): string => (words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} et ${words.at(-1)}`);
 
 /**
- * Phrase de l'arrêt quand des emplacements restent sans donnée : ce qui manque, que rien n'a été écrit, où le fournir.
- * `inModels` : une copie de ce livrable, associée à la méthode du projet, est déjà dans « Modèles de documents ».
+ * Phrase de l'arrêt quand des emplacements restent à relier : lesquels, que rien n'a été écrit, où les relier.
+ * `inModels` : une copie de ce livrable, associée à la méthode du projet par la personne, est déjà dans « Modèles de
+ * documents » (le geste ne la complète jamais). Sinon (Doc-B3), il ne reste que des emplacements dont la donnée de même nom
+ * ne peut pas être reprise seule : plusieurs données de ce nom, saisie réservée à une personne, ou liste à moitié reliée.
  */
 export function remainingMessage(name: string, remaining: readonly string[], inModels: boolean): string {
-  const what = remaining.length > 1 ? 'ces champs à remplir n’ont' : 'ce champ à remplir n’a';
+  const what = remaining.length > 1 ? 'ces champs à remplir demandent' : 'ce champ à remplir demande';
+  const why = inModels
+    ? `${what} votre choix sur votre copie`
+    : `${what} votre choix (plusieurs données de ce nom, saisie réservée à une personne, ou tableau dont une colonne ne se relie pas)`;
   const where = inModels
     ? `Reliez-les sur « ${name} » dans « Modèles de documents »`
     : `Ajoutez-le depuis « Modèles de documents » (« Ajouter à mes modèles »), associez-le à la méthode du projet et reliez-les`;
   return (
-    `« ${name} » ne peut pas être préparé seul pour la méthode du projet : ${what} pas de donnée de même nom dans la méthode : ${joinFr(remaining)}. ` +
+    `« ${name} » ne peut pas être préparé seul pour la méthode du projet : ${why} : ${joinFr(remaining)}. ` +
     'Rien n’a été écrit ni généré, et aucune valeur n’a été inventée. ' +
-    `${where} (ou ajoutez au type Document des champs de même nom dans « Méthodes », sur une copie de la méthode), puis relancez « Créer ce livrable ».`
+    `${where} (à une donnée, ou à « À rédiger dans le document » pour une section que vous rédigerez), puis relancez « Créer ce livrable ».`
   );
 }
 
@@ -107,10 +118,12 @@ export async function createDeliverable(call: StepCall, env: DeliverableEnv): Pr
       if (!lib) throw new Error('Ce modèle ne figure pas (ou plus) dans la bibliothèque de cette version de l’application.');
       ({ name, slots } = lib);
     }
-    const planned = proposeDeliverableBindings(env.libraryKey, slots, existing, env.def, docType);
+    // Repli « à rédiger » seulement pour une copie que le geste prépare ; jamais sur la copie de la personne (liens intacts).
+    const planned = proposeDeliverableBindings(env.libraryKey, slots, existing, env.def, docType, { redaction: detail === null });
     if (planned.remaining.length > 0) return { ok: false, templateId: detail?.id ?? null, message: remainingMessage(name, planned.remaining, detail !== null), remaining: planned.remaining };
 
     // Tout se relie : écritures.
+    const prepared = detail === null;
     if (!detail) {
       detail = await call<TemplateDetail>('documents.addFromLibrary', { libraryKey: env.libraryKey });
       templateId = detail.id;
@@ -120,7 +133,7 @@ export async function createDeliverable(call: StepCall, env: DeliverableEnv): Pr
     const draft = detail.versions.find((v) => v.status === 'draft');
     if (!draft) throw new Error('Ce modèle n’a pas de version à publier.');
     // Même règle sur la copie écrite (ses emplacements sont ceux du modèle fourni) : jamais une publication incomplète.
-    const proposal = proposeDeliverableBindings(env.libraryKey, draft.slots, draft.bindings, env.def, docType);
+    const proposal = proposeDeliverableBindings(env.libraryKey, draft.slots, draft.bindings, env.def, docType, { redaction: prepared });
     if (proposal.remaining.length > 0) return { ok: false, templateId, message: remainingMessage(detail.name, proposal.remaining, true), remaining: proposal.remaining };
     if (proposal.bindings.length !== draft.bindings.length) await call('documents.setBindings', { versionId: draft.id, bindings: proposal.bindings as Binding[] });
     await call('documents.publishTemplateVersion', { versionId: draft.id });

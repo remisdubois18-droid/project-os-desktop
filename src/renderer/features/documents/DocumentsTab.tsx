@@ -5,7 +5,7 @@ import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model'
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
-import { callIfAllowed } from '../../components/permissions';
+import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
@@ -52,9 +52,14 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSumma
  * `demande` : bouton « Vérifier les fichiers modifiés » — chaque copie est relue en entier ; sans nouvelle version, le
  * message le dit et rappelle qu'une copie verrouillée par l'éditeur n'est pas relue (elle est passée sans erreur :
  * relecture du correctif du 2026-10-16, « aucune modification » aurait été faux). Un refus du service (document que le relevé n'a pas pu enregistrer) est affiché tel quel.
+ *
+ * Doc-B3 (accord PA-4 : garde du commit SD `cb6a028d9` reprise à la ligne près) : le relevé `retour`, que personne n'a
+ * demandé, ne part que si le compte a le droit « oui » de relever le projet (lu sans trace, `permissionFor`) ; sinon aucun
+ * appel, donc aucun refus inscrit au Journal pour un compte qui ne fait que lire.
  */
 export async function syncExternalChanges(projectId: string, trigger: 'retour' | 'demande', toast: Pick<ReturnType<typeof useToast>, 'success' | 'info' | 'error'>): Promise<void> {
   try {
+    if (trigger === 'retour' && (await permissionFor('documents.syncExternal', projectId)) !== 'yes') return;
     const recorded = await call('documents.syncExternal', trigger === 'retour' ? { projectId, automatic: true } : { projectId });
     for (const r of recorded) toast.success(`${r.ref} : modification hors application enregistrée comme version ${r.version}`);
     if (trigger === 'demande' && recorded.length === 0) toast.info('Vérification faite : aucune nouvelle version enregistrée. Une copie encore ouverte ou verrouillée dans l’éditeur du poste n’a pas pu être relue : fermez-la, puis relancez la vérification.');
@@ -84,8 +89,8 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   /** Modèle choisi pour ouvrir « Générer un document » directement (modèle d'exemple ajouté). */
   const [generateWith, setGenerateWith] = useState<string | null>(null);
   /**
-   * Doc-B2 : choix « Créer un livrable », titre proposé à la génération, puis livrable généré sélectionné ; sa page (`DocumentView`)
-   * porte « Modifier dans Project OS » (un seul éditeur natif, avec ses gardes).
+   * Doc-B2 : choix « Créer un livrable », titre proposé à la génération, puis livrable généré sélectionné ; Doc-B3 : sa page
+   * (`DocumentView`, `openNative`) ouvre d'office son éditeur natif (un seul, avec ses gardes).
    */
   const [deliverable, setDeliverable] = useState<{ step: 'choose' } | { step: 'generate'; title: string } | { step: 'generated'; documentId: string; title: string } | null>(null);
   const canAdd = writable && typesWithTrait(ctx.method.definition, 'document').length > 0;
@@ -155,10 +160,10 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             <>
               {deliverable?.step === 'generated' && deliverable.documentId === current && (
                 <p className="banner banner-info small" role="status" data-deliverable-generated>
-                  « {deliverable.title} » est généré. Pour compléter les valeurs signalées « [Valeur absente : …] », cliquez « Modifier dans Project OS » sur la page du document.
+                  « {deliverable.title} » est généré et ouvert ci-dessous dans Project OS. Cliquez « Modifier dans Project OS » sous le document pour rédiger les sections laissées « à rédiger » et compléter les valeurs signalées « [Valeur absente : …] », puis enregistrez une nouvelle version.
                 </p>
               )}
-              <DocumentView key={current} documentId={current} ctx={ctx} />
+              <DocumentView key={current} documentId={current} ctx={ctx} openNative={deliverable?.step === 'generated' && deliverable.documentId === current} />
             </>
           ) : (
             <>
