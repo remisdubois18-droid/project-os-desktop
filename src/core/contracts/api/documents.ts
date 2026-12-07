@@ -680,9 +680,92 @@ export interface SearchHit {
   excerpt: string | null;
 }
 
+/* ------------------------------------------------------------------ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
+
+/**
+ * Bornes de l'édition dans Project OS (choix réversibles). `fileBytes` : un DOCX plus gros n'est pas proposé à l'édition (il reste
+ * consultable et modifiable dans l'éditeur du poste) ; `blocks`, `rows`, `columns`, `text` : bornes d'une demande d'enregistrement,
+ * contrôlées avant toute lecture du fichier.
+ */
+export const NATIVE_LIMITS = { fileBytes: 16 * 1024 * 1024, blocks: 2000, rows: 2000, columns: 30, text: 20_000 } as const;
+
+/** Formats d'export d'une version rédigée dans Project OS, écrits sans programme tiers (`documents.exportNative`). */
+export const NATIVE_EXPORT_FORMATS = ['docx', 'pdf'] as const;
+export type NativeExportFormat = (typeof NATIVE_EXPORT_FORMATS)[number];
+
+/**
+ * Passage d'un paragraphe libre : texte et mise en forme simple (gras, italique, souligné ; une seule à la fois). L'écran le
+ * réécrit avec les marques de l'éditeur riche (`**gras**`, `*italique*`, `++souligné++`).
+ */
+export interface NativeSpan {
+  kind: 'text' | 'strong' | 'em' | 'u';
+  text: string;
+}
+
+/**
+ * Valeur reliée à une donnée du projet (contrôle de contenu `pos:` posé par la génération) : `key` est la clé de l'écart
+ * (`documents.divergences`, même règle `valueKey`) ; `text` le texte actuel dans le document.
+ */
+export interface NativeLink {
+  key: string;
+  text: string;
+  /** Vrai : la valeur est encore le marqueur visible d'une valeur absente (à saisir par une personne). */
+  missing: boolean;
+}
+
+/**
+ * Bloc d'une version lue par `documents.readNative` (sous-ensemble DOCX écrit par la bibliothèque générique : titre, intertitre,
+ * champ « libellé : valeur », paragraphe, tableau). `links` : valeurs reliées du bloc, dans l'ordre. Un contenu hors de ce
+ * sous-ensemble (image, style, révision, commentaire, champ calculé, cellule fusionnée…) est un bloc `locked` : montré, gardé tel
+ * quel à l'enregistrement, jamais modifié par Project OS ; `reason` dit pourquoi.
+ */
+export type NativeBlock =
+  | { kind: 'title' | 'heading'; text: string; links: NativeLink[] }
+  | { kind: 'field'; label: string; text: string; links: NativeLink[] }
+  | { kind: 'text'; text: string; links: NativeLink[]; spans: NativeSpan[] }
+  | { kind: 'table'; columns: string[]; rows: { cells: string[]; links: NativeLink[][] }[] }
+  | { kind: 'locked'; reason: string; preview: string };
+
+/** Résultat de `documents.readNative`. */
+export interface NativeDocument {
+  documentId: string;
+  versionId: string;
+  version: number;
+  /** Dernière version du document : à rendre comme `baseVersion` à l'enregistrement. */
+  latestVersion: number;
+  fileName: string;
+  title: string;
+  /** Vrai si la version peut être modifiée dans Project OS ; sinon `refusal` dit pourquoi, et `blocks` est vide. */
+  editable: boolean;
+  refusal: string | null;
+  blocks: NativeBlock[];
+}
+
 /* ------------------------------------------------------------------ Paramètres */
 
 const text = (max: number) => z.string().trim().max(max);
+/** Texte d'un bloc édité dans Project OS : jamais rogné (les espaces saisis sont gardés), borné. */
+const nativeText = z.string().max(NATIVE_LIMITS.text, `Un bloc dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`);
+/** Rang d'un bloc (ou d'une ligne de tableau) dans la version de départ lue par `documents.readNative`. */
+const nativeFrom = z.number().int().min(0).max(NATIVE_LIMITS.blocks * 2);
+/**
+ * Bloc envoyé à `documents.saveNativeVersion`. `keep` : bloc de la version de départ gardé tel quel (obligatoire pour un bloc
+ * `locked`). `from` : bloc de départ modifié (ses valeurs reliées gardent leur lien quand le texte fixe autour d'elles est
+ * inchangé) ; absent : bloc nouveau. `marks` (paragraphe) : le texte porte les marques de l'éditeur riche.
+ */
+const nativeEditBlockSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('keep'), from: nativeFrom }),
+  z.strictObject({ kind: z.enum(['title', 'heading']), text: nativeText, from: nativeFrom.optional() }),
+  z.strictObject({ kind: z.literal('field'), label: nativeText, text: nativeText, from: nativeFrom.optional() }),
+  z.strictObject({ kind: z.literal('text'), text: nativeText, marks: z.boolean().optional(), from: nativeFrom.optional() }),
+  z.strictObject({
+    kind: z.literal('table'),
+    from: nativeFrom.optional(),
+    columns: z.array(nativeText).min(1).max(NATIVE_LIMITS.columns),
+    rows: z.array(z.strictObject({ cells: z.array(nativeText).max(NATIVE_LIMITS.columns), from: nativeFrom.optional() })).max(NATIVE_LIMITS.rows, `Un tableau compte au plus ${NATIVE_LIMITS.rows} lignes.`),
+  }),
+]);
+export type NativeEditBlock = z.infer<typeof nativeEditBlockSchema>;
 const pathParam = z.string().min(1).max(4096);
 /**
  * Nom d'emplacement : même grammaire que `SLOT_NAME_PATTERN` de `core/documents/wordml.ts` (un essai les compare) — toute lettre
@@ -973,6 +1056,45 @@ export const documentsParams = {
    * non valide est refusé (`VALIDATION`, message en français), jamais rendu « au mieux ». Lecture seule, non captée.
    */
   'documents.readDiagram': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  /**
+   * D-288 (Doc-A, ajout) — **lit en blocs** une version d'un document Word (`.docx`, la dernière par défaut) pour la modifier dans
+   * Project OS : titre, intertitres, champs « libellé : valeur », paragraphes, tableaux (le sous-ensemble écrit par la bibliothèque
+   * générique). Tout autre contenu est un bloc `locked` avec son motif. Fichier contrôlé par son empreinte, borné
+   * (`NATIVE_LIMITS.fileBytes`) ; un fichier d'un autre format, trop gros ou illisible rend `editable: false` avec la raison (jamais
+   * un refus pour un document lisible : la page le montre). Lecture seule, non captée.
+   */
+  'documents.readNative': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  /**
+   * D-288 (Doc-A, ajout) — **enregistre une nouvelle version** d'un document Word modifié dans Project OS. Modèle de
+   * `documents.saveDiagramVersion` : `baseVersion` (dernière version que l'écran a vue) est **exigée** ; si une version plus récente
+   * existe, rien n'est écrit (`CONFLICT`, `details.latestVersion`). `sourceVersion` (facultatif, défaut `baseVersion`) : version d'où
+   * part le brouillon, à laquelle renvoient les `from` — reprise d'un brouillon refusé : il s'enregistre **après** la version arrivée,
+   * qui reste intacte. Chaque bloc `locked` de la version de départ doit être gardé (`keep`) une fois ; un rang n'est repris qu'une
+   * fois. Le fichier est écrit par le service (paquet de départ, seule la partie principale réécrite ; blocs gardés à l'octet) :
+   * version DOCX immuable, les précédentes restent. Une copie de travail modifiée hors de l'application est d'abord conservée comme
+   * version, comme pour `documents.importVersion`. Se journalise sous `documents.recordVersion` ; Journal : « Version N modifiée
+   * dans Project OS ».
+   */
+  'documents.saveNativeVersion': z.strictObject({
+    documentId: idSchema,
+    baseVersion: z.number({ error: 'La version de départ du document est exigée.' }).int().min(1),
+    sourceVersion: z.number().int().min(1).optional(),
+    blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks, `Un document compte au plus ${NATIVE_LIMITS.blocks} blocs.`),
+    note: text(2000).optional(),
+  }),
+  /**
+   * D-288 (Doc-A, ajout) — **exporte** une version d'un document Word sans programme tiers : `docx`, copie à l'identique du fichier
+   * de la version (empreinte contrôlée) ; `pdf`, imprimé par le port d'impression de l'application depuis ses blocs (refus expliqué si
+   * la version contient un bloc hors du sous-ensemble : « Exporter en PDF… » par le convertisseur reste proposé). Fichier dérivé hors
+   * de l'espace, jamais une nouvelle version ; destination : mêmes refus que `documents.exportPdf` (R-41). Lecture seule, non captée.
+   */
+  'documents.exportNative': z.strictObject({
+    documentId: idSchema,
+    versionId: idSchema.optional(),
+    format: z.enum(NATIVE_EXPORT_FORMATS),
+    targetPath: pathParam,
+    overwrite: z.boolean().optional(),
+  }),
   /**
    * SCHEMAS — **exporte** une version d'un schéma (la dernière par défaut) en SVG, `.vsdx` ou PDF. Le fichier est produit **par le service
    * depuis la version rangée**, relue et validée : rien de ce que l'écran affiche n'est envoyé. SVG : écrivain du noyau. `.vsdx` : écrivain
@@ -1338,6 +1460,10 @@ export interface DocumentsResults extends DocumentsExportsResults {
   'documents.saveDiagramVersion': DocumentDetail;
   /** SCHEMAS : version lue (`version`), dernière version du document (`latestVersion`, à rendre comme `baseVersion`), contenu validé, plan textuel. */
   'documents.readDiagram': { documentId: string; versionId: string; version: number; latestVersion: number; title: string; content: AnyDiagramModel; outline: string };
+  /** D-288 (Doc-A) : version lue en blocs ; le document avec sa nouvelle version ; fichier exporté (`engine` : « Project OS »). */
+  'documents.readNative': NativeDocument;
+  'documents.saveNativeVersion': DocumentDetail;
+  'documents.exportNative': { path: string; format: NativeExportFormat; version: number; sha256: string; size: number; replaced: boolean; engine: string };
   /** SCHEMAS : fichier écrit, format, version exportée, empreinte, taille ; `replaced` : un fichier existant confirmé a été remplacé. */
   'documents.exportDiagram': { path: string; format: DiagramExportFormat; version: number; sha256: string; size: number; replaced: boolean };
   'documents.exportDiagramPng': { path: string; format: 'png'; version: number; width: number; height: number; sha256: string; size: number; replaced: boolean };

@@ -29,6 +29,14 @@ export function ExportPdfAction({ documentId, versionId, version, fileName, titl
     if (!target) return;
     await run(() => call('documents.exportPdf', { documentId, versionId, targetPath: target.path, overwrite: target.replaceConfirmed }), (r) => `Version ${r.version} exportée en PDF par ${r.converter}${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}`);
   };
+  // D-288 (Doc-A, ajout) : un document Word du sous-ensemble de Project OS s'imprime en PDF sans LibreOffice (refus expliqué sinon).
+  const exportInternal = async () => {
+    const target = await run(() =>
+      call('shell.chooseSaveTarget', { title: `Exporter en PDF la version ${version}`, defaultPath: `${portableFileName(title, 'Document', 120)} v${version}.pdf`, filters: [{ name: 'PDF (.pdf)', extensions: ['pdf'] }] }),
+    );
+    if (!target) return;
+    await run(() => call('documents.exportNative', { documentId, versionId, format: 'pdf', targetPath: target.path, overwrite: target.replaceConfirmed }), (r) => `Version ${r.version} exportée en PDF par ${r.engine}, sans programme tiers${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}`);
+  };
   const preview = async () => {
     const r = await run(() => call('documents.previewPdf', { documentId, versionId }));
     // L'ouverture directe n'est permise que pour les fichiers de l'espace (EC-32) : le PDF d'aperçu, hors de l'espace, est
@@ -43,6 +51,11 @@ export function ExportPdfAction({ documentId, versionId, version, fileName, titl
       <Button size="sm" disabled={busy || !supported} onClick={() => void exportTo()} data-export-pdf={version} title={supported ? 'Fichier PDF écrit par LibreOffice (à installer à part, gratuit) ; ce n’est pas une nouvelle version' : why}>
         Exporter en PDF…
       </Button>
+      {/\.docx$/i.test(fileName) && (
+        <Button size="sm" disabled={busy} onClick={() => void exportInternal()} data-export-pdf-internal={version} title="PDF imprimé par Project OS depuis le texte et les tableaux du document, sans LibreOffice ; un document avec image, style ou révision est refusé (utilisez alors « Exporter en PDF… »)">
+          PDF sans LibreOffice…
+        </Button>
+      )}
       {!supported && <span className="muted small">{why}</span>}
     </>
   );

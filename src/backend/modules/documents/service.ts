@@ -88,6 +88,16 @@ import { CONVERTED_PIECES } from './conversions';
 import { assertFolderWritable, resolveDocumentPath, whereMissing, type FolderChangeGuard } from './folder';
 import { writeLibraryPackage } from './docx';
 import { isToolCapacityError, MAX_DOCUMENT_BYTES, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
+// D-288 (Doc-A, ajout) : édition en blocs d'un document Word (lecture du paquet, réécriture de la seule partie principale).
+import { checkMainType, encodeLike, invalidPackage, packageBytes, parsePart as parsePackagePart, readEntries as readPackageEntries, type Entry } from './package';
+import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, readNativeBody, type NativeBody } from '../../../core/documents/wordml';
+import { nativePrintDocument, printedBy, type PrintDocument } from '../../../core/documents/print-html';
+import type { XmlDocument } from '../../../core/documents/xml';
+import { NATIVE_LIMITS, type NativeDocument, type NativeEditBlock } from '../../../core/contracts/api/documents';
+
+import { MAIN_PART_NAME as NATIVE_MAIN_PART } from '../../../core/documents/wordml-build';
+/** Type « document Word sans macros » (le seul que l'éditeur natif réécrit). */
+const NATIVE_DOCUMENT_MAIN = `application/vnd.openxmlformats-officedocument.wordprocessingml.${'document'}` + '.main+xml';
 import { stripOutboundCopy } from './pptx-outbound';
 import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
@@ -4055,6 +4065,149 @@ export class DocumentService {
     } finally {
       for (const f of discard) removeTemp(f);
     }
+  }
+
+  /* ============================================================ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
+
+  /**
+   * Paquet et corps lus d'une version Word (`.docx`) pour l'éditeur natif : empreinte contrôlée (`versionFile`), taille bornée
+   * (`NATIVE_LIMITS.fileBytes`) avant toute lecture, type de la partie principale « document Word ». Un refus est rendu comme
+   * raison (`refusal`) : la page montre pourquoi la version n'est pas modifiable ici, sans erreur.
+   */
+  private nativeSource(documentId: string, versionId?: string): { file: { path: string; version: number; fileName: string; id: string }; package?: { entries: Entry[]; main: Entry; doc: XmlDocument; body: NativeBody }; refusal: string | null } {
+    const rows = this.versionRows(documentId);
+    const row = versionId ? rows.find((r) => r.id === versionId) : rows[rows.length - 1];
+    const v = this.versionFile(documentId, versionId);
+    const file = { path: v.path, version: v.version, fileName: v.fileName, id: row!.id };
+    if (extname(v.fileName).toLowerCase() !== '.docx') return { file, refusal: 'Seul un document Word (.docx) se modifie dans Project OS. Utilisez « Ouvrir pour modifier » pour ce fichier.' };
+    const size = statSync(v.path).size;
+    if (size > NATIVE_LIMITS.fileBytes) return { file, refusal: `Ce document dépasse ${NATIVE_LIMITS.fileBytes / 1024 / 1024} Mio : il se modifie dans l’éditeur du poste (« Ouvrir pour modifier »).` };
+    try {
+      const invalid = invalidPackage('un document Word (.docx)');
+      const entries = readPackageEntries(v.path, invalid, ['[Content_Types].xml', NATIVE_MAIN_PART]);
+      checkMainType(entries, NATIVE_MAIN_PART, [NATIVE_DOCUMENT_MAIN], 'un document Word (.docx)', 'document Word sans macros', invalid);
+      const main = entries.find((e) => e.name === NATIVE_MAIN_PART)!;
+      const doc = parsePackagePart(main, invalid);
+      return { file, package: { entries, main, doc, body: readNativeBody(doc) }, refusal: null };
+    } catch (e) {
+      if (!PosError.is(e)) throw e;
+      return { file, refusal: `Ce fichier ne peut pas être lu en blocs : ${e.message}` };
+    }
+  }
+
+  /** `documents.readNative` : blocs d'une version (dernière par défaut) ; lecture seule. */
+  readNative(p: { documentId: string; versionId?: string | undefined }): NativeDocument {
+    const c = this.docContext(p.documentId);
+    const src = this.nativeSource(p.documentId, p.versionId);
+    const latest = this.nextVersion(p.documentId) - 1;
+    const head = { documentId: p.documentId, versionId: src.file.id, version: src.file.version, latestVersion: latest, fileName: src.file.fileName, title: c.item.title };
+    if (!src.package) return { ...head, editable: false, refusal: src.refusal, blocks: [] };
+    return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(src.package.body) };
+  }
+
+  /**
+   * Relecture R1 : la copie de travail modifiée hors de Project OS (éditeur du poste) pendant la saisie a été relevée comme version
+   * `recorded` (opération « Relire » à part, lancée par le gestionnaire avant l'enregistrement) : c'est une version concurrente.
+   * Le brouillon n'est pas enregistré par-dessus (il repartirait de la version de départ et la version courante perdrait la
+   * modification) : refus `CONFLICT` avec `latestVersion`, qui ouvre la reprise de l'écran (voir la version, enregistrer le
+   * brouillon après elle, ou l'abandonner).
+   */
+  nativeExternalConflict(baseVersion: number, recorded: number): PosError {
+    return new PosError(
+      'CONFLICT',
+      `La copie de travail de ce document a été modifiée hors de Project OS (éditeur du poste) : cette modification vient d’être enregistrée comme version ${recorded}. Votre brouillon n’a pas été enregistré : il est gardé à l’écran ; comparez avec la version ${recorded}, puis enregistrez-le comme version suivante ou abandonnez-le.`,
+      { baseVersion, latestVersion: recorded, external: true },
+    );
+  }
+
+  /**
+   * `documents.saveNativeVersion` : modèle de `saveDiagramVersion` (refus `CONFLICT` sur `baseVersion`, une transaction, opération
+   * « enregistrer une version »). Une copie de travail modifiée hors application est relevée d'abord par le gestionnaire, comme
+   * version à part (`nativeExternalConflict`) ; si elle change encore entre ce relevé et l'enregistrement, rien n'est écrit (refus
+   * `CONFLICT`, à réessayer). Le fichier est le paquet de la version de départ dont seule la partie principale est réécrite
+   * (`applyNativeEdits`) ; texte de recherche lu par l'adaptateur DOCX.
+   */
+  saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined }): DocumentDetail {
+    const written: string[] = [];
+    try {
+      // Copie de travail relue (refus si elle est illisible, verrouillée par un éditeur) : elle sera remplacée par la version.
+      const releve = this.prepareReleve(p.documentId, 'refuse');
+      if (releve) removeTemp(releve.staged.path);
+      this.inOneInstant(() => {
+        const c = this.docContext(p.documentId);
+        this.assertDocWritable(c);
+        if (!c.details || extname(c.details.working_path).toLowerCase() !== '.docx') {
+          throw new PosError('VALIDATION', 'Ce document n’est pas un document Word (.docx) : il ne se modifie pas dans Project OS.');
+        }
+        if (releve) {
+          throw new PosError('CONFLICT', 'La copie de travail de ce document vient d’être modifiée hors de Project OS (éditeur du poste) : rien n’a été enregistré. Votre brouillon est gardé à l’écran : enregistrez-le de nouveau ; la modification faite hors de Project OS sera d’abord enregistrée comme version à part.', { baseVersion: p.baseVersion });
+        }
+        const next = this.nextVersion(c.item.id);
+        const latest = next - 1;
+        if (!Number.isInteger(p.baseVersion) || p.baseVersion !== latest) {
+          const by = this.versionRows(c.item.id).find((r) => Number(r.version) === latest)?.created_by;
+          throw new PosError(
+            'CONFLICT',
+            p.baseVersion < latest
+              ? `La version ${latest}${by ? ` (ajoutée par ${by})` : ''} est plus récente que la version ${p.baseVersion} que vous modifiez : rien n’a été enregistré. Votre brouillon est gardé à l’écran : comparez avec la version ${latest}, puis enregistrez-le comme version suivante ou abandonnez-le.`
+              : `La version ${p.baseVersion} de ce document n’existe pas (dernière version : ${latest}) : rien n’a été enregistré.`,
+            { baseVersion: p.baseVersion, latestVersion: latest },
+          );
+        }
+        const sourceNumber = p.sourceVersion ?? p.baseVersion;
+        if (sourceNumber > latest) throw new PosError('VALIDATION', `La version de départ ${sourceNumber} n’existe pas : rien n’a été enregistré.`);
+        const sourceRow = this.versionRows(c.item.id).find((r) => Number(r.version) === sourceNumber);
+        if (!sourceRow) throw new PosError('NOT_FOUND', `La version ${sourceNumber} est introuvable : rien n’a été enregistré.`);
+        const src = this.nativeSource(c.item.id, sourceRow.id);
+        if (!src.package) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
+        const { entries, main, doc, body } = src.package;
+        const xml = nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks));
+        const content = packageBytes(entries.map((e) => (e === main ? { name: e.name, data: encodeLike(e, xml) } : e)), ['[Content_Types].xml']);
+        const text = this.nativeText(content);
+        const origin = sourceNumber === latest ? 'Modifiée dans Project OS' : `Modifiée dans Project OS à partir de la version ${sourceNumber}`;
+        const plans: VersionPlan[] = [this.planFileVersion(c.item, c.details, content, 'imported', text, [origin, p.note].filter(Boolean).join(' — '), next)];
+        this.declareVersions(c.project.id, c.item.id, plans);
+        for (const plan of plans) this.writeVersion(plan, c.details, written);
+        // Action d'historique existante (comme `saveDiagramVersion`) : connue du filtrage des lecteurs partiels (relecture R6).
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${next} modifiée dans Project OS`, { ref: c.item.ref, version: next, from: sourceNumber });
+      });
+      return this.get(p.documentId);
+    } catch (e) {
+      for (const f of written) removeQuietly(f);
+      throw e;
+    }
+  }
+
+  /** Texte de recherche d'un paquet écrit par l'éditeur natif : lu par l'adaptateur DOCX (règle de `textOf`), depuis une copie temporaire. */
+  private nativeText(content: Buffer): string {
+    const dir = mkdtempSync(join(tmpdir(), 'pos-natif-'));
+    try {
+      const file = join(dir, 'version.docx');
+      writeFileSync(file, content);
+      return this.textOf(file);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * Version à exporter sans programme tiers (`documents.exportNative`) : fichier contrôlé ; pour le PDF, document imprimable
+   * construit depuis ses blocs (refus si un bloc est verrouillé : il ne serait pas imprimé fidèlement).
+   */
+  nativeExport(documentId: string, versionId: string | undefined, format: 'docx' | 'pdf'): { path: string; version: number; fileName: string; sha256: string; print?: PrintDocument } {
+    const c = this.docContext(documentId);
+    if (format === 'docx') {
+      const v = this.versionFile(documentId, versionId);
+      if (extname(v.fileName).toLowerCase() !== '.docx') throw new PosError('UNSUPPORTED', `Export en DOCX : la version ${v.version} n’est pas un document Word (.docx).`);
+      return { path: v.path, version: v.version, fileName: v.fileName, sha256: v.sha256 };
+    }
+    const src = this.nativeSource(documentId, versionId);
+    if (!src.package) throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : ${src.refusal ?? 'version illisible.'}`);
+    const locked = src.package.body.blocks.find((b) => b.parsed.kind === 'locked');
+    if (locked && locked.parsed.kind === 'locked') {
+      throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : la version ${src.file.version} contient un passage que Project OS n’imprime pas fidèlement (${locked.parsed.reason}). Utilisez « Exporter en PDF… » (LibreOffice), ou ouvrez le document dans l’éditeur du poste.`);
+    }
+    return { path: src.file.path, version: src.file.version, fileName: src.file.fileName, sha256: '', print: nativePrintDocument(c.item.title, nativeApiBlocks(src.package.body), printedBy(new Date())) };
   }
 
   /**
