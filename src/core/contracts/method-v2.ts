@@ -113,9 +113,11 @@ export type DeliverableCategory = z.infer<typeof DeliverableCategorySchema>;
  * - `file` (pièce obligatoire) : au moins une version de document déposée sur cet élément ;
  * - `version` (version identifiée) : une version validée (version en place au passage à « fait », D-Q6), sans version plus récente
  *   à examiner ; la version qui fait preuve est dite et gardée avec la décision ;
- * - `visa` (visas nominatifs) : sur la version visée (`visaOf` : `current` = version courante, valeur par défaut ; `validated` =
- *   version validée), un visa favorable ou favorable avec réserves, posé ou reçu et inscrit, de la personne attribuée à chacun des
- *   rôles de projet `visaRoles`. Le circuit de visa ne bloque toujours rien : c'est le contrôle du jalon, choisi ici, qui le lit.
+ * - `visa` (visas nominatifs) : la version identifiée (une version validée ; avec `visaOf: current`, aucune version plus récente à
+ *   examiner) et, sur la version visée (`visaOf` : `current` = version courante, valeur par défaut ; `validated` = version validée,
+ *   une version plus récente n'y change rien), un visa favorable ou favorable avec réserves, posé ou reçu et inscrit, de la personne
+ *   attribuée à chacun des rôles de projet `visaRoles`. Le circuit de visa ne bloque toujours rien : c'est le contrôle du jalon,
+ *   choisi ici, qui le lit.
  * Le membre n'agit que dans une version de méthode qui le porte : une version déjà publiée ne change pas.
  */
 export const EVIDENCE_LEVELS = ['state', 'file', 'version', 'visa'] as const;
