@@ -8,12 +8,16 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { carriedStateOf, readCalendars } from '../../src/backend/modules/workcal/read';
 import type { Item } from '../../src/core/contracts/entities';
 import { criticalPath } from '../../src/core/domain/critical-path';
 import { calendarFor, calendarsOf } from '../../src/core/domain/workcal-resolve';
+import { isWorkday } from '../../src/core/domain/workdays';
 import { buildGanttModel } from '../../src/renderer/features/projects/gantt/gantt-model';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { call, relayKit, type RelayKit } from './f3-montage';
+import { pathIn, setDay, takeAt } from './f3-retour-montage';
 
 const TODAY = '2026-12-07';
 
@@ -145,5 +149,67 @@ describe('jalons et dates manquantes', () => {
     await depends(p, b, a);
     expect(await ganttLate(p)).toEqual([]);
     expect(await portfolioKinds(p)).toEqual([[]]);
+  });
+});
+
+describe('informations partiellement accessibles : jours d’une personne (D-136 Q2)', () => {
+  // Paule et Sophie travaillent le samedi 12, pas l'équipe. A finit le samedi 12, B commence le samedi 12 : conflit sur leurs jours, aucun sur ceux de l'équipe.
+  it('un compte qui ne lit pas les jours des personnes compte sur ceux de l’équipe ; la personne en charge, sur les siens', async () => {
+    const admin = (await app.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
+    const sophie = await app.call('access.createAccount', { name: 'Sophie' });
+    const role = await app.call('access.createRole', { name: 'Un projet', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: p } }] });
+    await app.call('access.assign', { accountId: sophie.id, roleId: role.id, scope: { kind: 'project', projectId: p } });
+    const saturday = [{ from: '2026-12-12', to: '2026-12-12', part: 'day' as const }];
+    await app.call('workcal.setPerson', { account: null, name: 'Paule', rhythms: [], off: [], worked: saturday });
+    await app.call('workcal.setPerson', { account: sophie.id, name: null, rhythms: [], off: [], worked: saturday });
+    const refs: Record<string, string> = {};
+    for (const who of ['Paule', 'Sophie']) {
+      const a = await action(p, `Préparer (${who})`, '2026-12-10', '2026-12-12', who);
+      const b = await action(p, `Basculer (${who})`, '2026-12-12', '2026-12-15');
+      await depends(p, b, a);
+      refs[b.ref] = who;
+    }
+    const byOwner = async () =>
+      Object.fromEntries((await app.call('portfolio.dependencies', { today: TODAY, projectId: p })).edges.map((e) => [refs[e.downstream.ref], e.conflicts.map((c) => c.kind)]));
+    // L'administrateur lit les jours des personnes : les deux samedis comptent.
+    expect(await byOwner()).toEqual({ Paule: ['upstream_after_start'], Sophie: ['upstream_after_start'] });
+    await app.call('access.selectAccount', { accountId: sophie.id });
+    await expect(app.call('workcal.people')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // Sophie ne lit pas les jours de Paule : ceux de l'équipe (aucun conflit, rien de Paule n'apparaît) ; ses propres jours lui servent.
+    expect(await byOwner()).toEqual({ Paule: [], Sophie: ['upstream_after_start'] });
+    await app.call('access.selectAccount', { accountId: admin.id });
+    expect(await byOwner()).toEqual({ Paule: ['upstream_after_start'], Sophie: ['upstream_after_start'] });
+  });
+});
+
+describe('projet tenu par un prêt : jours portés (CAL-i)', () => {
+  let kit: RelayKit | undefined;
+  afterEach(() => {
+    kit?.env.cleanup();
+    kit = undefined;
+  });
+
+  it('chez l’emprunteuse, le jour fermé chez le prêteur reste chômé pour le lien, alors que ses propres jours le comptent travaillé', async () => {
+    kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
+    const P = kit.seed.projectId;
+    // A finit le jeudi 24 décembre 2026, B commence le jeudi 24 (le projet de départ a d'autres dépendances : seule celle-ci est lue).
+    const a = await call(kit.paul.app, 'items.create', { projectId: P, typeKey: 'action', title: 'Préparer', fields: { debut: '2026-12-21', echeance: '2026-12-24' } });
+    const b = await call(kit.paul.app, 'items.create', { projectId: P, typeKey: 'action', title: 'Basculer', fields: { debut: '2026-12-24', echeance: '2026-12-29' } });
+    type Edge = { downstream: { ref: string }; conflicts: { kind: string }[] };
+    const kinds = async (s: RelayKit['paul']) =>
+      ((await call(s.app, 'portfolio.dependencies', { today: '2026-08-02', projectId: P })).edges as Edge[]).filter((e) => e.downstream.ref === b.ref).map((e) => e.conflicts.map((c) => c.kind));
+    await call(kit.paul.app, 'links.create', { projectId: P, fromId: b.id, toId: a.id, kind: 'depends_on' });
+    expect(await kinds(kit.paul)).toEqual([['upstream_after_start']]);
+    // Paul ferme le jeudi 24 : le jour en cause est chômé, plus de conflit chez lui.
+    await call(kit.paul.app, 'workcal.setTeam', { rhythm: null, closed: [{ from: '2026-12-24', to: '2026-12-24', part: 'day' }], worked: [], alsaceMoselle: false, holidaysOff: [] });
+    expect(await kinds(kit.paul)).toEqual([[]]);
+    const gift = await call(kit.paul.app, 'projectfile.give', { projectId: P, plain: true, to: 'Marie', until: '2026-11-20' });
+    setDay(kit, '2026-08-02');
+    await takeAt(pathIn(kit, gift), kit.marie);
+    const db = kit.marie.app.requireSession().db;
+    expect(carriedStateOf(db, P)).toBe('carried');
+    // Les jours de Marie (départ) comptent le 24 travaillé ; le projet prêté se compte pourtant avec les jours portés : aucun conflit, comme chez Paul.
+    expect(isWorkday(calendarFor(null, readCalendars(db)).calendar, '2026-12-24')).toBe(true);
+    expect(await kinds(kit.marie)).toEqual([[]]);
   });
 });
