@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { choosePublicDisplay, isMainWindowSender, parsePublicState, PUBLIC_STATE_CHANNEL, PublicScreenRelay, type PublicState } from '../../src/main/public-screen';
+import { choosePublicDisplay, isMainWindowSender, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type PublicState } from '../../src/main/public-screen';
 
 const state = (over: Partial<PublicState> = {}): PublicState => ({
   titre: 'Hébergement',
@@ -194,5 +194,57 @@ describe('préload de l’écran public', () => {
   it('la page publique n’importe ni App ni le client d’API', () => {
     const src = readFileSync('src/renderer/public.tsx', 'utf8');
     expect(src).not.toMatch(/from '\.\/App'|api\/client|projectOs/);
+  });
+});
+
+describe('mandat D-288, tranche B-1 (L2bis-D8) : écran de projection débranché puis rebranché', () => {
+  const d = (id: number, x: number) => ({ id, bounds: { x, y: 0, width: 1920, height: 1080 } });
+  it('écran de la fenêtre publique débranché : repliée (jamais laissée en plein écran sur un écran absent)', () => {
+    expect(planDisplayChange([d(1, 0)], 1, { ecran: 2, replie: false })).toEqual({ action: 'replier' });
+    // Un autre écran disparaît (pas celui de la projection) : rien ne bouge.
+    expect(planDisplayChange([d(1, 0), d(2, 1920)], 1, { ecran: 2, replie: false })).toEqual({ action: 'aucune' });
+  });
+  it('écran rebranché : la fenêtre repliée retourne en plein écran sur l’écran de projection, choisi comme à l’ouverture', () => {
+    expect(planDisplayChange([d(1, 0), d(2, 1920)], 1, { ecran: null, replie: true })).toEqual({ action: 'placer', display: d(2, 1920) });
+    expect(planDisplayChange([d(1, 0), d(3, 3840), d(2, 1920)], 1, { ecran: null, replie: true })).toEqual({ action: 'placer', display: d(2, 1920) });
+    // Ouverte sans second écran, puis projecteur branché : elle s'y place aussi.
+    expect(planDisplayChange([d(1, 0), d(2, 1920)], 1, { ecran: null, replie: false })).toEqual({ action: 'placer', display: d(2, 1920) });
+  });
+  it('toujours un seul écran : rien (la fenêtre reste ordinaire sur l’écran de la console)', () => {
+    expect(planDisplayChange([d(1, 0)], 1, { ecran: null, replie: true })).toEqual({ action: 'aucune' });
+    expect(planDisplayChange([], 1, { ecran: null, replie: true })).toEqual({ action: 'aucune' });
+  });
+  it('état dit à la console : plein écran, fenêtre ordinaire ou repliée', () => {
+    expect(publicScreenMode({ ecran: 2, replie: false })).toBe('plein-ecran');
+    expect(publicScreenMode({ ecran: null, replie: false })).toBe('fenetre');
+    expect(publicScreenMode({ ecran: null, replie: true })).toBe('replie');
+  });
+});
+
+describe('mandat D-288, tranche B-1 (L2bis-D1, D7) : touches de la fenêtre publique', () => {
+  const k = (key: string, over: Partial<{ type: string; isAutoRepeat: boolean; control: boolean; alt: boolean; meta: boolean }> = {}) => ({ type: 'keyDown', key, isAutoRepeat: false, ...over });
+  it('Espace et Échap : écran noir (inchangé depuis SCR-E4)', () => {
+    expect(publicWindowKey(k(' '))).toEqual({ action: 'noir' });
+    expect(publicWindowKey(k('Escape'))).toEqual({ action: 'noir' });
+  });
+  it('télécommande (Page suivante, Page précédente, flèches, B) : relayée telle quelle à la console, seule à savoir ce qu’elle commande', () => {
+    for (const key of ['PageDown', 'PageUp', 'ArrowRight', 'ArrowLeft', 'b', '.', 'Home', 'End']) expect(publicWindowKey(k(key))).toEqual({ action: 'relayer', touche: key });
+    expect(PUBLIC_KEY_EVENT).toBe('publicScreen.key');
+    // Le nom est le même côté console (aucune dépendance de la fenêtre vers le principal : constante recopiée, vérifiée ici).
+    expect(readFileSync('src/renderer/features/meetings/SlidesPane.tsx', 'utf8')).toContain(`PUBLIC_KEY_EVENT = '${PUBLIC_KEY_EVENT}'`);
+  });
+  it('relâchement, répétition, combinaisons et noms démesurés : ignorés', () => {
+    expect(publicWindowKey(k('PageDown', { type: 'keyUp' }))).toBeNull();
+    expect(publicWindowKey(k('PageDown', { isAutoRepeat: true }))).toBeNull();
+    expect(publicWindowKey(k(' ', { isAutoRepeat: true }))).toBeNull();
+    expect(publicWindowKey(k('r', { control: true }))).toBeNull();
+    expect(publicWindowKey(k('F4', { alt: true }))).toBeNull();
+    expect(publicWindowKey(k('q', { meta: true }))).toBeNull();
+    expect(publicWindowKey(k(''))).toBeNull();
+    expect(publicWindowKey(k('x'.repeat(17)))).toBeNull();
+  });
+  it('le relais vers la console ne porte qu’un nom de touche : aucun état, aucune note', () => {
+    const r = publicWindowKey(k('PageDown'));
+    expect(Object.keys(r!).sort()).toEqual(['action', 'touche']);
   });
 });
