@@ -71,10 +71,11 @@ NOUVEAU-KLMN-3 ; écart EC-45 pour l'import et le journal, chantier M pour les c
 
 **Report Doc-E (mandat D-288, L2.3-o, 2026-12-07)** : colonnes M et D dans la matrice générée et à l'écran « Formats
 pris en charge ». M : `.docx` **partiel F2** (éditeur par blocs de la tranche Doc-A : titre, intertitres, champs,
-paragraphes et tableaux simples ; le reste verrouillé et gardé à l'identique ; commentaires et révisions d'un fichier
-reçu non listés) ; `.xlsx` et `.pptx` **écart bloquant** ; `.odt` à faire ; autres formats sans objet. D : `.docx`,
-`.xlsx`, `.pptx`, `.pdf`, `.odt` **partiel F3** (copie à l'identique de la tranche Doc-C). Preuves :
-`tests/integration/mandat-doc-e.test.ts`. Word, Excel et PowerPoint réels sous Windows non qualifiés (Q12).
+paragraphes et tableaux simples ; le reste verrouillé et gardé à l'identique ; commentaires et révisions : montrés
+verrouillés avec leur motif, ni acceptés ni refusés dans Project OS) ; `.xlsx` et `.pptx` **écart bloquant** ; `.odt` à
+faire ; autres formats sans objet. D : `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.odt` **partiel F3** (bouton « Exporter une
+copie… » de la version : copie à l'identique de la tranche Doc-C). Preuves : `tests/integration/mandat-doc-e.test.ts`,
+un essai par affirmation du détail de chaque case (relecture de la tranche, réserve R1). Word, Excel et PowerPoint réels sous Windows non qualifiés (Q12).
 
 **Report L-8 (intégration de la mission 3 de L, 2026-09-29)** : ODF à plat (`.fodt`, `.fods`, `.fodp`) et variantes
 à macros (`.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm`) couverts par le module Documents (macros jamais

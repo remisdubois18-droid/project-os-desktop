@@ -25,19 +25,25 @@ const DOC_E_FLOW = 'tests/integration/mandat-doc-e.test.ts';
 
 /**
  * « Modifier dans Project OS » d'un document Word (éditeur par blocs de la tranche Doc-A ; refus hors DOCX par le module) :
- * partiel, structure conservée (F2) ; le contenu hors du sous-ensemble est verrouillé et recopié à l'identique.
+ * partiel, structure conservée (F2) ; le contenu hors du sous-ensemble est verrouillé et recopié à l'identique. Les
+ * paragraphes qui portent un commentaire ou une révision sont montrés comme blocs verrouillés avec leur motif
+ * (`core/documents/wordml.ts`), jamais acceptés ni refusés (relecture de Doc-E, réserve R3). Chaque mot du détail a son essai
+ * dans `DOC_E_FLOW` (réserve R1) : valeur reliée gardée, version concurrente refusée puis reprise, refus au-delà de 16 Mio.
  */
 const DOCX_EDIT: OperationDeclaration = {
   state: 'covered',
   fidelity: 2,
   proofs: [DOC_E_FLOW],
-  partial: 'Titre, intertitres, champs, paragraphes et tableaux simples ; tout autre contenu reste verrouillé et gardé à l’identique ; commentaires et révisions d’un fichier reçu non listés.',
+  partial: 'Titre, intertitres, champs, paragraphes et tableaux simples ; tout autre contenu reste verrouillé et gardé à l’identique ; commentaires et révisions : montrés verrouillés avec leur motif, ni acceptés ni refusés dans Project OS.',
   detail: 'la version est lue en blocs dans Project OS, complétée puis enregistrée comme nouvelle version immuable ; la version précédente reste à l’octet, valeurs reliées gardées ; version concurrente refusée avec reprise ; au-delà de 16 Mio, refus expliqué',
 };
 
 /**
  * « Diffuser » (choix de la session, à confirmer, Q7) : copie à l'identique d'une version pour un destinataire, à
  * l'emplacement choisi, sans programme tiers (format `original` de la tranche Doc-C) ; aucun envoi par messagerie : partiel.
+ * Le geste est nommé comme à l'écran : bouton « Exporter une copie (.xlsx)… » de la ligne de la version (`ExportCopyAction`,
+ * extension de la version ; relecture de Doc-E, réserve R2). Chaque mot du détail a son essai dans `DOC_E_FLOW` (réserve R1) :
+ * destination hors de l'espace, remplacement confirmé, version altérée puis absente, présentation générée sans ses repères.
  * Partagé par les déclarations du module Documents et des conversions (PDF).
  */
 export function distributeCopy(extra = ''): OperationDeclaration {
@@ -45,7 +51,7 @@ export function distributeCopy(extra = ''): OperationDeclaration {
     state: 'covered',
     fidelity: 3,
     proofs: [DOC_E_FLOW],
-    partial: 'Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie.',
+    partial: 'Bouton « Exporter une copie… » de la version : copie à l’identique, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie.',
     detail: `copie de toute version dans son format, sans programme tiers : mêmes octets, empreinte contrôlée, jamais dans le dossier de l’espace, remplacement seulement confirmé ; version altérée ou absente refusée, rien d’écrit${extra}`,
   };
 }
