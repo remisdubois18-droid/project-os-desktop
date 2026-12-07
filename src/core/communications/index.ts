@@ -3,3 +3,4 @@ export * from './model';
 export * from './context';
 export * from './render';
 export * from './library';
+export * from './decision-request';
