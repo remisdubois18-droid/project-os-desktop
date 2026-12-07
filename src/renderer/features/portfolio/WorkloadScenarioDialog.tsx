@@ -7,6 +7,7 @@
  * Ouverte par « Simuler la reprise cette semaine » (EXT-C-b), le scénario A reçoit d'emblée la reprise de chaque élément que le serveur dit en retard.
  * Réaffectation (L4.9-c) : la personne se choisit parmi celles de l'unité (liste proposée) ; un autre nom reste permis, mais l'écran prévient.
  */
+import { plural } from '../../components/text';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
 import type { WorkloadScenarioChange, WorkloadScenarioResult } from '../../../core/contracts/api/portfolio';
@@ -24,7 +25,7 @@ const KIND_WORDS: Record<Kind, string> = { postpone: 'Reporter', reassign: 'Réa
 
 /** Libellé court d'un changement composé (l'élément par sa référence et son titre, lus dans les candidats rendus par le serveur). */
 function changeLabel(c: WorkloadScenarioChange, name: string, period: WorkloadPeriodKind): string {
-  if (c.kind === 'postpone') return `Reporter ${name} de ${c.workdays} jour${c.workdays > 1 ? 's' : ''} de travail`;
+  if (c.kind === 'postpone') return `Reporter ${name} de ${plural(c.workdays, 'jour', 'jours')} de travail`;
   if (c.kind === 'reassign') return c.percent && c.percent < 100 ? `Renfort de ${c.to} sur ${name} (${c.percent} %)` : `Réaffecter ${name} à ${c.to}`;
   const unitWord = period === 'week' ? (c.periods > 1 ? 'semaines' : 'semaine') : 'mois';
   return `Reprendre le retard de ${name} sur ${c.periods} ${unitWord}`;
