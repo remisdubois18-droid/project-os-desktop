@@ -117,6 +117,9 @@ describe('mandat-l4-4 — glissement simulé sur le serveur, en lecture seule', 
     expect(ferry.kept.map((k) => [k.title, k.text])).toEqual([['Relevé des locaux', 'terminé : non déplacé (ses dates réelles comptent), à vérifier']]);
     expect(ferry.endText).toBe('fin du projet : 28/12/2026 → 30/12/2026');
     expect(r.projects.map((p) => p.projectName)).toEqual(['Réseau', 'École Ferry']);
+    // Compte qui lit tout (« workcal.people ») : aucune mention de repli sur les jours de l'équipe.
+    expect(r.start.mention).toBeNull();
+    expect(r.notes.filter((n) => n.includes('non lus'))).toEqual([]);
     expect(r.links.find((l) => l.succ?.title === 'Câblage')).toMatchObject({ outcome: 'margin', crossProject: true });
     // S10-a : la source de chaque lien (projet qui le tient, date, auteur, type).
     expect(r.links.find((l) => l.succ?.title === 'Baies')!.source).toMatch(/^lien posé dans le projet École Ferry le \d\d\/\d\d\/\d{4}( par .+)? \(fin → début, 0 j\)$/);
@@ -126,6 +129,24 @@ describe('mandat-l4-4 — glissement simulé sur le serveur, en lecture seule', 
     expect(fingerprint(s.a)).toBe(print);
     expect(events(s.a)).toBe(before);
     expect((await s.a.call('items.get', { id: s.baies.id })).fields).toMatchObject({ debut: '2026-12-21', echeance: '2026-12-23' });
+  }, 60_000);
+
+  it('jours propres d’une personne, lus par le vrai `loadDueDays` : Claire travaille du lundi au mercredi, les Baies repartent le lundi 28/12 ; aucune mention de repli', async () => {
+    const s = await seeded();
+    const monToWed = { weeks: [[1, 2, 3].map((day) => ({ day, part: 'day' as const }))], anchor: null };
+    await s.a.call('workcal.setPerson', { account: null, name: 'Claire', rhythms: [{ from: '2026-01-05', rhythm: monToWed }], off: [], worked: [] });
+    const print = fingerprint(s.a);
+    const before = events(s.a);
+    const r = okOf(await simulate(s)).result;
+    // La Fibre (Marc, jours de l'équipe) finit le mercredi 23/12 ; jeudi 24 : Claire ne travaille pas ; vendredi 25 : férié.
+    expect(moves(r, 'Réseau')).toEqual([['Fibre', 'start', 3, '2026-12-17', '2026-12-23']]);
+    const baies = r.projects.find((p) => p.projectName === 'École Ferry')!.moves.find((m) => m.title === 'Baies')!;
+    expect([baies.after.start, baies.after.end]).toEqual(['2026-12-28', '2026-12-30']);
+    expect(baies.mention).toBeNull();
+    expect(r.start.mention).toBeNull();
+    expect(r.notes.filter((n) => n.includes('non lus'))).toEqual([]);
+    expect(fingerprint(s.a)).toBe(print);
+    expect(events(s.a)).toBe(before);
   }, 60_000);
 
   it('panne : aval supprimé entre-temps (dit « supprimé », la chaîne s’arrête) ; projet lié en échec (compté, jamais nommé) ; projet de départ en échec', async () => {
