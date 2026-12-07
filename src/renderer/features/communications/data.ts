@@ -210,15 +210,17 @@ export function useCommunicationContext(
   );
   // Tranche l3-5 (D-291 Q26) : avancement du jour sans les éditions diffusées des points qui ne portent aucun document attendu par la
   // méthode (même règle que le tableau de bord, `editionsOutOfProgress`) ; lecture permise seulement, en échec : rien n'est retiré.
+  // Relecture (constat 6) : sur un point choisi, l'avancement vient de ses valeurs figées : rien à lire.
   const editions = useQuery(
     async (): Promise<string[]> => {
+      if (choosing) return [];
       try {
         return [...editionIdsOf((await callIfAllowed('report.list', { projectId }, projectId)) ?? [])].sort();
       } catch {
         return [];
       }
     },
-    [projectId],
+    [projectId, choosing],
     (n) => n.some((x) => x.projectId === projectId && x.entityKind === 'report'),
   );
   const editionKey = (editions.data ?? []).join('\n');

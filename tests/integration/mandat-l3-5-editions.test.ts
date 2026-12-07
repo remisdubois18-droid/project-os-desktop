@@ -156,7 +156,7 @@ describe('mandat-l3-5 — une édition diffusée hors de la méthode ne compte p
     void stored;
   }, 120_000);
 
-  it('accès limité : Bob (actions seulement) — aucune édition dans `report.list`, aucun refus inscrit ; l’export BAO-16 ne lit pas les points sans droit', async () => {
+  it('accès limité : Bob (actions seulement) — aucune édition dans `report.list`, aucun refus inscrit ; export BAO-16 d’un compte sans la lecture des points : `report.list` non lu, aucun refus', async () => {
     const w = await world();
     await diffusePdf(w, w.point.id, 'e.pdf');
     const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
@@ -174,6 +174,28 @@ describe('mandat-l3-5 — une édition diffusée hors de la méthode ne compte p
     expect(list).toHaveLength(1);
     expect(list[0]!.editionDocumentIds).toBeUndefined();
     expect(denials(w)).toBe(n);
+    // Relecture, constat 10 — compte qui lit les éléments sans la lecture des points : l'export ne lit pas `report.list` (aperçu des droits d'abord), aucun refus inscrit.
+    await w.app.call('access.selectAccount', { accountId: camille.id });
+    const sans = await w.app.call('access.createAccount', { name: 'Sans points' });
+    const sansRole = await w.app.call('access.createRole', {
+      name: 'Éléments sans points',
+      // `report.list` est du groupe « Projets » : ce compte n'a que la lecture du projet lui-même.
+      permissions: [{ grant: { kind: 'capability', method: 'projects.get' }, scope }, { grant: { kind: 'group', group: 'items', nature: 'read' }, scope }, { grant: { kind: 'capability', method: 'documents.exportDashboard' }, scope }],
+    });
+    await w.app.call('access.assign', { accountId: sans.id, roleId: sansRole.id, scope });
+    await w.app.call('access.selectAccount', { accountId: sans.id });
+    const calls: string[] = [];
+    const real = w.app.call.bind(w.app);
+    (w.app as { call: unknown }).call = (m: string, prm: unknown) => {
+      calls.push(m);
+      return (real as (m: string, p: unknown) => Promise<unknown>)(m, prm);
+    };
+    const n2 = denials(w);
+    await w.app.call('documents.exportDashboard', { projectId: w.p.id, today: '2027-01-20', sections: [], format: 'xlsx', targetPath: join(w.out, 'sans.xlsx') });
+    (w.app as { call: unknown }).call = real;
+    expect(calls).toContain('items.list');
+    expect(calls).not.toContain('report.list');
+    expect(denials(w)).toBe(n2);
     await w.app.call('access.selectAccount', { accountId: camille.id });
     // Lecteur de tout le projet : l'édition est nommée.
     expect((await w.app.call('report.list', { projectId: w.p.id }))[0]!.editionDocumentIds).toHaveLength(1);

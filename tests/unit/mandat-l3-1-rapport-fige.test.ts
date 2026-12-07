@@ -193,7 +193,7 @@ describe('mandat-l3-1 — relecture R5 : aucun nom dans le rapport d’un point'
   const snapshot: ReportSnapshotItem[] = [{ id: 'a1', ref: 'A1', title: 'Relancer le fournisseur', typeKey: 'action', category: 'todo', due: '2026-11-10' }];
   // Tranche l3-5 (D-290 Q13) : les points créés depuis gardent le responsable de leurs retards (essais mandat-l3-5-responsable) ; ces
   // attentes valent désormais pour un point plus ancien, sans ce nom (comportement d'avant gardé, S31).
-  const ancien = { ...frozen, overdue: frozen.overdue.map(({ assignee: _a, ...e }) => e) };
+  const ancien = { ...frozen, progressExcluded: undefined, overdue: frozen.overdue.map(({ assignee: _a, ...e }) => e) };
 
   it('« retards du responsable » à compléter, même si une personne est choisie (jamais « Aucun élément en retard pour … »)', () => {
     const ctx = pointCommunicationContext({ base: { projectName: 'Alpha', assignee: 'Zed Secret' }, reportDate: '2026-11-19', frozen: ancien, snapshot, report: null });

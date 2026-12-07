@@ -12,7 +12,7 @@ import type { ProgressReportSummary } from '../contracts/api/reports';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { interpretMethod } from '../domain/method-reader';
-import { deliverableStatuses } from '../domain/obligations';
+import { deliverableStatuses, type DeliverableObligation } from '../domain/obligations';
 import { plural } from '../domain/text';
 
 /**
@@ -30,7 +30,11 @@ export function editionIdsOf(reports: readonly Pick<ProgressReportSummary, 'edit
 export function editionsOutOfProgress(def: MethodDefinition, items: readonly Item[], ids: Iterable<string>): Set<string> {
   const wanted = new Set(ids);
   if (wanted.size === 0) return new Set();
-  const carriers = new Set(deliverableStatuses(interpretMethod(def), items).flatMap((s) => s.carrierIds));
+  // Tous les documents attendus de la méthode, qu'ils s'appliquent d'office ou seulement par une règle du projet (relecture, constat 4) :
+  // « prévu par la méthode » ne dépend pas de l'obligation effective. Le point de contrôle ne sert pas au critère de porteur.
+  const model = interpretMethod(def);
+  const all: DeliverableObligation[] = model.deliverables.map((d) => ({ deliverable: d, required: false, checkpoint: { kind: 'closure', phaseKey: null, pointId: null }, categoryLabel: null }));
+  const carriers = new Set(deliverableStatuses(model, items, undefined, all).flatMap((s) => s.carrierIds));
   return new Set([...wanted].filter((id) => !carriers.has(id)));
 }
 

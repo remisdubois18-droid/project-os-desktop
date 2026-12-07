@@ -119,7 +119,8 @@ export function buildReportFrozen(
   },
 ): ReportFrozen {
   const known = new Set(items.map((i) => i.id));
-  const excluded = p.progressExcluded ? [...p.progressExcluded].filter((id) => known.has(id)).sort() : undefined;
+  // Toujours gardé (vide sans édition) : sa présence marque aussi un point qui garde le responsable de ses retards (relecture, constat 1).
+  const excluded = [...(p.progressExcluded ?? [])].filter((id) => known.has(id)).sort();
   const c = computeCockpit(def, [...items], p.reportDate, new Set(excluded));
   return {
     asOf: p.reportDate,
@@ -135,7 +136,7 @@ export function buildReportFrozen(
     incompleteParts: authorIncompleteParts(def, p.author),
     ...(p.measures ? { measures: frozenMeasures(p.measures) } : {}),
     ...(p.pieces ? { pieces: p.pieces.map((x) => ({ id: x.id, ref: cut(x.ref, REPORT_REF_MAX), title: cut(x.title, REPORT_TITLE_MAX), version: x.version })) } : {}),
-    ...(excluded ? { progressExcluded: excluded } : {}),
+    progressExcluded: excluded,
   };
 }
 

@@ -49,7 +49,8 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   const progressShown = plan.cards.some((c) => c.kind === 'builtin' && c.key === 'avancement');
   // Tranche l3-5 (D-291 Q26) : éditions diffusées des points hors de la méthode retirées de l'avancement, comme à l'écran — lues seulement
   // si l'encart est repris et que l'aperçu des droits permet `report.list` (aucun refus inscrit) ; sinon rien n'est retiré.
-  const reportsReadable = !!mine && (!mine.account || ['always', 'granted'].includes(mine.capabilities.find((c) => c.method === 'report.list')?.decision ?? ''));
+  // Relecture (constat 7) : une décision entière (`always`, `granted`) est exigée dans tous les cas, compte choisi ou non.
+  const reportsReadable = !!mine && ['always', 'granted'].includes(mine.capabilities.find((c) => c.method === 'report.list')?.decision ?? '');
   const editions = progressShown && reportsReadable ? await ctx.app.call('report.list', { projectId: p.projectId }).catch(() => []) : [];
   const excluded = editionsOutOfProgress(def, items, editionIdsOf(editions));
   const cockpit = computeCockpit(def, items, p.today, excluded);

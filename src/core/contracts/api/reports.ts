@@ -263,6 +263,7 @@ export interface ReportFrozen {
    * Tranche l3-5 (D-291 Q26) : éléments du cliché retirés de l'avancement — documents des éditions diffusées des points du projet, à la
    * création, qui ne portent aucun document attendu par la méthode (`editionsOutOfProgress`). Retirés de tout recompte de ce point
    * (cliché réduit et cliché entier). Absent : point plus ancien, comptes d'avant (photographie historique, S31). Réduit au lecteur.
+   * Posé sur chaque point créé depuis la tranche (vide sans édition) : il marque aussi un point qui garde le responsable de ses retards.
    */
   progressExcluded?: string[];
   /**
