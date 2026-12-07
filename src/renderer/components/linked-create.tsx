@@ -1,0 +1,250 @@
+/**
+ * Geste commun « créer un élément relié » (mandat D-288, tranche X-Q ; CH-RA, CH-TR, S22) : `items.create`, puis `links.create`
+ * (genre `relates`, de l'élément créé vers l'élément d'origine). Partagé par l'onglet RAID et l'onglet Recette, il vit ici parce
+ * qu'un module de `features/` n'en importe pas un autre (`scripts/check-boundaries.mjs` ; précédent : `restore-item.tsx`).
+ *
+ * - Verrou contre le double clic : tant qu'une étape court, un second appel rend la même promesse (aucun second élément).
+ * - Lien en panne : l'élément créé est gardé et dit ; « Relier à nouveau » ne rejoue que le lien ; un nouveau « créer » sur ce
+ *   geste ne recrée jamais l'élément (reprise).
+ * - « Annuler » : `items.delete` avec la révision de création (corbeille, restaurable ; un élément modifié depuis est refusé par
+ *   le noyau et gardé, avec son lien), puis `links.delete` du lien posé.
+ * Les écritures passent par la fonction `call` donnée (compte épinglé par l'écran appelant). Le noyau contrôle chaque appel ;
+ * l'écran ne montre le geste qu'avec les droits lus sans trace.
+ */
+import { useRef, useState } from 'react';
+import type { ApiParams, ApiResult } from '../../core/contracts/api';
+import type { FieldValue, Item, Link } from '../../core/contracts/entities';
+import { toApiError } from '../api/client';
+import { plural } from './text';
+import { Button } from './ui';
+
+export const LINKED_KIND = 'relates';
+
+type Written = 'items.create' | 'links.create' | 'items.delete' | 'links.delete';
+export type LinkedCall = <M extends Written>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
+
+export interface LinkedInput {
+  projectId: string;
+  /** Élément d'origine (risque, exécution) : cible du lien. */
+  sourceId: string;
+  draft: { typeKey: string; title: string; fields: Record<string, FieldValue> };
+}
+
+/** `idle` : rien de créé ; `failed` : création refusée ; `linked` : créé et relié ; `unlinked` : créé, lien en panne ; `undone` : annulé ; `kept` : modifié depuis, gardé. */
+export type LinkedPhase = 'idle' | 'failed' | 'linked' | 'unlinked' | 'undone' | 'kept';
+
+export interface LinkedSnapshot {
+  phase: LinkedPhase;
+  item: Item | null;
+  link: Link | null;
+  error: string | null;
+  /** Liens retirés par « Annuler ». */
+  removedLinks: number;
+}
+
+const IDLE: LinkedSnapshot = { phase: 'idle', item: null, link: null, error: null, removedLinks: 0 };
+
+/** Suite d'écritures d'un geste, sans JSX (essayée seule) ; `onChange` reçoit chaque état. */
+export class LinkedCreation {
+  private snap: LinkedSnapshot = IDLE;
+  private running: Promise<LinkedSnapshot> | null = null;
+  private input: LinkedInput | null = null;
+
+  constructor(
+    private readonly call: LinkedCall,
+    private readonly onChange: (s: LinkedSnapshot) => void = () => undefined,
+  ) {}
+
+  get snapshot(): LinkedSnapshot {
+    return this.snap;
+  }
+
+  get busy(): boolean {
+    return this.running !== null;
+  }
+
+  private set(next: LinkedSnapshot): LinkedSnapshot {
+    this.snap = next;
+    this.onChange(next);
+    return next;
+  }
+
+  /** Une seule étape à la fois : un second appel pendant qu'une étape court rend la même promesse. */
+  private once(step: () => Promise<LinkedSnapshot>): Promise<LinkedSnapshot> {
+    if (this.running) return this.running;
+    const p = step().finally(() => {
+      this.running = null;
+    });
+    this.running = p;
+    return p;
+  }
+
+  private async linkStep(item: Item): Promise<LinkedSnapshot> {
+    const input = this.input!;
+    try {
+      const link = await this.call('links.create', { projectId: input.projectId, fromId: item.id, toId: input.sourceId, kind: LINKED_KIND });
+      return this.set({ ...this.snap, phase: 'linked', item, link, error: null });
+    } catch (e) {
+      return this.set({ ...this.snap, phase: 'unlinked', item, link: null, error: toApiError(e).message });
+    }
+  }
+
+  /** Crée puis relie ; si l'élément existe déjà (lien en panne, ou déjà relié), ne le recrée jamais. */
+  create(input: LinkedInput): Promise<LinkedSnapshot> {
+    return this.once(async () => {
+      const kept = this.snap.item && this.snap.phase !== 'undone' ? this.snap.item : null;
+      if (kept) return this.snap.link ? this.snap : this.linkStep(kept);
+      this.input = input;
+      this.set({ ...IDLE });
+      let item: Item;
+      try {
+        item = await this.call('items.create', { projectId: input.projectId, typeKey: input.draft.typeKey, title: input.draft.title, fields: input.draft.fields });
+      } catch (e) {
+        return this.set({ ...IDLE, phase: 'failed', error: toApiError(e).message });
+      }
+      this.set({ ...IDLE, phase: 'unlinked', item });
+      return this.linkStep(item);
+    });
+  }
+
+  /** « Relier à nouveau » : seulement le lien, pour l'élément déjà créé. */
+  relink(): Promise<LinkedSnapshot> {
+    return this.once(async () => (this.snap.item && !this.snap.link && this.snap.phase === 'unlinked' ? this.linkStep(this.snap.item) : this.snap));
+  }
+
+  /** « Annuler » : corbeille avec la révision de création, puis retrait du lien posé. */
+  undo(): Promise<LinkedSnapshot> {
+    return this.once(async () => {
+      const { item, link } = this.snap;
+      if (!item || (this.snap.phase !== 'linked' && this.snap.phase !== 'unlinked')) return this.snap;
+      try {
+        await this.call('items.delete', { id: item.id, rev: item.rev });
+      } catch (e) {
+        const err = toApiError(e);
+        if (err.code === 'CONFLICT') return this.set({ ...this.snap, phase: 'kept', error: null });
+        return this.set({ ...this.snap, error: err.message });
+      }
+      if (!link) return this.set({ ...this.snap, phase: 'undone', error: null, removedLinks: 0 });
+      try {
+        await this.call('links.delete', { id: link.id });
+        return this.set({ ...this.snap, phase: 'undone', link: null, error: null, removedLinks: 1 });
+      } catch (e) {
+        return this.set({ ...this.snap, phase: 'undone', error: `le lien n’a pas été retiré : ${toApiError(e).message}`, removedLinks: 0 });
+      }
+    });
+  }
+}
+
+export interface LinkedViewProps {
+  /** Texte du bouton et nom accessible (qui nomme l'élément d'origine). */
+  label: string;
+  ariaLabel: string;
+  sourceRef: string;
+  snapshot: LinkedSnapshot;
+  busy: boolean;
+  /** « Annuler » offert (droits `items.delete` et `links.delete` à « oui »). */
+  canUndo: boolean;
+  /** Phrase dite après la création (par exemple : le risque garde son état). */
+  note?: string | undefined;
+  onCreate: () => void;
+  onRelink: () => void;
+  onUndo: () => void;
+  onOpen: (id: string) => void;
+}
+
+/** Rendu d'un geste selon son état (sans état propre : essayé par un rendu statique). */
+export function LinkedCreateView(p: LinkedViewProps) {
+  const { snapshot: s, busy } = p;
+  const item = s.item;
+  const open = item && (
+    <Button size="sm" onClick={() => p.onOpen(item.id)}>
+      Ouvrir {item.ref}
+    </Button>
+  );
+  const undo = p.canUndo && (
+    <Button size="sm" disabled={busy} onClick={p.onUndo}>
+      Annuler
+    </Button>
+  );
+  if (item && s.phase === 'linked') {
+    return (
+      <div className="linked-create" role="status" aria-live="polite">
+        <span>
+          Élément {item.ref} créé et relié à {p.sourceRef}.{p.note ? ` ${p.note}` : ''}
+        </span>{' '}
+        {open} {undo}
+        {s.error && <span className="small"> {s.error}</span>}
+      </div>
+    );
+  }
+  if (item && s.phase === 'unlinked') {
+    return (
+      <div className="linked-create" role="alert">
+        <span>
+          Élément {item.ref} créé, mais le lien avec {p.sourceRef} n’a pas été posé{s.error ? ` : ${s.error}` : ''}.
+        </span>{' '}
+        <Button size="sm" variant="primary" disabled={busy} onClick={p.onRelink}>
+          Relier à nouveau
+        </Button>{' '}
+        {open} {undo}
+      </div>
+    );
+  }
+  if (item && s.phase === 'kept') {
+    return (
+      <div className="linked-create" role="status" aria-live="polite">
+        <span>Élément {item.ref} modifié depuis sa création : il est gardé, avec son lien.</span> {open}
+      </div>
+    );
+  }
+  const button = (
+    <Button size="sm" disabled={busy} aria-label={p.ariaLabel} aria-busy={busy || undefined} onClick={p.onCreate}>
+      {p.label}
+    </Button>
+  );
+  return (
+    <div className="linked-create">
+      {button}
+      {s.phase === 'failed' && (
+        <span role="alert" className="small">
+          {' '}
+          Rien n’a été créé : {s.error}
+        </span>
+      )}
+      {item && s.phase === 'undone' && (
+        <span role="status" className="small">
+          {' '}
+          Élément {item.ref} mis à la corbeille (restaurable) ; {plural(s.removedLinks, 'lien retiré', 'liens retirés', 'aucun lien à retirer')}
+          {s.error ? ` ; ${s.error}` : ''}.
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Geste complet : état gardé par la ligne, une `LinkedCreation` par geste (verrou compris). */
+export function LinkedCreate(p: Omit<LinkedViewProps, 'snapshot' | 'busy' | 'onCreate' | 'onRelink' | 'onUndo'> & { call: LinkedCall; input: () => LinkedInput | null }) {
+  const [snapshot, setSnapshot] = useState<LinkedSnapshot>(IDLE);
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<LinkedCreation | null>(null);
+  if (!ref.current) ref.current = new LinkedCreation(p.call, setSnapshot);
+  const g = ref.current;
+  const run = (step: () => Promise<LinkedSnapshot>) => {
+    if (g.busy) return;
+    setBusy(true);
+    void step().finally(() => setBusy(false));
+  };
+  return (
+    <LinkedCreateView
+      {...p}
+      snapshot={snapshot}
+      busy={busy}
+      onCreate={() => {
+        const input = p.input();
+        if (input) run(() => g.create(input));
+      }}
+      onRelink={() => run(() => g.relink())}
+      onUndo={() => run(() => g.undo())}
+    />
+  );
+}

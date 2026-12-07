@@ -17,3 +17,10 @@
 .table-wrap .quality-matrix tbody tr > :first-child { position: static; }
 .quality-matrix th[scope='rowgroup'] { background: var(--surface-2); }
 .quality-refs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 8px; }
+/* Mandat D-288, X-Q : exécutions en échec (« Ouvrir une réserve ») et panneau du refus du procès-verbal. */
+.quality .linked-create { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.quality-refusal { margin-top: 10px; }
+.quality-refusal p { margin: 4px 0; }
+@media print {
+  .quality .linked-create button, .quality-refusal button { display: none; }
+}
