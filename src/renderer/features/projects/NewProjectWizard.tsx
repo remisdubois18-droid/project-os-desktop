@@ -78,7 +78,46 @@ function MethodSummary({ record }: { record: MethodVersionRecord | undefined }) 
 }
 
 /** Résultat de la création d'un élément de départ : créé, ou raison de l'échec (message et problèmes par champ). */
-type StarterOutcome = { ok: true } | { ok: false; message: string; issues: { path?: string | undefined; message: string }[] };
+export type StarterOutcome = { ok: true } | { ok: false; message: string; issues: { path?: string | undefined; message: string }[] };
+
+/**
+ * Crée les éléments de départ `pending` un par un, au nom de la personne (stu-T7). Mandat D-288, L1-B : **un seul appel par
+ * élément**, l'étape comprise — une réunion naît dans son étape (`meetings.schedule` avec `phase`, une transaction) ; un échec
+ * n'a donc rien créé et un nouvel essai ne la crée qu'une fois. Un élément déjà créé (`outcomes`) n'est jamais renvoyé.
+ * `running` (garde de l'étape) : un lancement pendant un autre (double clic, deux essais simultanés) est ignoré et rend
+ * `null`. `onProgress` reçoit les résultats après chaque élément.
+ */
+export async function createStarterItems(args: {
+  def: MethodDefinition;
+  projectId: string;
+  pending: readonly StarterItemDef[];
+  asked: Record<string, Record<string, FieldValue>>;
+  outcomes: Record<string, StarterOutcome>;
+  running: { current: boolean };
+  onProgress?: ((outcomes: Record<string, StarterOutcome>) => void) | undefined;
+}): Promise<Record<string, StarterOutcome> | null> {
+  if (args.running.current) return null;
+  args.running.current = true;
+  try {
+    const next = { ...args.outcomes };
+    for (const item of args.pending) {
+      if (next[item.key]?.ok === true) continue;
+      const req = starterRequest(args.def, item, args.projectId, args.asked[item.key] ?? {});
+      try {
+        if (req.method === 'meetings.schedule') await call('meetings.schedule', req.params as never);
+        else await call('items.create', req.params as never);
+        next[item.key] = { ok: true };
+      } catch (err) {
+        const e = toApiError(err);
+        next[item.key] = { ok: false, message: e.message, issues: e.issues };
+      }
+      args.onProgress?.({ ...next });
+    }
+    return next;
+  } finally {
+    args.running.current = false;
+  }
+}
 
 /**
  * Étape « Éléments de départ » (stu-T7, Q-STU-4) : le projet existe déjà ; chaque élément coché est créé un par un, au nom
@@ -95,6 +134,8 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
   const [missing, setMissing] = useState<Set<string>>(new Set());
   const [rights, setRights] = useState<{ items: Permission; meetings: Permission } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Envoi en cours, lu sans attendre le rendu suivant : un second clic dans le même instant ne relance rien (L1-B). */
+  const running = useRef(false);
   const listRef = useRef<HTMLUListElement>(null);
   const isMeeting = (i: StarterItemDef) => def.objectTypes.find((t) => t.key === i.typeKey)?.traits.includes('meeting') ?? false;
   useEffect(() => {
@@ -131,6 +172,7 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
   const focusFirst = (selector: string) => requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(selector)?.focus());
 
   const createChecked = async () => {
+    if (running.current) return; // double clic : l'envoi en cours suffit
     // Champs obligatoires demandés (personne, date) : contrôlés avant tout envoi.
     const empty = new Set<string>();
     for (const item of pending) {
@@ -142,21 +184,8 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
       return;
     }
     setBusy(true);
-    const next = { ...outcomes };
-    for (const item of pending) {
-      const req = starterRequest(def, item, projectId, asked[item.key] ?? {});
-      try {
-        if (req.method === 'meetings.schedule') {
-          const created = (await call('meetings.schedule', req.params as never)).meeting;
-          if (req.thenPhase !== undefined && created.phase !== req.thenPhase) await call('items.update', { id: created.id, rev: created.rev, phase: req.thenPhase });
-        } else await call('items.create', req.params as never);
-        next[item.key] = { ok: true };
-      } catch (err) {
-        const e = toApiError(err);
-        next[item.key] = { ok: false, message: e.message, issues: e.issues };
-      }
-      setOutcomes({ ...next });
-    }
+    const next = await createStarterItems({ def, projectId, pending, asked, outcomes, running, onProgress: setOutcomes });
+    if (!next) return; // un autre envoi était en cours : c'est lui qui termine l'étape
     setBusy(false);
     if (items.every((i) => !checked[i.key] || next[i.key]?.ok === true || right(i) === 'no')) onDone();
     else focusFirst('[data-starter-failed] input[type="checkbox"]');

@@ -55,3 +55,30 @@ Point ouvert, non appliqué : `isMilestoneType` existe encore en double (`link-t
 d'égalité sur 7 formes). Le correctif tient en une ligne (`gantt-model.ts` réexporte la fonction du noyau), mais ce fichier n'est pas
 attribué à la piste : il attend l'autorisation de la coordination.
 État : livré sur branche, à intégrer (aucune vérification sur le produit assemblé).
+
+### 2026-12-07 — L1-B : réunion de lancement créée une seule fois (branche `claude/mandat-l1b`)
+- **Reproduit** sur la base `c45633769` : réunion de départ prévue en « Réalisation », projet en « Cadrage ». L'assistant appelait
+  `meetings.schedule` puis `items.update` pour le rattachement. Un compte d'équipe qui peut planifier une réunion et créer un élément,
+  mais pas modifier un élément, voyait deux essais « Non créé » laisser deux réunions (R-1, R-2), toutes deux en « Cadrage ».
+- **Règle retenue : écriture atomique.** `meetings.schedule` reçoit l'étape facultative `phase` (ajout seulement), transmise à
+  `items.create` dans la transaction de la planification : même contrôle d'étape (`resolvePhase`), même défaut (étape courante), même
+  droit (celui de planifier). L'assistant n'envoie plus qu'un appel par élément (`createStarterItems`), sous une garde contre le double
+  lancement ; un élément déjà créé n'est jamais renvoyé. `StarterRequest.thenPhase` est gardé, mais obsolète (lu par
+  `tests/unit/stu-depart.test.ts`).
+- Preuves : `tests/integration/mandat-l1-reunion-unique.test.ts` (6), `tests/unit-web/mandat-l1-reunion-unique.test.ts` (5), tous
+  rouges sur la base et verts après ; `tests/e2e/mandat-l1-reunion-unique.spec.ts` (panne simulée dans le processus principal, pour
+  l'essai seulement ; « Réessayer » ; application relancée) : rouge sur la base, vert après.
+- **Nature des 11 rouges de la base (précision après relecture indépendante)** : ils sont **en partie mécaniques** et aucun ne
+  reproduit le doublon lui-même. Unit-web : 3 par `TypeError: createStarterItems is not a function` (fonction absente de la base),
+  1 parce que `starterRequest` ne porte pas `phase` dans les paramètres, 1 par lecture du source (`'items.update'` présent).
+  Intégration : 1 par le schéma strict de `meetings.schedule` (refus générique de `phase`), 5 parce que la base n'envoie pas
+  l'étape dans l'appel unique rejoué par l'essai (réunion en « Cadrage » au lieu de « Réalisation », ou `null` attendu) — l'essai
+  n'envoie pas le second appel `items.update` de l'ancien parcours. Seul l'e2e rougit sur la base pour la raison métier : après
+  « Réessayer », le dialogue reste visible (`toBeHidden` attendu). Le doublon (R-1 et R-2 en « Cadrage ») a été reproduit par un
+  essai temporaire non versé de l'auteur, et de nouveau par le relecteur de son côté.
+- Reprise après relecture : l'essai « double clic » ne rougissait sous la mutation « garde non posée » que par dépassement du délai
+  de 20 s (la porte du faux client n'était ouverte qu'après `await b`). Il fait désormais courir `b` contre un minuteur nul, ouvre
+  la porte avant toute assertion : sous la même mutation, échec d'assertion net en 5 ms (`expected 'en attente' to be null`).
+- Ligne de contrat à écrire par la coordination (`docs/CONTRACTS.md` § 8) : voir le compte rendu de la tranche.
+- Limites : l'étape « Éléments de départ » n'est pas reproposée après fermeture ou relance (comportement existant) ; `phase` n'est
+  pas versé au dossier de récupération de la synchronisation (`sync/recovery-fields.ts`, hors piste, demande à la coordination).
