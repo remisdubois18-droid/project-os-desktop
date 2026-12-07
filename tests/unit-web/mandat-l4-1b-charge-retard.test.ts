@@ -12,9 +12,20 @@ import { phasesMethod } from '../../src/core/methods/builtin/phases';
 
 let workload: unknown = null;
 let shared: unknown = null;
+/** Charge partagée en cours de lecture (état de `useQuery` avant la réponse : `data` absente, `loading` vrai). */
+let sharedLoading = false;
+/** Appels réels de `callIfAllowed('portfolio.workload', …)` faits par la fonction de lecture de l'onglet. */
 let sharedAsked = 0;
 let card: unknown = null;
 let cardWorkload: unknown = null;
+
+vi.mock('../../src/renderer/components/permissions', async (orig) => ({
+  ...(await orig<object>()),
+  callIfAllowed: async (method: string) => {
+    if (method === 'portfolio.workload') sharedAsked++;
+    return null;
+  },
+}));
 
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => Promise<unknown>) => {
@@ -22,9 +33,9 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
     if (src.includes('readProjectRights')) return q({ can: () => true });
     if (src.includes('portfolio.workload')) {
-      // La lecture n'est faite que si elle sert : la fonction est appelée pour savoir ce qu'elle demande.
-      sharedAsked++;
-      return q(shared);
+      // La fonction de lecture est réellement exécutée : `callIfAllowed` (simulé) compte les lectures demandées.
+      void fn();
+      return sharedLoading ? { data: undefined, error: null, loading: true, reload: () => undefined } : q(shared);
     }
     if (src.includes('resources.person')) return q(card);
     if (src.includes('finance.workload') && src.includes('callIfAllowed')) return q(cardWorkload);
@@ -90,6 +101,7 @@ function sharedOf(marked: { projectId: string; title: string; load: number; late
 beforeEach(() => {
   workload = workloadOf();
   shared = null;
+  sharedLoading = false;
   sharedAsked = 0;
 });
 
@@ -151,6 +163,8 @@ describe('mandat-l4-1b — onglet « Charge » du projet', () => {
     expect(html).not.toContain('data-finance="non-planifiee-melee"');
     // Le retard ne se place qu'avant la charge sans date.
     expect(html.indexOf('data-finance="a-replanifier"')).toBeLessThan(html.indexOf('data-finance="non-planifiee"'));
+    // Mélange : la charge partagée est demandée, une fois, par `callIfAllowed`.
+    expect(sharedAsked).toBe(1);
   });
   it('colonne « Non planifiée » : la part en retard rendue par le serveur est dite sous la ressource qui l’a', () => {
     const html = render(createElement(WorkloadTab, { ctx }));
@@ -164,6 +178,8 @@ describe('mandat-l4-1b — onglet « Charge » du projet', () => {
     expect(block(html, 'a-replanifier')).toBe('');
     expect(block(html, 'non-planifiee')).toContain('Migration');
     expect(html).not.toContain('en retard');
+    // Les totaux suffisent : aucune lecture de la charge partagée n'est demandée.
+    expect(sharedAsked).toBe(0);
   });
   it('tout en retard : une seule liste « En retard, à replanifier »', () => {
     workload = workloadOf({ claireLate: 3, claireUnscheduled: 3, danUnscheduled: 0, unscheduled: [item('Migration', 2), item('Ancien', 1)] });
@@ -171,6 +187,18 @@ describe('mandat-l4-1b — onglet « Charge » du projet', () => {
     expect(block(html, 'a-replanifier')).toContain('Ancien');
     expect(block(html, 'a-replanifier')).toContain('Migration');
     expect(block(html, 'non-planifiee')).toBe('');
+    expect(sharedAsked).toBe(0);
+  });
+  it('lecture de la charge partagée en cours : la liste unique au titre juste, sans dire « non lue »', () => {
+    sharedLoading = true;
+    const html = render(createElement(WorkloadTab, { ctx }));
+    const mixed = block(html, 'non-planifiee-melee');
+    expect(mixed).toContain('Charge non planifiée (en retard ou sans date)');
+    expect(mixed).toContain('dont 2 j en retard');
+    expect(mixed).toContain('listés dans l’onglet « Temps », section « À replanifier »');
+    expect(mixed).not.toContain('non lue');
+    expect(mixed).not.toContain('ne sont pas distingués');
+    expect(sharedAsked).toBe(1);
   });
   it('panne (charge partagée non lue : droit absent, erreur) : une liste « en retard ou sans date » qui dit la part en retard, jamais un titre faux', () => {
     shared = null;
@@ -183,6 +211,8 @@ describe('mandat-l4-1b — onglet « Charge » du projet', () => {
     expect(block(html, 'a-replanifier')).toBe('');
     expect(block(html, 'non-planifiee')).toBe('');
     expect(html).not.toContain('(sans date)</h2>');
+    // La lecture a répondu sans rien (droit absent) : c'est seulement alors que l'écran dit « non lue ».
+    expect(block(html, 'non-planifiee-melee')).toContain('charge partagée non lue');
   });
   it('la charge partagée n’est lue que par `callIfAllowed` (jamais un appel « pour voir ») et seulement pour un mélange', async () => {
     const nodeFs = 'node:fs';
@@ -197,7 +227,7 @@ describe('mandat-l4-1b — onglet « Charge » du projet', () => {
 
 describe('mandat-l4-1b — fiche ressource', () => {
   const person = { id: 'pc', name: 'Claire', aliases: [], accountId: null };
-  const cardOf = () => ({ person, rateAccess: false, rate: null, projects: [] });
+  const cardOf = (p: { id: string; name: string } = person) => ({ person: { aliases: [], accountId: null, ...p }, rateAccess: false, rate: null, projects: [] });
   const open = () => render(createElement(ResourceCardDialog, { personId: 'pc', projectId: 'p1', projectName: 'Travaux', unit: 'j', currency: '€', onClose: () => undefined }));
   const dd = (html: string) => (html.includes('data-resources="reste-retard"') ? html.split('data-resources="reste-retard"')[1]!.split('</dd>')[0]! : '');
   it('dit le reste en retard de la personne dans le projet, et où l’arbitrer', () => {
@@ -214,6 +244,13 @@ describe('mandat-l4-1b — fiche ressource', () => {
     expect(dd(open())).toContain('aucun reste en retard dans ce projet');
     cardWorkload = null;
     expect(dd(open())).toContain('non lu');
+  });
+  it('le retard dit est celui de la personne, pas celui du projet : Dan n’a rien en retard alors que Claire en a', () => {
+    card = cardOf({ id: 'pd', name: 'Dan' });
+    cardWorkload = workloadOf();
+    const html = open();
+    expect(dd(html)).toContain('aucun reste en retard dans ce projet');
+    expect(dd(html)).not.toContain('à replanifier');
   });
   it('accès limité : sans droit de lire la fiche, rien du retard n’est dit', () => {
     card = null;

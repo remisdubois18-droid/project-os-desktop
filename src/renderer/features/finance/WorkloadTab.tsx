@@ -317,7 +317,7 @@ function NewCapacity({ onSave, busy, unit, period }: { onSave: (r: string, v: nu
  *   les totaux ne suffisent pas (mélange de retard et de sans date), par `callIfAllowed` (jamais un appel « pour voir »), et n'est retenue que si
  *   sa somme redonne le retard rendu par ressource ;
  * - sinon (droit absent, erreur, projet non retenu, lecture d'un autre moment) : une seule liste « en retard ou sans date », qui dit la part en retard,
- *   jamais un titre faux.
+ *   jamais un titre faux ; pendant la lecture, la même liste, sans dire la charge partagée « non lue ».
  */
 export type UnscheduledLists = { split: true; late: WorkloadContribution[]; undated: WorkloadContribution[] } | { split: false; all: WorkloadContribution[]; late: number };
 
@@ -402,9 +402,12 @@ function Unscheduled({ w, ctx }: { w: WorkloadSummary; ctx: ProjectContext }) {
     return (
       <section className="finance-block" aria-labelledby="finance-unscheduled-title" data-finance="non-planifiee-melee">
         <h2 id="finance-unscheduled-title">Charge non planifiée (en retard ou sans date)</h2>
+        {/* Pendant la lecture de la charge partagée, rien n'est dit « non lu » : la phrase reste vraie à toute réponse (relecture indépendante). */}
         <p className="muted small" data-finance="non-planifiee-melee-phrase">
-          dont {formatAmount(lists.late)} {w.unit} en retard (fin passée), à replanifier ; le reste n’a pas de date. Les éléments en retard ne sont pas
-          distingués ici (charge partagée non lue) : ils sont listés dans l’onglet « Temps », section « À replanifier ».
+          dont {formatAmount(lists.late)} {w.unit} en retard (fin passée), à replanifier ; le reste n’a pas de date.{' '}
+          {shared.loading
+            ? 'Les éléments en retard sont listés dans l’onglet « Temps », section « À replanifier ».'
+            : 'Les éléments en retard ne sont pas distingués ici (charge partagée non lue) : ils sont listés dans l’onglet « Temps », section « À replanifier ».'}
         </p>
         <UnscheduledList items={lists.all} unit={w.unit} ctx={ctx} late={false} />
         <OpenReplan ctx={ctx} />
