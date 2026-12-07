@@ -23,8 +23,11 @@ Décisions de rattachement : D-288 (mandat, extension F), R-50 Q2 et R-51 (écra
   attribué » ; méthode sans rôle décideur : « décideur non désigné par la méthode » ; date absente : « date non planifiée ».
   La ligne n'a pas d'attribut `data-item-ref` (ce n'est pas un élément) : « Voir les N éléments » reste la liste des éléments.
 - Compte qui ne lit pas les étapes, ou lecture en échec : note dans l'encart (« Fins d'étape non affichées pour 1 projet :
-  votre compte ne lit pas les étapes. » / « … (erreur). ») ; « Ce qui me concerne » est dit incomplet (`mineCoverage`). Ni
-  compté comme lecture sautée du contenu, ni appel refusé (droit lu sans trace avant l'appel).
+  votre compte ne lit pas les étapes. » / « … (erreur). »). Ni compté comme lecture sautée du contenu, ni appel refusé (droit lu
+  sans trace avant l'appel). Droit absent : `mineCoverage.rights` vrai, donc la note « « Ce qui me concerne » ne couvre que ce
+  que votre compte peut lire » s'affiche en « Ce qui me concerne ». Lecture en échec : `mineCoverage.errors` vrai (ajouté après
+  relecture), mais l'écran n'affiche pas `coverage.errors` (inchangé) : à l'écran, l'échec n'est dit **que** par la note de
+  l'encart (« (erreur) ») ; la note générale « … n'a pas pu être lu en entier (erreur) » ne le compte pas (elle suit `failed`).
 - Une personne décideur d'une décision ou d'une fin d'étape affichée arrive sur « Ce qui me concerne » au lieu de « Tous mes
   projets » avec la note de repli (avant : la note disait que rien ne la concernait).
 - Guide `docs/guide/04-projets-vues.md`, § « Mon travail : À faire cette semaine » : un paragraphe ajouté.
@@ -44,7 +47,8 @@ d'appels : seul l'écran lit `phases.overview`.
    compte (équipe), sinon nom exact.
 3. Fin d'étape « à décider » = étape courante encore active d'un projet actif, quelle que soit sa date (pas seulement proche ou
    dépassée comme dans « Rappels »). Les points de validation obligatoires restants sont comptés sur la ligne, pas listés.
-4. Copie partielle d'un projet : aucune lecture des étapes, aucune ligne (comme la Recette).
+4. Copie partielle d'un projet : aucune lecture des étapes, aucune ligne, rien de « non lu » (comme la Recette), même si les
+   droits propres de la copie accordent `phases.overview`.
 
 Questions du suivi touchées : Q3 (décideur imposé) — non tranchée ici : la ligne affiche le décideur attendu comme information
 (ADR-R7) ; Q12 (moyens de recette) — l'essai humain du protocole attend des personnes réelles et un poste Windows.
@@ -67,7 +71,23 @@ Questions du suivi touchées : Q3 (décideur imposé) — non tranchée ici : la
   l'unitaire, le parcours par l'e2e.
 - Parcours d'écran (e2e) : geste du chef de projet et du décideur ; donnée manquante (rôle retiré, date effacée) ; accès limité
   (compte sans lecture des étapes : aucune ligne, note, aucun refus au Journal). Panne de lecture (`phases.overview` en
-  erreur) : couverte par l'unitaire seulement.
+  erreur) : couverte par l'unitaire seulement (ligne absente, note « (erreur) », `mineCoverage.errors`).
+
+## Reprise après relecture indépendante (2026-12-07)
+
+Aucun bloquant. Quatre réserves, toutes jugées justes et appliquées :
+
+| Réserve | Constat vérifié | Suite |
+|---|---|---|
+| Copie partielle non testée | Mutation MA (`if (phased && !project.copy)` → `if (phased)`) : les essais de la tranche restaient verts | Essai « copie partielle (choix 4) » : projet `copy: true`, droit `phases.overview` accordé, `stageExits` ; aucun appel `phases.overview`, `exits` vide, `exitsUnread` absent, aucune ligne en « Ce qui me concerne ». MA le rougit |
+| Chargement dépassé non couvert sur le chemin de l'écran | Les essais de changement de compte appellent `loadMyWork()` sans `stageExits` ; mutation MG (retrait de `rights.ensureCurrent()` avant `phases.overview`) restait verte | Deux essais avec `stageExits` : écran quitté (`cancelMyWork`) juste après la dernière lecture avant les étapes → `SupersededLoadError`, aucun `phases.overview` ; relecture qui dépasse le chargement → un seul `phases.overview` (celui de la relecture). MG les rougit |
+| Nombre de l'encart non testé | Mutation `count={rows.length}` : l'e2e restait vert | L'e2e lit `.cockpit-count` de « Décisions à prendre » : Bruno 2 en « Ce qui me concerne » (1 décision + 1 fin d'étape), 3 en « Tous mes projets » ; Carla (sans les étapes) 1 puis 2. Mutation rejouée avec construction : rouge (« Expected 2, Received 1 ») |
+| Note plus forte que le code (`mineCoverage` en cas d'erreur) | Exact : seul `exitsUnread === 'rights'` entrait dans `mineCoverage` | Défaut corrigé, essai rouge d'abord (`{ errors: false }` reçu) : `errors` compte aussi `exitsUnread === 'error'` (data.ts, une condition de plus). Note corrigée : à l'écran, l'échec reste dit seulement par la note de l'encart |
+
+Vérifications de la reprise : `npm run typecheck` sans erreur ; `npm run lint:boundaries` conforme ; vitest ciblés (la tranche et
+les 15 fichiers voisins listés plus haut) 16 fichiers, 112 sur 112 ; e2e `mandat-f-mon-travail.spec.ts` et `pil-mon-travail.spec.ts`
+2 sur 2 après construction. Mutations MA, MG (unitaire) et du nombre (e2e) jouées, rouges, puis restaurées (`git diff` vide sur
+le fichier muté avant la suite).
 
 ## Limites et points ouverts
 

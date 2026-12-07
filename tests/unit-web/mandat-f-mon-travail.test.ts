@@ -35,7 +35,8 @@ vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/c
 }));
 
 const data = await import('../../src/renderer/features/my-work/data');
-const { currentPerson, defaultScope, exitCoverage, exitMeta, hasDeciding, hasMine, loadMyWork, mineCoverage, rowMeta, scopeWork, workRows } = data;
+const { SupersededLoadError } = await import('../../src/renderer/components/permissions');
+const { cancelMyWork, currentPerson, defaultScope, exitCoverage, exitMeta, hasDeciding, hasMine, loadMyWork, mineCoverage, rowMeta, scopeWork, workRows } = data;
 const { MyWorkFullList } = await import('../../src/renderer/features/my-work/MyWorkFullList');
 type MyWork = Awaited<ReturnType<typeof loadMyWork>>;
 
@@ -92,6 +93,9 @@ function setup(opts: {
   method?: MethodDefinition;
   phasesRight?: boolean;
   overview?: PhaseOverview | (() => PhaseOverview);
+  copy?: boolean;
+  /** Appelé après la lecture des propositions, dernière lecture avant les étapes (projet sans réunion) : chargement dépassé. */
+  afterProposals?: () => void;
 }) {
   const team = opts.team ?? false;
   const granted = ['projects.get', 'items.list', 'meetings.list', 'proposals.list', 'meetings.get', ...(opts.phasesRight === false ? [] : ['phases.overview'])];
@@ -99,11 +103,16 @@ function setup(opts: {
     'access.status': () => ({ team, currentAccount: team ? (opts.account ?? null) : null, selectableAccounts: [] }),
     'access.myPermissions': () => ({ account: team && opts.account ? { ...opts.account, active: true } : null, capabilities: granted.map((method) => ({ method, decision: 'granted' })) }),
     'profile.get': () => ({ name: opts.profile ?? '' }),
-    'projects.list': () => [{ id: 'p1', name: 'Travaux', status: 'active' }],
+    'projects.list': () => [{ id: 'p1', name: 'Travaux', status: 'active', ...(opts.copy ? { copy: true } : {}) }],
     'projects.get': () => ({ project: { id: 'p1' }, method: { definition: opts.method ?? rolesMethod } }),
     'items.list': () => items,
     'meetings.list': () => [],
-    'proposals.list': () => [],
+    'proposals.list': () => {
+      const after = opts.afterProposals;
+      opts.afterProposals = undefined; // une seule fois : la relecture éventuelle n'est pas dépassée
+      after?.();
+      return [];
+    },
     'meetings.get': () => ({ participants: [] }),
     'phases.overview': () => (typeof opts.overview === 'function' ? opts.overview() : (opts.overview ?? overview({ person: 'Bruno' }))),
   };
@@ -211,6 +220,52 @@ describe('EXT-F-1 — fin de l’étape courante à décider, une ligne par proj
     expect(p.skipped).toEqual([]); // jamais compté comme une lecture du contenu sautée
     expect(exitCoverage(w)).toEqual({ rights: 1, errors: 0 });
     expect(mineCoverage(w).rights).toBe(true); // « Ce qui me concerne » dit incomplet
+  });
+});
+
+describe('Relecture X-F1 — copie partielle, chargement dépassé, panne et « Ce qui me concerne »', () => {
+  it('copie partielle (choix 4) : même avec le droit, aucune lecture des étapes, aucune ligne, rien de « non lu »', async () => {
+    setup({ profile: 'Bruno', copy: true });
+    const w = await screen();
+    expect(w.projects[0]!.project.copy).toBe(true);
+    expect(calls).toContain('access.myPermissions'); // droits propres de la copie lus, `phases.overview` accordé
+    expect(calls).not.toContain('phases.overview');
+    const p = w.projects[0]!;
+    expect(p.exits).toEqual([]);
+    expect(p.exitsUnread).toBeUndefined();
+    expect(exitCoverage(w)).toEqual({ rights: 0, errors: 0 });
+    expect(scopeWork(w, 'mine').projects[0]!.exits).toEqual([]);
+    expect(p.decisions.map((e) => e.id).sort()).toEqual(['d1', 'd2', 'd3']); // le reste de la copie est lu comme avant
+  });
+
+  it('écran quitté avant la lecture des étapes (chargement de l’écran, `stageExits`) : `phases.overview` n’est plus appelé', async () => {
+    setup({ profile: 'Bruno', afterProposals: () => cancelMyWork() });
+    await expect(screen()).rejects.toBeInstanceOf(SupersededLoadError);
+    expect(calls).toContain('proposals.list');
+    expect(calls).not.toContain('phases.overview');
+  });
+
+  it('chargement dépassé par une relecture (changement de compte) : seule la relecture lit les étapes', async () => {
+    let reload: Promise<MyWork> | null = null;
+    setup({ profile: 'Bruno', afterProposals: () => (reload = screen()) });
+    await expect(screen()).rejects.toBeInstanceOf(SupersededLoadError);
+    const w = await reload!;
+    expect(calls.filter((c) => c === 'phases.overview')).toHaveLength(1);
+    expect(w.projects[0]!.exits).toHaveLength(1);
+  });
+
+  it('panne de lecture des étapes : « Ce qui me concerne » est dit incomplet par erreur (`mineCoverage.errors`), pas par droit', async () => {
+    setup({
+      profile: 'Bruno',
+      overview: () => {
+        throw new Error('base verrouillée');
+      },
+    });
+    const w = await screen();
+    expect(w.projects[0]!.failed).toEqual([]);
+    expect(mineCoverage(w)).toEqual({ rights: false, errors: true });
+    setup({ profile: 'Bruno' });
+    expect(mineCoverage(await screen())).toEqual({ rights: false, errors: false });
   });
 });
 

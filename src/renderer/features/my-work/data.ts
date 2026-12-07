@@ -175,13 +175,14 @@ export function hasDeciding(w: MyWork, encarts: readonly string[] = myWorkEncart
 
 /**
  * Pourquoi « Ce qui me concerne » peut être incomplet (G6) : `rights` — lecture sautée faute de droit, ou participants des réunions
- * illisibles (`meetings.get` refusé) ; `errors` — lecture en échec (erreur, pas un droit). L'écran le dit au lieu d'affirmer que rien
+ * illisibles (`meetings.get` refusé), ou étapes non lues faute de droit (X-F1) ; `errors` — lecture en échec (erreur, pas un droit),
+ * lecture des étapes comprise (X-F1). L'écran le dit au lieu d'affirmer que rien
  * ne concerne la personne.
  */
 export function mineCoverage(w: MyWork): { rights: boolean; errors: boolean } {
   return {
     rights: w.projects.some((p) => p.skipped.length > 0 || p.mine?.meetingsUnread === true || p.exitsUnread === 'rights'),
-    errors: w.projects.some((p) => p.failed.length > 0),
+    errors: w.projects.some((p) => p.failed.length > 0 || p.exitsUnread === 'error'),
   };
 }
 
