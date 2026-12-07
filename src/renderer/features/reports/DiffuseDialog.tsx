@@ -1,41 +1,35 @@
 /**
  * Fenêtre « Diffuser… » d'un point d'avancement (MANDAT-AUTONOMIE, tranche l3-4b ; L3.8-e, S31 ; D-288). La personne choisit le format
  * (PDF par défaut), lit ce que fait la diffusion — et qu'elle n'est pas une approbation (Q16) —, puis lance : export au chemin choisi,
- * rangement dans les documents du projet, contrôle de l'empreinte, rattachement au point (`diffuse-steps.ts`). Si le rattachement
- * échoue, la version rangée est gardée et « Réessayer le rattachement » ne rejoue que lui.
+ * rangement dans les documents du projet, contrôle de l'empreinte, rattachement au point (`diffuseReport`, `diffuse-steps.ts`). Si le
+ * rattachement échoue, la version rangée est gardée et « Réessayer le rattachement » ne rejoue que lui (`retryAttach`). La fenêtre dit
+ * où le fichier de ce format sera rangé (relecture B1) et ce qu'un nouveau document change à l'avancement (relecture B2).
  */
 import { useState } from 'react';
 import type { ProgressReportSummary, ReportAnnex } from '../../../core/contracts/api/reports';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
-import { call, type ApiError } from '../../api/client';
+import { call } from '../../api/client';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
+import { permittedSections } from './data';
 import {
-  attachEdition,
-  attachFailedMessage,
-  chooseTarget,
   DIFFUSE_KINDS,
   DIFFUSE_NO_DOCUMENT_TYPE,
   DIFFUSE_NOT_APPROVAL,
-  DiffuseError,
+  diffuseReport,
+  EDITION_VERSION_PROGRESS_TEXT,
   editionDocument,
+  editionPlaceText,
+  editionProgressText,
   editionType,
   EXPORT_KINDS,
-  permittedSections,
-  storeExport,
+  retryAttach,
   type Caller,
+  type DiffuseOutcome,
   type ExportKind,
-  type StoredEdition,
 } from './diffuse-steps';
 
-type Step =
-  | { kind: 'choose' }
-  | { kind: 'running'; what: string }
-  | { kind: 'done'; stored: StoredEdition }
-  | { kind: 'attach-failed'; stored: StoredEdition; message: string }
-  | { kind: 'failed'; message: string };
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : (e as ApiError | null)?.message ?? String(e));
+type Step = { kind: 'choose' } | { kind: 'running'; what: string } | Exclude<DiffuseOutcome, { kind: 'cancelled' }>;
 
 export function DiffuseDialog({
   projectId,
@@ -43,6 +37,7 @@ export function DiffuseDialog({
   def,
   report,
   annex,
+  versionable,
   onClose,
   caller = call as Caller,
 }: {
@@ -53,43 +48,23 @@ export function DiffuseDialog({
   report: ProgressReportSummary;
   /** Annexe du point lue par le compte (dernière édition : nouvelle version de son document) ; `undefined` : aucune. */
   annex: ReportAnnex | undefined;
+  /** Documents du projet qui acceptent encore une version (`documents.list` : ni archivés ni supprimés). */
+  versionable: ReadonlySet<string>;
   onClose(): void;
   caller?: Caller;
 }) {
   const [kind, setKind] = useState<ExportKind>('pdf');
   const [step, setStep] = useState<Step>({ kind: 'choose' });
   const type = editionType(def);
-  const documentId = editionDocument(annex);
+  const documentId = editionDocument(annex, kind, versionable);
   const day = formatDateFr(report.reportDate);
-
-  const attach = async (stored: StoredEdition, seen: boolean) => {
-    setStep({ kind: 'running', what: 'Rattachement au point…' });
-    try {
-      await attachEdition(caller, report.id, stored, seen ? report : undefined);
-      setStep({ kind: 'done', stored });
-    } catch (e) {
-      setStep({ kind: 'attach-failed', stored, message: attachFailedMessage(stored, messageOf(e)) });
-    }
-  };
+  const progressText = type ? (documentId ? EDITION_VERSION_PROGRESS_TEXT : editionProgressText(def, type)) : null;
+  const running = (what: string) => setStep({ kind: 'running', what });
+  const show = (o: DiffuseOutcome) => setStep(o.kind === 'cancelled' ? { kind: 'choose' } : o);
 
   const diffuse = async () => {
     if (!type) return;
-    setStep({ kind: 'running', what: 'Choix de l’emplacement du fichier…' });
-    let stored: StoredEdition;
-    try {
-      const target = await chooseTarget(caller, kind, projectName, report);
-      if (!target) {
-        setStep({ kind: 'choose' });
-        return;
-      }
-      setStep({ kind: 'running', what: 'Export et rangement dans les documents du projet…' });
-      stored = await storeExport(caller, { projectId, report, kind, typeKey: type.key, documentId, target, sections: await permittedSections(projectId) });
-    } catch (e) {
-      // Empreinte différente : la version est rangée mais jamais rattachée ; aucune reprise du rattachement n'est proposée.
-      setStep({ kind: 'failed', message: e instanceof DiffuseError ? e.message : messageOf(e) });
-      return;
-    }
-    await attach(stored, true);
+    show(await diffuseReport(caller, { projectId, projectName, report, kind, typeKey: type.key, documentId, sections: () => permittedSections(projectId) }, running));
   };
 
   const footer =
@@ -102,7 +77,7 @@ export function DiffuseDialog({
       </>
     ) : step.kind === 'attach-failed' ? (
       <>
-        <Button variant="primary" onClick={() => void attach(step.stored, false)}>
+        <Button variant="primary" onClick={() => void retryAttach(caller, report.id, step.stored, undefined, running).then(show)}>
           Réessayer le rattachement
         </Button>
         <Button onClick={onClose}>Fermer</Button>
@@ -131,11 +106,14 @@ export function DiffuseDialog({
                 </label>
               ))}
             </fieldset>
-            <p className="small muted">
-              {documentId
-                ? 'Une nouvelle diffusion range le fichier comme nouvelle version du document de la dernière édition de ce point.'
-                : `Le fichier sera rangé comme nouveau document « ${type.label} » du projet.`}
+            <p className="small muted" data-diffuse-place={documentId ? 'version' : 'new'}>
+              {editionPlaceText(kind, documentId, type.label)}
             </p>
+            {progressText && (
+              <p className="small" role="note" data-diffuse-progress="">
+                {progressText}
+              </p>
+            )}
           </>
         )}
         {step.kind === 'running' && (

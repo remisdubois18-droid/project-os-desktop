@@ -7,6 +7,10 @@
  *   rien n'est rattaché ; rattachement refusé (conflit) → « Réessayer le rattachement » ne rejoue que `report.get` et `report.update`,
  *   jamais un second export ni un second `documents.importFile`. Seconde diffusion : `documents.importVersion` du même document.
  * - Phrase de la fenêtre : « Ce n'est pas une approbation » (Q16, choix de la session).
+ * - Relecture B1 : la seconde diffusion reprend la dernière édition **du même format** qui accepte encore une version ; sinon nouveau
+ *   document (Word après PDF, document archivé) ; la fenêtre dit où le fichier sera rangé.
+ * - Relecture B2 : la fenêtre dit qu'un nouveau document compte dans l'encart « Avancement » (état initial « En rédaction »).
+ * - Relecture R4 : « Diffuser » (`diffuseReport`, le chemin de la fenêtre) rattache d'abord avec la révision vue, sans relire le point.
  *
  * Rendu statique (`react-dom/server`, sans DOM), même double de `useQuery` que `mandat-l3-4-lecteur-partiel.test.ts`.
  */
@@ -14,7 +18,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import type { ProgressReportSummary } from '../../src/core/contracts/api/reports';
+import type { ProgressReportSummary, ReportAnnex } from '../../src/core/contracts/api/reports';
 
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
@@ -69,8 +73,10 @@ function tab(rights: object | null): string {
   return renderToStaticMarkup(createElement(ToastProvider, null, createElement(ReportsTab, { ctx })));
 }
 
-const dialog = (def: MethodDefinition) =>
-  renderToStaticMarkup(createElement(DiffuseDialog, { projectId: 'p', projectName: 'Tablettes', def, report, annex: undefined, onClose: () => undefined }));
+const dialog = (def: MethodDefinition, annex?: ReportAnnex, versionable: ReadonlySet<string> = new Set()) =>
+  renderToStaticMarkup(createElement(DiffuseDialog, { projectId: 'p', projectName: 'Tablettes', def, report, annex, versionable, onClose: () => undefined }));
+
+const edition = (documentId: string, version: number, fileName: string) => ({ documentId, versionId: `${documentId}-v${version}`, version, fileName, sha256: 'b'.repeat(64), size: 10, at: '' });
 
 /** Double de l'API : réponses données, appels relevés ; `updateFails` : nombre de `report.update` refusés d'abord. */
 function fakeApi(opts: { sha?: string; updateFails?: number } = {}) {
@@ -79,6 +85,7 @@ function fakeApi(opts: { sha?: string; updateFails?: number } = {}) {
   let versions = 0;
   const call = (async (method: string, params: Record<string, unknown>) => {
     calls.push({ method, params });
+    if (method === 'shell.chooseSaveTarget') return { path: '/sortie/r.pdf', replaceConfirmed: false };
     if (method.startsWith('report.export')) return { fileName: 'r.pdf', written: { path: '/sortie/r.pdf', size: 10, sha256: 'b'.repeat(64), replaced: false } };
     if (method === 'documents.importFile' || method === 'documents.importVersion') {
       versions++;
@@ -135,7 +142,7 @@ describe('mandat-l3-4b — « Diffuser… » (écran)', () => {
     expect(update).toEqual({ method: 'report.update', params: { id: 'r1', weather: 'watch', weatherNote: 'Comité de janvier', rev: 3, edition: { documentId: 'doc1', versionId: 'v1' } } });
     // Aucun chemin local dans `report.update` (l'opération reste captée).
     expect(JSON.stringify(update.params)).not.toContain('/sortie/');
-    const again = await store(api, steps.editionDocument({ editions: [{ documentId: 'doc1', versionId: 'v1', version: 1, fileName: 'r.pdf', sha256: 'b'.repeat(64), size: 10, at: '' }], addedPieces: [] }));
+    const again = await store(api, steps.editionDocument({ editions: [edition('doc1', 1, 'r.pdf')], addedPieces: [] }, 'pdf', new Set(['doc1'])));
     expect(api.count('documents.importVersion')).toBe(1);
     expect(again.version).toBe(2);
   });
@@ -160,5 +167,55 @@ describe('mandat-l3-4b — « Diffuser… » (écran)', () => {
     expect(api.calls.at(-1)!.params).toMatchObject({ weather: 'bad', weatherNote: 'Changé ailleurs', rev: 4, edition: { documentId: 'doc1', versionId: 'v1' } });
     expect(api.count('documents.importFile')).toBe(1);
     expect(api.count('report.exportPdf')).toBe(1);
+  });
+
+  it('relecture B1 : seconde diffusion au même format = nouvelle version ; autre format ou document archivé = nouveau document ; la fenêtre le dit', () => {
+    const annex: ReportAnnex = { editions: [edition('docPdf', 1, 'Rapport Tablettes 2027-01-14.pdf'), edition('docWord', 1, 'Rapport Tablettes 2027-01-14.DOCX'), edition('docPdf', 2, 'Rapport Tablettes 2027-01-14.pdf')], addedPieces: [] };
+    const open = new Set(['docPdf', 'docWord']);
+    expect(steps.editionDocument(annex, 'pdf', open)).toBe('docPdf');
+    expect(steps.editionDocument(annex, 'word', open)).toBe('docWord');
+    expect(steps.editionDocument(annex, 'deck', open)).toBeNull();
+    // Document archivé (ou supprimé) : absent de `documents.list`, il n'accepte plus de version → nouveau document.
+    expect(steps.editionDocument(annex, 'pdf', new Set(['docWord']))).toBeNull();
+    expect(steps.editionDocument(undefined, 'pdf', open)).toBeNull();
+    // PDF par défaut : la fenêtre dit « nouvelle version » ; sans document qui l'accepte, « nouveau document ».
+    expect(dialog(withDocs, annex, open)).toContain('Format PDF : le fichier sera rangé comme nouvelle version du document de la dernière édition PDF de ce point.');
+    expect(dialog(withDocs, annex, new Set(['docWord']))).toContain('Format PDF : aucune édition de ce point dans ce format ne peut recevoir une version ; le fichier sera rangé comme nouveau document « Document » du projet.');
+    expect(steps.editionPlaceText('word', null, 'Document')).toContain('Format Word (DOCX) : aucune édition');
+  });
+
+  it('relecture B2 : la fenêtre dit qu’un nouveau document compte dans l’avancement (état initial), et qu’une nouvelle version ne le change pas', () => {
+    const text = steps.editionProgressText(withDocs, { key: 'document', label: 'Document' });
+    expect(text).toContain('créé à l’état « En rédaction »');
+    expect(text).toContain('il s’ajoute aux « Documents » ouverts de l’encart « Avancement », dont le pourcentage baisse');
+    expect(text).toContain('Diffuser ne le valide pas');
+    const page = dialog(withDocs);
+    expect(page).toContain('data-diffuse-progress');
+    expect(page).toContain('dont le pourcentage baisse');
+    const annex: ReportAnnex = { editions: [edition('docPdf', 1, 'r.pdf')], addedPieces: [] };
+    expect(dialog(withDocs, annex, new Set(['docPdf']))).toContain('Une nouvelle version ne change ni l’état du document ni l’encart « Avancement »');
+    // Type sans flux : rien n'est compté, rien n'est dit.
+    const sansFlux = { ...withDocs, objectTypes: withDocs.objectTypes.map((t) => (t.key === 'document' ? { ...t, workflow: undefined } : t)) } as MethodDefinition;
+    expect(steps.editionProgressText(sansFlux, { key: 'document', label: 'Document' })).toBeNull();
+  });
+
+  it('relecture R4 : « Diffuser » rattache d’abord avec la révision vue (aucune relecture du point) ; conflit → reprise proposée, rien de rejoué d’autre', async () => {
+    const api = fakeApi();
+    const out = await steps.diffuseReport(api.call, { projectId: 'p', projectName: 'Tablettes', report, kind: 'pdf', typeKey: 'document', documentId: null, sections: async () => [] });
+    expect(out).toMatchObject({ kind: 'done', stored: { documentId: 'doc1', versionId: 'v1' } });
+    expect(api.calls.map((c) => c.method)).toEqual(['shell.chooseSaveTarget', 'report.exportPdf', 'documents.importFile', 'report.update']);
+    expect(api.calls.at(-1)!.params).toMatchObject({ rev: 3, weather: 'watch', weatherNote: 'Comité de janvier' });
+
+    const failing = fakeApi({ updateFails: 1 });
+    const first = await steps.diffuseReport(failing.call, { projectId: 'p', projectName: 'Tablettes', report, kind: 'pdf', typeKey: 'document', documentId: null, sections: async () => [] });
+    expect(first.kind).toBe('attach-failed');
+    expect(failing.count('report.get')).toBe(0);
+    expect(failing.calls.at(-1)!.params).toMatchObject({ rev: 3 });
+    const retried = await steps.retryAttach(failing.call, report.id, (first as { stored: import('../../src/renderer/features/reports/diffuse-steps').StoredEdition }).stored);
+    expect(retried.kind).toBe('done');
+    expect(failing.calls.slice(-2).map((c) => c.method)).toEqual(['report.get', 'report.update']);
+    expect(failing.calls.at(-1)!.params).toMatchObject({ rev: 4 });
+    expect(failing.count('report.exportPdf')).toBe(1);
+    expect(failing.count('documents.importFile')).toBe(1);
   });
 });
