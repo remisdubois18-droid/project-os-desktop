@@ -509,7 +509,20 @@ export class MeetingService {
 
   /* ------------------------------------------------------------ Planification et compléments */
 
-  schedule(params: { projectId: string; typeKey?: string | undefined; title: string; date?: string | undefined; meetingType?: string | undefined; fields?: FieldValues | undefined }): MeetingDetail {
+  /**
+   * `phase` (mandat D-288, L1-B) : étape de rattachement passée à `items.create` — même contrôle (`resolvePhase` du noyau :
+   * étape connue de la méthode, méthode à étapes) et même défaut (absente : étape courante) ; la réunion naît dans son étape,
+   * dans la transaction de la planification : un échec n'en laisse aucune, un nouvel essai n'en crée qu'une.
+   */
+  schedule(params: {
+    projectId: string;
+    typeKey?: string | undefined;
+    title: string;
+    date?: string | undefined;
+    meetingType?: string | undefined;
+    fields?: FieldValues | undefined;
+    phase?: string | null | undefined;
+  }): MeetingDetail {
     const id = this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
@@ -529,7 +542,7 @@ export class MeetingService {
         if (!dateKey) throw new PosError('VALIDATION', `Le type « ${type.label} » n’a pas de champ date.`);
         fields[dateKey] = params.date;
       }
-      const item = this.s.items.create({ projectId: project.id, typeKey: type.key, title: params.title, fields });
+      const item = this.s.items.create({ projectId: project.id, typeKey: type.key, title: params.title, fields, ...(params.phase !== undefined ? { phase: params.phase } : {}) });
       assertPathId(item.id, MEETING_PATH_ID_MESSAGE);
       const now = this.s.now();
       this.s.db.run(
