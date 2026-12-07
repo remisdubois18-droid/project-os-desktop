@@ -12,6 +12,7 @@ Lis `README.md`, `docs/PRODUCT_VISION.md`, `docs/DECISIONS.md`, `docs/USE_CASES.
 
 ## Construction
 
+- Un chantier = une conversation (décision D-292 du propriétaire) : chaque chantier ou tranche qui produit du code est mené dans sa propre session, lancée par la coordination depuis une consigne versionnée ; la conversation de la coordination cadre, inscrit, relit, intègre et vérifie, sans implémenter elle-même les tranches.
 - Favorise des tranches fonctionnelles exécutables, persistantes et testées.
 - Stabilise les contrats partagés avant de déléguer des modules dépendants. Un seul responsable modifie un contrat à la fois.
 - Chaque chantier parallèle possède des fichiers et interfaces attribués. Travaille sur une branche isolée et intègre régulièrement.
