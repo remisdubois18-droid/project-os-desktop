@@ -33,6 +33,7 @@ import { documentReviewSignal } from '../../src/core/documents/columns';
 import { withRecommendedDocuments } from '../../src/core/documents/recommended';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { frozenCockpit } from '../../src/core/reports';
+import { editionIdsOf, editionsOutOfProgress } from '../../src/core/reports/edition-progress';
 import { attachEdition, editionDocument, storeExport, type Caller, type ExportKind } from '../../src/renderer/features/reports/diffuse-steps';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
@@ -342,23 +343,28 @@ describe('mandat-l3-4b — édition diffusée et pièces ajoutées après le poi
     expect((await w.app.call('report.get', { id: w.point.id })).annex!.editions).toHaveLength(5);
   }, 120_000);
 
-  it('relecture B2 : une diffusion ajoute un document « En rédaction » à l’avancement ; une nouvelle version ne change rien ; validée puis rediffusée → « à examiner »', async () => {
+  it('relecture B2, puis tranche l3-5 (Q26) : une diffusion ne change pas l’avancement (édition hors de la méthode) ; une nouvelle version non plus ; validée puis rediffusée → « à examiner »', async () => {
     const w = await world();
-    const documents = async () => computeCockpit(w.def as never, await w.app.call('items.list', { projectId: w.p.id }), '2027-01-20').progress.find((x) => x.typeKey === 'document')!;
+    // Avancement tel que l'écran le calcule depuis la tranche l3-5 : éditions des points (`report.list`) hors de la méthode retirées.
+    const documents = async () => {
+      const items = await w.app.call('items.list', { projectId: w.p.id });
+      const excluded = editionsOutOfProgress(w.def as never, items, editionIdsOf(await w.app.call('report.list', { projectId: w.p.id })));
+      return computeCockpit(w.def as never, items, '2027-01-20', excluded).progress.find((x) => x.typeKey === 'document')!;
+    };
     const before = await documents();
     expect(before).toMatchObject({ total: 2, open: 2, done: 0 });
     const first = await diffuseAs(w, 'pdf', 'a.pdf');
     const after = await documents();
-    // Effet dit dans la fenêtre, la note et le guide (choix de la session, à confirmer) : un document ouvert de plus.
-    expect(after).toMatchObject({ total: 3, open: 3, done: 0 });
+    // Tranche l3-5 : l'édition n'est pas un document prévu par la méthode, elle n'est pas comptée (avant : 3/3 ouverts).
+    expect(after).toMatchObject({ total: 2, open: 2, done: 0 });
     const doc = await w.app.call('documents.get', { documentId: first.stored.documentId });
     expect(doc.item.state).toBe('en_redaction');
     expect(doc.stateLabel).toBe('En rédaction');
     expect(documentReviewSignal(doc)).toBeNull();
-    // Point suivant : ses valeurs figées comptent l'édition (même règle `progressOfType`).
+    // Point suivant : ses valeurs figées ne comptent pas l'édition (`progressExcluded`).
     const next = await w.app.call('report.create', { projectId: w.p.id, reportDate: '2027-02-11', weather: 'good', weatherNote: '' });
     const nextGot = await w.app.call('report.get', { id: next.id });
-    expect(frozenCockpit(nextGot.frozen!, nextGot.snapshot).progress.find((x) => x.typeKey === 'document')).toMatchObject({ total: 3, open: 3 });
+    expect(frozenCockpit(nextGot.frozen!, nextGot.snapshot).progress.find((x) => x.typeKey === 'document')).toMatchObject({ total: 2, open: 2 });
     // Nouvelle version du même document : l'avancement ne change pas.
     await diffuseAs(w, 'pdf', 'b.pdf');
     expect(await documents()).toEqual(after);

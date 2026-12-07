@@ -58,6 +58,7 @@ export function DiffuseDialog({
   const type = editionType(def);
   const documentId = editionDocument(annex, kind, versionable);
   const day = formatDateFr(report.reportDate);
+  // Tranche l3-5 (D-291 Q26) : la phrase dit la règle — une édition hors de la méthode n'est pas comptée dans l'avancement.
   const progressText = type ? (documentId ? EDITION_VERSION_PROGRESS_TEXT : editionProgressText(def, type)) : null;
   const running = (what: string) => setStep({ kind: 'running', what });
   const show = (o: DiffuseOutcome) => setStep(o.kind === 'cancelled' ? { kind: 'choose' } : o);
