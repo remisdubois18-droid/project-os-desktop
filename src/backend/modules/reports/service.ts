@@ -11,14 +11,26 @@
  * lecture facultative est d'abord décidée **à blanc** (sans trace au Journal) : jamais un appel « pour voir ».
  *
  * Historique (leçon L1) : le résumé ne porte que la date et le mot de la météo, jamais le commentaire saisi.
+ *
+ * MANDAT-AUTONOMIE, tranche l3-1 (D-288 ; L3.8-a, L3.8-b, L3.8-g, L3.8-h, S07-b) : à la création, le serveur fige aussi les
+ * valeurs du rapport au jour du point (`buildReportFrozen` : tableau de bord, risques ouverts, écarts à la référence en jours de
+ * travail de l'équipe), gardées dans la colonne `snapshot` (`{ scope, items, frozen }`, aucune migration) et voyageant dans
+ * `report.record`. Le rapport d'un point (exports, `report.get`, `report.latest`) ne lit plus rien du jour : il lit ces valeurs,
+ * réduites au lecteur ; un point qui ne les a pas est « historique incomplet » (mention, parties « à compléter »).
+ * Relecture R1 : un auteur qui ne lisait pas tout le projet laisse « à compléter » les parties qu'il ne pouvait pas voir entières
+ * (`incompleteParts`), pour tout lecteur, et la mention `AUTHOR_PARTIAL_SCOPE` le dit.
  */
 import { basename } from 'node:path';
 import type { ReportsApi } from '../../../core/contracts/api';
 import {
+  reportFrozenSchema,
   reportParams,
   reportScopeSchema,
   reportSnapshotSchema,
   type LatestReport,
+  type ReportFrozen,
+  type ReportFrozenGaps,
+  type ReportFrozenRisk,
   type ProgressReport,
   type ProgressReportSummary,
   type ProjectWeather,
@@ -31,16 +43,26 @@ import {
 } from '../../../core/contracts/api/reports';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
-import { buildCommunicationContext, standardCommunication, type CommunicationTemplate, type ContextRisk } from '../../../core/communications';
+import { standardCommunication, type CommunicationTemplate } from '../../../core/communications';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { documentXmlOf, minimalPackageParts } from '../../../core/documents/wordml-build';
-import { computeCockpit } from '../../../core/domain/cockpit';
-import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { formatDateFr } from '../../../core/domain/dates';
+import { calendarsForProject } from '../../../core/domain/workcal-lent';
+import { calendarFor } from '../../../core/domain/workcal-resolve';
+import type { WorkCalendar } from '../../../core/domain/workdays';
 import { newId } from '../../../core/domain/ids';
 import {
-  baselineGapLines,
+  AUTHOR_PARTIAL_SCOPE,
   budgetGapLine,
+  buildReportFrozen,
   buildReportSnapshot,
+  frozenBaselineGaps,
+  frozenCockpit,
+  gapLinesOf,
+  HISTORY_INCOMPLETE,
+  pointCommunicationContext,
+  pointDeckSlides,
+  readableFrozen,
   readableSnapshot,
   renderedBlocks,
   reportContextValues,
@@ -96,7 +118,24 @@ const toSummary = (r: Row): ProgressReportSummary => ({
   updatedAt: r.updated_at,
   updatedBy: r.updated_by,
   rev: Number(r.rev),
+  // Tranche l3-1 (L3.8-h) : présent seulement quand l'historique du point est incomplet.
+  ...(historyComplete(r) ? {} : { historyIncomplete: true as const }),
 });
+
+/**
+ * Historique du point complet (tranche l3-1, L3.8-h) : portée du cliché connue **et** valeurs du rapport figées, lisibles. Lecture
+ * sans les éléments du cliché (listes) ; une ligne illisible est incomplète (côté prudent).
+ */
+function historyComplete(r: Row): boolean {
+  try {
+    const raw: unknown = JSON.parse(r.snapshot);
+    if (Array.isArray(raw) || typeof raw !== 'object' || raw === null) return false;
+    const env = raw as { scope?: unknown; frozen?: unknown };
+    return reportScopeSchema.safeParse(env.scope).success && env.frozen !== undefined && reportFrozenSchema.safeParse(env.frozen).success;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Cliché stocké relu, avec la portée lue par son créateur (relance 1) : colonne `snapshot` = `{ scope, items }`. Ancienne
@@ -105,19 +144,22 @@ const toSummary = (r: Row): ProgressReportSummary => ({
  * `scopeKnown` (COORD-FUITES-D268, relance 5, m5) : la portée a été gardée avec le cliché ; faux pour l'ancienne forme et pour une
  * ligne illisible — la portée vide est alors un repli prudent de la comparaison, pas un fait sur ce que lisait l'auteur.
  */
-function storedSnapshot(r: Row): { items: ReportSnapshotItem[]; scope: ReportScope; scopeKnown: boolean } {
+function storedSnapshot(r: Row): { items: ReportSnapshotItem[]; scope: ReportScope; scopeKnown: boolean; frozen: ReportFrozen | null } {
   try {
     const raw: unknown = JSON.parse(r.snapshot);
     if (Array.isArray(raw)) {
       const parsed = reportSnapshotSchema.safeParse(raw);
-      return { items: parsed.success ? parsed.data : [], scope: [], scopeKnown: false };
+      return { items: parsed.success ? parsed.data : [], scope: [], scopeKnown: false, frozen: null };
     }
-    const env = raw as { items?: unknown; scope?: unknown };
+    const env = raw as { items?: unknown; scope?: unknown; frozen?: unknown };
     const items = reportSnapshotSchema.safeParse(env.items);
     const scope = reportScopeSchema.safeParse(env.scope);
-    return items.success && scope.success ? { items: items.data, scope: scope.data, scopeKnown: true } : { items: [], scope: [], scopeKnown: false };
+    if (!items.success || !scope.success) return { items: [], scope: [], scopeKnown: false, frozen: null };
+    // Tranche l3-1 : valeurs figées gardées avec le cliché ; absentes ou illisibles : `null` (historique incomplet), jamais refaites.
+    const frozen = env.frozen === undefined ? null : reportFrozenSchema.safeParse(env.frozen);
+    return { items: items.data, scope: scope.data, scopeKnown: true, frozen: frozen?.success ? frozen.data : null };
   } catch {
-    return { items: [], scope: [], scopeKnown: false };
+    return { items: [], scope: [], scopeKnown: false, frozen: null };
   }
 }
 
@@ -244,14 +286,45 @@ export class ReportService {
   }
 
   private async full(r: Row): Promise<ProgressReport> {
-    const readable = await this.readableIds(r.project_id);
+    const project = this.s.projects.get(r.project_id);
+    const reader = await this.readableItems(project);
+    const readable = new Set(reader.items.map((i) => i.id));
     // Référence : rendue seulement au lecteur qui lit les références (décision à blanc) ; totaux du budget : `readsStoredBudget`.
     return {
       ...toSummary(r),
       snapshot: readableSnapshot(storedSnapshot(r).items, readable),
       baselineId: this.may('baselines.list', r.project_id) ? r.baseline_id : null,
       budget: this.readsStoredBudget(r.project_id) ? storedBudget(r) : null,
+      ...(await this.pointValues(project, r, { ids: readable, scope: reader.scope })),
     };
+  }
+
+  /** Sections du rapport que le compte de l'appel lit (décisions à blanc, sans trace) : celles que l'écran enverrait. */
+  private readSections(projectId: string): ReportSection[] {
+    return [
+      ...(this.may('risks.register', projectId) ? (['risks'] as const) : []),
+      ...(this.may('finance.budget', projectId) ? (['budget'] as const) : []),
+      ...(this.may('baselines.compare', projectId) ? (['baseline'] as const) : []),
+    ];
+  }
+
+  /**
+   * Tranche l3-1 (L3.8-a) : valeurs figées du point réduites au lecteur, et ses valeurs de rapport, sections lues seulement —
+   * ce que l'onglet « Communications » reprend pour préparer le rapport de **ce** point.
+   */
+  private async pointValues(project: Project, r: Row, reader: { ids: ReadonlySet<string>; scope: ReportScope }): Promise<{ frozen: ReportFrozen | null; context: ReportContextValues }> {
+    const sections = this.readSections(project.id);
+    return { frozen: this.frozenFor(project.id, r, reader.ids, sections), context: await this.contextOf(project, r, sections, reader) };
+  }
+
+  /** Valeurs figées du point réduites aux éléments et aux sections que le lecteur lit ; `null` : historique incomplet. */
+  private frozenFor(projectId: string, r: Row, readable: ReadonlySet<string>, sections: readonly ReportSection[]): ReportFrozen | null {
+    const stored = storedSnapshot(r);
+    if (!stored.frozen || !stored.scopeKnown) return null;
+    return readableFrozen(stored.frozen, readable, {
+      risks: sections.includes('risks') && this.may('risks.register', projectId),
+      baseline: sections.includes('baseline') && this.may('baselines.compare', projectId),
+    });
   }
 
   /* ------------------------------------------------------------------ lectures */
@@ -306,27 +379,28 @@ export class ReportService {
 
   /**
    * Valeurs du rapport d'un point : météo, « fait depuis » (deux clichés réduits aux éléments que le lecteur lit), écarts des
-   * seules sections demandées **et** permises au lecteur (décision à blanc, sans trace) : dates à la référence du point
-   * (`baselines.compare`, éléments lus seulement) et totaux du budget lus au jour du point.
+   * seules sections demandées **et** permises au lecteur (décision à blanc, sans trace) : dates à la référence **figées au jour du
+   * point** (tranche l3-1, L3.8-b ; éléments lus seulement, jours de travail de l'équipe, S07-b) et totaux du budget lus au jour du
+   * point. Point sans valeurs figées (L3.8-h) : aucun écart recalculé à la date du jour ; la mention « historique incomplet » est
+   * ajoutée après les écarts gardés.
    */
   private async contextOf(project: Project, r: Row, sections: readonly ReportSection[], reader: { ids: ReadonlySet<string>; scope: ReportScope }): Promise<ReportContextValues> {
     const readable = reader.ids;
     const prev = this.previousRow(r);
+    const cur = storedSnapshot(r);
+    const complete = cur.scopeKnown && cur.frozen !== null;
     let gaps: string[] | null = null;
-    if (sections.includes('baseline') && r.baseline_id && this.may('baselines.compare', project.id)) {
-      try {
-        const c = await this.app.call('baselines.compare', { projectId: project.id, baselineId: r.baseline_id });
-        gaps = [...(gaps ?? []), ...baselineGapLines(c, readable)];
-      } catch {
-        /* référence illisible ou disparue : section non lue */
-      }
+    if (sections.includes('baseline') && complete && cur.frozen!.baselineGaps && this.may('baselines.compare', project.id)) {
+      gaps = gapLinesOf(cur.frozen!.baselineGaps, readable);
     }
     const budget = storedBudget(r);
-    const cur = storedSnapshot(r);
     // COORD-FUITES-D268, relance 4 (m6) : point créé par un compte qui ne lisait pas tout le projet (portée gardée avec le cliché,
     // non nulle) — ses totaux sont ceux des lignes qu'il lisait ; la ligne le dit à l'écran et aux exports (un seul chemin).
     // Relance 5 (m5) : seulement si la portée est connue ; un point d'ancienne forme (portée inconnue) ne porte pas la mention.
     if (sections.includes('budget') && budget && this.readsStoredBudget(project.id)) gaps = [...(gaps ?? []), budgetGapLine(budget, r.report_date, cur.scopeKnown && cur.scope !== null)];
+    if (!complete) gaps = [...(gaps ?? []), HISTORY_INCOMPLETE];
+    // Relecture R1 : l'auteur ne pouvait pas voir entières certaines parties ; elles restent « à compléter » et la mention le dit.
+    else if (cur.frozen!.incompleteParts.length > 0) gaps = [...(gaps ?? []), AUTHOR_PARTIAL_SCOPE];
     const before = prev ? storedSnapshot(prev) : null;
     return reportContextValues({
       report: toSummary(r),
@@ -336,6 +410,20 @@ export class ReportService {
       readerScope: reader.scope,
       gaps,
     });
+  }
+
+  /**
+   * Calendrier de l'équipe pour ce projet (S07-b) : la lecture de l'onglet « Références » (`workcal.get` sous le compte, décision à
+   * blanc, puis `calendarsForProject` et `calendarFor`, comme `loadTeamCalendar` de l'écran). Non lu (refus, copie prêtée
+   * illisible, échec) : `null`, les écarts restent en jours du calendrier et c'est dit.
+   */
+  private async teamCalendar(projectId: string): Promise<WorkCalendar | null> {
+    if (!this.may('workcal.get', projectId)) return null;
+    try {
+      return calendarFor(null, calendarsForProject(await this.app.call('workcal.get'), projectId)).calendar;
+    } catch {
+      return null;
+    }
   }
 
   /** Copie du projet du texte « Rapport d'avancement ou de comité » (la plus récente, non archivée) si le compte la lit ; sinon le texte fourni. */
@@ -353,21 +441,39 @@ export class ReportService {
     return std;
   }
 
-  /** Risques ouverts (`risks.register`, même lecture que l'écran « Communications »), si demandés et permis ; sinon `null`. */
-  private async openRisks(projectId: string, sections: readonly ReportSection[]): Promise<ContextRisk[] | null> {
-    if (!sections.includes('risks') || !this.may('risks.register', projectId)) return null;
+  /**
+   * Risques ouverts lus **à la création** d'un point (`risks.register`, même lecture que l'écran « Communications »), si l'auteur
+   * lit le registre ; sinon, ou registre non configuré : `null`. Tranche l3-1 (L3.8-b) : gardés dans les valeurs figées.
+   */
+  private async openRisksAtCreation(projectId: string): Promise<ReportFrozenRisk[] | null> {
+    if (!this.may('risks.register', projectId)) return null;
     try {
       const reg = await this.app.call('risks.register', { projectId, scope: 'open' });
       if (!reg.configured) return null;
-      return reg.rows.map((x) => ({ ref: x.ref, title: x.title, level: x.level?.label ?? null, score: x.score }));
+      return reg.rows.map((x) => ({ id: x.id, ref: x.ref, title: x.title, level: x.level?.label ?? null, score: x.score }));
     } catch {
       return null;
     }
   }
 
   /**
-   * Contexte d'un rapport refait par le serveur (Word et diaporama, mêmes données) : tableau de bord (`computeCockpit`) sur les
-   * éléments que le compte lit, point et point précédent, sections demandées et permises, risques ouverts si permis.
+   * Écarts à la dernière référence lus **à la création** d'un point (`baselines.compare`), si l'auteur lit la comparaison, pour les
+   * seuls éléments qu'il lit, en jours de travail de l'équipe (S07-b) ; sinon `null`. Tranche l3-1 (L3.8-b).
+   */
+  private async baselineGapsAtCreation(projectId: string, baselineId: string | null, readable: ReadonlySet<string>): Promise<ReportFrozenGaps | null> {
+    if (!baselineId || !this.may('baselines.compare', projectId)) return null;
+    try {
+      const c = await this.app.call('baselines.compare', { projectId, baselineId });
+      return frozenBaselineGaps(c, await this.teamCalendar(projectId), readable);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Contexte d'un rapport refait par le serveur (Word, PDF et diaporama, mêmes données) — tranche l3-1 : rien du jour. Valeurs
+   * figées du point réduites au lecteur (`pointCommunicationContext`, le même chemin que l'onglet « Communications »), point et
+   * point précédent, sections demandées et permises. Retards comptés en jours de travail de l'équipe, comme l'écran.
    */
   private async reportContext(projectId: string, reportId: string, sections: readonly ReportSection[]) {
     const r = this.row(reportId);
@@ -375,19 +481,18 @@ export class ReportService {
     const project = this.s.projects.get(r.project_id);
     const { items, scope } = await this.readableItems(project);
     const readable = new Set(items.map((i) => i.id));
-    const today = toIsoDate(new Date(this.s.now()));
-    const cockpit = computeCockpit(this.s.projects.methodOf(project), items, today);
-    const context = buildCommunicationContext({
-      projectName: project.name,
-      projectCode: project.code,
-      phase: project.currentPhase,
-      today,
-      author: this.s.actor.name,
-      cockpit,
-      risks: await this.openRisks(project.id, sections),
+    const frozen = this.frozenFor(project.id, r, readable, sections);
+    const snapshot = readableSnapshot(storedSnapshot(r).items, readable);
+    const team = await this.teamCalendar(project.id);
+    const context = pointCommunicationContext({
+      base: { projectName: project.name, projectCode: project.code, author: this.s.actor.name, calendarOf: team ? () => team : null },
+      reportDate: r.report_date,
+      frozen,
+      snapshot,
       report: await this.contextOf(project, r, sections, { ids: readable, scope }),
     });
-    return { r, project, cockpit, context };
+    const overdue = frozen ? frozenCockpit(frozen, snapshot).overdue : [];
+    return { r, project, overdue, frozen, context };
   }
 
   private written(target: ExportTarget, bytes: Buffer, failure: string): ReportExport {
@@ -424,9 +529,10 @@ export class ReportService {
       example: 'C:\\Users\\vous\\Documents\\comite.pptx',
       extension: '.pptx',
     });
-    const { r, project, cockpit, context } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
+    const { r, project, overdue, frozen, context } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
     const projectLabel = project.code ? `${project.code} — ${project.name}` : project.name;
-    const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, overdue: cockpit.overdue });
+    // Relecture R5 : aucun nom gardé (pas de colonne « Responsable » vide) ; retards inconnus ou limités : « à compléter ».
+    const slides = pointDeckSlides(reportDeckSlides({ projectLabel, reportDate: r.report_date, context, overdue }), frozen);
     return this.written(target, packageBytes(buildDeck(slides)), 'Le diaporama n’a pas pu être écrit à cet emplacement.');
   }
 
@@ -470,12 +576,22 @@ export class ReportService {
     // éléments accordée sur le projet ne prouve pas qu'il lit chaque élément vivant (la liste peut lui rendre des éléments qu'il ne lit
     // pas un par un, constat D23) : s'il ne les lit pas tous, la portée gardée est celle des types des éléments listés, jamais « tout le projet » — ses totaux du budget sont
     // alors dits « lignes que lisait l'auteur du point », et la comparaison avec un autre point est dite limitée.
-    const scope: ReportScope = read.scope === null && !this.readsEachItem(project.id, false) ? [...new Set(items.map((i) => i.typeKey))].sort() : read.scope;
+    const everyItem = read.scope !== null || this.readsEachItem(project.id, false);
+    const scope: ReportScope = everyItem ? read.scope : [...new Set(items.map((i) => i.typeKey))].sort();
     const snap = buildReportSnapshot(this.s.projects.methodOf(project), items);
     if (!snap.ok) throw new PosError('VALIDATION', snap.message, [{ path: 'snapshot', message: snap.message }]);
     const baselineId = await this.latestBaselineId(project);
     const budget = await this.budgetTotals(project);
-    const params = reportParams['report.record'].parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, snapshotScope: scope, baselineId, budget });
+    // Tranche l3-1 (L3.8-b) : valeurs du rapport au jour du point, sous les droits de l'auteur, sans aucun nom.
+    const frozen = buildReportFrozen(this.s.projects.methodOf(project), items, {
+      reportDate: input.value.reportDate,
+      phase: project.currentPhase,
+      risks: await this.openRisksAtCreation(project.id),
+      baselineGaps: await this.baselineGapsAtCreation(project.id, baselineId, new Set(items.map((i) => i.id))),
+      // Relecture R1 : ce que l'auteur lisait, pour dire « à compléter » les parties qu'il ne pouvait pas voir entières.
+      author: { scope, everyItem },
+    });
+    const params = reportParams['report.record'].parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, snapshotScope: scope, baselineId, budget, frozen });
     // Appel imbriqué : l'opération de premier niveau reste celle de l'appelant ; seul un geste direct se journalise ici.
     if (this.s.callInfo().depth === 0) {
       if (this.isJournaled()) {
@@ -485,7 +601,9 @@ export class ReportService {
       this.s.journalUnder('report.record', params);
     }
     const id = this.apply(params);
-    return { ...toSummary(this.row(id)), snapshot: params.snapshot, baselineId: params.baselineId, budget: params.budget };
+    const row = this.row(id);
+    const reader = { ids: new Set(items.map((i) => i.id)), scope: read.scope };
+    return { ...toSummary(row), snapshot: params.snapshot, baselineId: params.baselineId, budget: params.budget, ...(await this.pointValues(project, row, reader)) };
   }
 
   /** Dernière référence du projet, si le compte lit les références ; sinon `null`. */
@@ -539,7 +657,7 @@ export class ReportService {
         p.reportDate,
         p.weather,
         p.weatherNote,
-        JSON.stringify({ scope: p.snapshotScope, items: p.snapshot }),
+        JSON.stringify(p.frozen === undefined ? { scope: p.snapshotScope, items: p.snapshot } : { scope: p.snapshotScope, items: p.snapshot, frozen: p.frozen }),
         p.baselineId,
         p.budget === null ? null : JSON.stringify(p.budget),
         now,

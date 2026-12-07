@@ -13,6 +13,12 @@
  * - toute lecture ne rend du cliché que les éléments que le **lecteur** lit maintenant ;
  * - `report.create` se journalise sous la méthode interne de rejeu `report.record` (cliché compris) : un autre poste
  *   écrit le cliché reçu, revalidé, sans le recalculer. Un appel direct de `report.record` est refusé.
+ * - MANDAT-AUTONOMIE, tranche l3-1 (L3.8-b, L3.8-g, L3.8-h, S07-b ; D-288) : le cliché garde aussi, par ajout, les **valeurs du
+ *   rapport au jour du point** (`ReportFrozen` : phase, retards, blocages, décisions attendues, prochaine action et réunion,
+ *   risques ouverts, écarts à la référence en jours de travail de l'équipe), prises par le serveur à la création sous les droits
+ *   de l'auteur, sans aucun nom. Le rapport d'un point (exports, `report.get`, `report.latest`) ne lit que ces valeurs figées,
+ *   réduites aux éléments que le lecteur lit ; un point qui ne les a pas (point plus ancien) est dit « historique incomplet » et
+ *   n'est jamais complété avec les données du jour.
  */
 import { z } from 'zod';
 import type { StateCategory } from '../method';
@@ -50,6 +56,79 @@ export interface ReportBudgetTotals {
   actual: number;
 }
 
+/**
+ * Élément repris dans les valeurs figées d'un point (retards, blocages, décisions attendues, prochaine action, prochaine
+ * réunion) : ni champ libre, ni nom (le responsable n'est pas gardé). Tranche l3-1 (L3.8-b).
+ */
+export interface ReportFrozenEntry {
+  id: string;
+  ref: string;
+  title: string;
+  typeLabel: string;
+  stateLabel: string | null;
+  /** Date utile (échéance, date de la décision ou de la réunion), `AAAA-MM-JJ`, ou `null`. */
+  date: string | null;
+}
+
+/** Risque ouvert au jour du point (registre lu par l'auteur) : ni propriétaire, ni traitement. */
+export interface ReportFrozenRisk {
+  id: string;
+  ref: string;
+  title: string;
+  level: string | null;
+  score: number | null;
+}
+
+/** Ligne d'écart à la référence : `id` de l'élément, `null` pour un jalon de phase. */
+export interface ReportFrozenGapLine {
+  id: string | null;
+  text: string;
+}
+
+/**
+ * Écarts à la référence au jour du point (S07-b) : `workdays` = en jours de travail de l'équipe (même règle que l'onglet
+ * « Références », `workdayGap`) ; `calendar` = les jours de travail ne se lisaient pas, écarts en jours du calendrier (dit).
+ */
+export interface ReportFrozenGaps {
+  unit: 'workdays' | 'calendar';
+  lines: ReportFrozenGapLine[];
+}
+
+/**
+ * Parties du rapport d'un point qui dépendent des types d'éléments lus par l'auteur (relecture R1 de la tranche l3-1) : avancement,
+ * retards, blocages, décisions attendues, prochaine action, prochaine réunion, risques ouverts.
+ */
+export const REPORT_FROZEN_PARTS = ['progress', 'overdue', 'blocked', 'pendingDecisions', 'nextAction', 'nextMeeting', 'risks'] as const;
+export type ReportFrozenPart = (typeof REPORT_FROZEN_PARTS)[number];
+
+/**
+ * Valeurs du rapport figées à la création d'un point (tranche l3-1, L3.8-b) : calculées par le serveur sous les droits de
+ * l'auteur, au jour du point, jamais recalculées. Lues réduites aux éléments que le lecteur lit maintenant.
+ */
+export interface ReportFrozen {
+  /** Jour de référence des retards et de la date du rapport (le jour du point), `AAAA-MM-JJ`. */
+  asOf: string;
+  /** Phase du projet à la création du point. */
+  phase: string | null;
+  /** Types comptés dans l'avancement (comptes refaits sur le cliché réduit au lecteur). */
+  progressTypes: { typeKey: string; label: string }[];
+  overdue: ReportFrozenEntry[];
+  blocked: ReportFrozenEntry[];
+  pendingDecisions: ReportFrozenEntry[];
+  nextAction: ReportFrozenEntry | null;
+  nextMeeting: ReportFrozenEntry | null;
+  /** `null` : registre des risques non lu par l'auteur, non configuré, ou non lu par le lecteur. */
+  risks: ReportFrozenRisk[] | null;
+  /** `null` : aucune référence comparée (aucune, ou non lue par l'auteur ou le lecteur). */
+  baselineGaps: ReportFrozenGaps | null;
+  /**
+   * Relecture R1 : parties que l'auteur ne pouvait pas voir entières (il ne lisait pas tous les types qui y entrent, ou pas chaque
+   * élément du projet). Pour **tout** lecteur, elles restent « à compléter » et une mention le dit : jamais « aucune décision en
+   * attente » affirmé d'après une lecture partielle. Liste vide : l'auteur lisait tout ce qui y entre.
+   */
+  incompleteParts: ReportFrozenPart[];
+}
+
 /** Point d'avancement sans son cliché (listes). */
 export interface ProgressReportSummary {
   id: string;
@@ -63,6 +142,12 @@ export interface ProgressReportSummary {
   updatedAt: Timestamp;
   updatedBy: string;
   rev: number;
+  /**
+   * Tranche l3-1 (L3.8-h) : présent et vrai quand le point n'a pas ses valeurs figées (point fait avant leur conservation, ou
+   * reçu d'un poste qui ne les gardait pas) ou que la portée de son cliché est inconnue. Ses rapports ne reprennent alors rien
+   * de la date du jour : la partie manquante reste « à compléter » et la mention le dit. Absent : historique complet.
+   */
+  historyIncomplete?: true;
 }
 
 /** Point d'avancement complet : cliché réduit aux éléments que le lecteur lit maintenant. */
@@ -72,6 +157,17 @@ export interface ProgressReport extends ProgressReportSummary {
   baselineId: string | null;
   /** Totaux du budget au jour du point, ou `null` (non configuré, ou non lu par le créateur). */
   budget: ReportBudgetTotals | null;
+  /**
+   * Tranche l3-1 (L3.8-a, L3.8-b) : valeurs figées du point réduites aux éléments que le lecteur lit (risques et écarts seulement
+   * s'il lit le registre des risques et la comparaison aux références ; décision à blanc), ou `null` (historique incomplet).
+   * Rendu par `report.get` et `report.create`.
+   */
+  frozen?: ReportFrozen | null;
+  /**
+   * Tranche l3-1 (L3.8-a) : valeurs de rapport de **ce** point (sections que le lecteur lit, décidées par le serveur à blanc),
+   * pour préparer son rapport depuis l'onglet « Communications ». Rendu par `report.get` et `report.create`.
+   */
+  context?: ReportContextValues;
 }
 
 /** Sections facultatives d'un rapport : l'écran n'envoie que celles qu'il a le droit de lire (`permissionFor`). */
@@ -145,10 +241,46 @@ export const reportBudgetSchema = z.strictObject({
 });
 const sections = z.array(z.enum(REPORT_SECTIONS)).max(REPORT_SECTIONS.length).optional();
 
+/** Bornes des valeurs figées (tranche l3-1) : celles du cliché, une entrée non fiable au rejeu est revalidée. */
+const LABEL_MAX = 500;
+const frozenEntrySchema = z.strictObject({
+  id: idSchema,
+  ref: z.string().max(REPORT_REF_MAX),
+  title: z.string().max(REPORT_TITLE_MAX),
+  typeLabel: z.string().max(LABEL_MAX),
+  stateLabel: z.string().max(LABEL_MAX).nullable(),
+  date: isoDay.nullable(),
+});
+const frozenEntries = z.array(frozenEntrySchema).max(REPORT_SNAPSHOT_MAX);
+export const reportFrozenSchema = z.strictObject({
+  asOf: isoDay,
+  phase: z.string().max(LABEL_MAX).nullable(),
+  progressTypes: z.array(z.strictObject({ typeKey: z.string().min(1).max(200), label: z.string().max(LABEL_MAX) })).max(500),
+  overdue: frozenEntries,
+  blocked: frozenEntries,
+  pendingDecisions: frozenEntries,
+  nextAction: frozenEntrySchema.nullable(),
+  nextMeeting: frozenEntrySchema.nullable(),
+  risks: z
+    .array(z.strictObject({ id: idSchema, ref: z.string().max(REPORT_REF_MAX), title: z.string().max(REPORT_TITLE_MAX), level: z.string().max(LABEL_MAX).nullable(), score: z.number().finite().nullable() }))
+    .max(REPORT_SNAPSHOT_MAX)
+    .nullable(),
+  baselineGaps: z
+    .strictObject({
+      unit: z.enum(['workdays', 'calendar']),
+      lines: z.array(z.strictObject({ id: idSchema.nullable(), text: z.string().max(2 * REPORT_TITLE_MAX + 1000) })).max(2 * REPORT_SNAPSHOT_MAX + 500),
+    })
+    .nullable(),
+  incompleteParts: z.array(z.enum(REPORT_FROZEN_PARTS)).max(REPORT_FROZEN_PARTS.length),
+});
+
 export const reportParams = {
   /** Points du projet, du plus récent au plus ancien (jour, puis création). */
   'report.list': z.strictObject({ projectId: idSchema }),
-  /** Un point, cliché réduit aux éléments que le lecteur lit. */
+  /**
+   * Un point, cliché réduit aux éléments que le lecteur lit ; avec ses valeurs figées (`frozen`) et ses valeurs de rapport
+   * (`context`), sections décidées à blanc par le serveur (tranche l3-1 : préparer le rapport d'un point choisi).
+   */
   'report.get': z.strictObject({ id: idSchema }),
   /** Dernier point du projet et ses valeurs de rapport (sections permises seulement) ; `null` : aucun point. */
   'report.latest': z.strictObject({ projectId: idSchema, sections }),
@@ -174,6 +306,11 @@ export const reportParams = {
     snapshotScope: reportScopeSchema,
     baselineId: idSchema.nullable(),
     budget: reportBudgetSchema.nullable(),
+    /**
+     * Tranche l3-1 (L3.8-b) : valeurs du rapport figées par l'auteur à la création (jamais recalculées au rejeu). Facultatif : une
+     * opération d'un poste qui ne les gardait pas reste acceptée, et le point est alors « historique incomplet ».
+     */
+    frozen: reportFrozenSchema.optional(),
   }),
   /**
    * Dernière météo des projets donnés que le compte lit (portefeuille) : un projet illisible, inconnu ou sans point
