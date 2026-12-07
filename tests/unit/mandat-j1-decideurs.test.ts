@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { validateMethodDraft } from '../../src/core/domain/method-validation';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { withClosureDeciderRole, withPointDeciderRole } from '../../src/core/studio/milestone-editing';
+import { projectRoleUsed, withClosureDeciderRole, withPointDeciderRole } from '../../src/core/studio/milestone-editing';
+import { simulateMethod } from '../../src/core/studio/simulation';
 
 function methode(): MethodDefinition {
   const d = structuredClone(phasesMethod) as MethodDefinition & { formatVersion?: number };
@@ -58,5 +59,21 @@ describe('EXT-A-10 : décideur d’un point et de la clôture', () => {
     const garde = ok(withClosureDeciderRole(ok(withClosureDeciderRole(avecPrerequis, 'chef')), null));
     expect(garde.closure).toEqual({ label: 'Bilan', derogable: true, checks: [] });
     expect(withClosureDeciderRole(base, 'comite')).toEqual({ refused: expect.stringContaining('n’existe pas dans la méthode') });
+  });
+});
+
+describe('Rôle cité seulement par un point ou par la clôture (retouche de la coordination)', () => {
+  const jamaisCite = (def: MethodDefinition) =>
+    simulateMethod(def).findings.filter((f) => f.rule === 'project_role' && f.path.startsWith('projectRoles[')).map((f) => f.message);
+  it('le rôle n’est plus « jamais cité » et reste compté comme utilisé (bouton « Retirer » désactivé)', () => {
+    const base = methode();
+    expect(projectRoleUsed(base, 'sponsor')).toBe(false);
+    expect(jamaisCite(base)).toContain('Le rôle de projet « Sponsor » n’est cité par aucune étape ni aucun jalon.');
+    const parPoint = ok(withPointDeciderRole(base, stepKey, 'pt_revue', 'sponsor'));
+    expect(projectRoleUsed(parPoint, 'sponsor')).toBe(true);
+    expect(jamaisCite(parPoint).some((m) => m.includes('« Sponsor »'))).toBe(false);
+    const parCloture = ok(withClosureDeciderRole(base, 'sponsor'));
+    expect(projectRoleUsed(parCloture, 'sponsor')).toBe(true);
+    expect(jamaisCite(parCloture).some((m) => m.includes('« Sponsor »'))).toBe(false);
   });
 });

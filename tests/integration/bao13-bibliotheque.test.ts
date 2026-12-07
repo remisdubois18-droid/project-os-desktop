@@ -24,9 +24,10 @@ const NOUVEAUX = ['generique.note_cadrage', 'generique.fiche_projet', 'generique
 describe('BAO-13 R1 — catalogue', () => {
   it('trois modèles d’avant inchangés dans le même ordre, puis les quatre nouveaux (procès-verbal et bilan en version 2)', async () => {
     const lib = await app.call('documents.library');
-    expect(lib.map((l) => l.key)).toEqual(['generique.note', 'generique.compte_rendu', 'generique.suivi', ...NOUVEAUX]);
+    // MANDAT-AUTONOMIE Doc-B1 (D-288) : deux livrables ajoutés à la fin (passage de la coordination).
+    expect(lib.map((l) => l.key)).toEqual(['generique.note', 'generique.compte_rendu', 'generique.suivi', ...NOUVEAUX, 'generique.releve_decisions', 'generique.pv_mep']);
     expect(lib.slice(0, 3).map((l) => l.version)).toEqual([1, 1, 1]);
-    expect(lib.slice(3).map((l) => l.version)).toEqual([1, 1, 2, 2]);
+    expect(lib.slice(3).map((l) => l.version)).toEqual([1, 1, 2, 2, 1, 1]);
     expect(lib[0]!.slots.map((x) => x.slot)).toEqual(['contenu', 'date', 'objet', 'projet', 'redacteur', 'reference', 'titre']);
     expect(lib.map((l) => l.name).join(' ')).not.toMatch(/expression/i);
   });

@@ -24,13 +24,15 @@ const THIRTEEN = [
 // 677 et « toujours-permise » 96 : `backup.checkDirectory` (SAV-FINALISATION T-B, SAV-6b ; passage P-6 annoncé à EQUIPE-DROITS, CH-313).
 // 678 et « administration » 117 : `connectors.rekeyLinks` (CF-FINALISATION T1, ligne `a(...)`, passage P-6 annoncé, CH-309 ; attente
 // recalée par la coordination à l'intégration, CH-316).
-const TOTAL = 678;
+// 681, « read » 203 et « rubrique documents » 17 : `documents.readNative`, `documents.exportNative` (lectures) et
+// `documents.saveNativeVersion` (rubrique documents) (MANDAT-AUTONOMIE, Doc-A, D-288 ; attente recalée par la coordination, CH-328).
+const TOTAL = 681;
 const EXPECTED: Record<string, number> = {
-  read: 201,
+  read: 203,
   'people-names': 1,
   'rubrique pilotage': 59,
   'rubrique reunions': 37,
-  'rubrique documents': 16,
+  'rubrique documents': 17,
   'rubrique temps': 8,
   element: 37,
   'all-elements': 41,
