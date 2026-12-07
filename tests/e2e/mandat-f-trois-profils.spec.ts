@@ -19,7 +19,6 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
 import { atelierAvecJalons } from '../helpers/sm22-atelier';
 import { isoToday, launch, sandbox, sansCodeSurCePoste } from './app';
-import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
