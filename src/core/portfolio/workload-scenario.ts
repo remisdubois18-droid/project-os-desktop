@@ -17,6 +17,11 @@
  *   cours, ou des suivantes (dernier jour de travail de la personne responsable).
  *
  * Accès : l'appelant ne donne que les éléments lus (même règle que la charge partagée) ; un élément non lu ou inconnu est refusé par la même phrase.
+ *
+ * Tranche l4-3 (L4.9-g, EXT-C-c) : chaque scénario dit aussi ce que son application écrirait (`writes`), **par différence** entre la copie et les
+ * éléments lus — une écriture par élément changé (champs changés avec leur valeur lue, parts d'affectation avant et après), dans l'ordre de sa
+ * première modification ; aucune pour un changement refusé ; les éléments donnés ne sont jamais modifiés. Le noyau n'écrit toujours rien : l'écran
+ * applique ces écritures (`renderer/features/portfolio/scenario-writes.ts`) après une nouvelle simulation identique.
  */
 import type { Item } from '../contracts/entities';
 import type { WorkloadPeriodKind } from '../contracts/api/finance';
@@ -29,10 +34,12 @@ import type {
   WorkloadScenarioFigures,
   WorkloadScenarioMove,
   WorkloadScenarioOption,
+  WorkloadScenarioPart,
   WorkloadScenarioPerson,
   WorkloadScenarioProject,
   WorkloadScenarioRequest,
   WorkloadScenarioResult,
+  WorkloadScenarioWrite,
 } from '../contracts/api/portfolio';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { dayAfter, isMilestoneType, lastWorkdayAtOrBefore, shiftWorkdays } from '../domain/link-timing';
@@ -201,6 +208,12 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
     const refused: WorkloadScenarioOption['refused'] = [];
     const moves = new Map<string, WorkloadScenarioMove[]>();
     const affected = new Map<string, WorkloadScenarioProject['affected']>();
+    // Tranche l4-3 : ordre de la première modification de chaque élément (écritures dans cet ordre).
+    const order: { w: Working; itemId: string }[] = [];
+    const touch = (w: Working, itemId: string) => {
+      if (!w.touched.has(itemId)) order.push({ w, itemId });
+      w.touched.add(itemId);
+    };
     const addMove = (projectId: string, m: WorkloadScenarioMove) => moves.set(projectId, [...(moves.get(projectId) ?? []), m]);
     const addAffected = (projectId: string, a: WorkloadScenarioProject['affected'][number]) => {
       const list = affected.get(projectId) ?? [];
@@ -264,7 +277,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
           else next.push({ resource: to, percent });
           w.assignments.set(item.id, next.filter((p) => p.percent > 0));
         }
-        w.touched.add(item.id);
+        touch(w, item.id);
         touchedPeople.add(to);
         const whole = percent >= 100 || percent >= share;
         const text = whole ? `réaffecté de ${focus} à ${to} (sa part : ${share} %)` : `renfort de ${to} pour ${percent} % (pris sur la part de ${focus}, ${share} %)`;
@@ -287,7 +300,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
         // Début : le jour du serveur ; fin : la fin de la reprise (un type sans fin de charge garde sa seule date, le jour du serveur).
         if (keys.start) item.fields[keys.start] = day;
         if (keys.end) item.fields[keys.end] = end;
-        w.touched.add(item.id);
+        touch(w, item.id);
         const after = itemSpan(input, item);
         const what = change.periods === 1 ? (base.period === 'week' ? 'cette semaine' : 'ce mois-ci') : `${change.periods} ${base.period === 'week' ? 'semaines' : 'mois'} à partir de ${base.period === 'week' ? 'cette semaine' : 'ce mois-ci'}`;
         const text = `reste en retard repris ${what}, ${span(after)} (fin d’avant : ${span(before)})`;
@@ -323,7 +336,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
       const endBefore = projectEnd(input, w.items);
       const before = { start: task.start, end: task.end };
       writeSpan(input, item, start, end);
-      w.touched.add(item.id);
+      touch(w, item.id);
       const text = `repoussé de ${plural(change.workdays, 'jour de travail', 'jours de travail')}, ${span({ start, end })} (avant : ${span(before)})`;
       addMove(projectId, { itemId: item.id, ref: item.ref, title: item.title, role: 'lead', before, after: { start, end }, text });
       for (const s of plan.shifts) {
@@ -331,7 +344,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
         const t = tasks.find((x) => x.id === s.id);
         if (!follower || !t) continue;
         writeSpan(input, follower, s.start, s.end);
-        w.touched.add(follower.id);
+        touch(w, follower.id);
         addMove(projectId, {
           itemId: follower.id,
           ref: follower.ref,
@@ -374,7 +387,8 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
         moves: moves.get(w.input.project.id) ?? [],
         affected: affected.get(w.input.project.id) ?? [],
       }));
-    return { option: { applied, refused, projects, alerts: after.alerts.filter((a) => a.unit === unit).length }, after };
+    const writes = scenarioWrites(order, (name) => resolver.canonical(name));
+    return { option: { applied, refused, projects, alerts: after.alerts.filter((a) => a.unit === unit).length, writes }, after };
   });
 
   /* ------------------------------------------------------------------ Comparaison par personne */
@@ -401,6 +415,58 @@ const keptWords: Record<string, string> = {
   other_project: 'dans un autre projet',
   out_of_range: 'hors des années 2000 à 2999',
 };
+
+const asText = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : typeof v === 'string' ? v : JSON.stringify(v));
+/** Parts fusionnées par personne (nom canonique), dans l'ordre de la première part, parts nulles retirées. */
+function mergedParts(list: readonly Assign[], canonical: (name: string) => string): WorkloadScenarioPart[] {
+  const out: WorkloadScenarioPart[] = [];
+  for (const p of list) {
+    const name = p.resource.trim() ? canonical(p.resource.trim()) : '';
+    if (!name || !(p.percent > 0)) continue;
+    const same = out.find((x) => x.resource === name);
+    if (same) same.percent = roundAmount(same.percent + p.percent);
+    else out.push({ resource: name, percent: p.percent });
+  }
+  return out;
+}
+const partsKey = (list: readonly WorkloadScenarioPart[]): string => JSON.stringify(list.map((p) => `${p.resource}\u0000${p.percent}`).sort());
+
+/**
+ * Tranche l4-3 (L4.9-g) : écritures d'un scénario, par différence entre la copie et l'élément lu, dans l'ordre de la première modification. Un élément
+ * revenu à l'identique n'est pas écrit. Lecture pure : ni la copie ni les éléments donnés ne sont modifiés.
+ */
+function scenarioWrites(order: readonly { w: Working; itemId: string }[], canonical: (name: string) => string): WorkloadScenarioWrite[] {
+  const writes: WorkloadScenarioWrite[] = [];
+  for (const { w, itemId } of order) {
+    const original = w.input.items.find((i) => i.id === itemId);
+    const copy = w.items.find((i) => i.id === itemId);
+    if (!original || !copy) continue;
+    const fields: Record<string, string> = {};
+    const before: Record<string, string | null> = {};
+    for (const key of Object.keys(copy.fields)) {
+      const now = copy.fields[key];
+      if (JSON.stringify(original.fields[key] ?? null) === JSON.stringify(now ?? null)) continue;
+      fields[key] = typeof now === 'string' ? now : JSON.stringify(now ?? null);
+      before[key] = asText(original.fields[key]);
+    }
+    const partsBefore = (w.input.assignments?.get(itemId) ?? []).map((p) => ({ resource: p.resource, percent: p.percent }));
+    const partsAfter = mergedParts(w.assignments.get(itemId) ?? [], canonical);
+    const partsChanged = partsKey(mergedParts(partsBefore, canonical)) !== partsKey(partsAfter);
+    if (Object.keys(fields).length === 0 && !partsChanged) continue;
+    writes.push({
+      projectId: w.input.project.id,
+      projectName: w.input.project.name,
+      itemId,
+      ref: original.ref,
+      title: original.title,
+      rev: original.rev,
+      fields,
+      before,
+      ...(partsChanged ? { parts: { before: partsBefore, after: partsAfter } } : {}),
+    });
+  }
+  return writes;
+}
 
 function findItem(work: Working[], itemId: string): { w: Working; item: Item } | null {
   for (const w of work) {
