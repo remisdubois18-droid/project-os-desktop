@@ -14,6 +14,11 @@
  * et ce qui bloquerait le passage ; `compareScenarios` donne les écarts entre deux scénarios. Les attendus viennent de
  * `domain/obligations.ts` (fonction unique, D-195), jamais recalculés ; rien n'est écrit.
  *
+ * **Tranche l3-2 du mandat D-288 (L3.5-b, L3.5-c)** : chaque point dit le **rôle qui décide** (`deciderRole` de la méthode, ADR-R7 :
+ * une indication, jamais une condition), lu tel quel ; `scenarioIndicators` dit, pour un projet neuf de la méthode, quels indicateurs
+ * du portefeuille et quels encarts du tableau de bord sont calculables, ou « non applicables » avec la raison : c'est
+ * `computeProjectRow` (`portfolio/indicators.ts`) qui en décide, appelé sur un projet sans élément — aucune règle recopiée ici.
+ *
  * Ce que l'essai des cartes ne joue pas : les phases et jalons, les modules, les références entre éléments, les conditions « objets liés »
  * (dites non essayées : elles échouent avec la raison du moteur, `linkedNotTried` le signale), les droits, les rappels, les crochets
  * de transition, les vues Planning et Calendrier. Voir « Limites » de la fiche.
@@ -40,6 +45,11 @@ import { applyFormulas } from '../domain/expressions';
 import { initialFieldValues } from '../domain/fields';
 import { deliverableObligations, effectivePoint, meetingObligations, resolveRules, type Checkpoint } from '../domain/obligations';
 import { transitionOptions } from '../domain/workflow';
+import { dashboardCardLabel, projectDefaultDashboard } from '../domain/dashboard';
+import { phaseMilestoneLabel } from '../domain/phases';
+import { computeProjectRow } from '../portfolio/indicators';
+import type { DashboardCardDef } from '../contracts/method';
+import type { Indicator, PortfolioProjectRow } from '../contracts/api/portfolio';
 
 /* ------------------------------------------------------------------------------------------------------ Projet */
 
@@ -322,6 +332,17 @@ export interface ScenarioPoint {
   presence: Exclude<ScenarioPresence, 'optional'> | 'info';
   /** Une règle de la méthode l'ajoute alors que la méthode ne le demande pas d'office. */
   addedByRule: boolean;
+  /** Rôle qui décide (tranche l3-2, L3.5-b) : `deciderRole` de la méthode ; `null` si la méthode n'en précise aucun. */
+  decider: ScenarioDecider | null;
+}
+
+/**
+ * Rôle qui décide d'un point (ADR-R7 : une indication, jamais une condition). `label` : libellé du rôle de projet de la méthode,
+ * `null` si le rôle cité n'est plus dans la liste des rôles (l'écran le dit sans montrer la clé).
+ */
+export interface ScenarioDecider {
+  roleKey: string;
+  label: string | null;
 }
 
 export interface ScenarioItem {
@@ -365,6 +386,8 @@ export interface ScenarioDiffLine {
   b: ScenarioPresence;
   /** Règles de la méthode qui expliquent l'écart, dans le scénario où il est plus exigeant. */
   because: string[];
+  /** Point seulement (tranche l3-2) : rôle qui décide, lu dans la méthode ; absent pour un document ou une réunion. */
+  decider?: ScenarioDecider | null;
 }
 
 /** Modèle interprété d'une définition, `null` si elle est trop mal formée pour être lue (l'écran le dit, l'essai ne plante pas). */
@@ -456,6 +479,9 @@ export function evaluateScenario(def: MethodDefinition, answers: FieldValues, ti
     return p ? pointLabel(p, ph.phase.label) : null;
   };
 
+  const deciderOf = (p: PointModel): ScenarioDecider | null =>
+    p.deciderRole === null ? null : { roleKey: p.deciderRole, label: def.projectRoles?.find((r) => r.key === p.deciderRole)?.label ?? null };
+
   // Points de validation qui s'appliquent ici et arrêtent le passage (niveau obligatoire) : seuls eux contrôlent leurs documents et réunions.
   const controlling = new Set<string>();
   const addPoint = (step: ScenarioStep, p: PointModel, fallbackStepLabel: string): void => {
@@ -468,6 +494,7 @@ export function evaluateScenario(def: MethodDefinition, answers: FieldValues, ti
       kind: p.kind,
       presence: p.level === 'required' ? 'required' : 'info',
       addedByRule: p.id !== null && !p.appliesByDefault,
+      decider: deciderOf(p),
     });
     if (p.level === 'required') {
       step.blockers.push(`Valider « ${label} ».`);
@@ -519,11 +546,12 @@ interface Seen {
   stepLabel: string;
   presence: ScenarioPresence;
   because: string[];
+  decider?: ScenarioDecider | null;
 }
 function seenIn(o: ScenarioOutcome): Map<string, Seen> {
   const out = new Map<string, Seen>();
   for (const step of o.steps) {
-    for (const p of step.points) out.set(`point:${p.key}`, { kind: 'point', key: p.key, label: p.label, stepLabel: step.label, presence: p.presence === 'required' ? 'required' : 'optional', because: [] });
+    for (const p of step.points) out.set(`point:${p.key}`, { kind: 'point', key: p.key, label: p.label, stepLabel: step.label, presence: p.presence === 'required' ? 'required' : 'optional', because: [], decider: p.decider });
     for (const d of step.documents) out.set(`document:${d.id}`, { kind: 'document', key: d.id, label: d.label, stepLabel: step.label, presence: d.required ? 'required' : 'optional', because: d.required ? d.requiredBy : d.optionalBy });
     for (const m of step.meetings) out.set(`meeting:${m.id}`, { kind: 'meeting', key: m.id, label: m.label, stepLabel: step.label, presence: m.required ? 'required' : 'optional', because: m.required ? m.requiredBy : m.optionalBy });
   }
@@ -544,7 +572,93 @@ export function compareScenarios(a: ScenarioOutcome, b: ScenarioOutcome): Scenar
     const ref = (x ?? y)!;
     // Les règles de la méthode qui expliquent l'écart sont celles du scénario où l'élément est le plus exigeant.
     const demanding = pa === 'required' || (pb !== 'required' && pa !== 'absent') ? x! : y!;
-    out.push({ kind: ref.kind, key: ref.key, label: ref.label, stepLabel: ref.stepLabel, a: pa, b: pb, because: demanding.because });
+    out.push({ kind: ref.kind, key: ref.key, label: ref.label, stepLabel: ref.stepLabel, a: pa, b: pb, because: demanding.because, ...(ref.kind === 'point' ? { decider: ref.decider ?? null } : {}) });
   }
   return out;
+}
+
+/* ------------------------------------------------------------------ Indicateurs calculables (tranche l3-2, L3.5-c) */
+
+/** Indicateurs du portefeuille (UC-21) montrés par l'essai, dans l'ordre de la ligne d'un projet. */
+export const SCENARIO_INDICATOR_KEYS = ['phase', 'nextMilestone', 'progress', 'overdue', 'blocked', 'pendingDecisions', 'risks', 'budget'] as const;
+export type ScenarioIndicatorKey = (typeof SCENARIO_INDICATOR_KEYS)[number];
+
+export interface ScenarioIndicator {
+  key: ScenarioIndicatorKey;
+  calculable: boolean;
+  /** Raison donnée par le portefeuille quand l'indicateur est « non applicable » (jamais 0) ; `null` s'il est calculable. */
+  reason: string | null;
+}
+
+export interface ScenarioDashboardCard {
+  /** Libellé de l'encart (`dashboardCardLabel`). */
+  label: string;
+  /** Indicateur du portefeuille calculé par la même règle que cet encart ; `null` : encart sans pendant (calculé sur les données du projet). */
+  indicator: ScenarioIndicatorKey | null;
+  calculable: boolean;
+  reason: string | null;
+}
+
+export interface ScenarioIndicators {
+  indicators: ScenarioIndicator[];
+  /** Encarts du tableau de bord d'un projet neuf : ceux que compose la méthode, sinon la composition par défaut. */
+  dashboard: ScenarioDashboardCard[];
+  /** Vrai si la méthode compose son tableau de bord. */
+  composedByMethod: boolean;
+}
+
+/**
+ * Pendant d'un encart dans les indicateurs du portefeuille : l'encart et l'indicateur lisent la même règle (`indicators.ts` reprend
+ * celles du tableau de bord, `computeCockpit`). Correspondance d'affichage seulement : aucune règle n'est jugée ici.
+ */
+const CARD_INDICATOR: Record<string, ScenarioIndicatorKey> = {
+  'builtin:avancement': 'progress',
+  'builtin:retards': 'overdue',
+  'builtin:blocages': 'blocked',
+  'builtin:decisions': 'pendingDecisions',
+  'builtin:prochain-jalon': 'nextMilestone',
+  'module:risks': 'risks',
+  'module:finance': 'budget',
+};
+
+/** Date sans effet : un projet d'essai n'a aucun élément, ce qui est calculable ne dépend pas du jour. */
+const NO_DAY = '1970-01-01';
+
+/**
+ * Indicateurs calculables pour un projet **neuf** de cette méthode, avec ces réponses : `computeProjectRow` (portefeuille) décide de
+ * chaque « calculable » ou « non applicable » et donne la raison ; les encarts du tableau de bord sont ceux de la méthode ou la
+ * composition par défaut d'un projet sans données (`projectDefaultDashboard`). Calcul pur : aucun projet n'est créé, rien n'est écrit.
+ */
+export function scenarioIndicators(def: MethodDefinition, answers: FieldValues, title = ''): ScenarioIndicators {
+  const first = def.phases[0] ?? null;
+  const project = {
+    id: 'essai',
+    code: null,
+    name: title,
+    description: '',
+    methodKey: def.key,
+    methodVersion: def.version,
+    status: 'active' as const,
+    fields: applyFormulas(def.projectFields, answers, title),
+    currentPhase: first?.key ?? null,
+    createdAt: `${NO_DAY}T00:00:00.000Z`,
+    createdBy: 'essai',
+    updatedAt: `${NO_DAY}T00:00:00.000Z`,
+    updatedBy: 'essai',
+    rev: 1,
+  };
+  // Vue des phases d'un projet neuf : première étape en cours, aucune date prévue (même forme que le service du portefeuille).
+  const phases = first
+    ? { phases: def.phases.map((p) => ({ key: p.key, label: p.label, plannedEnd: null })), current: first.key, milestoneLabel: phaseMilestoneLabel(first.label, first.exit?.label) }
+    : null;
+  const row: PortfolioProjectRow = computeProjectRow({ project, methodName: def.name, def, items: [], phases, lastEvent: null, dependencyConflicts: 0 }, NO_DAY);
+  const judge = (ind: Indicator<unknown>): { calculable: boolean; reason: string | null } => (ind.applicable ? { calculable: true, reason: null } : { calculable: false, reason: ind.reason });
+  const indicators = SCENARIO_INDICATOR_KEYS.map((key) => ({ key, ...judge(row[key] as Indicator<unknown>) }));
+  const cards: DashboardCardDef[] = def.dashboard?.cards ?? projectDefaultDashboard(def, {});
+  const dashboard = cards.map((card): ScenarioDashboardCard => {
+    const indicator = card.kind === 'view' ? null : (CARD_INDICATOR[`${card.kind}:${card.key}`] ?? null);
+    const judged = indicator ? indicators.find((i) => i.key === indicator)! : { calculable: true, reason: null };
+    return { label: dashboardCardLabel(def, card), indicator, calculable: judged.calculable, reason: judged.reason };
+  });
+  return { indicators, dashboard, composedByMethod: def.dashboard !== undefined };
 }
