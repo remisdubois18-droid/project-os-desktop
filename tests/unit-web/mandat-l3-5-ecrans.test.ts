@@ -71,11 +71,13 @@ const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { CockpitView } = await import('../../src/renderer/features/projects/CockpitView');
 const { useCommunicationContext } = await import('../../src/renderer/features/communications/data');
 const { withRecommendedDocuments } = await import('../../src/core/documents/recommended');
+const { withRecommendedFinance } = await import('../../src/core/finance');
 const { simpleMethod_1_3_0 } = await import('../../src/core/methods/builtin');
 const { EDITIONS_UNREAD_TEXT } = await import('../../src/core/reports/edition-progress');
 const { ApiError } = await import('../../src/renderer/api/client');
 
-const def: MethodDefinition = { ...withRecommendedDocuments(simpleMethod_1_3_0), key: 'test.l3-5-ecran', version: '1.0.0' };
+/** Méthode qui suit la charge (le tableau « Temps » serait lu) et range des documents. */
+const def: MethodDefinition = { ...withRecommendedFinance(withRecommendedDocuments(simpleMethod_1_3_0)), key: 'test.l3-5-ecran', version: '1.0.0' };
 
 const item = (id: string, typeKey: string, state: string): Item =>
   ({ id, projectId: 'p', typeKey, ref: id.toUpperCase(), title: id, state, fields: {}, phase: null, origin: { kind: 'manual' }, createdAt: '', createdBy: '', updatedAt: '', updatedBy: '', rev: 1, deletedAt: null }) as Item;
@@ -124,6 +126,7 @@ describe('mandat-l3-5 — tableau de bord : édition diffusée hors de l’avanc
   it('lecture réussie : « Documents » 1 terminé sur 2 (et non sur 3) ; la phrase est dite', async () => {
     const page = await settledHtml('cockpit');
     expect(Q.called).toContain('report.list');
+    expect(Q.called).toContain('timesheets.summary');
     expect(documentsLine(page)).toBe('1 terminé sur 2');
     expect(page).toContain('data-testid="avancement-editions"');
     expect(page).toContain('1 édition diffusée d’un point n’est pas comptée : ce n’est pas un document prévu par la méthode.');
