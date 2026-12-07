@@ -326,6 +326,13 @@ cochez les **rôles du projet** qui doivent viser et la **version visée** (la v
 dépose que sur une sorte de document ; des visas sans rôle, ou un rôle absent de la méthode, bloquent la publication. Le réglage ne
 vaut que pour la version que vous publiez (mandat D-288, lot 2).
 
+Sous les rôles et la version visée, la case **Un visa « Favorable avec réserves » ne suffit pas** demande un visa favorable sans
+réserve : non cochée (par défaut, comme avant), un visa avec réserves fait preuve ; cochée, il ne la fait pas, et le chef de projet
+voit le manque et l’endroit où agir. Un visa « Défavorable » ne fait jamais preuve. La case n’existe qu’au niveau **Visas nominatifs** ;
+une méthode qui porterait ce réglage à un autre niveau est refusée à la vérification. Les méthodes fournies ne le portent pas
+(mandat D-288, tranche j2b ; décision D-291, Q14). Un poste équipé d’une version plus ancienne de Project OS refuse une version de
+méthode qui porte ce réglage.
+
 Dès qu’un jalon a un rôle décideur (sortie d’étape dans l’onglet **Étapes** des réglages, point de validation ou clôture sous
 **Décideurs attendus**), l’**Approbation** se choisit : **Rôle indicatif** (par défaut, comme avant) ou **Approbation réservée au rôle**,
 avec les cases **Délégataires prévus** ; une approbation réservée sans décideur, ou un délégataire inconnu, en double ou égal au

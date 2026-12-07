@@ -692,6 +692,10 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
       } else if (ev.visaRoles !== undefined || ev.visaOf !== undefined) {
         issues.push({ path: `${ep}.level`, message: `Le document « ${d.label} » nomme des visas sans exiger de visa : choisissez le niveau « visas nominatifs » ou retirez les rôles.` });
       }
+      // Mandat D-288, j2b (D-291, Q14) : le réglage du visa avec réserves ne vaut qu'au niveau « visas nominatifs ».
+      if (ev.level !== 'visa' && ev.reserves !== undefined) {
+        issues.push({ path: `${ep}.reserves`, message: `Le document « ${d.label} » règle le visa « Favorable avec réserves » sans exiger de visa : choisissez le niveau « visas nominatifs » ou retirez ce réglage.` });
+      }
     }
   });
   // Revue g35 (D-198) : types de réunion du bloc des réunions (lu sans le valider ici : le bloc a son propre contrôle) et sortes « réunion ».

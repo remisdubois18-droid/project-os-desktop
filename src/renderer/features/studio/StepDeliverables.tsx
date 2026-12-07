@@ -4,13 +4,14 @@
  * a, le point de validation qui le demande ; sans point, il est contrôlé à la sortie de l'étape (à la clôture pour la fin du projet).
  * Sans droit d'écrire, rien ne s'édite : tout reste écrit. Aucune clé ni aucun identifiant à l'écran.
  * Mandat D-288 (L2.4-a) : « Preuve exigée au jalon » — déclaration simple (par défaut, comportement d'avant), pièce obligatoire,
- * version identifiée ou visas nominatifs des rôles choisis, sur la version courante ou la version validée.
+ * version identifiée ou visas nominatifs des rôles choisis, sur la version courante ou la version validée. Tranche j2b (D-291, Q14) :
+ * au niveau « visas », l'auteur peut cocher « Un visa « Favorable avec réserves » ne suffit pas » (non coché : il suffit, comme avant).
  */
 import { useState } from 'react';
 import { linkedTemplate, templateChoices } from '../../../core/documents/template-serving';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { Deliverable, DeliverableEvidence, EvidenceLevel, VisaTarget } from '../../../core/contracts/method-v2';
-import { EVIDENCE_LABELS, evidenceOf, VISA_TARGET_LABELS, withDeliverableEvidence } from '../../../core/domain/obligations';
+import { EVIDENCE_LABELS, evidenceOf, RESERVES_EXCLUDED_LABEL, VISA_TARGET_LABELS, withDeliverableEvidence } from '../../../core/domain/obligations';
 import {
   addCategory,
   addDeliverable,
@@ -38,7 +39,8 @@ export function evidenceText(def: MethodDefinition, d: Deliverable): string | nu
   if (e.level === 'state') return null;
   if (e.level !== 'visa') return EVIDENCE_LABELS[e.level];
   const label = (key: string) => (def.projectRoles ?? []).find((r) => r.key === key)?.label ?? 'rôle absent de la méthode';
-  return `${EVIDENCE_LABELS.visa} (${e.visaRoles.map(label).join(', ') || 'aucun rôle'}) ${VISA_TARGET_LABELS[e.visaOf]}`;
+  const reserves = e.reserves === 'excluded' ? ` — ${RESERVES_EXCLUDED_LABEL}` : '';
+  return `${EVIDENCE_LABELS.visa} (${e.visaRoles.map(label).join(', ') || 'aucun rôle'}) ${VISA_TARGET_LABELS[e.visaOf]}${reserves}`;
 }
 
 export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: MethodDefinition; stepKey: string | null; canEdit: boolean; onChange: (def: MethodDefinition) => void }) {
@@ -182,7 +184,7 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
                   onChange={(e) => {
                     const level = e.target.value as EvidenceLevel;
                     const current = evidenceOf(d);
-                    setEvidence(d, level === 'visa' ? { level, visaRoles: [...current.visaRoles], visaOf: current.visaOf } : { level });
+                    setEvidence(d, level === 'visa' ? { level, visaRoles: [...current.visaRoles], visaOf: current.visaOf, reserves: current.reserves } : { level });
                   }}
                 >
                   {LEVELS.map((l) => (
@@ -205,7 +207,7 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
                           type="checkbox"
                           aria-label={`Visa du rôle « ${r.label} » pour le document « ${d.label} »`}
                           checked={checked}
-                          onChange={() => setEvidence(d, { level: 'visa', visaRoles: checked ? e.visaRoles.filter((k) => k !== r.key) : [...e.visaRoles, r.key], visaOf: e.visaOf })}
+                          onChange={() => setEvidence(d, { level: 'visa', visaRoles: checked ? e.visaRoles.filter((k) => k !== r.key) : [...e.visaRoles, r.key], visaOf: e.visaOf, reserves: e.reserves })}
                         />{' '}
                         {r.label}
                       </label>
@@ -224,11 +226,21 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
                     <select
                       aria-label={`Version visée pour le document « ${d.label} »`}
                       value={evidenceOf(d).visaOf}
-                      onChange={(ev) => setEvidence(d, { level: 'visa', visaRoles: [...evidenceOf(d).visaRoles], visaOf: ev.target.value as VisaTarget })}
+                      onChange={(ev) => setEvidence(d, { level: 'visa', visaRoles: [...evidenceOf(d).visaRoles], visaOf: ev.target.value as VisaTarget, reserves: evidenceOf(d).reserves })}
                     >
                       <option value="current">La version courante</option>
                       <option value="validated">La version validée</option>
                     </select>
+                  </label>
+                  {/* Tranche j2b (D-291, Q14) : non cochée par défaut, un visa avec réserves suffit, comme avant. */}
+                  <label className="small" data-visa-reserves>
+                    <input
+                      type="checkbox"
+                      aria-label={`${RESERVES_EXCLUDED_LABEL} pour le document « ${d.label} »`}
+                      checked={evidenceOf(d).reserves === 'excluded'}
+                      onChange={(ev) => setEvidence(d, { level: 'visa', visaRoles: [...evidenceOf(d).visaRoles], visaOf: evidenceOf(d).visaOf, ...(ev.target.checked ? { reserves: 'excluded' as const } : {}) })}
+                    />{' '}
+                    {RESERVES_EXCLUDED_LABEL}
                   </label>
                 </fieldset>
               )}
