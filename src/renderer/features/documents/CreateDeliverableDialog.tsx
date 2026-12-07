@@ -2,9 +2,10 @@
  * « Créer ce livrable » depuis l'onglet Documents du projet (mandat D-288, tranche Doc-B2 ; L2.3-a, L2.3-l) : note de cadrage,
  * relevé de décisions, procès-verbal de mise en production. Le choix prépare la copie du modèle fourni pour la méthode du
  * projet (`create-deliverable-steps.ts`), puis l'onglet ouvre la génération existante (`GenerateDialog`) et, une fois le
- * document généré, le sélectionne : la page du document (`DocumentView`, inchangée) porte « Modifier dans Project OS » (éditeur
- * natif de Doc-A, avec ses gardes). Un emplacement sans donnée de même nom arrête la préparation, nommé, **avant toute
- * écriture** : rien n'est ajouté, publié ni inventé. Droits lus sans trace (`deliverableRights`), phrase propre à ce geste.
+ * document généré, le sélectionne et ouvre d'office l'éditeur natif de sa page (`DocumentView`, prop `openNative`, Doc-B3 :
+ * éditeur unique, avec ses gardes). Un emplacement sans donnée de même nom est laissé « à rédiger dans le document » (Doc-B3) ;
+ * une donnée de même nom inutilisable arrête la préparation, nommée, **avant toute écriture** : rien n'est ajouté, publié ni
+ * inventé. Droits lus sans trace (`deliverableRights`), phrase propre à ce geste.
  */
 import { useState } from 'react';
 import { PROJECT_DELIVERABLES } from '../../../core/documents/library-deliverables';
@@ -44,8 +45,9 @@ export function CreateDeliverableDialog({ ctx, onClose, onReady }: { ctx: Projec
   return (
     <Modal title="Créer un livrable" onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>
       <p className="small">
-        Le livrable est préparé à partir du modèle fourni (rangé dans « Modèles de documents »), relié par le nom aux données du projet, puis généré. Une valeur absente est signalée dans le
-        document, jamais inventée ; vous complétez ensuite le document dans Project OS et l’enregistrez comme nouvelle version.
+        Le livrable est préparé à partir du modèle fourni (rangé dans « Modèles de documents »), relié par le nom aux données du projet, puis généré. Une section sans donnée de même nom est
+        laissée « à rédiger » dans le document et une valeur absente y est signalée, jamais inventée ; le document s’ouvre ensuite dans Project OS pour que vous le complétiez et l’enregistriez
+        comme nouvelle version.
       </p>
       {docTypes.length > 1 && (
         <FormField label="Type de document" htmlFor="deliverable-doc-type">

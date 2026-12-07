@@ -222,10 +222,10 @@ Les deux autres livrables sont le **Relevé de décisions** (liste `decisions` :
 statut ; reliée aux décisions avec le filtre « Tous », elle reprend aussi les décisions prises ou abandonnées) et le
 **Procès-verbal de mise en production**, calqué sur celui de recette (fenêtre, mises en production et changements, retour
 arrière prévu, réserves, visas ; la décision « go » ou « no-go », sa date et les signataires sont saisis par une personne,
-jamais préremplis ni reliés par le nom). Limite : chaque emplacement doit être relié avant de publier, et le type
-« Document » des méthodes fournies n’a pas de champ pour la décision, sa date, les signataires, la fenêtre, etc. ; un
-procès-verbal utile suppose d’ajouter ces champs au type « Document » dans **Studio** (sur une copie de la méthode), dans
-une méthode qui a un type « Mise en production » (parmi les méthodes fournies, seule « Services et changements » en a un).
+jamais préremplis ni reliés par le nom). Chaque emplacement doit être relié avant de publier ; le type « Document » des
+méthodes fournies n’a pas de champ pour la décision, sa date, les signataires, la fenêtre, etc. : reliez-les à **À rédiger
+dans le document** (voir plus bas) ou ajoutez ces champs au type « Document » dans **Studio** (sur une copie de la
+méthode). Parmi les méthodes fournies, seule « Services et changements » a un type « Mise en production ».
 
 *Paragraphe du mandat D-288, tranche Doc-B2 (L2.3-a, L2.3-l) : livré sur sa branche et vérifié sous Linux ; pas encore
 intégré au produit assemblé ; Windows non vérifié.*
@@ -234,8 +234,27 @@ Depuis le projet, onglet **Documents**, **Créer un livrable…** puis **Créer 
 décisions, procès-verbal de mise en production) : la copie du modèle fourni est ajoutée à vos modèles si elle manque,
 associée au type Document, reliée **par le nom** (valeurs simples, puis liste et colonnes) sans jamais remplacer un lien déjà
 choisi, publiée, puis générée ; le document généré est sélectionné et **Modifier dans Project OS** permet de le compléter et
-d’enregistrer la version 2. Un emplacement sans donnée de même nom (par exemple les sections libres de la note de cadrage
-sur les méthodes fournies) arrête le geste en le nommant, **avant toute écriture** : rien n’est ajouté, généré ni inventé.
+d’enregistrer la version 2.
+
+*Paragraphe du mandat D-288, tranche Doc-B3 (L2.3-a, L2.3-l) : livré sur sa branche et vérifié sous Linux ; pas encore
+intégré au produit assemblé ; Windows et Word réel non vérifiés.*
+
+Les trois livrables aboutissent sur les méthodes fournies. Un emplacement **sans aucune donnée de même nom** dans la méthode
+(les sections libres de la note de cadrage, la fenêtre ou le retour arrière du procès-verbal de mise en production, le
+responsable d’une méthode sans champ « chef de projet »…) est relié à **À rédiger dans le document** : il reste toujours
+vide à la génération (« [Valeur absente : À rédiger dans le document] »), n’est jamais rempli par une donnée du projet et
+n’est jamais comparé aux données (aucun écart). Une liste sans type de même nom devient un **Tableau à remplir dans le
+document** : les colonnes du modèle, sans aucune ligne (« Aucun élément »). La décision, sa date, les signataires et les
+réserves restent saisis par une personne : un champ du document s’il existe, sinon « à rédiger ». Après **Générer**, le
+document s’ouvre **d’office** dans Project OS (le même éditeur que **Modifier dans Project OS**) : **Modifier dans Project
+OS**, rédigez, remplissez le tableau (**Ajouter une ligne**), puis **Enregistrer comme version 2** ; les exports DOCX et PDF
+et les commentaires de la page sont ceux de tout document. **Régénérer** repart du modèle : les sections rédigées ne sont
+pas reprises (elles restent dans la version enregistrée). Le geste s’arrête encore, en nommant les emplacements, **avant
+toute écriture**, quand une donnée de même nom existe mais ne peut pas être reprise seule (plusieurs données de ce nom, une
+saisie réservée à une personne qui n’est pas un champ du document, un tableau dont une colonne ne se relie pas), ou quand
+vous avez déjà associé votre propre copie du modèle : elle n’est jamais complétée par le geste, reliez-la vous-même dans
+**Modèles de documents** (la liste des données y propose aussi « À rédiger dans le document » et « Tableau à remplir dans
+le document »).
 
 *Paragraphe du chantier BAO-13, étape 2 (UC-22, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-30) ;
 Windows non vérifié (l’état fait foi dans `STATUS.md`).*

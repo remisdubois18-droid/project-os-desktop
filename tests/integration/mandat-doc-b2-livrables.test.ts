@@ -5,8 +5,9 @@
  *
  * - Relevé de décisions : tout se relie par le nom ; décideur absent signalé « [Valeur absente : …] », complété par une
  *   personne en V2 ; un second « Créer ce livrable » réutilise la copie (aucun doublon, rien d'écrit).
- * - Note de cadrage : sections libres sans donnée de même nom → arrêt nommé calculé d'avance, **rien écrit** (aucune copie,
- *   aucun lien), rien publié, aucun document ; une copie déjà associée par la personne n'est pas modifiée.
+ * - Arrêt nommé calculé d'avance, **rien écrit** (aucune copie, aucun lien), rien publié, aucun document : depuis Doc-B3, pour
+ *   une donnée de même nom inutilisable (la note de cadrage aboutit, ses sections libres « à rédiger ») ; une copie déjà
+ *   associée par la personne n'est pas modifiée.
  * - Copie sans méthode, archivée, ou associée à un autre type Document : jamais réutilisée ni modifiée. Droits manquants :
  *   arrêt avant toute écriture.
  * - Accès limité (équipe) : un compte qui ne lit pas les décisions réutilise la copie mais la génération est refusée, rien
@@ -19,7 +20,8 @@ import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { NativeBlock, NativeEditBlock } from '../../src/core/contracts/api/documents';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { methodeDeuxDocuments, methodeLivrables } from '../fixtures/mandat-doc-b2/methode-livrables';
-import { createDeliverable, remainingMessage } from '../../src/renderer/features/documents/create-deliverable-steps';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { createDeliverable, deliverableRights, remainingMessage } from '../../src/renderer/features/documents/create-deliverable-steps';
 import type { StepCall } from '../../src/renderer/features/documents/example-model-steps';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -113,15 +115,18 @@ describe('Doc-B2 — procès-verbal de mise en production (méthode adaptée dan
 });
 
 describe('Doc-B2 — panne : donnée manquante, copie d’un autre usage, droits', () => {
-  it('note de cadrage : arrêt nommé calculé d’avance, rien écrit (aucune copie, aucun lien), rien publié ni généré ; relancé : pareil', async () => {
+  it('saisie humaine de même nom hors du document (PV de mise en production) : arrêt nommé calculé d’avance, rien écrit ni publié ; relancé : pareil', async () => {
+    // Doc-B3 : la note de cadrage aboutit désormais (sections « à rédiger ») ; l'arrêt d'avance reste pour une donnée de même
+    // nom inutilisable, ici un champ de projet « Décision » (la décision du procès-verbal est saisie par une personne).
+    const def: MethodDefinition = { ...services_2_2_0, projectFields: [...services_2_2_0.projectFields, { key: 'decision', label: 'Décision', type: 'text' }] };
     const docs = count('document_versions');
     const templates = count('document_templates');
-    const r = await run('generique.note_cadrage');
+    const r = await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def, docTypeKey: 'document', writeRefusal: null });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.templateId).toBeNull();
-    expect(r.remaining).toEqual(['contexte', 'besoin', 'objectifs', 'perimetre', 'exclusions', 'parties_prenantes', 'contraintes', 'hypotheses', 'jalons', 'moyens', 'organisation', 'decisions_attendues', 'criteres_reussite']);
-    expect(r.message).toBe(remainingMessage('Note de cadrage (modèle générique)', r.remaining, false));
+    expect(r.remaining).toEqual(['decision']);
+    expect(r.message).toBe(remainingMessage('Procès-verbal de mise en production (modèle générique)', r.remaining, false));
     expect(r.message).toContain('Rien n’a été écrit ni généré, et aucune valeur n’a été inventée.');
     expect(r.message).toContain('Ajoutez-le depuis « Modèles de documents »');
     // Relecture doc-b2 : aucune copie à moitié reliée laissée dans « Modèles de documents ».
@@ -129,7 +134,7 @@ describe('Doc-B2 — panne : donnée manquante, copie d’un autre usage, droits
     expect(await app.call('documents.listTemplates', {})).toEqual([]);
     expect(count('document_versions')).toBe(docs);
 
-    expect(await run('generique.note_cadrage')).toMatchObject({ ok: false, templateId: null, remaining: r.remaining });
+    expect(await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def, docTypeKey: 'document', writeRefusal: null })).toMatchObject({ ok: false, templateId: null, remaining: r.remaining });
     expect(count('document_templates')).toBe(templates);
   });
 
@@ -229,8 +234,14 @@ describe('Doc-B2 — accès limité (espace d’équipe)', () => {
 
     await app.call('access.selectAccount', { accountId: noe });
     const templates = count('document_templates');
-    const n = await run('generique.note_cadrage');
-    expect(n.ok).toBe(false);
+    // Doc-B3 : la note de cadrage ne s'arrête plus d'avance ; les droits lus sans trace (comme l'écran) arrêtent le geste.
+    const caps = (await app.call('access.myPermissions', { projectId })).capabilities;
+    const writeRefusal = await deliverableRights(async (m) => {
+      const d = caps.find((c) => c.method === m)?.decision;
+      return d === 'always' || d === 'granted' ? 'yes' : d === 'partial' ? 'partial' : 'no';
+    });
+    const n = await run('generique.note_cadrage', writeRefusal);
+    expect(n).toEqual({ ok: false, templateId: null, message: 'Vous n’avez pas le droit d’ajouter, relier et publier un modèle : demandez-le à un administrateur.', remaining: [] });
     expect(count('document_templates')).toBe(templates);
   });
 });
