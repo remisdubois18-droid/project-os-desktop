@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { OFFICE_EXPORTS, officeExportsFor, type OfficeExportFormat } from '../../../core/documents/office-exports';
+import { identicalCopyExtension, OFFICE_EXPORTS, officeExportsFor, type OfficeExportFormat } from '../../../core/documents/office-exports';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -35,4 +35,32 @@ export function ExportOfficeAction({ documentId, versionId, version, fileName, t
       <div className="documents-actions"><Button disabled={busy} onClick={() => setOpen(false)}>Annuler</Button><Button disabled={busy || (format === 'xlsb' && !acknowledgeLosses)} onClick={() => void exportTo()}>Choisir l’emplacement…</Button></div>
     </Modal>}
   </>;
+}
+
+/**
+ * D-288 (Doc-C, ajout) — « Exporter une copie (.xlsx)… » sur la ligne d'une version : copie à l'identique de la version, de tout
+ * format, à l'emplacement choisi (pour un destinataire), sans programme tiers (`documents.exportNative`, format `original`). Nom
+ * proposé et filtre : extension de la version (`identicalCopyExtension`) ; jamais dans l'espace, remplacement confirmé (R-41).
+ */
+export function ExportCopyAction({ documentId, versionId, version, fileName, title, runner }: { documentId: string; versionId: string; version: number; fileName: string; title: string; runner: ReturnType<typeof useRunner> }) {
+  const extension = identicalCopyExtension(fileName);
+  const { run, busy } = runner;
+  const label = extension ? `Exporter une copie (${extension})…` : 'Exporter une copie…';
+  const exportTo = async () => {
+    const target = await run(() => call('shell.chooseSaveTarget', {
+      title: `Exporter une copie de la version ${version}`,
+      defaultPath: `${portableFileName(title, 'Document', 120)} v${version}${extension}`,
+      ...(extension ? { filters: [{ name: `Copie à l’identique (${extension})`, extensions: [extension.slice(1)] }] } : {}),
+    }));
+    if (!target) return;
+    await run(
+      () => call('documents.exportNative', { documentId, versionId, format: 'original', targetPath: target.path, overwrite: target.replaceConfirmed }),
+      (r) => `Version ${r.version} ${r.markersRemoved ? 'copiée sans ses repères invisibles (contenu inchangé)' : 'copiée à l’identique'}, sans programme tiers${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}`,
+    );
+  };
+  return (
+    <Button size="sm" disabled={busy} onClick={() => void exportTo()} aria-label={`Exporter une copie de la version ${version}`} data-testid="document-export-copy">
+      {label}
+    </Button>
+  );
 }

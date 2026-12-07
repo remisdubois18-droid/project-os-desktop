@@ -15,13 +15,12 @@ import { exportView } from './export-view';
 import { converterStatus } from './converter';
 import { conversionNote, derivePdf, exportPdf, LEGACY_FORMATS, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
 import { exportPlanningPdf, exportProjectXml } from './planning-export';
-import { exportOfficeFile } from './office-export';
+import { exportOfficeFile, exportVersionCopy, identicalVersionCopy } from './office-export';
 import { DocumentService, type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service';
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
-import { mkdtempSync, rmSync, copyFileSync, writeFileSync, readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, copyFileSync, writeFileSync } from 'node:fs';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { printHtml } from '../../../core/documents/print-html';
 import { checkFileName } from './export-board';
@@ -169,8 +168,11 @@ function recomputeTexts(ctx: ModuleContext, service: DocumentService, p: { versi
  * D-288 (Doc-A, ajout) — `documents.exportNative` : copie à l'identique (`docx`, octets relus et comparés à l'empreinte de la
  * version) ou impression par le port de l'application (`pdf`, depuis les blocs ; contrôle `%PDF-`). Destination d'abord (R-41,
  * aide commune) : rien n'est lu si elle est refusée. Aucun programme tiers n'est lancé.
+ * D-288 (Doc-C, ajout) : `original`, copie à l'identique d'une version de tout format (`exportVersionCopy`) ; la copie `docx` suit
+ * la même règle de copie (`identicalVersionCopy`), une seule implémentation.
  */
 async function exportNative(ctx: ModuleContext, documents: DocumentService, p: ApiParsedParams<'documents.exportNative'>) {
+  if (p.format === 'original') return exportVersionCopy(ctx, documents, p);
   const session = ctx.requireSession();
   const extension = `.${p.format}`;
   const what = p.format === 'pdf' ? 'Le PDF du document' : 'La copie DOCX du document';
@@ -182,11 +184,10 @@ async function exportNative(ctx: ModuleContext, documents: DocumentService, p: A
     bytes = Buffer.from(await ctx.print.htmlToPdf(printHtml(v.print), { orientation: 'portrait', pageSize: 'A4' }));
     if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression n’a pas produit un PDF ; rien n’a été écrit.');
   } else {
-    bytes = readFileSync(v.path);
-    if (createHash('sha256').update(bytes).digest('hex') !== v.sha256) throw new PosError('WORKSPACE_INVALID', `Le fichier de la version ${v.version} a changé pendant sa lecture : rien n’a été écrit.`);
+    bytes = (await identicalVersionCopy(v, 'Copie DOCX')).bytes;
   }
   const w = writeExportFile(target, bytes, `${what} n’a pas pu être écrit à cet emplacement.`);
-  return { path: w.path, format: p.format, version: v.version, sha256: w.sha256, size: w.size, replaced: w.replaced, engine: 'Project OS' };
+  return { path: w.path, format: p.format, version: v.version, sha256: w.sha256, size: w.size, replaced: w.replaced, engine: 'Project OS', ...(v.print ? {} : { identical: true }) };
 }
 
 /**
