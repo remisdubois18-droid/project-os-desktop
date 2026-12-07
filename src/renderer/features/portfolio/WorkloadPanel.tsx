@@ -9,7 +9,8 @@
  * R-12 ; choix de la session, à confirmer) avec sa charge et son disponible de la période ; liste « En retard, à replanifier » séparée de la charge
  * sans date, chaque ligne menant à l'onglet « Temps » du projet (section « À replanifier »). Aucun calcul à l'écran : les nombres viennent du serveur.
  * Mandat D-288, tranche l4-2 (L4.9-b, c, d, f, EXT-C-b) : « Simuler un arbitrage » sous chaque personne chargée ouvre la simulation (report,
- * réaffectation, reprise du retard) comparée à l'état actuel ; rien n'est écrit.
+ * réaffectation, reprise du retard) comparée à l'état actuel ; rien n'est écrit. À côté du reste en retard d'une personne, « Simuler la reprise cette
+ * semaine » (EXT-C-b) ouvre la même fenêtre avec la reprise de tout son reste en retard déjà composée.
  */
 import { useState, type FormEvent } from 'react';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
@@ -217,7 +218,7 @@ function GroupTable({
   warned: Set<string>;
   projectCapacities: ProjectCapacity[];
   canEdit: boolean;
-  onSimulate: (resource: string, unit: string) => void;
+  onSimulate: (resource: string, unit: string, catchUpLate?: boolean) => void;
 }) {
   const { save, error, busy } = useSaveCapacity();
   const periodWord = period === 'week' ? 'semaine' : 'mois';
@@ -277,6 +278,17 @@ function GroupTable({
                         <span data-portfolio="retard" className="portfolio-flag portfolio-flag-warning" style={{ display: 'inline-block', marginLeft: 0 }}>
                           {lateRemainingText(r.late, g.unit)}
                         </span>
+                      )}
+                      {/* Mandat D-288, tranche l4-2 (EXT-C-b) : reprise de tout le reste en retard de la personne, simulée avant toute écriture. */}
+                      {r.resource !== null && (r.late ?? 0) > 0 && (
+                        <Button
+                          size="sm"
+                          data-portfolio="simuler-reprise"
+                          onClick={() => onSimulate(r.resource!, g.unit, true)}
+                          aria-label={`Simuler la reprise du retard de ${r.label} ${period === 'week' ? 'cette semaine' : 'ce mois-ci'} (${g.unit})`}
+                        >
+                          Simuler la reprise {period === 'week' ? 'cette semaine' : 'ce mois-ci'}
+                        </Button>
                       )}
                     </span>
                   )}
@@ -433,7 +445,7 @@ function NewCapacity({ unit, periodWord, busy, onSave }: { unit: string; periodW
 export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
   const [period, setPeriod] = useState<WorkloadPeriodKind>('week');
   // Mandat D-288, tranche l4-2 : personne et unité de la simulation ouverte (aucune écriture).
-  const [simulated, setSimulated] = useState<{ resource: string; unit: string } | null>(null);
+  const [simulated, setSimulated] = useState<{ resource: string; unit: string; catchUpLate: boolean } | null>(null);
   const q = useQuery<SharedWorkload>(() => call('portfolio.workload', { period, includeClosed }), [period, includeClosed]);
   const w = q.data;
   // RES-PERS : la charge partagée regroupe par personne ; elle se relit quand la liste des personnes change (fusion confirmée ou défaite).
@@ -505,7 +517,7 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
                 warned={new Set(w.nameWarnings.filter((n) => n.unit === g.unit && n.kind === 'variants').flatMap((n) => n.names))}
                 projectCapacities={projectCapacities}
                 canEdit={canEdit}
-                onSimulate={(resource, unit) => setSimulated({ resource, unit })}
+                onSimulate={(resource, unit, catchUpLate) => setSimulated({ resource, unit, catchUpLate: catchUpLate === true })}
               />
             ))
           )}
@@ -524,7 +536,16 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
           </section>
           <Rules rules={w.explanations} />
           {simulated && (
-            <WorkloadScenarioDialog resource={simulated.resource} unit={simulated.unit} period={period} includeClosed={includeClosed} onClose={() => setSimulated(null)} />
+            <WorkloadScenarioDialog
+              resource={simulated.resource}
+              unit={simulated.unit}
+              period={period}
+              includeClosed={includeClosed}
+              catchUpLate={simulated.catchUpLate}
+              // L4.9-c : personnes proposées pour une réaffectation, celles de l'unité que la charge partagée montre déjà (aucune lecture de plus).
+              people={(w.groups.find((g) => g.unit === simulated.unit)?.resources ?? []).flatMap((r) => (r.resource !== null ? [r.resource] : []))}
+              onClose={() => setSimulated(null)}
+            />
           )}
         </>
       )}
