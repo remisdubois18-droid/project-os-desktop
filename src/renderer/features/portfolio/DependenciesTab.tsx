@@ -4,7 +4,7 @@
  * conflits expliqués. Les dépendances sont des liens `depends_on` du noyau (`links.create` / `links.delete`).
  */
 import { useState, type FormEvent } from 'react';
-import type { DependencyOverview, DependencyTarget } from '../../../core/contracts/api/portfolio';
+import type { DependencyEnd, DependencyOverview, DependencyTarget } from '../../../core/contracts/api/portfolio';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
@@ -16,6 +16,8 @@ import { plural } from '../../components/text';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import { isDefaultTiming, timingShort } from '../../../core/domain/link-timing';
 import { callIfAllowed } from '../../components/permissions';
+import { DependencySlipDialog } from './DependencySlipDialog';
+import { isMaskedEnd } from '../../../core/access/masking';
 
 function AddDependency({ ctx }: { ctx: ProjectContext }) {
   const toast = useToast();
@@ -101,6 +103,8 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
   const today = todayIso();
   const q = useQuery<DependencyOverview>(() => call('portfolio.dependencies', { today, projectId: ctx.project.id }), [ctx.project.id, today]);
   const [error, setError] = useState<ApiError | null>(null);
+  // Mandat D-288, l4-4 : élément amont dont on simule le glissement (lecture seule).
+  const [slip, setSlip] = useState<DependencyEnd | null>(null);
   const writable = projectWritable(ctx.project);
   const pid = ctx.project.id;
   // GANTT-LIENS (D-258, question 2) : type et décalage des liens du projet, lus sans trace ; un lien typé porte une mention (dates contrôlées dans le Gantt).
@@ -178,11 +182,25 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
           <p className="muted small">Aucun élément d’un autre projet ne dépend de ce projet.</p>
         ) : (
           <>
-            <DependencyTable edges={incoming} currentProjectId={pid} onItem={ctx.openItem} caption="Éléments d’autres projets qui dépendent de ce projet" testId="necessaire-a" />
+            <DependencyTable
+              edges={incoming}
+              currentProjectId={pid}
+              onItem={ctx.openItem}
+              caption="Éléments d’autres projets qui dépendent de ce projet"
+              testId="necessaire-a"
+              actions={(e) =>
+                e.upstream.nature !== 'replacement' && !isMaskedEnd(e.upstream) ? (
+                  <Button size="sm" variant="ghost" data-portfolio="simuler-glissement" onClick={() => setSlip(e.upstream)} aria-label={`Simuler un glissement de ${e.upstream.ref} ${e.upstream.title}`}>
+                    Simuler un glissement
+                  </Button>
+                ) : null
+              }
+            />
             <p className="muted small">Ces dépendances appartiennent au projet de l’élément aval : elles se retirent depuis ce projet.</p>
           </>
         )}
       </section>
+      {slip && <DependencySlipDialog projectId={pid} item={{ itemId: slip.itemId, ref: slip.ref, title: slip.title }} onClose={() => setSlip(null)} />}
       {writable ? <AddDependency ctx={ctx} /> : <p className="muted">{readOnlyNote(ctx.project) ?? 'Projet clôturé ou archivé : ses dépendances sont consultables mais plus modifiables.'}</p>}
       <Rules rules={q.data.rules} />
     </div>
