@@ -15,7 +15,9 @@ import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { StateBadge } from '../projects/StateBadge';
-import { canWrite, loadDecisionLinks, loadReviewCalendar, loadRiskLevels, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
+import { canWrite, loadDecisionLinks, loadReviewCalendar, loadRiskLevels, loadTreatments, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
+import { treatmentColumn, TreatmentsNote } from './RaidTreatments';
+import { computeTreatments, treatmentTypes } from '../../../core/raid/treatments';
 import { decisionColumns } from './RaidDecisions';
 import { RaidReviews } from './RaidReviews';
 import { resolveRisksConfig } from '../../../core/risks/config';
@@ -73,6 +75,15 @@ function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectConte
       </table>
     </div>
   );
+}
+
+type Extra = { head: string[]; cells: (r: RaidRow) => React.ReactNode[] };
+
+/** Colonnes ajoutées bout à bout (niveaux du registre, puis « Traitement ») ; `undefined` si aucune. */
+function joinExtra(...parts: (Extra | undefined)[]): Extra | undefined {
+  const present = parts.filter((x): x is Extra => x !== undefined);
+  if (present.length === 0) return undefined;
+  return { head: present.flatMap((x) => x.head), cells: (r) => present.flatMap((x) => x.cells(r)) };
 }
 
 function RisksExtra(levels: RiskLevels | undefined): { head: string[]; cells: (r: RaidRow) => React.ReactNode[] } | undefined {
@@ -148,6 +159,12 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
     [reviewsWanted, side.data, def, state.config, ctx.items, today],
   );
   const problemTypes = def.objectTypes.filter((t) => (state.config?.problems ?? []).some((p) => p.typeKey === t.key));
+  // Mandat D-288, X-Q : colonne « Traitement » (liens `relates`) et gestes de chaîne, si la vue a des risques et un type à créer.
+  const chainTypes = useMemo(() => treatmentTypes(def, state), [def, state]);
+  const hasChains = view.sections.some((x) => x.key === 'risks' && x.configured) && chainTypes.actions.length + chainTypes.problems.length > 0;
+  const treat = useQuery(() => (hasChains ? loadTreatments(ctx.project.id, writable) : Promise.resolve(null)), [ctx.project.id, hasChains, writable], concerns);
+  const treatments = useMemo(() => (treat.data?.links ? computeTreatments(def, state, ctx.items, treat.data.links) : null), [treat.data, def, state, ctx.items]);
+  const chainColumn = (key: RaidSection['key']) => treatmentColumn(ctx, key, treatments, treat.data, chainTypes, writable);
 
   return (
     <div className="raid" data-raid="vue">
@@ -194,6 +211,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           )}
           {s.key === 'risks' && levels.error && <ErrorBanner error={levels.error} title="Impossible de lire le registre des risques." />}
           {s.key === 'risks' && s.configured && <RisksNote levels={levels.data} />}
+          {s.key === 'risks' && s.configured && <TreatmentsNote data={treat.data} />}
           {s.key === 'decisions' && decisions && (
             <p className="small muted" data-raid="decisions-note">
               {(() => {
@@ -207,7 +225,13 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
             <Rows
               section={s}
               ctx={ctx}
-              {...(s.key === 'risks' ? { extra: RisksExtra(levels.data) } : s.key === 'decisions' && decisions && links.data ? { extra: decisionColumns(ctx, decisions, links.data) } : {})}
+              {...(s.key === 'risks'
+                ? { extra: joinExtra(RisksExtra(levels.data), chainColumn('risks')) }
+                : s.key === 'decisions'
+                  ? decisions && links.data
+                    ? { extra: decisionColumns(ctx, decisions, links.data) }
+                    : {}
+                  : { extra: chainColumn(s.key) })}
             />
           )}
           {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} canReview={side.data.canReview} />}
