@@ -11,11 +11,16 @@
  * MANDAT-AUTONOMIE, tranche l3-1 (D-288) : « Préparer le rapport » est offert sur **chaque** point et ouvre « Communications » sur
  * ce point (`prepareReportOf`, L3.8-a ; Demande BAO-7-D6) ; un point sans valeurs figées porte la mention « Historique
  * incomplet » (L3.8-h) : ses rapports ne reprennent rien de la date du jour.
+ *
+ * MANDAT-AUTONOMIE, tranche l3-4 (D-288 ; L3.7-b, L3.8-d, S31) : « Nouveau point » propose de lier des **pièces** (documents du
+ * projet que le compte lit, par identifiant, sans copie) ; « Voir la photographie » montre, sous le titre « Photographie du
+ * JJ/MM/AAAA », les indicateurs de comité gardés au jour du point (valeur, unité, date d'arrêté, règle, exclusions, sources lisibles)
+ * et ses pièces, distincts du pilotage du jour (tableau de bord, « Aujourd'hui »).
  */
 import { useId, useState } from 'react';
-import { REPORT_NOTE_MAX, WEATHER_LEVELS, type ProgressReportSummary, type WeatherLevel } from '../../../core/contracts/api/reports';
+import { REPORT_NOTE_MAX, REPORT_PIECES_MAX, WEATHER_LEVELS, type ProgressReportSummary, type WeatherLevel } from '../../../core/contracts/api/reports';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { WEATHER_DISPLAY } from '../../../core/reports';
+import { HISTORY_INCOMPLETE, photographTitle, pieceLines, WEATHER_DISPLAY } from '../../../core/reports';
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
@@ -39,6 +44,120 @@ interface Draft {
   reportDate: string;
   weather: WeatherLevel | null;
   weatherNote: string;
+  /** Tranche l3-4 (L3.8-d) : pièces choisies (identifiants de documents du projet), à la création seulement. */
+  pieces?: string[];
+}
+
+/**
+ * Pièces du point (tranche l3-4, L3.8-d) : documents du projet que le compte lit (`documents.list` lu seulement si permis, sans
+ * trace), cochés par la personne ; liés par identifiant, aucun contenu copié. Sans droit de lecture des documents : dit.
+ * Relecture R1 : une pièce cochée qui n'est plus listée (document supprimé, droit retiré, pendant que le formulaire est ouvert)
+ * reste montrée, cochée, avec ce qui lui arrive : la personne la décoche et enregistre, sans perdre sa météo ni son commentaire.
+ */
+function PiecesChoice({ projectId, value, onChange }: { projectId: string; value: string[]; onChange(v: string[]): void }) {
+  const docs = useQuery(() => callIfAllowed('documents.list', { projectId }, projectId), [projectId]);
+  const list = docs.data;
+  // Libellés déjà vus : ceux d'une pièce cochée qui disparaît de la liste (jamais lus ailleurs).
+  const [seen, setSeen] = useState<ReadonlyMap<string, string>>(new Map());
+  const label = (d: NonNullable<typeof list>[number]) => `${d.item.ref ? `${d.item.ref} — ` : ''}${d.item.title}`;
+  const listed = new Set((list ?? []).map((d) => d.item.id));
+  const gone = list === undefined || docs.error ? [] : value.filter((id) => !listed.has(id));
+  const toggle = (id: string, checked: boolean) => onChange(checked ? [...value, id] : value.filter((x) => x !== id));
+  return (
+    <fieldset className="report-pieces-choice" data-testid="report-pieces-choice">
+      <legend>Pièces du point</legend>
+      {docs.error ? (
+        <ErrorBanner error={docs.error} />
+      ) : list === undefined ? (
+        <Spinner />
+      ) : list === null ? (
+        <p className="small muted">Votre compte ne lit pas les documents du projet : aucune pièce ne peut être liée.</p>
+      ) : list.length === 0 ? (
+        <p className="small muted">Aucun document dans le projet.</p>
+      ) : (
+        <>
+          <p className="small muted">Facultatif. Le point garde un lien vers chaque document choisi et le numéro de sa version courante, sans copier son contenu ({REPORT_PIECES_MAX} au plus).</p>
+          {list.map((d) => (
+            <label key={d.item.id} className="report-piece-option">
+              <input
+                type="checkbox"
+                checked={value.includes(d.item.id)}
+                disabled={!value.includes(d.item.id) && value.length >= REPORT_PIECES_MAX}
+                onChange={(e) => {
+                  if (e.target.checked && !seen.has(d.item.id)) setSeen(new Map(seen).set(d.item.id, label(d)));
+                  toggle(d.item.id, e.target.checked);
+                }}
+              />{' '}
+              {label(d)} <span className="small muted">({d.currentVersion === null ? 'sans version' : `version ${d.currentVersion}`})</span>
+            </label>
+          ))}
+        </>
+      )}
+      {gone.map((id) => (
+        <label key={id} className="report-piece-option" data-piece-gone="">
+          <input type="checkbox" checked onChange={(e) => toggle(id, e.target.checked)} /> {seen.get(id) ?? 'Pièce cochée'}{' '}
+          <span className="small">— n’est plus un document que votre compte lit dans ce projet (supprimé, ou droit retiré) : décochez-la pour enregistrer le point.</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/**
+ * Photographie d'un point (tranche l3-4, L3.7-b, L3.8-d, S31) : indicateurs de comité au jour du point et pièces, tels que le serveur
+ * les rend au lecteur (`report.get`). Rien n'est recalculé ici ; une valeur absente dit pourquoi.
+ */
+function PointPhotograph({ reportId }: { reportId: string }) {
+  const got = useQuery(() => call('report.get', { id: reportId }), [reportId]);
+  if (got.error) return <ErrorBanner error={got.error} />;
+  if (!got.data) return <Spinner />;
+  const set = got.data.indicators ?? null;
+  const pieces = pieceLines(got.data.frozen?.pieces, got.data.frozen?.piecesRemoved);
+  return (
+    <section className="report-photograph" data-testid="report-photograph" aria-label="Photographie du point">
+      {set === null ? (
+        <p className="small muted" role="note">{HISTORY_INCOMPLETE}</p>
+      ) : (
+        <>
+          <h3 data-photograph-title="">{photographTitle(set.asOf)}</h3>
+          <p className="small muted" role="note">
+            Valeurs arrêtées au jour du point et gardées telles quelles : une correction ultérieure des données ne les change pas. Le pilotage du jour se lit au tableau de bord.
+          </p>
+          <dl className="report-indicators">
+            {set.indicators.map((i) => (
+              <div key={i.key} data-indicator={i.key}>
+                <dt>{i.label}</dt>
+                <dd>
+                  <strong data-indicator-value="">{i.value === null ? 'Non disponible' : i.detail ? `${i.value} (${i.detail})` : i.value}</strong>
+                  {i.value === null && i.missing && <span className="small muted"> — {i.missing}</span>}
+                  <div className="small muted" data-indicator-meta="">
+                    Unité : {i.unit} · Arrêté au {formatDateFr(i.asOf)} · Règle : {i.rule} · Exclusions : {i.exclusions.length > 0 ? i.exclusions.join(', ') : 'aucune'} · Sources : {i.sources.join(', ')}
+                  </div>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {set.notes.length > 0 && (
+            <ul className="small muted" data-indicator-notes="">
+              {set.notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      <h4>Pièces du point</h4>
+      {pieces.length === 0 ? (
+        <p className="small muted" data-report-pieces="none">Aucune pièce liée à ce point que votre compte puisse lire.</p>
+      ) : (
+        <ul data-report-pieces="">
+          {pieces.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }
 
 /** Choix de la météo : trois boutons radio, chacun avec son symbole et son mot. */
@@ -62,9 +181,12 @@ function ReportForm({
   submitLabel,
   onSubmit,
   onCancel,
+  piecesOf,
 }: {
   initial: Draft;
   withDate: boolean;
+  /** Projet dont on peut lier les documents (nouveau point seulement) ; absent : pas de choix de pièces. */
+  piecesOf?: string;
   submitLabel: string;
   onSubmit(d: Draft & { weather: WeatherLevel }): Promise<void>;
   onCancel(): void;
@@ -106,6 +228,7 @@ function ReportForm({
       <FormField label="Commentaire" htmlFor={`${id}-note`} hint={`Facultatif, ${REPORT_NOTE_MAX} signes au plus.`}>
         <textarea id={`${id}-note`} maxLength={REPORT_NOTE_MAX} value={d.weatherNote} onChange={(e) => setD({ ...d, weatherNote: e.target.value })} rows={3} />
       </FormField>
+      {piecesOf && <PiecesChoice projectId={piecesOf} value={d.pieces ?? []} onChange={(pieces) => setD({ ...d, pieces })} />}
       {error && <ErrorBanner error={error} />}
       <div className="reports-actions">
         <Button variant="primary" type="submit" disabled={busy}>
@@ -126,9 +249,11 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
   const list = useQuery(async () => (await callIfAllowed('report.list', { projectId }, projectId)) ?? null, [projectId], concernsReports(projectId));
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
 
   const create = async (d: Draft & { weather: WeatherLevel }) => {
-    await call('report.create', { projectId, reportDate: d.reportDate, weather: d.weather, weatherNote: d.weatherNote });
+    const pieces = d.pieces ?? [];
+    await call('report.create', { projectId, reportDate: d.reportDate, weather: d.weather, weatherNote: d.weatherNote, ...(pieces.length > 0 ? { pieces } : {}) });
     setCreating(false);
     toast.success('Point d’avancement enregistré');
   };
@@ -182,8 +307,9 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
       </p>
       {creating && (
         <ReportForm
-          initial={{ reportDate: toIsoDate(new Date()), weather: null, weatherNote: '' }}
+          initial={{ reportDate: toIsoDate(new Date()), weather: null, weatherNote: '', pieces: [] }}
           withDate
+          piecesOf={projectId}
           submitLabel="Enregistrer le point"
           onSubmit={create}
           onCancel={() => setCreating(false)}
@@ -249,7 +375,18 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                     <Button size="sm" variant="ghost" onClick={() => void exportFile(r, 'deck')} aria-label={`Exporter le diaporama de comité du point du ${formatDateFr(r.reportDate)}`}>
                       Exporter le diaporama
                     </Button>
+                    {/* Tranche l3-4 (S31) : la photographie du point, distincte du pilotage du jour. */}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-expanded={shown === r.id}
+                      onClick={() => setShown(shown === r.id ? null : r.id)}
+                      aria-label={`${shown === r.id ? 'Masquer' : 'Voir'} la photographie du point du ${formatDateFr(r.reportDate)}`}
+                    >
+                      {shown === r.id ? 'Masquer la photographie' : 'Voir la photographie'}
+                    </Button>
                   </div>
+                  {shown === r.id && <PointPhotograph reportId={r.id} />}
                 </>
               )}
             </li>

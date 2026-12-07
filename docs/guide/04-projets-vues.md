@@ -1217,9 +1217,16 @@ logiciel, avec les mêmes données que le rapport, une diapositive par partie : 
 avancement, retards (tableau), éléments bloqués, écarts, risques ouverts, décisions attendues, prochaines échéances. Il
 n’utilise pas le modèle PowerPoint de votre organisation : pour cela, la génération de documents depuis un modèle reste
 disponible (onglet « Documents »). Le fichier est enregistré à l’endroit choisi, hors du dossier de l’espace ; il ne contient
-ni image, ni lien, ni macro. L’avancement y est une tuile datée : « Arrêté au » jour du point (valeur figée ce jour-là, sur les
-éléments que lisait l’auteur du point), avec sa source. Le fichier ne contient pas de notes
+ni image, ni lien, ni macro. L’avancement y est une tuile datée : « Arrêté au » jour du point (valeur de ce jour-là), avec sa
+source. Le fichier ne contient pas de notes
 d’orateur.
+
+En faisant le point, vous pouvez cocher des **pièces** (documents du projet que vous lisez) : le point garde un lien vers chacune et
+le numéro de sa version, sans copier son contenu. **Voir la photographie** montre, datés du jour du point et sans plus changer, ses
+indicateurs de comité (valeur, unité, date d’arrêté, règle, exclusions et sources que votre compte lit) et ses pièces, repris à la
+fin du Word et du PDF et dans le diaporama ; le tableau de bord, lui, montre le pilotage du jour (« Aujourd’hui »). Une pièce
+supprimée après le point y est dite « supprimée depuis le point », sans son titre ; un document coché qui disparaît pendant que
+vous remplissez le point reste affiché avec ce qui lui arrive : décochez-le pour enregistrer.
 
 ### Exporter ou imprimer le tableau de bord
 

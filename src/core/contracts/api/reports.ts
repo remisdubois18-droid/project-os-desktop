@@ -19,6 +19,11 @@
  *   de l'auteur, sans aucun nom. Le rapport d'un point (exports, `report.get`, `report.latest`) ne lit que ces valeurs figées,
  *   réduites aux éléments que le lecteur lit ; un point qui ne les a pas (point plus ancien) est dit « historique incomplet » et
  *   n'est jamais complété avec les données du jour.
+ * - MANDAT-AUTONOMIE, tranche l3-4 (L3.7-b, L3.8-d, S31 ; D-288) : par ajout, les valeurs figées gardent aussi les **mesures de la
+ *   charge** de l'encart « Avancement » au jour du point (`ReportFrozenMeasures`) et les **pièces du point** choisies à la création
+ *   (`ReportFrozenPiece` : documents du projet liés par identifiant, sans copie de contenu). Le rapport d'un point rend ses
+ *   **indicateurs de comité** (`CommitteeIndicators` : valeur, unité, date d'arrêté, règle, exclusions, sources lisibles par le
+ *   lecteur), calculés par la seule fonction `committeeIndicators` du noyau, la même que l'encart « Avancement » du jour.
  */
 import { z } from 'zod';
 import type { StateCategory } from '../method';
@@ -102,6 +107,73 @@ export const REPORT_FROZEN_PARTS = ['progress', 'overdue', 'blocked', 'pendingDe
 export type ReportFrozenPart = (typeof REPORT_FROZEN_PARTS)[number];
 
 /**
+ * Mesure figée d'un point (tranche l3-4, L3.7-b) : même forme que `Measure` du noyau (`core/domain/cockpit.ts`) ; `na` : non
+ * calculable au jour du point, la raison est gardée telle qu'elle était dite.
+ */
+export type ReportFrozenMeasure<T> = ({ status: 'ok' } & T) | { status: 'na'; reason: string };
+
+/**
+ * Mesures de la charge de l'encart « Avancement » au jour du point (tranche l3-4, L3.7-b ; règle unique `computeProgressMeasures`),
+ * calculées par le serveur sous les droits de l'auteur ; le nombre d'éléments terminés n'y est pas : il est recompté sur le cliché
+ * réduit au lecteur. Rendues seulement à un lecteur qui lit chaque élément du projet (sinon : « non communiquée »).
+ */
+export interface ReportFrozenMeasures {
+  /** Unité de la charge de la méthode ; `null` : la méthode ne suit pas la charge. */
+  unit: string | null;
+  scope: 'actions' | 'elements';
+  loadShare: ReportFrozenMeasure<{ ratio: number; doneLoad: number; plannedLoad: number }>;
+  /** Éléments suivis sans charge prévue (hors de la part). */
+  unloaded: number;
+  actual: ReportFrozenMeasure<{ value: number; noTimes: boolean }>;
+  remaining: ReportFrozenMeasure<{ value: number; unknown: number }>;
+  /** Phrases dites sous les mesures au jour du point (données absentes, unités différentes). */
+  notes: string[];
+}
+
+/** Pièces d'un point au plus (tranche l3-4, L3.8-d). */
+export const REPORT_PIECES_MAX = 50;
+
+/**
+ * Pièce d'un point (tranche l3-4, L3.8-d) : un document du projet lié **par identifiant** (l'élément document), avec la référence,
+ * le titre et le numéro de sa version courante au jour du point ; aucun contenu n'est copié. Lue seulement par un lecteur qui lit
+ * ce document.
+ */
+export interface ReportFrozenPiece {
+  id: string;
+  ref: string;
+  title: string;
+  /** Version courante du document à la création du point ; `null` : document sans version. */
+  version: number | null;
+}
+
+/**
+ * Indicateur de comité (tranche l3-4, L3.7-b) : valeur dite avec son unité, sa date d'arrêté, sa règle, ses exclusions et ses
+ * sources **lisibles par le lecteur**. Même forme pour l'encart « Avancement » du jour et pour la photographie d'un point.
+ */
+export interface CommitteeIndicator {
+  key: string;
+  label: string;
+  /** Valeur dite (« 50 % », « 2 j », « Aucun temps saisi ») ; `null` : non disponible, `missing` dit pourquoi. */
+  value: string | null;
+  /** Détail de la valeur (« 1 sur 2 », « 1 j sur 10 j prévus »), ou `null`. */
+  detail: string | null;
+  unit: string;
+  /** Date d'arrêté, `AAAA-MM-JJ`. */
+  asOf: string;
+  rule: string;
+  exclusions: string[];
+  sources: string[];
+  missing: string | null;
+}
+
+/** Indicateurs de comité d'une date d'arrêté, avec les phrases dites sous eux (données absentes, unités différentes). */
+export interface CommitteeIndicators {
+  asOf: string;
+  indicators: CommitteeIndicator[];
+  notes: string[];
+}
+
+/**
  * Valeurs du rapport figées à la création d'un point (tranche l3-1, L3.8-b) : calculées par le serveur sous les droits de
  * l'auteur, au jour du point, jamais recalculées. Lues réduites aux éléments que le lecteur lit maintenant.
  */
@@ -127,6 +199,37 @@ export interface ReportFrozen {
    * attente » affirmé d'après une lecture partielle. Liste vide : l'auteur lisait tout ce qui y entre.
    */
   incompleteParts: ReportFrozenPart[];
+  /**
+   * Tranche l3-4 (L3.7-b) : mesures de la charge au jour du point ; absent : point enregistré avant leur conservation (dit, jamais
+   * remplacé par le jour) ; `null` : mesures non communiquées au lecteur (il ne lit pas chaque élément du projet).
+   */
+  measures?: ReportFrozenMeasures | null;
+  /** Tranche l3-4 (L3.8-d) : pièces du point (documents liés par identifiant), réduites aux documents que le lecteur lit. */
+  pieces?: ReportFrozenPiece[];
+  /**
+   * Relecture de la tranche l3-4 (R2, S31) — **rendu seulement, jamais gardé** (absent du schéma enregistré) : éléments terminés
+   * par type comptés sur le cliché **entier** du point, rendus au seul lecteur qui lit chaque élément du projet, supprimés compris.
+   * Un élément supprimé après le point ne change donc plus ses comptes. Présent seulement quand un élément du cliché a été supprimé
+   * depuis ; absent : comptes refaits sur le cliché réduit au lecteur (les mêmes quand rien n'a été supprimé).
+   */
+  wholeProgress?: ReportFrozenProgress[];
+  /**
+   * Relecture de la tranche l3-4 (R3) — **rendu seulement, jamais gardé** : nombre de pièces du point supprimées depuis, dit au seul
+   * lecteur qui lit chaque élément du projet, supprimés compris (sans leur titre, comme tout élément supprimé après le point).
+   */
+  piecesRemoved?: number;
+}
+
+/** Éléments terminés d'un type, comptés sur le cliché d'un point (même forme que `TypeProgress` du noyau). */
+export interface ReportFrozenProgress {
+  typeKey: string;
+  label: string;
+  total: number;
+  done: number;
+  cancelled: number;
+  open: number;
+  /** Part terminée parmi les éléments non annulés (0 à 1) ; `null` si aucun. */
+  ratio: number | null;
 }
 
 /** Point d'avancement sans son cliché (listes). */
@@ -168,6 +271,11 @@ export interface ProgressReport extends ProgressReportSummary {
    * pour préparer son rapport depuis l'onglet « Communications ». Rendu par `report.get` et `report.create`.
    */
   context?: ReportContextValues;
+  /**
+   * Tranche l3-4 (L3.7-b, S31) : indicateurs de comité du point, **photographie** au jour du point (date d'arrêté = jour du point),
+   * réduits à ce que le lecteur lit ; `null` : historique incomplet. Rendu par `report.get` et `report.create`.
+   */
+  indicators?: CommitteeIndicators | null;
 }
 
 /** Sections facultatives d'un rapport : l'écran n'envoie que celles qu'il a le droit de lire (`permissionFor`). */
@@ -252,6 +360,11 @@ const frozenEntrySchema = z.strictObject({
   date: isoDay.nullable(),
 });
 const frozenEntries = z.array(frozenEntrySchema).max(REPORT_SNAPSHOT_MAX);
+const finite = z.number().finite();
+const count = z.number().int().nonnegative();
+const reason = z.strictObject({ status: z.literal('na'), reason: z.string().max(2000) });
+/** Mesure figée (tranche l3-4) : `ok` et ses valeurs, ou `na` et sa raison. */
+const frozenMeasure = <T extends z.ZodRawShape>(shape: T) => z.discriminatedUnion('status', [z.strictObject({ status: z.literal('ok'), ...shape }), reason]);
 export const reportFrozenSchema = z.strictObject({
   asOf: isoDay,
   phase: z.string().max(LABEL_MAX).nullable(),
@@ -272,6 +385,22 @@ export const reportFrozenSchema = z.strictObject({
     })
     .nullable(),
   incompleteParts: z.array(z.enum(REPORT_FROZEN_PARTS)).max(REPORT_FROZEN_PARTS.length),
+  measures: z
+    .strictObject({
+      unit: z.string().max(LABEL_MAX).nullable(),
+      scope: z.enum(['actions', 'elements']),
+      loadShare: frozenMeasure({ ratio: finite, doneLoad: finite, plannedLoad: finite }),
+      unloaded: count,
+      actual: frozenMeasure({ value: finite, noTimes: z.boolean() }),
+      remaining: frozenMeasure({ value: finite, unknown: count }),
+      notes: z.array(z.string().max(2000)).max(50),
+    })
+    .nullable()
+    .optional(),
+  pieces: z
+    .array(z.strictObject({ id: idSchema, ref: z.string().max(REPORT_REF_MAX), title: z.string().max(REPORT_TITLE_MAX), version: z.number().int().nonnegative().nullable() }))
+    .max(REPORT_PIECES_MAX)
+    .optional(),
 });
 
 export const reportParams = {
@@ -285,7 +414,21 @@ export const reportParams = {
   /** Dernier point du projet et ses valeurs de rapport (sections permises seulement) ; `null` : aucun point. */
   'report.latest': z.strictObject({ projectId: idSchema, sections }),
   /** Nouveau point : météo choisie par la personne ; le cliché est pris par le serveur. */
-  'report.create': z.strictObject({ projectId: idSchema, reportDate: isoDay, weather, weatherNote: note }),
+  'report.create': z.strictObject({
+    projectId: idSchema,
+    reportDate: isoDay,
+    weather,
+    weatherNote: note,
+    /**
+     * Tranche l3-4 (L3.8-d) : pièces du point, documents du projet choisis par identifiant (éléments documents que l'auteur lit) ;
+     * gardées avec les valeurs figées (référence, titre, version courante), sans copie de contenu. Absent : aucune pièce.
+     */
+    pieces: z
+      .array(idSchema)
+      .max(REPORT_PIECES_MAX, `Un point garde ${REPORT_PIECES_MAX} pièces au plus.`)
+      .refine((l) => new Set(l).size === l.length, 'Une pièce figure une seule fois.')
+      .optional(),
+  }),
   /** Change la météo et le commentaire ; le cliché ne change jamais. `rev` : révision lue (règle commune). */
   'report.update': z.strictObject({ id: idSchema, weather, weatherNote: note, rev: revSchema }),
   'report.remove': z.strictObject({ id: idSchema }),
