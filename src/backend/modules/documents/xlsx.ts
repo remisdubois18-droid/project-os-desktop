@@ -7,7 +7,9 @@
  * relecture, génération qui ne change que les cellules à emplacement (et ajoute les lignes des listes et les noms
  * définis de relecture). Toute valeur est écrite comme du texte : jamais une formule.
  */
-import type { ContentReview } from '../../../core/contracts/api/documents';
+import { NATIVE_LIMITS, type ContentReview, type NativeSheet } from '../../../core/contracts/api/documents';
+import { editSheetXml, requestRecalcOnLoad, sheetHasFormula } from '../../../core/connectors/xlsx-sheet';
+import { cellValues, readSheetGrid, richStringIndexes, SHEET_LOSSES, SheetCellError, type SheetCellContext, type SheetGrid } from '../../../core/spreadsheets/sheet-cells';
 import { depthError, findActiveContent, sizeError } from '../../../core/documents/active-content';
 import { decodeXml, depthExceeds, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, type XmlElement, type XmlNode } from '../../../core/documents/xml';
 import { reviewParagraphs } from '../../../core/documents/content-review';
@@ -19,6 +21,8 @@ import { inspectXlsxTemplate, readTemplateSheets, readXlsxControls, renderXlsxTe
 import { PosError } from '../../../core/contracts/errors';
 import { PLACEHOLDER_RE } from '../../../core/documents/wordml';
 import type { DocumentFormatAdapter } from './adapters';
+import { relatedPart, relationshipsOf } from './pptx';
+import { plural } from '../../../core/domain/text';
 import { anonymizedCopy, checkMainType, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
@@ -280,3 +284,151 @@ export const xlsmAdapter = sheetAdapter({
   expected: 'classeur ou modèle Excel avec macros ; un classeur sans macros garde l’extension .xlsx ou .xltx',
   conversions: [[MACRO_TEMPLATE_MAIN, MACRO_SHEET_MAIN]],
 });
+
+/* ============================================================ Modification ciblée d'un classeur reçu (D-288, tranche Doc-G) */
+
+/** Classeur sans macros, seule variante modifiée dans Project OS (Doc-G) : un `.xlsm` ou un modèle `.xltx` ne l'est pas. */
+const NATIVE_WHAT = 'un classeur Excel sans macros (.xlsx)';
+const nativeInvalid = invalidPackage(NATIVE_WHAT);
+
+/** Entrées d'un classeur `.xlsx` à modifier : type principal « classeur sans macros » exigé (refus expliqué sinon). */
+export function nativeWorkbookEntries(file: string): Entry[] {
+  const entries = readPackage(file, nativeInvalid, [CONTENT_TYPES, WORKBOOK]);
+  checkMainType(entries, WORKBOOK, [SHEET_MAIN], NATIVE_WHAT, 'classeur Excel sans macros', nativeInvalid);
+  return entries;
+}
+
+/** Objets « Tableau » d'une feuille (relations `table` de la feuille) : plage et lignes d'en-tête (1 par défaut). */
+function sheetTables(entries: Entry[], sheetPath: string): { ref: string; headerRows: number }[] {
+  return relationshipsOf(entries, sheetPath, false, nativeInvalid)
+    .filter((r) => /\/table$/.test(r.type))
+    .flatMap((r) => {
+      const entry = entryByPartName(entries, relatedPart(sheetPath, r.target));
+      const t = entry ? partText(entry) : undefined;
+      if (!t) return [];
+      // Partie mal formée, trop profonde ou trop grande : refus expliqué (« paquet illisible »), jamais une erreur interne.
+      if (rawDepthExceeds(t)) throw depthError(entry!.name);
+      if (rawElementsExceed(t)) throw sizeError(entry!.name);
+      let root: XmlElement;
+      try {
+        root = rootElement(parseXml(t));
+      } catch (e) {
+        throw nativeInvalid(`${entry!.name} : ${e instanceof Error ? e.message : String(e)}`);
+      }
+      const raw = (name: string) => root.attrs.find((a) => a.name === name)?.raw;
+      return [{ ref: raw('ref') ?? '', headerRows: Number(raw('headerRowCount') ?? 1) }];
+    });
+}
+
+interface NativeWorkbook {
+  model: Model;
+  grids: SheetGrid[];
+}
+
+function nativeWorkbook(entries: Entry[]): NativeWorkbook {
+  const model = modelOf(entries, nativeInvalid);
+  const sst = entryByPartName(entries, 'xl/sharedStrings.xml');
+  const sstText = sst ? partText(sst) : undefined;
+  let hidden: Set<string>;
+  let rich: Set<number>;
+  try {
+    hidden = new Set(
+      elementsByLocalName(rootElement(parseXml(model.workbookXml)), 'sheet')
+        .filter((s) => ['hidden', 'veryHidden'].includes(s.attrs.find((a) => a.name === 'state')?.raw ?? ''))
+        .map((s) => decodeXml(s.attrs.find((a) => a.name === 'name')?.raw ?? '')),
+    );
+    rich = sstText ? richStringIndexes(sstText) : new Set();
+  } catch (e) {
+    throw nativeInvalid(e instanceof Error ? e.message : String(e));
+  }
+  const ctx: SheetCellContext = { strings: model.ctx.strings, rich, dates: model.ctx.dates, date1904: model.ctx.date1904 };
+  const limits = { rows: NATIVE_LIMITS.rows, columns: NATIVE_LIMITS.columns };
+  const grids = model.sheets.map((s) => readSheetGrid({ name: s.name, xml: s.xml, hidden: hidden.has(s.name), tables: sheetTables(entries, s.path) }, ctx, limits));
+  return { model, grids };
+}
+
+function elementsByLocalName(e: XmlElement, name: string): XmlElement[] {
+  const out: XmlElement[] = [];
+  const visit = (x: XmlElement) => {
+    for (const c of x.children) {
+      if (c.type !== 'element') continue;
+      if (c.name.replace(/^.*:/, '') === name) out.push(c);
+      visit(c);
+    }
+  };
+  visit(e);
+  return out;
+}
+
+/**
+ * Feuilles d'un classeur reçu (grille des cellules, verrouillages avec motif ; feuille non modifiable ici dite avec son motif)
+ * et pertes dites avant toute saisie : règles communes (`SHEET_LOSSES`), puis les feuilles gardées telles quelles.
+ */
+export function readNativeWorkbook(entries: Entry[]): { sheets: NativeSheet[]; losses: string[] } {
+  const { grids } = nativeWorkbook(entries);
+  const losses = [...SHEET_LOSSES];
+  const locked = grids.filter((g) => g.locked !== null).length;
+  // Contenu calculé hors des cellules : non rafraîchi par le recalcul à l'ouverture (relecture de Doc-G).
+  const pivots = entries.filter((e) => /^xl\/pivotTables\/[^/]+\.xml$/i.test(e.name)).length;
+  const charts = entries.filter((e) => /^xl\/charts\/chart[^/]*\.xml$/i.test(e.name)).length;
+  if (pivots) losses.push(`${plural(pivots, 'tableau croisé dynamique', 'tableaux croisés dynamiques')} : ${pivots > 1 ? 'gardés' : 'gardé'} tel${pivots > 1 ? 's' : ''} quel${pivots > 1 ? 's' : ''}, non ${pivots > 1 ? 'actualisés' : 'actualisé'} ici ni par le recalcul à l’ouverture (à actualiser dans le tableur).`);
+  if (charts) losses.push(`${plural(charts, 'graphique', 'graphiques')} : valeurs affichées mises à jour seulement par le tableur.`);
+  if (locked) losses.push(locked > 1 ? `${locked} feuilles ne sont pas modifiables ici (protégées, masquées ou trop grandes) : gardées à l’identique.` : '1 feuille n’est pas modifiable ici (protégée, masquée ou trop grande) : gardée à l’identique.');
+  return { sheets: grids, losses };
+}
+
+/**
+ * Écrit les valeurs saisies dans un classeur reçu, par l'écrivain des connecteurs (`editSheetXml`), sur le modèle de
+ * `connectors/files.ts` : seules les feuilles touchées sont réécrites, puis le recalcul à l'ouverture est demandé
+ * (`requestRecalcOnLoad`) si le classeur contient une formule. Feuille inconnue ou non modifiable, cellule verrouillée ou hors de
+ * la feuille, valeur illisible, cellule calculée signalée par l'écrivain (`blocked`), demande vide : `VALIDATION`, rien n'est écrit.
+ */
+export function editNativeWorkbook(entries: Entry[], edits: readonly { sheet: string; ref: string; value: string }[]): Entry[] {
+  const refuse = (why: string) => new PosError('VALIDATION', `${why.replace(/\.$/, '')} : rien n’a été enregistré.`);
+  if (edits.length === 0) throw new PosError('VALIDATION', 'Aucune modification à enregistrer.');
+  const { model, grids } = nativeWorkbook(entries);
+  const bySheet = new Map<string, { ref: string; value: string }[]>();
+  for (const e of edits) {
+    if (!grids.some((g) => g.name === e.sheet)) throw refuse(`La feuille « ${e.sheet} » n’existe pas dans ce classeur`);
+    bySheet.set(e.sheet, [...(bySheet.get(e.sheet) ?? []), { ref: e.ref, value: e.value }]);
+  }
+  const rewritten = new Map<string, string>();
+  for (const [name, list] of bySheet) {
+    const grid = grids.find((g) => g.name === name)!;
+    const sheet = model.sheets.find((s) => s.name === name)!;
+    let cells: ReturnType<typeof cellValues>;
+    try {
+      cells = cellValues(grid, list);
+    } catch (e) {
+      if (e instanceof SheetCellError) throw refuse(`Feuille « ${name} », ${e.message.replace(/^Feuille « [^»]* » : /, '')}`);
+      throw e;
+    }
+    let result: ReturnType<typeof editSheetXml>;
+    try {
+      result = editSheetXml(sheet.xml, { cells, appended: [], cleared: [] }, { dates: model.ctx.dates, date1904: model.ctx.date1904 });
+    } catch (e) {
+      throw nativeInvalid(e instanceof Error ? e.message : String(e));
+    }
+    // Règle unique des cellules calculées : la liste de l'écrivain ; rien n'est écrit si elle n'est pas vide.
+    if (result.blocked.length) throw refuse(`Feuille « ${name} » : ${result.blocked.length > 1 ? 'cellules calculées' : 'cellule calculée'} ${result.blocked.join(', ')}`);
+    if (result.xml !== sheet.xml) rewritten.set(sheet.path, result.xml);
+  }
+  if (rewritten.size === 0) throw new PosError('VALIDATION', 'Aucune modification à enregistrer : les valeurs envoyées sont celles de la version de départ.');
+  // Formules du classeur qui peuvent dépendre des cellules écrites : recalcul demandé à l'ouverture (modèle de `files.ts`).
+  const formulas = model.sheets.some((s) => sheetHasFormula(rewritten.get(s.path) ?? s.xml));
+  let workbook: string | null = null;
+  if (formulas) {
+    try {
+      const asked = requestRecalcOnLoad(model.workbookXml);
+      if (asked !== model.workbookXml) workbook = asked;
+    } catch (e) {
+      throw nativeInvalid(e instanceof Error ? e.message : String(e));
+    }
+  }
+  return entries.map((e) => {
+    const sheet = rewritten.get(e.name);
+    if (sheet !== undefined) return { name: e.name, data: encodeLike(e, sheet) };
+    if (workbook !== null && e.name === entryByPartName(entries, WORKBOOK)!.name) return { name: e.name, data: encodeLike(e, workbook) };
+    return e;
+  });
+}

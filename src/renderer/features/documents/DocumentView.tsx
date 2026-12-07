@@ -20,6 +20,8 @@ import { isDiagramFileName } from '../../../core/diagrams';
 import { requestOpenDiagram } from '../../components/diagram/open-request';
 // D-288 (Doc-A, ajout) : point d'entrée de l'éditeur natif d'un document Word (le reste est dans NativeEditor.tsx).
 import { NativeEditor } from './NativeEditor';
+/** D-288 (Doc-A, Doc-G) : fichiers lus et modifiés dans Project OS (document Word, présentation, classeur). */
+const NATIVE_EDITABLE = /\.(docx|pptx|xlsx)$/i;
 import { isRedactionMissing } from '../../../core/documents/sources';
 // D-288 (Doc-C, ajout) : fil de commentaires de la fiche, affiché sur la page du document (même stockage).
 import { CardComments, versionTopic } from '../projects/CardComments';
@@ -222,7 +224,9 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
   const version = d.versions.find((v) => v.id === selectedVersion) ?? latest;
   const lastGenerated = [...d.versions].reverse().find((v) => v.report && v.version <= (version?.version ?? 0));
   // Garde de l'éditeur natif : celle du bouton, et celle de l'ouverture d'office (Doc-B3).
-  const nativeAllowed = !!latest?.intact && /\.docx$/i.test(latest.fileName);
+  // D-288 (Doc-G) : aussi une présentation (.pptx) ou un classeur (.xlsx) reçus, modifiés par réécriture ciblée.
+  // L'ouverture d'office (Doc-B3, livrable tout juste généré) reste réservée au document Word (relecture de Doc-G).
+  const nativeAllowed = !!latest?.intact && NATIVE_EDITABLE.test(latest.fileName);
 
   const openNow = async (versionId?: string) => {
     const target = await run(() => call('documents.pathToOpen', { documentId, ...(versionId ? { versionId } : {}) }));
@@ -379,7 +383,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
         </div>
       )}
 
-      {native && native.documentId === documentId && (!native.auto || nativeAllowed) && (
+      {native && native.documentId === documentId && (!native.auto || (nativeAllowed && /\.docx$/i.test(latest?.fileName ?? ''))) && (
         <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} />
       )}
       {viewing && viewing.documentId === documentId && (() => {
@@ -463,7 +467,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
                       <Button size="sm" disabled={v.id === version?.id} onClick={() => setSelectedVersion(v.id)} aria-label={`Voir les écarts avec les données (version ${v.version})`}>
                         Voir les écarts avec les données
                       </Button>
-                      {v.intact && /\.docx$/i.test(v.fileName) && (
+                      {v.intact && NATIVE_EDITABLE.test(v.fileName) && (
                         <Button size="sm" onClick={() => setNative({ documentId, versionId: v.id })} aria-label={`Lire la version ${v.version} dans Project OS`}>
                           Lire dans Project OS
                         </Button>

@@ -64,3 +64,19 @@
 .content-review-list ul { margin: 0 0 6px; padding-left: 18px; }
 .documents-formats-table td, .documents-formats-table th { padding: 6px 8px; vertical-align: top; }
 .documents-formats-table .badge { white-space: normal; }
+
+/* D-288, tranche Doc-G : présentation et classeur reçus modifiés dans Project OS. */
+.native-losses ul { margin: 4px 0; padding-left: 20px; }
+.native-slide { border-top: 1px solid var(--border); padding-top: 8px; margin-bottom: 12px; }
+.native-slide h4 { margin: 0 0 6px; display: flex; gap: 8px; align-items: center; }
+.native-slide-paragraph { display: grid; gap: 2px; margin-bottom: 6px; }
+.native-slide-paragraph input, .native-slide-paragraph textarea, .native-slide-table input, .native-slide-table textarea { width: 100%; }
+.native-slide-notes { margin-top: 8px; padding: 6px 10px; border-left: 3px solid var(--border-strong); background: var(--surface-2); border-radius: 4px; }
+.native-locked-text { white-space: pre-wrap; color: var(--text-2); }
+.native-sheet { margin-bottom: 14px; }
+.native-sheet-grid { max-height: 480px; overflow: auto; }
+.native-sheet-grid td, .native-sheet-grid th { padding: 2px 4px; }
+.native-sheet-grid input { width: 100%; min-width: 7rem; }
+.native-cell-locked { background: var(--surface-2); color: var(--text-2); font-style: italic; }
+.native-cell-locked::before { content: '🔒 '; font-style: normal; }
+.native-sheet-locked-list ul { margin: 4px 0; padding-left: 20px; }

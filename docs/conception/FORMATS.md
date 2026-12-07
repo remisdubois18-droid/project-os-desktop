@@ -77,6 +77,16 @@ faire ; autres formats sans objet. D : `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.odt`
 copie… » de la version : copie à l'identique de la tranche Doc-C). Preuves : `tests/integration/mandat-doc-e.test.ts`,
 un essai par affirmation du détail de chaque case (relecture de la tranche, réserve R1). Word, Excel et PowerPoint réels sous Windows non qualifiés (Q12).
 
+**Report Doc-G (mandat D-288, L2.3-o, 2026-12-07)** : les deux écarts bloquants de Doc-E passent à « partiel ». M : `.pptx`
+**partiel F2** (modification ciblée d'une présentation reçue, D-289 Q1 : texte des diapositives, des tableaux et des notes ;
+paragraphes à mise en forme mixte, champs et cellules fusionnées verrouillés et gardés à l'identique ; seules les parties
+touchées réécrites) ; `.xlsx` **partiel F2** (valeurs des cellules sans formule, écrites par l'écrivain des connecteurs ;
+cellules calculées, fusionnées, d'en-tête de tableau et texte enrichi verrouillés ; recalcul demandé à l'ouverture). Un
+`.pptm`, un `.xlsm`, un modèle ou un fichier de plus de 16 Mio ne se modifie pas ici (motif dit). Preuves :
+`tests/integration/mandat-doc-g-edition.test.ts` (marques `formats:pptx:edit`, `formats:xlsx:edit`) ; pannes et accès
+limité : `tests/integration/mandat-doc-g-pannes.test.ts`. Aucun écart bloquant ne reste. PowerPoint et Excel réels sous
+Windows non qualifiés (Q12).
+
 **Report L-8 (intégration de la mission 3 de L, 2026-09-29)** : ODF à plat (`.fodt`, `.fods`, `.fodp`) et variantes
 à macros (`.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm`) couverts par le module Documents (macros jamais
 exécutées ni interprétées, signalées, import soumis à confirmation ; génération dans la même variante, macros du modèle
