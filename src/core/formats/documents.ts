@@ -38,6 +38,35 @@ const DOCX_EDIT: OperationDeclaration = {
   detail: 'la version est lue en blocs dans Project OS, complétée puis enregistrée comme nouvelle version immuable ; la version précédente reste à l’octet, valeurs reliées gardées ; version concurrente refusée avec reprise ; au-delà de 16 Mio, refus expliqué',
 };
 
+/** Tranche Doc-G du mandat D-288 (L2.3-o) : preuves de « Modifier dans Project OS » d'une présentation et d'un classeur reçus. */
+const DOC_G_FLOW = 'tests/integration/mandat-doc-g-edition.test.ts';
+
+/**
+ * « Modifier dans Project OS » d'une présentation PowerPoint reçue (Doc-G, modification ciblée, D-289 Q1) : partiel, structure
+ * conservée (F2) ; seules les parties touchées sont réécrites. Chaque mot du détail a son essai dans `DOC_G_FLOW` (réserve R1 de
+ * Doc-E) : titre, cellule de tableau et notes corrigés, version précédente à l'octet, parties non touchées identiques, police
+ * gardée, texte trouvé par la recherche.
+ */
+const PPTX_EDIT: OperationDeclaration = {
+  state: 'covered',
+  fidelity: 2,
+  proofs: [DOC_G_FLOW],
+  partial: 'Texte des diapositives, des tableaux et des notes ; paragraphes à mise en forme mixte, champs et cellules fusionnées verrouillés et gardés à l’identique ; disposition non recalculée.',
+  detail: 'titre, cellule de tableau et notes corrigés puis enregistrés comme nouvelle version ; la version précédente reste à l’octet ; seules les parties touchées sont réécrites (masque, disposition, thème, graphique et image identiques) ; police gardée ; nouveau texte trouvé par la recherche',
+};
+
+/**
+ * « Modifier dans Project OS » d'un classeur Excel reçu (Doc-G) : partiel, structure conservée (F2) ; valeurs des cellules sans
+ * formule, écrites par l'écrivain des connecteurs. Chaque mot du détail a son essai dans `DOC_G_FLOW` (réserve R1 de Doc-E).
+ */
+const XLSX_EDIT: OperationDeclaration = {
+  state: 'covered',
+  fidelity: 2,
+  proofs: [DOC_G_FLOW],
+  partial: 'Valeurs des cellules sans formule ; cellules calculées, fusionnées, d’en-tête de tableau et texte enrichi verrouillés ; formules recalculées seulement à l’ouverture dans un tableur.',
+  detail: 'valeurs corrigées sur deux feuilles puis enregistrées comme nouvelle version ; la version précédente reste à l’octet ; seules les feuilles touchées et le classeur sont réécrits ; formules gardées, recalcul demandé à l’ouverture ; nouvelle valeur trouvée par la recherche',
+};
+
 /**
  * « Diffuser » (choix de la session, à confirmer, Q7) : copie à l'identique d'une version pour un destinataire, à
  * l'emplacement choisi, sans programme tiers (format `original` de la tranche Doc-C) ; aucun envoi par messagerie : partiel.
@@ -56,12 +85,15 @@ export function distributeCopy(extra = ''): OperationDeclaration {
   };
 }
 
-/** Ajoute à une déclaration des opérations « Modifier dans Project OS » ou « Diffuser » (Doc-E), sans toucher aux autres. */
+/** Ajoute à une déclaration des opérations « Modifier dans Project OS » ou « Diffuser » (Doc-E, Doc-G), sans toucher aux autres. */
 function withOperations(d: FormatDeclaration, operations: FormatDeclaration['operations'], limits: string[] = []): FormatDeclaration {
   return { ...d, operations: { ...d.operations, ...operations }, limits: [...(d.limits ?? []), ...limits] };
 }
 
 const EDIT_LIMIT = 'Modifier dans Project OS : documents réécrits et relus par l’application sous Linux ; réouverture dans Word sous Windows non vérifiée.';
+/** Doc-G : présentations et classeurs reçus, modifiés par réécriture ciblée. */
+const SLIDES_EDIT_LIMIT = 'Modifier dans Project OS : présentation réécrite et relue par l’application sous Linux ; réouverture dans PowerPoint sous Windows non vérifiée ; une présentation avec macros, un modèle ou un fichier de plus de 16 Mio ne se modifie pas ici.';
+const SHEET_EDIT_LIMIT = 'Modifier dans Project OS : classeur réécrit et relu par l’application sous Linux ; réouverture dans Excel sous Windows non vérifiée ; un classeur avec macros, un modèle, une feuille protégée, masquée ou de plus de 2 000 lignes ou 30 colonnes ne se modifie pas ici.';
 
 /** Texte enrichi (mission 4, FMT-5) : lu et écrit nativement. */
 const RTF_LIMITS = [
@@ -163,7 +195,7 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
     OOXML_ACTIVE,
     ...METADATA_LIMITS,
     SHEET_OPENING,
-  ], false, 'cellules'), { distribute: distributeCopy() }),
+  ], false, 'cellules'), { edit: XLSX_EDIT, distribute: distributeCopy() }, [SHEET_EDIT_LIMIT]),
   wordProcessing('xltx', SHEET_FLOW, 'un classeur .xlsx (type du paquet converti)', [SHEET_PREVIEW, ...SHEET_LIMITS, XLSX_OUTSIDE, OOXML_ACTIVE, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules'),
   // Mission 2 (FMT-3) : présentations. `.otp` rattaché à `odp` ; `.potx` et `.ppsx` à `pptx`.
   wordProcessing('odp', SLIDES_FLOW, 'une présentation .odp (un modèle .otp produit une présentation .odp)', [
@@ -180,7 +212,7 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
     OOXML_ACTIVE,
     ...METADATA_LIMITS,
     SLIDES_OPENING,
-  ], false, 'diapositives'), { distribute: distributeCopy(' ; présentation générée : copie sans ses repères invisibles, contenu inchangé') }),
+  ], false, 'diapositives'), { edit: PPTX_EDIT, distribute: distributeCopy(' ; présentation générée : copie sans ses repères invisibles, contenu inchangé') }, [SLIDES_EDIT_LIMIT]),
   // Mission 3 : variantes avec macros.
   wordProcessing('docm', MACRO_FLOW, 'un document .docm (un modèle .dotm produit un document .docm)', [PREVIEW_LIMIT, ...MACRO_LIMITS, OOXML_ACTIVE, ...METADATA_LIMITS, OPENING], false, 'paragraphes'),
   wordProcessing('xlsm', MACRO_FLOW, 'un classeur .xlsm (un modèle .xltm produit un classeur .xlsm)', [SHEET_PREVIEW, ...MACRO_LIMITS, ...SHEET_LIMITS, XLSX_OUTSIDE, OOXML_ACTIVE, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules'),
