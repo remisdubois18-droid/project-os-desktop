@@ -14,6 +14,11 @@
  * par `callIfAllowed` (`documents.listTemplates`, puis `documents.getTemplate` du modèle proposé) et la fenêtre de génération
  * s'ouvre avec `pvDialogProps` : listes limitées à la campagne, calculées sur `ctx.items` (ce que le compte lit). Aucune valeur de
  * formulaire n'est préremplie ; aucun droit ni rôle changé.
+ *
+ * Mandat D-288, tranche X-Q (CH-TR, S23) : section « Exécutions en échec » (`FailedExecutions.tsx`, « Ouvrir une réserve ») ;
+ * garde du procès-verbal au point d'entrée (`requestProcesVerbal`) : si la campagne a une réserve bloquante ouverte
+ * (`pvBlockingReserves`), la fenêtre de génération ne s'ouvre pas, un panneau d'alerte le dit et offre le procès-verbal de refus ou
+ * d'ajournement (même fenêtre, phrase du refus en tête). La décision reste en texte libre, écrite par la personne (Q21).
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
@@ -23,15 +28,18 @@ import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model'
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import { qualityOverview, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
+import { failedExecutions, linkedReserveCounts, pvBlockingReserves } from '../../../core/quality/chains';
 import { pvDialogProps, pvTemplateChoice } from '../../../core/quality/proces-verbal';
 import { callFor } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import type { LinkedCall } from '../../components/linked-create';
 import { callIfAllowed, decisionFor, type Decision } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
 import { isCopy } from '../projects/copy-text';
 import { StateBadge } from '../projects/StateBadge';
 import type { GenerateDocumentRequest, ProjectContext } from '../types';
+import { FailedExecutions, readChainRights } from './FailedExecutions';
 import { TraceabilityMatrix } from './TraceabilityMatrix';
 import { ALREADY_PREPARED, preparedTestIds, prepareCampaign, undoPreparation, type PrepareResult, type QualityCall, type UndoResult } from './prepare';
 
@@ -54,7 +62,15 @@ export type PvRead = <M extends 'documents.listTemplates' | 'documents.getTempla
  * procès-verbal générique, s'il y en a un seul) et ses correspondances publiées (avertissement « signataires »), puis
  * `generate(pvDialogProps(…))`. Les listes viennent de `ctx.items` : jamais un élément que le compte ne lit pas.
  */
-export async function openProcesVerbal(p: { ctx: Pick<ProjectContext, 'project' | 'method' | 'items'>; config: QualityConfig; campaign: Item; read: PvRead; generate: (request: GenerateDocumentRequest) => void }): Promise<void> {
+export async function openProcesVerbal(p: {
+  ctx: Pick<ProjectContext, 'project' | 'method' | 'items'>;
+  config: QualityConfig;
+  campaign: Item;
+  read: PvRead;
+  generate: (request: GenerateDocumentRequest) => void;
+  /** Réserves bloquantes ouvertes : seulement pour le procès-verbal de refus ou d'ajournement (phrase du refus en tête). */
+  blocking?: readonly Item[];
+}): Promise<void> {
   const def = p.ctx.method.definition;
   const projectId = p.ctx.project.id;
   const templates = (await p.read('documents.listTemplates', { projectId }, projectId)) ?? [];
@@ -64,7 +80,66 @@ export async function openProcesVerbal(p: { ctx: Pick<ProjectContext, 'project' 
   const published = detail?.versions.find((v) => v.status === 'published' && v.version === detail.publishedVersion);
   // Listes : les correspondances de toutes les versions publiées (une version plus ancienne, choisie dans la fenêtre, ne rouvre pas une liste).
   const listBindings = detail ? detail.versions.filter((v) => v.status === 'published').flatMap((v) => v.bindings) : null;
-  p.generate(pvDialogProps({ def, config: p.config, items: p.ctx.items, campaign: p.campaign, templates, docTypes, bindings: published?.bindings ?? null, listBindings }));
+  p.generate(pvDialogProps({ def, config: p.config, items: p.ctx.items, campaign: p.campaign, templates, docTypes, bindings: published?.bindings ?? null, listBindings, blocking: p.blocking }));
+}
+
+export const PV_REFUSED_TITLE = 'Procès-verbal favorable refusé.';
+/** Liens non lus (droit absent ou lecture en échec) : la garde ne voit pas les réserves reliées seulement par lien ; dit près du bouton. */
+export const PV_NO_LINKS =
+  'Les liens de ce projet ne sont pas lus (droit absent ou lecture en échec) : une réserve bloquante reliée seulement par un lien n’est pas comptée avant le procès-verbal.';
+export const PV_REFUSAL_BUTTON = 'Procès-verbal de refus ou d’ajournement';
+export const PV_REFUSED_HINT =
+  'Levez chaque réserve dans sa fiche, selon les statuts de la méthode, puis demandez de nouveau le procès-verbal ; ou générez un procès-verbal de refus ou d’ajournement : la décision reste à écrire par la personne.';
+
+/**
+ * Garde du procès-verbal au point d'entrée (mandat D-288, X-Q ; S23) : une réserve bloquante ouverte de la campagne (règle unique
+ * `pvBlockingReserves`, sur les éléments et les liens que le compte lit) → `refuse(campagne, réserves)` et rien d'autre ; sinon la
+ * fenêtre s'ouvre comme avant (`openProcesVerbal`).
+ */
+export async function requestProcesVerbal(p: {
+  ctx: Pick<ProjectContext, 'project' | 'method' | 'items'>;
+  config: QualityConfig;
+  campaign: Item;
+  links: readonly Link[];
+  read: PvRead;
+  generate: (request: GenerateDocumentRequest) => void;
+  refuse: (campaign: Item, blocking: Item[]) => void;
+}): Promise<'opened' | 'refused'> {
+  const blocking = pvBlockingReserves(p.ctx.method.definition, p.config, p.ctx.items, p.campaign.id, p.links);
+  if (blocking.length > 0) {
+    p.refuse(p.campaign, blocking);
+    return 'refused';
+  }
+  await openProcesVerbal({ ctx: p.ctx, config: p.config, campaign: p.campaign, read: p.read, generate: p.generate });
+  return 'opened';
+}
+
+/** Panneau du refus (`role=alert`) : réserves bloquantes nommées, geste « procès-verbal de refus ou d'ajournement » s'il est offert. */
+export function PvRefusal(p: { ctx: Pick<ProjectContext, 'openItem'>; campaign: Item; reserves: Item[]; partial: boolean; onRefusalPv: (() => void) | null; onClose: () => void }) {
+  return (
+    <div className="banner banner-warning quality-refusal" role="alert" data-quality="pv-refus">
+      <p>
+        <strong>{PV_REFUSED_TITLE}</strong> La campagne {p.campaign.ref} — {p.campaign.title} a {plural(p.reserves.length, 'réserve bloquante ouverte', 'réserves bloquantes ouvertes')} :
+      </p>
+      <ul className="quality-refs">
+        {p.reserves.map((r) => (
+          <li key={r.id}>
+            <ItemLink ctx={p.ctx} item={r} id={r.id} />
+          </li>
+        ))}
+      </ul>
+      {p.partial && <p className="small">{PARTIAL_TEXT}</p>}
+      <p className="small">{PV_REFUSED_HINT}</p>
+      <p>
+        {p.onRefusalPv && (
+          <Button onClick={p.onRefusalPv} data-quality="pv-refus-geste">
+            {PV_REFUSAL_BUTTON}
+          </Button>
+        )}{' '}
+        <Button onClick={p.onClose}>Fermer</Button>
+      </p>
+    </div>
+  );
 }
 
 /** La méthode du projet a-t-elle un bloc `modules.quality` valide ? */
@@ -94,11 +169,30 @@ function Severity({ counts }: { counts: AnomalyCounts }) {
 
 /** Bouton « Procès-verbal » d'une campagne (`null` : non offert). */
 export interface PvAction {
+  /** Vrai pendant une ouverture, et tant que les liens (comptés par la garde) sont en cours de lecture. */
   busy: boolean;
   open: (campaign: Item) => void;
+  /** « Procès-verbal de refus ou d'ajournement » (X-Q) : la fenêtre, avec la phrase du refus en tête. */
+  openRefusal?: (campaign: Item, blocking: Item[]) => void;
 }
 
-function CampaignsTable({ ctx, overview, byId, pv }: { ctx: Pick<ProjectContext, 'openItem'>; overview: QualityOverview; byId: Map<string, Item>; pv: PvAction | null }) {
+/** Réserves de la campagne connues seulement par lien (X-Q) : dites à côté du compte, par la règle de la garde (`linkedReserveCounts`). */
+function LinkedReserves({ counts }: { counts: { open: number; blocked: number } }) {
+  const n = counts.open + counts.blocked;
+  if (n === 0) return null;
+  return (
+    <>
+      {' '}
+      <span className="small" data-count="reserves-liens">
+        + {plural(n, 'reliée par lien', 'reliées par lien')}
+        {counts.blocked > 0 && `, dont ${plural(counts.blocked, 'bloquante', 'bloquantes')}`}
+      </span>
+    </>
+  );
+}
+
+function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; def: MethodDefinition; config: QualityConfig; links: readonly Link[]; overview: QualityOverview; byId: Map<string, Item>; pv: PvAction | null }) {
+  const { ctx, overview, byId, pv } = p;
   if (overview.campaigns.length === 0) return <p className="muted">Aucune campagne visible.</p>;
   return (
     <div className="table-wrap">
@@ -133,7 +227,10 @@ function CampaignsTable({ ctx, overview, byId, pv }: { ctx: Pick<ProjectContext,
               <td>
                 <Severity counts={c.anomalies} />
               </td>
-              <td data-count="reserves">{c.reserves.open + c.reserves.blocked}</td>
+              <td>
+                <span data-count="reserves">{c.reserves.open + c.reserves.blocked}</span>
+                <LinkedReserves counts={linkedReserveCounts(p.def, p.config, ctx.items, c.id, p.links)} />
+              </td>
               {pv && (
                 <td>
                   {byId.has(c.id) && (
@@ -328,6 +425,12 @@ export function RecetteView(p: {
   /** Bouton « Procès-verbal » par campagne ; absent ou `null` : non offert. */
   pv?: PvAction | null;
   pvError?: string | null;
+  /** Panneau du refus du procès-verbal (X-Q), dit sous le tableau des campagnes. */
+  refusal?: ReactNode;
+  /** Liens non lus (X-Q) : la phrase `PV_NO_LINKS` près du bouton « Procès-verbal ». */
+  linksUnread?: boolean;
+  /** Section « Exécutions en échec » (X-Q). */
+  failed?: ReactNode;
 }) {
   const { ctx, def, config, overview } = p;
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
@@ -340,14 +443,21 @@ export function RecetteView(p: {
       {config.campaigns && (
         <section className="quality-block" aria-labelledby="quality-campaigns-title">
           <h2 id="quality-campaigns-title">Campagnes</h2>
-          <CampaignsTable ctx={ctx} overview={overview} byId={byId} pv={writable ? (p.pv ?? null) : null} />
+          <CampaignsTable ctx={ctx} def={def} config={config} links={p.links ?? []} overview={overview} byId={byId} pv={writable ? (p.pv ?? null) : null} />
+          {writable && p.pv && p.linksUnread && (
+            <p className="small muted" data-quality="pv-sans-liens">
+              {PV_NO_LINKS}
+            </p>
+          )}
           {p.pvError && (
             <p className="quality-error" role="alert">
               {p.pvError}
             </p>
           )}
+          {p.refusal}
         </section>
       )}
+      {p.failed}
       {config.anomalies && (
         <section className="quality-block" aria-labelledby="quality-anomalies-title" data-quality="anomalies">
           <h2 id="quality-anomalies-title">Anomalies ouvertes</h2>
@@ -409,6 +519,12 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const [pvBusy, setPvBusy] = useState(false);
   const [pvError, setPvError] = useState<string | null>(null);
   const overview = useMemo(() => (config ? qualityOverview(def, config, ctx.items, links.data ?? []) : null), [def, config, ctx.items, links.data]);
+  // Mandat D-288, X-Q : exécutions en échec visibles ; droits de lier lus seulement s'il en existe une et si le projet s'écrit.
+  const failed = useMemo(() => (config ? failedExecutions(def, config, ctx.items, links.data ?? null) : []), [def, config, ctx.items, links.data]);
+  const hasFailed = failed.length > 0;
+  const reserveType = config?.reserves?.typeKey ?? null;
+  const chain = useQuery(() => (hasFailed && writable && reserveType && execType ? readChainRights(projectId) : Promise.resolve(null)), [projectId, hasFailed, writable, reserveType, execType]);
+  const [refusedId, setRefusedId] = useState<string | null>(null);
   if (!config || !overview) return <EmptyState title="Recette non configurée">La méthode du projet ne déclare pas de bloc « Recette et qualité » valide.</EmptyState>;
   const d = decision.data;
   const call: QualityCall = (m, p) => (callFor as (a: unknown, m: unknown, p: unknown) => Promise<never>)(d?.account, m, p);
@@ -418,18 +534,73 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
     <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} decision={d} deleteDecision={del} call={call} />
   ) : null;
   const generate = ctx.generateDocument;
+  // Garde du procès-verbal (X-Q) : le bouton attend la lecture des liens ; liens refusés ou en échec : la page le dit (`PV_NO_LINKS`).
+  const linksPending = links.data === undefined && !links.error;
+  const linksUnread = links.data === null || (links.data === undefined && !!links.error);
   const pv: PvAction | null =
     generate && writable && pvRight.data?.permission === 'yes'
       ? {
-          busy: pvBusy,
+          busy: pvBusy || linksPending,
           open: (campaign) => {
             setPvBusy(true);
             setPvError(null);
-            openProcesVerbal({ ctx, config, campaign, read: callIfAllowed, generate })
+            setRefusedId(null);
+            requestProcesVerbal({ ctx, config, campaign, links: links.data ?? [], read: callIfAllowed, generate, refuse: (c) => setRefusedId(c.id) })
+              .catch(() => setPvError(PV_READ_ERROR))
+              .finally(() => setPvBusy(false));
+          },
+          openRefusal: (campaign, blocking) => {
+            setPvBusy(true);
+            setPvError(null);
+            openProcesVerbal({ ctx, config, campaign, read: callIfAllowed, generate, blocking })
               .catch(() => setPvError(PV_READ_ERROR))
               .finally(() => setPvBusy(false));
           },
         }
       : null;
-  return <RecetteView ctx={ctx} def={def} config={config} overview={overview} decisions={phases.data?.decisions ?? []} links={links.data ?? []} prepare={prepare} pv={pv} pvError={pvError} />;
+  // Panneau du refus : recalculé à chaque rendu (une réserve levée dans sa fiche le fait disparaître).
+  const refusedCampaign = refusedId ? ctx.items.find((i) => i.id === refusedId) : undefined;
+  const blocking = refusedCampaign && pv ? pvBlockingReserves(def, config, ctx.items, refusedCampaign.id, links.data ?? []) : [];
+  const refusal =
+    refusedCampaign && blocking.length > 0 ? (
+      <PvRefusal
+        ctx={ctx}
+        campaign={refusedCampaign}
+        reserves={blocking}
+        partial={isCopy(ctx.project)}
+        onClose={() => setRefusedId(null)}
+        onRefusalPv={pv?.openRefusal ? () => pv.openRefusal!(refusedCampaign, blocking) : null}
+      />
+    ) : null;
+  const chainRights = chain.data as { link?: string; unlink?: string } | null | undefined;
+  const canCreate = writable && d?.permission === 'yes' && chainRights?.link === 'yes';
+  const failedSection = (
+    <FailedExecutions
+      ctx={ctx}
+      def={def}
+      config={config}
+      failed={failed}
+      linksRead={links.data === undefined ? null : links.data !== null}
+      canCreate={canCreate}
+      canUndo={canCreate && del.permission === 'yes' && chainRights?.unlink === 'yes'}
+      call={call as unknown as LinkedCall}
+      partial={isCopy(ctx.project) ? PARTIAL_TEXT : null}
+    />
+  );
+  return (
+    <RecetteView
+      ctx={ctx}
+      def={def}
+      config={config}
+      overview={overview}
+      decisions={phases.data?.decisions ?? []}
+      links={links.data ?? []}
+      prepare={prepare}
+      pv={pv}
+      pvError={pvError}
+      linksUnread={linksUnread}
+      refusal={refusal}
+      failed={failedSection}
+    />
+  );
 }
