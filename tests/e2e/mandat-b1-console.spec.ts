@@ -250,7 +250,7 @@ test('mandat-b1 : écran de projection branché, débranché puis rebranché pen
   await r1.getByRole('button', { name: 'Suivant', exact: true }).click();
   await ecrans(app, false, 'display-removed');
   await expect(r1.locator('[data-public-display="replie"]')).toContainText('L’écran de projection a été débranché');
-  await expect.poll(async () => fenetrePublique(app)).toEqual({ plein: false, x: expect.any(Number) as number });
+  await expect.poll(async () => (await fenetrePublique(app)).plein).toBe(false);
   expect((await fenetrePublique(app)).x).toBeLessThan(1440);
   await expect(pub.locator('#titre')).toHaveText('Planning de déploiement');
   await shot(page, 'mandat-b1-ecran-debranche');
