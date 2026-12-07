@@ -116,5 +116,65 @@ export function isMainWindowSender(senderId: number, mainId: number | null): boo
   return mainId !== null && senderId === mainId;
 }
 
+/**
+ * Placement de la fenêtre publique (mandat D-288, tranche B-1, L2bis-D8) : `ecran` est l'identifiant de l'écran sur
+ * lequel elle est en plein écran, `null` quand elle est une fenêtre ordinaire ; `replie` : elle a été repliée parce que
+ * son écran a été débranché pendant la séance.
+ */
+export interface PublicPlacement {
+  ecran: number | null;
+  replie: boolean;
+}
+
+/** Ce que le principal fait de la fenêtre publique après un changement d'écrans. */
+export type DisplayPlan<D extends DisplayLike> = { action: 'aucune' } | { action: 'replier' } | { action: 'placer'; display: D };
+
+/**
+ * Écran débranché ou rebranché pendant la projection : l'écran de la fenêtre a disparu → la replier en fenêtre ordinaire
+ * sur l'écran de la console (elle ne reste jamais en plein écran sur un écran absent, ni ne recouvre la console en plein
+ * écran) ; fenêtre ordinaire (repliée, ou ouverte sans second écran) et un écran de projection disponible → l'y placer en
+ * plein écran ; sinon rien. Même choix d'écran qu'à l'ouverture (`choosePublicDisplay`).
+ */
+export function planDisplayChange<D extends DisplayLike>(displays: readonly D[], mainDisplayId: number, placement: PublicPlacement): DisplayPlan<D> {
+  if (placement.ecran !== null) return displays.some((d) => d.id === placement.ecran) ? { action: 'aucune' } : { action: 'replier' };
+  const target = choosePublicDisplay(displays, mainDisplayId);
+  return target ? { action: 'placer', display: target } : { action: 'aucune' };
+}
+
+/** État de l'écran public dit à la console : projection en plein écran, fenêtre ordinaire, ou repliée (écran débranché). */
+export type PublicScreenMode = 'plein-ecran' | 'fenetre' | 'replie';
+
+export function publicScreenMode(placement: PublicPlacement): PublicScreenMode {
+  return placement.ecran !== null ? 'plein-ecran' : placement.replie ? 'replie' : 'fenetre';
+}
+
+/** Touche reçue par la fenêtre publique (crochet `before-input-event` d'Electron : saisie réelle seulement). */
+export interface PublicKeyInput {
+  type: string;
+  key: string;
+  isAutoRepeat: boolean;
+  control?: boolean;
+  alt?: boolean;
+  meta?: boolean;
+}
+
+/** Longueur maximale d'un nom de touche relayé (« PageDown », « ArrowRight »… ; jamais un texte). */
+const RELAYED_KEY_MAX = 16;
+
+/**
+ * Touche de la fenêtre publique : Espace et Échap basculent l'écran noir (SCR-E4) ; une autre touche simple est
+ * **relayée** à la console, qui seule sait ce qu'elle commande (diapositive suivante ou précédente, noir : table unique
+ * de la console, L2bis-D1). Relâchement, répétition et combinaisons (Ctrl, Alt, Méta) sont ignorés.
+ */
+export function publicWindowKey(input: PublicKeyInput): { action: 'noir' } | { action: 'relayer'; touche: string } | null {
+  if (input.type !== 'keyDown' || input.isAutoRepeat || input.control || input.alt || input.meta) return null;
+  if (input.key === ' ' || input.key === 'Escape') return { action: 'noir' };
+  if (input.key.length === 0 || input.key.length > RELAYED_KEY_MAX) return null;
+  return { action: 'relayer', touche: input.key };
+}
+
+/** Événement du principal vers la console : touche reçue par la fenêtre publique (`{ touche }`). */
+export const PUBLIC_KEY_EVENT = 'publicScreen.key';
+
 /** Méthodes du canal d'appel servies par le principal lui-même (jamais transmises au backend). */
 export const PUBLIC_SCREEN_METHODS = ['publicScreen.open', 'publicScreen.update', 'publicScreen.close'] as const;
