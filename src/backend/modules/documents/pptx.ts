@@ -211,13 +211,13 @@ interface PartRelationship {
   target: string;
 }
 
-/** Relations d'une partie (`ppt/slides/slide2.xml` → `ppt/slides/_rels/slide2.xml.rels`) ; internes seulement. */
-function relationshipsOf(entries: Entry[], part: string): PartRelationship[] {
+/** Relations d'une partie (`ppt/slides/slide2.xml` → `ppt/slides/_rels/slide2.xml.rels`) ; internes seulement, sauf `withExternal`. */
+function relationshipsOf(entries: Entry[], part: string, withExternal = false): PartRelationship[] {
   const slash = part.lastIndexOf('/');
   const rels = entryByPartName(entries, `${part.slice(0, slash + 1)}_rels/${part.slice(slash + 1)}.rels`);
   if (!rels) return [];
   return elements(rootElement(parsePart(rels)), 'Relationship')
-    .filter((r) => attr(r, 'TargetMode') !== 'External')
+    .filter((r) => withExternal || attr(r, 'TargetMode') !== 'External')
     .map((r) => ({ id: attr(r, 'Id') ?? '', type: attr(r, 'Type') ?? '', target: attr(r, 'Target') ?? '' }));
 }
 
@@ -256,29 +256,46 @@ function partLabel(kind: string, n: number, name: string, order: Map<string, num
 }
 
 /**
- * Notes de l'orateur de chaque diapositive, **dans l'ordre de présentation** (`sldIdLst`), obtenues en suivant la
- * relation `notesSlide` de chaque diapositive : le numéro d'un fichier de notes n'est pas celui de sa diapositive.
- * Une diapositive masquée (`show="0"`) n'est pas exportée dans le PDF par LibreOffice : elle est ignorée ici, pour que
- * la liste suive les pages du PDF (sinon chaque note suivante serait décalée d'un rang).
- * `null` : pas de notes (ou notes sans texte). Seul le cadre « corps » des notes compte (ni vignette ni numéro de page).
- * Lecture seule ; ne change pas l'aperçu ni l'extraction de texte. Fichier inexploitable : erreur du lecteur commun.
+ * Diapositives **montrées**, dans l'ordre de présentation (`sldIdLst`) : partie de chaque diapositive, ou `null` quand la
+ * relation manque (rang gardé, rien à lire). Une diapositive masquée (`show="0"`) n'est pas exportée dans le PDF par
+ * LibreOffice : elle est ignorée, pour que le rang suive les pages du PDF (sinon tout ce qui suit serait décalé d'un rang).
+ * Règle unique des notes de l'orateur (`slideNotes`) et des effets non restitués (`slideEffects`, mandat D-288, B-4).
  */
-export function slideNotes(file: string): Array<string | null> {
-  const entries = readPackage(file, defaultInvalid, [CONTENT_TYPES, PRESENTATION]);
+function shownSlides(entries: Entry[]): Array<{ part: string; xml: Entry | undefined } | null> {
   const slideRels = relationshipsOf(entries, PRESENTATION);
   const ids = elements(firstElement(rootElement(parsePart(entryByPartName(entries, PRESENTATION)!)), 'p:sldIdLst') ?? el('x'), 'p:sldId');
-  const out: Array<string | null> = [];
+  const out: Array<{ part: string; xml: Entry | undefined } | null> = [];
   for (const sld of ids) {
     const slideRel = slideRels.find((r) => r.id === attr(sld, 'r:id') && /\/slide$/.test(r.type));
     if (!slideRel) {
       out.push(null);
       continue;
     }
-    const slidePart = relatedPart(PRESENTATION, slideRel.target);
-    const slideXml = entryByPartName(entries, slidePart);
-    if (slideXml && attr(rootElement(parsePart(slideXml)), 'show') === '0') continue;
-    const notesRel = relationshipsOf(entries, slidePart).find((r) => /\/notesSlide$/.test(r.type));
-    const notes = notesRel ? entryByPartName(entries, relatedPart(slidePart, notesRel.target)) : undefined;
+    const part = relatedPart(PRESENTATION, slideRel.target);
+    const xml = entryByPartName(entries, part);
+    if (xml && attr(rootElement(parsePart(xml)), 'show') === '0') continue;
+    out.push({ part, xml });
+  }
+  return out;
+}
+
+/**
+ * Notes de l'orateur de chaque diapositive, **dans l'ordre de présentation** (`sldIdLst`), obtenues en suivant la
+ * relation `notesSlide` de chaque diapositive : le numéro d'un fichier de notes n'est pas celui de sa diapositive.
+ * Diapositives masquées ignorées (`shownSlides`).
+ * `null` : pas de notes (ou notes sans texte). Seul le cadre « corps » des notes compte (ni vignette ni numéro de page).
+ * Lecture seule ; ne change pas l'aperçu ni l'extraction de texte. Fichier inexploitable : erreur du lecteur commun.
+ */
+export function slideNotes(file: string): Array<string | null> {
+  const entries = readPackage(file, defaultInvalid, [CONTENT_TYPES, PRESENTATION]);
+  const out: Array<string | null> = [];
+  for (const shown of shownSlides(entries)) {
+    if (!shown) {
+      out.push(null);
+      continue;
+    }
+    const notesRel = relationshipsOf(entries, shown.part).find((r) => /\/notesSlide$/.test(r.type));
+    const notes = notesRel ? entryByPartName(entries, relatedPart(shown.part, notesRel.target)) : undefined;
     if (!notes) {
       out.push(null);
       continue;
@@ -293,6 +310,43 @@ export function slideNotes(file: string): Array<string | null> {
     const text = lines.join('\n').trim();
     out.push(text === '' ? null : text);
   }
+  return out;
+}
+
+/** Effets d'une diapositive que la séance ne restitue pas (image fixe, D-42 D6 (a)). */
+export type SlideEffectKind = 'transition' | 'animation' | 'video' | 'audio';
+export const SLIDE_EFFECT_KINDS: readonly SlideEffectKind[] = ['transition', 'animation', 'video', 'audio'];
+
+/** Éléments d'animation de la ligne de temps d'une diapositive (`p:timing`) ; la lecture d'un média n'en est pas une. */
+const ANIMATION_ELEMENTS = new Set(['p:anim', 'p:animEffect', 'p:animMotion', 'p:animRot', 'p:animScale', 'p:animClr', 'p:set']);
+const VIDEO_ELEMENTS = new Set(['a:videoFile', 'a:quickTimeFile', 'p:video']);
+const AUDIO_ELEMENTS = new Set(['a:audioFile', 'a:wavAudioFile', 'a:audioCd', 'p:audio', 'p:snd']);
+
+/**
+ * Mandat D-288, tranche B-4 (L2bis-D10) : effets **non restitués** par la séance, par diapositive montrée (rang = page du
+ * PDF dérivé, même ordre que `slideNotes`) — transition (`p:transition`, aussi sous `mc:AlternateContent`), animation
+ * (éléments d'animation sous `p:timing`), vidéo et son (fichiers ou relations de média de la diapositive). Seules les
+ * diapositives qui en portent sont rendues. Lecture seule : rien n'est joué ni modifié (D-42 D6 (a) : image fixe).
+ */
+export function slideEffects(file: string): Array<{ slide: number; kinds: SlideEffectKind[] }> {
+  const entries = readPackage(file, defaultInvalid, [CONTENT_TYPES, PRESENTATION]);
+  const out: Array<{ slide: number; kinds: SlideEffectKind[] }> = [];
+  shownSlides(entries).forEach((shown, i) => {
+    if (!shown?.xml) return;
+    const found = new Set<SlideEffectKind>();
+    walk(rootElement(parsePart(shown.xml)), (e) => {
+      if (e.name === 'p:transition') found.add('transition');
+      if (ANIMATION_ELEMENTS.has(e.name)) found.add('animation');
+      if (VIDEO_ELEMENTS.has(e.name)) found.add('video');
+      if (AUDIO_ELEMENTS.has(e.name)) found.add('audio');
+    });
+    // Relations externes comprises : un média lié reste un média, il ne sera pas joué non plus.
+    for (const r of relationshipsOf(entries, shown.part, true)) {
+      if (/\/video$/.test(r.type)) found.add('video');
+      if (/\/audio$/.test(r.type)) found.add('audio');
+    }
+    if (found.size > 0) out.push({ slide: i + 1, kinds: SLIDE_EFFECT_KINDS.filter((k) => found.has(k)) });
+  });
   return out;
 }
 

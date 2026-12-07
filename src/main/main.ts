@@ -21,7 +21,7 @@ import { createCommunicationsHandlers, createShellHandlers } from './shell-handl
 import { documentsFolderOf } from '../backend/workspace/integrity';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, weakeningSwitchesPresent } from './trust';
-import { choosePublicDisplay, isMainWindowSender, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type PublicPlacement } from './public-screen';
+import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
 
 const APP_NAME = 'Project OS';
@@ -102,6 +102,11 @@ let publicWindow: BrowserWindow | null = null;
 const publicRelay = new PublicScreenRelay();
 /** Placement de la fenêtre publique (L2bis-D8) : écran de projection, fenêtre ordinaire, ou repliée après débranchement. */
 let publicPlacement: PublicPlacement = { ecran: null, replie: false };
+/**
+ * Écran de projection choisi par la personne (mandat D-288, B-4, L2bis-D2 : « Répéter », essai de l'écran) ; `null` : choix
+ * automatique (`choosePublicDisplay`). Mémoire du processus seulement : rien n'est écrit, le choix vaut pour la session.
+ */
+let preferredDisplay: number | null = null;
 /** Taille de la fenêtre publique quand elle n'est pas en plein écran (aucun second écran, ou écran débranché). */
 const PUBLIC_WINDOW_SIZE = { width: 960, height: 540 };
 
@@ -132,7 +137,7 @@ function onDisplaysChanged(): void {
   const win = publicWindow;
   if (!win || win.isDestroyed() || !mainWindow || mainWindow.isDestroyed()) return;
   const mainDisplay = screen.getDisplayMatching(mainWindow.getBounds());
-  const plan = planDisplayChange(screen.getAllDisplays(), mainDisplay.id, publicPlacement);
+  const plan = planDisplayChange(screen.getAllDisplays(), mainDisplay.id, publicPlacement, preferredDisplay);
   if (plan.action === 'aucune') return;
   if (plan.action === 'replier') {
     publicPlacement = { ecran: null, replie: true };
@@ -161,7 +166,7 @@ function openPublicWindow(): void {
   ses.setDevicePermissionHandler(() => false);
   ses.on('will-download', (event) => event.preventDefault());
   ses.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !(details.url.startsWith('file:') || (DEV_ORIGIN !== null && details.url.startsWith(`${DEV_ORIGIN}/`))) }));
-  const target = mainWindow ? choosePublicDisplay(screen.getAllDisplays(), screen.getDisplayMatching(mainWindow.getBounds()).id) : null;
+  const target = mainWindow ? choosePublicDisplay(screen.getAllDisplays(), screen.getDisplayMatching(mainWindow.getBounds()).id, preferredDisplay) : null;
   publicPlacement = { ecran: target ? target.id : null, replie: false };
   const win = new BrowserWindow({
     ...(target ? { x: target.bounds.x, y: target.bounds.y, width: target.bounds.width, height: target.bounds.height, fullscreen: true } : PUBLIC_WINDOW_SIZE),
@@ -222,8 +227,31 @@ function openPublicWindow(): void {
   else void win.loadFile(join(__dirname, '../renderer/public.html'));
 }
 
-/** Appels de la console servis ici (jamais transmis au backend) : ouvrir, mettre à jour, arrêter la projection. */
-function handlePublicScreenCall(method: (typeof PUBLIC_SCREEN_METHODS)[number], params: unknown): { ok: true; data: null } | { ok: false; error: { code: 'VALIDATION'; message: string } } {
+/** Écrans du poste pour le choix de l'écran de projection (B-4, L2bis-D2) ; aucune fenêtre principale : liste vide. */
+function displayChoices(): DisplayChoice[] {
+  if (!mainWindow || mainWindow.isDestroyed()) return [];
+  return describeDisplays(screen.getAllDisplays(), screen.getDisplayMatching(mainWindow.getBounds()).id, preferredDisplay);
+}
+
+/** Fenêtre publique déjà ouverte et écran choisi changé : elle rejoint l'écran de projection désigné (ou s'y replie). */
+function replacePublicWindow(): void {
+  const win = publicWindow;
+  if (!win || win.isDestroyed() || !mainWindow || mainWindow.isDestroyed()) return;
+  const target = choosePublicDisplay(screen.getAllDisplays(), screen.getDisplayMatching(mainWindow.getBounds()).id, preferredDisplay);
+  if (!target || target.id === publicPlacement.ecran) return;
+  publicPlacement = { ecran: target.id, replie: false };
+  win.setFullScreen(false);
+  win.setBounds(target.bounds);
+  win.setFullScreen(true);
+}
+
+/**
+ * Appels de la console servis ici (jamais transmis au backend) : ouvrir, mettre à jour, arrêter la projection ; depuis B-4,
+ * lister les écrans et, à l'ouverture, choisir l'écran de projection (`ecran` : identifiant, ou `null` pour le choix
+ * automatique).
+ */
+function handlePublicScreenCall(method: (typeof PUBLIC_SCREEN_METHODS)[number], params: unknown): { ok: true; data: null | DisplayChoice[] } | { ok: false; error: { code: 'VALIDATION'; message: string } } {
+  if (method === 'publicScreen.displays') return { ok: true, data: displayChoices() };
   if (method === 'publicScreen.close') {
     closePublicWindow();
     sendPublicState();
@@ -232,7 +260,11 @@ function handlePublicScreenCall(method: (typeof PUBLIC_SCREEN_METHODS)[number], 
   const state = parsePublicState(params);
   if (!state) return { ok: false, error: { code: 'VALIDATION', message: 'État de l’écran public invalide.' } };
   if (method === 'publicScreen.open') {
+    const wanted = parseDisplayRequest(params);
+    if (wanted === 'invalide') return { ok: false, error: { code: 'VALIDATION', message: 'Écran de projection invalide.' } };
+    if (wanted !== undefined) preferredDisplay = wanted;
     publicRelay.update(state);
+    replacePublicWindow();
     openPublicWindow();
     sendPublicState();
   } else if (publicWindow) {
