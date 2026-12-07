@@ -4,13 +4,23 @@
  * les dates sont lues par les rôles du type (`start`, `due`, à défaut `date`), les états par leur catégorie.
  * Un conflit ne concerne qu'un élément aval encore ouvert : une fois l'aval terminé ou annulé, il n'y a plus rien
  * à arbitrer. Fonctions pures : la date du jour est un paramètre.
+ *
+ * Conflit de dates d'un lien « fin → début, 0 jour » (MANDAT-AUTONOMIE, lot 1, tranche L1-A) : **la règle du Gantt**, `dependencyGap`
+ * (`link-timing.ts`), sur la période que le Gantt lit (`planningSpan`, jalon par `isMilestoneType`) et sur les jours de travail du lien (ceux du
+ * responsable de l'amont, sinon de son équipe ou de son projet porté : `EdgeContext.calendarOf`). Dates comprises : l'aval doit commencer le premier
+ * jour de travail après la fin de l'amont ; l'aval qui commence le jour où l'amont finit a 1 jour de travail de retard, comme au Gantt. Avant : une
+ * comparaison de dates civiles (« échéance de l'amont postérieure au début de l'aval »), qui ne voyait ni ce jour ni les jours chômés.
  */
 import type { Item, Link, LinkEnd, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import type { DependencyConflict, DependencyEdge, DependencyEnd } from '../contracts/api/portfolio';
+import type { DependencyConflict, DependencyConflictKind, DependencyEdge, DependencyEnd } from '../contracts/api/portfolio';
 import { MASKED_PROJECT_LABEL } from '../access/masking';
 import { formatDateFr } from '../domain/dates';
+import { dependencyGap, isDefaultTiming, isMilestoneType, succSide, type TimedTask } from '../domain/link-timing';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
+import { calendarFor } from '../domain/workcal-resolve';
+import { planningSpan } from '../domain/workday-spans';
+import type { WorkCalendar } from '../domain/workdays';
 
 export const DEPENDENCY_KIND = 'depends_on';
 
@@ -71,8 +81,70 @@ const isOpen = (e: DependencyEnd) => e.category === 'todo' || e.category === 'ac
 const name = (e: DependencyEnd, other: DependencyEnd) =>
   `${e.ref} « ${e.title} »${e.nature === 'replacement' ? ` (${REPLACEMENT_END_LABEL})` : e.projectId !== other.projectId ? ` (projet ${e.projectName})` : ''}`;
 
-/** Conflits d'une dépendance : `downstream` dépend de `upstream`. */
-export function dependencyConflicts(downstream: DependencyEnd, upstream: DependencyEnd, today: string): DependencyConflict[] {
+/**
+ * Dates d'une dépendance « fin → début, 0 jour » vues par la règle du Gantt : période de l'amont et de l'aval (celle du Gantt, `timedTaskOf` ;
+ * `null` : sans date) et jours de travail du lien — ceux de l'amont (`linkCalendar`) ; `null` : jours illisibles, dates non comparées.
+ */
+export interface DependencyDates {
+  up: TimedTask | null;
+  down: TimedTask | null;
+  calendar: WorkCalendar | null;
+}
+
+let departure: WorkCalendar | null = null;
+/** Jours de départ du produit (rien de réglé : lundi à vendredi), ceux de `calendarFor` sans aucun calendrier. */
+function departureCalendar(): WorkCalendar {
+  departure ??= calendarFor(null, { team: null, people: [], project: null }).calendar;
+  return departure;
+}
+
+/** Période d'un élément telle que le Gantt la lit (`planningSpan`, jalon au soir de sa date) ; `null` sans date. */
+export function timedTaskOf(item: Item, def: MethodDefinition): TimedTask | null {
+  const span = planningSpan(def, item);
+  if (!span) return null;
+  const milestone = isMilestoneType(def, item.typeKey);
+  return { start: milestone ? span.end : span.start, end: span.end, milestone };
+}
+
+/** Période déduite des seules dates d'une extrémité (lecture sans élément : extrémité rendue, appel direct) : `planningSpan` sur début et échéance. */
+function timedFromEnd(e: DependencyEnd): TimedTask | null {
+  const start = e.start ?? e.due;
+  const end = e.due ?? e.start;
+  if (!start || !end) return null;
+  return start <= end ? { start, end, milestone: false } : { start: end, end: start, milestone: false };
+}
+
+const workdays = (n: number) => `${n} ${n > 1 ? 'jours' : 'jour'} de travail`;
+
+/** Conflit de dates par la règle du Gantt (`dependencyGap`), ou `null`. Textes d'avant gardés quand ils restent exacts. */
+function dateConflict(downstream: DependencyEnd, upstream: DependencyEnd, dates: DependencyDates, up: string, down: string): DependencyConflict | null {
+  const { up: p, down: s, calendar } = dates;
+  if (!p || !s || !calendar) return null;
+  const gap = dependencyGap({}, p, calendar, s, calendar);
+  if (gap === null || gap >= 0) return null;
+  const late = workdays(-gap);
+  const side = succSide('fs', s);
+  const sDay = side === 'start' ? s.start : s.end;
+  const kind: DependencyConflictKind = side === 'start' && downstream.start ? 'upstream_after_start' : 'upstream_after_due';
+  const [pd, sd] = [formatDateFr(p.end), formatDateFr(sDay)];
+  if (p.end > sDay && upstream.due === p.end) {
+    // Textes d'avant (échéance de l'amont après le début, ou l'échéance, de l'aval), inchangés.
+    if (kind === 'upstream_after_start' && downstream.start === sDay) return { kind, message: `L’échéance de l’amont ${up} (${pd}) dépasse le début de l’aval ${down} (${sd}).` };
+    if (kind === 'upstream_after_due' && downstream.due === sDay) return { kind, message: `L’échéance de l’amont ${up} (${pd}) dépasse l’échéance de l’aval ${down} (${sd}).` };
+  }
+  if (p.end === sDay) {
+    return kind === 'upstream_after_start'
+      ? { kind, message: `L’aval ${down} commence le ${sd}, jour où finit l’amont ${up} (${pd}) : les dates étant comprises, il ne peut commencer que le premier jour de travail suivant (${late} de retard).` }
+      : { kind, message: `L’échéance de l’aval ${down} (${sd}) tombe le jour où finit l’amont ${up} : les dates étant comprises, l’aval ne peut se placer qu’après ce jour (${late} de retard).` };
+  }
+  return { kind, message: `L’amont ${up} finit le ${pd}, après ${kind === 'upstream_after_start' ? 'le début' : 'l’échéance'} de l’aval ${down} (${sd}) : ${late} de retard.` };
+}
+
+/**
+ * Conflits d'une dépendance : `downstream` dépend de `upstream`. `dates` : période et jours de travail lus par `buildEdges` (L1-A) ; absent, déduits
+ * des dates de l'extrémité sur les jours de départ ; `null`, dates non comparées (lien typé : contrôlé dans le Gantt du projet).
+ */
+export function dependencyConflicts(downstream: DependencyEnd, upstream: DependencyEnd, today: string, dates?: DependencyDates | null): DependencyConflict[] {
   if (downstream.deleted || !isOpen(downstream)) return [];
   const up = name(upstream, downstream);
   const down = name(downstream, upstream);
@@ -85,22 +157,20 @@ export function dependencyConflicts(downstream: DependencyEnd, upstream: Depende
   if (upstream.due && upstream.due < today) {
     out.push({ kind: 'upstream_overdue', message: `L’élément amont ${up} est en retard : échéance du ${formatDateFr(upstream.due)} dépassée et il n’est pas terminé.` });
   }
-  if (upstream.due && downstream.start && upstream.due > downstream.start) {
-    out.push({
-      kind: 'upstream_after_start',
-      message: `L’échéance de l’amont ${up} (${formatDateFr(upstream.due)}) dépasse le début de l’aval ${down} (${formatDateFr(downstream.start)}).`,
-    });
-  } else if (upstream.due && !downstream.start && downstream.due && upstream.due > downstream.due) {
-    out.push({
-      kind: 'upstream_after_due',
-      message: `L’échéance de l’amont ${up} (${formatDateFr(upstream.due)}) dépasse l’échéance de l’aval ${down} (${formatDateFr(downstream.due)}).`,
-    });
+  if (dates !== null) {
+    const conflict = dateConflict(downstream, upstream, dates ?? { up: timedFromEnd(upstream), down: timedFromEnd(downstream), calendar: departureCalendar() }, up, down);
+    if (conflict) out.push(conflict);
   }
   return out;
 }
 
 export interface EdgeContext {
   item(id: string): { item: Item; def: MethodDefinition; project: Project } | null;
+  /**
+   * Jours de travail d'une extrémité (L1-A) : ceux de la personne en charge, sinon de l'équipe ou du projet porté, comme une ligne du Gantt ; lus
+   * pour l'amont seul (calendrier d'un lien « fin → début, 0 jour »). Absent : jours de départ ; `null` : illisibles, dates non comparées.
+   */
+  calendarOf?(found: { item: Item; def: MethodDefinition; project: Project }): WorkCalendar | null;
 }
 
 /**
@@ -120,16 +190,20 @@ export function buildEdges(links: Link[], ctx: EdgeContext, today: string): Depe
     const downstream = dependencyEnd(from.item, from.def, from.project);
     const upstream = to ? dependencyEnd(to.item, to.def, to.project) : replacementEnd(l.toEnd!);
     // GANTT-LIENS (D-258, question 2) : pour un lien autre que « fin → début, 0 jour », les dates ne sont pas comparées ici (elles le sont dans le
-    // Gantt du projet) ; « amont supprimé », « amont annulé » et « amont en retard » restent.
-    const typed = (l.dependencyType !== undefined && l.dependencyType !== 'fs') || (l.lagDays !== undefined && l.lagDays !== 0);
-    const conflicts = dependencyConflicts(downstream, upstream, today);
+    // Gantt du projet) ; « amont supprimé », « amont annulé » et « amont en retard » restent. L1-A : un lien « fin → début, 0 jour » est comparé
+    // par la règle du Gantt, sur la période des éléments et les jours de l'amont ; amont de remplacement (sans dates) : rien à comparer.
+    const typed = !isDefaultTiming({ type: l.dependencyType, lag: l.lagDays });
+    const dates: DependencyDates | null = typed
+      ? null
+      : { up: to ? timedTaskOf(to.item, to.def) : null, down: timedTaskOf(from.item, from.def), calendar: !to ? null : ctx.calendarOf ? ctx.calendarOf(to) : departureCalendar() };
+    const conflicts = dependencyConflicts(downstream, upstream, today, dates);
     edges.push({
       linkId: l.id,
       linkProjectId: l.projectId,
       downstream,
       upstream,
       crossProject: downstream.projectId !== upstream.projectId,
-      conflicts: typed ? conflicts.filter((c) => c.kind !== 'upstream_after_start' && c.kind !== 'upstream_after_due') : conflicts,
+      conflicts,
       createdAt: l.createdAt,
       createdBy: l.createdBy,
     });
@@ -139,7 +213,7 @@ export function buildEdges(links: Link[], ctx: EdgeContext, today: string): Depe
 
 export const DEPENDENCY_RULES = [
   '« A dépend de B » : B (amont) est nécessaire à A (aval). Le lien appartient au projet de A ; B peut appartenir à un autre projet.',
-  'Conflit signalé seulement si l’aval est encore ouvert : amont supprimé ou annulé ; amont non terminé dont l’échéance est dépassée ; échéance de l’amont postérieure au début de l’aval (ou, sans début, à son échéance).',
+  'Conflit signalé seulement si l’aval est encore ouvert : amont supprimé ou annulé ; amont non terminé dont l’échéance est dépassée ; aval placé avant le premier jour de travail qui suit la fin de l’amont (dates comprises : commencer le jour où l’amont finit, c’est 1 jour de retard), compté comme au Gantt, sur les jours de travail du responsable de l’amont, sinon de son équipe ; jours illisibles : dates non comparées.',
   'Dates lues par les rôles de la méthode de chaque projet : début (rôle « start »), échéance (rôle « due », à défaut « date »).',
   'Dépendances circulaires refusées à la création (noyau).',
   'Lien début → début, fin → fin, début → fin ou avec décalage : dates contrôlées dans le Gantt du projet.',
