@@ -2,7 +2,7 @@
  * Données de l'onglet « Communications » : contexte réel du projet (cockpit, risques, compte rendu publié, auteur).
  *
  * MANDAT-AUTONOMIE, tranche l3-1 (L3.8-a, L3.8-b, L3.8-g ; D-288) : « Préparer le rapport » d'un point choisi (onglet « Points
- * d'avancement ») ouvre cet onglet sur **ce** point (`prepareReportOf`). Tant que l'onglet reste ouvert, les variables du rapport
+ * d'avancement ») ouvre cet onglet sur **ce** point (`prepareReportOf`, `features/types.ts`). Tant que l'onglet reste ouvert, les variables du rapport
  * viennent de ce point seul (`report.get` : valeurs figées réduites au lecteur, `pointCommunicationContext`, le même chemin que
  * les exports) : rien du jour, rien d'un autre point. Point disparu ou illisible : parties « à compléter », jamais le dernier point
  * à sa place. Sans choix, l'onglet garde son comportement : valeurs du jour et dernier point (`report.latest`).
@@ -18,47 +18,18 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
 import { callIfAllowed, decisionFor, permissionFor, readProjectRights } from '../../components/permissions';
-import type { ProjectContext } from '../types';
+import { chosenReportOf, reportChoiceClosed, reportChoiceOpened, type ProjectContext } from '../types';
 
 const isMeetingNotice = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'meeting' || x.entityKind.startsWith('meeting_') || x.entityKind === 'item');
 
-/*
- * Point choisi par « Préparer le rapport » (tranche l3-1, L3.8-a). Passage par ce module, sans paramètre de `showTab` : la page
- * projet et l'onglet ne sont pas dans la tranche (voir la note de livraison). Le choix vaut pour l'onglet « Communications »
- * ouvert juste après (30 secondes au plus pour l'ouvrir), tant qu'il reste ouvert ; il est oublié à sa fermeture.
+/**
+ * Ouverture et fermeture de l'onglet (appelée une fois par l'onglet, par `useCanWrite`) : le point choisi (`prepareReportOf`,
+ * `features/types.ts`) vit avec l'onglet ouvert et est oublié à sa fermeture.
  */
-const CHOICE_DELAY_MS = 30_000;
-const choices = new Map<string, { reportId: string; at: number; attached: boolean }>();
-const openTabs = new Map<string, number>();
-
-/** Prépare le rapport du point `reportId` : l'onglet « Communications » ouvert ensuite reprend ce point (et seulement lui). */
-export function prepareReportOf(projectId: string, reportId: string): void {
-  choices.set(projectId, { reportId, at: Date.now(), attached: false });
-}
-
-/** Point choisi pour ce projet, ou `null` : aucun, ou choix trop ancien jamais repris par un onglet ouvert. */
-export function chosenReportOf(projectId: string): string | null {
-  const c = choices.get(projectId);
-  if (!c) return null;
-  if (!c.attached && Date.now() - c.at > CHOICE_DELAY_MS) {
-    choices.delete(projectId);
-    return null;
-  }
-  return c.reportId;
-}
-
-/** Ouverture et fermeture de l'onglet (appelée une fois par l'onglet, par `useCanWrite`) : le choix vit avec l'onglet ouvert. */
 function useChoiceLifetime(projectId: string): void {
   useEffect(() => {
-    if (chosenReportOf(projectId) !== null) choices.get(projectId)!.attached = true;
-    openTabs.set(projectId, (openTabs.get(projectId) ?? 0) + 1);
-    return () => {
-      openTabs.set(projectId, (openTabs.get(projectId) ?? 1) - 1);
-      // Après coup : un démontage suivi d'un remontage immédiat (mode strict de React) ne perd pas le choix.
-      setTimeout(() => {
-        if ((openTabs.get(projectId) ?? 0) <= 0) choices.delete(projectId);
-      }, 0);
-    };
+    reportChoiceOpened(projectId);
+    return () => reportChoiceClosed(projectId);
   }, [projectId]);
 }
 

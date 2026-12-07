@@ -23,8 +23,7 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import type { ReportSection } from '../../../core/contracts/api/reports';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
-import { prepareReportOf } from '../communications/data';
-import type { ProjectContext } from '../types';
+import { prepareReportOf, type ProjectContext } from '../types';
 import { concernsReports, useReportRights } from './data';
 import { WeatherTag } from './Weather';
 

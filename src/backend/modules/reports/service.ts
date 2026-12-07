@@ -45,6 +45,8 @@ import { standardCommunication, type CommunicationTemplate } from '../../../core
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { documentXmlOf, minimalPackageParts } from '../../../core/documents/wordml-build';
 import { formatDateFr } from '../../../core/domain/dates';
+import { calendarsForProject } from '../../../core/domain/workcal-lent';
+import { calendarFor } from '../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { newId } from '../../../core/domain/ids';
 import {
@@ -77,7 +79,6 @@ import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../u
 import { ZipWriter } from '../../util/zip';
 import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
-import { readCalendarOf } from '../workcal/read';
 
 type RecordParams = ReportsApi['report.record']['parsed'];
 
@@ -405,10 +406,15 @@ export class ReportService {
     });
   }
 
-  /** Calendrier de l'équipe pour ce projet (S07-b) ; non lisible (copie prêtée illisible, base abîmée) : `null`, jours du calendrier. */
-  private teamCalendar(projectId: string): WorkCalendar | null {
+  /**
+   * Calendrier de l'équipe pour ce projet (S07-b) : la lecture de l'onglet « Références » (`workcal.get` sous le compte, décision à
+   * blanc, puis `calendarsForProject` et `calendarFor`, comme `loadTeamCalendar` de l'écran). Non lu (refus, copie prêtée
+   * illisible, échec) : `null`, les écarts restent en jours du calendrier et c'est dit.
+   */
+  private async teamCalendar(projectId: string): Promise<WorkCalendar | null> {
+    if (!this.may('workcal.get', projectId)) return null;
     try {
-      return readCalendarOf(this.s.db, null, { projectId }).calendar;
+      return calendarFor(null, calendarsForProject(await this.app.call('workcal.get'), projectId)).calendar;
     } catch {
       return null;
     }
@@ -452,7 +458,7 @@ export class ReportService {
     if (!baselineId || !this.may('baselines.compare', projectId)) return null;
     try {
       const c = await this.app.call('baselines.compare', { projectId, baselineId });
-      return frozenBaselineGaps(c, this.teamCalendar(projectId), readable);
+      return frozenBaselineGaps(c, await this.teamCalendar(projectId), readable);
     } catch {
       return null;
     }
@@ -471,7 +477,7 @@ export class ReportService {
     const readable = new Set(items.map((i) => i.id));
     const frozen = this.frozenFor(project.id, r, readable, sections);
     const snapshot = readableSnapshot(storedSnapshot(r).items, readable);
-    const team = this.teamCalendar(project.id);
+    const team = await this.teamCalendar(project.id);
     const context = pointCommunicationContext({
       base: { projectName: project.name, projectCode: project.code, author: this.s.actor.name, calendarOf: team ? () => team : null },
       reportDate: r.report_date,
