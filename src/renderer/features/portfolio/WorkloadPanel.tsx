@@ -247,12 +247,15 @@ function GroupTable({ g, period, warned, projectCapacities, canEdit }: { g: Shar
                       {workloadDaysLabel(r.days)}
                     </span>
                   )}
-                  {/* Mandat D-288, tranche l4-1 (EXT-C-a) : disponible de la période du jour et, à part, reste en retard à replanifier. */}
+                  {/* Mandat D-288, tranche l4-1 (EXT-C-a) : disponible de la période du jour et, à part, reste en retard à replanifier.
+                      Ligne « Sans ressource » : capacité sans objet, donc aucune phrase de disponible ; seul le retard est dit. */}
                   {r.current && (
                     <span data-portfolio="dette" style={{ display: 'block', fontWeight: 'normal' }}>
-                      <span data-portfolio="disponible-courant" style={{ display: 'block' }}>
-                        {currentPeriodText(r.current, g.unit, period)}
-                      </span>
+                      {r.resource !== null && (
+                        <span data-portfolio="disponible-courant" style={{ display: 'block' }}>
+                          {currentPeriodText(r.current, g.unit, period)}
+                        </span>
+                      )}
                       {lateRemainingText(r.late, g.unit) && (
                         <span data-portfolio="retard" className="portfolio-flag portfolio-flag-warning" style={{ display: 'inline-block', marginLeft: 0 }}>
                           {lateRemainingText(r.late, g.unit)}

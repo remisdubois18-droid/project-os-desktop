@@ -5,8 +5,6 @@
  */
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { currentPeriodText, lateRemainingText } from '../../src/core/portfolio/workload';
 
@@ -25,6 +23,10 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 }));
 vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async () => undefined }));
 
+// Modules Node chargés par une variable (tsconfig.web.json n'a que les types `vite/client`), comme `bao-16-graphique.test.ts`.
+const nodeFs = 'node:fs';
+const fs = (await import(nodeFs)) as { readFileSync(p: URL, e: string): string };
+
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
 const { WorkloadPanel } = await import('../../src/renderer/features/portfolio/WorkloadPanel');
@@ -36,7 +38,7 @@ const block = (html: string, attr: string) => (html.includes(`data-portfolio="${
 
 const period = { key: '2026-12-07', label: 'Semaine du 07/12/2026', start: '2026-12-07', end: '2026-12-13' };
 const contribution = (title: string, load: number, late: boolean) => ({ projectId: 'pa', projectName: 'Alpha', itemId: `id-${title}`, ref: `A-${title.length}`, title, load, ...(late ? { late: true } : {}) });
-function sharedOf(over: { current?: object | null; late?: number; available?: number | null; unscheduled?: object[] } = {}) {
+function sharedOf(over: { current?: object | null; late?: number; available?: number | null; unscheduled?: object[]; cells?: object[]; resource?: string | null } = {}) {
   const current = over.current === undefined ? { label: period.label, load: 3, capacity: 4, available: 1 } : over.current;
   return {
     period: 'week',
@@ -47,10 +49,10 @@ function sharedOf(over: { current?: object | null; late?: number; available?: nu
         periods: [period],
         resources: [
           {
-            resource: 'Claire',
-            label: 'Claire',
-            capacity: 4,
-            cells: [{ period: period.key, load: 3, overload: false, contributions: [], ...(over.available === null ? {} : { available: over.available ?? 1 }) }],
+            resource: over.resource === undefined ? 'Claire' : over.resource,
+            label: over.resource === null ? 'Sans ressource' : 'Claire',
+            capacity: over.resource === null ? null : 4,
+            cells: over.cells ?? [{ period: period.key, load: 3, overload: false, contributions: [], ...(over.available === null ? {} : { available: over.available ?? 1 }) }],
             total: 6,
             unscheduled: 3,
             ...(over.late === 0 ? {} : { late: over.late ?? 2 }),
@@ -115,6 +117,28 @@ describe('mandat-l4-1 — écran « Charge partagée »', () => {
     expect(block(html, 'non-planifiee')).toContain('Charge non planifiée (sans date)');
   });
 
+  it('cellule en surcharge : « ▲ surcharge » seul, jamais « disponible -1 j » (le dépassement est déjà dit)', () => {
+    shared = sharedOf({
+      current: { label: period.label, load: 5, capacity: 4, available: -1 },
+      cells: [{ period: period.key, load: 5, overload: true, contributions: [], available: -1 }],
+    });
+    const row = rowOf(render(createElement(WorkloadPanel, { includeClosed: false })), 'Claire');
+    expect(row).toContain('▲ surcharge');
+    expect(row).not.toContain('data-portfolio="disponible-periode"');
+    expect(row).not.toContain('disponible -1');
+    expect(row).toContain('aucun disponible sur le plan, surcharge de 1 j');
+  });
+
+  it('ligne « Sans ressource » (capacité sans objet) : aucune phrase de disponible de la période ; le retard reste dit', () => {
+    shared = sharedOf({ resource: null, current: { label: period.label, load: 3, capacity: null, available: null }, available: null });
+    const row = rowOf(render(createElement(WorkloadPanel, { includeClosed: false })), 'Sans ressource');
+    expect(row).toContain('sans objet');
+    expect(row).not.toContain('data-portfolio="disponible-courant"');
+    expect(row).not.toContain('disponible non calculé');
+    expect(row).not.toContain('capacité partagée saisie');
+    expect(row).toContain('2 j à replanifier : reste en retard');
+  });
+
   it('enveloppe du projet (sa capacité, R-12) : charge du projet et dépassement lus dans l’onglet « Charge » du projet, non appliqués ici', () => {
     shared = sharedOf();
     projectCapacities = [{ resource: 'Claire', projectId: 'pa', projectName: 'Alpha', capacity: 2, unit: 'j', period: 'week', cells: [{ period: period.key, load: 3, available: -1 }] }];
@@ -131,7 +155,7 @@ describe('mandat-l4-1 — écran « Charge partagée »', () => {
 });
 
 describe('mandat-l4-1 — guide 07 corrigé (L4-guide07)', () => {
-  const guide = readFileSync(join(__dirname, '../../docs/guide/07-portefeuille.md'), 'utf8').replace(/\s+/g, ' ');
+  const guide = fs.readFileSync(new URL('../../docs/guide/07-portefeuille.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   it('les temps passés et les restes à faire sont repris dans la charge partagée ; le retard est listé à part', () => {
     expect(guide).not.toContain('ne sont **pas repris** ici');
     expect(guide).toContain('les **temps passés** et les **restes à faire** saisis dans l’onglet « Temps » sont **repris** ici');

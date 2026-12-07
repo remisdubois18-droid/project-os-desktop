@@ -129,6 +129,9 @@ describe('mandat-l4-1 — une seule règle du disponible, cohérente avec la sur
     expect(periodAvailable(5, 4)).toBe(-1);
     expect(periodAvailable(4, 4)).toBe(0);
     expect(periodAvailable(1.1, 3.2)).toBe(2.1);
+    // Différences inexactes en virgule flottante (4,01 − 4 = 0,00999…) : l'arrondi au centième est essentiel.
+    expect(periodAvailable(4, 4.01)).toBe(0.01);
+    expect(periodAvailable(0.1, 0.3)).toBe(0.2);
     expect(periodAvailable(3, null)).toBeNull();
     for (const [load, capacity] of [[3, 4], [4, 4], [4.01, 4], [0, 0], [0.5, 0]] as const) expect(periodAvailable(load, capacity)! < 0).toBe(isOverload(load, capacity));
   });
