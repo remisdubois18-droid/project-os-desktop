@@ -94,6 +94,14 @@ export interface TimesheetSummaryCore {
 const sum = (values: readonly number[]): number => roundAmount(values.reduce((a, b) => a + b, 0));
 
 /**
+ * Charge prévue d'un élément (valeur de son champ de charge) : un nombre fini **strictement positif** ; sinon `null`, l'élément est
+ * « sans prévu ». Règle unique : tableau « Temps » (`summarize`) et base de la part de la charge du projet (`computeWbsRollups().project`).
+ */
+export function plannedLoad(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
  * Tableau « prévu, réalisé, reste à faire, écart » des éléments qui portent une charge (types du bloc `workload`), hors éléments supprimés :
  * leurs temps ne comptent plus, sans être effacés (ils reviennent à la restauration). Ordre : type (ordre du bloc), puis référence.
  */
@@ -115,8 +123,8 @@ export function summarize(
     .sort((a, b) => types.get(a.typeKey)!.order - types.get(b.typeKey)!.order || a.ref.localeCompare(b.ref, 'fr', { numeric: true }) || (a.id < b.id ? -1 : 1));
   for (const it of kept) {
     const cfg = types.get(it.typeKey)!.cfg;
-    const load = it.fields[cfg.loadField];
-    const planned = typeof load === 'number' && Number.isFinite(load) && load > 0 ? roundAmount(load) : null;
+    const load = plannedLoad(it.fields[cfg.loadField]);
+    const planned = load === null ? null : roundAmount(load);
     const mine = byItem.get(it.id) ?? [];
     const counted = mine.filter((e) => e.unit === workload.unit);
     const actual = sum(counted.map((e) => e.quantity));
@@ -192,7 +200,7 @@ export interface TimesheetMeasuresInput {
   unit: string | null;
   configured?: boolean;
   rows: readonly Pick<ItemSummary, 'actual' | 'remainingSource'>[];
-  totals: Pick<TimesheetTotals, 'actual' | 'remaining'>;
+  totals: Pick<TimesheetTotals, 'planned' | 'actual' | 'remaining'>;
   otherUnitEntries: number;
   otherUnitEstimates: number;
 }
@@ -200,6 +208,8 @@ export interface TimesheetMeasuresInput {
 /** Charge réalisée et reste à faire du projet : les totaux du tableau « Temps », sans autre règle. */
 export interface TimesheetMeasures {
   unit: string;
+  /** Somme des prévus du tableau (tous les éléments qui en ont un, hors annulés) : la base du reste à faire. */
+  planned: number;
   /** Somme des temps saisis dans l'unité de la méthode (totaux du tableau). */
   actual: number;
   /** Vrai quand aucun temps n'est saisi sur les éléments lus (ni dans l'unité de la méthode, ni dans une autre). */
@@ -217,6 +227,7 @@ export function timesheetMeasures(s: TimesheetMeasuresInput): TimesheetMeasures 
   if (s.configured === false || s.unit === null) return null;
   return {
     unit: s.unit,
+    planned: s.totals.planned,
     actual: s.totals.actual,
     // Un temps de quantité nulle est retiré (contrat du module) : réalisé nul et aucun temps d'une autre unité, c'est aucune saisie.
     noTimes: s.totals.actual === 0 && s.rows.every((r) => r.actual === 0) && s.otherUnitEntries === 0,

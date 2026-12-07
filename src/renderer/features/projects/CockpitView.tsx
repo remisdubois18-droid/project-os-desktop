@@ -355,15 +355,17 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const milestoneDate = phases.data?.phases.find((p) => p.key === phases.data?.current)?.plannedEnd ?? null;
   const milestoneLate = !!milestoneDate && milestoneDate < today && ctx.project.status === 'active';
   // Mandat D-288, lot 3, point 7 : le tableau « Temps » (prévu, réalisé, reste) n'est lu que si la méthode suit la charge. Le service ne
-  // rend que les éléments que le compte lit, avec un réalisé cumulé par élément ; un échec de lecture est dit, jamais lu comme un zéro.
+  // rend que les éléments que le compte lit, avec un réalisé cumulé par élément. Lecture non permise (`null`) ou en échec (`times.error`,
+  // y compris après une lecture réussie : l'ancien tableau n'est plus montré) : non lu, et dit ; jamais lu comme un zéro ni « en cours ».
   const tracksLoad = !!resolveFinanceConfig(ctx.method.definition).config?.workload;
   const times = useQuery(
-    () => (tracksLoad ? callIfAllowed('timesheets.summary', { projectId: ctx.project.id }, ctx.project.id).catch(() => null) : Promise.resolve(null)),
+    () => (tracksLoad ? callIfAllowed('timesheets.summary', { projectId: ctx.project.id }, ctx.project.id) : Promise.resolve(null)),
     [ctx.project.id, tracksLoad],
     concerns,
   );
-  const timesLoading = tracksLoad && times.data === undefined;
-  const measures = useMemo(() => computeProgressMeasures(ctx.method.definition, ctx.items, times.data ?? null), [ctx.method.definition, ctx.items, times.data]);
+  const timesRead = times.error ? null : (times.data ?? null);
+  const timesLoading = tracksLoad && !times.error && times.data === undefined;
+  const measures = useMemo(() => computeProgressMeasures(ctx.method.definition, ctx.items, timesRead), [ctx.method.definition, ctx.items, timesRead]);
 
   const builtin: Record<DashboardBuiltinCard, () => ReactNode> = {
     avancement: () => (
