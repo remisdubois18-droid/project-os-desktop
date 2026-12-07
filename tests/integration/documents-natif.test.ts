@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Binding, NativeBlock, NativeDocument, NativeEditBlock } from '../../src/core/contracts/api/documents';
-import { readPart, writeDocx } from '../fixtures/documents/docx-builder';
+import { editDocx, readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
@@ -276,6 +276,82 @@ describe('version concurrente, reprise, panne (S15-a, L2.3-g)', () => {
     for (const blocks of bad) await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect((await app.call('documents.get', { documentId })).versions).toHaveLength(1);
     expect(v1.blocks.length).toBeGreaterThan(3);
+  });
+});
+
+describe('relecture indépendante (réserves R1 à R3)', () => {
+  it('R1 — copie de travail modifiée dans l’éditeur du poste pendant la saisie : relevée comme version suivante, brouillon refusé (CONFLICT), reprise à partir de la version de départ', async () => {
+    const documentId = await generatePv();
+    const v1 = await app.call('documents.readNative', { documentId });
+    const working = (await app.call('documents.get', { documentId })).workingPath!;
+    // Modification faite dans Word sur la copie de travail (« Ouvrir dans l’éditeur du poste »).
+    editDocx(working, (xml, name) => (name === 'word/document.xml' ? xml.replace('<w:sectPr>', '<w:p><w:r><w:t>Paragraphe ajouté dans Word</w:t></w:r></w:p><w:sectPr>') : xml));
+    const refused = await app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: completed(v1) }).then(
+      () => null,
+      (e: unknown) => e as { code: string; message: string; details: Record<string, unknown> },
+    );
+    expect(refused).toMatchObject({ code: 'CONFLICT', details: { baseVersion: 1, latestVersion: 2 } });
+    expect(refused!.message).toMatch(/modifiée hors de Project OS .*version 2.*Votre brouillon n’a pas été enregistré/);
+    let detail = await app.call('documents.get', { documentId });
+    expect(detail.versions.map((v) => [v.version, v.source])).toEqual([[1, 'generated'], [2, 'external']]);
+    expect(readPart(detail.versions[1]!.absolutePath)).toContain('Paragraphe ajouté dans Word');
+    // Reprise (« Enregistrer mon brouillon comme version 3 ») : la note dit la version de départ ; la version 2 reste intacte.
+    const v2Sha = sha(detail.versions[1]!.absolutePath);
+    detail = await app.call('documents.saveNativeVersion', { documentId, baseVersion: 2, sourceVersion: 1, blocks: completed(v1) });
+    expect(detail.versions[2]).toMatchObject({ version: 3, source: 'imported', note: 'Modifiée dans Project OS à partir de la version 1' });
+    expect(sha(detail.versions[1]!.absolutePath)).toBe(v2Sha);
+  });
+
+  it('R2 — signet, zone de permission, langue, police, couleur, propriétés de la marque de paragraphe : verrouillés et gardés à l’octet ; identifiant des contrôles recopié', async () => {
+    const body = [
+      '<w:p><w:bookmarkStart w:id="0" w:name="renvoi"/><w:r><w:t>Paragraphe à signet</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>',
+      '<w:p><w:permStart w:id="7" w:edGrp="everyone"/><w:r><w:t>Zone permise</w:t></w:r><w:permEnd w:id="7"/></w:p>',
+      '<w:p><w:r><w:rPr><w:lang w:val="fr-FR"/></w:rPr><w:t>Paragraphe en français</w:t></w:r></w:p>',
+      '<w:p><w:r><w:rPr><w:noProof/></w:rPr><w:t>Sans vérification</w:t></w:r></w:p>',
+      '<w:p><w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>Texte en rouge</w:t></w:r></w:p>',
+      '<w:p><w:r><w:rPr><w:rFonts w:ascii="Arial"/></w:rPr><w:t>Texte en Arial</w:t></w:r></w:p>',
+      '<w:p><w:pPr><w:rPr><w:b/></w:rPr></w:pPr><w:r><w:t>Marque de paragraphe en gras</w:t></w:r></w:p>',
+      '<w:p><w:r><w:t>Paragraphe simple.</w:t></w:r></w:p>',
+      '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>',
+    ].join('');
+    const d = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: writeDocx(join(env.root, 'renvois.docx'), body), title: 'Note à renvois' });
+    const documentId = d.item.id;
+    const doc = await app.call('documents.readNative', { documentId });
+    expect(doc.blocks.map((b) => b.kind)).toEqual(['locked', 'locked', 'locked', 'locked', 'locked', 'locked', 'locked', 'text']);
+    expect(doc.blocks[0]).toMatchObject({ reason: expect.stringMatching(/signet/) });
+    expect(doc.blocks[4]).toMatchObject({ reason: expect.stringMatching(/police, couleur/) });
+    const edits = keepAll(doc.blocks);
+    edits[7] = { kind: 'text', text: 'Paragraphe relu.', from: 7 };
+    const saved = await app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: edits });
+    const v2xml = readPart(saved.versions[1]!.absolutePath);
+    for (const fragment of ['<w:bookmarkStart w:id="0" w:name="renvoi"/>', '<w:permStart w:id="7" w:edGrp="everyone"/>', '<w:lang w:val="fr-FR"/>', '<w:noProof/>', '<w:color w:val="FF0000"/>', '<w:rFonts w:ascii="Arial"/>', '<w:pPr><w:rPr><w:b/></w:rPr></w:pPr>', 'Paragraphe relu.']) expect(v2xml).toContain(fragment);
+
+    // Contrôles de contenu du PV généré : chaque valeur modifiée garde l'identifiant (`w:id`) posé par la génération.
+    const pv = await generatePv();
+    const p1 = await app.call('documents.readNative', { documentId: pv });
+    const s2 = await app.call('documents.saveNativeVersion', { documentId: pv, baseVersion: 1, blocks: completed(p1) });
+    const idsOf = (xml: string) => [...xml.matchAll(/<w:tag w:val="([^"]*)"\/><w:id w:val="(\d+)"\/>/g)].map((m) => `${m[1]}=${m[2]}`).sort();
+    const sdts = (xml: string) => (xml.match(/<w:sdt>/g) ?? []).length;
+    const x1 = readPart(s2.versions[0]!.absolutePath);
+    const x2 = readPart(s2.versions[1]!.absolutePath);
+    expect(sdts(x1)).toBeGreaterThan(3);
+    expect(idsOf(x1)).toHaveLength(sdts(x1));
+    expect(idsOf(x2)).toEqual(idsOf(x1));
+  });
+
+  it('R3 — document archivé : aucune version (IMMUTABLE) ; une même ligne de tableau reprise deux fois : refus, rien d’écrit', async () => {
+    const documentId = await generatePv();
+    const v1 = await app.call('documents.readNative', { documentId });
+    const ri = v1.blocks.flatMap((b, i) => (b.kind === 'table' ? [i] : []))[1]!;
+    const reserves = v1.blocks[ri] as Extract<NativeBlock, { kind: 'table' }>;
+    const twice = keepAll(v1.blocks);
+    twice[ri] = { kind: 'table', from: ri, columns: reserves.columns, rows: [{ cells: reserves.rows[0]!.cells, from: 0 }, { cells: reserves.rows[0]!.cells, from: 0 }] };
+    await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: twice })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/déjà reprise/) });
+    expect((await app.call('documents.get', { documentId })).versions).toHaveLength(1);
+
+    await app.call('documents.setArchived', { documentId, archived: true });
+    await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: completed(v1) })).rejects.toMatchObject({ code: 'IMMUTABLE' });
+    expect((await app.call('documents.get', { documentId })).versions).toHaveLength(1);
   });
 });
 

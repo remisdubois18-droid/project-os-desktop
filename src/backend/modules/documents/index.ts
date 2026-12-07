@@ -258,7 +258,17 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.readDiagram': (p) => readDiagram(d(), p),
     // D-288 (Doc-A, ajout) : édition en blocs d'un document Word, export sans programme tiers.
     'documents.readNative': (p) => d().readNative(p),
-    'documents.saveNativeVersion': (p) => d().saveNativeVersion(p),
+    // Relecture R1 : une copie de travail modifiée hors application est d'abord relevée (opération « Relire » à part, comme
+    // `releveFirst` ci-dessus) ; si une version en est née, elle est concurrente du brouillon : refus, reprise par l'écran.
+    'documents.saveNativeVersion': (p) => {
+      const documents = d();
+      return (async () => {
+        const recorded = await releveFirst(p.documentId);
+        const last = recorded[recorded.length - 1];
+        if (last) throw documents.nativeExternalConflict(p.baseVersion, last.version);
+        return documents.saveNativeVersion(p);
+      })();
+    },
     'documents.exportNative': (p) => exportNative(ctx, d(), p),
     'documents.listDiagrams': (p) => listDiagrams(ctx, p),
     'documents.exportDiagram': (p) => exportDiagram(ctx, d(), p),

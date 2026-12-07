@@ -954,18 +954,33 @@ const NATIVE_REASONS: Record<string, string> = {
   'w:smartTag': 'balisage particulier',
   'w:customXml': 'balisage particulier',
   'w:sym': 'symbole',
+  // Relecture R2 : un signet peut être la cible d'un renvoi, une zone de permission protège un passage ; la réécriture d'un bloc
+  // les perdrait. Gardés à l'octet dans un bloc verrouillé (ils ne sont transparents qu'entre les blocs du corps).
+  'w:bookmarkStart': 'signet (cible possible d’un renvoi)',
+  'w:bookmarkEnd': 'signet (cible possible d’un renvoi)',
+  'w:permStart': 'zone de permission',
+  'w:permEnd': 'zone de permission',
 };
 const reasonOf = (name: string) => NATIVE_REASONS[name] ?? `contenu non pris en charge (${name})`;
 const offValue = (e: XmlElement) => ['0', 'false', 'off'].includes(attr(e, 'w:val') ?? '');
-const RUN_PROPS_ALLOWED = new Set(['w:b', 'w:bCs', 'w:i', 'w:iCs', 'w:u', 'w:sz', 'w:szCs', 'w:highlight', 'w:lang', 'w:noProof']);
+/**
+ * Propriétés de caractère que l'écrivain natif sait réécrire (`nativeSegmentsXml`, `nativeBlockXml`) : toute autre (langue,
+ * vérification, variantes « complexes », police, couleur…) serait perdue par la réécriture : le paragraphe est verrouillé.
+ */
+const RUN_PROPS_ALLOWED = new Set(['w:b', 'w:i', 'w:u', 'w:sz', 'w:highlight']);
+/** Nœuds qu'une réécriture peut laisser sans rien perdre (marques de vérification, cache de saut de page) ; tout autre nœud est lu ou verrouille. */
+const NATIVE_DROPPABLE = new Set(['w:proofErr', 'w:lastRenderedPageBreak']);
+/** Motif du verrouillage d'une propriété de caractère non réécrite, ou `null`. */
+const runPropsRefusal = (rPr: XmlElement): Refusal | null => (elements(rPr).some((p) => !RUN_PROPS_ALLOWED.has(p.name)) ? refuse('mise en forme de caractères (police, couleur, langue, style…)') : null);
 
 function readRun(r: XmlElement): RunInfo | Refusal {
   const info: RunInfo = { text: '', b: false, i: false, u: false, sz: null, hl: false };
   for (const c of r.children) {
     if (c.type !== 'element') continue;
     if (c.name === 'w:rPr') {
+      const refused = runPropsRefusal(c);
+      if (refused) return refused;
       for (const p of elements(c)) {
-        if (!RUN_PROPS_ALLOWED.has(p.name)) return refuse('mise en forme de caractères (police, couleur, style…)');
         if (p.name === 'w:b') info.b = !offValue(p);
         else if (p.name === 'w:i') info.i = !offValue(p);
         else if (p.name === 'w:u') {
@@ -986,7 +1001,7 @@ function readRun(r: XmlElement): RunInfo | Refusal {
       if (type && type !== 'textWrapping') return refuse('saut de page ou de colonne');
       info.text += '\n';
     } else if (c.name === 'w:cr') info.text += '\n';
-    else if (TRANSPARENT.has(c.name)) continue;
+    else if (NATIVE_DROPPABLE.has(c.name)) continue;
     else return refuse(reasonOf(c.name));
   }
   return info;
@@ -1008,13 +1023,16 @@ function sameAttrs(e: XmlElement | undefined, want: Record<string, string>): boo
 function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'table' | 'locked' }> | Refusal {
   let spacing: XmlElement | undefined;
   const parts: ReadPart[] = [];
-  const controls: { tag: string; alias: string | null }[] = [];
+  const controls: { tag: string; alias: string | null; id: string | null }[] = [];
   for (const c of p.children) {
     if (c.type !== 'element') continue;
     if (c.name === 'w:pPr') {
       for (const x of elements(c)) {
         if (x.name === 'w:spacing') spacing = x;
-        else if (x.name !== 'w:rPr') return refuse('mise en forme de paragraphe (style, alignement, retrait, liste…)');
+        // Propriétés de la marque de paragraphe : l'écrivain n'en écrit aucune ; seule une liste vide se perd sans rien perdre.
+        else if (x.name === 'w:rPr') {
+          if (elements(x).length > 0) return refuse('mise en forme de la marque de paragraphe');
+        } else return refuse('mise en forme de paragraphe (style, alignement, retrait, liste…)');
       }
     } else if (c.name === 'w:r') {
       const info = readRun(c);
@@ -1026,11 +1044,16 @@ function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'tabl
       const tag = tagEl ? decodeXml(attr(tagEl, 'w:val') ?? '') : '';
       if (!pr || !parseTag(tag)) return refuse('contrôle de contenu');
       if (elements(pr).some((x) => !['w:rPr', 'w:alias', 'w:tag', 'w:id'].includes(x.name))) return refuse('contrôle de contenu particulier');
+      const prRun = firstElement(pr, 'w:rPr');
+      const prRefused = prRun ? runPropsRefusal(prRun) : null;
+      if (prRefused) return prRefused;
       const aliasEl = firstElement(pr, 'w:alias');
-      controls.push({ tag, alias: aliasEl ? decodeXml(attr(aliasEl, 'w:val') ?? '') : null });
+      const idEl = firstElement(pr, 'w:id');
+      // Identifiant du contrôle (posé par la génération) : recopié à la réécriture.
+      controls.push({ tag, alias: aliasEl ? decodeXml(attr(aliasEl, 'w:val') ?? '') : null, id: idEl ? decodeXml(attr(idEl, 'w:val') ?? '') : null });
       const content = firstElement(c, 'w:sdtContent');
       for (const r of content ? content.children : []) {
-        if (r.type !== 'element' || TRANSPARENT.has(r.name)) continue;
+        if (r.type !== 'element' || NATIVE_DROPPABLE.has(r.name)) continue;
         if (r.name !== 'w:r') return refuse(reasonOf(r.name));
         const info = readRun(r);
         if (isRefusal(info)) return info;
@@ -1038,7 +1061,7 @@ function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'tabl
       }
       // Contrôle vide : il reste un morceau (texte vide).
       if (!parts.some((x) => x.control === controls.length - 1)) parts.push({ info: { text: '', b: false, i: false, u: false, sz: null, hl: false }, control: controls.length - 1 });
-    } else if (TRANSPARENT.has(c.name)) continue;
+    } else if (NATIVE_DROPPABLE.has(c.name)) continue;
     else return refuse(reasonOf(c.name));
   }
   const visible = parts.filter((x) => x.info.text !== '');
@@ -1049,7 +1072,7 @@ function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'tabl
     for (const x of from) {
       const prev = out[out.length - 1];
       if (prev && x.control === last && (x.control >= 0 || prev.tag === null)) prev.text += x.info.text;
-      else if (x.control >= 0) out.push({ text: x.info.text, tag: controls[x.control]!.tag, alias: controls[x.control]!.alias, marker: false });
+      else if (x.control >= 0) out.push({ text: x.info.text, tag: controls[x.control]!.tag, alias: controls[x.control]!.alias, marker: false, ...(controls[x.control]!.id !== null ? { id: controls[x.control]!.id! } : {}) });
       else if (x.info.text) out.push({ text: x.info.text, tag: null, alias: null, marker: false });
       last = x.control;
     }
@@ -1102,7 +1125,7 @@ const MERGED_CELL = new Set(['w:gridSpan', 'w:vMerge', 'w:hMerge']);
 function readNativeTable(tbl: XmlElement): Extract<NativeParsed, { kind: 'table' }> | Refusal {
   const rows: XmlElement[] = [];
   for (const c of tbl.children) {
-    if (c.type !== 'element' || c.name === 'w:tblPr' || c.name === 'w:tblGrid' || TRANSPARENT.has(c.name)) continue;
+    if (c.type !== 'element' || c.name === 'w:tblPr' || c.name === 'w:tblGrid' || NATIVE_DROPPABLE.has(c.name)) continue;
     if (c.name !== 'w:tr') return refuse(c.name === 'w:sdt' ? 'contrôle de contenu' : reasonOf(c.name));
     rows.push(c);
   }
@@ -1110,13 +1133,13 @@ function readNativeTable(tbl: XmlElement): Extract<NativeParsed, { kind: 'table'
   const cellsOf = (tr: XmlElement): XmlElement[][] | Refusal => {
     const out: XmlElement[][] = [];
     for (const c of tr.children) {
-      if (c.type !== 'element' || c.name === 'w:trPr' || TRANSPARENT.has(c.name)) continue;
+      if (c.type !== 'element' || c.name === 'w:trPr' || NATIVE_DROPPABLE.has(c.name)) continue;
       if (c.name !== 'w:tc') return refuse(c.name === 'w:tblPrEx' ? 'mise en forme de tableau particulière' : reasonOf(c.name));
       const tcPr = firstElement(c, 'w:tcPr');
       if (tcPr && elements(tcPr).some((x) => MERGED_CELL.has(x.name))) return refuse('cellules fusionnées');
       const paragraphs: XmlElement[] = [];
       for (const x of c.children) {
-        if (x.type !== 'element' || x.name === 'w:tcPr' || TRANSPARENT.has(x.name)) continue;
+        if (x.type !== 'element' || x.name === 'w:tcPr' || NATIVE_DROPPABLE.has(x.name)) continue;
         if (x.name === 'w:tbl') return refuse('tableau imbriqué');
         if (x.name !== 'w:p') return refuse(reasonOf(x.name));
         paragraphs.push(x);
