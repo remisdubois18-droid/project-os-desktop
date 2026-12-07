@@ -3,7 +3,7 @@
  * (`decisionFor`, `callIfAllowed`) : sans le droit, rien n'est appelé et aucun refus n'est inscrit au Journal.
  * Aucune méthode d'API nouvelle : `links.list` existe.
  */
-import type { Link } from '../../../core/contracts/entities';
+import type { BaselineComparison, Link } from '../../../core/contracts/entities';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
 
 /** Genre du lien « la demande concerne cet élément » (de la demande vers l'élément). */
@@ -39,4 +39,18 @@ export function loadDependencyLinks(projectId: string): Promise<Link[] | null> {
 export async function loadReportRights(projectId: string): Promise<{ report: boolean; unlink: boolean }> {
   const [update, link, unlink] = await Promise.all([permissionFor('items.update', projectId), permissionFor('links.create', projectId), permissionFor('links.delete', projectId)]);
   return { report: update === 'yes' && link === 'yes', unlink: unlink === 'yes' };
+}
+
+/**
+ * Mandat D-288, tranche x-d (EXT-D5) : comparaison avec la **première** référence du projet (numéro le plus petit : montants initiaux), lue avec le
+ * droit lu sans trace. `no_right` : sans `baselines.list` ou `baselines.compare` (rien n'est appelé) ; `none` : aucune référence. Le budget de la
+ * comparaison est déjà retiré par le serveur pour un compte qui ne lit pas tout le budget (`budget: null`).
+ */
+export async function loadInitialComparison(projectId: string): Promise<{ status: 'no_right' } | { status: 'none' } | { status: 'ok'; comparison: BaselineComparison }> {
+  const list = await callIfAllowed('baselines.list', { projectId }, projectId);
+  if (list === null) return { status: 'no_right' };
+  if (list.length === 0) return { status: 'none' };
+  const first = list.reduce((a, b) => (b.number < a.number ? b : a));
+  const comparison = await callIfAllowed('baselines.compare', { projectId, baselineId: first.id }, projectId);
+  return comparison === null ? { status: 'no_right' } : { status: 'ok', comparison };
 }
