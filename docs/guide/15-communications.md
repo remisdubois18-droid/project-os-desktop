@@ -55,6 +55,28 @@ dans le texte copié et signalée au-dessus de l’aperçu : l’application n�
 
 La copie est faite par l’application elle-même (pas par la page). Le texte copié est celui de l’aperçu, enregistré ou non.
 
+## Demande de décision d’un jalon
+
+Pour demander une décision de jalon (par exemple le **Go MEP** à Marie Martin), ouvrez l’onglet **Étapes et jalons** du
+projet et cliquez sur **Préparer la demande de décision…** : sous le jalon de l’étape, sur chaque point de validation qui a
+un décideur, ou dans **Clôture du projet**. La fenêtre **Demande de décision** part du modèle standard « Demande de
+décision » et le remplit avec :
+
+- le **destinataire** : la personne nommée au rôle décideur (et, pour un jalon à approbation réservée, les délégataires
+  prévus par la méthode). Project OS ne connaît que son nom : vous choisissez son adresse dans votre messagerie ;
+- le **jalon** : sortie de l’étape, point de validation ou clôture du projet (repris aussi dans l’objet) ;
+- les **documents contrôlés à ce jalon**, avec leur référence, la **version à transmettre** (la version courante) et la
+  version validée si elle est différente, et la **preuve exigée** par la méthode ;
+- **ce qui manque** : les prérequis non remplis, avec le même texte que l’écran du jalon.
+
+Choisissez le format, puis **Copier** et collez le message dans votre messagerie. Pour joindre la version, **Ouvrir le
+document** mène à sa fiche, où **Exporter une copie (.docx)…** écrit une copie de cette version. Le texte reste affiché et
+sélectionnable, même si la copie échoue (presse-papiers indisponible).
+
+Rien n’est enregistré : ni envoi, ni suivi de la demande, ni ligne au Journal (D-290, Q19). Si personne n’est nommé au rôle
+décideur, le bouton est remplacé par « Nommez le décideur dans « Rôles du projet » ». Un document que vous ne pouvez pas
+lire n’est jamais cité : le message dit seulement combien de documents ne sont pas lisibles avec vos droits.
+
 ## Envoyer par courriel
 
 À côté de **Copier**, **Envoyer par courriel** ouvre une boîte d’envoi. Le texte envoyé est celui du format
