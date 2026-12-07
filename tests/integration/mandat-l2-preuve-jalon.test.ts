@@ -36,7 +36,7 @@ const KEY = 'user.preuve_jalon';
 const CHECK = 'Documents obligatoires fournis';
 const refus = (x: Promise<unknown>): Promise<Refus> => x.then(() => { throw new Error('appel accepté'); }, (e: Refus) => e);
 
-function methode(evidence: DeliverableEvidence | undefined, version = '1.0.0'): MethodDefinition {
+function methode(evidence: DeliverableEvidence | undefined, version = '1.0.0', tweak?: (d: Souple) => void): MethodDefinition {
   const d: Souple = structuredClone(phasesMethod);
   d.key = KEY;
   d.version = version;
@@ -60,11 +60,12 @@ function methode(evidence: DeliverableEvidence | undefined, version = '1.0.0'): 
     { key: 'realisation', label: 'Réalisation', exit: { id: 'sortie_real', label: 'Fin de réalisation', checks: [] } },
   ];
   d.deliverables = [{ id: 'doc_pv', label: 'PV de recette', phase: 'cadrage', typeKey: 'pv', obligation: 'required', ...(evidence ? { evidence } : {}) }];
+  tweak?.(d);
   return d as MethodDefinition;
 }
 
-async function projet(evidence: DeliverableEvidence | undefined): Promise<{ id: string; templateId: string }> {
-  await app.call('methods.importDefinition', { definition: methode(evidence) });
+async function projet(evidence: DeliverableEvidence | undefined, tweak?: (d: Souple) => void): Promise<{ id: string; templateId: string }> {
+  await app.call('methods.importDefinition', { definition: methode(evidence, '1.0.0', tweak) });
   const id = (await app.call('projects.create', { name: 'Recette réseau école', methodKey: KEY })).id;
   const t = await app.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Modele-PV.docx'), p('Procès-verbal de recette'), 'PV'), name: 'PV', methodKey: KEY, typeKey: 'pv' });
   await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
@@ -87,6 +88,11 @@ const decisionEvent = (projectId: string): Json | undefined => {
   const row = app.requireSession().db.get<{ data: string }>(`SELECT data FROM events WHERE project_id = ? AND action = 'milestone_decided' ORDER BY seq DESC LIMIT 1`, projectId);
   return row ? (JSON.parse(row.data) as Json) : undefined;
 };
+/** Ligne d'historique de la version qui fait preuve (genre `document_proof`, module Documents ; relecture de j2, D-267). */
+const proofEvent = (projectId: string): Json | undefined => {
+  const row = app.requireSession().db.get<{ data: string; entity_kind: string }>(`SELECT data, entity_kind FROM events WHERE project_id = ? AND action = 'milestone_proof' ORDER BY seq DESC LIMIT 1`, projectId);
+  return row ? { ...(JSON.parse(row.data) as Json), entityKind: row.entity_kind } : undefined;
+};
 const decisions = (projectId: string) => Number(app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM milestone_decisions WHERE project_id = ?', projectId)!.n);
 
 describe('L2.4-b et L2.4-i — sans réglage de preuve : la déclaration simple, comme avant', () => {
@@ -100,6 +106,7 @@ describe('L2.4-b et L2.4-i — sans réglage de preuve : la déclaration simple,
     const data = decisionEvent(id)!;
     expect(data.evidence).toBeUndefined();
     expect(data.summary).toBe('Jalon « Validation du cadrage » : validé');
+    expect(proofEvent(id)).toBeUndefined();
   });
 
   it('une nouvelle version de la méthode qui exige une pièce ne change pas un projet resté sur la version publiée avant', async () => {
@@ -125,6 +132,10 @@ describe('L2.4-a — la preuve se règle dans la méthode ; la validation refuse
     expect(JSON.stringify(await refus(app.call('methods.importDefinition', { definition: sorteSansFichier })))).toContain('ne porte pas de fichier');
     const visasSansNiveau = methode({ level: 'version', visaRoles: ['sponsor'] });
     expect((await refus(app.call('methods.importDefinition', { definition: visasSansNiveau }))).code).toBe('VALIDATION');
+    // Relecture de j2 (M3) : un rôle cité deux fois est refusé à l'import, avec le message qui le dit.
+    const doublon = await refus(app.call('methods.importDefinition', { definition: methode({ level: 'visa', visaRoles: ['sponsor', 'sponsor'] }) }));
+    expect(doublon.code).toBe('VALIDATION');
+    expect(JSON.stringify(doublon)).toContain('cite deux fois le même rôle de visa');
   });
 });
 
@@ -142,8 +153,12 @@ describe('L2.4-c — pièce obligatoire', () => {
     expect(await docCheck(id)).toMatchObject({ ok: true, detail: '1 sur 1 fourni.' });
     await sortir(id);
     const data = decisionEvent(id)!;
-    expect(data.evidence).toEqual([{ deliverableId: 'doc_pv', label: 'PV de recette', level: 'file', documentId: pv.id, version: 1 }]);
-    expect(data.summary).toBe('Jalon « Validation du cadrage » : validé — preuve : « PV de recette » version 1');
+    // La ligne de la décision dit quel document a fait preuve ; le numéro de version (fait du module Documents) est sur une ligne à part.
+    expect(data.evidence).toEqual([{ deliverableId: 'doc_pv', label: 'PV de recette', level: 'file', documentId: pv.id }]);
+    expect(data.summary).toBe('Jalon « Validation du cadrage » : validé — preuve : « PV de recette »');
+    const preuve = proofEvent(id)!;
+    expect(preuve).toMatchObject({ entityKind: 'document_proof', decisionId: data.decisionId, title: 'Validation du cadrage', summary: 'Preuve gardée avec la décision : « PV de recette » version 1' });
+    expect(preuve.evidence).toEqual([{ deliverableId: 'doc_pv', label: 'PV de recette', level: 'file', documentId: pv.id, version: 1 }]);
   });
 
   it('un fichier sans l’état « fait » ne suffit pas non plus : les deux manques sont dits', async () => {
@@ -168,7 +183,7 @@ describe('L2.4-d — version identifiée', () => {
     await etat(pv.id, 'valide');
     expect(await docCheck(id)).toMatchObject({ ok: true });
     await sortir(id);
-    expect(decisionEvent(id)!.evidence).toEqual([{ deliverableId: 'doc_pv', label: 'PV de recette', level: 'version', documentId: pv.id, version: 2 }]);
+    expect(proofEvent(id)!.evidence).toEqual([{ deliverableId: 'doc_pv', label: 'PV de recette', level: 'version', documentId: pv.id, version: 2 }]);
   });
 
   it('passé à « Validé » avant tout fichier : aucune version validée, la ligne le dit', async () => {
@@ -220,7 +235,9 @@ describe('L2.4-e, L2.4-f, L2.4-g — visas nominatifs, sur la version courante',
     const list = await app.call('docReview.list', { documentId: w.pv.id });
     expect(list.circuits.map((c) => [c.version, c.reviewers.map((r) => r.verdict)])).toEqual([[1, ['favorable']]]);
     // L2.4-g : la méthode exige le visa de la version courante.
-    expect((await docCheck(w.id)).detail).toBe('0 sur 1 fourni. Manquant : « PV de recette » (visa de Lucie (« Sponsor ») manquant sur la version 2, visé en version 1 seulement).');
+    expect((await docCheck(w.id)).detail).toBe(
+      '0 sur 1 fourni. Manquant : « PV de recette » (version 2 à examiner, la version validée est la 1 ; visa de Lucie (« Sponsor ») manquant sur la version 2, visé en version 1 seulement).',
+    );
     expect((await refus(sortir(w.id))).code).toBe('VALIDATION');
 
     await app.call('docReview.close', { circuitId: c1.id });
@@ -228,9 +245,13 @@ describe('L2.4-e, L2.4-f, L2.4-g — visas nominatifs, sur la version courante',
     await w.as(w.lucie);
     await app.call('docReview.giveVisa', { reviewerId: c2.reviewers[0]!.id, verdict: 'favorable_with_reserves', reason: 'Annexe à joindre' });
     await w.as(w.paul);
+    // Visas = version identifiée + visas (L2.4-e) : la V2 visée doit aussi être validée (repassée à « Validé »).
+    expect((await docCheck(w.id)).detail).toBe('0 sur 1 fourni. Manquant : « PV de recette » (version 2 à examiner, la version validée est la 1).');
+    await etat(w.pv.id, 'a_valider');
+    await etat(w.pv.id, 'valide');
     expect(await docCheck(w.id)).toMatchObject({ ok: true });
     await sortir(w.id);
-    expect(decisionEvent(w.id)!.evidence).toEqual([{ deliverableId: 'doc_pv', label: 'PV de recette', level: 'visa', documentId: w.pv.id, version: 2 }]);
+    expect(proofEvent(w.id)!.evidence).toEqual([{ deliverableId: 'doc_pv', label: 'PV de recette', level: 'visa', documentId: w.pv.id, version: 2 }]);
     // Le visa de V1 n'a pas bougé : toujours sur la version 1.
     const after = await app.call('docReview.list', { documentId: w.pv.id });
     expect(after.circuits.map((c) => [c.version, c.state, c.reviewers.map((r) => r.verdict)])).toEqual([[2, 'open', ['favorable_with_reserves']], [1, 'closed', ['favorable']]]);
@@ -272,7 +293,7 @@ describe('L2.4-g — visas sur la version validée', () => {
     await nouvelleVersion(w.pv.id);
     expect(await docCheck(w.id)).toMatchObject({ ok: true });
     await sortir(w.id);
-    expect(decisionEvent(w.id)!.evidence[0]).toMatchObject({ level: 'visa', version: 1 });
+    expect(proofEvent(w.id)!.evidence[0]).toMatchObject({ level: 'visa', version: 1 });
   });
 });
 
@@ -298,6 +319,7 @@ describe('panne : version concurrente arrivée entre la lecture et la décision'
     const data = decisionEvent(w.id)!;
     expect(data.kind).toBe('derogation');
     expect(data.evidence).toBeUndefined();
+    expect(proofEvent(w.id)).toBeUndefined();
   });
 });
 
@@ -342,8 +364,9 @@ describe('accès limité : la preuve gardée avec la décision ne se lit pas par
     const nina = await app.call('access.createAccount', { name: 'Nina' });
     const role = await app.call('access.createRole', { name: 'Lecture limitée', permissions: [group('projects'), group('milestones'), { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: autre.id } }] });
     await app.call('access.assign', { accountId: nina.id, roleId: role.id, scope: WS });
-    const pourPaul = (await app.call('history.list', { projectId: w.id })).filter((e) => e.action === 'milestone_decided');
-    expect(JSON.stringify(pourPaul)).toContain('preuve : « PV de recette » version 1');
+    const pourPaul = (await app.call('history.list', { projectId: w.id })).filter((e) => e.action === 'milestone_decided' || e.action === 'milestone_proof');
+    expect(JSON.stringify(pourPaul)).toContain('preuve : « PV de recette »');
+    expect(JSON.stringify(pourPaul)).toContain('« PV de recette » version 1');
     await w.as(nina);
     let lu: unknown[] = [];
     try {
@@ -370,5 +393,129 @@ describe('poste seul (D-289, Q4 : V1 sans serveur) — visa reçu inscrit pour u
     expect((await docCheck(id)).ok).toBe(false);
     await app.call('docReview.inscribeVisa', { reviewerId: list.circuits[0]!.reviewers[0]!.id, verdict: 'favorable', source: 'courriel du 7 décembre' });
     expect(await docCheck(id)).toMatchObject({ ok: true });
+  });
+});
+
+describe('relecture de j2 — visas = version identifiée + visas (L2.4-e ; contrat : chaque niveau ajoute une exigence)', () => {
+  it('visas sur la version courante : passé à « Validé » avant le fichier, puis visé : pas de preuve tant que la version n’est pas validée', async () => {
+    const { id, templateId } = await projet({ level: 'visa', visaRoles: ['sponsor'] });
+    await app.call('phases.assignRole', { projectId: id, roleKey: 'sponsor', person: 'Dominique Durand' });
+    const pv = await porteur(id);
+    await etat(pv.id, 'valide');
+    await generer(id, templateId, pv.id);
+    const v1 = (await app.call('documents.get', { documentId: pv.id })).versions[0]!;
+    const c1 = await app.call('docReview.open', { documentId: pv.id, versionId: v1.id, version: 1, reviewers: [{ accountId: null, name: 'Dominique Durand' }] });
+    await app.call('docReview.inscribeVisa', { reviewerId: c1.circuits[0]!.reviewers[0]!.id, verdict: 'favorable', source: 'courriel du 7 décembre' });
+    expect(await docCheck(id)).toMatchObject({ ok: false, detail: '0 sur 1 fourni. Manquant : « PV de recette » (aucune version validée : passé à « fait » avant le dépôt du fichier).' });
+    await etat(pv.id, 'a_valider');
+    await etat(pv.id, 'valide');
+    expect(await docCheck(id)).toMatchObject({ ok: true, detail: '1 sur 1 fourni.' });
+  });
+});
+
+describe('relecture de j2 — la preuve gardée avec la décision d’un point et avec la clôture (M1, M2)', () => {
+  it('décision d’un point qui demande le document : données « evidence » et « preuve : … version 1 » dans le résumé', async () => {
+    const { id, templateId } = await projet({ level: 'file' }, (d) => {
+      d.phases[0].points = [{ id: 'pt_recette', label: 'Recette prononcée', level: 'required', derogable: true, checks: [] }];
+      d.deliverables[0].point = 'pt_recette';
+    });
+    const pv = await porteur(id);
+    await etat(pv.id, 'valide');
+    const point = async () => app.call('phases.decide', { projectId: id, rev: await rev(id), phaseKey: 'cadrage', pointKey: 'pt_recette', kind: 'approved' } as never);
+    expect((await refus(point())).code).toBe('VALIDATION');
+    await generer(id, templateId, pv.id);
+    await point();
+    const data = decisionEvent(id)!;
+    expect(data.pointKey).toBe('pt_recette');
+    expect(data.evidence).toEqual([{ deliverableId: 'doc_pv', label: 'PV de recette', level: 'file', documentId: pv.id }]);
+    expect(data.summary).toBe('Point « Recette prononcée » : validé — preuve : « PV de recette »');
+    expect(proofEvent(id)).toMatchObject({ decisionId: data.decisionId, title: 'Recette prononcée', evidence: [{ documentId: pv.id, version: 1 }], summary: 'Preuve gardée avec la décision : « PV de recette » version 1' });
+  });
+
+  it('clôture d’un projet dont le document est contrôlé à la fin : données « evidence » et résumé « preuve : … »', async () => {
+    const { id, templateId } = await projet({ level: 'version' }, (d) => {
+      d.closure = { id: 'fin_projet', derogable: true, checks: [] };
+      d.deliverables[0].phase = null;
+    });
+    await sortir(id);
+    await app.call('phases.decide', { projectId: id, rev: await rev(id), phaseKey: 'realisation', kind: 'approved' } as never);
+    const pv = await porteur(id);
+    await generer(id, templateId, pv.id);
+    const fermer = async () => app.call('projects.close', { id, rev: await rev(id), kind: 'approved', comment: 'Objectifs atteints' });
+    expect((await refus(fermer())).code).toBe('VALIDATION');
+    await etat(pv.id, 'valide');
+    await fermer();
+    const row = app.requireSession().db.get<{ data: string }>(`SELECT data FROM events WHERE project_id = ? AND action = 'closed' ORDER BY seq DESC LIMIT 1`, id)!;
+    const data = JSON.parse(row.data) as Json;
+    expect(data.evidence).toEqual([{ deliverableId: 'doc_pv', label: 'PV de recette', level: 'version', documentId: pv.id }]);
+    expect(data.summary).toBe('Projet clôturé (validé) — bilan : « Objectifs atteints » — preuve : « PV de recette »');
+    expect(proofEvent(id)).toMatchObject({ title: 'Clôture du projet', evidence: [{ documentId: pv.id, version: 1 }], summary: 'Preuve gardée avec la décision : « PV de recette » version 1' });
+  });
+});
+
+describe('accès limité (D-267, L2.4-e) : un compte qui lit les éléments du projet, pas le module Documents', () => {
+  it('Olga : prérequis non rempli, raison de l’écran (« pièce non vérifiable »), ni verdict, ni personne, ni version ; texte gardé avec la décision neutre', async () => {
+    const w = await equipe({ level: 'visa', visaRoles: ['sponsor'] });
+    await etat(w.pv.id, 'valide');
+    const c1 = await w.circuit(w.v1);
+    await w.as(w.lucie);
+    await app.call('docReview.giveVisa', { reviewerId: c1.reviewers[0]!.id, verdict: 'unfavorable', reason: 'Motif réservé' });
+    await w.as(w.paul);
+    const ENTIER = '0 sur 1 fourni. Manquant : « PV de recette » (visa défavorable de Lucie (« Sponsor ») sur la version 1).';
+    expect((await docCheck(w.id)).detail).toBe(ENTIER);
+    const WS = { kind: 'workspace' } as const;
+    const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
+    const olga = await app.call('access.createAccount', { name: 'Olga' });
+    const role = await app.call('access.createRole', { name: 'Éléments sans documents', permissions: [group('projects'), group('milestones'), group('items')] });
+    await app.call('access.assign', { accountId: olga.id, roleId: role.id, scope: WS });
+    await w.as(olga);
+    expect((await item(w.pv.id)).state).toBe('valide');
+    expect((await refus(app.call('documents.get', { documentId: w.pv.id }))).code).toBe('FORBIDDEN');
+    expect((await refus(app.call('docReview.list', { documentId: w.pv.id }))).code).toBe('FORBIDDEN');
+    const check = await docCheck(w.id);
+    expect(check.ok).toBe(false);
+    expect(check.detail).toBe('0 sur 1 fourni. Manquant : « PV de recette » (pièce non vérifiable avec vos droits ou sur ce poste).');
+    const lue = JSON.stringify((await vue(w.id)).checks);
+    for (const secret of ['défavorable', 'Motif réservé', 'version 1', 'Lucie']) expect(lue).not.toContain(secret);
+
+    // Exception justifiée décidée par Paul : le texte gardé avec la décision ne dit que la preuve exigée, pour tous.
+    await w.as(w.paul);
+    await sortir(w.id, 'derogation', 'Recette faite, visa à régulariser');
+    const RECORD = '0 sur 1 fourni. Manquant : « PV de recette » (preuve exigée : visas nominatifs).';
+    const gardes = (v: Json) => v.decisions.flatMap((d: Json) => d.checks).filter((c: Json) => c.message === CHECK);
+    expect(gardes(await vue(w.id)).map((c: Json) => c.detail)).toEqual([RECORD]);
+    await w.as(olga);
+    const pourOlga = await vue(w.id);
+    expect(gardes(pourOlga).map((c: Json) => c.detail)).toEqual([RECORD]);
+    const decisionsLues = JSON.stringify(pourOlga.decisions);
+    for (const secret of ['défavorable', 'Motif réservé', 'version 1']) expect(decisionsLues).not.toContain(secret);
+  });
+});
+
+describe('accès limité (D-267) : la version qui fait preuve ne se lit qu’avec le module Documents', () => {
+  it('Olga lit les éléments et l’historique, pas le module Documents : la décision et le document cités, jamais le numéro de version', async () => {
+    const w = await equipe({ level: 'visa', visaRoles: ['sponsor'] });
+    await etat(w.pv.id, 'valide');
+    const c1 = await w.circuit(w.v1);
+    await w.as(w.lucie);
+    await app.call('docReview.giveVisa', { reviewerId: c1.reviewers[0]!.id, verdict: 'favorable' });
+    await w.as(w.paul);
+    await sortir(w.id);
+    const WS = { kind: 'workspace' } as const;
+    const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
+    const olga = await app.call('access.createAccount', { name: 'Olga' });
+    const role = await app.call('access.createRole', { name: 'Éléments et historique', permissions: [group('projects'), group('milestones'), group('items'), group('history')] });
+    await app.call('access.assign', { accountId: olga.id, roleId: role.id, scope: WS });
+    const pourPaul = JSON.stringify(await app.call('history.list', { projectId: w.id }));
+    expect(pourPaul).toContain('Preuve gardée avec la décision : « PV de recette » version 1');
+    await w.as(olga);
+    const lu = await app.call('history.list', { projectId: w.id });
+    const decision = lu.find((e) => e.action === 'milestone_decided')!;
+    expect((decision.data as Json).summary).toBe('Jalon « Validation du cadrage » : validé — preuve : « PV de recette »');
+    expect(lu.some((e) => e.action === 'milestone_proof')).toBe(false);
+    expect(JSON.stringify(decision)).not.toContain('version');
+    // Limite hors tranche (constat pour la coordination) : les lignes du module Documents rattachées à l'élément (« Version 1 générée »,
+    // « Visa posé (version 1) ») suivent la lecture de l'élément (`elementEvents`, `filterHistoryEvents` de `access`) et restent rendues
+    // à Olga, alors que `documents.get` et `docReview.list` lui sont refusés.
   });
 });

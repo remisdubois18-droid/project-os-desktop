@@ -5,7 +5,8 @@
  * courante) pour le « PV de recette » ; publication. Le chef de projet voit dans « Étapes et jalons » ce qui manque et où le fournir ;
  * le passage n'offre pas « Validé ». Il ouvre la fiche du PV depuis la ligne, ouvre le circuit de visa et inscrit le visa reçu du
  * Sponsor : « Fourni (version 1) ». Panne : une version 2 arrive ; la ligne dit « manquant sur la version 2, visé en version 1
- * seulement », le visa de V1 reste sur V1 et le passage est de nouveau refusé. V2 visée : passage validé, preuve gardée à l'historique.
+ * seulement », le visa de V1 reste sur V1 et le passage est de nouveau refusé. V2 visée puis validée (version identifiée + visas) :
+ * passage validé, preuve gardée à l'historique.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -144,6 +145,10 @@ test('preuve exigée au jalon : visas nominatifs réglés au Studio, manque expl
   const v2 = detail.versions.find((v: Json) => v.version === 2);
   const c2 = await api(page, 'docReview.open', { documentId: pv.id, versionId: v2.id, version: 2, reviewers: [{ accountId: null, name: 'Dominique Durand' }] });
   await api(page, 'docReview.inscribeVisa', { reviewerId: c2.circuits[0].reviewers[0].id, verdict: 'favorable', source: 'courriel du 8 décembre' });
+  // Visas = version identifiée + visas (L2.4-e) : la V2 visée reste à examiner tant qu'elle n'est pas validée ; le chef de projet la valide.
+  await expect(ligne.locator('[data-evidence-gaps]')).toContainText('version 2 à examiner, la version validée est la 1');
+  await expect(ligne.locator('[data-evidence-gaps]')).toContainText('examinez la dernière version puis validez-la depuis la fiche du document');
+  for (const to of ['brouillon', 'valide']) await api(page, 'items.transition', { id: pv.id, rev: (await api(page, 'items.get', { id: pv.id })).rev, to });
   await expect(ligne).toContainText('Fourni (version 2)');
   await expect.poll(async () => (await api(page, 'phases.overview', { projectId: projet.id })).canApprove).toBe(true);
   await expect(page.getByText('1 sur 1 fourni.')).toBeVisible();
@@ -152,7 +157,9 @@ test('preuve exigée au jalon : visas nominatifs réglés au Studio, manque expl
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
   await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Réalisation');
   await ongletProjet(page, 'Historique');
-  await expect(page.locator('.project-history')).toContainText('preuve : « PV de recette » version 2');
+  // La décision cite le document qui a fait preuve ; la version, fait du module Documents, est sur sa ligne « Preuve » (relecture de j2, D-267).
+  await expect(page.locator('.project-history')).toContainText('validé — preuve : « PV de recette »');
+  await expect(page.locator('.project-history')).toContainText('Preuve gardée avec la décision : « PV de recette » version 2');
   expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
   expect(erreurs).toEqual([]);
   await app.close();
