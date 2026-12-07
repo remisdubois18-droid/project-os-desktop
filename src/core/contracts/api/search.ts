@@ -17,7 +17,13 @@ import type { SearchField, SearchSort } from '../../domain/search-rank';
 import { UUID_PATTERN } from '../../domain/ids';
 import type { ModuleApi } from './common';
 
-export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case'] as const;
+/**
+ * Familles cherchées. `document` (mandat D-288, tranche X-S, S32-a ; ajout en fin, aucune autre famille changée) : une ligne par
+ * **version** d'un document dont le texte porte au moins un mot. Pour cette famille, `id` est la version, `itemId` le document,
+ * `title` le titre du document et `typeLabel` « Version n · état des visas de cette version » (décompte, jamais « validé »).
+ * Famille **jamais proposée dans un espace d'équipe** (choix de la session, à confirmer : aucune ligne, sans fuite).
+ */
+export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case', 'document'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 export type SearchState = 'archived' | 'trash' | null;
 
@@ -49,16 +55,16 @@ export interface SearchRawField {
 /** Ligne brute du module : **jamais rendue à l'écran** (voir l'en-tête). */
 export interface SearchRawRow {
   kind: SearchKind;
-  /** Identifiant de la ligne : projet, carte, réunion, commentaire ou case. */
+  /** Identifiant de la ligne : projet, carte, réunion, commentaire, case ou version d'un document. */
   id: string;
   projectId: string;
-  /** Carte, réunion ou carte du commentaire ou de la case ; `null` pour un projet. */
+  /** Carte, réunion, carte du commentaire ou de la case, ou document de la version ; `null` pour un projet. */
   itemId: string | null;
   projectName: string;
   /** Nom du projet, titre de la carte ou de la réunion ; pour un commentaire ou une case, titre de sa carte. */
   title: string;
   ref: string;
-  /** Libellé du type de l'objet (« Action », « Risque »…) ; vide pour un projet. */
+  /** Libellé du type de l'objet (« Action », « Risque »…) ; vide pour un projet ; « Version n · … » pour une version d'un document. */
   typeLabel: string;
   state: SearchState;
   /** Vrai si le projet de la ligne est à la corbeille (A5). */

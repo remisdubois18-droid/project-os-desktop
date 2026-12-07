@@ -245,13 +245,24 @@ export function otherDialogOpen(): boolean {
 /* ------------------------------------------------------------------------------------------------- Ouvrir un résultat */
 
 /** Écran à ouvrir pour un résultat (routes réelles de l'espace : fiche d'une carte, onglet « Réunions », projet). */
-export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'projectId' | 'itemId'>): { route: Route; meetingId: string | null } {
+/** Version d'un document à ouvrir à l'arrivée sur l'onglet « Documents » (X-S ; consommée par `takeRequestedDocument`). */
+export interface DocumentOpening {
+  documentId: string;
+  versionId: string;
+}
+
+/**
+ * Où mène un résultat. Les familles d'avant gardent leur forme (`{ route, meetingId }`) ; une version d'un document (X-S) mène à
+ * l'onglet « Documents » de son projet et porte en plus `document` (document et version), que l'écran dépose par `requestDocument`.
+ */
+export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'>): { route: Route; meetingId: string | null; document?: DocumentOpening } {
   if (hit.kind === 'project') return { route: { kind: 'project', projectId: hit.projectId }, meetingId: null };
+  if (hit.kind === 'document' && hit.itemId) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:documents' }, meetingId: null, document: { documentId: hit.itemId, versionId: hit.id } };
   if (hit.kind === 'meeting' && hit.itemId) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:meetings' }, meetingId: hit.itemId };
   return { route: { kind: 'project', projectId: hit.projectId, ...(hit.itemId ? { itemId: hit.itemId } : {}) }, meetingId: null };
 }
 
-/** Résultats rangés par famille (Projets, Cartes, Réunions, Commentaires), l'ordre du classement gardé dans chaque famille. */
+/** Résultats rangés par famille (Projets, Cartes, Réunions, Commentaires, Cases à cocher, Documents), l'ordre du classement gardé dans chaque famille. */
 export function groupedHits(hits: readonly SearchHit[]): SearchHit[] {
   return KIND_ORDER.flatMap((k) => hits.filter((h) => h.kind === k));
 }
