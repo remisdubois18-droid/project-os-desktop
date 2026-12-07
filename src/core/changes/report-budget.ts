@@ -13,9 +13,9 @@
  * Ce fichier ne lit jamais le budget (D-267) : seulement la demande (lue par le compte), la méthode et la valeur du champ d'enveloppe reçue.
  *
  * Mandat D-288, tranche x-d2 (EXT-D2 ; décision D-290, Q10 « au choix de la personne ») : effet d'une **économie** approuvée, trois issues
- * choisies par la personne — libérer (baisse de l'enveloppe ; la baisse du prévu de la ligne qui porte l'économie est une lecture de la
- * coordination, choix de la session à confirmer), réaffecter (de cette ligne vers une autre ligne existante), constater plus tard (défaut :
- * aucun montant changé). Règles pures ici : montant de l'économie (même règle du signe que le report), enveloppe libérée et ses cas prudents,
+ * choisies par la personne — libérer (baisse de l'enveloppe ; la baisse du prévu de la ligne choisie, qui porte la trace, est facultative et
+ * décochée par défaut : choix de la session, à confirmer), réaffecter (d'une ligne vers une autre ligne existante), constater plus tard
+ * (défaut : aucun montant changé). Règles pures ici : montant de l'économie (même règle du signe que le report), enveloppe libérée et ses cas prudents,
  * lignes qui peuvent porter ou recevoir l'économie, prévu changé ; jamais de montant négatif (EXT-D3), jamais de ligne de recette.
  */
 import type { FinanceConfigState } from '../contracts/api/finance';
@@ -210,14 +210,15 @@ export function plannedChangeOf(line: { planned: number }, delta: number): { ok:
 /**
  * Effet au budget d'une demande approuvée, **tel qu'il est posé** (rien n'est décidé ici) : `reported`, hausse reportée (lignes tracées, date de la
  * première trace) ; `not_reported`, hausse approuvée pas encore reportée ; `saving`, économie approuvée sans effet posé : **aucun effet au
- * budget, à constater plus tard** (le défaut de D-290) ; `released`, économie libérée (ligne qui la porte, date de la première trace) ;
- * `reallocated`, économie réaffectée (lignes source et cible, date de la première trace) ; `no_amount`, impact nul, non chiffré ou non réglé.
+ * budget, à constater plus tard** (le défaut de D-290) ; `released`, économie libérée : enveloppe baissée (ligne ancre de la trace, date de la
+ * première trace), `planned` vrai si le prévu de cette ligne a aussi baissé ; `reallocated`, économie réaffectée (lignes source et cible ; une
+ * cible absente dit une réaffectation interrompue, la source seule baissée) ; `no_amount`, impact nul, non chiffré ou non réglé.
  */
 export type BudgetDecisionEffect =
   | { kind: 'reported'; refs: string[]; at: string | null }
   | { kind: 'not_reported' }
   | { kind: 'saving' }
-  | { kind: 'released'; refs: string[]; at: string | null }
+  | { kind: 'released'; refs: string[]; at: string | null; planned: boolean }
   | { kind: 'reallocated'; from: string[]; to: string[]; at: string | null }
   | { kind: 'no_amount'; status: 'unset' | 'unrated' | 'zero' };
 
@@ -236,9 +237,13 @@ export interface BudgetTrace {
   at: string;
 }
 
-/** Traces de l'effet d'une économie : ligne qui la porte (libérée), lignes source et cible (réaffectée). */
+/**
+ * Traces de l'effet d'une économie, une par écriture : `released` (enveloppe baissée ; la ligne choisie en est l'ancre), `releasedPlanned` (prévu
+ * de cette ligne baissé), `reallocated` (prévu de la source baissé), `reallocatedTo` (prévu de la cible monté).
+ */
 export interface SavingTraces {
   released: readonly BudgetTrace[];
+  releasedPlanned: readonly BudgetTrace[];
   reallocated: readonly BudgetTrace[];
   reallocatedTo: readonly BudgetTrace[];
 }
@@ -264,7 +269,10 @@ export function budgetDecisions(
       return { ...base, effect: { kind: 'reported', refs: traces.map((t) => t.ref), at: firstAt(traces) } };
     }
     const s = savingTracesOf?.(r.id);
-    if (s && s.released.length > 0) return { ...base, effect: { kind: 'released', refs: s.released.map((t) => t.ref), at: firstAt(s.released) } };
+    if (s && s.released.length + s.releasedPlanned.length > 0) {
+      const all = [...s.released, ...s.releasedPlanned];
+      return { ...base, effect: { kind: 'released', refs: [...new Set(all.map((t) => t.ref))], at: firstAt(all), planned: s.releasedPlanned.length > 0 } };
+    }
     if (s && s.reallocated.length + s.reallocatedTo.length > 0) {
       return { ...base, effect: { kind: 'reallocated', from: s.reallocated.map((t) => t.ref), to: s.reallocatedTo.map((t) => t.ref), at: firstAt([...s.reallocated, ...s.reallocatedTo]) } };
     }
@@ -280,10 +288,10 @@ export type BudgetVarianceMeasure = 'planned' | 'envelope' | 'committed' | 'actu
 /**
  * Rangée « initial, révisé, écart » d'une mesure du budget : `initial` (référence choisie), `revised` (aujourd'hui), `delta` (révisé − initial ;
  * `null` si un montant manque ou si la devise a changé) ; pour le prévu seulement, `byDecisions` = somme des hausses **reportées après la
- * référence** (chaque report crée une ligne dont le prévu égale l'impact) − somme des économies **libérées après la référence** (chaque
- * libération baisse le prévu d'une ligne du montant ; une réaffectation compte 0 : le prévu total ne change pas) et `unexplained` = écart − cette
- * somme (modifications à la main, lignes créées sans décision) ; `null` ailleurs : l'enveloppe peut ne pas avoir été relevée (droit, champ vide)
- * et rien ne le prouve ici.
+ * référence** (chaque report crée une ligne dont le prévu égale l'impact) + effet au prévu des économies **posées après la référence** (lu
+ * des traces, une par écriture : libérée avec le prévu, − montant ; libérée sur l'enveloppe seule, 0 ; réaffectée, 0 ; réaffectation
+ * interrompue, source seule baissée, − montant) et `unexplained` = écart − cette somme (modifications à la main, lignes créées sans décision) ;
+ * `null` ailleurs : l'enveloppe peut ne pas avoir été relevée (droit, champ vide) et rien ne le prouve ici.
  */
 export interface BudgetVarianceRow {
   measure: BudgetVarianceMeasure;
@@ -315,8 +323,8 @@ export function budgetVariances(
   decisions: readonly BudgetDecision[],
 ): BudgetVarianceRow[] {
   const raisedAfter = decisions.reduce((sum, d) => (d.effect.kind === 'reported' && d.amount !== null && d.amount > 0 && d.effect.at !== null && d.effect.at > capturedAt ? sum + cents(d.amount) : sum), 0);
-  const releasedAfter = decisions.reduce((sum, d) => (d.effect.kind === 'released' && d.amount !== null && d.amount < 0 && d.effect.at !== null && d.effect.at > capturedAt ? sum + cents(-d.amount) : sum), 0);
-  const byPlanned = raisedAfter - releasedAfter;
+  const savingAfter = decisions.reduce((sum, d) => (d.amount !== null && d.amount < 0 && savingAt(d.effect) > capturedAt ? sum + savingPlannedCents(d.effect, cents(-d.amount)) : sum), 0);
+  const byPlanned = raisedAfter + savingAfter;
   const valueOf = (s: BudgetSnapshotLike | null, m: BudgetVarianceMeasure) => (s === null ? null : m === 'envelope' ? (s.envelope?.value ?? null) : s[m]);
   const out: BudgetVarianceRow[] = [];
   for (const m of ['planned', 'envelope', 'committed', 'actual'] as const) {
@@ -329,6 +337,19 @@ export function budgetVariances(
     out.push({ measure: m, label: BUDGET_VARIANCE_LABELS[m], initial, revised, delta, byDecisions, unexplained });
   }
   return out;
+}
+
+/** Date de l'effet posé d'une économie (vide sans effet daté). */
+const savingAt = (e: BudgetDecisionEffect) => ((e.kind === 'released' || e.kind === 'reallocated') && e.at !== null ? e.at : '');
+
+/**
+ * Effet au prévu d'une économie posée, en centimes, lu de ses traces (une par écriture) : libérée avec le prévu, −montant ; libérée sur
+ * l'enveloppe seule, 0 ; réaffectée, −montant (source) + montant (cible), donc 0 ; interrompue (source seule), −montant.
+ */
+function savingPlannedCents(e: BudgetDecisionEffect, amount: number): number {
+  if (e.kind === 'released') return e.planned ? -amount : 0;
+  if (e.kind === 'reallocated') return (e.to.length > 0 ? amount : 0) - (e.from.length > 0 ? amount : 0);
+  return 0;
 }
 
 /** Forme lue d'un budget capturé (`BaselineBudgetSnapshot`) : seuls les montants servent ici. */

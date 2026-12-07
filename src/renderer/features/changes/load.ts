@@ -29,15 +29,17 @@ export function loadReportedLinks(projectId: string): Promise<Link[] | null> {
 
 /**
  * Mandat D-288, tranche x-d2 (EXT-D2 ; D-290, Q10) : genres des traces de l'effet d'une économie approuvée, de la demande vers une ligne du
- * budget — `changes.released` vers la ligne qui porte l'économie libérée ; `changes.reallocated` vers la ligne source et
- * `changes.reallocated_to` vers la ligne cible d'une réaffectation. « Constater plus tard » n'écrit rien, donc aucune trace.
+ * budget, **une par écriture** (une panne au milieu laisse la trace de ce qui a été écrit) — `changes.released` : enveloppe baissée (vers la
+ * ligne choisie, ancre de la trace) ; `changes.released_planned` : prévu de cette ligne baissé (case cochée) ; `changes.reallocated` : prévu de
+ * la ligne source baissé ; `changes.reallocated_to` : prévu de la ligne cible monté. « Constater plus tard » n'écrit rien, donc aucune trace.
  */
 export const RELEASED_LINK = 'changes.released';
+export const RELEASED_PLANNED_LINK = 'changes.released_planned';
 export const REALLOCATED_LINK = 'changes.reallocated';
 export const REALLOCATED_TO_LINK = 'changes.reallocated_to';
-export const SAVING_LINK_KINDS = [RELEASED_LINK, REALLOCATED_LINK, REALLOCATED_TO_LINK] as const;
+export const SAVING_LINK_KINDS = [RELEASED_LINK, RELEASED_PLANNED_LINK, REALLOCATED_LINK, REALLOCATED_TO_LINK] as const;
 
-/** Traces des effets d'économie du projet (les trois genres) ; `null` sans le droit de les lire (rien n'est appelé, aucun refus inscrit). */
+/** Traces des effets d'économie du projet (les quatre genres) ; `null` sans le droit de les lire (rien n'est appelé, aucun refus inscrit). */
 export async function loadSavingLinks(projectId: string): Promise<Link[] | null> {
   const lists = await Promise.all(SAVING_LINK_KINDS.map((kind) => callIfAllowed('links.list', { projectId, kind }, projectId)));
   if (lists.some((l) => l === null)) return null;

@@ -1,17 +1,18 @@
 /**
  * Panneau « Effet de l’économie » (mandat D-288, tranche x-d2 : EXT-D2 ; décision D-290, Q10 « au choix de la personne »). Trois choix :
- * « Constater plus tard » (coché par défaut : aucun bouton n'écrit, rien n'est écrit), « Libérer » (baisse de l'enveloppe et du prévu de la
- * ligne qui porte l'économie), « Réaffecter » (de cette ligne vers une autre ligne existante). Un choix non offert est inactif, avec la phrase
+ * « Constater plus tard » (coché par défaut : aucun bouton n'écrit, rien n'est écrit), « Libérer » (baisse de l'enveloppe ; la ligne choisie
+ * porte la trace, et son prévu ne baisse que si la case « Baisser aussi le prévu » est cochée, décochée par défaut), « Réaffecter » (d'une
+ * ligne qui couvre l'économie vers une autre ligne existante). Un choix non offert est inactif, avec la phrase
  * de son cas prudent. L'aperçu dit chaque montant avant toute écriture ; seul « Confirmer l’effet » écrit (par la section). Rien n'est lu ici :
  * l'aperçu reçu a été préparé à l'ouverture (`savingPreviewOf`, éléments et fiche du projet déjà chargés).
  */
 import { Button } from '../../components/ui';
-import { money, savingChoicesOf, savingPreviewSentences, savingWriteOf, type SavingChoice, type SavingPreviewData } from './report-budget';
+import { lowerPlannedWhy, money, savingChoicesOf, savingPreviewSentences, savingSourcesOf, savingWriteOf, type SavingChoice, type SavingPreviewData } from './report-budget';
 
 export const SAVING_CHOICE_LABELS: Record<SavingChoice, string> = { later: 'Constater plus tard', release: 'Libérer', reallocate: 'Réaffecter' };
 const SAVING_CHOICE_HINTS: Record<SavingChoice, string> = {
   later: 'par défaut : aucun montant changé.',
-  release: 'baisse l’enveloppe du projet et le prévu de la ligne qui porte l’économie.',
+  release: 'baisse l’enveloppe du projet ; la ligne choisie porte la trace, son prévu ne baisse que si vous cochez la case.',
   reallocate: 'baisse le prévu de la ligne qui porte l’économie et monte d’autant une autre ligne ; enveloppe inchangée.',
 };
 
@@ -20,10 +21,12 @@ export function SavingEffectPanel({
   choice,
   sourceId,
   targetId,
+  lowerPlanned,
   busy,
   onChoice,
   onSource,
   onTarget,
+  onLowerPlanned,
   onConfirm,
   onClose,
 }: {
@@ -31,10 +34,13 @@ export function SavingEffectPanel({
   choice: SavingChoice;
   sourceId: string;
   targetId: string;
+  /** « Libérer » : baisser aussi le prévu de la ligne choisie (case décochée par défaut). */
+  lowerPlanned: boolean;
   busy: boolean;
   onChoice: (c: SavingChoice) => void;
   onSource: (id: string) => void;
   onTarget: (id: string) => void;
+  onLowerPlanned: (v: boolean) => void;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -42,10 +48,12 @@ export function SavingEffectPanel({
   const id = `changes-economie-${preview.change.id}`;
   const offers = savingChoicesOf(preview);
   const blockedOf: Record<SavingChoice, string | null> = { later: null, release: offers.release, reallocate: offers.reallocate };
-  const result = savingWriteOf('', preview, choice, sourceId, targetId);
+  const result = savingWriteOf('', preview, choice, sourceId, targetId, lowerPlanned);
   const line = (l: SavingPreviewData['lines'][number]) => `${l.ref} ${l.title} (prévu ${money(l.planned, preview.currency)})`;
-  const sources = preview.lines.filter((l) => l.canGive);
+  const sources = savingSourcesOf(preview, choice);
   const targets = preview.lines.filter((l) => l.id !== sourceId);
+  const source = preview.lines.find((l) => l.id === sourceId);
+  const lowerWhy = source ? lowerPlannedWhy(preview, source.id) : null;
   return (
     <div className="changes-report-preview changes-saving-panel" role="region" aria-label={`Effet de l’économie de ${ref}`} data-changes="economie-panneau">
       <h3>
@@ -84,6 +92,20 @@ export function SavingEffectPanel({
               ))}
             </select>
           </p>
+          {choice === 'release' && source && (
+            <p data-economie-prevu>
+              <label>
+                <input type="checkbox" checked={lowerPlanned && lowerWhy === null} disabled={busy || lowerWhy !== null} onChange={(e) => onLowerPlanned(e.target.checked)} />
+                {` Baisser aussi le prévu de ${source.ref} de ${money(preview.amount, preview.currency)}`}
+              </label>
+              {lowerWhy !== null && (
+                <span className="small muted" data-economie-raison="prevu">
+                  {' '}
+                  {lowerWhy}
+                </span>
+              )}
+            </p>
+          )}
           {choice === 'reallocate' && (
             <p>
               <label htmlFor={`${id}-cible`}>Ligne qui reçoit l’économie</label>{' '}

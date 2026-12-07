@@ -4,8 +4,9 @@
  * enveloppe 11 000 €) ; économie C-2 de −500 € approuvée. Le chef de projet ouvre « Choisir l’effet » sur l'économie :
  * - « Constater plus tard » (défaut) : rien n'est écrit, les montants restent ;
  * - panne : la fiche du projet change entre l'aperçu et la confirmation : « La fiche du projet a changé : rouvrez l’aperçu. », rien d'écrit ;
- * - « Libérer » sur Licences : aperçu « Enveloppe : 11 000 € → 10 500 € » et « prévu 2 000 € → 1 500 € », confirmé ; la décision dit
- *   « économie libérée (B-1) le … » ; écart du prévu +500 € dont décisions +500 € ; enveloppe 10 500 € relue par l'API ;
+ * - « Libérer » sur Licences : par défaut l'enveloppe seule (« Enveloppe : 11 000 € → 10 500 € », prévu inchangé) ; la case « Baisser aussi
+ *   le prévu de B-1 de 500 € » cochée, l'aperçu dit aussi « prévu 2 000 € → 1 500 € » ; confirmé ; la décision dit « économie libérée (B-1)
+ *   le … » ; écart du prévu +500 € dont décisions +500 € ; enveloppe 10 500 € relue par l'API ;
  * - « Annuler » : 11 000 € et 2 000 € remis, trace retirée, retour à « à constater plus tard » ;
  * - « Réaffecter » de Licences vers B-2 : 1 500 € et 1 500 €, enveloppe 11 000 € ;
  * - relance de l'application : la trace est gardée, un second effet est refusé.
@@ -32,7 +33,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 
 const eur = (n: number) => `${formatAmount(n)} €`;
 type Budget = { envelope: { value: number | null } | null; totals: { planned: number }; lines: { ref: string; title: string; planned: number | null }[] };
-const SAVING_KINDS = ['changes.released', 'changes.reallocated', 'changes.reallocated_to'];
+const SAVING_KINDS = ['changes.released', 'changes.released_planned', 'changes.reallocated', 'changes.reallocated_to'];
 
 test('économie approuvée : constater plus tard, libérer, annuler, réaffecter ; trace gardée après relance', async () => {
   test.setTimeout(300_000);
@@ -118,6 +119,14 @@ test('économie approuvée : constater plus tard, libérer, annuler, réaffecter
       await choose.click();
       await panel.getByRole('radio', { name: 'Libérer' }).check();
       await panel.getByLabel('Ligne qui porte l’économie').selectOption({ label: `B-1 Licences (prévu ${eur(2000)})` });
+      // Par défaut (D-290) : l'enveloppe seule ; la baisse du prévu est une case décochée.
+      const lower = panel.getByLabel(`Baisser aussi le prévu de B-1 de ${eur(500)}`);
+      await expect(lower).not.toBeChecked();
+      await expect(panel.locator('[data-economie-apercu] li')).toHaveText([
+        `Enveloppe : ${eur(11000)} → ${eur(10500)}`,
+        `B-1 Licences : prévu inchangé (${eur(2000)}) ; la ligne porte la trace de l’effet.`,
+      ]);
+      await lower.check();
       await expect(panel.locator('[data-economie-apercu] li')).toHaveText([`Enveloppe : ${eur(11000)} → ${eur(10500)}`, `B-1 Licences : prévu ${eur(2000)} → ${eur(1500)}`]);
     };
     await openRelease();
@@ -137,18 +146,19 @@ test('économie approuvée : constater plus tard, libérer, annuler, réaffecter
     await panel.getByRole('button', { name: 'Confirmer l’effet' }).click();
     await expect(message).toContainText(`Économie libérée : enveloppe baissée à ${eur(10500)} ; prévu de B-1 baissé à ${eur(1500)}.`);
     await expect(decisionC2).toContainText(`−${eur(500)} : économie libérée (B-1) le `);
+    await expect(decisionC2).toContainText(': enveloppe et prévu baissés.');
     await expect(cells('planned')).toHaveText(['Prévu', eur(2000), eur(2500), `+${eur(500)}`, `+${eur(500)}`, eur(0)]);
     await expect(cells('envelope')).toHaveText(['Enveloppe', eur(10000), eur(10500), `+${eur(500)}`, '—', '—']);
     await expect(rowC2).toContainText('Effet déjà posé (économie libérée : B-1) : un second effet est refusé tant que cette trace existe.');
     await expect(choose).toHaveCount(0);
     expect(await amounts()).toEqual({ envelope: 10500, lines: [['B-1', 1500], ['B-2', 1000]] });
-    expect((await savingLinks()).map((l) => l.kind)).toEqual(['changes.released']);
+    expect((await savingLinks()).map((l) => l.kind)).toEqual(['changes.released', 'changes.released_planned']);
     await message.scrollIntoViewIfNeeded();
     await shot(page, 'mandat-x-d2-02-economie-liberee');
 
     // Annuler : tout est remis, la trace retirée ; retour à « à constater plus tard ».
     await section.getByTestId('changes-saving-undo').click();
-    await expect(message).toContainText(`Effet de l’économie annulé : prévu de B-1 remis à ${eur(2000)}. Trace retirée. Enveloppe remise à ${eur(11000)}.`);
+    await expect(message).toContainText(`Effet de l’économie annulé : prévu de B-1 remis à ${eur(2000)}. Traces retirées. Enveloppe remise à ${eur(11000)}.`);
     expect(await amounts()).toEqual(before);
     expect(await savingLinks()).toEqual([]);
     await expect(decisionC2).toContainText('à constater plus tard (par défaut)');
