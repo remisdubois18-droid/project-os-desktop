@@ -85,6 +85,18 @@ describe('EXT-F-3 — jalons dépassés et proches : les lignes du centre de rap
     expect(computeMilestoneWatch([project([vendredi, jeudi])], TODAY, calOf).map((l) => l.ref)).toEqual(['J7']);
   });
 
+  it('frontière « dépassé / proche » : un jalon ou une sortie d’étape prévus aujourd’hui restent « proches » (dépassé = date avant aujourd’hui)', () => {
+    const duJour = item('j0', 'jalon', { le: TODAY, qui: 'Carla Petit' });
+    const veille = item('jv', 'jalon', { le: '2026-12-06' });
+    const phases = { current: 'cadrage', phases: [{ key: 'cadrage', label: 'Cadrage', status: 'active' as const, plannedEnd: TODAY }] };
+    const lines = computeMilestoneWatch([project([duJour, veille], { phases })], TODAY, calOf);
+    expect(lines.map((l) => [l.ref, l.days, l.reason])).toEqual([
+      ['JV', -1, 'overdue'],
+      [null, 0, 'soon'],
+      ['J0', 0, 'soon'],
+    ]);
+  });
+
   it('sortie de l’étape courante dépassée ou proche : une ligne sans élément ; copie partielle : rien', () => {
     const phases = { current: 'cadrage', phases: [{ key: 'cadrage', label: 'Cadrage', status: 'active' as const, plannedEnd: '2026-12-08' }] };
     const lines = computeMilestoneWatch([project([], { phases })], TODAY, calOf);

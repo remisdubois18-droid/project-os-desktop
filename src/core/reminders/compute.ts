@@ -111,6 +111,14 @@ export const MODULE_DEADLINES: readonly ModuleDeadlineEntry[] = [{ needs: 'risks
 
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
+/**
+ * L'élément porte-t-il ce trait (`milestone`, `meeting`) par son type ? Seul prédicat de trait des rappels et des jalons à surveiller, repris
+ * par « Mon travail » (X-F2) pour savoir s'il faut lire les dépendances. Distinct de `isMilestoneType` (Gantt), qui compte aussi un type à seul rôle « date ».
+ */
+export function hasItemTrait(def: MethodDefinition, i: Pick<Item, 'typeKey'>, trait: 'meeting' | 'milestone'): boolean {
+  return !!findType(def, i.typeKey)?.traits.includes(trait);
+}
+
 /** Date d'un jalon ou d'une réunion : rôle « date », sinon « échéance », sinon « début » (une seule lecture, rappels et jalons à surveiller). */
 function plannedDateOf(def: MethodDefinition, i: Item): string | null {
   return roleDate(findType(def, i.typeKey), i.fields, 'date', 'due', 'start');
@@ -156,7 +164,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
       const category = findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
       return category === null || OPEN_STATE_CATEGORIES.includes(category);
     };
-    const hasTrait = (i: Item, trait: 'meeting' | 'milestone') => !!findType(def, i.typeKey)?.traits.includes(trait);
+    const hasTrait = (i: Item, trait: 'meeting' | 'milestone') => hasItemTrait(def, i, trait);
     const dateOf = (i: Item, ...roles: ('due' | 'date' | 'start')[]) => roleDate(findType(def, i.typeKey), i.fields, ...roles);
 
     // 1. En retard : le calcul du tableau de bord, tel quel.
@@ -281,7 +289,7 @@ export function computeMilestoneWatch(
   const commonCalOf = resolveCalendarOf(calendarOf);
   const byProject = new Map(projects.filter((p) => !p.copy).map((p) => [p.id, p]));
   const itemOf = (p: ReminderProject, id: string | null) => (id === null ? undefined : p.items.find((i) => i.id === id && !i.deletedAt && !i.copy));
-  const isMilestone = (p: ReminderProject, i: Item) => !!findType(p.definition, i.typeKey)?.traits.includes('milestone');
+  const isMilestone = (p: ReminderProject, i: Item) => hasItemTrait(p.definition, i, 'milestone');
   const clear = (nature: string | undefined) => nature === undefined || nature === 'real';
   const threatsOf = (projectId: string, itemId: string): MilestoneThreat[] =>
     edges

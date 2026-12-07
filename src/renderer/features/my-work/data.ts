@@ -39,9 +39,8 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { dueThisWeek } from '../../../core/domain/my-work-week';
-import { findType } from '../../../core/domain/method-model';
 import { searchFold } from '../../../core/domain/search-text';
-import { calendarOfPersons, computeMilestoneWatch, type CalendarOfPerson, type MilestoneWatchLine } from '../../../core/reminders/compute';
+import { calendarOfPersons, computeMilestoneWatch, hasItemTrait, type CalendarOfPerson, type MilestoneWatchLine } from '../../../core/reminders/compute';
 import { call, callFor } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { plural } from '../../components/text';
@@ -595,7 +594,7 @@ async function watchOf(
   ctx: WatchContext,
 ): Promise<{ lines: WatchLine[]; unread?: 'rights' | 'error' }> {
   if (project.copy) return { lines: [] };
-  const hasMilestone = items.some((i) => !i.deletedAt && !!findType(def, i.typeKey)?.traits.includes('milestone'));
+  const hasMilestone = items.some((i) => !i.deletedAt && hasItemTrait(def, i, 'milestone'));
   let edges: DependencyEdge[] = [];
   let unread: 'rights' | 'error' | undefined;
   if (hasMilestone) {
