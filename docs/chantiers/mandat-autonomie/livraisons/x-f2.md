@@ -76,11 +76,22 @@ permission « Modifier un objet » … ».
 
 ## Vérifications exécutées
 
-- Rouge sur la base (`src/` remis à `7a2401a84`, essais de la tranche gardés) : e2e `mandat-f-jalons`, `mandat-s33-clavier`,
-  `mandat-s33-petit-ecran`, `mandat-f-trois-profils` : 4 échecs sur 4 (encart absent) ; unitaires : voir le compte de la session.
-- Vert sur la branche : `npm run typecheck` sans erreur ; `npm run lint:boundaries` conforme ; unitaires de la tranche 18 sur 18 ; e2e de la
-  tranche 4 sur 4 et `mandat-f-mon-travail` (X-F1) 1 sur 1 ; voisins : voir le compte de la session.
-- Mutations : voir le compte de la session.
+- Rouge sur la base (`src/` remis à `7a2401a84` par `git stash`, essais de la tranche gardés) : unitaires `tests/unit/mandat-f-jalons.test.ts`
+  et `tests/unit-web/mandat-f-jalons.test.ts` : 17 échecs sur 18 (le seul réussi : « autres appelants : aucune lecture des jours de travail
+  ni des dépendances », vrai aussi avant) ; e2e `mandat-f-jalons`, `mandat-s33-clavier`, `mandat-s33-petit-ecran`, `mandat-f-trois-profils` :
+  4 échecs sur 4 (encart absent).
+- Vert sur la branche : `npm run typecheck` sans erreur ; `npm run lint:boundaries` conforme ; `npm run lint:overlaps` aucun chevauchement ;
+  vitest : les deux fichiers de la tranche et tous les fichiers qui importent `reminders/compute`, `my-work/data`, `my-work/MyWorkPage` ou
+  `sm22-atelier` (plus `a4-rappels-notification`, `reminder`) : **66 fichiers, 729 essais sur 729** ; e2e après construction : les 4 de la
+  tranche et `mandat-f-mon-travail`, `pil-mon-travail`, `ux-mon-travail-liste`, `ux-personnalisation`, `mt-semaine-encart`,
+  `uc08-lecture-limitee`, `pil-champ-personne`, `w4-6-listes-vides`, `t10-comptes-limites`, `pil-voir-tout`, `a4-rappels`,
+  `sm29-petit-ecran` : **25 sur 25**.
+- Mutations (l'essai unitaire rougit à chaque fois, puis restauration ; `git diff -- src/` vide après) : M1 extrémités masquées retenues ;
+  M2 jalon pris par « En retard » ignoré ; M3 amont annulé compté comme menace ; M4 aval non-jalon retenu ; M5 dépendances lues sans le
+  droit ; M6 responsable comparé sans la casse ; M7 mode d'arrivée sans les jalons ; M8 échec des dépendances tu ; M9 encart toujours à la
+  fin ; M10 copie partielle lue. 10 sur 10 rouges. Aucune mutation e2e jouée (coût de construction) : les règles sont tenues par l'unitaire.
+- Parcours d'écran : geste du chef de projet (E jalons, E trois profils) ; panne (U : dépendances et jours de travail en échec ; E : responsable
+  retiré, date effacée) ; accès limité (U et E : compte sans les dépendances, prédécesseur d'un projet illisible ; aucun refus au Journal).
 
 ## Limites et points ouverts
 
