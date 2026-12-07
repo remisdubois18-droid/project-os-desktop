@@ -25,6 +25,13 @@
  * choisies (documents du projet que l'auteur lit, par identifiant, sans contenu). Le rapport d'un point rend ses indicateurs de
  * comité (`pointIndicators` : photographie au jour du point), repris par les fichiers Word et PDF (`pointAnnexBlocks`) et le
  * diaporama (`pointDeckInput` : décisions figées reliées à leurs objets, retards inconnus, aucune colonne « Responsable »).
+ *
+ * MANDAT-AUTONOMIE, tranche l3-4b (D-288 ; L3.8-e, L3.8-d, S31) : `report.update` rattache au point une **édition diffusée** (version
+ * d'un document du projet, relue sous les droits du compte : `documents.list` puis `documents.get`, avant la transaction) et des
+ * **pièces ajoutées après le point** (même contrôle que les pièces de la création, `readablePieces`). Les deux vont dans l'**annexe**
+ * du point (colonne `annex`, migration `reports.0002_point_annex`), à part du cliché qui ne change jamais, en ajout seul, sans nom ;
+ * la même version rattachée deux fois ne change rien (reprise d'un rattachement interrompu). Lecture réduite aux documents lus
+ * (`readableAnnex`). Diffuser n'est pas approuver (Q16, choix de la session) : aucun état du document, aucun visa, aucune décision.
  */
 import { basename } from 'node:path';
 import type { ReportsApi } from '../../../core/contracts/api';
@@ -37,8 +44,11 @@ import {
   type ReportFrozen,
   type ReportFrozenGaps,
   type ReportFrozenRisk,
+  reportAnnexSchema,
   type ProgressReport,
   type ProgressReportSummary,
+  type ReportAnnex,
+  type ReportEdition,
   type ProjectWeather,
   type ReportBudgetTotals,
   type ReportContextValues,
@@ -47,7 +57,7 @@ import {
   type ReportSnapshotItem,
   type WeatherLevel,
 } from '../../../core/contracts/api/reports';
-import type { CommitteeIndicators, ReportFrozenPiece } from '../../../core/contracts/api/reports';
+import { REPORT_EDITIONS_MAX, REPORT_PIECES_MAX, type CommitteeIndicators, type ReportFrozenPiece } from '../../../core/contracts/api/reports';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { computeProgressMeasures, type ProgressMeasures } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
@@ -72,6 +82,7 @@ import {
   pointCommunicationContext,
   pointDeckInput,
   pointIndicators,
+  readableAnnex,
   readableFrozen,
   readableSnapshot,
   renderedBlocks,
@@ -110,6 +121,8 @@ interface Row {
   snapshot: string;
   baseline_id: string | null;
   budget: string | null;
+  /** Tranche l3-4b : annexe JSON (éditions diffusées, pièces ajoutées), ou `NULL`. */
+  annex: string | null;
   created_at: string;
   created_by: string;
   updated_at: string;
@@ -177,6 +190,20 @@ function storedBudget(r: Row): ReportBudgetTotals | null {
   if (r.budget === null) return null;
   try {
     const parsed = reportParams['report.record'].shape.budget.safeParse(JSON.parse(r.budget));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Annexe gardée d'un point (tranche l3-4b) : `null` sans annexe ; une ligne illisible (base abîmée) donne aussi `null`, jamais une
+ * exception (côté prudent : rien n'est affirmé du point).
+ */
+function storedAnnex(r: Row): ReportAnnex | null {
+  if (r.annex === null || r.annex === undefined) return null;
+  try {
+    const parsed = reportAnnexSchema.safeParse(JSON.parse(r.annex));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
@@ -306,7 +333,17 @@ export class ReportService {
       baselineId: this.may('baselines.list', r.project_id) ? r.baseline_id : null,
       budget: this.readsStoredBudget(r.project_id) ? storedBudget(r) : null,
       ...(await this.pointValues(project, r, { ids: readable, scope: reader.scope })),
+      ...this.annexOf(r, readable),
     };
+  }
+
+  /**
+   * Annexe du point réduite au lecteur (tranche l3-4b) : documents qu'il lit (`readable`), nombre de supprimés au seul lecteur de tout le
+   * projet, supprimés compris. Absente (aucune clé) pour un point sans annexe : sa réponse reste celle d'avant.
+   */
+  private annexOf(r: Row, readable: ReadonlySet<string>): { annex?: ReportAnnex } {
+    const stored = storedAnnex(r);
+    return stored ? { annex: readableAnnex(stored, readable, this.readsEachItem(r.project_id, true)) } : {};
   }
 
   /** Sections du rapport que le compte de l'appel lit (décisions à blanc, sans trace) : celles que l'écran enverrait. */
@@ -518,7 +555,10 @@ export class ReportService {
       report: await this.contextOf(project, r, sections, { ids: readable, scope }),
     });
     const indicators = pointIndicators(frozen, snapshot, !whole);
-    return { r, project, frozen, snapshot, indicators, context };
+    // Tranche l3-4b : pièces ajoutées après le point (annexe réduite au lecteur), partie distincte des pièces du point.
+    const stored = storedAnnex(r);
+    const annex = stored ? readableAnnex(stored, readable, whole) : null;
+    return { r, project, frozen, snapshot, indicators, context, annex };
   }
 
   private written(target: ExportTarget, bytes: Buffer, failure: string): ReportExport {
@@ -538,10 +578,10 @@ export class ReportService {
       example: 'C:\\Users\\vous\\Documents\\rapport.docx',
       extension: '.docx',
     });
-    const { project, context, frozen, indicators } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
+    const { project, context, frozen, indicators, annex } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
     const rendered = renderedBlocks(await this.reportTemplate(project.id), context);
-    // Tranche l3-4 : indicateurs de comité et pièces du point à la suite du texte (même ajout que le PDF).
-    const blocks = [...rendered.blocks, ...pointAnnexBlocks(indicators, frozen)];
+    // Tranche l3-4 : indicateurs de comité et pièces du point à la suite du texte (même ajout que le PDF) ; l3-4b : pièces ajoutées.
+    const blocks = [...rendered.blocks, ...pointAnnexBlocks(indicators, frozen, annex)];
     return this.written(target, packageBytes(minimalPackageParts(documentXmlOf(toLibraryBlocks(rendered.subject, blocks)))), 'Le rapport n’a pas pu être écrit à cet emplacement.');
   }
 
@@ -557,11 +597,11 @@ export class ReportService {
       example: 'C:\\Users\\vous\\Documents\\comite.pptx',
       extension: '.pptx',
     });
-    const { r, project, frozen, snapshot, indicators, context } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
+    const { r, project, frozen, snapshot, indicators, context, annex } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
     const projectLabel = project.code ? `${project.code} — ${project.name}` : project.name;
     // Relecture R5 et tranche l3-4 : aucun nom gardé (pas de colonne « Responsable ») ; retards inconnus ou limités : « à compléter » ;
     // décisions figées du point reliées à leurs objets (L2bis-B9) ; indicateurs de comité et pièces du point.
-    const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, ...pointDeckInput(frozen, snapshot, indicators) });
+    const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, ...pointDeckInput(frozen, snapshot, indicators, annex) });
     return this.written(target, packageBytes(buildDeck(slides)), 'Le diaporama n’a pas pu être écrit à cet emplacement.');
   }
 
@@ -578,9 +618,9 @@ export class ReportService {
       example: 'C:\\Users\\vous\\Documents\\rapport.pdf',
       extension: '.pdf',
     });
-    const { project, context, frozen, indicators } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
+    const { project, context, frozen, indicators, annex } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
     const rendered = renderedBlocks(await this.reportTemplate(project.id), context);
-    const doc = reportPrintDocument(rendered.subject, [...rendered.blocks, ...pointAnnexBlocks(indicators, frozen)], printedBy(new Date()));
+    const doc = reportPrintDocument(rendered.subject, [...rendered.blocks, ...pointAnnexBlocks(indicators, frozen, annex)], printedBy(new Date()));
     // Bornes du document imprimable (lignes, cellules, octets) contrôlées par `printHtml` avant tout appel au port.
     const pdf = Buffer.from(await this.print.htmlToPdf(printHtml(doc), { orientation: 'portrait', pageSize: 'A4' }));
     if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression du rapport n’a pas produit un PDF ; rien n’a été écrit.');
@@ -612,7 +652,7 @@ export class ReportService {
     const baselineId = await this.latestBaselineId(project);
     const budget = await this.budgetTotals(project);
     // Tranche l3-4 (L3.8-d) : pièces choisies, vérifiées avant toute écriture (documents du projet que l'auteur lit).
-    const pieces = await this.piecesAtCreation(project, p.pieces ?? []);
+    const pieces = await this.readablePieces(project, p.pieces ?? []);
     // Tranche l3-1 (L3.8-b) : valeurs du rapport au jour du point, sous les droits de l'auteur, sans aucun nom.
     const frozen = buildReportFrozen(this.s.projects.methodOf(project), items, {
       reportDate: input.value.reportDate,
@@ -659,15 +699,27 @@ export class ReportService {
   }
 
   /**
-   * Pièces d'un point (tranche l3-4, L3.8-d) : chaque identifiant doit être un document du projet que l'auteur lit — `documents.list`
-   * (archivés compris, lecture décidée à blanc), qui ne rend que les documents non supprimés dont il lit l'élément. Sinon : refus
+   * Documents du projet que le compte lit (tranches l3-4 et l3-4b) : `documents.list` (archivés compris, lecture décidée à blanc), qui
+   * ne rend que les documents non supprimés dont il lit l'élément. Sans cette lecture : refus clair (`path` : le paramètre contrôlé),
+   * rien n'est enregistré, aucun refus inscrit.
+   */
+  private async readableDocuments(project: Project, path: string, what: string) {
+    if (!this.may('documents.list', project.id)) {
+      const message = `Votre compte ne lit pas les documents de ce projet : ${what}. Rien n’a été enregistré.`;
+      throw new PosError('VALIDATION', message, [{ path, message }]);
+    }
+    return new Map((await this.app.call('documents.list', { projectId: project.id, includeArchived: true })).map((d) => [d.item.id, d]));
+  }
+
+  /**
+   * Pièces d'un point (tranche l3-4, L3.8-d ; l3-4b, pièces ajoutées après le point) : **seule** fonction de contrôle, pour `create`
+   * comme pour `update`. Chaque identifiant doit être un document du projet que le compte lit (`readableDocuments`) ; sinon : refus
    * clair, rien n'est enregistré. Gardées : référence, titre et version courante ; aucun contenu.
    */
-  private async piecesAtCreation(project: Project, ids: readonly string[]): Promise<ReportFrozenPiece[]> {
+  private async readablePieces(project: Project, ids: readonly string[], path = 'pieces'): Promise<ReportFrozenPiece[]> {
     if (ids.length === 0) return [];
-    const refuse = (message: string) => new PosError('VALIDATION', message, [{ path: 'pieces', message }]);
-    if (!this.may('documents.list', project.id)) throw refuse('Votre compte ne lit pas les documents de ce projet : aucune pièce ne peut être liée au point. Rien n’a été enregistré.');
-    const docs = new Map((await this.app.call('documents.list', { projectId: project.id, includeArchived: true })).map((d) => [d.item.id, d]));
+    const refuse = (message: string) => new PosError('VALIDATION', message, [{ path, message }]);
+    const docs = await this.readableDocuments(project, path, 'aucune pièce ne peut être liée au point');
     return ids.map((id) => {
       const d = docs.get(id);
       if (!d) throw refuse('Une pièce choisie n’est plus un document lisible de ce projet (supprimée, ou non lue par votre compte). Rien n’a été enregistré.');
@@ -745,37 +797,101 @@ export class ReportService {
     });
   }
 
-  /** Change la météo et le commentaire (jamais le cliché) ; `rev` lue, sinon `CONFLICT` (règle de révision commune). */
-  update(id: string, weather: WeatherLevel, weatherNote: string, rev: number): ProgressReportSummary {
+  /**
+   * Édition diffusée à rattacher (tranche l3-4b, L3.8-e), relue **avant** la transaction sous les droits du compte : le document est un
+   * document du projet qu'il lit (`documents.list`, comme une pièce), puis la version est relue (`documents.get`) : numéro, nom du
+   * fichier, empreinte, taille et date. Version inconnue ou fichier altéré : refus clair, rien n'est écrit. Aucun état, aucun visa.
+   */
+  private async editionOf(project: Project, e: { documentId: string; versionId: string }): Promise<ReportEdition> {
+    const refuse = (message: string) => new PosError('VALIDATION', message, [{ path: 'edition', message }]);
+    const docs = await this.readableDocuments(project, 'edition', 'l’édition ne peut pas être rattachée au point');
+    if (!docs.has(e.documentId)) throw refuse('Le document de l’édition n’est plus un document lisible de ce projet (supprimé, ou non lu par votre compte). Rien n’a été enregistré.');
+    const detail = await this.app.call('documents.get', { documentId: e.documentId });
+    const v = detail.versions.find((x) => x.id === e.versionId);
+    if (!v) throw refuse('Cette version n’existe pas dans ce document : l’édition n’est pas rattachée. Rien n’a été enregistré.');
+    if (!v.intact) throw refuse('Le fichier de cette version a disparu ou a été altéré : l’édition n’est pas rattachée. Rien n’a été enregistré.');
+    return { documentId: e.documentId, versionId: v.id, version: v.version, fileName: v.fileName, sha256: v.sha256, size: v.size, at: v.createdAt };
+  }
+
+  /**
+   * Change la météo et le commentaire (jamais le cliché) ; `rev` lue, sinon `CONFLICT` (règle de révision commune).
+   * Tranche l3-4b : rattache aussi une édition diffusée (`edition`) et des pièces ajoutées après le point (`addedPieces`) à l'annexe du
+   * point, en ajout seul. Contrôles des documents **avant** la transaction (lectures sous les droits du compte) ; une pièce figée à la
+   * création est refusée ; une version ou une pièce déjà rattachée ne change rien : rejouée sans autre changement, la demande rend le
+   * point tel quel, sans contrôle de la révision (reprise d'un rattachement dont la réponse a été perdue).
+   */
+  async update(id: string, weather: WeatherLevel, weatherNote: string, rev: number, extra: { edition?: { documentId: string; versionId: string } | undefined; addedPieces?: readonly string[] | undefined } = {}): Promise<ProgressReportSummary> {
+    const annexWanted = !!extra.edition || (extra.addedPieces?.length ?? 0) > 0;
+    let edition: ReportEdition | null = null;
+    let added: ReportFrozenPiece[] = [];
+    if (annexWanted) {
+      const pre = this.row(id);
+      const project = this.s.projects.get(pre.project_id);
+      this.s.projects.assertWritable(project);
+      const frozen = new Set((storedSnapshot(pre).frozen?.pieces ?? []).map((x) => x.id));
+      const again = (extra.addedPieces ?? []).filter((x) => frozen.has(x));
+      if (again.length > 0) {
+        const message = 'Une pièce choisie est déjà une pièce du point, figée à sa création : elle n’est pas ajoutée une seconde fois. Rien n’a été enregistré.';
+        throw new PosError('VALIDATION', message, [{ path: 'addedPieces', message }]);
+      }
+      if (extra.edition) edition = await this.editionOf(project, extra.edition);
+      added = await this.readablePieces(project, extra.addedPieces ?? [], 'addedPieces');
+    }
     return this.s.tx(() => {
       const before = this.row(id);
       this.s.projects.assertWritable(this.s.projects.get(before.project_id));
       const input = validateReportInput({ reportDate: before.report_date, weather, weatherNote });
       if (!input.ok) throw new PosError('VALIDATION', input.message, [{ path: input.field, message: input.message }]);
-      if (rev !== Number(before.rev)) {
-        throw new PosError('CONFLICT', 'Ce point d’avancement a été modifié entre-temps : rechargez-le avant d’enregistrer.', { currentRev: Number(before.rev) });
-      }
       const after = input.value;
+      const old = storedAnnex(before) ?? { editions: [], addedPieces: [] };
+      const editions = edition && !old.editions.some((e) => e.versionId === edition.versionId) ? [...old.editions, edition] : old.editions;
+      const known = new Set(old.addedPieces.map((x) => x.id));
+      const addedPieces = [...old.addedPieces, ...added.filter((x) => !known.has(x.id))];
       const changes = [
         ...(before.weather !== after.weather ? [{ field: 'weather', before: before.weather, after: after.weather }] : []),
         ...(before.weather_note !== after.weatherNote ? [{ field: 'weatherNote', before: before.weather_note, after: after.weatherNote }] : []),
+        ...(editions.length !== old.editions.length ? [{ field: 'editions', before: old.editions.length, after: editions.length }] : []),
+        ...(addedPieces.length !== old.addedPieces.length ? [{ field: 'addedPieces', before: old.addedPieces.length, after: addedPieces.length }] : []),
       ];
+      // Tranche l3-4b : édition ou pièces déjà rattachées et rien d'autre à changer — reprise sans effet, sans contrôle de révision.
+      if (annexWanted && changes.length === 0) return toSummary(before);
+      if (rev !== Number(before.rev)) {
+        throw new PosError('CONFLICT', 'Ce point d’avancement a été modifié entre-temps : rechargez-le avant d’enregistrer.', { currentRev: Number(before.rev) });
+      }
       if (changes.length === 0) return toSummary(before);
+      const frozenCount = storedSnapshot(before).frozen?.pieces?.length ?? 0;
+      if (frozenCount + addedPieces.length > REPORT_PIECES_MAX) {
+        const message = `Un point garde ${REPORT_PIECES_MAX} pièces au plus, pièces du point et pièces ajoutées comprises. Rien n’a été enregistré.`;
+        throw new PosError('VALIDATION', message, [{ path: 'addedPieces', message }]);
+      }
+      if (editions.length > REPORT_EDITIONS_MAX) {
+        const message = `Un point garde ${REPORT_EDITIONS_MAX} éditions diffusées au plus. Rien n’a été enregistré.`;
+        throw new PosError('VALIDATION', message, [{ path: 'edition', message }]);
+      }
+      const annex = editions !== old.editions || addedPieces.length !== old.addedPieces.length ? JSON.stringify(reportAnnexSchema.parse({ editions, addedPieces })) : before.annex;
       this.s.db.run(
-        'UPDATE progress_reports SET weather = ?, weather_note = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        'UPDATE progress_reports SET weather = ?, weather_note = ?, annex = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         after.weather,
         after.weatherNote,
+        annex,
         this.s.now(),
         this.s.actor.name,
         id,
       );
+      const day = formatDateFr(before.report_date);
+      const what =
+        editions.length !== old.editions.length
+          ? `édition diffusée rattachée (version ${editions[editions.length - 1]!.version})`
+          : addedPieces.length !== old.addedPieces.length
+            ? `${addedPieces.length - old.addedPieces.length === 1 ? 'pièce ajoutée' : 'pièces ajoutées'} après le point`
+            : `météo « ${WEATHER_DISPLAY[after.weather].label} »`;
       this.s.record({
         projectId: before.project_id,
         entityKind: ENTITY,
         entityId: id,
         action: 'updated',
         changes,
-        data: { ref: REF, title: formatDateFr(before.report_date), summary: `Point d’avancement du ${formatDateFr(before.report_date)} : météo « ${WEATHER_DISPLAY[after.weather].label} »` },
+        data: { ref: REF, title: day, summary: `Point d’avancement du ${day} : ${what}` },
       });
       return toSummary(this.row(id));
     });

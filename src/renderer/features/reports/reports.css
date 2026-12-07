@@ -18,3 +18,8 @@
 .weather-tag.weather-bad { background: var(--danger-soft); color: var(--danger-text); border-color: var(--danger-border); }
 .weather-current { font-size: 1.1rem; margin: 4px 0; }
 .weather-card { display: grid; gap: 2px; }
+/* Tranche l3-4b : fenêtre « Diffuser… », éditions diffusées et pièces ajoutées après le point. */
+.report-diffuse { display: grid; gap: 8px; }
+.report-diffuse-kinds { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
+.report-diffuse-kinds legend { font-weight: 600; color: var(--text-2); padding: 0 4px; }
+[data-report-editions] li, [data-report-added-pieces] li { overflow-wrap: anywhere; }

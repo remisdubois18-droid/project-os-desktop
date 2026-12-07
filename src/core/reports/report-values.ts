@@ -23,6 +23,10 @@
  * - `pointDeckInput` remplace l'adaptation après coup du diaporama d'un point : retards inconnus, colonne « Responsable »,
  *   décisions figées reliées à leurs objets, indicateurs et pièces passent par les options de `reportDeckSlides` ;
  * - `pointAnnexBlocks` : indicateurs et pièces du point ajoutés au texte des fichiers Word et PDF (même texte pour les deux).
+ *
+ * MANDAT-AUTONOMIE, tranche l3-4b (D-288 ; L3.8-e, L3.8-d, S31) : `readableAnnex` réduit l'annexe d'un point (éditions diffusées,
+ * pièces ajoutées après le point) aux documents que le lecteur lit, par la règle des pièces figées (`readableFrozen`) ; les pièces
+ * ajoutées entrent dans le Word, le PDF (`pointAnnexBlocks`) et le diaporama (`pointDeckInput`) sous « Pièces ajoutées après le point ».
  */
 import { buildCommunicationContext, type ContextInput, type ContextRisk } from '../communications/context';
 import { TO_COMPLETE, type CommunicationContext } from '../communications/model';
@@ -31,6 +35,7 @@ import type {
   CommitteeIndicator,
   CommitteeIndicators,
   ProgressReportSummary,
+  ReportAnnex,
   ReportBudgetTotals,
   ReportContextValues,
   ReportFrozen,
@@ -48,7 +53,7 @@ import { workdayGap } from '../domain/workday-spans';
 import type { WorkCalendar } from '../domain/workdays';
 import { formatAmount } from '../finance/format';
 import { unknownRemainingText } from '../timesheets/summary';
-import { pieceLines, type ReportDeckInput } from './deck';
+import { ADDED_PIECES_TITLE, pieceLines, type ReportDeckInput } from './deck';
 import { sinceLastReport, type ReportScope } from './since';
 import { weatherText } from './weather';
 
@@ -211,6 +216,23 @@ export function readableFrozen(
     ...(removed > 0 ? { piecesRemoved: removed } : {}),
   };
 }
+
+/**
+ * Annexe d'un point réduite à ce que le lecteur lit (tranche l3-4b) : éditions et pièces ajoutées dont le document est un élément qu'il
+ * lit (`readable`, `items.list` sous ses droits : même règle que les pièces figées de `readableFrozen`). Au seul lecteur qui lit chaque
+ * élément du projet, supprimés compris (`whole`), le nombre d'éditions et de pièces ajoutées dont le document a été supprimé depuis,
+ * sans titre ; tout autre lecteur n'en apprend rien (dire qu'une édition manque révélerait une suppression qu'il ne voit pas).
+ */
+export function readableAnnex(a: ReportAnnex, readable: ReadonlySet<string>, whole: boolean): ReportAnnex {
+  const editions = a.editions.filter((e) => readable.has(e.documentId));
+  const addedPieces = a.addedPieces.filter((x) => readable.has(x.id));
+  const editionsRemoved = whole ? a.editions.length - editions.length : 0;
+  const addedPiecesRemoved = whole ? a.addedPieces.length - addedPieces.length : 0;
+  return { editions, addedPieces, ...(editionsRemoved > 0 ? { editionsRemoved } : {}), ...(addedPiecesRemoved > 0 ? { addedPiecesRemoved } : {}) };
+}
+
+/** Éditions diffusées supprimées depuis (tranche l3-4b) : « 1 édition supprimée », sans titre. */
+export const removedEditionsText = (n: number) => plural(n, 'édition supprimée', 'éditions supprimées');
 
 /** Éléments terminés par type du point, comptés sur un cliché (règle unique `progressOfType`) ; types sans élément omis. */
 function countedProgress(f: ReportFrozen, snapshot: readonly ReportSnapshotItem[]): TypeProgress[] {
@@ -421,7 +443,9 @@ export function pointDeckInput(
   f: ReportFrozen | null,
   snapshot: readonly ReportSnapshotItem[],
   indicators: CommitteeIndicators | null,
-): Pick<ReportDeckInput, 'overdue' | 'assigneeColumn' | 'decisions' | 'pointValues' | 'indicators' | 'pieces' | 'piecesRemoved'> {
+  /** Tranche l3-4b : annexe du point réduite au lecteur (pièces ajoutées après le point) ; absente : aucune. */
+  annex?: ReportAnnex | null,
+): Pick<ReportDeckInput, 'overdue' | 'assigneeColumn' | 'decisions' | 'pointValues' | 'indicators' | 'pieces' | 'piecesRemoved' | 'addedPieces' | 'addedPiecesRemoved'> {
   const c = f ? frozenCockpit(f, snapshot) : null;
   const known = (part: ReportFrozenPart) => !!f && !f.incompleteParts.includes(part);
   return {
@@ -432,6 +456,8 @@ export function pointDeckInput(
     indicators,
     pieces: f?.pieces,
     piecesRemoved: f?.piecesRemoved,
+    addedPieces: annex?.addedPieces,
+    addedPiecesRemoved: annex?.addedPiecesRemoved,
   };
 }
 
@@ -440,7 +466,12 @@ export function pointDeckInput(
  * point) et pièces du point, avec le nombre de pièces supprimées depuis (relecture R3). Rien pour un point sans indicateurs ni
  * pièces (historique incomplet : la mention suffit).
  */
-export function pointAnnexBlocks(indicators: CommitteeIndicators | null, frozen: Pick<ReportFrozen, 'pieces' | 'piecesRemoved'> | null): Block[] {
+export function pointAnnexBlocks(
+  indicators: CommitteeIndicators | null,
+  frozen: Pick<ReportFrozen, 'pieces' | 'piecesRemoved'> | null,
+  /** Tranche l3-4b : annexe du point réduite au lecteur ; ses pièces ajoutées forment une partie distinte, après les pièces du point. */
+  annex?: Pick<ReportAnnex, 'addedPieces' | 'addedPiecesRemoved'> | null,
+): Block[] {
   const out: Block[] = [];
   if (indicators && (indicators.indicators.length > 0 || indicators.notes.length > 0)) {
     out.push({ type: 'heading', text: `Indicateurs du comité — ${photographTitle(indicators.asOf).toLowerCase()}` });
@@ -451,6 +482,11 @@ export function pointAnnexBlocks(indicators: CommitteeIndicators | null, frozen:
   if (pieces.length > 0) {
     out.push({ type: 'heading', text: 'Pièces du point' });
     out.push({ type: 'bullets', items: pieces });
+  }
+  const added = pieceLines(annex?.addedPieces, annex?.addedPiecesRemoved);
+  if (added.length > 0) {
+    out.push({ type: 'heading', text: ADDED_PIECES_TITLE });
+    out.push({ type: 'bullets', items: added });
   }
   return out;
 }
