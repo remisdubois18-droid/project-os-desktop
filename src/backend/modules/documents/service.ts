@@ -4106,23 +4106,43 @@ export class DocumentService {
   }
 
   /**
-   * `documents.saveNativeVersion` : modèle de `saveDiagramVersion` (relevé d'une copie modifiée hors application d'abord, refus
-   * `CONFLICT` sur `baseVersion`, une transaction, opération « enregistrer une version »). Le fichier est le paquet de la version
-   * de départ dont seule la partie principale est réécrite (`applyNativeEdits`) ; texte de recherche lu par l'adaptateur DOCX.
+   * Relecture R1 : la copie de travail modifiée hors de Project OS (éditeur du poste) pendant la saisie a été relevée comme version
+   * `recorded` (opération « Relire » à part, lancée par le gestionnaire avant l'enregistrement) : c'est une version concurrente.
+   * Le brouillon n'est pas enregistré par-dessus (il repartirait de la version de départ et la version courante perdrait la
+   * modification) : refus `CONFLICT` avec `latestVersion`, qui ouvre la reprise de l'écran (voir la version, enregistrer le
+   * brouillon après elle, ou l'abandonner).
+   */
+  nativeExternalConflict(baseVersion: number, recorded: number): PosError {
+    return new PosError(
+      'CONFLICT',
+      `La copie de travail de ce document a été modifiée hors de Project OS (éditeur du poste) : cette modification vient d’être enregistrée comme version ${recorded}. Votre brouillon n’a pas été enregistré : il est gardé à l’écran ; comparez avec la version ${recorded}, puis enregistrez-le comme version suivante ou abandonnez-le.`,
+      { baseVersion, latestVersion: recorded, external: true },
+    );
+  }
+
+  /**
+   * `documents.saveNativeVersion` : modèle de `saveDiagramVersion` (refus `CONFLICT` sur `baseVersion`, une transaction, opération
+   * « enregistrer une version »). Une copie de travail modifiée hors application est relevée d'abord par le gestionnaire, comme
+   * version à part (`nativeExternalConflict`) ; si elle change encore entre ce relevé et l'enregistrement, rien n'est écrit (refus
+   * `CONFLICT`, à réessayer). Le fichier est le paquet de la version de départ dont seule la partie principale est réécrite
+   * (`applyNativeEdits`) ; texte de recherche lu par l'adaptateur DOCX.
    */
   saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined }): DocumentDetail {
     const written: string[] = [];
-    const discard: string[] = [];
     try {
+      // Copie de travail relue (refus si elle est illisible, verrouillée par un éditeur) : elle sera remplacée par la version.
       const releve = this.prepareReleve(p.documentId, 'refuse');
-      if (releve) discard.push(releve.staged.path);
+      if (releve) removeTemp(releve.staged.path);
       this.inOneInstant(() => {
         const c = this.docContext(p.documentId);
         this.assertDocWritable(c);
         if (!c.details || extname(c.details.working_path).toLowerCase() !== '.docx') {
           throw new PosError('VALIDATION', 'Ce document n’est pas un document Word (.docx) : il ne se modifie pas dans Project OS.');
         }
-        let next = this.nextVersion(c.item.id);
+        if (releve) {
+          throw new PosError('CONFLICT', 'La copie de travail de ce document vient d’être modifiée hors de Project OS (éditeur du poste) : rien n’a été enregistré. Votre brouillon est gardé à l’écran : enregistrez-le de nouveau ; la modification faite hors de Project OS sera d’abord enregistrée comme version à part.', { baseVersion: p.baseVersion });
+        }
+        const next = this.nextVersion(c.item.id);
         const latest = next - 1;
         if (!Number.isInteger(p.baseVersion) || p.baseVersion !== latest) {
           const by = this.versionRows(c.item.id).find((r) => Number(r.version) === latest)?.created_by;
@@ -4144,21 +4164,17 @@ export class DocumentService {
         const xml = nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks));
         const content = packageBytes(entries.map((e) => (e === main ? { name: e.name, data: encodeLike(e, xml) } : e)), ['[Content_Types].xml']);
         const text = this.nativeText(content);
-        const plans: VersionPlan[] = [];
-        if (releve) plans.push(this.planFileVersion(c.item, c.details, releve.staged, 'external', releve.text, releve.note, next++));
         const origin = sourceNumber === latest ? 'Modifiée dans Project OS' : `Modifiée dans Project OS à partir de la version ${sourceNumber}`;
-        plans.push(this.planFileVersion(c.item, c.details, content, 'imported', text, [origin, p.note].filter(Boolean).join(' — '), next));
+        const plans: VersionPlan[] = [this.planFileVersion(c.item, c.details, content, 'imported', text, [origin, p.note].filter(Boolean).join(' — '), next)];
         this.declareVersions(c.project.id, c.item.id, plans);
         for (const plan of plans) this.writeVersion(plan, c.details, written);
-        if (releve) this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plans[0]!.number}`, { ref: c.item.ref, version: plans[0]!.number });
-        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_edited', `Version ${next} modifiée dans Project OS`, { ref: c.item.ref, version: next, from: sourceNumber });
+        // Action d'historique existante (comme `saveDiagramVersion`) : connue du filtrage des lecteurs partiels (relecture R6).
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${next} modifiée dans Project OS`, { ref: c.item.ref, version: next, from: sourceNumber });
       });
       return this.get(p.documentId);
     } catch (e) {
       for (const f of written) removeQuietly(f);
       throw e;
-    } finally {
-      for (const f of discard) removeTemp(f);
     }
   }
 

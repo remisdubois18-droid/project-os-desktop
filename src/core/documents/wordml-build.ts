@@ -25,28 +25,44 @@ const para = (runs: string, pPr = '') => `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` :
 const cell = (content: string, width: number) => `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/></w:tcPr>${content}</w:tc>`;
 const border = (side: string) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="808080"/>`;
 
+/**
+ * Mises en forme de caractères de chaque genre de paragraphe, espacement des titres et intertitres : une seule règle pour les
+ * deux écrivains (`block` pour la bibliothèque, `nativeBlockXml` pour l'éditeur natif ; D-288, relecture R5).
+ */
+export const NATIVE_RUN_PROPS = { title: '<w:b/><w:sz w:val="32"/>', heading: '<w:b/><w:sz w:val="26"/>', label: '<w:b/>', plain: '' } as const;
+/** Espacement de paragraphe de chaque genre ; absent pour un champ et un paragraphe. */
+export const NATIVE_SPACING = { title: { after: '240' }, heading: { before: '240', after: '120' } } as const;
+
+const spacingProps = (s: { before?: string; after?: string }) => `<w:spacing${s.before ? ` w:before="${s.before}"` : ''}${s.after ? ` w:after="${s.after}"` : ''}/>`;
+
+/**
+ * Tableau à bordures fines, largeur répartie, suivi d'un paragraphe vide (règle commune aux deux écrivains) : `rows[0]` est la
+ * ligne d'en-tête ; chaque cellule est son paragraphe déjà écrit.
+ */
+function tableXml(columnCount: number, rows: readonly (readonly string[])[]): string {
+  const width = Math.floor(9000 / Math.max(1, columnCount));
+  const borders = `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders>`;
+  return (
+    `<w:tbl><w:tblPr><w:tblW w:w="${width * columnCount}" w:type="dxa"/>${borders}</w:tblPr>` +
+    `<w:tblGrid>${Array.from({ length: columnCount }, () => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>` +
+    rows.map((r) => `<w:tr>${r.map((content) => cell(content, width)).join('')}</w:tr>`).join('') +
+    `</w:tbl>` +
+    para('')
+  );
+}
+
 function block(b: LibraryBlock): string {
   switch (b.kind) {
     case 'title':
-      return para(run(b.text, '<w:b/><w:sz w:val="32"/>'), '<w:spacing w:after="240"/>');
+      return para(run(b.text, NATIVE_RUN_PROPS.title), spacingProps(NATIVE_SPACING.title));
     case 'heading':
-      return para(run(b.text, '<w:b/><w:sz w:val="26"/>'), '<w:spacing w:before="240" w:after="120"/>');
+      return para(run(b.text, NATIVE_RUN_PROPS.heading), spacingProps(NATIVE_SPACING.heading));
     case 'field':
-      return para(run(`${b.label} : `, '<w:b/>') + run(b.text));
+      return para(run(`${b.label} : `, NATIVE_RUN_PROPS.label) + run(b.text, NATIVE_RUN_PROPS.plain));
     case 'text':
-      return para(run(b.text));
-    case 'table': {
-      const width = Math.floor(9000 / b.columns.length);
-      const borders = `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders>`;
-      return (
-        `<w:tbl><w:tblPr><w:tblW w:w="${width * b.columns.length}" w:type="dxa"/>${borders}</w:tblPr>` +
-        `<w:tblGrid>${b.columns.map(() => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>` +
-        `<w:tr>${b.columns.map((c) => cell(para(run(c.header, '<w:b/>')), width)).join('')}</w:tr>` +
-        `<w:tr>${b.columns.map((c) => cell(para(run(`{{${b.list}.${c.column}}}`)), width)).join('')}</w:tr>` +
-        `</w:tbl>` +
-        para('')
-      );
-    }
+      return para(run(b.text, NATIVE_RUN_PROPS.plain));
+    case 'table':
+      return tableXml(b.columns.length, [b.columns.map((c) => para(run(c.header, NATIVE_RUN_PROPS.label))), b.columns.map((c) => para(run(`{{${b.list}.${c.column}}}`, NATIVE_RUN_PROPS.plain)))]);
   }
 }
 
@@ -85,6 +101,8 @@ export interface NativeSegment {
   tag: string | null;
   alias: string | null;
   marker: boolean;
+  /** Identifiant du contrôle de contenu (`w:id`, posé par la génération) : recopié tel quel à la réécriture (relecture R2). */
+  id?: string;
 }
 
 /** Passage d'un paragraphe libre mis en forme (une seule mise en forme par passage). */
@@ -103,11 +121,6 @@ export type NativeWriteBlock =
   | { kind: 'text'; segments: NativeSegment[] }
   | { kind: 'rich'; runs: NativeRun[] }
   | { kind: 'table'; columns: string[]; rows: NativeSegment[][][] };
-
-/** Mises en forme de caractères de chaque genre de paragraphe : celles de `block` (une seule règle pour les deux écrivains). */
-export const NATIVE_RUN_PROPS = { title: '<w:b/><w:sz w:val="32"/>', heading: '<w:b/><w:sz w:val="26"/>', label: '<w:b/>', plain: '' } as const;
-/** Espacement de paragraphe de chaque genre (celui de `block`) ; absent pour un champ et un paragraphe. */
-export const NATIVE_SPACING = { title: { after: '240' }, heading: { before: '240', after: '120' } } as const;
 
 const HIGHLIGHT = '<w:highlight w:val="yellow"/>';
 const RUN_FORMAT: Record<NativeRun['kind'], string> = { text: '', strong: '<w:b/>', em: '<w:i/>', u: '<w:u w:val="single"/>' };
@@ -140,13 +153,13 @@ export function nativeSegmentsXml(segments: readonly NativeSegment[], rPr: strin
     .map((s) => {
       if (s.tag === null) return s.text ? textRuns(s.text, rPr) : '';
       const props = s.marker ? withHighlight(rPr) : rPr;
-      const sdtPr = `${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}${s.alias !== null ? `<w:alias w:val="${escapeXml(s.alias.slice(0, 250))}"/>` : ''}<w:tag w:val="${escapeXml(s.tag)}"/>`;
+      const sdtPr = `${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}${s.alias !== null ? `<w:alias w:val="${escapeXml(s.alias.slice(0, 250))}"/>` : ''}<w:tag w:val="${escapeXml(s.tag)}"/>${s.id !== undefined ? `<w:id w:val="${escapeXml(s.id)}"/>` : ''}`;
       return `<w:sdt><w:sdtPr>${sdtPr}</w:sdtPr><w:sdtContent>${textRuns(s.text, props)}</w:sdtContent></w:sdt>`;
     })
     .join('');
 }
 
-const spacingXml = (s: { before?: string; after?: string }) => `<w:pPr><w:spacing${s.before ? ` w:before="${s.before}"` : ''}${s.after ? ` w:after="${s.after}"` : ''}/></w:pPr>`;
+const spacingXml = (s: { before?: string; after?: string }) => `<w:pPr>${spacingProps(s)}</w:pPr>`;
 
 /** Paragraphe d'une cellule (en-tête en gras, cellule de données sans mise en forme). */
 export function nativeCellParagraphXml(segments: readonly NativeSegment[], header: boolean): string {
@@ -170,16 +183,8 @@ export function nativeBlockXml(b: NativeWriteBlock): string {
     case 'rich':
       return `<w:p>${b.runs.map((r) => (r.text ? textRuns(r.text, RUN_FORMAT[r.kind]) : '')).join('')}</w:p>`;
     case 'table': {
-      const width = Math.floor(9000 / Math.max(1, b.columns.length));
-      const borders = `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders>`;
       const plainCell = (text: string): NativeSegment[] => [{ text, tag: null, alias: null, marker: false }];
-      return (
-        `<w:tbl><w:tblPr><w:tblW w:w="${width * b.columns.length}" w:type="dxa"/>${borders}</w:tblPr>` +
-        `<w:tblGrid>${b.columns.map(() => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>` +
-        `<w:tr>${b.columns.map((c) => cell(nativeCellParagraphXml(plainCell(c), true), width)).join('')}</w:tr>` +
-        b.rows.map((r) => `<w:tr>${b.columns.map((_, i) => cell(nativeCellParagraphXml(r[i] ?? [], false), width)).join('')}</w:tr>`).join('') +
-        `</w:tbl><w:p></w:p>`
-      );
+      return tableXml(b.columns.length, [b.columns.map((c) => nativeCellParagraphXml(plainCell(c), true)), ...b.rows.map((r) => b.columns.map((_, i) => nativeCellParagraphXml(r[i] ?? [], false)))]);
     }
   }
 }
