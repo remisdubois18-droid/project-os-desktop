@@ -9,6 +9,7 @@ import { findState, findType, findWorkflow, roleDate } from './method-model';
 import { evaluateRules } from './rules';
 import { OPEN_STATE_CATEGORIES } from './dashboard';
 import { resolveFinanceConfig } from '../finance/config';
+import { formatAmount, roundAmount } from '../finance/format';
 import { otherUnitEstimatesText, otherUnitText, timesheetMeasures, unknownRemainingText, type TimesheetMeasuresInput } from '../timesheets';
 import { computeWbsRollups, WBS_NO_LOAD_TEXT } from './wbs-rollup';
 import { buildWbsTree } from './wbs-tree';
@@ -203,6 +204,14 @@ export function measureUnitMismatchText(timesUnit: string, loadUnit: string): st
   return `Les temps sont comptés en « ${timesUnit} », la charge prévue en « ${loadUnit} » : unités différentes, ni comparées ni converties.`;
 }
 
+/**
+ * La base de la part (règle des cumuls du découpage) diffère du prévu de l'onglet « Temps » (qui additionne tous les éléments, parents
+ * compris), d'où vient le reste à faire : les deux périmètres sont dits côte à côte.
+ */
+export function measureBasisText(sharePlanned: number, timesPlanned: number, unit: string): string {
+  return `La part se compte sur ${formatAmount(sharePlanned)} ${unit} prévus (un parent dont des sous-éléments sont chargés compte pour eux, sans double compte) ; l’onglet « Temps » additionne les prévus de tous les éléments (${formatAmount(timesPlanned)} ${unit}), et le reste à faire se lit sur ce total.`;
+}
+
 function unloadedText(count: number): string {
   return count === 1 ? '1 élément sans charge prévue : hors de la part de la charge.' : `${count} éléments sans charge prévue : hors de la part de la charge.`;
 }
@@ -219,7 +228,8 @@ export type Measure<T> = ({ status: 'ok' } & T) | { status: 'na'; reason: string
  *   3. `actual` — **charge réalisée** : la somme des temps saisis (totaux du tableau « Temps », `timesheetMeasures`) ;
  *   4. `remaining` — **reste à faire** (même tableau).
  * Absence de données et unités : chaque mesure dit pourquoi elle n'est pas calculable (`status: 'na'`, `reason`) ; les temps et
- * réestimations d'une autre unité, les éléments sans charge et les restes inconnus sont comptés à part et dits (`notes`).
+ * réestimations d'une autre unité, les éléments sans charge et les restes inconnus sont comptés à part et dits (`notes`), ainsi que
+ * l'écart entre la base de la part et le prévu de l'onglet « Temps » quand elles diffèrent (`measureBasisText`).
  * `times` : le tableau « Temps » lu pour les mêmes éléments ; `null` : non lu.
  */
 export interface ProgressMeasures {
@@ -266,6 +276,7 @@ export function computeProgressMeasures(def: MethodDefinition, items: readonly I
     if (t.unknownRemaining > 0) notes.push(unknownRemainingText(t.unknownRemaining));
     if (t.otherUnitEntries > 0) notes.push(otherUnitText(t.otherUnitEntries, t.unit)!);
     if (t.otherUnitEstimates > 0) notes.push(otherUnitEstimatesText(t.otherUnitEstimates));
+    if (loadShare.status === 'ok' && roundAmount(loadShare.plannedLoad) !== roundAmount(t.planned)) notes.push(measureBasisText(loadShare.plannedLoad, t.planned, t.unit));
   }
   return { done, unit: workload.unit, scope, loadShare, unloaded: project.unloaded, actual, remaining, notes };
 }

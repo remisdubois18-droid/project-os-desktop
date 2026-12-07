@@ -4,7 +4,8 @@
  * terminées, charge réalisée (temps saisis), reste à faire.
  *   - Recette : deux actions prévues à 1 j et 9 j ; il termine la première depuis sa fiche → 50 % des actions, 10 % de la charge ;
  *   - il saisit 2 j dans l'onglet « Temps » : la charge réalisée et le reste suivent, ni le nombre ni la part ne bougent (S11-b) ;
- *   - donnée manquante : une action sans charge prévue est comptée à part et dite, la part des autres reste juste (L3.7-e).
+ *   - donnée manquante : une action sans charge prévue est comptée à part et dite, la part des autres reste juste (L3.7-e) ;
+ *   - il découpe l'action de 9 j en une sous-action sans charge (section « Découpage » de la fiche) : les 9 j restent dans la part.
  * Semaine écrite en dur (lundi 16 au dimanche 22 novembre 2026), choisie à l'écran par « Aller à la semaine du ».
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -99,5 +100,23 @@ test('mandat-l3-3 : quatre mesures distinctes au tableau de bord — 50 % des ac
   await expect(measure('notes')).toContainText('1 élément ouvert sans prévu ni réestimation : son reste à faire est inconnu et n’est pas compté.');
   await expect(measure('reste')).toHaveText('7 j');
   await shot(page, 'mandat-l3-3-02-donnee-manquante', { hideNotifications: true });
+
+  // Geste : découper « Réaliser » (9 j) depuis sa fiche, section « Découpage », en une sous-action sans charge. La charge du parent
+  // reste dans la part (rien n'est perdu) ; la sous-action, couverte par elle, n'est pas dite « sans charge prévue ».
+  await ongletProjet(page, 'Actions');
+  await page.getByRole('button', { name: 'Réaliser' }).click();
+  const section = dialog.getByTestId('wbs-section');
+  await section.getByTestId('wbs-add-title').fill('Préparer le jeu d’essai');
+  await section.getByTestId('wbs-add').click();
+  await expect(page.getByRole('heading', { name: /Préparer le jeu d’essai/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await ongletProjet(page, 'Tableau de bord');
+  await expect(measure('termines')).toHaveText('Actions : 1 sur 4 (25 %)');
+  await expect(measure('part-charge')).toHaveText('10 % (1 j sur 10 j prévus)');
+  await expect(measure('notes')).toContainText('1 élément sans charge prévue : hors de la part de la charge.');
+  await expect(measure('notes')).toContainText('2 éléments ouverts sans prévu ni réestimation : leur reste à faire est inconnu et n’est pas compté.');
+  await expect(measure('reste')).toHaveText('7 j');
+  await shot(page, 'mandat-l3-3-03-parent-decoupe', { hideNotifications: true });
   await app.close();
 });

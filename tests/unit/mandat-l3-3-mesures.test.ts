@@ -17,6 +17,7 @@ import {
   computeProgressMeasures,
   MEASURE_NO_PLANNED_TEXT,
   MEASURE_TIMES_UNREAD_TEXT,
+  measureBasisText,
   measureUnitMismatchText,
 } from '../../src/core/domain/cockpit';
 import { computeWbsRollups, WBS_NO_LOAD_TEXT } from '../../src/core/domain/wbs-rollup';
@@ -101,7 +102,7 @@ describe('mandat-l3-3 — la charge réalisée vient des saisies (L3.7-d) et n�
 describe('mandat-l3-3 — absence de données et unités différentes (L3.7-e)', () => {
   it('méthode qui ne suit pas la charge : le nombre de terminés reste, les trois mesures de charge sont non calculables, dites une fois', () => {
     const items = recette();
-    const m = computeProgressMeasures(noLoad, items, { unit: null, configured: false, rows: [], totals: { actual: 0, remaining: 0 }, otherUnitEntries: 0, otherUnitEstimates: 0 });
+    const m = computeProgressMeasures(noLoad, items, { unit: null, configured: false, rows: [], totals: { planned: 0, actual: 0, remaining: 0 }, otherUnitEntries: 0, otherUnitEstimates: 0 });
     expect(m.done[0]).toMatchObject({ done: 1, total: 2, ratio: 0.5 });
     expect(m.unit).toBeNull();
     expect(m.loadShare).toEqual({ status: 'na', reason: WBS_NO_LOAD_TEXT });
@@ -170,6 +171,9 @@ describe('mandat-l3-3 — absence de données et unités différentes (L3.7-e)',
     const m = computeProgressMeasures(withLoad, items, times(items));
     expect(m.done[0]).toMatchObject({ total: 3, done: 1, cancelled: 1, ratio: 0.5 });
     expect(m.loadShare).toEqual({ status: 'ok', ratio: 0.1, doneLoad: 1, plannedLoad: 10 });
+    // L'annulée n'a pas de reste (ni connu, ni inconnu) ; la supprimée n'est plus au tableau : aucune phrase.
+    expect(m.remaining).toEqual({ status: 'ok', value: 9, unknown: 0 });
+    expect(m.notes).toEqual([]);
   });
 
   it('projet sans élément suivi : aucune mesure de nombre, part non calculable', () => {
@@ -181,10 +185,69 @@ describe('mandat-l3-3 — absence de données et unités différentes (L3.7-e)',
 });
 
 describe('mandat-l3-3 — part de la charge au niveau du projet : règle unique des cumuls du découpage', () => {
-  it('un parent qui porte sa propre charge n’est pas compté deux fois : seules les feuilles chargées comptent', () => {
+  it('un parent qui porte sa propre charge n’est pas compté deux fois : seules les feuilles chargées comptent, et l’écart avec l’onglet « Temps » est dit', () => {
     const items = [item('P', 'en_cours', { charge: 50 }), item('1', 'terminee', { charge: 1 }, { parentId: 'P' }), item('2', 'a_faire', { charge: 9 }, { parentId: 'P' })];
     const m = computeProgressMeasures(withLoad, items, times(items));
     expect(m.loadShare).toEqual({ status: 'ok', ratio: 0.1, doneLoad: 1, plannedLoad: 10 });
+    // L'onglet « Temps » additionne tous les éléments : 60 j prévus, reste 50 + 9 = 59 j. Les deux périmètres sont dits côte à côte.
+    expect(m.remaining).toEqual({ status: 'ok', value: 59, unknown: 0 });
+    expect(m.notes).toEqual([measureBasisText(10, 60, 'j')]);
+    expect(measureBasisText(10, 60, 'j')).toBe(
+      'La part se compte sur 10 j prévus (un parent dont des sous-éléments sont chargés compte pour eux, sans double compte) ; l’onglet « Temps » additionne les prévus de tous les éléments (60 j), et le reste à faire se lit sur ce total.',
+    );
+  });
+
+  it('même base que l’onglet « Temps » : aucune phrase d’écart', () => {
+    const items = recette();
+    expect(computeProgressMeasures(withLoad, items, times(items)).notes).toEqual([]);
+    // Temps non lus : rien à comparer, aucune phrase d'écart.
+    expect(computeProgressMeasures(withLoad, items, null).notes).toEqual([]);
+  });
+
+  it('parent chargé dont les sous-éléments n’ont pas de charge : sa charge propre entre dans la part, comme une feuille (rien n’est perdu)', () => {
+    // P (9 j, en cours) découpé en deux sous-actions non chargées ; B (1 j) terminée.
+    const items = [
+      item('P', 'en_cours', { charge: 9 }),
+      item('P1', 'a_faire', {}, { parentId: 'P' }),
+      item('P2', 'en_cours', {}, { parentId: 'P' }),
+      item('B', 'terminee', { charge: 1 }),
+    ];
+    const m = computeProgressMeasures(withLoad, items, times(items));
+    expect(m.loadShare).toEqual({ status: 'ok', ratio: 0.1, doneLoad: 1, plannedLoad: 10 });
+    // Les sous-actions sont couvertes par la charge de leur parent : elles ne sont pas dites « hors de la part ».
+    expect(m.unloaded).toBe(0);
+    expect(m.remaining).toEqual({ status: 'ok', value: 9, unknown: 2 });
+    expect(m.notes).toEqual([unknownRemainingText(2)]);
+  });
+
+  it('parent chargé terminé, sous-action ouverte sans charge, action ouverte de 1 j : 9 j sur 10 j', () => {
+    const items = [item('P', 'terminee', { charge: 9 }), item('P1', 'a_faire', {}, { parentId: 'P' }), item('A', 'a_faire', { charge: 1 })];
+    const m = computeProgressMeasures(withLoad, items, times(items));
+    expect(m.loadShare).toEqual({ status: 'ok', ratio: 0.9, doneLoad: 9, plannedLoad: 10 });
+    expect(m.unloaded).toBe(0);
+    expect(m.remaining).toEqual({ status: 'ok', value: 1, unknown: 1 });
+  });
+
+  it('les cumuls par parent du découpage (BAO-2) ne changent pas : seule la base du projet prend la charge propre du parent', () => {
+    const items = [
+      item('G', 'a_faire', {}),
+      item('P', 'en_cours', { charge: 9 }, { parentId: 'G' }),
+      item('P1', 'a_faire', {}, { parentId: 'P' }),
+      item('B', 'terminee', { charge: 1 }, { parentId: 'G' }),
+    ];
+    const r = computeWbsRollups(withLoad, buildWbsTree(items).roots);
+    expect(r.byId.get('P')).toEqual({ childCount: 1, load: { sum: null, own: 9, differs: false }, dates: null, progress: { done: 0, total: 1, ratio: 0, weighted: null } });
+    // Règle BAO-2 inchangée (voir bao2-cumuls) : charge cumulée 10, part pondérée sur les feuilles chargées seulement.
+    expect(r.byId.get('G')).toEqual({ childCount: 2, load: { sum: 10, own: null, differs: false }, dates: null, progress: { done: 1, total: 2, ratio: 0.5, weighted: 1 } });
+    expect(r.project).toEqual({ done: 1, total: 2, ratio: 0.5, weighted: 0.1, loadDone: 1, loadTotal: 10, unloaded: 0 });
+  });
+
+  it('charge prévue nulle : même règle que l’onglet « Temps » (« sans prévu »), comptée hors de la part et dite', () => {
+    const items = [item('Z', 'a_faire', { charge: 0 }), item('B', 'terminee', { charge: 1 }), item('N', 'a_faire', { charge: -2 })];
+    const m = computeProgressMeasures(withLoad, items, times(items));
+    expect(m.loadShare).toEqual({ status: 'ok', ratio: 1, doneLoad: 1, plannedLoad: 1 });
+    expect(m.unloaded).toBe(2);
+    expect(m.notes).toEqual(['2 éléments sans charge prévue : hors de la part de la charge.', unknownRemainingText(2)]);
   });
 
   it('cumul du projet rendu par computeWbsRollups (même accumulation que pour un parent)', () => {
