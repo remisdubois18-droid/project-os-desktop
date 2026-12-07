@@ -6,7 +6,8 @@
  *    projet, et aucun refus n'est inscrit.
  * 2. « Mon travail » (EXT-F-3, S33) : un jalon à surveiller dit son échéance à part (« … jours de travail ») ; sa fiche, ouverte depuis
  *    « Mon travail », y ramène à sa fermeture (Échap) ; saisie non enregistrée : « Quitter sans enregistrer ? », une seule fois, puis
- *    retour ; passage à une autre fiche depuis la fiche : on reste sur le projet ; fiche ouverte depuis « Projets » : on reste sur le projet.
+ *    retour (« Abandonner les modifications », ou « Enregistrer et fermer », titre relu par `items.get`) ; « Enregistrer » de la fiche :
+ *    même retour ; passage à une autre fiche depuis la fiche : on reste sur le projet ; fiche ouverte depuis « Projets » : on reste sur le projet.
  * 3. PDF du dossier d'opportunité (EXT-D4, suite) lu par `pdfjs-dist` : en mode individuel, les montants du rapprochement figé ; en équipe
  *    (administrateur), puis pour Lou (sans « Lire le budget »), la mention seule.
  */
@@ -165,6 +166,29 @@ test('« Mon travail » : échéance en jours de travail à part ; retour à « 
   await expect(fiche).toHaveCount(0);
   await expect(quitter).toHaveCount(0);
   expect((await api<{ title: string }>(page, 'items.get', { id: reception.id })).title).toBe('Réception du lot 1');
+
+  // Saisie, puis Échap et « Enregistrer et fermer » : enregistré, puis retour à « Mon travail », sans seconde question ; titre relu.
+  await ligne('Réception du lot 1').getByRole('button', { name: /Réception du lot 1/ }).first().click();
+  await expect(fiche).toHaveValue('Réception du lot 1');
+  await fiche.fill('Réception du lot 1 — réserves notées');
+  await page.keyboard.press('Escape');
+  await quitter.getByRole('button', { name: 'Enregistrer et fermer' }).click();
+  await expect(heading).toBeVisible();
+  await expect(fiche).toHaveCount(0);
+  await expect(quitter).toHaveCount(0);
+  expect((await api<{ title: string }>(page, 'items.get', { id: reception.id })).title).toBe('Réception du lot 1 — réserves notées');
+  await expect(ligne('Réception du lot 1 — réserves notées')).toBeVisible();
+
+  // Saisie, puis « Enregistrer » (bouton de la fiche, qui la ferme) : même retour ; titre relu.
+  await ligne('Réception du lot 1').getByRole('button', { name: /Réception du lot 1/ }).first().click();
+  await expect(fiche).toHaveValue('Réception du lot 1 — réserves notées');
+  await fiche.fill('Réception du lot 1 — réserves levées');
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(heading).toBeVisible();
+  await expect(fiche).toHaveCount(0);
+  await expect(quitter).toHaveCount(0);
+  expect((await api<{ title: string }>(page, 'items.get', { id: reception.id })).title).toBe('Réception du lot 1 — réserves levées');
+  await expect(ligne('Réception du lot 1 — réserves levées')).toBeVisible();
 
   // Passage à une autre fiche depuis la fiche venue de « Mon travail » : la fermeture de cette autre fiche laisse sur le projet.
   await ligne('Visite du chantier').getByRole('button', { name: /Visite du chantier/ }).first().click();
