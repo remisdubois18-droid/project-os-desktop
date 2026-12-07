@@ -92,6 +92,22 @@ const FILL_LIST_LABEL = 'Tableau à remplir dans le document';
 export function isRedactionSource(source: SourcePath): boolean {
   return source === REDACTION_SOURCE;
 }
+
+/**
+ * Libellé d'une section « à rédiger » reliée par « Créer ce livrable » (relecture R2) : il nomme l'emplacement, pour que le
+ * marqueur du document, le titre de son contrôle (DOCX) et le compte rendu de génération disent **quelle** section rédiger.
+ */
+export function redactionLabel(slot: string): string {
+  return `À rédiger — ${slot}`;
+}
+
+/**
+ * Vrai pour une valeur absente du compte rendu qui est une section « à rédiger » (motif posé par `buildRenderModel`) : le
+ * compte rendu la range à part des données vraiment manquantes (relecture R2).
+ */
+export function isRedactionMissing(m: Pick<MissingValue, 'reason'>): boolean {
+  return m.reason === REDACTION_LABEL;
+}
 const PHASES_UNREAD = 'Étapes du projet non lisibles par ce compte';
 const COUNTS_UNREAD = 'Nombres d’éléments non lisibles par ce compte';
 

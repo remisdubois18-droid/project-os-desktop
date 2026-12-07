@@ -160,7 +160,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             <>
               {deliverable?.step === 'generated' && deliverable.documentId === current && (
                 <p className="banner banner-info small" role="status" data-deliverable-generated>
-                  « {deliverable.title} » est généré et ouvert ci-dessous dans Project OS. Cliquez « Modifier dans Project OS » sous le document pour rédiger les sections laissées « à rédiger » et compléter les valeurs signalées « [Valeur absente : …] », puis enregistrez une nouvelle version.
+                  « {deliverable.title} » est généré et ouvert ci-dessous dans Project OS. Pour rédiger les sections « À rédiger — … » et compléter les valeurs signalées « [Valeur absente : …] », cliquez « Modifier dans Project OS » dans l’éditeur ci-dessous, juste au-dessus du texte du document, puis enregistrez une nouvelle version.
                 </p>
               )}
               <DocumentView key={current} documentId={current} ctx={ctx} openNative={deliverable?.step === 'generated' && deliverable.documentId === current} />

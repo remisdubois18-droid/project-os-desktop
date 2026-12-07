@@ -97,8 +97,8 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   await gen.getByRole('button', { name: 'Générer', exact: true }).click();
   await expect(gen).toBeHidden();
   await expect(page.locator('[data-deliverable-generated]')).toContainText('« Relevé de décisions » est généré');
-  // Doc-B3 : l'éditeur est ouvert d'office ; le clic sur « Modifier dans Project OS » de la page garde un seul éditeur.
-  await page.getByTestId('document-native').click();
+  // Doc-B3 : l'éditeur est ouvert d'office ; relecture R3 : le bouton de la page, qui n'y ferait rien, n'est pas proposé.
+  await expect(page.getByTestId('document-native')).toHaveCount(0);
   // Un seul éditeur natif : celui de la page du document (gardes de DocumentView).
   await expect(page.getByTestId('native-editor')).toHaveCount(1);
   const editor = page.getByTestId('native-editor');
@@ -106,6 +106,7 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   await expect(editor.getByTestId('native-read')).toContainText('Relevé de décisions — Messagerie fictive');
   await expect(editor.getByTestId('native-read')).toContainText('[Valeur absente : D-2 — Décideur]');
   await editor.getByTestId('native-start').click();
+  await expect(editor).toHaveAttribute('data-native-mode', 'edit');
   const table = editor.locator('[data-native-table]').first();
   const n = Number(await table.getAttribute('data-native-table')) + 1;
   await table.getByLabel(`Décideur — ligne 2 du tableau ${n}`).fill('Dominique Exemple');
@@ -134,12 +135,13 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   await gen2.getByLabel('Objet', { exact: true }).fill('Bascule de la messagerie');
   await gen2.getByRole('button', { name: 'Générer', exact: true }).click();
   await expect(gen2).toBeHidden();
-  await page.getByTestId('document-native').click();
+  await expect(page.getByTestId('document-native')).toHaveCount(0);
   await expect(page.getByTestId('native-editor')).toHaveCount(1);
   const editor2 = page.getByTestId('native-editor');
   await expect(editor2.getByTestId('native-read')).toContainText('Objet : Bascule de la messagerie');
   await expect(editor2.getByTestId('native-read')).toContainText('Décision (go / no-go) : (à compléter)');
   await editor2.getByTestId('native-start').click();
+  await expect(editor2).toHaveAttribute('data-native-mode', 'edit');
   const decision = editor2.getByLabel('Décision (go / no-go)', { exact: true });
   await expect(decision).toHaveValue('');
   await decision.fill('go avec réserves');

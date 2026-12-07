@@ -23,7 +23,8 @@ import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
-const MARK = '[Valeur absente : À rédiger dans le document]';
+/** Marqueur d'une section « à rédiger » : il nomme la section (relecture R2). */
+const MARK = (slot: string) => `[Valeur absente : À rédiger — ${slot}]`;
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -87,7 +88,18 @@ async function creerEtGenerer(page: Page, label: string, modele: string) {
   await expect(editor).toHaveCount(1);
   await expect(editor).toHaveAttribute('data-native-version', '1');
   await expect(editor).toHaveAttribute('data-native-mode', 'read');
+  // Relecture R3 : le bandeau envoie vers « Modifier dans Project OS » de l'éditeur, le seul bouton de ce nom à l'écran (celui
+  // de la barre de la page, sans effet sur l'éditeur déjà ouvert, n'est pas proposé pendant l'ouverture d'office).
+  await expect(page.locator('[data-deliverable-generated]')).toContainText('cliquez « Modifier dans Project OS » dans l’éditeur ci-dessous');
+  await expect(page.getByTestId('document-native')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Modifier dans Project OS', exact: true })).toHaveCount(1);
   return editor;
+}
+
+/** Le bouton que nomme le bandeau : l'éditeur passe en modification (relecture R3). */
+async function modifier(editor: ReturnType<Page['getByTestId']>) {
+  await editor.getByTestId('native-start').click();
+  await expect(editor).toHaveAttribute('data-native-mode', 'edit');
 }
 
 /** Enregistrement de la V2, exports DOCX (à l'identique) et PDF, commentaire sur la page du document. */
@@ -151,12 +163,18 @@ test('note de cadrage (Services 2.2.0) : créée, éditeur ouvert d’office, se
   const editor = await creerEtGenerer(page, 'Note de cadrage', 'Note de cadrage (modèle générique)');
   await expect(editor.getByTestId('native-read')).toContainText('Note de cadrage — Messagerie fictive');
   await expect(editor.getByTestId('native-read')).toContainText('Responsable : Camille Exemple');
-  await expect(editor.getByTestId('native-read')).toContainText(MARK);
+  await expect(editor.getByTestId('native-read')).toContainText(MARK('contexte'));
+  await expect(editor.getByTestId('native-read')).toContainText(MARK('criteres_reussite'));
+  // Relecture R2 : le compte rendu nomme les sections à rédiger, à part des données vraiment manquantes.
+  const toWrite = page.getByTestId('documents-to-write');
+  await expect(toWrite).toContainText('13 sections à rédiger dans le document');
+  await expect(toWrite).toContainText(': contexte, besoin, objectifs, perimetre, exclusions, parties_prenantes, contraintes, hypotheses, jalons, moyens, organisation, decisions_attendues, criteres_reussite.');
+  await expect(page.locator('.documents-missing')).not.toContainText('À rédiger');
   await shot(page, 'doc-b3-cadrage-ouverte');
 
-  await editor.getByTestId('native-start').click();
+  await modifier(editor);
   // Première section « à rédiger » : le contexte (champ vide, marqueur en indication).
-  await editor.locator(`textarea[placeholder="${MARK}"]`).first().fill('Remplacer le relais de messagerie fictif avant la fin du contrat.');
+  await editor.locator(`textarea[placeholder="${MARK('contexte')}"]`).fill('Remplacer le relais de messagerie fictif avant la fin du contrat.');
   const table = editor.locator('[data-native-table]').first();
   const n = Number(await table.getAttribute('data-native-table')) + 1;
   await table.getByRole('button', { name: `Ajouter une ligne au tableau ${n}` }).click();
@@ -179,7 +197,7 @@ test('relevé de décisions (Agile 1.0.0, sans « chef de projet ») : créé, �
   await expect(editor.getByTestId('native-read')).toContainText('Relevé de décisions — Portail fictif');
   // Responsable sans donnée de même nom dans la méthode : à compléter, jamais deviné.
   await expect(editor.getByTestId('native-read')).toContainText('Responsable : (à compléter)');
-  await editor.getByTestId('native-start').click();
+  await modifier(editor);
   await editor.getByLabel('Responsable', { exact: true }).fill('Alex Exemple');
   const table = editor.locator('[data-native-table]').first();
   const n = Number(await table.getAttribute('data-native-table')) + 1;
@@ -188,6 +206,12 @@ test('relevé de décisions (Agile 1.0.0, sans « chef de projet ») : créé, �
   await v2ExportsCommentaire(app, page, s, projectId, 'Relevé de décisions', 'Décideur complété', 'Comité fictif', ['decisions[D-1].decideur']);
   await expect(page.getByTestId('native-read')).toContainText('Responsable : Alex Exemple');
   await shot(page, 'doc-b3-releve-v2');
+  // Éditeur fermé : le bouton de la page revient et rouvre l'éditeur (comportement d'avant Doc-B3).
+  await editor.getByRole('button', { name: 'Fermer', exact: true }).click();
+  await expect(page.getByTestId('native-editor')).toHaveCount(0);
+  await page.getByTestId('document-native').click();
+  await expect(page.getByTestId('native-editor')).toHaveCount(1);
+  await expect(page.getByTestId('native-editor')).toHaveAttribute('data-native-version', '2');
   await fin(app, requests);
 });
 
@@ -201,7 +225,7 @@ test('PV de mise en production (Agile 1.0.0) : créé, éditeur ouvert d’offic
   await expect(editor.getByTestId('native-read')).toContainText('Décision (go / no-go) : (à compléter)');
   await expect(editor.getByTestId('native-read').locator('table')).toHaveCount(2);
   await expect(editor.getByTestId('native-read').locator('table').first()).toContainText('Aucun élément');
-  await editor.getByTestId('native-start').click();
+  await modifier(editor);
   const decision = editor.getByLabel('Décision (go / no-go)', { exact: true });
   await expect(decision).toHaveValue('');
   await decision.fill('go avec réserves');

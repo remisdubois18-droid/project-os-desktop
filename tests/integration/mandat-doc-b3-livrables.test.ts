@@ -22,6 +22,7 @@ import type { NativeBlock, NativeDocument, NativeEditBlock } from '../../src/cor
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { agile_1_0_0 } from '../../src/core/methods/library/agile-1.0.0';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
+import { isRedactionMissing } from '../../src/core/documents/sources';
 import { createDeliverable, deliverableRights, remainingMessage } from '../../src/renderer/features/documents/create-deliverable-steps';
 import type { StepCall, StepPermission } from '../../src/renderer/features/documents/example-model-steps';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -37,7 +38,8 @@ const run = (libraryKey: string, def: MethodDefinition = services_2_2_0, writeRe
 const count = (table: string) => app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)!.n;
 const text = async (documentId: string) => (await app.call('documents.previewFile', { documentId })).paragraphs.join('\n');
 const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
-const MARK = '[Valeur absente : À rédiger dans le document]';
+/** Marqueur d'une section « à rédiger » : il nomme la section (relecture R2). */
+const MARK = (slot: string) => `[Valeur absente : À rédiger — ${slot}]`;
 
 /** Rang du bloc qui suit l'intitulé `heading`. */
 const after = (doc: NativeDocument, heading: string) => doc.blocks.findIndex((b) => b.kind === 'heading' && b.text === heading) + 1;
@@ -70,8 +72,13 @@ describe('Doc-B3 — note de cadrage (Services 2.2.0) : créée, rédigée en V2
     expect(v1).toContain('Note de cadrage — Messagerie fictive');
     expect(v1).toContain('Responsable : Camille Exemple');
     expect(v1).toContain('Panne du relais de messagerie');
-    expect(v1).toContain(`Contexte\n${MARK}`);
+    expect(v1).toContain(`Contexte\n${MARK('contexte')}`);
     expect(g.report.missing.map((m) => m.slot)).toEqual(expect.arrayContaining(['contexte', 'besoin', 'criteres_reussite']));
+    // Relecture R2 : chaque section « à rédiger » est nommée (libellé propre), et se distingue d'une donnée manquante.
+    const toWrite = g.report.missing.filter(isRedactionMissing);
+    expect(toWrite.map((m) => m.label)).toEqual(toWrite.map((m) => `À rédiger — ${m.slot}`));
+    expect(new Set(toWrite.map((m) => m.label)).size).toBe(13);
+    expect(g.report.missing.filter((m) => !isRedactionMissing(m)).map((m) => m.slot)).not.toContain('contexte');
     // Aucune valeur de référence pour « à rédiger » : rien à comparer, aucun écart à la génération.
     expect((await app.call('documents.divergences', { documentId })).divergences).toEqual([]);
 
@@ -79,7 +86,7 @@ describe('Doc-B3 — note de cadrage (Services 2.2.0) : créée, rédigée en V2
     const doc = await app.call('documents.readNative', { documentId });
     expect(doc.editable).toBe(true);
     const ctxBlock = after(doc, 'Contexte');
-    expect(doc.blocks[ctxBlock]).toMatchObject({ kind: 'text', text: MARK });
+    expect(doc.blocks[ctxBlock]).toMatchObject({ kind: 'text', text: MARK('contexte') });
     const ti = doc.blocks.findIndex((b) => b.kind === 'table');
     const table = doc.blocks[ti] as Extract<NativeBlock, { kind: 'table' }>;
     const edits = keepAll(doc);
@@ -90,7 +97,7 @@ describe('Doc-B3 — note de cadrage (Services 2.2.0) : créée, rédigée en V2
     const v2 = await text(documentId);
     expect(v2).toContain('Contexte\nRemplacer le relais de messagerie fictif avant la fin du contrat.');
     expect(v2).toContain('Retard de livraison du serveur');
-    expect(v2).toContain(`Besoin et objectifs\n${MARK}`);
+    expect(v2).toContain(`Besoin et objectifs\n${MARK('besoin')}`);
 
     // V2 : aucun écart (ni section rédigée, ni ligne ajoutée par la personne), aucune donnée du projet touchée.
     const report = await app.call('documents.divergences', { documentId });
@@ -131,7 +138,7 @@ describe('Doc-B3 — PV de mise en production (Agile 1.0.0) : tableaux à rempli
     const documentId = g.document.item.id;
     const v1 = await text(documentId);
     expect(v1).toContain('Procès-verbal de mise en production — Portail fictif');
-    expect(v1).toContain(`Décision (go / no-go) : ${MARK}`);
+    expect(v1).toContain(`Décision (go / no-go) : ${MARK('decision')}`);
     expect(v1).not.toContain('Décision qui ne doit pas apparaître');
     const doc = await app.call('documents.readNative', { documentId });
     const tables = doc.blocks.map((b, i) => [b, i] as const).filter(([b]) => b.kind === 'table') as [Extract<NativeBlock, { kind: 'table' }>, number][];
@@ -148,14 +155,14 @@ describe('Doc-B3 — PV de mise en production (Agile 1.0.0) : tableaux à rempli
     edits[mi] = { kind: 'table', from: mi, columns: mep.columns, rows: [{ cells: ['MEP-1', 'Bascule du portail', 'Nouveau serveur', '12/12/2026', '13/12/2026', 'Planifiée'] }] };
     edits[ri] = { kind: 'table', from: ri, columns: res.columns, rows: [{ cells: ['R-1', 'Comptes invités à recréer', 'Ouverte'] }, { cells: ['R-2', 'Notice à diffuser', 'Ouverte'] }] };
     const di = doc.blocks.findIndex((b) => b.kind === 'field' && b.label === 'Décision (go / no-go)');
-    expect(doc.blocks[di]).toMatchObject({ kind: 'field', text: MARK });
+    expect(doc.blocks[di]).toMatchObject({ kind: 'field', text: MARK('decision') });
     edits[di] = { kind: 'field', label: 'Décision (go / no-go)', text: 'go avec réserves', from: di };
     expect((await app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: edits })).currentVersion).toBe(2);
     const v2 = await text(documentId);
     expect(v2).toContain('Bascule du portail');
     expect(v2).toContain('Notice à diffuser');
     expect(v2).toContain('Décision (go / no-go) : go avec réserves');
-    expect(v2).toContain(`Signataires : ${MARK}`);
+    expect(v2).toContain(`Signataires : ${MARK('signataires')}`);
     expect((await app.call('documents.divergences', { documentId })).divergences).toEqual([]);
     const pdf = await app.call('documents.exportNative', { documentId, format: 'pdf', targetPath: join(env.root, 'pv-mep') });
     expect(pdf).toMatchObject({ format: 'pdf', version: 2 });
@@ -183,6 +190,36 @@ describe('Doc-B3 — panne : copie déjà associée par la personne', () => {
     expect(after2.versions[0]!.bindings).toEqual(myLinks);
     expect(count('document_versions')).toBe(docs);
     expect(await app.call('documents.listTemplates', {})).toHaveLength(1);
+  });
+});
+
+describe('Doc-B3 — panne : coupure entre l’association de la copie et ses liens (relecture R1)', () => {
+  it('relance : la copie associée sans aucun lien est celle du geste ; reliée et publiée, sans seconde copie', async () => {
+    // Premier essai coupé après `documents.associateTemplate` : `documents.setBindings` est refusé une fois.
+    let cut = true;
+    const flaky = ((m: string, p: unknown) => {
+      if (m === 'documents.setBindings' && cut) {
+        cut = false;
+        return Promise.reject(new Error('coupure simulée'));
+      }
+      return app.call(m as never, p as never);
+    }) as StepCall;
+    const first = await createDeliverable(flaky, { libraryKey: 'generique.note_cadrage', def: services_2_2_0, docTypeKey: 'document', writeRefusal: null });
+    expect(first).toMatchObject({ ok: false, message: 'coupure simulée', remaining: [] });
+    const [left] = await app.call('documents.listTemplates', {});
+    expect(left).toMatchObject({ methodKey: services_2_2_0.key, typeKey: 'document', publishedVersion: null });
+    expect((await app.call('documents.getTemplate', { templateId: left!.id })).versions[0]!.bindings).toEqual([]);
+
+    // Relance : la même copie est reprise, reliée (par le nom, sinon « à rédiger ») et publiée ; la note se génère.
+    const again = await run('generique.note_cadrage');
+    expect(again).toEqual({ ok: true, templateId: left!.id, reused: false });
+    expect(await app.call('documents.listTemplates', {})).toHaveLength(1);
+    const t = await app.call('documents.getTemplate', { templateId: left!.id });
+    expect(t.publishedVersion).toBe(1);
+    const src = Object.fromEntries(t.versions[0]!.bindings.map((b) => [b.slot, b.kind === 'scalar' ? b.source : b.typeKey]));
+    expect(src).toMatchObject({ nom: 'project.name', contexte: 'redaction.texte', criteres_reussite: 'redaction.texte', risques: 'risque' });
+    const g = await app.call('documents.generate', { projectId, templateId: left!.id, title: 'Note de cadrage' });
+    expect(await text(g.document.item.id)).toContain('Note de cadrage — Messagerie fictive');
   });
 });
 
@@ -225,7 +262,7 @@ describe('Doc-B3 — accès limité (espace d’équipe)', () => {
     // lecture de plus, la note est générée.
     await app.call('access.selectAccount', { accountId: noe });
     const g = await app.call('documents.generate', { projectId, templateId: ready.templateId, title: 'Note de Noé' });
-    expect(await text(g.document.item.id)).toContain(`Contexte\n${MARK}`);
+    expect(await text(g.document.item.id)).toContain(`Contexte\n${MARK('contexte')}`);
 
     // Sam lit tout sans écrire : droits lus sans trace, phrase de `deliverableRights`, aucune copie, aucun appel d'écriture.
     await app.call('access.selectAccount', { accountId: sam });

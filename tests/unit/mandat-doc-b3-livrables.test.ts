@@ -10,7 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { autoBind } from '../../src/core/documents/auto-bindings';
 import { LIBRARY, previewLibrary } from '../../src/core/documents/library';
 import { HUMAN_SLOTS, PROJECT_DELIVERABLES, proposeDeliverableBindings } from '../../src/core/documents/library-deliverables';
-import { buildRenderModel, FILL_LIST, isRedactionSource, REDACTION_SOURCE, resolveScalar, sourceCatalog, validateBindings, type DataContext } from '../../src/core/documents/sources';
+import { buildRenderModel, FILL_LIST, isRedactionMissing, isRedactionSource, REDACTION_SOURCE, redactionLabel, resolveScalar, sourceCatalog, validateBindings, type DataContext } from '../../src/core/documents/sources';
 import * as METHODS from '../../src/core/methods/library';
 import { agile_1_0_0 } from '../../src/core/methods/library/agile-1.0.0';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
@@ -196,6 +196,19 @@ describe('Doc-B3 — trois livrables aboutis sur les méthodes fournies', () => 
     // Avec le repli, un lien déjà choisi n'est pas remplacé non plus.
     const withFallback = propose('generique.note_cadrage', services_2_2_0, mine);
     expect(withFallback.bindings.filter((b) => b.slot === 'contexte')).toEqual(mine);
+  });
+
+  it('relecture R2 : chaque section « à rédiger » du geste porte son libellé ; le compte rendu la distingue d’une donnée manquante', () => {
+    const r = propose('generique.note_cadrage', services_2_2_0);
+    const redaction = r.bindings.filter((b) => b.kind === 'scalar' && b.source === 'redaction.texte');
+    expect(Object.fromEntries(redaction.map((b) => [b.slot, b.label]))).toMatchObject({ contexte: 'À rédiger — contexte', besoin: 'À rédiger — besoin', criteres_reussite: 'À rédiger — criteres_reussite' });
+    expect(new Set(redaction.map((b) => b.label)).size).toBe(redaction.length);
+    expect(redactionLabel('jalons')).toBe('À rédiger — jalons');
+    // Le marqueur du document et le compte rendu reprennent ce libellé ; une donnée vraiment absente reste une valeur absente.
+    const built = buildRenderModel([...redaction, { slot: 'description', kind: 'scalar', source: 'project.description', label: 'Projet — Description' }], ctxOf());
+    expect(built.model.scalars.contexte).toEqual({ text: null, label: 'À rédiger — contexte' });
+    expect(built.missing.filter(isRedactionMissing).map((m) => m.label)).toEqual(redaction.map((b) => b.label));
+    expect(built.missing.filter((m) => !isRedactionMissing(m)).map((m) => m.slot)).toEqual(['description']);
   });
 
   it('Expression_Besoin jamais réintroduit ; aucune organisation nommée', () => {
