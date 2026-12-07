@@ -17,6 +17,8 @@
  * travail de l'équipe), gardées dans la colonne `snapshot` (`{ scope, items, frozen }`, aucune migration) et voyageant dans
  * `report.record`. Le rapport d'un point (exports, `report.get`, `report.latest`) ne lit plus rien du jour : il lit ces valeurs,
  * réduites au lecteur ; un point qui ne les a pas est « historique incomplet » (mention, parties « à compléter »).
+ * Relecture R1 : un auteur qui ne lisait pas tout le projet laisse « à compléter » les parties qu'il ne pouvait pas voir entières
+ * (`incompleteParts`), pour tout lecteur, et la mention `AUTHOR_PARTIAL_SCOPE` le dit.
  */
 import { basename } from 'node:path';
 import type { ReportsApi } from '../../../core/contracts/api';
@@ -50,6 +52,7 @@ import { calendarFor } from '../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { newId } from '../../../core/domain/ids';
 import {
+  AUTHOR_PARTIAL_SCOPE,
   budgetGapLine,
   buildReportFrozen,
   buildReportSnapshot,
@@ -58,6 +61,7 @@ import {
   gapLinesOf,
   HISTORY_INCOMPLETE,
   pointCommunicationContext,
+  pointDeckSlides,
   readableFrozen,
   readableSnapshot,
   renderedBlocks,
@@ -395,6 +399,8 @@ export class ReportService {
     // Relance 5 (m5) : seulement si la portée est connue ; un point d'ancienne forme (portée inconnue) ne porte pas la mention.
     if (sections.includes('budget') && budget && this.readsStoredBudget(project.id)) gaps = [...(gaps ?? []), budgetGapLine(budget, r.report_date, cur.scopeKnown && cur.scope !== null)];
     if (!complete) gaps = [...(gaps ?? []), HISTORY_INCOMPLETE];
+    // Relecture R1 : l'auteur ne pouvait pas voir entières certaines parties ; elles restent « à compléter » et la mention le dit.
+    else if (cur.frozen!.incompleteParts.length > 0) gaps = [...(gaps ?? []), AUTHOR_PARTIAL_SCOPE];
     const before = prev ? storedSnapshot(prev) : null;
     return reportContextValues({
       report: toSummary(r),
@@ -486,7 +492,7 @@ export class ReportService {
       report: await this.contextOf(project, r, sections, { ids: readable, scope }),
     });
     const overdue = frozen ? frozenCockpit(frozen, snapshot).overdue : [];
-    return { r, project, overdue, context };
+    return { r, project, overdue, frozen, context };
   }
 
   private written(target: ExportTarget, bytes: Buffer, failure: string): ReportExport {
@@ -523,9 +529,10 @@ export class ReportService {
       example: 'C:\\Users\\vous\\Documents\\comite.pptx',
       extension: '.pptx',
     });
-    const { r, project, overdue, context } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
+    const { r, project, overdue, frozen, context } = await this.reportContext(p.projectId, p.reportId, p.sections ?? []);
     const projectLabel = project.code ? `${project.code} — ${project.name}` : project.name;
-    const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, overdue });
+    // Relecture R5 : aucun nom gardé (pas de colonne « Responsable » vide) ; retards inconnus ou limités : « à compléter ».
+    const slides = pointDeckSlides(reportDeckSlides({ projectLabel, reportDate: r.report_date, context, overdue }), frozen);
     return this.written(target, packageBytes(buildDeck(slides)), 'Le diaporama n’a pas pu être écrit à cet emplacement.');
   }
 
@@ -569,7 +576,8 @@ export class ReportService {
     // éléments accordée sur le projet ne prouve pas qu'il lit chaque élément vivant (la liste peut lui rendre des éléments qu'il ne lit
     // pas un par un, constat D23) : s'il ne les lit pas tous, la portée gardée est celle des types des éléments listés, jamais « tout le projet » — ses totaux du budget sont
     // alors dits « lignes que lisait l'auteur du point », et la comparaison avec un autre point est dite limitée.
-    const scope: ReportScope = read.scope === null && !this.readsEachItem(project.id, false) ? [...new Set(items.map((i) => i.typeKey))].sort() : read.scope;
+    const everyItem = read.scope !== null || this.readsEachItem(project.id, false);
+    const scope: ReportScope = everyItem ? read.scope : [...new Set(items.map((i) => i.typeKey))].sort();
     const snap = buildReportSnapshot(this.s.projects.methodOf(project), items);
     if (!snap.ok) throw new PosError('VALIDATION', snap.message, [{ path: 'snapshot', message: snap.message }]);
     const baselineId = await this.latestBaselineId(project);
@@ -580,6 +588,8 @@ export class ReportService {
       phase: project.currentPhase,
       risks: await this.openRisksAtCreation(project.id),
       baselineGaps: await this.baselineGapsAtCreation(project.id, baselineId, new Set(items.map((i) => i.id))),
+      // Relecture R1 : ce que l'auteur lisait, pour dire « à compléter » les parties qu'il ne pouvait pas voir entières.
+      author: { scope, everyItem },
     });
     const params = reportParams['report.record'].parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, snapshotScope: scope, baselineId, budget, frozen });
     // Appel imbriqué : l'opération de premier niveau reste celle de l'appelant ; seul un geste direct se journalise ici.

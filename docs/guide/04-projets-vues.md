@@ -1208,7 +1208,9 @@ sur ce point et en reprend seulement les valeurs — ouvert directement, il repr
 « Rapport d’avancement ou de comité ». Les retards, éléments bloqués, décisions attendues, risques ouverts et écarts à la référence
 (en jours de travail de l’équipe, comme l’onglet « Références ») sont gardés au jour du point et ne changent plus ; un point plus
 ancien qui ne les a pas porte la mention **Historique incomplet** et ces parties restent « à compléter », jamais remplies avec les
-données du jour. Chaque point propose aussi **Exporter en Word** et **Exporter le diaporama**. Le diaporama est une présentation PowerPoint neutre produite par le
+données du jour. Un point fait par une personne qui ne lisait pas tout le projet laisse de même « à compléter » les parties qu’elle
+ne pouvait pas voir entières, pour tout lecteur, et le rapport le dit. Le point ne garde aucun nom : son diaporama n’a pas de
+colonne « Responsable ». Chaque point propose aussi **Exporter en Word** et **Exporter le diaporama**. Le diaporama est une présentation PowerPoint neutre produite par le
 logiciel, avec les mêmes données que le rapport, une diapositive par partie : titre et météo, fait depuis le dernier point,
 avancement, retards (tableau), éléments bloqués, écarts, risques ouverts, décisions attendues, prochaines échéances. Il
 n’utilise pas le modèle PowerPoint de votre organisation : pour cela, la génération de documents depuis un modèle reste
