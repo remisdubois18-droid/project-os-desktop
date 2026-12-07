@@ -38,6 +38,8 @@ export const REPORT_STANDARD_KEY = 'rapport_comite';
  * Tranche l3-1b : texte à sélectionner à l'ouverture sur un point choisi — la copie du projet du standard « rapport_comite »,
  * non archivée ; s'il y en a plusieurs, la plus récemment modifiée (ordre de `communications.list`). Aucune : `null`, l'onglet
  * propose alors « Ajouter ce standard », déjà réglé sur ce standard.
+ * Même règle que les exports Word et PDF du point (`reportTemplate`, src/backend/modules/reports/service.ts) ; une fonction commune
+ * aux deux reste à poser (note de livraison l3-1b, « Points ouverts »).
  */
 export function reportStandardCopy<T extends { standardKey: string | null; archived: boolean }>(records: readonly T[]): T | null {
   return records.find((r) => r.standardKey === REPORT_STANDARD_KEY && !r.archived) ?? null;

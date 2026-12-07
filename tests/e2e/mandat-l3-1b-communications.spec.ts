@@ -95,6 +95,15 @@ test('COPIL : « Préparer le rapport » d’un point ouvre « Communications »
   await expect(bandeau).toContainText('Rapport du point du 19/11/2026');
   await expect(apercu).toContainText('⛅ À surveiller (point du 19/11/2026)');
 
+  // Reclic sur l'onglet « Communications » déjà affiché (relecture R1) : rien ne change — bandeau, sélection et saisie restent.
+  const corps = page.getByLabel('Corps du message');
+  await corps.fill('SAISIE-POINT {{meteo}}');
+  await ongletProjet(page, 'Communications');
+  await expect(bandeau).toContainText('Rapport du point du 19/11/2026');
+  await expect(liste.getByRole('button', { name: TEXTE })).toHaveAttribute('aria-current', 'true');
+  await expect(corps).toHaveValue('SAISIE-POINT {{meteo}}');
+  await expect(apercu).toContainText('SAISIE-POINT');
+
   // Ouvert directement (autre onglet, puis « Communications ») : comportement d'avant, aucun choix ancien ne persiste.
   await ongletProjet(page, 'Tableau de bord');
   await ongletProjet(page, 'Communications');

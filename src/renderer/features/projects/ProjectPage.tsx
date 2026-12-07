@@ -337,7 +337,9 @@ export function ProjectPage({
         active={active!}
         onChange={(k) => {
           // Onglet changé : un formulaire « sali » (fiche projet, autre panneau) demande d'abord (UI-02).
-          afterLeaveGuards(() => goTab(k));
+          // Reclic sur l'onglet déjà affiché : `setTab` seul, comme avant l3-1b (même valeur, rien ne change) — l'onglet ouvert sur un
+          // point garde son paramètre, donc sa sélection et la saisie non enregistrée (relecture R1 de l3-1b).
+          afterLeaveGuards(() => (k === active ? setTab(k) : goTab(k)));
         }}
         panelClassName="tab-panel"
       >
