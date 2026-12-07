@@ -4,13 +4,18 @@
  * et une marque (jamais la seule couleur), charge non planifiée visible.
  * Capacité appliquée (décision R-12, écart EC-36) : la capacité partagée ; l'écran le dit, et rappelle à titre
  * d'information la capacité de chaque projet pour la même ressource (celle de son onglet « Charge »), jamais appliquée ici.
+ * Mandat D-288, tranche l4-1 (EXT-C-a, L4.9-e) : sous chaque personne, le disponible de la période du jour (capacité partagée moins charge
+ * prévue) et, à part, le reste en retard « à replanifier » ; disponible par période dans les cellules ; enveloppe de chaque projet (sa capacité,
+ * R-12 ; choix de la session, à confirmer) avec sa charge et son disponible de la période ; liste « En retard, à replanifier » séparée de la charge
+ * sans date, chaque ligne menant à l'onglet « Temps » du projet (section « À replanifier »). Aucun calcul à l'écran : les nombres viennent du serveur.
  */
 import { useState, type FormEvent } from 'react';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
-import type { SharedResource, SharedWorkload, SharedWorkloadGroup } from '../../../core/contracts/api/portfolio';
+import type { SharedContribution, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../../../core/contracts/api/portfolio';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
 import { workloadCapacityLabel, workloadDaysLabel } from '../../../core/finance/workload';
+import { currentPeriodText, lateRemainingText } from '../../../core/portfolio/workload';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { MergeProposals, usePeopleChanged } from '../../components/people-context';
 import { useQuery } from '../../api/hooks';
@@ -43,6 +48,62 @@ function useSaveCapacity() {
 
 const slug = (s: string) => s.replace(/\W+/g, '-');
 
+/**
+ * Mandat D-288, tranche l4-1 (L4.9-e) : enveloppe de chaque projet pour la période du jour — sa capacité (onglet « Charge » du projet, R-12),
+ * sa charge prévue et son disponible, tels que l'onglet « Charge » du projet les calcule ; seulement pour un projet de même unité et de même
+ * période que le tableau. Information : la capacité appliquée ici reste la capacité partagée.
+ */
+function EnvelopeLine({ r, unit, period, periods, capacities }: { r: SharedResource; unit: string; period: WorkloadPeriodKind; periods: SharedWorkloadGroup['periods']; capacities: ProjectCapacity[] }) {
+  if (!r.current) return null;
+  const current = r.current;
+  const same = capacities.filter((c) => c.period === period);
+  if (same.length === 0) return null;
+  // Période du jour dans le tableau (même libellé) ; absente : aucune charge prévue sur cette période, dans aucun projet.
+  const key = periods.find((p) => p.label === current.label)?.key;
+  return (
+    <span className="portfolio-project-capacity muted small" data-portfolio="enveloppes" style={{ display: 'block' }}>
+      Enveloppe de chaque projet, {current.label.charAt(0).toLowerCase() + current.label.slice(1)} (capacité du projet, non appliquée ici) :{' '}
+      {same
+        .map((c) => {
+          const cell = key === undefined ? undefined : c.cells.find((x) => x.period === key);
+          const envelope = `${formatAmount(cell?.capacity ?? c.capacity)} ${unit}`;
+          if (!cell || cell.load === 0) return `${c.projectName} : enveloppe ${envelope}, aucune charge prévue`;
+          const rest =
+            cell.available === undefined ? '' : cell.available >= 0 ? `, ${formatAmount(cell.available)} ${unit} disponible` : `, dépassement de ${formatAmount(-cell.available)} ${unit}`;
+          return `${c.projectName} : ${formatAmount(cell.load)} ${unit} prévus pour une enveloppe de ${envelope}${rest}`;
+        })
+        .join(' · ')}
+    </span>
+  );
+}
+
+/**
+ * Mandat D-288, tranche l4-1 (EXT-C-a) : éléments dont le reste est en retard (fin passée) — chacun mène à l'onglet « Temps » de son projet, section
+ * « À replanifier », où une date peut être proposée et appliquée (rien ne change sans accord).
+ */
+function LateList({ items, unit }: { items: SharedContribution[]; unit: string }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="portfolio-unscheduled" data-portfolio="a-replanifier">
+      <h4>En retard, à replanifier</h4>
+      <p className="muted small">
+        Leur fin est passée : leur reste n’est reporté sur aucune période et n’entre pas dans le disponible. Il attend un arbitrage dans l’onglet « Temps » du
+        projet, section « À replanifier » ; rien ne change sans votre accord.
+      </p>
+      <ul>
+        {items.map((x, i) => (
+          <li key={`${x.projectId}:${x.itemId}:${i}`}>
+            <SourceLink projectId={x.projectId} tab="tab:timesheets" label={`${x.projectName} · ${x.ref} ${x.title} : ${formatAmount(x.load)} ${unit} en retard — ouvrir « À replanifier » (onglet « Temps » du projet)`}>
+              {x.projectName} · {x.ref} {x.title}
+            </SourceLink>{' '}
+            : {formatAmount(x.load)} {unit}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** Capacité appliquée dans un projet (onglet « Charge » du projet) pour une ressource. */
 interface ProjectCapacity {
   resource: string;
@@ -51,6 +112,11 @@ interface ProjectCapacity {
   capacity: number;
   unit: string;
   period: WorkloadPeriodKind | null;
+  /**
+   * Mandat D-288, tranche l4-1 (L4.9-e) : cellules de la ressource dans l'onglet « Charge » du projet (charge du projet, capacité de la période si
+   * réduite, disponible calculé par le serveur) — l'enveloppe du projet est sa capacité existante (R-12 ; choix de la session, à confirmer).
+   */
+  cells: { period: string; load: number; capacity?: number | undefined; available?: number | undefined }[];
 }
 
 /**
@@ -68,7 +134,7 @@ function useProjectCapacities(projects: SharedWorkload['projects'] | undefined):
           if (!wl.configured) continue;
           for (const r of wl.resources) {
             if (r.resource === null || r.capacity === null) continue;
-            out.push({ resource: r.resource.trim(), projectId: p.projectId, projectName: p.projectName, capacity: r.capacity, unit: wl.unit, period: wl.period });
+            out.push({ resource: r.resource.trim(), projectId: p.projectId, projectName: p.projectName, capacity: r.capacity, unit: wl.unit, period: wl.period, cells: r.cells });
           }
         } catch {
           // Information seulement : la charge partagée reste juste sans ce rappel.
@@ -181,6 +247,19 @@ function GroupTable({ g, period, warned, projectCapacities, canEdit }: { g: Shar
                       {workloadDaysLabel(r.days)}
                     </span>
                   )}
+                  {/* Mandat D-288, tranche l4-1 (EXT-C-a) : disponible de la période du jour et, à part, reste en retard à replanifier. */}
+                  {r.current && (
+                    <span data-portfolio="dette" style={{ display: 'block', fontWeight: 'normal' }}>
+                      <span data-portfolio="disponible-courant" style={{ display: 'block' }}>
+                        {currentPeriodText(r.current, g.unit, period)}
+                      </span>
+                      {lateRemainingText(r.late, g.unit) && (
+                        <span data-portfolio="retard" className="portfolio-flag portfolio-flag-warning" style={{ display: 'inline-block', marginLeft: 0 }}>
+                          {lateRemainingText(r.late, g.unit)}
+                        </span>
+                      )}
+                    </span>
+                  )}
                 </th>
                 <td>
                   {r.resource === null ? (
@@ -201,6 +280,7 @@ function GroupTable({ g, period, warned, projectCapacities, canEdit }: { g: Shar
                             .join(' · ')}
                         </span>
                       )}
+                      <EnvelopeLine r={r} unit={g.unit} period={period} periods={g.periods} capacities={perProject(r.resource)} />
                     </>
                   )}
                 </td>
@@ -213,6 +293,12 @@ function GroupTable({ g, period, warned, projectCapacities, canEdit }: { g: Shar
                   >
                     {c.load === 0 ? <span className="muted">—</span> : `${formatAmount(c.load)} ${g.unit}`}
                     {c.overload && <span className="portfolio-overload-mark"> ▲ surcharge</span>}
+                    {/* Mandat D-288, tranche l4-1 (L4.9-e) : disponible de la période (capacité partagée − charge), calculé par le serveur. */}
+                    {c.available !== undefined && !c.overload && (
+                      <span className="muted small" data-portfolio="disponible-periode" style={{ display: 'block' }}>
+                        disponible {formatAmount(c.available)} {g.unit}
+                      </span>
+                    )}
                     {/* Capacité partagée de la période, dite seulement quand elle est réduite des jours non travaillés (CAL-g, Q6 (a)). */}
                     {c.capacity !== undefined && (
                       <span className="portfolio-period-capacity muted small" data-portfolio="capacite-periode" style={{ display: 'block' }}>
@@ -221,7 +307,14 @@ function GroupTable({ g, period, warned, projectCapacities, canEdit }: { g: Shar
                     )}
                   </td>
                 ))}
-                <td className="portfolio-num">{r.unscheduled ? `${formatAmount(r.unscheduled)} ${g.unit}` : <span className="muted">—</span>}</td>
+                <td className="portfolio-num">
+                  {r.unscheduled ? `${formatAmount(r.unscheduled)} ${g.unit}` : <span className="muted">—</span>}
+                  {r.late !== undefined && (
+                    <span className="muted small" data-portfolio="dont-retard" style={{ display: 'block' }}>
+                      dont {formatAmount(r.late)} {g.unit} en retard
+                    </span>
+                  )}
+                </td>
                 <td className="portfolio-num">
                   {formatAmount(r.total)} {g.unit}
                 </td>
@@ -256,18 +349,21 @@ function GroupTable({ g, period, warned, projectCapacities, canEdit }: { g: Shar
             </details>
           ))}
       </div>
-      {g.unscheduled.length > 0 && (
+      <LateList items={g.unscheduled.filter((x) => x.late)} unit={g.unit} />
+      {g.unscheduled.some((x) => !x.late) && (
         <div className="portfolio-unscheduled" data-portfolio="non-planifiee">
           <h4>Charge non planifiée (sans date)</h4>
           <ul>
-            {g.unscheduled.map((x) => (
-              <li key={x.itemId}>
-                <SourceLink projectId={x.projectId} tab="tab:workload" label={`${x.projectName} · ${x.ref} ${x.title} — ouvrir la charge du projet`}>
-                  {x.projectName} · {x.ref} {x.title}
-                </SourceLink>{' '}
-                : {formatAmount(x.load)} {g.unit}
-              </li>
-            ))}
+            {g.unscheduled
+              .filter((x) => !x.late)
+              .map((x, i) => (
+                <li key={`${x.projectId}:${x.itemId}:${i}`}>
+                  <SourceLink projectId={x.projectId} tab="tab:workload" label={`${x.projectName} · ${x.ref} ${x.title} — ouvrir la charge du projet`}>
+                    {x.projectName} · {x.ref} {x.title}
+                  </SourceLink>{' '}
+                  : {formatAmount(x.load)} {g.unit}
+                </li>
+              ))}
           </ul>
         </div>
       )}
