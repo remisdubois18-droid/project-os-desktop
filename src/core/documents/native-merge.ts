@@ -394,6 +394,83 @@ export function mergeNativeVersions(base: readonly NativeBlock[], mine: readonly
   return { pieces, conflicts };
 }
 
+/** État d'un bloc, ou d'une ligne de tableau, dans la comparaison en lecture seule de deux versions enregistrées. */
+export type NativeCompareStatus = 'same' | 'changed' | 'added' | 'removed';
+
+/** Ligne d'un tableau modifié : cellules avant (`null` : ajoutée) et après (`null` : retirée). */
+export interface NativeCompareRow {
+  status: NativeCompareStatus;
+  before: string[] | null;
+  after: string[] | null;
+}
+
+/**
+ * Bloc comparé : rang dans la version précédente (`before`) et dans la version comparée (`after`). `rows` : détail ligne par ligne
+ * d'un tableau modifié dont le nombre de colonnes n'a pas changé (sinon `null` : le tableau est montré en entier, avant et après).
+ */
+export type NativeComparePiece =
+  | { status: 'same' | 'changed'; before: number; after: number; rows: NativeCompareRow[] | null }
+  | { status: 'added'; before: null; after: number; rows: null }
+  | { status: 'removed'; before: number; after: null; rows: null };
+
+export interface NativeComparison {
+  pieces: NativeComparePiece[];
+  counts: Record<NativeCompareStatus, number>;
+}
+
+/**
+ * Compare **en lecture seule** une version enregistrée (`after`, par exemple un fichier reçu et importé) à une version précédente
+ * (`before`), sans brouillon ni version commune : même repérage que la fusion (`alignToBase`, corps `bodyOf`, mise en forme et
+ * valeurs reliées comprises), puis ligne par ligne dans un tableau modifié. Rien n'est fusionné ni écrit.
+ */
+export function compareNativeVersions(before: readonly NativeBlock[], after: readonly NativeBlock[]): NativeComparison {
+  const bBodies = before.map(bodyOf);
+  const aBodies = after.map(bodyOf);
+  const afterFrom = alignToBase(bBodies, aBodies, (side, i) => familyOf(side === 0 ? before[i]! : after[i]!), (side, i) => textOf(side === 0 ? before[i]! : after[i]!));
+  const pieces: NativeComparePiece[] = [];
+  for (const slot of slotsOf(before.length, before.map((_, i) => i), afterFrom)) {
+    if (slot.gap) {
+      for (const i of slot.theirs) pieces.push({ status: 'added', before: null, after: i, rows: null });
+      continue;
+    }
+    const g = slot.base;
+    if (slot.theirs === null) {
+      pieces.push({ status: 'removed', before: g, after: null, rows: null });
+      continue;
+    }
+    const a = slot.theirs;
+    if (bBodies[g] === aBodies[a]) {
+      pieces.push({ status: 'same', before: g, after: a, rows: null });
+      continue;
+    }
+    const b = before[g]!;
+    const t = after[a]!;
+    pieces.push({ status: 'changed', before: g, after: a, rows: b.kind === 'table' && t.kind === 'table' && b.columns.length === t.columns.length ? compareRows(b, t) : null });
+  }
+  const counts: Record<NativeCompareStatus, number> = { same: 0, changed: 0, added: 0, removed: 0 };
+  for (const p of pieces) counts[p.status]++;
+  return { pieces, counts };
+}
+
+/** Lignes de deux tableaux de même largeur : même repérage que la fusion des tableaux (plus longue suite commune, puis proximité). */
+function compareRows(b: Extract<NativeBlock, { kind: 'table' }>, t: Extract<NativeBlock, { kind: 'table' }>): NativeCompareRow[] {
+  const bodies = (x: typeof b) => x.rows.map((r) => JSON.stringify(r.cells));
+  const bBodies = bodies(b);
+  const tBodies = bodies(t);
+  const from = alignToBase(bBodies, tBodies, () => 'row', (side, i) => (side === 0 ? b.rows[i]! : t.rows[i]!).cells.join('\t'));
+  const rows: NativeCompareRow[] = [];
+  for (const slot of slotsOf(b.rows.length, b.rows.map((_, i) => i), from)) {
+    if (slot.gap) {
+      for (const i of slot.theirs) rows.push({ status: 'added', before: null, after: [...t.rows[i]!.cells] });
+      continue;
+    }
+    const cells = [...b.rows[slot.base]!.cells];
+    if (slot.theirs === null) rows.push({ status: 'removed', before: cells, after: null });
+    else rows.push({ status: bBodies[slot.base] === tBodies[slot.theirs] ? 'same' : 'changed', before: cells, after: [...t.rows[slot.theirs]!.cells] });
+  }
+  return rows;
+}
+
 /** Choix encore attendus (identifiants), dans l'ordre du document. */
 export function missingChoices(merge: NativeMerge, choices: NativeMergeChoices): string[] {
   const valid = (id: string, sides: readonly NativeMergeSide[]) => sides.includes(choices[id]!);
