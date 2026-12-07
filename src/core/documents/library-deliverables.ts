@@ -40,7 +40,7 @@ import type { Binding, ListColumnBinding, TemplateSlot } from '../contracts/api/
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { autoBind } from './auto-bindings';
 import type { LibraryTemplate } from './library';
-import { FILL_LIST, isRedactionSource, itemColumnOptions, sourceCatalog } from './sources';
+import { FILL_LIST, isRedactionSource, itemColumnOptions, redactionLabel, sourceCatalog } from './sources';
 
 const ELEMENT_COLUMNS = [
   { header: 'Réf.', column: 'ref' },
@@ -326,7 +326,8 @@ export function proposeDeliverableBindings(
       remaining.push(slot);
       continue;
     }
-    bindings.push({ slot, kind: 'scalar', source: redaction.source, label: redaction.label });
+    // Relecture R2 : libellé propre à la section (marqueur, contrôle du DOCX, compte rendu), jamais le même pour toutes.
+    bindings.push({ slot, kind: 'scalar', source: redaction.source, label: redactionLabel(slot) });
     redacted.push(slot);
   }
   for (const l of scalars.linked) {

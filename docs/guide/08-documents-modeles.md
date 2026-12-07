@@ -242,18 +242,21 @@ intégré au produit assemblé ; Windows et Word réel non vérifiés.*
 Les trois livrables aboutissent sur les méthodes fournies. Un emplacement **sans aucune donnée de même nom** dans la méthode
 (les sections libres de la note de cadrage, la fenêtre ou le retour arrière du procès-verbal de mise en production, le
 responsable d’une méthode sans champ « chef de projet »…) est relié à **À rédiger dans le document** : il reste toujours
-vide à la génération (« [Valeur absente : À rédiger dans le document] »), n’est jamais rempli par une donnée du projet et
-n’est jamais comparé aux données (aucun écart). Une liste sans type de même nom devient un **Tableau à remplir dans le
+vide à la génération, marqué au nom de sa section (« [Valeur absente : À rédiger — contexte] »), n’est jamais rempli par une
+donnée du projet et n’est jamais comparé aux données (aucun écart) ; le compte rendu de génération nomme les **sections à
+rédiger** à part des valeurs vraiment absentes. Une liste sans type de même nom devient un **Tableau à remplir dans le
 document** : les colonnes du modèle, sans aucune ligne (« Aucun élément »). La décision, sa date, les signataires et les
 réserves restent saisis par une personne : un champ du document s’il existe, sinon « à rédiger ». Après **Générer**, le
-document s’ouvre **d’office** dans Project OS (le même éditeur que **Modifier dans Project OS**) : **Modifier dans Project
-OS**, rédigez, remplissez le tableau (**Ajouter une ligne**), puis **Enregistrer comme version 2** ; les exports DOCX et PDF
+document s’ouvre **d’office** dans Project OS (le même éditeur que **Modifier dans Project OS**) : cliquez **Modifier dans
+Project OS** en tête de cet éditeur (le bouton de même nom de la barre du document revient quand l’éditeur est fermé),
+rédigez, remplissez le tableau (**Ajouter une ligne**), puis **Enregistrer comme version 2** ; les exports DOCX et PDF
 et les commentaires de la page sont ceux de tout document. **Régénérer** repart du modèle : les sections rédigées ne sont
 pas reprises (elles restent dans la version enregistrée). Le geste s’arrête encore, en nommant les emplacements, **avant
 toute écriture**, quand une donnée de même nom existe mais ne peut pas être reprise seule (plusieurs données de ce nom, une
 saisie réservée à une personne qui n’est pas un champ du document, un tableau dont une colonne ne se relie pas), ou quand
-vous avez déjà associé votre propre copie du modèle : elle n’est jamais complétée par le geste, reliez-la vous-même dans
-**Modèles de documents** (la liste des données y propose aussi « À rédiger dans le document » et « Tableau à remplir dans
+vous avez déjà associé et commencé à relier votre propre copie du modèle : elle n’est jamais complétée par le geste,
+reliez-la vous-même dans **Modèles de documents** (une copie associée sans aucun lien, comme celle d’un geste interrompu,
+est reprise et reliée par le geste) (la liste des données y propose aussi « À rédiger dans le document » et « Tableau à remplir dans
 le document »).
 
 *Paragraphe du chantier BAO-13, étape 2 (UC-22, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-30) ;
