@@ -11,7 +11,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
-import { readPart } from '../fixtures/documents/docx-builder';
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { editDocx, readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -144,7 +145,7 @@ test('mandat-doc-h — deux brouillons concurrents : refus, « Comparer et fusio
 
   const detail = await api<{ versions: Version[] }>(page, 'documents.get', { documentId });
   expect(detail.versions.map((v) => v.version)).toEqual([1, 2, 3]);
-  expect(detail.versions[2]!.note).toBe('Modifiée dans Project OS — Fusion de mon brouillon (à partir de la version 1) et de la version 2');
+  expect(detail.versions[2]!.note).toBe('Modifiée dans Project OS — Fusion d’un brouillon (à partir de la version 1) et de la version 2');
   const xml3 = readPart(detail.versions[2]!.absolutePath);
   for (const t of ['prononcée avec deux réserves', '14/10/2031', 'Lucie Bernard', 'Bulletin de décembre corrigé', 'Virement de novembre en retard']) expect(xml3).toContain(t);
   expect(xml3).not.toContain('Camille Martin, cheffe de projet');
@@ -228,5 +229,73 @@ test('mandat-doc-h — panne : version arrivée pendant la fusion, refus sans é
   for (const t of ['Camille Martin, cheffe de projet', 'prononcée sans réserve', '20/10/2031']) expect(xml4).toContain(t);
   expect(xml4).not.toContain('Lucie Bernard');
   expect(readPart(detail.versions[2]!.absolutePath)).toContain('Lucie Bernard');
+  await app.close();
+});
+
+/**
+ * Cas courant de la V1 (D-289 : un poste, sans serveur) : une version **reçue** (fichier du prestataire importé comme version 2) est
+ * comparée à la précédente, en lecture seule, depuis la lecture de la version dans Project OS : bloc par bloc, puis ligne par ligne
+ * dans le tableau des réserves. Rien n'est écrit ; la comparaison se referme.
+ */
+test('mandat-doc-h — version reçue : « Comparer avec la version 1 » en lecture seule, ligne modifiée montrée avant et après', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  const requests: string[] = [];
+  page.on('request', (r) => requests.push(r.url()));
+  await page.getByLabel('Nom de l’espace').fill('Recette paie');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette paie'));
+  await page.getByLabel('Votre nom').fill('Camille');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette paie');
+  await api(page, 'methods.importDefinition', { definition: methodePV('test.pv') });
+  const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Paie agents', methodKey: 'test.pv' })).id;
+  const tpl = await api<{ id: string; versions: { id: string }[] }>(page, 'documents.addFromLibrary', { libraryKey: 'generique.pv_recette' });
+  await api(page, 'documents.associateTemplate', { templateId: tpl.id, methodKey: 'test.pv', typeKey: 'document' });
+  await api(page, 'documents.setBindings', { versionId: tpl.versions[0]!.id, bindings: PV_BINDINGS });
+  const templateId = (await api<{ id: string }>(page, 'documents.publishTemplateVersion', { versionId: tpl.versions[0]!.id })).id;
+  const mk = (typeKey: string, title: string, fields: Record<string, unknown> = {}) => api<ItemLite>(page, 'items.create', { projectId, typeKey, title, fields });
+  const c1 = await mk('campagne', 'Recette paie', { debut: '2031-10-01', fin: '2031-10-31' });
+  const r1 = await mk('reserve', 'Bulletin de décembre à revoir', { campagne: c1.id });
+  const g = await api<{ document: { item: { id: string; ref: string } } }>(page, 'documents.generate', { projectId, templateId, title: 'PV recette paie', restrictLists: [{ typeKey: 'reserve', itemIds: [r1.id] }] });
+  const documentId = g.document.item.id;
+  const ref = g.document.item.ref;
+
+  // Le fichier du prestataire est reçu puis importé comme version 2 (une réserve reformulée).
+  const v1 = (await api<{ versions: Version[] }>(page, 'documents.get', { documentId })).versions[0]!;
+  const received = join(s.root, 'recu', 'PV recette paie (prestataire).docx');
+  mkdirSync(join(received, '..'), { recursive: true });
+  copyFileSync(v1.absolutePath, received);
+  editDocx(received, (xml, name) => (name === 'word/document.xml' ? xml.replace('Bulletin de décembre à revoir', 'Bulletin de décembre refait par le prestataire') : xml));
+  await api(page, 'documents.importVersion', { documentId, sourcePath: received, note: 'Retour du prestataire' });
+
+  await page.getByRole('button', { name: 'Paie agents' }).first().click();
+  await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
+  await page.locator(`.documents-row[data-item-ref="${ref}"]`).click();
+  const docView = page.locator(`.documents-document[data-document-ref="${ref}"]`);
+  await docView.getByTestId('document-native').click();
+  const editor = page.getByTestId('native-editor');
+  await expect(editor).toHaveAttribute('data-native-version', '2');
+  await editor.getByTestId('native-compare-open').click();
+  const panel = editor.getByTestId('native-compare');
+  await expect(panel.getByRole('heading', { name: 'Comparer la version 1 et la version 2 (lecture seule)' })).toBeVisible();
+  await expect(panel.getByTestId('native-compare-summary')).toContainText('1 modifié');
+  await expect(panel.getByTestId('native-compare-summary')).toContainText('0 ajouté');
+  await expect(panel.getByTestId('native-compare-summary')).toContainText('0 retiré');
+  const changed = panel.locator('[data-compare-status="changed"]');
+  await expect(changed).toHaveCount(1);
+  await expect(changed).toContainText('Modifié dans la version 2');
+  const row = changed.locator('tr[data-compare-row="changed"]');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('Bulletin de décembre à revoir');
+  await expect(row).toContainText('Bulletin de décembre refait par le prestataire');
+  // Lecture seule : aucun choix, aucun enregistrement.
+  await expect(panel.getByRole('radio')).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: /Enregistrer/ })).toHaveCount(0);
+  await shot(page, 'doch-comparer-version-recue');
+  await panel.getByRole('button', { name: 'Fermer la comparaison' }).click();
+  await expect(editor.getByTestId('native-compare')).toHaveCount(0);
+  expect((await api<{ versions: Version[] }>(page, 'documents.get', { documentId })).versions.map((v) => v.version)).toEqual([1, 2]);
+  expect(requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
   await app.close();
 });
