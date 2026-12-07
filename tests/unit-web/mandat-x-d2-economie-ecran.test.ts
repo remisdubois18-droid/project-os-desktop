@@ -5,6 +5,9 @@
  * « Aperçu du report » pour une économie ; la phrase du refus de report gardée mot pour mot ; panneau : « Constater plus tard » coché par
  * défaut, sans bouton qui écrit ; « Libérer » inactif avec la phrase de son cas prudent ; « Réaffecter » inactif avec une seule ligne ;
  * aperçu de chaque montant avant toute écriture ; trace existante : aucun bouton ; textes des décisions ; aucun appel au rendu.
+ * Reprise (relecture indépendante) : « Libérer » baisse l'enveloppe seule par défaut, la baisse du prévu de la ligne est une case décochée
+ * (aperçu des deux montants quand elle est cochée, signal de répartition annoncé) ; une trace d'effet d'économie refuse le report de la même
+ * demande (R-B) ; gardes éprouvées : trace du report sur une économie (R2), bloc des écarts sans traces d'économie lues (R5), en-tête.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -121,12 +124,43 @@ describe('rangée d’une économie approuvée', () => {
     expect(entry(html, 'C3')).not.toContain(BUTTON);
   });
 
-  it('aucune ligne qui porte l’économie (prévu < 500, ligne annulée, prévu vide) : aucun bouton, phrase', () => {
+  it('aucune ligne qui puisse porter la trace (ligne annulée, prévu vide) : aucun bouton, phrase ; une ligne au prévu inférieur à l’économie suffit pour « Libérer »', () => {
     reset();
-    const items = [BASE[0]!, BASE[1]!, item('b1', 'ligne_budgetaire', 'demande', { montant_prevu: 300 }), item('b2', 'ligne_budgetaire', 'annulee', { montant_prevu: 9000 }), item('b4', 'ligne_budgetaire', 'demande', {})];
-    const html = render(items);
+    const items = [BASE[0]!, BASE[1]!, item('b2', 'ligne_budgetaire', 'annulee', { montant_prevu: 9000 }), item('b4', 'ligne_budgetaire', 'demande', {})];
+    let html = render(items);
     expect(entry(html, 'C3')).not.toContain(BUTTON);
     expect(entry(html, 'C3')).toContain(B.SAVING_NO_LINE);
+    html = render([...items, item('b1', 'ligne_budgetaire', 'demande', { montant_prevu: 300 })]);
+    expect(entry(html, 'C3')).toContain(BUTTON);
+  });
+
+  it('R2 : une économie qui porte une trace du report (`changes.reported` vers une ligne) n’offre pas « Choisir l’effet »', () => {
+    reset();
+    reported = [link('r1', 'c3', 'b1', 'changes.reported')];
+    const html = render();
+    expect(entry(html, 'C3')).toContain('Déjà reportée au budget (B1)');
+    expect(entry(html, 'C3')).not.toContain(BUTTON);
+  });
+
+  it('R-B : une trace d’effet d’économie refuse le report au budget de la même demande, avec une phrase', () => {
+    reset();
+    savingLinks = [link('l1', 'c1', 'b1', 'changes.released')];
+    const html = render();
+    expect(entry(html, 'C1')).not.toContain('Aperçu du report au budget de C1');
+    expect(entry(html, 'C1')).toContain('Un effet d’économie est déjà posé pour cette demande (économie libérée : B1) : le report au budget est refusé tant que cette trace existe.');
+    // Sans trace d'économie : le report reste offert.
+    savingLinks = [];
+    expect(entry(render(), 'C1')).toContain('Aperçu du report au budget de C1');
+  });
+
+  it('R5 : traces d’économie non lues : le bloc des écarts est absent (jamais « à constater » sans les avoir lues) ; lues : présent', () => {
+    reset();
+    savingLinks = null;
+    expect(render()).not.toContain('data-changes="budget-ecarts"');
+    savingLinks = undefined;
+    expect(render()).not.toContain('data-changes="budget-ecarts"');
+    savingLinks = [];
+    expect(render()).toContain('data-changes="budget-ecarts"');
   });
 
   it('trace d’un effet déjà posé : aucun bouton, la phrase le dit (second effet refusé)', () => {
@@ -159,11 +193,26 @@ describe('rangée d’une économie approuvée', () => {
 describe('panneau « Effet de l’économie »', () => {
   const row = computeChangeImpacts(DEF, CONFIG, BASE).rows.find((r) => r.ref === 'C3')!;
   const preview = (items: Item[] = BASE, envelope: unknown = 11000, canRelease = true) => B.savingPreviewOf(DEF, row, items, { value: envelope as never, rev: 4, canRelease })!;
-  const panel = (p: ReturnType<typeof preview>, choice: 'later' | 'release' | 'reallocate', sourceId = '', targetId = '') =>
+  const panel = (p: ReturnType<typeof preview>, choice: 'later' | 'release' | 'reallocate', sourceId = '', targetId = '', lowerPlanned = false) =>
     renderToStaticMarkup(
-      createElement(P.SavingEffectPanel, { preview: p, choice, sourceId, targetId, busy: false, onChoice: () => undefined, onSource: () => undefined, onTarget: () => undefined, onConfirm: () => undefined, onClose: () => undefined }),
+      createElement(P.SavingEffectPanel, {
+        preview: p,
+        choice,
+        sourceId,
+        targetId,
+        lowerPlanned,
+        busy: false,
+        onChoice: () => undefined,
+        onSource: () => undefined,
+        onTarget: () => undefined,
+        onLowerPlanned: () => undefined,
+        onConfirm: () => undefined,
+        onClose: () => undefined,
+      }),
     );
   const radio = (html: string, label: string) => new RegExp(`<input[^>]*type="radio"[^>]*>[^<]*${label}`).exec(html)?.[0] ?? '';
+  const box = (html: string) => /<input[^>]*type="checkbox"[^>]*>/.exec(html)?.[0] ?? '';
+  const previewList = (html: string) => [...(/data-economie-apercu[^>]*>([^]*?)<\/ul>/.exec(html)?.[1] ?? '').matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]);
 
   it('défaut « Constater plus tard » coché ; rien n’est écrit ; aucun bouton qui écrit ; aucun appel', () => {
     calls.length = 0;
@@ -175,7 +224,7 @@ describe('panneau « Effet de l’économie »', () => {
     expect(html).toContain('Rien n’est écrit : l’économie reste à constater plus tard.');
     expect(html).not.toContain('Confirmer');
     expect(html).toContain('Fermer');
-    expect(B.savingWriteOf('p1', preview(), 'later', 'b1', 'b2')).toEqual({ ok: false, why: B.SAVING_LATER_NOTHING });
+    expect(B.savingWriteOf('p1', preview(), 'later', 'b1', 'b2', true)).toEqual({ ok: false, why: B.SAVING_LATER_NOTHING });
     expect(calls).toEqual([]);
   });
 
@@ -193,7 +242,7 @@ describe('panneau « Effet de l’économie »', () => {
       expect(radio(html, 'Libérer')).toContain('disabled=""');
       expect(html).toContain(phrase);
       expect(radio(html, 'Réaffecter')).not.toContain('disabled=""');
-      expect(B.savingWriteOf('p1', p, 'release', 'b1', '').ok).toBe(false);
+      expect(B.savingWriteOf('p1', p, 'release', 'b1', '', false).ok).toBe(false);
     }
   });
 
@@ -203,40 +252,85 @@ describe('panneau « Effet de l’économie »', () => {
     expect(radio(html, 'Réaffecter')).toContain('disabled=""');
     expect(html).toContain(B.REALLOCATE_NEEDS_TWO);
     expect(radio(html, 'Libérer')).not.toContain('disabled=""');
-    const same = B.savingWriteOf('p1', preview(), 'reallocate', 'b1', 'b1');
-    expect(same.ok).toBe(false);
-    expect(B.savingWriteOf('p1', preview(), 'reallocate', 'b1', '').ok).toBe(false);
+    expect(B.savingWriteOf('p1', preview(), 'reallocate', 'b1', 'b1', false)).toEqual({ ok: false, why: B.SAME_LINE });
+    expect(B.savingWriteOf('p1', preview(), 'reallocate', 'b1', '', false)).toEqual({ ok: false, why: B.CHOOSE_TARGET });
   });
 
-  it('aperçu de chaque montant avant toute écriture : libérer (enveloppe et prévu), réaffecter (deux prévus) ; seul « Confirmer l’effet » écrit', () => {
+  it('« Libérer » (D-290) : l’enveloppe seule par défaut, case du prévu décochée ; cochée : les deux montants ; seul « Confirmer l’effet » écrit', () => {
     calls.length = 0;
     let html = panel(preview(), 'release', 'b1');
-    expect(html).toContain(`Enveloppe : ${eur(11000)} → ${eur(10500)}`);
-    expect(html).toContain(`B1 T b1 : prévu ${eur(2000)} → ${eur(1500)}`);
+    expect(box(html)).not.toContain('checked=""');
+    expect(box(html)).not.toContain('disabled=""');
+    expect(html).toContain(`Baisser aussi le prévu de B1 de ${eur(500)}`);
+    expect(previewList(html)).toEqual([`Enveloppe : ${eur(11000)} → ${eur(10500)}`, `B1 T b1 : prévu inchangé (${eur(2000)}) ; la ligne porte la trace de l’effet.`]);
     expect(html).toMatch(/<button[^>]*>Confirmer l’effet<\/button>/);
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Confirmer l’effet/);
-    // Aucune ligne choisie (deux lignes possibles) : rien à confirmer, la phrase le demande.
+    html = panel(preview(), 'release', 'b1', '', true);
+    expect(box(html)).toContain('checked=""');
+    expect(previewList(html)).toEqual([`Enveloppe : ${eur(11000)} → ${eur(10500)}`, `B1 T b1 : prévu ${eur(2000)} → ${eur(1500)}`]);
+    // Aucune ligne choisie (deux lignes possibles) : rien à confirmer, la phrase le demande ; pas de case.
     html = panel(preview(), 'release', '');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Confirmer l’effet/);
     expect(html).toContain('Choisissez la ligne qui porte l’économie.');
-    html = panel(preview(), 'reallocate', 'b1', 'b2');
-    expect(html).toContain(`B1 T b1 : prévu ${eur(2000)} → ${eur(1500)}`);
-    expect(html).toContain(`B2 T b2 : prévu ${eur(1000)} → ${eur(1500)}`);
-    expect(html).toContain('Enveloppe et prévu total inchangés.');
-    expect(html).not.toContain(`Enveloppe : ${eur(11000)}`);
+    expect(box(html)).toBe('');
     expect(calls).toEqual([]);
+  });
+
+  it('« Libérer » sur une ligne au prévu inférieur à l’économie : enveloppe seule possible, case inactive avec sa phrase', () => {
+    const items = [...BASE, item('b4', 'ligne_budgetaire', 'demande', { montant_prevu: 300 })];
+    const html = panel(preview(items), 'release', 'b4');
+    expect(box(html)).toContain('disabled=""');
+    expect(html).toContain(`Le prévu de B4 (${eur(300)}) est inférieur à l’économie : il ne peut pas baisser.`);
+    expect(previewList(html)).toEqual([`Enveloppe : ${eur(11000)} → ${eur(10500)}`, `B4 T b4 : prévu inchangé (${eur(300)}) ; la ligne porte la trace de l’effet.`]);
+    expect(B.savingWriteOf('p1', preview(items), 'release', 'b4', '', false).ok).toBe(true);
+    expect(B.savingWriteOf('p1', preview(items), 'release', 'b4', '', true).ok).toBe(false);
+  });
+
+  it('ligne répartie par année : la case cochée (ou la source d’une réaffectation) annonce le signal « Répartition supérieure au prévu »', () => {
+    const items = [...BASE, item('b5', 'ligne_budgetaire', 'demande', { montant_prevu: 2000, repartition_prevue: '2026 : 1500 ; 2027 : 500' })];
+    const signal = `Signal attendu sur B5 : « Répartition supérieure au prévu de ${eur(500)} » (la répartition par année n’est pas changée).`;
+    expect(previewList(panel(preview(items), 'release', 'b5', '', true))).toContain(signal);
+    expect(previewList(panel(preview(items), 'release', 'b5', '', false))).not.toContain(signal);
+    expect(previewList(panel(preview(items), 'reallocate', 'b5', 'b2'))).toContain(signal);
+    expect(previewList(panel(preview(items), 'release', 'b1', '', true)).some((t) => t!.startsWith('Signal attendu'))).toBe(false);
+  });
+
+  it('« Réaffecter » : aperçu des deux prévus, enveloppe inchangée', () => {
+    const html = panel(preview(), 'reallocate', 'b1', 'b2');
+    expect(previewList(html)).toEqual([`B1 T b1 : prévu ${eur(2000)} → ${eur(1500)}`, `B2 T b2 : prévu ${eur(1000)} → ${eur(1500)}`, 'Enveloppe et prévu total inchangés.']);
+    expect(box(html)).toBe('');
   });
 });
 
-describe('textes des décisions', () => {
+describe('bloc des écarts : en-tête et textes des décisions', () => {
   const d = (effect: BudgetDecision['effect']): BudgetDecision => ({ id: 'c3', ref: 'C-3', title: 'Marché renégocié', amount: -500, effect });
-  it('à constater plus tard (défaut) ; libérée ; réaffectée ; le préfixe de l’économie sans effet est gardé', () => {
+  it('en-tête « Dont décisions posées depuis » ; part des décisions : hausse reportée − économie libérée avec le prévu', () => {
+    const snap = (planned: number, envelope: number) => ({ currency: '€', planned, committed: 0, actual: 0, envelope: { label: 'Enveloppe', value: envelope } });
+    const comparison = {
+      status: 'ok' as const,
+      comparison: { baseline: { number: 1, label: 'Référence initiale', capturedAt: '2026-12-01T08:00:00.000Z' }, budgetCaptured: true, budget: { baseline: snap(2000, 10000), current: snap(2500, 10500), currencyChanged: false } },
+    };
+    const decisions: BudgetDecision[] = [
+      { id: 'c1', ref: 'C-1', title: 'Mobilier en plus', amount: 1000, effect: { kind: 'reported', refs: ['B-2'], at: '2026-12-02T09:00:00.000Z' } },
+      d({ kind: 'released', refs: ['B-1'], at: '2026-12-03T09:00:00.000Z', planned: true }),
+    ];
+    const html = renderToStaticMarkup(createElement(S.BudgetVarianceBlock, { comparison: comparison as never, decisions, currency: '€' }));
+    expect(html).toContain('<th scope="col">Dont décisions posées depuis</th>');
+    expect(html).not.toContain('Dont hausses reportées depuis');
+    expect(/data-ecart="planned"[^]*?<\/tr>/.exec(html)?.[0]).toContain(`+${eur(500)}`);
+    expect(html).toContain('économie libérée (B-1) le 03/12/2026 : enveloppe et prévu baissés.');
+  });
+  it('à constater plus tard (défaut) ; libérée (enveloppe seule ou avec le prévu) ; réaffectée ; interrompue ; le préfixe de l’économie sans effet est gardé', () => {
     expect(S.DECISION_SAVING.startsWith('économie approuvée : aucun effet au budget')).toBe(true);
     expect(S.DECISION_SAVING).toContain('à constater plus tard (par défaut)');
     expect(S.decisionEffectText(d({ kind: 'saving' }))).toBe(S.DECISION_SAVING);
-    expect(S.decisionEffectText(d({ kind: 'released', refs: ['B-1'], at: '2026-12-07T09:00:00.000Z' }))).toBe('économie libérée (B-1) le 07/12/2026.');
-    expect(S.decisionEffectText(d({ kind: 'released', refs: ['B-1'], at: null }))).toBe('économie libérée (B-1).');
+    expect(S.decisionEffectText(d({ kind: 'released', refs: ['B-1'], at: '2026-12-07T09:00:00.000Z', planned: true }))).toBe('économie libérée (B-1) le 07/12/2026 : enveloppe et prévu baissés.');
+    expect(S.decisionEffectText(d({ kind: 'released', refs: ['B-1'], at: '2026-12-07T09:00:00.000Z', planned: false }))).toBe('économie libérée (B-1) le 07/12/2026 : enveloppe baissée, prévu inchangé.');
+    expect(S.decisionEffectText(d({ kind: 'released', refs: ['B-1'], at: null, planned: false }))).toBe('économie libérée (B-1) : enveloppe baissée, prévu inchangé.');
     expect(S.decisionEffectText(d({ kind: 'reallocated', from: ['B-1'], to: ['B-2'], at: '2026-12-07T09:00:00.000Z' }))).toBe('économie réaffectée de B-1 vers B-2 le 07/12/2026.');
+    expect(S.decisionEffectText(d({ kind: 'reallocated', from: ['B-1'], to: [], at: '2026-12-07T09:00:00.000Z' }))).toBe(
+      'économie réaffectée de B-1 le 07/12/2026 : écriture interrompue, aucune ligne ne l’a reçue.',
+    );
   });
   it('aucun « (s) » ni « Aperçu du report » dans les phrases nouvelles', () => {
     const texts = [S.DECISION_SAVING, S.BUDGET_RULE_NOTE, B.SAVING_NO_RIGHTS, B.SAVING_READONLY, B.SAVING_LINKS_UNREAD, B.SAVING_NO_LINE, B.SAVING_LATER_NOTHING, B.REALLOCATE_NEEDS_TWO];
