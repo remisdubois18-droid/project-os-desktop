@@ -3,14 +3,16 @@
 <!-- Fichier GÉNÉRÉ par `tests/unit/formats-matrix.test.ts` à partir de `src/core/formats/**` : ne pas modifier à la main.
      Régénération : `npm run formats:matrice` ; régénérée par qui intègre. -->
 
-Décisions R-02 et R-20 ; définitions : `docs/conception/FORMATS.md` §2. Opérations : I = importer, P = prévisualiser,
-G = générer, E = exporter. Fidélité : F1 texte seul, F2 structure conservée, F3 fidèle.
+Décisions R-02 et R-20 ; définitions : `docs/conception/FORMATS.md` §2. Opérations : I = importer, P = prévisualiser, G = générer, E = exporter, M = modifier dans Project OS, D = diffuser.
+Fidélité : F1 texte seul, F2 structure conservée, F3 fidèle.
 
 États : **couvert Fn** = prouvé par les tests cités (fichiers exécutés par le test de la matrice ; la marque
 `formats:<format>:<opération>` figure dans le titre d’un test réellement passé) ;
 « partiel Fn » = seul le sous-ensemble indiqué est pris en charge ; les formats exclus restent visibles ;
 « non testé » = accepté par le code sans preuve ; « à faire » = cible de l’inventaire, rien de livré ;
 « non déclaré par son module » = le module responsable n’a pas encore publié ses déclarations (jamais « couvert ») ;
+« écart bloquant » = opération indispensable (section « Opérations indispensables ») sans aucune voie dans Project OS :
+le module ne la déclare pas, le geste passe aujourd’hui par l’éditeur du poste ;
 « sans objet » = opération non attendue de ce module ; **couvert Fn avec convertisseur** = disponible seulement si un
 convertisseur facultatif (LibreOffice déjà installé) est présent sur le poste : la chaîne du produit est prouvée avec un
 convertisseur simulé et sans convertisseur (« à faire » affiché, rien d’écrit), la conversion réelle dépend du convertisseur.
@@ -18,112 +20,130 @@ L’ouverture dans les applications Microsoft sous Windows n’est pas qualifié
 
 ## Traitement de texte
 
-| Format | Extensions | Module (responsable) | I | P | G | E | Lot |
-|---|---|---|---|---|---|---|---|
-| Document Word | `.docx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | existant |
-| Modèle Word — un modèle produit un document .docx | `.dotx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-1 |
-| Texte ODF | `.odt` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-1 |
-| Modèle de texte ODF — un modèle produit un document .odt | `.ott` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-1 |
-| Document ou modèle Word avec macros — macros jamais exécutées, signalées ; EC-31 | `.docm`, `.dotm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
-| Word 97-2003 (binaire) — par conversion (convertisseur facultatif) | `.doc`, `.dot` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | **couvert F2 avec convertisseur** | FMT-5 |
-| Texte enrichi | `.rtf` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | FMT-5 |
-| Texte ODF à plat | `.fodt` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
-| XML Word 2003 | `.xml` | Documents (chantier L) | **couvert F1** | **couvert F1** | sans objet | sans objet | FMT-6 |
+| Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
+|---|---|---|---|---|---|---|---|---|---|
+| Document Word | `.docx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | partiel F2 — Titre, intertitres, champs, paragraphes et tableaux simples ; tout autre contenu reste verrouillé et gardé à l’identique ; commentaires et révisions d’un fichier reçu non listés. | partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. | existant |
+| Modèle Word — un modèle produit un document .docx | `.dotx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | sans objet | sans objet | FMT-1 |
+| Texte ODF | `.odt` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | à faire (cible F3) | partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. | FMT-1 |
+| Modèle de texte ODF — un modèle produit un document .odt | `.ott` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | sans objet | sans objet | FMT-1 |
+| Document ou modèle Word avec macros — macros jamais exécutées, signalées ; EC-31 | `.docm`, `.dotm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | sans objet | sans objet | mission 3 de L |
+| Word 97-2003 (binaire) — par conversion (convertisseur facultatif) | `.doc`, `.dot` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | **couvert F2 avec convertisseur** | sans objet | sans objet | FMT-5 |
+| Texte enrichi | `.rtf` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | sans objet | sans objet | FMT-5 |
+| Texte ODF à plat | `.fodt` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | sans objet | sans objet | mission 3 de L |
+| XML Word 2003 | `.xml` | Documents (chantier L) | **couvert F1** | **couvert F1** | sans objet | sans objet | sans objet | sans objet | FMT-6 |
 
 ## Tableur
 
-| Format | Extensions | Module (responsable) | I | P | G | E | Lot |
-|---|---|---|---|---|---|---|---|
-| Classeur Excel | `.xlsx` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-2 |
-| Classeur Excel | `.xlsx` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** [cible F3] | FMT-2 |
-| Classeur Excel | `.xlsx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-2 |
-| Classeur Excel | `.xlsx` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | FMT-2 |
-| Modèle Excel — un modèle produit un classeur .xlsx | `.xltx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-2 |
-| Classeur ou modèle Excel avec macros — macros jamais exécutées | `.xlsm`, `.xltm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
-| Classeur Excel binaire — par conversion | `.xlsb` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | sans objet | partiel F2 — Petits XLSX/XLTX sans formules : 8 feuilles, 10 000 cellules/positions et 1 million de caractères au plus ; fonctions complexes et structures non conservées refusées, présentation approchée. | FMT-5 |
-| Excel 97-2003 (binaire) — par conversion | `.xls`, `.xlt` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | **couvert F2 avec convertisseur** | FMT-5 |
-| Classeur ODF | `.ods`, `.ots` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | FMT-2 |
-| Classeur ODF | `.ods`, `.ots` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | FMT-2 |
-| Classeur ODF à plat | `.fods` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
-| Valeurs séparées (CSV) | `.csv` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | existant |
-| Valeurs séparées (CSV) | `.csv` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** | existant |
-| Valeurs séparées (CSV) | `.csv` | Journal (coordination) | sans objet | sans objet | sans objet | **couvert F2** | existant |
-| Valeurs séparées (CSV) | `.csv` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | existant |
+| Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
+|---|---|---|---|---|---|---|---|---|---|
+| Classeur Excel | `.xlsx` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | sans objet | sans objet | FMT-2 |
+| Classeur Excel | `.xlsx` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** [cible F3] | sans objet | sans objet | FMT-2 |
+| Classeur Excel | `.xlsx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | écart bloquant (cible F3) | partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. | FMT-2 |
+| Classeur Excel | `.xlsx` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | sans objet | sans objet | FMT-2 |
+| Modèle Excel — un modèle produit un classeur .xlsx | `.xltx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | sans objet | sans objet | FMT-2 |
+| Classeur ou modèle Excel avec macros — macros jamais exécutées | `.xlsm`, `.xltm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | sans objet | sans objet | mission 3 de L |
+| Classeur Excel binaire — par conversion | `.xlsb` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | sans objet | partiel F2 — Petits XLSX/XLTX sans formules : 8 feuilles, 10 000 cellules/positions et 1 million de caractères au plus ; fonctions complexes et structures non conservées refusées, présentation approchée. | sans objet | sans objet | FMT-5 |
+| Excel 97-2003 (binaire) — par conversion | `.xls`, `.xlt` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | **couvert F2 avec convertisseur** | sans objet | sans objet | FMT-5 |
+| Classeur ODF | `.ods`, `.ots` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | sans objet | sans objet | FMT-2 |
+| Classeur ODF | `.ods`, `.ots` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | sans objet | sans objet | FMT-2 |
+| Classeur ODF à plat | `.fods` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | sans objet | sans objet | mission 3 de L |
+| Valeurs séparées (CSV) | `.csv` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | sans objet | sans objet | existant |
+| Valeurs séparées (CSV) | `.csv` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** | sans objet | sans objet | existant |
+| Valeurs séparées (CSV) | `.csv` | Journal (coordination) | sans objet | sans objet | sans objet | **couvert F2** | sans objet | sans objet | existant |
+| Valeurs séparées (CSV) | `.csv` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | sans objet | sans objet | existant |
 
 ## Présentation
 
-| Format | Extensions | Module (responsable) | I | P | G | E | Lot |
-|---|---|---|---|---|---|---|---|
-| Présentation PowerPoint | `.pptx`, `.potx`, `.ppsx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-3 |
-| Présentation PowerPoint avec macros — macros jamais exécutées | `.pptm`, `.potm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
-| PowerPoint 97-2003 (binaire) — par conversion | `.ppt`, `.pot`, `.pps` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | **couvert F2 avec convertisseur** | FMT-5 |
-| Présentation ODF (et modèle) | `.odp`, `.otp` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-3 |
-| Présentation ODF à plat | `.fodp` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | mission 3 de L |
+| Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
+|---|---|---|---|---|---|---|---|---|---|
+| Présentation PowerPoint | `.pptx`, `.potx`, `.ppsx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | écart bloquant (cible F3) | partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. | FMT-3 |
+| Présentation PowerPoint avec macros — macros jamais exécutées | `.pptm`, `.potm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | sans objet | sans objet | mission 3 de L |
+| PowerPoint 97-2003 (binaire) — par conversion | `.ppt`, `.pot`, `.pps` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | **couvert F2 avec convertisseur** | sans objet | sans objet | FMT-5 |
+| Présentation ODF (et modèle) | `.odp`, `.otp` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | sans objet | sans objet | FMT-3 |
+| Présentation ODF à plat | `.fodp` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | sans objet | sans objet | mission 3 de L |
 
 ## Dessin
 
-| Format | Extensions | Module (responsable) | I | P | G | E | Lot |
-|---|---|---|---|---|---|---|---|
-| Dessin ODF | `.odg`, `.otg`, `.fodg` | Documents (chantier L) | **couvert F1** [cible F2] | **couvert F1** [cible F2] | sans objet | **couvert F2 avec convertisseur** | FMT-6 |
+| Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
+|---|---|---|---|---|---|---|---|---|---|
+| Dessin ODF | `.odg`, `.otg`, `.fodg` | Documents (chantier L) | **couvert F1** [cible F2] | **couvert F1** [cible F2] | sans objet | **couvert F2 avec convertisseur** | sans objet | sans objet | FMT-6 |
 
 ## Formules
 
-| Format | Extensions | Module (responsable) | I | P | G | E | Lot |
-|---|---|---|---|---|---|---|---|
-| Formule ODF | `.odf` | Documents (chantier L) | **couvert F1** | **couvert F1** | sans objet | sans objet | FMT-6 |
+| Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
+|---|---|---|---|---|---|---|---|---|---|
+| Formule ODF | `.odf` | Documents (chantier L) | **couvert F1** | **couvert F1** | sans objet | sans objet | sans objet | sans objet | FMT-6 |
 
 ## Base de données
 
-| Format | Extensions | Module (responsable) | I | P | G | E | Lot |
-|---|---|---|---|---|---|---|---|
-| Base de données ODF — import des tables | `.odb` | Import de projets (coordination) | partiel F2 — Linux Debian 13 amd64 uniquement ; lecteur facultatif pour tables HSQLDB/Firebird | sans objet | sans objet | sans objet | FMT-6 |
-| Base de données Access — import des tables | `.accdb`, `.mdb` | Import de projets (coordination) | **couvert F2** | sans objet | sans objet | sans objet | FMT-6 |
+| Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
+|---|---|---|---|---|---|---|---|---|---|
+| Base de données ODF — import des tables | `.odb` | Import de projets (coordination) | partiel F2 — Linux Debian 13 amd64 uniquement ; lecteur facultatif pour tables HSQLDB/Firebird | sans objet | sans objet | sans objet | sans objet | sans objet | FMT-6 |
+| Base de données Access — import des tables | `.accdb`, `.mdb` | Import de projets (coordination) | **couvert F2** | sans objet | sans objet | sans objet | sans objet | sans objet | FMT-6 |
 
 ## Messagerie
 
-| Format | Extensions | Module (responsable) | I | P | G | E | Lot |
-|---|---|---|---|---|---|---|---|
-| Message électronique — import comme pièce | `.msg`, `.eml` | Documents (chantier L) | **couvert F1** | **couvert F1** | sans objet | sans objet | FMT-6 |
+| Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
+|---|---|---|---|---|---|---|---|---|---|
+| Message électronique — import comme pièce | `.msg`, `.eml` | Documents (chantier L) | **couvert F1** | **couvert F1** | sans objet | sans objet | sans objet | sans objet | FMT-6 |
 
 ## Agenda et contacts
 
-| Format | Extensions | Module (responsable) | I | P | G | E | Lot |
-|---|---|---|---|---|---|---|---|
-| Agenda (iCalendar) | `.ics` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** | FMT-6 |
-| Agenda (iCalendar) | `.ics` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-6 |
-| Contacts (vCard) | `.vcf` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-6 |
+| Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
+|---|---|---|---|---|---|---|---|---|---|
+| Agenda (iCalendar) | `.ics` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** | sans objet | sans objet | FMT-6 |
+| Agenda (iCalendar) | `.ics` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | sans objet | sans objet | FMT-6 |
+| Contacts (vCard) | `.vcf` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | sans objet | sans objet | FMT-6 |
 
 ## PDF
 
-| Format | Extensions | Module (responsable) | I | P | G | E | Lot |
-|---|---|---|---|---|---|---|---|
-| PDF — export de tout document, prévisualisation fidèle (convertisseur facultatif) ; vues et plannings imprimés par Project OS | `.pdf` | Documents (chantier L) | sans objet | **couvert F3 avec convertisseur** | sans objet | **couvert F3 avec convertisseur** | FMT-4 |
-| PDF | `.pdf` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | FMT-4 |
+| Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
+|---|---|---|---|---|---|---|---|---|---|
+| PDF — export de tout document, prévisualisation fidèle (convertisseur facultatif) ; vues et plannings imprimés par Project OS | `.pdf` | Documents (chantier L) | sans objet | **couvert F3 avec convertisseur** | sans objet | **couvert F3 avec convertisseur** | sans objet | partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. | FMT-4 |
+| PDF | `.pdf` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | sans objet | sans objet | FMT-4 |
 
 ## Planification de projet (produit à part)
 
-| Format | Extensions | Module (responsable) | I | P | G | E | Lot |
-|---|---|---|---|---|---|---|---|
-| Planification de projet (et XML de projet) — MPX et XML de projet : tâches, dates, dépendances et ressources. MPP binaire par le lecteur facultatif préparé sur le poste (MPXJ, Java 21), pas fourni avec l’installation (décision ouverte) ; sinon, enregistrer en XML dans l’outil de planification. | `.mpp`, `.mpx` | Import de projets (coordination) | partiel F2 — MPX et XML de projet ; MPP binaire seulement avec le lecteur facultatif préparé sur le poste (MPXJ 16.11.0, Java 21) | partiel F1 — MPX et XML de projet ; MPP binaire seulement avec le lecteur facultatif préparé sur le poste (MPXJ 16.11.0, Java 21) | sans objet | sans objet | FMT-6 |
-| Planification de projet (et XML de projet) | `.mpp`, `.mpx` | Documents (chantier L) | sans objet | partiel F1 — MPX et XML de projet seulement ; MPP binaire non pris en charge | sans objet | partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge | FMT-6 |
+| Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
+|---|---|---|---|---|---|---|---|---|---|
+| Planification de projet (et XML de projet) — MPX et XML de projet : tâches, dates, dépendances et ressources. MPP binaire par le lecteur facultatif préparé sur le poste (MPXJ, Java 21), pas fourni avec l’installation (décision ouverte) ; sinon, enregistrer en XML dans l’outil de planification. | `.mpp`, `.mpx` | Import de projets (coordination) | partiel F2 — MPX et XML de projet ; MPP binaire seulement avec le lecteur facultatif préparé sur le poste (MPXJ 16.11.0, Java 21) | partiel F1 — MPX et XML de projet ; MPP binaire seulement avec le lecteur facultatif préparé sur le poste (MPXJ 16.11.0, Java 21) | sans objet | sans objet | sans objet | sans objet | FMT-6 |
+| Planification de projet (et XML de projet) | `.mpp`, `.mpx` | Documents (chantier L) | sans objet | partiel F1 — MPX et XML de projet seulement ; MPP binaire non pris en charge | sans objet | partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge | sans objet | sans objet | FMT-6 |
 
 ## Diagrammes (produit à part)
 
-| Format | Extensions | Module (responsable) | I | P | G | E | Lot |
-|---|---|---|---|---|---|---|---|
-| Diagramme — import comme pièce ; export du graphe des dépendances | `.vsdx`, `.vsd` | Documents (chantier L) | **couvert F1** | **couvert F1** [cible F3] | sans objet | **couvert F2** | FMT-6 |
+| Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
+|---|---|---|---|---|---|---|---|---|---|
+| Diagramme — import comme pièce ; export du graphe des dépendances | `.vsdx`, `.vsd` | Documents (chantier L) | **couvert F1** | **couvert F1** [cible F3] | sans objet | **couvert F2** | sans objet | sans objet | FMT-6 |
 
 ## Notes (produit à part)
 
-| Format | Extensions | Module (responsable) | I | P | G | E | Lot |
-|---|---|---|---|---|---|---|---|
-| Bloc-notes — lecteur local facultatif testé sous Linux ; Windows non qualifié. Sections de texte et tableaux textuels, pages et pertes visibles ; original conservé, aucun éditeur ni rendu complet. ; onenote_parser 2.0.0 audité sous exception MPL ciblée ; corpus binaire fictif redistribuable, aucun contenu historique en quarantaine repris (R-44, `docs/formats/ECHANTILLONS_TIERS.md`). Sections ONE seulement ; ONEPKG non qualifié. | `.one` | Documents (chantier L) | partiel F1 — Sections textuelles ONE sur Linux x64 avec lecteur préparé et sonde concluante ; Windows et ONEPKG non qualifiés. | partiel F1 — Texte des pages seulement sur Linux x64 avec lecteur préparé ; mise en forme et pièces jointes non rendues. | sans objet | sans objet | FMT-6 |
+| Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
+|---|---|---|---|---|---|---|---|---|---|
+| Bloc-notes — lecteur local facultatif testé sous Linux ; Windows non qualifié. Sections de texte et tableaux textuels, pages et pertes visibles ; original conservé, aucun éditeur ni rendu complet. ; onenote_parser 2.0.0 audité sous exception MPL ciblée ; corpus binaire fictif redistribuable, aucun contenu historique en quarantaine repris (R-44, `docs/formats/ECHANTILLONS_TIERS.md`). Sections ONE seulement ; ONEPKG non qualifié. | `.one` | Documents (chantier L) | partiel F1 — Sections textuelles ONE sur Linux x64 avec lecteur préparé et sonde concluante ; Windows et ONEPKG non qualifiés. | partiel F1 — Texte des pages seulement sur Linux x64 avec lecteur préparé ; mise en forme et pièces jointes non rendues. | sans objet | sans objet | sans objet | sans objet | FMT-6 |
 
 ## Publication (produit à part)
 
-| Format | Extensions | Module (responsable) | I | P | G | E | Lot |
-|---|---|---|---|---|---|---|---|
-| Publication — import comme pièce, aperçu par conversion, export en PDF | `.pub` | Documents (chantier L) | **couvert F1 avec convertisseur** | **couvert F3 avec convertisseur** | sans objet | **couvert F3 avec convertisseur** | FMT-6 |
+| Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
+|---|---|---|---|---|---|---|---|---|---|
+| Publication — import comme pièce, aperçu par conversion, export en PDF | `.pub` | Documents (chantier L) | **couvert F1 avec convertisseur** | **couvert F3 avec convertisseur** | sans objet | **couvert F3 avec convertisseur** | sans objet | sans objet | FMT-6 |
+
+## Opérations indispensables
+
+Liste provisoire, à arrêter avec la DSI : opérations sans lesquelles le chef de projet doit quitter Project OS. Une
+opération indispensable que son module ne déclare pas est un **écart bloquant** ; les autres opérations restent
+« à faire » tant que rien n’est livré.
+
+2 écarts bloquants : Classeur Excel (Modifier dans Project OS), Présentation PowerPoint (Modifier dans Project OS).
+
+| Format | Extensions | Module (responsable) | Opération | État |
+|---|---|---|---|---|
+| Document Word | `.docx` | Documents (chantier L) | Modifier dans Project OS | partiel F2 — Titre, intertitres, champs, paragraphes et tableaux simples ; tout autre contenu reste verrouillé et gardé à l’identique ; commentaires et révisions d’un fichier reçu non listés. |
+| Document Word | `.docx` | Documents (chantier L) | Diffuser | partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. |
+| Classeur Excel | `.xlsx` | Documents (chantier L) | Modifier dans Project OS | **écart bloquant (cible F3)** |
+| Classeur Excel | `.xlsx` | Documents (chantier L) | Diffuser | partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. |
+| Présentation PowerPoint | `.pptx`, `.potx`, `.ppsx` | Documents (chantier L) | Modifier dans Project OS | **écart bloquant (cible F3)** |
+| Présentation PowerPoint | `.pptx`, `.potx`, `.ppsx` | Documents (chantier L) | Diffuser | partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. |
+| PDF | `.pdf` | Documents (chantier L) | Diffuser | partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. |
 
 ## Preuves et limites des formats déclarés
 
@@ -133,12 +153,15 @@ L’ouverture dans les applications Microsoft sous Windows n’est pas qualifié
 - Prévisualiser : couvert F1 — texte des paragraphes du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/documents.test.ts` (marque `formats:docx:preview`)
 - Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un document .docx — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/documents.test.ts` (marque `formats:docx:generate`)
 - Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/documents.test.ts` (marque `formats:docx:export`)
+- Modifier dans Project OS : partiel F2 — Titre, intertitres, champs, paragraphes et tableaux simples ; tout autre contenu reste verrouillé et gardé à l’identique ; commentaires et révisions d’un fichier reçu non listés. — la version est lue en blocs dans Project OS, complétée puis enregistrée comme nouvelle version immuable ; la version précédente reste à l’octet, valeurs reliées gardées ; version concurrente refusée avec reprise ; au-delà de 16 Mio, refus expliqué — preuves : `tests/integration/mandat-doc-e.test.ts` (marque `formats:docx:edit`)
+- Diffuser : partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. — copie de toute version dans son format, sans programme tiers : mêmes octets, empreinte contrôlée, jamais dans le dossier de l’espace, remplacement seulement confirmé ; version altérée ou absente refusée, rien d’écrit — preuves : `tests/integration/mandat-doc-e.test.ts` (marque `formats:docx:distribute`)
 - Limite : Aperçu : texte des paragraphes du corps (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
 - Limite : Métadonnées : paquets OOXML, parties XML au sens de leur type déclaré (`[Content_Types].xml`, noms sans casse) ; paquets ODF, seules les parties dont le nom finit par `.xml` sont lues (ex. `manifest.rdf` n’est ni lu ni signalé).
 - Limite : Lecture bornée pour tous les formats : dès la lecture du paquet, une partie de plus de 2 000 000 de nœuds XML (éléments, attributs, textes, commentaires) ou un fichier de plus de 4 000 000 au total est refusé ; une partie imbriquée sur plus de 256 niveaux est refusée ; une partie ODF de plus de 20 000 000 de caractères de texte (espaces `text:s` lus sur 1 000 caractères au plus, valeur non numérique comptée 1 000) est refusée ; aperçu et génération refusés, avant la construction du document (plan du rendu), puis pendant le rendu, dès que le texte réellement produit (texte répété des lignes de liste et valeurs insérées comprises) dépasse 50 000 000 de caractères, ou compte plus de 4 000 000 de nœuds XML ; un paragraphe de plus de 2 000 000 de caractères est refusé. Les parties binaires (images, médias) sont comptées aussi : environ 2 000 nœuds par Mo de données ordinaires.
 - Limite : Type d’un paquet OOXML : celui de sa partie principale, lu dans son `Override` de `[Content_Types].xml`, sinon dans le `Default` de son extension (règle de l’OPC) ; une variante avec macros (.docm, .xlsm, .pptm) exige un type principal « macroEnabled », un classeur ou une présentation sans macros un type principal sans macros.
 - Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
 - Limite : Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).
+- Limite : Modifier dans Project OS : documents réécrits et relus par l’application sous Linux ; réouverture dans Word sous Windows non vérifiée.
 
 ### Modèle Word (.dotx) — Documents
 
@@ -159,6 +182,7 @@ L’ouverture dans les applications Microsoft sous Windows n’est pas qualifié
 - Prévisualiser : couvert F1 — texte des paragraphes du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:odt:preview`)
 - Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un document .odt — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:odt:generate`)
 - Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:odt:export`)
+- Diffuser : partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. — copie de toute version dans son format, sans programme tiers : mêmes octets, empreinte contrôlée, jamais dans le dossier de l’espace, remplacement seulement confirmé ; version altérée ou absente refusée, rien d’écrit — preuves : `tests/integration/mandat-doc-e.test.ts` (marque `formats:odt:distribute`)
 - Limite : Aperçu : texte des paragraphes du corps (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
 - Limite : Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice ou Word reste à vérifier en recette.
 - Limite : Métadonnées : paquets OOXML, parties XML au sens de leur type déclaré (`[Content_Types].xml`, noms sans casse) ; paquets ODF, seules les parties dont le nom finit par `.xml` sont lues (ex. `manifest.rdf` n’est ni lu ni signalé).
@@ -263,6 +287,7 @@ L’ouverture dans les applications Microsoft sous Windows n’est pas qualifié
 - Prévisualiser : couvert F1 — texte des cellules du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xlsx:preview`)
 - Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un classeur .xlsx — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xlsx:generate`)
 - Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xlsx:export`)
+- Diffuser : partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. — copie de toute version dans son format, sans programme tiers : mêmes octets, empreinte contrôlée, jamais dans le dossier de l’espace, remplacement seulement confirmé ; version altérée ou absente refusée, rien d’écrit — preuves : `tests/integration/mandat-doc-e.test.ts` (marque `formats:xlsx:distribute`)
 - Limite : Aperçu : texte des cellules, feuille par feuille, colonnes séparées par « | » (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
 - Limite : Toute valeur est écrite comme du texte, jamais comme une formule (une valeur qui commence par =, +, - ou @ reste un texte) : un nombre ou une date produit par un emplacement n’est pas calculable dans le classeur.
 - Limite : Une liste occupe une ligne de la feuille, qui doit être la dernière ligne remplie (texte, valeur ou formule, même sans valeur affichée) et ne porter aucune formule (sinon, problème du fichier : publication refusée) ; les lignes ajoutées reprennent la mise en forme de la ligne du modèle.
@@ -437,6 +462,7 @@ L’ouverture dans les applications Microsoft sous Windows n’est pas qualifié
 - Prévisualiser : couvert F1 — texte des diapositives du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:pptx:preview`)
 - Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit une présentation .pptx (un modèle .potx ou un diaporama .ppsx produit une présentation .pptx) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:pptx:generate`)
 - Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:pptx:export`)
+- Diffuser : partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. — copie de toute version dans son format, sans programme tiers : mêmes octets, empreinte contrôlée, jamais dans le dossier de l’espace, remplacement seulement confirmé ; version altérée ou absente refusée, rien d’écrit ; présentation générée : copie sans ses repères invisibles, contenu inchangé — preuves : `tests/integration/mandat-doc-e.test.ts` (marque `formats:pptx:distribute`)
 - Limite : Aperçu : texte des diapositives, dans l’ordre (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
 - Limite : Relecture des valeurs d’une présentation modifiée (écarts, FMT-PPTX) par des repères invisibles posés autour de chaque valeur générée (caractères d’étiquette Unicode dans le texte : seul le texte survit à un enregistrement par LibreOffice Impress) ; conservation éprouvée avec LibreOffice Impress 24.2 sous Linux (`tests/integration/fmt-pptx-libreoffice.test.ts`), non vérifiée dans PowerPoint ; un repère coupé dans l’éditeur fait refuser la relecture, jamais une valeur devinée ; les repères sont retirés de ce qui sort de l’espace par l’application (PDF exporté, aperçu fidèle, visionneuse, copie `.ppt`/`.pot`/`.pps`, copie du fichier d’un modèle : FMT-PPTX2), jamais du fichier gardé dans l’espace ; ils suivent le texte copié depuis l’éditeur du poste (presse-papiers, « Enregistrer sous », PDF de l’éditeur) ; un objet incorporé n’est pas nettoyé.
 - Limite : Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées ; le marqueur de valeur absente n’est pas surligné.
@@ -572,6 +598,7 @@ L’ouverture dans les applications Microsoft sous Windows n’est pas qualifié
 
 - Prévisualiser : couvert F3 avec convertisseur — aperçu fidèle d’une version de document : PDF produit par le convertisseur facultatif dans le dossier temporaire du système (jamais dans l’espace), montré dans son dossier pour être ouvert dans la visionneuse du poste — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pdf:preview`)
 - Exporter : couvert F3 avec convertisseur — export PDF d’une version de document (textes, classeurs et présentations des formats du module) par le convertisseur facultatif : fichier dérivé écrit hors de l’espace, jamais une nouvelle version ; en-tête PDF contrôlé avant l’écriture ; sans convertisseur pour la famille du document : refus expliqué, rien d’écrit — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pdf:export`)
+- Diffuser : partiel F3 — Copie à l’identique de la version, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. — copie de toute version dans son format, sans programme tiers : mêmes octets, empreinte contrôlée, jamais dans le dossier de l’espace, remplacement seulement confirmé ; version altérée ou absente refusée, rien d’écrit ; sans convertisseur — preuves : `tests/integration/mandat-doc-e.test.ts` (marque `formats:pdf:distribute`)
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation, dessin) ; sans lui, l’opération est à faire et le dit.
 - Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
 - Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
