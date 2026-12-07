@@ -51,7 +51,9 @@ describe('j3b — message de demande de décision', () => {
     const none = milestoneDecisionRequest(base({ documents: [{ label: 'PV de recette', evidence: 'Pièce obligatoire', carrier: { ref: 'PV-1', currentVersion: null, validatedVersion: null } }] }), 'text')!;
     expect(none.body).toContain('- PV-1 « PV de recette » : aucune version déposée ; preuve exigée : Pièce obligatoire');
     const absent = milestoneDecisionRequest(base({ documents: [{ label: 'Note', evidence: 'Déclaration simple', carrier: null }] }), 'text')!;
-    expect(absent.body).toContain('- « Note » : aucun document à joindre pour l’instant ; preuve exigée : Déclaration simple');
+    const unmanaged = milestoneDecisionRequest(base({ documents: [{ label: 'Note', evidence: 'Déclaration simple', carrier: { ref: 'T-3', currentVersion: null, validatedVersion: null, managed: false } }] }), 'text')!;
+    expect(unmanaged.body).toContain('- T-3 « Note » : pas de fichier géré dans Project OS ; preuve exigée : Déclaration simple');
+    expect(absent.body).toContain('- « Note » : aucun document lisible ne le porte pour l’instant ; preuve exigée : Déclaration simple');
   });
 
   it('sortie d’étape et clôture : le jalon est nommé ; jalon indicatif : aucun délégataire cité ; rien ne manque', () => {
@@ -115,7 +117,7 @@ describe('j3b — message de demande de décision', () => {
       expect(t).not.toContain('DS-9');
       expect(t).not.toContain('version 4');
     }
-    expect(r.body).toContain('1 autre document contrôlé à ce jalon n’est pas lisible avec vos droits : il n’est pas cité.');
+    expect(r.body).toContain('1 document contrôlé à ce jalon n’est pas lisible avec vos droits : ni sa référence ni sa version ne sont citées.');
     expect(r.body).not.toContain('(s)');
   });
 

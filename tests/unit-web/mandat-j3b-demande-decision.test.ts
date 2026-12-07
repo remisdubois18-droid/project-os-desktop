@@ -142,6 +142,35 @@ describe('j3b — lecture seule : documents.get et communications.copy, rien d�
   });
 });
 
+describe('j3b — porteur cité : le même que l’écran « Documents à fournir »', () => {
+  it('plusieurs porteurs : le porteur « fait » est cité, pas le brouillon recréé ; élément sans fichier géré : cité sans version, sans lecture', async () => {
+    calls.length = 0;
+    denied.clear();
+    const brouillon = { ...item('i-pv2', 'PV-3', 'doc_pv'), state: 'brouillon' } as Item;
+    const defNote = { ...def, objectTypes: [...def.objectTypes, { key: 'note', label: 'Note', pluralLabel: 'Notes', refPrefix: 'N', traits: [], workflow: 'pv', fields: [] }], deliverables: [def.deliverables![0]!, { id: 'doc_note', label: 'Note', phase: first.key, typeKey: 'note', obligation: 'optional', point: 'pt_go' }] } as MethodDefinition;
+    const note = { ...item('i-note', 'N-1', 'doc_note'), typeKey: 'note' } as Item;
+    const docs = await readDecisionDocuments({ method: { definition: defNote } as never, items: [brouillon, items[0]!, note] }, undefined, { phaseKey: first.key, at: { kind: 'point', phaseKey: first.key, pointId: 'pt_go' } }, () => 'Sponsor');
+    expect(docs.map((d) => [d.label, d.carrier?.ref ?? null, d.unreadable ?? false])).toEqual([
+      ['PV de recette', 'PV-1', false],
+      ['Note', 'N-1', false],
+    ]);
+    expect(docs[1]!.carrier).toEqual({ ref: 'N-1', currentVersion: null, validatedVersion: null, managed: false });
+    expect(calls).toEqual(['documents.get']);
+  });
+
+  it('point déjà validé : plus de bouton sur ce point ; refusé : le bouton reste', () => {
+    const o = phaseOverview('Marie Martin');
+    o.points[0]!.state = 'approved';
+    overview = o;
+    let html = render(createElement(PhasesTab, { ctx: ctx() }));
+    expect(html).not.toContain('Préparer la demande de décision du point');
+    expect(html).toContain('Préparer la demande de décision du jalon');
+    o.points[0]!.state = 'refused';
+    html = render(createElement(PhasesTab, { ctx: ctx() }));
+    expect(html).toContain('Préparer la demande de décision du point « Go MEP »…');
+  });
+});
+
 describe('j3b — copie en échec : le texte reste affiché', () => {
   it('presse-papiers indisponible : erreur affichée, objet et corps toujours là, sélectionnables', async () => {
     copyFails = true;
@@ -166,7 +195,7 @@ describe('j3b — copie en échec : le texte reste affiché', () => {
 });
 
 describe('j3b — bouton sous le jalon, sur le point, à la clôture ; consigne sans décideur nommé', () => {
-  it('décideur nommé : trois boutons « Préparer la demande de décision… » (point, jalon) et à la clôture', () => {
+  it('décideur nommé : bouton « Préparer la demande de décision… » sur le point et sous le jalon, et à la clôture', () => {
     overview = phaseOverview('Marie Martin');
     const html = render(createElement(PhasesTab, { ctx: ctx() }));
     expect(html.match(/>Préparer la demande de décision…</g)).toHaveLength(2);

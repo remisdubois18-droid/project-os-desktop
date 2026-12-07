@@ -434,7 +434,8 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   const [deciding, setDeciding] = useState(false);
   const [decidingPoint, setDecidingPoint] = useState<PointOverview | null>(null);
   // Demande de décision à copier (mandat D-288, EXT-A-5 ; D-290 Q19) : lecture seule, rien n'est écrit ni envoyé.
-  const [requesting, setRequesting] = useState<DecisionRequestTarget | null>(null);
+  // Jalon visé seulement : la cible (prérequis, documents) est recalculée à chaque lecture de la vue, jamais figée à l'ouverture.
+  const [requesting, setRequesting] = useState<{ kind: 'exit' } | { kind: 'point'; key: string } | null>(null);
   // Droits du pilotage (PIL-B) : lus une fois pour l'onglet, passés au planning et aux rôles.
   const can = usePilotRights(ctx.project);
   const def = ctx.method.definition;
@@ -452,6 +453,19 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   // Décideur d'un jalon : celui de l'approbation réservée, sinon la personne du rôle décideur de la méthode.
   const deciderOf = (approval: PointOverview['approval'], roleKey: string | undefined) => approval?.role ?? roleOf(roleKey);
   const delegatesOf = (approval: PointOverview['approval']) => approval?.delegates ?? [];
+  const pointTarget = (p: PointOverview): DecisionRequestTarget | null => {
+    const decider = phaseDef && deciderOf(p.approval, phaseDef.points?.find((x) => x.id === p.key)?.deciderRole);
+    return phaseDef && decider
+      ? { milestone: { kind: 'point', phaseLabel: phaseDef.label, label: p.label }, phaseKey: phaseDef.key, at: { kind: 'point', phaseKey: phaseDef.key, pointId: p.key }, decider, delegates: delegatesOf(p.approval), checks: p.checks }
+      : null;
+  };
+  const exitTarget = (): DecisionRequestTarget | null => {
+    const decider = phaseDef && deciderOf(o.approval, phaseDef.exit?.deciderRole);
+    return phaseDef && decider
+      ? { milestone: { kind: 'exit', phaseLabel: phaseDef.label, label: o.milestoneLabel }, phaseKey: phaseDef.key, at: { kind: 'exit', phaseKey: phaseDef.key }, decider, delegates: delegatesOf(o.approval), checks: o.checks, missingPoints: o.missingPoints ?? [] }
+      : null;
+  };
+  const requestTarget = requesting === null ? null : requesting.kind === 'exit' ? exitTarget() : ((p) => (p ? pointTarget(p) : null))(o.points?.find((x) => x.key === requesting.key));
 
   return (
     <div className="phases-tab">
@@ -528,27 +542,14 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
                         {`Décider le point « ${p.label} »…`}
                       </Button>
                     )}
-                    {ctx.project.status === 'active' &&
-                      (() => {
-                        const decider = deciderOf(p.approval, phaseDef.points?.find((x) => x.id === p.key)?.deciderRole);
-                        return (
-                          <DecisionRequestButton
-                            decider={decider}
-                            label={`Préparer la demande de décision du point « ${p.label} »…`}
-                            onOpen={() =>
-                              decider &&
-                              setRequesting({
-                                milestone: { kind: 'point', phaseLabel: phaseDef.label, label: p.label },
-                                phaseKey: phaseDef.key,
-                                at: { kind: 'point', phaseKey: phaseDef.key, pointId: p.key },
-                                decider,
-                                delegates: delegatesOf(p.approval),
-                                checks: p.checks,
-                              })
-                            }
-                          />
-                        );
-                      })()}
+                    {/* Point déjà validé ou passé par exception : plus de décision à demander (non décidé ou refusé : oui). */}
+                    {ctx.project.status === 'active' && (p.state === 'undecided' || p.state === 'refused') && (
+                      <DecisionRequestButton
+                        decider={deciderOf(p.approval, phaseDef.points?.find((x) => x.id === p.key)?.deciderRole)}
+                        label={`Préparer la demande de décision du point « ${p.label} »…`}
+                        onOpen={() => setRequesting({ kind: 'point', key: p.key })}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -562,28 +563,13 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           )}
           {o.approval && <ApprovalNote approval={o.approval} what="du jalon" refusalOpen canDecideRight={canDecide} />}
           <CheckList checks={o.checks} ctx={ctx} />
-          {ctx.project.status === 'active' &&
-            (() => {
-              const decider = deciderOf(o.approval, phaseDef.exit?.deciderRole);
-              return (
-                <DecisionRequestButton
-                  decider={decider}
-                  label={`Préparer la demande de décision du jalon « ${o.milestoneLabel ?? phaseDef.label} »…`}
-                  onOpen={() =>
-                    decider &&
-                    setRequesting({
-                      milestone: { kind: 'exit', phaseLabel: phaseDef.label, label: o.milestoneLabel },
-                      phaseKey: phaseDef.key,
-                      at: { kind: 'exit', phaseKey: phaseDef.key },
-                      decider,
-                      delegates: delegatesOf(o.approval),
-                      checks: o.checks,
-                      missingPoints: missing,
-                    })
-                  }
-                />
-              );
-            })()}
+          {ctx.project.status === 'active' && (
+            <DecisionRequestButton
+              decider={deciderOf(o.approval, phaseDef.exit?.deciderRole)}
+              label={`Préparer la demande de décision du jalon « ${o.milestoneLabel ?? phaseDef.label} »…`}
+              onOpen={() => setRequesting({ kind: 'exit' })}
+            />
+          )}
           {ctx.project.status === 'active' && can && !can('phases.decide') && <NoRightNote>Vous pouvez suivre ce jalon ; vous n’avez pas le droit de le décider.</NoRightNote>}
           {ctx.project.status === 'active' && can?.('phases.decide') && (
             <p>
@@ -630,7 +616,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           }}
         />
       )}
-      {requesting && <DecisionRequestDialog ctx={ctx} target={requesting} views={o.expected?.documents} onClose={() => setRequesting(null)} />}
+      {requestTarget && <DecisionRequestDialog ctx={ctx} target={requestTarget} views={o.expected?.documents} onClose={() => setRequesting(null)} />}
       {deciding && phaseDef && (
         <DecisionDialog
           title={`Jalon « ${o.milestoneLabel} »`}

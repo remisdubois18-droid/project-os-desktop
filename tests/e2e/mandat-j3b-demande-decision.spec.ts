@@ -164,7 +164,7 @@ test('accès limité (espace d’équipe simulé) : la version non lisible avec 
   const dialog = page.getByRole('dialog', { name: 'Demande de décision' });
   const apercu = dialog.locator('[data-decision-request="preview"]');
   await expect(apercu).toContainText('Bonjour Marie Martin,');
-  await expect(apercu).toContainText('1 autre document contrôlé à ce jalon n’est pas lisible avec vos droits : il n’est pas cité.');
+  await expect(apercu).toContainText('1 document contrôlé à ce jalon n’est pas lisible avec vos droits : ni sa référence ni sa version ne sont citées.');
   await expect(apercu).not.toContainText('PV-1');
   await expect(apercu).not.toContainText('version 2');
   await expect(apercu).not.toContainText('version validée');

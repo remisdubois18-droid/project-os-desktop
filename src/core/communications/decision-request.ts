@@ -7,7 +7,8 @@
  *
  * Rien n'est écrit, rien n'est envoyé, aucune trace : la personne copie le message et le colle dans sa messagerie.
  * Garde-fous : sans personne nommée au rôle décideur, aucun message (`null`) ; un document que le compte ne lit pas n'est jamais nommé
- * (ni son libellé, ni sa référence, ni sa version), seul leur nombre est dit ; tout texte saisi est neutralisé (`{{` devient `{ {`).
+ * dans la liste des documents (ni son libellé, ni sa référence, ni sa version), seul leur nombre est dit ; « Ce qui manque »
+ * reprend le texte du noyau pour ce compte, qui peut citer le libellé de la méthode (« pièce non vérifiable »), jamais la pièce ; tout texte saisi est neutralisé (`{{` devient `{ {`).
  */
 import { plural } from '../domain/text';
 import { standardCommunication } from './library';
@@ -37,9 +38,9 @@ export interface DecisionRequestDocument {
   evidence: string;
   /**
    * Élément qui porte le document et ce que `documents.get` en dit : version courante (à transmettre) et version validée.
-   * `null` : aucun élément ne le porte encore.
+   * `null` : aucun élément lisible ne le porte. `managed: false` : l'élément n'est pas un document géré (aucune version à lire).
    */
-  carrier: { ref: string; currentVersion: number | null; validatedVersion: number | null } | null;
+  carrier: { ref: string; currentVersion: number | null; validatedVersion: number | null; managed?: boolean } | null;
   /** Le compte ne lit pas la pièce (lecture refusée ou en échec) : le document n'est jamais nommé dans le message. */
   unreadable?: boolean;
 }
@@ -86,8 +87,9 @@ function documentLine(d: DecisionRequestDocument): string {
   const head = `« ${neutralize(d.label)} »`;
   const proof = `preuve exigée : ${neutralize(d.evidence)}`;
   const c = d.carrier;
-  if (!c) return `${head} : aucun document à joindre pour l’instant ; ${proof}`;
+  if (!c) return `${head} : aucun document lisible ne le porte pour l’instant ; ${proof}`;
   const ref = neutralize(c.ref);
+  if (c.managed === false) return `${ref} ${head} : pas de fichier géré dans Project OS ; ${proof}`;
   if (c.currentVersion === null) return `${ref} ${head} : aucune version déposée ; ${proof}`;
   const validated = c.validatedVersion !== null && c.validatedVersion !== c.currentVersion ? ` (version validée : ${c.validatedVersion})` : '';
   return `${ref} ${head} : version ${c.currentVersion} à transmettre${validated} ; ${proof}`;
@@ -103,7 +105,7 @@ function requestLines(input: DecisionRequestInput): string[] {
   lines.push('', '## Documents à examiner');
   if (readable.length === 0 && hidden === 0) lines.push('Aucun document n’est contrôlé à ce jalon.');
   for (const d of readable) lines.push(`- ${documentLine(d)}`);
-  if (hidden > 0) lines.push(`- ${plural(hidden, 'autre document contrôlé à ce jalon n’est pas lisible avec vos droits : il n’est pas cité', 'autres documents contrôlés à ce jalon ne sont pas lisibles avec vos droits : ils ne sont pas cités')}.`);
+  if (hidden > 0) lines.push(`- ${plural(hidden, 'document contrôlé à ce jalon n’est pas lisible avec vos droits : ni sa référence ni sa version ne sont citées', 'documents contrôlés à ce jalon ne sont pas lisibles avec vos droits : ni leur référence ni leur version ne sont citées')}.`);
   lines.push('', '## Ce qui manque');
   const missing = input.missing.map(neutralize).filter((t) => t.length > 0);
   if (missing.length === 0) lines.push('Aucun prérequis non rempli à ce jour.');

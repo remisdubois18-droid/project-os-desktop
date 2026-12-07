@@ -21,7 +21,7 @@ import {
 import type { CheckResult, ExpectedObligationView, Item } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { interpretMethod } from '../../../core/domain/method-reader';
-import { statusesAt, type CheckpointSelector } from '../../../core/domain/obligations';
+import { providesDeliverable, statusesAt, type CheckpointSelector } from '../../../core/domain/obligations';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
@@ -81,15 +81,24 @@ export async function readDecisionDocuments(
   for (const s of rows) {
     const label = s.obligation.deliverable.label;
     const evidence = evidenceWords(s, roleLabel);
-    const carrier = itemOf(s.providedIds[0] ?? s.openCarrierIds[0]);
+    // Même porteur que l'écran « Documents à fournir » : celui qui fournit, sinon un porteur « fait », sinon un porteur en cours.
+    const d = s.obligation.deliverable;
+    const carrier = itemOf(s.providedIds[0] ?? s.openCarrierIds.find((id) => { const i = itemOf(id); return !!i && providesDeliverable(ctx.method.definition, d, i); }) ?? s.openCarrierIds[0]);
     if (!carrier) {
       out.push({ label, evidence, carrier: null, itemId: null });
+      continue;
+    }
+    // Élément d'une sorte sans fichier géré : rien à lire, il est cité sans version (jamais déclaré illisible).
+    const managed = ctx.method.definition.objectTypes.find((t) => t.key === carrier.typeKey)?.traits.includes('document') ?? false;
+    if (!managed) {
+      out.push({ label, evidence, carrier: { ref: carrier.ref, currentVersion: null, validatedVersion: null, managed: false }, itemId: carrier.id });
       continue;
     }
     try {
       const detail = await call('documents.get', { documentId: carrier.id });
       out.push({ label, evidence, carrier: { ref: carrier.ref, currentVersion: detail.currentVersion, validatedVersion: detail.lastValidatedVersion }, itemId: carrier.id });
     } catch {
+      // Lecture refusée ou en échec : jamais nommé.
       out.push({ label, evidence, carrier: null, itemId: null, unreadable: true });
     }
   }
@@ -197,7 +206,8 @@ export function DecisionRequestDialog({
   const me = useCurrentPerson();
   const roleLabel = (key: string) => (ctx.method.definition.projectRoles ?? []).find((r) => r.key === key)?.label ?? key;
   const itemsKey = ctx.items.map((i) => `${i.id}:${i.rev}`).join(',');
-  const docs = useQuery(() => readDecisionDocuments(ctx, views, target, roleLabel), [itemsKey, ctx.project.rev]);
+  const viewsKey = (views ?? []).map((v) => `${v.id}:${v.required}:${v.checkpoint.kind}:${v.checkpoint.pointId ?? ''}`).join(',');
+  const docs = useQuery(() => readDecisionDocuments(ctx, views, target, roleLabel), [itemsKey, ctx.project.rev, viewsKey]);
   const project = ctx.project.code ? `${ctx.project.code} — ${ctx.project.name}` : ctx.project.name;
   const rendered = useMemo(
     () =>
