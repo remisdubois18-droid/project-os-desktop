@@ -220,11 +220,13 @@ SAV-FINALISATION actif), J3b (droit nouveau, Q19), effet chiffré d'un glissemen
 - **Q25** (j3) : en équipe, un compte ne peut plus se nommer lui-même à un rôle réservé (le chef de projet pourrait sinon se nommer sponsor pour valider seul). Garder ce refus, ou seulement le tracer ? Recommandation : garder le refus.
 - **Q26** (l3-4b) : chaque édition diffusée d'un point est un document du projet, compté dans l'avancement des documents (dit dans la fenêtre). Faut-il l'exclure de l'avancement ? Recommandation : l'exclure (passage décrit sur `cockpit.ts`).
 
-### Vague 4 : inscrite le 2026-12-07 (CH-335), première vague sous D-292
+### Vague 4 : lancée le 2026-12-07 (CH-335), première vague sous D-292
 
 Une session Claude Code par tranche, créée par la coordination depuis la révision qui contient les consignes
 (`consignes/COMMUN.md` et `consignes/<code>.md`) ; branches `claude/mandat-<code>` ; lancements notés dans
-`docs/coordination/LIVRAISONS.md`. Cadrage en lecture seule de la coordination sur `ae768fef0`.
+`docs/coordination/LIVRAISONS.md` (LIV-20261207-LANCE-V4). Cadrage en lecture seule de la coordination sur `ae768fef0`.
+Sessions, depuis `d8e89efb9` : doc-g `session_01FeHsbkkuZ21Kxfohxa6spj`, j2b `session_01FeHsbj9R6MvNMipAfWTmLA`,
+l3-5 `session_01FeHsbh2wrCRsyXpuJGQdf2`, j3b `session_01FeHsbhCfFDWMXu2nwFJTiV`.
 
 | Tranche | Geste du chef de projet | Décision | Taille |
 |---|---|---|---|
