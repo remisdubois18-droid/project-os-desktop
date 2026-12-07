@@ -46,7 +46,7 @@ export interface SeanceMemory {
   pointId: string | null;
   secondes: number;
   diapo: SlidePosition | null;
-  /** Heure de la dernière écriture (ISO). */
+  /** Heure du dernier changement de la position (ISO) ; pas forcément celle de la coupure (minuteur en pause). */
   at: string;
 }
 
@@ -87,10 +87,20 @@ export function readSeance(meetingId: string): SeanceMemory | null {
   }
 }
 
-function writeSeance(meetingId: string, memory: Omit<SeanceMemory, 'at'>): void {
+/**
+ * Écrit la position de la séance (ou l'efface quand rien n'a avancé). Position inchangée : rien n'est récrit, l'heure
+ * gardée reste celle du dernier changement (rouvrir la Tenue ne la déplace pas).
+ */
+export function writeSeance(meetingId: string, memory: Omit<SeanceMemory, 'at'>): void {
   try {
-    if (memory.pointId === null && memory.secondes === 0 && memory.diapo === null) window.localStorage.removeItem(SEANCE_PREFIX + meetingId);
-    else window.localStorage.setItem(SEANCE_PREFIX + meetingId, JSON.stringify({ ...memory, at: new Date().toISOString() }));
+    const key = SEANCE_PREFIX + meetingId;
+    if (memory.pointId === null && memory.secondes === 0 && memory.diapo === null) {
+      window.localStorage.removeItem(key);
+      return;
+    }
+    const prev = parseSeanceMemory(window.localStorage.getItem(key));
+    const same = prev !== null && prev.pointId === memory.pointId && prev.secondes === memory.secondes && prev.diapo?.source === memory.diapo?.source && prev.diapo?.page === memory.diapo?.page;
+    if (!same) window.localStorage.setItem(key, JSON.stringify({ ...memory, at: new Date().toISOString() }));
   } catch {
     /* stockage local indisponible : la séance continue sans reprise possible */
   }
@@ -129,7 +139,7 @@ export function SessionConsole({ points, meetingId, children }: { points: Agenda
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [running]);
-  // Écrite à chaque changement (un plantage ne perd au plus qu'une seconde du minuteur).
+  // Écrite à chaque changement (un plantage ne perd au plus qu'une seconde du minuteur) ; rien au montage sans changement.
   useEffect(() => {
     if (meetingId) writeSeance(meetingId, { pointId: currentId, secondes: seconds, diapo: slidePos });
   }, [meetingId, currentId, seconds, slidePos]);
@@ -206,7 +216,7 @@ export function SessionConsole({ points, meetingId, children }: { points: Agenda
   const repriseBanner = reprise && (
     <div className="banner" role="status" data-seance-reprise>
       <p>
-        <strong>Séance interrompue {when(reprise.at)}.</strong> Reprise au point « {points[currentIndex(points, reprise.pointId)]?.title ?? ''} », minuteur à {formatElapsed(reprise.secondes)} (en pause)
+        <strong>Position de la séance enregistrée {when(reprise.at)}.</strong> Reprise au point « {points[currentIndex(points, reprise.pointId)]?.title ?? ''} », minuteur à {formatElapsed(reprise.secondes)} (en pause)
         {reprise.diapo ? `, diapositive ${reprise.diapo.page}` : ''}.
       </p>
       <div>

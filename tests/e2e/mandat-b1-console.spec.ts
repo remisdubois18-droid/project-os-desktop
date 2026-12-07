@@ -301,6 +301,9 @@ test('mandat-b1 : reprise après un arrêt brutal au même point, au même minut
   r1 = reunion(page);
   await r1.getByRole('tab', { name: 'Tenue' }).click();
   const reprise = r1.locator('[data-seance-reprise]');
+  // L'heure dite est celle du dernier enregistrement de la position (pas forcément celle de la coupure).
+  await expect(reprise.locator('strong')).toHaveText(/^Position de la séance enregistrée le \d\d\/\d\d à \d\d:\d\d\.$/);
+  const heure = await reprise.locator('strong').innerText();
   await expect(reprise).toContainText('Reprise au point « Planning de déploiement »');
   await expect(reprise).toContainText('diapositive 3');
   await expect(r1.locator('[data-console-current]')).toHaveText('Planning de déploiement');
@@ -327,6 +330,8 @@ test('mandat-b1 : reprise après un arrêt brutal au même point, au même minut
   await api(page, 'documents.setArchived', { documentId: pdfId, archived: true });
   await r1.getByRole('tab', { name: 'Tenue' }).click();
   await expect(r1.locator('[data-seance-reprise]')).toBeVisible();
+  // Position inchangée depuis : rouvrir la Tenue ne déplace pas l'heure enregistrée.
+  await expect(r1.locator('[data-seance-reprise] strong')).toHaveText(heure);
   const opened2 = app.waitForEvent('window');
   await r1.locator('[data-seance-reprendre]').click();
   const pub2 = await opened2;
