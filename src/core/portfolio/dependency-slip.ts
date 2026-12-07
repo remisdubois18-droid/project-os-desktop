@@ -18,7 +18,7 @@
 import type { SharedWorkload } from '../contracts/api/portfolio';
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import { formatDateFr } from '../domain/dates';
+import { formatDateFr, toIsoDate } from '../domain/dates';
 import { dependencyGap, timingShort, type DependencyType, type TimedTask } from '../domain/link-timing';
 import { stateCategory } from '../domain/method-model';
 import { planSuccessorShift, shifted, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
@@ -139,6 +139,11 @@ export type SlipResult =
 const days = (n: number) => `${formatAmount(n)} ${n >= 2 ? 'jours' : 'jour'} de travail`;
 const period = (s: SlipSpan): string =>
   s.start && s.end && s.start !== s.end ? `du ${formatDateFr(s.start)} au ${formatDateFr(s.end)}` : s.end || s.start ? `le ${formatDateFr((s.end ?? s.start)!)}` : 'sans date';
+/** Jour local d'un horodatage (comme les écrans) ; repli sur ses dix premiers caractères s'il ne se lit pas. */
+const localDay = (at: string): string => {
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? at.slice(0, 10) : toIsoDate(d);
+};
 const refused = (why: string): SlipResult => ({ status: 'refused', text: `Glissement non simulé : ${why}.`, rules: [...SLIP_RULES] });
 
 const KEPT_WORDS: Record<KeptReason | 'deleted' | 'no_days' | 'unread', string> = {
@@ -303,9 +308,10 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
     const holder = succ ? nameOfProject.get(l.projectId) : undefined;
     const timing = timingShort(l.type ?? 'fs', l.lag ?? 0);
     const source = holder
-      ? `lien posé dans le projet ${holder} le ${formatDateFr(l.createdAt.slice(0, 10))}${l.createdBy ? ` par ${l.createdBy}` : ''} (${timing})`
+      ? `lien posé dans le projet ${holder} le ${formatDateFr(localDay(l.createdAt))}${l.createdBy ? ` par ${l.createdBy}` : ''} (${timing})`
       : `lien posé par le projet de l’élément aval (${timing})`;
-    const crossProject = !succ || s!.input.project.id !== p.input.project.id;
+    // Le lien est tenu par le projet de l'aval : « entre projets » se lit sur lui, sans rien lire de l'aval non lu.
+    const crossProject = l.projectId !== p.input.project.id;
     let outcome: SlipLinkOutcome;
     let text: string;
     if (!succ) {
