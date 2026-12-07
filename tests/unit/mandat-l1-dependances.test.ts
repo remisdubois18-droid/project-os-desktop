@@ -9,6 +9,8 @@
  * Le Gantt est calculé comme l'écran le calcule (`buildGanttModel`, puis `criticalPath` avec le calendrier de chaque ligne) ; le
  * portefeuille comme le service le calcule (`buildEdges`, calendrier de chaque extrémité donné par le contexte).
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { DependencyOverview } from '../../src/core/contracts/api/portfolio';
 import type { Item, Link, Project } from '../../src/core/contracts/entities';
@@ -17,7 +19,7 @@ import { MASKED_ITEM_LABEL, MASKED_PROJECT_LABEL, maskDependencyOverview } from 
 import { criticalPath } from '../../src/core/domain/critical-path';
 import { dependencyGap, isMilestoneType } from '../../src/core/domain/link-timing';
 import { createWorkCalendar, type WorkCalendar } from '../../src/core/domain/workdays';
-import { buildEdges, dependencyConflicts, type EdgeContext } from '../../src/core/portfolio/dependencies';
+import { buildEdges, DEPENDENCY_RULES, dependencyConflicts, type EdgeContext } from '../../src/core/portfolio/dependencies';
 import { buildGanttModel, isMilestoneType as ganttMilestoneType } from '../../src/renderer/features/projects/gantt/gantt-model';
 
 const TODAY = '2026-12-07';
@@ -290,5 +292,16 @@ describe('liens typés : règle propre conservée (dates contrôlées dans le Ga
     expect(kinds([a, b], [dep('b', 'a', { lagDays: 2 })])).toEqual([[]]);
     expect(ganttLate([a, b], [dep('b', 'a', { dependencyType: 'ss' })])).toEqual([]);
     expect(ganttLate([a, b], [dep('b', 'a', { lagDays: 2 })])).toEqual([['b', 'a', 3]]);
+  });
+});
+
+describe('texte affiché : quels jours comptent pour un lecteur aux droits partiels', () => {
+  // Le serveur (`edgeContext`, portfolio/service.ts) ne compte sur les jours d'une personne que pour qui les lit (`workcal.people`) ou pour elle-même ;
+  // un projet tenu par un prêt compte sur les jours portés. La règle affichée et le guide le disent.
+  it('règle sous la vue des dépendances et guide « Portefeuille »', () => {
+    const rule = DEPENDENCY_RULES.find((r) => r.startsWith('Conflit signalé'))!;
+    expect(rule).toContain('sur les jours de travail du responsable de l’amont si votre compte peut lire ses jours, sinon ceux de son équipe ; pour un projet tenu par un prêt, ceux que porte le prêt ;');
+    const guide = readFileSync(join(__dirname, '../../docs/guide/07-portefeuille.md'), 'utf8').replace(/\s+/g, ' ');
+    expect(guide).toContain('en jours de travail du responsable de l’amont si votre compte peut lire ses jours (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt)');
   });
 });
