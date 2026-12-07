@@ -104,6 +104,10 @@ payé). L’onglet affiche les totaux avec **leur règle de calcul**, les écart
 d’alerte de la méthode, enveloppe de la fiche projet, **dépassement du payé au-delà du commandé** tant qu’il n’est pas
 traité) et les ventilations. Une ligne annulée est exclue des totaux, et c’est écrit.
 
+Pour retrouver **pourquoi** le budget a bougé, l’onglet **Impacts et fins réelles** montre le bloc **Écarts au budget et décisions** :
+montants de la première référence et d’aujourd’hui, part due aux hausses approuvées reportées depuis, et chaque demande approuvée avec l’effet
+posé (une économie approuvée n’a encore aucun effet au budget ; sans le droit de lire tout le budget, aucun montant n’est montré).
+
 ![Budget](images/e03-budget.webp)
 
 ### Graphiques du budget
@@ -1093,8 +1097,13 @@ copie n’en ont pas besoin).
   **recommandation**), une **matrice de décision du projet citée** (facultative, choisie dans la liste des matrices du projet) et le calcul du
   **retour sur investissement**. Le dossier ne décrit pas le besoin détaillé : celui-ci reste dans la Note de cadrage.
   - **Montants tapés** : la devise (une seule, jamais convertie ; « € » proposé), l’investissement de départ, puis les gains et les coûts de
-    chaque année (« Ajouter une année » ; la durée est le nombre d’années). **Rien n’est repris du budget** du projet : le dossier se lit sans le
-    droit « Lire le budget », et ne contient que ce qui y a été tapé.
+    chaque année (« Ajouter une année » ; la durée est le nombre d’années). **Rien n’est repris du budget** dans ces montants : sans
+    rapprochement figé, le dossier ne contient que ce qui y a été tapé.
+  - **Rapprochement avec le budget** (facultatif, seulement sur un poste en mode individuel qui lit le budget) : « Rapprocher du budget » montre
+    à côté des hypothèses tapées le prévu, l’enveloppe, l’engagé, le réalisé et le coût final estimé du jour, avec l’écart à l’investissement ;
+    « Figer ce rapprochement » en garde dans le dossier, et donc dans l’historique du projet, une copie datée et signée (à enregistrer), sans
+    jamais remplacer les montants tapés. Ailleurs, l’écran n’en montre que la date et l’auteur, et le PDF n’imprime que cette mention. En équipe,
+    il n’est pas offert : ses montants ne sont pas encore réservés par Project OS aux comptes qui lisent tout le budget.
   - Le résultat est calculé sur le poste à chaque lecture, avec ces définitions (écrites aussi à l’écran et dans le PDF) :
     - **gain net** = somme des gains − somme des coûts − investissement de départ ;
     - **retour en pour cent** = gain net ÷ (investissement + somme des coûts) ; « sans objet » si ce total est nul ;
@@ -1152,6 +1161,6 @@ noms des autres » remplace les noms des autres comptes, y compris dans le texte
 
 Limites : l’historique du projet nomme ces événements par leur code (`analysis.created`…), avec un résumé lisible (« Analyse SWOT créée ») ; le
 graphique de Pareto est en pour cent seulement (les nombres, avec leur unité, sont dans le tableau : le graphique commun n’a qu’un axe) ; le dessin de l’Ishikawa relie chaque famille directement à l’effet (pas d’arête centrale au trait près) ; le
-dossier d’opportunité ne reprend aucun montant du budget (tout est tapé) ; ses textes, comme ceux des autres analyses, sont gardés dans
+dossier d’opportunité ne reprend aucun montant du budget (tout est tapé ; un rapprochement figé en garde une copie à part) ; ses textes, comme ceux des autres analyses, sont gardés dans
 l’historique du projet à chaque modification ; la limite de l’archivage refusé (ci-dessus) vaut aussi pour un dossier ; le PDF du dossier n’a pas
 de graphique.
