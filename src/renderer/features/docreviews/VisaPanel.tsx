@@ -2,7 +2,9 @@
  * Encart « Visas » de la fiche d'un document (BAO-21, étape 3) : lectures et gestes. Lectures par l'aperçu des droits
  * (`callIfAllowed`) : un compte qui ne lit pas les visas voit « Visas non lus par votre compte », sans appel refusé ni refus
  * inscrit. Chaque geste est celui de la personne de l'écran (un clic, un formulaire) : rien n'est posé, clos ni validé d'office,
- * et rien n'est rechargé ni changé dans la fiche de l'élément (un visa ne touche pas le document).
+ * et rien n'est rechargé ni changé dans la fiche de l'élément (un visa ne touche pas le document). Tranche j2b (D-291, Q23) : le
+ * nombre de sections « à rédiger » est lu pour la version courante et pour chaque version qui a un circuit ; il informe, le visa
+ * reste possible ; une lecture refusée ou impossible n'en dit rien.
  */
 import { useState } from 'react';
 import type { DocReviewList } from '../../../core/contracts/api/docReviews';
@@ -10,6 +12,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeople } from '../../components/people-context';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { readSectionsToWrite } from '../projects/ExpectedDocuments';
 import type { ItemFieldMarksContext } from '../types';
 import { VisaPanelView } from './VisaPanelView';
 import { checkOpenDraft, checkVisaDraft, openCircuit, openParams, visaParams, type FieldIssue, type VersionChoice, type VisaMode } from './visa-model';
@@ -20,15 +23,26 @@ interface Loaded {
   versions: VersionChoice[] | null;
   currentVersion: number | null;
   canWrite: boolean;
+  /** Sections « à rédiger » par numéro de version (j2b) ; une version absente : rien à dire. */
+  sections: ReadonlyMap<number, number>;
 }
 
 async function load(projectId: string, documentId: string): Promise<Loaded> {
   const list = await callIfAllowed('docReview.list', { documentId }, projectId);
-  if (list === null) return { list: null, versions: null, currentVersion: null, canWrite: false };
+  if (list === null) return { list: null, versions: null, currentVersion: null, canWrite: false, sections: new Map() };
   const detail = await callIfAllowed('documents.get', { documentId }, projectId);
   // Écriture des documents : « oui » ou « sous condition » (rôle borné à un type) ; le noyau décide de chaque geste.
   const write = await permissionFor('docReview.open', projectId);
-  return { list, versions: detail ? detail.versions.map((v) => ({ id: v.id, version: v.version })) : null, currentVersion: detail?.currentVersion ?? null, canWrite: write !== 'no' };
+  const sections = new Map<number, number>();
+  if (detail) {
+    const wanted = new Set([detail.currentVersion, ...list.circuits.map((c) => c.version)]);
+    for (const n of wanted) {
+      if (n === null) continue;
+      const count = await readSectionsToWrite(projectId, documentId, detail.versions.find((v) => v.version === n));
+      if (count !== null) sections.set(n, count);
+    }
+  }
+  return { list, versions: detail ? detail.versions.map((v) => ({ id: v.id, version: v.version })) : null, currentVersion: detail?.currentVersion ?? null, canWrite: write !== 'no', sections };
 }
 
 const DONE: Readonly<Record<string, string>> = {
@@ -101,6 +115,7 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       list={data.list}
       versions={data.versions}
       currentVersion={data.currentVersion}
+      sections={data.sections}
       canWrite={data.canWrite}
       people={people}
       mode={mode}
