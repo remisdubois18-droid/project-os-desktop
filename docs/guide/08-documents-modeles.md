@@ -13,7 +13,7 @@ Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 | Divergence entre document et données — UC-28 | Vérifié sous Linux pour DOCX, ODT, XLSX et ODS (e2e `documents.spec.ts`, `fin-d-divergence-formats.spec.ts`) ; présentation PowerPoint `.pptx` relue depuis FMT-PPTX (intégré sous Linux avec LibreOffice Impress, PowerPoint non essayé) ; `.odp` et `.pptm` : l’écran dit que les valeurs ne sont pas relues, pourquoi et quoi faire |
 | Documents, versions et fichiers partagés entre les postes d’une équipe — UC-42, UC-25, UC-27 (tranche DOC-1a) | **Intégré (Linux), deux postes simulés** (`tests/integration/documents-replication-deux-postes.test.ts`) ; **non prouvé** à deux instances réelles (tranche DOC-4) ni sous Windows. Les **modèles** et les **packs** ne sont pas encore partagés (DOC-2, DOC-3) |
 | Compte rendu de réunion rempli avec un modèle de l’organisation (Word, ODT ; PDF si LibreOffice) — UC-32, UC-23, UC-25 (CR-MODELE, étape 2) | Intégré (Linux) : essais d’intégration `cr-modele-export` et e2e `cr-modele.spec.ts` ; **Word et LibreOffice réels non essayés** (fichiers relus par l’application) ; PDF vérifié seulement là où LibreOffice est installé |
-| Formats pris en charge | Écran « Formats pris en charge » vérifié sous Linux (e2e `formats.spec.ts`) ; la matrice `docs/formats/MATRICE.md` fait foi |
+| Formats pris en charge | Écran « Formats pris en charge » vérifié sous Linux (e2e `formats.spec.ts`, `mandat-doc-e.spec.ts`) : colonnes « Modifier dans Project OS » et « Diffuser », écarts bloquants marqués ; la matrice `docs/formats/MATRICE.md` fait foi |
 | Lecture bornée des fichiers lus (pièces, recherche) | Intégré (`STATUS.md`, UC-23 : limite MC16-R-1 levée) : toute coupure de lecture est annoncée dans l’aperçu des pièces et dans le texte rangé pour la recherche |
 | Export en XML de projet (MSPDI) d’un planning importé comme pièce | Intégré (`STATUS.md`, UC-23) ; planning coupé : refus expliqué, rien d’écrit ; **limite** (`.mpp`) : une perte non annoncée laisse l’export s’écrire, une perte annoncée le fait refuser |
 | Lecture du texte des fichiers Visio `.vsd` | `STATUS.md`, UC-23 (moment C MC22) : texte lu par conversion, LibreOffice Draw facultatif ; prouvé sur trois fichiers d’essai (essai ignoré sans LibreOffice complet) ; lecture des `.pub`, `.one` et `.mpp` binaires **non prouvée** faute d’échantillon |
@@ -587,7 +587,14 @@ n’est jamais écrit dans l’espace à la place.
 
 ## Formats pris en charge
 
-Menu **Formats pris en charge** : ce que l’application sait importer, prévisualiser, générer et exporter, format par
-format, avec son état (« couvert », « à faire »). Cet écran et la matrice `docs/formats/MATRICE.md` font foi.
+Menu **Formats pris en charge** : ce que l’application sait importer, prévisualiser, générer, exporter, modifier dans
+Project OS et diffuser, format par format, avec son état (« pris en charge », « partiellement pris en charge », « à faire »,
+« écart bloquant »). Une opération indispensable que Project OS ne sait pas encore faire est marquée « écart bloquant » ; la
+ligne au-dessus des tableaux les énumère : aujourd’hui, modifier un classeur Excel et une présentation PowerPoint, qu’il faut
+encore ouvrir dans l’éditeur du poste (« Ouvrir pour modifier »). « Diffuser » est pour l’instant le bouton « Exporter une
+copie… » de la ligne de la version, sur la page du document (par exemple « Exporter une copie (.xlsx)… ») : une copie à
+l’identique de la version, à l’emplacement choisi, sans envoi par messagerie. Dans un document Word, les commentaires et les
+révisions sont montrés verrouillés avec leur motif ; ils ne sont ni acceptés ni refusés dans Project OS. Cet écran et la
+matrice `docs/formats/MATRICE.md` font foi.
 
 ![Formats pris en charge](images/l02-formats.webp)
