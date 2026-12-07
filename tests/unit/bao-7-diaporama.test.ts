@@ -158,7 +158,14 @@ describe('Mandat B-2 — briques du diaporama', () => {
   };
   const deckOf = (over: Record<string, unknown> = {}) => {
     const context = buildCommunicationContext({ ...base, ...over } as Parameters<typeof buildCommunicationContext>[0]);
-    return (reportsNs.reportDeckSlides as (i: unknown) => DeckSlide[])({ projectLabel: 'Alpha', reportDate: '2026-11-19', context, overdue: [], ...('decisions' in over ? { decisions: over.decisions } : {}) });
+    return (reportsNs.reportDeckSlides as (i: unknown) => DeckSlide[])({
+      projectLabel: 'Alpha',
+      reportDate: '2026-11-19',
+      context,
+      overdue: [],
+      ...('decisions' in over ? { decisions: over.decisions } : {}),
+      ...('speakerNotes' in over ? { speakerNotes: over.speakerNotes } : {}),
+    });
   };
 
   it('B3 : l’avancement est une tuile KPI datée (valeur, unité, détail, arrêté au jour de l’export, source)', () => {
@@ -195,8 +202,23 @@ describe('Mandat B-2 — briques du diaporama', () => {
     for (const p of parts) if (p.text !== undefined) expect(() => parseXml(p.text!), p.name).not.toThrow();
   });
 
-  it('B10 : le diaporama de comité porte des notes sur chaque diapositive (provenance et date) ; sans notes, le paquet d’avant', () => {
+  it('B10 : notes générées sur demande seulement (relecture, réserve 4) : par défaut, le diaporama de comité n’en porte aucune', () => {
     const slides = deckOf();
+    expect(slides.map((s) => s.notes)).toEqual(Array.from({ length: 10 }, () => undefined));
+    const parts = buildDeckParts(slides);
+    expect(parts.map((p) => p.name).some((n) => /notes/i.test(n))).toBe(false);
+    expect(deckOf({ speakerNotes: false }).every((s) => s.notes === undefined)).toBe(true);
+  });
+
+  it('B10 : la note des « Écarts » dit la vraie provenance (dates relues à l’export, budget au jour du point) — relecture, réserve 1', () => {
+    const slides = deckOf({ speakerNotes: true, report: { ...base.report, gaps: ['Budget au 19/11/2026 : prévu 10 €, commandé 0 €, payé 0 €'] } });
+    const gaps = slides.find((s) => s.title === 'Écarts')!;
+    expect(gaps.notes).toBe('Écarts de dates relus à l’export, le 07/12/2026, par rapport à la référence du point ; budget au jour du point (19/11/2026).');
+    expect(gaps.notes).not.toContain('Données du point');
+  });
+
+  it('B10 : le diaporama de comité porte, sur demande, des notes sur chaque diapositive (provenance et date) ; sans notes, le paquet d’avant', () => {
+    const slides = deckOf({ speakerNotes: true });
     expect(slides.every((s) => typeof s.notes === 'string' && s.notes.length > 0)).toBe(true);
     expect(slides[3]!.notes).toContain('mesuré le 07/12/2026 (jour de l’export), et non au jour du point (19/11/2026)');
     const plain = buildDeck(SLIDES);
@@ -250,5 +272,55 @@ describe('Mandat B-2 — briques du diaporama', () => {
     expect(textsOf(buildDeckParts([{ kind: 'decision', title: 'Décisions', decisions: many }])).map((t) => t[0])).toEqual(['Décisions', 'Décisions (suite)']);
     const before = deckOf().find((s) => s.title === 'Décisions attendues');
     expect(before).toMatchObject({ kind: 'bullets', items: ['D-1 — Choisir le <fournisseur> (le 15/12/2026 ; responsable : Direction)'] });
+  });
+  it('B9 : plus de 40 décisions — la coupe est dite sur la diapositive (ligne visible « … et N autres »), comme les listes et les retards — relecture, réserve 2', () => {
+    const decisions = Array.from({ length: 45 }, (_, i) => ({ id: `d${i}`, ref: `D-${i + 1}`, title: `Décision ${i + 1}`, typeLabel: 'Décision', stateLabel: 'À instruire', date: null, assignee: null }));
+    const slide = deckOf({ decisions }).find((s) => s.title === 'Décisions attendues')!;
+    expect(slide).toMatchObject({ kind: 'decision' });
+    expect((slide as { decisions: readonly unknown[] }).decisions).toHaveLength(Number(reportsNs.DECK_LIST_MAX));
+    const texts = textsOf(buildDeckParts([slide]));
+    expect(texts.map((t) => t[0])).toEqual(['Décisions attendues', 'Décisions attendues (suite)', 'Décisions attendues (suite)', 'Décisions attendues (suite)']);
+    const all = texts.flat();
+    expect(all).toContain('D-40');
+    expect(all).not.toContain('D-41');
+    // La ligne visible n'est écrite qu'une fois, après la dernière décision gardée.
+    expect(texts[3]!.slice(-5)).toEqual(['…', 'et 5 autres (liste complète dans le rapport Word)', '', '', '']);
+    expect(all.filter((t) => t.startsWith('et 5 autres'))).toHaveLength(1);
+    // Même règle que les listes à puces (une seule phrase).
+    const bullets = deckOf({ cockpit: { ...base.cockpit, pendingDecisions: decisions } }).find((s) => s.title === 'Décisions attendues')!;
+    expect((bullets as unknown as { items: string[] }).items.at(-1)).toBe('… et 5 autres (liste complète dans le rapport Word)');
+    // Exactement 40 : aucune ligne ajoutée.
+    const forty = deckOf({ decisions: decisions.slice(0, 40) }).find((s) => s.title === 'Décisions attendues')!;
+    expect(textsOf(buildDeckParts([forty])).flat()).not.toContain('…');
+  });
+
+  it('B4 à B8 : une image large ou haute tient dans la zone du corps (avec ou sans légende), centrée, proportions gardées — relecture, réserve 3', () => {
+    const W = 12192000;
+    const MARGIN = 457200;
+    const BODY_Y = 365760 + 914400 + 91440;
+    const BODY_BOTTOM = 6858000 - MARGIN;
+    const CAPTION_H = 548640;
+    for (const [w, h] of [
+      [4000, 100],
+      [100, 4000],
+      [64, 48],
+    ] as const) {
+      for (const caption of [undefined, 'Légende']) {
+        const parts = buildDeckParts([{ kind: 'image', title: 'Image', image: png(w, h), alt: 'a', caption }]);
+        expect(textOf(parts, 'ppt/presentation.xml')).toContain(`<p:sldSz cx="${W}" cy="6858000"/>`);
+        const m = /<p:pic>.*?<a:off x="(\d+)" y="(\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"\/>/.exec(textOf(parts, 'ppt/slides/slide1.xml'))!;
+        const [x, y, cx, cy] = m.slice(1).map(Number) as [number, number, number, number];
+        const bottom = BODY_BOTTOM - (caption ? CAPTION_H : 0);
+        const where = `${w}×${h}${caption ? ' avec légende' : ''}`;
+        expect(x, where).toBeGreaterThanOrEqual(MARGIN);
+        expect(x + cx, where).toBeLessThanOrEqual(W - MARGIN);
+        expect(y, where).toBeGreaterThanOrEqual(BODY_Y);
+        expect(y + cy, where).toBeLessThanOrEqual(bottom);
+        // Le côté limitant occupe sa zone (à un point près) ; l'autre est centré.
+        expect(Math.min(W - 2 * MARGIN - cx, bottom - BODY_Y - cy), where).toBeLessThanOrEqual(1);
+        expect(Math.abs(x - MARGIN - (W - MARGIN - (x + cx))), where).toBeLessThanOrEqual(1);
+        expect(Math.abs(cx / cy - w / h) / (w / h), where).toBeLessThan(0.01);
+      }
+    }
   });
 });

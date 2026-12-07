@@ -5,9 +5,10 @@
  *
  * Mandat D-288, tranche B-2 : l'avancement est une tuile KPI **datée** (L2bis-B3 : valeur, unité, date d'arrêté, source). Il est
  * calculé par le serveur au jour de l'export (`date` du contexte), sur les éléments que le compte lit, et non au jour du point :
- * la tuile le dit. Chaque diapositive porte des notes d'orateur (L2bis-B10) : provenance et date des données, jamais une
- * donnée que la diapositive ne montre pas. Les décisions attendues sont reliées à leurs objets (L2bis-B9) quand l'appelant
- * les fournit (`decisions`) ; sinon la liste d'avant.
+ * la tuile le dit. Sur demande seulement (`speakerNotes`), chaque diapositive porte des notes d'orateur (L2bis-B10) :
+ * provenance et date des données, jamais une donnée que la diapositive ne montre pas ; par défaut, aucune note (les notes
+ * voyagent avec le fichier diffusé). Les décisions attendues sont reliées à leurs objets (L2bis-B9) quand l'appelant les
+ * fournit (`decisions`) ; sinon la liste d'avant. Une liste bornée le dit toujours sur la diapositive (« … et N autres »).
  */
 import { TO_COMPLETE, type CommunicationContext, type VariableValue } from '../communications/model';
 import type { CockpitEntry } from '../domain/cockpit';
@@ -32,6 +33,9 @@ function textOf(v: VariableValue | undefined): string {
   return v.sections === null ? TO_COMPLETE : v.sections.map((s) => oneLine(s.title)).join(' ; ');
 }
 
+/** Fin de la ligne visible d'une liste bornée (puces, décisions) : une seule phrase. */
+const others = (rest: number) => `et ${rest} autre${rest > 1 ? 's' : ''} (liste complète dans le rapport Word)`;
+
 /** Diapositive à puces d'une liste : éléments, sinon sa phrase « vide », sinon « à compléter ». */
 function listSlide(title: string, v: VariableValue | undefined): DeckSlide {
   if (v && v.kind === 'list') {
@@ -39,7 +43,7 @@ function listSlide(title: string, v: VariableValue | undefined): DeckSlide {
     const items = v.items.map(oneLine);
     if (items.length > DECK_LIST_MAX) {
       const rest = items.length - DECK_LIST_MAX;
-      return { kind: 'bullets', title, items: [...items.slice(0, DECK_LIST_MAX), `… et ${rest} autre${rest > 1 ? 's' : ''} (liste complète dans le rapport Word)`], empty: v.empty };
+      return { kind: 'bullets', title, items: [...items.slice(0, DECK_LIST_MAX), `… ${others(rest)}`], empty: v.empty };
     }
     return { kind: 'bullets', title, items, empty: v.empty };
   }
@@ -57,6 +61,12 @@ export interface ReportDeckInput {
    * reliée aux objets. Absent : la liste en texte d'avant.
    */
   decisions?: readonly CockpitEntry[] | undefined;
+  /**
+   * Notes d'orateur générées (provenance et date des données de chaque diapositive). Absent ou faux : aucune note, le
+   * diaporama de comité garde la forme d'avant sur ce point (relecture B-2, réserve 4 ; choix de la session, à confirmer par
+   * la coordination).
+   */
+  speakerNotes?: boolean | undefined;
 }
 
 /** Source de la tuile d'avancement (règle de `{{avancement}}` : part des éléments terminés, annulés exclus). */
@@ -103,16 +113,18 @@ export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
   const fromPoint = `Données du point d’avancement du ${point}.`;
   const fromToday = `Données relues à l’export, le ${today}, sur les éléments du projet que le compte qui exporte peut lire.`;
   const kpi = progressKpi(c);
+  const decisionsRest = input.decisions ? input.decisions.length - DECK_LIST_MAX : 0;
   const decisions = input.decisions
     ? ({
         kind: 'decision',
         title: 'Décisions attendues',
         decisions: input.decisions.slice(0, DECK_LIST_MAX).map(deckDecision),
         empty: 'Aucune décision en attente.',
-        notes: `${fromToday}\nChaque ligne est l’objet décision du projet : référence, statut et date tels qu’enregistrés à l’export.${input.decisions.length > DECK_LIST_MAX ? `\nListe bornée à ${DECK_LIST_MAX} décisions : la liste complète est dans le rapport Word.` : ''}`,
+        more: decisionsRest > 0 ? others(decisionsRest) : undefined,
+        notes: `${fromToday}\nChaque ligne est l’objet décision du projet : référence, statut et date tels qu’enregistrés à l’export.`,
       } satisfies DeckSlide)
     : { ...listSlide('Décisions attendues', c.decisions_attendues), notes: fromToday };
-  return [
+  const slides: DeckSlide[] = [
     {
       kind: 'title',
       title: `${input.projectLabel} — Rapport d’avancement`,
@@ -137,9 +149,12 @@ export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
       notes: `${fromToday}\nRetard : échéance dépassée, élément ni terminé ni annulé.`,
     },
     { ...listSlide('Éléments bloqués', c.blocages), notes: fromToday },
-    { ...listSlide('Écarts', c.ecarts), notes: fromPoint },
+    // Écarts : les lignes de dates sont recalculées à l'export (référence du point comparée aux éléments actuels) ; seule la
+    // ligne du budget est lue au jour du point (`contextOf` du service des points).
+    { ...listSlide('Écarts', c.ecarts), notes: `Écarts de dates relus à l’export, le ${today}, par rapport à la référence du point ; budget au jour du point (${point}).` },
     { ...listSlide('Risques ouverts', c.risques), notes: `${fromToday}\nRisques ouverts du registre, si le compte peut le lire et si la section a été demandée.` },
     decisions,
     { kind: 'bullets', title: 'Prochaines échéances', items: [`Prochaine action : ${textOf(c.prochaine_action)}`, `Prochaine réunion : ${textOf(c.prochaine_reunion)}`], notes: fromToday },
   ];
+  return input.speakerNotes ? slides : slides.map((s) => ({ ...s, notes: undefined }));
 }

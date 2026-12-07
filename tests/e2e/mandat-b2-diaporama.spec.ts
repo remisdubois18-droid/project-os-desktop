@@ -1,9 +1,9 @@
 /**
  * Mandat D-288, tranche B-2 (L2bis-B3, L2bis-B10) — application construite : depuis un point d'avancement, le chef de projet
  * exporte le diaporama de comité ; le fichier est relu par un **lecteur indépendant** (python-pptx, bibliothèque MIT employée
- * par l'essai seulement ; annoté et non essayé si absente) : dix diapositives, notes d'orateur sur chacune, tuile
- * d'avancement datée (« Arrêté au » jour de l'export, source) ; le lecteur de séance du produit lit les mêmes notes, qui ne
- * sont jamais sur une diapositive. LibreOffice l'ouvre si installé.
+ * par l'essai seulement ; annoté et non essayé si absente) : dix diapositives, tuile d'avancement datée (« Arrêté au » jour
+ * de l'export, source), aucune note d'orateur (notes générées sur demande seulement : relecture, réserve 4), ce que le lecteur
+ * de séance du produit confirme. LibreOffice l'ouvre si installé.
  */
 import { expect, test, type ElectronApplication } from '@playwright/test';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -44,7 +44,7 @@ const frToday = () => {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 };
 
-test('diaporama de comité : KPI daté et notes d’orateur, relus par un lecteur indépendant', async () => {
+test('diaporama de comité : KPI daté, sans note d’orateur, relu par un lecteur indépendant', async () => {
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -85,8 +85,7 @@ test('diaporama de comité : KPI daté et notes d’orateur, relus par un lecteu
   expect(existsSync(out)).toBe(true);
 
   const notes = slideNotes(out);
-  expect(notes).toHaveLength(10);
-  for (const n of notes) expect(n).toMatch(/\S/);
+  expect(notes).toEqual(Array.from({ length: 10 }, () => null));
   const bin = python();
   if (bin) {
     const slides = JSON.parse(execFileSync(bin, ['-I', '-c', READER, out], { encoding: 'utf8', timeout: 60_000 })) as { texts: string[]; notes: string | null }[];
@@ -96,7 +95,6 @@ test('diaporama de comité : KPI daté et notes d’orateur, relus par un lecteu
     expect([...days].map((d) => `Arrêté au ${d}`)).toContain(kpi[3]);
     expect(kpi[4]).toMatch(/^Source : Project OS, /);
     expect(slides.map((x) => x.notes)).toEqual(notes);
-    expect(slides.flatMap((x) => x.texts).some((t) => t.includes('jour de l’export'))).toBe(false);
   } else {
     test.info().annotations.push({ type: 'python-pptx', description: 'absent de ce poste : relecture indépendante non essayée' });
   }
