@@ -4,10 +4,12 @@
  * Titre mis au point à l'ouverture ; Échap rend le focus à l'étape de la frise. Aucune clé ni JSON à l'écran. Sans droit
  * d'écrire, le nom est du texte et rien ne s'édite.
  */
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { STARTER_MODULE_ID, type MethodDefinition, type ObjectTypeDef } from '../../../core/contracts/method';
+import { withClosureDeciderRole, withPointDeciderRole } from '../../../core/studio/milestone-editing';
 import { Button } from '../../components/ui';
 import { FRISE } from './mots-methodes';
+import { fid } from './paths';
 import { StepDeliverables } from './StepDeliverables';
 import { StepMeetings } from './StepMeetings';
 import { StepPoints } from './StepPoints';
@@ -133,6 +135,7 @@ export function StepPanel({
         <p className="muted">Le passage à l’étape suivante se décide sans prérequis propres à la sortie.</p>
       )}
       <StepPoints def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
+      <StepDeciders def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
       <h3>Réunions</h3>
       {meetings.length === 0 ? (
         <p className="muted">Aucune réunion de départ pour cette étape.</p>
@@ -162,5 +165,70 @@ export function StepPanel({
         </Button>
       </p>
     </section>
+  );
+}
+
+/**
+ * Rôle décideur des points de validation de l'étape et, sur la dernière étape, du jalon de clôture (mandat D-288, EXT-A-10), sur le
+ * modèle du décideur de la sortie (onglet Étapes des réglages). Information seulement : ce choix ne donne ni ne retire aucun droit.
+ * Identifiants au chemin du contrat (`phases[i].points[j].deciderRole`, `closure.deciderRole`) : une erreur de validation y mène.
+ * Un rôle cité mais absent de la méthode reste affiché (« Rôle absent de la méthode ») pour être corrigé, jamais effacé en silence.
+ */
+function StepDeciders({ def, stepKey, canEdit, onChange }: { def: MethodDefinition; stepKey: string; canEdit: boolean; onChange: (def: MethodDefinition) => void }) {
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const index = def.phases.findIndex((p) => p.key === stepKey);
+  const step = def.phases[index];
+  if (!step) return null;
+  const points = step.points ?? [];
+  const isLast = index === def.phases.length - 1;
+  if (points.length === 0 && !isLast) return null;
+  const roles = def.projectRoles ?? [];
+  const labelOf = (key: string | undefined) => (key ? (roles.find((r) => r.key === key)?.label ?? 'Rôle absent de la méthode') : 'aucun');
+  const apply = (r: { def: MethodDefinition } | { refused: string }) => {
+    if ('refused' in r) setRefusal(r.refused);
+    else {
+      setRefusal(null);
+      onChange(r.def);
+    }
+  };
+  const lines = [
+    ...points.map((pt, j) => ({ id: fid('phases', index, 'points', j, 'deciderRole'), label: `Rôle décideur du point « ${pt.label} »`, value: pt.deciderRole, set: (key: string | null) => apply(withPointDeciderRole(def, stepKey, pt.id, key)) })),
+    ...(isLast ? [{ id: fid('closure', 'deciderRole'), label: 'Rôle décideur du jalon de clôture', value: def.closure?.deciderRole, set: (key: string | null) => apply(withClosureDeciderRole(def, key)) }] : []),
+  ];
+  return (
+    <div className="studio-step-deciders" data-step-deciders>
+      <h4>Décideurs attendus</h4>
+      <p className="muted small">Information seulement : le rôle décideur est rappelé au moment de décider ; il ne donne ni ne retire aucun droit.</p>
+      {refusal && (
+        <p role="alert" className="banner banner-warning">
+          {refusal}
+        </p>
+      )}
+      {canEdit && roles.length === 0 && <p className="muted small">Déclarez d’abord un rôle de projet (réglages détaillés, onglet Étapes) pour désigner un décideur.</p>}
+      {canEdit && roles.length > 0 ? (
+        lines.map((l) => (
+          <div className="studio-label" key={l.id}>
+            <label htmlFor={l.id}>{l.label}</label>
+            <select id={l.id} value={l.value ?? ''} onChange={(e) => l.set(e.target.value || null)}>
+              <option value="">— Aucun —</option>
+              {roles.map((r) => (
+                <option key={r.key} value={r.key}>
+                  {r.label}
+                </option>
+              ))}
+              {l.value && !roles.some((r) => r.key === l.value) && <option value={l.value}>Rôle absent de la méthode</option>}
+            </select>
+          </div>
+        ))
+      ) : (
+        <ul>
+          {lines.map((l) => (
+            <li key={l.id}>
+              {l.label} : {labelOf(l.value)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
