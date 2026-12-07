@@ -233,9 +233,9 @@ intégré au produit assemblé ; Windows non vérifié.*
 Depuis le projet, onglet **Documents**, **Créer un livrable…** puis **Créer ce livrable** (note de cadrage, relevé de
 décisions, procès-verbal de mise en production) : la copie du modèle fourni est ajoutée à vos modèles si elle manque,
 associée au type Document, reliée **par le nom** (valeurs simples, puis liste et colonnes) sans jamais remplacer un lien déjà
-choisi, publiée, puis générée et ouverte dans l’éditeur de Project OS pour compléter et enregistrer la version 2 ; un
-emplacement sans donnée de même nom (par exemple les sections libres de la note de cadrage sur les méthodes fournies) arrête
-le geste en le nommant, sans rien générer ni inventer.
+choisi, publiée, puis générée ; le document généré est sélectionné et **Modifier dans Project OS** permet de le compléter et
+d’enregistrer la version 2. Un emplacement sans donnée de même nom (par exemple les sections libres de la note de cadrage
+sur les méthodes fournies) arrête le geste en le nommant, **avant toute écriture** : rien n’est ajouté, généré ni inventé.
 
 *Paragraphe du chantier BAO-13, étape 2 (UC-22, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-30) ;
 Windows non vérifié (l’état fait foi dans `STATUS.md`).*

@@ -12,6 +12,9 @@ import * as METHODS from '../../src/core/methods/library';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { agile_1_0_0 } from '../../src/core/methods/library/agile-1.0.0';
+import type { TemplateSummary } from '../../src/core/contracts/api/documents';
+import { createDeliverable, deliverableRights } from '../../src/renderer/features/documents/create-deliverable-steps';
+import type { StepCall, StepPermission } from '../../src/renderer/features/documents/example-model-steps';
 
 const slotsOf = (key: string) => previewLibrary(LIBRARY.find((t) => t.key === key)!).slots;
 const docType = (def: MethodDefinition) => def.objectTypes.find((t) => t.traits.includes('document'))!;
@@ -82,6 +85,19 @@ describe('Doc-B2 — livrables proposés depuis le projet', () => {
     expect(HUMAN_SLOTS).toEqual(['decision', 'date_decision', 'signataires', 'reserves']);
   });
 
+  it('emplacement saisi par une personne de même nom qu’un attribut du document (doc.title renommé) : jamais relié, reste à relier', () => {
+    // Relecture doc-b2 (R14) : la garde vaut pour toute source hors `doc.fields.*`, pas seulement `project.*`. Le titre du
+    // type Document renommé « Signataires » donne la source `doc.title` (« Document — Signataires »), seule de ce nom.
+    const def: MethodDefinition = {
+      ...services_2_2_0,
+      objectTypes: services_2_2_0.objectTypes.map((t) => (t.key === 'document' ? { ...t, titleLabel: 'Signataires' } : t)),
+    };
+    const r = propose('generique.pv_mep', def);
+    expect(r.bindings.some((b) => b.slot === 'signataires')).toBe(false);
+    expect(r.linked).not.toContain('signataires');
+    expect(r.remaining).toContain('signataires');
+  });
+
   it('une correspondance déjà enregistrée par la personne n’est jamais remplacée', () => {
     const mine: Binding[] = [{ slot: 'nom', kind: 'scalar', source: 'project.code', label: 'Projet — Code' }];
     const r = propose('generique.releve_decisions', hybride_1_0_0, mine);
@@ -118,5 +134,33 @@ describe('Doc-B2 — livrables proposés depuis le projet', () => {
 
   it('agile 1.0.0 (sans champ « chef de projet ») : le relevé s’arrête sur chef_projet, rien n’est deviné', () => {
     expect(propose('generique.releve_decisions', agile_1_0_0).remaining).toEqual(['chef_projet']);
+  });
+
+  it('droits de « Créer ce livrable » (lus sans trace) : règle du modèle d’exemple, phrase propre au geste pour « selon l’élément »', async () => {
+    const reads: string[] = [];
+    const rights = (answer: Record<string, StepPermission>) => deliverableRights(async (m) => (reads.push(m), answer[m] ?? 'yes'));
+    expect(await rights({})).toBeNull();
+    expect(reads).toEqual(['documents.addFromLibrary', 'documents.associateTemplate', 'documents.setBindings', 'documents.publishTemplateVersion']);
+    expect(await rights({ 'documents.setBindings': 'no' })).toBe('Vous n’avez pas le droit d’ajouter, relier et publier un modèle : demandez-le à un administrateur.');
+    const partial = await rights({ 'documents.associateTemplate': 'partial' });
+    expect(partial).toBe('Votre droit sur les modèles dépend de l’élément visé : Project OS ne peut pas préparer ce livrable pour vous. Ajoutez-le depuis « Modèles de documents » ou demandez le droit à un administrateur.');
+    expect(partial).not.toContain('modèle d’exemple');
+    // Premier refus lu : « non » avant « selon l'élément » donne la phrase du refus.
+    expect(await rights({ 'documents.addFromLibrary': 'no', 'documents.setBindings': 'partial' })).toContain('Vous n’avez pas le droit');
+  });
+
+  it('copie archivée par la personne : jamais réutilisée, même si la liste reçue la contient (garde de l’enchaînement)', async () => {
+    // Relecture doc-b2 (R9) : `documents.listTemplates` sans option écarte déjà les modèles archivés (service) ; la garde de
+    // l'enchaînement est vérifiée ici sur une liste qui en contient un. Tout appel autre que les lectures arrête l'essai.
+    const archived = { id: 'archivee', origin: 'library', originRef: 'generique.releve_decisions v1', methodKey: hybride_1_0_0.key, typeKey: 'document', publishedVersion: 1, archived: true } as TemplateSummary;
+    const calls: string[] = [];
+    const call = (async (m: string) => {
+      calls.push(m);
+      if (m === 'documents.listTemplates') return [archived];
+      throw new Error(`arrêt d’essai : ${m}`);
+    }) as StepCall;
+    const r = await createDeliverable(call, { libraryKey: 'generique.releve_decisions', def: hybride_1_0_0, docTypeKey: 'document', writeRefusal: null });
+    expect(r).toEqual({ ok: false, templateId: null, message: 'arrêt d’essai : documents.library', remaining: [] });
+    expect(calls).toEqual(['documents.listTemplates', 'documents.library']);
   });
 });
