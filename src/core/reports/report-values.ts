@@ -20,7 +20,7 @@ import { buildCommunicationContext, type ContextInput, type ContextRisk } from '
 import { TO_COMPLETE, type CommunicationContext } from '../communications/model';
 import type { ProgressReportSummary, ReportBudgetTotals, ReportContextValues, ReportFrozen, ReportFrozenEntry, ReportFrozenGaps, ReportFrozenPart, ReportSnapshotItem } from '../contracts/api/reports';
 import type { BaselineComparison } from '../contracts/entities';
-import type { Cockpit, CockpitEntry } from '../domain/cockpit';
+import { progressOfType, type Cockpit, type CockpitEntry } from '../domain/cockpit';
 import { formatDateFr } from '../domain/dates';
 import { workdayGap } from '../domain/workday-spans';
 import type { WorkCalendar } from '../domain/workdays';
@@ -178,12 +178,7 @@ const asCockpitEntry = (e: ReportFrozenEntry): CockpitEntry => ({ ...e, assignee
  */
 export function frozenCockpit(f: ReportFrozen, snapshot: readonly ReportSnapshotItem[]): ContextCockpit {
   const progress: Cockpit['progress'] = f.progressTypes
-    .map((t) => {
-      const list = snapshot.filter((s) => s.typeKey === t.typeKey);
-      const done = list.filter((s) => s.category === 'done').length;
-      const cancelled = list.filter((s) => s.category === 'cancelled').length;
-      return { typeKey: t.typeKey, label: t.label, total: list.length, done, cancelled, open: list.length - done - cancelled, ratio: list.length - cancelled > 0 ? done / (list.length - cancelled) : null };
-    })
+    .map((t) => progressOfType(t.typeKey, t.label, snapshot.filter((s) => s.typeKey === t.typeKey).map((s) => s.category)))
     .filter((p) => p.total > 0);
   return {
     progress,

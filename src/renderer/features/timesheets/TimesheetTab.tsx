@@ -20,7 +20,7 @@ import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { formatAmount } from '../../../core/finance/format';
 import { workloadDaysResolver } from '../../../core/finance/workload';
 import { personResolver } from '../../../core/people';
-import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, notReviewedText, type ReviewMode, type ReviewPeriod, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
+import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, notReviewedText, type ReviewMode, type ReviewPeriod, otherUnitEstimatesText, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
 import { accountOfStatus, call, callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
@@ -596,7 +596,8 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
       {(otherUnitText(summary.otherUnitEntries, unit) || summary.otherUnitEstimates > 0) && (
         <p className="timesheets-note" role="note" data-timesheets="autre-unite-tableau">
           {otherUnitText(summary.otherUnitEntries, unit)}
-          {summary.otherUnitEstimates > 0 && ` ${summary.otherUnitEstimates} reste${summary.otherUnitEstimates > 1 ? 's' : ''} à faire réestimé${summary.otherUnitEstimates > 1 ? 's' : ''} dans une autre unité : non appliqué${summary.otherUnitEstimates > 1 ? 's' : ''}, le calcul vaut.`}
+          {/* Phrase unique (MANDAT-AUTONOMIE l3-3, `otherUnitEstimatesText`), reprise par la coordination à l'intégration (CH-329). */}
+          {summary.otherUnitEstimates > 0 && ` ${otherUnitEstimatesText(summary.otherUnitEstimates)}`}
         </p>
       )}
       {summary.removedPeople && summary.removedPeople.length > 0 && (

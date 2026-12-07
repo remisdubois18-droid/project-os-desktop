@@ -112,22 +112,20 @@ export function typeProgress(def: MethodDefinition, items: readonly Item[]): Typ
   const category = (i: Item): StateCategory | null => findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
   return def.objectTypes
     .filter((t) => t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost'))
-    .map((t) => {
-      const list = live.filter((i) => i.typeKey === t.key);
-      const done = list.filter((i) => category(i) === 'done').length;
-      const cancelled = list.filter((i) => category(i) === 'cancelled').length;
-      const denominator = list.length - cancelled;
-      return {
-        typeKey: t.key,
-        label: t.pluralLabel,
-        total: list.length,
-        done,
-        cancelled,
-        open: list.length - done - cancelled,
-        ratio: denominator > 0 ? done / denominator : null,
-      };
-    })
+    .map((t) => progressOfType(t.key, t.pluralLabel, live.filter((i) => i.typeKey === t.key).map(category)))
     .filter((p) => p.total > 0);
+}
+
+/**
+ * Compte d'avancement d'un type à partir des catégories d'état de ses éléments : terminés parmi les non annulés. Règle unique, lue
+ * par le tableau de bord (`typeProgress`) et par les valeurs figées d'un point d'avancement (`frozenCockpit`, MANDAT-AUTONOMIE
+ * l3-1 ; dette R6 levée par la coordination à l'intégration, CH-329).
+ */
+export function progressOfType(typeKey: string, label: string, categories: readonly (StateCategory | null)[]): TypeProgress {
+  const done = categories.filter((c) => c === 'done').length;
+  const cancelled = categories.filter((c) => c === 'cancelled').length;
+  const denominator = categories.length - cancelled;
+  return { typeKey, label, total: categories.length, done, cancelled, open: categories.length - done - cancelled, ratio: denominator > 0 ? done / denominator : null };
 }
 
 export function computeCockpit(def: MethodDefinition, items: Item[], today: string): Cockpit {
