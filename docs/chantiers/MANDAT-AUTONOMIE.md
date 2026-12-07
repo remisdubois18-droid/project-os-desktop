@@ -159,3 +159,37 @@ défaut) et phrase du guide 04 rendues exactes dans les deux cas ; 11 fichiers l
 erreur, e2e du diaporama et des migrations rejoués (15 sur 15).
 
 Limites : Windows, Word et PowerPoint réels, deux écrans et télécommande, deux postes : non joués (Q12). Aucune publication.
+
+### 2026-12-07 — Vague 2 : moment C et intégration (douze tranches), CH-330, CH-331
+Déroulés `wf_c2ae463c-037` (j2, doc-c, x-f2, l1-b2), `wf_0c61aa37-236` (l3-4, doc-b2, b4, l4-1b) et `wf_e9971081-eff` (l4-2, doc-h,
+x-d, l3-1b) : chaque tranche implémentée sur `claude/mandat-<code>` à partir de `7a2401a84` (essais rouges d'abord, mutations),
+relue par un relecteur adverse indépendant, puis reprise. Verdicts : conforme avec réserves (doc-c, x-f2, l1-b2, l3-4, doc-b2, b4,
+l4-1b, doc-h, l3-1b) ; non conforme puis repris : j2 (le prérequis et l'historique disaient le verdict, la personne et la version
+d'un visa à un compte qui ne lit pas le module Documents ; un visa suffisait sans version validée), x-d (montants du budget figés
+lisibles sans « Lire le budget » : rapprochement réservé au mode individuel), l4-2 (le gestionnaire du module ne transmettait pas
+`scenario` : passage 1 appliqué par la coordination). Réserves justes appliquées par les tranches, chacune avec un essai rouge
+d'abord (détail : `livraisons/<code>.md`). Incident : une tranche a employé `git stash` (liste commune à tous les arbres) et appliqué
+par erreur la remise d'une autre ; rendue aussitôt, contenu vérifié par la relecture (consigne : pas de `git stash` dans les arbres
+parallèles).
+
+Fusion dans `claude/mandat-autonomie-cp` : trois conflits de texte (diaporama b2 × l3-4 : notes réglées par `pointValues`, écarts
+d'un point dits « figés au jour du point » ; guides 04 et 08). Retouches de la coordination hors attribution (CH-331) : voir le
+registre ; en bref, passages demandés par les tranches (portefeuille, réunions, rapports, rappels, migrations), quatre règles mises
+en commun (`endPassed`, `verifiedPdfOrImage`, `reportStandardCopy`, `calendarOfPersons`), « Proposer… » qui garde la version
+présentée, preuve exigée dite à la comparaison de versions et à la migration, essais existants recalés ; trois gardes de cohérence
+rouges à la suite complète (onglet « Propositions » de la réunion dans l'e2e B-4, pluriels écrits à la main dans trois écrans,
+essai B-4 à garde LibreOffice à classer) corrigées. CONTRACTS § 8 : cinq lignes (portefeuille, rapports, réunions, documents,
+méthode).
+
+Vérification sur le produit assemblé (Linux) : `npm run typecheck` sans erreur ; `lint:boundaries` conforme ; contrôle statique
+des chevauchements : aucun ; vitest `tests/unit/` : 11 015 verts, 3 rouges (les trois gardes ci-dessus) ; `tests/unit-web/` :
+4 802 verts, 1 rouge ; `tests/integration/` : 9 994 verts, 2 rouges — les trois derniers dus au genre d'historique nouveau de j2
+(`document_proof`, action `milestone_proof`) sans libellé ni place dans `HISTORY_KINDS` : libellés français et genre ajoutés ;
+build puis 48 fichiers e2e (les 24 parcours `mandat-*` et 24 écrans voisins) : 85 verts, 1 rouge — `meetings.spec.ts`, rouge
+depuis la vague 1 (fichier absent de sa vérification) : la console de séance reprend désormais au dernier point montré avant la
+fermeture (B-1, L2bis-D9), le parcours attendait le premier point ; parcours recalé (bannière de reprise, « Précédent »), sans rien
+retirer de ce qu'il prouve. Rejoués après correction : vérification de types sans erreur ; 12 fichiers vitest (119 verts) ; build
+puis 6 fichiers e2e (13 verts : réunion manuelle, preuve au jalon, dossier de séance, console, simulation, rôles de projet).
+
+Limites : Windows, Word, Excel et PowerPoint réels, deux écrans, télécommande, lecteur d'écran, deux postes : non joués (Q12).
+Espace d'équipe : trois filtres serveur restent à faire (SUIVI, vague 2). Aucune publication.

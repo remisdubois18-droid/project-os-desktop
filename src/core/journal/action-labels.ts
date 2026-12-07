@@ -37,6 +37,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'imports.mapping_updated': 'Correspondance d’import remplacée',
   'imports.mapping_deleted': 'Correspondance d’import supprimée',
   milestone_decided: 'Décision de jalon',
+  milestone_proof: 'Preuve gardée avec une décision de jalon',
   milestone_planned: 'Planification de jalon',
   baseline_captured: 'Nouvelle référence',
   closed: 'Clôture',

@@ -110,6 +110,8 @@ const GARDES_NON_TEMOINS: Record<string, string> = {
   // Retouche de la coordination (MANDAT-AUTONOMIE, CH-328) : classé témoin le 2026-12-05 (CH-322) sans la ligne correspondante du flux
   // .github/workflows/recette-windows.yml, que la coordination ne modifie pas sans accord du propriétaire ; recette-windows-flux rougissait.
   'tests/integration/cr-modele-rendu.test.ts': 'garde par l’aide, vrai témoin LibreOffice du compte rendu, mais absent de la liste du flux de recette Windows (fichier .github non modifié) : à reclasser en témoin avec le flux',
+  // Retouche de la coordination (MANDAT-AUTONOMIE, vague 2, CH-331) : même raison que la ligne précédente.
+  'tests/integration/mandat-b4-dossier-seance.test.ts': 'garde par l’aide sur le seul cas de la présentation jointe (PDF dérivé par Impress) ; les pièces PDF et images se projettent sans LibreOffice ; absent du flux de recette Windows (fichier .github non modifié)',
 };
 /** Témoins sans l'aide (liste fermée) : sonde du composant et aucun saut ni `return` sur une sonde ; ils échouent sans lui. */
 const TEMOINS_SANS_AIDE: Record<string, string> = {
