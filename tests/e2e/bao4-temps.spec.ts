@@ -199,6 +199,9 @@ test('onglet « Temps » : saisie d’une semaine, correction, réestimation, ta
   await api(page, 'timesheets.setFor', { projectId: w.project.id, personId: w.person('Claire'), entries: [{ itemId: suite.id, day: WED, quantity: 3 }] });
   await ongletProjet(page, 'Charge', { exact: true });
   const unscheduled = page.locator('[data-finance="non-planifiee"] li');
+  // Mandat D-288, tranche l4-1b : aucun élément n'a de date ici, donc aucun retard — une seule liste, « sans date ».
+  await expect(page.getByRole('heading', { name: 'Charge non planifiée (sans date)' })).toBeVisible();
+  await expect(page.locator('[data-finance="a-replanifier"]')).toHaveCount(0);
   await expect(unscheduled.filter({ hasText: 'Suite' })).toContainText(': 5 j');
   await expect(unscheduled.filter({ hasText: 'Bilan' })).toContainText(': 1 j');
   await expect(unscheduled.filter({ hasText: 'Migration' })).toHaveCount(0);
@@ -232,6 +235,8 @@ test('R-a (D-265, question 14) : méthode qui coche « compter les terminés » 
   await page.getByRole('button', { name: 'Chantier' }).first().click();
   await ongletProjet(page, 'Charge', { exact: true });
   const unscheduled = page.locator('[data-finance="non-planifiee"] li');
+  // Mandat D-288, tranche l4-1b : élément sans date, sous « Charge non planifiée (sans date) ».
+  await expect(page.getByRole('heading', { name: 'Charge non planifiée (sans date)' })).toBeVisible();
   await expect(unscheduled.filter({ hasText: 'Ouvert' })).toContainText(': 1 j');
   await expect(unscheduled.filter({ hasText: 'Livré' })).toHaveCount(0);
   const explain = page.locator('[data-finance="explications-charge"]');
