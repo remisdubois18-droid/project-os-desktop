@@ -3,6 +3,8 @@
  * Deux niveaux : `useCardComments` (chargement, droits, gestes ; le serveur reste l'autorité) et `CommentsPanel` (affichage
  * pur, essayé sans écran). Le texte est rendu comme du texte : retours à la ligne gardés, aucune mise en forme, aucune adresse
  * cliquable (l'application n'ouvre aucun site). Un commentaire supprimé reste une ligne « supprimé par … », sans texte.
+ * D-288 (Doc-C, ajout) : le même fil s'affiche sur la page d'un document ; `topics` y propose de rattacher le commentaire à une
+ * version (mention « À propos de la version N : » placée en tête du texte, `commentWithTopic`), sans autre stockage.
  */
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
 import type { CommentThread } from '../../../core/contracts/api/comments';
@@ -37,6 +39,16 @@ import {
 } from './card-notes-text';
 import './card-notes.css';
 
+/** D-288 (Doc-C) : mention d'un commentaire rattaché à une version (page du document). */
+export function versionTopic(version: number): string {
+  return `À propos de la version ${version}`;
+}
+
+/** D-288 (Doc-C) : texte publié — la mention choisie en tête (« À propos de la version N : … »), sinon le texte seul. */
+export function commentWithTopic(topic: string | null, text: string): string {
+  return topic ? `${topic} : ${text}` : text;
+}
+
 /** Ce que la fiche montre : le fil, le droit d'écrire, la raison d'une lecture seule. */
 export interface CommentsModel {
   itemId: string;
@@ -53,7 +65,12 @@ export interface CommentsModel {
   /** Annonce de la zone d'état. */
   status: string;
   fieldRef: RefObject<HTMLTextAreaElement | null>;
+  /** D-288 (Doc-C) : mentions proposées (« À propos de la version N ») ; absent ou vide : aucun choix (fiche d'une carte). */
+  topics?: readonly string[];
+  /** Mention choisie ; `null` : le commentaire porte sur l'ensemble. */
+  topic?: string | null;
   actions: {
+    setTopic?: (topic: string | null) => void;
     setDraft: (text: string) => void;
     publish: () => void;
     startEdit: (id: string, text: string) => void;
@@ -73,7 +90,7 @@ export function useProjectActive(projectId: string): boolean {
 }
 
 /** Chargement, droits et gestes d'un fil. `null` : le compte ne lit pas les commentaires de cette carte (le bloc est absent). */
-export function useCardComments(itemId: string, projectId: string, cardDeleted: boolean): CommentsModel | null {
+export function useCardComments(itemId: string, projectId: string, cardDeleted: boolean, topics: readonly string[] = []): CommentsModel | null {
   const thread = useQuery(
     () => callIfAllowed('comment.list', { itemId }, projectId),
     [itemId, projectId],
@@ -90,6 +107,10 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   const [status, setStatus] = useState('');
   const fieldRef = useRef<HTMLTextAreaElement | null>(null);
   const inFlight = useRef(false);
+  // D-288 (Doc-C) : première mention proposée par défaut (la dernière version) ; reprise quand elle change (version arrivée).
+  const firstTopic = topics[0] ?? null;
+  const [topic, setTopic] = useState<string | null>(firstTopic);
+  useEffect(() => setTopic(firstTopic), [firstTopic]);
   // Où rendre le focus quand le geste est fait : le champ, ou le bouton « Modifier » du commentaire modifié.
   const [focusAfter, setFocusAfter] = useState<{ kind: 'field' } | { kind: 'edit-button'; id: string } | null>(null);
   const readOnlyNote = cardDeleted ? COMMENTS_CARD_DELETED : !projectActive ? COMMENTS_PROJECT_CLOSED : null;
@@ -134,11 +155,14 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
     error: thread.error ?? error,
     status,
     fieldRef,
+    ...(topics.length ? { topics, topic } : {}),
     actions: {
+      ...(topics.length ? { setTopic } : {}),
       setDraft,
       publish: () => {
         if (!draft.trim()) return;
-        void run(() => call('comment.add', { itemId, text: draft }), COMMENT_PUBLISHED, () => {
+        const chosen = topic !== null && topics.includes(topic) ? topic : null;
+        void run(() => call('comment.add', { itemId, text: commentWithTopic(chosen, draft) }), COMMENT_PUBLISHED, () => {
           setDraft('');
           setFocusAfter({ kind: 'field' });
         });
@@ -179,8 +203,8 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
 }
 
 /** Bloc « Commentaires » de la fiche d'une carte (chargé). */
-export function CardComments({ itemId, projectId, deleted }: { itemId: string; projectId: string; deleted: boolean }) {
-  const model = useCardComments(itemId, projectId, deleted);
+export function CardComments({ itemId, projectId, deleted, topics }: { itemId: string; projectId: string; deleted: boolean; topics?: readonly string[] }) {
+  const model = useCardComments(itemId, projectId, deleted, topics);
   return model ? <CommentsPanel model={model} /> : null;
 }
 
@@ -287,6 +311,21 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
       {model.readOnlyNote && <p className="small muted card-comments-note">{model.readOnlyNote}</p>}
       {canWrite && (
         <form className="card-comment-form" onSubmit={submit}>
+          {model.topics && model.topics.length > 0 && actions.setTopic && (
+            <div className="card-comment-topic">
+              <label className="small" htmlFor={`${fieldId}-topic`}>
+                Rattacher le commentaire
+              </label>{' '}
+              <select id={`${fieldId}-topic`} data-testid="comment-topic" value={model.topic ?? ''} disabled={model.busy} onChange={(e) => actions.setTopic?.(e.target.value || null)}>
+                {model.topics.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+                <option value="">Au document en général</option>
+              </select>
+            </div>
+          )}
           <label htmlFor={fieldId}>{COMMENT_FIELD}</label>
           <MentionTextarea
             id={fieldId}

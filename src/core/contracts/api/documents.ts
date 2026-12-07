@@ -689,8 +689,11 @@ export interface SearchHit {
  */
 export const NATIVE_LIMITS = { fileBytes: 16 * 1024 * 1024, blocks: 2000, rows: 2000, columns: 30, text: 20_000 } as const;
 
-/** Formats d'export d'une version rédigée dans Project OS, écrits sans programme tiers (`documents.exportNative`). */
-export const NATIVE_EXPORT_FORMATS = ['docx', 'pdf'] as const;
+/**
+ * Formats d'export d'une version, écrits sans programme tiers (`documents.exportNative`). D-288 (Doc-C, ajout) : `original`,
+ * copie à l'identique d'une version de **tout** format (XLSX, PPTX, DOCX, PDF, ODT…) dans son extension d'origine.
+ */
+export const NATIVE_EXPORT_FORMATS = ['docx', 'pdf', 'original'] as const;
 export type NativeExportFormat = (typeof NATIVE_EXPORT_FORMATS)[number];
 
 /**
@@ -1087,6 +1090,9 @@ export const documentsParams = {
    * de la version (empreinte contrôlée) ; `pdf`, imprimé par le port d'impression de l'application depuis ses blocs (refus expliqué si
    * la version contient un bloc hors du sous-ensemble : « Exporter en PDF… » par le convertisseur reste proposé). Fichier dérivé hors
    * de l'espace, jamais une nouvelle version ; destination : mêmes refus que `documents.exportPdf` (R-41). Lecture seule, non captée.
+   * D-288 (Doc-C, ajout) — `original` : copie à l'identique d'une version de tout format (octets relus et comparés à l'empreinte,
+   * aucun convertisseur) ; la destination doit porter l'extension du fichier de la version (`VALIDATION` sinon). Seule exception :
+   * une présentation OOXML qui porte des repères invisibles sort sans eux (D-255/D-256, `identical: false`, `markersRemoved: true`).
    */
   'documents.exportNative': z.strictObject({
     documentId: idSchema,
@@ -1463,7 +1469,11 @@ export interface DocumentsResults extends DocumentsExportsResults {
   /** D-288 (Doc-A) : version lue en blocs ; le document avec sa nouvelle version ; fichier exporté (`engine` : « Project OS »). */
   'documents.readNative': NativeDocument;
   'documents.saveNativeVersion': DocumentDetail;
-  'documents.exportNative': { path: string; format: NativeExportFormat; version: number; sha256: string; size: number; replaced: boolean; engine: string };
+  /**
+   * D-288 (Doc-C, ajout) : `identical` (copies `docx` et `original`) — vrai si les octets écrits sont ceux de la version (empreinte
+   * égale) ; `markersRemoved` — vrai si une présentation est sortie sans ses repères invisibles (seul cas où `identical` est faux).
+   */
+  'documents.exportNative': { path: string; format: NativeExportFormat; version: number; sha256: string; size: number; replaced: boolean; engine: string; identical?: boolean; markersRemoved?: boolean };
   /** SCHEMAS : fichier écrit, format, version exportée, empreinte, taille ; `replaced` : un fichier existant confirmé a été remplacé. */
   'documents.exportDiagram': { path: string; format: DiagramExportFormat; version: number; sha256: string; size: number; replaced: boolean };
   'documents.exportDiagramPng': { path: string; format: 'png'; version: number; width: number; height: number; sha256: string; size: number; replaced: boolean };

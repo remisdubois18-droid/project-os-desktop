@@ -27,3 +27,14 @@ export function officeExportsFor(fileName: string): OfficeExportFormat[] {
   return (Object.keys(OFFICE_EXPORTS) as OfficeExportFormat[]).filter((key) => OFFICE_EXPORTS[key].family === family &&
     (key !== 'xlsb' || ext === 'xlsx' || ext === 'xltx'));
 }
+
+/**
+ * D-288 (Doc-C, ajout) — copie à l'identique d'une version (`documents.exportNative`, format `original`) : extension de la copie,
+ * celle du fichier de la version, avec son point, en minuscules (`''` si le fichier n'en a pas). Règle unique partagée par l'écran
+ * (nom proposé, filtre de la fenêtre) et le module (destination refusée si elle porte une autre extension).
+ */
+export function identicalCopyExtension(fileName: string): string {
+  const base = fileName.split(/[\\/]/).at(-1) ?? '';
+  const dot = base.lastIndexOf('.');
+  return dot > 0 && dot < base.length - 1 ? base.slice(dot).toLowerCase() : '';
+}
