@@ -199,14 +199,16 @@ export function workingCopyNotice(d: Pick<DocumentDetail, 'workingCopyBase' | 'c
  * `openNative` (Doc-B3, facultative) : l'éditeur natif de la page est ouvert d'office au montage (livrable tout juste généré
  * par « Créer ce livrable »), avec la même garde que « Modifier dans Project OS » ; toujours le seul `NativeEditor`.
  */
-export function DocumentView({ documentId, ctx, openNative }: { documentId: string; ctx: ProjectContext; openNative?: boolean }) {
+export function DocumentView({ documentId, ctx, openNative, initialVersionId }: { documentId: string; ctx: ProjectContext; openNative?: boolean; initialVersionId?: string | undefined }) {
   const detail = useQuery(() => call('documents.get', { documentId }), [documentId], concernsDocuments(ctx.project.id));
   const access = useQuery(() => call('access.status'), [], () => false);
   const [macroAsk, setMacroAsk] = useState<{ version: DocumentVersion; versionId?: string } | null>(null);
-  const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
+  // `initialVersionId` (mandat D-288, X-S, passage PI-3) : version trouvée par la recherche globale, choisie et ouverte dans la
+  // visionneuse à l'arrivée ; une version qui n'existe plus retombe sur la dernière (rien n'est restauré).
+  const [selectedVersion, setSelectedVersion] = useState<string | null>(initialVersionId ?? null);
   const [regenerate, setRegenerate] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(null);
+  const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(initialVersionId ? { documentId, versionId: initialVersionId } : null);
   const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true } | null>(openNative ? { documentId, auto: true } : null);
   const runner = useRunner();
   const { run, error, busy } = runner;

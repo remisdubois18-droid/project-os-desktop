@@ -4,6 +4,7 @@ import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
 import type { ReuseLine, ReusePlan } from '../../../core/contracts/api/documents';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { originLine } from '../../../core/documents/template-serving';
+import { isRedactionMissing } from '../../../core/documents/sources';
 import { signatairesWarning } from '../../../core/quality/proces-verbal';
 import { checkGenerationValues, generationFieldGroups, generationStartValues, issuesByField, usedDocFieldKeys } from '../../../core/documents/generation-fields';
 import { call } from '../../api/client';
@@ -182,7 +183,13 @@ export function GenerateDialog({
             ...(carryOver ? { carryOver } : {}),
             ...(restriction ? { restrictLists: restriction } : {}),
           }),
-        (g) => `${g.document.item.ref} : version ${g.version.version} générée${g.report.missing.length ? ` — ${MOTS.valeursAbsentes(g.report.missing.length)}` : ''}${g.report.notices?.length ? ` — ${g.report.notices.join(' ')}` : ''}`,
+        (g) => {
+          // Mandat D-288, Doc-B3 (relecture R2, passage de la coordination) : les sections « à rédiger » sont dites à part des
+          // valeurs vraiment absentes.
+          const toWrite = g.report.missing.filter(isRedactionMissing).length;
+          const absent = g.report.missing.length - toWrite;
+          return `${g.document.item.ref} : version ${g.version.version} générée${absent ? ` — ${MOTS.valeursAbsentes(absent)}` : ''}${toWrite ? ` — ${MOTS.sectionsARediger(toWrite)}` : ''}${g.report.notices?.length ? ` — ${g.report.notices.join(' ')}` : ''}`;
+        },
         (e) => {
           // Refus du serveur (borne, option inconnue, référence d'un autre projet…) : reportés sous les champs, saisie conservée.
           const found = issuesByField(e.issues);

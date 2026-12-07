@@ -386,6 +386,7 @@ const INTEGRATED: Record<string, string> = {
   'surveys.0002_meeting': '110b059148a9155ba45e19101da9a5dc3a181a50627941a36b3d4c4d05b749b6',
   // BAO-7 (2026-11-19, D-259) : rapports d'avancement (`progress_reports`), table créée vide (DDL seul, aucune lecture).
   'reports.0001_init': 'de6c3acaea8fc81a26afb5c7a9cd155fbe698e0e877f1d2eb4b4da333831e603',
+  'reports.0002_point_annex': 'fdab07ce9977696368890e102bb98ca2820556c2653d34a61af6cb86c3b30123',
   // BAO-22 (2026-11-19, D-259 ; demande D2) : analyses (`analyses`), table créée vide (DDL seul, aucune lecture).
   'analyses.0001_init': '159c10bad46cf893952d92302c83342f870b02e965113efd71a0f487566dce50',
   // BAO-9 (2026-11-20, relance D-264/D-265, R-2) : phrase d'envoi du compte rendu (`mailsend_phrases`), table créée vide (DDL seul, aucune lecture).
