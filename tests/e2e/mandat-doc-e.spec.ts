@@ -4,7 +4,10 @@
  * Excel et présentation PowerPoint : « écart bloquant » (badge d'alerte) ; ligne des écarts bloquants ; « Détails techniques »
  * avec la fidélité ; introduction corrigée (plus de « la modification se fait dans l'éditeur du poste ») ; aucun mot interdit.
  * Recoupement avec le produit : sur la page d'un classeur importé, seul « Ouvrir pour modifier » est offert (aucun « Modifier
- * dans Project OS »), alors qu'un document Word l'offre. L'écran des formats ne lit aucune donnée de projet.
+ * dans Project OS »), alors qu'un document Word l'offre ; la case « Diffuser » nomme le bouton « Exporter une copie… » de la
+ * version, présent sur la ligne de la version du classeur (« Exporter une copie (.xlsx)… ») et du document Word (relecture,
+ * réserve R2). Case « Modifier » du document Word : commentaires et révisions « montrés verrouillés », jamais « non listés »
+ * (réserve R3). L'écran des formats ne lit aucune donnée de projet.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -52,7 +55,10 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
   const word = page.locator('.documents-formats-table tr[data-format="docx"][data-module="documents"]');
   await expect(word.locator('td[data-operation="edit"] .badge')).toHaveText('partiellement pris en charge');
   await expect(word.locator('td[data-operation="edit"] .small')).toContainText('tout autre contenu reste verrouillé');
+  await expect(word.locator('td[data-operation="edit"] .small')).toContainText('commentaires et révisions : montrés verrouillés avec leur motif, ni acceptés ni refusés dans Project OS');
+  await expect(word.locator('td[data-operation="edit"]')).not.toContainText('non listés');
   await expect(word.locator('td[data-operation="distribute"] .badge')).toHaveText('partiellement pris en charge');
+  await expect(word.locator('td[data-operation="distribute"] .small')).toContainText('Bouton « Exporter une copie… » de la version');
   for (const format of ['xlsx', 'pptx']) {
     const edit = page.locator(`.documents-formats-table tr[data-format="${format}"][data-module="documents"] td[data-operation="edit"]`);
     await expect(edit.locator('.badge-danger')).toHaveText('écart bloquant');
@@ -75,7 +81,7 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
   await expect(details.locator('.documents-formats-tech thead')).toContainText('Modifier dans Project OS');
   const techWord = page.locator('.documents-formats-tech tr[data-format="docx"][data-module="documents"]');
   await expect(techWord.locator('td[data-operation="edit"]')).toContainText('partiel F2 — Titre, intertitres');
-  await expect(techWord.locator('td[data-operation="distribute"]')).toContainText('partiel F3 — Copie à l’identique de la version');
+  await expect(techWord.locator('td[data-operation="distribute"]')).toContainText('partiel F3 — Bouton « Exporter une copie… » de la version : copie à l’identique');
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });
   await page.locator('.documents-formats-details').first().locator('summary').click();
   await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="documents"] td[data-operation="edit"]')).toHaveText('écart bloquant (cible F3)');
@@ -100,8 +106,11 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
   await expect(sheetView.getByRole('button', { name: 'Ouvrir pour modifier' })).toBeVisible();
   await expect(sheetView.getByTestId('document-native')).toHaveCount(0);
   await expect(sheetView.getByRole('button', { name: 'Modifier dans Project OS' })).toHaveCount(0);
+  // « Diffuser » : le bouton nommé par la case est sur la ligne de la version du classeur.
+  await expect(sheetView.getByTestId('document-export-copy')).toHaveText('Exporter une copie (.xlsx)…');
   await page.locator(`.documents-row[data-item-ref="${courrier.item.ref}"]`).click();
   const wordView = page.locator(`.documents-document[data-document-ref="${courrier.item.ref}"]`);
   await expect(wordView.getByRole('button', { name: 'Modifier dans Project OS' })).toBeVisible();
+  await expect(wordView.getByTestId('document-export-copy')).toHaveText('Exporter une copie (.docx)…');
   await app.close();
 });

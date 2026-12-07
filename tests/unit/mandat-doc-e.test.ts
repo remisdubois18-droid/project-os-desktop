@@ -153,6 +153,23 @@ describe('matrice réelle', () => {
   });
 });
 
+describe('textes des cases fidèles au produit (relecture de la tranche, réserves R2 et R3)', () => {
+  const rows = buildMatrix();
+  it('R2 — « Diffuser » nomme le geste de l’écran : bouton « Exporter une copie… » de la version, dont le libellé réel commence ainsi', () => {
+    const distribute = rows.filter((r) => r.cells.distribute.state === 'partial');
+    expect(distribute.map((r) => r.format.key)).toEqual(['docx', 'odt', 'xlsx', 'pptx', 'pdf']);
+    for (const r of distribute) expect(r.cells.distribute.partial, r.format.key).toMatch(/^Bouton « Exporter une copie… » de la version : copie à l’identique/u);
+    const action = readFileSync(join(ROOT, 'src', 'renderer', 'features', 'documents', 'ExportOfficeAction.tsx'), 'utf8');
+    expect(action).toContain('const label = extension ? `Exporter une copie (${extension})…` : \'Exporter une copie…\';');
+  });
+
+  it('R3 — DOCX « Modifier » : commentaires et révisions montrés verrouillés, ni acceptés ni refusés (jamais « non listés »)', () => {
+    const edit = rows.find((r) => r.format.key === 'docx' && r.module === 'documents')!.cells.edit;
+    expect(edit.partial).toContain('commentaires et révisions : montrés verrouillés avec leur motif, ni acceptés ni refusés dans Project OS');
+    expect(cellLabel(edit)).not.toContain('non listés');
+  });
+});
+
 describe('accès limité : l’écran ne lit aucune donnée de projet', () => {
   it('FormatsPage n’appelle que l’état du convertisseur et du lecteur OneNote', () => {
     const page = readFileSync(join(ROOT, 'src', 'renderer', 'features', 'documents', 'FormatsPage.tsx'), 'utf8');
