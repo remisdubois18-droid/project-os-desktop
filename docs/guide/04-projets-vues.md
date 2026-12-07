@@ -1724,6 +1724,14 @@ L’encart **Jalons à surveiller**, placé juste après « Décisions à prendr
 **proche** (mêmes jours que le centre « Rappels »), fin d’étape dépassée ou proche, et jalon **menacé par un prédécesseur en retard**
 (même conflit que l’onglet « Dépendances ») ; chaque ligne donne le projet et le responsable, et le prédécesseur s’ouvre depuis la ligne.
 Un objet que votre compte ne lit pas n’y apparaît jamais ; si votre compte ne lit pas les dépendances, l’encart le dit.
+Chaque ligne dit aussi l’échéance en toutes lettres, comme le centre « Rappels » : « dans 3 jours de travail », « demain », « au prochain
+jour de travail », « en retard de 2 jours de travail »… Ce sont les jours de travail de la personne responsable du jalon, sinon ceux de
+l’équipe ; si votre compte ne les lit pas, l’échéance est comptée en jours du calendrier, et l’encart le dit.
+
+Une fiche ouverte depuis « Mon travail » (une ligne d’un encart, la liste complète ou un panneau) vous y ramène quand vous la fermez ; si
+des modifications ne sont pas enregistrées, « Quitter sans enregistrer ? » est posée une seule fois. Si vous passez de cette fiche à une
+autre, ou si vous ouvrez une fiche depuis le projet, vous restez sur le projet. Une fin d’étape ouvre « Étapes et jalons » du projet, sans
+retour.
 
 ## Dupliquer un projet
 

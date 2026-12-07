@@ -46,6 +46,16 @@ RAID.
   **criticité** et le **niveau** sont ceux de l’onglet « Risques ». Un compte qui ne peut pas lire le registre des risques
   voit les risques sans criticité ni niveau, avec une phrase qui le dit.
 
+**Traitement.** La colonne **Traitement** relie risques, actions et problèmes : pour un risque, ses actions et ses
+problèmes reliés ; pour une action, le risque qu’elle traite ; pour un problème, le risque d’origine. **Créer une action
+de traitement** crée une action reliée au risque, avec son titre et ses mesures repris dans la description (la personne
+en charge et l’échéance se choisissent dans la fiche). **Le risque s’est réalisé** crée un problème relié, avec le titre,
+la description et les mesures du risque ; le risque garde son état : passez-le vous-même à l’état voulu (la page le
+rappelle). **Annuler** met l’élément créé à la corbeille et retire le lien, sauf s’il a été modifié depuis ; si le lien
+n’a pas pu être posé, **Relier à nouveau** le pose sans recréer l’élément. Ces boutons n’apparaissent que si votre compte
+peut créer des éléments et des liens, sur un projet qui n’est ni clôturé ni archivé ; un compte qui ne lit pas les liens
+voit une phrase à la place de la colonne.
+
 **Problèmes.** Une méthode n’a pas de type « problème » d’office. Dans le Studio, onglet **Types d’éléments**, le cadre
 **Module RAID** permet :
 

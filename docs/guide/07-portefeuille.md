@@ -92,6 +92,15 @@ un aval qui commence le jour même où l’amont finit est en conflit (« 1 jour
 commence le premier jour de travail suivant (le lundi après un vendredi) ne l’est pas.
 Pour une méthode sans dates, l’onglet l’indique.
 
+**Simuler un glissement.** Dans l’onglet **Dépendances** du projet amont, chaque ligne « Nécessaire à » porte le bouton **« Simuler un
+glissement »**. Saisissez de combien de jours de travail l’élément glisse (de 1 à 130) : la fenêtre montre, projet par projet, les éléments
+et les jalons qui en dépendent repoussés juste assez (dates avant et après, comme dans le Gantt, en jours de travail de chaque élément), ceux
+qui ne bougent pas et pourquoi (assez de marge, terminé, annulé, sans dates, supprimé), la fin de chaque projet avant et après, et la source
+de chaque lien (projet qui le tient, date, auteur). Elle dit aussi la charge que portent aujourd’hui les éléments déplacés ; la charge après
+glissement n’y est pas simulée. Les fins prévues des étapes ne sont pas déplacées. Un élément ou un projet que votre compte ne lit pas n’est
+jamais nommé : son lien est dit « non consultable ici, à vérifier ». Simulation : rien n’est écrit. Aucun élément, aucun lien ni aucune
+charge ne change, dans ce projet comme dans les autres ; les liens entre projets sont suivis en lecture seulement.
+
 ![Dépendance en conflit](images/f01-dependances-projet.webp)
 
 ### Exporter le graphe des dépendances
