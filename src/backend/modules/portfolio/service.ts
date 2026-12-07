@@ -11,6 +11,7 @@ import type {
   PortfolioOverview,
   SharedCapacity,
   SharedWorkload,
+  WorkloadScenarioRequest,
 } from '../../../core/contracts/api/portfolio';
 import type { FieldValues, HistoryEvent, Item, Link, LinkEnd, Project, ProjectStatus, ProjectSummary, Provenance } from '../../../core/contracts/entities';
 import type { ObjectTypeDef, StateCategory, WorkflowStateDef } from '../../../core/contracts/method';
@@ -35,6 +36,7 @@ import { historyLastKeptOf } from '../../../core/access/history-last-kept';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
 import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../../core/timesheets';
+import { simulateWorkloadScenario, type WorkloadScenarioBase } from '../../../core/portfolio/workload-scenario';
 import type { WorkspaceSession } from '../../workspace/session';
 import { PORTFOLIO_READ, readDecider, type GuestPort, type ReadDecider } from './reads';
 import { carriedStateOf, readCalendars } from '../workcal/read';
@@ -758,7 +760,20 @@ export class PortfolioService {
    * `seenProjects`), chacun sur les seuls objets qu'il lit ; le filtre d'accès (`sharedWorkloadOfReadItems`) recalcule
    * alors sur les mêmes entrées. Mode individuel, lecteur de tout : inchangée.
    */
-  workload(period: WorkloadPeriodKind, includeClosed: boolean): SharedWorkload {
+  workload(period: WorkloadPeriodKind, includeClosed: boolean, scenario?: WorkloadScenarioRequest): SharedWorkload {
+    const base = this.workloadBase(period, includeClosed, scenario !== undefined);
+    const shared = computeSharedWorkload(base.projects, period, base.capacities, includeClosed, base.days, base.people, base.asOf);
+    if (!scenario) return shared;
+    // Mandat D-288, tranche l4-2 (L4.9-b, c, d, f, EXT-C-b) : simulation en mémoire, sur les mêmes entrées (seuls projets vus, seuls éléments lus) ;
+    // aucune écriture, aucun événement : la charge partagée actuelle est la réponse, la simulation s'y ajoute.
+    return { ...shared, scenario: simulateWorkloadScenario(base, scenario, shared) };
+  }
+
+  /**
+   * Entrées de la charge partagée (et de sa simulation, mandat D-288, tranche l4-2) : projets vus, éléments lus, affectations, restes, jours,
+   * personnes, capacités et jour du poste. `withLinks` : liens de dépendance entre éléments lus (pour le report simulé), lus seulement pour une simulation.
+   */
+  private workloadBase(period: WorkloadPeriodKind, includeClosed: boolean, withLinks: boolean): WorkloadScenarioBase {
     const cache = new ReadCache(this.s);
     const reads = this.decider();
     const seen = this.seenProjects(cache, this.selected(cache, includeClosed), reads);
@@ -784,8 +799,16 @@ export class PortfolioService {
     });
     // RES-PERS : la liste des personnes (lue par le serveur) regroupe les alias sous leur personne ; sans liste, rien ne change.
     const people = this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
+    // Mandat D-288, tranche l4-2 : liens de dépendance dont les deux extrémités sont des éléments lus (rien d'un élément non lu n'entre).
+    let links: WorkloadScenarioBase['links'] = [];
+    if (withLinks) {
+      const read = new Set(seen.flatMap((x) => x.items.map((i) => i.id)));
+      links = this.ownedLinks(seen.map((x) => x.project.id))
+        .filter((l) => read.has(l.fromId) && read.has(l.toId))
+        .map((l) => ({ pred: l.toId, succ: l.fromId, ...(l.dependencyType ? { type: l.dependencyType } : {}), ...(l.lagDays ? { lag: l.lagDays } : {}) }));
+    }
     // BAO-4 (relance 6, R5-D1 b) : jour **local** du poste, comme le départ du reste à faire de l'onglet « Charge » (règle du retard, D-264 q. 4).
-    return computeSharedWorkload(projects, period, this.capacities(), includeClosed, this.workDays(), people, toIsoDate(new Date(this.s.now())));
+    return { projects, period, capacities: this.capacities(), includeClosed, days: this.workDays(), people, asOf: toIsoDate(new Date(this.s.now())), links };
   }
 
   /** Jours d'un projet tenu par un prêt (CAL-l) : `undefined` si ce poste ne le tient pas ainsi ; `null` si la copie est illisible (jours du calendrier, jamais ceux de l'espace). */

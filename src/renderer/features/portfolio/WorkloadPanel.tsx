@@ -8,6 +8,8 @@
  * prévue) et, à part, le reste en retard « à replanifier » ; disponible par période dans les cellules ; enveloppe de chaque projet (sa capacité,
  * R-12 ; choix de la session, à confirmer) avec sa charge et son disponible de la période ; liste « En retard, à replanifier » séparée de la charge
  * sans date, chaque ligne menant à l'onglet « Temps » du projet (section « À replanifier »). Aucun calcul à l'écran : les nombres viennent du serveur.
+ * Mandat D-288, tranche l4-2 (L4.9-b, c, d, f, EXT-C-b) : « Simuler un arbitrage » sous chaque personne chargée ouvre la simulation (report,
+ * réaffectation, reprise du retard) comparée à l'état actuel ; rien n'est écrit.
  */
 import { useState, type FormEvent } from 'react';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
@@ -24,6 +26,7 @@ import { useToast } from '../../components/toast';
 import { NotApplicable, Rules, SourceLink } from './shared';
 import { permissionFor } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
+import { WorkloadScenarioDialog } from './WorkloadScenarioDialog';
 
 function useSaveCapacity() {
   const toast = useToast();
@@ -201,7 +204,21 @@ function CapacityInput({ r, unit, periodWord, disabled, onSave }: { r: SharedRes
   );
 }
 
-function GroupTable({ g, period, warned, projectCapacities, canEdit }: { g: SharedWorkloadGroup; period: WorkloadPeriodKind; warned: Set<string>; projectCapacities: ProjectCapacity[]; canEdit: boolean }) {
+function GroupTable({
+  g,
+  period,
+  warned,
+  projectCapacities,
+  canEdit,
+  onSimulate,
+}: {
+  g: SharedWorkloadGroup;
+  period: WorkloadPeriodKind;
+  warned: Set<string>;
+  projectCapacities: ProjectCapacity[];
+  canEdit: boolean;
+  onSimulate: (resource: string, unit: string) => void;
+}) {
   const { save, error, busy } = useSaveCapacity();
   const periodWord = period === 'week' ? 'semaine' : 'mois';
   const perProject = (resource: string) => projectCapacities.filter((c) => c.unit === g.unit && c.resource === resource.trim());
@@ -262,6 +279,12 @@ function GroupTable({ g, period, warned, projectCapacities, canEdit }: { g: Shar
                         </span>
                       )}
                     </span>
+                  )}
+                  {/* Mandat D-288, tranche l4-2 : simulation d'un report, d'une réaffectation ou de la reprise du retard, sans rien écrire. */}
+                  {r.resource !== null && (r.total > 0 || (r.late ?? 0) > 0) && (
+                    <Button size="sm" data-portfolio="simuler" onClick={() => onSimulate(r.resource!, g.unit)} aria-label={`Simuler un arbitrage pour ${r.label} (${g.unit})`}>
+                      Simuler un arbitrage
+                    </Button>
                   )}
                 </th>
                 <td>
@@ -409,6 +432,8 @@ function NewCapacity({ unit, periodWord, busy, onSave }: { unit: string; periodW
 
 export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
   const [period, setPeriod] = useState<WorkloadPeriodKind>('week');
+  // Mandat D-288, tranche l4-2 : personne et unité de la simulation ouverte (aucune écriture).
+  const [simulated, setSimulated] = useState<{ resource: string; unit: string } | null>(null);
   const q = useQuery<SharedWorkload>(() => call('portfolio.workload', { period, includeClosed }), [period, includeClosed]);
   const w = q.data;
   // RES-PERS : la charge partagée regroupe par personne ; elle se relit quand la liste des personnes change (fusion confirmée ou défaite).
@@ -480,6 +505,7 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
                 warned={new Set(w.nameWarnings.filter((n) => n.unit === g.unit && n.kind === 'variants').flatMap((n) => n.names))}
                 projectCapacities={projectCapacities}
                 canEdit={canEdit}
+                onSimulate={(resource, unit) => setSimulated({ resource, unit })}
               />
             ))
           )}
@@ -497,6 +523,9 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
             </ul>
           </section>
           <Rules rules={w.explanations} />
+          {simulated && (
+            <WorkloadScenarioDialog resource={simulated.resource} unit={simulated.unit} period={period} includeClosed={includeClosed} onClose={() => setSimulated(null)} />
+          )}
         </>
       )}
     </div>
