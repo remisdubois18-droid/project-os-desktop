@@ -18,6 +18,8 @@ import { DocumentViewerPanel } from './DocumentViewerPanel';
 // SCHEMAS (ajout) : un schéma s'ouvre dans l'onglet « Schémas », pas dans un programme du poste.
 import { isDiagramFileName } from '../../../core/diagrams';
 import { requestOpenDiagram } from '../../components/diagram/open-request';
+// D-288 (Doc-A, ajout) : point d'entrée de l'éditeur natif d'un document Word (le reste est dans NativeEditor.tsx).
+import { NativeEditor } from './NativeEditor';
 
 function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
   const [path, setPath] = useState('');
@@ -198,6 +200,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
   const [regenerate, setRegenerate] = useState(false);
   const [importing, setImporting] = useState(false);
   const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(null);
+  const [native, setNative] = useState<{ documentId: string; versionId?: string } | null>(null);
   const runner = useRunner();
   const { run, error, busy } = runner;
 
@@ -258,6 +261,11 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
           {latest?.intact && (
             <Button disabled={busy} onClick={() => setViewing({ documentId, versionId: latest.id })}>
               Voir dans l’application
+            </Button>
+          )}
+          {latest?.intact && /\.docx$/i.test(latest.fileName) && (
+            <Button disabled={busy} onClick={() => setNative({ documentId })} data-testid="document-native">
+              {writable ? 'Modifier dans Project OS' : 'Lire dans Project OS'}
             </Button>
           )}
           <Button onClick={() => ctx.openItem(d.item.id)} title="Champs, statut documentaire et historique">
@@ -358,6 +366,9 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
         </div>
       )}
 
+      {native && native.documentId === documentId && (
+        <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} />
+      )}
       {viewing && viewing.documentId === documentId && (() => {
         const shown = d.versions.find((v) => v.id === viewing.versionId);
         return shown ? (
@@ -436,6 +447,11 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
                       <Button size="sm" disabled={v.id === version?.id} onClick={() => setSelectedVersion(v.id)} aria-label={`Voir les écarts avec les données (version ${v.version})`}>
                         Voir les écarts avec les données
                       </Button>
+                      {v.intact && /\.docx$/i.test(v.fileName) && (
+                        <Button size="sm" onClick={() => setNative({ documentId, versionId: v.id })} aria-label={`Lire la version ${v.version} dans Project OS`}>
+                          Lire dans Project OS
+                        </Button>
+                      )}
                       {v.intact && <PreviewFileAction documentId={documentId} versionId={v.id} version={v.version} />}
                       {v.intact && <ExportOfficeAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
                       {v.intact && <ExportPdfAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}

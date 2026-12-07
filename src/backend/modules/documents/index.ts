@@ -20,7 +20,11 @@ import { DocumentService, type ExternalChange, type ExternalSyncParams, type Ext
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
-import { mkdtempSync, rmSync, copyFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, copyFileSync, writeFileSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { printHtml } from '../../../core/documents/print-html';
+import { checkFileName } from './export-board';
 import { MINUTES_RENDER_SERVICE, type MinutesRenderService } from '../../../core/documents/minutes-sources';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -162,6 +166,30 @@ function recomputeTexts(ctx: ModuleContext, service: DocumentService, p: { versi
 }
 
 /**
+ * D-288 (Doc-A, ajout) — `documents.exportNative` : copie à l'identique (`docx`, octets relus et comparés à l'empreinte de la
+ * version) ou impression par le port de l'application (`pdf`, depuis les blocs ; contrôle `%PDF-`). Destination d'abord (R-41,
+ * aide commune) : rien n'est lu si elle est refusée. Aucun programme tiers n'est lancé.
+ */
+async function exportNative(ctx: ModuleContext, documents: DocumentService, p: ApiParsedParams<'documents.exportNative'>) {
+  const session = ctx.requireSession();
+  const extension = `.${p.format}`;
+  const what = p.format === 'pdf' ? 'Le PDF du document' : 'La copie DOCX du document';
+  const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what, example: `C:\\Users\\vous\\Documents\\document${extension}`, extension, refuseTypedDirectory: true });
+  checkFileName(target.path);
+  const v = documents.nativeExport(p.documentId, p.versionId, p.format);
+  let bytes: Buffer;
+  if (v.print) {
+    bytes = Buffer.from(await ctx.print.htmlToPdf(printHtml(v.print), { orientation: 'portrait', pageSize: 'A4' }));
+    if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression n’a pas produit un PDF ; rien n’a été écrit.');
+  } else {
+    bytes = readFileSync(v.path);
+    if (createHash('sha256').update(bytes).digest('hex') !== v.sha256) throw new PosError('WORKSPACE_INVALID', `Le fichier de la version ${v.version} a changé pendant sa lecture : rien n’a été écrit.`);
+  }
+  const w = writeExportFile(target, bytes, `${what} n’a pas pu être écrit à cet emplacement.`);
+  return { path: w.path, format: p.format, version: v.version, sha256: w.sha256, size: w.size, replaced: w.replaced, engine: 'Project OS' };
+}
+
+/**
  * D-SD-15 B : dans un espace partagé avec l'équipe (équipe + point configuré), le geste attend la connexion au point — essai
  * de connexion (`sync.test`), sans écriture. Hors équipe, ou pendant un rejeu : rien n'est exigé. Message en français clair,
  * sans identifiant technique ; rien n'est modifié quand le geste est refusé.
@@ -228,6 +256,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.createDiagram': (p) => d().createDiagram(p),
     'documents.saveDiagramVersion': (p) => d().saveDiagramVersion(p),
     'documents.readDiagram': (p) => readDiagram(d(), p),
+    // D-288 (Doc-A, ajout) : édition en blocs d'un document Word, export sans programme tiers.
+    'documents.readNative': (p) => d().readNative(p),
+    'documents.saveNativeVersion': (p) => d().saveNativeVersion(p),
+    'documents.exportNative': (p) => exportNative(ctx, d(), p),
     'documents.listDiagrams': (p) => listDiagrams(ctx, p),
     'documents.exportDiagram': (p) => exportDiagram(ctx, d(), p),
     'documents.exportDiagramPng': (p) => exportDiagramPng(ctx, d(), p),
@@ -496,6 +528,9 @@ export const documentsModule: BackendModule = {
       'documents.listDiagrams',
       'documents.exportDiagram',
       'documents.exportDiagramPng',
+      // D-288 (Doc-A, ajout) : lecture en blocs et export sans programme tiers, jamais captés.
+      'documents.readNative',
+      'documents.exportNative',
       'documents.exportDashboard',
       'documents.exportPortfolio',
       'documents.exportProjectXml',
