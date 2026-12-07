@@ -73,8 +73,8 @@ describe('BAO-7 — relance 1 : portées des deux clichés', () => {
 });
 
 describe('BAO-7 — écarts (mise en phrases de valeurs existantes)', () => {
-  it('référence : dates déplacées, posées, retirées, jalons ; éléments non lus retirés ; budget au jour du point', async () => {
-    const { baselineGapLines, budgetGapLine } = await import('../../src/core/reports');
+  it('référence : dates déplacées, posées, retirées, jalons ; éléments non lus retirés ; budget au jour du point (jours de travail non lus : jours du calendrier, dit)', async () => {
+    const { baselineGapLines, budgetGapLine, GAPS_CALENDAR_DAYS_NOTE } = await import('../../src/core/reports');
     const c = {
       baseline: { number: 2 } as never,
       milestones: [{ phaseKey: 'p1', label: 'Cadrage', baseline: '2026-10-01', current: '2026-10-08', days: 7 }],
@@ -85,9 +85,20 @@ describe('BAO-7 — écarts (mise en phrases de valeurs existantes)', () => {
         { id: 'hidden', ref: 'D-1', title: 'Secret', changes: [{ field: 'due', label: 'Échéance', baseline: '2026-11-05', current: '2026-11-06', days: 1 }] },
       ],
     };
-    expect(baselineGapLines(c, new Set(['a', 'b', 'c']))).toEqual([
+    // MANDAT-AUTONOMIE l3-1 (S07-b) : sans calendrier de l'équipe (`null`), l'écart reste en jours du calendrier et le rapport le dit.
+    expect(baselineGapLines(c, new Set(['a', 'b', 'c']), null)).toEqual([
       'Jalon « Cadrage » : du 01/10/2026 au 08/10/2026 (+7 jours), référence n° 2',
       'Échéance : A-1 — Livrer, du 01/12/2026 au 28/11/2026 (-3 jours), référence n° 2',
+      'Début : A-2 — Tester, posée au 02/11/2026 (aucune date à la référence), référence n° 2',
+      'Échéance : A-3 — Retirée, retirée (le 05/11/2026 à la référence), référence n° 2',
+      GAPS_CALENDAR_DAYS_NOTE,
+    ]);
+    // Avec le calendrier de l'équipe (lundi à vendredi) : jours de travail, comme l'onglet « Références » (S07-b).
+    const { calendarFor } = await import('../../src/core/domain/workcal-resolve');
+    const team = calendarFor(null, { team: null, people: [], project: null }).calendar;
+    expect(baselineGapLines(c, new Set(['a', 'b', 'c']), team)).toEqual([
+      'Jalon « Cadrage » : du 01/10/2026 au 08/10/2026 (+5 jours de travail), référence n° 2',
+      'Échéance : A-1 — Livrer, du 01/12/2026 au 28/11/2026 (−2 jours de travail), référence n° 2',
       'Début : A-2 — Tester, posée au 02/11/2026 (aucune date à la référence), référence n° 2',
       'Échéance : A-3 — Retirée, retirée (le 05/11/2026 à la référence), référence n° 2',
     ]);
