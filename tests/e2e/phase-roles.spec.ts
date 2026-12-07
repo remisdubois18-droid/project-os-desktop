@@ -138,11 +138,12 @@ test('décideur d’un point de validation et de la clôture désigné au Studio
   const roles = page.locator('[data-phases="roles"]');
   await page.getByLabel('Personne du rôle « Sponsor »').fill('Dominique Durand');
   await roles.locator('tr[data-role="sponsor"]').getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.locator('[data-closure="decider"]')).toContainText('Décideur attendu de la clôture : Sponsor (Dominique Durand)');
   await page.getByRole('button', { name: 'Décider le point « Revue du dossier »…' }).click();
   await dialog.getByRole('radio', { name: 'Validé', exact: true }).check();
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
   await expect(dialog).toBeHidden();
+  await ongletProjet(page, 'Fiche projet', { exact: true });
+  await expect(page.locator('.closure-panel [data-closure="decider"]')).toContainText('Décideur attendu de la clôture : Sponsor (Dominique Durand)');
   await ongletProjet(page, 'Historique');
   await expect(page.locator('.project-history')).toContainText('décideur attendu : Dominique Durand (rôle « Sponsor »)');
   expect(erreurs).toEqual([]);
