@@ -103,18 +103,22 @@ Chaque décision est conservée, avec son auteur, sa date, son motif et l’éta
 
 Après un **Validé avec réserves** (sortie d’étape ou point de validation), Project OS ouvre d’office **Suivre ces réserves ?** :
 une ligne par réserve écrite dans la décision (puces et numéros retirés ; une seule ligne avec des « ; » est découpée sur les
-« ; » ; 20 lignes au plus), préremplie et modifiable. Décochez ce qui ne mérite pas de suivi, ou choisissez **Ne rien suivre** :
-rien n’est créé avant **Suivre les N réserves**. Chaque ligne cochée donne :
+« ; » ; 20 lignes à suivre au plus à la fois, les suivantes étant offertes une fois les premières suivies), préremplie et
+modifiable. Décochez ce qui ne mérite pas de suivi, ou choisissez **Ne rien suivre** : rien n’est créé avant **Suivre les N
+réserves**. Chaque ligne cochée donne :
 
 - une **réserve**, à l’état initial de ses statuts (jamais « bloquante » d’office), dont la description dit de quelle décision
   elle vient (« Réserve de la décision « Validé avec réserves » du 08/12/2026 à 14:32:05 (Claire Martin), point « Go MEP » de
   l’étape « Recette » ») ;
 - une **action** « Lever la réserve : … », à l’état initial, sans personne ni échéance, visible au tableau et reliée à la
-  réserve (lien lisible dans les deux fiches et dans la matrice).
+  réserve. Le lien se lit dans l’onglet **Recette**, sous la décision : « RS-1 (ouverte) — 1 action : A-1 » ; la description de
+  l’action nomme aussi sa réserve et la décision.
 
 Si un enregistrement échoue, la fenêtre s’arrête et dit ce qui n’a pas abouti ; **Reprendre** (ou **Relier à nouveau** pour un
-lien) continue sans rien créer en double. **Annuler** met les réserves et les actions créées à la corbeille et retire leurs
-liens ; un élément modifié depuis est gardé, avec son lien (la fenêtre le dit). Il faut le droit de créer des éléments et des
+lien) continue sans rien créer en double ; fermer la fenêtre ou changer d’onglet ne perd pas ce déroulé (« Suivre ces
+réserves… » le rouvre), seule une relance de l’application le perd. **Annuler** met les réserves et les actions créées à la
+corbeille et retire leurs liens ; si la réserve ou son action a été modifiée depuis, les deux sont gardées, avec leur lien (la
+fenêtre le dit). Il faut le droit de créer des éléments et des
 liens ; « Annuler » demande aussi celui de les supprimer.
 
 L’historique des décisions dit ensuite **Réserves suivies : RS-1 (ouverte), RS-2 (levée)** et offre **Suivre ces réserves…**

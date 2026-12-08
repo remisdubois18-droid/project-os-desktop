@@ -18,7 +18,8 @@
  */
 import type { Item, MilestoneDecision } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
-import { findType, roleValue } from '../domain/method-model';
+import { TEXT_MAX } from '../domain/fields';
+import { findType, roleField, roleValue } from '../domain/method-model';
 import { boundedTitle, describeInto, type ItemDraft } from '../raid/treatments';
 import { reserveStatus, type ReserveStatus } from './campaigns';
 import { resolveQualityConfig } from './config';
@@ -59,9 +60,13 @@ export function followTypes(def: MethodDefinition): FollowTypes {
   return { ok: true, reserveType, actionTypes };
 }
 
-/** Puce ou numéro de tête : `–`, `—`, `•`, `·` ; `-`, `*`, `1.`, `1)`, `(1)`, `a)` suivis d'un espace (« -5 % » reste entier). */
-const BULLET = /^\s*(?:[–—•·]+\s*|(?:[-*]+|\d{1,3}[.)]|\(\d{1,3}\)|\(?[a-zA-Z]\))(?:\s+|$))/;
-const norm = (s: string) => s.toLocaleLowerCase('fr').replace(/\s+/g, ' ').trim();
+/**
+ * Puce ou numéro de tête (`-`, `–`, `—`, `•`, `*`, `·`, `1.`, `1)`, `(1)`, `a)`), retiré seulement s'il est suivi d'une espace : « -5 % »
+ * et « –5 % » restent entiers.
+ */
+const BULLET = /^\s*(?:[-–—•*·]+|\d{1,3}[.)]|\(\d{1,3}\)|\(?[a-zA-Z]\))(?:\s+|$)/;
+/** Forme de comparaison des lignes (casse et espaces ignorés) : seule règle, employée aussi par la fenêtre. */
+export const norm = (s: string): string => s.toLocaleLowerCase('fr').replace(/\s+/g, ' ').trim();
 
 /** Ligne nettoyée : puce ou numéro de tête, espaces et « ; » final retirés. */
 function cleanLine(raw: string): string {
@@ -79,6 +84,12 @@ function cleanLine(raw: string): string {
  * borné au brouillon).
  */
 export function reserveLines(text: string): { lines: string[]; dropped: number } {
+  const lines = allLines(text);
+  return { lines: lines.slice(0, MAX_RESERVE_LINES), dropped: Math.max(0, lines.length - MAX_RESERVE_LINES) };
+}
+
+/** Toutes les lignes, sans limite (la limite de la fenêtre porte sur les lignes non suivies : `followLines`). */
+function allLines(text: string): string[] {
   let parts = text.replace(/\r\n?/g, '\n').split('\n');
   const filled = parts.filter((p) => p.trim() !== '');
   if (filled.length === 1 && filled[0]!.includes(';')) parts = filled[0]!.split(';');
@@ -92,10 +103,16 @@ export function reserveLines(text: string): { lines: string[]; dropped: number }
     seen.add(k);
     lines.push(line);
   }
-  return { lines: lines.slice(0, MAX_RESERVE_LINES), dropped: Math.max(0, lines.length - MAX_RESERVE_LINES) };
+  return lines;
 }
 
 const two = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Mots de la nature dans la clé de provenance, écrits dans les réserves déjà suivies. NE JAMAIS CHANGER : la clé détacherait toutes
+ * ces réserves de leur décision. Distincts du libellé d'écran `RESERVES_DECISION_LABEL`, qui peut changer.
+ */
+const ORIGIN_KIND_WORDS = 'Validé avec réserves';
 
 /**
  * Partie clé de la provenance : « décision « Validé avec réserves » du 08/12/2026 à 14:32:05 (Claire Martin) ». Date et heure
@@ -105,7 +122,7 @@ export function originKey(decision: Pick<MilestoneDecision, 'decidedAt' | 'decid
   const d = new Date(decision.decidedAt);
   const date = `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()}`;
   const time = `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
-  return `décision « ${RESERVES_DECISION_LABEL} » du ${date} à ${time} (${decision.decidedBy})`;
+  return `décision « ${ORIGIN_KIND_WORDS} » du ${date} à ${time} (${decision.decidedBy})`;
 }
 
 /** Phrase de provenance : la clé, puis le jalon pour la lecture (« point « Go MEP » de l’étape « Recette » »). */
@@ -125,20 +142,40 @@ export function decisionPlace(def: MethodDefinition, d: Pick<MilestoneDecision, 
   return `point « ${point} » de l’étape « ${phase} »`;
 }
 
-/** Réserve créée par la fenêtre : titre = la ligne (bornée) ; description = provenance, puis la ligne entière si elle est coupée. */
-export function reserveFollowDraft(type: ObjectTypeDef, line: string, origin: string, source?: string | null): ItemDraft {
-  const title = boundedTitle(line);
-  return {
-    typeKey: type.key,
-    title,
-    fields: describeInto(type, [origin, source && norm(source) !== norm(line) ? sourcePhrase(source) : '', title === line ? '' : line]),
-  };
+/** Texte coupé à `n` signes au plus, « … » compris. */
+const clip = (s: string, n: number): string => (s.length <= n ? s : `${s.slice(0, Math.max(0, n - 1))}…`);
+
+/**
+ * Description écrite : `describeInto` ; si le champ est un texte d'une ligne (`text`, `TEXT_MAX` signes au plus), le texte est borné
+ * en coupant la partie variable (`fit`) plutôt que de faire échouer `items.create` (et « Reprendre » à l'identique).
+ */
+function describeFitted(type: ObjectTypeDef, lines: (string | { fit: string; around: (s: string) => string })[]): Record<string, string> {
+  const short = roleField(type, 'description')?.type === 'text';
+  const fixed = lines.reduce((n, l) => n + (typeof l === 'string' ? (l ? l.length + 1 : 0) : l.around('').length + 1), 0);
+  const variable = lines.filter((l) => typeof l !== 'string').length;
+  const budget = Math.max(20, Math.floor((TEXT_MAX - fixed) / Math.max(1, variable)));
+  const out = lines.map((l) => (typeof l === 'string' ? l : l.around(short ? clip(l.fit, budget) : l.fit)));
+  const fields = describeInto(type, out);
+  if (!short) return fields;
+  return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, clip(v, TEXT_MAX)]));
 }
 
 /**
- * Ligne de la décision reprise par une réserve dont la personne a modifié le texte dans la fenêtre : écrite dans sa description pour
- * que la ligne d'origine soit reconnue « déjà suivie ».
+ * Réserve créée par la fenêtre : titre = la ligne (bornée) ; description = provenance, puis toujours la ligne d'origine de la décision
+ * (`sourcePhrase`, qui la fait reconnaître « déjà suivie » même si la réserve est renommée), puis la ligne entière si le titre la coupe
+ * (texte long seulement).
  */
+export function reserveFollowDraft(type: ObjectTypeDef, line: string, origin: string, source?: string | null): ItemDraft {
+  const title = boundedTitle(line);
+  const short = roleField(type, 'description')?.type === 'text';
+  return {
+    typeKey: type.key,
+    title,
+    fields: describeFitted(type, [origin, { fit: source ?? line, around: sourcePhrase }, short || title === line ? '' : line]),
+  };
+}
+
+/** Ligne de la décision reprise par une réserve : écrite dans sa description pour que la ligne d'origine soit reconnue « déjà suivie ». */
 export const sourcePhrase = (line: string): string => `Texte de la décision : « ${line} ».`;
 
 /** Action qui lève la réserve `reserveRef` : « Lever la réserve : … » ; description = l'objet de l'action, puis la provenance. */
@@ -146,7 +183,7 @@ export function actionFollowDraft(type: ObjectTypeDef, reserveRef: string, line:
   return {
     typeKey: type.key,
     title: boundedTitle(`Lever la réserve : ${line}`),
-    fields: describeInto(type, [`Action pour lever la réserve ${reserveRef} « ${line} ».`, origin]),
+    fields: describeFitted(type, [{ fit: line, around: (l) => `Action pour lever la réserve ${reserveRef} « ${l} ».` }, origin]),
   };
 }
 
@@ -184,16 +221,25 @@ export interface FollowLine {
   followed: Item | null;
 }
 
-/** Lignes proposées pour une décision : `reserveLines`, chacune marquée si une réserve suivie porte déjà son titre. */
+/**
+ * Lignes proposées pour une décision, chacune marquée si une réserve suivie la porte déjà (ligne d'origine écrite dans sa description,
+ * ou même titre pour une réserve créée avant que la ligne d'origine soit toujours écrite). La limite de `MAX_RESERVE_LINES` porte sur
+ * les lignes **non suivies** : une fois les premières suivies, les suivantes sont offertes ; `dropped` compte celles laissées de côté.
+ */
 export function followLines(text: string, followed: readonly FollowedReserve[]): { lines: FollowLine[]; dropped: number } {
-  const { lines, dropped } = reserveLines(text);
-  return {
-    lines: lines.map((t) => ({
-      text: t,
-      followed: followed.find((f) => norm(f.item.title) === norm(boundedTitle(t)) || f.description.includes(sourcePhrase(t)))?.item ?? null,
-    })),
-    dropped,
-  };
+  const marked = allLines(text).map((t) => ({
+    text: t,
+    followed: followed.find((f) => f.description.includes(sourcePhrase(t)) || norm(f.item.title) === norm(boundedTitle(t)))?.item ?? null,
+  }));
+  let open = 0;
+  let dropped = 0;
+  const lines = marked.filter((l) => {
+    if (l.followed) return true;
+    if (open < MAX_RESERVE_LINES) return ((open += 1), true);
+    dropped += 1;
+    return false;
+  });
+  return { lines, dropped };
 }
 
 /** Vrai si la décision porte des réserves dont au moins une ligne n'est pas encore suivie. */

@@ -122,7 +122,7 @@ test('(a)(d)(f) validé avec réserves → fenêtre d’office → deux réserve
   ]);
   expect(String(reserves[1]!.fields.description)).toContain('Texte de la décision : « Mettre à jour la documentation ».');
   expect(String(reserves[0]!.fields.description)).toMatch(
-    /^Réserve de la décision « Validé avec réserves » du \d\d\/\d\d\/\d{4} à \d\d:\d\d:\d\d \(Claire Martin\), point « Go MEP » de l’étape « Exigences »\.$/,
+    /^Réserve de la décision « Validé avec réserves » du \d\d\/\d\d\/\d{4} à \d\d:\d\d:\d\d \(Claire Martin\), point « Go MEP » de l’étape « Exigences »\.\nTexte de la décision : « Former les agents »\.$/,
   );
   const links = (await api<LinkLite[]>(page, 'links.list', { projectId })).filter((l) => l.kind === 'relates');
   expect(links.map((l) => [l.fromId, l.toId]).sort()).toEqual(actions.map((a, i) => [a.id, reserves[i]!.id]).sort());
@@ -137,8 +137,8 @@ test('(a)(d)(f) validé avec réserves → fenêtre d’office → deux réserve
   const tab = page.locator('[data-quality="onglet"]');
   await expect(tab.locator('[data-reserves="open"]')).toContainText('2');
   const block = tab.locator('[data-quality="reserves-jalons"]');
-  await expect(block).toContainText(`RS-1 (ouverte) — action ${actions[0]!.ref}`);
-  await expect(block).toContainText(`RS-2 (ouverte) — action ${actions[1]!.ref}`);
+  await expect(block).toContainText(`RS-1 (ouverte) — 1 action : ${actions[0]!.ref}`);
+  await expect(block).toContainText(`RS-2 (ouverte) — 1 action : ${actions[1]!.ref}`);
   await shot(page, 'mandat-ch-rd-recette');
 
   // Tableau : deux actions dans la colonne des cartes nouvelles (la première : aucun réglage), sans rangement.
