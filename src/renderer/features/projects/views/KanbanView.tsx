@@ -93,7 +93,7 @@ import { useFoldState } from './use-fold-state';
 import { InsertColumnDialog, KanbanFoldedColumn } from './KanbanFoldedColumn';
 import { KanbanSortBar, KanbanSortDialog } from './KanbanSortDialog';
 import { useReadsEachItem, wholeColumnGestures } from '../reads-each-item';
-import { BOARD_PARTIAL_READ, useSortRights, useSortState } from './use-sort-state';
+import { BOARD_PARTIAL_READ, readColumn, useSortRights, useSortState } from './use-sort-state';
 import { KanbanCopyColumnDialog } from './KanbanCopyColumnDialog';
 import { COPY_PARTIAL, columnCopied, columnCopyFailed } from './kanban-copy-messages';
 import { SORT_ALREADY, SORT_BAR_CLOSE, SORT_UNDO, sortBarText, sortFailed, sortedAnnouncement, undoDone, undoFailed, undoSortName } from './kanban-sort-messages';
@@ -106,12 +106,12 @@ import { Button, Modal } from '../../../components/ui';
 import { ExportProjectPanel, useExportOffer } from '../../../components/ExportProjectPanel';
 import { EXPORT_CLOSE, EXPORT_TITLE } from '../../../components/export-project-messages';
 import { projectWritable } from '../../../../core/domain/project-writable';
-import { dropIntent, needsIntake, stateOfColumn, switchPreview } from '../../../../core/domain/board-status';
+import { dropIntent, needsIntake, stateOfColumn, statusEligibility, switchPreview } from '../../../../core/domain/board-status';
 import { KanbanStatusQuestion } from './KanbanStatusQuestion';
 import { KanbanStatusDialog } from './KanbanStatusDialog';
 import { KanbanTransitionDialog } from './KanbanTransitionDialog';
-import { LATER_SAID } from './kanban-status-messages';
-import { followMode, layoutFromBoard, readColumnShown, statusQuestionVisible, useStatusChoice, useStatusDrop } from './use-status-follow';
+import { LATER_SAID, groupedKept } from './kanban-status-messages';
+import { followMode, groupedMoveSplit, layoutFromBoard, shownPlacements, statusQuestionVisible, useStatusChoice, useStatusDrop } from './use-status-follow';
 
 /** Pistes de la grille posées en ligne seulement quand une colonne est repliée : la règle de `styles.css` pour les autres, une bande étroite pour les repliées. */
 const OPEN_TRACK = 'minmax(min(200px, 100%), 1fr)';
@@ -216,10 +216,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     say: (text) => setLive(text),
     toastError: (title, lines) => toast.error(title, lines),
     askLimit: (sentence) => guard.ask(sentence),
+    // « statut atteint » et « carte déplacée » sont publiés une fois chacun par `use-status-follow.ts`, après les écritures (T12a).
     onDone: (itemId) => {
-      // Comme la fiche : « statut atteint » est publié par `use-status-follow.ts` ; « carte déplacée » reste propre à `place` (gardes T12a).
       if (byKeyboard.current) pendingFocus.current = { id: itemId, until: Date.now() + 2500 };
     },
+    onClosed: (itemId) => focusCardSoon(itemId),
   });
   // Le composant est réutilisé d'un tableau à l'autre du même projet : l'annonce, la carte à case focalisée, la fenêtre « Colonnes »,
   // la limite et les étiquettes ouvertes sur le premier ne restent pas dans le second (D3, K-LIBRE leçon 6).
@@ -404,6 +405,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     const st = stateOfColumn(statusLayout, key);
     return st === null || st === workflow?.initial;
   };
+  // Éligibilité du tableau (règle du noyau) : des statuts communs et au moins une colonne-statut visible.
+  const statusEligibilityHere = statusLayout ? statusEligibility(def, [view], { [view.key]: statusLayout.statusColumns }) : 'no-shared-status';
   const statusPreview = (next: boolean): string[] =>
     statusLayout && board.board ? switchPreview(items, board.board.placements, { ...statusLayout, intakeId: intakeKey }, next) : [];
   const showQuestion = statusQuestionVisible({
@@ -412,7 +415,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     writable: !moveLocked,
     copy,
     limited: board.fallback,
-    eligible: (statusLayout?.statusColumns.length ?? 0) > 0,
+    eligible: statusEligibilityHere === 'ok',
     later: statusChoice.later,
   });
   const { stateLabels } = built;
@@ -529,6 +532,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       if (limitAsk && !(await guard.ask(limitAsk))) return false;
       await call('board.placeCard', { itemId: item.id, viewKey: view.key, columnId: to.key, ...(rank ? { rank } : {}) });
       publishCardMoved(ctx.project.id, item.id); // T12a : réveille les règles de la personne (jamais celles d'un geste groupé, d'une copie ni d'un tri)
+      statusDrop.dismiss(); // l3-6 : un panneau de refus d'une autre carte n'a plus lieu d'être
       toast.success(`${item.ref} → ${to.label}`);
       say(announce, limitNote(to, item.id));
       if (byKeyboard.current) pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
@@ -945,7 +949,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       const last = [...to.cards].reverse().find((c) => !!c.rank)?.rank ?? null;
       const ranks = ranksToAppend(last, from.cards.length);
       await archive.moveAllCards(from.key, to.key, from.cards.map((c, i) => ({ itemId: c.id, rank: ranks[i]! })));
-      setLive(cardsMovedAnnouncement(from.cards.length, from.label, to.label));
+      // l3-6 : en « Oui », vers une colonne-statut, une carte d'un autre statut est rangée mais reste affichée dans la colonne de son statut.
+      const { moved, kept } = groupedMoveSplit(from.cards, to.key, statusLayout);
+      setLive([moved > 0 ? cardsMovedAnnouncement(moved, from.label, to.label) : null, kept > 0 ? groupedKept(kept, to.label) : null].filter(Boolean).join(' '));
     } catch (e) {
       const message = moveAllFailed(from.label, e instanceof Error && e.message === RANK_OVERFLOW_MESSAGE ? RANK_OVERFLOW_MESSAGE : toApiError(e).message);
       setLive(message);
@@ -966,7 +972,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setSortBusy(true);
     setSortError(null);
     try {
-      const cards = await readColumnShown(ctx.project.id, view.key, col.key, def, view.typeKeys, archive);
+      const cards = await readColumn(ctx.project.id, view.key, col.key, def, view.typeKeys, archive);
       const plan = planSort(cards, kind);
       if (!plan.ok) throw new Error(plan.message);
       if (plan.same) {
@@ -1046,7 +1052,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (!u) return;
     setSortBusy(true);
     try {
-      const now = await readColumnShown(ctx.project.id, view.key, u.columnId, def, view.typeKeys, archive);
+      const now = await readColumn(ctx.project.id, view.key, u.columnId, def, view.typeKeys, archive);
       const plan = planRestore(u.before, now);
       if (!plan.ok) throw new Error(plan.message);
       await call('board.sortColumn', { projectId: ctx.project.id, viewKey: view.key, columnId: u.columnId, criterion: 'restore', cards: plan.cards });
@@ -1098,7 +1104,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               follow: {
                 mode: followMode(board.board?.statusChoice),
                 canChange: board.canChooseStatus && !moveLocked && !copy,
-                noStatusColumn: statusLayout.statusColumns.length === 0,
+                noStatusColumn: statusEligibilityHere === 'no-status-column',
                 onChange: () => {
                   statusChoice.clearError();
                   setStatusDialog(true);
@@ -1369,7 +1375,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             projectId={ctx.project.id}
             viewKey={view.key}
             columns={visibleBoard?.columns ?? []}
-            placements={visibleBoard?.placements ?? []}
+            placements={shownPlacements(items, visibleBoard?.placements ?? [], statusLayout)}
             allColumns={board.board?.columns ?? []}
             onMove={async (id, delta) => {
               const target = neighbourPlacement(visibleIds, id, delta);
