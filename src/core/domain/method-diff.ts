@@ -227,9 +227,11 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
         // Mandat D-288, tranche v4-suites (B, passage j2b P2) : seule l'option des réserves (absente = acceptées) change : dite en mots.
         const reserves = (x: typeof a) => evidenceOf(x).reserves ?? 'accepted';
         const withoutReserves = (x: typeof a) => (x.evidence ? { ...x.evidence, reserves: undefined } : null);
+        // `accepted` écrit et membre absent disent la même chose : aucune différence (relecture de v4-suites).
+        const sameRest = same(withoutReserves(a), withoutReserves(b));
         if (level(a) !== level(b)) d.push(`preuve exigée : ${level(a)} → ${level(b)}`);
-        else if (reserves(a) !== reserves(b) && same(withoutReserves(a), withoutReserves(b))) d.push(`visa avec réserves : ${RESERVES_WORDS[reserves(a)]} → ${RESERVES_WORDS[reserves(b)]}`);
-        else d.push('preuve exigée modifiée');
+        else if (!sameRest) d.push('preuve exigée modifiée');
+        else if (reserves(a) !== reserves(b)) d.push(`visa avec réserves : ${RESERVES_WORDS[reserves(a)]} → ${RESERVES_WORDS[reserves(b)]}`);
       }
       return d;
     },
