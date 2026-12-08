@@ -21,7 +21,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => ({ data: undefi
 vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async () => undefined }));
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
-const { SlipOutcomeView } = await import('../../src/renderer/features/portfolio/DependencySlipDialog');
+const { SlipOutcomeView, SLIP_AFTER_NOT_COMPARED, SLIP_WORKLOAD_FAILED } = await import('../../src/renderer/features/portfolio/DependencySlipDialog');
 const { loadDependencySlip } = await import('../../src/renderer/features/portfolio/slip-load');
 type Reads = import('../../src/renderer/features/portfolio/slip-load').SlipReads;
 type Outcome = import('../../src/renderer/features/portfolio/slip-load').SlipOutcome;
@@ -53,16 +53,17 @@ const link = (id: string, succ: Item, pred: Item): Link =>
 const team = calendarFor(null, { team: null, people: [], project: null });
 const capacities: SharedCapacity[] = [{ resource: 'Claire', unit: 'j', period: 'week', capacity: 5, updatedAt: '', updatedBy: '' }];
 
-type Opts = { pasteur?: boolean; after?: 'core' | 'hidden' | 'fail' | 'none'; workload?: 'none' | 'fail' };
+type Opts = { pasteur?: boolean; after?: 'core' | 'hidden' | 'fail' | 'none'; workload?: 'none' | 'fail'; start?: Item; noPerson?: boolean };
 /** Lectures écrites à la main ; la charge (aujourd'hui et après) est celle du noyau sur les mêmes éléments. */
 function reads(opts: Opts = {}): Reads & { asked: WorkloadScenarioRequest[] } {
+  const start = opts.start ?? fibre;
   const held: [Project, MethodDefinition, Item[]][] = [
-    [RESEAU, def, [fibre]],
+    [RESEAU, def, [start]],
     [FERRY, def, [baies]],
     [JAURES, def, [cablage]],
     ...(opts.pasteur ? ([[PASTEUR, defH, [pose]]] as [Project, MethodDefinition, Item[]][]) : []),
   ];
-  const links = [link('lien-1', baies, fibre), ...(opts.pasteur ? [link('lien-2', pose, fibre)] : [])];
+  const links = [link('lien-1', baies, start), ...(opts.pasteur ? [link('lien-2', pose, start)] : [])];
   const base: WorkloadScenarioBase = { projects: held.map(([project, d, items]) => ({ project, def: d, items })), period: 'week', capacities, includeClosed: false, asOf: '2031-10-08' };
   const today: SharedWorkload = computeSharedWorkload(base.projects, 'week', capacities, false, undefined, null, '2031-10-08');
   const asked: WorkloadScenarioRequest[] = [];
@@ -166,6 +167,47 @@ describe('mandat-l4-4b — fenêtre « Simuler un glissement » : charge de chaq
     const broken = okOf(await simulate(r2));
     expect(broken.after).toBe('failed');
     expect(r2.asked).toEqual([]);
-    expect(block(render(createElement(SlipOutcomeView, { outcome: broken })))).toContain('Charge après glissement non calculée : la lecture de la charge partagée a échoué. Rien n’est écrit ; réessayez.');
+    // Relance 1 (N1) : la même phrase en haut (charge portée) et en bas (charge après glissement).
+    const html = render(createElement(SlipOutcomeView, { outcome: broken }));
+    expect(html.split('data-slip="charge"')[1]!.split('data-slip="charge-apres"')[0]).toContain(SLIP_WORKLOAD_FAILED);
+    expect(block(html)).toContain(SLIP_WORKLOAD_FAILED);
+    expect(html).not.toContain('Charge partagée non lue par votre compte');
+  });
+});
+
+describe('mandat-l4-4b, relance 1 — élément de départ en retard (C1) ; unité dans le titre de chaque comparaison (N8)', () => {
+  /** La Fibre de Marc finissait le 03/10/2031 : au 08/10, son reste est en retard, « non planifié », sans personne dans la charge partagée. */
+  const lateFibre = action('fibre', RESEAU.id, 'R-1', 'Fibre', { responsable: 'Marc', charge: 5, debut: '2031-10-01', echeance: '2031-10-03' });
+
+  it('la fenêtre compare la charge de Marc, sa personne nommée : 0 → 5 j la semaine du 06/10 ; jamais « rien à comparer »', async () => {
+    const r = reads({ start: lateFibre });
+    const o = okOf(await loadDependencySlip(r, { projectId: RESEAU.id, itemId: lateFibre.id, workdays: 3 }));
+    expect(o.load!.map((c) => c.text)).toEqual(['Charge non planifiée : 5 j portés par les éléments déplacés']);
+    expect(r.asked.map((q) => [q.unit, q.resource])).toEqual([['j', 'Marc']]);
+    const part = block(render(createElement(SlipOutcomeView, { outcome: o })));
+    expect(part).not.toContain('rien à comparer');
+    const marc = part.split('data-scenario-person="Marc"')[1]!;
+    const week = marc.split('data-scenario-period="2031-10-06"')[1]!.split('</tr>')[0]!;
+    expect(week).toContain('data-scenario-col="0"><span class="muted">—</span></td>');
+    expect(week).toContain('data-scenario-col="1">5 j</td>');
+  });
+
+  it('charge en retard sans personne nommée : la vérité est dite (non comparée, et pourquoi), jamais « rien à comparer »', async () => {
+    const anonymous = action('fibre', RESEAU.id, 'R-1', 'Fibre', { charge: 5, debut: '2031-10-01', echeance: '2031-10-03' });
+    const r = reads({ start: anonymous });
+    const o = okOf(await loadDependencySlip(r, { projectId: RESEAU.id, itemId: anonymous.id, workdays: 3 }));
+    expect(o.after).toEqual([]);
+    const part = block(render(createElement(SlipOutcomeView, { outcome: o })));
+    expect(part).toContain(SLIP_AFTER_NOT_COMPARED);
+    expect(part).not.toContain('rien à comparer');
+  });
+
+  it('deux unités : chaque comparaison a son titre et son nom accessible avec l’unité', async () => {
+    const o = okOf(await simulate(reads({ pasteur: true })));
+    const part = block(render(createElement(SlipOutcomeView, { outcome: o })));
+    for (const unit of ['h', 'j']) {
+      expect(part, unit).toContain(`aria-labelledby="slip-apres-${unit}"`);
+      expect(part, unit).toContain(`<h5 id="slip-apres-${unit}">Comparaison — unité « ${unit} »</h5>`);
+    }
   });
 });

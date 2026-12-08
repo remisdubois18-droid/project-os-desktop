@@ -237,6 +237,45 @@ describe('mandat-l4-4b — charge de chaque personne après le glissement (moteu
   });
 });
 
+describe('mandat-l4-4b, relance 1 — élément de départ en retard (C1) ; porteur qui n’existe qu’après le glissement (N5)', () => {
+  /** La Fibre (Marc, 5 j dont 40 % pour Sophie) finissait le vendredi 03/10/2031 : au 08/10, son reste est en retard, « non planifié », sans personne. */
+  function late() {
+    const fibre = action('fibre', RESEAU.id, 'R-1', 'Fibre', { responsable: 'Marc', charge: 5, debut: '2031-10-01', echeance: '2031-10-03' });
+    const baies = action('baies', FERRY.id, 'F-1', 'Baies', { responsable: 'Claire', charge: 5, debut: '2031-10-20', echeance: '2031-10-24' });
+    const held: [Project, Item[]][] = [
+      [RESEAU, [fibre]],
+      [FERRY, [baies]],
+    ];
+    const slipInput: SlipInput = { startId: fibre.id, workdays: 3, projects: held.map(([p, items]) => ({ project: p, def, items, days: days(items) })), links: [dep(baies, fibre)] };
+    const projects: WorkloadProjectInput[] = held.map(([p, items]) => ({ project: p, def, items, ...(p.id === RESEAU.id ? { assignments: new Map([[fibre.id, [{ resource: 'Sophie', percent: 40 }]]]) } : {}) }));
+    const base: WorkloadScenarioBase = { projects, period: 'week', capacities: [], includeClosed: false, asOf: '2031-10-08' };
+    const today = computeSharedWorkload(projects, 'week', [], false, undefined, null, '2031-10-08');
+    return { slipInput, base, today };
+  }
+
+  it('la charge d’aujourd’hui de la Fibre est non planifiée (en retard) : sans les projets, aucune demande ; avec, une demande pour Marc, sa personne nommée', () => {
+    const s = late();
+    const r = ok(simulateDependencySlip(s.slipInput));
+    // Aucun aval ne bouge (les Baies ont de la marge) ; la Fibre finit le 08/10, jour du serveur : planifiée après le glissement.
+    expect(slip.slipScenarioMoves(r)).toEqual([{ itemId: 'fibre', start: '2031-10-06', end: '2031-10-08' }]);
+    expect(slipCarriedLoad(s.today, new Set(['fibre'])).map((c) => [c.resource, c.load])).toEqual([['', 5]]);
+    expect(slip.slipScenarioRequests(r, s.today)).toEqual([]);
+    const reqs = slip.slipScenarioRequests(r, s.today, s.slipInput.projects);
+    expect(reqs.map((q) => [q.unit, q.resource])).toEqual([['j', 'Marc']]);
+  });
+
+  it('comparaison : Marc et Sophie (qui ne porte de charge qu’après le glissement) passent de 0 à leur part la semaine du 06/10 ; le retard disparaît', () => {
+    const s = late();
+    const req = slip.slipScenarioRequests(ok(simulateDependencySlip(s.slipInput)), s.today, s.slipInput.projects)[0]!;
+    const res = simulateWorkloadScenario(s.base, req, s.today);
+    expect(res.persons.map((p) => p.resource)).toEqual(['Marc', 'Sophie']);
+    expect(loads(res, 'Marc', '2031-10-06')!.loads).toEqual([0, 3]);
+    expect(loads(res, 'Sophie', '2031-10-06')!.loads).toEqual([0, 2]);
+    expect(res.persons[0]!.figures[1]!.late).toBe(0);
+    expect(res.options[0]!.writes).toEqual([]);
+  });
+});
+
 describe('mandat-l4-4b — règles dites', () => {
   it('la phrase « non simulée ici » a disparu des règles ; la règle de la charge après glissement est dite', () => {
     expect(slip.SLIP_RULES.join(' ')).not.toContain('non simulée');
