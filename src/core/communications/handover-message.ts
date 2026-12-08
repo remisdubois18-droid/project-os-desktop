@@ -7,6 +7,7 @@
  * partie n'est jamais cité, et un projet sans action réaffectée n'a pas de message. Tout texte saisi est neutralisé (`neutralizeBraces`).
  */
 import { formatDateFr } from '../domain/dates';
+import { plural } from '../domain/text';
 import type { HandoverCandidate } from '../resources/handover';
 import { neutralizeBraces } from './decision-request';
 
@@ -49,7 +50,7 @@ export function handoverMessages(plan: { candidates: readonly HandoverCandidate[
       '',
       'Bonjour,',
       '',
-      `${from} est indisponible. ${to} reprend, dans le projet « ${project} », les actions suivantes :`,
+      `${from} est indisponible. ${to} reprend, dans le projet « ${project} », ${plural(items.length, 'action', 'actions')} :`,
       ...items.map(line),
       '',
       'Les autres actions du projet ne changent pas.',
