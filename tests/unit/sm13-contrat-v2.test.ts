@@ -353,10 +353,10 @@ const REFERENCE_V1: Record<string, [string, string, string][]> = {
 };
 
 describe('SM-13 : TÉMOIN — le schéma v1 juge comme avant ce lot (référence figée)', () => {
-  it('les 23 méthodes fournies : acceptées, rendues à l’identique', () => {
+  it('les 25 méthodes fournies : acceptées, rendues à l’identique', () => {
     // Témoin du schéma v1 : les 2.0.0 (SM-31, SM-32) sont au format 2 et jugées par le schéma v2 (essais sm31-*).
     const toutes = [...BUILTIN_METHODS, ...LIBRARY_METHODS.filter((d) => d.formatVersion === 1)];
-    expect(toutes).toHaveLength(23); // 21 + agile 1.2.0 et hybride 1.2.0 (format 1, D-271)
+    expect(toutes).toHaveLength(25); // 23 + agile 1.3.0 et hybride 1.3.0 (format 1, D-294, tranche CH-RD-M)
     for (const def of toutes) {
       const r = MethodDefinitionSchema.safeParse(def);
       expect(r.success, def.key).toBe(true);

@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { InvokeOptions, ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { Item, Link, MilestoneDecision } from '../../src/core/contracts/entities';
-import type { MethodDefinition } from '../../src/core/contracts/method';
+import type { Condition, FieldDef, MethodDefinition } from '../../src/core/contracts/method';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { decisionOrigin, decisionPlace, followedFrom, followTypes, latestDecision, NO_RESERVE_TYPE, reserveLines } from '../../src/core/quality/reserve-follow';
@@ -62,10 +62,107 @@ const ONZE = [
 const fournie = (key: string, version: string): MethodDefinition | undefined =>
   [...METHOD_LIBRARY.map((e) => e.definition), ...BUILTIN_METHODS].find((d) => d.key === key && d.version === version);
 
+type FieldValue = string | number | boolean | string[] | null;
+
+/** Valeur fictive d'un champ, selon son type (Claire Martin, texte d'exemple). */
+function fictive(f: FieldDef): FieldValue | undefined {
+  switch (f.type) {
+    case 'text':
+    case 'longtext':
+      return 'Texte d’exemple';
+    case 'person':
+      return 'Claire Martin';
+    case 'date':
+      return '2026-12-08';
+    case 'number':
+      return 1;
+    case 'boolean':
+      return true;
+    case 'enum':
+      return f.options?.[0]?.key;
+    default:
+      return undefined;
+  }
+}
+
+/** Champs cités par des conditions `filled` (récursif). */
+function filledFields(c: Condition | undefined, out: string[] = []): string[] {
+  if (!c) return out;
+  const x = c as { op: string; field?: string; conditions?: Condition[]; condition?: Condition };
+  if (x.op === 'filled' && x.field) out.push(x.field);
+  for (const s of x.conditions ?? []) filledFields(s, out);
+  if (x.condition) filledFields(x.condition, out);
+  return out;
+}
+
+/** Valeurs de champ imposées par des conditions `eq` (récursif ; `state` et `category` exclus). */
+function eqFields(c: Condition | undefined, out: Record<string, FieldValue> = {}): Record<string, FieldValue> {
+  if (!c) return out;
+  const x = c as unknown as { op: string; field?: string; value?: unknown; conditions?: Condition[] };
+  if (x.op === 'eq' && x.field && x.field !== 'state' && x.field !== 'category') out[x.field] = x.value as FieldValue;
+  for (const s of x.conditions ?? []) eqFields(s, out);
+  return out;
+}
+
+/** États visés par une condition (`state` in/eq, ou `category` in/eq). */
+function wantedStates(def: MethodDefinition, typeKey: string, c: Condition | undefined): string[] {
+  const wf = def.workflows.find((w) => w.key === def.objectTypes.find((t) => t.key === typeKey)!.workflow)!;
+  const parts: { op: string; field?: string; value?: unknown; values?: unknown[] }[] = [];
+  const walk = (k: Condition | undefined) => {
+    if (!k) return;
+    const x = k as { op: string; field?: string; conditions?: Condition[] };
+    if (x.field === 'state' || x.field === 'category') parts.push(x as never);
+    for (const s of x.conditions ?? []) walk(s);
+  };
+  walk(c);
+  if (parts.length === 0) return wf.states.map((s) => s.key);
+  return wf.states
+    .filter((s) =>
+      parts.every((p) => {
+        const v = p.field === 'state' ? s.key : s.category;
+        return p.op === 'in' ? (p.values ?? []).includes(v) : p.op === 'eq' ? p.value === v : true;
+      }),
+    )
+    .map((s) => s.key);
+}
+
+/** Mène un élément vers l'un des états voulus, par les transitions offertes (chemin le plus court sur le jeu de statuts). */
+async function reach(app: BackendApp, def: MethodDefinition, item: Item, targets: string[]): Promise<void> {
+  const wf = def.workflows.find((w) => w.key === def.objectTypes.find((t) => t.key === item.typeKey)!.workflow)!;
+  let cur = item;
+  for (let step = 0; step < 6 && !targets.includes(cur.state ?? ''); step += 1) {
+    const offered = (await app.call('items.availableTransitions', { id: cur.id })).map((x) => x.to);
+    // Largeur d'abord sur le jeu de statuts (transitions déclarées, ou libres).
+    const next = (from: string) => (wf.transitions ? wf.transitions.filter((x) => x.from.includes(from)).map((x) => x.to) : wf.states.map((s) => s.key));
+    const dist = new Map<string, number>(targets.map((k) => [k, 0]));
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const s of wf.states) {
+        const best = Math.min(...next(s.key).map((n) => dist.get(n) ?? Infinity)) + 1;
+        if (best < (dist.get(s.key) ?? Infinity)) (dist.set(s.key, best), (changed = true));
+      }
+    }
+    const to = offered.filter((o) => dist.has(o)).sort((a, b) => dist.get(a)! - dist.get(b)!)[0];
+    if (!to) return;
+    // Champs exigés par la transition (conditions « renseigné ») : remplis d'abord, comme le ferait la personne.
+    const tr = (wf.transitions ?? []).find((x) => x.to === to && x.from.includes(cur.state ?? ''));
+    const type = def.objectTypes.find((t) => t.key === cur.typeKey)!;
+    const need = Object.fromEntries(
+      (tr?.conditions ?? []).flatMap((c) => filledFields(c)).flatMap((k) => {
+        const f = type.fields.find((x) => x.key === k);
+        const v = f ? fictive(f) : undefined;
+        return v === undefined || cur.fields[k] !== undefined ? [] : [[k, v]];
+      }),
+    ) as Record<string, FieldValue>;
+    if (Object.keys(need).length > 0) cur = await app.call('items.update', { id: cur.id, rev: cur.rev, fields: need });
+    cur = await app.call('items.transition', { id: cur.id, rev: cur.rev, to, comment: 'Fait (essai)' });
+  }
+}
+
 /**
  * Décide « Validé avec réserves » sur la première étape : un point de validation de l'étape d'abord (format 2), sinon sa sortie.
- * Les prérequis non remplis d'une sortie sont satisfaits en terminant les éléments de l'étape qu'ils citent (les livrables de
- * `builtin.phases`), comme le ferait le chef de projet.
+ * Les prérequis non remplis sont satisfaits comme le ferait le chef de projet : champs du projet renseignés, éléments créés et
+ * menés à l'état voulu (données fictives).
  */
 async function decideWithReserves(app: BackendApp, projectId: string, def: MethodDefinition, reserves: string): Promise<{ d: MilestoneDecision; at: string }> {
   const phase = def.phases[0]!;
@@ -79,15 +176,45 @@ async function decideWithReserves(app: BackendApp, projectId: string, def: Metho
         const d = latestDecision(view.decisions, { phaseKey: phase.key, pointKey: c.pointKey ?? null, kind: 'approved_with_reserves' })!;
         return { d, at: c.pointKey ? `point ${c.pointKey}` : 'sortie' };
       } catch (e) {
-        errors.push(String((e as Error).message));
+        errors.push(`${String((e as Error).message)} ${JSON.stringify((e as { issues?: unknown }).issues ?? (e as { details?: unknown }).details ?? '')}`);
       }
     }
-    // Seconde passe : un élément terminé de chaque type livrable de l'étape (prérequis « au moins un … validé »).
-    for (const typeKey of phase.deliverableTypes ?? []) {
-      const it = await app.call('items.create', { projectId, typeKey, title: `Élément ${typeKey}` });
-      const wf = def.workflows.find((w) => w.key === def.objectTypes.find((t) => t.key === typeKey)!.workflow)!;
-      const done = wf.states.find((s) => s.category === 'done')!.key;
-      await app.call('items.transition', { id: it.id, rev: it.rev, to: done, comment: 'Terminé (essai)' }).catch(() => undefined);
+    if (attempt === 1) break;
+    // Seconde passe : prérequis de la sortie remplis.
+    const checks = (phase.exit?.checks ?? []) as { kind: string; condition?: Condition; typeKeys?: string[]; min?: number }[];
+    const fields: Record<string, FieldValue> = {};
+    for (const k of checks.filter((x) => x.kind === 'project')) {
+      for (const key of filledFields(k.condition)) {
+        const f = def.projectFields.find((x) => x.key === key);
+        const v = f ? fictive(f) : undefined;
+        if (v !== undefined) fields[key] = v;
+      }
+    }
+    if (Object.keys(fields).length > 0) await app.call('projects.update', { id: projectId, rev: await rev(), fields });
+    for (const k of checks.filter((x) => x.kind === 'min_items' || x.kind === 'all_items')) {
+      const typeKey = k.typeKeys![0]!;
+      const type = def.objectTypes.find((t) => t.key === typeKey)!;
+      const required = Object.fromEntries(type.fields.filter((f) => f.required).map((f) => [f.key, fictive(f) ?? null])) as Record<string, FieldValue>;
+      for (let n = 0; n < (k.kind === 'min_items' ? (k.min ?? 1) : 0); n += 1) {
+        const it = await app.call('items.create', { projectId, typeKey, title: `Élément ${typeKey} ${n + 1}`, fields: { ...required, ...eqFields(k.condition) } });
+        await reach(app, def, it, wantedStates(def, typeKey, k.condition));
+      }
+    }
+    // Documents et réunions obligatoires de l'étape (format 2) : un élément qui les porte, mené à un état « fait ».
+    const v2 = def as MethodDefinition & {
+      deliverables?: { id: string; phase: string | null; typeKey: string; obligation: string }[];
+      expectedMeetings?: { id: string; phase: string | null; obligation: string }[];
+    };
+    const meetingType = def.objectTypes.find((t) => t.traits.includes('meeting'))?.key;
+    const carried = [
+      ...(v2.deliverables ?? []).filter((d) => d.phase === phase.key && d.obligation === 'required').map((d) => ({ id: d.id, typeKey: d.typeKey })),
+      ...(meetingType ? (v2.expectedMeetings ?? []).filter((m) => m.phase === phase.key && m.obligation === 'required').map((m) => ({ id: m.id, typeKey: meetingType })) : []),
+    ];
+    for (const c of carried) {
+      const type = def.objectTypes.find((x) => x.key === c.typeKey)!;
+      const required = Object.fromEntries(type.fields.filter((f) => f.required).map((f) => [f.key, fictive(f) ?? null])) as Record<string, FieldValue>;
+      const it = await app.call('items.create', { projectId, typeKey: c.typeKey, title: `Élément ${c.id}`, methodElement: c.id, fields: required });
+      await reach(app, def, it, wantedStates(def, c.typeKey, { op: 'eq', field: 'category', value: 'done' } as Condition));
     }
   }
   throw new Error(`Aucune décision « Validé avec réserves » possible : ${errors.join(' | ')}`);

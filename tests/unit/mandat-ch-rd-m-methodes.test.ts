@@ -48,16 +48,16 @@ const ONZE = [
 
 /** Empreintes des onze versions, gelées à la livraison (D-294). */
 const EMPREINTES: Record<string, string> = {
-  'pret.etapes@2.3.0': '',
-  'pret.cinq_temps@2.3.0': '',
-  'pret.iterations_courtes@2.3.0': '',
-  'pret.flux@2.3.0': '',
-  'pret.cycle_v@2.3.0': '',
-  'pret.services@2.3.0': '',
-  'pret.agile@1.3.0': '',
-  'pret.agilepm@1.3.0': '',
-  'pret.safe@1.3.0': '',
-  'pret.hybride@1.3.0': '',
+  'pret.etapes@2.3.0': 'e6824e4e6e585262f6619362d2f271e10b0272d5157af8f2d0f0863aced6bfcc',
+  'pret.cinq_temps@2.3.0': 'd4a8f4d7f143c0796b35bf08c27db3478fa9750f7d280bf6558832f90e414597',
+  'pret.iterations_courtes@2.3.0': '6306b718b66f53fc934ccfefeb4109718fa3f802a43a1cd845ddacb55f3604e8',
+  'pret.flux@2.3.0': '89f0af8cb5860d3ac278e2d1cccebfea3762ab1f8d06cfc1c82487c943c597bb',
+  'pret.cycle_v@2.3.0': 'dda28bdda9a757e3b987292b8abb4f562c3a989eb3c0d8c59294a3cde24689f2',
+  'pret.services@2.3.0': '4a4b87403cdabdca532aded4504661aaf308d23021589e85115d733441899d5b',
+  'pret.agile@1.3.0': 'ed28945bc83206489a5db7270b336761c9b10be3200628d49fd6793b922cc6fa',
+  'pret.agilepm@1.3.0': 'bdff708bcc54e2d62e96d39a2731e1d33f16c36ffbc4aeac8ee388b3e38be0b2',
+  'pret.safe@1.3.0': '6ef7aa9871e498a9aaf282b0e6fcc0605d2f54219ae96e8a890af9875ce273d9',
+  'pret.hybride@1.3.0': '345421afbaaa0ee5cd14f6c292b41f4362cb338089fb544f2e6780ab05bff930',
   'builtin.phases@1.4.0': '',
 };
 
