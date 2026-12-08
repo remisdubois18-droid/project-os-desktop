@@ -18,9 +18,10 @@
  *
  * Seul le champ « responsable » est réécrit (`handoverFields`) ; aucune autre valeur, aucun autre champ « personne ».
  */
-import { designatedOn } from '../access/designation';
+import { designatedOn, designationFieldsOf } from '../access/designation';
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition, StateCategory } from '../contracts/method';
+import { OPEN_STATE_CATEGORIES } from '../domain/dashboard';
 import { findType, roleDate, stateCategory } from '../domain/method-model';
 import { projectWritable } from '../domain/project-writable';
 import { plural } from '../domain/text';
@@ -82,7 +83,8 @@ export interface HandoverPlan {
   parts: HandoverPart[];
 }
 
-const OPEN: readonly (StateCategory | null)[] = ['todo', 'active', null];
+/** Ouvert : catégories ouvertes du tableau de bord, ou élément sans workflow (comme le cockpit). */
+const OPEN: readonly (StateCategory | null)[] = [...OPEN_STATE_CATEGORIES, null];
 
 /** Élément vivant, ouvert, d'un type qui porte le trait `action`. */
 function openAction(def: MethodDefinition, item: Item): boolean {
@@ -130,8 +132,10 @@ export function handoverPlan(person: string, projects: readonly HandoverProjectI
           due: roleDate(findType(p.def, item.typeKey), item.fields, 'due'),
         });
       } else if (designatedOn({ typeKey: item.typeKey, subject: { fields: item.fields } }, person, p.def)) {
+        // Champs qui désignent (règle de `designationFieldsOf`) et qui citent la personne, par leur libellé.
         const type = findType(p.def, item.typeKey)!;
-        const fields = type.fields.filter((f) => f.type === 'person' && citing(item.fields[f.key], person)).map((f) => f.label);
+        const keys = (designationFieldsOf(p.def).get(item.typeKey) ?? []).filter((k) => citing(item.fields[k], person));
+        const fields = keys.map((k) => type.fields.find((f) => f.key === k)?.label ?? k);
         plan.review.push({ projectId: p.project.id, projectName: p.project.name, itemId: item.id, ref: item.ref, title: item.title, fields });
       }
     }

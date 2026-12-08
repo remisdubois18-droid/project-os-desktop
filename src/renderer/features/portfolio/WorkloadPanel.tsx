@@ -578,19 +578,20 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
               onClose={() => setSimulated(null)}
             />
           )}
-          {handover && (
-            <HandoverDialog
-              person={handover.person}
-              // Personnes proposées si la liste des personnes ne se lit pas : celles que la charge partagée montre déjà (aucune lecture de plus).
-              people={[...new Set(w.groups.flatMap((g) => g.resources.flatMap((r) => (r.resource !== null ? [r.resource] : []))))]}
-              onClose={() => setHandover(null)}
-              onDone={(d) => {
-                setTaken(d);
-                q.reload();
-              }}
-            />
-          )}
         </>
+      )}
+      {/* Mandat D-288, tranche l4-5 : montée hors de la charge partagée, pour s'ouvrir même si celle-ci ne se lit pas (« Relève d'une personne… »). */}
+      {handover && (
+        <HandoverDialog
+          person={handover.person}
+          // Personnes proposées si la liste des personnes ne se lit pas : celles que la charge partagée montre déjà (aucune lecture de plus).
+          people={[...new Set((w?.groups ?? []).flatMap((g) => g.resources.flatMap((r) => (r.resource !== null ? [r.resource] : []))))]}
+          onClose={() => setHandover(null)}
+          onDone={(d) => {
+            setTaken(d);
+            q.reload();
+          }}
+        />
       )}
     </div>
   );
