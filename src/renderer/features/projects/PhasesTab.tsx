@@ -2,7 +2,7 @@
  * Phases et jalons (UC-09, UC-20) : phase courante, livrables attendus, prérequis contrôlés avec explications,
  * décision humaine (validation, réserves, refus, dérogation motivée) et historique des décisions.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { CheckResult, MilestoneApprovalView, MilestoneDecision, MilestoneDecisionKind, PhaseOverview, PointOverview, PointState, ProjectRoleView } from '../../../core/contracts/entities';
 import { findType } from '../../../core/domain/method-model';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -20,10 +20,12 @@ import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
 import { StateBadge } from './StateBadge';
 import { findWorkflow } from '../../../core/domain/method-model';
+import { decisionPlace, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
+import { useReserveFollow } from '../../components/reserve-follow';
 
 export const DECISION_LABELS: Record<MilestoneDecisionKind, string> = {
   approved: 'Validé',
-  approved_with_reserves: 'Validé avec réserves',
+  approved_with_reserves: RESERVES_DECISION_LABEL,
   rejected: 'Refusé',
   derogation: 'Passage par exception justifiée',
 };
@@ -32,7 +34,7 @@ export const DECISION_LABELS: Record<MilestoneDecisionKind, string> = {
 export const POINT_STATE_LABELS: Record<PointState, string> = {
   undecided: 'Non décidé',
   approved: 'Validé',
-  approved_with_reserves: 'Validé avec réserves',
+  approved_with_reserves: RESERVES_DECISION_LABEL,
   refused: 'Refusé',
   derogated: 'Passé par exception justifiée',
 };
@@ -129,7 +131,19 @@ export function CheckList({ checks, ctx }: { checks: CheckResult[]; ctx: Project
   );
 }
 
-export function DecisionHistory({ decisions, label }: { decisions: MilestoneDecision[]; label: (d: MilestoneDecision) => string }) {
+/**
+ * Historique des décisions. `follow` (facultatif, mandat D-288, CH-RD) : sous une décision « Validé avec réserves », les réserves
+ * suivies et « Suivre ces réserves… » (`useReserveFollow`).
+ */
+export function DecisionHistory({
+  decisions,
+  label,
+  follow,
+}: {
+  decisions: MilestoneDecision[];
+  label: (d: MilestoneDecision) => string;
+  follow?: ((d: MilestoneDecision) => ReactNode) | undefined;
+}) {
   if (decisions.length === 0) return <p className="muted small">Aucune décision enregistrée.</p>;
   return (
     <ul className="decision-history">
@@ -139,6 +153,7 @@ export function DecisionHistory({ decisions, label }: { decisions: MilestoneDeci
           {d.decidedBy}, {formatDateTime(d.decidedAt)}
           {d.comment && <div className="small">Motif / commentaire : « {d.comment} »</div>}
           {d.reserves && <div className="small">Réserves : « {d.reserves} »</div>}
+          {follow?.(d)}
           {d.checks.some((c) => !c.ok) && (
             <div className="small muted">Prérequis non remplis au moment de la décision : {d.checks.filter((c) => !c.ok).map((c) => c.message).join(' ; ')}</div>
           )}
@@ -439,6 +454,8 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   // Droits du pilotage (PIL-B) : lus une fois pour l'onglet, passés au planning et aux rôles.
   const can = usePilotRights(ctx.project);
   const def = ctx.method.definition;
+  // Réserves d'un « Validé avec réserves » suivies une à une (mandat D-288, CH-RD ; D-293 Q27) : fenêtre ouverte d'office après la décision.
+  const follow = useReserveFollow({ def, project: ctx.project, items: ctx.items, openItem: ctx.openItem });
   const o = overview.data;
   if (!o) return overview.error ? <ErrorBanner error={overview.error} /> : <Spinner />;
   const phaseDef = def.phases.find((p) => p.key === o.current);
@@ -446,8 +463,6 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   const missing = o.missingPoints ?? [];
   // Un point obligatoire manquant ne se règle pas par l'exception de la sortie : chaque point a la sienne (SM-14).
   const kinds = exitKinds(o);
-  const labelOf = (key: string | null) => def.phases.find((p) => p.key === key)?.label ?? key ?? '';
-  const pointLabel = (key: string) => def.phases.flatMap((p) => p.points ?? []).find((x) => x.id === key)?.label ?? 'point de validation';
   const canDecide = ctx.project.status === 'active' && !!can?.('phases.decide');
   const roleOf = (key: string | undefined) => (key ? o.roles?.find((r) => r.key === key) : undefined);
   // Décideur d'un jalon : celui de l'approbation réservée, sinon la personne du rôle décideur de la méthode.
@@ -469,6 +484,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
 
   return (
     <div className="phases-tab">
+      {follow.notice}
       {!phaseDef ? (
         <EmptyState title="Toutes les étapes sont passées">Le projet peut être clôturé depuis la fiche projet.</EmptyState>
       ) : (
@@ -594,7 +610,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
       {(o.roles ?? []).length > 0 && <ProjectRoles ctx={ctx} roles={o.roles!} can={can} />}
       <section className="card">
         <h2>Décisions de jalon</h2>
-        <DecisionHistory decisions={o.decisions} label={(d) => (d.pointKey ? `point « ${pointLabel(d.pointKey)} » de l’étape « ${labelOf(d.phaseKey)} »` : `jalon « ${labelOf(d.phaseKey)} »`)} />
+        <DecisionHistory decisions={o.decisions} label={(d) => decisionPlace(def, d)} follow={follow.summary} />
       </section>
       {decidingPoint && phaseDef && (
         <DecisionDialog
@@ -603,7 +619,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           {...delegateComment(decidingPoint.approval)}
           onClose={() => setDecidingPoint(null)}
           onSubmit={async (kind, comment, reserves) => {
-            await call('phases.decide', {
+            const view = await call('phases.decide', {
               projectId: ctx.project.id,
               rev: ctx.project.rev,
               phaseKey: phaseDef.key,
@@ -613,9 +629,11 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               ...(reserves ? { reserves } : {}),
             });
             toast.success(`Décision enregistrée : ${DECISION_LABELS[kind]}`);
+            follow.afterDecision(view.decisions, { phaseKey: phaseDef.key, pointKey: decidingPoint.key, kind });
           }}
         />
       )}
+      {follow.dialog}
       {requestTarget && <DecisionRequestDialog ctx={ctx} target={requestTarget} views={o.expected?.documents} roles={o.roles} onClose={() => setRequesting(null)} />}
       {deciding && phaseDef && (
         <DecisionDialog
@@ -624,7 +642,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           {...delegateComment(o.approval)}
           onClose={() => setDeciding(false)}
           onSubmit={async (kind, comment, reserves) => {
-            await call('phases.decide', {
+            const view = await call('phases.decide', {
               projectId: ctx.project.id,
               rev: ctx.project.rev,
               phaseKey: phaseDef.key,
@@ -633,6 +651,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               ...(reserves ? { reserves } : {}),
             });
             toast.success(`Décision enregistrée : ${DECISION_LABELS[kind]}`);
+            follow.afterDecision(view.decisions, { phaseKey: phaseDef.key, pointKey: null, kind });
           }}
         />
       )}
