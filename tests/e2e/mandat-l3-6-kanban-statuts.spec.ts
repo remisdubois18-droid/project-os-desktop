@@ -178,10 +178,13 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   const fresh = await api<{ rev: number }>(page, 'items.get', { id: t4.id });
   await api(page, 'items.update', { id: t4.id, rev: fresh.rev, title: 'Mise en ligne (date revue)' });
   await late.getByLabel('Commentaire pour « Annuler »').fill('Reportée.');
+  const nBoardBeforeFailure = await boardEvents();
   await late.getByRole('button', { name: 'Confirmer' }).click();
   await expect(refusal(page)).toContainText('La carte reste dans « En cours ».');
   await expect(live(page)).toHaveText(/T-4 n’a pas changé de statut/);
   expect(await stateOf(page, t4.id)).toBe('en_cours');
+  await page.waitForTimeout(500);
+  expect(await boardEvents()).toBe(nBoardBeforeFailure); // après un refus, rien d'autre n'est appelé (aucun rangement)
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click().catch(() => undefined);
   await refusal(page).getByRole('button', { name: 'Fermer' }).click();
 

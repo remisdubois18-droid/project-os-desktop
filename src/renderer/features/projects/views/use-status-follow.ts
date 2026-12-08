@@ -21,7 +21,6 @@ import { effectivePlacement, type StatusLayout } from '../../../../core/domain/b
 import { findType, roleDate } from '../../../../core/domain/method-model';
 import { call, toApiError } from '../../../api/client';
 import { publishStatusReached } from '../status-repeat/status-events';
-import { publishCardMoved } from './rules-events';
 import { choiceFailed, choiceSaved, notPlanned, statusFailed, statusMoved, statusNotPlaced } from './kanban-status-messages';
 import { readColumn, type ArchiveView } from './use-sort-state';
 import type { SortCard } from '../../../../core/domain/board-sort';
@@ -55,13 +54,19 @@ export function layoutFromBoard(board: BoardState | null, archived: ReadonlySet<
 
 /* ------------------------------------------------------------------------------------------------------- Le choix */
 
+/**
+ * « Plus tard » : projet dont la question est remise, gardé en mémoire de l'écran (jamais écrit) pour survivre au passage d'un onglet à
+ * l'autre du projet (la vue Kanban est démontée) ; oublié dès qu'un tableau d'un autre projet s'ouvre, ou à la fermeture.
+ */
+let postponedFor: string | null = null;
+
 export function useStatusChoice(projectId: string, say: (text: string) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // « Plus tard » : masque le bandeau jusqu'à la prochaine ouverture du projet (état d'écran, rien n'est écrit).
-  const [later, setLater] = useState(false);
+  if (postponedFor !== null && postponedFor !== projectId) postponedFor = null;
+  const [later, setLater] = useState(postponedFor === projectId);
   useEffect(() => {
-    setLater(false);
+    setLater(postponedFor === projectId);
     setError(null);
   }, [projectId]);
   const set = async (follows: boolean): Promise<boolean> => {
@@ -80,7 +85,11 @@ export function useStatusChoice(projectId: string, say: (text: string) => void) 
       setBusy(false);
     }
   };
-  return { busy, error, later, set, postpone: () => setLater(true), clearError: () => setError(null) };
+  const postpone = () => {
+    postponedFor = projectId;
+    setLater(true);
+  };
+  return { busy, error, later, set, postpone, clearError: () => setError(null) };
 }
 
 /* ------------------------------------------------------------------------------------------------------- Le dépôt */
@@ -119,7 +128,7 @@ export function useStatusDrop(opts: {
   say: (text: string) => void;
   toastError: (title: string, lines?: string[]) => void;
   askLimit: (sentence: string) => Promise<boolean>;
-  /** La carte a changé de statut (focus rendu au clavier). */
+  /** La carte a changé de statut : la vue rend le focus au clavier. */
   onDone: (itemId: string) => void;
 }) {
   const [pending, setPending] = useState<Pending | null>(null);
@@ -173,7 +182,6 @@ export function useStatusDrop(opts: {
         }
       }
       publishStatusReached({ projectId: opts.projectId, itemId: moved.id, state: moved.state });
-      publishCardMoved(opts.projectId, moved.id);
       opts.say([statusMoved(req.item.ref, labelOf(req, moved.state), req.position, req.total, req.column.label), req.note].filter(Boolean).join(' '));
       opts.onDone(moved.id);
       return true;

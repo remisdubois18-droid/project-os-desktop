@@ -217,6 +217,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     toastError: (title, lines) => toast.error(title, lines),
     askLimit: (sentence) => guard.ask(sentence),
     onDone: (itemId) => {
+      // Comme la fiche : « statut atteint » est publié par `use-status-follow.ts` ; « carte déplacée » reste propre à `place` (gardes T12a).
       if (byKeyboard.current) pendingFocus.current = { id: itemId, until: Date.now() + 2500 };
     },
   });
@@ -1096,7 +1097,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           ? {
               follow: {
                 mode: followMode(board.board?.statusChoice),
-                canChange: board.canChooseStatus && !moveLocked && !copy && statusLayout.statusColumns.length > 0,
+                canChange: board.canChooseStatus && !moveLocked && !copy,
                 noStatusColumn: statusLayout.statusColumns.length === 0,
                 onChange: () => {
                   statusChoice.clearError();
