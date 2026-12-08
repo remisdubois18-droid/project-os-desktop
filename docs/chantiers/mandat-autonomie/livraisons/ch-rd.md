@@ -20,7 +20,7 @@ tableau, reliées entre elles et rattachées à la décision ; **Annuler** défa
 
 - **Fenêtre** (`ReserveFollowView`) : « Décision « Validé avec réserves » — point « Go MEP » de l’étape « Exigences », par Claire
   Martin. » ; une case et un champ par ligne ; une ligne déjà suivie est décochée, non modifiable, et dit « déjà suivie (RS-1) » ; au-delà
-  de 20 lignes : « 2 lignes de plus ne sont pas proposées (20 au plus) : … » ; plusieurs types d'action au tableau : liste « Type de
+  de 20 lignes **non suivies** : « 2 lignes de plus ne sont pas proposées (20 au plus) : … » (offertes une fois les premières suivies) ; plusieurs types d'action au tableau : liste « Type de
   l’action » (le premier par défaut). Boutons : **Ne rien suivre** (aucun appel) et **Suivre les N réserves** (« Suivre la réserve » pour
   une). Droits lus à l'ouverture : tant qu'ils ne sont pas lus, « Lecture de vos droits… » et pas de bouton ; création ou lien refusés
   d'avance : « Votre compte ne peut pas créer d’éléments ou poser de liens dans ce projet : les réserves restent en texte. ».
@@ -30,11 +30,12 @@ tableau, reliées entre elles et rattachées à la décision ; **Annuler** défa
   « … (RS-1 et A-1 sont créées, sans lien). » ; **Reprendre** ou **Relier à nouveau** continuent sans rien recréer. Pendant les
   écritures : « Enregistrement en cours : 1 réserve suivie sur 2. », et la fenêtre ne se ferme pas ; fermée sur une panne, elle se
   rouvre sur le même déroulé (bouton « Suivre ces réserves… » gardé).
-- **Annuler** : « 4 éléments mis à la corbeille (restaurables) : A-1, RS-1, A-2, RS-2 ; 2 liens retirés. » ; un élément modifié depuis
-  sa création : « A-2 : modifié depuis sa création, gardé avec son lien. ».
+- **Annuler** : « 4 éléments mis à la corbeille (restaurables) : A-1, RS-1, A-2, RS-2 ; 2 liens retirés. » ; si la réserve ou son
+  action a été modifiée depuis sa création (relecture `items.get`) : « RS-2 et A-2 gardées : A-2 a été modifiée depuis, la paire reste
+  avec son lien. ».
 - **Historique des décisions** (onglet « Étapes et jalons », fiche du projet pour la clôture) : « Réserves suivies : RS-1 (ouverte),
   RS-2 (levée) » (références cliquables) et **Suivre ces réserves…** tant qu'une ligne n'est pas suivie et que le projet s'écrit.
-- **Recette**, « Réserves des décisions de jalon » : même résumé, plus les actions reliées (« RS-1 (ouverte) — action A-1 ») et le même
+- **Recette**, « Réserves des décisions de jalon » : même résumé, plus les actions reliées (« RS-1 (ouverte) — 1 action : A-1 ») et le même
   bouton ; la phrase « Pour suivre une de ces réserves jusqu’à sa levée, créez une réserve. » est remplacée par « « Suivre ces
   réserves… » fait de chaque ligne une réserve suivie jusqu’à sa levée, avec une action au tableau reliée à elle et à la décision. »
   (méthode non éligible : son motif).
@@ -52,7 +53,7 @@ tableau, reliées entre elles et rattachées à la décision ; **Annuler** défa
   - `reserveLines(text)` : fins de ligne ramenées, découpage sur les sauts de ligne ; une seule ligne non vide avec « ; » découpée sur
     « ; » ; puces et numéros de tête retirés (`-`, `–`, `—`, `•`, `*`, `·`, `1.`, `1)`, `(1)`, `a)` ; un numéro doit être suivi d'un
     espace : « 1.5 jour » reste entier) ; « ; » final retiré ; vides et doublons (casse et espaces) écartés ; jamais sur la virgule ni le
-    point ; 20 lignes au plus, `dropped` compte le reste.
+    point ; `reserveLines` rend 20 lignes au plus ; la fenêtre (`followLines`) applique la limite aux seules lignes non suivies.
   - `originKey(decision)` / `decisionOrigin(decision, place)` : « Réserve de la décision « Validé avec réserves » du 08/12/2026 à
     14:32:05 (Claire Martin), point « Go MEP » de l’étape « Exigences ». ». Clé = nature, date et heure **à la seconde**, auteur ; le
     libellé du jalon n'en fait pas partie.
@@ -87,7 +88,7 @@ rien à coder ici ; essai croisé à poser par la coordination à l'intégration
 ## Contrat, migration, droits
 
 Aucun contrat, aucune méthode d'API, aucune migration, aucun droit nouveau. Appels employés, tous existants : `phases.decide` (inchangé,
-sa réponse est seulement gardée), `items.create`, `links.create`, `items.delete`, `links.delete`, `links.list` (déjà lu par la recette),
+sa réponse est seulement gardée), `items.create`, `links.create`, `items.get` (relecture avant « Annuler », relance 1), `items.delete`, `links.delete`, `links.list` (déjà lu par la recette),
 `phases.overview`, `projects.closureOverview`. `docs/CONTRACTS.md` § 8 : aucune ligne à ajouter.
 
 ## Changements visibles (justifiés, testés)
@@ -117,7 +118,7 @@ méthode est éligible.
 | Aucun appel avant confirmation ; « Ne rien suivre » zéro appel | — | ✓ | ✓ | ✓ (d) |
 | Verrou, reprise sans recréation, « Relier à nouveau » | — | ✓ | ✓ | ✓ (c) |
 | « Annuler » : corbeille, liens, élément modifié gardé | — | ✓ | ✓ | ✓ (b) |
-| Lien `relates` action → réserve | — | ✓ | ✓ | ✓ (a, fiche de l'action) |
+| Lien `relates` action → réserve | — | ✓ | ✓ | ✓ (a : `links.list`, et onglet Recette sous la décision, « RS-1 (ouverte) — 1 action : A-1 ») |
 | Tableau : sans rangement, colonne des cartes nouvelles | — | — | ✓ (`board.get`) | ✓ (a) |
 | Ouverture d'office seulement si éligible ; sinon avis | — | ✓ | — | ✓ (a, e) |
 | Projet en lecture : aucun bouton ; clôture : phrase puis bouton | — | ✓ | — | ✓ (g) |
@@ -251,9 +252,82 @@ Non retenu, avec la raison :
 - Lien décision → réserve textuel (choix 1) ; fuseau horaire du poste (choix 2).
 - Mode « Oui » de l3-6 non essayé ici (tranche parallèle) ; essai croisé à poser à l'intégration.
 - La **fiche d'un élément** ne liste pas les liens `relates` (comportement existant, hors des fichiers de la tranche) : le lien réserve
-  ↔ action se lit dans le résumé de l'onglet Recette et dans la matrice ; la description de chacun nomme l'autre et la décision.
+  ↔ action se lit dans l'onglet Recette, sous la décision (« RS-1 (ouverte) — 1 action : A-1 ») ; la matrice de traçabilité ne montre pas
+  une réserve née d'une décision ; la description de l'action nomme sa réserve et la décision.
   Proposition pour une tranche future : une section « Éléments reliés » dans la fiche.
-- Déroulé gardé en mémoire de l'écran seulement : après une relance de l'application au milieu d'une panne, une réserve créée sans son
-  action reste « déjà suivie » ; l'action se crée alors à la main (la réserve dit sa décision d'origine).
+- Déroulé gardé en mémoire, au niveau du module (relance 1) : il survit aux changements d'onglet et au remontage des écrans ; **seule
+  une relance de l'application** le perd. Une réserve créée sans son action reste alors « déjà suivie » ; l'action se crée à la main
+  (la réserve dit sa décision d'origine), et aucun geste de l'interface ne pose un lien `relates` à la main.
+- Observatrice (ou tout compte sans droit de créer) dans un projet modifiable : elle voit « Suivre ces réserves… », puis la fenêtre lui
+  dit qu'elle n'a pas le droit. Gardé : les droits ne sont lus qu'à l'ouverture de la fenêtre (`bao14-lectures` inchangé).
 - L'onglet Recette lit les décisions de jalon par `phases.overview` (décisions d'étape et de point) ; les décisions de clôture ne s'y
   montrent pas (inchangé) : elles se suivent depuis la fiche du projet.
+
+## Relance 1 (moment C, consigne `ch-rd-relance1.md` sur `ed986c629`)
+
+Verdict de la coordination : « prête avec corrections ». Corrigé sur `claude/mandat-ch-rd`, sans fusion d'une autre branche.
+
+**Bloquants**
+
+- **B1** — guide 05 : « (lien lisible dans les deux fiches et dans la matrice) » remplacé par « Le lien se lit dans l’onglet
+  **Recette**, sous la décision : « RS-1 (ouverte) — 1 action : A-1 » ; la description de l’action nomme aussi sa réserve et la décision. » ;
+  la ligne du tableau des preuves et la limite de cette note sont corrigées.
+- **B2** — magasin des déroulés au niveau du module (`RUNS`, clé `projet:décision`, `keptRun` / `keepRun`), commun aux trois écrans ;
+  le crochet n'a plus de magasin à lui ; commentaires et limite corrigés (seule une relance de l'application perd le déroulé). Essai
+  unit-web « panne, écran démonté puis remonté : bouton gardé, fenêtre rouverte sur « Reprendre » » ; mutation M9.
+
+**Non bloquants**
+
+1. La phrase d'origine (`sourcePhrase`) est **toujours** écrite dans la description de la réserve ; reconnaissance par le titre gardée
+   pour les réserves créées avant (essai « réserve renommée après coup »). Changement visible : une ligne de plus dans la description
+   (« Texte de la décision : « … ». »).
+2. Champ de description de type `text` (500 signes) : la partie variable (ligne d'origine, ligne citée par l'action) est coupée avec
+   « … » pour que le texte tienne ; la provenance reste entière. Essai unitaire ; mutation M15.
+3. Limite de 20 appliquée aux lignes non suivies (`followLines`) ; « N lignes de plus… » gardé. Essai ; mutation M13.
+4. Clé de provenance : constante figée `ORIGIN_KIND_WORDS` (« ne jamais changer »), distincte de `RESERVES_DECISION_LABEL` ; même valeur,
+   aucune réserve déjà créée ne se détache. Essai.
+5. « Reprendre » / « Relier à nouveau » ne sont plus offerts, ni joués, dès qu'une annulation a commencé. Essai ; mutation M10.
+6. « Annuler » garde **la paire** (avec son lien) dès que la réserve ou l'action a été modifiée : relecture `items.get` avant la
+   corbeille ; « RS-1 et A-1 gardées : A-1 a été modifiée depuis, la paire reste avec son lien. ». `KEPT_MODIFIED` remplacé par
+   `keptPair`. Essai ; mutation M11.
+7. Puces : retirées seulement si suivies d'une espace, pour tous les signes (`-`, `–`, `—`, `•`, `*`, `·`) ; « –5 % » reste entier.
+   Essai ; mutation M14.
+8. CH-12 : `norm` exporté du noyau et employé par la fenêtre (`chosen`) ; JSDoc en double retiré.
+9. Observatrice : comportement gardé, écrit en limite.
+
+**Signatures** : `reserveFollowDraft(type, line, origin, source?)` et `actionFollowDraft(type, reserveRef, line, origin)` sont
+inchangées. Leur **résultat** change : la description de la réserve porte toujours la phrase d'origine, et un champ `text` est borné.
+L'essai croisé de la coordination (`tests/integration/mandat-croise-rd-l3-6.test.ts`) est à relire s'il compare la description
+mot pour mot. `followLines` rend désormais les lignes suivies au-delà de 20.
+
+**Vérifications rejouées** (historique complet, `990da057` présent) :
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run tests/unit-web/` (suite complète) | 500 fichiers, 5 003 essais verts |
+| Voisins de la consigne dans `tests/unit/` et `tests/integration/`, dont `mandat-ch-rd-*` | 36 fichiers, 299 essais verts |
+| `npm run typecheck` ; `npm run lint:boundaries` ; `npm run lint:overlaps` | sans erreur ; conformes ; aucun chevauchement |
+| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-ch-rd-reserves.spec.ts tests/e2e/phases.spec.ts --trace off` | 4 verts |
+
+**Mutations rejouées** sur le code de la relance, une à la fois, restaurées : M1 à M8 rouges comme avant ; nouvelles :
+
+| Mutation | Essais rouges |
+|---|---|
+| M9 magasin vidé au montage de l'écran (comportement d'avant B2) | 1 (écrans) |
+| M10 « Reprendre » après une annulation commencée | 1 (écrans) |
+| M11 paire non gardée (pas de relecture avant la corbeille) | 1 (écrans) |
+| M12 phrase d'origine seulement si la ligne est modifiée | 4 (unitaire) |
+| M13 limite de 20 sur toutes les lignes | 1 (unitaire) |
+| M14 tiret collé retiré | 2 (unitaire) |
+| M15 champ `text` non borné | 1 (unitaire) |
+
+**Complément de la relance 1** (rouge trouvé par la coordination sur l'assemblage) : `tests/unit/ui-plural-unique.test.ts` refusait
+le pluriel écrit à la main `action{actions.length > 1 ? 's' : ''}` du résumé. Remplacé par `plural()` : le résumé dit désormais
+« RS-1 (ouverte) — 1 action : A-1 » (guide 05, essais et note alignés). Rejoué ensuite, historique complet :
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run tests/unit/` (suite complète) | 762 fichiers verts, 2 sautés ; 11 243 essais verts, 49 sautés (sautés d'avant la tranche, non liés) |
+| `npx vitest run tests/unit-web/` (suite complète) | 500 fichiers, 5 003 essais verts |
+| `npm run typecheck` ; `lint:boundaries` ; `lint:overlaps` | sans erreur ; conformes ; aucun chevauchement |
+| e2e `mandat-ch-rd-reserves` et `phases` (produit reconstruit) | 4 verts |
