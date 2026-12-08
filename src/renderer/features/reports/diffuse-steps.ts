@@ -17,6 +17,7 @@
  * Diffuser n'est pas approuver (Q16, choix de la session) : aucun état du document, aucun visa, aucune décision.
  */
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
+import type { DocumentDetail, DocumentSummary } from '../../../core/contracts/api/documents';
 import type { ProgressReportSummary, ReportAnnex, ReportSection, WeatherLevel } from '../../../core/contracts/api/reports';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -24,6 +25,7 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { typeProgress } from '../../../core/domain/cockpit';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findState, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { expectedDocumentCarriers } from '../../../core/reports/edition-progress';
 
 /** Fichiers du rapport d'un point : Word (étape 2 de BAO-7), PDF (étape 2 b, même texte que le Word), diaporama (étape 4). */
 export type ExportKind = 'word' | 'pdf' | 'deck';
@@ -101,6 +103,101 @@ export function editionProgressText(def: MethodDefinition, type: { key: string; 
 export const EDITION_VERSION_PROGRESS_TEXT =
   'Une nouvelle version ne change ni l’état du document ni l’encart « Avancement » ; si ce document a été validé, la nouvelle version le fait apparaître dans « Documents à examiner ».';
 
+/**
+ * Porteur d'un document attendu proposé pour recevoir l'édition (tranche l3-5b, D-291 Q26 : « Si c'est un document prévu par la
+ * méthodologie il compte ») : l'édition devient sa nouvelle version, elle compte donc dans l'avancement et aucun document n'est ajouté.
+ * `extension` : celle de son fichier (sans point, en minuscules), lue par `documents.get` ; `null` : aucun fichier.
+ */
+export interface CarrierOption {
+  documentId: string;
+  ref: string;
+  title: string;
+  /** Libellé du document attendu porté (« Rapport de comité »). */
+  deliverableLabel: string;
+  extension: string | null;
+}
+
+/**
+ * Documents du projet qui portent un document attendu et peuvent recevoir une version : listés par `documents.list` (donc lus par le
+ * compte : un porteur non lu n'est jamais nommé), ni archivés ni supprimés, avec le droit d'importer une version (`canVersion`, droit lu
+ * sans trace ; sans lui, aucun). Critère de porteur : règle unique `expectedDocumentCarriers`.
+ */
+export function carrierDocuments(def: MethodDefinition, docs: readonly DocumentSummary[], canVersion: boolean): DocumentSummary[] {
+  if (!canVersion) return [];
+  const open = docs.filter((d) => !d.archived && !d.item.deletedAt);
+  const carriers = expectedDocumentCarriers(def, open.map((d) => d.item));
+  return open.filter((d) => carriers.has(d.item.id));
+}
+
+/** Extension du fichier d'un document : celle de sa copie de travail, sinon de sa dernière version ; aucun fichier : `null`. */
+export function documentExtension(d: Pick<DocumentDetail, 'workingPath' | 'versions'>): string | null {
+  const last = [...d.versions].sort((a, b) => b.version - a.version)[0];
+  const name = d.workingPath ?? last?.fileName ?? '';
+  const m = /\.([^./\\]+)$/.exec(name);
+  return m ? m[1]!.toLowerCase() : null;
+}
+
+/**
+ * Porteurs proposés, lus **avant tout export** (règle de l3-4b : jamais une version refusée après l'écriture du fichier) : pour chaque
+ * porteur de `carrierDocuments`, `documents.get` dit l'extension de son fichier. Un porteur que la lecture refuse, archivé ou supprimé
+ * entre-temps, ou qui ne porte plus le document attendu, n'est pas proposé.
+ */
+export async function readCarriers(call: Caller, def: MethodDefinition, docs: readonly DocumentSummary[], canVersion: boolean): Promise<CarrierOption[]> {
+  const out: CarrierOption[] = [];
+  for (const d of carrierDocuments(def, docs, canVersion)) {
+    const detail = await call('documents.get', { documentId: d.item.id }).catch(() => null);
+    if (!detail || detail.archived || detail.item.deletedAt) continue;
+    const label = expectedDocumentCarriers(def, [detail.item]).get(detail.item.id);
+    if (label === undefined) continue;
+    out.push({ documentId: detail.item.id, ref: detail.item.ref, title: detail.item.title, deliverableLabel: label, extension: documentExtension(detail) });
+  }
+  return out;
+}
+
+/** Porteurs proposés pour le format `kind` (fichier de la même extension) et les autres, dits « non proposés ». */
+export function carriersFor(options: readonly CarrierOption[], kind: ExportKind): { proposed: CarrierOption[]; other: CarrierOption[] } {
+  const ext = EXPORT_KINDS[kind].extension;
+  return { proposed: options.filter((o) => o.extension === ext), other: options.filter((o) => o.extension !== ext) };
+}
+
+/** Case de la fenêtre : ranger l'édition comme nouvelle version du porteur. */
+export const carrierChoiceLabel = (title: string) => `Ranger comme nouvelle version de « ${title} » (document prévu par la méthode)`;
+
+/** Porteur qui ne peut pas recevoir l'édition de ce format. */
+export const carrierNotProposedText = (title: string) => `« ${title} » : non proposé (sans fichier ou autre format).`;
+
+/** Phrase de la fenêtre : où le fichier sera rangé, porteur coché. */
+export function carrierPlaceText(kind: ExportKind, title: string): string {
+  return `Format ${EXPORT_KINDS[kind].label} : le fichier sera rangé comme nouvelle version de « ${title} » (document prévu par la méthode).`;
+}
+
+/** Avertissement avant d'écrire, porteur coché (règle de j2, D-288 lot 2.4 : une nouvelle version est à examiner, et à viser si la méthode l'exige). */
+export function carrierWarningText(title: string): string {
+  return `Une nouvelle version de « ${title} » sera enregistrée : si ce document a été validé, il apparaît dans « Documents à examiner » ; si la méthode exige le visa de la version courante, le jalon attendra le visa de cette version.`;
+}
+
+/**
+ * Relecture du porteur coché, **avant l'export** : toujours lisible, ni archivé ni supprimé, porteur d'un document attendu, avec un
+ * fichier de la même extension que le format. Sinon : refus, rien n'est exporté (la fenêtre a pu rester ouverte longtemps).
+ */
+export async function checkCarrier(call: Caller, def: MethodDefinition, documentId: string, title: string, kind: ExportKind): Promise<void> {
+  const refuse = (why: string) => new Error(`« ${title} » ne peut plus recevoir l’édition : ${why} Rien n’a été exporté ; rouvrez « Diffuser… ».`);
+  let detail: DocumentDetail;
+  try {
+    detail = await call('documents.get', { documentId });
+  } catch {
+    throw refuse('il n’a pas pu être relu.');
+  }
+  if (detail.archived || detail.item.deletedAt) throw refuse('il a été archivé ou supprimé.');
+  if (!expectedDocumentCarriers(def, [detail.item]).has(detail.item.id)) throw refuse('il ne porte plus de document prévu par la méthode.');
+  if (documentExtension(detail) !== EXPORT_KINDS[kind].extension) throw refuse(`il n’a pas de fichier au format ${EXPORT_KINDS[kind].label}.`);
+}
+
+/** Import de la version dans le porteur refusé après l'export : le fichier reste écrit, rien n'est rangé ni rattaché. */
+export function carrierImportFailedMessage(error: string, path: string, title: string): string {
+  return `${error} Le fichier a été écrit (${path}) mais n’a pas été rangé : « ${title} » n’a pas reçu de nouvelle version et rien n’est rattaché au point.`;
+}
+
 /** Titre du document d'une édition : « Édition diffusée — point du 14/01/2027 ». */
 export const editionTitle = (reportDate: string) => `Édition diffusée — point du ${formatDateFr(reportDate)}`;
 
@@ -151,15 +248,22 @@ export async function storeExport(
     report: Pick<ProgressReportSummary, 'id' | 'reportDate'>;
     kind: ExportKind;
     typeKey: string;
-    /** Document de la dernière édition (nouvelle version) ; `null` : nouveau document. */
+    /** Document de la dernière édition, ou porteur coché (nouvelle version) ; `null` : nouveau document. */
     documentId: string | null;
     target: { path: string; replaceConfirmed: boolean };
     sections: ReportSection[];
+    /** Tranche l3-5b : titre du porteur coché ; un import refusé dit alors que le fichier est écrit mais pas rangé. */
+    carrierTitle?: string;
   },
 ): Promise<StoredEdition> {
   const written = await call(EXPORT_KINDS[p.kind].method, { projectId: p.projectId, reportId: p.report.id, targetPath: p.target.path, overwrite: p.target.replaceConfirmed, sections: p.sections });
+  const importVersion = (documentId: string) => call('documents.importVersion', { documentId, sourcePath: written.written.path, note: `Édition diffusée du point du ${formatDateFr(p.report.reportDate)}` });
   const detail = p.documentId
-    ? await call('documents.importVersion', { documentId: p.documentId, sourcePath: written.written.path, note: `Édition diffusée du point du ${formatDateFr(p.report.reportDate)}` })
+    ? p.carrierTitle === undefined
+      ? await importVersion(p.documentId)
+      : await importVersion(p.documentId).catch((e: unknown) => {
+          throw new Error(carrierImportFailedMessage(messageOf(e), written.written.path, p.carrierTitle!));
+        })
     : await call('documents.importFile', { projectId: p.projectId, typeKey: p.typeKey, sourcePath: written.written.path, title: editionTitle(p.report.reportDate) });
   const v = [...detail.versions].sort((a, b) => b.version - a.version)[0];
   if (!v) throw new Error('Le document rangé n’a aucune version : rien n’est rattaché au point.');
@@ -209,6 +313,11 @@ export async function diffuseReport(
     kind: ExportKind;
     typeKey: string;
     documentId: string | null;
+    /**
+     * Tranche l3-5b : `documentId` est le porteur coché d'un document attendu (méthode du projet, titre lu à l'ouverture). Il est relu
+     * avant l'export (`checkCarrier`) ; un import refusé après l'export le dit.
+     */
+    carrier?: { def: MethodDefinition; title: string };
     /** Sections facultatives que le compte lit (`permittedSections` de l'écran : droits lus sans trace). */
     sections(): Promise<ReportSection[]>;
   },
@@ -219,8 +328,21 @@ export async function diffuseReport(
     step('Choix de l’emplacement du fichier…');
     const target = await chooseTarget(call, p.kind, p.projectName, p.report);
     if (!target) return { kind: 'cancelled' };
+    if (p.carrier && p.documentId) {
+      step('Relecture du document qui recevra l’édition…');
+      await checkCarrier(call, p.carrier.def, p.documentId, p.carrier.title, p.kind);
+    }
     step('Export et rangement dans les documents du projet…');
-    stored = await storeExport(call, { projectId: p.projectId, report: p.report, kind: p.kind, typeKey: p.typeKey, documentId: p.documentId, target, sections: await p.sections() });
+    stored = await storeExport(call, {
+      projectId: p.projectId,
+      report: p.report,
+      kind: p.kind,
+      typeKey: p.typeKey,
+      documentId: p.documentId,
+      target,
+      sections: await p.sections(),
+      ...(p.carrier && p.documentId ? { carrierTitle: p.carrier.title } : {}),
+    });
   } catch (e) {
     // Empreinte différente : la version est rangée mais jamais rattachée ; aucune reprise du rattachement n'est proposée.
     return { kind: 'failed', message: messageOf(e) };
