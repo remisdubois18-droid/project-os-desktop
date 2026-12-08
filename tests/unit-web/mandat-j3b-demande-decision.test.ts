@@ -1,7 +1,9 @@
 /**
  * Mandat D-288, tranche j3b (EXT-A-5 ; D-290 Q19) : « Préparer la demande de décision… », écrans. Rendu réel par `react-dom/server`
  * et appels simulés du client :
- * - la lecture des documents n'appelle que `documents.get`, la copie que `communications.copy` ; aucune écriture, aucun envoi ;
+ * - la lecture des documents n'appelle que `documents.get` (et `docReview.list` pour un document à visas : les lectures de « Documents à
+ *   fournir », v4-suites D), la copie que `communications.copy` ; aucune écriture, aucun envoi ;
+ * - v4-suites D (CH-12) : le porteur cité est celui de « Documents à fournir » (faits des pièces et des visas, rôles du projet) ;
  * - une version illisible (lecture refusée) n'est jamais nommée ;
  * - si la copie échoue (presse-papiers indisponible), l'erreur s'affiche et le texte reste affiché, sélectionnable ;
  * - sans personne nommée au rôle décideur, le bouton est remplacé par la consigne « Nommez le décideur dans « Rôles du projet » » ;
@@ -25,6 +27,9 @@ let copyFails = false;
 const denied = new Set<string>();
 const broken = new Set<string>();
 const damaged = new Set<string>();
+/** v4-suites D : fiche et circuits de visa propres à un porteur (sinon la fiche commune ci-dessous, aucun circuit). */
+const details = new Map<string, unknown>();
+const circuits = new Map<string, unknown[]>();
 
 vi.mock('../../src/renderer/api/client', async () => {
   const real = await vi.importActual<typeof import('../../src/renderer/api/client')>('../../src/renderer/api/client');
@@ -36,8 +41,10 @@ vi.mock('../../src/renderer/api/client', async () => {
         const id = params.documentId as string;
         if (denied.has(id)) throw new real.ApiError('FORBIDDEN', 'Accès refusé');
         if (broken.has(id)) throw new Error('Base occupée');
+        if (details.has(id)) return details.get(id);
         return { currentVersion: 2, lastValidatedVersion: 1, versions: [{ version: 1, intact: true, fileName: 'PV.docx' }, { version: 2, intact: !damaged.has(id), fileName: 'PV v2.xlsx' }] };
       }
+      if (method === 'docReview.list') return { circuits: circuits.get(params.documentId as string) ?? [] };
       if (method === 'communications.copy') {
         if (copyFails) throw Object.assign(new Error('Presse-papiers indisponible sur ce poste.'), { code: 'UNSUPPORTED' });
         return { copied: true, withHtml: false };
@@ -66,6 +73,7 @@ const { PhasesTab } = await import('../../src/renderer/features/projects/PhasesT
 const { ClosurePanel, closureRequestTarget, PHASES_FIRST_NOTE } = await import('../../src/renderer/features/projects/ClosurePanel');
 const { DecisionRequestView, copyDecisionRequest, readDecisionDocuments, missingTexts, missingPointsText, NAME_DECIDER_NOTE } = await import('../../src/renderer/features/projects/DecisionRequestDialog');
 const { milestoneDecisionRequest } = await import('../../src/core/communications');
+const { expectedDocumentRows, readEvidenceFacts } = await import('../../src/renderer/features/projects/ExpectedDocuments');
 const { interpretMethod } = await import('../../src/core/domain/method-reader');
 
 const nav = { route: { kind: 'section', key: 'portfolio' }, navigate: () => undefined } as never;
@@ -123,6 +131,8 @@ const phaseOverview = (person: string | null) => ({
 const reset = () => {
   calls.length = 0;
   for (const set of [denied, broken, damaged]) set.clear();
+  details.clear();
+  circuits.clear();
 };
 const atPoint = { phaseKey: first.key, at: { kind: 'point', phaseKey: first.key, pointId: 'pt_go' } } as const;
 
@@ -144,7 +154,8 @@ describe('j3b — lecture seule : documents.get et communications.copy, rien d�
     expect(r.text).not.toContain('PV-2');
     copyFails = false;
     expect(await copyDecisionRequest('p1', r)).toEqual({ ok: true, withHtml: false });
-    expect(calls).toEqual(['documents.get', 'documents.get', 'communications.copy']);
+    // v4-suites D : les lectures de « Documents à fournir » (fiche et visas du porteur à visas), la fiche lue sert aussi à la version citée.
+    expect(calls).toEqual(['documents.get', 'docReview.list', 'documents.get', 'communications.copy']);
   });
 
   it('panne de lecture (pas un refus) : la référence est citée, « version non lue », jamais « pas lisible avec vos droits »', async () => {
@@ -191,18 +202,44 @@ describe('j3b — lecture seule : documents.get et communications.copy, rien d�
 });
 
 describe('j3b — porteur cité : celui de « Documents à fournir », sans seconde règle', () => {
-  it('preuve exigée et plusieurs porteurs : aucun porteur choisi sans les faits des pièces ; un seul porteur : cité', async () => {
+  it('v4-suites D : deux porteurs « Validé » (PV-1 en version 1 sans visa, PV-4 en version 2 avec visa) : le message cite PV-4, comme « Documents à fournir »', async () => {
     reset();
-    const autre = { ...item('i-pv4', 'PV-4', 'doc_pv') } as Item;
-    const docs = await readDecisionDocuments({ method: { definition: def } as never, items: [items[0]!, autre] }, undefined, atPoint, () => 'Sponsor');
-    expect(docs.slice(0, 1)).toEqual([{ label: 'PV de recette', evidence: 'Visas nominatifs (Sponsor) sur la version courante', carrier: null, itemId: null, exportLabel: null, several: true }]);
-    expect(calls).toEqual([]);
+    const pv4 = item('i-pv4', 'PV-4', 'doc_pv');
+    const deux = [items[0]!, pv4];
+    details.set('i-pv', { currentVersion: 1, lastValidatedVersion: 1, versions: [{ version: 1, intact: true, fileName: 'PV.docx' }] });
+    details.set('i-pv4', { currentVersion: 2, lastValidatedVersion: 2, versions: [{ version: 1, intact: true, fileName: 'PV.docx' }, { version: 2, intact: true, fileName: 'PV v2.docx' }] });
+    circuits.set('i-pv4', [{ version: 2, state: 'closed', reviewers: [{ accountId: null, name: 'Marie Martin', verdict: 'favorable' }] }]);
+    const roles = [sponsor('Marie Martin')];
+    const docs = await readDecisionDocuments({ method: { definition: def } as never, items: deux }, undefined, atPoint, () => 'Sponsor', roles);
+    const read = [...calls];
+    expect(docs[0]).toEqual({ label: 'PV de recette', evidence: 'Visas nominatifs (Sponsor) sur la version courante', carrier: { ref: 'PV-4', currentVersion: 2, validatedVersion: 2 }, itemId: 'i-pv4', exportLabel: 'Exporter une copie (.docx)…' });
+    // Le porteur de l'écran : mêmes faits (`readEvidenceFacts`), mêmes rôles, même règle (`providedIds[0] ?? openCarrierIds[0]`).
+    const model = interpretMethod(def);
+    const facts = await readEvidenceFacts(model, deux, first.key);
+    const role = (key: string) => ({ key, label: 'Sponsor', person: 'Marie Martin', accountId: null });
+    const screen = expectedDocumentRows(model, deux, undefined, first.key, { documents: facts, role }).find((x) => x.obligation.deliverable.id === 'doc_pv')!;
+    expect(screen.providedIds[0] ?? screen.openCarrierIds[0]).toBe('i-pv4');
     const r = milestoneDecisionRequest(
-      { project: 'P', date: '07/12/2026', author: 'Claire', milestone: { kind: 'closure' }, decider: { label: 'Sponsor', person: 'Marie Martin' }, delegates: [], documents: docs, missing: [] },
+      { project: 'P', date: '07/12/2026', author: 'Claire', milestone: { kind: 'point', phaseLabel: first.label, label: 'Go MEP' }, decider: { label: 'Sponsor', person: 'Marie Martin' }, delegates: [], documents: docs, missing: [] },
       'text',
     )!;
-    expect(r.body).toContain('- « PV de recette » : plusieurs documents le portent, voyez « Documents à fournir » pour celui qui fait preuve');
-    expect(r.body).not.toMatch(/PV-[14]/);
+    expect(r.body).toContain('PV-4 « PV de recette » : version 2 à transmettre ; preuve exigée : Visas nominatifs (Sponsor) sur la version courante');
+    expect(r.body).not.toContain('PV-1 « PV de recette »');
+    expect(r.body).not.toContain('plusieurs documents le portent');
+    // Aucune lecture de plus que l'écran (fiches et visas), aucune écriture ; la fiche lue sert à la version citée.
+    // Fiche et visas de PV-1 et de PV-4 (le « Dossier secret » n'a pas de porteur ici) : rien d'autre, aucun second appel.
+    expect(read).toEqual(['documents.get', 'docReview.list', 'documents.get', 'docReview.list']);
+  });
+
+  it('v4-suites D : sans visa sur aucun porteur, le premier porteur en cours est cité (règle de l’écran) ; sans les rôles, aucun n’est attribué', async () => {
+    reset();
+    const pv4 = item('i-pv4', 'PV-4', 'doc_pv');
+    const docs = await readDecisionDocuments({ method: { definition: def } as never, items: [items[0]!, pv4] }, undefined, atPoint, () => 'Sponsor', [sponsor('Marie Martin')]);
+    expect(docs[0]!.carrier?.ref).toBe('PV-1');
+    // Appelant qui ne passe pas encore les rôles : choix prudent, aucun porteur plutôt qu'un autre que celui de l'écran.
+    reset();
+    const sans = await readDecisionDocuments({ method: { definition: def } as never, items: [items[0]!, pv4] }, undefined, atPoint, () => 'Sponsor');
+    expect(sans[0]).toEqual({ label: 'PV de recette', evidence: 'Visas nominatifs (Sponsor) sur la version courante', carrier: null, itemId: null, exportLabel: null, several: true });
   });
 
   it('déclaration simple : porteur du statut du noyau (celui qui fournit, comme l’écran) ; élément sans fichier géré : cité sans version, sans lecture', async () => {
