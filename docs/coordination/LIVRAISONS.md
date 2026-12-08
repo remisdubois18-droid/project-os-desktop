@@ -2293,3 +2293,15 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   `session_01FeHsbhCfFDWMXu2nwFJTiV`), message initial compris (renvoi aux consignes, révision exacte, branche, pas de
   question au propriétaire dans la session : questions écrites dans la note de livraison).
 - Résultat : lancées. Suite : relecture indépendante, intégration et vérification complète par la coordination (moment C).
+
+2026-12-08 — **LIV-20261208-V4-RELANCE1 — Mandat D-288, vague 4 : relances 1 de j2b, j3b et doc-g après le moment C**.
+- Relectures indépendantes de la coordination (agents en lecture seule) : j2b `e200cc06a`, j3b `f53d6ca97`, doc-g
+  `7d3aaaee1`, toutes « prête avec corrections ». Assemblage local des trois (`integ-v4`) : typecheck, frontières,
+  chevauchements verts ; essais des tranches et voisins 85 fichiers, 1 212 réussis, 2 ignorés ; e2e 15 sur 15.
+- Consignes versionnées : `consignes/j2b-relance1.md` et `consignes/j3b-relance1.md` (`4fda044c2`),
+  `consignes/doc-g-relance1.md` (`92c07a393`, avec un passage nominatif sur `src/core/connectors/xlsx-sheet.ts` :
+  `export` de `parseRange` et de la colonne d'une référence seulement, noté dans la fiche).
+- Mécanisme : déclencheur lié à la session (`persistent_session_id`), tiré une fois, puis supprimé. Preuve :
+  j2b tiré à 00:08:22Z, j3b à 00:08:24Z, doc-g à 00:11:44Z, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les trois ; j2b passé
+  en cours d'exécution aussitôt. Aucun incident.
+- l3-5 : premier passage en cours (pas de relance).
