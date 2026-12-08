@@ -28,6 +28,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE vague 4 — j2b | `session_01FeHsbj9R6MvNMipAfWTmLA` | `claude/mandat-j2b` | lancée le 2026-12-07 à 23:04:11Z depuis `d8e89efb9` (LIV-20261207-LANCE-V4) |
 | MANDAT-AUTONOMIE vague 4 — l3-5 | `session_01FeHsbh2wrCRsyXpuJGQdf2` | `claude/mandat-l3-5` | lancée le 2026-12-07 à 23:04:13Z depuis `d8e89efb9` (LIV-20261207-LANCE-V4) |
 | MANDAT-AUTONOMIE vague 4 — j3b | `session_01FeHsbhCfFDWMXu2nwFJTiV` | `claude/mandat-j3b` | lancée le 2026-12-07 à 23:04:15Z depuis `d8e89efb9` (LIV-20261207-LANCE-V4) |
+| MANDAT-AUTONOMIE — v4-suites | `session_01FeHsbk7yYvD62a5ioBeq7U` | `claude/mandat-v4-suites` | lancée le 2026-12-08 à 08:56:47Z depuis `3a7b9a391` (LIV-20261208-LANCE-V4-SUITES) |
 
 ## Registre
 
@@ -2314,4 +2315,11 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
 - Relances 1 livrées : doc-g `5d768112d`, j2b `147221976`, j3b `742fb3c26`.
 - Intégration : assemblage `d73654a33`, vérification complète verte (un e2e instable rejoué vert), fusion `28d48ffef` dans
   `claude/mandat-autonomie-cp`. Aucun incident de livraison.
+
+2026-12-08 — **LIV-20261208-LANCE-V4-SUITES — Mandat D-288 : tranche v4-suites (D-292), après l'accord du propriétaire (« ok lance v4-suites »)**.
+- Mécanisme : `create_session`, source à la révision exacte `3a7b9a391faee2c64f4a45f33246bb518ca93682` (consigne
+  `consignes/v4-suites.md`, inscription CH-337), branche de sortie `claude/mandat-v4-suites`, étiquettes `mandat-d288`, `v4-suites`.
+- Preuve : session `session_01FeHsbk7yYvD62a5ioBeq7U` créée à 08:56:47Z, message initial compris (historique complet exigé avant
+  les essais).
+- Résultat : lancée.
 
