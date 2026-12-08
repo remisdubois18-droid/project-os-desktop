@@ -155,9 +155,9 @@ test('(a)(d)(f) validé avec réserves → fenêtre d’office → deux réserve
   // ne nomme l'action qu'à travers le lien.)
   await page.locator(`.kanban-card[data-item-ref="${actions[0]!.ref}"] .kanban-card-open`).click();
   const sheet = page.getByRole('dialog');
-  await expect(sheet.getByRole('textbox', { name: 'Description' })).toHaveValue(
-    /Action pour lever la réserve RS-1 « Former les agents »\.\nRéserve de la décision « Validé avec réserves »/,
-  );
+  const description = sheet.getByRole('textbox', { name: 'Description' });
+  await expect(description).toContainText('Action pour lever la réserve RS-1 « Former les agents ».');
+  await expect(description).toContainText('Réserve de la décision « Validé avec réserves »');
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
 

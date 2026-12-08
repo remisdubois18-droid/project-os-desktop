@@ -659,6 +659,9 @@ export function followAfterDecision(p: {
   return d?.reserves?.trim() && hasUnfollowed(d, followedFrom(p.def, d, p.items)) ? { open: d } : null;
 }
 
+/** Méthode vide (aucun type) : `followTypes` la dit non éligible. */
+const EMPTY_METHOD = { objectTypes: [], workflows: [], phases: [], views: [] } as unknown as MethodDefinition;
+
 /** Phrase d'un projet clôturé (la clôture le met en lecture : rien ne peut être créé). */
 export const CLOSED_FOLLOW_NOTE = 'Projet clôturé : ces réserves restent en texte. Rouvrez le projet pour les suivre une à une.';
 
@@ -679,16 +682,18 @@ export interface ReserveFollowHook {
  * Branchement commun aux écrans (étapes, clôture, recette) : une seule façon de résumer, d'offrir et d'ouvrir le suivi. Le projet
  * doit s'écrire (`projectWritable`) pour offrir le bouton ; projet clôturé : `CLOSED_FOLLOW_NOTE`. Aucune lecture au rendu.
  */
-export function useReserveFollow(p: {
-  def: MethodDefinition;
+export function useReserveFollow(q: {
+  /** Absente (écran rendu sans méthode, par exemple un essai) : rien n'est proposé. */
+  def: MethodDefinition | undefined;
   project: Pick<Project, 'id' | 'status' | 'copy' | 'handedBack'>;
   items: readonly Item[];
   openItem?: ((id: string) => void) | undefined;
 }): ReserveFollowHook {
+  const p = { ...q, def: q.def ?? EMPTY_METHOD, items: q.items ?? [] };
   const [open, setOpen] = useState<MilestoneDecision | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const store = useRef(new Map<string, KeptRun>()).current;
-  const types = useMemo(() => followTypes(p.def), [p.def]);
+  const types = useMemo(() => followTypes(p.def), [q.def]);
   const writable = projectWritable(p.project);
   const summary = (d: MilestoneDecision, actionsOf?: (reserveId: string) => Item[]) => {
     if (d.kind !== FOLLOWED_KIND || !d.reserves?.trim() || !types.ok) return null;
@@ -707,6 +712,7 @@ export function useReserveFollow(p: {
     );
   };
   const afterDecision: ReserveFollowHook['afterDecision'] = (decisions, at) => {
+    if (!q.def) return;
     const next = followAfterDecision({ def: p.def, writable, items: p.items, decisions, at });
     if (next?.open) setOpen(next.open);
     else if (next?.notice) setNotice(next.notice);
