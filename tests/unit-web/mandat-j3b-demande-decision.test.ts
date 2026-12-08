@@ -15,10 +15,16 @@ import type { Item, MilestoneApprovalView } from '../../src/core/contracts/entit
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin/phases';
 import dialogSource from '../../src/renderer/features/projects/DecisionRequestDialog.tsx?raw';
+import closureSource from '../../src/renderer/features/projects/ClosurePanel.tsx?raw';
+import phasesSource from '../../src/renderer/features/projects/PhasesTab.tsx?raw';
+import personSource from '../../src/renderer/features/projects/views/use-current-person.ts?raw';
+import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
 
 const calls: string[] = [];
 let copyFails = false;
 const denied = new Set<string>();
+const broken = new Set<string>();
+const damaged = new Set<string>();
 
 vi.mock('../../src/renderer/api/client', async () => {
   const real = await vi.importActual<typeof import('../../src/renderer/api/client')>('../../src/renderer/api/client');
@@ -27,8 +33,10 @@ vi.mock('../../src/renderer/api/client', async () => {
     call: async (method: string, params: Record<string, unknown>) => {
       calls.push(method);
       if (method === 'documents.get') {
-        if (denied.has(params.documentId as string)) throw Object.assign(new Error('Accès refusé'), { code: 'FORBIDDEN' });
-        return { currentVersion: 2, lastValidatedVersion: 1, versions: [{}, {}] };
+        const id = params.documentId as string;
+        if (denied.has(id)) throw new real.ApiError('FORBIDDEN', 'Accès refusé');
+        if (broken.has(id)) throw new Error('Base occupée');
+        return { currentVersion: 2, lastValidatedVersion: 1, versions: [{ version: 1, intact: true, fileName: 'PV.docx' }, { version: 2, intact: !damaged.has(id), fileName: 'PV v2.xlsx' }] };
       }
       if (method === 'communications.copy') {
         if (copyFails) throw Object.assign(new Error('Presse-papiers indisponible sur ce poste.'), { code: 'UNSUPPORTED' });
@@ -55,8 +63,8 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
 const { PhasesTab } = await import('../../src/renderer/features/projects/PhasesTab');
-const { ClosurePanel } = await import('../../src/renderer/features/projects/ClosurePanel');
-const { DecisionRequestView, copyDecisionRequest, readDecisionDocuments, missingTexts, NAME_DECIDER_NOTE } = await import('../../src/renderer/features/projects/DecisionRequestDialog');
+const { ClosurePanel, closureRequestTarget, PHASES_FIRST_NOTE } = await import('../../src/renderer/features/projects/ClosurePanel');
+const { DecisionRequestView, copyDecisionRequest, readDecisionDocuments, missingTexts, missingPointsText, NAME_DECIDER_NOTE } = await import('../../src/renderer/features/projects/DecisionRequestDialog');
 const { milestoneDecisionRequest } = await import('../../src/core/communications');
 const { interpretMethod } = await import('../../src/core/domain/method-reader');
 
@@ -112,15 +120,20 @@ const phaseOverview = (person: string | null) => ({
   missingPoints: [],
 });
 
+const reset = () => {
+  calls.length = 0;
+  for (const set of [denied, broken, damaged]) set.clear();
+};
+const atPoint = { phaseKey: first.key, at: { kind: 'point', phaseKey: first.key, pointId: 'pt_go' } } as const;
+
 describe('j3b — lecture seule : documents.get et communications.copy, rien d’autre', () => {
-  it('documents du point : versions lues par documents.get ; document illisible marqué, jamais nommé ; copie : communications.copy', async () => {
-    calls.length = 0;
-    denied.clear();
+  it('documents du point : versions lues par documents.get ; lecture refusée : ni libellé, ni référence, ni version ; copie : communications.copy', async () => {
+    reset();
     denied.add('i-secret');
-    const docs = await readDecisionDocuments({ method: { definition: def } as never, items }, undefined, { phaseKey: first.key, at: { kind: 'point', phaseKey: first.key, pointId: 'pt_go' } }, () => 'Sponsor');
+    const docs = await readDecisionDocuments({ method: { definition: def } as never, items }, undefined, atPoint, () => 'Sponsor');
     expect(docs).toEqual([
-      { label: 'PV de recette', evidence: 'Visas nominatifs (Sponsor) sur la version courante', carrier: { ref: 'PV-1', currentVersion: 2, validatedVersion: 1 }, itemId: 'i-pv' },
-      { label: 'Dossier secret', evidence: 'Déclaration simple', carrier: null, itemId: null, unreadable: true },
+      { label: 'PV de recette', evidence: 'Visas nominatifs (Sponsor) sur la version courante', carrier: { ref: 'PV-1', currentVersion: 2, validatedVersion: 1 }, itemId: 'i-pv', exportLabel: 'Exporter une copie (.xlsx)…' },
+      { label: 'Dossier secret', evidence: 'Déclaration simple', carrier: null, itemId: null, exportLabel: null, unreadable: true },
     ]);
     const r = milestoneDecisionRequest(
       { project: 'Mise en production', date: '07/12/2026', author: 'Claire', milestone: { kind: 'point', phaseLabel: first.label, label: 'Go MEP' }, decider: { label: 'Sponsor', person: 'Marie Martin' }, delegates: [], documents: docs, missing: [] },
@@ -134,28 +147,76 @@ describe('j3b — lecture seule : documents.get et communications.copy, rien d�
     expect(calls).toEqual(['documents.get', 'documents.get', 'communications.copy']);
   });
 
-  it('le code de la fenêtre n’appelle ni phases.*, ni l’envoi de courriel, ni un connecteur ; il n’écrit rien', () => {
-    const code = dialogSource.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    const methods = [...code.matchAll(/call\(\s*'([^']+)'/g)].map((m) => m[1]);
-    expect(methods.sort()).toEqual(['communications.copy', 'documents.get']);
-    for (const w of ['phases.', 'mailsend', 'connectors.', 'history', 'items.update', 'items.create']) expect(code, w).not.toContain(w);
+  it('panne de lecture (pas un refus) : la référence est citée, « version non lue », jamais « pas lisible avec vos droits »', async () => {
+    reset();
+    broken.add('i-pv');
+    const docs = await readDecisionDocuments({ method: { definition: def } as never, items }, undefined, atPoint, () => 'Sponsor');
+    expect(docs[0]).toMatchObject({ carrier: { ref: 'PV-1', readFailed: true }, exportLabel: null });
+    expect(docs[0]!.unreadable).toBeUndefined();
+    const r = milestoneDecisionRequest(
+      { project: 'P', date: '07/12/2026', author: 'Claire', milestone: { kind: 'closure' }, decider: { label: 'Sponsor', person: 'Marie Martin' }, delegates: [], documents: docs.slice(0, 1), missing: [] },
+      'text',
+    )!;
+    expect(r.body).toContain('PV-1 « PV de recette » : version non lue (la lecture a échoué, réessayez)');
+    expect(r.body).not.toContain('vos droits');
+  });
+
+  it('bouton d’export : libellé exact de la fiche (extension de la version à transmettre), seulement pour une version intacte', async () => {
+    reset();
+    damaged.add('i-pv');
+    const docs = await readDecisionDocuments({ method: { definition: def } as never, items }, undefined, atPoint, () => 'Sponsor');
+    expect(docs[0]!.exportLabel).toBeNull();
+    const html = renderToStaticMarkup(
+      createElement(DecisionRequestView, { recipient: 'Marie Martin', rendered: null, format: 'mail', onFormat: () => undefined, onCopy: () => undefined, copying: false, error: null, documents: docs.slice(0, 1), onOpenDocument: () => undefined }),
+    );
+    expect(html).not.toContain('Exporter une copie');
+    reset();
+    const ok = await readDecisionDocuments({ method: { definition: def } as never, items }, undefined, atPoint, () => 'Sponsor');
+    const shown = text(renderToStaticMarkup(createElement(DecisionRequestView, { recipient: 'Marie Martin', rendered: null, format: 'mail', onFormat: () => undefined, onCopy: () => undefined, copying: false, error: null, documents: ok, onOpenDocument: () => undefined })));
+    expect(shown).toContain('PV-1 « PV de recette » — version 2 : « Exporter une copie (.xlsx)… »');
+    expect(shown).not.toContain('.docx');
+  });
+
+  it('aucune écriture, aucun envoi : méthodes appelées par la fenêtre, le jalon, la clôture et la personne courante, toutes en lecture', () => {
+    const methodsOf = (src: string) => [...new Set([...src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').matchAll(/call\(\s*'([^']+)'/g)].map((m) => m[1]!))].sort();
+    const dialog = methodsOf(dialogSource);
+    expect(dialog).toEqual(['communications.copy', 'documents.get']);
+    // Écritures d'avant la tranche (décider, planifier, nommer, clôturer…) inchangées ; la seule méthode ajoutée est une lecture.
+    expect(methodsOf(phasesSource)).toEqual(['phases.assignRole', 'phases.decide', 'phases.overview', 'phases.plan']);
+    expect(methodsOf(closureSource)).toEqual(['phases.overview', 'projects.archive', 'projects.close', 'projects.closureOverview', 'projects.reopen', 'projects.unarchive']);
+    expect(methodsOf(personSource)).toEqual(['access.status', 'profile.get']);
+    for (const m of [...dialog, 'phases.overview', 'access.status', 'profile.get']) expect(CAPABILITY_PRECISIONS[m]?.nature, m).toBe('read');
+    for (const w of ['mailsend', 'connectors.', 'history.']) for (const src of [dialogSource, closureSource, phasesSource, personSource]) expect(src, w).not.toContain(w);
   });
 });
 
-describe('j3b — porteur cité : le même que l’écran « Documents à fournir »', () => {
-  it('plusieurs porteurs : le porteur « fait » est cité, pas le brouillon recréé ; élément sans fichier géré : cité sans version, sans lecture', async () => {
-    calls.length = 0;
-    denied.clear();
+describe('j3b — porteur cité : celui de « Documents à fournir », sans seconde règle', () => {
+  it('preuve exigée et plusieurs porteurs : aucun porteur choisi sans les faits des pièces ; un seul porteur : cité', async () => {
+    reset();
+    const autre = { ...item('i-pv4', 'PV-4', 'doc_pv') } as Item;
+    const docs = await readDecisionDocuments({ method: { definition: def } as never, items: [items[0]!, autre] }, undefined, atPoint, () => 'Sponsor');
+    expect(docs.slice(0, 1)).toEqual([{ label: 'PV de recette', evidence: 'Visas nominatifs (Sponsor) sur la version courante', carrier: null, itemId: null, exportLabel: null, several: true }]);
+    expect(calls).toEqual([]);
+    const r = milestoneDecisionRequest(
+      { project: 'P', date: '07/12/2026', author: 'Claire', milestone: { kind: 'closure' }, decider: { label: 'Sponsor', person: 'Marie Martin' }, delegates: [], documents: docs, missing: [] },
+      'text',
+    )!;
+    expect(r.body).toContain('- « PV de recette » : plusieurs documents le portent, voyez « Documents à fournir » pour celui qui fait preuve');
+    expect(r.body).not.toMatch(/PV-[14]/);
+  });
+
+  it('déclaration simple : porteur du statut du noyau (celui qui fournit, comme l’écran) ; élément sans fichier géré : cité sans version, sans lecture', async () => {
+    reset();
+    const plain = { ...def, deliverables: [{ ...def.deliverables![0]!, evidence: undefined }] } as MethodDefinition;
     const brouillon = { ...item('i-pv2', 'PV-3', 'doc_pv'), state: 'brouillon' } as Item;
-    const defNote = { ...def, objectTypes: [...def.objectTypes, { key: 'note', label: 'Note', pluralLabel: 'Notes', refPrefix: 'N', traits: [], workflow: 'pv', fields: [] }], deliverables: [def.deliverables![0]!, { id: 'doc_note', label: 'Note', phase: first.key, typeKey: 'note', obligation: 'optional', point: 'pt_go' }] } as MethodDefinition;
+    let docs = await readDecisionDocuments({ method: { definition: plain } as never, items: [brouillon, items[0]!] }, undefined, atPoint, () => 'Sponsor');
+    expect(docs.map((d) => d.carrier?.ref)).toEqual(['PV-1']);
+    reset();
+    const defNote = { ...def, objectTypes: [...def.objectTypes, { key: 'note', label: 'Note', pluralLabel: 'Notes', refPrefix: 'N', traits: [], workflow: 'pv', fields: [] }], deliverables: [{ id: 'doc_note', label: 'Note', phase: first.key, typeKey: 'note', obligation: 'optional', point: 'pt_go' }] } as MethodDefinition;
     const note = { ...item('i-note', 'N-1', 'doc_note'), typeKey: 'note' } as Item;
-    const docs = await readDecisionDocuments({ method: { definition: defNote } as never, items: [brouillon, items[0]!, note] }, undefined, { phaseKey: first.key, at: { kind: 'point', phaseKey: first.key, pointId: 'pt_go' } }, () => 'Sponsor');
-    expect(docs.map((d) => [d.label, d.carrier?.ref ?? null, d.unreadable ?? false])).toEqual([
-      ['PV de recette', 'PV-1', false],
-      ['Note', 'N-1', false],
-    ]);
-    expect(docs[1]!.carrier).toEqual({ ref: 'N-1', currentVersion: null, validatedVersion: null, managed: false });
-    expect(calls).toEqual(['documents.get']);
+    docs = await readDecisionDocuments({ method: { definition: defNote } as never, items: [note] }, undefined, atPoint, () => 'Sponsor');
+    expect(docs[0]!.carrier).toEqual({ ref: 'N-1', currentVersion: null, validatedVersion: null, managed: false });
+    expect(calls).toEqual([]);
   });
 
   it('point déjà validé : plus de bouton sur ce point ; refusé : le bouton reste', () => {
@@ -228,5 +289,53 @@ describe('j3b — bouton sous le jalon, sur le point, à la clôture ; consigne 
         missingPoints: [{ label: 'Go MEP' }],
       }),
     ).toEqual(['Documents obligatoires fournis : 0 sur 1 fourni.', 'Points obligatoires à décider avant le passage : « Go MEP ».']);
+  });
+});
+
+describe('j3b — relance 1 : clôture, aperçu, valeurs à compléter, phrase unique', () => {
+  const closureBase = { checks: [], decider: { key: 'sponsor', label: 'Sponsor', person: 'Marie Martin' } };
+  it('B1 — clôture avec des étapes non passées : le message dit ce qui manque (phrase de l’écran), jamais « Aucun prérequis non rempli »', () => {
+    const target = closureRequestTarget({ ...closureBase, phasesComplete: false })!;
+    expect(missingTexts(target)).toEqual([PHASES_FIRST_NOTE]);
+    const r = milestoneDecisionRequest(
+      { project: 'P', date: '07/12/2026', author: 'Claire', milestone: target.milestone, decider: target.decider, delegates: target.delegates, documents: [], missing: missingTexts(target) },
+      'text',
+    )!;
+    expect(r.body).toContain(`- ${PHASES_FIRST_NOTE}`);
+    expect(r.body).not.toContain('Aucun prérequis non rempli');
+    // Étapes toutes passées, prérequis remplis : rien ne manque.
+    expect(missingTexts(closureRequestTarget({ ...closureBase, phasesComplete: true })!)).toEqual([]);
+    expect(closureRequestTarget({ checks: [], decider: null, phasesComplete: false })).toBeNull();
+  });
+
+  it('aperçu fidèle au texte copié : « Objet : … » au seul format mail ; Teams : l’objet en gras comme copié', () => {
+    const input = { project: 'P', date: '07/12/2026', author: 'Claire', milestone: { kind: 'closure' as const }, decider: { label: 'Sponsor', person: 'Marie Martin' }, delegates: [], documents: [], missing: [] };
+    const view = (format: 'text' | 'mail' | 'teams' | 'rich') =>
+      text(renderToStaticMarkup(createElement(DecisionRequestView, { recipient: 'Marie Martin', rendered: milestoneDecisionRequest(input, format)!, format, onFormat: () => undefined, onCopy: () => undefined, copying: false, error: null, documents: [], onOpenDocument: () => undefined })));
+    expect(view('mail')).toContain('Objet : P — Décision attendue : clôture du projet');
+    expect(view('text')).not.toContain('Objet');
+    expect(view('text')).not.toContain('Décision attendue : clôture');
+    expect(view('teams')).toContain('**P — Décision attendue : clôture du projet**');
+    expect(view('teams')).not.toContain('Objet :');
+    expect(view('rich')).not.toContain('Objet :');
+  });
+
+  it('signature absente : « À compléter dans le texte copié : Auteur. »', () => {
+    const r = milestoneDecisionRequest({ project: 'P', date: '07/12/2026', author: null, milestone: { kind: 'closure' }, decider: { label: 'Sponsor', person: 'Marie Martin' }, delegates: [], documents: [], missing: [] }, 'mail')!;
+    expect(r.missing).toEqual(['auteur']);
+    const html = renderToStaticMarkup(createElement(DecisionRequestView, { recipient: 'Marie Martin', rendered: r, format: 'mail', onFormat: () => undefined, onCopy: () => undefined, copying: false, error: null, documents: [], onOpenDocument: () => undefined }));
+    expect(text(html)).toContain('À compléter dans le texte copié : Auteur.');
+    const signed = milestoneDecisionRequest({ project: 'P', date: '07/12/2026', author: 'Claire', milestone: { kind: 'closure' }, decider: { label: 'Sponsor', person: 'Marie Martin' }, delegates: [], documents: [], missing: [] }, 'mail')!;
+    expect(renderToStaticMarkup(createElement(DecisionRequestView, { recipient: 'Marie Martin', rendered: signed, format: 'mail', onFormat: () => undefined, onCopy: () => undefined, copying: false, error: null, documents: [], onOpenDocument: () => undefined }))).not.toContain('À compléter');
+  });
+
+  it('« Points obligatoires à décider avant le passage » : une seule source pour l’écran du jalon et le message', () => {
+    const o = phaseOverview('Marie Martin');
+    overview = { ...o, missingPoints: [{ key: 'pt_go', label: 'Go MEP' }] };
+    const html = render(createElement(PhasesTab, { ctx: ctx() }));
+    expect(text(html)).toContain(missingPointsText([{ label: 'Go MEP' }]));
+    expect(missingTexts({ checks: [], missingPoints: [{ label: 'Go MEP' }] })).toEqual([missingPointsText([{ label: 'Go MEP' }])]);
+    const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+    for (const src of [phasesSource, dialogSource]) expect(code(src).split('Points obligatoires à décider avant le passage').length - 1).toBe(src === dialogSource ? 1 : 0);
   });
 });

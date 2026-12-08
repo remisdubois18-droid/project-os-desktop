@@ -15,7 +15,7 @@ import { PersonInput } from '../../components/PersonInput';
 import { choiceNamed, usePeople } from '../../components/people-context';
 import { NoRightNote, usePilotRights, type PilotRights } from '../../components/pilot-rights';
 import type { ProjectContext } from '../types';
-import { DecisionRequestButton, DecisionRequestDialog, type DecisionRequestTarget } from './DecisionRequestDialog';
+import { DecisionRequestButton, DecisionRequestDialog, missingPointsText, type DecisionRequestTarget } from './DecisionRequestDialog';
 import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
 import { StateBadge } from './StateBadge';
@@ -558,7 +558,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           <h3>Jalon : {o.milestoneLabel}</h3>
           {missing.length > 0 && (
             <p className="small" data-phases="missing-points">
-              Points obligatoires à décider avant le passage : {missing.map((p) => `« ${p.label} »`).join(', ')}.
+              {missingPointsText(missing)}
             </p>
           )}
           {o.approval && <ApprovalNote approval={o.approval} what="du jalon" refusalOpen canDecideRight={canDecide} />}
