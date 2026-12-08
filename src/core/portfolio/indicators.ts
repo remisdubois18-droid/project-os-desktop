@@ -27,6 +27,7 @@ import type {
 } from '../contracts/api/portfolio';
 import type { BudgetMeasure, BudgetTypeConfig, FinanceConfigState } from '../contracts/api/finance';
 import type { RiskLevelRef, RisksConfigState, RiskTypeConfig } from '../contracts/api/risks';
+import { progressTypeFilter } from '../domain/cockpit';
 import { isIsoDate } from '../domain/dates';
 import { plural } from '../domain/text';
 import { formatAmount, linePaidOverrun, paidOverrunAlertKind, paidOverrunMessage, resolveFinanceConfig, roundAmount } from '../finance';
@@ -130,9 +131,10 @@ function prepare(def: MethodDefinition): Prepared {
   let noMilestoneType = true;
   let hasDue = false;
   let hasDecision = false;
+  const countsInProgress = progressTypeFilter(def); // règle unique du tableau de bord (D-295 : le type réserve n'y compte pas)
   for (const t of def.objectTypes) {
     const workflow = t.workflow ? workflows.get(t.workflow) : undefined;
-    const work = !!t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost');
+    const work = countsInProgress(t);
     // Premier gagnant, comme `findType`/`findState` (une clé dupliquée garderait sa première déclaration).
     const states = new Map<string, WorkflowStateDef>();
     for (const s of workflow?.states ?? []) if (!states.has(s.key)) states.set(s.key, s);

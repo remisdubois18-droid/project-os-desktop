@@ -9,6 +9,7 @@ import { findState, findType, findWorkflow, roleDate } from './method-model';
 import { evaluateRules } from './rules';
 import { OPEN_STATE_CATEGORIES } from './dashboard';
 import { resolveFinanceConfig } from '../finance/config';
+import { resolveQualityConfig } from '../quality/config';
 import { formatAmount, roundAmount } from '../finance/format';
 import { otherUnitEstimatesText, otherUnitText, timesheetMeasures, unknownRemainingText, type TimesheetMeasuresInput } from '../timesheets';
 import { computeWbsRollups, WBS_NO_LOAD_TEXT } from './wbs-rollup';
@@ -116,9 +117,26 @@ export function typeProgress(def: MethodDefinition, items: readonly Item[], excl
   const live = items.filter((i) => !i.deletedAt && !excluded.has(i.id));
   const category = (i: Item): StateCategory | null => findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
   return def.objectTypes
-    .filter((t) => t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost'))
+    .filter(progressTypeFilter(def))
     .map((t) => progressOfType(t.key, t.pluralLabel, live.filter((i) => i.typeKey === t.key).map(category)))
     .filter((p) => p.total > 0);
+}
+
+/**
+ * **Règle unique** « compte dans l'avancement » d'un type (CH-12) : il a des statuts, ne porte ni l'usage risque ni l'usage coût, et
+ * n'est pas le type réserve de la méthode (`modules.quality.reserves`, fournie ou faite au Studio ; décision D-295 du propriétaire :
+ * « l'action suffit » — l'action qui lève la réserve compte déjà). Lue par `typeProgress` (tableau de bord, points, communications,
+ * documents) et par le portefeuille (`portfolio/indicators.ts`). Les blocages, la Recette, les listes, les retards et les rappels ne la
+ * lisent pas : une réserve « Bloquante » reste un blocage.
+ */
+export function countsInProgress(def: MethodDefinition, type: ObjectTypeDef): boolean {
+  return progressTypeFilter(def)(type);
+}
+
+/** Forme préparée de `countsInProgress` pour un parcours des types (type réserve lu une fois). */
+export function progressTypeFilter(def: MethodDefinition): (type: ObjectTypeDef) => boolean {
+  const reserve = resolveQualityConfig(def).config?.reserves?.typeKey;
+  return (t) => !!t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost') && t.key !== reserve;
 }
 
 /**

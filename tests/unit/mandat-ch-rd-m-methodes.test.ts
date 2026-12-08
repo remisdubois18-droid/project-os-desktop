@@ -12,7 +12,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, WorkflowDef } from '../../src/core/contracts/method';
+import { computeCockpit, countsInProgress } from '../../src/core/domain/cockpit';
 import { canonicalJson } from '../../src/core/domain/canonical';
 import { methodBoundIssues, validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { validateFinanceBlock } from '../../src/core/finance/config';
@@ -259,5 +261,44 @@ describe('CH-RD-M étape 3 : version éligible d’un projet existant', () => {
     autre.version = '1.9.0';
     autre.objectTypes = autre.objectTypes.map((t) => (t.key === 'reserve' ? { ...t, label: 'Point ouvert' } : t));
     expect(followUpgradeHint!(p130(), [autre], [])).toContain('a un type « Point ouvert »');
+  });
+});
+
+/* ------------------------------------------------------------------------------------------------ Relance 1 : D-295 */
+
+describe('D-295 : une réserve ne compte pas dans l’avancement (« l’action suffit »)', () => {
+  const p140 = () => exporte('phasesMethod_1_4_0')!;
+  const type = (d: MethodDefinition, key: string) => d.objectTypes.find((t) => t.key === key)!;
+
+  it('prédicat unique : méthode fournie (type réserve exclu, action comptée, document compté)', () => {
+    const d = p140();
+    expect(countsInProgress(d, type(d, 'reserve'))).toBe(false);
+    expect(countsInProgress(d, type(d, 'action'))).toBe(true);
+    expect(countsInProgress(d, type(d, 'livrable'))).toBe(true);
+    // Sans bloc qualité (1.3.0 n'a pas de type réserve) : rien ne change pour les autres types.
+    const old = builtin.phasesMethod_1_3_0;
+    for (const t of old.objectTypes) expect(countsInProgress(old, t), t.key).toBe(!!t.workflow);
+  });
+
+  it('prédicat unique : méthode faite au Studio (type réserve d’un autre nom), risques et budget toujours exclus', () => {
+    const studio = structuredClone(p140());
+    studio.key = 'espace.ma_methode';
+    studio.objectTypes = studio.objectTypes.map((t) => (t.key === 'reserve' ? { ...t, key: 'point_ouvert', label: 'Point ouvert' } : t));
+    studio.modules = { quality: { reserves: { typeKey: 'point_ouvert' } } };
+    expect(countsInProgress(studio, type(studio, 'point_ouvert'))).toBe(false);
+    expect(countsInProgress(studio, type(studio, 'action'))).toBe(true);
+    const etapes = exporte('etapes_2_3_0')!;
+    for (const t of etapes.objectTypes.filter((x) => x.traits.includes('risk') || x.traits.includes('cost'))) expect(countsInProgress(etapes, t), t.key).toBe(false);
+  });
+
+  it('tableau de bord : une réserve ouverte ne change pas l’avancement ; « Bloquante », elle reste dans les blocages', () => {
+    const d = p140();
+    const it = (id: string, typeKey: string, state: string) => ({ id, ref: id, typeKey, state, title: id, fields: {}, deletedAt: null }) as unknown as Item;
+    const base = [it('A-1', 'action', 'terminee'), it('A-2', 'action', 'a_faire')];
+    const avant = computeCockpit(d, base, '2026-12-08');
+    const apres = computeCockpit(d, [...base, it('RS-1', 'reserve', 'bloquante')], '2026-12-08');
+    expect(apres.progress).toEqual(avant.progress);
+    expect(apres.progress.map((p) => p.typeKey)).not.toContain('reserve');
+    expect(apres.blocked.map((e) => e.ref)).toEqual(['RS-1']);
   });
 });
