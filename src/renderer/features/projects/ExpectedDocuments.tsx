@@ -138,9 +138,15 @@ function evidenceTargets(model: MethodModel, items: readonly Item[], phaseKey: s
  * Faits des pièces et des visas des porteurs d'une étape (mandat D-288, L2.4-h ; extrait pour la demande de décision, v4-suites D,
  * CH-12) : seulement pour un document qui exige plus qu'une déclaration ; `documents.get`, et `docReview.list` au niveau « visas »,
  * sous les droits du compte. Une pièce illisible (refus, panne, pas de fichier géré) n'a aucun fait : la preuve n'est pas faite.
- * `details` (facultatif) reçoit la fiche lue de chaque porteur, pour une lecture suivante sans second appel.
+ * `keep` (facultatif) reçoit la fiche lue de chaque porteur (`details`) et l'échec de sa lecture (`failures`), pour qu'une lecture
+ * suivante n'appelle pas une seconde fois (ni un second refus).
  */
-export async function readEvidenceFacts(model: MethodModel, items: readonly Item[], phaseKey: string | null, details?: Map<string, EvidenceDetail>): Promise<Map<string, DocumentEvidenceFacts>> {
+export async function readEvidenceFacts(
+  model: MethodModel,
+  items: readonly Item[],
+  phaseKey: string | null,
+  keep?: { details?: Map<string, EvidenceDetail>; failures?: Map<string, unknown> },
+): Promise<Map<string, DocumentEvidenceFacts>> {
   const { wanted, carriers } = evidenceTargets(model, items, phaseKey);
   const out = new Map<string, DocumentEvidenceFacts>();
   for (const i of carriers) {
@@ -150,9 +156,10 @@ export async function readEvidenceFacts(model: MethodModel, items: readonly Item
       let circuits: Awaited<ReturnType<typeof readCircuits>> | undefined;
       if (visas) circuits = await readCircuits(i.id);
       out.set(i.id, evidenceFactsOf(detail, circuits));
-      details?.set(i.id, detail);
-    } catch {
+      keep?.details?.set(i.id, detail);
+    } catch (e) {
       // Pièce illisible pour ce compte (ou pas encore de fichier géré) : aucun fait, la preuve n'est pas faite.
+      keep?.failures?.set(i.id, e);
     }
   }
   return out;
@@ -192,7 +199,7 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
     async () => {
       // Tranche j2b : versions de chaque porteur, gardées pour la lecture du nombre de sections (requête à part, plus bas).
       const details = new Map<string, EvidenceDetail>();
-      const documents = await readEvidenceFacts(model, ctx.items, phaseKey, details);
+      const documents = await readEvidenceFacts(model, ctx.items, phaseKey, { details });
       return { documents, details };
     },
     [factsKey, ctx.project.rev],
