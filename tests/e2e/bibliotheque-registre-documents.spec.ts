@@ -76,8 +76,8 @@ test('Registre des documents : 46 entrées de bibliothèque, projets neufs et pr
   const dialog = page.getByRole('dialog');
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
   await expect(list.locator('[data-library]')).toHaveCount(46); // 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
-  await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(3);
-  await expect(list.locator('[data-library="pret.etapes"]')).toHaveCount(4);
+  await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(4); // + 1.3.0 (D-294)
+  await expect(list.locator('[data-library="pret.etapes"]')).toHaveCount(5); // + 2.3.0 (D-294)
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 
