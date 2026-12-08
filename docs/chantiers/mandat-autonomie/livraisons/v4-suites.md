@@ -167,6 +167,80 @@ Non retenu :
 - « G non traité, note absente » : la relecture a porté sur un état antérieur au commit de cette note ; la cause de G est établie
   (section G), l'essai reste tel quel comme le veut la consigne pour une cause dans le produit.
 
+## Relance 1 (moment C, consigne `consignes/v4-suites-relance1.md` sur `aea84deeb`)
+
+Verdict de la coordination sur `f12164345` : « prête à intégrer » avec P-D, P-B, P-E et P-G, posés par la coordination (non refaits
+ici). Trois corrections dans les fichiers de la tranche.
+
+### 1. F — aucun remplacement en trop (`anonymize.ts`)
+
+- Un seul bloc, après le relevé des positions d'attribution (il a besoin des définitions des méthodes) : cliché du point
+  (`frozen.overdue[].assignee`) et historique (`fields.<clé>`).
+- **Genre au moment des faits.** La version de la méthode en vigueur se relit dans l'historique du projet (changements
+  `methodVersion` et `methodKey` de ses événements, migrations et retours arrière) : au rang de l'événement pour l'historique ; à la
+  date de création du point (`created_at`) pour le cliché ; un événement écrit par une migration porte sa version de départ
+  (`data.fromVersion`). N'est relevée qu'une valeur d'un champ de genre « personne » à ce moment-là ; illisible : version courante.
+  Pour le cliché, le champ est celui du rôle `assignee` du type de l'élément : un responsable tenu dans un champ texte
+  (« Prestataire ») n'est pas relevé.
+- **Gardes** aux deux points : ni mot gardé (`columnOnlyWord` : « ? », « - »…), ni nombre (`NUMERIC`), ni date (forme
+  `AAAA-MM-JJ`, `JJ/MM/AAAA`, avec ou sans heure).
+- Essais ajoutés (`tests/integration/mandat-v4-suites.test.ts`, « relance 1 ») : migration date → personne (aucune date remplacée :
+  échéance, date du point) ; liste devenue « personne » (l'ancienne valeur n'est pas relevée) ; « ? » saisi puis remplacé ; date
+  `01/03/2027` saisie puis remplacée ; responsable dans un champ texte (« Prestataire ») ; champ du responsable devenu texte après le
+  point (seul le cliché garde « Jean Dupont » : relevé). Les cas « Jean Dupont » d'avant restent verts.
+- Note : dans le cas « migration date → personne » sans nouvelle saisie, la date reste la valeur **courante** du champ devenu
+  « personne » ; elle est alors relevée par le relevé d'avant la tranche (champs « personne » des éléments) et remplacée partout. Hors
+  des deux points de la tranche ; l'essai suit le cas de la consigne (date gardée par l'historique seul). Signalé ici.
+
+### 2. E — aperçu des droits illisible (`bao16-dashboard.ts`)
+
+- `access.myPermissions` en échec : `report.list` n'est pas lu (aucun refus inscrit), et le fichier dit `EDITIONS_UNREAD_TEXT`
+  (`editionsUnread = progressShown && !mine`). Essai « relance 1 — aperçu des droits illisible ».
+
+### 3. D — une seule règle (`DecisionRequestDialog.tsx`)
+
+- Branche `several` retirée : rôles `?? []` (comme l'écran avant la lecture des rôles), puis `providedIds[0] ?? openCarrierIds[0]`.
+  Le choix 1 « rôles absents » ci-dessous est remplacé par cette règle.
+- Le texte « plusieurs documents le portent » et le membre `several` restent dans `src/core/communications/decision-request.ts`
+  (lu seulement, non attribué) ; plus aucun appelant ne les pose. Passage facultatif : les retirer du noyau (`documentLine`, l. 95, et
+  le membre `several` de `DecisionRequestDocument`).
+- Essai j3b adapté : sans rôles, le message cite le porteur que l'écran cite avec `roles ?? []` (PV-1), jamais « plusieurs ».
+- **Guide 15** (remplace la phrase proposée plus bas) : l. 69-71, remplacer « Quand la méthode exige une pièce, une version ou des
+  visas et que plusieurs éléments portent le même document, aucun n’est cité : le message renvoie à « Documents à fournir », qui dit
+  lequel fait preuve ; » par « Quand plusieurs éléments portent le même document, le message cite celui que cite « Documents à
+  fournir » : celui qui fait preuve, sinon le premier en cours ; ».
+
+### Mutations de la relance (une à la fois, restaurées)
+
+| Mutation | Essai | Résultat |
+|---|---|---|
+| gardes de nombre et de date retirées | migration date → personne | rouge |
+| forme de date retirée | date `01/03/2027` | rouge |
+| `columnOnlyWord` retiré | « ? » saisi puis remplacé | rouge |
+| genre lu sur la version courante | liste devenue « personne » | rouge |
+| responsable d'un champ texte relevé | « Prestataire » | rouge |
+| `assignee` du cliché non relevé | champ devenu texte après le point | rouge |
+| historique non relevé | historique seul | rouge |
+| E : échec de l'aperçu des droits non dit | aperçu des droits illisible | rouge |
+| D : branche `several` remise | unit-web j3b | rouge |
+
+### Commandes de la relance
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run tests/integration/mandat-v4-suites.test.ts` | 13 sur 13 |
+| `npx vitest run tests/unit-web/mandat-j3b-demande-decision.test.ts` | 17 sur 17 |
+| `npx vitest run tests/integration/` (1 056 fichiers) | 10 151 réussis, 3 échecs, 81 ignorés, 2 échecs attendus : `mandat-j2b-preuve` et `mandat-l3-5-editions` (P-B, P-E, posés par la coordination) ; `bao5-ressources` (« personne retirée… », l. 378 : `not.toContain('300')` sur un JSON qui porte des identifiants et un horodatage du moment) — vert seul, sur la branche comme sur la base : essai fragile, sans lien avec la tranche |
+| `npx vitest run tests/unit-web/` (historique complet, UI-SOMBRE comprise) | 499 fichiers, 4 982 sur 4 982 |
+| `npm run typecheck` ; `lint:boundaries` ; `lint:overlaps` | sans erreur ; conformes ; aucun chevauchement |
+| e2e `mandat-v4-suites` + `mandat-j3b-demande-decision`, branche seule | 3 sur 4 : D rouge, faute de P-D (cite PV-1, l'écran PV-2) |
+| même e2e, P-D posé dans un dossier jetable sur `4af446f60` | 4 sur 4 |
+
+### Commits de la relance
+
+- `4af446f6070f5287340a6f850ad3e44a21df0826` corrections F, E, D et essais ;
+- le commit qui porte cette section : tête de la branche, donnée dans le compte rendu.
+
 ## Changements visibles
 
 - Aperçu de migration : nouvelle phrase quand seule l'option des réserves change (A).
