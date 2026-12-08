@@ -1,6 +1,6 @@
 /**
  * METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS (D-271) — parcours réel sur le produit construit : la fenêtre « Méthodes prêtes à
- * l'emploi » montre 36 entrées (vingt-six d'avant, dix nouvelles « mots du budget ») ; un projet en `pret.etapes@2.2.0` et un
+ * l'emploi » montre 46 entrées (vingt-six d'avant, dix nouvelles « mots du budget », dix « Réserve » de D-294) ; un projet en `pret.etapes@2.2.0` et un
  * projet en `pret.hybride@1.2.0` disent « Montant commandé » et « Montant payé » dans la fiche d'une ligne budgétaire
  * (`getByLabel`) et dans la création d'une ligne de l'onglet Budget, sans « Montant engagé » ni « Montant réalisé » ; un
  * projet resté en `pret.etapes@2.1.0` garde « Montant engagé » et « Montant réalisé ».
@@ -52,7 +52,7 @@ async function verifierMots(page: Page, ligne: string, mots: { commande: string;
   await expect(dialog).toBeHidden();
 }
 
-test('Mots du budget : 36 entrées de bibliothèque, « Montant commandé » et « Montant payé » en version nouvelle, anciens mots gardés en 2.1.0', async () => {
+test('Mots du budget : 46 entrées de bibliothèque, « Montant commandé » et « Montant payé » en version nouvelle, anciens mots gardés en 2.1.0', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Mots du budget');
@@ -66,7 +66,7 @@ test('Mots du budget : 36 entrées de bibliothèque, « Montant commandé » et 
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const dialog = page.getByRole('dialog');
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
-  await expect(list.locator('[data-library]')).toHaveCount(36);
+  await expect(list.locator('[data-library]')).toHaveCount(46); // 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
   await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(3);
   await expect(list.locator('[data-library="pret.etapes"]')).toHaveCount(4);
   await page.keyboard.press('Escape');

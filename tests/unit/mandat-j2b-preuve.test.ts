@@ -117,8 +117,14 @@ describe('j2b (a) — Studio : réglage gardé au niveau « visas » seulement ;
     expect(JSON.stringify(changes)).toContain('visa avec réserves : accepté → exclu');
   });
 
-  it('bibliothèque inchangée : aucune méthode fournie ne porte le membre « reserves »', () => {
-    for (const e of METHOD_LIBRARY) expect(JSON.stringify(e.definition), e.definition.key).not.toContain('"reserves"');
+  it('bibliothèque inchangée : aucune méthode fournie ne porte le membre « reserves » de la preuve', () => {
+    // CH-RD-M (D-294) : le bloc `modules.quality` porte désormais un rôle `reserves` ; seul le membre de la preuve est visé ici.
+    for (const e of METHOD_LIBRARY) {
+      const { modules, ...rest } = e.definition as MethodDefinition & { modules?: Record<string, unknown> };
+      const { quality, ...others } = modules ?? {};
+      expect(JSON.stringify({ ...rest, modules: others }), e.definition.key).not.toContain('"reserves"');
+      if (quality !== undefined) expect(quality, e.definition.key).toEqual({ reserves: { typeKey: 'reserve' } });
+    }
   });
 });
 
