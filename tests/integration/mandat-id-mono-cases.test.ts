@@ -24,8 +24,9 @@ describe('id-mono : cases d’une carte faite d’un modèle, horloge figée', (
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe de Marie Martin' });
     const project = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
-    // Horloge figée : seul `Date` est simulé (les minuteries restent réelles).
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-08T09:00:00.000Z') });
+    // Horloge figée en avant de l'heure réelle (les identifiants déjà tirés sont plus anciens) : toutes les cases tombent dans la même
+    // milliseconde, branche « compteur ». Seul `Date` est simulé (les minuteries restent réelles). L'aide `testEnv` n'a pas d'horloge.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
     const frozen = Date.now();
     for (let run = 0; run < 20; run++) {
       const made = await runTemplateCard(callOf(app), project.id, { typeKey: 'action', fields: {}, labelNames: [], entries: ENTRIES }, `Carte ${run + 1}`, null, {
@@ -48,7 +49,7 @@ describe('id-mono : cases d’une carte faite d’un modèle, horloge figée', (
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
     const project = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-08T09:00:00.000Z') });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
     let n = 0;
     const flaky: CopyCall = async (m, p) => {
       if (m === 'checklist.add' && (n += 1) === 13) throw Object.assign(new Error('Refus simulé'), { code: 'FORBIDDEN' });
