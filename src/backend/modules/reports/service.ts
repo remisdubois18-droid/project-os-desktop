@@ -219,6 +219,21 @@ function storedAnnex(r: Row): ReportAnnex | null {
 
 const ORDER = 'ORDER BY report_date DESC, created_at DESC, id DESC';
 
+/** Points d'un projet, du plus récent au plus ancien (lecture commune du service et du port des éditions). */
+function reportRows(s: WorkspaceSession, projectId: string): Row[] {
+  return s.db.all<Row>(`SELECT * FROM progress_reports WHERE project_id = ? ${ORDER}`, projectId);
+}
+
+/**
+ * Documents des éditions diffusées de tous les points du projet, lus dans les annexes (tranche l3-5) : une annexe illisible n'en donne
+ * aucun (rien n'est retiré, côté prudent : le compte d'avant). Aucune réduction au lecteur. Tranche l3-5c : lecture unique, employée par
+ * le service (création d'un point) et par le port de session des éditions (`core/reports/edition-port.ts`, inscrit par `index.ts`), lu
+ * par le portefeuille et par la génération des documents.
+ */
+export function editionDocumentIdsOf(s: WorkspaceSession, projectId: string): string[] {
+  return reportRows(s, projectId).flatMap((r) => storedAnnex(r)?.editions.map((e) => e.documentId) ?? []);
+}
+
 /** Paquet OOXML en mémoire, parties dans l'ordre donné (types de contenu en tête), comme les autres paquets du produit. */
 function packageBytes(parts: readonly { name: string; text: string }[]): Buffer {
   const w = ZipWriter.inMemory();
@@ -326,7 +341,7 @@ export class ReportService {
   }
 
   private rows(projectId: string): Row[] {
-    return this.s.db.all<Row>(`SELECT * FROM progress_reports WHERE project_id = ? ${ORDER}`, projectId);
+    return reportRows(this.s, projectId);
   }
 
   private async full(r: Row): Promise<ProgressReport> {
@@ -417,14 +432,6 @@ export class ReportService {
       const ids = a ? [...new Set((readable ? readableAnnex(a, readable, false) : a).editions.map((e) => e.documentId))] : [];
       return ids.length > 0 ? { ...toSummary(r), editionDocumentIds: ids } : toSummary(r);
     });
-  }
-
-  /**
-   * Documents des éditions diffusées de tous les points du projet, lus dans les annexes (tranche l3-5) : une annexe illisible n'en donne
-   * aucun (rien n'est retiré, côté prudent : le compte d'avant).
-   */
-  private editionDocumentIds(projectId: string): string[] {
-    return this.rows(projectId).flatMap((r) => storedAnnex(r)?.editions.map((e) => e.documentId) ?? []);
   }
 
   async get(id: string): Promise<ProgressReport> {
@@ -686,7 +693,7 @@ export class ReportService {
     const pieces = await this.readablePieces(project, p.pieces ?? []);
     // Tranche l3-5 (D-291 Q26) : éditions diffusées des points du projet qui ne portent aucun document attendu par la méthode, retirées
     // de l'avancement du point (et de ses mesures), gardées avec ses valeurs figées.
-    const progressExcluded = editionsOutOfProgress(this.s.projects.methodOf(project), items, this.editionDocumentIds(project.id));
+    const progressExcluded = editionsOutOfProgress(this.s.projects.methodOf(project), items, editionDocumentIdsOf(this.s, project.id));
     // Tranche l3-1 (L3.8-b) : valeurs du rapport au jour du point, sous les droits de l'auteur ; tranche l3-5 : avec le responsable
     // de chaque retard (Q13), seul nom gardé.
     const frozen = buildReportFrozen(this.s.projects.methodOf(project), items, {

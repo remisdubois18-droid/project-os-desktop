@@ -65,6 +65,8 @@ import {
 } from '../../../core/documents/sources';
 // BAO-13 étape 2 : nombres d'éléments et budget lus par les fonctions uniques du noyau (CH-12), jamais recalculés à part.
 import { computeCockpit } from '../../../core/domain/cockpit';
+import { reportEditionsOf } from '../../../core/reports/edition-port';
+import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { projectBudget } from '../../../core/finance/project-budget';
 import type { ReadControl, RenderReport } from '../../../core/documents/wordml';
@@ -2604,7 +2606,8 @@ export class DocumentService {
         : {}),
       counts: once(() => {
         if (!readsEach(live)) return null;
-        const c = computeCockpit(def, items, date);
+        // MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : comptes du tableau de bord, éditions diffusées hors de la méthode retirées.
+        const c = computeCockpit(def, items, date, editionsOutOfProgress(def, items, reportEditionsOf(this.s)?.editionIdsOf(project.id) ?? []));
         return { overdue: c.overdue.length, done: c.progress.reduce((n, p) => n + p.done, 0), open: c.progress.reduce((n, p) => n + p.open, 0) };
       }),
       budget: once((): BudgetTotals | null => {
