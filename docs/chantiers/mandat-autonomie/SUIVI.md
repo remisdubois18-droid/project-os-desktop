@@ -277,9 +277,10 @@ l'instabilité de `mandat-b1-console` établie : écho de l'état de l'écran pu
 | l3-5b | Ranger l'édition diffusée d'un point comme nouvelle version du document prévu par la méthode (elle compte alors) | S |
 | l3-5c | Garder l'« Avancement global » du portefeuille et les nombres des documents générés sans les éditions diffusées | M |
 
-**En attente d'arbitrage du propriétaire** : Kanban en mode statuts (lot 3.6) — D-66 contre D-288 lot 3.6 (question Q28).
-**Reportés** : CH-RD (question Q27 : réserves d'une décision de jalon devenues réserves suivies, sur geste de la personne) ;
-B-3 (modèle `.potx` de l'organisation, Q12, choix du stockage du diaporama).
+**Réponses du 2026-12-08 (D-293)** : Q28 (Kanban) — le choix revient au chef de projet, par projet, à la première utilisation du
+Kanban (les déplacements changent-ils l'avancement ?), pas à la méthode ; Q27 (réserves) — oui, préremplies d'office, le chef de
+projet sélectionne ou refuse, chaque réserve suivie crée aussi une tâche au Kanban, tout lié. Suites : tranches l3-6 et ch-rd.
+**Reporté** : B-3 (modèle `.potx` de l'organisation, Q12, choix du stockage du diaporama).
 
 ### Questions au propriétaire (arbitrages indispensables)
 
