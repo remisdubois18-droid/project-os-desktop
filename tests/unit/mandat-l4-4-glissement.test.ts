@@ -17,7 +17,7 @@ import { createWorkCalendar, type WorkCalendar } from '../../src/core/domain/wor
 import { SHIFT_MAX } from '../../src/core/domain/successor-shift';
 import { dependencyConflicts, dependencyEnd, REPLACEMENT_END_LABEL, timedTaskOf } from '../../src/core/portfolio/dependencies';
 import {
-  SLIP_LOAD_NOT_SIMULATED,
+  SLIP_LOAD_AFTER_RULE,
   SLIP_NOTHING_WRITTEN,
   SLIP_RULES,
   SLIP_UNREAD,
@@ -140,7 +140,8 @@ describe('mandat-l4-4 — situation 10 : la Fibre du Réseau glisse de 3 jours d
     expect(r.links[0]!.text).toBe('repoussé de 3 jours de travail');
     expect(r.rules).toEqual([...SLIP_RULES]);
     expect(SLIP_RULES[0]).toBe(SLIP_NOTHING_WRITTEN);
-    expect(SLIP_RULES.at(-1)).toContain(SLIP_LOAD_NOT_SIMULATED);
+    // Tranche l4-4b : la charge après le glissement est simulée ; sa règle est dite à la place de « non simulée ici ».
+    expect(SLIP_RULES.at(-1)).toContain(SLIP_LOAD_AFTER_RULE);
   });
 
   it('chaîne transitive entre projets : Fibre → Baies (Ferry) → Mise en service (Jaurès) → Bascule (Jaurès)', () => {

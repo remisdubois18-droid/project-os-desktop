@@ -11,8 +11,11 @@
  * Jours de chaque élément : ceux d'une ligne du Gantt (`rowDaysOf` : personne responsable si le compte lit ses jours, sinon l'équipe du projet avec la
  * mention ; jours de l'équipe non lus : aucun jour, jamais de repli). Le calcul est celui du noyau (`simulateDependencySlip`), la charge portée est
  * lue dans la charge partagée d'aujourd'hui (`portfolio.workload` sans scénario) par `slipCarriedLoad` : l'écran ne compte rien.
+ *
+ * Tranche l4-4b (S10-b) : la charge **après** le glissement est lue par `portfolio.workload` avec un scénario `slip` aux dates du plan
+ * (`slipScenarioRequests`), une demande par unité, pour la personne qui porte le plus des éléments déplacés. Lecture non rendue ou en échec : dite.
  */
-import type { SharedWorkload } from '../../../core/contracts/api/portfolio';
+import type { SharedWorkload, WorkloadScenarioRequest, WorkloadScenarioResult } from '../../../core/contracts/api/portfolio';
 import type { Item, Link, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { DueDaysOf } from '../../../core/domain/automation-steps';
@@ -25,6 +28,7 @@ import {
   SLIP_MIN_DAYS,
   simulateDependencySlip,
   slipCarriedLoad,
+  slipScenarioRequests,
   type SlipCarriedLoad,
   type SlipDays,
   type SlipLinkInput,
@@ -50,6 +54,11 @@ export interface SlipReads {
   people(projectId: string): Promise<DueDaysOf | null>;
   /** Charge partagée d'aujourd'hui, sans scénario ; `null` : non lue. */
   workload(): Promise<SharedWorkload | null>;
+  /**
+   * Tranche l4-4b : charge partagée avec la simulation `request` (changement `slip` aux dates du plan) ; `null` : non lue (droit absent). Une
+   * réponse sans `scenario` : simulation non rendue pour ce compte (lecteur partiel, filtre d'accès).
+   */
+  workloadAfter(request: WorkloadScenarioRequest): Promise<SharedWorkload | null>;
 }
 
 /** Lectures de l'écran : droits lus sans trace (`callIfAllowed`), jours lus comme le Gantt (`loadTeamCalendar`, `loadDueDays`). */
@@ -66,6 +75,7 @@ export function screenSlipReads(today: string): SlipReads {
     team: (id) => loadTeamCalendar(id),
     people: async (id) => loadDueDays(await who(), today, id),
     workload: () => callIfAllowed('portfolio.workload', { period: 'week' }),
+    workloadAfter: (scenario) => callIfAllowed('portfolio.workload', { period: 'week', scenario }),
   };
 }
 
@@ -77,8 +87,20 @@ export function parseSlipDays(text: string): number | null {
   return n >= SLIP_MIN_DAYS && n <= SLIP_MAX_DAYS ? n : null;
 }
 
+/**
+ * Tranche l4-4b : charge après le glissement pour une unité et sa personne visée — la comparaison du moteur (`ok`), une lecture non rendue pour ce
+ * compte (`hidden` : droit absent ou lecteur partiel, aucun scénario rendu), ou une lecture en échec (`failed`).
+ */
+export type SlipLoadAfter =
+  | { unit: string; resource: string; state: 'ok'; result: WorkloadScenarioResult }
+  | { unit: string; resource: string; state: 'hidden' | 'failed' };
+
 export type SlipOutcome =
-  | { kind: 'ok'; result: SlipResult; load: SlipCarriedLoad[] | null; projectsRead: number }
+  /**
+   * `after` : une entrée par unité (tranche l4-4b) ; `null` : charge partagée d'aujourd'hui non lue (droit), `'failed'` : sa lecture a échoué ;
+   * dans ces deux cas, aucune demande n'est faite.
+   */
+  | { kind: 'ok'; result: SlipResult; load: SlipCarriedLoad[] | null; after: SlipLoadAfter[] | 'failed' | null; projectsRead: number }
   /** Le projet de l'élément de départ n'a pas pu être lu (échec, pas un refus de droit). */
   | { kind: 'failed' };
 
@@ -184,14 +206,30 @@ export async function loadDependencySlip(reads: SlipReads, a: { projectId: strin
   if (!g) return { kind: 'failed' };
   const result = simulateDependencySlip({ startId: a.itemId, workdays: a.workdays, projects: g.projects, links: g.links, failedProjects: g.failed, capped: g.capped });
   let load: SlipCarriedLoad[] | null = null;
+  let after: SlipLoadAfter[] | 'failed' | null = null;
   if (result.status === 'ok') {
+    let w: SharedWorkload | null = null;
     try {
-      const w = await reads.workload();
-      const moved = new Set([result.start.itemId, ...result.projects.flatMap((p) => p.moves.map((m) => m.itemId))]);
-      load = w ? slipCarriedLoad(w, moved) : null;
+      w = await reads.workload();
     } catch {
-      load = null;
+      w = null;
+      after = 'failed';
+    }
+    if (w) {
+      const moved = new Set([result.start.itemId, ...result.projects.flatMap((p) => p.moves.map((m) => m.itemId))]);
+      load = slipCarriedLoad(w, moved);
+      // Tranche l4-4b : une demande par unité, aux dates du plan (`slipScenarioRequests`) ; l'écran ne compte rien.
+      after = [];
+      for (const request of slipScenarioRequests(result, w)) {
+        const head = { unit: request.unit, resource: request.resource };
+        try {
+          const res = await reads.workloadAfter(request);
+          after.push(res?.scenario ? { ...head, state: 'ok', result: res.scenario } : { ...head, state: 'hidden' });
+        } catch {
+          after.push({ ...head, state: 'failed' });
+        }
+      }
     }
   }
-  return { kind: 'ok', result, load, projectsRead: g.projects.length };
+  return { kind: 'ok', result, load, after, projectsRead: g.projects.length };
 }
