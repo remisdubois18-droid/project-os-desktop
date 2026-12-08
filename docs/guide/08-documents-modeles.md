@@ -481,6 +481,12 @@ du document et à garder leurs réponses (UC-27, UC-36). **Le logiciel ne pose a
 document** : chaque relecteur donne son visa lui-même, le circuit informe sans rien bloquer, et valider le document reste votre
 geste, par son état.
 
+Quand le document a des sections encore « à rédiger », l’encart le dit près de la version à viser et sur chaque circuit
+(« 3 sections à rédiger dans la version 2 — le visa reste possible ») : c’est une information, le visa reste possible. Rien n’est
+dit si la version n’est pas un document Word lisible ou si votre compte ne la lit pas. Si la méthode indique qu’un visa
+« Favorable avec réserves » ne suffit pas pour ce document, un tel visa ne fait pas la preuve du jalon : changez-le en
+« Favorable » quand les réserves sont levées (l’ancien visa et la cause restent dans l’historique).
+
 - **Ouvrir un circuit de visa** : choisissez la version à viser (la version courante est proposée), les relecteurs et, si vous
   le voulez, une date souhaitée. Un relecteur est soit un **compte de l’équipe**, soit une personne **sans compte**
   (prestataire, personne extérieure) dont vous écrivez le nom. Un document n’a qu’un circuit ouvert à la fois. Les relecteurs

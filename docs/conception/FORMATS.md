@@ -53,8 +53,8 @@ Excel ou LibreOffice n'est vérifiée pour aucun format (recette Windows, R-10).
 dans Project OS et diffuser un document Word (`.docx`), un classeur Excel (`.xlsx`) et une présentation PowerPoint
 (`.pptx`) ; diffuser un PDF. Elles sont portées par l'inventaire (`src/core/formats/inventory.ts`, champ `essential`) ;
 une opération indispensable sans cible ou déclarée « non testée » est une incohérence signalée par le test de la
-matrice. Au 2026-12-07 : deux écarts bloquants, modifier un classeur Excel et une présentation PowerPoint (édition
-ciblée des fichiers reçus décidée par D-289, tranche à venir).
+matrice. Au 2026-12-07, après la tranche Doc-G du mandat D-288 : aucun écart bloquant (modifier un classeur Excel et une
+présentation PowerPoint reçus : partiel F2, édition ciblée décidée par D-289).
 
 ## 3. Matrice au 2026-09-27, reportée au 2026-09-28
 
