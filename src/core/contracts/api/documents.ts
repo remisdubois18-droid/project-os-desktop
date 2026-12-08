@@ -687,7 +687,7 @@ export interface SearchHit {
  * consultable et modifiable dans l'éditeur du poste) ; `blocks`, `rows`, `columns`, `text` : bornes d'une demande d'enregistrement,
  * contrôlées avant toute lecture du fichier.
  */
-export const NATIVE_LIMITS = { fileBytes: 16 * 1024 * 1024, blocks: 2000, rows: 2000, columns: 30, text: 20_000 } as const;
+export const NATIVE_LIMITS = { fileBytes: 16 * 1024 * 1024, blocks: 2000, rows: 2000, columns: 30, text: 20_000, paragraphs: 5000, cells: 10_000 } as const;
 
 /**
  * Formats d'export d'une version, écrits sans programme tiers (`documents.exportNative`). D-288 (Doc-C, ajout) : `original`,
@@ -742,6 +742,59 @@ export interface NativeDocument {
   editable: boolean;
   refusal: string | null;
   blocks: NativeBlock[];
+  /** D-288 (Doc-G, ajout) — présentation PowerPoint (`.pptx`) modifiable : diapositives dans l'ordre (`blocks` est vide). */
+  slides?: NativeSlide[];
+  /** D-288 (Doc-G, ajout) — classeur Excel (`.xlsx`) modifiable : feuilles dans l'ordre des onglets (`blocks` est vide). */
+  sheets?: NativeSheet[];
+  /** D-288 (Doc-G, ajout) — pertes dites avant toute saisie (présentation, classeur). Absent pour un document Word. */
+  losses?: string[];
+}
+
+/**
+ * D-288 (Doc-G, ajout) — paragraphe d'une diapositive ou de ses notes de l'orateur, lu par `documents.readNative`. Règle « sans
+ * perte ou verrouillé » : un paragraphe modifiable est réécrit en un seul passage avec sa mise en forme commune ; un paragraphe
+ * verrouillé (`locked` : motif) est montré et gardé tel quel.
+ */
+export interface NativeSlideParagraph {
+  /** Partie du paquet (`ppt/slides/slide2.xml`, `ppt/notesSlides/notesSlide1.xml`) : à rendre à l'enregistrement. */
+  part: string;
+  /** Rang du paragraphe dans la partie (ordre du document, à partir de 0) : à rendre à l'enregistrement. */
+  paragraph: number;
+  text: string;
+  /** Paragraphe du cadre « titre » de la diapositive. */
+  title: boolean;
+  /** Cellule d'un tableau : rang du tableau dans la diapositive, ligne, colonne (à partir de 0). */
+  cell: { table: number; row: number; col: number } | null;
+  locked: string | null;
+}
+
+/** D-288 (Doc-G, ajout) — diapositive d'une présentation lue par `documents.readNative`. */
+export interface NativeSlide {
+  /** Rang de présentation (1, 2…), diapositives masquées comprises. */
+  number: number;
+  part: string;
+  hidden: boolean;
+  paragraphs: NativeSlideParagraph[];
+  /** Notes de l'orateur (cadre « corps »), trouvées par la relation de la diapositive. */
+  notes: NativeSlideParagraph[];
+}
+
+/** D-288 (Doc-G, ajout) — cellule d'une feuille : texte affiché à la française, nature, motif de verrouillage. */
+export interface NativeSheetCell {
+  /** Référence (`B3`). */
+  ref: string;
+  text: string;
+  kind: 'text' | 'number' | 'date' | 'empty';
+  locked: string | null;
+}
+
+/** D-288 (Doc-G, ajout) — feuille d'un classeur lue par `documents.readNative` ; `locked` : feuille non modifiable ici (sans cellule). */
+export interface NativeSheet {
+  name: string;
+  locked: string | null;
+  /** Nombre de colonnes de la grille (de A à la dernière colonne lue). */
+  columns: number;
+  rows: { line: number; cells: NativeSheetCell[] }[];
 }
 
 /* ------------------------------------------------------------------ Paramètres */
@@ -1065,6 +1118,9 @@ export const documentsParams = {
    * générique). Tout autre contenu est un bloc `locked` avec son motif. Fichier contrôlé par son empreinte, borné
    * (`NATIVE_LIMITS.fileBytes`) ; un fichier d'un autre format, trop gros ou illisible rend `editable: false` avec la raison (jamais
    * un refus pour un document lisible : la page le montre). Lecture seule, non captée.
+   * D-288 (Doc-G, ajout) — une présentation `.pptx` ou un classeur `.xlsx` sans macros se lit aussi : `blocks` vide, `slides` ou
+   * `sheets`, et `losses` (pertes dites avant toute saisie). Fichier avec macros, modèle, trop gros ou illisible : `editable: false`
+   * avec le motif. La réponse d'un document Word ne change pas.
    */
   'documents.readNative': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   /**
@@ -1084,6 +1140,22 @@ export const documentsParams = {
     sourceVersion: z.number().int().min(1).optional(),
     blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks, `Un document compte au plus ${NATIVE_LIMITS.blocks} blocs.`),
     note: text(2000).optional(),
+    /**
+     * D-288 (Doc-G, ajout) — présentation PowerPoint (`.pptx`) : paragraphes réécrits (partie et rang lus par `readNative`).
+     * `blocks` est alors vide. Un paragraphe verrouillé, inconnu ou visé deux fois : `VALIDATION`, rien d'écrit.
+     */
+    slides: z
+      .array(z.strictObject({ part: z.string().min(1).max(200), paragraph: z.number().int().min(0).max(1_000_000), text: z.string().max(NATIVE_LIMITS.text, `Un paragraphe dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
+      .max(NATIVE_LIMITS.paragraphs, `Au plus ${NATIVE_LIMITS.paragraphs} paragraphes par enregistrement.`)
+      .optional(),
+    /**
+     * D-288 (Doc-G, ajout) — classeur Excel (`.xlsx`) : valeurs de cellules (feuille, référence, texte saisi à la française).
+     * `blocks` est alors vide. Une cellule calculée ou verrouillée : `VALIDATION`, rien d'écrit.
+     */
+    cells: z
+      .array(z.strictObject({ sheet: z.string().min(1).max(100), ref: z.string().regex(/^[A-Z]{1,3}[1-9]\d{0,6}$/, 'Référence de cellule illisible.'), value: z.string().max(NATIVE_LIMITS.text, `Une cellule dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
+      .max(NATIVE_LIMITS.cells, `Au plus ${NATIVE_LIMITS.cells.toLocaleString('fr-FR')} cellules par enregistrement.`)
+      .optional(),
   }),
   /**
    * D-288 (Doc-A, ajout) — **exporte** une version d'un document Word sans programme tiers : `docx`, copie à l'identique du fichier

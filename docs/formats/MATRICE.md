@@ -38,7 +38,7 @@ L’ouverture dans les applications Microsoft sous Windows n’est pas qualifié
 |---|---|---|---|---|---|---|---|---|---|
 | Classeur Excel | `.xlsx` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | sans objet | sans objet | FMT-2 |
 | Classeur Excel | `.xlsx` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** [cible F3] | sans objet | sans objet | FMT-2 |
-| Classeur Excel | `.xlsx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | écart bloquant (cible F3) | partiel F3 — Bouton « Exporter une copie… » de la version : copie à l’identique, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. | FMT-2 |
+| Classeur Excel | `.xlsx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | partiel F2 — Valeurs des cellules sans formule ; cellules calculées, fusionnées, d’en-tête de tableau et texte enrichi verrouillés ; formules recalculées seulement à l’ouverture dans un tableur. | partiel F3 — Bouton « Exporter une copie… » de la version : copie à l’identique, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. | FMT-2 |
 | Classeur Excel | `.xlsx` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | sans objet | sans objet | FMT-2 |
 | Modèle Excel — un modèle produit un classeur .xlsx | `.xltx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | sans objet | sans objet | FMT-2 |
 | Classeur ou modèle Excel avec macros — macros jamais exécutées | `.xlsm`, `.xltm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | sans objet | sans objet | mission 3 de L |
@@ -56,7 +56,7 @@ L’ouverture dans les applications Microsoft sous Windows n’est pas qualifié
 
 | Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
 |---|---|---|---|---|---|---|---|---|---|
-| Présentation PowerPoint | `.pptx`, `.potx`, `.ppsx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | écart bloquant (cible F3) | partiel F3 — Bouton « Exporter une copie… » de la version : copie à l’identique, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. | FMT-3 |
+| Présentation PowerPoint | `.pptx`, `.potx`, `.ppsx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | partiel F2 — Texte des diapositives, des tableaux et des notes ; paragraphes à mise en forme mixte, champs et cellules fusionnées verrouillés et gardés à l’identique ; disposition non recalculée. | partiel F3 — Bouton « Exporter une copie… » de la version : copie à l’identique, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. | FMT-3 |
 | Présentation PowerPoint avec macros — macros jamais exécutées | `.pptm`, `.potm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | sans objet | sans objet | mission 3 de L |
 | PowerPoint 97-2003 (binaire) — par conversion | `.ppt`, `.pot`, `.pps` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | **couvert F2 avec convertisseur** | sans objet | sans objet | FMT-5 |
 | Présentation ODF (et modèle) | `.odp`, `.otp` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | sans objet | sans objet | FMT-3 |
@@ -133,15 +133,15 @@ Liste provisoire, à arrêter avec la DSI : opérations sans lesquelles le chef 
 opération indispensable que son module ne déclare pas est un **écart bloquant** ; les autres opérations restent
 « à faire » tant que rien n’est livré.
 
-2 écarts bloquants : Classeur Excel (Modifier dans Project OS), Présentation PowerPoint (Modifier dans Project OS).
+Aucun écart bloquant.
 
 | Format | Extensions | Module (responsable) | Opération | État |
 |---|---|---|---|---|
 | Document Word | `.docx` | Documents (chantier L) | Modifier dans Project OS | partiel F2 — Titre, intertitres, champs, paragraphes et tableaux simples ; tout autre contenu reste verrouillé et gardé à l’identique ; commentaires et révisions : montrés verrouillés avec leur motif, ni acceptés ni refusés dans Project OS. |
 | Document Word | `.docx` | Documents (chantier L) | Diffuser | partiel F3 — Bouton « Exporter une copie… » de la version : copie à l’identique, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. |
-| Classeur Excel | `.xlsx` | Documents (chantier L) | Modifier dans Project OS | **écart bloquant (cible F3)** |
+| Classeur Excel | `.xlsx` | Documents (chantier L) | Modifier dans Project OS | partiel F2 — Valeurs des cellules sans formule ; cellules calculées, fusionnées, d’en-tête de tableau et texte enrichi verrouillés ; formules recalculées seulement à l’ouverture dans un tableur. |
 | Classeur Excel | `.xlsx` | Documents (chantier L) | Diffuser | partiel F3 — Bouton « Exporter une copie… » de la version : copie à l’identique, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. |
-| Présentation PowerPoint | `.pptx`, `.potx`, `.ppsx` | Documents (chantier L) | Modifier dans Project OS | **écart bloquant (cible F3)** |
+| Présentation PowerPoint | `.pptx`, `.potx`, `.ppsx` | Documents (chantier L) | Modifier dans Project OS | partiel F2 — Texte des diapositives, des tableaux et des notes ; paragraphes à mise en forme mixte, champs et cellules fusionnées verrouillés et gardés à l’identique ; disposition non recalculée. |
 | Présentation PowerPoint | `.pptx`, `.potx`, `.ppsx` | Documents (chantier L) | Diffuser | partiel F3 — Bouton « Exporter une copie… » de la version : copie à l’identique, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. |
 | PDF | `.pdf` | Documents (chantier L) | Diffuser | partiel F3 — Bouton « Exporter une copie… » de la version : copie à l’identique, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. |
 
@@ -287,6 +287,7 @@ opération indispensable que son module ne déclare pas est un **écart bloquant
 - Prévisualiser : couvert F1 — texte des cellules du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xlsx:preview`)
 - Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un classeur .xlsx — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xlsx:generate`)
 - Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xlsx:export`)
+- Modifier dans Project OS : partiel F2 — Valeurs des cellules sans formule ; cellules calculées, fusionnées, d’en-tête de tableau et texte enrichi verrouillés ; formules recalculées seulement à l’ouverture dans un tableur. — valeurs corrigées sur deux feuilles puis enregistrées comme nouvelle version ; la version précédente reste à l’octet ; seules les feuilles touchées et le classeur sont réécrits ; formules gardées, recalcul demandé à l’ouverture ; nouvelle valeur trouvée par la recherche — preuves : `tests/integration/mandat-doc-g-edition.test.ts` (marque `formats:xlsx:edit`)
 - Diffuser : partiel F3 — Bouton « Exporter une copie… » de la version : copie à l’identique, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. — copie de toute version dans son format, sans programme tiers : mêmes octets, empreinte contrôlée, jamais dans le dossier de l’espace, remplacement seulement confirmé ; version altérée ou absente refusée, rien d’écrit — preuves : `tests/integration/mandat-doc-e.test.ts` (marque `formats:xlsx:distribute`)
 - Limite : Aperçu : texte des cellules, feuille par feuille, colonnes séparées par « | » (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
 - Limite : Toute valeur est écrite comme du texte, jamais comme une formule (une valeur qui commence par =, +, - ou @ reste un texte) : un nombre ou une date produit par un emplacement n’est pas calculable dans le classeur.
@@ -302,6 +303,7 @@ opération indispensable que son module ne déclare pas est un **écart bloquant
 - Limite : Type d’un paquet OOXML : celui de sa partie principale, lu dans son `Override` de `[Content_Types].xml`, sinon dans le `Default` de son extension (règle de l’OPC) ; une variante avec macros (.docm, .xlsm, .pptm) exige un type principal « macroEnabled », un classeur ou une présentation sans macros un type principal sans macros.
 - Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
 - Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
+- Limite : Modifier dans Project OS : classeur réécrit et relu par l’application sous Linux ; réouverture dans Excel sous Windows non vérifiée ; un classeur avec macros, un modèle, une feuille protégée, masquée ou de plus de 2 000 lignes ou 30 colonnes ne se modifie pas ici.
 
 ### Classeur Excel (.xlsx) — Export des vues
 
@@ -462,6 +464,7 @@ opération indispensable que son module ne déclare pas est un **écart bloquant
 - Prévisualiser : couvert F1 — texte des diapositives du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:pptx:preview`)
 - Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit une présentation .pptx (un modèle .potx ou un diaporama .ppsx produit une présentation .pptx) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:pptx:generate`)
 - Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:pptx:export`)
+- Modifier dans Project OS : partiel F2 — Texte des diapositives, des tableaux et des notes ; paragraphes à mise en forme mixte, champs et cellules fusionnées verrouillés et gardés à l’identique ; disposition non recalculée. — titre, cellule de tableau et notes corrigés puis enregistrés comme nouvelle version ; la version précédente reste à l’octet ; seules les parties touchées sont réécrites (masque, disposition, thème, graphique et image identiques) ; police gardée ; nouveau texte trouvé par la recherche — preuves : `tests/integration/mandat-doc-g-edition.test.ts` (marque `formats:pptx:edit`)
 - Diffuser : partiel F3 — Bouton « Exporter une copie… » de la version : copie à l’identique, à l’emplacement choisi, pour un destinataire ; aucun envoi par messagerie. — copie de toute version dans son format, sans programme tiers : mêmes octets, empreinte contrôlée, jamais dans le dossier de l’espace, remplacement seulement confirmé ; version altérée ou absente refusée, rien d’écrit ; présentation générée : copie sans ses repères invisibles, contenu inchangé — preuves : `tests/integration/mandat-doc-e.test.ts` (marque `formats:pptx:distribute`)
 - Limite : Aperçu : texte des diapositives, dans l’ordre (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
 - Limite : Relecture des valeurs d’une présentation modifiée (écarts, FMT-PPTX) par des repères invisibles posés autour de chaque valeur générée (caractères d’étiquette Unicode dans le texte : seul le texte survit à un enregistrement par LibreOffice Impress) ; conservation éprouvée avec LibreOffice Impress 24.2 sous Linux (`tests/integration/fmt-pptx-libreoffice.test.ts`), non vérifiée dans PowerPoint ; un repère coupé dans l’éditeur fait refuser la relecture, jamais une valeur devinée ; les repères sont retirés de ce qui sort de l’espace par l’application (PDF exporté, aperçu fidèle, visionneuse, copie `.ppt`/`.pot`/`.pps`, copie du fichier d’un modèle : FMT-PPTX2), jamais du fichier gardé dans l’espace ; ils suivent le texte copié depuis l’éditeur du poste (presse-papiers, « Enregistrer sous », PDF de l’éditeur) ; un objet incorporé n’est pas nettoyé.
@@ -472,6 +475,7 @@ opération indispensable que son module ne déclare pas est un **écart bloquant
 - Limite : Type d’un paquet OOXML : celui de sa partie principale, lu dans son `Override` de `[Content_Types].xml`, sinon dans le `Default` de son extension (règle de l’OPC) ; une variante avec macros (.docm, .xlsm, .pptm) exige un type principal « macroEnabled », un classeur ou une présentation sans macros un type principal sans macros.
 - Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
 - Limite : Ouverture réelle dans PowerPoint et LibreOffice Impress non vérifiée (recette Windows).
+- Limite : Modifier dans Project OS : présentation réécrite et relue par l’application sous Linux ; réouverture dans PowerPoint sous Windows non vérifiée ; une présentation avec macros, un modèle (.potx), un diaporama (.ppsx) ou un fichier de plus de 16 Mio ne se modifie pas ici.
 
 ### Présentation PowerPoint avec macros (.pptm, .potm) — Documents
 

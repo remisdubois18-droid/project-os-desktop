@@ -103,12 +103,17 @@ export function viewCardEntries(
   return { total: matches.length, entries: matches.slice(0, opts.limit) };
 }
 
+/** Aucun élément retiré de l'avancement (défaut : réponse d'avant, portefeuille compris). */
+const NO_EXCLUSION: ReadonlySet<string> = new Set();
+
 /**
  * Avancement en nombre, par type (encart « Avancement ») : objets de travail terminés parmi les non annulés. Les risques et les
  * lignes budgétaires ont leurs propres encarts (modules) : un risque clos ou une dépense payée ne mesure pas l'avancement du projet.
+ * MANDAT-AUTONOMIE, tranche l3-5 (D-291 Q26) : `excluded`, éléments retirés du compte — les éditions diffusées des points qui ne portent
+ * aucun document attendu par la méthode (règle unique `editionsOutOfProgress`, `core/reports/edition-progress.ts`). Vide par défaut.
  */
-export function typeProgress(def: MethodDefinition, items: readonly Item[]): TypeProgress[] {
-  const live = items.filter((i) => !i.deletedAt);
+export function typeProgress(def: MethodDefinition, items: readonly Item[], excluded: ReadonlySet<string> = NO_EXCLUSION): TypeProgress[] {
+  const live = items.filter((i) => !i.deletedAt && !excluded.has(i.id));
   const category = (i: Item): StateCategory | null => findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
   return def.objectTypes
     .filter((t) => t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost'))
@@ -128,13 +133,17 @@ export function progressOfType(typeKey: string, label: string, categories: reado
   return { typeKey, label, total: categories.length, done, cancelled, open: categories.length - done - cancelled, ratio: denominator > 0 ? done / denominator : null };
 }
 
-export function computeCockpit(def: MethodDefinition, items: Item[], today: string): Cockpit {
+/**
+ * Tableau de bord d'un projet. Tranche l3-5 : `excluded` (éditions diffusées hors de la méthode) ne s'applique qu'à l'avancement ;
+ * retards, blocages, décisions et alertes lisent tous les éléments.
+ */
+export function computeCockpit(def: MethodDefinition, items: Item[], today: string, excluded: ReadonlySet<string> = NO_EXCLUSION): Cockpit {
   const live = items.filter((i) => !i.deletedAt);
   const category = (i: Item): StateCategory | null => findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
   const isOpen = (i: Item) => OPEN.includes(category(i));
   const hasTrait = (i: Item, t: ObjectTypeDef['traits'][number]) => !!findType(def, i.typeKey)?.traits.includes(t);
 
-  const progress = typeProgress(def, live);
+  const progress = typeProgress(def, live, excluded);
 
   const overdue = live
     .filter((i) => isOpen(i))
@@ -245,7 +254,14 @@ export interface ProgressMeasures {
   notes: string[];
 }
 
-export function computeProgressMeasures(def: MethodDefinition, items: readonly Item[], times: TimesheetMeasuresInput | null): ProgressMeasures {
+export function computeProgressMeasures(
+  def: MethodDefinition,
+  all: readonly Item[],
+  times: TimesheetMeasuresInput | null,
+  /** Tranche l3-5 : éléments retirés des mesures (éditions diffusées hors de la méthode, `editionsOutOfProgress`) ; vide par défaut. */
+  excluded: ReadonlySet<string> = NO_EXCLUSION,
+): ProgressMeasures {
+  const items = excluded.size === 0 ? all : all.filter((i) => !excluded.has(i.id));
   const done = typeProgress(def, items);
   const workload = resolveFinanceConfig(def).config?.workload ?? null;
   const scope: ProgressMeasures['scope'] =

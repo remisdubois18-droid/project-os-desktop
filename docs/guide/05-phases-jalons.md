@@ -99,6 +99,11 @@ attribué le … »).
 
 Chaque décision est conservée, avec son auteur, sa date, son motif et l’état des prérequis. Elle ne se modifie plus.
 
+Pour demander la décision à la personne qui décide, **Préparer la demande de décision…** (sous le jalon, sur un point de validation
+qui a un décideur, ou à la clôture) prépare un message prêt à copier : destinataire, jalon, documents et version à transmettre,
+preuve exigée et ce qui manque. Rien n’est envoyé ni enregistré ; voir le [chapitre 15](15-communications.md). Si personne n’est
+nommé au rôle décideur, l’écran dit « Nommez le décideur dans « Rôles du projet » ».
+
 ![Projet passé en Réalisation après validation avec réserves](images/12-phases.webp)
 
 ## Points de validation d’une étape
@@ -154,6 +159,23 @@ ligne « Preuve » de l’historique, lue avec le module Documents, garde sa ver
 lit pas le module Documents voit que la preuve manque, sans rien des pièces (« pièce non vérifiable avec vos droits… ») ; le texte
 gardé avec une décision ne dit que la preuve exigée. Sans ce réglage, rien ne change ; une version de méthode déjà publiée et les
 projets qui la suivent ne changent pas.
+
+**Visa avec réserves** (tranche j2b ; D-291, Q14). Quand la méthode indique qu’un visa « Favorable avec réserves » ne suffit pas, la
+ligne le dit (« preuve exigée : Visas nominatifs (Sponsor) sur la version courante — Un visa « Favorable avec réserves » ne suffit
+pas ») ; avec un tel visa, elle dit « visa de Marie Martin (« Sponsor ») avec réserves sur la version 2 : la méthode demande un visa
+favorable sans réserve » et où agir : faire changer le visa en « Favorable » dans l’encart **Visas** de la fiche du document (l’ancien
+visa et la cause du changement restent dans l’historique). Tant que le manque demeure, seule l’**exception justifiée** reste
+possible ; une fois le visa changé, le jalon passe et la version qui fait preuve est gardée avec la décision.
+
+**Sections à rédiger** (tranche j2b ; D-291, Q23). Pour un document qui exige une pièce, une version ou des visas, la ligne dit
+aussi combien de sections restent « à rédiger » dans la version qui fait preuve, sinon dans la version courante (« 11 sections à
+rédiger dans la version 2 (pour information : le jalon n’en dépend pas) »). L’encart **Visas** le dit près de la version à viser et
+sur chaque circuit (« 13 sections à rédiger dans la version 1 — le visa reste possible »). Ce nombre ne bloque rien. Il n’est dit
+que pour une version Word (.docx) intacte que le compte lit : si la lecture est refusée, si le fichier a été altéré ou n’est pas un
+DOCX, rien n’est dit (jamais « 0 »). Rien n’est dit non plus quand une section « à rédiger » peut se trouver dans un paragraphe que
+Project OS ne lit qu’en aperçu (paragraphe stylé, centré, en retrait ou en liste, fréquent dans un modèle Word importé) : un nombre
+trop bas serait trompeur. Le nombre s’affiche après l’état de la preuve, sans le retarder. Rien n’est lu de plus pour un document en
+« déclaration simple ».
 
 Au Studio, le panneau de l’étape permet d’**ajouter**, de nommer et de **retirer** des documents, de choisir leur obligation, leur
 catégorie et le point qui les demande ; la fin du projet a sa propre liste, dans le panneau de la dernière étape. Les méthodes qui

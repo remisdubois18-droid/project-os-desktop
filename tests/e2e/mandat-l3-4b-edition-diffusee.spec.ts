@@ -4,7 +4,7 @@
  * après le point, consulte l'édition diffusée dans la visionneuse ; les données sont corrigées en mars ; l'application est fermée puis
  * rouverte : l'édition, la pièce ajoutée et la photographie de janvier sont là, identiques.
  * Relecture B1-B2 : seconde diffusion en Word — la fenêtre dit « nouvelle version » pour le PDF et « nouveau document » pour le Word,
- * et ce que le nouveau document change à l'avancement ; le Word est rangé comme nouveau document (aucune version refusée).
+ * et ce que le nouveau document change à l'avancement (tranche l3-5, Q26 : rien, il n'est pas prévu par la méthode) ; le Word est rangé comme nouveau document (aucune version refusée).
  * Panne : le point est modifié entre l'ouverture de la fenêtre et le rattachement (révision périmée) : refus dit, l'édition est rangée
  * mais pas rattachée ; « Réessayer le rattachement » la rattache sans second export ni second import.
  */
@@ -96,7 +96,7 @@ test('situation 31 : point de janvier diffusé, pièce ajoutée, édition consul
   await expect(dialog.getByRole('radio', { name: 'PDF' })).toBeChecked();
   await expect(dialog.locator('[data-diffuse-place]')).toHaveAttribute('data-diffuse-place', 'new');
   await expect(dialog.locator('[data-diffuse-progress]')).toContainText('créé à l’état « En rédaction »');
-  await expect(dialog.locator('[data-diffuse-progress]')).toContainText('dont le pourcentage baisse');
+  await expect(dialog.locator('[data-diffuse-progress]')).toContainText('Ce n’est pas un document prévu par la méthode');
   await shot(page, 'mandat-l3-4b-01-diffuser', { hideNotifications: true });
   await dialog.getByRole('button', { name: 'Diffuser', exact: true }).click();
   await expect(dialog.locator('[data-diffuse-done]')).toContainText('Édition rattachée au point');
@@ -141,7 +141,7 @@ test('situation 31 : point de janvier diffusé, pièce ajoutée, édition consul
   await expect(dialog.locator('[data-diffuse-progress]')).toContainText('Une nouvelle version ne change ni l’état du document ni l’encart « Avancement »');
   await dialog.getByRole('radio', { name: 'Word (DOCX)' }).check();
   await expect(dialog.locator('[data-diffuse-place]')).toContainText('Format Word (DOCX) : aucune édition de ce point dans ce format ne peut recevoir une version');
-  await expect(dialog.locator('[data-diffuse-progress]')).toContainText('dont le pourcentage baisse');
+  await expect(dialog.locator('[data-diffuse-progress]')).toContainText('Ce n’est pas un document prévu par la méthode');
   await dialog.getByRole('button', { name: 'Diffuser', exact: true }).click();
   await expect(dialog.locator('[data-diffuse-done]')).toContainText('version 1');
   await dialog.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();

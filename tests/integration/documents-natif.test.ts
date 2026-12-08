@@ -121,7 +121,8 @@ describe('lecture en blocs du PV généré (L2.3-d, L2.3-e)', () => {
     const d = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: path, title: 'Note' });
     const doc = await app.call('documents.readNative', { documentId: d.item.id });
     expect(doc.editable).toBe(false);
-    expect(doc.refusal).toMatch(/Seul un document Word \(\.docx\) se modifie dans Project OS/);
+    // D-288, tranche Doc-G : le motif nomme aussi la présentation (.pptx) et le classeur (.xlsx), modifiables depuis cette tranche.
+    expect(doc.refusal).toMatch(/Seuls un document Word \(\.docx\), une présentation PowerPoint \(\.pptx\) et un classeur Excel \(\.xlsx\) se modifient dans Project OS/);
     expect(doc.blocks).toEqual([]);
   });
 });

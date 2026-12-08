@@ -12,7 +12,8 @@
  *
  * Mandat D-288, tranche l3-4 : le diaporama d'un **point** passe ses choix par `ReportDeckInput` (plus aucune adaptation après coup
  * qui repère une diapositive par son titre) : retards inconnus (`overdue: null`, « à compléter », jamais « Aucun élément en
- * retard. »), colonne « Responsable » retirée (`assigneeColumn: false`, le point ne garde aucun nom), décisions figées du point
+ * retard. »), colonne « Responsable » (`assigneeColumn` : noms figés des retards depuis la tranche l3-5 ; retirée pour un point plus
+ * ancien, qui ne garde aucun nom), décisions figées du point
  * reliées à leurs objets (L2bis-B9), indicateurs de comité (L3.7-b : unité, date d'arrêté, règle, exclusions, sources) et pièces
  * du point (L3.8-d). `pointValues` : les notes d'orateur disent que les données sont celles du point, pas de l'export.
  *
@@ -70,7 +71,7 @@ export interface ReportDeckInput {
    * figées, ou auteur qui ne les voyait pas entiers) — « à compléter », jamais « Aucun élément en retard. » (tranche l3-4).
    */
   overdue: readonly CockpitEntry[] | null;
-  /** Colonne « Responsable » du tableau des retards ; absent : présente. Faux pour un point, qui ne garde aucun nom (tranche l3-4). */
+  /** Colonne « Responsable » du tableau des retards ; absent : présente. Point : présente s'il garde les noms de ses retards (tranche l3-5), sinon faux. */
   assigneeColumn?: boolean | undefined;
   /** Les données sont celles d'un point d'avancement (notes d'orateur : « Données du point… »), et non relues à l'export. */
   pointValues?: boolean | undefined;

@@ -2,33 +2,61 @@
  * Encart « Visas » de la fiche d'un document (BAO-21, étape 3) : lectures et gestes. Lectures par l'aperçu des droits
  * (`callIfAllowed`) : un compte qui ne lit pas les visas voit « Visas non lus par votre compte », sans appel refusé ni refus
  * inscrit. Chaque geste est celui de la personne de l'écran (un clic, un formulaire) : rien n'est posé, clos ni validé d'office,
- * et rien n'est rechargé ni changé dans la fiche de l'élément (un visa ne touche pas le document).
+ * et rien n'est rechargé ni changé dans la fiche de l'élément (un visa ne touche pas le document). Tranche j2b (D-291, Q23) : le
+ * nombre de sections « à rédiger » est lu pour la version courante et pour chaque version qui a un circuit ; il informe, le visa
+ * reste possible ; une lecture refusée ou impossible n'en dit rien.
  */
 import { useState } from 'react';
 import type { DocReviewList } from '../../../core/contracts/api/docReviews';
+import type { DocumentVersion } from '../../../core/contracts/api/documents';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeople } from '../../components/people-context';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { readSectionsToWrite } from '../projects/ExpectedDocuments';
 import type { ItemFieldMarksContext } from '../types';
 import { VisaPanelView } from './VisaPanelView';
 import { checkOpenDraft, checkVisaDraft, openCircuit, openParams, visaParams, type FieldIssue, type VersionChoice, type VisaMode } from './visa-model';
 import './docreviews.css';
 
-interface Loaded {
+export interface VisaPanelLoaded {
   list: DocReviewList | null;
   versions: VersionChoice[] | null;
   currentVersion: number | null;
   canWrite: boolean;
+  /** Fichiers des versions (j2b) : de quoi lire le nombre de sections, dans une requête à part. `null` : versions non lues. */
+  files: Pick<DocumentVersion, 'id' | 'version' | 'fileName' | 'intact'>[] | null;
 }
 
-async function load(projectId: string, documentId: string): Promise<Loaded> {
+/** Lecture de l'encart : circuits, versions, droit d'écrire. Le nombre de sections n'y est pas lu (relance 1 de j2b). */
+export async function loadVisaPanel(projectId: string, documentId: string): Promise<VisaPanelLoaded> {
   const list = await callIfAllowed('docReview.list', { documentId }, projectId);
-  if (list === null) return { list: null, versions: null, currentVersion: null, canWrite: false };
+  if (list === null) return { list: null, versions: null, currentVersion: null, canWrite: false, files: null };
   const detail = await callIfAllowed('documents.get', { documentId }, projectId);
   // Écriture des documents : « oui » ou « sous condition » (rôle borné à un type) ; le noyau décide de chaque geste.
   const write = await permissionFor('docReview.open', projectId);
-  return { list, versions: detail ? detail.versions.map((v) => ({ id: v.id, version: v.version })) : null, currentVersion: detail?.currentVersion ?? null, canWrite: write !== 'no' };
+  return {
+    list,
+    versions: detail ? detail.versions.map((v) => ({ id: v.id, version: v.version })) : null,
+    currentVersion: detail?.currentVersion ?? null,
+    canWrite: write !== 'no',
+    files: detail ? detail.versions.map((v) => ({ id: v.id, version: v.version, fileName: v.fileName, intact: v.intact })) : null,
+  };
+}
+
+/**
+ * Sections « à rédiger » par numéro de version (j2b, relance 1 : requête à part, après l'encart) : version courante et versions qui
+ * ont un circuit. Une version non lue, refusée, altérée ou qui n'est pas un DOCX est absente : rien n'est dit.
+ */
+export async function loadVisaSections(projectId: string, documentId: string, loaded: VisaPanelLoaded | undefined): Promise<Map<number, number>> {
+  const sections = new Map<number, number>();
+  if (!loaded?.list || !loaded.files) return sections;
+  for (const n of new Set([loaded.currentVersion, ...loaded.list.circuits.map((c) => c.version)])) {
+    if (n === null) continue;
+    const count = await readSectionsToWrite(projectId, documentId, loaded.files.find((v) => v.version === n));
+    if (count !== null) sections.set(n, count);
+  }
+  return sections;
 }
 
 const DONE: Readonly<Record<string, string>> = {
@@ -43,11 +71,10 @@ const DONE: Readonly<Record<string, string>> = {
 export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   const documentId = ctx.item.id;
   const people = usePeople();
-  const query = useQuery(
-    () => load(ctx.projectId, documentId),
-    [ctx.projectId, documentId],
-    (notices) => notices.some((n) => n.entityKind === 'document_review' || n.entityKind === 'document' || (n.entityKind.startsWith('access_') && n.entityKind !== 'access_denial')),
-  );
+  const concerns = (notices: readonly { entityKind: string }[]) => notices.some((n) => n.entityKind === 'document_review' || n.entityKind === 'document' || (n.entityKind.startsWith('access_') && n.entityKind !== 'access_denial'));
+  const query = useQuery(() => loadVisaPanel(ctx.projectId, documentId), [ctx.projectId, documentId], concerns);
+  const sectionsKey = query.data?.files ? `${query.data.files.map((v) => `${v.id}${v.intact ? '' : '!'}`).join('.')}|${query.data.currentVersion}|${(query.data.list?.circuits ?? []).map((c) => c.version).join('.')}` : '';
+  const sections = useQuery(() => loadVisaSections(ctx.projectId, documentId, query.data), [ctx.projectId, documentId, sectionsKey], concerns);
   const [mode, setMode] = useState<VisaMode>({ kind: 'idle' });
   const [fieldError, setFieldError] = useState<FieldIssue | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -101,6 +128,7 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       list={data.list}
       versions={data.versions}
       currentVersion={data.currentVersion}
+      sections={sections.data ?? null}
       canWrite={data.canWrite}
       people={people}
       mode={mode}

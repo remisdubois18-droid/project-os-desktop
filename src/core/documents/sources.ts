@@ -14,10 +14,12 @@ import type {
   SourceOption,
   SourcePath,
   TemplateSlot,
+  NativeBlock,
 } from '../contracts/api/documents';
 import type { FieldValue, Item, PhaseStatus, Project } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { formatDateFr } from '../domain/dates';
+import { plural } from '../domain/text';
 import { xmlLineText } from './xml';
 import { displayValue } from '../domain/fields';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
@@ -107,6 +109,61 @@ export function redactionLabel(slot: string): string {
  */
 export function isRedactionMissing(m: Pick<MissingValue, 'reason'>): boolean {
   return m.reason === REDACTION_LABEL;
+}
+
+/**
+ * Marqueur d'une section « à rédiger » encore en place (`missingMarker` de `wordml.ts` appliqué à `redactionLabel(slot)`, ou à
+ * l'ancien libellé « À rédiger dans le document ») ; la forme du marqueur est reprise ici pour ne pas importer `wordml.ts`, qui
+ * importe ce fichier (l'essai `mandat-j2b-preuve` lie les deux). Les espaces autour du marqueur sont retirés avant la comparaison,
+ * comme pour `MISSING_MARKER_RE` (relance 1).
+ */
+const REDACTION_MARKER_RE = new RegExp(`^\\[Valeur absente : (?:${redactionLabel('')}.+|${REDACTION_LABEL})\\]$`, 's');
+
+/** Début du marqueur d'une section « à rédiger » (libellé nommé ou ancien libellé), cherché dans l'aperçu d'un bloc verrouillé. */
+const REDACTION_MARKER_START = `[Valeur absente : ${REDACTION_LABEL.slice(0, 'À rédiger'.length)}`;
+/** Borne de l'aperçu d'un bloc verrouillé (`lockedPreview` de `wordml.ts` : 300 caractères, puis « … »). */
+const LOCKED_PREVIEW_MAX = 300;
+
+/**
+ * Mandat D-288, tranche j2b (D-291, Q23) — nombre de sections encore « à rédiger » d'une version lue en blocs
+ * (`documents.readNative`) : valeurs reliées absentes dont le texte est le marqueur d'une section « à rédiger ». Une autre valeur
+ * absente (donnée du projet manquante) ne compte pas. Le nombre informe : il ne bloque rien. Les blocs verrouillés ne sont pas
+ * comptés ici : `sectionsToWriteOf` refuse de dire un nombre quand l'un d'eux peut porter un marqueur (relance 1, B1).
+ */
+export function sectionsToWrite(blocks: readonly NativeBlock[]): number {
+  const isSection = (l: { text: string; missing: boolean }) => l.missing && REDACTION_MARKER_RE.test(l.text.trim());
+  let n = 0;
+  for (const b of blocks) {
+    if (b.kind === 'locked') continue;
+    if (b.kind === 'table') n += b.rows.reduce((sum, r) => sum + r.links.flat().filter(isSection).length, 0);
+    else n += b.links.filter(isSection).length;
+  }
+  return n;
+}
+
+/**
+ * Un bloc verrouillé (paragraphe stylé, centré, en retrait, en liste, contrôle de contenu…) peut-il cacher une section « à
+ * rédiger » ? Oui si son aperçu en montre le marqueur, ou si l'aperçu est tronqué (coupé à la borne, ou fini par « … ») : ce qui
+ * suit n'est pas lisible (relance 1, B1).
+ */
+function lockedMayHideSection(b: Extract<NativeBlock, { kind: 'locked' }>): boolean {
+  return b.preview.includes(REDACTION_MARKER_START) || b.preview.length > LOCKED_PREVIEW_MAX || b.preview.endsWith('…');
+}
+
+/**
+ * Nombre pour une version lue ; `null` (rien n'est dit, jamais 0 ni un nombre trop bas) si la lecture a échoué, si la version n'est
+ * pas lisible en blocs, ou si un bloc verrouillé peut cacher une section « à rédiger » (relance 1, B1).
+ */
+export function sectionsToWriteOf(doc: { editable: boolean; blocks: readonly NativeBlock[] } | null | undefined): number | null {
+  if (!doc || !doc.editable) return null;
+  if (doc.blocks.some((b) => b.kind === 'locked' && lockedMayHideSection(b))) return null;
+  return sectionsToWrite(doc.blocks);
+}
+
+/** « 13 sections à rédiger dans la version 1 » ; rien quand le nombre est inconnu ou nul. */
+export function sectionsToWriteText(n: number | null | undefined, version: number): string | null {
+  if (n === null || n === undefined || n === 0) return null;
+  return `${plural(n, 'section à rédiger', 'sections à rédiger')} dans la version ${version}`;
 }
 const PHASES_UNREAD = 'Étapes du projet non lisibles par ce compte';
 const COUNTS_UNREAD = 'Nombres d’éléments non lisibles par ce compte';

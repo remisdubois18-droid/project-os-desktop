@@ -1211,8 +1211,15 @@ ou de comité » déjà choisi (ou prêt à ajouter) ; ouvert directement, il re
 (en jours de travail de l’équipe, comme l’onglet « Références ») sont gardés au jour du point et ne changent plus ; un point plus
 ancien qui ne les a pas porte la mention **Historique incomplet** et ces parties restent « à compléter », jamais remplies avec les
 données du jour. Un point fait par une personne qui ne lisait pas tout le projet laisse de même « à compléter » les parties qu’elle
-ne pouvait pas voir entières, pour tout lecteur, et le rapport le dit. Le point ne garde aucun nom : son diaporama n’a pas de
-colonne « Responsable ». Chaque point propose aussi **Exporter en Word** et **Exporter le diaporama**. Le diaporama est une présentation PowerPoint neutre produite par le
+ne pouvait pas voir entières, pour tout lecteur, et le rapport le dit. Le point garde un seul nom : celui de la **personne
+responsable de chaque élément en retard**, tel qu’il est écrit dans l’élément le jour du point (une personne de l’équipe ou un nom
+saisi, sans compte). Le Word et le PDF disent « responsable : Marie Martin », le tableau « Retards » du diaporama a sa colonne
+« Responsable », et « Préparer le rapport » propose la relance de cette personne. Si l’action est réaffectée après le point, le point
+garde le nom du jour du point. Aucun autre nom n’est gardé (ni pour les blocages ni pour les décisions). Un point fait avant cette
+règle n’a pas ces noms : son diaporama n’a pas de colonne « Responsable » et les retards d’un responsable y restent « à compléter ».
+Vous ne voyez que le nom des éléments que vous lisez. Dans un export anonymisé, ce nom prend le même pseudonyme que dans
+l’élément ; limite : un nom saisi à la main (qui n’est pas une personne de l’équipe) puis remplacé dans l’élément reste en clair
+dans l’export anonymisé, comme il le reste déjà dans l’historique de l’élément. Chaque point propose aussi **Exporter en Word** et **Exporter le diaporama**. Le diaporama est une présentation PowerPoint neutre produite par le
 logiciel, avec les mêmes données que le rapport, une diapositive par partie : titre et météo, fait depuis le dernier point,
 avancement, retards (tableau), éléments bloqués, écarts, risques ouverts, décisions attendues, prochaines échéances. Il
 n’utilise pas le modèle PowerPoint de votre organisation : pour cela, la génération de documents depuis un modèle reste
@@ -1233,11 +1240,16 @@ diffusée** avec le point : choisissez le format (PDF par défaut, Word ou diapo
 l’export, le range comme document du projet (le premier type « document » de la méthode ; une nouvelle diffusion du même point
 **dans le même format** en fait une nouvelle version du même document, sauf s’il est archivé ; dans un autre format, c’est un nouveau
 document, la fenêtre le dit), vérifie que le fichier rangé a la même empreinte que le fichier écrit, puis le rattache au point. Ce
-n’est pas une approbation : aucun état, aucun visa ni aucune décision n’est posé. Le document rangé est pourtant un document
-ordinaire, créé à l’état initial de son type (« En rédaction » dans les méthodes de la bibliothèque) : il compte dans l’encart
-« Avancement » (un document ouvert de plus, dont le pourcentage baisse, à l’écran, dans l’export du tableau de bord et dans les
-valeurs figées des points suivants) tant que personne ne change son état ; la fenêtre le rappelle. Ne changez son état que si c’est
-votre décision ; une fois validé, une nouvelle diffusion le fait apparaître dans « Documents à examiner ». Si le rattachement échoue (point modifié entre-temps,
+n’est pas une approbation : aucun état, aucun visa ni aucune décision n’est posé. Le document rangé est un document ordinaire,
+créé à l’état initial de son type (« En rédaction » dans les méthodes de la bibliothèque), mais ce n’est **pas un document prévu par
+la méthode** : il **ne compte pas** dans l’encart « Avancement » ni dans les indicateurs, à l’écran, dans l’export du tableau de
+bord et dans les valeurs figées des points suivants ; la fenêtre le rappelle, et sous « Avancement » une phrase le dit (« 1 édition
+diffusée d’un point n’est pas comptée : ce n’est pas un document prévu par la méthode »). Seule une édition rangée dans un élément
+qui porte un document attendu par la méthode compterait. Si la lecture des points du projet échoue, rien n’est retiré et
+l’encart le dit. Un point fait avant cette règle garde ses comptes tels qu’ils étaient. Deux endroits comptent encore
+les éditions diffusées, comme un document ordinaire : l’« Avancement global » du **portefeuille** et les nombres d’éléments
+terminés et ouverts repris à la **génération des documents** ; un écart avec l’encart « Avancement » du projet vient de là. Si un point est supprimé, ses éditions
+redeviennent des documents ordinaires et comptent de nouveau. Ne changez l’état de l’édition que si c’est votre décision ; une fois validé, une nouvelle diffusion le fait apparaître dans « Documents à examiner ». Si le rattachement échoue (point modifié entre-temps,
 par exemple), le fichier reste rangé et **Réessayer le rattachement** le rattache sans exporter ni ranger de nouveau. Dans **Voir la
 photographie**, la partie « Éditions diffusées » donne chaque version (fichier, date, début de l’empreinte) et **Consulter** l’ouvre
 dans la visionneuse. **Ajouter des pièces…** lie au point, après coup, d’autres documents du projet : ce sont les « Pièces ajoutées
