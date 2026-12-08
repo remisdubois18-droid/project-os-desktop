@@ -244,15 +244,21 @@ describe('j3b — porteur cité : celui de « Documents à fournir », sans seco
     expect(calls).toEqual(['documents.get']);
   });
 
-  it('v4-suites D : sans visa sur aucun porteur, le premier porteur en cours est cité (règle de l’écran) ; sans les rôles, aucun n’est attribué', async () => {
+  it('v4-suites D : sans visa sur aucun porteur, le premier porteur en cours est cité (règle de l’écran), rôles passés ou non (`roles ?? []`)', async () => {
     reset();
     const pv4 = item('i-pv4', 'PV-4', 'doc_pv');
     const docs = await readDecisionDocuments({ method: { definition: def } as never, items: [items[0]!, pv4] }, undefined, atPoint, () => 'Sponsor', [sponsor('Marie Martin')]);
     expect(docs[0]!.carrier?.ref).toBe('PV-1');
-    // Appelant qui ne passe pas encore les rôles : choix prudent, aucun porteur plutôt qu'un autre que celui de l'écran.
+    // Rôles non passés (ou non encore lus) : la règle de l'écran avec `roles ?? []` — le premier porteur en cours, jamais « plusieurs ».
     reset();
+    details.set('i-pv4', { currentVersion: 2, lastValidatedVersion: 2, versions: [{ version: 2, intact: true, fileName: 'PV v2.docx' }] });
+    circuits.set('i-pv4', [{ version: 2, state: 'closed', reviewers: [{ accountId: null, name: 'Marie Martin', verdict: 'favorable' }] }]);
     const sans = await readDecisionDocuments({ method: { definition: def } as never, items: [items[0]!, pv4] }, undefined, atPoint, () => 'Sponsor');
-    expect(sans[0]).toEqual({ label: 'PV de recette', evidence: 'Visas nominatifs (Sponsor) sur la version courante', carrier: null, itemId: null, exportLabel: null, several: true });
+    const model = interpretMethod(def);
+    const screen = expectedDocumentRows(model, [items[0]!, pv4], undefined, first.key, { documents: await readEvidenceFacts(model, [items[0]!, pv4], first.key), role: (key) => ({ key, label: 'Sponsor', person: null, accountId: null }) }).find((x) => x.obligation.deliverable.id === 'doc_pv')!;
+    expect(sans[0]!.itemId).toBe(screen.providedIds[0] ?? screen.openCarrierIds[0]);
+    expect(sans[0]!.carrier?.ref).toBe('PV-1');
+    expect(sans[0]!.several).toBeUndefined();
   });
 
   it('déclaration simple : porteur du statut du noyau (celui qui fournit, comme l’écran) ; élément sans fichier géré : cité sans version, sans lecture', async () => {
