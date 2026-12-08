@@ -68,6 +68,10 @@ describe('mandat-l3-5b — porteurs proposés (fenêtre « Diffuser… »)', () 
     expect(documentExtension({ workingPath: null, versions: [{ version: 1, fileName: 'a.pdf' }, { version: 2, fileName: 'b.pptx' }] as never })).toBe('pptx');
     expect(documentExtension({ workingPath: null, versions: [] })).toBeNull();
     expect(documentExtension({ workingPath: '/ws/docs/sans-extension', versions: [] })).toBeNull();
+    // Relance 1 : lecture du noyau (`normalizedExtension`) — chemin Windows, point final, dossier pointé.
+    expect(documentExtension({ workingPath: 'C:\\Espace\\Docs\\Rapport.DOCX', versions: [] })).toBe('docx');
+    expect(documentExtension({ workingPath: '/ws/docs/Rapport.docx. ', versions: [] })).toBe('docx');
+    expect(documentExtension({ workingPath: '/ws/v1.2/Rapport', versions: [] })).toBeNull();
   });
 
   it('par format : seuls les porteurs qui ont un fichier de la même extension sont proposés ; les autres sont « non proposés »', () => {

@@ -24,7 +24,7 @@ import type { DeliverableEvidence } from '../../src/core/contracts/method-v2';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { editionIdsOf, editionsOutOfProgress } from '../../src/core/reports/edition-progress';
-import { CARRIER_RIGHTS, carrierDocuments, carriersFor, diffuseReport, readCarriers, retryAttach, type Caller, type DiffuseOutcome } from '../../src/renderer/features/reports/diffuse-steps';
+import { CARRIER_RIGHTS, carrierDocuments, carriersFor, carrierTitlesOf, diffuseReport, editionTarget, readCarriers, retryAttach, type Caller, type DiffuseOutcome } from '../../src/renderer/features/reports/diffuse-steps';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -128,6 +128,17 @@ async function diffuse(w: W, carrier: { documentId: string; title: string } | nu
   });
 }
 
+/**
+ * Relance 1 (B1) : où la fenêtre rangera l'édition Word, rien de coché, telle que `DiffuseFor` et `DiffuseDialog` la calculent (annexe
+ * du point, documents listés, porteurs lus avec ou sans le droit de ranger une version).
+ */
+async function target(w: W, canVersion = true) {
+  const docs = await w.app.call('documents.list', { projectId: w.proj.id });
+  const annex = (await w.app.call('report.get', { id: w.point.id })).annex;
+  const versionable = new Set(docs.filter((d) => !d.archived && !d.item.deletedAt).map((d) => d.item.id));
+  return editionTarget({ annex, kind: 'word', versionable, carriers: await readCarriers(w.call, w.def, docs, canVersion), carrierTitles: carrierTitlesOf(w.def, docs), chosen: null });
+}
+
 async function progress(w: W) {
   const items = await w.app.call('items.list', { projectId: w.proj.id });
   const excluded = editionsOutOfProgress(w.def, items, editionIdsOf(await w.app.call('report.list', { projectId: w.proj.id })));
@@ -157,6 +168,40 @@ describe('mandat-l3-5b — l’édition rangée comme nouvelle version du porteu
     expect((await w.app.call('documents.list', { projectId: w.proj.id })).length).toBe(docsBefore);
     // Le porteur validé reçoit une nouvelle version : il est signalé « à examiner » (aucun état changé).
     expect((await w.app.call('documents.list', { projectId: w.proj.id })).find((d) => d.item.id === w.carrier.id)).toMatchObject({ awaitingReview: true, category: 'done' });
+  }, 120_000);
+
+  it('relance 1 (B1) : seconde diffusion du même point au même format — le porteur est repris comme coché (avertissement, relecture avant l’export) ; archivé entre-temps : refus avant l’export ; sinon version 3', async () => {
+    const w = await world();
+    expect((await diffuse(w, (await proposed(w)).proposed[0]!)).kind).toBe('done');
+    // Rien n'est coché à la réouverture : la dernière édition Word du point est dans le porteur, la fenêtre le reprend comme coché.
+    const t = await target(w);
+    expect(t).toMatchObject({ documentId: w.carrier.id, locked: true, carrierWithoutRight: null, carrier: { documentId: w.carrier.id, title: 'Rapport de comité' } });
+    // Porteur archivé pendant que la fenêtre est ouverte : refus avant l'export (le porteur est transmis à `diffuseReport`).
+    await w.app.call('documents.setArchived', { documentId: w.carrier.id, archived: true });
+    const exports = () => w.calls.filter((m) => m.startsWith('report.export')).length;
+    const before = exports();
+    const refused = await diffuse(w, t.carrier);
+    expect(refused.kind).toBe('failed');
+    expect((refused as { message: string }).message).toContain('Rien n’a été exporté');
+    expect(exports()).toBe(before);
+    expect((await w.app.call('documents.get', { documentId: w.carrier.id })).currentVersion).toBe(2);
+    // Désarchivé : la seconde diffusion en fait la version 3, rattachée au point.
+    await w.app.call('documents.setArchived', { documentId: w.carrier.id, archived: false });
+    const again = await target(w);
+    expect(again.locked).toBe(true);
+    expect(await diffuse(w, again.carrier)).toMatchObject({ kind: 'done', stored: { documentId: w.carrier.id, version: 3 } });
+    expect((await w.app.call('report.list', { projectId: w.proj.id }))[0]!.editionDocumentIds).toEqual([w.carrier.id]);
+  }, 120_000);
+
+  it('relance 1 (B1) : seconde diffusion sans le droit de ranger une version — le porteur n’est pas repris ; nouveau document, et c’est dit', async () => {
+    const w = await world();
+    expect((await diffuse(w, (await proposed(w)).proposed[0]!)).kind).toBe('done');
+    const t = await target(w, false);
+    expect(t).toEqual({ documentId: null, carrier: null, locked: false, carrierWithoutRight: 'Rapport de comité' });
+    const outcome = await diffuse(w, null);
+    expect(outcome.kind).toBe('done');
+    expect((outcome as { stored: { documentId: string } }).stored.documentId).not.toBe(w.carrier.id);
+    expect((await w.app.call('documents.get', { documentId: w.carrier.id })).currentVersion).toBe(2);
   }, 120_000);
 
   it('PDF ou diaporama : le porteur (fichier Word) n’est pas proposé ; il est dit « non proposé »', async () => {
