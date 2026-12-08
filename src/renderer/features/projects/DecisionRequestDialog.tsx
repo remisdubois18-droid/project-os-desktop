@@ -82,14 +82,13 @@ export interface ReadDocument extends DecisionRequestDocument {
 /**
  * Documents contrôlés à ce jalon (`statusesAt` sur `expectedDocumentRows`) et version de chacun, lue par `documents.get` sous les
  * droits du compte. Lecture refusée (`FORBIDDEN`) : document marqué illisible (ni libellé, ni référence, ni version dans la liste) ;
- * autre échec (panne) : référence citée, version non lue. Seule méthode appelée.
+ * autre échec (panne) : référence citée, version non lue.
  *
  * Porteur cité : le même que « Documents à fournir », sans seconde règle (mandat D-288, v4-suites D, CH-12) : les faits des pièces
  * et des visas sont lus par `readEvidenceFacts` de l'écran (mêmes lectures : `documents.get`, `docReview.list`), jugés avec les rôles
  * du projet, puis `providedIds[0] ?? openCarrierIds[0]` à tous les niveaux. La fiche lue pour les faits sert aussi à la version
- * citée (aucun second `documents.get`, ni un second refus). `roles` absent (appelant qui ne les passe pas encore) : un document à visas porté par
- * plusieurs éléments n'est attribué à aucun (choix prudent, jamais un porteur différent de l'écran) ; aux autres niveaux, la règle
- * de l'écran s'applique.
+ * citée (aucun second `documents.get`, ni un second refus). Rôles absents : aucun, comme l'écran avant la lecture des rôles
+ * (`roles ?? []`, relance 1 de v4-suites).
  */
 export async function readDecisionDocuments(
   ctx: Pick<ProjectContext, 'method' | 'items'>,
@@ -106,7 +105,7 @@ export async function readDecisionDocuments(
   const sources: EvidenceSources = {
     documents,
     role: (key) => {
-      const r = roles?.find((x) => x.key === key);
+      const r = (roles ?? []).find((x) => x.key === key);
       return { key, label: r?.label ?? roleLabel(key), person: r?.person ?? null, accountId: r?.accountId ?? null };
     },
   };
@@ -116,10 +115,6 @@ export async function readDecisionDocuments(
   for (const s of rows) {
     const label = s.obligation.deliverable.label;
     const evidence = evidenceWords(s, roleLabel);
-    if (!roles && s.evidence.level === 'visa' && s.providedIds.length === 0 && s.openCarrierIds.length > 1) {
-      out.push({ label, evidence, carrier: null, itemId: null, exportLabel: null, several: true });
-      continue;
-    }
     // Règle de l'écran (`ExpectedDocuments`), à tous les niveaux.
     const carrier = itemOf(s.providedIds[0] ?? s.openCarrierIds[0]);
     if (!carrier) {

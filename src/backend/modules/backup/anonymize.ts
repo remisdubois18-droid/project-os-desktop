@@ -136,6 +136,7 @@
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { maskText, NO_KNOWN_DATA } from '../../../core/providers/anonymize';
 import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, Project, Proposal } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { quoteIdent } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -774,20 +775,6 @@ export function buildExportAnonymizer(
     for (const c of t.columns.filter((x) => PERSON_NAME_COLUMNS.has(x) || PERSON_NAME_TABLE_COLUMNS[t.name]?.has(x))) {
       for (const row of t.rows) orphan(row[c]);
     }
-    // Mandat D-288, tranche v4-suites (F, passage l3-5 P2) : valeurs figées d'un point (`snapshot` : `{ scope, items, frozen }`) —
-    // le responsable de chaque retard (`frozen.overdue[].assignee`, D-290 Q13) peut être un nom saisi à la main, remplacé ensuite dans
-    // l'élément : il n'est écrit nulle part ailleurs et est relevé ici. Lecture tolérante : un cliché illisible ne relève rien.
-    if (t.name === 'progress_reports' && t.columns.includes('snapshot')) {
-      for (const row of t.rows) {
-        if (typeof row.snapshot !== 'string') continue;
-        try {
-          const overdue = (JSON.parse(row.snapshot) as { frozen?: { overdue?: unknown } } | null)?.frozen?.overdue;
-          if (Array.isArray(overdue)) for (const e of overdue) orphan((e as { assignee?: unknown } | null)?.assignee);
-        } catch {
-          // Cliché illisible : rien n'est relevé (le texte reste traité comme les autres colonnes libres).
-        }
-      }
-    }
   }
   // ... et dans les sections structurées : champs `person` des méthodes et positions d'attribution.
   const definitionOf = new Map<string, MethodVersionRecord>();
@@ -819,21 +806,86 @@ export function buildExportAnonymizer(
     orphan(p.decidedBy);
   }
   for (const l of data.links) orphan(l.createdBy);
-  // Mandat D-288, tranche v4-suites (F, suite de l3-5 P2) : valeurs avant et après d'un champ « personne » dans l'historique d'un
-  // élément ou d'un projet (`fields.<clé>`) — un nom saisi puis remplacé n'est plus écrit que là. Élément absent de l'export (purgé) :
-  // sorte inconnue, rien n'est relevé (limite).
-  const itemById = new Map(data.items.map((i) => [i.id, i] as const));
-  const historyPersonKeys = (e: (typeof data.events)[number]): Set<string> => {
-    if (e.entityKind === 'project') return personKeysOf(e.entityId, null);
-    const item = e.entityKind === 'item' ? itemById.get(e.entityId) : undefined;
-    return item ? personKeysOf(item.projectId, item.typeKey) : new Set();
+  // Mandat D-288, tranche v4-suites (F, passages l3-5 P2 ; relance 1) : deux positions où un nom saisi à la main peut rester seul
+  // écrit une fois remplacé dans l'élément — le responsable d'un retard figé par un point (`progress_reports.snapshot`,
+  // `frozen.overdue[].assignee`, D-290 Q13) et les valeurs avant/après d'un champ « personne » dans l'historique (`fields.<clé>`).
+  // Relance 1 : n'y est relevée qu'une valeur d'un champ qui était de genre « personne » **à ce moment-là** (version de la méthode du
+  // projet à la date du point, ou au rang de l'événement, relue dans les changements `methodVersion` de l'historique du projet ;
+  // illisible : version courante), et jamais un mot gardé (`columnOnlyWord` : « ? », « - »…), un nombre (`NUMERIC`) ni une date.
+  const DATE_LIKE = /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+  const loggedName = (v: unknown): void => {
+    if (typeof v !== 'string') return;
+    const t = v.trim();
+    if (t === '' || columnOnlyWord(t) || NUMERIC.test(t) || DATE_LIKE.test(t)) return;
+    orphan(v);
   };
+  const itemById = new Map(data.items.map((i) => [i.id, i] as const));
+  const projectById = new Map(data.projects.map((p) => [p.id, p] as const));
+  /** Changements de version de la méthode de chaque projet (migration, retour arrière), du plus récent au plus ancien. */
+  const versionChanges = new Map<string, { seq: number; at: string; key: unknown; version: unknown }[]>();
   for (const e of data.events) {
-    const keys = e.changes?.some((c) => c.field.startsWith('fields.')) ? historyPersonKeys(e) : null;
-    if (keys && keys.size > 0) {
-      for (const c of e.changes ?? []) {
-        if (c.field.startsWith('fields.') && keys.has(c.field.slice('fields.'.length))) for (const v of [...personFieldValues(c.before as FieldValue), ...personFieldValues(c.after as FieldValue)]) orphan(v);
-      }
+    if (e.entityKind !== 'project' || !e.projectId) continue;
+    const v = e.changes?.find((c) => c.field === 'methodVersion');
+    if (!v) continue;
+    const k = e.changes.find((c) => c.field === 'methodKey');
+    const list = versionChanges.get(e.projectId) ?? [];
+    list.push({ seq: e.seq, at: e.at, key: k ? k.before : undefined, version: v.before });
+    versionChanges.set(e.projectId, list);
+  }
+  for (const list of versionChanges.values()) list.sort((x, y) => y.seq - x.seq);
+  /** Définition en vigueur dans le projet avant les changements que `after` désigne ; `undefined` : illisible. */
+  const definitionAt = (projectId: string, after: (c: { seq: number; at: string }) => boolean): MethodDefinition | undefined => {
+    const project = projectById.get(projectId);
+    if (!project) return undefined;
+    let key: unknown = project.methodKey;
+    let version: unknown = project.methodVersion;
+    for (const c of versionChanges.get(projectId) ?? []) {
+      if (!after(c)) break;
+      if (c.key !== undefined) key = c.key;
+      version = c.version;
+    }
+    return typeof key === 'string' && typeof version === 'string' ? definitionOf.get(`${key}@${version}`)?.definition : undefined;
+  };
+  const fieldsOf = (def: MethodDefinition, typeKey: string | null) => (typeKey === null ? def.projectFields : (def.objectTypes.find((t) => t.key === typeKey)?.fields ?? []));
+  const personKeysIn = (def: MethodDefinition | undefined, projectId: string, typeKey: string | null): Set<string> =>
+    def ? new Set(fieldsOf(def, typeKey).filter((f) => f.type === 'person').map((f) => f.key)) : personKeysOf(projectId, typeKey);
+  for (const e of data.events) {
+    if (!e.changes?.some((c) => c.field.startsWith('fields.'))) continue;
+    const item = e.entityKind === 'item' ? itemById.get(e.entityId) : undefined;
+    const projectId = e.entityKind === 'project' ? e.entityId : item?.projectId;
+    if (!projectId || (e.entityKind !== 'project' && !item)) continue;
+    // Événement d'un élément écrit par une migration : sa version de départ est dite dans ses données.
+    const from = (e.data as { fromVersion?: unknown; fromKey?: unknown } | null) ?? null;
+    const project = projectById.get(projectId);
+    const def =
+      typeof from?.fromVersion === 'string' && project
+        ? definitionOf.get(`${typeof from.fromKey === 'string' ? from.fromKey : project.methodKey}@${from.fromVersion}`)?.definition
+        : definitionAt(projectId, (c) => c.seq > e.seq);
+    const keys = personKeysIn(def, projectId, item ? item.typeKey : null);
+    for (const c of e.changes) {
+      if (c.field.startsWith('fields.') && keys.has(c.field.slice('fields.'.length))) for (const v of [...personFieldValues(c.before as FieldValue), ...personFieldValues(c.after as FieldValue)]) loggedName(v);
+    }
+  }
+  const reports = data.tables.find((t) => t.name === 'progress_reports');
+  for (const row of reports && reports.columns.includes('snapshot') ? reports.rows : []) {
+    if (typeof row.snapshot !== 'string') continue;
+    let overdue: unknown;
+    try {
+      overdue = (JSON.parse(row.snapshot) as { frozen?: { overdue?: unknown } } | null)?.frozen?.overdue;
+    } catch {
+      continue; // Cliché illisible : rien n'est relevé (le texte reste traité comme les autres colonnes libres).
+    }
+    if (!Array.isArray(overdue)) continue;
+    const projectId = typeof row.project_id === 'string' ? row.project_id : null;
+    const at = typeof row.created_at === 'string' ? row.created_at : null;
+    const def = projectId && at ? definitionAt(projectId, (c) => c.at > at) : undefined;
+    for (const e of overdue as ({ id?: unknown; assignee?: unknown } | null)[]) {
+      const item = typeof e?.id === 'string' ? itemById.get(e.id) : undefined;
+      const type = def && item ? def.objectTypes.find((t) => t.key === item.typeKey) : undefined;
+      const field = type?.roles?.assignee ? type.fields.find((f) => f.key === type.roles!.assignee) : undefined;
+      // Responsable lu dans un champ d'un autre genre (texte : « Prestataire ») : ce n'est pas un nom ; illisible : gardes seules.
+      if (field && field.type !== 'person') continue;
+      loggedName(e?.assignee);
     }
   }
   for (const e of data.events) {
