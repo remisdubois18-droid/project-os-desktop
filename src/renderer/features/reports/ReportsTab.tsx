@@ -36,8 +36,8 @@ import { ViewerContentView, ViewerFrame } from '../../components/viewer/Document
 import { isPresentationName } from '../../components/viewer/viewer-text';
 import type { ProjectContext } from '../types';
 import { concernsReports, permittedSections, useReportRights, type ReportRights } from './data';
-import { DiffuseDialog } from './DiffuseDialog';
-import { chooseTarget, editionLine, EXPORT_KINDS, type Caller, type ExportKind } from './diffuse-steps';
+import { carrierAllowed, DiffuseDialog } from './DiffuseDialog';
+import { chooseTarget, editionLine, EXPORT_KINDS, readCarriers, type Caller, type ExportKind } from './diffuse-steps';
 import { WeatherTag } from './Weather';
 
 interface Draft {
@@ -300,15 +300,22 @@ function AddPiecesForm({ report, linked, onDone }: { report: { id: string; proje
 /**
  * Fenêtre « Diffuser… » ouverte sur un point : l'annexe lue par le compte et les documents qui acceptent encore une version
  * (`documents.list` : ni archivés ni supprimés ; droit exigé par le bouton) disent où ranger (nouvelle version ou nouveau document).
+ * Tranche l3-5b : les éléments de ces documents donnent les porteurs d'un document attendu, relus (`documents.get`) avant tout export,
+ * seulement avec les droits de les lire et d'y importer une version (lus sans trace ; lecture des droits en échec : aucun porteur, le
+ * chemin par défaut reste ouvert).
  */
 function DiffuseFor({ projectId, projectName, def, report, onClose }: { projectId: string; projectName: string; def: MethodDefinition; report: ProgressReportSummary; onClose(): void }) {
   const got = useQuery(() => call('report.get', { id: report.id }), [report.id]);
-  const docs = useQuery(() => call('documents.list', { projectId }), [projectId]);
+  const docs = useQuery(async () => {
+    const list = await call('documents.list', { projectId });
+    const carriers = await readCarriers(call as Caller, def, list, await carrierAllowed(projectId));
+    return { list, carriers };
+  }, [projectId, def]);
   const error = got.error ?? docs.error;
   if (error) return <ErrorBanner error={error} />;
   if (!got.data || !docs.data) return <Spinner />;
-  const versionable = new Set(docs.data.filter((d) => !d.archived && !d.item.deletedAt).map((d) => d.item.id));
-  return <DiffuseDialog projectId={projectId} projectName={projectName} def={def} report={report} annex={got.data.annex} versionable={versionable} onClose={onClose} caller={call as Caller} />;
+  const versionable = new Set(docs.data.list.filter((d) => !d.archived && !d.item.deletedAt).map((d) => d.item.id));
+  return <DiffuseDialog projectId={projectId} projectName={projectName} def={def} report={report} annex={got.data.annex} versionable={versionable} carriers={docs.data.carriers} onClose={onClose} caller={call as Caller} />;
 }
 
 /** Choix de la météo : trois boutons radio, chacun avec son symbole et son mot. */
