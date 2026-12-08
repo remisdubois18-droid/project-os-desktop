@@ -2305,3 +2305,13 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   j2b tiré à 00:08:22Z, j3b à 00:08:24Z, doc-g à 00:11:44Z, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les trois ; j2b passé
   en cours d'exécution aussitôt. Aucun incident.
 - l3-5 : premier passage en cours (pas de relance).
+
+2026-12-08 — **LIV-20261208-V4-RELANCES — Mandat D-288, vague 4 : relance 1 de l3-5, relance 2 de doc-g, intégration**.
+- l3-5 : relance 1 (`consignes/l3-5-relance1.md`, `f3c39bc61`), déclencheur tiré à 01:16:12Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, supprimé ;
+  livrée `5bd4a37de`.
+- doc-g : relance 2 (`consignes/doc-g-relance2.md`, `42caf4f81`, garde UI-SOMBRE), déclencheur tiré à 01:17:32Z,
+  `ROUTINE_RUN_STATUS_SUCCEEDED`, supprimé ; livrée `b17c051ab`.
+- Relances 1 livrées : doc-g `5d768112d`, j2b `147221976`, j3b `742fb3c26`.
+- Intégration : assemblage `d73654a33`, vérification complète verte (un e2e instable rejoué vert), fusion `28d48ffef` dans
+  `claude/mandat-autonomie-cp`. Aucun incident de livraison.
+

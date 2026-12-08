@@ -281,3 +281,21 @@ consigne versionnée (`docs/chantiers/mandat-autonomie/consignes/<code>.md`), et
 - Lancement (LIV-20261207-LANCE-V4) : quatre sessions créées le 2026-12-07 de 23:04:08Z à 23:04:15Z depuis `d8e89efb9` —
   doc-g `session_01FeHsbkkuZ21Kxfohxa6spj`, j2b `session_01FeHsbj9R6MvNMipAfWTmLA`, l3-5 `session_01FeHsbh2wrCRsyXpuJGQdf2`,
   j3b `session_01FeHsbhCfFDWMXu2nwFJTiV`.
+
+### 2026-12-08 — Vague 4 : moment C, relances et intégration (D-292), CH-336
+
+- Relectures indépendantes de la coordination (agents en lecture seule, une par tranche) : doc-g, j2b, j3b et l3-5 « prête avec
+  corrections ». Bloquants : doc-g (zéros de tête et point décimal dans une cellule vide ; réponse Word figée seulement par ses clés),
+  j2b (nombre de sections trop bas si un paragraphe verrouillé porte le marqueur), j3b (clôture dite sans manque alors que des étapes
+  ne sont pas passées), l3-5 (édition supprimée dite dans la phrase de l'encart). Relances versionnées
+  (`consignes/<code>-relance1.md`, `doc-g-relance2.md`), transmises à chaque session par un déclencheur tiré une fois puis supprimé.
+- **Rouge masqué par un clone peu profond** : la garde UI-SOMBRE lit le commit `990da057`, absent des clones des sessions ; doc-g l'a
+  pris pour un échec préexistant alors qu'elle ajoutait 33 déclarations à `documents.css`. Relance 2 : feuille nouvelle
+  `native-office.css`. `consignes/COMMUN.md` exige désormais l'historique complet et interdit d'ajouter à une feuille d'avant
+  `990da057`.
+- Passages de la coordination (CH-336) : libellés de `documents.readNative` et `saveNativeVersion` (catalogue, profil),
+  `FORMATS.md` § 2, phrases des guides 05, 08 et 15 venues d'une autre tranche, description de `snapshot` dans l'inventaire
+  d'anonymisation, trois lignes de `CONTRACTS.md` § 8. Passages de code renvoyés à une tranche **v4-suites** (sa propre session).
+- Vérification complète sur `d73654a33` : unitaires 11 217, unit-web 4 976, intégration 10 140 réussis ; e2e 171 réussis, 1 ignoré,
+  1 instable (`mandat-b1-console`, rejoué une fois : réussi). Fusion dans la branche du mandat : `28d48ffef`.
+

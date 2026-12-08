@@ -50,6 +50,10 @@ Electron) · **W** installation Windows · **H** recette humaine. États : `ouve
 | V3-suites-v2 | EXT-C-a, EXT-F-3, EXT-D4, S33 (suites) | Retard marqué par élément dans l'onglet Charge, échéance en jours de travail aux jalons, montants du rapprochement au PDF, retour à « Mon travail » | Projet → Charge ; Mon travail ; dossier d'opportunité → PDF | aucune | Onglet Charge sans lecture du portefeuille ; « dans 3 jours de travail » ; montants imprimés pour un lecteur du budget ; fermer une fiche ouverte depuis « Mon travail » y ramène | U, unit-web, I, E (`mandat-suites-v2`) | intégré et vérifié (Linux, vague 3) |
 | V3-doc-e | L2.3-o | Lire, format par format, ce qui se modifie dans Project OS et ce qui se diffuse, et les écarts bloquants | Menu « Formats pris en charge » | aucune | Colonnes M et D ; deux écarts bloquants (modifier un XLSX et un PPTX reçus) ; textes prouvés par l'essai propre | U, I, E (`mandat-doc-e`) | intégré et vérifié (Linux, vague 3) ; Q20 ; écarts bloquants → Doc-G |
 | V3-x-d2 | EXT-D2, EXT-D3, EXT-D5, S19 (D-290 Q10) | Choisir l'effet d'une économie approuvée : libérer, réaffecter, constater plus tard | Impacts et fins réelles → rangée de l'économie → « Choisir l’effet » | aucune | Constater plus tard par défaut (rien d'écrit) ; libérer = enveloppe seule (prévu de la ligne sur case décochée) ; réaffecter sans changer le total ; montants montrés avant d'écrire ; une trace par écriture, second effet et report refusés ; « Annuler » ; jamais de négatif | U, unit-web, I (`mandat-x-d2-economie`, S19), E (`mandat-x-d2-economie`) ; 17 mutations | intégré et vérifié (Linux, vague 3 bis) ; second effet refusé par l'écran seulement ; Windows (Q12) |
+| V4-doc-g | T-PPTX, T-XLSX, L2.3-o ; S14-a (partiel) ; L2bis-C1, C2, C4, C5 | Corriger dans Project OS une présentation et un classeur reçus : texte, notes et tableau d'une diapositive ; valeur d'une cellule sans formule | Document → « Modifier dans Project OS » sur une version `.pptx` ou `.xlsx` | aucune | Nouvelle version, original intact à l'octet, seules les parties touchées réécrites ; pertes dites avant la saisie ; paragraphe à mise en forme mixte, cellule calculée, pourcentage ou fraction verrouillés avec motif ; zéros de tête gardés, point décimal refusé ; `.pptm`, `.xlsm`, modèles, diaporamas et fichiers de plus de 16 Mio non modifiables ; réponse Word inchangée champ par champ | U, unit-web, I (`mandat-doc-g-edition`, `-pannes`), E (`mandat-doc-g-fichiers-recus`) ; mutations M1 à M8 et relances | intégré et vérifié (Linux, vague 4) ; matrice : aucun écart bloquant (partiel F2) ; aperçu fidèle par LibreOffice (Q2) ; aucun fichier Office réel ni Windows (Q12) |
+| V4-j2b | L2.4-a, L2.4-e, L2.4-h, L2.4-i (D-291 Q14, Q23) | Exclure dans la méthode le visa « Favorable avec réserves » pour un document attendu ; voir les sections « à rédiger » au visa et à la preuve du jalon | Studio → documents de l'étape ; fiche du document → « Visas » ; projet → « Documents à fournir » | aucune | Par défaut le visa avec réserves suffit ; exclu : manque dit avec l'endroit où agir, visa changé en « Favorable » puis passage ; nombre de sections montré sans rien bloquer, jamais un nombre faux ni 0 supposé (rien n'est dit si un paragraphe verrouillé peut en cacher une) | U, unit-web, I (`mandat-j2b-preuve`), E (`mandat-j2b-reserves-a-rediger`) ; mutations M1 à M9 | intégré et vérifié (Linux, vague 4) ; aperçu de migration côté noyau et éditeur natif : suite v4-suites |
+| V4-l3-5 | L3.8-e, L3.7-b, S31 ; L3.8-b, L3.8-a (D-291 Q26, D-290 Q13) | Diffuser un point sans fausser l'avancement ; garder dans le point le responsable de chaque retard | Tableau de bord → « Avancement » ; Points d'avancement → diaporama, Word, PDF ; Communications → relance | aucune | Édition diffusée comptée seulement si son élément porte un document prévu par la méthode ; phrase sous « Avancement » ; édition supprimée jamais dite ; points anciens inchangés ; nom du responsable figé au jour du point (personne de l'équipe ou nom saisi, sans compte), colonne « Responsable » du diaporama | U, unit-web, I (`mandat-l3-5-*`), E (`mandat-l3-5-point`) | intégré et vérifié (Linux, vague 4) ; portefeuille et génération des documents comptent encore les éditions (l3-5c) ; export du tableau de bord ne dit pas l'exclusion ; nom saisi à la main puis remplacé : en clair dans l'export anonymisé (suite P2) |
+| V4-j3b | EXT-A-5 ; S04-c (partiel) (D-290 Q19) | Préparer pour le décideur nommé d'un jalon un message à copier : jalon, documents et version à transmettre, preuve exigée, ce qui manque | Étapes et jalons → « Préparer la demande de décision… » (jalon, point, clôture) | messagerie de la personne (copier-coller) | Rien n'est écrit ni envoyé ; décideur nommé, sinon « Nommez le décideur » ; délégataires cités ; document illisible jamais nommé ; panne distincte du refus ; clôture : étapes non passées dites | U, unit-web, E (`mandat-j3b-demande-decision`) | intégré et vérifié (Linux, vague 4) ; porteur cité avec les faits des pièces : suite v4-suites |
 
 ### Vague 1 : suites ouvertes et choix à confirmer (intégration du 2026-12-07, CH-328, CH-329)
 
@@ -220,7 +224,7 @@ SAV-FINALISATION actif), J3b (droit nouveau, Q19), effet chiffré d'un glissemen
 - **Q25** (j3) : en équipe, un compte ne peut plus se nommer lui-même à un rôle réservé (le chef de projet pourrait sinon se nommer sponsor pour valider seul). Garder ce refus, ou seulement le tracer ? Recommandation : garder le refus.
 - **Q26** (l3-4b) : chaque édition diffusée d'un point est un document du projet, compté dans l'avancement des documents (dit dans la fenêtre). Faut-il l'exclure de l'avancement ? Recommandation : l'exclure (passage décrit sur `cockpit.ts`).
 
-### Vague 4 : lancée le 2026-12-07 (CH-335), première vague sous D-292
+### Vague 4 : lancée le 2026-12-07 (CH-335), intégrée et vérifiée le 2026-12-08 (CH-336), première vague sous D-292
 
 Une session Claude Code par tranche, créée par la coordination depuis la révision qui contient les consignes
 (`consignes/COMMUN.md` et `consignes/<code>.md`) ; branches `claude/mandat-<code>` ; lancements notés dans
@@ -240,6 +244,20 @@ du responsable tel qu'il est écrit dans l'élément ; seuls les points nouveaux
 sans décideur nommé. Reportés : l3-5b (ranger une édition sur le porteur d'un document attendu), l3-5c (portefeuille et
 nombres d'éléments à la génération des documents), liste des commentaires d'un DOCX annoté (S14-a), « Paragraphe N (à
 rédiger) » de l'éditeur natif (passage après doc-g et j2b). Q2 et Q12 restent des limites écrites.
+
+**Intégration du 2026-12-08 (CH-336).** Relectures indépendantes de la coordination : les quatre « prête avec corrections » ;
+relances 1 (doc-g, j2b, j3b, l3-5) et relance 2 de doc-g (règles de style déplacées dans `native-office.css` : garde UI-SOMBRE,
+rouge réel masqué dans la session par un clone peu profond ; consigne commune complétée : historique complet). Vérification
+complète sur l'assemblage `d73654a33` : unitaires 11 217 réussis (49 ignorés) ; unit-web 4 976 réussis ; intégration 10 140
+réussis (2 échecs attendus, 81 ignorés) ; e2e 171 réussis, 1 ignoré, 1 échec (`mandat-b1-console`, touche B après un clic sur la
+diapositive courante), rejoué une fois : réussi, aucun fichier des réunions changé depuis la vérification précédente où il passait —
+**instable**, à fiabiliser. Q13, Q14, Q19, Q23 et Q26 : mises en œuvre (lignes V4).
+
+**Suite v4-suites (prochaine tranche, sa propre session)** : aperçu de migration et comparaison de versions pour `reserves`
+(j2b P1, P2) ; « Paragraphe N (à rédiger) » de l'éditeur natif par `sectionsToWrite` (j2b P3) ; porteur cité par la demande de
+décision avec les faits des pièces (`readEvidenceFacts` exporté d'`ExpectedDocuments.tsx`, j3b) ; exclusion dite dans l'export du
+tableau de bord (l3-5 P1) ; nom saisi à la main dans l'export anonymisé (l3-5 P2, zone de SAV : annonce P-6) ; fiabiliser
+`mandat-b1-console` (touche B). Plus tard : l3-5b (ranger une édition sur un porteur), l3-5c (portefeuille, génération).
 
 ### Questions au propriétaire (arbitrages indispensables)
 
