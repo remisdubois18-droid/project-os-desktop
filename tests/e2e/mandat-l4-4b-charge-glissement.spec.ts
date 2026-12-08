@@ -79,7 +79,10 @@ test('charge après glissement : la Fibre glisse de 2 jours de travail, Claire p
   await expect(dialog.locator('[data-slip="charge"] [data-slip-load="Claire"]')).toHaveText('Claire : 5 j portés par les éléments déplacés');
   const after = dialog.locator('[data-slip="charge-apres"]');
   await expect(after.getByRole('heading', { name: 'Charge de chaque personne après le glissement' })).toBeVisible();
-  const claire = after.locator('[data-scenario-person="Claire"]');
+  // Relance 1 (N8) : la comparaison est nommée avec son unité.
+  const region = after.getByRole('region', { name: 'Comparaison — unité « j »' });
+  await expect(region).toHaveCount(1);
+  const claire = region.locator('[data-scenario-person="Claire"]');
   await expect(claire.locator('caption')).toHaveText('Claire — capacité partagée 5 j par semaine');
   await expect(claire.locator('thead th')).toHaveText(['Période', 'Aujourd’hui', 'Après glissement']);
   // Semaine suivante (27/10) : 4 j → 6 j, ▲ surcharge ; semaine du 20/10 : 5 j → 3 j.
@@ -131,7 +134,7 @@ test('charge après glissement : la Fibre glisse de 2 jours de travail, Claire p
   const partial = await openAndSimulate();
   const hidden = partial.locator('[data-slip="charge-apres"] [data-slip-after="j"]');
   await expect(hidden).toHaveAttribute('data-slip-after-state', 'hidden');
-  await expect(hidden).toHaveText('Charge après glissement (j) : non rendue pour votre compte, qui ne lit pas la charge partagée ou pas tous les éléments des projets concernés.');
+  await expect(hidden.locator('p')).toHaveText('Charge après glissement (j) : non rendue pour votre compte, qui ne lit pas la charge partagée ou pas tous les éléments des projets concernés.');
   await expect(partial.locator('[data-scenario="comparaison"]')).toHaveCount(0);
   await expect(partial).not.toContainText('Câblage');
   await hidden.scrollIntoViewIfNeeded();
