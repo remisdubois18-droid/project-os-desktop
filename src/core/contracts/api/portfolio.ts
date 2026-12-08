@@ -357,11 +357,24 @@ export type WorkloadScenarioChange =
   | { kind: 'reassign'; itemId: Id; to: string; percent?: number }
   | { kind: 'catchUp'; itemId: Id; periods: number };
 
+/**
+ * Mandat D-288, tranche l4-4b (S10-b ; ajout) : un genre de changement de plus, le glissement inter-projets déjà planifié par
+ * `simulateDependencySlip` — chaque élément déplacé avec ses dates **du plan du glissement** (départ et éléments repoussés, liens entre projets
+ * suivis), jamais recalculées. De 1 à `SHIFT_MAX + 1` déplacements. Un élément non lu ou d'une autre unité n'est ni compté ni nommé. Une option qui
+ * en contient un n'a aucune écriture (`writes` vide). Type à part de `WorkloadScenarioChange` (changements composés à l'écran de la simulation de
+ * charge, inchangés) : seule la demande l'accepte.
+ */
+export interface WorkloadScenarioSlipChange {
+  kind: 'slip';
+  moves: { itemId: Id; start: string | null; end: string | null }[];
+}
+
 /** Mandat D-288, tranche l4-2 (ajout) : demande d'une simulation — personne visée (unité du tableau) et un ou deux scénarios à comparer à l'état actuel. */
 export interface WorkloadScenarioRequest {
   resource: string;
   unit: string;
-  options: { changes: WorkloadScenarioChange[] }[];
+  /** Tranche l4-4b (ajout) : un changement peut aussi être un glissement (`WorkloadScenarioSlipChange`). */
+  options: { changes: (WorkloadScenarioChange | WorkloadScenarioSlipChange)[] }[];
 }
 
 /** Chiffres d'une personne dans un état (actuel ou simulé), calculés par la règle de la charge partagée. */
@@ -637,6 +650,8 @@ export interface PortfolioScoreSet {
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 const periodKind = z.enum(['week', 'month']);
 
+/** Mandat D-288, tranche l4-4b (ajout) : déplacements d'un glissement simulé, `SHIFT_MAX + 1` (`core/domain/successor-shift.ts`), vérifié par essai. */
+export const SLIP_SCENARIO_MAX_MOVES = 201;
 /** Mandat D-288, tranche l4-2 (ajout) : changements simulés (au plus 20 par scénario, deux scénarios au plus). */
 const scenarioItemId = z.string().min(1).max(64);
 const scenarioChange = z.discriminatedUnion('kind', [
@@ -648,6 +663,14 @@ const scenarioChange = z.discriminatedUnion('kind', [
     percent: z.number().int('Part entière en %.').min(1, 'Part de 1 à 100 %.').max(100, 'Part de 1 à 100 %.').optional(),
   }),
   z.strictObject({ kind: z.literal('catchUp'), itemId: scenarioItemId, periods: z.number().int().min(1, 'Au moins 1 période.').max(12, 'Au plus 12 périodes.') }),
+  // Tranche l4-4b (ajout) : glissement aux dates de son plan ; au plus `SHIFT_MAX + 1` déplacements (le départ et 200 éléments repoussés).
+  z.strictObject({
+    kind: z.literal('slip'),
+    moves: z
+      .array(z.strictObject({ itemId: scenarioItemId, start: isoDate.nullable(), end: isoDate.nullable() }))
+      .min(1, 'Au moins un élément déplacé.')
+      .max(SLIP_SCENARIO_MAX_MOVES, `Au plus ${SLIP_SCENARIO_MAX_MOVES} éléments déplacés.`),
+  }),
 ]);
 const workloadScenario = z.strictObject({
   resource: z.string().trim().min(1, 'Personne obligatoire.').max(200),

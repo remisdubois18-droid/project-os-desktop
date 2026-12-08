@@ -2,18 +2,49 @@
  * Simuler un glissement entre projets (mandat D-288, tranche l4-4 ; situation 10 ; S10-b en partie, S10-a ; UC-21, UC-16).
  * Ouverte depuis l'onglet « Dépendances » du projet amont, sur un élément dont dépend un élément d'un autre projet : on choisit de combien de jours
  * de travail il glisse (1 à 130), et la fenêtre montre, projet par projet, les éléments et jalons repoussés avant et après, ceux qui ne bougent pas
- * (et pourquoi), la fin de chaque projet avant et après, la source de chaque lien suivi, puis la charge portée aujourd'hui par les éléments déplacés.
+ * (et pourquoi), la fin de chaque projet avant et après, la source de chaque lien suivi, puis la charge portée aujourd'hui par les éléments déplacés
+ * et, sous elle, la charge de chaque personne après le glissement (tranche l4-4b : tableau `Comparison` de la simulation de charge).
  * Tout vient du noyau (`simulateDependencySlip`) et de la charge partagée d'aujourd'hui, par `slip-load.ts` : **aucun calcul à l'écran**, **rien
  * n'est écrit**. Un élément ou un projet que le compte ne lit pas n'est jamais nommé. Au clavier : le champ a le focus à l'ouverture, Entrée lance la
  * simulation, Échap ferme ; l'issue est annoncée (`aria-live`).
  */
 import { useState, type FormEvent } from 'react';
-import { SLIP_LOAD_NOT_SIMULATED, SLIP_MAX_DAYS, SLIP_MIN_DAYS, SLIP_NOTHING_WRITTEN, SLIP_UNREAD } from '../../../core/portfolio/dependency-slip';
+import { SLIP_MAX_DAYS, SLIP_MIN_DAYS, SLIP_NOTHING_WRITTEN, SLIP_UNREAD } from '../../../core/portfolio/dependency-slip';
 import { Button, Modal } from '../../components/ui';
 import { todayIso } from './shared';
-import { loadDependencySlip, parseSlipDays, screenSlipReads, type SlipOutcome, type SlipReads } from './slip-load';
+import { loadDependencySlip, parseSlipDays, screenSlipReads, type SlipLoadAfter, type SlipOutcome, type SlipReads } from './slip-load';
+import { Comparison } from './WorkloadScenarioDialog';
 
-const LOAD_AFTER = `${SLIP_LOAD_NOT_SIMULATED.charAt(0).toUpperCase()}${SLIP_LOAD_NOT_SIMULATED.slice(1)}.`;
+/** Tranche l4-4b : colonnes de la comparaison (état actuel, puis le glissement simulé). */
+const AFTER_COLUMNS = ['Aujourd’hui', 'Après glissement'];
+
+/**
+ * Tranche l4-4b (S10-b) : charge de chaque personne après le glissement, par unité — le tableau `Comparison` de la simulation de charge, rendu tel
+ * que le moteur le calcule (capacité, semaine en cours, périodes en surcharge, avant et après) ; lecture non rendue ou en échec : dite.
+ */
+function LoadAfter({ after }: { after: SlipLoadAfter[] | 'failed' | null }) {
+  if (after === 'failed')
+    return <p className="portfolio-flag portfolio-flag-danger">Charge après glissement non calculée : la lecture de la charge partagée a échoué. Rien n’est écrit ; réessayez.</p>;
+  if (after === null) return <p className="muted small">Charge après glissement non calculée : la charge partagée n’est pas lue par votre compte.</p>;
+  if (after.length === 0) return <p className="muted small">Aucune personne ne porte de charge sur les éléments déplacés : rien à comparer.</p>;
+  return (
+    <>
+      {after.map((a) => (
+        <div key={a.unit} data-slip-after={a.unit} data-slip-after-state={a.state}>
+          {a.state === 'ok' ? (
+            <Comparison result={a.result} columns={AFTER_COLUMNS} period="week" />
+          ) : a.state === 'hidden' ? (
+            <p className="portfolio-flag portfolio-flag-warning">
+              Charge après glissement ({a.unit}) : non rendue pour votre compte, qui ne lit pas la charge partagée ou pas tous les éléments des projets concernés.
+            </p>
+          ) : (
+            <p className="portfolio-flag portfolio-flag-danger">Charge après glissement ({a.unit}) : la lecture a échoué. Rien n’est écrit ; réessayez.</p>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
 
 /** Phrase annoncée (`aria-live`) : en cours, échec, refus ou résumé de la simulation. */
 export function slipAnnouncement(busy: boolean, outcome: SlipOutcome | null): string {
@@ -124,7 +155,10 @@ export function SlipOutcomeView({ outcome }: { outcome: SlipOutcome }) {
             ))}
           </ul>
         )}
-        <p data-slip="charge-apres">{LOAD_AFTER}</p>
+      </section>
+      <section className="portfolio-block" data-slip="charge-apres" aria-labelledby="slip-charge-apres-title">
+        <h4 id="slip-charge-apres-title">Charge de chaque personne après le glissement</h4>
+        <LoadAfter after={outcome.after} />
       </section>
       <ul className="muted small" data-slip="regles">
         {r.rules.map((t) => (
