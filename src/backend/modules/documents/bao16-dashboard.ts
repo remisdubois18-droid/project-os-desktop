@@ -16,6 +16,7 @@
  * (`computeProgressMeasures` puis `committeeIndicators`, les règles de l'écran) ; le tableau « Temps » (`timesheets.summary`, lecture
  * toujours permise, réduite par le service aux éléments lus) n'est lu que si l'encart est repris **et** que la méthode suit la charge.
  * Tranche l3-5 (D-291 Q26) : éditions diffusées hors de la méthode retirées de l'avancement (`report.list`, aperçu des droits d'abord).
+ * Tranche v4-suites (E) : le fichier le dit sous « Avancement », par la phrase de l'écran (ou la lecture en échec).
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { computeCockpit, computeProgressMeasures } from '../../../core/domain/cockpit';
@@ -51,7 +52,14 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   // si l'encart est repris et que l'aperçu des droits permet `report.list` (aucun refus inscrit) ; sinon rien n'est retiré.
   // Relecture (constat 7) : une décision entière (`always`, `granted`) est exigée dans tous les cas, compte choisi ou non.
   const reportsReadable = !!mine && ['always', 'granted'].includes(mine.capabilities.find((c) => c.method === 'report.list')?.decision ?? '');
-  const editions = progressShown && reportsReadable ? await ctx.app.call('report.list', { projectId: p.projectId }).catch(() => []) : [];
+  // Tranche v4-suites (E, passage l3-5 P1) : une lecture en échec est dite dans le fichier, comme à l'écran (`EDITIONS_UNREAD_TEXT`).
+  let editionsUnread = false;
+  const editions = progressShown && reportsReadable
+    ? await ctx.app.call('report.list', { projectId: p.projectId }).catch(() => {
+        editionsUnread = true;
+        return [];
+      })
+    : [];
   const excluded = editionsOutOfProgress(def, items, editionIdsOf(editions));
   const cockpit = computeCockpit(def, items, p.today, excluded);
   // Tranche l3-4b : quatre mesures en indicateurs de comité, arrêtées à la date de situation ; tableau « Temps » lu seulement si l'encart
@@ -104,6 +112,8 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
     ...(procurement ? { procurement } : {}),
     ...(sections.has('budgetChart') ? { budgetChart: true } : {}),
     ...(indicators ? { indicators } : {}),
+    // Tranche v4-suites (E) : éditions retirées de l'avancement, dites sous le tableau (nombre de l'écran : `excluded.size`).
+    ...(progressShown ? { editionsExcluded: editionsUnread ? ('unread' as const) : excluded.size } : {}),
     footer: printedBy(new Date()),
   });
   if (partial) doc.subtitle = doc.subtitle ? `${doc.subtitle} — ${PARTIAL_READ_DASHBOARD_NOTE}` : PARTIAL_READ_DASHBOARD_NOTE;
