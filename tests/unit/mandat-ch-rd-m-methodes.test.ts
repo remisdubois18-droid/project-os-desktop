@@ -176,6 +176,14 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
     expect(empreinte(builtin.phasesMethod_1_3_0)).toBe('dc820aa5d818b2bdbcb9298cc185b23f4347221a517ed643b0e8aa44e9c3c251');
   });
 
+  it('Hybride : deux types d’action au tableau, « Tâche » d’abord (la fenêtre offre le choix) ; les autres : un seul', () => {
+    for (const [, , nouv] of ONZE) {
+      const t = followTypes(exporte(nouv)!);
+      if (!t.ok) throw new Error(t.reason);
+      expect(t.actionTypes.map((a) => a.label), nouv).toEqual(nouv === 'hybride_1_3_0' ? ['Tâche', 'Action'] : [t.actionTypes[0]!.label]);
+    }
+  });
+
   it('aucune version plus ancienne n’est éligible : le motif est l’absence de type réserve', () => {
     const anciennes = [...METHOD_LIBRARY.map((e) => e.definition), ...BUILTIN_METHODS].filter((d) => !NOUVEAUX.has(id(d)));
     expect(anciennes.length).toBeGreaterThan(40);
