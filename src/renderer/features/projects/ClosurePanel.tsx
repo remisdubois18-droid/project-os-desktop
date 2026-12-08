@@ -142,7 +142,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
   const can = usePilotRights(project);
   // Réserves de la clôture (mandat D-288, CH-RD) : un projet clôturé est en lecture, rien ne se crée (la phrase le dit) ; après
   // réouverture, « Suivre ces réserves… » est offert dans l'historique.
-  const follow = useReserveFollow({ def: ctx.method.definition, project, items: ctx.items, openItem: ctx.openItem });
+  const follow = useReserveFollow({ def: ctx.method?.definition, project, items: ctx.items, openItem: ctx.openItem });
   const o = overview.data;
   if (!o) return null;
   const kinds = closureKinds(o);
