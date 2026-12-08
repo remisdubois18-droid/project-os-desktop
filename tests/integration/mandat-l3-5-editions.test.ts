@@ -119,7 +119,7 @@ describe('mandat-l3-5 — une édition diffusée hors de la méthode ne compte p
     await w.app.call('access.selectAccount', { accountId: camille.id });
   }, 120_000);
 
-  it('diffusion en PDF : `report.list` la nomme ; écran, export BAO-16, indicateurs et point suivant inchangés ; les autres documents comptent', async () => {
+  it('diffusion en PDF : `report.list` la nomme ; écran, indicateurs et point suivant inchangés ; export BAO-16 : lignes inchangées, phrase ajoutée ; les autres documents comptent', async () => {
     const w = await world();
     const before = await screen(w);
     expect(docs(before.progress)).toMatchObject({ total: 2, done: 1, open: 1 });
