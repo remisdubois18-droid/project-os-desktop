@@ -20,6 +20,7 @@ import type { Item, MilestoneDecision } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { TEXT_MAX } from '../domain/fields';
 import { findType, roleField, roleValue } from '../domain/method-model';
+import { compareSemver } from '../domain/semver';
 import { boundedTitle, describeInto, type ItemDraft } from '../raid/treatments';
 import { reserveStatus, type ReserveStatus } from './campaigns';
 import { resolveQualityConfig } from './config';
@@ -58,6 +59,41 @@ export function followTypes(def: MethodDefinition): FollowTypes {
   const actionTypes = def.objectTypes.filter((t) => t.key !== reserveType.key && t.traits.includes('action') && onBoard.has(t.key));
   if (actionTypes.length === 0) return { ok: false, reason: NO_ACTION_TYPE };
   return { ok: true, reserveType, actionTypes };
+}
+
+/**
+ * Version plus récente de la même méthode qui permet le suivi (mandat D-288, tranche CH-RD-M ; décision D-294) : parmi `candidates`,
+ * les définitions de la même clé, de version strictement plus récente que celle de `def`, qui rendent `followTypes(…).ok` ; la plus
+ * récente (comparaison par numéros), ou `null`. Pure : l'appelant donne les versions publiées de l'espace, ou celles de la bibliothèque.
+ */
+export function newerFollowable(def: MethodDefinition, candidates: readonly MethodDefinition[]): MethodDefinition | null {
+  let best: MethodDefinition | null = null;
+  for (const c of candidates) {
+    if (c.key !== def.key || compareSemver(c.version, def.version) <= 0 || !followTypes(c).ok) continue;
+    if (!best || compareSemver(c.version, best.version) > 0) best = c;
+  }
+  return best;
+}
+
+/** Phrase de l'avis quand l'espace a déjà la version éligible : la version, le type et le geste exact de changement de version. */
+export const followableVersionHint = (version: string, typeLabel: string): string =>
+  `La version ${version} de cette méthode a un type « ${typeLabel} » : changez de version depuis l’onglet « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers ${version} », pour suivre vos réserves.`;
+
+/** Phrase de l'avis quand seule la bibliothèque fournie avec Project OS a une version éligible (jamais installée d'office, Q-STU-6). */
+export const LIBRARY_FOLLOWABLE_HINT =
+  'Une version plus récente de cette méthode est fournie avec Project OS : l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ».';
+
+/**
+ * Complément de l'avis d'un projet dont la méthode n'est pas éligible : une version publiée éligible d'abord (geste de changement de
+ * version), sinon une version éligible de la bibliothèque (ajout par l'administrateur), sinon `null` (l'avis d'aujourd'hui, seul).
+ */
+export function followUpgradeHint(def: MethodDefinition, published: readonly MethodDefinition[], library: readonly MethodDefinition[]): string | null {
+  const found = newerFollowable(def, published);
+  if (found) {
+    const t = followTypes(found);
+    return followableVersionHint(found.version, t.ok ? t.reserveType.label : 'Réserve');
+  }
+  return newerFollowable(def, library) ? LIBRARY_FOLLOWABLE_HINT : null;
 }
 
 /**

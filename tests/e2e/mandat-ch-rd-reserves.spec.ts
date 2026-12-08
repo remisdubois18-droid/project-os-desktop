@@ -8,7 +8,7 @@
  * (f) relance : décision et réserves suivies retrouvées ;
  * (c) panne : coupure de `links.create` (espion du canal du pont, côté principal) ; « Relier à nouveau » : un seul élément de
  *     chaque, un seul lien ; (b) « Annuler » : tout passe à la corbeille, liens retirés ;
- * (e) méthode de la bibliothèque (sans type réserve) : avis non modal, aucun élément créé ;
+ * (e) méthode sans type réserve (méthode par phases épinglée en 1.3.0) : avis non modal, aucun élément créé ;
  * (g) clôture avec réserves : la phrase du projet clôturé ; après réouverture, le bouton est offert.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -225,14 +225,14 @@ test('(c)(b) panne de `links.create` → « Relier à nouveau » ; « Annuler »
   await app.close();
 });
 
-test('(e)(g) méthode de la bibliothèque : avis non modal ; clôture avec réserves : phrase, puis bouton après réouverture', async () => {
+test('(e)(g) méthode sans type réserve : avis non modal ; clôture avec réserves : phrase, puis bouton après réouverture', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
   await espace(page, s, 'Reserves bibliotheque');
 
-  // (e) Méthode par phases de la bibliothèque : aucun type réserve.
-  const libId = (await api<{ id: string }>(page, 'projects.create', { name: 'Messagerie fictive', methodKey: 'builtin.phases' })).id;
+  // (e) Méthode par phases épinglée en 1.3.0 : aucun type réserve (la 1.4.0, courante depuis CH-RD-M, D-294, en a un).
+  const libId = (await api<{ id: string }>(page, 'projects.create', { name: 'Messagerie fictive', methodKey: 'builtin.phases', methodVersion: '1.3.0' })).id;
   const countLib = async () => (await api<ItemLite[]>(page, 'items.list', { projectId: libId })).length;
   const before = await countLib();
   await page.getByRole('button', { name: 'Messagerie fictive' }).first().click();
@@ -250,6 +250,7 @@ test('(e)(g) méthode de la bibliothèque : avis non modal ; clôture avec rése
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
   const notice = page.locator('[data-reserve-follow="avis"]');
   await expect(notice).toContainText('La méthode de ce projet n’a pas de type de réserve suivie');
+  await expect(notice).toContainText('La version 1.4.0 de cette méthode a un type « Réserve »'); // CH-RD-M (D-294)
   await expect(page.getByRole('dialog', { name: 'Suivre ces réserves ?' })).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await shot(page, 'mandat-ch-rd-avis');

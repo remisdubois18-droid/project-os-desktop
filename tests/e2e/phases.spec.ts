@@ -60,7 +60,14 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await dialog.getByRole('radio', { name: 'Validé avec réserves' }).check();
   await dialog.getByRole('textbox', { name: 'Réserves' }).fill('Budget à confirmer par la direction');
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
+  // CH-RD-M (D-294) : la méthode par phases 1.4.0 a un type « Réserve » ; la fenêtre s'ouvre d'office. « Ne rien suivre » : rien créé.
+  const follow = page.getByRole('dialog', { name: 'Suivre ces réserves ?' });
+  await expect(follow).toBeVisible();
+  await expect(follow.getByRole('textbox', { name: 'Réserve 1' })).toHaveValue('Budget à confirmer par la direction');
+  await follow.getByRole('button', { name: 'Ne rien suivre' }).click();
+  await expect(follow).toBeHidden();
   await expect(stepper.locator('[aria-current="step"]')).toContainText('Réalisation');
+  await expect(page.locator('.decision-history').getByRole('button', { name: 'Suivre ces réserves…' })).toBeVisible();
   await shot(page, '12-phases');
 
   // Réalisation : une action ouverte → passage par exception justifiée motivée.

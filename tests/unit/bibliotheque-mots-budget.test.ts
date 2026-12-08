@@ -38,14 +38,16 @@ const PAIRES = [
 const entree = (key: string, version: string) => METHOD_LIBRARY.find((e) => e.definition.key === key && e.definition.version === version);
 const exporte = (nom: string) => (lib as unknown as Record<string, MethodDefinition | undefined>)[nom];
 /** Version la plus récente d'une clé avant ce lot (comparaison semver simple). */
-const plusRecente = (key: string, sauf: string) =>
+const comparer = (a: string, b: string) => {
+  const [x, y] = [a.split('.').map(Number), b.split('.').map(Number)];
+  return x[0]! - y[0]! || x[1]! - y[1]! || x[2]! - y[2]!;
+};
+// D-294 : « plus récente » s'entend parmi les versions plus anciennes que la nouvelle (une 2.3.0 et une 1.3.0 existent depuis).
+const plusRecente = (key: string, nouvelle: string) =>
   METHOD_LIBRARY.map((e) => e.definition)
-    .filter((d) => d.key === key && d.version !== sauf)
+    .filter((d) => d.key === key && comparer(d.version, nouvelle) < 0)
     .map((d) => d.version)
-    .sort((a, b) => {
-      const [x, y] = [a.split('.').map(Number), b.split('.').map(Number)];
-      return x[0]! - y[0]! || x[1]! - y[1]! || x[2]! - y[2]!;
-    })
+    .sort(comparer)
     .at(-1);
 
 /** Applique la table (remplacement exact, sensible à la casse) à toutes les chaînes d'une définition ; compte les remplacements. */
@@ -95,11 +97,11 @@ describe('METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS (D-271) : dix versions nouvel
     ]);
   });
 
-  it('chaque clé a exactement une version nouvelle de ce lot ; 36 entrées en tout, les dix nouvelles à la fin', () => {
+  it('chaque clé a exactement une version nouvelle de ce lot ; 46 entrées en tout (D-294 : dix de plus), les dix de ce lot avant les dix de D-294', () => {
     const toutes = [...new Set(METHOD_LIBRARY.map((e) => e.definition.key))].sort();
     expect(toutes).toEqual(PAIRES.map((p) => p[0]).sort());
-    expect(METHOD_LIBRARY).toHaveLength(36);
-    expect(METHOD_LIBRARY.slice(-10).map((e) => `${e.definition.key}@${e.definition.version}`)).toEqual(PAIRES.map(([k, , v]) => `${k}@${v}`));
+    expect(METHOD_LIBRARY).toHaveLength(46);
+    expect(METHOD_LIBRARY.slice(-20, -10).map((e) => `${e.definition.key}@${e.definition.version}`)).toEqual(PAIRES.map(([k, , v]) => `${k}@${v}`));
   });
 
   for (const [key, vSource, vNouvelle, expSource, expNouvelle] of PAIRES) {

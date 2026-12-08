@@ -13,12 +13,17 @@
  *   révision de création, puis retrait des liens posés ; un élément modifié depuis (`CONFLICT`) est gardé avec son lien.
  * - Droits lus sans trace (`decisionFor`) à l'ouverture de la fenêtre seulement ; les appels passent sous le compte de cette
  *   lecture (`callFor`). Le noyau contrôle chaque appel (droits par type compris) : un refus arrête le déroulé, avec son motif.
+ * - Avis non modal d'une méthode non éligible (tranche CH-RD-M, D-294) : le motif, puis la version publiée de la même méthode qui
+ *   porte un type réserve et le geste exact de changement de version, ou, à défaut, la version de la bibliothèque à faire ajouter
+ *   (`followUpgradeHint`, noyau). Versions lues après la décision seulement, jamais au rendu ; aucune écriture.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ApiParams, ApiResult } from '../../core/contracts/api';
 import type { Item, Link, MilestoneDecision, Project } from '../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../core/contracts/method';
 import { projectWritable } from '../../core/domain/project-writable';
+import { compareSemver } from '../../core/domain/semver';
+import { METHOD_LIBRARY } from '../../core/methods/library';
 import { CHAIN_LINK_KIND } from '../../core/raid/treatments';
 import {
   actionFollowDraft,
@@ -28,6 +33,7 @@ import {
   followedFrom,
   followLines,
   followTypes,
+  followUpgradeHint,
   hasUnfollowed,
   latestDecision,
   MAX_RESERVE_LINES,
@@ -36,7 +42,7 @@ import {
   reserveFollowDraft,
   type FollowedReserve,
 } from '../../core/quality/reserve-follow';
-import { callFor, toApiError, type AccountPin } from '../api/client';
+import { call, callFor, toApiError, type AccountPin } from '../api/client';
 import { decisionFor, type Permission } from './permissions';
 import { plural } from './text';
 import { Button, Modal } from './ui';
@@ -701,6 +707,53 @@ export function followAfterDecision(p: {
   return d?.reserves?.trim() && hasUnfollowed(d, followedFrom(p.def, d, p.items)) ? { open: d } : null;
 }
 
+/** Lecture des versions (client de l'interface, ou simulée par un essai). */
+export type MethodsReader = {
+  list: () => Promise<readonly { key: string; version: string; status: string }[]>;
+  get: (key: string, version: string) => Promise<MethodDefinition>;
+};
+const methodsReader: MethodsReader = {
+  list: () => call('methods.list'),
+  get: async (key, version) => (await call('methods.get', { key, version })).definition,
+};
+const LIBRARY_DEFINITIONS: readonly MethodDefinition[] = METHOD_LIBRARY.map((e) => e.definition);
+
+/**
+ * Complément de l'avis (CH-RD-M) : versions publiées de la même clé, plus récentes que celle du projet, lues une fois après la
+ * décision ; puis `followUpgradeHint`. La bibliothèque n'est proposée que pour une version absente de l'espace (une version
+ * présente mais dépréciée ne s'« ajoute » pas). Liste illisible : la bibliothèque seule ; une définition illisible parmi les
+ * versions plus récentes : rien de plus que l'avis (on ne sait pas). Jamais d'erreur à l'écran pour un avis.
+ */
+export async function readUpgradeHint(def: MethodDefinition, read: MethodsReader = methodsReader): Promise<string | null> {
+  let rows: readonly { key: string; version: string; status: string }[];
+  try {
+    rows = await read.list();
+  } catch {
+    return followUpgradeHint(def, [], LIBRARY_DEFINITIONS);
+  }
+  const newer = rows.filter((m) => m.key === def.key && compareSemver(m.version, def.version) > 0);
+  const present = new Set(newer.map((m) => m.version));
+  const got = await Promise.allSettled(newer.filter((m) => m.status === 'published').map((m) => read.get(m.key, m.version)));
+  const published = got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  const library = got.some((r) => r.status === 'rejected') ? [] : LIBRARY_DEFINITIONS.filter((d) => !present.has(d.version) || d.key !== def.key);
+  return followUpgradeHint(def, published, library);
+}
+
+/** Avis non modal : « Réserves non suivies une à une. », le motif, puis le complément s'il y en a un. */
+export function FollowNotice({ notice, hint, onClose }: { notice: string; hint: string | null; onClose: () => void }) {
+  return (
+    <div className="banner banner-info" role="status" data-reserve-follow="avis">
+      <span>
+        Réserves non suivies une à une. {notice}
+        {hint ? <span data-reserve-follow="version"> {hint}</span> : null}
+      </span>{' '}
+      <Button size="sm" onClick={onClose}>
+        Fermer l’avis
+      </Button>
+    </div>
+  );
+}
+
 /** Méthode vide (aucun type) : `followTypes` la dit non éligible. */
 const EMPTY_METHOD = { objectTypes: [], workflows: [], phases: [], views: [] } as unknown as MethodDefinition;
 
@@ -734,6 +787,8 @@ export function useReserveFollow(q: {
   const p = { ...q, def: q.def ?? EMPTY_METHOD, items: q.items ?? [] };
   const [open, setOpen] = useState<MilestoneDecision | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+  const hintToken = useRef(0);
   const types = useMemo(() => followTypes(p.def), [q.def]);
   const writable = projectWritable(p.project);
   const summary = (d: MilestoneDecision, actionsOf?: (reserveId: string) => Item[]) => {
@@ -755,7 +810,14 @@ export function useReserveFollow(q: {
     if (!q.def) return;
     const next = followAfterDecision({ def: p.def, writable, items: p.items, decisions, at });
     if (next?.open) setOpen(next.open);
-    else if (next?.notice) setNotice(next.notice);
+    else if (next?.notice) {
+      setNotice(next.notice);
+      setHint(null);
+      // Le geste nommé n'existe que pour un projet actif (panneau « Version de la méthode ») ; réponse tardive d'un avis fermé ou
+      // remplacé ignorée (jeton).
+      const token = (hintToken.current += 1);
+      if (p.project.status === 'active') void readUpgradeHint(p.def).then((h) => (hintToken.current === token ? setHint(h) : undefined));
+    }
   };
   const dialog =
     open && types.ok ? (
@@ -773,12 +835,15 @@ export function useReserveFollow(q: {
       />
     ) : null;
   const noticeEl = notice ? (
-    <div className="banner banner-info" role="status" data-reserve-follow="avis">
-      <span>Réserves non suivies une à une. {notice}</span>{' '}
-      <Button size="sm" onClick={() => setNotice(null)}>
-        Fermer l’avis
-      </Button>
-    </div>
+    <FollowNotice
+      notice={notice}
+      hint={hint}
+      onClose={() => {
+        setNotice(null);
+        setHint(null);
+        hintToken.current += 1;
+      }}
+    />
   ) : null;
   return { summary, afterDecision, dialog, notice: noticeEl, reason: types.ok ? null : types.reason };
 }

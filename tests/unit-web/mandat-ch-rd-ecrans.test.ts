@@ -13,7 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Item, Link, MilestoneDecision, PhaseOverview, Project } from '../../src/core/contracts/entities';
 import { ApiError } from '../../src/renderer/api/client';
-import { decisionOrigin, followTypes, NO_RESERVE_TYPE } from '../../src/core/quality/reserve-follow';
+import { decisionOrigin, followTypes, LIBRARY_FOLLOWABLE_HINT, NO_RESERVE_TYPE } from '../../src/core/quality/reserve-follow';
 import type { FollowCall } from '../../src/renderer/components/reserve-follow';
 import { item } from '../fixtures/bao14/items';
 import { methodeRecette } from '../fixtures/bao14/methode';
@@ -560,5 +560,89 @@ describe('PhasesTab, clôture : ouverture d’office, résumé, lecture seule', 
     const reopened = renderToStaticMarkup(createElement(ClosurePanel, { ctx: ctx(), project: { id: 'p1', status: 'active', rev: 3 } as Project }));
     expect(reopened).toContain('Suivre ces réserves…');
     expect(reopened).not.toContain(rf.CLOSED_FOLLOW_NOTE);
+  });
+});
+
+/* --------------------------------------------- Tranche CH-RD-M (D-294) : avis d'un projet existant, version éligible */
+
+const lib = await import('../../src/core/methods/library');
+const builtin = await import('../../src/core/methods/builtin');
+
+describe('CH-RD-M : avis non modal d’une méthode non éligible', () => {
+  const p130 = builtin.phasesMethod_1_3_0;
+  const p140 = (builtin as unknown as Record<string, typeof p130>).phasesMethod_1_4_0!;
+  const e220 = lib.etapes_2_2_0;
+  const e230 = (lib as unknown as Record<string, typeof e220>).etapes_2_3_0!;
+  type Row = { key: string; version: string; status: string };
+  /** Lecteur simulé : liste donnée, définitions servies par clé@version ; les appels sont comptés. */
+  const reader = (rows: Row[], defs: (typeof p130)[], fail = false) => {
+    const calls: string[] = [];
+    return {
+      calls,
+      read: {
+        list: async () => {
+          calls.push('methods.list');
+          if (fail) throw new ApiError('FORBIDDEN', 'Lecture refusée.');
+          return rows;
+        },
+        get: async (key: string, version: string) => {
+          calls.push(`methods.get ${key}@${version}`);
+          return defs.find((d) => d.key === key && d.version === version)!;
+        },
+      },
+    };
+  };
+
+  it('version éligible publiée dans l’espace : la version, le type et le geste exact (« Fiche projet », « Examiner la migration vers 1.4.0 »)', async () => {
+    const r = reader(
+      [
+        { key: 'builtin.phases', version: '1.4.0', status: 'published' },
+        { key: 'builtin.phases', version: '1.3.0', status: 'published' },
+        { key: 'builtin.phases', version: '1.0.0', status: 'published' },
+        { key: 'builtin.simple', version: '1.6.0', status: 'published' },
+      ],
+      [p130, p140],
+    );
+    const hint = await rf.readUpgradeHint(p130, r.read);
+    expect(hint).toBe(
+      'La version 1.4.0 de cette méthode a un type « Réserve » : changez de version depuis l’onglet « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers 1.4.0 », pour suivre vos réserves.',
+    );
+    // Seules les versions plus récentes de la même clé sont lues.
+    expect(r.calls).toEqual(['methods.list', 'methods.get builtin.phases@1.4.0']);
+    const html = renderToStaticMarkup(createElement(rf.FollowNotice, { notice: NO_RESERVE_TYPE, hint, onClose: () => undefined }));
+    expect(html).toContain('data-reserve-follow="avis"');
+    expect(html).toContain(`Réserves non suivies une à une. ${NO_RESERVE_TYPE}`);
+    expect(html).toContain('Examiner la migration vers 1.4.0');
+    expect(html).toContain('Fermer l’avis');
+  });
+
+  it('bibliothèque seulement (version éligible non ajoutée à l’espace) : l’avis d’aujourd’hui, plus la phrase de l’administrateur', async () => {
+    const r = reader([{ key: 'pret.etapes', version: '2.2.0', status: 'published' }], [e220]);
+    const hint = await rf.readUpgradeHint(e220, r.read);
+    expect(hint).toBe('Une version plus récente de cette méthode est fournie avec Project OS : l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ».');
+    expect(r.calls).toEqual(['methods.list']);
+    // Une version déjà dans l'espace mais dépréciée n'est pas une cible, et elle ne s'« ajoute » pas : rien de plus que l'avis.
+    const dep = reader([{ key: 'pret.etapes', version: '2.3.0', status: 'deprecated' }], [e230]);
+    expect(await rf.readUpgradeHint(e220, dep.read)).toBeNull();
+    expect(dep.calls).toEqual(['methods.list']);
+    // Une définition plus récente illisible : on ne sait pas, rien de plus que l'avis (jamais la phrase de la bibliothèque à tort).
+    const broken = reader([{ key: 'pret.etapes', version: '2.3.0', status: 'published' }], []);
+    broken.read.get = async () => {
+      throw new ApiError('INTERNAL', 'Coupure simulée.');
+    };
+    expect(await rf.readUpgradeHint(e220, broken.read)).toBeNull();
+    // Lecture refusée : la bibliothèque seule, sans erreur.
+    const refused = reader([], [], true);
+    expect(await rf.readUpgradeHint(e220, refused.read)).toBe(LIBRARY_FOLLOWABLE_HINT);
+  });
+
+  it('aucune version éligible (méthode d’espace) : l’avis d’aujourd’hui, inchangé', async () => {
+    const own = methodeRecette('espace.recette', null);
+    const r = reader([{ key: 'espace.recette', version: own.version, status: 'published' }], [own]);
+    const hint = await rf.readUpgradeHint(own, r.read);
+    expect(hint).toBeNull();
+    const html = renderToStaticMarkup(createElement(rf.FollowNotice, { notice: NO_RESERVE_TYPE, hint, onClose: () => undefined }));
+    expect(html).not.toContain('data-reserve-follow="version"');
+    expect(text(rf.FollowNotice({ notice: NO_RESERVE_TYPE, hint: null, onClose: () => undefined }))).toBe(`Réserves non suivies une à une. ${NO_RESERVE_TYPE} Fermer l’avis`);
   });
 });
