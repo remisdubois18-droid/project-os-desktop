@@ -189,13 +189,47 @@ carte les remet d’accord.
 
 Le tableau Kanban est un **outil de rangement, facultatif**. Sur tous les projets, quelle que soit leur méthode, vous
 **créez, renommez, déplacez et archivez** les colonnes comme vous voulez, pour ce projet seulement et pour toutes les
-personnes qui y travaillent. **Déposer une carte dans une colonne ne change ni son étape, ni l’avancement du projet, ni le
-tableau de bord, ni les rappels, ni les retards** : une colonne nommée « Terminée » n’est qu’une colonne, la carte qui s’y
-trouve n’est pas terminée. Au-dessus des colonnes, une ligne « Vos colonnes : à votre idée. » le rappelle, avec un bouton
-**Pourquoi ?** et le **Menu du tableau** (voir « Menus du tableau et de la colonne »).
+personnes qui y travaillent. **Sauf choix contraire du chef de projet (paragraphe suivant), déposer une carte dans une colonne
+ne change ni son étape, ni l’avancement du projet, ni le tableau de bord, ni les rappels, ni les retards** : une colonne nommée
+« Terminée » n’est qu’une colonne, la carte qui s’y trouve n’est pas terminée. Au-dessus des colonnes, une ligne « Vos
+colonnes : à votre idée. » le rappelle, avec un bouton **Pourquoi ?** et le **Menu du tableau** (voir « Menus du tableau et de
+la colonne »).
+
+**Le statut peut suivre la colonne : au choix du chef de projet, pour son projet.** La première fois que le chef de projet
+(ou un compte qui règle le projet) ouvre un tableau dont les cartes ont des statuts, un bandeau lui demande : « Déplacer une
+carte doit-il changer le statut de l’action et l’avancement du projet ? ». Trois réponses : **Oui, le statut suit la
+colonne**, **Non, le tableau reste un rangement**, **Plus tard** (la question revient à la prochaine ouverture du projet ;
+rien n’est enregistré). Le bandeau ne bloque rien : tant que personne n’a répondu, le tableau reste un rangement. Il montre
+les cartes qui changeraient de colonne avec « Oui » (« 3 cartes rejoindront la colonne de leur statut : A-1, A-4, A-7. ») :
+rien ne change en silence. La réponse vaut pour **tout le projet** et se change ensuite avec **Changer…**, sur la ligne du
+tableau, qui dit le mode (« Déplacer une carte change son statut (choix du chef de projet) » ou l’inverse) ; en revenant à
+« Non », la fenêtre dit quelles cartes reviennent dans la colonne où elles sont rangées. Un compte qui ne règle pas le projet
+(Contributeur, Observateur) ne voit pas la question ; la ligne lui dit le mode choisi.
+
+Avec **Oui**, les **colonnes de départ** (celles qui portent le nom d’un statut de la méthode, créées avec le projet ou à la
+mise à jour) suivent ce statut : une carte s’y affiche dans la colonne de son statut, et la **déposer** (ou **Alt + ←/→**) dans
+la colonne d’un autre statut **change son statut**, exactement comme le volet **Statut** de la fiche — mêmes droits, mêmes
+conditions, commentaire demandé si la méthode l’exige, **Exception justifiée…** avec un motif quand la méthode la permet. Un
+passage que la méthode ne prévoit pas, ou refusé, laisse la carte à sa place et dit pourquoi. Le statut changé se voit
+partout : fiche, liste, tableau de bord, chiffres du point d’avancement, rappels, historique. Changer le statut dans la fiche
+déplace aussi la carte dans la colonne de son statut. Une **colonne que vous avez ajoutée** ne fait que ranger : une carte
+qui y est rangée y reste, quel que soit son statut. **Alt + ↑/↓** ne fait que réordonner. Les **gestes groupés** (« Déplacer
+toutes les cartes », « Choisir des cartes », tri, copie de carte ou de colonne, règles et automatisations, restauration) ne
+changent **jamais** un statut : une carte qui garde son statut reste affichée dans la colonne de son statut. En « Oui », on
+ne crée pas de carte dans la colonne d’un statut autre que le statut de départ (une carte naît au statut de départ). Une
+colonne-statut archivée ne reçoit plus de cartes par statut. Le Kanban ne décide jamais d’une étape ni d’un jalon du projet,
+et la case « Terminé » des cartes sans statuts reste un simple repère. Le choix n’est pas recopié quand on duplique un projet
+(la question est reposée) ; il est gardé quand le projet est clôturé puis rouvert.
+
+**Limites du choix.** Aucune colonne ne suit un statut quand les colonnes ont été créées par **Commencer avec les statuts de
+la méthode**, quand le tableau avait déjà ses propres colonnes avant que les colonnes deviennent libres, ou pour un statut
+ajouté par une nouvelle version de la méthode : le « Pourquoi ? » le dit, et aucune question n’est posée. **En équipe**,
+mettez **tous les postes et le point à jour avant de répondre « Oui »** : un poste plus ancien ignore le choix et garde un
+tableau de rangement (les statuts changés depuis un poste à jour lui arrivent quand même) ; un espace mis à jour ne se rouvre
+plus avec une version plus ancienne, et une version plus ancienne refuse le fichier d’un projet qui porte ce choix.
 
 **Changer le statut d’une carte.** Ouvrez la carte (clic ou Entrée), puis le volet **Statut** de la fiche : un bouton par statut
-permis, les raisons d’un refus, **Exception justifiée…** quand la méthode le permet. La carte garde sa colonne et sa place ; son statut
+permis, les raisons d’un refus, **Exception justifiée…** quand la méthode le permet. En « Non » ou sans réponse, la carte garde sa colonne et sa place (en « Oui », elle rejoint la colonne de son nouveau statut) ; son statut
 est écrit en texte sur la carte (« Statut « En cours » »), pour que la colonne ne soit pas prise pour le statut.
 
 **Régler les colonnes.** L’entrée **Colonnes…** du **Menu du tableau** ouvre une fenêtre : **Renommer**, **Monter**, **Descendre** (boutons, sans

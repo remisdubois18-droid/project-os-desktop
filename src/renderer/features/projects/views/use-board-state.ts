@@ -14,6 +14,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { StateCategory, WorkflowDef } from '../../../../core/contracts/method';
 import { visibleColumns } from '../../../../core/domain/board-archive';
 import { cutColumnName, fixedBoardColumns, freeBoardColumns, validateColumnLabel, type BoardMode } from '../../../../core/domain/board';
+import { effectivePlacements, type StatusLayout } from '../../../../core/domain/board-status';
 import { callFor } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { decisionFor, permissionFor, type Permission } from '../../../components/permissions';
@@ -69,7 +70,13 @@ export function stepColumnNames(workflow: WorkflowDef | null): string[] | null {
 export function withoutArchivedColumns(board: BoardState | null, archived: ReadonlySet<string>): BoardState | null {
   if (!board || archived.size === 0) return board;
   const columns = visibleColumns(board.columns, archived);
-  return { ...board, columns, ...(board.limits ? { limits: board.limits.filter((l) => !archived.has(l.columnKey)) } : {}) };
+  return {
+    ...board,
+    columns,
+    ...(board.limits ? { limits: board.limits.filter((l) => !archived.has(l.columnKey)) } : {}),
+    // l3-6 : une colonne-statut archivée ne reçoit plus de cartes par statut.
+    ...(board.statusColumns ? { statusColumns: board.statusColumns.filter((c) => !archived.has(c.columnId)) } : {}),
+  };
 }
 
 /** Limite de la colonne `key` d'après l'état du tableau (lecture limitée ou copie : aucune). */
@@ -83,7 +90,7 @@ const limitOf = (board: BoardState | null, key: string): { limit: number } | Rec
  * sans rangement est dans la première colonne ; sans colonne, une colonne provisoire « Cartes » porte toutes les cartes. Repli
  * (`limited` ou tableau non lu) : voir l'en-tête.
  */
-export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | null; items: readonly Item[]; board: BoardState | null; limited: boolean; intakeId?: string | null }): BuiltColumns {
+export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | null; items: readonly Item[]; board: BoardState | null; limited: boolean; intakeId?: string | null; status?: StatusLayout | null }): BuiltColumns {
   const { items, board } = args;
   const stateLabels = args.workflow ? Object.fromEntries(args.workflow.states.map((st) => [st.key, st.label])) : {};
   if ((args.limited || !board) && args.mode === 'fixed' && args.workflow) {
@@ -97,7 +104,9 @@ export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | nu
     return { columns, stateLabels };
   }
   const read = args.limited || !board ? null : board;
-  const free = freeBoardColumns(read ? read.columns : [], items, read ? read.placements : [], undefined, read ? (args.intakeId ?? null) : null);
+  // l3-6 (D-293) : en mode « Oui », les rangements effectifs de la règle unique du noyau (la même que le service) ; sinon les rangements lus.
+  const placements = !read ? [] : args.status?.follows ? effectivePlacements(items, read.placements, args.status) : read.placements;
+  const free = freeBoardColumns(read ? read.columns : [], items, placements, undefined, read ? (args.intakeId ?? null) : null);
   const byId = new Map(items.map((i) => [i.id, i]));
   const columns = free.columns.map(
     (c): ViewColumn => ({
@@ -133,6 +142,8 @@ export interface BoardUiState {
   canArrange: boolean;
   /** Le compte peut régler la limite de cartes d'une colonne (D2a). */
   canLimit: boolean;
+  /** l3-6 : le compte peut régler le choix « déplacer une carte change son statut » (droit lu sans trace, projet modifiable). */
+  canChooseStatus: boolean;
   /** Faux jusqu'à la première lecture : l'écran n'affiche pas un tableau sans réglages qui se corrigerait aussitôt. */
   ready: boolean;
   reload: () => void;
@@ -146,13 +157,14 @@ export function useBoardState(ctx: ProjectContext, viewKey: string, mode: BoardM
   // tableau change (notice du genre `board`) ou quand les comptes ou les droits changent.
   const q = useQuery(
     async () => {
-      if (skip) return { read: 'yes' as Permission, arrange: 'no' as Permission, limit: 'no' as Permission, board: null as BoardState | null };
+      if (skip) return { read: 'yes' as Permission, arrange: 'no' as Permission, limit: 'no' as Permission, status: 'no' as Permission, board: null as BoardState | null };
       const decided = await decisionFor('board.get', projectId);
       const read = decided.permission;
-      if (read !== 'yes') return { read, arrange: 'no' as Permission, limit: 'no' as Permission, board: null as BoardState | null };
+      if (read !== 'yes') return { read, arrange: 'no' as Permission, limit: 'no' as Permission, status: 'no' as Permission, board: null as BoardState | null };
       const arrange = await permissionFor('board.createColumn', projectId);
       const limit = await permissionFor('board.setLimit', projectId);
-      return { read, arrange, limit, board: await callFor(decided.account, 'board.get', { projectId, viewKey }) };
+      const status = await permissionFor('board.setStatusChoice', projectId);
+      return { read, arrange, limit, status, board: await callFor(decided.account, 'board.get', { projectId, viewKey }) };
     },
     [projectId, viewKey, mode, skip],
     (notices) => notices.some((n) => (n.entityKind === 'board' && n.projectId === projectId) || n.entityKind.startsWith('access')),
@@ -164,5 +176,6 @@ export function useBoardState(ctx: ProjectContext, viewKey: string, mode: BoardM
   // Prêt dès la première lecture (réussie ou non : une erreur de lecture se replie sur les colonnes de la méthode).
   const ready = skip || q.data !== undefined || q.error !== null;
   const canLimit = limitAccess({ readOnly: readOnly || skip, read: q.data?.read ?? 'yes', limit: q.data?.limit ?? 'no' });
-  return { board: q.data?.board ?? null, limited: access.limited, fallback: access.limited || copy, canArrange: access.canArrange, canLimit, ready, reload: q.reload };
+  const canChooseStatus = !readOnly && !skip && q.data?.read === 'yes' && q.data?.status === 'yes';
+  return { board: q.data?.board ?? null, limited: access.limited, fallback: access.limited || copy, canArrange: access.canArrange, canLimit, canChooseStatus, ready, reload: q.reload };
 }
