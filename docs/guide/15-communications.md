@@ -86,6 +86,8 @@ pas dans « Documents à examiner » (le message dit seulement combien de docume
 nom, tiré de la méthode, peut figurer dans « Ce qui manque », avec la mention « pièce non vérifiable ». Si la lecture échoue
 pour une autre raison (panne), la référence est citée avec « version non lue (la lecture a échoué, réessayez) ».
 
+La relève d’une personne indisponible (Portefeuille, « Charge partagée », voir le [chapitre 7](07-portefeuille.md)) prépare de même un message **par projet**, avec les seules actions reprises dans ce projet ; **Copier** le met dans le presse-papiers, rien n’est envoyé ni enregistré.
+
 ## Envoyer par courriel
 
 À côté de **Copier**, **Envoyer par courriel** ouvre une boîte d’envoi. Le texte envoyé est celui du format
