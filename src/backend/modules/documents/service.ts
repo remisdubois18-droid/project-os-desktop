@@ -2606,8 +2606,11 @@ export class DocumentService {
         : {}),
       counts: once(() => {
         if (!readsEach(live)) return null;
-        // MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : comptes du tableau de bord, éditions diffusées hors de la méthode retirées.
-        const c = computeCockpit(def, items, date, editionsOutOfProgress(def, items, reportEditionsOf(this.s)?.editionIdsOf(project.id) ?? []));
+        // MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : comptes du tableau de bord, éditions diffusées hors de la méthode retirées — si le
+        // compte lit les points du projet (`report.list`, à blanc), comme le tableau de bord ; sinon rien n'est retiré.
+        const editions = reportEditionsOf(this.s);
+        const ids = editions && reads('report.list', { projectId: project.id }) ? editions.editionIdsOf(project.id) : [];
+        const c = computeCockpit(def, items, date, editionsOutOfProgress(def, items, ids));
         return { overdue: c.overdue.length, done: c.progress.reduce((n, p) => n + p.done, 0), open: c.progress.reduce((n, p) => n + p.open, 0) };
       }),
       budget: once((): BudgetTotals | null => {

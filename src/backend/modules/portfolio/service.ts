@@ -602,11 +602,22 @@ export class PortfolioService {
     const cardIds = cards.map((p) => p.id);
     const lastEvents = historyLastKeptOf(this.s)?.lastOf(this.s.actor.id, cardIds) ?? cache.lastEvents(cardIds);
     // MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : éditions diffusées des points hors de la méthode retirées de l'avancement, parmi les
-    // seuls éléments que le compte lit (`items`), règle unique du tableau de bord. Port des points absent : rien n'est retiré.
+    // seuls éléments que le compte lit (`items`), règle unique du tableau de bord. Port des points absent : rien n'est retiré. Relecture
+    // (constat 1) : comme le tableau de bord (`CockpitView`, export BAO-16), seulement si le compte lit les points du projet (`report.list`,
+    // décision à blanc, sans trace ; une décision qui échoue : non) — sinon rien n'est retiré, et le compte n'apprend rien des points.
     const editions = reportEditionsOf(this.s);
+    const readsReports = (projectId: string): boolean => {
+      try {
+        const actor = this.s.actor;
+        const operation = { kind: PORTFOLIO_READ, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
+        return this.s.checkServiceWrite({ operation, action: 'update', method: 'report.list', target: { projectId } }).allowed;
+      } catch {
+        return false;
+      }
+    };
     const rows = seen.map(({ project: p, card, items }) => {
       const def = cache.def(p);
-      const editionIds = editions?.editionIdsOf(p.id) ?? [];
+      const editionIds = editions && readsReports(p.id) ? editions.editionIdsOf(p.id) : [];
       const lastEvent = card ? (lastEvents.get(p.id) ?? null) : null;
       const row = computeProjectRow(
         {
