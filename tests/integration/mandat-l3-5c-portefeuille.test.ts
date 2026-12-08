@@ -7,8 +7,8 @@
  * - Point supprimé : l'édition compte de nouveau. Annexe illisible : rien n'est retiré. Port absent : rien n'est retiré.
  * - Cache : une écriture de l'annexe seule fait recalculer la synthèse.
  * - Export BAO-16 du portefeuille identique avant et après la diffusion.
- * - Accès limité (espace d'équipe simulé, D-291 Q25) : un lecteur partiel n'a d'exclusion que parmi les éléments qu'il lit ; aucun refus
- *   inscrit.
+ * - Accès limité (espace d'équipe simulé, D-291 Q25) : un lecteur partiel n'a d'exclusion que parmi les éléments qu'il lit ; un compte
+ *   qui ne lit pas les points (`report.list`) n'a aucune exclusion, comme à son tableau de bord ; aucun refus inscrit.
  */
 import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -216,6 +216,13 @@ describe('mandat-l3-5c — l’« Avancement global » du Portefeuille ne baisse
     // Véra lit aussi l'édition : elle est retirée de son compte comme de celui de Claire.
     const vera = await as('Véra', [...base, ...[w.plan.item.id, stored.documentId].map((objectId): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } }))]);
     expect(docsOf(vera, w.p.id)).toMatchObject({ done: 1, counted: 1 });
+    // Relecture (constat 1) — Zoé lit le portefeuille et tous les documents, mais pas les points du projet (groupe « Projets ») : rien
+    // n'est retiré, comme à son tableau de bord (`report.list` non accordé), et elle n'apprend rien des points ; aucun refus inscrit.
+    const zoe = await as('Zoé', [
+      { grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'workspace' } },
+      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'document', projectId: w.p.id } },
+    ]);
+    expect(docsOf(zoe, w.p.id)).toMatchObject({ done: 1, counted: 3 });
     // Camille (tout le projet) : l'édition est retirée.
     expect(docsOf(await overview(w), w.p.id)).toMatchObject({ done: 1, counted: 2 });
   }, 120_000);
