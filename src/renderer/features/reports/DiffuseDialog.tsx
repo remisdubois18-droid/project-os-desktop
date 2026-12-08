@@ -4,6 +4,10 @@
  * rangement dans les documents du projet, contrôle de l'empreinte, rattachement au point (`diffuseReport`, `diffuse-steps.ts`). Si le
  * rattachement échoue, la version rangée est gardée et « Réessayer le rattachement » ne rejoue que lui (`retryAttach`). La fenêtre dit
  * où le fichier de ce format sera rangé (relecture B1) et ce qu'un nouveau document change à l'avancement (relecture B2).
+ *
+ * Tranche l3-5b (D-291 Q26 : « Si c'est un document prévu par la méthodologie il compte ») : si un porteur d'un document attendu a déjà
+ * un fichier de ce format, une case propose de ranger l'édition comme sa nouvelle version (décochée par défaut : rien ne change par
+ * rapport à l3-5). Cochée, la fenêtre avertit avant d'écrire (règle de j2) ; le porteur est relu avant l'export.
  */
 import { useState } from 'react';
 import type { ProgressReportSummary, ReportAnnex } from '../../../core/contracts/api/reports';
@@ -23,8 +27,14 @@ import {
   editionProgressText,
   editionType,
   EXPORT_KINDS,
+  carrierChoiceLabel,
+  carrierNotProposedText,
+  carrierPlaceText,
+  carriersFor,
+  carrierWarningText,
   retryAttach,
   type Caller,
+  type CarrierOption,
   type DiffuseOutcome,
   type ExportKind,
 } from './diffuse-steps';
@@ -38,6 +48,7 @@ export function DiffuseDialog({
   report,
   annex,
   versionable,
+  carriers = [],
   onClose,
   caller = call as Caller,
 }: {
@@ -50,22 +61,35 @@ export function DiffuseDialog({
   annex: ReportAnnex | undefined;
   /** Documents du projet qui acceptent encore une version (`documents.list` : ni archivés ni supprimés). */
   versionable: ReadonlySet<string>;
+  /** Tranche l3-5b : porteurs d'un document attendu lus avant tout export (`readCarriers`) ; vide : rien n'est proposé. */
+  carriers?: readonly CarrierOption[] | undefined;
   onClose(): void;
   caller?: Caller;
 }) {
   const [kind, setKind] = useState<ExportKind>('pdf');
   const [step, setStep] = useState<Step>({ kind: 'choose' });
+  const [chosen, setChosen] = useState<string | null>(null);
   const type = editionType(def);
-  const documentId = editionDocument(annex, kind, versionable);
+  const offer = carriersFor(carriers ?? [], kind);
+  // Porteur coché et proposé pour ce format (un changement de format le décoche de fait).
+  const carrier = offer.proposed.find((c) => c.documentId === chosen) ?? null;
+  const documentId = carrier ? carrier.documentId : editionDocument(annex, kind, versionable);
   const day = formatDateFr(report.reportDate);
-  // Tranche l3-5 (D-291 Q26) : la phrase dit la règle — une édition hors de la méthode n'est pas comptée dans l'avancement.
-  const progressText = type ? (documentId ? EDITION_VERSION_PROGRESS_TEXT : editionProgressText(def, type)) : null;
+  // Tranche l3-5 (D-291 Q26) : la phrase dit la règle — une édition hors de la méthode n'est pas comptée dans l'avancement. Porteur
+  // coché (l3-5b) : l'avertissement la remplace.
+  const progressText = !type || carrier ? null : documentId ? EDITION_VERSION_PROGRESS_TEXT : editionProgressText(def, type);
   const running = (what: string) => setStep({ kind: 'running', what });
   const show = (o: DiffuseOutcome) => setStep(o.kind === 'cancelled' ? { kind: 'choose' } : o);
 
   const diffuse = async () => {
     if (!type) return;
-    show(await diffuseReport(caller, { projectId, projectName, report, kind, typeKey: type.key, documentId, sections: () => permittedSections(projectId) }, running));
+    show(
+      await diffuseReport(
+        caller,
+        { projectId, projectName, report, kind, typeKey: type.key, documentId, ...(carrier ? { carrier: { def, title: carrier.title } } : {}), sections: () => permittedSections(projectId) },
+        running,
+      ),
+    );
   };
 
   const footer =
@@ -107,9 +131,35 @@ export function DiffuseDialog({
                 </label>
               ))}
             </fieldset>
-            <p className="small muted" data-diffuse-place={documentId ? 'version' : 'new'}>
-              {editionPlaceText(kind, documentId, type.label)}
+            {offer.proposed.length > 0 && (
+              <div className="report-diffuse-carriers">
+                {offer.proposed.map((c) => (
+                  <label key={c.documentId} className="report-piece-option">
+                    <input
+                      type="checkbox"
+                      checked={carrier?.documentId === c.documentId}
+                      disabled={step.kind !== 'choose'}
+                      data-diffuse-carrier={c.documentId}
+                      onChange={(e) => setChosen(e.target.checked ? c.documentId : null)}
+                    />{' '}
+                    {carrierChoiceLabel(c.title)}
+                  </label>
+                ))}
+              </div>
+            )}
+            {offer.other.map((c) => (
+              <p key={c.documentId} className="small muted" data-diffuse-carrier-other={c.documentId}>
+                {carrierNotProposedText(c.title)}
+              </p>
+            ))}
+            <p className="small muted" data-diffuse-place={carrier ? 'carrier' : documentId ? 'version' : 'new'}>
+              {carrier ? carrierPlaceText(kind, carrier.title) : editionPlaceText(kind, documentId, type.label)}
             </p>
+            {carrier && (
+              <p className="small" role="note" data-diffuse-carrier-warning="">
+                {carrierWarningText(carrier.title)}
+              </p>
+            )}
             {progressText && (
               <p className="small" role="note" data-diffuse-progress="">
                 {progressText}
