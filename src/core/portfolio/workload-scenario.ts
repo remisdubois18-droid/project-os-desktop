@@ -259,7 +259,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
           count += 1;
           slipped.add(hit.item.id);
         }
-        if (count === 0) refused.push({ index, text: `${label} non simulé : aucun élément déplacé n’est lu par votre compte.` });
+        if (count === 0) refused.push({ index, text: `${label} non simulé : aucun élément déplacé de cette unité n’est lu par votre compte.` });
         else applied.push({ index, text: `Glissement simulé aux dates du plan : ${plural(count, 'élément déplacé', 'éléments déplacés')}.`, warning: null });
         return;
       }

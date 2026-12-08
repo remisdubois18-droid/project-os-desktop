@@ -96,8 +96,11 @@ export type SlipLoadAfter =
   | { unit: string; resource: string; state: 'hidden' | 'failed' };
 
 export type SlipOutcome =
-  /** `after` : une entrée par unité (tranche l4-4b) ; `null` : charge partagée d'aujourd'hui non lue, aucune demande faite. */
-  | { kind: 'ok'; result: SlipResult; load: SlipCarriedLoad[] | null; after: SlipLoadAfter[] | null; projectsRead: number }
+  /**
+   * `after` : une entrée par unité (tranche l4-4b) ; `null` : charge partagée d'aujourd'hui non lue (droit), `'failed'` : sa lecture a échoué ;
+   * dans ces deux cas, aucune demande n'est faite.
+   */
+  | { kind: 'ok'; result: SlipResult; load: SlipCarriedLoad[] | null; after: SlipLoadAfter[] | 'failed' | null; projectsRead: number }
   /** Le projet de l'élément de départ n'a pas pu être lu (échec, pas un refus de droit). */
   | { kind: 'failed' };
 
@@ -203,13 +206,14 @@ export async function loadDependencySlip(reads: SlipReads, a: { projectId: strin
   if (!g) return { kind: 'failed' };
   const result = simulateDependencySlip({ startId: a.itemId, workdays: a.workdays, projects: g.projects, links: g.links, failedProjects: g.failed, capped: g.capped });
   let load: SlipCarriedLoad[] | null = null;
-  let after: SlipLoadAfter[] | null = null;
+  let after: SlipLoadAfter[] | 'failed' | null = null;
   if (result.status === 'ok') {
     let w: SharedWorkload | null = null;
     try {
       w = await reads.workload();
     } catch {
       w = null;
+      after = 'failed';
     }
     if (w) {
       const moved = new Set([result.start.itemId, ...result.projects.flatMap((p) => p.moves.map((m) => m.itemId))]);

@@ -53,7 +53,7 @@ const link = (id: string, succ: Item, pred: Item): Link =>
 const team = calendarFor(null, { team: null, people: [], project: null });
 const capacities: SharedCapacity[] = [{ resource: 'Claire', unit: 'j', period: 'week', capacity: 5, updatedAt: '', updatedBy: '' }];
 
-type Opts = { pasteur?: boolean; after?: 'core' | 'hidden' | 'fail' | 'none'; workload?: 'none' };
+type Opts = { pasteur?: boolean; after?: 'core' | 'hidden' | 'fail' | 'none'; workload?: 'none' | 'fail' };
 /** Lectures écrites à la main ; la charge (aujourd'hui et après) est celle du noyau sur les mêmes éléments. */
 function reads(opts: Opts = {}): Reads & { asked: WorkloadScenarioRequest[] } {
   const held: [Project, MethodDefinition, Item[]][] = [
@@ -74,7 +74,10 @@ function reads(opts: Opts = {}): Reads & { asked: WorkloadScenarioRequest[] } {
     links: async (id) => links.filter((l) => l.projectId === id || find(id)[2].some((i) => i.id === l.toId)),
     team: async () => team,
     people: async () => null,
-    workload: async () => (opts.workload === 'none' ? null : today),
+    workload: async () => {
+      if (opts.workload === 'fail') throw new Error('lecture en échec');
+      return opts.workload === 'none' ? null : today;
+    },
     workloadAfter: async (request) => {
       asked.push(request);
       if (opts.after === 'fail') throw new Error('lecture en échec');
@@ -98,7 +101,8 @@ describe('mandat-l4-4b — fenêtre « Simuler un glissement » : charge de chaq
     expect(r.asked).toHaveLength(1);
     expect(r.asked[0]).toMatchObject({ resource: 'Claire', unit: 'j' });
     expect(o.after).toHaveLength(1);
-    const after = o.after![0]!;
+    if (!Array.isArray(o.after)) throw new Error('charge après attendue');
+    const after = o.after[0]!;
     if (after.state !== 'ok') throw new Error('charge après attendue');
     const html = render(createElement(SlipOutcomeView, { outcome: o }));
     // La phrase « non simulée » a disparu.
@@ -149,7 +153,7 @@ describe('mandat-l4-4b — fenêtre « Simuler un glissement » : charge de chaq
       const hidden = okOf(await simulate(reads({ after: mode })));
       expect(hidden.after, mode).toEqual([{ unit: 'j', resource: 'Claire', state: 'hidden' }]);
       const h = block(render(createElement(SlipOutcomeView, { outcome: hidden })));
-      expect(h, mode).toContain('Charge après glissement (j) : non rendue pour votre compte, qui ne lit pas tous les éléments des projets concernés.');
+      expect(h, mode).toContain('Charge après glissement (j) : non rendue pour votre compte, qui ne lit pas la charge partagée ou pas tous les éléments des projets concernés.');
       expect(h, mode).not.toContain('data-scenario="comparaison"');
     }
     const r = reads({ workload: 'none' });
@@ -157,5 +161,11 @@ describe('mandat-l4-4b — fenêtre « Simuler un glissement » : charge de chaq
     expect(unread.after).toBeNull();
     expect(r.asked).toEqual([]);
     expect(block(render(createElement(SlipOutcomeView, { outcome: unread })))).toContain('Charge après glissement non calculée : la charge partagée n’est pas lue par votre compte.');
+    // Lecture de la charge d'aujourd'hui en échec : dite comme un échec, pas comme un droit ; aucune demande.
+    const r2 = reads({ workload: 'fail' });
+    const broken = okOf(await simulate(r2));
+    expect(broken.after).toBe('failed');
+    expect(r2.asked).toEqual([]);
+    expect(block(render(createElement(SlipOutcomeView, { outcome: broken })))).toContain('Charge après glissement non calculée : la lecture de la charge partagée a échoué. Rien n’est écrit ; réessayez.');
   });
 });
