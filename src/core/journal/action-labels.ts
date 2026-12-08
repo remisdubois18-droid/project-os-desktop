@@ -146,6 +146,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'board.columnRestored': 'Colonne restaurée',
   'board.cardMoved': 'Carte déplacée dans une autre colonne',
   'board.intakeSet': 'Colonne des cartes nouvelles choisie',
+  'board.statusChoiceSet': 'Choix du tableau : le statut suit la colonne ou non',
   'board.columnSorted': 'Colonne triée',
   'board.columnCopied': 'Colonne copiée',
   'board.templateSaved': 'Modèle de carte enregistré',

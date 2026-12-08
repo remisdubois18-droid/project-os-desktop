@@ -33,6 +33,8 @@ import { toLink, type LinkRow } from '../core/links';
 import { parseJson } from '../../util/json';
 import { buildEdges, type EdgeContext, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import { historyLastKeptOf } from '../../../core/access/history-last-kept';
+import { reportEditionsOf } from '../../../core/reports/edition-port';
+import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
 import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../../core/timesheets';
@@ -142,6 +144,7 @@ interface ItemRow {
   rev: number;
   deleted_at: string | null;
   phase: string | null;
+  method_element?: string | null;
 }
 
 /** Même construction que `toItem` du noyau (`items.list`) : lecture groupée seulement, aucune règle nouvelle. */
@@ -161,6 +164,8 @@ const toCachedItem = (r: ItemRow): Item => ({
   updatedBy: r.updated_by,
   rev: Number(r.rev),
   deletedAt: r.deleted_at,
+  // Tranche l3-5c : document attendu porté (`isCarrier`), lu par `editionsOutOfProgress` — comme `toItem`, une édition porteuse compte.
+  ...(r.method_element ? { methodElement: r.method_element } : {}),
 });
 
 /** Ligne `project_phases` (même lecture que `PhaseService.rows`, recopiée). */
@@ -596,8 +601,23 @@ export class PortfolioService {
     // peut être celui d'un module non lu ou la trace d'un refus. Hors équipe (`null`) ou sans module `access` : lecture par lot.
     const cardIds = cards.map((p) => p.id);
     const lastEvents = historyLastKeptOf(this.s)?.lastOf(this.s.actor.id, cardIds) ?? cache.lastEvents(cardIds);
+    // MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : éditions diffusées des points hors de la méthode retirées de l'avancement, parmi les
+    // seuls éléments que le compte lit (`items`), règle unique du tableau de bord. Port des points absent : rien n'est retiré. Relecture
+    // (constat 1) : comme le tableau de bord (`CockpitView`, export BAO-16), seulement si le compte lit les points du projet (`report.list`,
+    // décision à blanc, sans trace ; une décision qui échoue : non) — sinon rien n'est retiré, et le compte n'apprend rien des points.
+    const editions = reportEditionsOf(this.s);
+    const readsReports = (projectId: string): boolean => {
+      try {
+        const actor = this.s.actor;
+        const operation = { kind: PORTFOLIO_READ, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
+        return this.s.checkServiceWrite({ operation, action: 'update', method: 'report.list', target: { projectId } }).allowed;
+      } catch {
+        return false;
+      }
+    };
     const rows = seen.map(({ project: p, card, items }) => {
       const def = cache.def(p);
+      const editionIds = editions && readsReports(p.id) ? editions.editionIdsOf(p.id) : [];
       const lastEvent = card ? (lastEvents.get(p.id) ?? null) : null;
       const row = computeProjectRow(
         {
@@ -610,6 +630,7 @@ export class PortfolioService {
           lastEvent,
           lastEventSummary: lastEvent ? this.describeEvent(lastEvent, cache, reads, whole.has(p.id)) : undefined,
           dependencyConflicts: conflictsByProject.get(p.id) ?? 0,
+          progressExcluded: editionIds.length > 0 ? editionsOutOfProgress(def, items, editionIds) : undefined,
         },
         today,
       );

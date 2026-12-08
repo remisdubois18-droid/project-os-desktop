@@ -56,6 +56,13 @@ export interface ProjectInput {
   lastEventSummary?: string | undefined;
   /** Dépendances de ce projet en conflit (voir `dependencies.ts`). */
   dependencyConflicts: number;
+  /**
+   * MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : éléments retirés de l'avancement seul — les éditions diffusées des points qui ne
+   * portent aucun document attendu par la méthode, calculées par l'appelant sur les seuls éléments `items` (règle unique
+   * `editionsOutOfProgress`, `core/reports/edition-progress.ts`). Absent ou vide : la ligne d'avant. Les autres indicateurs (retards,
+   * blocages, décisions…) lisent tous les éléments, comme le tableau de bord (`computeCockpit(…, excluded)`).
+   */
+  progressExcluded?: ReadonlySet<string> | undefined;
 }
 
 const na = <T>(reason: string): Indicator<T> => ({ applicable: false, reason });
@@ -391,7 +398,8 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     const category = st?.category ?? null;
     const open = category === null || category === 'todo' || category === 'active';
 
-    if (slot?.work) {
+    // Tranche l3-5c : même exclusion que `typeProgress(def, items, excluded)` du tableau de bord (équivalence épinglée par les essais).
+    if (slot?.work && !input.progressExcluded?.has(i.id)) {
       const b = progressBuckets.get(i.typeKey) ?? { total: 0, done: 0, cancelled: 0 };
       b.total += 1;
       if (category === 'done') b.done += 1;
@@ -501,7 +509,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
     key: 'progress',
     label: 'Avancement global',
     value: counted ? `${Math.round((done / counted) * 100)} %` : '—',
-    rule: `Éléments terminés sur éléments non annulés, tous projets (${done} sur ${counted}, hors risques et lignes budgétaires) ; même règle que le tableau de bord de chaque projet.`,
+    rule: `Éléments terminés sur éléments non annulés, tous projets (${done} sur ${counted}, hors risques et lignes budgétaires) ; même règle que le tableau de bord de chaque projet. Les éditions diffusées des points ne sont pas comptées quand ce ne sont pas des documents prévus par la méthode.`,
     ...exclusion(notApplicable('progress')),
     projectIds: prog.filter((r) => r.progress.value.counted > 0).map((r) => r.projectId),
   });

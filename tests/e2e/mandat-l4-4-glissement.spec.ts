@@ -5,7 +5,7 @@
  * - la Fibre et, à « École Ferry », les Baies et la Recette repoussées, la réunion « Point d'étape » (jalon) repoussée d'un bloc, le « Relevé »
  *   terminé non déplacé ; « École Jaurès » : le Câblage a assez de marge, il ne bouge pas ;
  * - la fin de chaque projet avant et après ; la source de chaque lien (projet qui le tient, date, auteur, type) ;
- * - la charge que portent aujourd'hui les éléments déplacés (Claire), et « Charge après glissement : non simulée ici ».
+ * - la charge que portent aujourd'hui les éléments déplacés (Claire), puis la charge de chaque personne après le glissement (tranche l4-4b).
  * À la fermeture, rien n'a changé : éléments (`items.get`), dépendances (`portfolio.dependencies`) et charge partagée (`portfolio.workload`).
  * Dates fixes d'octobre 2031 (13 lundi, 17 vendredi, 20 lundi, 24 vendredi, 27 lundi ; aucun jour férié), loin devant le jour de l'essai.
  */
@@ -107,11 +107,12 @@ test('simuler un glissement : la Fibre du Réseau glisse de 3 jours de travail ;
   await expect(baiesLink).toContainText(/lien posé dans le projet École Ferry le \d\d\/\d\d\/\d{4} par Camille \(fin → début, 0 j\)/);
   await expect(baiesLink).toContainText('entre projets');
   await expect(cablageLink).toContainText(/lien posé dans le projet École Jaurès le \d\d\/\d\d\/\d{4} par Camille/);
-  // Charge portée aujourd'hui par les éléments déplacés : Claire (Baies 3 j + Recette 1 j) ; charge après glissement non simulée.
+  // Charge portée aujourd'hui par les éléments déplacés : Claire (Baies 3 j + Recette 1 j) ; puis la charge après glissement (tranche l4-4b).
   const load = dialog.locator('[data-slip="charge"]');
   await expect(load.locator('[data-slip-load="Claire"]')).toHaveText('Claire : 4 j portés par les éléments déplacés');
   await expect(load.locator('[data-slip-load="Marc"]')).toHaveText('Marc : 5 j portés par les éléments déplacés');
-  await expect(load.locator('[data-slip="charge-apres"]')).toHaveText('Charge après glissement : non simulée ici.');
+  await expect(dialog.locator('[data-slip="charge-apres"] [data-scenario-person="Claire"]')).toHaveCount(1);
+  await expect(dialog).not.toContainText('non simulée');
   await result.scrollIntoViewIfNeeded();
   await shot(page, 'mandat-l4-4-01-glissement', { hideNotifications: true });
   await dialog.locator('[data-slip="liens"]').scrollIntoViewIfNeeded();

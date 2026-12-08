@@ -1060,6 +1060,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'board.restoreTemplate': w('Restaurer un modèle de carte archivé', 'items', { kind: 'newItem', project: 'projectId', type: 'typeKey' }),
   // Colonne des cartes nouvelles : un réglage du tableau, comme archiver une colonne (groupe « Projets ») ; la liste des cartes sans rangement est rangée par l'opération.
   'board.setIntakeColumn': w('Choisir la colonne qui reçoit les cartes nouvelles', 'projects', project()),
+  // l3-6 (D-293 Q28) : un réglage du projet, comme la colonne des cartes nouvelles (groupe « Projets ») ; le dépôt lui-même passe par `items.transition`.
+  'board.setStatusChoice': w('Choisir si déplacer une carte change son statut', 'projects', project()),
 
   /* ---------------------------------------------------------------- Étiquettes d'un projet (module `labels`, D2a) */
   // Lire, créer et poser relèvent du groupe « Objets » (le Contributeur crée et pose sans quitter le tableau) ; renommer,

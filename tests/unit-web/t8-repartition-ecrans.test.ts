@@ -11,6 +11,7 @@ import { BoardSpreadSection, SpreadBlockView, buildSpreadTables, type SpreadInpu
 import sectionSource from '../../src/renderer/features/projects/BoardSpreadSection.tsx?raw';
 import cockpitSource from '../../src/renderer/features/projects/CockpitView.tsx?raw';
 import cssSource from '../../src/renderer/features/projects/board-spread.css?raw';
+import { assembleColumns } from '../../src/renderer/features/projects/views/board-columns-view';
 
 const def = BUILTIN_METHODS.find((m) => m.key === 'builtin.board' && m.version === '1.2.0')!;
 const card = (n: number, responsable?: string): Item => ({ id: `c${n}`, ref: `C-${n}`, typeKey: 'carte', title: `Carte ${n}`, state: 'todo', fields: responsable ? { responsable } : {} }) as unknown as Item;
@@ -41,6 +42,21 @@ describe('les trois répartitions', () => {
   it('une carte hors de toute colonne est dite « Dans aucune colonne »', () => {
     const r = buildSpreadTables(input({ columns: [{ id: 'k1', label: 'À faire', cardIds: ['c1'] }] }));
     expect(r.column!.map((x) => [x.name, x.count])).toEqual([['À faire', 1], ['Dans aucune colonne', 3]]);
+  });
+});
+
+describe('l3-6 (D-293) : projet en « Oui », la répartition compte comme le Kanban', () => {
+  it('une carte sans rangement passée « En cours » par la fiche est comptée dans « En cours », pas dans « À faire »', () => {
+    const typed = [{ ...card(1), state: 'doing' }, card(2), card(3)] as Item[];
+    const board = {
+      projectId: 'p', viewKey: 'kanban', mode: 'free' as const, display: [], limits: [], placements: [],
+      columns: [{ id: 'k1', label: 'À faire', rank: '1' }, { id: 'k2', label: 'En cours', rank: '2' }],
+      statusChoice: { followsStatus: true, setAt: '2026-12-08T10:00:00.000Z', setBy: 'Claire' },
+      statusColumns: [{ columnId: 'k1', stateKey: 'todo' }, { columnId: 'k2', stateKey: 'doing' }],
+    };
+    const assembled = assembleColumns({ mode: 'free', workflow: null, items: typed, board, limited: false, archivedColumns: new Set(), hidden: new Set(), intakeId: null });
+    const t = buildSpreadTables(input({ cards: typed, columns: assembled.columns }));
+    expect(t.column!.map((x) => [x.name, x.count])).toEqual([['À faire', 2], ['En cours', 1]]);
   });
 });
 
