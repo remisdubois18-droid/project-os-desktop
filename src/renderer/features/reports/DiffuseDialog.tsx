@@ -23,12 +23,14 @@ import {
   DIFFUSE_NOT_APPROVAL,
   diffuseReport,
   EDITION_VERSION_PROGRESS_TEXT,
-  editionDocument,
   editionPlaceText,
   editionProgressText,
   editionType,
   EXPORT_KINDS,
   carrierChoiceLabel,
+  carrierLockedLabel,
+  carrierWithoutRightText,
+  editionTarget,
   carrierNotProposedText,
   carrierPlaceText,
   carriersFor,
@@ -64,6 +66,7 @@ export function DiffuseDialog({
   annex,
   versionable,
   carriers = [],
+  carrierTitles,
   onClose,
   caller = call as Caller,
 }: {
@@ -78,6 +81,8 @@ export function DiffuseDialog({
   versionable: ReadonlySet<string>;
   /** Tranche l3-5b : porteurs d'un document attendu lus avant tout export (`readCarriers`) ; vide : rien n'est proposé. */
   carriers?: readonly CarrierOption[] | undefined;
+  /** Relance 1 (B1) : titres des porteurs parmi les documents listés, quels que soient les droits (`carrierTitlesOf`). */
+  carrierTitles?: ReadonlyMap<string, string> | undefined;
   onClose(): void;
   caller?: Caller;
 }) {
@@ -89,9 +94,13 @@ export function DiffuseDialog({
   // Porteur coché, gardé tel qu'il a été coché : si une relecture de la fenêtre le retire de la liste (archivé, supprimé ailleurs), il
   // reste coché et affiché — jamais un retour silencieux au nouveau document ; il est relu avant l'export (`checkCarrier`), qui refuse.
   // Un changement de format le décoche (`setChosen(null)`) ; la garde d'extension ci-dessous reste une seconde sûreté.
-  const carrier = chosen && carriersFor([chosen], kind).proposed.length > 0 ? chosen : null;
-  const shown = carrier && !offer.proposed.some((c) => c.documentId === carrier.documentId) ? [...offer.proposed, carrier] : offer.proposed;
-  const documentId = carrier ? carrier.documentId : editionDocument(annex, kind, versionable);
+  // Relance 1 (B1) : rien de coché et dernière édition de ce format dans un porteur — il est repris comme coché (case grisée).
+  const target = editionTarget({ annex, kind, versionable, carriers: carriers ?? [], carrierTitles: carrierTitles ?? new Map(), chosen });
+  const carrier = target.carrier;
+  const locked = target.locked ? target.carrier : null;
+  const choosable = offer.proposed.filter((c) => c.documentId !== locked?.documentId);
+  const shown = carrier && !locked && !choosable.some((c) => c.documentId === carrier.documentId) ? [...choosable, carrier] : choosable;
+  const documentId = target.documentId;
   const day = formatDateFr(report.reportDate);
   // Tranche l3-5 (D-291 Q26) : la phrase dit la règle — une édition hors de la méthode n'est pas comptée dans l'avancement. Porteur
   // coché (l3-5b) : l'avertissement la remplace.
@@ -154,8 +163,13 @@ export function DiffuseDialog({
                 </label>
               ))}
             </fieldset>
-            {shown.length > 0 && (
+            {(shown.length > 0 || locked) && (
               <div className="report-diffuse-carriers">
+                {locked && (
+                  <label className="report-piece-option">
+                    <input type="checkbox" checked disabled readOnly data-diffuse-carrier-locked={locked.documentId} /> {carrierLockedLabel(locked.title)}
+                  </label>
+                )}
                 {shown.map((c) => (
                   <label key={c.documentId} className="report-piece-option">
                     <input
@@ -169,6 +183,11 @@ export function DiffuseDialog({
                   </label>
                 ))}
               </div>
+            )}
+            {target.carrierWithoutRight !== null && (
+              <p className="small" role="note" data-diffuse-carrier-without-right="">
+                {carrierWithoutRightText(target.carrierWithoutRight)}
+              </p>
             )}
             {offer.other.map((c) => (
               <p key={c.documentId} className="small muted" data-diffuse-carrier-other={c.documentId}>
