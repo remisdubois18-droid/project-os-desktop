@@ -9,7 +9,7 @@
  */
 import { NATIVE_LIMITS, type ContentReview, type NativeSheet } from '../../../core/contracts/api/documents';
 import { editSheetXml, requestRecalcOnLoad, sheetHasFormula } from '../../../core/connectors/xlsx-sheet';
-import { cellValues, readSheetGrid, richStringIndexes, SHEET_LOSSES, SheetCellError, type SheetCellContext, type SheetGrid } from '../../../core/spreadsheets/sheet-cells';
+import { cellValues, numberFormatStyles, readSheetGrid, richStringIndexes, SHEET_LOSSES, SheetCellError, type SheetCellContext, type SheetGrid } from '../../../core/spreadsheets/sheet-cells';
 import { depthError, findActiveContent, sizeError } from '../../../core/documents/active-content';
 import { decodeXml, depthExceeds, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, type XmlElement, type XmlNode } from '../../../core/documents/xml';
 import { reviewParagraphs } from '../../../core/documents/content-review';
@@ -331,6 +331,7 @@ function nativeWorkbook(entries: Entry[]): NativeWorkbook {
   const sstText = sst ? partText(sst) : undefined;
   let hidden: Set<string>;
   let rich: Set<number>;
+  let formats: ReturnType<typeof numberFormatStyles> | undefined;
   try {
     hidden = new Set(
       elementsByLocalName(rootElement(parseXml(model.workbookXml)), 'sheet')
@@ -338,10 +339,13 @@ function nativeWorkbook(entries: Entry[]): NativeWorkbook {
         .map((s) => decodeXml(s.attrs.find((a) => a.name === 'name')?.raw ?? '')),
     );
     rich = sstText ? richStringIndexes(sstText) : new Set();
+    const styles = entryByPartName(entries, 'xl/styles.xml');
+    const stylesText = styles ? partText(styles) : undefined;
+    formats = stylesText ? numberFormatStyles(stylesText) : undefined;
   } catch (e) {
     throw nativeInvalid(e instanceof Error ? e.message : String(e));
   }
-  const ctx: SheetCellContext = { strings: model.ctx.strings, rich, dates: model.ctx.dates, date1904: model.ctx.date1904 };
+  const ctx: SheetCellContext = { strings: model.ctx.strings, rich, dates: model.ctx.dates, date1904: model.ctx.date1904, ...(formats ? { formats } : {}) };
   const limits = { rows: NATIVE_LIMITS.rows, columns: NATIVE_LIMITS.columns };
   const grids = model.sheets.map((s) => readSheetGrid({ name: s.name, xml: s.xml, hidden: hidden.has(s.name), tables: sheetTables(entries, s.path) }, ctx, limits));
   return { model, grids };
@@ -398,7 +402,7 @@ export function editNativeWorkbook(entries: Entry[], edits: readonly { sheet: st
     const sheet = model.sheets.find((s) => s.name === name)!;
     let cells: ReturnType<typeof cellValues>;
     try {
-      cells = cellValues(grid, list);
+      cells = cellValues(grid, list, model.ctx.date1904);
     } catch (e) {
       if (e instanceof SheetCellError) throw refuse(`Feuille « ${name} », ${e.message.replace(/^Feuille « [^»]* » : /, '')}`);
       throw e;

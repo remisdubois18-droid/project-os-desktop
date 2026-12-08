@@ -11,7 +11,7 @@
  *   masquée : toute la feuille ;
  * - nombres écrits et saisis à la française (espaces de milliers, virgule décimale), dates au format JJ/MM/AAAA.
  */
-import { columnLetters, dateToSerial, editSheetXml, type XlsxCellEdit } from '../connectors/xlsx-sheet';
+import { columnLetters, columnOfRef, dateToSerial, editSheetXml, parseRange, type XlsxCellEdit } from '../connectors/xlsx-sheet';
 import { parseXml, rootElement, type XmlElement } from '../documents/xml';
 import { readSheet } from '../imports/xlsx';
 
@@ -21,6 +21,8 @@ export interface SheetCellContext {
   rich: ReadonlySet<number>;
   dates: ReadonlySet<number>;
   date1904: boolean;
+  /** Styles au format texte, pourcentage ou fraction (`numberFormatStyles`) ; absent : aucun. */
+  formats?: { text: ReadonlySet<number>; percent: ReadonlySet<number>; fraction: ReadonlySet<number> };
 }
 
 export interface SheetInput {
@@ -51,6 +53,7 @@ export class SheetCellError extends Error {}
 export const SHEET_LOSSES: readonly string[] = [
   'Les résultats des formules ne sont recalculés qu’à l’ouverture dans un tableur (Excel, LibreOffice Calc) : la valeur affichée ici reste l’ancienne.',
   'Les listes de validation ne sont pas contrôlées ici : une valeur hors de la liste est acceptée.',
+  'Les valeurs sont montrées sans leur format d’affichage (monnaie, séparateurs) ; les cellules en pourcentage ou en fraction restent verrouillées.',
   'Seules les valeurs des cellules se modifient ici : formules, mises en forme, lignes, colonnes et fusions sont gardées à l’identique ; un texte saisi est enregistré sans mise en forme par passages.',
 ];
 
@@ -62,6 +65,9 @@ export const LOCK_BOOLEAN = 'valeur logique (VRAI ou FAUX)';
 export const LOCK_ERROR = 'valeur d’erreur du tableur';
 export const LOCK_ISO_DATE = 'date enregistrée au format ISO, gardée telle quelle';
 export const LOCK_DATE_TIME = 'date avec heure';
+export const LOCK_PERCENT = 'nombre affiché en pourcentage : la valeur enregistrée diffère de l’affichage';
+export const LOCK_FRACTION = 'nombre affiché en fraction : la valeur enregistrée diffère de l’affichage';
+export const LOCK_CHART_SHEET = 'feuille de graphique, non modifiable ici';
 
 const localName = (name: string) => (name.includes(':') ? name.slice(name.indexOf(':') + 1) : name);
 const kids = (e: XmlElement, name: string) => e.children.filter((c): c is XmlElement => c.type === 'element' && localName(c.name) === name);
@@ -79,23 +85,38 @@ function descendants(e: XmlElement, name: string): XmlElement[] {
   return out;
 }
 
-function colOf(letters: string): number {
-  let n = 0;
-  for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
-  return n - 1;
-}
-
-/** Référence `B3` → ligne 3, colonne 1 ; `null` si illisible. */
+/** Référence `B3` → ligne 3, colonne 1 ; `null` si illisible (colonne lue par `columnOfRef` de l'écrivain, CH-12). */
 export function parseRef(ref: string): { line: number; col: number } | null {
   const m = /^([A-Z]{1,3})([1-9]\d{0,6})$/.exec(ref);
-  return m ? { line: Number(m[2]), col: colOf(m[1]!) } : null;
+  const col = m ? columnOfRef(m[1]!) : null;
+  return m && col !== null ? { line: Number(m[2]), col } : null;
 }
 
-function parseRange(ref: string): { r1: number; c1: number; r2: number; c2: number } | null {
-  const m = /^\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?$/.exec(ref.toUpperCase());
-  if (!m) return null;
-  const [c1, c2, r1, r2] = [colOf(m[1]!), colOf(m[3] ?? m[1]!), Number(m[2]), Number(m[4] ?? m[2])];
-  return { r1: Math.min(r1, r2), c1: Math.min(c1, c2), r2: Math.max(r1, r2), c2: Math.max(c1, c2) };
+/** Formats de nombre intégrés : texte (`@`), pourcentage, fraction. */
+const BUILTIN_TEXT = new Set([49]);
+const BUILTIN_PERCENT = new Set([9, 10]);
+const BUILTIN_FRACTION = new Set([12, 13]);
+
+/**
+ * Index des styles de cellule (`cellXfs`) dont le format de nombre est le texte, un pourcentage ou une fraction (Doc-G, relance 1 :
+ * une valeur brute « 0,4 » d'une cellule affichée « 40 % » serait mal comprise ; ces cellules sont verrouillées, choix prudent).
+ */
+export function numberFormatStyles(stylesXml: string): { text: Set<number>; percent: Set<number>; fraction: Set<number> } {
+  const out = { text: new Set<number>(), percent: new Set<number>(), fraction: new Set<number>() };
+  const root = rootElement(parseXml(stylesXml));
+  const custom = new Map<number, string>();
+  for (const f of descendants(root, 'numFmt')) custom.set(Number(attrOf(f, 'numFmtId')), attrOf(f, 'formatCode') ?? '');
+  const xfs = descendants(root, 'cellXfs')[0];
+  if (!xfs) return out;
+  kids(xfs, 'xf').forEach((xf, i) => {
+    const id = Number(attrOf(xf, 'numFmtId') ?? 0);
+    // Code sans texte entre guillemets, crochets ni caractères échappés (règle de `isDateFormat`).
+    const code = (custom.get(id) ?? '').replace(/&quot;[^&]*&quot;|"[^"]*"/g, '').replace(/\[[^\]]*\]/g, '').replace(/\\./g, '');
+    if (BUILTIN_TEXT.has(id) || code.trim() === '@') out.text.add(i);
+    else if (BUILTIN_PERCENT.has(id) || code.includes('%')) out.percent.add(i);
+    else if (BUILTIN_FRACTION.has(id) || /[#?0]\s*\/\s*[#?0-9]/.test(code)) out.fraction.add(i);
+  });
+  return out;
 }
 
 /** Index des textes partagés mis en forme par passages (`si` qui porte des `r`). */
@@ -137,6 +158,7 @@ interface CellInfo {
 function classify(info: CellInfo | undefined, text: string, ctx: SheetCellContext): { kind: SheetGridCell['kind']; text: string; locked: string | null } {
   if (!info) return { kind: 'empty', text: '', locked: null };
   const date = ctx.dates.has(info.style);
+  const f = ctx.formats;
   switch (info.type) {
     case 's':
     case 'inlineStr':
@@ -149,6 +171,10 @@ function classify(info: CellInfo | undefined, text: string, ctx: SheetCellContex
     case 'd':
       return { kind: 'date', text, locked: LOCK_ISO_DATE };
     default:
+      // Cellule au format Texte : reçoit toujours du texte (zéros de tête gardés).
+      if (f?.text.has(info.style)) return { kind: 'text', text, locked: null };
+      if (f?.percent.has(info.style)) return { kind: 'number', text: text === '' ? '' : frenchNumber(text), locked: LOCK_PERCENT };
+      if (f?.fraction.has(info.style)) return { kind: 'number', text: text === '' ? '' : frenchNumber(text), locked: LOCK_FRACTION };
       if (text === '') return { kind: date ? 'date' : 'empty', text: '', locked: null };
       if (date) return text.includes(' ') ? { kind: 'date', text, locked: LOCK_DATE_TIME } : { kind: 'date', text: frenchDate(text), locked: null };
       return { kind: 'number', text: frenchNumber(text), locked: null };
@@ -169,6 +195,7 @@ export function readSheetGrid(sheet: SheetInput, ctx: SheetCellContext, limits: 
   } catch {
     return locked('feuille illisible');
   }
+  if (localName(root.name) === 'chartsheet') return locked(LOCK_CHART_SHEET);
   const protection = kids(root, 'sheetProtection')[0];
   // `sheet` vaut « faux » par défaut (schéma OOXML) : seule une feuille dont la protection est active est verrouillée.
   if (protection && ['1', 'true'].includes(attrOf(protection, 'sheet') ?? '0')) return locked('feuille protégée');
@@ -181,7 +208,8 @@ export function readSheetGrid(sheet: SheetInput, ctx: SheetCellContext, limits: 
     return locked('feuille trop grande : modifiable seulement dans un tableur');
   }
   if (read.truncated && !read.blankTail) return tooManyRows;
-  const lastLine = read.records.reduce((m, r) => Math.max(m, r.line), 0);
+  // Dernière ligne qui porte une valeur : une ligne vide mise en forme ne compte pas (même règle que pour les colonnes).
+  const lastLine = read.records.reduce((m, r) => (r.cells.some((c) => c !== '') ? Math.max(m, r.line) : m), 0);
   if (lastLine > limits.rows) return tooManyRows;
 
   // Éléments des cellules (type, style, texte enrichi en ligne), par référence.
@@ -195,7 +223,7 @@ export function readSheetGrid(sheet: SheetInput, ctx: SheetCellContext, limits: 
     let next = 0;
     for (const c of kids(row, 'c')) {
       const ref = attrOf(c, 'r');
-      const col = ref ? colOf(/^[A-Z]{1,3}/.exec(ref.toUpperCase())?.[0] ?? 'A') : next;
+      const col = (ref ? columnOfRef(/^[A-Z]{1,3}/.exec(ref.toUpperCase())?.[0] ?? 'A') : null) ?? next;
       next = col + 1;
       const type = attrOf(c, 't') ?? 'n';
       const v = kids(c, 'v')[0];
@@ -241,13 +269,17 @@ export function readSheetGrid(sheet: SheetInput, ctx: SheetCellContext, limits: 
   return { name: sheet.name, locked: null, columns: width, rows };
 }
 
+const numberMotif = (ref: string) => `Cellule ${ref} : écrivez un nombre à la française (par exemple 1 234,5).`;
+/** Nombre écrit avec un point décimal (« 12.5 », « 1 234.5 ») : refusé, ambigu (choix 6 de la note). */
+const DOT_DECIMAL = /^-?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)\.\d+$/;
+
 /**
  * Valeurs à écrire d'une demande sur une feuille lue par `readSheetGrid` : nombre (saisi à la française) pour une cellule
  * numérique, date (JJ/MM/AAAA) pour une cellule de date, texte sinon ; cellule vide : nombre si la saisie en est un, texte sinon ;
  * `''` vide la cellule (style gardé). Toute la demande est contrôlée : cellule verrouillée, hors de la feuille, visée deux fois,
  * nombre ou date illisibles → `SheetCellError`, rien n'est écrit.
  */
-export function cellValues(grid: SheetGrid, edits: readonly { ref: string; value: string }[]): XlsxCellEdit[] {
+export function cellValues(grid: SheetGrid, edits: readonly { ref: string; value: string }[], date1904 = false): XlsxCellEdit[] {
   if (grid.locked) throw new SheetCellError(`Feuille « ${grid.name} » : ${grid.locked}.`);
   const byRef = new Map(grid.rows.flatMap((r) => r.cells.map((c) => [c.ref, { c, line: r.line }] as const)));
   const seen = new Set<string>();
@@ -263,14 +295,19 @@ export function cellValues(grid: SheetGrid, edits: readonly { ref: string; value
     if (value === '') return { line: at.line, col: at.col, value: '' };
     if (c.kind === 'number') {
       const n = parseFrenchNumber(value);
-      if (n === null) throw new SheetCellError(`Cellule ${e.ref} : écrivez un nombre à la française (par exemple 1 234,5).`);
+      if (n === null) throw new SheetCellError(numberMotif(e.ref));
       return { line: at.line, col: at.col, value: n };
     }
     if (c.kind === 'date') {
-      if (dateToSerial(value.trim(), false) === null) throw new SheetCellError(`Cellule ${e.ref} : écrivez une date existante au format JJ/MM/AAAA (par exemple 15/03/2026).`);
+      const serial = dateToSerial(value.trim(), date1904);
+      // Système 1904 : une date antérieure au 1er janvier 1904 donnerait un numéro de série négatif.
+      if (serial === null || serial < 0) throw new SheetCellError(`Cellule ${e.ref} : écrivez une date existante au format JJ/MM/AAAA (par exemple 15/03/2026).`);
       return { line: at.line, col: at.col, value: value.trim() };
     }
     if (c.kind === 'empty') {
+      // Zéro de tête (« 01234 », « 0612345678 ») : un code, gardé en texte. Point décimal : refusé comme pour un nombre.
+      if (/^-?0\d/.test(value.trim())) return { line: at.line, col: at.col, value };
+      if (DOT_DECIMAL.test(value.trim())) throw new SheetCellError(numberMotif(e.ref));
       const n = parseFrenchNumber(value);
       return { line: at.line, col: at.col, value: n ?? value };
     }

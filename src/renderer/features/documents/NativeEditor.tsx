@@ -251,7 +251,7 @@ function CompareRows({ columns, rows, beforeVersion, afterVersion }: { columns: 
 function NativeLosses({ losses }: { losses: readonly string[] }) {
   return (
     <div className="banner banner-warning small native-losses" role="note" data-native-losses="true">
-      <strong>Avant de modifier dans Project OS : ce qui n’est ni modifié ni gardé ici</strong>
+      <strong>Avant de modifier dans Project OS : ce qui ne se modifie pas ici ou n’est pas gardé</strong>
       <ul>
         {losses.map((l, i) => <li key={i}>{l}</li>)}
       </ul>
