@@ -774,6 +774,20 @@ export function buildExportAnonymizer(
     for (const c of t.columns.filter((x) => PERSON_NAME_COLUMNS.has(x) || PERSON_NAME_TABLE_COLUMNS[t.name]?.has(x))) {
       for (const row of t.rows) orphan(row[c]);
     }
+    // Mandat D-288, tranche v4-suites (F, passage l3-5 P2) : valeurs figées d'un point (`snapshot` : `{ scope, items, frozen }`) —
+    // le responsable de chaque retard (`frozen.overdue[].assignee`, D-290 Q13) peut être un nom saisi à la main, remplacé ensuite dans
+    // l'élément : il n'est écrit nulle part ailleurs et est relevé ici. Lecture tolérante : un cliché illisible ne relève rien.
+    if (t.name === 'progress_reports' && t.columns.includes('snapshot')) {
+      for (const row of t.rows) {
+        if (typeof row.snapshot !== 'string') continue;
+        try {
+          const overdue = (JSON.parse(row.snapshot) as { frozen?: { overdue?: unknown } } | null)?.frozen?.overdue;
+          if (Array.isArray(overdue)) for (const e of overdue) orphan((e as { assignee?: unknown } | null)?.assignee);
+        } catch {
+          // Cliché illisible : rien n'est relevé (le texte reste traité comme les autres colonnes libres).
+        }
+      }
+    }
   }
   // ... et dans les sections structurées : champs `person` des méthodes et positions d'attribution.
   const definitionOf = new Map<string, MethodVersionRecord>();
@@ -805,6 +819,23 @@ export function buildExportAnonymizer(
     orphan(p.decidedBy);
   }
   for (const l of data.links) orphan(l.createdBy);
+  // Mandat D-288, tranche v4-suites (F, suite de l3-5 P2) : valeurs avant et après d'un champ « personne » dans l'historique d'un
+  // élément ou d'un projet (`fields.<clé>`) — un nom saisi puis remplacé n'est plus écrit que là. Élément absent de l'export (purgé) :
+  // sorte inconnue, rien n'est relevé (limite).
+  const itemById = new Map(data.items.map((i) => [i.id, i] as const));
+  const historyPersonKeys = (e: (typeof data.events)[number]): Set<string> => {
+    if (e.entityKind === 'project') return personKeysOf(e.entityId, null);
+    const item = e.entityKind === 'item' ? itemById.get(e.entityId) : undefined;
+    return item ? personKeysOf(item.projectId, item.typeKey) : new Set();
+  };
+  for (const e of data.events) {
+    const keys = e.changes?.some((c) => c.field.startsWith('fields.')) ? historyPersonKeys(e) : null;
+    if (keys && keys.size > 0) {
+      for (const c of e.changes ?? []) {
+        if (c.field.startsWith('fields.') && keys.has(c.field.slice('fields.'.length))) for (const v of [...personFieldValues(c.before as FieldValue), ...personFieldValues(c.after as FieldValue)]) orphan(v);
+      }
+    }
+  }
   for (const e of data.events) {
     orphan(e.actorName);
     // GANTT-LIENS : l'événement « retiré » d'un lien remplacé garde l'auteur du lien (`createdBy`), écrit nulle part ailleurs
