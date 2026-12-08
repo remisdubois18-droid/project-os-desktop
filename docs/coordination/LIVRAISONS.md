@@ -2365,3 +2365,10 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   `ROUTINE_RUN_STATUS_SUCCEEDED` pour les deux. Aucun incident.
 - Complément à ch-rd, tiré à 15:06:05Z puis supprimé (`ROUTINE_RUN_STATUS_SUCCEEDED`) : rouge de la suite unitaire complète
   sur l'assemblage `4aad8936c`, `ui-plural-unique` (pluriel écrit à la main dans `reserve-follow.tsx`), à corriger dans la même relance.
+
+2026-12-08 — **LIV-20261208-V5-INTEG — Mandat D-288 : intégration de la vague 5 et des tranches D-293 (CH-341)**.
+- Branches intégrées : `claude/mandat-l4-5` (`cb1178170`), `claude/mandat-l4-4b` (`def69c75d`), `claude/mandat-l3-5b` (`d199e0124`),
+  `claude/mandat-l3-5c` (`f07aa8546`), `claude/mandat-l3-6` (`22d3b3487`), `claude/mandat-ch-rd` (`4644eb62e`).
+- Assemblage vérifié : `integ-v5b` `46995b46c` (unitaires 11 303, unit-web 5 075, intégration 10 207 + 1 échec nommé, e2e 332 + 1 course
+  d'essai corrigée), puis `bc816f791` (correctif d'essai `d1a-kanban-ordre`, 10 sur 10) ; fusion dans `claude/mandat-autonomie-cp`.
+- Aucune exécution GitHub, aucune branche officielle touchée, aucun fichier `.github/`.
