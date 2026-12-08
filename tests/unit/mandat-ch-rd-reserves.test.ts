@@ -20,6 +20,7 @@ import {
   originKey,
   reserveFollowDraft,
   reserveLines,
+  sourcePhrase,
 } from '../../src/core/quality/reserve-follow';
 import { item } from '../fixtures/bao14/items';
 import { methodeRecette } from '../fixtures/bao14/methode';
@@ -65,6 +66,10 @@ describe('reserveLines', () => {
     expect(reserveLines('A ; B\nC').lines).toEqual(['A ; B', 'C']);
   });
 
+  it('tiret ou astérisque collés au texte : pas une puce', () => {
+    expect(reserveLines('-5 % de remise\n*important* à revoir\n• Puce collée').lines).toEqual(['-5 % de remise', '*important* à revoir', 'Puce collée']);
+  });
+
   it('un nombre de tête sans espace n’est pas une puce ; fins de ligne Windows', () => {
     expect(reserveLines('1.5 jour de retard\r\n2) suite').lines).toEqual(['1.5 jour de retard', 'suite']);
   });
@@ -97,27 +102,15 @@ describe('followTypes', () => {
     }
   });
   it('sans type réserve', () => {
-    expect(followTypes(methodeRecette('k', null))).toEqual({
-      ok: false,
-      reason: NO_RESERVE_TYPE,
-    });
+    expect(followTypes(methodeRecette('k', null))).toEqual({ ok: false, reason: NO_RESERVE_TYPE });
   });
   it('type réserve sans champ de description', () => {
-    expect(followTypes(methodeSuivi('k', { description: false }))).toEqual({
-      ok: false,
-      reason: NO_DESCRIPTION_FIELD,
-    });
+    expect(followTypes(methodeSuivi('k', { description: false }))).toEqual({ ok: false, reason: NO_DESCRIPTION_FIELD });
   });
   it('champ de description calculé : non utilisable', () => {
     const def = methodeSuivi();
-    def.objectTypes.find((x) => x.key === 'reserve')!.fields.find((f) => f.key === 'description')!.formula = {
-      op: 'concat',
-      args: [],
-    } as never;
-    expect(followTypes(def)).toEqual({
-      ok: false,
-      reason: NO_DESCRIPTION_FIELD,
-    });
+    def.objectTypes.find((x) => x.key === 'reserve')!.fields.find((f) => f.key === 'description')!.formula = { op: 'concat', args: [] } as never;
+    expect(followTypes(def)).toEqual({ ok: false, reason: NO_DESCRIPTION_FIELD });
   });
   it('aucun type d’action au tableau', () => {
     const def = methodeSuivi();
@@ -128,12 +121,7 @@ describe('followTypes', () => {
     const def = methodeSuivi();
     const r = def.objectTypes.find((x) => x.key === 'reserve')!;
     r.traits = ['action'];
-    def.views.push({
-      key: 'k2',
-      label: 'Réserves',
-      kind: 'kanban',
-      typeKeys: ['reserve'],
-    });
+    def.views.push({ key: 'k2', label: 'Réserves', kind: 'kanban', typeKeys: ['reserve'] });
     const t = followTypes(def);
     expect(t.ok && t.actionTypes.map((x) => x.key)).toEqual(['action']);
   });
@@ -161,11 +149,7 @@ describe('brouillons et provenance', () => {
   it('réserve : titre = ligne, provenance en description, aucun état choisi', () => {
     const origin = decisionOrigin(d, 'x');
     const r = reserveFollowDraft(t.reserveType, 'Former les agents', origin);
-    expect(r).toEqual({
-      typeKey: 'reserve',
-      title: 'Former les agents',
-      fields: { description: origin },
-    });
+    expect(r).toEqual({ typeKey: 'reserve', title: 'Former les agents', fields: { description: origin } });
     expect(Object.keys(r)).not.toContain('state');
   });
 
@@ -175,9 +159,7 @@ describe('brouillons et provenance', () => {
     expect(a).toEqual({
       typeKey: 'action',
       title: 'Lever la réserve : Former les agents',
-      fields: {
-        description: `Action pour lever la réserve RS-1 « Former les agents ».\n${origin}`,
-      },
+      fields: { description: `Action pour lever la réserve RS-1 « Former les agents ».\n${origin}` },
     });
   });
 });
@@ -193,9 +175,7 @@ describe('followedFrom, followLines, hasUnfollowed', () => {
     const items = [
       mk('r2', 'RS-2', 'Corriger le libellé', decisionOrigin(d, 'point « Mise en production » de l’étape « Recette v2 »')),
       mk('r1', 'RS-1', 'Former les agents', origin),
-      mk('r3', 'RS-3', 'Supprimée', origin, {
-        deletedAt: '2026-12-09T00:00:00.000Z',
-      }),
+      mk('r3', 'RS-3', 'Supprimée', origin, { deletedAt: '2026-12-09T00:00:00.000Z' }),
       mk('r4', 'RS-4', 'Autre', decisionOrigin(decision({ decidedAt: '2026-12-08T12:32:06.000Z' }), 'x')),
       item('a1', 'action', 'a_faire', { description: origin }, { ref: 'A-1', title: 'Lever la réserve : Former les agents' }),
       item('r5', 'reserve', 'levee', { description: origin }, { ref: 'RS-10', title: 'Levée' }),
@@ -221,6 +201,16 @@ describe('followedFrom, followLines, hasUnfollowed', () => {
     expect(hasUnfollowed(decision({ kind: 'approved' }), [])).toBe(false);
   });
 
+  it('ligne modifiée dans la fenêtre : le texte d’origine est écrit dans la description et la ligne reste reconnue', () => {
+    const t = followTypes(def);
+    if (!t.ok) throw new Error(t.reason);
+    const draft = reserveFollowDraft(t.reserveType, 'Former les agents du service paie', origin, 'Former les agents');
+    expect(draft.fields.description).toBe(`${origin}\n${sourcePhrase('Former les agents')}`);
+    expect(reserveFollowDraft(t.reserveType, 'Former les agents', origin, ' former  les agents').fields.description).toBe(origin);
+    const f = followedFrom(def, d, [mk('r1', 'RS-1', draft.title, String(draft.fields.description))]);
+    expect(followLines(d.reserves!, f).lines.map((l) => l.followed?.ref ?? null)).toEqual(['RS-1', null]);
+  });
+
   it('méthode sans type réserve : rien', () => {
     expect(followedFrom(methodeRecette('k', null), d, [mk('r1', 'RS-1', 'x', origin)])).toEqual([]);
   });
@@ -229,33 +219,14 @@ describe('followedFrom, followLines, hasUnfollowed', () => {
 describe('latestDecision', () => {
   it('la plus récente pour l’étape, le point et la nature ; à égalité, l’ordre du noyau (plus récente d’abord)', () => {
     const list = [
-      decision({
-        id: 'x',
-        pointKey: null,
-        decidedAt: '2026-12-08T13:00:00.000Z',
-      }),
+      decision({ id: 'x', pointKey: null, decidedAt: '2026-12-08T13:00:00.000Z' }),
       decision({ id: 'b', decidedAt: '2026-12-08T12:40:00.000Z' }),
       decision({ id: 'a', decidedAt: '2026-12-08T12:40:00.000Z' }),
       decision({ id: 'c', decidedAt: '2026-12-08T12:30:00.000Z' }),
-      decision({
-        id: 'r',
-        kind: 'rejected',
-        decidedAt: '2026-12-08T14:00:00.000Z',
-      }),
+      decision({ id: 'r', kind: 'rejected', decidedAt: '2026-12-08T14:00:00.000Z' }),
     ];
-    expect(
-      latestDecision(list, {
-        phaseKey: 'exigences',
-        pointKey: 'go_mep',
-        kind: 'approved_with_reserves',
-      })?.id,
-    ).toBe('b');
-    expect(
-      latestDecision(list, {
-        phaseKey: 'exigences',
-        kind: 'approved_with_reserves',
-      })?.id,
-    ).toBe('x');
+    expect(latestDecision(list, { phaseKey: 'exigences', pointKey: 'go_mep', kind: 'approved_with_reserves' })?.id).toBe('b');
+    expect(latestDecision(list, { phaseKey: 'exigences', kind: 'approved_with_reserves' })?.id).toBe('x');
     expect(latestDecision(list, { phaseKey: 'autre' })).toBeNull();
   });
 });

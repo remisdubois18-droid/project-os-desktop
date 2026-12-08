@@ -103,7 +103,14 @@ function buttons(node: ReactNode, out: ReactElement<{ onClick?: () => void; chil
   }
   return out;
 }
-const text = (n: ReactNode): string => (Array.isArray(n) ? n.map(text).join('') : isValidElement(n) ? text((n.props as { children?: ReactNode }).children) : n == null || n === false ? '' : String(n));
+const text = (n: ReactNode): string =>
+  Array.isArray(n)
+    ? n.map(text).join('')
+    : isValidElement(n)
+      ? text((n.props as { children?: ReactNode }).children)
+      : n == null || n === false
+        ? ''
+        : String(n);
 
 beforeEach(() => {
   state.calls = [];
@@ -138,7 +145,7 @@ describe('fenêtre « Suivre ces réserves ? »', () => {
   });
 
   it('ligne déjà suivie : décochée, non modifiable, dite', () => {
-    const f = [{ item: followedReserve(), status: 'open' as const }];
+    const f = [{ item: followedReserve(), status: 'open' as const, description: origin }];
     const html = renderToStaticMarkup(createElement(rf.ReserveFollowDialog, props({ followed: f })));
     expect(html).toMatch(/data-followed="RS-1"><input type="checkbox" aria-label="Suivre la réserve 1" disabled=""/);
     expect(html).toMatch(/aria-label="Réserve 1" maxLength="5000" readOnly="" value="Former les agents"/);
@@ -188,6 +195,9 @@ describe('fenêtre « Suivre ces réserves ? »', () => {
     expect(none).toContain(rf.NO_FOLLOW_RIGHT);
     expect(none).not.toContain('Suivre les 3 réserves');
     expect(view({ rights: { create: 'partial', link: 'yes', remove: 'no', unlink: 'no', account: undefined } })).toContain('Suivre les 3 réserves');
+    expect(view({ rights: { create: 'no', link: 'no', remove: 'no', unlink: 'no', account: undefined, error: 'Base fermée.' } })).toContain(
+      'Vos droits n’ont pas pu être lus (Base fermée.) : les réserves restent en texte.',
+    );
     const many = rf.draftLines(Array.from({ length: 22 }, (_, i) => `R${i}`).join('\n'), []);
     expect(view({ lines: many.lines, dropped: many.dropped })).toContain('2 lignes de plus ne sont pas proposées (20 au plus)');
   });
@@ -206,13 +216,27 @@ describe('déroulé ReserveFollowRun', () => {
         throw e;
       }
       seq += 1;
-      if (m === 'items.create') return { id: `i${seq}`, ref: p.typeKey === 'reserve' ? `RS-${seq}` : `A-${seq}`, rev: 1, typeKey: p.typeKey, title: p.title, fields: p.fields } as unknown as Item;
+      if (m === 'items.create')
+        return {
+          id: `i${seq}`,
+          ref: p.typeKey === 'reserve' ? `RS-${seq}` : `A-${seq}`,
+          rev: 1,
+          typeKey: p.typeKey,
+          title: p.title,
+          fields: p.fields,
+        } as unknown as Item;
       if (m === 'links.create') return { id: `l${seq}`, fromId: p.fromId, toId: p.toId, kind: p.kind } as unknown as Link;
       return {} as never;
     }) as FollowCall;
     return Object.assign(f, { call });
   };
-  const input = (lines = ['Former les agents', 'Corriger le libellé']) => ({ projectId: 'p1', reserveType: types.reserveType, actionType: types.actionTypes[0]!, origin, lines });
+  const input = (lines = ['Former les agents', 'Corriger le libellé']) => ({
+    projectId: 'p1',
+    reserveType: types.reserveType,
+    actionType: types.actionTypes[0]!,
+    origin,
+    lines,
+  });
 
   it('rien avant confirmation ; puis réserve → action → lien, pour chaque ligne, dans l’ordre', async () => {
     const f = fake();
@@ -262,7 +286,9 @@ describe('déroulé ReserveFollowRun', () => {
     let s = await run2.create(input());
     expect(s.phase).toBe('stopped');
     expect(s.failed).toMatchObject({ index: 1, step: 'action', error: 'Droit refusé pour ce type.' });
-    const html = renderToStaticMarkup(createElement(rf.FollowOutcome, { snapshot: s, canUndo: true, busy: false, onResume: () => undefined, onUndo: () => undefined }));
+    const html = renderToStaticMarkup(
+      createElement(rf.FollowOutcome, { snapshot: s, canUndo: true, busy: false, onResume: () => undefined, onUndo: () => undefined }),
+    );
     expect(html).toContain('1 réserve suivie ; « Corriger le libellé » n’a pas abouti : Droit refusé pour ce type.');
     expect(html).toContain('>Reprendre<');
     const before = f.calls.length;
@@ -280,7 +306,9 @@ describe('déroulé ReserveFollowRun', () => {
     const run = new rf.ReserveFollowRun(f.call);
     let s = await run.create(input(['Une']));
     expect(s.failed?.step).toBe('link');
-    const html = renderToStaticMarkup(createElement(rf.FollowOutcome, { snapshot: s, canUndo: false, busy: false, onResume: () => undefined, onUndo: () => undefined }));
+    const html = renderToStaticMarkup(
+      createElement(rf.FollowOutcome, { snapshot: s, canUndo: false, busy: false, onResume: () => undefined, onUndo: () => undefined }),
+    );
     expect(html).toContain('Relier à nouveau');
     expect(html).toContain('sont créées, sans lien');
     s = await run.resume();
@@ -308,16 +336,109 @@ describe('déroulé ReserveFollowRun', () => {
       ['links.delete', done.rows[0]!.link!.id, undefined],
     ]);
     expect(s.undo!.kept.map((k) => [k.item.ref, k.why])).toEqual([[kept.ref, rf.KEPT_MODIFIED]]);
-    const html = renderToStaticMarkup(createElement(rf.FollowOutcome, { snapshot: s, canUndo: true, busy: false, onResume: () => undefined, onUndo: () => undefined }));
+    const html = renderToStaticMarkup(
+      createElement(rf.FollowOutcome, { snapshot: s, canUndo: true, busy: false, onResume: () => undefined, onUndo: () => undefined }),
+    );
     expect(html).toContain('3 éléments mis à la corbeille (restaurables)');
     expect(html).toContain('1 lien retiré');
     expect(html).toContain(`${kept.ref} : modifié depuis sa création, gardé avec son lien.`);
   });
 
+  it('pendant les écritures : un compte rendu « en cours » (jamais une alerte) ; la fenêtre ne se ferme pas', async () => {
+    let release: () => void = () => undefined;
+    const call = ((m: string, p: Record<string, unknown>) =>
+      new Promise((resolve) => {
+        release = () => resolve({ id: 'x1', ref: 'RS-9', rev: 1, typeKey: p.typeKey, title: p.title, fields: p.fields });
+      })) as unknown as FollowCall;
+    const run = new rf.ReserveFollowRun(call);
+    const pending = run.create(input(['Une']));
+    expect(run.snapshot.phase).toBe('running');
+    const html = renderToStaticMarkup(
+      createElement(rf.FollowOutcome, { snapshot: run.snapshot, canUndo: true, busy: true, onResume: () => undefined, onUndo: () => undefined }),
+    );
+    expect(html).toContain('role="status"');
+    expect(html).toContain('Enregistrement en cours : aucune réserve suivie sur 1.');
+    expect(html).not.toContain('role="alert"');
+    // Fenêtre rouverte sur ce déroulé (gardé par l'écran) : la croix et Échap ne la ferment pas.
+    const onClose = vi.fn();
+    const store = new Map([['d1', { run, lines: rf.draftLines('Une', []).lines, actionTypeKey: 'action' }]]);
+    renderToStaticMarkup(
+      createElement(rf.ReserveFollowDialog, {
+        projectId: 'p1',
+        decision: decision(),
+        place: 'x',
+        origin,
+        reserveType: types.reserveType,
+        actionTypes: types.actionTypes,
+        followed: [],
+        onClose,
+        store,
+      }),
+    );
+    state.captured.at(-1)!.onClose();
+    expect(onClose).not.toHaveBeenCalled();
+    release();
+    void pending;
+  });
+
+  it('fenêtre rouverte après une panne : même déroulé, « Reprendre » offert, aucune ligne reproposée', async () => {
+    const f = fake();
+    f.fail['items.create'] = new ApiError('INTERNAL', 'Coupure.');
+    const run = new rf.ReserveFollowRun(f.call);
+    await run.create(input(['Une']));
+    const store = new Map([['d1', { run, lines: rf.draftLines('Une', []).lines, actionTypeKey: 'action' }]]);
+    const html = renderToStaticMarkup(
+      createElement(rf.ReserveFollowDialog, {
+        projectId: 'p1',
+        decision: decision(),
+        place: 'x',
+        origin,
+        reserveType: types.reserveType,
+        actionTypes: types.actionTypes,
+        followed: [],
+        onClose: () => undefined,
+        store,
+      }),
+    );
+    expect(html).toContain('« Une » n’a pas abouti : Coupure.');
+    expect(html).toContain('>Reprendre<');
+    expect(html).not.toContain('Suivre la réserve<');
+  });
+
+  it('« Annuler » refusé autrement que par une modification : compte rendu, « Annuler » reste offert ; le nouvel essai ne rejoue pas ce qui est retiré', async () => {
+    const f = fake();
+    const run = new rf.ReserveFollowRun(f.call);
+    const done = await run.create(input(['Une']));
+    let refuse = true;
+    (run as unknown as { call: unknown }).call = (async (m: string, p: { id?: string }) => {
+      if (m === 'items.delete' && p.id === done.rows[0]!.reserve!.id && refuse) throw new ApiError('FORBIDDEN', 'Refusé.');
+      return (f.call as (m: string, p: unknown) => Promise<unknown>)(m, p);
+    }) as unknown;
+    f.calls = [];
+    let s = await run.undo();
+    expect(s.phase).toBe('done');
+    const html = renderToStaticMarkup(
+      createElement(rf.FollowOutcome, { snapshot: s, canUndo: true, busy: false, onResume: () => undefined, onUndo: () => undefined }),
+    );
+    expect(html).toContain('non retiré : Refusé.');
+    expect(html).toContain('>Annuler<');
+    refuse = false;
+    f.calls = [];
+    s = await run.undo();
+    expect(s.phase).toBe('undone');
+    expect(f.calls.map((c) => [c.m, c.p.id])).toEqual([
+      ['items.delete', done.rows[0]!.reserve!.id],
+      ['links.delete', done.rows[0]!.link!.id],
+    ]);
+    expect(s.undo).toMatchObject({ removedLinks: 1, kept: [] });
+    expect(s.undo!.removed).toHaveLength(2);
+  });
+
   it('« Annuler » n’est offert qu’avec les droits de retirer', async () => {
     const f = fake();
     const s = await new rf.ReserveFollowRun(f.call).create(input(['Une']));
-    const html = (canUndo: boolean) => renderToStaticMarkup(createElement(rf.FollowOutcome, { snapshot: s, canUndo, busy: false, onResume: () => undefined, onUndo: () => undefined }));
+    const html = (canUndo: boolean) =>
+      renderToStaticMarkup(createElement(rf.FollowOutcome, { snapshot: s, canUndo, busy: false, onResume: () => undefined, onUndo: () => undefined }));
     expect(html(true)).toContain('>Annuler<');
     expect(html(false)).not.toContain('Annuler');
     expect(html(true)).toMatch(/1 réserve suivie : RS-\d+, reliée à son action au tableau \(A-\d+\)/);
@@ -347,7 +468,9 @@ describe('PhasesTab, clôture : ouverture d’office, résumé, lecture seule', 
     expect(rf.followAfterDecision({ def, writable: true, items: [], decisions: [d], at: { ...at, kind: 'approved' } })).toBeNull();
     expect(rf.followAfterDecision({ def, writable: false, items: [], decisions: [d], at })).toBeNull();
     // Tout est déjà suivi : rien ne s'ouvre.
-    const all = ['Former les agents', 'Corriger le libellé', 'Mettre à jour la doc'].map((t, i) => item(`r${i}`, 'reserve', 'ouverte', { description: origin }, { ref: `RS-${i}`, title: t }));
+    const all = ['Former les agents', 'Corriger le libellé', 'Mettre à jour la doc'].map((t, i) =>
+      item(`r${i}`, 'reserve', 'ouverte', { description: origin }, { ref: `RS-${i}`, title: t }),
+    );
     expect(rf.followAfterDecision({ def, writable: true, items: all, decisions: [d], at })).toBeNull();
   });
 
@@ -391,7 +514,9 @@ describe('PhasesTab, clôture : ouverture d’office, résumé, lecture seule', 
   it('clôture avec réserves : projet clôturé, la phrase ; rouvert, le bouton', () => {
     const closing = decision({ id: 'c1', phaseKey: null, pointKey: null });
     state.closure = { decisions: [closing], checks: [], canClose: true, derogable: false, phasesComplete: true };
-    const closed = renderToStaticMarkup(createElement(ClosurePanel, { ctx: ctx({ status: 'closed' }), project: { id: 'p1', status: 'closed', rev: 2 } as Project }));
+    const closed = renderToStaticMarkup(
+      createElement(ClosurePanel, { ctx: ctx({ status: 'closed' }), project: { id: 'p1', status: 'closed', rev: 2 } as Project }),
+    );
     expect(closed).toContain(rf.CLOSED_FOLLOW_NOTE);
     expect(closed).not.toContain('Suivre ces réserves');
     const reopened = renderToStaticMarkup(createElement(ClosurePanel, { ctx: ctx(), project: { id: 'p1', status: 'active', rev: 3 } as Project }));

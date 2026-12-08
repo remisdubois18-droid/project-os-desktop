@@ -52,17 +52,21 @@ export interface FollowInput {
   origin: string;
   /** Lignes cochées, dans l'ordre, telles que la personne les a laissées. */
   lines: string[];
+  /** Texte d'origine de chaque ligne dans la décision (même ordre) ; absent : le texte de la ligne. */
+  sources?: (string | null)[] | undefined;
 }
 
 export interface FollowRow {
   line: string;
+  /** Texte d'origine de la ligne dans la décision, s'il a été modifié dans la fenêtre. */
+  source: string | null;
   reserve: Item | null;
   action: Item | null;
   link: Link | null;
 }
 
-/** `idle` : rien d'écrit ; `stopped` : arrêté sur une panne ; `done` : tout créé et relié ; `undone` : « Annuler » joué. */
-export type FollowPhase = 'idle' | 'stopped' | 'done' | 'undone';
+/** `idle` : rien d'écrit ; `running` : écritures en cours ; `stopped` : arrêté sur une panne ; `done` : tout créé et relié ; `undone` : « Annuler » joué. */
+export type FollowPhase = 'idle' | 'running' | 'stopped' | 'done' | 'undone';
 
 export interface FollowUndo {
   removed: Item[];
@@ -74,20 +78,11 @@ export interface FollowSnapshot {
   phase: FollowPhase;
   rows: FollowRow[];
   /** Ligne et étape de la panne, et son motif. */
-  failed: {
-    index: number;
-    step: 'reserve' | 'action' | 'link';
-    error: string;
-  } | null;
+  failed: { index: number; step: 'reserve' | 'action' | 'link'; error: string } | null;
   undo: FollowUndo | null;
 }
 
-const IDLE: FollowSnapshot = {
-  phase: 'idle',
-  rows: [],
-  failed: null,
-  undo: null,
-};
+const IDLE: FollowSnapshot = { phase: 'idle', rows: [], failed: null, undo: null };
 export const KEPT_MODIFIED = 'modifié depuis sa création, gardé avec son lien';
 
 /** Suite d'écritures du suivi, sans JSX (essayée seule) ; `onChange` reçoit chaque état. */
@@ -98,8 +93,13 @@ export class ReserveFollowRun {
 
   constructor(
     private readonly call: FollowCall,
-    private readonly onChange: (s: FollowSnapshot) => void = () => undefined,
+    private onChange: (s: FollowSnapshot) => void = () => undefined,
   ) {}
+
+  /** Écouteur de l'état (la fenêtre rouverte reprend le même déroulé, gardé par l'écran). */
+  listen(onChange: (s: FollowSnapshot) => void): void {
+    this.onChange = onChange;
+  }
 
   get snapshot(): FollowSnapshot {
     return this.snap;
@@ -133,62 +133,32 @@ export class ReserveFollowRun {
   /** Va jusqu'au bout depuis l'état présent ; ne recrée jamais une réserve ni une action déjà créées. */
   private async proceed(): Promise<FollowSnapshot> {
     const input = this.input!;
-    this.set({ ...this.snap, phase: 'stopped', failed: null });
+    this.set({ ...this.snap, phase: 'running', failed: null });
     for (let i = 0; i < this.snap.rows.length; i++) {
       const r = this.snap.rows[i]!;
       if (!r.reserve) {
         try {
-          const d = reserveFollowDraft(input.reserveType, r.line, input.origin);
-          this.row(i, {
-            reserve: await this.call('items.create', {
-              projectId: input.projectId,
-              typeKey: d.typeKey,
-              title: d.title,
-              fields: d.fields,
-            }),
-          });
+          const d = reserveFollowDraft(input.reserveType, r.line, input.origin, r.source);
+          this.row(i, { reserve: await this.call('items.create', { projectId: input.projectId, typeKey: d.typeKey, title: d.title, fields: d.fields }) });
         } catch (e) {
-          return this.set({
-            ...this.snap,
-            failed: { index: i, step: 'reserve', error: toApiError(e).message },
-          });
+          return this.set({ ...this.snap, phase: 'stopped', failed: { index: i, step: 'reserve', error: toApiError(e).message } });
         }
       }
       const reserve = this.snap.rows[i]!.reserve!;
       if (!this.snap.rows[i]!.action) {
         try {
           const d = actionFollowDraft(input.actionType, reserve.ref, r.line, input.origin);
-          this.row(i, {
-            action: await this.call('items.create', {
-              projectId: input.projectId,
-              typeKey: d.typeKey,
-              title: d.title,
-              fields: d.fields,
-            }),
-          });
+          this.row(i, { action: await this.call('items.create', { projectId: input.projectId, typeKey: d.typeKey, title: d.title, fields: d.fields }) });
         } catch (e) {
-          return this.set({
-            ...this.snap,
-            failed: { index: i, step: 'action', error: toApiError(e).message },
-          });
+          return this.set({ ...this.snap, phase: 'stopped', failed: { index: i, step: 'action', error: toApiError(e).message } });
         }
       }
       const action = this.snap.rows[i]!.action!;
       if (!this.snap.rows[i]!.link) {
         try {
-          this.row(i, {
-            link: await this.call('links.create', {
-              projectId: input.projectId,
-              fromId: action.id,
-              toId: reserve.id,
-              kind: CHAIN_LINK_KIND,
-            }),
-          });
+          this.row(i, { link: await this.call('links.create', { projectId: input.projectId, fromId: action.id, toId: reserve.id, kind: CHAIN_LINK_KIND }) });
         } catch (e) {
-          return this.set({
-            ...this.snap,
-            failed: { index: i, step: 'link', error: toApiError(e).message },
-          });
+          return this.set({ ...this.snap, phase: 'stopped', failed: { index: i, step: 'link', error: toApiError(e).message } });
         }
       }
     }
@@ -202,15 +172,10 @@ export class ReserveFollowRun {
       if (this.snap.phase === 'idle' || this.snap.phase === 'undone') {
         if (input.lines.length === 0) return this.snap;
         this.input = input;
-        this.set({
-          ...IDLE,
-          rows: input.lines.map((line) => ({
-            line,
-            reserve: null,
-            action: null,
-            link: null,
-          })),
-        });
+        this.gone = new Set();
+        this.removed = [];
+        this.unlinked = new Set();
+        this.set({ ...IDLE, rows: input.lines.map((line, i) => ({ line, source: input.sources?.[i] ?? null, reserve: null, action: null, link: null })) });
       }
       return this.proceed();
     });
@@ -221,58 +186,51 @@ export class ReserveFollowRun {
     return this.once(async () => (this.snap.phase === 'stopped' && this.input ? this.proceed() : this.snap));
   }
 
-  /** « Annuler tout » : corbeille des actions puis des réserves (révision de création), puis retrait des liens dont les deux bouts sont partis. */
+  /**
+   * « Annuler tout » : corbeille des actions puis des réserves (révision de création), puis retrait des liens dont les deux bouts sont
+   * partis. Un élément modifié depuis (`CONFLICT`) est gardé avec son lien ; un autre refus (droit, coupure) laisse « Annuler »
+   * offert pour réessayer, sans rejouer ce qui est déjà retiré.
+   */
   undo(): Promise<FollowSnapshot> {
     return this.once(async () => {
       if (this.snap.phase !== 'done' && this.snap.phase !== 'stopped') return this.snap;
-      const removed: Item[] = [];
       const kept: FollowUndo['kept'] = [];
-      const gone = new Set<string>();
+      let retry = false;
       for (const r of this.snap.rows) {
         for (const it of [r.action, r.reserve]) {
-          if (!it) continue;
+          if (!it || this.gone.has(it.id)) continue;
           try {
             await this.call('items.delete', { id: it.id, rev: it.rev });
-            removed.push(it);
-            gone.add(it.id);
+            this.removed.push(it);
+            this.gone.add(it.id);
           } catch (e) {
             const err = toApiError(e);
-            kept.push({
-              item: it,
-              why: err.code === 'CONFLICT' ? KEPT_MODIFIED : `non retiré : ${err.message}`,
-            });
+            if (err.code !== 'CONFLICT') retry = true;
+            kept.push({ item: it, why: err.code === 'CONFLICT' ? KEPT_MODIFIED : `non retiré : ${err.message}` });
           }
         }
       }
-      let removedLinks = 0;
       for (const r of this.snap.rows) {
-        if (!r.link || !gone.has(r.link.fromId) || !gone.has(r.link.toId)) continue;
+        if (!r.link || this.unlinked.has(r.link.id) || !this.gone.has(r.link.fromId) || !this.gone.has(r.link.toId)) continue;
         try {
           await this.call('links.delete', { id: r.link.id });
-          removedLinks += 1;
+          this.unlinked.add(r.link.id);
         } catch (e) {
-          kept.push({
-            item: r.reserve!,
-            why: `lien non retiré : ${toApiError(e).message}`,
-          });
+          retry = true;
+          kept.push({ item: r.reserve!, why: `lien non retiré : ${toApiError(e).message}` });
         }
       }
-      return this.set({
-        ...this.snap,
-        phase: 'undone',
-        failed: null,
-        undo: { removed, kept, removedLinks },
-      });
+      const undo = { removed: [...this.removed], kept, removedLinks: this.unlinked.size };
+      return this.set({ ...this.snap, phase: retry ? this.snap.phase : 'undone', failed: retry ? this.snap.failed : null, undo });
     });
   }
+
+  private gone = new Set<string>();
+  private removed: Item[] = [];
+  private unlinked = new Set<string>();
 }
 
-const STATUS_WORD = {
-  open: 'ouverte',
-  blocked: 'bloquante',
-  lifted: 'levée',
-  cancelled: 'annulée',
-} as const;
+const STATUS_WORD = { open: 'ouverte', blocked: 'bloquante', lifted: 'levée', cancelled: 'annulée' } as const;
 
 /**
  * Résumé d'une décision dans un historique : « Réserves suivies : RS-1 (ouverte), RS-2 (levée) », les actions reliées si on les
@@ -340,6 +298,8 @@ export interface FollowRights {
   remove: Permission;
   unlink: Permission;
   account: AccountPin;
+  /** Lecture des droits en échec : son motif (aucun droit n'est alors supposé). */
+  error?: string | undefined;
 }
 
 /** Droits du geste, lus sans trace à l'ouverture de la fenêtre (jamais au rendu d'un onglet). */
@@ -347,13 +307,7 @@ export async function readFollowRights(projectId: string): Promise<FollowRights>
   const [create, link, remove, unlink] = await Promise.all(
     ['items.create', 'links.create', 'items.delete', 'links.delete'].map((m) => decisionFor(m, projectId)),
   );
-  return {
-    create: create!.permission,
-    link: link!.permission,
-    remove: remove!.permission,
-    unlink: unlink!.permission,
-    account: create!.account,
-  };
+  return { create: create!.permission, link: link!.permission, remove: remove!.permission, unlink: unlink!.permission, account: create!.account };
 }
 
 /** Le geste est offert : créer et relier ne sont pas refusés d'avance (`partial` : le noyau décide selon le type). */
@@ -362,6 +316,8 @@ export const NO_FOLLOW_RIGHT = 'Votre compte ne peut pas créer d’éléments o
 
 export interface DraftLine {
   text: string;
+  /** Texte de la ligne dans la décision (avant modification). */
+  source: string;
   checked: boolean;
   followed: Item | null;
 }
@@ -369,19 +325,21 @@ export interface DraftLine {
 /** Lignes de départ de la fenêtre : préremplies, cochées sauf celles déjà suivies. */
 export function draftLines(reserves: string, followed: readonly FollowedReserve[]): { lines: DraftLine[]; dropped: number } {
   const { lines, dropped } = followLines(reserves, followed);
-  return {
-    lines: lines.map((l) => ({
-      text: l.text,
-      checked: !l.followed,
-      followed: l.followed,
-    })),
-    dropped,
-  };
+  return { lines: lines.map((l) => ({ text: l.text, source: l.text, checked: !l.followed, followed: l.followed })), dropped };
 }
 
 /** Lignes à créer : cochées, non suivies, non vides (texte de la personne, espaces de bord retirés). */
-export const chosenLines = (lines: readonly DraftLine[]): string[] =>
-  lines.filter((l) => l.checked && !l.followed && l.text.trim() !== '').map((l) => l.text.trim());
+/** Lignes cochées, non suivies, non vides ; une ligne rendue identique à une précédente (casse et espaces ignorés) n'est créée qu'une fois. */
+const chosen = (lines: readonly DraftLine[]): DraftLine[] => {
+  const seen = new Set<string>();
+  return lines.filter((l) => {
+    const k = l.text.toLocaleLowerCase('fr').replace(/\s+/g, ' ').trim();
+    if (!l.checked || l.followed || k === '' || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+};
+export const chosenLines = (lines: readonly DraftLine[]): string[] => chosen(lines).map((l) => l.text.trim());
 
 export interface FollowViewProps {
   place: string;
@@ -424,23 +382,40 @@ export function FollowOutcome({
   onUndo: () => void;
 }) {
   const done = s.rows.filter((r) => r.reserve && r.action && r.link);
+  const undoReport = (u: FollowUndo) => (
+    <>
+      <p>
+        {plural(u.removed.length, 'élément mis à la corbeille', 'éléments mis à la corbeille', 'Aucun élément mis à la corbeille')}
+        {u.removed.length > 0 ? ` (restaurables) : ${refs(u.removed)}` : ''} ; {plural(u.removedLinks, 'lien retiré', 'liens retirés', 'aucun lien retiré')}.
+      </p>
+      {u.kept.map((k) => (
+        <p key={`${k.item.id}-${k.why}`}>
+          {k.item.ref} : {k.why}.
+        </p>
+      ))}
+    </>
+  );
   if (s.phase === 'undone' && s.undo) {
-    const u = s.undo;
     return (
       <div role="status" aria-live="polite" data-reserve-follow="annule">
-        <p>
-          {plural(u.removed.length, 'élément mis à la corbeille', 'éléments mis à la corbeille', 'Aucun élément mis à la corbeille')}
-          {u.removed.length > 0 ? ` (restaurables) : ${refs(u.removed)}` : ''} ; {plural(u.removedLinks, 'lien retiré', 'liens retirés', 'aucun lien retiré')}.
-        </p>
-        {u.kept.map((k) => (
-          <p key={`${k.item.id}-${k.why}`}>
-            {k.item.ref} : {k.why}.
-          </p>
-        ))}
+        {undoReport(s.undo)}
       </div>
     );
   }
   if (s.phase === 'idle') return null;
+  if (s.phase === 'running') {
+    return (
+      <p role="status" aria-live="polite" data-reserve-follow="en-cours">
+        Enregistrement en cours : {plural(done.length, 'réserve suivie', 'réserves suivies', 'aucune réserve suivie')} sur {s.rows.length}.
+      </p>
+    );
+  }
+  // « Annuler » interrompu par un refus autre qu'une modification : le compte rendu, et « Annuler » reste offert pour réessayer.
+  const partialUndo = s.undo && (
+    <div role="alert" data-reserve-follow="annulation-incomplete">
+      {undoReport(s.undo)}
+    </div>
+  );
   const undo = canUndo && (
     <Button size="sm" disabled={busy} onClick={onUndo}>
       Annuler
@@ -453,6 +428,7 @@ export function FollowOutcome({
           {plural(done.length, 'réserve suivie', 'réserves suivies')} : {refs(done.map((r) => r.reserve))}, {done.length > 1 ? 'chacune reliée' : 'reliée'} à
           son action au tableau ({refs(done.map((r) => r.action))}).
         </p>
+        {partialUndo}
         {undo}
       </div>
     );
@@ -475,6 +451,7 @@ export function FollowOutcome({
         {f?.step === 'link' ? 'Relier à nouveau' : 'Reprendre'}
       </Button>{' '}
       {undo}
+      {partialUndo}
     </div>
   );
 }
@@ -509,7 +486,7 @@ export function ReserveFollowView(p: FollowViewProps) {
         {!p.rights && <p className="small muted">Lecture de vos droits…</p>}
         {p.rights && !allowed && (
           <p className="small" role="note" data-reserve-follow="sans-droit">
-            {NO_FOLLOW_RIGHT}
+            {p.rights.error ? `Vos droits n’ont pas pu être lus (${p.rights.error}) : les réserves restent en texte.` : NO_FOLLOW_RIGHT}
           </p>
         )}
         <ol className="reserve-follow-lines" aria-label="Réserves de la décision">
@@ -570,32 +547,40 @@ export interface ReserveFollowDialogProps {
   followed: readonly FollowedReserve[];
   onClose: () => void;
   onOpen?: ((id: string) => void) | undefined;
+  /**
+   * Déroulés gardés par l'écran, par décision : une fenêtre fermée (ou un onglet quitté) sur une panne ou pendant les écritures se
+   * rouvre sur le même déroulé (« Reprendre », « Relier à nouveau », « Annuler »), jamais sur une ligne déjà engagée.
+   */
+  store?: Map<string, KeptRun> | undefined;
 }
 
-/** Fenêtre complète : droits lus à l'ouverture, lignes modifiables, un `ReserveFollowRun` par fenêtre (verrou compris). */
+/** Déroulé gardé pour une décision, avec les lignes telles que la personne les a laissées. */
+export interface KeptRun {
+  run: ReserveFollowRun;
+  lines: DraftLine[];
+  actionTypeKey: string;
+}
+
+/** Fenêtre complète : droits lus à l'ouverture, lignes modifiables, un `ReserveFollowRun` par décision (verrou compris). */
 export function ReserveFollowDialog(p: ReserveFollowDialogProps) {
+  // Déroulé inachevé (panne, ou écritures en cours) : repris tel quel ; achevé ou annulé : nouvelle fenêtre.
+  const [kept] = useState(() => {
+    const k = p.store?.get(p.decision.id);
+    return k && (k.run.snapshot.phase === 'stopped' || k.run.snapshot.phase === 'running' || k.run.busy) ? k : null;
+  });
   const [start] = useState(() => draftLines(p.decision.reserves ?? '', p.followed));
-  const [lines, setLines] = useState<DraftLine[]>(start.lines);
-  const [actionTypeKey, setActionTypeKey] = useState(p.actionTypes[0]!.key);
+  const [lines, setLines] = useState<DraftLine[]>(kept?.lines ?? start.lines);
+  const [actionTypeKey, setActionTypeKey] = useState(kept?.actionTypeKey ?? p.actionTypes[0]!.key);
   const [rights, setRights] = useState<FollowRights | null>(null);
-  const [snapshot, setSnapshot] = useState<FollowSnapshot>(IDLE);
+  const [snapshot, setSnapshot] = useState<FollowSnapshot>(kept?.run.snapshot ?? IDLE);
   const [busy, setBusy] = useState(false);
-  const runRef = useRef<ReserveFollowRun | null>(null);
+  const runRef = useRef<ReserveFollowRun | null>(kept?.run ?? null);
   useEffect(() => {
     let live = true;
+    runRef.current?.listen((s) => live && setSnapshot(s));
     readFollowRights(p.projectId)
       .then((r) => live && setRights(r))
-      .catch(
-        () =>
-          live &&
-          setRights({
-            create: 'no',
-            link: 'no',
-            remove: 'no',
-            unlink: 'no',
-            account: undefined,
-          }),
-      );
+      .catch((e: unknown) => live && setRights({ create: 'no', link: 'no', remove: 'no', unlink: 'no', account: undefined, error: toApiError(e).message }));
     return () => {
       live = false;
     };
@@ -606,6 +591,7 @@ export function ReserveFollowDialog(p: ReserveFollowDialogProps) {
       const call: FollowCall = (m, params) => (callFor as (a: AccountPin, m: unknown, p: unknown) => Promise<never>)(pin, m, params);
       runRef.current = new ReserveFollowRun(call, setSnapshot);
     }
+    p.store?.set(p.decision.id, { run: runRef.current, lines, actionTypeKey });
     return runRef.current;
   };
   const go = (step: (r: ReserveFollowRun) => Promise<FollowSnapshot>) => {
@@ -613,6 +599,11 @@ export function ReserveFollowDialog(p: ReserveFollowDialogProps) {
     if (r.busy) return;
     setBusy(true);
     void step(r).finally(() => setBusy(false));
+  };
+  // Pas de fermeture pendant les écritures (la croix, Échap et « Terminer » attendent la fin de l'étape).
+  const writing = busy || snapshot.phase === 'running' || !!runRef.current?.busy;
+  const close = () => {
+    if (!writing) p.onClose();
   };
   const actionType = p.actionTypes.find((t) => t.key === actionTypeKey) ?? p.actionTypes[0]!;
   return (
@@ -625,7 +616,7 @@ export function ReserveFollowDialog(p: ReserveFollowDialogProps) {
       actionTypeKey={actionTypeKey}
       rights={rights}
       snapshot={snapshot}
-      busy={busy}
+      busy={writing}
       onLine={(i, patch) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)))}
       onActionType={setActionTypeKey}
       onFollow={() =>
@@ -636,13 +627,14 @@ export function ReserveFollowDialog(p: ReserveFollowDialogProps) {
             actionType,
             origin: p.origin,
             lines: chosenLines(lines),
+            sources: chosen(lines).map((l) => (l.text.trim() === l.source ? null : l.source)),
           }),
         )
       }
-      onNothing={p.onClose}
+      onNothing={close}
       onResume={() => go((r) => r.resume())}
       onUndo={() => go((r) => r.undo())}
-      onClose={p.onClose}
+      onClose={close}
       onOpen={p.onOpen}
     />
   );
@@ -674,14 +666,7 @@ export interface ReserveFollowHook {
   /** Résumé et bouton d'une décision (historique) ; `null` pour une décision sans réserves. */
   summary: (d: MilestoneDecision, actionsOf?: (reserveId: string) => Item[]) => ReactNode;
   /** Après un « Validé avec réserves » réussi : ouvre la fenêtre d'office, ou l'avis non modal si la méthode n'est pas éligible. */
-  afterDecision: (
-    decisions: readonly MilestoneDecision[],
-    at: {
-      phaseKey: string | null;
-      pointKey?: string | null;
-      kind: MilestoneDecision['kind'];
-    },
-  ) => void;
+  afterDecision: (decisions: readonly MilestoneDecision[], at: { phaseKey: string | null; pointKey?: string | null; kind: MilestoneDecision['kind'] }) => void;
   /** Fenêtre ouverte, ou rien. */
   dialog: ReactNode;
   /** Avis non modal (méthode non éligible), ou rien. */
@@ -702,12 +687,15 @@ export function useReserveFollow(p: {
 }): ReserveFollowHook {
   const [open, setOpen] = useState<MilestoneDecision | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const store = useRef(new Map<string, KeptRun>()).current;
   const types = useMemo(() => followTypes(p.def), [p.def]);
   const writable = projectWritable(p.project);
   const summary = (d: MilestoneDecision, actionsOf?: (reserveId: string) => Item[]) => {
     if (d.kind !== FOLLOWED_KIND || !d.reserves?.trim() || !types.ok) return null;
     const followed = followedFrom(p.def, d, p.items);
-    const left = hasUnfollowed(d, followed);
+    // Déroulé inachevé (panne) gardé pour cette décision : le bouton reste offert pour le reprendre.
+    const kept = store.get(d.id)?.run;
+    const left = hasUnfollowed(d, followed) || (!!kept && (kept.snapshot.phase === 'stopped' || kept.busy));
     return (
       <FollowSummary
         followed={followed}
@@ -736,21 +724,16 @@ export function useReserveFollow(p: {
         followed={followedFrom(p.def, open, p.items)}
         onClose={() => setOpen(null)}
         onOpen={p.openItem}
+        store={store}
       />
     ) : null;
   const noticeEl = notice ? (
     <div className="banner banner-info" role="status" data-reserve-follow="avis">
-      <span>Réserves non suivies une à une : {notice}</span>{' '}
+      <span>Réserves non suivies une à une. {notice}</span>{' '}
       <Button size="sm" onClick={() => setNotice(null)}>
         Fermer l’avis
       </Button>
     </div>
   ) : null;
-  return {
-    summary,
-    afterDecision,
-    dialog,
-    notice: noticeEl,
-    reason: types.ok ? null : types.reason,
-  };
+  return { summary, afterDecision, dialog, notice: noticeEl, reason: types.ok ? null : types.reason };
 }
