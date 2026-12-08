@@ -98,13 +98,13 @@ const ctx: { items: Item[] } = {
 const termines = (page: string) => /data-measure="termines"[^>]*>([\s\S]*?)<\/dd>/.exec(page)?.[1]?.replace(/<[^>]+>/g, '') ?? '';
 
 function Probe() {
-  const { context } = useCommunicationContext(ctx, { risks: false, minutes: false }, { assignee: null, meetingId: null });
+  const { context } = useCommunicationContext(ctx as never, { risks: false, minutes: false }, { assignee: null, meetingId: null });
   return createElement('output', null, JSON.stringify(context.avancement));
 }
 
 function html(what: 'cockpit' | 'communications'): string {
   Q.next = 0;
-  return renderToStaticMarkup(createElement(ToastProvider, null, what === 'cockpit' ? createElement(CockpitView, { ctx }) : createElement(Probe)));
+  return renderToStaticMarkup(createElement(ToastProvider, null, what === 'cockpit' ? createElement(CockpitView, { ctx: ctx as never }) : createElement(Probe)));
 }
 
 async function settledHtml(what: 'cockpit' | 'communications'): Promise<string> {
