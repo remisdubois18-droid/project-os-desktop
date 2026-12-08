@@ -371,7 +371,8 @@ test('plus de refus, d’exception justifiée ni de commentaire obligatoire au g
   await dragCardToPosition(page, 'A-2', { name: 'Terminée', before: 'A-1' });
   await dragCardToPosition(page, 'A-3', { name: 'Bloquée', bottom: true });
   await expect.poll(() => column(page, 'terminee')).toEqual(['A-2', 'A-1']);
-  expect(await column(page, 'bloquee')).toEqual(['A-3']);
+  // Attente de l'écriture du dernier dépôt : l'aide rend la main au dépôt, avant le rangement écrit (lecture unique avant : course, 1 sur 8).
+  await expect.poll(() => column(page, 'bloquee')).toEqual(['A-3']);
   expect(await column(page, 'a_faire')).toEqual([]);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
