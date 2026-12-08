@@ -238,7 +238,7 @@ glisser) et **Archiver la colonne** ; **+ Ajouter une colonne** est au bout du t
 ni caractère de contrôle ; deux colonnes peuvent porter le même nom (un lecteur d’écran dit alors « 2 sur 5 »). Un tableau
 compte 30 colonnes au plus, **colonnes archivées comprises**. La colonne qui reçoit les cartes nouvelles créées hors du tableau
 (fiche, import, réunion, connecteur, proposition) est, sans réglage, la **première colonne** ; vous pouvez en choisir une autre
-(voir « Archiver une colonne… ») ; elle ne s’archive pas, quelle que soit l’étape de la carte. **Il n’y a plus de « Retirer »** :
+(voir « Archiver une colonne… ») ; elle ne s’archive pas, quelle que soit l’étape de la carte. Une action née d’une réserve apparaît dans la colonne des cartes nouvelles, ou dans la colonne de son statut si le projet l’a choisi. **Il n’y a plus de « Retirer »** :
 « Archiver la colonne » range la colonne **avec ses cartes**, sans rien perdre — son nom, sa place et sa limite de cartes
 restent — et on peut toujours la **restaurer** ; aucune suppression définitive.
 
@@ -1277,13 +1277,21 @@ l’export, le range comme document du projet (le premier type « document » de
 document, la fenêtre le dit), vérifie que le fichier rangé a la même empreinte que le fichier écrit, puis le rattache au point. Ce
 n’est pas une approbation : aucun état, aucun visa ni aucune décision n’est posé. Le document rangé est un document ordinaire,
 créé à l’état initial de son type (« En rédaction » dans les méthodes de la bibliothèque), mais ce n’est **pas un document prévu par
-la méthode** : il **ne compte pas** dans l’encart « Avancement » ni dans les indicateurs, à l’écran, dans l’export du tableau de
-bord et dans les valeurs figées des points suivants ; la fenêtre le rappelle, et sous « Avancement » une phrase le dit (« 1 édition
-diffusée d’un point n’est pas comptée : ce n’est pas un document prévu par la méthode ») ; le fichier exporté du tableau de bord (PDF ou classeur) reprend cette phrase sous le tableau « Avancement », ou, si la lecture des points a échoué, la phrase de l’écran pour ce cas. Seule une édition rangée dans un élément
-qui porte un document attendu par la méthode compterait. Si la lecture des points du projet échoue, rien n’est retiré et
-l’encart le dit. Un point fait avant cette règle garde ses comptes tels qu’ils étaient. Deux endroits comptent encore
-les éditions diffusées, comme un document ordinaire : l’« Avancement global » du **portefeuille** et les nombres d’éléments
-terminés et ouverts repris à la **génération des documents** ; un écart avec l’encart « Avancement » du projet vient de là. Si un point est supprimé, ses éditions
+la méthode** : il **ne compte pas** dans l’**avancement** : ni dans l’encart « Avancement », à l’écran et dans l’export du tableau de
+bord, ni dans les valeurs figées des points suivants (s’il a une échéance dépassée, le tableau de bord le compte encore parmi les retards) ; la fenêtre le rappelle, et sous « Avancement » une phrase le dit (« 1 édition
+diffusée d’un point n’est pas comptée : ce n’est pas un document prévu par la méthode ») ; le fichier exporté du tableau de bord (PDF ou classeur) reprend cette phrase sous le tableau « Avancement », ou, si la lecture des points a échoué, la phrase de l’écran pour ce cas. Si le projet a un document prévu par la méthode qui a déjà un fichier du format choisi (par exemple « Rapport de comité » en Word), la
+fenêtre propose une case « Ranger comme nouvelle version de « Rapport de comité » (document prévu par la méthode) », décochée par
+défaut. Cochée, elle prévient avant d’écrire : la nouvelle version fait apparaître le document dans « Documents à examiner » s’il était
+validé, et si la méthode exige le visa de la version courante, le jalon attendra le visa de cette version. L’édition devient alors la
+nouvelle version de ce document : elle compte dans l’avancement, et aucun document n’est ajouté. Un document prévu par la méthode qui
+n’a pas encore de fichier, ou un fichier d’un autre format, est dit « non proposé ». Si vous diffusez de nouveau le même point dans le
+même format, la fenêtre reprend ce document, case cochée et grisée (« Rangée comme nouvelle version de « Rapport de comité » (déjà
+choisi pour ce point) »), avec le même avertissement ; si votre compte ne peut plus y ranger une version, la fenêtre le dit et range le
+fichier comme nouveau document. Si le document est archivé ou supprimé entre-temps, ou si son fichier a été modifié hors de Project OS
+(ouvert dans Word, par exemple), la diffusion est refusée avant que le fichier ne soit écrit. Si la lecture des points du projet échoue, rien n’est retiré et
+l’encart le dit. Un point fait avant cette règle garde ses comptes tels qu’ils étaient. L’« Avancement global » du **portefeuille** (et la
+ligne du projet) et les nombres d’éléments terminés et ouverts repris à la **génération des documents** appliquent la même règle : ils
+donnent le même nombre que l’encart « Avancement » du projet. Si un point est supprimé, ses éditions
 redeviennent des documents ordinaires et comptent de nouveau. Ne changez l’état de l’édition que si c’est votre décision ; une fois validé, une nouvelle diffusion le fait apparaître dans « Documents à examiner ». Si le rattachement échoue (point modifié entre-temps,
 par exemple), le fichier reste rangé et **Réessayer le rattachement** le rattache sans exporter ni ranger de nouveau. Dans **Voir la
 photographie**, la partie « Éditions diffusées » donne chaque version (fichier, date, début de l’empreinte) et **Consulter** l’ouvre

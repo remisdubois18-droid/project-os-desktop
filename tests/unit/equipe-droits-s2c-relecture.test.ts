@@ -54,8 +54,8 @@ describe('S2c, point 3 : écritures « à confirmer »', () => {
 describe('S2c-1, point 2 : verdicts de la relecture', () => {
   const mine = editOpenedWrites().filter((w) => S2C1_PLACES.has(w.place)).map((w) => w.method);
 
-  it('les 107 écritures ouvertes par la Modification dans les trois places sont toutes relues, avec leur raison', () => {
-    expect(mine).toHaveLength(107);
+  it('les 108 écritures ouvertes par la Modification dans les trois places sont toutes relues, avec leur raison', () => {
+    expect(mine).toHaveLength(108);
     for (const m of mine) expect(typeof PROFILE_EDIT_METHODS[m], m).toBe('string');
   });
 

@@ -26,11 +26,12 @@ const THIRTEEN = [
 // recalée par la coordination à l'intégration, CH-316).
 // 681, « read » 203 et « rubrique documents » 17 : `documents.readNative`, `documents.exportNative` (lectures) et
 // `documents.saveNativeVersion` (rubrique documents) (MANDAT-AUTONOMIE, Doc-A, D-288 ; attente recalée par la coordination, CH-328).
-const TOTAL = 681;
+// 682 et « rubrique pilotage » 60 : l3-6 : `board.setStatusChoice` (MANDAT-AUTONOMIE, D-293 Q28 ; attente recalée par la coordination, CH-341).
+const TOTAL = 682;
 const EXPECTED: Record<string, number> = {
   read: 203,
   'people-names': 1,
-  'rubrique pilotage': 59,
+  'rubrique pilotage': 60,
   'rubrique reunions': 37,
   'rubrique documents': 17,
   'rubrique temps': 8,
