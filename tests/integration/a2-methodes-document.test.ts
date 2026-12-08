@@ -27,7 +27,9 @@ afterEach(() => env.cleanup());
 
 const CASES = [
   { key: 'builtin.simple', from: '1.3.0', to: '1.6.0' },
-  { key: 'builtin.phases', from: '1.0.0', to: '1.3.0' },
+  // ch-rd-m (D-294) : la dernière version de la méthode par phases est la 1.4.0 (type « Réserve ») ; la 1.3.0 reste installée
+  // (`methods.test`) ; passage de la coordination, CH-342.
+  { key: 'builtin.phases', from: '1.0.0', to: '1.4.0' },
   { key: 'builtin.blank', from: '1.0.0', to: '1.1.0' },
 ] as const;
 
