@@ -179,9 +179,10 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
   );
   // Tranche j2b, relance 1 : le nombre de sections « à rédiger » se lit dans une requête à part, après les faits de la preuve ;
   // l'état de la preuve s'affiche sans l'attendre, et un échec de cette lecture ne dit rien.
-  const versionsKey = facts.data ? [...facts.data.details].map(([id, d]) => `${id}:${d.versions.map((v) => `${v.id}${v.intact ? '' : '!'}`).join('.')}:${d.currentVersion}:${d.lastValidatedVersion}`).join(',') : '';
+  const details = wanted.length > 0 ? facts.data?.details : undefined;
+  const versionsKey = details ? [...details].map(([id, d]) => `${id}:${d.versions.map((v) => `${v.id}${v.intact ? '' : '!'}`).join('.')}:${d.currentVersion}:${d.lastValidatedVersion}`).join(',') : '';
   const sectionCounts = useQuery(
-    () => (facts.data ? readCarrierSections(ctx.project.id, wanted, carriers, facts.data.details) : Promise.resolve(new Map<string, CarrierSections>())),
+    () => (details ? readCarrierSections(ctx.project.id, wanted, carriers, details) : Promise.resolve(new Map<string, CarrierSections>())),
     [versionsKey, ctx.project.rev],
     (n) => n.some((x) => x.projectId === ctx.project.id),
   );
