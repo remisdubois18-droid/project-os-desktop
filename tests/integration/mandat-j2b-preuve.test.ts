@@ -33,8 +33,10 @@ vi.mock('../../src/renderer/components/permissions', async (orig) => ({
   callIfAllowed: (m: string, x: unknown) => pont.app.call(m, x),
   permissionFor: async () => 'yes',
 }));
-const { loadVisaPanel, loadVisaSections } = await import('../../src/renderer/features/docreviews/VisaPanel');
-const { readCarrierSections } = await import('../../src/renderer/features/projects/ExpectedDocuments');
+// Chemins tenus dans une variable : le typage des essais (Node) ne suit pas le code d'interface, qui suppose le DOM.
+const ECRANS = { visas: '../../src/renderer/features/docreviews/VisaPanel', attendus: '../../src/renderer/features/projects/ExpectedDocuments' };
+const { loadVisaPanel, loadVisaSections } = (await import(/* @vite-ignore */ ECRANS.visas)) as Souple;
+const { readCarrierSections, readSectionsToWrite } = (await import(/* @vite-ignore */ ECRANS.attendus)) as Souple;
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -234,7 +236,6 @@ describe('j2b (b) — sections « à rédiger » de la Note de cadrage (D-291, Q
     expect(await loadVisaSections(id, pv.id, loaded)).toEqual(new Map());
     expect(await readCarrierSections(id, wanted, [pv as never], new Map([[pv.id, after]]))).toEqual(new Map([[pv.id, { current: 1, counts: new Map() }]]));
     // Même si la version était crue intacte, readNative refuse le fichier altéré : la lecture rend null.
-    const { readSectionsToWrite } = await import('../../src/renderer/features/projects/ExpectedDocuments');
     await expect(app.call('documents.readNative', { documentId: pv.id })).rejects.toBeTruthy();
     expect(await readSectionsToWrite(id, pv.id, { ...after.versions[0]!, intact: true })).toBeNull();
     // L'état de la preuve ne dépend pas de cette lecture.
