@@ -6,20 +6,8 @@
 import { useState } from 'react';
 import { Button, FormField, Modal } from '../../../components/ui';
 import './kanban-status.css';
-import {
-  DEROGATE_BUTTON,
-  DEROGATION_HINT,
-  SUBMIT_COMMENT,
-  SUBMIT_DEROGATION,
-  TRANSITION_CANCEL,
-  TRANSITION_CLOSE,
-  commentLabel,
-  derogationLabel,
-  dialogTitle,
-  notPlanned,
-  refusedTitle,
-  stays,
-} from './kanban-status-messages';
+import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from '../status-texts';
+import { TRANSITION_CANCEL, TRANSITION_CLOSE, dialogTitle, notPlanned, refusedTitle, stays } from './kanban-status-messages';
 
 export type TransitionDialogKind = 'not-planned' | 'refused' | 'failed' | 'comment' | 'derogation';
 

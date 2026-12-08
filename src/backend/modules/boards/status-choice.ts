@@ -14,7 +14,7 @@ import type { BoardStatusChoice } from '../../../core/contracts/api/boards';
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { boardMode } from '../../../core/domain/board';
-import { STATUS_CHOICE_INELIGIBLE, sharedStatusViews, statusChoiceSummary, statusColumnPairs, type StatusColumn, type StatusLayout } from '../../../core/domain/board-status';
+import { STATUS_CHOICE_INELIGIBLE, statusChoiceSummary, statusEligibility, statusColumnPairs, type StatusColumn, type StatusLayout } from '../../../core/domain/board-status';
 import type { WorkspaceSession } from '../../workspace/session';
 import { startColumnId } from './migrations';
 
@@ -67,7 +67,7 @@ export class BoardStatusChoiceService {
       if (!this.s.callInfo().replayed) {
         this.s.projects.assertWritable(project);
         const def = this.s.projects.methodOf(project);
-        if (sharedStatusViews(def, def.views).length === 0) throw new PosError('VALIDATION', STATUS_CHOICE_INELIGIBLE);
+        if (statusEligibility(def, def.views, {}) === 'no-shared-status') throw new PosError('VALIDATION', STATUS_CHOICE_INELIGIBLE);
       }
       const current = readStatusChoice(this.s, project.id);
       if (current && current.followsStatus === p.followsStatus) return { projectId: project.id, statusChoice: current };

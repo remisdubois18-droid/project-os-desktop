@@ -143,6 +143,32 @@ describe('board.setStatusChoice (D-293 Q28)', () => {
   });
 });
 
+describe('espace d’équipe simulé (relance 1) : lire le choix n’inscrit aucun refus', () => {
+  it('Contributrice et Observatrice lisent le tableau et leurs droits sans trace ; régler le choix leur est refusé', async () => {
+    const { app, projet } = await setup();
+    await setChoice(app, projet.id, true);
+    await app.call('access.enableTeam', { confirm: true, accountName: 'Claire' });
+    const role = (name: string, fromPreset: string) => call(app, 'access.createRole', { name, fromPreset });
+    const contribution = await role('Contribution', 'contributeur');
+    const observation = await role('Observation', 'observateur');
+    const marie = await app.call('access.createAccount', { name: 'Marie Martin' });
+    const olga = await app.call('access.createAccount', { name: 'Olga' });
+    await call(app, 'access.assign', { accountId: marie.id, roleId: contribution.id, scope: { kind: 'workspace' } });
+    await call(app, 'access.assign', { accountId: olga.id, roleId: observation.id, scope: { kind: 'workspace' } });
+    const denials = () => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
+    const before = denials();
+    for (const account of [marie, olga]) {
+      await app.call('access.selectAccount', { accountId: account.id });
+      const mine = await call(app, 'access.myPermissions', { projectId: projet.id });
+      expect(JSON.stringify(mine)).toBeTruthy();
+      expect((await call(app, 'board.get', { projectId: projet.id, viewKey: VIEW })).statusChoice).toMatchObject({ followsStatus: true, setBy: 'Testeur' });
+    }
+    expect(denials()).toBe(before);
+    await rejected(setChoice(app, projet.id, false), 'FORBIDDEN');
+    expect(rows(app)).toEqual([{ project_id: projet.id, follows_status: 1, set_by: 'Testeur' }]);
+  });
+});
+
 describe('fichier du projet', () => {
   it('la table voyage avec le projet ; une ligne forgée refuse le fichier entier', async () => {
     kit = await hostileKit();

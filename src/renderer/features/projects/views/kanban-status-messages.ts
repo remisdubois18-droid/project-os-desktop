@@ -4,6 +4,8 @@
  * « transition », « rang », « clé », « identifiant »…), pluriels par `plural`, jamais « (s) ».
  */
 import { plural } from '../../../components/text';
+/** Libellés communs à la fiche et au tableau (N5) : une seule source, `status-texts.ts`. */
+export { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from '../status-texts';
 
 const list = (refs: readonly string[]): string => refs.join(', ');
 
@@ -50,12 +52,6 @@ export const notPlanned = (ref: string, from: string, to: string, column: string
   `${ref} ne peut pas passer de « ${from} » à « ${to} » : la méthode ne prévoit pas ce passage. La carte reste dans « ${column} ».`;
 export const refusedTitle = (ref: string, to: string): string => `${ref} ne peut pas passer à « ${to} » :`;
 export const stays = (column: string): string => `La carte reste dans « ${column} ».`;
-export const DEROGATE_BUTTON = 'Exception justifiée…';
-export const commentLabel = (optionLabel: string): string => `Commentaire pour « ${optionLabel} »`;
-export const derogationLabel = (optionLabel: string): string => `Motif de l’exception justifiée (« ${optionLabel} »)`;
-export const DEROGATION_HINT = 'L’exception justifiée et les conditions non remplies seront tracées dans l’historique.';
-export const SUBMIT_COMMENT = 'Confirmer';
-export const SUBMIT_DEROGATION = 'Passer avec une exception justifiée';
 export const TRANSITION_CANCEL = 'Annuler';
 export const TRANSITION_CLOSE = 'Fermer';
 export const dialogTitle = (ref: string, to: string): string => `${ref} : passer à « ${to} »`;
@@ -63,4 +59,10 @@ export const dialogTitle = (ref: string, to: string): string => `${ref} : passer
 export const statusMoved = (ref: string, stateLabel: string, position: number, total: number, column: string): string =>
   `${ref} passe à « ${stateLabel} » ; position ${position} sur ${total} dans « ${column} ».`;
 export const statusFailed = (ref: string, reason: string, column: string): string => `${ref} n’a pas changé de statut : ${reason} La carte reste dans « ${column} ».`;
-export const statusNotPlaced = (reason: string): string => `Statut changé ; la carte n’a pas pu être rangée : ${reason}`;
+export const statusNotPlaced = (ref: string, stateLabel: string, reason: string): string =>
+  `${ref} passe à « ${stateLabel} » ; statut changé, mais la carte n’a pas pu être rangée : ${reason}`;
+
+/* --------------------------------------------------------------------------------------- Gestes groupés en « Oui » (D-66) */
+/** Cartes rangées par un geste groupé dans une colonne-statut d'un autre statut : elles gardent leur statut et restent dans sa colonne. */
+export const groupedKept = (n: number, column: string): string =>
+  `${plural(n, 'carte rangée', 'cartes rangées')} dans « ${column} » ; ${n > 1 ? 'elles gardent leur statut et restent dans la colonne de leur statut' : 'elle garde son statut et reste dans la colonne de son statut'}.`;
