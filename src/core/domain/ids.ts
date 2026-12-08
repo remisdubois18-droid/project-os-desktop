@@ -1,6 +1,8 @@
 /** Plus grande valeur de départ du compteur d'une milliseconde : 11 bits sur 12, la moitié haute reste de la marge. */
 const COUNTER_START_MAX = 0x7ff;
 const COUNTER_MAX = 0xfff;
+/** Plus grand horodatage sur 48 bits : au-delà, il serait tronqué et l'ordre rompu. */
+const MS_MAX = 2 ** 48 - 1;
 
 /** Dernier horodatage écrit et dernier compteur, pour ce processus (jamais persistés). */
 let lastMs = -1;
@@ -22,13 +24,13 @@ export function newId(now: number = Date.now()): string {
   globalThis.crypto.getRandomValues(bytes);
   const randomCounter = ((bytes[6]! << 8) | bytes[7]!) & COUNTER_START_MAX;
   const asked = Math.floor(now);
-  let ms = Number.isFinite(asked) && asked > 0 ? asked : 0;
+  let ms = Number.isFinite(asked) && asked > 0 ? Math.min(asked, MS_MAX) : 0;
   let counter: number;
   if (ms > lastMs) counter = randomCounter;
   else {
     ms = lastMs;
     counter = lastCounter + 1;
-    if (counter > COUNTER_MAX) {
+    if (counter > COUNTER_MAX && ms < MS_MAX) {
       ms += 1;
       counter = randomCounter;
     }

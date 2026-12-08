@@ -33,6 +33,10 @@ describe('id-mono : identifiants strictement croissants dans un processus', () =
     // Le premier garde l'instant demandé ; le débordement n'avance l'horodatage que d'un pas par débordement.
     expect(stampOf(ids[0]!)).toBe(now);
     expect(stampOf(ids[ids.length - 1]!) - now).toBeLessThanOrEqual(5);
+    // Au moins un débordement (départ ≤ 0x7ff, donc ≤ 2 304 pas avant 0xfff) : l'horodatage avance d'exactement 1 ms.
+    const stamps = ids.map(stampOf);
+    expect(stamps).toContain(now + 1);
+    for (let i = 1; i < stamps.length; i++) expect(stamps[i]! - stamps[i - 1]!).toBeLessThanOrEqual(1);
   });
 
   it('horloge qui recule : toujours croissants', () => {
