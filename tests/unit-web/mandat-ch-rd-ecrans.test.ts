@@ -621,9 +621,16 @@ describe('CH-RD-M : avis non modal d’une méthode non éligible', () => {
     const hint = await rf.readUpgradeHint(e220, r.read);
     expect(hint).toBe('Une version plus récente de cette méthode est fournie avec Project OS : l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ».');
     expect(r.calls).toEqual(['methods.list']);
-    // Une version dépréciée n'est pas une cible : seule la bibliothèque reste.
+    // Une version déjà dans l'espace mais dépréciée n'est pas une cible, et elle ne s'« ajoute » pas : rien de plus que l'avis.
     const dep = reader([{ key: 'pret.etapes', version: '2.3.0', status: 'deprecated' }], [e230]);
-    expect(await rf.readUpgradeHint(e220, dep.read)).toBe(LIBRARY_FOLLOWABLE_HINT);
+    expect(await rf.readUpgradeHint(e220, dep.read)).toBeNull();
+    expect(dep.calls).toEqual(['methods.list']);
+    // Une définition plus récente illisible : on ne sait pas, rien de plus que l'avis (jamais la phrase de la bibliothèque à tort).
+    const broken = reader([{ key: 'pret.etapes', version: '2.3.0', status: 'published' }], []);
+    broken.read.get = async () => {
+      throw new ApiError('INTERNAL', 'Coupure simulée.');
+    };
+    expect(await rf.readUpgradeHint(e220, broken.read)).toBeNull();
     // Lecture refusée : la bibliothèque seule, sans erreur.
     const refused = reader([], [], true);
     expect(await rf.readUpgradeHint(e220, refused.read)).toBe(LIBRARY_FOLLOWABLE_HINT);
