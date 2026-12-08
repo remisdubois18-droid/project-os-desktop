@@ -30,6 +30,7 @@ import { NativeMergePanel } from './NativeMergePanel';
 // D-288 (Doc-G, ajout) : présentation et classeur reçus, modifiés par réécriture ciblée (même enregistrement, refus et reprise).
 import { cellEdits, SheetCellEditor } from './SheetCellEditor';
 import { slideEdits, SlideTextEditor } from './SlideTextEditor';
+import './native-office.css';
 
 /** Bloc du brouillon : rang dans la version de départ (`null` : nouveau), bloc courant, modifié ou non. */
 interface DraftBlock {
