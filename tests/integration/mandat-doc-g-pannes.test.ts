@@ -132,6 +132,32 @@ describe('fichiers non modifiables ici', () => {
     }
   });
 
+  it('modèle .potx, modèle .xltx, diaporama .ppsx : non modifiables, motif propre ; enregistrement refusé (relance 1, matrice R1)', async () => {
+    const cases: [string, RegExp][] = [
+      [join(CORPUS_DIR, 'presentation', 'note.potx'), /Un modèle de présentation \(\.potx\) ne se modifie pas dans Project OS/],
+      [join(CORPUS_DIR, 'tableur', 'note.xltx'), /Un modèle de classeur \(\.xltx\) ne se modifie pas dans Project OS/],
+      [join(CORPUS_DIR, 'presentation', 'note.ppsx'), /Un diaporama \(\.ppsx\) ne se modifie pas dans Project OS/],
+    ];
+    for (const [path, why] of cases) {
+      const { documentId, v1 } = await importRecu(`Reçu ${path}`, path);
+      const doc = await app.call('documents.readNative', { documentId });
+      expect(doc.editable, path).toBe(false);
+      expect(doc.refusal, path).toMatch(why);
+      expect(doc.refusal, path).toContain('« Ouvrir pour modifier »');
+      await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: [], slides: [{ part: 'ppt/slides/slide1.xml', paragraph: 0, text: 'x' }] })).rejects.toMatchObject({ code: 'VALIDATION' });
+      expect(await versions(documentId)).toEqual([1]);
+      expect(sha(v1.absolutePath)).toBe(v1.sha256);
+    }
+  });
+
+  it('présentation envoyée à l’export PDF sans convertisseur (réservé au DOCX) : motif juste, sans renvoi à « Ouvrir pour modifier »', async () => {
+    const { documentId } = await pptx();
+    const e = await failure(app.call('documents.exportNative', { documentId, format: 'pdf', targetPath: join(env.root, 'support.pdf') }));
+    expect(e).toMatchObject({ code: 'UNSUPPORTED' });
+    expect(e!.message).toContain('ne vaut que pour un document Word (.docx)');
+    expect(e!.message).not.toContain('Ouvrir pour modifier');
+  });
+
   it('un .pptx dont la partie principale est « avec macros » : non modifiable, motif dit', async () => {
     const { documentId } = await importRecu('Déguisé', writeRecuPptx(join(env.root, 'deguise.pptx'), { main: PPTM_MAIN_TYPE }));
     const doc = await app.call('documents.readNative', { documentId });

@@ -6,6 +6,7 @@
  * d'enregistrement, de refus et de reprise reste celui de `NativeEditor`.
  */
 import type { NativeSheet, NativeSheetCell } from '../../../core/contracts/api/documents';
+import { columnLetters } from '../../../core/connectors/xlsx-sheet';
 import { plural } from '../../components/text';
 
 /** Brouillon : valeur saisie par cellule (`feuille!référence`). */
@@ -37,16 +38,8 @@ interface Props {
   onChange: (key: string, value: string) => void;
 }
 
-const letters = (n: number) => {
-  let x = n + 1;
-  let out = '';
-  while (x > 0) {
-    const m = (x - 1) % 26;
-    out = String.fromCharCode(65 + m) + out;
-    x = Math.floor((x - 1) / 26);
-  }
-  return out;
-};
+/** Lettres d'une colonne : fonction de l'écrivain des classeurs (CH-12). */
+const letters = columnLetters;
 
 export function SheetCellEditor({ sheets, draft, editing, onChange }: Props) {
   return (
@@ -97,7 +90,7 @@ export function SheetCellEditor({ sheets, draft, editing, onChange }: Props) {
                 </div>
                 {locked.length > 0 && (
                   <details className="native-sheet-locked-list" data-native-locked-list={s.name}>
-                    <summary className="small">{plural(locked.length, 'cellule verrouillée', 'cellules verrouillées')} (gardées telles quelles)</summary>
+                    <summary className="small">{plural(locked.length, 'cellule verrouillée', 'cellules verrouillées')} ({locked.length > 1 ? 'gardées telles quelles' : 'gardée telle quelle'})</summary>
                     <ul className="small">
                       {locked.map((c) => (
                         <li key={c.ref} data-native-locked-cell={c.ref}>
