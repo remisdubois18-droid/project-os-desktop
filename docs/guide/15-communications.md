@@ -66,16 +66,26 @@ décision » et le remplit avec :
   prévus par la méthode). Project OS ne connaît que son nom : vous choisissez son adresse dans votre messagerie ;
 - le **jalon** : sortie de l’étape, point de validation ou clôture du projet (repris aussi dans l’objet) ;
 - les **documents contrôlés à ce jalon**, avec leur référence, la **version à transmettre** (la version courante) et la
-  version validée si elle est différente, et la **preuve exigée** par la méthode ;
-- **ce qui manque** : les prérequis non remplis, avec le même texte que l’écran du jalon.
+  version validée si elle est différente, et la **preuve exigée** par la méthode. Quand la méthode exige une pièce, une
+  version ou des visas et que plusieurs éléments portent le même document, aucun n’est cité : le message renvoie à
+  « Documents à fournir », qui dit lequel fait preuve ;
+- **ce qui manque** : les prérequis non remplis, avec le même texte que l’écran du jalon (pour une sortie d’étape, les points
+  obligatoires non décidés ; pour la clôture, « Toutes les étapes doivent d’abord avoir passé leur jalon » tant que c’est vrai).
 
-Choisissez le format, puis **Copier** et collez le message dans votre messagerie. Pour joindre la version, **Ouvrir le
-document** mène à sa fiche, où **Exporter une copie (.docx)…** écrit une copie de cette version. Le texte reste affiché et
+Choisissez le format, puis **Copier** et collez le message dans votre messagerie. L’aperçu montre ce qui sera copié (la ligne
+« Objet : … » au seul format mail) ; une valeur absente, comme votre nom pour la signature, est signalée « À compléter dans le
+texte copié ». Pour joindre la version, **Ouvrir le document** mène à sa fiche ; la fenêtre cite le bouton exact de la ligne de
+cette version, par exemple **Exporter une copie (.docx)…**, seulement si la version est intacte. Le texte reste affiché et
 sélectionnable, même si la copie échoue (presse-papiers indisponible).
 
 Rien n’est enregistré : ni envoi, ni suivi de la demande, ni ligne au Journal (D-290, Q19). Si personne n’est nommé au rôle
-décideur, le bouton est remplacé par « Nommez le décideur dans « Rôles du projet » ». Un document que vous ne pouvez pas
-lire n’est jamais cité : le message dit seulement combien de documents ne sont pas lisibles avec vos droits.
+décideur, le bouton est remplacé par « Nommez le décideur dans « Rôles du projet » ». Sur un point déjà validé ou passé par
+exception, le bouton n’est plus proposé.
+
+Document que vos droits ne permettent pas de lire : sa **référence** et sa **version** ne sont jamais citées, et il n’apparaît
+pas dans « Documents à examiner » (le message dit seulement combien de documents ne sont pas lisibles avec vos droits). Son
+nom, tiré de la méthode, peut figurer dans « Ce qui manque », avec la mention « pièce non vérifiable ». Si la lecture échoue
+pour une autre raison (panne), la référence est citée avec « version non lue (la lecture a échoué, réessayez) ».
 
 ## Envoyer par courriel
 
