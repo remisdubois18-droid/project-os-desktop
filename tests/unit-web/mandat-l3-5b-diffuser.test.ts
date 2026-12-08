@@ -45,10 +45,20 @@ const WARNING =
   'Une nouvelle version de « Rapport de comité » sera enregistrée : si ce document a été validé, il apparaît dans « Documents à examiner » ; si la méthode exige le visa de la version courante, le jalon attendra le visa de cette version.';
 
 /** Fenêtre rendue avec l'état donné : format, étape, porteur coché (`null` : rien de coché). */
-function dialog(state: [kind: string, chosen?: typeof carrier | null] | null, carriers: (typeof carrier)[] | 'absent' = [carrier]): string {
+function dialog(state: [kind: string, chosen?: typeof carrier | null] | null, carriers: (typeof carrier)[] | 'absent' = [carrier], second?: { known: boolean }): string {
   // `[format]` seul : l'étape et le porteur coché sont ceux de la fenêtre (état initial réel).
   S.states = state ? (state.length === 1 ? [state[0]] : [state[0], { kind: 'choose' }, state[1]]) : [];
-  const props = { projectId: 'p', projectName: 'Tablettes', def, report, annex: undefined, versionable: new Set<string>(), onClose: () => undefined };
+  // Relance 1 (B1) : `second`, le point a déjà une édition Word rangée dans le porteur `cr1` (seconde diffusion).
+  const props = {
+    projectId: 'p',
+    projectName: 'Tablettes',
+    def,
+    report,
+    annex: second ? { editions: [{ documentId: 'cr1', versionId: 'cr1-v2', version: 2, fileName: 'Rapport Tablettes 2027-01-14.docx', sha256: 'b'.repeat(64), size: 10, at: '' }], addedPieces: [] } : undefined,
+    versionable: new Set<string>(second ? ['cr1'] : []),
+    ...(second?.known ? { carrierTitles: new Map([['cr1', 'Rapport de comité']]) } : {}),
+    onClose: () => undefined,
+  };
   const html = renderToStaticMarkup(createElement(DiffuseDialog, carriers === 'absent' ? props : { ...props, carriers }));
   S.states = [];
   return html.replace(/&quot;/g, '"');
@@ -124,6 +134,34 @@ describe('mandat-l3-5b — « Diffuser… » : ranger l’édition dans le porte
     expect(page).not.toContain('nouveau document');
   });
 
+  it('relance 1 (B1) : seconde diffusion au même format, rien de coché — le porteur est repris, case cochée et grisée, avertissement', () => {
+    const page = dialog(['word'], [carrier], { known: true });
+    expect(page).toMatch(/<input type="checkbox"(?=[^>]*checked="")(?=[^>]*disabled="")[^>]*data-diffuse-carrier-locked="cr1"[^>]*>/);
+    expect(page).toContain('Rangée comme nouvelle version de « Rapport de comité » (déjà choisi pour ce point)');
+    expect(page).toContain(WARNING);
+    expect(page).toContain('data-diffuse-place="carrier"');
+    expect(page).not.toContain('Ce n’est pas un document prévu par la méthode');
+    expect(page).not.toContain('Une nouvelle version ne change ni l’état du document');
+    // Une seule case pour ce porteur (pas de seconde case « Ranger comme nouvelle version… »).
+    expect(page).not.toContain(LABEL);
+  });
+
+  it('relance 1 (B1) : seconde diffusion sans le droit de ranger une version — nouveau document, et c’est dit', () => {
+    const page = dialog(['word'], [], { known: true });
+    expect(page).not.toMatch(/<input type="checkbox"/);
+    expect(page).toContain('data-diffuse-place="new"');
+    expect(page).toContain(steps.carrierWithoutRightText('Rapport de comité'));
+    expect(page).not.toContain(WARNING);
+    const t = steps.editionTarget({ annex: { editions: [{ documentId: 'cr1', versionId: 'v', version: 2, fileName: 'r.docx', sha256: '', size: 1, at: '' }], addedPieces: [] }, kind: 'word', versionable: new Set(['cr1']), carriers: [], carrierTitles: new Map([['cr1', 'Rapport de comité']]), chosen: null });
+    expect(t).toEqual({ documentId: null, carrier: null, locked: false, carrierWithoutRight: 'Rapport de comité' });
+  });
+
+  it('relance 1 (B1) : seconde diffusion d’une édition hors porteur — comportement de l3-4b (nouvelle version du même document, sans case)', () => {
+    const page = dialog(['word'], [carrier], { known: false });
+    expect(page).not.toContain('data-diffuse-carrier-locked');
+    expect(page).toContain('data-diffuse-place="version"');
+  });
+
   it('aucun porteur (sans droit, ou aucun lu) : la fenêtre est celle de l3-5', () => {
     expect(dialog(['word', null], [])).toBe(dialog(['word', null], 'absent'));
     expect(dialog(['word', null], [])).not.toContain('Rapport de comité');
@@ -141,6 +179,7 @@ describe('mandat-l3-5b — « Diffuser… » : ranger l’édition dans le porte
     ['supprimé', { item: { id: 'cr1', ref: 'DOC-3', title: 'Rapport de comité', typeKey: deliverable.typeKey, methodElement: deliverable.id, deletedAt: '2027-01-14T10:00:00Z' } }],
     ['d’un autre format', { workingPath: '/ws/DOC-3.pdf', versions: [{ version: 1, fileName: 'DOC-3.pdf' }] }],
     ['sans fichier', { workingPath: null, versions: [] }],
+    ['dont la copie de travail a été modifiée hors de l’application (relance 1)', { workingCopy: 'modified' }],
     ['qui ne porte plus le document attendu', { item: { id: 'cr1', ref: 'DOC-3', title: 'Rapport de comité', typeKey: deliverable.typeKey, methodElement: null, deletedAt: null } }],
   ])('porteur %s au moment de l’envoi : refus avant l’export', async (_what, detail) => {
     const api = fakeApi(detail);
