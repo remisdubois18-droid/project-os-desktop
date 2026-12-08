@@ -39,12 +39,12 @@ const plusRecente = (key: string, nouvelle: string) =>
     .at(-1);
 
 describe('METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS : dix versions nouvelles, vue « Registre des documents »', () => {
-  it('chaque clé de la bibliothèque a exactement une version nouvelle de ce lot ; 36 entrées en tout (D-271 : dix de plus)', () => {
+  it('chaque clé de la bibliothèque a exactement une version nouvelle de ce lot ; 46 entrées en tout (D-271 et D-294 : dix de plus chacune)', () => {
     const cles = [...new Set(METHOD_LIBRARY.map((e) => e.definition.key))].sort();
     expect(cles).toEqual(PAIRES.map((p) => p[0]).sort());
-    expect(METHOD_LIBRARY).toHaveLength(36);
-    // Les dix nouvelles à la fin, dans l'ordre de la fiche.
-    expect(METHOD_LIBRARY.slice(-20, -10).map((e) => `${e.definition.key}@${e.definition.version}`)).toEqual(PAIRES.map(([k, , v]) => `${k}@${v}`));
+    expect(METHOD_LIBRARY).toHaveLength(46);
+    // Les dix de ce lot, dans l'ordre de la fiche, avant les vingt de D-271 et D-294.
+    expect(METHOD_LIBRARY.slice(-30, -20).map((e) => `${e.definition.key}@${e.definition.version}`)).toEqual(PAIRES.map(([k, , v]) => `${k}@${v}`));
   });
 
   for (const [key, vSource, vNouvelle, expSource, expNouvelle] of PAIRES) {

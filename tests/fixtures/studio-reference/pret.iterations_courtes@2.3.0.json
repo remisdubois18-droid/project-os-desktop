@@ -1,0 +1,517 @@
+{
+  "cle": "pret.iterations_courtes",
+  "version": "2.3.0",
+  "nom": "Scrum : itérations courtes",
+  "origine": "library",
+  "pur": {
+    "empreinte": "6306b718b66f53fc934ccfefeb4109718fa3f802a43a1cd845ddacb55f3604e8",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[5]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[6]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[9]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 10,
+      "workflows": 10,
+      "etapes": 3,
+      "vues": 11,
+      "champsProjet": 7,
+      "reglesDeType": 2,
+      "rolesProjet": 3,
+      "prerequisEtapes": 6,
+      "prerequisCloture": 2
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "lancement",
+        "label": "Lancement",
+        "livrablesAttendus": [
+          "histoire",
+          "document"
+        ],
+        "dureeIndicativeJours": 10,
+        "roleResponsable": "responsable_produit",
+        "jalon": {
+          "label": "Prêt pour le premier sprint",
+          "derogable": true,
+          "deciderRole": "responsable_produit",
+          "prerequis": [
+            {
+              "kind": "project",
+              "message": "La vision du produit est écrite.",
+              "conditionCanonique": "{\"field\":\"vision\",\"op\":\"filled\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "histoire"
+              ],
+              "scope": "project",
+              "min": 3,
+              "message": "Au moins trois éléments du carnet sont prêts (ou déjà commencés).",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"in\",\"values\":[\"prete\",\"en_cours\",\"terminee\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "La vision du produit est écrite.",
+            "ok": false,
+            "detail": "Le champ « Vision du produit » doit être renseigné.",
+            "failing": []
+          },
+          {
+            "message": "Au moins trois éléments du carnet sont prêts (ou déjà commencés).",
+            "ok": false,
+            "detail": "0 élément pour 3 attendus.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-01-15",
+          "suggestionBasis": "10 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "sprints",
+        "label": "Sprints",
+        "livrablesAttendus": [
+          "sprint",
+          "tache",
+          "histoire"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "facilitateur",
+        "jalon": {
+          "label": "Fin des sprints",
+          "derogable": true,
+          "deciderRole": "responsable_produit",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "sprint"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un sprint est terminé.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "sprint"
+              ],
+              "scope": "project",
+              "message": "Aucun sprint ne reste en cours ou planifié.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "obstacle"
+              ],
+              "scope": "project",
+              "message": "Aucun obstacle ne reste ouvert.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un sprint est terminé.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Aucun sprint ne reste en cours ou planifié.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Aucun obstacle ne reste ouvert.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 2,
+        "key": "cloture",
+        "label": "Clôture",
+        "livrablesAttendus": [
+          "document"
+        ],
+        "dureeIndicativeJours": 10,
+        "roleResponsable": "responsable_produit",
+        "jalon": {
+          "label": "Produit remis",
+          "derogable": null,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "document"
+              ],
+              "scope": "phase",
+              "message": "Les documents de clôture sont validés ou abandonnés.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Les documents de clôture sont validés ou abandonnés.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "commanditaire",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "tache"
+            ],
+            "scope": "project",
+            "message": "Aucune tâche ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune tâche ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [
+      "histoire"
+    ],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "planification",
+              "label": "Planification du sprint",
+              "description": "Exemple : choisir l’objectif du sprint et les éléments du carnet à réaliser. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "objectif",
+                  "kind": "facts",
+                  "title": "Objectif et éléments retenus"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions et tâches validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Objectif du sprint",
+                "Éléments retenus du carnet",
+                "Découpage en tâches"
+              ]
+            },
+            {
+              "key": "point_quotidien",
+              "label": "Point quotidien",
+              "description": "Exemple : quinze minutes debout pour synchroniser l’équipe et repérer les obstacles. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "echanges",
+                  "kind": "facts",
+                  "title": "Échanges"
+                },
+                {
+                  "key": "obstacles",
+                  "kind": "pending",
+                  "title": "Obstacles et propositions"
+                }
+              ],
+              "agenda": [
+                "Avancement vers l’objectif du sprint",
+                "Obstacles"
+              ]
+            },
+            {
+              "key": "revue",
+              "label": "Revue du sprint",
+              "description": "Exemple : montrer l’incrément aux personnes concernées et adapter le carnet. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "demonstration",
+                  "kind": "facts",
+                  "title": "Démonstration et retours"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Démonstration de l’incrément",
+                "Retours",
+                "Ajustement du carnet"
+              ]
+            },
+            {
+              "key": "retrospective",
+              "label": "Rétrospective",
+              "description": "Exemple : l’équipe examine sa façon de travailler et choisit une amélioration. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "constats",
+                  "kind": "facts",
+                  "title": "Constats"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Améliorations retenues"
+                },
+                {
+                  "key": "a_clarifier",
+                  "kind": "uncertain",
+                  "title": "Points à clarifier"
+                }
+              ],
+              "agenda": [
+                "Ce qui a bien marché",
+                "Ce qui peut s’améliorer",
+                "Amélioration retenue"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 5,
+      "elements": [
+        {
+          "key": "vision",
+          "typeKey": "document",
+          "title": "Rédiger la vision du produit",
+          "phase": "lancement",
+          "fields": {
+            "nature": "vision"
+          }
+        },
+        {
+          "key": "definition_termine",
+          "typeKey": "document",
+          "title": "Convenir de la définition de « terminé »",
+          "phase": "lancement",
+          "fields": {
+            "nature": "definition_termine"
+          }
+        },
+        {
+          "key": "premier_carnet",
+          "typeKey": "histoire",
+          "title": "Premier élément du carnet (à réécrire)",
+          "phase": "lancement",
+          "fields": {
+            "description": "En tant que…, je veux…, afin de…"
+          },
+          "checked": false
+        },
+        {
+          "key": "premier_sprint",
+          "typeKey": "sprint",
+          "title": "Sprint 1",
+          "phase": "sprints"
+        },
+        {
+          "key": "planification",
+          "typeKey": "reunion",
+          "title": "Planification du sprint 1",
+          "meetingType": "planification"
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "lancement",
+        "label": "Lancement",
+        "statut": "active"
+      },
+      {
+        "key": "sprints",
+        "label": "Sprints",
+        "statut": "pending"
+      },
+      {
+        "key": "cloture",
+        "label": "Clôture",
+        "statut": "pending"
+      }
+    ],
+    "courante": "lancement",
+    "jalonCourant": "Prêt pour le premier sprint",
+    "verificationsCourantes": [
+      {
+        "message": "La vision du produit est écrite.",
+        "ok": false,
+        "detail": "Le champ « Vision du produit » doit être renseigné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Au moins trois éléments du carnet sont prêts (ou déjà commencés).",
+        "ok": false,
+        "detail": "0 élément pour 3 attendus.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Documents obligatoires fournis",
+        "ok": false,
+        "detail": "0 sur 1 fourni. Manquant : « Définition de « terminé » ».",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "responsable_produit",
+        "label": "Responsable du produit"
+      },
+      {
+        "key": "facilitateur",
+        "label": "Facilitateur"
+      },
+      {
+        "key": "commanditaire",
+        "label": "Commanditaire"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune tâche ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}

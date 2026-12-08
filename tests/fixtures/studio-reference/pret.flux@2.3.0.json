@@ -1,0 +1,390 @@
+{
+  "cle": "pret.flux",
+  "version": "2.3.0",
+  "nom": "Kanban : flux continu",
+  "origine": "library",
+  "pur": {
+    "empreinte": "89f0af8cb5860d3ac278e2d1cccebfea3762ab1f8d06cfc1c82487c943c597bb",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[3]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[4]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[7]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 8,
+      "workflows": 8,
+      "etapes": 2,
+      "vues": 8,
+      "champsProjet": 5,
+      "reglesDeType": 1,
+      "rolesProjet": 2,
+      "prerequisEtapes": 3,
+      "prerequisCloture": 2
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "mise_en_place",
+        "label": "Mise en place",
+        "livrablesAttendus": [
+          "document",
+          "carte"
+        ],
+        "dureeIndicativeJours": 10,
+        "roleResponsable": "responsable_flux",
+        "jalon": {
+          "label": "Flux en service",
+          "derogable": true,
+          "deciderRole": "demandeur",
+          "prerequis": [
+            {
+              "kind": "project",
+              "message": "La limite de travail en cours est fixée.",
+              "conditionCanonique": "{\"field\":\"limite_en_cours\",\"op\":\"filled\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "La limite de travail en cours est fixée.",
+            "ok": false,
+            "detail": "Le champ « Limite de travail en cours (cartes) » doit être renseigné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-01-15",
+          "suggestionBasis": "10 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "fonctionnement",
+        "label": "Fonctionnement",
+        "livrablesAttendus": [
+          "carte",
+          "amelioration"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "responsable_flux",
+        "jalon": {
+          "label": "Arrêt du flux",
+          "derogable": true,
+          "deciderRole": "demandeur",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "carte"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une carte a traversé le flux.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "carte"
+              ],
+              "scope": "project",
+              "message": "Aucune carte ne reste sur le tableau.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins une carte a traversé le flux.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Aucune carte ne reste sur le tableau.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "demandeur",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "amelioration"
+            ],
+            "scope": "project",
+            "message": "Aucune amélioration ne reste en essai.",
+            "conditionCanonique": "{\"field\":\"state\",\"op\":\"neq\",\"value\":\"en_essai\"}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune amélioration ne reste en essai.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "reapprovisionnement",
+              "label": "Réapprovisionnement",
+              "description": "Exemple : choisir les prochaines cartes à faire entrer dans le flux. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "demandes",
+                  "kind": "facts",
+                  "title": "Demandes examinées"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Cartes et décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Place disponible dans le flux",
+                "Demandes à faire entrer",
+                "Classes de service"
+              ]
+            },
+            {
+              "key": "point_quotidien",
+              "label": "Point quotidien",
+              "description": "Exemple : parcourir le tableau de droite à gauche et lever les blocages. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "echanges",
+                  "kind": "facts",
+                  "title": "Échanges"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Cartes bloquées",
+                "Cartes proches de la fin",
+                "Travail en cours"
+              ]
+            },
+            {
+              "key": "revue_flux",
+              "label": "Revue du flux",
+              "description": "Exemple : examiner les durées de traversée, les blocages et choisir une amélioration. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "mesures",
+                  "kind": "facts",
+                  "title": "Mesures et constats"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Améliorations retenues"
+                },
+                {
+                  "key": "a_clarifier",
+                  "kind": "uncertain",
+                  "title": "Points à clarifier"
+                }
+              ],
+              "agenda": [
+                "Durées de traversée",
+                "Blocages récurrents",
+                "Amélioration à essayer"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 4,
+      "elements": [
+        {
+          "key": "regles_flux",
+          "typeKey": "document",
+          "title": "Écrire les règles du flux",
+          "phase": "mise_en_place",
+          "fields": {
+            "nature": "politique_flux",
+            "description": "Colonnes, classes de service, limite de travail en cours, critères de fin."
+          }
+        },
+        {
+          "key": "accord_service",
+          "typeKey": "document",
+          "title": "Convenir de l’accord de service avec les demandeurs",
+          "phase": "mise_en_place",
+          "fields": {
+            "nature": "accord_service"
+          },
+          "checked": false
+        },
+        {
+          "key": "premiere_carte",
+          "typeKey": "carte",
+          "title": "Première carte (à réécrire)",
+          "checked": false
+        },
+        {
+          "key": "reapprovisionnement",
+          "typeKey": "reunion",
+          "title": "Premier réapprovisionnement",
+          "meetingType": "reapprovisionnement"
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "mise_en_place",
+        "label": "Mise en place",
+        "statut": "active"
+      },
+      {
+        "key": "fonctionnement",
+        "label": "Fonctionnement",
+        "statut": "pending"
+      }
+    ],
+    "courante": "mise_en_place",
+    "jalonCourant": "Flux en service",
+    "verificationsCourantes": [
+      {
+        "message": "La limite de travail en cours est fixée.",
+        "ok": false,
+        "detail": "Le champ « Limite de travail en cours (cartes) » doit être renseigné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Documents obligatoires fournis",
+        "ok": false,
+        "detail": "0 sur 1 fourni. Manquant : « Règles du flux ».",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "responsable_flux",
+        "label": "Responsable du flux"
+      },
+      {
+        "key": "demandeur",
+        "label": "Représentant des demandeurs"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune amélioration ne reste en essai.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}

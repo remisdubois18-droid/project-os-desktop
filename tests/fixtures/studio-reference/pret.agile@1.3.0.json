@@ -1,0 +1,493 @@
+{
+  "cle": "pret.agile",
+  "version": "1.3.0",
+  "nom": "Agile itératif",
+  "origine": "library",
+  "pur": {
+    "empreinte": "ed28945bc83206489a5db7270b336761c9b10be3200628d49fd6793b922cc6fa",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[5]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[6]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[9]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 10,
+      "workflows": 10,
+      "etapes": 3,
+      "vues": 11,
+      "champsProjet": 5,
+      "reglesDeType": 2,
+      "rolesProjet": 2,
+      "prerequisEtapes": 7,
+      "prerequisCloture": 2
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "vision",
+        "label": "Vision",
+        "livrablesAttendus": [
+          "histoire",
+          "document"
+        ],
+        "dureeIndicativeJours": 10,
+        "roleResponsable": "porteur",
+        "jalon": {
+          "label": "Vision partagée",
+          "derogable": true,
+          "deciderRole": "porteur",
+          "prerequis": [
+            {
+              "kind": "project",
+              "message": "La vision est écrite.",
+              "conditionCanonique": "{\"field\":\"vision\",\"op\":\"filled\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "histoire"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un élément du carnet est prêt (ou déjà commencé).",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"in\",\"values\":[\"prete\",\"en_cours\",\"terminee\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "La vision est écrite.",
+            "ok": false,
+            "detail": "Le champ « Vision » doit être renseigné.",
+            "failing": []
+          },
+          {
+            "message": "Au moins un élément du carnet est prêt (ou déjà commencé).",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-01-15",
+          "suggestionBasis": "10 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "iterations",
+        "label": "Itérations et versions",
+        "livrablesAttendus": [
+          "iteration",
+          "tache",
+          "version_produit"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "equipe",
+        "jalon": {
+          "label": "Dernière version livrée",
+          "derogable": true,
+          "deciderRole": "porteur",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "iteration"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une itération est terminée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "iteration"
+              ],
+              "scope": "project",
+              "message": "Aucune itération ne reste en cours ou planifiée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "version_produit"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une version est livrée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins une itération est terminée.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Aucune itération ne reste en cours ou planifiée.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Au moins une version est livrée.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 2,
+        "key": "cloture",
+        "label": "Clôture",
+        "livrablesAttendus": [
+          "document"
+        ],
+        "dureeIndicativeJours": 10,
+        "roleResponsable": "porteur",
+        "jalon": {
+          "label": "Produit remis",
+          "derogable": null,
+          "deciderRole": "porteur",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "document"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Le guide utilisateur est validé.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"guide_utilisateur\"}],\"op\":\"all\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "document"
+              ],
+              "scope": "phase",
+              "message": "Les documents de clôture sont validés ou abandonnés.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Le guide utilisateur est validé.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Les documents de clôture sont validés ou abandonnés.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "porteur",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "tache"
+            ],
+            "scope": "project",
+            "message": "Aucune tâche ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune tâche ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [
+      "histoire"
+    ],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "planification",
+              "label": "Planification d’itération",
+              "description": "Exemple : choisir les éléments du carnet de l’itération. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "objectif",
+                  "kind": "facts",
+                  "title": "Objectif et éléments"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Tâches et décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Objectif",
+                "Éléments retenus",
+                "Tâches"
+              ]
+            },
+            {
+              "key": "demonstration",
+              "label": "Démonstration",
+              "description": "Exemple : montrer le résultat de l’itération aux utilisateurs et recueillir leurs retours. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "retours",
+                  "kind": "facts",
+                  "title": "Retours"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Démonstration",
+                "Retours",
+                "Carnet"
+              ]
+            },
+            {
+              "key": "retrospective",
+              "label": "Rétrospective",
+              "description": "Exemple : améliorer la façon de travailler de l’équipe. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "constats",
+                  "kind": "facts",
+                  "title": "Constats"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Améliorations retenues"
+                }
+              ],
+              "agenda": [
+                "Ce qui a bien marché",
+                "Ce qui peut s’améliorer",
+                "Amélioration retenue"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 5,
+      "elements": [
+        {
+          "key": "vision",
+          "typeKey": "document",
+          "title": "Écrire la vision",
+          "phase": "vision",
+          "fields": {
+            "nature": "vision"
+          }
+        },
+        {
+          "key": "feuille_route",
+          "typeKey": "document",
+          "title": "Tracer la feuille de route",
+          "phase": "vision",
+          "fields": {
+            "nature": "feuille_route"
+          }
+        },
+        {
+          "key": "premier_besoin",
+          "typeKey": "histoire",
+          "title": "Premier besoin (à réécrire)",
+          "phase": "vision",
+          "fields": {
+            "description": "En tant que…, je veux…, afin de…"
+          },
+          "checked": false
+        },
+        {
+          "key": "premiere_version",
+          "typeKey": "version_produit",
+          "title": "Version 1",
+          "phase": "iterations"
+        },
+        {
+          "key": "planification",
+          "typeKey": "reunion",
+          "title": "Planification de la première itération",
+          "meetingType": "planification"
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "vision",
+        "label": "Vision",
+        "statut": "active"
+      },
+      {
+        "key": "iterations",
+        "label": "Itérations et versions",
+        "statut": "pending"
+      },
+      {
+        "key": "cloture",
+        "label": "Clôture",
+        "statut": "pending"
+      }
+    ],
+    "courante": "vision",
+    "jalonCourant": "Vision partagée",
+    "verificationsCourantes": [
+      {
+        "message": "La vision est écrite.",
+        "ok": false,
+        "detail": "Le champ « Vision » doit être renseigné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Au moins un élément du carnet est prêt (ou déjà commencé).",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "porteur",
+        "label": "Porteur du besoin"
+      },
+      {
+        "key": "equipe",
+        "label": "Équipe de réalisation"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune tâche ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}

@@ -58,10 +58,10 @@ describe('SM-36 — empreintes épinglées', () => {
 });
 
 describe('SM-36 — présence, version et rang dans la bibliothèque', () => {
-  it('les deux méthodes sont fournies en 1.0.0, 1.1.0 (D-265) puis 1.2.0 (D-271), clés `pret.`, la 1.0.0 en premier, avec une phrase d’idée', () => {
+  it('les deux méthodes sont fournies en 1.0.0, 1.1.0 (D-265), 1.2.0 (D-271) puis 1.3.0 (D-294), clés `pret.`, la 1.0.0 en premier, avec une phrase d’idée', () => {
     for (const key of KEYS) {
       const found = METHOD_LIBRARY.filter((e) => e.definition.key === key);
-      expect(found.map((e) => e.definition.version), key).toEqual(['1.0.0', '1.1.0', '1.2.0']); // la 1.1.0 est la vue « Registre des documents » (D-265), la 1.2.0 les mots du budget (D-271)
+      expect(found.map((e) => e.definition.version), key).toEqual(['1.0.0', '1.1.0', '1.2.0', '1.3.0']); // la 1.1.0 est la vue « Registre des documents » (D-265), la 1.2.0 les mots du budget (D-271), la 1.3.0 le type « Réserve » (D-294)
       expect(found[0]!.idea.length, key).toBeGreaterThan(30);
     }
   });

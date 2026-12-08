@@ -1,0 +1,572 @@
+{
+  "cle": "pret.cinq_temps",
+  "version": "2.3.0",
+  "nom": "Management de projet (inspirée du PMBOK® Guide, 8e édition)",
+  "origine": "library",
+  "pur": {
+    "empreinte": "d4a8f4d7f143c0796b35bf08c27db3478fa9750f7d280bf6558832f90e414597",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[7]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[8]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[11]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 12,
+      "workflows": 12,
+      "etapes": 4,
+      "vues": 12,
+      "champsProjet": 8,
+      "reglesDeType": 1,
+      "rolesProjet": 2,
+      "prerequisEtapes": 7,
+      "prerequisCloture": 3
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "initialisation",
+        "label": "Initialisation",
+        "livrablesAttendus": [
+          "document",
+          "partie_prenante"
+        ],
+        "dureeIndicativeJours": 15,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Projet autorisé",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "project",
+              "message": "Objectifs et périmètre sont écrits.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"objectifs\",\"op\":\"filled\"},{\"field\":\"perimetre\",\"op\":\"filled\"}],\"op\":\"all\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "partie_prenante"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une partie prenante est identifiée.",
+              "conditionCanonique": null
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Objectifs et périmètre sont écrits.",
+            "ok": false,
+            "detail": "Le champ « Objectifs » doit être renseigné. Le champ « Périmètre » doit être renseigné.",
+            "failing": []
+          },
+          {
+            "message": "Au moins une partie prenante est identifiée.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-01-20",
+          "suggestionBasis": "15 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "planification",
+        "label": "Planification",
+        "livrablesAttendus": [
+          "lot",
+          "livrable",
+          "risque",
+          "ligne_budgetaire",
+          "document"
+        ],
+        "dureeIndicativeJours": 20,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Plan approuvé",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "lot"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Le périmètre est découpé en lots de travaux (non abandonnés).",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"todo\",\"active\",\"done\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Le périmètre est découpé en lots de travaux (non abandonnés).",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-02-09",
+          "suggestionBasis": "20 jours après la date suggérée du jalon précédent (20/01/2026)"
+        }
+      },
+      {
+        "position": 2,
+        "key": "execution",
+        "label": "Exécution et maîtrise",
+        "livrablesAttendus": [
+          "livrable",
+          "action",
+          "changement",
+          "document"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Livrables acceptés",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "livrable"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un livrable est accepté.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "livrable"
+              ],
+              "scope": "project",
+              "message": "Tous les livrables sont acceptés ou abandonnés.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "changement"
+              ],
+              "scope": "project",
+              "message": "Aucune demande de changement ne reste en cours d’arbitrage.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un livrable est accepté.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Tous les livrables sont acceptés ou abandonnés.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Aucune demande de changement ne reste en cours d’arbitrage.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 3,
+        "key": "cloture",
+        "label": "Clôture",
+        "livrablesAttendus": [
+          "document",
+          "enseignement"
+        ],
+        "dureeIndicativeJours": 10,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Clôture approuvée",
+          "derogable": null,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "enseignement"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un enseignement est consigné (noté ou partagé).",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"todo\",\"done\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un enseignement est consigné (noté ou partagé).",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "commanditaire",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "action"
+            ],
+            "scope": "project",
+            "message": "Aucune action ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "lot"
+            ],
+            "scope": "project",
+            "message": "Tous les lots de travaux sont terminés ou abandonnés.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Tous les lots de travaux sont terminés ou abandonnés.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [
+      "livrable"
+    ],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "lancement",
+              "label": "Réunion de lancement",
+              "description": "Exemple : présenter le projet, son organisation et ses règles aux parties prenantes. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "points",
+                  "kind": "facts",
+                  "title": "Points présentés"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Objectifs et périmètre",
+                "Organisation",
+                "Prochaines étapes"
+              ]
+            },
+            {
+              "key": "comite_pilotage",
+              "label": "Comité de pilotage",
+              "description": "Exemple : suivre l’avancement, les écarts et arbitrer les changements. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "points",
+                  "kind": "facts",
+                  "title": "Points examinés"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                },
+                {
+                  "key": "a_confirmer",
+                  "kind": "uncertain",
+                  "title": "Points à confirmer"
+                }
+              ],
+              "agenda": [
+                "Avancement et écarts",
+                "Changements à arbitrer",
+                "Risques",
+                "Décisions"
+              ]
+            },
+            {
+              "key": "point_equipe",
+              "label": "Point d’équipe",
+              "description": "Exemple : coordonner les travaux en cours. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "echanges",
+                  "kind": "facts",
+                  "title": "Échanges"
+                },
+                {
+                  "key": "actions",
+                  "kind": "validated",
+                  "title": "Actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Avancement",
+                "Difficultés",
+                "Prochaines actions"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 5,
+      "elements": [
+        {
+          "key": "charte",
+          "typeKey": "document",
+          "title": "Rédiger la charte de projet",
+          "phase": "initialisation",
+          "fields": {
+            "nature": "charte",
+            "description": "Objectifs, périmètre, commanditaire, grandes étapes."
+          }
+        },
+        {
+          "key": "parties_prenantes",
+          "typeKey": "action",
+          "title": "Identifier les parties prenantes",
+          "phase": "initialisation",
+          "fields": {
+            "priorite": "haute"
+          }
+        },
+        {
+          "key": "plan",
+          "typeKey": "document",
+          "title": "Établir le plan de management du projet",
+          "phase": "planification",
+          "fields": {
+            "nature": "plan_management"
+          }
+        },
+        {
+          "key": "decoupage",
+          "typeKey": "action",
+          "title": "Découper le périmètre en lots de travaux",
+          "phase": "planification"
+        },
+        {
+          "key": "lancement",
+          "typeKey": "reunion",
+          "title": "Réunion de lancement",
+          "meetingType": "lancement"
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "initialisation",
+        "label": "Initialisation",
+        "statut": "active"
+      },
+      {
+        "key": "planification",
+        "label": "Planification",
+        "statut": "pending"
+      },
+      {
+        "key": "execution",
+        "label": "Exécution et maîtrise",
+        "statut": "pending"
+      },
+      {
+        "key": "cloture",
+        "label": "Clôture",
+        "statut": "pending"
+      }
+    ],
+    "courante": "initialisation",
+    "jalonCourant": "Projet autorisé",
+    "verificationsCourantes": [
+      {
+        "message": "Objectifs et périmètre sont écrits.",
+        "ok": false,
+        "detail": "Le champ « Objectifs » doit être renseigné. Le champ « Périmètre » doit être renseigné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Au moins une partie prenante est identifiée.",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Documents obligatoires fournis",
+        "ok": false,
+        "detail": "0 sur 1 fourni. Manquant : « Charte de projet ».",
+        "enDefaut": 0
+      },
+      {
+        "message": "Réunions obligatoires tenues",
+        "ok": false,
+        "detail": "0 sur 1 tenue. Manquante : « Réunion de lancement ».",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "commanditaire",
+        "label": "Commanditaire"
+      },
+      {
+        "key": "chef_projet",
+        "label": "Chef de projet"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Tous les lots de travaux sont terminés ou abandonnés.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}
