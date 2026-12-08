@@ -99,6 +99,35 @@ attribué le … »).
 
 Chaque décision est conservée, avec son auteur, sa date, son motif et l’état des prérequis. Elle ne se modifie plus.
 
+### Suivre les réserves une à une
+
+Après un **Validé avec réserves** (sortie d’étape ou point de validation), Project OS ouvre d’office **Suivre ces réserves ?** :
+une ligne par réserve écrite dans la décision (puces et numéros retirés ; une seule ligne avec des « ; » est découpée sur les
+« ; » ; 20 lignes au plus), préremplie et modifiable. Décochez ce qui ne mérite pas de suivi, ou choisissez **Ne rien suivre** :
+rien n’est créé avant **Suivre les N réserves**. Chaque ligne cochée donne :
+
+- une **réserve**, à l’état initial de ses statuts (jamais « bloquante » d’office), dont la description dit de quelle décision
+  elle vient (« Réserve de la décision « Validé avec réserves » du 08/12/2026 à 14:32:05 (Claire Martin), point « Go MEP » de
+  l’étape « Recette » ») ;
+- une **action** « Lever la réserve : … », à l’état initial, sans personne ni échéance, visible au tableau et reliée à la
+  réserve (lien lisible dans les deux fiches et dans la matrice).
+
+Si un enregistrement échoue, la fenêtre s’arrête et dit ce qui n’a pas abouti ; **Reprendre** (ou **Relier à nouveau** pour un
+lien) continue sans rien créer en double. **Annuler** met les réserves et les actions créées à la corbeille et retire leurs
+liens ; un élément modifié depuis est gardé, avec son lien (la fenêtre le dit). Il faut le droit de créer des éléments et des
+liens ; « Annuler » demande aussi celui de les supprimer.
+
+L’historique des décisions dit ensuite **Réserves suivies : RS-1 (ouverte), RS-2 (levée)** et offre **Suivre ces réserves…**
+tant qu’une ligne n’est pas suivie (une ligne déjà suivie est dite « déjà suivie » et ne se recrée pas). Une décision ancienne
+avec réserves l’offre aussi. La réserve est retrouvée par la phrase de provenance : si vous l’effacez de sa description, elle
+n’est plus rattachée à la décision. La méthode doit avoir un type de réserve avec un champ de description (Studio, « Recette et
+qualité ») et un type d’action affiché au tableau ; sinon un avis dit pourquoi et les réserves restent en texte. Les actions
+créées comptent comme les autres, par exemple dans le prérequis de clôture « Aucune action ne reste ouverte ».
+
+Une **clôture** avec réserves ne crée rien : le projet clôturé est en lecture, et la fiche dit « Projet clôturé : ces réserves
+restent en texte. Rouvrez le projet pour les suivre une à une. » Après réouverture, **Suivre ces réserves…** est offert sous la
+décision de clôture.
+
 Pour demander la décision à la personne qui décide, **Préparer la demande de décision…** (sous le jalon, sur un point de validation
 qui a un décideur, ou à la clôture) prépare un message prêt à copier : destinataire, jalon, documents et version à transmettre,
 preuve exigée et ce qui manque. Rien n’est envoyé ni enregistré ; voir le [chapitre 15](15-communications.md). Si personne n’est
@@ -276,7 +305,9 @@ propres états « réussi » et « en échec ».
   droit de créer (Préparer) et de supprimer (Annuler) des éléments du projet.
 - **Réserves** : ouvertes, bloquantes et levées, avec la personne qui les a saisies et leur origine (réunion ou campagne).
   Une réserve se **lève dans sa fiche**, par une personne : l’onglet n’a pas de bouton pour le faire. Les réserves écrites
-  dans une décision de jalon « validé avec réserves » sont citées telles quelles ; créez une réserve pour en suivre une.
+  dans une décision de jalon « validé avec réserves » sont citées telles quelles, avec les réserves déjà suivies, leur état et
+  leurs actions reliées ; **Suivre ces réserves…** en fait des réserves suivies une à une (voir « Suivre les réserves une à
+  une » plus haut).
 - **Exécutions en échec** : chaque exécution en échec, son cas de test, sa campagne et les réserves déjà reliées.
   **Ouvrir une réserve** crée une réserve à l’état initial de ses statuts, reliée à l’exécution et, si la méthode relie
   une réserve à sa campagne, à cette campagne (sinon la page le dit). La rendre bloquante ou la lever se fait dans sa
