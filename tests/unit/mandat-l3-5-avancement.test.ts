@@ -38,6 +38,8 @@ describe('mandat-l3-5 — règle unique : édition hors de l’avancement si ell
     const items = [...base(), edition, porteuse];
     expect([...editionsOutOfProgress(def, items, ['ed', 'edp'])]).toEqual(['ed']);
     expect(editionsOutOfProgress(def, items, []).size).toBe(0);
+    // Identifiant inconnu des éléments : rien n'est retiré, rien n'est dit.
+    expect(editionsOutOfProgress(def, items, ['inconnu']).size).toBe(0);
     // Même type exigé : un porteur annoncé sur un autre type ne porte rien.
     const mauvaisType = item('mt', 'action', 'a_faire', { methodElement: 'doc_plan_projet' });
     expect([...editionsOutOfProgress(def, [...items, mauvaisType], ['mt'])]).toEqual(['mt']);
@@ -46,6 +48,13 @@ describe('mandat-l3-5 — règle unique : édition hors de l’avancement si ell
   it('document attendu qui ne s’applique pas d’office (ajouté par une règle du projet) : son porteur compte (relecture, constat 4)', () => {
     const regle = { ...def, deliverables: def.deliverables!.map((d) => (d.id === 'doc_lettre_mission' ? { ...d, appliesByDefault: false } : d)) };
     expect([...editionsOutOfProgress(regle, [...base(), edition, porteuse], ['ed', 'edp'])]).toEqual(['ed']);
+  });
+
+  it('relance 1 (B1) : édition dont le document a été supprimé — rien n’est retiré, comptes inchangés', () => {
+    const supprimee = { ...edition, deletedAt: '2027-01-20T10:00:00Z' } as Item;
+    const items = [...base(), supprimee];
+    expect(editionsOutOfProgress(def, items, ['ed']).size).toBe(0);
+    expect(computeCockpit(def, items, '2027-01-20', editionsOutOfProgress(def, items, ['ed'])).progress).toEqual(computeCockpit(def, base(), '2027-01-20').progress);
   });
 
   it('`editionIdsOf` : documents des éditions de tous les points, sans doublon ; point sans éditions : rien', () => {

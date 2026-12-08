@@ -84,7 +84,7 @@ const item = (id: string, typeKey: string, state: string): Item =>
 /** Plan validé, cahier en rédaction, édition diffusée du point de janvier (nouveau document, en rédaction). */
 const items = [item('plan', 'document', 'valide'), item('cahier', 'document', 'en_redaction'), item('ed', 'document', 'en_redaction')];
 
-const ctx = {
+const ctx: { items: Item[] } = {
   project: { id: 'p', name: 'Projet', code: null, status: 'active', methodKey: def.key, methodVersion: def.version, currentPhase: null },
   method: { key: def.key, version: def.version, name: def.name, definition: def },
   items,
@@ -94,15 +94,17 @@ const ctx = {
   showTab: () => undefined,
   createItem: () => undefined,
 } as never;
+/** Indicateurs du jour sous l'encart : « Éléments terminés (en nombre) » (`[data-measure="termines"]`). */
+const termines = (page: string) => /data-measure="termines"[^>]*>([\s\S]*?)<\/dd>/.exec(page)?.[1]?.replace(/<[^>]+>/g, '') ?? '';
 
 function Probe() {
-  const { context } = useCommunicationContext(ctx, { risks: false, minutes: false }, { assignee: null, meetingId: null });
+  const { context } = useCommunicationContext(ctx as never, { risks: false, minutes: false }, { assignee: null, meetingId: null });
   return createElement('output', null, JSON.stringify(context.avancement));
 }
 
 function html(what: 'cockpit' | 'communications'): string {
   Q.next = 0;
-  return renderToStaticMarkup(createElement(ToastProvider, null, what === 'cockpit' ? createElement(CockpitView, { ctx }) : createElement(Probe)));
+  return renderToStaticMarkup(createElement(ToastProvider, null, what === 'cockpit' ? createElement(CockpitView, { ctx: ctx as never }) : createElement(Probe)));
 }
 
 async function settledHtml(what: 'cockpit' | 'communications'): Promise<string> {
@@ -119,6 +121,7 @@ const unescape = (s: string) => s.replace(/&quot;/g, '"');
 beforeEach(() => {
   Q.called = [];
   Q.hidden = [];
+  ctx.items = items;
   Q.answers = { 'report.list': () => Promise.resolve([{ id: 'r1', editionDocumentIds: ['ed'] }]) };
 });
 
@@ -128,15 +131,27 @@ describe('mandat-l3-5 — tableau de bord : édition diffusée hors de l’avanc
     expect(Q.called).toContain('report.list');
     expect(Q.called).toContain('timesheets.summary');
     expect(documentsLine(page)).toBe('1 terminé sur 2');
+    // Relance 1 : indicateurs du jour à l'écran (`computeProgressMeasures` avec la même exclusion).
+    expect(termines(page)).toContain('Documents : 1 sur 2 (50 %)');
     expect(page).toContain('data-testid="avancement-editions"');
     expect(page).toContain('1 édition diffusée d’un point n’est pas comptée : ce n’est pas un document prévu par la méthode.');
     expect(page).not.toContain(EDITIONS_UNREAD_TEXT);
+  });
+
+  it('relance 1 (B1) : édition dont le document a été supprimé — aucune phrase, comptes inchangés', async () => {
+    ctx.items = [items[0]!, items[1]!, { ...items[2]!, deletedAt: '2027-01-20T10:00:00Z' } as Item];
+    const page = await settledHtml('cockpit');
+    expect(Q.called).toContain('report.list');
+    expect(page).not.toContain('avancement-editions');
+    expect(documentsLine(page)).toBe('1 terminé sur 2');
+    expect(termines(page)).toContain('Documents : 1 sur 2 (50 %)');
   });
 
   it('aucun point diffusé : aucune phrase, comptes d’avant', async () => {
     Q.answers['report.list'] = () => Promise.resolve([{ id: 'r1' }]);
     const page = await settledHtml('cockpit');
     expect(documentsLine(page)).toBe('1 terminé sur 3');
+    expect(termines(page)).toContain('Documents : 1 sur 3 (33 %)');
     expect(page).not.toContain('avancement-editions');
   });
 

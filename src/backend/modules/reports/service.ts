@@ -408,9 +408,10 @@ export class ReportService {
     const rows = this.rows(projectId);
     const annexes = rows.map(storedAnnex);
     if (!annexes.some((a) => a && a.editions.length > 0)) return rows.map(toSummary);
-    // Relecture (constat 3) : un lecteur de chaque élément vivant (décision à blanc, sans trace) reçoit les documents des éditions sans
-    // relire toute la liste des éléments ; un document supprimé depuis n'entre plus dans aucun compte. Sinon : éléments qu'il lit.
-    const readable = this.readsEachItem(projectId, false) ? null : await this.readableIds(projectId);
+    // Relecture (constat 3) : un lecteur de chaque élément du projet, **supprimés compris** (décision à blanc, sans trace ; relance 1 :
+    // règle de `readableAnnex`, jamais les seuls vivants) reçoit les documents des éditions sans relire toute la liste des éléments.
+    // Sinon : documents qu'il lit (`items.list` sous ses droits) ; une édition dont le document a été supprimé ne lui est pas rendue.
+    const readable = this.readsEachItem(projectId, true) ? null : await this.readableIds(projectId);
     return rows.map((r, i) => {
       const a = annexes[i];
       const ids = a ? [...new Set((readable ? readableAnnex(a, readable, false) : a).editions.map((e) => e.documentId))] : [];
