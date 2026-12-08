@@ -25,6 +25,13 @@ qui contient cette consigne. Lis d'abord ce fichier, puis la consigne de ta tran
 - **Environnement.** Le script d'installation de l'environnement prépare `node_modules`, Electron, `build/one` et
   `build/access` ; `node scripts/build.mjs` prépare `build/sheetjs`. Si une préparation manque, dis-le dans ta note
   au lieu de contourner l'essai.
+- **Historique complet.** Ton clone est peu profond. Certains essais lisent un commit ancien : par exemple, la garde
+  UI-SOMBRE `tests/unit-web/ui-sombre-clair-identique.test.ts` lit `990da057`. Avant tout essai, lance
+  `git fetch --unshallow origin`, puis vérifie que `git cat-file -e 990da057^{commit}` réussit. Un échec qui vient d'un
+  historique manquant ne se déclare jamais « préexistant » : c'est un essai non joué. Écris-le ainsi s'il le reste.
+- **Feuilles de style.** Aucune déclaration ne s'ajoute à une feuille `.css` qui existait au commit `990da057` (garde
+  UI-SOMBRE). Une règle nouvelle va dans une feuille nouvelle de ta tranche, qui doit figurer dans tes fichiers attribués
+  ou être demandée en passage.
 
 ## 2. Fichiers
 
