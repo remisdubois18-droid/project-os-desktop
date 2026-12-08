@@ -82,4 +82,22 @@ describe('comparaison de deux versions d’une méthode : preuve exigée au jalo
     apres.deliverables[0].evidence = { level: 'visa', visaRoles: ['sponsor'], visaOf: 'validated' };
     expect(detailsOf(avant, apres)).toContain('preuve exigée modifiée');
   });
+
+  it('v4-suites (B, j2b P2) : seule l’option des réserves change : « visa avec réserves : accepté → exclu », et l’inverse', () => {
+    const avant = base();
+    avant.deliverables[0].evidence = { level: 'visa', visaRoles: ['sponsor'] };
+    const apres = base();
+    apres.deliverables[0].evidence = { level: 'visa', visaRoles: ['sponsor'], reserves: 'excluded' };
+    expect(detailsOf(avant, apres).filter((d) => d.includes('preuve') || d.includes('réserves'))).toEqual(['visa avec réserves : accepté → exclu']);
+    expect(detailsOf(apres, avant).filter((d) => d.includes('preuve') || d.includes('réserves'))).toEqual(['visa avec réserves : exclu → accepté']);
+    // « accepted » écrit est le défaut : aucune différence de réserves.
+    const ecrit = base();
+    ecrit.deliverables[0].evidence = { level: 'visa', visaRoles: ['sponsor'], reserves: 'accepted' };
+    expect(detailsOf(avant, ecrit).filter((d) => d.includes('réserves'))).toEqual([]);
+    // Réserves et rôles changés ensemble : la phrase générale reste.
+    const deux = base();
+    deux.deliverables[0].evidence = { level: 'visa', visaRoles: ['sponsor', 'moa'], reserves: 'excluded' };
+    expect(detailsOf(avant, deux)).toContain('preuve exigée modifiée');
+    expect(detailsOf(avant, deux).filter((d) => d.includes('réserves'))).toEqual([]);
+  });
 });
