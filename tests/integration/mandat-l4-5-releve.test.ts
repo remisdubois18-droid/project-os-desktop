@@ -28,7 +28,7 @@ const bridge = {
 
 /* Code de l'interface chargé à l'exécution : `tsconfig.node.json` n'a pas les types du DOM. */
 const RUNTIME = { load: '../../src/renderer/features/portfolio/handover-load', myWork: '../../src/renderer/features/my-work/data', client: '../../src/renderer/api/client' };
-type Load = { kind: 'ok'; plan: HandoverPlan; failed: number } | { kind: 'failed' };
+type Load = { kind: 'ok'; plan: HandoverPlan; failed: number; partial: number } | { kind: 'failed' };
 let screenHandoverReads: () => unknown;
 let loadHandover: (reads: unknown, person: string) => Promise<Load>;
 let loadMyWork: (resolveMe?: () => Promise<{ name: string; accountId: string | null } | null>) => Promise<{ projects: { project: { name: string }; mine?: { itemIds: string[] } }[] }>;
@@ -160,7 +160,7 @@ describe('mandat-l4-5 — relève sur le vrai serveur', () => {
     await s.a.call('items.update', { id: s.baies.id, rev: baies.rev, fields: { responsable: 'Claire' } });
     const u = await undoHandover(callOf(s.a), r.undo!);
     expect(u.restored).toEqual([]);
-    expect(u.kept).toEqual([{ label: `${s.baies.ref} (École Ferry)`, why: 'changé à la main depuis' }]);
+    expect(u.kept).toEqual([{ label: `${s.baies.ref} (École Ferry)`, why: 'changé depuis' }]);
     expect(await assignee(s.a, s.baies.id)).toBe('Claire');
   }, 60_000);
 
@@ -216,10 +216,19 @@ describe('mandat-l4-5 — espace d’équipe simulé : accès limité, vue du re
     const d0 = denials(s.a);
     const r0 = await loadHandover(screenHandoverReads(), 'Paul');
     if (r0.kind !== 'ok') throw new Error('lecture attendue');
-    // Ferry, dont Basile ne lit qu'un élément, n'est pas proposé : la lecture des éléments y est « selon l'élément » et `callIfAllowed`
-    // s'abstient (aucun refus inscrit) ; le projet n'est pas compté en échec.
+    // Ferry, dont Basile ne lit qu'un élément, n'est pas proposé : la lecture des éléments y est « selon l'élément », rien n'est appelé (aucun
+    // refus inscrit) ; le projet est compté « lu en partie », jamais nommé, et pas en échec.
     expect(r0.plan.candidates.map((c) => [c.projectName, c.title])).toEqual([['École Jaurès', 'Fibre']]);
     expect(r0.failed).toBe(0);
+    // Ferry et « Ancien site » (droit de lecture des éléments « selon l'élément » dans les deux) : comptés, jamais nommés.
+    expect(r0.partial).toBe(2);
+    expect(JSON.stringify(r0)).not.toMatch(/École Ferry|Ancien site/);
+    // Le message construit depuis cette lecture ne nomme rien de Ferry (ni « Baies », lue en partie, ni « Recette des baies », non lue).
+    const text = handoverMessages(r0.plan, r0.plan.candidates.map((c) => c.itemId), { from: 'Paul', to: 'Marie Martin', date: '2026-12-09', author: 'Basile Partiel' })
+      .map((m) => m.text)
+      .join('\n');
+    expect(text).toContain('Fibre');
+    expect(text).not.toMatch(/Baies|Recette|École Ferry/);
     // « Recette des baies » (non lue) n'est ni listée ni comptée ; aucun refus inscrit par la lecture.
     expect(JSON.stringify(r0)).not.toContain('Recette des baies');
     expect(JSON.stringify(r0)).not.toContain(s.recette.id);
