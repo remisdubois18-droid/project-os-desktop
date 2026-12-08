@@ -278,7 +278,7 @@ describe('mandat-l4-5 — fenêtre de relève', () => {
   });
 
   it('une relève complétée (action refusée puis réaffectée) garde un seul « Annuler » pour tout ; une autre personne attend l’annulation', () => {
-    const planOf = (cs: HandoverCandidate[]) => ({ person: 'Paul', candidates: cs, review: [], skipped: [], parts: [] });
+    const planOf = (cs: HandoverCandidate[]) => ({ person: 'Paul', candidates: cs, review: [], close: [], skipped: [], parts: [] });
     const step = (itemId: string) => ({ kind: 'dates' as const, itemId, written: { responsable: 'Marie Martin' }, before: { responsable: 'Paul' } });
     const first = { plan: planOf([baies, fibre]), from: 'Paul', to: 'Marie Martin', written: [baies], refused: [{ candidate: fibre, why: core!.REFUSED_STALE }], undo: { steps: [step('b')], labels: { b: 'A-3 (École Ferry)' } } };
     const second = { plan: planOf([fibre]), from: 'Paul', to: 'Marie Martin', written: [fibre], refused: [], undo: { steps: [step('f')], labels: { f: 'A-7 (École Jaurès)' } } };
@@ -292,7 +292,32 @@ describe('mandat-l4-5 — fenêtre de relève', () => {
     expect(dialog.otherReplacement!('Marie Martin')).toBe('Rien n’est écrit : la relève par Marie Martin peut encore être annulée. Reprenez par Marie Martin, ou annulez d’abord cette relève.');
   });
 
-  it('compte rendu : réaffectées « repris par Marie Martin », refusées et pourquoi', () => {
+  it('C2 : une action décochée par la personne ne se recoche jamais à une relecture (A-4 décochée, A-7 refusée, liste relue)', () => {
+    expect(typeof dialog.checkedAfterReload).toBe('function');
+    // Claire décoche A-4 ; « Réaffecter » écrit A-3, refuse A-7 ; la liste relue propose A-4 et A-7 (A-3 n'est plus à Paul).
+    const unchecked = new Set(['r']);
+    const afterReassign = dialog.checkedAfterReload!([recette, fibre], unchecked);
+    expect([...afterReassign]).toEqual(['f']);
+    // Après « Annuler », A-3 revient cochée, A-4 reste décochée.
+    expect([...dialog.checkedAfterReload!([baies, recette, fibre], unchecked)]).toEqual(['b', 'f']);
+    // Autre personne choisie : l'ensemble est remis à zéro (nouvel ensemble vide), tout est coché.
+    expect([...dialog.checkedAfterReload!([baies, recette], new Set())]).toEqual(['b', 'r']);
+  });
+
+  it('`people.list` illisible (refus ou panne) : saisie libre, l’avertissement est affiché sous « Reprise par »', async () => {
+    const failing = await load.loadPeopleNames!(async () => {
+      throw new Error('coupure');
+    });
+    const refused = await load.loadPeopleNames!(async () => null);
+    expect(failing).toBeNull();
+    expect(refused).toBeNull();
+    // La fenêtre lit « liste illisible » quand les noms valent `null` (`names === null`).
+    expect(dialog.replacementWarning!('Marie Martin', 'Paul', [], failing === null)).toBe(dialog.PEOPLE_UNREAD);
+    const ok = await load.loadPeopleNames!(async () => ({ people: [{ id: 'm', name: 'Marie Martin', accountId: null, aliases: [] }], distinct: [] }));
+    expect(ok).toEqual(['Marie Martin']);
+  });
+
+  it('compte rendu : réaffectées « reprise par Marie Martin », refusées et pourquoi', () => {
     const html = renderToStaticMarkup(
       createElement(dialog.HandoverOutcomeView!, {
         to: 'Marie Martin',
@@ -301,7 +326,7 @@ describe('mandat-l4-5 — fenêtre de relève', () => {
       }),
     );
     expect(html).toContain('data-handover="repris"');
-    expect(html).toContain('A-3 Titre A-3 (École Ferry) : repris par Marie Martin');
+    expect(html).toContain('A-3 Titre A-3 (École Ferry) : reprise par Marie Martin');
     expect(html).toContain(`A-7 Titre A-7 (École Jaurès) : refusée — ${core!.REFUSED_STALE}`);
   });
 });

@@ -52,6 +52,8 @@ describe('mandat-l4-5 — actions à reprendre (règle unique)', () => {
     const plan = h.handoverPlan('Paul', [{ project: project('pf', 'École Ferry'), def, items: [a, b, c] }]);
     expect(plan.candidates.map((x) => x.ref)).toEqual([c.ref]);
     expect(plan.review).toEqual([]);
+    // « Paul » suivi d'une espace : regroupé avec Paul par la charge (espaces de bord), donc dit « nom approchant », jamais coché.
+    expect(plan.close.map((x) => [x.ref, x.name])).toEqual([[b.ref, 'Paul ']]);
     expect(h.handoverPlan('', [{ project: project('pf', 'École Ferry'), def, items: [a, b, c] }]).candidates).toEqual([]);
   });
 
@@ -102,7 +104,58 @@ describe('mandat-l4-5 — actions à reprendre (règle unique)', () => {
     expect(plan.review).toEqual([]);
   });
 
+  it('C1 : un responsable de type texte n’est jamais coché, il est à revoir dans la fiche (« Ce qui me concerne » ne le lit pas)', () => {
+    const texte: MethodDefinition = {
+      ...def,
+      objectTypes: def.objectTypes.map((t) => (t.key === 'action' ? { ...t, fields: t.fields.map((f) => (f.key === 'responsable' ? { ...f, type: 'text' as const } : f)) } : t)),
+    };
+    const a = item('pf', 'Baies', { responsable: 'Paul' });
+    const plan = h.handoverPlan('Paul', [{ project: project('pf', 'École Ferry'), def: texte, items: [a] }]);
+    expect(plan.candidates).toEqual([]);
+    expect(plan.review.map((r) => [r.ref, r.fields])).toEqual([[a.ref, ['Responsable']]]);
+  });
+
+  it('responsable à plusieurs noms (liste qui contient Paul) : jamais écrasé, à revoir dans la fiche', () => {
+    const a = item('pf', 'Baies', { responsable: ['Paul', 'Nina'] as unknown as string });
+    const plan = h.handoverPlan('Paul', [{ project: project('pf', 'École Ferry'), def, items: [a] }]);
+    expect(plan.candidates).toEqual([]);
+    expect(plan.review.map((r) => [r.ref, r.fields])).toEqual([[a.ref, ['Responsable']]]);
+  });
+
+  it('noms approchants (autre écriture confirmée de la liste des personnes) : comptés et dits, jamais cochés ni réécrits', () => {
+    const a = item('pf', 'Baies', { responsable: 'P. Durand' });
+    const b = item('pj', 'Fibre', { responsable: 'P. Durand' });
+    const c = item('pj', 'Câble', { responsable: 'Paul Durand' });
+    const directory = { people: [{ id: 'p', name: 'Paul Durand', accountId: null, aliases: ['P. Durand'] }] };
+    const input = [
+      { project: project('pf', 'École Ferry'), def, items: [a] },
+      { project: project('pj', 'École Jaurès'), def, items: [b, c] },
+    ];
+    const plan = h.handoverPlan('Paul Durand', input, directory);
+    expect(plan.candidates.map((x) => x.ref)).toEqual([c.ref]);
+    expect(plan.close.map((x) => [x.ref, x.name])).toEqual([
+      [a.ref, 'P. Durand'],
+      [b.ref, 'P. Durand'],
+    ]);
+    expect(h.closeText(plan.close)).toEqual([`2 actions au nom approchant « P. Durand » : ${a.ref} (École Ferry), ${b.ref} (École Jaurès) — à revoir dans la fiche, non réaffectées.`]);
+    // Sans la liste, l'autre écriture n'est pas reconnue (rien n'est inventé).
+    expect(h.handoverPlan('Paul Durand', input).close).toEqual([]);
+  });
+
+  it('accords par `plural()` : légende, ligne de la personne qui reprend, « reprise par »', () => {
+    expect(h.candidatesLegend('Paul', 1)).toBe('1 action de Paul à réaffecter');
+    expect(h.candidatesLegend('Paul', 2)).toBe('2 actions de Paul à réaffecter');
+    expect(h.takenOverLine('Paul', 'Marie Martin', 1)).toBe('1 action de Paul reprise par Marie Martin');
+    expect(h.takenOverLine('Paul', 'Marie Martin', 2)).toBe('2 actions de Paul reprises par Marie Martin');
+    expect(h.takenOverText('Marie Martin', 1)).toBe('reprise par Marie Martin');
+  });
+
   it('raisons de refus : révision dépassée, élément supprimé, droit, projet devenu non modifiable, autre', () => {
+    // Messages réels du contrôle des droits (`core/access/decision.ts`, `backend/modules/access/service.ts`).
+    expect(
+      h.refusalWhy({ deleted: false, stale: false, message: 'Opération refusée : le compte « Basile » n’a pas la permission « Modifier un élément » sur le projet « École Ferry » — aucun rôle. Demandez-la à une personne qui gère les droits de l’espace.' }),
+    ).toBe(h.REFUSED_RIGHT);
+    expect(h.refusalWhy({ deleted: false, stale: false, message: 'Modification refusée : votre compte ne lit pas cet élément.' })).toBe(h.REFUSED_RIGHT);
     expect(h.refusalWhy({ deleted: true, stale: true, message: 'x' })).toBe(h.REFUSED_DELETED);
     expect(h.refusalWhy({ deleted: false, stale: true, message: 'x' })).toBe(h.REFUSED_STALE);
     expect(h.refusalWhy({ deleted: false, stale: false, message: 'Accès refusé : « Modifier un élément » n’est pas accordé à votre compte.' })).toBe(h.REFUSED_RIGHT);
@@ -119,6 +172,6 @@ describe('mandat-l4-5 — actions à reprendre (règle unique)', () => {
     expect(t).toBe(`2 réaffectées à Marie Martin, 1 refusée : A-7 (École Jaurès) — ${h.REFUSED_STALE}. Un seul « Annuler » défait la relève.`);
     expect(h.resultText({ to: 'Marie Martin', written: [{ ref: 'A-3', projectName: 'École Ferry' }], refused: [] })).toBe('1 réaffectée à Marie Martin, aucune refusée. Un seul « Annuler » défait la relève.');
     expect(t).not.toContain('(s)');
-    expect(h.takenOverText('Marie Martin')).toBe('repris par Marie Martin');
+    expect(h.takenOverText('Marie Martin')).toBe('reprise par Marie Martin');
   });
 });
