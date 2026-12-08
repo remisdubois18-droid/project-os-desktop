@@ -1,0 +1,22 @@
+/* Fenêtre « Suivre ces réserves ? » (mandat D-288, tranche CH-RD) : feuille neuve de la tranche (garde UI-SOMBRE). */
+.reserve-follow-lines {
+  display: grid;
+  gap: 0.4rem;
+  padding-left: 1.6rem;
+}
+
+.reserve-follow-lines li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.reserve-follow-lines input[type='text'] {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.reserve-follow-summary {
+  margin-top: 0.25rem;
+}
