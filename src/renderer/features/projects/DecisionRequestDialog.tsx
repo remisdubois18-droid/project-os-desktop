@@ -8,6 +8,7 @@
  */
 import { useMemo, useState } from 'react';
 import {
+  COMMUNICATION_VARIABLES,
   COMMUNICATION_FORMAT_LABELS,
   COMMUNICATION_FORMATS,
   frenchDate,
@@ -21,7 +22,8 @@ import {
 import type { CheckResult, ExpectedObligationView, Item } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { interpretMethod } from '../../../core/domain/method-reader';
-import { providesDeliverable, statusesAt, type CheckpointSelector } from '../../../core/domain/obligations';
+import { identicalCopyExtension } from '../../../core/documents/office-exports';
+import { statusesAt, type CheckpointSelector } from '../../../core/domain/obligations';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
@@ -43,6 +45,8 @@ export interface DecisionRequestTarget {
   checks: readonly CheckResult[];
   /** Points obligatoires encore à décider avant le passage (sortie d'étape seulement). */
   missingPoints?: readonly { label: string }[];
+  /** Autres manques que l'écran du jalon dit déjà hors des prérequis (clôture : étapes non passées, `PHASES_FIRST_NOTE`). */
+  extraMissing?: readonly string[];
 }
 
 /** Consigne qui remplace le bouton quand personne n'est nommé au rôle décideur (Go MEP strict, D-289 Q3). */
@@ -51,22 +55,37 @@ export const NAME_DECIDER_NOTE = 'Nommez le décideur dans « Rôles du projet �
 /** Le décideur est-il nommé ? Sinon, aucune demande n'est préparée. */
 export const deciderNamed = (r: { person: string | null } | null | undefined): boolean => !!r?.person?.trim();
 
-/** Ce qui manque : le texte des prérequis non remplis, tel que le noyau le rend au compte, et les points obligatoires non décidés. */
-export function missingTexts(target: Pick<DecisionRequestTarget, 'checks' | 'missingPoints'>): string[] {
+/** « Points obligatoires à décider avant le passage : « Go MEP ». » : seule source de cette phrase (écran du jalon et message). */
+export const missingPointsText = (points: readonly { label: string }[]): string => `Points obligatoires à décider avant le passage : ${points.map((p) => `« ${p.label} »`).join(', ')}.`;
+
+/**
+ * Ce qui manque : le texte des prérequis non remplis, tel que le noyau le rend au compte, les points obligatoires non décidés et les
+ * autres manques que l'écran dit déjà (clôture : étapes non passées).
+ */
+export function missingTexts(target: Pick<DecisionRequestTarget, 'checks' | 'missingPoints' | 'extraMissing'>): string[] {
   const out = target.checks.filter((c) => !c.ok).map((c) => (c.detail ? `${c.message} : ${c.detail}` : c.message));
   const points = target.missingPoints ?? [];
-  if (points.length > 0) out.push(`Points obligatoires à décider avant le passage : ${points.map((p) => `« ${p.label} »`).join(', ')}.`);
+  if (points.length > 0) out.push(missingPointsText(points));
+  out.push(...(target.extraMissing ?? []));
   return out;
 }
 
 /** Document lu pour la demande, avec l'élément qui le porte (lien « Ouvrir le document ») ; jamais un élément que le compte ne lit pas. */
 export interface ReadDocument extends DecisionRequestDocument {
   itemId: string | null;
+  /** Bouton exact de la fiche pour la version à transmettre (« Exporter une copie (.docx)… ») ; `null` sans version intacte. */
+  exportLabel: string | null;
 }
 
 /**
  * Documents contrôlés à ce jalon (`statusesAt` sur `expectedDocumentRows`) et version de chacun, lue par `documents.get` sous les
- * droits du compte. Lecture refusée ou en échec : document marqué illisible (le message ne le nomme pas). Seule méthode appelée.
+ * droits du compte. Lecture refusée (`FORBIDDEN`) : document marqué illisible (ni libellé, ni référence, ni version dans la liste) ;
+ * autre échec (panne) : référence citée, version non lue. Seule méthode appelée.
+ *
+ * Porteur cité : le même que « Documents à fournir », sans seconde règle. Déclaration simple : le statut du noyau suffit
+ * (`providedIds[0] ?? openCarrierIds[0]`, comme l'écran). Preuve plus exigeante : l'écran choisit avec les faits des pièces et des
+ * visas, que la fenêtre ne lit pas ; un seul porteur en cours est cité (aucun choix à faire), plusieurs : aucun n'est cité (passage
+ * demandé à la coordination : exporter la lecture des faits de `ExpectedDocuments.tsx`).
  */
 export async function readDecisionDocuments(
   ctx: Pick<ProjectContext, 'method' | 'items'>,
@@ -81,25 +100,37 @@ export async function readDecisionDocuments(
   for (const s of rows) {
     const label = s.obligation.deliverable.label;
     const evidence = evidenceWords(s, roleLabel);
-    // Même porteur que l'écran « Documents à fournir » : celui qui fournit, sinon un porteur « fait », sinon un porteur en cours.
-    const d = s.obligation.deliverable;
-    const carrier = itemOf(s.providedIds[0] ?? s.openCarrierIds.find((id) => { const i = itemOf(id); return !!i && providesDeliverable(ctx.method.definition, d, i); }) ?? s.openCarrierIds[0]);
+    const withFacts = s.evidence.level !== 'state';
+    if (withFacts && s.openCarrierIds.length > 1) {
+      out.push({ label, evidence, carrier: null, itemId: null, exportLabel: null, several: true });
+      continue;
+    }
+    const carrier = itemOf(withFacts ? s.openCarrierIds[0] : (s.providedIds[0] ?? s.openCarrierIds[0]));
     if (!carrier) {
-      out.push({ label, evidence, carrier: null, itemId: null });
+      out.push({ label, evidence, carrier: null, itemId: null, exportLabel: null });
       continue;
     }
     // Élément d'une sorte sans fichier géré : rien à lire, il est cité sans version (jamais déclaré illisible).
     const managed = ctx.method.definition.objectTypes.find((t) => t.key === carrier.typeKey)?.traits.includes('document') ?? false;
     if (!managed) {
-      out.push({ label, evidence, carrier: { ref: carrier.ref, currentVersion: null, validatedVersion: null, managed: false }, itemId: carrier.id });
+      out.push({ label, evidence, carrier: { ref: carrier.ref, currentVersion: null, validatedVersion: null, managed: false }, itemId: carrier.id, exportLabel: null });
       continue;
     }
     try {
       const detail = await call('documents.get', { documentId: carrier.id });
-      out.push({ label, evidence, carrier: { ref: carrier.ref, currentVersion: detail.currentVersion, validatedVersion: detail.lastValidatedVersion }, itemId: carrier.id });
-    } catch {
-      // Lecture refusée ou en échec : jamais nommé.
-      out.push({ label, evidence, carrier: null, itemId: null, unreadable: true });
+      const current = detail.versions.find((v) => v.version === detail.currentVersion);
+      const extension = current?.intact ? identicalCopyExtension(current.fileName) : null;
+      out.push({
+        label,
+        evidence,
+        carrier: { ref: carrier.ref, currentVersion: detail.currentVersion, validatedVersion: detail.lastValidatedVersion },
+        itemId: carrier.id,
+        // Même libellé que le bouton de la fiche (`ExportCopyAction`), proposé seulement pour une version intacte.
+        exportLabel: current?.intact ? (extension ? `Exporter une copie (${extension})…` : 'Exporter une copie…') : null,
+      });
+    } catch (e) {
+      if (toApiError(e).code === 'FORBIDDEN') out.push({ label, evidence, carrier: null, itemId: null, exportLabel: null, unreadable: true });
+      else out.push({ label, evidence, carrier: { ref: carrier.ref, currentVersion: null, validatedVersion: null, readFailed: true }, itemId: carrier.id, exportLabel: null });
     }
   }
   return out;
@@ -137,7 +168,8 @@ export function DecisionRequestView({
   documents: readonly ReadDocument[];
   onOpenDocument: (itemId: string) => void;
 }) {
-  const attachable = documents.filter((d) => d.itemId && d.carrier && d.carrier.currentVersion !== null);
+  const attachable = documents.filter((d) => d.itemId && d.carrier && d.carrier.currentVersion !== null && d.exportLabel);
+  const toComplete = rendered ? [...rendered.missing.map((n) => COMMUNICATION_VARIABLES.find((v) => v.name === n)?.label ?? n), ...rendered.unknown.map((u) => `« ${u} » (valeur inconnue)`)] : [];
   return (
     <div data-decision-request>
       <p data-decision-request="recipient">
@@ -156,23 +188,36 @@ export function DecisionRequestView({
       {rendered === null ? (
         <Spinner />
       ) : (
-        <div className="comm-preview" data-decision-request="preview" aria-label="Aperçu de la demande de décision" style={{ userSelect: 'text' }}>
-          <p className="comm-subject">Objet : {rendered.subject}</p>
-          <pre>{format === 'teams' ? rendered.text : rendered.body}</pre>
-        </div>
+        <>
+          {toComplete.length > 0 && (
+            <p className="comm-missing" role="note" data-decision-request="a-completer">
+              À compléter dans le texte copié : {toComplete.join(', ')}.
+            </p>
+          )}
+          {/* Aperçu fidèle au texte copié, comme l'onglet « Communications » : objet seulement au format mail. */}
+          <div className="comm-preview" data-decision-request="preview" aria-label="Aperçu de la demande de décision" style={{ userSelect: 'text' }}>
+            {rendered.html !== null ? (
+              // HTML produit par le noyau : tout texte saisi y est échappé, aucune balise active.
+              <div dangerouslySetInnerHTML={{ __html: rendered.html }} />
+            ) : (
+              <>
+                {format === 'mail' && rendered.subject && <p className="comm-subject">Objet : {rendered.subject}</p>}
+                <pre>{format === 'teams' ? rendered.text : rendered.body}</pre>
+              </>
+            )}
+          </div>
+        </>
       )}
       {attachable.length > 0 && (
         <div className="small" data-decision-request="attach">
-          <p>
-            Pour joindre la version à transmettre, ouvrez le document puis utilisez « Exporter une copie (.docx)… » sur la ligne de cette version.
-          </p>
+          <p>Pour joindre la version à transmettre, ouvrez le document puis utilisez le bouton indiqué sur la ligne de cette version.</p>
           <ul>
             {attachable.map((d) => (
               <li key={d.itemId}>
                 <button type="button" className="link-button" onClick={() => onOpenDocument(d.itemId!)} aria-label={`Ouvrir le document ${d.carrier!.ref} « ${d.label} »`}>
                   Ouvrir le document
                 </button>{' '}
-                {d.carrier!.ref} « {d.label} » — version {d.carrier!.currentVersion}
+                {d.carrier!.ref} « {d.label} » — version {d.carrier!.currentVersion} : « {d.exportLabel} »
               </li>
             ))}
           </ul>
