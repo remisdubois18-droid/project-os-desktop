@@ -33,12 +33,24 @@ export function editionsOutOfProgress(def: MethodDefinition, items: readonly Ite
   const live = new Set(items.filter((i) => !i.deletedAt).map((i) => i.id));
   const wanted = new Set([...ids].filter((id) => live.has(id)));
   if (wanted.size === 0) return new Set();
+  const carriers = expectedDocumentCarriers(def, items);
+  return new Set([...wanted].filter((id) => !carriers.has(id)));
+}
+
+/**
+ * Porteurs d'un document attendu (tranche l3-5b, D-291 Q26) : éléments vivants de `items` dont `methodElement` est un document attendu
+ * de la méthode, du même type (critère `isCarrier`, lu par `deliverableStatuses(...).carrierIds`). Rend, pour chacun, le libellé du
+ * document attendu. Règle unique : celle d'`editionsOutOfProgress` (une édition rangée dans un porteur compte) et celle des porteurs
+ * proposés par « Diffuser… » (`diffuse-steps.ts`).
+ */
+export function expectedDocumentCarriers(def: MethodDefinition, items: readonly Item[]): Map<string, string> {
   // Tous les documents attendus de la méthode, qu'ils s'appliquent d'office ou seulement par une règle du projet (relecture, constat 4) :
   // « prévu par la méthode » ne dépend pas de l'obligation effective. Le point de contrôle ne sert pas au critère de porteur.
   const model = interpretMethod(def);
   const all: DeliverableObligation[] = model.deliverables.map((d) => ({ deliverable: d, required: false, checkpoint: { kind: 'closure', phaseKey: null, pointId: null }, categoryLabel: null }));
-  const carriers = new Set(deliverableStatuses(model, items, undefined, all).flatMap((s) => s.carrierIds));
-  return new Set([...wanted].filter((id) => !carriers.has(id)));
+  const out = new Map<string, string>();
+  for (const s of deliverableStatuses(model, items, undefined, all)) for (const id of s.carrierIds) if (!out.has(id)) out.set(id, s.obligation.deliverable.label);
+  return out;
 }
 
 /** Phrase sous « Avancement » (écran) : éditions diffusées retirées du compte. */
