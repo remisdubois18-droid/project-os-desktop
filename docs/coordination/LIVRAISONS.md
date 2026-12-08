@@ -2323,3 +2323,8 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   les essais).
 - Résultat : lancée.
 
+2026-12-08 — **LIV-20261208-V4-SUITES-RELANCE1 — Mandat D-288 : relance 1 de v4-suites, intégration**.
+- Relance 1 (`consignes/v4-suites-relance1.md`, `aea84deeb`) : déclencheur lié à la session, tiré à 10:03:59Z,
+  `ROUTINE_RUN_STATUS_SUCCEEDED`, supprimé ; livrée `a7e6ab174`.
+- Intégration : `a0a3944f2` (passages CH-338 compris), vérifiée ; fusion dans `claude/mandat-autonomie-cp`. Aucun incident.
+
