@@ -220,7 +220,7 @@ export async function loadDependencySlip(reads: SlipReads, a: { projectId: strin
       load = slipCarriedLoad(w, moved);
       // Tranche l4-4b : une demande par unité, aux dates du plan (`slipScenarioRequests`) ; l'écran ne compte rien.
       after = [];
-      for (const request of slipScenarioRequests(result, w)) {
+      for (const request of slipScenarioRequests(result, w, g.projects)) {
         const head = { unit: request.unit, resource: request.resource };
         try {
           const res = await reads.workloadAfter(request);
