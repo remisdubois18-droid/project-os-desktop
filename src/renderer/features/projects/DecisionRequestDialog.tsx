@@ -87,7 +87,7 @@ export interface ReadDocument extends DecisionRequestDocument {
  * Porteur cité : le même que « Documents à fournir », sans seconde règle (mandat D-288, v4-suites D, CH-12) : les faits des pièces
  * et des visas sont lus par `readEvidenceFacts` de l'écran (mêmes lectures : `documents.get`, `docReview.list`), jugés avec les rôles
  * du projet, puis `providedIds[0] ?? openCarrierIds[0]` à tous les niveaux. La fiche lue pour les faits sert aussi à la version
- * citée (aucun second `documents.get`). `roles` absent (appelant qui ne les passe pas encore) : un document à visas porté par
+ * citée (aucun second `documents.get`, ni un second refus). `roles` absent (appelant qui ne les passe pas encore) : un document à visas porté par
  * plusieurs éléments n'est attribué à aucun (choix prudent, jamais un porteur différent de l'écran) ; aux autres niveaux, la règle
  * de l'écran s'applique.
  */
@@ -101,7 +101,8 @@ export async function readDecisionDocuments(
   const model = interpretMethod(ctx.method.definition);
   // Mêmes faits et mêmes rôles que « Documents à fournir » (rôle sans personne : non attribué, comme l'écran).
   const details = new Map<string, Pick<DocumentDetail, 'currentVersion' | 'lastValidatedVersion' | 'versions'>>();
-  const documents = await readEvidenceFacts(model, ctx.items, target.phaseKey, details);
+  const failures = new Map<string, unknown>();
+  const documents = await readEvidenceFacts(model, ctx.items, target.phaseKey, { details, failures });
   const sources: EvidenceSources = {
     documents,
     role: (key) => {
@@ -132,6 +133,8 @@ export async function readDecisionDocuments(
       continue;
     }
     try {
+      // Fiche déjà lue (ou déjà refusée) pour les faits : aucun second appel.
+      if (failures.has(carrier.id)) throw failures.get(carrier.id);
       const detail = details.get(carrier.id) ?? (await call('documents.get', { documentId: carrier.id }));
       const current = detail.versions.find((v) => v.version === detail.currentVersion);
       const extension = current?.intact ? identicalCopyExtension(current.fileName) : null;

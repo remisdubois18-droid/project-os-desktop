@@ -231,6 +231,19 @@ describe('j3b — porteur cité : celui de « Documents à fournir », sans seco
     expect(read).toEqual(['documents.get', 'docReview.list', 'documents.get', 'docReview.list']);
   });
 
+  it('v4-suites D : fiche d’un porteur à visas refusée : document non nommé, une seule lecture (aucun second refus)', async () => {
+    reset();
+    denied.add('i-pv');
+    const docs = await readDecisionDocuments({ method: { definition: def } as never, items: [items[0]!] }, undefined, atPoint, () => 'Sponsor', [sponsor('Marie Martin')]);
+    expect(docs[0]).toEqual({ label: 'PV de recette', evidence: 'Visas nominatifs (Sponsor) sur la version courante', carrier: null, itemId: null, exportLabel: null, unreadable: true });
+    expect(calls).toEqual(['documents.get']);
+    reset();
+    broken.add('i-pv');
+    const panne = await readDecisionDocuments({ method: { definition: def } as never, items: [items[0]!] }, undefined, atPoint, () => 'Sponsor', [sponsor('Marie Martin')]);
+    expect(panne[0]).toMatchObject({ carrier: { ref: 'PV-1', readFailed: true } });
+    expect(calls).toEqual(['documents.get']);
+  });
+
   it('v4-suites D : sans visa sur aucun porteur, le premier porteur en cours est cité (règle de l’écran) ; sans les rôles, aucun n’est attribué', async () => {
     reset();
     const pv4 = item('i-pv4', 'PV-4', 'doc_pv');
