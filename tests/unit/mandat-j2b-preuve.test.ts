@@ -112,9 +112,9 @@ describe('j2b (a) — Studio : réglage gardé au niveau « visas » seulement ;
     expect(RESERVES_EXCLUDED_LABEL).toBe('Un visa « Favorable avec réserves » ne suffit pas');
   });
 
-  it('comparaison des versions de méthode : « preuve exigée modifiée » (même niveau)', () => {
+  it('comparaison des versions de méthode : « visa avec réserves : accepté → exclu » (même niveau, v4-suites B)', () => {
     const changes = diffMethods(methode(VISA), methode({ ...VISA, reserves: 'excluded' }));
-    expect(JSON.stringify(changes)).toContain('preuve exigée modifiée');
+    expect(JSON.stringify(changes)).toContain('visa avec réserves : accepté → exclu');
   });
 
   it('bibliothèque inchangée : aucune méthode fournie ne porte le membre « reserves »', () => {
