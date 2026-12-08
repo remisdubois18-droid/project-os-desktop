@@ -119,7 +119,8 @@ export interface CarrierOption {
 
 /**
  * Documents du projet qui portent un document attendu et peuvent recevoir une version : listés par `documents.list` (donc lus par le
- * compte : un porteur non lu n'est jamais nommé), ni archivés ni supprimés, avec le droit d'importer une version (`canVersion`, droit lu
+ * compte : un porteur non lu n'est jamais nommé), ni archivés ni supprimés, avec le droit de lire un document et d'en importer une
+ * version (`canVersion` : `documents.get` et `documents.importVersion`, droits lus
  * sans trace ; sans lui, aucun). Critère de porteur : règle unique `expectedDocumentCarriers`.
  */
 export function carrierDocuments(def: MethodDefinition, docs: readonly DocumentSummary[], canVersion: boolean): DocumentSummary[] {
@@ -142,6 +143,9 @@ export function documentExtension(d: Pick<DocumentDetail, 'workingPath' | 'versi
  * porteur de `carrierDocuments`, `documents.get` dit l'extension de son fichier. Un porteur que la lecture refuse, archivé ou supprimé
  * entre-temps, ou qui ne porte plus le document attendu, n'est pas proposé.
  */
+/** Droits exigés pour proposer un porteur (lus sans trace par l'écran) : relire le document, puis y ranger une version. */
+export const CARRIER_RIGHTS = ['documents.get', 'documents.importVersion'] as const;
+
 export async function readCarriers(call: Caller, def: MethodDefinition, docs: readonly DocumentSummary[], canVersion: boolean): Promise<CarrierOption[]> {
   const out: CarrierOption[] = [];
   for (const d of carrierDocuments(def, docs, canVersion)) {
@@ -180,13 +184,16 @@ export function carrierWarningText(title: string): string {
  * Relecture du porteur coché, **avant l'export** : toujours lisible, ni archivé ni supprimé, porteur d'un document attendu, avec un
  * fichier de la même extension que le format. Sinon : refus, rien n'est exporté (la fenêtre a pu rester ouverte longtemps).
  */
-export async function checkCarrier(call: Caller, def: MethodDefinition, documentId: string, title: string, kind: ExportKind): Promise<void> {
-  const refuse = (why: string) => new Error(`« ${title} » ne peut plus recevoir l’édition : ${why} Rien n’a été exporté ; rouvrez « Diffuser… ».`);
+export async function checkCarrier(call: Caller, def: MethodDefinition, documentId: string, title: string, kind: ExportKind, allowed?: () => Promise<boolean>): Promise<void> {
+  const refuse = (why: string, name = `« ${title} »`) => new Error(`${name} ne peut plus recevoir l’édition : ${why} Rien n’a été exporté ; rouvrez « Diffuser… ».`);
+  // Droits relus à l'envoi (lus sans trace) : un compte changé entre-temps ne fait ni export ni import refusé après l'écriture.
+  if (allowed && !(await allowed().catch(() => false))) throw refuse('votre compte n’a plus le droit de le lire ou d’y ranger une version.', 'Le document coché');
   let detail: DocumentDetail;
   try {
     detail = await call('documents.get', { documentId });
   } catch {
-    throw refuse('il n’a pas pu être relu.');
+    // Le compte ne le lit peut-être plus : il n'est pas nommé.
+    throw refuse('il n’a pas pu être relu.', 'Le document coché');
   }
   if (detail.archived || detail.item.deletedAt) throw refuse('il a été archivé ou supprimé.');
   if (!expectedDocumentCarriers(def, [detail.item]).has(detail.item.id)) throw refuse('il ne porte plus de document prévu par la méthode.');
@@ -317,7 +324,12 @@ export async function diffuseReport(
      * Tranche l3-5b : `documentId` est le porteur coché d'un document attendu (méthode du projet, titre lu à l'ouverture). Il est relu
      * avant l'export (`checkCarrier`) ; un import refusé après l'export le dit.
      */
-    carrier?: { def: MethodDefinition; title: string };
+    carrier?: {
+      def: MethodDefinition;
+      title: string;
+      /** Droits de lire le porteur et d'y ranger une version, relus sans trace juste avant l'export ; absent : non relus. */
+      allowed?: () => Promise<boolean>;
+    };
     /** Sections facultatives que le compte lit (`permittedSections` de l'écran : droits lus sans trace). */
     sections(): Promise<ReportSection[]>;
   },
@@ -330,7 +342,7 @@ export async function diffuseReport(
     if (!target) return { kind: 'cancelled' };
     if (p.carrier && p.documentId) {
       step('Relecture du document qui recevra l’édition…');
-      await checkCarrier(call, p.carrier.def, p.documentId, p.carrier.title, p.kind);
+      await checkCarrier(call, p.carrier.def, p.documentId, p.carrier.title, p.kind, p.carrier.allowed);
     }
     step('Export et rangement dans les documents du projet…');
     stored = await storeExport(call, {

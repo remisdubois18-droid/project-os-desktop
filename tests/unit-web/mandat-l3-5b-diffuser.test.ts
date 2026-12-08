@@ -155,6 +155,18 @@ describe('mandat-l3-5b — « Diffuser… » : ranger l’édition dans le porte
     const failing = (async (m: string, prm: unknown) => (m === 'documents.get' ? Promise.reject(new Error('Accès refusé.')) : (api.call as (a: string, b: unknown) => Promise<unknown>)(m, prm))) as unknown as typeof api.call;
     const out = await steps.diffuseReport(failing, { projectId: 'p', projectName: 'Tablettes', report, kind: 'word', typeKey: 'document', documentId: 'cr1', carrier: { def, title: 'Rapport de comité' }, sections: async () => [] });
     expect(out.kind).toBe('failed');
+    expect((out as { message: string }).message).toContain('Le document coché ne peut plus recevoir l’édition : il n’a pas pu être relu.');
+    expect((out as { message: string }).message).not.toContain('Rapport de comité');
     expect(api.calls).not.toContain('report.exportWord');
+  });
+
+  it('droits relus à l’envoi : le compte n’a plus le droit — refus avant toute relecture et tout export', async () => {
+    const api = fakeApi();
+    const out = await steps.diffuseReport(api.call, { projectId: 'p', projectName: 'Tablettes', report, kind: 'word', typeKey: 'document', documentId: 'cr1', carrier: { def, title: 'Rapport de comité', allowed: async () => false }, sections: async () => [] });
+    expect(out.kind).toBe('failed');
+    expect((out as { message: string }).message).toContain('votre compte n’a plus le droit');
+    expect(api.calls).toEqual(['shell.chooseSaveTarget']);
+    const ok = fakeApi();
+    expect((await steps.diffuseReport(ok.call, { projectId: 'p', projectName: 'Tablettes', report, kind: 'word', typeKey: 'document', documentId: 'cr1', carrier: { def, title: 'Rapport de comité', allowed: async () => true }, sections: async () => [] })).kind).toBe('done');
   });
 });

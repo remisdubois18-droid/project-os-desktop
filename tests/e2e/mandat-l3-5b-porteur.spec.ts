@@ -108,6 +108,12 @@ test('Q26 : l’édition Word devient la version 2 du « Rapport de comité » ;
   const box = dialog.getByRole('checkbox', { name: LABEL });
   await expect(box).not.toBeChecked();
   await expect(dialog.locator('[data-diffuse-carrier-warning]')).toHaveCount(0);
+  // Changer de format décoche le porteur ; revenir au Word ne le recoche pas sans geste (relecture).
+  await box.check();
+  await dialog.getByRole('radio', { name: 'PDF' }).check();
+  await expect(dialog.locator('[data-diffuse-carrier-warning]')).toHaveCount(0);
+  await dialog.getByRole('radio', { name: 'Word (DOCX)' }).check();
+  await expect(box).not.toBeChecked();
   await box.check();
   await expect(dialog.locator('[data-diffuse-carrier-warning]')).toHaveText(WARNING);
   await expect(dialog.locator('[data-diffuse-place]')).toHaveAttribute('data-diffuse-place', 'carrier');

@@ -24,7 +24,7 @@ import type { DeliverableEvidence } from '../../src/core/contracts/method-v2';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { editionIdsOf, editionsOutOfProgress } from '../../src/core/reports/edition-progress';
-import { carrierDocuments, carriersFor, diffuseReport, readCarriers, retryAttach, type Caller, type DiffuseOutcome } from '../../src/renderer/features/reports/diffuse-steps';
+import { CARRIER_RIGHTS, carrierDocuments, carriersFor, diffuseReport, readCarriers, retryAttach, type Caller, type DiffuseOutcome } from '../../src/renderer/features/reports/diffuse-steps';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -97,6 +97,15 @@ type W = Awaited<ReturnType<typeof world>>;
 
 const db = (w: W) => w.app.requireSession().db;
 const denials = (w: W) => db(w).get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
+
+/**
+ * Droits de l'écran pour proposer un porteur (`CARRIER_RIGHTS`), lus comme `permissionFor` (`access.myPermissions` du projet, décision
+ * « always » ou « granted ») : sans trace.
+ */
+async function rights(w: W): Promise<boolean> {
+  const mine = await w.app.call('access.myPermissions', { projectId: w.proj.id });
+  return CARRIER_RIGHTS.every((m) => ['always', 'granted'].includes(mine.capabilities.find((c) => c.method === m)?.decision ?? ''));
+}
 
 /** Porteurs que la fenêtre propose pour le Word (lecture avant tout export). */
 async function proposed(w: W, canVersion = true) {
@@ -244,7 +253,7 @@ describe('mandat-l3-5b — l’édition rangée comme nouvelle version du porteu
     expect((await w.app.call('report.list', { projectId: w.proj.id }))[0]!.editionDocumentIds).toEqual([w.carrier.id]);
   }, 120_000);
 
-  it('accès limité : Nina (lecture seule) — pas de droit d’importer une version, aucun porteur proposé ; Bob ne lit pas le porteur — jamais nommé, aucun refus inscrit', async () => {
+  it('accès limité : Nina (lecture seule) — pas de droit d’importer une version, aucun porteur proposé ; Bob ne lit pas le porteur — jamais nommé ; Léa sans `documents.get` — rien proposé ; aucun refus inscrit', async () => {
     const w = await world();
     const claire = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Claire' })).currentAccount!;
     const nina = await w.app.call('access.createAccount', { name: 'Nina' });
@@ -261,11 +270,21 @@ describe('mandat-l3-5b — l’édition rangée comme nouvelle version du porteu
       ] satisfies AccessPermission[],
     });
     await w.app.call('access.assign', { accountId: bob.id, roleId: role.id, scope });
+    // Relecture l3-5b (point 2) : Léa lit les comptes rendus, les liste et peut importer une version, mais n'a pas `documents.get`.
+    const lea = await w.app.call('access.createAccount', { name: 'Léa' });
+    const roleLea = await w.app.call('access.createRole', {
+      name: 'Comptes rendus sans relecture du document',
+      permissions: [
+        { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope },
+        { grant: { kind: 'capability', method: 'documents.list' }, scope },
+        { grant: { kind: 'capability', method: 'documents.importVersion' }, scope },
+        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'cr', projectId: w.proj.id } },
+      ] satisfies AccessPermission[],
+    });
+    await w.app.call('access.assign', { accountId: lea.id, roleId: roleLea.id, scope });
 
     await w.app.call('access.selectAccount', { accountId: nina.id });
-    const mine = await w.app.call('access.myPermissions', { projectId: w.proj.id });
-    const decision = mine.capabilities.find((c) => c.method === 'documents.importVersion')?.decision;
-    const canVersion = decision === 'always' || decision === 'granted';
+    const canVersion = await rights(w);
     expect(canVersion).toBe(false);
     const docs = await w.app.call('documents.list', { projectId: w.proj.id });
     expect(docs.map((d) => d.item.id)).toContain(w.carrier.id);
@@ -280,6 +299,18 @@ describe('mandat-l3-5b — l’édition rangée comme nouvelle version du porteu
     expect(offer).toEqual({ proposed: [], other: [] });
     expect(JSON.stringify(offer)).not.toContain('Rapport de comité');
     expect(denials(w)).toBe(n);
+
+    // Léa : le porteur est listé, mais sans le droit de le relire aucun porteur n'est proposé, et aucun refus n'est inscrit.
+    await w.app.call('access.selectAccount', { accountId: lea.id });
+    expect((await w.app.call('documents.list', { projectId: w.proj.id })).map((d) => d.item.id)).toContain(w.carrier.id);
+    const leaRights = await rights(w);
+    expect(leaRights).toBe(false);
+    const m = denials(w);
+    expect((await proposed(w, leaRights)).proposed).toEqual([]);
+    expect(denials(w)).toBe(m);
+    // Droit à la portée d'un type : l'aperçu le dit « partiel » ; prudence de l'écran, rien n'est proposé (limite écrite dans la note).
+    const mine = await w.app.call('access.myPermissions', { projectId: w.proj.id });
+    expect(mine.capabilities.find((c) => c.method === 'documents.get')?.decision).not.toMatch(/^(always|granted)$/);
     await w.app.call('access.selectAccount', { accountId: claire.id });
   }, 120_000);
 });
