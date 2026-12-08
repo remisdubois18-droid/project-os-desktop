@@ -116,6 +116,8 @@ const NATIVE_KEPT: Record<string, string> = {
 };
 /** Motif dit pour une version qui ne se modifie pas dans Project OS à cause de son format. */
 function nativeFormatRefusal(fileName: string): string {
+  // Présentation ou classeur arrivés sur un chemin réservé au DOCX (impression PDF sans convertisseur, lecture en blocs) : motif juste.
+  if (NATIVE_OFFICE.has(extname(fileName).toLowerCase())) return 'cette opération ne vaut que pour un document Word (.docx) ; pour une présentation ou un classeur, utilisez « Exporter en PDF… » (LibreOffice) ou « Exporter une copie… ».';
   const kept = NATIVE_KEPT[extname(fileName).toLowerCase()];
   if (kept) return `${kept} ne se modifie pas dans Project OS. Utilisez « Ouvrir pour modifier » pour ce fichier.`;
   return 'Seuls un document Word (.docx), une présentation PowerPoint (.pptx) et un classeur Excel (.xlsx) se modifient dans Project OS. Utilisez « Ouvrir pour modifier » pour ce fichier.';
@@ -4164,7 +4166,10 @@ export class DocumentService {
     const c = this.docContext(p.documentId);
     const latest = this.nextVersion(p.documentId) - 1;
     // D-288 (Doc-G) : présentation ou classeur reçus ; `blocks` vide, diapositives ou feuilles, pertes dites.
-    if (NATIVE_OFFICE.has(extname(this.versionFile(p.documentId, p.versionId).fileName).toLowerCase())) {
+    // Extension lue sur la ligne de version (relance 1) : le fichier n'est contrôlé (haché) qu'une fois, par la lecture qui suit.
+    const rows = this.versionRows(p.documentId);
+    const row = p.versionId ? rows.find((r) => r.id === p.versionId) : rows[rows.length - 1];
+    if (row && NATIVE_OFFICE.has(extname(row.file_name).toLowerCase())) {
       const src = this.nativeOffice(p.documentId, p.versionId);
       const head = { documentId: p.documentId, versionId: src.file.id, version: src.file.version, latestVersion: latest, fileName: src.file.fileName, title: c.item.title };
       if (!src.entries) return { ...head, editable: false, refusal: src.refusal, blocks: [] };
