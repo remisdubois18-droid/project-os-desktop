@@ -128,6 +128,9 @@ describe('classeur', () => {
     expect(text).toMatch(/\d+ cellules verrouillées/);
     expect(text).not.toMatch(/\(s\)/);
     expect(renderToStaticMarkup(createElement(SheetCellEditor, { sheets, draft: {}, editing: false, onChange: noop }))).not.toContain('<input');
+    // Relance 1 : accord au singulier.
+    const one: NativeSheet[] = [{ name: 'Seule', locked: null, columns: 2, rows: [{ line: 1, cells: [cell('A1', 'x', 'text'), cell('B1', '3', 'number', COMPUTED)] }] }];
+    expect(plain(renderToStaticMarkup(createElement(SheetCellEditor, { sheets: one, draft: {}, editing: true, onChange: noop })))).toContain('1 cellule verrouillée (gardée telle quelle)');
   });
 });
 
@@ -150,6 +153,9 @@ describe('aiguillage et points d’entrée (sources)', () => {
     expect(documentViewSource).toContain('const NATIVE_EDITABLE = /\\.(docx|pptx|xlsx)$/i;');
     expect(documentViewSource).toContain('const nativeAllowed = !!latest?.intact && NATIVE_EDITABLE.test(latest.fileName);');
     expect(documentViewSource).toContain('{v.intact && NATIVE_EDITABLE.test(v.fileName) && (');
+    // Relance 1 : juste après la génération d'un livrable .pptx ou .xlsx, « Modifier dans Project OS » reste offert.
+    expect(documentViewSource).toContain("{nativeAllowed && !(native?.auto && native.documentId === documentId && /\\.docx$/i.test(latest?.fileName ?? '')) && (");
+    expect(nativeEditorSource).toContain('Avant de modifier dans Project OS : ce qui ne se modifie pas ici ou n’est pas gardé');
     // Ouverture d'office d'un livrable tout juste généré (Doc-B3) : réservée au document Word.
     expect(documentViewSource).toContain("(!native.auto || (nativeAllowed && /\\.docx$/i.test(latest?.fileName ?? '')))");
   });

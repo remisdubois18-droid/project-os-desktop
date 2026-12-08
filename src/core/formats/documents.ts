@@ -92,7 +92,7 @@ function withOperations(d: FormatDeclaration, operations: FormatDeclaration['ope
 
 const EDIT_LIMIT = 'Modifier dans Project OS : documents réécrits et relus par l’application sous Linux ; réouverture dans Word sous Windows non vérifiée.';
 /** Doc-G : présentations et classeurs reçus, modifiés par réécriture ciblée. */
-const SLIDES_EDIT_LIMIT = 'Modifier dans Project OS : présentation réécrite et relue par l’application sous Linux ; réouverture dans PowerPoint sous Windows non vérifiée ; une présentation avec macros, un modèle ou un fichier de plus de 16 Mio ne se modifie pas ici.';
+const SLIDES_EDIT_LIMIT = 'Modifier dans Project OS : présentation réécrite et relue par l’application sous Linux ; réouverture dans PowerPoint sous Windows non vérifiée ; une présentation avec macros, un modèle (.potx), un diaporama (.ppsx) ou un fichier de plus de 16 Mio ne se modifie pas ici.';
 const SHEET_EDIT_LIMIT = 'Modifier dans Project OS : classeur réécrit et relu par l’application sous Linux ; réouverture dans Excel sous Windows non vérifiée ; un classeur avec macros, un modèle, une feuille protégée, masquée ou de plus de 2 000 lignes ou 30 colonnes ne se modifie pas ici.';
 
 /** Texte enrichi (mission 4, FMT-5) : lu et écrit nativement. */

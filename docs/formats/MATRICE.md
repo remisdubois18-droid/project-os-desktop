@@ -475,7 +475,7 @@ Aucun écart bloquant.
 - Limite : Type d’un paquet OOXML : celui de sa partie principale, lu dans son `Override` de `[Content_Types].xml`, sinon dans le `Default` de son extension (règle de l’OPC) ; une variante avec macros (.docm, .xlsm, .pptm) exige un type principal « macroEnabled », un classeur ou une présentation sans macros un type principal sans macros.
 - Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
 - Limite : Ouverture réelle dans PowerPoint et LibreOffice Impress non vérifiée (recette Windows).
-- Limite : Modifier dans Project OS : présentation réécrite et relue par l’application sous Linux ; réouverture dans PowerPoint sous Windows non vérifiée ; une présentation avec macros, un modèle ou un fichier de plus de 16 Mio ne se modifie pas ici.
+- Limite : Modifier dans Project OS : présentation réécrite et relue par l’application sous Linux ; réouverture dans PowerPoint sous Windows non vérifiée ; une présentation avec macros, un modèle (.potx), un diaporama (.ppsx) ou un fichier de plus de 16 Mio ne se modifie pas ici.
 
 ### Présentation PowerPoint avec macros (.pptm, .potm) — Documents
 

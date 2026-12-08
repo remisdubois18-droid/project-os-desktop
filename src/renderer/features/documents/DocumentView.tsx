@@ -280,7 +280,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
           )}
           {/* Relecture R3 (Doc-B3) : pendant l'ouverture d'office, l'éditeur affiche déjà la dernière version ; ce bouton n'y
               ferait rien (même clé, mode lecture gardé) : seul « Modifier dans Project OS » de l'éditeur est proposé. */}
-          {nativeAllowed && !(native?.auto && native.documentId === documentId) && (
+          {nativeAllowed && !(native?.auto && native.documentId === documentId && /\.docx$/i.test(latest?.fileName ?? '')) && (
             <Button disabled={busy} onClick={() => setNative({ documentId })} data-testid="document-native">
               {writable ? 'Modifier dans Project OS' : 'Lire dans Project OS'}
             </Button>

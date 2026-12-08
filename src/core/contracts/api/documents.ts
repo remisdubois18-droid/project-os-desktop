@@ -1145,7 +1145,7 @@ export const documentsParams = {
      * `blocks` est alors vide. Un paragraphe verrouillé, inconnu ou visé deux fois : `VALIDATION`, rien d'écrit.
      */
     slides: z
-      .array(z.strictObject({ part: z.string().min(1).max(200), paragraph: z.number().int().min(0).max(1_000_000), text: nativeText }))
+      .array(z.strictObject({ part: z.string().min(1).max(200), paragraph: z.number().int().min(0).max(1_000_000), text: z.string().max(NATIVE_LIMITS.text, `Un paragraphe dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
       .max(NATIVE_LIMITS.paragraphs, `Au plus ${NATIVE_LIMITS.paragraphs} paragraphes par enregistrement.`)
       .optional(),
     /**
@@ -1153,7 +1153,7 @@ export const documentsParams = {
      * `blocks` est alors vide. Une cellule calculée ou verrouillée : `VALIDATION`, rien d'écrit.
      */
     cells: z
-      .array(z.strictObject({ sheet: z.string().min(1).max(100), ref: z.string().regex(/^[A-Z]{1,3}[1-9]\d{0,6}$/, 'Référence de cellule illisible.'), value: nativeText }))
+      .array(z.strictObject({ sheet: z.string().min(1).max(100), ref: z.string().regex(/^[A-Z]{1,3}[1-9]\d{0,6}$/, 'Référence de cellule illisible.'), value: z.string().max(NATIVE_LIMITS.text, `Une cellule dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
       .max(NATIVE_LIMITS.cells, `Au plus ${NATIVE_LIMITS.cells.toLocaleString('fr-FR')} cellules par enregistrement.`)
       .optional(),
   }),
