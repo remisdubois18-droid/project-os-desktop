@@ -138,7 +138,7 @@ describe('j2b (b) — sectionsToWrite : une seule règle de comptage', () => {
     { kind: 'text', text: OLD, links: [link(OLD)], spans: [] },
     { kind: 'table', columns: ['Action'], rows: [{ cells: [MARK('actions')], links: [[link(MARK('actions'))]] }, { cells: ['Fait'], links: [[link('Fait', false)]] }] },
     { kind: 'text', text: 'Rédigé', links: [link('Rédigé', false)], spans: [] },
-    { kind: 'locked', reason: 'image', preview: MARK('x') },
+    { kind: 'locked', reason: 'image', preview: '[image]' },
   ];
 
   it('M4 — compte les sections « à rédiger » (libellé nommé, ancien libellé, cellule de tableau), jamais une autre valeur absente', () => {
@@ -149,6 +149,30 @@ describe('j2b (b) — sectionsToWrite : une seule règle de comptage', () => {
   it('un texte rédigé (lien gardé, marqueur parti) ne compte plus', () => {
     const v2 = blocks.map((b) => (b.kind === 'text' && b.text === MARK('besoin') ? { ...b, text: 'Besoin rédigé', links: [link('Besoin rédigé', false)] } : b));
     expect(sectionsToWrite(v2)).toBe(3);
+  });
+
+  it('espaces autour du marqueur : la section compte (comme MISSING_MARKER_RE)', () => {
+    const spaced = ` ${MARK('contexte')}  `;
+    expect(sectionsToWrite([{ kind: 'text', text: spaced, links: [link(spaced)], spans: [] }])).toBe(1);
+    const oldSpaced = `\u00a0${OLD} `;
+    expect(sectionsToWrite([{ kind: 'text', text: oldSpaced, links: [link(oldSpaced)], spans: [] }])).toBe(1);
+  });
+
+  it('M9 (relance 1, B1) — un bloc verrouillé qui montre un marqueur, ou dont l’aperçu est tronqué : aucun nombre (jamais trop bas)', () => {
+    // Exemple de la relecture : trois marqueurs, le deuxième dans un paragraphe centré, le troisième dans un paragraphe stylé.
+    const trois: NativeBlock[] = [
+      { kind: 'text', text: MARK('contexte'), links: [link(MARK('contexte'))], spans: [] },
+      { kind: 'locked', reason: 'alignement', preview: MARK('besoin') },
+      { kind: 'locked', reason: 'style', preview: `Objectifs : ${OLD}` },
+    ];
+    expect(sectionsToWriteOf({ editable: true, blocks: trois })).toBeNull();
+    expect(sectionsToWriteOf({ editable: true, blocks: [trois[0]!, { kind: 'locked', reason: 'style', preview: OLD }] })).toBeNull();
+    // Aperçu tronqué (300 caractères puis « … », lockedPreview) : ce qui suit n'est pas lisible.
+    const long = `${'x'.repeat(300)}…`;
+    expect(sectionsToWriteOf({ editable: true, blocks: [trois[0]!, { kind: 'locked', reason: 'style', preview: long }] })).toBeNull();
+    expect(sectionsToWriteOf({ editable: true, blocks: [trois[0]!, { kind: 'locked', reason: 'style', preview: 'Texte stylé…' }] })).toBeNull();
+    // Bloc verrouillé sans marqueur et aperçu entier : le nombre est dit.
+    expect(sectionsToWriteOf({ editable: true, blocks: [trois[0]!, { kind: 'locked', reason: 'style', preview: 'Titre stylé' }] })).toBe(1);
   });
 
   it('M5 — une version non lisible en blocs (pas un DOCX, refus) : aucun nombre, jamais 0', () => {

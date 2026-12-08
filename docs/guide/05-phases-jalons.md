@@ -167,7 +167,10 @@ aussi combien de sections restent « à rédiger » dans la version qui fait pre
 rédiger dans la version 2 (pour information : le jalon n’en dépend pas) »). L’encart **Visas** le dit près de la version à viser et
 sur chaque circuit (« 13 sections à rédiger dans la version 1 — le visa reste possible »). Ce nombre ne bloque rien. Il n’est dit
 que pour une version Word (.docx) intacte que le compte lit : si la lecture est refusée, si le fichier a été altéré ou n’est pas un
-DOCX, rien n’est dit (jamais « 0 »). Rien n’est lu de plus pour un document en « déclaration simple ».
+DOCX, rien n’est dit (jamais « 0 »). Rien n’est dit non plus quand une section « à rédiger » peut se trouver dans un paragraphe que
+Project OS ne lit qu’en aperçu (paragraphe stylé, centré, en retrait ou en liste, fréquent dans un modèle Word importé) : un nombre
+trop bas serait trompeur. Le nombre s’affiche après l’état de la preuve, sans le retarder. Rien n’est lu de plus pour un document en
+« déclaration simple ».
 
 Au Studio, le panneau de l’étape permet d’**ajouter**, de nommer et de **retirer** des documents, de choisir leur obligation, leur
 catégorie et le point qui les demande ; la fin du projet a sa propre liste, dans le panneau de la dernière étape. Les méthodes qui
