@@ -33,6 +33,8 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE vague 5 — l4-4b | `session_01FeHsbjv8fCa5BgUSSJ3iG2` | `claude/mandat-l4-4b` | lancée le 2026-12-08 à 11:59:51Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
 | MANDAT-AUTONOMIE vague 5 — l3-5b | `session_01FeHsbguimXNEHJo9q6q2i9` | `claude/mandat-l3-5b` | lancée le 2026-12-08 à 11:59:53Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
 | MANDAT-AUTONOMIE vague 5 — l3-5c | `session_01FeHsbm2m3wVg8oHiPhw5tq` | `claude/mandat-l3-5c` | lancée le 2026-12-08 à 11:59:55Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
+| MANDAT-AUTONOMIE (D-293) — l3-6 | `session_01FeHsbhT89cmn5WjUdjJLj1` | `claude/mandat-l3-6` | lancée le 2026-12-08 à 13:15:44Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) |
+| MANDAT-AUTONOMIE (D-293) — ch-rd | `session_01FeHsbiq1ZGrfJxSj3ethqi` | `claude/mandat-ch-rd` | lancée le 2026-12-08 à 13:15:46Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) |
 
 ## Registre
 
@@ -2340,4 +2342,10 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   `session_01FeHsbjv8fCa5BgUSSJ3iG2`), 11:59:53Z (l3-5b, `session_01FeHsbguimXNEHJo9q6q2i9`), 11:59:55Z (l3-5c,
   `session_01FeHsbm2m3wVg8oHiPhw5tq`).
 - Résultat : lancées. Kanban en mode statuts (lot 3.6) en attente de l'arbitrage du propriétaire (Q28).
+
+2026-12-08 — **LIV-20261208-LANCE-D293 — Mandat D-288 : tranches l3-6 et ch-rd après les réponses du propriétaire (D-293)**.
+- Mécanisme : `create_session`, révision exacte `288c79ef533f1393960236957bd61c49e11effad` (consignes `consignes/l3-6.md`,
+  `consignes/ch-rd.md`, inscription CH-340), branches de sortie `claude/mandat-l3-6`, `claude/mandat-ch-rd`.
+- Preuve : sessions créées à 13:15:44Z (l3-6, `session_01FeHsbhT89cmn5WjUdjJLj1`) et 13:15:46Z (ch-rd,
+  `session_01FeHsbiq1ZGrfJxSj3ethqi`). Résultat : lancées.
 
