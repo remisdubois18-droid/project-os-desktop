@@ -125,7 +125,13 @@ describe('mandat-l4-4b — charge après glissement sur le serveur, en lecture s
       unit: 'j',
       options: [{ changes: [{ kind: 'slip', moves: Array.from({ length: n }, (_, k) => ({ itemId: k === 0 ? s.baies.id : `inconnu-${k}`, start: '2031-10-22', end: '2031-10-28' })) }] }],
     });
-    await expect(s.a.call('portfolio.workload', { period: 'week', scenario: ask(SHIFT_MAX + 2) })).rejects.toThrow();
+    // Relance 1 (N5) : refus de validation, avec le message de la borne (et non un échec quelconque).
+    const refusal = await s.a.call('portfolio.workload', { period: 'week', scenario: ask(SHIFT_MAX + 2) }).then(
+      () => null,
+      (e: { code?: string; message?: string; details?: unknown }) => e,
+    );
+    expect(refusal).toMatchObject({ code: 'VALIDATION' });
+    expect(JSON.stringify([refusal!.message, refusal!.details])).toContain(`Au plus ${SHIFT_MAX + 1} éléments déplacés.`);
     const w = await s.a.call('portfolio.workload', { period: 'week', scenario: ask(SHIFT_MAX + 1) });
     expect(w.scenario!.options[0]!.applied.map((x) => x.text)).toEqual(['Glissement simulé aux dates du plan : 1 élément déplacé.']);
     expect(JSON.stringify(w)).not.toContain('inconnu-');
