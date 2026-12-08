@@ -70,6 +70,7 @@ export interface ReportBudgetTotals {
 /**
  * Élément repris dans les valeurs figées d'un point (retards, blocages, décisions attendues, prochaine action, prochaine
  * réunion) : ni champ libre, ni nom (le responsable n'est pas gardé). Tranche l3-1 (L3.8-b).
+ * Tranche l3-5 (D-290 Q13) : sauf le nom de la personne responsable d'un **retard** (`assignee`).
  */
 export interface ReportFrozenEntry {
   id: string;
@@ -79,6 +80,12 @@ export interface ReportFrozenEntry {
   stateLabel: string | null;
   /** Date utile (échéance, date de la décision ou de la réunion), `AAAA-MM-JJ`, ou `null`. */
   date: string | null;
+  /**
+   * Tranche l3-5 (D-290 Q13) : personne responsable d'un élément **en retard**, telle qu'écrite dans le champ « personne » de l'élément
+   * au jour du point (personne de l'équipe ou nom saisi ; aucun compte exigé) ; figée, jamais relue dans l'élément du jour. `null` :
+   * personne n'est nommé. Absent : point plus ancien, ou partie autre que les retards (blocages, décisions : aucun nom gardé).
+   */
+  assignee?: string | null;
 }
 
 /** Risque ouvert au jour du point (registre lu par l'auteur) : ni propriétaire, ni traitement. */
@@ -253,6 +260,13 @@ export interface ReportFrozen {
   /** Tranche l3-4 (L3.8-d) : pièces du point (documents liés par identifiant), réduites aux documents que le lecteur lit. */
   pieces?: ReportFrozenPiece[];
   /**
+   * Tranche l3-5 (D-291 Q26) : éléments du cliché retirés de l'avancement — documents des éditions diffusées des points du projet, à la
+   * création, qui ne portent aucun document attendu par la méthode (`editionsOutOfProgress`). Retirés de tout recompte de ce point
+   * (cliché réduit et cliché entier). Absent : point plus ancien, comptes d'avant (photographie historique, S31). Réduit au lecteur.
+   * Posé sur chaque point créé depuis la tranche (vide sans édition) : il marque aussi un point qui garde le responsable de ses retards.
+   */
+  progressExcluded?: string[];
+  /**
    * Relecture de la tranche l3-4 (R2, S31) — **rendu seulement, jamais gardé** (absent du schéma enregistré) : éléments terminés
    * par type comptés sur le cliché **entier** du point, rendus au seul lecteur qui lit chaque élément du projet, supprimés compris.
    * Un élément supprimé après le point ne change donc plus ses comptes. Présent seulement quand un élément du cliché a été supprimé
@@ -291,6 +305,12 @@ export interface ProgressReportSummary {
   updatedAt: Timestamp;
   updatedBy: string;
   rev: number;
+  /**
+   * Tranche l3-5 (D-291 Q26) — **rendu seulement par `report.list`, jamais gardé** : documents des éditions diffusées de ce point que le
+   * lecteur lit (même règle que l'annexe, `readableAnnex`), pour les retirer de l'avancement du jour (`editionsOutOfProgress`).
+   * Absent : aucune édition lisible.
+   */
+  editionDocumentIds?: string[];
   /**
    * Tranche l3-1 (L3.8-h) : présent et vrai quand le point n'a pas ses valeurs figées (point fait avant leur conservation, ou
    * reçu d'un poste qui ne les gardait pas) ou que la portée de son cliché est inconnue. Ses rapports ne reprennent alors rien
@@ -409,6 +429,8 @@ const frozenEntrySchema = z.strictObject({
   typeLabel: z.string().max(LABEL_MAX),
   stateLabel: z.string().max(LABEL_MAX).nullable(),
   date: isoDay.nullable(),
+  /** Tranche l3-5 : responsable d'un retard (ajout ; absent : point plus ancien). */
+  assignee: z.string().max(LABEL_MAX).nullable().optional(),
 });
 const frozenEntries = z.array(frozenEntrySchema).max(REPORT_SNAPSHOT_MAX);
 const finite = z.number().finite();
@@ -451,6 +473,8 @@ export const reportFrozenSchema = z.strictObject({
     .nullable()
     .optional(),
   pieces: z.array(pieceSchema).max(REPORT_PIECES_MAX).optional(),
+  /** Tranche l3-5 : éléments retirés de l'avancement du point (ajout ; absent : point plus ancien). */
+  progressExcluded: z.array(idSchema).max(REPORT_SNAPSHOT_MAX).optional(),
 });
 
 /**
