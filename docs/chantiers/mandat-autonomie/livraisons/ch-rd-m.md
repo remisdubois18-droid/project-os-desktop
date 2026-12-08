@@ -112,7 +112,17 @@ Aucune ligne pour `docs/CONTRACTS.md` § 8.
 - `npm run typecheck` : 0 erreur. `npm run lint:boundaries` : « conformes ». `npm run lint:overlaps` : « aucun chevauchement trouvé ».
 - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-ch-rd-m-methodes.spec.ts --trace off` :
   **2 réussis**.
-- e2e voisins : voir « e2e voisins » plus bas.
+- e2e voisins, sur le produit construit (`node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <44 fichiers>
+  --trace off`) : **101 réussis, 2 échecs** (6,9 min). Les deux échecs (`bibliotheque-mots-budget`, `bibliotheque-registre-documents`) :
+  nombre de cartes par clé dans la fenêtre (3 → 4 pour `pret.hybride`, 4 → 5 pour `pret.etapes`), fichiers de ma liste, corrigés puis
+  rejoués : **2 réussis**. Fichiers : les 39 qui citent `builtin.phases` ou « Méthode par phases » (`grep -lE` dans `tests/e2e`) :
+  baselines, cal-planning-references, changements-fins, changements-report-budget, changements-report-planning, changements,
+  equipe-droits-3a-droits-ecran, equipe-droits-3b-refus-ecran, fin-b1-cout-references, mandat-ch-rd-m-methodes, mandat-ch-rd-reserves,
+  mandat-extd, mandat-j2b-reserves-a-rediger, mandat-j3-go-mep, mandat-j3b-demande-decision, mandat-l2-preuve-jalon, mandat-l3-5b-porteur,
+  mandat-v4-suites, mandat-x-d2-economie, milestone-suggestion, phase-roles, phases, pil-boutons-droits, pil-champ-personne, pil-voir-tout,
+  portfolio, sm09-frise-etapes, sm12-galerie, sm13-methode-v2, sm14-points, sm15-criticite, sm16-ce-qui-change, sm17-documents-attendus,
+  sm20-reunions-attendues, sm22-regles, sm26-changement-version, sm33-durees, ux-droits-sans-trace, w3-1-parcours-sans-ia ; plus
+  stu-bibliotheque, bibliotheque-mots-budget, bibliotheque-registre-documents, bao14-recette, sm30-recette-principale.
 
 ## Mutations (une à la fois, restaurée après)
 
@@ -150,7 +160,7 @@ raison :
 - `616cffbd62ddf65a00db92e401b390e77f6bb825` — étape 2 (`builtin.phases` 1.4.0).
 - `02f5080be0db86704ac7b2eb974e2d17fc7b217c` — suites de la relecture.
 - `790cc8ad072c414e1f91fc699e7693a60f7de0a3` — essai « espace existant » sans suppression en base.
-- Le commit de cette note (hash dans le message de fin).
+- Les commits de cette note et des deux comptes e2e (hash de tête dans le message de fin).
 
 ## Choix de la session, à confirmer
 
@@ -185,7 +195,7 @@ Essais existants hors de ma liste, rendus faux par la seule version fournie de p
    à la création de l'espace).
 6. `tests/integration/sm35-signature-methode.test.ts` l. 17, 242 : la fabrique emploie `phasesMethod` (version courante) ; l'empreinte
    « avant le lot » ne tient qu'avec la 1.3.0 : importer `phasesMethod_1_3_0` au lieu de `phasesMethod`.
-7. e2e voisins rendus faux, s'il y en a : liste ci-dessous.
+Aucun e2e hors de ma liste n'est rendu faux.
 
 Ligne proposée pour le registre : CH-342, fonctions « type Réserve des méthodes fournies (onze versions) » et « complément de l'avis : version
 éligible » (`newerFollowable`, `followUpgradeHint`, `readUpgradeHint`).
