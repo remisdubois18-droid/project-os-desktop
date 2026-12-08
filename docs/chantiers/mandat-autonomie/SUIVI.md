@@ -280,6 +280,11 @@ l'instabilité de `mandat-b1-console` établie : écho de l'état de l'écran pu
 **Réponses du 2026-12-08 (D-293)** : Q28 (Kanban) — le choix revient au chef de projet, par projet, à la première utilisation du
 Kanban (les déplacements changent-ils l'avancement ?), pas à la méthode ; Q27 (réserves) — oui, préremplies d'office, le chef de
 projet sélectionne ou refuse, chaque réserve suivie crée aussi une tâche au Kanban, tout lié. Suites : tranches l3-6 et ch-rd.
+| Tranche (après D-293) | Geste du chef de projet | Taille |
+|---|---|---|
+| l3-6 | Choisir, à la première utilisation du Kanban d'un projet, si déplacer une carte change le statut de l'action et l'avancement ; en « Oui », la carte suit la transition de la fiche (refus expliqué, carte en place) | L |
+| ch-rd | Après un jalon validé avec réserves : réserves préremplies, sélection, chacune suivie dans la Recette avec une tâche au Kanban, toutes liées ; « Annuler » | M |
+
 **Reporté** : B-3 (modèle `.potx` de l'organisation, Q12, choix du stockage du diaporama).
 
 ### Questions au propriétaire (arbitrages indispensables)
