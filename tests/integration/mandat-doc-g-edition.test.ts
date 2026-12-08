@@ -188,10 +188,77 @@ describe('matrice des formats et réponse d’un document Word', () => {
     expect(essentialCells(rows).filter((e) => e.cell.state === 'blocking')).toEqual([]);
   });
 
-  it('document Word : réponse de readNative identique, champ par champ (aucun membre nouveau)', async () => {
-    const { documentId } = await importRecu('Courrier', join(CORPUS_DIR, 'texte', 'note.docx'));
+  it('document Word : réponse de readNative identique, champ par champ, à celle de la base (j2b lit cette réponse)', async () => {
+    const { documentId, v1 } = await importRecu('Courrier', join(CORPUS_DIR, 'texte', 'note.docx'));
     const doc = await app.call('documents.readNative', { documentId });
     expect(Object.keys(doc)).toEqual(['documentId', 'versionId', 'version', 'latestVersion', 'fileName', 'title', 'editable', 'refusal', 'blocks']);
-    expect(doc.editable).toBe(true);
+    expect(doc.documentId).toBe(documentId);
+    expect(doc.versionId).toBe(v1.id);
+    const { documentId: _d, versionId: _v, ...rest } = doc;
+    // Réponse complète obtenue sur la base d8e89efb (avant la tranche Doc-G), même fichier du corpus, figée ici mot pour mot.
+    expect(rest).toEqual({
+      "version": 1,
+      "latestVersion": 1,
+      "fileName": "v1-DOC-1 Courrier.docx",
+      "title": "Courrier",
+      "editable": true,
+      "refusal": null,
+      "blocks": [
+        {
+          "kind": "locked",
+          "reason": "mise en forme de paragraphe (style, alignement, retrait, liste…)",
+          "preview": "Note — {{projet}}"
+        },
+        {
+          "kind": "text",
+          "text": "Objectif : {{objectif}}",
+          "links": [],
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Objectif : {{objectif}}"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "Responsable : {{responsable}}",
+          "links": [],
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Responsable : {{responsable}}"
+            }
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "Rédacteur : {{redacteur}} — statut {{statut}}",
+          "links": [],
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Rédacteur : {{redacteur}} — statut {{statut}}"
+            }
+          ]
+        },
+        {
+          "kind": "locked",
+          "reason": "Tableau : ligne d’en-tête particulière",
+          "preview": "Réf.ActionÉchéance{{actions.ref}}{{actions.titre}}{{actions.echeance}}"
+        },
+        {
+          "kind": "text",
+          "text": "Généré le {{date}}.",
+          "links": [],
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Généré le {{date}}."
+            }
+          ]
+        }
+      ]
+    });
   });
 });

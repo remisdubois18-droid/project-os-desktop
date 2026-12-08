@@ -245,3 +245,73 @@ Aucune : seul le guide 08 était concerné, et il est attribué à cette tranche
 - La seconde garde `blocked` à l'écriture n'est atteinte par aucun essai (la première garde refuse avant).
 - `build/access` absent de cet environnement (seul `build/one` est préparé) ; les e2e ont été lancés avec `PROJECT_OS_REQUIRE_ACCESS=1`
   comme demandé et n'en dépendent pas.
+
+## Relance 1 (moment C, verdict « prête avec corrections »)
+
+Consigne : `docs/chantiers/mandat-autonomie/consignes/doc-g-relance1.md` (révision `92c07a39`). Branche de la tranche gardée, aucune
+fusion de la branche du mandat.
+
+**Bloquants corrigés**
+- **B1, cellule XLSX vide** (`sheet-cells.ts`, `cellValues`) : une saisie avec zéro de tête (`/^-?0\d/` : « 01234 », « 0612345678 ») reste
+  du texte ; une cellule au format Texte (`numFmtId` 49 ou code `@`) est de nature texte et reçoit toujours du texte ; « 12.5 » (et
+  « 1 234.5 ») est refusé avec le motif d'une cellule numérique ; « 12,5 » donne 12,5. Essais unitaires ajoutés.
+- **B2, réponse DOCX de `readNative`** : figée champ par champ (`version`, `latestVersion`, `fileName`, `title`, `editable`, `refusal`,
+  `blocks` complets ; `documentId` et `versionId` comparés à ceux de l'import ; ordre des clés), d'après la réponse obtenue sur la base
+  `d8e89efb` dans un arbre jetable (`git worktree`), même fichier du corpus.
+
+**Non bloquants corrigés**
+1. `readNative` lit l'extension sur la ligne de version (`file_name`) : le fichier n'est plus haché deux fois.
+2. Dates d'un classeur 1904 contrôlées avec `ctx.date1904` ; une date qui donnerait un numéro de série négatif est refusée. Essai ajouté.
+3. Matrice : limite PPTX complétée (« un diaporama (.ppsx) ») ; pannes `.potx`, `.xltx`, `.ppsx` ajoutées ; `MATRICE.md` régénérée.
+4. Motif juste pour un `.pptx`/`.xlsx` envoyé à un chemin réservé au DOCX (export PDF sans convertisseur) : « cette opération ne vaut que
+   pour un document Word (.docx) ; pour une présentation ou un classeur, utilisez « Exporter en PDF… » (LibreOffice) ou « Exporter une
+   copie… » ». Essai ajouté.
+5. Accord : « 1 cellule verrouillée (gardée telle quelle) » ; essai unit-web.
+6. Titre du bandeau : « Avant de modifier dans Project OS : ce qui ne se modifie pas ici ou n’est pas gardé » (écran et guide 08).
+7. CH-12 : **passage accordé** sur `src/core/connectors/xlsx-sheet.ts` — `export` ajouté à `columnOfRef` et `parseRange`, rien d'autre.
+   `sheet-cells.ts` les réutilise (copies `colOf` et `parseRange` retirées) ; `SheetCellEditor.tsx` réutilise `columnLetters` (copie
+   `letters` retirée). La numérotation des lignes (`r` absent : ligne suivante) reste locale : aucune fonction exportée ne la porte
+   (`imports/xlsx.ts` et `xlsx-sheet.ts` la gardent internes) — à inscrire si la coordination veut l'extraire. `tests/unit/xlsx-sheet.test.ts`
+   vert sans retouche.
+8. Bornes : une ligne vide mise en forme ne compte plus dans la dernière ligne (même règle que les colonnes). Essai ajouté.
+9. Formats de nombre : cellules en pourcentage ou en fraction (intégrés 9, 10, 12, 13 ; codes personnalisés avec `%` ou `?/?`)
+   verrouillées avec motif ; le bandeau dit « Les valeurs sont montrées sans leur format d’affichage (monnaie, séparateurs) ». Essais
+   ajoutés.
+10. Après la génération d'un livrable `.pptx` ou `.xlsx`, « Modifier dans Project OS » reste offert (exclusion `native?.auto` limitée au
+    `.docx`). Essai unit-web.
+11. Libellés : « feuille de graphique, non modifiable ici » (racine `chartsheet`) ; « Un paragraphe dépasse… », « Une cellule dépasse… »
+    (schémas `slides` et `cells`).
+12. Seconde garde `blocked` de l'écriture réelle : **écrite comme limite** (ci-dessous) — l'appel « à blanc » et l'écriture appliquent la
+    même règle aux mêmes cellules, aucun cas ne la rend atteignable seule.
+
+**Commandes et résultats (relance 1)**
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run tests/unit/xlsx-sheet.test.ts tests/unit/mandat-doc-g-*.test.ts tests/unit-web/mandat-doc-g-editeurs.test.ts tests/unit/mandat-doc-e.test.ts tests/unit/equipe-droits-s2b-totaux.test.ts tests/unit/equipe-droits-g0-contrat.test.ts tests/unit/formats-matrix.test.ts` | 8 fichiers, **97 réussis**, 1 ignoré |
+| Intégration voisine (`documents-natif`, `mandat-doc-c/e/h`, `formats-*`, `fmt-pptx-*`, `bao21-visa-*`, `b1-visionneuse-api`, `recovery-fields-inventory`, `f3b-garde-inventaire`, `mandat-doc-g-*`) | 34 fichiers, **372 réussis**, 2 ignorés |
+| Intégration des connecteurs qui écrivent un classeur (`connect*`, `cf-*` citant XLSX) | 4 fichiers, 87 réussis |
+| unit-web voisins (`mandat-doc-*`, `b1-visionneuse-*`, `bao21-visa-*`, `a2-*`, `sm11`) | 12 fichiers, 127 réussis |
+| `npm run formats:matrice` | 17 réussis, 1 ignoré ; `MATRICE.md` : une ligne (limite PPTX) |
+| `npm run typecheck` / `lint:boundaries` / `lint:overlaps` | code 0 / « conformes » / « aucun chevauchement trouvé » |
+| e2e `mandat-doc-g-fichiers-recus`, `mandat-doc-e`, `mandat-doc-b3-livrables` (build puis `PROJECT_OS_REQUIRE_ACCESS=1 … --trace off`) | **6 réussis** |
+
+**Mutations ajoutées** (une à la fois, restauration vérifiée par empreinte)
+
+| | Mutation | Essais devenus rouges |
+|---|---|---|
+| MB1a | zéro de tête converti en nombre | unitaire xlsx (cellule vide) |
+| MB1b | point décimal accepté dans une cellule vide | unitaire xlsx (cellule vide) |
+| MB1c | format Texte ignoré | unitaire xlsx (2) |
+| MB2 | une valeur d'un bloc DOCX change (texte du bloc 2 suivi d'une espace) | intégration « réponse DOCX identique » |
+
+**Choix ajoutés, à confirmer** : zéro de tête = texte ; format Texte = texte ; pourcentage et fraction verrouillés ; date 1904 antérieure à
+1904 refusée ; ligne vide mise en forme ignorée pour les bornes.
+
+**Limites ajoutées**
+- La relecture « à blanc » de toutes les feuilles à chaque enregistrement garde la transaction ouverte (environ 1 s par feuille de
+  2 000 × 30).
+- Seconde garde `blocked` de l'écriture réelle non atteinte par un essai (même règle que l'appel « à blanc », qui refuse avant).
+- Formats de nombre autres que pourcentage et fraction (monnaie, séparateurs, scientifique) : valeur brute montrée, perte dite.
+
+**Commits de la relance** : voir le message de fin de session (hash de la tête).

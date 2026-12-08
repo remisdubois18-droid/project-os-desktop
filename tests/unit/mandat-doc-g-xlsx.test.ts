@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { editNativeWorkbook, readNativeWorkbook } from '../../src/backend/modules/documents/xlsx';
 import { dateStyles, sharedStrings } from '../../src/core/imports/xlsx';
-import { cellValues, parseFrenchNumber, readSheetGrid, richStringIndexes, SHEET_LOSSES, type SheetCellContext } from '../../src/core/spreadsheets/sheet-cells';
+import { cellValues, LOCK_CHART_SHEET, LOCK_FRACTION, LOCK_PERCENT, numberFormatStyles, parseFrenchNumber, readSheetGrid, richStringIndexes, SHEET_LOSSES, type SheetCellContext } from '../../src/core/spreadsheets/sheet-cells';
 import { bigSheet, BUDGET, recuXlsxEntries, SUIVI } from '../fixtures/formats/recus-builder';
 
 const entries = recuXlsxEntries();
@@ -88,6 +88,59 @@ describe('reprise de la relecture indépendante', () => {
   it('tableau croisé dynamique : perte dite (non actualisé par le recalcul)', () => {
     const withPivot = [...recuXlsxEntries(), { name: 'xl/pivotTables/pivotTable1.xml', data: Buffer.from('<pivotTableDefinition/>', 'utf8') }];
     expect(readNativeWorkbook(withPivot).losses.join('\n')).toContain('1 tableau croisé dynamique : gardé tel quel, non actualisé');
+  });
+});
+
+describe('relance 1 : cellule vide, formats de nombre, système 1904, bornes, feuille de graphique', () => {
+  const S = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const STYLES = `<styleSheet xmlns="${S}"><numFmts count="2"><numFmt numFmtId="164" formatCode="0.0%"/><numFmt numFmtId="165" formatCode="# ?/?"/></numFmts><cellXfs count="7"><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="49"/><xf numFmtId="10"/><xf numFmtId="164"/><xf numFmtId="12"/><xf numFmtId="165"/></cellXfs></styleSheet>`;
+  const formats = numberFormatStyles(STYLES);
+  const fctx: SheetCellContext = { ...ctx, dates: new Set([1]), formats };
+  const xml = `<worksheet xmlns="${S}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Code</t></is></c><c r="B1" s="2"/><c r="C1" s="3"><v>0.4</v></c><c r="D1" s="4"><v>0.25</v></c><c r="E1" s="5"><v>0.5</v></c><c r="F1" s="6"><v>0.75</v></c><c r="G1" s="1"><v>1500</v></c><c r="H1"><v>1</v></c></row><row r="2"><c r="A2"><v>2</v></c></row></sheetData></worksheet>`;
+  const grid = readSheetGrid({ name: 'Codes', xml, hidden: false, tables: [] }, fctx, LIMITS);
+  const at = (ref: string) => grid.rows.flatMap((r) => r.cells).find((c) => c.ref === ref)!;
+
+  it('formats de nombre lus : texte, pourcentage, fraction (intégrés et personnalisés)', () => {
+    expect([...formats.text]).toEqual([2]);
+    expect([...formats.percent].sort()).toEqual([3, 4]);
+    expect([...formats.fraction].sort()).toEqual([5, 6]);
+  });
+
+  it('pourcentage et fraction verrouillés avec motif ; cellule vide au format Texte : de nature texte', () => {
+    expect(at('C1')).toMatchObject({ text: '0,4', locked: LOCK_PERCENT });
+    expect(at('D1').locked).toBe(LOCK_PERCENT);
+    expect(at('E1').locked).toBe(LOCK_FRACTION);
+    expect(at('F1').locked).toBe(LOCK_FRACTION);
+    expect(at('B1')).toMatchObject({ kind: 'text', locked: null });
+    expect(SHEET_LOSSES.join('\n')).toContain('Les valeurs sont montrées sans leur format d’affichage (monnaie, séparateurs)');
+  });
+
+  it('cellule vide : zéro de tête gardé en texte, point décimal refusé, virgule acceptée ; format Texte : toujours du texte', () => {
+    expect(cellValues(grid, [{ ref: 'B2', value: '01234' }, { ref: 'C2', value: '0612345678' }, { ref: 'D2', value: '12,5' }, { ref: 'E2', value: '-0,5' }])).toEqual([
+      { line: 2, col: 1, value: '01234' },
+      { line: 2, col: 2, value: '0612345678' },
+      { line: 2, col: 3, value: 12.5 },
+      { line: 2, col: 4, value: -0.5 },
+    ]);
+    expect(() => cellValues(grid, [{ ref: 'B2', value: '12.5' }])).toThrow(/Cellule B2 : écrivez un nombre à la française/);
+    expect(() => cellValues(grid, [{ ref: 'B2', value: '1 234.5' }])).toThrow(/écrivez un nombre à la française/);
+    expect(cellValues(grid, [{ ref: 'B1', value: '12,5' }, { ref: 'H2', value: '0' }])).toEqual([{ line: 1, col: 1, value: '12,5' }, { line: 2, col: 7, value: 0 }]);
+  });
+
+  it('classeur au système 1904 : date contrôlée dans ce système (jamais un numéro de série négatif)', () => {
+    expect(at('G1')).toMatchObject({ kind: 'date' });
+    expect(cellValues(grid, [{ ref: 'G1', value: '01/06/1903' }])).toHaveLength(1);
+    expect(() => cellValues(grid, [{ ref: 'G1', value: '01/06/1903' }], true)).toThrow(/Cellule G1 : écrivez une date/);
+    expect(cellValues(grid, [{ ref: 'G1', value: '01/06/1904' }], true)).toEqual([{ line: 1, col: 6, value: '01/06/1904' }]);
+  });
+
+  it('ligne vide mise en forme au-delà de la borne : feuille modifiable ; feuille de graphique : motif juste', () => {
+    const styledTail = bigSheet(3, 2).replace('</sheetData>', '<row r="2500" s="1" customFormat="1"/></sheetData>');
+    const g = readSheetGrid({ name: 'Longue', xml: styledTail, hidden: false, tables: [] }, ctx, { rows: 20, columns: 30 });
+    expect(g.locked).toBeNull();
+    expect(g.rows).toHaveLength(3);
+    const chart = readSheetGrid({ name: 'Graphique', xml: `<chartsheet xmlns="${S}"><sheetPr/><drawing/></chartsheet>`, hidden: false, tables: [] }, ctx, LIMITS);
+    expect(chart.locked).toBe(LOCK_CHART_SHEET);
   });
 });
 
