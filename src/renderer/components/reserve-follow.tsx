@@ -31,6 +31,7 @@ import {
   hasUnfollowed,
   latestDecision,
   MAX_RESERVE_LINES,
+  norm,
   RESERVES_DECISION_LABEL,
   reserveFollowDraft,
   type FollowedReserve,
@@ -41,7 +42,7 @@ import { plural } from './text';
 import { Button, Modal } from './ui';
 import './reserve-follow.css';
 
-type Written = 'items.create' | 'links.create' | 'items.delete' | 'links.delete';
+type Written = 'items.create' | 'links.create' | 'items.delete' | 'links.delete' | 'items.get';
 export type FollowCall = <M extends Written>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
 
 export interface FollowInput {
@@ -83,7 +84,9 @@ export interface FollowSnapshot {
 }
 
 const IDLE: FollowSnapshot = { phase: 'idle', rows: [], failed: null, undo: null };
-export const KEPT_MODIFIED = 'modifié depuis sa création, gardé avec son lien';
+/** Paire gardée par « Annuler » : la réserve et son action restent ensemble dès que l'une a été modifiée depuis sa création. */
+export const keptPair = (reserve: Item, action: Item | null, modified: Item): string =>
+  `${action ? `${reserve.ref} et ${action.ref} gardées` : `${reserve.ref} gardée`} : ${modified.ref} a été modifiée depuis, la paire reste avec son lien`;
 
 /** Suite d'écritures du suivi, sans JSX (essayée seule) ; `onChange` reçoit chaque état. */
 export class ReserveFollowRun {
@@ -183,30 +186,56 @@ export class ReserveFollowRun {
 
   /** « Reprendre » ou « Relier à nouveau » : continue là où le déroulé s'est arrêté. */
   resume(): Promise<FollowSnapshot> {
-    return this.once(async () => (this.snap.phase === 'stopped' && this.input ? this.proceed() : this.snap));
+    // Plus de reprise dès qu'une annulation a commencé : une action pourrait naître pour une réserve déjà à la corbeille.
+    return this.once(async () => (this.snap.phase === 'stopped' && this.input && !this.snap.undo ? this.proceed() : this.snap));
   }
 
   /**
-   * « Annuler tout » : corbeille des actions puis des réserves (révision de création), puis retrait des liens dont les deux bouts sont
-   * partis. Un élément modifié depuis (`CONFLICT`) est gardé avec son lien ; un autre refus (droit, coupure) laisse « Annuler »
-   * offert pour réessayer, sans rejouer ce qui est déjà retiré.
+   * « Annuler tout » : pour chaque ligne, la réserve et l'action sont relues (`items.get`) ; si l'une a été modifiée depuis sa création,
+   * **la paire** est gardée, avec son lien, et c'est dit. Sinon : corbeille de l'action puis de la réserve (révision de création), puis
+   * retrait du lien. Un refus autre qu'une modification (droit, coupure) laisse « Annuler » offert pour réessayer, sans rejouer ce qui
+   * est déjà retiré.
    */
   undo(): Promise<FollowSnapshot> {
     return this.once(async () => {
       if (this.snap.phase !== 'done' && this.snap.phase !== 'stopped') return this.snap;
       const kept: FollowUndo['kept'] = [];
       let retry = false;
-      for (const r of this.snap.rows) {
-        for (const it of [r.action, r.reserve]) {
-          if (!it || this.gone.has(it.id)) continue;
+      // Annulation commencée : la reprise n'est plus offerte (`resume`), même si cette passe est interrompue.
+      this.set({ ...this.snap, undo: this.snap.undo ?? { removed: [], kept: [], removedLinks: 0 } });
+      rows: for (const r of this.snap.rows) {
+        const pair = [r.action, r.reserve].filter((x): x is Item => !!x && !this.gone.has(x.id));
+        if (pair.length === 0) continue;
+        if (!this.checked.has(r)) {
+          for (const it of pair) {
+            let now: Item;
+            try {
+              now = await this.call('items.get', { id: it.id });
+            } catch (e) {
+              retry = true;
+              kept.push({ item: it, why: `${it.ref} non retirée : ${toApiError(e).message}` });
+              continue rows;
+            }
+            if (now.rev !== it.rev || now.deletedAt) {
+              kept.push({ item: r.reserve!, why: keptPair(r.reserve!, r.action, it) });
+              continue rows;
+            }
+          }
+          this.checked.add(r);
+        }
+        for (const it of pair) {
           try {
             await this.call('items.delete', { id: it.id, rev: it.rev });
             this.removed.push(it);
             this.gone.add(it.id);
           } catch (e) {
             const err = toApiError(e);
-            if (err.code !== 'CONFLICT') retry = true;
-            kept.push({ item: it, why: err.code === 'CONFLICT' ? KEPT_MODIFIED : `non retiré : ${err.message}` });
+            if (err.code === 'CONFLICT') kept.push({ item: it, why: keptPair(r.reserve!, this.gone.has(r.action?.id ?? '') ? null : r.action, it) });
+            else {
+              retry = true;
+              kept.push({ item: it, why: `${it.ref} non retirée : ${err.message}` });
+            }
+            continue rows;
           }
         }
       }
@@ -217,7 +246,7 @@ export class ReserveFollowRun {
           this.unlinked.add(r.link.id);
         } catch (e) {
           retry = true;
-          kept.push({ item: r.reserve!, why: `lien non retiré : ${toApiError(e).message}` });
+          kept.push({ item: r.reserve!, why: `lien de ${r.reserve!.ref} non retiré : ${toApiError(e).message}` });
         }
       }
       const undo = { removed: [...this.removed], kept, removedLinks: this.unlinked.size };
@@ -225,6 +254,8 @@ export class ReserveFollowRun {
     });
   }
 
+  /** Lignes relues sans modification (la relecture n'est pas refaite au nouvel essai). */
+  private checked = new Set<FollowRow>();
   private gone = new Set<string>();
   private removed: Item[] = [];
   private unlinked = new Set<string>();
@@ -328,12 +359,11 @@ export function draftLines(reserves: string, followed: readonly FollowedReserve[
   return { lines: lines.map((l) => ({ text: l.text, source: l.text, checked: !l.followed, followed: l.followed })), dropped };
 }
 
-/** Lignes à créer : cochées, non suivies, non vides (texte de la personne, espaces de bord retirés). */
-/** Lignes cochées, non suivies, non vides ; une ligne rendue identique à une précédente (casse et espaces ignorés) n'est créée qu'une fois. */
+/** Lignes à créer : cochées, non suivies, non vides ; une ligne rendue identique à une précédente (`norm` du noyau) n'est créée qu'une fois. */
 const chosen = (lines: readonly DraftLine[]): DraftLine[] => {
   const seen = new Set<string>();
   return lines.filter((l) => {
-    const k = l.text.toLocaleLowerCase('fr').replace(/\s+/g, ' ').trim();
+    const k = norm(l.text);
     if (!l.checked || l.followed || k === '' || seen.has(k)) return false;
     seen.add(k);
     return true;
@@ -386,12 +416,11 @@ export function FollowOutcome({
     <>
       <p>
         {plural(u.removed.length, 'élément mis à la corbeille', 'éléments mis à la corbeille', 'Aucun élément mis à la corbeille')}
-        {u.removed.length > 0 ? ` (restaurables) : ${refs(u.removed)}` : ''} ; {plural(u.removedLinks, 'lien retiré', 'liens retirés', 'aucun lien retiré')}.
+        {u.removed.length > 0 ? ` (${u.removed.length > 1 ? 'restaurables' : 'restaurable'}) : ${refs(u.removed)}` : ''} ;{' '}
+        {plural(u.removedLinks, 'lien retiré', 'liens retirés', 'aucun lien retiré')}.
       </p>
       {u.kept.map((k) => (
-        <p key={`${k.item.id}-${k.why}`}>
-          {k.item.ref} : {k.why}.
-        </p>
+        <p key={`${k.item.id}-${k.why}`}>{k.why.replace(/\.$/, '')}.</p>
       ))}
     </>
   );
@@ -447,9 +476,13 @@ export function FollowOutcome({
             : ''}
         .
       </p>
-      <Button size="sm" variant="primary" disabled={busy} onClick={onResume}>
-        {f?.step === 'link' ? 'Relier à nouveau' : 'Reprendre'}
-      </Button>{' '}
+      {!s.undo && (
+        <>
+          <Button size="sm" variant="primary" disabled={busy} onClick={onResume}>
+            {f?.step === 'link' ? 'Relier à nouveau' : 'Reprendre'}
+          </Button>{' '}
+        </>
+      )}
       {undo}
       {partialUndo}
     </div>
@@ -547,12 +580,20 @@ export interface ReserveFollowDialogProps {
   followed: readonly FollowedReserve[];
   onClose: () => void;
   onOpen?: ((id: string) => void) | undefined;
-  /**
-   * Déroulés gardés par l'écran, par décision : une fenêtre fermée (ou un onglet quitté) sur une panne ou pendant les écritures se
-   * rouvre sur le même déroulé (« Reprendre », « Relier à nouveau », « Annuler »), jamais sur une ligne déjà engagée.
-   */
-  store?: Map<string, KeptRun> | undefined;
 }
+
+/**
+ * Déroulés gardés au niveau du module, communs aux trois écrans (étapes, clôture, recette), par `projet:décision` : ils survivent au
+ * changement d'onglet et au remontage d'un écran. Seule une relance de l'application les perd.
+ */
+const RUNS = new Map<string, KeptRun>();
+const runKey = (projectId: string, decisionId: string) => `${projectId}:${decisionId}`;
+/** Déroulé gardé pour cette décision, ou rien. */
+export const keptRun = (projectId: string, decisionId: string): KeptRun | undefined => RUNS.get(runKey(projectId, decisionId));
+/** Garde un déroulé (la fenêtre l'appelle dès qu'elle écrit). */
+export const keepRun = (projectId: string, decisionId: string, kept: KeptRun): void => void RUNS.set(runKey(projectId, decisionId), kept);
+/** Déroulé inachevé (panne, ou écritures en cours) : la fenêtre rouverte le reprend. */
+const unfinished = (k: KeptRun | undefined): k is KeptRun => !!k && (k.run.snapshot.phase === 'stopped' || k.run.snapshot.phase === 'running' || k.run.busy);
 
 /** Déroulé gardé pour une décision, avec les lignes telles que la personne les a laissées. */
 export interface KeptRun {
@@ -563,10 +604,11 @@ export interface KeptRun {
 
 /** Fenêtre complète : droits lus à l'ouverture, lignes modifiables, un `ReserveFollowRun` par décision (verrou compris). */
 export function ReserveFollowDialog(p: ReserveFollowDialogProps) {
-  // Déroulé inachevé (panne, ou écritures en cours) : repris tel quel ; achevé ou annulé : nouvelle fenêtre.
+  // Déroulé inachevé (panne, ou écritures en cours), gardé au niveau du module (`RUNS`) : une fenêtre fermée, un onglet quitté ou un
+  // écran remonté se rouvre sur le même déroulé (« Reprendre », « Relier à nouveau », « Annuler ») ; achevé ou annulé : nouvelle fenêtre.
   const [kept] = useState(() => {
-    const k = p.store?.get(p.decision.id);
-    return k && (k.run.snapshot.phase === 'stopped' || k.run.snapshot.phase === 'running' || k.run.busy) ? k : null;
+    const k = keptRun(p.projectId, p.decision.id);
+    return unfinished(k) ? k : null;
   });
   const [start] = useState(() => draftLines(p.decision.reserves ?? '', p.followed));
   const [lines, setLines] = useState<DraftLine[]>(kept?.lines ?? start.lines);
@@ -591,7 +633,7 @@ export function ReserveFollowDialog(p: ReserveFollowDialogProps) {
       const call: FollowCall = (m, params) => (callFor as (a: AccountPin, m: unknown, p: unknown) => Promise<never>)(pin, m, params);
       runRef.current = new ReserveFollowRun(call, setSnapshot);
     }
-    p.store?.set(p.decision.id, { run: runRef.current, lines, actionTypeKey });
+    keepRun(p.projectId, p.decision.id, { run: runRef.current, lines, actionTypeKey });
     return runRef.current;
   };
   const go = (step: (r: ReserveFollowRun) => Promise<FollowSnapshot>) => {
@@ -692,15 +734,13 @@ export function useReserveFollow(q: {
   const p = { ...q, def: q.def ?? EMPTY_METHOD, items: q.items ?? [] };
   const [open, setOpen] = useState<MilestoneDecision | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const store = useRef(new Map<string, KeptRun>()).current;
   const types = useMemo(() => followTypes(p.def), [q.def]);
   const writable = projectWritable(p.project);
   const summary = (d: MilestoneDecision, actionsOf?: (reserveId: string) => Item[]) => {
     if (d.kind !== FOLLOWED_KIND || !d.reserves?.trim() || !types.ok) return null;
     const followed = followedFrom(p.def, d, p.items);
-    // Déroulé inachevé (panne) gardé pour cette décision : le bouton reste offert pour le reprendre.
-    const kept = store.get(d.id)?.run;
-    const left = hasUnfollowed(d, followed) || (!!kept && (kept.snapshot.phase === 'stopped' || kept.busy));
+    // Déroulé inachevé (panne) gardé au niveau du module pour cette décision : le bouton reste offert pour le reprendre.
+    const left = hasUnfollowed(d, followed) || unfinished(keptRun(p.project.id, d.id));
     return (
       <FollowSummary
         followed={followed}
@@ -730,7 +770,6 @@ export function useReserveFollow(q: {
         followed={followedFrom(p.def, open, p.items)}
         onClose={() => setOpen(null)}
         onOpen={p.openItem}
-        store={store}
       />
     ) : null;
   const noticeEl = notice ? (
