@@ -10,7 +10,7 @@ import type { FieldValues, Item, LeftBehindDecision, LeftBehindItem, LeftBehindK
 import { diffRecords } from '../../../core/domain/diff';
 import { findType } from '../../../core/domain/method-model';
 import { migrateFieldValues, migrateState, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
-import { currentLeftBehind, deliverableObligations, EVIDENCE_LABELS, leftBehindOf, meetingObligations, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
+import { currentLeftBehind, deliverableObligations, EVIDENCE_LABELS, evidenceOf as evidenceRuleOf, leftBehindOf, meetingObligations, RESERVES_EXCLUDED_LABEL, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
 import type { MethodModel } from '../../../core/domain/method-reader';
 import { logTech } from '../../app/tech-log';
 import { parseJson } from '../../util/json';
@@ -162,11 +162,18 @@ export class ProjectMigrationService {
     // Mandat D-288, tranche j2 (L2.4-i) : une preuve exigée au jalon qui change pour un document demandé des deux côtés est dite au
     // chef de projet qui migre ; un point déjà décidé n'est jamais rouvert (Q-RETROACTIF). Passage de la coordination à l'intégration.
     const evidenceOf = (d: { evidence?: { level: keyof typeof EVIDENCE_LABELS } | undefined }) => EVIDENCE_LABELS[d.evidence?.level ?? 'state'];
+    // Mandat D-288, tranche v4-suites (A, passage j2b P1) : au même niveau, l'option des réserves (absente = acceptées) est comparée
+    // aussi ; la phrase reprend le libellé du noyau (`RESERVES_EXCLUDED_LABEL`), sans seconde copie.
+    const reservesOf = (d: Parameters<typeof evidenceRuleOf>[0]) => evidenceRuleOf(d).reserves ?? 'accepted';
+    const visaWords = RESERVES_EXCLUDED_LABEL.replace(/ ne suffit pas$/, '').replace(/^U/, 'u');
     const beforeById = new Map(fromDeliverables.map((o) => [o.deliverable.id, o.deliverable]));
     for (const o of toDeliverables) {
       const old = beforeById.get(o.deliverable.id);
       if (old && evidenceOf(old) !== evidenceOf(o.deliverable)) {
         out.push(`Le document « ${o.deliverable.label} » : preuve exigée au jalon « ${evidenceOf(old)} » → « ${evidenceOf(o.deliverable)} » pour les points à venir ; un point déjà décidé n’est pas rouvert.`);
+      } else if (old && reservesOf(old) !== reservesOf(o.deliverable)) {
+        const now = reservesOf(o.deliverable) === 'excluded' ? 'ne suffit plus' : 'suffit de nouveau';
+        out.push(`Le document « ${o.deliverable.label} » : ${visaWords} ${now}, pour les points à venir ; un point déjà décidé n’est pas rouvert.`);
       }
     }
     compare(meetingObligations(from, fromRules), meetingObligations(to, toRules), (o) => o.meeting.id, (o) => o.meeting.label, { article: 'La réunion', feminine: true, gone: 'n’est plus demandée', added: 'est ajoutée' });
