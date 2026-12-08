@@ -1,0 +1,699 @@
+{
+  "cle": "pret.cycle_v",
+  "version": "2.3.0",
+  "nom": "Cycle en V",
+  "origine": "library",
+  "pur": {
+    "empreinte": "dda28bdda9a757e3b987292b8abb4f562c3a989eb3c0d8c59294a3cde24689f2",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[5]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[6]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[9]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 10,
+      "workflows": 10,
+      "etapes": 7,
+      "vues": 11,
+      "champsProjet": 6,
+      "reglesDeType": 1,
+      "rolesProjet": 2,
+      "prerequisEtapes": 10,
+      "prerequisCloture": 3
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "exigences",
+        "label": "Exigences",
+        "livrablesAttendus": [
+          "exigence",
+          "document",
+          "cas_test"
+        ],
+        "dureeIndicativeJours": 30,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Validation des exigences",
+          "derogable": true,
+          "deciderRole": "moa",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "exigence"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une exigence est validée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "exigence"
+              ],
+              "scope": "project",
+              "message": "Toutes les exigences sont validées ou abandonnées.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins une exigence est validée.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Toutes les exigences sont validées ou abandonnées.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-02-04",
+          "suggestionBasis": "30 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "conception_generale",
+        "label": "Conception générale",
+        "livrablesAttendus": [
+          "document",
+          "action",
+          "cas_test"
+        ],
+        "dureeIndicativeJours": 20,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Validation : conception générale",
+          "derogable": true,
+          "deciderRole": "moa",
+          "prerequis": []
+        },
+        "evaluationProjetVide": [],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-02-24",
+          "suggestionBasis": "20 jours après la date suggérée du jalon précédent (04/02/2026)"
+        }
+      },
+      {
+        "position": 2,
+        "key": "conception_detaillee",
+        "label": "Conception détaillée",
+        "livrablesAttendus": [
+          "document",
+          "action",
+          "cas_test"
+        ],
+        "dureeIndicativeJours": 20,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Validation : conception détaillée",
+          "derogable": true,
+          "deciderRole": "chef_projet",
+          "prerequis": []
+        },
+        "evaluationProjetVide": [],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-03-16",
+          "suggestionBasis": "20 jours après la date suggérée du jalon précédent (24/02/2026)"
+        }
+      },
+      {
+        "position": 3,
+        "key": "realisation",
+        "label": "Réalisation et tests unitaires",
+        "livrablesAttendus": [
+          "action",
+          "cas_test"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Composants réalisés",
+          "derogable": true,
+          "deciderRole": "chef_projet",
+          "prerequis": [
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "action"
+              ],
+              "scope": "phase",
+              "message": "Toutes les actions de réalisation sont terminées ou annulées.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "cas_test"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un test unitaire est réussi.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"niveau\",\"op\":\"eq\",\"value\":\"unitaire\"}],\"op\":\"all\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "cas_test"
+              ],
+              "scope": "project",
+              "message": "Tous les tests unitaires sont réussis ou abandonnés.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]},{\"field\":\"niveau\",\"op\":\"neq\",\"value\":\"unitaire\"}],\"op\":\"any\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Toutes les actions de réalisation sont terminées ou annulées.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Au moins un test unitaire est réussi.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Tous les tests unitaires sont réussis ou abandonnés.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 4,
+        "key": "integration",
+        "label": "Intégration",
+        "livrablesAttendus": [
+          "cas_test",
+          "anomalie"
+        ],
+        "dureeIndicativeJours": 15,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Système intégré",
+          "derogable": true,
+          "deciderRole": "chef_projet",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "cas_test"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un test d’intégration est réussi.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"niveau\",\"op\":\"eq\",\"value\":\"integration\"}],\"op\":\"all\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "cas_test"
+              ],
+              "scope": "project",
+              "message": "Tous les tests d’intégration sont réussis ou abandonnés.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]},{\"field\":\"niveau\",\"op\":\"neq\",\"value\":\"integration\"}],\"op\":\"any\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un test d’intégration est réussi.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Tous les tests d’intégration sont réussis ou abandonnés.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 5,
+        "key": "validation",
+        "label": "Validation (recette)",
+        "livrablesAttendus": [
+          "cas_test",
+          "anomalie",
+          "document"
+        ],
+        "dureeIndicativeJours": 15,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Recette prononcée",
+          "derogable": true,
+          "deciderRole": "moa",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "cas_test"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un test de validation est réussi.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"niveau\",\"op\":\"eq\",\"value\":\"validation\"}],\"op\":\"all\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "cas_test"
+              ],
+              "scope": "project",
+              "message": "Tous les tests de validation sont réussis ou abandonnés.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]},{\"field\":\"niveau\",\"op\":\"neq\",\"value\":\"validation\"}],\"op\":\"any\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "anomalie"
+              ],
+              "scope": "project",
+              "message": "Aucune anomalie bloquante ne reste ouverte.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]},{\"field\":\"gravite\",\"op\":\"neq\",\"value\":\"bloquante\"}],\"op\":\"any\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un test de validation est réussi.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Tous les tests de validation sont réussis ou abandonnés.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Aucune anomalie bloquante ne reste ouverte.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 6,
+        "key": "mise_en_service",
+        "label": "Mise en service",
+        "livrablesAttendus": [
+          "document",
+          "action"
+        ],
+        "dureeIndicativeJours": 10,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Système en service",
+          "derogable": null,
+          "deciderRole": "moa",
+          "prerequis": []
+        },
+        "evaluationProjetVide": [],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "moa",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "action"
+            ],
+            "scope": "project",
+            "message": "Aucune action ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "anomalie"
+            ],
+            "scope": "project",
+            "message": "Aucune anomalie ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune anomalie ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [
+      "exigence"
+    ],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "comite",
+              "label": "Comité de validation d’étape",
+              "description": "Exemple : vérifier les livrables d’une étape et décider de passer à la suivante. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "points",
+                  "kind": "facts",
+                  "title": "Points examinés"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Livrables de l’étape",
+                "Réserves",
+                "Décision de passage"
+              ]
+            },
+            {
+              "key": "revue_conception",
+              "label": "Revue de conception",
+              "description": "Exemple : relire un dossier de conception avec les personnes concernées. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "remarques",
+                  "kind": "facts",
+                  "title": "Remarques"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Corrections retenues"
+                },
+                {
+                  "key": "a_clarifier",
+                  "kind": "uncertain",
+                  "title": "Questions ouvertes"
+                }
+              ],
+              "agenda": [
+                "Présentation du dossier",
+                "Remarques",
+                "Suites"
+              ]
+            },
+            {
+              "key": "point_recette",
+              "label": "Point de recette",
+              "description": "Exemple : suivre l’avancement des tests de validation et des anomalies. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "etat",
+                  "kind": "facts",
+                  "title": "État des tests et anomalies"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Tests exécutés",
+                "Anomalies bloquantes",
+                "Date de recette"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 5,
+      "elements": [
+        {
+          "key": "specification",
+          "typeKey": "document",
+          "title": "Rédiger la spécification des exigences",
+          "phase": "exigences",
+          "fields": {
+            "nature": "specification"
+          }
+        },
+        {
+          "key": "premiere_exigence",
+          "typeKey": "exigence",
+          "title": "Première exigence (à réécrire)",
+          "phase": "exigences",
+          "checked": false
+        },
+        {
+          "key": "plan_tests",
+          "typeKey": "document",
+          "title": "Établir le plan de tests",
+          "phase": "exigences",
+          "fields": {
+            "nature": "plan_tests",
+            "description": "Niveaux de test, environnements, critères d’arrêt."
+          }
+        },
+        {
+          "key": "conception_generale",
+          "typeKey": "document",
+          "title": "Rédiger le dossier de conception générale",
+          "phase": "conception_generale",
+          "fields": {
+            "nature": "conception_generale"
+          }
+        },
+        {
+          "key": "lancement",
+          "typeKey": "reunion",
+          "title": "Comité de lancement",
+          "meetingType": "comite"
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "exigences",
+        "label": "Exigences",
+        "statut": "active"
+      },
+      {
+        "key": "conception_generale",
+        "label": "Conception générale",
+        "statut": "pending"
+      },
+      {
+        "key": "conception_detaillee",
+        "label": "Conception détaillée",
+        "statut": "pending"
+      },
+      {
+        "key": "realisation",
+        "label": "Réalisation et tests unitaires",
+        "statut": "pending"
+      },
+      {
+        "key": "integration",
+        "label": "Intégration",
+        "statut": "pending"
+      },
+      {
+        "key": "validation",
+        "label": "Validation (recette)",
+        "statut": "pending"
+      },
+      {
+        "key": "mise_en_service",
+        "label": "Mise en service",
+        "statut": "pending"
+      }
+    ],
+    "courante": "exigences",
+    "jalonCourant": "Validation des exigences",
+    "verificationsCourantes": [
+      {
+        "message": "Au moins une exigence est validée.",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Toutes les exigences sont validées ou abandonnées.",
+        "ok": true,
+        "detail": "Aucun élément concerné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Documents obligatoires fournis",
+        "ok": false,
+        "detail": "0 sur 1 fourni. Manquant : « Spécification des exigences ».",
+        "enDefaut": 0
+      },
+      {
+        "message": "Réunions obligatoires tenues",
+        "ok": false,
+        "detail": "0 sur 1 tenue. Manquante : « Comité de validation des exigences ».",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "chef_projet",
+        "label": "Chef de projet"
+      },
+      {
+        "key": "moa",
+        "label": "Représentant du demandeur"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune anomalie ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}
