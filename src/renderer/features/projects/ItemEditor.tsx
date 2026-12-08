@@ -3,6 +3,7 @@
  * expliquées, provenance et historique. Même fiche quelle que soit la vue d'origine (UC-16).
  */
 import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from './status-texts';
 import type { FieldValue, HistoryEvent, Item, MethodVersionRecord, TransitionOption } from '../../../core/contracts/entities';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
@@ -456,7 +457,7 @@ export function ItemEditor({
                         )}
                         {!t.allowed && t.derogable && (
                           <Button size="sm" variant="ghost" disabled={busy} onClick={() => void (saveFirst ? saveThenTransition(t, true) : doTransition(t, undefined, true))}>
-                            Exception justifiée…
+                            {DEROGATE_BUTTON}
                           </Button>
                         )}
                       </div>
@@ -468,12 +469,12 @@ export function ItemEditor({
                     <FormField
                       label={
                         pendingTransition.derogation
-                          ? `Motif de l’exception justifiée (« ${pendingTransition.option.label} »)`
-                          : `Commentaire pour « ${pendingTransition.option.label} »`
+                          ? derogationLabel(pendingTransition.option.label)
+                          : commentLabel(pendingTransition.option.label)
                       }
                       htmlFor="transition-comment"
                       required
-                      hint={pendingTransition.derogation ? 'L’exception justifiée et les conditions non remplies seront tracées dans l’historique.' : undefined}
+                      hint={pendingTransition.derogation ? DEROGATION_HINT : undefined}
                     >
                       <textarea id="transition-comment" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
                     </FormField>
@@ -483,7 +484,7 @@ export function ItemEditor({
                       disabled={!comment.trim() || busy}
                       onClick={() => void doTransition(pendingTransition.option, comment.trim(), pendingTransition.derogation)}
                     >
-                      {pendingTransition.derogation ? 'Passer avec une exception justifiée' : 'Confirmer'}
+                      {pendingTransition.derogation ? SUBMIT_DEROGATION : SUBMIT_COMMENT}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setPendingTransition(null)}>
                       Annuler

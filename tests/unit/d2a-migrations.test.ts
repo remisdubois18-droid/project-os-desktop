@@ -130,7 +130,7 @@ describe('D2a : migration boards.0002_board_limits', () => {
     const now = dump(db1, otherTables);
     for (const t of otherTables) expect(t === 'actors' ? stripSeen(now[t]!) : now[t], `table ${t}`).toEqual(t === 'actors' ? stripSeen(snapshot[t]!) : snapshot[t]);
     for (const t of BOARD_TABLES_BEFORE) expect(tableNames(db1)).toContain(t);
-    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns', 'boards.0005_archived_cards', 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates']);
+    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns', 'boards.0005_archived_cards', 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates', 'boards.0009_status_choice']);
     // K-LIBRE (étape 3b) : `board.get` ne rend plus les réglages d'affichage (colonnes libres) ; la ligne écrite par la version d'avant reste stockée.
     expect((await after.call('board.get', { projectId: project.id, viewKey: 'kanban' })).display).toEqual([]);
     expect(db1.get<{ n: number }>('SELECT COUNT(*) AS n FROM board_display')!.n).toBe(1);

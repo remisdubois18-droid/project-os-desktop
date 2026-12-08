@@ -13,7 +13,8 @@ import { OPEN_PLACES, S2C1_PLACES, countByPlace, editOpenedWrites } from './equi
 const EXPECTED: Record<string, number> = {
   // S2c-1 : 43 → 41 (`survey.answer` et `survey.importResponse` passent « à confirmer »). S2c-2a : 41 → 43 (rendues à la
   // Modification par la coordination, avec `surveyAnswerNeedsDelete`).
-  'rubrique pilotage': 43,
+  // 44 : l3-6, `board.setStatusChoice` (MANDAT-AUTONOMIE, D-293 Q28, CH-341).
+  'rubrique pilotage': 44,
   'rubrique reunions': 36,
   'all-elements': 33,
   element: 31,
@@ -28,14 +29,14 @@ const EXPECTED: Record<string, number> = {
 describe('S2c, point 1 : écritures ouvertes par la Modification, tirées du code', () => {
   const writes = editOpenedWrites();
 
-  it('192 écritures, place par place (191 à la tête de départ ; 189 à la fin de S2c-1 ; 191 depuis S2c-2a, les deux « à confirmer » rendues à la Modification ; 192 avec `documents.saveNativeVersion`, MANDAT-AUTONOMIE)', () => {
+  it('193 écritures, place par place (191 à la tête de départ ; 189 à la fin de S2c-1 ; 191 depuis S2c-2a, les deux « à confirmer » rendues à la Modification ; 192 avec `documents.saveNativeVersion`, MANDAT-AUTONOMIE ; 193 avec `board.setStatusChoice`, l3-6)', () => {
     expect(countByPlace(writes)).toEqual(EXPECTED);
-    expect(writes).toHaveLength(192);
+    expect(writes).toHaveLength(193);
     expect(new Set(writes.map((w) => w.method)).size).toBe(writes.length);
   });
 
-  it('partage : 107 pour S2c-1 (un élément, toutes les rubriques d’éléments, Projet et étapes ; 105 à sa fin, 107 depuis S2c-2a), 85 pour S2c-2 (84, plus `documents.saveNativeVersion`)', () => {
-    expect(writes.filter((w) => S2C1_PLACES.has(w.place))).toHaveLength(107);
+  it('partage : 108 pour S2c-1 (un élément, toutes les rubriques d’éléments, Projet et étapes ; 105 à sa fin, 107 depuis S2c-2a, 108 avec `board.setStatusChoice`, l3-6), 85 pour S2c-2 (84, plus `documents.saveNativeVersion`)', () => {
+    expect(writes.filter((w) => S2C1_PLACES.has(w.place))).toHaveLength(108);
     expect(writes.filter((w) => !S2C1_PLACES.has(w.place))).toHaveLength(85);
   });
 

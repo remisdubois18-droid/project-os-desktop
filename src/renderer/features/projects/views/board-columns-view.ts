@@ -14,6 +14,7 @@ import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { useArchiveState } from './use-archive-state';
 import { buildColumns, useBoardState, withoutArchivedColumns } from './use-board-state';
+import { layoutFromBoard } from './use-status-follow';
 
 /** État d'un tableau tel que `useBoardState` le rend (type repris de la fonction, sans importer le contrat de l'API). */
 type BoardRead = Parameters<typeof withoutArchivedColumns>[0];
@@ -59,7 +60,9 @@ export function assembleColumns(a: AssembleArgs): { columns: VisibleColumn[]; it
   const items = withoutArchived([...a.items], a.hidden);
   const visibleBoard = withoutArchivedColumns(a.board, a.archivedColumns);
   const intakeKey = intakeColumnId(visibleBoard?.columns ?? [], new Set(), a.intakeId);
-  const built = buildColumns({ mode: a.mode, workflow: a.workflow, items, board: visibleBoard, limited: a.limited, intakeId: intakeKey });
+  // l3-6 (D-293) : en « Oui », la même règle d'affichage que le Kanban (`layoutFromBoard`, sauf en lecture limitée, comme `KanbanView`).
+  const status = a.limited ? null : layoutFromBoard(a.board, a.archivedColumns);
+  const built = buildColumns({ mode: a.mode, workflow: a.workflow, items, board: visibleBoard, limited: a.limited, intakeId: intakeKey, status });
   return { columns: built.columns.map((c) => ({ id: c.key, label: c.label, cardIds: c.cards.map((i) => i.id) })), items };
 }
 

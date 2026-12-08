@@ -15,7 +15,7 @@
  * Accès : l'appelant ne donne que ce que le compte lit. Un élément non lu, ou un projet non lu, n'est **jamais nommé** : le lien qui y mène est dit
  * « non consultable ici, à vérifier » (`REPLACEMENT_END_LABEL`), sans titre, date, identifiant ni projet.
  */
-import type { SharedWorkload } from '../contracts/api/portfolio';
+import type { SharedWorkload, WorkloadScenarioRequest, WorkloadScenarioSlipChange } from '../contracts/api/portfolio';
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, toIsoDate } from '../domain/dates';
@@ -25,7 +25,7 @@ import { planSuccessorShift, shifted, SHIFT_MAX, type KeptReason, type ShiftLink
 import type { WorkCalendar } from '../domain/workdays';
 import { formatAmount, roundAmount } from '../finance';
 import { REPLACEMENT_END_LABEL, timedTaskOf } from './dependencies';
-import { SCENARIO_UNKNOWN_ITEM, projectEnd, writeSpan } from './workload-scenario';
+import { SCENARIO_UNKNOWN_ITEM, projectEnd, workloadPersonOf, writeSpan } from './workload-scenario';
 
 /** Bornes du glissement : de 1 à 130 jours de travail (comme un report de la simulation de charge). */
 export const SLIP_MIN_DAYS = 1;
@@ -37,7 +37,9 @@ export const SLIP_MAX_PROJECTS = 30;
 export const SLIP_NOTHING_WRITTEN =
   'Simulation : rien n’est écrit. Aucun élément, aucun lien ni aucune charge ne change, dans ce projet comme dans les autres ; les liens entre projets sont suivis en lecture seulement.';
 export const SLIP_UNREAD = `${REPLACEMENT_END_LABEL}, à vérifier`;
-export const SLIP_LOAD_NOT_SIMULATED = 'charge après glissement : non simulée ici';
+/** Tranche l4-4b (S10-b) : règle de la charge après le glissement (une seule source pour l'écran, la note du guide et les essais). */
+export const SLIP_LOAD_AFTER_RULE =
+  'Charge après le glissement : pour chaque unité, la personne qui porte le plus des éléments déplacés et toutes celles qui en portent une part, aujourd’hui et après, comptées par la règle de la charge partagée (capacités, jours de travail, surcharges) aux dates du plan du glissement ; rien n’est écrit, rien ne s’applique.';
 export const SLIP_RULES: readonly string[] = [
   SLIP_NOTHING_WRITTEN,
   `Glissement : l’élément de départ est repoussé de ${SLIP_MIN_DAYS} à ${SLIP_MAX_DAYS} jours de travail de sa personne responsable (sinon de l’équipe de son projet), comme dans le Gantt ; seulement repousser, jamais avancer ; un jalon glisse d’un bloc.`,
@@ -45,7 +47,7 @@ export const SLIP_RULES: readonly string[] = [
   `Jamais déplacés, et dits : élément terminé ou annulé, sans dates, supprimé, d’un projet dont les jours de l’équipe ne sont pas lus (aucun repli sur un autre calendrier), élément ou projet que votre compte ne lit pas (« ${SLIP_UNREAD} », sans titre ni projet).`,
   'Fin de chaque projet : la dernière fin des éléments lus non annulés, avant et après le glissement. Les fins prévues des étapes (onglet « Étapes ») ne sont pas déplacées.',
   `Refusé : départ terminé, annulé, sans dates ou qui a des sous-éléments ; dépendances en boucle ; plus de ${SHIFT_MAX} éléments à repousser. Au-delà de ${SLIP_MAX_PROJECTS} projets liés, les suivants ne sont pas lus.`,
-  `Charge : la charge portée par les éléments déplacés est celle d’aujourd’hui (Portefeuille > « Charge partagée ») ; ${SLIP_LOAD_NOT_SIMULATED}.`,
+  `Charge : la charge portée par les éléments déplacés est celle d’aujourd’hui (Portefeuille > « Charge partagée »). ${SLIP_LOAD_AFTER_RULE}`,
 ];
 
 /** Jours d'un élément lu, comme une ligne du Gantt : calendrier et mention du repli sur l'équipe (`rowDaysOf`). */
@@ -394,4 +396,64 @@ export function slipCarriedLoad(workload: SharedWorkload, itemIds: ReadonlySet<s
     if (loose > 0) out.push({ unit: g.unit, resource: '', load: loose, text: `Charge non planifiée : ${formatAmount(loose)} ${g.unit} portés par les éléments déplacés` });
   }
   return out;
+}
+
+/** Tranche l4-4b : un déplacement d'un glissement, aux dates de son plan. */
+export type SlipScenarioMove = WorkloadScenarioSlipChange['moves'][number];
+
+/**
+ * Tranche l4-4b (S10-b) : déplacements d'un glissement simulé, **aux dates de son plan** — le départ, puis chaque élément repoussé, projet par
+ * projet, dans l'ordre de la simulation ; un élément n'y paraît qu'une fois. Aucun recalcul : les dates sont celles de `simulateDependencySlip`.
+ */
+export function slipScenarioMoves(result: Extract<SlipResult, { status: 'ok' }>): SlipScenarioMove[] {
+  const out: SlipScenarioMove[] = [];
+  const seen = new Set<string>();
+  for (const m of [result.start, ...result.projects.flatMap((p) => p.moves)]) {
+    if (seen.has(m.itemId)) continue;
+    seen.add(m.itemId);
+    out.push({ itemId: m.itemId, start: m.after.start, end: m.after.end });
+  }
+  return out;
+}
+
+/**
+ * Tranche l4-4b (S10-b) : demandes de la charge après le glissement — **une par unité** où une personne porte une part des éléments déplacés
+ * (charge partagée d'aujourd'hui, `slipCarriedLoad`), pour la personne qui en porte le plus (à égalité : la première dans l'ordre de la charge
+ * partagée), avec un seul scénario : le changement `slip` aux dates du plan. Les déplacements sont les mêmes pour chaque unité ; le moteur ne retient
+ * que ceux de son unité.
+ *
+ * Relance 1 (C1) : la charge d'aujourd'hui d'un élément déplacé **non planifiée** (en retard : fin passée) n'a pas de personne dans la charge
+ * partagée ; avec `projects` (les projets lus de la simulation), la personne nommée de l'élément (`workloadPersonOf`, la règle de la charge) en est
+ * comptée porteuse, pour cette charge. Une charge non planifiée sans personne nommée ne donne aucune demande.
+ */
+export function slipScenarioRequests(
+  result: Extract<SlipResult, { status: 'ok' }>,
+  workload: SharedWorkload,
+  projects: readonly SlipProjectInput[] = [],
+): WorkloadScenarioRequest[] {
+  const moves = slipScenarioMoves(result);
+  const moved = new Set(moves.map((m) => m.itemId));
+  const carried = slipCarriedLoad(workload, moved);
+  const requests: WorkloadScenarioRequest[] = [];
+  for (const g of workload.groups) {
+    // Porteurs de l'unité, dans l'ordre de la charge partagée, puis les personnes nommées d'une charge non planifiée.
+    const loads = new Map<string, number>();
+    for (const c of carried) {
+      if (c.unit !== g.unit) continue;
+      // `slipCarriedLoad` nomme une personne par son libellé ; seule une personne réelle (ni non planifiée, ni « sans ressource ») est visée.
+      const who = g.resources.find((r) => r.label === c.resource && r.resource !== null)?.resource;
+      if (who) loads.set(who, (loads.get(who) ?? 0) + c.load);
+    }
+    for (const x of g.unscheduled) {
+      if (!moved.has(x.itemId) || !(x.load > 0)) continue;
+      const p = projects.find((q) => q.project.id === x.projectId);
+      const item = p?.items.find((i) => i.id === x.itemId);
+      const who = p && item ? workloadPersonOf(p.def, item) : null;
+      if (who) loads.set(who, (loads.get(who) ?? 0) + x.load);
+    }
+    let best: { resource: string; load: number } | null = null;
+    for (const [resource, load] of loads) if (best === null || load > best.load) best = { resource, load };
+    if (best) requests.push({ resource: best.resource, unit: g.unit, options: [{ changes: [{ kind: 'slip', moves }] }] });
+  }
+  return requests;
 }

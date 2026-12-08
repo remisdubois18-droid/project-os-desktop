@@ -189,13 +189,51 @@ carte les remet d’accord.
 
 Le tableau Kanban est un **outil de rangement, facultatif**. Sur tous les projets, quelle que soit leur méthode, vous
 **créez, renommez, déplacez et archivez** les colonnes comme vous voulez, pour ce projet seulement et pour toutes les
-personnes qui y travaillent. **Déposer une carte dans une colonne ne change ni son étape, ni l’avancement du projet, ni le
-tableau de bord, ni les rappels, ni les retards** : une colonne nommée « Terminée » n’est qu’une colonne, la carte qui s’y
-trouve n’est pas terminée. Au-dessus des colonnes, une ligne « Vos colonnes : à votre idée. » le rappelle, avec un bouton
-**Pourquoi ?** et le **Menu du tableau** (voir « Menus du tableau et de la colonne »).
+personnes qui y travaillent. **Sauf choix contraire du chef de projet (paragraphe suivant), déposer une carte dans une colonne
+ne change ni son étape, ni l’avancement du projet, ni le tableau de bord, ni les rappels, ni les retards** : une colonne nommée
+« Terminée » n’est qu’une colonne, la carte qui s’y trouve n’est pas terminée. Au-dessus des colonnes, une ligne « Vos
+colonnes : à votre idée. » le rappelle, avec un bouton **Pourquoi ?** et le **Menu du tableau** (voir « Menus du tableau et de
+la colonne »).
+
+**Le statut peut suivre la colonne : au choix du chef de projet, pour son projet.** La première fois que le chef de projet
+(ou un compte qui règle le projet) ouvre un tableau dont les cartes ont des statuts, un bandeau lui demande : « Déplacer une
+carte doit-il changer le statut de l’action et l’avancement du projet ? ». Trois réponses : **Oui, le statut suit la
+colonne**, **Non, le tableau reste un rangement**, **Plus tard** (rien n’est enregistré ; la question revient quand vous
+ouvrez ensuite le tableau d’un autre projet puis celui-ci, ou au prochain lancement de l’application). Le bandeau ne bloque rien : tant que personne n’a répondu, le tableau reste un rangement. Il montre
+les cartes qui changeraient de colonne avec « Oui » (« 3 cartes rejoindront la colonne de leur statut : A-1, A-4, A-7. ») :
+rien ne change en silence. La réponse vaut pour **tout le projet** et se change ensuite avec **Changer…**, sur la ligne du
+tableau, qui dit le mode (« Déplacer une carte change son statut (choix du chef de projet) » ou l’inverse) ; en revenant à
+« Non », la fenêtre dit quelles cartes reviennent dans la colonne où elles sont rangées. Un compte qui ne règle pas le projet
+(Contributeur, Observateur) ne voit pas la question ; la ligne lui dit le mode choisi.
+
+Avec **Oui**, les **colonnes de départ** (celles qui portent le nom d’un statut de la méthode, créées avec le projet ou à la
+mise à jour) suivent ce statut : une carte s’y affiche dans la colonne de son statut, et la **déposer** (ou **Alt + ←/→**) dans
+la colonne d’un autre statut **change son statut**, exactement comme le volet **Statut** de la fiche — mêmes droits, mêmes
+conditions, commentaire demandé si la méthode l’exige, **Exception justifiée…** avec un motif quand la méthode la permet. Un
+passage que la méthode ne prévoit pas, ou refusé, laisse la carte à sa place et dit pourquoi. Le statut changé se voit
+partout : fiche, liste, tableau de bord (dont la répartition des cartes par colonne), Planning regroupé par colonne, chiffres du
+point d’avancement, rappels, historique. Une **règle automatique** « carte arrivée dans une colonne » part de la même façon,
+que le dépôt change le statut ou ne fasse que ranger. Changer le statut dans la fiche
+déplace aussi la carte dans la colonne de son statut. Une **colonne que vous avez ajoutée** ne fait que ranger : une carte
+qui y est rangée y reste, quel que soit son statut. **Alt + ↑/↓** ne fait que réordonner. Les **gestes groupés** (« Déplacer
+toutes les cartes », « Choisir des cartes », tri, copie de carte ou de colonne, règles et automatisations, restauration) ne
+changent **jamais** un statut : une carte qui garde son statut reste affichée dans la colonne de son statut. En « Oui », on
+ne crée pas de carte dans la colonne d’un statut autre que le statut de départ (une carte naît au statut de départ). Une
+colonne-statut archivée ne reçoit plus de cartes par statut ; une carte **rangée** dans une colonne que l’on archive est masquée
+avec elle, même si elle s’affichait dans la colonne de son statut (restaurez la colonne pour la retrouver). Le Kanban ne décide jamais d’une étape ni d’un jalon du projet,
+et la case « Terminé » des cartes sans statuts reste un simple repère. Le choix n’est pas recopié quand on duplique un projet
+(la question est reposée) ; il est gardé quand le projet est clôturé puis rouvert.
+
+**Limites du choix.** Aucune colonne ne suit un statut quand les colonnes ont été créées par **Commencer avec les statuts de
+la méthode**, quand le tableau avait déjà ses propres colonnes avant que les colonnes deviennent libres, ou pour un statut
+ajouté par une nouvelle version de la méthode : le « Pourquoi ? » le dit, et aucune question n’est posée. **En équipe**,
+mettez **tous les postes et le point à jour avant de répondre « Oui »** : un poste plus ancien ignore le choix et garde un
+tableau de rangement (les statuts changés depuis un poste à jour lui arrivent quand même) ; un espace mis à jour ne se rouvre
+plus avec une version plus ancienne, et une version plus ancienne refuse tout fichier de projet fabriqué par cette version, que
+le projet porte ce choix ou non.
 
 **Changer le statut d’une carte.** Ouvrez la carte (clic ou Entrée), puis le volet **Statut** de la fiche : un bouton par statut
-permis, les raisons d’un refus, **Exception justifiée…** quand la méthode le permet. La carte garde sa colonne et sa place ; son statut
+permis, les raisons d’un refus, **Exception justifiée…** quand la méthode le permet. En « Non » ou sans réponse, la carte garde sa colonne et sa place (en « Oui », elle rejoint la colonne de son nouveau statut) ; son statut
 est écrit en texte sur la carte (« Statut « En cours » »), pour que la colonne ne soit pas prise pour le statut.
 
 **Régler les colonnes.** L’entrée **Colonnes…** du **Menu du tableau** ouvre une fenêtre : **Renommer**, **Monter**, **Descendre** (boutons, sans
@@ -203,7 +241,7 @@ glisser) et **Archiver la colonne** ; **+ Ajouter une colonne** est au bout du t
 ni caractère de contrôle ; deux colonnes peuvent porter le même nom (un lecteur d’écran dit alors « 2 sur 5 »). Un tableau
 compte 30 colonnes au plus, **colonnes archivées comprises**. La colonne qui reçoit les cartes nouvelles créées hors du tableau
 (fiche, import, réunion, connecteur, proposition) est, sans réglage, la **première colonne** ; vous pouvez en choisir une autre
-(voir « Archiver une colonne… ») ; elle ne s’archive pas, quelle que soit l’étape de la carte. **Il n’y a plus de « Retirer »** :
+(voir « Archiver une colonne… ») ; elle ne s’archive pas, quelle que soit l’étape de la carte. Une action née d’une réserve apparaît dans la colonne des cartes nouvelles, ou dans la colonne de son statut si le projet l’a choisi. **Il n’y a plus de « Retirer »** :
 « Archiver la colonne » range la colonne **avec ses cartes**, sans rien perdre — son nom, sa place et sa limite de cartes
 restent — et on peut toujours la **restaurer** ; aucune suppression définitive.
 
@@ -948,7 +986,7 @@ Une **règle automatique** fait toute seule, à votre place, un petit geste que 
 
 **Ce qu'une règle ne fait jamais.** Elle ne change **ni l'échéance, ni le responsable, ni l'étape** d'une carte, et elle ne touche **jamais une carte à étapes** (la ligne « n'a pas pu agir : la carte a des étapes » le dit au Journal). Elle ne change donc rien à l'avancement, aux rappels, au tableau de bord ni au portefeuille : seule la place, les étiquettes, la case « Terminé », les commentaires et l'archive de la carte bougent.
 
-**Ce que fait une règle ne réveille pas une autre règle.** Seul **votre geste** réveille les règles d'événement (les règles d'échéance, elles, agissent à l'ouverture de l'application) : ranger une carte (glisser-déposer, Alt+flèches), en ajouter une par l'ajout rapide, poser une étiquette (depuis la fiche ou la fenêtre des étiquettes), cocher « Terminé ». Une règle qui range une carte dans une colonne n'en réveille donc aucune autre, et une règle qui pose l'étiquette qui la réveille n'agit qu'une fois.
+**Ce que fait une règle ne réveille pas une autre règle.** Seul **votre geste** réveille les règles d'événement (les règles d'échéance, elles, agissent à l'ouverture de l'application) : ranger une carte (glisser-déposer, Alt+flèches, y compris quand le chef de projet a choisi que le statut suit la colonne et que le dépôt change le statut : une seule fois par dépôt), en ajouter une par l'ajout rapide, poser une étiquette (depuis la fiche ou la fenêtre des étiquettes), cocher « Terminé ». Une règle qui range une carte dans une colonne n'en réveille donc aucune autre, et une règle qui pose l'étiquette qui la réveille n'agit qu'une fois.
 
 **Ce qui ne réveille aucune règle** : choisir plusieurs cartes et les déplacer ou les étiqueter d'un coup, copier une carte ou une colonne, coller des lignes, restaurer une carte archivée ou supprimée, trier une colonne et annuler le tri, appuyer sur un bouton, et ce que votre poste reçoit d'un autre poste. Une règle n'agit que **sur ce poste, au moment où vous faites le geste** (ou, pour une règle d'échéance, quand vous ouvrez l'application) : rien ne tourne quand l'application est fermée, et rien ne part de l'ordinateur.
 
@@ -1242,13 +1280,21 @@ l’export, le range comme document du projet (le premier type « document » de
 document, la fenêtre le dit), vérifie que le fichier rangé a la même empreinte que le fichier écrit, puis le rattache au point. Ce
 n’est pas une approbation : aucun état, aucun visa ni aucune décision n’est posé. Le document rangé est un document ordinaire,
 créé à l’état initial de son type (« En rédaction » dans les méthodes de la bibliothèque), mais ce n’est **pas un document prévu par
-la méthode** : il **ne compte pas** dans l’encart « Avancement » ni dans les indicateurs, à l’écran, dans l’export du tableau de
-bord et dans les valeurs figées des points suivants ; la fenêtre le rappelle, et sous « Avancement » une phrase le dit (« 1 édition
-diffusée d’un point n’est pas comptée : ce n’est pas un document prévu par la méthode ») ; le fichier exporté du tableau de bord (PDF ou classeur) reprend cette phrase sous le tableau « Avancement », ou, si la lecture des points a échoué, la phrase de l’écran pour ce cas. Seule une édition rangée dans un élément
-qui porte un document attendu par la méthode compterait. Si la lecture des points du projet échoue, rien n’est retiré et
-l’encart le dit. Un point fait avant cette règle garde ses comptes tels qu’ils étaient. Deux endroits comptent encore
-les éditions diffusées, comme un document ordinaire : l’« Avancement global » du **portefeuille** et les nombres d’éléments
-terminés et ouverts repris à la **génération des documents** ; un écart avec l’encart « Avancement » du projet vient de là. Si un point est supprimé, ses éditions
+la méthode** : il **ne compte pas** dans l’**avancement** : ni dans l’encart « Avancement », à l’écran et dans l’export du tableau de
+bord, ni dans les valeurs figées des points suivants (s’il a une échéance dépassée, le tableau de bord le compte encore parmi les retards) ; la fenêtre le rappelle, et sous « Avancement » une phrase le dit (« 1 édition
+diffusée d’un point n’est pas comptée : ce n’est pas un document prévu par la méthode ») ; le fichier exporté du tableau de bord (PDF ou classeur) reprend cette phrase sous le tableau « Avancement », ou, si la lecture des points a échoué, la phrase de l’écran pour ce cas. Si le projet a un document prévu par la méthode qui a déjà un fichier du format choisi (par exemple « Rapport de comité » en Word), la
+fenêtre propose une case « Ranger comme nouvelle version de « Rapport de comité » (document prévu par la méthode) », décochée par
+défaut. Cochée, elle prévient avant d’écrire : la nouvelle version fait apparaître le document dans « Documents à examiner » s’il était
+validé, et si la méthode exige le visa de la version courante, le jalon attendra le visa de cette version. L’édition devient alors la
+nouvelle version de ce document : elle compte dans l’avancement, et aucun document n’est ajouté. Un document prévu par la méthode qui
+n’a pas encore de fichier, ou un fichier d’un autre format, est dit « non proposé ». Si vous diffusez de nouveau le même point dans le
+même format, la fenêtre reprend ce document, case cochée et grisée (« Rangée comme nouvelle version de « Rapport de comité » (déjà
+choisi pour ce point) »), avec le même avertissement ; si votre compte ne peut plus y ranger une version, la fenêtre le dit et range le
+fichier comme nouveau document. Si le document est archivé ou supprimé entre-temps, ou si son fichier a été modifié hors de Project OS
+(ouvert dans Word, par exemple), la diffusion est refusée avant que le fichier ne soit écrit. Si la lecture des points du projet échoue, rien n’est retiré et
+l’encart le dit. Un point fait avant cette règle garde ses comptes tels qu’ils étaient. L’« Avancement global » du **portefeuille** (et la
+ligne du projet) et les nombres d’éléments terminés et ouverts repris à la **génération des documents** appliquent la même règle : ils
+donnent le même nombre que l’encart « Avancement » du projet. Si un point est supprimé, ses éditions
 redeviennent des documents ordinaires et comptent de nouveau. Ne changez l’état de l’édition que si c’est votre décision ; une fois validé, une nouvelle diffusion le fait apparaître dans « Documents à examiner ». Si le rattachement échoue (point modifié entre-temps,
 par exemple), le fichier reste rangé et **Réessayer le rattachement** le rattache sans exporter ni ranger de nouveau. Dans **Voir la
 photographie**, la partie « Éditions diffusées » donne chaque version (fichier, date, début de l’empreinte) et **Consulter** l’ouvre

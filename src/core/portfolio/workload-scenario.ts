@@ -22,6 +22,11 @@
  * éléments lus — une écriture par élément changé (champs changés avec leur valeur lue, parts d'affectation avant et après), dans l'ordre de sa
  * première modification ; aucune pour un changement refusé ; les éléments donnés ne sont jamais modifiés. Le noyau n'écrit toujours rien : l'écran
  * applique ces écritures (`renderer/features/portfolio/scenario-writes.ts`) après une nouvelle simulation identique.
+ *
+ * Tranche l4-4b (S10-b) : changement `slip` — les éléments d'un glissement inter-projets sont placés aux dates **du plan du glissement**
+ * (`simulateDependencySlip`, la seule règle du glissement ; jamais recalculées ici par le report), écrites dans la copie par `writeSpan` ; un élément
+ * non lu ou d'une autre unité n'est ni compté ni nommé ; toutes les personnes qui portent une part des éléments déplacés entrent dans la
+ * comparaison. Une option qui contient un glissement n'a **aucune écriture** (`writes` vide) : il n'existe aucun chemin d'application.
  */
 import type { Item } from '../contracts/entities';
 import type { WorkloadPeriodKind } from '../contracts/api/finance';
@@ -96,10 +101,21 @@ const span = (s: { start: string | null; end: string | null }): string =>
 const plural = (n: number, one: string, many: string) => `${formatAmount(n)} ${n >= 2 ? many : one}`;
 
 /** Clé du champ personne de la charge d'un type (`resourceField`, sinon rôle « personne responsable »), comme la règle de l'onglet « Charge ». */
-function resourceKeyOf(input: WorkloadProjectInput, typeKey: string): string | undefined {
-  const cfg = financeStateOf(input.def).config?.workload?.types.find((t) => t.typeKey === typeKey);
+function resourceKeyOf(def: WorkloadProjectInput['def'], typeKey: string): string | undefined {
+  const cfg = financeStateOf(def).config?.workload?.types.find((t) => t.typeKey === typeKey);
   if (!cfg) return undefined;
-  return cfg.resourceField ?? findType(input.def, typeKey)?.roles?.assignee;
+  return cfg.resourceField ?? findType(def, typeKey)?.roles?.assignee;
+}
+
+/**
+ * Tranche l4-4b, relance 1 (C1) : personne nommée qui porte la charge d'un élément, lue par la même règle que la charge (champ `resourceField` de la
+ * configuration, sinon rôle « personne responsable ») ; `null` sans charge configurée pour son type ou sans personne saisie. Valeur saisie, non
+ * regroupée (le moteur regroupe la personne visée par la liste des personnes).
+ */
+export function workloadPersonOf(def: WorkloadProjectInput['def'], item: Item): string | null {
+  const key = resourceKeyOf(def, item.typeKey);
+  const raw = key ? item.fields[key] : null;
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : null;
 }
 
 /**
@@ -119,7 +135,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
 
   /** Part (0 à 1) de la personne `who` sur un élément : champ personne (reste hors parts) et parts d'affectation, comme la règle de la charge. */
   const shareOf = (input: WorkloadProjectInput, item: Item, parts: readonly Assign[] | undefined, who: string): number => {
-    const key = resourceKeyOf(input, item.typeKey);
+    const key = resourceKeyOf(input.def, item.typeKey);
     const raw = key ? item.fields[key] : null;
     const field = typeof raw === 'string' && raw.trim() ? resolver.canonical(raw.trim()) : null;
     const list = parts ?? [];
@@ -144,7 +160,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
   };
   /** Jours de la personne responsable de la charge de l'élément, sinon de l'équipe (comme la répartition de sa charge). */
   const calendarOfItem = (input: WorkloadProjectInput, item: Item): WorkCalendar | null => {
-    const key = resourceKeyOf(input, item.typeKey);
+    const key = resourceKeyOf(input.def, item.typeKey);
     const raw = key ? item.fields[key] : null;
     const who = typeof raw === 'string' && raw.trim() ? resolver.canonical(raw.trim()) : null;
     return daysOf(who).calendar ?? team;
@@ -221,9 +237,44 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
       affected.set(projectId, list);
     };
 
+    // Tranche l4-4b : une option qui contient un glissement n'a aucun chemin d'application (lecture seule) ; ses écritures sont vides.
+    const hasSlip = opt.changes.some((c) => c.kind === 'slip');
+    // Tranche l4-4b : éléments déplacés par un glissement (lus, de l'unité) ; leurs porteurs entrent dans la comparaison.
+    const slipped = new Set<string>();
     opt.changes.forEach((change, index) => {
-      const found = findItem(work, change.itemId);
       const label = `Changement ${index + 1}`;
+      // Tranche l4-4b (S10-b) : glissement inter-projets aux dates de son plan (`simulateDependencySlip`), traité avant la recherche d'un élément
+      // unique ; jamais recalculé ici. Un élément non lu (absent des éléments donnés) ou d'une autre unité n'est ni compté ni nommé.
+      if (change.kind === 'slip') {
+        let count = 0;
+        for (const m of change.moves) {
+          const hit = findItem(work, m.itemId);
+          if (!hit || unitOf(hit.w.input) !== unit || slipped.has(hit.item.id)) continue;
+          const start = m.start ?? m.end;
+          const end = m.end ?? m.start;
+          if (start === null || end === null) continue;
+          const before = itemSpan(hit.w.input, hit.item);
+          writeSpan(hit.w.input, hit.item, start, end);
+          touch(hit.w, hit.item.id);
+          const after = itemSpan(hit.w.input, hit.item);
+          const milestone = isMilestoneType(hit.w.input.def, hit.item.typeKey);
+          addMove(hit.w.input.project.id, {
+            itemId: hit.item.id,
+            ref: hit.item.ref,
+            title: hit.item.title,
+            role: count === 0 && !milestone ? 'lead' : milestone ? 'milestone' : 'follower',
+            before,
+            after,
+            text: `aux dates du plan du glissement, ${span(after)} (avant : ${span(before)})`,
+          });
+          count += 1;
+          slipped.add(hit.item.id);
+        }
+        if (count === 0) refused.push({ index, text: `${label} non simulé : aucun élément déplacé de cette unité n’est lu par votre compte.` });
+        else applied.push({ index, text: `Glissement simulé aux dates du plan : ${plural(count, 'élément déplacé', 'éléments déplacés')}.`, warning: null });
+        return;
+      }
+      const found = findItem(work, change.itemId);
       if (!found || unitOf(found.w.input) !== unit) {
         refused.push({ index, text: `${label} non simulé : ${SCENARIO_UNKNOWN_ITEM}.` });
         return;
@@ -247,7 +298,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
         const share = Math.round(shareOf(input, item, parts, focus) * 100);
         if (share <= 0) return `${focus} ne porte pas cet élément`;
         const percent = change.percent ?? 100;
-        const key = resourceKeyOf(input, item.typeKey);
+        const key = resourceKeyOf(input.def, item.typeKey);
         const raw = key ? item.fields[key] : null;
         const field = typeof raw === 'string' && raw.trim() ? resolver.canonical(raw.trim()) : null;
         const before = field;
@@ -377,6 +428,9 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
 
     const afterInputs: WorkloadProjectInput[] = work.map((w) => ({ ...w.input, items: w.items, assignments: w.assignments }));
     const after = compute(afterInputs);
+    // Tranche l4-4b : toute personne qui porte une part d'un élément glissé, aujourd'hui ou après (champ personne et parts d'affectation, tels que
+    // la règle de la charge les compte), entre dans la comparaison.
+    if (slipped.size > 0) for (const who of carriersOf([current, after], unit, slipped)) touchedPeople.add(who);
     const projects: WorkloadScenarioProject[] = work
       .filter((w) => moves.has(w.input.project.id) || affected.has(w.input.project.id))
       .map((w) => ({
@@ -387,7 +441,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
         moves: moves.get(w.input.project.id) ?? [],
         affected: affected.get(w.input.project.id) ?? [],
       }));
-    const writes = scenarioWrites(order, (name) => resolver.canonical(name));
+    const writes = hasSlip ? [] : scenarioWrites(order, (name) => resolver.canonical(name));
     return { option: { applied, refused, projects, alerts: after.alerts.filter((a) => a.unit === unit).length, writes }, after };
   });
 
@@ -466,6 +520,16 @@ function scenarioWrites(order: readonly { w: Working; itemId: string }[], canoni
     });
   }
   return writes;
+}
+
+/** Tranche l4-4b : personnes (nom de la charge partagée) qui portent une part des éléments `ids` dans l'unité, dans l'un des états donnés. */
+function carriersOf(states: readonly SharedWorkload[], unit: string, ids: ReadonlySet<string>): string[] {
+  const out = new Set<string>();
+  for (const s of states)
+    for (const g of s.groups)
+      if (g.unit === unit)
+        for (const r of g.resources) if (r.resource !== null && r.cells.some((c) => c.contributions.some((x) => ids.has(x.itemId) && x.load > 0))) out.add(r.resource);
+  return [...out];
 }
 
 function findItem(work: Working[], itemId: string): { w: Working; item: Item } | null {

@@ -30,9 +30,11 @@ import { qualityOverview, type AnomalyCounts, type CampaignSummary, type Quality
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
 import { failedExecutions, linkedReserveCounts, pvBlockingReserves } from '../../../core/quality/chains';
 import { pvDialogProps, pvTemplateChoice } from '../../../core/quality/proces-verbal';
+import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { callFor } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import type { LinkedCall } from '../../components/linked-create';
+import { useReserveFollow } from '../../components/reserve-follow';
 import { callIfAllowed, decisionFor, type Decision } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
@@ -299,14 +301,35 @@ function ReservesTable({ ctx, rows, byId, def }: { ctx: Pick<ProjectContext, 'op
   );
 }
 
-/** Réserves texte des décisions de jalon (UC-20), citées en lecture : elles restent où elles sont (question 1 de la fiche). */
-function MilestoneReserves({ decisions }: { decisions: MilestoneDecision[] }) {
+export const MILESTONE_RESERVES_TEXT = 'Texte libre d’une décision « validé avec réserves », cité tel quel.';
+export const MILESTONE_FOLLOW_HINT =
+  '« Suivre ces réserves… » fait de chaque ligne une réserve suivie jusqu’à sa levée, avec une action au tableau reliée à elle et à la décision.';
+
+/**
+ * Réserves texte des décisions de jalon (UC-20), citées en lecture. Mandat D-288, CH-RD : sous chacune, les réserves suivies, leurs
+ * actions reliées et « Suivre ces réserves… » (`follow`) ; méthode non éligible : le motif (`reason`).
+ */
+function MilestoneReserves({
+  decisions,
+  follow,
+  reason,
+  writable,
+}: {
+  decisions: MilestoneDecision[];
+  follow?: ((d: MilestoneDecision) => ReactNode) | undefined;
+  reason?: string | null | undefined;
+  /** Projet modifiable : l'aide du bouton n'est dite que s'il peut être offert. */
+  writable: boolean;
+}) {
   const withReserves = decisions.filter((d) => d.reserves && d.reserves.trim() !== '');
   if (withReserves.length === 0) return null;
   return (
-    <section className="quality-block" aria-labelledby="quality-milestones-title">
+    <section className="quality-block" aria-labelledby="quality-milestones-title" data-quality="reserves-jalons">
       <h2 id="quality-milestones-title">Réserves des décisions de jalon</h2>
-      <p className="small muted">Texte libre d’une décision « validé avec réserves », cité tel quel. Pour suivre une de ces réserves jusqu’à sa levée, créez une réserve.</p>
+      <p className="small muted">
+        {MILESTONE_RESERVES_TEXT}
+        {reason ? ` ${reason}` : writable ? ` ${MILESTONE_FOLLOW_HINT}` : ''}
+      </p>
       <ul>
         {withReserves.map((d) => (
           <li key={d.id}>
@@ -314,6 +337,7 @@ function MilestoneReserves({ decisions }: { decisions: MilestoneDecision[] }) {
             <span className="small muted">
               {d.decidedBy}, {d.decidedAt.slice(0, 10)}
             </span>
+            {follow?.(d)}
           </li>
         ))}
       </ul>
@@ -431,6 +455,12 @@ export function RecetteView(p: {
   linksUnread?: boolean;
   /** Section « Exécutions en échec » (X-Q). */
   failed?: ReactNode;
+  /** Réserves suivies d'une décision de jalon et « Suivre ces réserves… » (CH-RD). */
+  follow?: ((d: MilestoneDecision) => ReactNode) | undefined;
+  /** Méthode non éligible au suivi (CH-RD) : le motif, dit sous le titre des réserves de jalon. */
+  followReason?: string | null | undefined;
+  /** Fenêtre « Suivre ces réserves ? » ouverte (CH-RD), ou rien. */
+  followDialog?: ReactNode;
 }) {
   const { ctx, def, config, overview } = p;
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
@@ -493,9 +523,10 @@ export function RecetteView(p: {
           <ReservesTable ctx={ctx} rows={overview.reserves} byId={byId} def={def} />
         </section>
       )}
-      <MilestoneReserves decisions={p.decisions} />
+      <MilestoneReserves decisions={p.decisions} follow={p.follow} reason={p.followReason} writable={writable} />
       {config.requirements && config.tests && <TraceabilityMatrix ctx={ctx} def={def} config={config} items={ctx.items} links={p.links ?? []} />}
       {writable && p.prepare}
+      {p.followDialog}
     </div>
   );
 }
@@ -525,6 +556,8 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const reserveType = config?.reserves?.typeKey ?? null;
   const chain = useQuery(() => (hasFailed && writable && reserveType && execType ? readChainRights(projectId) : Promise.resolve(null)), [projectId, hasFailed, writable, reserveType, execType]);
   const [refusedId, setRefusedId] = useState<string | null>(null);
+  // Mandat D-288, CH-RD : réserves des décisions de jalon suivies une à une ; droits lus à l'ouverture de la fenêtre seulement.
+  const follow = useReserveFollow({ def, project: ctx.project, items: ctx.items, openItem: ctx.openItem });
   if (!config || !overview) return <EmptyState title="Recette non configurée">La méthode du projet ne déclare pas de bloc « Recette et qualité » valide.</EmptyState>;
   const d = decision.data;
   const call: QualityCall = (m, p) => (callFor as (a: unknown, m: unknown, p: unknown) => Promise<never>)(d?.account, m, p);
@@ -587,6 +620,14 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
       partial={isCopy(ctx.project) ? PARTIAL_TEXT : null}
     />
   );
+  // Actions reliées à une réserve (lien simple, un sens ou l'autre), parmi les éléments lus : dites dans le résumé.
+  const liveById = new Map(ctx.items.filter((i) => !i.deletedAt).map((i) => [i.id, i]));
+  const actionKeys = new Set(typesWithTrait(def, 'action').map((t) => t.key));
+  const actionsOf = (reserveId: string): Item[] =>
+    (links.data ?? [])
+      .filter((l) => l.kind === CHAIN_LINK_KIND && (l.fromId === reserveId || l.toId === reserveId))
+      .map((l) => liveById.get(l.fromId === reserveId ? l.toId : l.fromId))
+      .filter((i): i is Item => !!i && actionKeys.has(i.typeKey) && i.typeKey !== reserveType);
   return (
     <RecetteView
       ctx={ctx}
@@ -601,6 +642,9 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
       linksUnread={linksUnread}
       refusal={refusal}
       failed={failedSection}
+      follow={(d) => follow.summary(d, actionsOf)}
+      followReason={follow.reason}
+      followDialog={follow.dialog}
     />
   );
 }
