@@ -37,6 +37,8 @@ import {
 import { validateSelection } from '../../../core/domain/board-selection';
 import type { WorkspaceSession } from '../../workspace/session';
 import { decidedForCaller, designatedObject } from '../core/proposals';
+import { effectivePlacement, needsIntake } from '../../../core/domain/board-status';
+import { statusLayout } from './status-choice';
 
 interface CardRow {
   id: string;
@@ -269,10 +271,12 @@ export class BoardArchiveService {
     const intake = intakeColumnId(columns, archived, this.chosenIntake(b.project.id, b.view.key));
     const placed = new Map(this.s.db.all<{ item_id: string; column_id: string }>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).map((r) => [r.item_id, r.column_id]));
     const gone = new Set(this.s.db.all<{ item_id: string }>('SELECT item_id FROM board_archived_cards WHERE project_id = ?', b.project.id).map((r) => r.item_id));
+    // l3-6 (D-293) : en mode « Oui », la colonne affichée suit la règle unique du noyau (la même que l'écran) ; sinon le rangement brut.
+    const layout = statusLayout(this.s, b.project, b.view, b.def);
     const out: string[] = [];
-    for (const i of this.s.db.all<{ id: string; type_key: string }>('SELECT id, type_key FROM items WHERE project_id = ? AND deleted_at IS NULL', b.project.id)) {
+    for (const i of this.s.db.all<{ id: string; type_key: string; state: string | null }>('SELECT id, type_key, state FROM items WHERE project_id = ? AND deleted_at IS NULL', b.project.id)) {
       if (!b.view.typeKeys.includes(i.type_key) || gone.has(i.id)) continue;
-      const at = placed.get(i.id);
+      const at = effectivePlacement({ ...layout, raw: placed.get(i.id), state: i.state });
       if ((at !== undefined && ids.has(at) ? at : intake) === columnId) out.push(i.id);
     }
     return out.sort();
@@ -283,11 +287,12 @@ export class BoardArchiveService {
     const ids = new Set(this.columnRows(b).map((c) => c.id));
     const placed = new Map(this.s.db.all<{ item_id: string; column_id: string }>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).map((r) => [r.item_id, r.column_id]));
     const gone = new Set(this.s.db.all<{ item_id: string }>('SELECT item_id FROM board_archived_cards WHERE project_id = ?', b.project.id).map((r) => r.item_id));
+    // l3-6 (D-293) : en mode « Oui », une carte qui a une colonne-statut visible n'est pas « sans colonne » (`needsIntake`, règle du noyau).
+    const layout = statusLayout(this.s, b.project, b.view, b.def);
     const out: string[] = [];
-    for (const i of this.s.db.all<{ id: string; type_key: string }>('SELECT id, type_key FROM items WHERE project_id = ? AND deleted_at IS NULL', b.project.id)) {
+    for (const i of this.s.db.all<{ id: string; type_key: string; state: string | null }>('SELECT id, type_key, state FROM items WHERE project_id = ? AND deleted_at IS NULL', b.project.id)) {
       if (!b.view.typeKeys.includes(i.type_key) || gone.has(i.id)) continue;
-      const at = placed.get(i.id);
-      if (at === undefined || !ids.has(at)) out.push(i.id);
+      if (needsIntake({ ...layout, raw: placed.get(i.id), state: i.state })) out.push(i.id);
     }
     return out.sort();
   }

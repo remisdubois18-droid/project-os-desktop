@@ -21,12 +21,12 @@ const tableNames = (db: SqliteDb) => db.all<{ name: string }>(`SELECT name FROM 
 const dump = (db: SqliteDb, tables: string[]) => Object.fromEntries(tables.map((t) => [t, db.all<Record<string, unknown>>(`SELECT * FROM "${t}" ORDER BY rowid`)]));
 const ID = 'boards.0005_archived_cards';
 /** Le module `boards` tel qu'il était à `boards.0004` : l'espace d'avant est un espace réel créé sans la migration. */
-const boardsUntil0004: BackendModule = { ...BACKEND_MODULES.find((m) => m.id === 'boards')!, migrations: boardsMigrations.filter((m) => m.id !== ID && m.id !== 'boards.0006_archived_columns' && m.id !== 'boards.0007_intake_column' && m.id !== 'boards.0008_card_templates') };
+const boardsUntil0004: BackendModule = { ...BACKEND_MODULES.find((m) => m.id === 'boards')!, migrations: boardsMigrations.filter((m) => m.id !== ID && m.id !== 'boards.0006_archived_columns' && m.id !== 'boards.0007_intake_column' && m.id !== 'boards.0008_card_templates' && m.id !== 'boards.0009_status_choice') };
 const withOldBoards = BACKEND_MODULES.map((m) => (m.id === 'boards' ? boardsUntil0004 : m));
 
 describe('T4a : migration boards.0005_archived_cards', () => {
   it('le module garde ses quatre migrations, ajoute la cinquième (T4a) puis la sixième et la septième (T4b), additives', () => {
-    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns', ID, 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates']);
+    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns', ID, 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates', 'boards.0009_status_choice']);
   });
 
   it('espace monté jusqu’à boards.0004 : une table neuve et vide, rien d’autre n’est touché, lectures identiques', async () => {
@@ -71,12 +71,12 @@ describe('T4a : migration boards.0005_archived_cards', () => {
     await after.call('workspace.open', { directory: dir });
     const db1 = after.requireSession().db as unknown as SqliteDb;
     const added = tableNames(db1).filter((t) => !otherTables.includes(t) && t !== '_migrations');
-    expect(added).toEqual(['board_archived_cards', 'board_archived_columns', 'board_card_template_entries', 'board_card_template_labels', 'board_card_templates', 'board_intake']);
+    expect(added).toEqual(['board_archived_cards', 'board_archived_columns', 'board_card_template_entries', 'board_card_template_labels', 'board_card_templates', 'board_intake', 'board_status_choice']);
     expect(db1.get<{ n: number }>('SELECT COUNT(*) AS n FROM board_archived_cards')!.n).toBe(0);
     const now = dump(db1, otherTables);
     const stripSeen = (rows: unknown[]) => (rows as Record<string, unknown>[]).map(({ last_seen_at: _seen, ...rest }) => rest);
     for (const t of otherTables) expect(t === 'actors' ? stripSeen(now[t]!) : now[t], `table ${t}`).toEqual(t === 'actors' ? stripSeen(snapshot[t]!) : snapshot[t]);
-    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, ID, 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates']);
+    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, ID, 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates', 'boards.0009_status_choice']);
     expect(await after.call('items.list', { projectId: libre.id })).toEqual(itemsBefore);
     expect(await after.call('board.get', { projectId: libre.id, viewKey: 'kanban' })).toEqual(boardBefore);
     expect((await after.call('board.getArchive', { projectId: libre.id, viewKey: 'kanban' })).cards).toEqual([]);
