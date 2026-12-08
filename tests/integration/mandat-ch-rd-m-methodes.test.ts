@@ -329,10 +329,17 @@ describe.each(ONZE)('%s : %s → %s', (key, vAvant, vNouv) => {
     it('espace existant (sans la 1.4.0) : à la réouverture, la 1.4.0 s’ajoute, la 1.3.0 reste intacte, le projet existant ne change pas', async () => {
       const e2 = testEnv();
       try {
+        // Espace créé par une installation d'avant cette tranche : le catalogue des méthodes fournies n'a pas encore la 1.4.0
+        // (retirée du catalogue le temps de la création, puis remise ; une version publiée ne se supprime pas de la base).
+        const catalogue = BUILTIN_METHODS as MethodDefinition[];
+        const at = catalogue.findIndex((d) => d.key === key && d.version === vNouv);
+        const [retiree] = catalogue.splice(at, 1);
         let a = e2.makeApp();
-        await a.call('workspace.create', { directory: join(e2.workspacesDir, 'ws'), name: 'Espace d’avant' });
-        // Espace d'avant cette tranche : la 1.4.0 n'y est pas encore (retirée avant tout projet qui l'emploierait).
-        a.requireSession().db.run('DELETE FROM method_versions WHERE method_key = ? AND version = ?', key, vNouv);
+        try {
+          await a.call('workspace.create', { directory: join(e2.workspacesDir, 'ws'), name: 'Espace d’avant' });
+        } finally {
+          catalogue.splice(at, 0, retiree!);
+        }
         const liste = async () => (await a.call('methods.list')).map((m) => `${m.key}@${m.version}`);
         expect(await liste()).not.toContain(`${key}@${vNouv}`);
         const before = await a.call('methods.get', { key, version: vAvant });
