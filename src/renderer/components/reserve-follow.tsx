@@ -720,17 +720,23 @@ const LIBRARY_DEFINITIONS: readonly MethodDefinition[] = METHOD_LIBRARY.map((e) 
 
 /**
  * Complément de l'avis (CH-RD-M) : versions publiées de la même clé, plus récentes que celle du projet, lues une fois après la
- * décision ; puis `followUpgradeHint`. Lecture refusée ou en panne : la bibliothèque seule (jamais d'erreur à l'écran pour un avis).
+ * décision ; puis `followUpgradeHint`. La bibliothèque n'est proposée que pour une version absente de l'espace (une version
+ * présente mais dépréciée ne s'« ajoute » pas). Liste illisible : la bibliothèque seule ; une définition illisible parmi les
+ * versions plus récentes : rien de plus que l'avis (on ne sait pas). Jamais d'erreur à l'écran pour un avis.
  */
 export async function readUpgradeHint(def: MethodDefinition, read: MethodsReader = methodsReader): Promise<string | null> {
-  let published: MethodDefinition[] = [];
+  let rows: readonly { key: string; version: string; status: string }[];
   try {
-    const newer = (await read.list()).filter((m) => m.key === def.key && m.status === 'published' && compareSemver(m.version, def.version) > 0);
-    published = await Promise.all(newer.map((m) => read.get(m.key, m.version)));
+    rows = await read.list();
   } catch {
-    published = [];
+    return followUpgradeHint(def, [], LIBRARY_DEFINITIONS);
   }
-  return followUpgradeHint(def, published, LIBRARY_DEFINITIONS);
+  const newer = rows.filter((m) => m.key === def.key && compareSemver(m.version, def.version) > 0);
+  const present = new Set(newer.map((m) => m.version));
+  const got = await Promise.allSettled(newer.filter((m) => m.status === 'published').map((m) => read.get(m.key, m.version)));
+  const published = got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  const library = got.some((r) => r.status === 'rejected') ? [] : LIBRARY_DEFINITIONS.filter((d) => !present.has(d.version) || d.key !== def.key);
+  return followUpgradeHint(def, published, library);
 }
 
 /** Avis non modal : « Réserves non suivies une à une. », le motif, puis le complément s'il y en a un. */
@@ -782,6 +788,7 @@ export function useReserveFollow(q: {
   const [open, setOpen] = useState<MilestoneDecision | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  const hintToken = useRef(0);
   const types = useMemo(() => followTypes(p.def), [q.def]);
   const writable = projectWritable(p.project);
   const summary = (d: MilestoneDecision, actionsOf?: (reserveId: string) => Item[]) => {
@@ -806,7 +813,10 @@ export function useReserveFollow(q: {
     else if (next?.notice) {
       setNotice(next.notice);
       setHint(null);
-      void readUpgradeHint(p.def).then(setHint);
+      // Le geste nommé n'existe que pour un projet actif (panneau « Version de la méthode ») ; réponse tardive d'un avis fermé ou
+      // remplacé ignorée (jeton).
+      const token = (hintToken.current += 1);
+      if (p.project.status === 'active') void readUpgradeHint(p.def).then((h) => (hintToken.current === token ? setHint(h) : undefined));
     }
   };
   const dialog =
@@ -831,6 +841,7 @@ export function useReserveFollow(q: {
       onClose={() => {
         setNotice(null);
         setHint(null);
+        hintToken.current += 1;
       }}
     />
   ) : null;

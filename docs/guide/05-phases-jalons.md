@@ -132,7 +132,7 @@ créées comptent comme les autres, par exemple dans le prérequis de clôture �
 1.4.0 : un projet neuf l’a d’office. Les méthodes prêtes à l’emploi le portent dans leurs versions 2.3.0 (Étapes contrôlées,
 Management de projet, Scrum, Kanban, Cycle en V, Services et changements) et 1.3.0 (Agile itératif, Agile à échéance fixe,
 Équipes d’équipes agiles, Hybride) : l’administrateur les ajoute à l’espace par **Méthodes prêtes à l’emploi…**, jamais
-d’office. Un projet existant garde sa version : l’avis le dit, avec le geste, par exemple « La version 1.4.0 de cette méthode a
+d’office. Un projet existant garde sa version : s’il est en cours, l’avis le dit, avec le geste, par exemple « La version 1.4.0 de cette méthode a
 un type « Réserve » : changez de version depuis l’onglet « Fiche projet », section « Version de la méthode », bouton
 « Examiner la migration vers 1.4.0 », pour suivre vos réserves. » Si la version n’est pas encore dans l’espace, l’avis dit que
 l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ». Avec ce type, l’onglet **Recette** apparaît (réserves

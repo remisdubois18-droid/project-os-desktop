@@ -225,7 +225,7 @@ test('(c)(b) panne de `links.create` → « Relier à nouveau » ; « Annuler »
   await app.close();
 });
 
-test('(e)(g) méthode de la bibliothèque : avis non modal ; clôture avec réserves : phrase, puis bouton après réouverture', async () => {
+test('(e)(g) méthode sans type réserve : avis non modal ; clôture avec réserves : phrase, puis bouton après réouverture', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -250,6 +250,7 @@ test('(e)(g) méthode de la bibliothèque : avis non modal ; clôture avec rése
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
   const notice = page.locator('[data-reserve-follow="avis"]');
   await expect(notice).toContainText('La méthode de ce projet n’a pas de type de réserve suivie');
+  await expect(notice).toContainText('La version 1.4.0 de cette méthode a un type « Réserve »'); // CH-RD-M (D-294)
   await expect(page.getByRole('dialog', { name: 'Suivre ces réserves ?' })).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await shot(page, 'mandat-ch-rd-avis');
