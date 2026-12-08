@@ -11,7 +11,8 @@
  *    changent ensemble. Aucune ligne de plus au Journal.
  *
  * Le parcours D suppose les rôles du projet passés à la fenêtre par l'écran du jalon (passage demandé à la coordination,
- * `PhasesTab.tsx` et `ClosurePanel.tsx`) : sans ce passage, la fenêtre ne cite aucun des deux porteurs (choix prudent).
+ * `PhasesTab.tsx` et `ClosurePanel.tsx`, posé par la coordination) : sans lui, la fenêtre juge les visas sans les rôles
+ * (`roles ?? []`) et cite le premier porteur en cours, PV-1.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
