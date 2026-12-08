@@ -33,8 +33,8 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE vague 5 — l4-4b | `session_01FeHsbjv8fCa5BgUSSJ3iG2` | `claude/mandat-l4-4b` | lancée le 2026-12-08 à 11:59:51Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
 | MANDAT-AUTONOMIE vague 5 — l3-5b | `session_01FeHsbguimXNEHJo9q6q2i9` | `claude/mandat-l3-5b` | lancée le 2026-12-08 à 11:59:53Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
 | MANDAT-AUTONOMIE vague 5 — l3-5c | `session_01FeHsbm2m3wVg8oHiPhw5tq` | `claude/mandat-l3-5c` | lancée le 2026-12-08 à 11:59:55Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
-| MANDAT-AUTONOMIE (D-293) — l3-6 | `session_01FeHsbhT89cmn5WjUdjJLj1` | `claude/mandat-l3-6` | lancée le 2026-12-08 à 13:15:44Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) |
-| MANDAT-AUTONOMIE (D-293) — ch-rd | `session_01FeHsbiq1ZGrfJxSj3ethqi` | `claude/mandat-ch-rd` | lancée le 2026-12-08 à 13:15:46Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) |
+| MANDAT-AUTONOMIE (D-293) — l3-6 | `session_01FeHsbhT89cmn5WjUdjJLj1` | `claude/mandat-l3-6` | lancée le 2026-12-08 à 13:15:44Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) ; relance 1 le 2026-12-08 à 15:05:29Z (LIV-20261208-D293-RELANCE1) |
+| MANDAT-AUTONOMIE (D-293) — ch-rd | `session_01FeHsbiq1ZGrfJxSj3ethqi` | `claude/mandat-ch-rd` | lancée le 2026-12-08 à 13:15:46Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) ; relance 1 le 2026-12-08 à 15:00:37Z (LIV-20261208-D293-RELANCE1) |
 
 ## Registre
 
@@ -2356,3 +2356,10 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   `consignes/l3-5b-relance1.md` (`0331f2dd2`).
 - Déclencheurs liés aux sessions, tirés une fois puis supprimés : l4-4b à 13:51:40Z, l4-5 à 13:52:28Z, l3-5b à 13:53:00Z,
   `ROUTINE_RUN_STATUS_SUCCEEDED` pour les trois. Aucun incident.
+
+2026-12-08 — **LIV-20261208-D293-RELANCE1 — Mandat D-288, après D-293 : relances 1 de ch-rd et de l3-6 (moment C)**.
+- Relectures indépendantes : ch-rd (`c184a1f4c`) et l3-6 (`395f40018`) « prête avec corrections ».
+- Consignes : `consignes/ch-rd-relance1.md` (`ed986c629`), `consignes/l3-6-relance1.md` (`295d8df66`, avec l'extension
+  d'attribution de l3-6 inscrite en CH-341).
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés : ch-rd à 15:00:37Z, l3-6 à 15:05:29Z,
+  `ROUTINE_RUN_STATUS_SUCCEEDED` pour les deux. Aucun incident.
