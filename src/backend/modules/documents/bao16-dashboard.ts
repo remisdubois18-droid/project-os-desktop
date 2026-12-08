@@ -53,7 +53,8 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   // Relecture (constat 7) : une décision entière (`always`, `granted`) est exigée dans tous les cas, compte choisi ou non.
   const reportsReadable = !!mine && ['always', 'granted'].includes(mine.capabilities.find((c) => c.method === 'report.list')?.decision ?? '');
   // Tranche v4-suites (E, passage l3-5 P1) : une lecture en échec est dite dans le fichier, comme à l'écran (`EDITIONS_UNREAD_TEXT`).
-  let editionsUnread = false;
+  // Relance 1 : aperçu des droits illisible : `report.list` n'est pas lu (aucun refus inscrit), et le fichier le dit de même.
+  let editionsUnread = progressShown && !mine;
   const editions = progressShown && reportsReadable
     ? await ctx.app.call('report.list', { projectId: p.projectId }).catch(() => {
         editionsUnread = true;

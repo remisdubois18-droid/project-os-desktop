@@ -119,6 +119,15 @@ describe('v4-suites E — l’export du tableau de bord dit qu’une édition di
     expect(result.html).not.toContain(editionsExcludedText(1));
   }, 120_000);
 
+  it('relance 1 — aperçu des droits illisible (`access.myPermissions` en échec) : `report.list` non lu, le fichier le dit', async () => {
+    const w = await world();
+    await diffusePdf(w);
+    const { result, calls } = await spied(w, () => exportBoth(w, 'droits'), ['access.myPermissions']);
+    expect(calls).not.toContain('report.list');
+    expect(result.html).toContain(EDITIONS_UNREAD_TEXT);
+    expect(JSON.stringify(result.rows)).toContain(EDITIONS_UNREAD_TEXT);
+  }, 120_000);
+
   it('encart « Avancement » non repris : `report.list` n’est pas lu, aucune phrase ; compte sans la lecture des points : rien lu, aucun refus', async () => {
     const w = await world();
     await diffusePdf(w);
@@ -227,5 +236,119 @@ describe('v4-suites F — l’export anonymisé ne laisse en clair aucun nom sai
     const doc = JSON.parse(text) as { tables: { name: string; rows: Record<string, unknown>[] }[] };
     const row = doc.tables.find((t) => t.name === 'progress_reports')!.rows.find((r) => r.id === point.id)!;
     expect((JSON.parse(row.snapshot as string) as { frozen: { overdue: { assignee: string }[] } }).frozen.overdue.map((e) => e.assignee)).toEqual([expect.stringMatching(/^Personne \d+$/)]);
+  }, 120_000);
+
+  /* --------------------------------------------------------------- Relance 1 : aucun remplacement en trop */
+
+  /** Méthode du comité, l'action portant un champ `cle` du genre donné ; projet, export anonymisé lu en texte. */
+  async function comite(key: string, cle: Record<string, unknown>) {
+    env = testEnv();
+    const app: BackendApp = env.makeApp({ printer: fakePrinter() });
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Comité' });
+    const def = { ...pilotageSimpleMethod(), key, name: `Méthode ${key}` } as MethodDefinition;
+    def.objectTypes.find((t) => t.key === 'action')!.fields.push({ key: 'cle', label: 'Clé', ...cle } as never);
+    await app.call('methods.importDefinition', { definition: def });
+    const p = await app.call('projects.create', { name: 'Tablettes', methodKey: key });
+    const anonyme = async () => {
+      const dest = join(env.root, `anonyme-${Date.now()}.json`);
+      await app.call('backup.exportData', { destination: dest, plain: true, privacy: { anonymizeOthers: true } });
+      return readFileSync(dest, 'utf8');
+    };
+    const migrerCle = async (type: Record<string, unknown>) => {
+      const draft = await app.call('methods.createDraft', { from: { key, version: (await app.call('projects.get', { id: p.id })).method.version } });
+      const d = structuredClone(draft.definition) as MethodDefinition;
+      const f = d.objectTypes.find((t) => t.key === 'action')!.fields.find((x) => x.key === 'cle')! as unknown as Record<string, unknown>;
+      for (const k of Object.keys(f)) if (k !== 'key' && k !== 'label') delete f[k];
+      Object.assign(f, type);
+      await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: d });
+      await app.call('methods.publish', { key: draft.key, version: draft.version });
+      await app.call('projects.migrate', { id: p.id, rev: (await app.call('projects.get', { id: p.id })).project.rev, toVersion: draft.version, acceptDataLoss: true } as never);
+    };
+    return { app, p, anonyme, migrerCle };
+  }
+  const reaffecter = async (app: BackendApp, id: string, fields: Record<string, unknown>) => {
+    const cur = await app.call('items.get', { id });
+    await app.call('items.update', { id, rev: cur.rev, fields: { ...cur.fields, ...fields } as typeof cur.fields });
+  };
+
+  it('relance 1 — migration date → personne : aucune date de l’export n’est remplacée', async () => {
+    const { app, p, anonyme, migrerCle } = await comite('essai.v4r1', { type: 'date' });
+    const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Livrer', fields: { cle: '2027-03-01' } });
+    await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Recetter', fields: { echeance: '2027-03-01' } });
+    await app.call('report.create', { projectId: p.id, reportDate: '2027-03-01', weather: 'good', weatherNote: '' });
+    await migrerCle({ type: 'person' });
+    // La date n'est plus écrite que dans l'historique de « Livrer » : remplacée par une personne.
+    await reaffecter(app, a.id, { cle: 'Claire' });
+    const text = await anonyme();
+    expect(text).toMatch(/\\?"echeance\\?": ?\\?"2027-03-01/);
+    expect(text).toMatch(/report_date\\?": ?\\?"2027-03-01/);
+    expect(text).not.toMatch(/Personne \d+-03-01|"echeance": "Personne/);
+  }, 120_000);
+
+  it('relance 1 — liste devenue « personne » : l’ancienne valeur de la liste, gardée par l’historique, n’est pas relevée (genre au moment de l’événement)', async () => {
+    const { app, p, anonyme, migrerCle } = await comite('essai.v4r2', { type: 'enum', options: [{ key: 'comptabilite', label: 'Comptabilité' }, { key: 'informatique', label: 'Informatique' }] });
+    const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Livrer', fields: { cle: 'comptabilite' } });
+    await reaffecter(app, a.id, { cle: 'informatique' });
+    await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Former le service comptabilite', fields: {} });
+    await migrerCle({ type: 'person' });
+    await reaffecter(app, a.id, { cle: 'Claire' });
+    const text = await anonyme();
+    expect(text).toContain('Former le service comptabilite');
+  }, 120_000);
+
+  it('relance 1 — « ? » saisi puis remplacé dans un champ « personne » : aucun « ? » n’est remplacé', async () => {
+    const { app, p, anonyme } = await comite('essai.v4r3', { type: 'text' });
+    const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Qui relance ?', fields: { responsable: '?' } });
+    await reaffecter(app, a.id, { responsable: 'Claire' });
+    const text = await anonyme();
+    expect(text).toContain('Qui relance ?');
+    expect(text).not.toContain('Qui relance Personne');
+  }, 120_000);
+
+  it('relance 1 — date écrite dans un champ « personne » puis remplacée : la date reste ailleurs', async () => {
+    const { app, p, anonyme } = await comite('essai.v4r4', { type: 'text' });
+    const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Livraison du 01/03/2027', fields: { responsable: '01/03/2027' } });
+    await reaffecter(app, a.id, { responsable: 'Claire' });
+    const text = await anonyme();
+    expect(text).toContain('Livraison du 01/03/2027');
+  }, 120_000);
+
+  it('relance 1 — responsable d’un retard lu dans un champ texte (« Prestataire ») : ni relevé, ni remplacé', async () => {
+    const { app, p, anonyme } = await comite('essai.v4r5', { type: 'text' });
+    // Le rôle « responsable » de l'action pointe sur le champ texte `cle`.
+    const draft = await app.call('methods.createDraft', { from: { key: 'essai.v4r5', version: (await app.call('projects.get', { id: p.id })).method.version } });
+    const d = structuredClone(draft.definition) as MethodDefinition;
+    const action = d.objectTypes.find((t) => t.key === 'action')!;
+    (action.roles as Record<string, string>).assignee = 'cle';
+    action.rules = action.rules?.filter((r) => !JSON.stringify(r).includes('responsable'));
+    await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: d });
+    await app.call('methods.publish', { key: draft.key, version: draft.version });
+    await app.call('projects.migrate', { id: p.id, rev: (await app.call('projects.get', { id: p.id })).project.rev, toVersion: draft.version } as never);
+    const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Relancer', fields: { echeance: '2027-06-01', cle: 'Prestataire' } });
+    await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Contrat du Prestataire', fields: {} });
+    const point = await app.call('report.create', { projectId: p.id, reportDate: '2027-06-15', weather: 'watch', weatherNote: '' });
+    expect((await app.call('report.get', { id: point.id })).frozen?.overdue.map((e) => e.assignee)).toEqual(['Prestataire']);
+    await reaffecter(app, a.id, { cle: 'Équipe interne' });
+    const text = await anonyme();
+    expect(text).toContain('Contrat du Prestataire');
+  }, 120_000);
+
+  it('relance 1 — champ du responsable devenu texte après le point : seul le cliché garde « Jean Dupont », il est relevé', async () => {
+    const { app, p, anonyme, migrerCle } = await comite('essai.v4r6', { type: 'person' });
+    const draft = await app.call('methods.createDraft', { from: { key: 'essai.v4r6', version: (await app.call('projects.get', { id: p.id })).method.version } });
+    const d = structuredClone(draft.definition) as MethodDefinition;
+    const action = d.objectTypes.find((t) => t.key === 'action')!;
+    (action.roles as Record<string, string>).assignee = 'cle';
+    action.rules = action.rules?.filter((r) => !JSON.stringify(r).includes('responsable'));
+    await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: d });
+    await app.call('methods.publish', { key: draft.key, version: draft.version });
+    await app.call('projects.migrate', { id: p.id, rev: (await app.call('projects.get', { id: p.id })).project.rev, toVersion: draft.version } as never);
+    const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Relancer le fournisseur', fields: { echeance: '2027-06-01', cle: 'Jean Dupont' } });
+    const point = await app.call('report.create', { projectId: p.id, reportDate: '2027-06-15', weather: 'watch', weatherNote: '' });
+    expect((await app.call('report.get', { id: point.id })).frozen?.overdue.map((e) => e.assignee)).toEqual(['Jean Dupont']);
+    // Le champ devient un texte, puis la valeur est remplacée : l'historique ne relève plus ce champ.
+    await migrerCle({ type: 'text' });
+    await reaffecter(app, a.id, { cle: 'Claire' });
+    expect(await anonyme()).not.toMatch(/Dupont/);
   }, 120_000);
 });
