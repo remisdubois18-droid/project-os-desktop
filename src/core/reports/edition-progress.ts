@@ -24,11 +24,14 @@ export function editionIdsOf(reports: readonly Pick<ProgressReportSummary, 'edit
 }
 
 /**
- * Éléments à retirer de l'avancement : parmi les documents d'éditions `ids`, ceux qui ne portent aucun document attendu par la méthode
- * du projet (`items` : éléments du projet ; un porteur supprimé n'en est plus un). Ensemble vide : rien n'est retiré.
+ * Éléments à retirer de l'avancement : parmi les documents d'éditions `ids` qui sont des éléments vivants de `items`, ceux qui ne
+ * portent aucun document attendu par la méthode du projet (un porteur supprimé n'en est plus un). Ensemble vide : rien n'est retiré.
  */
 export function editionsOutOfProgress(def: MethodDefinition, items: readonly Item[], ids: Iterable<string>): Set<string> {
-  const wanted = new Set(ids);
+  // Relance 1 (B1) : seuls les éléments **vivants** de `items` sont retenus — une édition dont le document a été supprimé (l'annexe la
+  // garde, en ajout seul) n'est plus dans aucun compte, ni dite par la phrase de l'écran.
+  const live = new Set(items.filter((i) => !i.deletedAt).map((i) => i.id));
+  const wanted = new Set([...ids].filter((id) => live.has(id)));
   if (wanted.size === 0) return new Set();
   // Tous les documents attendus de la méthode, qu'ils s'appliquent d'office ou seulement par une règle du projet (relecture, constat 4) :
   // « prévu par la méthode » ne dépend pas de l'obligation effective. Le point de contrôle ne sert pas au critère de porteur.
