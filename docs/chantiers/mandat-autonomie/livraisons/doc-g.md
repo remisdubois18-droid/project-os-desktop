@@ -86,7 +86,7 @@ Code : `src/core/contracts/api/documents.ts`, `src/backend/modules/documents/ser
 `src/backend/modules/documents/xlsx.ts`, `src/core/presentations/slide-text.ts` (nouveau), `src/core/spreadsheets/sheet-cells.ts` (nouveau),
 `src/core/formats/documents.ts`, `src/renderer/features/documents/DocumentView.tsx` (points d'entrée seulement),
 `src/renderer/features/documents/NativeEditor.tsx`, `src/renderer/features/documents/SlideTextEditor.tsx` (nouveau),
-`src/renderer/features/documents/SheetCellEditor.tsx` (nouveau), `src/renderer/features/documents/documents.css`.
+`src/renderer/features/documents/SheetCellEditor.tsx` (nouveau), `src/renderer/features/documents/native-office.css` (nouveau, relance 2 ; `documents.css` est revenu identique à la base).
 `src/backend/modules/documents/index.ts` : **non modifié** (le gestionnaire de `saveNativeVersion` convient tel quel).
 
 Documentation : `docs/formats/MATRICE.md` (régénérée par `npm run formats:matrice`), `docs/conception/FORMATS.md` (§ 3 seulement : « Report
@@ -314,4 +314,36 @@ fusion de la branche du mandat.
 - Seconde garde `blocked` de l'écriture réelle non atteinte par un essai (même règle que l'appel « à blanc », qui refuse avant).
 - Formats de nombre autres que pourcentage et fraction (monnaie, séparateurs, scientifique) : valeur brute montrée, perte dite.
 
-**Commits de la relance** : voir le message de fin de session (hash de la tête).
+**Commit de la relance 1** : `5d768112d256356c87808eb9b227b04950ee33a7`.
+
+## Relance 2 (vérification complète de la vague 4)
+
+**Échec signalé par la coordination** : `tests/unit-web/ui-sombre-clair-identique.test.ts`, cas `documents.css`. La tranche avait ajouté
+33 déclarations (`.native-losses ul`, `.native-slide*`, `.native-sheet*`, `.native-cell-locked*`, `.native-locked-text`) à une feuille qui
+existait au commit de base `990da057` de la garde UI-SOMBRE. **C'était un vrai échec causé par cette tranche, pas un échec préexistant.**
+Il n'avait pas été vu ici : mes passages unit-web étaient limités aux voisins (cet essai n'y figurait pas), et le clone peu profond ne
+contenait pas `990da057`. Aucune mention d'un échec « préexistant » de cet essai n'était écrite dans la note ; la seule mention
+« préexistant » restante vise l'e2e ignoré `B1_SANS_LIBREOFFICE`.
+
+**Correction**
+- `git fetch --unshallow origin`, puis `git cat-file -e 990da057^{commit}` : réussit.
+- Les règles de la tranche sont déplacées, **sans changer aucune valeur**, dans la feuille nouvelle
+  `src/renderer/features/documents/native-office.css` (passage accordé), importée par `SlideTextEditor.tsx`, `SheetCellEditor.tsx` et
+  `NativeEditor.tsx`. Les couleurs y sont déjà des jetons existants (`var(--border)`, `var(--surface-2)`, `var(--text-2)`,
+  `var(--border-strong)`), comme dans `documents.css`.
+- `git diff d8e89efb9 -- src/renderer/features/documents/documents.css` : **sortie vide**.
+
+**Commandes et résultats (historique complet)**
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run tests/unit-web/` (entier) | **495 fichiers, 4 936 réussis, 0 échec** |
+| `npx vitest run tests/unit-web/ui-sombre-clair-identique.test.ts` | 94 réussis |
+| `npx vitest run tests/unit/mandat-doc-g-*.test.ts tests/integration/mandat-doc-g-*.test.ts` | 4 fichiers, 45 réussis |
+| `npm run typecheck` / `npm run lint:boundaries` | code 0 / « Frontières d’architecture : conformes. » |
+| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-doc-g-fichiers-recus.spec.ts tests/e2e/mandat-doc-e.spec.ts --trace off` | **2 réussis** (rendu inchangé) |
+
+**Leçon** : rejouer `tests/unit-web/` en entier, sur un historique complet, avant de livrer une tranche qui touche une feuille de style.
+
+**Commit de la relance 2** : la tête de la branche (hash complet donné dans le message de fin de session).
+

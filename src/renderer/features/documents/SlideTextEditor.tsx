@@ -7,6 +7,7 @@
  */
 import type { NativeSlide, NativeSlideParagraph } from '../../../core/contracts/api/documents';
 import { Badge } from '../../components/ui';
+import './native-office.css';
 
 /** Brouillon : texte saisi par paragraphe (`partie#rang`). */
 export type SlideDraft = Readonly<Record<string, string>>;
