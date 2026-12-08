@@ -10,12 +10,14 @@ import { boardsMigrations } from './migrations';
 import { BoardService } from './service';
 import { BoardTemplateService } from './templates';
 import { BoardSortCopyService } from './sort-copy';
+import { BoardStatusChoiceService } from './status-choice';
 
 function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & string> {
   const b = () => ctx.requireSession().service('boards', (s) => new BoardService(s));
   const a = () => ctx.requireSession().service('boards.archive', (s) => new BoardArchiveService(s));
   const t = () => ctx.requireSession().service('boards.templates', (s) => new BoardTemplateService(s));
   const sc = () => ctx.requireSession().service('boards.sortcopy', (s) => new BoardSortCopyService(s));
+  const sf = () => ctx.requireSession().service('boards.statuschoice', (s) => new BoardStatusChoiceService(s));
   return {
     'board.get': (p) => b().get(p.projectId, p.viewKey),
     'board.createColumn': (p) => b().createColumn(p),
@@ -43,6 +45,7 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.saveTemplate': (p) => t().saveTemplate(p),
     'board.archiveTemplate': (p) => t().archiveTemplate(p),
     'board.restoreTemplate': (p) => t().restoreTemplate(p),
+    'board.setStatusChoice': (p) => sf().set(p),
   };
 }
 
@@ -66,8 +69,9 @@ export const boardsModule: BackendModule = {
    * `board_card_templates`, `board_card_template_labels`, `board_card_template_entries` (T5b) : modèles de carte du projet, ses étiquettes par nom et ses cases ;
    * identifiants créés par `session.newEntityId()` (imposés au rejeu), valeurs absolues.
    * `board_done` (D3) : case « Terminé » d'une carte, clé = la carte (existante : aucun identifiant créé), posée en valeur absolue.
+   * `board_status_choice` (l3-6, D-293) : choix « déplacer une carte change son statut », clé = le projet, posé en valeur absolue.
    */
-  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done', 'board_archived_cards', 'board_archived_columns', 'board_intake', 'board_card_templates', 'board_card_template_labels', 'board_card_template_entries'] },
+  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done', 'board_archived_cards', 'board_archived_columns', 'board_intake', 'board_card_templates', 'board_card_template_labels', 'board_card_template_entries', 'board_status_choice'] },
   tableScopes: {
     board_columns: { kind: 'project', project: { column: 'project_id' } },
     board_placements: { kind: 'project', project: { column: 'project_id' } },
@@ -80,5 +84,6 @@ export const boardsModule: BackendModule = {
     board_card_templates: { kind: 'project', project: { column: 'project_id' } },
     board_card_template_labels: { kind: 'project', project: { column: 'project_id' } },
     board_card_template_entries: { kind: 'project', project: { column: 'project_id' } },
+    board_status_choice: { kind: 'project', project: { column: 'project_id' } },
   },
 };
