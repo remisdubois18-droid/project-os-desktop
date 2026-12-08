@@ -7,7 +7,8 @@
  *    la méthode) » et lit l'avertissement (« Documents à examiner », visa de la version courante).
  * 2. Dans Documents, « Rapport de comité » est en version 2 ; aucun document n'est ajouté.
  * 3. « Voir la photographie » montre l'édition ; l'encart « Avancement » est inchangé (l'édition est rangée dans le porteur).
- * 4. Fermeture puis réouverture : la version 2 et l'édition sont là.
+ * 4. Seconde diffusion du même point en Word (relance 1, B1) : le porteur est repris, case cochée et grisée, avertissement ; version 3.
+ * 5. Fermeture puis réouverture : la version 3 et les éditions sont là.
  * Panne : le porteur est archivé entre l'ouverture de la fenêtre et l'envoi — refus dit, avant l'export (aucun fichier écrit).
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -144,6 +145,21 @@ test('Q26 : l’édition Word devient la version 2 du « Rapport de comité » ;
   await expect(page.locator('[data-cockpit="avancement"]')).toBeVisible();
   expect(await progressText(page)).toBe(avant);
   await expect(page.getByTestId('avancement-editions')).toHaveCount(0);
+
+  // Relance 1 (B1) : seconde diffusion du même point en Word — le porteur est repris, case cochée et grisée, avec l'avertissement.
+  await ongletProjet(page, 'Points d’avancement');
+  await stubSave(app, join(s.root, 'edition-janvier-2.docx'));
+  await tab.getByRole('button', { name: 'Diffuser le rapport du point du 14/01/2027' }).click();
+  await dialog.getByRole('radio', { name: 'Word (DOCX)' }).check();
+  const locked = dialog.getByRole('checkbox', { name: 'Rangée comme nouvelle version de « Rapport de comité » (déjà choisi pour ce point)' });
+  await expect(locked).toBeChecked();
+  await expect(locked).toBeDisabled();
+  await expect(dialog.locator('[data-diffuse-carrier-warning]')).toHaveText(WARNING);
+  await shot(page, 'mandat-l3-5b-05-seconde-diffusion', { hideNotifications: true });
+  await dialog.getByRole('button', { name: 'Diffuser', exact: true }).click();
+  await expect(dialog.locator('[data-diffuse-done]')).toContainText('Rapport de comité, version 3');
+  await dialog.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
+  expect((await api<Json[]>(page, 'documents.list', { projectId: project.id })).length).toBe(docsAvant);
   expect(erreurs).toEqual([]);
   await app.close();
 
@@ -158,8 +174,8 @@ test('Q26 : l’édition Word devient la version 2 du « Rapport de comité » ;
   await ongletProjet(page, 'Points d’avancement');
   const tab2 = page.getByTestId('reports-tab');
   await tab2.getByRole('button', { name: 'Voir la photographie du point du 14/01/2027' }).click();
-  await expect(tab2.getByTestId('report-photograph').locator('[data-report-editions]')).toContainText('Version 2 — ');
-  expect((await api(page, 'documents.get', { documentId: carrier.id })).currentVersion).toBe(2);
+  await expect(tab2.getByTestId('report-photograph').locator('[data-report-editions]')).toContainText('Version 3 — ');
+  expect((await api(page, 'documents.get', { documentId: carrier.id })).currentVersion).toBe(3);
   await shot(page, 'mandat-l3-5b-03-reouverture', { hideNotifications: true });
   expect(erreurs).toEqual([]);
   await app.close();
