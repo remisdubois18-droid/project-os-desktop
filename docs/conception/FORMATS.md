@@ -53,8 +53,8 @@ Excel ou LibreOffice n'est vérifiée pour aucun format (recette Windows, R-10).
 dans Project OS et diffuser un document Word (`.docx`), un classeur Excel (`.xlsx`) et une présentation PowerPoint
 (`.pptx`) ; diffuser un PDF. Elles sont portées par l'inventaire (`src/core/formats/inventory.ts`, champ `essential`) ;
 une opération indispensable sans cible ou déclarée « non testée » est une incohérence signalée par le test de la
-matrice. Au 2026-12-07 : deux écarts bloquants, modifier un classeur Excel et une présentation PowerPoint (édition
-ciblée des fichiers reçus décidée par D-289, tranche à venir).
+matrice. Au 2026-12-07, après la tranche Doc-G du mandat D-288 : aucun écart bloquant (modifier un classeur Excel et une
+présentation PowerPoint reçus : partiel F2, édition ciblée décidée par D-289).
 
 ## 3. Matrice au 2026-09-27, reportée au 2026-09-28
 
@@ -76,6 +76,16 @@ verrouillés avec leur motif, ni acceptés ni refusés dans Project OS) ; `.xlsx
 faire ; autres formats sans objet. D : `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.odt` **partiel F3** (bouton « Exporter une
 copie… » de la version : copie à l'identique de la tranche Doc-C). Preuves : `tests/integration/mandat-doc-e.test.ts`,
 un essai par affirmation du détail de chaque case (relecture de la tranche, réserve R1). Word, Excel et PowerPoint réels sous Windows non qualifiés (Q12).
+
+**Report Doc-G (mandat D-288, L2.3-o, 2026-12-07)** : les deux écarts bloquants de Doc-E passent à « partiel ». M : `.pptx`
+**partiel F2** (modification ciblée d'une présentation reçue, D-289 Q1 : texte des diapositives, des tableaux et des notes ;
+paragraphes à mise en forme mixte, champs et cellules fusionnées verrouillés et gardés à l'identique ; seules les parties
+touchées réécrites) ; `.xlsx` **partiel F2** (valeurs des cellules sans formule, écrites par l'écrivain des connecteurs ;
+cellules calculées, fusionnées, d'en-tête de tableau et texte enrichi verrouillés ; recalcul demandé à l'ouverture). Un
+`.pptm`, un `.xlsm`, un modèle ou un fichier de plus de 16 Mio ne se modifie pas ici (motif dit). Preuves :
+`tests/integration/mandat-doc-g-edition.test.ts` (marques `formats:pptx:edit`, `formats:xlsx:edit`) ; pannes et accès
+limité : `tests/integration/mandat-doc-g-pannes.test.ts`. Aucun écart bloquant ne reste. PowerPoint et Excel réels sous
+Windows non qualifiés (Q12).
 
 **Report L-8 (intégration de la mission 3 de L, 2026-09-29)** : ODF à plat (`.fodt`, `.fods`, `.fodp`) et variantes
 à macros (`.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm`) couverts par le module Documents (macros jamais

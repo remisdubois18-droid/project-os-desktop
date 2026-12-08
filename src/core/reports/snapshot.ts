@@ -3,7 +3,8 @@
  *
  * Reprend `snapshotItems` des références (`src/core/domain/baselines.ts`, règle CH-12 : même filtre des éléments supprimés,
  * même échéance par `roleDate`) puis n'en garde que l'identifiant, la référence, le titre, le type, la **catégorie** d'état
- * et l'échéance : les champs (`fields`), la phase et la clé d'état sont retirés. Aucun nom de personne n'y entre.
+ * et l'échéance : les champs (`fields`), la phase et la clé d'état sont retirés. Aucun nom de personne n'y entre (les valeurs figées
+ * gardent seulement le responsable de chaque retard, tranche l3-5).
  */
 import {
   REPORT_FROZEN_PARTS,
@@ -54,9 +55,13 @@ const GAP_TEXT_MAX = 2 * REPORT_TITLE_MAX + 1000;
 const cut = (v: string, max: number) => (v.length > max ? v.slice(0, max) : v);
 const cutOrNull = (v: string | null, max: number) => (v === null ? null : cut(v, max));
 
-/** Élément du tableau de bord sans le nom du responsable (aucun nom dans un cliché), aux bornes du contrat. */
-function frozenEntry(e: CockpitEntry): ReportFrozenEntry {
-  return { id: e.id, ref: cut(e.ref, REPORT_REF_MAX), title: cut(e.title, REPORT_TITLE_MAX), typeLabel: cut(e.typeLabel, LABEL_MAX), stateLabel: cutOrNull(e.stateLabel, LABEL_MAX), date: e.date };
+/**
+ * Élément du tableau de bord aux bornes du contrat, sans le nom du responsable — sauf pour un **retard** (`withAssignee`, tranche l3-5,
+ * D-290 Q13) : le nom tel qu'il est écrit dans le champ « personne » de l'élément au jour du point (`null` : personne).
+ */
+function frozenEntry(e: CockpitEntry, withAssignee = false): ReportFrozenEntry {
+  const base = { id: e.id, ref: cut(e.ref, REPORT_REF_MAX), title: cut(e.title, REPORT_TITLE_MAX), typeLabel: cut(e.typeLabel, LABEL_MAX), stateLabel: cutOrNull(e.stateLabel, LABEL_MAX), date: e.date };
+  return withAssignee ? { ...base, assignee: e.assignee === null || e.assignee.trim() === '' ? null : cut(e.assignee, LABEL_MAX) } : base;
 }
 
 /** Ce que l'auteur d'un point lisait : `scope` (types listés, `null` : tout le projet) et `everyItem` (chaque élément de ces types). */
@@ -89,7 +94,8 @@ export function authorIncompleteParts(def: MethodDefinition, author: ReportAutho
 /**
  * Valeurs du rapport figées à la création d'un point (MANDAT-AUTONOMIE, tranche l3-1, L3.8-b) : le tableau de bord du produit
  * (`computeCockpit`, règle unique des retards) sur les éléments que l'auteur lit, **au jour du point** ; risques ouverts et
- * écarts déjà lus par le service sous les droits de l'auteur. Aucun nom (le responsable n'est pas gardé), aucun champ libre.
+ * écarts déjà lus par le service sous les droits de l'auteur. Aucun champ libre ; aucun nom, sauf le responsable de chaque retard
+ * (tranche l3-5, D-290 Q13 : blocages et décisions exclus, choix de la session).
  * Parties que l'auteur ne pouvait pas voir entières : `incompleteParts` (relecture R1), relues « à compléter » par tout lecteur.
  */
 export function buildReportFrozen(
@@ -105,16 +111,24 @@ export function buildReportFrozen(
     measures?: ProgressMeasures | undefined;
     /** Tranche l3-4 (L3.8-d) : pièces choisies, déjà vérifiées par le service (documents du projet que l'auteur lit). */
     pieces?: readonly ReportFrozenPiece[] | undefined;
+    /**
+     * Tranche l3-5 (D-291 Q26) : éditions diffusées des points du projet hors de la méthode (`editionsOutOfProgress`), retirées de
+     * l'avancement du point et gardées (`progressExcluded`, limitées aux éléments lus par l'auteur) pour tout recompte.
+     */
+    progressExcluded?: ReadonlySet<string> | undefined;
   },
 ): ReportFrozen {
-  const c = computeCockpit(def, [...items], p.reportDate);
+  const known = new Set(items.map((i) => i.id));
+  // Toujours gardé (vide sans édition) : sa présence marque aussi un point qui garde le responsable de ses retards (relecture, constat 1).
+  const excluded = [...(p.progressExcluded ?? [])].filter((id) => known.has(id)).sort();
+  const c = computeCockpit(def, [...items], p.reportDate, new Set(excluded));
   return {
     asOf: p.reportDate,
     phase: cutOrNull(p.phase, LABEL_MAX),
     progressTypes: c.progress.map((t) => ({ typeKey: t.typeKey, label: cut(t.label, LABEL_MAX) })),
-    overdue: c.overdue.map(frozenEntry),
-    blocked: c.blocked.map(frozenEntry),
-    pendingDecisions: c.pendingDecisions.map(frozenEntry),
+    overdue: c.overdue.map((e) => frozenEntry(e, true)),
+    blocked: c.blocked.map((e) => frozenEntry(e)),
+    pendingDecisions: c.pendingDecisions.map((e) => frozenEntry(e)),
     nextAction: c.nextAction ? frozenEntry(c.nextAction) : null,
     nextMeeting: c.nextMeeting ? frozenEntry(c.nextMeeting) : null,
     risks: p.risks ? p.risks.slice(0, REPORT_SNAPSHOT_MAX).map((r) => ({ id: r.id, ref: cut(r.ref, REPORT_REF_MAX), title: cut(r.title, REPORT_TITLE_MAX), level: cutOrNull(r.level, LABEL_MAX), score: r.score })) : null,
@@ -122,6 +136,7 @@ export function buildReportFrozen(
     incompleteParts: authorIncompleteParts(def, p.author),
     ...(p.measures ? { measures: frozenMeasures(p.measures) } : {}),
     ...(p.pieces ? { pieces: p.pieces.map((x) => ({ id: x.id, ref: cut(x.ref, REPORT_REF_MAX), title: cut(x.title, REPORT_TITLE_MAX), version: x.version })) } : {}),
+    progressExcluded: excluded,
   };
 }
 

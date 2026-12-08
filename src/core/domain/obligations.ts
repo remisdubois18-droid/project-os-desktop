@@ -4,7 +4,7 @@
  */
 import type { CheckResult, ExpectedObligationView, FieldValues, Item, LeftBehindDecision, LeftBehindItem, MilestoneDecisionKind } from '../contracts/entities';
 import type { FieldDef, MethodDefinition } from '../contracts/method';
-import type { ConditionalRule, Deliverable, DeliverableEvidence, EvidenceLevel, ExpectedMeeting, MethodRuleCondition, PointState, VisaTarget } from '../contracts/method-v2';
+import type { ConditionalRule, Deliverable, DeliverableEvidence, EvidenceLevel, ExpectedMeeting, MethodRuleCondition, PointState, ReservesRule, VisaTarget } from '../contracts/method-v2';
 import { evaluateCondition } from './conditions';
 import { formatDateFr, isIsoDate, toIsoDate } from './dates';
 import { findState, findWorkflow } from './method-model';
@@ -171,8 +171,11 @@ export interface EvidenceSources {
   documents: ReadonlyMap<string, DocumentEvidenceFacts>;
   role(key: string): EvidenceRole;
 }
-/** Ce qui manque, et où le fournir : l'élément (son état), ses versions, ses visas, les rôles du projet, ou rien de lisible. */
-export type EvidenceGapKind = 'unreadable' | 'file' | 'state' | 'validation' | 'review' | 'role' | 'visa';
+/**
+ * Ce qui manque, et où le fournir : l'élément (son état), ses versions, ses visas, les rôles du projet, ou rien de lisible.
+ * `reserves` (mandat D-288, j2b) : visa « Favorable avec réserves » alors que la méthode demande un visa favorable sans réserve.
+ */
+export type EvidenceGapKind = 'unreadable' | 'file' | 'state' | 'validation' | 'review' | 'role' | 'visa' | 'reserves';
 export interface EvidenceGap {
   kind: EvidenceGapKind;
   text: string;
@@ -190,14 +193,21 @@ export interface EvidenceStatus {
   proof: { itemId: string; version: number | null } | null;
 }
 
-/** Preuve demandée par la méthode : absente = déclaration simple ; visa sans cible = version courante. */
-export function evidenceOf(d: Pick<Deliverable, 'evidence'>): { level: EvidenceLevel; visaRoles: readonly string[]; visaOf: VisaTarget } {
+/**
+ * Preuve demandée par la méthode : absente = déclaration simple ; visa sans cible = version courante. `reserves` (j2b) : l'option
+ * de la méthode au niveau « visas » seulement ; absente (`undefined`), un visa avec réserves est accepté, comme avant.
+ */
+export function evidenceOf(d: Pick<Deliverable, 'evidence'>): { level: EvidenceLevel; visaRoles: readonly string[]; visaOf: VisaTarget; reserves: ReservesRule | undefined } {
   const e = d.evidence;
-  return { level: e?.level ?? 'state', visaRoles: e?.level === 'visa' ? (e.visaRoles ?? []) : [], visaOf: e?.visaOf ?? 'current' };
+  return { level: e?.level ?? 'state', visaRoles: e?.level === 'visa' ? (e.visaRoles ?? []) : [], visaOf: e?.visaOf ?? 'current', reserves: e?.level === 'visa' ? e.reserves : undefined };
 }
 
-/** Un visa favorable, ou favorable avec réserves, fait preuve ; « Défavorable » et l'absence de visa, jamais (choix de la session). */
+/**
+ * Un visa favorable, ou favorable avec réserves, fait preuve ; « Défavorable » et l'absence de visa, jamais (choix de la session).
+ * Mandat D-288, j2b (D-291, Q14) : quand la méthode exclut les réserves, seul « Favorable » fait preuve.
+ */
 const FAVORABLE = new Set(['favorable', 'favorable_with_reserves']);
+const FAVORABLE_WITHOUT_RESERVES = new Set(['favorable']);
 const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' ') === b.trim().replace(/\s+/g, ' ');
 /**
  * Le relecteur est-il la personne attribuée au rôle ? Attribution avec compte : même compte, jamais le nom (règle de BAO-21 et
@@ -210,7 +220,7 @@ function isRolePerson(role: EvidenceRole, reviewer: { accountId: string | null; 
 
 /** Jugement d'un porteur : ce qui manque (vide : la preuve est faite) et la version qui fait preuve. Une seule règle, lue par le noyau et par l'écran. */
 export function carrierEvidence(d: Pick<Deliverable, 'evidence'>, done: boolean, facts: DocumentEvidenceFacts | undefined, sources: Pick<EvidenceSources, 'role'> | undefined): { gaps: EvidenceGap[]; version: number | null } {
-  const { level, visaRoles, visaOf } = evidenceOf(d);
+  const { level, visaRoles, visaOf, reserves } = evidenceOf(d);
   const gaps: EvidenceGap[] = [];
   if (level === 'state') return { gaps: done ? [] : [{ kind: 'state', text: 'pas encore à un état « fait »' }], version: null };
   if (!facts) {
@@ -238,6 +248,7 @@ export function carrierEvidence(d: Pick<Deliverable, 'evidence'>, done: boolean,
     return { gaps, version: null };
   }
   const live = facts.circuits.filter((c) => c.state !== 'withdrawn');
+  const favorable = reserves === 'excluded' ? FAVORABLE_WITHOUT_RESERVES : FAVORABLE;
   for (const key of visaRoles) {
     const role = sources?.role(key) ?? { key, label: key, person: null, accountId: null };
     if (role.person === null) {
@@ -246,13 +257,17 @@ export function carrierEvidence(d: Pick<Deliverable, 'evidence'>, done: boolean,
     }
     const mine = (c: EvidenceCircuit) => c.reviewers.filter((r) => isRolePerson(role, r));
     const onTarget = live.filter((c) => c.version === target).flatMap(mine);
-    if (onTarget.some((r) => r.verdict !== null && FAVORABLE.has(r.verdict))) continue;
+    if (onTarget.some((r) => r.verdict !== null && favorable.has(r.verdict))) continue;
     if (onTarget.some((r) => r.verdict === 'unfavorable')) {
       gaps.push({ kind: 'visa', text: `visa défavorable de ${role.person} (« ${role.label} ») sur ${which}` });
       continue;
     }
+    if (onTarget.some((r) => r.verdict === 'favorable_with_reserves')) {
+      gaps.push({ kind: 'reserves', text: `visa de ${role.person} (« ${role.label} ») avec réserves sur ${which} : la méthode demande un visa favorable sans réserve` });
+      continue;
+    }
     // Un visa posé sur une autre version reste attaché à elle (L2.4-f) : il est cité, il ne compte pas.
-    const elsewhere = live.filter((c) => c.version !== target && c.reviewers.some((r) => isRolePerson(role, r) && r.verdict !== null && FAVORABLE.has(r.verdict))).map((c) => c.version);
+    const elsewhere = live.filter((c) => c.version !== target && c.reviewers.some((r) => isRolePerson(role, r) && r.verdict !== null && favorable.has(r.verdict))).map((c) => c.version);
     const earlier = elsewhere.length > 0 ? `, visé en version ${Math.max(...elsewhere)} seulement` : '';
     gaps.push({ kind: 'visa', text: `visa de ${role.person} (« ${role.label} ») manquant sur ${which}${earlier}` });
   }
@@ -289,10 +304,12 @@ export const EVIDENCE_LABELS: Record<EvidenceLevel, string> = {
   visa: 'Visas nominatifs',
 };
 export const VISA_TARGET_LABELS: Record<VisaTarget, string> = { current: 'sur la version courante', validated: 'sur la version validée' };
+/** Option « réserves exclues » (mandat D-288, j2b ; D-291, Q14) : libellé unique, case du Studio et mots de l'écran. */
+export const RESERVES_EXCLUDED_LABEL = 'Un visa « Favorable avec réserves » ne suffit pas';
 
 /**
  * Règle la preuve exigée d'un document attendu (Studio, L2.4-a). `null` ou niveau « déclaration » : le membre est retiré (forme
- * minimale, comportement d'avant). Les rôles et la cible ne sont gardés qu'au niveau « visas ». Rôle inconnu : refus.
+ * minimale, comportement d'avant). Les rôles, la cible et l'option des réserves (j2b) ne sont gardés qu'au niveau « visas ». Rôle inconnu : refus.
  */
 export function withDeliverableEvidence(def: MethodDefinition, id: string, evidence: DeliverableEvidence | null): { def: MethodDefinition } | { refused: string } {
   const list = def.deliverables ?? [];
@@ -307,7 +324,8 @@ export function withDeliverableEvidence(def: MethodDefinition, id: string, evide
     // Un rôle déjà cité puis retiré de la méthode reste cité (jamais effacé en silence : la validation le signale) ; un rôle neuf doit exister.
     const before = new Set(evidenceOf(current).visaRoles);
     if (roles.some((r) => !known.has(r) && !before.has(r))) return { refused: 'Ce rôle de projet n’existe pas dans la méthode.' };
-    next.evidence = { level: 'visa', visaRoles: roles, ...(evidence.visaOf === 'validated' ? { visaOf: 'validated' as const } : {}) };
+    // Forme minimale : la cible et l'option des réserves ne s'écrivent que si elles changent le défaut (j2b : « accepted » = absent).
+    next.evidence = { level: 'visa', visaRoles: roles, ...(evidence.visaOf === 'validated' ? { visaOf: 'validated' as const } : {}), ...(evidence.reserves === 'excluded' ? { reserves: 'excluded' as const } : {}) };
   }
   return { def: { ...def, deliverables: list.map((d) => (d.id === id ? next : d)) } };
 }

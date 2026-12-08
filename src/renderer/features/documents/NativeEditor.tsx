@@ -10,6 +10,9 @@
  * version arrivée comparés bloc par bloc à partir de la version de départ ; conflits au choix de la personne ; nouvelle version).
  * En lecture, « Comparer avec la version N-1 » compare la version lue (par exemple un fichier reçu et importé) à la précédente, en
  * lecture seule (`compareNativeVersions`) : rien n'est fusionné ni écrit.
+ * Tranche Doc-G (D-288) : une présentation `.pptx` ou un classeur `.xlsx` reçus s'ouvrent dans `SlideTextEditor` ou
+ * `SheetCellEditor` ; les pertes sont dites en tête, avant toute saisie (`NativeLosses`) ; même enregistrement, même refus pour
+ * version concurrente et même reprise ; comparer, fusionner, reprendre des données et exporter restent réservés au DOCX.
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { NativeBlock, NativeDocument, NativeEditBlock, NativeLink, NativeSpan } from '../../../core/contracts/api/documents';
@@ -24,6 +27,10 @@ import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components
 import { permissionFor } from '../../components/permissions';
 import { concernsDocuments, useRunner } from './common';
 import { NativeMergePanel } from './NativeMergePanel';
+// D-288 (Doc-G, ajout) : présentation et classeur reçus, modifiés par réécriture ciblée (même enregistrement, refus et reprise).
+import { cellEdits, SheetCellEditor } from './SheetCellEditor';
+import { slideEdits, SlideTextEditor } from './SlideTextEditor';
+import './native-office.css';
 
 /** Bloc du brouillon : rang dans la version de départ (`null` : nouveau), bloc courant, modifié ou non. */
 interface DraftBlock {
@@ -241,6 +248,26 @@ function CompareRows({ columns, rows, beforeVersion, afterVersion }: { columns: 
   );
 }
 
+/** Doc-G : pertes dites en tête de l'éditeur d'une présentation ou d'un classeur, avant toute saisie. */
+function NativeLosses({ losses }: { losses: readonly string[] }) {
+  return (
+    <div className="banner banner-warning small native-losses" role="note" data-native-losses="true">
+      <strong>Avant de modifier dans Project OS : ce qui ne se modifie pas ici ou n’est pas gardé</strong>
+      <ul>
+        {losses.map((l, i) => <li key={i}>{l}</li>)}
+      </ul>
+      <span>La version actuelle reste intacte : l’enregistrement crée une nouvelle version.</span>
+    </div>
+  );
+}
+
+/** Doc-G : présentation ou classeur, en lecture (`editing` faux) ou en saisie. */
+function OfficeView({ doc, slideDraft, cellDraft, editing, onSlide, onCell }: { doc: NativeDocument; slideDraft: Record<string, string>; cellDraft: Record<string, string>; editing: boolean; onSlide: (key: string, text: string) => void; onCell: (key: string, value: string) => void }) {
+  if (doc.slides) return <SlideTextEditor slides={doc.slides} draft={slideDraft} editing={editing} onChange={onSlide} />;
+  if (doc.sheets) return <SheetCellEditor sheets={doc.sheets} draft={cellDraft} editing={editing} onChange={onCell} />;
+  return null;
+}
+
 function LockedBlock({ block }: { block: Extract<NativeBlock, { kind: 'locked' }> }) {
   return (
     <div className="banner banner-info small" role="note" data-native-locked="true">
@@ -297,7 +324,12 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   /** Version précédente comparée en lecture seule à la version lue, ou rien. */
   const [previous, setPrevious] = useState<NativeDocument | null>(null);
   const mergeInput = useMemo(() => draftForMerge(draft), [draft]);
-  const dirty = useMemo(() => draft.some((b) => b.dirty || b.from === null) || draft.length !== doc.blocks.length, [draft, doc.blocks.length]);
+  /** Doc-G : présentation ou classeur reçus (sinon document Word, éditeur par blocs). */
+  const office = doc.slides ? 'pptx' : doc.sheets ? 'xlsx' : null;
+  const [slideDraft, setSlideDraft] = useState<Record<string, string>>({});
+  const [cellDraft, setCellDraft] = useState<Record<string, string>>({});
+  const officeEdits = useMemo(() => (doc.slides ? slideEdits(doc.slides, slideDraft) : doc.sheets ? cellEdits(doc.sheets, cellDraft) : []), [doc.slides, doc.sheets, slideDraft, cellDraft]);
+  const dirty = useMemo(() => (office ? officeEdits.length > 0 : draft.some((b) => b.dirty || b.from === null) || draft.length !== doc.blocks.length), [office, officeEdits, draft, doc.blocks.length]);
   const canEdit = writable && doc.editable && doc.version === doc.latestVersion;
   const canResume = writable && doc.editable;
 
@@ -324,8 +356,10 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const save = async (baseVersion: number) => {
     setConflict(null);
     const sourceVersion = doc.version !== baseVersion ? { sourceVersion: doc.version } : {};
+    // Doc-G : seuls les paragraphes ou cellules modifiés sont envoyés ; `blocks` vide.
+    const content = doc.slides ? { blocks: [], slides: slideEdits(doc.slides, slideDraft) } : doc.sheets ? { blocks: [], cells: cellEdits(doc.sheets, cellDraft) } : { blocks: nativeEdits(draft) };
     const saved = await run(
-      () => call('documents.saveNativeVersion', { documentId: doc.documentId, baseVersion, ...sourceVersion, blocks: nativeEdits(draft), ...(note.trim() ? { note: note.trim() } : {}) }),
+      () => call('documents.saveNativeVersion', { documentId: doc.documentId, baseVersion, ...sourceVersion, ...content, ...(note.trim() ? { note: note.trim() } : {}) }),
       (r) => `Version ${r.currentVersion} enregistrée (les versions précédentes sont conservées)`,
       (e: ApiError) => {
         const latest = (e.details as { latestVersion?: unknown } | undefined)?.latestVersion;
@@ -434,19 +468,22 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
           <Button size="sm" onClick={onOpenExternal}>Ouvrir dans l’éditeur du poste</Button>
         </div>
       )}
+      {doc.editable && doc.losses && doc.losses.length > 0 && <NativeLosses losses={doc.losses} />}
       {notice && <p className="banner banner-info small" role="status" data-native-notice="true">{notice}</p>}
       {conflict && (
         <div className="banner banner-warning" role="alert" data-native-conflict={conflict.latest}>
           <p>{conflict.message}</p>
           <div className="documents-actions">
             <Button size="sm" disabled={busy} onClick={() => void showOther()}>Voir la version {conflict.latest}</Button>
-            <Button size="sm" disabled={busy || !canResume} onClick={() => void openMerge()} data-testid="native-merge-open">
-              Comparer et fusionner
-            </Button>
+            {!office && (
+              <Button size="sm" disabled={busy || !canResume} onClick={() => void openMerge()} data-testid="native-merge-open">
+                Comparer et fusionner
+              </Button>
+            )}
             <Button size="sm" variant="primary" disabled={busy || !canResume} onClick={() => void save(conflict.latest)}>
               Enregistrer mon brouillon comme version {conflict.latest + 1}
             </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setConflict(null); setMerging(null); setEditing(false); setDraft(initialDraft(doc)); }}>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setConflict(null); setMerging(null); setEditing(false); setDraft(initialDraft(doc)); setSlideDraft({}); setCellDraft({}); }}>
               Abandonner mon brouillon
             </Button>
           </div>
@@ -476,7 +513,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
       {other && (
         <div className="documents-block" data-testid="native-other" aria-label={`Version ${other.version} arrivée`}>
           <h4>Version {other.version} arrivée (lecture seule)</h4>
-          <NativeReadView blocks={other.blocks} />
+          {other.slides || other.sheets ? <OfficeView doc={other} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <NativeReadView blocks={other.blocks} />}
         </div>
       )}
 
@@ -486,17 +523,17 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
             Modifier dans Project OS
           </Button>
         )}
-        {editing && (
+        {editing && !office && (
           <Button disabled={busy} onClick={() => void refreshFromData()} title="Reprend dans le brouillon les valeurs reliées dont la donnée du projet a changé depuis la génération ; le texte saisi n’est pas modifié.">
             Mettre à jour depuis les données
           </Button>
         )}
-        {!editing && doc.editable && doc.version > 1 && !previous && (
+        {!editing && !office && doc.editable && doc.version > 1 && !previous && (
           <Button disabled={busy} onClick={() => void openCompare()} data-testid="native-compare-open" title="Montre ce qui a changé depuis la version précédente, en lecture seule (rien n’est fusionné ni enregistré)">
             Comparer avec la version {doc.version - 1}
           </Button>
         )}
-        {!editing && doc.editable && (
+        {!editing && !office && doc.editable && (
           <>
             <Button disabled={busy} onClick={() => void exportAs('docx')} data-native-export="docx">Exporter en DOCX…</Button>
             <Button disabled={busy} onClick={() => void exportAs('pdf')} data-native-export="pdf">Exporter en PDF…</Button>
@@ -510,11 +547,12 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
         </Button>
       </div>
 
-      {!editing && doc.editable && <NativeReadView blocks={doc.blocks} />}
+      {!editing && doc.editable && (office ? <OfficeView doc={doc} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <NativeReadView blocks={doc.blocks} />)}
 
       {editing && (
         <div className="native-edit" data-testid="native-edit">
-          {draft.map((d, index) => (
+          {office && <OfficeView doc={doc} slideDraft={slideDraft} cellDraft={cellDraft} editing onSlide={(k, t) => setSlideDraft((x) => ({ ...x, [k]: t }))} onCell={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} />}
+          {!office && draft.map((d, index) => (
             <div key={d.key} className="native-block" data-native-kind={d.block.kind} style={{ margin: '0 0 12px' }}>
               <DraftBlockEditor d={d} index={index} onText={(t) => setText(d.key, t)} onMarks={(m) => update(d.key, (b) => ({ ...b, marks: m }))} onCell={(r, c, t) => setCell(d.key, r, c, t)} onAddRow={() => addRow(d.key)} onRemoveRow={(r) => removeRow(d.key, r)} />
               {d.block.kind !== 'locked' && (

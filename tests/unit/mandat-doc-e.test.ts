@@ -82,15 +82,16 @@ describe('matrice réelle', () => {
   const rows = buildMatrix();
   const cell = (format: string, op: (typeof FORMAT_OPERATIONS)[number]) => rows.find((r) => r.format.key === format && r.module === 'documents')!.cells[op];
 
-  it('exactement deux écarts bloquants : modifier un classeur Excel et une présentation PowerPoint', () => {
+  // D-288, tranche Doc-G : les deux écarts bloquants (modifier un classeur Excel et une présentation PowerPoint) sont partiels.
+  it('aucun écart bloquant : modifier un classeur Excel et une présentation PowerPoint sont partiels (Doc-G)', () => {
     const blocking = essentialCells(rows).filter((e) => e.cell.state === 'blocking');
-    expect(blocking.map((e) => `${e.row.format.key}/${e.row.module}/${e.operation}`)).toEqual(['xlsx/documents/edit', 'pptx/documents/edit']);
+    expect(blocking).toEqual([]);
     expect(essentialCells(rows).map((e) => `${e.row.format.key}:${e.operation}:${e.cell.state}`)).toEqual([
       'docx:edit:partial',
       'docx:distribute:partial',
-      'xlsx:edit:blocking',
+      'xlsx:edit:partial',
       'xlsx:distribute:partial',
-      'pptx:edit:blocking',
+      'pptx:edit:partial',
       'pptx:distribute:partial',
       'pdf:distribute:partial',
     ]);
@@ -139,8 +140,8 @@ describe('matrice réelle', () => {
     expect(text).toContain('Opérations : I = importer, P = prévisualiser, G = générer, E = exporter, M = modifier dans Project OS, D = diffuser.');
     expect(text).toContain('« écart bloquant » = opération indispensable');
     expect(text).toContain('## Opérations indispensables');
-    expect(text).toContain('2 écarts bloquants : Classeur Excel (Modifier dans Project OS), Présentation PowerPoint (Modifier dans Project OS).');
-    expect(text).toContain('| Classeur Excel | `.xlsx` | Documents (chantier L) | Modifier dans Project OS | **écart bloquant (cible F3)** |');
+    expect(text).toContain('Aucun écart bloquant.');
+    expect(text).toContain('| Classeur Excel | `.xlsx` | Documents (chantier L) | Modifier dans Project OS | partiel F2 — Valeurs des cellules sans formule');
     expect(text.indexOf('## Opérations indispensables')).toBeLessThan(text.indexOf('## Preuves et limites'));
   });
 

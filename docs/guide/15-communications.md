@@ -55,6 +55,38 @@ dans le texte copié et signalée au-dessus de l’aperçu : l’application n�
 
 La copie est faite par l’application elle-même (pas par la page). Le texte copié est celui de l’aperçu, enregistré ou non.
 
+## Demande de décision d’un jalon
+
+Pour demander une décision de jalon (par exemple le **Go MEP** à Marie Martin), ouvrez l’onglet **Étapes et jalons** du
+projet et cliquez sur **Préparer la demande de décision…** : sous le jalon de l’étape, sur chaque point de validation qui a
+un décideur, ou dans **Clôture du projet**. La fenêtre **Demande de décision** part du modèle standard « Demande de
+décision » et le remplit avec :
+
+- le **destinataire** : la personne nommée au rôle décideur (et, pour un jalon à approbation réservée, les délégataires
+  prévus par la méthode). Project OS ne connaît que son nom : vous choisissez son adresse dans votre messagerie ;
+- le **jalon** : sortie de l’étape, point de validation ou clôture du projet (repris aussi dans l’objet) ;
+- les **documents contrôlés à ce jalon**, avec leur référence, la **version à transmettre** (la version courante) et la
+  version validée si elle est différente, et la **preuve exigée** par la méthode. Quand la méthode exige une pièce, une
+  version ou des visas et que plusieurs éléments portent le même document, aucun n’est cité : le message renvoie à
+  « Documents à fournir », qui dit lequel fait preuve ;
+- **ce qui manque** : les prérequis non remplis, avec le même texte que l’écran du jalon (pour une sortie d’étape, les points
+  obligatoires non décidés ; pour la clôture, « Toutes les étapes doivent d’abord avoir passé leur jalon » tant que c’est vrai).
+
+Choisissez le format, puis **Copier** et collez le message dans votre messagerie. L’aperçu montre ce qui sera copié (la ligne
+« Objet : … » au seul format mail) ; une valeur absente, comme votre nom pour la signature, est signalée « À compléter dans le
+texte copié ». Pour joindre la version, **Ouvrir le document** mène à sa fiche ; la fenêtre cite le bouton exact de la ligne de
+cette version, par exemple **Exporter une copie (.docx)…**, seulement si la version est intacte. Le texte reste affiché et
+sélectionnable, même si la copie échoue (presse-papiers indisponible).
+
+Rien n’est enregistré : ni envoi, ni suivi de la demande, ni ligne au Journal (D-290, Q19). Si personne n’est nommé au rôle
+décideur, le bouton est remplacé par « Nommez le décideur dans « Rôles du projet » ». Sur un point déjà validé ou passé par
+exception, le bouton n’est plus proposé.
+
+Document que vos droits ne permettent pas de lire : sa **référence** et sa **version** ne sont jamais citées, et il n’apparaît
+pas dans « Documents à examiner » (le message dit seulement combien de documents ne sont pas lisibles avec vos droits). Son
+nom, tiré de la méthode, peut figurer dans « Ce qui manque », avec la mention « pièce non vérifiable ». Si la lecture échoue
+pour une autre raison (panne), la référence est citée avec « version non lue (la lecture a échoué, réessayez) ».
+
 ## Envoyer par courriel
 
 À côté de **Copier**, **Envoyer par courriel** ouvre une boîte d’envoi. Le texte envoyé est celui du format
@@ -300,7 +332,7 @@ Ces quatre valeurs sont calculées par le logiciel à partir des points enregist
 restent « à compléter ». Chacun n’y voit que les éléments qu’il peut lire, et les écarts seulement s’il peut lire la
 référence ou le budget.
 
-Depuis un point de l’onglet « Points d’avancement », **Préparer le rapport** ouvre cet onglet sur ce point : un bandeau dit « Rapport du point du JJ/MM/AAAA », votre copie de « Rapport d’avancement ou de comité » est sélectionnée (sans copie, « Ajouter ce standard » est déjà réglé sur ce modèle), et un point supprimé entre-temps est dit introuvable, jamais remplacé par le dernier ; ouvert directement, l’onglet reprend le dernier point.
+Depuis un point de l’onglet « Points d’avancement », **Préparer le rapport** ouvre cet onglet sur ce point : un bandeau dit « Rapport du point du JJ/MM/AAAA », votre copie de « Rapport d’avancement ou de comité » est sélectionnée (sans copie, « Ajouter ce standard » est déjà réglé sur ce modèle), et un point supprimé entre-temps est dit introuvable, jamais remplacé par le dernier ; ouvert directement, l’onglet reprend le dernier point. Le point garde le nom de la personne responsable de chaque élément en retard, tel qu’il était écrit le jour du point : le texte « Relance d’éléments en retard » propose donc cette personne dans « Responsable à relancer », même si l’élément a été réaffecté depuis. Un point fait avant cette règle ne garde aucun nom : la liste des retards du responsable y reste « à compléter ».
 **Exporter en Word** écrit le rapport du point dans un fichier `.docx`, à l’endroit que vous choisissez hors du dossier de
 l’espace ; si votre projet a sa propre copie du modèle, c’est elle qui est utilisée.
 **Exporter en PDF** écrit le même rapport, mot pour mot, dans un fichier `.pdf` (A4 portrait), au même genre d’endroit ; il

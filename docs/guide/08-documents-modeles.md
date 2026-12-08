@@ -13,7 +13,8 @@ Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 | Divergence entre document et données — UC-28 | Vérifié sous Linux pour DOCX, ODT, XLSX et ODS (e2e `documents.spec.ts`, `fin-d-divergence-formats.spec.ts`) ; présentation PowerPoint `.pptx` relue depuis FMT-PPTX (intégré sous Linux avec LibreOffice Impress, PowerPoint non essayé) ; `.odp` et `.pptm` : l’écran dit que les valeurs ne sont pas relues, pourquoi et quoi faire |
 | Documents, versions et fichiers partagés entre les postes d’une équipe — UC-42, UC-25, UC-27 (tranche DOC-1a) | **Intégré (Linux), deux postes simulés** (`tests/integration/documents-replication-deux-postes.test.ts`) ; **non prouvé** à deux instances réelles (tranche DOC-4) ni sous Windows. Les **modèles** et les **packs** ne sont pas encore partagés (DOC-2, DOC-3) |
 | Compte rendu de réunion rempli avec un modèle de l’organisation (Word, ODT ; PDF si LibreOffice) — UC-32, UC-23, UC-25 (CR-MODELE, étape 2) | Intégré (Linux) : essais d’intégration `cr-modele-export` et e2e `cr-modele.spec.ts` ; **Word et LibreOffice réels non essayés** (fichiers relus par l’application) ; PDF vérifié seulement là où LibreOffice est installé |
-| Formats pris en charge | Écran « Formats pris en charge » vérifié sous Linux (e2e `formats.spec.ts`, `mandat-doc-e.spec.ts`) : colonnes « Modifier dans Project OS » et « Diffuser », écarts bloquants marqués ; la matrice `docs/formats/MATRICE.md` fait foi |
+| Formats pris en charge | Écran « Formats pris en charge » vérifié sous Linux (e2e `formats.spec.ts`, `mandat-doc-e.spec.ts`, `mandat-doc-g-fichiers-recus.spec.ts`) : colonnes « Modifier dans Project OS » et « Diffuser » ; aucun écart bloquant depuis la tranche Doc-G ; la matrice `docs/formats/MATRICE.md` fait foi |
+| Présentation (.pptx) et classeur (.xlsx) reçus, modifiés dans Project OS — D-288, tranche Doc-G | Intégré (Linux) : essais `mandat-doc-g-edition`, `mandat-doc-g-pannes` et e2e `mandat-doc-g-fichiers-recus.spec.ts`, sur des fichiers fabriqués ; **PowerPoint et Excel réels non essayés** (recette Windows) |
 | Lecture bornée des fichiers lus (pièces, recherche) | Intégré (`STATUS.md`, UC-23 : limite MC16-R-1 levée) : toute coupure de lecture est annoncée dans l’aperçu des pièces et dans le texte rangé pour la recherche |
 | Export en XML de projet (MSPDI) d’un planning importé comme pièce | Intégré (`STATUS.md`, UC-23) ; planning coupé : refus expliqué, rien d’écrit ; **limite** (`.mpp`) : une perte non annoncée laisse l’export s’écrire, une perte annoncée le fait refuser |
 | Lecture du texte des fichiers Visio `.vsd` | `STATUS.md`, UC-23 (moment C MC22) : texte lu par conversion, LibreOffice Draw facultatif ; prouvé sur trois fichiers d’essai (essai ignoré sans LibreOffice complet) ; lecture des `.pub`, `.one` et `.mpp` binaires **non prouvée** faute d’échantillon |
@@ -307,6 +308,15 @@ Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, inte
 
 **Comparer et fusionner**, proposé avec ce refus, met votre brouillon et la version arrivée côte à côte, bloc par bloc (puis ligne par ligne et cellule par cellule dans un tableau) : ce qui n’a changé que d’un côté est repris, ce qui a changé des deux côtés est un conflit que vous tranchez vous-même (**Garder mon brouillon**, **Garder la version N**), et les passages verrouillés sont toujours gardés tels quels ; une fois chaque conflit tranché, **Enregistrer la fusion comme version N+1** crée une nouvelle version, sans toucher aux précédentes. Pour voir ce qu’apporte une version reçue et importée, **Comparer avec la version N-1** (en lecture d’une version) montre seulement ce qui diffère de la précédente, bloc par bloc et ligne par ligne dans un tableau, sans rien fusionner ni enregistrer.
 
+## Modifier dans Project OS (présentation ou classeur reçu)
+
+Une présentation PowerPoint (.pptx) ou un classeur Excel (.xlsx) reçu d’un partenaire et importé se corrige aussi sans quitter Project OS : **Modifier dans Project OS** (en haut de la page du document) ou **Lire dans Project OS** (sur la ligne d’une version). Un bandeau dit d’abord, avant toute saisie, ce qui ne se modifie pas ici ou n’est pas gardé : la disposition n’est pas recalculée (un texte plus long peut déborder de sa zone), les marques de vérification orthographique des paragraphes réécrits sont retirées, le texte hérité du masque ne se modifie pas ; pour un classeur, les résultats des formules ne sont recalculés qu’à l’ouverture dans Excel ou LibreOffice Calc, les listes de validation ne sont pas contrôlées et les valeurs sont montrées sans leur format d’affichage (monnaie, séparateurs).
+
+- **Présentation** : chaque diapositive (une diapositive masquée est signalée) montre son titre, ses paragraphes, les cellules de ses tableaux et les notes de l’orateur. Un paragraphe dont les passages n’ont pas tous la même mise en forme, un champ (numéro de diapositive, date) ou une cellule couverte par une fusion est montré « verrouillé » avec son motif et gardé tel quel ; masques, dispositions, thème, graphiques, SmartArt et images ne changent jamais.
+- **Classeur** : chaque feuille est une grille, nombres et dates écrits à la française (1 234,5 ; 15/03/2026). Une cellule calculée (formule), une cellule masquée par une fusion, l’en-tête d’un tableau Excel, un texte mis en forme par passages, une valeur VRAI/FAUX ou d’erreur, un nombre affiché en pourcentage ou en fraction restent verrouillés, avec leur motif dans la liste **cellules verrouillées** ; une feuille protégée, masquée ou de graphique n’est pas modifiable ici ; une saisie qui commence par un zéro (« 03100 ») reste du texte, et un nombre s’écrit avec une virgule (« 12,5 », jamais « 12.5 »).
+
+**Enregistrer comme version N** crée une nouvelle version (.pptx ou .xlsx) ; la version reçue reste intacte, à l’octet, et seules les parties touchées du fichier sont réécrites. Une version plus récente arrivée entre-temps, ou une copie de travail modifiée dans l’éditeur du poste, fait refuser l’enregistrement comme pour un document Word : votre brouillon reste à l’écran et **Enregistrer mon brouillon comme version N+1** le reprend (**Comparer et fusionner** est réservé au document Word). Une présentation ou un classeur avec macros (.pptm, .xlsm), un modèle (.potx, .xltx), un diaporama (.ppsx) ou un fichier de plus de 16 Mio ne se modifie pas ici : le motif est dit et **Ouvrir pour modifier** reste le chemin. Ces fichiers ont été essayés sur des fichiers fabriqués sous Linux ; un fichier écrit par PowerPoint ou Excel réel reste à essayer sous Windows.
+
 **Exporter une copie (.xlsx)…** (l’extension est celle de la version : .docx, .pptx, .pdf…), sur la ligne d’une version, écrit une copie à l’identique de cette version à l’emplacement choisi, pour un destinataire, sans programme tiers ; seule une présentation générée sort sans ses repères invisibles. Le bloc **Commentaires** de la page du document est le fil de la fiche : un commentaire peut y être rattaché à une version (« À propos de la version N : … »).
 
 ## Modifier avec l’éditeur du poste — non vérifié de bout en bout
@@ -335,7 +345,7 @@ versions ne sont jamais remplacées.
 Dans la page d’un document, **Voir dans l’application** (en haut, pour la dernière version) ou **Voir** (sur la ligne
 d’une version) ouvre un panneau « Visionneuse » sous la barre d’outils : vous lisez le fichier sans quitter Project OS ni
 ouvrir PowerPoint, Word ou Excel. **Fermer la visionneuse** le referme ; un seul fichier est ouvert à la fois, et changer
-de version ou de document ferme le panneau. La visionneuse ne modifie jamais le fichier : pour le modifier, **Modifier dans Project OS** (document Word généré) ou
+de version ou de document ferme le panneau. La visionneuse ne modifie jamais le fichier : pour le modifier, **Modifier dans Project OS** (document Word généré, présentation ou classeur reçu) ou
 **Ouvrir pour modifier** (l’éditeur du poste).
 
 - **PDF** : les pages se feuillettent avec **Page précédente** et **Page suivante**, par la colonne de vignettes, par
@@ -471,6 +481,12 @@ du document et à garder leurs réponses (UC-27, UC-36). **Le logiciel ne pose a
 document** : chaque relecteur donne son visa lui-même, le circuit informe sans rien bloquer, et valider le document reste votre
 geste, par son état.
 
+Quand le document a des sections encore « à rédiger », l’encart le dit près de la version à viser et sur chaque circuit
+(« 3 sections à rédiger dans la version 2 — le visa reste possible ») : c’est une information, le visa reste possible. Rien n’est
+dit si la version n’est pas un document Word lisible ou si votre compte ne la lit pas. Si la méthode indique qu’un visa
+« Favorable avec réserves » ne suffit pas pour ce document, un tel visa ne fait pas la preuve du jalon : changez-le en
+« Favorable » quand les réserves sont levées (l’ancien visa et la cause restent dans l’historique).
+
 - **Ouvrir un circuit de visa** : choisissez la version à viser (la version courante est proposée), les relecteurs et, si vous
   le voulez, une date souhaitée. Un relecteur est soit un **compte de l’équipe**, soit une personne **sans compte**
   (prestataire, personne extérieure) dont vous écrivez le nom. Un document n’a qu’un circuit ouvert à la fois. Les relecteurs
@@ -589,9 +605,10 @@ n’est jamais écrit dans l’espace à la place.
 
 Menu **Formats pris en charge** : ce que l’application sait importer, prévisualiser, générer, exporter, modifier dans
 Project OS et diffuser, format par format, avec son état (« pris en charge », « partiellement pris en charge », « à faire »,
-« écart bloquant »). Une opération indispensable que Project OS ne sait pas encore faire est marquée « écart bloquant » ; la
-ligne au-dessus des tableaux les énumère : aujourd’hui, modifier un classeur Excel et une présentation PowerPoint, qu’il faut
-encore ouvrir dans l’éditeur du poste (« Ouvrir pour modifier »). « Diffuser » est pour l’instant le bouton « Exporter une
+« écart bloquant »). Une opération indispensable que Project OS ne sait pas encore faire serait marquée « écart bloquant » ; la
+ligne au-dessus des tableaux dit aujourd’hui « Aucun écart bloquant » : modifier un classeur Excel et une présentation
+PowerPoint est « partiellement pris en charge » (valeurs des cellules sans formule ; texte des diapositives, des tableaux et
+des notes). « Diffuser » est pour l’instant le bouton « Exporter une
 copie… » de la ligne de la version, sur la page du document (par exemple « Exporter une copie (.xlsx)… ») : une copie à
 l’identique de la version, à l’emplacement choisi, sans envoi par messagerie. Dans un document Word, les commentaires et les
 révisions sont montrés verrouillés avec leur motif ; ils ne sont ni acceptés ni refusés dans Project OS. Cet écran et la
