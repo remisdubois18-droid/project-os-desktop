@@ -99,6 +99,11 @@ attribué le … »).
 
 Chaque décision est conservée, avec son auteur, sa date, son motif et l’état des prérequis. Elle ne se modifie plus.
 
+Pour demander la décision à la personne qui décide, **Préparer la demande de décision…** (sous le jalon, sur un point de validation
+qui a un décideur, ou à la clôture) prépare un message prêt à copier : destinataire, jalon, documents et version à transmettre,
+preuve exigée et ce qui manque. Rien n’est envoyé ni enregistré ; voir le [chapitre 15](15-communications.md). Si personne n’est
+nommé au rôle décideur, l’écran dit « Nommez le décideur dans « Rôles du projet » ».
+
 ![Projet passé en Réalisation après validation avec réserves](images/12-phases.webp)
 
 ## Points de validation d’une étape
