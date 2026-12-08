@@ -68,11 +68,14 @@ export function DiffuseDialog({
 }) {
   const [kind, setKind] = useState<ExportKind>('pdf');
   const [step, setStep] = useState<Step>({ kind: 'choose' });
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<CarrierOption | null>(null);
   const type = editionType(def);
   const offer = carriersFor(carriers ?? [], kind);
-  // Porteur coché et proposé pour ce format (un changement de format le décoche de fait).
-  const carrier = offer.proposed.find((c) => c.documentId === chosen) ?? null;
+  // Porteur coché, gardé tel qu'il a été coché : si une relecture de la fenêtre le retire de la liste (archivé, supprimé ailleurs), il
+  // reste coché et affiché — jamais un retour silencieux au nouveau document ; il est relu avant l'export (`checkCarrier`), qui refuse.
+  // Un changement de format le décoche de fait (fichier d'une autre extension).
+  const carrier = chosen && carriersFor([chosen], kind).proposed.length > 0 ? chosen : null;
+  const shown = carrier && !offer.proposed.some((c) => c.documentId === carrier.documentId) ? [...offer.proposed, carrier] : offer.proposed;
   const documentId = carrier ? carrier.documentId : editionDocument(annex, kind, versionable);
   const day = formatDateFr(report.reportDate);
   // Tranche l3-5 (D-291 Q26) : la phrase dit la règle — une édition hors de la méthode n'est pas comptée dans l'avancement. Porteur
@@ -131,16 +134,16 @@ export function DiffuseDialog({
                 </label>
               ))}
             </fieldset>
-            {offer.proposed.length > 0 && (
+            {shown.length > 0 && (
               <div className="report-diffuse-carriers">
-                {offer.proposed.map((c) => (
+                {shown.map((c) => (
                   <label key={c.documentId} className="report-piece-option">
                     <input
                       type="checkbox"
                       checked={carrier?.documentId === c.documentId}
                       disabled={step.kind !== 'choose'}
                       data-diffuse-carrier={c.documentId}
-                      onChange={(e) => setChosen(e.target.checked ? c.documentId : null)}
+                      onChange={(e) => setChosen(e.target.checked ? c : null)}
                     />{' '}
                     {carrierChoiceLabel(c.title)}
                   </label>
