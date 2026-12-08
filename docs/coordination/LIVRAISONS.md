@@ -2380,3 +2380,7 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   CH-342) et `cb2e0d41dcd1b26483874e25a512a79d96c58bce` (id-mono, consigne `consignes/id-mono.md`, CH-343) ; branches de sortie
   `claude/mandat-ch-rd-m`, `claude/mandat-id-mono`. Fichiers disjoints.
 - Preuve : sessions créées à 17:11:55Z (`session_01FeHsbhcMWyUMSFHszUVCRg`) et 17:12:56Z (`session_01FeHsbigvPBRKu8X8GBLU78`).
+
+2026-12-08 — **LIV-20261208-ID-MONO-INTEG — Mandat D-288 : id-mono intégrée (CH-343)**.
+- Branche `claude/mandat-id-mono` (`7fab3abdf`) relue par la coordination (conforme), assemblée sur `integ-v6` (`8832f16de`) : unitaires 11 308,
+  unit-web 5 075, intégration 10 210 réussis, e2e 339 réussis et 1 ignoré ; fusion dans `claude/mandat-autonomie-cp`.
