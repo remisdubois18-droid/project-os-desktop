@@ -73,6 +73,7 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   await expect(candidate('A-3')).toContainText('A-3 Baies (École Ferry)');
   await expect(candidate('A-7')).toContainText('A-7 Fibre (École Jaurès)');
   await expect(candidate('A-3').getByRole('checkbox')).toBeChecked();
+  await expect(dialog.getByRole('group', { name: '2 actions de Paul à réaffecter' })).toBeVisible();
   await expect(dialog.locator('[data-handover="non-proposees"]')).toHaveText('Non proposées : 1 action dans un projet clos, archivé ou une copie (Ancien site : A-9).');
   await dialog.getByLabel('Reprise par').fill('Marie Martin');
   await expect(dialog.locator('[data-handover="hors-liste"]')).toHaveCount(0);
@@ -86,7 +87,7 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   await expect(message).toHaveText(
     '1 réaffectée à Marie Martin, 1 refusée : A-7 (École Jaurès) — révision dépassée : l’élément a changé depuis sa lecture. Un seul « Annuler » défait la relève.',
   );
-  await expect(dialog.locator('[data-handover="repris"][data-item-ref="A-3"]')).toHaveText('A-3 Baies (École Ferry) : repris par Marie Martin');
+  await expect(dialog.locator('[data-handover="repris"][data-item-ref="A-3"]')).toHaveText('A-3 Baies (École Ferry) : reprise par Marie Martin');
   expect(await responsable(page, baies.id)).toBe('Marie Martin');
   expect(await responsable(page, fibre.id)).toBe('Paul');
 
@@ -120,7 +121,7 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   await ferryMessage.getByRole('button', { name: 'Copier le message pour « École Ferry »' }).click();
   await expect(ferryMessage.locator('[data-handover="copie"]')).toHaveText('Message pour « École Ferry » copié : collez-le dans votre messagerie. Rien n’a été envoyé.');
   const clipboard = await app.evaluate(({ clipboard }) => clipboard.readText());
-  expect(clipboard).toContain('Marie Martin reprend, dans le projet « École Ferry », les actions suivantes :');
+  expect(clipboard).toContain('Marie Martin reprend, dans le projet « École Ferry », 1 action :');
   expect(clipboard).not.toContain('Fibre');
   await shot(page, 'mandat-l4-5-02-message', { hideNotifications: true });
   await dialog.getByRole('button', { name: 'Fermer' }).last().click();
@@ -129,7 +130,7 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   // 5. S12-d : la ligne de Marie Martin dit ce qu'elle reprend ; sa charge compte les deux actions.
   const marie = page.locator('tr[data-resource="Marie Martin"]');
   const taken = marie.locator('[data-portfolio="repris"]');
-  await expect(taken).toContainText('Actions de Paul : repris par Marie Martin — ');
+  await expect(taken).toContainText('2 actions de Paul reprises par Marie Martin — ');
   await expect(taken).toContainText('A-3 (École Ferry)');
   await expect(taken).toContainText('A-7 (École Jaurès)');
   await expect(page.locator('[data-detail="Marie Martin"] summary')).toContainText('École Ferry');

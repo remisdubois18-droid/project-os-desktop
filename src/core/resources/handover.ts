@@ -21,6 +21,7 @@
 import { designatedOn, designationFieldsOf } from '../access/designation';
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition, StateCategory } from '../contracts/method';
+import { personResolver, type PeopleDirectory } from '../people';
 import { OPEN_STATE_CATEGORIES } from '../domain/dashboard';
 import { findType, roleDate, stateCategory } from '../domain/method-model';
 import { projectWritable } from '../domain/project-writable';
@@ -75,10 +76,25 @@ export interface HandoverPart {
   percent: number;
 }
 
+/**
+ * Action dont le responsable est un **nom approchant** de la personne, regroupé avec elle par la charge (`personResolver` : autre écriture
+ * confirmée, espaces de bord) sans la désigner exactement : comptée et dite, jamais cochée ni réécrite.
+ */
+export interface HandoverClose {
+  projectId: string;
+  projectName: string;
+  itemId: string;
+  ref: string;
+  title: string;
+  /** Nom écrit dans le champ « responsable ». */
+  name: string;
+}
+
 export interface HandoverPlan {
   person: string;
   candidates: HandoverCandidate[];
   review: HandoverReview[];
+  close: HandoverClose[];
   skipped: HandoverSkipped[];
   parts: HandoverPart[];
 }
@@ -94,11 +110,19 @@ function openAction(def: MethodDefinition, item: Item): boolean {
   return OPEN.includes(stateCategory(def, item.typeKey, item.state));
 }
 
-/** Clé du champ « responsable » de l'élément, si sa valeur est exactement `person`. */
+/** `designatedOn` limité à un seul champ de l'élément (aucune autre comparaison que la sienne). */
+const designatedBy = (def: MethodDefinition, item: Item, key: string, person: string): boolean =>
+  Object.prototype.hasOwnProperty.call(item.fields, key) && designatedOn({ typeKey: item.typeKey, subject: { fields: { [key]: item.fields[key]! } } }, person, def);
+
+/**
+ * Clé du champ « responsable » (`roles.assignee`) si l'action est à reprendre : ce champ est un champ qui désigne (« personne »,
+ * `designationFieldsOf`), sa valeur est un nom seul (jamais une liste, qui serait écrasée) et `designatedOn` y désigne la personne.
+ * Un responsable de type texte n'est jamais repris (`designatedOn` ne le lit pas) : il est listé « à revoir dans la fiche ».
+ */
 function assigneeField(def: MethodDefinition, item: Item, person: string): string | null {
   const key = findType(def, item.typeKey)?.roles?.assignee;
-  if (!key || person === '') return null;
-  return item.fields[key] === person ? key : null;
+  if (!key || typeof item.fields[key] !== 'string') return null;
+  return designatedBy(def, item, key, person) ? key : null;
 }
 
 function skippedWhy(p: HandoverProjectInput['project']): HandoverSkipped['why'] {
@@ -106,9 +130,15 @@ function skippedWhy(p: HandoverProjectInput['project']): HandoverSkipped['why'] 
   return p.status === 'archived' ? 'archived' : 'closed';
 }
 
-/** Actions à reprendre, à revoir, non proposées, et parts de la personne, dans l'ordre des projets donnés puis des éléments. */
-export function handoverPlan(person: string, projects: readonly HandoverProjectInput[]): HandoverPlan {
-  const plan: HandoverPlan = { person, candidates: [], review: [], skipped: [], parts: [] };
+/**
+ * Actions à reprendre, à revoir, aux noms approchants, non proposées, et parts de la personne, dans l'ordre des projets donnés puis des éléments.
+ * `directory` : liste des personnes (`directoryOf`), pour reconnaître les noms approchants comme la charge partagée ; absente, seuls les espaces
+ * de bord sont reconnus.
+ */
+export function handoverPlan(person: string, projects: readonly HandoverProjectInput[], directory?: PeopleDirectory | null): HandoverPlan {
+  const plan: HandoverPlan = { person, candidates: [], review: [], close: [], skipped: [], parts: [] };
+  const resolver = personResolver(directory);
+  const who = resolver.canonical(person);
   for (const p of projects) {
     if (p.project.deletedAt) continue;
     const writable = projectWritable(p.project);
@@ -131,13 +161,22 @@ export function handoverPlan(person: string, projects: readonly HandoverProjectI
           field,
           due: roleDate(findType(p.def, item.typeKey), item.fields, 'due'),
         });
-      } else if (designatedOn({ typeKey: item.typeKey, subject: { fields: item.fields } }, person, p.def)) {
-        // Champs qui désignent (règle de `designationFieldsOf`) et qui citent la personne, par leur libellé.
-        const type = findType(p.def, item.typeKey)!;
-        const keys = (designationFieldsOf(p.def).get(item.typeKey) ?? []).filter((k) => citing(item.fields[k], person));
-        const fields = keys.map((k) => type.fields.find((f) => f.key === k)?.label ?? k);
-        plan.review.push({ projectId: p.project.id, projectName: p.project.name, itemId: item.id, ref: item.ref, title: item.title, fields });
+        continue;
       }
+      const type = findType(p.def, item.typeKey)!;
+      const base = { projectId: p.project.id, projectName: p.project.name, itemId: item.id, ref: item.ref, title: item.title };
+      const labelOf = (k: string) => type.fields.find((f) => f.key === k)?.label ?? k;
+      // Champs qui désignent (`designationFieldsOf`) où `designatedOn` cite la personne : autre champ « personne », ou responsable à plusieurs noms.
+      const citing = (designationFieldsOf(p.def).get(item.typeKey) ?? []).filter((k) => designatedBy(p.def, item, k, person));
+      const assigneeKey = type.roles?.assignee;
+      const written = assigneeKey ? item.fields[assigneeKey] : undefined;
+      const sameLine = typeof written === 'string' && who !== '' && resolver.canonical(written) === who;
+      const personField = assigneeKey !== undefined && (designationFieldsOf(p.def).get(item.typeKey) ?? []).includes(assigneeKey);
+      if (citing.length > 0) plan.review.push({ ...base, fields: citing.map(labelOf) });
+      // Responsable de type texte qui porte le nom : jamais réécrit (« Ce qui me concerne » ne le lit pas), à revoir dans la fiche.
+      else if (sameLine && !personField) plan.review.push({ ...base, fields: [labelOf(assigneeKey!)] });
+      // Nom approchant (autre écriture, espaces de bord) dans le champ « personne » du responsable : compté, jamais coché.
+      else if (sameLine) plan.close.push({ ...base, name: written });
     }
     if (!writable) {
       if (refs.length > 0) plan.skipped.push({ projectId: p.project.id, projectName: p.project.name, why: skippedWhy(p.project), refs });
@@ -150,9 +189,6 @@ export function handoverPlan(person: string, projects: readonly HandoverProjectI
   }
   return plan;
 }
-
-/** Même comparaison que `designatedOn` : égalité stricte, ou présence dans une valeur tableau. */
-const citing = (value: unknown, person: string): boolean => (Array.isArray(value) ? value.includes(person) : value === person);
 
 /** Champ réécrit : le seul champ « responsable », avec le nouveau nom. */
 export const handoverFields = (c: Pick<HandoverCandidate, 'field'>, to: string): Record<string, string> => ({ [c.field]: to });
@@ -174,7 +210,8 @@ export function refusalWhy(a: { deleted: boolean; stale: boolean; message: strin
   if (a.deleted) return REFUSED_DELETED;
   if (a.stale) return REFUSED_STALE;
   if (a.closed) return REFUSED_CLOSED;
-  if (/^Accès refusé/.test(a.message)) return REFUSED_RIGHT;
+  // Refus du contrôle des droits : « Accès refusé », « Opération refusée » (`core/access/decision.ts`), « Modification refusée » (`access/service.ts`).
+  if (/^(Accès|Opération|Modification) refusée? :/.test(a.message)) return REFUSED_RIGHT;
   return a.message;
 }
 
@@ -184,7 +221,25 @@ export const HANDOVER_INTRO =
   'Actions ouvertes dont la personne est responsable, dans les projets actifs que vous lisez. Seul le champ « responsable » est réécrit ; un seul « Annuler » défait la relève.';
 export const HANDOVER_NONE = 'Aucune action ouverte à reprendre dans les projets actifs que vous lisez.';
 
-export const takenOverText = (to: string): string => `repris par ${to}`;
+/** « reprise par … » pour une action, « reprises par … » pour plusieurs. */
+export const takenOverText = (to: string, count = 1): string => `${count > 1 ? 'reprises' : 'reprise'} par ${to}`;
+
+/** Légende de la liste : « 1 action de Paul à réaffecter », « 2 actions de Paul à réaffecter ». */
+export const candidatesLegend = (person: string, count: number): string => `${plural(count, 'action', 'actions')} de ${person} à réaffecter`;
+
+/** Ligne de la personne qui reprend : « 2 actions de Paul reprises par Marie Martin ». */
+export const takenOverLine = (from: string, to: string, count: number): string =>
+  `${plural(count, `action de ${from} reprise`, `actions de ${from} reprises`)} par ${to}`;
+
+/** Noms approchants, par nom écrit : « 1 action au nom approchant « Paul » : A-3 (École Ferry) — à revoir dans la fiche, non réaffectée. » */
+export function closeText(close: readonly HandoverClose[]): string[] {
+  const byName = new Map<string, HandoverClose[]>();
+  for (const c of close) byName.set(c.name, [...(byName.get(c.name) ?? []), c]);
+  return [...byName].map(
+    ([name, list]) =>
+      `${plural(list.length, 'action', 'actions')} au nom approchant « ${name} » : ${list.map((c) => `${c.ref} (${c.projectName})`).join(', ')} — à revoir dans la fiche, ${list.length > 1 ? 'non réaffectées' : 'non réaffectée'}.`,
+  );
+}
 
 export const reviewText = (r: HandoverReview, person: string): string =>
   `${r.ref} ${r.title} (${r.projectName}) : ${person} est cité dans ${r.fields.map((f) => `« ${f} »`).join(', ')} — à revoir dans la fiche, non réaffectée.`;

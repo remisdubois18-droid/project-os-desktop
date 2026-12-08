@@ -31,7 +31,7 @@ import { permissionFor } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { WorkloadScenarioDialog } from './WorkloadScenarioDialog';
 import { HandoverDialog, type HandoverDone } from './HandoverDialog';
-import { takenOverText } from '../../../core/resources/handover';
+import { takenOverLine } from '../../../core/resources/handover';
 
 function useSaveCapacity() {
   const toast = useToast();
@@ -317,7 +317,7 @@ function GroupTable({
                   {/* S12-d : la personne qui reprend voit ce qu'elle reprend sur sa ligne (dernière relève faite ici, jusqu'à « Annuler »). */}
                   {r.resource !== null && taken !== null && taken.to === r.resource && (
                     <span className="handover-taken muted small" data-portfolio="repris">
-                      Actions de {taken.from} : {takenOverText(taken.to)} — {taken.written.map((c) => `${c.ref} (${c.projectName})`).join(', ')}
+                      {takenOverLine(taken.from, taken.to, taken.written.length)} — {taken.written.map((c) => `${c.ref} (${c.projectName})`).join(', ')}
                     </span>
                   )}
                 </th>
