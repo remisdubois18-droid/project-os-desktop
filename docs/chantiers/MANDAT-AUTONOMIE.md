@@ -308,3 +308,14 @@ consigne versionnée (`docs/chantiers/mandat-autonomie/consignes/<code>.md`), et
   nom saisi à la main dans l'export anonymisé (l3-5 P2 ; `anonymize.ts` transféré de la zone close SAV-ANON-COURRIELS, aucune
   branche non intégrée ne le touche, SAV-FINALISATION ne l'a pas dans ses fichiers), cause de l'instabilité de `mandat-b1-console`.
 
+### 2026-12-08 — v4-suites : moment C, relance 1 et intégration, CH-338
+
+- Livrée par sa session (`f12164345`) : A à F, G (cause dans le produit). Relecture indépendante : « prête à intégrer » avec
+  P-D (rôles passés à la demande de décision), P-B et P-E (essais j2b et l3-5 accordés aux phrases voulues), P-G (`main.ts` :
+  l'état envoyé par la console ne lui est plus renvoyé) ; posés par la coordination, avec deux retouches de forme. Relance 1
+  (`consignes/v4-suites-relance1.md`, `aea84deeb`) : anonymisation sans remplacement en trop, export du tableau de bord quand
+  l'aperçu des droits échoue, règle exacte de l'écran pour le porteur cité ; livrée `a7e6ab174`.
+- Vérification : complète sur `81b092616` (unitaires 11 218, unit-web 4 982, intégration 10 147, e2e 176 sur 176, console de
+  séance 20 sur 20) ; après la relance, sur `a0a3944f2` : typecheck, unitaires 11 218, unit-web 4 982, intégration 10 154, e2e
+  17 sur 17 (v4-suites, j3b, j2b, l3-5, BAO-16, console de séance, écran public).
+
