@@ -135,7 +135,7 @@ function expectedId(projectId: string, viewKey: string, stateKey: string): strin
 
 describe('K-LIBRE : migration boards.0004_free_columns', () => {
   it('existe, après boards.0003_board_done, et rien n’a été retiré des trois premières', () => {
-    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', ID, 'boards.0005_archived_cards', 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates']);
+    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', ID, 'boards.0005_archived_cards', 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates', 'boards.0009_status_choice']);
   });
 
   it('projet à étapes avec réglages : colonnes, placements, limites, parité avec l’ancien affichage ; rien d’autre ne bouge', () => {
