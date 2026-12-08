@@ -16,6 +16,7 @@ import { DecisionRequestButton, DecisionRequestDialog, type DecisionRequestTarge
 import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
 import { readOnlyNote } from '../../../core/domain/project-writable';
+import { useReserveFollow } from '../../components/reserve-follow';
 
 /**
  * Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun.
@@ -139,6 +140,9 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
   const [error, setError] = useState<ApiError | null>(null);
   // Boutons absents quand le refus est certain (PIL-B, D-UC08-3) ; aucun bouton tant que les droits ne sont pas lus.
   const can = usePilotRights(project);
+  // Réserves de la clôture (mandat D-288, CH-RD) : un projet clôturé est en lecture, rien ne se crée (la phrase le dit) ; après
+  // réouverture, « Suivre ces réserves… » est offert dans l'historique.
+  const follow = useReserveFollow({ def: ctx.method?.definition, project, items: ctx.items, openItem: ctx.openItem });
   const o = overview.data;
   if (!o) return null;
   const kinds = closureKinds(o);
@@ -216,7 +220,8 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       )}
       {project.status === 'archived' && can && !can('projects.unarchive') && <NoRightNote>Vous n’avez pas le droit de sortir le projet des archives.</NoRightNote>}
       <h3>Décisions de clôture</h3>
-      <DecisionHistory decisions={o.decisions} label={() => 'clôture'} />
+      <DecisionHistory decisions={o.decisions} label={() => 'clôture'} follow={follow.summary} />
+      {follow.dialog}
       {closing && <ClosureDialog project={project} kinds={kinds} onClose={() => setClosing(false)} />}
       {requesting !== null && expected.data?.open === requesting && requestTarget && (
         <DecisionRequestDialog ctx={ctx} target={requestTarget} views={expected.data.views} roles={expected.data.roles} onClose={() => setRequesting(null)} />
