@@ -136,6 +136,8 @@ test('Q26 : après une diffusion, le Portefeuille et un document généré compt
   await expect(globalValue(page)).toHaveText('50 %');
   await expect(rowProgress(page)).toHaveText('50 % (2/4)');
   await expect(page.locator('[data-total="progress"] .portfolio-rule')).toContainText('Les éditions diffusées des points ne sont pas comptées');
+  await page.locator('[data-total="progress"] .portfolio-rule summary').click();
+  await page.locator('[data-total="progress"]').scrollIntoViewIfNeeded();
   await shot(page, 'mandat-l3-5c-01-portefeuille-inchange', { hideNotifications: true });
 
   // 3. Générer un bilan : mêmes nombres que le tableau de bord (le bilan lui-même est un document ouvert, compté des deux côtés).
