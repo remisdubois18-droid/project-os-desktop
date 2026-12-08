@@ -195,9 +195,14 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   await expect(choice).toContainText('Avec « Non »');
   await choice.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.locator('.kanban-mode')).toHaveAttribute('data-status-follow', 'non');
-  await dragCardToColumn(page, 'T-4', { name: 'À faire' });
+  // En « Non », T-4 (sans rangement) est revenue dans la colonne d'accueil « À faire » : l'aperçu l'avait dit.
   await expect.poll(() => cardsIn(page, 'À faire')).toContain('T-4');
   expect(await stateOf(page, t4.id)).toBe('en_cours');
+  // T-1 (« Terminée ») glissée vers « En cours » : rangée seulement, son statut ne change pas, aucun refus.
+  await dragCardToColumn(page, 'T-1', { name: 'En cours' });
+  await expect.poll(() => cardsIn(page, 'En cours')).toContain('T-1');
+  await expect(refusal(page)).toHaveCount(0);
+  expect(await stateOf(page, t1.id)).toBe('terminee');
   const states = await api<{ ref: string; state: string }[]>(page, 'items.list', { projectId });
   const historyBefore = await historyActions(page, projectId);
 
