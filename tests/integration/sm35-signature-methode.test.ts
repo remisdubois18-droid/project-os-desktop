@@ -14,7 +14,8 @@ import { recognizeSigner, retireSigner } from '../../src/backend/modules/project
 import { SIGNING_KEY } from '../../src/backend/modules/projectfile/signature';
 import { SIGNATURE_PHRASES } from '../../src/core/contracts/project-signature';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
-import { phasesMethod } from '../../src/core/methods/builtin';
+// Version figée (1.3.0) : l'empreinte « avant le lot » a été relevée avec elle ; la courante est la 1.4.0 (ch-rd-m, D-294 ; CH-342).
+import { phasesMethod_1_3_0 as phasesMethod } from '../../src/core/methods/builtin';
 import { definitionV2Essai, type DefinitionSouple } from '../helpers/journal-technique';
 import { call, spaceFingerprint } from './f3-montage';
 import { METHOD_KEY as V1_KEY } from './f1a-montage';
