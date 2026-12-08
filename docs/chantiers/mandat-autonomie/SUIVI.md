@@ -284,6 +284,7 @@ projet sélectionne ou refuse, chaque réserve suivie crée aussi une tâche au 
 |---|---|---|
 | l3-6 | Choisir, à la première utilisation du Kanban d'un projet, si déplacer une carte change le statut de l'action et l'avancement ; en « Oui », la carte suit la transition de la fiche (refus expliqué, carte en place) | L |
 | ch-rd | Après un jalon validé avec réserves : réserves préremplies, sélection, chacune suivie dans la Recette avec une tâche au Kanban, toutes liées ; « Annuler » | M |
+| ch-rd-m (D-294, après ch-rd) | Suivre les réserves d'un jalon dès une méthode fournie (« Méthode par phases », méthodes prêtes à l'emploi en nouvelle version), sans Studio ; projet existant : l'avis nomme la version qui a le type « Réserve » | L |
 
 **Reporté** : B-3 (modèle `.potx` de l'organisation, Q12, choix du stockage du diaporama).
 
