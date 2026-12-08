@@ -85,6 +85,7 @@ function readsOf(held: [Project, Item[]][], allLinks: Link[], opts: ReadOpts = {
     team: async () => team,
     people: async () => null,
     workload: async () => opts.workload ?? null,
+    workloadAfter: async () => null,
   };
 }
 
@@ -171,7 +172,7 @@ describe('mandat-l4-4 — fenêtre « Simuler un glissement »', () => {
     for (const t of ['0', '131', '2.5', '-3', '', 'trois', '1e2']) expect(parseSlipDays(t), t).toBeNull();
   });
 
-  it('issue rendue telle que le noyau la calcule : déplacements, fin de chaque projet, sources des liens, charge portée, « charge après glissement : non simulée ici »', async () => {
+  it('issue rendue telle que le noyau la calcule : déplacements, fin de chaque projet, sources des liens, charge portée, charge après glissement (plus « non simulée ici »)', async () => {
     const workload = {
       groups: [
         {
@@ -194,7 +195,9 @@ describe('mandat-l4-4 — fenêtre « Simuler un glissement »', () => {
     expect(html).toContain('lien posé dans le projet École Jaurès le 02/12/2026 par Camille Martin (fin → début, 0 j)');
     expect(html).toContain('data-slip-link="lien-2" data-slip-outcome="margin"');
     expect(html).toContain('Claire : 3 j portés par les éléments déplacés');
-    expect(html).toContain('<p data-slip="charge-apres">Charge après glissement : non simulée ici.</p>');
+    // Tranche l4-4b : la charge après glissement est simulée (essais `mandat-l4-4b-charge-ecran.test.ts`) ; la phrase « non simulée ici » a disparu.
+    expect(html).toContain('data-slip="charge-apres"');
+    expect(html).not.toContain('non simulée');
     for (const rule of SLIP_RULES) expect(html).toContain(rule.replace(/>/g, '&gt;'));
     expect(slipAnnouncement(false, outcome)).toBe(r.summary);
     expect(slipAnnouncement(true, outcome)).toBe('Simulation…');
