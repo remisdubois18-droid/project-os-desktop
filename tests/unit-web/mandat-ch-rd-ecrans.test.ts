@@ -205,9 +205,10 @@ describe('fenêtre « Suivre ces réserves ? »', () => {
 
 describe('déroulé ReserveFollowRun', () => {
   let seq = 0;
-  type Fake = { calls: { m: string; p: Record<string, unknown> }[]; fail: Record<string, ApiError | undefined> };
+  type Fake = { calls: { m: string; p: Record<string, unknown> }[]; fail: Record<string, ApiError | undefined>; items: Map<string, Item> };
+  /** Faux noyau : `items.get` rend l'élément tel qu'il est (révision changée par l'essai pour une modification). */
   const fake = (): Fake & { call: FollowCall } => {
-    const f: Fake = { calls: [], fail: {} };
+    const f: Fake = { calls: [], fail: {}, items: new Map() };
     const call = (async (m: string, p: Record<string, unknown>) => {
       f.calls.push({ m, p });
       const e = f.fail[m];
@@ -216,15 +217,20 @@ describe('déroulé ReserveFollowRun', () => {
         throw e;
       }
       seq += 1;
-      if (m === 'items.create')
-        return {
+      if (m === 'items.create') {
+        const it = {
           id: `i${seq}`,
           ref: p.typeKey === 'reserve' ? `RS-${seq}` : `A-${seq}`,
           rev: 1,
           typeKey: p.typeKey,
           title: p.title,
           fields: p.fields,
+          deletedAt: null,
         } as unknown as Item;
+        f.items.set(it.id, it);
+        return it;
+      }
+      if (m === 'items.get') return f.items.get(String(p.id));
       if (m === 'links.create') return { id: `l${seq}`, fromId: p.fromId, toId: p.toId, kind: p.kind } as unknown as Link;
       return {} as never;
     }) as FollowCall;
@@ -316,32 +322,50 @@ describe('déroulé ReserveFollowRun', () => {
     expect(f.calls.map((c) => c.m)).toEqual(['items.create', 'items.create', 'links.create', 'links.create']);
   });
 
-  it('« Annuler » : actions et réserves à la corbeille (révision de création), puis liens ; un élément modifié est gardé avec son lien', async () => {
+  it('« Annuler » : relecture, puis actions et réserves à la corbeille (révision de création), puis liens ; une action modifiée garde sa paire', async () => {
     const f = fake();
     const run = new rf.ReserveFollowRun(f.call);
     const done = await run.create(input());
-    const kept = done.rows[1]!.action!;
-    const call = (async (m: string, p: { id?: string }) => {
-      if (m === 'items.delete' && p.id === kept.id) throw new ApiError('CONFLICT', 'Modifié depuis.');
-      return (f.call as (m: string, p: unknown) => Promise<unknown>)(m, p);
-    }) as FollowCall;
-    (run as unknown as { call: unknown }).call = call;
+    const [r1, a1, r2, a2] = [done.rows[0]!.reserve!, done.rows[0]!.action!, done.rows[1]!.reserve!, done.rows[1]!.action!];
+    f.items.set(a2.id, { ...a2, rev: 2 });
     f.calls = [];
     const s = await run.undo();
     expect(s.phase).toBe('undone');
     expect(f.calls.map((c) => [c.m, c.p.id, c.p.rev])).toEqual([
-      ['items.delete', done.rows[0]!.action!.id, 1],
-      ['items.delete', done.rows[0]!.reserve!.id, 1],
-      ['items.delete', done.rows[1]!.reserve!.id, 1],
+      ['items.get', a1.id, undefined],
+      ['items.get', r1.id, undefined],
+      ['items.delete', a1.id, 1],
+      ['items.delete', r1.id, 1],
+      ['items.get', a2.id, undefined],
       ['links.delete', done.rows[0]!.link!.id, undefined],
     ]);
-    expect(s.undo!.kept.map((k) => [k.item.ref, k.why])).toEqual([[kept.ref, rf.KEPT_MODIFIED]]);
+    expect(s.undo!.kept.map((k) => k.why)).toEqual([rf.keptPair(r2, a2, a2)]);
     const html = renderToStaticMarkup(
       createElement(rf.FollowOutcome, { snapshot: s, canUndo: true, busy: false, onResume: () => undefined, onUndo: () => undefined }),
     );
-    expect(html).toContain('3 éléments mis à la corbeille (restaurables)');
+    expect(html).toContain('2 éléments mis à la corbeille (restaurables)');
     expect(html).toContain('1 lien retiré');
-    expect(html).toContain(`${kept.ref} : modifié depuis sa création, gardé avec son lien.`);
+    expect(html).toContain(`${r2.ref} et ${a2.ref} gardées : ${a2.ref} a été modifiée depuis, la paire reste avec son lien.`);
+  });
+
+  it('« Reprendre » n’est plus offert dès qu’une annulation a commencé', async () => {
+    const f = fake();
+    const run = new rf.ReserveFollowRun(f.call);
+    f.fail['links.create'] = new ApiError('INTERNAL', 'Coupure.');
+    let s = await run.create(input(['Une', 'Deux']));
+    expect(s.phase).toBe('stopped');
+    f.fail['items.delete'] = new ApiError('INTERNAL', 'Coupure.');
+    s = await run.undo();
+    expect(s.phase).toBe('stopped');
+    const html = renderToStaticMarkup(
+      createElement(rf.FollowOutcome, { snapshot: s, canUndo: true, busy: false, onResume: () => undefined, onUndo: () => undefined }),
+    );
+    expect(html).not.toContain('Relier à nouveau');
+    expect(html).not.toContain('Reprendre');
+    expect(html).toContain('>Annuler<');
+    const before = f.calls.length;
+    await run.resume();
+    expect(f.calls.length).toBe(before);
   });
 
   it('pendant les écritures : un compte rendu « en cours » (jamais une alerte) ; la fenêtre ne se ferme pas', async () => {
@@ -361,7 +385,7 @@ describe('déroulé ReserveFollowRun', () => {
     expect(html).not.toContain('role="alert"');
     // Fenêtre rouverte sur ce déroulé (gardé par l'écran) : la croix et Échap ne la ferment pas.
     const onClose = vi.fn();
-    const store = new Map([['d1', { run, lines: rf.draftLines('Une', []).lines, actionTypeKey: 'action' }]]);
+    rf.keepRun('p1', 'd1', { run, lines: rf.draftLines('Une', []).lines, actionTypeKey: 'action' });
     renderToStaticMarkup(
       createElement(rf.ReserveFollowDialog, {
         projectId: 'p1',
@@ -372,7 +396,6 @@ describe('déroulé ReserveFollowRun', () => {
         actionTypes: types.actionTypes,
         followed: [],
         onClose,
-        store,
       }),
     );
     state.captured.at(-1)!.onClose();
@@ -381,23 +404,38 @@ describe('déroulé ReserveFollowRun', () => {
     void pending;
   });
 
-  it('fenêtre rouverte après une panne : même déroulé, « Reprendre » offert, aucune ligne reproposée', async () => {
+  it('panne, écran démonté puis remonté (autre onglet, ou autre écran) : bouton gardé, fenêtre rouverte sur « Reprendre »', async () => {
     const f = fake();
-    f.fail['items.create'] = new ApiError('INTERNAL', 'Coupure.');
     const run = new rf.ReserveFollowRun(f.call);
-    await run.create(input(['Une']));
-    const store = new Map([['d1', { run, lines: rf.draftLines('Une', []).lines, actionTypeKey: 'action' }]]);
+    const d = decision({ id: 'd-remonte', reserves: 'Une' });
+    // La fenêtre a écrit : déroulé gardé (comme `ReserveFollowDialog` le fait au premier geste) ; l'action de « Une » échoue.
+    rf.keepRun('p1', d.id, { run, lines: rf.draftLines('Une', []).lines, actionTypeKey: 'action' });
+    let n = 0;
+    (run as unknown as { call: unknown }).call = (async (m: string, p: unknown) => {
+      if (m === 'items.create' && ++n === 2) throw new ApiError('INTERNAL', 'Coupure.');
+      return (f.call as (m: string, p: unknown) => Promise<unknown>)(m, p);
+    }) as unknown;
+    const s = await run.create({ ...input(['Une']), origin: decisionOrigin(d, 'x') });
+    expect(s.failed?.step).toBe('action');
+    const reserve = { ...s.rows[0]!.reserve!, projectId: 'p1', state: 'ouverte', fields: s.rows[0]!.reserve!.fields } as Item;
+    // Nouvel écran (nouveau montage de PhasesTab) : la ligne est « déjà suivie » par la réserve créée, mais le déroulé inachevé garde le bouton.
+    state.overview = { phases: [], current: null, milestoneLabel: null, checks: [], canApprove: false, derogable: false, decisions: [d], points: [] };
+    const tab = renderToStaticMarkup(
+      createElement(PhasesTab, {
+        ctx: { method: { definition: def }, project: { id: 'p1', status: 'active', rev: 1 } as Project, items: [reserve], openItem: () => undefined } as never,
+      }),
+    );
+    expect(tab).toContain('Suivre ces réserves…');
     const html = renderToStaticMarkup(
       createElement(rf.ReserveFollowDialog, {
         projectId: 'p1',
-        decision: decision(),
+        decision: d,
         place: 'x',
         origin,
         reserveType: types.reserveType,
         actionTypes: types.actionTypes,
         followed: [],
         onClose: () => undefined,
-        store,
       }),
     );
     expect(html).toContain('« Une » n’a pas abouti : Coupure.');
@@ -420,7 +458,7 @@ describe('déroulé ReserveFollowRun', () => {
     const html = renderToStaticMarkup(
       createElement(rf.FollowOutcome, { snapshot: s, canUndo: true, busy: false, onResume: () => undefined, onUndo: () => undefined }),
     );
-    expect(html).toContain('non retiré : Refusé.');
+    expect(html).toContain('non retirée : Refusé.');
     expect(html).toContain('>Annuler<');
     refuse = false;
     f.calls = [];
@@ -502,7 +540,7 @@ describe('PhasesTab, clôture : ouverture d’office, résumé, lecture seule', 
     expect(html).toContain('Réserves des décisions de jalon');
     expect(html).not.toContain('Pour suivre une de ces réserves jusqu’à sa levée, créez une réserve.');
     expect(html).toContain('« Suivre ces réserves… » fait de chaque ligne une réserve suivie');
-    expect(html).toMatch(/RS-1<\/button> \(ouverte\) — action <span><button[^>]*>A-7<\/button>/);
+    expect(html).toMatch(/RS-1<\/button> \(ouverte\) — 1 action : <span><button[^>]*>A-7<\/button>/);
     expect(html).toContain('Suivre ces réserves…');
     expect(state.decisions).toEqual([]);
     const other = renderToStaticMarkup(createElement(RecetteTab, { ctx: ctx({}, [], methodeSuivi('k', { description: false })) }));
