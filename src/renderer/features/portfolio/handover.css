@@ -1,0 +1,13 @@
+/* Relève d'une personne (mandat D-288, tranche l4-5) : feuille propre à la tranche ; `portfolio.css` n'est pas touchée (garde UI-SOMBRE). */
+.handover { display: flex; flex-direction: column; gap: 10px; }
+.handover-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.handover-list { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin: 0; }
+.handover-list label { display: block; padding: 2px 0; }
+.handover-outcome { margin: 0; padding-left: 18px; }
+.handover-flag { display: inline-block; font-size: 0.86rem; font-weight: 650; border-radius: 999px; padding: 0 8px; color: var(--warning); background: var(--warning-soft); border: 1px solid var(--warning-border); }
+.handover-warning { color: var(--warning); }
+.handover-error { color: var(--danger); }
+.handover-message { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.handover-message textarea { width: 100%; font-family: inherit; }
+.handover-taken { display: block; font-weight: normal; }
+.handover-message > button { align-self: flex-start; }

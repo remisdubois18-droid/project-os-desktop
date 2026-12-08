@@ -11,6 +11,8 @@
  * Mandat D-288, tranche l4-2 (L4.9-b, c, d, f, EXT-C-b) : « Simuler un arbitrage » sous chaque personne chargée ouvre la simulation (report,
  * réaffectation, reprise du retard) comparée à l'état actuel ; rien n'est écrit. À côté du reste en retard d'une personne, « Simuler la reprise cette
  * semaine » (EXT-C-b) ouvre la même fenêtre avec la reprise de tout son reste en retard déjà composée.
+ * Mandat D-288, tranche l4-5 (S12-a à S12-d) : « Relève… » sur la ligne de chaque personne, et « Relève d'une personne… » en tête (personne sans
+ * charge), ouvrent la relève d'une personne indisponible (`HandoverDialog`) ; après une relève, la ligne de la personne qui reprend le dit.
  */
 import { useState, type FormEvent } from 'react';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
@@ -28,6 +30,8 @@ import { NotApplicable, Rules, SourceLink } from './shared';
 import { permissionFor } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { WorkloadScenarioDialog } from './WorkloadScenarioDialog';
+import { HandoverDialog, type HandoverDone } from './HandoverDialog';
+import { takenOverText } from '../../../core/resources/handover';
 
 function useSaveCapacity() {
   const toast = useToast();
@@ -212,6 +216,8 @@ function GroupTable({
   projectCapacities,
   canEdit,
   onSimulate,
+  onHandover,
+  taken,
 }: {
   g: SharedWorkloadGroup;
   period: WorkloadPeriodKind;
@@ -219,6 +225,10 @@ function GroupTable({
   projectCapacities: ProjectCapacity[];
   canEdit: boolean;
   onSimulate: (resource: string, unit: string, catchUpLate?: boolean) => void;
+  /** Mandat D-288, tranche l4-5 : relève de la personne de la ligne. */
+  onHandover: (resource: string) => void;
+  /** Dernière relève faite depuis cet écran (dite sur la ligne de la personne qui reprend), `null` sans relève ou après « Annuler ». */
+  taken: HandoverDone | null;
 }) {
   const { save, error, busy } = useSaveCapacity();
   const periodWord = period === 'week' ? 'semaine' : 'mois';
@@ -297,6 +307,18 @@ function GroupTable({
                     <Button size="sm" data-portfolio="simuler" onClick={() => onSimulate(r.resource!, g.unit)} aria-label={`Simuler un arbitrage pour ${r.label} (${g.unit})`}>
                       Simuler un arbitrage
                     </Button>
+                  )}
+                  {/* Mandat D-288, tranche l4-5 (S12-a) : relève de la personne, même sans charge (ses actions sans charge comptent aussi). */}
+                  {r.resource !== null && (
+                    <Button size="sm" data-portfolio="releve" onClick={() => onHandover(r.resource!)} aria-label={`Relève de ${r.label} : réaffecter ses actions ouvertes`}>
+                      Relève…
+                    </Button>
+                  )}
+                  {/* S12-d : la personne qui reprend voit ce qu'elle reprend sur sa ligne (dernière relève faite ici, jusqu'à « Annuler »). */}
+                  {r.resource !== null && taken !== null && taken.to === r.resource && (
+                    <span className="handover-taken muted small" data-portfolio="repris">
+                      Actions de {taken.from} : {takenOverText(taken.to)} — {taken.written.map((c) => `${c.ref} (${c.projectName})`).join(', ')}
+                    </span>
                   )}
                 </th>
                 <td>
@@ -446,6 +468,9 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
   const [period, setPeriod] = useState<WorkloadPeriodKind>('week');
   // Mandat D-288, tranche l4-2 : personne et unité de la simulation ouverte (aucune écriture).
   const [simulated, setSimulated] = useState<{ resource: string; unit: string; catchUpLate: boolean } | null>(null);
+  // Mandat D-288, tranche l4-5 : relève ouverte (`person: null` : personne à choisir) et dernière relève faite depuis cet écran.
+  const [handover, setHandover] = useState<{ person: string | null } | null>(null);
+  const [taken, setTaken] = useState<HandoverDone | null>(null);
   const q = useQuery<SharedWorkload>(() => call('portfolio.workload', { period, includeClosed }), [period, includeClosed]);
   const w = q.data;
   // RES-PERS : la charge partagée regroupe par personne ; elle se relit quand la liste des personnes change (fusion confirmée ou défaite).
@@ -474,6 +499,10 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
           <option value="week">Semaine</option>
           <option value="month">Mois</option>
         </select>
+        {/* Mandat D-288, tranche l4-5 : relève d'une personne qui n'a pas de ligne (aucune charge, aucune capacité). */}
+        <Button size="sm" data-portfolio="releve-personne" onClick={() => setHandover({ person: null })}>
+          Relève d’une personne…
+        </Button>
       </div>
       <ErrorBanner error={q.error} />
       {!w ? (
@@ -518,6 +547,8 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
                 projectCapacities={projectCapacities}
                 canEdit={canEdit}
                 onSimulate={(resource, unit, catchUpLate) => setSimulated({ resource, unit, catchUpLate: catchUpLate === true })}
+                onHandover={(person) => setHandover({ person })}
+                taken={taken}
               />
             ))
           )}
@@ -545,6 +576,18 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
               // L4.9-c : personnes proposées pour une réaffectation, celles de l'unité que la charge partagée montre déjà (aucune lecture de plus).
               people={(w.groups.find((g) => g.unit === simulated.unit)?.resources ?? []).flatMap((r) => (r.resource !== null ? [r.resource] : []))}
               onClose={() => setSimulated(null)}
+            />
+          )}
+          {handover && (
+            <HandoverDialog
+              person={handover.person}
+              // Personnes proposées si la liste des personnes ne se lit pas : celles que la charge partagée montre déjà (aucune lecture de plus).
+              people={[...new Set(w.groups.flatMap((g) => g.resources.flatMap((r) => (r.resource !== null ? [r.resource] : []))))]}
+              onClose={() => setHandover(null)}
+              onDone={(d) => {
+                setTaken(d);
+                q.reload();
+              }}
             />
           )}
         </>
