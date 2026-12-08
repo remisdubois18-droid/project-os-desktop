@@ -99,6 +99,29 @@ import { MAIN_PART_NAME as NATIVE_MAIN_PART } from '../../../core/documents/word
 /** Type « document Word sans macros » (le seul que l'éditeur natif réécrit). */
 const NATIVE_DOCUMENT_MAIN = `application/vnd.openxmlformats-officedocument.wordprocessingml.${'document'}` + '.main+xml';
 import { stripOutboundCopy } from './pptx-outbound';
+// D-288 (Doc-G, ajout) : modification ciblée d'une présentation ou d'un classeur reçus (adaptateurs PPTX et XLSX).
+import { editNativeSlides, nativePresentationEntries, readNativeSlides } from './pptx';
+import { editNativeWorkbook, nativeWorkbookEntries, readNativeWorkbook } from './xlsx';
+/** D-288 (Doc-G) : extensions modifiées dans Project OS par réécriture ciblée (le DOCX garde l'éditeur par blocs de Doc-A). */
+const NATIVE_OFFICE = new Set(['.pptx', '.xlsx']);
+/** Variantes qui ne se modifient pas dans Project OS : macros jamais touchées, modèles et diaporamas gardés pour leur usage. */
+const NATIVE_KEPT: Record<string, string> = {
+  '.pptm': 'Une présentation avec macros (.pptm)',
+  '.xlsm': 'Un classeur avec macros (.xlsm)',
+  '.docm': 'Un document avec macros (.docm)',
+  '.potx': 'Un modèle de présentation (.potx)',
+  '.xltx': 'Un modèle de classeur (.xltx)',
+  '.dotx': 'Un modèle de document (.dotx)',
+  '.ppsx': 'Un diaporama (.ppsx)',
+};
+/** Motif dit pour une version qui ne se modifie pas dans Project OS à cause de son format. */
+function nativeFormatRefusal(fileName: string): string {
+  // Présentation ou classeur arrivés sur un chemin réservé au DOCX (impression PDF sans convertisseur, lecture en blocs) : motif juste.
+  if (NATIVE_OFFICE.has(extname(fileName).toLowerCase())) return 'cette opération ne vaut que pour un document Word (.docx) ; pour une présentation ou un classeur, utilisez « Exporter en PDF… » (LibreOffice) ou « Exporter une copie… ».';
+  const kept = NATIVE_KEPT[extname(fileName).toLowerCase()];
+  if (kept) return `${kept} ne se modifie pas dans Project OS. Utilisez « Ouvrir pour modifier » pour ce fichier.`;
+  return 'Seuls un document Word (.docx), une présentation PowerPoint (.pptx) et un classeur Excel (.xlsx) se modifient dans Project OS. Utilisez « Ouvrir pour modifier » pour ce fichier.';
+}
 import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import type { z } from 'zod';
@@ -4101,7 +4124,7 @@ export class DocumentService {
     const row = versionId ? rows.find((r) => r.id === versionId) : rows[rows.length - 1];
     const v = this.versionFile(documentId, versionId);
     const file = { path: v.path, version: v.version, fileName: v.fileName, id: row!.id };
-    if (extname(v.fileName).toLowerCase() !== '.docx') return { file, refusal: 'Seul un document Word (.docx) se modifie dans Project OS. Utilisez « Ouvrir pour modifier » pour ce fichier.' };
+    if (extname(v.fileName).toLowerCase() !== '.docx') return { file, refusal: nativeFormatRefusal(v.fileName) };
     const size = statSync(v.path).size;
     if (size > NATIVE_LIMITS.fileBytes) return { file, refusal: `Ce document dépasse ${NATIVE_LIMITS.fileBytes / 1024 / 1024} Mio : il se modifie dans l’éditeur du poste (« Ouvrir pour modifier »).` };
     try {
@@ -4117,11 +4140,48 @@ export class DocumentService {
     }
   }
 
+  /**
+   * D-288 (Doc-G) : paquet d'une version `.pptx` ou `.xlsx` pour la modification ciblée : empreinte contrôlée (`versionFile`),
+   * taille bornée (`NATIVE_LIMITS.fileBytes`) avant toute lecture, type principal « sans macros » exigé par l'adaptateur. Un
+   * refus est rendu comme raison (`refusal`), comme pour `nativeSource` (réservée au DOCX).
+   */
+  private nativeOffice(documentId: string, versionId?: string): { file: { path: string; version: number; fileName: string; id: string }; kind: 'pptx' | 'xlsx'; entries?: Entry[]; refusal: string | null } {
+    const rows = this.versionRows(documentId);
+    const row = versionId ? rows.find((r) => r.id === versionId) : rows[rows.length - 1];
+    const v = this.versionFile(documentId, versionId);
+    const file = { path: v.path, version: v.version, fileName: v.fileName, id: row!.id };
+    const kind = extname(v.fileName).toLowerCase() === '.pptx' ? 'pptx' : 'xlsx';
+    const what = kind === 'pptx' ? 'Cette présentation' : 'Ce classeur';
+    if (statSync(v.path).size > NATIVE_LIMITS.fileBytes) return { file, kind, refusal: `${what} dépasse ${NATIVE_LIMITS.fileBytes / 1024 / 1024} Mio : utilisez « Ouvrir pour modifier » (éditeur du poste).` };
+    try {
+      return { file, kind, entries: kind === 'pptx' ? nativePresentationEntries(v.path) : nativeWorkbookEntries(v.path), refusal: null };
+    } catch (e) {
+      if (!PosError.is(e)) throw e;
+      return { file, kind, refusal: `Ce fichier ne peut pas être modifié dans Project OS : ${e.message} Utilisez « Ouvrir pour modifier ».` };
+    }
+  }
+
   /** `documents.readNative` : blocs d'une version (dernière par défaut) ; lecture seule. */
   readNative(p: { documentId: string; versionId?: string | undefined }): NativeDocument {
     const c = this.docContext(p.documentId);
-    const src = this.nativeSource(p.documentId, p.versionId);
     const latest = this.nextVersion(p.documentId) - 1;
+    // D-288 (Doc-G) : présentation ou classeur reçus ; `blocks` vide, diapositives ou feuilles, pertes dites.
+    // Extension lue sur la ligne de version (relance 1) : le fichier n'est contrôlé (haché) qu'une fois, par la lecture qui suit.
+    const rows = this.versionRows(p.documentId);
+    const row = p.versionId ? rows.find((r) => r.id === p.versionId) : rows[rows.length - 1];
+    if (row && NATIVE_OFFICE.has(extname(row.file_name).toLowerCase())) {
+      const src = this.nativeOffice(p.documentId, p.versionId);
+      const head = { documentId: p.documentId, versionId: src.file.id, version: src.file.version, latestVersion: latest, fileName: src.file.fileName, title: c.item.title };
+      if (!src.entries) return { ...head, editable: false, refusal: src.refusal, blocks: [] };
+      try {
+        const read = src.kind === 'pptx' ? readNativeSlides(src.entries) : readNativeWorkbook(src.entries);
+        return { ...head, editable: true, refusal: null, blocks: [], ...('slides' in read ? { slides: read.slides } : { sheets: read.sheets }), losses: read.losses };
+      } catch (e) {
+        if (!PosError.is(e)) throw e;
+        return { ...head, editable: false, refusal: `Ce fichier ne peut pas être modifié dans Project OS : ${e.message} Utilisez « Ouvrir pour modifier ».`, blocks: [] };
+      }
+    }
+    const src = this.nativeSource(p.documentId, p.versionId);
     const head = { documentId: p.documentId, versionId: src.file.id, version: src.file.version, latestVersion: latest, fileName: src.file.fileName, title: c.item.title };
     if (!src.package) return { ...head, editable: false, refusal: src.refusal, blocks: [] };
     return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(src.package.body) };
@@ -4149,7 +4209,7 @@ export class DocumentService {
    * `CONFLICT`, à réessayer). Le fichier est le paquet de la version de départ dont seule la partie principale est réécrite
    * (`applyNativeEdits`) ; texte de recherche lu par l'adaptateur DOCX.
    */
-  saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined }): DocumentDetail {
+  saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined; slides?: { part: string; paragraph: number; text: string }[] | undefined; cells?: { sheet: string; ref: string; value: string }[] | undefined }): DocumentDetail {
     const written: string[] = [];
     try {
       // Copie de travail relue (refus si elle est illisible, verrouillée par un éditeur) : elle sera remplacée par la version.
@@ -4158,8 +4218,13 @@ export class DocumentService {
       this.inOneInstant(() => {
         const c = this.docContext(p.documentId);
         this.assertDocWritable(c);
-        if (!c.details || extname(c.details.working_path).toLowerCase() !== '.docx') {
-          throw new PosError('VALIDATION', 'Ce document n’est pas un document Word (.docx) : il ne se modifie pas dans Project OS.');
+        const ext = c.details ? extname(c.details.working_path).toLowerCase() : '';
+        if (!c.details || (ext !== '.docx' && !NATIVE_OFFICE.has(ext))) {
+          throw new PosError('VALIDATION', 'Ce document n’est ni un document Word (.docx), ni une présentation PowerPoint (.pptx), ni un classeur Excel (.xlsx) : il ne se modifie pas dans Project OS.');
+        }
+        // D-288 (Doc-G) : une seule forme de demande par format ; rien n'est écrit sinon.
+        if (ext === '.docx' ? p.slides !== undefined || p.cells !== undefined : p.blocks.length > 0 || (ext === '.pptx' ? p.cells !== undefined : p.slides !== undefined)) {
+          throw new PosError('VALIDATION', `Demande incohérente pour ce ${ext === '.docx' ? 'document Word' : ext === '.pptx' ? 'fichier de présentation' : 'classeur'} : rien n’a été enregistré.`);
         }
         if (releve) {
           throw new PosError('CONFLICT', 'La copie de travail de ce document vient d’être modifiée hors de Project OS (éditeur du poste) : rien n’a été enregistré. Votre brouillon est gardé à l’écran : enregistrez-le de nouveau ; la modification faite hors de Project OS sera d’abord enregistrée comme version à part.', { baseVersion: p.baseVersion });
@@ -4180,12 +4245,22 @@ export class DocumentService {
         if (sourceNumber > latest) throw new PosError('VALIDATION', `La version de départ ${sourceNumber} n’existe pas : rien n’a été enregistré.`);
         const sourceRow = this.versionRows(c.item.id).find((r) => Number(r.version) === sourceNumber);
         if (!sourceRow) throw new PosError('NOT_FOUND', `La version ${sourceNumber} est introuvable : rien n’a été enregistré.`);
-        const src = this.nativeSource(c.item.id, sourceRow.id);
-        if (!src.package) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
-        const { entries, main, doc, body } = src.package;
-        const xml = nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks));
-        const content = packageBytes(entries.map((e) => (e === main ? { name: e.name, data: encodeLike(e, xml) } : e)), ['[Content_Types].xml']);
-        const text = this.nativeText(content);
+        let content: Buffer;
+        if (ext === '.docx') {
+          const src = this.nativeSource(c.item.id, sourceRow.id);
+          if (!src.package) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
+          const { entries, main, doc, body } = src.package;
+          const xml = nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks));
+          content = packageBytes(entries.map((e) => (e === main ? { name: e.name, data: encodeLike(e, xml) } : e)), ['[Content_Types].xml']);
+        } else {
+          // D-288 (Doc-G) : paquet de la version de départ dont seules les parties touchées sont réécrites (adaptateur).
+          if (extname(sourceRow.file_name).toLowerCase() !== ext) throw new PosError('VALIDATION', `La version ${sourceNumber} n’est pas un fichier ${ext} : rien n’a été enregistré.`);
+          const src = this.nativeOffice(c.item.id, sourceRow.id);
+          if (!src.entries) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
+          const edited = ext === '.pptx' ? editNativeSlides(src.entries, p.slides ?? []) : editNativeWorkbook(src.entries, p.cells ?? []);
+          content = packageBytes(edited, ['[Content_Types].xml']);
+        }
+        const text = this.nativeText(content, ext);
         const origin = sourceNumber === latest ? 'Modifiée dans Project OS' : `Modifiée dans Project OS à partir de la version ${sourceNumber}`;
         const plans: VersionPlan[] = [this.planFileVersion(c.item, c.details, content, 'imported', text, [origin, p.note].filter(Boolean).join(' — '), next)];
         this.declareVersions(c.project.id, c.item.id, plans);
@@ -4200,11 +4275,14 @@ export class DocumentService {
     }
   }
 
-  /** Texte de recherche d'un paquet écrit par l'éditeur natif : lu par l'adaptateur DOCX (règle de `textOf`), depuis une copie temporaire. */
-  private nativeText(content: Buffer): string {
+  /**
+   * Texte de recherche d'un paquet écrit par l'éditeur natif : lu par l'adaptateur de son format (règle de `textOf`), depuis une
+   * copie temporaire qui porte l'extension de la version (D-288, Doc-G : `.docx`, `.pptx` ou `.xlsx`).
+   */
+  private nativeText(content: Buffer, ext: string): string {
     const dir = mkdtempSync(join(tmpdir(), 'pos-natif-'));
     try {
-      const file = join(dir, 'version.docx');
+      const file = join(dir, `version${ext}`);
       writeFileSync(file, content);
       return this.textOf(file);
     } finally {

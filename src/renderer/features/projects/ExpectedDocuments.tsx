@@ -4,9 +4,14 @@
  * crée l'élément qui le porte. Un document est « fourni » quand un élément qui le porte est dans un état de catégorie « fait » :
  * « Abandonné », « Annulé », la coche du tableau et l'archivage d'une carte ne comptent jamais (ARB-I-09). Quand la méthode exige
  * davantage (mandat D-288, L2.4 : pièce, version identifiée, visas nominatifs), la ligne dit ce qui manque et où le fournir, par la
- * même règle que le passage (`carrierEvidence`), sur les faits que le compte lit.
+ * même règle que le passage (`carrierEvidence`), sur les faits que le compte lit. Tranche j2b (D-291, Q23) : pour un tel document, la
+ * ligne dit aussi combien de sections restent « à rédiger » dans la version qui fait preuve (sinon la version courante) ; ce nombre
+ * informe, il ne bloque rien ; une version illisible (refus, panne, fichier qui n'est pas un DOCX) n'en dit rien.
  */
 import { useState } from 'react';
+import type { DocumentDetail, DocumentVersion } from '../../../core/contracts/api/documents';
+import type { Deliverable } from '../../../core/contracts/method-v2';
+import { sectionsToWriteOf, sectionsToWriteText } from '../../../core/documents/sources';
 import { interpretMethod } from '../../../core/domain/method-reader';
 import type { Item } from '../../../core/contracts/entities';
 import type { ExpectedObligationView } from '../../../core/contracts/entities';
@@ -20,6 +25,7 @@ import {
   evidenceOf,
   needsDocumentFacts,
   needsVisaFacts,
+  RESERVES_EXCLUDED_LABEL,
   VISA_TARGET_LABELS,
   type DeliverableStatus,
   type DocumentEvidenceFacts,
@@ -29,6 +35,7 @@ import {
 import { projectWritable } from '../../../core/domain/project-writable';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { callIfAllowed } from '../../components/permissions';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
@@ -56,6 +63,7 @@ const WHERE: Record<EvidenceGapKind, string> = {
   review: 'examinez la dernière version puis validez-la depuis la fiche du document',
   role: 'nommez la personne dans « Rôles du projet »',
   visa: 'ouvrez un circuit de visa sur cette version dans la fiche du document (encart « Visas »)',
+  reserves: 'faites changer le visa en « Favorable » dans l’encart « Visas » de la fiche du document (l’ancien visa reste dans l’historique)',
 };
 export function whereToProvide(kinds: readonly EvidenceGapKind[]): string {
   return [...new Set(kinds)].map((k) => WHERE[k]).join(' ; ');
@@ -65,7 +73,55 @@ export function whereToProvide(kinds: readonly EvidenceGapKind[]): string {
 export function evidenceWords(s: DeliverableStatus, roleLabel: (key: string) => string): string {
   const e = evidenceOf(s.obligation.deliverable);
   if (e.level !== 'visa') return EVIDENCE_LABELS[e.level];
-  return `${EVIDENCE_LABELS.visa} (${e.visaRoles.map(roleLabel).join(', ')}) ${VISA_TARGET_LABELS[e.visaOf]}`;
+  const reserves = e.reserves === 'excluded' ? ` — ${RESERVES_EXCLUDED_LABEL}` : '';
+  return `${EVIDENCE_LABELS.visa} (${e.visaRoles.map(roleLabel).join(', ')}) ${VISA_TARGET_LABELS[e.visaOf]}${reserves}`;
+}
+
+/**
+ * Sections « à rédiger » d'une version (tranche j2b, D-291 Q23) : lue par `documents.readNative` sous l'aperçu des droits
+ * (`callIfAllowed` : aucun appel refusé ni refus inscrit), pour une version `.docx` intacte seulement. Refus, panne, fichier altéré
+ * ou qui n'est pas un DOCX : `null`, rien n'est dit (jamais 0). Lue aussi par l'encart « Visas ».
+ */
+export async function readSectionsToWrite(projectId: string, documentId: string, version: Pick<DocumentVersion, 'id' | 'fileName' | 'intact'> | undefined): Promise<number | null> {
+  if (!version || !version.intact || !version.fileName.toLowerCase().endsWith('.docx')) return null;
+  try {
+    return sectionsToWriteOf(await callIfAllowed('documents.readNative', { documentId, versionId: version.id }, projectId));
+  } catch {
+    return null;
+  }
+}
+
+/** Nombre de sections « à rédiger » d'un porteur : version courante, et versions lues (absente : rien à dire). */
+export interface CarrierSections {
+  current: number | null;
+  counts: Map<number, number>;
+}
+
+/**
+ * Lecture du nombre de sections pour les porteurs dont la fiche a été lue (j2b, relance 1 : requête à part de « Documents à
+ * fournir ») : la version courante (montrée tant que la preuve n'est pas faite) et la version validée seulement si elle peut faire
+ * preuve (niveau « version », ou visas de la version validée). Une lecture refusée ou impossible ne dit rien.
+ */
+export async function readCarrierSections(
+  projectId: string,
+  wanted: readonly Pick<Deliverable, 'id' | 'evidence'>[],
+  carriers: readonly Pick<Item, 'id' | 'methodElement'>[],
+  details: ReadonlyMap<string, Pick<DocumentDetail, 'currentVersion' | 'lastValidatedVersion' | 'versions'>>,
+): Promise<Map<string, CarrierSections>> {
+  const out = new Map<string, CarrierSections>();
+  for (const i of carriers) {
+    const detail = details.get(i.id);
+    if (!detail) continue;
+    const byValidated = wanted.some((d) => d.id === i.methodElement && (evidenceOf(d).level === 'version' || (evidenceOf(d).level === 'visa' && evidenceOf(d).visaOf === 'validated')));
+    const counts = new Map<number, number>();
+    for (const n of new Set([detail.currentVersion, byValidated ? detail.lastValidatedVersion : null])) {
+      if (n === null) continue;
+      const count = await readSectionsToWrite(projectId, i.id, detail.versions.find((v) => v.version === n));
+      if (count !== null) counts.set(n, count);
+    }
+    out.set(i.id, { current: detail.currentVersion, counts });
+  }
+  return out;
 }
 
 /** « Obligatoire » ou « Facultatif » selon l'obligation effective, jamais la valeur de la méthode seule. */
@@ -102,6 +158,8 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
   const facts = useQuery(
     async () => {
       const out = new Map<string, DocumentEvidenceFacts>();
+      // Tranche j2b : versions de chaque porteur, gardées pour la lecture du nombre de sections (requête à part, plus bas).
+      const details = new Map<string, Pick<DocumentDetail, 'currentVersion' | 'lastValidatedVersion' | 'versions'>>();
       for (const i of carriers) {
         const visas = wanted.some((d) => d.id === i.methodElement && needsVisaFacts(d));
         try {
@@ -109,19 +167,29 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
           let circuits: Awaited<ReturnType<typeof readCircuits>> | undefined;
           if (visas) circuits = await readCircuits(i.id);
           out.set(i.id, evidenceFactsOf(detail, circuits));
+          details.set(i.id, detail);
         } catch {
           // Pièce illisible pour ce compte (ou pas encore de fichier géré) : aucun fait, la preuve n'est pas faite.
         }
       }
-      return out;
+      return { documents: out, details };
     },
     [factsKey, ctx.project.rev],
+    (n) => n.some((x) => x.projectId === ctx.project.id),
+  );
+  // Tranche j2b, relance 1 : le nombre de sections « à rédiger » se lit dans une requête à part, après les faits de la preuve ;
+  // l'état de la preuve s'affiche sans l'attendre, et un échec de cette lecture ne dit rien.
+  const details = wanted.length > 0 ? facts.data?.details : undefined;
+  const versionsKey = details ? [...details].map(([id, d]) => `${id}:${d.versions.map((v) => `${v.id}${v.intact ? '' : '!'}`).join('.')}:${d.currentVersion}:${d.lastValidatedVersion}`).join(',') : '';
+  const sectionCounts = useQuery(
+    () => (details ? readCarrierSections(ctx.project.id, wanted, carriers, details) : Promise.resolve(new Map<string, CarrierSections>())),
+    [versionsKey, ctx.project.rev],
     (n) => n.some((x) => x.projectId === ctx.project.id),
   );
   const roles = overview.data?.roles ?? [];
   const sources: EvidenceSources | undefined = wanted.length > 0 && facts.data
     ? {
-        documents: facts.data,
+        documents: facts.data.documents,
         role: (key) => {
           const r = roles.find((x) => x.key === key);
           return { key, label: r?.label ?? roleLabel(key), person: r?.person ?? null, accountId: r?.accountId ?? null };
@@ -136,6 +204,14 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
     return (ctx.method.definition.projectRoles ?? []).find((r) => r.key === key)?.label ?? key;
   }
   const itemOf = (id: string) => ctx.items.find((i) => i.id === id);
+  /** Sections « à rédiger » de la version qui fait preuve, sinon de la version courante (j2b) ; rien si le nombre n'est pas lu. */
+  const sectionsLine = (s: DeliverableStatus, carrierId: string | undefined): string | null => {
+    const id = s.evidence.proof?.itemId ?? carrierId;
+    const read = id ? sectionCounts.data?.get(id) : undefined;
+    if (!read) return null;
+    const version = s.evidence.proof?.version ?? read.current;
+    return version === null ? null : sectionsToWriteText(read.counts.get(version), version);
+  };
   const writable = projectWritable(ctx.project);
 
   const create = async (s: DeliverableStatus) => {
@@ -164,6 +240,7 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
           const carrier = itemOf(s.providedIds[0] ?? s.openCarrierIds[0] ?? '');
           const level = s.evidence.level;
           const gaps = s.evidence.gaps;
+          const sections = level !== 'state' ? sectionsLine(s, carrier?.id) : null;
           return (
             <li key={d.id} className="cockpit-entry" data-expected-document={s.provided ? 'provided' : 'missing'} data-evidence-level={level}>
               <span>
@@ -220,6 +297,12 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
                   )}
                 </>
               )}
+              {sections ? (
+                <span className="small muted" data-sections-to-write>
+                  {' '}
+                  — {sections} (pour information : le jalon n’en dépend pas)
+                </span>
+              ) : null}
             </li>
           );
         })}

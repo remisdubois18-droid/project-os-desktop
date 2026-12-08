@@ -7,12 +7,16 @@
  * viennent de ce point seul (`report.get` : valeurs figées réduites au lecteur, `pointCommunicationContext`, le même chemin que
  * les exports) : rien du jour, rien d'un autre point. Point disparu ou illisible : parties « à compléter », jamais le dernier point
  * à sa place. Sans choix, l'onglet garde son comportement : valeurs du jour et dernier point (`report.latest`).
+ *
+ * MANDAT-AUTONOMIE, tranche l3-5 (D-291 Q26, D-290 Q13) : l'avancement du jour ne compte pas les éditions diffusées hors de la méthode ;
+ * sur un point choisi, les retards gardent le nom de leur responsable : la relance de ce responsable est proposée.
  */
 import { useMemo } from 'react';
 import { buildCommunicationContext, type CommunicationContext, type ContextMinutes, type ContextRisk } from '../../../core/communications';
 import type { ReportContextValues, ReportFrozen, ReportSnapshotItem } from '../../../core/contracts/api/reports';
 import { computeCockpit } from '../../../core/domain/cockpit';
 import { frozenCockpit, pointCommunicationContext } from '../../../core/reports';
+import { editionIdsOf, editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { toIsoDate } from '../../../core/domain/dates';
 import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { call } from '../../api/client';
@@ -121,7 +125,6 @@ export function useCommunicationContext(
   chosen: ChosenPointState | null = null,
 ) {
   const today = toIsoDate(new Date());
-  const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today), [ctx.method.definition, ctx.items, today]);
   const profile = useQuery(() => call('profile.get'), []);
   const projectId = ctx.project.id;
   // Jours de travail (CAL-e) : « N jours de travail de retard » compte avec les jours de la personne responsable, sinon de l'équipe. Droit lu, puis lecture
@@ -205,6 +208,26 @@ export function useCommunicationContext(
     [projectId, choosing],
     (n) => n.some((x) => x.projectId === projectId && (x.entityKind === 'report' || x.entityKind === 'item')),
   );
+  // Tranche l3-5 (D-291 Q26) : avancement du jour sans les éditions diffusées des points qui ne portent aucun document attendu par la
+  // méthode (même règle que le tableau de bord, `editionsOutOfProgress`) ; lecture permise seulement, en échec : rien n'est retiré.
+  // Relecture (constat 6) : sur un point choisi, l'avancement vient de ses valeurs figées : rien à lire.
+  const editions = useQuery(
+    async (): Promise<string[]> => {
+      if (choosing) return [];
+      try {
+        return [...editionIdsOf((await callIfAllowed('report.list', { projectId }, projectId)) ?? [])].sort();
+      } catch {
+        return [];
+      }
+    },
+    [projectId, choosing],
+    (n) => n.some((x) => x.projectId === projectId && x.entityKind === 'report'),
+  );
+  const editionKey = (editions.data ?? []).join('\n');
+  const cockpit = useMemo(
+    () => computeCockpit(ctx.method.definition, ctx.items, today, editionsOutOfProgress(ctx.method.definition, ctx.items, editionKey ? editionKey.split('\n') : [])),
+    [ctx.method.definition, ctx.items, today, editionKey],
+  );
   // Pendant la lecture du point choisi : point vide (« à compléter »), jamais les valeurs du jour à sa place.
   const point: ChosenPoint | null = chosen ? chosen.point : null;
 
@@ -232,7 +255,8 @@ export function useCommunicationContext(
       report: choosing ? null : (report.data?.latest ?? null),
     });
   }, [calendarOf, ctx.project.name, ctx.project.code, ctx.project.currentPhase, today, profile.data, cockpit, choice.assignee, needs.risks, needs.minutes, risks.data, detail.data, report.data, point]);
-  // Relance d'un responsable : sur le point choisi, les retards de ce jour-là (sans nom gardé) ; sinon ceux du jour.
+  // Relance d'un responsable : sur le point choisi, les retards de ce jour-là (avec le nom figé de leur responsable depuis la tranche
+  // l3-5 ; aucun pour un point plus ancien) ; sinon ceux du jour.
   const shownCockpit = useMemo(() => (point ? (point.frozen ? { ...cockpit, ...frozenCockpit(point.frozen, point.snapshot) } : { ...cockpit, overdue: [], blocked: [], pendingDecisions: [] }) : cockpit), [point, cockpit]);
 
   return { context, cockpit: shownCockpit, published, meetingId, minutesLoading: needs.minutes && (meetings.loading || detail.loading) };

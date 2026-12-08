@@ -14,7 +14,8 @@
  * - L3.8-h : un point sans valeurs figées est dit « historique incomplet » ; rien n'est complété avec la date du jour.
  * - Relecture du 2026-12-07 : R1, les parties qu'un auteur à la lecture partielle ne pouvait pas voir entières (`incompleteParts`)
  *   restent « à compléter » pour tout lecteur, et `AUTHOR_PARTIAL_SCOPE` le dit (sur le modèle de la mention m6 du budget) ; R5,
- *   aucun nom n'est gardé : ni « retards du responsable », ni colonne « Responsable » au diaporama d'un point.
+ *   aucun nom n'est gardé : ni « retards du responsable », ni colonne « Responsable » au diaporama d'un point. Tranche l3-5 (D-290
+ *   Q13) : le responsable de chaque retard est désormais figé ; ces deux sorties reviennent pour les points qui le gardent.
  *
  * MANDAT-AUTONOMIE, tranche l3-4 (D-288 ; L3.7-b, L3.8-d, S31, L2bis-B9) :
  * - `committeeIndicators` est la **seule** fonction qui met en indicateurs de comité (valeur, unité, date d'arrêté, règle,
@@ -210,6 +211,8 @@ export function readableFrozen(
     incompleteParts: f.incompleteParts,
     ...measures,
     ...(pieces === undefined ? {} : { pieces }),
+    // Tranche l3-5 : éléments retirés de l'avancement, réduits à ceux que le lecteur lit (son recompte ne lit que ceux-là).
+    ...(f.progressExcluded === undefined ? {} : { progressExcluded: f.progressExcluded.filter((id) => readable.has(id)) }),
     // Seulement si un élément du cliché a disparu de sa liste (supprimé depuis le point) : sinon les comptes réduits sont les mêmes
     // et la réponse reste celle d'avant.
     ...(whole && whole.snapshot.some((x) => !readable.has(x.id)) ? { wholeProgress: countedProgress(f, whole.snapshot) } : {}),
@@ -234,13 +237,27 @@ export function readableAnnex(a: ReportAnnex, readable: ReadonlySet<string>, who
 /** Éditions diffusées supprimées depuis (tranche l3-4b) : « 1 édition supprimée », sans titre. */
 export const removedEditionsText = (n: number) => plural(n, 'édition supprimée', 'éditions supprimées');
 
-/** Éléments terminés par type du point, comptés sur un cliché (règle unique `progressOfType`) ; types sans élément omis. */
+/**
+ * Éléments terminés par type du point, comptés sur un cliché (règle unique `progressOfType`) ; types sans élément omis. Tranche l3-5 :
+ * les éléments retirés de l'avancement au jour du point (`progressExcluded`, éditions diffusées hors de la méthode) ne sont pas comptés ;
+ * un point plus ancien, sans ce membre, garde ses comptes (S31).
+ */
 function countedProgress(f: ReportFrozen, snapshot: readonly ReportSnapshotItem[]): TypeProgress[] {
-  return f.progressTypes.map((t) => progressOfType(t.typeKey, t.label, snapshot.filter((s) => s.typeKey === t.typeKey).map((s) => s.category))).filter((p) => p.total > 0);
+  const out = new Set(f.progressExcluded ?? []);
+  const counted = out.size === 0 ? snapshot : snapshot.filter((s) => !out.has(s.id));
+  return f.progressTypes.map((t) => progressOfType(t.typeKey, t.label, counted.filter((s) => s.typeKey === t.typeKey).map((s) => s.category))).filter((p) => p.total > 0);
 }
 
 type ContextCockpit = ContextInput['cockpit'];
-const asCockpitEntry = (e: ReportFrozenEntry): CockpitEntry => ({ ...e, assignee: null });
+/** Tranche l3-5 : le responsable figé d'un retard est transmis tel quel ; aucun autre nom (blocages, décisions, point ancien). */
+const asCockpitEntry = ({ assignee, ...e }: ReportFrozenEntry): CockpitEntry => ({ ...e, assignee: assignee ?? null });
+
+/**
+ * Le point garde-t-il le responsable de ses retards (tranche l3-5) ? Marqueur au niveau du point (relecture, constat 1 : jamais déduit
+ * d'une liste de retards vide) : `progressExcluded`, posé sur chaque point créé depuis la tranche. Point plus ancien : « retards du
+ * responsable » reste « à compléter » et le diaporama garde le tableau sans colonne « Responsable ».
+ */
+export const keepsOverdueAssignees = (f: Pick<ReportFrozen, 'progressExcluded'>): boolean => f.progressExcluded !== undefined;
 
 /**
  * Tableau de bord du rapport d'un point, tiré de ses valeurs figées (déjà réduites au lecteur) : avancement recompté sur le
@@ -290,7 +307,8 @@ function toComplete(context: CommunicationContext, names: Iterable<string>): Com
  * ouvert sur ce point (écran). Valeurs figées (`frozen`, déjà réduites au lecteur) : tableau de bord, risques, phase et jour du
  * point. Sans elles (`null`, historique incomplet) : aucune donnée du jour, ces variables restent « à compléter ».
  * Avec elles : les parties que l'auteur ne pouvait pas voir entières (`incompleteParts`) restent « à compléter » (R1) ; les retards
- * d'un responsable aussi, toujours, car le point ne garde aucun nom (R5).
+ * d'un responsable aussi pour un point plus ancien, qui ne garde aucun nom (R5) ; tranche l3-5 : un point qui garde le responsable de
+ * ses retards les rend (Q13).
  */
 export function pointCommunicationContext(p: {
   base: Omit<ContextInput, 'today' | 'phase' | 'cockpit' | 'risks' | 'report'>;
@@ -305,7 +323,8 @@ export function pointCommunicationContext(p: {
   const risks: ContextRisk[] | null = f?.risks ? f.risks.map((r) => ({ ref: r.ref, title: r.title, level: r.level, score: r.score })) : null;
   const context = buildCommunicationContext({ ...p.base, today: f ? f.asOf : p.reportDate, phase: f ? f.phase : null, cockpit: f ? frozenCockpit(f, p.snapshot) : empty, risks, report: p.report });
   if (!f) return toComplete(context, DAY_VARIABLES);
-  return toComplete(context, ['retards_responsable', ...f.incompleteParts.flatMap((part) => PART_VARIABLES[part])]);
+  // Tranche l3-5 (Q13) : « retards du responsable » se lit sur les noms figés ; un point plus ancien, sans eux, reste « à compléter ».
+  return toComplete(context, [...(keepsOverdueAssignees(f) ? [] : ['retards_responsable']), ...f.incompleteParts.flatMap((part) => PART_VARIABLES[part])]);
 }
 
 /* ------------------------------------------------------------------ indicateurs de comité (tranche l3-4, L3.7-b) */
@@ -434,8 +453,8 @@ export function pointIndicators(f: ReportFrozen | null, snapshot: readonly Repor
 }
 
 /**
- * Parties du diaporama d'un **point** (tranche l3-4 ; remplace l'adaptation après coup `pointDeckSlides`) : le point ne garde aucun
- * nom (pas de colonne « Responsable ») ; retards inconnus (point sans valeurs figées, ou auteur qui ne les voyait pas entiers) :
+ * Parties du diaporama d'un **point** (tranche l3-4 ; remplace l'adaptation après coup `pointDeckSlides`) : colonne « Responsable »
+ * avec les noms figés des retards (tranche l3-5) ; point plus ancien sans ces noms : pas de colonne ; retards inconnus (point sans valeurs figées, ou auteur qui ne les voyait pas entiers) :
  * `null` ; décisions attendues **figées** du point reliées à leurs objets (L2bis-B9), seulement si l'auteur les voyait entières
  * (sinon la liste « à compléter » du texte).
  */
@@ -450,7 +469,8 @@ export function pointDeckInput(
   const known = (part: ReportFrozenPart) => !!f && !f.incompleteParts.includes(part);
   return {
     overdue: c && known('overdue') ? c.overdue : null,
-    assigneeColumn: false,
+    // Tranche l3-5 : colonne « Responsable » revenue (noms figés au jour du point) ; point plus ancien : sans elle, comme avant.
+    assigneeColumn: !!f && keepsOverdueAssignees(f),
     decisions: c && known('pendingDecisions') ? c.pendingDecisions : undefined,
     pointValues: true,
     indicators,
