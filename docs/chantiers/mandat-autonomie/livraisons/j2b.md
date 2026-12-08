@@ -27,7 +27,7 @@ et à la preuve du jalon, Claire voit combien de sections restent « à rédiger
 | L2.4-h — manque dit et où agir | UW (ligne « Documents à fournir », `whereToProvide(['reserves'])`) ; E (texte du manque, « faites changer le visa en « Favorable » dans l’encart « Visas »… », « Validé » non proposé au jalon) |
 | L2.4-i — comportement d'avant préservé | U « bibliothèque inchangée » (aucune méthode fournie ne porte `reserves`) ; I « méthode sans le membre : le visa avec réserves suffit » ; non-régression `sm17-obligations`, `mandat-l2-preuve-jalon` (I et E) |
 | Comparaison des versions (aperçu de migration, `MigrationPanel`) : « preuve exigée modifiée » | U (`diffMethods`) ; I (définitions publiées lues par `methods.get`, comme l'écran ; projet resté en 1.0.0 inchangé ; `projects.migrate` vers 1.1.0 : le même visa avec réserves ne fait plus preuve) |
-| (b) Q23 — `sectionsToWrite(blocks)` : une seule règle | U (libellé nommé de doc-b3, ancien libellé « À rédiger dans le document », cellule de tableau ; jamais une autre valeur absente ; bloc verrouillé ignoré) ; I (Note de cadrage de doc-b3 sur Services 2.2.0 : 13 ; V2 avec deux sections rédigées : 11 ; V1 relue : 13 ; le jalon passe) |
+| (b) Q23 — `sectionsToWrite(blocks)` : une seule règle | U (libellé nommé de doc-b3, ancien libellé « À rédiger dans le document », cellule de tableau ; jamais une autre valeur absente ; marqueur entouré d'espaces compté ; relance 1 : un bloc verrouillé qui peut cacher une section → aucun nombre) ; I (Note de cadrage de doc-b3 sur Services 2.2.0 : 13 ; V2 avec deux sections rédigées : 11 ; V1 relue : 13 ; le jalon passe) |
 | (b) au visa : encart « Visas » | UW (« 3 sections à rédiger dans la version 2 — le visa reste possible » sur le circuit, près de « Version à viser », circuits précédents ; rien si non lu ou nul) ; E (« 13 sections à rédiger dans la version 1 — le visa reste possible » au formulaire et sur le circuit ; « 11 … version 2 » après la V2) |
 | (b) à la preuve du jalon : « Documents à fournir » | UW (version qui fait preuve, sinon courante ; chargeur réel : aucune lecture en « déclaration simple », version validée lue seulement si elle peut faire preuve) ; E (« 13 sections à rédiger dans la version 1 », puis « 11 sections à rédiger dans la version 2 » une fois la preuve faite ; jalon validé) |
 | Panne : version altérée sur le disque | I (lecture refusée, aucun nombre, jalon inchangé) ; UW (`readSectionsToWrite` : échec, fichier altéré, pas un DOCX → `null`, aucun appel sans DOCX intact) ; E (V2 altérée : circuit et visas toujours là, aucun nombre pour la V2, jamais « 0 » ; la V1 intacte garde « 13 ») |
@@ -204,6 +204,11 @@ Aucune question bloquante. Points tranchés prudemment ci-dessus (« Choix de la
 - Accès limité essayé en espace d'équipe simulé sur un poste (D-291 Q25), pas sur deux postes.
 - Une section « à rédiger » n'est comptée que si son marqueur porte le libellé « À rédiger — … » (doc-b3) ou l'ancien « À rédiger dans
   le document » ; une correspondance `redaction.texte` importée avec un autre libellé n'est pas comptée.
+- Relance 1 (B1) : quand un paragraphe que `readNative` ne lit qu'en aperçu (bloc `locked` : style, alignement, retrait, liste…)
+  montre un marqueur « à rédiger », ou que son aperçu est tronqué, aucun nombre n'est dit pour la version (plutôt qu'un nombre trop
+  bas). C'est fréquent pour un modèle Word importé : le nombre y sera souvent tu.
+- Après doc-g, `readNative` d'un `.pptx` ou d'un `.xlsx` rend `blocks: []` ; le filtre `.docx` de `readSectionsToWrite` est la garde :
+  aucun « 0 » ne serait jamais dit pour ces formats.
 - Le nombre de sections se lit par `documents.readNative`, borné par `NATIVE_LIMITS.fileBytes` : un DOCX plus gros, ou hors du sous-ensemble
   lisible en blocs, ne dit rien.
 - Une lecture par version et par porteur à chaque rechargement de « Documents à fournir » et de l'encart « Visas » (au plus deux versions
@@ -217,3 +222,72 @@ Aucune question bloquante. Points tranchés prudemment ci-dessus (« Choix de la
 - `cd8c8ba5f0e091b792b680b357714db40a6d71ec` MANDAT j2b : note de livraison (avant relecture indépendante)
 - `fa238260af2a60e3b58f9fc4ed067223c81522dc` MANDAT j2b : reprise après relecture — une seule version utile lue, chargeur essayé (aucune lecture en déclaration simple), migration jouée en intégration
 - le commit qui porte cette version de la note : tête de la branche, donnée dans le compte rendu.
+
+
+## Relance 1 (moment C de la vague 4 ; consigne `consignes/j2b-relance1.md`, révision `4fda044c2`)
+
+Relecture de la coordination sur `e200cc06ae1aa3419107fb92c441323abfc31ded` : « prête avec corrections ».
+
+### Corrigé
+
+- **B1 (bloquant) — bloc verrouillé qui porte le marqueur.** `sectionsToWriteOf` (`sources.ts`) rend `null` (rien n'est dit) si un bloc
+  `locked` a un aperçu qui contient « [Valeur absente : À rédiger » (libellé nommé ou ancien « À rédiger dans le document »), ou un aperçu
+  tronqué (plus de 300 caractères, ou fini par « … », borne de `lockedPreview`). `sectionsToWrite` reste la règle de comptage des valeurs
+  reliées. Essais : U « M9 (relance 1, B1) » (exemple de la relecture : trois marqueurs dont un centré et un stylé ; aperçu tronqué ; bloc
+  verrouillé sans marqueur → le nombre reste dit) ; I « relance 1, B1 » sur un vrai DOCX généré (paragraphe `w:jc` centré, paragraphe
+  `w:pStyle`) : `readNative` rend des blocs `locked`, l'ancienne règle donnait moins de 3, la nouvelle ne dit rien, et `loadVisaSections`
+  non plus. L'essai qui figeait l'ancien choix (bloc verrouillé ignoré avec un marqueur) est remplacé ; la phrase du guide 05 et la limite
+  de cette note sont reprises.
+- **Nombre lu à part.** « Documents à fournir » : la requête des faits de la preuve ne lit plus aucun bloc ; une seconde requête
+  (`readCarrierSections`, exportée, nouvelle) lit le nombre ensuite. Encart « Visas » : `loadVisaPanel` (circuits, versions, droit) puis
+  `loadVisaSections` dans une requête à part ; l'encart s'affiche sans l'attendre, et un échec ne dit rien. Signatures exportées
+  d'`expectedDocumentRows`, `whereToProvide`, `evidenceWords` inchangées (`readSectionsToWrite` aussi).
+- **Espaces autour du marqueur** : la comparaison se fait sur le texte rogné (comme `MISSING_MARKER_RE`) ; essai U (espace et espace
+  insécable).
+- **Pannes réelles** : l'essai d'intégration n'utilise plus `() => null` ; il appelle les vrais chargeurs de l'écran (`loadVisaPanel`,
+  `loadVisaSections`, `readCarrierSections`, `readSectionsToWrite`), reliés à l'application réelle (`callIfAllowed` → `app.call`), sur une
+  version altérée sur le disque : `documents.get` dit `intact: false`, `readNative` refuse, aucun nombre n'est dit, l'état de la preuve est
+  inchangé (avant la panne, le même chargeur lisait 0). `VisaPanel.load` est couvert en unit-web (aucune lecture en blocs dans
+  `loadVisaPanel` ; versions lues par `loadVisaSections` : courante et à circuit, DOCX seulement, panne → absente ; accès limité → aucune
+  lecture).
+- Au passage : le nombre n'est calculé que s'il y a un document qui exige une preuve (`sm26-ecrans-attendus` l'a montré) ; les
+  chargeurs sont importés par un chemin non typé dans l'essai d'intégration, pour que le typage Node ne suive pas le code d'interface.
+
+### Décisions de la coordination (reportées, sans code)
+
+- Lecture `readNative` de la version courante d'un DOCX dont la fiche est ouverte (encart « Visas ») : **conforme**.
+- **Nombre nul : jamais dit** (choix n° 3) ; reste à confirmer par le propriétaire.
+- **Aperçu de migration côté noyau** (`project-migration.ts`, changement de `reserves` non dit) : passage fait par la coordination à
+  l'intégration ; fichier non touché.
+- **PPTX et XLSX après doc-g** : `readNative` rend `blocks: []` ; le filtre `.docx` reste la garde, aucun « 0 » ne serait jamais dit pour
+  ces formats.
+
+### Mutations ajoutées (une à la fois, restaurées)
+
+| Mutation | Changement | Essais rougis |
+|---|---|---|
+| M9 bloc verrouillé ignoré | garde `lockedMayHideSection` retirée de `sectionsToWriteOf` | 2 (U M9, I B1 sur vrai DOCX) |
+| M9b aperçu tronqué ignoré | seule la présence du marqueur est cherchée | 1 (U M9) |
+| M10 espaces non retirés | `REDACTION_MARKER_RE.test(l.text)` | 1 (U espaces) |
+| M11 nombre relu dans le chargement de l'encart | lecture `readNative` remise dans `loadVisaPanel` | 1 (UW `loadVisaPanel` : aucune lecture en blocs) |
+
+### Commandes et résultats (Linux)
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run tests/unit/mandat-j2b-preuve.test.ts` | 18 / 18 |
+| `npx vitest run tests/integration/mandat-j2b-preuve.test.ts` | 9 / 9 |
+| `npx vitest run tests/unit-web/mandat-j2b-ecrans.test.ts` | 19 / 19 |
+| Voisins de la consigne (U, I, UW) + `sm17-ecrans-*`, `sm26-ecrans-*` + essais des guides 03/05 (`guide-limites-uc08`, `pil-guide-constat`, `cal-mots-depart`) | 29 fichiers, 336 / 336 |
+| `npx vitest run tests/unit/` | 756 fichiers verts, 2 ignorés ; 11 158 essais verts, 49 ignorés |
+| `npx vitest run tests/unit-web/` | 494 fichiers verts ; 1 rouge `ui-sombre-clair-identique` (historique git absent du clone peu profond, rouge aussi sur la base) |
+| `npm run typecheck` | sans erreur |
+| `npm run lint:boundaries` | conformes |
+| `npm run lint:overlaps` (statique) | aucun chevauchement |
+| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` j2b (2), `mandat-l2-preuve-jalon`, `bao21-visa`, `mandat-j3-go-mep`, `mandat-doc-b3-livrables`, `sm26-changement-version` `--trace off` | 11 / 11 |
+
+### Commits de la relance
+
+- `eb5eea427d0b28edd5c49873cc4c2fe34e01db1e` MANDAT j2b, relance 1 : bloc verrouillé qui peut cacher une section → aucun nombre (B1) ; nombre lu à part ; espaces du marqueur ; pannes réelles et VisaPanel.load essayés
+- `2dadc22f772651d87e1782165067869e4bac45dd` MANDAT j2b, relance 1 : typage des essais d'intégration, garde du nombre en déclaration simple, phrase du guide 05 (blocs lus en aperçu)
+- le commit qui porte cette section de la note : tête de la branche, donnée dans le compte rendu.
