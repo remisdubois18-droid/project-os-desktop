@@ -2363,3 +2363,5 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   d'attribution de l3-6 inscrite en CH-341).
 - Déclencheurs liés aux sessions, tirés une fois puis supprimés : ch-rd à 15:00:37Z, l3-6 à 15:05:29Z,
   `ROUTINE_RUN_STATUS_SUCCEEDED` pour les deux. Aucun incident.
+- Complément à ch-rd, tiré à 15:06:05Z puis supprimé (`ROUTINE_RUN_STATUS_SUCCEEDED`) : rouge de la suite unitaire complète
+  sur l'assemblage `4aad8936c`, `ui-plural-unique` (pluriel écrit à la main dans `reserve-follow.tsx`), à corriger dans la même relance.
