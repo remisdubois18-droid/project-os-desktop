@@ -217,7 +217,7 @@ describe('mandat-l4-4b — charge de chaque personne après le glissement (moteu
     expect(loads(res, 'Claire', W27)!.loads).toEqual([4, 6]);
     // Seul déplacement non lu : rien n'est simulé, et c'est dit sans rien nommer.
     const alone = simulateWorkloadScenario(s.base, { ...req, options: [{ changes: [{ kind: 'slip', moves: [{ itemId: 'secret-42', start: '2031-10-27', end: '2031-10-31' }] }] }] }, s.today);
-    expect(alone.options[0]!.refused).toEqual([{ index: 0, text: 'Changement 1 non simulé : aucun élément déplacé n’est lu par votre compte.' }]);
+    expect(alone.options[0]!.refused).toEqual([{ index: 0, text: 'Changement 1 non simulé : aucun élément déplacé de cette unité n’est lu par votre compte.' }]);
     expect(JSON.stringify(alone)).not.toContain('secret-42');
   });
 

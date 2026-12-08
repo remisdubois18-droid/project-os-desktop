@@ -131,7 +131,7 @@ test('charge après glissement : la Fibre glisse de 2 jours de travail, Claire p
   const partial = await openAndSimulate();
   const hidden = partial.locator('[data-slip="charge-apres"] [data-slip-after="j"]');
   await expect(hidden).toHaveAttribute('data-slip-after-state', 'hidden');
-  await expect(hidden).toHaveText('Charge après glissement (j) : non rendue pour votre compte, qui ne lit pas tous les éléments des projets concernés.');
+  await expect(hidden).toHaveText('Charge après glissement (j) : non rendue pour votre compte, qui ne lit pas la charge partagée ou pas tous les éléments des projets concernés.');
   await expect(partial.locator('[data-scenario="comparaison"]')).toHaveCount(0);
   await expect(partial).not.toContainText('Câblage');
   await hidden.scrollIntoViewIfNeeded();
