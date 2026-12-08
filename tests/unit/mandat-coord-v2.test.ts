@@ -93,7 +93,7 @@ describe('comparaison de deux versions d’une méthode : preuve exigée au jalo
     // « accepted » écrit est le défaut : aucune différence de réserves.
     const ecrit = base();
     ecrit.deliverables[0].evidence = { level: 'visa', visaRoles: ['sponsor'], reserves: 'accepted' };
-    expect(detailsOf(avant, ecrit).filter((d) => d.includes('réserves'))).toEqual([]);
+    expect(detailsOf(avant, ecrit)).toEqual([]);
     // Réserves et rôles changés ensemble : la phrase générale reste.
     const deux = base();
     deux.deliverables[0].evidence = { level: 'visa', visaRoles: ['sponsor', 'moa'], reserves: 'excluded' };

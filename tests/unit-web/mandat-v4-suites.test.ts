@@ -4,7 +4,7 @@
  * - C (doc-b3, j2b P3) : dans l'éditeur Word de Project OS, une section « à rédiger » (marqueur reconnu par `sectionsToWrite` de
  *   `sources.ts`) est dite « Paragraphe N (à rédiger) », sans le badge « reliée à la donnée » ; une autre valeur reliée (présente
  *   ou absente) garde « (valeur reliée) » et son badge ; l'enregistrement d'un bloc est inchangé.
- * - D (j3b, CH-12) : voir le second `describe`.
+ * - D (j3b, CH-12) : essais dans `mandat-j3b-demande-decision.test.ts` (fichier attribué à la partie D).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';

@@ -47,7 +47,8 @@
 ### B — `src/core/domain/method-diff.ts`
 
 - Quand seul `reserves` change (même niveau, reste de la preuve identique) : « visa avec réserves : accepté → exclu » (ou l'inverse).
-  Réserves et rôles changés ensemble : « preuve exigée modifiée », comme avant. `accepted` écrit = absent : aucune différence.
+  Réserves et rôles changés ensemble : « preuve exigée modifiée », comme avant. `accepted` écrit = absent : aucune différence (depuis
+  la relecture : avant, ce cas disait « preuve exigée modifiée » sans que le sens change).
 - Unitaire : `tests/unit/mandat-coord-v2.test.ts`, cas « v4-suites (B, j2b P2) » ; les cas existants restent verts sans retouche.
   Rouge sur la base (`expected [ 'preuve exigée modifiée' ] to deeply equal …`).
 - **Conséquence** : deux essais j2b affirmaient « preuve exigée modifiée » pour ce cas précis ; ils échouent maintenant
@@ -140,6 +141,31 @@
   jetable (base + passage, application construite) : copie instrumentée, 25 sur 25 sous la même charge, aucun écho, deux entrées
   par journal.
 - Rejeu sur la branche, sans charge ajoutée : voir « Commandes exécutées ».
+
+## Reprise après relecture indépendante
+
+Relecture par un agent en lecture seule, avec le code et la consigne, sans mes conclusions. Il a rejoué les essais unitaires,
+unit-web et d'intégration de la tranche (52 sur 52) ; l'e2e n'a pas été rejoué par lui.
+
+Retenu et corrigé :
+- **B** : `reserves: 'accepted'` écrit, comparé à un membre absent, disait encore « preuve exigée modifiée » ; c'est maintenant
+  « aucune différence » (essai `mandat-coord-v2` resserré ; mutation B rejouée : rouge).
+- Commentaire faux en tête de `tests/unit-web/mandat-v4-suites.test.ts` (les essais D sont dans `mandat-j3b-demande-decision`).
+
+Retenu comme limite ou déclaration (voir plus bas) :
+- **D** n'agit dans le produit assemblé qu'avec le passage P-D (constat bloquant du relecteur, déjà connu : statut « partiel »).
+- Signatures étendues, facultatives et rétrocompatibles : `readEvidenceFacts(model, items, phaseKey, keep?)` (la consigne fixe trois
+  paramètres ; le quatrième évite un second `documents.get` et un second refus) ; `readDecisionDocuments(…, roles?)` ; exports d'essai
+  de `NativeEditor.tsx`.
+- **C** : la règle reconnaît le **marqueur** (`sectionsToWrite`), pas la source `redaction.texte`, que `NativeLink` ne porte pas
+  (`key`, `text`, `missing` seulement). Une section rédigée puis enregistrée redevient « (valeur reliée) » avec le badge ; un paragraphe
+  qui porterait à la fois un marqueur « à rédiger » et une autre valeur reliée perd son badge.
+- **A** : la phrase dérive de `RESERVES_EXCLUDED_LABEL` par deux remplacements ; un changement de forme du libellé la dégraderait
+  (l'essai sm26, au texte écrit en dur, le verrait).
+
+Non retenu :
+- « G non traité, note absente » : la relecture a porté sur un état antérieur au commit de cette note ; la cause de G est établie
+  (section G), l'essai reste tel quel comme le veut la consigne pour une cause dans le produit.
 
 ## Changements visibles
 
@@ -294,4 +320,8 @@ Aucune nouvelle. Les choix ci-dessus sont prudents et réversibles.
   libre) reste soumis aux règles d'avant.
 - E : la phrase est une remarque d'une ligne ; le portefeuille et la génération des documents comptent encore les éditions (P4 et P5 de
   l3-5, hors de cette tranche).
+- C : une section rédigée et enregistrée redevient « (valeur reliée) » avec son badge (le lien de la donnée reste) ; marqueur et
+  autre valeur reliée dans un même paragraphe : le badge n'est pas montré.
+- D : la demande de décision lit maintenant les fiches de tous les porteurs des documents à preuve, et leurs visas (`docReview.list`),
+  comme « Documents à fournir » ; à un niveau sans visa, plusieurs porteurs ne donnent plus « plusieurs documents le portent ».
 - Accès limité essayé en espace d'équipe simulé sur un poste (D-291 Q25).
