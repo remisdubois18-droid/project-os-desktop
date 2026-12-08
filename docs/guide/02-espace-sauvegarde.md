@@ -253,6 +253,8 @@ Les deux formes suivent la même règle sur les autres comptes :
   interrompues ou en attente d’envoi). Les
   temps passés et les affectations restent, rattachés au pseudonyme de la personne. Le nom du répondant d’un sondage
   nominatif est remplacé ; le texte de ses réponses reste (un nom inconnu de l’espace écrit dans une réponse subsiste).
+  Un nom saisi à la main dans un champ « personne », puis remplacé, est aussi remplacé là où il reste écrit : l’historique de
+  l’élément et le nom du responsable d’un retard gardé par un point.
   Le titre d’une « partie prenante » est traité comme un nom, y compris dans une proposition (en attente ou refusée) et
   dans l’historique. Règle : le titre est remplacé **partout où il est écrit**, quelle que soit sa forme (« Octave
   Lemarchand », « Durand », « Durand (riverain) », « Jean de La Fontaine », « Dupont, Jean », « jean dupont »), sous le

@@ -5,7 +5,7 @@
  *     la version courante). Claire, cheffe de projet, inscrit le visa reçu de Marie Martin « avec réserves » : le jalon est refusé et
  *     le manque est dit ; seule l'exception justifiée reste possible. Le visa est changé en « Favorable » (BAO-21, ancien visa gardé) :
  *     le jalon passe et la version est gardée avec la décision. Même scénario sans le membre (méthode 1.0.0) : le jalon passe, comme
- *     avant. `reserves` au niveau « version » : la méthode est refusée. La comparaison des versions dit « preuve exigée modifiée ».
+ *     avant. `reserves` au niveau « version » : la méthode est refusée. La comparaison des versions dit « visa avec réserves : accepté → exclu ».
  * (b) D-291, Q23 : la Note de cadrage de doc-b3 a 13 sections « à rédiger » ; une V2 où deux sections sont rédigées en a 11 ; le
  *     nombre ne bloque pas le jalon.
  */
@@ -161,7 +161,7 @@ describe('j2b (a) — « Un visa « Favorable avec réserves » ne suffit pas »
     expect(JSON.stringify(r)).toContain('Le document « PV de recette » règle le visa « Favorable avec réserves » sans exiger de visa');
   });
 
-  it('aperçu de migration (MigrationPanel : comparaison des versions lues par methods.get) : « preuve exigée modifiée » ; le projet migré exige alors un visa sans réserve', async () => {
+  it('aperçu de migration (MigrationPanel : comparaison des versions lues par methods.get) : « visa avec réserves : accepté → exclu » ; le projet migré exige alors un visa sans réserve', async () => {
     const w = await goMep(VISA, 'favorable_with_reserves');
     expect(await docCheck(w.id)).toMatchObject({ ok: true });
     await app.call('methods.importDefinition', { definition: methode(EXCLU, '1.1.0') });
@@ -171,7 +171,7 @@ describe('j2b (a) — « Un visa « Favorable avec réserves » ne suffit pas »
     // Ce que l'écran de migration compare : les deux définitions publiées, lues par l'API.
     const before = (await app.call('methods.get', { key: KEY, version: '1.0.0' })).definition;
     const after = (await app.call('methods.get', { key: KEY, version: '1.1.0' })).definition;
-    expect(JSON.stringify(diffMethods(before, after))).toContain('preuve exigée modifiée');
+    expect(JSON.stringify(diffMethods(before, after))).toContain('visa avec réserves : accepté → exclu');
     await app.call('projects.migrate', { id: w.id, rev: await rev(w.id), toVersion: '1.1.0' } as never);
     expect((await app.call('projects.get', { id: w.id })).project.methodVersion).toBe('1.1.0');
     expect((await docCheck(w.id)).detail).toContain('avec réserves sur la version 2 : la méthode demande un visa favorable sans réserve');

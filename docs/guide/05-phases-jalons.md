@@ -165,7 +165,10 @@ ligne le dit (« preuve exigée : Visas nominatifs (Sponsor) sur la version cour
 pas ») ; avec un tel visa, elle dit « visa de Marie Martin (« Sponsor ») avec réserves sur la version 2 : la méthode demande un visa
 favorable sans réserve » et où agir : faire changer le visa en « Favorable » dans l’encart **Visas** de la fiche du document (l’ancien
 visa et la cause du changement restent dans l’historique). Tant que le manque demeure, seule l’**exception justifiée** reste
-possible ; une fois le visa changé, le jalon passe et la version qui fait preuve est gardée avec la décision.
+possible ; une fois le visa changé, le jalon passe et la version qui fait preuve est gardée avec la décision. Si vous faites passer le
+projet à une version de la méthode qui change ce réglage, l’aperçu du changement le dit (« Le document « PV de recette » : un visa
+« Favorable avec réserves » ne suffit plus, pour les points à venir ; un point déjà décidé n’est pas rouvert. », ou « suffit de
+nouveau ») et la comparaison des versions dit « visa avec réserves : accepté → exclu ».
 
 **Sections à rédiger** (tranche j2b ; D-291, Q23). Pour un document qui exige une pièce, une version ou des visas, la ligne dit
 aussi combien de sections restent « à rédiger » dans la version qui fait preuve, sinon dans la version courante (« 11 sections à
