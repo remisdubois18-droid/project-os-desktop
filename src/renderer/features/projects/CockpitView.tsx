@@ -7,6 +7,10 @@
  * Mandat D-288, tranche l3-4 (L3.7-b, S31) : sous les quatre mesures de l'encart « Avancement », « Unité, date d'arrêté, exclusions et
  * sources » montre chaque mesure en indicateur de comité (`committeeIndicators`, la fonction unique du noyau, la même que la
  * photographie d'un point), sous le titre « Aujourd'hui » : le pilotage du jour, distinct de la photographie gardée par un point.
+ *
+ * Mandat D-288, tranche l3-5 (D-291 Q26) : les éditions diffusées des points qui ne portent aucun document attendu par la méthode sont
+ * retirées de l'encart « Avancement » et des indicateurs (`editionsOutOfProgress`), et une phrase le dit ; encart masqué : ni
+ * `report.list` ni `timesheets.summary` ne sont lus.
  */
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import type { DashboardBuiltinCard, DashboardCardDef } from '../../../core/contracts/method';
@@ -36,11 +40,15 @@ import { plural } from '../../components/text';
 import { PARTIAL_READ_DASHBOARD_NOTE } from '../../../core/finance/earned-value';
 import { useReadsEachItem } from './reads-each-item';
 import { committeeIndicators } from '../../../core/reports/report-values';
+import { EDITIONS_UNREAD_TEXT, editionIdsOf, editionsExcludedText, editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import type { CommitteeIndicators } from '../../../core/contracts/api/reports';
 import { callIfAllowed } from '../../components/permissions';
 import { BoardSpreadSection } from './BoardSpreadSection';
 import { DashboardExportButton } from '../../components/print/DashboardExportButton';
 import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
+
+/** Identifiant de l'encart « Avancement » (composition et surcouche personnelle). */
+const PROGRESS_CARD_ID = 'builtin:avancement';
 
 function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string }) {
   return (
@@ -373,8 +381,18 @@ function DashboardPersonalization({
 function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const prefs = usePrefs();
   const today = toIsoDate(new Date());
-  const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today), [ctx.method.definition, ctx.items, today]);
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
+  // Tranche l3-5 : l'encart « Avancement » est-il affiché (composition de la méthode, puis surcouche personnelle) ? Masqué : ni les
+  // éditions des points ni le tableau « Temps » ne sont lus.
+  const composedIds = ctx.method.definition.dashboard ? composedCardIds(ctx.method.definition.dashboard.cards) : null;
+  const progressShown = (!composedIds || composedIds.includes(PROGRESS_CARD_ID)) && !(prefs?.dashboard(ctx.method.key)?.hidden.includes(PROGRESS_CARD_ID) ?? false);
+  // Tranche l3-5 (D-291 Q26) : éditions diffusées des points (`report.list`, réduit par le serveur aux documents lus, lecture permise
+  // seulement), retirées de l'avancement si elles ne portent aucun document attendu par la méthode (règle unique `editionsOutOfProgress`).
+  // Lecture en échec : rien n'est retiré, et l'encart le dit (choix de la session, à confirmer).
+  const reports = useQuery(() => (progressShown ? callIfAllowed('report.list', { projectId: ctx.project.id }, ctx.project.id) : Promise.resolve(null)), [ctx.project.id, progressShown], concerns);
+  const editionIds = reports.error ? '' : [...editionIdsOf(reports.data ?? [])].sort().join('\n');
+  const excluded = useMemo(() => editionsOutOfProgress(ctx.method.definition, ctx.items, editionIds ? editionIds.split('\n') : []), [ctx.method.definition, ctx.items, editionIds]);
+  const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today, excluded), [ctx.method.definition, ctx.items, today, excluded]);
   // Lectures facultatives : appelées seulement si le droit est acquis (lecture sans trace, MC69-U-2).
   const pending = useQuery(() => callIfAllowed('proposals.list', { projectId: ctx.project.id, status: ['pending'] }, ctx.project.id), [ctx.project.id], concerns);
   const recent = useQuery(() => callIfAllowed('history.list', { projectId: ctx.project.id, limit: 8 }, ctx.project.id), [ctx.project.id], concerns);
@@ -390,13 +408,13 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   // y compris après une lecture réussie : l'ancien tableau n'est plus montré) : non lu, et dit ; jamais lu comme un zéro ni « en cours ».
   const tracksLoad = !!resolveFinanceConfig(ctx.method.definition).config?.workload;
   const times = useQuery(
-    () => (tracksLoad ? callIfAllowed('timesheets.summary', { projectId: ctx.project.id }, ctx.project.id) : Promise.resolve(null)),
-    [ctx.project.id, tracksLoad],
+    () => (tracksLoad && progressShown ? callIfAllowed('timesheets.summary', { projectId: ctx.project.id }, ctx.project.id) : Promise.resolve(null)),
+    [ctx.project.id, tracksLoad, progressShown],
     concerns,
   );
   const timesRead = times.error ? null : (times.data ?? null);
   const timesLoading = tracksLoad && !times.error && times.data === undefined;
-  const measures = useMemo(() => computeProgressMeasures(ctx.method.definition, ctx.items, timesRead), [ctx.method.definition, ctx.items, timesRead]);
+  const measures = useMemo(() => computeProgressMeasures(ctx.method.definition, ctx.items, timesRead, excluded), [ctx.method.definition, ctx.items, timesRead, excluded]);
   // Tranche l3-4 : mêmes mesures en indicateurs de comité du jour ; sources « que votre compte lit » s'il ne lit pas chaque élément
   // (aide commune `useReadsEachItem`, la même que la phrase sous le titre du tableau de bord).
   const readsEach = useReadsEachItem(ctx.project);
@@ -430,6 +448,16 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
               );
             })}
           </ul>
+        )}
+        {excluded.size > 0 && (
+          <p className="muted small" role="note" data-testid="avancement-editions">
+            {editionsExcludedText(excluded.size)}
+          </p>
+        )}
+        {reports.error && (
+          <p className="muted small" role="note" data-testid="avancement-editions-non-lues">
+            {EDITIONS_UNREAD_TEXT}
+          </p>
         )}
         {cockpit.progress.length > 0 && <ProgressMeasuresList m={measures} timesLoading={timesLoading} indicators={indicators} />}
       </DashboardCard>
