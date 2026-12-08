@@ -5,7 +5,7 @@
  *
  * (a) bandeau à la première ouverture, « Oui », glisser T-1 « À faire » → « En cours » : la carte, l'API, le tableau de bord, le point
  *     d'avancement et l'historique disent « En cours » ; (b) refus : passage non prévu, condition `linked` puis exception justifiée (S09),
- *     commentaire exigé ; (c) Alt + → change le statut, Alt + ↓ réordonne seulement, focus rendu ; (d) colonne libre : statut inchangé ;
+ *     commentaire exigé ; (c) Alt + ↑ réordonne seulement, Alt + → change le statut, focus rendu, refus au clavier et « Fermer » ; (d) colonne libre : statut inchangé ;
  *     (e) statut changé dans la fiche : la carte change de colonne sans écriture `board.*` ; (h) panne : version concurrente ;
  *     (f) retour à « Non » ; (g) relance ; (j) tableau sans statuts communs ; (i) espace d'équipe simulé.
  */
@@ -143,22 +143,38 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   await comment.getByRole('button', { name: 'Confirmer' }).click();
   await expect.poll(() => stateOf(page, t3.id)).toBe('annulee');
 
-  // (c) Clavier : Alt + → fait le passage, le focus est rendu à la carte, l'annonce est faite ; Alt + ↓ ne fait que réordonner.
+  // (c) Clavier : Alt + ↑ ne fait que réordonner (l'ordre change, le statut non) ; Alt + → fait le passage, le focus est rendu à la carte,
+  // l'annonce est faite.
+  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-2', 'T-4']);
+  await page.locator('.kanban-card[data-item-ref="T-4"] .kanban-card-open').focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-4', 'T-2']);
+  expect(await stateOf(page, t4.id)).toBe('a_faire');
   await page.locator('.kanban-card[data-item-ref="T-2"] .kanban-card-open').focus();
   await page.keyboard.press('Alt+ArrowRight');
   await expect.poll(() => stateOf(page, t2.id)).toBe('en_cours');
   await expect(live(page)).toHaveText(/T-2 passe à « En cours »/);
   await expect(page.locator('.kanban-card[data-item-ref="T-2"] .kanban-card-open')).toBeFocused();
-  await page.locator('.kanban-card[data-item-ref="T-4"] .kanban-card-open').focus();
-  await page.keyboard.press('Alt+ArrowUp');
-  await page.waitForTimeout(600);
-  expect(await stateOf(page, t4.id)).toBe('a_faire');
+  // Refus au clavier (« Terminée » → « Annulée » n'est pas prévu) : la carte reste et garde le focus ; « Fermer » rend le focus à la carte.
+  await page.locator('.kanban-card[data-item-ref="T-1"] .kanban-card-open').focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(refusal(page)).toContainText('T-1 ne peut pas passer de « Terminée » à « Annulée »');
+  await expect(page.locator('.kanban-card[data-item-ref="T-1"] .kanban-card-open')).toBeFocused();
+  expect(await stateOf(page, t1.id)).toBe('terminee');
+  await page.waitForTimeout(3000); // au-delà du focus en attente du geste au clavier (2,5 s) : c'est « Fermer » qui rend le focus
+  await refusal(page).getByRole('button', { name: 'Fermer' }).click();
+  await expect(refusal(page)).toBeHidden();
+  await expect(page.locator('.kanban-card[data-item-ref="T-1"] .kanban-card-open')).toBeFocused();
+  // Un nouveau refus, puis le rangement réussi d'une autre carte : le panneau du refus est retiré.
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(refusal(page)).toBeVisible();
 
   // (d) Colonne libre : le statut ne change pas, la carte y reste rangée.
   await api(page, 'board.createColumn', { projectId, viewKey: VIEW, label: 'Revue', rank: 'zz' });
   await expect.poll(() => page.locator('.kanban-col[aria-label="Colonne Revue"]').count()).toBe(1);
   await dragCardToColumn(page, 'T-2', { name: 'Revue' });
   await expect.poll(() => cardsIn(page, 'Revue')).toEqual(['T-2']);
+  await expect(refusal(page)).toBeHidden();
   expect(await stateOf(page, t2.id)).toBe('en_cours');
 
   // (e) Statut changé dans la fiche : la carte change de colonne, sans aucune écriture `board.*`.
@@ -290,9 +306,9 @@ test('« Plus tard » n’écrit rien ; tableau sans statuts communs : ni questi
   const t1 = (await api<{ id: string; ref: string }[]>(page, 'items.list', { projectId: projet.id })).find((i) => i.ref === 'T-1')!;
   await dragCardToColumn(page, 'T-1', { name: 'En cours' });
   // Selon ses droits de statut (ceux de la fiche) : le passage est écrit, ou refusé avec la phrase et la carte reste.
-  await expect.poll(async () => (await stateOf(page, t1.id)) === 'en_cours' || (await refusal(page).isVisible())).toBe(true);
-  if ((await stateOf(page, t1.id)) !== 'en_cours') await expect(refusal(page)).toContainText('La carte reste dans « À faire ».');
-  console.log(`[e2e] l3-6 : dépôt du Contributeur → ${await stateOf(page, t1.id)}`);
+  // Le profil Contributeur change le statut d'une tâche (même droit que dans la fiche) : une seule issue attendue, le passage écrit.
+  await expect.poll(() => stateOf(page, t1.id)).toBe('en_cours');
+  await expect(refusal(page)).toHaveCount(0);
   // L'Observatrice : son dépôt vers une colonne-statut est refusé par le service (aucun droit de statut) ; la carte reste, la phrase le dit.
   await as(olga.id, 'Olga');
   const t2 = (await api<{ id: string; ref: string }[]>(page, 'items.list', { projectId: projet.id })).find((i) => i.ref === 'T-2')!;

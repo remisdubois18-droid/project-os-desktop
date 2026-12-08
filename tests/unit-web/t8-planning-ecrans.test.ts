@@ -119,6 +119,22 @@ describe('les colonnes du Planning et de la section sont celles du Kanban (égal
   });
 });
 
+describe('l3-6 (D-293) : projet en « Oui », le Planning range comme le Kanban', () => {
+  const items = [card(1, 'doing'), card(2, 'doing'), card(3, 'todo')];
+  const oui = (follows: boolean) => ({
+    ...board([['c2', 'k3']]),
+    statusChoice: { followsStatus: follows, setAt: '2026-12-08T10:00:00.000Z', setBy: 'Claire' },
+    statusColumns: [{ columnId: 'k1', stateKey: 'todo' }, { columnId: 'k2', stateKey: 'doing' }],
+  });
+  it('« Oui » : la carte sans rangement passée « En cours » est dans la colonne de son statut ; la colonne libre l’emporte', () => {
+    expect(assembleColumns({ ...free, items, board: oui(true) }).columns.map((c) => [c.id, c.cardIds])).toEqual([['k1', ['c3']], ['k2', ['c1']], ['k3', ['c2']]]);
+  });
+  it('« Non » et lecture limitée : les rangements lus, comme avant', () => {
+    expect(assembleColumns({ ...free, items, board: oui(false) }).columns.map((c) => [c.id, c.cardIds])).toEqual([['k1', ['c1', 'c3']], ['k2', []], ['k3', ['c2']]]);
+    expect(assembleColumns({ ...free, items, board: oui(true), limited: true }).columns.map((c) => c.id)).toEqual(['']);
+  });
+});
+
 describe('câblage du Planning (sources)', () => {
   it('« Automatique » et la région Planning, les lignes, « En retard » et « Non planifiés » restent', () => {
     expect(timelineSource).toContain('role="region" aria-label="Planning" tabIndex={0}');

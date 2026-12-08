@@ -9,21 +9,15 @@
  *   conditions non remplies : raisons du noyau, exception si la méthode la permet) ; commentaire exigé ; confirmation de limite ; puis
  *   `items.transition` avec le rang, et `board.placeCard` sans rang si le rangement brut diffère (pour un retour à « Non »). En cas
  *   d'échec, rien d'autre n'est appelé et la carte reste.
- * - `readColumnShown` : colonne lue de nouveau selon la règle d'affichage (tri et « Annuler » du tri), en mode « Oui ».
  */
 import { useEffect, useState } from 'react';
 import type { BoardState, BoardStatusChoice } from '../../../../core/contracts/api/boards';
 import type { Item, TransitionOption } from '../../../../core/contracts/entities';
-import type { MethodDefinition } from '../../../../core/contracts/method';
-import { compareFreeColumns } from '../../../../core/domain/board';
-import { intakeColumnId } from '../../../../core/domain/board-archive';
-import { effectivePlacement, type StatusLayout } from '../../../../core/domain/board-status';
-import { findType, roleDate } from '../../../../core/domain/method-model';
+import { effectivePlacements, stateOfColumn, type StatusLayout } from '../../../../core/domain/board-status';
 import { call, toApiError } from '../../../api/client';
 import { publishStatusReached } from '../status-repeat/status-events';
+import { publishCardMoved } from './rules-events';
 import { choiceFailed, choiceSaved, notPlanned, statusFailed, statusMoved, statusNotPlaced } from './kanban-status-messages';
-import { readColumn, type ArchiveView } from './use-sort-state';
-import type { SortCard } from '../../../../core/domain/board-sort';
 import type { KanbanTransitionDialogProps, TransitionDialogKind } from './KanbanTransitionDialog';
 
 /* -------------------------------------------------------------------------------------------------------------- Pur */
@@ -50,6 +44,28 @@ export function layoutFromBoard(board: BoardState | null, archived: ReadonlySet<
     visibleIds: new Set(known.filter((id) => !archived.has(id))),
     knownIds: new Set(known),
   };
+}
+
+/**
+ * Rangements tels que le tableau les affiche : en « Oui », les rangements effectifs de la règle unique (`effectivePlacements`) ; sinon
+ * les rangements lus. Pour les consommateurs qui recomptent les cartes d'une colonne (fenêtre « Colonnes… »).
+ */
+export function shownPlacements(
+  items: readonly { id: string; state: string | null }[],
+  placements: readonly { itemId: string; columnId: string }[],
+  layout: StatusLayout | null,
+): { itemId: string; columnId: string }[] {
+  return layout?.follows ? effectivePlacements(items, placements, layout) : [...placements];
+}
+
+/**
+ * Geste groupé (« Déplacer toutes les cartes ») vers la colonne `targetKey` : combien de cartes y sont vraiment affichées ensuite, et
+ * combien sont seulement rangées (en « Oui », une carte d'un autre statut reste dans la colonne de son statut, D-66 pour les gestes groupés).
+ */
+export function groupedMoveSplit(cards: readonly { state: string | null }[], targetKey: string, layout: StatusLayout | null): { moved: number; kept: number } {
+  const toState = layout?.follows ? stateOfColumn(layout, targetKey) : null;
+  const kept = toState === null ? 0 : cards.filter((c) => c.state !== null && c.state !== toState).length;
+  return { moved: cards.length - kept, kept };
 }
 
 /* ------------------------------------------------------------------------------------------------------- Le choix */
@@ -94,6 +110,19 @@ export function useStatusChoice(projectId: string, say: (text: string) => void) 
 
 /* ------------------------------------------------------------------------------------------------------- Le dépôt */
 
+/**
+ * Phrase d'un dépôt dont le statut a changé : une seule annonce. Rangement échoué ensuite : une phrase qui dit les deux (le statut a
+ * changé, la carte n'a pas pu être rangée), aussi montrée en message d'erreur.
+ */
+export function dropOutcome(
+  req: Pick<StatusDropRequest, 'item' | 'column' | 'position' | 'total' | 'note'>,
+  stateLabel: string,
+  notPlaced: string | null,
+): { say: string; error: string | null } {
+  const main = notPlaced !== null ? statusNotPlaced(req.item.ref, stateLabel, notPlaced) : statusMoved(req.item.ref, stateLabel, req.position, req.total, req.column.label);
+  return { say: [main, req.note].filter(Boolean).join(' '), error: notPlaced !== null ? main : null };
+}
+
 export interface StatusDropRequest {
   item: Item;
   /** Statut visé (celui de la colonne-statut d'arrivée). */
@@ -130,6 +159,8 @@ export function useStatusDrop(opts: {
   askLimit: (sentence: string) => Promise<boolean>;
   /** La carte a changé de statut : la vue rend le focus au clavier. */
   onDone: (itemId: string) => void;
+  /** Le panneau ou la fenêtre est fermé : la vue rend le focus à la carte. */
+  onClosed?: (itemId: string) => void;
 }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
@@ -172,17 +203,21 @@ export function useStatusDrop(opts: {
         return false;
       }
       setPending(null);
+      let notPlaced: string | null = null;
       if (req.rawColumn !== req.column.key) {
         try {
           await call('board.placeCard', { itemId: req.item.id, viewKey: opts.viewKey, columnId: req.column.key });
         } catch (e) {
-          const message = statusNotPlaced(toApiError(e).message);
-          opts.toastError(message);
-          opts.say(message);
+          notPlaced = toApiError(e).message;
         }
       }
+      // Une publication de chaque, après les écritures : « statut atteint » (comme la fiche) et « carte déplacée » (T12a, comme `place`) —
+      // la carte est arrivée dans la colonne de son statut même si son rangement n'a pas pu être écrit.
       publishStatusReached({ projectId: opts.projectId, itemId: moved.id, state: moved.state });
-      opts.say([statusMoved(req.item.ref, labelOf(req, moved.state), req.position, req.total, req.column.label), req.note].filter(Boolean).join(' '));
+      publishCardMoved(opts.projectId, moved.id);
+      const outcome = dropOutcome(req, labelOf(req, moved.state), notPlaced);
+      if (outcome.error) opts.toastError(outcome.error);
+      opts.say(outcome.say);
       opts.onDone(moved.id);
       return true;
     } finally {
@@ -236,30 +271,13 @@ export function useStatusDrop(opts: {
         onClose: () => {
           setPending(null);
           setError(null);
+          opts.onClosed?.(pending.req.item.id);
         },
       }
     : null;
-  return { start, dialog, busy };
-}
-
-/* --------------------------------------------------------------------------------------------- Lecture d'une colonne */
-
-/**
- * Cartes que le tableau affiche dans la colonne, lues de nouveau, **selon la règle d'affichage** quand le projet suit les statuts (les
- * contrôles du service comparent à cette liste-là) ; sinon `readColumn`, inchangée. Passage demandé : intégrer la règle à `readColumn`.
- */
-export async function readColumnShown(projectId: string, viewKey: string, columnId: string, def: MethodDefinition, typeKeys: readonly string[], archive: ArchiveView): Promise<SortCard[]> {
-  const [board, items] = await Promise.all([call('board.get', { projectId, viewKey }), call('items.list', { projectId })]);
-  const layout = layoutFromBoard(board, archive.archivedColumns);
-  if (!layout?.follows) return readColumn(projectId, viewKey, columnId, def, typeKeys, archive);
-  const columns = [...board.columns].sort(compareFreeColumns);
-  const intake = intakeColumnId(columns, archive.archivedColumns, archive.intakeId);
-  const placed = new Map(board.placements.map((p) => [p.itemId, p.columnId]));
-  return items
-    .filter((i) => typeKeys.includes(i.typeKey) && !i.deletedAt && !archive.archivedCards.has(i.id))
-    .filter((i) => {
-      const at = effectivePlacement({ ...layout, raw: placed.get(i.id), state: i.state });
-      return (at !== undefined && layout.knownIds.has(at) ? at : intake) === columnId;
-    })
-    .map((i) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, rank: i.rank, createdAt: i.createdAt, due: roleDate(findType(def, i.typeKey), i.fields, 'due', 'date') }));
+  /** Retire le panneau de refus (un autre geste a réussi depuis). */
+  const dismiss = () => {
+    if (pending && (pending.kind === 'not-planned' || pending.kind === 'refused' || pending.kind === 'failed')) setPending(null);
+  };
+  return { start, dialog, busy, dismiss };
 }

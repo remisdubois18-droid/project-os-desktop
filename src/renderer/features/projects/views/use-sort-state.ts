@@ -7,12 +7,14 @@ import { useState } from 'react';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
+import { effectivePlacement } from '../../../../core/domain/board-status';
 import { findType, roleDate } from '../../../../core/domain/method-model';
 import type { SortCard, SortCriterion } from '../../../../core/domain/board-sort';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { permissionFor } from '../../../components/permissions';
 import { readsEachItem } from '../reads-each-item';
+import { layoutFromBoard } from './use-status-follow';
 
 /** Phrase d'un tableau dont le compte ne lit pas chaque carte (décision (f)) : ce qui n'est pas proposé, et pourquoi. */
 export const BOARD_PARTIAL_READ =
@@ -88,6 +90,8 @@ export function useSortState(viewKey: string): SortState {
 /**
  * Cartes que le tableau affiche dans la colonne, lues de nouveau (tableau, archive, cartes) : types de la vue, ni supprimées ni archivées,
  * rangées ici ou — sans rangement — dans la colonne des cartes nouvelles. Le filtre n'y est pour rien (toutes les cartes de la colonne).
+ * l3-6 (D-293) : quand le projet suit les statuts, la colonne affichée est celle de la règle unique (`effectivePlacement`), la même que
+ * les contrôles du service ; en « Non », les rangements lus, comme avant.
  */
 export interface ArchiveView {
   archivedColumns: ReadonlySet<string>;
@@ -103,10 +107,11 @@ export async function readColumn(projectId: string, viewKey: string, columnId: s
   const known = new Set(columns.map((c) => c.id));
   const intake = intakeColumnId(columns, archivedColumns, archive.intakeId);
   const placed = new Map(board.placements.map((p) => [p.itemId, p.columnId]));
+  const layout = layoutFromBoard(board, archivedColumns);
   return items
     .filter((i) => typeKeys.includes(i.typeKey) && !i.deletedAt && !archivedCards.has(i.id))
     .filter((i) => {
-      const at = placed.get(i.id);
+      const at = layout?.follows ? effectivePlacement({ ...layout, raw: placed.get(i.id), state: i.state }) : placed.get(i.id);
       return (at !== undefined && known.has(at) ? at : intake) === columnId;
     })
     .map((i) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, rank: i.rank, createdAt: i.createdAt, due: roleDate(findType(def, i.typeKey), i.fields, 'due', 'date') }));
