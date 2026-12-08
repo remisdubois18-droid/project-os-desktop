@@ -21,25 +21,23 @@ import { VisaPanelView, type VisaPanelViewProps } from '../../src/renderer/featu
 
 type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const mocks = vi.hoisted(() => ({ queries: [] as unknown[], fetchers: [] as (() => Promise<unknown>)[], call: vi.fn(), callIfAllowed: vi.fn() }));
+const mocks = vi.hoisted(() => ({ queries: [] as unknown[], n: 0, fetchers: [] as (() => Promise<unknown>)[], call: vi.fn(), callIfAllowed: vi.fn(), permissionFor: vi.fn() }));
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
-vi.mock('../../src/renderer/api/hooks', () => {
-  let n = 0;
-  return {
-    useQuery: (fetcher: () => Promise<unknown>) => {
-      mocks.fetchers.push(fetcher);
-      const data = mocks.queries.length ? mocks.queries[n++ % mocks.queries.length] : undefined;
-      return { data, loading: false, error: null, reload: () => undefined };
-    },
-  };
-});
+vi.mock('../../src/renderer/api/hooks', () => ({
+  useQuery: (fetcher: () => Promise<unknown>) => {
+    mocks.fetchers.push(fetcher);
+    const data = mocks.queries.length ? mocks.queries[mocks.n++ % mocks.queries.length] : undefined;
+    return { data, loading: false, error: null, reload: () => undefined };
+  },
+}));
 vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: mocks.call }));
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({ ...(await orig<object>()), callIfAllowed: mocks.callIfAllowed }));
+vi.mock('../../src/renderer/components/permissions', async (orig) => ({ ...(await orig<object>()), callIfAllowed: mocks.callIfAllowed, permissionFor: mocks.permissionFor }));
 vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, info: () => undefined, error: () => undefined }) }));
 vi.mock('../../src/renderer/features/studio/ArchiveDialogs', () => ({ useCan: () => false }));
 
 const { StepDeliverables, evidenceText } = await import('../../src/renderer/features/studio/StepDeliverables');
-const { ExpectedDocuments, readSectionsToWrite, whereToProvide } = await import('../../src/renderer/features/projects/ExpectedDocuments');
+const { ExpectedDocuments, readCarrierSections, readSectionsToWrite, whereToProvide } = await import('../../src/renderer/features/projects/ExpectedDocuments');
+const { loadVisaPanel, loadVisaSections } = await import('../../src/renderer/features/docreviews/VisaPanel');
 
 function methode(evidence: DeliverableEvidence): MethodDefinition {
   const d: Souple = structuredClone(phasesMethod);
@@ -56,7 +54,9 @@ const CASE = 'Un visa « Favorable avec réserves » ne suffit pas';
 
 beforeEach(() => {
   mocks.queries = [];
+  mocks.n = 0;
   mocks.fetchers = [];
+  mocks.permissionFor.mockReset();
   mocks.call.mockReset();
   mocks.callIfAllowed.mockReset();
 });
@@ -88,7 +88,7 @@ describe('« Documents à fournir » — manque « avec réserves », où agir, 
     const done = workflow.states.find((s) => s.category === 'done')!.key;
     const it = { ...item(), state: done } as Item;
     const facts = evidenceFactsOf({ versions: [{}, {}], currentVersion: 2, lastValidatedVersion: 2 }, [{ version: 2, state: 'open', reviewers: [{ accountId: null, name: 'Marie Martin', verdict }] }]);
-    mocks.queries = [{ expected: undefined, roles: [{ key: 'sponsor', label: 'Sponsor', person: 'Marie Martin', accountId: null }] }, { documents: new Map([['pv1', facts]]), sections }];
+    mocks.queries = [{ expected: undefined, roles: [{ key: 'sponsor', label: 'Sponsor', person: 'Marie Martin', accountId: null }] }, { documents: new Map([['pv1', facts]]), details: new Map() }, sections];
     const ctx = { project: { id: 'p1', rev: 1, status: 'active' }, method: { definition: def }, items: [it], openItem: () => undefined } as Souple;
     return renderToStaticMarkup(createElement(ExpectedDocuments, { ctx, phaseKey: def.phases[0]!.key }));
   };
@@ -108,6 +108,13 @@ describe('« Documents à fournir » — manque « avec réserves », où agir, 
     expect(html).toContain('Fourni (version 2)');
     expect(html).toContain('11 sections à rédiger dans la version 2 (pour information : le jalon n’en dépend pas)');
     expect(html).not.toContain('13 sections');
+  });
+
+  it('relance 1 — nombre pas encore lu (requête à part en cours) : l’état de la preuve s’affiche déjà', () => {
+    const html = render(methode(EXCLU), 'favorable_with_reserves', undefined as never);
+    expect(html).toContain('visa de Marie Martin (« Sponsor ») avec réserves sur la version 2');
+    expect(html).not.toContain('vérification de la pièce en cours');
+    expect(html).not.toContain('à rédiger');
   });
 
   it('nombre non lu (refus, panne, pas un DOCX) : rien n’est dit', () => {
@@ -205,7 +212,15 @@ describe('« Documents à fournir » — chargeur réel des faits et des section
     mocks.call.mockImplementation(async (m: string) => (m === 'documents.get' ? detail : { circuits: [] }));
     mocks.callIfAllowed.mockResolvedValue({ editable: true, blocks: [] });
     renderToStaticMarkup(createElement(ExpectedDocuments, { ctx, phaseKey: ctx.method.definition.phases[0].key }));
-    return mocks.fetchers[1]!();
+    // Requête des faits de la preuve : aucune lecture en blocs (relance 1 : le nombre se lit à part).
+    const faits = (await mocks.fetchers[1]!()) as Souple;
+    expect(mocks.callIfAllowed).not.toHaveBeenCalled();
+    // Requête du nombre, sur les faits lus (nouveau rendu, comme après le chargement).
+    mocks.queries = [undefined, faits, undefined];
+    mocks.n = 0;
+    mocks.fetchers = [];
+    renderToStaticMarkup(createElement(ExpectedDocuments, { ctx, phaseKey: ctx.method.definition.phases[0].key }));
+    return { faits, sections: await mocks.fetchers[2]!() };
   }
   const lus = () => mocks.callIfAllowed.mock.calls.map((c) => [c[1].documentId, c[1].versionId]);
 
@@ -222,7 +237,58 @@ describe('« Documents à fournir » — chargeur réel des faits et des section
     expect(lus()).toEqual([['pv1', 'v2'], ['pv1', 'v1']]);
     mocks.callIfAllowed.mockReset();
     mocks.fetchers = [];
+    mocks.queries = [];
     await charge({ ...VISA, visaOf: 'validated' });
     expect(lus()).toEqual([['pv1', 'v2'], ['pv1', 'v1']]);
+  });
+
+  it('readCarrierSections : panne de lecture d’une version — rien pour elle ; porteur sans fiche lue — rien', async () => {
+    mocks.callIfAllowed.mockImplementation(async (_m: string, p: { versionId: string }) => {
+      if (p.versionId === 'v1') throw new Error('Le fichier de la version 1 a été altéré sur le disque.');
+      return { editable: true, blocks: [] };
+    });
+    const r = await readCarrierSections('p1', [{ id: 'doc_pv', evidence: { level: 'version' } }], [{ id: 'pv1', methodElement: 'doc_pv' }, { id: 'x', methodElement: 'doc_pv' }], new Map([['pv1', detail as Souple]]));
+    expect(r).toEqual(new Map([['pv1', { current: 2, counts: new Map([[2, 0]]) }]]));
+  });
+});
+
+describe('VisaPanel.load (relance 1) — l’encart se charge sans le nombre, le nombre à part', () => {
+  const versions = [{ id: 'v1', version: 1, fileName: 'PV.docx', intact: true }, { id: 'v2', version: 2, fileName: 'PV.docx', intact: true }, { id: 'v3', version: 3, fileName: 'PV.pdf', intact: true }];
+  const list = { documentId: 'd1', team: false, circuits: [{ version: 1 }, { version: 3 }] };
+  const MARK = '[Valeur absente : À rédiger — contexte]';
+  const doc = (n: number) => ({ editable: true, blocks: Array.from({ length: n }, () => ({ kind: 'text', text: MARK, links: [{ key: 'k', text: MARK, missing: true }], spans: [] })) });
+
+  it('loadVisaPanel : circuits, versions et droit ; aucune lecture en blocs', async () => {
+    mocks.permissionFor.mockResolvedValue('yes');
+    mocks.callIfAllowed.mockImplementation(async (m: string) => (m === 'docReview.list' ? list : m === 'documents.get' ? { versions, currentVersion: 2 } : null));
+    const loaded = await loadVisaPanel('p1', 'd1');
+    expect(mocks.callIfAllowed.mock.calls.map((c) => c[0])).toEqual(['docReview.list', 'documents.get']);
+    expect(loaded).toMatchObject({ list, currentVersion: 2, canWrite: true, versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }, { id: 'v3', version: 3 }] });
+  });
+
+  it('loadVisaSections : version courante et versions à circuit (DOCX seulement) ; une version en panne n’est pas dite', async () => {
+    mocks.permissionFor.mockResolvedValue('yes');
+    mocks.callIfAllowed.mockImplementation(async (m: string, p: { versionId?: string }) => {
+      if (m === 'docReview.list') return list;
+      if (m === 'documents.get') return { versions, currentVersion: 2 };
+      if (p.versionId === 'v1') throw new Error('Le fichier de la version 1 a été altéré sur le disque.');
+      return doc(p.versionId === 'v2' ? 11 : 13);
+    });
+    const loaded = await loadVisaPanel('p1', 'd1');
+    mocks.callIfAllowed.mockClear();
+    const sections = await loadVisaSections('p1', 'd1', loaded);
+    // v3 n'est pas un DOCX : aucun appel ; v1 en panne : absente (jamais 0).
+    expect(mocks.callIfAllowed.mock.calls.map((c) => c[1].versionId).sort()).toEqual(['v1', 'v2']);
+    expect(sections).toEqual(new Map([[2, 11]]));
+  });
+
+  it('accès limité : visas non lus (list null) ou versions non lues — aucune lecture du nombre', async () => {
+    mocks.callIfAllowed.mockResolvedValue(null);
+    const loaded = await loadVisaPanel('p1', 'd1');
+    expect(loaded).toEqual({ list: null, versions: null, currentVersion: null, canWrite: false, files: null });
+    mocks.callIfAllowed.mockClear();
+    expect(await loadVisaSections('p1', 'd1', loaded)).toEqual(new Map());
+    expect(await loadVisaSections('p1', 'd1', { ...loaded, list: list as Souple, files: null })).toEqual(new Map());
+    expect(mocks.callIfAllowed).not.toHaveBeenCalled();
   });
 });

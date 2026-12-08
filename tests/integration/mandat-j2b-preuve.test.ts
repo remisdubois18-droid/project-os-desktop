@@ -10,12 +10,13 @@
  *     nombre ne bloque pas le jalon.
  */
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { NativeDocument, NativeEditBlock } from '../../src/core/contracts/api/documents';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import type { DeliverableEvidence } from '../../src/core/contracts/method-v2';
-import { sectionsToWriteOf } from '../../src/core/documents/sources';
+import { sectionsToWrite, sectionsToWriteOf } from '../../src/core/documents/sources';
 import { diffMethods } from '../../src/core/domain/method-diff';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
@@ -23,6 +24,17 @@ import { createDeliverable } from '../../src/renderer/features/documents/create-
 import type { StepCall } from '../../src/renderer/features/documents/example-model-steps';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+
+// Relance 1 : les vrais chargeurs de l'écran (`loadVisaPanel`, `loadVisaSections`, `readCarrierSections`) lisent sous l'aperçu des
+// droits ; ici, poste seul, chaque lecture part vers l'application réelle (`app.call`), sans rien simuler de la réponse.
+const pont = vi.hoisted(() => ({ app: null as unknown as { call(m: string, p: unknown): Promise<unknown> } }));
+vi.mock('../../src/renderer/components/permissions', async (orig) => ({
+  ...(await orig<object>()),
+  callIfAllowed: (m: string, x: unknown) => pont.app.call(m, x),
+  permissionFor: async () => 'yes',
+}));
+const { loadVisaPanel, loadVisaSections } = await import('../../src/renderer/features/docreviews/VisaPanel');
+const { readCarrierSections } = await import('../../src/renderer/features/projects/ExpectedDocuments');
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -33,6 +45,7 @@ let app: BackendApp;
 beforeEach(async () => {
   env = testEnv();
   app = env.makeApp();
+  pont.app = app as never;
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
 });
 afterEach(() => env.cleanup());
@@ -202,14 +215,51 @@ describe('j2b (b) — sections « à rédiger » de la Note de cadrage (D-291, Q
     expect(JSON.stringify(check)).not.toContain('rédiger');
   });
 
-  it('panne : version altérée sur le disque — la lecture échoue, aucun nombre (jamais 0) ; le reste ne change pas', async () => {
+  it('panne réelle : version altérée sur le disque — les vrais chargeurs ne disent rien (jamais 0) ; l’état de la preuve est inchangé', async () => {
     const { id, pv } = await pvGenere({ level: 'file' });
-    const got = await app.call('documents.get', { documentId: pv.id });
-    const { writeFileSync } = await import('node:fs');
-    writeFileSync(got.versions[0]!.absolutePath, 'altéré');
-    const read = await app.call('documents.readNative', { documentId: pv.id }).then((d) => sectionsToWriteOf(d), () => null);
-    expect(read).toBeNull();
     await etat(pv.id, 'valide');
     expect(await docCheck(id)).toMatchObject({ ok: true });
+    const wanted = [{ id: 'doc_pv', evidence: { level: 'file' as const } }];
+    // Avant la panne : lisible, aucune section (0 lu, que l'écran tait).
+    let loaded = await loadVisaPanel(id, pv.id);
+    expect(await loadVisaSections(id, pv.id, loaded)).toEqual(new Map([[1, 0]]));
+    const detail = await app.call('documents.get', { documentId: pv.id });
+    expect(await readCarrierSections(id, wanted, [pv as never], new Map([[pv.id, detail]]))).toEqual(new Map([[pv.id, { current: 1, counts: new Map([[1, 0]]) }]]));
+
+    writeFileSync(detail.versions[0]!.absolutePath, 'altéré');
+    const after = await app.call('documents.get', { documentId: pv.id });
+    expect(after.versions[0]!.intact).toBe(false);
+    // Les vrais chargeurs : aucun nombre.
+    loaded = await loadVisaPanel(id, pv.id);
+    expect(await loadVisaSections(id, pv.id, loaded)).toEqual(new Map());
+    expect(await readCarrierSections(id, wanted, [pv as never], new Map([[pv.id, after]]))).toEqual(new Map([[pv.id, { current: 1, counts: new Map() }]]));
+    // Même si la version était crue intacte, readNative refuse le fichier altéré : la lecture rend null.
+    const { readSectionsToWrite } = await import('../../src/renderer/features/projects/ExpectedDocuments');
+    await expect(app.call('documents.readNative', { documentId: pv.id })).rejects.toBeTruthy();
+    expect(await readSectionsToWrite(id, pv.id, { ...after.versions[0]!, intact: true })).toBeNull();
+    // L'état de la preuve ne dépend pas de cette lecture.
+    expect(await docCheck(id)).toMatchObject({ ok: true });
+  });
+
+  it('relance 1, B1 : sections dans un paragraphe centré et un paragraphe stylé — aucun nombre plutôt qu’un nombre trop bas', async () => {
+    await app.call('methods.importDefinition', { definition: methode({ level: 'file' }) });
+    const id = (await app.call('projects.create', { name: 'Portail usagers fictif', methodKey: KEY })).id;
+    const corps = [
+      p('{{s1}}'),
+      '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>{{s2}}</w:t></w:r></w:p>',
+      '<w:p><w:pPr><w:pStyle w:val="Titre2"/></w:pPr><w:r><w:t>{{s3}}</w:t></w:r></w:p>',
+    ].join('');
+    const t = await app.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Modele-B1.docx'), corps, 'PV'), name: 'PV B1', methodKey: KEY, typeKey: 'pv' });
+    await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: ['s1', 's2', 's3'].map((slot) => ({ slot, kind: 'scalar' as const, source: 'redaction.texte', label: `À rédiger — ${slot}` })) });
+    await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
+    const pv = (await app.call('items.create', { projectId: id, typeKey: 'pv', title: 'PV de recette', methodElement: 'doc_pv' } as never)) as Json;
+    await app.call('documents.generate', { projectId: id, templateId: t.id, documentId: pv.id });
+    const doc = await app.call('documents.readNative', { documentId: pv.id });
+    expect(doc.editable).toBe(true);
+    expect(doc.blocks.filter((b) => b.kind === 'locked').length).toBeGreaterThan(0);
+    // Ancienne règle (blocs verrouillés ignorés) : 1 au lieu de 3.
+    expect(sectionsToWrite(doc.blocks)).toBeLessThan(3);
+    expect(sectionsToWriteOf(doc)).toBeNull();
+    expect(await loadVisaSections(id, pv.id, await loadVisaPanel(id, pv.id))).toEqual(new Map());
   });
 });
