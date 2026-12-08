@@ -22,7 +22,9 @@ const AFTER_COLUMNS = ['Aujourd’hui', 'Après glissement'];
  * Tranche l4-4b (S10-b) : charge de chaque personne après le glissement, par unité — le tableau `Comparison` de la simulation de charge, rendu tel
  * que le moteur le calcule (capacité, semaine en cours, périodes en surcharge, avant et après) ; lecture non rendue ou en échec : dite.
  */
-function LoadAfter({ after }: { after: SlipLoadAfter[] | null }) {
+function LoadAfter({ after }: { after: SlipLoadAfter[] | 'failed' | null }) {
+  if (after === 'failed')
+    return <p className="portfolio-flag portfolio-flag-danger">Charge après glissement non calculée : la lecture de la charge partagée a échoué. Rien n’est écrit ; réessayez.</p>;
   if (after === null) return <p className="muted small">Charge après glissement non calculée : la charge partagée n’est pas lue par votre compte.</p>;
   if (after.length === 0) return <p className="muted small">Aucune personne ne porte de charge sur les éléments déplacés : rien à comparer.</p>;
   return (
@@ -33,7 +35,7 @@ function LoadAfter({ after }: { after: SlipLoadAfter[] | null }) {
             <Comparison result={a.result} columns={AFTER_COLUMNS} period="week" />
           ) : a.state === 'hidden' ? (
             <p className="portfolio-flag portfolio-flag-warning">
-              Charge après glissement ({a.unit}) : non rendue pour votre compte, qui ne lit pas tous les éléments des projets concernés.
+              Charge après glissement ({a.unit}) : non rendue pour votre compte, qui ne lit pas la charge partagée ou pas tous les éléments des projets concernés.
             </p>
           ) : (
             <p className="portfolio-flag portfolio-flag-danger">Charge après glissement ({a.unit}) : la lecture a échoué. Rien n’est écrit ; réessayez.</p>
