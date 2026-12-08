@@ -67,7 +67,13 @@ describe('reserveLines', () => {
   });
 
   it('tiret ou astérisque collés au texte : pas une puce', () => {
-    expect(reserveLines('-5 % de remise\n*important* à revoir\n• Puce collée').lines).toEqual(['-5 % de remise', '*important* à revoir', 'Puce collée']);
+    expect(reserveLines('-5 % de remise\n–5 % de délai\n*important* à revoir\n• Puce suivie d’une espace\n•collée').lines).toEqual([
+      '-5 % de remise',
+      '–5 % de délai',
+      '*important* à revoir',
+      'Puce suivie d’une espace',
+      '•collée',
+    ]);
   });
 
   it('un nombre de tête sans espace n’est pas une puce ; fins de ligne Windows', () => {
@@ -88,7 +94,7 @@ describe('reserveLines', () => {
     if (!t.ok) throw new Error(t.reason);
     const d = reserveFollowDraft(t.reserveType, long, 'Origine.');
     expect(d.title).toHaveLength(500);
-    expect(d.fields.description).toBe(`Origine.\n${long}`);
+    expect(d.fields.description).toBe(`Origine.\n${sourcePhrase(long)}\n${long}`);
   });
 });
 
@@ -149,7 +155,7 @@ describe('brouillons et provenance', () => {
   it('réserve : titre = ligne, provenance en description, aucun état choisi', () => {
     const origin = decisionOrigin(d, 'x');
     const r = reserveFollowDraft(t.reserveType, 'Former les agents', origin);
-    expect(r).toEqual({ typeKey: 'reserve', title: 'Former les agents', fields: { description: origin } });
+    expect(r).toEqual({ typeKey: 'reserve', title: 'Former les agents', fields: { description: `${origin}\n${sourcePhrase('Former les agents')}` } });
     expect(Object.keys(r)).not.toContain('state');
   });
 
@@ -206,9 +212,51 @@ describe('followedFrom, followLines, hasUnfollowed', () => {
     if (!t.ok) throw new Error(t.reason);
     const draft = reserveFollowDraft(t.reserveType, 'Former les agents du service paie', origin, 'Former les agents');
     expect(draft.fields.description).toBe(`${origin}\n${sourcePhrase('Former les agents')}`);
-    expect(reserveFollowDraft(t.reserveType, 'Former les agents', origin, ' former  les agents').fields.description).toBe(origin);
     const f = followedFrom(def, d, [mk('r1', 'RS-1', draft.title, String(draft.fields.description))]);
     expect(followLines(d.reserves!, f).lines.map((l) => l.followed?.ref ?? null)).toEqual(['RS-1', null]);
+  });
+
+  it('réserve renommée après coup : la ligne d’origine reste reconnue (phrase d’origine toujours écrite)', () => {
+    const t = followTypes(def);
+    if (!t.ok) throw new Error(t.reason);
+    const draft = reserveFollowDraft(t.reserveType, 'Former les agents', origin);
+    const f = followedFrom(def, d, [mk('r1', 'RS-1', 'Formation des agents (renommée)', String(draft.fields.description))]);
+    expect(followLines(d.reserves!, f).lines.map((l) => l.followed?.ref ?? null)).toEqual(['RS-1', null]);
+    // Réserve créée avant cette règle (sans phrase d'origine) : reconnue par son titre.
+    const legacy = followedFrom(def, d, [mk('r2', 'RS-2', 'Corriger le libellé', origin)]);
+    expect(followLines(d.reserves!, legacy).lines.map((l) => l.followed?.ref ?? null)).toEqual([null, 'RS-2']);
+  });
+
+  it('limite de 20 sur les lignes non suivies : les 20 premières suivies, les suivantes sont offertes', () => {
+    const text = Array.from({ length: 25 }, (_, i) => `Réserve ${i + 1}`).join('\n');
+    const first = followLines(text, []);
+    expect(first.lines).toHaveLength(MAX_RESERVE_LINES);
+    expect(first.dropped).toBe(5);
+    const followed = first.lines.map((l, i) => ({ item: mk(`f${i}`, `RS-${i + 1}`, l.text, origin), status: 'open' as const, description: origin }));
+    const next = followLines(text, followed);
+    expect(next.lines.filter((l) => !l.followed).map((l) => l.text)).toEqual(['Réserve 21', 'Réserve 22', 'Réserve 23', 'Réserve 24', 'Réserve 25']);
+    expect(next.dropped).toBe(0);
+    expect(hasUnfollowed(decision({ reserves: text }), followed)).toBe(true);
+  });
+
+  it('champ de description d’une ligne (`text`, 500 signes) : texte borné plutôt qu’un refus', () => {
+    const short = methodeSuivi();
+    for (const k of ['reserve', 'action']) short.objectTypes.find((x) => x.key === k)!.fields.find((f) => f.key === 'description')!.type = 'text';
+    const t = followTypes(short);
+    if (!t.ok) throw new Error(t.reason);
+    const long = 'y'.repeat(700);
+    const r = reserveFollowDraft(t.reserveType, long, origin);
+    const a = actionFollowDraft(t.actionTypes[0]!, 'RS-1', long, origin);
+    for (const v of [r.fields.description!, a.fields.description!]) {
+      expect(v.length).toBeLessThanOrEqual(500);
+      expect(v).toContain(origin);
+      expect(v).toContain('…');
+    }
+    expect(a.fields.description).toMatch(/^Action pour lever la réserve RS-1 « y+… »\. Réserve de la décision/);
+  });
+
+  it('clé de provenance figée : indépendante du libellé d’écran', () => {
+    expect(originKey(d)).toMatch(/^décision « Validé avec réserves » du /);
   });
 
   it('méthode sans type réserve : rien', () => {

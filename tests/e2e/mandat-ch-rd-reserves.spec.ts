@@ -122,7 +122,7 @@ test('(a)(d)(f) validé avec réserves → fenêtre d’office → deux réserve
   ]);
   expect(String(reserves[1]!.fields.description)).toContain('Texte de la décision : « Mettre à jour la documentation ».');
   expect(String(reserves[0]!.fields.description)).toMatch(
-    /^Réserve de la décision « Validé avec réserves » du \d\d\/\d\d\/\d{4} à \d\d:\d\d:\d\d \(Claire Martin\), point « Go MEP » de l’étape « Exigences »\.$/,
+    /^Réserve de la décision « Validé avec réserves » du \d\d\/\d\d\/\d{4} à \d\d:\d\d:\d\d \(Claire Martin\), point « Go MEP » de l’étape « Exigences »\.\nTexte de la décision : « Former les agents »\.$/,
   );
   const links = (await api<LinkLite[]>(page, 'links.list', { projectId })).filter((l) => l.kind === 'relates');
   expect(links.map((l) => [l.fromId, l.toId]).sort()).toEqual(actions.map((a, i) => [a.id, reserves[i]!.id]).sort());
