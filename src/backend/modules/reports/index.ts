@@ -4,10 +4,11 @@
  * src/core/contracts/api/reports.ts).
  */
 import type { ReportsApi } from '../../../core/contracts/api';
+import { provideReportEditions } from '../../../core/reports/edition-port';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { resolveReportAccessTarget } from './access';
 import { reportsMigrations } from './migrations';
-import { ReportService } from './service';
+import { editionDocumentIdsOf, ReportService } from './service';
 
 function createReportHandlers(ctx: ModuleContext): Handlers<keyof ReportsApi & string> {
   const r = () => ctx.requireSession().service('reports', (s) => new ReportService(s, ctx.app, ctx.print));
@@ -32,6 +33,14 @@ export const reportsModule: BackendModule = {
   migrations: reportsMigrations,
   createHandlers: createReportHandlers,
   resolveAccessTarget: resolveReportAccessTarget,
+  /**
+   * MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : port de session des éditions diffusées des points (`core/reports/edition-port.ts`),
+   * lu par le portefeuille et par la génération des documents sans import entre modules. Lecture unique des annexes
+   * (`editionDocumentIdsOf`), relue à chaque appel : une écriture d'annexe change la marque de la base, donc la synthèse gardée.
+   */
+  onSessionOpen(session) {
+    provideReportEditions(session, { editionIdsOf: (projectId) => editionDocumentIdsOf(session, projectId) });
+  },
   /**
    * Réplication : `progress_reports` est répliquée, de portée projet (colonne `project_id`). `report.create` se journalise sous
    * `report.record` (cliché compris) ; `update` et `remove` sont captées et rejouées telles quelles. Aucun fichier géré.
