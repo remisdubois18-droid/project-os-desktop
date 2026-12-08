@@ -193,7 +193,8 @@ function oracleBudget(def: MethodDefinition, items: Item[], project: Project): I
 function oracleRow(input: ProjectInput, today: string): PortfolioProjectRow {
   const { project, def, items } = input;
   const live = items.filter((i) => !i.deletedAt);
-  const cockpit = computeCockpit(def, live, today);
+  // MANDAT-AUTONOMIE l3-5c (D-291 Q26) : exclusion de l'avancement seul, même règle que le tableau de bord (`computeCockpit(…, excluded)`).
+  const cockpit = computeCockpit(def, live, today, input.progressExcluded);
   const hasDue = def.objectTypes.some((t) => t.workflow && t.roles?.due);
   const hasBlocked = def.workflows.some((w) => w.states.some((s) => s.blocked));
   const hasDecision = def.objectTypes.some((t) => t.traits.includes('decision'));
@@ -245,6 +246,7 @@ describe('portefeuille : équivalence des optimisations (EC-19)', () => {
     const app = await freshApp();
     await buildPortfolioBench(app, 9, 40);
     const s = app.requireSession();
+    let changed = 0;
     for (const p of s.projects.list()) {
       const def = s.projects.methodOf(p);
       const items = s.items.list({ projectId: p.id, includeDeleted: true });
@@ -258,7 +260,15 @@ describe('portefeuille : équivalence des optimisations (EC-19)', () => {
         dependencyConflicts: 0,
       };
       expect(computeProjectRow(input, BENCH_TODAY), `ligne du projet ${p.name}`).toEqual(oracleRow(input, BENCH_TODAY));
+      // MANDAT-AUTONOMIE l3-5c : cas `excluded` — un élément sur trois retiré de l'avancement (supprimés et inconnus compris), puis vide.
+      const excluded = new Set([...items.filter((_, k) => k % 3 === 0).map((i) => i.id), 'inconnu']);
+      const withExcluded: ProjectInput = { ...input, progressExcluded: excluded };
+      expect(computeProjectRow(withExcluded, BENCH_TODAY), `ligne du projet ${p.name} (exclusion)`).toEqual(oracleRow(withExcluded, BENCH_TODAY));
+      expect(computeProjectRow({ ...input, progressExcluded: new Set() }, BENCH_TODAY)).toEqual(computeProjectRow(input, BENCH_TODAY));
+      if (JSON.stringify(computeProjectRow(withExcluded, BENCH_TODAY).progress) !== JSON.stringify(computeProjectRow(input, BENCH_TODAY).progress)) changed++;
     }
+    // Le cas d'exclusion n'est pas vide : l'avancement change pour au moins un projet.
+    expect(changed).toBeGreaterThan(0);
   }, 120_000);
 });
 
