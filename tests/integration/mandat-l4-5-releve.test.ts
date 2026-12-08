@@ -55,6 +55,7 @@ afterEach(() => {
 const db = (a: BackendApp) => a.requireSession().db;
 const denials = (a: BackendApp) => db(a).get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'")!.n;
 const values = (a: BackendApp) => JSON.stringify(db(a).all('SELECT id, fields FROM items ORDER BY id'));
+const parts = (a: BackendApp) => JSON.stringify(db(a).all('SELECT item_id, person_id, percent FROM resources_assignments ORDER BY item_id, person_id'));
 const callOf = (a: BackendApp): HandoverCall => ((method: string, params: unknown) => a.call(method as never, params as never)) as unknown as HandoverCall;
 const decideOf =
   (a: BackendApp): HandoverDecide =>
@@ -101,8 +102,14 @@ const relieve = (s: Seed, plan: HandoverPlan, a: BackendApp = s.a) => reassignAc
 describe('mandat-l4-5 — relève sur le vrai serveur', () => {
   it('S12-a, S12-b : actions de Paul dans les deux écoles, projet clos compté ; écriture avec révision, historique ; « Annuler » remet tout', async () => {
     const s = await seeded();
+    // Paul porte aussi une part de 50 % de la Recette (affectation) : dite, jamais changée par la relève (Q17).
+    const paul = (await s.a.call('people.list')).people.find((p) => p.name === 'Paul')!.id;
+    await s.a.call('resources.assign', { projectId: s.ferry.id, itemId: s.recette.id, parts: [{ personId: paul, percent: 50 }] });
+    const partsBefore = parts(s.a);
+    expect(partsBefore).toContain(paul);
     const before = values(s.a);
     const r0 = await planOf();
+    expect(r0.plan.parts).toEqual([{ projectName: 'École Ferry', ref: s.recette.ref, title: 'Recette des baies', percent: 50 }]);
     expect(r0.failed).toBe(0);
     expect(r0.plan.candidates.map((c) => [c.projectName, c.ref, c.title])).toEqual([
       ['École Ferry', s.baies.ref, 'Baies'],
@@ -117,6 +124,8 @@ describe('mandat-l4-5 — relève sur le vrai serveur', () => {
     for (const it of [s.baies, s.recette, s.fibre]) expect(await assignee(s.a, it.id)).toBe('Marie Martin');
     expect(await assignee(s.a, s.reception.id)).toBe('Paul');
     expect(await assignee(s.a, s.plan.id)).toBe('Claire');
+    // Parts d'affectation identiques après la relève.
+    expect(parts(s.a)).toBe(partsBefore);
     // Historique de l'élément : le responsable passe de Paul à Marie Martin, rien d'autre.
     const history = await s.a.call('history.list', { entityId: s.baies.id });
     const last = history.find((e) => e.action === 'updated' || e.action.endsWith('update') || e.action.endsWith('updated'))!;

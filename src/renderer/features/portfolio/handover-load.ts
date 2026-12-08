@@ -14,6 +14,7 @@ import type { Item, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { PROJECT_STATUSES } from '../../../core/contracts/entities';
 import { plural } from '../../../core/domain/text';
+import { directoryOf } from '../../../core/people';
 import { handoverPlan, type HandoverPlan, type HandoverProjectInput } from '../../../core/resources/handover';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import { callFor, type AccountPin } from '../../api/client';
@@ -29,6 +30,8 @@ export interface HandoverReads {
   items(projectId: string): Promise<Item[] | null | 'partial'>;
   /** Parts d'affectation du projet (`resources.project`) ; `null` : non lues. */
   resources(projectId: string): Promise<ProjectResources | null>;
+  /** Liste des personnes (`people.list`), pour reconnaître les noms approchants comme la charge partagée ; absente ou `null` : non lue. */
+  people?(): Promise<PeopleState | null>;
 }
 
 /** Comme `callIfAllowed`, mais distingue le droit « selon l'élément » (`'partial'`) du droit absent (`null`) ; rien n'est appelé dans les deux cas. */
@@ -49,6 +52,7 @@ export function screenHandoverReads(): HandoverReads {
     },
     items: (id) => readIfAllowed('items.list', { projectId: id }, id),
     resources: (id) => callIfAllowed('resources.project', { projectId: id }, id),
+    people: () => callIfAllowed('people.list', undefined),
   };
 }
 
@@ -107,5 +111,11 @@ export async function loadHandover(reads: HandoverReads, person: string): Promis
       failed += 1;
     }
   }
-  return { kind: 'ok', plan: handoverPlan(person, inputs), failed, partial };
+  let people: PeopleState | null = null;
+  try {
+    people = reads.people ? await reads.people() : null;
+  } catch {
+    people = null;
+  }
+  return { kind: 'ok', plan: handoverPlan(person, inputs, people ? directoryOf(people) : null), failed, partial };
 }

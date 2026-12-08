@@ -39,7 +39,9 @@ describe('mandat-l4-5 — message de relève, à copier', () => {
     ]);
     const ferry = out[0]!.text;
     expect(ferry).toContain('Objet : Relève de Paul par Marie Martin — École Ferry');
-    expect(ferry).toContain('Marie Martin reprend, dans le projet « École Ferry », les actions suivantes :');
+    expect(ferry).toContain('Marie Martin reprend, dans le projet « École Ferry », 2 actions :');
+    // Accord par `plural()` : une seule action.
+    expect(out[1]!.text).toContain('Marie Martin reprend, dans le projet « École Jaurès », 1 action :');
     expect(ferry).toContain('- A-3 Baies (échéance 11/12/2026)');
     expect(ferry).toContain('- A-4 Recette des baies');
     expect(ferry).not.toContain('A-7');

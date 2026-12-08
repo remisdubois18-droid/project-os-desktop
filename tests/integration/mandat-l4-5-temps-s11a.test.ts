@@ -52,7 +52,9 @@ describe('mandat-l4-5 — S11-a : corriger un temps d’une période visée (ret
     expect(await actual()).toEqual({ Migration: 2, Recette: 0 });
 
     // 2. Verrou : la correction est refusée tant que la période est visée ; rien ne change.
-    await expect(a.call('timesheets.set', { projectId, entries: [{ itemId: A.id, day: DAY, quantity: 1 }, { itemId: B.id, day: DAY, quantity: 1 }] })).rejects.toThrow();
+    await expect(a.call('timesheets.set', { projectId, entries: [{ itemId: A.id, day: DAY, quantity: 1 }, { itemId: B.id, day: DAY, quantity: 1 }] })).rejects.toThrow(
+      /^Période visée le \d{2}\/\d{2}\/\d{4} par Claire : demandez le retrait du visa\./,
+    );
     expect(await actual()).toEqual({ Migration: 2, Recette: 0 });
 
     // 3. « Retirer le visa » ; 4. 1 j déplacé de A vers B ; 5. nouveau visa.

@@ -18,6 +18,8 @@ import {
   HANDOVER_INTRO,
   HANDOVER_NONE,
   partsText,
+  candidatesLegend,
+  closeText,
   reviewText,
   skippedText,
   takenOverText,
@@ -73,6 +75,11 @@ export function mergeDone(prev: DoneState | null, next: DoneState): DoneState {
 export const otherReplacement = (to: string): string =>
   `Rien n’est écrit : la relève par ${to} peut encore être annulée. Reprenez par ${to}, ou annulez d’abord cette relève.`;
 
+/** Actions cochées après une relecture : toutes les actions à reprendre, sauf celles que la personne a décochées (C2). */
+export function checkedAfterReload(candidates: readonly Pick<HandoverCandidate, 'itemId'>[], unchecked: ReadonlySet<string>): Set<string> {
+  return new Set(candidates.map((c) => c.itemId).filter((id) => !unchecked.has(id)));
+}
+
 export const HANDOVER_PENDING = 'Une relève est en cours dans cette fenêtre : annulez-la ou fermez la fenêtre avant d’afficher une autre personne.';
 
 export const PEOPLE_UNREAD = 'La liste des personnes ne se lit pas : saisie libre. Vérifiez le nom avant de réaffecter.';
@@ -93,7 +100,7 @@ export function HandoverOutcomeView({ to, written, refused }: { to: string; writ
     <ul className="handover-outcome" data-handover="compte-rendu">
       {written.map((c) => (
         <li key={c.itemId} data-handover="repris" data-item-ref={c.ref}>
-          {c.ref} {c.title} ({c.projectName}) : {takenOverText(to)}
+          {c.ref} {c.title} ({c.projectName}) : {takenOverText(to, 1)}
         </li>
       ))}
       {refused.map((x) => (
@@ -132,7 +139,7 @@ function PlanView({
         </p>
       ) : (
         <fieldset className="handover-list">
-          <legend>Actions de {plan.person} à réaffecter</legend>
+          <legend>{candidatesLegend(plan.person, plan.candidates.length)}</legend>
           {plan.candidates.map((c) => (
             <label key={c.itemId} data-handover="candidate" data-item-ref={c.ref}>
               <input type="checkbox" checked={checked.has(c.itemId)} disabled={disabled} onChange={() => onToggle(c.itemId)} /> {c.ref} {c.title}{' '}
@@ -150,6 +157,13 @@ function PlanView({
             ))}
           </ul>
         </div>
+      )}
+      {plan.close.length > 0 && (
+        <ul className="muted small" data-handover="approchants">
+          {closeText(plan.close).map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
       )}
       {skipped && (
         <p className="muted small" data-handover="non-proposees">
@@ -206,6 +220,8 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
   const [messages, setMessages] = useState<HandoverMessage[] | null>(null);
   const [copied, setCopied] = useState<Record<string, { ok: boolean; text: string }>>({});
   const generation = useRef(0);
+  // Actions décochées par la personne (C2) : gardées d'une relecture à l'autre, remises à zéro quand la personne choisie change.
+  const unchecked = useRef<Set<string>>(new Set());
   // Génération des messages : « Annuler » ou une nouvelle écriture écarte un message préparé pour une relève qui n'est plus la même.
   const messageGeneration = useRef(0);
 
@@ -215,7 +231,8 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
     const r = await loadHandover(screenHandoverReads(), who);
     if (g !== generation.current) return;
     setLoad(r);
-    setChecked(new Set(r.kind === 'ok' ? r.plan.candidates.map((c) => c.itemId) : []));
+    // C2 : une action décochée par la personne ne se recoche jamais à une relecture (après « Réaffecter » ou « Annuler »).
+    setChecked(checkedAfterReload(r.kind === 'ok' ? r.plan.candidates : [], unchecked.current));
   };
   useEffect(() => {
     void loadPeopleNames().then(setNames);
@@ -278,7 +295,19 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
   };
 
   return (
-    <Modal title={focus ? `Relève de ${focus}` : 'Relève d’une personne'} onClose={onClose} wide footer={<Button onClick={onClose}>Fermer</Button>}>
+    // « Fermer » (bouton, croix, Échap) inactif pendant l'écriture : « Annuler » n'est jamais perdu.
+    <Modal
+      title={focus ? `Relève de ${focus}` : 'Relève d’une personne'}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+      wide
+      footer={
+        <Button onClick={onClose} disabled={busy}>
+          Fermer
+        </Button>
+      }
+    >
       <div className="handover" data-handover="fenetre">
         <p className="muted small">{HANDOVER_INTRO}</p>
         {person === null && (
@@ -291,6 +320,7 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
                 setDone(null);
                 setMessage(null);
                 setMessages(null);
+                unchecked.current = new Set();
                 setFocus(t);
               }
             }}
@@ -323,8 +353,13 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
             onToggle={(id) =>
               setChecked((s) => {
                 const n = new Set(s);
-                if (n.has(id)) n.delete(id);
-                else n.add(id);
+                if (n.has(id)) {
+                  n.delete(id);
+                  unchecked.current.add(id);
+                } else {
+                  n.add(id);
+                  unchecked.current.delete(id);
+                }
                 return n;
               })
             }
