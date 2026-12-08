@@ -35,7 +35,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE vague 5 — l3-5c | `session_01FeHsbm2m3wVg8oHiPhw5tq` | `claude/mandat-l3-5c` | lancée le 2026-12-08 à 11:59:55Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
 | MANDAT-AUTONOMIE (D-293) — l3-6 | `session_01FeHsbhT89cmn5WjUdjJLj1` | `claude/mandat-l3-6` | lancée le 2026-12-08 à 13:15:44Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) ; relance 1 le 2026-12-08 à 15:05:29Z (LIV-20261208-D293-RELANCE1) |
 | MANDAT-AUTONOMIE (D-293) — ch-rd | `session_01FeHsbiq1ZGrfJxSj3ethqi` | `claude/mandat-ch-rd` | lancée le 2026-12-08 à 13:15:46Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) ; relance 1 le 2026-12-08 à 15:00:37Z (LIV-20261208-D293-RELANCE1) |
-| MANDAT-AUTONOMIE (D-294) — ch-rd-m | `session_01FeHsbhcMWyUMSFHszUVCRg` | `claude/mandat-ch-rd-m` | lancée le 2026-12-08 à 17:11:55Z depuis `7238df1be` (LIV-20261208-LANCE-D294) |
+| MANDAT-AUTONOMIE (D-294) — ch-rd-m | `session_01FeHsbhcMWyUMSFHszUVCRg` | `claude/mandat-ch-rd-m` | lancée le 2026-12-08 à 17:11:55Z depuis `7238df1be` (LIV-20261208-LANCE-D294) ; relance 1 le 2026-12-08 à 22:54:49Z (LIV-20261208-CHRDM-RELANCE1) |
 | MANDAT-AUTONOMIE (défaut) — id-mono | `session_01FeHsbigvPBRKu8X8GBLU78` | `claude/mandat-id-mono` | lancée le 2026-12-08 à 17:12:56Z depuis `cb2e0d41d` (LIV-20261208-LANCE-D294) |
 
 ## Registre
@@ -2384,3 +2384,9 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
 2026-12-08 — **LIV-20261208-ID-MONO-INTEG — Mandat D-288 : id-mono intégrée (CH-343)**.
 - Branche `claude/mandat-id-mono` (`7fab3abdf`) relue par la coordination (conforme), assemblée sur `integ-v6` (`8832f16de`) : unitaires 11 308,
   unit-web 5 075, intégration 10 210 réussis, e2e 339 réussis et 1 ignoré ; fusion dans `claude/mandat-autonomie-cp`.
+
+2026-12-08 — **LIV-20261208-CHRDM-RELANCE1 — Mandat D-288 : relance 1 de ch-rd-m (moment C, D-295)**.
+- Relecture indépendante de `b9890717b` : « prête avec corrections », aucun bloquant ; D-295 posée au propriétaire (une réserve ne compte
+  pas dans l'avancement : « Non, l'action suffit »).
+- Consigne `consignes/ch-rd-m-relance1.md` (`8044baabf`, extension d'attribution CH-342). Déclencheur lié à la session, tiré une fois à
+  22:54:49Z puis supprimé, `ROUTINE_RUN_STATUS_SUCCEEDED`. Aucun incident.
