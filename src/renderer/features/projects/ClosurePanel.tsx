@@ -3,7 +3,7 @@
  * les phrases d'indisponibilité et l'affichage d'erreur sont des exports : la fiche du projet **et** le menu du tableau (TL2, une
  * seconde porte, jamais une seconde règle) les appellent, avec les mêmes propriétés, les mêmes textes et les mêmes refus.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ClosureOverview, MilestoneDecisionKind, Project } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -12,7 +12,7 @@ import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { ApprovalNote, CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory } from './PhasesTab';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
-import { DecisionRequestButton, DecisionRequestDialog } from './DecisionRequestDialog';
+import { DecisionRequestButton, DecisionRequestDialog, type DecisionRequestTarget } from './DecisionRequestDialog';
 import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
 import { readOnlyNote } from '../../../core/domain/project-writable';
@@ -36,6 +36,25 @@ export const CLOSE_BLOCKED_NOTE = 'Clôture impossible tant que les prérequis n
  */
 export function closureBlockedNote(o: Pick<ClosureOverview, 'approval'>): string {
   return o.approval && !o.approval.canDecide && o.approval.reason ? o.approval.reason : CLOSE_BLOCKED_NOTE;
+}
+
+/**
+ * Demande de décision de la clôture (mandat D-288, EXT-A-5) : décideur de l'approbation réservée, sinon le décideur attendu ; les
+ * prérequis du noyau et, tant que des étapes n'ont pas passé leur jalon (`phasesComplete`, hors `checks`), la phrase de l'écran.
+ * `null` sans rôle décideur.
+ */
+export function closureRequestTarget(o: Pick<ClosureOverview, 'approval' | 'decider' | 'checks' | 'phasesComplete'>): DecisionRequestTarget | null {
+  const decider = o.approval?.role ?? o.decider;
+  if (!decider) return null;
+  return {
+    milestone: { kind: 'closure' },
+    phaseKey: null,
+    at: { kind: 'closure' },
+    decider,
+    delegates: o.approval?.delegates ?? [],
+    checks: o.checks,
+    extraMissing: o.phasesComplete ? [] : [PHASES_FIRST_NOTE],
+  };
 }
 
 /** Fenêtre « Clôturer le projet » : décision, bilan obligatoire ; `kinds` non vide. */
@@ -104,11 +123,17 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
   const [closing, setClosing] = useState(false);
   const [reopening, setReopening] = useState(false);
   // Demande de décision à copier (mandat D-288, EXT-A-5) : rien n'est écrit. Obligations effectives (vue du noyau, comme « Documents à
-  // fournir ») lues seulement à l'ouverture de la fenêtre ; lecture refusée ou en échec : la méthode seule.
-  const [requesting, setRequesting] = useState(false);
+  // fournir ») lues seulement à l'ouverture de la fenêtre ; lecture refusée ou en échec : la méthode seule. La fenêtre est montée
+  // quand la lecture de CETTE ouverture est arrivée (jamais d'après `loading`) ; une relecture après un avis du projet garde la
+  // donnée en place : la fenêtre reste montée, avec le format choisi.
+  const [requesting, setRequesting] = useState<number | null>(null);
+  const opened = useRef(0);
   const expected = useQuery(
-    async () => (requesting ? ((await call('phases.overview', { projectId: project.id }).catch(() => null))?.expected?.documents ?? null) : null),
-    [project.id, project.rev, requesting],
+    async () =>
+      requesting === null
+        ? null
+        : { open: requesting, views: (await call('phases.overview', { projectId: project.id }).catch(() => null))?.expected?.documents ?? undefined },
+    [project.id, requesting],
     concerns,
   );
   const [error, setError] = useState<ApiError | null>(null);
@@ -117,6 +142,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
   const o = overview.data;
   if (!o) return null;
   const kinds = closureKinds(o);
+  const requestTarget = closureRequestTarget(o);
 
   const act = async (fn: () => Promise<unknown>, message: string) => {
     setError(null);
@@ -149,7 +175,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
           <ExpectedDocuments ctx={ctx} phaseKey={null} />
           <ExpectedMeetings ctx={ctx} phaseKey={null} />
           <CheckList checks={o.checks} ctx={ctx} />
-          <DecisionRequestButton decider={o.approval?.role ?? o.decider} label="Préparer la demande de décision de la clôture…" onOpen={() => setRequesting(true)} />
+          <DecisionRequestButton decider={o.approval?.role ?? o.decider} label="Préparer la demande de décision de la clôture…" onOpen={() => setRequesting(++opened.current)} />
           {can?.('projects.close') && (
             <p>
               <Button variant="primary" disabled={kinds.length === 0} onClick={() => setClosing(true)}>
@@ -192,20 +218,8 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       <h3>Décisions de clôture</h3>
       <DecisionHistory decisions={o.decisions} label={() => 'clôture'} />
       {closing && <ClosureDialog project={project} kinds={kinds} onClose={() => setClosing(false)} />}
-      {requesting && !expected.loading && (o.approval?.role ?? o.decider) && (
-        <DecisionRequestDialog
-          ctx={ctx}
-          target={{
-            milestone: { kind: 'closure' },
-            phaseKey: null,
-            at: { kind: 'closure' },
-            decider: (o.approval?.role ?? o.decider)!,
-            delegates: o.approval?.delegates ?? [],
-            checks: o.checks,
-          }}
-          views={expected.data ?? undefined}
-          onClose={() => setRequesting(false)}
-        />
+      {requesting !== null && expected.data?.open === requesting && requestTarget && (
+        <DecisionRequestDialog ctx={ctx} target={requestTarget} views={expected.data.views} onClose={() => setRequesting(null)} />
       )}
       {reopening && <ReopenDialog project={project} onClose={() => setReopening(false)} />}
     </section>

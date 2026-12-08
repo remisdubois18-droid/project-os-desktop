@@ -48,6 +48,7 @@ async function preparer(page: Page, dossier: string) {
   definition.deliverables = [{ id: 'doc_pv', label: 'PV de recette', phase: phase.key, typeKey: 'pv', obligation: 'required', point: 'pt_go', evidence: { level: 'visa', visaRoles: ['sponsor'] } }];
   phase.points = [{ id: 'pt_go', label: 'Go MEP', level: 'required', deciderRole: 'sponsor', approval: 'reserved', delegateRoles: ['suppleant'], checks: [] }];
   phase.exit = { ...phase.exit, deciderRole: 'sponsor', checks: [] };
+  definition.closure = { ...(definition.closure ?? {}), checks: definition.closure?.checks ?? [], deciderRole: 'sponsor' };
   await api(page, 'methods.importDefinition', { definition });
   const projet = await api(page, 'projects.create', { name: 'Mise en production', methodKey: key, methodVersion: '1.0.0' });
   await api(page, 'phases.assignRole', { projectId: projet.id, roleKey: 'sponsor', person: 'Marie Martin' });
@@ -133,6 +134,27 @@ test('demande de décision du Go MEP : message prêt à copier, presse-papiers r
 
   // Sortie d'étape : même bouton, sous le jalon.
   await expect(page.getByRole('button', { name: /^Préparer la demande de décision du jalon « / })).toBeVisible();
+
+  // Clôture (relance 1, B1) : les étapes n'ont pas passé leur jalon ; le message le dit, avec la phrase de l'écran.
+  await ongletProjet(page, 'Fiche projet', { exact: true });
+  const cloture = page.locator('.closure-panel');
+  await expect(cloture).toContainText('Toutes les étapes doivent d’abord avoir passé leur jalon');
+  await cloture.getByRole('button', { name: 'Préparer la demande de décision de la clôture…' }).click();
+  const apercuCloture = dialog.locator('[data-decision-request="preview"]');
+  await expect(apercuCloture).toContainText('Objet : Mise en production — Décision attendue : clôture du projet');
+  await expect(apercuCloture).toContainText('- Jalon : clôture du projet');
+  await expect(apercuCloture).toContainText('- Toutes les étapes doivent d’abord avoir passé leur jalon (onglet « Étapes et jalons »).');
+  await expect(apercuCloture).not.toContainText('Aucun prérequis non rempli');
+  // Format choisi gardé malgré un avis du projet (une écriture ailleurs relit les vues) : la fenêtre n'est pas remontée.
+  await dialog.getByRole('radio', { name: 'Texte brut' }).check();
+  await expect(apercuCloture).not.toContainText('Objet :');
+  await api(page, 'items.create', { projectId: projet.id, typeKey: 'pv', title: 'Note annexe' });
+  await expect(dialog.getByRole('radio', { name: 'Texte brut' })).toBeChecked();
+  await expect(apercuCloture).not.toContainText('Objet :');
+  expect((await api<unknown[]>(page, 'history.list', { projectId: projet.id })).length).toBe(avantProjet + 1); // la seule ligne : l'élément créé par l'essai
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await ongletProjet(page, 'Étapes et jalons');
 
   // 5. Rôle non nommé : la consigne remplace le bouton.
   await api(page, 'phases.assignRole', { projectId: projet.id, roleKey: 'sponsor', person: null });

@@ -40,9 +40,14 @@ export interface DecisionRequestDocument {
    * Élément qui porte le document et ce que `documents.get` en dit : version courante (à transmettre) et version validée.
    * `null` : aucun élément lisible ne le porte. `managed: false` : l'élément n'est pas un document géré (aucune version à lire).
    */
-  carrier: { ref: string; currentVersion: number | null; validatedVersion: number | null; managed?: boolean } | null;
-  /** Le compte ne lit pas la pièce (lecture refusée ou en échec) : le document n'est jamais nommé dans le message. */
+  carrier: { ref: string; currentVersion: number | null; validatedVersion: number | null; managed?: boolean; readFailed?: boolean } | null;
+  /**
+   * Lecture de la pièce refusée au compte : le document n'est pas nommé dans « Documents à examiner » (ni libellé, ni référence, ni
+   * version) ; seul leur nombre est dit. Une panne de lecture n'est pas un refus : `carrier.readFailed` (référence citée, version non lue).
+   */
   unreadable?: boolean;
+  /** Plusieurs éléments le portent et l'écran n'a pas les faits des pièces pour choisir : aucun porteur n'est cité. */
+  several?: boolean;
 }
 
 export interface DecisionRequestInput {
@@ -61,34 +66,36 @@ export interface DecisionRequestInput {
 }
 
 /** Neutralise un texte saisi : une seule ligne, et aucun `{{` qui serait lu comme une variable. */
-export function neutralize(value: string): string {
+export function neutralizeBraces(value: string): string {
   let s = value.replace(/\s+/g, ' ').trim();
   while (s.includes('{{')) s = s.replace(/\{\{/g, '{ {');
   return s;
 }
 
-const person = (r: DecisionRequestRole) => (r.person && r.person.trim() ? `${neutralize(r.person)} (rôle « ${neutralize(r.label)} »)` : `rôle « ${neutralize(r.label)} » (non attribué)`);
+const person = (r: DecisionRequestRole) => (r.person && r.person.trim() ? `${neutralizeBraces(r.person)} (rôle « ${neutralizeBraces(r.label)} »)` : `rôle « ${neutralizeBraces(r.label)} » (non attribué)`);
 
 /** Le jalon en toutes lettres (ligne « Jalon ») et son nom (fin de l'objet). */
 function milestoneWords(m: DecisionRequestMilestone): { line: string; name: string } {
   switch (m.kind) {
     case 'exit': {
-      const step = `sortie de l’étape « ${neutralize(m.phaseLabel)} »`;
-      return { line: m.label ? `${step} (jalon « ${neutralize(m.label)} »)` : step, name: m.label ? neutralize(m.label) : step };
+      const step = `sortie de l’étape « ${neutralizeBraces(m.phaseLabel)} »`;
+      return { line: m.label ? `${step} (jalon « ${neutralizeBraces(m.label)} »)` : step, name: m.label ? neutralizeBraces(m.label) : step };
     }
     case 'point':
-      return { line: `point « ${neutralize(m.label)} » de l’étape « ${neutralize(m.phaseLabel)} »`, name: neutralize(m.label) };
+      return { line: `point « ${neutralizeBraces(m.label)} » de l’étape « ${neutralizeBraces(m.phaseLabel)} »`, name: neutralizeBraces(m.label) };
     case 'closure':
       return { line: 'clôture du projet', name: 'clôture du projet' };
   }
 }
 
 function documentLine(d: DecisionRequestDocument): string {
-  const head = `« ${neutralize(d.label)} »`;
-  const proof = `preuve exigée : ${neutralize(d.evidence)}`;
+  const head = `« ${neutralizeBraces(d.label)} »`;
+  const proof = `preuve exigée : ${neutralizeBraces(d.evidence)}`;
   const c = d.carrier;
+  if (!c && d.several) return `${head} : plusieurs documents le portent, voyez « Documents à fournir » pour celui qui fait preuve ; ${proof}`;
   if (!c) return `${head} : aucun document lisible ne le porte pour l’instant ; ${proof}`;
-  const ref = neutralize(c.ref);
+  const ref = neutralizeBraces(c.ref);
+  if (c.readFailed) return `${ref} ${head} : version non lue (la lecture a échoué, réessayez) ; ${proof}`;
   if (c.managed === false) return `${ref} ${head} : pas de fichier géré dans Project OS ; ${proof}`;
   if (c.currentVersion === null) return `${ref} ${head} : aucune version déposée ; ${proof}`;
   const validated = c.validatedVersion !== null && c.validatedVersion !== c.currentVersion ? ` (version validée : ${c.validatedVersion})` : '';
@@ -107,7 +114,7 @@ function requestLines(input: DecisionRequestInput): string[] {
   for (const d of readable) lines.push(`- ${documentLine(d)}`);
   if (hidden > 0) lines.push(`- ${plural(hidden, 'document contrôlé à ce jalon n’est pas lisible avec vos droits : ni sa référence ni sa version ne sont citées', 'documents contrôlés à ce jalon ne sont pas lisibles avec vos droits : ni leur référence ni leur version ne sont citées')}.`);
   lines.push('', '## Ce qui manque');
-  const missing = input.missing.map(neutralize).filter((t) => t.length > 0);
+  const missing = input.missing.map(neutralizeBraces).filter((t) => t.length > 0);
   if (missing.length === 0) lines.push('Aucun prérequis non rempli à ce jour.');
   for (const t of missing) lines.push(`- ${t}`);
   return lines;
@@ -123,7 +130,7 @@ export function milestoneDecisionRequest(input: DecisionRequestInput, format: Co
   if (!standard) return null;
   const { name } = milestoneWords(input.milestone);
   const body = standard.body
-    .replace(/^Bonjour,$/m, () => `Bonjour ${neutralize(input.decider.person!)},`)
+    .replace(/^Bonjour,$/m, () => `Bonjour ${neutralizeBraces(input.decider.person!)},`)
     .replace(/^\{\{decisions_attendues\}\}$/m, () => requestLines(input).join('\n'));
   const template = { title: standard.title, subject: `${standard.subject} : ${name}`, body };
   const text = (v: string | null) => ({ kind: 'text' as const, value: v && v.trim() ? v : null });

@@ -4,6 +4,7 @@
 - Décision appliquée : **D-290 Q19** (pas de suivi dans la V1, un message prêt à copier pour transmettre le document) ; D-289 Q3
   (Go MEP strict : « Nommez le décideur ») ; D-291 Q25 (accès limité essayé seulement comme espace d'équipe simulé).
 - Données fictives (Claire, Marie Martin, Luc Petit, Olga).
+- Relance 1 de la coordination (moment C, verdict « prête avec corrections ») traitée : voir la section « Relance 1 » en fin de note.
 - **Statut : livré sur la branche, non intégré.** « Terminé » attend l'intégration et la vérification sur le produit assemblé par la coordination.
 
 ## Ce que le chef de projet peut faire
@@ -50,9 +51,12 @@ messagerie réelle (Q12) ; le suivi de la demande (hors V1, Q19).
   avec les seules variables `projet`, `date`, `auteur` ; `{{` des textes saisis neutralisé (`{ {`), remplacements par fonction (aucun
   motif `$&`). Aucun standard nouveau (17), aucune variable nouvelle.
 - Documents : `statusesAt` sur `expectedDocumentRows` (importé de `ExpectedDocuments.tsx`, signature inchangée) ; preuve : `evidenceWords` ;
-  version courante et validée : `documents.get`. Porteur cité : celui qui fournit, sinon un porteur « fait », sinon un porteur en cours.
+  version courante et validée : `documents.get`. Porteur cité (relance 1) : déclaration simple, `providedIds[0] ?? openCarrierIds[0]`
+  du noyau, comme l'écran ; preuve plus exigeante, l'écran choisit avec les faits des pièces, que la fenêtre ne lit pas : un seul
+  porteur en cours est cité, plusieurs, aucun (voir « Passages demandés à la coordination »).
 - Ce qui manque : `CheckResult` non remplis (`message : détail`) tels que rendus par le noyau ; aucune liste fermée des genres de manque
-  (un manque nouveau de j2b s'affichera par son texte).
+  (un manque nouveau du noyau s'affichera par son texte) ; points obligatoires non décidés (`missingPointsText`, seule source de la
+  phrase, aussi pour l'écran du jalon) ; clôture : `PHASES_FIRST_NOTE` tant que `phasesComplete` est faux (`closureRequestTarget`).
 - Décideur : `approval.role` (jalon réservé) sinon la personne du rôle décideur (`roles`, ou `decider` pour la clôture).
 
 ## Contrat et migration
@@ -132,11 +136,13 @@ texte du noyau réduit au compte, comme le demande la consigne ; ni la référen
 
 ## Choix de la session, à confirmer
 
-- **Auteur de la signature** : lu par `useCurrentPerson` (`access.status`, puis `profile.get` sur un poste seul), deux lectures de plus
-  que `documents.get` et `communications.copy` ; la consigne ne nomme que ces deux-là. Sans nom lu, la signature dit « à compléter ».
+- **Auteur de la signature** : lu par `useCurrentPerson` (`access.status`, puis `profile.get` sur un poste seul) ; lectures confirmées
+  par la coordination (relance 1). Sans nom lu, la signature dit « à compléter », et l'écran le signale.
 - **Document illisible** : retiré de « Documents à examiner », seul leur nombre est dit ; « Ce qui manque » garde le texte du noyau.
-- **Clôture** : la fenêtre lit `phases.overview` à l'ouverture (obligations effectives, lecture) ; la consigne interdit les appels
-  `phases.*` au sens des écritures, et la fenêtre elle-même n'en fait aucun.
+- **Clôture** : le panneau lit `phases.overview` à l'ouverture de la fenêtre (obligations effectives, lecture confirmée par la
+  coordination, relance 1).
+- **Panne de lecture d'un document** (relance 1) : référence citée, « version non lue (la lecture a échoué, réessayez) » ; seul le refus
+  (`FORBIDDEN`) cache le document.
 - **Point décidé** : pas de bouton sur un point validé ou passé par exception ; il reste sur un point refusé.
 - **Sortie d'étape** : « Ce qui manque » ajoute les points obligatoires non décidés (`missingPoints`, texte de l'écran).
 - **Format par défaut** : « Mail (objet + corps) ».
@@ -144,7 +150,19 @@ texte du noyau réduit au compte, comme le demande la consigne ; ni la référen
 
 ## Passages demandés à la coordination
 
-Aucun.
+**Porteur cité avec les faits des pièces (relance 1, N3, CH-12).** `ExpectedDocuments.tsx` et `obligations.ts` (tenus par j2b)
+n'exportent pas la lecture des faits des pièces et des visas : elle est dans le `useQuery` de `ExpectedDocuments` (l. ~96-114 sur la
+base), avec la fonction locale `readCircuits`. Passage proposé :
+
+- dans `src/renderer/features/projects/ExpectedDocuments.tsx`, extraire et exporter
+  `readEvidenceFacts(model: MethodModel, items: readonly Item[], phaseKey: string | null): Promise<Map<string, DocumentEvidenceFacts>>`
+  (corps actuel du `useQuery` : porteurs des documents de l'étape qui exigent plus qu'une déclaration, `documents.get`, `readCircuits`,
+  `evidenceFactsOf`) et l'appeler depuis le `useQuery` existant (comportement inchangé) ;
+- dans `DecisionRequestDialog.tsx` (`readDecisionDocuments`), construire `sources` avec cette fonction et les rôles, le passer à
+  `expectedDocumentRows`, puis citer `providedIds[0] ?? openCarrierIds[0]` à tous les niveaux, en retirant la branche `several`.
+
+Raison : un seul choix du porteur (celui de l'écran), sans seconde règle. En attendant, la fenêtre ne cite aucun porteur quand
+plusieurs portent un document à preuve exigée.
 
 ## Phrases du guide pour la coordination
 
@@ -162,7 +180,49 @@ Aucune nouvelle question bloquante. Les choix ci-dessus sont réversibles.
 ## Limites
 
 - **Q12** : aucun poste Windows ni fichier Office réel joué ; le collage dans Outlook, Teams ou une autre messagerie n'est pas essayé.
-- La clôture n'a pas de parcours e2e propre (unit-web seulement).
 - Pas de suivi de la demande (D-290 Q19) : la personne doit se souvenir qu'elle l'a envoyée.
-- Le manque « visa avec réserves » et les sections « à rédiger » de j2b ne sont pas visibles sur cette branche ; le message les reprendra
-  par le texte du noyau après intégration (à rejouer : `mandat-j3b-demande-decision` e2e et unit-web).
+- Le manque « visa avec réserves » de j2b, s'il vient du texte des prérequis du noyau, sera repris par le message après intégration.
+  Les sections « à rédiger » de j2b ne viennent que de l'écran « Documents à fournir », pas des prérequis du noyau : le message **ne les
+  reprend pas** (à rejouer après intégration : `mandat-j3b-demande-decision` e2e et unit-web).
+- Plusieurs éléments qui portent un document à preuve exigée : aucun n'est cité (renvoi à « Documents à fournir ») tant que le passage
+  ci-dessus n'est pas fait.
+- **N8** : un élément dont la sorte a perdu le trait « document » (changement de méthode) est cité « pas de fichier géré dans Project
+  OS », sans version, même s'il avait des versions avant ; aucun code de plus (limite écrite à la demande de la coordination).
+
+## Relance 1 (moment C de la vague 4)
+
+Consigne : `docs/chantiers/mandat-autonomie/consignes/j3b-relance1.md` (révision `4fda044c2` de `claude/mandat-autonomie-cp`), relecture
+de la tête `f53d6ca97`. Branche du mandat non fusionnée.
+
+| Point | Correction | Preuve |
+|---|---|---|
+| **B1** clôture « rien ne manque » alors que des étapes ne sont pas passées | `closureRequestTarget` (export de `ClosurePanel.tsx`) ajoute `PHASES_FIRST_NOTE` (phrase existante, non récrite) dans `extraMissing` tant que `phasesComplete` est faux ; `missingTexts` le lit | unit-web « B1 » ; e2e : parcours de clôture (étape non passée, message qui le dit, jamais « Aucun prérequis non rempli ») ; mutations M9, M10 |
+| N2 fenêtre de clôture montée deux fois | montée quand la lecture de **cette** ouverture est arrivée (`expected.data.open === requesting`), jamais d'après `loading` ; une relecture après un avis garde la donnée et la fenêtre | e2e : format « Texte brut » gardé après une écriture du projet ; mutation (retour à `!loading`) : e2e rouge (« toBeChecked » échoue) |
+| N3 même porteur que « Documents à fournir » | déclaration simple : statut du noyau comme l'écran ; preuve exigée : un seul porteur cité, plusieurs : aucun (« voyez « Documents à fournir » ») ; passage demandé ci-dessus ; titre d'essai corrigé | unit-web « porteur cité » ; mutation M12 |
+| N5 phrase en double | `missingPointsText` (DecisionRequestDialog) seule source, employée par `PhasesTab` | unit-web « une seule source » |
+| N6 bouton d'export | libellé exact `Exporter une copie (<extension>)…` (`identicalCopyExtension` de la version courante), seulement pour une version intacte ; guide 15 | unit-web « bouton d’export » ; mutation M13 |
+| N7 aperçu | « Objet : … » au seul format mail ; Teams : texte copié ; Word : HTML du noyau (comme `CommunicationsTab`) | unit-web « aperçu fidèle » ; mutation M14 |
+| N9 refus et panne | `FORBIDDEN` : document caché ; autre échec : référence citée, « version non lue » ; guide 15 : référence et version cachées, nom de la méthode possible dans « Ce qui manque » | unit-web « panne de lecture » ; mutation M11 |
+| N10 signature | « À compléter dans le texte copié : Auteur. » (`rendered.missing`) | unit-web « signature absente » ; mutation M15 |
+| N1 lectures | essai étendu à `ClosurePanel.tsx`, `PhasesTab.tsx`, `use-current-person.ts` : méthodes exactes de chaque fichier ; celles du chemin de la demande sont des lectures au catalogue | unit-web « aucune écriture, aucun envoi » |
+| N4 note | section « Limites » corrigée (sections « à rédiger ») | — |
+| N11 nom exporté | `neutralize` renommé `neutralizeBraces` | typecheck |
+| N8 | limite écrite, sans code | — |
+
+Mutations de la relance (une à la fois, restaurées) : M9 étapes non passées non reprises (1 rouge) ; M10 `extraMissing` ignoré (1) ;
+M11 panne présentée comme refus (1) ; M12 porteur choisi sans les faits (1) ; M13 export pour une version non intacte (1) ; M14 objet
+affiché pour tous les formats (1) ; M15 « à compléter » non montré (1) ; fenêtre de clôture montée d'après `loading` (e2e rouge).
+Mutations de la livraison rejouées sur le code de la relance : écriture ajoutée à la copie (3 rouges), libellé du rôle (4), message sans
+personne nommée (1), document non lu inclus, noyau (2) et écran (1), version validée à la place de la courante, écran (2) et noyau (2),
+neutralisation retirée (1).
+
+Commandes et résultats (Linux) :
+- `npx vitest run tests/unit/mandat-j3b-message.test.ts tests/unit-web/mandat-j3b-demande-decision.test.ts` : 23 sur 23.
+- voisins de la consigne (29 fichiers : `mandat-j3-*`, `mandat-l2-preuve-jalon`, `communications`, `phase-roles`, `aud-5-*`, `aud-7-*`) :
+  195 essais verts.
+- `npm run typecheck` : vert ; `npm run lint:boundaries` : conformes ; `npm run lint:overlaps` : aucun chevauchement.
+- e2e (application reconstruite) : `mandat-j3b-demande-decision` (2, dont le parcours de clôture), `mandat-j3-go-mep`, `mandat-l2-preuve-jalon`,
+  `phase-roles`, `communications`, `aud-3-communications`, `mandat-l3-1b-communications` et les 24 parcours qui passent par « Étapes et
+  jalons » ou « Clôturer le projet » : 73 sur 73.
+
+Commit de la relance : `d4c2434bce5c27f0d5381f664ad52ae811f2379d` (code, essais, guide 15, note) ; puis le commit de cette ligne (tête de la branche).
