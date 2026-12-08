@@ -137,8 +137,8 @@ test('(a)(d)(f) validé avec réserves → fenêtre d’office → deux réserve
   const tab = page.locator('[data-quality="onglet"]');
   await expect(tab.locator('[data-reserves="open"]')).toContainText('2');
   const block = tab.locator('[data-quality="reserves-jalons"]');
-  await expect(block).toContainText(`RS-1 (ouverte) — action ${actions[0]!.ref}`);
-  await expect(block).toContainText(`RS-2 (ouverte) — action ${actions[1]!.ref}`);
+  await expect(block).toContainText(`RS-1 (ouverte) — 1 action : ${actions[0]!.ref}`);
+  await expect(block).toContainText(`RS-2 (ouverte) — 1 action : ${actions[1]!.ref}`);
   await shot(page, 'mandat-ch-rd-recette');
 
   // Tableau : deux actions dans la colonne des cartes nouvelles (la première : aucun réglage), sans rangement.

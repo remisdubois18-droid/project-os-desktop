@@ -299,7 +299,7 @@ export function FollowSummary(p: {
                 {actions.length > 0 && (
                   <>
                     {' '}
-                    — action{actions.length > 1 ? 's' : ''}{' '}
+                    — {plural(actions.length, 'action', 'actions')} :{' '}
                     {actions.map((a, j) => (
                       <span key={a.id}>
                         {j > 0 ? ', ' : ''}

@@ -540,7 +540,7 @@ describe('PhasesTab, clôture : ouverture d’office, résumé, lecture seule', 
     expect(html).toContain('Réserves des décisions de jalon');
     expect(html).not.toContain('Pour suivre une de ces réserves jusqu’à sa levée, créez une réserve.');
     expect(html).toContain('« Suivre ces réserves… » fait de chaque ligne une réserve suivie');
-    expect(html).toMatch(/RS-1<\/button> \(ouverte\) — action <span><button[^>]*>A-7<\/button>/);
+    expect(html).toMatch(/RS-1<\/button> \(ouverte\) — 1 action : <span><button[^>]*>A-7<\/button>/);
     expect(html).toContain('Suivre ces réserves…');
     expect(state.decisions).toEqual([]);
     const other = renderToStaticMarkup(createElement(RecetteTab, { ctx: ctx({}, [], methodeSuivi('k', { description: false })) }));

@@ -35,7 +35,7 @@ tableau, reliées entre elles et rattachées à la décision ; **Annuler** défa
   avec son lien. ».
 - **Historique des décisions** (onglet « Étapes et jalons », fiche du projet pour la clôture) : « Réserves suivies : RS-1 (ouverte),
   RS-2 (levée) » (références cliquables) et **Suivre ces réserves…** tant qu'une ligne n'est pas suivie et que le projet s'écrit.
-- **Recette**, « Réserves des décisions de jalon » : même résumé, plus les actions reliées (« RS-1 (ouverte) — action A-1 ») et le même
+- **Recette**, « Réserves des décisions de jalon » : même résumé, plus les actions reliées (« RS-1 (ouverte) — 1 action : A-1 ») et le même
   bouton ; la phrase « Pour suivre une de ces réserves jusqu’à sa levée, créez une réserve. » est remplacée par « « Suivre ces
   réserves… » fait de chaque ligne une réserve suivie jusqu’à sa levée, avec une action au tableau reliée à elle et à la décision. »
   (méthode non éligible : son motif).
@@ -118,7 +118,7 @@ méthode est éligible.
 | Aucun appel avant confirmation ; « Ne rien suivre » zéro appel | — | ✓ | ✓ | ✓ (d) |
 | Verrou, reprise sans recréation, « Relier à nouveau » | — | ✓ | ✓ | ✓ (c) |
 | « Annuler » : corbeille, liens, élément modifié gardé | — | ✓ | ✓ | ✓ (b) |
-| Lien `relates` action → réserve | — | ✓ | ✓ | ✓ (a : `links.list`, et onglet Recette sous la décision, « RS-1 (ouverte) — action A-1 ») |
+| Lien `relates` action → réserve | — | ✓ | ✓ | ✓ (a : `links.list`, et onglet Recette sous la décision, « RS-1 (ouverte) — 1 action : A-1 ») |
 | Tableau : sans rangement, colonne des cartes nouvelles | — | — | ✓ (`board.get`) | ✓ (a) |
 | Ouverture d'office seulement si éligible ; sinon avis | — | ✓ | — | ✓ (a, e) |
 | Projet en lecture : aucun bouton ; clôture : phrase puis bouton | — | ✓ | — | ✓ (g) |
@@ -252,7 +252,7 @@ Non retenu, avec la raison :
 - Lien décision → réserve textuel (choix 1) ; fuseau horaire du poste (choix 2).
 - Mode « Oui » de l3-6 non essayé ici (tranche parallèle) ; essai croisé à poser à l'intégration.
 - La **fiche d'un élément** ne liste pas les liens `relates` (comportement existant, hors des fichiers de la tranche) : le lien réserve
-  ↔ action se lit dans l'onglet Recette, sous la décision (« RS-1 (ouverte) — action A-1 ») ; la matrice de traçabilité ne montre pas
+  ↔ action se lit dans l'onglet Recette, sous la décision (« RS-1 (ouverte) — 1 action : A-1 ») ; la matrice de traçabilité ne montre pas
   une réserve née d'une décision ; la description de l'action nomme sa réserve et la décision.
   Proposition pour une tranche future : une section « Éléments reliés » dans la fiche.
 - Déroulé gardé en mémoire, au niveau du module (relance 1) : il survit aux changements d'onglet et au remontage des écrans ; **seule
@@ -270,7 +270,7 @@ Verdict de la coordination : « prête avec corrections ». Corrigé sur `claude
 **Bloquants**
 
 - **B1** — guide 05 : « (lien lisible dans les deux fiches et dans la matrice) » remplacé par « Le lien se lit dans l’onglet
-  **Recette**, sous la décision : « RS-1 (ouverte) — action A-1 » ; la description de l’action nomme aussi sa réserve et la décision. » ;
+  **Recette**, sous la décision : « RS-1 (ouverte) — 1 action : A-1 » ; la description de l’action nomme aussi sa réserve et la décision. » ;
   la ligne du tableau des preuves et la limite de cette note sont corrigées.
 - **B2** — magasin des déroulés au niveau du module (`RUNS`, clé `projet:décision`, `keptRun` / `keepRun`), commun aux trois écrans ;
   le crochet n'a plus de magasin à lui ; commentaires et limite corrigés (seule une relance de l'application perd le déroulé). Essai
@@ -320,3 +320,14 @@ mot pour mot. `followLines` rend désormais les lignes suivies au-delà de 20.
 | M13 limite de 20 sur toutes les lignes | 1 (unitaire) |
 | M14 tiret collé retiré | 2 (unitaire) |
 | M15 champ `text` non borné | 1 (unitaire) |
+
+**Complément de la relance 1** (rouge trouvé par la coordination sur l'assemblage) : `tests/unit/ui-plural-unique.test.ts` refusait
+le pluriel écrit à la main `action{actions.length > 1 ? 's' : ''}` du résumé. Remplacé par `plural()` : le résumé dit désormais
+« RS-1 (ouverte) — 1 action : A-1 » (guide 05, essais et note alignés). Rejoué ensuite, historique complet :
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run tests/unit/` (suite complète) | 762 fichiers verts, 2 sautés ; 11 243 essais verts, 49 sautés (sautés d'avant la tranche, non liés) |
+| `npx vitest run tests/unit-web/` (suite complète) | 500 fichiers, 5 003 essais verts |
+| `npm run typecheck` ; `lint:boundaries` ; `lint:overlaps` | sans erreur ; conformes ; aucun chevauchement |
+| e2e `mandat-ch-rd-reserves` et `phases` (produit reconstruit) | 4 verts |

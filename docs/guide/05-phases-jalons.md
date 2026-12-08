@@ -111,7 +111,7 @@ réserves**. Chaque ligne cochée donne :
   elle vient (« Réserve de la décision « Validé avec réserves » du 08/12/2026 à 14:32:05 (Claire Martin), point « Go MEP » de
   l’étape « Recette » ») ;
 - une **action** « Lever la réserve : … », à l’état initial, sans personne ni échéance, visible au tableau et reliée à la
-  réserve. Le lien se lit dans l’onglet **Recette**, sous la décision : « RS-1 (ouverte) — action A-1 » ; la description de
+  réserve. Le lien se lit dans l’onglet **Recette**, sous la décision : « RS-1 (ouverte) — 1 action : A-1 » ; la description de
   l’action nomme aussi sa réserve et la décision.
 
 Si un enregistrement échoue, la fenêtre s’arrête et dit ce qui n’a pas abouti ; **Reprendre** (ou **Relier à nouveau** pour un
