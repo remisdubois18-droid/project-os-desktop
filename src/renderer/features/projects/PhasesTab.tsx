@@ -616,7 +616,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           }}
         />
       )}
-      {requestTarget && <DecisionRequestDialog ctx={ctx} target={requestTarget} views={o.expected?.documents} onClose={() => setRequesting(null)} />}
+      {requestTarget && <DecisionRequestDialog ctx={ctx} target={requestTarget} views={o.expected?.documents} roles={o.roles} onClose={() => setRequesting(null)} />}
       {deciding && phaseDef && (
         <DecisionDialog
           title={`Jalon « ${o.milestoneLabel} »`}

@@ -66,9 +66,8 @@ décision » et le remplit avec :
   prévus par la méthode). Project OS ne connaît que son nom : vous choisissez son adresse dans votre messagerie ;
 - le **jalon** : sortie de l’étape, point de validation ou clôture du projet (repris aussi dans l’objet) ;
 - les **documents contrôlés à ce jalon**, avec leur référence, la **version à transmettre** (la version courante) et la
-  version validée si elle est différente, et la **preuve exigée** par la méthode. Quand la méthode exige une pièce, une
-  version ou des visas et que plusieurs éléments portent le même document, aucun n’est cité : le message renvoie à
-  « Documents à fournir », qui dit lequel fait preuve ;
+  version validée si elle est différente, et la **preuve exigée** par la méthode. Quand plusieurs éléments portent le
+  même document, le message cite celui que cite « Documents à fournir » : celui qui fait preuve, sinon le premier en cours ;
 - **ce qui manque** : les prérequis non remplis, avec le même texte que l’écran du jalon (pour une sortie d’étape, les points
   obligatoires non décidés ; pour la clôture, « Toutes les étapes doivent d’abord avoir passé leur jalon » tant que c’est vrai).
 
