@@ -48,6 +48,7 @@ import { formatAmount } from '../finance/format';
 import { paidOverrunAlertLabel } from '../finance/budget-export';
 import { procurementCockpitFigures } from '../procurement/screen';
 import { weatherCardText, type WeatherCardSource } from '../reports/weather';
+import { EDITIONS_UNREAD_TEXT, editionsExcludedText } from '../reports/edition-progress';
 import { committeeIndicatorCells, DECK_INDICATOR_COLUMNS, showsLoadIndicators } from '../reports/deck';
 import { budgetCockpitChartModel, checkChartModel } from './chart-svg';
 import type { PrintDocument, PrintFigure, PrintTable } from './print-html';
@@ -173,6 +174,11 @@ export interface DashboardPrintInput {
    * absent : non lues (encart « Avancement » masqué, ou méthode qui ne suit pas la charge).
    */
   indicators?: CommitteeIndicators;
+  /**
+   * Mandat D-288, tranche v4-suites (E, passage l3-5 P1) : éditions diffusées des points retirées de l'avancement (nombre), ou
+   * `'unread'` si leur lecture (`report.list`) a échoué ; absent ou 0 : rien n'est dit. Même phrase que l'écran, sous le tableau.
+   */
+  editionsExcluded?: number | 'unread';
   footer: string;
 }
 
@@ -287,6 +293,12 @@ function indicatorTables(set: CommitteeIndicators | undefined): PrintTable[] {
   ];
 }
 
+/** Tranche v4-suites (E) : sous « Avancement », la phrase de l'écran sur les éditions diffusées (`editionsExcludedText`, ou lecture en échec). */
+function editionsTables(excluded: DashboardPrintInput['editionsExcluded']): PrintTable[] {
+  if (excluded === 'unread') return [{ columns: [DASHBOARD_REMARKS_COLUMN], rows: [[EDITIONS_UNREAD_TEXT]] }];
+  return excluded ? [{ columns: [DASHBOARD_REMARKS_COLUMN], rows: [[editionsExcludedText(excluded)]] }] : [];
+}
+
 function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): PrintTable[] {
   const c = input.cockpit;
   switch (key) {
@@ -297,6 +309,7 @@ function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): P
           columns: ['Type', 'Terminés', 'Ouverts', 'Annulés', 'Suivis (hors annulés)', 'Part terminée'],
           rows: c.progress.map((p) => [p.label, String(p.done), String(p.open), String(p.cancelled), String(p.total - p.cancelled), p.ratio === null ? 'Sans objet' : `${Math.round(p.ratio * 100)} %`]),
         },
+        ...editionsTables(input.editionsExcluded),
         ...indicatorTables(input.indicators),
       ];
     case 'prochaine-action':

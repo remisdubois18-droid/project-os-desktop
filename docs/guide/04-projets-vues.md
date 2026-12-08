@@ -1244,7 +1244,7 @@ n’est pas une approbation : aucun état, aucun visa ni aucune décision n’es
 créé à l’état initial de son type (« En rédaction » dans les méthodes de la bibliothèque), mais ce n’est **pas un document prévu par
 la méthode** : il **ne compte pas** dans l’encart « Avancement » ni dans les indicateurs, à l’écran, dans l’export du tableau de
 bord et dans les valeurs figées des points suivants ; la fenêtre le rappelle, et sous « Avancement » une phrase le dit (« 1 édition
-diffusée d’un point n’est pas comptée : ce n’est pas un document prévu par la méthode »). Seule une édition rangée dans un élément
+diffusée d’un point n’est pas comptée : ce n’est pas un document prévu par la méthode ») ; le fichier exporté du tableau de bord (PDF ou classeur) reprend cette phrase sous le tableau « Avancement », ou, si la lecture des points a échoué, la phrase de l’écran pour ce cas. Seule une édition rangée dans un élément
 qui porte un document attendu par la méthode compterait. Si la lecture des points du projet échoue, rien n’est retiré et
 l’encart le dit. Un point fait avant cette règle garde ses comptes tels qu’ils étaient. Deux endroits comptent encore
 les éditions diffusées, comme un document ordinaire : l’« Avancement global » du **portefeuille** et les nombres d’éléments

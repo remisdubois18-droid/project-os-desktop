@@ -20,7 +20,7 @@ import { withRecommendedDocuments } from '../../src/core/documents/recommended';
 import { computeCockpit, computeProgressMeasures } from '../../src/core/domain/cockpit';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { frozenCockpit } from '../../src/core/reports';
-import { editionIdsOf, editionsOutOfProgress } from '../../src/core/reports/edition-progress';
+import { editionIdsOf, editionsExcludedText, editionsOutOfProgress } from '../../src/core/reports/edition-progress';
 import { attachEdition, storeExport, type Caller } from '../../src/renderer/features/reports/diffuse-steps';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { zipEntries } from '../fixtures/formats/odf-builder';
@@ -119,7 +119,7 @@ describe('mandat-l3-5 — une édition diffusée hors de la méthode ne compte p
     await w.app.call('access.selectAccount', { accountId: camille.id });
   }, 120_000);
 
-  it('diffusion en PDF : `report.list` la nomme ; écran, export BAO-16, indicateurs et point suivant inchangés ; les autres documents comptent', async () => {
+  it('diffusion en PDF : `report.list` la nomme ; écran, indicateurs et point suivant inchangés ; export BAO-16 : lignes inchangées, phrase ajoutée ; les autres documents comptent', async () => {
     const w = await world();
     const before = await screen(w);
     expect(docs(before.progress)).toMatchObject({ total: 2, done: 1, open: 1 });
@@ -137,8 +137,12 @@ describe('mandat-l3-5 — une édition diffusée hors de la méthode ne compte p
     // Sans la règle (chemin d'avant) : l'édition aurait compté (1 sur 3).
     expect(docs(computeCockpit(w.def, await w.app.call('items.list', { projectId: w.p.id }), '2027-01-20').progress)).toMatchObject({ total: 3, done: 1 });
 
-    // Export du tableau de bord : les mêmes lignes qu'avant la diffusion.
-    expect(await exportXlsx(w, 'apres.xlsx')).toEqual(xlsxBefore);
+    // Export du tableau de bord : les mêmes lignes qu'avant la diffusion, plus la phrase de l'écran sous « Avancement » (v4-suites E).
+    const xlsxAfter = await exportXlsx(w, 'apres.xlsx');
+    const phrase = editionsExcludedText(1);
+    expect(xlsxAfter).toContainEqual([phrase]);
+    const sansPhrase = (rows: string[][]) => rows.filter((r) => !(r.length === 1 && (r[0] === phrase || r[0] === 'Remarques')));
+    expect(sansPhrase(xlsxAfter)).toEqual(sansPhrase(xlsxBefore));
 
     // Point suivant : valeurs figées, comptes et indicateurs sans l'édition.
     const fev = await w.app.call('report.create', { projectId: w.p.id, reportDate: '2027-02-11', weather: 'good', weatherNote: '' });

@@ -114,6 +114,13 @@ const PUBLIC_WINDOW_SIZE = { width: 960, height: 540 };
  * État de la projection dit à la console (le titre et le minuteur lui appartiennent ; elle reçoit ouvert/noir et, depuis
  * la tranche B-1 du mandat D-288, `ecran` : plein écran, fenêtre ordinaire ou repliée après débranchement).
  */
+/**
+ * Vrai pendant l'enregistrement d'un état envoyé par la console : il ne lui est pas renvoyé (écho qui rebasculait l'écran noir,
+ * v4-suites G). Repose sur l'appel synchrone des abonnés par `PublicScreenRelay.update` : un abonné rendu asynchrone rendrait ce
+ * drapeau inopérant (l'e2e `mandat-b1-console`, rejoué en boucle, le verrait).
+ */
+let fromConsole = false;
+
 function sendPublicState(): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send(IPC_EVENT_CHANNEL, { event: 'publicScreen.state', payload: { ouvert: publicWindow !== null, noir: publicRelay.last()?.noir ?? false, ecran: publicScreenMode(publicPlacement) } });
@@ -211,7 +218,7 @@ function openPublicWindow(): void {
   };
   const off = publicRelay.onChange(() => {
     push();
-    sendPublicState();
+    if (!fromConsole) sendPublicState();
   });
   wc.on('did-finish-load', push);
   win.on('closed', () => {
@@ -269,7 +276,12 @@ function handlePublicScreenCall(method: (typeof PUBLIC_SCREEN_METHODS)[number], 
     sendPublicState();
   } else if (publicWindow) {
     // Mise à jour tardive d'une console dont la projection est arrêtée : ignorée, elle ne rouvre rien.
-    publicRelay.update(state);
+    fromConsole = true;
+    try {
+      publicRelay.update(state);
+    } finally {
+      fromConsole = false;
+    }
   }
   return { ok: true, data: null };
 }
