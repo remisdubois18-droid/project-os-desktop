@@ -45,7 +45,7 @@ const WARNING =
   'Une nouvelle version de « Rapport de comité » sera enregistrée : si ce document a été validé, il apparaît dans « Documents à examiner » ; si la méthode exige le visa de la version courante, le jalon attendra le visa de cette version.';
 
 /** Fenêtre rendue avec l'état donné : format, étape, porteur coché (`null` : rien de coché). */
-function dialog(state: [kind: string, chosen?: string | null] | null, carriers: (typeof carrier)[] | 'absent' = [carrier]): string {
+function dialog(state: [kind: string, chosen?: typeof carrier | null] | null, carriers: (typeof carrier)[] | 'absent' = [carrier]): string {
   // `[format]` seul : l'étape et le porteur coché sont ceux de la fenêtre (état initial réel).
   S.states = state ? (state.length === 1 ? [state[0]] : [state[0], { kind: 'choose' }, state[1]]) : [];
   const props = { projectId: 'p', projectName: 'Tablettes', def, report, annex: undefined, versionable: new Set<string>(), onClose: () => undefined };
@@ -101,7 +101,7 @@ describe('mandat-l3-5b — « Diffuser… » : ranger l’édition dans le porte
   });
 
   it('Word, case cochée : avertissement avant d’écrire ; la phrase « hors avancement » n’est plus dite', () => {
-    const page = dialog(['word', 'cr1']);
+    const page = dialog(['word', carrier]);
     expect(page).toMatch(/<input type="checkbox"(?=[^>]*checked="")[^>]*data-diffuse-carrier="cr1"[^>]*>/);
     expect(page).toContain(WARNING);
     expect(page).toContain('data-diffuse-carrier-warning');
@@ -111,9 +111,17 @@ describe('mandat-l3-5b — « Diffuser… » : ranger l’édition dans le porte
   });
 
   it('porteur coché puis format changé (PDF) : la case n’est plus proposée et rien n’est coché', () => {
-    const page = dialog(['pdf', 'cr1']);
+    const page = dialog(['pdf', carrier]);
     expect(page).not.toContain(WARNING);
     expect(page).toContain('« Rapport de comité » : non proposé (sans fichier ou autre format).');
+  });
+
+  it('porteur coché puis retiré de la liste par une relecture (archivé ailleurs) : il reste coché et dit, jamais un retour silencieux au nouveau document', () => {
+    const page = dialog(['word', carrier], []);
+    expect(page).toMatch(/<input type="checkbox"(?=[^>]*checked="")[^>]*data-diffuse-carrier="cr1"[^>]*>/);
+    expect(page).toContain('data-diffuse-place="carrier"');
+    expect(page).toContain(WARNING);
+    expect(page).not.toContain('nouveau document');
   });
 
   it('aucun porteur (sans droit, ou aucun lu) : la fenêtre est celle de l3-5', () => {
