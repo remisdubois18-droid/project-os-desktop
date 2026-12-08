@@ -18,7 +18,7 @@
  */
 import type { Item, MilestoneDecision } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
-import { findType, roleField, roleValue } from '../domain/method-model';
+import { findType, roleValue } from '../domain/method-model';
 import { boundedTitle, describeInto, type ItemDraft } from '../raid/treatments';
 import { reserveStatus, type ReserveStatus } from './campaigns';
 import { resolveQualityConfig } from './config';
@@ -37,11 +37,8 @@ export const NO_ACTION_TYPE = 'La méthode n’a pas de type d’action affiché
 
 export type FollowTypes = { ok: true; reserveType: ObjectTypeDef; actionTypes: ObjectTypeDef[] } | { ok: false; reason: string };
 
-/** Champ de description utilisable : rôle `description`, texte ou texte long, non calculé (même règle que `describeInto`). */
-function describable(type: ObjectTypeDef | undefined): boolean {
-  const f = roleField(type, 'description');
-  return !!f && !f.formula && (f.type === 'text' || f.type === 'longtext');
-}
+/** Champ de description utilisable : la règle de `describeInto` (rôle `description`, texte ou texte long, non calculé), sans seconde copie. */
+const describable = (type: ObjectTypeDef | undefined): boolean => Object.keys(describeInto(type, ['x'])).length > 0;
 
 /**
  * Éligibilité de la méthode : un type réserve (bloc « Recette et qualité » valide), avec un champ de description ; un type
@@ -54,10 +51,7 @@ export function followTypes(def: MethodDefinition): FollowTypes {
   if (!reserveType) return { ok: false, reason: NO_RESERVE_TYPE };
   if (!describable(reserveType)) {
     const label = reserveType.label;
-    return {
-      ok: false,
-      reason: label === 'Réserve' ? NO_DESCRIPTION_FIELD : NO_DESCRIPTION_FIELD.replace('« Réserve »', `« ${label} »`),
-    };
+    return { ok: false, reason: label === 'Réserve' ? NO_DESCRIPTION_FIELD : NO_DESCRIPTION_FIELD.replace('« Réserve »', `« ${label} »`) };
   }
   const onBoard = new Set((def.views ?? []).filter((v) => v.kind === 'kanban').flatMap((v) => v.typeKeys));
   const actionTypes = def.objectTypes.filter((t) => t.key !== reserveType.key && t.traits.includes('action') && onBoard.has(t.key));
@@ -65,8 +59,8 @@ export function followTypes(def: MethodDefinition): FollowTypes {
   return { ok: true, reserveType, actionTypes };
 }
 
-/** Puce ou numéro de tête : `-`, `–`, `—`, `•`, `*`, `·`, `1.`, `1)`, `(1)`, `a)`. */
-const BULLET = /^\s*(?:[-–—•*·]+\s*|(?:\d{1,3}[.)]|\(\d{1,3}\)|\(?[a-zA-Z]\))(?:\s+|$))/;
+/** Puce ou numéro de tête : `–`, `—`, `•`, `·` ; `-`, `*`, `1.`, `1)`, `(1)`, `a)` suivis d'un espace (« -5 % » reste entier). */
+const BULLET = /^\s*(?:[–—•·]+\s*|(?:[-*]+|\d{1,3}[.)]|\(\d{1,3}\)|\(?[a-zA-Z]\))(?:\s+|$))/;
 const norm = (s: string) => s.toLocaleLowerCase('fr').replace(/\s+/g, ' ').trim();
 
 /** Ligne nettoyée : puce ou numéro de tête, espaces et « ; » final retirés. */
@@ -84,10 +78,7 @@ function cleanLine(raw: string): string {
  * `MAX_RESERVE_LINES` au plus, `dropped` dit combien sont laissées de côté. Le texte de chaque ligne est entier (le titre est
  * borné au brouillon).
  */
-export function reserveLines(text: string): {
-  lines: string[];
-  dropped: number;
-} {
+export function reserveLines(text: string): { lines: string[]; dropped: number } {
   let parts = text.replace(/\r\n?/g, '\n').split('\n');
   const filled = parts.filter((p) => p.trim() !== '');
   if (filled.length === 1 && filled[0]!.includes(';')) parts = filled[0]!.split(';');
@@ -101,10 +92,7 @@ export function reserveLines(text: string): {
     seen.add(k);
     lines.push(line);
   }
-  return {
-    lines: lines.slice(0, MAX_RESERVE_LINES),
-    dropped: Math.max(0, lines.length - MAX_RESERVE_LINES),
-  };
+  return { lines: lines.slice(0, MAX_RESERVE_LINES), dropped: Math.max(0, lines.length - MAX_RESERVE_LINES) };
 }
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -138,14 +126,20 @@ export function decisionPlace(def: MethodDefinition, d: Pick<MilestoneDecision, 
 }
 
 /** Réserve créée par la fenêtre : titre = la ligne (bornée) ; description = provenance, puis la ligne entière si elle est coupée. */
-export function reserveFollowDraft(type: ObjectTypeDef, line: string, origin: string): ItemDraft {
+export function reserveFollowDraft(type: ObjectTypeDef, line: string, origin: string, source?: string | null): ItemDraft {
   const title = boundedTitle(line);
   return {
     typeKey: type.key,
     title,
-    fields: describeInto(type, [origin, title === line ? '' : line]),
+    fields: describeInto(type, [origin, source && norm(source) !== norm(line) ? sourcePhrase(source) : '', title === line ? '' : line]),
   };
 }
+
+/**
+ * Ligne de la décision reprise par une réserve dont la personne a modifié le texte dans la fenêtre : écrite dans sa description pour
+ * que la ligne d'origine soit reconnue « déjà suivie ».
+ */
+export const sourcePhrase = (line: string): string => `Texte de la décision : « ${line} ».`;
 
 /** Action qui lève la réserve `reserveRef` : « Lever la réserve : … » ; description = l'objet de l'action, puis la provenance. */
 export function actionFollowDraft(type: ObjectTypeDef, reserveRef: string, line: string, origin: string): ItemDraft {
@@ -159,6 +153,8 @@ export function actionFollowDraft(type: ObjectTypeDef, reserveRef: string, line:
 export interface FollowedReserve {
   item: Item;
   status: ReserveStatus;
+  /** Description lue (provenance comprise). */
+  description: string;
 }
 
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
@@ -179,12 +175,12 @@ export function followedFrom(def: MethodDefinition, decision: Pick<MilestoneDeci
       return typeof v === 'string' && v.includes(needle);
     })
     .sort((a, b) => REF_ORDER.compare(a.ref, b.ref))
-    .map((item) => ({ item, status: reserveStatus(def, item) }));
+    .map((item) => ({ item, status: reserveStatus(def, item), description: String(roleValue(type, 'description', item.fields)) }));
 }
 
 export interface FollowLine {
   text: string;
-  /** Réserve déjà suivie pour cette ligne (même titre) : la ligne est décochée et non modifiable. */
+  /** Réserve déjà suivie pour cette ligne (même titre, ou ligne d'origine écrite dans sa description) : décochée, non modifiable. */
   followed: Item | null;
 }
 
@@ -194,7 +190,7 @@ export function followLines(text: string, followed: readonly FollowedReserve[]):
   return {
     lines: lines.map((t) => ({
       text: t,
-      followed: followed.find((f) => norm(f.item.title) === norm(boundedTitle(t)))?.item ?? null,
+      followed: followed.find((f) => norm(f.item.title) === norm(boundedTitle(t)) || f.description.includes(sourcePhrase(t)))?.item ?? null,
     })),
     dropped,
   };
@@ -212,11 +208,7 @@ export function hasUnfollowed(decision: Pick<MilestoneDecision, 'kind' | 'reserv
  */
 export function latestDecision(
   decisions: readonly MilestoneDecision[],
-  at: {
-    phaseKey: string | null;
-    pointKey?: string | null;
-    kind?: MilestoneDecision['kind'];
-  },
+  at: { phaseKey: string | null; pointKey?: string | null; kind?: MilestoneDecision['kind'] },
 ): MilestoneDecision | null {
   let best: MilestoneDecision | null = null;
   for (const d of decisions) {

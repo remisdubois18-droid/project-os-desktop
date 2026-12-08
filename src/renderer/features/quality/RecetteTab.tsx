@@ -313,10 +313,13 @@ function MilestoneReserves({
   decisions,
   follow,
   reason,
+  writable,
 }: {
   decisions: MilestoneDecision[];
   follow?: ((d: MilestoneDecision) => ReactNode) | undefined;
   reason?: string | null | undefined;
+  /** Projet modifiable : l'aide du bouton n'est dite que s'il peut être offert. */
+  writable: boolean;
 }) {
   const withReserves = decisions.filter((d) => d.reserves && d.reserves.trim() !== '');
   if (withReserves.length === 0) return null;
@@ -324,7 +327,8 @@ function MilestoneReserves({
     <section className="quality-block" aria-labelledby="quality-milestones-title" data-quality="reserves-jalons">
       <h2 id="quality-milestones-title">Réserves des décisions de jalon</h2>
       <p className="small muted">
-        {MILESTONE_RESERVES_TEXT} {reason ?? MILESTONE_FOLLOW_HINT}
+        {MILESTONE_RESERVES_TEXT}
+        {reason ? ` ${reason}` : writable ? ` ${MILESTONE_FOLLOW_HINT}` : ''}
       </p>
       <ul>
         {withReserves.map((d) => (
@@ -519,7 +523,7 @@ export function RecetteView(p: {
           <ReservesTable ctx={ctx} rows={overview.reserves} byId={byId} def={def} />
         </section>
       )}
-      <MilestoneReserves decisions={p.decisions} follow={p.follow} reason={p.followReason} />
+      <MilestoneReserves decisions={p.decisions} follow={p.follow} reason={p.followReason} writable={writable} />
       {config.requirements && config.tests && <TraceabilityMatrix ctx={ctx} def={def} config={config} items={ctx.items} links={p.links ?? []} />}
       {writable && p.prepare}
       {p.followDialog}
