@@ -266,7 +266,7 @@ complété (empreinte v2 par `journal-technique.ts`).
 **Commandes rejouées (historique complet)** :
 - `npx vitest run tests/unit/` : 11 395 réussis, 1 échec (`sm16-diff-reference`, passage 1), 53 sautés.
 - `npx vitest run tests/unit-web/` : 5 082 réussis, 0 échec.
-- `npx vitest run tests/integration/` : INTEG3.
+- `npx vitest run tests/integration/` : 10 211 réussis, **10 échecs**, exactement ceux des passages 2 à 6 (`a2-methodes-document`, `audit-lignes-poste`, `methods`, `sm02-espace-reference`, `sm11`, `sm21` ×3, `sm34`, `sm35`), appliqués par la coordination sur l’assemblage ; aucun échec nouveau dû à D-295 ; `mandat-ch-rd-m-methodes` 35 / 35.
 - `npm run typecheck` : 0 erreur ; `npm run lint:boundaries` : conformes ; `npm run lint:overlaps` : aucun chevauchement trouvé.
 - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/{mandat-ch-rd-m-methodes,phases,
   mandat-ch-rd-reserves,mandat-l3-5c-portefeuille,bao-16-tableau-de-bord}.spec.ts --trace off` : **9 réussis**.
