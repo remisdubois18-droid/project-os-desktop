@@ -2,7 +2,8 @@
  * « Préparer la demande de décision… » (mandat D-288, EXT-A-5 ; D-290 Q19 : pas de suivi dans la V1, un message prêt à copier).
  * La personne qui pilote copie le message et le colle dans sa messagerie : Project OS n'envoie rien, n'écrit rien, ne garde aucune
  * trace. Lectures seules : `documents.get` (version courante et version validée de chaque document contrôlé au jalon, sous les droits
- * du compte ; un document illisible n'est jamais nommé) ; copie : `communications.copy` (une lecture au sens des droits). Aucun appel
+ * du compte ; un document illisible n'est jamais nommé) et, pour un document à visas, `docReview.list` (mêmes lectures que « Documents
+ * à fournir », v4-suites D) ; copie : `communications.copy` (une lecture au sens des droits). Aucun appel
  * `phases.*`, d'envoi de courriel ni de connecteur. Le message vient du noyau (`milestoneDecisionRequest`, texte standard « Demande de
  * décision »). Le texte reste affiché et sélectionnable, même si la copie échoue.
  */
@@ -19,17 +20,18 @@ import {
   type DecisionRequestRole,
   type RenderedCommunication,
 } from '../../../core/communications';
-import type { CheckResult, ExpectedObligationView, Item } from '../../../core/contracts/entities';
+import type { DocumentDetail } from '../../../core/contracts/api/documents';
+import type { CheckResult, ExpectedObligationView, Item, ProjectRoleView } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { interpretMethod } from '../../../core/domain/method-reader';
 import { identicalCopyExtension } from '../../../core/documents/office-exports';
-import { statusesAt, type CheckpointSelector } from '../../../core/domain/obligations';
+import { statusesAt, type CheckpointSelector, type EvidenceSources } from '../../../core/domain/obligations';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
-import { evidenceWords, expectedDocumentRows } from './ExpectedDocuments';
+import { evidenceWords, expectedDocumentRows, readEvidenceFacts } from './ExpectedDocuments';
 import { useCurrentPerson } from './views/use-current-person';
 
 /** Ce que l'écran du jalon sait déjà : le jalon, son décideur, ses délégataires et ses prérequis tels que le noyau les a rendus. */
@@ -82,30 +84,43 @@ export interface ReadDocument extends DecisionRequestDocument {
  * droits du compte. Lecture refusée (`FORBIDDEN`) : document marqué illisible (ni libellé, ni référence, ni version dans la liste) ;
  * autre échec (panne) : référence citée, version non lue. Seule méthode appelée.
  *
- * Porteur cité : le même que « Documents à fournir », sans seconde règle. Déclaration simple : le statut du noyau suffit
- * (`providedIds[0] ?? openCarrierIds[0]`, comme l'écran). Preuve plus exigeante : l'écran choisit avec les faits des pièces et des
- * visas, que la fenêtre ne lit pas ; un seul porteur en cours est cité (aucun choix à faire), plusieurs : aucun n'est cité (passage
- * demandé à la coordination : exporter la lecture des faits de `ExpectedDocuments.tsx`).
+ * Porteur cité : le même que « Documents à fournir », sans seconde règle (mandat D-288, v4-suites D, CH-12) : les faits des pièces
+ * et des visas sont lus par `readEvidenceFacts` de l'écran (mêmes lectures : `documents.get`, `docReview.list`), jugés avec les rôles
+ * du projet, puis `providedIds[0] ?? openCarrierIds[0]` à tous les niveaux. La fiche lue pour les faits sert aussi à la version
+ * citée (aucun second `documents.get`). `roles` absent (appelant qui ne les passe pas encore) : un document à visas porté par
+ * plusieurs éléments n'est attribué à aucun (choix prudent, jamais un porteur différent de l'écran) ; aux autres niveaux, la règle
+ * de l'écran s'applique.
  */
 export async function readDecisionDocuments(
   ctx: Pick<ProjectContext, 'method' | 'items'>,
   views: readonly ExpectedObligationView[] | undefined,
   target: Pick<DecisionRequestTarget, 'phaseKey' | 'at'>,
   roleLabel: (key: string) => string,
+  roles?: readonly Pick<ProjectRoleView, 'key' | 'label' | 'person' | 'accountId'>[],
 ): Promise<ReadDocument[]> {
   const model = interpretMethod(ctx.method.definition);
-  const rows = statusesAt(expectedDocumentRows(model, ctx.items, views, target.phaseKey), target.at);
+  // Mêmes faits et mêmes rôles que « Documents à fournir » (rôle sans personne : non attribué, comme l'écran).
+  const details = new Map<string, Pick<DocumentDetail, 'currentVersion' | 'lastValidatedVersion' | 'versions'>>();
+  const documents = await readEvidenceFacts(model, ctx.items, target.phaseKey, details);
+  const sources: EvidenceSources = {
+    documents,
+    role: (key) => {
+      const r = roles?.find((x) => x.key === key);
+      return { key, label: r?.label ?? roleLabel(key), person: r?.person ?? null, accountId: r?.accountId ?? null };
+    },
+  };
+  const rows = statusesAt(expectedDocumentRows(model, ctx.items, views, target.phaseKey, sources), target.at);
   const itemOf = (id: string | undefined): Item | undefined => (id ? ctx.items.find((i) => i.id === id && !i.deletedAt) : undefined);
   const out: ReadDocument[] = [];
   for (const s of rows) {
     const label = s.obligation.deliverable.label;
     const evidence = evidenceWords(s, roleLabel);
-    const withFacts = s.evidence.level !== 'state';
-    if (withFacts && s.openCarrierIds.length > 1) {
+    if (!roles && s.evidence.level === 'visa' && s.providedIds.length === 0 && s.openCarrierIds.length > 1) {
       out.push({ label, evidence, carrier: null, itemId: null, exportLabel: null, several: true });
       continue;
     }
-    const carrier = itemOf(withFacts ? s.openCarrierIds[0] : (s.providedIds[0] ?? s.openCarrierIds[0]));
+    // Règle de l'écran (`ExpectedDocuments`), à tous les niveaux.
+    const carrier = itemOf(s.providedIds[0] ?? s.openCarrierIds[0]);
     if (!carrier) {
       out.push({ label, evidence, carrier: null, itemId: null, exportLabel: null });
       continue;
@@ -117,7 +132,7 @@ export async function readDecisionDocuments(
       continue;
     }
     try {
-      const detail = await call('documents.get', { documentId: carrier.id });
+      const detail = details.get(carrier.id) ?? (await call('documents.get', { documentId: carrier.id }));
       const current = detail.versions.find((v) => v.version === detail.currentVersion);
       const extension = current?.intact ? identicalCopyExtension(current.fileName) : null;
       out.push({
@@ -237,11 +252,14 @@ export function DecisionRequestDialog({
   ctx,
   target,
   views,
+  roles,
   onClose,
 }: {
   ctx: ProjectContext;
   target: DecisionRequestTarget;
   views: readonly ExpectedObligationView[] | undefined;
+  /** Rôles du projet déjà lus par l'écran du jalon (`phases.overview.roles`, v4-suites D) : aucune lecture de plus. */
+  roles?: readonly ProjectRoleView[] | undefined;
   onClose: () => void;
 }) {
   const toast = useToast();
@@ -252,7 +270,8 @@ export function DecisionRequestDialog({
   const roleLabel = (key: string) => (ctx.method.definition.projectRoles ?? []).find((r) => r.key === key)?.label ?? key;
   const itemsKey = ctx.items.map((i) => `${i.id}:${i.rev}`).join(',');
   const viewsKey = (views ?? []).map((v) => `${v.id}:${v.required}:${v.checkpoint.kind}:${v.checkpoint.pointId ?? ''}`).join(',');
-  const docs = useQuery(() => readDecisionDocuments(ctx, views, target, roleLabel), [itemsKey, ctx.project.rev, viewsKey]);
+  const rolesKey = roles ? roles.map((r) => `${r.key}:${r.person ?? ''}:${r.accountId ?? ''}`).join(',') : null;
+  const docs = useQuery(() => readDecisionDocuments(ctx, views, target, roleLabel, roles), [itemsKey, ctx.project.rev, viewsKey, rolesKey]);
   const project = ctx.project.code ? `${ctx.project.code} — ${ctx.project.name}` : ctx.project.name;
   const rendered = useMemo(
     () =>

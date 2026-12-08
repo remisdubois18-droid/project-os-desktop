@@ -17,6 +17,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { NativeBlock, NativeDocument, NativeEditBlock, NativeLink, NativeSpan } from '../../../core/contracts/api/documents';
 import { compareNativeVersions, type NativeCompareRow, type NativeMergeMine } from '../../../core/documents/native-merge';
+import { sectionsToWrite } from '../../../core/documents/sources';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { parseRichText, renderPlain } from '../../../core/domain/rich-text';
 import { call, type ApiError } from '../../api/client';
@@ -33,7 +34,7 @@ import { slideEdits, SlideTextEditor } from './SlideTextEditor';
 import './native-office.css';
 
 /** Bloc du brouillon : rang dans la version de départ (`null` : nouveau), bloc courant, modifié ou non. */
-interface DraftBlock {
+export interface DraftBlock {
   key: string;
   from: number | null;
   block: NativeBlock;
@@ -60,7 +61,8 @@ function marksOf(b: Extract<NativeBlock, { kind: 'text' }>): string | null {
   return same ? marks : null;
 }
 
-function initialDraft(doc: NativeDocument): DraftBlock[] {
+/** Brouillon de départ d'une version lue (exporté pour l'essai unit-web de v4-suites, rendu réel d'un bloc). */
+export function initialDraft(doc: NativeDocument): DraftBlock[] {
   return doc.blocks.map((block, i) => ({
     key: `b${i}`,
     from: i,
@@ -583,7 +585,8 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   );
 }
 
-function DraftBlockEditor({ d, index, onText, onMarks, onCell, onAddRow, onRemoveRow }: { d: DraftBlock; index: number; onText: (t: string) => void; onMarks: (m: string) => void; onCell: (row: number, col: number, t: string) => void; onAddRow: () => void; onRemoveRow: (row: number) => void }) {
+/** Éditeur d'un bloc du brouillon (exporté pour l'essai unit-web de v4-suites : libellé d'une section « à rédiger »). */
+export function DraftBlockEditor({ d, index, onText, onMarks, onCell, onAddRow, onRemoveRow }: { d: DraftBlock; index: number; onText: (t: string) => void; onMarks: (m: string) => void; onCell: (row: number, col: number, t: string) => void; onAddRow: () => void; onRemoveRow: (row: number) => void }) {
   const b = d.block;
   const id = `native-${d.key}`;
   if (b.kind === 'locked') return <LockedBlock block={b} />;
@@ -618,11 +621,14 @@ function DraftBlockEditor({ d, index, onText, onMarks, onCell, onAddRow, onRemov
       );
     }
     const marker = isMarker(b) && !d.dirty;
+    // Mandat D-288, tranche v4-suites (C, doc-b3 et j2b P3) : une section « à rédiger » (marqueur reconnu par la règle unique de
+    // `sources.ts`, celle de l'encart « Visas » et de la preuve du jalon) est dite telle, sans le badge « reliée à la donnée ».
+    const toWrite = sectionsToWrite([b]) > 0;
     return (
-      <FormField label={`Paragraphe ${index + 1}${b.links.length ? ' (valeur reliée)' : ''}`} htmlFor={id}>
+      <FormField label={`Paragraphe ${index + 1}${toWrite ? ' (à rédiger)' : b.links.length ? ' (valeur reliée)' : ''}`} htmlFor={id}>
         <div className="input-row">
           <textarea id={id} rows={Math.min(8, Math.max(2, b.text.split('\n').length))} value={marker ? '' : b.text} placeholder={marker ? b.text : undefined} onChange={(e) => onText(e.target.value)} />
-          <LinkedBadge links={b.links} />
+          {!toWrite && <LinkedBadge links={b.links} />}
         </div>
       </FormField>
     );

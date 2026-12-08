@@ -124,6 +124,40 @@ export async function readCarrierSections(
   return out;
 }
 
+/** Fiche d'un porteur gardée par la lecture des faits (versions : nombre de sections « à rédiger », j2b ; version citée, v4-suites). */
+type EvidenceDetail = Pick<DocumentDetail, 'currentVersion' | 'lastValidatedVersion' | 'versions'>;
+
+/** Documents de l'étape qui exigent plus qu'une déclaration, et les éléments (non supprimés) qui les portent. */
+function evidenceTargets(model: MethodModel, items: readonly Item[], phaseKey: string | null) {
+  const wanted = model.deliverables.filter((d) => d.phase === phaseKey && needsDocumentFacts(d));
+  const carriers = items.filter((i) => !i.deletedAt && wanted.some((d) => d.id === i.methodElement && d.typeKey === i.typeKey));
+  return { wanted, carriers };
+}
+
+/**
+ * Faits des pièces et des visas des porteurs d'une étape (mandat D-288, L2.4-h ; extrait pour la demande de décision, v4-suites D,
+ * CH-12) : seulement pour un document qui exige plus qu'une déclaration ; `documents.get`, et `docReview.list` au niveau « visas »,
+ * sous les droits du compte. Une pièce illisible (refus, panne, pas de fichier géré) n'a aucun fait : la preuve n'est pas faite.
+ * `details` (facultatif) reçoit la fiche lue de chaque porteur, pour une lecture suivante sans second appel.
+ */
+export async function readEvidenceFacts(model: MethodModel, items: readonly Item[], phaseKey: string | null, details?: Map<string, EvidenceDetail>): Promise<Map<string, DocumentEvidenceFacts>> {
+  const { wanted, carriers } = evidenceTargets(model, items, phaseKey);
+  const out = new Map<string, DocumentEvidenceFacts>();
+  for (const i of carriers) {
+    const visas = wanted.some((d) => d.id === i.methodElement && needsVisaFacts(d));
+    try {
+      const detail = await call('documents.get', { documentId: i.id });
+      let circuits: Awaited<ReturnType<typeof readCircuits>> | undefined;
+      if (visas) circuits = await readCircuits(i.id);
+      out.set(i.id, evidenceFactsOf(detail, circuits));
+      details?.set(i.id, detail);
+    } catch {
+      // Pièce illisible pour ce compte (ou pas encore de fichier géré) : aucun fait, la preuve n'est pas faite.
+    }
+  }
+  return out;
+}
+
 /** « Obligatoire » ou « Facultatif » selon l'obligation effective, jamais la valeur de la méthode seule. */
 export const obligationWord = (required: boolean): string => OBLIGATION_LABELS[required ? 'required' : 'optional'];
 
@@ -152,27 +186,14 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
   const views = overview.data?.expected?.documents;
   // Preuve exigée au jalon (mandat D-288, L2.4-h) : faits lus par l'API sous les droits du compte (fiche du document, circuits de
   // visa), seulement pour un document qui exige plus qu'une déclaration ; une pièce que le compte ne lit pas reste « non vérifiable ».
-  const wanted = model.deliverables.filter((d) => d.phase === phaseKey && needsDocumentFacts(d));
-  const carriers = ctx.items.filter((i) => !i.deletedAt && wanted.some((d) => d.id === i.methodElement && d.typeKey === i.typeKey));
+  const { wanted, carriers } = evidenceTargets(model, ctx.items, phaseKey);
   const factsKey = carriers.map((i) => `${i.id}:${i.rev}`).join(',');
   const facts = useQuery(
     async () => {
-      const out = new Map<string, DocumentEvidenceFacts>();
       // Tranche j2b : versions de chaque porteur, gardées pour la lecture du nombre de sections (requête à part, plus bas).
-      const details = new Map<string, Pick<DocumentDetail, 'currentVersion' | 'lastValidatedVersion' | 'versions'>>();
-      for (const i of carriers) {
-        const visas = wanted.some((d) => d.id === i.methodElement && needsVisaFacts(d));
-        try {
-          const detail = await call('documents.get', { documentId: i.id });
-          let circuits: Awaited<ReturnType<typeof readCircuits>> | undefined;
-          if (visas) circuits = await readCircuits(i.id);
-          out.set(i.id, evidenceFactsOf(detail, circuits));
-          details.set(i.id, detail);
-        } catch {
-          // Pièce illisible pour ce compte (ou pas encore de fichier géré) : aucun fait, la preuve n'est pas faite.
-        }
-      }
-      return { documents: out, details };
+      const details = new Map<string, EvidenceDetail>();
+      const documents = await readEvidenceFacts(model, ctx.items, phaseKey, details);
+      return { documents, details };
     },
     [factsKey, ctx.project.rev],
     (n) => n.some((x) => x.projectId === ctx.project.id),
