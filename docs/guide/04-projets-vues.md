@@ -1246,7 +1246,9 @@ la méthode** : il **ne compte pas** dans l’encart « Avancement » ni dans le
 bord et dans les valeurs figées des points suivants ; la fenêtre le rappelle, et sous « Avancement » une phrase le dit (« 1 édition
 diffusée d’un point n’est pas comptée : ce n’est pas un document prévu par la méthode »). Seule une édition rangée dans un élément
 qui porte un document attendu par la méthode compterait. Si la lecture des points du projet échoue, rien n’est retiré et
-l’encart le dit. Un point fait avant cette règle garde ses comptes tels qu’ils étaient. Si un point est supprimé, ses éditions
+l’encart le dit. Un point fait avant cette règle garde ses comptes tels qu’ils étaient. Deux endroits comptent encore
+les éditions diffusées, comme un document ordinaire : l’« Avancement global » du **portefeuille** et les nombres d’éléments
+terminés et ouverts repris à la **génération des documents** ; un écart avec l’encart « Avancement » du projet vient de là. Si un point est supprimé, ses éditions
 redeviennent des documents ordinaires et comptent de nouveau. Ne changez l’état de l’édition que si c’est votre décision ; une fois validé, une nouvelle diffusion le fait apparaître dans « Documents à examiner ». Si le rattachement échoue (point modifié entre-temps,
 par exemple), le fichier reste rangé et **Réessayer le rattachement** le rattache sans exporter ni ranger de nouveau. Dans **Voir la
 photographie**, la partie « Éditions diffusées » donne chaque version (fichier, date, début de l’empreinte) et **Consulter** l’ouvre
