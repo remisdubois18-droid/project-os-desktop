@@ -89,6 +89,36 @@ const exportXlsx = async (w: W, name: string) => {
 };
 
 describe('mandat-l3-5 — une édition diffusée hors de la méthode ne compte pas dans l’avancement (Q26)', () => {
+  it('relance 1 : Véra lit chaque élément vivant, pas les supprimés — édition supprimée absente de `report.list`, aucun refus inscrit', async () => {
+    const w = await world();
+    const stored = await diffusePdf(w, w.point.id, 'e.pdf');
+    await w.app.call('items.delete', { id: stored.documentId, rev: (await w.app.call('items.get', { id: stored.documentId })).rev });
+    // Lecteur de tout le projet, supprimés compris : l'identifiant lui est rendu, sans effet sur les comptes (élément supprimé).
+    expect((await w.app.call('report.list', { projectId: w.p.id }))[0]!.editionDocumentIds).toEqual([stored.documentId]);
+    expect((await screen(w)).excluded.size).toBe(0);
+    const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
+    const scope = { kind: 'project', projectId: w.p.id } as const;
+    const vivants = (await w.app.call('items.list', { projectId: w.p.id })).map((i) => i.id);
+    const vera = await w.app.call('access.createAccount', { name: 'Véra' });
+    const role = await w.app.call('access.createRole', {
+      name: 'Chaque élément vivant',
+      permissions: [
+        { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope },
+        { grant: { kind: 'capability', method: 'items.list' }, scope },
+        ...vivants.map((objectId): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } })),
+      ],
+    });
+    await w.app.call('access.assign', { accountId: vera.id, roleId: role.id, scope });
+    await w.app.call('access.selectAccount', { accountId: vera.id });
+    const n = denials(w);
+    const list = await w.app.call('report.list', { projectId: w.p.id });
+    expect(list).toHaveLength(1);
+    expect(list[0]!.editionDocumentIds).toBeUndefined();
+    expect(JSON.stringify(list)).not.toContain(stored.documentId);
+    expect(denials(w)).toBe(n);
+    await w.app.call('access.selectAccount', { accountId: camille.id });
+  }, 120_000);
+
   it('diffusion en PDF : `report.list` la nomme ; écran, export BAO-16, indicateurs et point suivant inchangés ; les autres documents comptent', async () => {
     const w = await world();
     const before = await screen(w);
