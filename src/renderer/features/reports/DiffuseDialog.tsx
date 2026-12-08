@@ -15,6 +15,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
+import { permissionFor } from '../../components/permissions';
 import { permittedSections } from './data';
 import {
   DIFFUSE_KINDS,
@@ -32,12 +33,26 @@ import {
   carrierPlaceText,
   carriersFor,
   carrierWarningText,
+  CARRIER_RIGHTS,
   retryAttach,
   type Caller,
   type CarrierOption,
   type DiffuseOutcome,
   type ExportKind,
 } from './diffuse-steps';
+
+/**
+ * Tranche l3-5b : droits de lire un porteur et d'y ranger une version (`CARRIER_RIGHTS`), lus sans trace (aucun appel « pour voir »,
+ * donc aucun refus inscrit au Journal). Lecture en échec : non (prudence ; le chemin par défaut reste ouvert).
+ */
+export async function carrierAllowed(projectId: string): Promise<boolean> {
+  try {
+    for (const m of CARRIER_RIGHTS) if ((await permissionFor(m, projectId)) !== 'yes') return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 type Step = { kind: 'choose' } | { kind: 'running'; what: string } | Exclude<DiffuseOutcome, { kind: 'cancelled' }>;
 
@@ -73,7 +88,7 @@ export function DiffuseDialog({
   const offer = carriersFor(carriers ?? [], kind);
   // Porteur coché, gardé tel qu'il a été coché : si une relecture de la fenêtre le retire de la liste (archivé, supprimé ailleurs), il
   // reste coché et affiché — jamais un retour silencieux au nouveau document ; il est relu avant l'export (`checkCarrier`), qui refuse.
-  // Un changement de format le décoche de fait (fichier d'une autre extension).
+  // Un changement de format le décoche (`setChosen(null)`) ; la garde d'extension ci-dessous reste une seconde sûreté.
   const carrier = chosen && carriersFor([chosen], kind).proposed.length > 0 ? chosen : null;
   const shown = carrier && !offer.proposed.some((c) => c.documentId === carrier.documentId) ? [...offer.proposed, carrier] : offer.proposed;
   const documentId = carrier ? carrier.documentId : editionDocument(annex, kind, versionable);
@@ -89,7 +104,7 @@ export function DiffuseDialog({
     show(
       await diffuseReport(
         caller,
-        { projectId, projectName, report, kind, typeKey: type.key, documentId, ...(carrier ? { carrier: { def, title: carrier.title } } : {}), sections: () => permittedSections(projectId) },
+        { projectId, projectName, report, kind, typeKey: type.key, documentId, ...(carrier ? { carrier: { def, title: carrier.title, allowed: () => carrierAllowed(projectId) } } : {}), sections: () => permittedSections(projectId) },
         running,
       ),
     );
@@ -130,7 +145,12 @@ export function DiffuseDialog({
               <legend>Format de l’édition</legend>
               {DIFFUSE_KINDS.map((k) => (
                 <label key={k} className="report-piece-option">
-                  <input type="radio" name="diffuse-kind" value={k} checked={kind === k} onChange={() => setKind(k)} /> {EXPORT_KINDS[k].label}
+                  <input type="radio" name="diffuse-kind" value={k} checked={kind === k} onChange={() => {
+                      // Changer de format décoche le porteur : le défaut (l3-5) est rétabli, jamais recoché sans geste.
+                      setKind(k);
+                      setChosen(null);
+                    }}
+                  /> {EXPORT_KINDS[k].label}
                 </label>
               ))}
             </fieldset>
