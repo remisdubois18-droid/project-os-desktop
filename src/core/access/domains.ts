@@ -159,7 +159,7 @@ export const GRID_CAPABILITY_PLACES: Readonly<Partial<Record<GridPlaceKey, reado
   'projet:edit': [
     'analysis.archive', 'analysis.create', 'analysis.restore', 'analysis.update', 'automation.archiveButton', 'automation.archiveRepeat', 'automation.restoreButton',
     'automation.restoreRepeat', 'automation.saveButton', 'automation.saveRepeat', 'automation.setPaused', 'board.archiveColumn', 'board.copyColumn', 'board.createColumn',
-    'board.createColumns', 'board.removeColumn', 'board.resetDisplay', 'board.restoreColumn', 'board.setDisplay', 'board.setIntakeColumn', 'board.setLimit',
+    'board.createColumns', 'board.removeColumn', 'board.resetDisplay', 'board.restoreColumn', 'board.setDisplay', 'board.setIntakeColumn', 'board.setLimit', 'board.setStatusChoice',
     'board.updateColumn', 'communications.archive', 'communications.copyStandard', 'communications.create', 'communications.update', 'label.remove', 'label.update',
     'mailsend.setProjectPhrase', 'projects.update', 'report.create', 'report.record', 'report.remove', 'report.update', 'rule.archive', 'rule.create', 'rule.restore',
     'rule.setCap', 'rule.update', 'survey.answer', 'survey.castBallot', 'survey.checkUrn', 'survey.close', 'survey.copy', 'survey.create', 'survey.exportForm',

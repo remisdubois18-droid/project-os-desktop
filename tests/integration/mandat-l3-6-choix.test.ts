@@ -108,7 +108,7 @@ describe('board.setStatusChoice (D-293 Q28)', () => {
   it('au rejeu : la valeur absolue reçue est appliquée sans les règles d’origine (projet clôturé, projet sans statuts)', async () => {
     const { app, projet, libre } = await setup();
     const p = (await app.call('projects.get', { id: projet.id })).project;
-    await app.call('projects.close', { id: projet.id, rev: p.rev, kind: 'approved', comment: 'Projet terminé, bilan fait.' });
+    await app.call('projects.close', { id: projet.id, rev: p.rev, kind: 'derogation', comment: 'Projet arrêté, bilan fait.' });
     await replayAsOldPost(app, 'board.setStatusChoice' as never, { projectId: projet.id, followsStatus: true } as never);
     await replayAsOldPost(app, 'board.setStatusChoice' as never, { projectId: libre.id, followsStatus: false } as never);
     expect(rows(app).map((r: any) => [r.project_id, r.follows_status]).sort()).toEqual([[projet.id, 1], [libre.id, 0]].sort());
@@ -118,7 +118,7 @@ describe('board.setStatusChoice (D-293 Q28)', () => {
     const { app, projet } = await setup();
     await setChoice(app, projet.id, true);
     const p = (await app.call('projects.get', { id: projet.id })).project;
-    const closed = await app.call('projects.close', { id: projet.id, rev: p.rev, kind: 'approved', comment: 'Projet terminé, bilan fait.' });
+    const closed = await app.call('projects.close', { id: projet.id, rev: p.rev, kind: 'derogation', comment: 'Projet arrêté, bilan fait.' });
     await rejected(setChoice(app, projet.id, false), 'FORBIDDEN');
     expect((await call(app, 'board.get', { projectId: projet.id, viewKey: VIEW })).statusChoice).toMatchObject({ followsStatus: true });
     const archived = await app.call('projects.archive', { id: projet.id, rev: closed.rev });
@@ -133,7 +133,7 @@ describe('board.setStatusChoice (D-293 Q28)', () => {
     const { app, projet } = await setup();
     const projects = app.requireSession().projects;
     const real = projects.get.bind(projects);
-    projects.get = ((id: string) => ({ ...real(id), copy: { sourceWorkspaceId: 'x' } })) as typeof projects.get;
+    projects.get = ((id: string) => ({ ...real(id), copy: true })) as typeof projects.get;
     try {
       await rejected(setChoice(app, projet.id, true), 'FORBIDDEN');
     } finally {

@@ -27,6 +27,7 @@ import { cardHasDoneBox, DONE_DELETED, DONE_NOT_ON_BOARD, DONE_ON_STEPS, doneSum
 import { findType } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
 import { startColumnId } from './migrations';
+import { statusLayout } from './status-choice';
 
 /** Date et auteur des colonnes de départ : copie des constantes de la migration `boards.0004` (figée, non modifiée), pour que le crochet et la migration écrivent les mêmes lignes. */
 const START_AT = '2026-10-29T00:00:00.000Z';
@@ -124,7 +125,10 @@ export class BoardService {
     const placements: BoardPlacementRecord[] = this.s.db
       .all<PlacementRow>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ? ORDER BY item_id', b.project.id, b.view.key)
       .map((r) => ({ itemId: r.item_id, columnId: r.column_id }));
-    return { ...base, mode: 'free', columns, placements, display: [], limits: this.limits(b, columns.map((c) => c.id)) };
+    // l3-6 (D-293) : choix du projet et colonnes-statuts, seulement pour un tableau à statuts communs.
+    const status = b.info.mode === 'fixed' ? statusLayout(this.s, b.project, b.view, b.def) : null;
+    const follow = status ? { statusChoice: status.choice, statusColumns: status.all } : {};
+    return { ...base, mode: 'free', columns, placements, display: [], limits: this.limits(b, columns.map((c) => c.id)), ...follow };
   }
 
   /** Limites des colonnes du tableau seulement : celles des anciennes clés d'étape restent stockées, ignorées. `keys` : les colonnes. */

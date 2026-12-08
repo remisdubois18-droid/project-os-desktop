@@ -407,6 +407,7 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'board.setDisplay': 'boards/service.ts l. 333-364 : refusée à l’origine ; au rejeu d’un poste ancien, garde un réglage d’affichage sans effet.',
   'board.setIntakeColumn': 'boards/archive.ts l. 302-343 : choisit la colonne des cartes nouvelles et range les cartes sans colonne dans l’ancienne (redécidé carte par carte, l. 331).',
   'board.setLimit': 'boards/service.ts l. 385-423 : règle ou retire la limite de cartes d’une colonne ; une limite est un détail.',
+  'board.setStatusChoice': 'boards/status-choice.ts l. 0-0 : règle le choix du projet « déplacer une carte change son statut » (une valeur, l’ancienne reste à l’historique) ; aucun élément n’est écrit.',
   'board.updateColumn': 'boards/service.ts l. 222-242 : renomme ou déplace une colonne.',
   'communications.copyStandard': 'communications/service.ts l. 93-97 : crée une communication depuis un standard ; chaque appel ajoute une ligne.',
   'communications.create': 'communications/service.ts l. 63-91 : crée une communication du projet.',
