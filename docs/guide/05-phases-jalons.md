@@ -128,6 +128,19 @@ n’est plus rattachée à la décision. La méthode doit avoir un type de rése
 qualité ») et un type d’action affiché au tableau ; sinon un avis dit pourquoi et les réserves restent en texte. Les actions
 créées comptent comme les autres, par exemple dans le prérequis de clôture « Aucune action ne reste ouverte ».
 
+**Méthodes fournies** (D-294). La **Méthode par phases** fournie avec Project OS porte un type **Réserve** depuis sa version
+1.4.0 : un projet neuf l’a d’office. Les méthodes prêtes à l’emploi le portent dans leurs versions 2.3.0 (Étapes contrôlées,
+Management de projet, Scrum, Kanban, Cycle en V, Services et changements) et 1.3.0 (Agile itératif, Agile à échéance fixe,
+Équipes d’équipes agiles, Hybride) : l’administrateur les ajoute à l’espace par **Méthodes prêtes à l’emploi…**, jamais
+d’office. Un projet existant garde sa version : l’avis le dit, avec le geste, par exemple « La version 1.4.0 de cette méthode a
+un type « Réserve » : changez de version depuis l’onglet « Fiche projet », section « Version de la méthode », bouton
+« Examiner la migration vers 1.4.0 », pour suivre vos réserves. » Si la version n’est pas encore dans l’espace, l’avis dit que
+l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ». Avec ce type, l’onglet **Recette** apparaît (réserves
+et réserves des décisions de jalon ; ni campagnes ni matrice), **Réserve** s’ajoute à « Créer un autre type d’élément », et une
+réserve **Bloquante** compte dans les blocages du tableau de bord, des rapports et du portefeuille. La personne et l’échéance se
+règlent sur l’action qui lève la réserve. La liste « réserves suivies » du PV de mise en production n’est pas reliée d’office
+à ce type : elle reste « à remplir ».
+
 Une **clôture** avec réserves ne crée rien : le projet clôturé est en lecture, et la fiche dit « Projet clôturé : ces réserves
 restent en texte. Rouvrez le projet pour les suivre une à une. » Après réouverture, **Suivre ces réserves…** est offert sous la
 décision de clôture.
@@ -294,6 +307,8 @@ L’onglet **Recette** apparaît quand la méthode du projet dit quels types jou
 test, campagnes, exécutions, anomalies, réserves). Rien n’y est imposé : chaque méthode déclare ses propres types et ses
 propres états « réussi » et « en échec ».
 
+- **Méthodes fournies** : la Méthode par phases (1.4.0) et les méthodes prêtes à l’emploi en 2.3.0 ou 1.3.0 déclarent
+  d’office le seul rôle « réserves » (voir « Suivre les réserves une à une ») ; l’onglet n’a alors que les réserves.
 - **Dans le Studio**, onglet **Types d’objets**, **Recette et qualité** : choisissez le type de chaque rôle et cochez les
   états qui valent « réussi » ou « en échec ». Pour la campagne, l’exécution et la réserve, vous pouvez ajouter un type
   d’exemple, marqué « exemple, à valider » : relisez-le avant de publier. Une méthode dont ce réglage est faux ne se publie
