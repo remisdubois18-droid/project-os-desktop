@@ -59,8 +59,8 @@ describe('mandat-l3-5b — porteurs proposés (fenêtre « Diffuser… »)', () 
     expect(carrierDocuments(def, docs, true).map((d) => d.item.id)).toEqual(['plan']);
     // Sans le droit `documents.importVersion` : aucun porteur proposé.
     expect(carrierDocuments(def, docs, false)).toEqual([]);
-    // Un porteur que le compte ne lit pas n'est pas dans `documents.list` : jamais nommé.
-    expect(carrierDocuments(def, docs.slice(2), true)).toEqual([]);
+    // Un porteur que le compte ne lit pas n'est pas dans `documents.list` : seul ce qui est listé peut être proposé (essai d'intégration).
+    expect(carrierDocuments(def, [summary(all[1]!), summary(all[2]!)], true).map((d) => d.item.id)).toEqual(['lettre']);
   });
 
   it('extension lue du document : copie de travail, sinon dernière version ; aucun fichier : aucune', () => {
