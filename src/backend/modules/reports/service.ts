@@ -207,7 +207,7 @@ function storedBudget(r: Row): ReportBudgetTotals | null {
  * Annexe gardée d'un point (tranche l3-4b) : `null` sans annexe ; une ligne illisible (base abîmée) donne aussi `null`, jamais une
  * exception (côté prudent : rien n'est affirmé du point).
  */
-function storedAnnex(r: Row): ReportAnnex | null {
+function storedAnnex(r: Pick<Row, 'annex'>): ReportAnnex | null {
   if (r.annex === null || r.annex === undefined) return null;
   try {
     const parsed = reportAnnexSchema.safeParse(JSON.parse(r.annex));
@@ -219,11 +219,6 @@ function storedAnnex(r: Row): ReportAnnex | null {
 
 const ORDER = 'ORDER BY report_date DESC, created_at DESC, id DESC';
 
-/** Points d'un projet, du plus récent au plus ancien (lecture commune du service et du port des éditions). */
-function reportRows(s: WorkspaceSession, projectId: string): Row[] {
-  return s.db.all<Row>(`SELECT * FROM progress_reports WHERE project_id = ? ${ORDER}`, projectId);
-}
-
 /**
  * Documents des éditions diffusées de tous les points du projet, lus dans les annexes (tranche l3-5) : une annexe illisible n'en donne
  * aucun (rien n'est retiré, côté prudent : le compte d'avant). Aucune réduction au lecteur. Tranche l3-5c : lecture unique, employée par
@@ -231,7 +226,9 @@ function reportRows(s: WorkspaceSession, projectId: string): Row[] {
  * par le portefeuille et par la génération des documents.
  */
 export function editionDocumentIdsOf(s: WorkspaceSession, projectId: string): string[] {
-  return reportRows(s, projectId).flatMap((r) => storedAnnex(r)?.editions.map((e) => e.documentId) ?? []);
+  // Relecture (constat 2) : seule la colonne `annex` des points qui en ont une est lue (ni cliché ni budget), dans l'ordre des points.
+  const rows = s.db.all<Pick<Row, 'annex'>>(`SELECT annex FROM progress_reports WHERE project_id = ? AND annex IS NOT NULL ${ORDER}`, projectId);
+  return rows.flatMap((r) => storedAnnex(r)?.editions.map((e) => e.documentId) ?? []);
 }
 
 /** Paquet OOXML en mémoire, parties dans l'ordre donné (types de contenu en tête), comme les autres paquets du produit. */
@@ -341,7 +338,7 @@ export class ReportService {
   }
 
   private rows(projectId: string): Row[] {
-    return reportRows(this.s, projectId);
+    return this.s.db.all<Row>(`SELECT * FROM progress_reports WHERE project_id = ? ${ORDER}`, projectId);
   }
 
   private async full(r: Row): Promise<ProgressReport> {
