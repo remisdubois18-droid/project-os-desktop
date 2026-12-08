@@ -268,6 +268,19 @@ l'instabilité de `mandat-b1-console` établie : écho de l'état de l'écran pu
 11 218, unit-web 4 982, intégration 10 154 réussis ; e2e de la vague 4 et voisins 17 sur 17 ; vérification complète précédente
 (`81b092616`, avant la relance) : e2e 176 sur 176.
 
+### Vague 5 : inscrite le 2026-12-08 (CH-339)
+
+| Tranche | Geste du chef de projet | Taille |
+|---|---|---|
+| l4-5 | Reprendre en une fois les actions d'une personne indisponible (« N réaffectées, M refusées et pourquoi », « Annuler »), message à copier pour le remplaçant | M |
+| l4-4b | Voir la charge de chaque personne après un glissement simulé, sans rien écrire | M |
+| l3-5b | Ranger l'édition diffusée d'un point comme nouvelle version du document prévu par la méthode (elle compte alors) | S |
+| l3-5c | Garder l'« Avancement global » du portefeuille et les nombres des documents générés sans les éditions diffusées | M |
+
+**En attente d'arbitrage du propriétaire** : Kanban en mode statuts (lot 3.6) — D-66 contre D-288 lot 3.6 (question Q28).
+**Reportés** : CH-RD (question Q27 : réserves d'une décision de jalon devenues réserves suivies, sur geste de la personne) ;
+B-3 (modèle `.potx` de l'organisation, Q12, choix du stockage du diaporama).
+
 ### Questions au propriétaire (arbitrages indispensables)
 
 **Réponses du 2026-12-07 (D-289)** : Q1 « Modifs ciblées » ; Q3 « Refus et nommer » ; Q6 « Oui, si partagé » ; Q4 : « il faut que tout soit possible depuis le poste, l'outil est que pour le chef de projet dans sa V1 donc pas de serveur ou autre tout doit être intégré et disponible depuis un poste windows » → V1 sur un seul poste Windows, sans serveur ; salle à distance avec invités par Internet et exigences d'équipe : hors V1. Q2, Q5, Q7 à Q12 : ouvertes.
