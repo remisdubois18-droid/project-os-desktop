@@ -32,6 +32,12 @@
  * du point (colonne `annex`, migration `reports.0002_point_annex`), à part du cliché qui ne change jamais, en ajout seul, sans nom ;
  * la même version rattachée deux fois ne change rien (reprise d'un rattachement interrompu). Lecture réduite aux documents lus
  * (`readableAnnex`). Diffuser n'est pas approuver (Q16, choix de la session) : aucun état du document, aucun visa, aucune décision.
+ *
+ * MANDAT-AUTONOMIE, tranche l3-5 (D-288 ; D-291 Q26, D-290 Q13) : `report.list` rend les documents des éditions de chaque point que le
+ * lecteur lit (`editionDocumentIds`) ; à la création, les éditions de tous les points, lues dans les annexes, qui ne portent aucun
+ * document attendu par la méthode sont retirées de l'avancement et des mesures du point et gardées (`progressExcluded`) ; les valeurs
+ * figées gardent le responsable de chaque retard, tel qu'écrit dans l'élément (`assignee`) : le diaporama d'un point retrouve sa
+ * colonne « Responsable », et « Préparer le rapport » propose la relance.
  */
 import { basename } from 'node:path';
 import type { ReportsApi } from '../../../core/contracts/api';
@@ -98,6 +104,7 @@ import {
   WEATHER_DISPLAY,
 } from '../../../core/reports';
 import { buildDeck } from '../../../core/presentations/deck-build';
+import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import type { BackendApp } from '../../app/backend-app';
 import type { PrintPort } from '../../app/print-gate';
 import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../util/export-target';
@@ -391,9 +398,32 @@ export class ReportService {
 
   /* ------------------------------------------------------------------ lectures */
 
-  list(projectId: string): ProgressReportSummary[] {
+  /**
+   * Points du projet. Tranche l3-5 (D-291 Q26) : chaque point rend aussi `editionDocumentIds`, documents de ses éditions diffusées que
+   * le lecteur lit (règle de l'annexe, `readableAnnex`), pour les retirer de l'avancement du jour (`editionsOutOfProgress`). Les
+   * éléments du lecteur ne sont lus que si un point a une édition : sinon la réponse et les lectures restent celles d'avant.
+   */
+  async list(projectId: string): Promise<ProgressReportSummary[]> {
     this.s.projects.get(projectId);
-    return this.rows(projectId).map(toSummary);
+    const rows = this.rows(projectId);
+    const annexes = rows.map(storedAnnex);
+    if (!annexes.some((a) => a && a.editions.length > 0)) return rows.map(toSummary);
+    // Relecture (constat 3) : un lecteur de chaque élément vivant (décision à blanc, sans trace) reçoit les documents des éditions sans
+    // relire toute la liste des éléments ; un document supprimé depuis n'entre plus dans aucun compte. Sinon : éléments qu'il lit.
+    const readable = this.readsEachItem(projectId, false) ? null : await this.readableIds(projectId);
+    return rows.map((r, i) => {
+      const a = annexes[i];
+      const ids = a ? [...new Set((readable ? readableAnnex(a, readable, false) : a).editions.map((e) => e.documentId))] : [];
+      return ids.length > 0 ? { ...toSummary(r), editionDocumentIds: ids } : toSummary(r);
+    });
+  }
+
+  /**
+   * Documents des éditions diffusées de tous les points du projet, lus dans les annexes (tranche l3-5) : une annexe illisible n'en donne
+   * aucun (rien n'est retiré, côté prudent : le compte d'avant).
+   */
+  private editionDocumentIds(projectId: string): string[] {
+    return this.rows(projectId).flatMap((r) => storedAnnex(r)?.editions.map((e) => e.documentId) ?? []);
   }
 
   async get(id: string): Promise<ProgressReport> {
@@ -653,7 +683,11 @@ export class ReportService {
     const budget = await this.budgetTotals(project);
     // Tranche l3-4 (L3.8-d) : pièces choisies, vérifiées avant toute écriture (documents du projet que l'auteur lit).
     const pieces = await this.readablePieces(project, p.pieces ?? []);
-    // Tranche l3-1 (L3.8-b) : valeurs du rapport au jour du point, sous les droits de l'auteur, sans aucun nom.
+    // Tranche l3-5 (D-291 Q26) : éditions diffusées des points du projet qui ne portent aucun document attendu par la méthode, retirées
+    // de l'avancement du point (et de ses mesures), gardées avec ses valeurs figées.
+    const progressExcluded = editionsOutOfProgress(this.s.projects.methodOf(project), items, this.editionDocumentIds(project.id));
+    // Tranche l3-1 (L3.8-b) : valeurs du rapport au jour du point, sous les droits de l'auteur ; tranche l3-5 : avec le responsable
+    // de chaque retard (Q13), seul nom gardé.
     const frozen = buildReportFrozen(this.s.projects.methodOf(project), items, {
       reportDate: input.value.reportDate,
       phase: project.currentPhase,
@@ -662,8 +696,9 @@ export class ReportService {
       // Relecture R1 : ce que l'auteur lisait, pour dire « à compléter » les parties qu'il ne pouvait pas voir entières.
       author: { scope, everyItem },
       // Tranche l3-4 (L3.7-b) : mesures de l'encart « Avancement » sur les mêmes éléments, tableau « Temps » lu sous les droits de l'auteur.
-      measures: await this.measuresAtCreation(project, items),
+      measures: await this.measuresAtCreation(project, items, progressExcluded),
       ...(pieces.length > 0 ? { pieces } : {}),
+      progressExcluded,
     });
     const params = reportParams['report.record'].parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, snapshotScope: scope, baselineId, budget, frozen });
     // Appel imbriqué : l'opération de premier niveau reste celle de l'appelant ; seul un geste direct se journalise ici.
@@ -685,7 +720,7 @@ export class ReportService {
    * éléments lus par l'auteur, avec le tableau « Temps » (`timesheets.summary`, décision à blanc, lu seulement si la méthode suit la
    * charge). Tableau non lu (refus, échec) : réalisé et reste « non lus », dits, jamais 0.
    */
-  private async measuresAtCreation(project: Project, items: readonly Item[]): Promise<ProgressMeasures> {
+  private async measuresAtCreation(project: Project, items: readonly Item[], excluded: ReadonlySet<string>): Promise<ProgressMeasures> {
     const def = this.s.projects.methodOf(project);
     let times = null;
     if (resolveFinanceConfig(def).config?.workload && this.may('timesheets.summary', project.id)) {
@@ -695,7 +730,7 @@ export class ReportService {
         times = null;
       }
     }
-    return computeProgressMeasures(def, items, times);
+    return computeProgressMeasures(def, items, times, excluded);
   }
 
   /**

@@ -184,14 +184,15 @@ describe('mandat-l3-4b — « Diffuser… » (écran)', () => {
     expect(steps.editionPlaceText('word', null, 'Document')).toContain('Format Word (DOCX) : aucune édition');
   });
 
-  it('relecture B2 : la fenêtre dit qu’un nouveau document compte dans l’avancement (état initial), et qu’une nouvelle version ne le change pas', () => {
+  it('relecture B2, puis tranche l3-5 (Q26) : la fenêtre dit qu’un nouveau document n’est pas compté dans l’avancement (hors de la méthode), et qu’une nouvelle version ne le change pas', () => {
     const text = steps.editionProgressText(withDocs, { key: 'document', label: 'Document' });
     expect(text).toContain('créé à l’état « En rédaction »');
-    expect(text).toContain('il s’ajoute aux « Documents » ouverts de l’encart « Avancement », dont le pourcentage baisse');
+    expect(text).toContain('Ce n’est pas un document prévu par la méthode : il n’est pas compté dans les « Documents » de l’encart « Avancement »');
+    expect(text).not.toContain('dont le pourcentage baisse');
     expect(text).toContain('Diffuser ne le valide pas');
     const page = dialog(withDocs);
     expect(page).toContain('data-diffuse-progress');
-    expect(page).toContain('dont le pourcentage baisse');
+    expect(page).toContain('Ce n’est pas un document prévu par la méthode');
     const annex: ReportAnnex = { editions: [edition('docPdf', 1, 'r.pdf')], addedPieces: [] };
     expect(dialog(withDocs, annex, new Set(['docPdf']))).toContain('Une nouvelle version ne change ni l’état du document ni l’encart « Avancement »');
     // Type sans flux : rien n'est compté, rien n'est dit.
