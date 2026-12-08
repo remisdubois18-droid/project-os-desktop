@@ -21,6 +21,7 @@ import { workspacePaths } from '../../src/backend/workspace/layout';
 import type { ContenuEspace } from '../fixtures/espace-reference/construire';
 import { NOM_ARCHIVE, NOM_CONTENU } from '../fixtures/espace-reference/construire';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { sansFourniesAjoutees } from '../helpers/fournies-depuis-archive';
 
 const DOSSIER = join(__dirname, '..', 'fixtures', 'espace-reference');
 const contenu = (): ContenuEspace => JSON.parse(readFileSync(join(DOSSIER, NOM_CONTENU), 'utf8')) as ContenuEspace;
@@ -95,7 +96,11 @@ describe('SM-34 (2) et (3) — mise à jour depuis « avant Studio » puis retou
     expect(autos[0]!.valid).toBe(true);
     const apres = lire(directory);
     expect([...apres.migrations].sort()).toEqual(TOUTES);
-    for (const nom of Object.keys(TABLES)) expect(apres.lignes[nom], `rien perdu : ${nom}`).toEqual(avant.lignes[nom]);
+    // `method_versions` : l'ouverture installe en plus les versions fournies d'office ajoutées depuis l'archive (CH-342).
+    for (const nom of Object.keys(TABLES)) {
+      const lignes = nom === 'method_versions' ? sansFourniesAjoutees(apres.lignes[nom] as never[], avant.lignes[nom] as never[]) : apres.lignes[nom];
+      expect(lignes, `rien perdu : ${nom}`).toEqual(avant.lignes[nom]);
+    }
 
     // 3. on travaille dans l'espace mis à jour
     const p = (await app.call('projects.list', {}))[0]!;
@@ -119,7 +124,7 @@ describe('SM-34 (2) et (3) — mise à jour depuis « avant Studio » puis retou
     await app.call('workspace.open', { directory: retour });
     const refait = lire(retour);
     expect([...refait.migrations].sort()).toEqual(TOUTES);
-    for (const nom of Object.keys(TABLES)) expect(refait.lignes[nom]).toEqual(avant.lignes[nom]);
+    for (const nom of Object.keys(TABLES)) expect(nom === 'method_versions' ? sansFourniesAjoutees(refait.lignes[nom] as never[], avant.lignes[nom] as never[]) : refait.lignes[nom]).toEqual(avant.lignes[nom]);
     app.dispose();
   });
 

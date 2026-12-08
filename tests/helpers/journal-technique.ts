@@ -4,7 +4,9 @@
  * Fichier sans essai : l'importer ne rejoue aucun essai.
  */
 import { expect } from 'vitest';
-import { phasesMethod } from '../../src/core/methods/builtin';
+// Version figée de la méthode par phases (1.3.0) : la courante (1.4.0, ch-rd-m, D-294) changerait les définitions et les empreintes
+// épinglées par les essais qui emploient cette aide (passage de la coordination, CH-342).
+import { phasesMethod_1_3_0 as phasesMethod } from '../../src/core/methods/builtin';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 
 /** Valeurs qui ne doivent JAMAIS atteindre le journal : valeurs de champs, titres, noms de personnes, chemins. */

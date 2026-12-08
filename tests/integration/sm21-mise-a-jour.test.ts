@@ -22,6 +22,7 @@ import { checksumOf } from '../../src/backend/util/hash';
 import type { ContenuEspace } from '../fixtures/espace-reference/construire';
 import { NOM_ARCHIVE, NOM_CONTENU } from '../fixtures/espace-reference/construire';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { methodesAttendues, sansFourniesAjoutees } from '../helpers/fournies-depuis-archive';
 
 const DOSSIER = join(__dirname, '..', 'fixtures', 'espace-reference');
 const contenu = (): ContenuEspace => JSON.parse(readFileSync(join(DOSSIER, NOM_CONTENU), 'utf8')) as ContenuEspace;
@@ -107,7 +108,9 @@ describe('SM-21 (2) — l’espace « avant Studio » est mis à jour sans perte
         // Le journal ne perd aucun évènement d'avant ; l'ouverture et la mise à jour peuvent en ajouter à la suite.
         expect(apres.lignes[nom]!.slice(0, avant.lignes[nom]!.length), nom).toEqual(avant.lignes[nom]);
       } else {
-        expect(apres.lignes[nom], nom).toEqual(avant.lignes[nom]);
+        // `method_versions` : l'ouverture installe en plus les versions fournies d'office ajoutées depuis l'archive (CH-342).
+        const lignes = nom === 'method_versions' ? sansFourniesAjoutees(apres.lignes[nom] as never[], avant.lignes[nom] as never[]) : apres.lignes[nom];
+        expect(lignes, nom).toEqual(avant.lignes[nom]);
       }
     }
     // Colonnes neuves : vides pour tout l'existant.
@@ -140,7 +143,8 @@ describe('SM-21 (2) — l’espace « avant Studio » est mis à jour sans perte
       methodes.push({ cle: m.key, version: m.version, statut: m.status, origine: m.origin, empreinte: checksumOf(rec.definition) });
     }
     methodes.sort((a, b) => `${a.cle}@${a.version}`.localeCompare(`${b.cle}@${b.version}`));
-    expect(methodes).toEqual(c.methodes.filter((x) => x.statut !== 'draft'));
+    // Versions fournies d'office ajoutées depuis l'archive, installées à l'ouverture : `fournies-depuis-archive` (CH-342).
+    expect(methodes).toEqual(methodesAttendues(c).filter((x) => x.statut !== 'draft'));
   });
 });
 
@@ -183,7 +187,7 @@ describe('SM-21 (4) — migration forcée à échouer sur une copie de l’espac
     expect([...final.migrations].sort()).toEqual(BACKEND_MODULES.flatMap((m) => m.migrations.map((x) => x.id)).sort());
     for (const nom of Object.keys(TABLES_AVANT)) {
       if (nom === 'events') expect(final.lignes[nom]!.slice(0, avant.lignes[nom]!.length)).toEqual(avant.lignes[nom]);
-      else expect(final.lignes[nom], nom).toEqual(avant.lignes[nom]);
+      else expect(nom === 'method_versions' ? sansFourniesAjoutees(final.lignes[nom] as never[], avant.lignes[nom] as never[]) : final.lignes[nom], nom).toEqual(avant.lignes[nom]);
     }
     const noms = (await normal.call('projects.list', {})).map((p) => p.name).sort((a, b) => a.localeCompare(b, 'fr'));
     expect(noms).toEqual(contenu().projets.map((p) => p.nom));
