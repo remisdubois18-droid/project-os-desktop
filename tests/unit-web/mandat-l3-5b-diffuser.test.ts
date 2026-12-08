@@ -45,8 +45,9 @@ const WARNING =
   'Une nouvelle version de « Rapport de comité » sera enregistrée : si ce document a été validé, il apparaît dans « Documents à examiner » ; si la méthode exige le visa de la version courante, le jalon attendra le visa de cette version.';
 
 /** Fenêtre rendue avec l'état donné : format, étape, porteur coché (`null` : rien de coché). */
-function dialog(state: [kind: string, chosen: string | null] | null, carriers: (typeof carrier)[] | 'absent' = [carrier]): string {
-  S.states = state ? [state[0], { kind: 'choose' }, state[1]] : [];
+function dialog(state: [kind: string, chosen?: string | null] | null, carriers: (typeof carrier)[] | 'absent' = [carrier]): string {
+  // `[format]` seul : l'étape et le porteur coché sont ceux de la fenêtre (état initial réel).
+  S.states = state ? (state.length === 1 ? [state[0]] : [state[0], { kind: 'choose' }, state[1]]) : [];
   const props = { projectId: 'p', projectName: 'Tablettes', def, report, annex: undefined, versionable: new Set<string>(), onClose: () => undefined };
   const html = renderToStaticMarkup(createElement(DiffuseDialog, carriers === 'absent' ? props : { ...props, carriers }));
   S.states = [];
@@ -88,6 +89,14 @@ describe('mandat-l3-5b — « Diffuser… » : ranger l’édition dans le porte
     expect(page).not.toMatch(/<input type="checkbox"[^>]*checked=""/);
     expect(page).not.toContain('non proposé');
     expect(page).toContain('Ce n’est pas un document prévu par la méthode');
+    expect(page).not.toContain(WARNING);
+  });
+
+  it('Word choisi, état initial réel de la fenêtre : la case n’est pas cochée (défaut de l3-5)', () => {
+    const page = dialog(['word']);
+    expect(page).toContain(LABEL);
+    expect(page).not.toMatch(/<input type="checkbox"[^>]*checked=""/);
+    expect(page).toContain('data-diffuse-place="new"');
     expect(page).not.toContain(WARNING);
   });
 
