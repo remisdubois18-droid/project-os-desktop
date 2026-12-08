@@ -30,7 +30,7 @@ import type { PersonChoice } from '../../components/people-context';
 import { decisionFor } from '../../components/permissions';
 import { Button, Modal, Spinner } from '../../components/ui';
 import { readScreenScope } from '../projects/views/use-current-person';
-import { failedText, LOAD_FAILED, loadHandover, loadPeopleNames, screenHandoverReads, type HandoverLoad } from './handover-load';
+import { failedText, LOAD_FAILED, partialText, loadHandover, loadPeopleNames, screenHandoverReads, type HandoverLoad } from './handover-load';
 import { copyHandoverMessage, reassignActions, undoHandover, type HandoverCall, type HandoverUndo } from './handover-writes';
 import { personOutsideUnit, reassignChoices } from './WorkloadScenarioDialog';
 import './handover.css';
@@ -41,6 +41,39 @@ export interface HandoverDone {
   to: string;
   written: HandoverCandidate[];
 }
+
+/** Relève faite et non annulée : elle se complète (même personne), jamais remplacée ; un seul « Annuler » la défait en entier. */
+interface DoneState {
+  plan: HandoverPlan;
+  from: string;
+  to: string;
+  written: HandoverCandidate[];
+  refused: { candidate: HandoverCandidate; why: string }[];
+  undo: HandoverUndo | null;
+}
+
+/**
+ * Relève complétée par une nouvelle écriture (par exemple une action refusée puis réaffectée) : actions écrites ajoutées, refus remplacés par
+ * ceux de la nouvelle écriture, écritures ajoutées à la même annulation, actions du plan réunies (pour le message).
+ */
+export function mergeDone(prev: DoneState | null, next: DoneState): DoneState {
+  if (!prev) return next;
+  const steps = [...(prev.undo?.steps ?? []), ...(next.undo?.steps ?? [])];
+  const labels = { ...(prev.undo?.labels ?? {}), ...(next.undo?.labels ?? {}) };
+  const ids = new Set(prev.plan.candidates.map((c) => c.itemId));
+  return {
+    ...next,
+    plan: { ...next.plan, candidates: [...prev.plan.candidates, ...next.plan.candidates.filter((c) => !ids.has(c.itemId))] },
+    written: [...prev.written, ...next.written],
+    refused: next.refused,
+    undo: steps.length > 0 ? { steps, labels } : null,
+  };
+}
+
+export const otherReplacement = (to: string): string =>
+  `Rien n’est écrit : la relève par ${to} peut encore être annulée. Reprenez par ${to}, ou annulez d’abord cette relève.`;
+
+export const HANDOVER_PENDING = 'Une relève est en cours dans cette fenêtre : annulez-la ou fermez la fenêtre avant d’afficher une autre personne.';
 
 export const PEOPLE_UNREAD = 'La liste des personnes ne se lit pas : saisie libre. Vérifiez le nom avant de réaffecter.';
 
@@ -73,10 +106,24 @@ export function HandoverOutcomeView({ to, written, refused }: { to: string; writ
 }
 
 /** Actions à reprendre (cochées), à revoir, non proposées, parts gardées. */
-function PlanView({ plan, failed, checked, onToggle, disabled }: { plan: HandoverPlan; failed: number; checked: ReadonlySet<string>; onToggle: (id: string) => void; disabled: boolean }) {
+function PlanView({
+  plan,
+  failed,
+  partial,
+  checked,
+  onToggle,
+  disabled,
+}: {
+  plan: HandoverPlan;
+  failed: number;
+  partial: number;
+  checked: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  disabled: boolean;
+}) {
   const skipped = skippedText(plan.skipped);
   const parts = partsText(plan.person, plan.parts);
-  const unread = failedText(failed);
+  const unread = [failedText(failed), partialText(partial)].filter((t): t is string => t !== null).join(' ');
   return (
     <section data-handover="actions" aria-label={`Actions de ${plan.person}`}>
       {plan.candidates.length === 0 ? (
@@ -114,7 +161,7 @@ function PlanView({ plan, failed, checked, onToggle, disabled }: { plan: Handove
           {parts}
         </p>
       )}
-      {unread && (
+      {unread !== '' && (
         <p className="muted small" data-handover="non-lus">
           {unread}
         </p>
@@ -155,12 +202,12 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
   const [to, setTo] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [done, setDone] = useState<{ plan: HandoverPlan; from: string; to: string; written: HandoverCandidate[]; refused: { candidate: HandoverCandidate; why: string }[]; undo: HandoverUndo | null } | null>(
-    null,
-  );
+  const [done, setDone] = useState<DoneState | null>(null);
   const [messages, setMessages] = useState<HandoverMessage[] | null>(null);
   const [copied, setCopied] = useState<Record<string, { ok: boolean; text: string }>>({});
   const generation = useRef(0);
+  // Génération des messages : « Annuler » ou une nouvelle écriture écarte un message préparé pour une relève qui n'est plus la même.
+  const messageGeneration = useRef(0);
 
   const reload = async (who: string) => {
     const g = ++generation.current;
@@ -185,21 +232,31 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
 
   const reassign = async () => {
     if (!plan || focus === null) return;
+    if (done?.undo && to.trim() !== done.to) {
+      setMessage(otherReplacement(done.to));
+      return;
+    }
     setBusy(true);
     setMessage(null);
+    messageGeneration.current += 1;
     setMessages(null);
     setCopied({});
     const r = await reassignActions(appCall, decide, { from: focus, to, candidates: selected });
     setBusy(false);
     setMessage(r.text);
     if (!r.ok) return;
-    setDone({ plan, from: focus, to: to.trim(), written: r.written, refused: r.refused, undo: r.undo });
-    onDone?.(r.written.length > 0 ? { from: focus, to: to.trim(), written: r.written } : null);
+    // Même personne qui reprend : la nouvelle écriture complète la relève (un seul « Annuler »). Une autre personne n'est acceptée qu'une fois la
+    // relève annulée (`otherReplacement`) ou sans rien à annuler : aucune annulation n'est jamais perdue.
+    const next: DoneState = { plan, from: focus, to: to.trim(), written: r.written, refused: r.refused, undo: r.undo };
+    const merged = mergeDone(done?.undo ? done : null, next);
+    setDone(merged);
+    onDone?.(merged.written.length > 0 ? { from: focus, to: merged.to, written: merged.written } : null);
     void reload(focus);
   };
   const undo = async () => {
     if (!done?.undo || focus === null) return;
     setBusy(true);
+    messageGeneration.current += 1;
     const u = await undoHandover(appCall, done.undo);
     setBusy(false);
     setMessage(`Relève annulée. ${u.text}`);
@@ -210,7 +267,9 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
   };
   const prepare = async () => {
     if (!done) return;
+    const g = ++messageGeneration.current;
     const scope = await readScreenScope();
+    if (g !== messageGeneration.current) return;
     setMessages(handoverMessages(done.plan, done.written.map((c) => c.itemId), { from: done.from, to: done.to, date: toIsoDate(new Date()), author: scope.me }));
   };
   const copy = async (m: HandoverMessage) => {
@@ -237,11 +296,16 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
             }}
           >
             <label htmlFor="handover-from">Personne indisponible</label>
-            <PersonInput id="handover-from" value={typed} onChange={setTyped} choices={reassignChoices(names ?? people, '')} />
-            <Button type="submit" size="sm" disabled={typed.trim() === ''}>
+            <PersonInput id="handover-from" value={typed} onChange={setTyped} choices={reassignChoices(names ?? people, '')} disabled={busy || done?.undo != null} />
+            <Button type="submit" size="sm" disabled={busy || typed.trim() === '' || done?.undo != null}>
               Afficher ses actions
             </Button>
           </form>
+        )}
+        {person === null && done?.undo != null && (
+          <p className="muted small" data-handover="en-cours">
+            {HANDOVER_PENDING}
+          </p>
         )}
         {focus !== null && load === null && <Spinner label="Lecture des projets…" />}
         {load?.kind === 'failed' && (
@@ -253,6 +317,7 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
           <PlanView
             plan={plan}
             failed={load?.kind === 'ok' ? load.failed : 0}
+            partial={load?.kind === 'ok' ? load.partial : 0}
             checked={checked}
             disabled={busy}
             onToggle={(id) =>

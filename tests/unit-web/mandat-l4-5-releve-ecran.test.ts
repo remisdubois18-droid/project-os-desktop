@@ -194,9 +194,10 @@ describe('mandat-l4-5 — réaffecter, élément par élément, sans arrêt au p
     it.fields.responsable = 'Nina';
     it.rev += 1;
     const u = await writes.undoHandover!(f.call, r.undo);
-    expect(u.restored).toEqual(['A-7 (École Jaurès)', 'A-3 (École Ferry)']);
-    expect(u.kept).toEqual([{ label: 'A-4 (École Ferry)', why: 'changé à la main depuis' }]);
-    expect(u.text).toBe('Remis comme avant : A-7 (École Jaurès), A-3 (École Ferry). Gardés : A-4 (École Ferry) (changé à la main depuis).');
+    // Même annulation que celle d'un scénario appliqué (`undoScenario`, l4-3) : mêmes phrases.
+    expect(u.restored).toEqual(['A-3 (École Ferry)', 'A-7 (École Jaurès)']);
+    expect(u.kept).toEqual([{ label: 'A-4 (École Ferry)', why: 'changé depuis' }]);
+    expect(u.text).toBe('Remis comme avant : A-3 (École Ferry), A-7 (École Jaurès). Gardés : A-4 (École Ferry) (changé depuis).');
     expect(f.st.items.get('b')!.fields.responsable).toBe('Paul');
     expect(f.st.items.get('r')!.fields.responsable).toBe('Nina');
   });
@@ -227,12 +228,36 @@ describe('mandat-l4-5 — lecture : seuls les projets et éléments lus', () => 
     };
     const r = await load.loadHandover!(reads as never, 'Paul');
     if (r.kind !== 'ok') throw new Error('lecture attendue');
+    expect(r.partial).toBe(0);
     expect(r.plan.candidates.map((c) => c.ref)).toEqual(['A-3']);
     expect(r.plan.skipped.map((s) => s.projectName)).toEqual(['Ancien site']);
     expect(r.failed).toBe(1);
     expect(JSON.stringify(r)).not.toContain('Secret');
     expect(JSON.stringify(r)).not.toContain('En panne');
     expect(load.failedText!(r.failed)).toBe('1 projet ne s’est pas lu : ses actions ne sont pas listées.');
+  });
+
+  it('projet lu seulement en partie (droit « selon l’élément ») : compté, jamais nommé, ses éléments jamais lus ni comptés', async () => {
+    const asked: string[] = [];
+    const reads = {
+      projects: async () => [proj('pf', 'École Ferry'), proj('pp', 'Partielle'), proj('pq', 'Éléments partiels')],
+      project: async (id: string) => (id === 'pp' ? 'partial' : { project: proj(id, id === 'pf' ? 'École Ferry' : 'Éléments partiels'), def }),
+      items: async (id: string) => {
+        asked.push(id);
+        return id === 'pq' ? 'partial' : [it_('b', 'A-3', { responsable: 'Paul' })];
+      },
+      resources: async () => null,
+    };
+    const r = await load.loadHandover!(reads as never, 'Paul');
+    if (r.kind !== 'ok') throw new Error('lecture attendue');
+    expect(r.partial).toBe(2);
+    expect(r.failed).toBe(0);
+    expect(asked).toEqual(['pf', 'pq']);
+    expect(r.plan.candidates.map((c) => c.projectName)).toEqual(['École Ferry']);
+    expect(JSON.stringify(r)).not.toContain('Partielle');
+    expect(JSON.stringify(r)).not.toContain('Éléments partiels');
+    expect(load.partialText!(2)).toBe('2 projets que vous ne lisez qu’en partie ne sont pas listés : leurs actions ne sont pas proposées.');
+    expect(load.partialText!(0)).toBeNull();
   });
 
   it('liste des projets illisible : la lecture échoue, dite', async () => {
@@ -250,6 +275,21 @@ describe('mandat-l4-5 — fenêtre de relève', () => {
       '« Marie Martinez » n’est pas dans la liste des personnes : la relève l’écrira tel quel. Vérifiez le nom ou ajoutez la personne à la liste.',
     );
     expect(dialog.replacementWarning!('Marie Martin', 'Paul', [], true)).toBe('La liste des personnes ne se lit pas : saisie libre. Vérifiez le nom avant de réaffecter.');
+  });
+
+  it('une relève complétée (action refusée puis réaffectée) garde un seul « Annuler » pour tout ; une autre personne attend l’annulation', () => {
+    const planOf = (cs: HandoverCandidate[]) => ({ person: 'Paul', candidates: cs, review: [], skipped: [], parts: [] });
+    const step = (itemId: string) => ({ kind: 'dates' as const, itemId, written: { responsable: 'Marie Martin' }, before: { responsable: 'Paul' } });
+    const first = { plan: planOf([baies, fibre]), from: 'Paul', to: 'Marie Martin', written: [baies], refused: [{ candidate: fibre, why: core!.REFUSED_STALE }], undo: { steps: [step('b')], labels: { b: 'A-3 (École Ferry)' } } };
+    const second = { plan: planOf([fibre]), from: 'Paul', to: 'Marie Martin', written: [fibre], refused: [], undo: { steps: [step('f')], labels: { f: 'A-7 (École Jaurès)' } } };
+    const m = dialog.mergeDone!(first, second);
+    expect(m.written.map((c) => c.ref)).toEqual(['A-3', 'A-7']);
+    expect(m.refused).toEqual([]);
+    expect(m.undo!.steps.map((x) => x.itemId)).toEqual(['b', 'f']);
+    expect(m.undo!.labels).toEqual({ b: 'A-3 (École Ferry)', f: 'A-7 (École Jaurès)' });
+    expect(m.plan.candidates.map((c) => c.itemId)).toEqual(['b', 'f']);
+    expect(dialog.mergeDone!(null, second)).toBe(second);
+    expect(dialog.otherReplacement!('Marie Martin')).toBe('Rien n’est écrit : la relève par Marie Martin peut encore être annulée. Reprenez par Marie Martin, ou annulez d’abord cette relève.');
   });
 
   it('compte rendu : réaffectées « repris par Marie Martin », refusées et pourquoi', () => {

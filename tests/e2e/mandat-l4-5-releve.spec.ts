@@ -3,8 +3,8 @@
  *
  * Paul devient indisponible la veille d'une intervention. Il est responsable de A-3 « Baies » (École Ferry), A-7 « Fibre » (École Jaurès) et A-9
  * « Réception » (Ancien site, projet clos). Dans Portefeuille → Charge partagée, Claire clique « Relève… » sur la ligne de Paul, choisit Marie
- * Martin et « Réaffecter ». Panne : A-7 a changé entre la lecture et l'écriture (révision dépassée) → « 1 réaffectée, 1 refusée » ; « Annuler »
- * défait le tout ; la relève refaite écrit les deux. La ligne de Marie Martin, la fiche de A-3 et l'historique disent Marie Martin. « Préparer le
+ * Martin et « Réaffecter ». Panne : A-7 a changé entre la lecture et l'écriture (révision dépassée) → « 1 réaffectée, 1 refusée » ; A-7, relue,
+ * est réaffectée à son tour ; un seul « Annuler » défait le tout ; la relève refaite écrit les deux. La ligne de Marie Martin, la fiche de A-3 et l'historique disent Marie Martin. « Préparer le
  * message… », « Copier » : le presse-papiers porte le message de Ferry ; rien n'est envoyé. Panne : projet archivé entre-temps → rien n'est écrit.
  * Fermer, rouvrir l'application : tout est retrouvé. Puis S11-a : visa retiré, 1 j déplacé, nouveau visa (geste existant, onglet « Temps »).
  */
@@ -90,9 +90,17 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   expect(await responsable(page, baies.id)).toBe('Marie Martin');
   expect(await responsable(page, fibre.id)).toBe('Paul');
 
-  // 3. Un seul « Annuler » défait le tout ; la liste relue propose de nouveau A-3 et A-7 ; la relève refaite écrit les deux.
+  // 3. La liste relue repropose A-7 seule (révision fraîche) : elle est réaffectée, la relève se complète. Un seul « Annuler » défait le tout ;
+  // la liste relue propose de nouveau A-3 et A-7 ; la relève refaite écrit les deux.
+  await expect(candidate('A-3')).toHaveCount(0);
+  await expect(candidate('A-7').getByRole('checkbox')).toBeChecked();
+  await dialog.getByRole('button', { name: 'Réaffecter' }).click();
+  await expect(message).toHaveText('1 réaffectée à Marie Martin, aucune refusée. Un seul « Annuler » défait la relève.');
+  await expect(dialog.locator('[data-handover="repris"]')).toHaveCount(2);
+  expect(await responsable(page, fibre.id)).toBe('Marie Martin');
   await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
-  await expect(message).toHaveText('Relève annulée. Remis comme avant : A-3 (École Ferry).');
+  await expect(message).toHaveText('Relève annulée. Remis comme avant : A-3 (École Ferry), A-7 (École Jaurès).');
+  expect(await responsable(page, fibre.id)).toBe('Paul');
   expect(await responsable(page, baies.id)).toBe('Paul');
   await expect(candidate('A-3').getByRole('checkbox')).toBeChecked();
   await expect(candidate('A-7').getByRole('checkbox')).toBeChecked();

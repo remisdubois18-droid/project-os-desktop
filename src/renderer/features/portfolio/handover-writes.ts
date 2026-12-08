@@ -10,7 +10,7 @@
  * lue) pour chaque action, le seul champ « responsable » réécrit (`handoverFields`). Chaque refus est gardé avec sa raison (`refusalWhy`, d'après
  * l'élément relu : révision dépassée, élément supprimé, droit, projet devenu non modifiable).
  *
- * « Annuler » : un seul, pour toute la relève, par `undoChange` (gantt-write) : chaque élément relu n'est remis que s'il porte encore la valeur
+ * « Annuler » : un seul, pour toute la relève, par `undoScenario` (scenario-writes), qui passe par `undoChange` (gantt-write) : chaque élément relu n'est remis que s'il porte encore la valeur
  * écrite ; un élément changé depuis est gardé, et c'est dit. Aucune autre copie de cette garde.
  *
  * Copie : `communications.copy` avec l'identifiant du projet du message (une lecture au sens des droits) ; rien n'est envoyé (Q7).
@@ -19,8 +19,8 @@ import type { HandoverMessage } from '../../../core/communications/handover-mess
 import type { ProjectDetail } from '../../../core/contracts/entities';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { handoverBefore, handoverFields, refusalWhy, resultText, type HandoverCandidate } from '../../../core/resources/handover';
-import { undoChange, writeShift, type DatesUndo, type GanttCall } from '../projects/gantt/gantt-write';
-import { projectRefused, undoText, WHY_ITEMS, WHY_NOT_WRITABLE, type ScenarioDecide, type ScenarioUndoReport } from './scenario-writes';
+import { writeShift, type DatesUndo, type GanttCall } from '../projects/gantt/gantt-write';
+import { projectRefused, undoScenario, undoText, WHY_ITEMS, WHY_NOT_WRITABLE, type ScenarioCall, type ScenarioDecide, type ScenarioUndoReport } from './scenario-writes';
 
 /** Sous-ensemble de `call` employé ici (essais : un faux). */
 export type HandoverCall = GanttCall & {
@@ -111,17 +111,13 @@ export async function reassignActions(call: HandoverCall, decide: HandoverDecide
   return { ok: true, text, written, refused, undo: undo.steps.length > 0 ? undo : null };
 }
 
-/** Défait la relève : à rebours, chaque élément relu ; un élément changé depuis est gardé, et c'est dit. Ne lève jamais. */
+/**
+ * Défait la relève par `undoScenario` (scenario-writes, sans parts : seulement `undoChange` du Gantt) : à rebours, chaque élément relu ; un élément
+ * changé depuis est gardé, et c'est dit. Ne lève jamais.
+ */
 export async function undoHandover(call: HandoverCall, undo: HandoverUndo): Promise<ScenarioUndoReport & { text: string }> {
-  const labelOf = (id: string) => undo.labels[id] ?? id;
-  const report: ScenarioUndoReport = { restored: [], kept: [] };
-  const r = await undoChange(call, { kind: 'shift', steps: undo.steps });
-  if (!r.ok) report.kept = undo.steps.map((s) => ({ label: labelOf(s.itemId), why: r.why }));
-  else {
-    const kept = new Set((r.value?.kept ?? []).map((k) => k.itemId));
-    report.kept = (r.value?.kept ?? []).map((k) => ({ label: labelOf(k.itemId), why: k.why }));
-    report.restored = [...undo.steps].reverse().flatMap((s) => (kept.has(s.itemId) ? [] : [labelOf(s.itemId)]));
-  }
+  // Sans parts, `undoScenario` n'appelle que `items.get` et `items.update` (sous-ensemble de `HandoverCall`).
+  const report = await undoScenario(call as unknown as ScenarioCall, { steps: undo.steps, assigns: [], labels: undo.labels });
   return { ...report, text: undoText(report) };
 }
 
