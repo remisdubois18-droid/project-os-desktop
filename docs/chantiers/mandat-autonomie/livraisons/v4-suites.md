@@ -213,7 +213,7 @@ Rien à écrire dans `docs/CONTRACTS.md` § 8 (aucun fichier `src/core/contracts
 | e2e voisins : `bao-16-imprimer`, `bao-16-portefeuille`, `bao-16-tableau-de-bord`, `mandat-doc-b3-livrables`, `mandat-j2b-reserves-a-rediger`, `mandat-j3b-demande-decision`, `mandat-l3-5-point` | 14 sur 14 |
 | `mandat-b1-console`, test 1, `--repeat-each 40` (Vitest en parallèle) | 35 sur 40 (5 échecs, ligne 169) |
 | copie instrumentée, `--repeat-each 25`, trois processus de calcul | branche : 21 sur 25 ; base + passage P-G : 25 sur 25 |
-| `mandat-b1-console` (3 tests) `--repeat-each 20`, sans charge ajoutée | RÉSULTAT_B1X20 |
+| `mandat-b1-console` (3 tests) `--repeat-each 20`, sans charge ajoutée | 60 sur 60 (6,6 min) : sans charge, la course est rare ; elle reste possible tant que P-G n'est pas posé |
 
 Préparation : `build/access` manquait au départ ; préparé par `node scripts/prepare-access.mjs` (Jackcess 5.0.3, JDK 21 du conteneur).
 
@@ -231,7 +231,12 @@ Préparation : `build/access` manquait au départ ; préparé par `node scripts/
 
 ## Commits
 
-COMMITS
+- `62945b2f48099a0c942475718725a1990ec65c41` MANDAT v4-suites : essais (rouges sur la base) — réserves à la migration et à la comparaison, éditeur « à rédiger », porteur cité, export du tableau de bord, anonymisation
+- `3059f4ed508df0d0bd5536e583a99235f950d300` MANDAT v4-suites : passages A à F — réserves dites à la migration et à la comparaison, section « à rédiger » dans l'éditeur, porteur de l'écran cité par la demande de décision, éditions dites dans l'export du tableau de bord, nom saisi relevé dans le cliché et l'historique à l'anonymisation
+- `ce77f427e0b5843141b44f3e7e0ff86468e97101` MANDAT v4-suites : D sans second refus (échec de lecture gardé par readEvidenceFacts) ; e2e de la tranche (éditeur « à rédiger », Go MEP à deux porteurs)
+- `603e7dbfb573425a0537bf907e52243d97a0d0fa` MANDAT v4-suites : note de livraison (avant relecture indépendante)
+- `27016a1da8c97e0450e40305af5893581c7ec491` MANDAT v4-suites : reprise après relecture indépendante — « accepted » écrit = absent dans la comparaison, commentaire d'essai, note complétée
+- le commit qui porte cette version de la note : tête de la branche, donnée dans le compte rendu.
 
 ## Choix de la session, à confirmer
 
