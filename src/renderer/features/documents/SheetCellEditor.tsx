@@ -8,6 +8,7 @@
 import type { NativeSheet, NativeSheetCell } from '../../../core/contracts/api/documents';
 import { columnLetters } from '../../../core/connectors/xlsx-sheet';
 import { plural } from '../../components/text';
+import './native-office.css';
 
 /** Brouillon : valeur saisie par cellule (`feuille!référence`). */
 export type CellDraft = Readonly<Record<string, string>>;
