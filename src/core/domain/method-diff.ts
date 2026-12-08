@@ -14,7 +14,10 @@
  */
 import type { FieldDef, MethodDefinition, PhaseCheck } from '../contracts/method';
 import { jsonEqual } from './canonical';
-import { EVIDENCE_LABELS } from './obligations';
+import { EVIDENCE_LABELS, evidenceOf } from './obligations';
+
+/** Option des réserves d'un visa (j2b, D-291 Q14), dite dans la comparaison : « accepté » (défaut, membre absent) ou « exclu ». */
+const RESERVES_WORDS = { accepted: 'accepté', excluded: 'exclu' } as const;
 
 export type ChangeKind = 'step' | 'type' | 'field' | 'state' | 'role' | 'view' | 'category' | 'document' | 'meeting' | 'rule' | 'point' | 'setting';
 export type ChangeType = 'added' | 'removed' | 'modified' | 'renamed';
@@ -221,7 +224,14 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
       // Mandat D-288, tranche j2 (L2.4) : la preuve exigée au jalon fait partie de la comparaison des versions (passage de la coordination).
       if (!same(a.evidence ?? null, b.evidence ?? null)) {
         const level = (x: typeof a) => EVIDENCE_LABELS[x.evidence?.level ?? 'state'];
-        d.push(level(a) !== level(b) ? `preuve exigée : ${level(a)} → ${level(b)}` : 'preuve exigée modifiée');
+        // Mandat D-288, tranche v4-suites (B, passage j2b P2) : seule l'option des réserves (absente = acceptées) change : dite en mots.
+        const reserves = (x: typeof a) => evidenceOf(x).reserves ?? 'accepted';
+        const withoutReserves = (x: typeof a) => (x.evidence ? { ...x.evidence, reserves: undefined } : null);
+        // `accepted` écrit et membre absent disent la même chose : aucune différence (relecture de v4-suites).
+        const sameRest = same(withoutReserves(a), withoutReserves(b));
+        if (level(a) !== level(b)) d.push(`preuve exigée : ${level(a)} → ${level(b)}`);
+        else if (!sameRest) d.push('preuve exigée modifiée');
+        else if (reserves(a) !== reserves(b)) d.push(`visa avec réserves : ${RESERVES_WORDS[reserves(a)]} → ${RESERVES_WORDS[reserves(b)]}`);
       }
       return d;
     },

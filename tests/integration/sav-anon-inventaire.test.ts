@@ -302,7 +302,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     report_date: DATE,
     weather: ETAT,
     weather_note: libre('note de météo saisie (BAO-7 D2) : noms connus et adresses remplacés (essai sav-anon-vague) ; un nom inconnu de l’espace reste'),
-    snapshot: libre('JSON du cliché (BAO-7 D2) : références, titres, états et échéances des éléments — titres traités comme ceux des éléments ; valeurs figées : nom du responsable de chaque retard (MANDAT-AUTONOMIE l3-5, D-290 Q13), remplacé comme un nom de personne connu de l’espace ; un nom saisi à la main puis remplacé dans l’élément reste (suite P2 de l3-5)'),
+    snapshot: libre('JSON du cliché (BAO-7 D2) : références, titres, états et échéances des éléments — titres traités comme ceux des éléments ; valeurs figées : nom du responsable de chaque retard (MANDAT-AUTONOMIE l3-5, D-290 Q13), remplacé comme un nom de personne, même saisi à la main puis remplacé dans l’élément (MANDAT-AUTONOMIE v4-suites F)'),
     baseline_id: ID,
     budget: libre('JSON des totaux du budget au jour du point (devise, montants) : contenu du projet, gardé comme les montants des éléments'),
     annex: libre('JSON de l’annexe du point (MANDAT-AUTONOMIE l3-4b) : éditions diffusées (document, version, nom de fichier, empreinte, taille, date) et pièces ajoutées (références, titres et versions de documents) — titres traités comme ceux des éléments ; aucun nom de personne'),
