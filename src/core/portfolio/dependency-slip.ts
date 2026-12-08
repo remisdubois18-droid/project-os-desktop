@@ -25,7 +25,7 @@ import { planSuccessorShift, shifted, SHIFT_MAX, type KeptReason, type ShiftLink
 import type { WorkCalendar } from '../domain/workdays';
 import { formatAmount, roundAmount } from '../finance';
 import { REPLACEMENT_END_LABEL, timedTaskOf } from './dependencies';
-import { SCENARIO_UNKNOWN_ITEM, projectEnd, writeSpan } from './workload-scenario';
+import { SCENARIO_UNKNOWN_ITEM, projectEnd, workloadPersonOf, writeSpan } from './workload-scenario';
 
 /** Bornes du glissement : de 1 à 130 jours de travail (comme un report de la simulation de charge). */
 export const SLIP_MIN_DAYS = 1;
@@ -420,21 +420,39 @@ export function slipScenarioMoves(result: Extract<SlipResult, { status: 'ok' }>)
  * Tranche l4-4b (S10-b) : demandes de la charge après le glissement — **une par unité** où une personne porte une part des éléments déplacés
  * (charge partagée d'aujourd'hui, `slipCarriedLoad`), pour la personne qui en porte le plus (à égalité : la première dans l'ordre de la charge
  * partagée), avec un seul scénario : le changement `slip` aux dates du plan. Les déplacements sont les mêmes pour chaque unité ; le moteur ne retient
- * que ceux de son unité. Charge sans personne (non planifiée) : aucune demande.
+ * que ceux de son unité.
+ *
+ * Relance 1 (C1) : la charge d'aujourd'hui d'un élément déplacé **non planifiée** (en retard : fin passée) n'a pas de personne dans la charge
+ * partagée ; avec `projects` (les projets lus de la simulation), la personne nommée de l'élément (`workloadPersonOf`, la règle de la charge) en est
+ * comptée porteuse, pour cette charge. Une charge non planifiée sans personne nommée ne donne aucune demande.
  */
-export function slipScenarioRequests(result: Extract<SlipResult, { status: 'ok' }>, workload: SharedWorkload): WorkloadScenarioRequest[] {
+export function slipScenarioRequests(
+  result: Extract<SlipResult, { status: 'ok' }>,
+  workload: SharedWorkload,
+  projects: readonly SlipProjectInput[] = [],
+): WorkloadScenarioRequest[] {
   const moves = slipScenarioMoves(result);
-  const carried = slipCarriedLoad(workload, new Set(moves.map((m) => m.itemId)));
+  const moved = new Set(moves.map((m) => m.itemId));
+  const carried = slipCarriedLoad(workload, moved);
   const requests: WorkloadScenarioRequest[] = [];
   for (const g of workload.groups) {
-    let best: { resource: string; load: number } | null = null;
+    // Porteurs de l'unité, dans l'ordre de la charge partagée, puis les personnes nommées d'une charge non planifiée.
+    const loads = new Map<string, number>();
     for (const c of carried) {
       if (c.unit !== g.unit) continue;
       // `slipCarriedLoad` nomme une personne par son libellé ; seule une personne réelle (ni non planifiée, ni « sans ressource ») est visée.
       const who = g.resources.find((r) => r.label === c.resource && r.resource !== null)?.resource;
-      if (!who) continue;
-      if (best === null || c.load > best.load) best = { resource: who, load: c.load };
+      if (who) loads.set(who, (loads.get(who) ?? 0) + c.load);
     }
+    for (const x of g.unscheduled) {
+      if (!moved.has(x.itemId) || !(x.load > 0)) continue;
+      const p = projects.find((q) => q.project.id === x.projectId);
+      const item = p?.items.find((i) => i.id === x.itemId);
+      const who = p && item ? workloadPersonOf(p.def, item) : null;
+      if (who) loads.set(who, (loads.get(who) ?? 0) + x.load);
+    }
+    let best: { resource: string; load: number } | null = null;
+    for (const [resource, load] of loads) if (best === null || load > best.load) best = { resource, load };
     if (best) requests.push({ resource: best.resource, unit: g.unit, options: [{ changes: [{ kind: 'slip', moves }] }] });
   }
   return requests;

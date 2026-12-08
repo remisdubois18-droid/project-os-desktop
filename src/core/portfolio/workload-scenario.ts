@@ -101,10 +101,21 @@ const span = (s: { start: string | null; end: string | null }): string =>
 const plural = (n: number, one: string, many: string) => `${formatAmount(n)} ${n >= 2 ? many : one}`;
 
 /** Clé du champ personne de la charge d'un type (`resourceField`, sinon rôle « personne responsable »), comme la règle de l'onglet « Charge ». */
-function resourceKeyOf(input: WorkloadProjectInput, typeKey: string): string | undefined {
-  const cfg = financeStateOf(input.def).config?.workload?.types.find((t) => t.typeKey === typeKey);
+function resourceKeyOf(def: WorkloadProjectInput['def'], typeKey: string): string | undefined {
+  const cfg = financeStateOf(def).config?.workload?.types.find((t) => t.typeKey === typeKey);
   if (!cfg) return undefined;
-  return cfg.resourceField ?? findType(input.def, typeKey)?.roles?.assignee;
+  return cfg.resourceField ?? findType(def, typeKey)?.roles?.assignee;
+}
+
+/**
+ * Tranche l4-4b, relance 1 (C1) : personne nommée qui porte la charge d'un élément, lue par la même règle que la charge (champ `resourceField` de la
+ * configuration, sinon rôle « personne responsable ») ; `null` sans charge configurée pour son type ou sans personne saisie. Valeur saisie, non
+ * regroupée (le moteur regroupe la personne visée par la liste des personnes).
+ */
+export function workloadPersonOf(def: WorkloadProjectInput['def'], item: Item): string | null {
+  const key = resourceKeyOf(def, item.typeKey);
+  const raw = key ? item.fields[key] : null;
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : null;
 }
 
 /**
@@ -124,7 +135,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
 
   /** Part (0 à 1) de la personne `who` sur un élément : champ personne (reste hors parts) et parts d'affectation, comme la règle de la charge. */
   const shareOf = (input: WorkloadProjectInput, item: Item, parts: readonly Assign[] | undefined, who: string): number => {
-    const key = resourceKeyOf(input, item.typeKey);
+    const key = resourceKeyOf(input.def, item.typeKey);
     const raw = key ? item.fields[key] : null;
     const field = typeof raw === 'string' && raw.trim() ? resolver.canonical(raw.trim()) : null;
     const list = parts ?? [];
@@ -149,7 +160,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
   };
   /** Jours de la personne responsable de la charge de l'élément, sinon de l'équipe (comme la répartition de sa charge). */
   const calendarOfItem = (input: WorkloadProjectInput, item: Item): WorkCalendar | null => {
-    const key = resourceKeyOf(input, item.typeKey);
+    const key = resourceKeyOf(input.def, item.typeKey);
     const raw = key ? item.fields[key] : null;
     const who = typeof raw === 'string' && raw.trim() ? resolver.canonical(raw.trim()) : null;
     return daysOf(who).calendar ?? team;
@@ -287,7 +298,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
         const share = Math.round(shareOf(input, item, parts, focus) * 100);
         if (share <= 0) return `${focus} ne porte pas cet élément`;
         const percent = change.percent ?? 100;
-        const key = resourceKeyOf(input, item.typeKey);
+        const key = resourceKeyOf(input.def, item.typeKey);
         const raw = key ? item.fields[key] : null;
         const field = typeof raw === 'string' && raw.trim() ? resolver.canonical(raw.trim()) : null;
         const before = field;
