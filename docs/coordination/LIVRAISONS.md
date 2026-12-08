@@ -2349,3 +2349,10 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
 - Preuve : sessions créées à 13:15:44Z (l3-6, `session_01FeHsbhT89cmn5WjUdjJLj1`) et 13:15:46Z (ch-rd,
   `session_01FeHsbiq1ZGrfJxSj3ethqi`). Résultat : lancées.
 
+
+2026-12-08 — **LIV-20261208-V5-RELANCE1 — Mandat D-288, vague 5 : relances 1 de l4-4b, l4-5 et l3-5b (moment C)**.
+- Relectures indépendantes : l4-4b, l4-5 et l3-5b « prête avec corrections » ; l3-5c « prête à intégrer ».
+- Consignes : `consignes/l4-4b-relance1.md` (`378851ee6`), `consignes/l4-5-relance1.md` (`afac2023e`),
+  `consignes/l3-5b-relance1.md` (`0331f2dd2`).
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés : l4-4b à 13:51:40Z, l4-5 à 13:52:28Z, l3-5b à 13:53:00Z,
+  `ROUTINE_RUN_STATUS_SUCCEEDED` pour les trois. Aucun incident.
