@@ -132,7 +132,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
     async () =>
       requesting === null
         ? null
-        : { open: requesting, views: (await call('phases.overview', { projectId: project.id }).catch(() => null))?.expected?.documents ?? undefined },
+        : await call('phases.overview', { projectId: project.id }).catch(() => null).then((ov) => ({ open: requesting, views: ov?.expected?.documents ?? undefined, roles: ov?.roles })),
     [project.id, requesting],
     concerns,
   );
@@ -219,7 +219,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       <DecisionHistory decisions={o.decisions} label={() => 'clôture'} />
       {closing && <ClosureDialog project={project} kinds={kinds} onClose={() => setClosing(false)} />}
       {requesting !== null && expected.data?.open === requesting && requestTarget && (
-        <DecisionRequestDialog ctx={ctx} target={requestTarget} views={expected.data.views} onClose={() => setRequesting(null)} />
+        <DecisionRequestDialog ctx={ctx} target={requestTarget} views={expected.data.views} roles={expected.data.roles} onClose={() => setRequesting(null)} />
       )}
       {reopening && <ReopenDialog project={project} onClose={() => setReopening(false)} />}
     </section>
