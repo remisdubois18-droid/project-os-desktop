@@ -29,7 +29,16 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
     { method, params },
   ) as Promise<T>;
 }
-type ItemLite = { id: string; ref: string; rev: number; state: string | null; deletedAt: string | null; typeKey: string; title: string; fields: Record<string, unknown> };
+type ItemLite = {
+  id: string;
+  ref: string;
+  rev: number;
+  state: string | null;
+  deletedAt: string | null;
+  typeKey: string;
+  title: string;
+  fields: Record<string, unknown>;
+};
 type LinkLite = { fromId: string; toId: string; kind: string };
 
 async function espace(page: Page, s: ReturnType<typeof sandbox>, nom: string): Promise<void> {
@@ -111,7 +120,10 @@ test('(a)(d)(f) validé avec réserves → fenêtre d’office → deux réserve
     ['Lever la réserve : Former les agents', 'a_faire'],
     ['Lever la réserve : Mettre à jour la documentation utilisateur', 'a_faire'],
   ]);
-  expect(String(reserves[0]!.fields.description)).toMatch(/^Réserve de la décision « Validé avec réserves » du \d\d\/\d\d\/\d{4} à \d\d:\d\d:\d\d \(Claire Martin\), point « Go MEP » de l’étape « Exigences »\.$/);
+  expect(String(reserves[1]!.fields.description)).toContain('Texte de la décision : « Mettre à jour la documentation ».');
+  expect(String(reserves[0]!.fields.description)).toMatch(
+    /^Réserve de la décision « Validé avec réserves » du \d\d\/\d\d\/\d{4} à \d\d:\d\d:\d\d \(Claire Martin\), point « Go MEP » de l’étape « Exigences »\.$/,
+  );
   const links = (await api<LinkLite[]>(page, 'links.list', { projectId })).filter((l) => l.kind === 'relates');
   expect(links.map((l) => [l.fromId, l.toId]).sort()).toEqual(actions.map((a, i) => [a.id, reserves[i]!.id]).sort());
 
@@ -138,11 +150,14 @@ test('(a)(d)(f) validé avec réserves → fenêtre d’office → deux réserve
   await expect(todo).toContainText('Lever la réserve : Former les agents');
   await shot(page, 'mandat-ch-rd-tableau');
 
-  // Fiche de l'action : le lien vers RS-1.
+  // Fiche de l'action, ouverte depuis le tableau : sa description dit la réserve qu'elle lève et la décision d'origine. (La fiche
+  // ne liste pas les liens `relates` : le lien lui-même est prouvé plus haut par `links.list` et par le résumé de la Recette, qui
+  // ne nomme l'action qu'à travers le lien.)
   await page.locator(`.kanban-card[data-item-ref="${actions[0]!.ref}"] .kanban-card-open`).click();
   const sheet = page.getByRole('dialog');
-  await expect(sheet).toContainText('RS-1');
-  await expect(sheet).toContainText('Former les agents');
+  await expect(sheet.getByRole('textbox', { name: 'Description' })).toHaveValue(
+    /Action pour lever la réserve RS-1 « Former les agents »\.\nRéserve de la décision « Validé avec réserves »/,
+  );
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
 
@@ -152,6 +167,9 @@ test('(a)(d)(f) validé avec réserves → fenêtre d’office → deux réserve
   await expect(follow.locator('[data-followed="RS-1"]')).toContainText('déjà suivie (RS-1)');
   await expect(follow.getByRole('checkbox', { name: 'Suivre la réserve 1' })).toBeDisabled();
   await expect(follow.getByRole('checkbox', { name: 'Suivre la réserve 2' })).toBeChecked();
+  // La 3e ligne, modifiée avant confirmation, reste reconnue (texte d'origine écrit dans la description de RS-2).
+  await expect(follow.locator('[data-followed="RS-2"]')).toContainText('déjà suivie (RS-2)');
+  await expect(follow.getByRole('textbox', { name: 'Réserve 3' })).toHaveValue('Mettre à jour la documentation');
   const before = (await all()).length;
   await follow.getByRole('button', { name: 'Ne rien suivre' }).click();
   await expect(follow).toBeHidden();
@@ -261,13 +279,21 @@ test('(e)(g) méthode de la bibliothèque : avis non modal ; clôture avec rése
       ...(o.canApprove ? { kind: 'approved' } : { kind: 'derogation', comment: 'Essai fictif : étape passée par exception.' }),
     });
   }
-  await api(page, 'projects.close', { id: projectId, rev: await rev(), kind: 'approved_with_reserves', comment: 'Bilan fictif.', reserves: 'Archiver les données ; Former le support' });
+  await api(page, 'projects.close', {
+    id: projectId,
+    rev: await rev(),
+    kind: 'approved_with_reserves',
+    comment: 'Bilan fictif.',
+    reserves: 'Archiver les données ; Former le support',
+  });
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Clôturés' }).click();
   await page.locator('.project-card', { hasText: 'Paie close' }).click();
   await ongletProjet(page, 'Fiche projet');
   const closure = page.locator('.closure-panel');
-  await expect(closure.locator('.decision-history')).toContainText('Projet clôturé : ces réserves restent en texte. Rouvrez le projet pour les suivre une à une.');
+  await expect(closure.locator('.decision-history')).toContainText(
+    'Projet clôturé : ces réserves restent en texte. Rouvrez le projet pour les suivre une à une.',
+  );
   await expect(closure.getByRole('button', { name: 'Suivre ces réserves…' })).toHaveCount(0);
   await closure.getByRole('button', { name: 'Rouvrir le projet…' }).click();
   await dialog.getByLabel('Motif de la réouverture').fill('Suivre les réserves de la clôture');

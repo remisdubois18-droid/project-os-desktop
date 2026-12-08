@@ -23,12 +23,14 @@ import { methodeSuivi } from '../fixtures/mandat-ch-rd/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 /* Code de l'interface chargé à l'exécution : `tsconfig.node.json` n'a pas les types du DOM (comme `mandat-x-q-chaines`). */
-const RUNTIME = {
-  client: '../../src/renderer/api/client',
-  follow: '../../src/renderer/components/reserve-follow',
-};
+const RUNTIME = { client: '../../src/renderer/api/client', follow: '../../src/renderer/components/reserve-follow' };
 type Row = { line: string; reserve: Item | null; action: Item | null; link: Link | null };
-type Snapshot = { phase: string; rows: Row[]; failed: { index: number; step: string; error: string } | null; undo: { removed: Item[]; kept: { item: Item; why: string }[]; removedLinks: number } | null };
+type Snapshot = {
+  phase: string;
+  rows: Row[];
+  failed: { index: number; step: string; error: string } | null;
+  undo: { removed: Item[]; kept: { item: Item; why: string }[]; removedLinks: number } | null;
+};
 type Run = { create(i: unknown): Promise<Snapshot>; resume(): Promise<Snapshot>; undo(): Promise<Snapshot> };
 type Rights = { create: string; link: string; remove: string; unlink: string };
 let call: (m: string, p?: unknown) => Promise<never>;
@@ -56,7 +58,8 @@ const bridge = {
 
 const WS = { kind: 'workspace' } as const;
 const reads = (): AccessPermission[] => findPreset('observateur')!.permissions;
-const withoutGroup = (key: string, group: string): AccessPermission[] => findPreset(key)!.permissions.filter((p) => !(p.grant.kind === 'group' && p.grant.group === group));
+const withoutGroup = (key: string, group: string): AccessPermission[] =>
+  findPreset(key)!.permissions.filter((p) => !(p.grant.kind === 'group' && p.grant.group === group));
 
 describe('réserves suivies sur une application réelle', () => {
   let env: TestEnv;
@@ -73,18 +76,35 @@ describe('réserves suivies sur une application réelle', () => {
 
   /** Décide le point « Go MEP » avec réserves et rend la décision retrouvée comme l'écran la retrouve. */
   async function decide(reserves: string): Promise<{ d: MilestoneDecision; input: (lines?: string[]) => unknown }> {
-    const view = await app.call('phases.decide', { projectId, rev: await rev(), phaseKey: 'exigences', pointKey: 'go_mep', kind: 'approved_with_reserves', reserves });
+    const view = await app.call('phases.decide', {
+      projectId,
+      rev: await rev(),
+      phaseKey: 'exigences',
+      pointKey: 'go_mep',
+      kind: 'approved_with_reserves',
+      reserves,
+    });
     const d = latestDecision(view.decisions, { phaseKey: 'exigences', pointKey: 'go_mep', kind: 'approved_with_reserves' })!;
     if (!types.ok) throw new Error();
     const origin = decisionOrigin(d, decisionPlace(def, d));
-    const input = (lines = reserveLines(d.reserves!).lines) => ({ projectId, reserveType: types.reserveType, actionType: types.actionTypes[0]!, origin, lines });
+    const input = (lines = reserveLines(d.reserves!).lines) => ({
+      projectId,
+      reserveType: types.reserveType,
+      actionType: types.actionTypes[0]!,
+      origin,
+      lines,
+    });
     return { d, input };
   }
 
   beforeAll(async () => {
     const client = (await import(RUNTIME.client)) as { call: typeof call; resetExpectedAccount: () => void };
     ({ call, resetExpectedAccount } = client);
-    const f = (await import(RUNTIME.follow)) as { ReserveFollowRun: new (c: unknown) => Run; readFollowRights: typeof readFollowRights; canFollow: typeof canFollow };
+    const f = (await import(RUNTIME.follow)) as {
+      ReserveFollowRun: new (c: unknown) => Run;
+      readFollowRights: typeof readFollowRights;
+      canFollow: typeof canFollow;
+    };
     newRun = () => new f.ReserveFollowRun(call);
     ({ readFollowRights, canFollow } = f);
     env = testEnv();
