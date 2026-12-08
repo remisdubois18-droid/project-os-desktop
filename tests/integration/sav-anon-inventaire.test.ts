@@ -48,7 +48,7 @@ const TABLES_FIGEES = [
   'actors', 'automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_rules',
   'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_template_entries',
   'board_card_template_labels', 'board_card_templates', 'board_columns', 'board_display', 'board_done', 'board_intake', 'board_limits', 'board_models',
-  'board_placements', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_connections', 'connector_links',
+  'board_placements', 'board_status_choice', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_connections', 'connector_links',
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'connector_syncs',
   'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_template_links', 'document_template_versions', 'document_templates', 'document_versions', 'document_working_copies',
   'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',

@@ -96,8 +96,12 @@ Pour une méthode sans dates, l’onglet l’indique.
 glissement »**. Saisissez de combien de jours de travail l’élément glisse (de 1 à 130) : la fenêtre montre, projet par projet, les éléments
 et les jalons qui en dépendent repoussés juste assez (dates avant et après, comme dans le Gantt, en jours de travail de chaque élément), ceux
 qui ne bougent pas et pourquoi (assez de marge, terminé, annulé, sans dates, supprimé), la fin de chaque projet avant et après, et la source
-de chaque lien (projet qui le tient, date, auteur). Elle dit aussi la charge que portent aujourd’hui les éléments déplacés ; la charge après
-glissement n’y est pas simulée. Les fins prévues des étapes ne sont pas déplacées. Un élément ou un projet que votre compte ne lit pas n’est
+de chaque lien (projet qui le tient, date, auteur). Elle dit aussi la charge que portent aujourd’hui les éléments déplacés, puis la charge de chaque personne après le glissement : pour chaque
+unité, un tableau « Aujourd’hui » / « Après glissement » de chaque personne qui porte une part des éléments déplacés, avec sa capacité, la
+semaine en cours et les semaines en surcharge (« ▲ surcharge »), comptées comme la charge partagée aux dates du glissement. Un élément en
+retard compte pour la personne qui en est responsable. Si votre compte ne lit pas tous les projets, la comparaison est calculée sur ses
+seuls projets ; s’il ne lit pas la charge partagée ou pas tous les éléments des projets concernés, la charge après glissement ne lui est pas
+rendue et la fenêtre le dit. Les fins prévues des étapes ne sont pas déplacées. Un élément ou un projet que votre compte ne lit pas n’est
 jamais nommé : son lien est dit « non consultable ici, à vérifier ». Simulation : rien n’est écrit. Aucun élément, aucun lien ni aucune
 charge ne change, dans ce projet comme dans les autres ; les liens entre projets sont suivis en lecture seulement.
 
