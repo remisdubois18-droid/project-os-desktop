@@ -58,7 +58,7 @@ const EMPREINTES: Record<string, string> = {
   'pret.agilepm@1.3.0': 'bdff708bcc54e2d62e96d39a2731e1d33f16c36ffbc4aeac8ee388b3e38be0b2',
   'pret.safe@1.3.0': '6ef7aa9871e498a9aaf282b0e6fcc0605d2f54219ae96e8a890af9875ce273d9',
   'pret.hybride@1.3.0': '345421afbaaa0ee5cd14f6c292b41f4362cb338089fb544f2e6780ab05bff930',
-  'builtin.phases@1.4.0': '',
+  'builtin.phases@1.4.0': '5285ce3562d8c5f7664d2356472b93cb788bf3a91c39f69a106e15db382cc698',
 };
 
 /** Type « Réserve » attendu, mot pour mot (D-294 ; forme du type d'exemple du Studio, `quality/insert.ts`, sans « exemple »). */
@@ -136,9 +136,10 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
         expect(validateMethodDefinition(def).issues).toEqual([]);
         expect(methodBoundIssues(def)).toEqual([]);
         expect(validateQualityConfig(def.modules?.quality, def).issues).toEqual([]);
-        expect(validateRisksBlock(def.modules?.risks, def)).toEqual([]);
-        expect(validateFinanceBlock(def.modules?.finance, def)).toEqual([]);
-        expect(validateMeetingsConfig(def.modules?.meetings).issues).toEqual([]);
+        // Blocs présents seulement (la méthode par phases n'a ni risques, ni budget, ni réunions typées).
+        if (def.modules?.risks !== undefined) expect(validateRisksBlock(def.modules.risks, def)).toEqual([]);
+        if (def.modules?.finance !== undefined) expect(validateFinanceBlock(def.modules.finance, def)).toEqual([]);
+        if (def.modules?.meetings !== undefined) expect(validateMeetingsConfig(def.modules.meetings).issues).toEqual([]);
         expect(starterBlockIssues(def)).toEqual([]);
         expect(methodChecks(def)).toEqual([]);
         expect(simulateMethod(def).warnings).toBe(0);
