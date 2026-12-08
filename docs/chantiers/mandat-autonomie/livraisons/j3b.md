@@ -225,3 +225,4 @@ Commandes et résultats (Linux) :
   `phase-roles`, `communications`, `aud-3-communications`, `mandat-l3-1b-communications` et les 24 parcours qui passent par « Étapes et
   jalons » ou « Clôturer le projet » : 73 sur 73.
 
+Commit de la relance : `d4c2434bce5c27f0d5381f664ad52ae811f2379d` (code, essais, guide 15, note) ; puis le commit de cette ligne (tête de la branche).
