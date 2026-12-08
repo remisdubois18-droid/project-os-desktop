@@ -1,0 +1,634 @@
+{
+  "cle": "pret.hybride",
+  "version": "1.3.0",
+  "nom": "Hybride : jalons et itérations",
+  "origine": "library",
+  "pur": {
+    "empreinte": "345421afbaaa0ee5cd14f6c292b41f4362cb338089fb544f2e6780ab05bff930",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[6]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[7]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[10]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 11,
+      "workflows": 11,
+      "etapes": 5,
+      "vues": 11,
+      "champsProjet": 8,
+      "reglesDeType": 3,
+      "rolesProjet": 3,
+      "prerequisEtapes": 11,
+      "prerequisCloture": 2
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "cadrage",
+        "label": "Cadrage",
+        "livrablesAttendus": [
+          "document",
+          "histoire",
+          "action"
+        ],
+        "dureeIndicativeJours": 15,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Lancement décidé",
+          "derogable": true,
+          "deciderRole": "porteur",
+          "prerequis": [
+            {
+              "kind": "project",
+              "message": "Objectifs et périmètre sont écrits.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"objectifs\",\"op\":\"filled\"},{\"field\":\"perimetre\",\"op\":\"filled\"}],\"op\":\"all\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "document"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "La note de cadrage est validée.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"note_cadrage\"}],\"op\":\"all\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Objectifs et périmètre sont écrits.",
+            "ok": false,
+            "detail": "Le champ « Objectifs » doit être renseigné. Le champ « Périmètre » doit être renseigné.",
+            "failing": []
+          },
+          {
+            "message": "La note de cadrage est validée.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-01-20",
+          "suggestionBasis": "15 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "conception",
+        "label": "Conception générale",
+        "livrablesAttendus": [
+          "document",
+          "histoire",
+          "version_produit"
+        ],
+        "dureeIndicativeJours": 15,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Conception validée",
+          "derogable": true,
+          "deciderRole": "porteur",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "document"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "La conception générale est validée.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"conception_generale\"}],\"op\":\"all\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "histoire"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un élément du carnet est prêt (ou déjà commencé).",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"in\",\"values\":[\"prete\",\"en_cours\",\"terminee\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "La conception générale est validée.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Au moins un élément du carnet est prêt (ou déjà commencé).",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-02-04",
+          "suggestionBasis": "15 jours après la date suggérée du jalon précédent (20/01/2026)"
+        }
+      },
+      {
+        "position": 2,
+        "key": "realisation",
+        "label": "Réalisation itérative",
+        "livrablesAttendus": [
+          "iteration",
+          "tache",
+          "histoire"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "equipe",
+        "jalon": {
+          "label": "Réalisation terminée",
+          "derogable": true,
+          "deciderRole": "porteur",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "iteration"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une itération est terminée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "iteration"
+              ],
+              "scope": "project",
+              "message": "Aucune itération ne reste en cours ou planifiée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "tache"
+              ],
+              "scope": "project",
+              "message": "Aucune tâche ne reste ouverte.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins une itération est terminée.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Aucune itération ne reste en cours ou planifiée.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Aucune tâche ne reste ouverte.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 3,
+        "key": "recette",
+        "label": "Recette et mise en service",
+        "livrablesAttendus": [
+          "document",
+          "version_produit",
+          "action"
+        ],
+        "dureeIndicativeJours": 20,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Mise en service prononcée",
+          "derogable": true,
+          "deciderRole": "porteur",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "version_produit"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une version est livrée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "document"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Le procès-verbal de recette est validé.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"pv_recette\"}],\"op\":\"all\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "document"
+              ],
+              "scope": "phase",
+              "message": "Les documents de la recette sont validés ou abandonnés.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins une version est livrée.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Le procès-verbal de recette est validé.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Les documents de la recette sont validés ou abandonnés.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 4,
+        "key": "cloture",
+        "label": "Clôture",
+        "livrablesAttendus": [
+          "document"
+        ],
+        "dureeIndicativeJours": 10,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Projet clos",
+          "derogable": null,
+          "deciderRole": "porteur",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "document"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Le bilan de projet est validé.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"bilan\"}],\"op\":\"all\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Le bilan de projet est validé.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "porteur",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "action"
+            ],
+            "scope": "project",
+            "message": "Aucune action ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [
+      "histoire"
+    ],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "comite_pilotage",
+              "label": "Comité de pilotage",
+              "description": "Exemple : préparer et prononcer les jalons, suivre les écarts. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "points",
+                  "kind": "facts",
+                  "title": "Points examinés"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                },
+                {
+                  "key": "a_confirmer",
+                  "kind": "uncertain",
+                  "title": "Points à confirmer"
+                }
+              ],
+              "agenda": [
+                "Avancement",
+                "Jalon à prononcer",
+                "Risques",
+                "Décisions"
+              ]
+            },
+            {
+              "key": "planification",
+              "label": "Planification d’itération",
+              "description": "Exemple : choisir les éléments du carnet de l’itération. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "objectif",
+                  "kind": "facts",
+                  "title": "Objectif et éléments"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Tâches et décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Objectif",
+                "Éléments retenus",
+                "Tâches"
+              ]
+            },
+            {
+              "key": "demonstration",
+              "label": "Démonstration",
+              "description": "Exemple : montrer le résultat de l’itération et recueillir les retours. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "retours",
+                  "kind": "facts",
+                  "title": "Retours"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Démonstration",
+                "Retours",
+                "Carnet"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 5,
+      "elements": [
+        {
+          "key": "note_cadrage",
+          "typeKey": "document",
+          "title": "Rédiger la note de cadrage",
+          "phase": "cadrage",
+          "fields": {
+            "nature": "note_cadrage",
+            "description": "Objectifs, périmètre, organisation, grandes étapes."
+          }
+        },
+        {
+          "key": "premier_carnet",
+          "typeKey": "action",
+          "title": "Constituer le premier carnet",
+          "phase": "cadrage",
+          "fields": {
+            "priorite": "haute"
+          }
+        },
+        {
+          "key": "conception",
+          "typeKey": "document",
+          "title": "Écrire la conception générale",
+          "phase": "conception",
+          "fields": {
+            "nature": "conception_generale"
+          }
+        },
+        {
+          "key": "premiere_version",
+          "typeKey": "version_produit",
+          "title": "Version 1",
+          "phase": "conception"
+        },
+        {
+          "key": "comite",
+          "typeKey": "reunion",
+          "title": "Comité de lancement",
+          "meetingType": "comite_pilotage"
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "cadrage",
+        "label": "Cadrage",
+        "statut": "active"
+      },
+      {
+        "key": "conception",
+        "label": "Conception générale",
+        "statut": "pending"
+      },
+      {
+        "key": "realisation",
+        "label": "Réalisation itérative",
+        "statut": "pending"
+      },
+      {
+        "key": "recette",
+        "label": "Recette et mise en service",
+        "statut": "pending"
+      },
+      {
+        "key": "cloture",
+        "label": "Clôture",
+        "statut": "pending"
+      }
+    ],
+    "courante": "cadrage",
+    "jalonCourant": "Lancement décidé",
+    "verificationsCourantes": [
+      {
+        "message": "Objectifs et périmètre sont écrits.",
+        "ok": false,
+        "detail": "Le champ « Objectifs » doit être renseigné. Le champ « Périmètre » doit être renseigné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "La note de cadrage est validée.",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "chef_projet",
+        "label": "Chef de projet"
+      },
+      {
+        "key": "porteur",
+        "label": "Porteur du besoin"
+      },
+      {
+        "key": "equipe",
+        "label": "Équipe de réalisation"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}
