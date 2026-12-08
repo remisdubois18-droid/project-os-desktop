@@ -29,6 +29,10 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE vague 4 — l3-5 | `session_01FeHsbh2wrCRsyXpuJGQdf2` | `claude/mandat-l3-5` | lancée le 2026-12-07 à 23:04:13Z depuis `d8e89efb9` (LIV-20261207-LANCE-V4) |
 | MANDAT-AUTONOMIE vague 4 — j3b | `session_01FeHsbhCfFDWMXu2nwFJTiV` | `claude/mandat-j3b` | lancée le 2026-12-07 à 23:04:15Z depuis `d8e89efb9` (LIV-20261207-LANCE-V4) |
 | MANDAT-AUTONOMIE — v4-suites | `session_01FeHsbk7yYvD62a5ioBeq7U` | `claude/mandat-v4-suites` | lancée le 2026-12-08 à 08:56:47Z depuis `3a7b9a391` (LIV-20261208-LANCE-V4-SUITES) |
+| MANDAT-AUTONOMIE vague 5 — l4-5 | `session_01FeHsbjSp6Z6X9Y1p2eXXD7` | `claude/mandat-l4-5` | lancée le 2026-12-08 à 11:59:48Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
+| MANDAT-AUTONOMIE vague 5 — l4-4b | `session_01FeHsbjv8fCa5BgUSSJ3iG2` | `claude/mandat-l4-4b` | lancée le 2026-12-08 à 11:59:51Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
+| MANDAT-AUTONOMIE vague 5 — l3-5b | `session_01FeHsbguimXNEHJo9q6q2i9` | `claude/mandat-l3-5b` | lancée le 2026-12-08 à 11:59:53Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
+| MANDAT-AUTONOMIE vague 5 — l3-5c | `session_01FeHsbm2m3wVg8oHiPhw5tq` | `claude/mandat-l3-5c` | lancée le 2026-12-08 à 11:59:55Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
 
 ## Registre
 
@@ -2327,4 +2331,13 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
 - Relance 1 (`consignes/v4-suites-relance1.md`, `aea84deeb`) : déclencheur lié à la session, tiré à 10:03:59Z,
   `ROUTINE_RUN_STATUS_SUCCEEDED`, supprimé ; livrée `a7e6ab174`.
 - Intégration : `a0a3944f2` (passages CH-338 compris), vérifiée ; fusion dans `claude/mandat-autonomie-cp`. Aucun incident.
+
+2026-12-08 — **LIV-20261208-LANCE-V5 — Mandat D-288, vague 5 (D-292)**.
+- Mécanisme : `create_session`, une session par tranche, révision exacte `beda3dcb800065ec92db379b87998d31d2ca3ffd` (consignes
+  `consignes/{l4-5,l4-4b,l3-5b,l3-5c}.md`, inscription CH-339), branches de sortie `claude/mandat-<code>`, étiquettes `mandat-d288`,
+  `vague-5` ; historique complet exigé avant les essais.
+- Preuve : sessions créées à 11:59:48Z (l4-5, `session_01FeHsbjSp6Z6X9Y1p2eXXD7`), 11:59:51Z (l4-4b,
+  `session_01FeHsbjv8fCa5BgUSSJ3iG2`), 11:59:53Z (l3-5b, `session_01FeHsbguimXNEHJo9q6q2i9`), 11:59:55Z (l3-5c,
+  `session_01FeHsbm2m3wVg8oHiPhw5tq`).
+- Résultat : lancées. Kanban en mode statuts (lot 3.6) en attente de l'arbitrage du propriétaire (Q28).
 
