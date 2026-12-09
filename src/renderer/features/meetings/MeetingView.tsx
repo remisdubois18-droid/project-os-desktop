@@ -19,6 +19,7 @@ import type { ProjectContext } from '../types';
 import { concernsProject, useRunner } from './common';
 import type { PassageRange } from '../../../core/meetings/proposal-source';
 import { MinutesPanel } from './MinutesPanel';
+import { ClosurePrompt } from './MinutesProcessing';
 import { requestPassage } from './SpokenText';
 import { PreparationPanel } from './PreparationPanel';
 import { ReviewPanel } from './ReviewPanel';
@@ -185,7 +186,9 @@ export function MeetingContent({
           modifiables ; les propositions attendent toujours une validation explicite.
         </div>
       )}
-
+      {/* Mandat D-288, r2-source (RD-3a, D-300) : réunion tenue et enregistrée, un clic propose la transcription et le brouillon ;
+          l'avancement se suit dans « Compte rendu ». Rien n'est lancé sans ce clic. */}
+      {d.category === 'done' && step !== 'minutes' && <ClosurePrompt detail={d} onFollow={() => setStep('minutes')} />}
       {d.category === 'cancelled' && (
         <div className="banner banner-warning meetings-state" role="status" data-meeting-state="cancelled">
           <strong>Réunion annulée.</strong> Son contenu est en lecture seule. Les propositions déjà faites peuvent encore être acceptées ou
