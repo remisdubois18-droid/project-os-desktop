@@ -29,8 +29,10 @@ const EXTENSIONS = Object.keys(RECORDING_AUDIO_TYPES);
  * Propos non recueillis des captures pas encore devenues des enregistrements (en cours, en pause, interrompues ; RD-4f) :
  * intervalles mesurés par Project OS ; une capture ancienne sans relevé ne fait rien dire.
  */
+const LIVE: ReadonlySet<CaptureSummary['status']> = new Set(['active', 'paused', 'interrupted']);
+
 export function CaptureGapsView({ captures }: { captures: readonly CaptureSummary[] }) {
-  const lines = captures.filter((c) => !c.recordingId).flatMap((c) => gapSentences(c.gaps).map((g) => ({ key: `${c.id}-${g}`, g })));
+  const lines = captures.filter((c) => !c.recordingId && LIVE.has(c.status)).flatMap((c) => gapSentences(c.gaps).map((g) => ({ key: `${c.id}-${g}`, g })));
   if (!lines.length) return null;
   return (
     <ul className="small recordings-gaps" data-capture-gaps>
@@ -140,7 +142,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
           </Button>
           <span className="small muted">Séance organisée par un tiers : transcription fournie par l’organisateur, avec sa provenance.</span>
         </div>
-        {importing && <TranscriptImportDialog meetingId={meetingId} ensureConsent={ensureConsent} onClose={() => setImporting(false)} onImported={() => state.reload()} />}
+        {importing && <TranscriptImportDialog meetingId={meetingId} ready={ready} ensureConsent={ensureConsent} onClose={() => setImporting(false)} onImported={() => state.reload()} />}
       </div>
       <div className="transcription-list" data-step="recordings">
         <h4>Enregistrements de la réunion</h4>

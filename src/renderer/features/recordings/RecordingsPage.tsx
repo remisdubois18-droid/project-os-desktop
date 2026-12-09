@@ -20,6 +20,7 @@ import { EMPTY_RESULT, REVIEW_SENTENCE } from './transcription-text';
 import { plural } from '../../components/text';
 import { DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent';
 import { gapSentences } from '../../../core/recordings/collection-gaps';
+import { formatDateFr } from '../../../core/domain/dates';
 
 function ConsentState({ st }: { st: RecordingConsentState }) {
   return st.inForce ? (
@@ -492,7 +493,8 @@ export function RecordingCard({
 
 /** Provenance d'une transcription importée : « Teams — autorisée par Marie Martin (hôte) le 08/12/2026 ». */
 export function provenanceText(p: NonNullable<RecordingSummary['provenance']>): string {
-  const on = p.authorizedOn && /^\d{4}-\d{2}-\d{2}$/.test(p.authorizedOn) ? ` le ${p.authorizedOn.slice(8, 10)}/${p.authorizedOn.slice(5, 7)}/${p.authorizedOn.slice(0, 4)}` : '';
+  const date = formatDateFr(p.authorizedOn);
+  const on = date ? ` le ${date}` : '';
   return `${p.platform} — autorisée par ${p.authorizedBy}${on}`;
 }
 
