@@ -103,6 +103,10 @@ describe('D1 — la phrase « En clair » et les comparaisons proposées', () =>
     expect(ruleSentence(DEF, DEF.conditionalRules![0]!).inClear).toBe('Si « Montant estimé » est inférieur à « 40 000 », alors « Délibération budgétaire » est retiré.');
     expect(ruleSentence(DEF, regle({ op: 'gte', field: 'montant', value: 12.5 })).when).toBe('« Montant estimé » est supérieur ou égal à « 12,5 »');
   });
+  it('relance 1, C2 — la phrase dit la valeur enregistrée, sans arrondi', () => {
+    expect(ruleSentence(DEF, regle({ op: 'lt', field: 'montant', value: 0.0005 })).when).toBe('« Montant estimé » est inférieur à « 0,0005 »');
+    expect(ruleSentence(DEF, regle({ op: 'lt', field: 'montant', value: 1234567.125 })).when).toBe('« Montant estimé » est inférieur à « 1 234 567,125 »');
+  });
   it('par type : nombre et date, cinq comparaisons ; liste, « est » et « au moins » (inchangé) ; texte et case, « est »', () => {
     const f = (key: string) => DEF.projectFields.find((x) => x.key === key);
     const mots = (key: string) => comparisonChoices(f(key)).map((c) => c.label);
