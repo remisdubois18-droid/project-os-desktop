@@ -233,9 +233,9 @@ describe('RD-3a — la chaîne d’un clic', () => {
     expect(end).toEqual({ phase: 'done', at: '2026-12-08T11:05:00.000Z' });
     expect(seen[0]).toBe('r1');
     expect(JSON.parse(seen[1]!)).toMatchObject({ recordingId: 'r1', step: 'transcribing' });
-    expect(calls.map((c) => c.method)).toEqual(['meetings.minutesSource', 'meetings.setMinutesMode', 'meetings.get', 'meetings.generateMinutes']);
-    expect(calls[1]!.params).toEqual({ meetingId: 'm1', mode: 'transcription', recordingId: 'r1' });
-    expect(calls[3]!.params).toEqual({ meetingId: 'm1', expectedRev: 3 });
+    expect(calls.map((c) => c.method)).toEqual(['meetings.minutesSource', 'meetings.get', 'meetings.setMinutesMode', 'meetings.get', 'meetings.generateMinutes']);
+    expect(calls[2]!.params).toEqual({ meetingId: 'm1', mode: 'transcription', recordingId: 'r1' });
+    expect(calls[4]!.params).toEqual({ meetingId: 'm1', expectedRev: 3 });
     expect(store.has(`${CLOSURE_MARK_PREFIX}m1`)).toBe(false);
   });
 
@@ -295,6 +295,12 @@ describe('RD-3a — la chaîne d’un clic', () => {
     expect(end).toEqual({ phase: 'done', at: T('15:00:00'), note: otherRetainedNote('capture-matin.webm', 'capture-apres-midi.webm') });
     const v = processingView(base({ chain: end, transcript: { version: 1 }, draft: { generatedAt: T('15:00:00'), spoken: true } }));
     expect(v.note).toBe('Brouillon préparé avec « capture-matin.webm », l’enregistrement retenu ; « capture-apres-midi.webm » est transcrit : changez l’enregistrement retenu dans « Compte rendu » si besoin.');
+  });
+
+  it('brouillon ancien, choix « Mes notes » : rien n’est écrit, ni le choix ni le brouillon (relance 2, R1)', async () => {
+    answers = { 'meetings.minutesSource': { team: false, chosenMode: 'notes', recordings: [{ recordingId: 'r1' }] }, 'meetings.get': { minutesDraft: { rev: 2, regenerationBase: false } } };
+    expect(await runClosure('m1', 'r1', { transcribe: false, transcriber: null })).toEqual({ phase: 'old_draft' });
+    expect(calls.map((c) => c.method)).toEqual(['meetings.minutesSource', 'meetings.get']);
   });
 
   it('brouillon ancien sans base de régénération : jamais remplacé par la chaîne (relance 1, R1)', async () => {
