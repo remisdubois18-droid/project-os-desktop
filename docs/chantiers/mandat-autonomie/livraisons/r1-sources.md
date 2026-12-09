@@ -16,4 +16,131 @@ autorisée ; le texte sert à son compte rendu, point par point, et l'intervenan
 réunions, elle voit quand le son n'a pas été recueilli (pause, panne du micro, capture interrompue), et peut ne pas garder le son une fois
 le texte obtenu.
 
-<!-- SECTIONS-SUIVANTES -->
+## Lignes couvertes et preuves
+
+| Ligne | Preuve |
+|---|---|
+| **RD-1e** (transcription d'un tiers rattachée avec sa provenance) ; UC-30, UC-31 | unit `mandat-r1-sources-import` (18 : VTT façon Teams `<v Nom>`, façon Zoom « Nom: » laissé dans le texte, > 1 h, NOTE/STYLE/REGION, BOM, CRLF, SRT, TXT horodaté et non horodaté, refus nommant la ligne, fin avant début, bornes, vide, non UTF-8, passage trop long découpé) ; intégration `mandat-r1-sources` (accord exigé, une ligne et une version 1, provenance, Journal, aucune copie du fichier, réouverture et sauvegarde de l'espace) ; e2e (a), (b) |
+| UC-32 (texte d'un tiers repris par point du compte rendu) | intégration (`meetings.minutesSource` la propose ; brouillon « texte parlé » par point) ; e2e (a) : deux repères, brouillon |
+| Ligne sans son : chemins du son refusés, conservation « Audio » jamais candidate, « Transcriptions » appliquée, correction et extraction inchangées | intégration (`previewSend`, `transcribe`, `audioData`, `redeemSendConsent`, enveloppe du partage du son ; conservation ; correction v2 avec locuteur gardé ; extraction `proposed`) |
+| **RD-4f**, partie collecte (intervalles mesurés et montrés) | unit `mandat-r1-sources-intervalles` (8 : pause fermée, ouverte, panne, pause ouverte puis interruption, interruption sans heure, phrases exactes, lecture) ; intégration (pause/reprise/panne/arrêt ; fermeture puis réouverture : pause ouverte gardée et interruption ajoutée ; interruption datée par la dernière écriture du partiel ; partiel absent : durée seule ; capture ancienne `NULL` : rien) ; e2e (c), (d) |
+| **RD-4d** (son non gardé) | intégration (supprimé après un succès, texte gardé, purge `run_id` NULL faite, Journal ; gardé après échec du moteur, annulation, refus tardif ; refusé si le son est partagé ; partage publié pendant la transcription : son gardé, Journal ; projet clôturé ; distinction « conservation » / « après la transcription ») ; unit-web (case décochée) ; e2e (e) |
+| **RD-4a**, affichage seulement | unit-web (ligne, aucun champ ni bouton) ; e2e (f) |
+| Espace d'équipe simulé (accès limité) | intégration : compte en lecture seule refusé (`FORBIDDEN`), rien d'écrit |
+
+**Non couvert ici** (consigne § 1) : le locuteur dans le brouillon du compte rendu (le texte parlé l'écarte, `meetings/spoken.ts`) → R-2 ; la phrase « Propos non recueillis » dans le compte rendu → R-2 (la règle `core/recordings/collection-gaps.ts` est prête à être reprise, CH-12) ; la transcription partielle après une annulation (RD-4g) → AP-FINALISATION ; le son du poste (voix des autres participants dans le casque) → hors tranche.
+
+## Changements visibles (justifiés, testés)
+
+- Panneau « Transcription » : bouton **Importer une transcription…** (dialogue : fichier, Plateforme, Autorisée par, Date de l'autorisation ; refus dit dans le dialogue, qui reste ouvert).
+- Carte d'une transcription importée : badge « Transcription importée (sans son) », ligne « Provenance : Teams — autorisée par … le JJ/MM/AAAA », aucune étape « Transcrire ».
+- Transcription : quand le fichier marque l'intervenant, chaque passage est écrit « Nom : texte » ; sinon le texte seul (jamais « Locuteur inconnu »). Change aussi l'affichage d'une transcription d'un moteur qui rendrait des locuteurs (aucun moteur actuel n'en rend).
+- Captures en cours et cartes : lignes « Propos non recueillis … ».
+- Étape « Transcrire » : case « Ne pas garder le son après la transcription », décochée ; badge « Son supprimé après la transcription ».
+- Réglages : ligne « Compte rendu publié : conservé, jamais supprimé par Project OS. Ses versions publiées sont figées. »
+- Journal : actions nouvelles `audio_dropped` (« Son supprimé après la transcription ») et `audio_kept` (« Son gardé (partagé pendant la transcription) ») ; pause par arrêt du micro dite « (arrêt du micro) ».
+- Messages : un son supprimé après la transcription n'est plus dit « (conservation) » dans `previewSend`/`transcribe` et `audioData`.
+
+## Contrat et migration
+
+- Contrat `src/core/contracts/api/recordings.ts`, ajout seul : `recordings.importTranscript` ; `recordings.transcribe.dropAudio?: true` ; `recordings.pauseCapture.cause?: 'device'` ; types `CollectionGap`, `CollectionGapKind` ; `RecordingSummary.source?`, `provenance?`, `gaps?`, `audioDeletedBy?` ; `CaptureSummary.gaps?`.
+- **Ligne proposée pour `docs/CONTRACTS.md` § 8** : « r1-sources (CH-345, mandat D-288) — `recordings` : ajout de `recordings.importTranscript` (transcription d'un tiers, accord d'enregistrement en vigueur et provenance saisie, aucune copie du fichier, ligne `recordings` sans son `source: 'transcript'`) ; paramètres ajoutés `transcribe.dropAudio`, `pauseCapture.cause` ; champs ajoutés `RecordingSummary.source`, `provenance`, `gaps`, `audioDeletedBy`, `CaptureSummary.gaps` (intervalles non recueillis mesurés). Ajout seul. »
+- Migration `recordings.0011_sources` (ajout seul, tables propres au poste) : `recordings.source_kind`, `source_platform`, `authorized_by`, `authorized_on` ; `recording_captures.gaps`. Aucune table neuve.
+  - empreinte SQL (`INTEGRATED`) : `98a861a5f7cf87df7622e94b981756b3761328b220f71578da70c678f96c3e52` ;
+  - empreinte du texte (`INTEGRATED_SOURCES`) : `9f5e94d544a4ca481b512d2c195dbba5b100242bac9420e73c02da41fdd96db3` ;
+  - vérifiées sur une copie jetable de `migrations-frozen.test.ts` portant ces deux lignes : 181 verts, 1 sauté.
+
+## Fichiers modifiés
+
+Code : `src/core/contracts/api/recordings.ts` ; `src/core/recordings/transcript-import.ts` (neuf) ; `src/core/recordings/collection-gaps.ts` (neuf) ; `src/backend/modules/recordings/service.ts`, `index.ts` (gestionnaire), `migrations.ts` (0011), `shares.ts` (`audioEnvelopeOf` seulement) ; `src/renderer/features/recordings/TranscriptImportDialog.tsx` (neuf), `TranscriptionPanel.tsx`, `RecordingsPage.tsx` (`RecordingCard`, `TranscriptPanel`, ligne du compte rendu publié sous les blocs de conservation), `TranscribeStep.tsx`, `transcription-model.ts` (paramètre `dropAudio`), `MeetingRecordingPanel.tsx` (l. 150-158 : `cause: 'device'`) ; droits et rejeu : `src/core/access/catalog.ts`, `domains.ts`, `profiles.ts` (raison de `importTranscript`), `src/backend/modules/sync/recovery-fields.ts`, `src/core/journal/action-labels.ts`. Aucune feuille de style (aucune règle neuve nécessaire).
+Guide : `docs/guide/09-reunions-enregistrements.md` (§ « Enregistrer une réunion » : nouvelle sous-partie « Importer la transcription d'une séance organisée par un tiers », « Propos non recueillis » ; § « Transcrire depuis l'écran de la réunion » : « Ne pas garder le son », « Compte rendu publié »).
+Essais neufs : `tests/unit/mandat-r1-sources-import.test.ts`, `tests/unit/mandat-r1-sources-intervalles.test.ts`, `tests/integration/mandat-r1-sources.test.ts`, `tests/unit-web/mandat-r1-sources-ecrans.test.ts`, `tests/e2e/mandat-r1-sources.spec.ts`, `tests/fixtures/mandat-r1-sources/` (six fichiers fictifs).
+
+`recordings.importAudio` suivi partout dans `src/core/access/**` : `catalog.ts` (l. 818, à côté), `domains.ts` (`enregistrements:edit`), `profiles.ts` (raison), `partial-write.ts` (**non ajouté** : refusée par défaut à un compte partiel, choix ci-dessous).
+
+## Commandes exécutées et résultats (Linux, historique complet)
+
+- Essais rouges d'abord, sur la base `71988ef7` avec les seuls fichiers d'essai : unit et unit-web : modules absents (3 fichiers rouges) ; intégration : 15 rouges sur 16 (le 16e, « projet clôturé », passait par un refus quelconque).
+- Essais neufs, tête de branche : **53 verts / 53** (unit 26, intégration 18, unit-web 9).
+- Intégration voisine (`recordings*`, `c1-*`, `c2-*`, `d229-capture-*`, `fin-a-accord-retire`, `audit-audio-purge`, `recovery-fields-inventory`, `sav-anon-*`, `f1a-*`, `meetings*`, `equipe-droits-*`) : **75 fichiers, 731 verts, 2 sautés, 0 rouge** (avant la reprise de relecture) ; après la reprise, les 14 fichiers d'enregistrement : **202 verts, 1 sauté**.
+- Unit voisins et unit-web (48 fichiers) : **708 verts, 6 rouges attendus** (passages : `migrations-frozen` complétude ; `equipe-droits-g1a-compilation`, `-s2b-totaux`, `-s2c-liste` ×2, `-s2c-relecture-2b`). Unit-web `c2-procedure` : vert après réécriture du guide sans citation composée.
+- e2e (`node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off`) : `mandat-r1-sources` **3 / 3** (rejoué après la reprise) ; voisins `recordings`, `recordings-micro`, `recordings-shares`, `audit-audio-interruption` (4), `c1-compte-rendu-choix`, `fin-b2-transcription-externe`, `fin-b2-transcription-locale` : verts ; **`c2-transcription` rouge** (passage n° 6 : la case nouvelle sur la carte) ; **`w3-3-reunion-assistee` rouge, préexistant** : même échec, même localisateur (`li.meetings-point` caché, l. 298), rejoué sur la base `71988ef7` construite à part (worktree jetable).
+- `npm run typecheck` : propre. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` : aucun chevauchement.
+- `node docs/guide/verifier-guide.mjs` : sortie identique à celle de la base (3 erreurs préexistantes du chapitre 04, liens « … » et « adresse » ; rien pour le 09), joué sans `test-results/screens` partiel.
+
+## Mutations (une à la fois, restaurée par `git checkout -- <fichier>`)
+
+| Mutation | Effet |
+|---|---|
+| balise `<v>` ignorée | rouge (2 essais unit) |
+| accord non exigé à l'import | rouge (intégration « sans accord ») |
+| ligne sans son candidate à la conservation audio : filtre retiré seul | **survit** : doublé par la marque « aucun son conservé » posée à l'import |
+| marque « aucun son conservé » retirée seule | rouge (réouverture et sauvegarde de l'espace) |
+| filtre et marque retirés ensemble | rouge (réouverture ; conservation « Audio » candidate) |
+| son supprimé avant l'enregistrement de la transcription | rouge (2 essais : succès, refus tardif) |
+| intervalle fermé sans `to` | rouge (3 unit, 2 intégration) |
+| refus du partage du son retiré | rouge (intégration « aucun son ») |
+| rechargement du dialogue après un refus retiré (reprise de relecture) | **survit** : le panneau se recharge déjà sur l'événement « recording » de l'accord ; gardé par prudence |
+
+## Commits
+
+- `22d39f6aefd67c210cf70b67f7fc4978062fa8cc` — étape 1 (4.1, 4.2)
+- `c533316fea798daec2baedd00fcd76ef18260fdf` — étape 2 (4.3)
+- `1217a9310b7d1891355e44d6720c0960889b1a61` — étape 3 (4.4 à 4.6)
+- `4f5461063daf3c18ac6c887225f16c91817d6079` — réouverture et sauvegarde avec une transcription importée ; guide ; e2e
+- `aa0a0fc5c` — guide sans citation composée ; début de la note
+- `9d1c7673d7ad44d7ed8acf972a50e1bd00bb2da2` — reprise après relecture indépendante
+- la note complète (commit suivant, tête de branche)
+
+## Relecture indépendante (agent en lecture seule, code et consigne, sans mes conclusions)
+
+Retenus et corrigés : (1) passage de plus de 20 000 caractères impossible à corriger → découpé aux blancs, mêmes instants ; (2) dialogue relancé après un refus → rechargement explicite (constat non reproduit, voir mutations) ; (4) partage du son publié pendant la transcription → relu dans la transaction de suppression, son gardé, Journal ; (5) panne de purge après succès → n'efface plus le succès ; (6) `redeemSendConsent` → le jeton est contrôlé avant le refus « sans son » ; messages « (conservation) » faux pour un son supprimé par la personne → corrigés dans le module.
+Non retenus ou renvoyés : (3) le chemin public `recordingShares.preview` refuse une transcription importée avec « L'audio … a été supprimé (conservation) » avant `audioEnvelopeOf`, et `RecordingShares.tsx` montre encore « Partager l'audio… » sur sa carte : fichiers hors de ma liste → passage n° 5 (le refus existe, seul le message est imprécis ; l'essai d'intégration appelle `audioEnvelopeOf` directement, limite écrite) ; (7) recalage des numéros de ligne de `profiles.ts` → passage n° 4 (un essai figé en dépend) ; (8) cas limites `.txt`/`.srt` → limites ci-dessous ; (9) marque `audio_deleted_at` à l'import → choix à confirmer ; (10) essais faibles notés.
+
+## Choix de la session, à confirmer
+
+1. **Accord** : importer une transcription exige l'accord d'enregistrement en vigueur (même geste que l'import d'un son), en plus de la provenance (lecture de la coordination).
+2. **Aucune copie du fichier source** : nom, taille, empreinte ; le texte suit la règle « Transcriptions ».
+3. **Locuteur** : seulement `<v Nom>` du WebVTT, et seulement si toutes les voix du passage sont la même personne ; ailleurs `speaker: null`.
+4. **Fichier de 10 Mio au plus** ; UTF-8 seulement (BOM accepté) ; **passage de plus de 20 000 caractères découpé** aux blancs (mêmes instants) pour que la correction reste possible.
+5. **Ligne sans son marquée « aucun son conservé »** : `audio_deleted_at` posé à l'import (jamais montré : `audioDeletedAt: null`), `audio_deleted_by` = « transcription importée (sans son) ». Raison : `workspace/integrity.ts` exigerait sinon un fichier pour le chemin vide et refuserait l'ouverture et la sauvegarde de l'espace (essai rouge écrit d'abord). Alternative plus propre, en passage n° 3 : exclure `source_kind = 'transcript'` dans `integrity.ts`.
+6. **Heure d'une interruption** : celle de la dernière écriture du fichier partiel (système de fichiers), seulement si elle suit la dernière reprise ; sinon `from: null` et la durée déjà comptée. Une pause ouverte puis interrompue ne donne qu'une phrase, datée de la pause.
+7. **Arrêt pendant une pause ou une panne** : l'intervalle se ferme à l'heure de l'arrêt.
+8. **Son non gardé** : case décochée ; refus avant l'envoi si un partage du son est actif ; si un partage est publié pendant la transcription, le son est gardé et le Journal le dit ; purge sans règle (`run_id` NULL), reprise à l'ouverture en cas de panne.
+9. **`recordings.importTranscript` refusée à un compte partiel** (refus par défaut, règle 8 de `partial-write.ts`, inchangé).
+10. `recordings.transcribe` avec `dropAudio` **reste une Modification** (choix de la personne sur son propre enregistrement, comme `abortCapture`) ; aucune capacité nouvelle.
+11. **Compte rendu publié (RD-4a)** : affichage seulement.
+
+## Passages demandés à la coordination
+
+1. `tests/unit/migrations-frozen.test.ts` : `INTEGRATED` (près de l. 373, après `recordings.0010_transcript_correction`) : `'recordings.0011_sources': '98a861a5f7cf87df7622e94b981756b3761328b220f71578da70c678f96c3e52',` ; `INTEGRATED_SOURCES` (l. 430 et suivantes) : `'recordings.0011_sources': '9f5e94d544a4ca481b512d2c195dbba5b100242bac9420e73c02da41fdd96db3',`.
+2. Totaux figés des droits (une méthode d'écriture nouvelle, rubrique réunions, ouverte par la Modification) :
+   - `equipe-droits-s2b-totaux.test.ts` : `TOTAL` 682 → **683** ; `'rubrique reunions'` 37 → **38** ;
+   - `equipe-droits-s2c-liste.test.ts` : `'rubrique reunions'` 36 → **37** ; 193 → **194** écritures ; partage hors S2c-1 85 → **86** (S2c-1 reste 108) ; libellés des `it` à suivre ;
+   - `equipe-droits-s2c-relecture-2b.test.ts` : place `rubrique reunions`, `count` 36 → **37** (raison écrite dans `profiles.ts`) ;
+   - `equipe-droits-g1a-compilation.test.ts` l. 133 : ajouter `'recordings.importTranscript'` après `'recordings.importAudio'` dans `enregistrements:edit` ;
+   - `equipe-droits-s2c-liste-fermee.test.ts` : vert, rien à faire.
+3. (Facultatif, propre) `src/backend/workspace/integrity.ts` l. 116 : ne pas exiger de fichier pour `recordings.source_kind = 'transcript'` ; permettrait de ne plus poser `audio_deleted_at` à l'import (choix 5).
+4. `src/core/access/profiles.ts` : recalage des numéros de ligne de `recordings/service.ts` déplacés par ce code (texte seul ; `equipe-droits-s2c-relecture-2b.test.ts` l. 134 cite « (l. 985-992) » et doit suivre) : `startCapture` 753-807 → **787-841** ; `appendCapture` 809-848 → **843-882** ; `pauseCapture` 850-863 → **884-900** ; `resumeCapture` 865-882 → **902-920** ; `stopCapture` 918-966 → **956-1006** ; `abortCapture` 968-975 → **1008-1015**, `endWithoutRecording` 734-746 → **768-780** ; `recoverCapture` 978-1026 → **1018-1066** ; `recordConsent` 1078-1119 → **1134-1175**, `endCapturesOf` 1067-1076 → **1123-1132** ; `importAudio` 1123-1179 → **1179-1235** ; `transcribe` 1235-1374 → **1380-1548** (et sa raison : « avec `dropAudio`, demande aussi la purge du son de cet enregistrement après la transcription enregistrée, au choix de la personne ») ; `correctTranscript` 1515-1558 → **1692-1735** ; `extractActions` (l. 390) 1600-1643 → **1777-1820**. Les sous-références internes (« l. 739-740 », etc.) sont à relire de même.
+5. Partage du son d'une transcription importée : `src/backend/modules/recordings/shares.ts` (`preview`/`publish`, vers l. 1148) refuse aujourd'hui par « audio supprimé (conservation) » avant `audioEnvelopeOf` ; proposer le refus « Cette source est une transcription importée : elle n'a pas de son. » ; `src/renderer/features/recordings/RecordingShares.tsx` l. 266 : ne pas montrer « Partager l'audio… » quand `rec.source === 'transcript'`. Rien n'est partagé aujourd'hui ; seul le message et le bouton sont imprécis.
+6. `tests/e2e/c2-transcription.spec.ts` (vers l. 150) : l'attente « aucune case sur la carte du moteur du poste » devient fausse : la consigne ajoute la case « Ne pas garder le son après la transcription » (décochée). Proposition : attendre exactement cette case-là (`getByRole('checkbox')` → nom « Ne pas garder le son après la transcription », non cochée), et aucune autre.
+7. Export anonymisé (vérifié par une sonde : le nom saisi sort en clair) : `src/backend/modules/backup/anonymize.ts`, `PERSON_NAME_TABLE_COLUMNS` : `recordings: new Set(['authorized_by'])` ; `audio_deleted_by` porte, pour une ligne importée, le texte fixe « transcription importée (sans son) » (colonne déjà classée « nom ») ; les noms d'intervenants (`recording_transcripts.segments[].speaker`) sortent aussi en clair (même limite que le texte libre d'une transcription) : proposer de les traiter comme des noms. `tests/integration/sav-anon-inventaire.test.ts` ne classe pas les colonnes de `recordings` : à compléter avec un cas.
+8. `tests/unit/f1a-classement-tables.test.ts` : rien (aucune table neuve).
+9. Constat `src/backend/modules/sync/realign.ts` (lecture, `stationFileOwner`) : une ligne `recordings` au chemin vide ne correspond à aucun `files/recordings/<entrée>/%` ; elle ne fait retirer aucun fichier d'un autre projet et ne bloque rien. Aucun changement nécessaire.
+
+## Phrases du guide pour la coordination
+
+Aucune : seul le guide 09 est touché, et il est à cette tranche.
+
+## Questions pour le propriétaire
+
+- **RD-4a** : « Un compte rendu publié doit-il pouvoir être effacé au bout d'une durée ? Si oui, qui la fixe ? » Choix prudent retenu : conservé, jamais supprimé par Project OS (affichage seulement).
+
+## Limites
+
+- **Q12** : aucun vrai fichier de Teams, Zoom ou Meet importé ; aucun poste Windows ni micro réel ; faux micro Chromium et moteur factice seulement.
+- `.txt` : le dernier passage horodaté a une durée nulle ; un `.txt` à un seul horodatage est traité « sans repère de temps » par le compte rendu (`hasTimings` faux) ; un horodatage sans deux chiffres (« 9:5:30 ») fait refuser le fichier. `.srt` : une ligne vide à l'intérieur d'un sous-titre est refusée ; les balises `<i>` ou `{\an8}` restent dans le texte.
+- L'heure d'une interruption dépend de l'horloge du système de fichiers du poste.
+- L'essai du refus du partage du son appelle `audioEnvelopeOf` directement (le chemin public `preview` exige un espace d'équipe autorisé) ; le chemin public refuse aussi, avec un autre message (passage n° 5).
+- La case « Ne pas garder le son » n'est essayée qu'en rendu statique pour sa valeur par défaut de la vue ; le conteneur part de `false` (lecture du code) et l'e2e (e) la trouve décochée.
+- Partage de la transcription d'une source importée : inchangé, hors V1.
