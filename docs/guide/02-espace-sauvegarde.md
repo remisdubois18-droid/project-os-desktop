@@ -338,9 +338,10 @@ L’export du journal en CSV est décrit au [chapitre 14](14-historique.md).
 ### Exporter le dossier d’un projet
 
 Pour remettre à un auditeur ou à un tiers le dossier complet d’**un** projet : ses documents et **toutes leurs
-versions** avec leur pièce (y compris celles rangées dans le dossier partagé de l’entreprise), les visas, le journal du
-projet et un index lisible sans Project OS. Menu **Sauvegarde et restauration**, carte **Exporter le dossier d’un
-projet**, sous « Exporter les données ». En espace d’équipe, la carte n’est montrée qu’au compte qui a le droit
+versions** avec leur pièce (y compris celles rangées dans le dossier partagé de l’entreprise), les **pièces jointes des
+cartes et des réunions**, les visas, le journal du projet et un index lisible sans Project OS. Menu **Sauvegarde et
+restauration**, carte **Exporter le dossier d’un projet**, sous « Exporter les données ». Raccourci : dans la fiche du
+projet, près de « Clôturer », **Exporter le dossier du projet…** ouvre la même fenêtre, projet déjà choisi (même droit). En espace d’équipe, la carte n’est montrée qu’au compte qui a le droit
 « Exporter le dossier d’un projet » (administration de l’espace, comme « Exporter toutes les données ») ; sur un poste
 seul, elle est toujours montrée.
 
@@ -367,15 +368,15 @@ dans l’historique du projet.
 `index.html` dans un navigateur, sans connexion : projet, documents, versions avec leur empreinte SHA-256, état de
 chaque pièce, lignes de visa, lien « Ouvrir la pièce », lien vers `journal.csv` (à ouvrir dans un tableur). Pour
 vérifier une pièce : `certutil -hashfile <pièce> SHA256`, puis comparez avec l’empreinte de l’index. Un dossier
-chiffré ne se lit pas encore dans Project OS sur un autre poste : remettez la forme en clair à une personne qui n’a pas
-Project OS. Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un
+chiffré se lit dans Project OS, sur n’importe quel poste : voir « Ouvrir et vérifier un dossier » ci-dessous ; à une
+personne qui n’a pas Project OS, remettez la forme en clair. Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un
 fichier ordinaire, hors de l’index, avec le logiciel du poste du tiers.
 
 **Ce qui n’est pas dans le dossier** (l’index le compte, section « Ce qui n’est pas dans ce dossier ») : le son des
 réunions, les transcriptions, les brouillons de compte rendu qui reprennent du texte parlé, la messagerie du projet, les
-modèles de documents (seul leur nom est cité), les liens vers d’autres projets et toutes les données propres à ce PC.
-Dans cette version, les fichiers des pièces jointes des cartes et des réunions ne sont pas copiés (leur liste est
-dans `dossier.json`).
+modèles de documents (seul leur nom est cité), les liens vers d’autres projets, le **lien d’accès d’une réunion** (il
+peut porter un code) et toutes les données propres à ce PC. Les pièces jointes des cartes et des réunions sont
+copiées, rangées dans `cartes/` et `reunions/`, avec leur empreinte et leur état, comme les versions.
 
 **Pièce en panne.** Une pièce introuvable, d’une autre taille, illisible ou remplacée par un lien n’est pas copiée ;
 l’export se fait quand même et l’index la cite dans « Pièces manquantes ou différentes ». Une pièce de même taille mais
@@ -386,3 +387,35 @@ s’arrête sans rien laisser et le message nomme la pièce : recommencez.
 Si l’application s’arrête brutalement pendant l’écriture d’un dossier en clair, un fichier temporaire en clair dont
 le nom finit par « .project-os-tmp » peut rester dans le dossier choisi : supprimez-le. Le format est décrit dans
 `docs/formats/DOSSIER.md`.
+
+### Ouvrir et vérifier un dossier
+
+Pour lire un dossier reçu (`.posdossier` chiffré ou `.zip` en clair) et vérifier qu’aucune pièce n’a changé depuis
+l’export. Menu **Sauvegarde et restauration**, carte **Ouvrir un dossier exporté**, bouton **Ouvrir un dossier
+exporté…**. La fenêtre ne lit ni n’écrit rien dans l’espace. Sur un poste sans espace ouvert, le même bouton est à
+l’accueil, sous « Autres façons de commencer ».
+
+1. **Choisir le fichier du dossier…** ; pour un `.posdossier`, saisissez le **mot de passe du dossier**. Un mot de passe
+   faux est refusé (« Mot de passe incorrect ou fichier modifié/endommagé ») et rien n’est écrit.
+2. **Que faire du dossier ?**
+   - **L’extraire dans un dossier (recommandé)** : donnez le nom d’un dossier nouveau (ou vide) ; vous y trouvez
+     `index.html`, `LISEZMOI.txt`, `journal.csv`, `dossier.json` et les pièces. Ouvrez `index.html` dans un navigateur :
+     la fenêtre en donne le chemin.
+   - **Enregistrer l’archive déchiffrée (.zip)** (dossier chiffré seulement) : la même archive qu’un dossier exporté en
+     clair.
+   - **Le vérifier seulement, sans copie.**
+   La copie est **en clair** : toute personne qui l’obtient lit le dossier. Elle est refusée dans le dossier d’un espace
+   Project OS (ouvert ou non), et un lien n’est jamais suivi.
+3. **Ouvrir et vérifier…** : chaque pièce est contrôlée contre l’empreinte SHA-256 de `dossier.json`. Le résultat dit,
+   par exemple, « 12 pièces conformes, 1 altérée, 0 manquante » et nomme les pièces à vérifier : **altérée** (contenu
+   différent de celui exporté) ou **manquante** (absente de l’archive). Les pièces déjà absentes à l’export sont
+   rappelées (l’index les nomme) ; un fichier inattendu dans l’archive est compté, jamais extrait.
+
+**Annuler** (barre de progression) arrête la lecture sans rien laisser. Examiner ou restaurer un `.posdossier` comme
+une sauvegarde est refusé : le message dit que c’est le dossier d’un projet. Avant toute lecture, la taille est
+contrôlée : un dossier qui se déclare démesuré, ou qui ne tient pas dans la place libre, est refusé sans rien écrire ;
+une pièce d’une autre taille que celle de l’export est dite altérée sans être extraite. Une pièce altérée de même taille
+est extraite à côté des autres, sans marque dans le dossier extrait : seul le résultat de la fenêtre la nomme. Limite :
+l’empreinte prouve qu’une pièce
+n’a pas changé depuis l’export, pas qui a exporté le dossier (`dossier.json` n’est pas signé) ; l’index et le journal
+eux-mêmes ne sont pas couverts par une empreinte.
