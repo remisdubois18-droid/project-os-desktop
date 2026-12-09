@@ -3,10 +3,22 @@
  * décision humaine (validation, réserves, refus, dérogation motivée) et historique des décisions.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import type { CheckResult, MilestoneApprovalView, MilestoneDecision, MilestoneDecisionKind, PhaseOverview, PointOverview, PointState, ProjectRoleView } from '../../../core/contracts/entities';
+import type {
+  CheckResult,
+  MilestoneApprovalView,
+  MilestoneDecision,
+  MilestoneDecisionKind,
+  PhaseOverview,
+  PointOverview,
+  PointState,
+  ProjectRoleAbsenceView,
+  ProjectRoleView,
+  RoleAbsenceState,
+} from '../../../core/contracts/entities';
 import { findType } from '../../../core/domain/method-model';
 import { formatDateFr } from '../../../core/domain/dates';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
+import { absenceDatesError, absenceLineText, absencePeriodText, holderAbsenceText } from '../../../core/domain/role-absence';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -72,6 +84,8 @@ export function ApprovalNote({ approval, what, refusalOpen, canDecideRight }: { 
         {approval.delegates.length > 0 ? ` ; délégataires prévus par la méthode : ${approval.delegates.map(roleWords).join(', ')}` : ''}.
         {approval.as === 'delegate' && approval.delegateRole ? ` Vous décidez par délégation (rôle « ${approval.delegateRole.label} ») : le motif est obligatoire.` : ''}
       </p>
+      {/* Absence datée du titulaire en vigueur aujourd'hui (mandat D-288, j4a ; D-297) : texte du noyau, rien sans absence. */}
+      {approval.holderAbsence && <p data-approval="holder-absence">{holderAbsenceText(approval.holderAbsence)}</p>}
       {canDecideRight && !approval.canDecide && approval.reason && (
         <p data-approval="reason" role="note">
           {approval.reason}
@@ -357,6 +371,8 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
   const toast = useToast();
   const [error, setError] = useState<ApiError | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // Absence du titulaire (mandat D-288, j4a) : rôle dont la fenêtre de saisie est ouverte.
+  const [absenceOf, setAbsenceOf] = useState<ProjectRoleView | null>(null);
   const allowed = !!can?.('phases.assignRole');
   const writable = ctx.project.status === 'active' && allowed;
   // Personnes proposées (PIL-P) : un nom choisi parmi les comptes de l'équipe relie le rôle à ce compte (`accountId`).
@@ -368,6 +384,20 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
       await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person, ...(account?.accountId ? { accountId: account.accountId } : {}) });
       setDrafts(({ [r.key]: _d, ...rest }) => rest);
       toast.success(person ? `Rôle « ${r.label} » attribué à ${person}` : `Attribution du rôle « ${r.label} » retirée`);
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
+  // Absence datée : l'appel n'écrit que l'absence ; le compte associé au rôle est gardé (aucun `accountId` envoyé).
+  const saveAbsence = async (r: ProjectRoleView, from: string, to: string) => {
+    await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person: r.person, absence: { from, to } });
+    toast.success(`Absence de ${r.person} enregistrée (rôle « ${r.label} »)`);
+  };
+  const withdrawAbsence = async (r: ProjectRoleView, a: ProjectRoleAbsenceView) => {
+    setError(null);
+    try {
+      await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person: r.person, absence: { withdraw: a.id } });
+      toast.success(`Absence de ${a.holder.person} ${absencePeriodText(a)} retirée`);
     } catch (e) {
       setError(toApiError(e));
     }
@@ -401,26 +431,33 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
                   <td className="small">{uses(r) || <span className="muted">—</span>}</td>
                   <td>
                     {writable && r.inMethod ? (
-                      <form
-                        className="inline-form"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          void assign(r, draft.trim() || null);
-                        }}
-                      >
-                        <PersonInput
-                          id={`project-role-${r.key}`}
-                          aria-label={`Personne du rôle « ${r.label} »`}
-                          value={draft}
-                          maxLength={200}
-                          choices={people}
-                          onChange={(v) => setDrafts({ ...drafts, [r.key]: v })}
-                        />
-                        {/* Aussi pour relier au compte un rôle déjà attribué au même nom sans compte (avant PIL-P). */}
-                        <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '') && (choiceNamed(draft, people ?? [])?.accountId ?? null) === (r.accountId ?? null)}>
-                          Enregistrer
-                        </Button>
-                      </form>
+                      <>
+                        <form
+                          className="inline-form"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void assign(r, draft.trim() || null);
+                          }}
+                        >
+                          <PersonInput
+                            id={`project-role-${r.key}`}
+                            aria-label={`Personne du rôle « ${r.label} »`}
+                            value={draft}
+                            maxLength={200}
+                            choices={people}
+                            onChange={(v) => setDrafts({ ...drafts, [r.key]: v })}
+                          />
+                          {/* Aussi pour relier au compte un rôle déjà attribué au même nom sans compte (avant PIL-P). */}
+                          <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '') && (choiceNamed(draft, people ?? [])?.accountId ?? null) === (r.accountId ?? null)}>
+                            Enregistrer
+                          </Button>
+                        </form>
+                        {r.person && (
+                          <Button size="sm" variant="ghost" data-role-absence="open" aria-haspopup="dialog" onClick={() => setAbsenceOf(r)}>
+                            Absence du titulaire…
+                          </Button>
+                        )}
+                      </>
                     ) : (
                       <>
                         {r.person ?? <span className="muted">non attribué</span>}
@@ -431,6 +468,29 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
                         )}
                       </>
                     )}
+                    {(r.absences ?? []).length > 0 && (
+                      <ul className="small" data-role-absences={r.key} aria-label={`Absences du titulaire du rôle « ${r.label} »`}>
+                        {r.absences!.map((a) => (
+                          <li key={a.id} data-absence-state={a.state}>
+                            {`${ABSENCE_STATE_LABELS[a.state]} : ${absenceLineText(a, a.state)}`}
+                            {writable && a.state !== 'withdrawn' && (
+                              <>
+                                {' '}
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  data-role-absence-withdraw={a.id}
+                                  aria-label={`Retirer l’absence de ${a.holder.person} ${absencePeriodText(a)}`}
+                                  onClick={() => void withdrawAbsence(r, a)}
+                                >
+                                  Retirer
+                                </Button>
+                              </>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </td>
                 </tr>
               );
@@ -438,7 +498,96 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
           </tbody>
         </table>
       </div>
+      {absenceOf && <RoleAbsenceDialog role={absenceOf} onSave={(from, to) => saveAbsence(absenceOf, from, to)} onClose={() => setAbsenceOf(null)} />}
     </section>
+  );
+}
+
+/** États d'une absence, écrits en toutes lettres (jamais la couleur seule). */
+const ABSENCE_STATE_LABELS: Record<RoleAbsenceState, string> = {
+  current: 'En vigueur',
+  upcoming: 'À venir',
+  past: 'Passée',
+  withdrawn: 'Retirée',
+  stale: 'Sans effet',
+};
+
+/** Refus des dates dit dans la fenêtre avant l'appel : la règle unique du noyau (`absenceDatesError`), jamais une copie. */
+export const roleAbsenceFormError = absenceDatesError;
+
+/**
+ * Fenêtre « Absence du titulaire » (mandat D-288, j4a ; D-297) : deux dates, bornes comprises ; aucun motif ; les délégataires ne sont
+ * jamais choisis ici (ceux que la méthode prévoit, relevés par le noyau). Un refus est dit dans la fenêtre, qui reste ouverte ; Échap
+ * la referme et rend le focus au bouton (`Modal`).
+ */
+export function RoleAbsenceDialog({
+  role,
+  initial,
+  initialError = null,
+  onSave,
+  onClose,
+}: {
+  role: ProjectRoleView;
+  initial?: { from: string; to: string };
+  initialError?: string | null;
+  onSave: (from: string, to: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [from, setFrom] = useState(initial?.from ?? '');
+  const [to, setTo] = useState(initial?.to ?? '');
+  const [error, setError] = useState<string | null>(initialError);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    const refused = roleAbsenceFormError(from, to);
+    if (refused) {
+      setError(refused);
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await onSave(from, to);
+      onClose();
+    } catch (e) {
+      setError(toApiError(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title="Absence du titulaire"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" type="submit" form="role-absence-form" disabled={busy}>
+            Enregistrer
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="role-absence-form"
+        data-role-absence="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <p>
+          Absence de {role.person} (rôle « {role.label} »), dates comprises.
+        </p>
+        <p className="small muted">Les délégataires sont ceux que la méthode prévoit pour ce rôle, relevés à l’enregistrement ; aucun motif n’est demandé.</p>
+        <FormField label="Du" htmlFor="role-absence-from" required>
+          <input id="role-absence-from" type="date" min="2000-01-01" max="2999-12-31" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </FormField>
+        <FormField label="Au" htmlFor="role-absence-to" required>
+          <input id="role-absence-to" type="date" min="2000-01-01" max="2999-12-31" value={to} onChange={(e) => setTo(e.target.value)} />
+        </FormField>
+        <ErrorBanner error={error ? { message: error } : null} />
+      </form>
+    </Modal>
   );
 }
 
