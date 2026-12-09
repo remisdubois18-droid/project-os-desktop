@@ -13,7 +13,7 @@
  * Aucune écriture dans l'espace : la trace `dossier.exported` est posée par le gestionnaire (`index.ts`).
  */
 import { createHash } from 'node:crypto';
-import { closeSync, openSync } from 'node:fs';
+import { closeSync, constants as fsConstants, fstatSync, openSync } from 'node:fs';
 import type { ProjectDossierResult } from '../../../core/contracts/api/backup';
 import type { DocReviewList } from '../../../core/contracts/api/docReviews';
 import type { DocumentSummary } from '../../../core/contracts/api/documents';
@@ -78,6 +78,9 @@ interface PlannedPiece {
   entry: string;
   /** `null` : à copier (l'empreinte lue pendant la copie dira `copied` ou `altered-copied`). */
   before: DossierPieceState | null;
+  /** Racine de la pièce (dossier partagé ou dossier de l'espace) et préfixe de son chemin relatif, pour le relevé juste avant la copie. */
+  root: string;
+  rootPrefix: string;
   state: DossierPieceState;
 }
 
@@ -106,10 +109,22 @@ function pieceStateBeforeCopy(root: string, rootPrefix: string, relativePath: st
   if (state === 'missing') return 'missing';
   if (state === 'inaccessible') return 'unverified';
   if (state === 'modified') return 'altered';
+  // Ouverture d'essai sans suivre de lien là où le système l'offre (`O_NOFOLLOW`, absent sous Windows) : un lien posé depuis le
+  // relevé est refusé ; le descripteur doit désigner un fichier ordinaire de la taille enregistrée.
+  let fd: number;
   try {
-    closeSync(openSync(absolutePath, 'r'));
+    fd = openSync(absolutePath, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
   } catch {
     return 'unverified';
+  }
+  try {
+    const st = fstatSync(fd);
+    if (!st.isFile()) return 'unverified';
+    if (st.size !== size) return 'altered';
+  } catch {
+    return 'unverified';
+  } finally {
+    closeSync(fd);
   }
   return null;
 }
@@ -117,8 +132,9 @@ function pieceStateBeforeCopy(root: string, rootPrefix: string, relativePath: st
 /** Racine lisible (dossier partagé ou dossier de l'espace) : sinon, rien n'est prouvé absent et tout y est « non vérifié ». */
 function rootReadable(root: string): boolean {
   try {
-    const st = lstatOrNull(root);
-    return st !== null && st.isDirectory();
+    // Même règle que le diagnostic des pièces de x-b1 : une racine présente (dossier, ou lien ou jonction réglés comme dossier
+    // partagé) est lue ; absente ou illisible, rien n'est prouvé absent.
+    return lstatOrNull(root) !== null;
   } catch {
     return false;
   }
@@ -154,6 +170,9 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   // 1. Données du projet : la règle unique du fichier du projet ; les libellés de l'écran par les lectures existantes.
   const detail = await ctx.app.call('projects.get', { id: projectId });
   const project = detail.project;
+  if (project.copy) {
+    throw new PosError('VALIDATION', 'Une copie partielle reçue du point se consulte seulement : son dossier ne s’exporte pas depuis ce poste.', { projectId });
+  }
   if (project.deletedAt) {
     throw new PosError('VALIDATION', 'Ce projet est à la corbeille : restaurez-le avant d’exporter son dossier.', { projectId });
   }
@@ -223,6 +242,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         sha256: String(v.sha256),
         entry: pieceEntryName(folders.get(doc.id)!, Number(v.version), String(v.file_name)),
         before,
+        root,
+        rootPrefix: inShared ? DOCUMENTS_FILES_PREFIX : '',
         state: before ?? 'copied',
       });
     }
@@ -299,8 +320,23 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         // Annulation entre deux pièces : rien de partiel ne reste (le temporaire est retiré par `streamExportFile`).
         throwIfAborted(ctl);
         if (p.before !== null || p.absolutePath === null) continue;
+        // Relevé de nouveau juste avant la copie : une pièce retirée, changée ou devenue un lien depuis le premier relevé est dite,
+        // sans refus de l'export et sans entrée écrite.
+        const again = pieceStateBeforeCopy(p.root, p.rootPrefix, p.relativePath, p.absolutePath, p.size);
+        if (again !== null) {
+          p.state = again;
+          doneBytes += p.size;
+          continue;
+        }
         const hash = createHash('sha256');
-        await drive(p.entry, { kind: 'file', path: p.absolutePath, size: p.size }, (c) => hash.update(c));
+        try {
+          await drive(p.entry, { kind: 'file', path: p.absolutePath, size: p.size }, (c) => hash.update(c));
+        } catch (e) {
+          if (PosError.is(e) && e.code === 'CANCELLED') throw e;
+          // Lecture interrompue au milieu d'une pièce (partage coupé, fichier changé pendant la copie) : l'entrée est déjà commencée
+          // dans l'archive écrite en flux ; rien n'est gardé, la phrase le dit pour le dossier.
+          throw new PosError('VALIDATION', `La pièce « ${p.fileName} » (version ${p.version}) a changé ou est devenue illisible pendant l’écriture du dossier : rien n’a été écrit. Recommencez l’export.`, { entry: p.entry });
+        }
         // Même taille, autre empreinte (vue à l'écriture) : copiée, marquée ; ne vaut pas preuve.
         p.state = hash.digest('hex') === p.sha256 ? 'copied' : 'altered-copied';
       }
@@ -308,7 +344,12 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
 
       progress(DOSSIER_PHASES.journal, 0, 0, DOSSIER_ENTRIES.journal);
       const kindLabel = (k: string) => ENTITY_KIND_LABELS[k] ?? k;
-      await drive(DOSSIER_ENTRIES.journal, { kind: 'buffer', data: Buffer.from(dossierJournalCsv(events, kindLabel), 'utf8') });
+      // Élément d'un événement : référence et titre de l'objet collecté (« A-3 Réserver le camion »), sinon rien.
+      const subject = (ev: DossierEvent) => {
+        const it = items.get(ev.entityId);
+        return it ? `${str(it.ref) ?? ''} ${str(it.title) ?? ''}`.trim() : '';
+      };
+      await drive(DOSSIER_ENTRIES.journal, { kind: 'buffer', data: Buffer.from(dossierJournalCsv(events, kindLabel, subject), 'utf8') });
       throwIfAborted(ctl);
 
       progress(DOSSIER_PHASES.index, 0, 0, DOSSIER_ENTRIES.index);

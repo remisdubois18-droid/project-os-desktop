@@ -24,11 +24,11 @@ import { cancelledMessage, isCancelled } from './common';
 
 export const DOSSIER_METHOD = 'backup.exportProjectDossier' as const;
 
-/** Projets proposés : ceux de l'espace hors corbeille, par nom. */
+/** Projets proposés : ceux de l'espace hors corbeille et hors copies partielles reçues du point, par nom. */
 export function dossierProjectChoices(list: readonly ProjectSummary[] | null | undefined): { id: string; name: string }[] {
   if (!Array.isArray(list)) return [];
   return list
-    .filter((p) => !p.deletedAt)
+    .filter((p) => !p.deletedAt && !p.copy)
     .map((p) => ({ id: p.id, name: p.name }))
     .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true }));
 }
@@ -161,11 +161,11 @@ export function ProjectDossierCard({ busy, account }: { busy: boolean; account: 
         <>
           <div className="form-field">
             <label htmlFor="backup-dossier-pw">Mot de passe du dossier</label>
-            <input id="backup-dossier-pw" type="password" autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <input id="backup-dossier-pw" type="password" autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} disabled={active} />
           </div>
           <div className="form-field">
             <label htmlFor="backup-dossier-pw2">Confirmer le mot de passe du dossier</label>
-            <input id="backup-dossier-pw2" type="password" autoComplete="off" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+            <input id="backup-dossier-pw2" type="password" autoComplete="off" value={pw2} onChange={(e) => setPw2(e.target.value)} disabled={active} />
           </div>
           {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
           <p className="muted small">8 caractères minimum ; sans ce mot de passe le dossier est illisible, aucune récupération possible.</p>

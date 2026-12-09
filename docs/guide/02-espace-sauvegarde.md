@@ -377,6 +377,8 @@ dans `dossier.json`).
 **Pièce en panne.** Une pièce introuvable, d’une autre taille, illisible ou remplacée par un lien n’est pas copiée ;
 l’export se fait quand même et l’index la cite dans « Pièces manquantes ou différentes ». Une pièce de même taille mais
 d’un autre contenu est copiée et marquée « autre contenu que la version enregistrée : ne vaut pas preuve ».
+Si une pièce change ou devient illisible pendant sa propre copie (dossier partagé coupé à cet instant), l’export
+s’arrête sans rien laisser et le message nomme la pièce : recommencez.
 
 Si l’application s’arrête brutalement pendant l’écriture d’un dossier en clair, un fichier temporaire en clair dont
 le nom finit par « .project-os-tmp » peut rester dans le dossier choisi : supprimez-le. Le format est décrit dans

@@ -93,12 +93,12 @@ describe('index.html du dossier', () => {
 
   it('ligne de visa égale à visaLine(...), visa attendu, état du circuit', () => {
     const html = dossierIndexHtml(input());
-    const expected = visaLine({ name: 'Marie Martin', verdict: 'favorable', inscribed: true, source: 'courriel <du> 3 décembre', byName: 'Claire', date: formatDateFr('2026-12-03'), team: false });
+    const expected = visaLine({ name: 'Marie Martin', verdict: 'favorable', inscribed: true, source: 'courriel <du> 3 décembre', byName: 'Claire', date: `${formatDateFr('2026-12-03')} (UTC)`, team: false });
     expect(html).toContain(escapeXml(expected));
     expect(html).toContain('Lucie : visa attendu');
     expect(html).toContain('Version 2 — Circuit ouvert');
     const team = dossierIndexHtml(input({ team: true }));
-    expect(team).toContain(escapeXml(visaLine({ name: 'Marie Martin', verdict: 'favorable', inscribed: true, source: 'courriel <du> 3 décembre', byName: 'Claire', date: formatDateFr('2026-12-03'), team: true })));
+    expect(team).toContain(escapeXml(visaLine({ name: 'Marie Martin', verdict: 'favorable', inscribed: true, source: 'courriel <du> 3 décembre', byName: 'Claire', date: `${formatDateFr('2026-12-03')} (UTC)`, team: true })));
   });
 
   it('versions, empreintes, sources, et « Pièces manquantes ou différentes »', () => {
@@ -154,14 +154,14 @@ describe('journal.csv', () => {
       { at: '2026-11-03T10:00:00.000Z', actorName: 'Claire', entityKind: 'item', entityId: 'i1', action: 'created', changes: [], data: null },
       { at: '2026-11-04T10:00:00.000Z', actorName: '=HYPERLINK("x")', entityKind: 'document_review', entityId: 'r1', action: 'docReview.visaInscribed', changes: [{ field: 'verdict', before: null, after: 'favorable' }], data: { summary: 'Visa reçu' } },
     ];
-    const csv = dossierJournalCsv(events, (k) => (k === 'item' ? 'Élément' : k === 'document_review' ? 'Visa d’un document' : k));
+    const csv = dossierJournalCsv(events, (k) => (k === 'item' ? 'Élément' : k === 'document_review' ? 'Visa d’un document' : k), (ev) => (ev.entityId === 'i1' ? 'A-1 Réserver le camion' : ''));
     expect(csv.startsWith(CSV_BOM)).toBe(true);
     const expected =
       CSV_BOM +
       csvLines([
         DOSSIER_JOURNAL_HEADER,
-        [1, events[0]!.at, 'Claire', 'Élément', journalActionText('created', 'item', []), '', '', 'i1', 'created'],
-        [2, events[1]!.at, '=HYPERLINK("x")', 'Visa d’un document', journalActionText('docReview.visaInscribed', 'document_review', events[1]!.changes), 'verdict : (vide) → favorable', JSON.stringify({ summary: 'Visa reçu' }), 'r1', 'docReview.visaInscribed'],
+        [1, events[0]!.at, 'Claire', 'Élément', 'A-1 Réserver le camion', journalActionText('created', 'item', []), '', '', 'i1', 'created'],
+        [2, events[1]!.at, '=HYPERLINK("x")', 'Visa d’un document', '', journalActionText('docReview.visaInscribed', 'document_review', events[1]!.changes), 'verdict : (vide) → favorable', JSON.stringify({ summary: 'Visa reçu' }), 'r1', 'docReview.visaInscribed'],
       ]);
     expect(csv).toBe(expected);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);

@@ -12,13 +12,15 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { decryptPayload, peekPosencHeader } from '../../src/backend/modules/backup/crypto';
 import { stationDataOf } from '../../src/backend/modules/sync/station';
-import { DOSSIER_PHASES, reviewerLine } from '../../src/core/backup/dossier';
+import { DOSSIER_PHASES } from '../../src/core/backup/dossier';
+import { formatDateFr } from '../../src/core/domain/dates';
+import { visaLine } from '../../src/core/doc-reviews';
 import { escapeXml } from '../../src/core/documents/xml';
 import { OLD_CITATION, SPOKEN_TEXT, MAIL_SUBJECT, poste, seedDemenagement, seedExtras, sql, testEnv, type TestEnv } from './f1a-montage';
 
@@ -193,8 +195,9 @@ describe('s36a1 : exporter le dossier complet d’un projet', () => {
     expect(rows).toHaveLength(evTable.rows.length);
     expect(rows).toHaveLength(clear.counts.events);
     const otherIds = new Set(sql<{ id: string }>(app, 'SELECT id FROM items WHERE project_id = ?', seed.otherId).map((r) => r.id));
-    expect(rows.some((r) => otherIds.has(r[7]!))).toBe(false);
-    expect(rows.map((r) => r[4])).toContain('Création');
+    expect(rows.some((r) => otherIds.has(r[8]!))).toBe(false);
+    expect(rows.map((r) => r[5])).toContain('Création');
+    expect(rows.map((r) => r[4])).toContain(`${hostile.item.ref} <script>alert("x")</script> & « Bail »`);
 
     // Index : textes échappés, aucun script, liens vers les entrées seulement ; visa = `visaLine` ; pièces en panne dites.
     const html = z.text['index.html']!;
@@ -203,8 +206,9 @@ describe('s36a1 : exporter le dossier complet d’un projet', () => {
     for (const href of [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]!)) expect(Object.keys(z.entries), href).toContain(href.replace(/&amp;/g, '&'));
     const list = await call('docReview.list', { documentId: plan.item.id });
     const marie = list.circuits[0].reviewers[0];
-    const expected = reviewerLine({ name: marie.name, verdict: marie.verdict, inscribed: marie.inscribed, source: marie.source, byName: marie.givenByName, givenAt: marie.givenAt }, list.team);
-    expect(expected).toMatch(/^Visa de Marie Martin : Favorable, inscrit sur ce poste par Claire \(nom du profil\) le \d\d\/\d\d\/\d{4}, source : courriel du 3 décembre$/);
+    // Texte attendu calculé par `visaLine` (jamais écrit en dur : J4 peut changer la phrase) ; date du visa au jour UTC, dite comme telle.
+    const expected = visaLine({ name: marie.name, verdict: marie.verdict, inscribed: marie.inscribed, source: marie.source, byName: marie.givenByName, date: `${formatDateFr(marie.givenAt.slice(0, 10))} (UTC)`, team: list.team });
+    expect(expected).toMatch(/^Visa de Marie Martin : Favorable, inscrit sur ce poste par Claire \(nom du profil\) le \d\d\/\d\d\/\d{4} \(UTC\), source : courriel du 3 décembre$/);
     expect(html).toContain(escapeXml(expected));
     expect(html).toContain('Lucie : visa attendu');
     expect(html).toContain('Ce qui n’est pas dans ce dossier');
@@ -230,6 +234,7 @@ describe('s36a1 : exporter le dossier complet d’un projet', () => {
     const base = { projectId: seed.projectId };
     expect(await failure(call('backup.exportProjectDossier', { ...base, destination: join(out, 'a.zip') }))).toMatchObject({ code: 'VALIDATION' });
     expect(await failure(call('backup.exportProjectDossier', { ...base, destination: join(out, 'a.zip'), plain: true, password: PASSWORD }))).toMatchObject({ code: 'VALIDATION' });
+    expect(await failure(call('backup.exportProjectDossier', { ...base, destination: join(out, 'chiffre.ZIP'), password: PASSWORD }))).toMatchObject({ code: 'VALIDATION' });
     for (const name of ['a.posdossier', 'a.POSEXPORT', 'a.posbackup']) {
       expect(await failure(call('backup.exportProjectDossier', { ...base, destination: join(out, name), plain: true })), name).toMatchObject({ code: 'VALIDATION' });
     }
@@ -247,6 +252,43 @@ describe('s36a1 : exporter le dossier complet d’un projet', () => {
     expect((await call('projects.list', { deleted: 'only' })).map((x: { id: string }) => x.id)).toContain(seed.otherId);
     expect(await failure(call('backup.exportProjectDossier', { projectId: seed.otherId, destination: join(out, 'corbeille.zip'), plain: true }))).toMatchObject({ code: 'VALIDATION' });
     expect(existsSync(join(out, 'corbeille.zip'))).toBe(false);
+  }, 180_000);
+
+  it('lien sur un dossier du chemin : non vérifiée, jamais suivi ; dossier partagé injoignable : tout « non vérifié », jamais « introuvable »', async () => {
+    env = testEnv();
+    const { app } = await poste(env, 'Claire');
+    const call = app.call.bind(app) as (m: string, p?: unknown) => Promise<any>;
+    const share = join(env.root, 'Partage');
+    mkdirSync(share, { recursive: true });
+    await call('documents.setFolder', { folderPath: share });
+    const project = await call('projects.create', { name: 'Intranet', methodKey: 'exemple.demenagement' });
+    const src = join(env.root, 'src');
+    mkdirSync(src, { recursive: true });
+    const mk = async (title: string, text: string) => {
+      const f = join(src, `${sha(title).slice(0, 8)}.txt`);
+      writeFileSync(f, text);
+      const d = await call('documents.importFile', { projectId: project.id, typeKey: 'document', sourcePath: f, title });
+      return (await call('documents.get', { documentId: d.item.id })) as { item: { id: string }; versions: { absolutePath: string }[] };
+    };
+    const linkedDir = await mk('Pièce derrière un dossier lié', 'Contenu lié\n');
+    const normal = await mk('Pièce ordinaire', 'Contenu ordinaire\n');
+    // Le dossier de la pièce est déplacé hors du partage et remplacé par un lien (jonction) vers lui.
+    const pieceDir = join(linkedDir.versions[0]!.absolutePath, '..');
+    const moved = join(env.root, 'ailleurs');
+    renameSync(pieceDir, moved);
+    symlinkSync(moved, pieceDir);
+    const out = join(env.root, 'sorties');
+    mkdirSync(out, { recursive: true });
+    const r1 = await call('backup.exportProjectDossier', { projectId: project.id, destination: join(out, 'lien.zip'), plain: true });
+    const d1 = JSON.parse(readZip(r1.path).text['dossier.json']!);
+    const st = (d: { pieces: { documentId: string; state: string }[] }, id: string) => d.pieces.find((p) => p.documentId === id)!.state;
+    expect([st(d1, linkedDir.item.id), st(d1, normal.item.id)]).toEqual(['unverified', 'copied']);
+    expect(readFileSync(r1.path).includes(Buffer.from('Contenu lié'))).toBe(false);
+    // Dossier partagé injoignable (lecteur réseau coupé) : rien n'est prouvé absent.
+    renameSync(share, `${share}-coupe`);
+    const r2 = await call('backup.exportProjectDossier', { projectId: project.id, destination: join(out, 'coupe.zip'), plain: true });
+    expect(r2.counts).toMatchObject({ versions: 2, pieces: 0, missing: 0, unverified: 2 });
+    expect(readZip(r2.path).bad).toBeNull();
   }, 180_000);
 
   it('annulation entre deux pièces : rien à la destination, aucun temporaire, aucune trace', async () => {
