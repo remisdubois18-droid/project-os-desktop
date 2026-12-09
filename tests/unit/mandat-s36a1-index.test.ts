@@ -22,6 +22,7 @@ import { visaLine } from '../../src/core/doc-reviews';
 import { PRINT_CSP } from '../../src/core/documents/print-html';
 import { escapeXml } from '../../src/core/documents/xml';
 import { journalActionText } from '../../src/core/journal/action-labels';
+import { notCarriedText } from '../../src/core/domain/sharing-text';
 
 const HOSTILE = '<script>alert("x")</script> & « Bail » <img src=x onerror=alert(1)>';
 
@@ -108,9 +109,14 @@ describe('index.html du dossier', () => {
     expect(html).toContain('rédigée');
     expect(html).toContain('générée');
     const problems = html.slice(html.indexOf('id="pieces-problemes"'));
-    expect(problems).toContain('version 3 : introuvable : non copiée');
-    expect(problems).toContain('version 2 : autre contenu que la version enregistrée : ne vaut pas preuve');
-    expect(problems).not.toContain('version 1 :');
+    expect(problems).toContain('version 3, introuvable, non copiée');
+    expect(problems).toContain('version 2, autre contenu que la version enregistrée, ne vaut pas preuve');
+    expect(problems).not.toContain('version 1,');
+    // Une ligne ne porte jamais deux fois « : » ; l'état à vérifier est dit par ses mots, en gras, pas seulement par la couleur.
+    for (const li of problems.match(/<li>[^<]*<\/li>/g) ?? []) expect(li.split(' : ').length, li).toBeLessThanOrEqual(2);
+    expect(html).toContain('<strong class="warn">À vérifier, introuvable, non copiée</strong>');
+    expect(html).toContain('<strong class="warn">À vérifier, autre contenu que la version enregistrée, ne vaut pas preuve</strong>');
+    expect(html).toContain('conforme, empreinte vérifiée');
     const none = dossierIndexHtml(input({ documents: [{ ...input().documents[0]!, versions: [input().documents[0]!.versions[0]!] }] }));
     expect(none.slice(none.indexOf('id="pieces-problemes"'))).toContain('Aucune : chaque pièce a l’empreinte de sa version enregistrée.');
   });
@@ -123,7 +129,13 @@ describe('index.html du dossier', () => {
     expect(section).toContain('<td>Transcriptions et extraits parlés (propres au poste)</td><td>0</td>');
     expect(section).toContain('<td>Brouillons de compte rendu qui reprennent du texte parlé</td><td>1</td>');
     expect(section).toContain('Pièces jointes des cartes');
-    expect(section).toContain('<td>Données propres au poste (autre_table)</td><td>4</td>');
+    // Autre donnée du poste : la phrase du fichier du projet (`notCarriedText`), jamais le nom de la table.
+    expect(section).toContain(`<td>${escapeXml(notCarriedText('station:autre_table', 4))}</td><td></td>`);
+    expect(section).not.toContain('autre_table');
+    // Table non classée : phrase générique, sans nombre (le décompte porte sur toute la table, pas sur le projet).
+    const unclassified = dossierNotCarriedLines({ 'unclassified:table_inconnue': 999 });
+    expect(unclassified.at(-1)).toEqual({ label: 'Des données que cette version du logiciel ne sait pas rattacher à un projet ne sont pas reprises.', count: null });
+    expect(JSON.stringify(unclassified)).not.toContain('999');
     expect(html).toContain('820 événements');
   });
 

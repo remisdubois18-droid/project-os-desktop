@@ -340,9 +340,11 @@ L’export du journal en CSV est décrit au [chapitre 14](14-historique.md).
 Pour remettre à un auditeur ou à un tiers le dossier complet d’**un** projet : ses documents et **toutes leurs
 versions** avec leur pièce (y compris celles rangées dans le dossier partagé de l’entreprise), les visas, le journal du
 projet et un index lisible sans Project OS. Menu **Sauvegarde et restauration**, carte **Exporter le dossier d’un
-projet**, sous « Exporter les données » ; la carte n’est montrée qu’avec le droit d’exporter les données de l’espace.
+projet**, sous « Exporter les données ». En espace d’équipe, la carte n’est montrée qu’au compte qui a le droit
+« Exporter le dossier d’un projet » (administration de l’espace, comme « Exporter toutes les données ») ; sur un poste
+seul, elle est toujours montrée.
 
-1. Choisissez le projet dans la liste (les projets à la corbeille n’y sont pas ; un projet prêté ou donné peut être
+1. Choisissez le projet dans la liste (les projets à la corbeille et les copies partielles en lecture seule n’y sont pas ; un projet prêté ou donné peut être
    exporté, l’index le dit).
 2. **Forme du dossier** :
    - **Dossier chiffré par un mot de passe (recommandé, choisi au départ)** : saisissez le **mot de passe du dossier**
@@ -366,7 +368,8 @@ dans l’historique du projet.
 chaque pièce, lignes de visa, lien « Ouvrir la pièce », lien vers `journal.csv` (à ouvrir dans un tableur). Pour
 vérifier une pièce : `certutil -hashfile <pièce> SHA256`, puis comparez avec l’empreinte de l’index. Un dossier
 chiffré ne se lit pas encore dans Project OS sur un autre poste : remettez la forme en clair à une personne qui n’a pas
-Project OS.
+Project OS. Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un
+fichier ordinaire, hors de l’index, avec le logiciel du poste du tiers.
 
 **Ce qui n’est pas dans le dossier** (l’index le compte, section « Ce qui n’est pas dans ce dossier ») : le son des
 réunions, les transcriptions, les brouillons de compte rendu qui reprennent du texte parlé, la messagerie du projet, les
@@ -376,7 +379,7 @@ dans `dossier.json`).
 
 **Pièce en panne.** Une pièce introuvable, d’une autre taille, illisible ou remplacée par un lien n’est pas copiée ;
 l’export se fait quand même et l’index la cite dans « Pièces manquantes ou différentes ». Une pièce de même taille mais
-d’un autre contenu est copiée et marquée « autre contenu que la version enregistrée : ne vaut pas preuve ».
+d’un autre contenu est copiée et marquée « autre contenu que la version enregistrée, ne vaut pas preuve ».
 Si une pièce change ou devient illisible pendant sa propre copie (dossier partagé coupé à cet instant), l’export
 s’arrête sans rien laisser et le message nomme la pièce : recommencez.
 

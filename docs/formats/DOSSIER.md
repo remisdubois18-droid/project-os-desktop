@@ -44,7 +44,7 @@ pour la forme en clair).
 | `appVersion` | version du logiciel |
 | `encrypted` | forme choisie |
 | `workspace` | `{ id, name }` de l'espace |
-| `project` | `{ id, name, code, methodKey, methodVersion, status, relay }` ; `relay` : « prêté à … jusqu'au … », « donné à … », ou `null` |
+| `project` | `{ id, name, code, methodKey, methodVersion, status, relay }` ; `relay` : « prêté à … jusqu'au … », « donné à … », ou `null`. **Seule exception** à « aucune table propre au poste » : cette phrase vient de `project_relays` (table propre au poste, lue par `projectfile.relays`) ; seuls le sens du relais, le nom de l'autre personne et la date de fin sont repris, en texte |
 | `method` | version de méthode épinglée par le projet : `{ key, version, definition }` (« project-os/method ») |
 | `pieces` | une ligne par version de document : `{ documentId, versionId, version, fileName, entry, size, sha256, state }` ; `entry` est `null` si la pièce n'est pas dans l'archive ; `sha256` et `size` sont ceux de la version enregistrée |
 | `notCarried` | ce qui n'est pas repris, en nombres (voir plus bas) |
@@ -55,7 +55,7 @@ pour la forme en clair).
 | État | Sens | Dans l'archive |
 |---|---|---|
 | `copied` | empreinte lue pendant la copie égale à celle de la version enregistrée | oui |
-| `altered-copied` | même taille, autre empreinte (vue à l'écriture) : « autre contenu que la version enregistrée : ne vaut pas preuve » | oui |
+| `altered-copied` | même taille, autre empreinte (vue à l'écriture) : « autre contenu que la version enregistrée, ne vaut pas preuve » | oui |
 | `altered` | autre taille que la version enregistrée | non |
 | `missing` | introuvable | non |
 | `unverified` | lecture impossible (accès refusé, dossier partagé injoignable) ou lien / jonction sur le chemin, **jamais suivi** | non |
@@ -94,9 +94,11 @@ Non repris (comptés dans `notCarried` et dans l'index, section « Ce qui n'est 
 Une proposition tirée d'un enregistrement garde une mention neutre à la place de la citation, jusque dans les événements
 (règle de `collectProject`) : ni `dossier.json` ni `journal.csv` ni l'index ne la reproduisent.
 
-**Notes de réunion privées (D-299).** La marque « privée » n'existe pas encore (tranche r3-avant, dans une table propre au
-poste). La règle « aucune table propre au poste » du dossier l'exclura d'avance ; une note privée n'entre jamais dans un
-dossier.
+**Notes de réunion privées (D-299).** La marque « privée » n'existe pas encore (tranche r3-avant). Une note privée n'entrera
+jamais dans un dossier **si r3-avant range le texte de la note privée dans une table propre au poste** (la règle « aucune
+table propre au poste » l'exclut alors sans changer ce code). Si seule la marque y était rangée et que le texte restait dans
+une table de réunion reprise, il faudrait l'exclure dans `collectProject` (fichier du projet et dossier) ; un essai de garde est
+à poser avec r3-avant.
 
 ## Lecture par un tiers
 
@@ -107,3 +109,12 @@ chiffré sur un autre poste est prévue par la tranche s36a2.
 
 À qualifier sous Windows (Q12) : Explorateur (« Extraire tout », noms, ZIP64, descripteurs de données), chemins longs,
 ouverture d'`index.html` et des pièces dans Edge et Office, `certutil`.
+
+## Limites connues
+
+- Un lien posé sur le chemin d'une pièce entre son dernier relevé (ouverture d'essai avec `O_NOFOLLOW`) et son ouverture par
+  `StreamZipWriter` (par le chemin) serait suivi ; sous Windows, `O_NOFOLLOW` n'existe pas. La pièce serait marquée « autre
+  contenu » si son empreinte diffère.
+- Sous Windows, un nom terminé par un point ou une espace (« dossier.posdossier. ») échappe au refus d'une extension chiffrée
+  pour la forme en clair, puis le système retire ce point : même limite que l'export des données (`backup.exportData`).
+
