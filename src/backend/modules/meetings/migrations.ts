@@ -166,4 +166,16 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0006_minutes_generated_base',
+    description: 'Mandat D-288, r1-regen : texte de la dernière génération du brouillon de compte rendu (base de la régénération qui garde les corrections)',
+    up(db) {
+      db.exec(`
+        -- Texte de la dernière génération, écrit dans la même transaction que le brouillon, avant toute correction ;
+        -- NULL : brouillon ancien, régénéré comme avant (tout est remplacé). Table répliquée : la valeur voyage avec
+        -- l'opération (paramètres transportés). Les versions publiées (meeting_minutes) ne sont pas touchées.
+        ALTER TABLE meeting_minutes_drafts ADD COLUMN generated_sections TEXT;
+      `);
+    },
+  },
 ];
