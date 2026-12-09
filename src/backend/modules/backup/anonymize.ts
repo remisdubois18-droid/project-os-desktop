@@ -16,6 +16,10 @@
  * - noms « orphelins » : valeurs des colonnes et champs dédiés aux personnes (`*_by`, `by_name`,
  *   `meeting_participants.name`, champs `person` des objets, du projet et des propositions…) qui ne
  *   correspondent à aucun compte connu (participant extérieur, nom saisi librement) ;
+ * - intervenants d'une transcription (`recording_transcripts.segments[].speaker`, balise `<v Nom>` d'un VTT importé ;
+ *   `PERSON_NAME_JSON_COLUMNS`, mandat D-288, anon-intervenants) : relevés comme des noms orphelins, donc remplacés aussi
+ *   dans les brouillons et les versions publiées du compte rendu ; un libellé n'est pas relevé (moins de deux lettres,
+ *   nombre, date, libellé générique d'un outil de réunion : « Intervenant 1 », « Speaker 2 », « Salle », « Hôte ») ;
  * - remplacement ensuite générique : dans tout le document, chaque occurrence d'un identifiant ou
  *   d'un nom connu des autres comptes est remplacée par son pseudonyme (y compris dans les textes
  *   libres : transcriptions, citations, motifs, valeurs JSON des tables ligne à ligne).
@@ -232,6 +236,22 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
  */
 export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   recording_transcripts: { segments: 'speaker' },
+};
+
+/**
+ * Libellés génériques des outils de réunion (Teams, Zoom, Meet, Webex…), en français et en anglais, seuls ou suivis d'un
+ * numéro ou d'une lettre (« Intervenant 1 », « Speaker 2 », « Salle », « Hôte », « Guest B ») : ce ne sont pas des noms.
+ */
+const GENERIC_SPEAKER_LABEL =
+  /^(?:intervenant|intervenante|participant|participante|orateur|oratrice|locuteur|locutrice|interlocuteur|interlocutrice|invité|invitée|hôte|hote|co-hôte|co-hote|organisateur|organisatrice|présentateur|présentatrice|presentateur|presentatrice|animateur|animatrice|salle|inconnu|inconnue|anonyme|utilisateur|utilisatrice|speaker|attendee|guest|host|co-host|cohost|organizer|organiser|presenter|moderator|room|unknown|anonymous|user|caller)(?:[\s_#.\-]*(?:\p{N}+|\p{L}))?$/iu;
+
+/**
+ * Intervenant d'une transcription qui n'est pas un nom (anon-intervenants, relance 1, R1) : moins de deux lettres
+ * (« 1 », « A », « B2 ») ou libellé générique d'un outil de réunion (`GENERIC_SPEAKER_LABEL`).
+ */
+const speakerLabel = (v: string): boolean => {
+  const t = v.trim();
+  return (t.match(/\p{L}/gu) ?? []).length < 2 || GENERIC_SPEAKER_LABEL.test(t);
 };
 
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */
@@ -784,18 +804,32 @@ export function buildExportAnonymizer(
     if (norm(v) === exporterName) return;
     named(v);
   };
+  // Nom rangé dans un JSON (historique, point figé, intervenant d'une transcription) : jamais un mot gardé (`columnOnlyWord` :
+  // « ? », « - »…), un nombre (`NUMERIC`) ni une date. Voir plus bas (v4-suites) pour les positions de l'historique.
+  const DATE_LIKE = /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+  const loggedName = (v: unknown): void => {
+    if (typeof v !== 'string') return;
+    const t = v.trim();
+    if (t === '' || columnOnlyWord(t) || NUMERIC.test(t) || DATE_LIKE.test(t)) return;
+    orphan(v);
+  };
   for (const t of data.tables) {
     for (const c of t.columns.filter((x) => PERSON_NAME_COLUMNS.has(x) || PERSON_NAME_TABLE_COLUMNS[t.name]?.has(x))) {
       for (const row of t.rows) orphan(row[c]);
     }
     // Même relevé pour une clé de personne dans les objets d'une liste JSON (`PERSON_NAME_JSON_COLUMNS`) ; un JSON illisible
-    // ou un objet sans cette clé ne relève rien.
+    // ou un objet sans cette clé ne relève rien. Anon-intervenants, relance 1 (R1) : un libellé n'est pas un nom — la valeur
+    // passe par la garde des noms rangés en JSON (`loggedName`), et un libellé de moins de deux lettres ou un libellé
+    // générique d'un outil de réunion (`speakerLabel`) n'est pas relevé.
     for (const [c, key] of Object.entries(PERSON_NAME_JSON_COLUMNS[t.name] ?? {})) {
       if (!t.columns.includes(c)) continue;
       for (const row of t.rows) {
         const list = parseStored(row[c]);
         if (!Array.isArray(list)) continue;
-        for (const el of list) if (el && typeof el === 'object') orphan((el as Record<string, unknown>)[key]);
+        for (const el of list) {
+          const v = el && typeof el === 'object' ? (el as Record<string, unknown>)[key] : undefined;
+          if (typeof v === 'string' && !speakerLabel(v)) loggedName(v);
+        }
       }
     }
   }
@@ -835,13 +869,7 @@ export function buildExportAnonymizer(
   // Relance 1 : n'y est relevée qu'une valeur d'un champ qui était de genre « personne » **à ce moment-là** (version de la méthode du
   // projet à la date du point, ou au rang de l'événement, relue dans les changements `methodVersion` de l'historique du projet ;
   // illisible : version courante), et jamais un mot gardé (`columnOnlyWord` : « ? », « - »…), un nombre (`NUMERIC`) ni une date.
-  const DATE_LIKE = /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
-  const loggedName = (v: unknown): void => {
-    if (typeof v !== 'string') return;
-    const t = v.trim();
-    if (t === '' || columnOnlyWord(t) || NUMERIC.test(t) || DATE_LIKE.test(t)) return;
-    orphan(v);
-  };
+  // (`DATE_LIKE` et `loggedName` sont déclarés plus haut, avant la boucle des colonnes de personnes, qui les emploie aussi.)
   const itemById = new Map(data.items.map((i) => [i.id, i] as const));
   const projectById = new Map(data.projects.map((p) => [p.id, p] as const));
   /** Changements de version de la méthode de chaque projet (migration, retour arrière), du plus récent au plus ancien. */
