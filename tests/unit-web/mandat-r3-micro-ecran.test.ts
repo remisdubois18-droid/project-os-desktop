@@ -53,7 +53,7 @@ describe('r3-micro — vue du test du micro', () => {
     const html = render(view);
     const text = strip(html);
     expect(text).toContain('Micro ouvert pour un test — rien n’est enregistré');
-    expect(html).toMatch(/role="meter"[^>]*aria-valuenow="30"[^>]*aria-valuetext="Bon"/);
+    expect(html).toMatch(/role="meter"[^>]*aria-valuenow="83"[^>]*aria-valuetext="Bon"/); // RMS 0,3 ≈ −10 dBFS sur l'échelle −60 à 0
     expect(html).toMatch(/<strong data-mic-level="bon">Bon<\/strong>/);
     expect(text).toContain('Niveau bon : votre voix est bien reçue.');
     expect(text).toContain('Arrêt automatique dans 12 secondes.');
@@ -73,7 +73,9 @@ describe('r3-micro — vue du test du micro', () => {
     );
     expect(microphoneRefusal({ name: 'NotFoundError' })).toBe('Aucun micro n’est branché ou reconnu sur ce poste.');
     expect(microphoneRefusal({ name: 'NotReadableError' })).toBe('Le micro ne répond pas ou est déjà utilisé par une autre application.');
-    expect(microphoneRefusal(new Error('bizarre'))).toBe('Micro indisponible : bizarre.');
+    // Repli : une phrase fixe, jamais le message brut du navigateur.
+    expect(microphoneRefusal(new Error('Could not start audio source'))).toBe('Le micro est indisponible sur ce poste : vérifiez qu’il est branché et autorisé, puis réessayez.');
+    expect(microphoneRefusal(undefined)).toBe('Le micro est indisponible sur ce poste : vérifiez qu’il est branché et autorisé, puis réessayez.');
   });
 });
 
@@ -272,6 +274,17 @@ describe('r3-micro — panneau Transcription, étape « Source du son »', () =>
     const step = html.slice(html.indexOf('data-step="source"'));
     expect(step).toMatch(/<button[^>]*>Tester le micro<\/button>/);
     expect(step).not.toMatch(/<button[^>]*disabled=""[^>]*>Tester le micro/);
+  });
+
+  it('relance 1 (R2) : compte sans droit et réunion annulée : bouton indisponible, et la raison dite', () => {
+    queue.results = [state([]), null, { prepare: false, notice: false, write: true, micTest: false }];
+    queue.index = 0;
+    const noRight = renderToStaticMarkup(h(TranscriptionPanel, { ctx: ctx() as never }));
+    expect(noRight).toMatch(/<button[^>]*disabled=""[^>]*>Tester le micro<\/button>/);
+    expect(strip(noRight)).toContain('Votre compte ne peut pas utiliser le micro pour cette réunion.');
+    const cancelled = panel([], { editable: false });
+    expect(cancelled).toMatch(/<button[^>]*disabled=""[^>]*>Tester le micro<\/button>/);
+    expect(strip(cancelled)).toContain('Réunion annulée : le test du micro est indisponible.');
   });
 
   it('pendant une capture (en cours ou en pause) : indisponible, et dit pourquoi ; projet clôturé : indisponible', () => {
