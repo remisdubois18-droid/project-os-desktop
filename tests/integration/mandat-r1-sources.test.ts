@@ -144,6 +144,18 @@ describe('RD-1e — import d’une transcription fournie par un tiers', () => {
     expect(JSON.parse(ev.data).summary).toBe('Transcription « copil-partenaire.vtt » importée (Teams, autorisée par Marie Martin (hôte))');
   });
 
+  it('l’espace se rouvre et se sauvegarde avec une transcription importée (aucun fichier exigé pour une ligne sans son)', async () => {
+    await granted();
+    const rec = await importVtt();
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: wsDir });
+    expect((await app.call('recordings.list', { meetingId }))[0]).toMatchObject({ id: rec.id, source: 'transcript', audioDeletedAt: null, audioDeletedBy: null });
+    const backup = join(root, 'sauvegarde.posbackup');
+    await app.call('backup.create', { destination: backup, password: 'mot-de-passe-fictif-1234' });
+    const seen = await app.call('backup.inspect', { path: backup, password: 'mot-de-passe-fictif-1234' });
+    expect(seen).toBeTruthy();
+  });
+
   it('provenance exigée ; fichier mal formé : refus qui nomme la ligne, rien d’ajouté', async () => {
     await granted();
     await expect(importVtt({ authorizedBy: '  ' })).rejects.toMatchObject({ code: 'VALIDATION' });

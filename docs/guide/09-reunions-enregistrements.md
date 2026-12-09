@@ -341,6 +341,33 @@ toujours possible ; l’historique des accords est conservé.
 Formats acceptés à l’import : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac, 500 Mo au plus. **Les fichiers .mp4
 (enregistrements de Teams ou de Zoom, par exemple) ne sont pas acceptés.**
 
+### Importer la transcription d’une séance organisée par un tiers
+
+Quand la séance est organisée par quelqu’un d’autre (un partenaire sur Teams, Zoom ou Meet, par exemple) et que son
+organisateur vous a remis la transcription, cliquez sur **Importer une transcription…** dans l’étape **Source du son**. Le
+dialogue demande :
+
+- le fichier (**Choisir le fichier…**) : .vtt, .srt ou .txt, codé en UTF-8, 10 Mio au plus ;
+- la **Plateforme** (Teams, Zoom, Meet ou autre) ;
+- **Autorisée par** : la personne qui a autorisé la collecte, par exemple l’hôte de la séance ;
+- la **Date de l’autorisation**, facultative.
+
+Le bouton **Importer** reste inactif tant que le fichier, la plateforme et « Autorisée par » manquent. L’accord
+d’enregistrement de la réunion est exigé comme pour un fichier audio (donné à ce premier geste si la case d’information est
+cochée). Project OS garde le texte et ses horodatages, **pas le fichier** : seuls son nom, sa taille et son empreinte sont
+notés. Un fichier mal formé est refusé dans le dialogue, qui reste ouvert, avec la ligne en cause (par exemple « Ligne 8 :
+horodatage illisible »), et rien n’est ajouté.
+
+La carte de l’enregistrement porte le badge **Transcription importée (sans son)** et sa provenance (« Teams — autorisée par
+Marie Martin (hôte) le 08/12/2026 »). Elle n’a pas d’étape **Transcrire** : il n’y a pas de son. L’intervenant n’est écrit
+devant un passage que lorsque le fichier le marque sans doute possible (balise `<v Nom>` d’un WebVTT, celle des exports de
+Teams) ; un nom écrit dans le texte (« Paul Durand: … », exports de Zoom) reste dans le texte tel quel, et aucun nom n’est
+deviné. Le texte suit la règle de conservation des **Transcriptions** ; il se corrige et sert au compte rendu comme une
+transcription faite sur ce poste. Un fichier .txt sans horodatage donne un seul passage « sans repère de temps ».
+
+> Essayé avec des fichiers fictifs seulement (façon Teams, façon Zoom, .srt, .txt). Aucun vrai fichier de Teams, de Zoom ni de
+> Meet n’a été importé.
+
 ![Notice, accord et audio importé (rubrique Enregistrements)](images/m04-enregistrement.webp)
 
 ### Capturer le micro — simulé seulement
@@ -348,6 +375,14 @@ Formats acceptés à l’import : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .we
 Dans le panneau **Transcription**, l’étape **Source du son** propose **Démarrer l’enregistrement** seulement si l’accord est en
 vigueur ou prêt à être donné (notice enregistrée et case cochée). Pendant la capture, « ● Enregistrement en cours » s’affiche,
 avec **Pause**, **Reprendre** et **Arrêter et conserver**. Un retrait d’accord arrête la capture.
+
+**Propos non recueillis.** Project OS note les moments où il n’a pas capté le son : une pause, l’arrêt du micro, une capture
+interrompue (fermeture ou arrêt brutal de l’application). Le panneau les liste pendant la capture, puis la carte de
+l’enregistrement : « Propos non recueillis de 10:12 à 10:19 (pause) », « Propos non recueillis à partir de 10:12 (capture
+interrompue) ». Quand l’heure n’est pas connue, la phrase dit la durée déjà enregistrée (« Propos non recueillis après 00:42:10
+d’enregistrement (capture interrompue) ») : aucune heure n’est inventée. Une capture faite avant cette version ne dit rien.
+L’heure d’une capture interrompue est celle de la dernière écriture de son fichier sur le disque. Le compte rendu ne reprend
+pas encore ces phrases.
 
 ![Capture en cours (source audio simulée ; capture antérieure au panneau « Transcription »)](images/m05-capture.webp)
 
@@ -397,6 +432,21 @@ La transcription est facultative et se fait **sur ce poste** : le son et le text
    reconnue ». Les valeurs enregistrées avec la transcription (moteur, modèle) sont dans le bloc replié **Détails techniques**.
 
 Aucun bouton ne corrige le texte dans cette version du panneau.
+
+### Ne pas garder le son
+
+Dans l’étape **Transcrire**, la case **Ne pas garder le son après la transcription** est **décochée** par défaut. Cochée, le son
+est supprimé du poste une fois le texte enregistré ; il est gardé si la transcription échoue, est annulée ou n’est pas
+conservée (accord retiré pendant l’envoi, par exemple). La carte dit alors **Son supprimé après la transcription** (et non
+« Audio supprimé (conservation) »), et le **Journal** garde « Son supprimé après la transcription (choix de la personne) ». Si le
+son de l’enregistrement est partagé avec l’équipe, la transcription avec cette case est refusée avant tout envoi : arrêtez
+d’abord le partage. Les sauvegardes déjà faites ne sont pas modifiées.
+
+### Compte rendu publié
+
+Dans **Réglages** (rubrique **Enregistrements**), sous les deux règles de conservation, une ligne en lecture dit : « Compte
+rendu publié : conservé, jamais supprimé par Project OS. Ses versions publiées sont figées. » Aucune durée ne se règle pour lui
+dans cette version.
 
 ### L’état du moteur et que faire s’il manque
 

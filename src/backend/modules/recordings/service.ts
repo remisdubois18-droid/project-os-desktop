@@ -659,12 +659,12 @@ export class RecordingService {
       sha256: r.sha256,
       createdAt: r.created_at,
       createdBy: r.created_by,
-      audioDeletedAt: r.audio_deleted_at,
+      audioDeletedAt: isTranscriptSource(r) ? null : r.audio_deleted_at,
       audioPurgePending: audioPurgePending(this.s, r.id),
       transcripts: this.transcripts(r.id),
       source: isTranscriptSource(r) ? 'transcript' : 'audio',
       gaps: this.recordingGaps(r.id),
-      audioDeletedBy: r.audio_deleted_at ? (r.retention_run_id ? 'retention' : 'after_transcription') : null,
+      audioDeletedBy: isTranscriptSource(r) || !r.audio_deleted_at ? null : r.retention_run_id ? 'retention' : 'after_transcription',
       provenance: isTranscriptSource(r) ? { platform: r.source_platform ?? '', authorizedBy: r.authorized_by ?? '', authorizedOn: r.authorized_on ?? null } : null,
     };
   }
@@ -1270,8 +1270,11 @@ export class RecordingService {
         throw new PosError('CONFLICT', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant l’import : rien n’a été enregistré.`);
       }
       this.s.db.run(
-        `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by, created_by_account_id, source_kind, source_platform, authorized_by, authorized_on)
-         VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, 'transcript', ?, ?, ?)`,
+        // Aucun son n'est conservé pour cette ligne : `audio_deleted_at` est posé dès l'import (marque interne, jamais
+        // montrée : `toSummary` rend `audioDeletedAt: null`). Ainsi le contrôle des fichiers conservés de l'espace
+        // (`workspace/integrity.ts`, ouverture et sauvegarde) n'exige aucun fichier pour ce chemin vide.
+        `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by, created_by_account_id, source_kind, source_platform, authorized_by, authorized_on, audio_deleted_at, audio_deleted_by)
+         VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, 'transcript', ?, ?, ?, ?, ?)`,
         id,
         m.id,
         m.projectId,
@@ -1286,6 +1289,8 @@ export class RecordingService {
         platform,
         authorizedBy,
         p.authorizedOn ?? null,
+        now,
+        'transcription importée (sans son)',
       );
       this.s.db.run(
         `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id)
