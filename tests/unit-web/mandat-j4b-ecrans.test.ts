@@ -93,6 +93,13 @@ describe('encart « Visas » : rôle au moment du visa (D-298), délégation (D-
   it('formulaire d’inscription : champ « Date du visa reçu », aujourd’hui par défaut ; refus dit dans le formulaire resté ouvert', () => {
     const draft = emptyVisaDraft(undefined, '2026-12-21');
     expect(draft.receivedOn).toBe('2026-12-21');
+    // Relance 2, R1 : visa reçu inscrit le jour même (21/12, aucune date déclarée) : le champ part du jour local de l'inscription.
+    const memeJour = luc({ receivedOn: undefined });
+    expect(emptyVisaDraft(memeJour, '2026-12-22').receivedOn).toBe('2026-12-21');
+    expect(receivedOnHint(memeJour)).toBe('date du visa reçu : 21/12/2026');
+    // Visa posé par un compte : aucune date de visa reçu.
+    expect(emptyVisaDraft(luc({ receivedOn: undefined, inscribed: false, accountId: 'acc' }), '2026-12-22').receivedOn).toBe('2026-12-22');
+    expect(receivedOnHint(luc({ receivedOn: undefined, inscribed: false }))).toBeNull();
     // Relance 1, R2 : changer un visa reçu daté du 19/12 part de sa date déclarée (corriger la source ne le sort pas de l'absence).
     expect(emptyVisaDraft(luc(), '2026-12-22').receivedOn).toBe('2026-12-19');
     expect(receivedOnHint(luc())).toBe('date du visa reçu : 19/12/2026');
