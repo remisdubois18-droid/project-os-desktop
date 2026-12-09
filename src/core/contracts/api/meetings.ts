@@ -32,6 +32,9 @@ import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_
  * - `free` : section libre, vide à la génération ;
  * - `items` : objets du projet d'un type donné reliés à la réunion (options `items` de la section).
  */
+/** Mandat D-288, r1-regen (ajout) : bornes du texte transporté par `meetings.generateMinutes` (tenues aussi à l'origine). */
+export const MINUTES_SECTION_BODY_MAX = 200_000;
+export const MINUTES_TRANSPORT_MAX_SECTIONS = 60;
 export const MINUTES_SECTION_KINDS = ['participants', 'agenda', 'facts', 'validated', 'pending', 'rejected', 'uncertain', 'free', 'items'] as const;
 export type MinutesSectionKind = (typeof MINUTES_SECTION_KINDS)[number];
 
@@ -205,6 +208,36 @@ export interface MinutesDraft {
   sourceFingerprint?: string | null | undefined;
   /** Vrai si les données de la réunion ont changé depuis la génération : régénérer avant de publier. */
   sourceChanged?: boolean | undefined;
+  /**
+   * Mandat D-288, r1-regen (RD-3g), ajout : vrai si le brouillon garde le texte de sa dernière génération (base de la fusion
+   * de régénération) ; faux ou absent : brouillon ancien, régénéré comme avant (tout est remplacé).
+   */
+  regenerationBase?: boolean | undefined;
+  /**
+   * Mandat D-288, r1-regen, ajout : résultat de la dernière régénération fusionnée, rendu par `meetings.generateMinutes`
+   * seulement (clés de section). `kept` : correction gardée ; `merged` : correction et nouveau texte fusionnés ; `taken` :
+   * section reprise de la réunion ; `added` : section nouvelle ; `removed` : section retirée.
+   */
+  regeneration?: MinutesRegeneration | undefined;
+}
+
+/** Mandat D-288, r1-regen : bilan d'une régénération fusionnée (clés de section). */
+export interface MinutesRegeneration {
+  kept: string[];
+  merged: string[];
+  taken: string[];
+  added: string[];
+  removed: string[];
+}
+
+/** Mandat D-288, r1-regen : une section en conflit à la régénération (`details.sections` du refus `CONFLICT`). */
+export interface MinutesRegenerationConflictDetail {
+  key: string;
+  title: string;
+  mine: string;
+  /** `null` : la nouvelle génération ne produit plus cette section (« Garder » ou « Retirer »). */
+  theirs: string | null;
+  base: string;
 }
 
 /** Version publiée du compte rendu : figée (modification refusée par la base). */
@@ -496,8 +529,25 @@ export const meetingsParams = {
   /** Ce qui sert à préparer le compte rendu : mode, enregistrements, repères, effet du classement. */
   'meetings.minutesSource': z.strictObject({ meetingId: idSchema }),
 
-  /** (Re)génère le brouillon du compte rendu à partir des données de la réunion. */
-  'meetings.generateMinutes': z.strictObject({ meetingId: idSchema }),
+  /**
+   * (Re)génère le brouillon du compte rendu à partir des données de la réunion. Mandat D-288, r1-regen (RD-3g), ajout :
+   * un brouillon qui garde le texte de sa dernière génération est **fusionné** (corrections gardées quand c'est possible) ;
+   * conflit sans résolution → `CONFLICT`, rien n'est écrit (`details.sections` : `{ key, title, mine, theirs, base }`,
+   * `details.rev`). `expectedRev` : révision du brouillon lue par l'écran (différente → `CONFLICT`). `resolutions` : choix
+   * de la personne, section par section (`remove` : section que la nouvelle génération ne produit plus ; `text` : `body`).
+   * `mergedSections` et `generatedSections` ne sont **jamais** envoyés par l'appelant (refus) : le service y écrit le texte
+   * retenu et la nouvelle base ; l'opération les transporte et le rejeu les pose tels quels, sans nouvelle fusion.
+   */
+  'meetings.generateMinutes': z.strictObject({
+    meetingId: idSchema,
+    expectedRev: revSchema.optional(),
+    resolutions: z
+      .array(z.strictObject({ key: z.string().min(1).max(64), choice: z.enum(['mine', 'theirs', 'remove', 'text']), body: z.string().max(200_000).optional() }))
+      .max(50)
+      .optional(),
+    mergedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(MINUTES_SECTION_BODY_MAX) })).max(MINUTES_TRANSPORT_MAX_SECTIONS).optional(),
+    generatedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(MINUTES_SECTION_BODY_MAX) })).max(MINUTES_TRANSPORT_MAX_SECTIONS).optional(),
+  }),
   /**
    * Enregistre le brouillon (R-48, lot L4.6, MA48-9) : `rev` = révision attendue ; `baseRev` = révision lue au début
    * de l'édition quand elle diffère de `rev` (base de la fusion, faite au poste qui enregistre). `mergedSections`
