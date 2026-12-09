@@ -2,16 +2,18 @@
  * Compte rendu (UC-32) : brouillon généré par sections selon le type de réunion, corrigeable,
  * publié en version figée ; une correction publiée crée une nouvelle version motivée.
  */
-import { useState } from 'react';
-import type { MeetingDetail, MinutesDraft, MinutesVersion } from '../../../core/contracts/api/meetings';
+import { useEffect, useRef, useState } from 'react';
+import type { MeetingDetail, MinutesDraft, MinutesRegenerationConflictDetail, MinutesVersion } from '../../../core/contracts/api/meetings';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import { changedSections } from '../../../core/meetings/minutes';
-import { call } from '../../api/client';
+import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { clearLocalCopy, readLocalCopy, useRunner, writeLocalCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
 import { MinutesMode } from './MinutesMode';
+import { MinutesRegenerateButton, MinutesRegenerateConflicts, regenerationSummary, regenerationSummaryFor, rememberRegenerationSummary, type RegenerateResolution } from './MinutesRegenerateConflicts';
+import { restoreFocus } from '../../components/ui';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 
@@ -41,6 +43,19 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
   const [bodies, setBodiesState] = useState<Record<string, string>>({});
   const [recovered, setRecovered] = useState(() => recoveredBodies(localKey, draft));
   const [confirmRegen, setConfirmRegen] = useState(false);
+  // Mandat D-288, r1-regen : conflits de la régénération à trancher, phrase d'état du dernier succès, retour du focus.
+  const [conflicts, setConflicts] = useState<{ rev: number; sections: MinutesRegenerationConflictDetail[] } | null>(null);
+  const [regenStatus, setRegenStatus] = useState<string | null>(() => regenerationSummaryFor(meetingId, draft.rev));
+  const regenButton = useRef<HTMLButtonElement>(null);
+  const hadConflicts = useRef(false);
+  useEffect(() => {
+    if (conflicts) hadConflicts.current = true;
+    else if (hadConflicts.current) {
+      hadConflicts.current = false;
+      restoreFocus(regenButton.current);
+    }
+  }, [conflicts]);
+  const toast = useToast();
   const [reason, setReason] = useState('');
   const { run, error, busy } = useRunner();
   const editable = detail.editable.content;
@@ -67,12 +82,36 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
     }
     return r;
   };
-  const regenerate = async () => {
-    if (await run(() => call('meetings.generateMinutes', { meetingId }), 'Brouillon régénéré à partir de la réunion')) {
+  const regenerate = async (resolutions?: RegenerateResolution[]) => {
+    if (changed.length > 0) return; // corrections non enregistrées : « Enregistrez d'abord vos corrections »
+    let found: { rev: number; sections: MinutesRegenerationConflictDetail[] } | null = null;
+    const expectedRev = conflicts?.rev ?? draft.rev;
+    const r = await run(async () => {
+      try {
+        return await call('meetings.generateMinutes', { meetingId, expectedRev, ...(resolutions ? { resolutions } : {}) });
+      } catch (e) {
+        const d = e instanceof ApiError && e.code === 'CONFLICT' ? (e.details as { rev?: unknown; sections?: unknown } | undefined) : undefined;
+        if (d && typeof d.rev === 'number' && Array.isArray(d.sections) && d.sections.length > 0) {
+          found = { rev: d.rev, sections: d.sections as MinutesRegenerationConflictDetail[] };
+          return null;
+        }
+        throw e;
+      }
+    });
+    setConfirmRegen(false);
+    if (found) {
+      setConflicts(found);
+      return;
+    }
+    if (r) {
       clearLocalCopy(localKey);
       setBodiesState({});
-      setConfirmRegen(false);
-    }
+      setConflicts(null);
+      const summary = r.regeneration ? regenerationSummary(r.regeneration) : null;
+      if (summary) rememberRegenerationSummary(meetingId, r.rev, summary);
+      setRegenStatus(summary);
+      toast.success(summary ? `Brouillon régénéré : ${summary}` : 'Brouillon régénéré à partir de la réunion');
+    } else setConflicts(null);
   };
   const publish = async () => {
     if (changed.length > 0 && !(await save())) return;
@@ -132,23 +171,29 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
             <Button disabled={busy || changed.length === 0} onClick={() => void save()}>
               Enregistrer les corrections
             </Button>
-            {!confirmRegen ? (
-              <Button disabled={busy} onClick={() => setConfirmRegen(true)}>
-                Régénérer à partir de la réunion
-              </Button>
-            ) : (
-              <span className="meetings-confirm" role="alert">
-                Les corrections faites dans le brouillon seront remplacées.{' '}
-                <Button size="sm" variant="danger" disabled={busy} onClick={() => void regenerate()}>
-                  Confirmer la régénération
-                </Button>{' '}
-                <Button size="sm" variant="ghost" onClick={() => setConfirmRegen(false)}>
-                  Annuler
-                </Button>
-              </span>
-            )}
+            <MinutesRegenerateButton
+              unsaved={changed.length > 0}
+              hasBase={draft.regenerationBase === true}
+              busy={busy}
+              confirming={confirmRegen && changed.length === 0}
+              onAsk={() => {
+                setRegenStatus(null);
+                setConfirmRegen(true);
+              }}
+              onConfirm={() => void regenerate()}
+              onCancel={() => setConfirmRegen(false)}
+              buttonRef={regenButton}
+            />
             {changed.length > 0 && <span className="small meetings-dirty">Corrections non enregistrées</span>}
           </div>
+          {regenStatus && (
+            <p className="small" role="status" data-regeneration-summary>
+              {regenStatus}
+            </p>
+          )}
+          {conflicts && (
+            <MinutesRegenerateConflicts key={conflicts.rev} conflicts={conflicts.sections} busy={busy} onApply={(res) => void regenerate(res)} onCancel={() => setConflicts(null)} />
+          )}
           <div className="meetings-publish-info small" role="status" data-publish-info>
             {last ? (
               <>
