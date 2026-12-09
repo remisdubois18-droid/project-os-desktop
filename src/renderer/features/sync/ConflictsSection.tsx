@@ -174,6 +174,9 @@ function keyLabel(key: string, pointTitles?: ReadonlyMap<string, string>): strin
     const title = pointTitles?.get(agenda[1]!);
     return title ? `${label} « ${title} »` : label;
   }
+  // Absence datée du titulaire (mandat D-288, j4a) : jamais l'identifiant brut ; les dates sont dans les valeurs montrées à côté.
+  const absence = /^absences\.([^.]+)\.[^.]+$/.exec(key);
+  if (absence) return `absence du titulaire du rôle « ${absence[1]} »`;
   const roleAccount = /^roles\.(.+)\.accountId$/.exec(key);
   if (roleAccount) return `compte associé au rôle « ${roleAccount[1]} »`;
   const role = /^roles\.(.+)$/.exec(key);
