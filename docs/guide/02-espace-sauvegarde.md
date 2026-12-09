@@ -279,6 +279,13 @@ Les deux formes suivent la même règle sur les autres comptes :
   nominatif est remplacé ; le texte de ses réponses reste (un nom inconnu de l’espace écrit dans une réponse subsiste).
   Un nom saisi à la main dans un champ « personne », puis remplacé, est aussi remplacé là où il reste écrit : l’historique de
   l’élément et le nom du responsable d’un retard gardé par un point.
+  Les intervenants d’une transcription (le nom donné à chaque passage, par exemple « Paul Durand » dans un fichier VTT importé)
+  sont remplacés comme les autres noms, partout où ils sont écrits : la transcription, le brouillon du compte rendu et ses
+  versions publiées (« Personne N : … »). Un libellé n’est pas un nom et reste tel quel : un libellé de moins de deux lettres
+  (« 1 », « A »), un nombre, une date, ou un libellé générique d’un outil de réunion (« Intervenant 1 », « Speaker 2 »,
+  « Salle », « Hôte », « Invité »). Limite : une fois la transcription supprimée par la conservation, ses intervenants ne sont
+  plus connus de l’export ; un intervenant qui n’est ni un compte ni un participant reste alors écrit en clair dans le compte
+  rendu (brouillon et versions publiées).
   Le titre d’une « partie prenante » est traité comme un nom, y compris dans une proposition (en attente ou refusée) et
   dans l’historique. Règle : le titre est remplacé **partout où il est écrit**, quelle que soit sa forme (« Octave
   Lemarchand », « Durand », « Durand (riverain) », « Jean de La Fontaine », « Dupont, Jean », « jean dupont »), sous le

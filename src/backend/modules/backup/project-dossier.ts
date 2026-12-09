@@ -330,7 +330,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         version: c.version,
         state: (CIRCUIT_STATES as readonly string[]).includes(c.state) ? (c.state as CircuitState) : 'open',
         openedAt: c.openedAt,
-        reviewers: c.reviewers.map((r) => ({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName, givenAt: r.givenAt })),
+        reviewers: c.reviewers.map((r) => ({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName, givenAt: r.givenAt, receivedOn: r.receivedOn ?? null, givenAs: r.givenAs ?? null })),
       }));
     visas += circuits.reduce((n, c) => n + c.reviewers.filter((r) => r.verdict !== null).length, 0);
     circuitsByDoc.set(doc.id, circuits);
