@@ -771,7 +771,7 @@ export class RecordingService {
    * pause, aucun test en cours ; arme le micro pour un identifiant neuf, `MICROPHONE_TEST_MAX_MS` au plus, jamais
    * renouvelé. `stop` : désarme ce test seulement. L'échéance de la garde le désarme seule.
    */
-  async testMicrophone(p: { meetingId: string; action: 'start' | 'stop'; testId?: string | undefined }): Promise<MicrophoneTestState> {
+  async testMicrophone(p: ApiParams<'recordings.testMicrophone'>): Promise<MicrophoneTestState> {
     const media = this.requireMedia();
     if (p.action === 'stop') {
       if (!p.testId) throw new PosError('VALIDATION', 'Identifiant du test du micro manquant : rien n’est arrêté.');
