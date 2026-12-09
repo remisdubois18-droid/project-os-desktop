@@ -1,0 +1,461 @@
+/**
+ * Dossier d'un projet exporté (mandat D-288, tranche s36a1, ligne S36-a ; UC-03, UC-22, UC-27, UC-37) : code pur du format
+ * `project-os/project-dossier` v1, documenté dans `docs/formats/DOSSIER.md`.
+ *
+ * Ce fichier ne lit ni n'écrit rien : il nomme les entrées de l'archive, écrit `index.html`, `LISEZMOI.txt` et les lignes de
+ * `journal.csv` à partir de ce que le module de sauvegarde a collecté (`backend/modules/backup/project-dossier.ts`). Il emploie
+ * les aides existantes, sans en recopier aucune (CH-12) : `escapeXml` (textes et attributs), `PRINT_CSP` (aucun script, aucune
+ * ressource extérieure), `visaLine` (phrase d'un visa : un visa inscrit n'est jamais présenté comme posé par le relecteur),
+ * `csvLines` et `CSV_BOM` (échappement des cellules, formules neutralisées), `journalActionText` (libellés de l'écran Journal),
+ * `isSafeArchivePath` et `avoidReservedName` (noms d'entrée sûrs, noms réservés de Windows), `formatBytesFr`, `formatDateFr`.
+ *
+ * Décisions du propriétaire : D-302 (chiffré par défaut, en clair au choix après un avertissement), D-303 (tout le projet,
+ * partage compris ; ni son, ni transcriptions, ni notes privées : aucune table propre au poste).
+ */
+import type { Change, ProjectStatus } from '../contracts/entities';
+import { avoidReservedName, isSafeArchivePath, windowsReservedSegment } from '../domain/archive-paths';
+import { CSV_BOM, csvLines } from '../domain/csv';
+import { formatDateFr } from '../domain/dates';
+import { CIRCUIT_STATE_LABELS, visaLine, type CircuitState, type VisaVerdict } from '../doc-reviews';
+import { PRINT_CSP } from '../documents/print-html';
+import { escapeXml } from '../documents/xml';
+import { journalActionText } from '../journal/action-labels';
+import { formatBytesFr } from './errors';
+
+export const DOSSIER_FORMAT = 'project-os/project-dossier';
+export const DOSSIER_FORMAT_VERSION = 1;
+/** Extension du dossier chiffré (enveloppe POSENC, genre `dossier`). */
+export const DOSSIER_EXTENSION = 'posdossier';
+/** Extension du dossier en clair : une archive ZIP standard. */
+export const DOSSIER_PLAIN_EXTENSION = 'zip';
+/** Noms réservés aux fichiers chiffrés : refusés pour un dossier en clair, qui paraîtrait protégé. */
+export const ENCRYPTED_FILE_EXTENSIONS: readonly string[] = ['.posdossier', '.posexport', '.posbackup'];
+
+/** Entrées fixes de l'archive. */
+export const DOSSIER_ENTRIES = {
+  readme: 'LISEZMOI.txt',
+  index: 'index.html',
+  data: 'dossier.json',
+  journal: 'journal.csv',
+} as const;
+/** Dossier des pièces dans l'archive. */
+export const DOSSIER_DOCUMENTS_DIR = 'documents';
+/** Longueur maximale d'un nom d'entrée (chemins courts : extraction dans un dossier profond sous Windows). */
+export const DOSSIER_ENTRY_MAX = 80;
+/** Longueur maximale du dossier d'un document dans l'archive (tiré de sa référence). */
+const FOLDER_MAX = 40;
+
+/** Étapes de la progression, dans l'ordre. */
+export const DOSSIER_PHASES = {
+  data: 'Données du projet',
+  pieces: 'Pièces des documents',
+  journal: 'Journal',
+  index: 'Index',
+} as const;
+
+/** Phrase de l'avertissement de la forme en clair (écran, guide, LISEZMOI). */
+export const DOSSIER_PLAIN_WARNING = 'Toute personne qui obtient le fichier lit tout le dossier, documents compris.';
+
+/* ------------------------------------------------------------------ noms */
+
+/** Vrai si le nom de fichier porte une extension réservée aux fichiers chiffrés (`.posdossier`, `.posexport`, `.posbackup`). */
+export function hasEncryptedExtension(fileName: string): boolean {
+  const lower = fileName.toLowerCase();
+  return ENCRYPTED_FILE_EXTENSIONS.some((x) => lower.endsWith(x));
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Nom proposé : `AAAAMMJJ-<projet>-dossier.posdossier` (chiffré) ou `.zip` (en clair), sans caractère interdit sous Windows. */
+export function dossierFileName(date: Date, projectName: string, encrypted: boolean): string {
+  const day = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+  const safe =
+    projectName
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 60)
+      .replace(/[. ]+$/, '') || 'projet';
+  return `${day}-${safe}-dossier.${encrypted ? DOSSIER_EXTENSION : DOSSIER_PLAIN_EXTENSION}`;
+}
+
+/** Partie ASCII d'un texte : accents retirés, tout autre signe remplacé par un tiret, bornée. */
+function asciiPart(text: string, max: number): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, max)
+    .replace(/-+$/, '');
+}
+
+/** Extension d'une pièce, en minuscules ASCII (`.docx`), ou rien. */
+export function pieceExtension(fileName: string): string {
+  const m = /\.([A-Za-z0-9]{1,10})$/.exec(fileName);
+  return m ? `.${m[1]!.toLowerCase()}` : '';
+}
+
+/**
+ * Dossier de chaque document dans l'archive, d'après sa référence (`DOC-2`) : ASCII court, sans nom réservé de Windows ; deux
+ * documents de même référence (ou de références qui se confondent sous Windows, sans tenir compte de la casse) sont distingués
+ * par un suffixe (`DOC-2-2`). L'ordre de la liste fixe les suffixes. Le nom d'origine reste dans l'index et le JSON.
+ */
+export function documentFolders(documents: readonly { id: string; reference: string | null }[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const used = new Set<string>();
+  for (const d of documents) {
+    const base = avoidReservedName(asciiPart(d.reference ?? '', FOLDER_MAX) || 'document');
+    let name = base;
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base}-${n}`;
+    used.add(name.toLowerCase());
+    out.set(d.id, name);
+  }
+  return out;
+}
+
+/** Nom d'entrée d'une version : `documents/DOC-2/v1.docx`. */
+export function pieceEntryName(folder: string, version: number, fileName: string): string {
+  return `${DOSSIER_DOCUMENTS_DIR}/${folder}/v${version}${pieceExtension(fileName)}`;
+}
+
+/** Contrôle d'un nom d'entrée : sûr (règle commune des archives), ASCII, sans nom réservé de Windows, de longueur bornée. */
+export function isDossierEntryName(name: string): boolean {
+  return isSafeArchivePath(name, DOSSIER_ENTRY_MAX) && /^[\x20-\x7e]+$/.test(name) && windowsReservedSegment(name) === null;
+}
+
+/* ------------------------------------------------------------------ pièces */
+
+/**
+ * État d'une pièce dans le dossier :
+ * - `copied` : copiée, empreinte égale à celle de la version enregistrée ;
+ * - `altered-copied` : même taille mais autre empreinte, vue à l'écriture : copiée, ne vaut pas preuve ;
+ * - `altered` : autre taille que la version enregistrée : non copiée ;
+ * - `missing` : introuvable : non copiée ;
+ * - `unverified` : lecture impossible (accès refusé, dossier injoignable) ou lien en chemin, jamais suivi : non copiée.
+ */
+export type DossierPieceState = 'copied' | 'altered-copied' | 'altered' | 'missing' | 'unverified';
+
+export const PIECE_STATE_LABELS: Readonly<Record<DossierPieceState, string>> = {
+  copied: 'conforme : empreinte vérifiée',
+  'altered-copied': 'autre contenu que la version enregistrée : ne vaut pas preuve',
+  altered: 'autre contenu : non copiée',
+  missing: 'introuvable : non copiée',
+  unverified: 'non vérifiée : non copiée',
+};
+
+/** Vrai si la pièce est dans l'archive. */
+export const pieceCopied = (state: DossierPieceState): boolean => state === 'copied' || state === 'altered-copied';
+
+/** Vrai si la pièce est à signaler dans « Pièces manquantes ou différentes ». */
+export const pieceProblem = (state: DossierPieceState): boolean => state !== 'copied';
+
+/* ------------------------------------------------------------------ données de l'index */
+
+export type DossierVersionSource = 'generated' | 'imported' | 'external';
+export const VERSION_SOURCE_LABELS: Readonly<Record<DossierVersionSource, string>> = {
+  generated: 'générée',
+  imported: 'importée',
+  external: 'rédigée',
+};
+
+export interface DossierVersion {
+  version: number;
+  createdAt: string;
+  createdBy: string;
+  source: string;
+  note: string | null;
+  fileName: string;
+  size: number;
+  sha256: string;
+  /** Nom d'entrée prévu dans l'archive ; présent dans l'archive seulement si la pièce est copiée. */
+  entry: string;
+  state: DossierPieceState;
+}
+
+export interface DossierReviewer {
+  name: string;
+  verdict: VisaVerdict | null;
+  inscribed: boolean;
+  source: string | null;
+  /** Personne qui a posé ou inscrit le visa. */
+  byName: string | null;
+  /** Instant ISO du visa. */
+  givenAt: string | null;
+}
+
+export interface DossierCircuit {
+  version: number;
+  state: CircuitState;
+  openedAt: string;
+  reviewers: DossierReviewer[];
+}
+
+export interface DossierDocument {
+  reference: string | null;
+  title: string;
+  typeLabel: string | null;
+  stateLabel: string | null;
+  archived: boolean;
+  deleted: boolean;
+  templateName: string | null;
+  versions: DossierVersion[];
+  circuits: DossierCircuit[];
+}
+
+export interface DossierNotCarriedLine {
+  label: string;
+  count: number;
+}
+
+export interface DossierIndexInput {
+  generatedAt: string;
+  generatedBy: string;
+  appVersion: string;
+  encrypted: boolean;
+  /** Espace d'équipe : un visa reçu est inscrit par un compte (sinon, sous le profil du poste). */
+  team: boolean;
+  project: {
+    name: string;
+    code: string | null;
+    methodName: string | null;
+    methodKey: string;
+    methodVersion: string;
+    status: string;
+    createdAt: string;
+    /** Prêt ou don en cours (« prêté à Marie jusqu’au 31/12/2026 »), ou `null`. */
+    relay: string | null;
+  };
+  documents: DossierDocument[];
+  events: number;
+  notCarried: DossierNotCarriedLine[];
+}
+
+/* ------------------------------------------------------------------ textes */
+
+/** Mêmes mots que le Journal (`renderer/features/history/journal-labels.ts`, hors du noyau). */
+const PROJECT_STATUS_LABELS: Readonly<Record<ProjectStatus, string>> = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' };
+
+/** Date et heure UTC d'un instant ISO : « 09/12/2026 14:05 (UTC) ». */
+export function instantText(iso: string): string {
+  const day = formatDateFr(iso.slice(0, 10));
+  if (!day) return iso;
+  const time = /^\d{4}-\d{2}-\d{2}T(\d{2}:\d{2})/.exec(iso)?.[1];
+  return time ? `${day} ${time} (UTC)` : day;
+}
+
+/** Date d'un visa telle que l'index la donne à `visaLine` (jour seulement, JJ/MM/AAAA). */
+export const visaDate = (iso: string | null): string => (iso ? formatDateFr(iso.slice(0, 10)) || iso : 'date inconnue');
+
+/** Phrase d'un relecteur dans l'index : la ligne de visa (`visaLine`), ou « visa attendu ». */
+export function reviewerLine(r: DossierReviewer, team: boolean): string {
+  if (r.verdict === null) return `${r.name} : visa attendu`;
+  return visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.byName ?? 'une personne', date: visaDate(r.givenAt), team });
+}
+
+/** Situation d'un projet prêté, donné ou emprunté (texte de l'index). */
+export function relayText(r: { role: 'gave' | 'holds'; kind: 'lend' | 'transfer' | 'takeover'; counterpartName: string | null; until: string | null }): string {
+  const who = r.counterpartName ?? 'une personne';
+  const until = r.until ? ` jusqu’au ${formatDateFr(r.until) || r.until}` : '';
+  if (r.kind === 'takeover') return r.role === 'gave' ? `repris par ${who}` : `repris à ${who}`;
+  if (r.kind === 'lend') return r.role === 'gave' ? `prêté à ${who}${until}` : `emprunté à ${who}${until}`;
+  return r.role === 'gave' ? `donné à ${who}` : `reçu de ${who}`;
+}
+
+const e = escapeXml;
+const STYLE = `
+body { font-family: system-ui, "Segoe UI", sans-serif; margin: 24px; color: #1a1a1a; background: #fff; line-height: 1.45; }
+h1 { font-size: 1.5em; } h2 { font-size: 1.2em; margin-top: 1.6em; border-bottom: 1px solid #ccc; } h3 { font-size: 1.05em; margin-top: 1.2em; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9em; } th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; }
+th { background: #f0f0f0; } code { font-family: Consolas, monospace; word-break: break-all; } .warn { color: #8a1c00; } dt { font-weight: 600; } dd { margin: 0 0 6px 0; }
+`;
+
+/** `index.html` : page lisible sans Project OS, sans script, politique de contenu stricte, liens relatifs vers les entrées. */
+export function dossierIndexHtml(input: DossierIndexInput): string {
+  const p = input.project;
+  const out: string[] = [];
+  out.push('<!DOCTYPE html>');
+  out.push('<html lang="fr"><head><meta charset="utf-8">');
+  out.push(`<meta http-equiv="Content-Security-Policy" content="${e(PRINT_CSP)}">`);
+  out.push('<meta name="referrer" content="no-referrer">');
+  out.push(`<title>${e(`Dossier du projet « ${p.name} »`)}</title>`);
+  out.push(`<style>${STYLE}</style></head><body>`);
+  out.push(`<h1>${e(`Dossier du projet « ${p.name} »`)}</h1>`);
+  out.push(
+    `<p>${e(`Exporté de Project OS (version ${input.appVersion}) le ${instantText(input.generatedAt)} par ${input.generatedBy}, ${input.encrypted ? 'sous forme chiffrée par un mot de passe' : 'en clair'}.`)}</p>`,
+  );
+  out.push(`<p>${e('Ce dossier est nominatif : il nomme les personnes du projet et contient les pièces des documents. À remettre seulement à une personne qui a le droit de les lire.')}</p>`);
+  out.push(`<p><a href="${DOSSIER_ENTRIES.readme}">${e('Lire LISEZMOI.txt')}</a> · <a href="${DOSSIER_ENTRIES.data}">${e('Données du projet (dossier.json)')}</a></p>`);
+
+  out.push('<h2 id="projet">Projet</h2><dl>');
+  const fact = (k: string, v: string) => out.push(`<dt>${e(k)}</dt><dd>${e(v)}</dd>`);
+  fact('Nom', p.name);
+  if (p.code) fact('Code', p.code);
+  fact('Méthode', `${p.methodName ?? p.methodKey}, version ${p.methodVersion}`);
+  fact('Statut', PROJECT_STATUS_LABELS[p.status as ProjectStatus] ?? p.status);
+  fact('Créé le', instantText(p.createdAt));
+  if (p.relay) fact('Situation', p.relay);
+  out.push('</dl>');
+
+  out.push('<h2 id="documents">Documents</h2>');
+  if (input.documents.length === 0) out.push(`<p>${e('Aucun document dans ce projet.')}</p>`);
+  for (const d of input.documents) {
+    out.push(`<h3>${e(d.reference ? `${d.reference} — ${d.title}` : d.title)}</h3>`);
+    const facts = [
+      d.typeLabel ? `Type : ${d.typeLabel}` : null,
+      d.stateLabel ? `État : ${d.stateLabel}` : null,
+      d.archived ? 'Archivé' : null,
+      d.deleted ? 'Supprimé du projet' : null,
+      d.templateName ? `Modèle : ${d.templateName} (le modèle lui-même n’est pas dans ce dossier)` : null,
+    ].filter((x): x is string => x !== null);
+    if (facts.length > 0) out.push(`<p>${e(facts.join(' · '))}</p>`);
+    if (d.versions.length === 0) {
+      out.push(`<p>${e('Aucune version enregistrée.')}</p>`);
+    } else {
+      out.push('<table><thead><tr>');
+      for (const h of ['Version', 'Date', 'Auteur', 'Source', 'Note', 'Fichier d’origine', 'Taille', 'Empreinte SHA-256', 'Pièce']) out.push(`<th scope="col">${e(h)}</th>`);
+      out.push('</tr></thead><tbody>');
+      for (const v of d.versions) {
+        const piece = pieceCopied(v.state)
+          ? `<a href="${e(v.entry)}">Ouvrir la pièce</a><br>${e(PIECE_STATE_LABELS[v.state])}`
+          : `<span class="warn">${e(PIECE_STATE_LABELS[v.state])}</span>`;
+        out.push(
+          `<tr><td>${e(`Version ${v.version}`)}</td><td>${e(instantText(v.createdAt))}</td><td>${e(v.createdBy)}</td><td>${e(VERSION_SOURCE_LABELS[v.source as DossierVersionSource] ?? v.source)}</td><td>${e(v.note ?? '')}</td><td>${e(v.fileName)}</td><td>${e(formatBytesFr(v.size))}</td><td><code>${e(v.sha256)}</code></td><td>${piece}</td></tr>`,
+        );
+      }
+      out.push('</tbody></table>');
+    }
+    if (d.circuits.length > 0) {
+      out.push(`<h4>${e('Circuits de visa')}</h4><ul>`);
+      for (const c of d.circuits) {
+        out.push(`<li>${e(`Version ${c.version} — ${CIRCUIT_STATE_LABELS[c.state]}, ouvert le ${instantText(c.openedAt)}`)}<ul>`);
+        for (const r of c.reviewers) out.push(`<li>${e(reviewerLine(r, input.team))}</li>`);
+        out.push('</ul></li>');
+      }
+      out.push('</ul>');
+    }
+  }
+
+  out.push('<h2 id="journal">Journal</h2>');
+  out.push(`<p>${e(`${input.events} ${input.events > 1 ? 'événements' : 'événement'} du projet, dans l’ordre : `)}<a href="${DOSSIER_ENTRIES.journal}">${e('ouvrir journal.csv')}</a>${e(' (tableur).')}</p>`);
+
+  out.push('<h2 id="hors-dossier">Ce qui n’est pas dans ce dossier</h2>');
+  out.push('<table><thead><tr><th scope="col">Élément</th><th scope="col">Nombre</th></tr></thead><tbody>');
+  for (const l of input.notCarried) out.push(`<tr><td>${e(l.label)}</td><td>${l.count}</td></tr>`);
+  out.push('</tbody></table>');
+
+  out.push('<h2 id="pieces-problemes">Pièces manquantes ou différentes</h2>');
+  const problems = input.documents.flatMap((d) => d.versions.filter((v) => pieceProblem(v.state)).map((v) => ({ d, v })));
+  if (problems.length === 0) {
+    out.push(`<p>${e('Aucune : chaque pièce a l’empreinte de sa version enregistrée.')}</p>`);
+  } else {
+    out.push('<ul>');
+    for (const { d, v } of problems) out.push(`<li>${e(`${d.reference ? `${d.reference} — ` : ''}${d.title}, version ${v.version} : ${PIECE_STATE_LABELS[v.state]}`)}</li>`);
+    out.push('</ul>');
+  }
+
+  out.push('<h2 id="verifier">Vérifier une pièce</h2>');
+  out.push(
+    `<p>${e('Sous Windows, dans une invite de commandes ouverte dans le dossier extrait : certutil -hashfile "documents\\…\\v1.docx" SHA256. Le résultat doit être l’empreinte SHA-256 donnée ci-dessus pour cette version.')}</p>`,
+  );
+  out.push('</body></html>');
+  return out.join('\n');
+}
+
+/** `LISEZMOI.txt` : ce qu'est le dossier, comment l'ouvrir et le vérifier, ce qu'il ne contient pas (fins de ligne Windows). */
+export function dossierReadme(input: DossierIndexInput): string {
+  const lines = [
+    `Dossier du projet « ${input.project.name} » — Project OS`,
+    '',
+    `Exporté le ${instantText(input.generatedAt)} par ${input.generatedBy} (Project OS version ${input.appVersion}).`,
+    '',
+    'Contenu',
+    '- index.html : index lisible dans un navigateur, sans connexion : projet, documents, toutes leurs versions avec leur empreinte, visas, journal.',
+    '- documents/ : une pièce pour chaque version de chaque document ; le nom d’origine de chaque fichier est donné par l’index.',
+    '- journal.csv : journal du projet, à ouvrir dans un tableur.',
+    '- dossier.json : toutes les données du projet (format « project-os/project-dossier » version 1).',
+    '',
+    'Ouvrir',
+    '- Sous Windows : clic droit sur l’archive, « Extraire tout », puis ouvrir index.html.',
+    '',
+    'Vérifier une pièce',
+    '- certutil -hashfile <pièce> SHA256, puis comparer avec l’empreinte de l’index.',
+    '- Une pièce marquée « autre contenu que la version enregistrée » ne vaut pas preuve.',
+    '',
+    'Ce qui n’est pas dans ce dossier',
+    ...input.notCarried.map((l) => `- ${l.label} : ${l.count}`),
+    '',
+    'Ce dossier est nominatif : il nomme les personnes du projet et contient les pièces des documents.',
+    ...(input.encrypted ? [] : [DOSSIER_PLAIN_WARNING]),
+    '',
+  ];
+  return lines.join('\r\n');
+}
+
+/* ------------------------------------------------------------------ journal */
+
+/** Événement collecté du projet (même forme que la table `events`, citations neutralisées par la collecte). */
+export interface DossierEvent {
+  at: string;
+  actorName: string | null;
+  entityKind: string;
+  entityId: string;
+  action: string;
+  changes: Change[];
+  data: unknown;
+}
+
+/** Colonnes de `journal.csv` (ordre documenté dans `docs/formats/DOSSIER.md`). */
+export const DOSSIER_JOURNAL_HEADER = ['N°', 'Date (UTC)', 'Auteur', 'Genre', 'Action', 'Changements', 'Données', 'Identifiant de l’élément', 'Code de l’action'];
+
+const fmt = (v: unknown): string => (v === null || v === undefined ? '(vide)' : typeof v === 'string' ? v : JSON.stringify(v));
+
+/**
+ * `journal.csv` : BOM UTF-8, en-tête puis une ligne par événement collecté, dans l'ordre, avec les libellés de l'écran Journal
+ * (`journalActionText`, genre par `kindLabel`). Produit depuis les événements **collectés**, jamais depuis le CSV brut du Journal :
+ * une citation neutralisée par la collecte ne réapparaît pas.
+ */
+export function dossierJournalCsv(events: readonly DossierEvent[], kindLabel: (kind: string) => string): string {
+  const rows = events.map((ev, i) => [
+    i + 1,
+    ev.at,
+    ev.actorName ?? '',
+    kindLabel(ev.entityKind),
+    journalActionText(ev.action, ev.entityKind, ev.changes),
+    ev.changes.map((c) => `${c.field} : ${fmt(c.before)} → ${fmt(c.after)}`).join(' ; '),
+    ev.data === null || ev.data === undefined ? '' : JSON.stringify(ev.data),
+    ev.entityId,
+    ev.action,
+  ]);
+  return CSV_BOM + csvLines([DOSSIER_JOURNAL_HEADER, ...rows]);
+}
+
+/* ------------------------------------------------------------------ ce qui n'est pas repris */
+
+/**
+ * Lignes de « Ce qui n'est pas dans ce dossier » d'après les décomptes de la collecte (`collectProject`, clés `station:<table>`,
+ * `meeting_minutes_drafts`, `links`, tables exclues) et ceux du dossier (`card_files`, `meeting_attachments`,
+ * `document_templates`). Les lignes fixes sont toujours données, même à zéro ; les autres seulement si elles comptent.
+ */
+export function dossierNotCarriedLines(counts: Readonly<Record<string, number>>): DossierNotCarriedLine[] {
+  const used = new Set<string>();
+  const take = (...keys: string[]) => keys.reduce((n, k) => (used.add(k), n + (counts[k] ?? 0)), 0);
+  const lines: DossierNotCarriedLine[] = [
+    { label: 'Enregistrements audio des réunions (propres au poste)', count: take('station:recordings', 'station:recording_captures') },
+    { label: 'Transcriptions et extraits parlés (propres au poste)', count: take('station:recording_transcripts', 'station:recording_extractions', 'station:recording_excerpts') },
+    { label: 'Brouillons de compte rendu qui reprennent du texte parlé', count: take('meeting_minutes_drafts') },
+    { label: 'Messagerie du projet', count: take('connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends') },
+    { label: 'Pièces jointes des cartes (fichiers non copiés ; leur liste est dans dossier.json)', count: take('card_files') },
+    { label: 'Pièces jointes des réunions (fichiers non copiés ; leur liste est dans dossier.json)', count: take('meeting_attachments') },
+    { label: 'Modèles de documents (portée de l’espace ; seul leur nom est cité)', count: take('document_templates') },
+    { label: 'Liens vers d’autres projets', count: take('links') },
+  ];
+  const other = Object.keys(counts)
+    .filter((k) => !used.has(k) && (counts[k] ?? 0) > 0)
+    .sort();
+  for (const k of other) {
+    const table = k.startsWith('station:') ? k.slice('station:'.length) : k.startsWith('unclassified:') ? k.slice('unclassified:'.length) : k;
+    lines.push({ label: k.startsWith('station:') ? `Données propres au poste (${table})` : `Données non reprises (${table})`, count: counts[k]! });
+  }
+  return lines;
+}

@@ -93,6 +93,27 @@ export const backupParams = {
     })
     // `.refine` : `.shape` reste lisible (zod 4), mais `.omit`, `.pick` et `.partial` ne s'appliquent plus à ce schéma.
     .refine((p) => (p.password !== undefined) !== (p.plain === true), 'Choisissez un export chiffré (mot de passe) ou en clair, l’un des deux seulement.'),
+  /**
+   * Dossier complet d'un projet (mandat D-288, tranche s36a1, ligne S36-a ; décisions D-302 et D-303) : archive ZIP
+   * `project-os/project-dossier` v1 (`docs/formats/DOSSIER.md`) avec `index.html` lisible sans Project OS, `LISEZMOI.txt`,
+   * `dossier.json` (tables du projet : même règle que le fichier du projet, `collectProject`), `journal.csv` et toutes les
+   * versions des documents avec leur pièce, dossier partagé de l'entreprise compris. Aucune table propre au poste (ni son, ni
+   * transcriptions, ni notes privées). **Chiffré** (POSENC v1 `kind: 'dossier'`) avec `password`, ou **en clair** avec
+   * `plain: true`, que l'interface ne propose qu'après un avertissement ; exactement l'un des deux (`VALIDATION` sinon). Un
+   * nom `.posdossier`, `.posexport` ou `.posbackup` est refusé en clair. Destination : même règle que `backup.exportData`
+   * (hors de l'espace, `overwrite` confirmé sinon `CONFLICT`, rien de partiel). Une pièce introuvable, différente ou
+   * illisible est dite (index, résultat), sans refus. Opération longue du genre `export` (progression, annulation entre deux
+   * pièces). Trace : événement d'espace `dossier.exported` ; rien dans l'historique du projet.
+   */
+  'backup.exportProjectDossier': z
+    .strictObject({
+      projectId: idSchema,
+      destination: filePath,
+      password: backupPassword.optional(),
+      plain: z.literal(true).optional(),
+      overwrite: z.boolean().optional(),
+    })
+    .refine((p) => (p.password !== undefined) !== (p.plain === true), 'Choisissez un dossier chiffré (mot de passe) ou en clair, l’un des deux seulement.'),
   /** Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord). */
   'backup.listAutomatic': noParams,
   /**
@@ -275,6 +296,25 @@ export interface ExportResult {
   anonymized: boolean;
 }
 
+/** Réponse de `backup.exportProjectDossier` (s36a1). */
+export interface ProjectDossierResult {
+  path: string;
+  size: number;
+  /** Enveloppe POSENC (`kind: 'dossier'`) ; `false` : dossier en clair choisi après avertissement. */
+  encrypted: boolean;
+  /** Un fichier existant a été remplacé (remplacement confirmé, R-41). */
+  replaced: boolean;
+  project: { id: string; name: string };
+  /**
+   * `pieces` : pièces copiées dans l'archive (dont `altered` de même taille, copiées mais marquées) ; `missing` introuvables ;
+   * `altered` autre contenu que la version enregistrée (copiées ou non) ; `unverified` non vérifiées (lecture impossible, lien).
+   * `visas` : visas donnés ou inscrits ; `tables` : tables reprises dans `dossier.json`.
+   */
+  counts: { documents: number; versions: number; pieces: number; missing: number; altered: number; unverified: number; circuits: number; visas: number; events: number; tables: number };
+  /** Ce qui n'est pas repris, en nombres (clés de `collectProject`, plus `card_files`, `meeting_attachments`, `document_templates`). */
+  notCarried: Record<string, number>;
+}
+
 export interface AutomaticBackup {
   path: string;
   fileName: string;
@@ -416,6 +456,7 @@ export interface BackupResults {
   'backup.inspect': BackupInspection;
   'backup.restore': RestoreResult;
   'backup.exportData': ExportResult;
+  'backup.exportProjectDossier': ProjectDossierResult;
   'backup.listAutomatic': AutomaticBackup[];
   'backup.checkDirectory': DirectoryCheck;
   'backup.progress': BackupProgress | null;
