@@ -20,6 +20,12 @@ export type { SessionCaptureTiming, SessionLogEntry, SessionLogKind } from '../c
 /** Borne du journal par réunion (nombre d'entrées) : au-delà, la console n'écrit plus rien et la séance continue. */
 export const SESSION_LOG_MAX_ENTRIES = 5000;
 
+/**
+ * Âge maximal de l'entrée qui fait d'un point le « point en cours au début de l'enregistrement » (repère à 0:00) : une Tenue
+ * laissée ouverte la veille ne pose pas de repère sur la séance du jour.
+ */
+export const SESSION_START_WINDOW_MS = 4 * 3600 * 1000;
+
 const time = (iso: string): number => Date.parse(iso);
 
 /** Entrées triées par heure (tri stable : l'ordre d'écriture départage deux entrées à la même heure). */
@@ -67,7 +73,7 @@ export function sessionMarkTimes(entries: readonly SessionLogEntry[], capture: P
   const after: SessionLogEntry[] = [];
   for (const e of byTime(entries)) {
     if (e.kind !== 'point' || !e.agendaId) continue;
-    if (time(e.at) < start) current = e;
+    if (time(e.at) < start) current = start - time(e.at) <= SESSION_START_WINDOW_MS ? e : null;
     else after.push(e);
   }
   if (current) out.set(current.agendaId!, { at: current.at, atStart: true });
@@ -85,12 +91,13 @@ export interface SessionMark {
 /**
  * Repères posés par la séance pour l'enregistrement de cette capture, triés par instant. `agendaIds` : points de l'ordre du
  * jour (un point retiré n'a pas de repère) ; `endMs` : fin du texte ; `manual` : points qui ont un repère posé à la main
- * (prioritaire) ; `refused` : points dont le repère a été retiré.
+ * (prioritaire) ; `manualMs` : instants de ces repères manuels — un repère de séance au même instant n'est pas proposé (au
+ * classement, il prendrait le texte du point repéré à la main) ; `refused` : points dont le repère a été retiré.
  */
 export function sessionMarks(
   entries: readonly SessionLogEntry[],
   capture: SessionCaptureTiming,
-  opts: { agendaIds: readonly string[]; endMs: number; manual: ReadonlySet<string>; refused: ReadonlySet<string> },
+  opts: { agendaIds: readonly string[]; endMs: number; manual: ReadonlySet<string>; manualMs?: ReadonlySet<number>; refused: ReadonlySet<string> },
 ): SessionMark[] {
   if (capture.gaps === null) return [];
   const order = new Map(opts.agendaIds.map((id, i) => [id, i]));
@@ -98,7 +105,7 @@ export function sessionMarks(
   for (const [agendaId, { at, atStart }] of sessionMarkTimes(entries, capture)) {
     if (!order.has(agendaId) || opts.manual.has(agendaId) || opts.refused.has(agendaId)) continue;
     const startMs = atStart ? 0 : recordingOffsetMs(at, capture);
-    if (startMs === null || startMs > opts.endMs || startMs > SPOKEN_MARK_MAX_MS) continue;
+    if (startMs === null || startMs > opts.endMs || startMs > SPOKEN_MARK_MAX_MS || opts.manualMs?.has(Math.round(startMs))) continue;
     out.push({ agendaId, startMs: Math.round(startMs), at, atStart });
   }
   return out.sort((a, b) => a.startMs - b.startMs || order.get(a.agendaId)! - order.get(b.agendaId)!);

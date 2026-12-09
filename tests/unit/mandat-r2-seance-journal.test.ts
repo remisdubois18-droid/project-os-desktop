@@ -83,6 +83,10 @@ describe('repères de séance', () => {
     expect(sessionMarks(entries, capture, { ...base, manual: new Set(['b']) }).map((m) => m.agendaId)).toEqual(['a', 'c', 'd']);
   });
 
+  it('repère de séance au même instant qu’un repère manuel : non proposé (le manuel garderait sinon moins de texte)', () => {
+    expect(sessionMarks(entries, capture, { ...base, manual: new Set(['c']), manualMs: new Set([0]) }).map((m) => m.agendaId)).toEqual(['b', 'd']);
+  });
+
   it('repère retiré : jamais reproposé', () => {
     expect(sessionMarks(entries, capture, { ...base, refused: new Set(['a', 'c']) }).map((m) => m.agendaId)).toEqual(['b', 'd']);
   });
@@ -95,6 +99,11 @@ describe('repères de séance', () => {
       ['a', 0],
       ['b', 614_000],
     ]);
+  });
+
+  it('entrée trop ancienne (Tenue laissée ouverte la veille) : aucun repère à 0:00', () => {
+    const old = [{ ...entries[0]!, at: '2026-12-07T16:00:00.000Z' }, ...entries.slice(1)];
+    expect(sessionMarks(old, capture, base).map((m) => m.agendaId)).toEqual(['b', 'a', 'c', 'd']);
   });
 
   it('capture sans relevé des intervalles : aucun repère (les pauses ne pourraient pas être retirées)', () => {
