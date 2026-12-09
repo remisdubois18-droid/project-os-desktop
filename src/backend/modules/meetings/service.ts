@@ -1458,6 +1458,8 @@ export class MeetingService {
           textSha256: selected.textSha256,
           segments: selected.segments,
           marks: marks.map((m) => ({ agendaId: m.agendaId, startMs: m.startMs })),
+          // Mandat D-288, r2-seance (RD-4f) : intervalles de la capture, seulement s'il y en a.
+          ...(session?.capture?.gaps?.length ? { gaps: session.capture.gaps } : {}),
         }
       : null;
     return { team, chosen, defaultMode, effective, transcripts, selected, marks, source, session };
@@ -1541,7 +1543,7 @@ export class MeetingService {
     const agenda = this.agenda(meetingId);
     let effect: MinutesSourceInfo['effect'] = null;
     if (st.selected && st.source) {
-      const cl = classifySpoken(st.source.segments, agenda, st.marks);
+      const cl = classifySpoken(st.source.segments, agenda, st.marks, st.source.gaps);
       effect = {
         perPoint: agenda.filter((p) => cl.byPoint.has(p.id)).map((p) => ({ agendaId: p.id, characters: cl.byPoint.get(p.id)!.length })),
         unclassified: cl.unclassified.length,
