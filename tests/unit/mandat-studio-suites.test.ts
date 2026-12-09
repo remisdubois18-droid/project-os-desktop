@@ -216,6 +216,10 @@ describe('D3 — le pluriel proposé d’un type neuf', () => {
       ['Contre-proposition', 'Contre-propositions'],
       ['Pré-étude', 'Pré-études'],
       ['Question et réponse', 'Questions et réponses'],
+      ['Document (PDF)', 'Documents (PDF)'],
+      ['Question & réponse', 'Questions & réponses'],
+      ['Document (version finale)', 'Documents (version finale)'],
+      ['Lot 2', 'Lots 2'],
       ['', ''],
     ];
     for (const [l, p] of cas) expect(suggestPlural(l), l).toBe(p);
