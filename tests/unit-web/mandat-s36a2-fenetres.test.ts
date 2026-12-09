@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import backupPageSource from '../../src/renderer/features/backup/BackupPage.tsx?raw';
 import projectSheetSource from '../../src/renderer/features/projects/ProjectSheet.tsx?raw';
+import backupIndexSource from '../../src/renderer/features/backup/index.tsx?raw';
 import type { ProjectDossierCheck, ProjectDossierResult } from '../../src/core/contracts/api/backup';
 
 let right: 'yes' | 'no' | 'partial' | undefined;
@@ -64,6 +65,13 @@ describe('« Ouvrir un dossier exporté » : carte et fenêtre', () => {
     const opening = backupPageSource.indexOf('<ProjectDossierOpenCard busy={running} />');
     expect(dossier).toBeGreaterThan(0);
     expect(opening).toBeGreaterThan(dossier);
+    expect(calls).toEqual([]);
+  });
+
+  it('accueil sans espace ouvert : « Ouvrir un dossier exporté… » déclaré dans `welcomeActions`', () => {
+    expect(backupIndexSource).toContain("welcomeActions: [{ key: 'backup-dossier-open', order: 50, render: () => <WelcomeDossierOpen /> }]");
+    const html = renderToStaticMarkup(createElement(open.WelcomeDossierOpen));
+    expect(html).toContain('Ouvrir un dossier exporté…');
     expect(calls).toEqual([]);
   });
 
@@ -130,9 +138,14 @@ describe('raccourci « Exporter le dossier du projet… » de la fiche du projet
     expect(shortcut()).toContain('Exporter le dossier du projet…');
     expect(shortcut({ ...project, copy: { from: 'x' } })).toBe('');
     expect(shortcut({ ...project, deletedAt: '2026-11-01T00:00:00.000Z' })).toBe('');
-    const at = projectSheetSource.indexOf('<ProjectDossierShortcut project={project} />');
+    // Fiche : encarts des modules (`projectSheetPanels`) avant « Clôturer » ; le module « backup » y déclare le raccourci.
+    const at = projectSheetSource.indexOf('projectSheetPanels().map(');
     expect(at).toBeGreaterThan(0);
     expect(projectSheetSource.indexOf('<ClosurePanel')).toBeGreaterThan(at);
+    expect(projectSheetSource).not.toContain('features/backup');
+    expect(projectSheetSource).not.toContain("'../backup/");
+    expect(backupIndexSource).toContain("projectSheetPanels: [{ key: 'backup-dossier-shortcut'");
+    expect(backupIndexSource).toContain('<ProjectDossierShortcut project={ctx.project.project} />');
   });
 
   it('même fenêtre que la carte, projet déjà choisi (aucune liste de projets)', () => {
