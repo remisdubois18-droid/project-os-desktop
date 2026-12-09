@@ -208,15 +208,32 @@ describe('j4b — refus dits (cadrage § 2.2 ; D-301)', () => {
 });
 
 describe('j4b — visa d’avant, changement de visa, appel sans relevé', () => {
-  it('visa inscrit sans relevé (visa d’avant cette tranche) : ni `givenAs` ni `receivedOn` dans la réponse ; colonnes nulles', async () => {
+  it('appel sans `givenAs` (relance 1, R1) : le service range le rôle qu’il calcule ; visa d’avant (colonne nulle) : ni `givenAs` ni `receivedOn`', async () => {
     const w = await preparer();
     clock.at = jour(15);
     await app.call('docReview.inscribeVisa', { reviewerId: w.reviewerId, verdict: 'favorable', source: 'courriel' });
     const r = await reviewerOf(w.doc.id);
-    expect('givenAs' in r).toBe(false);
+    expect(r.givenAs).toEqual(LUC_RELEVE);
     expect('receivedOn' in r).toBe(false);
-    expect(rows()[0]).toMatchObject({ given_as: null, received_on: null });
     // La règle de preuve lit la date du visa en place : le 15/12, dans l'absence, le visa compte.
+    expect((await pointCheck(w.id)).ok).toBe(true);
+    // Visa d'avant cette tranche : colonne nulle, réponse d'avant.
+    app.requireSession().db.run('UPDATE doc_review_reviewers SET given_as = NULL');
+    const ancien = await reviewerOf(w.doc.id);
+    expect('givenAs' in ancien).toBe(false);
+    expect(rows()[0]).toMatchObject({ given_as: null, received_on: null });
+  });
+
+  it('changer un visa reçu daté pour corriger sa source (relance 1, R2) : la date déclarée reste, le jalon ne change pas', async () => {
+    const w = await preparer();
+    clock.at = jour(21);
+    await app.call('docReview.inscribeVisa', { reviewerId: w.reviewerId, verdict: 'favorable', source: 'courrel du 19/12', receivedOn: '2026-12-19' });
+    expect((await pointCheck(w.id)).ok).toBe(true);
+    clock.at = jour(22);
+    // L'écran renvoie la date déclarée en place (champ prérempli).
+    await app.call('docReview.changeVisa', { reviewerId: w.reviewerId, verdict: 'favorable', cause: 'Faute dans la source', source: 'courriel du 19/12', receivedOn: '2026-12-19' });
+    const r = await reviewerOf(w.doc.id);
+    expect(r).toMatchObject({ receivedOn: '2026-12-19', source: 'courriel du 19/12', givenAs: LUC_RELEVE });
     expect((await pointCheck(w.id)).ok).toBe(true);
   });
 

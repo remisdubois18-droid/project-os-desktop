@@ -168,7 +168,10 @@ describe('j4b — visa par délégation, deux postes et un point', () => {
       expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
       const vu = await releveSurB(s);
       await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'suppleant', person: 'Paul Durand' });
-      await s.b.call('docReview.giveVisa', { reviewerId: s.reviewerId, verdict: 'favorable', givenAs: vu });
+      // L'écran n'envoie rien (relance 1, R1) : B calcule le rôle et le porte dans l'opération journalisée.
+      await s.b.call('docReview.giveVisa', { reviewerId: s.reviewerId, verdict: 'favorable' });
+      const journal = s.b.requireSession().db.get<{ params: string }>(`SELECT params FROM sync_ops WHERE method = 'docReview.giveVisa'`)!;
+      expect(JSON.parse(journal.params).givenAs).toEqual(vu);
       const [x, y] = order === 'A-puis-B' ? [s.a, s.b] : [s.b, s.a];
       expect(await x.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
       expect(await y.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0, receivedFailed: 0 });

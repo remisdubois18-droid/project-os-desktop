@@ -16,11 +16,11 @@
  * reçue du point, qui l'a déjà acceptée) : version existante du document, relecteurs nommés (comptes actifs, homonyme refusé), un
  * seul circuit ouvert par document, motif, cause, source et bornes des textes. Rien n'est calculé d'après l'état du poste qui rejoue.
  *
- * Rôle au moment du visa et date déclarée (mandat D-288, j4b ; D-298, D-301) : à `giveVisa`, `inscribeVisa` et `changeVisa`, l'écran
- * envoie le relevé de ce que tient le relecteur (`givenAs`) ; **au poste d'origine seulement**, le service le recalcule par la règle
- * unique (`visaStandingOf`, rôles du projet lus par `phases.overview`) et refuse un relevé différent. Le relevé voyage tel quel avec
- * l'opération : le point et le rejeu reçu ne le recalculent jamais (le Suppléant a pu changer entre-temps ailleurs). Un appel sans
- * relevé n'en garde aucun (NULL : l'encart dit alors le rôle d'aujourd'hui, comme pour un visa d'avant). La date déclarée d'un visa
+ * Rôle au moment du visa et date déclarée (mandat D-288, j4b ; D-298, D-301) : à `giveVisa`, `inscribeVisa` et `changeVisa`, **au
+ * poste d'origine**, le service calcule toujours ce que tient le relecteur (`givenAs`, règle unique `visaStandingOf`, rôles du projet
+ * lus par `phases.overview`) et l'ajoute aux paramètres journalisés de l'opération (`journalUnder`, relance 1) ; une valeur envoyée par
+ * l'appel est comparée (différente : refus). Le point et le rejeu reçu lisent la valeur portée, jamais recalculée (le Suppléant a pu
+ * changer entre-temps ailleurs). La date déclarée d'un visa
  * reçu (`receivedOn`) est contrôlée au poste d'origine (jamais dans le futur, jamais avant l'ouverture du circuit), portée telle quelle
  * ensuite.
  *
@@ -109,7 +109,7 @@ export interface VisaInput {
   reviewerId: string;
   verdict: VisaVerdict;
   reason?: string | undefined;
-  /** j4b : relevé envoyé par l'écran (contrôlé à l'origine, porté tel quel ensuite). */
+  /** j4b : rôle au moment du visa ; facultatif à l'appel (calculé à l'origine), porté par l'opération journalisée. */
   givenAs?: VisaStanding | undefined;
 }
 
@@ -373,18 +373,36 @@ export class DocReviewService {
   }
 
   /**
-   * Relevé du rôle au moment du visa (D-298). À l'origine : recalculé par la règle unique, au jour qui compte (date déclarée, sinon
-   * aujourd'hui), et comparé à celui que l'écran a envoyé ; différent : refus. Ailleurs (point, rejeu reçu) : la valeur portée par
-   * l'opération, jamais recalculée. Aucun relevé envoyé : aucun relevé gardé.
+   * Rôle tenu au moment du visa (D-298), **avant toute écriture de l'opération**. Au poste d'origine, le service le calcule toujours par
+   * la règle unique (`visaStandingOf`, rôles lus par `phases.overview`), au jour qui compte (date déclarée d'un visa reçu, sinon
+   * aujourd'hui), et l'ajoute aux paramètres journalisés (`journalUnder` de la même méthode, clé `givenAs` de `JOURNAL_ADDABLE_KEYS`) :
+   * le point et le rejeu reçu lisent la valeur portée par l'opération, jamais recalculée. Une valeur envoyée par l'appel est comparée à
+   * celle calculée (différente : refus). Appel interne d'une autre opération (non journalisable sous lui-même) sans valeur envoyée :
+   * aucune valeur gardée, pour que tous les postes écrivent la même chose (le rejeu de l'opération englobante n'en porterait pas).
    */
-  private standing(r: ReviewerRow, circuit: CircuitRow, day: string, sent: VisaStanding | undefined): VisaStanding | null {
-    if (sent === undefined) return null;
-    if (this.s.callInfo().replayed) return canonicalStanding(sent);
-    const expected = visaStandingOf({ accountId: r.reviewer_account_id, name: r.reviewer_name }, this.s.phases.overview(circuit.project_id).roles ?? [], day);
-    if (!sameStanding(sent, expected)) {
-      throw new PosError('CONFLICT', 'Les rôles du projet ou les absences ont changé depuis l’affichage de l’encart : rouvrez la fiche du document et recommencez.', [{ path: 'givenAs', message: 'Relevé périmé.' }]);
+  private originStanding(method: 'docReview.giveVisa' | 'docReview.inscribeVisa' | 'docReview.changeVisa', input: VisaInput & { receivedOn?: string | undefined }): VisaStanding | null {
+    const call = this.s.callInfo();
+    if (call.replayed) return input.givenAs === undefined ? null : canonicalStanding(input.givenAs);
+    const r = this.s.db.get<ReviewerRow>('SELECT * FROM doc_review_reviewers WHERE id = ?', input.reviewerId);
+    // Relecteur inconnu : la transaction le refusera (NOT_FOUND) ; rien n'est calculé.
+    if (!r) return null;
+    const dated = method === 'docReview.inscribeVisa' || (method === 'docReview.changeVisa' && r.inscribed === 1);
+    const day = dated && input.receivedOn !== undefined ? input.receivedOn : this.today();
+    const expected = canonicalStanding(visaStandingOf({ accountId: r.reviewer_account_id, name: r.reviewer_name }, this.s.phases.overview(r.project_id).roles ?? [], day));
+    if (input.givenAs !== undefined) {
+      if (!sameStanding(input.givenAs, expected)) {
+        throw new PosError('CONFLICT', 'Les rôles du projet ou les absences ont changé depuis l’affichage de l’encart : rouvrez la fiche du document et recommencez.', [{ path: 'givenAs', message: 'Les rôles du projet ont changé : rouvrez l’encart.' }]);
+      }
+      return expected;
     }
-    return canonicalStanding(expected);
+    // Aucune opération journalisée (rien ne sera rejoué ailleurs) : la valeur calculée est rangée telle quelle.
+    if (call.operationId === null) return expected;
+    // Appel de premier niveau de cette méthode : la valeur calculée est portée par l'opération (le rejeu la lira telle quelle).
+    if (call.depth === 0 && call.method === method) {
+      this.s.journalUnder(method, { ...input, givenAs: expected });
+      return expected;
+    }
+    return null;
   }
 
   /** Écrit le visa **que la personne de l'appel vient de donner** : jamais appelé sans geste d'une personne. */
@@ -397,13 +415,13 @@ export class DocReviewService {
 
   /** Le relecteur nommé pose son visa. */
   giveVisa(input: VisaInput): DocReviewList {
+    const givenAs = this.originStanding('docReview.giveVisa', input);
     return this.s.tx(() => {
       const { reviewer, circuit } = this.reviewer(input.reviewerId);
       const d = this.writable(circuit.document_id);
       this.pass(guardGive(circuitFacts(circuit), reviewerFacts(reviewer), this.s.actor.id));
       const reason = this.reasonOf(input.verdict, input.reason);
-      // Visa donné dans Project OS : jamais de date déclarée ; relevé au jour du visa.
-      const givenAs = this.standing(reviewer, circuit, this.today(), input.givenAs);
+      // Visa donné dans Project OS : jamais de date déclarée ; rôle relevé au jour du visa (avant la transaction).
       this.write(reviewer, input.verdict, reason, false, null, null, null, givenAs);
       const summary = reviewEventSummary({ kind: 'visaGiven', version: Number(circuit.version), name: reviewer.reviewer_name, verdict: input.verdict, reason, source: null });
       this.record(d, 'visaGiven', circuit, summary, this.visaData(reviewer, input.verdict, reason, false, null, null, givenAs));
@@ -413,6 +431,7 @@ export class DocReviewService {
 
   /** La personne qui a ouvert le circuit inscrit le visa reçu d'un relecteur sans compte, avec sa source. */
   inscribeVisa(input: VisaInput & { source: string; receivedOn?: string | undefined }): DocReviewList {
+    const givenAs = this.originStanding('docReview.inscribeVisa', input);
     return this.s.tx(() => {
       const { reviewer, circuit } = this.reviewer(input.reviewerId);
       const d = this.writable(circuit.document_id);
@@ -425,7 +444,6 @@ export class DocReviewService {
       }
       const reason = this.reasonOf(input.verdict, input.reason);
       const receivedOn = this.receivedOn(input.receivedOn, circuit);
-      const givenAs = this.standing(reviewer, circuit, receivedOn ?? this.today(), input.givenAs);
       this.write(reviewer, input.verdict, reason, true, source, null, receivedOn, givenAs);
       const summary = reviewEventSummary({ kind: 'visaInscribed', version: Number(circuit.version), name: reviewer.reviewer_name, verdict: input.verdict, reason, source, receivedOn });
       this.record(d, 'visaInscribed', circuit, summary, this.visaData(reviewer, input.verdict, reason, true, source, receivedOn, givenAs));
@@ -435,6 +453,7 @@ export class DocReviewService {
 
   /** Change un visa en place, tant que le circuit est ouvert, avec la cause du changement (gardée dans l'historique). */
   changeVisa(input: VisaInput & { cause: string; source?: string | undefined; receivedOn?: string | undefined }): DocReviewList {
+    const givenAs = this.originStanding('docReview.changeVisa', input);
     return this.s.tx(() => {
       const { reviewer, circuit } = this.reviewer(input.reviewerId);
       const d = this.writable(circuit.document_id);
@@ -454,7 +473,6 @@ export class DocReviewService {
       if (this.checkedHere && input.verdict === reviewer.verdict && reason === reviewer.reason && source === reviewer.source && receivedOn === reviewer.received_on) {
         throw new PosError('VALIDATION', 'Rien n’est changé : le visa et son motif sont ceux déjà en place.');
       }
-      const givenAs = this.standing(reviewer, circuit, receivedOn ?? this.today(), input.givenAs);
       this.write(reviewer, input.verdict, reason, inscribed, source, cause, receivedOn, givenAs);
       const summary = reviewEventSummary({ kind: 'visaChanged', version: Number(circuit.version), name: reviewer.reviewer_name, inscribed, before: reviewer.verdict, verdict: input.verdict, reason, cause, source, receivedOn });
       const beforeAs = standingOf(reviewer.given_as);

@@ -21,8 +21,8 @@
  * - `docReview.changeVisa` (D-274) : tant que le circuit est ouvert, par le relecteur lui-même (ou, pour un visa reçu, par l'ouvreur
  *   qui l'avait inscrit), avec la **cause du changement** ; l'historique garde l'ancien visa, le nouveau et la cause ;
  * - `docReview.close` et `docReview.withdraw` : finissent un circuit ouvert ; ses visas ne changent plus.
- * - mandat D-288, j4b (ajouts seuls) : `givenAs` (rôle au moment du visa, D-298 ; envoyé par l'écran, contrôlé au poste d'origine,
- *   porté par l'opération) sur `giveVisa`, `inscribeVisa` et `changeVisa` ; `receivedOn` (date déclarée d'un visa reçu, D-301 : jamais
+ * - mandat D-288, j4b (ajouts seuls) : `givenAs` (rôle au moment du visa, D-298 ; calculé au poste d'origine et ajouté à l'opération
+ *   journalisée ; facultatif à l'appel, comparé s'il est donné) sur `giveVisa`, `inscribeVisa` et `changeVisa` ; `receivedOn` (date déclarée d'un visa reçu, D-301 : jamais
  *   dans le futur ni avant l'ouverture du circuit) sur `inscribeVisa` et `changeVisa` d'un visa reçu ; `DocReviewReviewer.givenAs?` et
  *   `.receivedOn?`, présents seulement s'ils ont une valeur (la réponse d'un visa d'avant ne change pas).
  * Chaque écriture rend la liste à jour des circuits du document.
@@ -97,9 +97,9 @@ const reviewer = z.strictObject({ accountId: idSchema.nullable(), name: z.string
 /** Bornes de transport d'un libellé, d'une clé ou d'un nom du relevé (j4b). */
 const word = z.string().min(1).max(REVIEWER_NAME_MAX * 4);
 /**
- * Relevé du rôle au moment du visa (mandat D-288, j4b ; D-298), envoyé par l'écran tel qu'il le voit : le service le recalcule au
- * poste d'origine par la règle unique et refuse un relevé différent ; il voyage tel quel avec l'opération (jamais recalculé au rejeu).
- * Absent : aucun relevé n'est gardé (le visa se lit alors avec le rôle d'aujourd'hui, dit comme tel).
+ * Rôle au moment du visa (mandat D-288, j4b ; D-298) : le service le calcule au poste d'origine par la règle unique et l'ajoute aux
+ * paramètres journalisés (`JOURNAL_ADDABLE_KEYS`) ; il voyage tel quel avec l'opération (jamais recalculé au rejeu). Donné par
+ * l'appel : comparé à la valeur calculée (différente : refus).
  */
 const givenAs = z.strictObject({
   roles: z.array(z.strictObject({ key: word, label: word })).max(STANDING_ENTRIES_MAX),
