@@ -355,13 +355,13 @@ dialogue demande :
 Le bouton **Importer** reste inactif tant que le fichier, la plateforme et « Autorisée par » manquent. L’accord
 d’enregistrement de la réunion est exigé comme pour un fichier audio (donné à ce premier geste si la case d’information est
 cochée). Project OS garde le texte et ses horodatages, **pas le fichier** : seuls son nom, sa taille et son empreinte sont
-notés. Un fichier mal formé est refusé dans le dialogue, qui reste ouvert, avec la ligne en cause (par exemple « Ligne 8 :
-horodatage illisible »), et rien n’est ajouté.
+notés. Un fichier mal formé est refusé dans le dialogue, qui reste ouvert, avec la ligne en cause (par exemple *Ligne 8 :
+horodatage illisible*), et rien n’est ajouté.
 
 La carte de l’enregistrement porte le badge **Transcription importée (sans son)** et sa provenance (« Teams — autorisée par
 Marie Martin (hôte) le 08/12/2026 »). Elle n’a pas d’étape **Transcrire** : il n’y a pas de son. L’intervenant n’est écrit
 devant un passage que lorsque le fichier le marque sans doute possible (balise `<v Nom>` d’un WebVTT, celle des exports de
-Teams) ; un nom écrit dans le texte (« Paul Durand: … », exports de Zoom) reste dans le texte tel quel, et aucun nom n’est
+Teams) ; un nom écrit dans le texte (`Paul Durand: …`, exports de Zoom) reste dans le texte tel quel, et aucun nom n’est
 deviné. Le texte suit la règle de conservation des **Transcriptions** ; il se corrige et sert au compte rendu comme une
 transcription faite sur ce poste. Un fichier .txt sans horodatage donne un seul passage « sans repère de temps ».
 
@@ -378,9 +378,9 @@ avec **Pause**, **Reprendre** et **Arrêter et conserver**. Un retrait d’accor
 
 **Propos non recueillis.** Project OS note les moments où il n’a pas capté le son : une pause, l’arrêt du micro, une capture
 interrompue (fermeture ou arrêt brutal de l’application). Le panneau les liste pendant la capture, puis la carte de
-l’enregistrement : « Propos non recueillis de 10:12 à 10:19 (pause) », « Propos non recueillis à partir de 10:12 (capture
-interrompue) ». Quand l’heure n’est pas connue, la phrase dit la durée déjà enregistrée (« Propos non recueillis après 00:42:10
-d’enregistrement (capture interrompue) ») : aucune heure n’est inventée. Une capture faite avant cette version ne dit rien.
+l’enregistrement, par exemple : *Propos non recueillis de 10:12 à 10:19 (pause)*, *Propos non recueillis à partir de 10:12
+(capture interrompue)*. Quand l’heure n’est pas connue, la phrase dit la durée déjà enregistrée (*Propos non recueillis après
+00:42:10 d’enregistrement (capture interrompue)*) : aucune heure n’est inventée. Une capture faite avant cette version ne dit rien.
 L’heure d’une capture interrompue est celle de la dernière écriture de son fichier sur le disque. Le compte rendu ne reprend
 pas encore ces phrases.
 
@@ -444,8 +444,8 @@ d’abord le partage. Les sauvegardes déjà faites ne sont pas modifiées.
 
 ### Compte rendu publié
 
-Dans **Réglages** (rubrique **Enregistrements**), sous les deux règles de conservation, une ligne en lecture dit : « Compte
-rendu publié : conservé, jamais supprimé par Project OS. Ses versions publiées sont figées. » Aucune durée ne se règle pour lui
+Dans **Réglages** (rubrique **Enregistrements**), sous les deux règles de conservation, une ligne en lecture dit : **Compte
+rendu publié :** « conservé, jamais supprimé par Project OS. Ses versions publiées sont figées. » Aucune durée ne se règle pour lui
 dans cette version.
 
 ### L’état du moteur et que faire s’il manque
