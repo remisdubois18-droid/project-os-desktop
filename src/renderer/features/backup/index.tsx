@@ -14,6 +14,9 @@ import { useScheduleAccess } from './common';
 import { ScheduledProgressBanner } from './ScheduledBanner';
 import './backup.css';
 
+import { ProjectDossierShortcut } from './ProjectDossierExport';
+import { WelcomeDossierOpen } from './ProjectDossierOpen';
+
 export { RestoreBackupDialog } from './RestoreBackupDialog';
 
 /**
@@ -43,6 +46,10 @@ export const backupFeature: FeatureModule = {
   projectTabs: [],
   // Le cadre range les bandeaux par `order` : la barre d'avancement (5) passe avant le rappel de fraîcheur (10). Le rappel
   // reste le premier du tableau (`d235-course-droits-chargements.test.ts` le lit à cette place).
+  // Mandat D-288, s36a2 : raccourci « Exporter le dossier du projet… » dans la fiche du projet (absent sans le droit), et
+  // « Ouvrir un dossier exporté… » sur l'accueil sans espace ouvert (poste neuf).
+  projectSheetPanels: [{ key: 'backup-dossier-shortcut', order: 50, render: (ctx) => <ProjectDossierShortcut project={ctx.project.project} /> }],
+  welcomeActions: [{ key: 'backup-dossier-open', order: 50, render: () => <WelcomeDossierOpen /> }],
   moduleBanners: [
     { key: 'backup-freshness', order: 10, render: () => <FreshnessBanner /> },
     { key: 'backup-scheduled-progress', order: 5, render: () => <ScheduledProgressBanner /> },

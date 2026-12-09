@@ -299,6 +299,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'backup.exportData': a('Exporter toutes les données', 'backup'),
   // Mandat D-288, s36a1 (S36-a, D-302, D-303) : dossier complet d'un projet, portée espace, comme l'export des données.
   'backup.exportProjectDossier': a('Exporter le dossier d’un projet', 'backup'),
+  // Mandat D-288, s36a2 : ouvrir et vérifier un dossier exporté (fichier hors de l'espace), comme « Examiner une sauvegarde ».
+  'backup.verifyProjectDossier': r('Ouvrir et vérifier un dossier exporté', 'backup', WS, { sources: ['path'] }),
   'backup.scheduleGet': a('Consulter la sauvegarde programmée', 'backup'),
   'backup.freshness': a('Voir la fraîcheur de la dernière sauvegarde', 'backup'),
   'backup.scheduleSet': a('Régler la sauvegarde programmée', 'backup'),
