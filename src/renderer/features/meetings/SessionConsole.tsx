@@ -21,6 +21,10 @@
  * des diapositives. Rien d'autre (ni note, ni titre, ni image) ; nom et empreinte de la pièce sont relus par le service.
  * L'écriture part sans attendre, par `callIfAllowed` (droit absent : aucun appel) ; un échec n'interrompt ni la séance ni la
  * projection. La console ne distingue pas une répétition : la répétition se fait dans l'étape « Préparation ».
+ *
+ * Mandat D-288, tranche r3-avant (RD-1a) : l'en-tête dit la modalité de la réunion (« Non précisé » sans modalité) avec
+ * **Ouvrir le lien** et **Copier le lien** (`AccessLine`, partagée avec « Avant la séance »). Le lien reste dans la console :
+ * il n'entre jamais dans l'état relayé à l'écran public.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AgendaPoint } from '../../../core/contracts/api/meetings';
@@ -31,6 +35,8 @@ import { callIfAllowed } from '../../components/permissions';
 import { COLLECTION_LABELS, collectionState, type CollectionState } from './collection-state';
 import { consoleKeyCommand, slideKeyCommand } from '../../components/viewer/deck-session';
 import { PUBLIC_KEY_EVENT, SlidesPane, type SlidePosition, type SlideResume } from './SlidesPane';
+import type { MeetingModality } from '../../../core/contracts/api/meetings';
+import { AccessLine } from './BeforeSession';
 
 /** Durée écoulée en « mm:ss » (« h:mm:ss » au-delà d'une heure). */
 export function formatElapsed(totalSeconds: number): string {
@@ -217,7 +223,22 @@ type PublicMode = 'plein-ecran' | 'fenetre' | 'replie';
  * `editable` (relance 1 de r2-seance, D2) : contenu de la réunion modifiable ici (`detail.editable.content`) ; faux, la console
  * n'écrit pas le journal. Absent : vrai (passage demandé pour que `SessionPanel.tsx` le transmette).
  */
-export function SessionConsole({ points, meetingId, projectId, editable = true, children }: { points: AgendaPoint[]; meetingId?: string; projectId?: string; editable?: boolean; children: (point: AgendaPoint, index: number, current: boolean) => ReactNode }) {
+export function SessionConsole({
+  points,
+  meetingId,
+  projectId,
+  editable = true,
+  access,
+  children,
+}: {
+  points: AgendaPoint[];
+  meetingId?: string;
+  projectId?: string;
+  editable?: boolean;
+  /** Mandat D-288, r3-avant : modalité et lien d'accès de la réunion, dits dans l'en-tête (absent : rien n'est dit). */
+  access?: { modality: MeetingModality | null; accessLink: string | null };
+  children: (point: AgendaPoint, index: number, current: boolean) => ReactNode;
+}) {
   // Mémoire de la séance sur ce poste, lue une fois à l'ouverture de la Tenue (L2bis-D9).
   const [memory] = useState<SeanceMemory | null>(() => (meetingId ? readSeance(meetingId) : null));
   const [currentId, setCurrentId] = useState<string | null>(() => memory?.pointId ?? null);
@@ -365,11 +386,17 @@ export function SessionConsole({ points, meetingId, projectId, editable = true, 
           : 'Aucun second écran détecté : l’écran public est une fenêtre ordinaire. Branchez le projecteur : elle s’y placera en plein écran.'}
     </p>
   );
+  const accessLine = access && (
+    <div className="meetings-console-access" data-console-access>
+      <AccessLine modality={access.modality} accessLink={access.accessLink} />
+    </div>
+  );
   const pane = (id: string) => <SlidesPane key={paneKey} meetingId={id} onSlide={setSlide} onPosition={setSlidePos} resume={resume} />;
 
   if (points.length === 0) {
     return (
       <div className="meetings-console" data-console>
+        {accessLine}
         <p className="muted">L’ordre du jour est vide : ajoutez des points dans l’étape « Préparation ».</p>
         {meetingId && (
           <>
@@ -408,6 +435,7 @@ export function SessionConsole({ points, meetingId, projectId, editable = true, 
   };
   return (
     <div className="meetings-console" data-console>
+      {accessLine}
       {repriseBanner}
       <div className="meetings-console-bar">
         <div>

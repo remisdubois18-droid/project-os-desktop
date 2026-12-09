@@ -4,7 +4,7 @@
  * sur un échec, ou réunion décochée), chacune dans son étape prévue, et ne la crée jamais deux fois.
  */
 import { useRef, useState, type FormEvent } from 'react';
-import type { MeetingSummary } from '../../../core/contracts/api/meetings';
+import type { MeetingModality, MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { toIsoDate, formatDateFr } from '../../../core/domain/dates';
@@ -22,6 +22,7 @@ import { MeetingView } from './MeetingView';
 import { takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
+import { AccessFields, accessLinkProblem } from './BeforeSession';
 
 /**
  * Planifie la réunion de départ `starter` dans le projet (L1-B2), au nom de la personne : les réunions du projet sont
@@ -35,12 +36,14 @@ export async function scheduleStarterMeeting(args: {
   starter: StarterItemDef;
   projectId: string;
   asked: Record<string, unknown>;
+  /** Mandat D-288, r3-avant : modalité et lien d'accès, posés dans la même planification (une transaction, un jugement du lien). */
+  access?: { modality?: MeetingModality; accessLink?: string };
 }): Promise<{ id: string; ref: string; existed: boolean }> {
   const found = findStarterMeeting(args.starter, await call('meetings.list', { projectId: args.projectId }));
   if (found) return { id: found.item.id, ref: found.item.ref, existed: true };
   const req = starterRequest(args.def, args.starter, args.projectId, args.asked);
   if (req.method !== 'meetings.schedule') throw new Error('Cet élément de départ n’est pas une réunion.');
-  const made = await call('meetings.schedule', req.params as never);
+  const made = await call('meetings.schedule', { ...(req.params as object), ...(args.access ?? {}) } as never);
   return { id: made.meeting.id, ref: made.meeting.ref, existed: false };
 }
 
@@ -62,6 +65,11 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   /** Réunion de départ choisie (L1-B2) : titre, type et étape viennent de la méthode, non modifiables ici. */
   const [starterKey, setStarterKey] = useState('');
   const [asked, setAsked] = useState<Record<string, FieldValue>>({});
+  /** Mandat D-288, r3-avant (RD-1a) : modalité et lien d'accès, facultatifs (lien jugé par la règle unique avant l'envoi). */
+  const [modality, setModality] = useState<MeetingModality | ''>('');
+  const [accessLink, setAccessLink] = useState('');
+  const linkProblem = accessLinkProblem(accessLink);
+  const access = { ...(modality ? { modality } : {}), ...(accessLink.trim() ? { accessLink: accessLink.trim() } : {}) };
   const [missing, setMissing] = useState<Set<string>>(new Set());
   /** Envoi en cours, lu sans attendre le rendu suivant : un second clic dans le même instant ne relance rien. */
   const sending = useRef(false);
@@ -96,7 +104,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (sending.current) return;
+    if (sending.current || linkProblem) return;
     if (!starter) {
       sending.current = true;
       const r = await run(
@@ -107,6 +115,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
             title,
             ...(objectType?.roles?.date && date ? { date } : {}),
             ...(meetingType ? { meetingType } : {}),
+            ...access,
           }),
         (d) => `Réunion planifiée : ${d.meeting.ref}`,
       );
@@ -120,8 +129,11 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
     if (empty.size > 0) return;
     sending.current = true;
     const r = await run(
-      () => scheduleStarterMeeting({ def, starter, projectId: ctx.project.id, asked: { ...asked, ...(dateKey && date ? { [dateKey]: date } : {}) } }),
-      (d) => (d.existed ? `« ${starter.title} » existe déjà (${d.ref}) : rien n’a été recréé.` : `Réunion planifiée : ${d.ref}`),
+      () => scheduleStarterMeeting({ def, starter, projectId: ctx.project.id, asked: { ...asked, ...(dateKey && date ? { [dateKey]: date } : {}) }, access }),
+      (d) =>
+        d.existed
+          ? `« ${starter.title} » existe déjà (${d.ref}) : rien n’a été recréé${Object.keys(access).length ? ' ; modalité et lien non posés : changez-les dans « Avant la séance »' : ''}.`
+          : `Réunion planifiée : ${d.ref}`,
     );
     sending.current = false;
     if (r) onScheduled(r.id);
@@ -134,7 +146,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="meetings-schedule" disabled={busy || !title.trim()}>
+          <Button variant="primary" type="submit" form="meetings-schedule" disabled={busy || !title.trim() || !!linkProblem}>
             Planifier
           </Button>
         </>
@@ -196,6 +208,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
             ))}
           </select>
         </FormField>
+        <AccessFields idPrefix="meetings-schedule" modality={modality} link={accessLink} onModality={setModality} onLink={setAccessLink} problem={linkProblem} />
         {toAsk.map((f) => (
           <FormField key={f.key} label={f.label} htmlFor={`meetings-ask-${f.key}`} required error={missing.has(f.key) ? 'Obligatoire.' : undefined}>
             <FieldInput def={f} id={`meetings-ask-${f.key}`} value={asked[f.key]} aria-invalid={missing.has(f.key) ? true : undefined} onChange={(v) => setAsked({ ...asked, [f.key]: v })} />
