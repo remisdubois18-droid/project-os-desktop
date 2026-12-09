@@ -88,6 +88,14 @@ export function passageAround(segments: readonly Timed[], ms: number, windowMs: 
   return hit.length ? range(segments, hit[0]!, hit.at(-1)!) : null;
 }
 
+/**
+ * Vrai si un des passages de la plage a une durée (repères de temps) ; un texte importé sans horodatage n'en a aucune : jamais
+ * d'instant dit pour lui (relance 1, R5).
+ */
+export function rangeHasTiming(segments: readonly Timed[], r: PassageRange): boolean {
+  return segments.slice(r.first, r.last + 1).some((s) => s.endMs > s.startMs);
+}
+
 /** Texte comparé : minuscules, lettres et chiffres seulement, un espace entre les mots. */
 const words = (s: string): string =>
   s

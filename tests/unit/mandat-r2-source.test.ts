@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionLogEntry } from '../../src/core/contracts/api/meetings';
 import type { CollectionGap } from '../../src/core/contracts/api/recordings';
-import { findQuote, PASSAGE_WINDOW_MS, passageAround, pieceAt, pieceAtMs, proposalInstant, type CaptureWindow } from '../../src/core/meetings/proposal-source';
+import { findQuote, rangeHasTiming, PASSAGE_WINDOW_MS, passageAround, pieceAt, pieceAtMs, proposalInstant, type CaptureWindow } from '../../src/core/meetings/proposal-source';
 
 const T = (hms: string) => `2026-12-08T${hms}.000Z`;
 const cap = (over: Partial<CaptureWindow> = {}): CaptureWindow => ({ recordingId: 'rec-1', startedAt: T('09:00:00'), endedAt: T('10:00:00'), gaps: [], ...over });
@@ -100,6 +100,14 @@ describe('citation retrouvée dans la version citée', () => {
     expect(findQuote(s, 'lette validera')).toBeNull();
     expect(findQuote(s, 'Paulette validera')).toEqual({ first: 0, last: 0, startMs: 0, endMs: 5_000 });
     expect(findQuote(s, 'Merci')).toBeNull();
+  });
+
+  it('texte sans repère de temps : citation retrouvée, mais sans durée (aucun instant à dire)', () => {
+    const flat = [{ startMs: 0, endMs: 0, text: 'Marie enverra le budget avant vendredi.' }];
+    const r = findQuote(flat, 'enverra le budget')!;
+    expect(r).toEqual({ first: 0, last: 0, startMs: 0, endMs: 0 });
+    expect(rangeHasTiming(flat, r)).toBe(false);
+    expect(rangeHasTiming(segments, findQuote(segments, 'Marie enverra le budget')!)).toBe(true);
   });
 
   it('citation absente du texte, ou vide : non retrouvée', () => {
