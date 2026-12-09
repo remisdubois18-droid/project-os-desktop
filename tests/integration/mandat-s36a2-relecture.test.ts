@@ -75,7 +75,9 @@ async function twoStations() {
 describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste sans espace ouvert', () => {
   it('chiffré : mauvais mot de passe refusé sans rien écrire ; bon mot de passe → dossier extrait et pièces conformes ; vers un .zip', async () => {
     const { enc, callB, b, desk } = await twoStations();
-    expect(enc.counts.pieces).toBeGreaterThan(0);
+    // Pièces de l'archive : versions des documents et pièces jointes (le jeu a une pièce jointe de carte).
+    const total = enc.counts.pieces + enc.counts.attachments;
+    expect([enc.counts.pieces, enc.counts.attachments]).toEqual([2, 1]);
 
     const wrongDir = join(desk, 'mauvais');
     const wrong = await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: 'pas-le-bon-mot', output: { kind: 'directory', destination: wrongDir } }));
@@ -90,9 +92,8 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     const r = await callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: { kind: 'directory', destination: dir } });
     expect(b.currentSession).toBeNull();
     expect(r).toMatchObject({ encrypted: true, project: { name: 'Déménagement', code: 'DEM' }, generatedBy: 'Claire', output: { kind: 'directory', path: dir } });
-    expect(r.counts).toMatchObject({ conforming: enc.counts.pieces, altered: 0, missing: 0, unexpected: 0 });
-    expect(enc.counts.pieces).toBe(2);
-    expect(r.summary).toBe('2 pièces conformes, 0 altérée, 0 manquante');
+    expect(r.counts).toMatchObject({ conforming: total, altered: 0, missing: 0, unexpected: 0 });
+    expect(r.summary).toBe('3 pièces conformes, 0 altérée, 0 manquante');
     expect(r.index).toBe(join(dir, 'index.html'));
     for (const name of ['index.html', 'LISEZMOI.txt', 'dossier.json', 'journal.csv']) expect(existsSync(join(dir, name)), name).toBe(true);
     const data = JSON.parse(readFileSync(join(dir, 'dossier.json'), 'utf8'));
@@ -104,9 +105,9 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     const zip = join(desk, 'demenagement.zip');
     const rz = await callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: { kind: 'zip', destination: zip } });
     expect(rz.output).toEqual({ kind: 'zip', path: zip });
-    expect(rz.counts.conforming).toBe(enc.counts.pieces);
+    expect(rz.counts.conforming).toBe(total);
     const again = await callB('backup.verifyProjectDossier', { path: zip });
-    expect(again).toMatchObject({ encrypted: false, counts: { conforming: enc.counts.pieces, altered: 0, missing: 0 } });
+    expect(again).toMatchObject({ encrypted: false, counts: { conforming: total, altered: 0, missing: 0 } });
     expect((await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: { kind: 'zip', destination: join(desk, 'x.posdossier') } }))).code).toBe('VALIDATION');
     expect((await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: { kind: 'directory', destination: dir } }))).code).toBe('CONFLICT');
     expect((await failure(callB('backup.verifyProjectDossier', { path: zip, output: { kind: 'zip', destination: join(desk, 'y.zip') } }))).code).toBe('VALIDATION');
@@ -114,8 +115,9 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
 
   it('en clair : contrôle sans sortie ; pièce altérée et pièce manquante dites ; inattendue comptée, jamais extraite', async () => {
     const { clear, callB, desk } = await twoStations();
+    const total = clear.counts.pieces + clear.counts.attachments;
     const plain = await callB('backup.verifyProjectDossier', { path: clear.path });
-    expect(plain).toMatchObject({ encrypted: false, output: null, index: null, counts: { conforming: clear.counts.pieces, altered: 0, missing: 0 } });
+    expect(plain).toMatchObject({ encrypted: false, output: null, index: null, counts: { conforming: total, altered: 0, missing: 0 } });
     expect(readdirSync(desk)).toEqual([]);
 
     const data = JSON.parse(execFileSync('python3', ['-I', '-c', 'import sys,zipfile;print(zipfile.ZipFile(sys.argv[1]).read("dossier.json").decode())', clear.path], { encoding: 'utf8' }));
@@ -123,9 +125,9 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     const altered = join(desk, 'altere.zip');
     rewriteZip(clear.path, altered, { replace: [first!.entry, 'Contenu remplacé après l’export\n'] });
     const ra = await callB('backup.verifyProjectDossier', { path: altered });
-    expect(ra.counts).toMatchObject({ conforming: clear.counts.pieces - 1, altered: 1, missing: 0 });
-    expect(clear.counts.pieces).toBe(2);
-    expect(ra.summary).toBe('1 pièce conforme, 1 altérée, 0 manquante');
+    expect(ra.counts).toMatchObject({ conforming: total - 1, altered: 1, missing: 0 });
+    expect(total).toBe(3);
+    expect(ra.summary).toBe('2 pièces conformes, 1 altérée, 0 manquante');
     expect(ra.problems).toEqual([expect.objectContaining({ entry: first!.entry, state: 'altered' })]);
     expect(ra.problems[0].label).toContain(first!.fileName);
 
@@ -182,16 +184,55 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     const other = join(desk, 'autre.zip');
     execFileSync('python3', ['-I', '-c', 'import sys,zipfile;z=zipfile.ZipFile(sys.argv[1],"w");z.writestr("a.txt","x");z.close()', other]);
     expect((await failure(callB('backup.verifyProjectDossier', { path: other }))).message).toMatch(/n’est pas le dossier d’un projet/);
-    // Nom d'entrée hostile : refusé avant toute écriture.
+    // Nom d'entrée hostile : jamais extrait, compté comme inattendu ; entrées de dossier d'un outil qui recompresse : ignorées.
     const hostile = join(desk, 'hostile.zip');
-    execFileSync('python3', ['-I', '-c', 'import sys,shutil,zipfile;shutil.copy(sys.argv[1],sys.argv[2]);z=zipfile.ZipFile(sys.argv[2],"a");z.writestr("../evade.txt","x");z.close()', clear.path, hostile]);
+    execFileSync('python3', ['-I', '-c', 'import sys,shutil,zipfile;shutil.copy(sys.argv[1],sys.argv[2]);z=zipfile.ZipFile(sys.argv[2],"a");z.writestr("../evade.txt","x");z.writestr("documents/","");z.close()', clear.path, hostile]);
     const hostileOut = join(desk, 'extrait-hostile');
-    expect((await failure(callB('backup.verifyProjectDossier', { path: hostile, output: { kind: 'directory', destination: hostileOut } }))).message).toMatch(/endommagé|non conforme/);
-    expect(existsSync(hostileOut)).toBe(false);
+    const rh = await callB('backup.verifyProjectDossier', { path: hostile, output: { kind: 'directory', destination: hostileOut } });
+    expect(rh.counts).toMatchObject({ unexpected: 1, altered: 0, missing: 0 });
     expect(existsSync(join(desk, 'evade.txt'))).toBe(false);
+    expect(existsSync(join(hostileOut, '..', 'evade.txt'))).toBe(false);
+    // Deux noms qui se confondent sous Windows (casse) : refus, rien d'écrit.
+    const twin = join(desk, 'jumeaux.zip');
+    execFileSync('python3', ['-I', '-c', 'import sys,shutil,zipfile;shutil.copy(sys.argv[1],sys.argv[2]);z=zipfile.ZipFile(sys.argv[2],"a");z.writestr("INDEX.HTML","x");z.close()', clear.path, twin]);
+    const twinOut = join(desk, 'extrait-jumeaux');
+    expect((await failure(callB('backup.verifyProjectDossier', { path: twin, output: { kind: 'directory', destination: twinOut } }))).message).toMatch(/non conforme/);
+    expect(existsSync(twinOut)).toBe(false);
 
     // Examiner un dossier comme une sauvegarde : le message dit que c'est le dossier d'un projet.
     expect((await failure(callB('backup.inspect', { path: enc.path, password: PASSWORD }))).message).toMatch(/dossier d’un projet/);
+  }, 180_000);
+
+  it('somme de contrôle fausse : pièce altérée, sa copie retirée ; pièce « autre contenu » dès l’export : conforme à l’archive ; dossier vide existant accepté', async () => {
+    const { callA, seed, callB, desk } = await twoStations();
+    // Archive stockée sans compression, puis un octet du contenu d'une pièce changé : la somme de contrôle ne correspond plus.
+    const out = join(env.root, 'sorties-A');
+    const clear = await callA('backup.exportProjectDossier', { projectId: seed.projectId, destination: join(out, 'stocke.zip'), plain: true });
+    const stored = join(desk, 'stocke.zip');
+    execFileSync('python3', ['-I', '-c', 'import sys,zipfile\nzi=zipfile.ZipFile(sys.argv[1]);zo=zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_STORED)\nfor i in zi.infolist(): zo.writestr(i.filename, zi.read(i.filename))\nzo.close()', clear.path, stored]);
+    const bytes = readFileSync(stored);
+    const at = bytes.indexOf(Buffer.from('Plan version deux'));
+    expect(at).toBeGreaterThan(0);
+    bytes.write('Plan version DEUX', at, 'utf8');
+    writeFileSync(stored, bytes);
+    const empty = join(desk, 'vide');
+    mkdirSync(empty);
+    const rc = await callB('backup.verifyProjectDossier', { path: stored, output: { kind: 'directory', destination: empty } });
+    expect(rc.counts).toMatchObject({ altered: 1, missing: 0 });
+    const bad = rc.problems[0].entry as string;
+    expect(existsSync(join(empty, ...bad.split('/')))).toBe(false);
+    expect(existsSync(join(empty, 'index.html'))).toBe(true);
+    const rcCheck = await callB('backup.verifyProjectDossier', { path: stored });
+    expect(rcCheck.counts).toMatchObject({ altered: 1 });
+
+    // Pièce de même taille, autre contenu, avant l'export : copiée et marquée à l'export ; l'archive intacte est conforme.
+    const plan = await callA('documents.get', { documentId: seed.items.document });
+    const v1 = plan.versions[0];
+    writeFileSync(v1.absolutePath, 'Plan version UN\n');
+    const marked = await callA('backup.exportProjectDossier', { projectId: seed.projectId, destination: join(out, 'marque.zip'), plain: true });
+    expect(marked.counts.altered).toBe(1);
+    const rm = await callB('backup.verifyProjectDossier', { path: marked.path });
+    expect(rm.counts).toMatchObject({ conforming: marked.counts.pieces + marked.counts.attachments, altered: 0, missing: 0 });
   }, 180_000);
 
   it('annulation pendant l’extraction : rien à la destination, aucun temporaire', async () => {

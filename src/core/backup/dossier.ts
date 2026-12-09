@@ -471,6 +471,8 @@ export function dossierNotCarriedLines(counts: Readonly<Record<string, number>>)
     { label: 'Modèles de documents (portée de l’espace ; seul leur nom est cité)', count: take('document_templates') },
     { label: 'Liens vers d’autres projets', count: take('links') },
   ];
+  // Anciennes clés de s36a1 (pièces jointes non copiées) : les fichiers sont désormais copiés, aucune phrase.
+  take('card_files', 'meeting_attachments');
   const other = Object.keys(counts)
     .filter((k) => !used.has(k) && (counts[k] ?? 0) > 0)
     .sort();
@@ -616,6 +618,8 @@ export function readDossierManifest(data: unknown): DossierManifest {
   const expected: DossierExpectedPiece[] = [];
   const seen = new Set<string>();
   let notCopied = 0;
+  // `pieces` est exigé (version 1) ; `attachments` est absent d'un dossier de s36a1.
+  if (!Array.isArray(data.pieces)) throw damaged('liste des pièces absente');
   const take = (list: unknown, label: (p: Record<string, unknown>) => string) => {
     if (list === undefined) return;
     if (!Array.isArray(list)) throw damaged('liste des pièces');
@@ -625,9 +629,12 @@ export function readDossierManifest(data: unknown): DossierManifest {
         notCopied++;
         continue;
       }
-      if (typeof p.entry !== 'string' || !isDossierEntryName(p.entry) || FIXED_ENTRIES.has(p.entry) || seen.has(p.entry)) throw damaged('nom d’entrée');
-      seen.add(p.entry);
-      expected.push({ entry: p.entry, sha256: p.sha256, size: p.size, label: label(p) });
+      if (typeof p.entry !== 'string' || !isDossierEntryName(p.entry) || FIXED_ENTRIES.has(p.entry) || seen.has(p.entry.toLowerCase())) throw damaged('nom d’entrée');
+      seen.add(p.entry.toLowerCase());
+      // Empreinte du contenu écrit dans l'archive (s36a2, `archiveSha256`) ; à défaut (dossier de s36a1), celle de la version.
+      const archived = p.archiveSha256 === undefined ? p.sha256 : p.archiveSha256;
+      if (typeof archived !== 'string' || !SHA256.test(archived)) throw damaged('empreinte');
+      expected.push({ entry: p.entry, sha256: archived, size: p.size, label: label(p) });
     }
   };
   const name = (p: Record<string, unknown>) => (typeof p.fileName === 'string' ? p.fileName : 'fichier sans nom');
