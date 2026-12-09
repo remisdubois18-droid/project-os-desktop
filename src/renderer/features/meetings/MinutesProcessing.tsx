@@ -188,16 +188,18 @@ export async function runClosure(meetingId: string, recordingId: string, opts: {
   setChain(meetingId, { phase: 'running', step: 'drafting', recordingId });
   try {
     const src = await call('meetings.minutesSource', { meetingId });
-    if (!src.team && (src.chosenMode === null || src.chosenMode === 'notes')) {
-      await call('meetings.setMinutesMode', { meetingId, mode: 'transcription', ...(src.recordings.some((r) => r.recordingId === recordingId) ? { recordingId } : {}) });
-    }
-    const fresh = await call('meetings.get', { meetingId });
-    // Brouillon ancien sans base : le service remplacerait tout ; jamais en silence (« Régénérer » demande confirmation).
-    if (fresh.minutesDraft && fresh.minutesDraft.regenerationBase !== true) {
+    // Brouillon ancien sans base : le service remplacerait tout ; jamais en silence (« Régénérer » demande confirmation). La garde
+    // passe avant tout changement : rien n'est écrit, pas même le choix (relance 2, R1 : le choix entre dans l'empreinte).
+    const before = await call('meetings.get', { meetingId });
+    if (before.minutesDraft && before.minutesDraft.regenerationBase !== true) {
       setChain(meetingId, { phase: 'old_draft' });
       return closureState(meetingId);
     }
-    const rev = fresh.minutesDraft?.rev;
+    let rev = before.minutesDraft?.rev;
+    if (!src.team && (src.chosenMode === null || src.chosenMode === 'notes')) {
+      await call('meetings.setMinutesMode', { meetingId, mode: 'transcription', ...(src.recordings.some((r) => r.recordingId === recordingId) ? { recordingId } : {}) });
+      rev = (await call('meetings.get', { meetingId })).minutesDraft?.rev;
+    }
     const draft = await call('meetings.generateMinutes', { meetingId, ...(rev !== undefined ? { expectedRev: rev } : {}) });
     // Choix déjà « texte parlé » avec un autre enregistrement retenu : rien n'est changé, c'est dit (lecture prudente, R3).
     const kept = src.chosenMode === 'transcription' && src.selectedRecordingId && src.selectedRecordingId !== recordingId ? src.recordings.find((r) => r.recordingId === src.selectedRecordingId) : undefined;
