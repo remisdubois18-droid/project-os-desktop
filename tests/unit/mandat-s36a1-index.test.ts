@@ -109,9 +109,14 @@ describe('index.html du dossier', () => {
     expect(html).toContain('rédigée');
     expect(html).toContain('générée');
     const problems = html.slice(html.indexOf('id="pieces-problemes"'));
-    expect(problems).toContain('version 3 : introuvable : non copiée');
-    expect(problems).toContain('version 2 : autre contenu que la version enregistrée : ne vaut pas preuve');
-    expect(problems).not.toContain('version 1 :');
+    expect(problems).toContain('version 3, introuvable, non copiée');
+    expect(problems).toContain('version 2, autre contenu que la version enregistrée, ne vaut pas preuve');
+    expect(problems).not.toContain('version 1,');
+    // Une ligne ne porte jamais deux fois « : » ; l'état à vérifier est dit par ses mots, en gras, pas seulement par la couleur.
+    for (const li of problems.match(/<li>[^<]*<\/li>/g) ?? []) expect(li.split(' : ').length, li).toBeLessThanOrEqual(2);
+    expect(html).toContain('<strong class="warn">À vérifier, introuvable, non copiée</strong>');
+    expect(html).toContain('<strong class="warn">À vérifier, autre contenu que la version enregistrée, ne vaut pas preuve</strong>');
+    expect(html).toContain('conforme, empreinte vérifiée');
     const none = dossierIndexHtml(input({ documents: [{ ...input().documents[0]!, versions: [input().documents[0]!.versions[0]!] }] }));
     expect(none.slice(none.indexOf('id="pieces-problemes"'))).toContain('Aucune : chaque pièce a l’empreinte de sa version enregistrée.');
   });

@@ -33,10 +33,10 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // F1A (fichier du projet) : la sélection des lignes d'un projet lit les portées déclarées des tables et les données propres
   // au poste par les fonctions de K, sans les recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
   { from: 'backend/modules/projectfile/select.ts', to: 'backend/modules/sync/scopes.ts', names: ['scopedTables'] },
+  { from: 'backend/modules/projectfile/select.ts', to: 'backend/modules/sync/station.ts', names: ['stationDataOf', 'isStationHistory'] },
   // Mandat D-288, s36a1 (S36-a, D-303) : le dossier d'un projet reprend les tables du projet par la règle unique du fichier du projet
   // (`collectProject`), sans la recopier ; F1A est clos, lecture seule de `select.ts`.
   { from: 'backend/modules/backup/project-dossier.ts', to: 'backend/modules/projectfile/select.ts', names: ['collectProject'] },
-  { from: 'backend/modules/projectfile/select.ts', to: 'backend/modules/sync/station.ts', names: ['stationDataOf', 'isStationHistory'] },
   // F2 (dépôt dans le dossier partagé) : le dépôt contrôle que le Dossier des documents est joignable et inscriptible par le contrôle
   // borné du module des documents, sans le recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
   { from: 'backend/modules/projectfile/shared.ts', to: 'backend/modules/documents/folder.ts', names: ['probeFolder'] },

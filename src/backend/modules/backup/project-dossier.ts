@@ -29,6 +29,7 @@ import {
   dossierJournalCsv,
   dossierNotCarriedLines,
   dossierReadme,
+  isDossierEntryName,
   documentFolders,
   pieceCopied,
   pieceEntryName,
@@ -156,7 +157,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   const detail = await ctx.app.call('projects.get', { id: projectId });
   const project = detail.project;
   if (project.copy) {
-    throw new PosError('VALIDATION', 'Une copie partielle reçue du point se consulte seulement : son dossier ne s’exporte pas depuis ce poste.', { projectId });
+    throw new PosError('VALIDATION', 'Ce projet est une copie partielle en lecture seule : son dossier ne s’exporte pas depuis ce poste.', { projectId });
   }
   if (project.deletedAt) {
     throw new PosError('VALIDATION', 'Ce projet est à la corbeille : restaurez-le avant d’exporter son dossier.', { projectId });
@@ -295,6 +296,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
     const writer = new StreamZipWriter(temp, password !== null ? { sink: new PosencSink(temp, new PosencEncryptor({ kind: 'dossier', password })) } : {});
     try {
       const drive = async (name: string, source: EntrySource, onChunk?: (c: Buffer) => void) => {
+        // Garde de production : jamais une entrée hors de la règle des noms (ASCII, sûre, sans nom réservé, longueur bornée).
+        if (!isDossierEntryName(name)) throw new PosError('INTERNAL', 'Le dossier du projet n’a pas été écrit : nom d’entrée non conforme.', { entry: name });
         const gen = writer.add(name, source, now, onChunk);
         for (;;) {
           const r = gen.next();
@@ -336,7 +339,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
       throwIfAborted(ctl);
 
       progress(DOSSIER_PHASES.journal, 0, 0, DOSSIER_ENTRIES.journal);
-      const kindLabel = (k: string) => ENTITY_KIND_LABELS[k] ?? k;
+      // Genre inconnu de cette version : un mot, jamais la clé technique (le code de l'action reste dans sa colonne).
+      const kindLabel = (k: string) => ENTITY_KIND_LABELS[k] ?? 'Autre élément';
       // Élément d'un événement : référence et titre de l'objet collecté (« A-3 Réserver le camion »), sinon rien.
       const subject = (ev: DossierEvent) => {
         const it = items.get(ev.entityId);
@@ -357,7 +361,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
             return {
               version: p.version,
               createdAt: String(v.created_at),
-              createdBy: actorNames.get(String(v.created_by)) ?? String(v.created_by),
+              createdBy: actorNames.get(String(v.created_by)) ?? 'personne inconnue',
               source: String(v.source),
               note: str(v.note),
               fileName: p.fileName,
