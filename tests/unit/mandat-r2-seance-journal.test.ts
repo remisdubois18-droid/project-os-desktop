@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { SessionLogEntry } from '../../src/core/contracts/api/meetings';
-import { projectedAt, recordingOffsetMs, SESSION_LOG_MAX_ENTRIES, sessionMarks, sessionMarkTimes, sameAsLast } from '../../src/core/meetings/session-log';
+import { entriesForCapture, projectedAt, recordingOffsetMs, SESSION_LOG_MAX_ENTRIES, SESSION_START_WINDOW_MS, sessionMarks, sessionMarkTimes, sameAsLast } from '../../src/core/meetings/session-log';
 
 const S = '2026-12-08T09:00:00.000Z';
 const at = (hhmmss: string) => `2026-12-08T${hhmmss}.000Z`;
@@ -132,6 +132,28 @@ describe('pièce projetée à un instant ; entrées répétées ; borne', () => 
     expect(sameAsLast([point('09:00:00', 'a')], { kind: 'point', agendaId: 'b', attachmentId: null, slide: null })).toBe(false);
     expect(sameAsLast([slide('09:00:00', 'att', 1)], { kind: 'slide', agendaId: null, attachmentId: 'att', slide: 2 })).toBe(false);
     expect(sameAsLast([], { kind: 'slides_closed', agendaId: null, attachmentId: null, slide: null })).toBe(false);
+  });
+
+  it('relance 1 (D1) : une entrée identique est réécrite si la précédente a plus de 4 heures', () => {
+    const next = { kind: 'point' as const, agendaId: 'a', attachmentId: null, slide: null };
+    expect(SESSION_START_WINDOW_MS).toBe(4 * 3600 * 1000);
+    expect(sameAsLast([point('08:00:00', 'a')], next, at('11:59:59'))).toBe(true);
+    expect(sameAsLast([point('08:00:00', 'a')], next, at('12:00:01'))).toBe(false);
+    // Chemin de la relance : Tenue ouverte à 8:00 sur « a », retour à 14:00 sur le même point, enregistrement à 14:00:05.
+    const log = [point('08:00:00', 'a'), point('14:00:00', 'a')];
+    const capture = { startedAt: at('14:00:05'), gaps: [] };
+    expect(sessionMarks(log, capture, { agendaIds: ['a', 'b'], endMs: 60_000, manual: new Set(), refused: new Set() })).toEqual([{ agendaId: 'a', startMs: 0, at: at('14:00:00'), atStart: true }]);
+    expect(sessionMarks(log.slice(0, 1), capture, { agendaIds: ['a', 'b'], endMs: 60_000, manual: new Set(), refused: new Set() })).toEqual([]);
+  });
+
+  it('relance 1 (D5) : entrées utiles à une capture — fenêtre de 4 heures avant le début, plus la dernière diapositive d’avant', () => {
+    const log = [slide('03:00:00', 'att', 3), point('04:00:00', 'a'), slide('08:00:00', 'att', 4), point('09:30:00', 'b'), point('10:10:00', 'c')];
+    const kept = entriesForCapture(log, { startedAt: at('10:00:00') });
+    expect(kept.map((e) => e.at)).toEqual([at('08:00:00'), at('09:30:00'), at('10:10:00')]);
+    expect(entriesForCapture([slide('03:00:00', 'att', 3), point('09:30:00', 'b')], { startedAt: at('10:00:00') }).map((e) => e.at)).toEqual([at('03:00:00'), at('09:30:00')]);
+    const capture = { startedAt: at('10:00:00'), gaps: [] };
+    const opts = { agendaIds: ['a', 'b', 'c'], endMs: 3_600_000, manual: new Set<string>(), refused: new Set<string>() };
+    expect(sessionMarks(kept, capture, opts)).toEqual(sessionMarks(log, capture, opts));
   });
 
   it('borne par réunion', () => {
