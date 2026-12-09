@@ -198,6 +198,8 @@ const inputText = (v: string | number | boolean): string => (typeof v === 'numbe
 const flatOf = (c: MethodRuleCondition): FlatCondition | null => {
   if (c.op === 'point') return { kind: 'point', point: c.point, is: c.is };
   if (c.op === 'at_least') return { kind: 'answer', field: c.field, op: 'at_least', value: c.value };
+  // Une comparaison d'ordre sans valeur (date vidée) reste modifiable : le champ est vide.
+  if (orderLeaf(c) && c.value === null) return { kind: 'answer', field: c.field, op: c.op, value: '' };
   if (valueLeaf(c) && isScalar(c.value)) return { kind: 'answer', field: c.field, op: c.op, value: inputText(c.value) };
   return null;
 };
@@ -215,15 +217,17 @@ export function toFlat(c: MethodRuleCondition): FlatRule | null {
  * au type de la question).
  */
 export function fromFlat(flat: FlatRule, def?: MethodDefinition): MethodRuleCondition {
-  const typed = (field: string, value: string): string | number | boolean => {
+  const typed = (field: string, value: string, op: AnswerOp): string | number | boolean | null => {
     const f = def?.projectFields.find((x) => x.key === field);
     if (f?.type === 'number') return numberFromText(value) ?? value;
+    // Une date vidée n'est jamais comparée au texte vide (toute date serait « après ») : sans valeur, la comparaison est fausse.
+    if (f?.type === 'date' && value.trim() === '' && isOrderOp(op)) return null;
     return coerceAnswer(f, value) as string | number | boolean;
   };
   const rows: MethodRuleCondition[] = flat.conditions.map((r): MethodRuleCondition => {
     if (r.kind === 'point') return { op: 'point', point: r.point, is: r.is };
     if (r.op === 'at_least') return { op: 'at_least', field: r.field, value: r.value };
-    return { op: r.op, field: r.field, value: typed(r.field, r.value) };
+    return { op: r.op, field: r.field, value: typed(r.field, r.value, r.op) } as MethodRuleCondition;
   });
   return rows.length === 1 ? rows[0]! : { op: flat.combinator, conditions: rows };
 }
@@ -236,7 +240,7 @@ export function newFlatCondition(def: MethodDefinition): FlatCondition | null {
   const q = def.projectFields.find((f) => f.type === 'enum' && (f.options ?? []).length > 0);
   if (q) return { kind: 'answer', field: q.key, op: 'eq', value: q.options![0]!.key };
   const other = def.projectFields[0];
-  if (other) return { kind: 'answer', field: other.key, op: 'eq', value: other.type === 'boolean' ? 'true' : other.type === 'number' ? '0' : 'à préciser' };
+  if (other) return { kind: 'answer', field: other.key, op: 'eq', value: other.type === 'boolean' ? 'true' : other.type === 'number' ? '0' : other.type === 'date' ? '' : 'à préciser' };
   const p = readablePoints(def)[0];
   return p ? { kind: 'point', point: p.id, is: 'refused' } : null;
 }
@@ -284,6 +288,10 @@ export function ruleProblems(def: MethodDefinition, rule: ConditionalRule): stri
   for (const l of leaves) {
     const f = def.projectFields.find((x) => x.key === l.field);
     if (!f) continue;
+    if (l.value === null && f.type === 'date') {
+      out.push(`« ${f.label} » : choisissez une date.`);
+      continue;
+    }
     const v = coerceAnswer(f, l.value);
     if (f.type === 'number' && typeof v !== 'number') out.push(`« ${f.label} » est un nombre : la valeur « ${String(l.value)} » n’en est pas un.`);
     else if (f.type === 'boolean' && typeof v !== 'boolean') out.push(`« ${f.label} » est une case à cocher : la valeur « ${String(l.value)} » n’est ni Oui ni Non.`);
@@ -301,7 +309,7 @@ export function ruleNotes(def: MethodDefinition, rule: ConditionalRule): string[
   const out: string[] = [];
   const walk = (c: MethodRuleCondition): void => {
     if (c.op === 'all' || c.op === 'any') c.conditions.forEach(walk);
-    else if (c.op === 'not') walk(c.condition);
+    // Sous « ce n’est pas vrai que », la phrase serait trompeuse : rien n'est dit.
     else if (orderLeaf(c)) {
       const f = def.projectFields.find((x) => x.key === c.field);
       if (f && (f.type === 'number' || f.type === 'date')) out.push(`Sans réponse à « ${f.label} », la comparaison « ${opText(f, c.op)} » est fausse.`);

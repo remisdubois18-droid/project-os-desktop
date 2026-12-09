@@ -75,6 +75,12 @@ export function setAttendanceCheck(def: MethodDefinition, on: boolean): MethodDe
 /** Libellés du type « Réunion » que le Studio ajoute d'un clic (Demande D2 de s05). */
 export const MEETING_KIND_LABEL = 'Réunion';
 export const MEETING_KIND_PLURAL = 'Réunions';
+/** Refus d'`addMeeting` quand aucune sorte ne porte de réunion : le seul après lequel le Studio propose d'ajouter le type. */
+export const MEETING_KIND_MISSING = 'Ajoutez d’abord une sorte d’élément « réunion » pour porter les réunions attendues.';
+/** Phrase dite après l'ajout du type « Réunion ». */
+export const MEETING_KIND_ADDED = `Type « ${MEETING_KIND_LABEL} » ajouté au brouillon (usage « Réunion »).`;
+/** Un type nommé « Réunion » existe sans l'usage : la phrase (refus d'`addMeetingKind` et écran). */
+export const homonymMeetingKindText = (label: string): string => `Le type d’élément « ${label} » existe déjà : cochez son usage « Réunion » dans « Types d’éléments ».`;
 const sameLabel = (a: string, b: string): boolean => a.trim().toLocaleLowerCase('fr-FR') === b.trim().toLocaleLowerCase('fr-FR');
 
 /** Un type nommé « Réunion » sans l'usage « Réunion » : le Studio n'en ajoute pas un second, il dit de cocher l'usage. */
@@ -89,7 +95,7 @@ export function homonymMeetingKind(def: MethodDefinition): ObjectTypeDef | undef
 export function addMeetingKind(def: MethodDefinition): { def: MethodDefinition; typeKey: string } | Refusal {
   if (meetingKinds(def).length > 0) return { refused: 'La méthode a déjà une sorte d’élément « réunion ».' };
   const homonym = homonymMeetingKind(def);
-  if (homonym) return { refused: `Le type d’élément « ${homonym.label} » existe déjà : cochez son usage « Réunion » dans « Types d’éléments ».` };
+  if (homonym) return { refused: homonymMeetingKindText(homonym.label) };
   if (def.objectTypes.length >= METHOD_WRITE_LIMITS.kinds) return { refused: `Une méthode compte ${spaced(METHOD_WRITE_LIMITS.kinds)} types d’éléments au plus.` };
   const workflow = newWorkflow(def.workflows, `Suivi — ${MEETING_KIND_LABEL}`);
   const type: ObjectTypeDef = { ...newObjectType(def, MEETING_KIND_LABEL, workflow.key), pluralLabel: MEETING_KIND_PLURAL, traits: ['meeting'] };
@@ -104,7 +110,7 @@ export function addMeeting(def: MethodDefinition, phaseKey: string | null): { de
   if (existing.length >= METHOD_WRITE_LIMITS.expectedMeetings) {
     return { refused: `Une méthode compte ${spaced(METHOD_WRITE_LIMITS.expectedMeetings)} réunions attendues au plus.` };
   }
-  if (meetingKinds(def).length === 0) return { refused: 'Ajoutez d’abord une sorte d’élément « réunion » pour porter les réunions attendues.' };
+  if (meetingKinds(def).length === 0) return { refused: MEETING_KIND_MISSING };
   let n = existing.length + 1;
   while (existing.some((m) => m.label === `Réunion ${n}`)) n += 1;
   const id = newMethodElementId('meeting', methodElementIds(def));

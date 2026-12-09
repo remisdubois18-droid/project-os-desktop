@@ -71,6 +71,14 @@ describe('D1 — une règle de la méthode compare un nombre : aller-retour à p
     // Le champ relit une décimale avec la virgule.
     expect(toFlat({ op: 'lte', field: 'montant', value: 12.5 } as Souple)!.conditions[0]).toMatchObject({ value: '12,5' });
   });
+  it('une date vidée : aucune comparaison au texte vide (valeur absente, condition fausse), dite sous la règle', () => {
+    const vide = fromFlat(plat('lancement', 'gt', ''), DEF);
+    expect(vide).toEqual({ op: 'gt', field: 'lancement', value: null });
+    expect(toFlat(vide)).toEqual(plat('lancement', 'gt', ''));
+    expect(ruleProblems(DEF, regle(vide))).toContain('« Date de lancement » : choisissez une date.');
+    // « est » vide garde son sens d'avant (texte vide).
+    expect(fromFlat(plat('lancement', 'eq', ''), DEF)).toEqual({ op: 'eq', field: 'lancement', value: '' });
+  });
   it('une date : comparée telle que le format l’écrit (AAAA-MM-JJ), dite JJ/MM/AAAA', () => {
     const when = { op: 'lt', field: 'lancement', value: '2027-03-01' };
     expect(fromFlat(toFlat(when as Souple)!, DEF)).toEqual(when);
@@ -98,6 +106,7 @@ describe('D1 — la phrase « En clair » et les comparaisons proposées', () =>
   it('sous la règle : sans réponse, la comparaison est fausse (non bloquant) ; rien pour « est »', () => {
     expect(ruleNotes(DEF, DEF.conditionalRules![0]!)).toEqual(['Sans réponse à « Montant estimé », la comparaison « est inférieur à » est fausse.']);
     expect(ruleNotes(DEF, regle({ op: 'eq', field: 'montant', value: 40000 }))).toEqual([]);
+    expect(ruleNotes(DEF, regle({ op: 'not', condition: { op: 'lt', field: 'montant', value: 40000 } }))).toEqual([]);
     expect(ruleProblems(DEF, DEF.conditionalRules![0]!)).toEqual([]);
   });
   it('la question a changé de type après coup (nombre → liste, texte) : une phrase sous la règle, la règle reste modifiable', () => {
@@ -187,6 +196,11 @@ describe('D3 — le pluriel proposé d’un type neuf', () => {
       ['Festival', 'Festivals'],
       ['Travail', 'Travaux'],
       ['  Contribution  ', 'Contributions'],
+      ['Avant-projet', 'Avant-projets'],
+      ['Avant-projet sommaire', 'Avant-projets sommaires'],
+      ['Contre-proposition', 'Contre-propositions'],
+      ['Pré-étude', 'Pré-études'],
+      ['Question et réponse', 'Questions et réponses'],
       ['', ''],
     ];
     for (const [l, p] of cas) expect(suggestPlural(l), l).toBe(p);
