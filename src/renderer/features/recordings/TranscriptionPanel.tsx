@@ -57,6 +57,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
     micTest: (await permissionFor('recordings.testMicrophone', projectId)) !== 'no',
   }), [projectId]);
   const [informed, setInformed] = useState(false);
+  const [micTesting, setMicTesting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -138,8 +139,13 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
       />
       <div className="transcription-source" data-step="source">
         <h4>Source du son</h4>
-        <MicrophoneTest meetingId={meetingId} disabledReason={micTestBlocked} />
-        <MeetingRecordingPanel ctx={ctx} integrated={{ ready, ensureConsent, onChanged: () => state.reload() }} />
+        <MicrophoneTest meetingId={meetingId} disabledReason={micTestBlocked} onActiveChange={setMicTesting} />
+        {micTesting && (
+          <p className="small muted" data-mic-test-blocks-capture>
+            Arrêtez le test du micro avant de démarrer l’enregistrement.
+          </p>
+        )}
+        <MeetingRecordingPanel ctx={ctx} integrated={{ ready: ready && !micTesting, ensureConsent, onChanged: () => state.reload() }} />
         <CaptureGapsView captures={s.captures} />
         <div className="recordings-actions">
           <Button disabled={!canImport} onClick={importAudio}>

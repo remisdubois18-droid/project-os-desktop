@@ -114,6 +114,10 @@ describe('r3-micro — test du micro, sans accord et sans écriture (D-304)', ()
     const again = await app.call('recordings.testMicrophone', { meetingId, action: 'start' });
     expect(again.testId).not.toBe(started.testId);
     expect(micAllowed()).toBe(true);
+    // L'arrêt depuis une autre réunion ne retire pas le test.
+    const other = (await app.call('meetings.schedule', { projectId, title: 'Revue', date: '2026-12-11' })).meeting.id;
+    await app.call('recordings.testMicrophone', { meetingId: other, action: 'stop', testId: again.testId });
+    expect(micAllowed()).toBe(true);
     // L'arrêt de l'ancien test ne retire pas le nouveau.
     await app.call('recordings.testMicrophone', { meetingId, action: 'stop', testId: started.testId });
     expect(micAllowed()).toBe(true);

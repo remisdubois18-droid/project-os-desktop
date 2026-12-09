@@ -12,7 +12,7 @@
  * tel quel. La logique est dans `createMicrophoneTest` (sans React, essayée avec de faux périphériques), l'affichage dans
  * `MicrophoneTestView` (pur).
  */
-import { useEffect, useRef, useState, type Ref } from 'react';
+import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import { MICROPHONE_TEST_MAX_MS, type MicrophoneTestState } from '../../../core/contracts/api/recordings';
 import { MIC_LEVEL_LABELS, MIC_LEVEL_SENTENCES, micLevelOf, rmsOf, type MicLevel } from '../../../core/recordings/mic-level';
 import { call, toApiError } from '../../api/client';
@@ -130,6 +130,11 @@ export function createMicrophoneTest(deps: MicTestDeps): MicTestController {
         set({ phase: 'idle', error: toApiError(e).message });
         return;
       }
+      if (disposed) {
+        // Démonté pendant la réponse du service : le micro du système n'est jamais demandé.
+        await deps.stop(started.testId).catch(() => undefined);
+        return;
+      }
       let stream: StreamLike;
       try {
         stream = await deps.getUserMedia();
@@ -201,16 +206,20 @@ export interface MicrophoneTestViewProps {
 
 export function MicrophoneTestView({ view, disabledReason, onStart, onStop, startRef, stopRef }: MicrophoneTestViewProps) {
   const running = view.phase === 'running';
+  // Identifiants propres à chaque instance (r3-avant peut en placer une seconde sur le même écran).
+  const uid = useId();
+  const hintId = `${uid}-mic-test-hint`;
+  const levelId = `${uid}-mic-test-level`;
   const percent = Math.round(view.level * 100);
   return (
     <div className="mic-test" data-mic-test={view.phase}>
       {!running && (
         <div className="mic-test-start">
           {/* Bouton natif (mêmes classes que `Button`) : il prend une référence pour rendre le focus. */}
-          <button type="button" className="btn btn-secondary" ref={startRef} onClick={onStart} disabled={!!disabledReason || view.phase === 'starting'} aria-describedby="mic-test-hint">
+          <button type="button" className="btn btn-secondary" ref={startRef} onClick={onStart} disabled={!!disabledReason || view.phase === 'starting'} aria-describedby={hintId}>
             {MIC_TEST_TEXTS.button}
           </button>
-          <span id="mic-test-hint" className="small muted">
+          <span id={hintId} className="small muted">
             {disabledReason ?? MIC_TEST_TEXTS.hint}
           </span>
         </div>
@@ -222,11 +231,11 @@ export function MicrophoneTestView({ view, disabledReason, onStart, onStop, star
             {MIC_TEST_TEXTS.indicator}
           </p>
           <div className="mic-test-level">
-            <span id="mic-test-level-label">Niveau du son</span>
+            <span id={levelId}>Niveau du son</span>
             <div
               className="mic-test-bar"
               role="meter"
-              aria-labelledby="mic-test-level-label"
+              aria-labelledby={levelId}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={percent}
@@ -259,7 +268,7 @@ export function MicrophoneTestView({ view, disabledReason, onStart, onStop, star
 }
 
 /** Composant réutilisable (panneau Transcription ; bloc « Avant la séance » de r3-avant). */
-export function MicrophoneTest({ meetingId, disabledReason }: { meetingId: string; disabledReason: string | null }) {
+export function MicrophoneTest({ meetingId, disabledReason, onActiveChange }: { meetingId: string; disabledReason: string | null; onActiveChange?: (active: boolean) => void }) {
   const [view, setView] = useState<MicTestView>(MIC_TEST_IDLE);
   const ctl = useRef<MicTestController | null>(null);
   const startRef = useRef<HTMLButtonElement>(null);
@@ -291,11 +300,21 @@ export function MicrophoneTest({ meetingId, disabledReason }: { meetingId: strin
   // Clavier complet : quand le bouton qui avait le focus disparaît (début ou fin du test), le focus passe au bouton
   // qui le remplace, jamais ailleurs (aucun vol du focus si la personne est déjà dans un autre champ).
   const phase = view.phase;
+  const previous = useRef<MicTestPhase>(phase);
   useEffect(() => {
+    const before = previous.current;
+    previous.current = phase;
+    if (before === phase) return; // montage : aucun focus déplacé
     const lost = !document.activeElement || document.activeElement === document.body;
     if (!lost) return;
     if (phase === 'running') stopRef.current?.focus();
-    else if (phase === 'ended') startRef.current?.focus();
+    else if (phase === 'ended' || (phase === 'idle' && before === 'starting')) startRef.current?.focus();
   }, [phase]);
+  // Test en cours (départ compris) : le panneau rend « Démarrer l'enregistrement » indisponible, pour qu'aucun accord ne
+  // soit écrit par un clic que la garde refuserait ensuite.
+  const active = phase === 'starting' || phase === 'running';
+  useEffect(() => {
+    onActiveChange?.(active);
+  }, [active, onActiveChange]);
   return <MicrophoneTestView view={view} disabledReason={disabledReason} onStart={() => void ctl.current?.start()} onStop={() => void ctl.current?.stop()} startRef={startRef} stopRef={stopRef} />;
 }
