@@ -12,7 +12,7 @@
  * tel quel. La logique est dans `createMicrophoneTest` (sans React, essayée avec de faux périphériques), l'affichage dans
  * `MicrophoneTestView` (pur).
  */
-import { useEffect, useId, useRef, useState, type Ref } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type Ref } from 'react';
 import { MICROPHONE_TEST_MAX_MS, type MicrophoneTestState } from '../../../core/contracts/api/recordings';
 import { MIC_LEVEL_LABELS, MIC_LEVEL_SENTENCES, micLevelOf, rmsOf, type MicLevel } from '../../../core/recordings/mic-level';
 import { call, toApiError } from '../../api/client';
@@ -57,6 +57,49 @@ export function microphoneRefusal(e: unknown): string {
   return `Micro indisponible${msg ? ` : ${msg}` : ''}.`;
 }
 
+/**
+ * État du test du micro pour toute la fenêtre (relance 1, R1) : un test est-il en cours (départ compris), depuis
+ * n'importe quel `<MicrophoneTest>` (panneau Transcription, bloc « Avant la séance ») ? « Démarrer l'enregistrement » le lit
+ * pour rester indisponible pendant un test, où qu'il soit lancé. Chaque contrôleur y tient sa propre entrée ; sa fin, son
+ * échec et son démontage la retirent (le bouton n'est jamais laissé grisé).
+ */
+export interface MicTestStore {
+  set(owner: object, active: boolean): void;
+  isActive(): boolean;
+  subscribe(listener: () => void): () => void;
+}
+
+export function createMicTestStore(): MicTestStore {
+  const owners = new Set<object>();
+  const listeners = new Set<() => void>();
+  return {
+    set(owner, active) {
+      const had = owners.has(owner);
+      if (active === had) return;
+      if (active) owners.add(owner);
+      else owners.delete(owner);
+      for (const l of [...listeners]) l();
+    },
+    isActive: () => owners.size > 0,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+/** Magasin de la fenêtre (un par interface). */
+export const microphoneTestStore: MicTestStore = createMicTestStore();
+
+/** Vrai pendant un test du micro lancé depuis n'importe quel composant de la fenêtre. */
+export function useMicrophoneTestActive(store: MicTestStore = microphoneTestStore): boolean {
+  // Même lecture au rendu statique (aucun rendu serveur dans l'application ; les essais d'écran en dépendent).
+  return useSyncExternalStore(store.subscribe, store.isActive, store.isActive);
+}
+
+/** Raison dite près de « Démarrer l'enregistrement » pendant un test (une seule phrase, pour tous les emplacements). */
+export const MIC_TEST_BLOCKS_CAPTURE = 'Arrêtez le test du micro avant de démarrer l’enregistrement.';
+
 interface StreamLike {
   getTracks(): { stop(): void; addEventListener?(type: 'ended', fn: () => void): void }[];
 }
@@ -70,6 +113,8 @@ export interface MicTestDeps {
   now(): number;
   every(ms: number, fn: () => void): () => void;
   onChange(view: MicTestView): void;
+  /** État de la fenêtre (par défaut : celui du module). */
+  store?: MicTestStore;
 }
 
 /** Pas du rafraîchissement du niveau et du compte à rebours. */
@@ -88,9 +133,13 @@ export interface MicTestController {
 export function createMicrophoneTest(deps: MicTestDeps): MicTestController {
   let view: MicTestView = MIC_TEST_IDLE;
   let disposed = false;
+  const store = deps.store ?? microphoneTestStore;
+  const owner = {};
   let live: { testId: string; stream: StreamLike; analyser: { rms(): number; close(): void }; untilMs: number; cancel: () => void; held: number } | null = null;
   const set = (next: Partial<MicTestView>) => {
     view = { ...view, ...next };
+    // Départ et test en cours : actif pour toute la fenêtre ; fin, échec, démontage : rendu au repos.
+    store.set(owner, !disposed && (view.phase === 'starting' || view.phase === 'running'));
     if (!disposed) deps.onChange(view);
   };
   /** Micro rendu : pistes arrêtées, analyseur fermé, minuterie retirée, garde désarmée (erreur de l'arrêt ignorée : l'échéance désarme). */
@@ -168,6 +217,7 @@ export function createMicrophoneTest(deps: MicTestDeps): MicTestController {
     stop: () => finish(MIC_TEST_TEXTS.ended),
     dispose() {
       disposed = true;
+      store.set(owner, false);
       void release();
     },
   };
@@ -268,7 +318,7 @@ export function MicrophoneTestView({ view, disabledReason, onStart, onStop, star
 }
 
 /** Composant réutilisable (panneau Transcription ; bloc « Avant la séance » de r3-avant). */
-export function MicrophoneTest({ meetingId, disabledReason, onActiveChange }: { meetingId: string; disabledReason: string | null; onActiveChange?: (active: boolean) => void }) {
+export function MicrophoneTest({ meetingId, disabledReason }: { meetingId: string; disabledReason: string | null }) {
   const [view, setView] = useState<MicTestView>(MIC_TEST_IDLE);
   const ctl = useRef<MicTestController | null>(null);
   const startRef = useRef<HTMLButtonElement>(null);
@@ -295,6 +345,8 @@ export function MicrophoneTest({ meetingId, disabledReason, onActiveChange }: { 
       window.removeEventListener('pagehide', onHide);
       c.dispose();
       ctl.current = null;
+      // Changement de réunion pendant un test : la vue revient au repos (le test de l'autre réunion est arrêté ci-dessus).
+      setView(MIC_TEST_IDLE);
     };
   }, [meetingId]);
   // Clavier complet : quand le bouton qui avait le focus disparaît (début ou fin du test), le focus passe au bouton
@@ -310,11 +362,5 @@ export function MicrophoneTest({ meetingId, disabledReason, onActiveChange }: { 
     if (phase === 'running') stopRef.current?.focus();
     else if (phase === 'ended' || (phase === 'idle' && before === 'starting')) startRef.current?.focus();
   }, [phase]);
-  // Test en cours (départ compris) : le panneau rend « Démarrer l'enregistrement » indisponible, pour qu'aucun accord ne
-  // soit écrit par un clic que la garde refuserait ensuite.
-  const active = phase === 'starting' || phase === 'running';
-  useEffect(() => {
-    onActiveChange?.(active);
-  }, [active, onActiveChange]);
   return <MicrophoneTestView view={view} disabledReason={disabledReason} onStart={() => void ctl.current?.start()} onStop={() => void ctl.current?.stop()} startRef={startRef} stopRef={stopRef} />;
 }
