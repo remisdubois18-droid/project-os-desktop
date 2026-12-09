@@ -189,6 +189,9 @@ async function renameWithRetry(from: string, to: string): Promise<void> {
   }
 }
 
+/** Marge de place libre exigée en plus des octets à écrire (restauration ; relecture d'un dossier, s36a2). */
+export const FREE_SPACE_MARGIN_BYTES = 16 * 1024 * 1024;
+
 /** Espace libre (octets) sur le volume d'un dossier, ou `null` si le système ne le fournit pas. */
 export function freeSpace(dir: string): number | null {
   try {
@@ -683,7 +686,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
       // Espace disponible illisible (constat D-3) : choix explicite, jamais silencieux — l'extraction
       // est tentée ; chaque écriture reste bornée par sa taille déclarée et la borne ci-dessus.
       checks.push('Espace disque disponible illisible : restauration tentée sans contrôle de place.');
-    } else if (free < total + 16 * 1024 * 1024) {
+    } else if (free < total + FREE_SPACE_MARGIN_BYTES) {
       throw new PosError('VALIDATION', `Espace disque insuffisant pour restaurer : ${formatBytesFr(total)} nécessaires, ${formatBytesFr(free)} disponibles.`, {
         required: total,
         available: free,
