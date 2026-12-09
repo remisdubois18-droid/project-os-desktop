@@ -1444,6 +1444,7 @@ export class MeetingService {
             agendaIds: [...order.keys()],
             endMs: selected.segments.reduce((m, x) => Math.max(m, x.endMs), 0),
             manual: new Set(manual.map((m) => m.agendaId)),
+            manualMs: new Set(manual.map((m) => m.startMs)),
             refused: new Set(session.refused),
           }).map((m) => ({ agendaId: m.agendaId, startMs: m.startMs, origin: 'session' as const }))
         : [];
@@ -1513,7 +1514,8 @@ export class MeetingService {
         throw new PosError('VALIDATION', 'La fermeture des diapositives ne donne rien d’autre : rien n’a été écrit.');
       }
       const count = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM meeting_session_log WHERE meeting_id = ?', p.meetingId)!.n;
-      if (Number(count) >= SESSION_LOG_MAX_ENTRIES) return { written: false };
+      // Espace d'équipe : le texte parlé n'y est jamais lu, le journal non plus (D-289 Q4) ; rien n'est écrit, sans refus.
+      if (isTeamSpace(this.s.db) || Number(count) >= SESSION_LOG_MAX_ENTRIES) return { written: false };
       const last = this.s.db.get<{ at: string; kind: SessionLogKind; agenda_id: string | null; attachment_id: string | null; slide: number | null }>(
         'SELECT at, kind, agenda_id, attachment_id, slide FROM meeting_session_log WHERE meeting_id = ? ORDER BY seq DESC LIMIT 1',
         p.meetingId,

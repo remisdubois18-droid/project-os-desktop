@@ -218,10 +218,14 @@ export function SessionConsole({ points, meetingId, projectId, children }: { poi
     if (meetingId && shownPointId) writeSessionLog(meetingId, projectId, { kind: 'point', agendaId: shownPointId });
   }, [meetingId, shownPointId]);
   const loggedSlide = useRef<string | null>(slidePos ? `${slidePos.source}#${slidePos.page}` : null);
+  const slideSent = useRef(false);
   useEffect(() => {
     const key = slidePos ? `${slidePos.source}#${slidePos.page}` : null;
     if (!meetingId || key === loggedSlide.current) return;
     loggedSlide.current = key;
+    // La fermeture n'est notée qu'après une diapositive réellement notée (une position gardée sans reprise n'en est pas une).
+    if (!slidePos && !slideSent.current) return;
+    slideSent.current = !!slidePos;
     writeSessionLog(meetingId, projectId, slideLogEntry(slidePos));
   }, [meetingId, slidePos?.source, slidePos?.page]);
   // Quitter la Tenue ferme les diapositives : la fin de la projection est notée.
@@ -230,7 +234,7 @@ export function SessionConsole({ points, meetingId, projectId, children }: { poi
   useEffect(
     () => () => {
       const t = logTarget.current;
-      if (t.meetingId && loggedSlide.current !== null) writeSessionLog(t.meetingId, t.projectId, { kind: 'slides_closed' });
+      if (t.meetingId && slideSent.current) writeSessionLog(t.meetingId, t.projectId, { kind: 'slides_closed' });
     },
     [],
   );
