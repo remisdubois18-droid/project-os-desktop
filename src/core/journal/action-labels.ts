@@ -53,6 +53,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'backup.schedule_failed': 'Sauvegarde programmée en échec',
   'backup.pruned': 'Anciennes sauvegardes programmées retirées',
   'data.exported': 'Export des données',
+  // Mandat D-288, s36a1 : dossier complet d'un projet (événement d'espace ; forme, projet et nom du fichier dans les données).
+  'dossier.exported': 'Export du dossier d’un projet',
   lock_taken_over: 'Reprise de l’espace',
   // Fournisseurs et connecteurs (demande M-1).
   tested: 'Test de connexion',
