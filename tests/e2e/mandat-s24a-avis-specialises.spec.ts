@@ -30,8 +30,10 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
   ) as Promise<T>;
 }
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
-const ROLE_RSSI = 'rôle « RSSI »';
-const ROLE_METIER = 'rôle « Référent métier »';
+// Mandat D-288, j4b (D-298, remplace le choix 7 de s24a) : un visa inscrit à l'écran garde le rôle tenu au moment du visa.
+// Avant : « rôle « RSSI » » (rôle d'aujourd'hui) ; après : « rôle « RSSI » au moment du visa ».
+const ROLE_RSSI = 'rôle « RSSI » au moment du visa';
+const ROLE_METIER = 'rôle « Référent métier » au moment du visa';
 
 /** Ouvre un circuit sur la version demandée pour un relecteur sans compte et inscrit son visa reçu. */
 async function circuitInscrit(page: Page, version: number, nom: string, source: string, clore: boolean): Promise<void> {

@@ -62,7 +62,8 @@ const line = (h: string, id: string) => h.match(new RegExp(`<li[^>]*data-testid=
 describe('encart « Visas » : le rôle du relecteur est dit sur sa ligne', () => {
   it('rôle « RSSI » sur la ligne de Paul Durand (circuit clos), « Référent métier » sur celle de Sophie Bernard (circuit ouvert), rien pour Claire', () => {
     const h = html({ roles: ROLES });
-    expect(line(h, 'r-paul')).toContain('<span class="small doc-visas-detail" data-testid="visa-reviewer-role">rôle « RSSI »</span>');
+    // Mandat D-288, j4b (D-298) : visa donné sans relevé (visa d'avant) — le rôle d'aujourd'hui, dit comme tel. Avant : « rôle « RSSI » ».
+    expect(line(h, 'r-paul')).toContain('<span class="small doc-visas-detail" data-testid="visa-reviewer-role">rôle d’aujourd’hui : « RSSI »</span>');
     expect(line(h, 'r-paul')).not.toContain('Référent métier');
     expect(line(h, 'r-sophie')).toContain('data-testid="visa-reviewer-role">rôle « Référent métier »</span>');
     expect(line(h, 'r-claire')).not.toContain('visa-reviewer-role');
