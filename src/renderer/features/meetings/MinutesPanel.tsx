@@ -8,12 +8,11 @@ import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import { changedSections } from '../../../core/meetings/minutes';
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime, restoreFocus } from '../../components/ui';
 import { clearLocalCopy, readLocalCopy, useRunner, writeLocalCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
 import { MinutesMode } from './MinutesMode';
 import { MinutesRegenerateButton, MinutesRegenerateConflicts, regenerationSummary, regenerationSummaryFor, rememberRegenerationSummary, takeRegenerationFocus, type RegenerateResolution } from './MinutesRegenerateConflicts';
-import { restoreFocus } from '../../components/ui';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 
@@ -86,8 +85,10 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
     }
     return r;
   };
+  // Corrections non enregistrées, ou retrouvées et pas encore rétablies (bandeau) : la régénération attend qu'elles soient enregistrées.
+  const unsavedForRegen = changed.length > 0 || (recovered !== null && editable);
   const regenerate = async (resolutions?: RegenerateResolution[]) => {
-    if (changed.length > 0) return; // corrections non enregistrées : « Enregistrez d'abord vos corrections »
+    if (unsavedForRegen) return; // corrections non enregistrées ou retrouvées : « Enregistrez d'abord vos corrections »
     let found: { rev: number; sections: MinutesRegenerationConflictDetail[] } | null = null;
     const expectedRev = conflicts?.rev ?? draft.rev;
     const r = await run(async () => {
@@ -176,10 +177,10 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
               Enregistrer les corrections
             </Button>
             <MinutesRegenerateButton
-              unsaved={changed.length > 0}
+              unsaved={unsavedForRegen}
               hasBase={draft.regenerationBase === true}
               busy={busy}
-              confirming={confirmRegen && changed.length === 0}
+              confirming={confirmRegen && !unsavedForRegen}
               onAsk={() => {
                 setRegenStatus(null);
                 setConfirmRegen(true);
