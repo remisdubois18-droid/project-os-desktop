@@ -223,6 +223,17 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   recordings: new Set(['authorized_by']),
 };
 
+/**
+ * Colonnes JSON (liste d'objets rangée en texte) dont une clé de chaque objet porte le nom d'une personne : table → colonne →
+ * clé. Chaque valeur non vide est relevée comme une colonne de personnes (même boucle), puis remplacée par le passage général
+ * partout où elle est écrite. Mandat D-288, anon-intervenants (CH-360) : intervenant d'un passage de transcription
+ * (`segments[].speaker`, balise `<v Nom>` d'un VTT importé), souvent ni un compte ni un participant (« Paul Durand » d'un
+ * COPIL d'un partenaire) ; il est aussi recopié dans les brouillons et les versions publiées (« Nom : » du texte parlé).
+ */
+export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  recording_transcripts: { segments: 'speaker' },
+};
+
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */
 export const PERSON_ID_COLUMN = /(^|_)(account_id|profile_id|actor_id|account_key|granted_by_id)$|^published_by$/;
 
@@ -776,6 +787,16 @@ export function buildExportAnonymizer(
   for (const t of data.tables) {
     for (const c of t.columns.filter((x) => PERSON_NAME_COLUMNS.has(x) || PERSON_NAME_TABLE_COLUMNS[t.name]?.has(x))) {
       for (const row of t.rows) orphan(row[c]);
+    }
+    // Même relevé pour une clé de personne dans les objets d'une liste JSON (`PERSON_NAME_JSON_COLUMNS`) ; un JSON illisible
+    // ou un objet sans cette clé ne relève rien.
+    for (const [c, key] of Object.entries(PERSON_NAME_JSON_COLUMNS[t.name] ?? {})) {
+      if (!t.columns.includes(c)) continue;
+      for (const row of t.rows) {
+        const list = parseStored(row[c]);
+        if (!Array.isArray(list)) continue;
+        for (const el of list) if (el && typeof el === 'object') orphan((el as Record<string, unknown>)[key]);
+      }
     }
   }
   // ... et dans les sections structurées : champs `person` des méthodes et positions d'attribution.
