@@ -17,6 +17,7 @@ import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
 import { readOnlyNote } from '../../../core/domain/project-writable';
 import { useReserveFollow } from '../../components/reserve-follow';
+import { decisionWhy } from './decision-why';
 
 /**
  * Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun.
@@ -39,6 +40,17 @@ export function closureBlockedNote(o: Pick<ClosureOverview, 'approval'>): string
   return o.approval && !o.approval.canDecide && o.approval.reason ? o.approval.reason : CLOSE_BLOCKED_NOTE;
 }
 
+/** Manques de la clôture dits à l'écran hors des prérequis : tant que des étapes n'ont pas passé leur jalon, `PHASES_FIRST_NOTE`. */
+const closureExtraMissing = (o: Pick<ClosureOverview, 'phasesComplete'>): string[] => (o.phasesComplete ? [] : [PHASES_FIRST_NOTE]);
+
+/**
+ * Pourquoi « Validé » n'est pas proposé dans « Clôturer le projet » (mandat D-288, decision-motif) : mêmes manques que la demande de
+ * décision de la clôture (prérequis du noyau, étapes non passées), par `decisionWhy` ; vide quand « Validé » est proposé.
+ */
+export function closureWhy(o: Pick<ClosureOverview, 'checks' | 'phasesComplete' | 'approval'>, kinds: readonly MilestoneDecisionKind[]): string[] {
+  return decisionWhy({ kinds, checks: o.checks, extraMissing: closureExtraMissing(o), approval: o.approval });
+}
+
 /**
  * Demande de décision de la clôture (mandat D-288, EXT-A-5) : décideur de l'approbation réservée, sinon le décideur attendu ; les
  * prérequis du noyau et, tant que des étapes n'ont pas passé leur jalon (`phasesComplete`, hors `checks`), la phrase de l'écran.
@@ -54,17 +66,21 @@ export function closureRequestTarget(o: Pick<ClosureOverview, 'approval' | 'deci
     decider,
     delegates: o.approval?.delegates ?? [],
     checks: o.checks,
-    extraMissing: o.phasesComplete ? [] : [PHASES_FIRST_NOTE],
+    extraMissing: closureExtraMissing(o),
   };
 }
 
-/** Fenêtre « Clôturer le projet » : décision, bilan obligatoire ; `kinds` non vide. */
-export function ClosureDialog({ project, kinds, onClose }: { project: Project; kinds: MilestoneDecisionKind[]; onClose: () => void }) {
+/**
+ * Fenêtre « Clôturer le projet » : décision, bilan obligatoire ; `kinds` non vide. `why` (facultatif) : lignes de `closureWhy`, le
+ * motif dit sous « Décision » quand « Validé » n'est pas proposé.
+ */
+export function ClosureDialog({ project, kinds, onClose, why }: { project: Project; kinds: MilestoneDecisionKind[]; onClose: () => void; why?: readonly string[] }) {
   const toast = useToast();
   return (
     <DecisionDialog
       title="Clôturer le projet"
       kinds={kinds}
+      {...(why ? { why } : {})}
       commentLabel="Bilan de clôture"
       commentAlwaysRequired
       onClose={onClose}
@@ -222,7 +238,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       <h3>Décisions de clôture</h3>
       <DecisionHistory decisions={o.decisions} label={() => 'clôture'} follow={follow.summary} />
       {follow.dialog}
-      {closing && <ClosureDialog project={project} kinds={kinds} onClose={() => setClosing(false)} />}
+      {closing && <ClosureDialog project={project} kinds={kinds} why={closureWhy(o, kinds)} onClose={() => setClosing(false)} />}
       {requesting !== null && expected.data?.open === requesting && requestTarget && (
         <DecisionRequestDialog ctx={ctx} target={requestTarget} views={expected.data.views} roles={expected.data.roles} onClose={() => setRequesting(null)} />
       )}
