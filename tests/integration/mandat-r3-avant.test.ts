@@ -86,7 +86,7 @@ describe('modalité et lien d’accès (RD-1a)', () => {
     const d = await call('meetings.schedule', { projectId, title: 'COPIL', date: '2026-12-15' });
     const meetingId = d.meeting.id;
     const set = await call('meetings.setAccess', { meetingId, modality: 'remote', accessLink: LINK });
-    expect(set).toMatchObject({ modality: 'remote', accessLink: LINK });
+    expect(set).toEqual({ modality: 'remote', accessLink: LINK });
     expect(eventsText()).not.toContain(CODE);
     const actions = db().all<{ action: string }>("SELECT action FROM events WHERE entity_id = ? ORDER BY seq", meetingId).map((r) => r.action);
     expect(actions).toContain('meetings.access_changed');
@@ -95,9 +95,9 @@ describe('modalité et lien d’accès (RD-1a)', () => {
     }
     expect((await call('meetings.get', { meetingId })).accessLink).toBe(LINK);
     const room = await call('meetings.setAccess', { meetingId, modality: 'room', accessLink: null });
-    expect(room).toMatchObject({ modality: 'room', accessLink: null });
+    expect(room).toEqual({ modality: 'room', accessLink: null });
     const unset = await call('meetings.setAccess', { meetingId, modality: null, accessLink: null });
-    expect(unset).toMatchObject({ modality: null, accessLink: null });
+    expect(unset).toEqual({ modality: null, accessLink: null });
     // Rien ne change : aucun événement de plus.
     const n = db().all('SELECT seq FROM events WHERE entity_id = ?', meetingId).length;
     await call('meetings.setAccess', { meetingId, modality: null, accessLink: null });
