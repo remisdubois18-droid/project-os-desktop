@@ -261,3 +261,100 @@ produit plus) cesse d'être redemandée aux régénérations suivantes ? Choix p
 - L'essai d'écran unit-web est un rendu statique (pas de DOM) : les interactions (grisé dynamique, clavier, focus) sont
   prouvées par l'e2e.
 - Captures d'écran : `test-results/screens/r1-regen-0*.png`, produites localement, non versionnées.
+
+## Relance 1 (moment C, consigne `r1-regen-relance1.md` lue sur `1a481695`)
+
+Verdict de la coordination : « prête avec corrections ». La ligne `index.ts:111` est acceptée et inscrite à CH-346.
+Commits de la relance :
+- `2ea18104df6f5305b465b3cd578c92a00449a9d9` : code et essais ;
+- `e0a33acb36f6fc759f46910663bfd7871ca516a5` : note, état intermédiaire ;
+- un dernier commit : cette section.
+
+### Bloquants
+
+**B1. Règle de fusion réutilisée.** Pour chaque section qui a une base, `mergeRegeneratedSections` appelle maintenant
+`mergeMinutesSections` (CH-12, MA48-9). La seule règle propre à la régénération concerne la section corrigée sans base :
+texte identique → ce texte, sinon conflit. Plus aucun appel direct à `node-diff3` hors de `mergeMinutesSections`.
+
+Mutations qui touchent `mergeMinutesSections` :
+- « mien = base » gardé comme correction : 6 rouges, dont 3 essais de régénération ;
+- tout recouvrement compté comme conflit : 6 rouges, dont « fusion ligne à ligne » de la régénération et le geste
+  d'intégration.
+
+**B2. Marque du texte parlé gardée.**
+- `drafted_spoken` est écrit après la fusion (`writeDraftedChoice`).
+- La marque reste à 1 si elle l'était et que le texte écrit garde du texte de l'ancien brouillon : une section qui n'est
+  pas celle de la nouvelle génération (gardée, fusionnée, résolue par `mine` ou `text`). C'est le choix prudent.
+- Même règle au rejeu transporté.
+- Essais d'intégration, espace individuel et espace d'équipe (mode forcé à « notes ») :
+  - après « Garder ma correction » : `minutesSource.draftBase.spokenIncluded` vaut vrai, le fichier du projet ne reprend
+    pas ce brouillon (`collectProject … notCarried.meeting_minutes_drafts` = 1) et la copie d'un invité non plus
+    (`guestDocument(...).minutesDraft` = `null`) ;
+  - après « Prendre le nouveau texte » : la marque suit la génération (0).
+- Mutation « marque d'après la seule génération » : 2 rouges.
+- Marque de départ : posée par écriture directe, comme `tests/integration/f1a-montage.ts`. Une vraie transcription
+  demande le serveur simulé de C1, que cet essai n'a pas repris.
+
+### Non-bloquants
+
+1. **Bornes du transport tenues à l'origine.**
+   - Constantes du contrat (ajout) : `MINUTES_SECTION_BODY_MAX` (200 000) et `MINUTES_TRANSPORT_MAX_SECTIONS` (60). Le
+     schéma les utilise.
+   - Le service refuse `VALIDATION` avant toute écriture : « La section « Faits et échanges » dépasse 200 000 caractères :
+     raccourcissez les notes de la réunion avant de générer le brouillon. »
+   - Essai d'intégration : rien n'est écrit.
+2. **Corrections retrouvées non rétablies.** Tant que le bandeau est là, « Régénérer » est grisé, avec « Enregistrez
+   d'abord vos corrections ». Essai unit-web avec une copie locale simulée ; mutation : 1 rouge.
+3. **Changements visibles et guide.** Résumé par une IA gardé, correction faite en séance gardée, capture `c05` : écrits
+   sous « Changements visibles » et « Phrases du guide ».
+4. **Essais plus précis.**
+   - Projet clôturé : le refus d'aujourd'hui est `FORBIDDEN` (refus du noyau, `projects.assertWritable`), pas `IMMUTABLE`.
+     L'essai vise le code réel et le mot « clôturé ».
+   - Réunion annulée : `IMMUTABLE` avec la phrase exacte, ajoutée.
+   - e2e (b) au clavier seul : la fenêtre pose le focus sur le premier choix, Espace coche, Tab jusqu'à « Appliquer »,
+     Entrée. Le focus revient au bouton d'origine.
+5. **Journal du rejeu « effet déjà tenu ».** Limite écrite, non transportée. Dans cette branche, le rejeu écrit le libellé
+   d'une génération simple (« Brouillon du compte rendu généré (…) »), sans les nombres. Le brouillon d'avant n'existe plus
+   au poste : le bilan ne peut pas être recalculé, et le transporter demanderait un paramètre de plus au contrat.
+   L'événement existe, ses nombres manquent. Pas de rejeu reçu en V1.
+6. **Forme.**
+   - Un seul import de `../../components/ui`.
+   - Commentaire orphelin du bilan replacé au-dessus de `regenerationOf`.
+   - Journal sans zéros (« 1 correction gardée », « aucun changement » si rien), comme l'écran.
+7. **Note.**
+   - `regenerationBase` et les constantes figurent dans la ligne de `CONTRACTS.md`.
+   - Le texte de `profiles.ts:446` est complété (« brouillon ancien sans base : tout est remplacé »).
+   - Les choix à confirmer sont complétés : « Garder » redemandé à chaque régénération, résolution périmée → `CONFLICT`,
+     rejeu d'une première génération sur un poste qui a déjà un brouillon → `CONFLICT`.
+   - Essais qui appellent `generateMinutes`, non rejoués au premier passage, puis rejoués :
+     `collaboration-l7-preuve`, `scr-a2b-hook`, `scr-a3-minutes-items`, `scr-a4-fingerprint`, `scr-a5-export`,
+     `scr-a5b-doublon`, `scr-a6-docx`, `scr-p-pack`, `scr-s1-saisie`, `acces-canaux-reunion`, `bao9-piece-smtp`,
+     `conn-m365-piece`, `cf-courriel-suites-piece`, `coord-d267-docx-date`. Résultat : **14 fichiers, 94 réussis**.
+
+### Commandes et résultats (Linux, historique complet)
+
+- Mes essais : 15 unitaires, 16 d'intégration, 9 unit-web, tous verts. e2e `mandat-r1-regen` : **2 réussis**.
+- e2e `mandat-r1-regen`, `meetings`, `scr-seance-compte-rendu`, `communications` : **7 réussis**.
+  `tests/e2e/cr-modele-export.spec.ts` n'existe pas : seul l'essai d'intégration `cr-modele-export` porte ce nom, et il est
+  vert dans la suite complète.
+- `npx vitest run tests/unit/` : 773 fichiers, **11 417 réussis**, 49 sautés, **1 rouge attendu** (`migrations-frozen`,
+  complétude). Avec l'empreinte proposée dans `INTEGRATED`, il passe (vérifié au premier passage, migration inchangée
+  depuis).
+- `npx vitest run tests/unit-web/` : 506 fichiers, **5 093 réussis**.
+- `npx vitest run tests/integration/` : 1 070 fichiers (4 sautés), **10 287 réussis**, 2 échecs attendus (`expected fail`),
+  81 sautés, **0 échec**.
+- `npm run typecheck` : propre. `npm run lint:boundaries` : « conformes ». `npm run lint:overlaps` : « aucun chevauchement
+  trouvé ».
+- Mutations, une à une, dans un worktree jetable : M1 à M9 toutes rouges ; 47 sur 47 verts après restauration.
+
+| Mutation | Rouges |
+|---|---|
+| Base non écrite | 5 |
+| Base en mémoire | 10 |
+| Premier conflit seul | 2 |
+| Règle MA48-9 « mien = base » | 6 |
+| Rejeu qui refusionne | 2 |
+| Écriture malgré un conflit | 3 |
+| Réglage MA48-9 | 6 |
+| Marque du texte parlé | 2 |
+| Bandeau ignoré | 1 |
