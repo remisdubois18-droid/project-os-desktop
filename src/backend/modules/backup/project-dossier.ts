@@ -14,7 +14,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants as fsConstants, existsSync, fstatSync, fsyncSync, mkdirSync, openSync, readdirSync, renameSync, rmdirSync, rmSync, writeSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type { ProjectDossierCheck, ProjectDossierResult } from '../../../core/contracts/api/backup';
 import type { DocReviewList } from '../../../core/contracts/api/docReviews';
 import type { DocumentSummary } from '../../../core/contracts/api/documents';
@@ -41,7 +41,7 @@ import {
   isDossierEntryName,
   documentFolders,
   dossierSizeRefusal,
-  DOSSIER_DATA_MAX_BYTES,
+  DOSSIER_DATA_TOO_BIG,
   readDossierManifest,
   unexpectedDossierEntries,
   pieceCopied,
@@ -68,7 +68,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { collectProject } from '../projectfile/select';
 import type { ModuleContext } from '../types';
 import { ENTITY_KIND_LABELS } from './audit';
-import { BACKUP_MAX_TOTAL_BYTES, freeSpace } from './archive';
+import { BACKUP_MAX_TOTAL_BYTES, FREE_SPACE_MARGIN_BYTES, freeSpace } from './archive';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
 import { cancelledError, throwIfAborted, yieldToLoop, type RunControl } from './operation';
 import { StreamZipReader, StreamZipWriter, type EntrySource, type StreamZipEntry } from './stream-zip';
@@ -637,8 +637,13 @@ function refuseInsideOpenWorkspace(workspaceDir: string | null, target: string):
 
 /** Contrôle d'un dossier de destination : chemin complet, hors de tout espace, jamais un lien, inexistant ou vide, parent présent. */
 function prepareDirectoryTarget(destination: string, workspaceDir: string | null): { path: string; existed: boolean } {
-  if (!isAbsolute(destination)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier (par exemple C:\\Users\\vous\\Documents\\Dossier du projet). Rien n’a été écrit.');
-  const path = resolve(destination);
+  // Règle commune du chemin complet (`requireAbsolute`) ; sa phrase dit « fichier », celle-ci dit « dossier ».
+  let path: string;
+  try {
+    path = requireAbsolute(destination, 'C:\\Users\\vous\\Documents\\Dossier du projet');
+  } catch {
+    throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier (par exemple C:\\Users\\vous\\Documents\\Dossier du projet). Rien n’a été écrit.');
+  }
   refuseInsideOpenWorkspace(workspaceDir, path);
   refuseInsideAnyWorkspace(path);
   const st = lstatOrNull(path);
@@ -727,26 +732,32 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     // Entrées de dossier (« documents/ », ajoutées par un outil qui recompresse) ignorées ; un nom hors de la règle des noms
     // (`isDossierEntryName`) n'est jamais extrait : il est compté comme inattendu. Deux noms qui se confondent sans tenir compte
     // de la casse (Windows) font refuser l'archive.
-    const files = reader.entries.filter((x) => !(x.name.endsWith('/') && x.size === 0));
+    const isDirEntry = (x: StreamZipEntry) => x.name.endsWith('/') && x.size === 0;
+    const files = reader.entries.filter((x) => !isDirEntry(x));
+    // Entrées de dossier (relance 2, R1) : leur nom, sans la barre finale, suit la même règle (`isDossierEntryName`) ; une entrée
+    // hors règle (`../evade/`, `/abs/`, `C:/x/`) est comptée comme inattendue, fait refuser la copie `.zip`, et n'est jamais
+    // créée à l'extraction (seules les entrées fixes et les pièces attendues sont extraites).
+    const badDirs = reader.entries.filter((x) => isDirEntry(x) && !isDossierEntryName(x.name.slice(0, -1))).map((x) => x.name);
     const names = files.map((x) => x.name);
     if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) {
       throw new PosError('VALIDATION', 'Deux fichiers de ce dossier portent le même nom (à la casse près) : il ne peut pas être extrait sous Windows. Le dossier est non conforme ; rien n’a été écrit.', { path });
     }
     const dataEntry = reader.find(DOSSIER_ENTRIES.data);
     if (!dataEntry) throw new PosError('VALIDATION', NOT_A_DOSSIER, { path });
-    // Taille d'abord (R1) : `dossier.json` est lu en mémoire, jamais au-delà de sa borne.
-    const tooBig = dossierSizeRefusal({ dataSize: dataEntry.size, declared: 0, max: BACKUP_MAX_TOTAL_BYTES, free: null, needed: 0 });
-    if (tooBig) throw new PosError('VALIDATION', tooBig, { size: dataEntry.size });
     let parsed: unknown;
     try {
-      parsed = JSON.parse((await reader.readSmall(dataEntry, DOSSIER_DATA_MAX_BYTES)).toString('utf8'));
+      // Taille d'abord : `readSmall` refuse avant toute lecture une entrée au-delà de sa borne (règle unique, non recopiée ici).
+      parsed = JSON.parse((await reader.readSmall(dataEntry)).toString('utf8'));
     } catch (e) {
+      if (PosError.is(e) && e.code === 'WORKSPACE_INVALID' && /trop volumineux/.test(String((e.details as { detail?: unknown } | undefined)?.detail ?? ''))) {
+        throw new PosError('VALIDATION', DOSSIER_DATA_TOO_BIG, { size: dataEntry.size });
+      }
       if (PosError.is(e) && e.code !== 'WORKSPACE_INVALID') throw e;
       throw new PosError('VALIDATION', 'Le dossier de ce projet est endommagé ou non conforme (données du dossier illisibles) : rien n’a été écrit.', { path });
     }
     const manifest = readDossierManifest(parsed);
     const expectedEntries = new Set(manifest.expected.map((p) => p.entry));
-    const unexpected = unexpectedDossierEntries(names, manifest);
+    const unexpected = [...unexpectedDossierEntries(names, manifest), ...badDirs];
     const fixed = files.filter((x) => (Object.values(DOSSIER_ENTRIES) as string[]).includes(x.name));
     const found = new Map<string, string | null>();
     // Taille d'abord (règle de x-b1 et s36a1) : une pièce dont la taille déclarée par l'archive diffère de celle de `dossier.json`
@@ -764,7 +775,7 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     const needed = dirTarget !== null ? declared : zipTarget !== null && source !== null ? source.size : 0;
     const where = dirTarget !== null ? dirname(dirTarget.path) : zipTarget !== null ? dirname(zipTarget.path) : null;
     const free = where !== null ? freeSpace(where) : null;
-    const refusal = dossierSizeRefusal({ dataSize: dataEntry.size, declared, max: BACKUP_MAX_TOTAL_BYTES, free, needed });
+    const refusal = dossierSizeRefusal({ declared, max: BACKUP_MAX_TOTAL_BYTES, free, needed, margin: FREE_SPACE_MARGIN_BYTES });
     if (refusal) throw new PosError('VALIDATION', refusal, { declared, required: needed, available: free });
     // Copie déchiffrée en `.zip` (R3) : jamais d'une archive qui porte des entrées hors de sa structure (elles seraient recopiées
     // telles quelles).

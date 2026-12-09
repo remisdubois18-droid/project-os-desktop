@@ -684,23 +684,19 @@ export function dossierCheckText(c: DossierCheckCounts): string {
   return `${plural(c.conforming, 'pièce conforme', 'pièces conformes')}, ${plural(c.altered, 'altérée', 'altérées')}, ${plural(c.missing, 'manquante', 'manquantes')}`;
 }
 
-/** Borne de `dossier.json`, lu en mémoire à la relecture (s36a2, relance 1, R1). */
-export const DOSSIER_DATA_MAX_BYTES = 64 * 1024 * 1024;
-/** Marge de place libre exigée en plus de la copie (même marge que la restauration). */
-export const DOSSIER_FREE_MARGIN_BYTES = 16 * 1024 * 1024;
-
 /**
- * Bornes d'une relecture, avant toute lecture ou écriture (R1) : `dossier.json` au plus `DOSSIER_DATA_MAX_BYTES` ; total déclaré
- * (entrées fixes et pièces) au plus `max` (borne des sauvegardes) ; place libre suffisante pour la copie (`free` : `null` si le
- * système ne la donne pas, la copie est alors tentée ; `needed` : 0 sans copie). Rend la phrase du refus, ou `null`.
+ * Bornes d'une relecture, avant toute écriture (relance 1, R1) : total déclaré (entrées fixes et pièces) au plus `max` (borne des
+ * sauvegardes) ; place libre suffisante pour la copie (`free` : `null` si le système ne la donne pas, la copie est alors tentée ;
+ * `needed` : 0 sans copie ; `margin` : marge de la restauration). Rend la phrase du refus, ou `null`. La borne de `dossier.json`
+ * est celle de la lecture des petites entrées (`readSmall`), traduite par l'appelant.
  */
-export function dossierSizeRefusal(s: { dataSize: number; declared: number; max: number; free: number | null; needed: number }): string | null {
-  if (s.dataSize > DOSSIER_DATA_MAX_BYTES) {
-    return `Les données de ce dossier sont trop volumineuses (${formatBytesFr(s.dataSize)}, au plus ${formatBytesFr(DOSSIER_DATA_MAX_BYTES)}) : rien n’a été lu ni écrit.`;
-  }
+export function dossierSizeRefusal(s: { declared: number; max: number; free: number | null; needed: number; margin: number }): string | null {
   if (s.declared > s.max) return `Ce dossier déclare ${formatBytesFr(s.declared)}, au-delà de la taille maximale admise (${formatBytesFr(s.max)}) : rien n’a été lu ni écrit.`;
-  if (s.needed > 0 && s.free !== null && s.free < s.needed + DOSSIER_FREE_MARGIN_BYTES) {
+  if (s.needed > 0 && s.free !== null && s.free < s.needed + s.margin) {
     return `Espace disque insuffisant pour la copie du dossier : ${formatBytesFr(s.needed)} nécessaires, ${formatBytesFr(s.free)} disponibles. Rien n’a été écrit.`;
   }
   return null;
 }
+
+/** Refus d'un `dossier.json` au-delà de la borne de lecture (`readSmall`) : « trop volumineuses », pas « endommagé ». */
+export const DOSSIER_DATA_TOO_BIG = 'Les données de ce dossier sont trop volumineuses pour être lues : rien n’a été lu ni écrit.';
