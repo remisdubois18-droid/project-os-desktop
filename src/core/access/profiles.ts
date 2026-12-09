@@ -454,6 +454,7 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'meetings.schedule': 'meetings/service.ts l. 465-521 : crée une réunion (élément d’un type à trait « réunion » par `items.create`, compléments, points d’ordre du jour du type).',
   'meetings.setMeetingType': 'meetings/service.ts l. 523-535 : change le type de la réunion (`UPDATE meeting_details`), avant et après à l’historique.',
   'meetings.setMinutesMode': 'meetings/service.ts l. 1299-1323 : choix du mode de préparation du compte rendu, propre au poste (`ON CONFLICT … DO UPDATE` sur la ligne de réglage de la réunion, l. 1311-1313 ; l. 1310 retire la marque « habituel » des autres réunions).',
+  'meetings.logSession': 'meetings/service.ts, `logSession` (mandat D-288, r2-seance) : ajoute une ligne au journal de séance de ce poste (`INSERT` dans `meeting_session_log` : heure, point, pièce de la réunion et diapositive) ; propre au poste, non captée, sans événement ; un détail de la séance.',
   'meetings.setSpokenMark': 'meetings/service.ts l. 1326-1353 : pose, déplace ou retire (`startMs: null`, `DELETE` l. 1336) le repère du début d’un point dans un enregistrement ; un repère, propre au poste, détail d’un point.',
   'meetings.updateAgendaPoint': 'meetings/service.ts l. 633-673 : change l’intitulé, les notes ou la marque « incertain » d’un point (`UPDATE`), avant et après à l’historique.',
   'meetings.updateNotes': 'meetings/service.ts l. 537-547 : change les notes générales de la réunion (`UPDATE`), avant et après à l’historique.',
