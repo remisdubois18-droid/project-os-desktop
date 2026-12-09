@@ -239,8 +239,8 @@ des rôles délégataires pourrait alors refuser l'opération, et le poste d'ori
 | `npx vitest run` j4a (4 fichiers) | 17 + 11 + 9 + 9 = **46 verts** |
 | voisins vitest (mêmes 16 fichiers qu'avant) | **190 verts** |
 | libellés : `aud-8-journal-actions`, `code-journal-libelles`, `conflits-libelles`, `g46-journal-integrite-erreur`, `v2-6-journal-genres`, `w4-1-journal-detail-libelles` | 6 fichiers, **27 verts** |
-| `npx vitest run tests/unit/` | en cours au moment de ce commit ; chiffre ajouté au commit suivant |
-| e2e j4a + 9 voisins (build refait) | en cours au moment de ce commit ; chiffre ajouté au commit suivant |
+| `npx vitest run tests/unit/` | 777 fichiers verts, 2 sautés ; **11 496 verts**, 49 sautés, 0 rouge |
+| e2e j4a + 9 voisins (build refait) | 10 fichiers, **30 verts** (1,7 min) |
 | mutations MC1, MC2, MC3, MC4, MC7 | toutes rouges (5, 1, 2, 1, 1 essais), restaurées |
 | `npm run typecheck` ; `npm run lint:boundaries` ; `npm run lint:overlaps` | sans erreur ; conformes ; « aucun chevauchement trouvé » |
 
