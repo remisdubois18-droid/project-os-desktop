@@ -27,6 +27,25 @@ export const TRANSCRIPT_IMPORT_MAX_BYTES = 10 * 1024 * 1024;
 /** Bornes de la correction d'un texte transcrit (`recordings.correctTranscript`). */
 export const TRANSCRIPT_IMPORT_MAX_SEGMENTS = 20_000;
 export const TRANSCRIPT_IMPORT_MAX_CHARS = 500_000;
+/** Borne d'un passage de la correction (`recordings.correctTranscript`) : un passage plus long est découpé aux espaces, mêmes instants. */
+export const TRANSCRIPT_IMPORT_MAX_SEGMENT_CHARS = 20_000;
+
+/** Découpe un passage trop long en morceaux d'au plus `TRANSCRIPT_IMPORT_MAX_SEGMENT_CHARS` caractères, coupés à un blanc si possible. */
+function splitLong(seg: TranscriptionSegment): TranscriptionSegment[] {
+  if (seg.text.length <= TRANSCRIPT_IMPORT_MAX_SEGMENT_CHARS) return [seg];
+  const out: TranscriptionSegment[] = [];
+  let rest = seg.text;
+  while (rest.length > TRANSCRIPT_IMPORT_MAX_SEGMENT_CHARS) {
+    let cut = rest.lastIndexOf(' ', TRANSCRIPT_IMPORT_MAX_SEGMENT_CHARS);
+    const nl = rest.lastIndexOf('\n', TRANSCRIPT_IMPORT_MAX_SEGMENT_CHARS);
+    cut = Math.max(cut, nl);
+    if (cut <= 0) cut = TRANSCRIPT_IMPORT_MAX_SEGMENT_CHARS;
+    out.push({ ...seg, text: rest.slice(0, cut).trim() });
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) out.push({ ...seg, text: rest });
+  return out.filter((x) => x.text);
+}
 
 export type TranscriptImportResult =
   | { ok: true; format: TranscriptFormat; mimeType: string; segments: TranscriptionSegment[]; text: string }
@@ -189,6 +208,10 @@ export function parseTranscriptFile(name: string, bytes: Uint8Array): Transcript
     const format: TranscriptFormat = ext === '.vtt' ? 'vtt' : ext === '.srt' ? 'srt' : 'txt';
     const parsed = format === 'vtt' ? parseVtt(lines) : format === 'srt' ? parseSrt(lines) : parseTxt(lines);
     if (!parsed.length) throw new Refusal(null, 'Aucun passage de texte dans ce fichier : rien n’a été importé.');
+    const chars0 = parsed.reduce((n, s) => n + s.text.length, 0);
+    if (chars0 > TRANSCRIPT_IMPORT_MAX_CHARS) throw new Refusal(null, `Le texte dépasse 500 000 caractères : rien n’a été importé.`);
+    // Passage trop long pour la correction : découpé (texte inchangé, mêmes instants) ; la correction reste possible.
+    parsed.splice(0, parsed.length, ...parsed.flatMap(splitLong));
     if (parsed.length > TRANSCRIPT_IMPORT_MAX_SEGMENTS) throw new Refusal(null, `Le fichier compte plus de 20 000 passages : rien n’a été importé.`);
     const chars = parsed.reduce((n, s) => n + s.text.length, 0);
     if (chars > TRANSCRIPT_IMPORT_MAX_CHARS) throw new Refusal(null, `Le texte dépasse 500 000 caractères : rien n’a été importé.`);

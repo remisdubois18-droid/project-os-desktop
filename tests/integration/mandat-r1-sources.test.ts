@@ -187,7 +187,8 @@ describe('RD-1e — import d’une transcription fournie par un tiers', () => {
     await expect(call('recordings.previewSend', { recordingId: rec.id, configId: e.id })).rejects.toMatchObject({ code: 'VALIDATION', message: NO_SOUND });
     await expect(call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: 'x', consent: true })).rejects.toMatchObject({ code: 'VALIDATION', message: NO_SOUND });
     await expect(call('recordings.audioData', { recordingId: rec.id })).rejects.toMatchObject({ code: 'VALIDATION', message: NO_SOUND });
-    await expect(call('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: 'x'.repeat(32) })).rejects.toMatchObject({ message: NO_SOUND });
+    // Remise : un jeton non valable reçoit d'abord le refus commun (rien n'est appris de plus) ; aucun jeton ne peut exister ici.
+    await expect(call('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: 'x'.repeat(32) })).rejects.toMatchObject({ code: 'VALIDATION', details: { cause: 'accord d’envoi non valable' } });
     expect(audios()).toBe(0);
     const shares = new RecordingShareService(app.requireSession(), call as never) as unknown as { audioEnvelopeOf(r: unknown): Promise<Uint8Array>; localRecording(id: string): unknown };
     await expect(shares.audioEnvelopeOf(shares.localRecording(rec.id))).rejects.toMatchObject({ message: NO_SOUND });
@@ -380,6 +381,23 @@ describe('RD-4d — son non gardé après la transcription', () => {
     expect(existsSync(audioFile(rec))).toBe(true);
     expect((await app.call('recordings.list', { meetingId }))[0]!.audioDeletedAt).toBeNull();
     expect(db().all('SELECT recording_id FROM recording_audio_purges')).toEqual([]);
+  });
+
+  it('partage du son publié pendant la transcription : le son est gardé, et le Journal le dit', async () => {
+    const { rec, send } = await imported();
+    afterTranscribe = async () => {
+      afterTranscribe = null;
+      db().run(
+        `INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, recording_id, version, covering_scope, authorization_ref, created_at)
+         VALUES ('partage-2', ?, 'audio', 'compte', ?, 10, 'active', ?, 'compte', ?, 1, 'project', 'auto', ?)`,
+        projectId, rec.sha256, now.toISOString(), rec.id, now.toISOString(),
+      );
+    };
+    const t = await call('recordings.transcribe', { ...send, dropAudio: true });
+    expect(t.text).toContain('Bonjour à tous.');
+    expect(existsSync(audioFile(rec))).toBe(true);
+    expect((await app.call('recordings.list', { meetingId }))[0]!.audioDeletedAt).toBeNull();
+    expect(db().get("SELECT 1 AS x FROM events WHERE entity_kind = 'recording' AND action = 'audio_kept' AND entity_id = ?", rec.id)).toBeTruthy();
   });
 
   it('refusé avant l’envoi si le son de l’enregistrement est partagé', async () => {

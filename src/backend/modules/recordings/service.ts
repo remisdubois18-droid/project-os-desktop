@@ -1351,7 +1351,7 @@ export class RecordingService {
     const r = this.row(p.recordingId);
     this.assertHasSound(r);
     if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.');
-    if (r.audio_deleted_at) throw new PosError('VALIDATION', 'L’audio de cet enregistrement a été supprimé (conservation) : plus rien à transcrire.');
+    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio de cet enregistrement a été supprimé (${r.retention_run_id ? 'conservation' : 'après la transcription, au choix de la personne'}) : plus rien à transcrire.`);
     const recordingConsent = this.recordingConsentState(r.meeting_id);
     const config = await this.call('providers.get', { id: p.configId });
     if (config.capability !== 'transcription') throw new PosError('VALIDATION', `« ${config.label} » n’est pas un moteur de transcription.`);
@@ -1503,12 +1503,25 @@ export class RecordingService {
     // règle de conservation : `run_id` NULL), puis suppression physique (`retryAudioPurges`, reprise à l'ouverture).
     if (p.dropAudio) {
       const at = this.s.now();
-      this.s.tx(() => {
+      const dropped = this.s.tx(() => {
+        // Partage du son publié pendant la transcription : le son est gardé (relu dans la transaction de la suppression).
+        if (this.s.db.get("SELECT 1 FROM recording_shares WHERE recording_id = ? AND kind = 'audio' AND state = 'active' LIMIT 1", r.id)) {
+          this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_kept', 'Son gardé : il a été partagé avec l’équipe pendant la transcription', { meetingId: r.meeting_id });
+          return false;
+        }
         this.s.db.run('INSERT INTO recording_audio_purges (recording_id, run_id, requested_at) VALUES (?, NULL, ?) ON CONFLICT (recording_id) DO NOTHING', r.id, at);
         this.s.db.run('UPDATE recordings SET audio_deleted_at = ?, audio_deleted_by = ? WHERE id = ? AND audio_deleted_at IS NULL', at, this.s.actor.name, r.id);
         this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_dropped', 'Son supprimé après la transcription (choix de la personne)', { meetingId: r.meeting_id });
+        return true;
       });
-      this.retryAudioPurges();
+      // Suppression physique : une panne n'efface pas le succès de la transcription ; la purge reste en attente, reprise à l'ouverture.
+      if (dropped) {
+        try {
+          this.retryAudioPurges();
+        } catch {
+          /* purge en attente, tracée par `retryAudioPurges` ou reprise à l'ouverture de l'espace */
+        }
+      }
     }
     return this.transcript(id);
     } catch (e) {
@@ -1601,7 +1614,7 @@ export class RecordingService {
     const r = this.row(p.recordingId);
     this.assertHasSound(r);
     if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.');
-    if (r.audio_deleted_at) throw new PosError('VALIDATION', 'L’audio de cet enregistrement a été supprimé (conservation) : rien à lire.');
+    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio de cet enregistrement a été supprimé (${r.retention_run_id ? 'conservation' : 'après la transcription, au choix de la personne'}) : rien à lire.`);
     const abs = join(this.s.info.directory, r.file_path);
     if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace.');
     const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
@@ -1623,7 +1636,6 @@ export class RecordingService {
         'Aucun accord d’envoi valable pour cet enregistrement et ce moteur (accord absent, déjà utilisé, expiré ou émis par un autre compte) : rien n’est envoyé. L’envoi se demande depuis la rubrique « Enregistrements » ou l’écran de la réunion, après l’aperçu et votre accord.',
         { cause: 'accord d’envoi non valable' },
       );
-    this.assertHasSound(this.row(p.recordingId), true);
     const tokenSha = tokenHash(p.consentToken, this.s.actor.id);
     // Contrôles synchrones, refaits après la lecture du fichier (l'état a pu changer pendant ce temps).
     const check = () => {
@@ -1635,6 +1647,8 @@ export class RecordingService {
       );
       if (!c || c.used_at || !c.expires_at || new Date(c.expires_at).getTime() < new Date(this.s.now()).getTime()) throw refused();
       const r = this.row(p.recordingId);
+      // Transcription importée : aucun son à remettre (contrôlé après le jeton : un jeton non valable reçoit le refus commun).
+      this.assertHasSound(r, true);
       // Audio supprimé entre l'émission du jeton et sa remise : cause exacte, comme la trace (M2R4-M-1).
       if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.', { cause: 'audio supprimé (conservation)' });
       if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé (conservation) le ${r.audio_deleted_at.slice(0, 16).replace('T', ' ')} : rien n’est envoyé.`, { cause: 'audio supprimé (conservation)' });

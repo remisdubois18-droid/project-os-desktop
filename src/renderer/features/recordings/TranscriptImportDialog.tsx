@@ -134,16 +134,21 @@ export function TranscriptImportDialog({ meetingId, ensureConsent, onClose, onIm
       }
       onSubmit={() =>
         void run(async () => {
-          await ensureConsent();
-          await call('recordings.importTranscript', {
-            meetingId,
-            sourcePath: form.sourcePath,
-            platform: form.platform.trim(),
-            authorizedBy: form.authorizedBy.trim(),
-            ...(form.authorizedOn.trim() ? { authorizedOn: form.authorizedOn.trim() } : {}),
-          });
-          onImported();
-          onClose();
+          // Rechargement du panneau même après un refus : l'accord donné à ce geste est alors vu en vigueur, et le geste
+          // suivant ne le redemande pas.
+          try {
+            await ensureConsent();
+            await call('recordings.importTranscript', {
+              meetingId,
+              sourcePath: form.sourcePath,
+              platform: form.platform.trim(),
+              authorizedBy: form.authorizedBy.trim(),
+              ...(form.authorizedOn.trim() ? { authorizedOn: form.authorizedOn.trim() } : {}),
+            });
+            onClose();
+          } finally {
+            onImported();
+          }
         })
       }
     />
