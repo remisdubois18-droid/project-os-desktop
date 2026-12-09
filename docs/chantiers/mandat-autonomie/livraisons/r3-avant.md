@@ -94,6 +94,7 @@ compte rendu), et la console de la Tenue lui rappelle la modalité et le lien. P
   `uncapturedMethods`).
 - `src/backend/modules/backup/export.ts` : une ligne (`STATION_ONLY_TABLES`).
 - `src/core/access/catalog.ts`, `domains.ts`, `profiles.ts`, `src/backend/modules/sync/recovery-fields.ts` : une entrée par méthode neuve.
+- Relance 2 (extension d'attribution CH-358) : `src/renderer/components/ready-line.tsx` et `ready-line.css` (nouveaux).
 - Relance 1 (extension d'attribution CH-358) : `src/renderer/features/recordings/MeetingPreparationChecks.tsx` (nouveau : encart du
   bloc) ; `src/renderer/features/recordings/index.tsx` (la seule entrée `meetingPreparationPanels`) ;
   `src/renderer/features/recordings/TranscriptionPanel.tsx` (export de `micTestUnavailableReason` et `transcriptionRights`, comportement
@@ -150,6 +151,18 @@ compte rendu), et la console de la Tenue lui rappelle la modalité et le lien. P
 - Mutations du § 5 rejouées à la tête : les quatre rougissent (1, 1, 3, 1 essais).
 - `node docs/guide/verifier-guide.mjs` : les 3 mêmes erreurs du chapitre 04 qu'à la base ; aucune dans le 09.
 
+### Relance 2 (consigne `consignes/r3-avant-relance2.md` sur `01cc7b384`, verdict « conforme avec réserves » ; rien fusionné)
+
+- **R1** : `ReadyLine` (copié dans `BeforeSession.tsx` et `MeetingPreparationChecks.tsx`) devient le composant partagé
+  `src/renderer/components/ready-line.tsx` (`ReadyLine`, `ReadyList`), avec la feuille nouvelle `ready-line.css` (variables seulement) ;
+  les deux copies sont retirées ; l'encart du module « recordings » n'emploie plus la classe de la feuille du module « meetings ».
+  `before-session-list` reste dans `before-session.css` : elle sert encore à la liste des rôles. Rendu inchangé (mêmes attributs
+  `data-before-ready` / `data-ready`, mêmes textes).
+- **R2** : guide 09 — le presse-papiers est vidé « au bout d'une minute » (`SECRET_CLEAR_AFTER_SECONDS = 60`).
+- Rejoué : unit-web `mandat-r3-avant-ecrans` et `mandat-r3-micro-ecran` **37 / 37** (attentes inchangées) ; garde UI-SOMBRE
+  `ui-sombre-clair-identique` **101 / 101** ; e2e `mandat-r3-avant-seance` après reconstruction **1 / 1** ; `npm run typecheck` propre ;
+  `npm run lint:boundaries` conforme.
+
 ## Mutations (une à la fois, restaurée par `git checkout -- src`)
 
 | Mutation | Effet |
@@ -178,6 +191,8 @@ compte rendu), et la console de la Tenue lui rappelle la modalité et le lien. P
 - `463cd7e599d54c81eb2d99689165a3bcfccdbf3e` — relance 1, R1 (`MeetingAccess`) et R3 (lecture fermée de l'espace d'équipe, bornes
   nommées).
 - `05f43c2d9b6ed4e7cc3833d4f1f19749e3950122` — relance 1, R2 (e2e de la copie) et R3 (guide 09).
+- `96d0287a78eae6f1dfe39e6a610f0547420747dd` — relance 1, R4 : note.
+- `21bc7ed5e3cafc5d611df87f4643783f28466703` — relance 2 : `ReadyLine` partagé (`components/ready-line.tsx`, `ready-line.css`) ; guide 09.
 - La tête porte en plus le commit de cette note (son hash est dans le message de fin de session).
 
 ## Relecture indépendante (agent en lecture seule, code et consigne, sans mes conclusions)
