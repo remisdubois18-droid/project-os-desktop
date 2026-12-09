@@ -1,9 +1,15 @@
 /**
  * Texte parlé d'une réunion (C1, UC-32) : enregistrement retenu, repères de point, correction à la main. Chaque
  * correction crée une nouvelle version du texte : l'original est gardé. Aucun texte ne quitte le poste.
+ *
+ * Mandat D-288, tranche r2-seance (RD-2c) : un repère posé par la séance (journal de la console) dit son origine et l'heure
+ * du passage au point ; **Retirer le repère** le retire pour de bon (jamais reproposé). Un enregistrement importé n'a pas de
+ * repère de séance, et la phrase le dit.
  */
 import { useState } from 'react';
 import type { AgendaPoint, MeetingDetail, MinutesSourceInfo } from '../../../core/contracts/api/meetings';
+import { sessionMarkTimes } from '../../../core/meetings/session-log';
+import { localClock } from '../../../core/recordings/collection-gaps';
 import type { TranscriptionSegment } from '../../../core/providers/catalog';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -17,11 +23,33 @@ export const PASSAGES_PER_PAGE = 100;
 /** Instant dans l'enregistrement, « 2:05 » ou « 1:02:05 ». */
 export const markTime = (startMs: number): string => formatElapsed(Math.floor(startMs / 1000));
 
-/** « 2 points sur 4 ont un repère » ; sans repère : la consigne complète. */
-export function marksSummary(marked: number, total: number): string {
+/** « 2 points sur 4 ont un repère », « (1 posé par la séance) » s'il y en a ; sans repère : la consigne complète. */
+export function marksSummary(marked: number, total: number, bySession = 0): string {
   if (total === 0) return 'Cette réunion n’a pas de point à l’ordre du jour : tout le texte est repris en un seul bloc non classé.';
   if (marked === 0) return 'Aucun repère de point : le texte est repris en un seul bloc non classé. Indiquez où chaque point commence.';
-  return `${marked} ${marked === 1 ? 'point sur' : 'points sur'} ${total} ${marked === 1 ? 'a' : 'ont'} un repère.`;
+  const session = bySession > 0 ? ` (${plural(bySession, 'posé par la séance', 'posés par la séance')})` : '';
+  return `${marked} ${marked === 1 ? 'point sur' : 'points sur'} ${total} ${marked === 1 ? 'a' : 'ont'} un repère${session}.`;
+}
+
+export const IMPORTED_NO_SESSION_MARKS = 'Aucun repère de séance pour un enregistrement importé : posez les repères à la main.';
+
+/** Repère affiché : point, instant, origine et, pour un repère de séance, l'heure qui l'a posé. */
+export interface MarkLine {
+  agendaId: string;
+  label: string;
+  startMs: number;
+  origin: 'manual' | 'session';
+  /** Heure de l'entrée du journal qui pose le repère ; `atStart` : point en cours au début de l'enregistrement. */
+  session: { at: string; atStart: boolean } | null;
+}
+
+/** « posé par la séance (passage au point à 10:14) » ; repère manuel : rien. */
+export function markOrigin(m: MarkLine): string {
+  if (m.origin !== 'session') return '';
+  if (!m.session) return 'posé par la séance';
+  return m.session.atStart
+    ? `posé par la séance (point en cours au début de l’enregistrement, ${localClock(m.session.at)})`
+    : `posé par la séance (passage au point à ${localClock(m.session.at)})`;
 }
 
 /** Passages de la page demandée (numérotée depuis 0), avec leur rang dans le texte entier. */
@@ -31,11 +59,14 @@ export function pageOfPassages<T>(list: T[], page: number): { rank: number; pass
 
 export const pagesOf = (count: number): number => Math.max(1, Math.ceil(count / PASSAGES_PER_PAGE));
 
-/** Repères posés, dans l'ordre du jour, avec le titre du point. */
-export function marksList(agenda: AgendaPoint[], marks: MinutesSourceInfo['marks']): { agendaId: string; label: string; startMs: number }[] {
+/** Repères posés, dans l'ordre du jour, avec le titre du point et leur origine (règle du journal : `sessionMarkTimes`). */
+export function marksList(agenda: AgendaPoint[], marks: MinutesSourceInfo['marks'], session?: MinutesSourceInfo['session']): MarkLine[] {
+  const times = session?.capture ? sessionMarkTimes(session.entries, session.capture) : new Map<string, { at: string; atStart: boolean }>();
   return agenda.flatMap((p, i) => {
     const m = marks.find((x) => x.agendaId === p.id);
-    return m ? [{ agendaId: p.id, label: `${i + 1}. ${p.title}`, startMs: m.startMs }] : [];
+    if (!m) return [];
+    const origin = m.origin === 'session' ? 'session' : 'manual';
+    return [{ agendaId: p.id, label: `${i + 1}. ${p.title}`, startMs: m.startMs, origin, session: origin === 'session' ? (times.get(p.id) ?? null) : null }];
   });
 }
 
@@ -130,7 +161,8 @@ export function SpokenText({ detail, source, onChanged }: { detail: MeetingDetai
   const transcript = useQuery(() => (selected ? call('recordings.transcript', { id: selected.transcriptId }) : Promise.resolve(null)), [selected?.transcriptId ?? '']);
   if (!selected) return null;
   const marked = detail.agenda.filter((p) => source.marks.some((m) => m.agendaId === p.id)).length;
-  const marks = marksList(detail.agenda, source.marks);
+  const marks = marksList(detail.agenda, source.marks, source.session);
+  const bySession = marks.filter((m) => m.origin === 'session').length;
   const choose = (recordingId: string) => run(() => call('meetings.setMinutesMode', { meetingId: detail.meeting.id, mode: source.chosenMode ?? 'transcription', recordingId })).then((r) => r && onChanged());
   return (
     <div className="meetings-spoken" data-spoken>
@@ -158,13 +190,18 @@ export function SpokenText({ detail, source, onChanged }: { detail: MeetingDetai
         {selected.hasTimings ? '' : 'Ce texte ne porte aucun repère de temps : il ne peut pas être classé par point. '}
       </p>
       <p className="small" role="status" data-marks-summary>
-        {marksSummary(marked, detail.agenda.length)}
+        {marksSummary(marked, detail.agenda.length, bySession)}
       </p>
+      {source.session && source.session.capture === null && (
+        <p className="small muted" data-no-session-marks>
+          {IMPORTED_NO_SESSION_MARKS}
+        </p>
+      )}
       {marks.length > 0 && (
         <ul className="small meetings-spoken-marks">
           {marks.map((m) => (
-            <li key={m.agendaId}>
-              {m.label} — commence à {markTime(m.startMs)}{' '}
+            <li key={m.agendaId} data-mark-origin={m.origin}>
+              {`${m.label} — commence à ${markTime(m.startMs)}${m.origin === 'session' ? ` — ${markOrigin(m)}` : ''}`}{' '}
               {detail.editable.content && (
                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.setSpokenMark', { meetingId: detail.meeting.id, agendaId: m.agendaId, recordingId: selected.recordingId, startMs: null })).then((r) => r && onChanged())}>
                   Retirer le repère

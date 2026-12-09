@@ -108,6 +108,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.setMinutesMode': (p) => m().setMinutesMode(p),
     'meetings.setSpokenMark': (p) => m().setSpokenMark(p),
     'meetings.minutesSource': (p) => m().minutesSource(p.meetingId),
+    'meetings.logSession': (p) => m().logSession(p),
     'meetings.generateMinutes': (p) => m().generateMinutes(p.meetingId, p),
     'meetings.saveMinutesDraft': (p) => m().saveMinutesDraft(p),
     'meetings.publishMinutes': (p) => m().publishMinutes(p.meetingId, p.reason),
@@ -155,9 +156,10 @@ export const meetingsModule: BackendModule = {
     managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
     // Réparation propre au poste (REP-20261009-2130) : aucune ligne modifiée ni événement — déclarée pour
     // qu'une écriture future dans ce gestionnaire ne soit jamais captée ni transportée.
-    uncapturedMethods: ['meetings.restoreAttachmentFile', 'meetings.setMinutesMode', 'meetings.setSpokenMark'],
+    uncapturedMethods: ['meetings.restoreAttachmentFile', 'meetings.setMinutesMode', 'meetings.setSpokenMark', 'meetings.logSession'],
     // C1 : choix du compte rendu et repères de point, propres au poste (le texte parlé reste sur le poste).
-    stationTables: ['meeting_minutes_choice', 'meeting_spoken_marks'],
+    // Mandat D-288, r2-seance : journal de séance et repères de séance retirés, propres au poste eux aussi.
+    stationTables: ['meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_log', 'meeting_session_mark_refusals'],
   },
   tableScopes: {
     meeting_details: { kind: 'project', project: { column: 'project_id' } },

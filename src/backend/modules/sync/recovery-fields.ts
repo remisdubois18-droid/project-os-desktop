@@ -154,6 +154,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'meetings.generateMinutes': none(),
   'meetings.setMinutesMode': station('n’écrit que le choix du compte rendu de ce poste (`meeting_minutes_choice`), propre au poste'),
   'meetings.setSpokenMark': station('n’écrit que les repères de point de ce poste (`meeting_spoken_marks`), propres au poste'),
+  'meetings.logSession': station('n’écrit que le journal de séance de ce poste (`meeting_session_log`), propre au poste'),
   'meetings.saveMinutesDraft': none(),
   'meetings.publishMinutes': none(),
   /* ------------------------------------------------------------ Documents (DOC-1a : documents et versions répliqués ; DOC-2 : modèles) */

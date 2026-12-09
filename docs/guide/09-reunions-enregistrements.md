@@ -77,8 +77,15 @@ Onglet **Tenue** de la réunion :
 Dans **Notes par point**, un bandeau indique « Point 2 sur 5 », le point courant et « Suivant : … » (ou « Dernier point
 de l’ordre du jour »). **Précédent** et **Suivant** changent de point ; seul le point courant est affiché, mais une
 note non enregistrée d’un autre point n’est pas perdue. Le **minuteur** (**Démarrer**, **Pause**, **Reprendre**,
-**Remettre à zéro**) mesure la durée du point ; il repart de zéro quand vous changez de point. Le point courant et le
-minuteur ne servent qu’à l’écran : rien n’en est enregistré dans la réunion.
+**Remettre à zéro**) mesure la durée du point ; il repart de zéro quand vous changez de point. Le minuteur ne sert qu’à
+l’écran.
+
+**Journal de séance.** Pendant la Tenue, Project OS note sur ce poste, avec l’heure, chaque passage à un point (et le point
+en cours à l’ouverture de la Tenue), chaque diapositive affichée et la fermeture des diapositives ; pour une pièce de la
+réunion, il note aussi son nom et son empreinte. Rien d’autre : ni note, ni titre, ni image, ni son. Ce journal reste sur
+ce poste avec la réunion (5 000 lignes au plus par réunion ; au-delà, plus rien n’est noté) ; il ne voyage pas avec le
+fichier du projet. Il sert à poser les repères de séance du texte parlé (voir « Choisir comment préparer le compte
+rendu »). Si le journal ne peut pas être écrit (projet clôturé, droit absent), la séance et la projection continuent.
 
 ### Écran public (projection)
 
@@ -187,13 +194,27 @@ le choix reste le vôtre et rien n’est imposé :
   figurent avec la mention « proposée par un assistant » (rien n’est créé sans validation).
 - **Un résumé rédigé par une IA** (facultatif) : ajoute au brouillon une section « Résumé proposé par une IA », vide ; il n’est proposé que si un service d’IA est activé pour les résumés (grisé sinon, avec la raison).
 
-**Où commence chaque point ?** Aucune donnée ne relie encore un point de l’ordre du jour à un instant de l’audio : c’est
-vous qui l’indiquez. Dans la liste des passages du texte, **Un point commence ici** pose le début d’un point à cet
-instant (**Retirer le repère** le défait). L’écran dit combien de points ont un repère (« 2 points sur 4 ont un repère »).
+**Où commence chaque point ?** Quand la séance a été enregistrée par le micro de ce poste pendant la Tenue, Project OS
+pose lui-même un **repère de séance** pour chaque point : le moment où vous êtes passé à ce point pour la première fois
+après le début de l’enregistrement (**Suivant**, Page suivante ou télécommande). Le point en cours au début de
+l’enregistrement commence à 0:00. Les pauses sont retirées du calcul. Chaque repère dit son origine, par exemple « 2.
+Budget — commence à 12:30 — posé par la séance (passage au point à 10:14) », et l’écran les compte (« 4 points sur 4 ont
+un repère (3 posés par la séance) »). Limites : un seul repère par point (si vous revenez à un point, ce qui suit reste au
+point d’avant) ; aucun repère après une capture interrompue dont l’heure n’est pas connue, ni au-delà de la fin du texte ;
+**aucun repère de séance pour un enregistrement importé** (son ou transcription), l’écran le dit. Vous gardez la main :
+dans la liste des passages du texte, **Un point commence ici** pose le début d’un point à cet instant ; un repère posé à
+la main n’est jamais remplacé. **Retirer le repère** retire un repère, qu’il soit posé à la main ou par la séance : un
+repère de séance retiré n’est plus jamais proposé, même après une relance de l’application.
 Règle de classement : un passage appartient au point dont le repère est le dernier repère placé avant lui ; ce qui vient
 avant le premier repère, ou tout le texte s’il n’y a aucun repère, est repris en un bloc « Texte parlé non classé ». Un
 saut de paragraphe est inséré quand deux passages sont séparés d’au moins 2 secondes (valeur de départ **jamais essayée
-sur de la vraie parole**).
+sur de la vraie parole**). Quand un passage porte le nom de son intervenant (transcription importée d’un tiers, par
+exemple un VTT Teams), le texte parlé le reprend : « Paul Durand : Le budget révisé est prêt… », avec un nouveau
+paragraphe à chaque changement d’intervenant ; un passage sans nom reste sans nom (jamais « inconnu »). Les **propos non
+recueillis** de la capture (voir « Capturer le micro ») sont dits à leur place, sous le point concerné, par exemple
+« Propos non recueillis de 10:12 à 10:19 (pause) » ; une capture interrompue l’est à la fin du point en cours. Le nom des
+intervenants et ces phrases n’apparaissent qu’avec **Le texte parlé** : **Mes notes** ne change pas. Un brouillon que
+vous avez corrigé garde vos corrections quand vous le régénérez.
 
 **Corriger le texte.** **Corriger** ouvre un passage en place ; **Enregistrer la correction** crée une **nouvelle version**
 du texte : l’original est gardé, jamais modifié. Un seul enregistrement sert à un compte rendu.
@@ -396,8 +417,8 @@ interrompue (fermeture ou arrêt brutal de l’application). Le panneau les list
 l’enregistrement, par exemple : *Propos non recueillis de 10:12 à 10:19 (pause)*, *Propos non recueillis à partir de 10:12
 (capture interrompue)*. Quand l’heure n’est pas connue, la phrase dit la durée déjà enregistrée (*Propos non recueillis après
 00:42:10 d’enregistrement (capture interrompue)*) : aucune heure n’est inventée. Une capture faite avant cette version ne dit rien.
-L’heure d’une capture interrompue est celle de la dernière écriture de son fichier sur le disque. Le compte rendu ne reprend
-pas encore ces phrases.
+L’heure d’une capture interrompue est celle de la dernière écriture de son fichier sur le disque. Avec **Le texte parlé**,
+le compte rendu reprend ces phrases sous le point concerné.
 
 ![Capture en cours (source audio simulée ; capture antérieure au panneau « Transcription »)](images/m05-capture.webp)
 

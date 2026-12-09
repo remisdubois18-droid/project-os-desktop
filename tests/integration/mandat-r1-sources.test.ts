@@ -178,8 +178,8 @@ describe('RD-1e — import d’une transcription fournie par un tiers', () => {
     await app.call('meetings.setSpokenMark', { meetingId, agendaId: b.id, recordingId: rec.id, startMs: 5000 });
     const draft = await app.call('meetings.generateMinutes', { meetingId });
     const faits = draft.sections.find((s) => s.key === 'faits')!.body;
-    expect(faits).toContain('1. Ouverture\n   Texte parlé :\n      Bonjour à tous, nous ouvrons le COPIL du partenaire.');
-    expect(faits).toContain('2. Budget\n   Texte parlé :\n      Le budget révisé est prêt. Je l’enverrai avant vendredi.');
+    expect(faits).toContain('1. Ouverture\n   Texte parlé :\n      Marie Martin : Bonjour à tous, nous ouvrons le COPIL du partenaire.');
+    expect(faits).toContain('2. Budget\n   Texte parlé :\n      Paul Durand : Le budget révisé est prêt. Je l’enverrai avant vendredi.');
   });
 
   it('aucun son : refus sur les quatre chemins du son et sur le partage du son', async () => {
