@@ -19,6 +19,8 @@ import { takeFreshResult, TranscribeStep, type Access } from './TranscribeStep';
 import { EMPTY_RESULT, REVIEW_SENTENCE } from './transcription-text';
 import { plural } from '../../components/text';
 import { DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent';
+import { gapSentences } from '../../../core/recordings/collection-gaps';
+import { formatDateFr } from '../../../core/domain/dates';
 
 function ConsentState({ st }: { st: RecordingConsentState }) {
   return st.inForce ? (
@@ -252,6 +254,8 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
   const { busy, error, run } = useRunner();
   const t: TranscriptDetail | undefined = transcript.data;
   const textRef = useRef<HTMLParagraphElement>(null);
+  // Intervenant montré seulement quand le fichier l'a marqué (r1-sources) ; un passage sans intervenant garde son texte seul.
+  const withSpeakers = !!t && t.segments.some((x) => !!x.speaker);
   const [copied, setCopied] = useState<string | null>(null);
   // Résultat produit à l'écran à l'instant : le focus lui est rendu (lecteurs d'écran, clavier).
   useEffect(() => {
@@ -276,7 +280,19 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
         (t.text.trim() ? (
           <>
             <p className="recordings-text" ref={textRef} tabIndex={-1} data-transcript-text>
-              {t.text}
+              {withSpeakers
+                ? t.segments.map((x, i) => (
+                    <span key={i} data-passage={i}>
+                      {x.speaker ? (
+                        <>
+                          <strong data-speaker>{x.speaker}</strong> :{' '}
+                        </>
+                      ) : null}
+                      {x.text}
+                      <br />
+                    </span>
+                  ))
+                : t.text}
             </p>
             <p className="small muted">{REVIEW_SENTENCE}</p>
             <div className="recordings-actions">
@@ -442,18 +458,61 @@ export function RecordingCard({
 }) {
   const project = useQuery(() => call('projects.get', { id: rec.projectId }), [rec.projectId]);
   const own: Access = projectReadOnly(project.data?.project.status) ? 'project_closed' : 'ok';
+  const imported = rec.source === 'transcript';
+  const gaps = gapSentences(rec.gaps);
   return (
-    <li className="recordings-card" data-recording={rec.fileName}>
-      <p>
-        <strong>{rec.fileName}</strong> — {Math.ceil(rec.size / 1024)} Ko — importé le {formatDateTime(rec.createdAt)} par {rec.createdBy}{' '}
-        {rec.audioDeletedAt && <Badge tone={rec.audioPurgePending ? "warning" : "neutral"}>{rec.audioPurgePending ? "Audio inaccessible — suppression physique en attente" : "Audio supprimé (conservation)"}</Badge>}
-      </p>
-      {!rec.audioDeletedAt && <TranscribeStep rec={rec} access={access ?? own} canWrite={canWrite ?? true} captureSeconds={captureSeconds ?? null} showEngine={!compact} onChanged={onChanged} />}
+    <li className="recordings-card" data-recording={rec.fileName} data-source={imported ? 'transcript' : 'audio'}>
+      {imported ? (
+        <>
+          <p>
+            <strong>{rec.fileName}</strong> — importée le {formatDateTime(rec.createdAt)} par {rec.createdBy} <Badge tone="info">Transcription importée (sans son)</Badge>
+          </p>
+          {rec.provenance && <p className="small" data-provenance>Provenance : {provenanceText(rec.provenance)}</p>}
+        </>
+      ) : (
+        <p>
+          <strong>{rec.fileName}</strong> — {Math.ceil(rec.size / 1024)} Ko — importé le {formatDateTime(rec.createdAt)} par {rec.createdBy}{' '}
+          {rec.audioDeletedAt && <AudioDeletedBadge rec={rec} />}
+        </p>
+      )}
+      {gaps.length > 0 && (
+        <ul className="small recordings-gaps" data-gaps>
+          {gaps.map((g) => (
+            <li key={g}>{g}</li>
+          ))}
+        </ul>
+      )}
+      {!imported && !rec.audioDeletedAt && <TranscribeStep rec={rec} access={access ?? own} canWrite={canWrite ?? true} captureSeconds={captureSeconds ?? null} showEngine={!compact} onChanged={onChanged} />}
       {rec.transcripts.map((t) => (
         <TranscriptPanel key={t.id} transcriptId={t.id} projectId={rec.projectId} recordingId={rec.id} />
       ))}
       {!compact && <ShareBlock rec={rec} />}
     </li>
+  );
+}
+
+/** Provenance d'une transcription importée : « Teams — autorisée par Marie Martin (hôte) le 08/12/2026 ». */
+export function provenanceText(p: NonNullable<RecordingSummary['provenance']>): string {
+  const date = formatDateFr(p.authorizedOn);
+  const on = date ? ` le ${date}` : '';
+  return `${p.platform} — autorisée par ${p.authorizedBy}${on}`;
+}
+
+/** Badge du son supprimé : par la conservation, ou après la transcription au choix de la personne (RD-4d). */
+function AudioDeletedBadge({ rec }: { rec: RecordingSummary }) {
+  if (rec.audioPurgePending) return <Badge tone="warning">Audio inaccessible — suppression physique en attente</Badge>;
+  return <Badge tone="neutral">{rec.audioDeletedBy === 'after_transcription' ? 'Son supprimé après la transcription' : 'Audio supprimé (conservation)'}</Badge>;
+}
+
+/**
+ * Conservation du compte rendu publié (RD-4a, affichage seulement) : aucune méthode, aucun réglage, aucun effacement.
+ * La question d'une durée est posée au propriétaire.
+ */
+export function PublishedMinutesRetention() {
+  return (
+    <p className="small recordings-box" data-retention="published-minutes">
+      <strong>Compte rendu publié :</strong> conservé, jamais supprimé par Project OS. Ses versions publiées sont figées.
+    </p>
   );
 }
 
@@ -625,6 +684,7 @@ export function RecordingsPage() {
               onSaved={() => settings.reload()}
             />
           ))}
+          <PublishedMinutesRetention />
         </section>
       )}
       <section className="card" aria-labelledby={`${uid}-m`}>
