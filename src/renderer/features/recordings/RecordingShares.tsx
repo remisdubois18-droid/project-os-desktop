@@ -263,7 +263,7 @@ export function ShareBlock({ rec }: { rec: RecordingSummary }) {
           Partager la transcription…
         </Button>
       )}
-      {accountId && !rec.audioDeletedAt && (
+      {accountId && !rec.audioDeletedAt && rec.source !== 'transcript' && (
         <Button
           size="sm"
           disabled={busy || !!preview}

@@ -66,6 +66,9 @@ export interface TranscribeViewProps {
   onAskCancel(): void;
   onConfirmCancel(): void;
   onKeepGoing(): void;
+  /** Son non gardé après la transcription (RD-4d) : case décochée par défaut. */
+  dropAudio?: boolean;
+  onDropAudio?(v: boolean): void;
 }
 
 /** Vue pure : rendue sans effet ni appel (essais de rendu statique). */
@@ -120,6 +123,15 @@ export function TranscribeView(p: TranscribeViewProps) {
               </select>
             </FormField>
           </div>
+          {p.onDropAudio && (
+            <div className="transcription-drop-audio">
+              <label className="recordings-check">
+                <input type="checkbox" data-drop-audio="" checked={!!p.dropAudio} disabled={disabled} onChange={(e) => p.onDropAudio?.(e.target.checked)} /> Ne pas garder le son après la
+                transcription
+              </label>
+              <p className="small muted">Le son est supprimé une fois le texte enregistré ; jamais si la transcription échoue ou est annulée.</p>
+            </div>
+          )}
           {p.duration.durationText && (
             <p className="small" data-duration={p.duration.level}>
               {p.duration.durationText}
@@ -287,6 +299,7 @@ export function TranscribeStep({
   const [seconds, setSeconds] = useState<number | null>(captureSeconds);
   const [preview, setPreview] = useState<SendPreview | null>(null);
   const [checked, setChecked] = useState(false);
+  const [dropAudio, setDropAudio] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const cancelFlag = useRef(false);
@@ -368,7 +381,7 @@ export function TranscribeStep({
           setStage: (s) => mounted.current && setPhase(s),
           onDuration: (s) => mounted.current && setSeconds(s),
         },
-        { recordingId: rec.id, language: language || null, engine },
+        { recordingId: rec.id, language: language || null, engine, dropAudio },
       );
       if (!mounted.current) return;
       reset();
@@ -398,7 +411,7 @@ export function TranscribeStep({
     setFailure(null);
     setPhase('running');
     try {
-      await call('recordings.transcribe', { recordingId: rec.id, configId: choice.id, ...(language ? { language } : {}), fingerprint: preview.fingerprint, consent: true });
+      await call('recordings.transcribe', { recordingId: rec.id, configId: choice.id, ...(language ? { language } : {}), fingerprint: preview.fingerprint, consent: true, ...(dropAudio ? { dropAudio: true as const } : {}) });
       if (!mounted.current) return;
       setPreview(null);
       setChecked(false);
@@ -468,6 +481,8 @@ export function TranscribeStep({
         onAskCancel={() => (phase === 'running' ? setConfirmCancel(true) : void ((cancelFlag.current = true), setCancelRequested(true)))}
         onConfirmCancel={() => void confirmedCancel()}
         onKeepGoing={() => setConfirmCancel(false)}
+        dropAudio={dropAudio}
+        onDropAudio={setDropAudio}
       />
     </>
   );

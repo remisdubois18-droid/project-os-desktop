@@ -154,7 +154,8 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
             if (!l.finishing) {
               setError(toApiError(new Error('La capture audio s’est interrompue. Conservez la partie enregistrée ou abandonnez-la.')));
               // Arrêter le compteur côté espace après les derniers morceaux ; aucune nouvelle capture n'est lancée.
-              void l.chain.then(() => call('recordings.pauseCapture', { captureId: l.captureId })).catch(() => undefined).finally(() => state.reload());
+              // Arrêt du périphérique : l'intervalle non recueilli est marqué « panne » (RD-4f).
+              void l.chain.then(() => call('recordings.pauseCapture', { captureId: l.captureId, cause: 'device' })).catch(() => undefined).finally(() => state.reload());
             }
           }, (e) => setError(toApiError(e))),
         };

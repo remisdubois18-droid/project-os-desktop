@@ -5,7 +5,8 @@
  * Ouvrir l'écran est une lecture : aucune écriture, aucun refus de droit inscrit au Journal (`reads.ts`, `permissionFor`).
  */
 import { useState } from 'react';
-import { RECORDING_AUDIO_TYPES, RECORDING_MAX_BYTES } from '../../../core/contracts/api/recordings';
+import { RECORDING_AUDIO_TYPES, RECORDING_MAX_BYTES, type CaptureSummary } from '../../../core/contracts/api/recordings';
+import { gapSentences } from '../../../core/recordings/collection-gaps';
 import { DEFAULT_NOTICE } from '../../../core/recordings/notice-default';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -17,11 +18,30 @@ import { MeasurePanel } from './MeasurePanel';
 import { MeetingRecordingPanel } from './MeetingRecordingPanel';
 import { NoticeStepView } from './NoticeStep';
 import { NoticeForm, RecordingCard } from './RecordingsPage';
+import { TranscriptImportDialog } from './TranscriptImportDialog';
 import { meetingRecordingRead } from './reads';
 import type { Access } from './TranscribeStep';
 import { engineView } from './transcription-model';
 
 const EXTENSIONS = Object.keys(RECORDING_AUDIO_TYPES);
+
+/**
+ * Propos non recueillis des captures pas encore devenues des enregistrements (en cours, en pause, interrompues ; RD-4f) :
+ * intervalles mesurés par Project OS ; une capture ancienne sans relevé ne fait rien dire.
+ */
+const LIVE: ReadonlySet<CaptureSummary['status']> = new Set(['active', 'paused', 'interrupted']);
+
+export function CaptureGapsView({ captures }: { captures: readonly CaptureSummary[] }) {
+  const lines = captures.filter((c) => !c.recordingId && LIVE.has(c.status)).flatMap((c) => gapSentences(c.gaps).map((g) => ({ key: `${c.id}-${g}`, g })));
+  if (!lines.length) return null;
+  return (
+    <ul className="small recordings-gaps" data-capture-gaps>
+      {lines.map((x) => (
+        <li key={x.key}>{x.g}</li>
+      ))}
+    </ul>
+  );
+}
 
 export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const { meetingId } = ctx;
@@ -35,6 +55,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
     write: (await permissionFor('recordings.transcribe', projectId)) !== 'no',
   }), [projectId]);
   const [informed, setInformed] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const act = async (fn: () => Promise<void>) => {
@@ -106,6 +127,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
       <div className="transcription-source" data-step="source">
         <h4>Source du son</h4>
         <MeetingRecordingPanel ctx={ctx} integrated={{ ready, ensureConsent, onChanged: () => state.reload() }} />
+        <CaptureGapsView captures={s.captures} />
         <div className="recordings-actions">
           <Button disabled={!canImport} onClick={importAudio}>
             Importer un fichier audio…
@@ -114,6 +136,13 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
             {Math.round(RECORDING_MAX_BYTES / 1024 / 1024)} Mo au plus ({EXTENSIONS.join(', ')}). Le fichier reste sur ce poste.
           </span>
         </div>
+        <div className="recordings-actions">
+          <Button disabled={!canImport} onClick={() => setImporting(true)}>
+            Importer une transcription…
+          </Button>
+          <span className="small muted">Séance organisée par un tiers : transcription fournie par l’organisateur, avec sa provenance.</span>
+        </div>
+        {importing && <TranscriptImportDialog meetingId={meetingId} ready={ready} ensureConsent={ensureConsent} onClose={() => setImporting(false)} onImported={() => state.reload()} />}
       </div>
       <div className="transcription-list" data-step="recordings">
         <h4>Enregistrements de la réunion</h4>
