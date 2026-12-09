@@ -10,6 +10,11 @@ projet**). Code : `src/core/backup/dossier.ts` (pur : noms, index, LISEZMOI, jou
 
 Un dossier **se lit** ; il ne se reprend pas dans Project OS (ce n'est pas un fichier du projet `.posprojet`).
 
+Tranche **s36a2** (suite de S36-a) : pièces jointes des cartes et des réunions copiées (champ `attachments`, entrées
+`cartes/` et `reunions/`), lien d'accès d'une réunion retenu (`DOSSIER_WITHHELD_COLUMNS`), et relecture dans Project OS
+par `backup.verifyProjectDossier` (section « Relecture dans Project OS »). Ces ajouts gardent `formatVersion: 1` : un
+dossier de s36a1 (sans `attachments`) se relit de la même façon.
+
 ## Enveloppe
 
 | Forme | Fichier | Contenu |
@@ -30,6 +35,7 @@ pour la forme en clair).
 | Entrée | Contenu |
 |---|---|
 | `documents/<dossier>/v<N><.ext>` | pièce de la version N d'un document, telle qu'enregistrée. `<dossier>` vient de la référence du document (`DOC-2`) : ASCII, 40 signes au plus, sans nom réservé de Windows (`CON` → `CON_`), distinct des autres sans tenir compte de la casse (`DOC-2`, `DOC-2-2`). `<.ext>` : extension d'origine en minuscules ASCII (10 signes au plus), sinon rien. Nom complet : 80 signes au plus. Le nom d'origine du fichier est dans l'index et dans `dossier.json`. Écrites en premier. |
+| `cartes/<dossier>/pj<N><.ext>`, `reunions/<dossier>/pj<N><.ext>` | pièce jointe N d'une carte ou d'une réunion (s36a2), telle qu'enregistrée. `<dossier>` vient de la référence de la carte ou de la réunion (même règle que les documents, `documentFolders`) ; N : rang de la pièce jointe dans son élément (ordre d'ajout). Écrites après les pièces des documents. |
 | `journal.csv` | journal du projet : BOM UTF-8, séparateur `;`, fins de ligne Windows, une ligne par événement collecté, dans l'ordre. Colonnes : `N°`, `Date (UTC)`, `Auteur`, `Genre`, `Élément` (référence et titre de l'objet du projet, sinon vide), `Action` (libellé de l'écran Journal), `Changements`, `Données` (JSON), `Identifiant de l’élément`, `Code de l’action`. Produit depuis les événements **collectés** (citations neutralisées), jamais depuis le CSV brut du Journal. Une cellule qui commence par `=`, `+`, `-`, `@` est préfixée d'une apostrophe (`csvCell`). |
 | `dossier.json` | données du projet, ci-dessous. |
 | `index.html` | page lisible dans un navigateur, sans connexion : aucun script, politique de contenu `PRINT_CSP` (aucune ressource chargée), textes saisis échappés, liens relatifs vers les seules entrées de l'archive. |
@@ -47,6 +53,7 @@ pour la forme en clair).
 | `project` | `{ id, name, code, methodKey, methodVersion, status, relay }` ; `relay` : « prêté à … jusqu'au … », « donné à … », ou `null`. **Seule exception** à « aucune table propre au poste » : cette phrase vient de `project_relays` (table propre au poste, lue par `projectfile.relays`) ; seuls le sens du relais, le nom de l'autre personne et la date de fin sont repris, en texte |
 | `method` | version de méthode épinglée par le projet : `{ key, version, definition }` (« project-os/method ») |
 | `pieces` | une ligne par version de document : `{ documentId, versionId, version, fileName, entry, size, sha256, state }` ; `entry` est `null` si la pièce n'est pas dans l'archive ; `sha256` et `size` sont ceux de la version enregistrée |
+| `attachments` | s36a2 : une ligne par pièce jointe : `{ kind, itemId, itemRef, attachmentId, fileName, entry, size, sha256, state }` ; `kind` : `card` (`card_files`) ou `meeting` (`meeting_attachments`) ; mêmes états et même `entry: null` que `pieces`. Absent d'un dossier de s36a1 |
 | `notCarried` | ce qui n'est pas repris, en nombres (voir plus bas) |
 | `tables` | tables du projet `{ name, columns, rows }` (lignes en tableaux de valeurs), **même règle que le fichier du projet** : `collectProject` (`projectfile/select.ts`, F1A) |
 
@@ -76,7 +83,8 @@ politique de contenu de l'index (une pièce HTML ou SVG garde ses propres script
 
 Repris : toutes les tables de portée projet déclarées par les modules (objets, liens internes, propositions, réunions et
 leurs comptes rendus, commentaires, documents et **toutes** leurs versions, circuits de visa et visas, événements du
-projet…), toutes les pièces des versions de documents, y compris celles du dossier partagé de l'entreprise.
+projet…), toutes les pièces des versions de documents, y compris celles du dossier partagé de l'entreprise, et
+(s36a2) les fichiers des pièces jointes des cartes et des réunions.
 
 Non repris (comptés dans `notCarried` et dans l'index, section « Ce qui n'est pas dans ce dossier ») :
 
@@ -86,7 +94,7 @@ Non repris (comptés dans `notCarried` et dans l'index, section « Ce qui n'est 
 | `station:recording_transcripts`, `station:recording_extractions`, `station:recording_excerpts` | transcriptions et extraits parlés (propres au poste) |
 | `meeting_minutes_drafts` | brouillons de compte rendu qui reprennent du texte parlé (règle Q-1 de F1A) |
 | `connector_mail_*` | messagerie du projet |
-| `card_files`, `meeting_attachments` | pièces jointes des cartes et des réunions : leurs lignes sont dans `tables`, leurs **fichiers** ne sont pas copiés (tranche s36a2) |
+| `meeting_access_links` | liens d'accès des réunions retenus (valeurs non vides retirées) : colonne `meeting_details.access_link`, jamais reprise (voir « Colonnes retenues ») |
 | `document_templates` | modèles de documents (portée de l'espace) : seul leur nom est cité |
 | `links` | liens vers d'autres projets |
 | `station:<table>` | autres données propres au poste liées au projet |
@@ -104,8 +112,42 @@ une table de réunion reprise, il faudrait l'exclure dans `collectProject` (fich
 
 Forme en clair : « Extraire tout » (Windows), puis `index.html`. Vérification d'une pièce : `certutil -hashfile <pièce>
 SHA256` (Windows) ou `sha256sum` (Linux), à comparer à l'empreinte de l'index ou de `dossier.json`. Forme chiffrée : un
-outil qui suit `docs/formats/POSENC.md` (aucun n'est fourni aujourd'hui) ; la relecture dans Project OS d'un dossier
-chiffré sur un autre poste est prévue par la tranche s36a2.
+outil qui suit `docs/formats/POSENC.md`, ou Project OS (« Ouvrir un dossier exporté… », ci-dessous).
+
+## Colonnes retenues (s36a2)
+
+`DOSSIER_WITHHELD_COLUMNS` (`core/backup/dossier.ts`) nomme les colonnes **jamais** reprises, ni dans `dossier.json` ni
+dans l'index : `meeting_details.access_link` (le lien d'accès d'une réunion peut porter un code ; colonne ajoutée par la
+tranche r3-avant). La règle `withholdColumns` retire la colonne et ses valeurs après `collectProject` ; une colonne absente
+de la base est ignorée, sans erreur. Le nombre de valeurs retirées est compté (`notCarried.meeting_access_links`) et dit
+dans « Ce qui n'est pas dans ce dossier ». Les notes privées (D-299) restent exclues par la règle « aucune table propre au
+poste ».
+
+## Relecture dans Project OS (s36a2)
+
+`backup.verifyProjectDossier { path, password?, output? }`, appelable **sans espace ouvert** (écran **Sauvegarde et
+restauration**, carte **Ouvrir un dossier exporté**) :
+
+1. Le fichier lu n'est jamais un lien (refusé). Enveloppe POSENC : seul le genre `dossier` est lu, avec son mot de passe
+   (aide existante `PosencReader`) ; un mot de passe faux est refusé avant toute écriture. Sans enveloppe : archive ZIP en
+   clair.
+2. Chaque nom d'entrée suit `isDossierEntryName` (sinon : refus, rien d'écrit). `dossier.json` est lu par
+   `readDossierManifest` : format, version connue, pièces (`pieces` et `attachments`) avec une empreinte SHA-256 et un nom
+   d'entrée conforme.
+3. Chaque pièce attendue (`entry` non nul) est lue en flux et son empreinte comparée à celle de `dossier.json`
+   (`checkDossierPieces`) : **conforme**, **altérée** (autre empreinte, ou somme de contrôle ou taille fausse dans
+   l'archive), **manquante** (entrée absente). Les pièces déjà absentes à l'export (`entry: null`) sont comptées à part ;
+   une entrée ni fixe ni attendue est comptée (`unexpected`) et jamais extraite.
+4. Sortie au choix : `{ kind: 'directory', destination }` (dossier inexistant ou vide ; entrées fixes et pièces attendues
+   extraites dans un temporaire exclusif `<destination>.<aléa>.project-os-tmp`, renommé à la fin) ou `{ kind: 'zip',
+   destination, overwrite? }` (dossier chiffré seulement : le texte déchiffré, octet pour octet, écrit par la règle commune
+   des exports). Destination hors de tout espace : l'espace ouvert, et tout dossier qui porte un manifeste d'espace
+   (`project-os-workspace.json`) sur son chemin réel. Jamais un lien suivi ; rien de partiel en cas d'erreur ou
+   d'annulation.
+
+Limites : `dossier.json` n'est pas signé ; l'empreinte prouve qu'une pièce n'a pas changé depuis l'export, pas l'origine
+du dossier (une personne qui récrit à la fois une pièce et `dossier.json` n'est pas détectée). `index.html`,
+`journal.csv` et `LISEZMOI.txt` ne portent pas d'empreinte. Après un arrêt brutal, le temporaire (en clair) peut rester.
 
 À qualifier sous Windows (Q12) : Explorateur (« Extraire tout », noms, ZIP64, descripteurs de données), chemins longs,
 ouverture d'`index.html` et des pièces dans Edge et Office, `certutil`.
