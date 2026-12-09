@@ -53,7 +53,8 @@ export type ChainStep = 'transcribing' | 'drafting';
 export type ChainState =
   | { phase: 'idle' }
   | { phase: 'running'; step: ChainStep; recordingId: string; stage?: TranscriberStage }
-  | { phase: 'done'; at: string }
+  /** `note` : enregistrement retenu différent de celui transcrit (relance 1, R3), dit sans changer le retenu. */
+  | { phase: 'done'; at: string; note?: string }
   | { phase: 'cancelled' }
   | { phase: 'failed'; step: ChainStep; message: string; advice?: string }
   | { phase: 'interrupted'; step: ChainStep; recordingId: string }
@@ -192,7 +193,10 @@ export async function runClosure(meetingId: string, recordingId: string, opts: {
     }
     const rev = fresh.minutesDraft?.rev;
     const draft = await call('meetings.generateMinutes', { meetingId, ...(rev !== undefined ? { expectedRev: rev } : {}) });
-    setChain(meetingId, { phase: 'done', at: draft.generatedAt });
+    // Choix déjà « texte parlé » avec un autre enregistrement retenu : rien n'est changé, c'est dit (lecture prudente, R3).
+    const kept = src.chosenMode === 'transcription' && src.selectedRecordingId && src.selectedRecordingId !== recordingId ? src.recordings.find((r) => r.recordingId === src.selectedRecordingId) : undefined;
+    const note = kept ? otherRetainedNote(kept.fileName, src.recordings.find((r) => r.recordingId === recordingId)?.fileName ?? 'le nouvel enregistrement') : undefined;
+    setChain(meetingId, { phase: 'done', at: draft.generatedAt, ...(note ? { note } : {}) });
   } catch (e) {
     const d = e instanceof ApiError && e.code === 'CONFLICT' ? (e.details as { sections?: unknown } | undefined) : undefined;
     if (d && Array.isArray(d.sections) && d.sections.length > 0) setChain(meetingId, { phase: 'conflict' });
@@ -224,6 +228,11 @@ export function startNote(switchesChoice: boolean): string {
 export const ONLINE_ONLY_NOTE =
   'Seul un service en ligne est activé pour la transcription : il passe par l’aperçu des données envoyées et votre accord, dans le panneau « Transcription » ci-dessus. Le brouillon se prépare ensuite ici.';
 export const NO_ENGINE_NOTE = 'Aucun moteur de transcription activé : la transcription reste facultative. Le brouillon tiré de vos notes reste disponible.';
+/** Relance 1, R3 : enregistrement retenu (Y) différent de celui que la chaîne vient de transcrire (X). */
+export function otherRetainedNote(retained: string, transcribed: string): string {
+  return `Brouillon préparé avec « ${retained} », l’enregistrement retenu ; « ${transcribed} » est transcrit : changez l’enregistrement retenu dans « Compte rendu » si besoin.`;
+}
+
 export const OLD_DRAFT_TEXT = 'Brouillon ancien : utilisez « Régénérer à partir de la réunion » ci-dessous, qui vous demandera confirmation.';
 export const INTERRUPTED_TEXT = 'interrompue : l’application a été fermée avant la fin. Rien n’est relancé sans vous.';
 
@@ -308,7 +317,8 @@ export function processingView(i: ProcessingInput): ProcessingView {
     if (needsTranscript && !canTranscribe) return { steps, primary: null, cancel: false, note: engineNote(i) };
     return { steps, primary: { action: 'restart', label: c.phase === 'failed' ? 'Réessayer' : c.phase === 'cancelled' ? START_LABEL : 'Relancer' }, cancel: false, note: null };
   }
-  if (c.phase === 'done' || c.phase === 'conflict' || c.phase === 'old_draft') return { steps, primary: null, cancel: false, note: null };
+  if (c.phase === 'done') return { steps, primary: null, cancel: false, note: c.note ?? null };
+  if (c.phase === 'conflict' || c.phase === 'old_draft') return { steps, primary: null, cancel: false, note: null };
   if (i.transcript) return i.draft?.spoken ? { steps, primary: null, cancel: false, note: null } : { steps, primary: { action: 'draft', label: DRAFT_ONLY_LABEL }, cancel: false, note: null };
   if (canTranscribe) return { steps, primary: { action: 'start', label: START_LABEL }, cancel: false, note: startNote(i.switchesChoice === true) };
   return { steps, primary: null, cancel: false, note: engineNote(i) };
