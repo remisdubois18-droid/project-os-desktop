@@ -13,12 +13,17 @@
  *
  * Décisions du propriétaire : D-302 (chiffré par défaut, en clair au choix après un avertissement), D-303 (tout le projet,
  * partage compris ; ni son, ni transcriptions, ni notes privées : aucune table propre au poste).
+ *
+ * Tranche s36a2 (suite de S36-a) : pièces jointes des cartes et des réunions (noms d'entrée, index), colonnes retenues
+ * (`DOSSIER_WITHHELD_COLUMNS` : le lien d'accès d'une réunion), lecture de `dossier.json` et contrôle des pièces d'un dossier
+ * relu (`readDossierManifest`, `checkDossierPieces`, `dossierCheckText`).
  */
 import type { Change, ProjectStatus } from '../contracts/entities';
 import { avoidReservedName, isSafeArchivePath, portableFileName, windowsReservedSegment } from '../domain/archive-paths';
 import { toCsv } from '../domain/csv';
 import { notCarriedText } from '../domain/sharing-text';
-import { stripAccents } from '../domain/text';
+import { plural, stripAccents } from '../domain/text';
+import { PosError } from '../contracts/errors';
 import { formatDateFr } from '../domain/dates';
 import { CIRCUIT_STATE_LABELS, visaLine, type CircuitState, type VisaVerdict } from '../doc-reviews';
 import { PRINT_CSP } from '../documents/print-html';
@@ -225,6 +230,8 @@ export interface DossierIndexInput {
     relay: string | null;
   };
   documents: DossierDocument[];
+  /** Pièces jointes des cartes et des réunions (s36a2) ; absent : aucune. */
+  attachments?: DossierAttachment[];
   events: number;
   notCarried: DossierNotCarriedLine[];
 }
@@ -337,6 +344,10 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
     }
   }
 
+  const attachments = input.attachments ?? [];
+  const attachmentsHtml = dossierAttachmentsHtml(attachments);
+  if (attachmentsHtml) out.push(attachmentsHtml);
+
   out.push('<h2 id="journal">Journal</h2>');
   out.push(`<p>${e(`${input.events} ${input.events > 1 ? 'événements' : 'événement'} du projet, dans l’ordre : `)}<a href="${DOSSIER_ENTRIES.journal}">${e('ouvrir journal.csv')}</a>${e(' (tableur).')}</p>`);
 
@@ -347,11 +358,13 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
 
   out.push('<h2 id="pieces-problemes">Pièces manquantes ou différentes</h2>');
   const problems = input.documents.flatMap((d) => d.versions.filter((v) => pieceProblem(v.state)).map((v) => ({ d, v })));
-  if (problems.length === 0) {
+  const attachmentProblems = attachments.filter((a) => pieceProblem(a.state));
+  if (problems.length === 0 && attachmentProblems.length === 0) {
     out.push(`<p>${e('Aucune : chaque pièce a l’empreinte de sa version enregistrée.')}</p>`);
   } else {
     out.push('<ul>');
     for (const { d, v } of problems) out.push(`<li>${e(`${d.reference ? `${d.reference} — ` : ''}${d.title}, version ${v.version}, ${PIECE_STATE_LABELS[v.state]}`)}</li>`);
+    for (const a of attachmentProblems) out.push(`<li>${e(`${a.item}, pièce jointe « ${a.fileName} », ${PIECE_STATE_LABELS[a.state]}`)}</li>`);
     out.push('</ul>');
   }
 
@@ -374,6 +387,7 @@ export function dossierReadme(input: DossierIndexInput): string {
     '- index.html : index lisible dans un navigateur, sans connexion (projet, documents, toutes leurs versions avec leur empreinte, visas, journal).',
     '- Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un fichier ordinaire, hors de l’index.',
     '- documents/ : une pièce pour chaque version de chaque document ; le nom d’origine de chaque fichier est donné par l’index.',
+    '- cartes/ et reunions/ : les pièces jointes des cartes et des réunions, s’il y en a.',
     '- journal.csv : journal du projet, à ouvrir dans un tableur.',
     '- dossier.json : toutes les données du projet (format « project-os/project-dossier » version 1).',
     '',
@@ -381,6 +395,7 @@ export function dossierReadme(input: DossierIndexInput): string {
     '- Sous Windows : clic droit sur l’archive, « Extraire tout », puis ouvrir index.html.',
     '',
     'Vérifier une pièce',
+    '- Avec Project OS, sur un autre poste : « Ouvrir un dossier exporté… » déchiffre le dossier et contrôle toutes les pièces.',
     '- certutil -hashfile <pièce> SHA256, puis comparer avec l’empreinte de l’index.',
     '- Une pièce marquée « autre contenu que la version enregistrée » ne vaut pas preuve.',
     '',
@@ -441,8 +456,7 @@ export function dossierJournalCsv(events: readonly DossierEvent[], kindLabel: (k
 
 /**
  * Lignes de « Ce qui n'est pas dans ce dossier » d'après les décomptes de la collecte (`collectProject`, clés `station:<table>`,
- * `meeting_minutes_drafts`, `links`, tables exclues) et ceux du dossier (`card_files`, `meeting_attachments`,
- * `document_templates`). Les lignes fixes sont toujours données, même à zéro ; les autres seulement si elles comptent.
+ * `meeting_minutes_drafts`, `links`, tables exclues) et ceux du dossier (`meeting_access_links`, `document_templates`). Les lignes fixes sont toujours données, même à zéro ; les autres seulement si elles comptent.
  */
 export function dossierNotCarriedLines(counts: Readonly<Record<string, number>>): DossierNotCarriedLine[] {
   const used = new Set<string>();
@@ -452,8 +466,8 @@ export function dossierNotCarriedLines(counts: Readonly<Record<string, number>>)
     { label: 'Transcriptions et extraits parlés (propres au poste)', count: take('station:recording_transcripts', 'station:recording_extractions', 'station:recording_excerpts') },
     { label: 'Brouillons de compte rendu qui reprennent du texte parlé', count: take('meeting_minutes_drafts') },
     { label: 'Messagerie du projet', count: take('connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends') },
-    { label: 'Pièces jointes des cartes (fichiers non copiés ; leur liste est dans dossier.json)', count: take('card_files') },
-    { label: 'Pièces jointes des réunions (fichiers non copiés ; leur liste est dans dossier.json)', count: take('meeting_attachments') },
+    // s36a2 : les pièces jointes des cartes et des réunions sont copiées ; le lien d'accès d'une réunion ne l'est jamais.
+    { label: 'Liens d’accès des réunions (ils peuvent porter un code)', count: take(WITHHELD_NOT_CARRIED_KEY) },
     { label: 'Modèles de documents (portée de l’espace ; seul leur nom est cité)', count: take('document_templates') },
     { label: 'Liens vers d’autres projets', count: take('links') },
   ];
@@ -468,4 +482,197 @@ export function dossierNotCarriedLines(counts: Readonly<Record<string, number>>)
     lines.push({ label: 'Des données que cette version du logiciel ne sait pas rattacher à un projet ne sont pas reprises.', count: null });
   }
   return lines;
+}
+
+/* ------------------------------------------------------------------ s36a2 : pièces jointes */
+
+/** Genre d'une pièce jointe : celle d'une carte (`card_files`) ou d'une réunion (`meeting_attachments`). */
+export type DossierAttachmentKind = 'card' | 'meeting';
+/** Dossier des pièces jointes dans l'archive, selon leur genre. */
+export const DOSSIER_ATTACHMENT_DIRS: Readonly<Record<DossierAttachmentKind, string>> = { card: 'cartes', meeting: 'reunions' };
+export const ATTACHMENT_KIND_LABELS: Readonly<Record<DossierAttachmentKind, string>> = { card: 'Carte', meeting: 'Réunion' };
+
+/**
+ * Nom d'entrée d'une pièce jointe : `cartes/A-3/pj1.pdf` ou `reunions/R-2/pj1.pdf`. `folder` vient de la référence de la carte
+ * ou de la réunion (`documentFolders`, même règle que les documents) ; `n` est le rang de la pièce jointe dans son élément.
+ */
+export function attachmentEntryName(kind: DossierAttachmentKind, folder: string, n: number, fileName: string): string {
+  return `${DOSSIER_ATTACHMENT_DIRS[kind]}/${folder}/pj${n}${pieceExtension(fileName)}`;
+}
+
+/** Pièce jointe dans l'index : même état qu'une version (taille d'abord, empreinte, « autre contenu » marqué, introuvable dit). */
+export interface DossierAttachment {
+  kind: DossierAttachmentKind;
+  /** Référence et titre de la carte ou de la réunion (« A-3 Préparer les cartons »). */
+  item: string;
+  fileName: string;
+  addedAt: string;
+  addedBy: string;
+  size: number;
+  sha256: string;
+  entry: string;
+  state: DossierPieceState;
+}
+
+/** Section « Pièces jointes des cartes et des réunions » de l'index (vide : rien n'est écrit). */
+export function dossierAttachmentsHtml(attachments: readonly DossierAttachment[]): string {
+  if (attachments.length === 0) return '';
+  const out: string[] = ['<h2 id="pieces-jointes">Pièces jointes des cartes et des réunions</h2>', '<table><thead><tr>'];
+  for (const h of ['Élément', 'Genre', 'Fichier d’origine', 'Ajoutée le', 'Par', 'Taille', 'Empreinte SHA-256', 'Pièce']) out.push(`<th scope="col">${e(h)}</th>`);
+  out.push('</tr></thead><tbody>');
+  for (const a of attachments) {
+    const label = pieceProblem(a.state) ? `<strong class="warn">${e(`À vérifier, ${PIECE_STATE_LABELS[a.state]}`)}</strong>` : e(PIECE_STATE_LABELS[a.state]);
+    const piece = pieceCopied(a.state) ? `<a href="${e(a.entry)}">Ouvrir la pièce</a><br>${label}` : label;
+    out.push(
+      `<tr><td>${e(a.item)}</td><td>${e(ATTACHMENT_KIND_LABELS[a.kind])}</td><td>${e(a.fileName)}</td><td>${e(instantText(a.addedAt))}</td><td>${e(a.addedBy)}</td><td>${e(formatBytesFr(a.size))}</td><td><code>${e(a.sha256)}</code></td><td>${piece}</td></tr>`,
+    );
+  }
+  out.push('</tbody></table>');
+  return out.join('\n');
+}
+
+/* ------------------------------------------------------------------ s36a2 : colonnes retenues */
+
+/**
+ * Colonnes **jamais** reprises dans un dossier (ni `dossier.json`, ni l'index), par table. Le lien d'accès d'une réunion peut
+ * porter un code (règle croisée du cadrage des réunions, tranche r3-avant, qui ajoute la colonne). Une colonne absente de la base
+ * est ignorée, sans erreur.
+ */
+export const DOSSIER_WITHHELD_COLUMNS: Readonly<Record<string, readonly string[]>> = { meeting_details: ['access_link'] };
+/** Clé de `notCarried` : nombre de valeurs retenues (non vides) des colonnes de `DOSSIER_WITHHELD_COLUMNS`. */
+export const WITHHELD_NOT_CARRIED_KEY = 'meeting_access_links';
+
+/**
+ * Retire des tables collectées les colonnes retenues (`withheld`, par défaut `DOSSIER_WITHHELD_COLUMNS`) et leurs valeurs. Rend
+ * les tables (une table sans colonne retenue est rendue telle quelle) et le nombre de valeurs non vides retirées.
+ */
+export function withholdColumns<T extends { name: string; columns: readonly string[]; rows: readonly (readonly unknown[])[] }>(
+  tables: readonly T[],
+  withheld: Readonly<Record<string, readonly string[]>> = DOSSIER_WITHHELD_COLUMNS,
+): { tables: T[]; withheld: number } {
+  let count = 0;
+  const out = tables.map((t) => {
+    const drop = new Set((withheld[t.name] ?? []).map((c) => t.columns.indexOf(c)).filter((i) => i >= 0));
+    if (drop.size === 0) return t;
+    for (const r of t.rows) for (const i of drop) if (r[i] !== null && r[i] !== undefined && r[i] !== '') count++;
+    const keep = (_: unknown, i: number) => !drop.has(i);
+    return { ...t, columns: t.columns.filter(keep), rows: t.rows.map((r) => r.filter(keep)) };
+  });
+  return { tables: out, withheld: count };
+}
+
+/* ------------------------------------------------------------------ s36a2 : relecture */
+
+/** Étapes de la relecture d'un dossier, dans l'ordre. */
+export const DOSSIER_CHECK_PHASES = {
+  open: 'Ouverture du dossier',
+  pieces: 'Vérification des pièces',
+  write: 'Écriture de la copie',
+} as const;
+
+/** Refus « ce n'est pas un dossier de projet » (fichier d'un autre genre). */
+export const NOT_A_DOSSIER = 'Ce fichier n’est pas le dossier d’un projet exporté par Project OS : rien n’a été lu.';
+const damaged = (detail: string) => new PosError('VALIDATION', 'Le dossier de ce projet est endommagé ou non conforme (données du dossier illisibles) : rien n’a été écrit.', { detail });
+
+/** Pièce attendue dans l'archive, d'après `dossier.json`. */
+export interface DossierExpectedPiece {
+  entry: string;
+  sha256: string;
+  size: number;
+  /** Ce que la pièce est, pour la personne : « Version 2 de « Cahier.docx » », « Pièce jointe « Plan.pdf » (R-1) ». */
+  label: string;
+}
+
+/** En-tête et pièces d'un dossier relu. */
+export interface DossierManifest {
+  formatVersion: number;
+  generatedAt: string;
+  generatedBy: string;
+  appVersion: string;
+  project: { name: string; code: string | null };
+  /** Pièces écrites dans l'archive à l'export (versions et pièces jointes copiées). */
+  expected: DossierExpectedPiece[];
+  /** Pièces déjà absentes de l'archive à l'export (introuvables, autre taille, non vérifiées) : dites par l'index. */
+  notCopied: number;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const SHA256 = /^[0-9a-f]{64}$/;
+const FIXED_ENTRIES = new Set<string>(Object.values(DOSSIER_ENTRIES));
+
+/**
+ * Lit `dossier.json` (déjà analysé) : format `project-os/project-dossier`, version connue, pièces avec une empreinte SHA-256 et un
+ * nom d'entrée conforme (`isDossierEntryName`, jamais une entrée fixe). Accepte un dossier de s36a1 (sans `attachments`). Rien
+ * d'autre n'est cru : les tables ne sont pas lues ici.
+ */
+export function readDossierManifest(data: unknown): DossierManifest {
+  if (!isRecord(data) || data.format !== DOSSIER_FORMAT) throw new PosError('VALIDATION', NOT_A_DOSSIER);
+  if (typeof data.formatVersion !== 'number' || !Number.isInteger(data.formatVersion) || data.formatVersion < 1) throw damaged('formatVersion');
+  if (data.formatVersion > DOSSIER_FORMAT_VERSION) {
+    throw new PosError('VALIDATION', 'Ce dossier a été exporté par une version plus récente de Project OS : mettez le logiciel à jour pour le vérifier. Rien n’a été écrit.', { formatVersion: data.formatVersion });
+  }
+  const project = isRecord(data.project) ? data.project : {};
+  const by = isRecord(data.generatedBy) ? data.generatedBy : {};
+  const expected: DossierExpectedPiece[] = [];
+  const seen = new Set<string>();
+  let notCopied = 0;
+  const take = (list: unknown, label: (p: Record<string, unknown>) => string) => {
+    if (list === undefined) return;
+    if (!Array.isArray(list)) throw damaged('liste des pièces');
+    for (const p of list) {
+      if (!isRecord(p) || typeof p.sha256 !== 'string' || !SHA256.test(p.sha256) || typeof p.size !== 'number' || p.size < 0) throw damaged('pièce');
+      if (p.entry === null) {
+        notCopied++;
+        continue;
+      }
+      if (typeof p.entry !== 'string' || !isDossierEntryName(p.entry) || FIXED_ENTRIES.has(p.entry) || seen.has(p.entry)) throw damaged('nom d’entrée');
+      seen.add(p.entry);
+      expected.push({ entry: p.entry, sha256: p.sha256, size: p.size, label: label(p) });
+    }
+  };
+  const name = (p: Record<string, unknown>) => (typeof p.fileName === 'string' ? p.fileName : 'fichier sans nom');
+  take(data.pieces, (p) => `Version ${typeof p.version === 'number' ? p.version : '?'} de « ${name(p)} »`);
+  take(data.attachments, (p) => `Pièce jointe « ${name(p)} »${typeof p.itemRef === 'string' && p.itemRef ? ` (${p.itemRef})` : ''}`);
+  return {
+    formatVersion: data.formatVersion,
+    generatedAt: typeof data.generatedAt === 'string' ? data.generatedAt : '',
+    generatedBy: typeof by.name === 'string' ? by.name : 'personne inconnue',
+    appVersion: typeof data.appVersion === 'string' ? data.appVersion : '',
+    project: { name: typeof project.name === 'string' ? project.name : 'projet sans nom', code: typeof project.code === 'string' ? project.code : null },
+    expected,
+    notCopied,
+  };
+}
+
+/** État d'une pièce relue : `conforming` empreinte égale ; `altered` autre empreinte ou entrée illisible ; `missing` absente. */
+export type DossierCheckState = 'conforming' | 'altered' | 'missing';
+export interface DossierCheckCounts {
+  conforming: number;
+  altered: number;
+  missing: number;
+}
+
+/**
+ * Contrôle de chaque pièce attendue contre l'empreinte de `dossier.json`. `found` : entrée présente → empreinte SHA-256 lue de son
+ * contenu, ou `null` si son contenu n'a pas pu être lu (somme de contrôle, taille) ; une entrée absente de `found` est manquante.
+ */
+export function checkDossierPieces(expected: readonly DossierExpectedPiece[], found: ReadonlyMap<string, string | null>): { lines: (DossierExpectedPiece & { state: DossierCheckState })[]; counts: DossierCheckCounts } {
+  const counts: DossierCheckCounts = { conforming: 0, altered: 0, missing: 0 };
+  const lines = expected.map((p) => {
+    const state: DossierCheckState = !found.has(p.entry) ? 'missing' : found.get(p.entry) === p.sha256 ? 'conforming' : 'altered';
+    counts[state]++;
+    return { ...p, state };
+  });
+  return { lines, counts };
+}
+
+/** Entrées de l'archive qui ne sont ni fixes ni attendues : comptées, jamais extraites. */
+export function unexpectedDossierEntries(names: readonly string[], manifest: DossierManifest): string[] {
+  const expected = new Set(manifest.expected.map((p) => p.entry));
+  return names.filter((n) => !FIXED_ENTRIES.has(n) && !expected.has(n));
+}
+
+/** Phrase du résultat : « 3 pièces conformes, 1 altérée, 0 manquante ». */
+export function dossierCheckText(c: DossierCheckCounts): string {
+  return `${plural(c.conforming, 'pièce conforme', 'pièces conformes')}, ${plural(c.altered, 'altérée', 'altérées')}, ${plural(c.missing, 'manquante', 'manquantes')}`;
 }
