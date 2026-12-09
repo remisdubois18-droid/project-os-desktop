@@ -21,6 +21,7 @@ import { plural } from '../../components/text';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { cancelledMessage, isCancelled } from './common';
+import { passwordOk } from './password';
 
 export const DOSSIER_METHOD = 'backup.exportProjectDossier' as const;
 
@@ -34,7 +35,7 @@ export function dossierProjectChoices(list: readonly ProjectSummary[] | null | u
 }
 
 /** Mot de passe acceptable : 8 caractères au moins, confirmé à l'identique. */
-export const dossierPasswordOk = (pw: string, pw2: string): boolean => pw.length >= 8 && pw === pw2;
+export const dossierPasswordOk = passwordOk;
 
 /** Le bouton d'export est actif : un projet choisi, aucune opération en cours, et pour la forme chiffrée un mot de passe confirmé. */
 export function dossierCanExport(s: { projectId: string; plain: boolean; pw: string; pw2: string; busy: boolean }): boolean {
