@@ -17,6 +17,7 @@ import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
 import { fileRefSchema } from '../capture';
 import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, revSchema, type ModuleApi } from './common';
+import type { CollectionGap } from './recordings';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.meetings`) */
 
@@ -368,10 +369,47 @@ export interface MinutesSourceInfo {
   isDefault: boolean;
   recordings: MinutesSourceRecording[];
   selectedRecordingId: string | null;
-  marks: { agendaId: string; startMs: number }[];
+  /**
+   * Repères de point de l'enregistrement retenu. Mandat D-288, r2-seance (RD-2c), ajout : `origin` vaut `session` pour un
+   * repère posé par la séance (journal de la console) ; absent ou `manual` : repère posé à la main (jamais remplacé).
+   */
+  marks: { agendaId: string; startMs: number; origin?: 'manual' | 'session' }[];
   effect: { perPoint: { agendaId: string; characters: number }[]; unclassified: number; tooLong: string | null } | null;
   /** Base du dernier brouillon généré : mode et reprise du texte parlé ; `null` sans brouillon généré depuis ce choix. */
   draftBase: { mode: MinutesMode; spokenIncluded: boolean } | null;
+  /**
+   * Mandat D-288, r2-seance (RD-2c), ajout ; absent en espace d'équipe. Journal de séance de la réunion (propre au poste),
+   * heure de début et intervalles de la capture qui a produit l'enregistrement retenu (`null` : aucun enregistrement retenu,
+   * ou son, ou transcription importés : aucun repère de séance), et points dont le repère a été retiré (jamais reproposés).
+   */
+  session?: { entries: SessionLogEntry[]; capture: SessionCaptureTiming | null; refused: string[] };
+}
+
+/* ------------------------------------------------------------------ Journal de séance (mandat D-288, r2-seance) */
+
+/** Nature d'une entrée du journal de séance : passage à un point, diapositive affichée, projection des diapositives fermée. */
+export const SESSION_LOG_KINDS = ['point', 'slide', 'slides_closed'] as const;
+export type SessionLogKind = (typeof SESSION_LOG_KINDS)[number];
+
+/**
+ * Entrée du journal de séance (RD-2c), propre au poste : heure posée par le service, point courant, pièce **de la réunion**
+ * projetée (nom et empreinte relus par le service, jamais envoyés par l'écran) et diapositive. Ni note, ni titre, ni image,
+ * aucune donnée vocale. Diapositive d'un document du projet : `slide` seul, sans pièce (sans version, choix B-4).
+ */
+export interface SessionLogEntry {
+  at: Timestamp;
+  kind: SessionLogKind;
+  agendaId: string | null;
+  attachmentId: string | null;
+  fileName: string | null;
+  sha256: string | null;
+  slide: number | null;
+}
+
+/** Heure de début et intervalles non recueillis (`null` : capture ancienne sans relevé) de la capture d'un enregistrement. */
+export interface SessionCaptureTiming {
+  startedAt: Timestamp;
+  gaps: CollectionGap[] | null;
 }
 
 /* ------------------------------------------------------------------ Paramètres */
