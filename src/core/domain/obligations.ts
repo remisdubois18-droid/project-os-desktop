@@ -2,14 +2,16 @@
  * Documents attendus d'une méthode (SM-17, UC-20, UC-22 ; D-139 Q-FOURNI, ARB-I-09) : fonctions pures, sans React ni client d'API.
  * Les obligations se **calculent** depuis le modèle interprété et les éléments du projet ; rien n'en est stocké (ARB-R-05).
  */
-import type { CheckResult, ExpectedObligationView, FieldValues, Item, LeftBehindDecision, LeftBehindItem, MilestoneDecisionKind } from '../contracts/entities';
+import type { CheckResult, ExpectedObligationView, FieldValues, Item, LeftBehindDecision, LeftBehindItem, MilestoneDecisionKind, ProjectRoleAbsence } from '../contracts/entities';
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import type { ConditionalRule, Deliverable, DeliverableEvidence, EvidenceLevel, ExpectedMeeting, MethodRuleCondition, PointState, ReservesRule, VisaTarget } from '../contracts/method-v2';
 import { evaluateCondition } from './conditions';
 import { formatDateFr, isIsoDate, toIsoDate } from './dates';
 import { findState, findWorkflow } from './method-model';
 import type { MethodModel, PointModel } from './method-reader';
+import type { VisaStanding } from '../doc-reviews';
 import { setCheckCoverage } from './phases';
+import { absenceCovers, absenceOn, absencePeriodText, isAbsenceHolder } from './role-absence';
 
 /** Où un document est contrôlé : un point de validation, la sortie de l'étape, la clôture, ou un simple rappel (étape sans point). */
 export interface Checkpoint {
@@ -120,7 +122,9 @@ export function deliverableStatuses(
     }
     // Niveau plus exigeant : chaque porteur est jugé ; un seul qui remplit tout suffit. Sinon, ce qui manque est dit pour le porteur
     // le plus avancé (un porteur « fait », sinon un porteur en cours) ; aucun porteur : rien à dire de plus que « Créer ce document ».
-    const verdicts = carriers.map((i) => ({ item: i, v: carrierEvidence(d, done.includes(i), sources?.documents.get(i.id), sources) }));
+    // Délégataires prévus du visa (mandat D-288, j4b ; D-297, lecture M1) : ceux du jalon qui contrôle ce document.
+    const delegates = (roleKey: string) => visaDelegateRoles(model, obligation.checkpoint, roleKey);
+    const verdicts = carriers.map((i) => ({ item: i, v: carrierEvidence(d, done.includes(i), sources?.documents.get(i.id), sources, delegates) }));
     const ok = verdicts.filter((x) => x.v.gaps.length === 0);
     const shown = ok[0] ?? verdicts.find((x) => done.includes(x.item)) ?? verdicts.find((x) => open.includes(x.item));
     const missing = ok.length === 0 && shown !== undefined;
@@ -136,6 +140,8 @@ export function deliverableStatuses(
         // Même porteur, jugé sans ses pièces ni ses visas : ce que dit l'écran à un compte qui ne les lit pas (relecture de j2, D-267).
         gapsWithoutFacts: missing ? carrierEvidence(d, done.includes(shown.item), undefined, sources).gaps : [],
         proof: ok[0] ? { itemId: ok[0].item.id, version: ok[0].v.version } : null,
+        // Visa par délégation accepté (j4b) : une note, jamais un manque ; membre présent seulement s'il y en a une.
+        ...(ok[0]?.v.notes?.length ? { notes: ok[0].v.notes } : {}),
       },
     };
   });
@@ -147,7 +153,19 @@ export function deliverableStatuses(
 export interface EvidenceCircuit {
   version: number;
   state: 'open' | 'closed' | 'withdrawn';
-  reviewers: readonly { accountId: string | null; name: string; verdict: string | null }[];
+  reviewers: readonly EvidenceReviewer[];
+}
+/**
+ * Visa en place d'un relecteur. `givenAt` (date du visa en place) et `receivedOn` (date déclarée d'un visa reçu, D-301), mandat D-288
+ * j4b : la date qui compte pour une absence est la date déclarée si elle existe, sinon le jour local de `givenAt`. Absentes : le visa
+ * ne peut pas valoir par délégation (repli fermé).
+ */
+export interface EvidenceReviewer {
+  accountId: string | null;
+  name: string;
+  verdict: string | null;
+  givenAt?: string | null | undefined;
+  receivedOn?: string | null | undefined;
 }
 /** Faits d'une pièce (l'élément document qui porte le document attendu), lus par le module Documents et le circuit de visa. */
 export interface DocumentEvidenceFacts {
@@ -159,12 +177,38 @@ export interface DocumentEvidenceFacts {
   /** Circuits de visa du document ; absents : non lus (niveau sans visa, ou lecture refusée au compte). */
   circuits?: readonly EvidenceCircuit[] | undefined;
 }
-/** Personne attribuée à un rôle de projet (ADR-R7) : `person` nul quand le rôle n'est pas attribué. */
+/**
+ * Personne attribuée à un rôle de projet (ADR-R7) : `person` nul quand le rôle n'est pas attribué. `absences` (mandat D-288, j4a/j4b) :
+ * absences datées du titulaire, avec leurs délégataires relevés ; absentes : aucune délégation possible.
+ */
 export interface EvidenceRole {
   key: string;
   label: string;
   person: string | null;
   accountId: string | null;
+  absences?: readonly ProjectRoleAbsence[] | undefined;
+}
+
+/** Ce qu'un écran ou le noyau sait d'un rôle du projet (vue `ProjectRoleView`, ou attribution du noyau). */
+export interface EvidenceRoleSource {
+  key: string;
+  label: string;
+  person: string | null;
+  accountId: string | null;
+  absences?: readonly ProjectRoleAbsence[] | undefined;
+  /** Faux : rôle encore attribué mais absent de la version de la méthode. */
+  inMethod?: boolean | undefined;
+}
+
+/**
+ * Rôle tel que la preuve le lit (aide unique, mandat D-288 j4b ; fin de la triple construction relevée par s24a) : le noyau
+ * (`phases.ts`), « Documents à fournir » et la demande de décision le construisent tous ici. Rôle inconnu : non attribué, libellé
+ * de la méthode (`labelOf`) sinon sa clé. Les absences ne sont portées que si le rôle en a.
+ */
+export function evidenceRoleOf(key: string, roles: readonly EvidenceRoleSource[] | null | undefined, labelOf?: (key: string) => string | undefined): EvidenceRole {
+  const r = (roles ?? []).find((x) => x.key === key);
+  const label = r?.label ?? labelOf?.(key) ?? key;
+  return { key, label, person: r?.person ?? null, accountId: r?.accountId ?? null, ...(r?.absences?.length ? { absences: r.absences } : {}) };
 }
 /** Sources de la preuve : faits par élément porteur (absent : pièce illisible pour ce compte ou sur ce poste) et rôles du projet. */
 export interface EvidenceSources {
@@ -175,7 +219,7 @@ export interface EvidenceSources {
  * Ce qui manque, et où le fournir : l'élément (son état), ses versions, ses visas, les rôles du projet, ou rien de lisible.
  * `reserves` (mandat D-288, j2b) : visa « Favorable avec réserves » alors que la méthode demande un visa favorable sans réserve.
  */
-export type EvidenceGapKind = 'unreadable' | 'file' | 'state' | 'validation' | 'review' | 'role' | 'visa' | 'reserves';
+export type EvidenceGapKind = 'unreadable' | 'file' | 'state' | 'validation' | 'review' | 'role' | 'visa' | 'reserves' | 'delegation';
 export interface EvidenceGap {
   kind: EvidenceGapKind;
   text: string;
@@ -191,6 +235,15 @@ export interface EvidenceStatus {
   gapsWithoutFacts: EvidenceGap[];
   /** Élément et version qui font preuve (version nulle au niveau « déclaration ») ; nul tant que le document n'est pas fourni. */
   proof: { itemId: string; version: number | null } | null;
+  /**
+   * Mandat D-288, j4b (D-297) : ce que la preuve faite doit dire — « visé par Luc Petit pour Marie Martin, absence du 10/12 au
+   * 20/12 ». Absent sans note (la forme d'avant).
+   */
+  notes?: EvidenceNote[];
+}
+export interface EvidenceNote {
+  kind: 'delegation';
+  text: string;
 }
 
 /**
@@ -218,10 +271,138 @@ export function isRolePerson(role: EvidenceRole, reviewer: { accountId: string |
   return reviewer.accountId === null && role.person !== null && sameName(reviewer.name, role.person);
 }
 
+/* ------------------------------------------------------------------ Visa par délégation (mandat D-288, j4b ; D-297, D-298, D-301) */
+
+/** Jalon (sortie, point ou clôture) qui contrôle un document ; `null` : simple rappel, ou point inconnu. */
+function checkpointMilestone(model: MethodModel, c: Checkpoint): PointModel | null {
+  if (c.kind === 'closure') return model.closure;
+  const step = model.phases.find((p) => p.key === c.phaseKey);
+  if (!step) return null;
+  if (c.kind === 'exit') return step.exit;
+  if (c.kind === 'point') return step.points.find((p) => p.id === c.pointId) ?? null;
+  return null;
+}
+
+/**
+ * Délégataires prévus du visa exigé du rôle (lecture M1 de D-297, « même règle que pour les décisions de jalon ») : les `delegateRoles`
+ * du jalon qui contrôle le document, quand ce jalon est à approbation réservée et que le rôle du visa en est le décideur. Aucun sinon
+ * (jalon indicatif, rôle de visa qui ne décide pas ce jalon) : la méthode ne prévoit alors aucun délégataire pour ce visa.
+ */
+export function visaDelegateRoles(model: MethodModel, checkpoint: Checkpoint, roleKey: string): string[] {
+  const m = checkpointMilestone(model, checkpoint);
+  if (m?.approval !== 'reserved' || m.deciderRole !== roleKey) return [];
+  return [...new Set((m.delegateRoles ?? []).filter((k) => k !== roleKey))];
+}
+
+/** Jour qui compte pour un visa (D-301) : la date déclarée d'un visa reçu, sinon le jour local de la date du visa en place. */
+export const visaDayOf = (r: Pick<EvidenceReviewer, 'givenAt' | 'receivedOn'>): string | null => (r.receivedOn && isIsoDate(r.receivedOn) ? r.receivedOn : dayOfInstant(r.givenAt ?? null));
+
+const asRole = (d: { roleKey: string; label: string; person: string | null; accountId: string | null }): EvidenceRole => ({ key: d.roleKey, label: d.label, person: d.person, accountId: d.accountId });
+
+/**
+ * Le visa vaut-il pour le rôle par délégation ? Une absence du titulaire d'aujourd'hui, non retirée, couvre le jour du visa (bornes
+ * comprises), et le relecteur est un délégataire **relevé dans cette absence** (variante A+), d'un rôle prévu pour ce visa (M1). Même
+ * comparaison de personne que pour le titulaire (`isRolePerson` : le compte, jamais le nom, quand il y en a un).
+ */
+function delegationOf(role: EvidenceRole, planned: readonly string[], r: EvidenceReviewer): { absence: ProjectRoleAbsence; delegate: string } | null {
+  if (planned.length === 0 || role.person === null) return null;
+  const day = visaDayOf(r);
+  if (!day) return null;
+  const absence = absenceOn({ person: role.person, accountId: role.accountId, absences: role.absences }, day);
+  const d = absence?.delegates.find((x) => planned.includes(x.roleKey) && x.person !== null && isRolePerson(asRole(x), r));
+  return absence && d ? { absence, delegate: d.person! } : null;
+}
+
+const dayWords = (day: string, refYear: string): string => (day.slice(0, 4) === refYear ? formatDateFr(day).slice(0, 5) : formatDateFr(day));
+
+/**
+ * Pourquoi un visa d'une autre personne ne vaut pas pour le rôle (cadrage J4 § 2.2), dit seulement quand la question se pose : le
+ * relecteur tient un rôle délégataire prévu (aujourd'hui, ou relevé dans une absence), ou une absence du titulaire est déclarée. Sinon
+ * rien de plus qu'avant. Les titulaires des rôles de visa du document ne sont jamais cités ici.
+ */
+function delegationRefusals(role: EvidenceRole, planned: readonly string[], reviewers: readonly EvidenceReviewer[], holders: readonly EvidenceRole[], sources: Pick<EvidenceSources, 'role'> | undefined): EvidenceGap[] {
+  if (role.person === null) return [];
+  const holding = { person: role.person, accountId: role.accountId };
+  const active = (role.absences ?? []).filter((a) => !a.withdrawnAt && isAbsenceHolder(a, holding));
+  const people: EvidenceRole[] = [
+    ...planned.map((k) => sources?.role(k)).filter((x): x is EvidenceRole => !!x && x.person !== null),
+    ...active.flatMap((a) => a.delegates.filter((x) => planned.includes(x.roleKey) && x.person !== null).map(asRole)),
+  ];
+  const out: EvidenceGap[] = [];
+  let unplanned = false;
+  const said = new Set<string>();
+  const say = (text: string) => {
+    if (!said.has(text)) out.push({ kind: 'delegation', text });
+    said.add(text);
+  };
+  for (const r of reviewers) {
+    if (holders.some((h) => isRolePerson(h, r))) continue;
+    const as = people.find((p) => isRolePerson(p, r));
+    if (!as && active.length === 0) continue;
+    if (planned.length === 0) {
+      unplanned = true;
+      continue;
+    }
+    if (!as) {
+      say(`visa de ${r.name} : cette personne ne tient aucun rôle délégataire prévu par la méthode pour « ${role.label} »`);
+      continue;
+    }
+    const day = visaDayOf(r);
+    const covering = day ? active.filter((a) => absenceCovers(a, day)) : [];
+    if (covering.length > 0) {
+      // Délégataire d'aujourd'hui, mais pas celui relevé à la déclaration de l'absence (variante A+).
+      const a = covering[0]!;
+      const named = a.delegates.filter((x) => planned.includes(x.roleKey) && x.person !== null).map((x) => x.person!);
+      say(
+        `visa de ${r.name} (« ${as.label} ») : ${
+          named.length > 0
+            ? `le délégataire relevé pour l’absence de ${role.person} ${absencePeriodText(a)} est ${named.join(' ou ')}`
+            : `aucun délégataire n’était nommé quand l’absence de ${role.person} ${absencePeriodText(a)} a été déclarée`
+        }`,
+      );
+    } else if (active.length > 0 && day) {
+      const periods = active.map((a) => absencePeriodText(a)).join(' ; ');
+      say(`visa de ${r.name} (« ${as.label} ») du ${dayWords(day, active[0]!.from.slice(0, 4))}, hors de l’absence de ${role.person} (${periods}) : il ne vaut pas pour « ${role.label} »`);
+    } else {
+      say(`visa de ${r.name} (« ${as.label} ») : aucune absence de ${role.person} déclarée à cette date dans « Rôles du projet »`);
+    }
+  }
+  if (unplanned) out.unshift({ kind: 'delegation', text: `la méthode ne prévoit aucun délégataire pour le visa du rôle « ${role.label} » sur ce document` });
+  return out;
+}
+
+/**
+ * Relevé de ce que tient un relecteur au jour donné (D-298 ; D-297) : rôles de la méthode dont il est le titulaire, et délégations
+ * (absence du titulaire qui couvre le jour, délégataire relevé dans l'absence). Règle unique : le service la calcule au poste
+ * d'origine et contrôle celle que l'écran envoie ; l'encart la relit telle que gardée. Pas de filtre par jalon : le relevé dit ce que
+ * la personne tenait, la preuve au jalon juge ensuite (M1).
+ */
+export function visaStandingOf(reviewer: { accountId: string | null; name: string }, roles: readonly EvidenceRoleSource[], day: string): VisaStanding {
+  const inMethod = roles.filter((x) => x.inMethod !== false);
+  const held = inMethod.filter((x) => x.person !== null && isRolePerson(x, reviewer)).map((x) => ({ key: x.key, label: x.label }));
+  const delegations: VisaStanding['delegations'] = [];
+  for (const x of inMethod) {
+    if (x.person === null) continue;
+    const a = absenceOn({ person: x.person, accountId: x.accountId, absences: x.absences }, day);
+    for (const d of a?.delegates ?? []) {
+      if (d.person === null || !isRolePerson(asRole(d), reviewer)) continue;
+      delegations.push({ roleKey: x.key, label: x.label, holder: a!.holder.person, from: a!.from, to: a!.to, asKey: d.roleKey, asLabel: d.label });
+    }
+  }
+  return { roles: held, delegations };
+}
+
 /** Jugement d'un porteur : ce qui manque (vide : la preuve est faite) et la version qui fait preuve. Une seule règle, lue par le noyau et par l'écran. */
-export function carrierEvidence(d: Pick<Deliverable, 'evidence'>, done: boolean, facts: DocumentEvidenceFacts | undefined, sources: Pick<EvidenceSources, 'role'> | undefined): { gaps: EvidenceGap[]; version: number | null } {
+export function carrierEvidence(
+  d: Pick<Deliverable, 'evidence'>,
+  done: boolean,
+  facts: DocumentEvidenceFacts | undefined,
+  sources: Pick<EvidenceSources, 'role'> | undefined,
+  delegateRoles?: (roleKey: string) => readonly string[],
+): { gaps: EvidenceGap[]; version: number | null; notes?: EvidenceNote[] } {
   const { level, visaRoles, visaOf, reserves } = evidenceOf(d);
   const gaps: EvidenceGap[] = [];
+  const notes: EvidenceNote[] = [];
   if (level === 'state') return { gaps: done ? [] : [{ kind: 'state', text: 'pas encore à un état « fait »' }], version: null };
   if (!facts) {
     gaps.push({ kind: 'unreadable', text: 'pièce non vérifiable avec vos droits ou sur ce poste' });
@@ -249,6 +430,9 @@ export function carrierEvidence(d: Pick<Deliverable, 'evidence'>, done: boolean,
   }
   const live = facts.circuits.filter((c) => c.state !== 'withdrawn');
   const favorable = reserves === 'excluded' ? FAVORABLE_WITHOUT_RESERVES : FAVORABLE;
+  // Titulaires des rôles de visa du document : jamais cités comme délégataires refusés (j4b).
+  const holders = visaRoles.map((k) => sources?.role(k)).filter((x): x is EvidenceRole => !!x && x.person !== null);
+  const given = live.filter((c) => c.version === target).flatMap((c) => c.reviewers).filter((r) => r.verdict !== null);
   for (const key of visaRoles) {
     const role = sources?.role(key) ?? { key, label: key, person: null, accountId: null };
     if (role.person === null) {
@@ -266,24 +450,54 @@ export function carrierEvidence(d: Pick<Deliverable, 'evidence'>, done: boolean,
       gaps.push({ kind: 'reserves', text: `visa de ${role.person} (« ${role.label} ») avec réserves sur ${which} : la méthode demande un visa favorable sans réserve` });
       continue;
     }
+    // Sans visa du titulaire sur la version : visa d'un délégataire prévu, daté dans l'absence du titulaire (D-297, j4b).
+    const planned = delegateRoles?.(key) ?? [];
+    const delegated = given.flatMap((r) => {
+      const m = delegationOf(role, planned, r);
+      return m ? [{ r, ...m }] : [];
+    });
+    const accepted = delegated.find((x) => favorable.has(x.r.verdict!));
+    if (accepted) {
+      notes.push({ kind: 'delegation', text: `visé par ${accepted.delegate} pour ${role.person}, absence ${absencePeriodText(accepted.absence)}` });
+      continue;
+    }
+    const against = delegated.find((x) => x.r.verdict === 'unfavorable');
+    if (against) {
+      gaps.push({ kind: 'visa', text: `visa défavorable de ${against.delegate} pour ${role.person} (« ${role.label} ») sur ${which}` });
+      continue;
+    }
+    const reserved = delegated.find((x) => x.r.verdict === 'favorable_with_reserves');
+    if (reserved) {
+      gaps.push({ kind: 'reserves', text: `visa de ${reserved.delegate} pour ${role.person} (« ${role.label} ») avec réserves sur ${which} : la méthode demande un visa favorable sans réserve` });
+      continue;
+    }
+    gaps.push(...delegationRefusals(role, planned, given, holders, sources));
     // Un visa posé sur une autre version reste attaché à elle (L2.4-f) : il est cité, il ne compte pas.
     const elsewhere = live.filter((c) => c.version !== target && c.reviewers.some((r) => isRolePerson(role, r) && r.verdict !== null && favorable.has(r.verdict))).map((c) => c.version);
     const earlier = elsewhere.length > 0 ? `, visé en version ${Math.max(...elsewhere)} seulement` : '';
     gaps.push({ kind: 'visa', text: `visa de ${role.person} (« ${role.label} ») manquant sur ${which}${earlier}` });
   }
-  return { gaps, version: gaps.length === 0 ? target : null };
+  return { gaps, version: gaps.length === 0 ? target : null, ...(notes.length > 0 ? { notes } : {}) };
 }
 
 /** Faits d'une pièce tels que la fiche du document (`documents.get`) et ses circuits (`docReview.list`) les donnent : même lecture au noyau et à l'écran. */
 export function evidenceFactsOf(
   detail: { versions: readonly unknown[]; currentVersion: number | null; lastValidatedVersion: number | null },
-  circuits?: readonly { version: number; state: EvidenceCircuit['state']; reviewers: readonly { accountId: string | null; name: string; verdict: string | null }[] }[],
+  circuits?: readonly { version: number; state: EvidenceCircuit['state']; reviewers: readonly EvidenceReviewer[] }[],
 ): DocumentEvidenceFacts {
+  // Dates du visa (j4b) : portées seulement si la fiche les donne ; même forme qu'avant sinon.
+  const reviewerOf = (r: EvidenceReviewer): EvidenceReviewer => ({
+    accountId: r.accountId,
+    name: r.name,
+    verdict: r.verdict,
+    ...(r.givenAt ? { givenAt: r.givenAt } : {}),
+    ...(r.receivedOn ? { receivedOn: r.receivedOn } : {}),
+  });
   return {
     versions: detail.versions.length,
     currentVersion: detail.currentVersion,
     lastValidatedVersion: detail.lastValidatedVersion,
-    ...(circuits ? { circuits: circuits.map((c) => ({ version: c.version, state: c.state, reviewers: c.reviewers.map((r) => ({ accountId: r.accountId, name: r.name, verdict: r.verdict })) })) } : {}),
+    ...(circuits ? { circuits: circuits.map((c) => ({ version: c.version, state: c.state, reviewers: c.reviewers.map(reviewerOf) })) } : {}),
   };
 }
 
@@ -291,9 +505,15 @@ export function evidenceFactsOf(
 export const needsDocumentFacts = (d: Pick<Deliverable, 'evidence'>): boolean => evidenceOf(d).level !== 'state';
 export const needsVisaFacts = (d: Pick<Deliverable, 'evidence'>): boolean => evidenceOf(d).level === 'visa';
 
-/** « « PV de recette » version 2, « Note » » : preuves faites, avec ou sans le numéro de version (texte des lignes d'historique, L2.4-d). */
-export function proofWords(proofs: readonly { label: string; version: number | null }[], withVersion: boolean): string {
-  return proofs.map((e) => `« ${e.label} »${withVersion && e.version !== null ? ` version ${e.version}` : ''}`).join(', ');
+/**
+ * « « PV de recette » version 2, « Note » » : preuves faites, avec ou sans le numéro de version (texte des lignes d'historique, L2.4-d).
+ * Avec le numéro (ligne `document_proof`, faits des visas) : la note d'un visa par délégation (j4b) entre parenthèses — « « Délibération
+ * budgétaire » version 2 (visé par Luc Petit pour Marie Martin, absence du 10/12 au 20/12) ». Jamais sans le numéro (ligne de décision).
+ */
+export function proofWords(proofs: readonly { label: string; version: number | null; notes?: readonly string[] | undefined }[], withVersion: boolean): string {
+  return proofs
+    .map((e) => `« ${e.label} »${withVersion && e.version !== null ? ` version ${e.version}` : ''}${withVersion && e.notes?.length ? ` (${e.notes.join(' ; ')})` : ''}`)
+    .join(', ');
 }
 
 /** Mots de l'écran pour chaque niveau de preuve (Studio, fiche de l'étape). */
