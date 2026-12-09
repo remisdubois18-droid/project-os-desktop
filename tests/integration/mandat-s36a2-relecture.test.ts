@@ -10,7 +10,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
@@ -290,6 +290,29 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     expect(readdirSync(real)).toEqual([]);
     // Paramètres : forme sans emplacement refusée.
     expect((await failure(callB('backup.verifyProjectDossier', { path: clear.path, output: 'directory' }))).code).toBe('VALIDATION');
+  }, 180_000);
+
+  it('relance 2 (R1) : entrées de dossier hostiles (../evade/, /abs/, C:/x/) : copie .zip refusée, jamais créées à l’extraction', async () => {
+    const { clear, callB, desk } = await twoStations();
+    for (const bad of ['../evade/', '/abs/', 'C:/x/']) {
+      const plain = join(desk, 'dir-hostile.zip');
+      execFileSync('python3', ['-I', '-c', 'import sys,shutil,zipfile;shutil.copy(sys.argv[1],sys.argv[2]);z=zipfile.ZipFile(sys.argv[2],"a");z.writestr(zipfile.ZipInfo(sys.argv[3]),"");z.close()', clear.path, plain, bad]);
+      const names = execFileSync('python3', ['-I', '-c', 'import sys,zipfile;print("\\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))', plain], { encoding: 'utf8' });
+      expect(names.split('\n'), bad).toContain(bad);
+      const encPath = join(desk, 'dir-hostile.posdossier');
+      writeFileSync(encPath, encryptPayload('dossier', PASSWORD, readFileSync(plain)));
+      const copy = join(desk, 'dir-hostile-copie.zip');
+      expect((await failure(callB('backup.verifyProjectDossier', { path: encPath, password: PASSWORD, output: 'zip', destination: copy }))).message, bad).toMatch(/hors de sa structure/);
+      expect(existsSync(copy)).toBe(false);
+      const out = join(desk, 'extrait-dir-hostile');
+      const r = await callB('backup.verifyProjectDossier', { path: encPath, password: PASSWORD, output: 'directory', destination: out });
+      expect(r.counts.unexpected, bad).toBe(1);
+      expect(readdirSync(out).sort()).toEqual(['LISEZMOI.txt', 'cartes', 'documents', 'dossier.json', 'index.html', 'journal.csv']);
+      expect(existsSync(join(desk, 'evade'))).toBe(false);
+      for (const f of [plain, encPath]) rmSync(f);
+      rmSync(out, { recursive: true });
+    }
+    expect(existsSync('/abs')).toBe(false);
   }, 180_000);
 
   it('annulation pendant l’extraction : rien à la destination, aucun temporaire', async () => {

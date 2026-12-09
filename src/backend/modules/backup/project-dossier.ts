@@ -727,7 +727,12 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     // Entrées de dossier (« documents/ », ajoutées par un outil qui recompresse) ignorées ; un nom hors de la règle des noms
     // (`isDossierEntryName`) n'est jamais extrait : il est compté comme inattendu. Deux noms qui se confondent sans tenir compte
     // de la casse (Windows) font refuser l'archive.
-    const files = reader.entries.filter((x) => !(x.name.endsWith('/') && x.size === 0));
+    const isDirEntry = (x: StreamZipEntry) => x.name.endsWith('/') && x.size === 0;
+    const files = reader.entries.filter((x) => !isDirEntry(x));
+    // Entrées de dossier (relance 2, R1) : leur nom, sans la barre finale, suit la même règle (`isDossierEntryName`) ; une entrée
+    // hors règle (`../evade/`, `/abs/`, `C:/x/`) est comptée comme inattendue, fait refuser la copie `.zip`, et n'est jamais
+    // créée à l'extraction (seules les entrées fixes et les pièces attendues sont extraites).
+    const badDirs = reader.entries.filter((x) => isDirEntry(x) && !isDossierEntryName(x.name.slice(0, -1))).map((x) => x.name);
     const names = files.map((x) => x.name);
     if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) {
       throw new PosError('VALIDATION', 'Deux fichiers de ce dossier portent le même nom (à la casse près) : il ne peut pas être extrait sous Windows. Le dossier est non conforme ; rien n’a été écrit.', { path });
@@ -746,7 +751,7 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     }
     const manifest = readDossierManifest(parsed);
     const expectedEntries = new Set(manifest.expected.map((p) => p.entry));
-    const unexpected = unexpectedDossierEntries(names, manifest);
+    const unexpected = [...unexpectedDossierEntries(names, manifest), ...badDirs];
     const fixed = files.filter((x) => (Object.values(DOSSIER_ENTRIES) as string[]).includes(x.name));
     const found = new Map<string, string | null>();
     // Taille d'abord (règle de x-b1 et s36a1) : une pièce dont la taille déclarée par l'archive diffère de celle de `dossier.json`
