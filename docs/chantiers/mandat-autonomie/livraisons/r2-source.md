@@ -18,7 +18,7 @@ Claire ouvre l'onglet « Propositions » : chaque proposition faite pendant la s
 10:21, à 00:07:12 de l'enregistrement, point « Budget », pendant « COPIL-v2.pdf », diapositive 4 (empreinte …) ») et **Lire le
 passage** ouvre le texte parlé à cet endroit. Après la clôture d'une réunion enregistrée, un seul clic **Transcrire et préparer le
 brouillon** transcrit sur ce poste et régénère le brouillon avec le texte parlé, en gardant ses corrections ; l'avancement se suit
-dans « Compte rendu » (passage 1 nécessaire).
+dans « Compte rendu » (passage 1, posé par la coordination et fusionné à la relance 1).
 
 ## Lignes couvertes et preuves
 
@@ -127,6 +127,9 @@ avec des appels réels du client et par l'e2e (b) ; le conteneur est prouvé par
 
 ## Choix de la session, à confirmer
 
+Liste finale (onze choix, numérotés ci-dessous). **À confirmer par la coordination : 1, 2 et 10** ; les autres sont des choix de mise en
+œuvre écrits pour mémoire, qu'une relecture peut aussi reprendre.
+
 1. **Fenêtre du passage** : ± 15 s autour de l'instant (point ouvert du cadrage).
 2. **Le clic prend « Le texte parlé » pour cette réunion** quand le choix était « Mes notes » ou absent (jamais comme choix par défaut ;
    un choix IA est gardé) : sans cela, « préparer le brouillon » régénérerait le même brouillon tiré des notes. Dit avant le clic. Lecture
@@ -148,15 +151,17 @@ avec des appels réels du client et par l'e2e (b) ; le conteneur est prouvé par
 10. **Enregistrement retenu différent de celui transcrit** (relance 1, R3, lecture prudente de la coordination) : le choix « texte
     parlé » déjà posé avec un enregistrement Y n'est pas changé quand la chaîne transcrit X ; c'est dit à la fin (« Brouillon préparé avec
     « Y », l'enregistrement retenu ; « X » est transcrit : changez l'enregistrement retenu dans « Compte rendu » si besoin. »).
-11. **Brouillon ancien sans base de régénération** (relance 1, R1) : jamais régénéré par la chaîne ; renvoi à « Régénérer à partir de
-    la réunion » (confirmation).
+11. **Brouillon ancien sans base de régénération** (relance 1, R1 ; relance 2, R1 et R2) : jamais régénéré par la chaîne, et rien n'est
+    écrit, pas même le choix (garde avant tout changement) ; renvoi à « Régénérer à partir de la réunion » (confirmation). L'état se relit
+    du brouillon : il disparaît dès que le brouillon a une base.
 
 ## Passages demandés à la coordination
 
 1. **Fournisseur du moteur du poste pour le bloc de clôture (indispensable à RD-3a).** — **Posé par la coordination** (`fb7fb17d8`,
-   `meetingTranscriber()` du registre) ; repris à la relance 1 (R0). Un module d'interface n'en importe pas un autre :
-   `meetings/MinutesProcessing.tsx` lit le champ `meetingTranscriber` des modules (`FEATURES`), sans importer « recordings ». Raison :
-   réutiliser `transcribeOnPoste` et `decodeAudioToWav` (CH-12), jamais une seconde copie. Diff exact (joué, puis retiré, pour l'e2e 3/3) :
+   `meetingTranscriber()` du registre) ; repris à la relance 1 (R0) : `meetings/MinutesProcessing.tsx` lit le fournisseur par
+   `meetingTranscriber()` du registre, sans importer « recordings » (un module d'interface n'en importe pas un autre). Raison :
+   réutiliser `transcribeOnPoste` et `decodeAudioToWav` (CH-12), jamais une seconde copie. Diff demandé à la première livraison (pour
+   mémoire ; la coordination l'a posé sous une forme proche) :
 
    `src/renderer/features/types.ts` — dans `FeatureModule`, après `documentGenerator?: DocumentGenerator;` :
    ```ts
@@ -194,12 +199,16 @@ avec des appels réels du client et par l'e2e (b) ; le conteneur est prouvé par
        },
      },
    ```
-   Après la pose : `MinutesProcessing.tsx` peut lire `meetingTranscriber()` par une fonction du registre (modèle `documentGenerator()`),
-   au choix de la coordination ; la lecture actuelle par `FEATURES` fonctionne telle quelle. E2e (b) et (c) attendus verts.
+   Posé : lu par `meetingTranscriber()` du registre (relance 1, R0) ; e2e (b) et (c) verts sur la branche.
 2. **Version citée d'une citation (non bloquant).** `recording_excerpts` ne garde pas la version du texte sur laquelle l'extraction a été
    faite (`recordings.transcript` rend les citations par extraction de la version lue). La phrase dit « version retenue » ; dire la version
    citée demanderait une lecture du service (module recordings, AP-FINALISATION). Rien n'est changé.
 3. **Extension d'attribution** : `tests/helpers/mandat-r2-source-stt-stub.cjs` (moteur factice de l'e2e), comme pour r2-seance.
+4. **Une seule règle « texte avec repères de temps » (relance 2, R3).** `src/backend/modules/meetings/service.ts` (`spokenState`, l. 1586) :
+   remplacer `hasTimings: t.segments.some((x) => x.endMs > x.startMs)` par `hasTimings: textHasTimings(t.segments)`, avec
+   `import { textHasTimings } from '../../../core/meetings/proposal-source';` (module pur tenu par r2-source, même règle). Raison :
+   CH-12 ; l'écran lit déjà `hasTimings` du service (`ReviewPanel`, `SpokenText`) et `textHasTimings` là où le service ne le donne pas
+   (`TranscriptExcerpts`). Fichier non attribué (zone r3-avant pendant la vague 7 bis) : non modifié.
 
 ## Phrases du guide pour la coordination
 
@@ -210,11 +219,12 @@ Guide `docs/guide/09-reunions-enregistrements.md` (responsable : r3-avant ; à p
   interruption. **Lire le passage** ouvre le texte parlé, dans « Compte rendu », au passage autour de cet instant. Pour une action
   extraite par l'assistant, la citation est cherchée dans le texte retenu ; sinon « passage non retrouvé ». »
 - § « Choisir comment préparer le compte rendu », nouveau paragraphe avant « Où commence chaque point ? » (**remplacé à la relance 1**,
-  R8) : « **Après la clôture.** Quand une réunion enregistrée est clôturée, Project OS propose **Transcrire et préparer le brouillon**.
+  R8, puis relance 2, R5) : « **Après la clôture.** Quand une réunion enregistrée est clôturée, Project OS propose **Transcrire et préparer le brouillon**.
   Rien n'est lancé sans ce clic. Enregistrez d'abord vos corrections en cours. Le clic transcrit le son sur ce poste puis régénère le
-  brouillon en gardant vos corrections enregistrées ; si votre choix était « Mes notes », il prend « Le texte parlé » pour cette réunion,
-  et un choix « texte parlé » ou IA est gardé. Un brouillon ancien n'est jamais remplacé par ce bouton : utilisez « Régénérer à partir de
-  la réunion », qui vous demande confirmation. Le bloc « Préparer le compte rendu » dit où en est chaque étape, et si le brouillon a été
+  brouillon en gardant vos corrections enregistrées ; si votre choix était « Mes notes », ou si vous n'aviez encore rien choisi, il
+  prend « Le texte parlé » pour cette réunion ; un choix « texte parlé » ou IA est gardé. Un brouillon ancien n'est jamais remplacé par
+  ce bouton, et rien n'est alors changé, pas même votre choix : utilisez « Régénérer à partir de la réunion », qui vous demande
+  confirmation. Le bloc « Préparer le compte rendu » dit où en est chaque étape, et si le brouillon a été
   préparé avec le texte parlé. Si l'application est fermée pendant la transcription, le bloc dit « interrompue » au retour : cliquez sur
   **Relancer**. Un service en ligne n'est jamais appelé par ce bouton : il passe par l'aperçu et votre accord, dans le panneau
   « Transcription ». »
@@ -239,7 +249,7 @@ Fusion de `origin/claude/mandat-autonomie-cp` (tête `fb7fb17d8b7b355986af1b4b10
 | R5 citation sans repère de temps | `rangeHasTiming` (noyau) : « citation retrouvée (texte sans repère de temps, version retenue n) », ni instant ni pièce ; sous la transcription « — texte sans repère de temps » | unit, unit-web ; mutation M10 rouge |
 | R6 focus | demande de focus gardée jusqu'à l'affichage du titre ; e2e (c) lancé par le bouton du bandeau, focus sur « Préparer le compte rendu » vérifié | e2e (c) |
 | R7 garde des onglets | étape « Propositions » de la réunion ouverte au clavier depuis « Compte rendu » (← puis Entrée), sélection vérifiée par `selected: true` ; aucune exception ajoutée à la garde | `tests/unit/onglets-projet-garde.test.ts` vert |
-| R8 note et guide | relecture n° 8 corrigée par R6 ; seconde phrase du guide 09 remplacée ; choix 1 et 2 gardés « à confirmer », choix 10 et 11 ajoutés | cette note |
+| R8 note et guide | relecture n° 8 corrigée par R6 ; seconde phrase du guide 09 remplacée ; choix 10 et 11 ajoutés à la liste (voir « Choix de la session ») | cette note |
 
 Commandes de la relance (Linux, historique complet, tête après les commits R0 à R7) :
 - `npx vitest run tests/unit/` : **784 fichiers verts, 2 sautés ; 11 587 essais verts, 49 sautés** (garde des onglets comprise).
@@ -260,6 +270,36 @@ Commits de la relance :
 - `610d2e70ac714d92cc9bbad6cbb8faeabbd2233d` — r2-source relance 1, R5 : citation d'un texte sans repère de temps, sans instant ni pièce
 - `2d218379fc2bf8aa92a57fa10e5a25b46735a166` — r2-source relance 1, R6 : focus du bandeau gardé jusqu'à l'affichage du bloc ; e2e (c) lancé par le bandeau, focus vérifié
 - `0642453c5aa22e825ca2aedcff23272c0117eadb` — r2-source relance 1, R7 : étape « Propositions » de la réunion ouverte au clavier (garde des onglets)
+- la note complétée (commit suivant, tête de branche)
+
+## Relance 2 (consigne `consignes/r2-source-relance2.md` sur `01cc7b384`, verdict « conforme avec réserves »)
+
+Aucune fusion. Extension d'attribution (CH-357) : `tests/unit/onglets-projet-garde.test.ts`, une entrée d'`EXCEPTIONS`.
+
+| Point | Fait | Preuve |
+|---|---|---|
+| R1 garde avant tout changement | la garde du brouillon ancien passe avant `setMinutesMode` : brouillon ancien, choix « Mes notes », clic → rien n'est écrit (ni choix, ni brouillon) ; la révision est relue après le changement de choix | unit-web (appels : `minutesSource`, `get` seulement) ; mutation M11 rouge (2) |
+| R2 état relu | « brouillon ancien » se relit du brouillon (`regenerationBase`), même sans chaîne en mémoire ; disparaît après « Régénérer à partir de la réunion » ; texte de l'étape sans redite (« Brouillon : ancien, sans base de régénération : … ») ; aucun geste « Préparer le brouillon » proposé sur un brouillon ancien | unit-web |
+| R3 une seule règle | `rangeHasTiming` retiré ; l'écran lit `hasTimings` du service (enregistrement retenu) dans `ReviewPanel`, et `textHasTimings` (noyau, même règle) sous la transcription et dans `passageAround` ; passage 4 pour que le service lise la même fonction | unit et unit-web (passage de durée nulle d'un texte horodaté : instant dit) ; mutation M12 rouge (2) |
+| R4 onglet de la réunion | clic direct sur l'étape « Propositions » de la barre de la réunion ; entrée d'`EXCEPTIONS` (`motif: 'Propositions'`, `nombre: 1`) | `onglets-projet-garde` 9 / 9 ; e2e (a) |
+| R5 note et guide | lecture par `FEATURES` retirée de la note (l. 21, 158, 198) ; liste finale des choix numérotée, à confirmer : 1, 2, 10 ; phrase « Après la clôture… » : cas « aucun choix », brouillon ancien (rien n'est changé) | cette note |
+
+Commandes de la relance 2 (tête avant la note) :
+- e2e `mandat-r2-source` : **3 / 3** ; e2e voisins du § 5 (`mandat-r2-seance`, `mandat-r1-regen`, `mandat-r1-sources`,
+  `c1-compte-rendu-choix`, `scr-seance-compte-rendu`, `proposals`, `fin-b2-transcription-locale`, `mandat-b4-dossier-seance`,
+  `w3-3-reunion-assistee`) : **16 / 16**.
+- unit voisins, `mandat-r2-source` et `onglets-projet-garde` : 19 fichiers, **381 verts, 1 sauté** ; unit-web voisins : 15 fichiers,
+  **547 / 547** ; intégration voisine : 18 fichiers, **194 / 194**.
+- `npm run typecheck` propre ; `npm run lint:boundaries` conformes ; `npm run lint:overlaps` : aucun chevauchement.
+
+Mutations de la relance 2 : M11 choix changé avant la garde du brouillon ancien : rouge (2) ; M12 règle des repères de temps divergente
+(passage de durée nulle) : rouge (2).
+
+Commits de la relance 2 :
+- `58731795349872b1802f6e8c1877666c0878f665` — r2-source relance 2, R1 : garde du brouillon ancien avant tout changement de choix
+- `9cbd90626260b7fbd488e469f738093ca76974fd` — r2-source relance 2, R2 : « brouillon ancien » relu du brouillon, texte de l'étape sans redite
+- `fc18abc576cff0c00d3ccec81bc583887d3790b9` — r2-source relance 2, R3 : une seule règle « texte avec repères de temps » (hasTimings du service ; textHasTimings du noyau)
+- `7c59e2d7119567a6f41ef19e49619721c66117ac` — r2-source relance 2, R4 : clic direct sur l'étape « Propositions » de la réunion ; entrée d'EXCEPTIONS de la garde des onglets (extension CH-357)
 - la note complétée (commit suivant, tête de branche)
 
 ## Limites

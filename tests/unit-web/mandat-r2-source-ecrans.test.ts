@@ -233,9 +233,9 @@ describe('RD-3a — la chaîne d’un clic', () => {
     expect(end).toEqual({ phase: 'done', at: '2026-12-08T11:05:00.000Z' });
     expect(seen[0]).toBe('r1');
     expect(JSON.parse(seen[1]!)).toMatchObject({ recordingId: 'r1', step: 'transcribing' });
-    expect(calls.map((c) => c.method)).toEqual(['meetings.minutesSource', 'meetings.setMinutesMode', 'meetings.get', 'meetings.generateMinutes']);
-    expect(calls[1]!.params).toEqual({ meetingId: 'm1', mode: 'transcription', recordingId: 'r1' });
-    expect(calls[3]!.params).toEqual({ meetingId: 'm1', expectedRev: 3 });
+    expect(calls.map((c) => c.method)).toEqual(['meetings.minutesSource', 'meetings.get', 'meetings.setMinutesMode', 'meetings.get', 'meetings.generateMinutes']);
+    expect(calls[2]!.params).toEqual({ meetingId: 'm1', mode: 'transcription', recordingId: 'r1' });
+    expect(calls[4]!.params).toEqual({ meetingId: 'm1', expectedRev: 3 });
     expect(store.has(`${CLOSURE_MARK_PREFIX}m1`)).toBe(false);
   });
 
@@ -297,13 +297,26 @@ describe('RD-3a — la chaîne d’un clic', () => {
     expect(v.note).toBe('Brouillon préparé avec « capture-matin.webm », l’enregistrement retenu ; « capture-apres-midi.webm » est transcrit : changez l’enregistrement retenu dans « Compte rendu » si besoin.');
   });
 
+  it('brouillon ancien, choix « Mes notes » : rien n’est écrit, ni le choix ni le brouillon (relance 2, R1)', async () => {
+    answers = { 'meetings.minutesSource': { team: false, chosenMode: 'notes', recordings: [{ recordingId: 'r1' }] }, 'meetings.get': { minutesDraft: { rev: 2, regenerationBase: false } } };
+    expect(await runClosure('m1', 'r1', { transcribe: false, transcriber: null })).toEqual({ phase: 'old_draft' });
+    expect(calls.map((c) => c.method)).toEqual(['meetings.minutesSource', 'meetings.get']);
+  });
+
   it('brouillon ancien sans base de régénération : jamais remplacé par la chaîne (relance 1, R1)', async () => {
     answers = { 'meetings.minutesSource': { team: false, chosenMode: 'transcription', recordings: [] }, 'meetings.get': { minutesDraft: { rev: 2, regenerationBase: false } }, 'meetings.generateMinutes': { generatedAt: T('11:00:00') } };
     expect(await runClosure('m1', 'r1', { transcribe: false, transcriber: null })).toEqual({ phase: 'old_draft' });
     expect(calls.map((c) => c.method)).not.toContain('meetings.generateMinutes');
-    const v = processingView(base({ chain: { phase: 'old_draft' }, transcript: { version: 1 } }));
+    const old = { generatedAt: T('10:45:00'), spoken: false, old: true };
+    const v = processingView(base({ chain: { phase: 'old_draft' }, transcript: { version: 1 }, draft: old }));
     expect(text(v, 'draft')).toBe(OLD_DRAFT_TEXT);
+    expect(v.steps.find((s) => s.key === 'draft')!.text).not.toMatch(/^Brouillon/);
     expect(v.primary).toBeNull();
+    // Relu du brouillon (relance 2, R2) : sans chaîne en mémoire (après une relance), l'état est le même…
+    expect(text(processingView(base({ transcript: { version: 1 }, draft: old })), 'draft')).toBe(OLD_DRAFT_TEXT);
+    // … et après « Régénérer à partir de la réunion » (brouillon avec base), l'état ordinaire revient.
+    const regenerated = processingView(base({ chain: { phase: 'old_draft' }, transcript: { version: 1 }, draft: { generatedAt: T('11:30:00'), spoken: true, old: false } }));
+    expect(text(regenerated, 'draft')).toBe(`tiré du texte parlé à ${localClock(T('11:30:00'))}`);
   });
 
   it('conflit de la régénération (corrections touchées) : « à trancher », sans réponse à la place de la personne', async () => {
@@ -334,6 +347,7 @@ const data = (over: Partial<SourceData> = {}): SourceData => ({
   selectedRecordingId: 'r1',
   transcript: {
     version: 2,
+    hasTimings: true,
     segments: [
       { startMs: 420_000, endMs: 430_000, text: 'Le budget révisé est prêt.' },
       { startMs: 430_000, endMs: 440_000, text: 'Marie Martin enverra le tableau avant vendredi.' },
@@ -392,13 +406,18 @@ describe('RD-3c — source d’une proposition', () => {
     expect(lost.passage).toBeNull();
     expect(proposalSourceView(ai, { agenda }, data())).toBeNull();
     // Texte sans repère de temps (.txt importé) : jamais « de 00:00:00 à 00:00:00 », ni pièce (relance 1, R5).
-    const flat = { version: 1, segments: [{ startMs: 0, endMs: 0, text: 'Marie Martin enverra le tableau avant vendredi.' }], excerpts: [{ proposalId: 'p9', excerpt: 'enverra le tableau' }] };
+    const flat = { version: 1, segments: [{ startMs: 0, endMs: 0, text: 'Marie Martin enverra le tableau avant vendredi.' }], excerpts: [{ proposalId: 'p9', excerpt: 'enverra le tableau' }], hasTimings: false };
     const entries = [{ at: T('08:59:00'), kind: 'slide' as const, agendaId: null, attachmentId: 'att-9', fileName: 'Planning.pdf', sha256: 'abc', slide: 2 }];
     const untimed = proposalSourceView(ai, { agenda }, data({ transcript: flat, entries }))!;
     expect(untimed.sentence).toBe('Source : citation retrouvée (texte sans repère de temps, version retenue 1).');
     const html = renderToStaticMarkup(createElement(TranscriptExcerpts, { transcript: { excerpts: [{ proposalId: 'p9', excerpt: 'enverra le tableau', createdAt: T('12:00:00') }], deletedAt: null, segments: flat.segments.map((s) => ({ ...s, speaker: null })), version: 1 } }));
     expect(html).toContain('— texte sans repère de temps');
     expect(html).not.toContain('00:00:00');
+    // Passage de durée nulle d'un texte horodaté (relance 2, R3) : la règle du service (`hasTimings`) dit « horodaté », l'instant est dit.
+    const zero = { version: 3, segments: [{ startMs: 0, endMs: 4_000, text: 'Bonjour.' }, { startMs: 5_000, endMs: 5_000, text: 'Marie Martin enverra le tableau.' }], excerpts: [{ proposalId: 'p9', excerpt: 'enverra le tableau' }], hasTimings: true };
+    expect(proposalSourceView(ai, { agenda }, data({ transcript: zero }))!.sentence).toBe('Source : citation retrouvée de 00:00:05 à 00:00:05 de l’enregistrement (version retenue 3).');
+    const zhtml = renderToStaticMarkup(createElement(TranscriptExcerpts, { transcript: { excerpts: [{ proposalId: 'p9', excerpt: 'enverra le tableau', createdAt: T('12:00:00') }], deletedAt: null, segments: zero.segments.map((s) => ({ ...s, speaker: null })), version: 3 } }));
+    expect(zhtml).toContain('— 00:00:05–00:00:05');
   });
 
   it('« Lire le passage » : demande d’un seul usage, pour l’enregistrement retenu seulement ; page du passage', () => {
