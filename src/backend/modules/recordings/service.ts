@@ -49,6 +49,7 @@ import { LOCAL_STT_MAX_WAV_BYTES, localWavProblem } from '../../../core/provider
 import { AUDIO_SIGNATURE_BYTES, audioSignatureProblem, audioStoredName } from '../../../core/recordings/audio';
 import { RECORDING_NOTES, RETENTION_LABELS, retentionCandidates, retentionRuleProblems } from '../../../core/recordings/retention';
 import { TRANSCRIPT_IMPORT_MAX_BYTES, parseTranscriptFile } from '../../../core/recordings/transcript-import';
+import { closeGap, interruptGaps, openGap, parseGaps } from '../../../core/recordings/collection-gaps';
 import type { MediaGate } from '../../app/media-gate';
 import { copyFileAtomic, createAppendWriter, PARTIAL_SUFFIX, publishPartialFile, publishWithoutReplace, type AppendWriter } from '../../util/files';
 import { checksumOf, sha256, sha256File } from '../../util/hash';
@@ -169,6 +170,8 @@ interface CaptureRow {
   ended_at: string | null;
   recording_id: string | null;
   note: string | null;
+  /** Intervalles non recueillis (JSON, RD-4f) ; NULL : capture ancienne sans relevé. */
+  gaps?: string | null;
 }
 
 export const RECORDING_CAPTURE_ENTITY = 'recording_capture';
@@ -660,8 +663,22 @@ export class RecordingService {
       audioPurgePending: audioPurgePending(this.s, r.id),
       transcripts: this.transcripts(r.id),
       source: isTranscriptSource(r) ? 'transcript' : 'audio',
+      gaps: this.recordingGaps(r.id),
       provenance: isTranscriptSource(r) ? { platform: r.source_platform ?? '', authorizedBy: r.authorized_by ?? '', authorizedOn: r.authorized_on ?? null } : null,
     };
+  }
+
+  /** Intervalles non recueillis de la capture qui a produit l'enregistrement (`null` : aucune capture ou aucun relevé). */
+  private recordingGaps(recordingId: string): RecordingSummary['gaps'] {
+    const c = this.s.db.get<{ gaps: string | null }>('SELECT gaps FROM recording_captures WHERE recording_id = ? LIMIT 1', recordingId);
+    return c ? parseGaps(c.gaps) : null;
+  }
+
+  /** Relevé des intervalles d'une capture, réécrit seulement s'il existe (une capture ancienne sans relevé reste `NULL`). */
+  private writeGaps(c: CaptureRow, change: (gaps: NonNullable<ReturnType<typeof parseGaps>>) => ReturnType<typeof parseGaps>): void {
+    const gaps = parseGaps(c.gaps);
+    if (gaps === null) return;
+    this.s.db.run('UPDATE recording_captures SET gaps = ? WHERE id = ?', JSON.stringify(change(gaps)), c.id);
   }
 
   async meeting(meetingId: string): Promise<MeetingRecordingState> {
@@ -707,6 +724,7 @@ export class RecordingService {
       recordingId: c.recording_id,
       note: c.note,
       keepable: status === 'interrupted' && Number(c.bytes) > 0 && this.consentStillHolds(c),
+      gaps: parseGaps(c.gaps),
     };
   }
 
@@ -795,8 +813,8 @@ export class RecordingService {
           throw new PosError('VALIDATION', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant le démarrage : rien n’est enregistré (R-31).`);
         }
         this.s.db.run(
-          `INSERT INTO recording_captures (id, meeting_id, project_id, consent_id, file_path, mime_type, status, active_since, started_at, started_by)
-           VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+          `INSERT INTO recording_captures (id, meeting_id, project_id, consent_id, file_path, mime_type, status, active_since, started_at, started_by, gaps)
+           VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, '[]')`,
           id,
           m.id,
           m.projectId,
@@ -862,7 +880,7 @@ export class RecordingService {
     });
   }
 
-  pauseCapture(p: { captureId: string }): Promise<CaptureSummary> {
+  pauseCapture(p: { captureId: string; cause?: 'device' | undefined }): Promise<CaptureSummary> {
     return this.serial(p.captureId, async () => {
       const c = this.captureRow(p.captureId);
       this.assertProjectWritable(c.project_id);
@@ -870,8 +888,11 @@ export class RecordingService {
       this.requireMedia().disarmMicrophone(c.id);
       this.pausedAt.set(c.id, Date.parse(this.s.now()));
       this.s.tx(() => {
-        this.s.db.run("UPDATE recording_captures SET status = 'paused', active_ms = ?, active_since = NULL WHERE id = ?", this.activeMs(c), c.id);
-        this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'paused', 'Capture du micro en pause (micro désarmé)', { meetingId: c.meeting_id });
+        const ms = this.activeMs(c);
+        this.s.db.run("UPDATE recording_captures SET status = 'paused', active_ms = ?, active_since = NULL WHERE id = ?", ms, c.id);
+        // Intervalle non recueilli mesuré (RD-4f) : heure de la pause et durée déjà captée ; « panne » si le périphérique s'est arrêté.
+        this.writeGaps(c, (g) => openGap(g, p.cause === 'device' ? 'panne' : 'pause', this.s.now(), ms));
+        this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'paused', p.cause === 'device' ? 'Capture du micro en pause (arrêt du micro)' : 'Capture du micro en pause (micro désarmé)', { meetingId: c.meeting_id });
       });
       return this.toCapture(this.captureRow(c.id));
     });
@@ -890,6 +911,7 @@ export class RecordingService {
       this.pausedAt.delete(c.id);
       this.s.tx(() => {
         this.s.db.run("UPDATE recording_captures SET status = 'active', active_since = ? WHERE id = ?", this.s.now(), c.id);
+        this.writeGaps(c, (g) => closeGap(g, this.s.now()));
         this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'resumed', 'Capture du micro reprise', { meetingId: c.meeting_id });
       });
       return this.toCapture(this.captureRow(c.id));
@@ -959,6 +981,8 @@ export class RecordingService {
           }
           recordingId = this.insertCaptured(c, done.size, done.sha256, false);
           this.s.db.run("UPDATE recording_captures SET status = 'finished', bytes = ?, active_ms = ?, active_since = NULL, ended_at = ?, recording_id = ? WHERE id = ?", done.size, this.activeMs(c), this.s.now(), recordingId, c.id);
+          // Arrêt pendant une pause ou une panne : l'intervalle se ferme à l'arrêt.
+          this.writeGaps(c, (g) => closeGap(g, this.s.now()));
         });
       } catch (e) {
         if (!withdrawn) {
@@ -1053,6 +1077,18 @@ export class RecordingService {
     for (const c of purge) rmSync(`${join(this.s.info.directory, c.file_path)}.project-os-partial`, { force: true });
     // Compteur recalé sur la taille réelle du partiel (F5, D229-CAPTURE-ARRET) : un morceau écrit et synchronisé dont la
     // mise à jour en base n'a pas eu lieu (fermeture pendant un ajout) est compté ; partiel illisible : compteur inchangé.
+    // Début de l'interruption d'une capture en cours (RD-4f) : heure de la dernière écriture du fichier partiel, mesurée
+    // par le système de fichiers ; jamais une heure inventée (fichier absent ou heure antérieure à la reprise : `null`).
+    const lastWrite = (c: CaptureRow): { from: string; atMs: number } | null => {
+      if (c.status !== 'active' || !c.active_since) return null;
+      try {
+        const t = statSync(`${join(this.s.info.directory, c.file_path)}${PARTIAL_SUFFIX}`).mtimeMs;
+        const since = Date.parse(c.active_since);
+        return Number.isFinite(since) && t >= since ? { from: new Date(t).toISOString(), atMs: Number(c.active_ms) + Math.round(t - since) } : null;
+      } catch {
+        return null;
+      }
+    };
     const partialBytes = (c: CaptureRow): number | null => {
       try {
         return statSync(`${join(this.s.info.directory, c.file_path)}${PARTIAL_SUFFIX}`).size;
@@ -1069,6 +1105,10 @@ export class RecordingService {
           this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'discarded', `Capture du micro non conservée : ${note}`, { meetingId: c.meeting_id });
         } else if (c.status !== 'interrupted') {
           this.s.db.run("UPDATE recording_captures SET status = 'interrupted', active_ms = ?, active_since = NULL, bytes = COALESCE(?, bytes), note = ? WHERE id = ?", Number(c.active_ms), partialBytes(c), 'capture interrompue (fermeture ou arrêt brutal) ; partie synchronisée conservée sur le disque', c.id);
+          this.writeGaps(c, (g) => {
+            const last = lastWrite(c);
+            return interruptGaps(g, last?.atMs ?? Number(c.active_ms), last?.from ?? null);
+          });
           this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'interrupted', 'Capture du micro interrompue : la partie déjà écrite est conservée, à reprendre ou supprimer', { meetingId: c.meeting_id });
         }
       }
