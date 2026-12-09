@@ -3,7 +3,8 @@
  * - bornes comprises (le 10 et le 20 acceptés, le 9 et le 21 refusés), dates invalides ou hors 2000-2999, début après fin ;
  * - absence en vigueur un jour donné : sans absence, absence retirée, titulaire remplacé (titulaire relevé comparé) ;
  * - délégataires prévus d'un rôle par la méthode (lecture M1 : `delegateRoles` des jalons réservés dont il est le décideur) ;
- * - relevé A+ : les personnes copiées à l'enregistrement, jamais relues aujourd'hui ;
+ * - relevé A+ (`delegatesAt`) : les personnes qui tiennent les rôles délégataires au moment du relevé ; qu'elles ne soient jamais relues
+ *   ensuite est prouvé en intégration (`mandat-j4a-absence.test.ts`, « réenregistrer… ») ;
  * - textes exacts de l'écran et de l'historique.
  */
 import { describe, expect, it } from 'vitest';

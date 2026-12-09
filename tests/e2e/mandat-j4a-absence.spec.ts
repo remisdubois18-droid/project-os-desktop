@@ -121,6 +121,7 @@ test('absence du titulaire : déclarée (panne « début après fin »), gardée
   await ligne(page, 'resp_budget').getByRole('button', { name: `Retirer l’absence de Marie Martin ${period(from, to)}` }).click();
   await expect(ligne(page, 'resp_budget').locator('[data-absence-state="withdrawn"]')).toHaveText(`Retirée : ${texte} — absence retirée`);
   await expect(ligne(page, 'resp_budget').getByRole('button', { name: /^Retirer l’absence/ })).toHaveCount(0);
+  await expect(ligne(page, 'resp_budget').getByRole('button', { name: 'Absence du titulaire…' })).toBeFocused();
   await expect(page.locator('[data-approval="holder-absence"]')).toHaveCount(0);
   await ongletProjet(page, 'Historique');
   await expect(page.locator('.project-history')).toContainText(`Rôle « Responsable du budget » : absence de Marie Martin ${period(from, to)} retirée`);
