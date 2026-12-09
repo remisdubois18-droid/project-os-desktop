@@ -196,7 +196,8 @@ le choix reste le vôtre et rien n’est imposé :
 
 **Où commence chaque point ?** Quand la séance a été enregistrée par le micro de ce poste pendant la Tenue, Project OS
 pose lui-même un **repère de séance** pour chaque point : le moment où vous êtes passé à ce point pour la première fois
-après le début de l’enregistrement (**Suivant**, Page suivante ou télécommande). Le point en cours au début de
+après le début de l’enregistrement (seuls **Suivant** et **Précédent** changent de point ; Page suivante et la
+télécommande changent la diapositive, qui est notée à part). Le point en cours au début de
 l’enregistrement commence à 0:00. Les pauses sont retirées du calcul. Chaque repère dit son origine, par exemple « 2.
 Budget — commence à 12:30 — posé par la séance (passage au point à 10:14) », et l’écran les compte (« 4 points sur 4 ont
 un repère (3 posés par la séance) »). Limites : un seul repère par point (si vous revenez à un point, ce qui suit reste au
@@ -210,11 +211,13 @@ avant le premier repère, ou tout le texte s’il n’y a aucun repère, est rep
 saut de paragraphe est inséré quand deux passages sont séparés d’au moins 2 secondes (valeur de départ **jamais essayée
 sur de la vraie parole**). Quand un passage porte le nom de son intervenant (transcription importée d’un tiers, par
 exemple un VTT Teams), le texte parlé le reprend : « Paul Durand : Le budget révisé est prêt… », avec un nouveau
-paragraphe à chaque changement d’intervenant ; un passage sans nom reste sans nom (jamais « inconnu »). Les **propos non
+paragraphe à chaque changement d’intervenant ; un passage sans nom reste sans nom (jamais « inconnu ») : s’il suit un
+passage nommé, il ouvre un paragraphe sans nom, pour qu’on ne l’attribue pas à la personne d’avant. Les **propos non
 recueillis** de la capture (voir « Capturer le micro ») sont dits à leur place, sous le point concerné, par exemple
 « Propos non recueillis de 10:12 à 10:19 (pause) » ; une capture interrompue l’est à la fin du point en cours. Le nom des
 intervenants et ces phrases n’apparaissent qu’avec **Le texte parlé** : **Mes notes** ne change pas. Un brouillon que
-vous avez corrigé garde vos corrections quand vous le régénérez.
+vous avez corrigé garde vos corrections quand vous le régénérez. Un brouillon déjà généré dont seuls les noms des
+intervenants changeraient n’est pas dit « modifié depuis la génération » : régénérez-le pour les voir apparaître.
 
 **Corriger le texte.** **Corriger** ouvre un passage en place ; **Enregistrer la correction** crée une **nouvelle version**
 du texte : l’original est gardé, jamais modifié. Un seul enregistrement sert à un compte rendu.
