@@ -35,6 +35,7 @@ import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { meetingPreparationPanels } from '../registry';
 import type { ProjectContext } from '../types';
 import { useRunner } from './common';
+import { ReadyLine, ReadyList } from '../../components/ready-line';
 import { MODE_LABELS } from './MinutesMode';
 import './before-session.css';
 
@@ -253,15 +254,6 @@ export function TestTone({ play = () => playTestTone() }: { play?: () => Promise
 
 /* ------------------------------------------------------------------ Bloc */
 
-function ReadyLine({ ok, label, detail, testId }: { ok: boolean | null; label: string; detail: string; testId: string }) {
-  return (
-    <li data-before-ready={testId} data-ready={ok === null ? 'inconnu' : ok ? 'oui' : 'non'}>
-      <Badge tone={ok === null ? 'neutral' : ok ? 'success' : 'warning'}>{ok === null ? 'Inconnu' : ok ? 'Prêt' : 'À faire'}</Badge> <strong>{label}</strong>
-      <span className="small muted"> — {detail}</span>
-    </li>
-  );
-}
-
 /** Vue du bloc (pure, essais) : la lecture du mode du compte rendu et les encarts des modules sont donnés. */
 export function BeforeSessionView({ detail, source, panels }: { detail: MeetingDetail; source: MinutesSourceInfo | null | undefined; panels: ReactNode }) {
   const roles = detail.participants.filter((p) => p.role?.trim());
@@ -302,7 +294,7 @@ export function BeforeSessionView({ detail, source, panels }: { detail: MeetingD
       <TestTone />
 
       <h4>Compte rendu</h4>
-      <ul className="before-session-list">
+      <ReadyList>
         <ReadyLine
           testId="minutes-mode"
           ok={source === undefined || source === null ? null : source.chosenMode !== null}
@@ -315,7 +307,7 @@ export function BeforeSessionView({ detail, source, panels }: { detail: MeetingD
                 : `pas encore choisie pour cette réunion (par défaut : « ${MODE_LABELS[source.effectiveMode]} ») ; à choisir dans l’étape « Compte rendu ».`
           }
         />
-      </ul>
+      </ReadyList>
 
       <h4>Répéter</h4>
       <p className="small muted">{BEFORE_SESSION_TEXTS.rehearse}</p>
