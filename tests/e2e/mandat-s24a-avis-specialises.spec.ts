@@ -139,12 +139,18 @@ test('avis SSI puis visa métier : rôle dit dans l’encart, document fourni ; 
 
     // Réouverture sur le même bac à sable : rôles dits, document fourni, passage possible.
     ({ app, page } = await launch(s));
-    await page.locator('.project-card', { hasText: 'Portail des démarches' }).or(page.getByRole('button', { name: 'Portail des démarches' }).first()).first().click();
+    await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+    await page.locator('.project-card', { hasText: 'Portail des démarches' }).click();
     await ongletProjet(page, 'Étapes et jalons');
     const ligne2 = page.locator('[data-expected-documents] [data-evidence-level="visa"]');
     await expect(ligne2).toHaveAttribute('data-expected-document', 'provided');
     await expect(ligne2).toContainText('Fourni (version 2)');
     await expect.poll(async () => (await api(page, 'phases.overview', { projectId: projet.id })).canApprove).toBe(true);
+    // Passage possible, à l'écran : « Validé » est proposé dans la décision du jalon (rien n'est décidé ici).
+    await page.getByRole('button', { name: 'Décider le jalon…' }).click();
+    await expect(page.getByRole('dialog').getByRole('radio', { name: 'Validé', exact: true })).toHaveCount(1);
+    await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
     await ligne2.getByRole('button', { name: /DOS-1 Dossier de sécurité/ }).click();
     await page.getByRole('dialog').getByTestId('visa-past').locator('summary').click();
     await expect(ligneRelecteur(page, 2, 'Sophie Bernard').getByTestId('visa-reviewer-role')).toHaveText(ROLE_METIER);

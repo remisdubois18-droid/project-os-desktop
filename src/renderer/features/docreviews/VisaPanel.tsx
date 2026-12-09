@@ -89,8 +89,8 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   const query = useQuery(() => loadVisaPanel(ctx.projectId, documentId), [ctx.projectId, documentId], concerns);
   const sectionsKey = query.data?.files ? `${query.data.files.map((v) => `${v.id}${v.intact ? '' : '!'}`).join('.')}|${query.data.currentVersion}|${(query.data.list?.circuits ?? []).map((c) => c.version).join('.')}` : '';
   const sections = useQuery(() => loadVisaSections(ctx.projectId, documentId, query.data), [ctx.projectId, documentId, sectionsKey], concerns);
-  // Une attribution de rôle (notice du projet) relit les rôles ; l'encart lui-même n'est pas relu.
-  const roles = useQuery(() => loadVisaRoles(ctx.projectId), [ctx.projectId], (n) => n.some((x) => x.projectId === ctx.projectId && x.entityKind === 'project'));
+  // Une attribution de rôle (notice du projet) ou un changement de droits relit les rôles ; l'encart lui-même n'est pas relu.
+  const roles = useQuery(() => loadVisaRoles(ctx.projectId), [ctx.projectId], (n) => n.some((x) => (x.projectId === ctx.projectId && x.entityKind === 'project') || (x.entityKind.startsWith('access_') && x.entityKind !== 'access_denial')));
   const [mode, setMode] = useState<VisaMode>({ kind: 'idle' });
   const [fieldError, setFieldError] = useState<FieldIssue | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
