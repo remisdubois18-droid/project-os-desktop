@@ -2410,3 +2410,12 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
 - Preuve : sessions créées de 06:46:59Z à 06:47:10Z (`session_01FeHsbj9u7LKtnwLKNdiEJu`, `session_01FeHsbhE8JwRUGKWTVwy47Z`,
   `session_01FeHsbgwCKEehL7N9st51r4`, `session_01FeHsbiimkz81zXZkbRd1tH`, `session_01FeHsbkg1cy14SPXDHE6YSr`,
   `session_01FeHsbj7ZDms76ofrDmeoad`). Aucun incident.
+
+2026-12-09 — **LIV-20261209-V6-RELANCES — Mandat D-288 : moment C de la vague 6, quatre relances**.
+- Relectures indépendantes (lecture seule) des six tranches : s05 et s24a « prêtes à intégrer » (assemblées sur `integ-v7`) ;
+  r1-public « prête à intégrer » avec retouches ; x-b1 et r1-sources (deux bloquants) et r1-regen (deux bloquants) « prêtes avec corrections ».
+- Consignes : `consignes/x-b1-relance1.md` (`8f686d8fa`), `consignes/r1-public-relance1.md` (`6655f2ac2`),
+  `consignes/r1-sources-relance1.md` (`1c1c948d1`, extension CH-345 : partage du son), `consignes/r1-regen-relance1.md` (`1a4816959`,
+  `meetings/index.ts:111` accepté, CH-346).
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : x-b1 08:30:16Z, r1-public 08:32:04Z,
+  r1-sources 08:35:52Z, r1-regen vers 08:36Z. Aucun incident.
