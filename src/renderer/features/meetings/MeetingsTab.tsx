@@ -36,12 +36,14 @@ export async function scheduleStarterMeeting(args: {
   starter: StarterItemDef;
   projectId: string;
   asked: Record<string, unknown>;
+  /** Mandat D-288, r3-avant : modalité et lien d'accès, posés dans la même planification (une transaction, un jugement du lien). */
+  access?: { modality?: MeetingModality; accessLink?: string };
 }): Promise<{ id: string; ref: string; existed: boolean }> {
   const found = findStarterMeeting(args.starter, await call('meetings.list', { projectId: args.projectId }));
   if (found) return { id: found.item.id, ref: found.item.ref, existed: true };
   const req = starterRequest(args.def, args.starter, args.projectId, args.asked);
   if (req.method !== 'meetings.schedule') throw new Error('Cet élément de départ n’est pas une réunion.');
-  const made = await call('meetings.schedule', req.params as never);
+  const made = await call('meetings.schedule', { ...(req.params as object), ...(args.access ?? {}) } as never);
   return { id: made.meeting.id, ref: made.meeting.ref, existed: false };
 }
 
@@ -127,13 +129,11 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
     if (empty.size > 0) return;
     sending.current = true;
     const r = await run(
-      async () => {
-        const made = await scheduleStarterMeeting({ def, starter, projectId: ctx.project.id, asked: { ...asked, ...(dateKey && date ? { [dateKey]: date } : {}) } });
-        // Réunion prévue nouvellement créée : modalité et lien posés ensuite (une réunion qui existait déjà n'est pas touchée).
-        if (!made.existed && (modality || accessLink.trim())) await call('meetings.setAccess', { meetingId: made.id, modality: modality || null, accessLink: accessLink.trim() || null });
-        return made;
-      },
-      (d) => (d.existed ? `« ${starter.title} » existe déjà (${d.ref}) : rien n’a été recréé.` : `Réunion planifiée : ${d.ref}`),
+      () => scheduleStarterMeeting({ def, starter, projectId: ctx.project.id, asked: { ...asked, ...(dateKey && date ? { [dateKey]: date } : {}) }, access }),
+      (d) =>
+        d.existed
+          ? `« ${starter.title} » existe déjà (${d.ref}) : rien n’a été recréé${Object.keys(access).length ? ' ; modalité et lien non posés : changez-les dans « Avant la séance »' : ''}.`
+          : `Réunion planifiée : ${d.ref}`,
     );
     sending.current = false;
     if (r) onScheduled(r.id);

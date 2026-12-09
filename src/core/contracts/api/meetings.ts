@@ -343,7 +343,6 @@ export interface Preparation {
 
 /* ------------------------------------------------------------------ Choix du compte rendu (C1) */
 
-/** Comment préparer le compte rendu : `notes` (gabarit actuel), `transcription` (texte parlé classé par point), `ia` (gabarit et résumé d'une IA, vide jusqu'à un geste). */
 /* ------------------------------------------------------------------ Modalité et lien d'accès (mandat D-288, r3-avant, RD-1a) */
 
 /** Modalité d'une réunion : en salle, à distance (dans l'outil du lien), hybride. `null` : non précisée (réunions existantes). */
@@ -385,6 +384,7 @@ export interface MeetingPrivateNotes {
   points: { agendaId: string; text: string }[];
 }
 
+/** Comment préparer le compte rendu : `notes` (gabarit actuel), `transcription` (texte parlé classé par point), `ia` (gabarit et résumé d'une IA, vide jusqu'à un geste). */
 export const MINUTES_MODES = ['notes', 'transcription', 'ia'] as const;
 export type MinutesMode = (typeof MINUTES_MODES)[number];
 
