@@ -102,9 +102,9 @@ export interface MinutesRegenerationMerge<T extends MinutesMergeSection> {
 /**
  * Fusion de **régénération** du brouillon (RD-3g), fonction pure et déterministe. Par section (clé) : `base` = texte de la
  * dernière génération, `mine` = brouillon courant, `theirs` = nouvelle génération.
- * - mien = base → leur (section reprise) ; leur = base → mien (correction gardée) ; mien = leur → ce texte ;
- * - les deux ont changé sans se recouvrir → fusion `node-diff3` ligne à ligne (même réglage que `mergeMinutesSections`) ;
- * - recouvrement → conflit ;
+ * - section qui a une base : règle de `mergeMinutesSections` (MA48-9), appelée telle quelle — mien = base → leur ; leur = base →
+ *   mien ; mien = leur → ce texte ; changements sans recouvrement → fusion `node-diff3` ; recouvrement → conflit ;
+ * - section corrigée sans base : mien = leur → ce texte, sinon conflit ;
  * - section nouvelle dans leur → ajoutée ;
  * - section absente de leur : mien = base → retirée ; mien corrigé → conflit « Garder / Retirer ».
  * Toutes les sections et tous les conflits sont rendus. Ordre et titres : ceux de « leur », puis les sections gardées.
@@ -129,18 +129,17 @@ export function mergeRegeneratedSections<T extends MinutesMergeSection>(
       continue;
     }
     const b = baseByKey.get(t.key);
-    if (m.body === t.body || m.body === b) {
-      sections.push({ ...t });
-      continue;
-    }
-    if (b !== undefined && t.body === b) {
-      sections.push({ ...t, body: m.body });
-      continue;
-    }
-    if (b !== undefined) {
-      const r = merge3(m.body.split('\n'), b.split('\n'), t.body.split('\n'), { excludeFalseConflicts: true });
-      if (!r.conflict) {
-        sections.push({ ...t, body: r.result.join('\n') });
+    if (b === undefined) {
+      // Seule règle propre à la régénération : section corrigée absente de la génération d'alors (sans base).
+      if (m.body === t.body) {
+        sections.push({ ...t });
+        continue;
+      }
+    } else {
+      // Règle de fusion du brouillon (MA48-9, CH-12) : réutilisée telle quelle, section par section.
+      const r = mergeMinutesSections([{ key: t.key, body: b }], [{ key: t.key, body: m.body }], [{ key: t.key, body: t.body }]);
+      if ('text' in r) {
+        sections.push({ ...t, body: r.text[0]!.body });
         continue;
       }
     }

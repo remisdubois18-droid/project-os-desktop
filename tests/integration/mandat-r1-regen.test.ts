@@ -12,6 +12,8 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, CaptureCallEnd, CaptureTransaction, ModuleContext } from '../../src/backend/modules/types';
 import type { MinutesDraft } from '../../src/core/contracts/api/meetings';
 import { SURVEYS_SECTION_KEY } from '../../src/core/meetings/minutes';
+import { MeetingService } from '../../src/backend/modules/meetings/service';
+import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const AT = '2026-12-09T10:00:00.000Z';
@@ -247,14 +249,76 @@ describe('régénération qui garde les corrections (RD-3g)', () => {
     expect((await a.call('meetings.get', { meetingId })).minutesDraft!.rev).toBe(draft.rev);
   });
 
-  it('projet clôturé : refus d’aujourd’hui', async () => {
+  it('projet clôturé (FORBIDDEN, refus du noyau), réunion annulée (IMMUTABLE) : refus d’aujourd’hui, rien d’écrit', async () => {
     env = testEnv();
     const a = fixedApp('a');
     const { projectId, meetingId, draft } = await prepare(a);
     const p = await a.call('projects.get', { id: projectId });
     await a.call('projects.close', { id: projectId, rev: p.project.rev, kind: 'approved', comment: 'Terminé' });
-    await expect(a.call('meetings.generateMinutes', { meetingId, expectedRev: draft.rev })).rejects.toBeTruthy();
+    await expect(a.call('meetings.generateMinutes', { meetingId, expectedRev: draft.rev })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('clôturé') });
     expect((await a.call('meetings.get', { meetingId })).minutesDraft!.rev).toBe(draft.rev);
+
+    const pid2 = (await a.call('projects.create', { name: 'Autre', methodKey: 'builtin.simple' })).id;
+    const m2 = await a.call('meetings.schedule', { projectId: pid2, title: 'Point', date: '2026-12-08' });
+    const d2 = await a.call('meetings.generateMinutes', { meetingId: m2.meeting.id });
+    await a.call('items.transition', { id: m2.meeting.id, rev: m2.meeting.rev, to: 'annulee' });
+    await expect(a.call('meetings.generateMinutes', { meetingId: m2.meeting.id, expectedRev: d2.rev })).rejects.toMatchObject({
+      code: 'IMMUTABLE',
+      message: 'Cette réunion est annulée : son contenu n’est plus modifiable.',
+    });
+    expect((await a.call('meetings.get', { meetingId: m2.meeting.id })).minutesDraft!.rev).toBe(d2.rev);
+  });
+
+  it('bornes du transport tenues à l’origine : section trop longue → refus clair, rien d’écrit (jamais une opération refusée au rejeu)', async () => {
+    env = testEnv();
+    const a = fixedApp('a');
+    const { meetingId, planning, recette, draft } = await prepare(a);
+    await a.call('meetings.updateNotes', { meetingId, generalNotes: 'n'.repeat(99_000) });
+    await a.call('meetings.updateAgendaPoint', { id: planning.id, notes: 'p'.repeat(60_000) });
+    await a.call('meetings.updateAgendaPoint', { id: recette.id, notes: 'r'.repeat(60_000) });
+    await expect(a.call('meetings.generateMinutes', { meetingId, expectedRev: draft.rev })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('« Faits et échanges » dépasse 200'),
+    });
+    expect((await a.call('meetings.get', { meetingId })).minutesDraft!.rev).toBe(draft.rev);
+  });
+});
+
+describe('marque du texte parlé gardée quand la régénération garde l’ancien texte (relance 1, B2)', () => {
+  /** Marque posée comme par une génération en mode « texte parlé » (écriture directe, comme `f1a-montage.ts`). */
+  const markSpoken = (a: BackendApp, meetingId: string) =>
+    a.currentSession!.db.run("UPDATE meeting_minutes_choice SET drafted_mode = 'transcription', drafted_spoken = 1 WHERE meeting_id = ?", meetingId);
+
+  async function scenario(team: boolean) {
+    env = testEnv();
+    const a = fixedApp('a');
+    const { projectId, meetingId, recette, draft } = await prepare(a);
+    if (team) await a.call('access.enableTeam', { confirm: true, accountName: 'Claire' });
+    markSpoken(a, meetingId);
+    // Claire corrige le texte (qui portait le texte parlé) ; la réunion change la même phrase ; mode « notes ».
+    const saved = await correct(a, meetingId, draft);
+    await a.call('meetings.updateAgendaPoint', { id: recette.id, notes: 'Déploiement mardi\nRecette par Marie' });
+    const regen = await a.call('meetings.generateMinutes', { meetingId, expectedRev: saved.rev, resolutions: [{ key: 'faits', choice: 'mine' }] });
+    expect(body(regen, 'faits')).toContain('Déploiement jeudi');
+    // La marque reste : ni le fichier du projet ni la copie d'un invité n'emportent ce brouillon.
+    expect((await a.call('meetings.minutesSource', { meetingId })).draftBase).toMatchObject({ mode: 'notes', spokenIncluded: true });
+    expect(collectProject(a.currentSession!.db, BACKEND_MODULES, projectId).notCarried.meeting_minutes_drafts).toBe(1);
+    expect(new MeetingService(a.currentSession!).guestDocument(meetingId)!.minutesDraft).toBeNull();
+
+    // Régénération qui ne garde plus rien de l'ancien texte (« Prendre le nouveau texte ») : la marque suit la génération.
+    const again = await a.call('meetings.saveMinutesDraft', { meetingId, rev: regen.rev, sections: [{ key: 'faits', body: body(regen, 'faits')!.replace('jeudi', 'vendredi') }] });
+    await a.call('meetings.updateAgendaPoint', { id: recette.id, notes: 'Déploiement samedi\nRecette par Marie' });
+    await a.call('meetings.generateMinutes', { meetingId, expectedRev: again.rev, resolutions: [{ key: 'faits', choice: 'theirs' }] });
+    expect((await a.call('meetings.minutesSource', { meetingId })).draftBase).toMatchObject({ spokenIncluded: false });
+    expect(collectProject(a.currentSession!.db, BACKEND_MODULES, projectId).notCarried.meeting_minutes_drafts ?? 0).toBe(0);
+  }
+
+  it('espace individuel : « Garder ma correction » garde la marque', async () => {
+    await scenario(false);
+  });
+
+  it('espace d’équipe (mode forcé à « notes ») : même chemin, marque gardée', async () => {
+    await scenario(true);
   });
 });
 

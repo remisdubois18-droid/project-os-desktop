@@ -88,14 +88,7 @@ describe('fenêtre de conflit', () => {
   });
 });
 
-describe('phrase d’état et `DraftEditor`', () => {
-  it('phrase d’état : « 1 correction gardée, 1 section reprise de la réunion. »', () => {
-    expect(regenerationSummary({ kept: [], merged: ['faits'], taken: ['participants'], added: [], removed: [] })).toBe('1 correction gardée, 1 section reprise de la réunion.');
-    expect(regenerationSummary({ kept: ['a', 'b'], merged: [], taken: [], added: ['c'], removed: ['d'] })).toBe('2 corrections gardées, 1 section reprise de la réunion, 1 section retirée.');
-    expect(regenerationSummary({ kept: [], merged: [], taken: [], added: [], removed: [] })).not.toContain('(s)');
-  });
-
-  it('le brouillon affiche le bouton branché (actif sans correction en cours)', () => {
+function renderDraft(): string {
     const meeting = { id: 'm1', projectId: 'p1', typeKey: 'reunion', ref: 'R-1', title: 'Comité', state: 'tenue', fields: {}, rev: 1 } as unknown as Item;
     const draft: MinutesDraft = {
       meetingId: 'm1', meetingType: 'generique', sections: [{ key: 'faits', kind: 'facts', title: 'Faits et échanges', body: 'Déploiement jeudi' }],
@@ -105,7 +98,34 @@ describe('phrase d’état et `DraftEditor`', () => {
       meeting, meetingType: { key: 'generique', label: 'Réunion', sections: [] }, date: '2026-12-08', category: 'done', generalNotes: '',
       editable: { agenda: true, content: true }, agenda: [], participants: [], attachments: [], proposals: [], produced: [], minutesDraft: draft, minutesVersions: [],
     } as unknown as MeetingDetail;
-    const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(MinutesPanel, { detail })));
+    return renderToStaticMarkup(createElement(ToastProvider, null, createElement(MinutesPanel, { detail })));
+}
+
+describe('phrase d’état et `DraftEditor`', () => {
+  it('phrase d’état : « 1 correction gardée, 1 section reprise de la réunion. »', () => {
+    expect(regenerationSummary({ kept: [], merged: ['faits'], taken: ['participants'], added: [], removed: [] })).toBe('1 correction gardée, 1 section reprise de la réunion.');
+    expect(regenerationSummary({ kept: ['a', 'b'], merged: [], taken: [], added: ['c'], removed: ['d'] })).toBe('2 corrections gardées, 1 section reprise de la réunion, 1 section retirée.');
+    expect(regenerationSummary({ kept: [], merged: [], taken: [], added: [], removed: [] })).not.toContain('(s)');
+  });
+
+  it('corrections retrouvées (bandeau) non rétablies : « Régénérer » grisé avec la même raison (relance 1)', () => {
+    const store = new Map<string, string>([['project-os.meetings.unsaved.minutes:m1', JSON.stringify({ value: JSON.stringify({ faits: 'Déploiement vendredi' }), at: '2026-12-09T09:30:00Z' })]]);
+    (globalThis as unknown as { window: { localStorage: unknown } }).window.localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    };
+    try {
+      const html = renderDraft();
+      expect(/<button[^>]*disabled=""[^>]*>Régénérer à partir de la réunion/.test(html)).toBe(true);
+      expect(html).toContain('Enregistrez d’abord vos corrections');
+    } finally {
+      delete (globalThis as unknown as { window: { localStorage?: unknown } }).window.localStorage;
+    }
+  });
+
+  it('le brouillon affiche le bouton branché (actif sans correction en cours)', () => {
+    const html = renderDraft();
     expect(html).toContain('data-regenerate=""');
     expect(html).not.toContain('Enregistrez d’abord vos corrections');
   });
