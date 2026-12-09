@@ -11,7 +11,11 @@ import type { ExpectedMeeting } from '../../../core/contracts/method-v2';
 import { pointChoices } from '../../../core/studio/deliverable-editing';
 import {
   addMeeting,
+  addMeetingKind,
   attendanceCheckOn,
+  homonymMeetingKind,
+  MEETING_KIND_LABEL,
+  meetingKinds,
   meetingsAt,
   meetingTypeChoices,
   removeMeeting,
@@ -37,6 +41,8 @@ export interface StepMeetingsProps {
 export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOption = true }: StepMeetingsProps) {
   // Dernier refus de l'écran : il disparaît à l'action suivante.
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Dernier ajout fait d'un clic (type « Réunion ») : dit, puis effacé à l'action suivante.
+  const [done, setDone] = useState<string | null>(null);
   const meetings = meetingsAt(def, stepKey);
   const types = meetingTypeChoices(def);
   const roles = roleChoices(def);
@@ -46,7 +52,22 @@ export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOp
   const roleNames = (m: ExpectedMeeting) => (m.roles ?? []).map((k) => roles.find((r) => r.key === k)?.label).filter((x): x is string => !!x);
   const apply = (next: MethodDefinition) => {
     setRefusal(null);
+    setDone(null);
     onChange(next);
+  };
+  // Demande D2 de s05 : sans sorte « réunion », le refus est suivi d'un geste pour l'ajouter, puis la réunion demandée.
+  const missingKind = canEdit && refusal !== null && meetingKinds(def).length === 0;
+  const homonym = missingKind ? homonymMeetingKind(def) : undefined;
+  const addKindThenMeeting = () => {
+    const k = addMeetingKind(def);
+    if ('refused' in k) return setRefusal(k.refused);
+    const m = addMeeting(k.def, stepKey);
+    if ('refused' in m) {
+      apply(k.def);
+      return setRefusal(m.refused);
+    }
+    apply(m.def);
+    setDone(`Type « ${MEETING_KIND_LABEL} » ajouté au brouillon (usage « Réunion »).`);
   };
   const presences = attendanceCheckOn(def);
   // Lecture seule et rien à dire : rien à montrer.
@@ -63,6 +84,21 @@ export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOp
       {refusal && (
         <p role="alert" className="banner banner-warning">
           {refusal}
+        </p>
+      )}
+      {missingKind &&
+        (homonym ? (
+          <p className="muted small">Le type d’élément « {homonym.label} » existe déjà : cochez son usage « Réunion » dans « Types d’éléments ».</p>
+        ) : (
+          <p>
+            <Button size="sm" onClick={addKindThenMeeting}>
+              {`Ajouter le type « ${MEETING_KIND_LABEL} »`}
+            </Button>
+          </p>
+        ))}
+      {done && (
+        <p role="status" className="small">
+          {done}
         </p>
       )}
       {meetings.length === 0 && <p className="muted small">{stepKey === null ? 'Aucune réunion attendue à la fin du projet.' : canEdit ? 'Aucune réunion nommée : ajoutez-en une ci-dessous.' : 'Aucune réunion attendue à cette étape.'}</p>}

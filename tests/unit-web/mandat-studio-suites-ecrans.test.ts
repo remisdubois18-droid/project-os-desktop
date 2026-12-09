@@ -202,3 +202,55 @@ describe('D1 — « Montant estimé » est inférieur à « 40 000 », à l’é
     expect(texte(arbre)).toContain('Sans réponse à « Montant estimé »');
   });
 });
+
+describe('D2 — « Ajouter le type « Réunion » » à côté de l’alerte', () => {
+  const sansReunion = (): MethodDefinition => {
+    const d: Souple = structuredClone(DEF);
+    const parties = new Set(d.objectTypes.filter((t: Souple) => t.traits.includes('meeting')).map((t: Souple) => t.key));
+    d.objectTypes = d.objectTypes.filter((t: Souple) => !parties.has(t.key));
+    d.views = d.views.filter((v: Souple) => !(v.typeKeys ?? []).some((k: string) => parties.has(k)));
+    return d as MethodDefinition;
+  };
+  const etape = (def: MethodDefinition) => def.phases[0]!.key;
+  type MeetProps = Parameters<typeof StepMeetings>[0];
+  const monte = (def: MethodDefinition, onChange: (d: MethodDefinition) => void = () => undefined, canEdit = true) =>
+    rendre(StepMeetings, { def, stepKey: etape(def), canEdit, onChange, withAttendanceOption: false } as MeetProps);
+  const ALERTE = 'Ajoutez d’abord une sorte d’élément « réunion » pour porter les réunions attendues.';
+  const BOUTON = 'Ajouter le type « Réunion »';
+
+  it('le refus reste dit ; le bouton est hors de l’alerte ; un clic ajoute le type puis la réunion, et le dit', () => {
+    const recu: MethodDefinition[] = [];
+    const def = sansReunion();
+    let arbre = monte(def, (d) => recu.push(d));
+    expect(bouton(arbre, BOUTON)).toBeUndefined();
+    (bouton(arbre, 'Ajouter une réunion')!.props.onClick as () => void)();
+    expect(recu).toHaveLength(0);
+    arbre = monte(def, (d) => recu.push(d));
+    const alerte = findAll(arbre, (e) => e.props.role === 'alert')[0]!;
+    expect(texte(alerte)).toBe(ALERTE);
+    expect(findAll(alerte, (e) => e.type === Button)).toHaveLength(0);
+    (bouton(arbre, BOUTON)!.props.onClick as () => void)();
+    expect(recu).toHaveLength(1);
+    const apres = recu[0]!;
+    const reunions = apres.objectTypes.filter((t) => t.traits.includes('meeting'));
+    expect(reunions.map((t) => [t.label, t.pluralLabel])).toEqual([['Réunion', 'Réunions']]);
+    expect(apres.expectedMeetings!.filter((m) => m.phase === etape(def))).toHaveLength(1);
+    arbre = monte(apres, (d) => recu.push(d));
+    expect(findAll(arbre, (e) => e.props.role === 'alert')).toHaveLength(0);
+    expect(texte(findAll(arbre, (e) => e.props.role === 'status')[0])).toBe('Type « Réunion » ajouté au brouillon (usage « Réunion »).');
+    expect(bouton(arbre, BOUTON)).toBeUndefined();
+  });
+  it('un type nommé « Réunion » sans l’usage : aucun bouton, la phrase dit de cocher l’usage', () => {
+    const def: Souple = sansReunion();
+    def.objectTypes.push({ key: 'reunion', label: 'Réunion', pluralLabel: 'Réunions', refPrefix: 'REU', traits: [], fields: [] });
+    let arbre = monte(def);
+    (bouton(arbre, 'Ajouter une réunion')!.props.onClick as () => void)();
+    arbre = monte(def);
+    expect(bouton(arbre, BOUTON)).toBeUndefined();
+    expect(texte(arbre)).toContain('Le type d’élément « Réunion » existe déjà : cochez son usage « Réunion » dans « Types d’éléments ».');
+  });
+  it('lecture seule : aucun bouton', () => {
+    const arbre = monte(sansReunion(), () => undefined, false);
+    expect(findAll(arbre, (e) => e.type === Button)).toHaveLength(0);
+  });
+});
