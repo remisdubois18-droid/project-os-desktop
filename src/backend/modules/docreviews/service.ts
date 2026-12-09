@@ -122,6 +122,9 @@ const reviewerFacts = (r: ReviewerRow): ReviewerFacts => ({
   givenByActorId: r.given_by_actor_id,
 });
 
+/** Le rôle au moment du visa dit-il quelque chose ? Vide (aucun rôle, aucune délégation) : absent des données d'événement (forme fixée de BAO-21). */
+const saysSomething = (g: VisaStanding | null): g is VisaStanding => g !== null && (g.roles.length > 0 || g.delegations.length > 0);
+
 /** Relevé gardé (texte JSON), lu tel quel ; illisible : aucun relevé. */
 const standingOf = (raw: string | null): VisaStanding | null => {
   if (raw === null) return null;
@@ -349,7 +352,7 @@ export class DocReviewService {
       ...(source === null ? {} : { source }),
       // j4b : date déclarée (la date d'inscription est celle de l'événement) et rôle au moment du visa ; absents sans valeur.
       ...(receivedOn === null ? {} : { receivedOn }),
-      ...(givenAs === null ? {} : { givenAs }),
+      ...(saysSomething(givenAs) ? { givenAs } : {}),
     };
   }
 
@@ -483,7 +486,7 @@ export class DocReviewService {
           verdict: reviewer.verdict,
           ...(reviewer.reason === null ? {} : { reason: reviewer.reason }),
           ...(reviewer.received_on === null ? {} : { receivedOn: reviewer.received_on }),
-          ...(beforeAs === null ? {} : { givenAs: beforeAs }),
+          ...(saysSomething(beforeAs) ? { givenAs: beforeAs } : {}),
         },
         cause,
       });
