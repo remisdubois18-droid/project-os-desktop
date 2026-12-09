@@ -138,7 +138,11 @@ passage d'une seconde, qui écarterait à bon droit tout repère posé plus tard
 
 ## Commits
 
-COMMITS
+- `95b2f0f12f7fcf700c12e4e9c478d67fd92404dc` — étape 4.1 (règle pure, types du journal)
+- `c5b1953a40be784409feff558b49ad5c55452883` — étapes 4.2 et 4.3 (`logSession`, service, migration 0007, droits)
+- `73a6a275544a623e22e2d8ecf4a902cd1bbc5790` — étapes 4.4 et 4.5 (texte parlé, console, écrans, attentes reprises, guide, essais)
+- `b0475e160e8bf78358a9dbbd5d2a4e07bea76039` — reprises de relecture et de `w3-3` ; note
+- la note complétée de ses hashes (commit suivant, tête de branche)
 
 ## Relecture indépendante (agent en lecture seule, code et consigne, sans mes conclusions)
 
