@@ -121,6 +121,14 @@ point réservé dit « Marie Martin est absente du 10/12 au 20/12 : Luc Petit pe
 | délégataires lus aujourd'hui au lieu de l'absence (A+) | intégration : 1 rouge (« réenregistrer… ») |
 | `clockNow()` au lieu de `now()` pour le jour de la trace | deux postes : 1 rouge (trace différente au point) |
 
+## Commits
+
+- `797c820f62436733172f20ce385c3166f3445047` j4a (4.1, 4.2) : absence datée du titulaire d'un rôle — règle pure, contrat, service
+- `3b59bcce976816c09dbe34fd4c7dff40675e1f39` j4a (4.3, 4.4) : écran « Absence du titulaire », réplication à deux postes, guide 05
+- `92b571d8190497f166a29b18162f17b547b2a05f` j4a : note de livraison
+- `5e24cad2ad97c5f038887fe17be5d5bf83f1e510` j4a : suites de la relecture indépendante
+- le commit qui ajoute cette section (hash donné dans le compte rendu de fin).
+
 ## Relecture indépendante
 
 Agent en lecture seule, avec le code et les consignes, sans mes conclusions. Il a rejoué les quatre fichiers vitest j4a : tous verts.
