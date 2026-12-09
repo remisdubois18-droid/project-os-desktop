@@ -88,12 +88,16 @@ l'enregistrement comme d'habitude, avec l'accord.
 - `npx vitest run tests/unit-web/` : **5 143 verts, 1 rouge** au premier passage (`history-libelles` : le relevé textuel prenait
   `action: 'start'` de ma signature pour une action du Journal) ; corrigé (signature par le type du contrat, commit `deb6d5c3`) ;
   rejoué : vert.
-- `npx vitest run tests/integration/` : RÉSULTAT_INTEGRATION
+- `npx vitest run tests/integration/` (lancée sur `deb6d5c3`, 1 075 fichiers, 30 min) : **10 333 verts, 2 attendus en échec, 81 sautés,
+  2 rouges** : `acces-canaux-reunion` G1 (passage n° 6, attendu) ; `mandat-r3-micro` « non renouvelé » : artefact de ma reprise
+  faite **pendant** la passe (l'essai modifié a été lu avant le changement du service) ; rejoué seul sur la tête avec
+  `d229-capture-fermeture` et `recordings` : **80 / 80 verts**. La passe complète n'a pas été relancée sur la tête après la reprise
+  (les changements de la reprise touchent l'écran et l'arrêt du test ; voisins rejoués).
 - Après la relecture : essais neufs rejoués (unit 6, intégration 6, unit-web 16, `history-libelles` 6 : **34 / 34**) ; e2e rejoués
   ci-dessous après reconstruction.
 - e2e (`node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off`) : `mandat-r3-micro`,
   `recordings-micro`, `c2-transcription` (2), `local-stt`, `audit-audio-interruption` (4), `mandat-r1-sources` (3), `permissions` (3) :
-  **15 / 15 verts**.
+  **15 / 15 verts**, rejoués après la reprise (reconstruction) : **15 / 15 verts**.
 - `npm run typecheck` : propre. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` (statique) : aucun chevauchement.
 
 ## Mutations (une à la fois, restaurée par `git checkout -- <fichier>`)
@@ -116,7 +120,8 @@ l'enregistrement comme d'habitude, avec l'accord.
 - `4afb1c739668c89166e2349849d01a4a827be1fc` — 4.1 et 4.2 : règle, contrat, service, droits
 - `d974f87b772c959267ae5ba4eec0a29cc9ffd170` — 4.3 : écran
 - `deb6d5c365af4ceb23d472c399f2c9690ecb99ce` — signature par le type du contrat
-- COMMITS_SUIVANTS
+- `bd28523a6cb4ad59c85157d633df5b308ba29729` — reprise après relecture indépendante
+- note : commit suivant (tête de branche)
 
 ## Relecture indépendante (agent en lecture seule, code et consigne, sans mes conclusions)
 
