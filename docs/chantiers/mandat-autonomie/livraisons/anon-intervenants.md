@@ -1,6 +1,9 @@
 # Livraison — tranche anon-intervenants (mandat D-288, vague 7 bis, CH-360)
 
-- **Statut : livré** (à intégrer et vérifier par la coordination sur le produit assemblé).
+- **Statut : livré, relance 1 appliquée** (R1, R2, R3 de `consignes/anon-intervenants-relance1.md`) ; à intégrer et vérifier par
+  la coordination sur le produit assemblé.
+- **Fusion :** `origin/claude/mandat-autonomie-cp` (tête `fb7fb17d8b7b355986af1b4b10d71a68abe39797`) fusionnée dans la branche par
+  le commit `459213d4c`, sans réécriture.
 - **Base :** `559b783e3b3aa834a51d6d6fb51511cebd5e0da3` (branche `claude/mandat-autonomie-cp`).
 - **Branche :** `claude/mandat-anon-intervenants`.
 
@@ -26,6 +29,61 @@ Les cas d'essai sont dans un **essai neuf** (`mandat-anon-intervenants.test.ts`)
 classement.
 
 Non couvert : aucun accès limité n'est essayé. La tranche ne touche pas aux droits, et l'export anonymisé est réservé à qui peut tout lire.
+
+## Relance 1
+
+### R1. Un libellé n'est pas un nom
+
+**Règle.** Un intervenant de `recording_transcripts.segments` n'est relevé comme nom que s'il passe deux gardes :
+
+1. La garde déjà écrite pour un nom rangé en JSON, `loggedName`. Elle écarte un mot gardé (`columnOnlyWord` : un seul signe, un nombre
+   d'un à trois chiffres, « true », « null », un petit mot comme « de » ou « the »), un nombre et une date.
+   - Elle était déclarée après la boucle des colonnes de personnes. Elle est **déplacée** avant cette boucle, sans être recopiée :
+     c'est la même règle, employée aussi par l'historique et par les points figés, comme avant.
+2. Une garde propre aux intervenants, `speakerLabel`. Elle écarte :
+   - un libellé de **moins de deux lettres** (« 1 », « A », « B2 ») ;
+   - un **libellé générique** d'un outil de réunion (`GENERIC_SPEAKER_LABEL`). Il est reconnu sans égard à la casse, seul ou suivi
+     d'un numéro ou d'une lettre (« Intervenant 1 », « Speaker 2 », « Guest B »).
+
+**Liste nommée des libellés génériques.**
+- Français : intervenant, intervenante, participant, participante, orateur, oratrice, locuteur, locutrice, interlocuteur,
+  interlocutrice, invité, invitée, hôte, co-hôte, organisateur, organisatrice, présentateur, présentatrice, animateur, animatrice,
+  salle, inconnu, inconnue, anonyme, utilisateur, utilisatrice.
+- Anglais : speaker, participant, attendee, guest, host, co-host, cohost, organizer, organiser, presenter, moderator, room, unknown,
+  anonymous, user, caller.
+
+Un libellé écarté reste tel quel partout : transcription, brouillon, version publiée.
+
+**Essai.** `mandat-anon-intervenants.test.ts`, cas « R1 ». Un VTT contient `<v 1>`, `<v A>`, `<v B2>`, Salle, Speaker 2,
+Intervenant 1, Hôte, Guest B, the et Paul Durand.
+- Aucun libellé ne prend de pseudonyme.
+- Les « Libellé : Propos numéro N » du brouillon sont intacts, ainsi que « 1. Accueil ».
+- Seul le propos de Paul Durand est précédé de « Personne N : ».
+
+Ce cas est **rouge** avec le code d'avant la relance (`anonymize.ts` de `fae3cf260`).
+
+**Mutations**, une à la fois, puis restauration ; chacune rend le cas R1 rouge :
+- M1 : garde `speakerLabel` retirée ;
+- M2 : `orphan` au lieu de `loggedName` ;
+- M3 : liste générique retirée ;
+- M4 : seuil des deux lettres retiré. Avant l'ajout de `<v B2>`, cette mutation restait verte, parce que `1` et `A` sont déjà écartés
+  par `loggedName`. J'ai ajouté `<v B2>`, et elle devient rouge.
+
+### R2. Fuite restante après la conservation des transcriptions
+
+**Constat**, vérifié par une sonde jetable, non gardée :
+- La sonde reproduit le geste de la consigne, puis vide les passages comme le fait la conservation (`segments = '[]'`,
+  `recordings/service.ts`, `performRetention`).
+- Dans l'export anonymisé, « Paul Durand » est alors absent de `recording_transcripts`, mais **présent** dans
+  `meeting_minutes_drafts` (`sections` et `generated_sections`) et dans `meeting_minutes.sections`.
+- Ce n'est pas une régression : la base laissait déjà ce nom en clair dans les trois tables.
+
+**Aucune forme structurée de l'intervenant.**
+- Les sections du brouillon et des versions publiées sont `{ key, kind, title, body }` (`MinutesSection`,
+  `src/core/contracts/api/meetings.ts`).
+- Le « Nom : » est écrit seulement dans le texte libre (`src/core/meetings/spoken.ts`, l. 121).
+- Il n'y a donc aucune clé à ajouter à `PERSON_NAME_JSON_COLUMNS`. Lire les « Nom : » du texte serait une seconde règle, interdite :
+  je ne le fais pas. La limite est écrite plus bas, et le passage est proposé à la coordination.
 
 ## Changements visibles
 
@@ -58,19 +116,27 @@ L'historique est complet : `git fetch --unshallow origin` a été fait, et `git 
 
 - `npx vitest run tests/integration/mandat-anon-intervenants.test.ts` : 2 rouges, 1 vert. Le vert est le cas « JSON illisible ». Les
   deux rouges échouent sur l'assertion d'absence de « Paul Durand » ; le témoin en clair était vert.
-- `npx vitest run tests/integration/sav-anon-inventaire.test.ts` : 1 rouge (le classement), 6 verts.
+- `npx vitest run tests/integration/sav-anon-inventaire.test.ts` : **correction (relance 1, R3)**. Le « 1 rouge, 6 verts » que j'avais
+  écrit venait d'une **version intermédiaire** de l'essai, qui lisait la constante absente avec `?.` et `?? {}`. Avec la version
+  commitée (`a78a41dff`), sur la base `559b783`, le décompte rejoué est **4 rouges, 3 verts**. Les quatre rouges sont « chaque colonne
+  … classée », « aucune déclaration morte », « classement attendu des colonnes traitées » et « classement attendu des colonnes des
+  vagues D-258 et D-259 ». Ils échouent tous parce que `treated()` (l. 470) et `Object.entries(PERSON_NAME_JSON_COLUMNS)` (l. 540)
+  lisent une constante absente de la base.
 
 **Après le correctif :**
 
 | Commande | Résultat |
 | --- | --- |
-| `npx vitest run tests/integration/mandat-anon-intervenants.test.ts tests/integration/sav-anon-inventaire.test.ts` | 10/10 verts |
+| `npx vitest run tests/integration/mandat-anon-intervenants.test.ts tests/integration/sav-anon-inventaire.test.ts` | 10/10 verts ; 11/11 après la relance 1 (cas R1 ajouté) |
 | `npx vitest run tests/integration/sav-anon- tests/integration/mandat-r1-sources.test.ts tests/integration/mandat-r2-seance.test.ts tests/integration/mandat-anon-intervenants.test.ts` | 15 fichiers, 165/165 verts |
 | `npx vitest run tests/integration/f1a- tests/unit/f1a-` | 14 fichiers, 218 verts, 2 sautés |
 | `npm run typecheck` | sans erreur |
 | `npm run lint:boundaries` | « Frontières d'architecture : conformes. » |
 | `npm run lint:overlaps` (mode statique) | « aucun chevauchement trouvé » |
-| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-anon-intervenants.spec.ts --trace off` | 1/1 vert (5,1 s) |
+| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-anon-intervenants.spec.ts --trace off` | 1/1 vert (5,1 s) ; rejoué après la relance 1 et la fusion : 1/1 vert |
+| Relance 1, après la fusion : voisins `sav-anon-*`, `mandat-r1-sources`, `mandat-r2-seance`, `mandat-anon-intervenants` | 15 fichiers, 166/166 verts |
+| Relance 1 : `f1a-*` (intégration et unitaires) | 14 fichiers, 218 verts, 2 sautés (plate-forme) |
+| Relance 1 : `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` | sans erreur ; conformes ; aucun chevauchement |
 
 Les 2 essais f1a sautés le sont par condition de plate-forme (`skipIf` sur les liens et `O_NOFOLLOW`). Ce n'est pas un historique manquant.
 
@@ -87,13 +153,17 @@ Après restauration, l'application a été reconstruite et les essais sont verts
 ## Commits
 
 - `a78a41dff6b6f0f5dafb675cb115344b5fe5c625` : code et essais.
-- La note est dans le commit suivant de la branche (son hash est donné dans le message de fin de session).
+- `fae3cf2608082adc9f3a3d17e9771ca797cd5427` : première version de la note.
+- `459213d4c` : fusion de `origin/claude/mandat-autonomie-cp` (`fb7fb17d8`).
+- `3a447d3468b7b6553dc046b5ee78b7bf1f98a940` : relance 1, R1.
+- Commit suivant : note complétée (R2, R3). Son hash est donné dans le message de fin de session.
 
 ## Choix de la session, à confirmer
 
-- Tout intervenant non vide est relevé comme un nom de personne, comme un participant saisi.
-- Un libellé générique de plate-forme (« Intervenant 1 », « Salle », « Hôte ») devient donc lui aussi « Personne N » et est remplacé dans
-  le texte libre. C'est le choix le plus prudent : dans le doute, on remplace.
+- *(Remplacé par la relance 1, R1.)* Le premier choix relevait tout intervenant non vide. Ce n'est plus le cas : un libellé n'est plus
+  relevé.
+- La liste des libellés génériques est fermée. Elle est écrite plus haut, et la coordination peut la compléter : c'est une seule
+  constante, `GENERIC_SPEAKER_LABEL`.
 
 ## Relecture indépendante
 
@@ -107,11 +177,42 @@ consigne. Ses quatre réserves, et ce que j'en ai fait :
 
 ## Passages demandés à la coordination
 
-Aucun.
+**P1 (R2) : garder une forme structurée des intervenants avec le compte rendu.** Ce passage demande une migration en ajout seul, donc
+une décision de la coordination. Il n'est pas fait ici.
+
+- **Migration.** Module `meetings`, nouvelle étape après la dernière en place :
+  - `ALTER TABLE meeting_minutes_drafts ADD COLUMN speakers TEXT;`
+  - `ALTER TABLE meeting_minutes ADD COLUMN speakers TEXT;`
+
+  `meeting_minutes` a un déclencheur qui refuse la mise à jour. Une colonne ajoutée reste `NULL` pour les versions déjà publiées : c'est
+  une limite pour elles.
+- **Écriture.**
+  - `src/backend/modules/meetings/…` (`generateMinutes`) écrit `JSON.stringify(<intervenants distincts des passages employés>.map((speaker) => ({ speaker })))`
+    dans `meeting_minutes_drafts.speakers`.
+  - `publishMinutes` recopie cette valeur dans `meeting_minutes.speakers`.
+  - Les intervenants viennent de la même liste de passages que celle que lit `src/core/meetings/spoken.ts`.
+- **Export anonymisé.** Une seule ligne dans `anonymize.ts`, par la même boucle :
+  `PERSON_NAME_JSON_COLUMNS = { recording_transcripts: { segments: 'speaker' }, meeting_minutes_drafts: { speakers: 'speaker' }, meeting_minutes: { speakers: 'speaker' } }`.
+  Les gardes R1 s'appliquent sans autre changement.
+- **Inventaire.** Dans `sav-anon-inventaire`, ajouter l'empreinte de la migration et figer la constante.
+- **Essai.** « Transcription conservée puis export : Paul Durand absent du brouillon et de la version publiée ».
+- **Autre voie, que je ne recommande pas.** La conservation garderait `[{ speaker }]` sans le texte. Mais elle garderait alors des noms
+  que la conservation doit justement effacer.
 
 ## Phrases du guide pour la coordination
 
-Aucune.
+- **Guide :** `docs/guide/02-espace-sauvegarde.md`.
+- **Place :** paragraphe de l'export anonymisé, juste après la phrase « Un nom saisi à la main dans un champ « personne », puis
+  remplacé, est aussi remplacé là où il reste écrit : l'historique de l'élément et le nom du responsable d'un retard gardé par un
+  point. »
+- **Texte :**
+
+> Les intervenants d'une transcription (le nom donné à chaque passage, par exemple « Paul Durand » dans un fichier VTT importé) sont
+> remplacés comme les autres noms, partout où ils sont écrits : la transcription, le brouillon du compte rendu et ses versions publiées
+> (« Personne N : … »). Un libellé n'est pas un nom et reste tel quel : un libellé de moins de deux lettres (« 1 », « A »), un nombre,
+> une date, ou un libellé générique d'un outil de réunion (« Intervenant 1 », « Speaker 2 », « Salle », « Hôte », « Invité »). Limite :
+> une fois la transcription supprimée par la conservation, ses intervenants ne sont plus connus de l'export ; un intervenant qui
+> n'est ni un compte ni un participant reste alors écrit en clair dans le compte rendu (brouillon et versions publiées).
 
 ## Questions pour le propriétaire
 
@@ -124,6 +225,13 @@ Aucune nouvelle. Le choix ci-dessus (libellés génériques relevés) peut être
   - Dans un **même export**, la correspondance reste la même partout. C'est ce que prouvent les essais.
   - Les numéros n'étaient déjà pas stables d'un export à l'autre.
   - « Garde son remplacement » est donc prouvé à l'intérieur d'un export, et non par comparaison avec un export fait sur la base.
+- **R2 : la conservation efface les intervenants que l'export connaissait.** Après la conservation des transcriptions, à la main ou à
+  l'ouverture, `segments` est vidé.
+  - Un intervenant qui n'est ni un compte ni un participant n'est alors plus relevé.
+  - Il sort en clair dans `meeting_minutes_drafts.sections`, `meeting_minutes_drafts.generated_sections` et `meeting_minutes.sections`.
+  - Le passage P1 corrigerait ce point.
+- **Libellés génériques (R1).** Une personne dont le nom serait exactement un libellé générique de la liste (un participant appelé
+  « Salle » ?) n'est pas relevée par la transcription. Elle reste relevée si elle est aussi participante ou titulaire d'un compte.
 - **Noms non relevés.** Un intervenant écrit autrement dans un texte libre (abrégé, mots inversés) reste tel quel. C'est la limite
   générale déjà écrite en tête de `anonymize.ts`. Si les passages sont un JSON illisible, aucun intervenant n'est relevé.
 - **Q12 :** aucun poste Windows ni fichier Office réel n'a été joué. Les essais ont tourné sous Linux, avec Electron et des données
