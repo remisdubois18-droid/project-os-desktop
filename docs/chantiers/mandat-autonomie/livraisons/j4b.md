@@ -351,10 +351,10 @@ Aucune fusion. Verdict de la relance 1 : conforme avec réserves ; R8 sans objet
 | R1 | Visa reçu inscrit le jour même (aucune date déclarée) puis modifié : le champ part du jour local de son inscription (`visaDayOf`, règle du jalon, sans copie) ; aide « Gardée telle quelle (date du visa reçu : 20/12/2026) … » ; visa posé par un compte : aucune date | unit-web (brouillon, aide, compte) ; intégration (inscrit le 20/12, source corrigée le 22/12 : daté du 20/12, jalon toujours fourni) ; mutation MR2 (jour d'inscription ignoré) : 1 rouge, restaurée |
 | R2 | Note : visa sans relevé = visas d'avant seulement (l. 45) ; formulaire de changement (l. 49-52) ; hash complets ; passage du dossier S36-a réécrit en entier (`line` déclarée, jour d'inscription local par `dayOfInstant`) | — |
 
-Commits : `cc8b957c9ceb8484cbcef60bbdd45fc6396f7a78` R1 ; le commit de cette note (hash dans le compte rendu de fin).
+Commits : `cc8b957c9ceb8484cbcef60bbdd45fc6396f7a78` R1  ; `205094c16` note et passage du dossier ; le commit qui ajoute le résultat de `tests/unit/` (hash dans le compte rendu de fin).
 
 | Commande | Résultat |
 |---|---|
 | `npx vitest run` des 17 fichiers de `tests/integration/` qui citent `docReview.` (dont `equipe-droits-s2c-entites`, `mandat-x-s-invite`, `bao21-visa-*`) + j4b unitaire et unit-web | 19 fichiers, **179 verts** |
-| `npx vitest run tests/unit/` | UNIT_R2 |
+| `npx vitest run tests/unit/` | 782 fichiers verts, 2 rouges, 2 sautés ; **11 583 verts, 4 rouges attendus** (`migrations-frozen` complétude ; `mandat-j4a-absence` ×3 textes neutres : passages), 53 sautés |
 | `npm run typecheck` | sans erreur |
