@@ -125,8 +125,8 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
     await expect(spoken.locator('[data-marks-summary]')).toContainText('2 points sur 2 ont un repère.');
     await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
     const faits = r1.getByLabel('Faits et échanges');
-    await expect(faits).toHaveValue(/1\. Ouverture\n\s+Texte parlé :\n\s+Bonjour à tous, nous ouvrons le COPIL du partenaire\./);
-    await expect(faits).toHaveValue(/2\. Budget\n\s+Texte parlé :\n\s+Le budget révisé est prêt\. Je l’enverrai avant vendredi\./);
+    await expect(faits).toHaveValue(/1\. Ouverture\n\s+Texte parlé :\n\s+Marie Martin : Bonjour à tous, nous ouvrons le COPIL du partenaire\./);
+    await expect(faits).toHaveValue(/2\. Budget\n\s+Texte parlé :\n\s+Paul Durand : Le budget révisé est prêt\. Je l’enverrai avant vendredi\./);
     await shot(page, 'r1-sources-03-brouillon-par-point');
 
     // (f) « Réglages » de la rubrique « Enregistrements » : la ligne du compte rendu publié, en lecture seule.

@@ -14,7 +14,13 @@
  *
  * Mandat D-288 point 4, tranche r1-public (D-296) : l'état de la collecte (enregistrement en cours, suspendu ou interrompu)
  * s'ajoute à l'état relayé ; il est lu (`recordings.captures`, sans refus inscrit) et relu à chaque changement des
- * enregistrements. La console n'écrit toujours rien.
+ * enregistrements.
+ *
+ * Mandat D-288, tranche r2-seance (RD-2c) : la console **écrit** désormais le journal de séance de ce poste
+ * (`meetings.logSession`) : passage à un point (et point courant à l'ouverture de la Tenue), diapositive affichée, fermeture
+ * des diapositives. Rien d'autre (ni note, ni titre, ni image) ; nom et empreinte de la pièce sont relus par le service.
+ * L'écriture part sans attendre, par `callIfAllowed` (droit absent : aucun appel) ; un échec n'interrompt ni la séance ni la
+ * projection. La console ne distingue pas une répétition : la répétition se fait dans l'étape « Préparation ».
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AgendaPoint } from '../../../core/contracts/api/meetings';
@@ -154,6 +160,25 @@ export function buildPublicState(p: { titre: string; running: boolean; anchor: {
   };
 }
 
+/* ------------------------------------------------------------------ Journal de séance (mandat D-288, r2-seance) */
+
+type SessionLogParams = { kind: 'point'; agendaId: string } | { kind: 'slide'; attachmentId?: string; slide: number } | { kind: 'slides_closed' };
+
+/** Entrée du journal pour une position des diapositives : pièce de la réunion (`a:`), document du projet (numéro seul), fermeture. */
+export function slideLogEntry(position: SlidePosition | null): SessionLogParams {
+  if (!position) return { kind: 'slides_closed' };
+  return position.source.startsWith('a:') ? { kind: 'slide', attachmentId: position.source.slice(2), slide: position.page } : { kind: 'slide', slide: position.page };
+}
+
+/** Écrit une entrée du journal sans attendre : droit absent, refus ou panne, la séance continue (rien n'est montré). */
+export function writeSessionLog(meetingId: string, projectId: string | null | undefined, entry: SessionLogParams): void {
+  try {
+    void callIfAllowed('meetings.logSession', { meetingId, ...entry }, projectId).catch(() => undefined);
+  } catch {
+    /* sans effet sur la séance */
+  }
+}
+
 /** Phrase discrète près de « Projeter » : ce que la salle lit. */
 export function CollectionNotice({ collecte }: { collecte: CollectionState | null }) {
   if (!collecte) return null;
@@ -186,6 +211,29 @@ export function SessionConsole({ points, meetingId, projectId, children }: { poi
   useEffect(() => {
     if (meetingId) writeSeance(meetingId, { pointId: currentId, secondes: seconds, diapo: slidePos });
   }, [meetingId, currentId, seconds, slidePos]);
+  // Journal de séance (r2-seance) : point courant à l'ouverture de la Tenue puis à chaque changement ; diapositive à chaque
+  // changement après l'ouverture (une position gardée mais pas encore reprise n'est pas une diapositive affichée).
+  const shownPointId = points.length ? points[currentIndex(points, currentId)]!.id : null;
+  useEffect(() => {
+    if (meetingId && shownPointId) writeSessionLog(meetingId, projectId, { kind: 'point', agendaId: shownPointId });
+  }, [meetingId, shownPointId]);
+  const loggedSlide = useRef<string | null>(slidePos ? `${slidePos.source}#${slidePos.page}` : null);
+  useEffect(() => {
+    const key = slidePos ? `${slidePos.source}#${slidePos.page}` : null;
+    if (!meetingId || key === loggedSlide.current) return;
+    loggedSlide.current = key;
+    writeSessionLog(meetingId, projectId, slideLogEntry(slidePos));
+  }, [meetingId, slidePos?.source, slidePos?.page]);
+  // Quitter la Tenue ferme les diapositives : la fin de la projection est notée.
+  const logTarget = useRef({ meetingId, projectId });
+  logTarget.current = { meetingId, projectId };
+  useEffect(
+    () => () => {
+      const t = logTarget.current;
+      if (t.meetingId && loggedSlide.current !== null) writeSessionLog(t.meetingId, t.projectId, { kind: 'slides_closed' });
+    },
+    [],
+  );
 
   // Écran public : le principal est l'unique relais ; la fenêtre publique calcule son chronomètre depuis l'ancre.
   const [anchor, setAnchor] = useState(() => ({ base: memory?.secondes ?? 0, at: Date.now() }));
