@@ -17,6 +17,7 @@ import {
   type Attendance,
   type GuestMeetingDocument,
   type GuestMeetingSummary,
+  type MeetingAccess,
   type MeetingDetail,
   type MeetingModality,
   type MeetingPrivateNotes,
@@ -750,7 +751,7 @@ export class MeetingService {
    * Mandat D-288, r3-avant (RD-1a) : modalité et lien d'accès. Lien jugé par la règle unique (`meetingAccessLink`) avant toute
    * écriture. Au Journal : la modalité, et « lien d'accès posé / changé / retiré » sans son texte. Rien d'écrit si rien ne change.
    */
-  setAccess(p: { meetingId: string; modality: MeetingModality | null; accessLink: string | null }): MeetingDetail {
+  setAccess(p: { meetingId: string; modality: MeetingModality | null; accessLink: string | null }): MeetingAccess {
     const accessLink = judgedAccessLink(p.accessLink);
     this.s.tx(() => {
       const c = this.context(p.meetingId);
@@ -764,7 +765,9 @@ export class MeetingService {
       if (linkBefore !== accessLink) parts.push(accessLink === null ? 'lien d’accès retiré' : linkBefore === null ? 'lien d’accès posé' : 'lien d’accès changé');
       this.record(c, 'access_changed', parts.join(' ; '), { before: modalityBefore, after: p.modality });
     });
-    return this.get(p.meetingId);
+    // Relance 1 (R1) : la modalité et le lien gardés seulement, jamais le détail complet (réduit, en équipe, par le contrôle d'accès).
+    const after = this.details(p.meetingId);
+    return { modality: after?.modality ?? null, accessLink: after?.access_link ?? null };
   }
 
   /**
@@ -780,7 +783,8 @@ export class MeetingService {
       const refusal = projectWriteRefusal(c.project);
       if (refusal) throw new PosError('FORBIDDEN', refusal);
       if (c.category === 'cancelled') throw new PosError('IMMUTABLE', 'Cette réunion est annulée : son contenu n’est plus modifiable.');
-      if (isTeamSpace(this.s.db)) throw new PosError('VALIDATION', PRIVATE_NOTES_TEAM);
+      // Lecture « fermée » de l'espace d'équipe (relance 1, R3) : un réglage illisible vaut espace d'équipe, notes indisponibles.
+      if (this.teamSpace()) throw new PosError('VALIDATION', PRIVATE_NOTES_TEAM);
       if (p.agendaId !== null && !this.agenda(p.meetingId).some((x) => x.id === p.agendaId)) throw new PosError('VALIDATION', 'Ce point n’appartient pas à cette réunion : rien n’a été écrit.');
       const key = p.agendaId ?? '';
       if (p.text.trim() === '') {
@@ -802,7 +806,7 @@ export class MeetingService {
   /** Lecture à part des notes privées de ce poste (D-299) ; vide en espace d'équipe. Notes d'un point retiré : non rendues. */
   privateNotes(meetingId: string): MeetingPrivateNotes {
     this.context(meetingId);
-    if (isTeamSpace(this.s.db)) return { available: false, general: '', points: [] };
+    if (this.teamSpace()) return { available: false, general: '', points: [] };
     const rows = this.s.db.all<{ agenda_id: string; text: string }>('SELECT agenda_id, text FROM meeting_private_notes WHERE meeting_id = ?', meetingId);
     const byPoint = new Map(rows.map((r) => [r.agenda_id, r.text]));
     return {
