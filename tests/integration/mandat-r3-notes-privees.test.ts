@@ -143,8 +143,11 @@ describe('notes privées (RD-2g, D-299)', () => {
     await call('projectfile.createSigner', {});
     const pf = join(root, 'partenariat.posprojet');
     await call('projectfile.build', { projectId, filePath: pf, plain: true });
+    // Contrôle positif : le fichier est lisible et porte la note publique du point.
+    expect(fileContains(pf, 'Budget validé par le comité.')).toBe(true);
     fileAbsent(pf);
     const dossier = await call('backup.exportProjectDossier', { projectId, destination: join(root, 'dossier.zip'), plain: true });
+    expect(fileContains(dossier.path, 'Budget validé par le comité.')).toBe(true);
     fileAbsent(dossier.path);
     const full = join(root, 'complet.json');
     await call('backup.exportData', { destination: full, plain: true });
@@ -153,6 +156,7 @@ describe('notes privées (RD-2g, D-299)', () => {
     expect(readFileSync(full, 'utf8')).not.toContain('meeting_private_notes');
     const anon = join(root, 'anonyme.json');
     await call('backup.exportData', { destination: anon, plain: true, privacy: { anonymizeOthers: true } });
+    expect(readFileSync(anon, 'utf8')).toContain('Budget validé par le comité.');
     fileAbsent(anon);
   });
 
