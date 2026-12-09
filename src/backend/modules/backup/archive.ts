@@ -52,7 +52,7 @@ import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
 import { removeWorkDirectory, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../util/files';
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
-import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, type RunControl } from './operation';
+import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
 import { StreamZipReader, StreamZipWriter, type StreamZipEntry } from './stream-zip';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
 
@@ -965,9 +965,10 @@ export async function restoreArchive(
     try {
       const excluded = excludedDocuments(preparedDb);
       const folder = excluded.length > 0 ? (documentsFolderOf?.(manifest.workspace.id) ?? null) : null;
-      documents = await diagnoseSharedDocuments(preparedDb, excluded, folder, {
+      documents = await diagnoseSharedDocuments(preparedDb, staging, excluded, folder, {
         onProgress: (doneBytes, totalBytes) => ctl?.onProgress?.({ phase: DIAGNOSTIC_PHASE, doneBytes, totalBytes, currentEntry: null }),
         checkAborted: () => throwIfAborted(ctl),
+        pause: yieldToLoop,
       });
     } finally {
       preparedDb.close();

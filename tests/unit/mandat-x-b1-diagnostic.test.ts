@@ -4,12 +4,23 @@
  * sans liste exclue. Base SQLite réelle réduite aux tables lues ; dossier partagé réel (dossier temporaire).
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** Root lit tout : l'accès refusé est simulé sur `lstatSync` pour les chemins qui contiennent un des segments marqués. */
+const denied = vi.hoisted(() => new Set<string>());
+vi.mock('node:fs', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:fs')>();
+  const lstatSync = ((path: string, ...rest: unknown[]) => {
+    if ([...denied].some((d) => String(path).includes(d))) throw Object.assign(new Error(`EACCES: permission denied, lstat '${String(path)}'`), { code: 'EACCES' });
+    return (real.lstatSync as (...a: unknown[]) => unknown)(path, ...rest);
+  }) as typeof real.lstatSync;
+  return { ...real, default: { ...real, lstatSync }, lstatSync };
+});
 import { SqliteDb } from '../../src/backend/db/sqlite';
-import { DIAGNOSTIC_LIST_MAX, diagnoseSharedDocuments } from '../../src/backend/workspace/shared-documents-diagnostic';
+import { DIAGNOSTIC_LIST_MAX, DIAGNOSTIC_PAUSE_EVERY, diagnoseSharedDocuments } from '../../src/backend/workspace/shared-documents-diagnostic';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 let root: string;
@@ -17,6 +28,7 @@ let folder: string;
 let db: SqliteDb;
 
 beforeEach(() => {
+  denied.clear();
   root = mkdtempSync(join(tmpdir(), 'pos-xb1-'));
   folder = join(root, 'partage');
   mkdirSync(folder);
@@ -58,7 +70,7 @@ describe('x-b1 — diagnostic des pièces du dossier partagé', () => {
     const unreadable = version({ id: 'doc-d', project: 'p-arbres', ref: 'CR-1', title: 'Compte rendu', v: 1 });
     const excluded = [present, missing, altered, unreadable];
     expect(excluded).not.toContain(restoredRel);
-    const d = await diagnoseSharedDocuments(db, excluded, folder, {
+    const d = await diagnoseSharedDocuments(db, root, excluded, folder, {
       hashFile: async (p) => {
         if (p.includes('doc-d')) throw Object.assign(new Error('EIO: i/o error'), { code: 'EIO' });
         const { sha256File } = await import('../../src/backend/util/hash');
@@ -75,14 +87,14 @@ describe('x-b1 — diagnostic des pièces du dossier partagé', () => {
 
   it('l’empreinte compte : un fichier présent au contenu différent n’est pas « présent »', async () => {
     const rel = version({ id: 'doc-c', project: 'p-tilleuls', ref: 'PL-1', title: 'Plan de câblage', v: 3, write: 'other' });
-    const d = await diagnoseSharedDocuments(db, [rel], folder);
+    const d = await diagnoseSharedDocuments(db, root, [rel], folder);
     expect(d.present).toBe(0);
     expect(d.altered).toBe(1);
   });
 
   it('borne la liste à 50 lignes et donne le total', async () => {
     const excluded = Array.from({ length: 63 }, (_, i) => version({ id: `doc-${String(i).padStart(2, '0')}`, project: 'p-tilleuls', ref: `D-${i}`, title: `Pièce ${i}`, v: 1, write: 'none' }));
-    const d = await diagnoseSharedDocuments(db, excluded, folder);
+    const d = await diagnoseSharedDocuments(db, root, excluded, folder);
     expect(DIAGNOSTIC_LIST_MAX).toBe(50);
     expect(d.list).toHaveLength(50);
     expect(d.total).toBe(63);
@@ -100,7 +112,7 @@ describe('x-b1 — diagnostic des pièces du dossier partagé', () => {
     db.run(`INSERT INTO document_templates VALUES ('t1', 'Modèle de PV')`);
     db.run(`INSERT INTO document_template_versions VALUES ('t1-v1', 't1', 1, 'files/documents/modeles/t1/v1.odt', 3, ?)`, sha('abc'));
     excluded.push('files/documents/modeles/t1/v1.odt');
-    const d = await diagnoseSharedDocuments(db, excluded, folder);
+    const d = await diagnoseSharedDocuments(db, root, excluded, folder);
     expect(d.list.map((p) => `${p.project ?? '—'}|${p.reference ?? '—'}|${p.version}|${p.kind}`)).toEqual([
       'École des Tilleuls|DOC-1|1|document',
       'École des Tilleuls|PV-1|1|document',
@@ -113,7 +125,7 @@ describe('x-b1 — diagnostic des pièces du dossier partagé', () => {
 
   it('les lignes ne portent ni chemin interne ni identifiant', async () => {
     const rel = version({ id: 'doc-identifiant-0123', project: 'p-tilleuls', ref: 'PV-1', title: 'PV de recette', v: 2, write: 'none' });
-    const d = await diagnoseSharedDocuments(db, [rel], folder);
+    const d = await diagnoseSharedDocuments(db, root, [rel], folder);
     const text = JSON.stringify(d);
     expect(text).not.toContain('files/documents');
     expect(text).not.toContain('doc-identifiant-0123');
@@ -124,40 +136,83 @@ describe('x-b1 — diagnostic des pièces du dossier partagé', () => {
   it('sans liste exclue (documents dans la sauvegarde) : classe 1 seule', async () => {
     version({ id: 'doc-a', project: 'p-tilleuls', ref: 'DOC-1', title: 'Note', v: 1, write: 'none' });
     version({ id: 'doc-a', project: 'p-tilleuls', ref: 'DOC-1', title: 'Note', v: 2, write: 'none' });
-    const d = await diagnoseSharedDocuments(db, [], null);
+    const d = await diagnoseSharedDocuments(db, root, [], null);
     expect(d).toEqual({ restored: 2, present: 0, problems: 0, missing: 0, altered: 0, unverified: 0, list: [], total: 0 });
   });
 
   it('dossier partagé injoignable : rien n’est prouvé absent, toutes les pièces sont « non vérifiées »', async () => {
     const a = version({ id: 'a', project: 'p-tilleuls', ref: 'A', title: 'A', v: 1 });
     const b = version({ id: 'b', project: 'p-tilleuls', ref: 'B', title: 'B', v: 1, write: 'none' });
-    const d = await diagnoseSharedDocuments(db, [a, b], join(root, 'lecteur-deconnecte'));
+    const d = await diagnoseSharedDocuments(db, root, [a, b], join(root, 'lecteur-deconnecte'));
     expect(d).toMatchObject({ present: 0, problems: 2, missing: 0, unverified: 2 });
   });
 
   it('accès refusé sur un dossier en chemin : « non vérifiée », jamais « introuvable » ; absence prouvée : « introuvable »', async () => {
-    const a = version({ id: 'doc-refuse', project: 'p-tilleuls', ref: 'A', title: 'A', v: 1, write: 'none' });
+    const a = version({ id: 'doc-refuse', project: 'p-tilleuls', ref: 'A', title: 'A', v: 1 });
     const b = version({ id: 'doc-absent', project: 'p-tilleuls', ref: 'B', title: 'B', v: 1, write: 'none' });
-    const { lstatSync } = await import('node:fs');
-    const d = await diagnoseSharedDocuments(db, [a, b], folder, {
-      lstatPath: (p) => {
-        if (p.includes('doc-refuse')) throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
-        return lstatSync(p);
-      },
-    });
+    denied.add('doc-refuse');
+    const d = await diagnoseSharedDocuments(db, root, [a, b], folder);
     expect(d.list.map((p) => [p.reference, p.state])).toEqual([['A', 'unverified'], ['B', 'missing']]);
+  });
+
+  it('lien ou jonction en chemin, ou pièce qui est un lien : « non vérifiée »', async () => {
+    const elsewhere = join(root, 'ailleurs');
+    mkdirSync(join(elsewhere, 'doc-lien'), { recursive: true });
+    const a = version({ id: 'doc-lien', project: 'p-tilleuls', ref: 'A', title: 'A', v: 1, write: 'none' });
+    writeFileSync(join(elsewhere, 'doc-lien', 'v1.odt'), 'A v1');
+    symlinkSync(join(elsewhere, 'doc-lien'), join(folder, 'doc-lien'));
+    const b = version({ id: 'doc-fichier-lien', project: 'p-tilleuls', ref: 'B', title: 'B', v: 1, write: 'none' });
+    mkdirSync(join(folder, 'doc-fichier-lien'));
+    symlinkSync(join(elsewhere, 'doc-lien', 'v1.odt'), join(folder, 'doc-fichier-lien', 'v1.odt'));
+    const d = await diagnoseSharedDocuments(db, root, [a, b], folder);
+    expect(d.list.map((p) => [p.reference, p.state])).toEqual([['A', 'unverified'], ['B', 'unverified']]);
+  });
+
+  it('la taille d’abord : autre taille, « autre contenu » sans lire le fichier ; même taille, l’empreinte tranche', async () => {
+    const bigger = version({ id: 'doc-taille', project: 'p-tilleuls', ref: 'A', title: 'A', v: 1, write: 'other' });
+    const sameSize = version({ id: 'doc-octet', project: 'p-tilleuls', ref: 'B', title: 'B', v: 1, content: 'abcdef', write: 'none' });
+    mkdirSync(join(folder, 'doc-octet'));
+    writeFileSync(join(folder, 'doc-octet', 'v1.odt'), 'abcdeX');
+    const read: string[] = [];
+    const { sha256File } = await import('../../src/backend/util/hash');
+    const d = await diagnoseSharedDocuments(db, root, [bigger, sameSize], folder, { hashFile: async (p) => (read.push(p), sha256File(p)) });
+    expect(d.list.map((p) => [p.reference, p.state])).toEqual([['A', 'altered'], ['B', 'altered']]);
+    expect(read).toHaveLength(1);
+    expect(read[0]).toContain('doc-octet');
+  });
+
+  it('rend la main pendant la boucle : une annulation demandée pendant une pause est vue avant la fin', async () => {
+    const excluded = Array.from({ length: 3 * DIAGNOSTIC_PAUSE_EVERY }, (_, i) => version({ id: `m-${i}`, project: 'p-tilleuls', ref: `M-${i}`, title: `M ${i}`, v: 1, write: 'none' }));
+    let aborted = false;
+    let pauses = 0;
+    let examined = 0;
+    await expect(
+      diagnoseSharedDocuments(db, root, excluded, folder, {
+        pause: async () => {
+          pauses++;
+          await new Promise<void>((r) => setImmediate(r));
+          aborted = true;
+        },
+        checkAborted: () => {
+          if (aborted) throw new Error('annulé');
+          examined++;
+        },
+      }),
+    ).rejects.toThrow('annulé');
+    expect(pauses).toBe(1);
+    expect(examined).toBe(DIAGNOSTIC_PAUSE_EVERY);
   });
 
   it('rend la progression en octets et s’arrête sur annulation', async () => {
     const a = version({ id: 'a', project: 'p-tilleuls', ref: 'A', title: 'A', v: 1, content: 'aaaa' });
     const b = version({ id: 'b', project: 'p-tilleuls', ref: 'B', title: 'B', v: 1, content: 'bbbbbb' });
     const seen: [number, number][] = [];
-    await diagnoseSharedDocuments(db, [a, b], folder, { onProgress: (d, t) => seen.push([d, t]) });
+    await diagnoseSharedDocuments(db, root, [a, b], folder, { onProgress: (d, t) => seen.push([d, t]) });
     expect(seen[0]).toEqual([0, 10]);
     expect(seen.at(-1)).toEqual([10, 10]);
     let n = 0;
     await expect(
-      diagnoseSharedDocuments(db, [a, b], folder, {
+      diagnoseSharedDocuments(db, root, [a, b], folder, {
         checkAborted: () => {
           if (++n === 2) throw new Error('annulé');
         },
