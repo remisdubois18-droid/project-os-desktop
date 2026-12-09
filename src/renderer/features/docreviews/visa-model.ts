@@ -8,7 +8,7 @@
 import type { ApiParams } from '../../../core/contracts/api';
 import type { DocReviewCircuit, DocReviewList, DocReviewReviewer } from '../../../core/contracts/api/docReviews';
 import type { ProjectRoleView } from '../../../core/contracts/entities';
-import { isRolePerson } from '../../../core/domain/obligations';
+import { dayOfInstant, isRolePerson, visaStandingOf } from '../../../core/domain/obligations';
 import {
   CIRCUIT_STATE_LABELS,
   VISA_LABELS,
@@ -18,8 +18,11 @@ import {
   checkVisaText,
   circuitSummary,
   normalizeReviewText,
+  receivedOnError,
   visaLine,
+  visaStandingText,
   type ReviewerIdentity,
+  type VisaStanding,
   type VisaVerdict,
 } from '../../../core/doc-reviews';
 import type { PersonChoice } from '../../components/people-context';
@@ -49,6 +52,8 @@ export interface VisaDraft {
   reason: string;
   cause: string;
   source: string;
+  /** Mandat D-288, j4b (D-301) : « Date du visa reçu » (AAAA-MM-JJ), visa reçu seulement ; vide ou absente : le jour de l'inscription. */
+  receivedOn?: string;
 }
 
 export interface OpenDraft {
@@ -75,7 +80,17 @@ export interface VersionChoice {
   version: number;
 }
 
-export const emptyVisaDraft = (r?: Pick<DocReviewReviewer, 'verdict' | 'reason'>): VisaDraft => ({ verdict: r?.verdict ?? 'favorable', reason: r?.reason ?? '', cause: '', source: '' });
+/** Brouillon d'un visa. `today` (j4b) : la « Date du visa reçu » proposée par défaut (celle déjà dite pour un changement). */
+export const emptyVisaDraft = (r?: Pick<DocReviewReviewer, 'verdict' | 'reason' | 'receivedOn'>, today = ''): VisaDraft => ({
+  verdict: r?.verdict ?? 'favorable',
+  reason: r?.reason ?? '',
+  cause: '',
+  source: '',
+  receivedOn: r?.receivedOn ?? today,
+});
+
+/** Jour local d'aujourd'hui (AAAA-MM-JJ), lu par l'écran. */
+export const localToday = (now: Date = new Date()): string => dayOfInstant(now.toISOString()) ?? now.toISOString().slice(0, 10);
 
 /** Brouillon d'ouverture : la version courante est proposée (sinon la plus récente lue). */
 export function emptyOpenDraft(versions: readonly VersionChoice[], currentVersion: number | null): OpenDraft {
@@ -106,13 +121,29 @@ export function reviewerText(r: DocReviewReviewer, team: boolean, formatDate: (i
  * Nature de l'avis (mandat D-288, s24a) : le rôle du projet que tient ce relecteur, « rôle « RSSI » » ou « rôles « RSSI »,
  * « Référent métier » ». Règle de la preuve au jalon (`isRolePerson`, CH-12) : même compte en équipe, sinon même nom sans compte.
  * Rôles de la méthode du projet (`inMethod`) qui ont une personne ; rôles non lus (`null`) ou aucun rôle : `null`, rien n'est dit.
+ *
+ * Mandat D-288, j4b (D-298, remplace le choix 7 de s24a) : sur un visa donné, le rôle **au moment du visa**, gardé avec lui
+ * (« rôle « Suppléant » au moment du visa ; par délégation de Marie Martin (« Responsable du budget »), absence du 10/12 au 20/12 ») ;
+ * un visa sans relevé dit le rôle d'aujourd'hui, comme tel (« rôle d'aujourd'hui : « RSSI » ») ; un visa reçu daté dit ses deux dates.
+ * Un relecteur qui n'a pas encore donné son visa : le rôle d'aujourd'hui, comme avant.
  */
-export function reviewerRoleText(r: Pick<DocReviewReviewer, 'accountId' | 'name'>, roles: readonly ProjectRoleView[] | null | undefined): string | null {
-  const labels = (roles ?? []).filter((x) => x.inMethod && x.person !== null && isRolePerson(x, r)).map((x) => `« ${x.label} »`);
-  if (labels.length === 0) return null;
-  // Le mot seul, accordé par la règle commune (jamais « (s) ») ; le nombre n'est pas dit.
-  const word = plural(labels.length, 'rôle', 'rôles').replace(/^\d+ /, '');
-  return `${word} ${labels.join(', ')}`;
+export function reviewerRoleText(r: Pick<DocReviewReviewer, 'accountId' | 'name'> & Partial<Pick<DocReviewReviewer, 'verdict' | 'givenAs' | 'receivedOn' | 'givenAt'>>, roles: readonly ProjectRoleView[] | null | undefined): string | null {
+  const today = (roles ?? []).filter((x) => x.inMethod && x.person !== null && isRolePerson(x, r)).map((x) => x.label);
+  if (r.verdict === null || r.verdict === undefined) {
+    if (today.length === 0) return null;
+    // Le mot seul, accordé par la règle commune (jamais « (s) ») ; le nombre n'est pas dit.
+    const word = plural(today.length, 'rôle', 'rôles').replace(/^\d+ /, '');
+    return `${word} ${today.map((l) => `« ${l} »`).join(', ')}`;
+  }
+  return visaStandingText({ givenAs: r.givenAs ?? null, todayLabels: today, receivedOn: r.receivedOn ?? null, inscribedOn: dayOfInstant(r.givenAt ?? null) });
+}
+
+/**
+ * Relevé envoyé avec un visa (j4b, D-298) : ce que tient le relecteur au jour qui compte (date déclarée, sinon aujourd'hui), par la
+ * règle unique du noyau. Rôles non lus (`null`) : aucun relevé envoyé (le visa se lira avec le rôle d'aujourd'hui).
+ */
+export function standingParam(r: Pick<DocReviewReviewer, 'accountId' | 'name'>, roles: readonly ProjectRoleView[] | null | undefined, day: string): VisaStanding | undefined {
+  return roles ? visaStandingOf(r, roles, day) : undefined;
 }
 
 /** « Changé le … — cause : … » (la date du visa en place est celle du dernier changement). */
@@ -133,8 +164,11 @@ export function reviewerActions(r: DocReviewReviewer): { action: VisaAction; lab
 export const visaFormTitle = (action: VisaAction, name: string): string =>
   action === 'give' ? 'Poser mon visa' : action === 'inscribe' ? `Inscrire le visa reçu de ${name}` : `Changer le visa de ${name}`;
 
-/** Premier manque d'un brouillon de visa, avec les phrases du noyau ; `null` : rien à redire avant l'appel. */
-export function checkVisaDraft(action: VisaAction, d: VisaDraft, inscribed = false): FieldIssue | null {
+/**
+ * Premier manque d'un brouillon de visa, avec les phrases du noyau ; `null` : rien à redire avant l'appel. `dates` (j4b) : jour
+ * d'aujourd'hui et jour d'ouverture du circuit, pour la « Date du visa reçu » (même phrase que le noyau).
+ */
+export function checkVisaDraft(action: VisaAction, d: VisaDraft, inscribed = false, dates?: { today: string; openedOn: string | null }): FieldIssue | null {
   const reason = checkVisaText(d.verdict, d.reason);
   if (!reason.ok) return { path: reason.path ?? 'reason', message: reason.message };
   if (action === 'change') {
@@ -145,19 +179,39 @@ export function checkVisaDraft(action: VisaAction, d: VisaDraft, inscribed = fal
     const source = checkSource(d.source);
     if (!source.ok) return { path: 'source', message: source.message };
   }
+  if (dates && (action === 'inscribe' || (action === 'change' && inscribed)) && d.receivedOn) {
+    const error = receivedOnError(d.receivedOn, dates.today, dates.openedOn);
+    if (error) return { path: 'receivedOn', message: error };
+  }
   return null;
 }
 
-/** Paramètres de l'appel : seulement ce que le geste demande. */
-export function visaParams(action: 'give', reviewerId: string, d: VisaDraft): ApiParams<'docReview.giveVisa'>;
-export function visaParams(action: 'inscribe', reviewerId: string, d: VisaDraft): ApiParams<'docReview.inscribeVisa'>;
-export function visaParams(action: 'change', reviewerId: string, d: VisaDraft, inscribed?: boolean): ApiParams<'docReview.changeVisa'>;
-export function visaParams(action: VisaAction, reviewerId: string, d: VisaDraft, inscribed = false): Record<string, unknown> {
+/** Date déclarée à envoyer : seulement si elle est dite et n'est pas le jour même (sinon la date d'inscription suffit). */
+const receivedOnParam = (d: VisaDraft, today: string | undefined): { receivedOn?: string } => (d.receivedOn && d.receivedOn !== today ? { receivedOn: d.receivedOn } : {});
+
+/**
+ * Paramètres de l'appel : seulement ce que le geste demande. `extra` (j4b) : le relevé du rôle au moment du visa (`givenAs`) et le
+ * jour d'aujourd'hui (une « Date du visa reçu » égale à aujourd'hui n'est pas envoyée).
+ */
+export function visaParams(action: 'give', reviewerId: string, d: VisaDraft, inscribed?: boolean, extra?: VisaExtra): ApiParams<'docReview.giveVisa'>;
+export function visaParams(action: 'inscribe', reviewerId: string, d: VisaDraft, inscribed?: boolean, extra?: VisaExtra): ApiParams<'docReview.inscribeVisa'>;
+export function visaParams(action: 'change', reviewerId: string, d: VisaDraft, inscribed?: boolean, extra?: VisaExtra): ApiParams<'docReview.changeVisa'>;
+export function visaParams(action: VisaAction, reviewerId: string, d: VisaDraft, inscribed = false, extra?: VisaExtra): Record<string, unknown> {
   const reason = normalizeReviewText(d.reason) === '' ? {} : { reason: d.reason };
-  if (action === 'give') return { reviewerId, verdict: d.verdict, ...reason };
-  if (action === 'inscribe') return { reviewerId, verdict: d.verdict, ...reason, source: d.source };
-  return { reviewerId, verdict: d.verdict, ...reason, cause: d.cause, ...(inscribed && normalizeReviewText(d.source) !== '' ? { source: d.source } : {}) };
+  const givenAs = extra?.givenAs ? { givenAs: extra.givenAs } : {};
+  if (action === 'give') return { reviewerId, verdict: d.verdict, ...reason, ...givenAs };
+  if (action === 'inscribe') return { reviewerId, verdict: d.verdict, ...reason, source: d.source, ...receivedOnParam(d, extra?.today), ...givenAs };
+  return { reviewerId, verdict: d.verdict, ...reason, cause: d.cause, ...(inscribed && normalizeReviewText(d.source) !== '' ? { source: d.source } : {}), ...(inscribed ? receivedOnParam(d, extra?.today) : {}), ...givenAs };
 }
+
+export interface VisaExtra {
+  today: string;
+  givenAs?: VisaStanding | undefined;
+}
+
+/** Jour qui compte pour le relevé envoyé : la date du visa reçu dite (autre qu'aujourd'hui), sinon aujourd'hui. */
+export const standingDay = (action: VisaAction, d: VisaDraft, inscribed: boolean, today: string): string =>
+  (action === 'inscribe' || (action === 'change' && inscribed)) && d.receivedOn ? d.receivedOn : today;
 
 /** Comptes proposés comme relecteurs : les personnes de l'écran qui ont un compte (leur nom seul ; rien de leurs droits). */
 export const accountChoices = (people: readonly PersonChoice[] | null): { accountId: string; name: string }[] =>
