@@ -438,8 +438,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // saisit que des choix (version, relecteurs, date) ; un visa saisit son motif, la cause d'un changement, la source d'un visa reçu.
   'docReview.open': create('dueOn'),
   'docReview.giveVisa': create('reason'),
-  'docReview.changeVisa': create('reason', 'cause', 'source'),
-  'docReview.inscribeVisa': create('reason', 'source'),
+  'docReview.changeVisa': create('reason', 'cause', 'source', 'receivedOn'),
+  'docReview.inscribeVisa': create('reason', 'source', 'receivedOn'),
   'docReview.close': none(),
   'docReview.withdraw': none(),
   /* ------------------------------------------------------------ Fin du bloc BAO-21 */
