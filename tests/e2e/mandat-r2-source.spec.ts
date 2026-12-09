@@ -207,7 +207,7 @@ test('(b) RD-3a : clôture d’une réunion enregistrée, un clic transcrit et r
     await expect(r1.getByText('Corrections non enregistrées')).toHaveCount(0);
     await block.getByRole('button', { name: 'Transcrire et préparer le brouillon' }).click();
     await expect(block.locator('[data-step="transcription"]')).toContainText('Transcription : faite (version 1)', { timeout: 60_000 });
-    await expect(block.locator('[data-step="draft"]')).toContainText(/Brouillon : régénéré avec le texte parlé à \d\d:\d\d ; vos corrections enregistrées sont gardées/, { timeout: 30_000 });
+    await expect(block.locator('[data-step="draft"]')).toContainText(/Brouillon : régénéré à \d\d:\d\d, avec le texte parlé ; vos corrections enregistrées sont gardées/, { timeout: 30_000 });
     await expect(block.locator('[data-step="marks"]')).toContainText(/posé par la séance/);
     await expect(r1.getByRole('textbox', { name: 'Participants' })).toHaveValue('Claire, Marie Martin (corrigé à la main)');
     await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Texte parlé :/);
@@ -234,10 +234,12 @@ test('(c) panne : application fermée pendant la transcription → au retour « 
     await openMeeting(page, 'Partenariat', 'R-1');
     const r1 = await record(page, meeting.id);
     await close(page, meeting.id);
-    await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-    const block = r1.locator('[data-minutes-processing]');
+    // Départ par le bouton du bandeau de clôture : l'onglet « Compte rendu » s'ouvre, le focus est sur le titre du bloc (R6).
     writeFileSync(hold, 'le moteur factice attend');
-    await block.getByRole('button', { name: 'Transcrire et préparer le brouillon' }).click();
+    await r1.locator('[data-closure-prompt]').getByRole('button', { name: 'Transcrire et préparer le brouillon' }).click();
+    await expect(r1.getByRole('tab', { name: 'Compte rendu' })).toHaveAttribute('aria-selected', 'true');
+    const block = r1.locator('[data-minutes-processing]');
+    await expect(block.getByRole('heading', { name: 'Préparer le compte rendu' })).toBeFocused();
     await expect(block.locator('[data-step="transcription"]')).toContainText(/Transcription : en cours/, { timeout: 30_000 });
     await expect(block.getByRole('button', { name: 'Annuler la transcription' })).toBeVisible();
     await page.waitForTimeout(1_000);
@@ -265,7 +267,7 @@ test('(c) panne : application fermée pendant la transcription → au retour « 
     rmSync(hold, { force: true });
     await block2.getByRole('button', { name: 'Relancer' }).click();
     await expect(block2.locator('[data-step="transcription"]')).toContainText('Transcription : faite (version 1)', { timeout: 60_000 });
-    await expect(block2.locator('[data-step="draft"]')).toContainText(/Brouillon : régénéré avec le texte parlé/, { timeout: 30_000 });
+    await expect(block2.locator('[data-step="draft"]')).toContainText(/Brouillon : régénéré à \d\d:\d\d, avec le texte parlé/, { timeout: 30_000 });
   } finally {
     rmSync(hold, { force: true });
     await app.close().catch(() => undefined);
