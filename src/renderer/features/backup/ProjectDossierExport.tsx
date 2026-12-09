@@ -20,7 +20,7 @@ import { decisionFor } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { cancelledMessage, isCancelled } from './common';
+import { OperationProgress, cancelledMessage, isCancelled, useBackupProgress } from './common';
 import { passwordOk } from './password';
 
 export const DOSSIER_METHOD = 'backup.exportProjectDossier' as const;
@@ -53,7 +53,7 @@ export function dossierSaveRequest(projectName: string, plain: boolean, now: Dat
 /** Phrase du résultat : forme, nombres, puis pièces manquantes, différentes ou non vérifiées. */
 export function dossierResultText(r: ProjectDossierResult): string {
   const c = r.counts;
-  const head = `Dossier exporté (${r.encrypted ? 'chiffré' : 'en clair'}) : ${plural(c.documents, 'document', 'documents')}, ${plural(c.versions, 'version', 'versions')}, ${plural(c.pieces, 'pièce', 'pièces')}, ${plural(c.visas, 'visa', 'visas')}, ${plural(c.events, 'événement', 'événements')}.`;
+  const head = `Dossier exporté (${r.encrypted ? 'chiffré' : 'en clair'}) : ${plural(c.documents, 'document', 'documents')}, ${plural(c.versions, 'version', 'versions')}, ${plural(c.pieces, 'pièce', 'pièces')}, ${c.attachments ? `${plural(c.attachments, 'pièce jointe', 'pièces jointes')}, ` : ''}${plural(c.visas, 'visa', 'visas')}, ${plural(c.events, 'événement', 'événements')}.`;
   const issues = [
     c.missing > 0 ? plural(c.missing, 'pièce introuvable', 'pièces introuvables') : null,
     c.altered > 0 ? `${plural(c.altered, 'pièce', 'pièces')} d’un autre contenu` : null,
@@ -76,11 +76,15 @@ export function ProjectDossierExport({ busy }: { busy: boolean }) {
   return <ProjectDossierCard busy={busy} account={d.account} />;
 }
 
-export function ProjectDossierCard({ busy, account }: { busy: boolean; account: AccountPin }) {
+/**
+ * Formulaire de l'export. `fixed` (raccourci de la fiche du projet, s36a2) : projet déjà choisi, la liste n'est pas montrée, et
+ * la progression s'affiche dans la fenêtre (l'écran « Sauvegarde et restauration » a la sienne).
+ */
+export function ProjectDossierCard({ busy, account, fixed }: { busy: boolean; account: AccountPin; fixed?: { id: string; name: string } }) {
   const toast = useToast();
-  const projects = useQuery(() => call('projects.list'), [], (n) => n.some((x) => x.entityKind === 'project'));
-  const choices = dossierProjectChoices(projects.data as ProjectSummary[] | undefined);
-  const [projectId, setProjectId] = useState('');
+  const projects = useQuery(() => (fixed ? Promise.resolve([]) : call('projects.list')), [fixed?.id ?? ''], (n) => n.some((x) => x.entityKind === 'project'));
+  const choices = fixed ? [fixed] : dossierProjectChoices(projects.data as ProjectSummary[] | undefined);
+  const [projectId, setProjectId] = useState(fixed?.id ?? '');
   const [plain, setPlain] = useState(false);
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
@@ -90,6 +94,7 @@ export function ProjectDossierCard({ busy, account }: { busy: boolean; account: 
   const [result, setResult] = useState<ProjectDossierResult | null>(null);
   const chosen = choices.find((p) => p.id === projectId) ?? null;
   const active = busy || running;
+  const progress = useBackupProgress(!!fixed && running);
 
   const run = async (asPlain: boolean) => {
     if (!chosen) return;
@@ -125,17 +130,23 @@ export function ProjectDossierCard({ busy, account }: { busy: boolean; account: 
       </p>
       <ErrorBanner error={projects.error} />
       <ErrorBanner error={error} title={error ? 'Le dossier n’a pas été exporté' : undefined} />
-      <div className="form-field">
-        <label htmlFor="backup-dossier-project">Projet</label>
-        <select id="backup-dossier-project" value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={active}>
-          <option value="">Choisir un projet…</option>
-          {choices.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      {fixed ? (
+        <p data-testid="backup-dossier-fixed">
+          Projet : <strong>{fixed.name}</strong>
+        </p>
+      ) : (
+        <div className="form-field">
+          <label htmlFor="backup-dossier-project">Projet</label>
+          <select id="backup-dossier-project" value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={active}>
+            <option value="">Choisir un projet…</option>
+            {choices.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <fieldset className="form-field">
         <legend>Forme du dossier</legend>
         <label className="checkbox">
@@ -180,6 +191,7 @@ export function ProjectDossierCard({ busy, account }: { busy: boolean; account: 
           Exporter le dossier en clair…
         </Button>
       )}
+      {fixed && running && <OperationProgress label="Export du dossier" progress={progress} />}
       {result && (
         <p className="banner banner-info" role="status" data-testid="backup-dossier-result">
           {dossierResultText(result)}
@@ -211,6 +223,38 @@ export function DossierPlainWarning({ busy, onCancel, onConfirm }: { busy: boole
         Si l’application s’arrête brutalement pendant l’écriture, un fichier temporaire en clair dont le nom finit par « .project-os-tmp » peut rester dans le
         dossier choisi : supprimez-le.
       </p>
+    </Modal>
+  );
+}
+
+/** Le raccourci est montré : projet ni copie partielle ni à la corbeille (le service les refuse aussi). */
+export const dossierShortcutShown = (project: { copy?: unknown; deletedAt?: string | null }): boolean => !project.copy && !project.deletedAt;
+
+/**
+ * Raccourci de la fiche du projet (s36a2) : **Exporter le dossier du projet…**, près de « Clôturer ». Montré seulement avec le
+ * droit (`backup.exportProjectDossier`, lu sans trace par `decisionFor`) ; ouvre la même fenêtre que la carte de « Sauvegarde et
+ * restauration », projet déjà choisi.
+ */
+export function ProjectDossierShortcut({ project }: { project: { id: string; name: string; copy?: unknown; deletedAt?: string | null } }) {
+  const access = useQuery(() => decisionFor(DOSSIER_METHOD), [DOSSIER_METHOD], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
+  const d = access.data as { permission?: string; account?: AccountPin } | undefined;
+  const [open, setOpen] = useState(false);
+  if (d?.permission !== 'yes' || !dossierShortcutShown(project)) return null;
+  return (
+    <section className="card" aria-labelledby="project-dossier-shortcut" data-testid="project-dossier-shortcut">
+      <h3 id="project-dossier-shortcut">Dossier du projet</h3>
+      <p className="muted small">Archive à remettre à un auditeur : documents et toutes leurs versions, pièces jointes, visas, journal, index lisible sans Project OS.</p>
+      <Button onClick={() => setOpen(true)}>Exporter le dossier du projet…</Button>
+      {open && <ProjectDossierDialog project={{ id: project.id, name: project.name }} account={d.account} onClose={() => setOpen(false)} />}
+    </section>
+  );
+}
+
+/** Fenêtre de l'export, projet déjà choisi (raccourci de la fiche). */
+export function ProjectDossierDialog({ project, account, onClose }: { project: { id: string; name: string }; account: AccountPin; onClose: () => void }) {
+  return (
+    <Modal title="Exporter le dossier du projet" onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>
+      <ProjectDossierCard busy={false} account={account} fixed={project} />
     </Modal>
   );
 }
