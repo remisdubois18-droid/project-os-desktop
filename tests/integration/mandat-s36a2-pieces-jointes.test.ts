@@ -54,7 +54,8 @@ describe('s36a2 : pièces jointes des cartes et des réunions dans le dossier', 
     const att = await call('meetings.addAttachment', { meetingId: seed.items.meeting, sourcePath: planFile });
     // Colonne du lien d'accès (r3-avant) simulée dans la base de l'essai, avec un lien qui porte un code.
     const db = app.requireSession().db;
-    db.exec('ALTER TABLE meeting_details ADD COLUMN access_link TEXT');
+    // Colonne créée seulement si elle manque : sur l'assemblage, r3-avant l'ajoute par migration (R5).
+    if (!db.all<{ name: string }>('PRAGMA table_info(meeting_details)').some((c) => c.name === 'access_link')) db.exec('ALTER TABLE meeting_details ADD COLUMN access_link TEXT');
     db.run('UPDATE meeting_details SET access_link = ? WHERE meeting_id = ?', `https://visio.exemple/salle?${CODE}`, seed.items.meeting);
     expect(sql<{ n: number }>(app, 'SELECT count(*) AS n FROM meeting_details WHERE access_link IS NOT NULL')[0]!.n).toBe(1);
     const cardRow = sql<{ relative_path: string; sha256: string; file_name: string }>(app, 'SELECT relative_path, sha256, file_name FROM card_files WHERE project_id = ?', seed.projectId)[0]!;
@@ -95,7 +96,7 @@ describe('s36a2 : pièces jointes des cartes et des réunions dans le dossier', 
     const callB = b.call.bind(b) as Call;
     const dir = join(env.root, 'bureau-B', 'Dossier');
     mkdirSync(join(env.root, 'bureau-B'));
-    const r = await callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: { kind: 'directory', destination: dir } });
+    const r = await callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: 'directory', destination: dir });
     expect(r.counts).toMatchObject({ conforming: 4, altered: 0, missing: 0 });
     expect(sha(readFileSync(join(dir, ...meeting.entry!.split('/'))))).toBe(att.sha256);
 
