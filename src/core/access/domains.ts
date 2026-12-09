@@ -190,7 +190,7 @@ export const GRID_CAPABILITY_PLACES: Readonly<Partial<Record<GridPlaceKey, reado
   ],
   'enregistrements:edit': [
     'recordingShares.preview', 'recordingShares.publish', 'recordingShares.purge', 'recordingShares.requestGrant', 'recordingShares.stop', 'recordings.abortCapture',
-    'recordings.appendCapture', 'recordings.correctTranscript', 'recordings.importAudio', 'recordings.pauseCapture', 'recordings.recordConsent', 'recordings.recoverCapture',
+    'recordings.appendCapture', 'recordings.correctTranscript', 'recordings.importAudio', 'recordings.importTranscript', 'recordings.pauseCapture', 'recordings.recordConsent', 'recordings.recoverCapture',
     'recordings.resumeCapture', 'recordings.startCapture', 'recordings.stopCapture', 'recordings.transcribe',
   ],
   'documents:view': [

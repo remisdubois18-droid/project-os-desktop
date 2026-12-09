@@ -429,6 +429,8 @@ export class RecordingShareService {
    * type MIME et nom du fichier pour le lecteur) puis octets bruts.
    */
   private async audioEnvelopeOf(rec: LocalRecording): Promise<Uint8Array> {
+    // Transcription importée (RD-1e) : aucune ligne de son, chemin vide ; rien n'est partagé (même refus que les autres chemins du son).
+    if (rec.file_path === '') throw new PosError('VALIDATION', 'Cette source est une transcription importée : elle n’a pas de son.');
     if (rec.audio_deleted_at) throw new PosError('CONFLICT', 'L’audio de cet enregistrement a été supprimé (conservation) : rien n’est partagé.');
     if (rec.size > RECORDING_SHARE_AUDIO_MAX_BYTES) {
       throw shareRefusal('too_large', 'VALIDATION', `Audio trop volumineux pour être partagé (limite : ${RECORDING_SHARE_AUDIO_MAX_BYTES} octets utiles).`);
