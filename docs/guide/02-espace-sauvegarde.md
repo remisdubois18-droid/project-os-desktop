@@ -392,7 +392,8 @@ le nom finit par « .project-os-tmp » peut rester dans le dossier choisi : supp
 
 Pour lire un dossier reçu (`.posdossier` chiffré ou `.zip` en clair) et vérifier qu’aucune pièce n’a changé depuis
 l’export. Menu **Sauvegarde et restauration**, carte **Ouvrir un dossier exporté**, bouton **Ouvrir un dossier
-exporté…**. La fenêtre ne lit ni n’écrit rien dans l’espace.
+exporté…**. La fenêtre ne lit ni n’écrit rien dans l’espace. Sur un poste sans espace ouvert, le même bouton est à
+l’accueil, sous « Autres façons de commencer ».
 
 1. **Choisir le fichier du dossier…** ; pour un `.posdossier`, saisissez le **mot de passe du dossier**. Un mot de passe
    faux est refusé (« Mot de passe incorrect ou fichier modifié/endommagé ») et rien n’est écrit.
@@ -411,6 +412,10 @@ exporté…**. La fenêtre ne lit ni n’écrit rien dans l’espace.
    rappelées (l’index les nomme) ; un fichier inattendu dans l’archive est compté, jamais extrait.
 
 **Annuler** (barre de progression) arrête la lecture sans rien laisser. Examiner ou restaurer un `.posdossier` comme
-une sauvegarde est refusé : le message dit que c’est le dossier d’un projet. Limite : l’empreinte prouve qu’une pièce
+une sauvegarde est refusé : le message dit que c’est le dossier d’un projet. Avant toute lecture, la taille est
+contrôlée : un dossier qui se déclare démesuré, ou qui ne tient pas dans la place libre, est refusé sans rien écrire ;
+une pièce d’une autre taille que celle de l’export est dite altérée sans être extraite. Une pièce altérée de même taille
+est extraite à côté des autres, sans marque dans le dossier extrait : seul le résultat de la fenêtre la nomme. Limite :
+l’empreinte prouve qu’une pièce
 n’a pas changé depuis l’export, pas qui a exporté le dossier (`dossier.json` n’est pas signé) ; l’index et le journal
 eux-mêmes ne sont pas couverts par une empreinte.
