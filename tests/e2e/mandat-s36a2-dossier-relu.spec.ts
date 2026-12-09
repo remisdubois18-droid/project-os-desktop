@@ -7,10 +7,10 @@
  * chiffré, résultat « 1 pièce jointe ».
  *
  * Poste B : Marie, **profil neuf**, sans espace ouvert (accueil). Le dossier chiffré est relu par l'appel du pont sans espace :
- * mauvais mot de passe refusé, rien d'écrit ; bon mot de passe : 3 pièces conformes. Puis, dans un espace neuf du poste B
- * (l'entrée de l'accueil est un passage demandé à la coordination), **Sauvegarde et restauration** → **Ouvrir un dossier
- * exporté…** : mot de passe faux (refus clair, rien d'écrit), puis bon mot de passe → dossier extrait, `index.html` lu (pièce jointe
- * nommée). **Relance** de l'application au milieu, puis panne : une archive dont une pièce a été remplacée après l'export →
+ * mauvais mot de passe refusé, rien d'écrit ; bon mot de passe : 3 pièces conformes. Puis, toujours sans espace, l'accueil →
+ * « Autres façons de commencer » → **Ouvrir un dossier exporté…** : mot de passe faux (refus clair, rien d'écrit), puis bon mot de
+ * passe → dossier extrait, `index.html` lu (pièce jointe nommée). **Relance** de l'application **entre deux opérations** (pas
+ * pendant une extraction : l'annulation au milieu est éprouvée en intégration), puis panne : une archive dont une pièce a été remplacée après l'export →
  * « 2 pièces conformes, 1 altérée, 0 manquante », la pièce est nommée.
  *
  * Limites : poste Windows, Explorateur, Edge (Q12). Accès limité : en V1 sans comptes (D-291 Q25), le raccourci absent sans le
@@ -57,6 +57,13 @@ async function createSpace(page: Page, dir: string, name: string, user: string):
   await page.getByLabel('Votre nom').fill(user);
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
+}
+
+/** Accueil sans espace : « Autres façons de commencer », puis « Ouvrir un dossier exporté… ». */
+async function openFromWelcome(page: Page): Promise<void> {
+  const more = page.locator('[data-welcome-actions]');
+  if (!(await more.evaluate((el) => (el as unknown as { open: boolean }).open))) await more.locator('summary').click();
+  await more.getByRole('button', { name: 'Ouvrir un dossier exporté…' }).click();
 }
 
 /** Copie d'une archive ZIP dont l'entrée `entry` a un autre contenu (lecteur et écrivain ZIP du dépôt). */
@@ -139,11 +146,8 @@ test('dossier relu sur un second poste : raccourci de la fiche, pièce jointe, s
       expect(ok.output.path).toBe(zip);
       expect(await api(page, 'workspace.current')).toBeNull();
 
-      // Fenêtre « Ouvrir un dossier exporté » (carte de « Sauvegarde et restauration », dans un espace neuf du poste B).
-      await createSpace(page, join(b.workspaces, 'Poste de Marie'), 'Poste de Marie', 'Marie');
-      await laterChoice(page);
-      await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
-      await page.getByTestId('backup-dossier-open').getByRole('button', { name: 'Ouvrir un dossier exporté…' }).click();
+      // Fenêtre « Ouvrir un dossier exporté » depuis l'accueil, toujours sans espace (« Autres façons de commencer »).
+      await openFromWelcome(page);
       const dialog = page.getByRole('dialog', { name: 'Ouvrir un dossier exporté' });
       await stubOpen(app, dossier);
       await dialog.getByRole('button', { name: 'Choisir le fichier du dossier…' }).click();
@@ -165,6 +169,7 @@ test('dossier relu sur un second poste : raccourci de la fiche, pièce jointe, s
       expect(index).toContain('Pièces jointes des cartes et des réunions');
       expect(index).toContain('Plan d’accès.pdf');
       expect(readdirSync(bureau).sort()).toEqual(['Dossier Intranet', 'intranet.zip']);
+      expect(await api(page, 'workspace.current')).toBeNull();
     } finally {
       await app.close();
     }
@@ -185,11 +190,10 @@ test('dossier relu sur un second poste : raccourci de la fiche, pièce jointe, s
   {
     const { app, page } = await launch(b);
     try {
-      if (!(await page.locator('.sidebar-ws-name').isVisible().catch(() => false))) await page.getByRole('button', { name: /Poste de Marie/ }).first().click();
-      await expect(page.locator('.sidebar-ws-name')).toHaveText('Poste de Marie');
-      await laterChoice(page);
-      await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
-      await page.getByTestId('backup-dossier-open').getByRole('button', { name: 'Ouvrir un dossier exporté…' }).click();
+      // Relance entre deux opérations : toujours l'accueil, aucun espace ; la carte de « Sauvegarde et restauration » est éprouvée
+      // en unit-web (même fenêtre).
+      expect(await api(page, 'workspace.current')).toBeNull();
+      await openFromWelcome(page);
       const dialog = page.getByRole('dialog', { name: 'Ouvrir un dossier exporté' });
       await stubOpen(app, altere);
       await dialog.getByRole('button', { name: 'Choisir le fichier du dossier…' }).click();
