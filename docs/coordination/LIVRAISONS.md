@@ -37,12 +37,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE (D-293) — ch-rd | `session_01FeHsbiq1ZGrfJxSj3ethqi` | `claude/mandat-ch-rd` | lancée le 2026-12-08 à 13:15:46Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) ; relance 1 le 2026-12-08 à 15:00:37Z (LIV-20261208-D293-RELANCE1) |
 | MANDAT-AUTONOMIE (D-294) — ch-rd-m | `session_01FeHsbhcMWyUMSFHszUVCRg` | `claude/mandat-ch-rd-m` | lancée le 2026-12-08 à 17:11:55Z depuis `7238df1be` (LIV-20261208-LANCE-D294) ; relance 1 le 2026-12-08 à 22:54:49Z (LIV-20261208-CHRDM-RELANCE1) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-CHRDM-INTEG) |
 | MANDAT-AUTONOMIE (défaut) — id-mono | `session_01FeHsbigvPBRKu8X8GBLU78` | `claude/mandat-id-mono` | lancée le 2026-12-08 à 17:12:56Z depuis `cb2e0d41d` (LIV-20261208-LANCE-D294) |
-| MANDAT-AUTONOMIE (vague 6) — x-b1 | `session_01FeHsbj9u7LKtnwLKNdiEJu` | `claude/mandat-x-b1` | lancée le 2026-12-09 à 06:46:59Z depuis `71988ef78` (CH-344 ; LIV-20261209-LANCE-V6) |
-| MANDAT-AUTONOMIE (vague 6) — r1-sources | `session_01FeHsbhE8JwRUGKWTVwy47Z` | `claude/mandat-r1-sources` | lancée le 2026-12-09 à 06:47:01Z depuis `71988ef78` (CH-345 ; LIV-20261209-LANCE-V6) |
-| MANDAT-AUTONOMIE (vague 6) — r1-regen | `session_01FeHsbgwCKEehL7N9st51r4` | `claude/mandat-r1-regen` | lancée le 2026-12-09 à 06:47:03Z depuis `71988ef78` (CH-346 ; LIV-20261209-LANCE-V6) |
-| MANDAT-AUTONOMIE (vague 6) — r1-public | `session_01FeHsbiimkz81zXZkbRd1tH` | `claude/mandat-r1-public` | lancée le 2026-12-09 à 06:47:06Z depuis `71988ef78` (CH-347 ; LIV-20261209-LANCE-V6) |
-| MANDAT-AUTONOMIE (vague 6) — s05 | `session_01FeHsbkg1cy14SPXDHE6YSr` | `claude/mandat-s05` | lancée le 2026-12-09 à 06:47:08Z depuis `71988ef78` (CH-348 ; LIV-20261209-LANCE-V6) |
-| MANDAT-AUTONOMIE (vague 6) — s24a | `session_01FeHsbj7ZDms76ofrDmeoad` | `claude/mandat-s24a` | lancée le 2026-12-09 à 06:47:10Z depuis `71988ef78` (CH-349 ; LIV-20261209-LANCE-V6) |
+| MANDAT-AUTONOMIE (vague 6) — x-b1 | `session_01FeHsbj9u7LKtnwLKNdiEJu` | `claude/mandat-x-b1` | lancée le 2026-12-09 à 06:46:59Z depuis `71988ef78` (CH-344 ; LIV-20261209-LANCE-V6) ; relance 1 le 2026-12-09 à 08:30:16Z (LIV-20261209-V6-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
+| MANDAT-AUTONOMIE (vague 6) — r1-sources | `session_01FeHsbhE8JwRUGKWTVwy47Z` | `claude/mandat-r1-sources` | lancée le 2026-12-09 à 06:47:01Z depuis `71988ef78` (CH-345 ; LIV-20261209-LANCE-V6) ; relance 1 le 2026-12-09 à 08:35:52Z (LIV-20261209-V6-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
+| MANDAT-AUTONOMIE (vague 6) — r1-regen | `session_01FeHsbgwCKEehL7N9st51r4` | `claude/mandat-r1-regen` | lancée le 2026-12-09 à 06:47:03Z depuis `71988ef78` (CH-346 ; LIV-20261209-LANCE-V6) ; relance 1 le 2026-12-09 vers 08:36Z (LIV-20261209-V6-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
+| MANDAT-AUTONOMIE (vague 6) — r1-public | `session_01FeHsbiimkz81zXZkbRd1tH` | `claude/mandat-r1-public` | lancée le 2026-12-09 à 06:47:06Z depuis `71988ef78` (CH-347 ; LIV-20261209-LANCE-V6) ; relance 1 le 2026-12-09 à 08:32:04Z (LIV-20261209-V6-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
+| MANDAT-AUTONOMIE (vague 6) — s05 | `session_01FeHsbkg1cy14SPXDHE6YSr` | `claude/mandat-s05` | lancée le 2026-12-09 à 06:47:08Z depuis `71988ef78` (CH-348 ; LIV-20261209-LANCE-V6) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
+| MANDAT-AUTONOMIE (vague 6) — s24a | `session_01FeHsbj7ZDms76ofrDmeoad` | `claude/mandat-s24a` | lancée le 2026-12-09 à 06:47:10Z depuis `71988ef78` (CH-349 ; LIV-20261209-LANCE-V6) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
 
 ## Registre
 
@@ -2419,3 +2419,11 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   `meetings/index.ts:111` accepté, CH-346).
 - Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : x-b1 08:30:16Z, r1-public 08:32:04Z,
   r1-sources 08:35:52Z, r1-regen vers 08:36Z. Aucun incident.
+
+2026-12-09 — **LIV-20261209-V6-INTEG — Mandat D-288 : vague 6 intégrée (CH-344 à CH-349)**.
+- Relances 1 de x-b1, r1-sources, r1-regen et r1-public relues par la coordination : conformes. Six branches assemblées sur `integ-v7`
+  avec les passages de la coordination (`54b863201`, `b86abccda`).
+- Vérification complète sur `54b863201` : typecheck 0, frontières conformes, aucun chevauchement ; unitaires 11 478, unit-web 5 127,
+  intégration 10 328 réussis ; e2e 609 réussis, 3 ignorés ; trois échecs : deux listes fermées sans `recordings.importTranscript`
+  (corrigées, 9 fichiers rejoués, 158 réussis) et `w3-3-reunion-assistee` (antérieur, reproduit sur `9c3aaf75a`, cause B-1 ; attente
+  mise à jour, 2 sur 2). Fusion en avance rapide dans `claude/mandat-autonomie-cp`. Aucun incident.
