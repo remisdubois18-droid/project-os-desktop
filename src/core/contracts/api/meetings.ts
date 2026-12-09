@@ -18,6 +18,7 @@ import type { StateCategory } from '../method';
 import { fileRefSchema } from '../capture';
 import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, revSchema, type ModuleApi } from './common';
 import type { CollectionGap } from './recordings';
+import { RICH_LINK_MAX, safeRichLink, type SafeRichLink } from '../../domain/rich-text-links';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.meetings`) */
 
@@ -298,6 +299,12 @@ export interface MeetingDetail {
   produced: Item[];
   minutesDraft: MinutesDraft | null;
   minutesVersions: MinutesVersion[];
+  /**
+   * Mandat D-288, r3-avant (RD-1a), ajout : modalité et lien d'accès (forme normalisée) ; `null` : non précisés (« Non précisé »).
+   * Jamais au compte rendu ni à l'écran public. Les notes privées n'y sont **jamais** (lecture à part, `meetings.privateNotes`).
+   */
+  modality?: MeetingModality | null;
+  accessLink?: string | null;
 }
 
 export const PREPARATION_SECTION_KEYS = [
@@ -335,6 +342,56 @@ export interface Preparation {
 }
 
 /* ------------------------------------------------------------------ Choix du compte rendu (C1) */
+
+/* ------------------------------------------------------------------ Modalité et lien d'accès (mandat D-288, r3-avant, RD-1a) */
+
+/** Modalité d'une réunion : en salle, à distance (dans l'outil du lien), hybride. `null` : non précisée (réunions existantes). */
+export const MEETING_MODALITIES = ['room', 'remote', 'hybrid'] as const;
+export type MeetingModality = (typeof MEETING_MODALITIES)[number];
+export const MEETING_MODALITY_LABELS: Readonly<Record<MeetingModality, string>> = { room: 'En salle', remote: 'À distance', hybrid: 'Hybride' };
+/** Ce que l'écran dit d'une réunion sans modalité (toute réunion planifiée avant r3-avant). */
+export const MEETING_MODALITY_UNSET = 'Non précisé';
+export const meetingModalityLabel = (m: MeetingModality | null | undefined): string => (m ? MEETING_MODALITY_LABELS[m] : MEETING_MODALITY_UNSET);
+/** Refus d'un lien d'accès, dit en clair. */
+export const MEETING_ACCESS_LINK_REFUSAL = 'Ce lien d’accès ne peut pas être gardé : seules les adresses https:// et http:// sont permises (lien Teams, Zoom ou Meet collé).';
+
+/**
+ * Lien d'accès d'une réunion (lien Teams, Zoom ou Meet collé), jugé par la **règle unique** des liens (`safeRichLink`, D-258) :
+ * adresses web seulement (un courriel n'est pas un lien de réunion). Forme gardée : la forme normalisée (`href`). `null` : refusé.
+ * Le lien peut porter un code de réunion : jamais au compte rendu, à l'écran public, au Journal, ni dans l'export anonymisé.
+ */
+export function meetingAccessLink(raw: string): SafeRichLink | null {
+  const link = safeRichLink(raw);
+  return link && link.kind === 'web' ? link : null;
+}
+
+/**
+ * Modalité et lien d'accès gardés, rendus par `meetings.setAccess` (relance 1, R1 : jamais le détail complet, qui en espace d'équipe
+ * passe par la réduction du contrôle d'accès ; l'écran relit la réunion).
+ */
+export interface MeetingAccess {
+  modality: MeetingModality | null;
+  accessLink: string | null;
+}
+
+/* ------------------------------------------------------------------ Notes privées (mandat D-288, r3-avant, RD-2g, D-299) */
+
+/** Longueur maximale d'une note privée (même borne que les notes générales). */
+export const PRIVATE_NOTE_MAX = 100_000;
+
+/**
+ * Notes privées de l'animateur pour une réunion, **propres à ce poste** (table `meeting_private_notes`) : lues à part
+ * (`meetings.privateNotes`), jamais dans `meetings.get`, le brouillon, les versions publiées et leurs exports, l'empreinte,
+ * le Journal, la réplication, le fichier ou le dossier du projet, les exports de données, la recherche ni une demande à l'IA.
+ */
+export interface MeetingPrivateNotes {
+  /** Faux en espace d'équipe (hors V1) : notes privées indisponibles, rien n'est montré ni écrit. */
+  available: boolean;
+  /** Note privée générale ; `''` sans note. */
+  general: string;
+  /** Notes privées par point de l'ordre du jour (points sans note absents), dans l'ordre du jour. */
+  points: { agendaId: string; text: string }[];
+}
 
 /** Comment préparer le compte rendu : `notes` (gabarit actuel), `transcription` (texte parlé classé par point), `ia` (gabarit et résumé d'une IA, vide jusqu'à un geste). */
 export const MINUTES_MODES = ['notes', 'transcription', 'ia'] as const;
@@ -456,9 +513,29 @@ export const meetingsParams = {
      * sur `phase`, rien d'écrit.
      */
     phase: z.string().min(1).max(200).nullable().optional(),
+    /**
+     * Mandat D-288, r3-avant (RD-1a), ajout facultatif : modalité et lien d'accès, gardés dans la même transaction. Le lien est
+     * jugé par `meetingAccessLink` (règle unique `safeRichLink`, adresses web) : refusé → `VALIDATION`, rien d'écrit.
+     */
+    modality: z.enum(MEETING_MODALITIES).optional(),
+    accessLink: z.string().trim().max(RICH_LINK_MAX).optional(),
   }),
   'meetings.setMeetingType': z.strictObject({ meetingId: idSchema, meetingType: z.string().min(1).max(64) }),
   'meetings.updateNotes': z.strictObject({ meetingId: idSchema, generalNotes: text(100_000) }),
+  /**
+   * Mandat D-288, r3-avant (RD-1a), ajout : modalité et lien d'accès de la réunion (`null` : non précisé, ou retiré). Lien jugé
+   * par `meetingAccessLink` ; refusé → `VALIDATION`, rien d'écrit. Au Journal : la modalité seulement, jamais le lien (il peut
+   * porter un code de réunion). Rien d'écrit si rien ne change. Rend `MeetingAccess` (jamais le détail complet).
+   */
+  'meetings.setAccess': z.strictObject({ meetingId: idSchema, modality: z.enum(MEETING_MODALITIES).nullable(), accessLink: z.string().trim().max(RICH_LINK_MAX).nullable() }),
+  /**
+   * Mandat D-288, r3-avant (RD-2g, D-299), ajout : note privée de l'animateur (`agendaId` nul : note générale ; texte vide : note
+   * retirée). Propre au poste, **non captée**, aucun événement du Journal. Refusée dans un projet clôturé, pour une réunion annulée,
+   * pour un point d'une autre réunion, et en espace d'équipe (hors V1 : notes privées indisponibles).
+   */
+  'meetings.savePrivateNotes': z.strictObject({ meetingId: idSchema, agendaId: idSchema.nullable(), text: z.string().max(PRIVATE_NOTE_MAX) }),
+  /** Mandat D-288, r3-avant (RD-2g), ajout : lecture à part des notes privées de ce poste (vide en espace d'équipe). */
+  'meetings.privateNotes': z.strictObject({ meetingId: idSchema }),
 
   'meetings.preparation': z.strictObject({ meetingId: idSchema }),
   'meetings.addAgendaPoint': z.strictObject({
@@ -671,6 +748,9 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.schedule': MeetingDetail;
   'meetings.setMeetingType': MeetingDetail;
   'meetings.updateNotes': MeetingDetail;
+  'meetings.setAccess': MeetingAccess;
+  'meetings.savePrivateNotes': MeetingPrivateNotes;
+  'meetings.privateNotes': MeetingPrivateNotes;
   'meetings.preparation': Preparation;
   'meetings.addAgendaPoint': AgendaPoint;
   'meetings.updateAgendaPoint': AgendaPoint;
