@@ -7,6 +7,7 @@ import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '.
 import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
 import { ProjectDossierExport } from './ProjectDossierExport';
+import { passwordOk } from './password';
 import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, missingBackupActionsText, useBackupAccess, useBackupProgress, useMarkBackupPageShown, useScheduleAccess } from './common';
 import './backup.css';
 
@@ -441,7 +442,6 @@ export function BackupPage() {
   useMarkBackupPageShown();
   const running = !!busy || !!progress;
 
-  const passwordOk = (pw: string, pw2: string) => pw.length >= 8 && pw === pw2;
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);

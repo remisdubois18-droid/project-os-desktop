@@ -19,6 +19,7 @@ import type { DocReviewList } from '../../../core/contracts/api/docReviews';
 import type { DocumentSummary } from '../../../core/contracts/api/documents';
 import type { Change } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { fsErrorMessage } from '../../../core/backup/errors';
 import {
   DOSSIER_ENTRIES,
   DOSSIER_FORMAT,
@@ -28,6 +29,7 @@ import {
   dossierJournalCsv,
   dossierNotCarriedLines,
   dossierReadme,
+  isDossierEntryName,
   documentFolders,
   pieceCopied,
   pieceEntryName,
@@ -43,8 +45,8 @@ import { CIRCUIT_STATES, type CircuitState } from '../../../core/doc-reviews';
 import { lstatOrNull } from '../../util/ancestry';
 import { streamExportFile, type ExportTarget } from '../../util/export-target';
 import { parseJson } from '../../util/json';
-import { fileStateOf } from '../../util/managed-file';
 import { DOCUMENTS_FILES_PREFIX, documentsFolderOf, resolveDocumentPath } from '../../workspace/integrity';
+import { stateBeforeHash } from '../../workspace/shared-documents-diagnostic';
 import type { WorkspaceSession } from '../../workspace/session';
 import { collectProject } from '../projectfile/select';
 import type { ModuleContext } from '../types';
@@ -85,30 +87,14 @@ interface PlannedPiece {
 }
 
 /**
- * État d'une pièce **avant** sa lecture, sans suivre de lien (règles de x-b1, `shared-documents-diagnostic.ts`) : chaque dossier
- * du chemin depuis sa racine (dossier partagé ou dossier de l'espace) est relevé par `lstatOrNull` — absent : `missing` ; lien
- * (jonction) ou illisible : `unverified` ; la pièce elle-même par `fileStateOf` — absente : `missing` ; lien, autre chose qu'un
- * fichier, accès refusé : `unverified` ; autre taille : `altered` (non lue). Sinon, une ouverture en lecture est essayée (accès
- * refusé, verrou : `unverified`) et la pièce est à copier (`null`).
+ * État d'une pièce **avant** sa lecture, sans suivre de lien : la règle de x-b1 (`stateBeforeHash`, diagnostic des pièces après
+ * restauration), avec la racine de la pièce (dossier partagé, ou dossier de l'espace avec le préfixe vide). Puis une ouverture
+ * d'essai : `unverified` si elle échoue, `altered` si la taille relue sur le descripteur diffère ; sinon la pièce est à copier
+ * (`null`).
  */
 function pieceStateBeforeCopy(root: string, rootPrefix: string, relativePath: string, absolutePath: string, size: number): DossierPieceState | null {
-  const segments = relativePath.slice(rootPrefix.length).split('/').filter(Boolean);
-  let dir = root;
-  for (const segment of segments.slice(0, -1)) {
-    dir = `${dir}/${segment}`;
-    let st;
-    try {
-      st = lstatOrNull(dir);
-    } catch {
-      return 'unverified';
-    }
-    if (st === null) return 'missing';
-    if (st.isSymbolicLink() || !st.isDirectory()) return 'unverified';
-  }
-  const { state } = fileStateOf(size, absolutePath);
-  if (state === 'missing') return 'missing';
-  if (state === 'inaccessible') return 'unverified';
-  if (state === 'modified') return 'altered';
+  const before = stateBeforeHash(root, relativePath, absolutePath, size, rootPrefix);
+  if (before !== null) return before;
   // Ouverture d'essai sans suivre de lien là où le système l'offre (`O_NOFOLLOW`, absent sous Windows) : un lien posé depuis le
   // relevé est refusé ; le descripteur doit désigner un fichier ordinaire de la taille enregistrée.
   let fd: number;
@@ -171,7 +157,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   const detail = await ctx.app.call('projects.get', { id: projectId });
   const project = detail.project;
   if (project.copy) {
-    throw new PosError('VALIDATION', 'Une copie partielle reçue du point se consulte seulement : son dossier ne s’exporte pas depuis ce poste.', { projectId });
+    throw new PosError('VALIDATION', 'Ce projet est une copie partielle en lecture seule : son dossier ne s’exporte pas depuis ce poste.', { projectId });
   }
   if (project.deletedAt) {
     throw new PosError('VALIDATION', 'Ce projet est à la corbeille : restaurez-le avant d’exporter son dossier.', { projectId });
@@ -300,9 +286,18 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   let doneBytes = 0;
   const failure = 'Le dossier du projet n’a pas pu être écrit.';
   const written = await streamExportFile(target, failure, async (temp) => {
+    try {
+      await writeArchive(temp);
+    } catch (e) {
+      throw explainDestinationFailure(e, failure);
+    }
+  });
+  async function writeArchive(temp: string): Promise<void> {
     const writer = new StreamZipWriter(temp, password !== null ? { sink: new PosencSink(temp, new PosencEncryptor({ kind: 'dossier', password })) } : {});
     try {
       const drive = async (name: string, source: EntrySource, onChunk?: (c: Buffer) => void) => {
+        // Garde de production : jamais une entrée hors de la règle des noms (ASCII, sûre, sans nom réservé, longueur bornée).
+        if (!isDossierEntryName(name)) throw new PosError('INTERNAL', 'Le dossier du projet n’a pas été écrit : nom d’entrée non conforme.', { entry: name });
         const gen = writer.add(name, source, now, onChunk);
         for (;;) {
           const r = gen.next();
@@ -332,7 +327,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         try {
           await drive(p.entry, { kind: 'file', path: p.absolutePath, size: p.size }, (c) => hash.update(c));
         } catch (e) {
-          if (PosError.is(e) && e.code === 'CANCELLED') throw e;
+          // Panne de la destination (disque plein, clé retirée) : l'erreur reste celle de l'écriture, dite plus bas.
+          if (!isPieceReadError(e)) throw e;
           // Lecture interrompue au milieu d'une pièce (partage coupé, fichier changé pendant la copie) : l'entrée est déjà commencée
           // dans l'archive écrite en flux ; rien n'est gardé, la phrase le dit pour le dossier.
           throw new PosError('VALIDATION', `La pièce « ${p.fileName} » (version ${p.version}) a changé ou est devenue illisible pendant l’écriture du dossier : rien n’a été écrit. Recommencez l’export.`, { entry: p.entry });
@@ -343,7 +339,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
       throwIfAborted(ctl);
 
       progress(DOSSIER_PHASES.journal, 0, 0, DOSSIER_ENTRIES.journal);
-      const kindLabel = (k: string) => ENTITY_KIND_LABELS[k] ?? k;
+      // Genre inconnu de cette version : un mot, jamais la clé technique (le code de l'action reste dans sa colonne).
+      const kindLabel = (k: string) => ENTITY_KIND_LABELS[k] ?? 'Autre élément';
       // Élément d'un événement : référence et titre de l'objet collecté (« A-3 Réserver le camion »), sinon rien.
       const subject = (ev: DossierEvent) => {
         const it = items.get(ev.entityId);
@@ -364,7 +361,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
             return {
               version: p.version,
               createdAt: String(v.created_at),
-              createdBy: actorNames.get(String(v.created_by)) ?? String(v.created_by),
+              createdBy: actorNames.get(String(v.created_by)) ?? 'personne inconnue',
               source: String(v.source),
               note: str(v.note),
               fileName: p.fileName,
@@ -437,7 +434,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
     } finally {
       writer.close();
     }
-  });
+  }
 
   const count = (st: DossierPieceState) => pieces.filter((p) => p.state === st).length;
   return {
@@ -460,4 +457,26 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
     },
     notCarried,
   };
+}
+
+/**
+ * Vrai pour une erreur de **lecture d'une pièce** pendant sa copie : refus de `StreamZipWriter` (fichier changé pendant la lecture)
+ * ou erreur du système à l'ouverture ou à la lecture du fichier source. Une erreur d'écriture de l'archive (`write`, `fsync`) n'en
+ * est pas une : elle concerne la destination.
+ */
+function isPieceReadError(e: unknown): boolean {
+  if (PosError.is(e)) return e.code !== 'CANCELLED';
+  const syscall = (e as { syscall?: unknown } | null)?.syscall;
+  return syscall === 'open' || syscall === 'read' || syscall === 'fstat';
+}
+
+/**
+ * Panne de la destination (disque plein, quota, support en lecture seule, clé retirée) : message de l'échec suivi de la cause
+ * connue (`fsErrorMessage`), comme l'export des données ; autre erreur : inchangée (`streamExportFile` la rend avec `failure`).
+ */
+function explainDestinationFailure(e: unknown, failure: string): unknown {
+  if (PosError.is(e)) return e;
+  const code = (e as NodeJS.ErrnoException | undefined)?.code;
+  const known = fsErrorMessage(code);
+  return known ? new PosError('VALIDATION', `${failure} ${known}`, { code, message: e instanceof Error ? e.message : String(e) }) : e;
 }
