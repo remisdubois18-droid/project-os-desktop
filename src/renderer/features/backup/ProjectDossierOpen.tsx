@@ -49,7 +49,7 @@ export function dossierCanOpen(s: { path: string | null; password: string; mode:
 export function dossierOpenParams(path: string, password: string, mode: DossierOpenMode, destination: string | null, overwrite: boolean, encrypted = isEncryptedDossierName(path)) {
   const base = encrypted && password.length > 0 ? { path, password } : { path };
   if (mode === 'check' || destination === null) return base;
-  return mode === 'zip' ? { ...base, output: { kind: 'zip' as const, destination, overwrite } } : { ...base, output: { kind: 'directory' as const, destination } };
+  return mode === 'zip' ? { ...base, output: 'zip' as const, destination, overwrite } : { ...base, output: 'directory' as const, destination };
 }
 
 /** Fenêtre d'enregistrement de la destination (dossier extrait : nouveau nom de dossier ; archive : `.zip`). */
