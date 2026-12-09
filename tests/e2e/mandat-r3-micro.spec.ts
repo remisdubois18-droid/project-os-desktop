@@ -111,7 +111,7 @@ test('test du micro avant le COPIL : sans accord, rien n’est enregistré, arr�
 
     await stopBtn.click();
     await expect(source.locator('[data-mic-test="ended"]')).toBeVisible();
-    await expect(source.locator('[data-mic-test-announce]')).toHaveText('Test du micro terminé : le micro est rendu, rien n’a été enregistré.');
+    await expect(source.locator('[data-mic-test-announce]')).toHaveText('Test du micro terminé : le micro est libéré, rien n’a été enregistré.');
     await expect(startBtn).toBeFocused();
     // Micro rendu : la garde le refuse de nouveau.
     expect(await rawMicrophone(page)).not.toBe('accordé');

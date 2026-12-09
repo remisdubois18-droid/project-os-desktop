@@ -14,7 +14,9 @@ import {
   MIC_LEVEL_SENTENCES,
   MIC_RMS_GOOD,
   MIC_RMS_SILENCE,
+  MIC_DB_FLOOR,
   micLevelOf,
+  micLevelPercent,
   rmsOf,
 } from '../../src/core/recordings/mic-level';
 import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
@@ -51,6 +53,26 @@ describe('r3-micro — niveau du son (règle pure)', () => {
     expect(MIC_LEVEL_SENTENCES.faible).toBe('Niveau faible : rapprochez-vous du micro ou parlez plus fort.');
     expect(MIC_LEVEL_SENTENCES['aucun son']).toBe('Aucun son reçu : vérifiez que le micro est branché et choisi dans les réglages du système.');
     for (const s of [...Object.values(MIC_LEVEL_LABELS), ...Object.values(MIC_LEVEL_SENTENCES)]) expect(s).not.toContain('(s)');
+  });
+});
+
+describe('r3-micro, relance 1 (R2) — échelle de la barre en dBFS, de −60 à 0', () => {
+  it('conversion RMS → remplissage : 0 dBFS plein, −60 dBFS et moins vide, seuils lisibles, voix normale au-delà de la moitié', () => {
+    expect(MIC_DB_FLOOR).toBe(-60);
+    expect(micLevelPercent(1)).toBe(100);
+    expect(micLevelPercent(2)).toBe(100);
+    expect(micLevelPercent(0.001)).toBe(0); // −60 dBFS
+    expect(micLevelPercent(0.0001)).toBe(0);
+    expect(micLevelPercent(0)).toBe(0);
+    expect(micLevelPercent(Number.NaN)).toBe(0);
+    expect(micLevelPercent(-0.5)).toBe(0);
+    expect(micLevelPercent(MIC_RMS_SILENCE)).toBe(33); // −40 dBFS
+    expect(micLevelPercent(MIC_RMS_GOOD)).toBe(57); // ≈ −26 dBFS
+    expect(micLevelPercent(0.1)).toBe(67); // −20 dBFS
+    expect(micLevelPercent(0.3)).toBe(83);
+    // Croissante : le sens des seuils ne change pas.
+    const xs = [0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.5];
+    for (let i = 1; i < xs.length; i++) expect(micLevelPercent(xs[i]!)).toBeGreaterThan(micLevelPercent(xs[i - 1]!));
   });
 });
 
