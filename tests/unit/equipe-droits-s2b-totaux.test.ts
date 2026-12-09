@@ -28,12 +28,15 @@ const THIRTEEN = [
 // `documents.saveNativeVersion` (rubrique documents) (MANDAT-AUTONOMIE, Doc-A, D-288 ; attente recalée par la coordination, CH-328).
 // 682 et « rubrique pilotage » 60 : l3-6 : `board.setStatusChoice` (MANDAT-AUTONOMIE, D-293 Q28 ; attente recalée par la coordination, CH-341).
 // 683 et « rubrique reunions » 38 : r1-sources : `recordings.importTranscript` (MANDAT-AUTONOMIE, vague 6 ; attente recalée par la coordination, CH-345).
-const TOTAL = 683;
+// 686, « administration » 118 et « rubrique reunions » 40 : vague 7 : s36a1 `backup.exportProjectDossier` (administration),
+// r2-seance `meetings.logSession` et r3-micro `recordings.testMicrophone` (rubrique reunions) (MANDAT-AUTONOMIE ; attente
+// recalée par la coordination, CH-350, CH-353, CH-354).
+const TOTAL = 686;
 const EXPECTED: Record<string, number> = {
   read: 203,
   'people-names': 1,
   'rubrique pilotage': 60,
-  'rubrique reunions': 38,
+  'rubrique reunions': 40,
   'rubrique documents': 17,
   'rubrique temps': 8,
   element: 37,
@@ -41,7 +44,7 @@ const EXPECTED: Record<string, number> = {
   'own-time': 2,
   'people-list': 6,
   workspace: 28,
-  'hors rubriques (administration)': 117,
+  'hors rubriques (administration)': 118,
   'hors rubriques (toujours-permise)': 96,
   'hors rubriques (projet-entier)': 9,
   'hors rubriques (tout-compte)': 3,
