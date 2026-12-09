@@ -43,13 +43,21 @@ export function regenerationSummary(r: MinutesRegeneration): string {
  * Phrase d'état gardée pour la révision écrite par la régénération : le brouillon est remonté à chaque révision
  * (`key` de `DraftEditor`), la phrase doit survivre à ce remontage. Mémoire de l'écran seulement, rien n'est écrit.
  */
-const lastSummaries = new Map<string, { rev: number; text: string }>();
-export function rememberRegenerationSummary(meetingId: string, rev: number, text: string): void {
-  lastSummaries.set(meetingId, { rev, text });
+const lastSummaries = new Map<string, { rev: number; text: string | null; focus: boolean }>();
+/** `focus` : la régénération venait de la fenêtre de conflit ; le brouillon remonté rend le focus au bouton d'origine. */
+export function rememberRegenerationSummary(meetingId: string, rev: number, text: string | null, focus = false): void {
+  lastSummaries.set(meetingId, { rev, text, focus });
 }
 export function regenerationSummaryFor(meetingId: string, rev: number): string | null {
   const found = lastSummaries.get(meetingId);
   return found && found.rev === rev ? found.text : null;
+}
+/** Vrai une seule fois après une régénération venue de la fenêtre de conflit, pour cette révision. */
+export function takeRegenerationFocus(meetingId: string, rev: number): boolean {
+  const found = lastSummaries.get(meetingId);
+  if (!found || found.rev !== rev || !found.focus) return false;
+  found.focus = false;
+  return true;
 }
 
 export const UNSAVED_HINT = 'Enregistrez d’abord vos corrections';
@@ -127,7 +135,7 @@ export function MinutesRegenerateConflicts({
   onCancel: () => void;
 }) {
   const [picks, setPicks] = useState<Record<string, ConflictPick>>(() => Object.fromEntries(conflicts.map((c) => [c.key, { choice: null, text: c.mine }])));
-  const set = (key: string, next: Partial<ConflictPick>) => setPicks((p) => ({ ...p, [key]: { ...p[key]!, ...next } }));
+  const set = (key: string, next: Partial<ConflictPick>) => setPicks((p) => ({ ...p, [key]: { ...(p[key] ?? { choice: null, text: conflicts.find((c) => c.key === key)?.mine ?? '' }), ...next } }));
   const ready = conflicts.every((c) => picks[c.key]?.choice != null);
   const apply = () => {
     if (!ready) return;
@@ -159,7 +167,7 @@ export function MinutesRegenerateConflicts({
         écrit avant « Appliquer ».
       </p>
       {conflicts.map((c) => {
-        const p = picks[c.key]!;
+        const p = picks[c.key] ?? { choice: null, text: c.mine };
         const name = `r1-regen-${c.key}`;
         const absent = c.theirs === null;
         const options: { value: RegenerateChoice; label: string }[] = [
