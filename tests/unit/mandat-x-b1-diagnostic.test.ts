@@ -128,6 +128,26 @@ describe('x-b1 — diagnostic des pièces du dossier partagé', () => {
     expect(d).toEqual({ restored: 2, present: 0, problems: 0, missing: 0, altered: 0, unverified: 0, list: [], total: 0 });
   });
 
+  it('dossier partagé injoignable : rien n’est prouvé absent, toutes les pièces sont « non vérifiées »', async () => {
+    const a = version({ id: 'a', project: 'p-tilleuls', ref: 'A', title: 'A', v: 1 });
+    const b = version({ id: 'b', project: 'p-tilleuls', ref: 'B', title: 'B', v: 1, write: 'none' });
+    const d = await diagnoseSharedDocuments(db, [a, b], join(root, 'lecteur-deconnecte'));
+    expect(d).toMatchObject({ present: 0, problems: 2, missing: 0, unverified: 2 });
+  });
+
+  it('accès refusé sur un dossier en chemin : « non vérifiée », jamais « introuvable » ; absence prouvée : « introuvable »', async () => {
+    const a = version({ id: 'doc-refuse', project: 'p-tilleuls', ref: 'A', title: 'A', v: 1, write: 'none' });
+    const b = version({ id: 'doc-absent', project: 'p-tilleuls', ref: 'B', title: 'B', v: 1, write: 'none' });
+    const { lstatSync } = await import('node:fs');
+    const d = await diagnoseSharedDocuments(db, [a, b], folder, {
+      lstatPath: (p) => {
+        if (p.includes('doc-refuse')) throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+        return lstatSync(p);
+      },
+    });
+    expect(d.list.map((p) => [p.reference, p.state])).toEqual([['A', 'unverified'], ['B', 'missing']]);
+  });
+
   it('rend la progression en octets et s’arrête sur annulation', async () => {
     const a = version({ id: 'a', project: 'p-tilleuls', ref: 'A', title: 'A', v: 1, content: 'aaaa' });
     const b = version({ id: 'b', project: 'p-tilleuls', ref: 'B', title: 'B', v: 1, content: 'bbbbbb' });
