@@ -27,9 +27,13 @@ vi.mock('../../src/renderer/api/client', async () =>
     onAppEvent: () => () => undefined,
   }),
 );
-const queue: { results: unknown[]; index: number } = { results: [], index: 0 };
+const queue: { results: unknown[]; index: number; run: Promise<unknown>[] | null } = { results: [], index: 0, run: null };
 vi.mock('../../src/renderer/api/hooks', () => ({
-  useQuery: () => ({ data: queue.results[queue.index++], error: null, loading: false, reload: () => undefined }),
+  // `queue.run` : les lectures passées à `useQuery` sont réellement lancées (essai « se lit sans écrire »).
+  useQuery: (fn: () => Promise<unknown>) => {
+    if (queue.run) queue.run.push(Promise.resolve().then(fn).catch(() => undefined));
+    return { data: queue.results[queue.index++], error: null, loading: false, reload: () => undefined };
+  },
 }));
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
@@ -66,6 +70,7 @@ const view = (over: Record<string, unknown> = {}, data: Record<string, unknown> 
 beforeEach(() => {
   queue.results = [];
   queue.index = 0;
+  queue.run = null;
   calls.length = 0;
 });
 
@@ -130,11 +135,18 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
     expect(micTestReason({ projectClosed: false, editable: true, recording: ready, canTest: false })).toBe('Votre compte ne peut pas utiliser le micro pour cette réunion.');
   });
 
-  it('le bloc se lit sans écrire : son rendu n’appelle aucune méthode', () => {
+  it('le bloc se lit sans écrire : ses lectures, réellement lancées, n’appellent que des méthodes de lecture', async () => {
     queue.results = [ready, engineReady, { prepare: true, micTest: true }, source('notes')];
+    queue.run = [];
     const html = renderToStaticMarkup(h(BeforeSession, { detail: detail(), ctx: { project: { id: 'p1', status: 'active' } } as never }));
     expect(html).toContain('data-before-session');
-    expect(calls).toEqual([]);
+    expect(queue.run.length).toBe(4);
+    await Promise.all(queue.run);
+    const { CAPABILITY_PRECISIONS } = await import('../../src/core/access/catalog');
+    const catalog = CAPABILITY_PRECISIONS as unknown as Record<string, { nature: string } | undefined>;
+    const methods = calls.map((c) => c.method);
+    expect(methods.length).toBeGreaterThan(0);
+    for (const m of methods) expect(catalog[m]?.nature ?? 'lecture inconnue', m).toBe('read');
   });
 
   it('réunion en lecture seule : « Modifier la modalité et le lien » absent', () => {
