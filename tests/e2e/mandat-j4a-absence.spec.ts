@@ -83,6 +83,8 @@ test('absence du titulaire : déclarée (panne « début après fin »), gardée
   const fenetre = page.getByRole('dialog', { name: 'Absence du titulaire' });
   await expect(fenetre).toBeVisible();
   await expect(fenetre).toContainText('Absence de Marie Martin (rôle « Responsable du budget »)');
+  // Délégataire montré avant l'enregistrement, jamais choisi (D-297).
+  await expect(fenetre.locator('[data-role-absence="delegates"]')).toHaveText('Délégataire prévu : Luc Petit (« Suppléant »).');
   await expect(fenetre.getByLabel('Du')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(fenetre).toBeHidden();
@@ -98,6 +100,10 @@ test('absence du titulaire : déclarée (panne « début après fin »), gardée
   await expect(fenetre.getByRole('alert')).toContainText(`La date de début (${fr(to)}) est après la date de fin (${fr(from)}).`);
   await expect(fenetre).toBeVisible();
   await expect(roles(page).locator('[data-role-absences]')).toHaveCount(0);
+  // Champ vidé : la phrase ne montre jamais le format technique (relance 1, C8).
+  await fenetre.getByLabel('Du').fill('');
+  await fenetre.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(fenetre.getByRole('alert')).toHaveText(/Saisissez la date de début\./);
   // Correction : enregistrée.
   await fenetre.getByLabel('Du').fill(from);
   await fenetre.getByLabel('Au').fill(to);
@@ -119,7 +125,7 @@ test('absence du titulaire : déclarée (panne « début après fin »), gardée
 
   // Retrait : marquée « retirée », jamais effacée ; la note du point disparaît.
   await ligne(page, 'resp_budget').getByRole('button', { name: `Retirer l’absence de Marie Martin ${period(from, to)}` }).click();
-  await expect(ligne(page, 'resp_budget').locator('[data-absence-state="withdrawn"]')).toHaveText(`Retirée : ${texte} — absence retirée`);
+  await expect(ligne(page, 'resp_budget').locator('[data-absence-state="withdrawn"]')).toHaveText(`Retirée : ${texte}`);
   await expect(ligne(page, 'resp_budget').getByRole('button', { name: /^Retirer l’absence/ })).toHaveCount(0);
   await expect(ligne(page, 'resp_budget').getByRole('button', { name: 'Absence du titulaire…' })).toBeFocused();
   await expect(page.locator('[data-approval="holder-absence"]')).toHaveCount(0);

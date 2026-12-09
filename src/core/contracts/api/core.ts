@@ -473,12 +473,21 @@ export const coreParams = {
     person: shortText(200).nullable(),
     accountId: idSchema.nullable().optional(),
     /**
-     * Absence datée du titulaire (mandat D-288, j4a ; D-297), ajout seul : `{ from, to }` l'enregistre (dates `AAAA-MM-JJ`, bornes
-     * comprises), `{ withdraw }` la marque retirée. L'appel n'écrit alors que l'absence : `person` est le titulaire actuel du rôle.
+     * Absence datée du titulaire (mandat D-288, j4a ; D-297), ajout seul. `{ from, to, holder, delegates }` la déclare (dates
+     * `AAAA-MM-JJ`, bornes comprises) : `holder` et `delegates` sont le titulaire et les délégataires prévus **tels que l'appelant les
+     * voit** (`delegatesAt`, règle unique) ; le poste d'origine les contrôle (jamais un délégataire choisi), puis ils voyagent avec
+     * l'opération (relance 1, C1 à C3). `{ withdraw }` la marque retirée. L'appel n'écrit que l'absence : `person` est le titulaire actuel.
      */
     absence: z
       .union([
-        z.strictObject({ from: z.string().max(10), to: z.string().max(10) }),
+        z.strictObject({
+          from: z.string().max(10),
+          to: z.string().max(10),
+          holder: z.strictObject({ person: shortText(200), accountId: idSchema.nullable().optional() }),
+          delegates: z
+            .array(z.strictObject({ roleKey: z.string().min(1).max(64), label: shortText(200), person: shortText(200).nullable(), accountId: idSchema.nullable().optional() }))
+            .max(50),
+        }),
         z.strictObject({ withdraw: idSchema }),
       ])
       .optional(),
