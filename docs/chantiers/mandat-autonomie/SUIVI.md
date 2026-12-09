@@ -352,6 +352,28 @@ proposition, suivi du traitement à la clôture ; RD-3c, RD-3a, D-300 ; après r
 « Avant la séance », notes privées ; RD-1a, RD-1b, RD-2g, D-299 ; après r2-seance et r3-micro) ; s36a2 (relecture d'un dossier
 chiffré, pièces jointes, raccourci). **Plus tard** : RD-0e et RD-4g (après r3-micro).
 
+**Intégration du 2026-12-09 (CH-350 à CH-354).** Relectures indépendantes de la coordination : les cinq tranches « prête avec
+corrections » ; une relance 1 chacune (j4a : rejeu à l'identique d'une absence reçue, absences gardées quand le rôle est vidé ;
+s36a1 : aides en double retirées, message de destination juste ; studio-suites : lecture des nombres unique, pluriel après la
+ponctuation ; r2-seance : garde-fou sans geste retiré, repère à 0:00 gardé ; r3-micro : état du test propre à chaque réunion).
+Cinq branches et cinq relances assemblées sur `integ-v8`. Passages de la coordination (`c71e3ddbd`) : totaux des droits (686,
+rubrique réunions 40) ; `meetings.logSession` et `recordings.testMicrophone` classées dans les écritures de leur réunion
+(`partial-write.ts`) et dans ses canaux ; empreinte figée `meetings.0007_session_log` ; raisons de `phases.assignRole` et du
+nouveau geste des repères dans `profiles.ts` et `recovery-fields.ts` ; console de séance non modifiable en lecture seule ;
+`meeting_session_log` à l'export anonymisé (nom de fichier limité, empreinte, numéros) ; quatre lignes de `CONTRACTS.md` § 8 ;
+phrases des guides 09 et 16. Avant les passages (`1779db7bb`) : unitaire 7 échecs, intégration 2, tous dus aux listes fermées,
+aux totaux et à l'empreinte attendus. Vérification complète sur `c71e3ddbd` : typecheck 0 ; frontières conformes ;
+chevauchements : aucun ; unitaire 11 567 réussis (49 sautés) ; unit-web 5 193 ; intégration 10 380 réussis (2 échecs attendus,
+81 sautés) ; e2e 627 réussis, 3 sautés, sur les 57 fichiers `mandat-*` et 224 voisins.
+
+**Suites ouvertes de la vague 7** : noms des intervenants d'une transcription exportés en clair dans l'export anonymisé
+(tranche anon-intervenants) ; message « absente » accordé au féminin dans j4a (j4b écrit « absence de … ») ; message du
+fichier `.posdossier` dans `archive.ts` (repris par s36a2) ; limites relevées par les sessions (course d'un lien pendant
+l'export et point final d'un nom sous Windows pour s36a1 ; méthode migrée pendant une déclaration d'absence pour j4a ;
+rechargement en plein test et fenêtre réduite pour r3-micro) ; passages facultatifs non faits (`JOURNAL_ADDABLE_KEYS` du
+`dispatcher.ts`, contrôle bloquant de `method-validation.ts`, `main.ts` du micro) ; treize choix de s36a1 à confirmer à la
+relecture du dossier exporté ; classement du journal de séance à l'export (inventaire limité, et non table du poste).
+
 ### Questions au propriétaire (arbitrages indispensables)
 
 **Réponses du 2026-12-07 (D-289)** : Q1 « Modifs ciblées » ; Q3 « Refus et nommer » ; Q6 « Oui, si partagé » ; Q4 : « il faut que tout soit possible depuis le poste, l'outil est que pour le chef de projet dans sa V1 donc pas de serveur ou autre tout doit être intégré et disponible depuis un poste windows » → V1 sur un seul poste Windows, sans serveur ; salle à distance avec invités par Internet et exigences d'équipe : hors V1. Q2, Q5, Q7 à Q12 : ouvertes.

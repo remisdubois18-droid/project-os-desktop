@@ -43,11 +43,11 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE (vague 6) — r1-public | `session_01FeHsbiimkz81zXZkbRd1tH` | `claude/mandat-r1-public` | lancée le 2026-12-09 à 06:47:06Z depuis `71988ef78` (CH-347 ; LIV-20261209-LANCE-V6) ; relance 1 le 2026-12-09 à 08:32:04Z (LIV-20261209-V6-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
 | MANDAT-AUTONOMIE (vague 6) — s05 | `session_01FeHsbkg1cy14SPXDHE6YSr` | `claude/mandat-s05` | lancée le 2026-12-09 à 06:47:08Z depuis `71988ef78` (CH-348 ; LIV-20261209-LANCE-V6) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
 | MANDAT-AUTONOMIE (vague 6) — s24a | `session_01FeHsbj7ZDms76ofrDmeoad` | `claude/mandat-s24a` | lancée le 2026-12-09 à 06:47:10Z depuis `71988ef78` (CH-349 ; LIV-20261209-LANCE-V6) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
-| MANDAT-AUTONOMIE (vague 7) — s36a1 | `session_01FeHsbm2d7wcKjrH9hPVe6w` | `claude/mandat-s36a1` | lancée le 2026-12-09 à 12:23:11Z depuis `1362d06fb` (CH-350 ; LIV-20261209-LANCE-V7) |
-| MANDAT-AUTONOMIE (vague 7) — j4a | `session_01FeHsbhvWg3diTZ1oCj6LrJ` | `claude/mandat-j4a` | lancée le 2026-12-09 à 12:23:13Z depuis `1362d06fb` (CH-351 ; LIV-20261209-LANCE-V7) |
-| MANDAT-AUTONOMIE (vague 7) — studio-suites | `session_01FeHsbi6xivnSJxwAK6WeeV` | `claude/mandat-studio-suites` | lancée le 2026-12-09 à 12:23:15Z depuis `1362d06fb` (CH-352 ; LIV-20261209-LANCE-V7) |
-| MANDAT-AUTONOMIE (vague 7) — r2-seance | `session_01FeHsbmVqE7yTv3hxXC3iUd` | `claude/mandat-r2-seance` | lancée le 2026-12-09 à 12:23:18Z depuis `1362d06fb` (CH-353 ; LIV-20261209-LANCE-V7) |
-| MANDAT-AUTONOMIE (vague 7) — r3-micro | `session_01FeHsbiv2BrLyHsNwW3QW3z` | `claude/mandat-r3-micro` | lancée le 2026-12-09 à 12:23:20Z depuis `1362d06fb` (CH-354 ; LIV-20261209-LANCE-V7) |
+| MANDAT-AUTONOMIE (vague 7) — s36a1 | `session_01FeHsbm2d7wcKjrH9hPVe6w` | `claude/mandat-s36a1` | lancée le 2026-12-09 à 12:23:11Z depuis `1362d06fb` (CH-350 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:29Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
+| MANDAT-AUTONOMIE (vague 7) — j4a | `session_01FeHsbhvWg3diTZ1oCj6LrJ` | `claude/mandat-j4a` | lancée le 2026-12-09 à 12:23:13Z depuis `1362d06fb` (CH-351 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:30Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
+| MANDAT-AUTONOMIE (vague 7) — studio-suites | `session_01FeHsbi6xivnSJxwAK6WeeV` | `claude/mandat-studio-suites` | lancée le 2026-12-09 à 12:23:15Z depuis `1362d06fb` (CH-352 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:32Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
+| MANDAT-AUTONOMIE (vague 7) — r2-seance | `session_01FeHsbmVqE7yTv3hxXC3iUd` | `claude/mandat-r2-seance` | lancée le 2026-12-09 à 12:23:18Z depuis `1362d06fb` (CH-353 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:34Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
+| MANDAT-AUTONOMIE (vague 7) — r3-micro | `session_01FeHsbiv2BrLyHsNwW3QW3z` | `claude/mandat-r3-micro` | lancée le 2026-12-09 à 12:23:20Z depuis `1362d06fb` (CH-354 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:23:41Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
 
 ## Registre
 
@@ -2450,3 +2450,12 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   CH-353).
 - Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : r3-micro 13:23:41Z, s36a1 13:26:29Z,
   j4a 13:26:30Z, studio-suites 13:26:32Z, r2-seance 13:26:34Z. Aucun incident.
+
+2026-12-09 — **LIV-20261209-V7-INTEG — Mandat D-288 : vague 7 intégrée et vérifiée (CH-350 à CH-354)**.
+- Assemblage `integ-v8` : tête du mandat, cinq branches de la vague 7 et leurs relances 1 (`origin/claude/mandat-{s36a1,j4a,
+  studio-suites,r2-seance,r3-micro}`, toutes contenues), passages de la coordination `c71e3ddbd`.
+- Vérification complète sur `c71e3ddbd` (Linux) : typecheck 0 ; frontières conformes ; chevauchements : aucun ; unitaire 11 567
+  réussis (49 sautés) ; unit-web 5 193 ; intégration 10 380 réussis (2 échecs attendus, 81 sautés) ; e2e 627 réussis, 3 sautés,
+  sur les 57 fichiers `mandat-*` et 224 voisins. Avant les passages (`1779db7bb`) : unitaire 7 échecs, intégration 2, attendus.
+- Fusion en avance rapide dans `claude/mandat-autonomie-cp`. Suites ouvertes : « Vague 7 » de `mandat-autonomie/SUIVI.md`.
+  Aucun incident.
