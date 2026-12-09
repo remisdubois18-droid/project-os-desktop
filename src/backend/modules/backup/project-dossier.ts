@@ -43,8 +43,8 @@ import { CIRCUIT_STATES, type CircuitState } from '../../../core/doc-reviews';
 import { lstatOrNull } from '../../util/ancestry';
 import { streamExportFile, type ExportTarget } from '../../util/export-target';
 import { parseJson } from '../../util/json';
-import { fileStateOf } from '../../util/managed-file';
 import { DOCUMENTS_FILES_PREFIX, documentsFolderOf, resolveDocumentPath } from '../../workspace/integrity';
+import { stateBeforeHash } from '../../workspace/shared-documents-diagnostic';
 import type { WorkspaceSession } from '../../workspace/session';
 import { collectProject } from '../projectfile/select';
 import type { ModuleContext } from '../types';
@@ -85,30 +85,14 @@ interface PlannedPiece {
 }
 
 /**
- * État d'une pièce **avant** sa lecture, sans suivre de lien (règles de x-b1, `shared-documents-diagnostic.ts`) : chaque dossier
- * du chemin depuis sa racine (dossier partagé ou dossier de l'espace) est relevé par `lstatOrNull` — absent : `missing` ; lien
- * (jonction) ou illisible : `unverified` ; la pièce elle-même par `fileStateOf` — absente : `missing` ; lien, autre chose qu'un
- * fichier, accès refusé : `unverified` ; autre taille : `altered` (non lue). Sinon, une ouverture en lecture est essayée (accès
- * refusé, verrou : `unverified`) et la pièce est à copier (`null`).
+ * État d'une pièce **avant** sa lecture, sans suivre de lien : la règle de x-b1 (`stateBeforeHash`, diagnostic des pièces après
+ * restauration), avec la racine de la pièce (dossier partagé, ou dossier de l'espace avec le préfixe vide). Puis une ouverture
+ * d'essai : `unverified` si elle échoue, `altered` si la taille relue sur le descripteur diffère ; sinon la pièce est à copier
+ * (`null`).
  */
 function pieceStateBeforeCopy(root: string, rootPrefix: string, relativePath: string, absolutePath: string, size: number): DossierPieceState | null {
-  const segments = relativePath.slice(rootPrefix.length).split('/').filter(Boolean);
-  let dir = root;
-  for (const segment of segments.slice(0, -1)) {
-    dir = `${dir}/${segment}`;
-    let st;
-    try {
-      st = lstatOrNull(dir);
-    } catch {
-      return 'unverified';
-    }
-    if (st === null) return 'missing';
-    if (st.isSymbolicLink() || !st.isDirectory()) return 'unverified';
-  }
-  const { state } = fileStateOf(size, absolutePath);
-  if (state === 'missing') return 'missing';
-  if (state === 'inaccessible') return 'unverified';
-  if (state === 'modified') return 'altered';
+  const before = stateBeforeHash(root, relativePath, absolutePath, size, rootPrefix);
+  if (before !== null) return before;
   // Ouverture d'essai sans suivre de lien là où le système l'offre (`O_NOFOLLOW`, absent sous Windows) : un lien posé depuis le
   // relevé est refusé ; le descripteur doit désigner un fichier ordinaire de la taille enregistrée.
   let fd: number;

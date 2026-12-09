@@ -49,9 +49,11 @@ export interface DiagnosticControl {
  * - la pièce elle-même, par `fileStateOf` (sans suivre de lien) : absente → `missing` ; lien, autre chose qu'un fichier, accès
  *   refusé → `unverified` ; taille différente de celle enregistrée → `altered` (sans lire le fichier) ; sinon `null`, à comparer
  *   par l'empreinte.
+ * Exportée pour le dossier d'un projet (mandat D-288, s36a1, CH-350, export seul) : `prefix` est la partie du chemin relatif
+ * qui désigne la racine `folder` (`files/documents/` par défaut, comportement d'avant ; `''` quand la racine est l'espace).
  */
-function stateBeforeHash(folder: string, relativePath: string, absolutePath: string, size: number): SharedDocumentState | null {
-  const segments = relativePath.slice(DOCUMENTS_FILES_PREFIX.length).split('/');
+export function stateBeforeHash(folder: string, relativePath: string, absolutePath: string, size: number, prefix: string = DOCUMENTS_FILES_PREFIX): SharedDocumentState | null {
+  const segments = relativePath.slice(prefix.length).split('/');
   let dir = folder;
   for (const segment of segments.slice(0, -1)) {
     dir = join(dir, segment);
