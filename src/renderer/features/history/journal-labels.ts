@@ -62,6 +62,12 @@ export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod
     const phase = method?.definition.phases.find((p) => p.key === planned[1]);
     return phase ? `Fin prévue de l’étape « ${phase.label} »` : 'Fin prévue d’une étape';
   }
+  // Absence datée du titulaire (mandat D-288, j4a) : jamais l'identifiant ; la valeur dit les dates, le titulaire et les délégataires.
+  const absence = /^absences\.([^.]+)\.[^.]+$/.exec(field);
+  if (absence) {
+    const label = method?.definition.projectRoles?.find((r) => r.key === absence[1])?.label;
+    return label ? `Absence du titulaire du rôle « ${label} »` : 'Absence du titulaire d’un rôle du projet';
+  }
   const role = /^roles\.([^.]+)(\.accountId)?$/.exec(field);
   if (role) {
     const label = method?.definition.projectRoles?.find((r) => r.key === role[1])?.label;
