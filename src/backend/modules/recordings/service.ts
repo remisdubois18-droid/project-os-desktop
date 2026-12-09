@@ -775,7 +775,8 @@ export class RecordingService {
     const media = this.requireMedia();
     if (p.action === 'stop') {
       if (!p.testId) throw new PosError('VALIDATION', 'Identifiant du test du micro manquant : rien n’est arrêté.');
-      endMicrophoneTest(media, p.testId);
+      // Seul le test de cette réunion est arrêté (l'identifiant et la réunion doivent correspondre).
+      if (microphoneTests.get(media)?.meetingId === p.meetingId) endMicrophoneTest(media, p.testId);
       return { testId: p.testId, until: new Date().toISOString() };
     }
     if (p.testId) throw new PosError('VALIDATION', 'Un test du micro ne se renouvelle pas : lancez un nouveau test.');

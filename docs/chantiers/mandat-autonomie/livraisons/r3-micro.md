@@ -80,7 +80,7 @@ l'enregistrement comme d'habitude, avec l'accord.
   absents (2 fichiers rouges) ; intégration : **6 rouges / 6** (« Opération inconnue : recordings.testMicrophone ») ; e2e (base
   construite à part) : **rouge** (bouton « Tester le micro » absent ; l'étape « sans test, `getUserMedia` refusé » passe déjà sur la
   base : garde inchangée).
-- Essais neufs, tête de branche : unit **6 / 6**, intégration **6 / 6**, unit-web **15 / 15**, e2e **1 / 1**.
+- Essais neufs, tête de branche : unit **6 / 6**, intégration **6 / 6**, unit-web **16 / 16**, e2e **1 / 1**.
 - Voisins Vitest (98 fichiers : `equipe-droits-*`, `recordings*`, `media-gate`, `acces-lecture-seule-regle`, `acces-canaux-reunion`,
   `d229-capture-*`, `access-recordings`, `access-precisions-*`, `mandat-r1-sources*`, `f1a-classement-tables`,
   `recovery-fields-*`, `mandat-r3-micro*`) : **897 verts, 7 rouges attendus** (passages 1 à 5).
@@ -89,6 +89,8 @@ l'enregistrement comme d'habitude, avec l'accord.
   `action: 'start'` de ma signature pour une action du Journal) ; corrigé (signature par le type du contrat, commit `deb6d5c3`) ;
   rejoué : vert.
 - `npx vitest run tests/integration/` : RÉSULTAT_INTEGRATION
+- Après la relecture : essais neufs rejoués (unit 6, intégration 6, unit-web 16, `history-libelles` 6 : **34 / 34**) ; e2e rejoués
+  ci-dessous après reconstruction.
 - e2e (`node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off`) : `mandat-r3-micro`,
   `recordings-micro`, `c2-transcription` (2), `local-stt`, `audit-audio-interruption` (4), `mandat-r1-sources` (3), `permissions` (3) :
   **15 / 15 verts**.
@@ -118,7 +120,23 @@ l'enregistrement comme d'habitude, avec l'accord.
 
 ## Relecture indépendante (agent en lecture seule, code et consigne, sans mes conclusions)
 
-RELECTURE
+Retenus et corrigés (commit de reprise) :
+1. **Important** : pendant un test, « Démarrer l'enregistrement » restait actif ; un clic écrivait l'accord d'enregistrement
+   (`ensureConsent`) puis la garde refusait la capture : un accord consigné sans enregistrement. → Le panneau rend le bouton
+   indisponible pendant un test (`integrated.ready` à faux) et le dit : « Arrêtez le test du micro avant de démarrer
+   l'enregistrement. » ; e2e : bouton grisé, case cochée, aucun accord écrit. Si un accord est **déjà** en vigueur, le bouton reste
+   actif et la garde refuse le clic (« Une autre capture utilise déjà le micro. »), sans rien écrire (passage n° 7).
+2. Note absente des commits → écrite (ce fichier).
+3. Focus perdu après un départ refusé → rendu au bouton (seulement après un départ, jamais au montage).
+4. Démontage pendant la réponse du service → le micro du système n'est plus demandé ; garde désarmée (essai unit-web neuf).
+5. Identifiants fixes (`aria-describedby`, `aria-labelledby`) → `useId()` (deux instances possibles, r3-avant).
+6. `stop` ne comparait pas la réunion → l'arrêt ne vaut que pour le test de cette réunion (essai d'intégration neuf).
+
+Non retenus, écrits ici : (7) réunion annulée non refusée par le service : choix n° 5, comme `startCapture` ; (8) rechargement de la
+page : l'appel `stop` sur `pagehide` n'est pas garanti ; s'il n'arrive pas, la garde reste armée jusqu'à 30 secondes après le départ,
+sans voyant, et un nouveau test est refusé (« encore N secondes ») : limite ci-dessous ; (9) l'empreinte « rien n'est écrit » couvre
+le départ et l'arrêt simples, pas l'échéance ni les refus (un refus de droit peut être inscrit au Journal par le répartiteur, par
+conception) ; elle ignore le dossier des réglages du poste, hors de l'espace (le service n'y écrit pas).
 
 ## Choix de la session, à confirmer
 
@@ -196,6 +214,8 @@ capture en cours ou en pause, droit `recordings.testMicrophone`). Le niveau suit
 
 - **Q12** : aucun poste Windows, aucun micro réel, aucun réglage de confidentialité de Windows joué ; faux micro de Chromium sous
   Linux (bips : niveau « Faible » observé) ; seuils à qualifier.
+- Rechargement de la page pendant un test : le micro est rendu par un appel sur `pagehide`, non garanti ; à défaut, la garde reste
+  armée jusqu'à l'échéance (30 secondes au plus, D-304 tenue), sans voyant pendant ce reste. L'e2e l'a vu rendu à chaque passage.
 - La garde ne coupe pas un flux déjà ouvert : c'est l'écran qui arrête les pistes à 30 secondes (et à l'arrêt, au démontage, au
   rechargement). Un flux obtenu par un code hostile de l'interface pendant un test resterait ouvert ; le risque est le même pour
   une capture (garde inchangée).
