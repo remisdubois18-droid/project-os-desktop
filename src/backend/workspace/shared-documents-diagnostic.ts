@@ -12,6 +12,7 @@
  * échouer la restauration ; seule l'annulation (`checkAborted`) interrompt le calcul. Hors des modules backend (aucun
  * import de `src/backend/modules/**`) : progression et annulation sont passées en fonctions.
  */
+import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RestoredDocumentsDiagnostic, SharedDocumentProblem, SharedDocumentState } from '../../core/contracts/api/backup';
 import { quoteIdent, type Db } from '../db/sqlite';
@@ -33,6 +34,28 @@ export interface DiagnosticControl {
   checkAborted?: () => void;
   /** Lecture de l'empreinte ; par défaut `sha256File` (remplaçable par les essais). */
   hashFile?: (path: string) => Promise<string>;
+  /** Examen d'un chemin sans suivre les liens ; par défaut `lstatSync` (remplaçable par les essais : accès refusé). */
+  lstatPath?: (path: string) => unknown;
+}
+
+/** Absence prouvée : le chemin ou un de ses dossiers n'existe pas. Toute autre erreur (accès refusé, entrée-sortie) ne prouve rien. */
+const provesAbsence = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes(String((e as { code?: unknown } | null)?.code));
+
+/**
+ * Pièce non trouvée par `folderHoldsDocument` : « introuvable » seulement si l'absence est prouvée (ENOENT, ENOTDIR, lien
+ * refusé, autre chose qu'un fichier) ; un accès refusé ou une erreur d'entrée-sortie en chemin la laisse « non vérifiée ».
+ */
+function whyNotHeld(folder: string, relativePath: string, lstat: (path: string) => unknown): 'missing' | 'unverified' {
+  let path = folder;
+  for (const segment of relativePath.slice(DOCUMENTS_FILES_PREFIX.length).split('/')) {
+    path = join(path, segment);
+    try {
+      lstat(path);
+    } catch (e) {
+      return provesAbsence(e) ? 'missing' : 'unverified';
+    }
+  }
+  return 'missing';
 }
 
 type Label = Omit<SharedDocumentProblem, 'state'>;
@@ -84,6 +107,7 @@ export function compareProblems(a: SharedDocumentProblem, b: SharedDocumentProbl
  */
 export async function diagnoseSharedDocuments(db: Db, excluded: readonly string[], folder: string | null, ctl: DiagnosticControl = {}): Promise<RestoredDocumentsDiagnostic> {
   const hashFile = ctl.hashFile ?? sha256File;
+  const lstat = ctl.lstatPath ?? lstatSync;
   const outside = new Set(excluded);
   const pieces = requiredFiles(db).filter((f) => PIECE_TABLES.includes(f.table));
   const shared = pieces.filter((f) => outside.has(f.path));
@@ -94,11 +118,25 @@ export async function diagnoseSharedDocuments(db: Db, excluded: readonly string[
   let present = 0;
   const problems: SharedDocumentProblem[] = [];
   if (shared.length > 0) ctl.onProgress?.(0, totalBytes);
+  // Racine du dossier partagé injoignable (lecteur réseau déconnecté, accès refusé) : rien n'est prouvé absent, toutes les
+  // pièces sont « non vérifiées » (jamais « introuvables » à tort).
+  let rootReadable = folder !== null;
+  if (folder !== null) {
+    try {
+      lstat(folder);
+    } catch {
+      rootReadable = false;
+    }
+  }
   for (const file of shared) {
     ctl.checkAborted?.();
     let state: SharedDocumentState | null;
-    if (folder === null || !folderHoldsDocument(folder, file.path)) {
+    if (folder === null) {
       state = 'missing';
+    } else if (!rootReadable) {
+      state = 'unverified';
+    } else if (!folderHoldsDocument(folder, file.path)) {
+      state = whyNotHeld(folder, file.path, lstat);
     } else {
       try {
         const actual = await hashFile(join(folder, ...file.path.slice(DOCUMENTS_FILES_PREFIX.length).split('/')));

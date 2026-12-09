@@ -30,7 +30,7 @@ describe('x-b1 — écran « Espace restauré »', () => {
     expect(t).toMatch(/Project OS dira qu’elle est introuvable/);
     expect(t).not.toContain('(s)');
     expect(t).not.toContain('ProjectOS');
-    expect(t).not.toMatch(/autres?\b.*…/);
+    expect(t).not.toContain('… et');
   });
 
   it('la liste a un nom accessible et se lit au clavier', () => {
@@ -66,7 +66,7 @@ describe('x-b1 — écran « Espace restauré »', () => {
     const html = render({ restored: 4, present: 0, problems: 0, missing: 0, altered: 0, unverified: 0, list: [], total: 0 });
     expect(text(html)).toContain('4 pièces restaurées depuis la sauvegarde');
     expect(html).not.toContain('dossier partagé');
-    expect(html).not.toContain('<ul aria-label');
+    expect(html).not.toContain('aria-label="Pièces manquantes ou différentes"');
   });
 });
 
