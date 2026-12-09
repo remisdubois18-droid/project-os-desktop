@@ -3,8 +3,8 @@
  *
  * À la clôture d'une réunion enregistrée, un bloc **propose** « Transcrire et préparer le brouillon » : un seul clic lance la
  * transcription sur ce poste (même chaîne que « Transcrire » : `transcribeOnPoste`, aucune donnée ne quitte le poste), puis
- * régénère le brouillon avec le texte parlé (fusion r1-regen : les corrections enregistrées sont gardées). Rien ne part sans ce
- * clic : jamais d'office, aucun réglage gardé par réunion. Un service en ligne reste soumis à l'aperçu et à l'accord d'envoi du
+ * régénère le brouillon avec le texte parlé (fusion r1-regen : les corrections enregistrées sont gardées). Rien n'est lancé sans
+ * ce clic : jamais d'office, aucun réglage gardé par réunion. Un service en ligne reste soumis à l'aperçu et à l'accord d'envoi du
  * panneau « Transcription » (R-31 inchangée) : le bloc ne l'appelle jamais.
  *
  * L'avancement se suit dans l'onglet « Compte rendu » : en attente, en cours, terminé, annulé, échec, interrompu (« Relancer »).
@@ -214,8 +214,13 @@ export const CLOSURE_TITLE = 'Préparer le compte rendu';
 export const START_LABEL = 'Transcrire et préparer le brouillon';
 export const DRAFT_ONLY_LABEL = 'Préparer le brouillon avec le texte parlé';
 export const TRANSCRIBER_MISSING = 'La transcription sur ce poste n’est pas disponible depuis ce bloc : utilisez « Transcrire » dans le panneau « Transcription » ci-dessus.';
-export const START_NOTE =
-  'Un seul clic : la transcription se fait sur ce poste (rien ne quitte le poste), puis le brouillon est régénéré avec le texte parlé — le choix « Le texte parlé » est pris pour cette réunion, vos corrections enregistrées sont gardées. Rien ne part sans ce clic.';
+/**
+ * Phrase près du bouton (relance 1, R2) : le choix de la réunion n'est dit que s'il change (« Mes notes » ou aucun choix) ; un
+ * choix « texte parlé » ou IA est gardé tel quel.
+ */
+export function startNote(switchesChoice: boolean): string {
+  return `Un seul clic : la transcription se fait sur ce poste (rien ne quitte le poste), puis le brouillon est régénéré ; vos corrections enregistrées sont gardées. Enregistrez d’abord vos corrections en cours.${switchesChoice ? ' Le choix « Le texte parlé » est pris pour cette réunion.' : ''} Rien n’est lancé sans ce clic.`;
+}
 export const ONLINE_ONLY_NOTE =
   'Seul un service en ligne est activé pour la transcription : il passe par l’aperçu des données envoyées et votre accord, dans le panneau « Transcription » ci-dessus. Le brouillon se prépare ensuite ici.';
 export const NO_ENGINE_NOTE = 'Aucun moteur de transcription activé : la transcription reste facultative. Le brouillon tiré de vos notes reste disponible.';
@@ -229,7 +234,10 @@ export interface ProcessingInput {
   /** Avancement de la transcription du poste (0 à 100), lu sur le service ; `null` si rien ne tourne. */
   progress: number | null;
   marks: { marked: number; total: number; bySession: number } | null;
-  draft: { generatedAt: string; spoken: boolean } | null;
+  /** Brouillon relu : heure de génération, texte parlé repris (`draftBase.spokenIncluded`), données changées depuis. */
+  draft: { generatedAt: string; spoken: boolean; sourceChanged?: boolean } | null;
+  /** Vrai si le clic changera le choix de la réunion (« Mes notes » ou aucun choix → « Le texte parlé »). */
+  switchesChoice?: boolean;
   /**
    * `local` : moteur du poste installé et fournisseur présent ; `unavailable` : moteur installé, fournisseur absent ;
    * `online_only` : seulement un service en ligne ; `none` : aucun moteur.
@@ -251,7 +259,9 @@ const duration = (s: number | null): string => (s === null ? '' : s < 60 ? ` (${
 
 /** Lignes du bloc et geste proposé (règle pure, essayée sans écran). */
 export function processingView(i: ProcessingInput): ProcessingView {
-  const c = i.chain;
+  // « Terminé » ne vaut que pour le brouillon que la chaîne a produit : régénéré ou changé ensuite, l'état ordinaire revient (R2).
+  const doneStale = i.chain.phase === 'done' && (!i.draft || i.draft.generatedAt !== i.chain.at || i.draft.sourceChanged === true);
+  const c: ChainState = doneStale ? IDLE : i.chain;
   const running = c.phase === 'running' ? c.step : null;
   const stoppedAt = c.phase === 'failed' || c.phase === 'interrupted' ? c.step : null;
 
@@ -278,7 +288,7 @@ export function processingView(i: ProcessingInput): ProcessingView {
   else if (c.phase === 'conflict') draft = { text: 'à trancher : vos corrections touchent des sections que le texte parlé change. Utilisez « Régénérer à partir de la réunion » dans le brouillon ci-dessous.', state: 'failed' };
   else if (c.phase === 'old_draft') draft = { text: OLD_DRAFT_TEXT, state: 'todo' };
   else if (c.phase === 'unsaved') draft = { text: 'en attente : enregistrez d’abord vos corrections du brouillon, puis « Relancer ».', state: 'todo' };
-  else if (c.phase === 'done') draft = { text: `régénéré avec le texte parlé à ${localClock(c.at)} ; vos corrections enregistrées sont gardées`, state: 'done' };
+  else if (c.phase === 'done') draft = { text: `régénéré à ${localClock(c.at)}, ${i.draft?.spoken ? 'avec le texte parlé' : 'sans texte parlé'} ; vos corrections enregistrées sont gardées`, state: 'done' };
   else if (i.draft?.spoken) draft = { text: `tiré du texte parlé à ${localClock(i.draft.generatedAt)}`, state: 'done' };
   else if (i.draft) draft = { text: `tiré de vos notes à ${localClock(i.draft.generatedAt)}`, state: 'todo' };
   else draft = { text: 'à préparer', state: 'todo' };
@@ -300,7 +310,7 @@ export function processingView(i: ProcessingInput): ProcessingView {
   }
   if (c.phase === 'done' || c.phase === 'conflict' || c.phase === 'old_draft') return { steps, primary: null, cancel: false, note: null };
   if (i.transcript) return i.draft?.spoken ? { steps, primary: null, cancel: false, note: null } : { steps, primary: { action: 'draft', label: DRAFT_ONLY_LABEL }, cancel: false, note: null };
-  if (canTranscribe) return { steps, primary: { action: 'start', label: START_LABEL }, cancel: false, note: START_NOTE };
+  if (canTranscribe) return { steps, primary: { action: 'start', label: START_LABEL }, cancel: false, note: startNote(i.switchesChoice === true) };
   return { steps, primary: null, cancel: false, note: engineNote(i) };
 }
 
@@ -398,7 +408,10 @@ export function processingInput(
       chain,
       progress,
       marks: marks ? { marked: marks.length, total: detail.agenda.length, bySession: marks.filter((m) => m.origin === 'session').length } : null,
-      draft: detail.minutesDraft ? { generatedAt: detail.minutesDraft.generatedAt, spoken: state.src?.draftBase?.mode === 'transcription' && state.src.draftBase.spokenIncluded } : null,
+      draft: detail.minutesDraft
+        ? { generatedAt: detail.minutesDraft.generatedAt, spoken: state.src?.draftBase?.mode === 'transcription' && state.src.draftBase.spokenIncluded, sourceChanged: detail.minutesDraft.sourceChanged === true }
+        : null,
+      switchesChoice: !!state.src && (state.src.chosenMode === null || state.src.chosenMode === 'notes'),
       engine: state.engine === 'local' && !transcriberPresent ? 'unavailable' : state.engine,
       editable: detail.editable.content,
     },
@@ -483,7 +496,7 @@ export function ClosurePrompt({ detail, onFollow }: { detail: MeetingDetail; onF
   if (view.primary?.action !== 'start') return null;
   return (
     <div className="banner meetings-banner-info minutes-processing-prompt" data-closure-prompt>
-      <strong>Réunion enregistrée.</strong> {START_NOTE}{' '}
+      <strong>Réunion enregistrée.</strong> {view.note}{' '}
       <Button
         size="sm"
         variant="primary"
