@@ -8,7 +8,7 @@
 import type { ApiParams } from '../../../core/contracts/api';
 import type { DocReviewCircuit, DocReviewList, DocReviewReviewer } from '../../../core/contracts/api/docReviews';
 import type { ProjectRoleView } from '../../../core/contracts/entities';
-import { dayOfInstant, isRolePerson } from '../../../core/domain/obligations';
+import { dayOfInstant, isRolePerson, visaDayOf } from '../../../core/domain/obligations';
 import {
   CIRCUIT_STATE_LABELS,
   VISA_LABELS,
@@ -83,16 +83,26 @@ export interface VersionChoice {
  * Brouillon d'un visa. `today` (j4b) : la « Date du visa reçu » proposée par défaut. Changement d'un visa reçu daté (relance 1, R2) :
  * le champ part de la date déclarée en place (corriger la source ne déplace pas le visa hors d'une absence) ; la changer reste possible.
  */
-export const emptyVisaDraft = (r?: Pick<DocReviewReviewer, 'verdict' | 'reason' | 'receivedOn'>, today = ''): VisaDraft => ({
+export const emptyVisaDraft = (r?: Pick<DocReviewReviewer, 'verdict' | 'reason' | 'receivedOn'> & Partial<Pick<DocReviewReviewer, 'inscribed' | 'givenAt'>>, today = ''): VisaDraft => ({
   verdict: r?.verdict ?? 'favorable',
   reason: r?.reason ?? '',
   cause: '',
   source: '',
-  receivedOn: r?.receivedOn ?? today,
+  receivedOn: (r ? visaDayOfReceived(r) : null) ?? today,
 });
 
-/** Aide du champ « Date du visa reçu » au changement d'un visa reçu daté : « date du visa reçu : 19/12/2026 » ; `null` sans date. */
-export const receivedOnHint = (r: Pick<DocReviewReviewer, 'receivedOn'> | null | undefined): string | null => (r?.receivedOn ? `date du visa reçu : ${dueOnText(r.receivedOn)}` : null);
+/**
+ * Jour d'un visa **reçu** en place (relance 2, R1) : sa date déclarée, sinon le jour local de son inscription — la règle du jalon
+ * (`visaDayOf`), sans copie. Visa posé par un compte, ou sans visa : `null`.
+ */
+const visaDayOfReceived = (r: Pick<DocReviewReviewer, 'receivedOn'> & Partial<Pick<DocReviewReviewer, 'inscribed' | 'givenAt'>>): string | null =>
+  r.receivedOn ? r.receivedOn : r.inscribed ? visaDayOf({ givenAt: r.givenAt ?? null, receivedOn: null }) : null;
+
+/** Aide du champ « Date du visa reçu » au changement d'un visa reçu : « date du visa reçu : 19/12/2026 » ; `null` sans date. */
+export const receivedOnHint = (r: (Pick<DocReviewReviewer, 'receivedOn'> & Partial<Pick<DocReviewReviewer, 'inscribed' | 'givenAt'>>) | null | undefined): string | null => {
+  const day = r ? visaDayOfReceived(r) : null;
+  return day ? `date du visa reçu : ${dueOnText(day)}` : null;
+};
 
 /** Jour local d'aujourd'hui (AAAA-MM-JJ), lu par l'écran. */
 export const localToday = (now: Date = new Date()): string => dayOfInstant(now.toISOString()) ?? now.toISOString().slice(0, 10);
