@@ -124,8 +124,35 @@ export function projectedAt(entries: readonly SessionLogEntry[], at: string): { 
   return { attachmentId: last.attachmentId, fileName: last.fileName, sha256: last.sha256, slide: last.slide };
 }
 
-/** Vrai si l'entrée proposée répète la dernière entrée écrite (même nature, même point, même pièce, même diapositive). */
-export function sameAsLast(entries: readonly SessionLogEntry[], next: { kind: SessionLogKind; agendaId: string | null; attachmentId: string | null; slide: number | null }): boolean {
+/**
+ * Vrai si l'entrée proposée répète la dernière entrée écrite (même nature, même point, même pièce, même diapositive). Relance 1
+ * (D1) : avec l'heure `at` de la nouvelle entrée, une dernière entrée plus ancienne que `SESSION_START_WINDOW_MS` n'est pas une
+ * répétition — l'entrée est réécrite, pour que le point en cours au début d'un enregistrement fait plus tard garde son repère à 0:00.
+ */
+export function sameAsLast(
+  entries: readonly SessionLogEntry[],
+  next: { kind: SessionLogKind; agendaId: string | null; attachmentId: string | null; slide: number | null },
+  at?: string,
+): boolean {
   const last = entries[entries.length - 1];
-  return !!last && last.kind === next.kind && last.agendaId === next.agendaId && last.attachmentId === next.attachmentId && last.slide === next.slide;
+  if (!last || last.kind !== next.kind || last.agendaId !== next.agendaId || last.attachmentId !== next.attachmentId || last.slide !== next.slide) return false;
+  return at === undefined || time(at) - time(last.at) <= SESSION_START_WINDOW_MS;
+}
+
+/**
+ * Entrées utiles à l'enregistrement d'une capture (relance 1, D5) : celles qui suivent `started_at - SESSION_START_WINDOW_MS`, plus
+ * la dernière entrée de diapositives (diapositive ou fermeture) d'avant, pour la pièce projetée à un instant. Les repères calculés
+ * sur ces entrées sont ceux calculés sur tout le journal (une entrée plus ancienne n'en pose aucun).
+ */
+export function entriesForCapture(entries: readonly SessionLogEntry[], capture: Pick<SessionCaptureTiming, 'startedAt'>): SessionLogEntry[] {
+  const start = time(capture.startedAt);
+  if (!Number.isFinite(start)) return [];
+  const cutoff = start - SESSION_START_WINDOW_MS;
+  const sorted = byTime(entries);
+  const kept = sorted.filter((e) => time(e.at) >= cutoff);
+  const slides = (e: SessionLogEntry) => e.kind === 'slide' || e.kind === 'slides_closed';
+  // Dernière entrée de diapositives d'avant la fenêtre : seulement si aucune entrée de diapositives de la fenêtre ne précède le début.
+  if (kept.some((e) => slides(e) && time(e.at) <= start)) return kept;
+  const before = sorted.filter((e) => time(e.at) < cutoff && slides(e)).pop();
+  return before ? [before, ...kept] : kept;
 }
