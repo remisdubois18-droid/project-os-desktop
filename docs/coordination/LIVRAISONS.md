@@ -2441,3 +2441,12 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   `recordings.ts`).
 - Preuve : sessions créées de 12:23:11Z à 12:23:20Z (`session_01FeHsbm2d7wcKjrH9hPVe6w`, `session_01FeHsbhvWg3diTZ1oCj6LrJ`,
   `session_01FeHsbi6xivnSJxwAK6WeeV`, `session_01FeHsbmVqE7yTv3hxXC3iUd`, `session_01FeHsbiv2BrLyHsNwW3QW3z`). Aucun incident.
+
+2026-12-09 — **LIV-20261209-V7-RELANCES — Mandat D-288 : moment C de la vague 7, cinq relances**.
+- Relectures indépendantes (lecture seule) des cinq tranches : toutes « prêtes avec corrections », aucun bloquant ; j4a : trois défauts
+  de réplication (rejeu qui refait les contrôles locaux, identifiant et délégataires recalculés au rejeu) à corriger avant intégration.
+- Consignes : `consignes/r3-micro-relance1.md` (`820e32f7a`, extension CH-354 : bouton « Démarrer l'enregistrement » de
+  `MeetingRecordingPanel.tsx`) ; `consignes/{s36a1,j4a,studio-suites,r2-seance}-relance1.md` (`116589396`, extensions CH-350, CH-351,
+  CH-353).
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : r3-micro 13:23:41Z, s36a1 13:26:29Z,
+  j4a 13:26:30Z, studio-suites 13:26:32Z, r2-seance 13:26:34Z. Aucun incident.
