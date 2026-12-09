@@ -500,7 +500,9 @@ dit si la version n’est pas un document Word lisible ou si votre compte ne la 
   donné, aujourd’hui par défaut ; jamais dans le futur, jamais avant l’ouverture du circuit (le refus est dit dans le
   formulaire, qui reste ouvert). La date d’inscription reste gardée à côté : l’encart dit « visa du 19/12, inscrit le 21/12 »
   et l’historique « … — visa donné le 19/12/2026 ». C’est la date du visa qui compte pour l’absence d’un titulaire (visa par
-  délégation, [chapitre 5](05-phases-jalons.md)).
+  délégation, [chapitre 5](05-phases-jalons.md)). Pour **changer** un visa reçu daté, le champ part de sa date (« Gardée telle
+  quelle (date du visa reçu : 19/12/2026) ») : corriger la source ne le déplace pas ; changez la date seulement si le visa a été
+  redonné un autre jour.
 - **Changer son visa** : possible tant que le circuit est ouvert, par le relecteur lui-même (ou, pour un visa reçu, par la
   personne qui l’avait inscrit). La **cause du changement est obligatoire**. L’encart montre le visa en place et « Changé le … —
   cause : … » ; l’historique de l’élément garde chaque changement : l’ancien visa, le nouveau, la cause, l’auteur et la date,
@@ -519,12 +521,12 @@ D-288, tranche j4b ; D-298) : sur un visa donné, c’est le rôle que la person
 (« rôle « RSSI » au moment du visa ») ; par délégation, il dit aussi pour qui et pendant quelle absence (« rôle « Suppléant » au
 moment du visa ; par délégation de Marie Martin (« Responsable du budget »), absence du 10/12 au 20/12 »). Ce texte ne change
 plus si le rôle passe ensuite à une autre personne. Limites : pour un visa reçu daté d’un jour passé, la délégation est lue au jour
-du visa, mais les rôles dits sont ceux tenus le jour de l’inscription (Project OS ne garde pas l’historique des attributions) ; si
-votre compte ne lit pas les étapes du projet, aucun rôle n’est gardé avec le visa, qui se lira ensuite avec le rôle d’aujourd’hui. Un visa donné avant cette version, sans ce relevé, dit le rôle d’aujourd’hui
-et l’écrit comme tel (« rôle d’aujourd’hui : « RSSI » ») ; un relecteur qui n’a pas encore donné son visa : son rôle
-d’aujourd’hui (« rôle « RSSI » »). Rien n’est dit si la personne ne tenait aucun rôle de la méthode. Si les rôles du projet ou
-une absence changent pendant que l’encart est ouvert, le visa est refusé (« rouvrez la fiche du document et recommencez »).
-L’avis d’un rôle que la méthode n’exige pas pour ce document informe et ne bloque rien.
+du visa, mais les rôles dits sont ceux tenus le jour de l’inscription (Project OS ne garde pas l’historique des attributions). Le
+rôle est gardé par Project OS au moment où le visa est posé ou inscrit, quel que soit ce que votre compte lit. Un visa donné avant
+cette mise à jour de Project OS, sans rôle gardé, dit le rôle d’aujourd’hui et l’écrit comme tel (« rôle d’aujourd’hui :
+« RSSI » ») ; un relecteur qui n’a pas encore donné son visa : son rôle d’aujourd’hui (« rôle « RSSI » »). Rien n’est dit si la
+personne ne tenait aucun rôle de la méthode. Si l’absence est retirée après le visa, l’encart garde le rôle tenu ce jour-là (avec
+la délégation), mais le jalon ne compte plus le visa. L’avis d’un rôle que la méthode n’exige pas pour ce document informe et ne bloque rien.
 
 L’encart écrit l’état en toutes lettres, par exemple « Circuit ouvert — 2 visas sur 3, 1 réserve ». Ce décompte n’est pas une
 décision. Une demande de visa et les visas posés sur vos demandes apparaissent aussi dans **Pour vous** (bouton « Rappels »).

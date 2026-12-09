@@ -116,7 +116,7 @@ describe('j4b (a) — visa par délégation lu par la règle de preuve unique', 
     const today = roles({ absences: [ABSENCE], suppleant: 'Paul Durand' });
     expect(judge(facts(visa('Luc Petit', 'favorable', '2026-12-15')), today).gaps).toEqual([]);
     expect(texts(judge(facts(visa('Paul Durand', 'favorable', '2026-12-15')), today))).toEqual([
-      'visa de Paul Durand (« Suppléant ») : le délégataire relevé pour l’absence de Marie Martin du 10/12 au 20/12 est Luc Petit',
+      'visa de Paul Durand (« Suppléant ») : le délégataire nommé quand l’absence de Marie Martin du 10/12 au 20/12 a été déclarée est Luc Petit',
       MISSING,
     ]);
   });
