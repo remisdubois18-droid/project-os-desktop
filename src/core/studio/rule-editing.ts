@@ -11,7 +11,9 @@
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import type { ConditionalRule, MethodRuleCondition, ObligationEffect, ObligationEffectKind, PointState } from '../contracts/method-v2';
 import { coerceAnswer, conditionReads, contradictionText, foldEffects } from '../domain/obligations';
+import { displayValue } from '../domain/fields';
 import { METHOD_WRITE_LIMITS } from '../domain/method-validation';
+import { parseNumber } from '../domain/values';
 import { methodElementIds, newMethodElementId } from './ids';
 
 export type { ConditionalRule, MethodRuleCondition, ObligationEffect, ObligationEffectKind, PointState };
@@ -102,19 +104,21 @@ const SIMPLE_OPS: Record<string, string> = { eq: 'est', neq: 'n’est pas', gt: 
 
 /** Comparaisons d'une question date, avec leurs mots (la date s'écrit JJ/MM/AAAA). */
 const DATE_OPS: Record<string, string> = { eq: 'est', lt: 'est avant le', lte: 'est au plus tard le', gt: 'est après le', gte: 'est au plus tôt le' };
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-/** Une date du format (AAAA-MM-JJ) écrite JJ/MM/AAAA ; tout autre texte, tel quel. */
-const dateText = (v: string): string => v.replace(ISO_DATE, (_m, y: string, m: string, d: string) => `${d}/${m}/${y}`);
 
 /**
- * Un nombre saisi à la française : « 40 000 », « 12,5 », « 40000 » ou « -3 » ; `null` sinon. Seule lecture des nombres saisis dans une
- * règle de la méthode (le moteur, `coerceAnswer`, ne lit que « 40000 »).
+ * Un nombre saisi dans une règle de la méthode (« 40 000 », « 40 000 € », « 12,5 », « 1.234,5 ») : lu par la règle unique du noyau
+ * (`parseNumber`) ; `null` sur un refus (« 4 0000 », texte). Le moteur, `coerceAnswer`, ne lit que « 40000 » : la valeur est enregistrée
+ * comme nombre ici.
  */
 export function numberFromText(text: string): number | null {
-  const t = text.replace(/[\s\u00a0\u202f]/g, '');
-  if (!/^-?\d+(?:[.,]\d+)?$/.test(t)) return null;
-  const n = Number(t.replace(',', '.'));
-  return Number.isFinite(n) ? n : null;
+  const r = parseNumber(text);
+  return r.ok ? r.value : null;
+}
+/** Phrase de refus du noyau pour un nombre saisi illisible, dite sous le champ ; `null` : lisible ou vide. */
+export function numberRefusal(text: string): string | null {
+  if (text.trim() === '') return null;
+  const r = parseNumber(text);
+  return r.ok ? null : r.error;
 }
 
 function valueText(f: FieldDef | undefined, value: unknown): string {
@@ -123,7 +127,7 @@ function valueText(f: FieldDef | undefined, value: unknown): string {
   if (option) return `« ${option.label} »`;
   if (typeof value === 'boolean') return value ? '« Oui »' : '« Non »';
   if (typeof value === 'number') return `« ${spaced(value)} »`;
-  if (f?.type === 'date' && typeof value === 'string') return `« ${dateText(value)} »`;
+  if (f?.type === 'date' && typeof value === 'string') return `« ${displayValue(f, value)} »`;
   return `« ${String(value)} »`;
 }
 const opText = (f: FieldDef | undefined, op: string): string => (f?.type === 'date' && DATE_OPS[op] ? DATE_OPS[op]! : SIMPLE_OPS[op]!);

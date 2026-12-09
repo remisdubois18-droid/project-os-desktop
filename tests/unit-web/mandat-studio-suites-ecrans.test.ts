@@ -177,6 +177,12 @@ describe('D1 — « Montant estimé » est inférieur à « 40 000 », à l’é
     change(champ(relue, 'select', `Comparaison de la condition 1 ${de}`), 'neq');
     expect(recu).toHaveLength(avant);
   });
+  it('relance 1, C1 — « 4 0000 » : la phrase de refus du noyau est dite à côté du champ ; « 40 000 € » : rien', () => {
+    const refus = (valeur: number | string) => findAll(phrase(avecQuand({ op: 'lt', field: 'montant', value: valeur })), (e) => e.props['data-number-refusal'] !== undefined);
+    expect(texte(refus('4 0000')[0])).toContain('« 4 0000 » n’est pas un nombre reconnu.');
+    expect(refus(40000)).toHaveLength(0);
+    expect(refus('')).toHaveLength(0);
+  });
   it('taper « 0,05 » touche par touche : le champ garde « 0,0 » pendant la frappe, la règle enregistre 0.05', () => {
     let def = DEF;
     const onChange = (d: MethodDefinition) => {
