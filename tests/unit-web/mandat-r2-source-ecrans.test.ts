@@ -19,6 +19,7 @@ import {
   INTERRUPTED_TEXT,
   MinutesProcessingView,
   NO_ENGINE_NOTE,
+  OLD_DRAFT_TEXT,
   ONLINE_ONLY_NOTE,
   processingView,
   resetClosureStates,
@@ -207,7 +208,7 @@ describe('RD-3a — la chaîne d’un clic', () => {
     answers = {
       'meetings.minutesSource': { team: false, chosenMode: null, recordings: [{ recordingId: 'r1' }] },
       'meetings.setMinutesMode': {},
-      'meetings.get': { minutesDraft: { rev: 3 } },
+      'meetings.get': { minutesDraft: { rev: 3, regenerationBase: true } },
       'meetings.generateMinutes': { generatedAt: '2026-12-08T11:05:00.000Z' },
     };
     const end = await runClosure('m1', 'r1', { transcribe: true, transcriber: fakeTranscriber('done', seen) });
@@ -241,9 +242,18 @@ describe('RD-3a — la chaîne d’un clic', () => {
     expect(calls).toEqual([]);
   });
 
+  it('brouillon ancien sans base de régénération : jamais remplacé par la chaîne (relance 1, R1)', async () => {
+    answers = { 'meetings.minutesSource': { team: false, chosenMode: 'transcription', recordings: [] }, 'meetings.get': { minutesDraft: { rev: 2, regenerationBase: false } }, 'meetings.generateMinutes': { generatedAt: T('11:00:00') } };
+    expect(await runClosure('m1', 'r1', { transcribe: false, transcriber: null })).toEqual({ phase: 'old_draft' });
+    expect(calls.map((c) => c.method)).not.toContain('meetings.generateMinutes');
+    const v = processingView(base({ chain: { phase: 'old_draft' }, transcript: { version: 1 } }));
+    expect(text(v, 'draft')).toBe(OLD_DRAFT_TEXT);
+    expect(v.primary).toBeNull();
+  });
+
   it('conflit de la régénération (corrections touchées) : « à trancher », sans réponse à la place de la personne', async () => {
     const conflict = Object.assign(new Error('Conflit'), { code: 'CONFLICT', details: { rev: 3, sections: [{ key: 'participants' }] } });
-    answers = { 'meetings.minutesSource': { team: false, chosenMode: 'transcription', recordings: [] }, 'meetings.get': { minutesDraft: { rev: 3 } }, 'meetings.generateMinutes': conflict };
+    answers = { 'meetings.minutesSource': { team: false, chosenMode: 'transcription', recordings: [] }, 'meetings.get': { minutesDraft: { rev: 3, regenerationBase: true } }, 'meetings.generateMinutes': conflict };
     expect(await runClosure('m1', 'r1', { transcribe: false, transcriber: null })).toEqual({ phase: 'conflict' });
     expect(calls.filter((c) => c.method === 'meetings.generateMinutes')).toHaveLength(1);
   });
