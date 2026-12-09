@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import type { DocReviewList } from '../../../core/contracts/api/docReviews';
 import type { DocumentVersion } from '../../../core/contracts/api/documents';
+import type { ProjectRoleView } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeople } from '../../components/people-context';
@@ -59,6 +60,19 @@ export async function loadVisaSections(projectId: string, documentId: string, lo
   return sections;
 }
 
+/**
+ * Rôles du projet (mandat D-288, s24a : nature de l'avis), lus à part de l'encart par l'aperçu des droits : sans droit sur
+ * `phases.overview`, aucun appel ni refus inscrit. Sans droit ou en panne : `null`, et l'encart reste celui d'avant ; une panne de
+ * cette lecture ne cache jamais les visas (requête distincte de celle de l'encart).
+ */
+export async function loadVisaRoles(projectId: string): Promise<ProjectRoleView[] | null> {
+  try {
+    return (await callIfAllowed('phases.overview', { projectId }, projectId))?.roles ?? null;
+  } catch {
+    return null;
+  }
+}
+
 const DONE: Readonly<Record<string, string>> = {
   open: 'Circuit de visa ouvert.',
   give: 'Votre visa est posé.',
@@ -75,6 +89,8 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   const query = useQuery(() => loadVisaPanel(ctx.projectId, documentId), [ctx.projectId, documentId], concerns);
   const sectionsKey = query.data?.files ? `${query.data.files.map((v) => `${v.id}${v.intact ? '' : '!'}`).join('.')}|${query.data.currentVersion}|${(query.data.list?.circuits ?? []).map((c) => c.version).join('.')}` : '';
   const sections = useQuery(() => loadVisaSections(ctx.projectId, documentId, query.data), [ctx.projectId, documentId, sectionsKey], concerns);
+  // Une attribution de rôle (notice du projet) ou un changement de droits relit les rôles ; l'encart lui-même n'est pas relu.
+  const roles = useQuery(() => loadVisaRoles(ctx.projectId), [ctx.projectId], (n) => n.some((x) => (x.projectId === ctx.projectId && x.entityKind === 'project') || (x.entityKind.startsWith('access_') && x.entityKind !== 'access_denial')));
   const [mode, setMode] = useState<VisaMode>({ kind: 'idle' });
   const [fieldError, setFieldError] = useState<FieldIssue | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -129,6 +145,7 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       versions={data.versions}
       currentVersion={data.currentVersion}
       sections={sections.data ?? null}
+      roles={roles.data ?? null}
       canWrite={data.canWrite}
       people={people}
       mode={mode}

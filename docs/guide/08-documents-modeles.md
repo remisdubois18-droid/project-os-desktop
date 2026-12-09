@@ -504,6 +504,15 @@ dit si la version n’est pas un document Word lisible ou si votre compte ne la 
 - **Clore** ou **Retirer** le circuit : ses visas ne peuvent plus être posés ni changés ; il reste lisible sous « Circuits
   précédents ». Le document ne change pas d’état.
 
+**Avis de nature différente (avis SSI, visa métier…).** La nature d’un avis est le **rôle du projet** de la personne qui le
+donne : la méthode déclare un rôle par nature d’avis (par exemple « RSSI » et « Référent métier ») et peut exiger leurs visas
+sur un document (« Visas nominatifs »). Nommez chaque personne dans **Rôles du projet** (onglet **Étapes et jalons**), puis
+suivez les avis de l’une de ces deux façons : deux circuits successifs sur la même version (un circuit pour l’avis SSI, clos
+une fois l’avis inscrit, puis un second pour le visa métier), ou un seul circuit à deux relecteurs. Sur chaque ligne de
+relecteur, l’encart dit le rôle qu’il tient aujourd’hui dans le projet (« rôle « RSSI » »), à côté de son visa, y compris dans
+les circuits précédents ; rien n’est dit si la personne ne tient aucun rôle de la méthode ou si votre compte ne lit pas les
+étapes du projet. L’avis d’un rôle que la méthode n’exige pas pour ce document informe et ne bloque rien.
+
 L’encart écrit l’état en toutes lettres, par exemple « Circuit ouvert — 2 visas sur 3, 1 réserve ». Ce décompte n’est pas une
 décision. Une demande de visa et les visas posés sur vos demandes apparaissent aussi dans **Pour vous** (bouton « Rappels »).
 

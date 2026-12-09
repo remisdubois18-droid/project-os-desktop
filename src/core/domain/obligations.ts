@@ -213,7 +213,7 @@ const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' '
  * Le relecteur est-il la personne attribuée au rôle ? Attribution avec compte : même compte, jamais le nom (règle de BAO-21 et
  * d'EXT-A-3). Attribution sans compte (poste seul, ou personne sans compte) : relecteur sans compte du même nom (visa reçu inscrit).
  */
-function isRolePerson(role: EvidenceRole, reviewer: { accountId: string | null; name: string }): boolean {
+export function isRolePerson(role: EvidenceRole, reviewer: { accountId: string | null; name: string }): boolean {
   if (role.accountId) return reviewer.accountId === role.accountId;
   return reviewer.accountId === null && role.person !== null && sameName(reviewer.name, role.person);
 }
