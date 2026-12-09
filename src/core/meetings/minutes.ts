@@ -54,7 +54,7 @@ const byAssistant = (p: Proposal) => p.sourceKind === 'ai';
 /** Classement du texte parlé de l'entrée, ou `null` sans texte parlé. */
 export function spokenClassification(input: MinutesInput): ClassifiedSpoken | null {
   if (input.mode !== 'transcription' || !input.spoken) return null;
-  return classifySpoken(input.spoken.segments, input.agenda, input.spoken.marks);
+  return classifySpoken(input.spoken.segments, input.agenda, input.spoken.marks, input.spoken.gaps);
 }
 
 const spokenBlock = (text: string) => `Texte parlé :\n${indent(text)}`;

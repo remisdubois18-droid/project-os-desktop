@@ -30,6 +30,9 @@ export function minutesSourceSnapshot(input: MinutesInput): unknown {
             version: input.spoken.version,
             textSha256: input.spoken.textSha256,
             marks: sortedBy(input.spoken.marks, (m) => `${m.agendaId}\u0000${m.startMs}`),
+            // Mandat D-288, r2-seance : intervalles non recueillis, écrits seulement s'il y en a (aucun brouillon existant
+            // sans intervalle n'est déclaré périmé).
+            ...(input.spoken.gaps?.length ? { gaps: input.spoken.gaps.map((g) => ({ kind: g.kind, from: g.from, to: g.to, atMs: g.atMs })) } : {}),
           },
         }
       : {}),
