@@ -7,7 +7,7 @@ import { boardMenuNote, type BoardMenuKey } from '../../../../core/domain/board-
 import { MenuButton } from '../../../components/Menu';
 import { Button, Modal } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
-import { ClosureDialog, PHASES_FIRST_NOTE, ReopenDialog, closureBlockedNote, closureKinds } from '../ClosurePanel';
+import { ClosureDialog, PHASES_FIRST_NOTE, ReopenDialog, closureBlockedNote, closureKinds, closureWhy } from '../ClosurePanel';
 import { CheckList } from '../PhasesTab';
 import { BOARD_ARCHIVED_NOTE, BOARD_ENTRY, BOARD_MENU_BUTTON, BOARD_MENU_NAME, CLOSE_CHECKS_UNREADABLE, CLOSE_DISMISS, CLOSE_SEE_CHECKS, CLOSE_TITLE } from './kanban-menu-messages';
 import { archiveEntryWithCount } from './kanban-archive-messages';
@@ -45,7 +45,7 @@ export function ClosureEntryDialogs({ ctx, entry }: { ctx: ProjectContext; entry
   if (shown.kind === 'reopen') return <ReopenDialog project={ctx.project} onClose={close} />;
   const o = shown.overview;
   const kinds = o ? closureKinds(o) : [];
-  if (o && kinds.length > 0) return <ClosureDialog project={ctx.project} kinds={kinds} onClose={close} />;
+  if (o && kinds.length > 0) return <ClosureDialog project={ctx.project} kinds={kinds} why={closureWhy(o, kinds)} onClose={close} />;
   return (
     <Modal
       title={CLOSE_TITLE}
