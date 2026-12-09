@@ -33,6 +33,7 @@ import {
   PERSON_ID_COLUMN,
   PERSON_ID_TABLE_COLUMNS,
   PERSON_NAME_COLUMNS,
+  PERSON_NAME_JSON_COLUMNS,
   PERSON_NAME_TABLE_COLUMNS,
   WITHHELD_COLUMNS,
 } from '../../src/backend/modules/backup/anonymize';
@@ -466,6 +467,7 @@ function treated(table: string, column: string): string[] {
   const out: string[] = [];
   if (PERSON_ID_COLUMN.test(column) || PERSON_ID_TABLE_COLUMNS[table]?.has(column)) out.push('identifiant de compte');
   if (PERSON_NAME_COLUMNS.has(column) || PERSON_NAME_TABLE_COLUMNS[table]?.has(column)) out.push('nom de personne');
+  if (PERSON_NAME_JSON_COLUMNS[table]?.[column]) out.push('noms de personnes dans un JSON');
   if (ADDRESS_COLUMNS[table]?.has(column)) out.push('adresse');
   if (ADDRESS_LIST_COLUMNS[table]?.has(column)) out.push('liste JSON d’adresses');
   if (JSON_IDENTIFIER_COLUMNS[table]?.[column]) out.push('JSON à identifiants');
@@ -535,6 +537,7 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
       for (const [table, cols] of Object.entries(constant)) for (const c of cols) declared.push([name, table, c]);
     }
     for (const [table, cols] of Object.entries(JSON_IDENTIFIER_COLUMNS)) for (const c of Object.keys(cols)) declared.push(['JSON_IDENTIFIER_COLUMNS', table, c]);
+    for (const [table, cols] of Object.entries(PERSON_NAME_JSON_COLUMNS)) for (const c of Object.keys(cols)) declared.push(['PERSON_NAME_JSON_COLUMNS', table, c]);
     const dead = declared.filter(([, table, c]) => !columns.get(table)?.includes(c)).map(([name, table, c]) => `${name} de ${AIDE} désigne ${table}.${c}, qui n’existe pas : corrigez ou retirez.`);
     expect(dead.join('\n'), dead.join('\n')).toBe('');
   });
@@ -572,6 +575,11 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
     expect(treated('doc_review_reviewers', 'reviewer_name')).toEqual(['nom de personne']);
     // Mandat D-288, r1-sources (CH-345) : qui a autorisé la collecte d'une transcription importée (nom saisi).
     expect(treated('recordings', 'authorized_by')).toEqual(['nom de personne']);
+    // Mandat D-288, anon-intervenants (CH-360) : intervenants d'une transcription (`segments[].speaker`, balise `<v Nom>` d'un VTT
+    // importé) relevés comme noms ; le remplacement général les remplace aussi dans les brouillons et les versions publiées.
+    // Cas d'essai : `tests/integration/mandat-anon-intervenants.test.ts`.
+    expect(treated('recording_transcripts', 'segments')).toEqual(['noms de personnes dans un JSON']);
+    expect(PERSON_NAME_JSON_COLUMNS).toEqual({ recording_transcripts: { segments: 'speaker' } });
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);
     expect(treated('doc_review_circuits', 'created_by_actor_id')).toEqual(['identifiant de compte']);
     expect(treated('survey_responses', 'respondent_account_id')).toEqual(['identifiant de compte']);
