@@ -412,3 +412,9 @@ Relance 1 relue (R1 : prédicat unique `countsInProgress` / `progressTypeFilter`
 - Relectures indépendantes : les cinq tranches prêtes avec corrections (dont la réplication de j4a et des aides en double dans s36a1). Cinq relances (consignes `consignes/*-relance1.md`), relues conformes.
 - Assemblage `integ-v8`, passages de la coordination (`c71e3ddbd`), vérification complète verte : voir « Vague 7 » de `mandat-autonomie/SUIVI.md` et LIV-20261209-V7-INTEG.
 - Fusion en avance rapide dans `claude/mandat-autonomie-cp` (`c71e3ddbd`). Suites ouvertes : voir SUIVI ; la vague 7 bis part de cette tête.
+
+### 2026-12-09 — Vague 7 bis : inscription, moment C, deux relances et intégration, CH-355 à CH-361
+- Six tranches lancées depuis `559b783e3` (j4b, decision-motif, r2-source, r3-avant, s36a2, anon-intervenants), une session chacune.
+- Relectures indépendantes : six « prêtes avec corrections ». Contrat d'interface de la coordination (CH-361) posé avant les relances : trois points d'extension, aucune exception de frontière.
+- Relances 1 et relances 2 relues conformes ; assemblage `integ-v9`, passages de la coordination (`c5d45daf2`, `5219a2524`), vérification complète verte : voir « Vague 7 bis » de `mandat-autonomie/SUIVI.md` et LIV-20261209-V7B-INTEG.
+- Fusion dans `claude/mandat-autonomie-cp` (`9c40e49de` ; code identique à `5219a2524`, seuls des documents diffèrent). Suites ouvertes : voir SUIVI.
