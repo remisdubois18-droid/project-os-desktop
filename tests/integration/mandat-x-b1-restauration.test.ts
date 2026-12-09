@@ -185,6 +185,18 @@ describe('x-b1 — diagnostic des pièces à la restauration', () => {
     phases = [];
   });
 
+  it('dossier déjà réglé sur le poste mais injoignable : la restauration se fait, ses pièces sont « non vérifiées »', async () => {
+    await origin(['PV de recette', 'Plan de câblage']);
+    const { renameSync } = await import('node:fs');
+    renameSync(shared, `${shared}-coupe`);
+    try {
+      const r = await app.call('backup.restore', { path: archive, password: PASSWORD, directory: join(env.root, 'restauree-coupee') });
+      expect(r.documents).toMatchObject({ present: 0, problems: 3, missing: 0, unverified: 3 });
+    } finally {
+      renameSync(`${shared}-coupe`, shared);
+    }
+  });
+
   it('ancien appel sans dossier proposé, dossier déjà réglé sur le poste : même diagnostic', async () => {
     await origin(['PV de recette', 'Plan de câblage']);
     rmSync(files.get('PV de recette')!);

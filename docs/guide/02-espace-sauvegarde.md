@@ -164,7 +164,8 @@ l’entreprise, la sauvegarde ne contient pas ces documents. Le mode **À l’id
 Sur un PC neuf, le champ **Dossier des documents partagé de l’entreprise** apparaît quand vous cliquez sur
 **Restaurer**. Indiquez où se trouve ce dossier sur ce PC (par exemple `Z:\Documents ProjectOS`). Il doit être joignable
 et vous devez pouvoir y écrire. Sinon, la restauration est refusée et l’écran le dit : « Rien n’a été créé ».
-Aujourd’hui, si le dossier partagé est injoignable, la restauration reste refusée.
+Aujourd’hui, si le dossier indiqué à la restauration est injoignable, la restauration reste refusée. Si le dossier était
+déjà réglé sur ce PC mais qu’il est injoignable, la restauration se fait et ses pièces sont dites « non vérifiées ».
 
 **Espace restauré.** L’écran dit ce qui est revenu, pièce par pièce (une pièce est le fichier d’une version de
 document ou de modèle) :
@@ -172,7 +173,8 @@ document ou de modèle) :
 - les pièces restaurées depuis la sauvegarde ;
 - les pièces présentes dans le dossier partagé, relues en entier et identiques à la version enregistrée ;
 - les pièces manquantes ou différentes, avec leur liste : projet, document, version et état (« introuvable », « autre
-  contenu que la version enregistrée », ou « non vérifiée » si la lecture a été impossible). La liste montre 50 lignes
+  contenu que la version enregistrée », ou « non vérifiée » si la lecture a été impossible : dossier injoignable, accès
+  refusé). La liste montre 50 lignes
   au plus et dit combien il en reste.
 
 Ce contrôle est fait une fois, pendant la restauration ; il ne bloque rien. Pour une pièce manquante, demandez au
