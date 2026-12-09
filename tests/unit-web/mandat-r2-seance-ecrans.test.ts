@@ -11,7 +11,7 @@ import type { MeetingDetail, MinutesSourceInfo, SessionLogEntry } from '../../sr
 import type { Item } from '../../src/core/contracts/entities';
 import { localClock } from '../../src/core/recordings/collection-gaps';
 import { ToastProvider } from '../../src/renderer/components/toast';
-import { slideLogEntry } from '../../src/renderer/features/meetings/SessionConsole';
+import { nextSlideLog, sessionLogEnabled, SLIDE_LOG_START, slideLogEntry } from '../../src/renderer/features/meetings/SessionConsole';
 import { IMPORTED_NO_SESSION_MARKS, marksList, marksSummary, markOrigin, SpokenText } from '../../src/renderer/features/meetings/SpokenText';
 
 (globalThis as unknown as { window: object }).window = {};
@@ -112,5 +112,24 @@ describe('console : entrées des diapositives', () => {
     expect(slideLogEntry({ source: 'a:piece-1', page: 4 })).toEqual({ kind: 'slide', attachmentId: 'piece-1', slide: 4 });
     expect(slideLogEntry({ source: 'd:doc-9', page: 2 })).toEqual({ kind: 'slide', slide: 2 });
     expect(slideLogEntry(null)).toEqual({ kind: 'slides_closed' });
+  });
+});
+
+describe('relance 1 : console', () => {
+  it('D3 : la diapositive d’une reprise de la projection est notée, puis sa fermeture ; une position déjà notée ne l’est pas deux fois', () => {
+    const reprise = nextSlideLog(SLIDE_LOG_START, { source: 'a:piece-1', page: 3 });
+    expect(reprise.entry).toEqual({ kind: 'slide', attachmentId: 'piece-1', slide: 3 });
+    expect(nextSlideLog(reprise.state, { source: 'a:piece-1', page: 3 }).entry).toBeNull();
+    const fermeture = nextSlideLog(reprise.state, null);
+    expect(fermeture.entry).toEqual({ kind: 'slides_closed' });
+    expect(fermeture.state).toEqual(SLIDE_LOG_START);
+    // Fermeture sans diapositive notée : rien.
+    expect(nextSlideLog(SLIDE_LOG_START, null).entry).toBeNull();
+  });
+
+  it('D2 : réunion non modifiable ici (projet clôturé, réunion annulée) ou sans réunion : la console n’écrit pas', () => {
+    expect(sessionLogEnabled('m1', true)).toBe(true);
+    expect(sessionLogEnabled('m1', false)).toBe(false);
+    expect(sessionLogEnabled(undefined, true)).toBe(false);
   });
 });
