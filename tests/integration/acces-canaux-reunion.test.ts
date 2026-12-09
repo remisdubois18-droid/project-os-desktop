@@ -940,6 +940,8 @@ const CHANNELS: Record<string, 'detail' | 'proposal' | 'preparation' | 'alerts' 
   'recordings.captures': 'recording',
   'recordings.extractActions': 'recording',
   'recordings.importAudio': 'recording',
+  // Import d'une transcription faite ailleurs (r1-sources, mandat D-288) : rend un résumé d'enregistrement, comme importAudio.
+  'recordings.importTranscript': 'recording',
   'recordings.list': 'recording',
   'recordings.meeting': 'recording',
   'recordings.pauseCapture': 'recording',

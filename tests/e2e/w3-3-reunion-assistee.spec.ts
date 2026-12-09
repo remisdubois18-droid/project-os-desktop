@@ -292,6 +292,12 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     // 7. Propositions depuis les notes : une action, un doublon d’une action existante, une décision qui contredit la décision D-1.
     const r1b = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await r1b.getByRole('tab', { name: 'Tenue' }).click();
+    // Depuis la tranche B-1 du mandat D-288 (console de séance, reprise après coupure), la séance reprend au point laissé
+    // avant la relance (« Hébergement ») et le dit ; la cheffe de projet revient au premier point par « Précédent ».
+    await expect(r1b.locator('[data-seance-reprise]')).toContainText('Reprise au point « Hébergement »');
+    await expect(r1b.locator('[data-console-current]')).toHaveText('Hébergement');
+    await r1b.getByRole('button', { name: 'Précédent', exact: true }).click();
+    await expect(r1b.locator('[data-console-current]')).toHaveText('A-1 — Recenser les besoins');
     for (let i = 0; i < 2; i++) await expect(r1b.locator('li.meetings-point').nth(0)).toBeVisible();
     await expect(r1b.locator('li.meetings-point').nth(0).getByRole('textbox')).toHaveValue('Alex rédige le cahier des charges à partir des besoins recensés.');
     // Clavier : Échap referme la fenêtre de proposition et rend le focus au bouton qui l’a ouverte ; Tab reste dans la fenêtre.
