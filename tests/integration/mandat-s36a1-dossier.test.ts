@@ -213,7 +213,7 @@ describe('s36a1 : exporter le dossier complet d’un projet', () => {
     expect(html).toContain(escapeXml(expected));
     expect(html).toContain('Lucie : visa attendu');
     expect(html).toContain('Ce qui n’est pas dans ce dossier');
-    expect(html).toContain(`${escapeXml(removed.item.ref)} — Procès-verbal retiré, version 1 : introuvable : non copiée`);
+    expect(html).toContain(`${escapeXml(removed.item.ref)} — Procès-verbal retiré, version 1, introuvable, non copiée`);
     expect(html).toContain('ne vaut pas preuve');
     for (const v of planNow.versions as { version: number; sha256: string }[]) expect(html).toContain(v.sha256);
     expect(html).toContain('Version 3');

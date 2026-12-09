@@ -134,11 +134,11 @@ export function isDossierEntryName(name: string): boolean {
 export type DossierPieceState = 'copied' | 'altered-copied' | 'altered' | 'missing' | 'unverified';
 
 export const PIECE_STATE_LABELS: Readonly<Record<DossierPieceState, string>> = {
-  copied: 'conforme : empreinte vérifiée',
-  'altered-copied': 'autre contenu que la version enregistrée : ne vaut pas preuve',
-  altered: 'autre contenu : non copiée',
-  missing: 'introuvable : non copiée',
-  unverified: 'non vérifiée : non copiée',
+  copied: 'conforme, empreinte vérifiée',
+  'altered-copied': 'autre contenu que la version enregistrée, ne vaut pas preuve',
+  altered: 'autre contenu, non copiée',
+  missing: 'introuvable, non copiée',
+  unverified: 'non vérifiée, non copiée',
 };
 
 /** Vrai si la pièce est dans l'archive. */
@@ -292,8 +292,8 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
   const fact = (k: string, v: string) => out.push(`<dt>${e(k)}</dt><dd>${e(v)}</dd>`);
   fact('Nom', p.name);
   if (p.code) fact('Code', p.code);
-  fact('Méthode', `${p.methodName ?? p.methodKey}, version ${p.methodVersion}`);
-  fact('Statut', PROJECT_STATUS_LABELS[p.status as ProjectStatus] ?? p.status);
+  fact('Méthode', `${p.methodName ?? 'méthode sans nom'}, version ${p.methodVersion}`);
+  fact('Statut', PROJECT_STATUS_LABELS[p.status as ProjectStatus] ?? 'statut inconnu');
   fact('Créé le', instantText(p.createdAt));
   if (p.relay) fact('Situation', p.relay);
   out.push('</dl>');
@@ -317,11 +317,11 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
       for (const h of ['Version', 'Date', 'Auteur', 'Source', 'Note', 'Fichier d’origine', 'Taille', 'Empreinte SHA-256', 'Pièce']) out.push(`<th scope="col">${e(h)}</th>`);
       out.push('</tr></thead><tbody>');
       for (const v of d.versions) {
-        const piece = pieceCopied(v.state)
-          ? `<a href="${e(v.entry)}">Ouvrir la pièce</a><br>${e(PIECE_STATE_LABELS[v.state])}`
-          : `<span class="warn">${e(PIECE_STATE_LABELS[v.state])}</span>`;
+        // Un état à signaler est dit par ses mots, en gras, pas seulement par la couleur.
+        const label = pieceProblem(v.state) ? `<strong class="warn">${e(`À vérifier, ${PIECE_STATE_LABELS[v.state]}`)}</strong>` : e(PIECE_STATE_LABELS[v.state]);
+        const piece = pieceCopied(v.state) ? `<a href="${e(v.entry)}">Ouvrir la pièce</a><br>${label}` : label;
         out.push(
-          `<tr><td>${e(`Version ${v.version}`)}</td><td>${e(instantText(v.createdAt))}</td><td>${e(v.createdBy)}</td><td>${e(VERSION_SOURCE_LABELS[v.source as DossierVersionSource] ?? v.source)}</td><td>${e(v.note ?? '')}</td><td>${e(v.fileName)}</td><td>${e(formatBytesFr(v.size))}</td><td><code>${e(v.sha256)}</code></td><td>${piece}</td></tr>`,
+          `<tr><td>${e(`Version ${v.version}`)}</td><td>${e(instantText(v.createdAt))}</td><td>${e(v.createdBy)}</td><td>${e(VERSION_SOURCE_LABELS[v.source as DossierVersionSource] ?? 'autre')}</td><td>${e(v.note ?? '')}</td><td>${e(v.fileName)}</td><td>${e(formatBytesFr(v.size))}</td><td><code>${e(v.sha256)}</code></td><td>${piece}</td></tr>`,
         );
       }
       out.push('</tbody></table>');
@@ -351,7 +351,7 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
     out.push(`<p>${e('Aucune : chaque pièce a l’empreinte de sa version enregistrée.')}</p>`);
   } else {
     out.push('<ul>');
-    for (const { d, v } of problems) out.push(`<li>${e(`${d.reference ? `${d.reference} — ` : ''}${d.title}, version ${v.version} : ${PIECE_STATE_LABELS[v.state]}`)}</li>`);
+    for (const { d, v } of problems) out.push(`<li>${e(`${d.reference ? `${d.reference} — ` : ''}${d.title}, version ${v.version}, ${PIECE_STATE_LABELS[v.state]}`)}</li>`);
     out.push('</ul>');
   }
 
@@ -371,7 +371,8 @@ export function dossierReadme(input: DossierIndexInput): string {
     `Exporté le ${instantText(input.generatedAt)} par ${input.generatedBy} (Project OS version ${input.appVersion}).`,
     '',
     'Contenu',
-    '- index.html : index lisible dans un navigateur, sans connexion : projet, documents, toutes leurs versions avec leur empreinte, visas, journal.',
+    '- index.html : index lisible dans un navigateur, sans connexion (projet, documents, toutes leurs versions avec leur empreinte, visas, journal).',
+    '- Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un fichier ordinaire, hors de l’index.',
     '- documents/ : une pièce pour chaque version de chaque document ; le nom d’origine de chaque fichier est donné par l’index.',
     '- journal.csv : journal du projet, à ouvrir dans un tableur.',
     '- dossier.json : toutes les données du projet (format « project-os/project-dossier » version 1).',

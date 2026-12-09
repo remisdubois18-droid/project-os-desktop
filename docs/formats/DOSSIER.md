@@ -55,7 +55,7 @@ pour la forme en clair).
 | État | Sens | Dans l'archive |
 |---|---|---|
 | `copied` | empreinte lue pendant la copie égale à celle de la version enregistrée | oui |
-| `altered-copied` | même taille, autre empreinte (vue à l'écriture) : « autre contenu que la version enregistrée : ne vaut pas preuve » | oui |
+| `altered-copied` | même taille, autre empreinte (vue à l'écriture) : « autre contenu que la version enregistrée, ne vaut pas preuve » | oui |
 | `altered` | autre taille que la version enregistrée | non |
 | `missing` | introuvable | non |
 | `unverified` | lecture impossible (accès refusé, dossier partagé injoignable) ou lien / jonction sur le chemin, **jamais suivi** | non |

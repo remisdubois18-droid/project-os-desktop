@@ -238,7 +238,7 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       const index = await readIndexOffline(app, join(dir, 'index.html'));
       expect(index.blocked).toEqual([]);
       expect(index.text).toContain('Pièces manquantes ou différentes');
-      expect(index.text).toContain(`${ref} — Cahier des charges, version 1 : introuvable : non copiée`);
+      expect(index.text).toContain(`${ref} — Cahier des charges, version 1, introuvable, non copiée`);
       expect(index.links.filter((l) => l.text === 'Ouvrir la pièce')).toHaveLength(1);
     } finally {
       await app.close();

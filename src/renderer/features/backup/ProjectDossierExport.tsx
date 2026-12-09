@@ -25,7 +25,7 @@ import { passwordOk } from './password';
 
 export const DOSSIER_METHOD = 'backup.exportProjectDossier' as const;
 
-/** Projets proposés : ceux de l'espace hors corbeille et hors copies partielles reçues du point, par nom. */
+/** Projets proposés : ceux de l'espace hors corbeille et hors copies partielles (lecture seule), par nom. */
 export function dossierProjectChoices(list: readonly ProjectSummary[] | null | undefined): { id: string; name: string }[] {
   if (!Array.isArray(list)) return [];
   return list
