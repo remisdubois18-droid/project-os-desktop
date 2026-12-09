@@ -124,6 +124,23 @@ export const recordingsParams = {
   }),
   /** Import d'un fichier audio existant (pas de capture dans ce lot) : exige un accord d'enregistrement en vigueur. */
   'recordings.importAudio': z.strictObject({ meetingId: idSchema, sourcePath: z.string().min(1).max(4096) }),
+  /**
+   * Import d'une transcription fournie par un tiers (mandat D-288, point 1 ; RD-1e) : `.vtt`, `.srt` ou `.txt`, lue par
+   * `core/recordings/transcript-import.ts`. Exige l'accord d'enregistrement en vigueur de la réunion **et** la provenance
+   * saisie (plateforme, qui a autorisé la collecte, date facultative). Aucune copie du fichier : son nom, sa taille et son
+   * empreinte seulement ; une ligne `recordings` sans son (`source: 'transcript'`) et sa transcription version 1.
+   */
+  'recordings.importTranscript': z.strictObject({
+    meetingId: idSchema,
+    sourcePath: z.string().min(1).max(4096),
+    /** Plateforme de la séance : Teams, Zoom, Meet ou autre (texte court saisi). */
+    platform: z.string().trim().min(1, 'Indiquez la plateforme de la séance.').max(60),
+    /** Qui a autorisé la collecte (nom saisi). */
+    authorizedBy: z.string().trim().min(1, 'Indiquez qui a autorisé la collecte.').max(200),
+    /** Date de l'autorisation (AAAA-MM-JJ), facultative. */
+    authorizedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').nullable().optional(),
+    language: z.string().trim().regex(/^[a-z]{2}$/).optional(),
+  }),
   /** Enregistrements (d'un projet, d'une réunion). */
   'recordings.list': z.strictObject({ projectId: idSchema.optional(), meetingId: idSchema.optional() }).optional(),
   /** Données exactes qui seraient envoyées au moteur de transcription (aucun envoi) ; empreinte. */
@@ -146,6 +163,12 @@ export const recordingsParams = {
     decodedWav: z.instanceof(Uint8Array).optional(),
     /** Durée de la préparation du son par l'écran (millisecondes) : sert au seul mode de mesure ; bornée, jamais le son. */
     decodeMs: z.number().int().min(0).max(24 * 60 * 60 * 1000).optional(),
+    /**
+     * Son non gardé (mandat D-288, point 4 ; RD-4d) : le son est supprimé **après** l'enregistrement de la transcription
+     * réussie (jamais après un échec, une annulation ou un résultat non conservé). Refusé avant l'envoi si le son de cet
+     * enregistrement est partagé.
+     */
+    dropAudio: z.literal(true).optional(),
   }),
   /**
    * Avancement de la transcription du poste en cours **pour ce compte et cet enregistrement** (`null` si rien ne tourne
@@ -212,8 +235,11 @@ export const recordingsParams = {
     seq: z.number().int().min(0).max(10_000_000),
     chunk: z.instanceof(Uint8Array).refine((b) => b.byteLength > 0 && b.byteLength <= CAPTURE_CHUNK_MAX_BYTES, 'Morceau vide ou trop grand.'),
   }),
-  /** Pause (micro désarmé) et reprise (accord relu, micro réarmé). */
-  'recordings.pauseCapture': z.strictObject({ captureId: idSchema }),
+  /**
+   * Pause (micro désarmé) et reprise (accord relu, micro réarmé). `cause: 'device'` : arrêt du périphérique, l'intervalle
+   * non recueilli est marqué « panne » (RD-4f).
+   */
+  'recordings.pauseCapture': z.strictObject({ captureId: idSchema, cause: z.literal('device').optional() }),
   'recordings.resumeCapture': z.strictObject({ captureId: idSchema }),
   /** Arrêt : fichier publié (jamais remplacé), enregistrement créé si l'accord de départ est toujours en vigueur. */
   'recordings.stopCapture': z.strictObject({ captureId: idSchema }),
@@ -306,6 +332,20 @@ export interface TranscriptSummary {
   extractions: RecordingExtractionInfo[];
 }
 
+/** Genre d'un intervalle non recueilli mesuré par Project OS (RD-4f). */
+export type CollectionGapKind = 'pause' | 'panne' | 'interruption';
+
+/**
+ * Intervalle non recueilli d'une capture (RD-4f, partie collecte) : `from` heure de début (ISO) ou `null` si elle n'est
+ * pas connue ; `to` heure de fin ou `null` (intervalle resté ouvert) ; `atMs` durée déjà enregistrée à son début.
+ */
+export interface CollectionGap {
+  kind: CollectionGapKind;
+  from: string | null;
+  to: string | null;
+  atMs: number;
+}
+
 export interface RecordingSummary {
   id: string;
   meetingId: string;
@@ -322,6 +362,14 @@ export interface RecordingSummary {
   /** Retrait logique effectué, suppression physique restant à réessayer sur ce poste. */
   audioPurgePending?: boolean;
   transcripts: TranscriptSummary[];
+  /** `audio` : un son (import ou capture) ; `transcript` : transcription importée, sans son (RD-1e). */
+  source?: 'audio' | 'transcript';
+  /** Provenance saisie d'une transcription importée ; `null` pour un son. */
+  provenance?: { platform: string; authorizedBy: string; authorizedOn: string | null } | null;
+  /** Intervalles non recueillis de la capture qui a produit l'enregistrement ; `null` : aucun relevé. */
+  gaps?: CollectionGap[] | null;
+  /** Cause de la suppression du son : règle de conservation, ou choix de la personne après la transcription (RD-4d). */
+  audioDeletedBy?: 'retention' | 'after_transcription' | null;
 }
 
 export interface MeetingRecordingState {
@@ -405,6 +453,8 @@ export interface CaptureSummary {
    * vide (M3-M-1, M3-M-5). Sinon, seule la suppression est proposée.
    */
   keepable: boolean;
+  /** Intervalles non recueillis mesurés (RD-4f) ; `null` : capture ancienne sans relevé. */
+  gaps?: CollectionGap[] | null;
 }
 
 export interface CaptureStarted extends CaptureSummary {
@@ -487,6 +537,7 @@ export interface RecordingsResults {
   'recordings.meeting': MeetingRecordingState;
   'recordings.recordConsent': MeetingRecordingState;
   'recordings.importAudio': RecordingSummary;
+  'recordings.importTranscript': RecordingSummary;
   'recordings.list': RecordingSummary[];
   'recordings.previewSend': SendPreview;
   'recordings.audioData': RecordingAudioData;
