@@ -23,6 +23,7 @@ import type { TranscriptionRequest, TranscriptionSegment } from '../../providers
 import type { AssistantPreview, AssistantRunResult } from './providers';
 import type { FieldValues } from '../entities';
 import { idSchema, noParams, type ModuleApi } from './common';
+import { isIsoDate } from '../../domain/dates';
 
 /** Taille maximale d'un fichier audio importé (octets), affichée avant l'import. */
 export const RECORDING_MAX_BYTES = 500 * 1024 * 1024;
@@ -138,7 +139,7 @@ export const recordingsParams = {
     /** Qui a autorisé la collecte (nom saisi). */
     authorizedBy: z.string().trim().min(1, 'Indiquez qui a autorisé la collecte.').max(200),
     /** Date de l'autorisation (AAAA-MM-JJ), facultative. */
-    authorizedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').nullable().optional(),
+    authorizedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').refine(isIsoDate, 'Cette date n’existe pas au calendrier.').nullable().optional(),
     language: z.string().trim().regex(/^[a-z]{2}$/).optional(),
   }),
   /** Enregistrements (d'un projet, d'une réunion). */

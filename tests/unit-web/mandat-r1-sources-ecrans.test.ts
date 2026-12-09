@@ -19,6 +19,7 @@ const { TranscriptImportView, importFormProblems, EMPTY_IMPORT_FORM } = await im
 const { RecordingCard, TranscriptPanel, PublishedMinutesRetention } = await import('../../src/renderer/features/recordings/RecordingsPage');
 const { CaptureGapsView } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
 const { TranscribeView } = await import('../../src/renderer/features/recordings/TranscribeStep');
+const { ShareBlock } = await import('../../src/renderer/features/recordings/RecordingShares');
 const model = await import('../../src/renderer/features/recordings/transcription-model');
 
 const noop = () => undefined;
@@ -71,6 +72,14 @@ describe('r1-sources — dialogue d’import', () => {
     expect(strip(view({ form: full }))).toContain('copil-partenaire.vtt');
   });
 
+  it('sans accord prêt (case d’information non cochée) : « Importer » grisé et la phrase le dit (relance 1)', () => {
+    const full = { ...EMPTY_IMPORT_FORM, sourcePath: '/x/copil-partenaire.vtt', platform: 'Teams', authorizedBy: 'Marie Martin (hôte)' };
+    const html = view({ form: full, consentReady: false });
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Importer<\/button>/);
+    expect(html).toContain('Cochez d’abord « Les participants ont reçu l’information ci-dessus »');
+    expect(importFormProblems({ ...full, authorizedOn: '2026-13-45' })).toEqual(['une date valide']);
+  });
+
   it('refus dit dans le dialogue, qui reste ouvert', () => {
     const html = view({ form: { ...EMPTY_IMPORT_FORM, sourcePath: '/x/mal-forme.vtt' }, error: 'Ligne 8 : horodatage illisible.' });
     expect(html).toContain('role="dialog"');
@@ -86,6 +95,17 @@ describe('r1-sources — carte d’une transcription importée', () => {
     expect(strip(html)).toContain('Teams — autorisée par Marie Martin (hôte) le 08/12/2026');
     expect(html).not.toContain('data-transcribe');
     expect(html).not.toContain('Ko —');
+  });
+
+  it('partage en équipe : « Partager l’audio… » masqué pour une transcription importée, montré pour un son (relance 1)', () => {
+    const team = { team: true, canManage: false, currentAccount: { id: 'a1' } };
+    queue.results = [team, [], [], null];
+    const imported = renderToStaticMarkup(h(ShareBlock, { rec: rec() }));
+    expect(imported).toContain('Partager la transcription…');
+    expect(imported).not.toContain('Partager l’audio…');
+    queue.results = [team, [], [], null];
+    queue.index = 0;
+    expect(renderToStaticMarkup(h(ShareBlock, { rec: rec({ source: 'audio', provenance: null, fileName: 'comite.wav' }) }))).toContain('Partager l’audio…');
   });
 
   it('son supprimé après la transcription : badge distinct de la conservation', () => {
@@ -130,6 +150,13 @@ describe('r1-sources — capture en cours, réglages, case du son', () => {
     const html = renderToStaticMarkup(h(CaptureGapsView, { captures: [c, old] }));
     expect(html).toContain('Propos non recueillis à partir de 10:12 (pause)');
     expect(renderToStaticMarkup(h(CaptureGapsView, { captures: [old] }))).toBe('');
+    // Relance 1 (B2) : une capture abandonnée ou non conservée ne fait plus rien dire.
+    for (const status of ['aborted', 'discarded', 'finished', 'recovered']) {
+      const gone = { id: `c-${status}`, status, recordingId: null, gaps: [{ kind: 'pause', from: local(10, 12), to: local(10, 19), atMs: 5 }] } as unknown as CaptureSummary;
+      expect(renderToStaticMarkup(h(CaptureGapsView, { captures: [gone] })), status).toBe('');
+    }
+    const interrupted = { id: 'ci', status: 'interrupted', recordingId: null, gaps: [{ kind: 'interruption', from: null, to: null, atMs: 2_530_000 }] } as unknown as CaptureSummary;
+    expect(renderToStaticMarkup(h(CaptureGapsView, { captures: [interrupted] }))).toContain('après 00:42:10');
   });
 
   it('« Réglages » : ligne du compte rendu publié, en lecture seule', () => {

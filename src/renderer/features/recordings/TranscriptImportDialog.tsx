@@ -6,6 +6,7 @@
  */
 import { useId, useState } from 'react';
 import { TRANSCRIPT_IMPORT_MAX_BYTES, TRANSCRIPT_IMPORT_TYPES } from '../../../core/recordings/transcript-import';
+import { isIsoDate } from '../../../core/domain/dates';
 import { call, toApiError } from '../../api/client';
 import { Button, FormField, Modal } from '../../components/ui';
 
@@ -30,7 +31,7 @@ export function importFormProblems(f: ImportForm): string[] {
   if (!f.sourcePath.trim()) out.push('le fichier');
   if (!f.platform.trim()) out.push('la plateforme');
   if (!f.authorizedBy.trim()) out.push('qui a autorisé la collecte');
-  if (f.authorizedOn.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(f.authorizedOn.trim())) out.push('une date valide');
+  if (f.authorizedOn.trim() && !isIsoDate(f.authorizedOn.trim())) out.push('une date valide');
   return out;
 }
 
@@ -39,6 +40,11 @@ export interface TranscriptImportViewProps {
   busy: boolean;
   /** Refus du module, dit dans le dialogue. */
   error: string | null;
+  /**
+   * Accord d'enregistrement en vigueur, ou prêt à être donné (notice enregistrée et case d'information cochée). Faux : le
+   * bouton « Importer » reste grisé et la phrase le dit (aucun accord donné sans la case).
+   */
+  consentReady?: boolean;
   onChoose(): void;
   onChange(field: keyof ImportForm, value: string): void;
   onSubmit(): void;
@@ -59,7 +65,7 @@ export function TranscriptImportView(p: TranscriptImportViewProps) {
           <Button onClick={p.onCancel} disabled={p.busy}>
             Annuler
           </Button>
-          <Button variant="primary" disabled={p.busy || problems.length > 0} onClick={p.onSubmit}>
+          <Button variant="primary" disabled={p.busy || problems.length > 0 || p.consentReady === false} onClick={p.onSubmit}>
             Importer
           </Button>
         </>
@@ -97,6 +103,11 @@ export function TranscriptImportView(p: TranscriptImportViewProps) {
         <FormField label="Date de l’autorisation" htmlFor={`${uid}-on`} hint="Facultative.">
           <input id={`${uid}-on`} type="date" value={p.form.authorizedOn} disabled={p.busy} onChange={(e) => p.onChange('authorizedOn', e.target.value)} />
         </FormField>
+        {p.consentReady === false && (
+          <p className="small transcription-warning" role="status" data-import-consent>
+            Cochez d’abord « Les participants ont reçu l’information ci-dessus » : l’accord d’enregistrement est exigé pour importer une transcription.
+          </p>
+        )}
         {problems.length > 0 && <p className="small muted">À indiquer avant d’importer : {problems.join(', ')}.</p>}
       </div>
     </Modal>
@@ -104,7 +115,7 @@ export function TranscriptImportView(p: TranscriptImportViewProps) {
 }
 
 /** Conteneur : choix du fichier, accord au premier geste, appel `recordings.importTranscript`. */
-export function TranscriptImportDialog({ meetingId, ensureConsent, onClose, onImported }: { meetingId: string; ensureConsent: () => Promise<void>; onClose: () => void; onImported: () => void }) {
+export function TranscriptImportDialog({ meetingId, ready, ensureConsent, onClose, onImported }: { meetingId: string; ready: boolean; ensureConsent: () => Promise<void>; onClose: () => void; onImported: () => void }) {
   const [form, setForm] = useState<ImportForm>(EMPTY_IMPORT_FORM);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,6 +135,7 @@ export function TranscriptImportDialog({ meetingId, ensureConsent, onClose, onIm
       form={form}
       busy={busy}
       error={error}
+      consentReady={ready}
       onCancel={onClose}
       onChange={(field, value) => setForm((f) => ({ ...f, [field]: value }))}
       onChoose={() =>
@@ -137,6 +149,7 @@ export function TranscriptImportDialog({ meetingId, ensureConsent, onClose, onIm
           // Rechargement du panneau même après un refus : l'accord donné à ce geste est alors vu en vigueur, et le geste
           // suivant ne le redemande pas.
           try {
+            if (!ready) throw new Error('L’accord d’enregistrement est exigé : cochez d’abord la case d’information des participants.');
             await ensureConsent();
             await call('recordings.importTranscript', {
               meetingId,

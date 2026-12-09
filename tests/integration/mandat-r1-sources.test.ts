@@ -9,6 +9,7 @@
  *   refus tardif ; refusé si le son est partagé ; projet clôturé ;
  * - espace d'équipe simulé : un compte sans droit d'écriture sur les enregistrements est refusé.
  */
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -160,6 +161,7 @@ describe('RD-1e — import d’une transcription fournie par un tiers', () => {
     await granted();
     await expect(importVtt({ authorizedBy: '  ' })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(importVtt({ platform: '' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(importVtt({ authorizedOn: '2026-13-45' })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(importVtt({ sourcePath: join(FIX, 'mal-forme.vtt') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Ligne 8 : horodatage illisible/) });
     expect(db().all('SELECT id FROM recordings')).toEqual([]);
   });
@@ -190,6 +192,17 @@ describe('RD-1e — import d’une transcription fournie par un tiers', () => {
     // Remise : un jeton non valable reçoit d'abord le refus commun (rien n'est appris de plus) ; aucun jeton ne peut exister ici.
     await expect(call('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: 'x'.repeat(32) })).rejects.toMatchObject({ code: 'VALIDATION', details: { cause: 'accord d’envoi non valable' } });
     expect(audios()).toBe(0);
+    // Chemin public du partage (relance 1) : l'aperçu du partage du son le refuse avec la même phrase.
+    await expect(call('recordingShares.preview', { recordingId: rec.id, kind: 'audio' })).rejects.toMatchObject({ code: 'VALIDATION', message: NO_SOUND });
+    // Garde « sans son » de la remise atteinte avec un jeton valable (accord d'envoi écrit en base : l'API n'en émet jamais pour une telle source).
+    const token = 'jeton-fictif-r1-sources-0123456789';
+    const s = app.requireSession();
+    db().run(
+      `INSERT INTO recording_consents (id, meeting_id, project_id, kind, decision, participants_informed, recording_id, config_id, destination, data_sent, token_sha256, expires_at, at, by_name)
+       VALUES ('envoi-fictif', ?, ?, 'external_send', 'granted', 0, ?, ?, 'essai', '[]', ?, ?, ?, 'Claire')`,
+      meetingId, projectId, rec.id, e.id, createHash('sha256').update(`${s.actor.id}\u0000${token}`).digest('hex'), new Date(now.getTime() + 600_000).toISOString(), now.toISOString(),
+    );
+    await expect(call('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({ code: 'VALIDATION', message: NO_SOUND, details: { cause: 'source sans son' } });
     const shares = new RecordingShareService(app.requireSession(), call as never) as unknown as { audioEnvelopeOf(r: unknown): Promise<Uint8Array>; localRecording(id: string): unknown };
     await expect(shares.audioEnvelopeOf(shares.localRecording(rec.id))).rejects.toMatchObject({ message: NO_SOUND });
   });
@@ -383,6 +396,18 @@ describe('RD-4d — son non gardé après la transcription', () => {
     expect(db().all('SELECT recording_id FROM recording_audio_purges')).toEqual([]);
   });
 
+  it('texte vide (aucun propos reconnu) : le son est gardé, le Journal le dit (relance 1, B1)', async () => {
+    const { rec, send } = await imported();
+    server.set({ transcript: '' });
+    const t = await call('recordings.transcribe', { ...send, dropAudio: true });
+    expect(t.text.trim()).toBe('');
+    expect(existsSync(audioFile(rec))).toBe(true);
+    expect((await app.call('recordings.list', { meetingId }))[0]!).toMatchObject({ audioDeletedAt: null, audioDeletedBy: null });
+    expect(db().all('SELECT recording_id FROM recording_audio_purges')).toEqual([]);
+    const ev = db().get<{ data: string }>("SELECT data FROM events WHERE entity_kind = 'recording' AND action = 'audio_kept' AND entity_id = ?", rec.id)!;
+    expect(JSON.parse(ev.data).summary).toBe('Son gardé : aucun propos reconnu');
+  });
+
   it('partage du son publié pendant la transcription : le son est gardé, et le Journal le dit', async () => {
     const { rec, send } = await imported();
     afterTranscribe = async () => {
@@ -419,13 +444,19 @@ describe('RD-4d — son non gardé après la transcription', () => {
     await expect(call('recordings.transcribe', send)).resolves.toBeTruthy();
   });
 
-  it('projet clôturé : refus, rien n’est envoyé', async () => {
+  it('projet clôturé : refus (code et message exacts), rien n’est envoyé', async () => {
     const { rec, send } = await imported();
     const p = await app.call('projects.get', { id: projectId });
     await app.call('projects.close', { id: projectId, rev: p.project.rev, kind: 'approved', comment: 'Fin de l’essai' });
+    // Refus de référence : le même contrôle (`assertProjectWritable`) sur une autre écriture du module.
+    const CLOSED = await app.call('recordings.importAudio', { meetingId, sourcePath: audio }).then(() => { throw new Error('accepté à tort'); }, (e: PosError) => ({ code: e.code, message: e.message }));
+    expect(CLOSED.code).toBe('FORBIDDEN');
+    expect(CLOSED.message).toBe('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable.');
     const before = audios();
-    await expect(call('recordings.transcribe', { ...send, dropAudio: true })).rejects.toBeTruthy();
-    await expect(importVtt()).rejects.toBeTruthy();
+    const closed = await call('recordings.transcribe', { ...send, dropAudio: true }).catch((e: PosError) => e);
+    const closedImport = await importVtt().catch((e: PosError) => e);
+    process.stdout.write(`[r1] refus projet clôturé : ${closed.code} « ${closed.message} »\n`);
+    for (const e of [closed, closedImport]) expect(e).toMatchObject({ code: CLOSED.code, message: CLOSED.message });
     expect(audios()).toBe(before);
     expect(existsSync(audioFile(rec))).toBe(true);
   });
