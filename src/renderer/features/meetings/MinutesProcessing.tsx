@@ -188,16 +188,18 @@ export async function runClosure(meetingId: string, recordingId: string, opts: {
   setChain(meetingId, { phase: 'running', step: 'drafting', recordingId });
   try {
     const src = await call('meetings.minutesSource', { meetingId });
-    if (!src.team && (src.chosenMode === null || src.chosenMode === 'notes')) {
-      await call('meetings.setMinutesMode', { meetingId, mode: 'transcription', ...(src.recordings.some((r) => r.recordingId === recordingId) ? { recordingId } : {}) });
-    }
-    const fresh = await call('meetings.get', { meetingId });
-    // Brouillon ancien sans base : le service remplacerait tout ; jamais en silence (« Régénérer » demande confirmation).
-    if (fresh.minutesDraft && fresh.minutesDraft.regenerationBase !== true) {
+    // Brouillon ancien sans base : le service remplacerait tout ; jamais en silence (« Régénérer » demande confirmation). La garde
+    // passe avant tout changement : rien n'est écrit, pas même le choix (relance 2, R1 : le choix entre dans l'empreinte).
+    const before = await call('meetings.get', { meetingId });
+    if (before.minutesDraft && before.minutesDraft.regenerationBase !== true) {
       setChain(meetingId, { phase: 'old_draft' });
       return closureState(meetingId);
     }
-    const rev = fresh.minutesDraft?.rev;
+    let rev = before.minutesDraft?.rev;
+    if (!src.team && (src.chosenMode === null || src.chosenMode === 'notes')) {
+      await call('meetings.setMinutesMode', { meetingId, mode: 'transcription', ...(src.recordings.some((r) => r.recordingId === recordingId) ? { recordingId } : {}) });
+      rev = (await call('meetings.get', { meetingId })).minutesDraft?.rev;
+    }
     const draft = await call('meetings.generateMinutes', { meetingId, ...(rev !== undefined ? { expectedRev: rev } : {}) });
     // Choix déjà « texte parlé » avec un autre enregistrement retenu : rien n'est changé, c'est dit (lecture prudente, R3).
     const kept = src.chosenMode === 'transcription' && src.selectedRecordingId && src.selectedRecordingId !== recordingId ? src.recordings.find((r) => r.recordingId === src.selectedRecordingId) : undefined;
@@ -239,7 +241,7 @@ export function otherRetainedNote(retained: string, transcribed: string): string
   return `Brouillon préparé avec « ${retained} », l’enregistrement retenu ; « ${transcribed} » est transcrit : changez l’enregistrement retenu dans « Compte rendu » si besoin.`;
 }
 
-export const OLD_DRAFT_TEXT = 'Brouillon ancien : utilisez « Régénérer à partir de la réunion » ci-dessous, qui vous demandera confirmation.';
+export const OLD_DRAFT_TEXT = 'ancien, sans base de régénération : utilisez « Régénérer à partir de la réunion » ci-dessous, qui vous demandera confirmation.';
 export const INTERRUPTED_TEXT = 'interrompue : l’application a été fermée avant la fin. Rien n’est relancé sans vous.';
 
 export interface ProcessingInput {
@@ -250,7 +252,7 @@ export interface ProcessingInput {
   progress: number | null;
   marks: { marked: number; total: number; bySession: number } | null;
   /** Brouillon relu : heure de génération, texte parlé repris (`draftBase.spokenIncluded`), données changées depuis. */
-  draft: { generatedAt: string; spoken: boolean; sourceChanged?: boolean } | null;
+  draft: { generatedAt: string; spoken: boolean; sourceChanged?: boolean; old?: boolean } | null;
   /** Vrai si le clic changera le choix de la réunion (« Mes notes » ou aucun choix → « Le texte parlé »). */
   switchesChoice?: boolean;
   /**
@@ -276,7 +278,10 @@ const duration = (s: number | null): string => (s === null ? '' : s < 60 ? ` (${
 export function processingView(i: ProcessingInput): ProcessingView {
   // « Terminé » ne vaut que pour le brouillon que la chaîne a produit : régénéré ou changé ensuite, l'état ordinaire revient (R2).
   const doneStale = i.chain.phase === 'done' && (!i.draft || i.draft.generatedAt !== i.chain.at || i.draft.sourceChanged === true);
-  const c: ChainState = doneStale ? IDLE : i.chain;
+  // « Brouillon ancien » se relit du brouillon (relance 2, R2) : régénéré depuis par « Régénérer », l'état ordinaire revient.
+  const oldStale = i.chain.phase === 'old_draft' && i.draft?.old !== true;
+  const c: ChainState = doneStale || oldStale ? IDLE : i.chain;
+  const oldDraft = i.draft?.old === true;
   const running = c.phase === 'running' ? c.step : null;
   const stoppedAt = c.phase === 'failed' || c.phase === 'interrupted' ? c.step : null;
 
@@ -301,7 +306,7 @@ export function processingView(i: ProcessingInput): ProcessingView {
   else if (stoppedAt === 'drafting' && c.phase === 'interrupted') draft = { text: 'interrompu avant la préparation du brouillon', state: 'interrupted' };
   else if (stoppedAt === 'drafting' && c.phase === 'failed') draft = { text: `échec : ${c.message}`, state: 'failed' };
   else if (c.phase === 'conflict') draft = { text: 'à trancher : vos corrections touchent des sections que le texte parlé change. Utilisez « Régénérer à partir de la réunion » dans le brouillon ci-dessous.', state: 'failed' };
-  else if (c.phase === 'old_draft') draft = { text: OLD_DRAFT_TEXT, state: 'todo' };
+  else if (c.phase === 'old_draft' || (oldDraft && c.phase === 'idle')) draft = { text: OLD_DRAFT_TEXT, state: 'todo' };
   else if (c.phase === 'unsaved') draft = { text: 'en attente : enregistrez d’abord vos corrections du brouillon, puis « Relancer ».', state: 'todo' };
   else if (c.phase === 'done') draft = { text: `régénéré à ${localClock(c.at)}, ${i.draft?.spoken ? 'avec le texte parlé' : 'sans texte parlé'} ; vos corrections enregistrées sont gardées`, state: 'done' };
   else if (i.draft?.spoken) draft = { text: `tiré du texte parlé à ${localClock(i.draft.generatedAt)}`, state: 'done' };
@@ -327,7 +332,8 @@ export function processingView(i: ProcessingInput): ProcessingView {
   }
   if (c.phase === 'done') return { steps, primary: null, cancel: false, note: c.note ?? null };
   if (c.phase === 'conflict' || c.phase === 'old_draft') return { steps, primary: null, cancel: false, note: null };
-  if (i.transcript) return i.draft?.spoken ? { steps, primary: null, cancel: false, note: null } : { steps, primary: { action: 'draft', label: DRAFT_ONLY_LABEL }, cancel: false, note: null };
+  // Brouillon ancien et texte déjà là : la chaîne ne régénérerait rien ; « Régénérer à partir de la réunion » reste le geste.
+  if (i.transcript) return i.draft?.spoken || oldDraft ? { steps, primary: null, cancel: false, note: null } : { steps, primary: { action: 'draft', label: DRAFT_ONLY_LABEL }, cancel: false, note: null };
   if (canTranscribe) return { steps, primary: { action: 'start', label: START_LABEL }, cancel: false, note: startNote(i.switchesChoice === true) };
   return { steps, primary: null, cancel: false, note: engineNote(i) };
 }
@@ -427,7 +433,12 @@ export function processingInput(
       progress,
       marks: marks ? { marked: marks.length, total: detail.agenda.length, bySession: marks.filter((m) => m.origin === 'session').length } : null,
       draft: detail.minutesDraft
-        ? { generatedAt: detail.minutesDraft.generatedAt, spoken: state.src?.draftBase?.mode === 'transcription' && state.src.draftBase.spokenIncluded, sourceChanged: detail.minutesDraft.sourceChanged === true }
+        ? {
+            generatedAt: detail.minutesDraft.generatedAt,
+            spoken: state.src?.draftBase?.mode === 'transcription' && state.src.draftBase.spokenIncluded,
+            sourceChanged: detail.minutesDraft.sourceChanged === true,
+            old: detail.minutesDraft.regenerationBase !== true,
+          }
         : null,
       switchesChoice: !!state.src && (state.src.chosenMode === null || state.src.chosenMode === 'notes'),
       engine: state.engine === 'local' && !transcriberPresent ? 'unavailable' : state.engine,

@@ -9,7 +9,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import type { MeetingDetail, MeetingProposal, SessionCaptureTiming, SessionLogEntry } from '../../../core/contracts/api/meetings';
-import { findQuote, passageAround, rangeHasTiming, pieceAt, pieceAtMs, proposalInstant, type CaptureWindow, type PassageRange, type PieceShown, type ProposalInstant, type Timed } from '../../../core/meetings/proposal-source';
+import { findQuote, passageAround, pieceAt, pieceAtMs, proposalInstant, type CaptureWindow, type PassageRange, type PieceShown, type ProposalInstant, type Timed } from '../../../core/meetings/proposal-source';
 import { durationClock, gapSentence, localClock } from '../../../core/recordings/collection-gaps';
 import { callIfAllowed } from '../../components/permissions';
 import { useQuery } from '../../api/hooks';
@@ -36,7 +36,7 @@ export interface SourceData {
   capture: SessionCaptureTiming | null;
   selectedRecordingId: string | null;
   /** Version retenue du texte (passages et citations propres au poste), `null` si aucune. */
-  transcript: { version: number; segments: Timed[]; excerpts: { proposalId: string; excerpt: string }[] } | null;
+  transcript: { version: number; segments: Timed[]; excerpts: { proposalId: string; excerpt: string }[]; hasTimings: boolean } | null;
 }
 
 export interface SourceView {
@@ -85,7 +85,7 @@ export function proposalSourceView(mp: MeetingProposal, detail: Pick<MeetingDeta
     const range = findQuote(data.transcript.segments, excerpt.excerpt);
     if (!range) return { sentence: `Source : citation de l’assistant — passage non retrouvé dans la version retenue du texte (version ${data.transcript.version}).`, passage: null, note: null };
     // Texte sans repère de temps : citation retrouvée, sans instant ni pièce (jamais « de 00:00:00 à 00:00:00 »).
-    if (!rangeHasTiming(data.transcript.segments, range))
+    if (!data.transcript.hasTimings)
       return { sentence: `Source : citation retrouvée (texte sans repère de temps, version retenue ${data.transcript.version}).`, passage: { recordingId: data.selectedRecordingId, range }, note: null };
     const piece = data.capture ? pieceAtMs(data.entries, data.capture, range.startMs) : null;
     const parts = [`citation retrouvée de ${durationClock(range.startMs)} à ${durationClock(range.endMs)} de l’enregistrement (version retenue ${data.transcript.version})`, piece ? pieceText(piece) : null];
@@ -121,7 +121,8 @@ export function useSourceData(detail: MeetingDetail, projectId: string): SourceD
     entries: src.data?.session?.entries ?? [],
     capture: src.data?.session?.capture ?? null,
     selectedRecordingId: src.data?.selectedRecordingId ?? null,
-    transcript: t ? { version: t.version, segments: t.segments, excerpts: t.excerpts } : null,
+    // Repères de temps : la règle du service (`hasTimings` de l'enregistrement retenu), jamais recalculée ici.
+    transcript: t && selected ? { version: t.version, segments: t.segments, excerpts: t.excerpts, hasTimings: selected.hasTimings } : null,
   };
 }
 
