@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { visaStandingOf } from '../../src/core/domain/obligations';
+import { visaDayOf, visaStandingOf } from '../../src/core/domain/obligations';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -222,6 +222,20 @@ describe('j4b — visa d’avant, changement de visa, appel sans relevé', () =>
     const ancien = await reviewerOf(w.doc.id);
     expect('givenAs' in ancien).toBe(false);
     expect(rows()[0]).toMatchObject({ given_as: null, received_on: null });
+  });
+
+  it('visa reçu inscrit le 20/12 sans date (jour même), source corrigée le 22/12 par l’écran : reste daté du 20/12, jalon inchangé (relance 2, R1)', async () => {
+    const w = await preparer();
+    clock.at = jour(20);
+    await app.call('docReview.inscribeVisa', { reviewerId: w.reviewerId, verdict: 'favorable', source: 'courrel du 20/12' });
+    expect((await pointCheck(w.id)).ok).toBe(true);
+    clock.at = jour(22);
+    // L'écran part du jour du visa reçu en place (même règle que le jalon, `visaDayOf`) et l'envoie, autre qu'aujourd'hui (unit-web).
+    const jourDuVisa = visaDayOf((await reviewerOf(w.doc.id)) as never);
+    expect(jourDuVisa).toBe('2026-12-20');
+    await app.call('docReview.changeVisa', { reviewerId: w.reviewerId, verdict: 'favorable', cause: 'Faute dans la source', source: 'courriel du 20/12', receivedOn: jourDuVisa! });
+    expect(await reviewerOf(w.doc.id)).toMatchObject({ receivedOn: '2026-12-20', source: 'courriel du 20/12' });
+    expect((await pointCheck(w.id)).ok).toBe(true);
   });
 
   it('changer un visa reçu daté pour corriger sa source (relance 1, R2) : la date déclarée reste, le jalon ne change pas', async () => {
