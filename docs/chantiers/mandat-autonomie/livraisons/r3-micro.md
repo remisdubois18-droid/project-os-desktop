@@ -130,7 +130,8 @@ l'enregistrement comme d'habitude, avec l'accord.
 - `d974f87b772c959267ae5ba4eec0a29cc9ffd170` — 4.3 : écran
 - `deb6d5c365af4ceb23d472c399f2c9690ecb99ce` — signature par le type du contrat
 - `bd28523a6cb4ad59c85157d633df5b308ba29729` — reprise après relecture indépendante
-- note : commit suivant (tête de branche)
+- `e0d91e6505d80376d3123bc79bcb8f9179ec03c2` — note, résultats de la première passe d'intégration
+- relance 1 : voir la section « Relance 1 »
 
 ## Relecture indépendante (agent en lecture seule, code et consigne, sans mes conclusions)
 
@@ -240,6 +241,70 @@ capture en cours ou en pause, droit `recordings.testMicrophone`). Le niveau suit
 `TranscriptionPanel.tsx` ou le garder : deux instances ne peuvent pas tester en même temps (le service refuse le second), et l'état
 du test est unique pour la fenêtre (`useMicrophoneTestActive()`, R1) : tout bouton qui ouvre le micro pour une capture doit le lire,
 avec la phrase `MIC_TEST_BLOCKS_CAPTURE`.
+
+## Relance 1 (moment C, consigne `consignes/r3-micro-relance1.md` sur `820e32f7`, verdict « prête avec corrections »)
+
+**R1 — un seul état du test du micro pour toute la fenêtre.**
+- `MicrophoneTest.tsx` : magasin de la fenêtre (`createMicTestStore`, `microphoneTestStore`, abonnement) ; chaque contrôleur y tient
+  sa propre entrée : active au départ et pendant le test ; retirée à la fin, à l'échec du départ, à l'échéance et au démontage (le
+  bouton n'est jamais laissé grisé). Crochet de lecture `useMicrophoneTestActive()` (`useSyncExternalStore`). Changement de
+  `meetingId` : le nettoyage arrête le test et remet la vue au repos (`setView(MIC_TEST_IDLE)`). `onActiveChange` retiré.
+- `TranscriptionPanel.tsx` et `MeetingRecordingPanel.tsx` (extension CH-354, bouton seulement) lisent cet état : « Démarrer
+  l'enregistrement » indisponible pendant un test, avec la phrase `MIC_TEST_BLOCKS_CAPTURE` (sous le test, et info-bulle du bouton),
+  même si l'accord est déjà en vigueur.
+- Essais : unit-web (deux contrôleurs sur un même magasin ; démontage pendant un test, échec du service, refus du système,
+  échéance → repos ; changement de réunion ; bouton des deux panneaux en rendu statique, magasin actif puis au repos) ; e2e
+  (changement de réunion pendant un test : l'autre réunion s'ouvre au repos, micro libéré, aucune phrase de blocage).
+
+**R2 — textes visibles.**
+- Refus de repli : phrase fixe « Le micro est indisponible sur ce poste : vérifiez qu'il est branché et autorisé, puis réessayez. »,
+  jamais le message du navigateur.
+- « le micro est rendu » → « le micro est libéré » (annonces de fin, phrase du guide proposée).
+- Barre de niveau en **dBFS, de −60 à 0** (`micLevelPercent`, `mic-level.ts`) : remplissage = (20·log10(RMS) + 60) / 60, borné à
+  0-100 et arrondi ; RMS nul ou non fini → 0. Repères : seuil « faible » (0,01) → 33 ; seuil « bon » (0,05) → 57 ; RMS 0,1 → 67 ;
+  0,3 → 83. Les seuils d'état (« aucun son », « faible », « bon ») ne changent pas. Essai unitaire de la conversion (bornes, repères,
+  croissance).
+- Unit-web des textes « Votre compte ne peut pas utiliser le micro pour cette réunion. » et « Réunion annulée : le test du micro est
+  indisponible. ».
+
+**R3 — note.** Marques provisoires retirées ; choix n° 8 corrigé (l'arrêt vérifie la réunion) ; passage n° 7 (numéros de ligne de
+`profiles.ts`) refait sur la tête finale ; rouges attendus listés par nom ci-dessous ; preuves unit-web ramenées à ce que l'essai
+joue ; « ni ligne ni fichier », avec la réserve du dossier vide (vérifiée par une sonde jetable, non commitée) ; limites du
+rechargement (passage possible sur `main.ts`, n° 8) et de la fenêtre réduite.
+
+**Rouges attendus sur la tête, par nom d'essai, et passage qui les rend verts.**
+
+| Dossier | Essai | Passage |
+|---|---|---|
+| unit | `acces-lecture-seule-regle` › « uc08-RO-1 — classement fermé des écritures des réunions › toute écriture meetings.* ou recordings.* visant un projet est classée » | n° 5 (`MEETING_WRITES`, liste et taille 40 → 41) |
+| unit | `equipe-droits-g1a-compilation` › « la table de `domains.ts` est exactement l'instantané relu, rangé par place » | n° 4 |
+| unit | `equipe-droits-s2b-totaux` › « nombre de capacités par place (tête de S2b) » | n° 1 |
+| unit | `equipe-droits-s2c-liste` › « 194 écritures, place par place (…) » | n° 2 |
+| unit | `equipe-droits-s2c-liste` › « partage : 108 pour S2c-1 (…), 86 pour S2c-2 (…) » | n° 2 |
+| unit | `equipe-droits-s2c-relecture-2b` › « rubrique reunions : 37 écritures, toutes relues avec leur raison, aucune passée en Suppression » | n° 3 |
+| intégration | `acces-canaux-reunion` › « relevé G › G1 : chaque méthode des réunions, enregistrements et partages classée ; détail et proposition réduits comme meetings.get » | n° 6 |
+
+**Commandes et résultats sur la tête finale** (code de `d5ac312f`, rejoués après R1 et R2) :
+- `npx vitest run tests/integration/` : **1 075 fichiers ; 10 334 verts, 2 attendus en échec, 81 sautés, 1 rouge** (G1 ci-dessus),
+  30 min.
+- `npx vitest run tests/unit/` : **11 480 verts, 49 sautés, 6 rouges** (les six ci-dessus ; 779 fichiers).
+- `npx vitest run tests/unit-web/` : **5 151 verts / 5 151** (511 fichiers).
+- Essais neufs : unit **7 / 7**, intégration **6 / 6**, unit-web **22 / 22**, e2e **1 / 1**.
+- e2e (`node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off`) : `mandat-r3-micro`,
+  `recordings-micro`, `c2-transcription` (2), `local-stt`, `audit-audio-interruption` (4), `mandat-r1-sources` (3), `permissions` (3) :
+  **15 / 15 verts**.
+- `npm run typecheck` : propre. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` (statique) : aucun chevauchement.
+- Mutations de la relance (une à la fois, restaurées) : « Démarrer » non grisé par l'état du test → **2 rouges** (unit-web) ;
+  magasin non remis au repos au démontage → **2 rouges** (unit-web) ; bas de l'échelle à −100 dBFS → **1 rouge** (unit).
+- Incident de méthode, réparé : pendant la première mutation, `git checkout -- MeetingRecordingPanel.tsx` a aussi retiré mes
+  changements non commités de R1 dans ce fichier ; reposés à l'identique et rejoués avant le commit R1. Ensuite, les mutations
+  n'ont été faites que sur un arbre propre.
+
+**Commits de la relance.**
+- `7a28afd71730cd1b52abb6f18983138922276176` — R1
+- `d5ac312f70986af7b053044f4d5fb8b646efe5b3` — R2
+- `fc7e96d24838c26a14b0876efa8402b865b7eb29` — R3 (note, provisoire)
+- la note complète : commit suivant (tête de branche)
 
 ## Limites
 
