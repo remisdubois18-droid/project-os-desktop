@@ -66,6 +66,16 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await expect(follow.getByRole('textbox', { name: 'Réserve 1' })).toHaveValue('Budget à confirmer par la direction');
   await follow.getByRole('button', { name: 'Ne rien suivre' }).click();
   await expect(follow).toBeHidden();
+  const created = await page.evaluate(async () => {
+    type R<T> = { ok: true; data: T } | { ok: false };
+    const b = (globalThis as unknown as { projectOs: { invoke: (m: string, p: unknown) => Promise<R<unknown>> } }).projectOs;
+    const ps = (await b.invoke('projects.list', {})) as R<{ id: string; name: string }[]>;
+    if (!ps.ok) return -1;
+    const id = ps.data.find((p) => p.name === 'Déploiement messagerie')!.id;
+    const items = (await b.invoke('items.list', { projectId: id })) as R<{ typeKey: string }[]>;
+    return items.ok ? items.data.filter((i) => i.typeKey === 'reserve' || i.typeKey === 'action').length : -1;
+  });
+  expect(created).toBe(0); // « Ne rien suivre » : aucune réserve ni action créée
   await expect(stepper.locator('[aria-current="step"]')).toContainText('Réalisation');
   await expect(page.locator('.decision-history').getByRole('button', { name: 'Suivre ces réserves…' })).toBeVisible();
   await shot(page, '12-phases');

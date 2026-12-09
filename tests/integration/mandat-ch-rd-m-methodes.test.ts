@@ -16,6 +16,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { InvokeOptions, ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { Item, Link, MilestoneDecision } from '../../src/core/contracts/entities';
 import type { Condition, FieldDef, MethodDefinition } from '../../src/core/contracts/method';
+import { computeCockpit } from '../../src/core/domain/cockpit';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { decisionOrigin, decisionPlace, followedFrom, followTypes, latestDecision, NO_RESERVE_TYPE, reserveLines } from '../../src/core/quality/reserve-follow';
@@ -360,4 +361,47 @@ describe.each(ONZE)('%s : %s → %s', (key, vAvant, vNouv) => {
       }
     }, 120_000);
   }
+});
+
+/* ------------------------------------------------------------------------------------------------ Relance 1 : D-295 */
+
+describe('D-295 : une réserve ouverte ne change ni le tableau de bord ni le portefeuille ; « Bloquante », elle reste un blocage', () => {
+  let env: TestEnv;
+  let app: BackendApp;
+  beforeAll(async () => {
+    env = testEnv();
+    app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace fictif' });
+  }, 120_000);
+  afterAll(() => env?.cleanup());
+
+  it('même pourcentage avant et après la réserve, au tableau de bord et au portefeuille', async () => {
+    const TODAY = '2026-12-08';
+    const p = await app.call('projects.create', { name: 'Avancement fictif', methodKey: 'builtin.phases' });
+    expect(p.methodVersion).toBe('1.4.0');
+    const def = (await app.call('methods.get', { key: 'builtin.phases', version: '1.4.0' })).definition;
+    const a1 = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Action faite' });
+    await app.call('items.transition', { id: a1.id, rev: a1.rev, to: 'terminee' });
+    await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Action ouverte' });
+    const read = async () => {
+      const items = await app.call('items.list', { projectId: p.id });
+      const c = computeCockpit(def, items, TODAY);
+      const row = (await app.call('portfolio.overview', { today: TODAY })).rows.find((r) => r.projectId === p.id)!;
+      return { cockpit: c, progress: row.progress, blocked: row.blocked };
+    };
+    const avant = await read();
+    expect(avant.progress).toMatchObject({ applicable: true, value: { done: 1, counted: 2, ratio: 0.5 } });
+
+    const r = await app.call('items.create', { projectId: p.id, typeKey: 'reserve', title: 'Former les agents' });
+    const ouverte = await read();
+    expect(ouverte.cockpit.progress).toEqual(avant.cockpit.progress);
+    expect(ouverte.progress).toEqual(avant.progress);
+
+    await app.call('items.transition', { id: r.id, rev: r.rev, to: 'bloquante' });
+    const bloquante = await read();
+    expect(bloquante.cockpit.progress).toEqual(avant.cockpit.progress);
+    expect(bloquante.progress).toEqual(avant.progress);
+    expect(bloquante.cockpit.blocked.map((e) => e.title)).toEqual(['Former les agents']);
+    expect(bloquante.blocked).toMatchObject({ applicable: true, value: [{ title: 'Former les agents' }] });
+  }, 60_000);
 });

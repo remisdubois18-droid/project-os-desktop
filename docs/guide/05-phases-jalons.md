@@ -137,7 +137,12 @@ un type « Réserve » : changez de version depuis l’onglet « Fiche projet »
 « Examiner la migration vers 1.4.0 », pour suivre vos réserves. » Si la version n’est pas encore dans l’espace, l’avis dit que
 l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ». Avec ce type, l’onglet **Recette** apparaît (réserves
 et réserves des décisions de jalon ; ni campagnes ni matrice), **Réserve** s’ajoute à « Créer un autre type d’élément », et une
-réserve **Bloquante** compte dans les blocages du tableau de bord, des rapports et du portefeuille. La personne et l’échéance se
+réserve **Bloquante** compte dans les blocages du tableau de bord, des rapports et du portefeuille. Une réserve ne compte pas
+dans l’**avancement** (tableau de bord, portefeuille, points d’avancement, documents) : l’action qui la lève y compte déjà
+(décision D-295) ; les points déjà enregistrés gardent leurs valeurs. Un projet en cours resté en 1.3.0 de la Méthode par phases
+affiche dans « Fiche projet » « La version 1.4.0 existe… » et le bouton **Examiner la migration vers 1.4.0** ; rien ne change
+tant que personne ne migre. Une copie de la Méthode par phases faite au Studio part désormais de la 1.4.0, avec le type
+« Réserve » et le rôle « réserves ». La personne et l’échéance se
 règlent sur l’action qui lève la réserve. La liste « réserves suivies » du PV de mise en production n’est pas reliée d’office
 à ce type : elle reste « à remplir ».
 
@@ -308,7 +313,9 @@ test, campagnes, exécutions, anomalies, réserves). Rien n’y est imposé : ch
 propres états « réussi » et « en échec ».
 
 - **Méthodes fournies** : la Méthode par phases (1.4.0) et les méthodes prêtes à l’emploi en 2.3.0 ou 1.3.0 déclarent
-  d’office le seul rôle « réserves » (voir « Suivre les réserves une à une ») ; l’onglet n’a alors que les réserves.
+  d’office le seul rôle « réserves » (voir « Suivre les réserves une à une ») ; l’onglet n’a alors que les réserves. Pour toute
+  méthode qui déclare un type réserve, une réserve ne compte pas dans l’avancement (l’action qui la lève compte) ; « Bloquante »,
+  elle compte dans les blocages.
 - **Dans le Studio**, onglet **Types d’objets**, **Recette et qualité** : choisissez le type de chaque rôle et cochez les
   états qui valent « réussi » ou « en échec ». Pour la campagne, l’exécution et la réserve, vous pouvez ajouter un type
   d’exemple, marqué « exemple, à valider » : relisez-le avant de publier. Une méthode dont ce réglage est faux ne se publie
