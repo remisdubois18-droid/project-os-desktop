@@ -12,6 +12,7 @@
  * conflit sur cette clé.
  */
 import { merge as merge3 } from 'node-diff3';
+import { SURVEYS_SECTION_KEY as SURVEYS_KEY } from './minutes';
 
 /** Corps d'une section de brouillon à fusionner : clé stable + texte éditable. */
 export interface MinutesMergeSection {
@@ -73,4 +74,85 @@ export function mergeMinutesSections(
     text.push({ key: t.key, body: r.result.join('\n') });
   }
   return { text };
+}
+
+/* ------------------------------------------------------------------ Régénération (mandat D-288, r1-regen, RD-3g) */
+
+/** Section en conflit à la régénération : `theirs` vaut `null` quand la nouvelle génération ne la produit plus (« Garder / Retirer »). */
+export interface MinutesRegenerationConflict {
+  key: string;
+  /** Brouillon courant (corrections enregistrées). */
+  mine: string;
+  /** Nouvelle génération ; `null` : section absente de la nouvelle génération. */
+  theirs: string | null;
+  /** Texte de la génération précédente ; `''` : section absente de cette génération. */
+  base: string;
+}
+
+/** Résultat de `mergeRegeneratedSections` : toutes les sections, et tous les conflits. */
+export interface MinutesRegenerationMerge<T extends MinutesMergeSection> {
+  /**
+   * Sections dans l'ordre de « leur », puis les sections gardées (ordre de « mien »). Une section en conflit y figure à sa
+   * place avec le texte de « mien » : **rien ne s'écrit tant que `conflicts` n'est pas vide** (la personne tranche).
+   */
+  sections: T[];
+  conflicts: MinutesRegenerationConflict[];
+}
+
+/**
+ * Fusion de **régénération** du brouillon (RD-3g), fonction pure et déterministe. Par section (clé) : `base` = texte de la
+ * dernière génération, `mine` = brouillon courant, `theirs` = nouvelle génération.
+ * - mien = base → leur (section reprise) ; leur = base → mien (correction gardée) ; mien = leur → ce texte ;
+ * - les deux ont changé sans se recouvrir → fusion `node-diff3` ligne à ligne (même réglage que `mergeMinutesSections`) ;
+ * - recouvrement → conflit ;
+ * - section nouvelle dans leur → ajoutée ;
+ * - section absente de leur : mien = base → retirée ; mien corrigé → conflit « Garder / Retirer ».
+ * Toutes les sections et tous les conflits sont rendus. Ordre et titres : ceux de « leur », puis les sections gardées.
+ * `_sondages` n'entre pas dans la fusion. `mergeMinutesSections` (MA48-9) reste la règle de l'enregistrement.
+ */
+export function mergeRegeneratedSections<T extends MinutesMergeSection>(
+  base: readonly MinutesMergeSection[],
+  mine: readonly T[],
+  theirs: readonly T[],
+): MinutesRegenerationMerge<T> {
+  const baseByKey = new Map(base.filter((s) => s.key !== SURVEYS_KEY).map((s) => [s.key, s.body]));
+  const mineByKey = new Map(mine.filter((s) => s.key !== SURVEYS_KEY).map((s) => [s.key, s]));
+  const theirsKeys = new Set(theirs.map((s) => s.key));
+  const sections: T[] = [];
+  const conflicts: MinutesRegenerationConflict[] = [];
+  for (const t of theirs) {
+    if (t.key === SURVEYS_KEY) continue;
+    const m = mineByKey.get(t.key);
+    if (m === undefined) {
+      // Section nouvelle (ou absente du brouillon) : ajoutée.
+      sections.push({ ...t });
+      continue;
+    }
+    const b = baseByKey.get(t.key);
+    if (m.body === t.body || m.body === b) {
+      sections.push({ ...t });
+      continue;
+    }
+    if (b !== undefined && t.body === b) {
+      sections.push({ ...t, body: m.body });
+      continue;
+    }
+    if (b !== undefined) {
+      const r = merge3(m.body.split('\n'), b.split('\n'), t.body.split('\n'), { excludeFalseConflicts: true });
+      if (!r.conflict) {
+        sections.push({ ...t, body: r.result.join('\n') });
+        continue;
+      }
+    }
+    conflicts.push({ key: t.key, mine: m.body, theirs: t.body, base: b ?? '' });
+    sections.push({ ...t, body: m.body });
+  }
+  for (const m of mine) {
+    if (m.key === SURVEYS_KEY || theirsKeys.has(m.key)) continue;
+    const b = baseByKey.get(m.key);
+    if (m.body === b) continue; // non corrigée : retirée
+    conflicts.push({ key: m.key, mine: m.body, theirs: null, base: b ?? '' });
+    sections.push({ ...m });
+  }
+  return { sections, conflicts };
 }
