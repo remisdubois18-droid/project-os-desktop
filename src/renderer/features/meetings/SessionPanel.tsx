@@ -1,4 +1,8 @@
-/** Tenue (UC-30) : participants et présence, notes par point et générales, points incertains, pièces jointes. */
+/**
+ * Tenue (UC-30) : participants et présence, notes par point et générales, points incertains, pièces jointes.
+ * Mandat D-288, r3-avant (RD-2g, D-299) : sous les notes d'un point et sous les notes générales, une zone « Notes privées »
+ * à part (`PrivateNotes.tsx`), propre au poste, jamais dans le compte rendu, sans « Proposer… ».
+ */
 import { useState, type FormEvent } from 'react';
 import { type AgendaPoint, type Attachment, type MeetingDetail } from '../../../core/contracts/api/meetings';
 import { call, hasBridge } from '../../api/client';
@@ -13,10 +17,15 @@ import { SessionConsole } from './SessionConsole';
 import { RecoveredBanner } from './RecoveredBanner';
 import { ProposalDialog } from './ProposalDialog';
 import { QuickObjectDialog } from './QuickObjectDialog';
+import { PrivateNoteField, usePrivateNotes } from './PrivateNotes';
+import type { MeetingPrivateNotes } from '../../../core/contracts/api/meetings';
+
+/** Notes privées de la réunion, lues une fois pour toute la Tenue. */
+type PrivateState = { notes: MeetingPrivateNotes | null | undefined; reload: () => void };
 
 type ProposalSource = { agendaId?: string; label: string; excerpt: string };
 
-function PointNotes({ point, index, current, editable, onPropose, onCreate }: { point: AgendaPoint; index: number; current: boolean; editable: boolean; onPropose: (s: ProposalSource) => void; onCreate: ((label: string) => void) | null }) {
+function PointNotes({ point, index, current, editable, onPropose, onCreate, priv }: { point: AgendaPoint; index: number; current: boolean; editable: boolean; onPropose: (s: ProposalSource) => void; onCreate: ((label: string) => void) | null; priv: PrivateState }) {
   const text = useRecoverableText(`notes:${point.id}`, point.notes);
   const { value: notes, setValue: setNotes, dirty } = text;
   const { run, error, busy } = useRunner();
@@ -56,11 +65,12 @@ function PointNotes({ point, index, current, editable, onPropose, onCreate }: { 
         )}
         {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}
       </div>
+      <PrivateNoteField meetingId={point.meetingId} agendaId={point.id} notes={priv.notes} editable={editable} idSuffix={point.id} onSaved={priv.reload} />
     </li>
   );
 }
 
-function GeneralNotes({ detail, onPropose, onCreate }: { detail: MeetingDetail; onPropose: (s: ProposalSource) => void; onCreate: ((label: string) => void) | null }) {
+function GeneralNotes({ detail, onPropose, onCreate, priv }: { detail: MeetingDetail; onPropose: (s: ProposalSource) => void; onCreate: ((label: string) => void) | null; priv: PrivateState }) {
   const text = useRecoverableText(`general:${detail.meeting.id}`, detail.generalNotes);
   const { value: notes, setValue: setNotes, dirty } = text;
   const { run, error, busy } = useRunner();
@@ -89,6 +99,7 @@ function GeneralNotes({ detail, onPropose, onCreate }: { detail: MeetingDetail; 
           {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}
         </div>
       )}
+      <PrivateNoteField meetingId={detail.meeting.id} agendaId={null} notes={priv.notes} editable={editable} idSuffix={`general-${detail.meeting.id}`} onSaved={priv.reload} />
     </section>
   );
 }
@@ -220,6 +231,8 @@ export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail
   const editable = detail.editable.content;
   // La saisie d'un objet l'inscrit à l'ordre du jour : elle exige que l'ordre du jour soit modifiable (non figé).
   const startCreate = editable && detail.editable.agenda ? setCreating : null;
+  const privQ = usePrivateNotes(detail.meeting.id, detail.meeting.projectId);
+  const priv: PrivateState = { notes: privQ.data, reload: privQ.reload };
   const blocking = detail.category === 'done' ? null : unqualifiedAttendanceReason(unqualifiedAttendees(detail.participants));
   return (
     <div className="meetings-session">
@@ -231,11 +244,11 @@ export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail
       <Participants detail={detail} />
       <section className="meetings-block" aria-labelledby="meetings-points-h">
         <h3 id="meetings-points-h">Notes par point</h3>
-        <SessionConsole points={detail.agenda} meetingId={detail.meeting.id} projectId={detail.meeting.projectId} editable={editable}>
-          {(p, i, current) => <PointNotes key={p.id} point={p} index={i} current={current} editable={editable} onPropose={setProposing} onCreate={startCreate} />}
+        <SessionConsole points={detail.agenda} meetingId={detail.meeting.id} projectId={detail.meeting.projectId} editable={editable} access={{ modality: detail.modality ?? null, accessLink: detail.accessLink ?? null }}>
+          {(p, i, current) => <PointNotes key={p.id} point={p} index={i} current={current} editable={editable} onPropose={setProposing} onCreate={startCreate} priv={priv} />}
         </SessionConsole>
       </section>
-      <GeneralNotes detail={detail} onPropose={setProposing} onCreate={startCreate} />
+      <GeneralNotes detail={detail} onPropose={setProposing} onCreate={startCreate} priv={priv} />
       <Attachments detail={detail} onRefresh={onRefresh} />
       {creating !== null && (
         <QuickObjectDialog ctx={ctx} meetingId={detail.meeting.id} meetingTypeKey={detail.meeting.typeKey} sourceLabel={creating} onClose={() => setCreating(null)} />
