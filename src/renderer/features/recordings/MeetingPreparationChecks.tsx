@@ -12,7 +12,7 @@ import type { CaptureSummary } from '../../../core/contracts/api/recordings';
 import type { LocalEngineState } from '../../../core/contracts/api/providers';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
-import { Badge } from '../../components/ui';
+import { ReadyLine, ReadyList } from '../../components/ready-line';
 import type { MeetingPanelContext } from '../types';
 import { EngineStatusView } from './EngineStatus';
 import { MicrophoneTest } from './MicrophoneTest';
@@ -28,15 +28,6 @@ export interface PreparationChecksData {
   engine: LocalEngineState | null | undefined;
   canPrepareEngine: boolean;
   canTestMic: boolean;
-}
-
-function ReadyLine({ ok, label, detail, testId }: { ok: boolean | null; label: string; detail: string; testId: string }) {
-  return (
-    <li data-before-ready={testId} data-ready={ok === null ? 'inconnu' : ok ? 'oui' : 'non'}>
-      <Badge tone={ok === null ? 'neutral' : ok ? 'success' : 'warning'}>{ok === null ? 'Inconnu' : ok ? 'Prêt' : 'À faire'}</Badge> <strong>{label}</strong>
-      <span className="small muted"> — {detail}</span>
-    </li>
-  );
 }
 
 /** Vue de l'encart (pure, essais) : toutes les lectures sont données. */
@@ -55,7 +46,7 @@ export function MeetingPreparationChecksView({ ctx, data }: { ctx: MeetingPanelC
       <h4>Transcription</h4>
       <div data-before-engine>{data.engine === undefined ? <p className="small muted">Lecture de l’état du moteur…</p> : <EngineStatusView view={engineView(data.engine, data.canPrepareEngine)} />}</div>
       <h4>Notice et accord</h4>
-      <ul className="before-session-list">
+      <ReadyList>
         <ReadyLine
           testId="notice"
           ok={noticeReady}
@@ -68,7 +59,7 @@ export function MeetingPreparationChecksView({ ctx, data }: { ctx: MeetingPanelC
           label="Accord d’enregistrement"
           detail={consentReady === null ? 'état inconnu.' : consentReady ? 'en vigueur pour cette réunion.' : 'il sera demandé au premier enregistrement, après l’information des participants.'}
         />
-      </ul>
+      </ReadyList>
     </div>
   );
 }
