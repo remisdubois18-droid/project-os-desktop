@@ -128,6 +128,11 @@ export function useClosureState(meetingId: string): ChainState {
   );
 }
 
+/** Vrai si la personne a demandé l'annulation de la transcription de la chaîne en cours (relance 1, R4). */
+export function closureCancelRequested(meetingId: string): boolean {
+  return cancels.get(meetingId)?.cancelled === true;
+}
+
 /** Demande l'annulation de la transcription de la chaîne (le moteur est arrêté ; rien n'est conservé). */
 export async function cancelClosure(meetingId: string): Promise<void> {
   const s = chains.get(meetingId);
@@ -163,7 +168,8 @@ export async function runClosure(meetingId: string, recordingId: string, opts: {
           if (cur?.phase === 'running' && cur.step === 'transcribing') setChain(meetingId, { ...cur, stage });
         },
       });
-      if (r.kind === 'cancelled') {
+      // Annulation demandée trop tard pour arrêter le moteur : la chaîne s'arrête quand même, le brouillon n'est pas régénéré (R4).
+      if (r.kind === 'cancelled' || flag.cancelled) {
         setChain(meetingId, { phase: 'cancelled' });
         return closureState(meetingId);
       }
@@ -315,6 +321,8 @@ export function processingView(i: ProcessingInput): ProcessingView {
   if (c.phase === 'interrupted' || c.phase === 'failed' || c.phase === 'unsaved' || c.phase === 'cancelled') {
     const needsTranscript = !i.transcript;
     if (needsTranscript && !canTranscribe) return { steps, primary: null, cancel: false, note: engineNote(i) };
+    // Annulée trop tard, texte gardé : seul le brouillon reste à préparer.
+    if (c.phase === 'cancelled' && i.transcript) return { steps, primary: { action: 'draft', label: DRAFT_ONLY_LABEL }, cancel: false, note: null };
     return { steps, primary: { action: 'restart', label: c.phase === 'failed' ? 'Réessayer' : c.phase === 'cancelled' ? START_LABEL : 'Relancer' }, cancel: false, note: null };
   }
   if (c.phase === 'done') return { steps, primary: null, cancel: false, note: c.note ?? null };
@@ -428,8 +436,11 @@ export function processingInput(
   };
 }
 
-/** Avancement de la transcription du poste lu sur le service tant que la chaîne transcrit (toutes les 500 ms). */
-function useProgress(chain: ChainState): number | null {
+/**
+ * Avancement de la transcription du poste lu sur le service tant que la chaîne transcrit (toutes les 500 ms). Annulation demandée
+ * avant que le suivi n'existe : redemandée dès qu'il apparaît (comme le panneau « Transcription », R4).
+ */
+function useProgress(meetingId: string, chain: ChainState): number | null {
   const [percent, setPercent] = useState<number | null>(null);
   const recordingId = chain.phase === 'running' && chain.step === 'transcribing' ? chain.recordingId : null;
   useEffect(() => {
@@ -438,7 +449,10 @@ function useProgress(chain: ChainState): number | null {
     let alive = true;
     const tick = () =>
       void call('recordings.transcriptionProgress', { recordingId }).then(
-        (p) => alive && setPercent(p ? Math.min(100, Math.max(0, Math.round(p.percent))) : null),
+        (p) => {
+          if (p && !p.cancelRequested && closureCancelRequested(meetingId)) void call('recordings.cancelTranscription', { recordingId }).catch(() => undefined);
+          if (alive) setPercent(p ? Math.min(100, Math.max(0, Math.round(p.percent))) : null);
+        },
         () => undefined,
       );
     tick();
@@ -447,7 +461,7 @@ function useProgress(chain: ChainState): number | null {
       alive = false;
       clearInterval(t);
     };
-  }, [recordingId]);
+  }, [meetingId, recordingId]);
   return percent;
 }
 
@@ -464,7 +478,7 @@ export function MinutesProcessing({ detail }: { detail: MeetingDetail }) {
   const meetingId = detail.meeting.id;
   const chain = useClosureState(meetingId);
   const data = useClosureData(detail);
-  const progress = useProgress(chain);
+  const progress = useProgress(meetingId, chain);
   const [busy, setBusy] = useState(false);
   // Chaque étape franchie relit les enregistrements et la source du compte rendu.
   useEffect(() => {

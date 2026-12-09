@@ -13,7 +13,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MeetingProposal } from '../../src/core/contracts/api/meetings';
 import { localClock } from '../../src/core/recordings/collection-gaps';
 import {
+  cancelClosure,
   CLOSURE_MARK_PREFIX,
+  closureCancelRequested,
   closureState,
   DRAFT_ONLY_LABEL,
   INTERRUPTED_TEXT,
@@ -249,6 +251,22 @@ describe('RD-3a — la chaîne d’un clic', () => {
     const s = await runClosure('m1', 'r1', { transcribe: true, transcriber: fakeTranscriber('done') });
     expect(s).toEqual({ phase: 'unsaved' });
     expect(calls).toEqual([]);
+  });
+
+  it('annulation demandée trop tard (le moteur rend son texte) : la chaîne s’arrête, aucun brouillon régénéré (relance 1, R4)', async () => {
+    answers = { 'recordings.cancelTranscription': { cancelled: false } };
+    const late: ClosureTranscriber = {
+      transcribeOnPoste: async () => {
+        await cancelClosure('m1');
+        expect(closureCancelRequested('m1')).toBe(true);
+        return { kind: 'done' };
+      },
+      failureOf: () => ({ message: '', advice: '' }),
+    };
+    expect(await runClosure('m1', 'r1', { transcribe: true, transcriber: late })).toEqual({ phase: 'cancelled' });
+    expect(calls.map((c) => c.method)).toEqual(['recordings.cancelTranscription']);
+    // Texte gardé par le moteur : seul le brouillon reste proposé, jamais lancé seul.
+    expect(processingView(base({ chain: { phase: 'cancelled' }, transcript: { version: 1 } })).primary).toEqual({ action: 'draft', label: DRAFT_ONLY_LABEL });
   });
 
   it('annulation, échec, fournisseur absent : rien d’autre n’est appelé', async () => {
