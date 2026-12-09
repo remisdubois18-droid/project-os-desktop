@@ -108,7 +108,20 @@ par Luc Petit pour Marie Martin, absence du 10/12 au 20/12 », et l'encart « Vi
 
 ## Commandes exécutées (Linux ; `git fetch --unshallow origin` fait, `git cat-file -e 990da057^{commit}` réussi)
 
-RESULTATS
+| Commande | Résultat |
+|---|---|
+| Essais neufs sur la base (arbre jetable `git worktree add … 559b783e`, seuls fichiers d'essai copiés) : unitaire, unit-web, intégration ×2 | **rouges** : 4 fichiers en échec, 39 essais rouges sur 39 (l'unitaire et l'unit-web échouent sur les fonctions absentes ; l'intégration sur le paramètre inconnu) ; le 4ᵉ essai à deux postes, ajouté après la mutation M7, rouge aussi (4 sur 4) |
+| e2e neuf sur la base (`node scripts/build.mjs` puis `run-e2e.mjs`, dans l'arbre jetable) | **rouge** : champ « Date du visa reçu » introuvable |
+| `npx vitest run` j4b (4 fichiers) | 24 + 7 + 9 + 4 = **44 verts** (après relecture : 45 avec l'assertion ajoutée dans un essai existant, même nombre d'essais) |
+| voisins vitest : `bao21-*` (intégration et unit-web), `mandat-j*` (intégration et unit-web), `sav-anon-*`, `sync-roles-conflits`, `recovery-fields-inventory`, `mandat-s24a-avis-specialises`, `mandat-s05-methode-adaptable`, `mandat-l2-preuve-jalon`, `mandat-x-s-recherche-pieces`, `mandat-s36a1-dossier`, `mandat-l3-5b-porteur`, `f3b-garde-inventaire`, `equipe-droits-s2c-entites`, `equipe-droits-g1a-sens-inchange`, `documents-natif`, `phases`, `phase-roles`, `mandat-x-s-invite`, `mandat-s24a-encart`, `sm26-ecrans-attendus` | 54 fichiers, **492 verts, 5 rouges attendus** (passages) : `sav-anon-inventaire` (colonnes neuves), `mandat-j4a-roles` ×3 (textes neutres), `mandat-s24a-encart` ×1 (D-298, mis à jour ensuite sur la branche) |
+| `npx vitest run tests/unit/` | 782 fichiers verts, 2 rouges, 2 sautés ; **11 583 verts, 4 rouges attendus** (passages : `migrations-frozen` complétude, `mandat-j4a-absence` ×3 textes neutres), 53 sautés |
+| après relecture : j4b ×4, `mandat-s24a-encart`, `bao21-visa-encart`, `bao21-visa-deux-postes`, `bao21-visa-circuit` | 8 fichiers, **83 verts** |
+| `migrations-frozen` avec l'empreinte ajoutée temporairement à `INTEGRATED` (fichier restauré) | 184 verts, 1 sauté |
+| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` `mandat-j4-delegation` + `phase-roles`, `phases`, `bao21-visa`, `bao4-visa-equipe`, `mandat-s05-methode-adaptable`, `mandat-s24a-avis-specialises`, `mandat-l2-preuve-jalon`, `mandat-j3-go-mep`, `mandat-j3b-demande-decision`, `mandat-j4a-absence`, `mandat-x-b1-pv-vise-restaure`, `mandat-s36a1-dossier-projet` `--trace off` (après relecture, build refait) | 13 fichiers, **32 verts, 1 rouge attendu** : `mandat-j4a-absence` (texte neutre, passage) |
+| `npm run typecheck` | sans erreur (aussi après relecture) |
+| `npm run lint:boundaries` | « Frontières d’architecture : conformes. » |
+| `npm run lint:overlaps` (statique) | « Verdict : aucun chevauchement trouvé » |
+| `node docs/guide/verifier-guide.mjs` | 3 erreurs, toutes dans `04-projets-vues.md` (non touché), identiques à la base ; aucune dans 05 ni 08 |
 
 ## Mutations (une à la fois, rouges, restaurées)
 
@@ -122,7 +135,7 @@ Script appliquant chaque mutation, rejouant les essais visés, puis restaurant l
 | M4 (4) borne de fin exclusive | 1 (unitaire bornes) |
 | M5 (5) titulaire de l'absence non comparé | 1 (unitaire titulaire remplacé) |
 | M6 (6) comparaison par nom malgré un compte | 1 (unitaire homonyme) |
-| M7 (7) horloge du poste (`clockNow`) au lieu de `now()` pour le jour du service | d'abord **0** : essai ajouté (deux postes, horloge du point en retard) ; ensuite 1 |
+| M7 (7) horloge du poste (`clockNow`) au lieu de `now()` pour le jour du service | d'abord **0** ; essai ajouté (deux postes, horloge du point en retard) : 1. **Après la relecture (M4)**, la date déclarée n'est plus contrôlée qu'au poste d'origine, où `clockNow()` = `now()` : la mutation est redevenue **sans effet observable** (0 rouge) ; l'essai ajouté prouve désormais que le point accepte l'opération et garde la même date |
 | M8 (8) forme canonique qui perd les absences | 7 (intégration) |
 | M9 (9) note de délégation dans la ligne de décision | 2 (unitaire `proofWords` ; intégration décision) |
 | M10 (10) délégataire lu aujourd'hui au lieu de l'absence (A+) | 7 (unitaire) |
@@ -132,11 +145,43 @@ Script appliquant chaque mutation, rejouant les essais visés, puis restaurant l
 
 ## Commits
 
-COMMITS
+- `5ab3f5c50081ac31699ba0250b14effbdc8ac183` j4b (4.1) : règle de preuve — visa par délégation lu par le jalon
+- `ea0c1b775ad609d395c7da085b778bfcdc710b71` j4b (4.2) : rôle au moment du visa et date déclarée d'un visa reçu, migration docreviews.0002
+- `aaa092c83467cb0b12d575a886661d3ffd9c3739` j4b (4.3) : écrans et guides
+- `4d3c36b4aed3b9f4ada27ebb020da49d8878a9ff` j4b : essai à deux postes (mutation M7)
+- `e5187974d4d205e501264b8ec60ada780bdb827c` j4b : note de livraison (brouillon)
+- `9788c8fa0b1a200bffe77a08ad79679278ad618c` j4b : suites de la relecture indépendante
+- le commit qui complète cette note (hash donné dans le compte rendu de fin).
 
 ## Relecture indépendante
 
-RELECTURE
+Agent en lecture seule, avec le code, la consigne, le cadrage et les décisions, sans mes conclusions. Aucun constat grave.
+
+**Retenu et corrigé** (commit `9788c8fa0`) :
+- M1 : le changement d'un visa reçu reprenait la date déclarée d'avant sans qu'elle soit saisie ; la date proposée est maintenant
+  aujourd'hui (essai unit-web ajouté) ;
+- M3 : un clic avant la fin de la lecture des rôles envoyait le visa sans relevé ; l'envoi attend la lecture. Le cas d'un compte qui ne
+  lit pas les étapes est écrit en limite (guide 08 et ci-dessous) ;
+- M4 : la date déclarée était contrôlée aussi au point, dont le fuseau peut différer ; elle n'est plus contrôlée qu'au poste d'origine ;
+- M2 : limite écrite au guide 08 (rôles du relevé = ceux du jour de l'inscription pour un visa reçu daté d'un jour passé) ;
+- m4 : aides uniques `shortDay` (role-absence) et `roleWord` (doc-reviews) ; m8 : essai de non-fuite élargi ; m9 : attentes s24a mises à
+  jour (fichiers attribués) : `tests/unit-web/mandat-s24a-encart.test.ts` l. 65-66 (avant « rôle « RSSI » », après « rôle d’aujourd’hui :
+  « RSSI » ») et `tests/e2e/mandat-s24a-avis-specialises.spec.ts` l. 33-36 (avant « rôle « RSSI » », après « rôle « RSSI » au moment du
+  visa » ; de même « Référent métier ») ; e2e s24a rejoué vert.
+
+**Non retenu, avec la raison** :
+- M5 (un lecteur des documents qui ne lit pas les étapes voit le relevé : titulaire, rôle, période d'absence) : choix 10 ci-dessous, à
+  arbitrer par la coordination (D-267, D-136) ; masquer le relevé demanderait de lire les droits dans le service des visas.
+- M2 au fond (rôles au jour déclaré) : il faudrait un historique des attributions de rôle, absent du produit ; limite écrite.
+- m1 (la demande de décision ne reprend pas la note) : le § 2 limite `DecisionRequestDialog.tsx` à l'aide unique et le message vient de
+  `core/communications` (non attribué) ; le verdict du document y est juste (aide unique). Limite.
+- m2 (`rolesKey` de la demande de décision ignore les absences) : même limite de fichier ; une absence déclarée change `project.rev`.
+- m3 (raisons de `docReview.open` et `docReview.close` dans `profiles.ts` aux lignes devenues fausses) : une ligne par méthode touchée ;
+  passage ci-dessous.
+- m5 (`phases.overview` entier lu à chaque visa pour le relevé) : coût d'une lecture à l'origine seulement ; une lecture des rôles seule
+  demanderait une méthode publique nouvelle dans `phases.ts` (hors de `evidenceSources`/`proofData`). Limite.
+- m6 (deux absences qui se chevauchent : seule la première vaut) : règle `absenceOn` de j4a (choix 4 de j4a), inchangée.
+- m7 (l'e2e ne joue ni une date déclarée passée, ni la ligne « Preuve » de la décision) : écrit en limite ; prouvés en intégration.
 
 ## Choix de la session, à confirmer
 
@@ -161,8 +206,12 @@ RELECTURE
 7. **Date déclarée** : envoyée seulement si elle diffère d'aujourd'hui ; aussi acceptée au **changement** d'un visa reçu (contrat :
    `changeVisa.receivedOn?`), refusée pour un visa posé par un compte. Un changement sans date dite remet la date à celle du changement
    (« nouvelle date ») ; un changement qui ne change que la date compte comme un changement.
-8. **Jour local** : `dayOfInstant` (fuseau du processus) ; le jour qui compte au point est celui de l'opération d'origine (`now()`).
+8. **Jour local** : `dayOfInstant` (fuseau du processus). La date déclarée n'est contrôlée qu'au poste d'origine (relecture, M4) ; le
+   jugement du jalon au point ou au rejeu d'une décision lit le jour local du visa dans le fuseau du processus (même fuseau supposé).
 9. **Type de manque** `delegation` ajouté à `EvidenceGapKind` (endroit où agir propre).
+10. **Relevé lisible par qui lit les visas** (relecture, M5) : `docReview.list` et l'historique du document disent le rôle, le titulaire
+   absent et la période d'absence à tout compte qui lit les visas, même s'il ne lit pas les étapes du projet. Jamais de motif. À
+   arbitrer (D-267, D-136 Q2) ; sans effet en V1 (aucun compte).
 
 ## Passages demandés à la coordination
 
@@ -181,9 +230,10 @@ RELECTURE
     Luc Petit peut décider à sa place. ».
   - `tests/e2e/mandat-j4a-absence.spec.ts` l. 112 : `` `absence de Marie Martin ${period(from, to)} — délégataire prévu : Luc Petit (« Suppléant »)` `` ;
     l. 114 : `` `Absence de Marie Martin ${period(from, to)} : Luc Petit peut décider à sa place.` ``.
-  - `tests/unit-web/mandat-s24a-encart.test.ts` l. 65 : le visa de Paul (donné, sans relevé) dit désormais
-    `rôle d’aujourd’hui : « RSSI »` (D-298) ; la ligne de Sophie (sans visa) reste « rôle « Référent métier » ».
-  - E2E_PASSAGES
+  - (`mandat-s24a-*`, attribués à la tranche : **mis à jour sur la branche**, voir « Relecture indépendante », m9.)
+  - Raisons de `src/core/access/profiles.ts` devenues fausses par le déplacement des lignes : `docReview.open` « l. 237-274 » →
+    « l. 298-335 » (identifiant neuf l. 315, refus l. 310-312) ; `docReview.close` « l. 375-377 et `end` l. 364-373 » → « l. 487-489 et
+    `end` l. 476-485 ». Numéros à revérifier à l'intégration.
 - `docs/CONTRACTS.md` § 8, ligne proposée :
   `| 2026-12-09 | src/core/contracts/api/docReviews.ts (mandat D-288, tranche j4b, CH-355 ; D-298, D-301) | docReview.giveVisa.givenAs? ; docReview.inscribeVisa.receivedOn?, .givenAs? ; docReview.changeVisa.receivedOn?, .givenAs? ; DocReviewReviewer.givenAs? (VisaStanding), DocReviewReviewer.receivedOn? (présents seulement s'ils ont une valeur) ; migration docreviews.0002_visa_releve (colonnes given_as, received_on de doc_review_reviewers, table répliquée) | Additif |`
 - `sync/**` : **aucun passage** (le relevé voyage dans les paramètres de l'opération).
@@ -211,6 +261,13 @@ si elle le juge utile.
   alors pas la délégation (il dit ce que la personne tenait le jour du visa). L'e2e passe par un changement de visa après correction.
 - Accès limité : non essayé ici ; `docReview.list` montre le relevé à qui lit les visas (noms de rôles, titulaire, période d'absence,
   jamais de motif) ; `phases.overview` lit déjà les absences (j4a). En V1, sans objet (D-291 Q25).
-- Relevé : un compte qui ne lit pas `phases.overview` n'envoie aucun relevé (visa lu ensuite avec « rôle d'aujourd'hui »).
+- Relevé : un compte qui ne lit pas `phases.overview` n'envoie aucun relevé (visa lu ensuite avec « rôle d'aujourd'hui ») — dit au
+  guide 08 ; le passage facultatif `JOURNAL_ADDABLE_KEYS` (choix 5) lèverait cette limite.
+- Visa reçu daté d'un jour passé : délégation lue au jour déclaré, rôles tenus lus au jour de l'inscription (aucun historique des
+  attributions) — dit au guide 08.
+- Fuseaux : un point dans un autre fuseau peut juger autrement, vers minuit, le jour d'un visa pour une borne d'absence (R3).
+- Demande de décision : le verdict du document suit l'aide unique, mais le message ne reprend pas la note de délégation (fichier limité à
+  l'aide unique ; texte de `core/communications`).
+- E2e : ni date déclarée passée acceptée (circuit ouvert le jour même), ni décision du jalon ; prouvés en intégration.
 - Jour local lu dans le fuseau du processus (R3) ; homonyme sans compte comparé par le nom (R6), comme pour le titulaire.
 - Export lisible : sans rôles (cadrage § 5) ; le relevé figure dans l'historique et dans la table répliquée.
