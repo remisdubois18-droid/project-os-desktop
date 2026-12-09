@@ -17,6 +17,7 @@
  */
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { absencePeriodText, shortDay } from '../domain/role-absence';
+import { plural as accord } from '../domain/text';
 import { sameName } from '../domain/workcal-resolve';
 
 /** Mots du visa (réponse à la Q5), sur le modèle des décisions de jalon, **sans dérogation**. */
@@ -305,7 +306,7 @@ export interface VisaStanding {
 export const STANDING_ENTRIES_MAX = 50;
 
 /** « rôle » ou « rôles », sans le nombre (jamais « (s) »). */
-export const roleWord = (n: number): string => (n > 1 ? 'rôles' : 'rôle');
+export const roleWord = (n: number): string => accord(n, 'rôle', 'rôles').replace(/^\d+ /, '');
 const quoted = (labels: readonly string[]): string => labels.map((l) => `« ${l} »`).join(', ');
 
 /** « par délégation de Marie Martin (« Responsable du budget »), absence du 10/12 au 20/12 » (textes neutres, sans genre). */

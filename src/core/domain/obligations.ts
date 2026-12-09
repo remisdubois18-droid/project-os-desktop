@@ -11,7 +11,7 @@ import { findState, findWorkflow } from './method-model';
 import type { MethodModel, PointModel } from './method-reader';
 import type { VisaStanding } from '../doc-reviews';
 import { setCheckCoverage } from './phases';
-import { absenceCovers, absenceOn, absencePeriodText, isAbsenceHolder, shortDay } from './role-absence';
+import { absenceCovers, absenceOn, absencePeriodText, isAbsenceHolder, milestoneDelegateRoles, shortDay } from './role-absence';
 
 /** Où un document est contrôlé : un point de validation, la sortie de l'étape, la clôture, ou un simple rappel (étape sans point). */
 export interface Checkpoint {
@@ -289,9 +289,7 @@ function checkpointMilestone(model: MethodModel, c: Checkpoint): PointModel | nu
  * (jalon indicatif, rôle de visa qui ne décide pas ce jalon) : la méthode ne prévoit alors aucun délégataire pour ce visa.
  */
 export function visaDelegateRoles(model: MethodModel, checkpoint: Checkpoint, roleKey: string): string[] {
-  const m = checkpointMilestone(model, checkpoint);
-  if (m?.approval !== 'reserved' || m.deciderRole !== roleKey) return [];
-  return [...new Set((m.delegateRoles ?? []).filter((k) => k !== roleKey))];
+  return milestoneDelegateRoles(checkpointMilestone(model, checkpoint), roleKey);
 }
 
 /** Jour qui compte pour un visa (D-301) : la date déclarée d'un visa reçu, sinon le jour local de la date du visa en place. */
