@@ -82,11 +82,22 @@ export function requestPassage(meetingId: string, recordingId: string, range: Pa
   passageRequests.set(meetingId, { recordingId, range });
 }
 
+/** Demande de la réunion si elle vise cet enregistrement, sans la consommer (rendu, y compris rendu double de StrictMode). */
+export function peekPassageRequest(meetingId: string, recordingId: string): PassageRange | null {
+  const r = passageRequests.get(meetingId);
+  return r && r.recordingId === recordingId ? r.range : null;
+}
+
+/** Oublie la demande de la réunion (après le montage du texte qui l'a lue). */
+export function clearPassageRequest(meetingId: string): void {
+  passageRequests.delete(meetingId);
+}
+
 /** Prend la demande de la réunion si elle vise cet enregistrement (sinon elle est oubliée). */
 export function takePassageRequest(meetingId: string, recordingId: string): PassageRange | null {
-  const r = passageRequests.get(meetingId);
-  passageRequests.delete(meetingId);
-  return r && r.recordingId === recordingId ? r.range : null;
+  const r = peekPassageRequest(meetingId, recordingId);
+  clearPassageRequest(meetingId);
+  return r;
 }
 
 /** Page (numérotée depuis 0) qui montre le premier passage demandé. */
@@ -96,7 +107,8 @@ export const CONSERVATION_NOTE = 'Le texte repris dans le compte rendu fait part
 
 function Passages({ detail, source, segments, transcriptId, onChanged }: { detail: MeetingDetail; source: MinutesSourceInfo; segments: TranscriptionSegment[]; transcriptId: string; onChanged: () => void }) {
   const { run, error, busy } = useRunner();
-  const [focus] = useState(() => takePassageRequest(detail.meeting.id, source.selectedRecordingId!));
+  const [focus] = useState(() => peekPassageRequest(detail.meeting.id, source.selectedRecordingId!));
+  useEffect(() => clearPassageRequest(detail.meeting.id), [detail.meeting.id]);
   const [page, setPage] = useState(() => (focus ? pageOfRank(focus.first) : 0));
   const focusRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
