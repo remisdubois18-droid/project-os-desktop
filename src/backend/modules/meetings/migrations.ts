@@ -178,4 +178,35 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0007_session_log',
+    description: 'Mandat D-288, r2-seance : journal de séance et repères de séance retirés — tables propres au poste',
+    up(db) {
+      // Tables **propres au poste** (`stationTables`), ajout seul. Journal : heure, point, pièce de la réunion projetée (nom et
+      // empreinte relus par le service), diapositive ; ni note, ni titre, ni image, aucune donnée vocale. Pas de REFERENCES :
+      // liaisons contrôlées par le service (même règle que `meeting_spoken_marks`). Aucune colonne « transcrire à la clôture » (D-300).
+      db.exec(`
+        CREATE TABLE meeting_session_log (
+          seq INTEGER PRIMARY KEY,
+          meeting_id TEXT NOT NULL,
+          at TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('point', 'slide', 'slides_closed')),
+          agenda_id TEXT,
+          attachment_id TEXT,
+          file_name TEXT,
+          sha256 TEXT,
+          slide INTEGER CHECK (slide IS NULL OR slide >= 1)
+        );
+        CREATE INDEX meeting_session_log_meeting ON meeting_session_log (meeting_id, seq);
+        CREATE TABLE meeting_session_mark_refusals (
+          meeting_id TEXT NOT NULL,
+          agenda_id TEXT NOT NULL,
+          recording_id TEXT NOT NULL,
+          refused_at TEXT NOT NULL,
+          PRIMARY KEY (agenda_id, recording_id)
+        );
+        CREATE INDEX meeting_session_mark_refusals_meeting ON meeting_session_mark_refusals (meeting_id, recording_id);
+      `);
+    },
+  },
 ];

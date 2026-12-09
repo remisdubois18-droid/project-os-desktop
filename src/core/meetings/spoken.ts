@@ -5,6 +5,8 @@
  */
 
 import type { MinutesMode } from '../contracts/api/meetings';
+import type { CollectionGap } from '../contracts/api/recordings';
+import { gapSentence, gapSentences, localClock } from '../recordings/collection-gaps';
 
 export { MINUTES_MODES, type MinutesMode } from '../contracts/api/meetings';
 
@@ -25,6 +27,8 @@ export interface SpokenSegment {
   startMs: number;
   endMs: number;
   text: string;
+  /** Mandat D-288, r2-seance : intervenant, seulement quand le passage le porte (balise `<v>` d'un VTT importé). */
+  speaker?: string;
 }
 
 /** Transcription retenue pour un compte rendu, avec les repères de point posés dans cet enregistrement. */
@@ -37,6 +41,11 @@ export interface SpokenSource {
   segments: SpokenSegment[];
   /** Début de chaque point repéré dans l'enregistrement (millisecondes). */
   marks: { agendaId: string; startMs: number }[];
+  /**
+   * Mandat D-288, r2-seance (RD-4f) : intervalles non recueillis de la capture qui a produit l'enregistrement ; absent ou
+   * vide : aucun (son ou transcription importés, capture sans intervalle).
+   */
+  gaps?: CollectionGap[];
 }
 
 export interface ClassifiedSpoken {
@@ -66,33 +75,79 @@ export function wrapParagraph(text: string, max = SPOKEN_PARAGRAPH_MAX_CHARS): s
   return out;
 }
 
-/** Texte d'un groupe de passages : espace entre passages, saut de paragraphe si l'écart atteint le seuil. */
-function joinSegments(list: SpokenSegment[]): string {
-  let out = '';
-  let prev: SpokenSegment | null = null;
+/** Phrase « Propos non recueillis » placée dans le texte parlé : un paragraphe à elle seule, à l'instant `atMs`. */
+interface GapLine {
+  gap: true;
+  startMs: number;
+  text: string;
+}
+type SpokenLine = (SpokenSegment & { gap?: false }) | GapLine;
+
+/**
+ * Phrases des intervalles (règle unique `gapSentences`, CH-12), chacune avec l'instant de l'intervalle qui la porte. Les
+ * phrases rendues forment une sous-suite des intervalles : chacune est rattachée, dans l'ordre, au premier intervalle restant
+ * dont la phrase est la même.
+ */
+export function placedGapSentences(gaps: readonly CollectionGap[] | null | undefined, clock: (iso: string) => string = localClock): GapLine[] {
+  if (!gaps?.length) return [];
+  const out: GapLine[] = [];
+  let i = 0;
+  for (const text of gapSentences(gaps, clock)) {
+    while (i < gaps.length && gapSentence(gaps[i]!, clock) !== text) i++;
+    if (i >= gaps.length) break;
+    out.push({ gap: true, startMs: gaps[i]!.atMs, text });
+    i++;
+  }
+  return out;
+}
+
+/**
+ * Texte d'un groupe de passages : espace entre passages, saut de paragraphe si l'écart atteint le seuil. Mandat D-288,
+ * r2-seance : « Nom : » ouvre le texte d'un intervenant porté par le passage, et un nouveau paragraphe à chaque changement
+ * d'intervenant (jamais « inconnu ») ; une phrase d'intervalle forme un paragraphe à elle seule.
+ */
+function joinSegments(list: SpokenLine[]): string {
+  const paragraphs: string[] = [];
+  let prev: SpokenLine | null = null;
   for (const s of list) {
     const text = s.text.trim();
     if (!text) continue;
-    if (prev) out += s.startMs - prev.endMs >= SPOKEN_PARAGRAPH_GAP_MS ? '\n\n' : ' ';
-    out += text;
+    if (s.gap) {
+      paragraphs.push(text);
+      prev = s;
+      continue;
+    }
+    const speakerChanged = !prev || prev.gap || (prev.speaker ?? null) !== (s.speaker ?? null);
+    const named = s.speaker && (speakerChanged || prev?.gap) ? `${s.speaker} : ${text}` : text;
+    if (!prev || prev.gap || speakerChanged || s.startMs - prev.endMs >= SPOKEN_PARAGRAPH_GAP_MS) paragraphs.push(named);
+    else paragraphs[paragraphs.length - 1] += ` ${named}`;
     prev = s;
   }
-  return out
-    .split('\n\n')
-    .flatMap((paragraph) => wrapParagraph(paragraph))
-    .join('\n\n');
+  return paragraphs.flatMap((paragraph) => wrapParagraph(paragraph)).join('\n\n');
 }
 
 /**
  * Classe les passages par point. `agenda` donne l'ordre du jour (ordre significatif) ; deux repères au même instant :
  * le dernier point dans l'ordre du jour reçoit le texte. Passages hors ordre : triés par début (tri stable).
+ * Mandat D-288, r2-seance : les phrases des intervalles non recueillis (`gaps`) sont classées par leur instant comme un
+ * passage, avant un passage qui commence au même instant ; une interruption tombe donc à la fin du point courant.
  */
-export function classifySpoken(segments: SpokenSegment[], agenda: { id: string }[], marks: { agendaId: string; startMs: number }[]): ClassifiedSpoken {
+export function classifySpoken(
+  segments: SpokenSegment[],
+  agenda: { id: string }[],
+  marks: { agendaId: string; startMs: number }[],
+  gaps?: readonly CollectionGap[] | null,
+  clock: (iso: string) => string = localClock,
+): ClassifiedSpoken {
   const order = new Map(agenda.map((p, i) => [p.id, i]));
   const placed = marks.filter((m) => order.has(m.agendaId)).sort((a, b) => a.startMs - b.startMs || order.get(a.agendaId)! - order.get(b.agendaId)!);
-  const sorted = segments.map((s, i) => ({ s, i })).sort((a, b) => a.s.startMs - b.s.startMs || a.i - b.i).map((x) => x.s);
-  const groups = new Map<string, SpokenSegment[]>();
-  const loose: SpokenSegment[] = [];
+  const lines: SpokenLine[] = [...placedGapSentences(gaps, clock), ...segments];
+  const sorted = lines
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => a.s.startMs - b.s.startMs || (a.s.gap ? 0 : 1) - (b.s.gap ? 0 : 1) || a.i - b.i)
+    .map((x) => x.s);
+  const groups = new Map<string, SpokenLine[]>();
+  const loose: SpokenLine[] = [];
   for (const seg of sorted) {
     let owner: string | null = null;
     for (const m of placed) {

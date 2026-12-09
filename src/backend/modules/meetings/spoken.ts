@@ -4,7 +4,9 @@
  * l'absence des tables, sans jamais lire le texte pour l'empreinte (`text_sha256` seulement). Précédents :
  * `providers/service.ts` (lecture de `recording_transcripts`), `documents/service.ts` (`isShared`).
  */
+import type { SessionCaptureTiming } from '../../../core/contracts/api/meetings';
 import type { SpokenSegment } from '../../../core/meetings/spoken';
+import { parseGaps } from '../../../core/recordings/collection-gaps';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -37,18 +39,39 @@ export interface SpokenTranscript {
 
 const hasTable = (db: Db, name: string) => !!db.get(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?`, name);
 
-/** Passages d'une colonne JSON, contrôlés champ par champ ; un élément mal formé est écarté. */
+/** Borne de la longueur d'un nom d'intervenant repris au compte rendu (au-delà : passage gardé, sans intervenant). */
+export const SPOKEN_SPEAKER_MAX_CHARS = 200;
+
+/**
+ * Passages d'une colonne JSON, contrôlés champ par champ ; un élément mal formé est écarté. Mandat D-288, r2-seance :
+ * l'intervenant est gardé quand le passage le porte (nom non vide) ; sinon le passage n'a pas d'intervenant (jamais « inconnu »).
+ */
 export function parseSegments(raw: string): SpokenSegment[] {
   const list = parseJson<unknown>(raw, []);
   if (!Array.isArray(list)) return [];
   const out: SpokenSegment[] = [];
   for (const e of list.slice(0, SPOKEN_MAX_SEGMENTS)) {
     if (typeof e !== 'object' || e === null) continue;
-    const { startMs, endMs, text } = e as Record<string, unknown>;
+    const { startMs, endMs, text, speaker } = e as Record<string, unknown>;
     if (typeof text !== 'string' || typeof startMs !== 'number' || typeof endMs !== 'number' || !Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs < 0 || endMs < startMs) continue;
-    out.push({ startMs, endMs, text });
+    const name = typeof speaker === 'string' ? speaker.trim() : '';
+    out.push(name && name.length <= SPOKEN_SPEAKER_MAX_CHARS ? { startMs, endMs, text, speaker: name } : { startMs, endMs, text });
   }
   return out;
+}
+
+/**
+ * Heure de début et intervalles de la capture du micro qui a produit l'enregistrement (lecture seule de
+ * `recording_captures`) ; `null` : son ou transcription importés (aucune capture), table absente ou lecture en échec.
+ */
+export function readCaptureTiming(db: Db, recordingId: string): SessionCaptureTiming | null {
+  try {
+    if (!hasTable(db, 'recording_captures')) return null;
+    const c = db.get<{ started_at: string; gaps: string | null }>('SELECT started_at, gaps FROM recording_captures WHERE recording_id = ? ORDER BY rowid LIMIT 1', recordingId);
+    return c ? { startedAt: c.started_at, gaps: parseGaps(c.gaps) } : null;
+  } catch {
+    return null;
+  }
 }
 
 interface Row {
