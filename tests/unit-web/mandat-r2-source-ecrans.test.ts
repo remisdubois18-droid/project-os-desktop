@@ -307,9 +307,16 @@ describe('RD-3a — la chaîne d’un clic', () => {
     answers = { 'meetings.minutesSource': { team: false, chosenMode: 'transcription', recordings: [] }, 'meetings.get': { minutesDraft: { rev: 2, regenerationBase: false } }, 'meetings.generateMinutes': { generatedAt: T('11:00:00') } };
     expect(await runClosure('m1', 'r1', { transcribe: false, transcriber: null })).toEqual({ phase: 'old_draft' });
     expect(calls.map((c) => c.method)).not.toContain('meetings.generateMinutes');
-    const v = processingView(base({ chain: { phase: 'old_draft' }, transcript: { version: 1 } }));
+    const old = { generatedAt: T('10:45:00'), spoken: false, old: true };
+    const v = processingView(base({ chain: { phase: 'old_draft' }, transcript: { version: 1 }, draft: old }));
     expect(text(v, 'draft')).toBe(OLD_DRAFT_TEXT);
+    expect(v.steps.find((s) => s.key === 'draft')!.text).not.toMatch(/^Brouillon/);
     expect(v.primary).toBeNull();
+    // Relu du brouillon (relance 2, R2) : sans chaîne en mémoire (après une relance), l'état est le même…
+    expect(text(processingView(base({ transcript: { version: 1 }, draft: old })), 'draft')).toBe(OLD_DRAFT_TEXT);
+    // … et après « Régénérer à partir de la réunion » (brouillon avec base), l'état ordinaire revient.
+    const regenerated = processingView(base({ chain: { phase: 'old_draft' }, transcript: { version: 1 }, draft: { generatedAt: T('11:30:00'), spoken: true, old: false } }));
+    expect(text(regenerated, 'draft')).toBe(`tiré du texte parlé à ${localClock(T('11:30:00'))}`);
   });
 
   it('conflit de la régénération (corrections touchées) : « à trancher », sans réponse à la place de la personne', async () => {
