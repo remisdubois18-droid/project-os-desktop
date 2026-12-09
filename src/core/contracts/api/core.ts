@@ -472,6 +472,16 @@ export const coreParams = {
     roleKey: z.string().min(1).max(64),
     person: shortText(200).nullable(),
     accountId: idSchema.nullable().optional(),
+    /**
+     * Absence datée du titulaire (mandat D-288, j4a ; D-297), ajout seul : `{ from, to }` l'enregistre (dates `AAAA-MM-JJ`, bornes
+     * comprises), `{ withdraw }` la marque retirée. L'appel n'écrit alors que l'absence : `person` est le titulaire actuel du rôle.
+     */
+    absence: z
+      .union([
+        z.strictObject({ from: z.string().max(10), to: z.string().max(10) }),
+        z.strictObject({ withdraw: idSchema }),
+      ])
+      .optional(),
   }),
   /** Retour arrière d'une migration, possible tant que rien n'a été modifié depuis. */
   'projects.revertMigration': z.strictObject({ id: idSchema, rev: revSchema, migrationId: idSchema }),
