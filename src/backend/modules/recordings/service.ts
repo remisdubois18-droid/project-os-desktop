@@ -664,6 +664,7 @@ export class RecordingService {
       transcripts: this.transcripts(r.id),
       source: isTranscriptSource(r) ? 'transcript' : 'audio',
       gaps: this.recordingGaps(r.id),
+      audioDeletedBy: r.audio_deleted_at ? (r.retention_run_id ? 'retention' : 'after_transcription') : null,
       provenance: isTranscriptSource(r) ? { platform: r.source_platform ?? '', authorizedBy: r.authorized_by ?? '', authorizedOn: r.authorized_on ?? null } : null,
     };
   }
@@ -1371,12 +1372,16 @@ export class RecordingService {
     return (await this.sendContext(p)).preview;
   }
 
-  async transcribe(p: { recordingId: string; configId: string; language?: string | undefined; fingerprint: string; consent: true; decodedWav?: Uint8Array | undefined; decodeMs?: number | undefined }): Promise<TranscriptDetail> {
+  async transcribe(p: { recordingId: string; configId: string; language?: string | undefined; fingerprint: string; consent: true; decodedWav?: Uint8Array | undefined; decodeMs?: number | undefined; dropAudio?: true | undefined }): Promise<TranscriptDetail> {
     const { r, preview } = await this.sendContext(p);
     this.assertProjectWritable(r.project_id);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'L’audio ou le réglage du moteur a changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu.');
     this.requireRecordingConsent(r.meeting_id);
     if (p.consent !== true) throw new PosError('VALIDATION', 'L’accord explicite pour cet envoi est obligatoire.');
+    // Son non gardé (RD-4d) : refusé avant l'envoi si le son de cet enregistrement est partagé avec l'équipe.
+    if (p.dropAudio && this.s.db.get("SELECT 1 FROM recording_shares WHERE recording_id = ? AND kind = 'audio' AND state = 'active' LIMIT 1", r.id)) {
+      throw new PosError('VALIDATION', 'Le son de cet enregistrement est partagé avec l’équipe : arrêtez d’abord ce partage pour ne pas garder le son. Rien n’a été envoyé.');
+    }
     // Moteur embarqué (R-34) : l'audio décodé par l'écran (WAV 16 kHz mono, borné) est écrit dans le dossier des
     // enregistrements le temps de la transcription, puis effacé ; pour un moteur externe il est refusé.
     const embedded = preview.config.embedded;
@@ -1488,6 +1493,18 @@ export class RecordingService {
       );
       this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'created', `Transcription v${version} de « ${r.file_name} » (réunion « ${title} ») par ${out.configLabel} : ${out.result.text.length} caractères`, { recordingId: r.id });
     });
+    // Son non gardé (RD-4d) : seulement ici, après la transaction qui a enregistré la transcription réussie ; jamais
+    // après un échec, une annulation ou un résultat non conservé (sorties plus haut). Demande de purge durable (sans
+    // règle de conservation : `run_id` NULL), puis suppression physique (`retryAudioPurges`, reprise à l'ouverture).
+    if (p.dropAudio) {
+      const at = this.s.now();
+      this.s.tx(() => {
+        this.s.db.run('INSERT INTO recording_audio_purges (recording_id, run_id, requested_at) VALUES (?, NULL, ?) ON CONFLICT (recording_id) DO NOTHING', r.id, at);
+        this.s.db.run('UPDATE recordings SET audio_deleted_at = ?, audio_deleted_by = ? WHERE id = ? AND audio_deleted_at IS NULL', at, this.s.actor.name, r.id);
+        this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_dropped', 'Son supprimé après la transcription (choix de la personne)', { meetingId: r.meeting_id });
+      });
+      this.retryAudioPurges();
+    }
     return this.transcript(id);
     } catch (e) {
       failure = e;
