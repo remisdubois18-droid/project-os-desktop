@@ -170,6 +170,27 @@ export function slideLogEntry(position: SlidePosition | null): SessionLogParams 
   return position.source.startsWith('a:') ? { kind: 'slide', attachmentId: position.source.slice(2), slide: position.page } : { kind: 'slide', slide: position.page };
 }
 
+/** Ce que la console a déjà noté des diapositives : dernière position notée et diapositive notée depuis la dernière fermeture. */
+export interface SlideLogState {
+  key: string | null;
+  sent: boolean;
+}
+export const SLIDE_LOG_START: SlideLogState = { key: null, sent: false };
+
+/**
+ * Entrée à noter quand le volet des diapositives remet une position (relance 1, D3) : une diapositive nouvelle, y compris celle
+ * d'une **reprise de la projection** ; la fermeture seulement après une diapositive notée ; rien pour une position déjà notée.
+ */
+export function nextSlideLog(state: SlideLogState, position: SlidePosition | null): { entry: SessionLogParams | null; state: SlideLogState } {
+  const key = position ? `${position.source}#${position.page}` : null;
+  if (key === state.key) return { entry: null, state };
+  if (!position) return { entry: state.sent ? slideLogEntry(null) : null, state: SLIDE_LOG_START };
+  return { entry: slideLogEntry(position), state: { key, sent: true } };
+}
+
+/** La console n'écrit le journal que pour une réunion dont le contenu est modifiable ici (relance 1, D2). */
+export const sessionLogEnabled = (meetingId: string | undefined, editable: boolean): meetingId is string => !!meetingId && editable;
+
 /** Écrit une entrée du journal sans attendre : droit absent, refus ou panne, la séance continue (rien n'est montré). */
 export function writeSessionLog(meetingId: string, projectId: string | null | undefined, entry: SessionLogParams): void {
   try {
@@ -192,7 +213,11 @@ export function CollectionNotice({ collecte }: { collecte: CollectionState | nul
 /** État de l'écran public tel que le principal le dit (L2bis-D8 : `ecran`). */
 type PublicMode = 'plein-ecran' | 'fenetre' | 'replie';
 
-export function SessionConsole({ points, meetingId, projectId, children }: { points: AgendaPoint[]; meetingId?: string; projectId?: string; children: (point: AgendaPoint, index: number, current: boolean) => ReactNode }) {
+/**
+ * `editable` (relance 1 de r2-seance, D2) : contenu de la réunion modifiable ici (`detail.editable.content`) ; faux, la console
+ * n'écrit pas le journal. Absent : vrai (passage demandé pour que `SessionPanel.tsx` le transmette).
+ */
+export function SessionConsole({ points, meetingId, projectId, editable = true, children }: { points: AgendaPoint[]; meetingId?: string; projectId?: string; editable?: boolean; children: (point: AgendaPoint, index: number, current: boolean) => ReactNode }) {
   // Mémoire de la séance sur ce poste, lue une fois à l'ouverture de la Tenue (L2bis-D9).
   const [memory] = useState<SeanceMemory | null>(() => (meetingId ? readSeance(meetingId) : null));
   const [currentId, setCurrentId] = useState<string | null>(() => memory?.pointId ?? null);
@@ -214,27 +239,28 @@ export function SessionConsole({ points, meetingId, projectId, children }: { poi
   // Journal de séance (r2-seance) : point courant à l'ouverture de la Tenue puis à chaque changement ; diapositive à chaque
   // changement après l'ouverture (une position gardée mais pas encore reprise n'est pas une diapositive affichée).
   const shownPointId = points.length ? points[currentIndex(points, currentId)]!.id : null;
+  const logging = sessionLogEnabled(meetingId, editable);
   useEffect(() => {
-    if (meetingId && shownPointId) writeSessionLog(meetingId, projectId, { kind: 'point', agendaId: shownPointId });
-  }, [meetingId, shownPointId]);
-  const loggedSlide = useRef<string | null>(slidePos ? `${slidePos.source}#${slidePos.page}` : null);
-  const slideSent = useRef(false);
+    if (logging && shownPointId) writeSessionLog(meetingId!, projectId, { kind: 'point', agendaId: shownPointId });
+  }, [logging, meetingId, shownPointId]);
+  // La position gardée sur ce poste (même objet qu'à l'ouverture) n'est pas une diapositive affichée ; toute position remise par
+  // le volet (nouvel objet, reprise de la projection comprise) passe par `nextSlideLog`.
+  const initialPos = useRef(slidePos);
+  const slideLog = useRef<SlideLogState>(SLIDE_LOG_START);
   useEffect(() => {
-    const key = slidePos ? `${slidePos.source}#${slidePos.page}` : null;
-    if (!meetingId || key === loggedSlide.current) return;
-    loggedSlide.current = key;
-    // La fermeture n'est notée qu'après une diapositive réellement notée (une position gardée sans reprise n'en est pas une).
-    if (!slidePos && !slideSent.current) return;
-    slideSent.current = !!slidePos;
-    writeSessionLog(meetingId, projectId, slideLogEntry(slidePos));
-  }, [meetingId, slidePos?.source, slidePos?.page]);
-  // Quitter la Tenue ferme les diapositives : la fin de la projection est notée.
-  const logTarget = useRef({ meetingId, projectId });
-  logTarget.current = { meetingId, projectId };
+    if (!logging || slidePos === initialPos.current) return;
+    const next = nextSlideLog(slideLog.current, slidePos);
+    slideLog.current = next.state;
+    if (next.entry) writeSessionLog(meetingId!, projectId, next.entry);
+  }, [logging, meetingId, slidePos]);
+  // Quitter la Tenue ferme les diapositives : la fin de la projection est notée (seulement après une diapositive notée).
+  const logTarget = useRef({ meetingId, projectId, logging });
+  logTarget.current = { meetingId, projectId, logging };
   useEffect(
     () => () => {
       const t = logTarget.current;
-      if (t.meetingId && slideSent.current) writeSessionLog(t.meetingId, t.projectId, { kind: 'slides_closed' });
+      if (t.logging && t.meetingId && slideLog.current.sent) writeSessionLog(t.meetingId, t.projectId, { kind: 'slides_closed' });
+      slideLog.current = SLIDE_LOG_START;
     },
     [],
   );

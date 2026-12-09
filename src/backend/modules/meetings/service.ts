@@ -37,6 +37,7 @@ import {
 } from '../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Project, Proposal } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
 import { portableFileName } from '../../../core/domain/archive-paths';
@@ -1498,7 +1499,11 @@ export class MeetingService {
   logSession(p: { meetingId: string; kind: SessionLogKind; agendaId?: string | undefined; attachmentId?: string | undefined; slide?: number | undefined }): { written: boolean } {
     return this.s.tx(() => {
       const c = this.context(p.meetingId);
-      this.assertContentWritable(c);
+      // Relance 1 (D2) : projet clôturé, archivé ou supprimé refusé, réunion annulée refusée ; **sans** la confirmation d'un projet
+      // prêté ou donné (garde F3B) : le journal est propre au poste, jamais répliqué ni transporté.
+      const refusal = projectWriteRefusal(c.project);
+      if (refusal) throw new PosError('FORBIDDEN', refusal);
+      if (c.category === 'cancelled') throw new PosError('IMMUTABLE', 'Cette réunion est annulée : son contenu n’est plus modifiable.');
       let agendaId: string | null = null;
       let attachment: { id: string; file_name: string; sha256: string } | null = null;
       let slide: number | null = null;
