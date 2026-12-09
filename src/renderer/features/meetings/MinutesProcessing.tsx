@@ -11,8 +11,8 @@
  * La chaîne vit dans l'écran (le son est préparé par l'écran) : application fermée pendant la chaîne → au retour, « interrompue »
  * (marque gardée sur ce poste, jamais dans l'espace) ; rien n'est relancé seul.
  *
- * Le moteur du poste est fourni par le module « recordings » par le registre (`meetingTranscriber`, passage demandé à la
- * coordination) : un module d'interface n'en importe pas un autre. Sans fournisseur, le bloc renvoie au panneau « Transcription ».
+ * Le moteur du poste est fourni par le module « recordings » et lu par le registre (`meetingTranscriber()`, passage 1 posé par
+ * la coordination) : un module d'interface n'en importe pas un autre. Sans fournisseur, le bloc renvoie au panneau « Transcription ».
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react';
 import type { MeetingDetail, MinutesSourceInfo } from '../../../core/contracts/api/meetings';
@@ -23,7 +23,8 @@ import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button } from '../../components/ui';
-import { FEATURES } from '../registry';
+import { meetingTranscriber } from '../registry';
+import type { MeetingTranscriber } from '../types';
 import { readLocalCopy } from './common';
 import { marksList, marksSummary } from './SpokenText';
 import './minutes-processing.css';
@@ -35,22 +36,14 @@ export type TranscriberStage = 'engine' | 'sound' | 'running';
 
 /**
  * Transcription par le moteur du poste, fournie par le module « recordings » (même chaîne que son bouton « Transcrire » :
- * moteur prêt ou préparé, son préparé par l'écran, aperçu, accord du seul moteur du poste). Forme attendue du champ
- * `meetingTranscriber` d'un module (passage demandé à la coordination : `FeatureModule.meetingTranscriber`).
+ * moteur prêt ou préparé, son préparé par l'écran, aperçu, accord du seul moteur du poste) : `FeatureModule.meetingTranscriber`
+ * (passage 1, posé par la coordination).
  */
-export interface ClosureTranscriber {
-  transcribeOnPoste(p: { recordingId: string; language: string | null; isCancelled: () => boolean; onStage: (stage: TranscriberStage) => void }): Promise<{ kind: 'done' } | { kind: 'cancelled' }>;
-  /** Phrase d'un échec de transcription (règle des transcriptions). */
-  failureOf(e: unknown): { message: string; advice: string };
-}
+export type ClosureTranscriber = MeetingTranscriber;
 
-/** Fournisseur du moteur du poste déclaré par un module, sinon `null` (passage non posé : le bloc renvoie au panneau). */
+/** Fournisseur du moteur du poste, lu par le registre ; sans fournisseur, le bloc renvoie au panneau « Transcription ». */
 export function closureTranscriber(): ClosureTranscriber | null {
-  for (const f of FEATURES) {
-    const t = (f as { meetingTranscriber?: ClosureTranscriber }).meetingTranscriber;
-    if (t && typeof t.transcribeOnPoste === 'function') return t;
-  }
-  return null;
+  return meetingTranscriber();
 }
 
 /* ----------------------------------------------------------------------------------------------- État de la chaîne */
