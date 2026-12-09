@@ -48,6 +48,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE (vague 7) — studio-suites | `session_01FeHsbi6xivnSJxwAK6WeeV` | `claude/mandat-studio-suites` | lancée le 2026-12-09 à 12:23:15Z depuis `1362d06fb` (CH-352 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:32Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
 | MANDAT-AUTONOMIE (vague 7) — r2-seance | `session_01FeHsbmVqE7yTv3hxXC3iUd` | `claude/mandat-r2-seance` | lancée le 2026-12-09 à 12:23:18Z depuis `1362d06fb` (CH-353 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:34Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
 | MANDAT-AUTONOMIE (vague 7) — r3-micro | `session_01FeHsbiv2BrLyHsNwW3QW3z` | `claude/mandat-r3-micro` | lancée le 2026-12-09 à 12:23:20Z depuis `1362d06fb` (CH-354 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:23:41Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
+| MANDAT-AUTONOMIE (vague 7 bis) — j4b | `session_01FeHsbjmxHSXUcZHQZR9y3p` | `claude/mandat-j4b` | lancée le 2026-12-09 à 16:11:50Z depuis `559b783e3` (CH-355 ; LIV-20261209-LANCE-V7B) |
+| MANDAT-AUTONOMIE (vague 7 bis) — decision-motif | `session_01FeHsbiQ1egd39Cam1jZC35` | `claude/mandat-decision-motif` | lancée le 2026-12-09 à 16:11:53Z depuis `559b783e3` (CH-356 ; LIV-20261209-LANCE-V7B) |
+| MANDAT-AUTONOMIE (vague 7 bis) — r2-source | `session_01FeHsbjcsLtZKkMTk6N2FKv` | `claude/mandat-r2-source` | lancée le 2026-12-09 à 16:11:55Z depuis `559b783e3` (CH-357 ; LIV-20261209-LANCE-V7B) |
+| MANDAT-AUTONOMIE (vague 7 bis) — r3-avant | `session_01FeHsbkRgf7YhPCV8RqkkpZ` | `claude/mandat-r3-avant` | lancée le 2026-12-09 à 16:11:58Z depuis `559b783e3` (CH-358 ; LIV-20261209-LANCE-V7B) |
+| MANDAT-AUTONOMIE (vague 7 bis) — s36a2 | `session_01FeHsbi3FjApjLeLqDsVyZr` | `claude/mandat-s36a2` | lancée le 2026-12-09 à 16:12:00Z depuis `559b783e3` (CH-359 ; LIV-20261209-LANCE-V7B) |
+| MANDAT-AUTONOMIE (vague 7 bis) — anon-intervenants | `session_01FeHsbi1xqNgyyCHYYTxjrF` | `claude/mandat-anon-intervenants` | lancée le 2026-12-09 à 16:12:03Z depuis `559b783e3` (CH-360 ; LIV-20261209-LANCE-V7B) |
 
 ## Registre
 
@@ -2459,3 +2465,14 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   sur les 57 fichiers `mandat-*` et 224 voisins. Avant les passages (`1779db7bb`) : unitaire 7 échecs, intégration 2, attendus.
 - Fusion en avance rapide dans `claude/mandat-autonomie-cp`. Suites ouvertes : « Vague 7 » de `mandat-autonomie/SUIVI.md`.
   Aucun incident.
+
+2026-12-09 — **LIV-20261209-LANCE-V7B — Mandat D-288 : vague 7 bis lancée, six sessions (CH-355 à CH-360)**.
+- Base : `559b783e3b3aa834a51d6d6fb51511cebd5e0da3` (tête du mandat après l'intégration de la vague 7 et l'inscription de la
+  vague 7 bis). Consignes `consignes/{j4b,decision-motif,r2-source,r3-avant,s36a2,anon-intervenants}.md`.
+- Fichiers deux à deux disjoints, hors une entrée par méthode nouvelle dans les fichiers des droits (modèle l3-6) ; un seul
+  responsable par contrat (j4b `docReviews.ts`, r3-avant `meetings.ts`, s36a2 `backup.ts`) ; contrôle des chevauchements (statique) :
+  aucun. Consigne s36a2 précisée avant le lancement : `meeting_details.access_link` n'existe pas encore sur la base (r3-avant
+  l'ajoute) ; exclusion par une constante nommée, essai croisé sur la vraie colonne à l'intégration.
+- Preuve : sessions créées de 16:11:50Z à 16:12:03Z (`session_01FeHsbjmxHSXUcZHQZR9y3p`, `session_01FeHsbiQ1egd39Cam1jZC35`,
+  `session_01FeHsbjcsLtZKkMTk6N2FKv`, `session_01FeHsbkRgf7YhPCV8RqkkpZ`, `session_01FeHsbi3FjApjLeLqDsVyZr`,
+  `session_01FeHsbi1xqNgyyCHYYTxjrF`), étiquettes `mandat-d288`, `vague-7-bis`. Aucun incident.
