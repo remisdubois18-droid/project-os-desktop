@@ -60,13 +60,22 @@ export function absenceState(absence: ProjectRoleAbsence, holding: RoleHolding |
   return 'current';
 }
 
+/**
+ * Délégataires prévus d'UN jalon pour le rôle (M1, aide unique, j4b relance 1) : ses `delegateRoles` s'il est à approbation réservée et
+ * que le rôle en est le décideur, sans le rôle lui-même ni doublon ; aucun sinon. Lue par `plannedDelegateRoles` (absence, j4a) et par
+ * la preuve au jalon (`visaDelegateRoles`, j4b).
+ */
+export function milestoneDelegateRoles(m: Pick<PointModel, 'approval' | 'deciderRole' | 'delegateRoles'> | null | undefined, roleKey: string): string[] {
+  if (m?.approval !== 'reserved' || m.deciderRole !== roleKey) return [];
+  return [...new Set((m.delegateRoles ?? []).filter((k) => k !== roleKey))];
+}
+
 /** Rôles délégataires prévus par la méthode pour le rôle (M1), dans l'ordre de la méthode, sans doublon. */
 export function plannedDelegateRoles(def: MethodDefinition, roleKey: string): string[] {
   const model = interpretMethod(def);
   const out: string[] = [];
   const add = (m: PointModel | null) => {
-    if (m?.approval !== 'reserved' || m.deciderRole !== roleKey) return;
-    for (const key of m.delegateRoles ?? []) if (key !== roleKey && !out.includes(key)) out.push(key);
+    for (const key of milestoneDelegateRoles(m, roleKey)) if (!out.includes(key)) out.push(key);
   };
   for (const phase of model.phases) {
     add(phase.exit);
@@ -91,8 +100,9 @@ export const shortDay = (day: string, refYear: string | null): string => (refYea
 
 /** « du 10/12 au 20/12 » ; années différentes : dates écrites en entier. */
 export function absencePeriodText(a: Pick<ProjectRoleAbsence, 'from' | 'to'>): string {
-  const short = (d: string) => formatDateFr(d).slice(0, 5);
-  return a.from.slice(0, 4) === a.to.slice(0, 4) ? `du ${short(a.from)} au ${short(a.to)}` : `du ${formatDateFr(a.from)} au ${formatDateFr(a.to)}`;
+  // Même année : « jj/mm » ; sinon dates entières (aide `shortDay`, j4b relance 1).
+  const year = a.from.slice(0, 4) === a.to.slice(0, 4) ? a.from.slice(0, 4) : null;
+  return `du ${shortDay(a.from, year)} au ${shortDay(a.to, year)}`;
 }
 
 const delegateWords = (d: { label: string; person: string | null }) => (d.person ? `${d.person} (« ${d.label} »)` : `« ${d.label} » (non attribué)`);
