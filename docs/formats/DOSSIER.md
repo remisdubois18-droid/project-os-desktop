@@ -1,0 +1,100 @@
+# Format du dossier d'un projet — `project-os/project-dossier` v1
+
+Mandat D-288, tranche s36a1 (ligne S36-a ; UC-03, UC-22, UC-27, UC-37). Décisions du propriétaire : **D-302** (chiffré
+par défaut, en clair au choix après un avertissement ; aucun format de chiffrement nouveau) et **D-303** (tout le projet,
+partage compris ; sans le son, sans les transcriptions, sans les notes privées : aucune table propre au poste).
+
+Produit par `backup.exportProjectDossier` (écran **Sauvegarde et restauration**, carte **Exporter le dossier d'un
+projet**). Code : `src/core/backup/dossier.ts` (pur : noms, index, LISEZMOI, journal) et
+`src/backend/modules/backup/project-dossier.ts` (collecte, pièces, écriture).
+
+Un dossier **se lit** ; il ne se reprend pas dans Project OS (ce n'est pas un fichier du projet `.posprojet`).
+
+## Enveloppe
+
+| Forme | Fichier | Contenu |
+|---|---|---|
+| Chiffrée (par défaut) | `AAAAMMJJ-<projet>-dossier.posdossier` | enveloppe POSENC v1 (`docs/formats/POSENC.md`), `kind: "dossier"`, mot de passe choisi à l'export (scrypt, AES-256-GCM) ; le texte déchiffré est l'archive ZIP ci-dessous, octet pour octet |
+| En clair (après avertissement) | `AAAAMMJJ-<projet>-dossier.zip` | archive ZIP standard (deflate ou stockée, noms UTF-8, ZIP64 au-delà de 4 Gio) |
+
+Un nom `.posdossier`, `.posexport` ou `.posbackup` est refusé pour la forme en clair (il paraîtrait protégé). Le ZIP est
+écrit en flux par `StreamZipWriter` (`backup/stream-zip.ts`) ; chiffré, il ne passe jamais en clair sur le disque
+(`PosencSink`). La destination suit la règle commune des exports (`util/export-target.ts`, R-41) : hors de l'espace,
+remplacement seulement s'il est confirmé, temporaire exclusif `*.project-os-tmp` puis renommage ; une annulation ou une
+erreur ne laisse rien à la destination. Limite : après un arrêt brutal du processus, le temporaire peut rester (en clair
+pour la forme en clair).
+
+## Entrées de l'archive
+
+| Entrée | Contenu |
+|---|---|
+| `documents/<dossier>/v<N><.ext>` | pièce de la version N d'un document, telle qu'enregistrée. `<dossier>` vient de la référence du document (`DOC-2`) : ASCII, 40 signes au plus, sans nom réservé de Windows (`CON` → `CON_`), distinct des autres sans tenir compte de la casse (`DOC-2`, `DOC-2-2`). `<.ext>` : extension d'origine en minuscules ASCII (10 signes au plus), sinon rien. Nom complet : 80 signes au plus. Le nom d'origine du fichier est dans l'index et dans `dossier.json`. Écrites en premier. |
+| `journal.csv` | journal du projet : BOM UTF-8, séparateur `;`, fins de ligne Windows, une ligne par événement collecté, dans l'ordre. Colonnes : `N°`, `Date (UTC)`, `Auteur`, `Genre`, `Action` (libellé de l'écran Journal), `Changements`, `Données` (JSON), `Identifiant de l’élément`, `Code de l’action`. Produit depuis les événements **collectés** (citations neutralisées), jamais depuis le CSV brut du Journal. Une cellule qui commence par `=`, `+`, `-`, `@` est préfixée d'une apostrophe (`csvCell`). |
+| `dossier.json` | données du projet, ci-dessous. |
+| `index.html` | page lisible dans un navigateur, sans connexion : aucun script, politique de contenu `PRINT_CSP` (aucune ressource chargée), textes saisis échappés, liens relatifs vers les seules entrées de l'archive. |
+| `LISEZMOI.txt` | ce qu'est le dossier, comment l'ouvrir et vérifier une pièce, ce qu'il ne contient pas (fins de ligne Windows). |
+
+## `dossier.json`
+
+| Champ | Rôle |
+|---|---|
+| `format`, `formatVersion` | `project-os/project-dossier`, `1` |
+| `generatedAt`, `generatedBy` | instant ISO (UTC) et personne qui a exporté (`{ id, name }`) |
+| `appVersion` | version du logiciel |
+| `encrypted` | forme choisie |
+| `workspace` | `{ id, name }` de l'espace |
+| `project` | `{ id, name, code, methodKey, methodVersion, status, relay }` ; `relay` : « prêté à … jusqu'au … », « donné à … », ou `null` |
+| `method` | version de méthode épinglée par le projet : `{ key, version, definition }` (« project-os/method ») |
+| `pieces` | une ligne par version de document : `{ documentId, versionId, version, fileName, entry, size, sha256, state }` ; `entry` est `null` si la pièce n'est pas dans l'archive ; `sha256` et `size` sont ceux de la version enregistrée |
+| `notCarried` | ce qui n'est pas repris, en nombres (voir plus bas) |
+| `tables` | tables du projet `{ name, columns, rows }` (lignes en tableaux de valeurs), **même règle que le fichier du projet** : `collectProject` (`projectfile/select.ts`, F1A) |
+
+États d'une pièce (`state`) :
+
+| État | Sens | Dans l'archive |
+|---|---|---|
+| `copied` | empreinte lue pendant la copie égale à celle de la version enregistrée | oui |
+| `altered-copied` | même taille, autre empreinte (vue à l'écriture) : « autre contenu que la version enregistrée : ne vaut pas preuve » | oui |
+| `altered` | autre taille que la version enregistrée | non |
+| `missing` | introuvable | non |
+| `unverified` | lecture impossible (accès refusé, dossier partagé injoignable) ou lien / jonction sur le chemin, **jamais suivi** | non |
+
+Chemin d'une pièce : `resolveDocumentPath` (dossier partagé de l'entreprise réglé sur ce poste compris). État relevé
+sans suivre de lien (`lstatOrNull` sur chaque dossier du chemin, `fileStateOf` sur la pièce), comme le diagnostic des
+pièces après restauration (x-b1). Une pièce en panne ne fait jamais refuser l'export.
+
+## Ce qui est repris, ce qui ne l'est pas
+
+Repris : toutes les tables de portée projet déclarées par les modules (objets, liens internes, propositions, réunions et
+leurs comptes rendus, commentaires, documents et **toutes** leurs versions, circuits de visa et visas, événements du
+projet…), toutes les pièces des versions de documents, y compris celles du dossier partagé de l'entreprise.
+
+Non repris (comptés dans `notCarried` et dans l'index, section « Ce qui n'est pas dans ce dossier ») :
+
+| Clé | Élément |
+|---|---|
+| `station:recordings`, `station:recording_captures` | enregistrements audio des réunions (tables propres au poste) |
+| `station:recording_transcripts`, `station:recording_extractions`, `station:recording_excerpts` | transcriptions et extraits parlés (propres au poste) |
+| `meeting_minutes_drafts` | brouillons de compte rendu qui reprennent du texte parlé (règle Q-1 de F1A) |
+| `connector_mail_*` | messagerie du projet |
+| `card_files`, `meeting_attachments` | pièces jointes des cartes et des réunions : leurs lignes sont dans `tables`, leurs **fichiers** ne sont pas copiés (tranche s36a2) |
+| `document_templates` | modèles de documents (portée de l'espace) : seul leur nom est cité |
+| `links` | liens vers d'autres projets |
+| `station:<table>` | autres données propres au poste liées au projet |
+
+Une proposition tirée d'un enregistrement garde une mention neutre à la place de la citation, jusque dans les événements
+(règle de `collectProject`) : ni `dossier.json` ni `journal.csv` ni l'index ne la reproduisent.
+
+**Notes de réunion privées (D-299).** La marque « privée » n'existe pas encore (tranche r3-avant, dans une table propre au
+poste). La règle « aucune table propre au poste » du dossier l'exclura d'avance ; une note privée n'entre jamais dans un
+dossier.
+
+## Lecture par un tiers
+
+Forme en clair : « Extraire tout » (Windows), puis `index.html`. Vérification d'une pièce : `certutil -hashfile <pièce>
+SHA256` (Windows) ou `sha256sum` (Linux), à comparer à l'empreinte de l'index ou de `dossier.json`. Forme chiffrée : un
+outil qui suit `docs/formats/POSENC.md` (aucun n'est fourni aujourd'hui) ; la relecture dans Project OS d'un dossier
+chiffré sur un autre poste est prévue par la tranche s36a2.
+
+À qualifier sous Windows (Q12) : Explorateur (« Extraire tout », noms, ZIP64, descripteurs de données), chemins longs,
+ouverture d'`index.html` et des pièces dans Edge et Office, `certutil`.
