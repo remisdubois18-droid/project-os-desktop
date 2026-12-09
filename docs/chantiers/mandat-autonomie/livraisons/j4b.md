@@ -242,8 +242,8 @@ Agent en lecture seule, avec le code, la consigne, le cadrage et les décisions,
     l. 114 : `` `Absence de Marie Martin ${period(from, to)} : Luc Petit peut décider à sa place.` ``.
   - (`mandat-s24a-*`, attribués à la tranche : **mis à jour sur la branche**, voir « Relecture indépendante », m9.)
   - Raisons de `src/core/access/profiles.ts` devenues fausses par le déplacement des lignes : `docReview.open` « l. 237-274 » →
-    « l. 298-335 » (identifiant neuf l. 315, refus l. 310-312) ; `docReview.close` « l. 375-377 et `end` l. 364-373 » → « l. 487-489 et
-    `end` l. 476-485 ». Numéros à revérifier à l'intégration.
+    « l. 301-338 » (identifiant neuf l. 318, refus l. 313-315) ; `docReview.close` « l. 375-377 et `end` l. 364-373 » → « l. 508-510 et
+    `end` l. 497-506 » (recalculés après la relance 1). Numéros à revérifier à l'intégration.
 - Dossier exporté (S36-a, tranche qui tient la sauvegarde ; hors de mes fichiers) : le dossier du projet dit chaque visa sans la date
   déclarée ni le rôle au moment du visa. Passage, texte exact :
   - `src/core/backup/dossier.ts`, `DossierReviewer` : ajouter `receivedOn?: string | null;` et `givenAs?: VisaStanding | null;`
@@ -302,6 +302,28 @@ Fusion de `origin/claude/mandat-autonomie-cp` (tête `fb7fb17d8b7b355986af1b4b10
 | R4 | `milestoneDelegateRoles` (role-absence.ts) lue par `plannedDelegateRoles` et `visaDelegateRoles` ; `roleWord` par `plural()` du noyau ; `absencePeriodText` par `shortDay` ; import inutile retiré. `today()` : `PhaseService.today()` (phases.ts, hors des parties attribuées) et `DocReviewService.today()` restent deux appels de la même règle (`dayOfInstant(now())`) : aucun module commun ne porte un « jour de l'opération », et la partie de `phases.ts` qui le définit n'est pas à moi | `mandat-j4a-absence` (3 rouges attendus, textes neutres), `mandat-j4b-visa-delegation` (24 verts) |
 | R5 | Cette note : ligne D-301, M7 retirée des preuves, compte des essais, fichiers s24a, hash complets, limites (R-ANCIEN, dossier S36-a), anonymisation | — |
 
-**Commits de la relance** (hash complets) : COMMITS_R1
+**Commits de la relance** (hash complets) : 
+- `b51fecea92795248efc3cb30d2219fcc65f415ea` fusion de `origin/claude/mandat-autonomie-cp` ;
+- `334741ae4400e80272fa8216638f6d229576dc50` R1 ;
+- `029d01d2d0b312dc3432c0d13ca8ddbc8c65da93` R2 ;
+- `a864b6b167c316a611c061372b4b9dfbc471a201` R3 ;
+- `9ef5aefd8424597f989fdd14bb29d976de5bd048` R4 ;
+- `0bcc50ac5f31341760e9779af1085734a6c0bac9` R5 (note) ;
+- `de94dea17f9bf764068032a172596bdbe3c9f14a` rôle vide absent des données d'événement : depuis R1 le rôle est toujours calculé ;
+  `bao21-visa-circuit` (forme fixée des données) rougissait sur `givenAs: { roles: [], delegations: [] }` ; corrigé dans le service ;
+- le commit qui complète cette section (hash donné dans le compte rendu de fin).
 
-**Commandes de la relance** : RESULTATS_R1
+**Commandes de la relance** : 
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run tests/unit/` | 782 fichiers verts, 2 rouges, 2 sautés ; **11 583 verts, 4 rouges attendus** (`migrations-frozen` complétude ; `mandat-j4a-absence` ×3 textes neutres) |
+| `npx vitest run tests/unit-web/` | 515 fichiers verts, 1 rouge ; **5 197 verts, 3 rouges attendus** (`mandat-j4a-roles` ×3 textes neutres) |
+| intégration : `bao21-*`, `mandat-j*`, `sav-anon-*`, `sync-roles-conflits`, `recovery-fields-inventory`, `mandat-s24a-avis-specialises`, `mandat-s05-methode-adaptable`, `mandat-l2-preuve-jalon`, `mandat-s36a1-dossier`, `f3b-garde-inventaire`, `phases`, `phase-roles` | 34 fichiers : 315 verts, 3 rouges — `bao21-visa-circuit` ×2 (corrigé, commit `de94dea17`) et `sav-anon-inventaire` ×1 (attendu, passage) ; après correction, `bao21-visa-circuit`, `bao21-visa-deux-postes` et j4b ×2 : **35 verts** |
+| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` (mêmes 13 fichiers qu'avant, `--trace off`) | **32 verts, 1 rouge attendu** (`mandat-j4a-absence`, texte neutre) ; `mandat-j4-delegation` et `mandat-s24a-avis-specialises` verts |
+| mutations MR1, M12 (après R1) | rouges (2 et 2), restaurées |
+| `npm run typecheck` ; `npm run lint:boundaries` ; `npm run lint:overlaps` | sans erreur ; conformes ; « aucun chevauchement trouvé » |
+| `node docs/guide/verifier-guide.mjs` | 3 erreurs, toutes dans `04-projets-vues.md`, identiques à la base |
+
+Passages recalculés après la fusion : empreinte `docreviews.0002` inchangée (`c368b244…cbf`, migration non touchée) ; raisons de
+`profiles.ts` pour `giveVisa`, `inscribeVisa`, `changeVisa` recalées sur la branche ; celles d'`open` et `close` recalculées dans le passage.
