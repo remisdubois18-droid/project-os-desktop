@@ -254,3 +254,29 @@ describe('D2 — « Ajouter le type « Réunion » » à côté de l’alerte', 
     expect(findAll(arbre, (e) => e.type === Button)).toHaveLength(0);
   });
 });
+
+describe('D3 — le pluriel proposé, affiché et modifiable', () => {
+  it('« Nouveau type d’élément » « Contribution » → « Ajouter le type » : le champ « Libellé au pluriel » affiche « Contributions »', () => {
+    const recu: MethodDefinition[] = [];
+    const props = { def: DEF, onChange: (d: MethodDefinition) => recu.push(d), selected: 0, onSelect: () => undefined };
+    let arbre = rendre(TypesEditor, props);
+    change(findAll(arbre, (e) => e.type === 'input' && e.props.id === 'studio-new-type')[0], 'Contribution');
+    arbre = rendre(TypesEditor, props);
+    (findAll(arbre, (e) => e.type === 'form')[0]!.props.onSubmit as (e: unknown) => void)({ preventDefault: () => undefined });
+    const apres = recu.at(-1)!;
+    const type = apres.objectTypes.at(-1)!;
+    expect([type.label, type.pluralLabel]).toEqual(['Contribution', 'Contributions']);
+    // Le panneau du type neuf : le champ affiche le pluriel proposé, et se corrige.
+    fake.unmount();
+    const liste = rendre(TypesEditor, { ...props, def: apres, selected: apres.objectTypes.length - 1 });
+    const panneau = findAll(liste, (e) => typeof e.type === 'function' && e.props.ti === apres.objectTypes.length - 1)[0]!;
+    fake.unmount();
+    const detail = rendre(panneau.type as (p: unknown) => unknown, panneau.props);
+    const pluriel = findAll(detail, (e) => e.type === 'input' && String(e.props.id).endsWith('pluralLabel'))[0]!;
+    expect(pluriel.props.value).toBe('Contributions');
+    change(pluriel, 'Contributions publiques');
+    expect(recu.at(-1)!.objectTypes.at(-1)!.pluralLabel).toBe('Contributions publiques');
+    // Les autres types ne changent pas.
+    expect(recu.at(-1)!.objectTypes.slice(0, -1)).toEqual(DEF.objectTypes);
+  });
+});

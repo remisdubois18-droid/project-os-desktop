@@ -13,7 +13,9 @@ import { interpretMethod } from '../../src/core/domain/method-reader';
 import { validateMethodDraft } from '../../src/core/domain/method-validation';
 import { deliverableObligations, resolveRules } from '../../src/core/domain/obligations';
 import { phasesMethod } from '../../src/core/methods/builtin';
+import { newObjectType } from '../../src/core/studio/editing';
 import { addMeeting, addMeetingKind, homonymMeetingKind, meetingKinds, updateMeeting } from '../../src/core/studio/meeting-editing';
+import { suggestPlural } from '../../src/core/studio/plural';
 import { comparisonChoices, fromFlat, numberFromText, ruleNotes, ruleProblems, ruleSentence, toFlat, type FlatRule } from '../../src/core/studio/rule-editing';
 
 type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -160,9 +162,40 @@ describe('D2 — le type « Réunion » ajouté d’un clic', () => {
   });
   it('un type nommé « Réunion » sans l’usage : aucun second type, la phrase dit de cocher l’usage', () => {
     const base: Souple = sans();
-    base.objectTypes.push({ key: 'reunion', label: 'réunion', pluralLabel: 'réunions', refPrefix: 'REU', traits: [], fields: [] });
+    base.objectTypes.push({ ...newObjectType(base, 'réunion'), traits: [] });
     expect(homonymMeetingKind(base)?.label).toBe('réunion');
     expect(addMeetingKind(base)).toEqual({ refused: 'Le type d’élément « réunion » existe déjà : cochez son usage « Réunion » dans « Types d’éléments ».' });
     expect(homonymMeetingKind(sans())).toBeUndefined();
+  });
+});
+
+describe('D3 — le pluriel proposé d’un type neuf', () => {
+  it('table de cas', () => {
+    const cas: [string, string][] = [
+      ['Contribution', 'Contributions'],
+      ['Réunion', 'Réunions'],
+      ['Avis', 'Avis'],
+      ['Prix', 'Prix'],
+      ['Bureau', 'Bureaux'],
+      ['Journal', 'Journaux'],
+      ['Ligne budgétaire', 'Lignes budgétaires'],
+      ['Demande de changement', 'Demandes de changement'],
+      ['Procès-verbal', 'Procès-verbaux'],
+      ['PV', 'PV'],
+      ['Fiche d’analyse', 'Fiches d’analyse'],
+      ['Lieu', 'Lieux'],
+      ['Festival', 'Festivals'],
+      ['Travail', 'Travaux'],
+      ['  Contribution  ', 'Contributions'],
+      ['', ''],
+    ];
+    for (const [l, p] of cas) expect(suggestPlural(l), l).toBe(p);
+  });
+  it('`newObjectType` propose le pluriel ; un type existant n’est jamais touché', () => {
+    expect(newObjectType(DEF, 'Contribution').pluralLabel).toBe('Contributions');
+    expect(newObjectType(DEF, 'Avis').pluralLabel).toBe('Avis');
+    const avant = structuredClone(DEF.objectTypes);
+    newObjectType(DEF, 'Contribution');
+    expect(DEF.objectTypes).toEqual(avant);
   });
 });

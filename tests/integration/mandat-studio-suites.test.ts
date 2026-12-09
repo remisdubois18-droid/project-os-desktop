@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
+import { newObjectType } from '../../src/core/studio/editing';
+import { addMeeting, addMeetingKind, updateMeeting } from '../../src/core/studio/meeting-editing';
 import { addRule, fromFlat, toFlat, updateRule } from '../../src/core/studio/rule-editing';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -92,5 +94,29 @@ describe('studio-suites D1 — « Montant estimé » est inférieur à 40 000, d
     expect(await delib(vide)).toMatchObject({ required: true });
     // La 1.0.0 n'a pas de règle : 39 999 y garde la délibération.
     expect(await delib(await creer('Allée des Peupliers', '1.0.0', { montant: 39999 }))).toMatchObject({ required: true });
+  });
+});
+
+describe('studio-suites D2, D3 — le type « Réunion » d’un clic et le pluriel proposé passent l’enregistrement et la publication', () => {
+  it('brouillon sans sorte « réunion » : type ajouté, réunion obligatoire, « Contribution » au pluriel proposé ; publié, rien de bloquant', async () => {
+    const base: Souple = v100();
+    const parties = new Set(base.objectTypes.filter((t: Souple) => t.traits.includes('meeting')).map((t: Souple) => t.key));
+    base.objectTypes = base.objectTypes.filter((t: Souple) => !parties.has(t.key));
+    base.views = base.views.filter((v: Souple) => !(v.typeKeys ?? []).some((k: string) => parties.has(k)));
+    await app.call('methods.createDraft', { key: KEY, version: '1.0.0', name: 'Aménagement de quartier', definition: base } as never);
+
+    let def = ok(addMeetingKind(base)).def;
+    const m = ok(addMeeting(def, 'cadrage'));
+    def = ok(updateMeeting(m.def, m.meetingId, { label: 'Réunion publique', obligation: 'required' })).def;
+    def = { ...def, objectTypes: [...def.objectTypes, newObjectType(def, 'Contribution')] };
+    expect(((await app.call('methods.validate', { definition: def } as never)) as Json).issues).toEqual([]);
+    await app.call('methods.updateDraft', { key: KEY, version: '1.0.0', definition: def } as never);
+    await app.call('methods.publish', { key: KEY, version: '1.0.0' });
+
+    const publie = ((await app.call('methods.get', { key: KEY, version: '1.0.0' })) as Json).definition as Json;
+    const reunions = (publie.objectTypes as Json[]).filter((t) => (t.traits as string[]).includes('meeting'));
+    expect(reunions.map((t) => [t.label, t.pluralLabel])).toEqual([['Réunion', 'Réunions']]);
+    expect((publie.objectTypes as Json[]).find((t) => t.label === 'Contribution')!.pluralLabel).toBe('Contributions');
+    expect(publie.expectedMeetings).toEqual([expect.objectContaining({ label: 'Réunion publique', phase: 'cadrage', obligation: 'required' })]);
   });
 });
