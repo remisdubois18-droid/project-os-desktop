@@ -48,12 +48,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE (vague 7) — studio-suites | `session_01FeHsbi6xivnSJxwAK6WeeV` | `claude/mandat-studio-suites` | lancée le 2026-12-09 à 12:23:15Z depuis `1362d06fb` (CH-352 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:32Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
 | MANDAT-AUTONOMIE (vague 7) — r2-seance | `session_01FeHsbmVqE7yTv3hxXC3iUd` | `claude/mandat-r2-seance` | lancée le 2026-12-09 à 12:23:18Z depuis `1362d06fb` (CH-353 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:34Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
 | MANDAT-AUTONOMIE (vague 7) — r3-micro | `session_01FeHsbiv2BrLyHsNwW3QW3z` | `claude/mandat-r3-micro` | lancée le 2026-12-09 à 12:23:20Z depuis `1362d06fb` (CH-354 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:23:41Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
-| MANDAT-AUTONOMIE (vague 7 bis) — j4b | `session_01FeHsbjmxHSXUcZHQZR9y3p` | `claude/mandat-j4b` | lancée le 2026-12-09 à 16:11:50Z depuis `559b783e3` (CH-355 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:12Z (LIV-20261209-V7B-RELANCES) |
+| MANDAT-AUTONOMIE (vague 7 bis) — j4b | `session_01FeHsbjmxHSXUcZHQZR9y3p` | `claude/mandat-j4b` | lancée le 2026-12-09 à 16:11:50Z depuis `559b783e3` (CH-355 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:12Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:29Z (LIV-20261209-V7B-RELANCES2) |
 | MANDAT-AUTONOMIE (vague 7 bis) — decision-motif | `session_01FeHsbiQ1egd39Cam1jZC35` | `claude/mandat-decision-motif` | lancée le 2026-12-09 à 16:11:53Z depuis `559b783e3` (CH-356 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:14Z (LIV-20261209-V7B-RELANCES) |
-| MANDAT-AUTONOMIE (vague 7 bis) — r2-source | `session_01FeHsbjcsLtZKkMTk6N2FKv` | `claude/mandat-r2-source` | lancée le 2026-12-09 à 16:11:55Z depuis `559b783e3` (CH-357 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:15Z (LIV-20261209-V7B-RELANCES) |
-| MANDAT-AUTONOMIE (vague 7 bis) — r3-avant | `session_01FeHsbkRgf7YhPCV8RqkkpZ` | `claude/mandat-r3-avant` | lancée le 2026-12-09 à 16:11:58Z depuis `559b783e3` (CH-358 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:17Z (LIV-20261209-V7B-RELANCES) |
-| MANDAT-AUTONOMIE (vague 7 bis) — s36a2 | `session_01FeHsbi3FjApjLeLqDsVyZr` | `claude/mandat-s36a2` | lancée le 2026-12-09 à 16:12:00Z depuis `559b783e3` (CH-359 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:18Z (LIV-20261209-V7B-RELANCES) |
-| MANDAT-AUTONOMIE (vague 7 bis) — anon-intervenants | `session_01FeHsbi1xqNgyyCHYYTxjrF` | `claude/mandat-anon-intervenants` | lancée le 2026-12-09 à 16:12:03Z depuis `559b783e3` (CH-360 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:20Z (LIV-20261209-V7B-RELANCES) |
+| MANDAT-AUTONOMIE (vague 7 bis) — r2-source | `session_01FeHsbjcsLtZKkMTk6N2FKv` | `claude/mandat-r2-source` | lancée le 2026-12-09 à 16:11:55Z depuis `559b783e3` (CH-357 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:15Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:31Z (LIV-20261209-V7B-RELANCES2) |
+| MANDAT-AUTONOMIE (vague 7 bis) — r3-avant | `session_01FeHsbkRgf7YhPCV8RqkkpZ` | `claude/mandat-r3-avant` | lancée le 2026-12-09 à 16:11:58Z depuis `559b783e3` (CH-358 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:17Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:32Z (LIV-20261209-V7B-RELANCES2) |
+| MANDAT-AUTONOMIE (vague 7 bis) — s36a2 | `session_01FeHsbi3FjApjLeLqDsVyZr` | `claude/mandat-s36a2` | lancée le 2026-12-09 à 16:12:00Z depuis `559b783e3` (CH-359 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:18Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:34Z (LIV-20261209-V7B-RELANCES2) |
+| MANDAT-AUTONOMIE (vague 7 bis) — anon-intervenants | `session_01FeHsbi1xqNgyyCHYYTxjrF` | `claude/mandat-anon-intervenants` | lancée le 2026-12-09 à 16:12:03Z depuis `559b783e3` (CH-360 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:20Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:35Z (LIV-20261209-V7B-RELANCES2) |
 
 ## Registre
 
@@ -2488,3 +2488,17 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   d'attribution au registre (CH-355, CH-356, CH-358, CH-359).
 - Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : de 18:03:12Z à 18:03:20Z.
   Aucun incident.
+
+2026-12-09 — **LIV-20261209-V7B-RELANCES2 — Mandat D-288 : relectures de conformité des relances 1 de la vague 7 bis, cinq relances 2**.
+- Relectures de conformité (lecture seule, six sous-agents) : decision-motif conforme (réserves sur la note) ; j4b, r2-source,
+  r3-avant, s36a2, anon-intervenants conformes avec réserves. Restes : visa reçu inscrit le jour même puis modifié (j4b) ; garde du
+  brouillon ancien après le changement de choix, état figé, règle `hasTimings` recopiée, contournement au clavier dans l'e2e
+  (r2-source) ; ligne « prêt » recopiée (r3-avant) ; entrées « dossier » d'une archive non contrôlées, essai du refus par la taille
+  (s36a2) ; libellé générique à lettre collée (« Salles ») non relevé (anon-intervenants).
+- Consignes `consignes/{j4b,r2-source,r3-avant,s36a2,anon-intervenants}-relance2.md` (`01cc7b384`) ; extensions au registre (CH-357 :
+  une entrée d'`EXCEPTIONS` de la garde des onglets ; CH-358 : `components/ready-line.tsx` et `.css`).
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : de 19:25:29Z à 19:25:35Z.
+- Incident de méthode, sans effet : les six relectures ont d'abord été lancées par l'outil d'orchestration à plusieurs agents, non
+  demandé par le propriétaire ; arrêté aussitôt (aucun résultat gardé) et remplacé par six sous-agents ordinaires.
+- Assemblage `integ-v9` refait depuis `0a59d934b` avec les têtes des relances 1 (`ec976d6be`) : typecheck 0, frontières conformes,
+  aucun chevauchement ; à refaire avec les relances 2.
