@@ -95,8 +95,10 @@ Historique complet : `git fetch --unshallow origin` ; `git cat-file -e 990da057^
 | `npm run lint:boundaries` | « Frontières d’architecture : conformes. » |
 | `npm run lint:overlaps` (statique) | « aucun chevauchement trouvé » |
 | `node docs/guide/verifier-guide.mjs` | 3 erreurs, toutes dans `04-projets-vues.md` ; sortie identique sur la base (préexistantes, hors tranche) |
-| SUITES_VITEST | SUITES_RESULTATS |
-| E2E_VOISINS | E2E_RESULTATS |
+| `npx vitest run tests/unit/` | 771 fichiers verts, 2 ignorés ; 11 414 essais passés, 49 ignorés. Un premier passage avait 2 rouges : c'étaient mes essais neufs, lus pendant que je mutais la source en parallèle ; rejoué sans rien toucher, vert |
+| `npx vitest run tests/unit-web/` | 506 fichiers ; 5 090 essais passés |
+| `npx vitest run tests/integration/` | 1 066 fichiers verts, 4 ignorés ; 10 284 passés, 2 échecs attendus (`expected fail`), 81 ignorés ; aucun échec |
+| e2e après une nouvelle construction : le mien ; `documents-dossier-poste-neuf`, `documents-dossier-accueil`, `documents-dossier-partage` ; `w3-4-a-sauvegarde-restauration`, `w3-4-a2-restauration-refus`, `resilience` ; `sav-6b-dossier-synchronise`, `sav-1b-sauvegarde-chiffree` ; `documents-natif-pv`, `bao21-visa`, `d234-changement-dossier` | 16 sur 16 (1,6 min) |
 
 ## Mutations
 
@@ -183,7 +185,7 @@ h. **Forme de la ligne** : « Projet — Titre (Référence), version N : état 
 
 ## Passages demandés à la coordination
 
-- Aucun passage de code. Aucun essai existant n'est devenu faux à ma connaissance (voir les suites ci-dessus).
+- Aucun passage de code. Aucun essai existant n'est devenu faux : les suites complètes et les e2e voisins sont verts.
 - **Observation, zone SD (interdite).** Partage injoignable, la liste des versions du document affiche « fichier altéré » pour chaque
   version, alors que le fichier est seulement injoignable. Vu dans l'e2e ; non corrigé ici. Fichiers à voir par le responsable SD :
   `src/renderer/features/documents/**` et l'état de version rendu par `documents/service.ts`.
@@ -208,4 +210,7 @@ Aucune question nouvelle. Q9 reste ouverte : restaurer quand le partage est indi
 
 ## Commits
 
-COMMITS
+- `f39b324172a3889b5ca1039394d7b2b01087ad69` : contrat, calcul, appel dans `restoreArchive`, gestionnaire, écran, essais.
+- `de1899cf61a10ec89a285b9d93a2e7451ff810ae` : guide 02, § Restaurer.
+- `31f687ad0a4e11bc8e7230d626767b253f28f499` : reprise de la relecture (dossier injoignable, accès refusé, essais d'écran).
+- Commits de cette note : brouillon, puis résultats complétés (le hash de la tête est donné dans le compte rendu de la session).
