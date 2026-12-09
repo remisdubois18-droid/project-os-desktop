@@ -136,12 +136,12 @@ test('dossier relu sur un second poste : raccourci de la fiche, pièce jointe, s
       await expect(page.getByRole('button', { name: 'Créer l’espace' })).toBeVisible();
       expect(await api(page, 'workspace.current')).toBeNull();
       const wrongDir = join(bureau, 'mauvais');
-      const wrong = await invoke(page, 'backup.verifyProjectDossier', { path: dossier, password: 'pas-le-bon-mot', output: { kind: 'directory', destination: wrongDir } });
+      const wrong = await invoke(page, 'backup.verifyProjectDossier', { path: dossier, password: 'pas-le-bon-mot', output: 'directory', destination: wrongDir });
       expect(wrong.ok).toBe(false);
       expect(wrong.error!.message).toContain('Mot de passe incorrect');
       expect(readdirSync(bureau)).toEqual([]);
       const zip = join(bureau, 'intranet.zip');
-      const ok = await api<{ summary: string; output: { path: string } }>(page, 'backup.verifyProjectDossier', { path: dossier, password: PASSWORD, output: { kind: 'zip', destination: zip } });
+      const ok = await api<{ summary: string; output: { path: string } }>(page, 'backup.verifyProjectDossier', { path: dossier, password: PASSWORD, output: 'zip', destination: zip });
       expect(ok.summary).toBe('3 pièces conformes, 0 altérée, 0 manquante');
       expect(ok.output.path).toBe(zip);
       expect(await api(page, 'workspace.current')).toBeNull();

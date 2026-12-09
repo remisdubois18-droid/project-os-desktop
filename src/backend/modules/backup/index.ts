@@ -500,7 +500,13 @@ export const backupModule: BackendModule = {
       // Mandat D-288, s36a2 (S36-a, suite) : ouvrir et vérifier un dossier exporté, sans espace ouvert comme avec ; aucune trace.
       'backup.verifyProjectDossier': (p) =>
         ops.run('inspect', DOSSIER_CHECK_PHASES.open, (ctl) =>
-          verifyProjectDossier({ path: p.path, password: p.password, output: p.output, workspaceDir: ctx.app.currentSession?.info.directory ?? null, ctl }),
+          verifyProjectDossier({
+            path: p.path,
+            password: p.password,
+            output: p.output === 'zip' ? { kind: 'zip', destination: p.destination!, overwrite: p.overwrite } : p.output === 'directory' ? { kind: 'directory', destination: p.destination! } : undefined,
+            workspaceDir: ctx.app.currentSession?.info.directory ?? null,
+            ctl,
+          }),
         ),
       'backup.listAutomatic': () => listAutomatic(ctx.requireSession(), ctx),
       // SAV-6b : dossier d'un espace sous un service de nuage ? Dit seulement (jamais un refus), sans espace ouvert comme avec.
