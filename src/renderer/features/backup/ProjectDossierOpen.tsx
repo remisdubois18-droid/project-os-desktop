@@ -34,17 +34,20 @@ export function dossierBaseName(path: string): string {
   return last.replace(/\.(posdossier|zip)$/i, '') || 'dossier';
 }
 
-/** Le bouton est actif : un fichier choisi, aucune opération en cours, un mot de passe pour un dossier chiffré, un mode permis. */
-export function dossierCanOpen(s: { path: string | null; password: string; mode: DossierOpenMode; busy: boolean }): boolean {
+/**
+ * Le bouton est actif : un fichier choisi, aucune opération en cours, un mot de passe pour un dossier chiffré, un mode permis.
+ * `encrypted` : dossier chiffré, d'après son nom ou d'après le service (« indiquez son mot de passe » pour un fichier renommé).
+ */
+export function dossierCanOpen(s: { path: string | null; password: string; mode: DossierOpenMode; busy: boolean; encrypted?: boolean }): boolean {
   if (s.busy || !s.path) return false;
-  const encrypted = isEncryptedDossierName(s.path);
+  const encrypted = s.encrypted ?? isEncryptedDossierName(s.path);
   if (encrypted && s.password.length === 0) return false;
   return s.mode !== 'zip' || encrypted;
 }
 
 /** Paramètres de l'appel : mot de passe seulement pour un dossier chiffré, sortie selon le mode. */
-export function dossierOpenParams(path: string, password: string, mode: DossierOpenMode, destination: string | null, overwrite: boolean) {
-  const base = isEncryptedDossierName(path) ? { path, password } : { path };
+export function dossierOpenParams(path: string, password: string, mode: DossierOpenMode, destination: string | null, overwrite: boolean, encrypted = isEncryptedDossierName(path)) {
+  const base = encrypted && password.length > 0 ? { path, password } : { path };
   if (mode === 'check' || destination === null) return base;
   return mode === 'zip' ? { ...base, output: { kind: 'zip' as const, destination, overwrite } } : { ...base, output: { kind: 'directory' as const, destination } };
 }
@@ -59,7 +62,9 @@ export function dossierOpenSaveRequest(path: string, mode: 'directory' | 'zip') 
 
 /** Phrase de tête du résultat : projet, auteur et date de l'export, puis le décompte. */
 export function dossierCheckHeadline(r: ProjectDossierCheck): string {
-  const day = r.generatedAt ? formatDateFr(r.generatedAt.slice(0, 10)) : '';
+  // Jour de l'export à l'heure du poste (un export fait à 23 h 30 n'est pas daté du lendemain).
+  const at = r.generatedAt ? new Date(r.generatedAt) : null;
+  const day = at && !Number.isNaN(at.getTime()) ? formatDateFr(`${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`) : '';
   const when = day ? ` le ${day}` : '';
   return `Dossier du projet « ${r.project.name} », exporté par ${r.generatedBy}${when} (${r.encrypted ? 'chiffré' : 'en clair'}) : ${r.summary}.`;
 }
@@ -67,8 +72,10 @@ export function dossierCheckHeadline(r: ProjectDossierCheck): string {
 /** Phrases complémentaires : pièces absentes dès l'export, entrées inattendues, copie écrite. */
 export function dossierCheckNotes(r: ProjectDossierCheck): string[] {
   const out: string[] = [];
-  if (r.counts.notCopied > 0) out.push(`${plural(r.counts.notCopied, 'pièce était déjà absente', 'pièces étaient déjà absentes')} à l’export : l’index les nomme.`);
-  if (r.counts.unexpected > 0) out.push(`${plural(r.counts.unexpected, 'fichier inattendu', 'fichiers inattendus')} dans l’archive, ni vérifié ni extrait.`);
+  const n = r.counts.notCopied;
+  if (n > 0) out.push(`${plural(n, 'pièce était déjà absente', 'pièces étaient déjà absentes')} à l’export : l’index ${n > 1 ? 'les nomme' : 'la nomme'}.`);
+  const u = r.counts.unexpected;
+  if (u > 0) out.push(`${plural(u, 'fichier inattendu', 'fichiers inattendus')} dans l’archive, ${u > 1 ? 'ni vérifiés ni extraits' : 'ni vérifié ni extrait'}.`);
   if (r.output?.kind === 'zip') out.push(`Archive déchiffrée enregistrée : ${r.output.path}`);
   if (r.output?.kind === 'directory') out.push(`Dossier extrait : ${r.output.path}${r.index ? `. Ouvrez « index.html » dans un navigateur : ${r.index}` : ''}`);
   return out;
@@ -99,13 +106,16 @@ export function ProjectDossierOpenDialog({ onClose }: { onClose: () => void }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [result, setResult] = useState<ProjectDossierCheck | null>(null);
   const progress = useBackupProgress(running);
-  const encrypted = path !== null && isEncryptedDossierName(path);
+  // Le service a dit que le fichier est chiffré (dossier chiffré renommé en « .zip ») : le mot de passe est alors demandé.
+  const [askedPassword, setAskedPassword] = useState(false);
+  const encrypted = path !== null && (askedPassword || isEncryptedDossierName(path));
 
   const choose = async () => {
     setError(null);
     const chosen = await call('shell.chooseFile', { title: 'Choisir le dossier d’un projet', filters: [{ name: 'Dossier d’un projet', extensions: [DOSSIER_EXTENSION, DOSSIER_PLAIN_EXTENSION] }] });
     if (!chosen) return;
     setPath(chosen);
+    setAskedPassword(false);
     setResult(null);
     setPassword('');
     if (!isEncryptedDossierName(chosen) && mode === 'zip') setMode('directory');
@@ -126,12 +136,16 @@ export function ProjectDossierOpenDialog({ onClose }: { onClose: () => void }) {
         destination = target.path;
         overwrite = target.replaceConfirmed;
       }
-      const r = await call(DOSSIER_OPEN_METHOD, dossierOpenParams(path, password, mode, destination, overwrite));
+      const r = await call(DOSSIER_OPEN_METHOD, dossierOpenParams(path, password, mode, destination, overwrite, encrypted));
       setPassword('');
       setResult(r);
     } catch (e) {
       if (isCancelled(e)) setNotice(cancelledMessage(e));
-      else setError(toApiError(e));
+      else {
+        const err = toApiError(e);
+        if ((err.details as { passwordRequired?: unknown } | undefined)?.passwordRequired) setAskedPassword(true);
+        setError(err);
+      }
     } finally {
       setRunning(false);
     }
@@ -148,7 +162,7 @@ export function ProjectDossierOpenDialog({ onClose }: { onClose: () => void }) {
           <Button onClick={onClose} disabled={running}>
             Fermer
           </Button>
-          <Button variant="primary" disabled={!dossierCanOpen({ path, password, mode, busy: running })} onClick={() => void run()}>
+          <Button variant="primary" disabled={!dossierCanOpen({ path, password, mode, busy: running, encrypted })} onClick={() => void run()}>
             Ouvrir et vérifier…
           </Button>
         </>

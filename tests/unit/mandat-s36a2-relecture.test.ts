@@ -60,6 +60,17 @@ describe('s36a2 : lecture de dossier.json', () => {
     expect(() => readDossierManifest(manifest({ pieces: [{ ...manifest().pieces[0], sha256: 'xyz' }] }))).toThrow(/endommagé/);
     expect(() => readDossierManifest(manifest({ pieces: [{ ...manifest().pieces[0], entry: '../evil.docx' }] }))).toThrow(/endommagé/);
     expect(() => readDossierManifest(manifest({ pieces: [{ ...manifest().pieces[0], entry: 'dossier.json' }] }))).toThrow(/endommagé/);
+    // `pieces` exigé ; deux entrées qui se confondent sans la casse refusées.
+    expect(() => readDossierManifest(manifest({ pieces: undefined }))).toThrow(/endommagé/);
+    const twin = { ...manifest().pieces[1], entry: 'documents/doc-1/v1.docx' };
+    expect(() => readDossierManifest(manifest({ pieces: [manifest().pieces[0], twin] }))).toThrow(/endommagé/);
+  });
+
+  it('empreinte attendue : celle du contenu écrit dans l’archive (« autre contenu » dès l’export), sinon celle de la version', () => {
+    const SHA_D = 'd'.repeat(64);
+    const m = readDossierManifest(manifest({ pieces: [{ ...manifest().pieces[0], state: 'altered-copied', archiveSha256: SHA_D }] }));
+    expect(m.expected[0]!.sha256).toBe(SHA_D);
+    expect(() => readDossierManifest(manifest({ pieces: [{ ...manifest().pieces[0], archiveSha256: 'zz' }] }))).toThrow(/endommagé/);
   });
 });
 
@@ -132,5 +143,7 @@ describe('s36a2 : colonnes retenues (lien d’accès d’une réunion)', () => {
     expect(lines.find((l) => l.label.startsWith('Liens d’accès des réunions'))?.count).toBe(2);
     expect(dossierNotCarriedLines({}).find((l) => l.label.startsWith('Liens d’accès des réunions'))?.count).toBe(0);
     expect(lines.some((l) => l.label.startsWith('Pièces jointes'))).toBe(false);
+    // Anciennes clés de s36a1 : aucune phrase trompeuse (« données propres à ce poste »).
+    expect(dossierNotCarriedLines({ card_files: 3, meeting_attachments: 1 })).toEqual(dossierNotCarriedLines({}));
   });
 });
