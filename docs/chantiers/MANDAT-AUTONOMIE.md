@@ -383,3 +383,8 @@ Relance 1 relue (R1 : prédicat unique `countsInProgress` / `progressTypeFilter`
 - En attente : S36-a (après x-b1, mêmes fichiers de sauvegarde) ; J4 (S04-b, S04-c, D-297) après s24a (même `obligations.ts`) ; R-2 (RD-2c, RD-3c, suivi de RD-3a, locuteur et « Propos non recueillis » dans le compte rendu) après r1-sources, r1-regen, r1-public ; RD-1a, RD-2g après r1-regen et r1-public ; RD-1b après r1-sources ; RD-4g (zone d'AP-FINALISATION, moteur réel).
 - Hors V1 (D-289 Q4) : S24-b ; parties « invités » de RD-4b, RD-2g, RD-2h. Questions qui viendront plus tard : transcription lancée d'office à la clôture (R-31) ; effacement d'un compte rendu publié.
 - Écart inscrit : le son du poste (D-289 Q4 : « micro et son du poste ») n'est capté nulle part (aucun `desktopCapturer` ni `getDisplayMedia` ; `media-gate.ts` refuse tout autre type qu'`audio`) : ligne RD-0e du registre des écarts.
+
+### 2026-12-09 — Vague 6 : moment C, relances et intégration, CH-344 à CH-349
+- Relectures indépendantes : s05 et s24a prêtes ; r1-public prête avec retouches ; x-b1, r1-sources, r1-regen prêtes avec corrections. Quatre relances (consignes `consignes/*-relance1.md`), relues conformes.
+- Assemblage `integ-v7`, passages de la coordination (`54b863201`, `b86abccda`), vérification complète et rejeu des trois échecs : voir « Vague 6 » de `mandat-autonomie/SUIVI.md` et LIV-20261209-V6-INTEG. Échec `w3-3-reunion-assistee` antérieur à la vague (cause : reprise de séance de B-1) ; attente mise à jour.
+- Fusion en avance rapide dans `claude/mandat-autonomie-cp` (`b86abccda`). Suites ouvertes et questions à grouper : voir SUIVI.
