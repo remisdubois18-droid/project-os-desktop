@@ -2,7 +2,7 @@
  * Mandat D-288, tranche r3-avant — parcours sur l'application construite (faux micro de Chromium ; fenêtre de confirmation et
  * ouverture par le système remplacées dans le processus principal de l'essai par `app.evaluate`, jamais par une variable lue
  * par le produit) :
- * - RD-1a : Claire planifie le COPIL « À distance » avec un lien fictif ; un lien `javascript:` est refusé avant tout envoi
+ * - RD-1a : Claire planifie le COPIL « À distance » avec un lien fictif (copié par le processus principal, relance 1) ; un lien `javascript:` est refusé avant tout envoi
  *   (panne : donnée refusée) ; la console de la Tenue dit « À distance » ; **Ouvrir le lien** demande confirmation (refusée,
  *   puis acceptée) ; une réunion existante dit « Non précisé » ;
  * - RD-1b : Préparation → « Avant la séance » : Tester le micro (le bouton de l'autre panneau devient indisponible), son d'essai,
@@ -115,6 +115,11 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
     await answerWith(app, 0);
     await before.getByRole('button', { name: 'Ouvrir le lien' }).click();
     await expect.poll(async () => (await seen(app)).opened).toEqual([LINK]);
+    // Copier le lien : par le processus principal (relance 1, R2) ; la phrase dit que le presse-papiers sera vidé.
+    await app.evaluate(({ clipboard }) => clipboard.writeText('rien'));
+    await before.getByRole('button', { name: 'Copier le lien' }).click();
+    await expect(before.locator('[data-access-copied]')).toContainText(/Lien copié\. Le presse-papiers sera vidé dans \d+ secondes? : le lien peut porter le code de la réunion\./);
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(LINK);
 
     // Tester le micro dans le bloc : le panneau Transcription dit que « Démarrer l'enregistrement » attend la fin du test.
     const mic = before.locator('[data-before-mic]');
