@@ -105,7 +105,9 @@ compte rendu), et la console de la Tenue lui rappelle la modalité et le lien. P
   sur la base par le schéma strict ; cet essai a été renforcé ensuite (date valide, message de la règle) et rougit à la mutation
   « lien non jugé » ; unit-web : module absent (fichier rouge) ; e2e (base construite dans un arbre jetable) : **rouge** (champ
   « Modalité » absent).
-- Essais neufs, tête de branche : unit **4 / 4**, intégration **14 / 14** (7 + 7), unit-web **13 / 13**, e2e **1 / 1**.
+- Essais neufs, tête de branche : unit **4 / 4**, intégration **14 / 14** (7 + 7), unit-web **13 / 13**, e2e **1 / 1** ; après la
+  reprise : les quatre fichiers Vitest rejoués avec les voisins de l'écran (59 / 59), e2e `mandat-r3-avant-seance` et `mandat-l1-b2`
+  rejoués après reconstruction (**4 / 4**).
 - Voisins Vitest (109 fichiers : `sav-anon-*`, `f1a-*`, `meetings*`, `mandat-r1-*`, `mandat-r2-seance*`, `mandat-r3-*`,
   `recovery-fields*`, `acces-canaux-reunion`, `mandat-s36a1*`, `mandat-b4*`, `c1-*`, `scr-a6*`, `equipe-droits-*`, `migrations-frozen`,
   `acces-lecture-seule-regle`) : **1 271 verts, 10 rouges attendus** (passages n° 2, 3, 4), 3 sautés.
@@ -140,11 +142,31 @@ compte rendu), et la console de la Tenue lui rappelle la modalité et le lien. P
 - `7c34f6836…` — étape 2 (RD-1b) : bloc « Avant la séance ».
 - `fd76e88be…` — étape 3 (RD-2g) : écran des notes privées, ligne d'`export.ts`, essais d'intégration des notes privées.
 - `a0a147e66…` — e2e, guide 09, zone privée voisine du point, essai du refus renforcé.
+- `d1dbfdc82…` — reprise après relecture indépendante.
 - Hash complets : section « Commits (hash complets) » en fin de note.
 
 ## Relecture indépendante (agent en lecture seule, code et consigne, sans mes conclusions)
 
-(à compléter)
+Verdict du relecteur : aucune fuite d'une note privée trouvée dans le code ; essais neufs rejoués par lui (31 / 31). Points retenus et
+corrigés (commit de reprise) :
+1. **Réunion prévue par la méthode** (dialogue) : la modalité et le lien partaient dans un second appel `setAccess`, non atomique (échec
+   entre les deux, puis « existe déjà » au second clic : lien perdu sans le dire). → Passés à la même planification
+   (`scheduleStarterMeeting`, paramètre `access`) ; réunion déjà là : « modalité et lien non posés : changez-les dans « Avant la
+   séance » » est dit. e2e `mandat-l1-b2` rejoué.
+2. **Faux vert** « le bloc se lit sans écrire » (la simulation de `useQuery` ne lançait pas les lectures). → Les lectures sont réellement
+   lancées et chaque méthode appelée doit être de nature « lecture » au catalogue ; mutation (écriture glissée dans le bloc) : rouge.
+3. **Contrôles positifs** ajoutés (fichier du projet, dossier du projet, export anonymisé portent la note publique du point).
+4. Commentaire de `MINUTES_MODES` détaché de sa déclaration par l'insertion : remis en place.
+
+Non retenus ici, avec la raison :
+- Lien d'accès en clair dans l'export anonymisé : fichier hors attribution → passage n° 4 (déjà demandé) ; l'essai suivra le passage.
+- Seconde copie de la raison « test du micro indisponible » : `recordings/**` en lecture seule → passage n° 8 (déjà demandé).
+- Vérification de `sync_ops` creuse dans un espace seul : gardée comme témoin ; la preuve est la règle du répartiteur
+  (`uncapturedReason` = `declared`), qui rougit à la mutation « note captée ».
+- Notes privées orphelines (point, réunion ou projet supprimés) : même comportement que `meeting_spoken_marks` ; écrit dans les limites.
+- « Réunion annulée » dit aussi pour un projet rendu (`editable.content` faux) : même défaut que le panneau Transcription, non régressé.
+- **Ouvrir le lien** sans retour si le droit `shell.openExternal` manque : ce droit est « toujours » au catalogue (`catalog.ts`, D-258) ;
+  cas théorique, non traité.
 
 ## Choix de la session, à confirmer
 
@@ -226,6 +248,9 @@ Aucune nouvelle. Les choix 1 (notes privées indisponibles en espace d'équipe) 
   joué sur la sortie du conteneur (sans écoute humaine) ; aucun vrai lien Teams, Zoom ou Meet ouvert (ouverture remplacée dans
   l'essai, comme `editeur-liens`).
 - Accès limité essayé seulement comme espace d'équipe simulé (D-291 Q25).
+- Notes privées orphelines : un point retiré, une réunion ou un projet supprimés laissent leurs notes privées sur le poste (et dans la
+  sauvegarde complète), sans les montrer ; comme les repères de point (`meeting_spoken_marks`). Une note écrite avant le passage en
+  espace d'équipe reste dans la base du poste.
 - La note privée n'est pas copiée dans le stockage local de secours (contrairement aux notes ordinaires) : une saisie non enregistrée est
   perdue si l'application se ferme.
 - « Terminé » seulement après intégration et vérification sur le produit assemblé, par la coordination.
