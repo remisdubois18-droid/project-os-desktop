@@ -88,6 +88,20 @@ rôles du projet doit le nommer. Se retirer d’un tel rôle reste possible. Si 
 elle-même avant que le jalon soit réservé (autre version de la méthode), sa décision le dit à l’historique (« rôle « … » que … s’était
 attribué le … »).
 
+**Absence du titulaire** (mandat D-288, tranche j4a) : dans **Rôles du projet**, la ligne d’un rôle attribué propose **Absence du
+titulaire…**. Saisissez les deux dates (**Du**, **Au**, dates comprises), puis **Enregistrer** ; aucun motif n’est demandé. La ligne
+dit alors, par exemple, « Marie Martin absente du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant ») ». Vous ne choisissez
+jamais le délégataire : ce sont les rôles que la méthode prévoit comme délégataires des jalons réservés à ce rôle, et les personnes qui
+les tiennent au moment de l’enregistrement (enregistrer de nouveau les mêmes dates relit ces personnes). Une méthode qui n’en prévoit
+pas le dit : « aucun délégataire prévu par la méthode pour ce rôle ». Les absences sont listées par date de début, chacune précédée de son état
+(en vigueur, à venir, passée, retirée) ; **Retirer** marque l’absence « retirée », sans l’effacer. Si une autre personne prend le rôle, l’absence reste
+listée « sans effet ». Une date invalide ou un début après la fin sont refusés, et la fenêtre reste ouverte ; un rôle non attribué n’a pas de bouton
+**Absence du titulaire…**.
+L’historique dit « Rôle « Responsable du budget » : absence de Marie Martin du 10/12 au 20/12 », puis « … retirée ». Pendant
+l’absence, la note d’un jalon réservé à ce rôle dit qui peut décider à la place du titulaire, et la décision prise ce jour-là le
+rappelle à l’historique (« pendant l’absence de … ») ; la règle de décision ne change pas. Le visa d’un document donné par le
+délégataire pendant l’absence n’est pas encore accepté par le jalon : il viendra avec le visa par délégation (tranche j4b).
+
 ## Décider un jalon
 
 **Décider le jalon…** ouvre une décision humaine :
