@@ -12,9 +12,9 @@
  * qu'elle n'est pas visée, visa reçu de Marie Martin inscrit, point validé par la personne du poste. Fermeture puis relance : tout est
  * gardé, « Rue des Écoles » reste en 1.0.0.
  *
- * Limite du Studio constatée (Demande de la note s05) : une règle de la méthode ne compare pas un nombre (« est » ou « au moins »
- * seulement, `RuleSentence.tsx`). La règle « Petit montant » lit donc la question à liste « Tranche du montant estimé », posée à côté
- * de « Montant estimé » dans la fiche ; l'essai d'intégration prouve la règle sur le nombre lui-même (`montant < 40 000`).
+ * Reprise studio-suites (Demandes D1 à D3 de s05) : la règle « Petit montant » lit « Montant estimé » « est inférieur à » 40 000 (saisi
+ * « 40 000 »), relue par `methods.get` ; le pluriel « Contributions » est proposé par le Studio (lu, non saisi) ; le type « Réunion »
+ * s'ajoute d'un clic à côté de l'alerte de l'étape (plus de détour par « Types d’éléments »).
  *
  * Pannes : un réglage bloquant (visas exigés sans rôle) interdit la publication jusqu'à sa correction à l'écran ; l'approbation
  * réservée ne se règle pas sans décideur ; le passage du point est refusé tant que la délibération n'est pas visée.
@@ -65,9 +65,6 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de 
 const frise = (page: Page) => page.getByRole('region', { name: 'Frise des étapes' });
 const sansDefilementHorizontal = async (page: Page) => expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
 const NOM = 'Aménagement de quartier';
-const TRANCHE = 'Tranche du montant estimé';
-const PETIT = 'Moins de 40 000';
-const GRAND = '40 000 ou plus';
 
 async function ouvrirMethodes(page: Page) {
   await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
@@ -85,8 +82,8 @@ async function projetNomme(page: Page, nom: string): Promise<Json> {
   if (!x) throw new Error(`projet introuvable : ${nom}`);
   return x;
 }
-/** « Nouveau projet » sur la méthode : nom, montant estimé, tranche. */
-async function creerProjet(page: Page, nom: string, montant: string, tranche: string) {
+/** « Nouveau projet » sur la méthode : nom, montant estimé. */
+async function creerProjet(page: Page, nom: string, montant: string) {
   await ouvrirProjets(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   const dialog = page.getByRole('dialog');
@@ -94,7 +91,6 @@ async function creerProjet(page: Page, nom: string, montant: string, tranche: st
   await dialog.getByRole('button', { name: 'Continuer' }).click();
   await dialog.getByLabel('Nom du projet').fill(nom);
   await dialog.getByLabel('Montant estimé', { exact: true }).fill(montant);
-  await dialog.getByLabel(TRANCHE, { exact: true }).selectOption({ label: tranche });
   await dialog.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText(`${NOM} · v1.0.0`)).toBeVisible();
 }
@@ -169,16 +165,12 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await expect(essai).toBeHidden();
     etat.cle = (await api<Json[]>(page, 'methods.list', { includeDrafts: true })).find((m) => m.name === NOM)!.key;
 
-    // La fiche du projet : « Montant estimé » (nombre) et la tranche (liste), que lira la règle de la 1.1.0.
+    // La fiche du projet : « Montant estimé » (nombre), que lira la règle de la 1.1.0.
     await page.getByRole('tab', { name: 'Champs du projet', exact: true }).click();
     const champs = page.getByRole('form', { name: /Ajouter un champ/ });
     await champs.getByLabel('Libellé du nouveau champ').fill('Montant estimé');
     await champs.getByLabel('Type du nouveau champ').selectOption({ label: 'Nombre' });
     await champs.getByRole('button', { name: 'Ajouter le champ' }).click();
-    await champs.getByLabel('Libellé du nouveau champ').fill(TRANCHE);
-    await champs.getByLabel('Type du nouveau champ').selectOption({ label: 'Liste (un choix)' });
-    await champs.getByRole('button', { name: 'Ajouter le champ' }).click();
-    await remplirOptions(page, TRANCHE, [PETIT, GRAND]);
     await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
     await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
 
@@ -196,8 +188,8 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
   });
 
   test('2 — deux projets en 1.0.0, créés à l’écran : « Square des Tilleuls » (60 000) et « Rue des Écoles » (20 000)', async () => {
-    await creerProjet(page, 'Square des Tilleuls', '60000', GRAND);
-    await creerProjet(page, 'Rue des Écoles', '20000', PETIT);
+    await creerProjet(page, 'Square des Tilleuls', '60000');
+    await creerProjet(page, 'Rue des Écoles', '20000');
     for (const [nom, montant] of [['Square des Tilleuls', 60000], ['Rue des Écoles', 20000]] as const) {
       const x = await projetNomme(page, nom);
       expect(x.methodVersion).toBe('1.0.0');
@@ -222,7 +214,9 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await page.getByRole('button', { name: 'Ajouter le type' }).click();
     const type = page.getByRole('region', { name: 'Type Contribution' });
     await expect(type).toBeVisible();
-    await type.getByLabel('Libellé au pluriel').fill('Contributions');
+    // Le pluriel est proposé par le Studio (Demande D3 de s05) : il se lit, il resterait modifiable.
+    await expect(type.getByLabel('Libellé au pluriel')).toHaveValue('Contributions');
+    await expect(type.getByLabel('Libellé au pluriel')).toBeEditable();
     const champs = page.getByRole('form', { name: /Ajouter un champ/ });
     for (const [libelle, genre] of [['Canal', 'Liste (un choix)'], ['Date', 'Date'], ['Avis', 'Texte long']] as const) {
       await champs.getByLabel('Libellé du nouveau champ').fill(libelle);
@@ -256,19 +250,14 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     for (let i = 0; i < 3; i++) await frise(page).getByRole('button', { name: 'Déplacer l’étape plus tôt' }).click();
     await expect(frise(page).getByRole('button', { name: /^2\. Consultation/ })).toBeVisible();
     const consultation = page.getByRole('region', { name: 'Étape Consultation' });
-    // La méthode n'a pas encore de sorte « réunion » : le Studio le dit et n'ajoute rien. Claire ajoute le type « Réunion » (usage
-    // « Réunion »), puis revient à l'étape.
+    // La méthode n'a pas encore de sorte « réunion » : le Studio le dit et n'ajoute rien. À côté de l'alerte, Claire ajoute le type
+    // « Réunion » d'un clic (Demande D2 de s05) : le type, puis la réunion demandée.
     await consultation.getByRole('button', { name: 'Ajouter une réunion' }).first().click();
     await expect(consultation.getByRole('alert')).toHaveText('Ajoutez d’abord une sorte d’élément « réunion » pour porter les réunions attendues.');
-    await page.getByRole('tab', { name: 'Types d’éléments', exact: true }).click();
-    await page.getByLabel('Nouveau type d’élément').fill('Réunion');
-    await page.getByRole('button', { name: 'Ajouter le type' }).click();
-    const reunion = page.getByRole('region', { name: 'Type Réunion' });
-    await reunion.getByLabel('Libellé au pluriel').fill('Réunions');
-    await reunion.getByRole('checkbox', { name: 'Réunion', exact: true }).check();
-    await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
-    await frise(page).getByRole('button', { name: /^2\. Consultation/ }).click();
-    await consultation.getByRole('button', { name: 'Ajouter une réunion' }).first().click();
+    await consultation.getByRole('button', { name: 'Ajouter le type « Réunion »', exact: true }).click();
+    await expect(consultation.getByRole('status')).toHaveText('Type « Réunion » ajouté au brouillon (usage « Réunion »).');
+    await expect(consultation.getByRole('alert')).toHaveCount(0);
+    await expect(consultation.getByRole('button', { name: 'Ajouter le type « Réunion »', exact: true })).toHaveCount(0);
     await consultation.getByLabel(/^Nom de la réunion « Réunion \d+ »$/).fill('Réunion publique');
     await expect(consultation.getByLabel('Obligation de la réunion « Réunion publique »')).toHaveValue('optional');
 
@@ -283,6 +272,10 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     expect(d.phases.map((x: Json) => x.label)).toEqual(['Cadrage', 'Consultation', 'Études', 'Travaux', 'Réception']);
     expect(d.expectedMeetings.map((m: Json) => [m.label, d.phases.find((x: Json) => x.key === m.phase)?.label, m.obligation])).toEqual([['Réunion publique', 'Consultation', 'optional']]);
     expect(d.projectRoles.map((r: Json) => r.label)).toEqual(['Responsable du budget', 'Suppléant']);
+    const reunions = d.objectTypes.filter((t: Json) => t.traits.includes('meeting'));
+    expect(reunions.map((t: Json) => [t.label, t.pluralLabel])).toEqual([['Réunion', 'Réunions']]);
+    const suivi = d.workflows.find((w: Json) => w.key === reunions[0].workflow);
+    expect(suivi.states.map((x: Json) => [x.label, x.category])).toEqual([['À faire', 'todo'], ['En cours', 'active'], ['Terminé', 'done']]);
   });
   test('3c — Cadrage : le point « Arbitrage budgétaire », approbation réservée au « Responsable du budget », délégataire « Suppléant » ; panne : sans décideur, pas de réservation', async () => {
     await frise(page).getByRole('button', { name: /^1\. Cadrage/ }).click();
@@ -339,14 +332,16 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await regles.getByRole('button', { name: 'Ajouter une règle de la méthode' }).click();
     await regles.getByLabel('Nom de la règle de la méthode « Nouvelle règle de la méthode »').fill('Petit montant');
     const de = 'de la règle de la méthode « Petit montant »';
-    await regles.getByLabel(`Question de la condition 1 ${de}`).selectOption({ label: TRANCHE });
-    await regles.getByLabel(`Valeur de la condition 1 ${de}`).selectOption({ label: PETIT });
+    await regles.getByLabel(`Question de la condition 1 ${de}`).selectOption({ label: 'Montant estimé' });
+    await regles.getByLabel(`Comparaison de la condition 1 ${de}`).selectOption({ label: 'est inférieur à' });
+    await regles.getByLabel(`Valeur de la condition 1 ${de}`).fill('40 000');
     for (const [j, cible] of [[1, 'Arbitrage budgétaire'], [2, 'Délibération budgétaire']] as const) {
       await regles.getByRole('button', { name: `Ajouter un effet ${de}` }).click();
       await regles.getByLabel(`Élément visé par l’effet ${j} ${de}`).selectOption({ label: cible });
       await regles.getByLabel(`Effet ${j} ${de}`, { exact: true }).selectOption({ label: 'est retiré' });
     }
-    await expect(regles).toContainText(`En clair : Si « ${TRANCHE} » est « ${PETIT} », alors`);
+    await expect(regles).toContainText('En clair : Si « Montant estimé » est inférieur à « 40 000 », alors « Arbitrage budgétaire » est retiré et « Délibération budgétaire » est retiré.');
+    await expect(regles).toContainText('Sans réponse à « Montant estimé », la comparaison « est inférieur à » est fausse.');
 
     // Onglet « Tableau de bord » du Studio, au clavier depuis « Vues » (libellé partagé avec la barre du projet : la garde
     // `onglets-projet-garde` refuse son clic direct sans exception écrite ; le geste au clavier est celui d'une personne).
@@ -371,6 +366,8 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     const delib = d.deliverables.find((x: Json) => x.label === 'Délibération budgétaire');
     expect(delib).toMatchObject({ phase: cadrage.key, point: point.id, obligation: 'required', evidence: { level: 'visa', visaRoles: [roles['Responsable du budget']] } });
     const regle = d.conditionalRules.find((r: Json) => r.label === 'Petit montant');
+    const montant = d.projectFields.find((f: Json) => f.label === 'Montant estimé');
+    expect(regle.when).toEqual({ op: 'lt', field: montant.key, value: 40000 });
     expect(regle.then).toEqual([
       { do: 'exclude', target: { kind: 'point', id: point.id } },
       { do: 'exclude', target: { kind: 'deliverable', id: delib.id } },
@@ -393,9 +390,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     if ((await essai.getByRole('region', { name: 'Scénario 2' }).count()) === 0) await essai.getByRole('button', { name: 'Ajouter un scénario' }).click();
     const deux = essai.getByRole('region', { name: 'Scénario 2' });
     await un.getByLabel('Montant estimé', { exact: true }).fill('20000');
-    await un.getByLabel(TRANCHE, { exact: true }).selectOption({ label: PETIT });
     await deux.getByLabel('Montant estimé', { exact: true }).fill('60000');
-    await deux.getByLabel(TRANCHE, { exact: true }).selectOption({ label: GRAND });
 
     for (const col of [un, deux]) {
       await expect(col.locator('[data-step]')).toHaveCount(5);
