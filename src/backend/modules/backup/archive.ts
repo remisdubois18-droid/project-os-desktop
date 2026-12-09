@@ -24,6 +24,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, posix, resolve, sep, win32, type PlatformPath } from 'node:path';
 import { fsErrorMessage, formatBytesFr, isTransientFsError } from '../../../core/backup/errors';
 import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failure';
+import { DIAGNOSTIC_PHASE, diagnoseSharedDocuments } from '../../workspace/shared-documents-diagnostic';
 import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
 import {
   BACKUP_FORMAT,
@@ -43,7 +44,7 @@ import {
   type BackupReason,
   type BackupSummary,
 } from '../../../core/backup/format';
-import type { BackupInfo } from '../../../core/contracts/api/backup';
+import type { BackupInfo, RestoredDocumentsDiagnostic } from '../../../core/contracts/api/backup';
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
@@ -270,7 +271,7 @@ export const sharedDocumentsMessage = (n: number): string =>
   `${n} document${n > 1 ? 's' : ''} non inclus : ${n > 1 ? 'ils sont rangés' : 'il est rangé'} dans le « Dossier des documents » partagé de l’entreprise, à sauvegarder avec ce dossier`;
 
 /** Chemins de documents non inclus, notés dans l'instantané de la base (absent : aucun). */
-function excludedDocuments(db: Db): string[] {
+export function excludedDocuments(db: Db): string[] {
   const row = db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', EXCLUDED_DOCUMENTS_META);
   if (!row) return [];
   try {
@@ -857,6 +858,8 @@ export interface RestoredArchive {
   /** Identité de l'espace restauré (nouvelle pour une copie). */
   workspace: { id: string; name: string };
   copiedFrom: { id: string; name: string } | null;
+  /** Diagnostic des pièces du dossier partagé (x-b1, EXT-B1), calculé une fois avant la publication de l'espace. */
+  documents: RestoredDocumentsDiagnostic;
 }
 
 export const copyName = (name: string) => `${name} (copie)`.slice(0, 120);
@@ -955,6 +958,20 @@ export async function restoreArchive(
       workspace = makeCopy(staging, path, manifest, copy);
       throwIfAborted(ctl);
     }
+    // Diagnostic des pièces (x-b1, EXT-B1) : informatif, calculé avant le manifeste et le renommage final — une annulation
+    // pendant la lecture des pièces annule toute la restauration, sans rien laisser. Une pièce illisible est « non vérifiée ».
+    let documents: RestoredDocumentsDiagnostic;
+    const preparedDb = new SqliteDb(join(staging, DB_ENTRY), { readOnly: true });
+    try {
+      const excluded = excludedDocuments(preparedDb);
+      const folder = excluded.length > 0 ? (documentsFolderOf?.(manifest.workspace.id) ?? null) : null;
+      documents = await diagnoseSharedDocuments(preparedDb, excluded, folder, {
+        onProgress: (doneBytes, totalBytes) => ctl?.onProgress?.({ phase: DIAGNOSTIC_PHASE, doneBytes, totalBytes, currentEntry: null }),
+        checkAborted: () => throwIfAborted(ctl),
+      });
+    } finally {
+      preparedDb.close();
+    }
     mkdirSync(join(staging, FILES_DIR), { recursive: true, mode: 0o755 });
     rmSync(join(staging, MARKER_FILE), { force: true });
     // Le dossier ne devient un espace qu'à cet instant : le manifeste est écrit en dernier.
@@ -962,7 +979,7 @@ export async function restoreArchive(
     if (existsSync(target)) rmdirSync(target); // dossier vide vérifié ci-dessus ; rmdir échoue s'il ne l'est plus
     await renameWithRetry(staging, target);
     staging = null;
-    return { directory: target, manifest, workspace, copiedFrom: copy ? { id: manifest.workspace.id, name: manifest.workspace.name } : null };
+    return { directory: target, manifest, workspace, copiedFrom: copy ? { id: manifest.workspace.id, name: manifest.workspace.name } : null, documents };
   } catch (e) {
     // Préparation retirée par le contrat partagé, qui ne lève jamais (constat M1 de l'audit des retraits récursifs) :
     // après l'extraction, elle contient les contenus du magasin en 0o400. Constaté sous Windows (recette XLSB du
