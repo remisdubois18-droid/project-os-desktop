@@ -9,6 +9,7 @@
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import type { ExpectedMeeting } from '../contracts/method-v2';
 import { METHOD_WRITE_LIMITS } from '../domain/method-validation';
+import { normalizeLabel } from '../domain/text';
 import { DEFAULT_MEETING_TYPE } from '../meetings/config';
 import { pointChoices } from './deliverable-editing';
 import { newObjectType, newWorkflow } from './editing';
@@ -81,7 +82,8 @@ export const MEETING_KIND_MISSING = 'Ajoutez d’abord une sorte d’élément �
 export const MEETING_KIND_ADDED = `Type « ${MEETING_KIND_LABEL} » ajouté au brouillon (usage « Réunion »).`;
 /** Un type nommé « Réunion » existe sans l'usage : la phrase (refus d'`addMeetingKind` et écran). */
 export const homonymMeetingKindText = (label: string): string => `Le type d’élément « ${label} » existe déjà : cochez son usage « Réunion » dans « Types d’éléments ».`;
-const sameLabel = (a: string, b: string): boolean => a.trim().toLocaleLowerCase('fr-FR') === b.trim().toLocaleLowerCase('fr-FR');
+/** Même libellé, sans casse ni accents (« Reunion » = « Réunion ») : la forme de comparaison du noyau. */
+const sameLabel = (a: string, b: string): boolean => normalizeLabel(a) === normalizeLabel(b);
 
 /** Un type nommé « Réunion » sans l'usage « Réunion » : le Studio n'en ajoute pas un second, il dit de cocher l'usage. */
 export function homonymMeetingKind(def: MethodDefinition): ObjectTypeDef | undefined {

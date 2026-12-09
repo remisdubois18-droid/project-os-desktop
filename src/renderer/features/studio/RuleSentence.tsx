@@ -12,6 +12,7 @@ import {
   comparisonChoices,
   comparisonLabel,
   fromFlat,
+  numberRefusal,
   newFlatCondition,
   pointStateChoices,
   questionChoices,
@@ -110,6 +111,8 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
     const ops = offeredOps.some((o) => o.value === c.op) ? offeredOps : [...offeredOps, { value: c.op, label: comparisonLabel(field, c.op) }];
     const valueLabel = `Valeur de la condition ${i + 1} ${suffix}`;
     const draftKey = `${i}:${c.field}`;
+    // Texte du champ nombre (refus du noyau dit à côté) ; `null` pour une autre question.
+    const numberText = field?.type === 'number' ? (drafts[draftKey] ?? c.value) : null;
     const setValue = (value: string) => setRow(i, { ...c, value });
     return (
       <>
@@ -139,7 +142,7 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
           <input
             aria-label={valueLabel}
             inputMode="decimal"
-            value={drafts[draftKey] ?? c.value}
+            value={numberText ?? ''}
             maxLength={40}
             onChange={(e) => {
               setDrafts({ ...drafts, [draftKey]: e.target.value });
@@ -154,6 +157,12 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
           <input aria-label={valueLabel} type="date" value={c.value} onChange={(e) => setValue(e.target.value)} />
         ) : (
           <input aria-label={valueLabel} value={c.value} maxLength={200} onChange={(e) => setValue(e.target.value)} />
+        )}
+        {numberText !== null && numberRefusal(numberText) && (
+          <span className="muted small" data-number-refusal>
+            {' '}
+            {numberRefusal(numberText)}
+          </span>
         )}
       </>
     );

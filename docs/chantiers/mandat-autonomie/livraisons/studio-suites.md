@@ -60,9 +60,10 @@ Non couvert, avec le motif (consigne § 1) :
 - Le champ de valeur d'une question nombre écrit une décimale avec la virgule (« 12,5 »).
 - Panneau d'une étape (`StepMeetings`) : bouton **Ajouter le type « Réunion »** et message d'état.
 - **Types d’éléments** : le pluriel d'un type neuf est proposé (avant : le libellé recopié).
-- Messages de bornes de `rule-editing.ts` et `meeting-editing.ts` (`spaced`) : l'espace fine insécable est maintenant remplacée par une
-  espace ordinaire, comme l'intention de la fonction (la classe de caractères ne contenait que deux espaces ordinaires). Seuls des
-  messages de limites (500, 200, 1 000) sont concernés.
+- `spaced` (`rule-editing.ts`, `meeting-editing.ts`) remplace maintenant l'espace fine insécable de `toLocaleString` par une espace
+  ordinaire (sa classe de caractères ne contenait que deux espaces ordinaires). Effet pratique quasi nul : les bornes existantes de ces
+  deux fichiers (500, 200, 20) n'ont pas de séparateur de milliers ; seul le message neuf « 1 000 types d’éléments au plus » est
+  concerné, et le rendu à l'écran est le même à l'œil.
 - Méthodes publiées, projets existants, méthodes fournies : inchangés. Référence du Studio « inchangée ».
 
 ## Contrat et migration
@@ -150,7 +151,14 @@ M1 à M5 joués sur l'état avant les suites de la relecture ; M6 et M7 dans l'a
 - `4fb0ccb8b4d34bf448f0109c182b853a8b2c5a38` — D3 : pluriel proposé ; reprise de l'e2e s05 et du guide 03.
 - `7c135d7dfddbd01c00dd5768c7f69f34405994e5` — brouillon de cette note.
 - `1aea1d90c16e8b29c6717f8458baf6b4b24a9767` — suites de la relecture indépendante.
-- Commit final de cette note : le dernier de la branche.
+- `44b9c0d340b94d98f5cbd557ed1d97e077090720` — note : résultats, mutations, relecture.
+- `0e183e08708474d13e07a68d363423e84677d60e` — note : résultats de la passe finale.
+- `a74e21ec2f0527f0cc9898b342702ee2b6f8fb9a` — relance 1, C1 : nombres et dates lus par les aides du noyau.
+- `3a181549f1100b11400110f10dc94033a798a58f` — relance 1, C2 : « En clair » sans arrondi.
+- `d55a73bf01b0c7746bbce8c184014ac2c1cc45b7` — relance 1, C3 : pluriel, seuls les mots prennent la marque.
+- `4aa32bb116f3ea5c9bd4a9e7b15a80d172185af0` — relance 1, C4 : homonyme sans casse ni accents.
+- `d72e656422f44690d17555acd4a2b88945fe0ce4` — relance 1, C5 : guide 03.
+- Commit de la note complétée pour la relance 1 : le dernier de la branche.
 
 ## Relecture indépendante
 
@@ -175,6 +183,41 @@ Non retenu, avec la raison :
 - Un nombre décimal enregistré sur une question **texte** s'affiche « 12,5 » et se réécrit en texte « 12,5 » si la règle est modifiée :
   avant, il se réécrivait déjà en texte (« 12.5 ») ; cas hors usage (valeur non textuelle sur une question texte), laissé.
 - Empreinte de la 1.0.0 vérifiée alors qu'une version publiée est immuable : attente demandée par la consigne, gardée.
+
+## Relance 1 (moment C, consigne `consignes/studio-suites-relance1.md` sur `116589396`)
+
+Verdict de la coordination : prête avec corrections, aucun point bloquant. Aucune extension d'attribution : `values.ts`, `fields.ts` et
+`text.ts` sont importés, non modifiés.
+
+- **C1 — une seule lecture des nombres et des dates (CH-12).** `numberFromText` appelle `parseNumber` (`src/core/domain/values.ts`) et
+  rend `null` sur un refus ; `numberRefusal` rend la phrase de refus du noyau, dite à côté du champ nombre (`data-number-refusal`). La date
+  de « En clair » passe par `displayValue` (`src/core/domain/fields.ts`) ; `dateText` est retiré. Effets : « 40 000 € » et « 1.234,5 »
+  sont lus ; « 4 0000 » est refusé (« « 4 0000 » n’est pas un nombre reconnu. »). Essais : unitaire (« 40 000 », « 40 000 € », « 12,5 »,
+  « -3 », « 4 0000 », « 1.234,5 »), unit-web (phrase de refus à côté du champ).
+- **C2 — « En clair » sans arrondi.** `exactNumber` (`maximumFractionDigits: 20`) : « 0,0005 » se lit « 0,0005 », « 1 234 567,125 » en
+  entier. Aucune aide du noyau ne formate un nombre sans arrondi (`formatAmount` arrondit aux centimes, `formatCount` n'a pas de
+  décimale) : l'écriture reste dans `rule-editing.ts`. Essai unitaire.
+- **C3 — pluriel après une ponctuation.** Seul un mot (lettres seules) prend la marque ; un signe, une parenthèse, un nombre, un sigle
+  restent tels quels ; une parenthèse ouvre un complément. « Document (PDF) » → « Documents (PDF) », « Question & réponse » →
+  « Questions & réponses », « Document (version finale) » → « Documents (version finale) », « Lot 2 » → « Lots 2 ». Table d'essais
+  complétée.
+- **C4 — homonyme sans casse ni accents.** `sameLabel` compare par `normalizeLabel` (`src/core/domain/text.ts`) : « Reunion »,
+  « REUNION », « réunion » bloquent un second type « Réunion ». Essai unitaire.
+- **C5 — guide et note.** Guide 03 : le § « Règles de la méthode : comparer un nombre ou une date » dit son état (livré sur branche,
+  vérifié sous Linux, non qualifié sous Windows) ; « ne s’applique plus » → « ne s’applique pas ». Note : effet de `spaced` redit sans
+  le surestimer ; liste des commits complétée (dont `44b9c0d34`).
+
+Commandes et résultats (relance 1) :
+
+- Essais de la tranche : unitaire **18 sur 18** ; unit-web **13 sur 13** ; intégration **2 sur 2**.
+- `npx vitest run tests/unit/` (tout) : **777 fichiers verts, 2 sautés ; 11 493 essais verts, 53 sautés ; aucun rouge**.
+- Voisins du § 5 : unit-web `sm09-frise`, `sm20-ecrans-reunions`, `sm22-ecrans-regles`, `sm25-assistant-ecrans`, `sm25-assistant-flux` : **5 fichiers, 72 essais verts** ; intégration `mandat-s05-methode-adaptable`, `sm22-journal-regles`, `sm22-regles-moteur`, `sm22-revue-g37`, `sm30-chaine-studio-projet` : **5 fichiers, 34 essais verts** (les unitaires voisins sont dans `tests/unit/` entier). `npx vitest run tests/unit-web/` (tout, après C1 à C4) : **511 fichiers, 5 141 essais verts**.
+- `npm run typecheck` : conforme ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ; `npm run lint:overlaps`
+  (statique) : « aucun chevauchement trouvé » ; `node scripts/fixtures/regenerer-reference-studio.mjs` : « Référence inchangée : rien à
+  écrire. » ; `node docs/guide/verifier-guide.mjs` (sans `test-results/`) : les 3 mêmes messages que la base, sur `04-projets-vues.md`.
+- e2e, application reconstruite (`node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off`) :
+  `mandat-s05-methode-adaptable` et les dix voisins du § 5 (`sm22-regles`, `sm20-reunions-attendues`, `sm30-recette-principale`,
+  `studio`, `studio-2`, `sm11-versions`, `packs`, `bao26-jalons`, `sm23-essai-scenarios`, `mandat-l3-2-migration`) : **61 sur 61** (s05 16, `sm30-recette-principale` 24, `mandat-l3-2-migration` 10, `studio` 3, `studio-2` 2, les six autres 1 chacun).
 
 ## Choix de la session, à confirmer
 

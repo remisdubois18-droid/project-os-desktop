@@ -4,7 +4,7 @@
  * existant. Règles du français courant, sans dictionnaire : les mots avant la première préposition prennent la marque du pluriel
  * (« Ligne budgétaire » → « Lignes budgétaires », « Demande de changement » → « Demandes de changement ») ; chaque partie d'un mot
  * composé à trait d'union aussi (« Procès-verbal » → « Procès-verbaux »), sauf un préfixe invariable (« Avant-projet » →
- * « Avant-projets ») ; un sigle en capitales, un nombre, « et », « ou » ne changent pas.
+ * « Avant-projets ») ; un sigle en capitales, un nombre, un signe, ce qui suit une parenthèse, « et », « ou » ne changent pas.
  */
 
 /** Mots après lesquels le reste du libellé ne change pas (complément du nom). */
@@ -26,7 +26,8 @@ const isAcronym = (w: string): boolean => w.length >= 2 && /^[\p{Lu}\d]+$/u.test
 
 /** Pluriel d'un mot seul (sans trait d'union), la casse gardée. */
 function pluralWord(w: string): string {
-  if (w === '' || isAcronym(w) || /^\d+$/.test(w)) return w;
+  // Seul un mot prend la marque : un signe (« & »), une parenthèse, un nombre ou un sigle restent tels quels.
+  if (!/^\p{L}+$/u.test(w) || isAcronym(w)) return w;
   const lower = w.toLocaleLowerCase('fr-FR');
   if (/[sxz]$/.test(lower)) return w;
   if (lower.endsWith('al') && !AL_S.has(lower)) return `${w.slice(0, -2)}aux`;
@@ -46,7 +47,8 @@ const pluralToken = (token: string): string =>
 /** Une élision (« d’ », « l’ ») ou une préposition : le complément commence ici. */
 const startsComplement = (token: string): boolean => {
   const lower = token.toLocaleLowerCase('fr-FR');
-  return PREPOSITIONS.has(lower) || /^[dl][’']/.test(lower);
+  // Une parenthèse ouvre aussi un complément : « Document (version finale) » → « Documents (version finale) ».
+  return PREPOSITIONS.has(lower) || /^[dl][’']/.test(lower) || token.startsWith('(');
 };
 
 /** Pluriel proposé pour un libellé : « Contribution » → « Contributions », « Bureau » → « Bureaux », « PV » → « PV ». */
