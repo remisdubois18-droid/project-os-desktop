@@ -106,7 +106,10 @@ Aucun guide modifié (guide 09 : r3-avant ; phrases ci-dessous).
 
 ## Commits
 
-COMMITS
+- `edc46aed001318b691d256b088d0514a1c97db4d` — étape RD-3c (règle pure, Propositions, texte parlé, citations ; unit, intégration)
+- `3fbd3d7bf128c626fd92827bc650e8b0937012fb` — étape RD-3a (bloc de suivi, bloc de clôture ; unit-web, e2e, moteur factice)
+- `8a4ce975f53932bb2cc7854f4410c3073f21d845` — reprises de la relecture indépendante ; note
+- la note complétée de ses hashes (commit suivant, tête de branche)
 
 ## Relecture indépendante (agent en lecture seule, code et consigne, sans mes conclusions)
 
