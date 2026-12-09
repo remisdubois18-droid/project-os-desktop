@@ -10,7 +10,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statfsSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
@@ -313,6 +313,41 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
       rmSync(out, { recursive: true });
     }
     expect(existsSync('/abs')).toBe(false);
+  }, 180_000);
+
+  it('relance 2 (R2) : total déclaré au-delà de la borne, place libre insuffisante : refus avant toute écriture, rien laissé', async () => {
+    const { clear, callB, desk } = await twoStations();
+    /**
+     * Répertoire central forgé : `index.html` se déclare de `size` octets (champ ZIP64), sans changer ses données. Le contrôle des
+     * tailles a lieu avant toute lecture : l'archive n'est jamais lue au-delà.
+     */
+    const forge = (size: number, to: string) =>
+      execFileSync('python3', ['-I', '-c', [
+        'import sys, struct',
+        'b = bytearray(open(sys.argv[1], "rb").read()); size = int(sys.argv[3])',
+        'e = b.rfind(b"PK\\x05\\x06"); cd = struct.unpack_from("<I", b, e + 16)[0]; i = cd',
+        'while b[i:i + 4] == b"PK\\x01\\x02":',
+        '    n, x, c = struct.unpack_from("<HHH", b, i + 28)',
+        '    if bytes(b[i + 46:i + 46 + n]) == b"index.html":',
+        '        struct.pack_into("<I", b, i + 24, 0xFFFFFFFF); struct.pack_into("<H", b, i + 30, x + 12)',
+        '        b[i + 46 + n + x:i + 46 + n + x] = struct.pack("<HHQ", 1, 8, size)',
+        '        e += 12; struct.pack_into("<I", b, e + 12, struct.unpack_from("<I", b, e + 12)[0] + 12); break',
+        '    i += 46 + n + x + c',
+        'open(sys.argv[2], "wb").write(b)',
+      ].join('\n'), clear.path, to, String(size)]);
+    const huge = join(desk, 'demesure.zip');
+    forge(300 * 1024 ** 3, huge);
+    const out = join(desk, 'extrait-demesure');
+    expect((await failure(callB('backup.verifyProjectDossier', { path: huge, output: 'directory', destination: out }))).message).toMatch(/au-delà de la taille maximale admise/);
+    // Sans copie aussi : la borne vaut pour la lecture.
+    expect((await failure(callB('backup.verifyProjectDossier', { path: huge }))).message).toMatch(/au-delà de la taille maximale admise/);
+    // Juste au-delà de la place libre réelle du disque d'essai (sous la borne) : refus de la copie ; le contrôle seul passe.
+    const free = Number(statfsSync(desk).bavail) * Number(statfsSync(desk).bsize);
+    const tight = join(desk, 'trop-grand.zip');
+    forge(free + 1024 ** 3, tight);
+    expect((await failure(callB('backup.verifyProjectDossier', { path: tight, output: 'directory', destination: out }))).message).toMatch(/Espace disque insuffisant/);
+    expect(existsSync(out)).toBe(false);
+    expect(readdirSync(desk).sort()).toEqual(['demesure.zip', 'trop-grand.zip']);
   }, 180_000);
 
   it('annulation pendant l’extraction : rien à la destination, aucun temporaire', async () => {
