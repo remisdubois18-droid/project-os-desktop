@@ -334,3 +334,52 @@ Les deux formes suivent la même règle sur les autres comptes :
   commentaire, « @Nom » est remplacé quand ce nom est connu de l’espace ; sinon il reste.
 
 L’export du journal en CSV est décrit au [chapitre 14](14-historique.md).
+
+### Exporter le dossier d’un projet
+
+Pour remettre à un auditeur ou à un tiers le dossier complet d’**un** projet : ses documents et **toutes leurs
+versions** avec leur pièce (y compris celles rangées dans le dossier partagé de l’entreprise), les visas, le journal du
+projet et un index lisible sans Project OS. Menu **Sauvegarde et restauration**, carte **Exporter le dossier d’un
+projet**, sous « Exporter les données » ; la carte n’est montrée qu’avec le droit d’exporter les données de l’espace.
+
+1. Choisissez le projet dans la liste (les projets à la corbeille n’y sont pas ; un projet prêté ou donné peut être
+   exporté, l’index le dit).
+2. **Forme du dossier** :
+   - **Dossier chiffré par un mot de passe (recommandé, choisi au départ)** : saisissez le **mot de passe du dossier**
+     et confirmez-le (8 caractères minimum), puis **Exporter le dossier…**. Le fichier `.posdossier` est illisible sans
+     ce mot de passe : aucune récupération possible. Le mot de passe n’est jamais gardé.
+   - **Dossier en clair, lisible sans Project OS** : **Exporter le dossier en clair…**, puis lisez l’avertissement
+     « Toute personne qui obtient le fichier lit tout le dossier, documents compris. » et confirmez par **Exporter en
+     clair** (**Annuler** n’écrit rien). Le fichier est une archive `.zip` ordinaire ; un nom en `.posdossier`,
+     `.posexport` ou `.posbackup` est refusé pour un dossier en clair.
+3. Choisissez l’emplacement (nom proposé : `AAAAMMJJ-<projet>-dossier`). La barre de progression dit les étapes
+   « Données du projet », « Pièces des documents », « Journal » et « Index » ; **Annuler** arrête l’écriture entre deux
+   pièces et ne laisse aucun fichier partiel. Le résultat donne les nombres de documents, versions, pièces, visas et
+   événements, et dit les pièces introuvables ou différentes.
+
+Le dossier est **nominatif** : il nomme les personnes du projet et contient les pièces. Le Journal de l’espace note
+« Export du dossier d’un projet » ; pour un dossier en clair, il ne dit pas où le fichier a été rangé. Rien n’est écrit
+dans l’historique du projet.
+
+**Lecture par un tiers.** Sous Windows, clic droit sur l’archive en clair, « Extraire tout », puis ouvrez
+`index.html` dans un navigateur, sans connexion : projet, documents, versions avec leur empreinte SHA-256, état de
+chaque pièce, lignes de visa, lien « Ouvrir la pièce », lien vers `journal.csv` (à ouvrir dans un tableur). Pour
+vérifier une pièce : `certutil -hashfile <pièce> SHA256`, puis comparez avec l’empreinte de l’index. Un dossier
+chiffré ne se lit pas encore dans Project OS sur un autre poste : remettez la forme en clair à une personne qui n’a pas
+Project OS.
+
+**Ce qui n’est pas dans le dossier** (l’index le compte, section « Ce qui n’est pas dans ce dossier ») : le son des
+réunions, les transcriptions, les brouillons de compte rendu qui reprennent du texte parlé, la messagerie du projet, les
+modèles de documents (seul leur nom est cité), les liens vers d’autres projets et toutes les données propres à ce PC.
+Dans cette version, les fichiers des pièces jointes des cartes et des réunions ne sont pas copiés (leur liste est
+dans `dossier.json`).
+
+**Pièce en panne.** Une pièce introuvable, d’une autre taille, illisible ou remplacée par un lien n’est pas copiée ;
+l’export se fait quand même et l’index la cite dans « Pièces manquantes ou différentes ». Une pièce de même taille mais
+d’un autre contenu est copiée et marquée « autre contenu que la version enregistrée : ne vaut pas preuve ».
+Si une pièce change ou devient illisible pendant sa propre copie (dossier partagé coupé à cet instant), l’export
+s’arrête sans rien laisser et le message nomme la pièce : recommencez.
+
+Si l’application s’arrête brutalement pendant l’écriture d’un dossier en clair, un fichier temporaire en clair dont
+le nom finit par « .project-os-tmp » peut rester dans le dossier choisi : supprimez-le. Le format est décrit dans
+`docs/formats/DOSSIER.md`.

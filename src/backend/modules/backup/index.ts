@@ -25,6 +25,8 @@ import { peekPosencHeader } from './crypto';
 import { OperationTracker, cleanStaleTemps } from './operation';
 import { AuditService } from './audit';
 import { exportData, writePosencExport } from './export';
+import { exportProjectDossier } from './project-dossier';
+import { DOSSIER_PHASES, hasEncryptedExtension } from '../../../core/backup/dossier';
 import { ScheduleRunner, attachSchedule } from './schedule';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
 
@@ -443,6 +445,52 @@ export const backupModule: BackendModule = {
                   ...(r.replaced ? { replaced: true } : {}),
                   // EC-61 bis : l'export anonymisé est tracé comme tel (les pseudonymes ne livrent rien).
                   ...(r.anonymized ? { anonymized: true } : {}),
+                },
+              }),
+            );
+          }
+          return r;
+        }),
+      // Mandat D-288, s36a1 (S36-a ; D-302, D-303) : dossier complet d'un projet, chiffré par défaut ou en clair au choix.
+      'backup.exportProjectDossier': (p) =>
+        ops.run('export', DOSSIER_PHASES.data, async (ctl) => {
+          const s = ctx.requireSession();
+          // Même règle que l'export des données : l'un des deux exactement, vérifié encore ici (aucun clair faute de mot de passe).
+          if ((p.password !== undefined) === (p.plain === true)) {
+            throw new PosError('VALIDATION', 'Choisissez un dossier chiffré (mot de passe) ou en clair, l’un des deux seulement.');
+          }
+          const target = prepareExportTarget(p.destination, {
+            workspaceDir: s.info.directory,
+            overwrite: p.overwrite,
+            what: 'Le dossier du projet',
+            example: 'C:\\Users\\vous\\Documents\\dossier.zip',
+          });
+          // Un dossier en clair ne porte jamais un nom réservé aux fichiers chiffrés : il paraîtrait protégé.
+          if (p.plain === true && hasEncryptedExtension(basename(target.path))) {
+            throw new PosError('VALIDATION', 'Un dossier en clair ne peut pas porter l’extension d’un fichier chiffré (.posdossier, .posexport, .posbackup) : choisissez par exemple un nom en « .zip ».', { path: target.path });
+          }
+          // Un dossier chiffré n'est pas une archive ZIP : un nom « .zip » ferait échouer « Extraire tout » chez le tiers.
+          if (p.password !== undefined && basename(target.path).toLowerCase().endsWith('.zip')) {
+            throw new PosError('VALIDATION', 'Un dossier chiffré ne peut pas porter l’extension « .zip » : il ne s’ouvre pas comme une archive. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
+          }
+          const r = await exportProjectDossier({ ctx, s, projectId: p.projectId, target, password: p.password ?? null, ctl });
+          if (ctx.app.currentSession === s && !s.isClosed) {
+            // Événement d'espace : rien n'est écrit dans l'historique du projet (un projet prêté ne change pas).
+            s.tx(() =>
+              s.record({
+                projectId: null,
+                entityKind: 'workspace',
+                entityId: s.info.id,
+                action: 'dossier.exported',
+                data: {
+                  projectId: r.project.id,
+                  projectName: r.project.name,
+                  // Comme `data.exported` : en clair, le Journal ne dit pas où trouver le fichier lisible (nom seul).
+                  ...(r.encrypted ? { path: r.path } : {}),
+                  fileName: basename(r.path),
+                  encrypted: r.encrypted,
+                  counts: r.counts,
+                  ...(r.replaced ? { replaced: true } : {}),
                 },
               }),
             );
