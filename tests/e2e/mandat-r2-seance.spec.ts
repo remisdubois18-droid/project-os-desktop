@@ -1,6 +1,6 @@
 /**
  * Mandat D-288, tranche r2-seance — parcours réels dans l'application assemblée (données fictives, faux micro Chromium,
- * moteur de transcription factice `mandat-r2-seance-stt-stub.cjs`, un passage par seconde de son) :
+ * moteur de transcription factice `tests/helpers/mandat-r2-seance-stt-stub.cjs`, un passage par seconde de son) :
  * (a) Claire ouvre la Tenue, démarre l'enregistrement, projette « COPIL-v2.pdf », passe au point suivant, change de
  *     diapositive, met en pause puis reprend, passe au point suivant, arrête et conserve, transcrit. « Compte rendu → Le texte
  *     parlé » : « 3 points sur 4 ont un repère (3 posés par la séance) », chaque repère dit « posé par la séance (passage au
@@ -66,7 +66,7 @@ function fakeEngine(s: Sandbox): () => void {
   writeFileSync(join(engine, 'vad', LOCAL_STT_VAD_FILE), 'factice');
   const saved = { dir: process.env.POS_STT_ENGINE_DIR, worker: process.env.POS_STT_WORKER };
   process.env.POS_STT_ENGINE_DIR = engine;
-  process.env.POS_STT_WORKER = resolve('tests/e2e/mandat-r2-seance-stt-stub.cjs');
+  process.env.POS_STT_WORKER = resolve('tests/helpers/mandat-r2-seance-stt-stub.cjs');
   return () => {
     if (saved.dir === undefined) delete process.env.POS_STT_ENGINE_DIR;
     else process.env.POS_STT_ENGINE_DIR = saved.dir;
@@ -103,7 +103,6 @@ test('(a)(b) Tenue enregistrée et projetée : repères posés par la séance, r
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await r1.getByRole('tab', { name: 'Tenue' }).click();
     await expect(r1.locator('[data-console-current]')).toHaveText('Accueil');
-    await expect.poll(async () => (await source()).session?.entries.length ?? 0).toBe(1);
 
     // Démarrer l'enregistrement, projeter « COPIL-v2.pdf », Suivant, diapositive suivante, pause, reprise, Suivant.
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
@@ -131,16 +130,17 @@ test('(a)(b) Tenue enregistrée et projetée : repères posés par la séance, r
     await panel.getByRole('button', { name: 'Arrêter et conserver' }).click();
     await expect.poll(async () => (await caps())[0]?.status, { timeout: 15_000 }).toBe('finished');
 
-    // Journal : heure, point, pièce (nom et empreinte relus par le service), diapositive ; rien d'autre.
+    // Transcrire (moteur factice), puis « Compte rendu → Le texte parlé ».
+    const card = panel.locator('[data-recording^="capture-"]');
+    await card.getByRole('button', { name: 'Transcrire', exact: true }).click();
+    await expect(card.locator('[data-transcript="1"]')).toContainText('Transcription n° 1', { timeout: 60_000 });
+    // Journal (rendu pour l'enregistrement retenu, donc après la transcription) : heure, point, pièce (nom et empreinte relus par
+    // le service), diapositive ; rien d'autre.
     const entries = (await source()).session!.entries;
     expect(entries.map((e) => e.kind)).toEqual(['point', 'slide', 'point', 'slide', 'point']);
     expect(entries[1]).toMatchObject({ kind: 'slide', fileName: 'COPIL-v2.pdf', slide: 1, sha256: expect.stringMatching(/^[0-9a-f]{64}$/) });
     expect(entries[3]).toMatchObject({ kind: 'slide', fileName: 'COPIL-v2.pdf', slide: 2 });
 
-    // Transcrire (moteur factice), puis « Compte rendu → Le texte parlé ».
-    const card = panel.locator('[data-recording^="capture-"]');
-    await card.getByRole('button', { name: 'Transcrire', exact: true }).click();
-    await expect(card.locator('[data-transcript="1"]')).toContainText('Transcription n° 1', { timeout: 60_000 });
     await r1.getByRole('tab', { name: 'Compte rendu' }).click();
     const mode = r1.locator('[data-minutes-mode]');
     await mode.getByLabel('Le texte parlé').click();
@@ -190,8 +190,22 @@ test('(a)(b) Tenue enregistrée et projetée : repères posés par la séance, r
     await faits.scrollIntoViewIfNeeded();
     await shot(page, 'r2-seance-02-brouillon-propos-non-recueillis');
 
-    // (b) Panne : projet clôturé pendant la Tenue. La console ne peut plus écrire ; la séance continue, rien n'est écrit.
+    // Relance 1 (D3) : retour à la Tenue, « Reprendre la projection » : la diapositive reprise est notée, puis sa fermeture.
     await r1b.getByRole('tab', { name: 'Tenue' }).click();
+    await expect(r1b.locator('[data-seance-reprise]')).toContainText('diapositive 2');
+    const pubOpened = app.waitForEvent('window');
+    await r1b.locator('[data-seance-reprendre]').click();
+    await pubOpened;
+    const slides2 = r1b.locator('[data-slides]');
+    await expect(slides2.locator('[data-slide-number]')).toHaveText('Diapositive 2 sur 3', { timeout: 30_000 });
+    const lastKinds = async () => (await api<MinutesSourceInfo>(page, 'meetings.minutesSource', { meetingId: meeting.id })).session!.entries.slice(-2);
+    await expect.poll(async () => (await lastKinds()).map((e) => `${e.kind}:${e.slide ?? ''}`)).toEqual(['point:', 'slide:2']);
+    expect((await lastKinds())[1]).toMatchObject({ fileName: 'COPIL-v2.pdf' });
+    await slides2.locator('[data-slides-close]').click();
+    await expect.poll(async () => (await lastKinds()).map((e) => e.kind)).toEqual(['slide', 'slides_closed']);
+    await r1b.getByRole('button', { name: 'Arrêter la projection' }).click();
+
+    // (b) Panne : projet clôturé pendant la Tenue. La console ne peut plus écrire ; la séance continue, rien n'est écrit.
     await expect(r1b.locator('[data-console-current]')).toBeVisible();
     const p = await api<{ project: { rev: number } }>(page, 'projects.get', { id: project.id });
     await api(page, 'projects.close', { id: project.id, rev: p.project.rev, kind: 'approved', comment: 'Fin de l’essai' });
