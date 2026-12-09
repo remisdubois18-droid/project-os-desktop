@@ -231,7 +231,7 @@ export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail
       <Participants detail={detail} />
       <section className="meetings-block" aria-labelledby="meetings-points-h">
         <h3 id="meetings-points-h">Notes par point</h3>
-        <SessionConsole points={detail.agenda} meetingId={detail.meeting.id}>
+        <SessionConsole points={detail.agenda} meetingId={detail.meeting.id} projectId={detail.meeting.projectId}>
           {(p, i, current) => <PointNotes key={p.id} point={p} index={i} current={current} editable={editable} onPropose={setProposing} onCreate={startCreate} />}
         </SessionConsole>
       </section>
