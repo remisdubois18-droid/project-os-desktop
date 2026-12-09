@@ -190,7 +190,7 @@ async function renameWithRetry(from: string, to: string): Promise<void> {
 }
 
 /** Espace libre (octets) sur le volume d'un dossier, ou `null` si le système ne le fournit pas. */
-function freeSpace(dir: string): number | null {
+export function freeSpace(dir: string): number | null {
   try {
     const s = statfsSync(dir);
     return Number(s.bavail) * Number(s.bsize);
