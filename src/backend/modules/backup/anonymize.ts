@@ -229,8 +229,9 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
 
 /**
  * Colonnes JSON (liste d'objets rangée en texte) dont une clé de chaque objet porte le nom d'une personne : table → colonne →
- * clé. Chaque valeur non vide est relevée comme une colonne de personnes (même boucle), puis remplacée par le passage général
- * partout où elle est écrite. Mandat D-288, anon-intervenants (CH-360) : intervenant d'un passage de transcription
+ * clé. Chaque valeur est relevée comme une colonne de personnes (même boucle), puis remplacée par le passage général partout
+ * où elle est écrite — sauf un libellé (relance 1) : valeur vide, mot gardé, nombre ou date (`loggedName`), moins de deux
+ * lettres ou libellé générique d'un outil de réunion (`speakerLabel`). Mandat D-288, anon-intervenants (CH-360) : intervenant d'un passage de transcription
  * (`segments[].speaker`, balise `<v Nom>` d'un VTT importé), souvent ni un compte ni un participant (« Paul Durand » d'un
  * COPIL d'un partenaire) ; il est aussi recopié dans les brouillons et les versions publiées (« Nom : » du texte parlé).
  */
@@ -240,10 +241,11 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
 
 /**
  * Libellés génériques des outils de réunion (Teams, Zoom, Meet, Webex…), en français et en anglais, seuls ou suivis d'un
- * numéro ou d'une lettre (« Intervenant 1 », « Speaker 2 », « Salle », « Hôte », « Guest B ») : ce ne sont pas des noms.
+ * numéro (collé ou non : « Speaker1 », « Intervenant 1 ») ou d'une lettre seule **après un séparateur** (« Salle B »,
+ * « Guest B ») : ce ne sont pas des noms. Une lettre collée fait un autre mot, qui reste un nom (« Salles », « Hoste »).
  */
 const GENERIC_SPEAKER_LABEL =
-  /^(?:intervenant|intervenante|participant|participante|orateur|oratrice|locuteur|locutrice|interlocuteur|interlocutrice|invité|invitée|hôte|hote|co-hôte|co-hote|organisateur|organisatrice|présentateur|présentatrice|presentateur|presentatrice|animateur|animatrice|salle|inconnu|inconnue|anonyme|utilisateur|utilisatrice|speaker|attendee|guest|host|co-host|cohost|organizer|organiser|presenter|moderator|room|unknown|anonymous|user|caller)(?:[\s_#.\-]*(?:\p{N}+|\p{L}))?$/iu;
+  /^(?:intervenant|intervenante|participant|participante|orateur|oratrice|locuteur|locutrice|interlocuteur|interlocutrice|invité|invitée|hôte|hote|co-hôte|co-hote|organisateur|organisatrice|présentateur|présentatrice|presentateur|presentatrice|animateur|animatrice|salle|inconnu|inconnue|anonyme|utilisateur|utilisatrice|speaker|attendee|guest|host|co-host|cohost|organizer|organiser|presenter|moderator|room|unknown|anonymous|user|caller)(?:[\s_#.\-]*\p{N}+|[\s_#.\-]+\p{L})?$/iu;
 
 /**
  * Intervenant d'une transcription qui n'est pas un nom (anon-intervenants, relance 1, R1) : moins de deux lettres

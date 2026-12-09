@@ -1,6 +1,6 @@
 # Livraison — tranche anon-intervenants (mandat D-288, vague 7 bis, CH-360)
 
-- **Statut : livré, relance 1 appliquée** (R1, R2, R3 de `consignes/anon-intervenants-relance1.md`) ; à intégrer et vérifier par
+- **Statut : livré, relances 1 et 2 appliquées** (`consignes/anon-intervenants-relance1.md` et `anon-intervenants-relance2.md`) ; à intégrer et vérifier par
   la coordination sur le produit assemblé.
 - **Fusion :** `origin/claude/mandat-autonomie-cp` (tête `fb7fb17d8b7b355986af1b4b10d71a68abe39797`) fusionnée dans la branche par
   le commit `459213d4c`, sans réécriture.
@@ -43,7 +43,9 @@ Non couvert : aucun accès limité n'est essayé. La tranche ne touche pas aux d
 2. Une garde propre aux intervenants, `speakerLabel`. Elle écarte :
    - un libellé de **moins de deux lettres** (« 1 », « A », « B2 ») ;
    - un **libellé générique** d'un outil de réunion (`GENERIC_SPEAKER_LABEL`). Il est reconnu sans égard à la casse, seul ou suivi
-     d'un numéro ou d'une lettre (« Intervenant 1 », « Speaker 2 », « Guest B »).
+     d'un numéro, collé ou non (« Intervenant 1 », « Speaker 2 », « Speaker1 »), ou d'une lettre seule **après un séparateur**
+     (« Salle B », « Guest B »). Relance 2 : une lettre collée fait un autre mot, qui reste un nom (« Salles », « Hoste »,
+     « Callery » sont relevés).
 
 **Liste nommée des libellés génériques.**
 - Français : intervenant, intervenante, participant, participante, orateur, oratrice, locuteur, locutrice, interlocuteur,
@@ -87,7 +89,8 @@ Ce cas est **rouge** avec le code d'avant la relance (`anonymize.ts` de `fae3cf2
 
 ## Changements visibles
 
-- Export anonymisé : un intervenant de transcription est désormais remplacé par « Personne N » partout où il est écrit.
+- Export anonymisé : un intervenant de transcription est désormais remplacé par « Personne N » partout où il est écrit, sauf un
+  libellé (relance 1, R1 : moins de deux lettres, mot gardé, nombre, date, libellé générique d'un outil de réunion), qui reste tel quel.
 - Les numéros des pseudonymes peuvent changer d'un export à l'autre par rapport à la base, parce qu'un nom de plus est relevé (voir les limites).
 - Rien ne change à l'écran ni dans l'export complet.
 
@@ -100,8 +103,10 @@ pas partie de `src/core/contracts/**`.
 
 - `src/backend/modules/backup/anonymize.ts` :
   - nouvelle constante `PERSON_NAME_JSON_COLUMNS = { recording_transcripts: { segments: 'speaker' } }` ;
-  - la boucle existante des colonnes de personnes (`buildExportAnonymizer`, étape 3) lit aussi cette constante et passe chaque valeur à
-    `orphan()` ;
+  - la boucle existante des colonnes de personnes (`buildExportAnonymizer`, étape 3) lit aussi cette constante. Elle passe chaque
+    valeur qui n'est pas un libellé (`speakerLabel`, relance 1) à la garde déjà écrite `loggedName`, déplacée avant la boucle, qui
+    appelle `orphan()` ;
+  - constantes `GENERIC_SPEAKER_LABEL` et `speakerLabel` (relance 1), et séparateur exigé avant une lettre seule (relance 2) ;
   - aucune autre règle ne change, et il n'y a pas de seconde passe (CH-12).
 - `tests/integration/sav-anon-inventaire.test.ts` : classement et figeage de la constante.
 - `tests/integration/mandat-anon-intervenants.test.ts` : nouveau fichier.
@@ -156,7 +161,8 @@ Après restauration, l'application a été reconstruite et les essais sont verts
 - `fae3cf2608082adc9f3a3d17e9771ca797cd5427` : première version de la note.
 - `459213d4c` : fusion de `origin/claude/mandat-autonomie-cp` (`fb7fb17d8`).
 - `3a447d3468b7b6553dc046b5ee78b7bf1f98a940` : relance 1, R1.
-- Commit suivant : note complétée (R2, R3). Son hash est donné dans le message de fin de session.
+- `45cd0ceb4f6161d789fdde988524831ba0dd89cd` : note complétée (relance 1, R2 et R3).
+- Commit suivant : relance 2 (règle, essai, commentaire et note). Son hash est donné dans le message de fin de session.
 
 ## Choix de la session, à confirmer
 
@@ -174,6 +180,33 @@ consigne. Ses quatre réserves, et ce que j'en ai fait :
 2. Le cas « JSON illisible » n'est pas rouge sur la base. C'est écrit comme tel plus haut.
 3. Les libellés génériques sont relevés. C'est écrit dans les choix ci-dessus.
 4. Il manquait la note. Elle est maintenant écrite.
+
+## Relance 2
+
+- **R1, une lettre collée n'est pas un numéro.** `GENERIC_SPEAKER_LABEL` exige maintenant un séparateur avant une lettre seule :
+  `(?:[\s_#.\-]*\p{N}+|[\s_#.\-]+\p{L})?`. Un numéro peut rester collé (« Speaker1 »).
+- **Essai R1 élargi** (`mandat-anon-intervenants.test.ts`) :
+  - « Salles », « Hoste » et « Paul Durand » sont relevés ; chacun a son pseudonyme, distinct des autres, et n'apparaît plus ;
+  - « Salle B », « Speaker1 », « Guest B » et les autres libellés restent tels quels ;
+  - le compte rendu est publié, et le brouillon comme la version publiée sont vérifiés.
+- **Rouges et mutations**, une à la fois, puis restauration :
+  - l'essai est rouge avec le code d'avant la relance 2 (`45cd0ceb4`) ;
+  - séparateur rendu facultatif : rouge ;
+  - garde `speakerLabel` retirée (M1) : rouge ;
+  - seuil des deux lettres retiré (M4) : rouge.
+- **Commandes :**
+
+| Commande | Résultat |
+| --- | --- |
+| `npx vitest run tests/integration/mandat-anon-intervenants.test.ts` | 4/4 verts |
+| `npx vitest run tests/integration/sav-anon- tests/integration/mandat-anon-intervenants.test.ts` | 13 fichiers, 132/132 verts |
+| `npm run typecheck` | sans erreur |
+| `npm run lint:boundaries` | conformes |
+
+- **Restes périmés corrigés :**
+  - « Changements visibles » et « Fichiers modifiés » ;
+  - « Questions pour le propriétaire », qui parlait encore de « libellés génériques relevés » ;
+  - le commentaire de `PERSON_NAME_JSON_COLUMNS` dans `anonymize.ts`.
 
 ## Passages demandés à la coordination
 
@@ -196,6 +229,16 @@ une décision de la coordination. Il n'est pas fait ici.
   Les gardes R1 s'appliquent sans autre changement.
 - **Inventaire.** Dans `sav-anon-inventaire`, ajouter l'empreinte de la migration et figer la constante.
 - **Essai.** « Transcription conservée puis export : Paul Durand absent du brouillon et de la version publiée ».
+- **Compléments de la relance 2** (la coordination garde P1 comme tranche à venir : module `meetings`, migration) :
+  - **Régénération.** À chaque régénération du brouillon, `speakers` est **l'union** de la valeur précédente et des intervenants de la
+    génération. Un intervenant retiré du texte parlé (repère déplacé, correction gardée) peut rester écrit dans une section corrigée à
+    la main : il doit rester relevé. La publication recopie cette union.
+  - **Fichier du projet.** Les deux colonnes nouvelles voyagent avec les tables `meeting_minutes_drafts` et `meeting_minutes`. Il faut
+    donc classer `speakers` dans le contrat et dans les essais du fichier du projet (`f1a-classement-tables`, `f1a-fichier-contrat`)
+    et vérifier qu'une ligne reçue sans la colonne (fichier plus ancien) se lit avec `NULL`.
+  - **`src/core/access/profiles.ts`.** Les écritures de `meetings.generateMinutes` et `meetings.publishMinutes` changent de forme
+    (une colonne de plus). Leurs raisons écrites, et le classement des champs relus pour la reprise (`recovery-fields.ts`, si ces
+    tables y figurent), sont à relire. Aucun droit nouveau.
 - **Autre voie, que je ne recommande pas.** La conservation garderait `[{ speaker }]` sans le texte. Mais elle garderait alors des noms
   que la conservation doit justement effacer.
 
@@ -216,7 +259,7 @@ une décision de la coordination. Il n'est pas fait ici.
 
 ## Questions pour le propriétaire
 
-Aucune nouvelle. Le choix ci-dessus (libellés génériques relevés) peut être confirmé à l'intégration.
+Aucune nouvelle. La liste fermée des libellés génériques (choix de la session ci-dessus) peut être confirmée à l'intégration.
 
 ## Limites
 
@@ -232,6 +275,13 @@ Aucune nouvelle. Le choix ci-dessus (libellés génériques relevés) peut être
   - Le passage P1 corrigerait ce point.
 - **Libellés génériques (R1).** Une personne dont le nom serait exactement un libellé générique de la liste (un participant appelé
   « Salle » ?) n'est pas relevée par la transcription. Elle reste relevée si elle est aussi participante ou titulaire d'un compte.
+- **Noms très courts (relance 2).** Un intervenant dont le nom est un petit mot gardé (« Ma », « Du », « Le », « De ») est écarté
+  par la garde des mots gardés (`columnOnlyWord`) et reste en clair. C'est le prix de ne pas casser les phrases et les JSON du
+  document en remplaçant ces mots partout.
+- **Libellés composés (relance 2).** Seul un libellé de la liste, seul ou suivi d'un numéro ou d'une lettre, est reconnu. Un libellé
+  composé (« Unknown Speaker », « Intervenant inconnu », « Salle de réunion ») n'est pas reconnu : il est relevé comme un nom et
+  remplacé partout où il est écrit. C'est le côté prudent.
+- **Essai R1.** Depuis la relance 2, il publie le compte rendu : le brouillon et la version publiée sont vérifiés tous les deux.
 - **Noms non relevés.** Un intervenant écrit autrement dans un texte libre (abrégé, mots inversés) reste tel quel. C'est la limite
   générale déjà écrite en tête de `anonymize.ts`. Si les passages sont un JSON illisible, aucun intervenant n'est relevé.
 - **Q12 :** aucun poste Windows ni fichier Office réel n'a été joué. Les essais ont tourné sous Linux, avec Electron et des données
