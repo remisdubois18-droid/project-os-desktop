@@ -7,6 +7,8 @@
  */
 import type { ApiParams } from '../../../core/contracts/api';
 import type { DocReviewCircuit, DocReviewList, DocReviewReviewer } from '../../../core/contracts/api/docReviews';
+import type { ProjectRoleView } from '../../../core/contracts/entities';
+import { isRolePerson } from '../../../core/domain/obligations';
 import {
   CIRCUIT_STATE_LABELS,
   VISA_LABELS,
@@ -21,6 +23,7 @@ import {
   type VisaVerdict,
 } from '../../../core/doc-reviews';
 import type { PersonChoice } from '../../components/people-context';
+import { plural } from '../../components/text';
 
 export const VISAS_TITLE = 'Visas';
 export const VISAS_NONE = 'Aucun circuit de visa sur ce document.';
@@ -97,6 +100,19 @@ export function circuitStateText(c: DocReviewCircuit): string {
 export function reviewerText(r: DocReviewReviewer, team: boolean, formatDate: (iso: string) => string): string {
   if (r.verdict === null) return `${r.name} : visa attendu`;
   return visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName ?? 'une personne', date: r.givenAt ? formatDate(r.givenAt) : 'date inconnue', team });
+}
+
+/**
+ * Nature de l'avis (mandat D-288, s24a) : le rôle du projet que tient ce relecteur, « rôle « RSSI » » ou « rôles « RSSI »,
+ * « Référent métier » ». Règle de la preuve au jalon (`isRolePerson`, CH-12) : même compte en équipe, sinon même nom sans compte.
+ * Rôles de la méthode du projet (`inMethod`) qui ont une personne ; rôles non lus (`null`) ou aucun rôle : `null`, rien n'est dit.
+ */
+export function reviewerRoleText(r: Pick<DocReviewReviewer, 'accountId' | 'name'>, roles: readonly ProjectRoleView[] | null | undefined): string | null {
+  const labels = (roles ?? []).filter((x) => x.inMethod && x.person !== null && isRolePerson(x, r)).map((x) => `« ${x.label} »`);
+  if (labels.length === 0) return null;
+  // Le mot seul, accordé par la règle commune (jamais « (s) ») ; le nombre n'est pas dit.
+  const word = plural(labels.length, 'rôle', 'rôles').replace(/^\d+ /, '');
+  return `${word} ${labels.join(', ')}`;
 }
 
 /** « Changé le … — cause : … » (la date du visa en place est celle du dernier changement). */
