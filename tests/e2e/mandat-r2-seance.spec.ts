@@ -185,7 +185,8 @@ test('(a)(b) Tenue enregistrée et projetée : repères posés par la séance, r
     // Brouillon : la pause dite par la règle unique, au point concerné (le texte de « Budget » est revenu à « Accueil »).
     await r1b.getByRole('button', { name: 'Générer le brouillon' }).click();
     const faits = r1b.getByLabel('Faits et échanges');
-    await expect(faits).toHaveValue(/1\. Accueil\n\s+Texte parlé :\n[\s\S]*Propos non recueillis de \d\d:\d\d à \d\d:\d\d \(pause\)[\s\S]*\n3\. Divers\n\s+Texte parlé :/);
+    // La phrase est sous « 1. Accueil », sans titre de point entre les deux.
+    await expect(faits).toHaveValue(/1\. Accueil\n\s+Texte parlé :\n(?:(?!\n\d+\. )[\s\S])*Propos non recueillis de \d\d:\d\d à \d\d:\d\d \(pause\)(?:(?!\n\d+\. )[\s\S])*\n3\. Divers\n\s+Texte parlé :/);
     await faits.scrollIntoViewIfNeeded();
     await shot(page, 'r2-seance-02-brouillon-propos-non-recueillis');
 
