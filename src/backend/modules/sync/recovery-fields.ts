@@ -153,7 +153,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'meetings.rejectProposal': none(),
   'meetings.generateMinutes': none(),
   'meetings.setMinutesMode': station('n’écrit que le choix du compte rendu de ce poste (`meeting_minutes_choice`), propre au poste'),
-  'meetings.setSpokenMark': station('n’écrit que les repères de point de ce poste (`meeting_spoken_marks`), propres au poste'),
+  'meetings.setSpokenMark': station('n’écrit que des données de ce poste : les repères de point (`meeting_spoken_marks`) et, au retrait, le refus du repère de séance (`meeting_session_mark_refusals`), propres au poste'),
   'meetings.logSession': station('n’écrit que le journal de séance de ce poste (`meeting_session_log`), propre au poste'),
   'meetings.saveMinutesDraft': none(),
   'meetings.publishMinutes': none(),

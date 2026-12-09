@@ -54,7 +54,7 @@ const TABLES_FIGEES = [
   'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
   'extension_versions', 'extensions', 'finance_capacities', 'hosting_local_point', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
-  'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_spoken_marks', 'method_draft_archive',
+  'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'method_draft_archive',
   'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_distinct',
   'portfolio_capacities', 'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'projects', 'proposals',
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
@@ -109,6 +109,18 @@ const PERSONNE = technique('identifiant d’une personne de la liste des personn
  * serait classée deux fois : l'essai le refuse).
  */
 const INVENTAIRE: Record<string, Record<string, Manual>> = {
+  // Journal de séance de la console (r2-seance, mandat D-288, CH-353) : table propre au poste.
+  meeting_session_log: {
+    seq: technique('numéro d’ordre de la ligne'),
+    meeting_id: ID,
+    at: DATE,
+    kind: ETAT,
+    agenda_id: ID,
+    attachment_id: ID,
+    file_name: limite('nom de la pièce projetée, relu de la pièce de la réunion : gardé (un nom de personne dans le nom du fichier reste, sauf s’il est connu de l’espace)'),
+    sha256: SHA,
+    slide: NOMBRE,
+  },
   connector_m365_accounts: {
     // `id` : ligne du compte Microsoft 365. Reprise par `connector_m365_sends.account_id`, elle reçoit le numéro de la personne Microsoft
     // (adresse et nom du même compte) ; classée ici car aucune constante ne la désigne dans sa propre table.

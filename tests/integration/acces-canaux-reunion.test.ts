@@ -916,6 +916,8 @@ const CHANNELS: Record<string, 'detail' | 'proposal' | 'preparation' | 'alerts' 
   'meetings.setSpokenMark': 'minutes',
   'meetings.minutesSource': 'other',
   'meetings.publishMinutes': 'minutes',
+  // Journal de séance de la console (r2-seance, mandat D-288) : écriture propre au poste, ne rend que { written }.
+  'meetings.logSession': 'minutes',
   // Lecture du compte rendu publié (catalogue : lecture, droit `meetings`, portée item('meetingId')).
   'meetings.exportMinutes': 'minutes',
   'proposals.create': 'rattachement',
@@ -959,6 +961,8 @@ const CHANNELS: Record<string, 'detail' | 'proposal' | 'preparation' | 'alerts' 
   'recordings.settings': 'recording',
   'recordings.startCapture': 'recording',
   'recordings.stopCapture': 'recording',
+  // Test du micro avant la séance (r3-micro, mandat D-288, D-304) : rien d'écrit, ne rend qu'un identifiant et une échéance.
+  'recordings.testMicrophone': 'recording',
   'recordings.transcribe': 'recording',
   // Correction d'un texte transcrit (C1) : nouvelle version de la transcription, l'original est gardé.
   'recordings.correctTranscript': 'recording',
