@@ -374,6 +374,21 @@ rechargement en plein test et fenêtre réduite pour r3-micro) ; passages facult
 `dispatcher.ts`, contrôle bloquant de `method-validation.ts`, `main.ts` du micro) ; treize choix de s36a1 à confirmer à la
 relecture du dossier exporté ; classement du journal de séance à l'export (inventaire limité, et non table du poste).
 
+### Vague 7 bis : inscrite le 2026-12-09 (CH-355 à CH-360)
+
+Consignes écrites depuis les cadrages de la vague 7 ; sessions parties de la tête du mandat après l'intégration de la vague 7.
+
+| Tranche | Geste du chef de projet | Taille |
+|---|---|---|
+| j4b | Le jalon accepte le visa du délégataire prévu, donné pendant l'absence datée du titulaire ; l'encart garde le rôle tenu au moment du visa ; un visa reçu porte sa date déclarée (S04-c ; D-297, D-298, D-301) | L |
+| decision-motif | Lire dans la fenêtre de décision (point, jalon, clôture) pourquoi « Validé » n'est pas proposé (D4 de s05) | S |
+| r2-source | Voir la source exacte d'une proposition (instant, passage, pièce et diapositive) ; à la clôture, « Transcrire et préparer le brouillon » en un clic, avec son suivi (RD-3c, RD-3a ; D-300) | M |
+| r3-avant | Planifier une réunion « À distance » avec son lien ; tout préparer dans « Avant la séance » (micro, son d'essai, moteur, accord) ; notes privées gardées sur le poste (RD-1a, RD-1b, RD-2g ; D-299) | L |
+| s36a2 | Ouvrir et vérifier un dossier exporté sur un autre poste ; pièces jointes des cartes et des réunions ; raccourci depuis la fiche du projet (S36-a, suite) | M |
+| anon-intervenants | Les noms des intervenants d'une transcription disparaissent de l'export anonymisé | S |
+
+**Plus tard** : RD-0e (son du poste) et RD-4g (après r3-micro).
+
 ### Questions au propriétaire (arbitrages indispensables)
 
 **Réponses du 2026-12-07 (D-289)** : Q1 « Modifs ciblées » ; Q3 « Refus et nommer » ; Q6 « Oui, si partagé » ; Q4 : « il faut que tout soit possible depuis le poste, l'outil est que pour le chef de projet dans sa V1 donc pas de serveur ou autre tout doit être intégré et disponible depuis un poste windows » → V1 sur un seul poste Windows, sans serveur ; salle à distance avec invités par Internet et exigences d'équipe : hors V1. Q2, Q5, Q7 à Q12 : ouvertes.
