@@ -5,6 +5,8 @@
  * - Poste A : Camille, chef de projet, déclare l'absence de Marie Martin et ouvre le circuit au nom du compte de Luc Petit ;
  * - poste B : Luc Petit (compte, « Suppléant ») pose son visa, avec le relevé que son écran calcule (même règle) ;
  * - partout (A, B, point) : même relevé gardé, même verdict du jalon, tables répliquées identiques (`replicatedFingerprints`) ;
+ * - visa reçu daté, inscrit sur A, quand l'horloge du point retarde : la date déclarée est jugée au jour de l'opération d'origine
+ *   (`now()`), jamais à l'horloge du point ;
  * - « Suppléant » changé sur A pendant que Luc vise sur B (deux ordres) : le relevé reste celui du poste d'origine (jamais recalculé au
  *   point ni au rejeu reçu) ; le délégataire relevé dans l'absence (A+) fait encore compter le visa.
  */
@@ -73,7 +75,7 @@ function methode(): MethodDefinition {
 
 const today = () => toIsoDate(new Date(clock.at));
 
-async function chain() {
+async function chain(opts: { extra?: boolean } = {}) {
   env = testEnv();
   clock.at = Date.now() - 3_600_000;
   clock.point = clock.at + 4 * 86_400_000;
@@ -107,8 +109,9 @@ async function chain() {
   const it = (await a.call('items.get', { id: doc.id })) as Json;
   await a.call('items.transition', { id: doc.id, rev: it.rev, to: 'adoptee' });
   const v2 = (await a.call('documents.get', { documentId: doc.id })).versions.find((v) => v.version === 2)!;
-  const opened = await a.call('docReview.open', { documentId: doc.id, versionId: v2.id, version: 2, reviewers: [{ accountId: luc.id, name: 'Luc Petit' }] });
+  const opened = await a.call('docReview.open', { documentId: doc.id, versionId: v2.id, version: 2, reviewers: [{ accountId: luc.id, name: 'Luc Petit' }, ...(opts.extra ? [{ accountId: null, name: 'Jean Moreau' }] : [])] });
   const reviewerId = opened.circuits[0]!.reviewers[0]!.id;
+  const extraId = opened.circuits[0]!.reviewers[1]?.id ?? '';
   const archive = join(root, 'etat-initial.zip');
   await a.call('backup.create', { destination: archive });
   const p = app('Point');
@@ -126,7 +129,7 @@ async function chain() {
   const b = app('B');
   await b.call('sync.join', { url, profile: 'poste', token, directory: join(root, 'espaces', 'B') });
   await b.call('access.selectAccount', { accountId: luc.id });
-  return { a, b, p, gamma, luc, marie, doc, reviewerId };
+  return { a, b, p, gamma, luc, marie, doc, reviewerId, extraId };
 }
 
 const fingerprints = (x: BackendApp) => replicatedFingerprints(x.requireSession().db, x.modules);
@@ -178,4 +181,14 @@ describe('j4b — visa par délégation, deux postes et un point', () => {
       for (const z of [s.a, s.b]) expect((await check(z, s.gamma)).ok).toBe(true);
     });
   }
+
+  it('visa reçu daté du jour, inscrit sur A ; horloge du point en retard de quatre jours : accepté au point, même date partout', async () => {
+    const s = await chain({ extra: true });
+    clock.point = clock.at - 4 * 86_400_000;
+    await s.a.call('docReview.inscribeVisa', { reviewerId: s.extraId, verdict: 'favorable', source: 'courriel de Jean', receivedOn: today() });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0, receivedFailed: 0 });
+    identical(s.p, s.a, s.b);
+    for (const z of [s.p, s.a, s.b]) expect(z.requireSession().db.get<{ d: string }>('SELECT received_on AS d FROM doc_review_reviewers WHERE id = ?', s.extraId)!.d).toBe(today());
+  });
 });
