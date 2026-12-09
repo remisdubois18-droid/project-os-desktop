@@ -159,7 +159,18 @@ Aucune : seul le guide 09 est touché, et il est à cette tranche.
 9. `profiles.ts` : raison de `recordings.transcribe` complétée (`dropAudio`) ; recalage des numéros : passage n° 4.
 10. Note : hash complet de `aa0a0fc5c…` ; classement anonymisation (passage n° 7) ; passage `local-stt.spec.ts:100` et intention de `c2-panneau-etats` (passage n° 6) ; effet du choix 5 et voie propre (`integrity.ts`).
 
-<!-- RELANCE1-RESULTATS -->
+**Commandes et résultats de la relance (Linux, historique complet, tête `ceefdfb32` puis cette note).**
+- Essais de la tranche : **58 / 58** (unit import 20, intervalles 8, intégration 19, unit-web 11).
+- Mutations de la relance, une à la fois : B1, B2, 1 (en-tête), 2 (« Importer » sans accord prêt), 5 (caractère nul), 7 (aperçu « sans son »), 7 (bouton masqué) : **toutes rouges** ; fichiers restaurés, arbre propre.
+- `npx vitest run tests/unit/` : **774 fichiers, 11 426 verts, 7 rouges, 49 sautés**. Les 7 rouges sont des inventaires figés hors de mes fichiers : les 6 attendus (passages 1 et 2) et **`acces-lecture-seule-regle.test.ts`** (« toute écriture meetings.* ou recordings.* visant un projet est classée » : `recordings.importTranscript` n'est pas dans `MEETING_WRITES` de `src/core/access/partial-write.ts`, laissé inchangé par la consigne) → passage n° 10.
+- `npx vitest run tests/unit-web/` (dont `history-libelles`) : **506 fichiers, 5 093 verts, 0 rouge**.
+- `npx vitest run tests/integration/` : **1 070 fichiers, 10 291 verts, 1 rouge, 2 échecs attendus, 81 sautés**. Le rouge : **`acces-canaux-reunion.test.ts`** (G1, inventaire fermé des méthodes des réunions et enregistrements, `recordings.importTranscript` non classé) → passage n° 10.
+- e2e voisins du § 5 et `local-stt` (11 fichiers, après `node scripts/build.mjs`) : **18 verts, 3 rouges** : `c2-transcription` et `local-stt` (la case nouvelle : `getByRole('checkbox')` → 1, passage n° 6) ; `w3-3-reunion-assistee` (préexistant, identique sur la base). `mandat-r1-sources` : 3 / 3.
+- `npm run typecheck` : propre. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` : aucun chevauchement.
+
+**Passage n° 10 (nouveau, relevé par la suite complète).** `recordings.importTranscript` dans les inventaires d'accès des réunions :
+- `src/core/access/partial-write.ts` : décider si elle rejoint `MEETING_WRITES` (comme `recordings.importAudio`, l. 74 ; ce serait l'ouvrir à un compte partiel) ou reste refusée par défaut (mon choix 9) ; dans les deux cas, `tests/unit/acces-lecture-seule-regle.test.ts` l. 65-76 (liste et total 39) doit suivre ;
+- `tests/integration/acces-canaux-reunion.test.ts` l. 942 : ajouter `'recordings.importTranscript': 'recording',` (aucun élément du projet rendu, comme `importAudio`).
 
 ## Limites
 
