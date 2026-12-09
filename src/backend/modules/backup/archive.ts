@@ -578,7 +578,7 @@ export async function openArchiveSource(path: string, decrypt?: { password?: str
   // Seul le genre « sauvegarde » s'ouvre ici, refusé avant toute dérivation et quel que soit le mot de passe (revue
   // indépendante du 2026-10-15) : sinon `backup.inspect` sur un coffre `.posvault` distinguait mot de passe juste
   // (« fin d'archive introuvable ») et faux, sans la temporisation de `vault.unlock` (CH-95).
-  if (posenc.kind !== 'posbackup') throw new PosError('VALIDATION', 'Ce fichier chiffré n’est pas une sauvegarde Project OS (coffre, export ou journal chiffré) : rien n’a été lu.', { path, kind: posenc.kind });
+  if (posenc.kind !== 'posbackup') throw new PosError('VALIDATION', posenc.kind === 'dossier' ? 'Ce fichier est le dossier d’un projet, pas une sauvegarde : ouvrez-le par « Ouvrir un dossier exporté… ». Rien n’a été lu.' : 'Ce fichier chiffré n’est pas une sauvegarde Project OS (coffre, export ou journal chiffré) : rien n’a été lu.', { path, kind: posenc.kind });
   const source = await PosencReader.open(path, { ...(decrypt?.password !== undefined ? { password: decrypt.password } : {}), ...(decrypt?.resolveKey !== undefined ? { resolveKey: decrypt.resolveKey } : {}) });
   return { reader: StreamZipReader.fromSource(path, source), encrypted: true };
 }

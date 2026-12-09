@@ -12,15 +12,17 @@
  * - index, LISEZMOI et journal : code pur `core/backup/dossier.ts`.
  * Aucune écriture dans l'espace : la trace `dossier.exported` est posée par le gestionnaire (`index.ts`).
  */
-import { createHash } from 'node:crypto';
-import { closeSync, constants as fsConstants, fstatSync, openSync } from 'node:fs';
-import type { ProjectDossierResult } from '../../../core/contracts/api/backup';
+import { createHash, randomUUID } from 'node:crypto';
+import { closeSync, constants as fsConstants, existsSync, fstatSync, fsyncSync, mkdirSync, openSync, readdirSync, renameSync, rmdirSync, rmSync, writeSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import type { ProjectDossierCheck, ProjectDossierResult } from '../../../core/contracts/api/backup';
 import type { DocReviewList } from '../../../core/contracts/api/docReviews';
 import type { DocumentSummary } from '../../../core/contracts/api/documents';
 import type { Change } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { fsErrorMessage } from '../../../core/backup/errors';
 import {
+  DOSSIER_CHECK_PHASES,
   DOSSIER_ENTRIES,
   DOSSIER_FORMAT,
   DOSSIER_FORMAT_VERSION,
@@ -29,8 +31,13 @@ import {
   dossierJournalCsv,
   dossierNotCarriedLines,
   dossierReadme,
+  NOT_A_DOSSIER,
+  checkDossierPieces,
+  dossierCheckText,
   isDossierEntryName,
   documentFolders,
+  readDossierManifest,
+  unexpectedDossierEntries,
   pieceCopied,
   pieceEntryName,
   relayText,
@@ -43,7 +50,10 @@ import {
 } from '../../../core/backup/dossier';
 import { CIRCUIT_STATES, type CircuitState } from '../../../core/doc-reviews';
 import { lstatOrNull } from '../../util/ancestry';
-import { streamExportFile, type ExportTarget } from '../../util/export-target';
+import { prepareExportTarget, streamExportFile, type ExportTarget } from '../../util/export-target';
+import { TEMP_SUFFIX } from '../../util/files';
+import { realPathOf, refuseInsideDirectory, requireAbsolute } from '../../util/paths';
+import { MANIFEST_FILE } from '../../workspace/layout';
 import { parseJson } from '../../util/json';
 import { DOCUMENTS_FILES_PREFIX, documentsFolderOf, resolveDocumentPath } from '../../workspace/integrity';
 import { stateBeforeHash } from '../../workspace/shared-documents-diagnostic';
@@ -51,9 +61,9 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { collectProject } from '../projectfile/select';
 import type { ModuleContext } from '../types';
 import { ENTITY_KIND_LABELS } from './audit';
-import { PosencEncryptor, PosencSink } from './crypto';
-import { throwIfAborted, yieldToLoop, type RunControl } from './operation';
-import { StreamZipWriter, type EntrySource } from './stream-zip';
+import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
+import { cancelledError, throwIfAborted, yieldToLoop, type RunControl } from './operation';
+import { StreamZipReader, StreamZipWriter, type EntrySource, type StreamZipEntry } from './stream-zip';
 
 /** Table collectée (forme rendue par `collectProject`). */
 type CollectedTable = ReturnType<typeof collectProject>['tables'][number];
@@ -479,4 +489,256 @@ function explainDestinationFailure(e: unknown, failure: string): unknown {
   const code = (e as NodeJS.ErrnoException | undefined)?.code;
   const known = fsErrorMessage(code);
   return known ? new PosError('VALIDATION', `${failure} ${known}`, { code, message: e instanceof Error ? e.message : String(e) }) : e;
+}
+
+/* =================================================================== s36a2 : ouvrir et vérifier un dossier exporté */
+
+/** Au plus tant de pièces non conformes dans la réponse (`total` dit leur nombre). */
+const CHECK_PROBLEMS_MAX = 50;
+
+export interface DossierCheckRun {
+  path: string;
+  password?: string | undefined;
+  output?: { kind: 'zip'; destination: string; overwrite?: boolean | undefined } | { kind: 'directory'; destination: string } | undefined;
+  /** Dossier de l'espace ouvert, ou `null` (aucun espace : la relecture se fait sans). */
+  workspaceDir: string | null;
+  ctl: RunControl;
+}
+
+/**
+ * Refuse une destination située dans le dossier d'un espace Project OS, **ouvert ou non** : un dossier qui porte le manifeste
+ * d'un espace (`MANIFEST_FILE`), sur le chemin réel de la destination ou de l'un de ses dossiers parents existants.
+ */
+function refuseInsideAnyWorkspace(target: string): void {
+  let dir = realPathOf(target);
+  for (;;) {
+    const st = lstatOrNull(dir);
+    if (st?.isDirectory() && existsSync(join(dir, MANIFEST_FILE))) {
+      throw new PosError('VALIDATION', 'La destination est dans le dossier d’un espace Project OS : choisissez un emplacement hors de tout espace. Rien n’a été écrit.', { path: target });
+    }
+    const parent = dirname(dir);
+    if (parent === dir) return;
+    dir = parent;
+  }
+}
+
+/** Contrôle d'un dossier de destination : chemin complet, hors de tout espace, jamais un lien, inexistant ou vide, parent présent. */
+function prepareDirectoryTarget(destination: string, workspaceDir: string | null): { path: string; existed: boolean } {
+  const path = requireAbsolute(destination, 'C:\\Users\\vous\\Documents\\Dossier du projet');
+  refuseInsideDirectory(workspaceDir, path, 'Le dossier extrait');
+  refuseInsideAnyWorkspace(path);
+  const st = lstatOrNull(path);
+  if (st?.isSymbolicLink()) throw new PosError('VALIDATION', `« ${basename(path)} » est un lien : il n’est jamais suivi. Choisissez un autre dossier. Rien n’a été écrit.`, { path });
+  if (st && !st.isDirectory()) throw new PosError('CONFLICT', `« ${basename(path)} » existe déjà et n’est pas un dossier : rien n’a été écrit. Choisissez un autre nom.`, { path });
+  if (st && readdirSync(path).length > 0) throw new PosError('CONFLICT', `Le dossier « ${basename(path)} » existe déjà et n’est pas vide : rien n’a été écrit. Choisissez un dossier vide ou un nouveau nom.`, { path });
+  const parent = dirname(path);
+  const pst = lstatOrNull(parent);
+  if (!pst || !pst.isDirectory()) throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${parent}`, { path: parent });
+  return { path, existed: st !== null };
+}
+
+/** Ouvre le dossier : enveloppe POSENC du genre `dossier` (mot de passe) ou archive ZIP en clair. Rien n'est écrit. */
+async function openDossier(path: string, password: string | undefined): Promise<{ reader: StreamZipReader; source: PosencReader | null; encrypted: boolean }> {
+  let header;
+  try {
+    header = peekPosencHeader(path);
+  } catch (e) {
+    if (PosError.is(e)) throw e;
+    throw new PosError('NOT_FOUND', 'Le fichier du dossier est introuvable ou illisible.', { path, message: e instanceof Error ? e.message : String(e) });
+  }
+  const notDossier = (e: unknown) => (PosError.is(e) && e.code === 'WORKSPACE_INVALID' ? new PosError('VALIDATION', NOT_A_DOSSIER, { path, detail: e.message }) : e);
+  if (header === null) {
+    try {
+      return { reader: StreamZipReader.open(path), source: null, encrypted: false };
+    } catch (e) {
+      throw notDossier(e);
+    }
+  }
+  if (header.kind !== 'dossier') {
+    throw new PosError('VALIDATION', 'Ce fichier chiffré n’est pas le dossier d’un projet (sauvegarde, export, coffre ou journal chiffré) : rien n’a été lu.', { path, kind: header.kind });
+  }
+  const source = await PosencReader.open(path, password !== undefined ? { password } : {});
+  try {
+    return { reader: StreamZipReader.fromSource(path, source), source, encrypted: true };
+  } catch (e) {
+    source.close();
+    throw notDossier(e);
+  }
+}
+
+/**
+ * Relecture d'un dossier exporté (s36a2) : déchiffre s'il le faut, contrôle chaque pièce contre l'empreinte de `dossier.json`
+ * (`readDossierManifest`, `checkDossierPieces` : règles pures du noyau), et écrit au choix une copie (`.zip` déchiffré ou dossier
+ * extrait). Jamais d'écriture dans un espace ; jamais un lien suivi ; rien de partiel (temporaire exclusif puis renommage).
+ */
+export async function verifyProjectDossier(run: DossierCheckRun): Promise<ProjectDossierCheck> {
+  const { ctl } = run;
+  const progress = (phase: string, doneBytes: number, totalBytes: number, currentEntry: string | null) => ctl.onProgress?.({ phase, doneBytes, totalBytes, currentEntry });
+  progress(DOSSIER_CHECK_PHASES.open, 0, 0, null);
+  const path = requireAbsolute(run.path, 'C:\\Users\\vous\\Documents\\dossier.posdossier');
+  const st = lstatOrNull(path);
+  if (!st) throw new PosError('NOT_FOUND', 'Le fichier du dossier est introuvable.', { path });
+  if (st.isSymbolicLink()) throw new PosError('VALIDATION', 'Le fichier choisi est un lien : il n’est jamais suivi. Choisissez le fichier du dossier lui-même. Rien n’a été lu.', { path });
+  if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin choisi n’est pas un fichier : choisissez le fichier du dossier (.posdossier ou .zip).', { path });
+
+  const opened = await openDossier(path, run.password);
+  try {
+    const { reader, source, encrypted } = opened;
+    // Destination contrôlée avant toute écriture (le mot de passe est déjà éprouvé par la lecture du répertoire de l'archive).
+    let zipTarget: ExportTarget | null = null;
+    let dirTarget: { path: string; existed: boolean } | null = null;
+    if (run.output?.kind === 'zip') {
+      if (!encrypted) throw new PosError('VALIDATION', 'Ce dossier est déjà une archive en clair : extrayez-le dans un dossier, ou vérifiez-le sans copie.', { path });
+      if (!basename(run.output.destination).toLowerCase().endsWith('.zip')) {
+        throw new PosError('VALIDATION', 'La copie déchiffrée est une archive ZIP en clair : choisissez un nom en « .zip ».', { path: run.output.destination });
+      }
+      zipTarget = prepareExportTarget(run.output.destination, { workspaceDir: run.workspaceDir, overwrite: run.output.overwrite, what: 'La copie du dossier', example: 'C:\\Users\\vous\\Documents\\dossier.zip' });
+      refuseInsideAnyWorkspace(zipTarget.path);
+    } else if (run.output?.kind === 'directory') {
+      dirTarget = prepareDirectoryTarget(run.output.destination, run.workspaceDir);
+    }
+
+    // Noms d'entrée : règle des noms du dossier (`isDossierEntryName`), sans doublon ; sinon rien n'est écrit.
+    const names = reader.entries.map((x) => x.name);
+    if (names.some((n) => !isDossierEntryName(n)) || new Set(names).size !== names.length) {
+      throw new PosError('VALIDATION', 'Le dossier de ce projet est endommagé ou non conforme (nom d’entrée refusé) : rien n’a été écrit.', { path });
+    }
+    const dataEntry = reader.find(DOSSIER_ENTRIES.data);
+    if (!dataEntry) throw new PosError('VALIDATION', NOT_A_DOSSIER, { path });
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse((await reader.readSmall(dataEntry)).toString('utf8'));
+    } catch (e) {
+      if (PosError.is(e) && e.code !== 'WORKSPACE_INVALID') throw e;
+      throw new PosError('VALIDATION', 'Le dossier de ce projet est endommagé ou non conforme (données du dossier illisibles) : rien n’a été écrit.', { path });
+    }
+    const manifest = readDossierManifest(parsed);
+    const expectedEntries = new Set(manifest.expected.map((p) => p.entry));
+    const unexpected = unexpectedDossierEntries(names, manifest);
+    const fixed = reader.entries.filter((x) => (Object.values(DOSSIER_ENTRIES) as string[]).includes(x.name));
+    const pieceEntries = reader.entries.filter((x) => expectedEntries.has(x.name));
+    const totalBytes = pieceEntries.reduce((n, x) => n + x.size, 0);
+    let doneBytes = 0;
+    const found = new Map<string, string | null>();
+
+    /** Lit une entrée en flux : empreinte, et copie dans `file` s'il est donné. `null` : contenu illisible (somme, taille). */
+    const readOne = async (entry: StreamZipEntry, file: string | null): Promise<string | null> => {
+      throwIfAborted(ctl);
+      const hash = createHash('sha256');
+      const fd = file !== null ? openSync(file, 'wx') : null;
+      try {
+        await reader.readEntry(
+          entry,
+          (c) => {
+            hash.update(c);
+            if (fd !== null) {
+              let w = 0;
+              while (w < c.length) w += writeSync(fd, c, w, c.length - w);
+            }
+            if (expectedEntries.has(entry.name)) {
+              doneBytes += c.length;
+              progress(DOSSIER_CHECK_PHASES.pieces, doneBytes, totalBytes, entry.name);
+            }
+          },
+          ctl.signal,
+        );
+        if (fd !== null) fsyncSync(fd);
+        return hash.digest('hex');
+      } catch (e) {
+        if ((e as { name?: string }).name === 'AbortError' || ctl.signal?.aborted) throw cancelledError();
+        // Somme de contrôle ou taille fausses : l'entrée est altérée (copie partielle retirée) ; tout autre échec remonte.
+        if (PosError.is(e) && e.code === 'WORKSPACE_INVALID') {
+          if (fd !== null) {
+            closeSync(fd);
+            rmSync(file!, { force: true });
+            return null;
+          }
+          return null;
+        }
+        throw e;
+      } finally {
+        if (fd !== null) {
+          try {
+            closeSync(fd);
+          } catch {
+            // Déjà fermé après une entrée altérée.
+          }
+        }
+      }
+    };
+
+    progress(DOSSIER_CHECK_PHASES.pieces, 0, totalBytes, null);
+    if (dirTarget !== null) {
+      // Dossier extrait : temporaire exclusif à côté de la destination, renommé à la fin ; retiré en cas d'erreur ou d'annulation.
+      const temp = `${dirTarget.path}.${randomUUID()}${TEMP_SUFFIX}`;
+      mkdirSync(temp);
+      try {
+        for (const entry of [...fixed, ...pieceEntries]) {
+          const file = join(temp, ...entry.name.split('/'));
+          mkdirSync(dirname(file), { recursive: true });
+          const digest = await readOne(entry, file);
+          if (expectedEntries.has(entry.name)) found.set(entry.name, digest);
+          else if (digest === null) throw new PosError('VALIDATION', `Le dossier de ce projet est endommagé (« ${entry.name} » illisible) : rien n’a été écrit.`, { entry: entry.name });
+          await yieldToLoop();
+        }
+        throwIfAborted(ctl);
+        if (dirTarget.existed) rmdirSync(dirTarget.path);
+        renameSync(temp, dirTarget.path);
+      } catch (e) {
+        rmSync(temp, { recursive: true, force: true });
+        throw e;
+      }
+    } else {
+      for (const entry of pieceEntries) {
+        found.set(entry.name, await readOne(entry, null));
+        await yieldToLoop();
+      }
+      throwIfAborted(ctl);
+    }
+
+    let output: ProjectDossierCheck['output'] = null;
+    if (zipTarget !== null && source !== null) {
+      // Copie déchiffrée : le texte de l'enveloppe, octet pour octet, écrit en flux (temporaire exclusif puis renommage).
+      progress(DOSSIER_CHECK_PHASES.write, 0, source.size, null);
+      const written = await streamExportFile(zipTarget, 'La copie déchiffrée du dossier n’a pas pu être écrite.', async (temp) => {
+        const fd = openSync(temp, 'wx');
+        try {
+          let done = 0;
+          for (const c of source.chunks(0, source.size)) {
+            let w = 0;
+            while (w < c.length) w += writeSync(fd, c, w, c.length - w);
+            done += c.length;
+            progress(DOSSIER_CHECK_PHASES.write, done, source.size, null);
+            await yieldToLoop();
+            throwIfAborted(ctl);
+          }
+          fsyncSync(fd);
+        } finally {
+          closeSync(fd);
+        }
+      });
+      output = { kind: 'zip', path: written.path };
+    } else if (dirTarget !== null) {
+      output = { kind: 'directory', path: dirTarget.path };
+    }
+
+    const checked = checkDossierPieces(manifest.expected, found);
+    const problems = checked.lines.filter((l) => l.state !== 'conforming');
+    return {
+      path,
+      encrypted,
+      project: manifest.project,
+      generatedAt: manifest.generatedAt,
+      generatedBy: manifest.generatedBy,
+      appVersion: manifest.appVersion,
+      counts: { ...checked.counts, notCopied: manifest.notCopied, unexpected: unexpected.length },
+      summary: dossierCheckText(checked.counts),
+      problems: problems.slice(0, CHECK_PROBLEMS_MAX).map((l) => ({ entry: l.entry, label: l.label, state: l.state as 'altered' | 'missing' })),
+      total: problems.length,
+      output,
+      index: dirTarget !== null && reader.find(DOSSIER_ENTRIES.index) ? join(dirTarget.path, DOSSIER_ENTRIES.index) : null,
+    };
+  } finally {
+    opened.reader.close();
+  }
 }
