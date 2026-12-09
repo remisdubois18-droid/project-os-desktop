@@ -59,12 +59,17 @@ restauration et après relance.
 
 - **Pièces** : `requiredFiles` (tables `document_versions`, `document_template_versions`), sans copie.
 - **Pièce exclue de la sauvegarde** : `excludedDocuments` (`archive.ts`, rendue exportée, rien d'autre ne change).
-- **Présence** : `folderHoldsDocument` (lecture seule). Quand elle répond « non », le fichier neuf distingue l'absence prouvée
-  (ENOENT, ENOTDIR, lien, pas un fichier : `missing`) d'une lecture impossible (accès refusé, entrée-sortie : `unverified`).
-- **Empreinte** : `sha256File` (lecture en flux, fichier entier).
-- **Calcul** : `src/backend/workspace/shared-documents-diagnostic.ts` (neuf). Il n'importe directement aucun module
-  (`src/backend/modules/**`). Transitivement, il importe `station-folder.ts`, qui importe `probeFolder` : c'est l'import imposé par
-  la consigne (`folderHoldsDocument`). `lint:boundaries` est conforme.
+- **Chemin d'une pièce** : `resolveDocumentPath` (fonction unique), après `attachDocumentsFolder(db, dossier)` ; le rattachement
+  d'avant est remis à la fin (relance 1, R1).
+- **État d'une pièce** (relance 1, R1, R4, R5) :
+  - dossiers en chemin par `lstatOrNull` : `null` → « introuvable » ; exception → « non vérifiée » ; lien ou jonction → « non vérifiée » ;
+  - la pièce par `fileStateOf` (taille comprise) : `missing` → « introuvable » ; `inaccessible` (lien, pas un fichier, accès refusé) →
+    « non vérifiée » ; `modified` (autre taille) → « autre contenu », sans lire le fichier ; `available` → empreinte.
+  - `folderHoldsDocument` n'est plus appelée : elle ne rend qu'un booléen, et ce classement le remplace.
+- **Empreinte** : `sha256File` (lecture en flux, fichier entier), seulement à taille égale.
+- **Calcul** : `src/backend/workspace/shared-documents-diagnostic.ts` (neuf). Il n'importe aucun module (`src/backend/modules/**`),
+  ni directement ni par `station-folder.ts` (plus importé depuis la relance 1). `lint:boundaries` est conforme.
+- **Pause** : la boucle rend la main toutes les 16 pièces par `pause`, que `archive.ts` fournit (`yieldToLoop`).
 - **Place dans `restoreArchive`** : après la vérification, la garde de la copie et `makeCopy`, **avant** le manifeste de l'espace et le
   renommage final. La base de la préparation est ouverte en lecture et fermée avant les renommages. Une annulation ou un échec passe
   par le nettoyage existant.
@@ -141,7 +146,8 @@ Un agent en lecture seule a relu le code et la consigne, sans mes conclusions. A
 
 a. **Diagnostic informatif seulement** (lecture de la coordination) : il ne refuse rien et ne change rien à ce qui est restauré.
 b. **Copie toujours refusée** avec des documents dans le dossier partagé (D-44), avant comme après.
-c. **Empreinte complète** : chaque pièce du partage est lue en entier. Progression en octets ; annulation possible entre deux pièces.
+c. **Empreinte complète** : chaque pièce du partage de la taille enregistrée est lue en entier ; une autre taille vaut « autre
+   contenu » sans lecture (relance 1, R4). Progression en octets, pièce par pièce ; annulation possible entre deux pièces.
 d. **Lecture impossible = « non vérifiée »**, jamais un échec. Cela vaut aussi pour un dossier déjà réglé mais injoignable : la
    restauration se fait, comme avant cette tranche, et toutes ses pièces sont « non vérifiées ».
 e. **Liste bornée à 50 lignes**, triée par projet, référence, titre, version, avec les modèles (portée espace) en dernier, sous la forme
@@ -151,13 +157,19 @@ g. **Lignes 2 et 3 masquées** quand la sauvegarde contient tous ses documents :
    pas de sens pour un espace sans dossier partagé.
 h. **Forme de la ligne** : « Projet — Titre (Référence), version N : état ». La référence est ajoutée entre parenthèses à l'exemple de
    la consigne, pour distinguer deux documents de même titre.
+i. **Lien ou jonction** sur le chemin d'une pièce, ou pièce qui est un lien : « non vérifiée » (un fichier existe peut-être derrière ;
+   Project OS ne suit jamais un lien). Relance 1, R5.
+j. **Conduite à l'écran selon l'état** (relance 1, R2) : « non vérifiée », rétablir l'accès au dossier partagé ; « introuvable » ou
+   « autre contenu », demander la restauration au responsable du partage ; les deux phrases si les deux sortes sont présentes.
 
 ## Étude EXT-B4 — restauration du partage par la DSI à une autre date
 
 **Ce que la sauvegarde garde déjà.**
 - Dans l'instantané de la base (clé `documents_hors_sauvegarde`, couverte par l'empreinte du manifeste) : la liste exacte des chemins
   des pièces non incluses.
-- Pour chaque version de document ou de modèle : son empreinte SHA-256 et sa taille, dans des tables immuables.
+- Pour chaque version de document ou de modèle : son empreinte SHA-256 et sa taille. Les versions de documents et les versions
+  **publiées** de modèles sont immuables (déclencheurs). Un **brouillon** de modèle ne l'est pas : `discardTemplateDraft` retire sa
+  ligne et son fichier.
 - Ces données suffisent à dire, pièce par pièce, si le fichier rendu par la DSI est exactement celui qu'enregistre la base.
 
 **Ce que le diagnostic dit après une restauration du partage à une autre date.**
@@ -166,6 +178,9 @@ h. **Forme de la ligne** : « Projet — Titre (Référence), version N : état 
 - Partage **plus récent** : toutes les versions de la sauvegarde sont « présentes ». Les fichiers en plus (versions créées après) sont
   ignorés ; ils ne sont pas des pièces de cet espace restauré.
 - Fichier remplacé par une autre version de même nom : « autre contenu que la version enregistrée ».
+- Exception : un brouillon de modèle abandonné **après** la sauvegarde de l'espace a perdu son fichier dans le partage, alors que la
+  base restaurée le décrit encore. Il est dit « introuvable » même si le partage est complet : « toutes présentes » ne vaut que pour
+  les versions immuables.
 - Le diagnostic dit donc ce qui manque ; il ne dit pas de quelle date la DSI doit repartir.
 
 **Ce qui manque.**
@@ -178,17 +193,32 @@ h. **Forme de la ligne** : « Projet — Titre (Référence), version N : état 
 **Recommandation.**
 1. D'abord, rejouer le diagnostic à la demande sur un espace ouvert (X-B2). Il réutilise le calcul de cette tranche sans le changer :
    même fichier, entrée = base ouverte, dossier réglé.
-2. Ensuite, inscrire dans le résumé de la sauvegarde la date de la version la plus récente rangée dans le partage. L'écran pourrait
-   alors dire « demandez une restauration du partage datée du … ou plus récente ». Cela demande une décision sur le manifeste, qui ne
-   change pas ici.
+2. Ensuite, dire à l'écran la date à partir de laquelle la DSI doit repartir : « demandez une restauration du partage datée du … ou plus
+   récente ». Cette date se calcule à la restauration, sans toucher au manifeste : date de création de la version exclue la plus
+   récente, lue dans l'instantané (`created_at` des versions), bornée par `manifest.createdAt`.
 3. L'archive autonome reste à trancher par le propriétaire (Q9).
 
 ## Passages demandés à la coordination
 
-- Aucun passage de code. Aucun essai existant n'est devenu faux : les suites complètes et les e2e voisins sont verts.
+- **`docs/CONTRACTS.md` § 8** : poser la ligne proposée à « Contrat et migration ».
+- **Registre CH-344** (`docs/chantiers/controle/REGISTRE_RESPONSABILITES.md`) : inscrire comme tenus par x-b1 :
+  - `src/backend/workspace/shared-documents-diagnostic.ts` (neuf : calcul du diagnostic) ;
+  - `src/renderer/features/backup/RestoreDiagnostic.tsx` (neuf) et `src/renderer/features/backup/restore-diagnostic.css` (neuf) ;
+  - `excludedDocuments` exporté dans `src/backend/modules/backup/archive.ts` ;
+  - `RestoredWorkspace`, extrait dans `src/renderer/features/backup/RestoreBackupDialog.tsx` (corps de l'écran « Espace restauré »).
+- **Aide commune `columnsOf`** (`src/backend/workspace/integrity.ts:48`, non exportée ; fichier en lecture seule pour x-b1). Le calcul
+  ne la recopie plus : il ne lit les libellés que des tables dont `requiredFiles` a rendu des pièces, où `items`, `projects` et
+  `document_templates.name` existent toujours. Aucun passage n'est donc nécessaire ; si un futur calcul en a besoin, l'exporter.
+- Aucun essai existant n'est devenu faux : les suites complètes et les e2e voisins sont verts (voir « Relance 1 »).
 - **Observation, zone SD (interdite).** Partage injoignable, la liste des versions du document affiche « fichier altéré » pour chaque
   version, alors que le fichier est seulement injoignable. Vu dans l'e2e ; non corrigé ici. Fichiers à voir par le responsable SD :
   `src/renderer/features/documents/**` et l'état de version rendu par `documents/service.ts`.
+
+## Points ouverts, hors tranche
+
+- **Même PC, dossier réglé pour cet espace, sauvegarde sans liste exclue.** Le diagnostic dit « N pièces restaurées depuis la
+  sauvegarde ». Pourtant, l'ouverture (`workspace/manager.ts`, environ l. 286-292) rattache le dossier réglé, et les pièces sont alors
+  lues dans le partage, pas dans l'espace restauré. Vu en relecture par la coordination ; non corrigé ici, comme demandé.
 
 ## Phrases du guide pour la coordination
 
@@ -205,7 +235,9 @@ Aucune question nouvelle. Q9 reste ouverte : restaurer quand le partage est indi
 - « Non vérifiée » est provoquée par une erreur simulée (EIO à l'empreinte, EACCES à l'examen) : les essais tournent en root, qui lit
   tout.
 - La partie « compte limité » de EXT-B5 est hors V1 (D-291 Q25).
-- L'annulation est prise en compte entre deux pièces : une très grosse pièce sur un partage lent se lit jusqu'au bout avant l'arrêt.
+- L'annulation est prise en compte entre deux pièces. La progression avance pièce par pièce : une grosse pièce la fige pendant sa
+  lecture, et elle se lit jusqu'au bout avant l'arrêt.
+- Un brouillon de modèle abandonné après la sauvegarde est dit « introuvable » (voir l'étude EXT-B4).
 - Une pièce `absentOk` (espace du point, équipe) est comptée « restaurée » sans être dans l'archive : cas hors V1.
 
 ## Commits
