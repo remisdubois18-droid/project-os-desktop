@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(join(__dirname, '../..', path), 'utf8').replace(/\n> /g, '\n').replace(/\s+/g, ' ');
-const PHRASE = 'contient aussi les réponses brutes d’un sondage anonyme encore ouvert et les demandes de congé (dates, sans motif) ; un export n’en contient pas.';
+const PHRASE = 'contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes privées des réunions ; un export n’en contient pas.';
 
 describe('écran de sauvegarde : ce que la sauvegarde complète garde et qu’un export ne contient pas', () => {
   it('la phrase est dans la carte « Sauvegarder cet espace », avant le bouton de création', () => {

@@ -20,6 +20,7 @@ import { simpleMethod } from '../../src/core/methods/builtin/simple';
 
 vi.mock('../../src/renderer/features/registry', () => ({
   meetingPanels: () => [],
+  meetingPreparationPanels: () => [],
 }));
 
 // Harnais SSR : `window` sans pont ni stockage (hasBridge() → false ; copies de secours illisibles → absentes).

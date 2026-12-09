@@ -150,10 +150,10 @@ describe('délégataires prévus par la méthode (M1) et relevé A+', () => {
 
 describe('textes exacts', () => {
   it('ligne de l’écran et état, dit une seule fois (relance 1, C8)', () => {
-    expect(absenceLineText(absence())).toBe('Marie Martin absente du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant »)');
-    expect(absenceLineText(absence({ delegates: [] }))).toBe('Marie Martin absente du 10/12 au 20/12 — aucun délégataire prévu par la méthode pour ce rôle');
+    expect(absenceLineText(absence())).toBe('absence de Marie Martin du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant »)');
+    expect(absenceLineText(absence({ delegates: [] }))).toBe('absence de Marie Martin du 10/12 au 20/12 — aucun délégataire prévu par la méthode pour ce rôle');
     expect(absenceLineText(absence({ delegates: [{ roleKey: 'adjoint', label: 'Adjoint', person: null, accountId: null }, { roleKey: 'suppleant', label: 'Suppléant', person: 'Luc Petit', accountId: null }] }))).toBe(
-      'Marie Martin absente du 10/12 au 20/12 — délégataires prévus : « Adjoint » (non attribué), Luc Petit (« Suppléant »)',
+      'absence de Marie Martin du 10/12 au 20/12 — délégataires prévus : « Adjoint » (non attribué), Luc Petit (« Suppléant »)',
     );
     expect(absenceStateText(absence(), 'withdrawn')).toBe('Retirée');
     expect(absenceStateText(absence(), 'stale')).toBe('Sans effet (Marie Martin ne tient plus ce rôle)');
@@ -165,7 +165,7 @@ describe('textes exacts', () => {
   });
   it('année différente : les dates sont écrites en entier', () => {
     expect(absenceLineText(absence({ from: '2026-12-28', to: '2027-01-05', delegates: [] }))).toBe(
-      'Marie Martin absente du 28/12/2026 au 05/01/2027 — aucun délégataire prévu par la méthode pour ce rôle',
+      'absence de Marie Martin du 28/12/2026 au 05/01/2027 — aucun délégataire prévu par la méthode pour ce rôle',
     );
   });
   it('historique : déclarée, retirée ; valeur de la trace = l’absence entière', () => {
@@ -183,15 +183,15 @@ describe('textes exacts', () => {
   });
   it('note d’approbation : qui peut décider à la place du titulaire absent', () => {
     const base = { id: 'abs-1', from: '2026-12-10', to: '2026-12-20', holder: 'Marie Martin' };
-    expect(holderAbsenceText({ ...base, delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }] })).toBe('Marie Martin est absente du 10/12 au 20/12 : Luc Petit peut décider à sa place.');
+    expect(holderAbsenceText({ ...base, delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }] })).toBe('Absence de Marie Martin du 10/12 au 20/12 : Luc Petit peut décider à sa place.');
     expect(
       holderAbsenceText({ ...base, delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }, { key: 'adjoint', label: 'Adjoint', person: 'Paul Durand' }] }),
-    ).toBe('Marie Martin est absente du 10/12 au 20/12 : Luc Petit ou Paul Durand peuvent décider à sa place.');
+    ).toBe('Absence de Marie Martin du 10/12 au 20/12 : Luc Petit ou Paul Durand peuvent décider à sa place.');
     expect(holderAbsenceText({ ...base, delegates: [{ key: 'suppleant', label: 'Suppléant', person: null }] })).toBe(
-      'Marie Martin est absente du 10/12 au 20/12 : aucun délégataire prévu n’était nommé quand l’absence a été déclarée.',
+      'Absence de Marie Martin du 10/12 au 20/12 : aucun délégataire prévu n’était nommé quand l’absence a été déclarée.',
     );
     // Jalon sans délégataire alors qu'un autre jalon du même rôle en prévoit : la phrase parle du jalon, jamais du rôle (C5).
-    expect(holderAbsenceText({ ...base, delegates: [] })).toBe('Marie Martin est absente du 10/12 au 20/12 : la méthode ne prévoit aucun délégataire pour ce jalon.');
+    expect(holderAbsenceText({ ...base, delegates: [] })).toBe('Absence de Marie Martin du 10/12 au 20/12 : la méthode ne prévoit aucun délégataire pour ce jalon.');
   });
   it('note : délégataire changé depuis la déclaration, dit à part (C5)', () => {
     const rec = [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }];

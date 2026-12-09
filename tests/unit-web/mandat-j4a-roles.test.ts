@@ -3,7 +3,7 @@
  * - « Rôles du projet » : bouton « Absence du titulaire… » sur la ligne d'un rôle attribué, absences listées (en vigueur, à venir,
  *   passées, retirées) avec « Retirer » ; sans droit d'écrire : lecture seule, sans bouton ;
  * - fenêtre de saisie : deux dates, « Enregistrer », refus dit dans la fenêtre (règle unique du noyau, début après fin) ;
- * - `ApprovalNote` pendant l'absence : « Marie Martin est absente du … au … : Luc Petit peut décider à sa place » ;
+ * - `ApprovalNote` pendant l'absence : « Absence de Marie Martin du … au … : Luc Petit peut décider à sa place » ;
  * - sans absence : rendu identique à celui de la base, au caractère près (relevé sur `1362d06f`).
  * Le geste complet dans l'application assemblée : `tests/e2e/mandat-j4a-absence.spec.ts`.
  */
@@ -113,11 +113,11 @@ describe('« Rôles du projet » : absence du titulaire', () => {
       allow(),
     );
     const t = text(html);
-    expect(t).toContain('En vigueur : Marie Martin absente du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant »)');
-    expect(t).toContain('À venir : Marie Martin absente du 01/02 au 03/02 — aucun délégataire prévu par la méthode pour ce rôle');
-    expect(t).toContain('Passée : Marie Martin absente du 02/11 au 04/11 — délégataire prévu : Luc Petit (« Suppléant »)');
+    expect(t).toContain('En vigueur : absence de Marie Martin du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant »)');
+    expect(t).toContain('À venir : absence de Marie Martin du 01/02 au 03/02 — aucun délégataire prévu par la méthode pour ce rôle');
+    expect(t).toContain('Passée : absence de Marie Martin du 02/11 au 04/11 — délégataire prévu : Luc Petit (« Suppléant »)');
     // État dit une seule fois (relance 1, C8).
-    expect(t).toContain('Retirée : Marie Martin absente du 01/12 au 02/12 — délégataire prévu : Luc Petit (« Suppléant »)');
+    expect(t).toContain('Retirée : absence de Marie Martin du 01/12 au 02/12 — délégataire prévu : Luc Petit (« Suppléant »)');
     expect(t).not.toContain('absence retirée');
     expect(html.match(/data-role-absence-withdraw="a\d"/g)).toEqual(['data-role-absence-withdraw="a1"', 'data-role-absence-withdraw="a2"', 'data-role-absence-withdraw="a3"']);
     expect(html).toContain('aria-label="Retirer l’absence de Marie Martin du 10/12 au 20/12"');
@@ -126,7 +126,7 @@ describe('« Rôles du projet » : absence du titulaire', () => {
   it('sans droit d’écrire (ou projet archivé) : absences lues, aucun bouton', () => {
     for (const [can, status] of [[allow('phases.assignRole'), 'active'], [allow(), 'archived']] as const) {
       const html = rolesHtml(roles([abs('a2', '2026-12-10', '2026-12-20', 'current')]), can, status);
-      expect(text(html)).toContain('En vigueur : Marie Martin absente du 10/12 au 20/12');
+      expect(text(html)).toContain('En vigueur : absence de Marie Martin du 10/12 au 20/12');
       expect(html).not.toContain('data-role-absence="open"');
       expect(html).not.toContain('data-role-absence-withdraw');
       expect(html).not.toContain('<button');
@@ -183,7 +183,7 @@ describe('note d’approbation pendant l’absence du titulaire', () => {
       }),
     );
     expect(html).toContain('data-approval="holder-absence"');
-    expect(text(html)).toContain('Marie Martin est absente du 10/12 au 20/12 : Luc Petit peut décider à sa place.');
+    expect(text(html)).toContain('Absence de Marie Martin du 10/12 au 20/12 : Luc Petit peut décider à sa place.');
     expect(text(html)).not.toContain('Depuis la déclaration');
   });
   it('une seule source (C5) : le Suppléant a changé depuis la déclaration — la note cite Luc, relevé, et dit le changement', () => {

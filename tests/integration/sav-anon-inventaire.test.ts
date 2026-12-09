@@ -55,7 +55,7 @@ const TABLES_FIGEES = [
   'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
   'extension_versions', 'extensions', 'finance_capacities', 'hosting_local_point', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
-  'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'method_draft_archive',
+  'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_private_notes', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'method_draft_archive',
   'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_distinct',
   'portfolio_capacities', 'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'projects', 'proposals',
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
@@ -87,6 +87,7 @@ const HORS_EXPORT: Record<string, string> = {
   survey_ballot_answers: 'réponses brutes d’un sondage anonyme encore ouvert (SONDAGES D2 ; réponse du propriétaire D-260 : « Garder et prévenir »)',
   survey_ballot_counts: 'nombre de bulletins d’un sondage anonyme encore ouvert (SONDAGES D2)',
   workcal_leave_requests: 'demandes de congé, dates sans motif (BAO-27 D1 ; réponse du propriétaire D-260 : « Garder et le dire »)',
+  meeting_private_notes: 'notes privées de l’animateur, propres au poste (r3-avant, D-299) ; la sauvegarde complète les garde',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };
@@ -333,6 +334,15 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   resources_known_people: {
     person_id: PERSONNE,
   },
+  // r3-avant (RD-1a) : `access_link` est retiré de l'export anonymisé (`WITHHELD_COLUMNS`), sans entrée ici.
+  meeting_details: {
+    meeting_id: ID,
+    project_id: ID,
+    meeting_type: technique('type de la réunion, clé de la méthode'),
+    general_notes: libre('notes générales de la réunion, saisies'),
+    updated_at: DATE,
+    modality: technique('modalité de la réunion : en salle, à distance ou hybride'),
+  },
   resources_rates: {
     person_id: PERSONNE,
     currency: technique('devise du taux (le montant est retiré)'),
@@ -385,6 +395,9 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     source: limite('source d’un visa reçu (« courriel du 3 mars »), texte libre : noms connus et adresses remplacés ; un nom inconnu reste'),
     inscribed: ETAT,
     given_at: DATE,
+    // j4b (D-298, D-301) : rôle tenu au moment du visa, et date déclarée d'un visa reçu.
+    given_as: limite('relevé JSON du rôle au moment du visa (D-298) : libellés de rôles, nom du titulaire absent et dates d’absence ; noms connus remplacés par le passage général ; un nom de titulaire écrit seulement dans les rôles du projet (role_assignments, non relevés) resterait'),
+    received_on: DATE,
   },
   survey_responses: {
     id: ID,
