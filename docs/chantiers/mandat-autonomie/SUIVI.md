@@ -328,6 +328,30 @@ Cadrage en lecture seule sur `3a8b4169a` (réunions ; restauration et export ; s
 
 **Suites ouvertes de la vague 6** : numéros de ligne de `profiles.ts` pour `recordings.*` non recalés (repères indicatifs, EQUIPE-DROITS) ; trois « lien introuvable » du guide 04 (exemples en code, depuis EDITEUR du 2026-11-19) ; capture c05 changée ; questions au propriétaire à grouper : RD-4a (effacer un compte rendu publié), transcription automatique à la clôture (R-31), rôle d'aujourd'hui sur un avis passé (s24a), Q-S05 et Q-S05-b. Prochaines tranches : S36-a, J4 (S04-b, S04-c, D-297), R-2, suites du Studio (D1 à D4), RD-0e.
 
+### Vague 7 : inscrite le 2026-12-09 (CH-350 à CH-354)
+
+Cadrage en lecture seule sur `0ff51043f` (quatre lectures indépendantes), versé sous `cadrage/v7-{s36a,j4,reunions,studio}.md`.
+Réponses du propriétaire du 2026-12-09 : **D-298** (rôle au moment du visa ; coût relevé après la réponse : migration du circuit
+de visa, tranche L), **D-299** (note de réunion privée), **D-300** (clôture : transcription et brouillon proposés en un clic),
+**D-301** (date déclarée d'un visa reçu), **D-302** (dossier chiffré par défaut, en clair au choix), **D-303** (dossier : tout le
+projet, partage compris, sans son, transcriptions ni notes privées), **D-304** (test du micro sans accord). Lecture de la
+coordination pour Q-S05-b : ouvrir au Studio les comparaisons de nombres déjà prises en charge par le format (réversible) ;
+Q-S05 gardée (aucune lecture des montants du module Budget).
+
+| Tranche | Geste du chef de projet | Taille |
+|---|---|---|
+| s36a1 | Exporter le dossier complet d'un projet (index lisible, JSON, journal, toutes les versions et pièces), chiffré par défaut ou en clair après un avertissement (S36-a) | M+ |
+| j4a | Déclarer l'absence datée du titulaire d'un rôle ; lire le délégataire prévu par la méthode (S04-b) | M |
+| studio-suites | Écrire au Studio une règle qui compare un nombre ; ajouter le type « Réunion » d'un clic ; pluriel proposé (D1 à D3 de s05) | M |
+| r2-seance | Repères de séance posés par la console et retirables ; intervenant et « Propos non recueillis » dans le compte rendu (RD-2c, RD-4f) | L |
+| r3-micro | Tester le micro avant la séance, sans accord, sans rien enregistrer (RD-1b, partie micro) | M |
+
+**Vague 7 bis** (après l'intégration) : j4b (visa par délégation lu par le jalon, rôle au moment du visa, date déclarée ;
+D-297, D-298, D-301 ; migration du circuit de visa ; L) ; decision-motif (D4, après j4a) ; r2-source (source exacte d'une
+proposition, suivi du traitement à la clôture ; RD-3c, RD-3a, D-300 ; après r2-seance) ; r3-avant (modalité et lien, bloc
+« Avant la séance », notes privées ; RD-1a, RD-1b, RD-2g, D-299 ; après r2-seance et r3-micro) ; s36a2 (relecture d'un dossier
+chiffré, pièces jointes, raccourci). **Plus tard** : RD-0e et RD-4g (après r3-micro).
+
 ### Questions au propriétaire (arbitrages indispensables)
 
 **Réponses du 2026-12-07 (D-289)** : Q1 « Modifs ciblées » ; Q3 « Refus et nommer » ; Q6 « Oui, si partagé » ; Q4 : « il faut que tout soit possible depuis le poste, l'outil est que pour le chef de projet dans sa V1 donc pas de serveur ou autre tout doit être intégré et disponible depuis un poste windows » → V1 sur un seul poste Windows, sans serveur ; salle à distance avec invités par Internet et exigences d'équipe : hors V1. Q2, Q5, Q7 à Q12 : ouvertes.
