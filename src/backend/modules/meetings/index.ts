@@ -108,7 +108,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.setMinutesMode': (p) => m().setMinutesMode(p),
     'meetings.setSpokenMark': (p) => m().setSpokenMark(p),
     'meetings.minutesSource': (p) => m().minutesSource(p.meetingId),
-    'meetings.generateMinutes': (p) => m().generateMinutes(p.meetingId),
+    'meetings.generateMinutes': (p) => m().generateMinutes(p.meetingId, p),
     'meetings.saveMinutesDraft': (p) => m().saveMinutesDraft(p),
     'meetings.publishMinutes': (p) => m().publishMinutes(p.meetingId, p.reason),
     'meetings.exportMinutes': (p) => exportMinutes(ctx, p),
