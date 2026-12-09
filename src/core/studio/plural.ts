@@ -3,11 +3,16 @@
  * seulement : le Studio la met dans « Libellé au pluriel », la personne la corrige si besoin ; elle ne s'applique jamais à un type
  * existant. Règles du français courant, sans dictionnaire : les mots avant la première préposition prennent la marque du pluriel
  * (« Ligne budgétaire » → « Lignes budgétaires », « Demande de changement » → « Demandes de changement ») ; chaque partie d'un mot
- * composé à trait d'union aussi (« Procès-verbal » → « Procès-verbaux ») ; un sigle en capitales et un nombre ne changent pas.
+ * composé à trait d'union aussi (« Procès-verbal » → « Procès-verbaux »), sauf un préfixe invariable (« Avant-projet » →
+ * « Avant-projets ») ; un sigle en capitales, un nombre, « et », « ou » ne changent pas.
  */
 
 /** Mots après lesquels le reste du libellé ne change pas (complément du nom). */
-const PREPOSITIONS = new Set(['de', 'du', 'des', 'à', 'au', 'aux', 'en', 'pour', 'sur', 'par', 'avec', 'sans', 'entre', 'chez', 'sous', 'contre', 'vers', 'et', 'ou']);
+const PREPOSITIONS = new Set(['de', 'du', 'des', 'à', 'au', 'aux', 'en', 'pour', 'sur', 'par', 'avec', 'sans', 'entre', 'chez', 'sous', 'contre', 'vers']);
+/** Conjonctions : inchangées, les mots qui suivent restent au pluriel (« Questions et réponses »). */
+const CONJUNCTIONS = new Set(['et', 'ou']);
+/** Premières parties invariables d'un mot composé (« Avant-projets », « Contre-propositions », « Pré-études »). */
+const INVARIABLE_PREFIXES = new Set(['avant', 'arrière', 'après', 'contre', 'sous', 'sur', 'auto', 'anti', 'pré', 'post', 'pro', 'ex', 'non', 'demi', 'semi', 'mini', 'maxi', 'mi', 'vice', 'extra', 'inter', 'intra', 'multi', 'para', 'quasi', 'super', 'ultra', 'néo', 'co', 'micro', 'macro', 'méta', 'télé', 'trans', 'hors', 'sans', 'grand']);
 /** Exceptions de « -al » : pluriel en « -als ». */
 const AL_S = new Set(['bal', 'cal', 'carnaval', 'chacal', 'festival', 'récital', 'régal', 'val', 'banal', 'bancal', 'fatal', 'natal', 'naval']);
 /** Exceptions de « -ail » : pluriel en « -aux ». */
@@ -32,7 +37,11 @@ function pluralWord(w: string): string {
 }
 
 /** Un mot d'un libellé : ses parties à trait d'union prennent chacune la marque du pluriel. */
-const pluralToken = (token: string): string => token.split('-').map(pluralWord).join('-');
+const pluralToken = (token: string): string =>
+  token
+    .split('-')
+    .map((part, i, parts) => (i < parts.length - 1 && INVARIABLE_PREFIXES.has(part.toLocaleLowerCase('fr-FR')) ? part : pluralWord(part)))
+    .join('-');
 
 /** Une élision (« d’ », « l’ ») ou une préposition : le complément commence ici. */
 const startsComplement = (token: string): boolean => {
@@ -47,7 +56,7 @@ export function suggestPlural(label: string): string {
   let complement = false;
   for (const [i, t] of tokens.entries()) {
     if (i > 0 && startsComplement(t)) complement = true;
-    out.push(complement ? t : pluralToken(t));
+    out.push(complement || CONJUNCTIONS.has(t.toLocaleLowerCase('fr-FR')) ? t : pluralToken(t));
   }
   return out.join(' ');
 }

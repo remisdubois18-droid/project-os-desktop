@@ -14,7 +14,10 @@ import {
   addMeetingKind,
   attendanceCheckOn,
   homonymMeetingKind,
+  homonymMeetingKindText,
+  MEETING_KIND_ADDED,
   MEETING_KIND_LABEL,
+  MEETING_KIND_MISSING,
   meetingKinds,
   meetingsAt,
   meetingTypeChoices,
@@ -50,31 +53,35 @@ export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOp
   const typeName = (m: ExpectedMeeting) => types.find((t) => t.key === m.meetingType)?.label;
   const pointName = (m: ExpectedMeeting) => choices.find((p) => p.id === m.point)?.label;
   const roleNames = (m: ExpectedMeeting) => (m.roles ?? []).map((k) => roles.find((r) => r.key === k)?.label).filter((x): x is string => !!x);
+  const refuse = (text: string) => {
+    setDone(null);
+    setRefusal(text);
+  };
   const apply = (next: MethodDefinition) => {
     setRefusal(null);
     setDone(null);
     onChange(next);
   };
   // Demande D2 de s05 : sans sorte « réunion », le refus est suivi d'un geste pour l'ajouter, puis la réunion demandée.
-  const missingKind = canEdit && refusal !== null && meetingKinds(def).length === 0;
+  const missingKind = canEdit && refusal === MEETING_KIND_MISSING && meetingKinds(def).length === 0;
   const homonym = missingKind ? homonymMeetingKind(def) : undefined;
   const addKindThenMeeting = () => {
     const k = addMeetingKind(def);
-    if ('refused' in k) return setRefusal(k.refused);
+    if ('refused' in k) return refuse(k.refused);
     const m = addMeeting(k.def, stepKey);
     if ('refused' in m) {
       apply(k.def);
-      return setRefusal(m.refused);
+      return refuse(m.refused);
     }
     apply(m.def);
-    setDone(`Type « ${MEETING_KIND_LABEL} » ajouté au brouillon (usage « Réunion »).`);
+    setDone(MEETING_KIND_ADDED);
   };
   const presences = attendanceCheckOn(def);
   // Lecture seule et rien à dire : rien à montrer.
   if (!canEdit && meetings.length === 0 && !withAttendanceOption) return null;
   const patch = (m: ExpectedMeeting, change: MeetingPatch) => {
     const r = updateMeeting(def, m.id, change);
-    if ('refused' in r) setRefusal(r.refused);
+    if ('refused' in r) refuse(r.refused);
     else apply(r.def);
   };
 
@@ -88,7 +95,7 @@ export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOp
       )}
       {missingKind &&
         (homonym ? (
-          <p className="muted small">Le type d’élément « {homonym.label} » existe déjà : cochez son usage « Réunion » dans « Types d’éléments ».</p>
+          <p className="muted small">{homonymMeetingKindText(homonym.label)}</p>
         ) : (
           <p>
             <Button size="sm" onClick={addKindThenMeeting}>
@@ -184,7 +191,7 @@ export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOp
                 aria-label={`Retirer la réunion « ${m.label} »`}
                 onClick={() => {
                   const r = removeMeeting(def, m.id);
-                  if ('refused' in r) setRefusal(r.refused);
+                  if ('refused' in r) refuse(r.refused);
                   else apply(r.def);
                 }}
               >
@@ -200,7 +207,7 @@ export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOp
             size="sm"
             onClick={() => {
               const r = addMeeting(def, stepKey);
-              if ('refused' in r) setRefusal(r.refused);
+              if ('refused' in r) refuse(r.refused);
               else apply(r.def);
             }}
           >

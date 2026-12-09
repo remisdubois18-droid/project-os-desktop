@@ -43,6 +43,8 @@ const targetValue = (t: { kind: string; id: string }): string => `${t.kind}:${t.
 export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemove }: RuleSentenceProps) {
   // Dernier refus de l'écran : il disparaît à l'action suivante.
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Texte tapé dans un champ nombre, gardé tant que la personne écrit : « 0,0 » ne doit pas se relire « 0 » avant « 0,05 ».
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const name = rule.label?.trim() || 'sans nom';
   const suffix = `de la règle de la méthode « ${name} »`;
   const sentence = ruleSentence(def, rule);
@@ -107,6 +109,7 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
     // Une comparaison déjà enregistrée qui ne vaut plus pour ce type de question reste affichée ; `ruleProblems` le dit sous la règle.
     const ops = offeredOps.some((o) => o.value === c.op) ? offeredOps : [...offeredOps, { value: c.op, label: comparisonLabel(field, c.op) }];
     const valueLabel = `Valeur de la condition ${i + 1} ${suffix}`;
+    const draftKey = `${i}:${c.field}`;
     const setValue = (value: string) => setRow(i, { ...c, value });
     return (
       <>
@@ -133,7 +136,20 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
             ))}
           </select>
         ) : field?.type === 'number' ? (
-          <input aria-label={valueLabel} inputMode="decimal" value={c.value} maxLength={40} onChange={(e) => setValue(e.target.value)} />
+          <input
+            aria-label={valueLabel}
+            inputMode="decimal"
+            value={drafts[draftKey] ?? c.value}
+            maxLength={40}
+            onChange={(e) => {
+              setDrafts({ ...drafts, [draftKey]: e.target.value });
+              setValue(e.target.value);
+            }}
+            onBlur={() => {
+              const { [draftKey]: _done, ...rest } = drafts;
+              setDrafts(rest);
+            }}
+          />
         ) : field?.type === 'date' ? (
           <input aria-label={valueLabel} type="date" value={c.value} onChange={(e) => setValue(e.target.value)} />
         ) : (
@@ -193,7 +209,7 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
                 answerRow(c, i)
               )}
               {flat.conditions.length > 1 && (
-                <Button size="sm" aria-label={`Retirer la condition ${i + 1} ${suffix}`} onClick={() => setFlat({ ...flat, conditions: flat.conditions.filter((_, k) => k !== i) })}>
+                <Button size="sm" aria-label={`Retirer la condition ${i + 1} ${suffix}`} onClick={() => { setDrafts({}); setFlat({ ...flat, conditions: flat.conditions.filter((_, k) => k !== i) }); }}>
                   Retirer la condition
                 </Button>
               )}

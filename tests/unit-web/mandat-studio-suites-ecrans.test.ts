@@ -163,14 +163,34 @@ describe('D1 — « Montant estimé » est inférieur à « 40 000 », à l’é
     const recu: MethodDefinition[] = [];
     const arbre = phrase(DEF, { onChange: (d) => recu.push(d) });
     change(champ(arbre, 'select', `Comparaison de la condition 1 ${de}`), 'gte');
+    const gte = recu.at(-1)!;
+    expect(gte.conditionalRules![0]!.when).toEqual({ op: 'gte', field: 'montant', value: 40000 });
+    // La règle relue (comparaison « est supérieur ou égal à ») : « 40 000 » saisi garde `gte` et écrit le nombre.
+    fake.unmount();
+    const relue = phrase(gte, { onChange: (d) => recu.push(d) });
+    change(champ(relue, 'input', `Valeur de la condition 1 ${de}`), '40 000');
     expect(recu.at(-1)!.conditionalRules![0]!.when).toEqual({ op: 'gte', field: 'montant', value: 40000 });
-    change(champ(arbre, 'input', `Valeur de la condition 1 ${de}`), '40 000');
-    expect(recu.at(-1)!.conditionalRules![0]!.when).toEqual({ op: 'lt', field: 'montant', value: 40000 });
-    change(champ(arbre, 'input', `Valeur de la condition 1 ${de}`), '12,5');
-    expect(recu.at(-1)!.conditionalRules![0]!.when).toEqual({ op: 'lt', field: 'montant', value: 12.5 });
+    change(champ(relue, 'input', `Valeur de la condition 1 ${de}`), '12,5');
+    expect(recu.at(-1)!.conditionalRules![0]!.when).toEqual({ op: 'gte', field: 'montant', value: 12.5 });
     // Une comparaison inconnue n'est jamais écrite.
-    change(champ(arbre, 'select', `Comparaison de la condition 1 ${de}`), 'neq');
-    expect(recu).toHaveLength(3);
+    const avant = recu.length;
+    change(champ(relue, 'select', `Comparaison de la condition 1 ${de}`), 'neq');
+    expect(recu).toHaveLength(avant);
+  });
+  it('taper « 0,05 » touche par touche : le champ garde « 0,0 » pendant la frappe, la règle enregistre 0.05', () => {
+    let def = DEF;
+    const onChange = (d: MethodDefinition) => {
+      def = d;
+    };
+    for (const frappe of ['0', '0,', '0,0', '0,05']) {
+      const arbre = phrase(def, { onChange });
+      change(champ(arbre, 'input', `Valeur de la condition 1 ${de}`), frappe);
+      expect(champ(phrase(def, { onChange }), 'input', `Valeur de la condition 1 ${de}`)!.props.value, frappe).toBe(frappe);
+    }
+    expect(def.conditionalRules![0]!.when).toEqual({ op: 'lt', field: 'montant', value: 0.05 });
+    // Hors du champ : la valeur enregistrée s'affiche (« 0,05 »).
+    (champ(phrase(def, { onChange }), 'input', `Valeur de la condition 1 ${de}`)!.props.onBlur as () => void)();
+    expect(champ(phrase(def, { onChange }), 'input', `Valeur de la condition 1 ${de}`)!.props.value).toBe('0,05');
   });
   it('une question à liste : « est » et « au moins », inchangé ; texte : « est » seul, champ texte', () => {
     const liste = phrase(avecQuand({ op: 'eq', field: 'secteur', value: 'nord' }));
@@ -248,6 +268,15 @@ describe('D2 — « Ajouter le type « Réunion » » à côté de l’alerte', 
     arbre = monte(def);
     expect(bouton(arbre, BOUTON)).toBeUndefined();
     expect(texte(arbre)).toContain('Le type d’élément « Réunion » existe déjà : cochez son usage « Réunion » dans « Types d’éléments ».');
+  });
+  it('un autre refus (limite des réunions atteinte) : aucun bouton, même sans sorte « réunion »', () => {
+    const plein: Souple = sansReunion();
+    plein.expectedMeetings = Array.from({ length: 200 }, (_, k) => ({ id: `reu_${k}`, label: `Réunion ${k}`, phase: etape(plein), obligation: 'optional' }));
+    let arbre = monte(plein);
+    (bouton(arbre, 'Ajouter une réunion')!.props.onClick as () => void)();
+    arbre = monte(plein);
+    expect(texte(findAll(arbre, (e) => e.props.role === 'alert')[0])).toContain('réunions attendues au plus');
+    expect(bouton(arbre, BOUTON)).toBeUndefined();
   });
   it('lecture seule : aucun bouton', () => {
     const arbre = monte(sansReunion(), () => undefined, false);
