@@ -431,7 +431,8 @@ export class RecordingShareService {
   private async audioEnvelopeOf(rec: LocalRecording): Promise<Uint8Array> {
     // Transcription importée (RD-1e) : aucune ligne de son, chemin vide ; rien n'est partagé (même refus que les autres chemins du son).
     if (rec.file_path === '') throw new PosError('VALIDATION', 'Cette source est une transcription importée : elle n’a pas de son.');
-    if (rec.audio_deleted_at) throw new PosError('CONFLICT', 'L’audio de cet enregistrement a été supprimé (conservation) : rien n’est partagé.');
+    // Cause vraie : règle de conservation (ligne de conservation) ou choix de la personne après la transcription (RD-4d).
+    if (rec.audio_deleted_at) throw new PosError('CONFLICT', `L’audio de cet enregistrement a été supprimé ${this.s.db.get<{ r: string | null }>('SELECT retention_run_id AS r FROM recordings WHERE id = ?', rec.id)?.r ? '(conservation)' : 'après la transcription, au choix de la personne'} : rien n’est partagé.`);
     if (rec.size > RECORDING_SHARE_AUDIO_MAX_BYTES) {
       throw shareRefusal('too_large', 'VALIDATION', `Audio trop volumineux pour être partagé (limite : ${RECORDING_SHARE_AUDIO_MAX_BYTES} octets utiles).`);
     }
@@ -1117,6 +1118,8 @@ export class RecordingShareService {
   async preview(p: { recordingId: string; kind: RecordingShareKind }): Promise<RecordingSharePreview> {
     const t = await this.team();
     const rec = this.localRecording(p.recordingId);
+    // Transcription importée (RD-1e) : aucun son à partager, dit tel quel (même refus que `audioEnvelopeOf`, chemin de `publish`).
+    if (p.kind === 'audio' && rec.file_path === '') throw new PosError('VALIDATION', 'Cette source est une transcription importée : elle n’a pas de son.');
     const settings = this.s.db.get<{ value: string }>("SELECT value FROM recording_settings WHERE key = 'notice'");
     const notice = settings ? (safeJson(settings.value) as { recipients?: string } | null) : null;
     const base: RecordingSharePreview = {
@@ -1146,7 +1149,7 @@ export class RecordingShareService {
     if (rec.created_by_account_id !== this.s.actor.id) return refuse('not_author');
     if (!this.consentInForce(rec.meeting_id)) return refuse('consent_withdrawn');
     if (p.kind === 'audio') {
-      if (rec.audio_deleted_at) throw new PosError('CONFLICT', 'L’audio de cet enregistrement a été supprimé (conservation) : rien n’est partagé.');
+      if (rec.audio_deleted_at) throw new PosError('CONFLICT', `L’audio de cet enregistrement a été supprimé ${this.s.db.get<{ r: string | null }>('SELECT retention_run_id AS r FROM recordings WHERE id = ?', rec.id)?.r ? '(conservation)' : 'après la transcription, au choix de la personne'} : rien n’est partagé.`);
     } else if (this.latestVersion(rec.id) === null) {
       throw new PosError('CONFLICT', 'Aucune transcription à partager pour cet enregistrement.');
     }

@@ -207,7 +207,12 @@ const SEND_CAUSES = new Set([
   'audio trop grand',
   'fichier audio modifié',
   'source sans son',
+  'audio supprimé après la transcription',
 ]);
+
+/** Cause vraie d'un son supprimé : règle de conservation (ligne de conservation) ou choix de la personne (RD-4d). */
+const goneBy = (r: { retention_run_id?: string | null }) =>
+  r.retention_run_id ? { cause: 'audio supprimé (conservation)', words: '(conservation)' } : { cause: 'audio supprimé après la transcription', words: 'après la transcription, au choix de la personne' };
 const GENERIC_SEND_CAUSE = 'échec de l’envoi ou du moteur';
 
 /** Cause d'arrêt d'un envoi (libellé neutre « reçu après l'arrêt de l'envoi », M2R3-M-5). */
@@ -1351,7 +1356,7 @@ export class RecordingService {
     const r = this.row(p.recordingId);
     this.assertHasSound(r);
     if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.');
-    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio de cet enregistrement a été supprimé (${r.retention_run_id ? 'conservation' : 'après la transcription, au choix de la personne'}) : plus rien à transcrire.`);
+    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio de cet enregistrement a été supprimé ${goneBy(r).words} : plus rien à transcrire.`);
     const recordingConsent = this.recordingConsentState(r.meeting_id);
     const config = await this.call('providers.get', { id: p.configId });
     if (config.capability !== 'transcription') throw new PosError('VALIDATION', `« ${config.label} » n’est pas un moteur de transcription.`);
@@ -1464,9 +1469,10 @@ export class RecordingService {
     produced = { text: out.result.text, passages: out.result.segments.length };
     // Envoi arrêté avant la réception (retrait, refus, audio supprimé par la conservation) : résultat non conservé,
     // tracé avec sa cause (M2R1-M-2, M2R2-M-2, décision M2R3-M-4).
-    const audioDeletedAt = this.row(r.id).audio_deleted_at;
+    const after = this.row(r.id);
+    const audioDeletedAt = after.audio_deleted_at;
     const late: SendStop | null = audioDeletedAt
-      ? { cause: 'audio supprimé (conservation)', message: `L’audio a été supprimé (conservation) le ${audioDeletedAt.slice(0, 16).replace('T', ' ')} pendant sa transcription.` }
+      ? { cause: goneBy(after).cause, message: `L’audio a été supprimé ${goneBy(after).words} le ${audioDeletedAt.slice(0, 16).replace('T', ' ')} pendant sa transcription.` }
       : (this.sendRefusal(r.meeting_id) ?? this.withdrawnSince(r.meeting_id, consentId));
     if (late) {
       this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'discarded', `Transcription de « ${r.file_name} » reçue après l’arrêt de l’envoi (${late.cause}) : non conservée`, { recordingId: r.id, cause: late.cause }));
@@ -1501,7 +1507,11 @@ export class RecordingService {
     // Son non gardé (RD-4d) : seulement ici, après la transaction qui a enregistré la transcription réussie ; jamais
     // après un échec, une annulation ou un résultat non conservé (sorties plus haut). Demande de purge durable (sans
     // règle de conservation : `run_id` NULL), puis suppression physique (`retryAudioPurges`, reprise à l'ouverture).
-    if (p.dropAudio) {
+    if (p.dropAudio && !out.result.text.trim()) {
+      // Aucun propos reconnu (texte vide) : ce n'est pas une transcription réussie ; le son est gardé pour recommencer
+      // (autre langue, autre moteur). Règle « vide » de `transcription-measure.ts`.
+      this.s.tx(() => this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_kept', 'Son gardé : aucun propos reconnu', { meetingId: r.meeting_id }));
+    } else if (p.dropAudio) {
       const at = this.s.now();
       const dropped = this.s.tx(() => {
         // Partage du son publié pendant la transcription : le son est gardé (relu dans la transaction de la suppression).
@@ -1614,7 +1624,7 @@ export class RecordingService {
     const r = this.row(p.recordingId);
     this.assertHasSound(r);
     if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.');
-    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio de cet enregistrement a été supprimé (${r.retention_run_id ? 'conservation' : 'après la transcription, au choix de la personne'}) : rien à lire.`);
+    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio de cet enregistrement a été supprimé ${goneBy(r).words} : rien à lire.`);
     const abs = join(this.s.info.directory, r.file_path);
     if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace.');
     const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
@@ -1650,8 +1660,8 @@ export class RecordingService {
       // Transcription importée : aucun son à remettre (contrôlé après le jeton : un jeton non valable reçoit le refus commun).
       this.assertHasSound(r, true);
       // Audio supprimé entre l'émission du jeton et sa remise : cause exacte, comme la trace (M2R4-M-1).
-      if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.', { cause: 'audio supprimé (conservation)' });
-      if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé (conservation) le ${r.audio_deleted_at.slice(0, 16).replace('T', ' ')} : rien n’est envoyé.`, { cause: 'audio supprimé (conservation)' });
+      if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.', { cause: goneBy(r).cause });
+      if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé ${goneBy(r).words} le ${r.audio_deleted_at.slice(0, 16).replace('T', ' ')} : rien n’est envoyé.`, { cause: goneBy(r).cause });
       this.requireRecordingConsent(r.meeting_id);
       // Jeton émis avant un retrait : caduc, même si l'accord a été redonné depuis (M2R1-M-6, M2R2-M-2).
       const since = this.withdrawnSince(r.meeting_id, c.id);

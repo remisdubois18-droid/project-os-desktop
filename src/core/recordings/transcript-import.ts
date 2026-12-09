@@ -123,8 +123,12 @@ function blocks(lines: string[]): { start: number; lines: string[] }[] {
 function parseVtt(lines: string[]): TranscriptionSegment[] {
   if (!/^WEBVTT(?:[ \t].*)?$/.test(lines[0] ?? '')) throw new Refusal(1, 'en-tête « WEBVTT » absent : ce fichier n’est pas un WebVTT.');
   const out: TranscriptionSegment[] = [];
-  // Le premier bloc est l'en-tête (et ses éventuelles métadonnées).
-  for (const b of blocks(lines).slice(1)) {
+  // Le premier bloc est l'en-tête ; un passage collé à l'en-tête (sans ligne vide) commence à sa ligne « --> » : il est coupé là.
+  const all = blocks(lines);
+  const head = all[0]!;
+  const glued = head.lines.findIndex((l) => l.includes('-->'));
+  const cues = glued > 0 ? [{ start: head.start + glued, lines: head.lines.slice(glued) }, ...all.slice(1)] : all.slice(1);
+  for (const b of cues) {
     const first = b.lines[0]!;
     if (/^(NOTE|STYLE|REGION)(?:[ \t]|$)/.test(first)) continue;
     const timedAt = first.includes('-->') ? 0 : b.lines[1]?.includes('-->') ? 1 : -1;
@@ -203,6 +207,11 @@ export function parseTranscriptFile(name: string, bytes: Uint8Array): Transcript
       throw new Refusal(null, 'Le fichier n’est pas codé en UTF-8 : enregistrez-le en UTF-8 puis recommencez.');
     }
     if (content.charCodeAt(0) === 0xfeff) content = content.slice(1);
+    // UTF-16 sans marque : il se lit en UTF-8 « valide » rempli de caractères nuls. Refus qui nomme la ligne.
+    const nul = content.indexOf('\u0000');
+    if (nul >= 0) {
+      throw new Refusal(content.slice(0, nul).split(/\r\n?|\n/).length, 'caractère nul : le fichier n’est sans doute pas codé en UTF-8 (UTF-16 ?) ; enregistrez-le en UTF-8 puis recommencez.');
+    }
     if (!content.trim()) throw new Refusal(null, 'Le fichier est vide : rien n’a été importé.');
     const lines = content.replace(/\r\n?/g, '\n').split('\n');
     const format: TranscriptFormat = ext === '.vtt' ? 'vtt' : ext === '.srt' ? 'srt' : 'txt';

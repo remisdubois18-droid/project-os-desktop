@@ -83,6 +83,14 @@ describe('r1-sources — WebVTT', () => {
     expect(r.segments).toEqual([{ startMs: 1000, endMs: 2000, text: 'Suite.', speaker: null }]);
   });
 
+  it('passage collé à l’en-tête (sans ligne vide) : lu, jamais perdu (relance 1)', () => {
+    const r = ok('colle.vtt', bytes('WEBVTT\n00:00:00.000 --> 00:00:02.000\nBonjour\n\n00:00:03.000 --> 00:00:04.000\nSuite.\n'));
+    expect(r.segments).toEqual([
+      { startMs: 0, endMs: 2000, text: 'Bonjour', speaker: null },
+      { startMs: 3000, endMs: 4000, text: 'Suite.', speaker: null },
+    ]);
+  });
+
   it('en-tête absent : refus à la ligne 1', () => {
     expect(refused('x.vtt', bytes('00:00:00.000 --> 00:00:01.000\nBonjour.\n'))).toMatchObject({ line: 1, message: expect.stringMatching(/^Ligne 1 : .*WEBVTT/) });
   });
@@ -144,6 +152,12 @@ describe('r1-sources — refus généraux et bornes', () => {
     expect(refused('x.vtt', new Uint8Array()).message).toMatch(/vide/);
     expect(refused('x.txt', bytes('  \n\n')).message).toMatch(/vide/);
     expect(refused('x.vtt', bytes('WEBVTT\n\nNOTE rien\n')).message).toMatch(/Aucun passage/);
+  });
+
+  it('UTF-16 sans marque : caractère nul refusé, la ligne est nommée (relance 1)', () => {
+    const utf16 = new Uint8Array([...'WEBVTT\n\nx'].flatMap((c) => [c.charCodeAt(0), 0]));
+    expect(refused('x.vtt', utf16)).toMatchObject({ line: 1, message: expect.stringMatching(/^Ligne 1 : caractère nul/) });
+    expect(refused('x.txt', bytes('Bonjour\nsuite\u0000x'))).toMatchObject({ line: 2 });
   });
 
   it('codage autre que UTF-8 : refus (Latin-1, UTF-16)', () => {
