@@ -339,6 +339,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'meetings.schedule': w('Planifier une réunion', 'meetings', { kind: 'newItem', project: 'projectId', type: 'typeKey', title: 'title', fields: 'fields' }),
   'meetings.setMeetingType': w('Changer le type d’une réunion', 'meetings', item('meetingId')),
   'meetings.updateNotes': w('Modifier les notes d’une réunion', 'meetings', item('meetingId')),
+  // Mandat D-288, r3-avant (RD-1a) : modalité et lien d'accès de la réunion.
+  'meetings.setAccess': w('Changer la modalité et le lien d’accès d’une réunion', 'meetings', item('meetingId')),
   'meetings.preparation': r('Préparer une réunion', 'meetings', item('meetingId')),
   'meetings.addAgendaPoint': w('Ajouter un point à l’ordre du jour', 'meetings', item('meetingId')),
   'meetings.updateAgendaPoint': w('Modifier un point de l’ordre du jour', 'meetings', entity()),
@@ -363,6 +365,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'meetings.minutesSource': r('Lire ce qui sert à préparer le compte rendu', 'meetings', item('meetingId')),
   // Mandat D-288, r2-seance (RD-2c) : journal de séance écrit par la console de la Tenue, propre au poste.
   'meetings.logSession': w('Noter le passage d’un point ou d’une diapositive pendant la séance', 'meetings', item('meetingId')),
+  // Mandat D-288, r3-avant (RD-2g, D-299) : notes privées de l'animateur, propres au poste, lues à part.
+  'meetings.savePrivateNotes': w('Enregistrer ses notes privées de réunion (sur ce poste)', 'meetings', item('meetingId')),
+  'meetings.privateNotes': r('Lire ses notes privées de réunion (sur ce poste)', 'meetings', item('meetingId')),
   'meetings.saveMinutesDraft': w('Enregistrer le brouillon du compte rendu', 'meetings', item('meetingId')),
   'meetings.publishMinutes': w('Publier le compte rendu', 'meetings', item('meetingId')),
   'meetings.exportMinutes': r('Exporter le compte rendu publié', 'meetings', item('meetingId')),
