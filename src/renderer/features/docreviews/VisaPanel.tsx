@@ -134,6 +134,8 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       const issue = checkVisaDraft(mode.action, mode.draft, inscribed, { today, openedOn: circuit ? dayOfInstant(circuit.openedAt) : null });
       setFieldError(issue);
       if (issue) return;
+      // Rôles encore en lecture : le visa attend (sinon il serait gardé sans relevé, relecture j4b M3).
+      if (roles.loading && roles.data === undefined) return;
       // Relevé du rôle au moment du visa (D-298), par la règle unique du noyau ; le service le contrôle au poste d'origine.
       const extra = { today, givenAs: reviewer ? standingParam(reviewer, roles.data ?? null, standingDay(mode.action, mode.draft, inscribed, today)) : undefined };
       if (mode.action === 'give') void run('give', () => call('docReview.giveVisa', visaParams('give', mode.reviewerId, mode.draft, false, extra)));

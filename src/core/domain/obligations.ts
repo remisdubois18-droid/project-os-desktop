@@ -11,7 +11,7 @@ import { findState, findWorkflow } from './method-model';
 import type { MethodModel, PointModel } from './method-reader';
 import type { VisaStanding } from '../doc-reviews';
 import { setCheckCoverage } from './phases';
-import { absenceCovers, absenceOn, absencePeriodText, isAbsenceHolder } from './role-absence';
+import { absenceCovers, absenceOn, absencePeriodText, isAbsenceHolder, shortDay } from './role-absence';
 
 /** Où un document est contrôlé : un point de validation, la sortie de l'étape, la clôture, ou un simple rappel (étape sans point). */
 export interface Checkpoint {
@@ -313,8 +313,6 @@ function delegationOf(role: EvidenceRole, planned: readonly string[], r: Evidenc
   return absence && d ? { absence, delegate: d.person! } : null;
 }
 
-const dayWords = (day: string, refYear: string): string => (day.slice(0, 4) === refYear ? formatDateFr(day).slice(0, 5) : formatDateFr(day));
-
 /**
  * Pourquoi un visa d'une autre personne ne vaut pas pour le rôle (cadrage J4 § 2.2), dit seulement quand la question se pose : le
  * relecteur tient un rôle délégataire prévu (aujourd'hui, ou relevé dans une absence), ou une absence du titulaire est déclarée. Sinon
@@ -362,7 +360,7 @@ function delegationRefusals(role: EvidenceRole, planned: readonly string[], revi
       );
     } else if (active.length > 0 && day) {
       const periods = active.map((a) => absencePeriodText(a)).join(' ; ');
-      say(`visa de ${r.name} (« ${as.label} ») du ${dayWords(day, active[0]!.from.slice(0, 4))}, hors de l’absence de ${role.person} (${periods}) : il ne vaut pas pour « ${role.label} »`);
+      say(`visa de ${r.name} (« ${as.label} ») du ${shortDay(day, active[0]!.from.slice(0, 4))}, hors de l’absence de ${role.person} (${periods}) : il ne vaut pas pour « ${role.label} »`);
     } else {
       say(`visa de ${r.name} (« ${as.label} ») : aucune absence de ${role.person} déclarée à cette date dans « Rôles du projet »`);
     }
