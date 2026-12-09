@@ -110,7 +110,7 @@ Historique complet : `git fetch --unshallow origin`, puis `git cat-file -e 990da
   - intégration `mandat-studio-suites`, `mandat-s05-methode-adaptable`, `sm22-journal-regles`, `sm22-regles-moteur`, `sm22-revue-g37`,
     `sm30-chaine-studio-projet` : **6 fichiers, 36 essais verts**.
 - `npx vitest run tests/unit/` (avant les suites de la relecture) : **777 fichiers verts, 2 sautés ; 11 490 essais verts, 53 sautés ; aucun rouge**.
-- `npx vitest run tests/unit-web/` : avant les suites de la relecture **511 fichiers, 5 138 essais verts** ; après : RESULTAT_UNITWEB2.
+- `npx vitest run tests/unit-web/` : avant les suites de la relecture **511 fichiers, 5 138 essais verts** ; après : **511 fichiers, 5 140 essais verts**.
 - `npm run typecheck` : conforme ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ; `npm run lint:overlaps`
   (statique) : « aucun chevauchement trouvé ».
 - `node scripts/fixtures/regenerer-reference-studio.mjs` : « Référence inchangée : rien à écrire. »
@@ -122,7 +122,7 @@ Historique complet : `git fetch --unshallow origin`, puis `git cat-file -e 990da
   - voisins `sm22-regles`, `sm20-reunions-attendues`, `sm30-recette-principale`, `studio`, `studio-2`, `sm11-versions`, `packs`,
     `bao26-jalons`, `sm23-essai-scenarios`, `mandat-l3-2-migration` : **45 sur 45** (avant les suites de la relecture) ;
   - après les suites de la relecture, application reconstruite : `mandat-s05-methode-adaptable`, `sm22-regles`, `sm20-reunions-attendues`,
-    `studio`, `bao26-jalons` : RESULTAT_E2E2.
+    `studio`, `bao26-jalons` : **22 sur 22** (16, 1, 1, 3, 1).
   - Environnement : `build/access` absent du dossier `build/` de ce conteneur (`one`, `sheetjs` présents) ; les essais joués ne l'ont pas
     exigé (aucun échec). Dit ici comme le demande COMMUN § 1.
 
