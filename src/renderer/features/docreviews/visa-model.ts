@@ -19,6 +19,7 @@ import {
   circuitSummary,
   normalizeReviewText,
   receivedOnError,
+  roleWord,
   visaLine,
   visaStandingText,
   type ReviewerIdentity,
@@ -80,13 +81,16 @@ export interface VersionChoice {
   version: number;
 }
 
-/** Brouillon d'un visa. `today` (j4b) : la « Date du visa reçu » proposée par défaut (celle déjà dite pour un changement). */
-export const emptyVisaDraft = (r?: Pick<DocReviewReviewer, 'verdict' | 'reason' | 'receivedOn'>, today = ''): VisaDraft => ({
+/**
+ * Brouillon d'un visa. `today` (j4b) : la « Date du visa reçu » proposée par défaut, aussi pour un changement (un visa changé prend une
+ * nouvelle date ; l'ancienne reste à l'historique) — jamais reprise du visa précédent sans que la personne la saisisse.
+ */
+export const emptyVisaDraft = (r?: Pick<DocReviewReviewer, 'verdict' | 'reason'>, today = ''): VisaDraft => ({
   verdict: r?.verdict ?? 'favorable',
   reason: r?.reason ?? '',
   cause: '',
   source: '',
-  receivedOn: r?.receivedOn ?? today,
+  receivedOn: today,
 });
 
 /** Jour local d'aujourd'hui (AAAA-MM-JJ), lu par l'écran. */
@@ -131,9 +135,8 @@ export function reviewerRoleText(r: Pick<DocReviewReviewer, 'accountId' | 'name'
   const today = (roles ?? []).filter((x) => x.inMethod && x.person !== null && isRolePerson(x, r)).map((x) => x.label);
   if (r.verdict === null || r.verdict === undefined) {
     if (today.length === 0) return null;
-    // Le mot seul, accordé par la règle commune (jamais « (s) ») ; le nombre n'est pas dit.
-    const word = plural(today.length, 'rôle', 'rôles').replace(/^\d+ /, '');
-    return `${word} ${today.map((l) => `« ${l} »`).join(', ')}`;
+    // Le mot seul (jamais « (s) ») : même aide que le texte du relevé.
+    return `${roleWord(today.length)} ${today.map((l) => `« ${l} »`).join(', ')}`;
   }
   return visaStandingText({ givenAs: r.givenAs ?? null, todayLabels: today, receivedOn: r.receivedOn ?? null, inscribedOn: dayOfInstant(r.givenAt ?? null) });
 }

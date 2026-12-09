@@ -21,7 +21,8 @@
  * unique (`visaStandingOf`, rôles du projet lus par `phases.overview`) et refuse un relevé différent. Le relevé voyage tel quel avec
  * l'opération : le point et le rejeu reçu ne le recalculent jamais (le Suppléant a pu changer entre-temps ailleurs). Un appel sans
  * relevé n'en garde aucun (NULL : l'encart dit alors le rôle d'aujourd'hui, comme pour un visa d'avant). La date déclarée d'un visa
- * reçu (`receivedOn`) est contrôlée à l'origine et au point (jamais dans le futur, jamais avant l'ouverture du circuit).
+ * reçu (`receivedOn`) est contrôlée au poste d'origine (jamais dans le futur, jamais avant l'ouverture du circuit), portée telle quelle
+ * ensuite.
  *
  * Données des événements (forme fixée ; règle des fuites, D-267) : référence et titre du document, identifiant du circuit, version,
  * relecteur(s), visa, motif, cause, source, et un résumé en français (`summary`, comme les commentaires : la fiche de l'élément
@@ -357,10 +358,14 @@ export class DocReviewService {
     return dayOfInstant(this.s.now()) ?? this.s.now().slice(0, 10);
   }
 
-  /** Date déclarée d'un visa reçu (D-301) : contrôlée à l'origine et au point ; valeur reçue telle quelle au rejeu. */
+  /**
+   * Date déclarée d'un visa reçu (D-301) : contrôlée **au poste d'origine seulement** (jour local de la personne qui la saisit) ;
+   * valeur portée telle quelle au point et au rejeu. Un point dans un autre fuseau horaire jugerait sinon un autre « aujourd'hui » et
+   * refuserait une opération acceptée à l'origine (relecture j4b, M4).
+   */
   private receivedOn(raw: string | undefined, circuit: CircuitRow): string | null {
     if (raw === undefined) return null;
-    if (this.checkedHere) {
+    if (!this.s.callInfo().replayed) {
       const error = receivedOnError(raw, this.today(), dayOfInstant(circuit.created_at));
       if (error) throw new PosError('VALIDATION', error, [{ path: 'receivedOn', message: error }]);
     }

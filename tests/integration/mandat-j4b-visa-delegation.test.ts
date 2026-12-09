@@ -114,7 +114,7 @@ describe('j4b — visa reçu de Luc, inscrit le 21/12, daté du 19/12 (geste du 
     const rev = (await app.call('projects.get', { id: w.id })).project.rev;
     await app.call('phases.decide', { projectId: w.id, rev, phaseKey: phasesMethod.phases[0]!.key, pointKey: POINT, kind: 'approved' });
     const decision = lastEvent(w.id, 'milestone_decided');
-    expect(JSON.stringify(decision)).not.toContain('Luc Petit');
+    for (const mot of ['Luc Petit', 'visé par', 'absence du 10/12']) expect(JSON.stringify(decision)).not.toContain(mot);
     const preuve = lastEvent(w.id, 'milestone_proof');
     expect(preuve.entityKind).toBe('document_proof');
     expect(preuve.summary).toBe(`Preuve gardée avec la décision : « Délibération budgétaire » version 2 (${NOTE})`);
