@@ -23,7 +23,7 @@ enregistrés sont dits au bon point (« Propos non recueillis de 10:12 à 10:19 
 
 | Ligne | Preuve |
 |---|---|
-| **RD-2c** (repères de séance proposés, que la personne peut retirer ; manuels gardés) ; UC-30, UC-32 | unit `mandat-r2-seance-journal` (17 : heure → instant sans intervalle, avant la capture, pause fermée et pendant la pause, recalage sur `atMs`, panne ouverte, interruption datée, interruption sans heure, capture sans relevé, heures illisibles ; première entrée, point courant au début à 0:00, retour au point ignoré, manuel prioritaire, retiré exclu, fin du texte, point retiré de l'ordre du jour, interruption sans heure ; heure de chaque repère ; pièce projetée ; entrée répétée ; borne) ; intégration `mandat-r2-seance` (journal écrit, nom et empreinte relus, relu après réouverture, entrée répétée non récrite, aucune trace au Journal ; refus : pièce ou point d'une autre réunion, nature incomplète, champ inconnu ; repères calculés avec pause ; manuel prioritaire ; retrait gardé après réouverture, aussi pour un repère manuel retiré ; manuel reposé sur un point refusé ; transcription importée : capture nulle, aucun repère de séance) ; unit-web `mandat-r2-seance-ecrans` ; e2e (a) |
+| **RD-2c** (repères de séance proposés, que la personne peut retirer ; manuels gardés) ; UC-30, UC-32 | unit `mandat-r2-seance-journal` (19 à la tête `f7ca0a177`, 21 après la relance 1 : heure → instant sans intervalle, avant la capture, pause fermée et pendant la pause, recalage sur `atMs`, panne ouverte, interruption datée, interruption sans heure, capture sans relevé, heures illisibles ; première entrée, point courant au début à 0:00, retour au point ignoré, manuel prioritaire, retiré exclu, fin du texte, point retiré de l'ordre du jour, interruption sans heure ; heure de chaque repère ; repère de séance au même instant qu'un manuel ; entrée trop ancienne ; pièce projetée ; entrée répétée ; borne ; relance 1 : entrée réécrite après 4 h, entrées utiles à une capture) ; intégration `mandat-r2-seance` (journal écrit, nom et empreinte relus, relu après réouverture, entrée répétée non récrite, aucune trace au Journal ; refus : pièce ou point d'une autre réunion, nature incomplète, champ inconnu ; repères calculés avec pause ; manuel prioritaire ; retrait gardé après réouverture, aussi pour un repère manuel retiré ; manuel reposé sur un point refusé ; transcription importée : capture nulle, aucun repère de séance) ; unit-web `mandat-r2-seance-ecrans` ; e2e (a) |
 | **RD-2f** (heure de séance) | journal horodaté par le service ; « posé par la séance (passage au point à 10:14) » (unit-web, e2e (a)) |
 | **RD-4f**, partie compte rendu (propos non recueillis au point concerné, aucun propos inventé) | unit `mandat-r2-seance-texte` (phrase de la règle unique placée par `atMs`, panne, interruption sans heure à la fin du point courant, pause ouverte puis interruption dite une fois, au brouillon sous le point, « Mes notes » sans phrase ; empreinte) ; intégration (capture avec pause : phrase sous « 2. Budget » ; « Mes notes » sans phrase ; brouillon non périmé) ; e2e (a) |
 | Intervenant au compte rendu | unit (« Nom : » au début et au changement, même intervenant continué, passage sans nom jamais « inconnu », texte identique sans intervenant, lecture des passages par le service) ; intégration (VTT : « Marie Martin : … », « Paul Durand : … ») ; e2e (c) |
@@ -89,7 +89,7 @@ Guide : `docs/guide/09-reunions-enregistrements.md` (§ « Le point courant et l
 « Propos non recueillis » : dernière phrase).
 Essais neufs : `tests/unit/mandat-r2-seance-journal.test.ts`, `tests/unit/mandat-r2-seance-texte.test.ts`,
 `tests/unit-web/mandat-r2-seance-ecrans.test.ts`, `tests/integration/mandat-r2-seance.test.ts`, `tests/e2e/mandat-r2-seance.spec.ts`,
-et son moteur factice `tests/e2e/mandat-r2-seance-stt-stub.cjs` (un passage par seconde de son : le moteur factice commun ne rend qu'un
+et son moteur factice `tests/helpers/mandat-r2-seance-stt-stub.cjs` (déplacé de `tests/e2e/` à la relance 1, extension d'attribution CH-353) (un passage par seconde de son : le moteur factice commun ne rend qu'un
 passage d'une seconde, qui écarterait à bon droit tout repère posé plus tard ; il n'est pas modifié).
 
 ## Commandes exécutées et résultats (Linux, historique complet)
@@ -100,7 +100,7 @@ passage d'une seconde, qui écarterait à bon droit tout repère posé plus tard
   - intégration `mandat-r2-seance` : **11 rouges sur 11** (« Opération inconnue : meetings.logSession », intervenant absent) ;
   - unit-web `mandat-r2-seance-ecrans` : 5 rouges (compteur, origine, `slideLogEntry` absente) ;
   - e2e `mandat-r2-seance` : **2 rouges sur 2**, joué sur la base construite à part (worktree jetable, `node scripts/build.mjs`).
-- Essais neufs, tête de branche : unit **29 / 29** (journal 19, texte 10), unit-web **6 / 6**, intégration **11 / 11**, e2e **2 / 2**.
+- Essais neufs, tête `f7ca0a177` : unit **29 / 29** (journal 19, texte 10), unit-web **6 / 6**, intégration **11 / 11**, e2e **2 / 2** (après la relance 1 : voir la section « Relance 1 »).
 - Unit voisins et unit-web (`c1-texte-parle`, `meetings-merge`, `minutes-*`, `migrations-frozen`, `acces-lecture-seule-regle`,
   `equipe-droits-*`, `f1a-*`, unit-web `c1-compte-rendu-choix`, `mandat-b1-console`, `mandat-r1-*`) : 46 fichiers, **703 verts, 2 sautés,
   7 rouges attendus** (passages 1 et 2 : `migrations-frozen` complétude ; `acces-lecture-seule-regle` ; `equipe-droits-g1a-compilation`,
@@ -229,6 +229,87 @@ Aucune nouvelle : les choix ci-dessus sont des lectures de la coordination, prud
   lecture nouvelle. Le compteur « (K posés par la séance) » vient de `marksSummary` (`SpokenText.tsx`).
 - **r3-avant** : la console (`SessionConsole.tsx`) écrit désormais le journal (bloc « Journal de séance (r2-seance) » : trois effets) ;
   la migration suivante est `meetings.0008_…` ; le guide 09 a un paragraphe « Journal de séance » sous « Le point courant et le minuteur ».
+
+## Relance 1 (moment C, consigne `consignes/r2-seance-relance1.md` sur `116589396`, verdict « prête avec corrections »)
+
+**D1 — repère 0:00 perdu après une Tenue ouverte longtemps avant.** Choix retenu : le service **réécrit** une entrée identique à la
+précédente quand celle-ci a plus de 4 heures (`sameAsLast(…, at)` avec `SESSION_START_WINDOW_MS`, la même fenêtre que la règle du 0:00 :
+une seule constante). La règle du 0:00 n'est pas changée. Chemin de la relance (Tenue à 8:00 sur « Accueil », retour à 14:00, capture à
+14:00:05) : « Accueil » à 0:00. Essais : unitaire (répétition avant et après 4 h ; repères du chemin, avec et sans l'entrée de 14:00) ;
+intégration (entrée de 11:00 non écrite, de 14:00 écrite ; repères `Accueil` 0 et `Budget` 3 s). Mutation (fenêtre ignorée) : rouge (2).
+
+**D2 — projet prêté ou donné.** Garde retenue dans `logSession` : `projectWriteRefusal` (projet clôturé, archivé ou supprimé : `FORBIDDEN`,
+message commun) et réunion annulée (`IMMUTABLE`), **sans** `projects.assertWritable`, donc sans la garde du projet prêté ou donné (le
+journal est propre au poste, jamais répliqué ni transporté). Console : prop `editable` (défaut vrai) ; faux, aucune écriture
+(`sessionLogEnabled`). **Passage** : `SessionPanel.tsx` l. 234 doit transmettre `editable={detail.editable.content}` (fichier hors de ma
+liste). Essais : intégration (projet donné à Marie, montage `f3-montage` : `meetings.updateNotes` demande la confirmation, `logSession`
+écrit sans demande ; réunion annulée refusée ; projet clôturé refusé) ; unit-web (`sessionLogEnabled`). Mutations : garde du prêt remise,
+réunion annulée acceptée, console qui écrit sans `editable` : rouges (1 chacune).
+
+**D3 — reprise de la projection notée.** `nextSlideLog` (pur) : toute position remise par le volet est notée, reprise comprise ; la
+position gardée en mémoire (même objet qu'à l'ouverture, jamais affichée) ne l'est pas ; la fermeture seulement après une diapositive
+notée ; état remis à zéro à la sortie de la Tenue. Essais : unit-web (reprise, répétition, fermeture, fermeture sans diapositive) ; e2e
+(a) : après la relance de l'application, « Reprendre la projection » → `point`, `slide:2` (COPIL-v2.pdf) au journal, puis fermeture →
+`slides_closed`. Mutation (reprise non notée) : rouge.
+
+**D4 — guide 09.** Phrase corrigée : seuls **Suivant** et **Précédent** changent de point ; Page suivante et la télécommande changent la
+diapositive. Ajouts : un passage sans nom qui suit un passage nommé ouvre un paragraphe sans nom ; un brouillon dont seuls les intervenants
+changeraient n'est pas dit « modifié depuis la génération » (l'empreinte ne lit que l'empreinte du texte, `textSha256`, pas les noms).
+
+**D5 — note et passages.**
+- Nombre d'essais unitaires du journal : **19** à `f7ca0a177` (la note disait 17), **21** après la relance. Recomptés par fichier :
+  journal 21, texte 10, unit-web 8, intégration 15, e2e 2.
+- **Borne** : les plus **récentes** restent (avant l'insertion, retrait de tout ce qui dépasse 4 999 entrées pour la réunion ; lecture des
+  5 000 plus récentes). Essai d'intégration : 5 000 entrées anciennes, une nouvelle → 5 000 lignes, la plus ancienne retirée, la nouvelle
+  gardée. Mutation (aucun retrait) : rouge.
+- **Renvoi limité** : `MinutesSourceInfo.session.entries` ne porte plus que les entrées utiles à la capture retenue
+  (`entriesForCapture` : depuis `started_at` − 4 h, plus la dernière entrée de diapositives d'avant si aucune de la fenêtre ne précède le
+  début) ; sans capture retenue (aucun enregistrement, son ou transcription importés) : aucune entrée. Sans risque pour r2-source : les
+  repères calculés sur ces entrées sont ceux calculés sur tout le journal (essai unitaire), et la pièce projetée pendant la capture est
+  retrouvée. Limite pour r2-source : la pièce projetée **avant** `started_at` − 4 h, ou pour une réunion sans capture, n'est pas rendue
+  (r2-source lit alors `presented` de B-4). Poids mesuré d'un journal plein avant la limite : 5 000 entrées de diapositives ≈ 1,16 Mo de
+  JSON, 5 000 passages de point ≈ 0,81 Mo, à chaque `minutesSource`, `setSpokenMark` et `setMinutesMode`. Mutation (journal entier rendu) :
+  rouge. Changement visible pour l'e2e : le journal n'est relu qu'une fois l'enregistrement transcrit.
+- **Correction gardée** renforcée : note d'un point corrigée **dans « Faits »** (hors texte parlé) et « Participants », puis retrait d'un
+  repère (le texte de « Budget » et la phrase de la pause passent à « Accueil ») : régénération, les deux corrections gardées, la phrase
+  de la pause sous « 1. Accueil ».
+- **Export anonymisé — classement précis** (lecture de `anonymize.ts`) : les sections des brouillons et des versions publiées
+  (`meeting_minutes_drafts.sections`, `meeting_minutes.sections`) ne sont **pas** des colonnes de personnes : elles ne passent que par le
+  remplacement général, qui ne remplace que les noms **relevés** (comptes, `meeting_participants.name`, colonnes `PERSON_NAME_COLUMNS` et
+  `PERSON_NAME_TABLE_COLUMNS`, champs `person`). Un intervenant d'un VTT qui n'est ni un compte ni un participant (par exemple « Paul
+  Durand » d'un COPIL d'un partenaire) **sort en clair** dans ces sections, comme dans `recording_transcripts.segments` (constat de
+  r1-sources, passage 7). Règle proposée, une seule pour les deux : relever comme nom (`orphan(...)`, boucle des colonnes de personnes,
+  `anonymize.ts` l. 776-779) chaque `speaker` non vide des passages JSON de `recording_transcripts.segments` ; le remplacement général le
+  remplace ensuite dans les transcriptions, les brouillons et les versions publiées. Forme proposée : une constante
+  `PERSON_NAME_JSON_COLUMNS = { recording_transcripts: { segments: 'speaker' } }` lue par la même boucle, et un cas d'essai dans
+  `sav-anon-inventaire` (VTT importé, brouillon « texte parlé », export anonymisé : « Paul Durand » absent).
+  `meeting_session_log.file_name` : nom de fichier saisi par la personne (peut porter un nom) → **proposition** : table dans
+  `STATION_ONLY_TABLES` (`backup/export.ts`) et `HORS_EXPORT` (jamais dans un export, gardée par la sauvegarde complète) ; à défaut,
+  `file_name` classée texte libre dans `INVENTAIRE`. `meeting_session_mark_refusals` : techniques.
+- **Passage manquant — raisons de `meetings.setSpokenMark`** (devenues fausses : le retrait écrit aussi un refus) :
+  - `src/backend/modules/sync/recovery-fields.ts` l. 156 :
+    `'meetings.setSpokenMark': station('n’écrit que des données de ce poste : les repères de point (`meeting_spoken_marks`) et, au retrait, le refus du repère de séance (`meeting_session_mark_refusals`), propres au poste'),`
+  - `src/core/access/profiles.ts` l. 458 :
+    `'meetings.setSpokenMark': 'meetings/service.ts, `setSpokenMark` : pose, déplace ou retire (`startMs: null` : `DELETE` du repère et `INSERT OR IGNORE` du refus dans `meeting_session_mark_refusals`, la séance ne le reproposera plus) le repère du début d’un point dans un enregistrement ; données propres au poste, détail d’un point.',`
+  (numéros de ligne de `service.ts` à la tête : `setSpokenMark` l. 1628-1657, `DELETE` l. 1638, refus l. 1640 ; vérifié : ni
+  `equipe-droits-s2c-relecture-2b` ni `recovery-fields-inventory` ne citent ces deux textes.)
+- **Nouveau passage** : `src/renderer/features/meetings/SessionPanel.tsx` l. 234 : `<SessionConsole … editable={detail.editable.content}>` (D2).
+
+**Commandes de la relance (Linux, historique complet).**
+- Essais neufs : unit journal **21 / 21**, texte **10 / 10**, unit-web **8 / 8**, intégration **15 / 15**, e2e **2 / 2**.
+- Unit, unit-web et intégration voisins de la recette § 5, en une exécution (84 fichiers) : **1 174 verts, 3 sautés, 9 rouges attendus**,
+  les mêmes qu'avant la relance (passages 1 à 4 : `migrations-frozen`, `acces-lecture-seule-regle`, `equipe-droits-g1a-compilation`,
+  `-s2b-totaux`, `-s2c-liste` ×2, `-s2c-relecture-2b`, `acces-canaux-reunion`, `sav-anon-inventaire`).
+- e2e voisins de la recette § 5 et `mandat-r2-seance` (11 fichiers, application reconstruite) : **23 verts sur 23** (dont `w3-3`).
+- Mutations de la relance (7, une à la fois, restaurées) : toutes rouges.
+- `npm run typecheck` : propre ; `npm run lint:boundaries` : conformes ; `npm run lint:overlaps` (statique) : aucun chevauchement ;
+  `node docs/guide/verifier-guide.mjs` : 3 erreurs du chapitre 04, identiques sur la base.
+- Commits de la relance (D2 et D3 partagent `SessionConsole.tsx` et les essais : un commit pour les deux) :
+  - `e897b68ff0a53dd259ee8dba4752c704001120c6` — D1 et D5 (règle, service : réécriture après 4 h, borne, renvoi limité) ;
+  - `0e1920e2c1ea29e8137dce65fc6a83c7fd4da219` — D2 et D3 (garde sans prêt, console, essais d'intégration et unit-web) ;
+  - `f410506e3c7f339d4d35ca8eedb4234b516fdcca` — moteur factice déplacé dans `tests/helpers/`, e2e de la reprise ;
+  - `08bc9c5445ef62c3bf9c13cd011b17a8d7e92d91` — D4 (guide 09) ;
+  - la note de la relance (commit suivant, tête de branche).
 
 ## Limites
 
