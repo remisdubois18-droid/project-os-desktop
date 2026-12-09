@@ -11,11 +11,18 @@
  * la fenêtre publique) ; avis d'écran de projection débranché ou rebranché (L2bis-D8) ; reprise après interruption
  * (L2bis-D9) : le point courant, le minuteur et la position dans les diapositives sont gardés **sur ce poste** pour chaque
  * réunion (stockage local, jamais dans l'espace ni synchronisés ; ni notes, ni image) et proposés au retour dans la Tenue.
+ *
+ * Mandat D-288 point 4, tranche r1-public (D-296) : l'état de la collecte (enregistrement en cours, suspendu ou interrompu)
+ * s'ajoute à l'état relayé ; il est lu (`recordings.captures`, sans refus inscrit) et relu à chaque changement des
+ * enregistrements. La console n'écrit toujours rien.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AgendaPoint } from '../../../core/contracts/api/meetings';
 import { Button } from '../../components/ui';
 import type { AppEventName } from '../../../core/contracts/bridge';
+import { useQuery } from '../../api/hooks';
+import { callIfAllowed } from '../../components/permissions';
+import { COLLECTION_LABELS, collectionState, type CollectionState } from './collection-state';
 import { consoleKeyCommand, slideKeyCommand } from '../../components/viewer/deck-session';
 import { PUBLIC_KEY_EVENT, SlidesPane, type SlidePosition, type SlideResume } from './SlidesPane';
 
@@ -121,10 +128,46 @@ function when(at: string): string {
   return `le ${two(d.getDate())}/${two(d.getMonth() + 1)} à ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
+/* ------------------------------------------------------------------ État de la collecte (D-296) */
+
+/**
+ * État de la collecte de la réunion : `recordings.captures` par `callIfAllowed` (droit non acquis : aucun appel, donc aucun
+ * refus inscrit au Journal) ; droit absent, aucune capture ou lecture en échec : `null` (rien n'est montré, jamais un état
+ * deviné).
+ */
+export async function readCollection(meetingId: string, projectId: string | null | undefined): Promise<CollectionState | null> {
+  try {
+    return collectionState(await callIfAllowed('recordings.captures', { meetingId }, projectId));
+  } catch {
+    return null;
+  }
+}
+
+/** État relayé à la fenêtre publique : titre, minuteur, noir, diapositive éventuelle, collecte éventuelle ; rien d'autre. */
+export function buildPublicState(p: { titre: string; running: boolean; anchor: { base: number; at: number }; noir: boolean; slide: string | null; collecte: CollectionState | null }) {
+  return {
+    titre: p.titre,
+    minuteur: { enMarche: p.running, secondesDeBase: p.anchor.base, horodatage: p.anchor.at },
+    noir: p.noir,
+    ...(p.slide ? { diapo: p.slide } : {}),
+    ...(p.collecte ? { collecte: p.collecte } : {}),
+  };
+}
+
+/** Phrase discrète près de « Projeter » : ce que la salle lit. */
+export function CollectionNotice({ collecte }: { collecte: CollectionState | null }) {
+  if (!collecte) return null;
+  return (
+    <span className="small muted" role="status" data-public-collecte={collecte}>
+      La salle voit : {COLLECTION_LABELS[collecte]}
+    </span>
+  );
+}
+
 /** État de l'écran public tel que le principal le dit (L2bis-D8 : `ecran`). */
 type PublicMode = 'plein-ecran' | 'fenetre' | 'replie';
 
-export function SessionConsole({ points, meetingId, children }: { points: AgendaPoint[]; meetingId?: string; children: (point: AgendaPoint, index: number, current: boolean) => ReactNode }) {
+export function SessionConsole({ points, meetingId, projectId, children }: { points: AgendaPoint[]; meetingId?: string; projectId?: string; children: (point: AgendaPoint, index: number, current: boolean) => ReactNode }) {
   // Mémoire de la séance sur ce poste, lue une fois à l'ouverture de la Tenue (L2bis-D9).
   const [memory] = useState<SeanceMemory | null>(() => (meetingId ? readSeance(meetingId) : null));
   const [currentId, setCurrentId] = useState<string | null>(() => memory?.pointId ?? null);
@@ -153,7 +196,10 @@ export function SessionConsole({ points, meetingId, children }: { points: Agenda
   projectingRef.current = projecting;
   const title = points[currentIndex(points, currentId)]?.title ?? '';
   const [slide, setSlide] = useState<string | null>(null);
-  const publicState = { titre: title, minuteur: { enMarche: running, secondesDeBase: anchor.base, horodatage: anchor.at }, noir, ...(slide ? { diapo: slide } : {}) };
+  // État de la collecte (D-296) : relu à chaque changement des enregistrements, pendant la Tenue seulement (console montée).
+  const collectionQ = useQuery(() => (meetingId ? readCollection(meetingId, projectId) : Promise.resolve(null)), [meetingId, projectId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
+  const collecte = collectionQ.data ?? null;
+  const publicState = buildPublicState({ titre: title, running, anchor, noir, slide, collecte });
   const callPublic = (method: string, params?: unknown) => {
     window.projectOs?.invoke(method, params).catch(() => undefined);
   };
@@ -173,7 +219,7 @@ export function SessionConsole({ points, meetingId, children }: { points: Agenda
   }, []);
   useEffect(() => {
     if (projecting) callPublic('publicScreen.update', publicState);
-  }, [projecting, title, running, anchor, noir, slide]);
+  }, [projecting, title, running, anchor, noir, slide, collecte]);
 
   // Écran noir au clavier ou à la télécommande (« B » ou « . », L2bis-D1 et D7) : seulement pendant une projection.
   const toggleBlackRef = useRef<() => boolean>(() => false);
@@ -259,6 +305,7 @@ export function SessionConsole({ points, meetingId, children }: { points: Agenda
                   <Button size="sm" variant="ghost" data-public-stop onClick={() => callPublic('publicScreen.close')}>
                     Arrêter la projection
                   </Button>
+                  {!noir && <CollectionNotice collecte={collecte} />}
                 </>
               ) : (
                 <Button size="sm" data-public-start onClick={() => callPublic('publicScreen.open', publicState)}>
@@ -316,6 +363,7 @@ export function SessionConsole({ points, meetingId, children }: { points: Agenda
               <Button size="sm" variant="ghost" data-public-stop onClick={() => callPublic('publicScreen.close')}>
                 Arrêter la projection
               </Button>
+              {!noir && <CollectionNotice collecte={collecte} />}
             </>
           ) : (
             <Button size="sm" data-public-start onClick={() => callPublic('publicScreen.open', publicState)}>
