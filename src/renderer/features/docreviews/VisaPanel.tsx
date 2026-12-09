@@ -18,7 +18,7 @@ import { readSectionsToWrite } from '../projects/ExpectedDocuments';
 import type { ItemFieldMarksContext } from '../types';
 import { VisaPanelView } from './VisaPanelView';
 import { dayOfInstant } from '../../../core/domain/obligations';
-import { checkOpenDraft, checkVisaDraft, localToday, openCircuit, openParams, standingDay, standingParam, visaParams, type FieldIssue, type VersionChoice, type VisaMode } from './visa-model';
+import { checkOpenDraft, checkVisaDraft, localToday, openCircuit, openParams, visaParams, type FieldIssue, type VersionChoice, type VisaMode } from './visa-model';
 import './docreviews.css';
 
 export interface VisaPanelLoaded {
@@ -134,10 +134,8 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       const issue = checkVisaDraft(mode.action, mode.draft, inscribed, { today, openedOn: circuit ? dayOfInstant(circuit.openedAt) : null });
       setFieldError(issue);
       if (issue) return;
-      // Rôles encore en lecture : le visa attend (sinon il serait gardé sans relevé, relecture j4b M3).
-      if (roles.loading && roles.data === undefined) return;
-      // Relevé du rôle au moment du visa (D-298), par la règle unique du noyau ; le service le contrôle au poste d'origine.
-      const extra = { today, givenAs: reviewer ? standingParam(reviewer, roles.data ?? null, standingDay(mode.action, mode.draft, inscribed, today)) : undefined };
+      // Le rôle au moment du visa (D-298) est calculé par le service au poste d'origine (relance 1, R1) : rien à envoyer.
+      const extra = { today };
       if (mode.action === 'give') void run('give', () => call('docReview.giveVisa', visaParams('give', mode.reviewerId, mode.draft, false, extra)));
       else if (mode.action === 'inscribe') void run('inscribe', () => call('docReview.inscribeVisa', visaParams('inscribe', mode.reviewerId, mode.draft, true, extra)));
       else void run('change', () => call('docReview.changeVisa', visaParams('change', mode.reviewerId, mode.draft, inscribed, extra)));
