@@ -261,6 +261,51 @@ export interface FeatureModule {
   welcomeActions?: WelcomeAction[];
   /** D-274 : fenêtre de génération d'un document ouverte par `ProjectContext.generateDocument` (un seul module la fournit). */
   documentGenerator?: DocumentGenerator;
+  /**
+   * Mandat D-288, r2-source (RD-3a, D-300) : transcription par le moteur du poste pour le bloc de clôture d'une réunion (un seul
+   * module la fournit ; le module « meetings » la lit par `meetingTranscriber()` du registre, sans importer le module qui la fournit).
+   */
+  meetingTranscriber?: MeetingTranscriber;
+  /**
+   * Mandat D-288, r3-avant (RD-1b) : encarts d'un module dans le bloc « Avant la séance » de la préparation d'une réunion (test du
+   * micro, état du moteur de transcription…). Même contexte que les panneaux de la réunion ; un encart se lit sans écrire.
+   */
+  meetingPreparationPanels?: MeetingPanel[];
+  /** Mandat D-288, s36a2 (S36-a) : encarts d'un module dans la fiche du projet, avant « Clôturer » (dossier du projet…). */
+  projectSheetPanels?: ProjectSheetPanel[];
+}
+
+/**
+ * Mandat D-288, r2-source (RD-3a, D-300) : transcription d'un enregistrement par le moteur du poste, fournie par le module
+ * « recordings » au bloc « Préparer le compte rendu » du module « meetings ». Même chaîne que le bouton « Transcrire » : moteur
+ * prêt ou préparé, son préparé, aperçu, accord du seul moteur du poste (D-27, R-31). Jamais un service en ligne. Rien n'est lancé
+ * sans le geste de la personne (D-300) : l'appelant n'appelle `transcribeOnPoste` qu'après son clic.
+ */
+export interface MeetingTranscriber {
+  transcribeOnPoste(p: {
+    recordingId: string;
+    language: string | null;
+    /** Vrai si la personne a demandé l'annulation (consultée avant l'envoi au moteur). */
+    isCancelled: () => boolean;
+    onStage: (stage: 'engine' | 'sound' | 'running') => void;
+  }): Promise<{ kind: 'done' } | { kind: 'cancelled' }>;
+  /** Phrase d'échec pour la personne (mêmes mots que le panneau « Transcription »). */
+  failureOf(e: unknown): { message: string; advice: string };
+}
+
+/** Mandat D-288, s36a2 : contexte d'un encart de la fiche du projet (le projet affiché ; aucun droit décidé ici). */
+export interface ProjectSheetPanelContext {
+  project: ProjectContext;
+}
+
+/**
+ * Mandat D-288, s36a2 (S36-a) : encart d'un module dans la fiche du projet, avant « Clôturer ». Le module lit ses droits par l'API et
+ * ne rend rien quand il n'a rien à proposer. Chaque encart est isolé par une barrière d'erreur.
+ */
+export interface ProjectSheetPanel {
+  key: string;
+  order: number;
+  render(ctx: ProjectSheetPanelContext): ReactNode;
 }
 
 /**
