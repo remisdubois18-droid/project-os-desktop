@@ -81,7 +81,7 @@ test('r1-public (a, b) : en cours, suspendu, repris, arrêté ; écran noir masq
     await expect(bandeau(pub)).toHaveText('Enregistrement en cours');
     await expect(r1.locator('[data-public-collecte]')).toHaveText('La salle voit : Enregistrement en cours');
     // Marie Martin arrive en retard : elle lit le bandeau ; image fixe (aucune animation ni transition).
-    expect(await bandeau(pub).evaluate((el) => { const st = getComputedStyle(el); return [st.animationName, st.transitionDuration]; })).toEqual(['none', '0s']);
+    expect(await bandeau(pub).evaluate((el) => { const st = (globalThis as unknown as { getComputedStyle(e: unknown): { animationName: string; transitionDuration: string } }).getComputedStyle(el); return [st.animationName, st.transitionDuration]; })).toEqual(['none', '0s']);
     await shot(pub, 'mandat-r1-public-en-cours');
     await shot(page, 'mandat-r1-public-console');
 
