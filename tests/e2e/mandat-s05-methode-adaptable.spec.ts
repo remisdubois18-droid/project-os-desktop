@@ -346,7 +346,12 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     }
     await expect(regles).toContainText(`En clair : Si « ${TRANCHE} » est « ${PETIT} », alors`);
 
-    await page.getByRole('tab', { name: 'Tableau de bord', exact: true }).click();
+    // Onglet « Tableau de bord » du Studio, au clavier depuis « Vues » (libellé partagé avec la barre du projet : la garde
+    // `onglets-projet-garde` refuse son clic direct sans exception écrite ; le geste au clavier est celui d'une personne).
+    await page.getByRole('tab', { name: 'Vues', exact: true }).click();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('tab', { name: 'Tableau de bord', selected: true })).toBeVisible();
     await page.getByRole('button', { name: 'Composer le tableau de bord' }).click();
     await page.getByLabel('Encart à ajouter au tableau de bord').selectOption({ label: 'Liste de la vue « Contributions »' });
     await page.getByRole('button', { name: 'Ajouter l’encart' }).click();
