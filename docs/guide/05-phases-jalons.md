@@ -90,8 +90,8 @@ attribué le … »).
 
 **Absence du titulaire** (mandat D-288, tranche j4a) : dans **Rôles du projet**, la ligne d’un rôle attribué propose **Absence du
 titulaire…**. La fenêtre dit d’abord le délégataire prévu (par exemple « Délégataire prévu : Luc Petit (« Suppléant ») ») ; saisissez
-les deux dates (**Du**, **Au**, dates comprises), puis **Enregistrer** ; aucun motif n’est demandé. La ligne dit alors « Marie Martin
-absente du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant ») ». Vous ne choisissez jamais le délégataire : ce sont les
+les deux dates (**Du**, **Au**, dates comprises), puis **Enregistrer** ; aucun motif n’est demandé. La ligne dit alors « absence de
+Marie Martin du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant ») ». Vous ne choisissez jamais le délégataire : ce sont les
 rôles que la méthode prévoit comme délégataires des jalons réservés à ce rôle, avec les personnes qui les tiennent le jour de la
 déclaration ; elles restent celles de l’absence même si le rôle change ensuite de personne (la note du jalon le dit alors). Une méthode
 qui n’en prévoit pas le dit : « aucun délégataire prévu par la méthode pour ce rôle ». Les absences sont listées par date de début,
@@ -102,8 +102,24 @@ déclarez-la de nouveau. Une date manquante ou invalide, ou un début après la 
 attribué n’a pas de bouton **Absence du titulaire…**. En espace d’équipe, le compte qui tient un rôle délégataire ne déclare pas
 lui-même l’absence du titulaire. L’historique dit « Rôle « Responsable du budget » : absence de Marie Martin du 10/12 au 20/12 », puis
 « … retirée ». Pendant l’absence, la note d’un jalon réservé à ce rôle dit qui peut décider à la place du titulaire, et la décision prise
-ce jour-là le rappelle à l’historique (« pendant l’absence de … ») ; la règle de décision ne change pas. Le visa d’un document donné par
-le délégataire pendant l’absence n’est pas encore accepté par le jalon : il viendra avec le visa par délégation (tranche j4b).
+ce jour-là le rappelle à l’historique (« pendant l’absence de … ») ; la règle de décision ne change pas.
+
+**Visa par délégation au jalon** (mandat D-288, tranche j4b ; D-297) : quand un document exige le visa d’un rôle (« Visas nominatifs »),
+le visa d’un délégataire prévu compte à la place de celui du titulaire, si trois conditions sont réunies : une absence du titulaire,
+non retirée, est déclarée dans **Rôles du projet** ; le visa est daté dans cette absence (dates comprises ; pour un visa reçu, la date
+du visa saisie à l’inscription, sinon le jour où il a été inscrit) ; la personne qui vise est le délégataire nommé dans l’absence,
+d’un rôle que la méthode prévoit comme délégataire **du jalon qui contrôle ce document**, quand ce jalon est réservé au rôle du visa.
+**Documents à fournir** dit alors « Fourni (version 2) — visé par Luc Petit pour Marie Martin, absence du 10/12 au 20/12 ». Sinon la
+ligne dit pourquoi le visa ne vaut pas, puis le visa du titulaire qui manque : « visa de Luc Petit (« Suppléant ») du 21/12, hors de
+l’absence de Marie Martin (du 10/12 au 20/12) : il ne vaut pas pour « Responsable du budget » », « … aucune absence de Marie Martin
+déclarée à cette date dans « Rôles du projet » », « visa de Paul Durand : cette personne ne tient aucun rôle délégataire prévu par la
+méthode pour « Responsable du budget » », ou « la méthode ne prévoit aucun délégataire pour le visa du rôle « … » sur ce document »
+(jalon indicatif, ou rôle du visa qui ne décide pas ce jalon). Un visa défavorable ou avec réserves du délégataire se lit comme celui
+du titulaire, « pour Marie Martin ». Le visa du titulaire, s’il en a donné un sur la version, prime. Le délégataire reste celui nommé
+dans l’absence même si le rôle délégataire change ensuite de personne. Si deux absences du titulaire couvrent le jour du visa, la
+première (par date de début) compte. Quand vous décidez le jalon, la délégation est gardée avec la
+preuve (ligne d’historique « Preuve », lue par qui lit les documents), jamais dans la ligne de la décision. La règle de décision du
+jalon ne change pas.
 
 ## Décider un jalon
 
@@ -188,7 +204,10 @@ Chaque point a l’un de **deux niveaux** :
 Dans l’onglet **Étapes et jalons** du projet, la liste **Points de validation de l’étape** montre pour chaque point son niveau,
 son état (Non décidé, Validé, Validé avec réserves, Refusé, Passé par exception justifiée), la personne et la date de la dernière
 décision, et les prérequis. **Décider le point « … »…** (le nom du point est repris dans le bouton) enregistre une décision (jamais modifiable ; la dernière fait l’état, les
-précédentes restent dans l’historique). Une décision de point ne fait pas avancer l’étape. Tant qu’un point obligatoire n’est pas
+précédentes restent dans l’historique). Quand « Validé » n’est pas proposé, la fenêtre de décision dit pourquoi, sous
+« Décision » : documents ou visa manquants, prérequis non remplis, points obligatoires non décidés, étapes non passées (clôture),
+ou décision réservée à un autre rôle. Il en va de même pour **Décider le jalon…**, et pour **Clôturer le projet…** depuis la fiche
+du projet comme depuis le menu du tableau. Une décision de point ne fait pas avancer l’étape. Tant qu’un point obligatoire n’est pas
 décidé, le jalon de sortie ne peut ni être validé ni passé par exception justifiée ; il peut seulement être refusé. L’exception
 justifiée du jalon de sortie ne couvre que ses propres prérequis.
 

@@ -189,7 +189,7 @@ describe('s36a1 : exporter le dossier complet d’un projet', () => {
       expect(z.text[name], name).not.toContain(OLD_CITATION);
       expect(z.text[name], name).not.toContain(MAIL_SUBJECT);
     }
-    expect(data.notCarried).toMatchObject({ meeting_minutes_drafts: 1, 'station:recordings': 1, 'station:recording_transcripts': 1, card_files: 1, links: 1 });
+    expect(data.notCarried).toMatchObject({ meeting_minutes_drafts: 1, 'station:recordings': 1, 'station:recording_transcripts': 1, links: 1 });
 
     // Événements : ceux du projet seulement ; journal.csv en a autant de lignes, mêmes libellés que l'écran.
     const evTable = data.tables.find((t: { name: string }) => t.name === 'events');

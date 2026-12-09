@@ -12,6 +12,7 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime, rest
 import { clearLocalCopy, readLocalCopy, useRunner, writeLocalCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
 import { MinutesMode } from './MinutesMode';
+import { MinutesProcessing } from './MinutesProcessing';
 import { MinutesRegenerateButton, MinutesRegenerateConflicts, regenerationSummary, regenerationSummaryFor, rememberRegenerationSummary, takeRegenerationFocus, type RegenerateResolution } from './MinutesRegenerateConflicts';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
@@ -390,6 +391,8 @@ export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
   // brouillon » ci-dessous relance.
   return (
     <div className="meetings-minutes">
+      {/* Mandat D-288, r2-source (RD-3a, D-300) : suivi de la transcription et du brouillon après la clôture. */}
+      <MinutesProcessing detail={detail} />
       <MinutesMode detail={detail} onChanged={() => setStamp((n) => n + 1)} />
       {draft ? (
         <DraftEditor key={`${draft.rev}`} detail={detail} draft={draft} />

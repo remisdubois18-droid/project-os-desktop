@@ -30,6 +30,7 @@ import {
   deliverablesCheck,
   effectivePoints,
   deliverableStatuses,
+  evidenceRoleOf,
   expectedObligationViews,
   meetingsCheck,
   meetingStatuses,
@@ -338,12 +339,10 @@ export class PhaseService {
     const withVisas = carriers.filter((i) => visas.has(i.methodElement!)).map((i) => i.id);
     const circuits = withVisas.length > 0 ? (evidencePorts.reviews?.(this.s).evidenceCircuits(withVisas) ?? null) : null;
     for (const [id, f] of documents) facts.set(id, withVisas.includes(id) ? { ...f, ...(circuits ? { circuits: circuits.get(id) ?? [] } : {}) } : f);
-    const assigned = this.assignments(project.id);
-    const def = this.s.projects.methodOf(project);
-    return {
-      documents: facts,
-      role: (key) => ({ key, label: (def.projectRoles ?? []).find((r) => r.key === key)?.label ?? assigned[key]?.label ?? key, person: assigned[key]?.person ?? null, accountId: assigned[key]?.accountId ?? null }),
-    };
+    // Aide unique (j4b) : le rôle de la vue « Rôles du projet », avec les absences datées du titulaire (D-297) ; même construction
+    // qu'à l'écran. Rôle vidé qui garde ses absences : non attribué.
+    const roles = this.roleViews(project.id, this.s.projects.methodOf(project));
+    return { documents: facts, role: (key) => evidenceRoleOf(key, roles) };
   }
 
   /**
@@ -367,7 +366,9 @@ export class PhaseService {
     const { proofs } = this.documentEvidence(project, items, at, true);
     if (proofs.length === 0) return { data: {}, summary: '', record: () => undefined };
     const evidence = proofs.map((s) => ({ deliverableId: s.obligation.deliverable.id, label: s.obligation.deliverable.label, level: s.evidence.level, documentId: s.evidence.proof!.itemId }));
-    const versions = proofs.map((s, i) => ({ ...evidence[i]!, version: s.evidence.proof!.version }));
+    // Visa par délégation (j4b, D-297) : la note n'est gardée que dans la ligne `document_proof` (faits des visas, D-267), jamais
+    // dans la ligne de décision (`evidence`).
+    const versions = proofs.map((s, i) => ({ ...evidence[i]!, version: s.evidence.proof!.version, ...(s.evidence.notes?.length ? { notes: s.evidence.notes.map((n) => n.text) } : {}) }));
     return {
       data: { evidence },
       summary: ` — preuve : ${proofWords(versions, false)}`,

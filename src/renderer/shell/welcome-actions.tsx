@@ -16,7 +16,7 @@ export function WelcomeActionList({ actions }: { actions: readonly WelcomeAction
     <details className="card welcome-actions welcome-more" data-welcome-actions>
       <summary>
         <h2 id="welcome-actions-title">Autres façons de commencer</h2>
-        <span className="welcome-more-hint muted small">Rejoindre une équipe, régler les accès enregistrés sur ce poste.</span>
+        <span className="welcome-more-hint muted small">Rejoindre une équipe, régler les accès enregistrés sur ce poste, ouvrir un dossier exporté.</span>
       </summary>
       {actions.map((a) => (
         <PanelBoundary key={a.key} panelKey={a.key}>

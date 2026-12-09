@@ -49,4 +49,17 @@ export const docReviewsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'docreviews.0002_visa_releve',
+    description: 'Rôle au moment du visa et date déclarée d’un visa reçu (mandat D-288, j4b)',
+    up(db) {
+      db.exec(`
+        -- Mandat D-288, j4b (D-298) : given_as, relevé JSON de ce que tenait le relecteur au moment du visa en place (rôles du projet,
+        -- délégation avec titulaire et période), calculé au poste d'origine et porté par l'opération. NULL : visa d'avant ce relevé.
+        -- (D-301) received_on : date déclarée d'un visa reçu (AAAA-MM-JJ) ; given_at reste la date d'inscription. Ajout seul.
+        ALTER TABLE doc_review_reviewers ADD COLUMN given_as TEXT;
+        ALTER TABLE doc_review_reviewers ADD COLUMN received_on TEXT;
+      `);
+    },
+  },
 ];

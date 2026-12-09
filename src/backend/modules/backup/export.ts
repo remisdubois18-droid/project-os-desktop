@@ -41,7 +41,7 @@ const DOCUMENTATION = {
   events: 'Historique complet en ajout seul, dans l’ordre (seq) : auteur, date, action, changements avant/après, données.',
   files: 'Inventaire des fichiers gérés (chemin relatif au dossier de l’espace, taille, SHA-256). Leur contenu figure dans la sauvegarde .posbackup (format chiffré POSENC) ou dans le dossier de l’espace.',
   tables:
-    'Toutes les autres tables de l’espace, ligne à ligne, triées par nom (colonnes telles qu’enregistrées ; un texte JSON reste un texte ; un contenu binaire est donné en base64) : étapes, décisions et dates prévues des jalons, références (instantanés), migrations de méthode des projets, compteurs de références, réunions, documents et modèles, capacités, lots d’import, extensions, connecteurs, et les tables des modules à venir. Trois sortes de données propres au poste ne sont jamais dans un export (la sauvegarde complète les garde) : les personnes reconnues par ce poste, les bulletins d’un sondage anonyme encore ouvert et les demandes de congé.',
+    'Toutes les autres tables de l’espace, ligne à ligne, triées par nom (colonnes telles qu’enregistrées ; un texte JSON reste un texte ; un contenu binaire est donné en base64) : étapes, décisions et dates prévues des jalons, références (instantanés), migrations de méthode des projets, compteurs de références, réunions, documents et modèles, capacités, lots d’import, extensions, connecteurs, et les tables des modules à venir. Quatre sortes de données propres au poste ne sont jamais dans un export (la sauvegarde complète les garde) : les personnes reconnues par ce poste, les bulletins d’un sondage anonyme encore ouvert, les demandes de congé et les notes privées des réunions.',
 };
 
 /** Tables déjà reprises ci-dessus sous une forme structurée ; toutes les autres le sont ligne à ligne (écart EC-28). */
@@ -55,9 +55,10 @@ const STRUCTURED_TABLES = new Set(['method_versions', 'projects', 'items', 'link
  * anonymisé ; la **sauvegarde complète** les garde, et l'écran de sauvegarde le dit :
  * - `survey_ballot_answers`, `survey_ballot_counts` (SONDAGES D2) : réponses brutes et nombre de bulletins d'un sondage anonyme encore
  *   ouvert, propres au poste de l'urne ;
- * - `workcal_leave_requests` (BAO-27 D1) : demandes de congé (dates, sans motif), propres au poste.
+ * - `workcal_leave_requests` (BAO-27 D1) : demandes de congé (dates, sans motif), propres au poste ;
+ * - `meeting_private_notes` (r3-avant, D-299) : notes privées de l'animateur, propres au poste.
  */
-export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'workcal_leave_requests']);
+export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'workcal_leave_requests', 'meeting_private_notes']);
 
 type TableDump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
 

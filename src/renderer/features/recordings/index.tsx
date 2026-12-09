@@ -7,6 +7,7 @@
 import { call } from '../../api/client';
 import type { FeatureModule } from '../types';
 import { decodeAudioToWav } from './decodeAudio';
+import { MeetingPreparationChecks } from './MeetingPreparationChecks';
 import { RecordingsPage } from './RecordingsPage';
 import { TranscriptionPanel } from './TranscriptionPanel';
 import { failureOf, transcribeOnPoste, type CallFn } from './transcription-model';
@@ -20,6 +21,8 @@ export const recordingsFeature: FeatureModule = {
   // Panneau « Transcription » : prend la place de l'ancien panneau « Enregistrement » (même clé, même ordre) ; la capture du
   // micro en est l'étape « Source » (variante intégrée de `MeetingRecordingPanel`).
   meetingPanels: [{ key: 'recordings', order: 10, render: (ctx) => <TranscriptionPanel ctx={ctx} /> }],
+  // Mandat D-288, r3-avant (RD-1b ; relance 1, R0) : encart du bloc « Avant la séance » (test du micro, moteur, notice et accord).
+  meetingPreparationPanels: [{ key: 'recordings-preparation', order: 10, render: (ctx) => <MeetingPreparationChecks ctx={ctx} /> }],
   // Mandat D-288, r2-source (RD-3a, D-300) : la même chaîne que « Transcrire », pour le bloc de clôture de la réunion
   // (lu par `meetingTranscriber()` du registre ; un module d'interface n'en importe pas un autre).
   meetingTranscriber: {

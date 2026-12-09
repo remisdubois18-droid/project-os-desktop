@@ -33,6 +33,7 @@ import {
   PERSON_ID_COLUMN,
   PERSON_ID_TABLE_COLUMNS,
   PERSON_NAME_COLUMNS,
+  PERSON_NAME_JSON_COLUMNS,
   PERSON_NAME_TABLE_COLUMNS,
   WITHHELD_COLUMNS,
 } from '../../src/backend/modules/backup/anonymize';
@@ -54,7 +55,7 @@ const TABLES_FIGEES = [
   'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
   'extension_versions', 'extensions', 'finance_capacities', 'hosting_local_point', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
-  'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'method_draft_archive',
+  'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_private_notes', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'method_draft_archive',
   'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_distinct',
   'portfolio_capacities', 'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'projects', 'proposals',
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
@@ -86,6 +87,7 @@ const HORS_EXPORT: Record<string, string> = {
   survey_ballot_answers: 'réponses brutes d’un sondage anonyme encore ouvert (SONDAGES D2 ; réponse du propriétaire D-260 : « Garder et prévenir »)',
   survey_ballot_counts: 'nombre de bulletins d’un sondage anonyme encore ouvert (SONDAGES D2)',
   workcal_leave_requests: 'demandes de congé, dates sans motif (BAO-27 D1 ; réponse du propriétaire D-260 : « Garder et le dire »)',
+  meeting_private_notes: 'notes privées de l’animateur, propres au poste (r3-avant, D-299) ; la sauvegarde complète les garde',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };
@@ -332,6 +334,15 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   resources_known_people: {
     person_id: PERSONNE,
   },
+  // r3-avant (RD-1a) : `access_link` est retiré de l'export anonymisé (`WITHHELD_COLUMNS`), sans entrée ici.
+  meeting_details: {
+    meeting_id: ID,
+    project_id: ID,
+    meeting_type: technique('type de la réunion, clé de la méthode'),
+    general_notes: libre('notes générales de la réunion, saisies'),
+    updated_at: DATE,
+    modality: technique('modalité de la réunion : en salle, à distance ou hybride'),
+  },
   resources_rates: {
     person_id: PERSONNE,
     currency: technique('devise du taux (le montant est retiré)'),
@@ -384,6 +395,9 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     source: limite('source d’un visa reçu (« courriel du 3 mars »), texte libre : noms connus et adresses remplacés ; un nom inconnu reste'),
     inscribed: ETAT,
     given_at: DATE,
+    // j4b (D-298, D-301) : rôle tenu au moment du visa, et date déclarée d'un visa reçu.
+    given_as: limite('relevé JSON du rôle au moment du visa (D-298) : libellés de rôles, nom du titulaire absent et dates d’absence ; noms connus remplacés par le passage général ; un nom de titulaire écrit seulement dans les rôles du projet (role_assignments, non relevés) resterait'),
+    received_on: DATE,
   },
   survey_responses: {
     id: ID,
@@ -466,6 +480,7 @@ function treated(table: string, column: string): string[] {
   const out: string[] = [];
   if (PERSON_ID_COLUMN.test(column) || PERSON_ID_TABLE_COLUMNS[table]?.has(column)) out.push('identifiant de compte');
   if (PERSON_NAME_COLUMNS.has(column) || PERSON_NAME_TABLE_COLUMNS[table]?.has(column)) out.push('nom de personne');
+  if (PERSON_NAME_JSON_COLUMNS[table]?.[column]) out.push('noms de personnes dans un JSON');
   if (ADDRESS_COLUMNS[table]?.has(column)) out.push('adresse');
   if (ADDRESS_LIST_COLUMNS[table]?.has(column)) out.push('liste JSON d’adresses');
   if (JSON_IDENTIFIER_COLUMNS[table]?.[column]) out.push('JSON à identifiants');
@@ -535,6 +550,7 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
       for (const [table, cols] of Object.entries(constant)) for (const c of cols) declared.push([name, table, c]);
     }
     for (const [table, cols] of Object.entries(JSON_IDENTIFIER_COLUMNS)) for (const c of Object.keys(cols)) declared.push(['JSON_IDENTIFIER_COLUMNS', table, c]);
+    for (const [table, cols] of Object.entries(PERSON_NAME_JSON_COLUMNS)) for (const c of Object.keys(cols)) declared.push(['PERSON_NAME_JSON_COLUMNS', table, c]);
     const dead = declared.filter(([, table, c]) => !columns.get(table)?.includes(c)).map(([name, table, c]) => `${name} de ${AIDE} désigne ${table}.${c}, qui n’existe pas : corrigez ou retirez.`);
     expect(dead.join('\n'), dead.join('\n')).toBe('');
   });
@@ -572,6 +588,11 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
     expect(treated('doc_review_reviewers', 'reviewer_name')).toEqual(['nom de personne']);
     // Mandat D-288, r1-sources (CH-345) : qui a autorisé la collecte d'une transcription importée (nom saisi).
     expect(treated('recordings', 'authorized_by')).toEqual(['nom de personne']);
+    // Mandat D-288, anon-intervenants (CH-360) : intervenants d'une transcription (`segments[].speaker`, balise `<v Nom>` d'un VTT
+    // importé) relevés comme noms ; le remplacement général les remplace aussi dans les brouillons et les versions publiées.
+    // Cas d'essai : `tests/integration/mandat-anon-intervenants.test.ts`.
+    expect(treated('recording_transcripts', 'segments')).toEqual(['noms de personnes dans un JSON']);
+    expect(PERSON_NAME_JSON_COLUMNS).toEqual({ recording_transcripts: { segments: 'speaker' } });
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);
     expect(treated('doc_review_circuits', 'created_by_actor_id')).toEqual(['identifiant de compte']);
     expect(treated('survey_responses', 'respondent_account_id')).toEqual(['identifiant de compte']);

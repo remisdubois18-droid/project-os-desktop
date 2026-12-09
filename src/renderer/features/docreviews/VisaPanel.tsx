@@ -17,7 +17,8 @@ import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { readSectionsToWrite } from '../projects/ExpectedDocuments';
 import type { ItemFieldMarksContext } from '../types';
 import { VisaPanelView } from './VisaPanelView';
-import { checkOpenDraft, checkVisaDraft, openCircuit, openParams, visaParams, type FieldIssue, type VersionChoice, type VisaMode } from './visa-model';
+import { dayOfInstant } from '../../../core/domain/obligations';
+import { checkOpenDraft, checkVisaDraft, localToday, openCircuit, openParams, visaParams, type FieldIssue, type VersionChoice, type VisaMode } from './visa-model';
 import './docreviews.css';
 
 export interface VisaPanelLoaded {
@@ -125,14 +126,19 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       if (issue || !data.versions) return;
       void run('open', () => call('docReview.open', openParams(documentId, mode.draft, data.versions!)));
     } else if (mode.kind === 'visa') {
-      const reviewer = (data.list ? openCircuit(data.list) : null)?.reviewers.find((r) => r.id === mode.reviewerId);
+      const circuit = data.list ? openCircuit(data.list) : null;
+      const reviewer = circuit?.reviewers.find((r) => r.id === mode.reviewerId);
       const inscribed = reviewer?.inscribed === true;
-      const issue = checkVisaDraft(mode.action, mode.draft, inscribed);
+      // Mandat D-288, j4b : « Date du visa reçu » contrôlée avant l'appel (même phrase que le noyau) ; refus dit, formulaire ouvert.
+      const today = localToday();
+      const issue = checkVisaDraft(mode.action, mode.draft, inscribed, { today, openedOn: circuit ? dayOfInstant(circuit.openedAt) : null });
       setFieldError(issue);
       if (issue) return;
-      if (mode.action === 'give') void run('give', () => call('docReview.giveVisa', visaParams('give', mode.reviewerId, mode.draft)));
-      else if (mode.action === 'inscribe') void run('inscribe', () => call('docReview.inscribeVisa', visaParams('inscribe', mode.reviewerId, mode.draft)));
-      else void run('change', () => call('docReview.changeVisa', visaParams('change', mode.reviewerId, mode.draft, inscribed)));
+      // Le rôle au moment du visa (D-298) est calculé par le service au poste d'origine (relance 1, R1) : rien à envoyer.
+      const extra = { today };
+      if (mode.action === 'give') void run('give', () => call('docReview.giveVisa', visaParams('give', mode.reviewerId, mode.draft, false, extra)));
+      else if (mode.action === 'inscribe') void run('inscribe', () => call('docReview.inscribeVisa', visaParams('inscribe', mode.reviewerId, mode.draft, true, extra)));
+      else void run('change', () => call('docReview.changeVisa', visaParams('change', mode.reviewerId, mode.draft, inscribed, extra)));
     } else if (mode.kind === 'end') {
       const circuitId = mode.circuitId;
       void run(mode.end, () => (mode.end === 'close' ? call('docReview.close', { circuitId }) : call('docReview.withdraw', { circuitId })));

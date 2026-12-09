@@ -128,7 +128,7 @@ describe('index.html du dossier', () => {
     expect(section).toContain('<td>Enregistrements audio des réunions (propres au poste)</td><td>2</td>');
     expect(section).toContain('<td>Transcriptions et extraits parlés (propres au poste)</td><td>0</td>');
     expect(section).toContain('<td>Brouillons de compte rendu qui reprennent du texte parlé</td><td>1</td>');
-    expect(section).toContain('Pièces jointes des cartes');
+    expect(section).toContain('Liens d’accès des réunions (ils peuvent porter un code)');
     // Autre donnée du poste : la phrase du fichier du projet (`notCarriedText`), jamais le nom de la table.
     expect(section).toContain(`<td>${escapeXml(notCarriedText('station:autre_table', 4))}</td><td></td>`);
     expect(section).not.toContain('autre_table');

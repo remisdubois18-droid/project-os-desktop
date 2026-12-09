@@ -39,7 +39,14 @@ export { toErrorData };
  * fermée : `projects.create` porte la version de méthode résolue par le poste d'origine (CORR-VERSION-PROJET) ;
  * `methods.createDraft` porte l'identité (`methodUid`) tirée par le poste d'origine (SM-11, D-173), pour que le rejeu la retrouve.
  */
-const JOURNAL_ADDABLE_KEYS: Readonly<Record<string, readonly string[]>> = { 'projects.create': ['methodVersion'], 'methods.createDraft': ['methodUid'] };
+const JOURNAL_ADDABLE_KEYS: Readonly<Record<string, readonly string[]>> = {
+  'projects.create': ['methodVersion'],
+  'methods.createDraft': ['methodUid'],
+  // Mandat D-288, j4b (D-298, relance 1) : rôle tenu au moment du visa, calculé par le poste d'origine, porté tel quel par l'opération.
+  'docReview.giveVisa': ['givenAs'],
+  'docReview.inscribeVisa': ['givenAs'],
+  'docReview.changeVisa': ['givenAs'],
+};
 
 /** Égalité profonde de valeurs JSON (objets simples, tableaux, scalaires). */
 /**

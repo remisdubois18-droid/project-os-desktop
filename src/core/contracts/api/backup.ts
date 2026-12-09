@@ -114,6 +114,28 @@ export const backupParams = {
       overwrite: z.boolean().optional(),
     })
     .refine((p) => (p.password !== undefined) !== (p.plain === true), 'Choisissez un dossier chiffré (mot de passe) ou en clair, l’un des deux seulement.'),
+  /**
+   * Ouvrir et vérifier un dossier exporté (mandat D-288, tranche s36a2, suite de S36-a ; D-302) : lit un `.posdossier` (POSENC
+   * `kind: 'dossier'`, `password` exigé) ou un `.zip` en clair, contrôle chaque pièce contre l'empreinte de `dossier.json`
+   * (conformes, altérées, manquantes) et, avec `output`, écrit une copie lisible : le `.zip` déchiffré (dossier chiffré seulement)
+   * ou un dossier extrait (inexistant ou vide) : `output` et `destination` (premier niveau, chemin local jamais capté). **Appelable sans espace ouvert**, comme `backup.inspect` : rien n'est lu ni
+   * écrit dans un espace. Destination hors de tout espace (ouvert ou non : un dossier qui porte un manifeste d'espace est
+   * refusé) ; jamais un lien suivi (fichier lu ou destination) ; rien de partiel en cas d'erreur, de mot de passe faux ou
+   * d'annulation. Opération longue du genre `inspect` (progression, annulation). Aucune trace : aucun espace n'est touché.
+   */
+  'backup.verifyProjectDossier': z
+    .strictObject({
+      path: filePath,
+      password: z.string().min(1).max(1024).optional(),
+      /** Copie écrite : `zip` (archive déchiffrée, dossier chiffré seulement) ou `directory` (dossier extrait) ; absent : contrôle seul. */
+      output: z.enum(['zip', 'directory']).optional(),
+      /** Chemin de la copie (chemin local de premier niveau : jamais capté). Exigé avec `output`, refusé sans. */
+      destination: filePath.optional(),
+      /** Remplacement confirmé d'une archive `.zip` existante (R-41) ; `zip` seulement. */
+      overwrite: z.boolean().optional(),
+    })
+    .refine((p) => (p.output === undefined) === (p.destination === undefined), 'Indiquez à la fois la forme de la copie et son emplacement, ou ni l’un ni l’autre.')
+    .refine((p) => p.overwrite === undefined || p.output === 'zip', 'Le remplacement ne vaut que pour une archive .zip.'),
   /** Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord). */
   'backup.listAutomatic': noParams,
   /**
@@ -310,9 +332,61 @@ export interface ProjectDossierResult {
    * `altered` autre contenu que la version enregistrée (copiées ou non) ; `unverified` non vérifiées (lecture impossible, lien).
    * `visas` : visas donnés ou inscrits ; `tables` : tables reprises dans `dossier.json`.
    */
-  counts: { documents: number; versions: number; pieces: number; missing: number; altered: number; unverified: number; circuits: number; visas: number; events: number; tables: number };
-  /** Ce qui n'est pas repris, en nombres (clés de `collectProject`, plus `card_files`, `meeting_attachments`, `document_templates`). */
+  counts: {
+    documents: number;
+    versions: number;
+    pieces: number;
+    missing: number;
+    altered: number;
+    unverified: number;
+    circuits: number;
+    visas: number;
+    events: number;
+    tables: number;
+    /**
+     * s36a2 : pièces jointes des cartes et des réunions copiées dans l'archive (`missing`, `altered`, `unverified` comptent aussi
+     * celles qui ne le sont pas) ; absent : ancien producteur.
+     */
+    attachments?: number;
+  };
+  /** Ce qui n'est pas repris, en nombres (clés de `collectProject`, plus `meeting_access_links` et `document_templates`). */
   notCarried: Record<string, number>;
+}
+
+/** Pièce d'un dossier relu qui n'est pas conforme (s36a2) : libellé lisible, jamais un chemin du poste. */
+export interface ProjectDossierCheckProblem {
+  /** Nom de l'entrée dans l'archive (`documents/DOC-2/v1.docx`, `reunions/R-1/pj1.pdf`). */
+  entry: string;
+  /** « Version 2 de « Cahier.docx » », « Pièce jointe « Plan.pdf » (R-1) ». */
+  label: string;
+  state: 'altered' | 'missing';
+}
+
+/** Réponse de `backup.verifyProjectDossier` (s36a2). */
+export interface ProjectDossierCheck {
+  /** Fichier lu. */
+  path: string;
+  /** Enveloppe POSENC (`kind: 'dossier'`) ; `false` : archive ZIP en clair. */
+  encrypted: boolean;
+  project: { name: string; code: string | null };
+  generatedAt: string;
+  generatedBy: string;
+  appVersion: string;
+  /**
+   * `conforming` : empreinte égale à celle de `dossier.json` ; `altered` : autre contenu ou entrée illisible ; `missing` : entrée
+   * absente de l'archive ; `notCopied` : pièces déjà absentes à l'export (dites par l'index) ; `unexpected` : entrées ni fixes ni
+   * attendues, jamais extraites.
+   */
+  counts: { conforming: number; altered: number; missing: number; notCopied: number; unexpected: number };
+  /** « 3 pièces conformes, 1 altérée, 0 manquante ». */
+  summary: string;
+  /** Pièces altérées ou manquantes, au plus 50 ; `total` dit leur nombre. */
+  problems: ProjectDossierCheckProblem[];
+  total: number;
+  /** Copie écrite (`zip` : archive déchiffrée ; `directory` : dossier extrait), ou `null` sans `output`. */
+  output: { kind: 'zip' | 'directory'; path: string } | null;
+  /** `index.html` du dossier extrait, ou `null`. */
+  index: string | null;
 }
 
 export interface AutomaticBackup {
@@ -457,6 +531,7 @@ export interface BackupResults {
   'backup.restore': RestoreResult;
   'backup.exportData': ExportResult;
   'backup.exportProjectDossier': ProjectDossierResult;
+  'backup.verifyProjectDossier': ProjectDossierCheck;
   'backup.listAutomatic': AutomaticBackup[];
   'backup.checkDirectory': DirectoryCheck;
   'backup.progress': BackupProgress | null;

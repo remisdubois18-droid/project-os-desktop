@@ -29,7 +29,7 @@ interface PlaceVerdicts {
 const PLACES: PlaceVerdicts[] = [
   {
     place: 'rubrique reunions',
-    count: 39,
+    count: 41,
     byParameter: [],
     replay: [],
     kept: ['meetings.removeAgendaPoint', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'recordingShares.purge', 'recordingShares.stop', 'recordings.abortCapture', 'recordings.recordConsent', 'recordings.recoverCapture'],

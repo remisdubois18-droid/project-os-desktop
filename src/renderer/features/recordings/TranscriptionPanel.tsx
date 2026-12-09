@@ -44,18 +44,42 @@ export function CaptureGapsView({ captures }: { captures: readonly CaptureSummar
   );
 }
 
+/**
+ * Droits lus par le panneau (et par l'encart « Avant la séance », r3-avant) : une seule lecture, sans refus inscrit. `prepare` : le
+ * compte peut préparer le moteur ; `micTest` : il peut tester le micro pour ce projet.
+ */
+export async function transcriptionRights(projectId: string) {
+  return {
+    prepare: (await permissionFor('providers.create')) === 'yes' && (await permissionFor('providers.enable')) === 'yes',
+    notice: (await permissionFor('recordings.setNotice')) === 'yes',
+    write: (await permissionFor('recordings.transcribe', projectId)) !== 'no',
+    micTest: (await permissionFor('recordings.testMicrophone', projectId)) !== 'no',
+  };
+}
+
+/**
+ * Raison pour laquelle le test du micro est indisponible (r3-micro ; D-304), `null` s'il est disponible : **une seule règle**, lue par
+ * ce panneau et par l'encart « Avant la séance » (r3-avant).
+ */
+export function micTestUnavailableReason(p: { projectClosed: boolean; editable: boolean; captures: readonly Pick<CaptureSummary, 'status'>[]; canTest: boolean }): string | null {
+  return p.projectClosed
+    ? 'Projet clôturé : le test du micro est indisponible.'
+    : !p.editable
+      ? 'Réunion annulée : le test du micro est indisponible.'
+      : p.captures.some((c) => c.status === 'active' || c.status === 'paused')
+        ? 'Une capture du micro est en cours : le test est indisponible pendant une capture.'
+        : !p.canTest
+          ? 'Votre compte ne peut pas utiliser le micro pour cette réunion.'
+          : null;
+}
+
 export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const { meetingId } = ctx;
   const projectId = ctx.project.project.id;
   const state = useQuery(() => meetingRecordingRead(meetingId, projectId), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   // Lecture seule, sans refus inscrit : `callIfAllowed` s'abstient quand le droit n'est pas acquis (`null` : état illisible pour ce compte).
   const engineQ = useQuery(() => callIfAllowed('providers.localEngine', {}), [], (n) => n.some((x) => x.entityKind.startsWith('provider')));
-  const rightsQ = useQuery(async () => ({
-    prepare: (await permissionFor('providers.create')) === 'yes' && (await permissionFor('providers.enable')) === 'yes',
-    notice: (await permissionFor('recordings.setNotice')) === 'yes',
-    write: (await permissionFor('recordings.transcribe', projectId)) !== 'no',
-    micTest: (await permissionFor('recordings.testMicrophone', projectId)) !== 'no',
-  }), [projectId]);
+  const rightsQ = useQuery(() => transcriptionRights(projectId), [projectId]);
   const [informed, setInformed] = useState(false);
   // Test du micro en cours dans la fenêtre (ce panneau ou « Avant la séance ») : état unique (relance 1, R1).
   const micTesting = useMicrophoneTestActive();
@@ -105,15 +129,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const captureSeconds = (recId: string) => s.captures.find((c) => c.recordingId === recId)?.seconds ?? null;
   const canImport = ready && ctx.editable && !projectClosed && !busy;
   // Test du micro (r3-micro ; D-304) : sans accord, rien n'est enregistré ; indisponible pendant une capture, et dit pourquoi.
-  const micTestBlocked = projectClosed
-    ? 'Projet clôturé : le test du micro est indisponible.'
-    : !ctx.editable
-      ? 'Réunion annulée : le test du micro est indisponible.'
-      : s.captures.some((c) => c.status === 'active' || c.status === 'paused')
-        ? 'Une capture du micro est en cours : le test est indisponible pendant une capture.'
-        : !rights.micTest
-          ? 'Votre compte ne peut pas utiliser le micro pour cette réunion.'
-          : null;
+  const micTestBlocked = micTestUnavailableReason({ projectClosed, editable: ctx.editable, captures: s.captures, canTest: rights.micTest });
 
   return (
     <section className="card transcription-panel" aria-label="Transcription de la réunion" data-recording-panel={meetingId}>

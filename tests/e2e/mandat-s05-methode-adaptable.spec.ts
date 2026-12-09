@@ -17,7 +17,8 @@
  * s'ajoute d'un clic à côté de l'alerte de l'étape (plus de détour par « Types d’éléments »).
  *
  * Pannes : un réglage bloquant (visas exigés sans rôle) interdit la publication jusqu'à sa correction à l'écran ; l'approbation
- * réservée ne se règle pas sans décideur ; le passage du point est refusé tant que la délibération n'est pas visée.
+ * réservée ne se règle pas sans décideur ; le passage du point est refusé tant que la délibération n'est pas visée, et la fenêtre de
+ * décision du point et du jalon dit pourquoi « Validé » n'est pas proposé (decision-motif, Demande D4 de s05, étape 6c).
  * Accès limité : la tranche n'ajoute aucun geste ; il n'est pas rejoué ici (couvert par `mandat-l3-2-migration.spec.ts`).
  *
  * Les étapes se suivent (mode série) : une étape rouge arrête les suivantes. Sélecteurs par rôle et nom accessible ; l'API ne sert qu'à
@@ -558,12 +559,26 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     const avant = await instantane(page, a.id);
     await page.getByRole('button', { name: 'Décider le point « Arbitrage budgétaire »…' }).click();
     const decision = page.getByRole('dialog');
-    // La fenêtre ne propose que « Refusé » ; la raison est écrite sous le point, dans « Étapes et jalons » (ci-dessus).
+    // La fenêtre ne propose que « Refusé » ; la raison est écrite sous le point, dans « Étapes et jalons » (ci-dessus), et reprise dans
+    // la fenêtre, sous « Décision » (decision-motif, Demande D4 de s05) : même texte, relié au groupe par `aria-describedby`.
     await expect(decision.getByRole('radio')).toHaveCount(1);
     await expect(decision.getByRole('radio', { name: 'Refusé' })).toBeChecked();
     await expect(decision.getByRole('radio', { name: 'Validé', exact: true })).toHaveCount(0);
+    const motif = decision.locator('#decision-why');
+    await expect(motif).toContainText('Pourquoi « Validé » n’est pas proposé');
+    await expect(motif).toContainText('Documents obligatoires fournis');
+    await expect(motif).toContainText('Manquant : « Délibération budgétaire » (visa de Marie Martin (« Responsable du budget ») manquant sur la version 1)');
+    await expect(decision.getByRole('group', { name: 'Décision' })).toHaveAttribute('aria-describedby', 'decision-why');
+    await expect(decision.getByRole('group', { name: 'Décision' })).toHaveAccessibleDescription(/Pourquoi « Validé » n’est pas proposé/);
     await decision.getByRole('button', { name: 'Annuler' }).click();
     await expect(decision).toBeHidden();
+    // Même bloc pour le jalon : le point obligatoire non décidé, dit comme sous « Jalon ».
+    await page.getByRole('button', { name: 'Décider le jalon…' }).click();
+    await expect(decision.getByRole('radio', { name: 'Validé', exact: true })).toHaveCount(0);
+    await expect(decision.locator('#decision-why')).toContainText('Points obligatoires à décider avant le passage : « Arbitrage budgétaire ».');
+    await decision.getByRole('button', { name: 'Annuler' }).click();
+    await expect(decision).toBeHidden();
+    // Lire le motif n'écrit rien.
     expect(await instantane(page, a.id)).toEqual(avant);
   });
 

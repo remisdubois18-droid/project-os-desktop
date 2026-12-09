@@ -209,4 +209,25 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0008_access_private_notes',
+    description: 'Mandat D-288, r3-avant : modalité et lien d’accès d’une réunion ; notes privées de l’animateur — table propre au poste',
+    up(db) {
+      // Ajout seul. `meeting_details` est répliquée : la modalité et le lien voyagent avec la réunion (fichier du projet compris ;
+      // le lien est retiré de l'export anonymisé). `meeting_private_notes` est **propre au poste** (`stationTables`, D-299) :
+      // jamais répliquée, jamais exportée (`STATION_ONLY_TABLES`), gardée par la sauvegarde complète. `agenda_id` vide : note
+      // générale. Pas de REFERENCES : liaisons contrôlées par le service (même règle que `meeting_spoken_marks`).
+      db.exec(`
+        ALTER TABLE meeting_details ADD COLUMN modality TEXT CHECK (modality IS NULL OR modality IN ('room', 'remote', 'hybrid'));
+        ALTER TABLE meeting_details ADD COLUMN access_link TEXT;
+        CREATE TABLE meeting_private_notes (
+          meeting_id TEXT NOT NULL,
+          agenda_id TEXT NOT NULL DEFAULT '',
+          text TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (meeting_id, agenda_id)
+        );
+      `);
+    },
+  },
 ];

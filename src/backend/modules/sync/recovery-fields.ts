@@ -132,6 +132,9 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ Réunions */
   'meetings.schedule': create('title', 'date', 'meetingType', 'phase', 'fields.*'),
   'meetings.setMeetingType': none(),
+  // Mandat D-288, r3-avant : le lien d'accès peut porter un code de réunion ; rien n'est versé au dossier de récupération.
+  'meetings.setAccess': none(),
+  'meetings.savePrivateNotes': station('n’écrit que les notes privées de ce poste (`meeting_private_notes`), propres au poste (D-299)'),
   // `meetings/service.ts` : `generalNotes` écrit tel quel, rien si égal ; COLLAB-S2-REUNIONS : clé `generalNotes` dans
   // l'événement (changement de la seule entité notifiée, la réunion).
   'meetings.updateNotes': update('generalNotes'),
@@ -438,8 +441,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // saisit que des choix (version, relecteurs, date) ; un visa saisit son motif, la cause d'un changement, la source d'un visa reçu.
   'docReview.open': create('dueOn'),
   'docReview.giveVisa': create('reason'),
-  'docReview.changeVisa': create('reason', 'cause', 'source'),
-  'docReview.inscribeVisa': create('reason', 'source'),
+  'docReview.changeVisa': create('reason', 'cause', 'source', 'receivedOn'),
+  'docReview.inscribeVisa': create('reason', 'source', 'receivedOn'),
   'docReview.close': none(),
   'docReview.withdraw': none(),
   /* ------------------------------------------------------------ Fin du bloc BAO-21 */

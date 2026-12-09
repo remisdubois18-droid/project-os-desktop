@@ -918,6 +918,11 @@ const CHANNELS: Record<string, 'detail' | 'proposal' | 'preparation' | 'alerts' 
   'meetings.publishMinutes': 'minutes',
   // Journal de séance de la console (r2-seance, mandat D-288) : écriture propre au poste, ne rend que { written }.
   'meetings.logSession': 'minutes',
+  // Modalité et lien d'accès (r3-avant, mandat D-288) : ne rend que { modality, accessLink } ; notes privées de l'animateur, propres
+  // au poste, lues par un canal à part (jamais dans `meetings.get`).
+  'meetings.setAccess': 'other',
+  'meetings.savePrivateNotes': 'other',
+  'meetings.privateNotes': 'other',
   // Lecture du compte rendu publié (catalogue : lecture, droit `meetings`, portée item('meetingId')).
   'meetings.exportMinutes': 'minutes',
   'proposals.create': 'rattachement',
