@@ -121,12 +121,15 @@ export function numberRefusal(text: string): string | null {
   return r.ok ? null : r.error;
 }
 
+/** Un nombre écrit à la française (« 40 000 », « 12,5 »), sans arrondi : la phrase dit la valeur enregistrée (« 0,0005 »). */
+const exactNumber = (n: number): string => n.toLocaleString('fr-FR', { maximumFractionDigits: 20 }).replace(/[\u00a0\u202f]/g, ' ');
+
 function valueText(f: FieldDef | undefined, value: unknown): string {
   if (value === null || value === undefined) return 'vide';
   const option = f?.options?.find((o) => o.key === value);
   if (option) return `« ${option.label} »`;
   if (typeof value === 'boolean') return value ? '« Oui »' : '« Non »';
-  if (typeof value === 'number') return `« ${spaced(value)} »`;
+  if (typeof value === 'number') return `« ${exactNumber(value)} »`;
   if (f?.type === 'date' && typeof value === 'string') return `« ${displayValue(f, value)} »`;
   return `« ${String(value)} »`;
 }
