@@ -211,13 +211,13 @@ Commandes et résultats (relance 1) :
 
 - Essais de la tranche : unitaire **18 sur 18** ; unit-web **13 sur 13** ; intégration **2 sur 2**.
 - `npx vitest run tests/unit/` (tout) : **777 fichiers verts, 2 sautés ; 11 493 essais verts, 53 sautés ; aucun rouge**.
-- Voisins du § 5 : unit-web `sm09-frise`, `sm20-ecrans-reunions`, `sm22-ecrans-regles`, `sm25-assistant-ecrans`, `sm25-assistant-flux` : **5 fichiers, 72 essais verts** ; intégration `mandat-s05-methode-adaptable`, `sm22-journal-regles`, `sm22-regles-moteur`, `sm22-revue-g37`, `sm30-chaine-studio-projet` : **5 fichiers, 34 essais verts** (les unitaires voisins sont dans `tests/unit/` entier). `tests/unit-web/` entier non rejoué après la relance (non joué ; dernier passage complet : 511 fichiers, 5 140 essais verts, avant C1 à C4).
+- Voisins du § 5 : unit-web `sm09-frise`, `sm20-ecrans-reunions`, `sm22-ecrans-regles`, `sm25-assistant-ecrans`, `sm25-assistant-flux` : **5 fichiers, 72 essais verts** ; intégration `mandat-s05-methode-adaptable`, `sm22-journal-regles`, `sm22-regles-moteur`, `sm22-revue-g37`, `sm30-chaine-studio-projet` : **5 fichiers, 34 essais verts** (les unitaires voisins sont dans `tests/unit/` entier). `npx vitest run tests/unit-web/` (tout, après C1 à C4) : **511 fichiers, 5 141 essais verts**.
 - `npm run typecheck` : conforme ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ; `npm run lint:overlaps`
   (statique) : « aucun chevauchement trouvé » ; `node scripts/fixtures/regenerer-reference-studio.mjs` : « Référence inchangée : rien à
   écrire. » ; `node docs/guide/verifier-guide.mjs` (sans `test-results/`) : les 3 mêmes messages que la base, sur `04-projets-vues.md`.
 - e2e, application reconstruite (`node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off`) :
   `mandat-s05-methode-adaptable` et les dix voisins du § 5 (`sm22-regles`, `sm20-reunions-attendues`, `sm30-recette-principale`,
-  `studio`, `studio-2`, `sm11-versions`, `packs`, `bao26-jalons`, `sm23-essai-scenarios`, `mandat-l3-2-migration`) : R1_E2E.
+  `studio`, `studio-2`, `sm11-versions`, `packs`, `bao26-jalons`, `sm23-essai-scenarios`, `mandat-l3-2-migration`) : **61 sur 61** (s05 16, `sm30-recette-principale` 24, `mandat-l3-2-migration` 10, `studio` 3, `studio-2` 2, les six autres 1 chacun).
 
 ## Choix de la session, à confirmer
 
