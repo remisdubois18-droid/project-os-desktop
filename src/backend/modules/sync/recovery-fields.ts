@@ -361,6 +361,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'recordings.stopCapture': station(STATION_RECORDING),
   'recordings.abortCapture': station(STATION_RECORDING),
   'recordings.recoverCapture': station(STATION_RECORDING),
+  'recordings.testMicrophone': station('n’écrit rien : arme le micro du poste 30 s au plus pour un test (r3-micro), sans ligne, fichier ni événement'),
   // Propositions créées dans le projet (table répliquée du noyau).
   'recordings.extractActions': none(),
   'recordingShares.setAuthorization': none(),

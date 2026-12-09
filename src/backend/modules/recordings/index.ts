@@ -19,6 +19,7 @@ import {
   RECORDING_RETENTION_ENTITY,
   RECORDING_TRANSCRIPT_ENTITY,
   RecordingService,
+  endMicrophoneTest,
   resolveRecordingsAccessTarget,
 } from './service';
 
@@ -221,6 +222,12 @@ export const recordingsModule: BackendModule = {
       'recordings.stopCapture': (p) => svc().stopCapture(p),
       'recordings.abortCapture': (p) => svc().abortCapture(p),
       'recordings.captures': (p) => svc().captures(p.meetingId),
+      // Test du micro (r3-micro ; D-304) : rien n'est écrit ; à la fermeture de l'espace, le test en cours est retiré
+      // aussitôt (service sans état, libéré avec les autres : `WorkspaceSession.disposeServices`).
+      'recordings.testMicrophone': (p) => {
+        ctx.requireSession().service('recordings.microphoneTest', () => ({ dispose: () => endMicrophoneTest(ctx.media) }));
+        return svc().testMicrophone(p);
+      },
       'recordings.recoverCapture': (p) => svc().recoverCapture(p),
       'recordings.transcript': (p) => svc().transcript(p.id),
       'recordings.correctTranscript': (p) => svc().correctTranscript(p),
