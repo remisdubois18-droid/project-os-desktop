@@ -212,6 +212,12 @@ Onglet **Types d’éléments** : **Nouveau type d’élément**, puis, pour un 
 nouveau champ** (texte, nombre, date, liste, personne, référence…) et **Ajouter le champ**. Chaque champ a ses options
 (obligatoire, valeur par défaut, bornes).
 
+**Libellé au pluriel** : à l’ajout d’un type, le Studio propose le pluriel de son libellé (« Contribution » → « Contributions »,
+« Bureau » → « Bureaux », « Ligne budgétaire » → « Lignes budgétaires », « Demande de changement » → « Demandes de changement » ; un
+sigle comme « PV » ne change pas). Ce n’est qu’une proposition : corrigez-la dans **Libellé au pluriel** si elle ne convient pas. Elle
+ne suit pas un renommage du libellé fait ensuite, et un type existant n’est jamais modifié. Le pluriel sert aux vues, aux étapes, aux
+jalons et à la création d’un projet. Un préfixe invariable reste tel quel (« Avant-projet » → « Avant-projets »).
+
 ![Champ ajouté](images/studio-02-champ.webp)
 
 **Champ calculé (formule)** : un éditeur guidé compose la formule (opérations, champs), signale les incohérences (par
@@ -344,6 +350,23 @@ connaît pas s’affiche « Couleur personnalisée ».
 
 Poser un point ou une couleur n’oblige à rien : une méthode qui n’en a aucun garde sa forme d’avant, et les projets existants ne
 changent pas. La décision des points, côté projet, est décrite au chapitre 5 (Étapes et jalons).
+
+## Règles de la méthode : comparer un nombre ou une date
+
+Les règles de la méthode « Si… alors… » sont décrites au chapitre 5 (« Règles de la méthode »). Dans la ligne **Si**, la liste
+**Comparaison** dépend du type de la question choisie :
+
+- une question **nombre** : « est », « est inférieur à », « est inférieur ou égal à », « est supérieur à », « est supérieur ou égal à » ;
+  la valeur se saisit à la française (« 40 000 », « 12,5 ») et s’enregistre comme un nombre ; la ligne **En clair** l’écrit « 40 000 » ;
+- une question **date** : « est », « est avant le », « est au plus tard le », « est après le », « est au plus tôt le », avec un champ
+  date ; la ligne **En clair** écrit la date JJ/MM/AAAA ;
+- une question **à liste** : « est » et « au moins » ; toute autre question : « est ».
+
+**Sans réponse** à la question, une comparaison (« inférieur », « supérieur », « avant », « après »…) est **fausse** : la règle ne
+s’applique pas tant que la réponse manque. L’écran le redit sous la règle. Si le type de la question change après coup (un nombre
+devenu un texte), la comparaison reste affichée et une phrase sous la règle dit qu’elle ne s’applique plus ; rien ne bloque.
+Exemple : « Si « Montant estimé » est inférieur à « 40 000 », alors « Délibération budgétaire » est retiré » : à 20 000 la délibération
+est retirée ; à 40 000, à 60 000 ou sans réponse, elle reste demandée.
 
 ## Vues et tableau de bord
 
@@ -650,24 +673,27 @@ son infobulle donnent l’échéance : pour un jalon, ne renseignez que la date.
 
 ## Exemple : un jalon budgétaire et une consultation
 
-> Mandat D-288, tranche s05 : pas encore intégrée. Essais automatiques sous Linux (`mandat-s05-methode-adaptable`), sur des
-> données fictives ; jamais essayé par une personne ni sous Windows.
+> Mandat D-288, tranches s05 et studio-suites : studio-suites pas encore intégrée (la règle sur le nombre, le bouton du type
+> « Réunion » et le pluriel proposé en viennent). Essais automatiques sous Linux (`mandat-s05-methode-adaptable`), sur des données
+> fictives ; jamais essayé par une personne ni sous Windows.
 
 Claire, cheffe de projet, est aussi l’autrice de la méthode « Aménagement de quartier » 1.0.0 (quatre étapes : Cadrage, Études,
 Travaux, Réception). Deux projets la suivent : « Square des Tilleuls » et « Rue des Écoles ». Elle prépare une version 1.1.0, sans
 rien programmer, puis la donne au seul premier projet. Dans la 1.0.0, onglet **Champs du projet**, la fiche porte « Montant
-estimé » (nombre) et « Tranche du montant estimé » (liste : « Moins de 40 000 », « 40 000 ou plus ») ; chaque projet y répond à sa
-création (60 000 et « 40 000 ou plus » pour le square, 20 000 et « Moins de 40 000 » pour la rue).
+estimé » (nombre) ; chaque projet y répond à sa création (60 000 pour le square, 20 000 pour la rue).
 
 1. **Méthodes**, bouton **Nouvelle version** de la ligne « Aménagement de quartier » v1.0.0, puis **Créer le brouillon** : la 1.1.0
    est un brouillon, la 1.0.0 ne bouge pas.
-2. **Types d’éléments** : « Contribution » dans **Nouveau type d’élément**, puis **Ajouter le type** ; libellé au pluriel « Contributions », puis trois champs :
+2. **Types d’éléments** : « Contribution » dans **Nouveau type d’élément**, puis **Ajouter le type** ; le libellé au pluriel « Contributions » est proposé. Puis trois champs :
    « Canal » (liste), « Date » (date) et « Avis » (texte long). Onglet **Vues** : une vue « Contributions » qui n’affiche que ce
    type.
 3. Frise des étapes : **Ajouter une étape**, nommée « Consultation », puis **Déplacer l’étape plus tôt** jusqu’à la deuxième place.
    Placez une étape nouvelle après l’étape où en sont vos projets : rien de nouveau ne reste alors derrière eux à la migration.
    Dans son panneau, **Ajouter une réunion** « Réunion publique », facultative. Si la méthode n’a pas encore de sorte « réunion »,
-   l’écran le dit : ajoutez d’abord un type « Réunion » avec l’usage « Réunion ».
+   l’écran le dit ; à côté, **Ajouter le type « Réunion »** ajoute au brouillon le type « Réunion » (pluriel « Réunions », usage
+   « Réunion », statuts « À faire », « En cours », « Terminé »), puis la réunion demandée, et l’écran dit « Type « Réunion » ajouté au
+   brouillon (usage « Réunion ») ». Si un type nommé « Réunion » existe déjà sans cet usage, aucun second type n’est ajouté : cochez
+   son usage « Réunion » dans **Types d’éléments**.
 4. Onglet **Étapes** des réglages détaillés : **Ajouter le rôle** « Responsable du budget », puis « Suppléant ».
 5. Panneau de l’étape « Cadrage » : **Ajouter un point de validation** « Arbitrage budgétaire ». Choisissez son **Rôle décideur**
    (« Responsable du budget »), puis **Approbation réservée au rôle** et le délégataire prévu « Suppléant ». Sans décideur,
@@ -675,10 +701,11 @@ création (60 000 et « 40 000 ou plus » pour le square, 20 000 et « Moins de 
 6. Même panneau : **Ajouter un document** « Délibération budgétaire », obligatoire, demandé pour « Arbitrage budgétaire », avec la
    preuve **Visas nominatifs** et la case du rôle « Responsable du budget ». Tant qu’aucun rôle n’est coché, la validation compte
    un problème bloquant : **Publier…** ouvre la fenêtre, mais **Publier définitivement** reste grisé.
-7. Onglet **Règles de la méthode** : la règle « Petit montant ». Si la tranche du montant est « Moins de 40 000 », alors
-   « Arbitrage budgétaire » est retiré et « Délibération budgétaire » est retiré.
+7. Onglet **Règles de la méthode** : la règle « Petit montant ». Question « Montant estimé », comparaison « est inférieur à »,
+   valeur « 40 000 » : si le montant est inférieur à 40 000, alors « Arbitrage budgétaire » est retiré et « Délibération
+   budgétaire » est retiré. Sans réponse, ou à 40 000 tout juste, la règle ne s’applique pas.
 8. Onglet **Tableau de bord** : **Composer le tableau de bord**, puis l’encart **Liste de la vue « Contributions »**.
-9. **Essayer ma méthode** : un scénario à 20 000 (tranche « Moins de 40 000 »), un autre à 60 000 (« 40 000 ou plus »). Le point et la délibération n’apparaissent que dans le second,
+9. **Essayer ma méthode** : un scénario à 20 000, un autre à 60 000. Le point et la délibération n’apparaissent que dans le second,
    avec le rôle qui décide. Rien n’est écrit.
 10. **Publier…**, puis, dans « Square des Tilleuls » seul, **Fiche projet**, **Examiner la migration vers 1.1.0** et **Migrer vers
     la version 1.1.0**. « Rue des Écoles » reste en 1.0.0, sans le point ni le type « Contribution ».
@@ -695,6 +722,4 @@ Limites constatées :
 - une règle de la méthode ne vise qu’un point d’étape, jamais une sortie d’étape ni la clôture : le jalon budgétaire est donc un
   point d’étape ;
 - aucun écran ne règle « ce point ne s’applique que si une règle l’ajoute » : la règle dit donc « est retiré » sous le seuil ;
-- une règle de la méthode compare une réponse à une liste (« est », « au moins »), pas un nombre : la règle lit une question à
-  liste, « Tranche du montant estimé », posée à côté du « Montant estimé » dans la fiche du projet ;
 - le jalon budgétaire est un document visé et une décision humaine : il ne lit pas les montants du module Budget.
