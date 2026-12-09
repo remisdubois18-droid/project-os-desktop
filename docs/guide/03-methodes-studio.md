@@ -655,11 +655,13 @@ son infobulle donnent l’échéance : pour un jalon, ne renseignez que la date.
 
 Claire, cheffe de projet, est aussi l’autrice de la méthode « Aménagement de quartier » 1.0.0 (quatre étapes : Cadrage, Études,
 Travaux, Réception). Deux projets la suivent : « Square des Tilleuls » et « Rue des Écoles ». Elle prépare une version 1.1.0, sans
-rien programmer, puis la donne au seul premier projet.
+rien programmer, puis la donne au seul premier projet. Dans la 1.0.0, onglet **Champs du projet**, la fiche porte « Montant
+estimé » (nombre) et « Tranche du montant estimé » (liste : « Moins de 40 000 », « 40 000 ou plus ») ; chaque projet y répond à sa
+création (60 000 et « 40 000 ou plus » pour le square, 20 000 et « Moins de 40 000 » pour la rue).
 
-1. **Méthodes**, **Nouvelle version de « Aménagement de quartier »**, **Créer le brouillon** : la 1.1.0 est un brouillon, la 1.0.0
-   ne bouge pas.
-2. **Types d’éléments** : **Nouveau type d’élément** « Contribution », libellé au pluriel « Contributions », puis trois champs :
+1. **Méthodes**, bouton **Nouvelle version** de la ligne « Aménagement de quartier » v1.0.0, puis **Créer le brouillon** : la 1.1.0
+   est un brouillon, la 1.0.0 ne bouge pas.
+2. **Types d’éléments** : « Contribution » dans **Nouveau type d’élément**, puis **Ajouter le type** ; libellé au pluriel « Contributions », puis trois champs :
    « Canal » (liste), « Date » (date) et « Avis » (texte long). Onglet **Vues** : une vue « Contributions » qui n’affiche que ce
    type.
 3. Frise des étapes : **Ajouter une étape**, nommée « Consultation », puis **Déplacer l’étape plus tôt** jusqu’à la deuxième place.
@@ -672,11 +674,11 @@ rien programmer, puis la donne au seul premier projet.
    l’approbation réservée n’est pas proposée ; retirer le décideur retire aussi la réservation.
 6. Même panneau : **Ajouter un document** « Délibération budgétaire », obligatoire, demandé pour « Arbitrage budgétaire », avec la
    preuve **Visas nominatifs** et la case du rôle « Responsable du budget ». Tant qu’aucun rôle n’est coché, la validation compte
-   un problème bloquant et **Publier…** le refuse.
+   un problème bloquant : **Publier…** ouvre la fenêtre, mais **Publier définitivement** reste grisé.
 7. Onglet **Règles de la méthode** : la règle « Petit montant ». Si la tranche du montant est « Moins de 40 000 », alors
    « Arbitrage budgétaire » est retiré et « Délibération budgétaire » est retiré.
 8. Onglet **Tableau de bord** : **Composer le tableau de bord**, puis l’encart **Liste de la vue « Contributions »**.
-9. **Essayer ma méthode** : un scénario à 20 000, un autre à 60 000. Le point et la délibération n’apparaissent que dans le second,
+9. **Essayer ma méthode** : un scénario à 20 000 (tranche « Moins de 40 000 »), un autre à 60 000 (« 40 000 ou plus »). Le point et la délibération n’apparaissent que dans le second,
    avec le rôle qui décide. Rien n’est écrit.
 10. **Publier…**, puis, dans « Square des Tilleuls » seul, **Fiche projet**, **Examiner la migration vers 1.1.0** et **Migrer vers
     la version 1.1.0**. « Rue des Écoles » reste en 1.0.0, sans le point ni le type « Contribution ».
