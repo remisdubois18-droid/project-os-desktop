@@ -43,6 +43,11 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE (vague 6) — r1-public | `session_01FeHsbiimkz81zXZkbRd1tH` | `claude/mandat-r1-public` | lancée le 2026-12-09 à 06:47:06Z depuis `71988ef78` (CH-347 ; LIV-20261209-LANCE-V6) ; relance 1 le 2026-12-09 à 08:32:04Z (LIV-20261209-V6-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
 | MANDAT-AUTONOMIE (vague 6) — s05 | `session_01FeHsbkg1cy14SPXDHE6YSr` | `claude/mandat-s05` | lancée le 2026-12-09 à 06:47:08Z depuis `71988ef78` (CH-348 ; LIV-20261209-LANCE-V6) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
 | MANDAT-AUTONOMIE (vague 6) — s24a | `session_01FeHsbj7ZDms76ofrDmeoad` | `claude/mandat-s24a` | lancée le 2026-12-09 à 06:47:10Z depuis `71988ef78` (CH-349 ; LIV-20261209-LANCE-V6) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
+| MANDAT-AUTONOMIE (vague 7) — s36a1 | `session_01FeHsbm2d7wcKjrH9hPVe6w` | `claude/mandat-s36a1` | lancée le 2026-12-09 à 12:23:11Z depuis `1362d06fb` (CH-350 ; LIV-20261209-LANCE-V7) |
+| MANDAT-AUTONOMIE (vague 7) — j4a | `session_01FeHsbhvWg3diTZ1oCj6LrJ` | `claude/mandat-j4a` | lancée le 2026-12-09 à 12:23:13Z depuis `1362d06fb` (CH-351 ; LIV-20261209-LANCE-V7) |
+| MANDAT-AUTONOMIE (vague 7) — studio-suites | `session_01FeHsbi6xivnSJxwAK6WeeV` | `claude/mandat-studio-suites` | lancée le 2026-12-09 à 12:23:15Z depuis `1362d06fb` (CH-352 ; LIV-20261209-LANCE-V7) |
+| MANDAT-AUTONOMIE (vague 7) — r2-seance | `session_01FeHsbmVqE7yTv3hxXC3iUd` | `claude/mandat-r2-seance` | lancée le 2026-12-09 à 12:23:18Z depuis `1362d06fb` (CH-353 ; LIV-20261209-LANCE-V7) |
+| MANDAT-AUTONOMIE (vague 7) — r3-micro | `session_01FeHsbiv2BrLyHsNwW3QW3z` | `claude/mandat-r3-micro` | lancée le 2026-12-09 à 12:23:20Z depuis `1362d06fb` (CH-354 ; LIV-20261209-LANCE-V7) |
 
 ## Registre
 
@@ -2427,3 +2432,12 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   intégration 10 328 réussis ; e2e 609 réussis, 3 ignorés ; trois échecs : deux listes fermées sans `recordings.importTranscript`
   (corrigées, 9 fichiers rejoués, 158 réussis) et `w3-3-reunion-assistee` (antérieur, reproduit sur `9c3aaf75a`, cause B-1 ; attente
   mise à jour, 2 sur 2). Fusion en avance rapide dans `claude/mandat-autonomie-cp`. Aucun incident.
+
+2026-12-09 — **LIV-20261209-LANCE-V7 — Mandat D-288 : vague 7, cinq tranches (CH-350 à CH-354)**.
+- Mécanisme : `create_session`, révision exacte `1362d06fbae6774dc3b57edd9c64d217ba79558a` (consignes `consignes/{s36a1,j4a,
+  studio-suites,r2-seance,r3-micro}.md`, cadrages `cadrage/v7-*.md`, décisions D-298 à D-304) ; branches de sortie
+  `claude/mandat-<code>`. Fichiers deux à deux disjoints hors une entrée par méthode nouvelle dans les fichiers des droits ; un
+  seul responsable par contrat (s36a1 `backup.ts`, j4a `core.ts` et `entities.ts`, r2-seance `meetings.ts`, r3-micro
+  `recordings.ts`).
+- Preuve : sessions créées de 12:23:11Z à 12:23:20Z (`session_01FeHsbm2d7wcKjrH9hPVe6w`, `session_01FeHsbhvWg3diTZ1oCj6LrJ`,
+  `session_01FeHsbi6xivnSJxwAK6WeeV`, `session_01FeHsbmVqE7yTv3hxXC3iUd`, `session_01FeHsbiv2BrLyHsNwW3QW3z`). Aucun incident.
