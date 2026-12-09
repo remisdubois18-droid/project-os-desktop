@@ -231,13 +231,27 @@ describe('r3-micro — contrôleur du test (faux micro)', () => {
     expect(t.calls.filter((c) => c === 'start')).toHaveLength(1);
   });
 
-  it('démontage pendant l’ouverture du micro : le flux arrivé ensuite est rendu aussitôt', async () => {
+  it('démontage pendant la réponse du service : le micro du système n’est jamais demandé, la garde est désarmée', async () => {
     const t = harness();
     const p = t.ctl.start();
     t.ctl.dispose();
     await p;
     await flush();
+    expect(t.deps.getUserMedia).not.toHaveBeenCalled();
+    expect(t.calls).toEqual(['start', 'stop:test-1']);
+  });
+
+  it('démontage pendant l’ouverture du micro : le flux arrivé ensuite est rendu aussitôt', async () => {
+    const t = harness();
+    t.deps.getUserMedia.mockImplementationOnce(() => {
+      t.calls.push('getUserMedia');
+      t.ctl.dispose();
+      return Promise.resolve({ getTracks: () => t.tracks });
+    });
+    await t.ctl.start();
+    await flush();
     expect(t.tracks[0]!.stopped).toBe(true);
+    expect(t.analyser.closed).toBe(true);
     expect(t.calls.at(-1)).toBe('stop:test-1');
   });
 });

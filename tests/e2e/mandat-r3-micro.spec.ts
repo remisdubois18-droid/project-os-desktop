@@ -102,6 +102,11 @@ test('test du micro avant le COPIL : sans accord, rien n’est enregistré, arr�
     await expect(live.locator('[data-mic-countdown]')).toContainText(/Arrêt automatique dans \d+ secondes?\./);
     await source.scrollIntoViewIfNeeded();
     await shot(page, 'r3-micro-01-test-en-cours');
+    // Pendant le test, « Démarrer l'enregistrement » est indisponible même case cochée : aucun accord ne peut être écrit
+    // par un clic que la garde refuserait.
+    await panel.getByLabel('Les participants ont reçu l’information ci-dessus').check();
+    await expect(panel.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeDisabled();
+    await expect(source).toContainText('Arrêtez le test du micro avant de démarrer l’enregistrement.');
 
     await stopBtn.click();
     await expect(source.locator('[data-mic-test="ended"]')).toBeVisible();
@@ -118,7 +123,7 @@ test('test du micro avant le COPIL : sans accord, rien n’est enregistré, arr�
     expect(await api<unknown[]>(page, 'history.list', {})).toEqual(journalBefore);
 
     // Puis l'enregistrement de la réunion, comme d'habitude : accord exigé (case d'information, premier geste).
-    await panel.getByLabel('Les participants ont reçu l’information ci-dessus').check();
+    await expect(panel.getByLabel('Les participants ont reçu l’information ci-dessus')).toBeChecked();
     await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
     await expect.poll(async () => (await api<{ status: string }[]>(page, 'recordings.captures', { meetingId: meeting.id })).map((c) => c.status)).toEqual(['active']);
     await expect(panel).toContainText('Enregistrement accordé le');
