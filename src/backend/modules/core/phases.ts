@@ -2,7 +2,6 @@
  * Phases, jalons et clôture (UC-09, UC-20, UC-22). Le noyau contrôle les prérequis ; la décision reste
  * humaine, motivée quand il le faut, et enregistrée de façon immuable (table en ajout seul).
  */
-import { createHash } from 'node:crypto';
 import { PosError } from '../../../core/contracts/errors';
 import type {
   CheckResult,
@@ -70,6 +69,8 @@ import {
   absenceState,
   canonicalAbsences,
   delegatesAt,
+  plannedDelegateRoles,
+  sameDelegates,
 } from '../../../core/domain/role-absence';
 
 interface PhaseRow {
@@ -158,6 +159,18 @@ interface RoleAssignment {
    */
   absences?: ProjectRoleAbsence[];
 }
+
+/**
+ * Entrée gardée dans la colonne (j4a, relance 1, C4) : un rôle vidé de sa personne garde ses absences (D-64) sous la forme
+ * `{ person: null, accountId: null, label, absences }`. Les lecteurs de l'attribution passent par `assignments` (rôles tenus seulement) :
+ * pour eux, un tel rôle n'est pas attribué, comme avant.
+ */
+type StoredRole = Omit<RoleAssignment, 'person'> & { person: string | null };
+
+/** Membre `absence` de `phases.assignRole` (contrat) : déclarer, avec le relevé vu par l'appelant, ou retirer. */
+type AbsenceParam =
+  | { from: string; to: string; holder: { person: string; accountId?: string | null | undefined }; delegates: { roleKey: string; label: string; person: string | null; accountId?: string | null | undefined }[] }
+  | { withdraw: string };
 
 /** Jalon tel que la garde de l'approbation réservée le lit (définition ou modèle interprété) : décideur, approbation, délégataires. */
 type ApprovalSource = { deciderRole?: string | null | undefined; approval?: MilestoneApproval | undefined; delegateRoles?: readonly string[] | undefined } | null | undefined;
@@ -518,9 +531,15 @@ export class PhaseService {
     };
   }
 
+  /** Rôles tenus (personne attribuée) : la lecture de toujours ; un rôle vidé qui ne garde que ses absences n'y figure pas. */
   private assignments(projectId: string): Record<string, RoleAssignment> {
+    return Object.fromEntries(Object.entries(this.storedRoles(projectId)).filter((e): e is [string, RoleAssignment] => typeof e[1].person === 'string' && e[1].person !== ''));
+  }
+
+  /** Colonne entière, rôles vidés qui gardent leurs absences compris (écriture et absences seulement). */
+  private storedRoles(projectId: string): Record<string, StoredRole> {
     const row = this.s.db.get<{ role_assignments: string | null }>('SELECT role_assignments FROM projects WHERE id = ?', projectId);
-    return parseJson<Record<string, RoleAssignment>>(row?.role_assignments ?? null, {});
+    return parseJson<Record<string, StoredRole>>(row?.role_assignments ?? null, {});
   }
 
   /**
@@ -529,11 +548,13 @@ export class PhaseService {
    */
   private roleViews(projectId: string, def: MethodDefinition): ProjectRoleView[] {
     const assigned = this.assignments(projectId);
+    const stored = this.storedRoles(projectId);
     const today = this.today();
-    // Absences datées (j4a) : membre présent seulement si le rôle en a ; la vue d'avant ne change pas sinon.
+    // Absences datées (j4a) : membre présent seulement si le rôle en a ; la vue d'avant ne change pas sinon. Rôle vidé : ses absences
+    // restent listées, sans effet (aucun titulaire).
     const absencesOf = (key: string): { absences?: ProjectRoleView['absences'] } => {
-      const a = assigned[key];
-      return a?.absences?.length ? { absences: a.absences.map((x) => ({ ...x, state: absenceState(x, a, today) })) } : {};
+      const a = stored[key];
+      return a?.absences?.length ? { absences: a.absences.map((x) => ({ ...x, state: absenceState(x, assigned[key] ?? null, today) })) } : {};
     };
     const usedBy = (key: string) => [
       ...def.phases.filter((p) => p.ownerRole === key).map((p) => ({ key: p.key, label: p.label, as: 'owner' as const })),
@@ -561,13 +582,14 @@ export class PhaseService {
   }
 
   /** Forme canonique de la colonne (revue RV1, j4a) : rôles triés, forme interne fixe, absences triées ; le texte ne dépend pas de l'ordre des rejeux. */
-  private writeAssignments(projectId: string, assigned: Record<string, RoleAssignment>): void {
+  private writeAssignments(projectId: string, assigned: Record<string, StoredRole>): void {
     const canonical = Object.fromEntries(
       Object.keys(assigned)
+        .filter((k) => assigned[k]!.person !== null || (assigned[k]!.absences?.length ?? 0) > 0)
         .sort()
         .map((k) => {
           const a = assigned[k]!;
-          return [k, { person: a.person, accountId: a.accountId ?? null, label: a.label, ...(a.absences?.length ? { absences: canonicalAbsences(a.absences) } : {}) }];
+          return [k, { person: a.person, accountId: a.person === null ? null : (a.accountId ?? null), label: a.label, ...(a.absences?.length ? { absences: canonicalAbsences(a.absences) } : {}) }];
         }),
     );
     this.s.db.run('UPDATE projects SET role_assignments = ? WHERE id = ?', Object.keys(canonical).length ? JSON.stringify(canonical) : null, projectId);
@@ -582,7 +604,7 @@ export class PhaseService {
     roleKey: string;
     person: string | null;
     accountId?: string | null | undefined;
-    absence?: { from: string; to: string } | { withdraw: string } | undefined;
+    absence?: AbsenceParam | undefined;
   }): PhaseOverview {
     this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
@@ -590,20 +612,26 @@ export class PhaseService {
       this.s.authorizeServiceWrite('update', 'phases.assignRole', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
       const role = (def.projectRoles ?? []).find((r) => r.key === params.roleKey);
-      const assigned = this.assignments(project.id);
-      const before = assigned[params.roleKey] ?? null;
+      const assigned = this.storedRoles(project.id);
+      const held = this.assignments(project.id);
+      const before = held[params.roleKey] ?? null;
+      const entry = assigned[params.roleKey] ?? null;
       const person = params.person?.trim() || null;
       // Absence datée du titulaire (j4a) : l'appel n'écrit que l'absence, jamais l'attribution.
-      if (params.absence) return this.writeAbsence(project, def, params.roleKey, role?.label ?? null, assigned, person, params.accountId, params.absence);
+      if (params.absence) return this.writeAbsence(project, def, params.roleKey, role?.label ?? null, assigned, held, person, params.accountId, params.absence);
       // Compte associé : seulement un compte de l'espace d'équipe (revue MC11-R-4 ; table des comptes lue seule).
       if (person !== null && params.accountId && !this.s.db.get('SELECT 1 AS x FROM access_accounts WHERE id = ?', params.accountId)) {
         throw new PosError('VALIDATION', `Compte inconnu dans cet espace : ${params.accountId}.`);
       }
       if (!role && (person !== null || !before)) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${params.roleKey}.`);
       const label = role?.label ?? before!.label;
-      if (person === null) delete assigned[params.roleKey];
-      // Absences gardées quand la personne change (j4a) : elles restent sans effet tant que leur titulaire relevé ne tient pas le rôle.
-      else assigned[params.roleKey] = { person, accountId: params.accountId ?? null, label, ...(before?.absences?.length ? { absences: before.absences } : {}) };
+      // Absences gardées quand la personne change, et quand le rôle est vidé (j4a, relance 1, C4 ; D-64) : elles restent sans effet tant
+      // que leur titulaire relevé ne tient pas le rôle.
+      const kept = entry?.absences?.length ? { absences: entry.absences } : {};
+      if (person === null) {
+        if (kept.absences) assigned[params.roleKey] = { person: null, accountId: null, label, ...kept };
+        else delete assigned[params.roleKey];
+      } else assigned[params.roleKey] = { person, accountId: params.accountId ?? null, label, ...kept };
       // Valeur effective du compte (aucun compte sans personne) : la sortie sans écriture et la clé de changement l'utilisent.
       const accountBefore = before?.accountId ?? null;
       const accountAfter = person ? (params.accountId ?? null) : null;
@@ -634,8 +662,6 @@ export class PhaseService {
         ],
         data: {
           roleKey: params.roleKey,
-          // Retrait de l'attribution (j4a) : les absences du rôle quittent la colonne avec elle ; elles restent ici, dans l'historique.
-          ...(person === null && before?.absences?.length ? { absences: canonicalAbsences(before.absences) } : {}),
           summary:
             person === null
               ? `Rôle « ${label} » : attribution retirée${before ? ` (${before.person})` : ''}`
@@ -649,39 +675,48 @@ export class PhaseService {
   }
 
   /**
-   * Absence datée du titulaire d'un rôle (mandat D-288, j4a, S04-b ; D-297, D-64), dans la transaction d'`assignRole`. Une absence
-   * seule est une écriture. Enregistrer : rôle de la méthode, attribué, à la personne nommée dans l'appel (titulaire actuel), dates
-   * valables ; le titulaire et les personnes des rôles délégataires prévus sont relevés maintenant (A+). Les mêmes dates déjà
-   * enregistrées pour ce titulaire et non retirées : même absence, délégataires relus. Retirer : marque `withdrawnAt`, rien n'est effacé.
-   * Trace : action `role_assigned`, clé `absences.<rôle>.<absence>` (hors du préfixe `roles.`, que la reprise lit comme une personne) :
-   * deux absences différentes écrites sur deux postes ne se gênent pas ; la même absence écrite des deux côtés est un conflit présenté.
+   * Absence datée du titulaire d'un rôle (mandat D-288, j4a, S04-b ; D-297, D-64 ; relance 1, C1 à C3, C7), dans la transaction
+   * d'`assignRole`. Une absence seule est une écriture.
+   * - **Poste d'origine** (appel direct) : rôle de la méthode, attribué ; `person` et `absence.holder` sont le titulaire actuel ;
+   *   `absence.delegates` est exactement le relevé A+ de la règle unique (`delegatesAt`) — l'appelant dit ce qu'il voit, le noyau le
+   *   contrôle, rien n'est choisi hors méthode ; la même absence encore en place est refusée ; en équipe, un compte qui tient un rôle
+   *   délégataire prévu ne la déclare pas (C7).
+   * - **Rejeu** : le titulaire et les délégataires relevés **voyagent avec l'opération** (ses paramètres), l'identifiant aussi
+   *   (`newEntityId`, identifiants imposés `createdIds`). Au point : dates et rôles délégataires contrôlés contre la méthode (règles
+   *   sans état local). Opération reçue du point : aucun contrôle de l'état local, le point fait foi (`replaySource === 'received'`).
+   * - Retirer : marque `withdrawnAt`, rien n'est effacé ; deux retraits de la même absence : l'ordre du point décide.
+   * Trace : action `role_assigned`, clé `absences.<rôle>.<absence>` (hors du préfixe `roles.`), valeur = l'absence entière lisible.
    */
   private writeAbsence(
     project: Project,
     def: MethodDefinition,
     roleKey: string,
     methodLabel: string | null,
-    assigned: Record<string, RoleAssignment>,
+    assigned: Record<string, StoredRole>,
+    held: Record<string, RoleAssignment>,
     person: string | null,
     accountId: string | null | undefined,
-    absence: { from: string; to: string } | { withdraw: string },
+    absence: AbsenceParam,
   ): void {
-    const current = assigned[roleKey] ?? null;
-    const list = [...(current?.absences ?? [])];
-    let kind: 'added' | 'renewed' | 'withdrawn';
+    const info = this.s.callInfo();
+    const received = info.replayed && info.replaySource === 'received';
+    const entry = assigned[roleKey] ?? null;
+    const list = [...(entry?.absences ?? [])];
+    let kind: 'added' | 'withdrawn';
     let target: ProjectRoleAbsence;
     let change: { before: string | null; after: string | null };
     if ('withdraw' in absence) {
-      if (!current) throw new PosError('VALIDATION', 'Absence inconnue pour ce rôle.');
       const i = list.findIndex((a) => a.id === absence.withdraw);
-      if (i < 0) throw new PosError('VALIDATION', 'Absence inconnue pour ce rôle.');
+      if (i < 0) {
+        if (received) return; // le point l'a acceptée : rien ici à marquer (aucun refus d'une opération reçue)
+        throw new PosError('VALIDATION', 'Absence inconnue pour ce rôle.');
+      }
       const at = this.s.now();
       const already = list[i]!.withdrawnAt;
       if (already) {
-        // Deux postes qui retirent la même absence : au rejeu, la marque de l'opération reçue remplace l'autre, donc l'ordre du point
-        // décide et tous les espaces concordent (le poste dont le retrait est refusé reçoit celui retenu) ; rien à écrire si elle est
-        // la même. Appel direct : refus dit.
-        if (!this.s.callInfo().replayed) throw new PosError('VALIDATION', 'Cette absence est déjà retirée.');
+        // Deux postes qui retirent la même absence : au rejeu, la marque de l'opération reçue remplace l'autre (l'ordre du point décide,
+        // le poste dont le retrait est refusé reçoit celui retenu) ; rien à écrire si elle est la même. Appel direct : refus dit.
+        if (!info.replayed) throw new PosError('VALIDATION', 'Cette absence est déjà retirée.');
         if (already === at) return;
       }
       target = { ...list[i]!, withdrawnAt: at };
@@ -689,34 +724,50 @@ export class PhaseService {
       kind = 'withdrawn';
       change = { before: absenceChangeValue(target), after: null };
     } else {
-      if (!methodLabel) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${roleKey}.`);
-      if (!current) throw new PosError('VALIDATION', `Le rôle « ${methodLabel} » n’est attribué à personne : attribuez-le avant de déclarer l’absence de son titulaire.`);
-      if (person !== current.person || (accountId !== undefined && (accountId ?? null) !== (current.accountId ?? null))) {
-        throw new PosError('VALIDATION', `L’absence se déclare pour la personne qui tient le rôle « ${methodLabel} » (${current.person}) ; changez d’abord l’attribution.`);
-      }
       const refused = absenceDatesError(absence.from, absence.to);
-      if (refused) throw new PosError('VALIDATION', refused);
-      const holder = { person: current.person, accountId: current.accountId ?? null };
-      const delegates = delegatesAt(def, roleKey, assigned);
-      // Identifiant tiré du contenu (rôle, titulaire, dates, nombre de retraits des mêmes dates) : deux postes qui déclarent la même
-      // absence obtiennent la même, quel que soit l'ordre des rejeux ; la même absence encore en place est réenregistrée (A+ relu).
-      const same = (a: ProjectRoleAbsence) => a.from === absence.from && a.to === absence.to && a.holder.person === holder.person && (a.holder.accountId ?? null) === holder.accountId;
-      const i = list.findIndex((a) => !a.withdrawnAt && same(a));
-      if (i >= 0) {
-        target = { ...list[i]!, delegates };
-        list[i] = target;
-        kind = 'renewed';
-      } else {
-        const seed = [project.id, roleKey, holder.person, holder.accountId ?? '', absence.from, absence.to, String(list.filter(same).length)].join('\u0000');
-        const id = `abs-${createHash('sha256').update(seed).digest('hex').slice(0, 32)}`;
-        target = { id, from: absence.from, to: absence.to, holder, delegates };
-        list.push(target);
-        kind = 'added';
+      if (refused && !received) throw new PosError('VALIDATION', refused);
+      const holder = { person: absence.holder.person, accountId: absence.holder.accountId ?? null };
+      const delegates = absence.delegates.map((d) => ({ roleKey: d.roleKey, label: d.label, person: d.person ?? null, accountId: d.accountId ?? null }));
+      if (!info.replayed) {
+        if (!methodLabel) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${roleKey}.`);
+        const current = held[roleKey] ?? null;
+        if (!current) throw new PosError('VALIDATION', `Le rôle « ${methodLabel} » n’est attribué à personne : attribuez-le avant de déclarer l’absence de son titulaire.`);
+        const sameHolder = holder.person === current.person && holder.accountId === (current.accountId ?? null);
+        if (person !== current.person || !sameHolder || (accountId !== undefined && (accountId ?? null) !== (current.accountId ?? null))) {
+          throw new PosError('VALIDATION', `L’absence se déclare pour la personne qui tient le rôle « ${methodLabel} » (${current.person}) ; changez d’abord l’attribution.`);
+        }
+        // En équipe, le titulaire ne voit pas déclarer son absence par celui qui décide à sa place (C7 ; choix prudent, à confirmer).
+        if (this.actsByAccount()) {
+          const own = plannedDelegateRoles(def, roleKey).find((k) => held[k]?.accountId && held[k]!.accountId === this.s.actor.id);
+          if (own) {
+            const ownLabel = (def.projectRoles ?? []).find((r) => r.key === own)?.label ?? own;
+            throw new PosError(
+              'FORBIDDEN',
+              `Vous ne pouvez pas déclarer l’absence de ${current.person} : vous tenez le rôle « ${ownLabel} », délégataire prévu de ce rôle. Un autre compte autorisé à attribuer les rôles du projet doit la déclarer.`,
+            );
+          }
+        }
+        if (!sameDelegates(delegates, delegatesAt(def, roleKey, held))) {
+          throw new PosError('CONFLICT', 'Les délégataires prévus ont changé depuis l’ouverture de la fenêtre : rouvrez-la pour voir les personnes à jour.');
+        }
+        const twin = list.find((a) => !a.withdrawnAt && a.from === absence.from && a.to === absence.to && a.holder.person === holder.person && (a.holder.accountId ?? null) === holder.accountId);
+        if (twin) {
+          throw new PosError('VALIDATION', `Cette absence est déjà déclarée (${absencePeriodText(twin)}). Pour mettre à jour ses délégataires, retirez-la puis déclarez-la de nouveau.`);
+        }
+      } else if (!received) {
+        // Au point : rôles délégataires contrôlés contre la méthode (règle sans état local) ; jamais un délégataire hors méthode.
+        const planned = plannedDelegateRoles(def, roleKey);
+        if (delegates.length !== planned.length || delegates.some((d, i) => d.roleKey !== planned[i])) {
+          throw new PosError('VALIDATION', 'Délégataires hors de ceux que la méthode prévoit pour ce rôle : rien n’a été appliqué.');
+        }
       }
-      change = { before: kind === 'renewed' ? absenceChangeValue(target) : null, after: absenceChangeValue(target) };
+      target = { id: this.s.newEntityId(), from: absence.from, to: absence.to, holder, delegates };
+      list.push(target);
+      kind = 'added';
+      change = { before: null, after: absenceChangeValue(target) };
     }
-    const label = methodLabel ?? current!.label;
-    assigned[roleKey] = { ...current!, absences: list };
+    const label = methodLabel ?? entry?.label ?? roleKey;
+    assigned[roleKey] = entry ? { ...entry, absences: list } : { person: null, accountId: null, label, absences: list };
     this.writeAssignments(project.id, assigned);
     this.s.record({
       projectId: project.id,

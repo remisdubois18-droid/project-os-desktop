@@ -17,9 +17,13 @@ import {
   absenceLineText,
   absenceOn,
   absenceState,
+  absenceStateText,
+  absenceChangeValue,
   delegatesAt,
+  delegatesChangedText,
   holderAbsenceText,
   plannedDelegateRoles,
+  sameDelegates,
 } from '../../src/core/domain/role-absence';
 
 const MARIE: { person: string; accountId: string | null } = { person: 'Marie Martin', accountId: null };
@@ -75,11 +79,14 @@ describe('bornes et refus des dates', () => {
     expect(absenceDatesError('2026-12-10', '2026-12-10')).toBeNull();
   });
   it('dates invalides, hors 2000-2999, début après fin : refus dits', () => {
-    expect(absenceDatesError('2026-02-30', '2026-03-01')).toBe('Date de début invalide : attendue au format AAAA-MM-JJ, entre 2000 et 2999.');
-    expect(absenceDatesError('2026-12-10', '20/12/2026')).toBe('Date de fin invalide : attendue au format AAAA-MM-JJ, entre 2000 et 2999.');
-    expect(absenceDatesError('1999-12-31', '2026-12-20')).toBe('Date de début invalide : attendue au format AAAA-MM-JJ, entre 2000 et 2999.');
-    expect(absenceDatesError('2026-12-10', '3000-01-01')).toBe('Date de fin invalide : attendue au format AAAA-MM-JJ, entre 2000 et 2999.');
-    expect(absenceDatesError('', '2026-12-20')).toBe('Date de début invalide : attendue au format AAAA-MM-JJ, entre 2000 et 2999.');
+    expect(absenceDatesError('2026-02-30', '2026-03-01')).toBe('Date de début invalide : choisissez une date entre 2000 et 2999.');
+    expect(absenceDatesError('2026-12-10', '20/12/2026')).toBe('Date de fin invalide : choisissez une date entre 2000 et 2999.');
+    expect(absenceDatesError('1999-12-31', '2026-12-20')).toBe('Date de début invalide : choisissez une date entre 2000 et 2999.');
+    expect(absenceDatesError('2026-12-10', '3000-01-01')).toBe('Date de fin invalide : choisissez une date entre 2000 et 2999.');
+    // Champ vide : jamais le format technique à l'écran (relance 1, C8).
+    expect(absenceDatesError('', '2026-12-20')).toBe('Saisissez la date de début.');
+    expect(absenceDatesError('2026-12-10', '')).toBe('Saisissez la date de fin.');
+    for (const from of ['', '2026-02-30']) expect(absenceDatesError(from, '2026-12-20')).not.toContain('AAAA');
     expect(absenceDatesError('2026-12-20', '2026-12-10')).toBe('La date de début (20/12/2026) est après la date de fin (10/12/2026).');
   });
 });
@@ -142,28 +149,37 @@ describe('délégataires prévus par la méthode (M1) et relevé A+', () => {
 });
 
 describe('textes exacts', () => {
-  it('ligne de l’écran : en vigueur, sans délégataire, plusieurs, retirée, titulaire remplacé', () => {
-    const r = tenue([absence()]);
-    expect(absenceLineText(absence(), absenceState(absence(), r, '2026-12-15'))).toBe('Marie Martin absente du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant »)');
-    expect(absenceLineText(absence({ delegates: [] }), 'current')).toBe('Marie Martin absente du 10/12 au 20/12 — aucun délégataire prévu par la méthode pour ce rôle');
-    expect(
-      absenceLineText(
-        absence({ delegates: [{ roleKey: 'adjoint', label: 'Adjoint', person: null, accountId: null }, { roleKey: 'suppleant', label: 'Suppléant', person: 'Luc Petit', accountId: null }] }),
-        'upcoming',
-      ),
-    ).toBe('Marie Martin absente du 10/12 au 20/12 — délégataires prévus : « Adjoint » (non attribué), Luc Petit (« Suppléant »)');
-    expect(absenceLineText(absence(), 'withdrawn')).toBe('Marie Martin absente du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant ») — absence retirée');
-    expect(absenceLineText(absence(), 'stale')).toBe('Marie Martin absente du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant ») — sans effet : Marie Martin ne tient plus ce rôle');
+  it('ligne de l’écran et état, dit une seule fois (relance 1, C8)', () => {
+    expect(absenceLineText(absence())).toBe('Marie Martin absente du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant »)');
+    expect(absenceLineText(absence({ delegates: [] }))).toBe('Marie Martin absente du 10/12 au 20/12 — aucun délégataire prévu par la méthode pour ce rôle');
+    expect(absenceLineText(absence({ delegates: [{ roleKey: 'adjoint', label: 'Adjoint', person: null, accountId: null }, { roleKey: 'suppleant', label: 'Suppléant', person: 'Luc Petit', accountId: null }] }))).toBe(
+      'Marie Martin absente du 10/12 au 20/12 — délégataires prévus : « Adjoint » (non attribué), Luc Petit (« Suppléant »)',
+    );
+    expect(absenceStateText(absence(), 'withdrawn')).toBe('Retirée');
+    expect(absenceStateText(absence(), 'stale')).toBe('Sans effet (Marie Martin ne tient plus ce rôle)');
+    expect(absenceStateText(absence(), 'current')).toBe('En vigueur');
+    for (const state of ['withdrawn', 'stale'] as const) {
+      const line = `${absenceStateText(absence(), state)} : ${absenceLineText(absence())}`;
+      expect(line.match(/retir|sans effet/gi)?.length ?? 0).toBe(1);
+    }
   });
   it('année différente : les dates sont écrites en entier', () => {
-    expect(absenceLineText(absence({ from: '2026-12-28', to: '2027-01-05', delegates: [] }), 'current')).toBe(
+    expect(absenceLineText(absence({ from: '2026-12-28', to: '2027-01-05', delegates: [] }))).toBe(
       'Marie Martin absente du 28/12/2026 au 05/01/2027 — aucun délégataire prévu par la méthode pour ce rôle',
     );
   });
-  it('historique : enregistrée, réenregistrée, retirée', () => {
+  it('historique : déclarée, retirée ; valeur de la trace = l’absence entière', () => {
     expect(absenceHistoryText('Responsable du budget', absence(), 'added')).toBe('Rôle « Responsable du budget » : absence de Marie Martin du 10/12 au 20/12');
-    expect(absenceHistoryText('Responsable du budget', absence(), 'renewed')).toBe('Rôle « Responsable du budget » : absence de Marie Martin du 10/12 au 20/12, délégataires prévus relus');
     expect(absenceHistoryText('Responsable du budget', absence(), 'withdrawn')).toBe('Rôle « Responsable du budget » : absence de Marie Martin du 10/12 au 20/12 retirée');
+    expect(absenceChangeValue(absence())).toBe('du 10/12/2026 au 20/12/2026, Marie Martin ; délégataire prévu : Luc Petit (« Suppléant »)');
+    expect(absenceChangeValue(absence({ holder: { person: 'Marie Martin', accountId: 'cpt' } }))).toContain('Marie Martin (compte associé)');
+  });
+  it('relevé porté par l’appel : comparé exactement (ordre, personne, compte)', () => {
+    const d = absence().delegates;
+    expect(sameDelegates(d, structuredClone(d))).toBe(true);
+    expect(sameDelegates(d, [{ ...d[0]!, person: 'Paul Durand' }])).toBe(false);
+    expect(sameDelegates(d, [{ ...d[0]!, accountId: 'cpt' }])).toBe(false);
+    expect(sameDelegates(d, [])).toBe(false);
   });
   it('note d’approbation : qui peut décider à la place du titulaire absent', () => {
     const base = { id: 'abs-1', from: '2026-12-10', to: '2026-12-20', holder: 'Marie Martin' };
@@ -172,8 +188,15 @@ describe('textes exacts', () => {
       holderAbsenceText({ ...base, delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }, { key: 'adjoint', label: 'Adjoint', person: 'Paul Durand' }] }),
     ).toBe('Marie Martin est absente du 10/12 au 20/12 : Luc Petit ou Paul Durand peuvent décider à sa place.');
     expect(holderAbsenceText({ ...base, delegates: [{ key: 'suppleant', label: 'Suppléant', person: null }] })).toBe(
-      'Marie Martin est absente du 10/12 au 20/12 : aucun délégataire prévu n’était nommé à l’enregistrement de l’absence.',
+      'Marie Martin est absente du 10/12 au 20/12 : aucun délégataire prévu n’était nommé quand l’absence a été déclarée.',
     );
-    expect(holderAbsenceText({ ...base, delegates: [] })).toBe('Marie Martin est absente du 10/12 au 20/12 : la méthode ne prévoit aucun délégataire pour ce rôle.');
+    // Jalon sans délégataire alors qu'un autre jalon du même rôle en prévoit : la phrase parle du jalon, jamais du rôle (C5).
+    expect(holderAbsenceText({ ...base, delegates: [] })).toBe('Marie Martin est absente du 10/12 au 20/12 : la méthode ne prévoit aucun délégataire pour ce jalon.');
+  });
+  it('note : délégataire changé depuis la déclaration, dit à part (C5)', () => {
+    const rec = [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }];
+    expect(delegatesChangedText(rec, [{ key: 'suppleant', person: 'Luc Petit' }])).toBeNull();
+    expect(delegatesChangedText(rec, [{ key: 'suppleant', person: 'Paul Durand' }])).toBe('Depuis la déclaration de l’absence, le rôle « Suppléant » est tenu par Paul Durand.');
+    expect(delegatesChangedText(rec, [{ key: 'suppleant', person: null }])).toBe('Depuis la déclaration de l’absence, le rôle « Suppléant » n’est plus attribué.');
   });
 });
