@@ -189,8 +189,11 @@ async function renameWithRetry(from: string, to: string): Promise<void> {
   }
 }
 
+/** Marge de place libre exigée en plus des octets à écrire (restauration ; relecture d'un dossier, s36a2). */
+export const FREE_SPACE_MARGIN_BYTES = 16 * 1024 * 1024;
+
 /** Espace libre (octets) sur le volume d'un dossier, ou `null` si le système ne le fournit pas. */
-function freeSpace(dir: string): number | null {
+export function freeSpace(dir: string): number | null {
   try {
     const s = statfsSync(dir);
     return Number(s.bavail) * Number(s.bsize);
@@ -578,7 +581,7 @@ export async function openArchiveSource(path: string, decrypt?: { password?: str
   // Seul le genre « sauvegarde » s'ouvre ici, refusé avant toute dérivation et quel que soit le mot de passe (revue
   // indépendante du 2026-10-15) : sinon `backup.inspect` sur un coffre `.posvault` distinguait mot de passe juste
   // (« fin d'archive introuvable ») et faux, sans la temporisation de `vault.unlock` (CH-95).
-  if (posenc.kind !== 'posbackup') throw new PosError('VALIDATION', 'Ce fichier chiffré n’est pas une sauvegarde Project OS (coffre, export ou journal chiffré) : rien n’a été lu.', { path, kind: posenc.kind });
+  if (posenc.kind !== 'posbackup') throw new PosError('VALIDATION', posenc.kind === 'dossier' ? 'Ce fichier est le dossier d’un projet, pas une sauvegarde : ouvrez-le par « Ouvrir un dossier exporté… ». Rien n’a été lu.' : 'Ce fichier chiffré n’est pas une sauvegarde Project OS (coffre, export ou journal chiffré) : rien n’a été lu.', { path, kind: posenc.kind });
   const source = await PosencReader.open(path, { ...(decrypt?.password !== undefined ? { password: decrypt.password } : {}), ...(decrypt?.resolveKey !== undefined ? { resolveKey: decrypt.resolveKey } : {}) });
   return { reader: StreamZipReader.fromSource(path, source), encrypted: true };
 }
@@ -683,7 +686,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
       // Espace disponible illisible (constat D-3) : choix explicite, jamais silencieux — l'extraction
       // est tentée ; chaque écriture reste bornée par sa taille déclarée et la borne ci-dessus.
       checks.push('Espace disque disponible illisible : restauration tentée sans contrôle de place.');
-    } else if (free < total + 16 * 1024 * 1024) {
+    } else if (free < total + FREE_SPACE_MARGIN_BYTES) {
       throw new PosError('VALIDATION', `Espace disque insuffisant pour restaurer : ${formatBytesFr(total)} nécessaires, ${formatBytesFr(free)} disponibles.`, {
         required: total,
         available: free,

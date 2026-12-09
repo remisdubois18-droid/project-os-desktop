@@ -16,6 +16,10 @@
  * - noms « orphelins » : valeurs des colonnes et champs dédiés aux personnes (`*_by`, `by_name`,
  *   `meeting_participants.name`, champs `person` des objets, du projet et des propositions…) qui ne
  *   correspondent à aucun compte connu (participant extérieur, nom saisi librement) ;
+ * - intervenants d'une transcription (`recording_transcripts.segments[].speaker`, balise `<v Nom>` d'un VTT importé ;
+ *   `PERSON_NAME_JSON_COLUMNS`, mandat D-288, anon-intervenants) : relevés comme des noms orphelins, donc remplacés aussi
+ *   dans les brouillons et les versions publiées du compte rendu ; un libellé n'est pas relevé (moins de deux lettres,
+ *   nombre, date, libellé générique d'un outil de réunion : « Intervenant 1 », « Speaker 2 », « Salle », « Hôte ») ;
  * - remplacement ensuite générique : dans tout le document, chaque occurrence d'un identifiant ou
  *   d'un nom connu des autres comptes est remplacée par son pseudonyme (y compris dans les textes
  *   libres : transcriptions, citations, motifs, valeurs JSON des tables ligne à ligne).
@@ -223,6 +227,35 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   recordings: new Set(['authorized_by']),
 };
 
+/**
+ * Colonnes JSON (liste d'objets rangée en texte) dont une clé de chaque objet porte le nom d'une personne : table → colonne →
+ * clé. Chaque valeur est relevée comme une colonne de personnes (même boucle), puis remplacée par le passage général partout
+ * où elle est écrite — sauf un libellé (relance 1) : valeur vide, mot gardé, nombre ou date (`loggedName`), moins de deux
+ * lettres ou libellé générique d'un outil de réunion (`speakerLabel`). Mandat D-288, anon-intervenants (CH-360) : intervenant d'un passage de transcription
+ * (`segments[].speaker`, balise `<v Nom>` d'un VTT importé), souvent ni un compte ni un participant (« Paul Durand » d'un
+ * COPIL d'un partenaire) ; il est aussi recopié dans les brouillons et les versions publiées (« Nom : » du texte parlé).
+ */
+export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  recording_transcripts: { segments: 'speaker' },
+};
+
+/**
+ * Libellés génériques des outils de réunion (Teams, Zoom, Meet, Webex…), en français et en anglais, seuls ou suivis d'un
+ * numéro (collé ou non : « Speaker1 », « Intervenant 1 ») ou d'une lettre seule **après un séparateur** (« Salle B »,
+ * « Guest B ») : ce ne sont pas des noms. Une lettre collée fait un autre mot, qui reste un nom (« Salles », « Hoste »).
+ */
+const GENERIC_SPEAKER_LABEL =
+  /^(?:intervenant|intervenante|participant|participante|orateur|oratrice|locuteur|locutrice|interlocuteur|interlocutrice|invité|invitée|hôte|hote|co-hôte|co-hote|organisateur|organisatrice|présentateur|présentatrice|presentateur|presentatrice|animateur|animatrice|salle|inconnu|inconnue|anonyme|utilisateur|utilisatrice|speaker|attendee|guest|host|co-host|cohost|organizer|organiser|presenter|moderator|room|unknown|anonymous|user|caller)(?:[\s_#.\-]*\p{N}+|[\s_#.\-]+\p{L})?$/iu;
+
+/**
+ * Intervenant d'une transcription qui n'est pas un nom (anon-intervenants, relance 1, R1) : moins de deux lettres
+ * (« 1 », « A », « B2 ») ou libellé générique d'un outil de réunion (`GENERIC_SPEAKER_LABEL`).
+ */
+const speakerLabel = (v: string): boolean => {
+  const t = v.trim();
+  return (t.match(/\p{L}/gu) ?? []).length < 2 || GENERIC_SPEAKER_LABEL.test(t);
+};
+
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */
 export const PERSON_ID_COLUMN = /(^|_)(account_id|profile_id|actor_id|account_key|granted_by_id)$|^published_by$/;
 
@@ -281,6 +314,9 @@ export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   timesheets_entries: new Set(['note']),
   // BAO-4, relance D-264 R-c1 (passage borné) : motif d'un refus de visa, texte libre lu par la personne et le viseur seulement.
   timesheets_visas: new Set(['reason']),
+  // Mandat D-288, r3-avant (RD-1a) : lien d'accès d'une réunion à distance ; il peut porter un code de réunion (passage de la
+  // coordination). La modalité (« À distance »…) est technique et reste.
+  meeting_details: new Set(['access_link']),
 };
 /**
  * États d'une opération du journal local restée sur ce poste (`src/core/sync/journal.ts`) : propre au poste (`local`),
@@ -773,9 +809,33 @@ export function buildExportAnonymizer(
     if (norm(v) === exporterName) return;
     named(v);
   };
+  // Nom rangé dans un JSON (historique, point figé, intervenant d'une transcription) : jamais un mot gardé (`columnOnlyWord` :
+  // « ? », « - »…), un nombre (`NUMERIC`) ni une date. Voir plus bas (v4-suites) pour les positions de l'historique.
+  const DATE_LIKE = /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+  const loggedName = (v: unknown): void => {
+    if (typeof v !== 'string') return;
+    const t = v.trim();
+    if (t === '' || columnOnlyWord(t) || NUMERIC.test(t) || DATE_LIKE.test(t)) return;
+    orphan(v);
+  };
   for (const t of data.tables) {
     for (const c of t.columns.filter((x) => PERSON_NAME_COLUMNS.has(x) || PERSON_NAME_TABLE_COLUMNS[t.name]?.has(x))) {
       for (const row of t.rows) orphan(row[c]);
+    }
+    // Même relevé pour une clé de personne dans les objets d'une liste JSON (`PERSON_NAME_JSON_COLUMNS`) ; un JSON illisible
+    // ou un objet sans cette clé ne relève rien. Anon-intervenants, relance 1 (R1) : un libellé n'est pas un nom — la valeur
+    // passe par la garde des noms rangés en JSON (`loggedName`), et un libellé de moins de deux lettres ou un libellé
+    // générique d'un outil de réunion (`speakerLabel`) n'est pas relevé.
+    for (const [c, key] of Object.entries(PERSON_NAME_JSON_COLUMNS[t.name] ?? {})) {
+      if (!t.columns.includes(c)) continue;
+      for (const row of t.rows) {
+        const list = parseStored(row[c]);
+        if (!Array.isArray(list)) continue;
+        for (const el of list) {
+          const v = el && typeof el === 'object' ? (el as Record<string, unknown>)[key] : undefined;
+          if (typeof v === 'string' && !speakerLabel(v)) loggedName(v);
+        }
+      }
     }
   }
   // ... et dans les sections structurées : champs `person` des méthodes et positions d'attribution.
@@ -814,13 +874,7 @@ export function buildExportAnonymizer(
   // Relance 1 : n'y est relevée qu'une valeur d'un champ qui était de genre « personne » **à ce moment-là** (version de la méthode du
   // projet à la date du point, ou au rang de l'événement, relue dans les changements `methodVersion` de l'historique du projet ;
   // illisible : version courante), et jamais un mot gardé (`columnOnlyWord` : « ? », « - »…), un nombre (`NUMERIC`) ni une date.
-  const DATE_LIKE = /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
-  const loggedName = (v: unknown): void => {
-    if (typeof v !== 'string') return;
-    const t = v.trim();
-    if (t === '' || columnOnlyWord(t) || NUMERIC.test(t) || DATE_LIKE.test(t)) return;
-    orphan(v);
-  };
+  // (`DATE_LIKE` et `loggedName` sont déclarés plus haut, avant la boucle des colonnes de personnes, qui les emploie aussi.)
   const itemById = new Map(data.items.map((i) => [i.id, i] as const));
   const projectById = new Map(data.projects.map((p) => [p.id, p] as const));
   /** Changements de version de la méthode de chaque projet (migration, retour arrière), du plus récent au plus ancien. */

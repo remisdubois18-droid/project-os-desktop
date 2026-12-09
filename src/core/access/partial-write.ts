@@ -41,7 +41,7 @@ export const MEETING_WRITES: ReadonlySet<string> = new Set([
   'items.restore',
   'proposals.create',
   'proposals.reject',
-  // Module des réunions (21)
+  // Module des réunions (23)
   'meetings.schedule',
   'meetings.setMeetingType',
   'meetings.updateNotes',
@@ -63,6 +63,8 @@ export const MEETING_WRITES: ReadonlySet<string> = new Set([
   'meetings.saveMinutesDraft',
   'meetings.publishMinutes',
   'meetings.logSession',
+  'meetings.setAccess',
+  'meetings.savePrivateNotes',
   // Enregistrements (14)
   'recordings.startCapture',
   'recordings.appendCapture',

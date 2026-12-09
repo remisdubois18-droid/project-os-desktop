@@ -31,12 +31,15 @@ const THIRTEEN = [
 // 686, « administration » 118 et « rubrique reunions » 40 : vague 7 : s36a1 `backup.exportProjectDossier` (administration),
 // r2-seance `meetings.logSession` et r3-micro `recordings.testMicrophone` (rubrique reunions) (MANDAT-AUTONOMIE ; attente
 // recalée par la coordination, CH-350, CH-353, CH-354).
-const TOTAL = 686;
+// 690, « read » 205 et « rubrique reunions » 42 : vague 7 bis : r3-avant `meetings.setAccess`, `meetings.savePrivateNotes`
+// (rubrique reunions) et `meetings.privateNotes` (lecture), s36a2 `backup.verifyProjectDossier` (lecture) (MANDAT-AUTONOMIE ;
+// attente recalée par la coordination, CH-358, CH-359).
+const TOTAL = 690;
 const EXPECTED: Record<string, number> = {
-  read: 203,
+  read: 205,
   'people-names': 1,
   'rubrique pilotage': 60,
-  'rubrique reunions': 40,
+  'rubrique reunions': 42,
   'rubrique documents': 17,
   'rubrique temps': 8,
   element: 37,
