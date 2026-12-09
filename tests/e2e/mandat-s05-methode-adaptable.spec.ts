@@ -384,6 +384,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     const projetsAvant = await api<Json[]>(page, 'projects.list');
     const evenementsAvant = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
     await installerEspion(etat.app!);
+    await api(page, 'projects.list'); // lecture témoin, vue par l'espion
     await page.getByRole('button', { name: 'Essayer ma méthode' }).click();
     const essai = page.getByRole('dialog', { name: 'Essayer ma méthode' });
     await expect(essai.getByRole('tab', { name: 'Scénarios', exact: true })).toHaveAttribute('aria-selected', 'true');
@@ -417,7 +418,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     // Lectures de fond de l'application (dont `checklist.counts`) : seule une écriture compterait (comme `mandat-l3-2-migration.spec.ts`).
     const lecture = (m: string) => /\.(get|list|status|myPermissions|validate|overview|counts)$/.test(m);
     const vus = await appels(etat.app!);
-    expect(vus.length).toBeGreaterThan(0); // l'espion voit passer les lectures de l'essai
+    expect(vus).toContain('projects.list'); // la lecture témoin : l'espion est bien branché sur le canal
     expect(vus.filter((m) => !lecture(m))).toEqual([]);
     expect(await api(page, 'projects.list')).toEqual(projetsAvant);
     expect((await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0).toBe(evenementsAvant);
