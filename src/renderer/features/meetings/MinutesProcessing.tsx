@@ -58,7 +58,9 @@ export type ChainState =
   | { phase: 'failed'; step: ChainStep; message: string; advice?: string }
   | { phase: 'interrupted'; step: ChainStep; recordingId: string }
   | { phase: 'unsaved' }
-  | { phase: 'conflict' };
+  | { phase: 'conflict' }
+  /** Brouillon ancien, sans base de régénération : la chaîne ne le remplace jamais (relance 1, R1). */
+  | { phase: 'old_draft' };
 
 /** Marque de la chaîne en cours, propre au poste (stockage local) : relue au retour pour dire « interrompue ». */
 export const CLOSURE_MARK_PREFIX = 'project-os.meetings.cloture.';
@@ -183,6 +185,11 @@ export async function runClosure(meetingId: string, recordingId: string, opts: {
       await call('meetings.setMinutesMode', { meetingId, mode: 'transcription', ...(src.recordings.some((r) => r.recordingId === recordingId) ? { recordingId } : {}) });
     }
     const fresh = await call('meetings.get', { meetingId });
+    // Brouillon ancien sans base : le service remplacerait tout ; jamais en silence (« Régénérer » demande confirmation).
+    if (fresh.minutesDraft && fresh.minutesDraft.regenerationBase !== true) {
+      setChain(meetingId, { phase: 'old_draft' });
+      return closureState(meetingId);
+    }
     const rev = fresh.minutesDraft?.rev;
     const draft = await call('meetings.generateMinutes', { meetingId, ...(rev !== undefined ? { expectedRev: rev } : {}) });
     setChain(meetingId, { phase: 'done', at: draft.generatedAt });
@@ -212,6 +219,7 @@ export const START_NOTE =
 export const ONLINE_ONLY_NOTE =
   'Seul un service en ligne est activé pour la transcription : il passe par l’aperçu des données envoyées et votre accord, dans le panneau « Transcription » ci-dessus. Le brouillon se prépare ensuite ici.';
 export const NO_ENGINE_NOTE = 'Aucun moteur de transcription activé : la transcription reste facultative. Le brouillon tiré de vos notes reste disponible.';
+export const OLD_DRAFT_TEXT = 'Brouillon ancien : utilisez « Régénérer à partir de la réunion » ci-dessous, qui vous demandera confirmation.';
 export const INTERRUPTED_TEXT = 'interrompue : l’application a été fermée avant la fin. Rien n’est relancé sans vous.';
 
 export interface ProcessingInput {
@@ -268,6 +276,7 @@ export function processingView(i: ProcessingInput): ProcessingView {
   else if (stoppedAt === 'drafting' && c.phase === 'interrupted') draft = { text: 'interrompu avant la préparation du brouillon', state: 'interrupted' };
   else if (stoppedAt === 'drafting' && c.phase === 'failed') draft = { text: `échec : ${c.message}`, state: 'failed' };
   else if (c.phase === 'conflict') draft = { text: 'à trancher : vos corrections touchent des sections que le texte parlé change. Utilisez « Régénérer à partir de la réunion » dans le brouillon ci-dessous.', state: 'failed' };
+  else if (c.phase === 'old_draft') draft = { text: OLD_DRAFT_TEXT, state: 'todo' };
   else if (c.phase === 'unsaved') draft = { text: 'en attente : enregistrez d’abord vos corrections du brouillon, puis « Relancer ».', state: 'todo' };
   else if (c.phase === 'done') draft = { text: `régénéré avec le texte parlé à ${localClock(c.at)} ; vos corrections enregistrées sont gardées`, state: 'done' };
   else if (i.draft?.spoken) draft = { text: `tiré du texte parlé à ${localClock(i.draft.generatedAt)}`, state: 'done' };
@@ -289,7 +298,7 @@ export function processingView(i: ProcessingInput): ProcessingView {
     if (needsTranscript && !canTranscribe) return { steps, primary: null, cancel: false, note: engineNote(i) };
     return { steps, primary: { action: 'restart', label: c.phase === 'failed' ? 'Réessayer' : c.phase === 'cancelled' ? START_LABEL : 'Relancer' }, cancel: false, note: null };
   }
-  if (c.phase === 'done' || c.phase === 'conflict') return { steps, primary: null, cancel: false, note: null };
+  if (c.phase === 'done' || c.phase === 'conflict' || c.phase === 'old_draft') return { steps, primary: null, cancel: false, note: null };
   if (i.transcript) return i.draft?.spoken ? { steps, primary: null, cancel: false, note: null } : { steps, primary: { action: 'draft', label: DRAFT_ONLY_LABEL }, cancel: false, note: null };
   if (canTranscribe) return { steps, primary: { action: 'start', label: START_LABEL }, cancel: false, note: START_NOTE };
   return { steps, primary: null, cancel: false, note: engineNote(i) };
