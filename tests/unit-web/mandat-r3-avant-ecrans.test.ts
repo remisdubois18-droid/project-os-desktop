@@ -38,7 +38,10 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const renderToStaticMarkup = (el: ReactElement) => renderBare(h(ToastProvider, null, el));
-const { BeforeSession, BeforeSessionView, BEFORE_SESSION_TEXTS, TestTone, accessLinkProblem, micTestReason } = await import('../../src/renderer/features/meetings/BeforeSession');
+const { BeforeSession, BeforeSessionView, BEFORE_SESSION_TEXTS, TestTone, accessLinkProblem, copiedSentence, playTestTone } = await import('../../src/renderer/features/meetings/BeforeSession');
+const { MeetingPreparationChecksView } = await import('../../src/renderer/features/recordings/MeetingPreparationChecks');
+const { micTestUnavailableReason } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
+const { meetingPreparationPanels } = await import('../../src/renderer/features/registry');
 const { PrivateNoteField, PRIVATE_NOTES_TEXTS } = await import('../../src/renderer/features/meetings/PrivateNotes');
 const { SessionConsole } = await import('../../src/renderer/features/meetings/SessionConsole');
 const { TranscriptionPanel } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
@@ -64,8 +67,14 @@ const detail = (over: Record<string, unknown> = {}) =>
 const source = (chosenMode: string | null, effectiveMode = 'notes') => ({ chosenMode, effectiveMode, team: false }) as never;
 const ready = { notice: { purpose: 'x' }, recordingConsent: { decision: 'granted' }, captures: [] } as never;
 const engineReady = { state: 'ready', detail: null } as never;
-const view = (over: Record<string, unknown> = {}, data: Record<string, unknown> = {}, closed = false) =>
-  renderToStaticMarkup(h(BeforeSessionView, { detail: detail(over), projectClosed: closed, data: { recording: ready, engine: engineReady, canPrepareEngine: true, canTestMic: true, source: source('notes'), ...data } as never }));
+/** Bloc composé comme à l'écran : la vue du bloc et l'encart du module « recordings » (point d'extension, relance 1, R0). */
+const view = (over: Record<string, unknown> = {}, data: Record<string, unknown> = {}, closed = false) => {
+  const d = detail(over) as unknown as { meeting: { id: string }; editable: { content: boolean } };
+  const { source: src = source('notes'), ...rest } = data;
+  const panelCtx = { project: { project: { id: 'p1', status: closed ? 'closed' : 'active' } }, meetingId: d.meeting.id, category: null, editable: d.editable.content };
+  const panels = h(MeetingPreparationChecksView, { ctx: panelCtx as never, data: { recording: ready, engine: engineReady, canPrepareEngine: true, canTestMic: true, ...rest } as never });
+  return renderToStaticMarkup(h(BeforeSessionView, { detail: d as never, source: src as never, panels }));
+};
 
 beforeEach(() => {
   queue.results = [];
@@ -132,14 +141,21 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
     expect(strip(view({}, { recording: { notice: null, recordingConsent: null, captures: [{ status: 'active' }] } }))).toContain('Une capture du micro est en cours');
     expect(strip(view({}, {}, true))).toContain('Projet clôturé : le test du micro est indisponible.');
     expect(strip(view({ editable: { agenda: false, content: false } }))).toContain('Réunion annulée : le test du micro est indisponible.');
-    expect(micTestReason({ projectClosed: false, editable: true, recording: ready, canTest: false })).toBe('Votre compte ne peut pas utiliser le micro pour cette réunion.');
+    // Une seule règle, celle du panneau Transcription (relance 1, R0 et passage n° 8).
+    expect(micTestUnavailableReason({ projectClosed: false, editable: true, captures: [], canTest: false })).toBe('Votre compte ne peut pas utiliser le micro pour cette réunion.');
+    expect(strip(view({}, { canTestMic: false }))).toContain('Votre compte ne peut pas utiliser le micro pour cette réunion.');
   });
 
   it('le bloc se lit sans écrire : ses lectures, réellement lancées, n’appellent que des méthodes de lecture', async () => {
-    queue.results = [ready, engineReady, { prepare: true, micTest: true }, source('notes')];
+    // Ordre des lectures : mode du compte rendu (bloc), puis l'encart du module « recordings » (état, moteur, droits).
+    queue.results = [source('notes'), ready, engineReady, { prepare: true, micTest: true }];
     queue.run = [];
     const html = renderToStaticMarkup(h(BeforeSession, { detail: detail(), ctx: { project: { id: 'p1', status: 'active' } } as never }));
     expect(html).toContain('data-before-session');
+    // L'encart vient du registre (`meetingPreparationPanels`), pas d'un import du module « recordings ».
+    expect(meetingPreparationPanels().map((p) => p.key)).toEqual(['recordings-preparation']);
+    expect(html).toContain('data-recordings-preparation="m1"');
+    expect(html).toMatch(/<button[^>]*>Tester le micro<\/button>/);
     expect(queue.run.length).toBe(4);
     await Promise.all(queue.run);
     const { CAPABILITY_PRECISIONS } = await import('../../src/core/access/catalog');
@@ -160,6 +176,53 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
     // Le geste est essayé en e2e ; ici la phrase d'échec et celle de réussite sont celles du texte partagé.
     expect(BEFORE_SESSION_TEXTS.tonePlayed).toContain('Son d’essai joué');
     expect(BEFORE_SESSION_TEXTS.toneFailed).toContain('n’a pas pu être joué');
+  });
+
+  it('relance 1 (R3) : son d’essai borné (sortie son qui ne finit jamais) et contexte audio toujours fermé', async () => {
+    const made: { closed: boolean; ended: boolean }[] = [];
+    class FakeAudioContext {
+      state = 'running';
+      currentTime = 0;
+      destination = {};
+      rec = { closed: false, ended: false };
+      constructor(private readonly endsAlone: boolean) {
+        made.push(this.rec);
+      }
+      resume = async () => undefined;
+      close = async () => {
+        this.rec.closed = true;
+      };
+      createGain = () => ({ gain: { setValueAtTime: () => undefined, exponentialRampToValueAtTime: () => undefined }, connect: (x: unknown) => x });
+      createOscillator = () => {
+        const osc = {
+          frequency: { value: 0 },
+          onended: null as null | (() => void),
+          connect: (x: { connect?: unknown }) => x,
+          start: () => undefined,
+          stop: () => {
+            if (this.endsAlone) setTimeout(() => osc.onended?.(), 0);
+          },
+        };
+        return osc;
+      };
+    }
+    const g = globalThis as unknown as { AudioContext?: unknown };
+    const before = g.AudioContext;
+    try {
+      g.AudioContext = class extends FakeAudioContext { constructor() { super(false); } };
+      await expect(playTestTone(30)).rejects.toThrow('sortie son');
+      expect(made[0]!.closed).toBe(true);
+      g.AudioContext = class extends FakeAudioContext { constructor() { super(true); } };
+      await expect(playTestTone(1_000)).resolves.toBeUndefined();
+      expect(made[1]!.closed).toBe(true);
+    } finally {
+      g.AudioContext = before;
+    }
+  });
+
+  it('relance 1 (R2) : « Copier le lien » dit que le presse-papiers sera vidé', () => {
+    expect(copiedSentence(30)).toBe('Lien copié. Le presse-papiers sera vidé dans 30 secondes : le lien peut porter le code de la réunion.');
+    expect(copiedSentence(1)).not.toContain('(s)');
   });
 });
 
