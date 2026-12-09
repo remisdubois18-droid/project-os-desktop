@@ -24,6 +24,7 @@ import {
   type MeetingTypeConfig,
   type MinutesDraft,
   type MinutesMode,
+  type MinutesRegeneration,
   type MinutesSection,
   type MinutesSourceInfo,
   type MinutesVersion,
@@ -31,6 +32,8 @@ import {
   type Preparation,
   type PresentedSource,
   type ProposalAlert,
+  MINUTES_SECTION_BODY_MAX,
+  MINUTES_TRANSPORT_MAX_SECTIONS,
 } from '../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Project, Proposal } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -40,7 +43,8 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { isDerogableTransition, unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core/meetings/closure';
 import { buildGuestDocument } from '../../../core/meetings/guest';
-import { mergeMinutesSections } from '../../../core/meetings/merge';
+import { mergeMinutesSections, mergeRegeneratedSections } from '../../../core/meetings/merge';
+import { plural } from '../../../core/domain/text';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
 import { buildMinutes, spokenClassification, SURVEYS_SECTION_KEY, SURVEYS_SECTION_TITLE, type MinutesInput } from '../../../core/meetings/minutes';
 import { AI_SUMMARY_SECTION_KEY, classifySpoken, effectiveMinutesMode, SPOKEN_SECTION_KEY, spokenTooLong, TEAM_NOTES_ONLY, type EffectiveMode, type SpokenSource } from '../../../core/meetings/spoken';
@@ -116,6 +120,8 @@ interface DraftRow {
   updated_by: string;
   rev: number;
   source_fingerprint: string | null;
+  /** Mandat D-288, r1-regen (`meetings.0006`) : texte de la dernière génération ; `null` : brouillon ancien. */
+  generated_sections?: string | null;
 }
 interface MinutesRow {
   id: string;
@@ -171,7 +177,58 @@ const toDraft = (r: DraftRow): MinutesDraft => ({
   rev: Number(r.rev),
   sourceFingerprint: r.source_fingerprint ?? null,
   sourceChanged: false,
+  regenerationBase: r.generated_sections != null,
 });
+
+/** Paramètres de `meetings.generateMinutes` (mandat D-288, r1-regen ; `mergedSections`/`generatedSections` écrits par le service seul). */
+type MinutesGenerateResolution = { key: string; choice: 'mine' | 'theirs' | 'remove' | 'text'; body?: string | undefined };
+interface MinutesGenerateParams {
+  meetingId: string;
+  expectedRev?: number | undefined;
+  resolutions?: MinutesGenerateResolution[] | undefined;
+  mergedSections?: MinutesSection[] | undefined;
+  generatedSections?: MinutesSection[] | undefined;
+}
+
+/**
+ * Relance 1 r1-regen : le texte retenu et la base voyagent dans les paramètres de l'opération ; leurs bornes (contrat) sont
+ * tenues **à l'origine**, sinon une génération réussie donnerait une opération refusée au rejeu.
+ */
+function assertTransportable(sections: MinutesSection[], generated: MinutesSection[]): void {
+  for (const list of [sections, generated]) {
+    if (list.length > MINUTES_TRANSPORT_MAX_SECTIONS) throw new PosError('VALIDATION', `Le compte rendu compte plus de ${MINUTES_TRANSPORT_MAX_SECTIONS} sections : réduisez le type de réunion.`);
+    const long = list.find((x) => x.body.length > MINUTES_SECTION_BODY_MAX);
+    if (long) throw new PosError('VALIDATION', `La section « ${long.title} » dépasse ${MINUTES_SECTION_BODY_MAX.toLocaleString('fr-FR')} caractères : raccourcissez les notes de la réunion avant de générer le brouillon.`);
+  }
+}
+
+/** Résultat rendu : le bilan n'accompagne le brouillon que s'il dit quelque chose (régénération à l'identique : brouillon seul, comme avant). */
+function withRegeneration(draft: MinutesDraft, r: MinutesRegeneration | null): MinutesDraft {
+  return r && Object.values(r).some((keys) => keys.length > 0) ? { ...draft, regeneration: r } : draft;
+}
+
+/**
+ * Bilan d'une régénération fusionnée (r1-regen), déduit des seuls textes : brouillon d'avant (« mien »), nouvelle
+ * génération (« leur ») et texte écrit. Même règle à l'origine et au rejeu (journal concordant), sans refaire de fusion.
+ */
+function regenerationOf(mine: MinutesSection[], theirs: MinutesSection[], written: MinutesSection[]): MinutesRegeneration {
+  const out: MinutesRegeneration = { kept: [], merged: [], taken: [], added: [], removed: [] };
+  const mineBy = new Map(mine.filter((x) => x.key !== SURVEYS_SECTION_KEY).map((x) => [x.key, x.body]));
+  const theirsBy = new Map(theirs.map((x) => [x.key, x.body]));
+  const writtenKeys = new Set(written.map((x) => x.key));
+  for (const w of written) {
+    if (w.key === SURVEYS_SECTION_KEY) continue;
+    const m = mineBy.get(w.key);
+    const t = theirsBy.get(w.key);
+    if (m === undefined) out.added.push(w.key);
+    else if (m === t) continue;
+    else if (w.body === m) out.kept.push(w.key);
+    else if (w.body === t) out.taken.push(w.key);
+    else out.merged.push(w.key);
+  }
+  for (const key of mineBy.keys()) if (!writtenKeys.has(key)) out.removed.push(key);
+  return out;
+}
 const toVersion = (r: MinutesRow): MinutesVersion => ({
   id: r.id,
   meetingId: r.meeting_id,
@@ -1542,64 +1599,219 @@ export class MeetingService {
     }
   }
 
-  generateMinutes(meetingId: string): MinutesDraft {
+  /**
+   * (Re)génère le brouillon du compte rendu. Mandat D-288, r1-regen (RD-3g) : le texte de chaque génération est gardé en
+   * base (`generated_sections`, même transaction). À la régénération d'un brouillon qui a cette base, les corrections
+   * enregistrées sont fusionnées avec le nouveau texte (`mergeRegeneratedSections`) ; un conflit non résolu refuse
+   * `CONFLICT` sans rien écrire ; la personne tranche section par section (`resolutions`). Brouillon ancien sans base :
+   * comportement d'avant (tout est remplacé). Section « Sondages » : règle d'avant, hors fusion.
+   * Transport (comme `saveMinutesDraft`) : avant la capture, le service écrit dans les paramètres le texte retenu
+   * (`mergedSections`), la nouvelle base (`generatedSections`) et la révision de départ (`expectedRev`) ; le rejeu les pose
+   * tels quels si la révision concorde, sinon `CONFLICT` — jamais une nouvelle fusion ni une nouvelle génération. Opération
+   * ancienne, sans ces paramètres : régénération comme avant.
+   */
+  generateMinutes(meetingId: string, params: MinutesGenerateParams = { meetingId }): MinutesDraft {
     return this.s.tx(() => {
       const c = this.context(meetingId);
       this.assertContentWritable(c);
+      const replayed = this.s.callInfo().replayed;
+      if (!replayed && (params.mergedSections !== undefined || params.generatedSections !== undefined)) {
+        throw new PosError('VALIDATION', 'Le texte retenu et la base de la génération sont écrits par Project OS, jamais par l’appelant.');
+      }
       const details = this.ensureDetails(c);
       const meetingType = this.meetingTypeFor(c);
       const input = this.minutesInput(c, meetingType, details.general_notes);
       const spoken = spokenClassification(input);
+      const fingerprint = fingerprintMinutesSource(input, sha256);
+      const existing = this.draft(meetingId);
+      const how = input.mode === 'transcription' && spoken ? ' — texte parlé repris par point' : input.mode === 'ia' ? ' — section de résumé par une IA, vide' : '';
+      if (replayed && params.mergedSections !== undefined) return this.replayGeneratedMinutes(c, params, meetingType, fingerprint, existing, how, input.mode ?? 'notes', spoken !== null);
       const tooLong = spoken ? spokenTooLong(spoken.characters) : null;
       if (tooLong) throw new PosError('VALIDATION', tooLong);
-      const sections = buildMinutes(input);
-      const fingerprint = fingerprintMinutesSource(input, sha256);
-      const now = this.s.now();
-      // Base du brouillon, propre au poste : l'écran dit à partir de quel mode il a été préparé.
-      this.s.db.run(
-        `INSERT INTO meeting_minutes_choice (meeting_id, drafted_mode, drafted_spoken, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (meeting_id) DO UPDATE SET drafted_mode = excluded.drafted_mode, drafted_spoken = excluded.drafted_spoken`,
-        meetingId,
-        input.mode ?? 'notes',
-        spoken ? 1 : 0,
-        now,
-        this.s.actor.name,
-      );
-      const existing = this.draft(meetingId);
+      if (params.expectedRev !== undefined && existing?.rev !== params.expectedRev) {
+        throw new PosError('CONFLICT', 'Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez.', { rev: existing?.rev ?? null, expectedRev: params.expectedRev });
+      }
+      const generated = buildMinutes(input);
+      // Rejeu d'une opération ancienne (sans texte transporté) : régénération comme avant, jamais une fusion au rejeu.
+      const base = existing && !replayed ? this.generatedBase(meetingId) : null;
+      let sections: MinutesSection[];
+      let regeneration: MinutesRegeneration | null = null;
+      if (existing && base) {
+        sections = this.mergeRegeneration(existing, base, generated, params.resolutions ?? []);
+        regeneration = regenerationOf(existing.sections, generated, sections);
+      } else {
+        sections = generated.map((x) => ({ ...x }));
+      }
       // Section réservée des sondages (SONDAGES-REUNIONS, accord SR-D1) : posée par un geste, elle est remise telle quelle en fin,
       // sauf si son texte a été vidé (relance 1, SR-D9 : vider la section la retire).
       const surveysSection = existing?.sections.find((x) => x.key === SURVEYS_SECTION_KEY);
       if (surveysSection && surveysSection.body.trim() !== '') sections.push(surveysSection);
-      if (existing) {
-        this.rememberMinutesBase(meetingId, existing.rev, existing.sections);
-        this.s.db.run(
-          'UPDATE meeting_minutes_drafts SET meeting_type = ?, sections = ?, generated_at = ?, updated_at = ?, updated_by = ?, source_fingerprint = ?, rev = rev + 1 WHERE meeting_id = ?',
-          meetingType.key,
-          JSON.stringify(sections),
-          now,
-          now,
-          this.s.actor.name,
-          fingerprint,
-          meetingId,
-        );
-      } else {
-        this.s.db.run(
-          'INSERT INTO meeting_minutes_drafts (meeting_id, meeting_type, sections, generated_at, updated_at, updated_by, source_fingerprint, rev) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
-          meetingId,
-          meetingType.key,
-          JSON.stringify(sections),
-          now,
-          now,
-          this.s.actor.name,
-          fingerprint,
-        );
-      }
-      const how = input.mode === 'transcription' && spoken ? ' — texte parlé repris par point' : input.mode === 'ia' ? ' — section de résumé par une IA, vide' : '';
-      this.record(c, 'minutes_generated', `Brouillon du compte rendu généré (${meetingType.label})${how}`);
-      const draft = this.draft(meetingId)!;
-      this.rememberMinutesBase(meetingId, draft.rev, draft.sections);
-      return draft;
+      assertTransportable(sections, generated);
+      this.writeDraftedChoice(meetingId, input.mode ?? 'notes', spoken !== null, sections, generated);
+      const draft = this.writeGeneratedMinutes(c, existing, meetingType, sections, generated, fingerprint);
+      // Transport : texte retenu, nouvelle base et révision de départ, posés tels quels au rejeu.
+      params.mergedSections = sections.map((x) => ({ ...x }));
+      params.generatedSections = generated.map((x) => ({ ...x }));
+      if (existing) params.expectedRev = existing.rev;
+      else delete params.expectedRev;
+      this.recordGeneration(c, meetingType, how, regeneration);
+      return withRegeneration(draft, regeneration);
     });
+  }
+
+  /**
+   * Base du brouillon, propre au poste : l'écran dit à partir de quel mode il a été préparé ; `drafted_spoken` protège le texte
+   * parlé (fichier du projet, copie d'un invité). Relance 1 r1-regen (B2) : écrite **après** la fusion. Si la marque était posée
+   * et que le texte écrit garde du texte de l'ancien brouillon (une section qui n'est pas celle de la nouvelle génération :
+   * gardée, fusionnée, résolue par « mine » ou « text »), elle reste posée — en cas de doute, le texte parlé est protégé.
+   */
+  private writeDraftedChoice(meetingId: string, mode: MinutesMode, spoken: boolean, sections: MinutesSection[], generated: MinutesSection[]): void {
+    const before = this.choiceRow(meetingId)?.drafted_spoken === 1;
+    const generatedBody = new Map(generated.map((x) => [x.key, x.body]));
+    const keepsOldText = sections.some((x) => x.key !== SURVEYS_SECTION_KEY && generatedBody.get(x.key) !== x.body);
+    this.s.db.run(
+      `INSERT INTO meeting_minutes_choice (meeting_id, drafted_mode, drafted_spoken, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (meeting_id) DO UPDATE SET drafted_mode = excluded.drafted_mode, drafted_spoken = excluded.drafted_spoken`,
+      meetingId,
+      mode,
+      spoken || (before && keepsOldText) ? 1 : 0,
+      this.s.now(),
+      this.s.actor.name,
+    );
+  }
+
+  /** Texte de la dernière génération gardé avec le brouillon (r1-regen) ; `null` : brouillon ancien, sans base. */
+  private generatedBase(meetingId: string): MinutesSection[] | null {
+    const r = this.s.db.get<{ generated_sections: string | null }>('SELECT generated_sections FROM meeting_minutes_drafts WHERE meeting_id = ?', meetingId);
+    return r?.generated_sections ? parseJson<MinutesSection[]>(r.generated_sections, []) : null;
+  }
+
+  /**
+   * Fusion de régénération puis choix de la personne (r1-regen). Refus `CONFLICT` sans rien écrire tant qu'un conflit n'a pas
+   * de résolution, ou qu'une résolution vise une section qui n'est pas (ou plus) en conflit : la personne revoit la liste.
+   */
+  private mergeRegeneration(existing: MinutesDraft, base: MinutesSection[], generated: MinutesSection[], resolutions: MinutesGenerateResolution[]): MinutesSection[] {
+    const result = mergeRegeneratedSections(base, existing.sections, generated);
+    const byKey = new Map(resolutions.map((r) => [r.key, r]));
+    const conflictKeys = new Set(result.conflicts.map((x) => x.key));
+    const unresolved = result.conflicts.filter((x) => !byKey.has(x.key));
+    const stray = resolutions.filter((r) => !conflictKeys.has(r.key));
+    if (unresolved.length > 0 || stray.length > 0) {
+      const titleOf = (key: string) => result.sections.find((x) => x.key === key)?.title ?? key;
+      const n = result.conflicts.length;
+      throw new PosError(
+        'CONFLICT',
+        n === 0
+          ? 'Le texte de la réunion a changé depuis vos choix : régénérez de nouveau.'
+          : `${plural(n, 'section demande', 'sections demandent')} votre choix avant la régénération : ${result.conflicts.map((x) => `« ${titleOf(x.key)} »`).join(', ')}.`,
+        { rev: existing.rev, sections: result.conflicts.map((x) => ({ key: x.key, title: titleOf(x.key), mine: x.mine, theirs: x.theirs, base: x.base })) },
+      );
+    }
+    const out: MinutesSection[] = [];
+    for (const sec of result.sections) {
+      const conflict = result.conflicts.find((x) => x.key === sec.key);
+      if (!conflict) {
+        out.push(sec);
+        continue;
+      }
+      const r = byKey.get(sec.key)!;
+      if (r.choice === 'remove') {
+        if (conflict.theirs !== null) throw new PosError('VALIDATION', `« Retirer » ne vaut que pour une section que la réunion ne produit plus (« ${sec.title} »).`);
+        continue;
+      }
+      if (r.choice === 'theirs' && conflict.theirs === null) throw new PosError('VALIDATION', `La réunion ne produit plus la section « ${sec.title} » : gardez-la ou retirez-la.`);
+      if (r.choice === 'text' && r.body === undefined) throw new PosError('VALIDATION', `Écrivez le texte de la section « ${sec.title} ».`);
+      const text = r.choice === 'mine' ? conflict.mine : r.choice === 'theirs' ? conflict.theirs! : r.body!;
+      out.push({ ...sec, body: r.choice === 'text' ? text.replace(/\s+$/u, '') : text });
+    }
+    return out;
+  }
+
+  /** Écrit le brouillon (création ou nouvelle révision) avec sa base de génération, dans la transaction appelante. */
+  private writeGeneratedMinutes(c: MeetingContext, existing: MinutesDraft | null, meetingType: MeetingTypeConfig, sections: MinutesSection[], generated: MinutesSection[], fingerprint: string): MinutesDraft {
+    const meetingId = c.meeting.id;
+    const now = this.s.now();
+    if (existing) {
+      this.rememberMinutesBase(meetingId, existing.rev, existing.sections);
+      this.s.db.run(
+        'UPDATE meeting_minutes_drafts SET meeting_type = ?, sections = ?, generated_sections = ?, generated_at = ?, updated_at = ?, updated_by = ?, source_fingerprint = ?, rev = rev + 1 WHERE meeting_id = ?',
+        meetingType.key,
+        JSON.stringify(sections),
+        JSON.stringify(generated),
+        now,
+        now,
+        this.s.actor.name,
+        fingerprint,
+        meetingId,
+      );
+    } else {
+      this.s.db.run(
+        'INSERT INTO meeting_minutes_drafts (meeting_id, meeting_type, sections, generated_sections, generated_at, updated_at, updated_by, source_fingerprint, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)',
+        meetingId,
+        meetingType.key,
+        JSON.stringify(sections),
+        JSON.stringify(generated),
+        now,
+        now,
+        this.s.actor.name,
+        fingerprint,
+      );
+    }
+    const draft = this.draft(meetingId)!;
+    this.rememberMinutesBase(meetingId, draft.rev, draft.sections);
+    return draft;
+  }
+
+  /** Journal de la génération : libellé d'avant, ou bilan chiffré de la régénération fusionnée (mêmes mots à l'origine et au rejeu). */
+  private recordGeneration(c: MeetingContext, meetingType: MeetingTypeConfig, how: string, regeneration: MinutesRegeneration | null): void {
+    if (!regeneration) {
+      this.record(c, 'minutes_generated', `Brouillon du compte rendu généré (${meetingType.label})${how}`);
+      return;
+    }
+    const kept = regeneration.kept.length + regeneration.merged.length;
+    const taken = regeneration.taken.length + regeneration.added.length;
+    const removed = regeneration.removed.length;
+    const parts: string[] = [];
+    if (kept > 0) parts.push(plural(kept, 'correction gardée', 'corrections gardées'));
+    if (taken > 0) parts.push(plural(taken, 'section reprise', 'sections reprises'));
+    if (removed > 0) parts.push(plural(removed, 'section retirée', 'sections retirées'));
+    if (parts.length === 0) parts.push('aucun changement');
+    this.record(c, 'minutes_generated', `Brouillon régénéré (${meetingType.label}) : ${parts.join(', ')}${how}`, { kept, taken, added: regeneration.added.length, removed });
+  }
+
+  /**
+   * Rejeu d'une génération transportée (r1-regen) : texte retenu et base posés **tels quels** quand la révision concorde
+   * (`expectedRev`, absente : aucun brouillon à l'origine) ; brouillon portant déjà ce texte : effet tenu ; sinon `CONFLICT`.
+   * Jamais une nouvelle fusion ni une nouvelle génération. Le journal reproduit celui de l'origine (bilan recalculé des
+   * textes transportés, par la même règle de classement).
+   */
+  private replayGeneratedMinutes(
+    c: MeetingContext,
+    params: MinutesGenerateParams,
+    meetingType: MeetingTypeConfig,
+    fingerprint: string,
+    existing: MinutesDraft | null,
+    how: string,
+    mode: MinutesMode,
+    spoken: boolean,
+  ): MinutesDraft {
+    const sections = params.mergedSections!.map((x) => ({ ...x }));
+    const generated = (params.generatedSections ?? params.mergedSections!).map((x) => ({ ...x }));
+    const concordant = existing ? existing.rev === params.expectedRev : params.expectedRev === undefined;
+    if (!concordant) {
+      if (existing && JSON.stringify(existing.sections) === JSON.stringify(sections)) {
+        // Effet déjà tenu : l'événement écrit à l'origine est reproduit ici (comme `saveMinutesDraft`).
+        this.recordGeneration(c, meetingType, how, null);
+        return existing;
+      }
+      throw new PosError('CONFLICT', 'Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez.', { rev: existing?.rev ?? null, expectedRev: params.expectedRev ?? null });
+    }
+    const base = existing ? this.generatedBase(c.meeting.id) : null;
+    const regeneration = existing && base ? regenerationOf(existing.sections, generated, sections) : null;
+    this.writeDraftedChoice(c.meeting.id, mode, spoken, sections, generated);
+    const draft = this.writeGeneratedMinutes(c, existing, meetingType, sections, generated, fingerprint);
+    this.recordGeneration(c, meetingType, how, regeneration);
+    return withRegeneration(draft, regeneration);
   }
 
   /**
