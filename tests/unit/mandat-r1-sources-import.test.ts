@@ -164,6 +164,11 @@ describe('r1-sources — refus généraux et bornes', () => {
     const many = Array.from({ length: 20_001 }, (_, i) => `${String(Math.floor(i / 3600)).padStart(2, '0')}:${String(Math.floor(i / 60) % 60).padStart(2, '0')}:${String(i % 60).padStart(2, '0')} a`).join('\n');
     expect(refused('x.txt', bytes(many)).message).toMatch(/20 000 passages/);
     expect(refused('x.txt', bytes(`00:00:00 ${'a'.repeat(500_001)}`)).message).toMatch(/500 000 caractères/);
-    expect(ok('x.txt', bytes(`00:00:00 ${'a'.repeat(499_990)}`)).segments).toHaveLength(1);
+    // Passage plus long que la borne de la correction (20 000 caractères) : découpé aux blancs, mêmes instants, texte gardé.
+    const long = Array.from({ length: 9000 }, (_, i) => `mot${i}`).join(' ');
+    const r = ok('x.txt', bytes(`00:00:05 ${long}`));
+    expect(r.segments.length).toBeGreaterThan(1);
+    expect(r.segments.every((s) => s.text.length <= 20_000 && s.startMs === 5000 && s.endMs === 5000)).toBe(true);
+    expect(r.segments.map((s) => s.text).join(' ')).toBe(long);
   });
 });

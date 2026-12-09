@@ -89,6 +89,7 @@ export const ACTION_LABELS: Record<string, string> = {
   captured: 'Audio capté',
   captured_partial: 'Audio capté (partie conservée)',
   audio_dropped: 'Son supprimé après la transcription',
+  audio_kept: 'Son gardé (partagé pendant la transcription)',
   open_failed: 'Traitement à l’ouverture non fait',
   failed: 'Échec',
   cancelled: 'Transcription annulée',
