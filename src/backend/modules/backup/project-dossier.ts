@@ -32,6 +32,10 @@ import {
   dossierNotCarriedLines,
   dossierReadme,
   NOT_A_DOSSIER,
+  WITHHELD_NOT_CARRIED_KEY,
+  attachmentEntryName,
+  withholdColumns,
+  type DossierAttachmentKind,
   checkDossierPieces,
   dossierCheckText,
   isDossierEntryName,
@@ -82,6 +86,8 @@ interface PlannedPiece {
   documentId: string;
   versionId: string;
   version: number;
+  /** s36a2 : pièce jointe d'une carte ou d'une réunion (`documentId` = élément, `versionId` = pièce jointe, `version` = rang). */
+  attachment?: { kind: DossierAttachmentKind; itemRef: string | null; item: string; addedAt: string; addedBy: string };
   fileName: string;
   relativePath: string;
   absolutePath: string | null;
@@ -174,7 +180,9 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   }
   const collected = collectProject(s.db, ctx.app.modules, projectId);
   throwIfAborted(ctl);
-  const tables = collected.tables;
+  // Colonnes retenues (s36a2, règle croisée des réunions) : jamais le lien d'accès d'une réunion, ni dans le JSON ni dans l'index.
+  const withheld = withholdColumns(collected.tables);
+  const tables = withheld.tables;
   const items = new Map(rowsOf(tables, 'items').map((r) => [String(r.id), r]));
   const details = rowsOf(tables, 'document_details');
   const versionRows = rowsOf(tables, 'document_versions');
@@ -245,6 +253,59 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
     }
   }
 
+  // Pièces jointes des cartes et des réunions (s36a2) : même traitement que les versions (chemin unique confiné à l'espace,
+  // état relevé sans suivre de lien, taille d'abord, empreinte pendant la copie). Ordre : élément (référence), puis ajout.
+  const attachmentPieces: PlannedPiece[] = [];
+  const attachmentSources: { kind: DossierAttachmentKind; table: string; itemColumn: string; prefix: string }[] = [
+    { kind: 'card', table: 'card_files', itemColumn: 'item_id', prefix: 'files/cards/' },
+    { kind: 'meeting', table: 'meeting_attachments', itemColumn: 'meeting_id', prefix: 'files/meetings/' },
+  ];
+  for (const src of attachmentSources) {
+    const rows = rowsOf(tables, src.table);
+    const itemIds = [...new Set(rows.map((r) => String(r[src.itemColumn])))]
+      .map((id) => ({ id, reference: str(items.get(id)?.ref), title: str(items.get(id)?.title) ?? '' }))
+      .sort((a, b) => collator.compare(a.reference ?? '', b.reference ?? '') || collator.compare(a.title, b.title));
+    const itemFolders = documentFolders(itemIds);
+    for (const it of itemIds) {
+      const own = rows
+        .filter((r) => String(r[src.itemColumn]) === it.id)
+        .sort((a, b) => String(a.added_at).localeCompare(String(b.added_at)) || String(a.id).localeCompare(String(b.id)));
+      own.forEach((r, i) => {
+        const relativePath = String(r.relative_path);
+        const size = Number(r.size);
+        const fileName = String(r.file_name);
+        if (!readable.has(workspaceDir)) readable.set(workspaceDir, rootReadable(workspaceDir));
+        let absolutePath: string | null = null;
+        let before: DossierPieceState | null;
+        try {
+          // Chemin d'une pièce jointe : toujours dans l'espace, sous le dossier de son genre ; sinon jamais lu.
+          if (!relativePath.startsWith(src.prefix)) throw new PosError('WORKSPACE_INVALID', 'chemin hors du dossier des pièces jointes');
+          absolutePath = resolveDocumentPath(s.db, workspaceDir, relativePath);
+          before = readable.get(workspaceDir) ? pieceStateBeforeCopy(workspaceDir, '', relativePath, absolutePath, size) : 'unverified';
+        } catch {
+          absolutePath = null;
+          before = 'unverified';
+        }
+        attachmentPieces.push({
+          documentId: it.id,
+          versionId: String(r.id),
+          version: i + 1,
+          attachment: { kind: src.kind, itemRef: it.reference, item: `${it.reference ?? ''} ${it.title}`.trim() || 'Élément sans titre', addedAt: String(r.added_at), addedBy: str(r.added_by) ?? 'personne inconnue' },
+          fileName,
+          relativePath,
+          absolutePath,
+          size,
+          sha256: String(r.sha256),
+          entry: attachmentEntryName(src.kind, itemFolders.get(it.id)!, i + 1, fileName),
+          before,
+          root: workspaceDir,
+          rootPrefix: '',
+          state: before ?? 'copied',
+        });
+      });
+    }
+  }
+
   // Visas : la lecture de l'écran (noms de qui a posé ou inscrit, espace d'équipe ou poste seul).
   let team = false;
   const circuitsByDoc = new Map<string, DossierCircuit[]>();
@@ -283,16 +344,14 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
 
   // Ce qui n'est pas repris, en nombres.
   const notCarried: Record<string, number> = { ...collected.notCarried };
-  const cardFiles = rowsOf(tables, 'card_files').length;
-  const meetingAttachments = rowsOf(tables, 'meeting_attachments').length;
-  if (cardFiles > 0) notCarried.card_files = cardFiles;
-  if (meetingAttachments > 0) notCarried.meeting_attachments = meetingAttachments;
+  if (withheld.withheld > 0) notCarried[WITHHELD_NOT_CARRIED_KEY] = withheld.withheld;
   if (templateIds.size > 0) notCarried.document_templates = templateIds.size;
 
   // 3. Archive en flux : pièces, journal, données, index, LISEZMOI.
   const now = new Date(s.now());
   const generatedAt = now.toISOString();
-  const totalBytes = pieces.filter((p) => p.before === null).reduce((n, p) => n + p.size, 0);
+  const allPieces = [...pieces, ...attachmentPieces];
+  const totalBytes = allPieces.filter((p) => p.before === null).reduce((n, p) => n + p.size, 0);
   let doneBytes = 0;
   const failure = 'Le dossier du projet n’a pas pu être écrit.';
   const written = await streamExportFile(target, failure, async (temp) => {
@@ -321,7 +380,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         }
       };
       progress(DOSSIER_PHASES.pieces, 0, totalBytes, null);
-      for (const p of pieces) {
+      for (const p of allPieces) {
         // Annulation entre deux pièces : rien de partiel ne reste (le temporaire est retiré par `streamExportFile`).
         throwIfAborted(ctl);
         if (p.before !== null || p.absolutePath === null) continue;
@@ -341,7 +400,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           if (!isPieceReadError(e)) throw e;
           // Lecture interrompue au milieu d'une pièce (partage coupé, fichier changé pendant la copie) : l'entrée est déjà commencée
           // dans l'archive écrite en flux ; rien n'est gardé, la phrase le dit pour le dossier.
-          throw new PosError('VALIDATION', `La pièce « ${p.fileName} » (version ${p.version}) a changé ou est devenue illisible pendant l’écriture du dossier : rien n’a été écrit. Recommencez l’export.`, { entry: p.entry });
+          const what = p.attachment ? `La pièce jointe « ${p.fileName} » (${p.attachment.item})` : `La pièce « ${p.fileName} » (version ${p.version})`;
+          throw new PosError('VALIDATION', `${what} a changé ou est devenue illisible pendant l’écriture du dossier : rien n’a été écrit. Recommencez l’export.`, { entry: p.entry });
         }
         // Même taille, autre empreinte (vue à l'écriture) : copiée, marquée ; ne vaut pas preuve.
         p.state = hash.digest('hex') === p.sha256 ? 'copied' : 'altered-copied';
@@ -410,6 +470,17 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           relay,
         },
         documents: dossierDocs,
+        attachments: attachmentPieces.map((p) => ({
+          kind: p.attachment!.kind,
+          item: p.attachment!.item,
+          fileName: p.fileName,
+          addedAt: p.attachment!.addedAt,
+          addedBy: p.attachment!.addedBy,
+          size: p.size,
+          sha256: p.sha256,
+          entry: p.entry,
+          state: p.state,
+        })),
         events: events.length,
         notCarried: dossierNotCarriedLines(notCarried),
       };
@@ -433,6 +504,18 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           sha256: p.sha256,
           state: p.state,
         })),
+        // s36a2 : pièces jointes des cartes et des réunions, mêmes champs et mêmes états que les versions.
+        attachments: attachmentPieces.map((p) => ({
+          kind: p.attachment!.kind,
+          itemId: p.documentId,
+          itemRef: p.attachment!.itemRef,
+          attachmentId: p.versionId,
+          fileName: p.fileName,
+          entry: pieceCopied(p.state) ? p.entry : null,
+          size: p.size,
+          sha256: p.sha256,
+          state: p.state,
+        })),
         notCarried,
         tables: tables.map((t) => ({ name: t.name, columns: t.columns, rows: t.rows })),
       };
@@ -446,7 +529,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
     }
   }
 
-  const count = (st: DossierPieceState) => pieces.filter((p) => p.state === st).length;
+  const count = (st: DossierPieceState) => allPieces.filter((p) => p.state === st).length;
   return {
     path: written.path,
     size: written.size,
@@ -464,6 +547,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
       visas,
       events: events.length,
       tables: tables.length,
+      attachments: attachmentPieces.filter((p) => pieceCopied(p.state)).length,
     },
     notCarried,
   };
