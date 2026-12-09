@@ -400,7 +400,7 @@ export const backupModule: BackendModule = {
           const offered = p.documentsFolderPath === undefined ? null : await checkNewStationFolder(p.documentsFolderPath, directory);
           const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password), (id) => offered ?? ctx.app.settings.get().documentsFolders[id] ?? null);
           if (offered !== null && rangesDocumentsInSharedFolder(r.directory)) storeStationFolder(ctx.app.settings, r.workspace.id, offered);
-          return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom };
+          return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom, ...(r.documents ? { documents: r.documents } : {}) };
         }),
       'backup.exportData': (p) =>
         ops.run('export', 'Export des données', async (ctl) => {

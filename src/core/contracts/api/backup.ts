@@ -209,6 +209,48 @@ export interface BackupInspection extends BackupInfo {
   sharedDocuments?: number;
 }
 
+/**
+ * État d'une pièce du « Dossier des documents » partagé après une restauration (mandat D-288, x-b1, EXT-B1) :
+ * `missing` introuvable ; `altered` autre contenu que la version enregistrée (empreinte différente) ; `unverified` lecture
+ * impossible (accès refusé, erreur d'entrée-sortie).
+ */
+export type SharedDocumentState = 'missing' | 'altered' | 'unverified';
+
+/** Ligne de la liste des pièces manquantes ou différentes : libellés lisibles, jamais un chemin interne ni un identifiant. */
+export interface SharedDocumentProblem {
+  /** `document` : version d'un document de projet ; `template` : version d'un modèle de document. */
+  kind: 'document' | 'template';
+  /** Nom du projet du document ; `null` pour un modèle (portée espace) ou un projet introuvable. */
+  project: string | null;
+  /** Référence du document (par exemple `DOC-2`) ; `null` pour un modèle. */
+  reference: string | null;
+  /** Titre du document, ou nom du modèle. */
+  title: string;
+  version: number;
+  state: SharedDocumentState;
+}
+
+/**
+ * Diagnostic informatif des pièces (fichiers des versions de documents et de modèles) calculé une fois, à la restauration.
+ * Il ne refuse rien et ne change rien à ce qui est restauré. Sans liste de pièces exclues (documents dans la sauvegarde) :
+ * `present` et `problems` valent zéro.
+ */
+export interface RestoredDocumentsDiagnostic {
+  /** Classe 1 : pièces restaurées depuis la sauvegarde. */
+  restored: number;
+  /** Classe 2 : pièces présentes dans le dossier partagé, avec l'empreinte enregistrée. */
+  present: number;
+  /** Classe 3 : pièces manquantes ou différentes (`missing + altered + unverified`). */
+  problems: number;
+  missing: number;
+  altered: number;
+  unverified: number;
+  /** Au plus 50 lignes, triées par projet, document, version. */
+  list: SharedDocumentProblem[];
+  /** Nombre total de lignes (égal à `problems`) ; au-delà de `list.length`, l'écran dit « … et N autres ». */
+  total: number;
+}
+
 export interface RestoreResult {
   directory: string;
   /** Espace restauré : pour une copie, son nouvel identifiant et son nom. */
@@ -216,6 +258,8 @@ export interface RestoreResult {
   summary: BackupSummary;
   /** Restauration comme copie : espace d'origine décrit par la sauvegarde ; `null` pour une restauration à l'identique. */
   copiedFrom: { id: string; name: string } | null;
+  /** Diagnostic des pièces (x-b1, EXT-B1) ; absent : ancien producteur, l'écran reste celui d'avant. */
+  documents?: RestoredDocumentsDiagnostic;
 }
 
 export interface ExportResult {
