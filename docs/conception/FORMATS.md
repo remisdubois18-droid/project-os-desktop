@@ -10,6 +10,10 @@ Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28 et le 
 - **Opérations attendues dans Project OS** : **importer, prévisualiser, générer, exporter**.
 - **L'édition directe de ces fichiers dans Project OS n'est pas demandée** par cette réponse. L'ouverture dans
   l'éditeur disponible sur le poste (UC-26) reste le moyen de modifier un fichier.
+  **Révisé le 2026-12-07 (D-288, D-289 Q1 ; consigné le 2026-12-09, D-14)** : les livrables produits par Project OS se
+  modifient en entier dans l'application ; les fichiers reçus, en modifications ciblées (opération « Modifier dans
+  Project OS », §2) ; l'ouverture dans l'éditeur du poste (UC-26) reste proposée. Liste des opérations indispensables :
+  provisoire (Q20).
 - **Matrice explicite** format × opération × fidélité ; **aucun format n'est déclaré couvert sans test**.
 - Les modèles génériques sans appartenance restent possibles (R-16).
 - **Inventaire confirmé le 2026-09-28 (R-20)** : les familles des suites (documents, tableurs, présentations et
