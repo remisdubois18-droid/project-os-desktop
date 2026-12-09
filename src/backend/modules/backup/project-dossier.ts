@@ -19,6 +19,7 @@ import type { DocReviewList } from '../../../core/contracts/api/docReviews';
 import type { DocumentSummary } from '../../../core/contracts/api/documents';
 import type { Change } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { fsErrorMessage } from '../../../core/backup/errors';
 import {
   DOSSIER_ENTRIES,
   DOSSIER_FORMAT,
@@ -284,6 +285,13 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   let doneBytes = 0;
   const failure = 'Le dossier du projet n’a pas pu être écrit.';
   const written = await streamExportFile(target, failure, async (temp) => {
+    try {
+      await writeArchive(temp);
+    } catch (e) {
+      throw explainDestinationFailure(e, failure);
+    }
+  });
+  async function writeArchive(temp: string): Promise<void> {
     const writer = new StreamZipWriter(temp, password !== null ? { sink: new PosencSink(temp, new PosencEncryptor({ kind: 'dossier', password })) } : {});
     try {
       const drive = async (name: string, source: EntrySource, onChunk?: (c: Buffer) => void) => {
@@ -316,7 +324,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         try {
           await drive(p.entry, { kind: 'file', path: p.absolutePath, size: p.size }, (c) => hash.update(c));
         } catch (e) {
-          if (PosError.is(e) && e.code === 'CANCELLED') throw e;
+          // Panne de la destination (disque plein, clé retirée) : l'erreur reste celle de l'écriture, dite plus bas.
+          if (!isPieceReadError(e)) throw e;
           // Lecture interrompue au milieu d'une pièce (partage coupé, fichier changé pendant la copie) : l'entrée est déjà commencée
           // dans l'archive écrite en flux ; rien n'est gardé, la phrase le dit pour le dossier.
           throw new PosError('VALIDATION', `La pièce « ${p.fileName} » (version ${p.version}) a changé ou est devenue illisible pendant l’écriture du dossier : rien n’a été écrit. Recommencez l’export.`, { entry: p.entry });
@@ -421,7 +430,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
     } finally {
       writer.close();
     }
-  });
+  }
 
   const count = (st: DossierPieceState) => pieces.filter((p) => p.state === st).length;
   return {
@@ -444,4 +453,26 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
     },
     notCarried,
   };
+}
+
+/**
+ * Vrai pour une erreur de **lecture d'une pièce** pendant sa copie : refus de `StreamZipWriter` (fichier changé pendant la lecture)
+ * ou erreur du système à l'ouverture ou à la lecture du fichier source. Une erreur d'écriture de l'archive (`write`, `fsync`) n'en
+ * est pas une : elle concerne la destination.
+ */
+function isPieceReadError(e: unknown): boolean {
+  if (PosError.is(e)) return e.code !== 'CANCELLED';
+  const syscall = (e as { syscall?: unknown } | null)?.syscall;
+  return syscall === 'open' || syscall === 'read' || syscall === 'fstat';
+}
+
+/**
+ * Panne de la destination (disque plein, quota, support en lecture seule, clé retirée) : message de l'échec suivi de la cause
+ * connue (`fsErrorMessage`), comme l'export des données ; autre erreur : inchangée (`streamExportFile` la rend avec `failure`).
+ */
+function explainDestinationFailure(e: unknown, failure: string): unknown {
+  if (PosError.is(e)) return e;
+  const code = (e as NodeJS.ErrnoException | undefined)?.code;
+  const known = fsErrorMessage(code);
+  return known ? new PosError('VALIDATION', `${failure} ${known}`, { code, message: e instanceof Error ? e.message : String(e) }) : e;
 }
