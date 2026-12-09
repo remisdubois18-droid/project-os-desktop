@@ -17,7 +17,8 @@ Un dossier **se lit** ; il ne se reprend pas dans Project OS (ce n'est pas un fi
 | Chiffrée (par défaut) | `AAAAMMJJ-<projet>-dossier.posdossier` | enveloppe POSENC v1 (`docs/formats/POSENC.md`), `kind: "dossier"`, mot de passe choisi à l'export (scrypt, AES-256-GCM) ; le texte déchiffré est l'archive ZIP ci-dessous, octet pour octet |
 | En clair (après avertissement) | `AAAAMMJJ-<projet>-dossier.zip` | archive ZIP standard (deflate ou stockée, noms UTF-8, ZIP64 au-delà de 4 Gio) |
 
-Un nom `.posdossier`, `.posexport` ou `.posbackup` est refusé pour la forme en clair (il paraîtrait protégé). Le ZIP est
+Un nom `.posdossier`, `.posexport` ou `.posbackup` est refusé pour la forme en clair (il paraîtrait protégé) ; un nom `.zip`
+est refusé pour la forme chiffrée (ce n'est pas une archive lisible par l'Explorateur). Le ZIP est
 écrit en flux par `StreamZipWriter` (`backup/stream-zip.ts`) ; chiffré, il ne passe jamais en clair sur le disque
 (`PosencSink`). La destination suit la règle commune des exports (`util/export-target.ts`, R-41) : hors de l'espace,
 remplacement seulement s'il est confirmé, temporaire exclusif `*.project-os-tmp` puis renommage ; une annulation ou une
@@ -29,7 +30,7 @@ pour la forme en clair).
 | Entrée | Contenu |
 |---|---|
 | `documents/<dossier>/v<N><.ext>` | pièce de la version N d'un document, telle qu'enregistrée. `<dossier>` vient de la référence du document (`DOC-2`) : ASCII, 40 signes au plus, sans nom réservé de Windows (`CON` → `CON_`), distinct des autres sans tenir compte de la casse (`DOC-2`, `DOC-2-2`). `<.ext>` : extension d'origine en minuscules ASCII (10 signes au plus), sinon rien. Nom complet : 80 signes au plus. Le nom d'origine du fichier est dans l'index et dans `dossier.json`. Écrites en premier. |
-| `journal.csv` | journal du projet : BOM UTF-8, séparateur `;`, fins de ligne Windows, une ligne par événement collecté, dans l'ordre. Colonnes : `N°`, `Date (UTC)`, `Auteur`, `Genre`, `Action` (libellé de l'écran Journal), `Changements`, `Données` (JSON), `Identifiant de l’élément`, `Code de l’action`. Produit depuis les événements **collectés** (citations neutralisées), jamais depuis le CSV brut du Journal. Une cellule qui commence par `=`, `+`, `-`, `@` est préfixée d'une apostrophe (`csvCell`). |
+| `journal.csv` | journal du projet : BOM UTF-8, séparateur `;`, fins de ligne Windows, une ligne par événement collecté, dans l'ordre. Colonnes : `N°`, `Date (UTC)`, `Auteur`, `Genre`, `Élément` (référence et titre de l'objet du projet, sinon vide), `Action` (libellé de l'écran Journal), `Changements`, `Données` (JSON), `Identifiant de l’élément`, `Code de l’action`. Produit depuis les événements **collectés** (citations neutralisées), jamais depuis le CSV brut du Journal. Une cellule qui commence par `=`, `+`, `-`, `@` est préfixée d'une apostrophe (`csvCell`). |
 | `dossier.json` | données du projet, ci-dessous. |
 | `index.html` | page lisible dans un navigateur, sans connexion : aucun script, politique de contenu `PRINT_CSP` (aucune ressource chargée), textes saisis échappés, liens relatifs vers les seules entrées de l'archive. |
 | `LISEZMOI.txt` | ce qu'est le dossier, comment l'ouvrir et vérifier une pièce, ce qu'il ne contient pas (fins de ligne Windows). |
@@ -61,7 +62,15 @@ pour la forme en clair).
 
 Chemin d'une pièce : `resolveDocumentPath` (dossier partagé de l'entreprise réglé sur ce poste compris). État relevé
 sans suivre de lien (`lstatOrNull` sur chaque dossier du chemin, `fileStateOf` sur la pièce), comme le diagnostic des
-pièces après restauration (x-b1). Une pièce en panne ne fait jamais refuser l'export.
+pièces après restauration (x-b1). L'état est relevé une seconde fois juste avant la copie (ouverture sans suivre de lien là
+où le système l'offre, `O_NOFOLLOW` ; taille relue sur le descripteur). Une pièce en panne avant sa copie ne fait jamais
+refuser l'export. Limite : une pièce qui change ou devient illisible **pendant** sa propre copie (entrée déjà commencée dans
+l'archive écrite en flux) fait échouer l'export, sans rien laisser, avec un message qui la nomme ; sous Windows, un lien
+posé entre le relevé et la copie peut encore être suivi (pas d'`O_NOFOLLOW`) : la pièce serait alors « autre contenu »
+si son empreinte diffère.
+
+Les liens « Ouvrir la pièce » visent la pièce telle quelle : elle s'ouvre avec le logiciel du poste du tiers, hors de la
+politique de contenu de l'index (une pièce HTML ou SVG garde ses propres scripts).
 
 ## Ce qui est repris, ce qui ne l'est pas
 

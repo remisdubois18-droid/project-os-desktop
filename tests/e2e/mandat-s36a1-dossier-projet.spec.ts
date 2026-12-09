@@ -189,7 +189,7 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       expect(index.blocked).toEqual([]);
       expect(index.text).toContain('Dossier du projet « Intranet »');
       expect(index.text).toContain('Version 2');
-      expect(index.text).toMatch(/Visa de Marie Martin : Favorable, inscrit sur ce poste par Claire \(nom du profil\) le \d\d\/\d\d\/\d{4}, source : courriel du 3 décembre/);
+      expect(index.text).toMatch(/Visa de Marie Martin : Favorable, inscrit sur ce poste par Claire \(nom du profil\) le \d\d\/\d\d\/\d{4} \(UTC\), source : courriel du 3 décembre/);
       expect(index.text).toContain('Ce qui n’est pas dans ce dossier');
       expect(index.text).toContain('Aucune : chaque pièce a l’empreinte de sa version enregistrée.');
       const opens = index.links.filter((l) => l.text === 'Ouvrir la pièce');
