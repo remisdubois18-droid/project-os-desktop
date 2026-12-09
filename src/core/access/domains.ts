@@ -191,7 +191,7 @@ export const GRID_CAPABILITY_PLACES: Readonly<Partial<Record<GridPlaceKey, reado
   'enregistrements:edit': [
     'recordingShares.preview', 'recordingShares.publish', 'recordingShares.purge', 'recordingShares.requestGrant', 'recordingShares.stop', 'recordings.abortCapture',
     'recordings.appendCapture', 'recordings.correctTranscript', 'recordings.importAudio', 'recordings.importTranscript', 'recordings.pauseCapture', 'recordings.recordConsent', 'recordings.recoverCapture',
-    'recordings.resumeCapture', 'recordings.startCapture', 'recordings.stopCapture', 'recordings.transcribe',
+    'recordings.resumeCapture', 'recordings.startCapture', 'recordings.stopCapture', 'recordings.testMicrophone', 'recordings.transcribe',
   ],
   'documents:view': [
     'docReview.list', 'documents.checkFolder', 'documents.divergences', 'documents.exportDiagram', 'documents.exportDiagramPng', 'documents.exportOfficeFile',

@@ -22,6 +22,8 @@ import {
   type CaptureStarted,
   type CaptureStatus,
   type CaptureSummary,
+  MICROPHONE_TEST_MAX_MS,
+  type MicrophoneTestState,
   RECORDING_MAX_BYTES,
   type ExtractionPreview,
   type MeetingRecordingState,
@@ -149,6 +151,31 @@ interface TranscriptRow {
 
 /** Durée d'un armement du micro, renouvelé à chaque morceau reçu (le client en envoie un par seconde environ). */
 const CAPTURE_ARM_MS = 60_000;
+
+/**
+ * Test du micro avant la séance (mandat D-288, tranche r3-micro ; D-304) : le test en cours, au plus un par garde du
+ * micro (une garde par application). Gardé hors de la base et hors du service d'un espace : rien n'est écrit, et un test
+ * lancé avant une fermeture de l'espace reste connu (et retiré) de la garde qui l'a armé.
+ */
+interface MicrophoneTestRun {
+  id: string;
+  meetingId: string;
+  /** Échéance, en millisecondes (même horloge que la garde du micro : celle du système). */
+  until: number;
+}
+const microphoneTests = new WeakMap<MediaGate, MicrophoneTestRun>();
+
+/**
+ * Fin d'un test du micro : retire l'armement **du test seulement** (jamais celui d'une capture), puis l'oublie. Sans
+ * `testId`, termine le test en cours quel qu'il soit (fermeture de l'espace). Sans effet s'il n'y a pas de test.
+ */
+export function endMicrophoneTest(media: MediaGate | null, testId?: string): void {
+  if (!media) return;
+  const t = microphoneTests.get(media);
+  if (!t || (testId !== undefined && t.id !== testId)) return;
+  microphoneTests.delete(media);
+  media.disarmMicrophone(t.id);
+}
 /** Fenêtre après la pause pendant laquelle un morceau livré en retard par l'enregistreur est encore accepté (LM4-3). */
 const CAPTURE_LATE_MS = 5_000;
 
@@ -736,6 +763,41 @@ export class RecordingService {
 
   captures(meetingId: string): CaptureSummary[] {
     return this.s.db.all<CaptureRow>('SELECT * FROM recording_captures WHERE meeting_id = ? ORDER BY started_at, rowid', meetingId).map((c) => this.toCapture(c));
+  }
+
+  /**
+   * Test du micro avant la séance (r3-micro ; D-304) : **aucun accord d'enregistrement** exigé, car rien n'est
+   * enregistré ni écrit (ni ligne, ni fichier, ni événement). `start` : projet modifiable, aucune capture en cours ou en
+   * pause, aucun test en cours ; arme le micro pour un identifiant neuf, `MICROPHONE_TEST_MAX_MS` au plus, jamais
+   * renouvelé. `stop` : désarme ce test seulement. L'échéance de la garde le désarme seule.
+   */
+  async testMicrophone(p: { meetingId: string; action: 'start' | 'stop'; testId?: string | undefined }): Promise<MicrophoneTestState> {
+    const media = this.requireMedia();
+    if (p.action === 'stop') {
+      if (!p.testId) throw new PosError('VALIDATION', 'Identifiant du test du micro manquant : rien n’est arrêté.');
+      endMicrophoneTest(media, p.testId);
+      return { testId: p.testId, until: new Date().toISOString() };
+    }
+    if (p.testId) throw new PosError('VALIDATION', 'Un test du micro ne se renouvelle pas : lancez un nouveau test.');
+    const m = await this.meetingInfo(p.meetingId);
+    this.assertProjectWritable(m.projectId);
+    const live = this.s.db.get<{ id: string }>("SELECT id FROM recording_captures WHERE status IN ('active', 'paused') LIMIT 1");
+    if (live) throw new PosError('CONFLICT', 'Une autre capture utilise déjà le micro : le test est refusé pendant une capture.');
+    const current = microphoneTests.get(media);
+    if (current) {
+      const left = current.until - Date.now();
+      if (left > 0) {
+        const seconds = Math.ceil(left / 1000);
+        throw new PosError('CONFLICT', `Un test du micro est déjà en cours (encore ${plural(seconds, 'seconde', 'secondes')}) : il ne se renouvelle pas.`);
+      }
+      endMicrophoneTest(media, current.id);
+    }
+    const id = newId();
+    // La garde refuse si une capture est armée (« Une autre capture utilise déjà le micro. »).
+    media.armMicrophone(id, MICROPHONE_TEST_MAX_MS);
+    const until = Date.now() + MICROPHONE_TEST_MAX_MS;
+    microphoneTests.set(media, { id, meetingId: m.id, until });
+    return { testId: id, until: new Date(until).toISOString() };
   }
 
   /** Les opérations d'une même capture s'enchaînent (ordre des morceaux, arrêt après le dernier morceau). */
