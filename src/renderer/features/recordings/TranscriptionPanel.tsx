@@ -16,6 +16,7 @@ import type { MeetingPanelContext } from '../types';
 import { EngineStatusView } from './EngineStatus';
 import { MeasurePanel } from './MeasurePanel';
 import { MeetingRecordingPanel } from './MeetingRecordingPanel';
+import { MicrophoneTest } from './MicrophoneTest';
 import { NoticeStepView } from './NoticeStep';
 import { NoticeForm, RecordingCard } from './RecordingsPage';
 import { TranscriptImportDialog } from './TranscriptImportDialog';
@@ -53,6 +54,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
     prepare: (await permissionFor('providers.create')) === 'yes' && (await permissionFor('providers.enable')) === 'yes',
     notice: (await permissionFor('recordings.setNotice')) === 'yes',
     write: (await permissionFor('recordings.transcribe', projectId)) !== 'no',
+    micTest: (await permissionFor('recordings.testMicrophone', projectId)) !== 'no',
   }), [projectId]);
   const [informed, setInformed] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -81,7 +83,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const s = state.data;
   const projectClosed = ctx.project.project.status !== 'active';
   const access: Access = projectClosed ? 'project_closed' : !ctx.editable ? 'meeting_cancelled' : 'ok';
-  const rights = rightsQ.data ?? { prepare: false, notice: false, write: true };
+  const rights = rightsQ.data ?? { prepare: false, notice: false, write: true, micTest: true };
   const consentInForce = !!s.recordingConsent;
   /** Case d'information cochée et notice enregistrée : le premier geste donne l'accord. */
   const ready = consentInForce || (!!s.notice && informed);
@@ -100,6 +102,16 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
     });
   const captureSeconds = (recId: string) => s.captures.find((c) => c.recordingId === recId)?.seconds ?? null;
   const canImport = ready && ctx.editable && !projectClosed && !busy;
+  // Test du micro (r3-micro ; D-304) : sans accord, rien n'est enregistré ; indisponible pendant une capture, et dit pourquoi.
+  const micTestBlocked = projectClosed
+    ? 'Projet clôturé : le test du micro est indisponible.'
+    : !ctx.editable
+      ? 'Réunion annulée : le test du micro est indisponible.'
+      : s.captures.some((c) => c.status === 'active' || c.status === 'paused')
+        ? 'Une capture du micro est en cours : le test est indisponible pendant une capture.'
+        : !rights.micTest
+          ? 'Votre compte ne peut pas utiliser le micro pour cette réunion.'
+          : null;
 
   return (
     <section className="card transcription-panel" aria-label="Transcription de la réunion" data-recording-panel={meetingId}>
@@ -126,6 +138,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
       />
       <div className="transcription-source" data-step="source">
         <h4>Source du son</h4>
+        <MicrophoneTest meetingId={meetingId} disabledReason={micTestBlocked} />
         <MeetingRecordingPanel ctx={ctx} integrated={{ ready, ensureConsent, onChanged: () => state.reload() }} />
         <CaptureGapsView captures={s.captures} />
         <div className="recordings-actions">
