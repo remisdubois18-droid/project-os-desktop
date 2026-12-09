@@ -347,6 +347,7 @@ const data = (over: Partial<SourceData> = {}): SourceData => ({
   selectedRecordingId: 'r1',
   transcript: {
     version: 2,
+    hasTimings: true,
     segments: [
       { startMs: 420_000, endMs: 430_000, text: 'Le budget révisé est prêt.' },
       { startMs: 430_000, endMs: 440_000, text: 'Marie Martin enverra le tableau avant vendredi.' },
@@ -405,13 +406,18 @@ describe('RD-3c — source d’une proposition', () => {
     expect(lost.passage).toBeNull();
     expect(proposalSourceView(ai, { agenda }, data())).toBeNull();
     // Texte sans repère de temps (.txt importé) : jamais « de 00:00:00 à 00:00:00 », ni pièce (relance 1, R5).
-    const flat = { version: 1, segments: [{ startMs: 0, endMs: 0, text: 'Marie Martin enverra le tableau avant vendredi.' }], excerpts: [{ proposalId: 'p9', excerpt: 'enverra le tableau' }] };
+    const flat = { version: 1, segments: [{ startMs: 0, endMs: 0, text: 'Marie Martin enverra le tableau avant vendredi.' }], excerpts: [{ proposalId: 'p9', excerpt: 'enverra le tableau' }], hasTimings: false };
     const entries = [{ at: T('08:59:00'), kind: 'slide' as const, agendaId: null, attachmentId: 'att-9', fileName: 'Planning.pdf', sha256: 'abc', slide: 2 }];
     const untimed = proposalSourceView(ai, { agenda }, data({ transcript: flat, entries }))!;
     expect(untimed.sentence).toBe('Source : citation retrouvée (texte sans repère de temps, version retenue 1).');
     const html = renderToStaticMarkup(createElement(TranscriptExcerpts, { transcript: { excerpts: [{ proposalId: 'p9', excerpt: 'enverra le tableau', createdAt: T('12:00:00') }], deletedAt: null, segments: flat.segments.map((s) => ({ ...s, speaker: null })), version: 1 } }));
     expect(html).toContain('— texte sans repère de temps');
     expect(html).not.toContain('00:00:00');
+    // Passage de durée nulle d'un texte horodaté (relance 2, R3) : la règle du service (`hasTimings`) dit « horodaté », l'instant est dit.
+    const zero = { version: 3, segments: [{ startMs: 0, endMs: 4_000, text: 'Bonjour.' }, { startMs: 5_000, endMs: 5_000, text: 'Marie Martin enverra le tableau.' }], excerpts: [{ proposalId: 'p9', excerpt: 'enverra le tableau' }], hasTimings: true };
+    expect(proposalSourceView(ai, { agenda }, data({ transcript: zero }))!.sentence).toBe('Source : citation retrouvée de 00:00:05 à 00:00:05 de l’enregistrement (version retenue 3).');
+    const zhtml = renderToStaticMarkup(createElement(TranscriptExcerpts, { transcript: { excerpts: [{ proposalId: 'p9', excerpt: 'enverra le tableau', createdAt: T('12:00:00') }], deletedAt: null, segments: zero.segments.map((s) => ({ ...s, speaker: null })), version: 3 } }));
+    expect(zhtml).toContain('— 00:00:05–00:00:05');
   });
 
   it('« Lire le passage » : demande d’un seul usage, pour l’enregistrement retenu seulement ; page du passage', () => {
