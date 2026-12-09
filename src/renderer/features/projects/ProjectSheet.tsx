@@ -12,7 +12,8 @@ import { ClosurePanel } from './ClosurePanel';
 import { FormSections } from './FormSections';
 import { MigrationPanel } from './MigrationPanel';
 import { ProjectTrashPanel } from './ProjectTrashPanel';
-import { ProjectDossierShortcut } from '../backup/ProjectDossierExport';
+import { projectSheetPanels } from '../registry';
+import { PanelBoundary } from './module-panel-list';
 
 /** Choix d'un champ « Référence à un élément » : éléments du projet du type visé, libellé « référence — titre » (comme ItemEditor). */
 export function projectReferenceOptions(items: ProjectContext['items'], refType: string | undefined) {
@@ -108,8 +109,12 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
       )}
     </form>
     <MigrationPanel project={project} methodName={method.name} />
-    {/* Mandat D-288, s36a2 : raccourci « Exporter le dossier du projet… », près de « Clôturer » ; absent sans le droit. */}
-    <ProjectDossierShortcut project={project} />
+    {/* Mandat D-288, s36a2 : encarts des modules près de « Clôturer » (`projectSheetPanels`), dont « Exporter le dossier du projet… ». */}
+    {projectSheetPanels().map((p) => (
+      <PanelBoundary key={p.key} panelKey={p.key}>
+        {p.render({ project: ctx })}
+      </PanelBoundary>
+    ))}
     <ClosurePanel ctx={ctx} project={project} />
     <ProjectTrashPanel project={project} ctx={ctx} />
     </div>
