@@ -1,5 +1,5 @@
 /**
- * Une règle de la méthode en phrase (SM-22, §18) : SI [question] [est / au moins] [valeur] ALORS [élément] [devient obligatoire…].
+ * Une règle de la méthode en phrase (SM-22, §18) : SI [question] [est / au moins / est inférieur à…] [valeur] ALORS [élément] [devient obligatoire…].
  * Sans syntaxe : des listes à choisir, « et » ou « ou » seulement après « Ajouter une condition ». Un point lu par une condition ne
  * se propose jamais comme élément visé (ARB-I-07) ; un refus est écrit à l'écran, rien n'est enregistré. Aucune clé technique.
  */
@@ -9,16 +9,20 @@ import type { ConditionalRule, ObligationEffect, ObligationEffectKind } from '..
 import {
   EFFECT_LABELS,
   POINT_STATE_LABELS,
+  comparisonChoices,
+  comparisonLabel,
   fromFlat,
   newFlatCondition,
   pointStateChoices,
   questionChoices,
   readablePointChoices,
+  ruleNotes,
   ruleProblems,
   ruleSentence,
   targetChoices,
   toFlat,
   updateRule,
+  type AnswerOp,
   type FlatCondition,
   type FlatRule,
   type TargetChoice,
@@ -43,12 +47,18 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
   const suffix = `de la règle de la méthode « ${name} »`;
   const sentence = ruleSentence(def, rule);
   const problems = ruleProblems(def, rule);
+  const notes = ruleNotes(def, rule);
 
   if (!canEdit) {
     return (
       <div className="studio-rule small" data-rule>
         <strong>{name}</strong>
         <p>En clair : {sentence.inClear}</p>
+        {notes.map((n) => (
+          <p key={n} className="muted">
+            {n}
+          </p>
+        ))}
         {problems.map((p) => (
           <p key={p} className="muted">
             {p}
@@ -93,26 +103,41 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
   const answerRow = (c: Extract<FlatCondition, { kind: 'answer' }>, i: number) => {
     const field = questions.find((f) => f.key === c.field);
     const options = field?.type === 'enum' ? (field.options ?? []) : null;
+    const offeredOps = comparisonChoices(field);
+    // Une comparaison déjà enregistrée qui ne vaut plus pour ce type de question reste affichée ; `ruleProblems` le dit sous la règle.
+    const ops = offeredOps.some((o) => o.value === c.op) ? offeredOps : [...offeredOps, { value: c.op, label: comparisonLabel(field, c.op) }];
+    const valueLabel = `Valeur de la condition ${i + 1} ${suffix}`;
+    const setValue = (value: string) => setRow(i, { ...c, value });
     return (
       <>
         <select
           aria-label={`Comparaison de la condition ${i + 1} ${suffix}`}
           value={c.op}
-          onChange={(e) => setRow(i, { ...c, op: e.target.value === 'at_least' ? 'at_least' : 'eq' })}
+          onChange={(e) => {
+            const next = ops.find((o) => o.value === e.target.value);
+            if (next) setRow(i, { ...c, op: next.value as AnswerOp });
+          }}
         >
-          <option value="eq">est</option>
-          {options && <option value="at_least">au moins</option>}
+          {ops.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
         </select>
         {options ? (
-          <select aria-label={`Valeur de la condition ${i + 1} ${suffix}`} value={c.value} onChange={(e) => setRow(i, { ...c, value: e.target.value })}>
+          <select aria-label={valueLabel} value={c.value} onChange={(e) => setValue(e.target.value)}>
             {options.map((o) => (
               <option key={o.key} value={o.key}>
                 {o.label}
               </option>
             ))}
           </select>
+        ) : field?.type === 'number' ? (
+          <input aria-label={valueLabel} inputMode="decimal" value={c.value} maxLength={40} onChange={(e) => setValue(e.target.value)} />
+        ) : field?.type === 'date' ? (
+          <input aria-label={valueLabel} type="date" value={c.value} onChange={(e) => setValue(e.target.value)} />
         ) : (
-          <input aria-label={`Valeur de la condition ${i + 1} ${suffix}`} value={c.value} maxLength={200} onChange={(e) => setRow(i, { ...c, value: e.target.value })} />
+          <input aria-label={valueLabel} value={c.value} maxLength={200} onChange={(e) => setValue(e.target.value)} />
         )}
       </>
     );
@@ -229,6 +254,11 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
       <p className="small" data-rule-in-clear>
         En clair : {sentence.inClear}
       </p>
+      {notes.map((n) => (
+        <p key={n} className="muted small">
+          {n}
+        </p>
+      ))}
       {problems.map((p) => (
         <p key={p} className="small banner banner-warning">
           {p}
