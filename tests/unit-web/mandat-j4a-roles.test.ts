@@ -116,7 +116,9 @@ describe('« Rôles du projet » : absence du titulaire', () => {
     expect(t).toContain('En vigueur : Marie Martin absente du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant »)');
     expect(t).toContain('À venir : Marie Martin absente du 01/02 au 03/02 — aucun délégataire prévu par la méthode pour ce rôle');
     expect(t).toContain('Passée : Marie Martin absente du 02/11 au 04/11 — délégataire prévu : Luc Petit (« Suppléant »)');
-    expect(t).toContain('Retirée : Marie Martin absente du 01/12 au 02/12 — délégataire prévu : Luc Petit (« Suppléant ») — absence retirée');
+    // État dit une seule fois (relance 1, C8).
+    expect(t).toContain('Retirée : Marie Martin absente du 01/12 au 02/12 — délégataire prévu : Luc Petit (« Suppléant »)');
+    expect(t).not.toContain('absence retirée');
     expect(html.match(/data-role-absence-withdraw="a\d"/g)).toEqual(['data-role-absence-withdraw="a1"', 'data-role-absence-withdraw="a2"', 'data-role-absence-withdraw="a3"']);
     expect(html).toContain('aria-label="Retirer l’absence de Marie Martin du 10/12 au 20/12"');
   });
@@ -138,6 +140,7 @@ describe('fenêtre « Absence du titulaire »', () => {
       createElement(tab.RoleAbsenceDialog, {
         role: roles()[0]!,
         initial: { from: '2026-12-20', to: '2026-12-10' },
+        delegates: [{ label: 'Suppléant', person: 'Luc Petit' }],
         initialError: error,
         onSave: async () => undefined,
         onClose: () => undefined,
@@ -152,6 +155,9 @@ describe('fenêtre « Absence du titulaire »', () => {
     expect(text(html)).toContain('Enregistrer');
     expect(text(html)).toContain('Annuler');
     expect(text(html)).toContain('Les délégataires sont ceux que la méthode prévoit pour ce rôle');
+    // Le relevé envoyé est montré avant l'enregistrement, jamais choisi (D-297) ; aucun mot technique (C8).
+    expect(text(html)).toContain('Délégataire prévu : Luc Petit (« Suppléant »).');
+    expect(text(html)).not.toMatch(/relev|relu|AAAA/);
     expect(html).not.toContain('<select');
   });
   it('refus dit dans la fenêtre, sans la fermer (règle unique du noyau)', () => {
@@ -178,5 +184,38 @@ describe('note d’approbation pendant l’absence du titulaire', () => {
     );
     expect(html).toContain('data-approval="holder-absence"');
     expect(text(html)).toContain('Marie Martin est absente du 10/12 au 20/12 : Luc Petit peut décider à sa place.');
+    expect(text(html)).not.toContain('Depuis la déclaration');
+  });
+  it('une seule source (C5) : le Suppléant a changé depuis la déclaration — la note cite Luc, relevé, et dit le changement', () => {
+    const a = { ...approval({ id: 'a2', from: '2026-12-10', to: '2026-12-20', holder: 'Marie Martin', delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }] }) };
+    a.delegates = [{ key: 'suppleant', label: 'Suppléant', person: 'Paul Durand' }];
+    const t = text(render(createElement(ApprovalNote, { approval: a, what: 'de ce point', refusalOpen: true, canDecideRight: true })));
+    expect(t).toContain('délégataires prévus par la méthode : Suppléant (Luc Petit)');
+    expect(t).not.toContain('Suppléant (Paul Durand)');
+    expect(t).toContain('Luc Petit peut décider à sa place. Depuis la déclaration de l’absence, le rôle « Suppléant » est tenu par Paul Durand.');
+  });
+  it('point sans délégataire, alors qu’un autre jalon du même rôle en prévoit : la phrase parle du jalon (C5)', () => {
+    const a = { ...approval({ id: 'a2', from: '2026-12-10', to: '2026-12-20', holder: 'Marie Martin', delegates: [] }), delegates: [] };
+    const t = text(render(createElement(ApprovalNote, { approval: a, what: 'de ce point', refusalOpen: true, canDecideRight: true })));
+    expect(t).toContain('la méthode ne prévoit aucun délégataire pour ce jalon.');
+    expect(t).not.toContain('pour ce rôle');
+  });
+});
+
+describe('libellés lisibles de la clé d’une absence (C6)', () => {
+  const key = 'absences.resp_budget.0190d8c4-0000-7000-8000-000000000000';
+  it('carte de conflit : jamais l’identifiant brut', async () => {
+    const { conflictMessage } = await import('../../src/renderer/features/sync/ConflictsSection');
+    const m = conflictMessage({ message: `Conflit : ${key} modifié aussi sur un autre poste depuis votre lecture ; rien n’est appliqué au point.`, fields: [{ key, mine: null, theirs: null }] as never });
+    expect(m).toContain('absence du titulaire du rôle « resp_budget »');
+    expect(m).not.toContain('0190d8c4');
+  });
+  it('Journal : « Absence du titulaire du rôle « Responsable du budget » », la valeur dit les dates', async () => {
+    const { changeLabel, changeValue } = await import('../../src/renderer/features/history/journal-labels');
+    const ev = { action: 'role_assigned' } as never;
+    expect(changeLabel(ev, key, { definition: def })).toBe('Absence du titulaire du rôle « Responsable du budget »');
+    expect(changeLabel(ev, key, null)).toBe('Absence du titulaire d’un rôle du projet');
+    const v = 'du 10/12/2026 au 20/12/2026, Marie Martin ; délégataire prévu : Luc Petit (« Suppléant »)';
+    expect(changeValue(ev, key, v, { definition: def })).toBe(v);
   });
 });

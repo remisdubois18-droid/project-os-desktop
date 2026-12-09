@@ -72,7 +72,7 @@ function methode(): MethodDefinition {
 
 const today = () => toIsoDate(new Date(clock.at));
 
-async function chain() {
+async function chain(opts: { bAs?: 'lou' | 'nina' } = {}) {
   env = testEnv();
   clock.at = Date.now() - 3_600_000;
   clock.point = clock.at;
@@ -84,9 +84,10 @@ async function chain() {
   const camille = (await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
   const lou = await a.call('access.createAccount', { name: 'Luc Petit' });
   const marie = await a.call('access.createAccount', { name: 'Marie Martin' });
+  const nina = await a.call('access.createAccount', { name: 'Nina' });
   const rw = await a.call('access.createRole', { name: 'Lecture et écriture', permissions: [...RW] });
   const valideurs = await a.call('access.createRole', { name: 'Valideurs', fromPreset: 'valideur' });
-  for (const x of [lou, marie]) {
+  for (const x of [lou, marie, nina]) {
     await a.call('access.assign', { accountId: x.id, roleId: rw.id, scope: { kind: 'workspace' } });
     await a.call('access.assign', { accountId: x.id, roleId: valideurs.id, scope: { kind: 'workspace' } });
   }
@@ -105,10 +106,12 @@ async function chain() {
   await a.call('sync.configure', { url, profile: 'poste' });
   await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
   await a.call('sync.register');
-  const token = (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token;
+  // Poste B : Lou (« Suppléant ») par défaut ; Nina (aucun rôle du projet) quand B déclare une absence (le délégataire ne la déclare pas, C7).
+  const bAccount = opts.bAs === 'nina' ? nina : lou;
+  const token = (await a.call('sync.issueAccountToken', { accountId: bAccount.id, bootstrapToken: BOOT })).token;
   const b = app('B');
   await b.call('sync.join', { url, profile: 'poste', token, directory: join(root, 'espaces', 'B') });
-  await b.call('access.selectAccount', { accountId: lou.id });
+  await b.call('access.selectAccount', { accountId: bAccount.id });
   return { a, b, p, gamma, camille, lou, marie };
 }
 
@@ -119,6 +122,11 @@ function identical(p: BackendApp, ...xs: BackendApp[]): void {
 }
 const rolesText = (x: BackendApp, id: string) => x.requireSession().db.get<{ r: string | null }>('SELECT role_assignments AS r FROM projects WHERE id = ?', id)?.r ?? null;
 const absences = async (x: BackendApp, id: string): Promise<Json[]> => ((await x.call('phases.overview', { projectId: id })) as Json).roles.find((r: Json) => r.key === 'resp_budget').absences ?? [];
+/** Relevé que l'écran du poste d'origine montre et envoie : il voyage avec l'opération (relance 1, C1 à C3). */
+const releve = (s: { marie: { id: string }; lou: { id: string } }, suppleant: { person: string | null; accountId: string | null } = { person: 'Luc Petit', accountId: s.lou.id }) => ({
+  holder: { person: 'Marie Martin', accountId: s.marie.id },
+  delegates: [{ roleKey: 'suppleant', label: 'Suppléant', ...suppleant }],
+});
 const absent = (x: BackendApp, id: string, absence: unknown) => x.call('phases.assignRole', { projectId: id, roleKey: 'resp_budget', person: 'Marie Martin', absence } as never) as Promise<Json>;
 
 describe('j4a — absence répliquée, deux postes et un point', () => {
@@ -126,7 +134,7 @@ describe('j4a — absence répliquée, deux postes et un point', () => {
     const s = await chain();
     const from = addDays(today(), -2);
     const to = addDays(today(), 5);
-    const v = await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', accountId: s.marie.id, absence: { from, to } } as never);
+    const v = await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', accountId: s.marie.id, absence: { from, to, ...releve(s) } } as never);
     const id = ((v as Json).roles as Json[]).find((r) => r.key === 'resp_budget')!.absences[0].id as string;
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0 });
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, received: 1 });
@@ -145,9 +153,9 @@ describe('j4a — absence répliquée, deux postes et un point', () => {
   });
 
   it('deux absences différentes du même rôle, écrites sur deux postes : aucune gêne, les deux partout, même texte', async () => {
-    const s = await chain();
-    await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', accountId: s.marie.id, absence: { from: addDays(today(), 1), to: addDays(today(), 10) } } as never);
-    await s.b.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', accountId: s.marie.id, absence: { from: addDays(today(), 20), to: addDays(today(), 22) } } as never);
+    const s = await chain({ bAs: 'nina' });
+    await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', accountId: s.marie.id, absence: { from: addDays(today(), 1), to: addDays(today(), 10), ...releve(s) } } as never);
+    await s.b.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', accountId: s.marie.id, absence: { from: addDays(today(), 20), to: addDays(today(), 22), ...releve(s) } } as never);
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0 });
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0, received: 1 });
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, received: 1 });
@@ -157,24 +165,60 @@ describe('j4a — absence répliquée, deux postes et un point', () => {
     expect(await s.b.call('sync.conflicts')).toEqual([]);
   });
 
-  it('la même absence déclarée sur deux postes : même identifiant, une seule absence partout, aucun conflit', async () => {
-    const s = await chain();
+  it('les mêmes dates déclarées sur deux postes (C2) : deux absences d’identifiants tirés à l’origine, les mêmes partout, aucun conflit', async () => {
+    const s = await chain({ bAs: 'nina' });
     const period = { from: addDays(today(), 3), to: addDays(today(), 8) };
-    await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', accountId: s.marie.id, absence: period } as never);
-    await s.b.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', accountId: s.marie.id, absence: period } as never);
-    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0 });
-    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0, received: 1 });
+    // A déclare puis retire ; B déclare les mêmes dates sans avoir rien reçu.
+    const v = await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', absence: { ...period, ...releve(s) } } as never);
+    const first = ((v as Json).roles as Json[]).find((r) => r.key === 'resp_budget')!.absences[0].id as string;
+    await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', absence: { withdraw: first } } as never);
+    await s.b.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', absence: { ...period, ...releve(s) } } as never);
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 2, refused: 0 });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0, received: 2 });
     await s.a.call('sync.syncNow');
     identical(s.p, s.a, s.b);
     const onA = await absences(s.a, s.gamma);
-    expect(onA).toHaveLength(1);
+    expect(onA.map((a) => a.state).sort()).toEqual(['upcoming', 'withdrawn']);
     expect(await absences(s.b, s.gamma)).toEqual(onA);
+    expect(await absences(s.p, s.gamma)).toEqual(onA);
     expect(await s.b.call('sync.conflicts')).toEqual([]);
   });
 
+  for (const order of ['A-puis-B', 'B-puis-A'] as const) {
+    it(`absence déclarée sur A pendant que B change le titulaire (C1, ${order}) : la même absence partout, sans effet pour Paul, jamais perdue`, async () => {
+      const s = await chain();
+      await absent(s.a, s.gamma, { from: addDays(today(), 1), to: addDays(today(), 5), ...releve(s) });
+      await s.b.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Paul Durand' });
+      const [x, y] = order === 'A-puis-B' ? [s.a, s.b] : [s.b, s.a];
+      expect(await x.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+      expect(await y.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0, receivedFailed: 0 });
+      await x.call('sync.syncNow');
+      identical(s.p, s.a, s.b);
+      for (const z of [s.p, s.a, s.b]) {
+        const list = await absences(z, s.gamma);
+        expect(list).toHaveLength(1);
+        expect(list[0]).toMatchObject({ holder: { person: 'Marie Martin' }, state: 'stale' });
+      }
+    });
+
+    it(`absence déclarée sur A pendant que B change le Suppléant (C3, ${order}) : délégataire relevé à l’origine (Luc) partout`, async () => {
+      const s = await chain();
+      await absent(s.a, s.gamma, { from: addDays(today(), 1), to: addDays(today(), 5), ...releve(s) });
+      await s.b.call('phases.assignRole', { projectId: s.gamma, roleKey: 'suppleant', person: 'Paul Durand' });
+      const [x, y] = order === 'A-puis-B' ? [s.a, s.b] : [s.b, s.a];
+      expect(await x.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+      expect(await y.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0, receivedFailed: 0 });
+      await x.call('sync.syncNow');
+      identical(s.p, s.a, s.b);
+      const ref = await absences(s.p, s.gamma);
+      expect(ref[0]!.delegates).toEqual([{ roleKey: 'suppleant', label: 'Suppléant', person: 'Luc Petit', accountId: s.lou.id }]);
+      for (const z of [s.a, s.b]) expect(await absences(z, s.gamma)).toEqual(ref);
+    });
+  }
+
   it('la même absence retirée sur deux postes : conflit présenté sur le poste refusé, arbitré ; la marque retenue au point partout', async () => {
     const s = await chain();
-    const v = await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', accountId: s.marie.id, absence: { from: addDays(today(), 3), to: addDays(today(), 8) } } as never);
+    const v = await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', accountId: s.marie.id, absence: { from: addDays(today(), 3), to: addDays(today(), 8), ...releve(s) } } as never);
     const id = ((v as Json).roles as Json[]).find((r) => r.key === 'resp_budget')!.absences[0].id as string;
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1 });
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, received: 1 });
@@ -202,7 +246,7 @@ describe('j4a — absence répliquée, deux postes et un point', () => {
   it('décision du point par délégation sur B pendant l’absence : trace citée, identique au point malgré son horloge décalée', async () => {
     const s = await chain();
     // Sans `accountId` : l'appel d'une absence n'écrit que l'absence, le compte associé au rôle est gardé.
-    await absent(s.a, s.gamma, { from: addDays(today(), -1), to: addDays(today(), 1) });
+    await absent(s.a, s.gamma, { from: addDays(today(), -1), to: addDays(today(), 1), ...releve(s) });
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1 });
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, received: 1 });
     const point = ((await s.b.call('phases.overview', { projectId: s.gamma })) as Json).points.find((x: Json) => x.key === POINT);

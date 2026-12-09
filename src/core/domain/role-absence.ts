@@ -12,6 +12,7 @@ import type { MilestoneApprovalView, ProjectRoleAbsence, RoleAbsenceState } from
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, isIsoDate } from './dates';
 import { interpretMethod, type PointModel } from './method-reader';
+import { MAX_DATE, MAX_YEAR, MIN_DATE, MIN_YEAR } from './workdays';
 
 /** Attribution d'un rôle telle que la règle la lit (forme de `projects.role_assignments`). */
 export interface RoleHolding {
@@ -20,12 +21,15 @@ export interface RoleHolding {
   absences?: readonly ProjectRoleAbsence[] | undefined;
 }
 
-const validDay = (d: unknown): d is string => isIsoDate(d) && Number(d.slice(0, 4)) >= 2000 && Number(d.slice(0, 4)) <= 2999;
+/** Bornes communes des dates du produit (`workdays.ts`, CH-12) : du 1er janvier 2000 au 31 décembre 2999. */
+const validDay = (d: unknown): d is string => isIsoDate(d) && d >= MIN_DATE && d <= MAX_DATE;
 
-/** Refus des dates d'une absence (même phrase au noyau et à l'écran) ; `null` si elles sont valables. */
+/** Refus des dates d'une absence (même phrase au noyau et à l'écran) ; `null` si elles sont valables. Jamais le format technique. */
 export function absenceDatesError(from: unknown, to: unknown): string | null {
-  if (!validDay(from)) return 'Date de début invalide : attendue au format AAAA-MM-JJ, entre 2000 et 2999.';
-  if (!validDay(to)) return 'Date de fin invalide : attendue au format AAAA-MM-JJ, entre 2000 et 2999.';
+  if (from === '' || from === null || from === undefined) return 'Saisissez la date de début.';
+  if (!validDay(from)) return `Date de début invalide : choisissez une date entre ${MIN_YEAR} et ${MAX_YEAR}.`;
+  if (to === '' || to === null || to === undefined) return 'Saisissez la date de fin.';
+  if (!validDay(to)) return `Date de fin invalide : choisissez une date entre ${MIN_YEAR} et ${MAX_YEAR}.`;
   if (from > to) return `La date de début (${formatDateFr(from)}) est après la date de fin (${formatDateFr(to)}).`;
   return null;
 }
@@ -90,33 +94,67 @@ export function absencePeriodText(a: Pick<ProjectRoleAbsence, 'from' | 'to'>): s
 
 const delegateWords = (d: { label: string; person: string | null }) => (d.person ? `${d.person} (« ${d.label} »)` : `« ${d.label} » (non attribué)`);
 
-/** Ligne d'une absence : « Marie Martin absente du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant ») », puis son état. */
-export function absenceLineText(a: ProjectRoleAbsence, state: RoleAbsenceState): string {
-  const delegates =
-    a.delegates.length === 0
-      ? 'aucun délégataire prévu par la méthode pour ce rôle'
-      : `${a.delegates.length > 1 ? 'délégataires prévus' : 'délégataire prévu'} : ${a.delegates.map(delegateWords).join(', ')}`;
-  const tail = state === 'withdrawn' ? ' — absence retirée' : state === 'stale' ? ` — sans effet : ${a.holder.person} ne tient plus ce rôle` : '';
-  return `${a.holder.person} absente ${absencePeriodText(a)} — ${delegates}${tail}`;
+/** « délégataire prévu : Luc Petit (« Suppléant ») » ; aucun : « aucun délégataire prévu par la méthode pour ce rôle ». */
+export function delegatesText(delegates: readonly { label: string; person: string | null }[]): string {
+  return delegates.length === 0
+    ? 'aucun délégataire prévu par la méthode pour ce rôle'
+    : `${delegates.length > 1 ? 'délégataires prévus' : 'délégataire prévu'} : ${delegates.map(delegateWords).join(', ')}`;
+}
+
+/** Ligne d'une absence : « Marie Martin absente du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant ») ». L'état est dit à part. */
+export function absenceLineText(a: ProjectRoleAbsence): string {
+  return `${a.holder.person} absente ${absencePeriodText(a)} — ${delegatesText(a.delegates)}`;
+}
+
+/** État d'une absence en toutes lettres, dit une seule fois devant la ligne. */
+export function absenceStateText(a: ProjectRoleAbsence, state: RoleAbsenceState): string {
+  return { current: 'En vigueur', upcoming: 'À venir', past: 'Passée', withdrawn: 'Retirée', stale: `Sans effet (${a.holder.person} ne tient plus ce rôle)` }[state];
 }
 
 /** Résumé de la ligne d'historique. */
-export function absenceHistoryText(roleLabel: string, a: ProjectRoleAbsence, kind: 'added' | 'renewed' | 'withdrawn'): string {
+export function absenceHistoryText(roleLabel: string, a: ProjectRoleAbsence, kind: 'added' | 'withdrawn'): string {
   const base = `Rôle « ${roleLabel} » : absence de ${a.holder.person} ${absencePeriodText(a)}`;
-  return kind === 'withdrawn' ? `${base} retirée` : kind === 'renewed' ? `${base}, délégataires prévus relus` : base;
+  return kind === 'withdrawn' ? `${base} retirée` : base;
 }
 
 /** Note d'approbation d'un jalon réservé pendant l'absence du titulaire. */
 export function holderAbsenceText(h: NonNullable<MilestoneApprovalView['holderAbsence']>): string {
   const start = `${h.holder} est absente ${absencePeriodText(h)} : `;
-  if (h.delegates.length === 0) return `${start}la méthode ne prévoit aucun délégataire pour ce rôle.`;
+  // Délégataires de CE jalon : un autre jalon du même rôle peut en prévoir (la phrase ne parle donc pas du rôle).
+  if (h.delegates.length === 0) return `${start}la méthode ne prévoit aucun délégataire pour ce jalon.`;
   const named = h.delegates.filter((d) => d.person !== null).map((d) => d.person!);
-  if (named.length === 0) return `${start}aucun délégataire prévu n’était nommé à l’enregistrement de l’absence.`;
+  if (named.length === 0) return `${start}aucun délégataire prévu n’était nommé quand l’absence a été déclarée.`;
   return `${start}${named.join(' ou ')} ${named.length > 1 ? 'peuvent' : 'peut'} décider à sa place.`;
 }
 
-/** Valeur courte d'une absence dans une clé de changement de l'historique (« 2026-12-10 → 2026-12-20 »). */
-export const absenceChangeValue = (a: Pick<ProjectRoleAbsence, 'from' | 'to'>): string => `${a.from} → ${a.to}`;
+/**
+ * Note d'un jalon réservé pendant l'absence (relance 1, C5) : les délégataires dits sont ceux du relevé ; si une personne a changé
+ * depuis, une phrase le dit — « Depuis la déclaration de l’absence, le rôle « Suppléant » est tenu par Paul Durand. ». `null` sinon.
+ */
+export function delegatesChangedText(recorded: readonly { key: string; label: string; person: string | null }[], today: readonly { key: string; person: string | null }[]): string | null {
+  const changed = recorded.filter((r) => {
+    const now = today.find((t) => t.key === r.key);
+    return now !== undefined && (now.person ?? null) !== (r.person ?? null);
+  });
+  if (changed.length === 0) return null;
+  const words = changed.map((r) => {
+    const now = today.find((t) => t.key === r.key)!.person;
+    return now ? `le rôle « ${r.label} » est tenu par ${now}` : `le rôle « ${r.label} » n’est plus attribué`;
+  });
+  return `Depuis la déclaration de l’absence, ${words.join(' ; ')}.`;
+}
+
+/**
+ * Valeur d'une absence dans la trace (clé `absences.<rôle>.<absence>`) : l'absence entière, lisible telle quelle au Journal et dans
+ * une carte de conflit — « du 10/12/2026 au 20/12/2026, Marie Martin ; délégataire prévu : Luc Petit (« Suppléant ») ».
+ */
+export const absenceChangeValue = (a: ProjectRoleAbsence): string =>
+  `du ${formatDateFr(a.from)} au ${formatDateFr(a.to)}, ${a.holder.person}${a.holder.accountId ? ' (compte associé)' : ''} ; ${delegatesText(a.delegates)}`;
+
+/** Les délégataires portés par un appel sont-ils exactement ceux du relevé ? (ordre, rôles, personnes, comptes) */
+export function sameDelegates(a: readonly ProjectRoleAbsence['delegates'][number][], b: readonly ProjectRoleAbsence['delegates'][number][]): boolean {
+  return a.length === b.length && a.every((d, i) => d.roleKey === b[i]!.roleKey && d.label === b[i]!.label && (d.person ?? null) === (b[i]!.person ?? null) && (d.accountId ?? null) === (b[i]!.accountId ?? null));
+}
 
 /** Forme canonique d'une liste d'absences : triées par début puis identifiant, membres dans un ordre fixe. */
 export function canonicalAbsences(list: readonly ProjectRoleAbsence[]): ProjectRoleAbsence[] {

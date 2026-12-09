@@ -13,12 +13,21 @@ import type {
   PointState,
   ProjectRoleAbsenceView,
   ProjectRoleView,
-  RoleAbsenceState,
 } from '../../../core/contracts/entities';
 import { findType } from '../../../core/domain/method-model';
 import { formatDateFr } from '../../../core/domain/dates';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
-import { absenceDatesError, absenceLineText, absencePeriodText, holderAbsenceText } from '../../../core/domain/role-absence';
+import {
+  absenceDatesError,
+  absenceLineText,
+  absencePeriodText,
+  absenceStateText,
+  delegatesAt,
+  delegatesChangedText,
+  delegatesText,
+  holderAbsenceText,
+} from '../../../core/domain/role-absence';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -77,15 +86,24 @@ const roleWords = (r: { label: string; person: string | null }) => `${r.label} (
  * point, où un refus reste possible ; la clôture n'en a pas.
  */
 export function ApprovalNote({ approval, what, refusalOpen, canDecideRight }: { approval: MilestoneApprovalView; what: string; refusalOpen: boolean; canDecideRight: boolean }) {
+  // Pendant l'absence du titulaire (j4a, relance 1, C5) : une seule source, le relevé de l'absence ; un changement depuis est dit à part.
+  const away = approval.holderAbsence;
+  const delegates = away ? away.delegates : approval.delegates;
+  const changed = away ? delegatesChangedText(away.delegates, approval.delegates) : null;
   return (
     <div className="small" data-approval="reserved">
       <p>
         Approbation {what} réservée au rôle {roleWords(approval.role)}
-        {approval.delegates.length > 0 ? ` ; délégataires prévus par la méthode : ${approval.delegates.map(roleWords).join(', ')}` : ''}.
+        {delegates.length > 0 ? ` ; délégataires prévus par la méthode : ${delegates.map(roleWords).join(', ')}` : ''}.
         {approval.as === 'delegate' && approval.delegateRole ? ` Vous décidez par délégation (rôle « ${approval.delegateRole.label} ») : le motif est obligatoire.` : ''}
       </p>
       {/* Absence datée du titulaire en vigueur aujourd'hui (mandat D-288, j4a ; D-297) : texte du noyau, rien sans absence. */}
-      {approval.holderAbsence && <p data-approval="holder-absence">{holderAbsenceText(approval.holderAbsence)}</p>}
+      {away && (
+        <p data-approval="holder-absence">
+          {holderAbsenceText(away)}
+          {changed ? ` ${changed}` : ''}
+        </p>
+      )}
       {canDecideRight && !approval.canDecide && approval.reason && (
         <p data-approval="reason" role="note">
           {approval.reason}
@@ -368,6 +386,7 @@ function MilestonePlanning({ ctx, overview, can }: { ctx: ProjectContext; overvi
  * aucun droit donné ni retiré. Un rôle retiré de la méthode reste listé (« absent de la version ») tant qu'il est attribué.
  */
 function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: ProjectRoleView[]; can: PilotRights | null }) {
+  const def = ctx.method.definition;
   const toast = useToast();
   const [error, setError] = useState<ApiError | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -389,8 +408,10 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
     }
   };
   // Absence datée : l'appel n'écrit que l'absence ; le compte associé au rôle est gardé (aucun `accountId` envoyé).
+  // Le relevé (titulaire, délégataires prévus) est celui que la fenêtre montre ; le noyau le contrôle (règle unique `delegatesAt`).
   const saveAbsence = async (r: ProjectRoleView, from: string, to: string) => {
-    await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person: r.person, absence: { from, to } });
+    const relevé = roleAbsenceRecord(def, r, roles);
+    await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person: r.person, absence: { from, to, ...relevé } });
     toast.success(`Absence de ${r.person} enregistrée (rôle « ${r.label} »)`);
   };
   const withdrawAbsence = async (r: ProjectRoleView, a: ProjectRoleAbsenceView) => {
@@ -474,7 +495,7 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
                       <ul className="small" data-role-absences={r.key} aria-label={`Absences du titulaire du rôle « ${r.label} »`}>
                         {r.absences!.map((a) => (
                           <li key={a.id} data-absence-state={a.state}>
-                            {`${ABSENCE_STATE_LABELS[a.state]} : ${absenceLineText(a, a.state)}`}
+                            {`${absenceStateText(a, a.state)} : ${absenceLineText(a)}`}
                             {writable && a.state !== 'withdrawn' && (
                               <>
                                 {' '}
@@ -500,19 +521,26 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
           </tbody>
         </table>
       </div>
-      {absenceOf && <RoleAbsenceDialog role={absenceOf} onSave={(from, to) => saveAbsence(absenceOf, from, to)} onClose={() => setAbsenceOf(null)} />}
+      {absenceOf && (
+        <RoleAbsenceDialog
+          role={absenceOf}
+          delegates={roleAbsenceRecord(def, absenceOf, roles).delegates}
+          onSave={(from, to) => saveAbsence(absenceOf, from, to)}
+          onClose={() => setAbsenceOf(null)}
+        />
+      )}
     </section>
   );
 }
 
-/** États d'une absence, écrits en toutes lettres (jamais la couleur seule). */
-const ABSENCE_STATE_LABELS: Record<RoleAbsenceState, string> = {
-  current: 'En vigueur',
-  upcoming: 'À venir',
-  past: 'Passée',
-  withdrawn: 'Retirée',
-  stale: 'Sans effet',
-};
+/**
+ * Relevé d'une absence vu par l'écran : le titulaire et les délégataires prévus d'aujourd'hui, par la règle unique (`delegatesAt`) sur les
+ * rôles rendus par le noyau. Envoyé avec la déclaration, contrôlé par le noyau, puis porté par l'opération (relance 1, C1 à C3).
+ */
+export function roleAbsenceRecord(def: MethodDefinition, role: ProjectRoleView, roles: readonly ProjectRoleView[]) {
+  const held = Object.fromEntries(roles.filter((r) => r.person !== null).map((r) => [r.key, { person: r.person!, accountId: r.accountId ?? null, label: r.label }]));
+  return { holder: { person: role.person ?? '', accountId: role.accountId ?? null }, delegates: delegatesAt(def, role.key, held) };
+}
 
 /** Refus des dates dit dans la fenêtre avant l'appel : la règle unique du noyau (`absenceDatesError`), jamais une copie. */
 export const roleAbsenceFormError = absenceDatesError;
@@ -524,12 +552,15 @@ export const roleAbsenceFormError = absenceDatesError;
  */
 export function RoleAbsenceDialog({
   role,
+  delegates,
   initial,
   initialError = null,
   onSave,
   onClose,
 }: {
   role: ProjectRoleView;
+  /** Délégataires prévus qui seront relevés (règle unique) : montrés, jamais choisis. */
+  delegates: { label: string; person: string | null }[];
   initial?: { from: string; to: string };
   initialError?: string | null;
   onSave: (from: string, to: string) => Promise<void>;
@@ -580,7 +611,8 @@ export function RoleAbsenceDialog({
         <p>
           Absence de {role.person} (rôle « {role.label} »), dates comprises.
         </p>
-        <p className="small muted">Les délégataires sont ceux que la méthode prévoit pour ce rôle, relevés à l’enregistrement ; aucun motif n’est demandé.</p>
+        <p data-role-absence="delegates">{delegatesText(delegates).replace(/^./, (c) => c.toUpperCase())}.</p>
+        <p className="small muted">Les délégataires sont ceux que la méthode prévoit pour ce rôle, avec les personnes qui tiennent ces rôles aujourd’hui ; aucun motif n’est demandé.</p>
         <FormField label="Du" htmlFor="role-absence-from" required>
           <input id="role-absence-from" type="date" min="2000-01-01" max="2999-12-31" value={from} onChange={(e) => setFrom(e.target.value)} />
         </FormField>
