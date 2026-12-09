@@ -5,8 +5,12 @@
  * Mandat D-288, tranche r2-seance (RD-2c) : un repère posé par la séance (journal de la console) dit son origine et l'heure
  * du passage au point ; **Retirer le repère** le retire pour de bon (jamais reproposé). Un enregistrement importé n'a pas de
  * repère de séance, et la phrase le dit.
+ *
+ * Mandat D-288, tranche r2-source (RD-3c) : « Lire le passage » d'une proposition ouvre le texte à la page du passage, le
+ * passage marqué et le focus posé dessus (`requestPassage`, demande d'un seul usage).
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { PassageRange } from '../../../core/meetings/proposal-source';
 import type { AgendaPoint, MeetingDetail, MinutesSourceInfo } from '../../../core/contracts/api/meetings';
 import { sessionMarkTimes } from '../../../core/meetings/session-log';
 import { localClock } from '../../../core/recordings/collection-gaps';
@@ -70,11 +74,36 @@ export function marksList(agenda: AgendaPoint[], marks: MinutesSourceInfo['marks
   });
 }
 
+/** Passage demandé par « Lire le passage » (onglet Propositions), pris une seule fois par le texte parlé de la réunion. */
+const passageRequests = new Map<string, { recordingId: string; range: PassageRange }>();
+
+/** Demande l'ouverture du texte parlé de la réunion au passage `range` de l'enregistrement `recordingId`. */
+export function requestPassage(meetingId: string, recordingId: string, range: PassageRange): void {
+  passageRequests.set(meetingId, { recordingId, range });
+}
+
+/** Prend la demande de la réunion si elle vise cet enregistrement (sinon elle est oubliée). */
+export function takePassageRequest(meetingId: string, recordingId: string): PassageRange | null {
+  const r = passageRequests.get(meetingId);
+  passageRequests.delete(meetingId);
+  return r && r.recordingId === recordingId ? r.range : null;
+}
+
+/** Page (numérotée depuis 0) qui montre le premier passage demandé. */
+export const pageOfRank = (rank: number): number => Math.max(0, Math.floor(rank / PASSAGES_PER_PAGE));
+
 export const CONSERVATION_NOTE = 'Le texte repris dans le compte rendu fait partie du compte rendu : la durée de conservation des transcriptions ne l’efface pas.';
 
 function Passages({ detail, source, segments, transcriptId, onChanged }: { detail: MeetingDetail; source: MinutesSourceInfo; segments: TranscriptionSegment[]; transcriptId: string; onChanged: () => void }) {
   const { run, error, busy } = useRunner();
-  const [page, setPage] = useState(0);
+  const [focus] = useState(() => takePassageRequest(detail.meeting.id, source.selectedRecordingId!));
+  const [page, setPage] = useState(() => (focus ? pageOfRank(focus.first) : 0));
+  const focusRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!focus || !focusRef.current) return;
+    focusRef.current.scrollIntoView?.({ block: 'center' });
+    focusRef.current.focus();
+  }, [focus]);
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [editing, setEditing] = useState<number | null>(null);
   const [markFor, setMarkFor] = useState<number | null>(null);
@@ -101,8 +130,15 @@ function Passages({ detail, source, segments, transcriptId, onChanged }: { detai
       <ol className="meetings-spoken-list" start={page * PASSAGES_PER_PAGE + 1}>
         {pageOfPassages(segments, page).map(({ rank, passage }) => {
           const text = edits[rank] ?? passage.text;
+          const fromSource = !!focus && rank >= focus.first && rank <= focus.last;
           return (
-            <li key={rank} className="meetings-spoken-passage" data-passage={rank}>
+            <li
+              key={rank}
+              className={fromSource ? 'meetings-spoken-passage meetings-passage-source' : 'meetings-spoken-passage'}
+              data-passage={rank}
+              {...(fromSource ? { 'data-passage-source': true, tabIndex: -1, 'aria-label': `Passage ${rank + 1}, source de la proposition` } : {})}
+              ref={fromSource && rank === focus.first ? focusRef : undefined}
+            >
               <span className="meetings-spoken-time">{segments.length > 1 || passage.endMs > passage.startMs ? markTime(passage.startMs) : '—'}</span>
               {editing === rank ? (
                 <textarea aria-label={`Texte du passage ${rank + 1}`} rows={Math.min(8, Math.max(2, text.split('\n').length + 1))} value={text} onChange={(e) => setEdits({ ...edits, [rank]: e.target.value })} />

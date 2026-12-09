@@ -17,7 +17,9 @@ import { StateBadge } from '../projects/StateBadge';
 import { meetingPanels } from '../registry';
 import type { ProjectContext } from '../types';
 import { concernsProject, useRunner } from './common';
+import type { PassageRange } from '../../../core/meetings/proposal-source';
 import { MinutesPanel } from './MinutesPanel';
+import { requestPassage } from './SpokenText';
 import { PreparationPanel } from './PreparationPanel';
 import { ReviewPanel } from './ReviewPanel';
 import { SessionPanel } from './SessionPanel';
@@ -114,6 +116,11 @@ export function MeetingContent({
   const pending = d.proposals.filter((p) => p.proposal.status === 'pending').length;
   const panels = meetingPanels();
   const suggestHeld = d.minutesVersions.length > 0 && (d.category === 'todo' || d.category === 'active' || d.category === null) && d.editable.content;
+  // Mandat D-288, r2-source (RD-3c) : « Lire le passage » d'une proposition ouvre le texte parlé au passage, onglet « Compte rendu ».
+  const readPassage = (recordingId: string, range: PassageRange) => {
+    requestPassage(meetingId, recordingId, range);
+    setStep('minutes');
+  };
 
   return (
     <article className="meetings-meeting" data-meeting-ref={m.ref}>
@@ -178,6 +185,7 @@ export function MeetingContent({
           modifiables ; les propositions attendent toujours une validation explicite.
         </div>
       )}
+
       {d.category === 'cancelled' && (
         <div className="banner banner-warning meetings-state" role="status" data-meeting-state="cancelled">
           <strong>Réunion annulée.</strong> Son contenu est en lecture seule. Les propositions déjà faites peuvent encore être acceptées ou
@@ -209,7 +217,7 @@ export function MeetingContent({
         {step === 'session' && <SessionPanel detail={d} ctx={ctx} onRefresh={reload} />}
         {step === 'review' && (
           <>
-            <ReviewPanel detail={d} ctx={ctx} />
+            <ReviewPanel detail={d} ctx={ctx} onReadPassage={readPassage} />
             <PresentedProvenance detail={d} />
           </>
         )}
