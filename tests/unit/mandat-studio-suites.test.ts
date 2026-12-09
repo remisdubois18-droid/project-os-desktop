@@ -16,7 +16,7 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 import { newObjectType } from '../../src/core/studio/editing';
 import { addMeeting, addMeetingKind, homonymMeetingKind, meetingKinds, updateMeeting } from '../../src/core/studio/meeting-editing';
 import { suggestPlural } from '../../src/core/studio/plural';
-import { comparisonChoices, fromFlat, numberFromText, ruleNotes, ruleProblems, ruleSentence, toFlat, type FlatRule } from '../../src/core/studio/rule-editing';
+import { comparisonChoices, fromFlat, numberFromText, numberRefusal, ruleNotes, ruleProblems, ruleSentence, toFlat, type FlatRule } from '../../src/core/studio/rule-editing';
 
 type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -61,7 +61,18 @@ describe('D1 — une règle de la méthode compare un nombre : aller-retour à p
     expect(numberFromText('12,5')).toBe(12.5);
     expect(numberFromText('12.5')).toBe(12.5);
     expect(numberFromText('-3')).toBe(-3);
-    for (const x of ['', 'quarante', '12,', '1,2,3', '4e4']) expect(numberFromText(x), x).toBeNull();
+    for (const x of ['', 'quarante', '12,', '1,2,3']) expect(numberFromText(x), x).toBeNull();
+  });
+  it('relance 1, C1 — la lecture est celle du noyau (`parseNumber`) : « 40 000 € » lu, « 4 0000 » refusé avec la phrase du noyau', () => {
+    expect(numberFromText('40 000 €')).toBe(40000);
+    expect(numberFromText('1.234,5')).toBe(1234.5);
+    expect(numberFromText('-3')).toBe(-3);
+    expect(numberFromText('4 0000')).toBeNull();
+    expect(numberRefusal('4 0000')).toBe('« 4 0000 » n’est pas un nombre reconnu.');
+    expect(numberRefusal('40 000 €')).toBeNull();
+    expect(numberRefusal('')).toBeNull();
+    expect(fromFlat(plat('montant', 'lt', '40 000 €'), DEF)).toEqual({ op: 'lt', field: 'montant', value: 40000 });
+    expect(fromFlat(plat('montant', 'lt', '4 0000'), DEF)).toEqual({ op: 'lt', field: 'montant', value: '4 0000' });
     expect(fromFlat(plat('montant', 'lt', '40 000'), DEF)).toEqual({ op: 'lt', field: 'montant', value: 40000 });
     expect(fromFlat(plat('montant', 'lte', '12,5'), DEF)).toEqual({ op: 'lte', field: 'montant', value: 12.5 });
     expect(fromFlat(plat('montant', 'eq', '40 000'), DEF)).toEqual({ op: 'eq', field: 'montant', value: 40000 });
