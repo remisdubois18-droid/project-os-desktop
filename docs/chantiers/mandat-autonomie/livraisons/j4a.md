@@ -105,10 +105,11 @@ point réservé dit « Marie Martin est absente du 10/12 au 20/12 : Luc Petit pe
 | voisins vitest : `mandat-j2b-preuve`, `sm17-obligations`, `mandat-j3-approbation-ecrans`, `mandat-j3b-demande-decision` (unit-web), `mandat-j3-approbation-reservee`, `mandat-j3-rejeu`, `phases`, `recovery-fields-inventory`, `sync-roles-conflits`, `phase-roles`, `access-phase-roles`, `mandat-s05-methode-adaptable` (intégration), avec les 4 j4a | 16 fichiers, **179 verts** |
 | `npx vitest run tests/unit/` | 777 fichiers verts, 2 sautés ; **11 494 verts**, 49 sautés, 0 rouge |
 | `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` j4a + `fin-b1-roles`, `mandat-j3-go-mep`, `mandat-j3b-demande-decision`, `mandat-l2-preuve-jalon`, `mandat-s05-methode-adaptable`, `mandat-s24a-avis-specialises`, `phase-roles`, `phases`, `pil-champ-personne` `--trace off` | 10 fichiers, **30 verts** (1,8 min) |
-| `npm run typecheck` | sans erreur |
+| après relecture : unitaire + unit-web j4a ; e2e `mandat-j4a-absence`, `phase-roles`, `fin-b1-roles` (build refait) | 22 verts ; 6 verts |
+| `npm run typecheck` | sans erreur (aussi après relecture) |
 | `npm run lint:boundaries` | « Frontières d'architecture : conformes. » |
 | `npm run lint:overlaps` (statique) | « Verdict : aucun chevauchement trouvé » |
-| `node docs/guide/verifier-guide.mjs` | 3 erreurs, **identiques à la base** (liens de `04-projets-vues.md`, non touché) ; aucune dans le 05 |
+| `node docs/guide/verifier-guide.mjs` (sans `test-results/`) | 3 erreurs, **identiques à la base** (liens de `04-projets-vues.md`, non touché) ; aucune dans le 05 |
 
 ## Mutations (une à la fois, rouges, restaurées par `git checkout -- <fichier>`)
 
@@ -122,7 +123,31 @@ point réservé dit « Marie Martin est absente du 10/12 au 20/12 : Luc Petit pe
 
 ## Relecture indépendante
 
-Relecture en cours au moment de ce commit ; son résultat et les suites données sont ajoutés par le commit suivant.
+Agent en lecture seule, avec le code et les consignes, sans mes conclusions. Il a rejoué les quatre fichiers vitest j4a : tous verts.
+
+**Retenu et corrigé** (commit suivant la note) :
+- guide 05 : « un rôle non attribué est refusé dans la fenêtre » était faux (aucun bouton sur un rôle non attribué) ; « listées par
+  état » remplacé par « listées par date de début, chacune précédée de son état » ;
+- focus après **Retirer** : le bouton disparaît ; le focus revient au bouton « Absence du titulaire… » de la ligne (e2e : vérifié) ;
+- en-tête de l'unitaire : le relevé A+ « jamais relu ensuite » est prouvé en intégration, non en unitaire (texte corrigé).
+
+**Non retenu, avec la raison** (écrit dans « Choix à confirmer » ou « Limites ») :
+- *Retrait de l'attribution qui ôte les absences de la colonne* (D-64) : gardées dans `data.absences` de la ligne d'historique ;
+  garder une entrée de rôle sans personne changerait la forme lue par `reservedApproval`, `evidenceSources`, la reprise
+  (`recovery.ts`) et les autres modules. Choix 5, **à trancher avant j4b** (un visa du délégataire ne pourra pas s'appuyer sur une
+  absence dont le rôle a été vidé puis réattribué).
+- *Un délégataire peut déclarer lui-même l'absence du titulaire* (cadrage § 2.3) : non gardé ; sans effet en V1 (aucun compte). Choix 10.
+- *Retrait concurrent : garder la marque la plus ancienne* : essayé d'abord ; **diverge** dans les faits, car le point refuse le second
+  retrait comme conflit et le poste refusé garde sa propre marque, plus ancienne, en recevant l'autre. La règle « la marque de
+  l'opération reçue remplace » suit l'ordre du point et concorde (essai à deux postes). Limite : si le point acceptait un jour deux
+  retraits concurrents sans conflit, la règle serait à revoir.
+- *« absente » au féminin* : texte exact de la consigne ; question posée au propriétaire.
+- *Même absence déclarée deux fois* : l'historique du poste émetteur dit « absence de … », celui des autres postes et du point « …,
+  délégataires prévus relus » ; tables répliquées identiques. Limite écrite.
+- *Absence déclarée sur A pendant que B change la personne du rôle* : si le point applique B d'abord, l'opération de A y est refusée
+  (« L'absence se déclare pour la personne qui tient le rôle… ») ; chemin non essayé. Limite écrite (R4).
+- *Essai unit-web du refus qui ne joue pas l'envoi* : le rendu statique ne joue pas d'événement ; le refus réel dans la fenêtre restée
+  ouverte est prouvé par l'e2e. Les props `initial` et `initialError` de `RoleAbsenceDialog` servent à ce rendu.
 
 ## Choix de la session, à confirmer
 
@@ -145,6 +170,8 @@ Relecture en cours au moment de ce commit ; son résultat et les suites données
 8. Trace de décision : citée aussi sur le poste seul (« station ») quand le jour de la décision tombe dans l'absence.
 9. Délégataire dont le rôle n'était pas attribué à l'enregistrement : gardé avec personne nulle ; écran « « Suppléant » (non attribué) » ;
    note du jalon « aucun délégataire prévu n'était nommé à l'enregistrement de l'absence ».
+10. En équipe, un compte qui tient un rôle délégataire peut déclarer l'absence du titulaire (aucun refus ajouté ; cadrage § 2.3 le
+   proposait). Sans effet en V1 ; à trancher avant j4b, qui fera dépendre un visa de l'absence.
 
 ## Passages demandés à la coordination
 
@@ -183,4 +210,8 @@ Aucune : le seul guide touché est le 05 (paragraphe « Absence du titulaire »,
 - Jour local lu dans le fuseau du processus (R3 du cadrage) : un point dans un autre fuseau peut juger autrement vers minuit ; la trace de
   décision suit l'heure d'origine (`now()`), donc reste la même partout.
 - R2 (rétroactivité) : une absence saisie après coup est acceptée ; l'historique en garde la date d'enregistrement.
+- Historique d'une même absence déclarée sur deux postes : résumé « … » sur l'émetteur, « …, délégataires prévus relus » ailleurs.
+- Absence déclarée pendant un changement concurrent de la personne du rôle sur un autre poste : refus au point, chemin non essayé.
+- `node docs/guide/verifier-guide.mjs` : si `test-results/screens` est présent mais partiel (e2e ciblés), il signale des captures
+  absentes ; rejoué sans ce dossier : 3 erreurs, identiques à la base.
 - L'export lisible n'a pas les rôles (cadrage § 5) : les absences n'y figurent que par l'historique.

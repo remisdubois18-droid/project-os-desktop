@@ -398,6 +398,8 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
     try {
       await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person: r.person, absence: { withdraw: a.id } });
       toast.success(`Absence de ${a.holder.person} ${absencePeriodText(a)} retirée`);
+      // Le bouton « Retirer » disparaît avec le retrait : le focus revient au bouton « Absence du titulaire… » de la ligne.
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(`tr[data-role="${CSS.escape(r.key)}"] [data-role-absence="open"]`)?.focus());
     } catch (e) {
       setError(toApiError(e));
     }
