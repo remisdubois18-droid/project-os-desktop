@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { TranscriptDetail } from '../../../core/contracts/api/recordings';
-import { findQuote } from '../../../core/meetings/proposal-source';
+import { findQuote, rangeHasTiming } from '../../../core/meetings/proposal-source';
 import { durationClock } from '../../../core/recordings/collection-gaps';
 import { Button, formatDateTime } from '../../components/ui';
 
@@ -30,7 +30,7 @@ export function TranscriptExcerpts({ transcript }: { transcript: Pick<Transcript
                 <>
                   {' '}
                   <span data-excerpt-range>
-                    — {durationClock(range.startMs)}–{durationClock(range.endMs)}
+                    — {rangeHasTiming(segments, range) ? `${durationClock(range.startMs)}–${durationClock(range.endMs)}` : 'texte sans repère de temps'}
                   </span>{' '}
                   <Button size="sm" variant="ghost" aria-expanded={open === x.proposalId} onClick={() => setOpen(open === x.proposalId ? null : x.proposalId)}>
                     Lire le passage
@@ -39,7 +39,7 @@ export function TranscriptExcerpts({ transcript }: { transcript: Pick<Transcript
                     <blockquote className="recordings-excerpt-passage" data-excerpt-passage>
                       {segments
                         .slice(range.first, range.last + 1)
-                        .map((s) => `${durationClock(s.startMs)} ${s.speaker ? `${s.speaker} : ` : ''}${s.text}`)
+                        .map((s) => `${rangeHasTiming(segments, range) ? `${durationClock(s.startMs)} ` : ''}${s.speaker ? `${s.speaker} : ` : ''}${s.text}`)
                         .join('\n')}
                     </blockquote>
                   )}
