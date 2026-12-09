@@ -90,6 +90,9 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.schedule': (p) => m().schedule(p),
     'meetings.setMeetingType': (p) => m().setMeetingType(p.meetingId, p.meetingType),
     'meetings.updateNotes': (p) => m().updateNotes(p.meetingId, p.generalNotes),
+    'meetings.setAccess': (p) => m().setAccess(p),
+    'meetings.savePrivateNotes': (p) => m().savePrivateNotes(p),
+    'meetings.privateNotes': (p) => m().privateNotes(p.meetingId),
     'meetings.preparation': (p) => m().preparation(p.meetingId),
     'meetings.addAgendaPoint': (p) => m().addAgendaPoint(p),
     'meetings.updateAgendaPoint': (p) => m().updateAgendaPoint(p),
@@ -156,10 +159,11 @@ export const meetingsModule: BackendModule = {
     managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
     // Réparation propre au poste (REP-20261009-2130) : aucune ligne modifiée ni événement — déclarée pour
     // qu'une écriture future dans ce gestionnaire ne soit jamais captée ni transportée.
-    uncapturedMethods: ['meetings.restoreAttachmentFile', 'meetings.setMinutesMode', 'meetings.setSpokenMark', 'meetings.logSession'],
+    uncapturedMethods: ['meetings.restoreAttachmentFile', 'meetings.setMinutesMode', 'meetings.setSpokenMark', 'meetings.logSession', 'meetings.savePrivateNotes'],
     // C1 : choix du compte rendu et repères de point, propres au poste (le texte parlé reste sur le poste).
     // Mandat D-288, r2-seance : journal de séance et repères de séance retirés, propres au poste eux aussi.
-    stationTables: ['meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_log', 'meeting_session_mark_refusals'],
+    // Mandat D-288, r3-avant (D-299) : notes privées de l'animateur, propres au poste (jamais répliquées ni exportées).
+    stationTables: ['meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_private_notes'],
   },
   tableScopes: {
     meeting_details: { kind: 'project', project: { column: 'project_id' } },
