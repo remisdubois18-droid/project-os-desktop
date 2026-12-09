@@ -193,6 +193,7 @@ describe('s05 — publier la 1.1.0, migrer un seul projet ; l’autre reste en 1
     await app.call('projects.migrate', { id: a, rev: await rev(a), toVersion: '1.1.0' });
     const r = await refus(app.call('items.create', { projectId: b, typeKey: 'contribution', title: 'Avis de Claire' } as never));
     expect(r.code).toBe('VALIDATION');
+    expect(r.message).toBe('Le type « contribution » n’existe pas dans la méthode du projet.');
     expect((await app.call('items.list', { projectId: b })) as Json[]).toHaveLength(0);
     const c = (await app.call('items.create', { projectId: a, typeKey: 'contribution', title: 'Avis du conseil de quartier', fields: { canal: 'reunion', date: '2026-11-18', avis: 'Plus d’ombre sur le square.' } } as never)) as Json;
     expect(c.typeKey).toBe('contribution');

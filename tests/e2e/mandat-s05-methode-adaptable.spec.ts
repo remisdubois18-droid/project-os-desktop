@@ -202,7 +202,9 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
       const x = await projetNomme(page, nom);
       expect(x.methodVersion).toBe('1.0.0');
       const fiche = (await api<Json>(page, 'projects.get', { id: x.id })).project as Json;
-      expect(Object.values(fiche.fields)).toContain(montant);
+      const def = (await api<Json>(page, 'methods.get', { key: etat.cle, version: '1.0.0' })).definition as Json;
+      const cle = def.projectFields.find((f: Json) => f.label === 'Montant estimé').key as string;
+      expect(fiche.fields[cle]).toBe(montant);
       expect((await api<Json>(page, 'phases.overview', { projectId: x.id })).current).toBe('cadrage');
     }
   });
@@ -298,7 +300,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     // Panne : le décideur est retiré après coup. L'écran ne garde pas une approbation réservée sans décideur : elle part avec lui.
     await decideur.selectOption({ label: '— Aucun —' });
     await expect(approbation).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toContainText(/0 bloquant|aucune erreur bloquante/);
+    await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toContainText(/(^|\D)0 bloquant|aucune erreur bloquante/);
     // Correction : le décideur, puis la réservation, puis le délégataire prévu.
     await decideur.selectOption({ label: 'Responsable du budget' });
     await expect(approbation.getByRole('radio', { name: 'Rôle indicatif (information seulement)' })).toBeChecked();
@@ -328,7 +330,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     // Correction à l'écran : le visa du « Responsable du budget », sur la version courante.
     await cadrage.getByLabel(`Visa du rôle « Responsable du budget » ${de}`).check();
     await expect(cadrage.getByLabel(`Version visée ${de}`)).toHaveValue('current');
-    await expect(validation).toContainText(/0 bloquant|aucune erreur bloquante/);
+    await expect(validation).toContainText(/(^|\D)0 bloquant|aucune erreur bloquante/);
   });
 
   test('3e — la règle « Petit montant » (le point et le document sont retirés) et l’encart « Contributions » du tableau de bord ; brouillon enregistré', async () => {
@@ -357,7 +359,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await page.getByRole('button', { name: 'Ajouter l’encart' }).click();
     const encarts = page.getByRole('list', { name: 'Encarts du tableau de bord' });
     await expect(encarts.locator('li[data-dashboard-card^="view:"]')).toHaveCount(1);
-    await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toContainText(/0 bloquant|aucune erreur bloquante/);
+    await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toContainText(/(^|\D)0 bloquant|aucune erreur bloquante/);
     await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
     await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
 
@@ -414,7 +416,9 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await expect(essai).toBeHidden();
     // Lectures de fond de l'application (dont `checklist.counts`) : seule une écriture compterait (comme `mandat-l3-2-migration.spec.ts`).
     const lecture = (m: string) => /\.(get|list|status|myPermissions|validate|overview|counts)$/.test(m);
-    expect((await appels(etat.app!)).filter((m) => !lecture(m))).toEqual([]);
+    const vus = await appels(etat.app!);
+    expect(vus.length).toBeGreaterThan(0); // l'espion voit passer les lectures de l'essai
+    expect(vus.filter((m) => !lecture(m))).toEqual([]);
     expect(await api(page, 'projects.list')).toEqual(projetsAvant);
     expect((await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0).toBe(evenementsAvant);
   });
@@ -467,8 +471,10 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await ouvrirProjet(page, 'Rue des Écoles');
     await ongletProjet(page, 'Fiche projet');
     await expect(page.getByText(`Ce projet suit la version 1.0.0 de « ${NOM} ». La version 1.1.0 existe : rien ne change pour ce projet tant que vous ne changez pas de version.`)).toBeVisible();
-    await expect(page.getByRole('button', { name: '+ Contribution' })).toHaveCount(0);
     await ongletProjet(page, 'Étapes et jalons');
+    // Écran rendu (la Réunion publique, l'étape Cadrage) avant de constater l'absence du point.
+    await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Cadrage');
+    await expect(page.locator('li[data-point]')).toHaveCount(0);
     await expect(page.getByText('Arbitrage budgétaire')).toHaveCount(0);
     await ouvrirMethodes(page);
     await expect(page.locator(`tr[data-method="${etat.cle}@1.0.0"] td`).nth(4)).toHaveText('1');
@@ -596,7 +602,9 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await expect(page.locator('li[data-point]', { hasText: 'Arbitrage budgétaire' }).locator('.point-state')).toHaveText('Validé');
     await ongletProjet(page, 'Historique');
     await expect(page.locator('.project-history')).toContainText('Point « Arbitrage budgétaire » : validé');
-    const evenement = (await api<Json[]>(page, 'history.list', { projectId: a.id, limit: 500 })).find((e) => e.action === 'milestone_decided');
+    const decisions = (await api<Json[]>(page, 'history.list', { projectId: a.id, limit: 500 })).filter((e) => e.action === 'milestone_decided');
+    expect(decisions).toHaveLength(1);
+    const evenement = decisions[0];
     expect(evenement!.data.reservedApproval).toMatchObject({ label: 'Responsable du budget', as: 'station', holder: 'Marie Martin' });
     const circuits = await api<Json>(page, 'docReview.list', { documentId: (await api<Json[]>(page, 'items.list', { projectId: a.id })).find((i) => i.title === 'Délibération budgétaire')!.id });
     expect(circuits.circuits.map((c: Json) => [c.version, c.reviewers.map((r: Json) => [r.name, r.verdict])])).toEqual([[1, [['Marie Martin', 'favorable']]]]);
