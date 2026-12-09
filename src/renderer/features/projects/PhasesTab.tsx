@@ -43,6 +43,7 @@ import { StateBadge } from './StateBadge';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { decisionPlace, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
 import { useReserveFollow } from '../../components/reserve-follow';
+import { DECISION_WHY_TITLE, exitWhy, pointWhy } from './decision-why';
 
 export const DECISION_LABELS: Record<MilestoneDecisionKind, string> = {
   approved: 'Validé',
@@ -202,6 +203,7 @@ export function DecisionDialog({
   onClose,
   commentLabel,
   commentAlwaysRequired,
+  why,
 }: {
   title: string;
   kinds: MilestoneDecisionKind[];
@@ -209,6 +211,11 @@ export function DecisionDialog({
   onClose: () => void;
   commentLabel?: string;
   commentAlwaysRequired?: boolean;
+  /**
+   * Pourquoi « Validé » n'est pas proposé (mandat D-288, decision-motif ; Demande D4 de s05) : lignes de `decision-why.ts`, déjà
+   * vides quand « Validé » est proposé. Rien d'autre n'est lu ni écrit ; absent ou vide : aucun bloc.
+   */
+  why?: readonly string[];
 }) {
   const [kind, setKind] = useState<MilestoneDecisionKind>(kinds[0]!);
   const [comment, setComment] = useState('');
@@ -252,7 +259,7 @@ export function DecisionDialog({
       }
     >
       <ErrorBanner error={error} />
-      <fieldset className="decision-kinds">
+      <fieldset className="decision-kinds" aria-describedby={why && why.length > 0 ? 'decision-why' : undefined}>
         <legend>Décision</legend>
         {kinds.map((k) => (
           <label key={k} className="checkbox">
@@ -261,6 +268,18 @@ export function DecisionDialog({
           </label>
         ))}
       </fieldset>
+      {why && why.length > 0 && (
+        <div id="decision-why" className="small" role="note" data-decision="why">
+          <p>
+            <strong>{DECISION_WHY_TITLE}</strong>
+          </p>
+          <ul>
+            {why.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {kind === 'approved_with_reserves' && (
         <FormField
           label="Réserves"
@@ -799,6 +818,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
         <DecisionDialog
           title={`Point « ${decidingPoint.label} »`}
           kinds={pointKinds(decidingPoint)}
+          why={pointWhy(decidingPoint, pointKinds(decidingPoint))}
           {...delegateComment(decidingPoint.approval)}
           onClose={() => setDecidingPoint(null)}
           onSubmit={async (kind, comment, reserves) => {
@@ -822,6 +842,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
         <DecisionDialog
           title={`Jalon « ${o.milestoneLabel} »`}
           kinds={kinds}
+          why={exitWhy(o, kinds)}
           {...delegateComment(o.approval)}
           onClose={() => setDeciding(false)}
           onSubmit={async (kind, comment, reserves) => {
