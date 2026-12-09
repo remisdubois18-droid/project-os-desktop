@@ -37,6 +37,7 @@ import {
 } from '../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Project, Proposal } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
 import { portableFileName } from '../../../core/domain/archive-paths';
@@ -57,7 +58,7 @@ import { assertAcceptance } from '../core/proposals';
 import type { FilesPort } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
 import { isTeamSpace, readCaptureTiming, readSpokenTranscripts, type SpokenTranscript } from './spoken';
-import { SESSION_LOG_MAX_ENTRIES, sameAsLast, sessionMarks, type SessionCaptureTiming, type SessionLogEntry, type SessionLogKind } from '../../../core/meetings/session-log';
+import { entriesForCapture, SESSION_LOG_MAX_ENTRIES, sameAsLast, sessionMarks, type SessionCaptureTiming, type SessionLogEntry, type SessionLogKind } from '../../../core/meetings/session-log';
 import { assertPathId, copyFailureReason, fileStateOf, ioCode } from '../../util/managed-file';
 import { removeQuietly } from '../../util/files';
 
@@ -1471,10 +1472,11 @@ export class MeetingService {
   private sessionEntries(meetingId: string): SessionLogEntry[] {
     return this.s.db
       .all<{ at: string; kind: SessionLogKind; agenda_id: string | null; attachment_id: string | null; file_name: string | null; sha256: string | null; slide: number | null }>(
-        'SELECT at, kind, agenda_id, attachment_id, file_name, sha256, slide FROM meeting_session_log WHERE meeting_id = ? ORDER BY seq LIMIT ?',
+        'SELECT at, kind, agenda_id, attachment_id, file_name, sha256, slide FROM meeting_session_log WHERE meeting_id = ? ORDER BY seq DESC LIMIT ?',
         meetingId,
         SESSION_LOG_MAX_ENTRIES,
       )
+      .reverse()
       .map((r) => ({ at: r.at, kind: r.kind, agendaId: r.agenda_id, attachmentId: r.attachment_id, fileName: r.file_name, sha256: r.sha256, slide: r.slide === null ? null : Number(r.slide) }));
   }
 
@@ -1484,7 +1486,9 @@ export class MeetingService {
     const refused = recordingId
       ? this.s.db.all<{ agenda_id: string }>('SELECT agenda_id FROM meeting_session_mark_refusals WHERE meeting_id = ? AND recording_id = ? ORDER BY refused_at, rowid', meetingId, recordingId).map((r) => r.agenda_id)
       : [];
-    return { entries: this.sessionEntries(meetingId), capture, refused };
+    // Relance 1 (D5) : seules les entrées utiles à la capture retenue sont rendues ; sans capture (aucun enregistrement, son ou
+    // transcription importés), aucune.
+    return { entries: capture ? entriesForCapture(this.sessionEntries(meetingId), capture) : [], capture, refused };
   }
 
   /**
@@ -1495,7 +1499,11 @@ export class MeetingService {
   logSession(p: { meetingId: string; kind: SessionLogKind; agendaId?: string | undefined; attachmentId?: string | undefined; slide?: number | undefined }): { written: boolean } {
     return this.s.tx(() => {
       const c = this.context(p.meetingId);
-      this.assertContentWritable(c);
+      // Relance 1 (D2) : projet clôturé, archivé ou supprimé refusé, réunion annulée refusée ; **sans** la confirmation d'un projet
+      // prêté ou donné (garde F3B) : le journal est propre au poste, jamais répliqué ni transporté.
+      const refusal = projectWriteRefusal(c.project);
+      if (refusal) throw new PosError('FORBIDDEN', refusal);
+      if (c.category === 'cancelled') throw new PosError('IMMUTABLE', 'Cette réunion est annulée : son contenu n’est plus modifiable.');
       let agendaId: string | null = null;
       let attachment: { id: string; file_name: string; sha256: string } | null = null;
       let slide: number | null = null;
@@ -1513,19 +1521,26 @@ export class MeetingService {
       } else if (p.agendaId !== undefined || p.attachmentId !== undefined || p.slide !== undefined) {
         throw new PosError('VALIDATION', 'La fermeture des diapositives ne donne rien d’autre : rien n’a été écrit.');
       }
-      const count = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM meeting_session_log WHERE meeting_id = ?', p.meetingId)!.n;
       // Espace d'équipe : le texte parlé n'y est jamais lu, le journal non plus (D-289 Q4) ; rien n'est écrit, sans refus.
-      if (isTeamSpace(this.s.db) || Number(count) >= SESSION_LOG_MAX_ENTRIES) return { written: false };
+      if (isTeamSpace(this.s.db)) return { written: false };
       const last = this.s.db.get<{ at: string; kind: SessionLogKind; agenda_id: string | null; attachment_id: string | null; slide: number | null }>(
         'SELECT at, kind, agenda_id, attachment_id, slide FROM meeting_session_log WHERE meeting_id = ? ORDER BY seq DESC LIMIT 1',
         p.meetingId,
       );
       const previous: SessionLogEntry[] = last ? [{ at: last.at, kind: last.kind, agendaId: last.agenda_id, attachmentId: last.attachment_id, fileName: null, sha256: null, slide: last.slide === null ? null : Number(last.slide) }] : [];
-      if (sameAsLast(previous, { kind: p.kind, agendaId, attachmentId: attachment?.id ?? null, slide })) return { written: false };
+      const now = this.s.now();
+      if (sameAsLast(previous, { kind: p.kind, agendaId, attachmentId: attachment?.id ?? null, slide }, now)) return { written: false };
+      // Borne (relance 1, D5) : les entrées les plus récentes restent ; au-delà de la borne, les plus anciennes sont retirées.
+      this.s.db.run(
+        'DELETE FROM meeting_session_log WHERE meeting_id = ? AND seq NOT IN (SELECT seq FROM meeting_session_log WHERE meeting_id = ? ORDER BY seq DESC LIMIT ?)',
+        p.meetingId,
+        p.meetingId,
+        SESSION_LOG_MAX_ENTRIES - 1,
+      );
       this.s.db.run(
         'INSERT INTO meeting_session_log (meeting_id, at, kind, agenda_id, attachment_id, file_name, sha256, slide) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         p.meetingId,
-        this.s.now(),
+        now,
         p.kind,
         agendaId,
         attachment?.id ?? null,
