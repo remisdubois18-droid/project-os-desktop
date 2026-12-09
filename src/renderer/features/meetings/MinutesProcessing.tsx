@@ -1,0 +1,477 @@
+/**
+ * Préparer le compte rendu après la clôture (mandat D-288, tranche r2-source, RD-3a ; décision D-300 du propriétaire).
+ *
+ * À la clôture d'une réunion enregistrée, un bloc **propose** « Transcrire et préparer le brouillon » : un seul clic lance la
+ * transcription sur ce poste (même chaîne que « Transcrire » : `transcribeOnPoste`, aucune donnée ne quitte le poste), puis
+ * régénère le brouillon avec le texte parlé (fusion r1-regen : les corrections enregistrées sont gardées). Rien ne part sans ce
+ * clic : jamais d'office, aucun réglage gardé par réunion. Un service en ligne reste soumis à l'aperçu et à l'accord d'envoi du
+ * panneau « Transcription » (R-31 inchangée) : le bloc ne l'appelle jamais.
+ *
+ * L'avancement se suit dans l'onglet « Compte rendu » : en attente, en cours, terminé, annulé, échec, interrompu (« Relancer »).
+ * La chaîne vit dans l'écran (le son est préparé par l'écran) : application fermée pendant la chaîne → au retour, « interrompue »
+ * (marque gardée sur ce poste, jamais dans l'espace) ; rien n'est relancé seul.
+ *
+ * Le moteur du poste est fourni par le module « recordings » par le registre (`meetingTranscriber`, passage demandé à la
+ * coordination) : un module d'interface n'en importe pas un autre. Sans fournisseur, le bloc renvoie au panneau « Transcription ».
+ */
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { MeetingDetail, MinutesSourceInfo } from '../../../core/contracts/api/meetings';
+import type { MeetingRecordingState, RecordingSummary } from '../../../core/contracts/api/recordings';
+import { localClock } from '../../../core/recordings/collection-gaps';
+import { ApiError, call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { callIfAllowed } from '../../components/permissions';
+import { plural } from '../../components/text';
+import { Button } from '../../components/ui';
+import { FEATURES } from '../registry';
+import { readLocalCopy } from './common';
+import { marksList, marksSummary } from './SpokenText';
+import './minutes-processing.css';
+
+/* ----------------------------------------------------------------------------------------------- Fournisseur du moteur */
+
+/** Étape de la transcription du poste dite pendant la chaîne. */
+export type TranscriberStage = 'engine' | 'sound' | 'running';
+
+/**
+ * Transcription par le moteur du poste, fournie par le module « recordings » (même chaîne que son bouton « Transcrire » :
+ * moteur prêt ou préparé, son préparé par l'écran, aperçu, accord du seul moteur du poste). Forme attendue du champ
+ * `meetingTranscriber` d'un module (passage demandé à la coordination : `FeatureModule.meetingTranscriber`).
+ */
+export interface ClosureTranscriber {
+  transcribeOnPoste(p: { recordingId: string; language: string | null; isCancelled: () => boolean; onStage: (stage: TranscriberStage) => void }): Promise<{ kind: 'done' } | { kind: 'cancelled' }>;
+  /** Phrase d'un échec de transcription (règle des transcriptions). */
+  failureOf(e: unknown): { message: string; advice: string };
+}
+
+/** Fournisseur du moteur du poste déclaré par un module, sinon `null` (passage non posé : le bloc renvoie au panneau). */
+export function closureTranscriber(): ClosureTranscriber | null {
+  for (const f of FEATURES) {
+    const t = (f as { meetingTranscriber?: ClosureTranscriber }).meetingTranscriber;
+    if (t && typeof t.transcribeOnPoste === 'function') return t;
+  }
+  return null;
+}
+
+/* ----------------------------------------------------------------------------------------------- État de la chaîne */
+
+export type ChainStep = 'transcribing' | 'drafting';
+
+export type ChainState =
+  | { phase: 'idle' }
+  | { phase: 'running'; step: ChainStep; recordingId: string; stage?: TranscriberStage }
+  | { phase: 'done'; at: string }
+  | { phase: 'cancelled' }
+  | { phase: 'failed'; step: ChainStep; message: string; advice?: string }
+  | { phase: 'interrupted'; step: ChainStep; recordingId: string }
+  | { phase: 'unsaved' }
+  | { phase: 'conflict' };
+
+/** Marque de la chaîne en cours, propre au poste (stockage local) : relue au retour pour dire « interrompue ». */
+export const CLOSURE_MARK_PREFIX = 'project-os.meetings.cloture.';
+
+export interface ClosureMark {
+  recordingId: string;
+  step: ChainStep;
+  at: string;
+}
+
+export function readClosureMark(meetingId: string): ClosureMark | null {
+  try {
+    const raw = window.localStorage.getItem(CLOSURE_MARK_PREFIX + meetingId);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Partial<ClosureMark>;
+    return typeof v.recordingId === 'string' && (v.step === 'transcribing' || v.step === 'drafting') && typeof v.at === 'string' ? { recordingId: v.recordingId, step: v.step, at: v.at } : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeClosureMark(meetingId: string, mark: ClosureMark | null): void {
+  try {
+    if (mark) window.localStorage.setItem(CLOSURE_MARK_PREFIX + meetingId, JSON.stringify(mark));
+    else window.localStorage.removeItem(CLOSURE_MARK_PREFIX + meetingId);
+  } catch {
+    /* stockage local indisponible : l'état reste en mémoire */
+  }
+}
+
+const chains = new Map<string, ChainState>();
+const cancels = new Map<string, { cancelled: boolean }>();
+const listeners = new Set<() => void>();
+const IDLE: ChainState = { phase: 'idle' };
+
+function setChain(meetingId: string, state: ChainState): void {
+  chains.set(meetingId, state);
+  if (state.phase === 'running') writeClosureMark(meetingId, { recordingId: state.recordingId, step: state.step, at: new Date().toISOString() });
+  else if (state.phase !== 'interrupted') writeClosureMark(meetingId, null);
+  for (const l of listeners) l();
+}
+
+/** État de la chaîne d'une réunion : en mémoire pendant la session ; sinon, marque laissée par une chaîne interrompue. */
+export function closureState(meetingId: string): ChainState {
+  const live = chains.get(meetingId);
+  if (live) return live;
+  const mark = readClosureMark(meetingId);
+  if (!mark) return IDLE;
+  // Gardé en mémoire : la même valeur est rendue à chaque lecture (abonnement de l'écran).
+  const interrupted: ChainState = { phase: 'interrupted', step: mark.step, recordingId: mark.recordingId };
+  chains.set(meetingId, interrupted);
+  return interrupted;
+}
+
+export function useClosureState(meetingId: string): ChainState {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => closureState(meetingId),
+  );
+}
+
+/** Demande l'annulation de la transcription de la chaîne (le moteur est arrêté ; rien n'est conservé). */
+export async function cancelClosure(meetingId: string): Promise<void> {
+  const s = chains.get(meetingId);
+  const flag = cancels.get(meetingId);
+  if (!s || s.phase !== 'running' || s.step !== 'transcribing' || !flag) return;
+  flag.cancelled = true;
+  await call('recordings.cancelTranscription', { recordingId: s.recordingId }).catch(() => undefined);
+}
+
+/**
+ * La chaîne, d'un clic : transcription sur ce poste (si le texte manque), puis le choix « Le texte parlé » pour cette réunion
+ * (seulement si le choix était « Mes notes » ou absent ; un choix IA est gardé) et la régénération du brouillon (r1-regen).
+ * Corrections non enregistrées dans l'écran du brouillon : rien n'est régénéré (« Relancer » après les avoir enregistrées).
+ * Une seule chaîne à la fois par réunion.
+ */
+export async function runClosure(meetingId: string, recordingId: string, opts: { transcribe: boolean; transcriber: ClosureTranscriber | null; language?: string | null }): Promise<ChainState> {
+  if (chains.get(meetingId)?.phase === 'running') return chains.get(meetingId)!;
+  if (opts.transcribe) {
+    if (!opts.transcriber) {
+      setChain(meetingId, { phase: 'failed', step: 'transcribing', message: TRANSCRIBER_MISSING });
+      return closureState(meetingId);
+    }
+    const flag = { cancelled: false };
+    cancels.set(meetingId, flag);
+    setChain(meetingId, { phase: 'running', step: 'transcribing', recordingId });
+    try {
+      const r = await opts.transcriber.transcribeOnPoste({
+        recordingId,
+        language: opts.language ?? 'fr',
+        isCancelled: () => flag.cancelled,
+        onStage: (stage) => {
+          const cur = chains.get(meetingId);
+          if (cur?.phase === 'running' && cur.step === 'transcribing') setChain(meetingId, { ...cur, stage });
+        },
+      });
+      if (r.kind === 'cancelled') {
+        setChain(meetingId, { phase: 'cancelled' });
+        return closureState(meetingId);
+      }
+    } catch (e) {
+      const f = opts.transcriber.failureOf(e);
+      setChain(meetingId, flag.cancelled ? { phase: 'cancelled' } : { phase: 'failed', step: 'transcribing', message: f.message, advice: f.advice });
+      return closureState(meetingId);
+    } finally {
+      cancels.delete(meetingId);
+    }
+  }
+  if (readLocalCopy(`minutes:${meetingId}`)) {
+    setChain(meetingId, { phase: 'unsaved' });
+    return closureState(meetingId);
+  }
+  setChain(meetingId, { phase: 'running', step: 'drafting', recordingId });
+  try {
+    const src = await call('meetings.minutesSource', { meetingId });
+    if (!src.team && (src.chosenMode === null || src.chosenMode === 'notes')) {
+      await call('meetings.setMinutesMode', { meetingId, mode: 'transcription', ...(src.recordings.some((r) => r.recordingId === recordingId) ? { recordingId } : {}) });
+    }
+    const fresh = await call('meetings.get', { meetingId });
+    const rev = fresh.minutesDraft?.rev;
+    const draft = await call('meetings.generateMinutes', { meetingId, ...(rev !== undefined ? { expectedRev: rev } : {}) });
+    setChain(meetingId, { phase: 'done', at: draft.generatedAt });
+  } catch (e) {
+    const d = e instanceof ApiError && e.code === 'CONFLICT' ? (e.details as { sections?: unknown } | undefined) : undefined;
+    if (d && Array.isArray(d.sections) && d.sections.length > 0) setChain(meetingId, { phase: 'conflict' });
+    else setChain(meetingId, { phase: 'failed', step: 'drafting', message: toApiError(e).message });
+  }
+  return closureState(meetingId);
+}
+
+/** Essais : remet l'état en mémoire à zéro. */
+export function resetClosureStates(): void {
+  chains.clear();
+  cancels.clear();
+  for (const l of listeners) l();
+}
+
+/* ----------------------------------------------------------------------------------------------- Vue pure */
+
+export const CLOSURE_TITLE = 'Préparer le compte rendu';
+export const START_LABEL = 'Transcrire et préparer le brouillon';
+export const DRAFT_ONLY_LABEL = 'Préparer le brouillon avec le texte parlé';
+export const TRANSCRIBER_MISSING = 'La transcription sur ce poste n’est pas disponible depuis ce bloc : utilisez « Transcrire » dans le panneau « Transcription » ci-dessus.';
+export const START_NOTE =
+  'Un seul clic : la transcription se fait sur ce poste (rien ne quitte le poste), puis le brouillon est régénéré avec le texte parlé — le choix « Le texte parlé » est pris pour cette réunion, vos corrections enregistrées sont gardées. Rien ne part sans ce clic.';
+export const ONLINE_ONLY_NOTE =
+  'Seul un service en ligne est activé pour la transcription : il passe par l’aperçu des données envoyées et votre accord, dans le panneau « Transcription » ci-dessus. Le brouillon se prépare ensuite ici.';
+export const NO_ENGINE_NOTE = 'Aucun moteur de transcription activé : la transcription reste facultative. Le brouillon tiré de vos notes reste disponible.';
+export const INTERRUPTED_TEXT = 'interrompue : l’application a été fermée avant la fin. Rien n’est relancé sans vous.';
+
+export interface ProcessingInput {
+  recording: { fileName: string; seconds: number | null; audioDeleted: boolean; transcriptOnly: boolean };
+  transcript: { version: number } | null;
+  chain: ChainState;
+  /** Avancement de la transcription du poste (0 à 100), lu sur le service ; `null` si rien ne tourne. */
+  progress: number | null;
+  marks: { marked: number; total: number; bySession: number } | null;
+  draft: { generatedAt: string; spoken: boolean } | null;
+  /**
+   * `local` : moteur du poste installé et fournisseur présent ; `unavailable` : moteur installé, fournisseur absent ;
+   * `online_only` : seulement un service en ligne ; `none` : aucun moteur.
+   */
+  engine: 'local' | 'unavailable' | 'online_only' | 'none';
+  editable: boolean;
+}
+
+export type StepState = 'todo' | 'running' | 'done' | 'failed' | 'interrupted';
+
+export interface ProcessingView {
+  steps: { key: 'recording' | 'transcription' | 'marks' | 'draft'; label: string; text: string; state: StepState }[];
+  primary: { action: 'start' | 'restart' | 'draft'; label: string } | null;
+  cancel: boolean;
+  note: string | null;
+}
+
+const duration = (s: number | null): string => (s === null ? '' : s < 60 ? ` (${plural(Math.max(0, Math.round(s)), 'seconde', 'secondes')})` : ` (${Math.round(s / 60)} min)`);
+
+/** Lignes du bloc et geste proposé (règle pure, essayée sans écran). */
+export function processingView(i: ProcessingInput): ProcessingView {
+  const c = i.chain;
+  const running = c.phase === 'running' ? c.step : null;
+  const stoppedAt = c.phase === 'failed' || c.phase === 'interrupted' ? c.step : null;
+
+  const recording = i.recording.transcriptOnly
+    ? { text: 'transcription importée, sans son', state: 'done' as StepState }
+    : i.recording.audioDeleted
+      ? { text: 'son supprimé', state: 'done' as StepState }
+      : { text: `conservé${duration(i.recording.seconds)}`, state: 'done' as StepState };
+
+  let transcription: { text: string; state: StepState };
+  if (running === 'transcribing') transcription = { text: `en cours${i.progress !== null ? ` : ${Math.round(i.progress)} %` : ''}`, state: 'running' };
+  else if (stoppedAt === 'transcribing' && c.phase === 'interrupted') transcription = { text: INTERRUPTED_TEXT, state: 'interrupted' };
+  else if (stoppedAt === 'transcribing' && c.phase === 'failed') transcription = { text: `échec : ${c.message}${c.advice ? ` ${c.advice}` : ''}`, state: 'failed' };
+  else if (i.transcript) transcription = { text: `faite (version ${i.transcript.version})`, state: 'done' };
+  else if (c.phase === 'cancelled') transcription = { text: 'annulée : rien n’a été conservé', state: 'todo' };
+  else transcription = { text: 'à faire', state: 'todo' };
+
+  const marks = i.transcript && i.marks ? { text: marksSummary(i.marks.marked, i.marks.total, i.marks.bySession), state: 'done' as StepState } : { text: 'après la transcription', state: 'todo' as StepState };
+
+  let draft: { text: string; state: StepState };
+  if (running === 'drafting') draft = { text: 'en cours de préparation', state: 'running' };
+  else if (stoppedAt === 'drafting' && c.phase === 'interrupted') draft = { text: 'interrompu avant la préparation du brouillon', state: 'interrupted' };
+  else if (stoppedAt === 'drafting' && c.phase === 'failed') draft = { text: `échec : ${c.message}`, state: 'failed' };
+  else if (c.phase === 'conflict') draft = { text: 'à trancher : vos corrections touchent des sections que le texte parlé change. Utilisez « Régénérer à partir de la réunion » dans le brouillon ci-dessous.', state: 'failed' };
+  else if (c.phase === 'unsaved') draft = { text: 'en attente : enregistrez d’abord vos corrections du brouillon, puis « Relancer ».', state: 'todo' };
+  else if (c.phase === 'done') draft = { text: `régénéré avec le texte parlé à ${localClock(c.at)} ; vos corrections enregistrées sont gardées`, state: 'done' };
+  else if (i.draft?.spoken) draft = { text: `tiré du texte parlé à ${localClock(i.draft.generatedAt)}`, state: 'done' };
+  else if (i.draft) draft = { text: `tiré de vos notes à ${localClock(i.draft.generatedAt)}`, state: 'todo' };
+  else draft = { text: 'à préparer', state: 'todo' };
+
+  const steps: ProcessingView['steps'] = [
+    { key: 'recording', label: 'Enregistrement', ...recording },
+    { key: 'transcription', label: 'Transcription', ...transcription },
+    { key: 'marks', label: 'Repères', ...marks },
+    { key: 'draft', label: 'Brouillon', ...draft },
+  ];
+
+  if (!i.editable) return { steps, primary: null, cancel: false, note: 'Lecture seule : rien ne peut être lancé ici.' };
+  if (running) return { steps, primary: null, cancel: running === 'transcribing', note: null };
+  const canTranscribe = i.engine === 'local' && !i.recording.audioDeleted && !i.recording.transcriptOnly;
+  if (c.phase === 'interrupted' || c.phase === 'failed' || c.phase === 'unsaved' || c.phase === 'cancelled') {
+    const needsTranscript = !i.transcript;
+    if (needsTranscript && !canTranscribe) return { steps, primary: null, cancel: false, note: engineNote(i) };
+    return { steps, primary: { action: 'restart', label: c.phase === 'failed' ? 'Réessayer' : c.phase === 'cancelled' ? START_LABEL : 'Relancer' }, cancel: false, note: null };
+  }
+  if (c.phase === 'done' || c.phase === 'conflict') return { steps, primary: null, cancel: false, note: null };
+  if (i.transcript) return i.draft?.spoken ? { steps, primary: null, cancel: false, note: null } : { steps, primary: { action: 'draft', label: DRAFT_ONLY_LABEL }, cancel: false, note: null };
+  if (canTranscribe) return { steps, primary: { action: 'start', label: START_LABEL }, cancel: false, note: START_NOTE };
+  return { steps, primary: null, cancel: false, note: engineNote(i) };
+}
+
+/** Pourquoi le bloc ne propose pas la transcription d'un clic. */
+function engineNote(i: ProcessingInput): string {
+  if (i.recording.audioDeleted) return 'Le son a été supprimé : il ne peut plus être transcrit.';
+  if (i.engine === 'unavailable') return TRANSCRIBER_MISSING;
+  return i.engine === 'online_only' ? ONLINE_ONLY_NOTE : NO_ENGINE_NOTE;
+}
+
+export function MinutesProcessingView({ view, onPrimary, onCancel, busy }: { view: ProcessingView; onPrimary: () => void; onCancel: () => void; busy?: boolean }) {
+  return (
+    <section className="meetings-block minutes-processing" aria-labelledby="minutes-processing-h" data-minutes-processing>
+      <h3 id="minutes-processing-h">{CLOSURE_TITLE}</h3>
+      <ol className="minutes-processing-steps">
+        {view.steps.map((s) => (
+          <li key={s.key} data-step={s.key} data-step-state={s.state}>
+            <strong>{s.label}</strong> : <span role={s.key === 'transcription' || s.key === 'draft' ? 'status' : undefined}>{s.text}</span>
+          </li>
+        ))}
+      </ol>
+      {view.note && <p className="small muted">{view.note}</p>}
+      {(view.primary || view.cancel) && (
+        <p className="minutes-processing-tools">
+          {view.primary && (
+            <Button variant="primary" disabled={busy} onClick={onPrimary} data-closure-action={view.primary.action}>
+              {view.primary.label}
+            </Button>
+          )}
+          {view.cancel && (
+            <Button variant="ghost" onClick={onCancel}>
+              Annuler la transcription
+            </Button>
+          )}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/* ----------------------------------------------------------------------------------------------- Conteneur */
+
+/** Enregistrement suivi par le bloc : celui d'une chaîne en cours ou interrompue, sinon le dernier son à transcrire, sinon le retenu. */
+export function targetRecording(recordings: readonly RecordingSummary[], chain: ChainState, selectedRecordingId: string | null): RecordingSummary | null {
+  const byId = (id: string | null) => recordings.find((r) => r.id === id) ?? null;
+  if (chain.phase === 'running' || chain.phase === 'interrupted') {
+    const r = byId(chain.recordingId);
+    if (r) return r;
+  }
+  const latest = [...recordings].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return latest.find((r) => r.source !== 'transcript' && !r.audioDeletedAt && r.transcripts.every((t) => t.deletedAt)) ?? byId(selectedRecordingId) ?? latest[0] ?? null;
+}
+
+/** Données lues par le bloc : enregistrements et captures, source du compte rendu, moteur du poste, services en ligne. */
+export function useClosureData(detail: MeetingDetail) {
+  const meetingId = detail.meeting.id;
+  const projectId = detail.meeting.projectId;
+  const recs = useQuery(() => callIfAllowed('recordings.meeting', { meetingId }, projectId), [meetingId]);
+  const src = useQuery(() => callIfAllowed('meetings.minutesSource', { meetingId }, projectId), [meetingId]);
+  const engine = useQuery(() => callIfAllowed('providers.localEngine', {}), []);
+  const configs = useQuery(() => callIfAllowed('providers.list', undefined), []);
+  const online = (configs.data ?? []).some((c) => c.enabled && c.capability === 'transcription' && !c.embedded);
+  const local = (engine.data && engine.data.state !== 'not_installed') || (configs.data ?? []).some((c) => c.enabled && c.capability === 'transcription' && c.embedded);
+  const kind: 'local' | 'online_only' | 'none' = local ? 'local' : online ? 'online_only' : 'none';
+  return { recs: recs.data ?? null, src: src.data ?? null, engine: kind, reload: () => (recs.reload(), src.reload()) };
+}
+
+/** Entrées de la vue tirées des lectures (pur). */
+export function processingInput(
+  detail: MeetingDetail,
+  state: { recs: Pick<MeetingRecordingState, 'recordings' | 'captures'>; src: MinutesSourceInfo | null; engine: 'local' | 'online_only' | 'none' },
+  chain: ChainState,
+  progress: number | null,
+  transcriberPresent: boolean,
+): { input: ProcessingInput; recording: RecordingSummary } | null {
+  if (state.src?.team) return null;
+  const rec = targetRecording(state.recs.recordings, chain, state.src?.selectedRecordingId ?? null);
+  if (!rec) return null;
+  const live = rec.transcripts.filter((t) => !t.deletedAt);
+  const capture = state.recs.captures.find((c) => c.recordingId === rec.id);
+  const marks = state.src && state.src.selectedRecordingId === rec.id ? marksList(detail.agenda, state.src.marks, state.src.session) : null;
+  return {
+    recording: rec,
+    input: {
+      recording: { fileName: rec.fileName, seconds: capture ? capture.seconds : null, audioDeleted: !!rec.audioDeletedAt, transcriptOnly: rec.source === 'transcript' },
+      transcript: live.length ? { version: Math.max(...live.map((t) => t.version)) } : null,
+      chain,
+      progress,
+      marks: marks ? { marked: marks.length, total: detail.agenda.length, bySession: marks.filter((m) => m.origin === 'session').length } : null,
+      draft: detail.minutesDraft ? { generatedAt: detail.minutesDraft.generatedAt, spoken: state.src?.draftBase?.mode === 'transcription' && state.src.draftBase.spokenIncluded } : null,
+      engine: state.engine === 'local' && !transcriberPresent ? 'unavailable' : state.engine,
+      editable: detail.editable.content,
+    },
+  };
+}
+
+/** Avancement de la transcription du poste lu sur le service tant que la chaîne transcrit (toutes les 500 ms). */
+function useProgress(chain: ChainState): number | null {
+  const [percent, setPercent] = useState<number | null>(null);
+  const recordingId = chain.phase === 'running' && chain.step === 'transcribing' ? chain.recordingId : null;
+  useEffect(() => {
+    setPercent(null);
+    if (!recordingId) return;
+    let alive = true;
+    const tick = () =>
+      void call('recordings.transcriptionProgress', { recordingId }).then(
+        (p) => alive && setPercent(p ? Math.min(100, Math.max(0, Math.round(p.percent))) : null),
+        () => undefined,
+      );
+    tick();
+    const t = setInterval(tick, 500);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [recordingId]);
+  return percent;
+}
+
+/** Lance la chaîne pour l'enregistrement suivi (geste de la personne seulement). */
+export function startClosure(detail: MeetingDetail, recording: RecordingSummary, hasTranscript: boolean): Promise<ChainState> {
+  return runClosure(detail.meeting.id, recording.id, { transcribe: !hasTranscript, transcriber: closureTranscriber() });
+}
+
+/** Bloc de suivi dans l'onglet « Compte rendu » (réunion tenue, enregistrée). */
+export function MinutesProcessing({ detail }: { detail: MeetingDetail }) {
+  const meetingId = detail.meeting.id;
+  const chain = useClosureState(meetingId);
+  const data = useClosureData(detail);
+  const progress = useProgress(chain);
+  const [busy, setBusy] = useState(false);
+  // Chaque étape franchie relit les enregistrements et la source du compte rendu.
+  useEffect(() => {
+    data.reload();
+  }, [chain.phase, chain.phase === 'running' ? chain.step : '']);
+  if (detail.category !== 'done' || !data.recs) return null;
+  const built = processingInput(detail, { recs: data.recs, src: data.src, engine: data.engine }, chain, progress, closureTranscriber() !== null);
+  if (!built) return null;
+  const view = processingView(built.input);
+  const primary = async () => {
+    setBusy(true);
+    try {
+      await startClosure(detail, built.recording, built.input.transcript !== null);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <MinutesProcessingView view={view} busy={busy} onPrimary={() => void primary()} onCancel={() => void cancelClosure(meetingId)} />;
+}
+
+/**
+ * Bloc de clôture sous l'en-tête de la réunion (D-300) : réunion tenue et enregistrée, transcription à faire. Le clic lance la
+ * chaîne et ouvre l'onglet « Compte rendu », où l'avancement se suit. Rien d'autre n'est montré ici.
+ */
+export function ClosurePrompt({ detail, onFollow }: { detail: MeetingDetail; onFollow: () => void }) {
+  const chain = useClosureState(detail.meeting.id);
+  const data = useClosureData(detail);
+  if (detail.category !== 'done' || !data.recs) return null;
+  const built = processingInput(detail, { recs: data.recs, src: data.src, engine: data.engine }, chain, null, closureTranscriber() !== null);
+  if (!built) return null;
+  const view = processingView(built.input);
+  if (view.primary?.action !== 'start') return null;
+  return (
+    <div className="banner meetings-banner-info minutes-processing-prompt" role="status" data-closure-prompt>
+      <strong>Réunion enregistrée.</strong> {START_NOTE}{' '}
+      <Button
+        size="sm"
+        variant="primary"
+        onClick={() => {
+          void startClosure(detail, built.recording, false);
+          onFollow();
+        }}
+      >
+        {START_LABEL}
+      </Button>
+    </div>
+  );
+}
