@@ -66,7 +66,7 @@ n’enregistre rien.
 
 - **Modalité et lien d’accès** : la modalité (« Non précisé » si elle n’a pas été donnée) et l’hôte du lien.
   **Ouvrir le lien** demande d’abord votre confirmation (Project OS montre l’adresse exacte) ; **Copier le lien** le
-  copie, puis vide le presse-papiers après quelques secondes (le lien peut porter le code de la réunion) : collez-le
+  copie, puis vide le presse-papiers au bout d’une minute (le lien peut porter le code de la réunion) : collez-le
   aussitôt. **Modifier la modalité et le lien** puis **Enregistrer**. À distance ou en hybride : « La séance se tient dans
   l’outil du lien ; Project OS capte le micro de ce poste. » Le lien n’est jamais repris au compte rendu ni montré à
   l’écran public ; le Journal dit seulement que le lien a été posé, changé ou retiré, jamais son texte.
