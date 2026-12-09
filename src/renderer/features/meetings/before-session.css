@@ -1,0 +1,18 @@
+/* « Avant la séance » et modalité de la réunion (mandat D-288, r3-avant) — feuille nouvelle de la tranche, jetons de styles.css
+   seulement, aucune couleur en dur ; classes préfixées « before-session ». */
+.before-session { display: grid; gap: 6px; }
+.before-session h4 { margin: 10px 0 2px; }
+.before-session-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.before-session-access { display: grid; gap: 4px; }
+.before-session-access p { margin: 0; }
+.before-session-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-width: 520px; }
+.before-session-fields input, .before-session-fields select { width: 100%; }
+.before-session-problem { color: var(--danger); margin: 0; }
+.before-session-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.before-session .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.meetings-console-access { margin: 0 0 8px; }
+/* Notes privées de l'animateur (RD-2g, D-299) : zone à part, bordure pointillée, distincte des notes du compte rendu. */
+.meetings-private { display: grid; gap: 4px; margin-top: 8px; padding: 8px 10px; border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); }
+.meetings-private p { margin: 0; }
+.meetings-private-label { font-weight: 600; }
+.meetings-private textarea { width: 100%; }
