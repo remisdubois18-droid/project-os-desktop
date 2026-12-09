@@ -86,6 +86,9 @@ export function delegatesAt(def: MethodDefinition, roleKey: string, assigned: Re
   }));
 }
 
+/** Jour écrit « 19/12 », ou en entier si l'année diffère de celle de référence (`null` : en entier). Aide unique (j4b). */
+export const shortDay = (day: string, refYear: string | null): string => (refYear !== null && day.slice(0, 4) === refYear ? formatDateFr(day).slice(0, 5) : formatDateFr(day));
+
 /** « du 10/12 au 20/12 » ; années différentes : dates écrites en entier. */
 export function absencePeriodText(a: Pick<ProjectRoleAbsence, 'from' | 'to'>): string {
   const short = (d: string) => formatDateFr(d).slice(0, 5);

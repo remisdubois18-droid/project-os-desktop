@@ -93,6 +93,8 @@ describe('encart « Visas » : rôle au moment du visa (D-298), délégation (D-
   it('formulaire d’inscription : champ « Date du visa reçu », aujourd’hui par défaut ; refus dit dans le formulaire resté ouvert', () => {
     const draft = emptyVisaDraft(undefined, '2026-12-21');
     expect(draft.receivedOn).toBe('2026-12-21');
+    // Changement d'un visa reçu daté du 19/12 : la date proposée est aujourd'hui, jamais reprise sans être saisie (relecture j4b, M1).
+    expect(emptyVisaDraft(luc(), '2026-12-22').receivedOn).toBe('2026-12-22');
     const open = list(reviewer({ id: 'r-luc', canInscribe: true }));
     const h = html({ list: open, mode: { kind: 'visa', action: 'inscribe', reviewerId: 'r-luc', draft } });
     expect(h).toContain('id="visa-received-on-label"');

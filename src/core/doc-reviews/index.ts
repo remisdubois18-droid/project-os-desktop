@@ -16,7 +16,7 @@
  * changement, source exigée pour un visa reçu, bornes des textes, relecteurs nommés (homonyme d'un compte actif refusé).
  */
 import { formatDateFr, isIsoDate } from '../domain/dates';
-import { absencePeriodText } from '../domain/role-absence';
+import { absencePeriodText, shortDay } from '../domain/role-absence';
 import { sameName } from '../domain/workcal-resolve';
 
 /** Mots du visa (réponse à la Q5), sur le modèle des décisions de jalon, **sans dérogation**. */
@@ -305,14 +305,12 @@ export interface VisaStanding {
 export const STANDING_ENTRIES_MAX = 50;
 
 /** « rôle » ou « rôles », sans le nombre (jamais « (s) »). */
-const roleWord = (n: number): string => (n > 1 ? 'rôles' : 'rôle');
+export const roleWord = (n: number): string => (n > 1 ? 'rôles' : 'rôle');
 const quoted = (labels: readonly string[]): string => labels.map((l) => `« ${l} »`).join(', ');
 
 /** « par délégation de Marie Martin (« Responsable du budget »), absence du 10/12 au 20/12 » (textes neutres, sans genre). */
 export const delegationText = (d: VisaStanding['delegations'][number]): string => `par délégation de ${d.holder} (« ${d.label} »), absence ${absencePeriodText(d)}`;
 
-/** Jour écrit « 19/12 », ou en entier si l'année diffère de celle de référence. */
-const shortDay = (day: string, refYear: string | null): string => (refYear !== null && day.slice(0, 4) === refYear ? formatDateFr(day).slice(0, 5) : formatDateFr(day));
 
 /** « visa du 19/12, inscrit le 21/12 » : les deux dates d'un visa reçu daté (D-301) ; `inscribedOn` : jour local de l'inscription. */
 export function receivedDatesText(receivedOn: string, inscribedOn: string | null): string {

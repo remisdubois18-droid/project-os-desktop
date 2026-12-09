@@ -518,7 +518,9 @@ relecteur, l’encart dit le rôle à côté de son visa, y compris dans les cir
 D-288, tranche j4b ; D-298) : sur un visa donné, c’est le rôle que la personne tenait **le jour du visa**, gardé avec le visa
 (« rôle « RSSI » au moment du visa ») ; par délégation, il dit aussi pour qui et pendant quelle absence (« rôle « Suppléant » au
 moment du visa ; par délégation de Marie Martin (« Responsable du budget »), absence du 10/12 au 20/12 »). Ce texte ne change
-plus si le rôle passe ensuite à une autre personne. Un visa donné avant cette version, sans ce relevé, dit le rôle d’aujourd’hui
+plus si le rôle passe ensuite à une autre personne. Limites : pour un visa reçu daté d’un jour passé, la délégation est lue au jour
+du visa, mais les rôles dits sont ceux tenus le jour de l’inscription (Project OS ne garde pas l’historique des attributions) ; si
+votre compte ne lit pas les étapes du projet, aucun rôle n’est gardé avec le visa, qui se lira ensuite avec le rôle d’aujourd’hui. Un visa donné avant cette version, sans ce relevé, dit le rôle d’aujourd’hui
 et l’écrit comme tel (« rôle d’aujourd’hui : « RSSI » ») ; un relecteur qui n’a pas encore donné son visa : son rôle
 d’aujourd’hui (« rôle « RSSI » »). Rien n’est dit si la personne ne tenait aucun rôle de la méthode. Si les rôles du projet ou
 une absence changent pendant que l’encart est ouvert, le visa est refusé (« rouvrez la fiche du document et recommencez »).
