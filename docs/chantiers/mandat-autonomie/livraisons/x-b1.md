@@ -19,11 +19,11 @@ manquent ou diffèrent (projet, document, version, état), sans ouvrir l'explora
 
 | Ligne | Preuve |
 |---|---|
-| EXT-B1, trois classes, trois états (`missing`, `altered`, `unverified`) | unitaire `tests/unit/mandat-x-b1-diagnostic.test.ts` (9) ; intégration `tests/integration/mandat-x-b1-restauration.test.ts` (11) ; écran `tests/unit-web/mandat-x-b1-ecran.test.ts` (8) |
+| EXT-B1, trois classes, trois états (`missing`, `altered`, `unverified`) | unitaire `tests/unit/mandat-x-b1-diagnostic.test.ts` (12) ; intégration `tests/integration/mandat-x-b1-restauration.test.ts` (14) ; écran `tests/unit-web/mandat-x-b1-ecran.test.ts` (9) |
 | EXT-B1, borne 50 et total, tri, libellés sans chemin ni identifiant | unitaire ; intégration (52 pièces manquantes) ; écran (« … et 13 autres », « … et 1 autre ») |
 | EXT-B1, annulation pendant le diagnostic : rien ne reste | intégration (phase « Contrôle des pièces du dossier partagé » observée, puis `CANCELLED`, ni cible ni dossier parent créé ni préparation laissée, aucun réglage écrit) |
 | EXT-B1, non-régressions : copie refusée, dossier proposé injoignable refusé | intégration (rien de créé) ; e2e (« Comme copie » désactivé) |
-| EXT-B5, PV visé rouvert après restauration | e2e `tests/e2e/mandat-x-b1-pv-vise-restaure.spec.ts`, sur l'application construite : PV v2 visé « Favorable » ; sauvegarde chiffrée ; plan de câblage retiré du partage ; poste neuf (mot de passe, « À l'identique », dossier choisi) ; écran : 0 / 2 / 1 et la ligne « École des Tilleuls — Plan de câblage (DOC-2), version 1 : introuvable » ; liste nommée et focalisable ; PV relu dans Project OS (contenu de la version 2, « Version 2 », visa de Marie Martin « Favorable » sur la version 2, source) ; application relancée : l'espace se rouvre, PV et visa présents ; partage renommé : « Le fichier de la version 2 est introuvable dans le dossier des documents, qui est injoignable » ; rétabli : relu |
+| EXT-B5, PV visé rouvert après restauration | e2e `tests/e2e/mandat-x-b1-pv-vise-restaure.spec.ts`, sur l'application construite : PV **généré** depuis un modèle publié puis régénéré en v2, visé « Favorable » ; sauvegarde chiffrée ; plan de câblage retiré du partage ; poste neuf (mot de passe, « À l'identique », dossier choisi) ; écran : 0 / 3 / 1 et la ligne « École des Tilleuls — Plan de câblage (N-2), version 1 : introuvable » ; liste nommée et focalisable ; PV relu dans Project OS (contenu de la version 2, « Version 2 », visa de Marie Martin « Favorable » sur la version 2, source) ; application relancée : l'espace se rouvre, PV et visa présents ; partage renommé : « Le fichier de la version 2 est introuvable dans le dossier des documents, qui est injoignable » ; rétabli : relu |
 | EXT-B5, « compte limité » | **non couvert** : hors V1 (D-291 Q25, pas de comptes) |
 | EXT-B6 | `docs/guide/02-espace-sauvegarde.md`, § Restaurer seulement |
 | EXT-B4 | étude ci-dessous, aucun code |
@@ -142,6 +142,75 @@ Un agent en lecture seule a relu le code et la consigne, sans mes conclusions. A
   titre (`h3`, sous le `h2` du `Modal`) et la liste un nom accessible.
 - **Mineur 8.** L'import transitif est écrit plus haut, à « Règles ».
 
+## Relance 1 (moment C de la coordination)
+
+Consigne : `docs/chantiers/mandat-autonomie/consignes/x-b1-relance1.md` (révision `8f686d8fa`). Point de départ : `abfaf5646`.
+
+- **R1, une seule règle.** Fait.
+  - Le chemin d'une pièce vient de `resolveDocumentPath`, après `attachDocumentsFolder` ; le rattachement d'avant est remis.
+  - L'état d'une pièce : `lstatOrNull` pour les dossiers en chemin, `fileStateOf` pour la pièce. `provesAbsence` et `whyNotHeld` sont
+    retirés.
+  - `hasTable` et `columnsOf` sont retirés sans être importés (`columnsOf` n'est pas exportée et `integrity.ts` est en lecture seule).
+    Les libellés ne sont lus que des tables dont `requiredFiles` a rendu des pièces, où `items`, `projects` et
+    `document_templates.name` existent toujours (voir « Passages »).
+  - Point d'injection des essais : `lstatPath` est retiré ; l'accès refusé est simulé sur `node:fs`.
+  - Mutation « rattachement d'avant non remis » : aucun essai ne rougit. La base de la préparation est fermée juste après le calcul,
+    donc l'effet n'est pas observable. Non éprouvé, écrit ici.
+- **R2, consigne juste pour « non vérifiée ».** Fait.
+  - Écran : `diagnosticAdvice` rend « Rétablissez l’accès au dossier partagé : les pièces non vérifiées n’ont pas pu être lues. »,
+    la phrase d'avant, ou les deux.
+  - Guide 02 mis à jour.
+  - Essais : un cas d'écran (dont « même PC, lecteur déconnecté : pas de “Demandez au responsable” ») et un cas d'intégration
+    (introuvable et non vérifiée ensemble, deux comptes rendus).
+  - Mutation « toujours la phrase de restauration » : 1 rouge.
+- **R3, ne pas bloquer le processus principal.** Fait.
+  - `DiagnosticControl.pause` est appelée toutes les 16 pièces (`DIAGNOSTIC_PAUSE_EVERY`) ; `archive.ts` passe `yieldToLoop`.
+  - Unitaire : une annulation posée pendant la première pause est vue à la pièce suivante.
+  - Intégration : 60 pièces introuvables ; l'annulation est confiée à la boucle d'événements (`setImmediate`) et arrête le contrôle
+    avant sa fin (`CANCELLED`, rien créé).
+  - Mutation « `pause` non passée » : 1 rouge (59 pièces examinées après la demande, contre moins de 59 attendues). La première
+    version de l'essai ne rougissait pas ; elle a été corrigée.
+- **R4, la taille d'abord.** Fait, par `fileStateOf` : une autre taille donne « autre contenu » sans lire le fichier.
+  - Essais : un cas d'intégration (pièce d'une autre taille jamais lue, l'autre si), plus un unitaire (même taille, l'empreinte
+    tranche).
+  - La limite « progression pièce par pièce » est écrite.
+  - Mutation « taille ignorée » : 2 rouges.
+- **R5, lien ou objet qui n'est pas un fichier.** Fait : un lien ou une jonction en chemin, ou une pièce qui est un lien ou autre
+  chose qu'un fichier, donne « non vérifiée ». Choix i, à confirmer.
+  - Essai unitaire avec de vrais liens symboliques.
+  - Mutations « lien en chemin vaut introuvable » et « inaccessible vaut introuvable » : 1 rouge chacune.
+- **R6, e2e.** Fait.
+  - Le badge « joignable » est visé par son texte exact, et « dossier injoignable » est absent.
+  - Le PV est **généré** depuis un modèle publié (chemin de `documents-dossier-poste-neuf`), puis régénéré en version 2 après
+    l'inscription de la décision dans le projet. Le visa « Favorable » est inscrit sur la version 2 par la fiche, comme avant.
+  - L'écran dit 0 / 3 / 1 : le modèle est aussi une pièce du partage.
+- **R7, note.** Fait.
+  - Étude EXT-B4 : les brouillons de modèle ne sont pas immuables, et leurs effets sur « toutes présentes » sont dits ; la date se
+    calcule à la restauration, sans toucher au manifeste.
+  - Sections « Passages demandés à la coordination » (CONTRACTS § 8, registre CH-344) et « Points ouverts, hors tranche » (même PC,
+    sauvegarde sans liste exclue).
+  - Phrase du guide sur le dossier déjà réglé mais injoignable : **gardée**. Elle décrit le comportement d'aujourd'hui, vérifié par
+    l'essai d'intégration, et ne promet rien d'autre ; le dossier indiqué à la restauration reste refusé (Q9 inchangée).
+- **R8, détails.** Fait.
+  - `index.ts` : `documents: r.documents` (toujours défini par `restoreArchive`) ; le champ reste facultatif dans le contrat pour un
+    ancien producteur.
+  - `listId` retiré.
+  - Repli « Modèle sans titre ».
+  - Coupure de ligne du guide supprimée.
+
+Vérifications de la relance (Linux, historique complet, `990da057` présent) :
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run tests/unit/` | 771 fichiers verts, 2 ignorés ; 11 417 essais passés, 49 ignorés |
+| `npx vitest run tests/unit-web/` | 506 fichiers ; 5 091 passés |
+| `npx vitest run tests/integration/` | 1 066 fichiers verts, 4 ignorés ; 10 287 passés, 2 échecs attendus, 81 ignorés ; aucun échec |
+| `node scripts/build.mjs`, puis les 12 e2e (le mien et les 11 voisins du § 5) | 16 sur 16 (1,6 min) |
+| `npm run typecheck` | conforme (code de sortie 0) |
+| `npm run lint:boundaries` | « Frontières d’architecture : conformes. » |
+| `npm run lint:overlaps` | « Verdict : aucun chevauchement trouvé » |
+| `node docs/guide/verifier-guide.mjs` | 3 erreurs, toutes dans `04-projets-vues.md`, identiques à la base. Ce relevé est fait sans le dossier `test-results/screens` qu'ont laissé mes e2e ; avec lui, le vérificateur ajoute des captures « plus produites », sans rapport avec la tranche |
+
 ## Choix de la session, à confirmer
 
 a. **Diagnostic informatif seulement** (lecture de la coordination) : il ne refuse rien et ne change rien à ce qui est restauré.
@@ -245,4 +314,6 @@ Aucune question nouvelle. Q9 reste ouverte : restaurer quand le partage est indi
 - `f39b324172a3889b5ca1039394d7b2b01087ad69` : contrat, calcul, appel dans `restoreArchive`, gestionnaire, écran, essais.
 - `de1899cf61a10ec89a285b9d93a2e7451ff810ae` : guide 02, § Restaurer.
 - `31f687ad0a4e11bc8e7230d626767b253f28f499` : reprise de la relecture (dossier injoignable, accès refusé, essais d'écran).
+- `534bea8041ef68df51d31cf10490d20261878897` : relance 1, code et essais (R1 à R6, R8).
+- Commits suivants : note de la relance 1 (R7 et résultats) ; le hash de la tête est donné dans le compte rendu.
 - Commits de cette note : brouillon, puis résultats complétés (le hash de la tête est donné dans le compte rendu de la session).
