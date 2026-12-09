@@ -1,5 +1,6 @@
 /* « Avant la séance » et modalité de la réunion (mandat D-288, r3-avant) — feuille nouvelle de la tranche, jetons de styles.css
-   seulement, aucune couleur en dur ; classes préfixées « before-session ». */
+   seulement, aucune couleur en dur ; classes préfixées « before-session », « meetings-private » (notes privées) et « meetings-console-access »
+   (ligne de la console) ; « before-session-list » sert aussi à l'encart du module « recordings » (`MeetingPreparationChecks.tsx`). */
 .before-session { display: grid; gap: 6px; }
 .before-session h4 { margin: 10px 0 2px; }
 .before-session-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
