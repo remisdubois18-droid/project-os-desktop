@@ -17,12 +17,26 @@ import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/document
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-const hooks = vi.hoisted(() => ({ unreadable: new Set<string>(), onHash: null as null | ((path: string) => Promise<void>) }));
+const hooks = vi.hoisted(() => ({
+  unreadable: new Set<string>(),
+  onHash: null as null | ((path: string) => Promise<void>),
+  hashed: [] as string[],
+  onLstat: null as null | ((path: string) => void),
+}));
+vi.mock('node:fs', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:fs')>();
+  const lstatSync = ((path: string, ...rest: unknown[]) => {
+    hooks.onLstat?.(String(path));
+    return (real.lstatSync as (...a: unknown[]) => unknown)(path, ...rest);
+  }) as typeof real.lstatSync;
+  return { ...real, default: { ...real, lstatSync }, lstatSync };
+});
 vi.mock('../../src/backend/util/hash', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/backend/util/hash')>();
   return {
     ...real,
     sha256File: async (path: string) => {
+      hooks.hashed.push(path);
       if (hooks.onHash) await hooks.onHash(path);
       if (hooks.unreadable.has(path)) throw Object.assign(new Error(`EIO: i/o error, read '${path}'`), { code: 'EIO' });
       return real.sha256File(path);
@@ -81,6 +95,8 @@ beforeEach(() => {
   mkdirSync(shared, { recursive: true });
   hooks.unreadable.clear();
   hooks.onHash = null;
+  hooks.hashed = [];
+  hooks.onLstat = null;
 });
 afterEach(() => env.cleanup());
 
@@ -113,6 +129,50 @@ describe('x-b1 — diagnostic des pièces à la restauration', () => {
     expect(r.documents).toMatchObject({ present: 2, problems: 1, altered: 1 });
     expect(r.documents!.list[0]).toMatchObject({ title: 'Plan de câblage', state: 'altered' });
   });
+
+  it('la taille d’abord : une pièce d’une autre taille est « autre contenu » sans être lue', async () => {
+    await origin(['PV de recette', 'Plan de câblage']);
+    const plan = files.get('Plan de câblage')!;
+    writeFileSync(plan, 'contenu remplacé, plus court');
+    const r = await newStation().call('backup.restore', { path: archive, password: PASSWORD, directory: join(env.root, 'restauree'), documentsFolderPath: shared });
+    expect(r.documents).toMatchObject({ present: 2, altered: 1 });
+    expect(hooks.hashed).not.toContain(plan);
+    expect(hooks.hashed).toContain(files.get('PV de recette')!);
+  });
+
+  it('pièces introuvables et non vérifiées ensemble : les deux comptes sont rendus (deux conduites à l’écran)', async () => {
+    await origin(['PV de recette', 'Plan de câblage']);
+    rmSync(files.get('PV de recette')!);
+    hooks.unreadable.add(files.get('Plan de câblage')!);
+    const r = await newStation().call('backup.restore', { path: archive, password: PASSWORD, directory: join(env.root, 'restauree'), documentsFolderPath: shared });
+    expect(r.documents).toMatchObject({ present: 1, problems: 2, missing: 1, unverified: 1 });
+  });
+
+  it('la boucle rend la main : une annulation demandée pendant le contrôle de pièces introuvables arrête la boucle avant sa fin', async () => {
+    const titles = Array.from({ length: 60 }, (_, i) => `Fiche ${String(i + 1).padStart(2, '0')}`);
+    await origin(titles);
+    for (const t of titles) rmSync(files.get(t)!);
+    const station = newStation();
+    const target = join(env.root, 'restauree');
+    const pieces = new Set([...files.values()]);
+    let asked = false;
+    let afterAsk = 0;
+    hooks.onLstat = (path) => {
+      if (!pieces.has(path)) return;
+      if (asked) {
+        afterAsk++;
+        return;
+      }
+      asked = true;
+      // Demande d'annulation confiée à la boucle d'événements : elle n'arrive que si le contrôle des pièces rend la main.
+      setImmediate(() => void station.call('backup.cancel', {}));
+    };
+    const e = await failure(station.call('backup.restore', { path: archive, password: PASSWORD, directory: target, documentsFolderPath: shared }));
+    expect(e?.code).toBe('CANCELLED');
+    expect(asked).toBe(true);
+    expect(afterAsk).toBeLessThan(titles.length - 1);
+    expect(existsSync(target)).toBe(false);
+  }, 120_000);
 
   it('panne 3 : une pièce illisible est « non vérifiée » et la restauration réussit quand même', async () => {
     await origin(['PV de recette', 'Plan de câblage']);

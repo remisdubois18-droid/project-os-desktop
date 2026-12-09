@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { RestoreResult, RestoredDocumentsDiagnostic, SharedDocumentProblem } from '../../src/core/contracts/api/backup';
 import { RestoredWorkspace } from '../../src/renderer/features/backup/RestoreBackupDialog';
-import { RestoreDiagnostic, diagnosticLines, problemLine } from '../../src/renderer/features/backup/RestoreDiagnostic';
+import { MISSING_ADVICE, RestoreDiagnostic, UNVERIFIED_ADVICE, diagnosticAdvice, diagnosticLines, problemLine } from '../../src/renderer/features/backup/RestoreDiagnostic';
 
 const pv: SharedDocumentProblem = { kind: 'document', project: 'École des Tilleuls', reference: 'PV-1', title: 'PV de recette', version: 2, state: 'missing' };
 const plan: SharedDocumentProblem = { kind: 'document', project: 'École des Tilleuls', reference: 'PL-1', title: 'Plan de câblage', version: 3, state: 'altered' };
@@ -47,6 +47,18 @@ describe('x-b1 — écran « Espace restauré »', () => {
   it('l’état « non vérifiée » est dit', () => {
     expect(problemLine(cr)).toBe('Groupe scolaire des Arbres — Compte rendu (CR-1), version 1 : non vérifiée, lecture impossible');
     expect(problemLine({ kind: 'template', project: null, reference: null, title: 'Modèle de PV', version: 1, state: 'missing' })).toBe('Modèle « Modèle de PV », version 1 : introuvable');
+  });
+
+  it('conduite juste : non vérifiées, rétablir l’accès ; manquantes ou autre contenu, demander la restauration ; les deux, les deux phrases', () => {
+    const z = { restored: 0, present: 0, problems: 0, missing: 0, altered: 0, unverified: 0, list: [], total: 0 };
+    expect(diagnosticAdvice({ ...z, problems: 14, unverified: 14, list: [cr], total: 14 })).toEqual([UNVERIFIED_ADVICE]);
+    expect(diagnosticAdvice({ ...z, problems: 1, altered: 1, list: [plan], total: 1 })).toEqual([MISSING_ADVICE]);
+    expect(diagnosticAdvice({ ...z, problems: 2, missing: 1, unverified: 1, list: [pv, cr], total: 2 })).toEqual([UNVERIFIED_ADVICE, MISSING_ADVICE]);
+    expect(UNVERIFIED_ADVICE).toBe('Rétablissez l’accès au dossier partagé : les pièces non vérifiées n’ont pas pu être lues.');
+    // Même PC, lecteur déconnecté : l'écran ne demande pas de restaurer des pièces probablement intactes.
+    const html = text(render({ ...z, present: 0, problems: 1, unverified: 1, list: [cr], total: 1 }));
+    expect(html).toContain('Rétablissez l’accès au dossier partagé');
+    expect(html).not.toContain('Demandez au responsable');
   });
 
   it('pluriels : une pièce, zéro pièce', () => {
