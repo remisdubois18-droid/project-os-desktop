@@ -25,7 +25,7 @@ import {
   resetClosureStates,
   runClosure,
   START_LABEL,
-  START_NOTE,
+  startNote,
   TRANSCRIBER_MISSING,
   type ChainState,
   type ClosureTranscriber,
@@ -90,7 +90,12 @@ describe('RD-3a — bloc « Préparer le compte rendu » : chaque état', () => 
     expect(text(v, 'marks')).toBe('après la transcription');
     expect(text(v, 'draft')).toBe(`tiré de vos notes à ${localClock('2026-12-08T10:45:00.000Z')}`);
     expect(v.primary).toEqual({ action: 'start', label: START_LABEL });
-    expect(v.note).toBe(START_NOTE);
+    expect(v.note).toBe(startNote(false));
+    expect(v.note).toContain('Rien n’est lancé sans ce clic.');
+    expect(v.note).toContain('Enregistrez d’abord vos corrections en cours.');
+    expect(v.note).not.toContain('Le texte parlé');
+    // Le choix n'est dit que s'il change (« Mes notes » ou aucun choix).
+    expect(processingView(base({ switchesChoice: true })).note).toContain('Le choix « Le texte parlé » est pris pour cette réunion.');
     expect(v.cancel).toBe(false);
   });
 
@@ -106,11 +111,21 @@ describe('RD-3a — bloc « Préparer le compte rendu » : chaque état', () => 
     expect(d.cancel).toBe(false);
   });
 
-  it('terminé : repères et brouillon régénéré, corrections gardées, plus aucun geste', () => {
-    const v = processingView(base({ chain: { phase: 'done', at: '2026-12-08T11:02:00.000Z' }, transcript: { version: 1 }, marks: { marked: 3, total: 4, bySession: 3 } }));
+  it('terminé : repères et brouillon régénéré, dit d’après le brouillon relu, corrections gardées, plus aucun geste', () => {
+    const at = '2026-12-08T11:02:00.000Z';
+    const v = processingView(base({ chain: { phase: 'done', at }, transcript: { version: 1 }, marks: { marked: 3, total: 4, bySession: 3 }, draft: { generatedAt: at, spoken: true } }));
     expect(text(v, 'marks')).toBe('3 points sur 4 ont un repère (3 posés par la séance).');
-    expect(text(v, 'draft')).toBe(`régénéré avec le texte parlé à ${localClock('2026-12-08T11:02:00.000Z')} ; vos corrections enregistrées sont gardées`);
+    expect(text(v, 'draft')).toBe(`régénéré à ${localClock(at)}, avec le texte parlé ; vos corrections enregistrées sont gardées`);
     expect(v.primary).toBeNull();
+    // Choix IA gardé ou texte parlé non repris : jamais « avec le texte parlé ».
+    const ia = processingView(base({ chain: { phase: 'done', at }, transcript: { version: 1 }, draft: { generatedAt: at, spoken: false } }));
+    expect(text(ia, 'draft')).toBe(`régénéré à ${localClock(at)}, sans texte parlé ; vos corrections enregistrées sont gardées`);
+    // Un changement fait ensuite (brouillon régénéré, données changées) n'est pas masqué par « terminé ».
+    const later = processingView(base({ chain: { phase: 'done', at }, transcript: { version: 1 }, draft: { generatedAt: '2026-12-08T11:30:00.000Z', spoken: false } }));
+    expect(text(later, 'draft')).toBe(`tiré de vos notes à ${localClock('2026-12-08T11:30:00.000Z')}`);
+    expect(later.primary?.label).toBe(DRAFT_ONLY_LABEL);
+    const changed = processingView(base({ chain: { phase: 'done', at }, transcript: { version: 1 }, draft: { generatedAt: at, spoken: true, sourceChanged: true } }));
+    expect(text(changed, 'draft')).toBe(`tiré du texte parlé à ${localClock(at)}`);
   });
 
   it('interrompu (application fermée) : « interrompue », « Relancer » ; rien n’est relancé seul', () => {
