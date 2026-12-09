@@ -36,11 +36,12 @@ export function decisionWhy(input: DecisionWhyInput): string[] {
 }
 
 /**
- * Motif de la fenêtre « Décider le point « … »… » : approbation réservée et prérequis du point (`kinds` : `pointKinds(p)`). Un point
- * « pour information » n'est jamais arrêté par ses prérequis (le noyau le dit validable) : ils ne sont pas cités comme motif.
+ * Motif de la fenêtre « Décider le point « … »… » : approbation réservée et prérequis du point (`kinds` : `pointKinds(p)`). Les
+ * prérequis ne sont cités que s'ils arrêtent le point, selon l'aperçu du noyau (`canApprove`, toujours vrai pour un point « pour
+ * information ») : aucune seconde règle (CH-12).
  */
-export const pointWhy = (p: Pick<PointOverview, 'level' | 'checks' | 'approval'>, kinds: readonly MilestoneDecisionKind[]): string[] =>
-  decisionWhy({ kinds, checks: p.level === 'info' ? [] : p.checks, approval: p.approval });
+export const pointWhy = (p: Pick<PointOverview, 'canApprove' | 'checks' | 'approval'>, kinds: readonly MilestoneDecisionKind[]): string[] =>
+  decisionWhy({ kinds, checks: p.canApprove ? [] : p.checks, approval: p.approval });
 
 /** Motif de la fenêtre « Décider le jalon… » : approbation réservée, prérequis et points obligatoires non décidés (`kinds` : `exitKinds(o)`). */
 export const exitWhy = (o: Pick<PhaseOverview, 'checks' | 'missingPoints' | 'approval'>, kinds: readonly MilestoneDecisionKind[]): string[] =>
