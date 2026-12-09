@@ -83,17 +83,18 @@ const range = (segments: readonly Timed[], first: number, last: number): Passage
 
 /** Passages qui touchent la fenêtre `[ms - w, ms + w]` ; `null` si aucun, ou si le texte n'a aucun repère de temps. */
 export function passageAround(segments: readonly Timed[], ms: number, windowMs: number = PASSAGE_WINDOW_MS): PassageRange | null {
-  if (!segments.some((s) => s.endMs > s.startMs)) return null;
+  if (!textHasTimings(segments)) return null;
   const hit = segments.flatMap((s, i) => (s.endMs >= ms - windowMs && s.startMs <= ms + windowMs ? [i] : []));
   return hit.length ? range(segments, hit[0]!, hit.at(-1)!) : null;
 }
 
 /**
- * Vrai si un des passages de la plage a une durée (repères de temps) ; un texte importé sans horodatage n'en a aucune : jamais
- * d'instant dit pour lui (relance 1, R5).
+ * Texte avec repères de temps : au moins un passage a une durée. Même règle que `MinutesSourceRecording.hasTimings` (écrite par le
+ * service des réunions, `minutesSource` ; passage demandé pour qu'il la lise ici) ; un passage de durée nulle d'un texte horodaté
+ * garde son instant. Texte importé sans horodatage : jamais d'instant dit (relance 1, R5 ; relance 2, R3).
  */
-export function rangeHasTiming(segments: readonly Timed[], r: PassageRange): boolean {
-  return segments.slice(r.first, r.last + 1).some((s) => s.endMs > s.startMs);
+export function textHasTimings(segments: readonly Timed[]): boolean {
+  return segments.some((s) => s.endMs > s.startMs);
 }
 
 /** Texte comparé : minuscules, lettres et chiffres seulement, un espace entre les mots. */
