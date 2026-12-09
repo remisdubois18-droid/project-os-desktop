@@ -60,13 +60,22 @@ export function absenceState(absence: ProjectRoleAbsence, holding: RoleHolding |
   return 'current';
 }
 
+/**
+ * Délégataires prévus d'UN jalon pour le rôle (M1, aide unique, j4b relance 1) : ses `delegateRoles` s'il est à approbation réservée et
+ * que le rôle en est le décideur, sans le rôle lui-même ni doublon ; aucun sinon. Lue par `plannedDelegateRoles` (absence, j4a) et par
+ * la preuve au jalon (`visaDelegateRoles`, j4b).
+ */
+export function milestoneDelegateRoles(m: Pick<PointModel, 'approval' | 'deciderRole' | 'delegateRoles'> | null | undefined, roleKey: string): string[] {
+  if (m?.approval !== 'reserved' || m.deciderRole !== roleKey) return [];
+  return [...new Set((m.delegateRoles ?? []).filter((k) => k !== roleKey))];
+}
+
 /** Rôles délégataires prévus par la méthode pour le rôle (M1), dans l'ordre de la méthode, sans doublon. */
 export function plannedDelegateRoles(def: MethodDefinition, roleKey: string): string[] {
   const model = interpretMethod(def);
   const out: string[] = [];
   const add = (m: PointModel | null) => {
-    if (m?.approval !== 'reserved' || m.deciderRole !== roleKey) return;
-    for (const key of m.delegateRoles ?? []) if (key !== roleKey && !out.includes(key)) out.push(key);
+    for (const key of milestoneDelegateRoles(m, roleKey)) if (!out.includes(key)) out.push(key);
   };
   for (const phase of model.phases) {
     add(phase.exit);
@@ -86,10 +95,14 @@ export function delegatesAt(def: MethodDefinition, roleKey: string, assigned: Re
   }));
 }
 
+/** Jour écrit « 19/12 », ou en entier si l'année diffère de celle de référence (`null` : en entier). Aide unique (j4b). */
+export const shortDay = (day: string, refYear: string | null): string => (refYear !== null && day.slice(0, 4) === refYear ? formatDateFr(day).slice(0, 5) : formatDateFr(day));
+
 /** « du 10/12 au 20/12 » ; années différentes : dates écrites en entier. */
 export function absencePeriodText(a: Pick<ProjectRoleAbsence, 'from' | 'to'>): string {
-  const short = (d: string) => formatDateFr(d).slice(0, 5);
-  return a.from.slice(0, 4) === a.to.slice(0, 4) ? `du ${short(a.from)} au ${short(a.to)}` : `du ${formatDateFr(a.from)} au ${formatDateFr(a.to)}`;
+  // Même année : « jj/mm » ; sinon dates entières (aide `shortDay`, j4b relance 1).
+  const year = a.from.slice(0, 4) === a.to.slice(0, 4) ? a.from.slice(0, 4) : null;
+  return `du ${shortDay(a.from, year)} au ${shortDay(a.to, year)}`;
 }
 
 const delegateWords = (d: { label: string; person: string | null }) => (d.person ? `${d.person} (« ${d.label} »)` : `« ${d.label} » (non attribué)`);
@@ -101,9 +114,12 @@ export function delegatesText(delegates: readonly { label: string; person: strin
     : `${delegates.length > 1 ? 'délégataires prévus' : 'délégataire prévu'} : ${delegates.map(delegateWords).join(', ')}`;
 }
 
-/** Ligne d'une absence : « Marie Martin absente du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant ») ». L'état est dit à part. */
+/**
+ * Ligne d'une absence : « absence de Marie Martin du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant ») ». L'état est dit
+ * à part. Texte neutre (j4b, question de j4a sur le genre) : « absence de … », jamais « absente ».
+ */
 export function absenceLineText(a: ProjectRoleAbsence): string {
-  return `${a.holder.person} absente ${absencePeriodText(a)} — ${delegatesText(a.delegates)}`;
+  return `absence de ${a.holder.person} ${absencePeriodText(a)} — ${delegatesText(a.delegates)}`;
 }
 
 /** État d'une absence en toutes lettres, dit une seule fois devant la ligne. */
@@ -117,9 +133,9 @@ export function absenceHistoryText(roleLabel: string, a: ProjectRoleAbsence, kin
   return kind === 'withdrawn' ? `${base} retirée` : base;
 }
 
-/** Note d'approbation d'un jalon réservé pendant l'absence du titulaire. */
+/** Note d'approbation d'un jalon réservé pendant l'absence du titulaire (texte neutre, j4b : « Absence de … du … au … »). */
 export function holderAbsenceText(h: NonNullable<MilestoneApprovalView['holderAbsence']>): string {
-  const start = `${h.holder} est absente ${absencePeriodText(h)} : `;
+  const start = `Absence de ${h.holder} ${absencePeriodText(h)} : `;
   // Délégataires de CE jalon : un autre jalon du même rôle peut en prévoir (la phrase ne parle donc pas du rôle).
   if (h.delegates.length === 0) return `${start}la méthode ne prévoit aucun délégataire pour ce jalon.`;
   const named = h.delegates.filter((d) => d.person !== null).map((d) => d.person!);
