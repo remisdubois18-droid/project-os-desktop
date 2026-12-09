@@ -25,6 +25,8 @@ export interface SpokenSegment {
   startMs: number;
   endMs: number;
   text: string;
+  /** Mandat D-288, r2-seance : intervenant, seulement quand le passage le porte (balise `<v>` d'un VTT importé). */
+  speaker?: string;
 }
 
 /** Transcription retenue pour un compte rendu, avec les repères de point posés dans cet enregistrement. */

@@ -566,6 +566,18 @@ export const meetingsParams = {
   'meetings.setSpokenMark': z.strictObject({ meetingId: idSchema, agendaId: idSchema, recordingId: idSchema, startMs: z.number().int().min(0).max(360_000_000).nullable() }),
   /** Ce qui sert à préparer le compte rendu : mode, enregistrements, repères, effet du classement. */
   'meetings.minutesSource': z.strictObject({ meetingId: idSchema }),
+  /**
+   * Mandat D-288, r2-seance (RD-2c), ajout : une entrée du journal de séance, écrite par la console pendant la Tenue (passage
+   * à un point, diapositive, fermeture des diapositives). Heure posée par le service ; nom et empreinte de la pièce relus par
+   * le service. Propre au poste, non captée ; une entrée identique à la précédente, ou au-delà de la borne, n'est pas écrite.
+   */
+  'meetings.logSession': z.strictObject({
+    meetingId: idSchema,
+    kind: z.enum(SESSION_LOG_KINDS),
+    agendaId: idSchema.optional(),
+    attachmentId: idSchema.optional(),
+    slide: z.number().int().min(1).max(100_000).optional(),
+  }),
 
   /**
    * (Re)génère le brouillon du compte rendu à partir des données de la réunion. Mandat D-288, r1-regen (RD-3g), ajout :
@@ -698,6 +710,8 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.setMinutesMode': MinutesSourceInfo;
   'meetings.setSpokenMark': MinutesSourceInfo;
   'meetings.minutesSource': MinutesSourceInfo;
+  /** `written` faux : entrée identique à la précédente, ou borne du journal atteinte (rien n'est écrit). */
+  'meetings.logSession': { written: boolean };
   'meetings.generateMinutes': MinutesDraft;
   'meetings.saveMinutesDraft': MinutesDraft;
   'meetings.publishMinutes': MinutesVersion;

@@ -56,7 +56,8 @@ import { parseJson } from '../../util/json';
 import { assertAcceptance } from '../core/proposals';
 import type { FilesPort } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
-import { isTeamSpace, readSpokenTranscripts, type SpokenTranscript } from './spoken';
+import { isTeamSpace, readCaptureTiming, readSpokenTranscripts, type SpokenTranscript } from './spoken';
+import { SESSION_LOG_MAX_ENTRIES, sameAsLast, sessionMarks, type SessionCaptureTiming, type SessionLogEntry, type SessionLogKind } from '../../../core/meetings/session-log';
 import { assertPathId, copyFailureReason, fileStateOf, ioCode } from '../../util/managed-file';
 import { removeQuietly } from '../../util/files';
 
@@ -1418,8 +1419,9 @@ export class MeetingService {
     effective: EffectiveMode;
     transcripts: SpokenTranscript[];
     selected: SpokenTranscript | null;
-    marks: { agendaId: string; startMs: number }[];
+    marks: { agendaId: string; startMs: number; origin?: 'session' }[];
     source: SpokenSource | null;
+    session: NonNullable<MinutesSourceInfo['session']> | null;
   } {
     const team = isTeamSpace(this.s.db);
     const choice = this.choiceRow(meetingId);
@@ -1427,15 +1429,108 @@ export class MeetingService {
     const defaultMode = team ? null : this.defaultMode();
     const transcripts = team ? [] : readSpokenTranscripts(this.s.db, meetingId, withSegments);
     const selected = transcripts.find((t) => t.recordingId === choice?.recording_id) ?? transcripts[transcripts.length - 1] ?? null;
-    const marks = selected
+    const manual = selected
       ? this.s.db
           .all<{ agenda_id: string; start_ms: number }>('SELECT agenda_id, start_ms FROM meeting_spoken_marks WHERE meeting_id = ? AND recording_id = ?', meetingId, selected.recordingId)
           .map((m) => ({ agendaId: m.agenda_id, startMs: Number(m.start_ms) }))
       : [];
+    // Mandat D-288, r2-seance (RD-2c) : repères posés par la séance, calculés à la lecture (jamais écrits), pour les points
+    // sans repère manuel ni repère retiré ; seulement quand les passages sont lus (borne de la fin du texte).
+    const session = team || !withSegments ? null : this.sessionOf(meetingId, selected?.recordingId ?? null);
+    const order = new Map(this.agenda(meetingId).map((p, i) => [p.id, i]));
+    const fromSession =
+      selected && session?.capture
+        ? sessionMarks(session.entries, session.capture, {
+            agendaIds: [...order.keys()],
+            endMs: selected.segments.reduce((m, x) => Math.max(m, x.endMs), 0),
+            manual: new Set(manual.map((m) => m.agendaId)),
+            refused: new Set(session.refused),
+          }).map((m) => ({ agendaId: m.agendaId, startMs: m.startMs, origin: 'session' as const }))
+        : [];
+    const marks = [...manual, ...fromSession].sort((a, b) => a.startMs - b.startMs || (order.get(a.agendaId) ?? 0) - (order.get(b.agendaId) ?? 0));
     const wanted = effectiveMinutesMode({ team, chosen, defaultMode, hasTranscript: selected !== null });
     const effective = team && (choice?.mode ?? this.defaultMode() ?? 'notes') !== 'notes' ? { mode: 'notes' as const, fallback: TEAM_NOTES_ONLY } : wanted;
-    const source: SpokenSource | null = selected ? { recordingId: selected.recordingId, transcriptId: selected.transcriptId, version: selected.version, textSha256: selected.textSha256, segments: selected.segments, marks } : null;
-    return { team, chosen, defaultMode, effective, transcripts, selected, marks, source };
+    const source: SpokenSource | null = selected
+      ? {
+          recordingId: selected.recordingId,
+          transcriptId: selected.transcriptId,
+          version: selected.version,
+          textSha256: selected.textSha256,
+          segments: selected.segments,
+          marks: marks.map((m) => ({ agendaId: m.agendaId, startMs: m.startMs })),
+        }
+      : null;
+    return { team, chosen, defaultMode, effective, transcripts, selected, marks, source, session };
+  }
+
+  /* ------------------------------------------------------------ Journal de séance (mandat D-288, r2-seance) */
+
+  private sessionEntries(meetingId: string): SessionLogEntry[] {
+    return this.s.db
+      .all<{ at: string; kind: SessionLogKind; agenda_id: string | null; attachment_id: string | null; file_name: string | null; sha256: string | null; slide: number | null }>(
+        'SELECT at, kind, agenda_id, attachment_id, file_name, sha256, slide FROM meeting_session_log WHERE meeting_id = ? ORDER BY seq LIMIT ?',
+        meetingId,
+        SESSION_LOG_MAX_ENTRIES,
+      )
+      .map((r) => ({ at: r.at, kind: r.kind, agendaId: r.agenda_id, attachmentId: r.attachment_id, fileName: r.file_name, sha256: r.sha256, slide: r.slide === null ? null : Number(r.slide) }));
+  }
+
+  /** Journal de la réunion, capture de l'enregistrement retenu (`null` : aucun, ou importé) et points au repère retiré. */
+  private sessionOf(meetingId: string, recordingId: string | null): NonNullable<MinutesSourceInfo['session']> {
+    const capture: SessionCaptureTiming | null = recordingId ? readCaptureTiming(this.s.db, recordingId) : null;
+    const refused = recordingId
+      ? this.s.db.all<{ agenda_id: string }>('SELECT agenda_id FROM meeting_session_mark_refusals WHERE meeting_id = ? AND recording_id = ? ORDER BY refused_at, rowid', meetingId, recordingId).map((r) => r.agenda_id)
+      : [];
+    return { entries: this.sessionEntries(meetingId), capture, refused };
+  }
+
+  /**
+   * Écrit une entrée du journal de séance (console de la Tenue) : heure du service ; point et pièce **de cette réunion**
+   * seulement, nom et empreinte de la pièce relus ici. Propre au poste, non captée, sans événement au Journal. Entrée
+   * identique à la précédente, ou borne atteinte : rien n'est écrit (`written` faux), la séance continue.
+   */
+  logSession(p: { meetingId: string; kind: SessionLogKind; agendaId?: string | undefined; attachmentId?: string | undefined; slide?: number | undefined }): { written: boolean } {
+    return this.s.tx(() => {
+      const c = this.context(p.meetingId);
+      this.assertContentWritable(c);
+      let agendaId: string | null = null;
+      let attachment: { id: string; file_name: string; sha256: string } | null = null;
+      let slide: number | null = null;
+      if (p.kind === 'point') {
+        if (!p.agendaId || p.attachmentId !== undefined || p.slide !== undefined) throw new PosError('VALIDATION', 'Un passage à un point donne ce point, et rien d’autre : rien n’a été écrit.');
+        if (!this.agenda(p.meetingId).some((x) => x.id === p.agendaId)) throw new PosError('VALIDATION', 'Ce point n’appartient pas à cette réunion : rien n’a été écrit.');
+        agendaId = p.agendaId;
+      } else if (p.kind === 'slide') {
+        if (p.slide === undefined || p.agendaId !== undefined) throw new PosError('VALIDATION', 'Une diapositive donne son numéro (et sa pièce si elle est jointe à la réunion) : rien n’a été écrit.');
+        slide = p.slide;
+        if (p.attachmentId !== undefined) {
+          attachment = this.s.db.get<{ id: string; file_name: string; sha256: string }>('SELECT id, file_name, sha256 FROM meeting_attachments WHERE id = ? AND meeting_id = ?', p.attachmentId, p.meetingId) ?? null;
+          if (!attachment) throw new PosError('VALIDATION', 'Cette pièce n’est pas jointe à cette réunion : rien n’a été écrit.');
+        }
+      } else if (p.agendaId !== undefined || p.attachmentId !== undefined || p.slide !== undefined) {
+        throw new PosError('VALIDATION', 'La fermeture des diapositives ne donne rien d’autre : rien n’a été écrit.');
+      }
+      const count = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM meeting_session_log WHERE meeting_id = ?', p.meetingId)!.n;
+      if (Number(count) >= SESSION_LOG_MAX_ENTRIES) return { written: false };
+      const last = this.s.db.get<{ at: string; kind: SessionLogKind; agenda_id: string | null; attachment_id: string | null; slide: number | null }>(
+        'SELECT at, kind, agenda_id, attachment_id, slide FROM meeting_session_log WHERE meeting_id = ? ORDER BY seq DESC LIMIT 1',
+        p.meetingId,
+      );
+      const previous: SessionLogEntry[] = last ? [{ at: last.at, kind: last.kind, agendaId: last.agenda_id, attachmentId: last.attachment_id, fileName: null, sha256: null, slide: last.slide === null ? null : Number(last.slide) }] : [];
+      if (sameAsLast(previous, { kind: p.kind, agendaId, attachmentId: attachment?.id ?? null, slide })) return { written: false };
+      this.s.db.run(
+        'INSERT INTO meeting_session_log (meeting_id, at, kind, agenda_id, attachment_id, file_name, sha256, slide) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        p.meetingId,
+        this.s.now(),
+        p.kind,
+        agendaId,
+        attachment?.id ?? null,
+        attachment?.file_name ?? null,
+        attachment?.sha256 ?? null,
+        slide,
+      );
+      return { written: true };
+    });
   }
 
   /** Ce qui sert à préparer le compte rendu (lecture seule). */
@@ -1475,6 +1570,7 @@ export class MeetingService {
       marks: st.marks,
       effect,
       draftBase: choice?.drafted_mode ? { mode: choice.drafted_mode, spokenIncluded: choice.drafted_spoken === 1 } : null,
+      ...(st.session ? { session: st.session } : {}),
     };
   }
 
@@ -1521,6 +1617,8 @@ export class MeetingService {
       if (!t) throw new PosError('VALIDATION', 'Cet enregistrement n’a pas de transcription pour cette réunion : aucun repère posé.');
       if (p.startMs === null) {
         this.s.db.run('DELETE FROM meeting_spoken_marks WHERE agenda_id = ? AND recording_id = ?', p.agendaId, p.recordingId);
+        // Mandat D-288, r2-seance : un repère retiré (manuel ou posé par la séance) n'est jamais reproposé par la séance.
+        this.s.db.run('INSERT OR IGNORE INTO meeting_session_mark_refusals (meeting_id, agenda_id, recording_id, refused_at) VALUES (?, ?, ?, ?)', p.meetingId, p.agendaId, p.recordingId, this.s.now());
         return;
       }
       const end = t.segments.reduce((m, x) => Math.max(m, x.endMs), 0);
