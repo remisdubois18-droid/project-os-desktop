@@ -3,10 +3,11 @@
  * et un point réels, en processus (forme de `bao21-visa-deux-postes.test.ts` et `mandat-j4a-deux-postes.test.ts`). Deux postes Windows
  * restent hors V1 (D-289 Q4) : preuve d'intégration seulement.
  * - Poste A : Camille, chef de projet, déclare l'absence de Marie Martin et ouvre le circuit au nom du compte de Luc Petit ;
- * - poste B : Luc Petit (compte, « Suppléant ») pose son visa, avec le relevé que son écran calcule (même règle) ;
+ * - poste B : Luc Petit (compte, « Suppléant ») pose son visa ; le service de B calcule le rôle tenu et le porte dans l'opération
+ *   journalisée (relance 1, R1 : l'écran n'envoie rien) ;
  * - partout (A, B, point) : même relevé gardé, même verdict du jalon, tables répliquées identiques (`replicatedFingerprints`) ;
- * - visa reçu daté, inscrit sur A, quand l'horloge du point retarde : la date déclarée est jugée au jour de l'opération d'origine
- *   (`now()`), jamais à l'horloge du point ;
+ * - visa reçu daté, inscrit sur A, quand l'horloge du point retarde : la date déclarée, contrôlée au poste d'origine seulement, est
+ *   portée telle quelle au point et au rejeu (même date partout) ;
  * - « Suppléant » changé sur A pendant que Luc vise sur B (deux ordres) : le relevé reste celui du poste d'origine (jamais recalculé au
  *   point ni au rejeu reçu) ; le délégataire relevé dans l'absence (A+) fait encore compter le visa.
  */
