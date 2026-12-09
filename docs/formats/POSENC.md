@@ -43,7 +43,7 @@
 |---|---|
 | `format` | toujours `project-os/encrypted` (toute autre valeur → le fichier n'est pas POSENC) |
 | `v` | `1` seulement |
-| `kind` | `posbackup`, `export`, `audit-csv` ou `vault` (coffre applicatif, CH-87) |
+| `kind` | `posbackup`, `export`, `audit-csv`, `vault` (coffre applicatif, CH-87) ou `dossier` (dossier complet d'un projet `.posdossier`, mandat D-288 s36a1, D-302 : contenu = archive ZIP `project-os/project-dossier`, `docs/formats/DOSSIER.md`) |
 | `kdf` | paramètres scrypt : `N` puissance de 2, `r`, `p`, `salt` base64 — dérive une clé de 32 octets. Émis : `N = 131072` (2^17), `r = 8`, `p = 1` depuis le 2026-10-15 (décision 4C, niveau OWASP) ; les fichiers écrits avant en `N = 32768` (2^15) restent lisibles |
 | `cipher` | `aes-256-gcm`, taille en clair d'un bloc (`chunkBytes`), préfixe de nonce base64 (4 octets) |
 | `keyId` | *optionnel* — référence d'une clé gardée dans le coffre du poste (`backup/<keyId>`), jamais la clé ; utilisé par les sauvegardes automatiques |

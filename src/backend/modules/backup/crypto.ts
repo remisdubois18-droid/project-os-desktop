@@ -34,7 +34,9 @@ export const POSENC_FORMAT = 'project-os/encrypted';
 export const POSENC_VERSION = 1;
 // `vault` (CH-87) : coffre applicatif du poste `.posvault` — même enveloppe, contenu = JSON des secrets
 // (`src/backend/app/vault.ts`, `docs/formats/POSVAULT.md`) ; il ne quitte pas l'espace, il est déclaré ou incorporé.
-export const POSENC_KINDS = ['posbackup', 'export', 'audit-csv', 'vault'] as const;
+// `dossier` (mandat D-288, s36a1, D-302) : dossier complet d'un projet `.posdossier` — même enveloppe, contenu = archive ZIP
+// `project-os/project-dossier` (`docs/formats/DOSSIER.md`).
+export const POSENC_KINDS = ['posbackup', 'export', 'audit-csv', 'vault', 'dossier'] as const;
 export type PosencKind = (typeof POSENC_KINDS)[number];
 
 /**
