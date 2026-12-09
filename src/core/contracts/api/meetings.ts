@@ -32,6 +32,9 @@ import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_
  * - `free` : section libre, vide à la génération ;
  * - `items` : objets du projet d'un type donné reliés à la réunion (options `items` de la section).
  */
+/** Mandat D-288, r1-regen (ajout) : bornes du texte transporté par `meetings.generateMinutes` (tenues aussi à l'origine). */
+export const MINUTES_SECTION_BODY_MAX = 200_000;
+export const MINUTES_TRANSPORT_MAX_SECTIONS = 60;
 export const MINUTES_SECTION_KINDS = ['participants', 'agenda', 'facts', 'validated', 'pending', 'rejected', 'uncertain', 'free', 'items'] as const;
 export type MinutesSectionKind = (typeof MINUTES_SECTION_KINDS)[number];
 
@@ -542,8 +545,8 @@ export const meetingsParams = {
       .array(z.strictObject({ key: z.string().min(1).max(64), choice: z.enum(['mine', 'theirs', 'remove', 'text']), body: z.string().max(200_000).optional() }))
       .max(50)
       .optional(),
-    mergedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(200_000) })).max(60).optional(),
-    generatedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(200_000) })).max(60).optional(),
+    mergedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(MINUTES_SECTION_BODY_MAX) })).max(MINUTES_TRANSPORT_MAX_SECTIONS).optional(),
+    generatedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(MINUTES_SECTION_BODY_MAX) })).max(MINUTES_TRANSPORT_MAX_SECTIONS).optional(),
   }),
   /**
    * Enregistre le brouillon (R-48, lot L4.6, MA48-9) : `rev` = révision attendue ; `baseRev` = révision lue au début

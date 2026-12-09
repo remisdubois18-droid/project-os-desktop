@@ -6,7 +6,7 @@
  *     Avant d'enregistrer, le bouton est grisé (« Enregistrez d'abord vos corrections »).
  * (d) Conflit (Marie Martin a changé la même phrase dans les notes du point) : fenêtre aux deux textes ; « Annuler » ne
  *     change rien, le focus revient au bouton.
- * (b) Même conflit : « Garder ma correction », « Appliquer » ; puis publication de la version 1.
+ * (b) Même conflit, au clavier seul : « Garder ma correction » (Espace), Tab jusqu'à « Appliquer », Entrée ; puis publication v1.
  * (c) Panne : fermeture de l'application après une correction enregistrée, réouverture, régénération : correction gardée.
  * Données fictives ; données de la réunion posées par l'API du pont (comme les autres parcours), gestes du brouillon à l'écran.
  */
@@ -122,10 +122,14 @@ test('régénérer sans perdre les corrections : geste, conflit (annuler puis ga
     // (b) Même conflit, au clavier : « Garder ma correction », « Appliquer » ; puis publication de la version 1.
     await askRegeneration(r1);
     await expect(dialog).toBeVisible();
-    await conflict.getByLabel('Garder ma correction').focus();
+    // Clavier seul : la fenêtre pose le focus sur le premier choix ; Espace le coche ; Tab jusqu'à « Appliquer » ; Entrée.
+    await expect(conflict.getByLabel('Garder ma correction')).toBeFocused();
     await page.keyboard.press('Space');
     await expect(conflict.getByLabel('Garder ma correction')).toBeChecked();
-    await dialog.getByRole('button', { name: 'Appliquer' }).click();
+    const apply = dialog.getByRole('button', { name: 'Appliquer' });
+    for (let i = 0; i < 6 && !(await apply.evaluate((el) => el === el.ownerDocument.activeElement)); i++) await page.keyboard.press('Tab');
+    await expect(apply).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(dialog).toBeHidden();
     await expect(faits).toHaveValue(/Déploiement jeudi/);
     await expect(faits).not.toHaveValue(/Déploiement mardi/);
