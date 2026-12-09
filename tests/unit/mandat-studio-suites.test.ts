@@ -10,8 +10,10 @@
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { interpretMethod } from '../../src/core/domain/method-reader';
+import { validateMethodDraft } from '../../src/core/domain/method-validation';
 import { deliverableObligations, resolveRules } from '../../src/core/domain/obligations';
 import { phasesMethod } from '../../src/core/methods/builtin';
+import { addMeeting, addMeetingKind, homonymMeetingKind, meetingKinds, updateMeeting } from '../../src/core/studio/meeting-editing';
 import { comparisonChoices, fromFlat, numberFromText, ruleNotes, ruleProblems, ruleSentence, toFlat, type FlatRule } from '../../src/core/studio/rule-editing';
 
 type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -120,5 +122,47 @@ describe('D1 — le moteur, inchangé, applique la règle écrite par le Studio'
     expect(r({ lancement: '2027-02-28' })).toBeUndefined();
     expect(r({ lancement: '2027-03-01' })).toMatchObject({ required: true });
     expect(r({})).toMatchObject({ required: true });
+  });
+});
+
+describe('D2 — le type « Réunion » ajouté d’un clic', () => {
+  const sans = (): MethodDefinition => {
+    const d: Souple = structuredClone(DEF);
+    const parties = new Set(d.objectTypes.filter((t: Souple) => t.traits.includes('meeting')).map((t: Souple) => t.key));
+    d.objectTypes = d.objectTypes.filter((t: Souple) => !parties.has(t.key));
+    d.views = d.views.filter((v: Souple) => !(v.typeKeys ?? []).some((k: string) => parties.has(k)));
+    return d as MethodDefinition;
+  };
+  it('un seul type de trait « réunion », pluriel « Réunions », suivi « À faire », « En cours », « Terminé » ; puis la réunion', () => {
+    const base = sans();
+    expect(meetingKinds(base)).toEqual([]);
+    expect(validateMethodDraft(base).issues).toEqual([]);
+    expect(addMeeting(base, base.phases[0]!.key)).toEqual({ refused: 'Ajoutez d’abord une sorte d’élément « réunion » pour porter les réunions attendues.' });
+    const r = addMeetingKind(base);
+    expect(r).not.toHaveProperty('refused');
+    const { def, typeKey } = r as { def: MethodDefinition; typeKey: string };
+    const kinds = meetingKinds(def);
+    expect(kinds).toHaveLength(1);
+    expect(kinds[0]).toMatchObject({ key: typeKey, label: 'Réunion', pluralLabel: 'Réunions', traits: ['meeting'] });
+    const wf = def.workflows.find((w) => w.key === kinds[0]!.workflow)!;
+    expect(wf.states.map((s) => [s.label, s.category])).toEqual([['À faire', 'todo'], ['En cours', 'active'], ['Terminé', 'done']]);
+    expect(def.objectTypes.slice(0, -1)).toEqual(base.objectTypes);
+    // La réunion attendue, rendue obligatoire : « 0 bloquant ».
+    const m = addMeeting(def, def.phases[0]!.key) as { def: MethodDefinition; meetingId: string };
+    const obligatoire = (updateMeeting(m.def, m.meetingId, { obligation: 'required' }) as { def: MethodDefinition }).def;
+    expect(validateMethodDraft(obligatoire).issues).toEqual([]);
+    expect(validateMethodDraft(m.def).ok).toBe(true);
+  });
+  it('un second appel ne crée pas de second type', () => {
+    const une = (addMeetingKind(sans()) as { def: MethodDefinition }).def;
+    expect(addMeetingKind(une)).toEqual({ refused: 'La méthode a déjà une sorte d’élément « réunion ».' });
+    expect(meetingKinds(une)).toHaveLength(1);
+  });
+  it('un type nommé « Réunion » sans l’usage : aucun second type, la phrase dit de cocher l’usage', () => {
+    const base: Souple = sans();
+    base.objectTypes.push({ key: 'reunion', label: 'réunion', pluralLabel: 'réunions', refPrefix: 'REU', traits: [], fields: [] });
+    expect(homonymMeetingKind(base)?.label).toBe('réunion');
+    expect(addMeetingKind(base)).toEqual({ refused: 'Le type d’élément « réunion » existe déjà : cochez son usage « Réunion » dans « Types d’éléments ».' });
+    expect(homonymMeetingKind(sans())).toBeUndefined();
   });
 });
