@@ -8,7 +8,7 @@
  * enregistré est relu de l'espace du poste (sauvegarde complète comprise).
  */
 import { useEffect, useState } from 'react';
-import type { MeetingPrivateNotes } from '../../../core/contracts/api/meetings';
+import { PRIVATE_NOTE_MAX, type MeetingPrivateNotes } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
@@ -79,7 +79,7 @@ export function PrivateNoteField({
       <p id={`${id}-hint`} className="small muted">
         {PRIVATE_NOTES_TEXTS.hint}
       </p>
-      <textarea id={id} rows={2} value={value} disabled={!editable || notes === undefined} aria-describedby={`${id}-hint`} onChange={(e) => setValue(e.target.value)} />
+      <textarea id={id} rows={2} maxLength={PRIVATE_NOTE_MAX} value={value} disabled={!editable || notes === undefined} aria-describedby={`${id}-hint`} onChange={(e) => setValue(e.target.value)} />
       <ErrorBanner error={error} />
       {editable && (
         <div className="meetings-point-tools">

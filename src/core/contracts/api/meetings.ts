@@ -18,7 +18,7 @@ import type { StateCategory } from '../method';
 import { fileRefSchema } from '../capture';
 import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, revSchema, type ModuleApi } from './common';
 import type { CollectionGap } from './recordings';
-import { safeRichLink, type SafeRichLink } from '../../domain/rich-text-links';
+import { RICH_LINK_MAX, safeRichLink, type SafeRichLink } from '../../domain/rich-text-links';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.meetings`) */
 
@@ -365,6 +365,15 @@ export function meetingAccessLink(raw: string): SafeRichLink | null {
   return link && link.kind === 'web' ? link : null;
 }
 
+/**
+ * Modalité et lien d'accès gardés, rendus par `meetings.setAccess` (relance 1, R1 : jamais le détail complet, qui en espace d'équipe
+ * passe par la réduction du contrôle d'accès ; l'écran relit la réunion).
+ */
+export interface MeetingAccess {
+  modality: MeetingModality | null;
+  accessLink: string | null;
+}
+
 /* ------------------------------------------------------------------ Notes privées (mandat D-288, r3-avant, RD-2g, D-299) */
 
 /** Longueur maximale d'une note privée (même borne que les notes générales). */
@@ -509,16 +518,16 @@ export const meetingsParams = {
      * jugé par `meetingAccessLink` (règle unique `safeRichLink`, adresses web) : refusé → `VALIDATION`, rien d'écrit.
      */
     modality: z.enum(MEETING_MODALITIES).optional(),
-    accessLink: z.string().trim().max(2048).optional(),
+    accessLink: z.string().trim().max(RICH_LINK_MAX).optional(),
   }),
   'meetings.setMeetingType': z.strictObject({ meetingId: idSchema, meetingType: z.string().min(1).max(64) }),
   'meetings.updateNotes': z.strictObject({ meetingId: idSchema, generalNotes: text(100_000) }),
   /**
    * Mandat D-288, r3-avant (RD-1a), ajout : modalité et lien d'accès de la réunion (`null` : non précisé, ou retiré). Lien jugé
    * par `meetingAccessLink` ; refusé → `VALIDATION`, rien d'écrit. Au Journal : la modalité seulement, jamais le lien (il peut
-   * porter un code de réunion). Rien d'écrit si rien ne change.
+   * porter un code de réunion). Rien d'écrit si rien ne change. Rend `MeetingAccess` (jamais le détail complet).
    */
-  'meetings.setAccess': z.strictObject({ meetingId: idSchema, modality: z.enum(MEETING_MODALITIES).nullable(), accessLink: z.string().trim().max(2048).nullable() }),
+  'meetings.setAccess': z.strictObject({ meetingId: idSchema, modality: z.enum(MEETING_MODALITIES).nullable(), accessLink: z.string().trim().max(RICH_LINK_MAX).nullable() }),
   /**
    * Mandat D-288, r3-avant (RD-2g, D-299), ajout : note privée de l'animateur (`agendaId` nul : note générale ; texte vide : note
    * retirée). Propre au poste, **non captée**, aucun événement du Journal. Refusée dans un projet clôturé, pour une réunion annulée,
@@ -739,7 +748,7 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.schedule': MeetingDetail;
   'meetings.setMeetingType': MeetingDetail;
   'meetings.updateNotes': MeetingDetail;
-  'meetings.setAccess': MeetingDetail;
+  'meetings.setAccess': MeetingAccess;
   'meetings.savePrivateNotes': MeetingPrivateNotes;
   'meetings.privateNotes': MeetingPrivateNotes;
   'meetings.preparation': Preparation;
