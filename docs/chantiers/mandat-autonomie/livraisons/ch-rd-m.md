@@ -64,7 +64,7 @@ ajoutée à `BUILTIN_METHODS` ; chaque espace reçoit la 1.4.0 à sa prochaine o
 
 | Ligne | Preuve |
 |---|---|
-| Onze versions : différence exacte avec la source, éligibles, validateurs (contrat, bloc qualité, risques, budget, réunions, départ, contrôles), simulation sans alerte, empreintes | `tests/unit/mandat-ch-rd-m-methodes.test.ts` (44 cas) ; `stu-bibliotheque`, `builtin-frozen` |
+| Onze versions : différence exacte avec la source, éligibles, validateurs (contrat, bloc qualité, risques, budget, réunions, départ, contrôles), simulation sans alerte, empreintes | `tests/unit/mandat-ch-rd-m-methodes.test.ts` (42 cas à `b9890717b` ; 45 après la relance 1) ; `stu-bibliotheque`, `builtin-frozen` |
 | Aucune version plus ancienne éligible (motif `NO_RESERVE_TYPE`) | même essai |
 | Hybride : deux types d'action au tableau, « Tâche » d'abord | même essai (ordre de `followTypes`) ; le choix dans la fenêtre est celui de ch-rd (non rejoué en e2e) |
 | Ajout par `methods.importDefinition` (bibliothèque) ; `builtin.phases` 1.4.0 d'office ; espace existant : 1.3.0 intacte, 1.4.0 ajoutée à la réouverture, projet inchangé | `tests/integration/mandat-ch-rd-m-methodes.test.ts` |
@@ -193,8 +193,11 @@ Essais existants hors de ma liste, rendus faux par la seule version fournie de p
    (`builtin.phases@1.4.0`, installée à l'ouverture).
 5. `tests/integration/audit-lignes-poste.test.ts` : « 3 numéros (n° 16 à 18) » devient « (n° 17 à 19) » (un événement `installed` de plus
    à la création de l'espace).
-6. `tests/integration/sm35-signature-methode.test.ts` l. 17, 242 : la fabrique emploie `phasesMethod` (version courante) ; l'empreinte
-   « avant le lot » ne tient qu'avec la 1.3.0 : importer `phasesMethod_1_3_0` au lieu de `phasesMethod`.
+6. `tests/integration/sm35-signature-methode.test.ts` l. 237-244 : les deux empreintes « avant le lot » partent de `phasesMethod`
+   (version courante, désormais 1.4.0) : `AVANT_LOT.v1` par l'import l. 17 (fabrique l. 242), `AVANT_LOT.v2` par
+   `definitionV2Essai` de `tests/helpers/journal-technique.ts` (l. 7 et 31). Les deux ne tiennent qu'avec la 1.3.0 : importer
+   `phasesMethod_1_3_0` au lieu de `phasesMethod` dans l'essai **et** dans l'aide (ou épingler la 1.3.0 dans la seule fabrique de l'essai si
+   l'aide doit suivre la version courante ; à vérifier sur les autres utilisateurs de `definitionV2Essai`).
 Aucun e2e hors de ma liste n'est rendu faux.
 
 Ligne proposée pour le registre : CH-342, fonctions « type Réserve des méthodes fournies (onze versions) » et « complément de l'avis : version
@@ -216,3 +219,54 @@ Aucune nouvelle. Les choix prudents ci-dessus sont réversibles.
   (« Ce poste doit être mis à jour pour créer ce projet. ») ; sans effet en V1 (D-289, poste seul). Lecture de la consigne, non rejoué.
 - Rapports et portefeuille : blocage d'une réserve « Bloquante » établi par lecture du code, pas par un essai propre.
 - L'avis ne lit pas le droit de migrer ; le panneau de migration le dit au compte concerné.
+
+## Relance 1 (moment C ; D-294 et D-295)
+
+Consigne : `docs/chantiers/mandat-autonomie/consignes/ch-rd-m-relance1.md` (révision `8044baabf`). Verdict de la relecture de la coordination :
+« prête avec corrections », aucun bloquant. Mes six passages sont appliqués par la coordination sur l'assemblage : non faits ici.
+
+**R1 — une réserve ne compte pas dans l'avancement (décision D-295, « Non, l'action suffit (Recommandé) »).**
+- Calculs d'avancement inventoriés **avant d'y toucher** : `typeProgress` (`src/core/domain/cockpit.ts`) et la recopie de sa règle dans le
+  portefeuille (`src/core/portfolio/indicators.ts`, `work` de `prepare`). Tous les autres passent par `typeProgress` et suivent sans
+  modification : tableau de bord (`computeCockpit`), points d'avancement (`snapshot.ts` : `progressTypes` figés à l'enregistrement),
+  communications (`communications/context.ts`, `frozenCockpit`), nombres « Terminés » / « Ouverts » des documents générés
+  (`backend/modules/documents/service.ts` l. 2613, l3-5c), tableau de bord imprimé (`dashboard-print.ts`, `bao16-dashboard.ts`), essai du
+  Studio (`studio/trial.ts`), étape de diffusion (`diffuse-steps.ts`). Aucun autre fichier touché.
+- Prédicat unique dans `cockpit.ts` : `countsInProgress(def, type)` et sa forme préparée `progressTypeFilter(def)` : un type compte s'il a
+  des statuts, ne porte ni l'usage risque ni l'usage coût (règle d'avant), **et n'est pas le type réserve de la méthode**
+  (`resolveQualityConfig(def).config?.reserves?.typeKey`) — méthode fournie ou faite au Studio. Employé par `typeProgress` et par
+  `indicators.ts` (la recopie y est remplacée : CH-12).
+- Inchangé : blocages (une réserve « Bloquante » y reste), Recette, listes, retards, rappels. Les points d'avancement déjà enregistrés
+  gardent leurs valeurs figées (types et catégories du cliché ; `frozenCockpit` ne relit pas la méthode pour choisir les types).
+- Essais : unitaire (3 cas : prédicat sur la méthode par phases 1.4.0 et 1.3.0, méthode du Studio avec un type réserve d'un autre nom,
+  risques et budget toujours exclus ; tableau de bord avec une réserve « Bloquante » : même avancement, blocage présent) ; intégration
+  (1 cas : projet `builtin.phases` 1.4.0 réel, tableau de bord et `portfolio.overview` identiques avant et après une réserve ouverte puis
+  « Bloquante » ; blocage au tableau de bord et au portefeuille).
+- Mutations : prédicat sans la clause réserve → unitaire 3 échecs, intégration 1 échec ; `indicators.ts` revenu à sa règle recopiée →
+  intégration 1 échec. Restaurées.
+- Aucune attente existante rendue fausse par D-295 (suites complètes ci-dessous).
+
+**R2 — effets dits (guide 05 et ici).** Un projet en cours encore en `builtin.phases` 1.3.0 affiche dans « Fiche projet » « La version
+1.4.0 existe : rien ne change pour ce projet tant que vous ne changez pas de version. » et le bouton « Examiner la migration vers 1.4.0 ».
+Une copie de la « Méthode par phases » faite au Studio part désormais de la 1.4.0, avec le type « Réserve » et le bloc qualité (lecture de
+la coordination, non rejouée ici).
+
+**R3 — note.** Nombre de cas unitaires corrigé (42 à `b9890717b`, 45 maintenant). Capture `12-phases` revue : projet « Déploiement
+messagerie » passé en Réalisation, badge « Méthode par phases · v1.4.0 », fenêtre « Suivre ces réserves ? » fermée après « Ne rien suivre »,
+menu « Plus (17) » (un onglet de plus : Recette). **Écrit honnêtement : les cas d'écran (unit-web) et l'e2e de l'étape 3 n'ont pas été
+écrits rouges d'abord** ; seuls l'essai unitaire (fonction de l'étape 3 comprise) et l'essai d'intégration l'ont été. Passage 6 (`sm35`)
+complété (empreinte v2 par `journal-technique.ts`).
+
+**R4.** `phases.spec` vérifie maintenant qu'aucune réserve ni action n'est créée après « Ne rien suivre ». Ordre de `BUILTIN_METHODS` gardé
+(convention A2) : l'alias courant `phasesMethod` (1.4.0), puis `phasesMethod_1_3_0` juste après, puis `phasesMethod_1_0_0`.
+
+**Fichiers de la relance** : `src/core/domain/cockpit.ts`, `src/core/portfolio/indicators.ts`, `tests/unit/mandat-ch-rd-m-methodes.test.ts`,
+`tests/integration/mandat-ch-rd-m-methodes.test.ts`, `tests/e2e/phases.spec.ts`, `docs/guide/05-phases-jalons.md`, cette note.
+
+**Commandes rejouées (historique complet)** :
+- `npx vitest run tests/unit/` : 11 395 réussis, 1 échec (`sm16-diff-reference`, passage 1), 53 sautés.
+- `npx vitest run tests/unit-web/` : 5 082 réussis, 0 échec.
+- `npx vitest run tests/integration/` : 10 211 réussis, **10 échecs**, exactement ceux des passages 2 à 6 (`a2-methodes-document`, `audit-lignes-poste`, `methods`, `sm02-espace-reference`, `sm11`, `sm21` ×3, `sm34`, `sm35`), appliqués par la coordination sur l’assemblage ; aucun échec nouveau dû à D-295 ; `mandat-ch-rd-m-methodes` 35 / 35.
+- `npm run typecheck` : 0 erreur ; `npm run lint:boundaries` : conformes ; `npm run lint:overlaps` : aucun chevauchement trouvé.
+- `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/{mandat-ch-rd-m-methodes,phases,
+  mandat-ch-rd-reserves,mandat-l3-5c-portefeuille,bao-16-tableau-de-bord}.spec.ts --trace off` : **9 réussis**.
