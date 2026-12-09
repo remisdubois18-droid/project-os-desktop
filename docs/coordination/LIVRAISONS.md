@@ -35,7 +35,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE vague 5 — l3-5c | `session_01FeHsbm2m3wVg8oHiPhw5tq` | `claude/mandat-l3-5c` | lancée le 2026-12-08 à 11:59:55Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
 | MANDAT-AUTONOMIE (D-293) — l3-6 | `session_01FeHsbhT89cmn5WjUdjJLj1` | `claude/mandat-l3-6` | lancée le 2026-12-08 à 13:15:44Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) ; relance 1 le 2026-12-08 à 15:05:29Z (LIV-20261208-D293-RELANCE1) |
 | MANDAT-AUTONOMIE (D-293) — ch-rd | `session_01FeHsbiq1ZGrfJxSj3ethqi` | `claude/mandat-ch-rd` | lancée le 2026-12-08 à 13:15:46Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) ; relance 1 le 2026-12-08 à 15:00:37Z (LIV-20261208-D293-RELANCE1) |
-| MANDAT-AUTONOMIE (D-294) — ch-rd-m | `session_01FeHsbhcMWyUMSFHszUVCRg` | `claude/mandat-ch-rd-m` | lancée le 2026-12-08 à 17:11:55Z depuis `7238df1be` (LIV-20261208-LANCE-D294) ; relance 1 le 2026-12-08 à 22:54:49Z (LIV-20261208-CHRDM-RELANCE1) |
+| MANDAT-AUTONOMIE (D-294) — ch-rd-m | `session_01FeHsbhcMWyUMSFHszUVCRg` | `claude/mandat-ch-rd-m` | lancée le 2026-12-08 à 17:11:55Z depuis `7238df1be` (LIV-20261208-LANCE-D294) ; relance 1 le 2026-12-08 à 22:54:49Z (LIV-20261208-CHRDM-RELANCE1) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-CHRDM-INTEG) |
 | MANDAT-AUTONOMIE (défaut) — id-mono | `session_01FeHsbigvPBRKu8X8GBLU78` | `claude/mandat-id-mono` | lancée le 2026-12-08 à 17:12:56Z depuis `cb2e0d41d` (LIV-20261208-LANCE-D294) |
 
 ## Registre
@@ -2390,3 +2390,9 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   pas dans l'avancement : « Non, l'action suffit »).
 - Consigne `consignes/ch-rd-m-relance1.md` (`8044baabf`, extension d'attribution CH-342). Déclencheur lié à la session, tiré une fois à
   22:54:49Z puis supprimé, `ROUTINE_RUN_STATUS_SUCCEEDED`. Aucun incident.
+
+2026-12-09 — **LIV-20261209-CHRDM-INTEG — Mandat D-288 : ch-rd-m intégrée (CH-342, D-294, D-295)**.
+- Branche `claude/mandat-ch-rd-m` (`b5ef4b226`, relance 1) relue par la coordination (conforme à D-295), assemblée sur `integ-v6`
+  (`348054414`) avec les passages de la coordination (`103d1566f`).
+- Vérification complète : typecheck 0, frontières conformes, aucun chevauchement ; unitaires 11 405, unit-web 5 082, intégration 10 273
+  réussis ; e2e 388 réussis, 1 ignoré (cas manuel LibreOffice absent). Fusion dans `claude/mandat-autonomie-cp`. Aucun incident.
