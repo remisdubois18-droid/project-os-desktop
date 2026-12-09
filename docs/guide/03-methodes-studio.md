@@ -647,3 +647,52 @@ sans le mot « Jalon ». Les jalons d’étape (décisions de passage d’une é
 l’export PDF de la frise dessine encore un jalon comme une barre d’un jour ; si l’élément de ce type a aussi un début et une
 échéance, la frise le place au milieu de cette période (le losange est centré sur la barre) alors que son nom accessible et
 son infobulle donnent l’échéance : pour un jalon, ne renseignez que la date.
+
+## Exemple : un jalon budgétaire et une consultation
+
+> Mandat D-288, tranche s05 : pas encore intégrée. Essais automatiques sous Linux (`mandat-s05-methode-adaptable`), sur des
+> données fictives ; jamais essayé par une personne ni sous Windows.
+
+Claire, cheffe de projet, est aussi l’autrice de la méthode « Aménagement de quartier » 1.0.0 (quatre étapes : Cadrage, Études,
+Travaux, Réception). Deux projets la suivent : « Square des Tilleuls » et « Rue des Écoles ». Elle prépare une version 1.1.0, sans
+rien programmer, puis la donne au seul premier projet.
+
+1. **Méthodes**, **Nouvelle version de « Aménagement de quartier »**, **Créer le brouillon** : la 1.1.0 est un brouillon, la 1.0.0
+   ne bouge pas.
+2. **Types d’éléments** : **Nouveau type d’élément** « Contribution », libellé au pluriel « Contributions », puis trois champs :
+   « Canal » (liste), « Date » (date) et « Avis » (texte long). Onglet **Vues** : une vue « Contributions » qui n’affiche que ce
+   type.
+3. Frise des étapes : **Ajouter une étape**, nommée « Consultation », puis **Déplacer l’étape plus tôt** jusqu’à la deuxième place.
+   Placez une étape nouvelle après l’étape où en sont vos projets : rien de nouveau ne reste alors derrière eux à la migration.
+   Dans son panneau, **Ajouter une réunion** « Réunion publique », facultative. Si la méthode n’a pas encore de sorte « réunion »,
+   l’écran le dit : ajoutez d’abord un type « Réunion » avec l’usage « Réunion ».
+4. Onglet **Étapes** des réglages détaillés : **Ajouter le rôle** « Responsable du budget », puis « Suppléant ».
+5. Panneau de l’étape « Cadrage » : **Ajouter un point de validation** « Arbitrage budgétaire ». Choisissez son **Rôle décideur**
+   (« Responsable du budget »), puis **Approbation réservée au rôle** et le délégataire prévu « Suppléant ». Sans décideur,
+   l’approbation réservée n’est pas proposée ; retirer le décideur retire aussi la réservation.
+6. Même panneau : **Ajouter un document** « Délibération budgétaire », obligatoire, demandé pour « Arbitrage budgétaire », avec la
+   preuve **Visas nominatifs** et la case du rôle « Responsable du budget ». Tant qu’aucun rôle n’est coché, la validation compte
+   un problème bloquant et **Publier…** le refuse.
+7. Onglet **Règles de la méthode** : la règle « Petit montant ». Si la tranche du montant est « Moins de 40 000 », alors
+   « Arbitrage budgétaire » est retiré et « Délibération budgétaire » est retiré.
+8. Onglet **Tableau de bord** : **Composer le tableau de bord**, puis l’encart **Liste de la vue « Contributions »**.
+9. **Essayer ma méthode** : un scénario à 20 000, un autre à 60 000. Le point et la délibération n’apparaissent que dans le second,
+   avec le rôle qui décide. Rien n’est écrit.
+10. **Publier…**, puis, dans « Square des Tilleuls » seul, **Fiche projet**, **Examiner la migration vers 1.1.0** et **Migrer vers
+    la version 1.1.0**. « Rue des Écoles » reste en 1.0.0, sans le point ni le type « Contribution ».
+
+Dans « Square des Tilleuls », onglet **Étapes et jalons** : Claire écrit Marie Martin pour « Responsable du budget » et Luc Petit
+pour « Suppléant » (**Enregistrer** sur chaque ligne). Elle crée la délibération depuis sa ligne (**Créer ce document**), y dépose
+la version 1 et la passe à « Terminé ». Tant que le visa manque, le point dit « visa de Marie Martin (« Responsable du budget »)
+manquant sur la version 1 » et sa décision ne propose que « Refusé ». Dans la fiche de la délibération, elle ouvre un circuit de
+visa, inscrit le visa reçu de Marie Martin avec sa source, puis valide le point. Sur un poste seul, la personne du poste décide ;
+l’historique garde la décision.
+
+Limites constatées :
+
+- une règle de la méthode ne vise qu’un point d’étape, jamais une sortie d’étape ni la clôture : le jalon budgétaire est donc un
+  point d’étape ;
+- aucun écran ne règle « ce point ne s’applique que si une règle l’ajoute » : la règle dit donc « est retiré » sous le seuil ;
+- une règle de la méthode compare une réponse à une liste (« est », « au moins »), pas un nombre : la règle lit une question à
+  liste, « Tranche du montant estimé », posée à côté du « Montant estimé » dans la fiche du projet ;
+- le jalon budgétaire est un document visé et une décision humaine : il ne lit pas les montants du module Budget.
