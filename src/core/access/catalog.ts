@@ -357,6 +357,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'meetings.setMinutesMode': w('Choisir comment préparer le compte rendu', 'meetings', item('meetingId')),
   'meetings.setSpokenMark': w('Repérer le début d’un point dans l’enregistrement', 'meetings', item('meetingId')),
   'meetings.minutesSource': r('Lire ce qui sert à préparer le compte rendu', 'meetings', item('meetingId')),
+  // Mandat D-288, r2-seance (RD-2c) : journal de séance écrit par la console de la Tenue, propre au poste.
+  'meetings.logSession': w('Noter le passage d’un point ou d’une diapositive pendant la séance', 'meetings', item('meetingId')),
   'meetings.saveMinutesDraft': w('Enregistrer le brouillon du compte rendu', 'meetings', item('meetingId')),
   'meetings.publishMinutes': w('Publier le compte rendu', 'meetings', item('meetingId')),
   'meetings.exportMinutes': r('Exporter le compte rendu publié', 'meetings', item('meetingId')),
