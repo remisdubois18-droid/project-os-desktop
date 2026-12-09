@@ -16,7 +16,7 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 import { newObjectType } from '../../src/core/studio/editing';
 import { addMeeting, addMeetingKind, homonymMeetingKind, meetingKinds, updateMeeting } from '../../src/core/studio/meeting-editing';
 import { suggestPlural } from '../../src/core/studio/plural';
-import { comparisonChoices, fromFlat, numberFromText, ruleNotes, ruleProblems, ruleSentence, toFlat, type FlatRule } from '../../src/core/studio/rule-editing';
+import { comparisonChoices, fromFlat, numberFromText, numberRefusal, ruleNotes, ruleProblems, ruleSentence, toFlat, type FlatRule } from '../../src/core/studio/rule-editing';
 
 type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -61,7 +61,18 @@ describe('D1 — une règle de la méthode compare un nombre : aller-retour à p
     expect(numberFromText('12,5')).toBe(12.5);
     expect(numberFromText('12.5')).toBe(12.5);
     expect(numberFromText('-3')).toBe(-3);
-    for (const x of ['', 'quarante', '12,', '1,2,3', '4e4']) expect(numberFromText(x), x).toBeNull();
+    for (const x of ['', 'quarante', '12,', '1,2,3']) expect(numberFromText(x), x).toBeNull();
+  });
+  it('relance 1, C1 — la lecture est celle du noyau (`parseNumber`) : « 40 000 € » lu, « 4 0000 » refusé avec la phrase du noyau', () => {
+    expect(numberFromText('40 000 €')).toBe(40000);
+    expect(numberFromText('1.234,5')).toBe(1234.5);
+    expect(numberFromText('-3')).toBe(-3);
+    expect(numberFromText('4 0000')).toBeNull();
+    expect(numberRefusal('4 0000')).toBe('« 4 0000 » n’est pas un nombre reconnu.');
+    expect(numberRefusal('40 000 €')).toBeNull();
+    expect(numberRefusal('')).toBeNull();
+    expect(fromFlat(plat('montant', 'lt', '40 000 €'), DEF)).toEqual({ op: 'lt', field: 'montant', value: 40000 });
+    expect(fromFlat(plat('montant', 'lt', '4 0000'), DEF)).toEqual({ op: 'lt', field: 'montant', value: '4 0000' });
     expect(fromFlat(plat('montant', 'lt', '40 000'), DEF)).toEqual({ op: 'lt', field: 'montant', value: 40000 });
     expect(fromFlat(plat('montant', 'lte', '12,5'), DEF)).toEqual({ op: 'lte', field: 'montant', value: 12.5 });
     expect(fromFlat(plat('montant', 'eq', '40 000'), DEF)).toEqual({ op: 'eq', field: 'montant', value: 40000 });
@@ -91,6 +102,10 @@ describe('D1 — la phrase « En clair » et les comparaisons proposées', () =>
   it('« Si « Montant estimé » est inférieur à « 40 000 », alors … »', () => {
     expect(ruleSentence(DEF, DEF.conditionalRules![0]!).inClear).toBe('Si « Montant estimé » est inférieur à « 40 000 », alors « Délibération budgétaire » est retiré.');
     expect(ruleSentence(DEF, regle({ op: 'gte', field: 'montant', value: 12.5 })).when).toBe('« Montant estimé » est supérieur ou égal à « 12,5 »');
+  });
+  it('relance 1, C2 — la phrase dit la valeur enregistrée, sans arrondi', () => {
+    expect(ruleSentence(DEF, regle({ op: 'lt', field: 'montant', value: 0.0005 })).when).toBe('« Montant estimé » est inférieur à « 0,0005 »');
+    expect(ruleSentence(DEF, regle({ op: 'lt', field: 'montant', value: 1234567.125 })).when).toBe('« Montant estimé » est inférieur à « 1 234 567,125 »');
   });
   it('par type : nombre et date, cinq comparaisons ; liste, « est » et « au moins » (inchangé) ; texte et case, « est »', () => {
     const f = (key: string) => DEF.projectFields.find((x) => x.key === key);
@@ -175,6 +190,13 @@ describe('D2 — le type « Réunion » ajouté d’un clic', () => {
     expect(homonymMeetingKind(base)?.label).toBe('réunion');
     expect(addMeetingKind(base)).toEqual({ refused: 'Le type d’élément « réunion » existe déjà : cochez son usage « Réunion » dans « Types d’éléments ».' });
     expect(homonymMeetingKind(sans())).toBeUndefined();
+    // Relance 1, C4 : sans casse ni accents, « Reunion » est aussi un homonyme.
+    for (const libelle of ['Reunion', 'REUNION', ' réunion ']) {
+      const d: Souple = sans();
+      d.objectTypes.push({ key: 'reu', label: libelle, pluralLabel: 'Reunions', refPrefix: 'RE', traits: [], fields: [] });
+      expect(homonymMeetingKind(d)?.label, libelle).toBe(libelle);
+      expect(addMeetingKind(d), libelle).toHaveProperty('refused');
+    }
   });
 });
 
@@ -201,6 +223,10 @@ describe('D3 — le pluriel proposé d’un type neuf', () => {
       ['Contre-proposition', 'Contre-propositions'],
       ['Pré-étude', 'Pré-études'],
       ['Question et réponse', 'Questions et réponses'],
+      ['Document (PDF)', 'Documents (PDF)'],
+      ['Question & réponse', 'Questions & réponses'],
+      ['Document (version finale)', 'Documents (version finale)'],
+      ['Lot 2', 'Lots 2'],
       ['', ''],
     ];
     for (const [l, p] of cas) expect(suggestPlural(l), l).toBe(p);
