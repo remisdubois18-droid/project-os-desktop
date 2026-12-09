@@ -73,6 +73,7 @@ test('test du micro avant le COPIL : sans accord, rien n’est enregistré, arr�
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'COPIL', date: '2026-12-10' });
     await api(page, 'meetings.addParticipant', { meetingId: meeting.id, name: 'Marie Martin', role: 'Sponsor' });
     await api(page, 'recordings.setNotice', { notice: NOTICE });
+    const { meeting: revue } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Revue', date: '2026-12-11' });
 
     // Sans test armé, le micro reste refusé à l'interface (garde inchangée).
     expect(await rawMicrophone(page)).not.toBe('accordé');
@@ -110,7 +111,7 @@ test('test du micro avant le COPIL : sans accord, rien n’est enregistré, arr�
 
     await stopBtn.click();
     await expect(source.locator('[data-mic-test="ended"]')).toBeVisible();
-    await expect(source.locator('[data-mic-test-announce]')).toHaveText('Test du micro terminé : le micro est rendu, rien n’a été enregistré.');
+    await expect(source.locator('[data-mic-test-announce]')).toHaveText('Test du micro terminé : le micro est libéré, rien n’a été enregistré.');
     await expect(startBtn).toBeFocused();
     // Micro rendu : la garde le refuse de nouveau.
     expect(await rawMicrophone(page)).not.toBe('accordé');
@@ -135,6 +136,19 @@ test('test du micro avant le COPIL : sans accord, rien n’est enregistré, arr�
     await panel.getByRole('button', { name: 'Arrêter et conserver' }).click();
     await expect.poll(async () => (await api<{ status: string }[]>(page, 'recordings.captures', { meetingId: meeting.id })).map((c) => c.status)).toEqual(['finished']);
     await expect(startBtn).toBeEnabled();
+
+    // Changement de réunion pendant un test (relance 1, R1) : l'autre réunion s'ouvre au repos, le micro est libéré, et
+    // « Démarrer l'enregistrement » n'y est pas laissé indisponible.
+    await startBtn.click();
+    await expect(source.locator('[data-mic-test="running"]')).toBeVisible();
+    await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-2 / }).click();
+    const panelRevue = page.locator(`[data-recording-panel="${revue.id}"]`);
+    const sourceRevue = panelRevue.locator('[data-step="source"]');
+    await expect(sourceRevue.getByRole('button', { name: 'Tester le micro' })).toBeEnabled();
+    await expect(sourceRevue.locator('[data-mic-test="idle"]')).toBeVisible();
+    await expect(panelRevue.locator('[data-mic-test-blocks-capture]')).toHaveCount(0);
+    await expect.poll(() => rawMicrophone(page), { timeout: 10_000 }).not.toBe('accordé');
+    await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
 
     // Panne 1 : page rechargée au milieu d'un test — le micro est rendu (aucune demande accordée après le rechargement).
     await startBtn.click();
