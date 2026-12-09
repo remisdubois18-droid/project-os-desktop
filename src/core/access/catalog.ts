@@ -804,6 +804,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'recordings.abortCapture': w('Abandonner une capture', 'recordings', moduleEntity('captureId')),
   'recordings.recoverCapture': w('Récupérer une capture interrompue', 'recordings', moduleEntity('captureId')),
   'recordings.captures': r('Lister les captures d’une réunion', 'recordings', item('meetingId')),
+  // Test du micro avant la séance (r3-micro ; D-304) : écriture des enregistrements, comme une capture, sans accord ni écriture.
+  'recordings.testMicrophone': w('Tester le micro avant la séance (rien n’est enregistré)', 'recordings', item('meetingId')),
   'recordings.setRetention': a('Régler la conservation des enregistrements', 'recordings'),
   'recordings.applyRetention': a('Appliquer la conservation des enregistrements', 'recordings'),
   'recordings.setNotice': a('Régler l’avis d’enregistrement', 'recordings'),
