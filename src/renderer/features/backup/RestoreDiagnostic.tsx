@@ -30,9 +30,22 @@ export function diagnosticLines(d: RestoredDocumentsDiagnostic): string[] {
   return lines;
 }
 
+/** Conduite pour des pièces non vérifiées (lecture impossible : elles sont peut-être intactes). */
+export const UNVERIFIED_ADVICE = 'Rétablissez l’accès au dossier partagé : les pièces non vérifiées n’ont pas pu être lues.';
+/** Conduite pour des pièces introuvables ou d'un autre contenu. */
+export const MISSING_ADVICE =
+  'Demandez au responsable du dossier partagé de restaurer ces pièces. Tant qu’une pièce manque, ouvrir sa version dans Project OS dira qu’elle est introuvable.';
+
+/** Conduites à tenir : une par sorte de problème présente (non vérifiées ; introuvables ou d'un autre contenu ; ou les deux). */
+export function diagnosticAdvice(d: RestoredDocumentsDiagnostic): string[] {
+  const out: string[] = [];
+  if (d.unverified > 0) out.push(UNVERIFIED_ADVICE);
+  if (d.missing + d.altered > 0) out.push(MISSING_ADVICE);
+  return out;
+}
+
 export function RestoreDiagnostic({ diagnostic }: { diagnostic: RestoredDocumentsDiagnostic }) {
   const titleId = useId();
-  const listId = useId();
   const more = diagnostic.total - diagnostic.list.length;
   return (
     <section className="restore-diagnostic" aria-labelledby={titleId} data-testid="restore-diagnostic">
@@ -46,16 +59,17 @@ export function RestoreDiagnostic({ diagnostic }: { diagnostic: RestoredDocument
       </ul>
       {diagnostic.total > 0 && (
         <>
-          <ul id={listId} className="restore-diagnostic-list" aria-label="Pièces manquantes ou différentes" tabIndex={0}>
+          <ul className="restore-diagnostic-list" aria-label="Pièces manquantes ou différentes" tabIndex={0}>
             {diagnostic.list.map((p, i) => (
               <li key={i}>{problemLine(p)}</li>
             ))}
           </ul>
           {more > 0 && <p className="muted">… et {plural(more, 'autre', 'autres')}</p>}
-          <p className="hint">
-            Demandez au responsable du dossier partagé de restaurer ces pièces. Tant qu’une pièce manque, ouvrir sa version dans Project OS dira qu’elle est
-            introuvable.
-          </p>
+          {diagnosticAdvice(diagnostic).map((advice) => (
+            <p key={advice} className="hint">
+              {advice}
+            </p>
+          ))}
         </>
       )}
     </section>

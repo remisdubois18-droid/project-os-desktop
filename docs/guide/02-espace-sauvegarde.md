@@ -174,12 +174,12 @@ document ou de modèle) :
 - les pièces présentes dans le dossier partagé, relues en entier et identiques à la version enregistrée ;
 - les pièces manquantes ou différentes, avec leur liste : projet, document, version et état (« introuvable », « autre
   contenu que la version enregistrée », ou « non vérifiée » si la lecture a été impossible : dossier injoignable, accès
-  refusé). La liste montre 50 lignes
-  au plus et dit combien il en reste.
+  refusé, lien). La liste montre 50 lignes au plus et dit combien il en reste.
 
-Ce contrôle est fait une fois, pendant la restauration ; il ne bloque rien. Pour une pièce manquante, demandez au
-responsable du dossier partagé de la restaurer. Tant qu’elle manque, ouvrir sa version dans Project OS dira qu’elle est
-introuvable.
+Ce contrôle est fait une fois, pendant la restauration ; il ne bloque rien. Pour une pièce introuvable ou d’un autre
+contenu, demandez au responsable du dossier partagé de la restaurer : tant qu’elle manque, ouvrir sa version dans Project OS
+dira qu’elle est introuvable. Pour une pièce non vérifiée, rétablissez l’accès au dossier partagé : elle n’a pas pu être lue
+et elle est peut-être intacte.
 
 **Ouvrir l’espace restauré** : projets, versions, relations et historique sont présents.
 

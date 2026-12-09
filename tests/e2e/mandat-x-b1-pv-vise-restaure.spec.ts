@@ -1,7 +1,7 @@
 /**
  * Mandat D-288, tranche x-b1 (EXT-B1, EXT-B5) — « PV visé rouvert après restauration », sur l'application construite.
  *
- * Poste d'origine : espace « Interventions réseau », « Dossier des documents » partagé réglé, PV de recette de l'« École des
+ * Poste d'origine : espace « Interventions réseau », « Dossier des documents » partagé réglé, PV de recette (généré depuis un modèle publié, puis régénéré) de l'« École des
  * Tilleuls » en version 2, visa « Favorable » reçu inscrit sur la version 2 (fiche du document, comme documents-natif-pv), un
  * plan de câblage, sauvegarde chiffrée avec mot de passe. Panne : le plan de câblage est retiré du partage. Poste neuf (second
  * bac à sable, autres réglages) : « Restaurer une sauvegarde… », mot de passe, « À l'identique », dossier partagé ; l'écran
@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { writeDocx } from '../fixtures/documents/docx-builder';
+import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -85,13 +86,18 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
       await page.getByRole('button', { name: 'Créer l’espace' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Interventions réseau');
       await api(page, 'documents.setFolder', { folderPath: share });
-      const project = await api<{ id: string }>(page, 'projects.create', { name: 'École des Tilleuls', methodKey: 'builtin.simple', fields: {} });
-      const v1 = writeDocx(join(a.root, 'PV v1.docx'), [para('Procès-verbal de recette — École des Tilleuls'), para('Décision : à compléter')].join(''));
-      const pv = await api<{ item: { id: string; ref: string } }>(page, 'documents.importFile', { projectId: project.id, typeKey: 'document', sourcePath: v1, title: 'PV de recette' });
-      pvRef = pv.item.ref;
-      const v2 = writeDocx(join(a.root, 'PV v2.docx'), [para('Procès-verbal de recette — École des Tilleuls'), para('Décision : réception prononcée sans réserve')].join(''));
-      await api(page, 'documents.importVersion', { documentId: pv.item.id, sourcePath: v2, note: 'Version signée' });
-      const plan = await api<{ item: { id: string } }>(page, 'documents.importFile', { projectId: project.id, typeKey: 'document', sourcePath: writeDocx(join(a.root, 'Plan.docx'), para('Plan de câblage du préau')), title: 'Plan de câblage' });
+      // PV **généré** depuis un modèle publié (chemin de documents-dossier-poste-neuf) ; la version 2 est une régénération après
+      // l'inscription de la décision dans le projet.
+      await api(page, 'methods.importDefinition', { definition: noteMethod() });
+      const project = await api<{ id: string; rev: number }>(page, 'projects.create', { name: 'École des Tilleuls', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'Décision : à compléter' } });
+      const tpl = await api<{ id: string; versions: { id: string }[] }>(page, 'documents.importTemplate', { sourcePath: writeDocx(join(a.root, 'Modèle PV.docx')), name: 'Procès-verbal de recette', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+      await api(page, 'documents.setBindings', { versionId: tpl.versions[0]!.id, bindings: NOTE_BINDINGS });
+      await api(page, 'documents.publishTemplateVersion', { versionId: tpl.versions[0]!.id });
+      const pv = await api<{ document: { item: { id: string; ref: string } } }>(page, 'documents.generate', { projectId: project.id, templateId: tpl.id, title: 'PV de recette' });
+      pvRef = pv.document.item.ref;
+      await api(page, 'projects.update', { id: project.id, rev: project.rev, fields: { objectif: 'Décision : réception prononcée sans réserve' } });
+      await api(page, 'documents.generate', { projectId: project.id, templateId: tpl.id, documentId: pv.document.item.id });
+      const plan = await api<{ item: { id: string } }>(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: writeDocx(join(a.root, 'Plan.docx'), para('Plan de câblage du préau')), title: 'Plan de câblage' });
       const planDetail = await api<{ versions: { absolutePath: string }[] }>(page, 'documents.get', { documentId: plan.item.id });
       planPath = planDetail.versions[0]!.absolutePath;
       expect(planPath.startsWith(share)).toBe(true);
@@ -156,11 +162,11 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
       await expect(dialog.getByRole('heading', { name: 'Espace restauré' })).toBeVisible();
       const diag = dialog.getByTestId('restore-diagnostic');
       await expect(diag).toContainText('0 pièce restaurée depuis la sauvegarde');
-      await expect(diag).toContainText('2 pièces présentes dans le dossier partagé');
+      await expect(diag).toContainText('3 pièces présentes dans le dossier partagé');
       await expect(diag).toContainText('1 pièce manquante ou différente');
       const list = diag.getByRole('list', { name: 'Pièces manquantes ou différentes' });
       await expect(list.getByRole('listitem')).toHaveCount(1);
-      await expect(list).toContainText(/École des Tilleuls — Plan de câblage \(DOC-\d+\), version 1 : introuvable/);
+      await expect(list).toContainText(/École des Tilleuls — Plan de câblage \(N-\d+\), version 1 : introuvable/);
       await expect(diag).toContainText('Demandez au responsable du dossier partagé');
       await list.focus();
       await expect(list).toBeFocused();
@@ -201,7 +207,8 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
       expect(existsSync(share)).toBe(true);
       await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Dossier des documents', exact: true }).click();
       await page.getByRole('button', { name: 'Contrôler le dossier' }).click();
-      await expect(page.locator('.badge', { hasText: 'joignable' })).toBeVisible();
+      await expect(page.locator('.badge').getByText('joignable', { exact: true })).toBeVisible();
+      await expect(page.locator('.badge', { hasText: 'dossier injoignable' })).toHaveCount(0);
       await expectPvVise(page, pvRef);
     } finally {
       await app.close();

@@ -4,87 +4,94 @@
  * Pièces = fichiers des versions de documents et de modèles (`requiredFiles`, tables `document_versions` et
  * `document_template_versions`). Trois classes :
  * 1. restaurées depuis la sauvegarde : pièces absentes de la liste des documents exclus ;
- * 2. présentes dans le dossier partagé : pièces de la liste trouvées (`folderHoldsDocument`), lues en entier, avec
- *    l'empreinte enregistrée dans la base (`sha256File`) ;
- * 3. manquantes ou différentes : `missing` (introuvable), `altered` (autre contenu), `unverified` (lecture impossible).
+ * 2. présentes dans le dossier partagé : pièces de la liste trouvées (chemin par `resolveDocumentPath`, état par `lstatOrNull` et
+ *    `fileStateOf`), de la taille enregistrée, puis lues en entier avec l'empreinte enregistrée dans la base (`sha256File`) ;
+ * 3. manquantes ou différentes : `missing` (absence prouvée), `altered` (autre taille ou autre contenu), `unverified` (lecture
+ *    impossible, lien ou jonction en chemin).
  *
  * Informatif seulement : il ne refuse rien et ne change rien à ce qui est restauré. Une lecture impossible ne fait jamais
  * échouer la restauration ; seule l'annulation (`checkAborted`) interrompt le calcul. Hors des modules backend (aucun
  * import de `src/backend/modules/**`) : progression et annulation sont passées en fonctions.
  */
-import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RestoredDocumentsDiagnostic, SharedDocumentProblem, SharedDocumentState } from '../../core/contracts/api/backup';
-import { quoteIdent, type Db } from '../db/sqlite';
+import type { Db } from '../db/sqlite';
+import { lstatOrNull } from '../util/ancestry';
 import { sha256File } from '../util/hash';
-import { DOCUMENTS_FILES_PREFIX, requiredFiles } from './integrity';
-import { folderHoldsDocument } from './station-folder';
+import { fileStateOf } from '../util/managed-file';
+import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles, resolveDocumentPath } from './integrity';
 
 /** Nombre maximal de lignes de la liste rendue (le total est toujours donné). */
 export const DIAGNOSTIC_LIST_MAX = 50;
 /** Phase de progression affichée pendant la lecture des pièces du dossier partagé. */
 export const DIAGNOSTIC_PHASE = 'Contrôle des pièces du dossier partagé';
+/** La boucle rend la main (`pause`) toutes les `DIAGNOSTIC_PAUSE_EVERY` pièces : progression et annulation restent servies. */
+export const DIAGNOSTIC_PAUSE_EVERY = 16;
 
 const PIECE_TABLES: readonly string[] = ['document_versions', 'document_template_versions'];
 
 export interface DiagnosticControl {
-  /** Octets lus sur octets attendus (somme des tailles enregistrées des pièces du dossier partagé). */
+  /** Octets lus sur octets attendus (somme des tailles enregistrées des pièces du dossier partagé), pièce par pièce. */
   onProgress?: (doneBytes: number, totalBytes: number) => void;
   /** Lève pour annuler (appelé avant chaque pièce). */
   checkAborted?: () => void;
+  /** Rend la main à la boucle d'événements (passée par l'appelant : ce fichier n'importe aucun module). */
+  pause?: () => Promise<void>;
   /** Lecture de l'empreinte ; par défaut `sha256File` (remplaçable par les essais). */
   hashFile?: (path: string) => Promise<string>;
-  /** Examen d'un chemin sans suivre les liens ; par défaut `lstatSync` (remplaçable par les essais : accès refusé). */
-  lstatPath?: (path: string) => unknown;
 }
 
-/** Absence prouvée : le chemin ou un de ses dossiers n'existe pas. Toute autre erreur (accès refusé, entrée-sortie) ne prouve rien. */
-const provesAbsence = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes(String((e as { code?: unknown } | null)?.code));
-
 /**
- * Pièce non trouvée par `folderHoldsDocument` : « introuvable » seulement si l'absence est prouvée (ENOENT, ENOTDIR, lien
- * refusé, autre chose qu'un fichier) ; un accès refusé ou une erreur d'entrée-sortie en chemin la laisse « non vérifiée ».
+ * État d'une pièce rangée sous le dossier partagé, sans la lire :
+ * - un dossier en chemin absent (`lstatOrNull` rend `null`) : `missing` ;
+ * - un dossier en chemin illisible (`lstatOrNull` lève : accès refusé, entrée-sortie), ou qui est un lien (jonction) : `unverified`
+ *   — un fichier existe peut-être derrière, rien n'est prouvé ;
+ * - la pièce elle-même, par `fileStateOf` (sans suivre de lien) : absente → `missing` ; lien, autre chose qu'un fichier, accès
+ *   refusé → `unverified` ; taille différente de celle enregistrée → `altered` (sans lire le fichier) ; sinon `null`, à comparer
+ *   par l'empreinte.
  */
-function whyNotHeld(folder: string, relativePath: string, lstat: (path: string) => unknown): 'missing' | 'unverified' {
-  let path = folder;
-  for (const segment of relativePath.slice(DOCUMENTS_FILES_PREFIX.length).split('/')) {
-    path = join(path, segment);
+function stateBeforeHash(folder: string, relativePath: string, absolutePath: string, size: number): SharedDocumentState | null {
+  const segments = relativePath.slice(DOCUMENTS_FILES_PREFIX.length).split('/');
+  let dir = folder;
+  for (const segment of segments.slice(0, -1)) {
+    dir = join(dir, segment);
+    let st;
     try {
-      lstat(path);
-    } catch (e) {
-      return provesAbsence(e) ? 'missing' : 'unverified';
+      st = lstatOrNull(dir);
+    } catch {
+      return 'unverified';
     }
+    if (st === null) return 'missing';
+    if (st.isSymbolicLink()) return 'unverified';
   }
-  return 'missing';
+  const { state } = fileStateOf(size, absolutePath);
+  return state === 'missing' ? 'missing' : state === 'inaccessible' ? 'unverified' : state === 'modified' ? 'altered' : null;
 }
 
 type Label = Omit<SharedDocumentProblem, 'state'>;
 
-const hasTable = (db: Db, name: string) => !!db.get(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?`, name);
-const columnsOf = (db: Db, table: string) => new Set(db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(table)})`).map((r) => r.name));
-
-/** Libellés lisibles des pièces, par chemin relatif (jamais montré). */
-function labels(db: Db): Map<string, Label> {
+/**
+ * Libellés lisibles des pièces, par chemin relatif (jamais montré). Seulement pour les tables dont `requiredFiles` a rendu des
+ * pièces : `items`, `projects` (noyau, `core.0001`) et `document_templates.name` (`documents.0001`) existent alors toujours.
+ */
+function labels(db: Db, tables: ReadonlySet<string>): Map<string, Label> {
   const out = new Map<string, Label>();
-  if (hasTable(db, 'document_versions')) {
-    const withItems = hasTable(db, 'items');
-    const withProjects = withItems && hasTable(db, 'projects');
+  if (tables.has('document_versions')) {
     const rows = db.all<{ path: string; version: number; reference: string | null; title: string | null; project: string | null }>(
-      `SELECT v.relative_path AS path, v.version AS version, ${withItems ? 'i.ref' : 'NULL'} AS reference, ${withItems ? 'i.title' : 'NULL'} AS title, ${withProjects ? 'p.name' : 'NULL'} AS project
+      `SELECT v.relative_path AS path, v.version AS version, i.ref AS reference, i.title AS title, p.name AS project
          FROM document_versions v
-         ${withItems ? 'LEFT JOIN items i ON i.id = v.document_id' : ''}
-         ${withProjects ? 'LEFT JOIN projects p ON p.id = i.project_id' : ''}`,
+         LEFT JOIN items i ON i.id = v.document_id
+         LEFT JOIN projects p ON p.id = i.project_id`,
     );
     for (const r of rows) out.set(r.path, { kind: 'document', project: r.project, reference: r.reference, title: r.title ?? 'Document sans titre', version: Number(r.version) });
   }
-  if (hasTable(db, 'document_template_versions')) {
-    const withTemplates = hasTable(db, 'document_templates') && columnsOf(db, 'document_templates').has('name');
+  if (tables.has('document_template_versions')) {
     const rows = db.all<{ path: string; version: number; name: string | null }>(
-      `SELECT v.relative_path AS path, v.version AS version, ${withTemplates ? 't.name' : 'NULL'} AS name
+      `SELECT v.relative_path AS path, v.version AS version, t.name AS name
          FROM document_template_versions v
-         ${withTemplates ? 'LEFT JOIN document_templates t ON t.id = v.template_id' : ''}`,
+         LEFT JOIN document_templates t ON t.id = v.template_id`,
     );
-    for (const r of rows) out.set(r.path, { kind: 'template', project: null, reference: null, title: r.name ?? 'Modèle sans nom', version: Number(r.version) });
+    for (const r of rows) out.set(r.path, { kind: 'template', project: null, reference: null, title: r.name ?? 'Modèle sans titre', version: Number(r.version) });
   }
   return out;
 }
@@ -102,58 +109,69 @@ export function compareProblems(a: SharedDocumentProblem, b: SharedDocumentProbl
 }
 
 /**
- * Calcule le diagnostic sur la base `db` (préparation de la restauration, en lecture), la liste `excluded` des chemins de
- * documents non inclus dans la sauvegarde (`excludedDocuments`) et le dossier partagé réglé pour l'espace (`null` : aucun).
+ * Calcule le diagnostic sur la base `db` (préparation de la restauration, en lecture), placée dans `workspaceDir`, la liste
+ * `excluded` des chemins de documents non inclus dans la sauvegarde (`excludedDocuments`) et le dossier partagé réglé pour
+ * l'espace (`null` : aucun). Le chemin d'une pièce est celui de `resolveDocumentPath` (fonction unique) : le dossier est rattaché
+ * à `db` le temps du calcul, puis le rattachement d'avant est remis.
  */
-export async function diagnoseSharedDocuments(db: Db, excluded: readonly string[], folder: string | null, ctl: DiagnosticControl = {}): Promise<RestoredDocumentsDiagnostic> {
+export async function diagnoseSharedDocuments(db: Db, workspaceDir: string, excluded: readonly string[], folder: string | null, ctl: DiagnosticControl = {}): Promise<RestoredDocumentsDiagnostic> {
   const hashFile = ctl.hashFile ?? sha256File;
-  const lstat = ctl.lstatPath ?? lstatSync;
   const outside = new Set(excluded);
   const pieces = requiredFiles(db).filter((f) => PIECE_TABLES.includes(f.table));
   const shared = pieces.filter((f) => outside.has(f.path));
   const restored = pieces.length - shared.length;
-  const names = labels(db);
+  const names = labels(db, new Set(shared.map((f) => f.table)));
   const totalBytes = shared.reduce((n, f) => n + Math.max(0, f.size ?? 0), 0);
   let doneBytes = 0;
   let present = 0;
   const problems: SharedDocumentProblem[] = [];
   if (shared.length > 0) ctl.onProgress?.(0, totalBytes);
-  // Racine du dossier partagé injoignable (lecteur réseau déconnecté, accès refusé) : rien n'est prouvé absent, toutes les
-  // pièces sont « non vérifiées » (jamais « introuvables » à tort).
-  let rootReadable = folder !== null;
+  // Racine du dossier partagé absente ou illisible (lecteur réseau déconnecté, accès refusé) : rien n'est prouvé absent, toutes
+  // les pièces sont « non vérifiées » (jamais « introuvables » à tort).
+  let rootReadable = false;
   if (folder !== null) {
     try {
-      lstat(folder);
+      rootReadable = lstatOrNull(folder) !== null;
     } catch {
       rootReadable = false;
     }
   }
-  for (const file of shared) {
-    ctl.checkAborted?.();
-    let state: SharedDocumentState | null;
-    if (folder === null) {
-      state = 'missing';
-    } else if (!rootReadable) {
-      state = 'unverified';
-    } else if (!folderHoldsDocument(folder, file.path)) {
-      state = whyNotHeld(folder, file.path, lstat);
-    } else {
-      try {
-        const actual = await hashFile(join(folder, ...file.path.slice(DOCUMENTS_FILES_PREFIX.length).split('/')));
-        state = file.sha256 === null || actual === file.sha256 ? null : 'altered';
-      } catch {
-        // Accès refusé, erreur d'entrée-sortie, fichier retiré entre-temps : jamais un échec de la restauration.
+  const before = documentsFolderOf(db);
+  attachDocumentsFolder(db, folder);
+  try {
+    for (const [i, file] of shared.entries()) {
+      if (i > 0 && i % DIAGNOSTIC_PAUSE_EVERY === 0) await ctl.pause?.();
+      ctl.checkAborted?.();
+      let state: SharedDocumentState | null;
+      if (folder === null) {
+        state = 'missing';
+      } else if (!rootReadable) {
         state = 'unverified';
+      } else {
+        const absolute = resolveDocumentPath(db, workspaceDir, file.path);
+        state = stateBeforeHash(folder, file.path, absolute, Math.max(0, file.size ?? 0));
+        if (state === null && file.sha256 !== null) {
+          try {
+            state = (await hashFile(absolute)) === file.sha256 ? null : 'altered';
+          } catch {
+            // Accès refusé, erreur d'entrée-sortie, fichier retiré entre-temps : jamais un échec de la restauration.
+            state = 'unverified';
+          }
+        }
       }
+      doneBytes += Math.max(0, file.size ?? 0);
+      ctl.onProgress?.(doneBytes, totalBytes);
+      if (state === null) {
+        present++;
+        continue;
+      }
+      const label = names.get(file.path) ?? (file.table === 'document_template_versions'
+        ? { kind: 'template' as const, project: null, reference: null, title: 'Modèle sans titre', version: 0 }
+        : { kind: 'document' as const, project: null, reference: null, title: 'Document sans titre', version: 0 });
+      problems.push({ ...label, state });
     }
-    doneBytes += Math.max(0, file.size ?? 0);
-    ctl.onProgress?.(doneBytes, totalBytes);
-    if (state === null) {
-      present++;
-      continue;
-    }
-    const label = names.get(file.path) ?? { kind: file.table === 'document_template_versions' ? 'template' : 'document', project: null, reference: null, title: 'Document sans titre', version: 0 };
-    problems.push({ ...label, state });
+  } finally {
+    attachDocumentsFolder(db, before);
   }
   ctl.checkAborted?.();
   problems.sort(compareProblems);
