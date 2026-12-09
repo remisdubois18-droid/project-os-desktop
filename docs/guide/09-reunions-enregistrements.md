@@ -66,7 +66,8 @@ n’enregistre rien.
 
 - **Modalité et lien d’accès** : la modalité (« Non précisé » si elle n’a pas été donnée) et l’hôte du lien.
   **Ouvrir le lien** demande d’abord votre confirmation (Project OS montre l’adresse exacte) ; **Copier le lien** le
-  copie. **Modifier la modalité et le lien** puis **Enregistrer**. À distance ou en hybride : « La séance se tient dans
+  copie, puis vide le presse-papiers après quelques secondes (le lien peut porter le code de la réunion) : collez-le
+  aussitôt. **Modifier la modalité et le lien** puis **Enregistrer**. À distance ou en hybride : « La séance se tient dans
   l’outil du lien ; Project OS capte le micro de ce poste. » Le lien n’est jamais repris au compte rendu ni montré à
   l’écran public ; le Journal dit seulement que le lien a été posé, changé ou retiré, jamais son texte.
 - **Rôles** : les participants inscrits et leur rôle. Pour reprendre ceux de la réunion précédente, utilisez
@@ -94,7 +95,8 @@ Onglet **Tenue** de la réunion :
   (restent sur ce poste, jamais dans le compte rendu)**, puis **Enregistrer la note privée**. Une note privée n’entre
   jamais dans le brouillon, la version publiée, un export (compte rendu, données, fichier ou dossier du projet), le
   Journal, la recherche ni une demande à l’IA ; elle n’a pas de bouton **Proposer…**. Elle est relue à la réouverture
-  et gardée par la sauvegarde complète de ce poste. Ce que vous tapez dans la zone **Notes** ordinaire, en revanche,
+  et gardée par la sauvegarde complète de ce poste. Exception à la reprise d’une saisie décrite plus bas : une note privée
+  **non enregistrée** n’est gardée nulle part et se perd si l’application se ferme ; enregistrez-la. Ce que vous tapez dans la zone **Notes** ordinaire, en revanche,
   fait le compte rendu : ne confondez pas les deux zones. En espace d’équipe, les notes privées sont indisponibles.
 - **Pièces jointes** : indiquez le **Chemin du fichier à joindre**, puis **Joindre**. Le fichier est copié dans
   l’espace. Un fichier introuvable est signalé (« Fichier introuvable ou illisible. »).
