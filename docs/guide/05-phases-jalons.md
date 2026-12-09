@@ -93,9 +93,10 @@ titulaire…**. Saisissez les deux dates (**Du**, **Au**, dates comprises), puis
 dit alors, par exemple, « Marie Martin absente du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant ») ». Vous ne choisissez
 jamais le délégataire : ce sont les rôles que la méthode prévoit comme délégataires des jalons réservés à ce rôle, et les personnes qui
 les tiennent au moment de l’enregistrement (enregistrer de nouveau les mêmes dates relit ces personnes). Une méthode qui n’en prévoit
-pas le dit : « aucun délégataire prévu par la méthode pour ce rôle ». Les absences sont listées par état (en vigueur, à venir,
-passée, retirée) ; **Retirer** marque l’absence « retirée », sans l’effacer. Si une autre personne prend le rôle, l’absence reste
-listée « sans effet ». Une date invalide, un début après la fin ou un rôle non attribué sont refusés, et la fenêtre reste ouverte.
+pas le dit : « aucun délégataire prévu par la méthode pour ce rôle ». Les absences sont listées par date de début, chacune précédée de son état
+(en vigueur, à venir, passée, retirée) ; **Retirer** marque l’absence « retirée », sans l’effacer. Si une autre personne prend le rôle, l’absence reste
+listée « sans effet ». Une date invalide ou un début après la fin sont refusés, et la fenêtre reste ouverte ; un rôle non attribué n’a pas de bouton
+**Absence du titulaire…**.
 L’historique dit « Rôle « Responsable du budget » : absence de Marie Martin du 10/12 au 20/12 », puis « … retirée ». Pendant
 l’absence, la note d’un jalon réservé à ce rôle dit qui peut décider à la place du titulaire, et la décision prise ce jour-là le
 rappelle à l’historique (« pendant l’absence de … ») ; la règle de décision ne change pas. Le visa d’un document donné par le
