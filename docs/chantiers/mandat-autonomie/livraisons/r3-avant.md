@@ -9,9 +9,9 @@
   données, la recherche ni une demande à l'IA ; gardée par la sauvegarde complète) ; **D-304** (test du micro sans accord, composant
   de r3-micro réutilisé tel quel) ; **D-27 / R-31** inchangées ; **D-289 Q4** (poste seul : partie « invités » hors V1).
 - Données fictives dans tous les essais (Claire, Marie Martin, Paul Durand ; liens `*.example.invalid`).
-- **Statut : livré sur la branche, non intégré.** Des essais figés hors de mes fichiers attendent les passages de la coordination
-  (section « Passages demandés »), et `npm run lint:boundaries` signale quatre lignes attendues (passage n° 1) ; « terminé » attend
-  l'intégration et la vérification sur le produit assemblé.
+- **Statut : livré sur la branche, non intégré ; relance 1 (moment C, verdict « prête avec corrections ») appliquée.** Des essais figés
+  hors de mes fichiers attendent les passages de la coordination (section « Passages demandés ») ; `npm run lint:boundaries` est
+  conforme depuis la relance (point d'extension). « Terminé » attend l'intégration et la vérification sur le produit assemblé.
 
 ## Ce que le chef de projet peut faire
 
@@ -45,11 +45,15 @@ compte rendu), et la console de la Tenue lui rappelle la modalité et le lien. P
 
 1. Dialogue **Planifier une réunion** : champs **Modalité** (Non précisé, En salle, À distance, Hybride) et **Lien d'accès**, avec la
    phrase « Le lien n'est jamais repris au compte rendu ni montré à l'écran public. » ; un lien refusé est dit en alerte et
-   **Planifier** reste grisé. Pour une réunion prévue par la méthode, la modalité et le lien sont posés juste après sa création
-   (jamais sur une réunion qui existait déjà).
-2. **Préparation** : bloc **Avant la séance** inséré avant le **Dossier de séance** (aucune section existante retirée ni déplacée).
+   **Planifier** reste grisé. Pour une réunion prévue par la méthode, la modalité et le lien partent **dans la même planification**
+   (`meetings.schedule`, une transaction) ; une réunion prévue qui existait déjà n'est pas touchée, et l'écran le dit (« modalité et
+   lien non posés : changez-les dans « Avant la séance » »).
+2. **Préparation** : bloc **Avant la séance** inséré avant le **Dossier de séance** (aucune section existante retirée ni déplacée). Le
+   micro, le moteur, la notice et l'accord y sont rendus par l'encart du module « recordings » (point d'extension
+   `meetingPreparationPanels`, relance 1, R0).
 3. **Tenue**, en tête de la console : « Modalité : … » (« Non précisé » pour toute réunion existante) avec **Ouvrir le lien** et
-   **Copier le lien** si un lien est donné ; phrase « La séance se tient dans l'outil du lien ; Project OS capte le micro de ce poste. »
+   **Copier le lien** si un lien est donné (copie par le processus principal, presse-papiers vidé ensuite, et dit : « Lien copié. Le
+   presse-papiers sera vidé dans N secondes : le lien peut porter le code de la réunion. ») ; phrase « La séance se tient dans l'outil du lien ; Project OS capte le micro de ce poste. »
    à distance ou en hybride. Rien n'est ajouté à l'état relayé à l'écran public.
 4. **Tenue** : sous chaque point (élément de liste voisin, classe `meetings-point-private`) et sous les notes générales, la zone
    pointillée **Notes privées …** et **Enregistrer la note privée**. Les notes ordinaires, leur bouton et « Proposer… » sont inchangés.
@@ -61,15 +65,16 @@ compte rendu), et la console de la Tenue lui rappelle la modalité et le lien. P
 - **Contrat** `src/core/contracts/api/meetings.ts`, ajout seul : `MEETING_MODALITIES`, `MeetingModality`, `MEETING_MODALITY_LABELS`,
   `MEETING_MODALITY_UNSET`, `meetingModalityLabel`, `MEETING_ACCESS_LINK_REFUSAL`, `meetingAccessLink(raw)` (règle unique
   `safeRichLink`, adresses web seulement), `PRIVATE_NOTE_MAX`, `MeetingPrivateNotes { available, general, points }` ;
-  `meetings.schedule` + `modality?`, `accessLink?` ; `meetings.setAccess { meetingId, modality | null, accessLink | null }` →
-  `MeetingDetail` ; `meetings.savePrivateNotes { meetingId, agendaId | null, text }` et `meetings.privateNotes { meetingId }` →
+  `MeetingAccess { modality, accessLink }` ; `meetings.schedule` + `modality?`, `accessLink?` (borne `RICH_LINK_MAX`) ;
+  `meetings.setAccess { meetingId, modality | null, accessLink | null }` → `MeetingAccess` (relance 1, R1 : jamais le détail complet,
+  que l'espace d'équipe réduit par le contrôle d'accès) ; `meetings.savePrivateNotes { meetingId, agendaId | null, text }` et `meetings.privateNotes { meetingId }` →
   `MeetingPrivateNotes` ; `MeetingDetail.modality?`, `accessLink?`.
 - Ligne proposée pour `docs/CONTRACTS.md` § 8 : « | 2026-12-09 | `src/core/contracts/api/meetings.ts` (chantier MANDAT-AUTONOMIE,
   vague 7 bis, tranche r3-avant, CH-358 ; RD-1a, RD-1b, RD-2g ; D-299) | **Modalité, lien d'accès et notes privées.**
-  `meetings.schedule` + `modality?`, `accessLink?` ; `meetings.setAccess` (lien jugé par `meetingAccessLink` → `safeRichLink`, web seul ;
-  Journal sans le lien) ; `MeetingDetail.modality?`, `accessLink?` ; `meetings.savePrivateNotes` (propre au poste, non captée, sans
+  `meetings.schedule` + `modality?`, `accessLink?` ; `meetings.setAccess` → `MeetingAccess` (lien jugé par `meetingAccessLink` →
+  `safeRichLink`, web seul ; Journal sans le lien) ; `MeetingDetail.modality?`, `accessLink?` ; `meetings.savePrivateNotes` (propre au poste, non captée, sans
   Journal ; refusée en espace d'équipe) et `meetings.privateNotes` (lecture à part, jamais dans `meetings.get`) ; types
-  `MeetingModality`, `MeetingPrivateNotes`. Migration `meetings.0008_access_private_notes` (deux colonnes de `meeting_details`, table
+  `MeetingModality`, `MeetingAccess`, `MeetingPrivateNotes`. Migration `meetings.0008_access_private_notes` (deux colonnes de `meeting_details`, table
   propre au poste `meeting_private_notes`). | Additif |
 - **Migration** `meetings.0008_access_private_notes`, ajout seul : `meeting_details.modality` (CHECK des trois valeurs ou NULL),
   `meeting_details.access_link` (table répliquée) ; table propre au poste `meeting_private_notes (meeting_id, agenda_id ('' : note
@@ -89,6 +94,10 @@ compte rendu), et la console de la Tenue lui rappelle la modalité et le lien. P
   `uncapturedMethods`).
 - `src/backend/modules/backup/export.ts` : une ligne (`STATION_ONLY_TABLES`).
 - `src/core/access/catalog.ts`, `domains.ts`, `profiles.ts`, `src/backend/modules/sync/recovery-fields.ts` : une entrée par méthode neuve.
+- Relance 1 (extension d'attribution CH-358) : `src/renderer/features/recordings/MeetingPreparationChecks.tsx` (nouveau : encart du
+  bloc) ; `src/renderer/features/recordings/index.tsx` (la seule entrée `meetingPreparationPanels`) ;
+  `src/renderer/features/recordings/TranscriptionPanel.tsx` (export de `micTestUnavailableReason` et `transcriptionRights`, comportement
+  inchangé).
 - `src/renderer/features/meetings/MeetingsTab.tsx` (dialogue) ; `PreparationPanel.tsx` (insertion du bloc) ; `BeforeSession.tsx` et
   `before-session.css` (nouveaux) ; `SessionPanel.tsx` (`PointNotes`, `GeneralNotes`, transmission de la modalité à la console) ;
   `PrivateNotes.tsx` (nouveau) ; `SessionConsole.tsx` (en-tête : modalité et lien seulement).
@@ -125,8 +134,21 @@ compte rendu), et la console de la Tenue lui rappelle la modalité et le lien. P
   le même `<li>` ; corrigé dans mes fichiers (zone privée dans un `<li>` voisin, classe à part), essais voisins non touchés.
 - `node docs/guide/verifier-guide.mjs` (dossier `test-results/screens` partiel mis de côté) : 3 erreurs, **identiques à la base**
   (`04-projets-vues.md`, liens « … » et « adresse ») ; aucune dans le chapitre 09.
-- `npm run typecheck` : propre. `npm run lint:overlaps` (statique) : aucun chevauchement. `npm run lint:boundaries` : **4 écarts
-  attendus**, tous « le module d'interface « meetings » ne peut pas importer « recordings » » (`BeforeSession.tsx`) : passage n° 1.
+- `npm run typecheck` : propre. `npm run lint:overlaps` (statique) : aucun chevauchement. `npm run lint:boundaries` : 4 écarts avant la
+  relance (`BeforeSession.tsx` importait `recordings`) ; **conforme** après la relance 1 (R0).
+
+### Relance 1 (fusion de `origin/claude/mandat-autonomie-cp` à `fb7fb17d8`, sans conflit ; tête rejouée)
+
+- e2e (après reconstruction) : les 14 fichiers ci-dessus, dont `mandat-r3-avant-seance` avec la copie du lien lue dans le presse-papiers
+  par le processus principal : **28 / 28 verts**.
+- Essais neufs : intégration **14 / 14**, unitaire **4 / 4**, unit-web **15 / 15** (avec le son d'essai borné et contexte fermé, la
+  phrase de copie, l'encart du registre, la règle unique de la raison du micro) ; `mandat-r3-micro-ecran` rejoué : vert.
+- `npx vitest run tests/unit-web/` : **5 206 verts, 4 rouges** dans `ux-reunion-avant-pendant-apres` (son simulacre du registre n'a pas
+  `meetingPreparationPanels` ; passage n° 10, vérifié : la ligne ajoutée rend le fichier vert 10 / 10, fichier remis en l'état).
+- Voisins Vitest du § 5 (116 fichiers, dont `mandat-s36a*`, `f3b-garde-inventaire`, `cr-modele*`) : **1 348 verts, 11 rouges attendus**
+  (passages n° 2, 3, 4, 9), 3 sautés.
+- Mutations du § 5 rejouées à la tête : les quatre rougissent (1, 1, 3, 1 essais).
+- `node docs/guide/verifier-guide.mjs` : les 3 mêmes erreurs du chapitre 04 qu'à la base ; aucune dans le 09.
 
 ## Mutations (une à la fois, restaurée par `git checkout -- src`)
 
@@ -141,13 +163,22 @@ compte rendu), et la console de la Tenue lui rappelle la modalité et le lien. P
 
 ## Commits
 
-Tête poussée : voir le dernier commit de la branche (cette note est commitée en dernier).
-- `c44aa9162…` — étape 1 (RD-1a) : contrat, migration, service (dont le service des notes privées), droits, dialogue, console.
-- `7c34f6836…` — étape 2 (RD-1b) : bloc « Avant la séance ».
-- `fd76e88be…` — étape 3 (RD-2g) : écran des notes privées, ligne d'`export.ts`, essais d'intégration des notes privées.
-- `a0a147e66…` — e2e, guide 09, zone privée voisine du point, essai du refus renforcé.
-- `d1dbfdc82…` — reprise après relecture indépendante.
-- Hash complets : section « Commits (hash complets) » en fin de note.
+- `c44aa91629a33e4730f5cc4013aa82dfb150c8d5` — étape 1 (RD-1a) : contrat, migration, service (dont le service des notes privées),
+  droits, dialogue, console ; il contient **déjà `BeforeSession.tsx` et `before-session.css`** (le dialogue et la console en importent
+  `AccessFields` et `AccessLine`).
+- `7c34f68366bca495c44b092c86e9a65376f70e06` — étape 2 (RD-1b) : insertion du bloc dans la Préparation, essais unit-web.
+- `fd76e88be407174945b3a86ac20d1974eb983566` — étape 3 (RD-2g) : écran des notes privées, ligne d'`export.ts`, essais d'intégration.
+- `a0a147e668610236e6447598ea931c7bb18249ad` — e2e, guide 09, zone privée voisine du point, essai du refus renforcé.
+- `b64e820595d78a7142c82d84d8a849b3c0ac69be` — note de livraison.
+- `d1dbfdc822959409f7ab0a0fd8ce5b78b1ca4168` — reprise après relecture indépendante.
+- `12f8085ef0b0226c2c1312f8e7e6938e3ffef900`, `612b10b6ae7bfdfb54602825159559268f875a6c` — note.
+- `d3cbf84197670e7ef22028896ebd55f7eb30c683` — fusion de `origin/claude/mandat-autonomie-cp` (`fb7fb17d8b7b355986af1b4b10d71a68abe39797`), relance 1.
+- `8fe4a8245bd49d93b8b3dc294cc1c1bf83cc329a` — relance 1, R0 (encart par le point d'extension) ; porte aussi R2 (copie par le
+  processus principal) et les points d'écran de R3 (mêmes fichiers).
+- `463cd7e599d54c81eb2d99689165a3bcfccdbf3e` — relance 1, R1 (`MeetingAccess`) et R3 (lecture fermée de l'espace d'équipe, bornes
+  nommées).
+- `05f43c2d9b6ed4e7cc3833d4f1f19749e3950122` — relance 1, R2 (e2e de la copie) et R3 (guide 09).
+- La tête porte en plus le commit de cette note (son hash est dans le message de fin de session).
 
 ## Relecture indépendante (agent en lecture seule, code et consigne, sans mes conclusions)
 
@@ -193,53 +224,58 @@ Non retenus ici, avec la raison :
    « Non précisé » »).
 9. **Mode du compte rendu** dans le bloc : « Prêt » quand un mode a été choisi pour la réunion, sinon « À faire » avec le mode par défaut
    dit ; le choix lui-même reste dans l'étape « Compte rendu » (non dupliqué).
-10. **Son d'essai** : une seconde à 440 Hz, volume bas, produit par le poste (`AudioContext`), aucun fichier.
+10. **Son d'essai** : une seconde à 440 Hz, volume bas, produit par le poste (`AudioContext`), aucun fichier ; tenu pour non joué au bout
+    de 4 secondes sans fin (poste sans sortie son), contexte audio toujours fermé (relance 1, R3).
+11. **Copie du lien** (relance 1, R2) : par `shell.copySecret`, qui vide le presse-papiers après son délai ; la phrase le dit.
+12. **Classe G1** proposée pour les trois méthodes : `'other'` (aucune n'est un canal de détail réduit comme `meetings.get`).
 
 ## Passages demandés à la coordination
 
-1. **Frontière des modules d'interface** (`scripts/check-boundaries.mjs`) : la consigne demande `MicrophoneTest` « importé tel quel » et
-   l'état du moteur par `engineView` ; or `features/meetings` ne peut pas importer `features/recordings`. `BeforeSession.tsx` importe
-   `MicrophoneTest` (`MicrophoneTest.tsx`), `EngineStatusView` (`EngineStatus.tsx`), `engineView` (`transcription-model.ts`) et
-   `meetingRecordingRead` (`reads.ts`). Deux formes possibles, au choix de la coordination :
-   (a) exception nominative pour l'interface, sur le modèle de `MODULE_IMPORT_EXCEPTIONS` : de `renderer/features/meetings/BeforeSession.tsx`
-   vers ces quatre fichiers, noms `MicrophoneTest`, `EngineStatusView`, `engineView`, `meetingRecordingRead` ;
-   (b) point d'extension `beforeSessionInserts` dans `features/types.ts` et `features/registry.ts`, rempli par `features/recordings/index.tsx`
-   (micro et moteur), que `BeforeSession.tsx` rendrait par le registre. Jusqu'au passage, `npm run lint:boundaries` signale ces 4 lignes.
+1. **Frontière des modules d'interface** : **fait par la relance 1 (R0)** — point d'extension `meetingPreparationPanels` posé par la
+   coordination (`fb7fb17d8`), rempli par `recordings/index.tsx` ; `npm run lint:boundaries` conforme.
 2. **Empreinte de migration** (`tests/unit/migrations-frozen.test.ts`, liste `INTEGRATED`) :
    `'meetings.0008_access_private_notes': '47d31d16b1b5ec79c12db8983f98d635ff3a018389fff3ff7f59c4773b57f869'`.
-3. **Droits, totaux et listes fermées** (trois méthodes : deux écritures `setAccess`, `savePrivateNotes` ; une lecture `privateNotes`) :
-   - `tests/unit/equipe-droits-s2b-totaux.test.ts` : `read` 203 → **204** ; `rubrique reunions` 40 → **42** ;
-   - `tests/unit/equipe-droits-s2c-liste.test.ts` : 196 → **198** écritures ouvertes par la Modification ; S2c-2 : 88 → **90** (plus
-     `meetings.setAccess` et `meetings.savePrivateNotes`) ;
+3. **Droits, totaux et listes fermées**, recalculés **après la fusion** de `fb7fb17d8` (trois méthodes : deux écritures `setAccess`,
+   `savePrivateNotes` ; une lecture `privateNotes`) :
+   - `tests/unit/equipe-droits-s2b-totaux.test.ts` : `TOTAL` 686 → **689** ; `read` 203 → **204** ; `rubrique reunions` 40 → **42** ;
+   - `tests/unit/equipe-droits-s2c-liste.test.ts` : 196 → **198** écritures ouvertes par la Modification, `rubrique reunions` 39 → **41** ;
+     partage S2c-2 : 88 → **90** (plus `meetings.setAccess` et `meetings.savePrivateNotes`) ;
    - `tests/unit/equipe-droits-s2c-relecture-2b.test.ts` : rubrique réunions 39 → **41** écritures, avec les raisons de `profiles.ts` ;
-   - `tests/unit/equipe-droits-g1a-compilation.test.ts` : instantané de `domains.ts` (`reunions:view` + `meetings.privateNotes` ;
-     `reunions:edit` + `meetings.savePrivateNotes`, `meetings.setAccess`) ;
-   - `src/core/access/partial-write.ts` (`MEETING_WRITES`) et `tests/unit/acces-lecture-seule-regle.test.ts` : + `meetings.setAccess`,
-     `meetings.savePrivateNotes` ;
-   - `tests/integration/acces-canaux-reunion.test.ts` (G1) : classer `meetings.setAccess`, `meetings.savePrivateNotes`,
-     `meetings.privateNotes` (la lecture des notes privées est un canal à part, jamais dans `meetings.get`).
+   - `tests/unit/equipe-droits-g1a-compilation.test.ts` : instantané de `domains.ts` — `reunions:view` + `meetings.privateNotes` ;
+     `reunions:edit` + `meetings.savePrivateNotes`, `meetings.setAccess` ;
+   - `src/core/access/partial-write.ts` (`MEETING_WRITES`) + `meetings.setAccess`, `meetings.savePrivateNotes` ;
+     `tests/unit/acces-lecture-seule-regle.test.ts` : liste fermée + ces deux méthodes, `MEETING_WRITES.size` 42 → **44** ;
+   - `tests/integration/acces-canaux-reunion.test.ts` (G1, `CHANNELS`) : `'meetings.setAccess': 'other'`, `'meetings.savePrivateNotes':
+     'other'`, `'meetings.privateNotes': 'other'` (lecture à part, jamais dans `meetings.get`).
 4. **Export anonymisé** :
    - `src/backend/modules/backup/anonymize.ts`, `WITHHELD_COLUMNS` : `meeting_details: new Set(['access_link'])` (le lien peut porter un
      code de réunion ; vérifié : il sort aujourd'hui en clair dans l'export anonymisé) ; `modality` est technique ;
+   - limite (relance 1, R4) : dans un espace synchronisé (hors V1), le lien voyage aussi dans `sync_ops.params` des opérations captées
+     (`meetings.schedule`, `meetings.setAccess`) ; `sync_ops.params` est déjà retiré de l'export anonymisé (`WITHHELD_COLUMNS`), mais une
+     opération **déjà envoyée** au point garde le lien chez lui et chez les autres postes (colonne répliquée, comme le fichier du projet) ;
    - `tests/integration/sav-anon-inventaire.test.ts` : `meeting_private_notes` dans `TABLES_FIGEES` et dans `HORS_EXPORT` (« notes
      privées de l'animateur, propres au poste (D-299) ; la sauvegarde complète les garde ») ; colonne `meeting_details.access_link`
      classée retirée.
-5. **Dossier du projet (S36-a, D-303)** : `meeting_details.access_link` y sort en clair (vérifié) ; la règle croisée du cadrage (§ 4)
-   demande de l'en retirer — passage pour `backup/project-dossier.ts` (s36a2), ou décision de le garder (le fichier du projet le porte
-   aussi, colonne répliquée). La note privée n'y est pas (vérifié).
+5. **Dossier du projet (S36-a, D-303)** : **lecture de la coordination** (relance 1) : le lien d'accès est retiré du dossier exporté
+   (s36a2, lu par des tiers) et de l'export anonymisé, et gardé dans le fichier du projet (travail partagé). Rien à faire chez moi. La
+   note privée n'est pas dans le dossier (vérifié).
 6. **Écran de sauvegarde** (`src/renderer/features/backup/BackupPage.tsx`, phrases `backup-save-station-data` et
    `backup-schedule-station-data`) et texte `tables` de `DOCUMENTATION` (`backup/export.ts`, l. 33-45, « Trois sortes de données propres au
    poste… ») : ajouter les notes privées des réunions. Phrase proposée : « Elle contient aussi les réponses brutes d’un sondage anonyme
    encore ouvert, les demandes de congé (dates, sans motif) et les notes privées des réunions ; un export n’en contient pas. » (même
-   ajout pour la sauvegarde programmée ; essai `tests/unit/sav-anon-ecran-sauvegarde.test.ts` à suivre).
+   ajout pour la sauvegarde programmée ; essai `tests/unit/sav-anon-ecran-sauvegarde.test.ts` à suivre). Dans `backup/export.ts` :
+   « Trois sortes de données propres au poste » → **« Quatre sortes »** (l. 44, texte `tables`, avec « et les notes privées des
+   réunions ») et, dans le commentaire de `STATION_ONLY_TABLES`, la ligne : « - `meeting_private_notes` (r3-avant, D-299) : notes privées
+   de l'animateur, propres au poste. »
 7. **`docs/CONTRACTS.md` § 8** : ligne ci-dessus (« Contrat et migration »).
-8. **Règle unique de la raison « test du micro indisponible »** : `micTestReason` de `BeforeSession.tsx` reprend les mêmes cas et mots
-   que le calcul en ligne de `TranscriptionPanel.tsx` (non exporté, fichier de r3-micro en lecture seule). Passage proposé : exporter
-   cette règle depuis `features/recordings` et la lire des deux côtés (avec le passage n° 1).
+8. **Règle unique de la raison « test du micro indisponible »** : **fait par la relance 1 (R0)** — `micTestUnavailableReason` et
+   `transcriptionRights` exportés de `TranscriptionPanel.tsx` et lus par le panneau et par l'encart.
 
 9. **Garde du projet prêté (F3B)** : `tests/integration/f3b-garde-inventaire.test.ts`, liste `meetings` (l. 71) : ajouter
    `meetings.setAccess` (écriture répliquée, gardée par `assertContentWritable` comme `meetings.updateNotes`). `savePrivateNotes`,
    propre au poste, n'y entre pas (comme `logSession`).
+10. **Simulacre du registre** (relance 1) : `tests/unit-web/ux-reunion-avant-pendant-apres.test.ts`, l. 21-23 : ajouter
+    `meetingPreparationPanels: () => [],` au `vi.mock('../../src/renderer/features/registry', …)` (vérifié : 10 / 10 avec la ligne).
 
 ## Phrases du guide pour la coordination
 
