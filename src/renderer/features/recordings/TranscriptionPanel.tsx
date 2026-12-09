@@ -16,7 +16,7 @@ import type { MeetingPanelContext } from '../types';
 import { EngineStatusView } from './EngineStatus';
 import { MeasurePanel } from './MeasurePanel';
 import { MeetingRecordingPanel } from './MeetingRecordingPanel';
-import { MicrophoneTest } from './MicrophoneTest';
+import { MIC_TEST_BLOCKS_CAPTURE, MicrophoneTest, useMicrophoneTestActive } from './MicrophoneTest';
 import { NoticeStepView } from './NoticeStep';
 import { NoticeForm, RecordingCard } from './RecordingsPage';
 import { TranscriptImportDialog } from './TranscriptImportDialog';
@@ -57,7 +57,8 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
     micTest: (await permissionFor('recordings.testMicrophone', projectId)) !== 'no',
   }), [projectId]);
   const [informed, setInformed] = useState(false);
-  const [micTesting, setMicTesting] = useState(false);
+  // Test du micro en cours dans la fenêtre (ce panneau ou « Avant la séance ») : état unique (relance 1, R1).
+  const micTesting = useMicrophoneTestActive();
   const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -139,10 +140,10 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
       />
       <div className="transcription-source" data-step="source">
         <h4>Source du son</h4>
-        <MicrophoneTest meetingId={meetingId} disabledReason={micTestBlocked} onActiveChange={setMicTesting} />
+        <MicrophoneTest meetingId={meetingId} disabledReason={micTestBlocked} />
         {micTesting && (
           <p className="small muted" data-mic-test-blocks-capture>
-            Arrêtez le test du micro avant de démarrer l’enregistrement.
+            {MIC_TEST_BLOCKS_CAPTURE}
           </p>
         )}
         <MeetingRecordingPanel ctx={ctx} integrated={{ ready: ready && !micTesting, ensureConsent, onChanged: () => state.reload() }} />
