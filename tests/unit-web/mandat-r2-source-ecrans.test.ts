@@ -122,6 +122,22 @@ describe('RD-3a — bloc « Préparer le compte rendu » : chaque état', () => 
     expect(d.primary?.label).toBe('Relancer');
   });
 
+  it('chaîne interrompue pendant la transcription, texte fait depuis : seule la préparation du brouillon reste', async () => {
+    const { processingInput } = await import('../../src/renderer/features/meetings/MinutesProcessing');
+    const rec = { id: 'r1', createdAt: T('10:00:00'), fileName: 'c.webm', source: 'audio', audioDeletedAt: null, transcripts: [{ version: 1, deletedAt: null }] } as never;
+    const built = processingInput(
+      { meeting: { id: 'm1' }, agenda: [], minutesDraft: null, editable: { content: true } } as never,
+      { recs: { recordings: [rec], captures: [] }, src: { team: false, selectedRecordingId: 'r1', marks: [], draftBase: null } as never, engine: 'local' },
+      { phase: 'interrupted', step: 'transcribing', recordingId: 'r1' },
+      null,
+      true,
+    )!;
+    const v = processingView(built.input);
+    expect(text(v, 'transcription')).toBe('faite (version 1)');
+    expect(text(v, 'draft')).toBe('interrompu avant la préparation du brouillon');
+    expect(v.primary?.label).toBe('Relancer');
+  });
+
   it('échec avec son motif : « Réessayer » ; annulation : rien de conservé, le geste reste proposé', () => {
     const f = processingView(base({ chain: { phase: 'failed', step: 'transcribing', message: 'Le moteur ne répond pas.', advice: 'Réessayez.' } }));
     expect(text(f, 'transcription')).toBe('échec : Le moteur ne répond pas. Réessayez.');
@@ -291,6 +307,11 @@ describe('RD-3c — source d’une proposition', () => {
     expect(proposalSourceView(proposal({}, { presented: null }), { agenda }, data({ captures: [] }))).toBeNull();
   });
 
+  it('proposition faite un autre jour que la capture : la date est dite', () => {
+    const v = proposalSourceView(proposal({ createdAt: '2026-12-05T14:02:00.000Z' }), { agenda }, data())!;
+    expect(v.sentence).toMatch(/^Source : proposée le \d\d\/\d\d\/2026 \d\d:\d\d, avant le début de l’enregistrement \(instant inconnu\)/);
+  });
+
   it('pièce lue au journal de séance quand la proposition ne la porte pas', () => {
     const entries = [{ at: T('09:06:00'), kind: 'slide' as const, agendaId: null, attachmentId: 'att-9', fileName: 'Planning.pdf', sha256: 'abcdef0123456789', slide: 2 }];
     expect(proposalSourceView(proposal({}, { presented: null }), { agenda }, data({ entries }))!.sentence).toContain('pendant « Planning.pdf », diapositive 2 (empreinte abcdef012345)');
@@ -299,10 +320,10 @@ describe('RD-3c — source d’une proposition', () => {
   it('action extraite par l’assistant : citation retrouvée dans la version citée, ou « passage non retrouvé »', () => {
     const ai = proposal({ id: 'p9', sourceKind: 'ai', createdAt: T('12:00:00') }, { presented: null, agendaId: null });
     const found = proposalSourceView(ai, { agenda }, data({ transcript: { ...data().transcript!, excerpts: [{ proposalId: 'p9', excerpt: 'Marie Martin enverra le tableau' }] } }))!;
-    expect(found.sentence).toBe('Source : citation retrouvée de 00:07:10 à 00:07:20 de l’enregistrement (version 2).');
+    expect(found.sentence).toBe('Source : citation retrouvée de 00:07:10 à 00:07:20 de l’enregistrement (version retenue 2).');
     expect(found.passage?.range).toEqual({ first: 1, last: 1, startMs: 430_000, endMs: 440_000 });
     const lost = proposalSourceView(ai, { agenda }, data({ transcript: { ...data().transcript!, excerpts: [{ proposalId: 'p9', excerpt: 'Paul validera le planning' }] } }))!;
-    expect(lost.sentence).toBe('Source : citation de l’assistant — passage non retrouvé dans la version 2 du texte.');
+    expect(lost.sentence).toBe('Source : citation de l’assistant — passage non retrouvé dans la version retenue du texte (version 2).');
     expect(lost.passage).toBeNull();
     expect(proposalSourceView(ai, { agenda }, data())).toBeNull();
   });
@@ -326,6 +347,6 @@ describe('RD-3c — source d’une proposition', () => {
     const html = renderToStaticMarkup(createElement(TranscriptExcerpts, { transcript: { excerpts, deletedAt: null, segments, version: 2 } }));
     expect(html).toContain('— 00:07:10–00:07:20');
     expect(html).toContain('Lire le passage');
-    expect(html).toContain('passage non retrouvé dans la version 2');
+    expect(html).toContain('passage non retrouvé dans cette version (2)');
   });
 });

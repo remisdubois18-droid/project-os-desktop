@@ -95,7 +95,10 @@ const words = (s: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
-/** Passages qui portent la citation (version citée) ; `null` si elle n'y est pas, ou vide. */
+/**
+ * Passages qui portent la citation, mots entiers ; `null` si elle n'y est pas, si elle est vide, ou si elle s'y trouve plusieurs
+ * fois (aucun passage choisi au hasard).
+ */
 export function findQuote(segments: readonly Timed[], excerpt: string): PassageRange | null {
   const wanted = words(excerpt);
   if (!wanted) return null;
@@ -111,9 +114,12 @@ export function findQuote(segments: readonly Timed[], excerpt: string): PassageR
     text += w;
     for (let k = 0; k < w.length; k++) owner.push(i);
   });
-  const at = text.indexOf(wanted);
-  if (at < 0) return null;
-  return range(segments, owner[at]!, owner[at + wanted.length - 1]!);
+  const padded = ` ${text} `;
+  const needle = ` ${wanted} `;
+  const hit = padded.indexOf(needle);
+  if (hit < 0 || padded.indexOf(needle, hit + 1) >= 0) return null;
+  // `hit` dans le texte bordé d'espaces : le premier caractère du mot cherché est au rang `hit` du texte.
+  return range(segments, owner[hit]!, owner[hit + wanted.length - 1]!);
 }
 
 export interface PieceShown {
@@ -132,9 +138,11 @@ export function pieceAt(presented: PresentedSource | null | undefined, entries: 
 /**
  * Pièce de la réunion projetée à l'instant `ms` de l'enregistrement : la dernière entrée de diapositives dont l'instant (règle
  * `recordingOffsetMs` ; entrée d'avant la capture : avant tout instant) ne dépasse pas `ms`. Une entrée sans instant sûr est
- * écartée. Fermeture des diapositives, document du projet ou aucune entrée : `null`.
+ * écartée. Capture sans relevé des intervalles, fermeture des diapositives, document du projet ou aucune entrée : `null`.
  */
 export function pieceAtMs(entries: readonly SessionLogEntry[], capture: SessionCaptureTiming, ms: number): PieceShown | null {
+  // Capture sans relevé des intervalles : aucune entrée n'a d'instant sûr ; rien n'est dit (relecture, constat 3).
+  if (capture.gaps === null) return null;
   const start = time(capture.startedAt);
   let last: { e: SessionLogEntry; offset: number; i: number } | null = null;
   entries.forEach((e, i) => {

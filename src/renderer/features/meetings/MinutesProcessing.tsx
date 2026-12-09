@@ -14,7 +14,7 @@
  * Le moteur du poste est fourni par le module « recordings » par le registre (`meetingTranscriber`, passage demandé à la
  * coordination) : un module d'interface n'en importe pas un autre. Sans fournisseur, le bloc renvoie au panneau « Transcription ».
  */
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react';
 import type { MeetingDetail, MinutesSourceInfo } from '../../../core/contracts/api/meetings';
 import type { MeetingRecordingState, RecordingSummary } from '../../../core/contracts/api/recordings';
 import { localClock } from '../../../core/recordings/collection-gaps';
@@ -127,6 +127,8 @@ export function useClosureState(meetingId: string): ChainState {
       return () => listeners.delete(l);
     },
     () => closureState(meetingId),
+    // Rendu statique (essais) : aucun état de chaîne.
+    () => IDLE,
   );
 }
 
@@ -307,10 +309,12 @@ function engineNote(i: ProcessingInput): string {
   return i.engine === 'online_only' ? ONLINE_ONLY_NOTE : NO_ENGINE_NOTE;
 }
 
-export function MinutesProcessingView({ view, onPrimary, onCancel, busy }: { view: ProcessingView; onPrimary: () => void; onCancel: () => void; busy?: boolean }) {
+export function MinutesProcessingView({ view, onPrimary, onCancel, busy, headingRef }: { view: ProcessingView; onPrimary: () => void; onCancel: () => void; busy?: boolean; headingRef?: Ref<HTMLHeadingElement> }) {
   return (
     <section className="meetings-block minutes-processing" aria-labelledby="minutes-processing-h" data-minutes-processing>
-      <h3 id="minutes-processing-h">{CLOSURE_TITLE}</h3>
+      <h3 id="minutes-processing-h" tabIndex={-1} ref={headingRef}>
+        {CLOSURE_TITLE}
+      </h3>
       <ol className="minutes-processing-steps">
         {view.steps.map((s) => (
           <li key={s.key} data-step={s.key} data-step-state={s.state}>
@@ -346,8 +350,11 @@ export function targetRecording(recordings: readonly RecordingSummary[], chain: 
     const r = byId(chain.recordingId);
     if (r) return r;
   }
+  const selected = byId(selectedRecordingId);
   const latest = [...recordings].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return latest.find((r) => r.source !== 'transcript' && !r.audioDeletedAt && r.transcripts.every((t) => t.deletedAt)) ?? byId(selectedRecordingId) ?? latest[0] ?? null;
+  // Un son à transcrire plus récent que l'enregistrement retenu (ou, sans retenu, le dernier) ; sinon le retenu.
+  const toDo = latest.find((r) => r.source !== 'transcript' && !r.audioDeletedAt && r.transcripts.every((t) => t.deletedAt) && (!selected || r.createdAt > selected.createdAt));
+  return toDo ?? selected ?? latest[0] ?? null;
 }
 
 /** Données lues par le bloc : enregistrements et captures, source du compte rendu, moteur du poste, services en ligne. */
@@ -376,6 +383,9 @@ export function processingInput(
   const rec = targetRecording(state.recs.recordings, chain, state.src?.selectedRecordingId ?? null);
   if (!rec) return null;
   const live = rec.transcripts.filter((t) => !t.deletedAt);
+  // Chaîne interrompue pendant la transcription, mais le texte existe depuis (bouton « Transcrire » du panneau, ou transcription
+  // finie avant la fermeture) : seule la préparation du brouillon reste à faire.
+  if (chain.phase === 'interrupted' && chain.step === 'transcribing' && live.length > 0) chain = { ...chain, step: 'drafting' };
   const capture = state.recs.captures.find((c) => c.recordingId === rec.id);
   const marks = state.src && state.src.selectedRecordingId === rec.id ? marksList(detail.agenda, state.src.marks, state.src.session) : null;
   return {
@@ -416,6 +426,9 @@ function useProgress(chain: ChainState): number | null {
   return percent;
 }
 
+/** Réunions dont le bloc de suivi doit prendre le focus à son affichage (clic dans le bloc de clôture). */
+const focusFollow = new Set<string>();
+
 /** Lance la chaîne pour l'enregistrement suivi (geste de la personne seulement). */
 export function startClosure(detail: MeetingDetail, recording: RecordingSummary, hasTranscript: boolean): Promise<ChainState> {
   return runClosure(detail.meeting.id, recording.id, { transcribe: !hasTranscript, transcriber: closureTranscriber() });
@@ -432,11 +445,18 @@ export function MinutesProcessing({ detail }: { detail: MeetingDetail }) {
   useEffect(() => {
     data.reload();
   }, [chain.phase, chain.phase === 'running' ? chain.step : '']);
-  if (detail.category !== 'done' || !data.recs) return null;
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Arrivée depuis le bloc de clôture : le focus va au titre du bloc de suivi.
+  useEffect(() => {
+    if (focusFollow.delete(meetingId)) heading.current?.focus();
+  });
+  if (detail.category !== 'done' || !data.recs || !data.src) return null;
   const built = processingInput(detail, { recs: data.recs, src: data.src, engine: data.engine }, chain, progress, closureTranscriber() !== null);
   if (!built) return null;
   const view = processingView(built.input);
   const primary = async () => {
+    // Le bouton disparaît pendant la chaîne : le focus reste dans le bloc, sur son titre.
+    heading.current?.focus();
     setBusy(true);
     try {
       await startClosure(detail, built.recording, built.input.transcript !== null);
@@ -444,7 +464,7 @@ export function MinutesProcessing({ detail }: { detail: MeetingDetail }) {
       setBusy(false);
     }
   };
-  return <MinutesProcessingView view={view} busy={busy} onPrimary={() => void primary()} onCancel={() => void cancelClosure(meetingId)} />;
+  return <MinutesProcessingView view={view} busy={busy} headingRef={heading} onPrimary={() => void primary()} onCancel={() => void cancelClosure(meetingId)} />;
 }
 
 /**
@@ -454,19 +474,20 @@ export function MinutesProcessing({ detail }: { detail: MeetingDetail }) {
 export function ClosurePrompt({ detail, onFollow }: { detail: MeetingDetail; onFollow: () => void }) {
   const chain = useClosureState(detail.meeting.id);
   const data = useClosureData(detail);
-  if (detail.category !== 'done' || !data.recs) return null;
+  if (detail.category !== 'done' || !data.recs || !data.src) return null;
   const built = processingInput(detail, { recs: data.recs, src: data.src, engine: data.engine }, chain, null, closureTranscriber() !== null);
   if (!built) return null;
   const view = processingView(built.input);
   if (view.primary?.action !== 'start') return null;
   return (
-    <div className="banner meetings-banner-info minutes-processing-prompt" role="status" data-closure-prompt>
+    <div className="banner meetings-banner-info minutes-processing-prompt" data-closure-prompt>
       <strong>Réunion enregistrée.</strong> {START_NOTE}{' '}
       <Button
         size="sm"
         variant="primary"
         onClick={() => {
           void startClosure(detail, built.recording, false);
+          focusFollow.add(detail.meeting.id);
           onFollow();
         }}
       >
