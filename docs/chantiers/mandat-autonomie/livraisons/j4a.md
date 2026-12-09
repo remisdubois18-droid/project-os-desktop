@@ -60,15 +60,20 @@ point réservé dit « Marie Martin est absente du 10/12 au 20/12 : Luc Petit pe
 - Stockage : colonne JSON existante `projects.role_assignments`, forme du cadrage § 4.1 :
   `role_assignments[<rôle>].absences?: [{ id, from, to, holder: { person, accountId }, delegates: [{ roleKey, label, person,
   accountId }], withdrawnAt? }]`. **Aucune migration.**
-- **Identifiant d'une absence** : `abs-` + 32 caractères hexadécimaux de SHA-256 (projet, rôle, titulaire, compte, début, fin, nombre
-  d'absences retirées aux mêmes dates). Tiré du contenu pour que deux postes qui déclarent la même absence obtiennent la même (voir
-  « Constat de synchronisation »). Pas d'appel à `newEntityId`.
-- Contrat (ajouts seuls, réponses d'avant égales) : `phases.assignRole.absence?: { from, to } | { withdraw }` ; `ProjectRoleView.absences?`
+- **Identifiant d'une absence** (relance 1, C2) : tiré au poste d'origine par `newEntityId()` et porté par l'opération (identifiants
+  imposés `createdIds`) ; plus aucun identifiant tiré du contenu.
+- Rôle vidé qui garde ses absences (relance 1, C4) : `{ person: null, accountId: null, label, absences }` ; lu comme « non attribué »
+  par tous les lecteurs de l'attribution (`assignments`).
+- Contrat (ajouts seuls, réponses d'avant égales) : `phases.assignRole.absence?: { from, to, holder, delegates } | { withdraw }`
+  (relance 1 : relevé porté par l'appel) ; `ProjectRoleView.absences?`
   (`ProjectRoleAbsenceView[]`) ; `ProjectRoleAbsence`, `RoleAbsenceState`, `ProjectRoleAbsenceView` (types nouveaux) ;
   `MilestoneApprovalView.holderAbsence?`.
 - Droit : aucune méthode nouvelle ; catalogue et totaux inchangés (`phases.assignRole` porte l'absence).
 
 ## Constat de synchronisation (consigne § 3, zone SD : aucun passage demandé)
+
+> **Remplacé en partie par la relance 1** (section « Relance 1 », C1 à C3) : identifiant tiré à l'origine, relevé porté par
+> l'opération, aucune absence refusée au rejeu reçu ; les mêmes dates déclarées sur deux postes donnent **deux** absences, mêmes partout.
 
 - La trace utilise la clé `absences.<rôle>.<absence>` (hors du préfixe `roles.`) : `sync/recovery.ts` ne la lit pas comme une personne.
 - Deux absences **différentes** du même rôle écrites sur deux postes : aucune gêne, les deux partout (clés différentes).
@@ -91,6 +96,8 @@ point réservé dit « Marie Martin est absente du 10/12 au 20/12 : Luc Petit pe
 - `src/renderer/features/projects/PhasesTab.tsx` (`ProjectRoles`, `ApprovalNote`, fenêtre nouvelle `RoleAbsenceDialog` et
   `roleAbsenceFormError` dans le même fichier ; `DecisionDialog` non touché)
 - `docs/guide/05-phases-jalons.md` (paragraphe « Absence du titulaire »)
+- Relance 1 (extension CH-351) : `src/renderer/features/sync/ConflictsSection.tsx` (`keyLabel` seulement),
+  `src/renderer/features/history/journal-labels.ts` (`changeLabel` seulement)
 - Essais neufs : `tests/unit/mandat-j4a-absence.test.ts`, `tests/unit-web/mandat-j4a-roles.test.ts`,
   `tests/integration/mandat-j4a-absence.test.ts`, `tests/integration/mandat-j4a-deux-postes.test.ts`, `tests/e2e/mandat-j4a-absence.spec.ts`
 - Cette note.
@@ -162,24 +169,80 @@ Agent en lecture seule, avec le code et les consignes, sans mes conclusions. Il 
 1. **Délégataires prévus (M1)** et **variante A+**, **stockage** dans la colonne JSON, **saisie** par `phases.assignRole`, **trace**
    hors du préfixe `roles.`, **décision** (garde EXT-A-7 inchangée, trace qui cite l'absence), **jamais de motif** : lectures de la
    coordination, appliquées telles quelles.
-2. Clé de trace **par absence** (`absences.<rôle>.<absence>`) plutôt que par rôle, et identifiant tiré du contenu (voir le constat) :
-   nécessaire à la concordance des postes sans toucher `sync/**`.
+2. Clé de trace **par absence** (`absences.<rôle>.<absence>`) plutôt que par rôle ; identifiant tiré à l'origine (relance 1).
 3. Avec `absence`, l'appel n'écrit que l'absence : `person` doit être le titulaire actuel (sinon refus « changez d'abord l'attribution ») ;
    `accountId` absent = compte gardé ; donné et différent = refus.
-4. Réenregistrer les **mêmes dates** pour le même titulaire, absence non retirée : même absence, délégataires relus (« délégataires
-   prévus relus ») ; des dates différentes font une absence de plus. Les absences qui se chevauchent sont acceptées (aucune règle de
-   blocage inventée) ; la première dans l'ordre gardé vaut.
-5. Retirer l'**attribution** du rôle (`person: null`) : la colonne perd l'entrée du rôle (règle d'avant) ; ses absences sont recopiées
-   dans la ligne d'historique du retrait (`data.absences`). Choix prudent qui n'altère pas la forme de l'attribution lue par d'autres
-   modules ; à confirmer au regard de D-64.
+4. (Relance 1) Déclarer de nouveau les **mêmes dates** pour le même titulaire, absence non retirée : **refusé** au poste d'origine
+   (« Cette absence est déjà déclarée … retirez-la puis déclarez-la de nouveau ») ; la relecture des délégataires passe par retirer puis
+   déclarer (un réenregistrement en place dépendait de l'état du poste qui rejoue). Au rejeu, aucune absence n'est refusée pour ce motif :
+   deux postes qui déclarent les mêmes dates sans se voir obtiennent deux absences, les mêmes partout. Les absences qui se chevauchent
+   sont acceptées ; la première dans l'ordre gardé vaut.
+5. (Relance 1, C4) Vider la personne du rôle **garde** ses absences (D-64) : rôle non attribué, absences « sans effet » ; elles revalent
+   si la même personne reprend le rôle.
 6. Titulaire comparé par le **compte** s'il en avait un à l'enregistrement, sinon par le **nom** (la même personne reliée plus tard à un
    compte garde son absence) ; état « Sans effet » quand le titulaire a changé.
 7. Dates écrites « jj/mm » si les deux dates sont de la même année, entières sinon.
 8. Trace de décision : citée aussi sur le poste seul (« station ») quand le jour de la décision tombe dans l'absence.
-9. Délégataire dont le rôle n'était pas attribué à l'enregistrement : gardé avec personne nulle ; écran « « Suppléant » (non attribué) » ;
-   note du jalon « aucun délégataire prévu n'était nommé à l'enregistrement de l'absence ».
-10. En équipe, un compte qui tient un rôle délégataire peut déclarer l'absence du titulaire (aucun refus ajouté ; cadrage § 2.3 le
-   proposait). Sans effet en V1 ; à trancher avant j4b, qui fera dépendre un visa de l'absence.
+9. Délégataire dont le rôle n'était pas attribué à la déclaration : gardé avec personne nulle ; écran « « Suppléant » (non attribué) » ;
+   note du jalon « aucun délégataire prévu n'était nommé quand l'absence a été déclarée ».
+10. (Relance 1, C7) En équipe, un compte qui tient un rôle délégataire prévu ne déclare pas lui-même l'absence du titulaire (refus
+   `FORBIDDEN` expliqué, au poste d'origine seulement ; retirer reste permis). Sans effet sur un poste seul.
+11. (Relance 1) Le relevé (titulaire, délégataires) est **envoyé par l'appelant** tel qu'il le voit et contrôlé au poste d'origine contre
+   la règle unique ; un relevé périmé est refusé (`CONFLICT`, « rouvrez la fenêtre »). Au point, seuls les rôles délégataires sont
+   contrôlés contre la méthode ; les personnes relevées à l'origine font foi.
+
+## Relance 1 (moment C, consigne `consignes/j4a-relance1.md` sur `116589396`)
+
+| Point | Fait | Preuve |
+|---|---|---|
+| C1 | Au rejeu reçu (`callInfo().replaySource === 'received'`), aucun contrôle de l'état local : l'absence acceptée par le point est écrite telle que portée par l'opération, même si le titulaire a changé ici (« sans effet ») ; un retrait d'absence inconnue ici n'échoue pas. | deux postes : « C1, A-puis-B » et « C1, B-puis-A » ; mutation MC1 : 5 rouges |
+| C2 | Identifiant tiré au poste d'origine (`newEntityId`), porté par `createdIds`. A déclare puis retire, B déclare les mêmes dates : deux absences, mêmes identifiants partout, aucun conflit. | deux postes « mêmes dates (C2) » ; mutation MC2 (identifiant d'après l'état) : 1 rouge |
+| C3 | Titulaire et délégataires relevés **envoyés par l'appelant** (`absence.holder`, `absence.delegates`), contrôlés au poste d'origine contre `delegatesAt`, puis portés par l'opération ; la valeur de la trace contient l'absence entière (dates, titulaire, délégataires). | deux postes « C3 » dans les deux ordres ; intégration (relevé périmé refusé, délégataire hors méthode refusé) ; mutation MC3 : 2 rouges |
+| C4 | Vider le rôle garde ses absences (personne nulle, même forme canonique) ; Marie → personne → Marie retrouve l'absence. | intégration « changer la personne du rôle, ou le vider » ; mutation MC4 : 1 rouge |
+| C5 | Note d'approbation à source unique : délégataires du relevé ; s'ils diffèrent d'aujourd'hui, « Depuis la déclaration de l'absence, le rôle « … » est tenu par … ». Jalon sans délégataire : « … aucun délégataire pour ce jalon ». | unit-web (2 essais) ; unitaire |
+| C6 | `keyLabel` : « absence du titulaire du rôle « … » » ; `changeLabel` : « Absence du titulaire du rôle « Responsable du budget » ». Jamais l'identifiant. Les dates sont dans la valeur montrée à côté (`keyLabel` ne reçoit que la clé). | unit-web (2 essais) ; essais existants des libellés : 6 fichiers, 27 verts |
+| C7 | En équipe, refus `FORBIDDEN` expliqué pour le compte d'un rôle délégataire prévu ; un autre compte déclare. | intégration « équipe simulée » ; mutation MC7 : 1 rouge |
+| C8 | « Saisissez la date de début / de fin » ; jamais « AAAA-MM-JJ » ; bornes `MIN_DATE`/`MAX_DATE` de `workdays.ts` ; état dit une fois ; « relevés », « relus » ôtés des textes visibles ; la fenêtre montre le délégataire prévu avant l'enregistrement. | unitaire, unit-web, e2e (champ vidé) |
+| C9 | Cette note : réplication limitée à ce que prouvent les essais ; accès limité ; homonyme (Limites). | — |
+
+**Mécanisme pour les valeurs relevées.** Le mécanisme existant des méthodes répliquées est `journalUnder` avec la liste fermée
+`JOURNAL_ADDABLE_KEYS` de `src/backend/api/dispatcher.ts` (`projects.create` : `methodVersion` ; `methods.createDraft` : `methodUid`).
+L'employer demanderait d'y ajouter `phases.assignRole`, un fichier hors de ma liste. **Choix retenu sans passage** : la forme de
+`rev`. L'appelant envoie ce qu'il voit (titulaire, délégataires), le poste d'origine le contrôle contre la règle unique, et ces
+paramètres voyagent tels quels dans l'opération. Aucun délégataire n'est choisi : un relevé qui diffère est refusé. **Passage
+facultatif**, si la coordination préfère que le noyau complète lui-même l'opération : `dispatcher.ts`, `JOURNAL_ADDABLE_KEYS`, ajouter
+`'phases.assignRole': ['absenceRecord']`. Les paramètres envoyés par l'appelant deviendraient alors facultatifs.
+
+**Accès limité (C9, constat de lecture du code, non essayé ici).** `access/service.ts` (`filterModuleView`, `phases.overview` et
+`phases.assignRole`) filtre les contrôles et les décisions d'un compte à lecture partielle, pas `roles`. Un compte qui lit
+`phases.overview` d'un projet voit donc toutes les absences de ses rôles, comme il voit déjà les personnes attribuées : dates,
+titulaire, délégataires, jamais de motif. Un compte qui ne lit pas le projet n'obtient pas la vue. En V1 (poste seul, D-291 Q25), sans
+objet.
+
+**Réplication : ce que les essais prouvent** (`tests/integration/mandat-j4a-deux-postes.test.ts`, 9 essais, deux postes et un point
+réels, `replicatedFingerprints` égales dans chacun) :
+- absence connue de l'autre poste, retrait répliqué ;
+- deux absences différentes écrites en même temps ;
+- mêmes dates déclarées sur deux postes (C2) ;
+- titulaire changé en même temps, dans les deux ordres (C1) ;
+- Suppléant changé en même temps, dans les deux ordres (C3) ;
+- même absence retirée sur deux postes : conflit présenté et arbitré ;
+- trace de décision identique au point malgré une horloge décalée.
+
+Non prouvé : la méthode du projet migrée sur un poste en même temps qu'une absence est déclarée sur l'autre. Au point, le contrôle
+des rôles délégataires pourrait alors refuser l'opération, et le poste d'origine garderait son absence. Limite écrite.
+
+**Commandes de la relance 1**
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run` j4a (4 fichiers) | 17 + 11 + 9 + 9 = **46 verts** |
+| voisins vitest (mêmes 16 fichiers qu'avant) | **190 verts** |
+| libellés : `aud-8-journal-actions`, `code-journal-libelles`, `conflits-libelles`, `g46-journal-integrite-erreur`, `v2-6-journal-genres`, `w4-1-journal-detail-libelles` | 6 fichiers, **27 verts** |
+| `npx vitest run tests/unit/` | en cours au moment de ce commit ; chiffre ajouté au commit suivant |
+| e2e j4a + 9 voisins (build refait) | en cours au moment de ce commit ; chiffre ajouté au commit suivant |
+| mutations MC1, MC2, MC3, MC4, MC7 | toutes rouges (5, 1, 2, 1, 1 essais), restaurées |
+| `npm run typecheck` ; `npm run lint:boundaries` ; `npm run lint:overlaps` | sans erreur ; conformes ; « aucun chevauchement trouvé » |
 
 ## Passages demandés à la coordination
 
@@ -188,7 +251,7 @@ Agent en lecture seule, avec le code et les consignes, sans mes conclusions. Il 
   titulaire ; une part d'affectation, un détail. » (passage facultatif ; aucun essai ne la fige à ma connaissance — à vérifier par la
   coordination avec `equipe-droits-*`).
 - `docs/CONTRACTS.md` § 8, ligne proposée :
-  `| 2026-12-09 | src/core/contracts/api/core.ts, src/core/contracts/entities.ts (mandat D-288, tranche j4a, CH-351 ; D-297) | phases.assignRole.absence? ({ from, to } | { withdraw }) ; ProjectRoleView.absences? (ProjectRoleAbsenceView[]) ; types ProjectRoleAbsence, RoleAbsenceState, ProjectRoleAbsenceView ; MilestoneApprovalView.holderAbsence? ; aucune migration (colonne JSON projects.role_assignments) | Additif |`
+  `| 2026-12-09 | src/core/contracts/api/core.ts, src/core/contracts/entities.ts (mandat D-288, tranche j4a, CH-351 ; D-297) | phases.assignRole.absence? ({ from, to, holder, delegates } | { withdraw }) ; ProjectRoleView.absences? (ProjectRoleAbsenceView[]) ; types ProjectRoleAbsence, RoleAbsenceState, ProjectRoleAbsenceView ; MilestoneApprovalView.holderAbsence? ; aucune migration (colonne JSON projects.role_assignments) | Additif |`
 - `sync/**` : **aucun passage** (constat ci-dessus).
 - Essais existants devenus faux : **aucun** trouvé dans les voisins rejoués ni dans `tests/unit/`.
 
@@ -218,8 +281,10 @@ Aucune : le seul guide touché est le 05 (paragraphe « Absence du titulaire »,
 - Jour local lu dans le fuseau du processus (R3 du cadrage) : un point dans un autre fuseau peut juger autrement vers minuit ; la trace de
   décision suit l'heure d'origine (`now()`), donc reste la même partout.
 - R2 (rétroactivité) : une absence saisie après coup est acceptée ; l'historique en garde la date d'enregistrement.
-- Historique d'une même absence déclarée sur deux postes : résumé « … » sur l'émetteur, « …, délégataires prévus relus » ailleurs.
-- Absence déclarée pendant un changement concurrent de la personne du rôle sur un autre poste : refus au point, chemin non essayé.
+- (Relance 1) Les deux limites d'historique et de refus au point écrites après la première relecture sont levées : plus de
+  réenregistrement en place, aucun refus d'état local au rejeu (essais C1 dans les deux ordres).
+- Homonyme sans compte (R6) : un titulaire relevé sans compte est comparé par son nom ; un homonyme sans compte qui prend le rôle
+  ferait revaloir l'absence. À reprendre en j4b (visa par délégation).
 - `node docs/guide/verifier-guide.mjs` : si `test-results/screens` est présent mais partiel (e2e ciblés), il signale des captures
   absentes ; rejoué sans ce dossier : 3 erreurs, identiques à la base.
 - L'export lisible n'a pas les rôles (cadrage § 5) : les absences n'y figurent que par l'historique.
