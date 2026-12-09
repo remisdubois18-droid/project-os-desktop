@@ -18,6 +18,8 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { gapSentence, localClock } from '../../src/core/recordings/collection-gaps';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+import { SESSION_LOG_MAX_ENTRIES } from '../../src/core/meetings/session-log';
+import { call as kitCall, relayKit, type RelayKit } from './f3-montage';
 
 const KEY = 'sk-transcription-SIMULEE-QXZW-0353';
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
@@ -253,17 +255,30 @@ describe('Compte rendu — intervenants et propos non recueillis', () => {
     expect((await app.call('meetings.get', { meetingId })).minutesDraft!.sourceChanged).toBe(false);
   });
 
-  it('correction gardée quand le texte parlé change de forme à la régénération', async () => {
-    const { b, rec } = await seance();
+  it('correction gardée quand le texte parlé change de forme à la régénération (hors texte parlé, dans « Faits » comme ailleurs)', async () => {
+    const { b, c, rec } = await seance();
+    await app.call('meetings.updateAgendaPoint', { id: c.id, notes: 'Notes de Claire sur les divers.' });
     await app.call('meetings.setMinutesMode', { meetingId, mode: 'transcription', recordingId: rec.id });
     const draft = await app.call('meetings.generateMinutes', { meetingId });
-    const saved = await app.call('meetings.saveMinutesDraft', { meetingId, rev: draft.rev, sections: [{ key: 'participants', body: 'Marie Martin (présente), Paul Durand (excusé)' }] });
-    // Le repère de « Budget » est retiré : le texte parlé change de forme.
+    const faits = draft.sections.find((s) => s.key === 'faits')!.body;
+    expect(faits).toContain('Notes de Claire sur les divers.');
+    const saved = await app.call('meetings.saveMinutesDraft', {
+      meetingId,
+      rev: draft.rev,
+      sections: [
+        { key: 'participants', body: 'Marie Martin (présente), Paul Durand (excusé)' },
+        { key: 'faits', body: faits.replace('Notes de Claire sur les divers.', 'Notes de Claire sur les divers, relues.') },
+      ],
+    });
+    // Le repère de « Budget » est retiré : le texte parlé change de forme (son texte et la phrase de la pause passent à « Accueil »).
     await app.call('meetings.setSpokenMark', { meetingId, agendaId: b.id, recordingId: rec.id, startMs: null });
     expect((await app.call('meetings.get', { meetingId })).minutesDraft!.sourceChanged).toBe(true);
     const again = await app.call('meetings.generateMinutes', { meetingId, expectedRev: saved.rev });
+    const after = again.sections.find((s) => s.key === 'faits')!.body;
     expect(again.sections.find((s) => s.key === 'participants')!.body).toBe('Marie Martin (présente), Paul Durand (excusé)');
-    expect(again.sections.find((s) => s.key === 'faits')!.body).not.toContain('2. Budget\n   Texte parlé');
+    expect(after).toContain('Notes de Claire sur les divers, relues.');
+    expect(after).not.toContain('2. Budget\n   Texte parlé');
+    expect(after).toMatch(/1\. Accueil\n   Texte parlé :\n[^]*Propos non recueillis de \d\d:\d\d à \d\d:\d\d \(pause\)[^]*\n3\. Divers/);
   });
 });
 
@@ -302,3 +317,78 @@ describe('Refus et fichier du projet', () => {
     expect(built).toBeTruthy();
   });
 });
+
+describe('Relance 1', () => {
+  it('D1 : Tenue ouverte à 8:00 sur un point, retour à 14:00 sur le même point, enregistrement : le point a son repère à 0:00', async () => {
+    await granted();
+    const [a, b] = await points();
+    at('08:00:00');
+    await call('meetings.logSession', { meetingId, kind: 'point', agendaId: a!.id });
+    at('11:00:00');
+    expect(await call('meetings.logSession', { meetingId, kind: 'point', agendaId: a!.id })).toEqual({ written: false });
+    at('14:00:00');
+    expect(await call('meetings.logSession', { meetingId, kind: 'point', agendaId: a!.id })).toEqual({ written: true });
+    at('14:00:05');
+    const cap = await app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm' });
+    await app.call('recordings.appendCapture', { captureId: cap.id, seq: 0, chunk: webm(500) });
+    at('14:00:08');
+    await call('meetings.logSession', { meetingId, kind: 'point', agendaId: b!.id });
+    at('14:00:15');
+    const rec = await app.call('recordings.stopCapture', { captureId: cap.id });
+    const e = await engine();
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id, language: 'fr' });
+    await app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, language: 'fr', fingerprint: preview.fingerprint, consent: true });
+    const src = await app.call('meetings.minutesSource', { meetingId });
+    expect(src.marks).toEqual([
+      { agendaId: a!.id, startMs: 0, origin: 'session' },
+      { agendaId: b!.id, startMs: 3000, origin: 'session' },
+    ]);
+    // D5 : seules les entrées utiles à la capture sont rendues (celle de 8:00 n'y est plus).
+    expect(src.session!.entries.map((x) => x.at)).toEqual(['2026-12-08T14:00:00.000Z', '2026-12-08T14:00:08.000Z']);
+  });
+
+  it('D5 : borne — les entrées les plus récentes restent', async () => {
+    await granted();
+    const [a, b] = await points();
+    const ins = db();
+    for (let i = 0; i < SESSION_LOG_MAX_ENTRIES; i++) {
+      ins.run("INSERT INTO meeting_session_log (meeting_id, at, kind, agenda_id) VALUES (?, ?, 'point', ?)", meetingId, new Date(Date.parse('2026-12-01T00:00:00Z') + i * 1000).toISOString(), i % 2 ? a!.id : b!.id);
+    }
+    at('09:00:00');
+    expect(await call('meetings.logSession', { meetingId, kind: 'point', agendaId: a!.id })).toEqual({ written: true });
+    const rows = ins.all<{ at: string }>('SELECT at FROM meeting_session_log WHERE meeting_id = ? ORDER BY seq', meetingId);
+    expect(rows).toHaveLength(SESSION_LOG_MAX_ENTRIES);
+    expect(rows[0]!.at).toBe('2026-12-01T00:00:01.000Z');
+    expect(rows[rows.length - 1]!.at).toBe('2026-12-08T09:00:00.000Z');
+  });
+
+  describe('D2 : projet prêté ou donné', () => {
+    let kit: RelayKit;
+    afterEach(() => kit?.env.cleanup());
+    it('aucune demande de confirmation pour le journal ; une écriture partagée la demande toujours', async () => {
+      kit = await relayKit();
+      const app2 = kit.paul.app;
+      const mId = kit.seed.items.meeting;
+      const detail = await kitCall(app2, 'meetings.get', { meetingId: mId });
+      const pointId = detail.agenda[0].id as string;
+      await kitCall(app2, 'projectfile.give', { projectId: kit.seed.projectId, plain: true, to: 'Marie', until: '2026-11-14' });
+      // Écriture partagée de référence : la garde du prêt demande la confirmation.
+      const ref = await kitCall(app2, 'meetings.updateNotes', { meetingId: mId, generalNotes: 'x' }).then(() => null, (err: { details?: { reason?: string } }) => err);
+      expect(ref?.details?.reason).toBe('lent_confirmation_required');
+      // Le journal : écrit sans aucune demande.
+      expect(await kitCall(app2, 'meetings.logSession', { meetingId: mId, kind: 'point', agendaId: pointId })).toEqual({ written: true });
+    });
+  });
+
+  it('D2 : réunion annulée refusée ; projet clôturé refusé', async () => {
+    const [a] = await points();
+    const other = (await app.call('meetings.schedule', { projectId, title: 'Revue annulée', date: '2026-12-08' })).meeting;
+    const pt = await app.call('meetings.addAgendaPoint', { meetingId: other.id, title: 'Ordre du jour' });
+    await app.call('items.transition', { id: other.id, rev: other.rev, to: 'annulee' });
+    await expect(call('meetings.logSession', { meetingId: other.id, kind: 'point', agendaId: pt.id })).rejects.toMatchObject({ code: 'IMMUTABLE' });
+    const p = await app.call('projects.get', { id: projectId });
+    await app.call('projects.close', { id: projectId, rev: p.project.rev, kind: 'approved', comment: 'Fin de l’essai' });
+    await expect(call('meetings.logSession', { meetingId, kind: 'point', agendaId: a!.id })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'Ce projet est clôturé ou archivé : il est consultable mais plus modifiable.' });
+  });
+});
+
