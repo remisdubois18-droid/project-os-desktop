@@ -175,12 +175,12 @@ export const GRID_CAPABILITY_PLACES: Readonly<Partial<Record<GridPlaceKey, reado
   'temps:validate': ['timesheets.approve', 'timesheets.refuse', 'timesheets.setReviewSettings', 'timesheets.unapprove'],
   'reunions:view': [
     'meetings.checkProposal', 'meetings.config', 'meetings.examples', 'meetings.exportMinutes', 'meetings.get', 'meetings.list', 'meetings.minutesSource', 'meetings.preparation',
-    'meetings.slideDeck',
+    'meetings.privateNotes', 'meetings.slideDeck',
   ],
   'reunions:edit': [
     'meetings.addAgendaPoint', 'meetings.addAttachment', 'meetings.addParticipant', 'meetings.createProposal', 'meetings.generateMinutes', 'meetings.logSession', 'meetings.moveAgendaPoint',
-    'meetings.removeAgendaPoint', 'meetings.removeAttachment', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'meetings.saveMinutesDraft', 'meetings.schedule',
-    'meetings.setMeetingType', 'meetings.setMinutesMode', 'meetings.setSpokenMark', 'meetings.updateAgendaPoint', 'meetings.updateNotes', 'meetings.updateParticipant',
+    'meetings.removeAgendaPoint', 'meetings.removeAttachment', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'meetings.saveMinutesDraft', 'meetings.savePrivateNotes', 'meetings.schedule',
+    'meetings.setAccess', 'meetings.setMeetingType', 'meetings.setMinutesMode', 'meetings.setSpokenMark', 'meetings.updateAgendaPoint', 'meetings.updateNotes', 'meetings.updateParticipant',
   ],
   'reunions:validate': ['meetings.acceptProposal', 'meetings.publishMinutes', 'meetings.rejectProposal'],
   'enregistrements:view': [

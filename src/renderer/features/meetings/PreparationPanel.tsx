@@ -10,6 +10,7 @@
  * - L2bis-D2, D10 : **Répéter** — chaque pièce projetable est ouverte comme en séance (pages, notes, effets non restitués,
  *   motif d'échec) ; choix de l'écran de projection parmi ceux du poste et essai de l'écran public (première diapositive).
  * Rien n'est décidé à la place de la personne : chaque reprise est un geste explicite.
+ * Mandat D-288, tranche r3-avant (RD-1b) : bloc « Avant la séance » (`BeforeSession.tsx`) inséré avant le dossier de séance.
  */
 import { plural } from '../../components/text';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -27,6 +28,7 @@ import { LibreOfficeHelp } from '../../components/viewer/LibreOfficeHelp';
 import type { ProjectContext } from '../types';
 import { concernsProject, useRunner } from './common';
 import { Participants } from './Participants';
+import { BeforeSession } from './BeforeSession';
 import { effectWords, isProjectableAttachment, projectDocuments, rehearseAttachment, type Rehearsal } from './SlidesPane';
 
 /* ------------------------------------------------------------------ Règles pures du dossier de séance (essais) */
@@ -513,6 +515,8 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
         )}
       </section>
 
+      {/* Mandat D-288, r3-avant (RD-1b) : préparer la séance à un seul endroit. */}
+      <BeforeSession detail={detail} ctx={ctx} />
       <SeanceDossier detail={detail} ctx={ctx} previousMeetingId={prep.data?.previousMeeting?.id ?? null} />
 
       <section className="meetings-block" aria-labelledby="meetings-dossier-h">
