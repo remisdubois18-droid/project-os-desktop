@@ -4,17 +4,21 @@
  *
  * Ce fichier ne lit ni n'écrit rien : il nomme les entrées de l'archive, écrit `index.html`, `LISEZMOI.txt` et les lignes de
  * `journal.csv` à partir de ce que le module de sauvegarde a collecté (`backend/modules/backup/project-dossier.ts`). Il emploie
- * les aides existantes, sans en recopier aucune (CH-12) : `escapeXml` (textes et attributs), `PRINT_CSP` (aucun script, aucune
- * ressource extérieure), `visaLine` (phrase d'un visa : un visa inscrit n'est jamais présenté comme posé par le relecteur),
- * `csvLines` et `CSV_BOM` (échappement des cellules, formules neutralisées), `journalActionText` (libellés de l'écran Journal),
- * `isSafeArchivePath` et `avoidReservedName` (noms d'entrée sûrs, noms réservés de Windows), `formatBytesFr`, `formatDateFr`.
+ * les aides existantes (CH-12) : `escapeXml` (textes et attributs), `PRINT_CSP` (aucun script, aucune ressource extérieure),
+ * `visaLine` (phrase d'un visa : un visa inscrit n'est jamais présenté comme posé par le relecteur), `toCsv` (échappement des
+ * cellules, formules neutralisées), `journalActionText` (libellés de l'écran Journal), `notCarriedText` (phrases de « ce qui n'est
+ * pas repris »), `isSafeArchivePath`, `avoidReservedName`, `portableFileName`, `stripAccents`, `formatBytesFr`, `formatDateFr`.
+ * Deux redites assumées, faute d'aide exportée du noyau : `fmt` (valeur d'un changement, comme le Journal) et les mots du statut
+ * d'un projet ; elles sont signalées sur place.
  *
  * Décisions du propriétaire : D-302 (chiffré par défaut, en clair au choix après un avertissement), D-303 (tout le projet,
  * partage compris ; ni son, ni transcriptions, ni notes privées : aucune table propre au poste).
  */
 import type { Change, ProjectStatus } from '../contracts/entities';
-import { avoidReservedName, isSafeArchivePath, windowsReservedSegment } from '../domain/archive-paths';
-import { CSV_BOM, csvLines } from '../domain/csv';
+import { avoidReservedName, isSafeArchivePath, portableFileName, windowsReservedSegment } from '../domain/archive-paths';
+import { toCsv } from '../domain/csv';
+import { notCarriedText } from '../domain/sharing-text';
+import { stripAccents } from '../domain/text';
 import { formatDateFr } from '../domain/dates';
 import { CIRCUIT_STATE_LABELS, visaLine, type CircuitState, type VisaVerdict } from '../doc-reviews';
 import { PRINT_CSP } from '../documents/print-html';
@@ -69,21 +73,14 @@ const pad = (n: number) => String(n).padStart(2, '0');
 /** Nom proposé : `AAAAMMJJ-<projet>-dossier.posdossier` (chiffré) ou `.zip` (en clair), sans caractère interdit sous Windows. */
 export function dossierFileName(date: Date, projectName: string, encrypted: boolean): string {
   const day = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
-  const safe =
-    projectName
-      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 60)
-      .replace(/[. ]+$/, '') || 'projet';
+  // Règle unique des noms de fichiers portables (`portableFileName`) ; 60 signes au plus pour le nom du projet.
+  const safe = portableFileName(projectName, 'projet', 60);
   return `${day}-${safe}-dossier.${encrypted ? DOSSIER_EXTENSION : DOSSIER_PLAIN_EXTENSION}`;
 }
 
 /** Partie ASCII d'un texte : accents retirés, tout autre signe remplacé par un tiret, bornée. */
 function asciiPart(text: string, max: number): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+  return stripAccents(text)
     .replace(/[^A-Za-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, max)
@@ -137,11 +134,11 @@ export function isDossierEntryName(name: string): boolean {
 export type DossierPieceState = 'copied' | 'altered-copied' | 'altered' | 'missing' | 'unverified';
 
 export const PIECE_STATE_LABELS: Readonly<Record<DossierPieceState, string>> = {
-  copied: 'conforme : empreinte vérifiée',
-  'altered-copied': 'autre contenu que la version enregistrée : ne vaut pas preuve',
-  altered: 'autre contenu : non copiée',
-  missing: 'introuvable : non copiée',
-  unverified: 'non vérifiée : non copiée',
+  copied: 'conforme, empreinte vérifiée',
+  'altered-copied': 'autre contenu que la version enregistrée, ne vaut pas preuve',
+  altered: 'autre contenu, non copiée',
+  missing: 'introuvable, non copiée',
+  unverified: 'non vérifiée, non copiée',
 };
 
 /** Vrai si la pièce est dans l'archive. */
@@ -205,7 +202,8 @@ export interface DossierDocument {
 
 export interface DossierNotCarriedLine {
   label: string;
-  count: number;
+  /** `null` : la phrase porte le nombre, ou aucun nombre juste n'est connu. */
+  count: number | null;
 }
 
 export interface DossierIndexInput {
@@ -233,7 +231,10 @@ export interface DossierIndexInput {
 
 /* ------------------------------------------------------------------ textes */
 
-/** Mêmes mots que le Journal (`renderer/features/history/journal-labels.ts`, hors du noyau). */
+/**
+ * Mots du statut d'un projet : redite assumée de `renderer/features/history/journal-labels.ts` (hors du noyau) et de
+ * `core/documents/portfolio-print.ts` (privée) ; aucune aide exportée du noyau ne les porte.
+ */
 const PROJECT_STATUS_LABELS: Readonly<Record<ProjectStatus, string>> = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' };
 
 /** Date et heure UTC d'un instant ISO : « 09/12/2026 14:05 (UTC) ». */
@@ -291,8 +292,8 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
   const fact = (k: string, v: string) => out.push(`<dt>${e(k)}</dt><dd>${e(v)}</dd>`);
   fact('Nom', p.name);
   if (p.code) fact('Code', p.code);
-  fact('Méthode', `${p.methodName ?? p.methodKey}, version ${p.methodVersion}`);
-  fact('Statut', PROJECT_STATUS_LABELS[p.status as ProjectStatus] ?? p.status);
+  fact('Méthode', `${p.methodName ?? 'méthode sans nom'}, version ${p.methodVersion}`);
+  fact('Statut', PROJECT_STATUS_LABELS[p.status as ProjectStatus] ?? 'statut inconnu');
   fact('Créé le', instantText(p.createdAt));
   if (p.relay) fact('Situation', p.relay);
   out.push('</dl>');
@@ -316,11 +317,11 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
       for (const h of ['Version', 'Date', 'Auteur', 'Source', 'Note', 'Fichier d’origine', 'Taille', 'Empreinte SHA-256', 'Pièce']) out.push(`<th scope="col">${e(h)}</th>`);
       out.push('</tr></thead><tbody>');
       for (const v of d.versions) {
-        const piece = pieceCopied(v.state)
-          ? `<a href="${e(v.entry)}">Ouvrir la pièce</a><br>${e(PIECE_STATE_LABELS[v.state])}`
-          : `<span class="warn">${e(PIECE_STATE_LABELS[v.state])}</span>`;
+        // Un état à signaler est dit par ses mots, en gras, pas seulement par la couleur.
+        const label = pieceProblem(v.state) ? `<strong class="warn">${e(`À vérifier, ${PIECE_STATE_LABELS[v.state]}`)}</strong>` : e(PIECE_STATE_LABELS[v.state]);
+        const piece = pieceCopied(v.state) ? `<a href="${e(v.entry)}">Ouvrir la pièce</a><br>${label}` : label;
         out.push(
-          `<tr><td>${e(`Version ${v.version}`)}</td><td>${e(instantText(v.createdAt))}</td><td>${e(v.createdBy)}</td><td>${e(VERSION_SOURCE_LABELS[v.source as DossierVersionSource] ?? v.source)}</td><td>${e(v.note ?? '')}</td><td>${e(v.fileName)}</td><td>${e(formatBytesFr(v.size))}</td><td><code>${e(v.sha256)}</code></td><td>${piece}</td></tr>`,
+          `<tr><td>${e(`Version ${v.version}`)}</td><td>${e(instantText(v.createdAt))}</td><td>${e(v.createdBy)}</td><td>${e(VERSION_SOURCE_LABELS[v.source as DossierVersionSource] ?? 'autre')}</td><td>${e(v.note ?? '')}</td><td>${e(v.fileName)}</td><td>${e(formatBytesFr(v.size))}</td><td><code>${e(v.sha256)}</code></td><td>${piece}</td></tr>`,
         );
       }
       out.push('</tbody></table>');
@@ -341,7 +342,7 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
 
   out.push('<h2 id="hors-dossier">Ce qui n’est pas dans ce dossier</h2>');
   out.push('<table><thead><tr><th scope="col">Élément</th><th scope="col">Nombre</th></tr></thead><tbody>');
-  for (const l of input.notCarried) out.push(`<tr><td>${e(l.label)}</td><td>${l.count}</td></tr>`);
+  for (const l of input.notCarried) out.push(`<tr><td>${e(l.label)}</td><td>${l.count ?? ''}</td></tr>`);
   out.push('</tbody></table>');
 
   out.push('<h2 id="pieces-problemes">Pièces manquantes ou différentes</h2>');
@@ -350,7 +351,7 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
     out.push(`<p>${e('Aucune : chaque pièce a l’empreinte de sa version enregistrée.')}</p>`);
   } else {
     out.push('<ul>');
-    for (const { d, v } of problems) out.push(`<li>${e(`${d.reference ? `${d.reference} — ` : ''}${d.title}, version ${v.version} : ${PIECE_STATE_LABELS[v.state]}`)}</li>`);
+    for (const { d, v } of problems) out.push(`<li>${e(`${d.reference ? `${d.reference} — ` : ''}${d.title}, version ${v.version}, ${PIECE_STATE_LABELS[v.state]}`)}</li>`);
     out.push('</ul>');
   }
 
@@ -370,7 +371,8 @@ export function dossierReadme(input: DossierIndexInput): string {
     `Exporté le ${instantText(input.generatedAt)} par ${input.generatedBy} (Project OS version ${input.appVersion}).`,
     '',
     'Contenu',
-    '- index.html : index lisible dans un navigateur, sans connexion : projet, documents, toutes leurs versions avec leur empreinte, visas, journal.',
+    '- index.html : index lisible dans un navigateur, sans connexion (projet, documents, toutes leurs versions avec leur empreinte, visas, journal).',
+    '- Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un fichier ordinaire, hors de l’index.',
     '- documents/ : une pièce pour chaque version de chaque document ; le nom d’origine de chaque fichier est donné par l’index.',
     '- journal.csv : journal du projet, à ouvrir dans un tableur.',
     '- dossier.json : toutes les données du projet (format « project-os/project-dossier » version 1).',
@@ -383,7 +385,7 @@ export function dossierReadme(input: DossierIndexInput): string {
     '- Une pièce marquée « autre contenu que la version enregistrée » ne vaut pas preuve.',
     '',
     'Ce qui n’est pas dans ce dossier',
-    ...input.notCarried.map((l) => `- ${l.label} : ${l.count}`),
+    ...input.notCarried.map((l) => (l.count === null ? `- ${l.label}` : `- ${l.label} : ${l.count}`)),
     '',
     'Ce dossier est nominatif : il nomme les personnes du projet et contient les pièces des documents.',
     ...(input.encrypted ? [] : [DOSSIER_PLAIN_WARNING]),
@@ -408,6 +410,10 @@ export interface DossierEvent {
 /** Colonnes de `journal.csv` (ordre documenté dans `docs/formats/DOSSIER.md`). */
 export const DOSSIER_JOURNAL_HEADER = ['N°', 'Date (UTC)', 'Auteur', 'Genre', 'Élément', 'Action', 'Changements', 'Données', 'Identifiant de l’élément', 'Code de l’action'];
 
+/**
+ * Valeur d'un changement, comme le CSV du Journal (`fmt` de `backend/modules/backup/audit.ts`). Redite assumée : la fonction du
+ * Journal est privée et hors du noyau ; aucune aide du noyau ne la porte. À reprendre si elle est exportée dans le noyau.
+ */
 const fmt = (v: unknown): string => (v === null || v === undefined ? '(vide)' : typeof v === 'string' ? v : JSON.stringify(v));
 
 /**
@@ -428,7 +434,7 @@ export function dossierJournalCsv(events: readonly DossierEvent[], kindLabel: (k
     ev.entityId,
     ev.action,
   ]);
-  return CSV_BOM + csvLines([DOSSIER_JOURNAL_HEADER, ...rows]);
+  return toCsv(DOSSIER_JOURNAL_HEADER, rows);
 }
 
 /* ------------------------------------------------------------------ ce qui n'est pas repris */
@@ -454,9 +460,12 @@ export function dossierNotCarriedLines(counts: Readonly<Record<string, number>>)
   const other = Object.keys(counts)
     .filter((k) => !used.has(k) && (counts[k] ?? 0) > 0)
     .sort();
-  for (const k of other) {
-    const table = k.startsWith('station:') ? k.slice('station:'.length) : k.startsWith('unclassified:') ? k.slice('unclassified:'.length) : k;
-    lines.push({ label: k.startsWith('station:') ? `Données propres au poste (${table})` : `Données non reprises (${table})`, count: counts[k]! });
+  // Autres clés : la phrase de « ce qui n'est pas repris » du fichier du projet (`notCarriedText`), jamais un nom de table ; le
+  // nombre est dans la phrase. Une table non classée est comptée par `collectProject` en entier (pas pour ce projet) : une phrase
+  // générique, sans nombre.
+  for (const k of other.filter((x) => !x.startsWith('unclassified:'))) lines.push({ label: notCarriedText(k, counts[k]!), count: null });
+  if (other.some((x) => x.startsWith('unclassified:'))) {
+    lines.push({ label: 'Des données que cette version du logiciel ne sait pas rattacher à un projet ne sont pas reprises.', count: null });
   }
   return lines;
 }

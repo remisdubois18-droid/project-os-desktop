@@ -111,6 +111,11 @@ describe('s36a1 : exporter le dossier complet d’un projet', () => {
     // Circuit de visa sur la version 2 du plan, un visa reçu inscrit avec sa source.
     const opened = await call('docReview.open', { documentId: plan.item.id, versionId: planNow.versions[1].id, version: 2, reviewers: [{ accountId: null, name: 'Marie Martin' }, { accountId: null, name: 'Lucie' }] });
     await call('docReview.inscribeVisa', { reviewerId: opened.circuits[0].reviewers[0].id, verdict: 'favorable', source: 'courriel du 3 décembre' });
+    // Second circuit (cadrage § 3.7 : deux circuits) : le premier est clos, un autre est ouvert sur la version 3 (rédigée).
+    await call('docReview.close', { circuitId: opened.circuits[0].id });
+    const second = await call('docReview.open', { documentId: plan.item.id, versionId: planNow.versions[2].id, version: 3, reviewers: [{ accountId: null, name: 'Paul Durand' }] });
+    const secondCircuit = second.circuits.find((c: { state: string }) => c.state === 'open');
+    await call('docReview.inscribeVisa', { reviewerId: secondCircuit.reviewers[0].id, verdict: 'unfavorable', reason: 'Article 4 à revoir', source: 'réunion du 8 décembre' });
 
     // --- 1. Forme chiffrée (POSENC genre `dossier`), avant toute panne.
     const out = join(env.root, 'sorties');
@@ -118,7 +123,7 @@ describe('s36a1 : exporter le dossier complet d’un projet', () => {
     const before = projectHead(app, seed.projectId);
     const enc = await call('backup.exportProjectDossier', { projectId: seed.projectId, destination: join(out, 'demenagement.posdossier'), password: PASSWORD });
     expect(enc).toMatchObject({ encrypted: true, replaced: false, project: { id: seed.projectId, name: 'Déménagement' } });
-    expect(enc.counts).toMatchObject({ documents: 6, versions: 8, pieces: 8, missing: 0, altered: 0, unverified: 0, circuits: 1, visas: 1 });
+    expect(enc.counts).toMatchObject({ documents: 6, versions: 8, pieces: 8, missing: 0, altered: 0, unverified: 0, circuits: 2, visas: 2 });
     expect(peekPosencHeader(enc.path)).toMatchObject({ format: 'project-os/encrypted', kind: 'dossier' });
     const raw = readFileSync(enc.path);
     expect(raw.includes(Buffer.from('dossier.json'))).toBe(false);
@@ -205,14 +210,20 @@ describe('s36a1 : exporter le dossier complet d’un projet', () => {
     expect(html).toContain(escapeXml('<script>alert("x")</script> & « Bail »'));
     for (const href of [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]!)) expect(Object.keys(z.entries), href).toContain(href.replace(/&amp;/g, '&'));
     const list = await call('docReview.list', { documentId: plan.item.id });
-    const marie = list.circuits[0].reviewers[0];
+    const marie = list.circuits.find((c: { version: number }) => c.version === 2).reviewers[0];
     // Texte attendu calculé par `visaLine` (jamais écrit en dur : J4 peut changer la phrase) ; date du visa au jour UTC, dite comme telle.
     const expected = visaLine({ name: marie.name, verdict: marie.verdict, inscribed: marie.inscribed, source: marie.source, byName: marie.givenByName, date: `${formatDateFr(marie.givenAt.slice(0, 10))} (UTC)`, team: list.team });
-    expect(expected).toMatch(/^Visa de Marie Martin : Favorable, inscrit sur ce poste par Claire \(nom du profil\) le \d\d\/\d\d\/\d{4} \(UTC\), source : courriel du 3 décembre$/);
+    // Les faits viennent de la lecture de l'écran ; la phrase, de `visaLine` seule (D-298 : J4-b la changera).
+    expect([marie.name, marie.verdict, marie.inscribed, marie.source, marie.givenByName]).toEqual(['Marie Martin', 'favorable', true, 'courriel du 3 décembre', 'Claire']);
     expect(html).toContain(escapeXml(expected));
     expect(html).toContain('Lucie : visa attendu');
+    // Les deux circuits, chacun avec son état et la ligne de son visa calculée par `visaLine`.
+    const paul = list.circuits.find((c: { version: number }) => c.version === 3).reviewers[0];
+    expect(html).toContain(escapeXml(visaLine({ name: paul.name, verdict: paul.verdict, inscribed: paul.inscribed, source: paul.source, byName: paul.givenByName, date: `${formatDateFr(paul.givenAt.slice(0, 10))} (UTC)`, team: list.team })));
+    expect(html).toContain('Version 2 — Circuit clos');
+    expect(html).toContain('Version 3 — Circuit ouvert');
     expect(html).toContain('Ce qui n’est pas dans ce dossier');
-    expect(html).toContain(`${escapeXml(removed.item.ref)} — Procès-verbal retiré, version 1 : introuvable : non copiée`);
+    expect(html).toContain(`${escapeXml(removed.item.ref)} — Procès-verbal retiré, version 1, introuvable, non copiée`);
     expect(html).toContain('ne vaut pas preuve');
     for (const v of planNow.versions as { version: number; sha256: string }[]) expect(html).toContain(v.sha256);
     expect(html).toContain('Version 3');
