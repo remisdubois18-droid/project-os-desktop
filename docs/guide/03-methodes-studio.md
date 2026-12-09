@@ -353,6 +353,10 @@ changent pas. La décision des points, côté projet, est décrite au chapitre 5
 
 ## Règles de la méthode : comparer un nombre ou une date
 
+> Mandat D-288, tranche studio-suites : livrée sur sa branche, pas encore intégrée. Vérifiée sous Linux (essais automatiques
+> `mandat-studio-suites`, e2e `mandat-s05-methode-adaptable`), sur des données fictives ; non qualifiée sous Windows, jamais essayée
+> par une personne.
+
 Les règles de la méthode « Si… alors… » sont décrites au chapitre 5 (« Règles de la méthode »). Dans la ligne **Si**, la liste
 **Comparaison** dépend du type de la question choisie :
 
@@ -364,7 +368,7 @@ Les règles de la méthode « Si… alors… » sont décrites au chapitre 5 («
 
 **Sans réponse** à la question, une comparaison (« inférieur », « supérieur », « avant », « après »…) est **fausse** : la règle ne
 s’applique pas tant que la réponse manque. L’écran le redit sous la règle. Si le type de la question change après coup (un nombre
-devenu un texte), la comparaison reste affichée et une phrase sous la règle dit qu’elle ne s’applique plus ; rien ne bloque.
+devenu un texte), la comparaison reste affichée et une phrase sous la règle dit qu’elle ne s’applique pas ; rien ne bloque.
 Exemple : « Si « Montant estimé » est inférieur à « 40 000 », alors « Délibération budgétaire » est retiré » : à 20 000 la délibération
 est retirée ; à 40 000, à 60 000 ou sans réponse, elle reste demandée.
 
