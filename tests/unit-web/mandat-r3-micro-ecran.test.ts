@@ -18,7 +18,8 @@ vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: () => ({ data: queue.results[queue.index++], error: null, loading: false, reload: () => undefined }),
 }));
 
-const { MicrophoneTestView, MIC_TEST_IDLE, MIC_TEST_TEXTS, createMicrophoneTest, microphoneRefusal } = await import('../../src/renderer/features/recordings/MicrophoneTest');
+const { MicrophoneTestView, MIC_TEST_IDLE, MIC_TEST_TEXTS, createMicrophoneTest, microphoneRefusal, createMicTestStore, microphoneTestStore } = await import('../../src/renderer/features/recordings/MicrophoneTest');
+const { MeetingRecordingPanel } = await import('../../src/renderer/features/recordings/MeetingRecordingPanel');
 const { TranscriptionPanel } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
 type View = Parameters<typeof MicrophoneTestView>[0]['view'];
 
@@ -52,7 +53,7 @@ describe('r3-micro — vue du test du micro', () => {
     const html = render(view);
     const text = strip(html);
     expect(text).toContain('Micro ouvert pour un test — rien n’est enregistré');
-    expect(html).toMatch(/role="meter"[^>]*aria-valuenow="30"[^>]*aria-valuetext="Bon"/);
+    expect(html).toMatch(/role="meter"[^>]*aria-valuenow="83"[^>]*aria-valuetext="Bon"/); // RMS 0,3 ≈ −10 dBFS sur l'échelle −60 à 0
     expect(html).toMatch(/<strong data-mic-level="bon">Bon<\/strong>/);
     expect(text).toContain('Niveau bon : votre voix est bien reçue.');
     expect(text).toContain('Arrêt automatique dans 12 secondes.');
@@ -72,12 +73,14 @@ describe('r3-micro — vue du test du micro', () => {
     );
     expect(microphoneRefusal({ name: 'NotFoundError' })).toBe('Aucun micro n’est branché ou reconnu sur ce poste.');
     expect(microphoneRefusal({ name: 'NotReadableError' })).toBe('Le micro ne répond pas ou est déjà utilisé par une autre application.');
-    expect(microphoneRefusal(new Error('bizarre'))).toBe('Micro indisponible : bizarre.');
+    // Repli : une phrase fixe, jamais le message brut du navigateur.
+    expect(microphoneRefusal(new Error('Could not start audio source'))).toBe('Le micro est indisponible sur ce poste : vérifiez qu’il est branché et autorisé, puis réessayez.');
+    expect(microphoneRefusal(undefined)).toBe('Le micro est indisponible sur ce poste : vérifiez qu’il est branché et autorisé, puis réessayez.');
   });
 });
 
 /** Faux périphériques : horloge, minuterie, flux et analyseur observables. */
-function harness(opts: { until?: (now: number) => string; startError?: Error; mediaError?: unknown; rms?: () => number } = {}) {
+function harness(opts: { until?: (now: number) => string; startError?: Error; mediaError?: unknown; rms?: () => number; store?: ReturnType<typeof createMicTestStore> } = {}) {
   let now = 1_000_000;
   let tick: (() => void) | null = null;
   const tracks = [{ stopped: false, onEnded: null as null | (() => void), stop() { this.stopped = true; }, addEventListener(_: 'ended', fn: () => void) { this.onEnded = fn; } }];
@@ -111,6 +114,7 @@ function harness(opts: { until?: (now: number) => string; startError?: Error; me
       };
     },
     onChange: (v: View) => views.push(v),
+    store: opts.store ?? createMicTestStore(),
   };
   const ctl = createMicrophoneTest(deps);
   return {
@@ -272,6 +276,17 @@ describe('r3-micro — panneau Transcription, étape « Source du son »', () =>
     expect(step).not.toMatch(/<button[^>]*disabled=""[^>]*>Tester le micro/);
   });
 
+  it('relance 1 (R2) : compte sans droit et réunion annulée : bouton indisponible, et la raison dite', () => {
+    queue.results = [state([]), null, { prepare: false, notice: false, write: true, micTest: false }];
+    queue.index = 0;
+    const noRight = renderToStaticMarkup(h(TranscriptionPanel, { ctx: ctx() as never }));
+    expect(noRight).toMatch(/<button[^>]*disabled=""[^>]*>Tester le micro<\/button>/);
+    expect(strip(noRight)).toContain('Votre compte ne peut pas utiliser le micro pour cette réunion.');
+    const cancelled = panel([], { editable: false });
+    expect(cancelled).toMatch(/<button[^>]*disabled=""[^>]*>Tester le micro<\/button>/);
+    expect(strip(cancelled)).toContain('Réunion annulée : le test du micro est indisponible.');
+  });
+
   it('pendant une capture (en cours ou en pause) : indisponible, et dit pourquoi ; projet clôturé : indisponible', () => {
     for (const status of ['active', 'paused']) {
       const html = panel([{ status }]);
@@ -280,5 +295,90 @@ describe('r3-micro — panneau Transcription, étape « Source du son »', () =>
     }
     const closed = panel([], { project: { project: { id: 'p1', status: 'closed' } } });
     expect(strip(closed)).toContain('Projet clôturé : le test du micro est indisponible.');
+  });
+});
+
+describe('r3-micro, relance 1 (R1) — un seul état du test pour toute la fenêtre', () => {
+  it('deux composants ensemble : test lancé depuis l’un → actif pour la fenêtre ; fin → au repos', async () => {
+    const store = createMicTestStore();
+    const changes: boolean[] = [];
+    store.subscribe(() => changes.push(store.isActive()));
+    const a = harness({ store });
+    const b = harness({ store });
+    expect(store.isActive()).toBe(false);
+    await a.ctl.start();
+    expect(store.isActive()).toBe(true);
+    expect(b.ctl.view().phase).toBe('idle'); // l'autre composant n'a rien lancé, mais la fenêtre sait qu'un test court
+    await a.ctl.stop();
+    expect(store.isActive()).toBe(false);
+    expect(changes).toEqual([true, false]);
+  });
+
+  it('démontage pendant un test → au repos (le bouton n’est jamais laissé grisé) ; échec du départ → au repos ; échéance → au repos', async () => {
+    const store = createMicTestStore();
+    const a = harness({ store });
+    await a.ctl.start();
+    a.ctl.dispose();
+    expect(store.isActive()).toBe(false);
+    const refused = harness({ store, startError: new Error('Une autre capture utilise déjà le micro : le test est refusé pendant une capture.') });
+    await refused.ctl.start();
+    expect(store.isActive()).toBe(false);
+    const denied = harness({ store, mediaError: { name: 'NotAllowedError' } });
+    await denied.ctl.start();
+    expect(store.isActive()).toBe(false);
+    const timed = harness({ store });
+    await timed.ctl.start();
+    expect(store.isActive()).toBe(true);
+    timed.advance(30_000);
+    await flush();
+    expect(store.isActive()).toBe(false);
+  });
+
+  it('changement de réunion pendant un test (démontage puis nouveau contrôleur) : au repos, le test de la réunion d’avant est arrêté', async () => {
+    const store = createMicTestStore();
+    const first = harness({ store });
+    await first.ctl.start();
+    first.ctl.dispose(); // nettoyage de l'effet sur `meetingId`
+    await flush();
+    expect(first.calls.at(-1)).toBe('stop:test-1');
+    const second = harness({ store });
+    expect(second.ctl.view()).toEqual(MIC_TEST_IDLE);
+    expect(store.isActive()).toBe(false);
+  });
+
+  const consentState = { notice: { purpose: 'x' }, recordingConsent: { at: '2026-12-10T08:00:00.000Z', byName: 'Claire' }, recordings: [], captures: [] };
+  const ctxOf = () => ({ meetingId: 'm1', editable: true, project: { project: { id: 'p1', status: 'active' } } });
+
+  it('« Démarrer l’enregistrement » du panneau d’enregistrement indisponible pendant un test, même accord en vigueur, avec la raison', () => {
+    const render = () => {
+      queue.results = [consentState];
+      queue.index = 0;
+      return renderToStaticMarkup(h(MeetingRecordingPanel, { ctx: ctxOf() as never }));
+    };
+    expect(render()).toMatch(/<button[^>]*>Démarrer l’enregistrement<\/button>/);
+    expect(render()).not.toMatch(/<button[^>]*disabled=""[^>]*>Démarrer l’enregistrement<\/button>/);
+    const owner = {};
+    microphoneTestStore.set(owner, true);
+    try {
+      const html = render();
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Arrêtez le test du micro avant de démarrer l’enregistrement\."[^>]*>Démarrer l’enregistrement<\/button>/);
+    } finally {
+      microphoneTestStore.set(owner, false);
+    }
+    expect(render()).not.toMatch(/<button[^>]*disabled=""[^>]*>Démarrer l’enregistrement<\/button>/);
+  });
+
+  it('panneau Transcription : test en cours ailleurs → raison dite et « Démarrer l’enregistrement » indisponible', () => {
+    const owner = {};
+    microphoneTestStore.set(owner, true);
+    try {
+      queue.results = [{ ...consentState }, null, { prepare: false, notice: false, write: true, micTest: true }, consentState];
+      queue.index = 0;
+      const html = renderToStaticMarkup(h(TranscriptionPanel, { ctx: ctxOf() as never }));
+      expect(strip(html)).toContain('Arrêtez le test du micro avant de démarrer l’enregistrement.');
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Démarrer l’enregistrement<\/button>/);
+    } finally {
+      microphoneTestStore.set(owner, false);
+    }
   });
 });

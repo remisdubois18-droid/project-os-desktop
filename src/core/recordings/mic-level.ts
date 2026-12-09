@@ -39,6 +39,20 @@ export function rmsOf(samples: ArrayLike<number>): number {
   return n === 0 ? 0 : Math.sqrt(sum / n);
 }
 
+/** Bas de l'échelle de la barre (dBFS) : en dessous, la barre est vide ; 0 dBFS la remplit. */
+export const MIC_DB_FLOOR = -60;
+
+/**
+ * Remplissage de la barre (0 à 100) pour un RMS : échelle en dBFS, de `MIC_DB_FLOOR` (−60) à 0, arrondie à l'entier.
+ * Repères : seuil « faible » (0,01, −40 dBFS) ≈ 33 ; seuil « bon » (0,05, ≈ −26 dBFS) ≈ 57 ; voix normale (≈ 0,1 à 0,3)
+ * ≈ 67 à 83. Une valeur non finie ou nulle vaut 0.
+ */
+export function micLevelPercent(rms: number): number {
+  if (!Number.isFinite(rms) || rms <= 0) return 0;
+  const db = 20 * Math.log10(Math.min(rms, 1));
+  return Math.max(0, Math.min(100, Math.round(((db - MIC_DB_FLOOR) / -MIC_DB_FLOOR) * 100)));
+}
+
 /** État du niveau pour un RMS donné (seuils ci-dessus) ; une valeur non finie ou négative vaut « aucun son ». */
 export function micLevelOf(rms: number): MicLevel {
   if (!Number.isFinite(rms) || rms < MIC_RMS_SILENCE) return 'aucun son';
