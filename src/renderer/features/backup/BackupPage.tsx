@@ -6,6 +6,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
+import { ProjectDossierExport } from './ProjectDossierExport';
 import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, missingBackupActionsText, useBackupAccess, useBackupProgress, useMarkBackupPageShown, useScheduleAccess } from './common';
 import './backup.css';
 
@@ -688,6 +689,8 @@ export function BackupPage() {
             )}
           </section>
         )}
+        {/* Mandat D-288, s36a1 : dossier complet d'un projet, sous « Exporter les données » ; carte absente sans le droit. */}
+        <ProjectDossierExport busy={running} />
       </div>
 
       <section className="card backup-autos" aria-labelledby="backup-autos-title">
