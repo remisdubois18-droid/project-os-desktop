@@ -484,6 +484,33 @@ export interface ProjectRoleView {
   inMethod: boolean;
   /** Phases pilotées (`owner`) et jalons décidés (`decider`) par ce rôle. */
   phases: { key: string; label: string; as: 'owner' | 'decider' }[];
+  /**
+   * Absences datées du titulaire (mandat D-288, j4a, S04-b ; D-297), triées par début puis identifiant ; retirées comprises (D-64).
+   * Absent si le rôle n'en a jamais eu : la vue d'avant ne change pas.
+   */
+  absences?: ProjectRoleAbsenceView[];
+}
+
+/**
+ * Absence datée du titulaire d'un rôle de projet (mandat D-288, j4a ; D-297), gardée dans `projects.role_assignments`. Dates
+ * `AAAA-MM-JJ`, bornes comprises ; jamais de motif. `holder` : titulaire relevé à l'enregistrement (l'absence ne vaut que s'il tient
+ * encore le rôle) ; `delegates` : personnes qui tenaient alors les rôles délégataires prévus par la méthode (variante A+), jamais
+ * choisies par le chef de projet. Un retrait est marqué (`withdrawnAt`), jamais effacé.
+ */
+export interface ProjectRoleAbsence {
+  id: string;
+  from: string;
+  to: string;
+  holder: { person: string; accountId: string | null };
+  delegates: { roleKey: string; label: string; person: string | null; accountId: string | null }[];
+  withdrawnAt?: string;
+}
+
+/** État d'une absence le jour de la lecture : en vigueur, à venir, passée, retirée, ou sans effet (titulaire remplacé). */
+export type RoleAbsenceState = 'current' | 'upcoming' | 'past' | 'withdrawn' | 'stale';
+
+export interface ProjectRoleAbsenceView extends ProjectRoleAbsence {
+  state: RoleAbsenceState;
 }
 
 /**
@@ -509,6 +536,11 @@ export interface MilestoneApprovalView {
   delegateRole?: { key: string; label: string };
   /** Pourquoi il ne peut pas (même phrase que le refus du noyau) ; null s'il peut. */
   reason: string | null;
+  /**
+   * Absence datée du titulaire en vigueur aujourd'hui (mandat D-288, j4a ; D-297) et délégataires de ce jalon relevés avec elle.
+   * Absent sinon : la vue d'avant ne change pas.
+   */
+  holderAbsence?: { id: string; from: string; to: string; holder: string; delegates: { key: string; label: string; person: string | null }[] };
 }
 
 /** État d'un point de validation d'étape : sa dernière décision, ou « non décidé » (SM-14). */
