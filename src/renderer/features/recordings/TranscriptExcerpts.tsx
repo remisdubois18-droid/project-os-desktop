@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { TranscriptDetail } from '../../../core/contracts/api/recordings';
-import { findQuote, rangeHasTiming } from '../../../core/meetings/proposal-source';
+import { findQuote, textHasTimings } from '../../../core/meetings/proposal-source';
 import { durationClock } from '../../../core/recordings/collection-gaps';
 import { Button, formatDateTime } from '../../components/ui';
 
@@ -17,6 +17,7 @@ export function TranscriptExcerpts({ transcript }: { transcript: Pick<Transcript
   const [open, setOpen] = useState<string | null>(null);
   if (transcript.deletedAt || transcript.excerpts.length === 0) return null;
   const segments = transcript.segments;
+  const timed = segments ? textHasTimings(segments) : false;
   return (
     <details className="recordings-excerpts">
       <summary>Citations des actions extraites ({transcript.excerpts.length}) — gardées sur ce poste, jamais dans les propositions</summary>
@@ -30,7 +31,7 @@ export function TranscriptExcerpts({ transcript }: { transcript: Pick<Transcript
                 <>
                   {' '}
                   <span data-excerpt-range>
-                    — {rangeHasTiming(segments, range) ? `${durationClock(range.startMs)}–${durationClock(range.endMs)}` : 'texte sans repère de temps'}
+                    — {timed ? `${durationClock(range.startMs)}–${durationClock(range.endMs)}` : 'texte sans repère de temps'}
                   </span>{' '}
                   <Button size="sm" variant="ghost" aria-expanded={open === x.proposalId} onClick={() => setOpen(open === x.proposalId ? null : x.proposalId)}>
                     Lire le passage
@@ -39,7 +40,7 @@ export function TranscriptExcerpts({ transcript }: { transcript: Pick<Transcript
                     <blockquote className="recordings-excerpt-passage" data-excerpt-passage>
                       {segments
                         .slice(range.first, range.last + 1)
-                        .map((s) => `${rangeHasTiming(segments, range) ? `${durationClock(s.startMs)} ` : ''}${s.speaker ? `${s.speaker} : ` : ''}${s.text}`)
+                        .map((s) => `${timed ? `${durationClock(s.startMs)} ` : ''}${s.speaker ? `${s.speaker} : ` : ''}${s.text}`)
                         .join('\n')}
                     </blockquote>
                   )}
