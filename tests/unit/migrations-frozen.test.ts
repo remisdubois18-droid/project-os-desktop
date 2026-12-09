@@ -276,6 +276,7 @@ const INTEGRATED: Record<string, string> = {
   'activity.0001_seen': 'a612d58b4c867ac60f56df24d745dce427a5268b930cbeac33a92b7a582c4974',
   // BAO-21 étape 3 (2026-11-27, D-274) : circuit de visa d'un document, tables répliquées de portée projet (ajout seul).
   'docreviews.0001_init': '8acd0e06bb42cfb7df232440f525378625a3963c287eda1564a87498236e36a6',
+  'docreviews.0002_visa_releve': 'c368b24450e36d8a9af040b23ddf916bffd565f134752c4815289d4d6efafcbf',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
   'access.0002_station_settings': '98793e21edb05fd8d2f3316dffdc6598ed51367e0e6166653d5992ec56a51f27',
   // P1a (2026-10-25) : insertion des trois rôles système du partage (règle 11).
@@ -375,6 +376,7 @@ const INTEGRATED: Record<string, string> = {
   'recordings.0011_sources': '98a861a5f7cf87df7622e94b981756b3761328b220f71578da70c678f96c3e52',
   'meetings.0006_minutes_generated_base': 'a6009b40da06c923299972116ff7fab562b8372bfb0c85867e862deb9e38379f',
   'meetings.0007_session_log': '7e0c6abcb82299aaeec7696e552a72fe6982d8f63a71b3d58f1a1030390114d6',
+  'meetings.0008_access_private_notes': '47d31d16b1b5ec79c12db8983f98d635ff3a018389fff3ff7f59c4773b57f869',
   // BAO-4 (2026-11-19, D-259) : temps passés et reste à faire réestimé, deux tables propres au poste créées vides (DDL seul).
   'timesheets.0001_init': '57c697184280efa789ae84716fc3ccb03352ba71e345a3e0a96003b72da92fe9',
   // BAO-4 (relance D-264, R-b, 2026-11-20) : note facultative d'un temps, une colonne ajoutée (`ALTER TABLE`, DDL seul).

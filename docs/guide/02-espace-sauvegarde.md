@@ -68,7 +68,7 @@ clair (versions antérieures) restent vérifiables et restaurables sans mot de p
 > jamais : ils restent dans le coffre chiffré du poste, hors de l’espace.
 >
 > **Données propres à ce poste** : la sauvegarde complète (manuelle ou programmée) contient aussi les réponses brutes
-> d’un sondage anonyme encore ouvert et les demandes de congé (dates, sans motif) ; un export n’en contient pas. L’écran le
+> d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes privées des réunions ; un export n’en contient pas. L’écran le
 > rappelle sous **Sauvegarder cet espace** et sous **Sauvegarde programmée**. Pour qu’aucune réponse brute ne parte avec une sauvegarde, clôturez le sondage
 > avant de la créer : à la clôture, seuls les résultats figés restent.
 >
@@ -191,7 +191,7 @@ Menu **Sauvegarde et restauration**, carte **Exporter les données** : fichier J
 projets, éléments, liens, propositions, historique et tables des modules) **ainsi que les journaux du poste**
 (opérations de synchronisation, tests et exécutions des assistants, envois des connecteurs, appels d’extensions —
 aucun secret de coffre n’y figure jamais). Un export, complet ou anonymisé, ne contient ni les réponses brutes d’un
-sondage anonyme encore ouvert ni les demandes de congé : ces données propres au poste ne sont que dans la sauvegarde
+sondage anonyme encore ouvert, ni les demandes de congé, ni les notes privées des réunions : ces données propres au poste ne sont que dans la sauvegarde
 complète. À ne pas confondre avec la sauvegarde `.posbackup`, toujours complète et
 toujours chiffrée, qui sert à restaurer l’espace. Deux formes au choix (**Forme de l’export**) :
 

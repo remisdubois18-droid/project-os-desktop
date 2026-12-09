@@ -182,8 +182,8 @@ export function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRu
         sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports, ni dans la synchronisation.
       </p>
       <p className="muted small" data-testid="backup-schedule-station-data">
-        Chaque sauvegarde programmée est une sauvegarde complète : elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert et les demandes de congé (dates, sans
-        motif) ; un export n’en contient pas.
+        Chaque sauvegarde programmée est une sauvegarde complète : elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans
+        motif) et les notes privées des réunions ; un export n’en contient pas.
       </p>
       <ErrorBanner error={view.error} />
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
@@ -596,8 +596,8 @@ export function BackupPage() {
               personne ayant le droit de tout lire.
             </p>
             <p className="muted small" data-testid="backup-save-station-data">
-              Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert et les demandes de congé (dates, sans motif) ; un export
-              n’en contient pas.
+              Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes
+              privées des réunions ; un export n’en contient pas.
             </p>
             <div className="form-field">
               <label htmlFor="backup-create-pw">Mot de passe de la sauvegarde</label>
