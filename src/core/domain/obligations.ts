@@ -354,7 +354,7 @@ function delegationRefusals(role: EvidenceRole, planned: readonly string[], revi
       say(
         `visa de ${r.name} (« ${as.label} ») : ${
           named.length > 0
-            ? `le délégataire relevé pour l’absence de ${role.person} ${absencePeriodText(a)} est ${named.join(' ou ')}`
+            ? `le délégataire nommé quand l’absence de ${role.person} ${absencePeriodText(a)} a été déclarée est ${named.join(' ou ')}`
             : `aucun délégataire n’était nommé quand l’absence de ${role.person} ${absencePeriodText(a)} a été déclarée`
         }`,
       );

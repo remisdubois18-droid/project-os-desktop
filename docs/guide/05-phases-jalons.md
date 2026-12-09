@@ -107,7 +107,7 @@ ce jour-là le rappelle à l’historique (« pendant l’absence de … ») ; l
 **Visa par délégation au jalon** (mandat D-288, tranche j4b ; D-297) : quand un document exige le visa d’un rôle (« Visas nominatifs »),
 le visa d’un délégataire prévu compte à la place de celui du titulaire, si trois conditions sont réunies : une absence du titulaire,
 non retirée, est déclarée dans **Rôles du projet** ; le visa est daté dans cette absence (dates comprises ; pour un visa reçu, la date
-du visa saisie à l’inscription, sinon le jour où il a été inscrit) ; la personne qui vise est le délégataire relevé dans l’absence,
+du visa saisie à l’inscription, sinon le jour où il a été inscrit) ; la personne qui vise est le délégataire nommé dans l’absence,
 d’un rôle que la méthode prévoit comme délégataire **du jalon qui contrôle ce document**, quand ce jalon est réservé au rôle du visa.
 **Documents à fournir** dit alors « Fourni (version 2) — visé par Luc Petit pour Marie Martin, absence du 10/12 au 20/12 ». Sinon la
 ligne dit pourquoi le visa ne vaut pas, puis le visa du titulaire qui manque : « visa de Luc Petit (« Suppléant ») du 21/12, hors de
@@ -115,8 +115,9 @@ l’absence de Marie Martin (du 10/12 au 20/12) : il ne vaut pas pour « Respons
 déclarée à cette date dans « Rôles du projet » », « visa de Paul Durand : cette personne ne tient aucun rôle délégataire prévu par la
 méthode pour « Responsable du budget » », ou « la méthode ne prévoit aucun délégataire pour le visa du rôle « … » sur ce document »
 (jalon indicatif, ou rôle du visa qui ne décide pas ce jalon). Un visa défavorable ou avec réserves du délégataire se lit comme celui
-du titulaire, « pour Marie Martin ». Le visa du titulaire, s’il en a donné un sur la version, prime. Le délégataire reste celui relevé
-dans l’absence même si le rôle délégataire change ensuite de personne. Quand vous décidez le jalon, la délégation est gardée avec la
+du titulaire, « pour Marie Martin ». Le visa du titulaire, s’il en a donné un sur la version, prime. Le délégataire reste celui nommé
+dans l’absence même si le rôle délégataire change ensuite de personne. Si deux absences du titulaire couvrent le jour du visa, la
+première (par date de début) compte. Quand vous décidez le jalon, la délégation est gardée avec la
 preuve (ligne d’historique « Preuve », lue par qui lit les documents), jamais dans la ligne de la décision. La règle de décision du
 jalon ne change pas.
 
