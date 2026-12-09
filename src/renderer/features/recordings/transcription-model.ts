@@ -188,7 +188,7 @@ export type LocalRunResult = { kind: 'done'; transcript: TranscriptDetail } | { 
  * moteur du poste (D-27, R-31 : l'accord d'enregistrement est exigé par le module, le jeton est à usage unique).
  * Une annulation demandée avant l'envoi au moteur n'appelle jamais `recordings.transcribe`.
  */
-export async function transcribeOnPoste(deps: LocalRunDeps, p: { recordingId: string; language: string | null; engine: LocalEngineState }): Promise<LocalRunResult> {
+export async function transcribeOnPoste(deps: LocalRunDeps, p: { recordingId: string; language: string | null; engine: LocalEngineState; dropAudio?: boolean }): Promise<LocalRunResult> {
   const { call } = deps;
   const now = deps.now ?? Date.now;
   // « Préparation du moteur » n'est dite que si le moteur n'est pas déjà prêt.
@@ -209,7 +209,7 @@ export async function transcribeOnPoste(deps: LocalRunDeps, p: { recordingId: st
   if (deps.isCancelled()) return { kind: 'cancelled' };
   deps.setStage('running');
   try {
-    const transcript = await call('recordings.transcribe', { recordingId: p.recordingId, configId, ...language, fingerprint: preview.fingerprint, consent: true, decodedWav: wav, decodeMs });
+    const transcript = await call('recordings.transcribe', { recordingId: p.recordingId, configId, ...language, fingerprint: preview.fingerprint, consent: true, decodedWav: wav, decodeMs, ...(p.dropAudio ? { dropAudio: true as const } : {}) });
     return { kind: 'done', transcript };
   } catch (e) {
     if ((e as { code?: string } | null)?.code === 'CANCELLED') return { kind: 'cancelled' };
