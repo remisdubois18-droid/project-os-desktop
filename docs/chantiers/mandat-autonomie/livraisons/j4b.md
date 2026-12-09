@@ -42,12 +42,15 @@ par Luc Petit pour Marie Martin, absence du 10/12 au 20/12 », et l'encart « Vi
 - **Encart « Visas »**, ligne d'un relecteur qui a donné son visa (élément `visa-reviewer-role`) :
   - avec relevé : « rôle « Suppléant » au moment du visa ; par délégation de Marie Martin (« Responsable du budget »), absence du 10/12 au
     20/12 » ; rien s'il ne tenait aucun rôle ;
-  - visa sans relevé (tous les visas d'avant cette tranche, et un appel d'API sans relevé) : « rôle d’aujourd’hui : « RSSI » » au lieu de
-    « rôle « RSSI » » (**changement voulu par D-298** : le rôle d'aujourd'hui est dit comme tel) ;
+  - visa sans relevé (seulement les visas d'avant cette tranche : depuis la relance 1, R1, le service range toujours le rôle, appel d'API
+    sans `givenAs` compris) : « rôle d’aujourd’hui : « RSSI » » au lieu de « rôle « RSSI » » (**changement voulu par D-298** : le rôle
+    d'aujourd'hui est dit comme tel) ;
   - visa reçu daté : « … ; visa du 19/12, inscrit le 21/12 » ;
   - relecteur sans visa : inchangé (« rôle « RSSI » »).
-- **Formulaire d'inscription** (et de changement d'un visa reçu) : champ **Date du visa reçu** (aujourd'hui par défaut) ; refus dit sous
-  le champ, formulaire ouvert ; la date n'est envoyée que si elle diffère d'aujourd'hui.
+- **Formulaire d'inscription** (et de changement d'un visa reçu) : champ **Date du visa reçu** ; à l'inscription, aujourd'hui par
+  défaut ; au changement d'un visa reçu, le jour de ce visa (date déclarée, sinon jour local de son inscription : relances 1 R2 et 2 R1),
+  avec l'aide « Gardée telle quelle (date du visa reçu : …) » ; refus dit sous le champ, formulaire ouvert ; la date n'est envoyée que si
+  elle diffère d'aujourd'hui.
 - **Documents à fournir** : « Fourni (version 2) — visé par Luc Petit pour Marie Martin, absence du 10/12 au 20/12 » ; refus de
   délégation dits (sorte de manque nouvelle `delegation`, avec « Où : vérifiez l’absence du titulaire et ses délégataires prévus dans
   « Rôles du projet », ou demandez le visa du titulaire »). Sans absence ni délégataire, le texte des projets existants ne change pas
@@ -159,7 +162,8 @@ Script appliquant chaque mutation, rejouant les essais visés, puis restaurant l
 - `4d3c36b4aed3b9f4ada27ebb020da49d8878a9ff` j4b : essai à deux postes (mutation M7)
 - `e5187974d4d205e501264b8ec60ada780bdb827c` j4b : note de livraison (brouillon)
 - `9788c8fa0b1a200bffe77a08ad79679278ad618c` j4b : suites de la relecture indépendante
-- le commit qui complète cette note (hash donné dans le compte rendu de fin).
+- `cc0970f151d1a2edb6a59b56fb5c70ace41f30b9` j4b : note de livraison complétée ; raisons de profiles.ts recalées
+- puis la relance 1 et la relance 2 (sections dédiées ci-dessous).
 
 ## Relecture indépendante
 
@@ -246,12 +250,22 @@ Agent en lecture seule, avec le code, la consigne, le cadrage et les décisions,
     `end` l. 497-506 » (recalculés après la relance 1). Numéros à revérifier à l'intégration.
 - Dossier exporté (S36-a, tranche qui tient la sauvegarde ; hors de mes fichiers) : le dossier du projet dit chaque visa sans la date
   déclarée ni le rôle au moment du visa. Passage, texte exact :
-  - `src/core/backup/dossier.ts`, `DossierReviewer` : ajouter `receivedOn?: string | null;` et `givenAs?: VisaStanding | null;`
-    (`import type { VisaStanding } from '../doc-reviews'`) ; `reviewerLine` : après `visaLine(...)`, ajouter
-    `` const more = visaStandingText({ givenAs: r.givenAs ?? null, todayLabels: [], receivedOn: r.receivedOn ?? null, inscribedOn: r.givenAt?.slice(0, 10) ?? null }); `` et rendre
-    `` more ? `${line} — ${more}` : line `` ;
-  - `src/backend/modules/backup/project-dossier.ts` l. 252 : ajouter `receivedOn: r.receivedOn ?? null, givenAs: r.givenAs ?? null` à
-    l'objet du relecteur.
+  - `src/core/backup/dossier.ts` : à l'import existant de `'../doc-reviews'`, ajouter `visaStandingText` et `type VisaStanding` ;
+    ajouter `import { dayOfInstant } from '../domain/obligations';` ; dans `DossierReviewer`, après `givenAt` :
+    `receivedOn?: string | null;` et `givenAs?: VisaStanding | null;` ; remplacer le corps de `reviewerLine` par :
+
+    ```ts
+    export function reviewerLine(r: DossierReviewer, team: boolean): string {
+      if (r.verdict === null) return `${r.name} : visa attendu`;
+      const line = visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.byName ?? 'une personne', date: visaDate(r.givenAt), team });
+      // Rôle au moment du visa et date déclarée (mandat D-288, j4b) : jour d'inscription par le jour LOCAL, même règle que l'encart.
+      const more = visaStandingText({ givenAs: r.givenAs ?? null, todayLabels: [], receivedOn: r.receivedOn ?? null, inscribedOn: dayOfInstant(r.givenAt) });
+      return more ? `${line} — ${more}` : line;
+    }
+    ```
+    (aucun cycle : `core/domain/obligations` n'importe rien de `core/backup`, vérifié par lecture des imports) ;
+  - `src/backend/modules/backup/project-dossier.ts` l. 252 : l'objet du relecteur devient
+    `{ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName, givenAt: r.givenAt, receivedOn: r.receivedOn ?? null, givenAs: r.givenAs ?? null }`.
 - `docs/CONTRACTS.md` § 8, ligne proposée :
   `| 2026-12-09 | src/core/contracts/api/docReviews.ts (mandat D-288, tranche j4b, CH-355 ; D-298, D-301) | docReview.giveVisa.givenAs? ; docReview.inscribeVisa.receivedOn?, .givenAs? ; docReview.changeVisa.receivedOn?, .givenAs? (givenAs calculé au poste d'origine et ajouté à l'opération journalisée, JOURNAL_ADDABLE_KEYS) ; DocReviewReviewer.givenAs? (VisaStanding), DocReviewReviewer.receivedOn? (présents seulement s'ils ont une valeur) ; migration docreviews.0002_visa_releve (colonnes given_as, received_on de doc_review_reviewers, table répliquée) | Additif |`
 - `sync/**` : **aucun passage** (le relevé voyage dans les paramètres de l'opération).
@@ -311,7 +325,7 @@ Fusion de `origin/claude/mandat-autonomie-cp` (tête `fb7fb17d8b7b355986af1b4b10
 - `0bcc50ac5f31341760e9779af1085734a6c0bac9` R5 (note) ;
 - `de94dea17f9bf764068032a172596bdbe3c9f14a` rôle vide absent des données d'événement : depuis R1 le rôle est toujours calculé ;
   `bao21-visa-circuit` (forme fixée des données) rougissait sur `givenAs: { roles: [], delegations: [] }` ; corrigé dans le service ;
-- le commit qui complète cette section (hash donné dans le compte rendu de fin).
+- `be3edd20a67a0194c548437c2bec20a6fff699ad` note complétée (commandes, commits) ; raisons de profiles.ts recalées.
 
 **Commandes de la relance** : 
 
@@ -327,3 +341,20 @@ Fusion de `origin/claude/mandat-autonomie-cp` (tête `fb7fb17d8b7b355986af1b4b10
 
 Passages recalculés après la fusion : empreinte `docreviews.0002` inchangée (`c368b244…cbf`, migration non touchée) ; raisons de
 `profiles.ts` pour `giveVisa`, `inscribeVisa`, `changeVisa` recalées sur la branche ; celles d'`open` et `close` recalculées dans le passage.
+
+## Relance 2 (consigne `consignes/j4b-relance2.md` sur `01cc7b384`)
+
+Aucune fusion. Verdict de la relance 1 : conforme avec réserves ; R8 sans objet.
+
+| Point | Fait | Preuve |
+|---|---|---|
+| R1 | Visa reçu inscrit le jour même (aucune date déclarée) puis modifié : le champ part du jour local de son inscription (`visaDayOf`, règle du jalon, sans copie) ; aide « Gardée telle quelle (date du visa reçu : 20/12/2026) … » ; visa posé par un compte : aucune date | unit-web (brouillon, aide, compte) ; intégration (inscrit le 20/12, source corrigée le 22/12 : daté du 20/12, jalon toujours fourni) ; mutation MR2 (jour d'inscription ignoré) : 1 rouge, restaurée |
+| R2 | Note : visa sans relevé = visas d'avant seulement (l. 45) ; formulaire de changement (l. 49-52) ; hash complets ; passage du dossier S36-a réécrit en entier (`line` déclarée, jour d'inscription local par `dayOfInstant`) | — |
+
+Commits : `cc8b957c9ceb8484cbcef60bbdd45fc6396f7a78` R1 ; le commit de cette note (hash dans le compte rendu de fin).
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run` des 17 fichiers de `tests/integration/` qui citent `docReview.` (dont `equipe-droits-s2c-entites`, `mandat-x-s-invite`, `bao21-visa-*`) + j4b unitaire et unit-web | 19 fichiers, **179 verts** |
+| `npx vitest run tests/unit/` | UNIT_R2 |
+| `npm run typecheck` | sans erreur |
