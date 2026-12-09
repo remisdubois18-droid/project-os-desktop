@@ -20,6 +20,7 @@ import {
   MinutesProcessingView,
   NO_ENGINE_NOTE,
   OLD_DRAFT_TEXT,
+  otherRetainedNote,
   ONLINE_ONLY_NOTE,
   processingView,
   resetClosureStates,
@@ -255,6 +256,27 @@ describe('RD-3a — la chaîne d’un clic', () => {
     expect(await runClosure('m1', 'r1', { transcribe: true, transcriber: fakeTranscriber('throw') })).toEqual({ phase: 'failed', step: 'transcribing', message: 'Le moteur du poste a échoué.', advice: 'Réessayez.' });
     expect(await runClosure('m1', 'r1', { transcribe: true, transcriber: null })).toMatchObject({ phase: 'failed', message: TRANSCRIBER_MISSING });
     expect(calls).toEqual([]);
+  });
+
+  it('enregistrement retenu différent de celui transcrit : dit à la fin, le retenu n’est pas changé (relance 1, R3)', async () => {
+    answers = {
+      'meetings.minutesSource': {
+        team: false,
+        chosenMode: 'transcription',
+        selectedRecordingId: 'rY',
+        recordings: [
+          { recordingId: 'rY', fileName: 'capture-matin.webm' },
+          { recordingId: 'rX', fileName: 'capture-apres-midi.webm' },
+        ],
+      },
+      'meetings.get': { minutesDraft: { rev: 4, regenerationBase: true } },
+      'meetings.generateMinutes': { generatedAt: T('15:00:00') },
+    };
+    const end = await runClosure('m1', 'rX', { transcribe: false, transcriber: null });
+    expect(calls.map((c) => c.method)).not.toContain('meetings.setMinutesMode');
+    expect(end).toEqual({ phase: 'done', at: T('15:00:00'), note: otherRetainedNote('capture-matin.webm', 'capture-apres-midi.webm') });
+    const v = processingView(base({ chain: end, transcript: { version: 1 }, draft: { generatedAt: T('15:00:00'), spoken: true } }));
+    expect(v.note).toBe('Brouillon préparé avec « capture-matin.webm », l’enregistrement retenu ; « capture-apres-midi.webm » est transcrit : changez l’enregistrement retenu dans « Compte rendu » si besoin.');
   });
 
   it('brouillon ancien sans base de régénération : jamais remplacé par la chaîne (relance 1, R1)', async () => {
