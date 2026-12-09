@@ -52,7 +52,7 @@ pour la forme en clair).
 | `workspace` | `{ id, name }` de l'espace |
 | `project` | `{ id, name, code, methodKey, methodVersion, status, relay }` ; `relay` : « prêté à … jusqu'au … », « donné à … », ou `null`. **Seule exception** à « aucune table propre au poste » : cette phrase vient de `project_relays` (table propre au poste, lue par `projectfile.relays`) ; seuls le sens du relais, le nom de l'autre personne et la date de fin sont repris, en texte |
 | `method` | version de méthode épinglée par le projet : `{ key, version, definition }` (« project-os/method ») |
-| `pieces` | une ligne par version de document : `{ documentId, versionId, version, fileName, entry, size, sha256, state }` ; `entry` est `null` si la pièce n'est pas dans l'archive ; `sha256` et `size` sont ceux de la version enregistrée |
+| `pieces` | une ligne par version de document : `{ documentId, versionId, version, fileName, entry, size, sha256, state }` ; `entry` est `null` si la pièce n'est pas dans l'archive ; `sha256` et `size` sont ceux de la version enregistrée. s36a2 : `archiveSha256`, présent pour une pièce copiée, est l'empreinte du contenu écrit dans l'archive (égale à `sha256` pour `copied`, autre pour `altered-copied`) |
 | `attachments` | s36a2 : une ligne par pièce jointe : `{ kind, itemId, itemRef, attachmentId, fileName, entry, size, sha256, state }` ; `kind` : `card` (`card_files`) ou `meeting` (`meeting_attachments`) ; mêmes états et même `entry: null` que `pieces`. Absent d'un dossier de s36a1 |
 | `notCarried` | ce qui n'est pas repris, en nombres (voir plus bas) |
 | `tables` | tables du projet `{ name, columns, rows }` (lignes en tableaux de valeurs), **même règle que le fichier du projet** : `collectProject` (`projectfile/select.ts`, F1A) |
@@ -131,11 +131,13 @@ restauration**, carte **Ouvrir un dossier exporté**) :
 1. Le fichier lu n'est jamais un lien (refusé). Enveloppe POSENC : seul le genre `dossier` est lu, avec son mot de passe
    (aide existante `PosencReader`) ; un mot de passe faux est refusé avant toute écriture. Sans enveloppe : archive ZIP en
    clair.
-2. Chaque nom d'entrée suit `isDossierEntryName` (sinon : refus, rien d'écrit). `dossier.json` est lu par
-   `readDossierManifest` : format, version connue, pièces (`pieces` et `attachments`) avec une empreinte SHA-256 et un nom
-   d'entrée conforme.
+2. Les entrées de dossier (nom finissant par `/`, ajoutées par un outil qui recompresse) sont ignorées ; deux noms qui se
+   confondent sans tenir compte de la casse font refuser l'archive (rien d'écrit). `dossier.json` est lu par
+   `readDossierManifest` : format, version connue, `pieces` exigé (`attachments` facultatif), chaque pièce avec une
+   empreinte SHA-256 et un nom d'entrée conforme (`isDossierEntryName`). Une entrée hors de la règle des noms n'est jamais
+   extraite : elle est comptée comme inattendue.
 3. Chaque pièce attendue (`entry` non nul) est lue en flux et son empreinte comparée à celle de `dossier.json`
-   (`checkDossierPieces`) : **conforme**, **altérée** (autre empreinte, ou somme de contrôle ou taille fausse dans
+   (`checkDossierPieces`), soit `archiveSha256` (ou `sha256` pour un dossier de s36a1) : **conforme**, **altérée** (autre empreinte, ou somme de contrôle ou taille fausse dans
    l'archive), **manquante** (entrée absente). Les pièces déjà absentes à l'export (`entry: null`) sont comptées à part ;
    une entrée ni fixe ni attendue est comptée (`unexpected`) et jamais extraite.
 4. Sortie au choix : `{ kind: 'directory', destination }` (dossier inexistant ou vide ; entrées fixes et pièces attendues

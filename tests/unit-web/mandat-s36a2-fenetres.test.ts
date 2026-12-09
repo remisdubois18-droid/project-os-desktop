@@ -89,6 +89,9 @@ describe('« Ouvrir un dossier exporté » : carte et fenêtre', () => {
     expect(open.dossierCanOpen({ path: '/b/intranet.zip', password: '', mode: 'check', busy: false })).toBe(true);
     expect(open.dossierCanOpen({ path: '/b/intranet.zip', password: '', mode: 'zip', busy: false })).toBe(false);
     expect(open.isEncryptedDossierName('X.POSDOSSIER')).toBe(true);
+    // Dossier chiffré renommé en « .zip » : le service l'a dit, le mot de passe est demandé.
+    expect(open.dossierCanOpen({ path: '/b/renomme.zip', password: '', mode: 'check', busy: false, encrypted: true })).toBe(false);
+    expect(open.dossierOpenParams('/b/renomme.zip', 'pw', 'check', null, false, true)).toEqual({ path: '/b/renomme.zip', password: 'pw' });
   });
 
   it('paramètres : mot de passe seulement si chiffré ; sortie selon le mode ; noms proposés', () => {
@@ -103,9 +106,10 @@ describe('« Ouvrir un dossier exporté » : carte et fenêtre', () => {
     const r = check();
     expect(open.dossierCheckHeadline(r)).toBe('Dossier du projet « Intranet », exporté par Claire le 09/12/2026 (chiffré) : 2 pièces conformes, 1 altérée, 0 manquante.');
     const notes = open.dossierCheckNotes(r);
-    expect(notes[0]).toBe('1 pièce était déjà absente à l’export : l’index les nomme.');
+    expect(notes[0]).toBe('1 pièce était déjà absente à l’export : l’index la nomme.');
     expect(notes.at(-1)).toBe('Dossier extrait : /bureau/Intranet. Ouvrez « index.html » dans un navigateur : /bureau/Intranet/index.html');
-    expect(open.dossierCheckNotes(check({ counts: { ...r.counts, notCopied: 0, unexpected: 2 }, output: null, index: null }))).toEqual(['2 fichiers inattendus dans l’archive, ni vérifié ni extrait.']);
+    expect(open.dossierCheckNotes(check({ counts: { ...r.counts, notCopied: 0, unexpected: 2 }, output: null, index: null }))).toEqual(['2 fichiers inattendus dans l’archive, ni vérifiés ni extraits.']);
+    expect(open.dossierCheckNotes(check({ counts: { ...r.counts, notCopied: 2, unexpected: 1 }, output: null, index: null }))).toEqual(['2 pièces étaient déjà absentes à l’export : l’index les nomme.', '1 fichier inattendu dans l’archive, ni vérifié ni extrait.']);
   });
 });
 

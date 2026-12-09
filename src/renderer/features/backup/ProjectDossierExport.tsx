@@ -80,7 +80,7 @@ export function ProjectDossierExport({ busy }: { busy: boolean }) {
  * Formulaire de l'export. `fixed` (raccourci de la fiche du projet, s36a2) : projet déjà choisi, la liste n'est pas montrée, et
  * la progression s'affiche dans la fenêtre (l'écran « Sauvegarde et restauration » a la sienne).
  */
-export function ProjectDossierCard({ busy, account, fixed }: { busy: boolean; account: AccountPin; fixed?: { id: string; name: string } }) {
+export function ProjectDossierCard({ busy, account, fixed, onRunning }: { busy: boolean; account: AccountPin; fixed?: { id: string; name: string }; onRunning?: (running: boolean) => void }) {
   const toast = useToast();
   const projects = useQuery(() => (fixed ? Promise.resolve([]) : call('projects.list')), [fixed?.id ?? ''], (n) => n.some((x) => x.entityKind === 'project'));
   const choices = fixed ? [fixed] : dossierProjectChoices(projects.data as ProjectSummary[] | undefined);
@@ -99,6 +99,7 @@ export function ProjectDossierCard({ busy, account, fixed }: { busy: boolean; ac
   const run = async (asPlain: boolean) => {
     if (!chosen) return;
     setRunning(true);
+    onRunning?.(true);
     setError(null);
     setResult(null);
     try {
@@ -114,6 +115,7 @@ export function ProjectDossierCard({ busy, account, fixed }: { busy: boolean; ac
       else setError(toApiError(e));
     } finally {
       setRunning(false);
+      onRunning?.(false);
     }
   };
 
@@ -252,9 +254,22 @@ export function ProjectDossierShortcut({ project }: { project: { id: string; nam
 
 /** Fenêtre de l'export, projet déjà choisi (raccourci de la fiche). */
 export function ProjectDossierDialog({ project, account, onClose }: { project: { id: string; name: string }; account: AccountPin; onClose: () => void }) {
+  // Pendant l'export, la fenêtre reste ouverte (progression, annulation, résultat) : « Fermer » et Échap n'agissent pas.
+  const [running, setRunning] = useState(false);
+  const close = () => {
+    if (!running) onClose();
+  };
   return (
-    <Modal title="Exporter le dossier du projet" onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>
-      <ProjectDossierCard busy={false} account={account} fixed={project} />
+    <Modal
+      title="Exporter le dossier du projet"
+      onClose={close}
+      footer={
+        <Button onClick={close} disabled={running}>
+          Fermer
+        </Button>
+      }
+    >
+      <ProjectDossierCard busy={false} account={account} fixed={project} onRunning={setRunning} />
     </Modal>
   );
 }

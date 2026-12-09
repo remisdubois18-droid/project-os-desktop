@@ -56,7 +56,8 @@ import { CIRCUIT_STATES, type CircuitState } from '../../../core/doc-reviews';
 import { lstatOrNull } from '../../util/ancestry';
 import { prepareExportTarget, streamExportFile, type ExportTarget } from '../../util/export-target';
 import { TEMP_SUFFIX } from '../../util/files';
-import { realPathOf, refuseInsideDirectory, requireAbsolute } from '../../util/paths';
+import { isWithinDirectory, realPathOf, requireAbsolute } from '../../util/paths';
+import { isSafeArchivePath } from '../../../core/domain/archive-paths';
 import { MANIFEST_FILE } from '../../workspace/layout';
 import { parseJson } from '../../util/json';
 import { DOCUMENTS_FILES_PREFIX, documentsFolderOf, resolveDocumentPath } from '../../workspace/integrity';
@@ -100,6 +101,8 @@ interface PlannedPiece {
   root: string;
   rootPrefix: string;
   state: DossierPieceState;
+  /** s36a2 : empreinte du contenu écrit dans l'archive (égale à `sha256` pour `copied`, autre pour `altered-copied`). */
+  archiveSha256?: string;
 }
 
 /**
@@ -263,7 +266,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   for (const src of attachmentSources) {
     const rows = rowsOf(tables, src.table);
     const itemIds = [...new Set(rows.map((r) => String(r[src.itemColumn])))]
-      .map((id) => ({ id, reference: str(items.get(id)?.ref), title: str(items.get(id)?.title) ?? '' }))
+      .map((id) => ({ id, reference: str(items.get(id)?.ref) ?? 'element', title: str(items.get(id)?.title) ?? '' }))
       .sort((a, b) => collator.compare(a.reference ?? '', b.reference ?? '') || collator.compare(a.title, b.title));
     const itemFolders = documentFolders(itemIds);
     for (const it of itemIds) {
@@ -279,7 +282,11 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         let before: DossierPieceState | null;
         try {
           // Chemin d'une pièce jointe : toujours dans l'espace, sous le dossier de son genre ; sinon jamais lu.
-          if (!relativePath.startsWith(src.prefix)) throw new PosError('WORKSPACE_INVALID', 'chemin hors du dossier des pièces jointes');
+          // Garde de confinement (pas une seconde dérivation : celle-ci reste dans le module de l'élément, passage CH-12 demandé) :
+          // chemin sûr (aucun « .. », « . » ni segment vide), sous `files/cards/<carte>/` ou `files/meetings/<réunion>/`.
+          if (!isSafeArchivePath(relativePath, 4096) || !relativePath.startsWith(`${src.prefix}${it.id}/`)) {
+            throw new PosError('WORKSPACE_INVALID', 'chemin hors du dossier des pièces jointes de l’élément');
+          }
           absolutePath = resolveDocumentPath(s.db, workspaceDir, relativePath);
           before = readable.get(workspaceDir) ? pieceStateBeforeCopy(workspaceDir, '', relativePath, absolutePath, size) : 'unverified';
         } catch {
@@ -290,7 +297,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           documentId: it.id,
           versionId: String(r.id),
           version: i + 1,
-          attachment: { kind: src.kind, itemRef: it.reference, item: `${it.reference ?? ''} ${it.title}`.trim() || 'Élément sans titre', addedAt: String(r.added_at), addedBy: str(r.added_by) ?? 'personne inconnue' },
+          attachment: { kind: src.kind, itemRef: str(items.get(it.id)?.ref), item: `${str(items.get(it.id)?.ref) ?? ''} ${it.title}`.trim() || 'Élément sans titre', addedAt: String(r.added_at), addedBy: str(r.added_by) ?? 'personne inconnue' },
           fileName,
           relativePath,
           absolutePath,
@@ -404,7 +411,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           throw new PosError('VALIDATION', `${what} a changé ou est devenue illisible pendant l’écriture du dossier : rien n’a été écrit. Recommencez l’export.`, { entry: p.entry });
         }
         // Même taille, autre empreinte (vue à l'écriture) : copiée, marquée ; ne vaut pas preuve.
-        p.state = hash.digest('hex') === p.sha256 ? 'copied' : 'altered-copied';
+        p.archiveSha256 = hash.digest('hex');
+        p.state = p.archiveSha256 === p.sha256 ? 'copied' : 'altered-copied';
       }
       throwIfAborted(ctl);
 
@@ -502,6 +510,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           entry: pieceCopied(p.state) ? p.entry : null,
           size: p.size,
           sha256: p.sha256,
+          // s36a2 : empreinte de ce qui est dans l'archive, contrôlée à la relecture (« autre contenu » dès l'export compris).
+          ...(pieceCopied(p.state) ? { archiveSha256: p.archiveSha256 } : {}),
           state: p.state,
         })),
         // s36a2 : pièces jointes des cartes et des réunions, mêmes champs et mêmes états que les versions.
@@ -514,6 +524,8 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           entry: pieceCopied(p.state) ? p.entry : null,
           size: p.size,
           sha256: p.sha256,
+          // s36a2 : empreinte de ce qui est dans l'archive, contrôlée à la relecture (« autre contenu » dès l'export compris).
+          ...(pieceCopied(p.state) ? { archiveSha256: p.archiveSha256 } : {}),
           state: p.state,
         })),
         notCarried,
@@ -606,10 +618,17 @@ function refuseInsideAnyWorkspace(target: string): void {
   }
 }
 
+/** Refus d'une destination dans l'espace ouvert (règle commune `isWithinDirectory`, chemin réel), sans « (e) » dans la phrase. */
+function refuseInsideOpenWorkspace(workspaceDir: string | null, target: string): void {
+  if (workspaceDir && isWithinDirectory(workspaceDir, target)) {
+    throw new PosError('VALIDATION', 'La copie du dossier doit être écrite en dehors du dossier de l’espace ouvert. Rien n’a été écrit.', { path: target });
+  }
+}
+
 /** Contrôle d'un dossier de destination : chemin complet, hors de tout espace, jamais un lien, inexistant ou vide, parent présent. */
 function prepareDirectoryTarget(destination: string, workspaceDir: string | null): { path: string; existed: boolean } {
   const path = requireAbsolute(destination, 'C:\\Users\\vous\\Documents\\Dossier du projet');
-  refuseInsideDirectory(workspaceDir, path, 'Le dossier extrait');
+  refuseInsideOpenWorkspace(workspaceDir, path);
   refuseInsideAnyWorkspace(path);
   const st = lstatOrNull(path);
   if (st?.isSymbolicLink()) throw new PosError('VALIDATION', `« ${basename(path)} » est un lien : il n’est jamais suivi. Choisissez un autre dossier. Rien n’a été écrit.`, { path });
@@ -676,6 +695,7 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
       if (!basename(run.output.destination).toLowerCase().endsWith('.zip')) {
         throw new PosError('VALIDATION', 'La copie déchiffrée est une archive ZIP en clair : choisissez un nom en « .zip ».', { path: run.output.destination });
       }
+      refuseInsideOpenWorkspace(run.workspaceDir, requireAbsolute(run.output.destination, 'C:\\Users\\vous\\Documents\\dossier.zip'));
       zipTarget = prepareExportTarget(run.output.destination, { workspaceDir: run.workspaceDir, overwrite: run.output.overwrite, what: 'La copie du dossier', example: 'C:\\Users\\vous\\Documents\\dossier.zip' });
       refuseInsideAnyWorkspace(zipTarget.path);
     } else if (run.output?.kind === 'directory') {
@@ -683,8 +703,12 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     }
 
     // Noms d'entrée : règle des noms du dossier (`isDossierEntryName`), sans doublon ; sinon rien n'est écrit.
-    const names = reader.entries.map((x) => x.name);
-    if (names.some((n) => !isDossierEntryName(n)) || new Set(names).size !== names.length) {
+    // Entrées de dossier (« documents/ », ajoutées par un outil qui recompresse) ignorées ; un nom hors de la règle des noms
+    // (`isDossierEntryName`) n'est jamais extrait : il est compté comme inattendu. Deux noms qui se confondent sans tenir compte
+    // de la casse (Windows) font refuser l'archive.
+    const files = reader.entries.filter((x) => !(x.name.endsWith('/') && x.size === 0));
+    const names = files.map((x) => x.name);
+    if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) {
       throw new PosError('VALIDATION', 'Le dossier de ce projet est endommagé ou non conforme (nom d’entrée refusé) : rien n’a été écrit.', { path });
     }
     const dataEntry = reader.find(DOSSIER_ENTRIES.data);
@@ -699,8 +723,8 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     const manifest = readDossierManifest(parsed);
     const expectedEntries = new Set(manifest.expected.map((p) => p.entry));
     const unexpected = unexpectedDossierEntries(names, manifest);
-    const fixed = reader.entries.filter((x) => (Object.values(DOSSIER_ENTRIES) as string[]).includes(x.name));
-    const pieceEntries = reader.entries.filter((x) => expectedEntries.has(x.name));
+    const fixed = files.filter((x) => (Object.values(DOSSIER_ENTRIES) as string[]).includes(x.name));
+    const pieceEntries = files.filter((x) => expectedEntries.has(x.name));
     const totalBytes = pieceEntries.reduce((n, x) => n + x.size, 0);
     let doneBytes = 0;
     const found = new Map<string, string | null>();
@@ -709,7 +733,7 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     const readOne = async (entry: StreamZipEntry, file: string | null): Promise<string | null> => {
       throwIfAborted(ctl);
       const hash = createHash('sha256');
-      const fd = file !== null ? openSync(file, 'wx') : null;
+      let fd = file !== null ? openSync(file, 'wx') : null;
       try {
         await reader.readEntry(
           entry,
@@ -734,20 +758,14 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
         if (PosError.is(e) && e.code === 'WORKSPACE_INVALID') {
           if (fd !== null) {
             closeSync(fd);
+            fd = null;
             rmSync(file!, { force: true });
-            return null;
           }
           return null;
         }
         throw e;
       } finally {
-        if (fd !== null) {
-          try {
-            closeSync(fd);
-          } catch {
-            // Déjà fermé après une entrée altérée.
-          }
-        }
+        if (fd !== null) closeSync(fd);
       }
     };
 
@@ -770,7 +788,10 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
         renameSync(temp, dirTarget.path);
       } catch (e) {
         rmSync(temp, { recursive: true, force: true });
-        throw e;
+        const failure = 'Le dossier extrait n’a pas pu être écrit : rien n’a été gardé.';
+        const explained = explainDestinationFailure(e, failure);
+        if (PosError.is(explained)) throw explained;
+        throw new PosError('INTERNAL', failure, { message: e instanceof Error ? e.message : String(e), code: (e as NodeJS.ErrnoException | undefined)?.code });
       }
     } else {
       for (const entry of pieceEntries) {
