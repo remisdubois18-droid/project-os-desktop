@@ -66,7 +66,7 @@ beforeEach(() => {
 });
 
 describe('decision-motif : point bloqué par un document', () => {
-  it('« Validé » non proposé : le bloc reprend mot pour mot la phrase écrite sous le point', () => {
+  it('« Validé » non proposé : le bloc reprend le libellé et le détail écrits sous le point (liaison « : » de `missingTexts`)', () => {
     const p = point();
     const kinds = pointKinds(p);
     expect(kinds).toEqual(['rejected', 'derogation']);
@@ -111,6 +111,12 @@ describe('decision-motif : approbation réservée à un autre compte', () => {
   it('réservée et prérequis manquant : la phrase du noyau d’abord, puis ce qui manque', () => {
     const p = point({ approval: reserved(false) });
     expect(pointWhy(p, pointKinds(p))).toEqual([REASON, `Documents obligatoires fournis : ${DETAIL}`]);
+  });
+
+  it('point « pour information » réservé, prérequis non rempli : la phrase du noyau seule (le prérequis n’arrête pas ce point)', () => {
+    const p = point({ level: 'info', canApprove: true, checks: [docCheck], approval: reserved(false) });
+    expect(pointKinds(p)).toEqual(['rejected']);
+    expect(pointWhy(p, pointKinds(p))).toEqual([REASON]);
   });
 
   it('compte qui peut décider : aucune phrase du noyau', () => {

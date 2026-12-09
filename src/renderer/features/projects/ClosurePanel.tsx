@@ -45,7 +45,8 @@ const closureExtraMissing = (o: Pick<ClosureOverview, 'phasesComplete'>): string
 
 /**
  * Pourquoi « Validé » n'est pas proposé dans « Clôturer le projet » (mandat D-288, decision-motif) : mêmes manques que la demande de
- * décision de la clôture (prérequis du noyau, étapes non passées), par `decisionWhy` ; vide quand « Validé » est proposé.
+ * décision de la clôture (prérequis du noyau, étapes non passées), par `decisionWhy` ; vide quand « Validé » est proposé. Une clôture
+ * réservée à un autre compte n'ouvre pas la fenêtre (`closureKinds` vide) : sa phrase est dite dans le panneau (`closureBlockedNote`).
  */
 export function closureWhy(o: Pick<ClosureOverview, 'checks' | 'phasesComplete' | 'approval'>, kinds: readonly MilestoneDecisionKind[]): string[] {
   return decisionWhy({ kinds, checks: o.checks, extraMissing: closureExtraMissing(o), approval: o.approval });
