@@ -2,8 +2,9 @@
  * Écran public de la séance (SCR-E4, UC-30, D-42) : logique pure, sans Electron, du relais tenu par le processus
  * principal. La console de séance envoie un **événement d'état** (titre du point, minuteur sous forme
  * `{enMarche, secondesDeBase, horodatage}`, écran noir) ; le principal en garde le dernier et le renvoie à la
- * fenêtre publique, qui calcule l'affichage elle-même. Rien d'autre ne franchit le relais (sinon l'image de la diapositive courante, SCR-E5c) : jamais de notes, de
- * point suivant ni de donnée du projet (décision D2 (a)). La fenêtre publique n'a aucun droit d'appel.
+ * fenêtre publique, qui calcule l'affichage elle-même. Rien d'autre ne franchit le relais (sinon l'image de la diapositive courante, SCR-E5c,
+ * et l'état de la collecte, D-296) : jamais de notes, de point suivant ni de donnée du projet (décision D2 (a)). La fenêtre
+ * publique n'a aucun droit d'appel.
  */
 
 /** Canal sur lequel le principal pousse l'état à la fenêtre publique (le préload public n'écoute que celui-là). */
@@ -41,12 +42,20 @@ export interface PublicState {
   noir: boolean;
   /** Image de la diapositive courante (JPEG en `data:`, SCR-E5c), plein écran ; absente = titre et chronomètre. */
   diapo?: string;
+  /**
+   * État de la collecte vu par la salle (mandat D-288 point 4, D-296) : enregistrement en cours, suspendu ou interrompu ;
+   * absent = aucun bandeau. Aucune autre donnée (ni nom, ni heure, ni titre de réunion).
+   */
+  collecte?: PublicCollection;
 }
 
-/** État valide (seuls les trois champs connus sont gardés), sinon `null`. */
+export const PUBLIC_COLLECTIONS = ['active', 'suspendue', 'interrompue'] as const;
+export type PublicCollection = (typeof PUBLIC_COLLECTIONS)[number];
+
+/** État valide (seuls les champs connus sont gardés), sinon `null`. */
 export function parsePublicState(raw: unknown): PublicState | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
-  const { titre, minuteur, noir, diapo } = raw as Record<string, unknown>;
+  const { titre, minuteur, noir, diapo, collecte } = raw as Record<string, unknown>;
   if (typeof titre !== 'string' || typeof noir !== 'boolean') return null;
   if (typeof minuteur !== 'object' || minuteur === null || Array.isArray(minuteur)) return null;
   const { enMarche, secondesDeBase, horodatage } = minuteur as Record<string, unknown>;
@@ -54,7 +63,8 @@ export function parsePublicState(raw: unknown): PublicState | null {
   if (typeof secondesDeBase !== 'number' || !Number.isFinite(secondesDeBase) || secondesDeBase < 0 || secondesDeBase > SECONDS_MAX) return null;
   if (typeof horodatage !== 'number' || !Number.isFinite(horodatage) || horodatage < 0) return null;
   if (diapo !== undefined && (typeof diapo !== 'string' || diapo.length > SLIDE_MAX || !diapo.startsWith(SLIDE_PREFIX) || !isCanonicalJpegBase64(diapo.slice(SLIDE_PREFIX.length)))) return null;
-  return { titre: titre.slice(0, TITLE_MAX), minuteur: { enMarche, secondesDeBase, horodatage }, noir, ...(diapo ? { diapo } : {}) };
+  if (collecte !== undefined && !(PUBLIC_COLLECTIONS as readonly unknown[]).includes(collecte)) return null;
+  return { titre: titre.slice(0, TITLE_MAX), minuteur: { enMarche, secondesDeBase, horodatage }, noir, ...(diapo ? { diapo } : {}), ...(collecte !== undefined ? { collecte: collecte as PublicCollection } : {}) };
 }
 
 /** Relais : dernier état connu et abonnés. Aucune persistance (l'état meurt avec la projection). */

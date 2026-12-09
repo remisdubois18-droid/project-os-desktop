@@ -1,5 +1,6 @@
 /**
- * Page de l'écran public (SCR-E4, UC-30) : titre du point en cours, chronomètre, écran noir. Page d'entrée distincte
+ * Page de l'écran public (SCR-E4, UC-30) : titre du point en cours, chronomètre, écran noir ; bandeau de l'état de la
+ * collecte (D-296 : « Enregistrement en cours », « suspendu » ou « interrompu », rien d'autre). Page d'entrée distincte
  * de l'interface : elle n'importe pas `App`, n'appelle jamais le backend et ne reçoit que des états du processus
  * principal par `window.publicScreen.onState` (préload public). Le chronomètre est calculé ici à partir de
  * l'horodatage reçu : aucune impulsion par seconde n'est envoyée.
@@ -15,6 +16,7 @@ interface PublicState {
   minuteur: PublicTimer;
   noir: boolean;
   diapo?: string;
+  collecte?: 'active' | 'suspendue' | 'interrompue';
 }
 declare global {
   interface Window {
@@ -42,6 +44,22 @@ diapo.id = 'diapo';
 diapo.hidden = true;
 Object.assign(diapo.style, { position: 'fixed', inset: '0', width: '100vw', height: '100vh', objectFit: 'contain', background: '#000' });
 root.append(diapo);
+// État de la collecte (mandat D-288 point 4, D-296) : bandeau fixe en bas, au-dessus de la diapositive, sans animation
+// (D-42, D6 (a)). Enfant de `#public` comme l'image : l'écran noir le masque aussi.
+const COLLECTE: Record<NonNullable<PublicState['collecte']>, string> = {
+  active: 'Enregistrement en cours',
+  suspendue: 'Enregistrement suspendu',
+  interrompue: 'Enregistrement interrompu',
+};
+const collecte = document.createElement('div');
+collecte.id = 'collecte';
+collecte.setAttribute('role', 'status');
+collecte.hidden = true;
+Object.assign(collecte.style, {
+  position: 'fixed', left: '0', right: '0', bottom: '0', zIndex: '1', padding: '0.6rem 1rem', textAlign: 'center',
+  font: '600 2.2vw system-ui, sans-serif', color: '#fff', background: 'rgba(0, 0, 0, 0.78)', transition: 'none',
+});
+root.append(collecte);
 let shown = '';
 
 function render(): void {
@@ -56,6 +74,11 @@ function render(): void {
   diapo.hidden = slide === '';
   titre.hidden = temps.hidden = slide !== '';
   titre.textContent = state.titre;
+  const etat = state.collecte && Object.hasOwn(COLLECTE, state.collecte) ? state.collecte : null;
+  collecte.hidden = etat === null;
+  collecte.textContent = etat ? COLLECTE[etat] : '';
+  if (etat) collecte.dataset.etat = etat;
+  else delete collecte.dataset.etat;
   const { enMarche, secondesDeBase, horodatage } = state.minuteur;
   temps.textContent = clock(secondesDeBase + (enMarche ? (Date.now() - horodatage) / 1000 : 0));
 }
