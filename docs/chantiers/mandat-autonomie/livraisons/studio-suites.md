@@ -209,9 +209,9 @@ Verdict de la coordination : prête avec corrections, aucun point bloquant. Aucu
 
 Commandes et résultats (relance 1) :
 
-- Essais de la tranche : unitaire R1_UNIT_TRANCHE ; unit-web R1_WEB_TRANCHE ; intégration R1_INT_TRANCHE.
-- `npx vitest run tests/unit/` (tout) : R1_UNIT.
-- Voisins unit-web et intégration du § 5 : R1_VOISINS.
+- Essais de la tranche : unitaire **18 sur 18** ; unit-web **13 sur 13** ; intégration **2 sur 2**.
+- `npx vitest run tests/unit/` (tout) : **777 fichiers verts, 2 sautés ; 11 493 essais verts, 53 sautés ; aucun rouge**.
+- Voisins du § 5 : unit-web `sm09-frise`, `sm20-ecrans-reunions`, `sm22-ecrans-regles`, `sm25-assistant-ecrans`, `sm25-assistant-flux` : **5 fichiers, 72 essais verts** ; intégration `mandat-s05-methode-adaptable`, `sm22-journal-regles`, `sm22-regles-moteur`, `sm22-revue-g37`, `sm30-chaine-studio-projet` : **5 fichiers, 34 essais verts** (les unitaires voisins sont dans `tests/unit/` entier). `tests/unit-web/` entier non rejoué après la relance (non joué ; dernier passage complet : 511 fichiers, 5 140 essais verts, avant C1 à C4).
 - `npm run typecheck` : conforme ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ; `npm run lint:overlaps`
   (statique) : « aucun chevauchement trouvé » ; `node scripts/fixtures/regenerer-reference-studio.mjs` : « Référence inchangée : rien à
   écrire. » ; `node docs/guide/verifier-guide.mjs` (sans `test-results/`) : les 3 mêmes messages que la base, sur `04-projets-vues.md`.
