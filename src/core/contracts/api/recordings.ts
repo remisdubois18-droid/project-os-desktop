@@ -249,6 +249,15 @@ export const recordingsParams = {
   /** Captures d'une réunion (en cours, interrompues, terminées). */
   'recordings.captures': z.strictObject({ meetingId: idSchema }),
   /**
+   * Test du micro avant la séance (mandat D-288, tranche r3-micro ; RD-1b ; décision D-304 du propriétaire) : **sans
+   * accord d'enregistrement**, car rien n'est enregistré ni envoyé. `start` arme le micro du poste pour un test neuf,
+   * `MICROPHONE_TEST_MAX_MS` au plus, **jamais renouvelé** (un départ avec `testId`, ou pendant un test en cours, est
+   * refusé) ; refusé pendant une capture (en cours ou en pause) et dans un projet clôturé ou archivé. `stop` (avec le
+   * `testId` rendu au départ) le désarme ; l'échéance le désarme seule. Aucune ligne, aucun fichier, aucun événement du
+   * Journal, aucune opération de réplication (méthode non captée). Seul le niveau du son est montré, par l'écran.
+   */
+  'recordings.testMicrophone': z.strictObject({ meetingId: idSchema, action: z.enum(['start', 'stop']), testId: idSchema.optional() }),
+  /**
    * Capture interrompue (arrêt brutal, fermeture) : `keep` publie ce qui a été synchronisé comme enregistrement partiel
    * (accord de départ toujours en vigueur), sinon le fichier partiel est supprimé.
    */
@@ -462,6 +471,15 @@ export interface CaptureStarted extends CaptureSummary {
   limits: { chunkMaxBytes: number; maxBytes: number; maxSeconds: number; armMs: number };
 }
 
+/** Durée maximale d'un test du micro avant la séance (D-304) : 30 secondes, non renouvelée. */
+export const MICROPHONE_TEST_MAX_MS = 30_000;
+
+/** Test du micro (r3-micro) : identifiant et échéance (ISO) ; à l'arrêt, `until` est l'heure de l'arrêt. */
+export interface MicrophoneTestState {
+  testId: string;
+  until: string;
+}
+
 export interface RetentionPreview {
   kind: RetentionKind;
   rule: RetentionRule;
@@ -555,6 +573,7 @@ export interface RecordingsResults {
   'recordings.stopCapture': RecordingSummary;
   'recordings.abortCapture': CaptureSummary;
   'recordings.captures': CaptureSummary[];
+  'recordings.testMicrophone': MicrophoneTestState;
   'recordings.recoverCapture': CaptureSummary;
   'recordings.sendAllowed': { allowed: boolean; reason: string | null };
   'recordings.transcript': TranscriptDetail;
