@@ -14,7 +14,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants as fsConstants, existsSync, fstatSync, fsyncSync, mkdirSync, openSync, readdirSync, renameSync, rmdirSync, rmSync, writeSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import type { ProjectDossierCheck, ProjectDossierResult } from '../../../core/contracts/api/backup';
 import type { DocReviewList } from '../../../core/contracts/api/docReviews';
 import type { DocumentSummary } from '../../../core/contracts/api/documents';
@@ -40,6 +40,8 @@ import {
   dossierCheckText,
   isDossierEntryName,
   documentFolders,
+  dossierSizeRefusal,
+  DOSSIER_DATA_MAX_BYTES,
   readDossierManifest,
   unexpectedDossierEntries,
   pieceCopied,
@@ -66,6 +68,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { collectProject } from '../projectfile/select';
 import type { ModuleContext } from '../types';
 import { ENTITY_KIND_LABELS } from './audit';
+import { BACKUP_MAX_TOTAL_BYTES, freeSpace } from './archive';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
 import { cancelledError, throwIfAborted, yieldToLoop, type RunControl } from './operation';
 import { StreamZipReader, StreamZipWriter, type EntrySource, type StreamZipEntry } from './stream-zip';
@@ -618,6 +621,13 @@ function refuseInsideAnyWorkspace(target: string): void {
   }
 }
 
+/** Panne du disque de destination traduite (`explainDestinationFailure`) ; une erreur déjà expliquée reste telle quelle. */
+function writeFailure(e: unknown, failure: string): PosError {
+  const explained = explainDestinationFailure(e, failure);
+  if (PosError.is(explained)) return explained;
+  return new PosError('INTERNAL', failure, { message: e instanceof Error ? e.message : String(e), code: (e as NodeJS.ErrnoException | undefined)?.code });
+}
+
 /** Refus d'une destination dans l'espace ouvert (règle commune `isWithinDirectory`, chemin réel), sans « (e) » dans la phrase. */
 function refuseInsideOpenWorkspace(workspaceDir: string | null, target: string): void {
   if (workspaceDir && isWithinDirectory(workspaceDir, target)) {
@@ -627,15 +637,23 @@ function refuseInsideOpenWorkspace(workspaceDir: string | null, target: string):
 
 /** Contrôle d'un dossier de destination : chemin complet, hors de tout espace, jamais un lien, inexistant ou vide, parent présent. */
 function prepareDirectoryTarget(destination: string, workspaceDir: string | null): { path: string; existed: boolean } {
-  const path = requireAbsolute(destination, 'C:\\Users\\vous\\Documents\\Dossier du projet');
+  if (!isAbsolute(destination)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier (par exemple C:\\Users\\vous\\Documents\\Dossier du projet). Rien n’a été écrit.');
+  const path = resolve(destination);
   refuseInsideOpenWorkspace(workspaceDir, path);
   refuseInsideAnyWorkspace(path);
   const st = lstatOrNull(path);
   if (st?.isSymbolicLink()) throw new PosError('VALIDATION', `« ${basename(path)} » est un lien : il n’est jamais suivi. Choisissez un autre dossier. Rien n’a été écrit.`, { path });
   if (st && !st.isDirectory()) throw new PosError('CONFLICT', `« ${basename(path)} » existe déjà et n’est pas un dossier : rien n’a été écrit. Choisissez un autre nom.`, { path });
-  if (st && readdirSync(path).length > 0) throw new PosError('CONFLICT', `Le dossier « ${basename(path)} » existe déjà et n’est pas vide : rien n’a été écrit. Choisissez un dossier vide ou un nouveau nom.`, { path });
+  let entries = 0;
+  try {
+    entries = st ? readdirSync(path).length : 0;
+  } catch (e) {
+    throw writeFailure(e, `Le dossier « ${basename(path)} » ne peut pas être lu.`);
+  }
+  if (entries > 0) throw new PosError('CONFLICT', `Le dossier « ${basename(path)} » existe déjà et n’est pas vide : rien n’a été écrit. Choisissez un dossier vide ou un nouveau nom.`, { path });
   const parent = dirname(path);
   const pst = lstatOrNull(parent);
+  if (pst?.isSymbolicLink()) throw new PosError('VALIDATION', `Le dossier « ${basename(parent)} » qui recevrait la copie est un lien : il n’est jamais suivi. Choisissez un dossier ordinaire. Rien n’a été écrit.`, { path: parent });
   if (!pst || !pst.isDirectory()) throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${parent}`, { path: parent });
   return { path, existed: st !== null };
 }
@@ -695,7 +713,10 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
       if (!basename(run.output.destination).toLowerCase().endsWith('.zip')) {
         throw new PosError('VALIDATION', 'La copie déchiffrée est une archive ZIP en clair : choisissez un nom en « .zip ».', { path: run.output.destination });
       }
-      refuseInsideOpenWorkspace(run.workspaceDir, requireAbsolute(run.output.destination, 'C:\\Users\\vous\\Documents\\dossier.zip'));
+      const wanted = requireAbsolute(run.output.destination, 'C:\\Users\\vous\\Documents\\dossier.zip');
+      refuseInsideOpenWorkspace(run.workspaceDir, wanted);
+      // Jamais par-dessus le fichier lu (R3).
+      if (realPathOf(wanted) === realPathOf(path)) throw new PosError('VALIDATION', 'La copie déchiffrée ne peut pas remplacer le dossier lu : choisissez un autre nom. Rien n’a été écrit.', { path: wanted });
       zipTarget = prepareExportTarget(run.output.destination, { workspaceDir: run.workspaceDir, overwrite: run.output.overwrite, what: 'La copie du dossier', example: 'C:\\Users\\vous\\Documents\\dossier.zip' });
       refuseInsideAnyWorkspace(zipTarget.path);
     } else if (run.output?.kind === 'directory') {
@@ -709,13 +730,16 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     const files = reader.entries.filter((x) => !(x.name.endsWith('/') && x.size === 0));
     const names = files.map((x) => x.name);
     if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) {
-      throw new PosError('VALIDATION', 'Le dossier de ce projet est endommagé ou non conforme (nom d’entrée refusé) : rien n’a été écrit.', { path });
+      throw new PosError('VALIDATION', 'Deux fichiers de ce dossier portent le même nom (à la casse près) : il ne peut pas être extrait sous Windows. Le dossier est non conforme ; rien n’a été écrit.', { path });
     }
     const dataEntry = reader.find(DOSSIER_ENTRIES.data);
     if (!dataEntry) throw new PosError('VALIDATION', NOT_A_DOSSIER, { path });
+    // Taille d'abord (R1) : `dossier.json` est lu en mémoire, jamais au-delà de sa borne.
+    const tooBig = dossierSizeRefusal({ dataSize: dataEntry.size, declared: 0, max: BACKUP_MAX_TOTAL_BYTES, free: null, needed: 0 });
+    if (tooBig) throw new PosError('VALIDATION', tooBig, { size: dataEntry.size });
     let parsed: unknown;
     try {
-      parsed = JSON.parse((await reader.readSmall(dataEntry)).toString('utf8'));
+      parsed = JSON.parse((await reader.readSmall(dataEntry, DOSSIER_DATA_MAX_BYTES)).toString('utf8'));
     } catch (e) {
       if (PosError.is(e) && e.code !== 'WORKSPACE_INVALID') throw e;
       throw new PosError('VALIDATION', 'Le dossier de ce projet est endommagé ou non conforme (données du dossier illisibles) : rien n’a été écrit.', { path });
@@ -724,10 +748,30 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     const expectedEntries = new Set(manifest.expected.map((p) => p.entry));
     const unexpected = unexpectedDossierEntries(names, manifest);
     const fixed = files.filter((x) => (Object.values(DOSSIER_ENTRIES) as string[]).includes(x.name));
-    const pieceEntries = files.filter((x) => expectedEntries.has(x.name));
-    const totalBytes = pieceEntries.reduce((n, x) => n + x.size, 0);
-    let doneBytes = 0;
     const found = new Map<string, string | null>();
+    // Taille d'abord (règle de x-b1 et s36a1) : une pièce dont la taille déclarée par l'archive diffère de celle de `dossier.json`
+    // est altérée sans être lue ni extraite.
+    const sizeOf = new Map(manifest.expected.map((p) => [p.entry, p.size]));
+    const pieceEntries: StreamZipEntry[] = [];
+    for (const x of files.filter((f) => expectedEntries.has(f.name))) {
+      if (x.size !== sizeOf.get(x.name)) found.set(x.name, null);
+      else pieceEntries.push(x);
+    }
+    const totalBytes = pieceEntries.reduce((n, x) => n + x.size, 0);
+    // Bornes avant toute lecture ou écriture (R1) : total déclaré (entrées fixes et pièces) borné comme une sauvegarde ; place
+    // libre suffisante pour la copie (règle `freeSpace` de la restauration ; illisible : tentée, chaque entrée reste bornée).
+    const declared = totalBytes + fixed.reduce((n, x) => n + x.size, 0);
+    const needed = dirTarget !== null ? declared : zipTarget !== null && source !== null ? source.size : 0;
+    const where = dirTarget !== null ? dirname(dirTarget.path) : zipTarget !== null ? dirname(zipTarget.path) : null;
+    const free = where !== null ? freeSpace(where) : null;
+    const refusal = dossierSizeRefusal({ dataSize: dataEntry.size, declared, max: BACKUP_MAX_TOTAL_BYTES, free, needed });
+    if (refusal) throw new PosError('VALIDATION', refusal, { declared, required: needed, available: free });
+    // Copie déchiffrée en `.zip` (R3) : jamais d'une archive qui porte des entrées hors de sa structure (elles seraient recopiées
+    // telles quelles).
+    if (zipTarget !== null && unexpected.some((n) => !isDossierEntryName(n))) {
+      throw new PosError('VALIDATION', 'Ce dossier contient des fichiers hors de sa structure : il n’est pas recopié en archive. Utilisez « L’extraire dans un dossier ». Rien n’a été écrit.', { path });
+    }
+    let doneBytes = 0;
 
     /** Lit une entrée en flux : empreinte, et copie dans `file` s'il est donné. `null` : contenu illisible (somme, taille). */
     const readOne = async (entry: StreamZipEntry, file: string | null): Promise<string | null> => {
@@ -773,8 +817,10 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
     if (dirTarget !== null) {
       // Dossier extrait : temporaire exclusif à côté de la destination, renommé à la fin ; retiré en cas d'erreur ou d'annulation.
       const temp = `${dirTarget.path}.${randomUUID()}${TEMP_SUFFIX}`;
-      mkdirSync(temp);
+      let made = false;
       try {
+        mkdirSync(temp);
+        made = true;
         for (const entry of [...fixed, ...pieceEntries]) {
           const file = join(temp, ...entry.name.split('/'));
           mkdirSync(dirname(file), { recursive: true });
@@ -787,11 +833,8 @@ export async function verifyProjectDossier(run: DossierCheckRun): Promise<Projec
         if (dirTarget.existed) rmdirSync(dirTarget.path);
         renameSync(temp, dirTarget.path);
       } catch (e) {
-        rmSync(temp, { recursive: true, force: true });
-        const failure = 'Le dossier extrait n’a pas pu être écrit : rien n’a été gardé.';
-        const explained = explainDestinationFailure(e, failure);
-        if (PosError.is(explained)) throw explained;
-        throw new PosError('INTERNAL', failure, { message: e instanceof Error ? e.message : String(e), code: (e as NodeJS.ErrnoException | undefined)?.code });
+        if (made) rmSync(temp, { recursive: true, force: true });
+        throw writeFailure(e, 'Le dossier extrait n’a pas pu être écrit : rien n’a été gardé.');
       }
     } else {
       for (const entry of pieceEntries) {

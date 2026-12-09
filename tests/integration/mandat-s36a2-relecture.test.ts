@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFil
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { encryptPayload } from '../../src/backend/modules/backup/crypto';
 import { DOSSIER_CHECK_PHASES } from '../../src/core/backup/dossier';
 import { poste, seedDemenagement, testEnv, type TestEnv } from './f1a-montage';
 
@@ -80,7 +81,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     expect([enc.counts.pieces, enc.counts.attachments]).toEqual([2, 1]);
 
     const wrongDir = join(desk, 'mauvais');
-    const wrong = await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: 'pas-le-bon-mot', output: { kind: 'directory', destination: wrongDir } }));
+    const wrong = await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: 'pas-le-bon-mot', output: 'directory', destination: wrongDir }));
     expect(wrong.code).toBe('VALIDATION');
     expect(wrong.message).toMatch(/Mot de passe incorrect/);
     expect(existsSync(wrongDir)).toBe(false);
@@ -89,7 +90,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     expect(none.message).toMatch(/indiquez son mot de passe/);
 
     const dir = join(desk, 'Dossier Déménagement');
-    const r = await callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: { kind: 'directory', destination: dir } });
+    const r = await callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: 'directory', destination: dir });
     expect(b.currentSession).toBeNull();
     expect(r).toMatchObject({ encrypted: true, project: { name: 'Déménagement', code: 'DEM' }, generatedBy: 'Claire', output: { kind: 'directory', path: dir } });
     expect(r.counts).toMatchObject({ conforming: total, altered: 0, missing: 0, unexpected: 0 });
@@ -103,14 +104,14 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
 
     // Vers un .zip : le texte déchiffré de l'enveloppe, octet pour octet ; un nom chiffré ou un dossier existant non vide sont refusés.
     const zip = join(desk, 'demenagement.zip');
-    const rz = await callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: { kind: 'zip', destination: zip } });
+    const rz = await callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: 'zip', destination: zip });
     expect(rz.output).toEqual({ kind: 'zip', path: zip });
     expect(rz.counts.conforming).toBe(total);
     const again = await callB('backup.verifyProjectDossier', { path: zip });
     expect(again).toMatchObject({ encrypted: false, counts: { conforming: total, altered: 0, missing: 0 } });
-    expect((await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: { kind: 'zip', destination: join(desk, 'x.posdossier') } }))).code).toBe('VALIDATION');
-    expect((await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: { kind: 'directory', destination: dir } }))).code).toBe('CONFLICT');
-    expect((await failure(callB('backup.verifyProjectDossier', { path: zip, output: { kind: 'zip', destination: join(desk, 'y.zip') } }))).code).toBe('VALIDATION');
+    expect((await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: 'zip', destination: join(desk, 'x.posdossier') }))).code).toBe('VALIDATION');
+    expect((await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: 'directory', destination: dir }))).code).toBe('CONFLICT');
+    expect((await failure(callB('backup.verifyProjectDossier', { path: zip, output: 'zip', destination: join(desk, 'y.zip') }))).code).toBe('VALIDATION');
   }, 180_000);
 
   it('en clair : contrôle sans sortie ; pièce altérée et pièce manquante dites ; inattendue comptée, jamais extraite', async () => {
@@ -134,7 +135,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     const dropped = join(desk, 'manquante.zip');
     rewriteZip(clear.path, dropped, { drop: second!.entry });
     const out = join(desk, 'extrait-manquante');
-    const rm = await callB('backup.verifyProjectDossier', { path: dropped, output: { kind: 'directory', destination: out } });
+    const rm = await callB('backup.verifyProjectDossier', { path: dropped, output: 'directory', destination: out });
     expect(rm.counts).toMatchObject({ altered: 0, missing: 1 });
     expect(existsSync(join(out, 'index.html'))).toBe(true);
 
@@ -142,7 +143,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     const extra = join(desk, 'inattendue.zip');
     execFileSync('python3', ['-I', '-c', 'import sys,shutil,zipfile;shutil.copy(sys.argv[1],sys.argv[2]);z=zipfile.ZipFile(sys.argv[2],"a");z.writestr("documents/X/v9.txt","intrus");z.close()', clear.path, extra]);
     const outExtra = join(desk, 'extrait-inattendue');
-    const re = await callB('backup.verifyProjectDossier', { path: extra, output: { kind: 'directory', destination: outExtra } });
+    const re = await callB('backup.verifyProjectDossier', { path: extra, output: 'directory', destination: outExtra });
     expect(re.counts.unexpected).toBe(1);
     expect(existsSync(join(outExtra, 'documents', 'X'))).toBe(false);
   }, 180_000);
@@ -151,16 +152,16 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     const { enc, clear, callA, callB, desk, aDir } = await twoStations();
     // Poste A, espace ouvert : destination dans l'espace refusée.
     const inA = join(aDir, 'extrait');
-    const r1 = await failure(callA('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: { kind: 'directory', destination: inA } }));
+    const r1 = await failure(callA('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: 'directory', destination: inA }));
     expect(r1.code).toBe('VALIDATION');
     expect(existsSync(inA)).toBe(false);
     // Poste B, aucun espace ouvert : un dossier d'espace (manifeste) reste refusé, même plus bas dans l'arborescence.
     const deep = join(aDir, 'files', 'sous-dossier');
-    const r2 = await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: { kind: 'directory', destination: deep } }));
+    const r2 = await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: 'directory', destination: deep }));
     expect(r2.code).toBe('VALIDATION');
     expect(r2.message).toMatch(/espace Project OS/);
     expect(existsSync(deep)).toBe(false);
-    const r3 = await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: { kind: 'zip', destination: join(aDir, 'd.zip') } }));
+    const r3 = await failure(callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: 'zip', destination: join(aDir, 'd.zip') }));
     expect(r3.code).toBe('VALIDATION');
     expect(existsSync(join(aDir, 'd.zip'))).toBe(false);
 
@@ -174,7 +175,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     const target = join(desk, 'cible');
     mkdirSync(target);
     symlinkSync(target, join(desk, 'dest-lien'));
-    expect((await failure(callB('backup.verifyProjectDossier', { path: clear.path, output: { kind: 'directory', destination: join(desk, 'dest-lien') } }))).code).toBe('VALIDATION');
+    expect((await failure(callB('backup.verifyProjectDossier', { path: clear.path, output: 'directory', destination: join(desk, 'dest-lien') }))).code).toBe('VALIDATION');
     expect(readdirSync(target)).toEqual([]);
 
     // Autre genre : une sauvegarde chiffrée, un ZIP qui n'est pas un dossier.
@@ -188,7 +189,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     const hostile = join(desk, 'hostile.zip');
     execFileSync('python3', ['-I', '-c', 'import sys,shutil,zipfile;shutil.copy(sys.argv[1],sys.argv[2]);z=zipfile.ZipFile(sys.argv[2],"a");z.writestr("../evade.txt","x");z.writestr("documents/","");z.close()', clear.path, hostile]);
     const hostileOut = join(desk, 'extrait-hostile');
-    const rh = await callB('backup.verifyProjectDossier', { path: hostile, output: { kind: 'directory', destination: hostileOut } });
+    const rh = await callB('backup.verifyProjectDossier', { path: hostile, output: 'directory', destination: hostileOut });
     expect(rh.counts).toMatchObject({ unexpected: 1, altered: 0, missing: 0 });
     expect(existsSync(join(desk, 'evade.txt'))).toBe(false);
     expect(existsSync(join(hostileOut, '..', 'evade.txt'))).toBe(false);
@@ -196,7 +197,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     const twin = join(desk, 'jumeaux.zip');
     execFileSync('python3', ['-I', '-c', 'import sys,shutil,zipfile;shutil.copy(sys.argv[1],sys.argv[2]);z=zipfile.ZipFile(sys.argv[2],"a");z.writestr("INDEX.HTML","x");z.close()', clear.path, twin]);
     const twinOut = join(desk, 'extrait-jumeaux');
-    expect((await failure(callB('backup.verifyProjectDossier', { path: twin, output: { kind: 'directory', destination: twinOut } }))).message).toMatch(/non conforme/);
+    expect((await failure(callB('backup.verifyProjectDossier', { path: twin, output: 'directory', destination: twinOut }))).message).toMatch(/portent le même nom/);
     expect(existsSync(twinOut)).toBe(false);
 
     // Examiner un dossier comme une sauvegarde : le message dit que c'est le dossier d'un projet.
@@ -217,7 +218,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     writeFileSync(stored, bytes);
     const empty = join(desk, 'vide');
     mkdirSync(empty);
-    const rc = await callB('backup.verifyProjectDossier', { path: stored, output: { kind: 'directory', destination: empty } });
+    const rc = await callB('backup.verifyProjectDossier', { path: stored, output: 'directory', destination: empty });
     expect(rc.counts).toMatchObject({ altered: 1, missing: 0 });
     const bad = rc.problems[0].entry as string;
     expect(existsSync(join(empty, ...bad.split('/')))).toBe(false);
@@ -233,6 +234,62 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     expect(marked.counts.altered).toBe(1);
     const rm = await callB('backup.verifyProjectDossier', { path: marked.path });
     expect(rm.counts).toMatchObject({ conforming: marked.counts.pieces + marked.counts.attachments, altered: 0, missing: 0 });
+  }, 180_000);
+
+  it('relance 1 : taille d’abord, dossier.json trop volumineux, archive .zip refusée avec des entrées hors structure, pannes et messages', async () => {
+    const { clear, enc, callB, desk } = await twoStations();
+    // Taille différente de dossier.json : altérée sans être extraite.
+    const data = JSON.parse(execFileSync('python3', ['-I', '-c', 'import sys,zipfile;print(zipfile.ZipFile(sys.argv[1]).read("dossier.json").decode())', clear.path], { encoding: 'utf8' }));
+    const first = data.pieces.find((p: { entry: string | null }) => p.entry) as { entry: string };
+    const other = join(desk, 'autre-taille.zip');
+    rewriteZip(clear.path, other, { replace: [first.entry, 'Contenu nettement plus long que la pièce exportée, remplacé après l’export\n'] });
+    const out = join(desk, 'extrait-taille');
+    const rs = await callB('backup.verifyProjectDossier', { path: other, output: 'directory', destination: out });
+    expect(rs.counts).toMatchObject({ altered: 1, missing: 0 });
+    expect(existsSync(join(out, ...first.entry.split('/')))).toBe(false);
+
+    // dossier.json qui se déclare au-delà de 64 Mo (répertoire central forgé) : « trop volumineuses », rien d'écrit.
+    const big = join(desk, 'gros.zip');
+    execFileSync('python3', ['-I', '-c', [
+      'import sys, struct, zipfile, shutil',
+      'shutil.copy(sys.argv[1], sys.argv[2])',
+      'b = bytearray(open(sys.argv[2], "rb").read())',
+      'name = b"dossier.json"',
+      'i = b.find(b"PK\\x01\\x02")',
+      'while i >= 0:',
+      '    n = struct.unpack_from("<H", b, i + 28)[0]',
+      '    if bytes(b[i + 46:i + 46 + n]) == name: struct.pack_into("<I", b, i + 24, 100 * 1024 * 1024)',
+      '    i = b.find(b"PK\\x01\\x02", i + 4)',
+      'open(sys.argv[2], "wb").write(b)',
+    ].join('\n'), clear.path, big]);
+    const bigOut = join(desk, 'extrait-gros');
+    const rb = await failure(callB('backup.verifyProjectDossier', { path: big, output: 'directory', destination: bigOut }));
+    expect(rb.message).toMatch(/trop volumineuses/);
+    expect(existsSync(bigOut)).toBe(false);
+
+    // Copie déchiffrée en .zip d'un dossier qui porte une entrée hors structure : refus dit, rien d'écrit.
+    const hostile = join(desk, 'hostile-clair.zip');
+    execFileSync('python3', ['-I', '-c', 'import sys,shutil,zipfile;shutil.copy(sys.argv[1],sys.argv[2]);z=zipfile.ZipFile(sys.argv[2],"a");z.writestr("../evade.txt","x");z.close()', clear.path, hostile]);
+    const hostileEnc = join(desk, 'hostile.posdossier');
+    writeFileSync(hostileEnc, encryptPayload('dossier', PASSWORD, readFileSync(hostile)));
+    const hz = join(desk, 'hostile-copie.zip');
+    expect((await failure(callB('backup.verifyProjectDossier', { path: hostileEnc, password: PASSWORD, output: 'zip', destination: hz }))).message).toMatch(/hors de sa structure/);
+    expect(existsSync(hz)).toBe(false);
+    // Destination .zip égale au fichier lu (dossier chiffré nommé .zip) : refus.
+    const renamed = join(desk, 'renomme.zip');
+    writeFileSync(renamed, readFileSync(enc.path));
+    expect((await failure(callB('backup.verifyProjectDossier', { path: renamed, password: PASSWORD, output: 'zip', destination: renamed, overwrite: true }))).message).toMatch(/ne peut pas remplacer le dossier lu/);
+    expect(readFileSync(renamed).equals(readFileSync(enc.path))).toBe(true);
+
+    // Messages justes : chemin relatif d'un dossier ; dossier parent qui est un lien.
+    expect((await failure(callB('backup.verifyProjectDossier', { path: clear.path, output: 'directory', destination: 'relatif' }))).message).toMatch(/chemin complet du dossier/);
+    const real = join(desk, 'vrai');
+    mkdirSync(real);
+    symlinkSync(real, join(desk, 'parent-lien'));
+    expect((await failure(callB('backup.verifyProjectDossier', { path: clear.path, output: 'directory', destination: join(desk, 'parent-lien', 'x') }))).message).toMatch(/est un lien/);
+    expect(readdirSync(real)).toEqual([]);
+    // Paramètres : forme sans emplacement refusée.
+    expect((await failure(callB('backup.verifyProjectDossier', { path: clear.path, output: 'directory' }))).code).toBe('VALIDATION');
   }, 180_000);
 
   it('annulation pendant l’extraction : rien à la destination, aucun temporaire', async () => {
@@ -252,7 +309,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     const callB = b.call.bind(b) as Call;
     const desk = join(env.root, 'bureau-B');
     mkdirSync(desk, { recursive: true });
-    const running = callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: { kind: 'directory', destination: join(desk, 'extrait') } }).then(
+    const running = callB('backup.verifyProjectDossier', { path: enc.path, password: PASSWORD, output: 'directory', destination: join(desk, 'extrait') }).then(
       () => null,
       (e: { code: string }) => e,
     );

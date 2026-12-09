@@ -6,7 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   DOSSIER_ENTRIES,
+  DOSSIER_DATA_MAX_BYTES,
   DOSSIER_WITHHELD_COLUMNS,
+  dossierSizeRefusal,
   attachmentEntryName,
   checkDossierPieces,
   dossierCheckText,
@@ -145,5 +147,22 @@ describe('s36a2 : colonnes retenues (lien d’accès d’une réunion)', () => {
     expect(lines.some((l) => l.label.startsWith('Pièces jointes'))).toBe(false);
     // Anciennes clés de s36a1 : aucune phrase trompeuse (« données propres à ce poste »).
     expect(dossierNotCarriedLines({ card_files: 3, meeting_attachments: 1 })).toEqual(dossierNotCarriedLines({}));
+  });
+});
+
+describe('s36a2, relance 1 (R1) : bornes avant toute lecture ou écriture', () => {
+  const ok = { dataSize: 1000, declared: 10_000, max: 1_000_000, free: 100 * 1024 * 1024, needed: 10_000 };
+  it('rien à refuser', () => expect(dossierSizeRefusal(ok)).toBeNull());
+  it('dossier.json au-delà de 64 Mo : « trop volumineuses », pas « endommagé »', () => {
+    expect(dossierSizeRefusal({ ...ok, dataSize: DOSSIER_DATA_MAX_BYTES + 1 })).toMatch(/trop volumineuses/);
+    expect(dossierSizeRefusal({ ...ok, dataSize: DOSSIER_DATA_MAX_BYTES })).toBeNull();
+  });
+  it('total déclaré au-delà de la borne : refus', () => {
+    expect(dossierSizeRefusal({ ...ok, declared: 1_000_001 })).toMatch(/au-delà de la taille maximale admise/);
+  });
+  it('place libre insuffisante pour la copie : refus ; illisible : tentée ; sans copie : jamais', () => {
+    expect(dossierSizeRefusal({ ...ok, free: 10_000 })).toMatch(/Espace disque insuffisant/);
+    expect(dossierSizeRefusal({ ...ok, free: null })).toBeNull();
+    expect(dossierSizeRefusal({ ...ok, free: 0, needed: 0 })).toBeNull();
   });
 });
