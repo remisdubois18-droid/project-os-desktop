@@ -142,7 +142,12 @@ test('(a) RD-3c : source exacte d’une proposition faite pendant la projection,
     });
 
     // Avant la transcription : l'instant et la pièce sont dits ; le texte n'est pas encore là.
-    await r1.getByRole('tab', { name: /Propositions/ }).click();
+    // Étape « Propositions » de la barre de la réunion, au clavier depuis « Compte rendu » : le nom « Propositions » est réservé par
+    // la garde des onglets à la barre du projet (relance 1, R7) ; l'aide commune ne sert qu'à celle-ci.
+    await r1.getByRole('tab', { name: 'Compte rendu' }).click();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Enter');
+    await expect(r1.getByRole('tab', { name: /Propositions/, selected: true })).toBeVisible();
     const card = r1.locator('[data-proposal-title="Réviser le budget"]');
     const source = card.locator('[data-proposal-source]');
     const sentence = /Source : proposée à \d\d:\d\d, à 00:00:0\d de l’enregistrement, point « Budget », pendant « COPIL-v2\.pdf », diapositive 2 \(empreinte [0-9a-f]{12}\)\./;
