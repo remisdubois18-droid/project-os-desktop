@@ -103,8 +103,8 @@ describe('« Ouvrir un dossier exporté » : carte et fenêtre', () => {
   });
 
   it('paramètres : mot de passe seulement si chiffré ; sortie selon le mode ; noms proposés', () => {
-    expect(open.dossierOpenParams('/b/a.posdossier', 'pw', 'directory', '/b/A', false)).toEqual({ path: '/b/a.posdossier', password: 'pw', output: { kind: 'directory', destination: '/b/A' } });
-    expect(open.dossierOpenParams('/b/a.posdossier', 'pw', 'zip', '/b/a.zip', true)).toEqual({ path: '/b/a.posdossier', password: 'pw', output: { kind: 'zip', destination: '/b/a.zip', overwrite: true } });
+    expect(open.dossierOpenParams('/b/a.posdossier', 'pw', 'directory', '/b/A', false)).toEqual({ path: '/b/a.posdossier', password: 'pw', output: 'directory', destination: '/b/A' });
+    expect(open.dossierOpenParams('/b/a.posdossier', 'pw', 'zip', '/b/a.zip', true)).toEqual({ path: '/b/a.posdossier', password: 'pw', output: 'zip', destination: '/b/a.zip', overwrite: true });
     expect(open.dossierOpenParams('/b/a.zip', 'reste', 'check', null, false)).toEqual({ path: '/b/a.zip' });
     expect(open.dossierOpenSaveRequest('C:\\Bureau\\20261209-Intranet-dossier.posdossier', 'directory').defaultPath).toBe('20261209-Intranet-dossier');
     expect(open.dossierOpenSaveRequest('/b/x.posdossier', 'zip').defaultPath).toBe('x.zip');
