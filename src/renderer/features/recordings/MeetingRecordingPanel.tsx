@@ -14,6 +14,7 @@ import type { MeetingPanelContext } from '../types';
 import { meetingRecordingRead } from './reads';
 import { RecordingCard } from './RecordingsPage';
 import { captureLifecycle } from './capture-lifecycle';
+import { MIC_TEST_BLOCKS_CAPTURE, useMicrophoneTestActive } from './MicrophoneTest';
 
 const CHUNK_MAX = 1024 * 1024;
 
@@ -57,6 +58,8 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  // « Démarrer l'enregistrement » indisponible pendant un test du micro, où qu'il soit lancé (r3-micro, relance 1, R1).
+  const micTesting = useMicrophoneTestActive();
 
   useEffect(() => {
     if (!running || running.paused || running.stopped) return;
@@ -288,7 +291,7 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
         </div>
       ) : (
         <div className="recordings-actions">
-          <Button variant="primary" disabled={!canStart} onClick={start}>
+          <Button variant="primary" disabled={!canStart || micTesting} title={micTesting ? MIC_TEST_BLOCKS_CAPTURE : undefined} onClick={start}>
             Démarrer l’enregistrement
           </Button>
           <span className="small muted">Le micro n’est ouvert qu’entre le démarrage et l’arrêt ; rien n’est envoyé hors du poste.</span>
