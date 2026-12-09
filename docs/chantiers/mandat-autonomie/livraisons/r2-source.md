@@ -7,11 +7,10 @@
   reste soumis à l'aperçu et à l'accord, R-31 inchangée) ; **D-288 point 3** (instant, passage, version de la pièce) ; **D-289 Q4**
   (poste seul).
 - Données fictives dans tous les essais (Claire, Marie Martin, Paul Durand ; « COPIL-v2.pdf » fabriqué).
-- **Statut : partiel.** RD-3c est livré et prouvé sur la branche. RD-3a est écrit et prouvé **avec le passage 1 appliqué** (e2e 3/3) ;
-  sur la branche seule, le bouton du clic n'apparaît pas : le moteur du poste vit dans le module « recordings », qu'un module
-  d'interface ne peut pas importer (`lint:boundaries`), et les deux fichiers du branchement ne me sont pas attribués. Le bloc dit alors
-  « La transcription sur ce poste n'est pas disponible depuis ce bloc : utilisez « Transcrire » dans le panneau « Transcription » ».
-  « Terminé » attend la pose du passage 1, l'intégration et la vérification sur le produit assemblé.
+- **Statut : livré sur la branche, non intégré** (relance 1 appliquée, voir la section « Relance 1 »). Le passage 1 est posé par la
+  coordination et fusionné (`fb7fb17d8`) : RD-3c et RD-3a sont prouvés sur la branche, e2e 3/3. « Terminé » attend l'intégration et la
+  vérification sur le produit assemblé.
+- Statut de la première livraison (`bac1285a9`) : partiel, RD-3a attendait le passage 1 (texte d'origine gardé ci-dessous).
 
 ## Ce que le chef de projet peut faire
 
@@ -146,10 +145,16 @@ avec des appels réels du client et par l'e2e (b) ; le conteneur est prouvé par
 8. **Citation** : cherchée dans la version retenue du texte, mots entiers ; présente plusieurs fois : non placée.
 9. **Instant** : capture conservée qui a commencé en dernier avant l'heure ; heure après la fin de cette capture : « après la fin de
    l'enregistrement (instant inconnu) ».
+10. **Enregistrement retenu différent de celui transcrit** (relance 1, R3, lecture prudente de la coordination) : le choix « texte
+    parlé » déjà posé avec un enregistrement Y n'est pas changé quand la chaîne transcrit X ; c'est dit à la fin (« Brouillon préparé avec
+    « Y », l'enregistrement retenu ; « X » est transcrit : changez l'enregistrement retenu dans « Compte rendu » si besoin. »).
+11. **Brouillon ancien sans base de régénération** (relance 1, R1) : jamais régénéré par la chaîne ; renvoi à « Régénérer à partir de
+    la réunion » (confirmation).
 
 ## Passages demandés à la coordination
 
-1. **Fournisseur du moteur du poste pour le bloc de clôture (indispensable à RD-3a).** Un module d'interface n'en importe pas un autre :
+1. **Fournisseur du moteur du poste pour le bloc de clôture (indispensable à RD-3a).** — **Posé par la coordination** (`fb7fb17d8`,
+   `meetingTranscriber()` du registre) ; repris à la relance 1 (R0). Un module d'interface n'en importe pas un autre :
    `meetings/MinutesProcessing.tsx` lit le champ `meetingTranscriber` des modules (`FEATURES`), sans importer « recordings ». Raison :
    réutiliser `transcribeOnPoste` et `decodeAudioToWav` (CH-12), jamais une seconde copie. Diff exact (joué, puis retiré, pour l'e2e 3/3) :
 
@@ -204,23 +209,64 @@ Guide `docs/guide/09-reunions-enregistrements.md` (responsable : r3-avant ; à p
   Un instant qu'il ne peut pas connaître est dit tel quel : avant le début de l'enregistrement, pendant une pause, après une
   interruption. **Lire le passage** ouvre le texte parlé, dans « Compte rendu », au passage autour de cet instant. Pour une action
   extraite par l'assistant, la citation est cherchée dans le texte retenu ; sinon « passage non retrouvé ». »
-- § « Choisir comment préparer le compte rendu », nouveau paragraphe avant « Où commence chaque point ? » : « **Après la clôture.** Quand
-  une réunion enregistrée est clôturée, Project OS propose **Transcrire et préparer le brouillon**. Rien ne part sans ce clic. Le clic
-  transcrit le son sur ce poste, prend « Le texte parlé » pour cette réunion, puis régénère le brouillon en gardant vos corrections
-  enregistrées. Le bloc « Préparer le compte rendu » dit où en est chaque étape. Si l'application est fermée pendant la transcription,
-  le bloc dit « interrompue » au retour : cliquez sur **Relancer**. Un service en ligne n'est jamais appelé par ce bouton : il passe par
-  l'aperçu et votre accord, dans le panneau « Transcription ». »
+- § « Choisir comment préparer le compte rendu », nouveau paragraphe avant « Où commence chaque point ? » (**remplacé à la relance 1**,
+  R8) : « **Après la clôture.** Quand une réunion enregistrée est clôturée, Project OS propose **Transcrire et préparer le brouillon**.
+  Rien n'est lancé sans ce clic. Enregistrez d'abord vos corrections en cours. Le clic transcrit le son sur ce poste puis régénère le
+  brouillon en gardant vos corrections enregistrées ; si votre choix était « Mes notes », il prend « Le texte parlé » pour cette réunion,
+  et un choix « texte parlé » ou IA est gardé. Un brouillon ancien n'est jamais remplacé par ce bouton : utilisez « Régénérer à partir de
+  la réunion », qui vous demande confirmation. Le bloc « Préparer le compte rendu » dit où en est chaque étape, et si le brouillon a été
+  préparé avec le texte parlé. Si l'application est fermée pendant la transcription, le bloc dit « interrompue » au retour : cliquez sur
+  **Relancer**. Un service en ligne n'est jamais appelé par ce bouton : il passe par l'aperçu et votre accord, dans le panneau
+  « Transcription ». »
 
 ## Questions pour le propriétaire
 
 Aucune nouvelle question. Le choix 2 (le clic prend « Le texte parlé » pour la réunion) relève de la lecture de D-300 par la
 coordination.
 
+## Relance 1 (moment C, consigne `consignes/r2-source-relance1.md` sur `fb7fb17d8`, verdict « prête avec corrections »)
+
+Fusion de `origin/claude/mandat-autonomie-cp` (tête `fb7fb17d8b7b355986af1b4b10d71a68abe39797`, porte le passage 1) : `53a0f75f654f5e487562251f5d174ef8f3beed45`
+(fusion, sans conflit, aucune réécriture).
+
+| Point | Fait | Preuve |
+|---|---|---|
+| R0 passage 1 | `closureTranscriber()` lit `meetingTranscriber()` du registre (plus `FEATURES`) ; le texte de repli ne se voit qu'en l'absence de fournisseur | e2e (b) et (c) **verts sur la branche** |
+| R1 brouillon ancien | après `meetings.get`, brouillon sans `regenerationBase` : rien n'est régénéré, état « Brouillon ancien : utilisez « Régénérer à partir de la réunion » ci-dessous, qui vous demandera confirmation. » | unit-web ; mutation M8 rouge |
+| R2 textes | `startNote(changesChoice)` : le choix n'est dit que s'il change ; « Rien n'est lancé sans ce clic. » ; « Enregistrez d'abord vos corrections en cours. » ; fin lue du brouillon relu (« régénéré à HH:MM, avec / sans texte parlé ») ; « terminé » ne vaut que pour le brouillon produit (heure égale, données non changées) | unit-web (IA gardé, texte non repris, brouillon régénéré ensuite, données changées) ; e2e (b), (c) |
+| R3 retenu différent | choix déjà « texte parlé » avec Y, chaîne sur X : retenu inchangé, phrase de fin (choix 10, à confirmer) | unit-web |
+| R4 annulation tardive | redemandée dans le suivi dès qu'il apparaît (comme `TranscribeStep`) ; après `transcribeOnPoste`, chaîne arrêtée si l'annulation a été demandée ; texte gardé par le moteur : « Préparer le brouillon avec le texte parlé » proposé, jamais lancé seul | unit-web (transcripteur factice qui rend `done` après annulation : aucun `generateMinutes`) ; mutation M9 rouge |
+| R5 citation sans repère de temps | `rangeHasTiming` (noyau) : « citation retrouvée (texte sans repère de temps, version retenue n) », ni instant ni pièce ; sous la transcription « — texte sans repère de temps » | unit, unit-web ; mutation M10 rouge |
+| R6 focus | demande de focus gardée jusqu'à l'affichage du titre ; e2e (c) lancé par le bouton du bandeau, focus sur « Préparer le compte rendu » vérifié | e2e (c) |
+| R7 garde des onglets | étape « Propositions » de la réunion ouverte au clavier depuis « Compte rendu » (← puis Entrée), sélection vérifiée par `selected: true` ; aucune exception ajoutée à la garde | `tests/unit/onglets-projet-garde.test.ts` vert |
+| R8 note et guide | relecture n° 8 corrigée par R6 ; seconde phrase du guide 09 remplacée ; choix 1 et 2 gardés « à confirmer », choix 10 et 11 ajoutés | cette note |
+
+Commandes de la relance (Linux, historique complet, tête après les commits R0 à R7) :
+- `npx vitest run tests/unit/` : **784 fichiers verts, 2 sautés ; 11 587 essais verts, 49 sautés** (garde des onglets comprise).
+- unit-web voisins et `mandat-r2-source-ecrans` : 15 fichiers, **546 / 546** ; intégration voisine et `mandat-r2-source` : 18 fichiers,
+  **194 / 194**.
+- e2e `mandat-r2-source` et les neuf voisins du § 5 (branche seule, passage 1 fusionné) : **19 / 19**.
+- `npm run typecheck` propre ; `npm run lint:boundaries` conformes ; `npm run lint:overlaps` : aucun chevauchement.
+
+Mutations de la relance (une à la fois, restaurées) : M8 brouillon ancien régénéré (garde R1 retirée) : rouge (1) ; M9 annulation tardive
+perdue : rouge (1) ; M10 citation sans repère avec instant : rouge (2).
+
+Commits de la relance :
+- `0d87fe7001d99dc1244a7e79d056eb8219c0c0b2` — r2-source relance 1, R0 : transcripteur lu par meetingTranscriber() du registre (passage 1 posé)
+- `e3cc8baa68ae242dea666a3bfe550cea38b503fa` — r2-source relance 1, R1 : brouillon ancien sans base jamais remplacé par la chaîne
+- `76414d8b0b7550bfb5f81e5e3e28847ccdbb95fd` — r2-source relance 1, R2 : textes justes (choix dit s'il change, fin lue du brouillon relu, « terminé » ne masque plus un changement)
+- `f8add2f538d90e52dad8038618ba8f9099612b3d` — r2-source relance 1, R3 : enregistrement retenu différent de celui transcrit, dit sans changer le retenu
+- `ed35d6a99c9daf7e27f822fed59ef141ffa7364e` — r2-source relance 1, R4 : annulation tardive redemandée au suivi et chaîne arrêtée
+- `610d2e70ac714d92cc9bbad6cbb8faeabbd2233d` — r2-source relance 1, R5 : citation d'un texte sans repère de temps, sans instant ni pièce
+- `2d218379fc2bf8aa92a57fa10e5a25b46735a166` — r2-source relance 1, R6 : focus du bandeau gardé jusqu'à l'affichage du bloc ; e2e (c) lancé par le bandeau, focus vérifié
+- `0642453c5aa22e825ca2aedcff23272c0117eadb` — r2-source relance 1, R7 : étape « Propositions » de la réunion ouverte au clavier (garde des onglets)
+- la note complétée (commit suivant, tête de branche)
+
 ## Limites
 
 - **Q12** : aucun poste Windows, aucun fichier Office réel, aucun vrai micro, aucun moteur réel ; faux micro Chromium, moteur factice,
   Linux sous Xvfb. Recette réelle : « à qualifier ».
-- **RD-3a dépend du passage 1** : sans lui, le bloc renvoie au panneau « Transcription » (aucune transcription d'un clic).
+- RD-3a dépendait du passage 1 : posé et fusionné à la relance 1 ; sans fournisseur, le bloc renvoie au panneau « Transcription ».
 - **La chaîne vit dans l'écran** (le son est préparé par l'écran) : application fermée → « interrompue » au retour, à relancer ; une
   clôture faite ailleurs (fiche, autre écran) ne lance rien et le bloc est montré au retour dans la réunion ; un autre poste ne voit pas
   la marque (propre au poste).
