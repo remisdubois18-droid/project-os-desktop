@@ -45,7 +45,10 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
 
 1. Ouvrez le projet, onglet **Réunions**, puis **Planifier une réunion**.
 2. Donnez un **Objet** (par exemple « Comité de suivi ») ; la **Date de la réunion** est proposée à aujourd’hui.
-   **Planifier** : la réunion reçoit une référence (R-1).
+   Facultatif : la **Modalité** (En salle, À distance, Hybride) et le **Lien d’accès** (lien Teams, Zoom ou Meet collé).
+   Seules les adresses `https://` et `http://` sont acceptées ; un autre lien est refusé avant l’envoi et **Planifier**
+   reste grisé. **Planifier** : la réunion reçoit une référence (R-1). Une réunion planifiée sans modalité dit « Non
+   précisé ».
 3. L’application propose des éléments réels du projet : actions ouvertes, en retard ou à échéance proche, décisions à
    instruire, suites de la réunion précédente. Le bouton **Ajouter à l’ordre du jour**, en face d’un élément (par exemple A-1), le reprend.
 4. Ajoutez vos propres points avec **Nouveau point** puis **Ajouter le point** ; réordonnez-les avec les boutons
@@ -55,6 +58,26 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
    **version** choisie d’un document du projet (**Joindre cette version** : le fichier « v2-… » tel quel, l’original reste
    dans Documents). **Répéter** ouvre chaque pièce projetable comme en séance (diapositives, notes, effets non restitués,
    motif d’un échec), puis **Essayer l’écran de projection** sur l’écran choisi parmi ceux du poste.
+
+### Avant la séance
+
+Dans la **Préparation**, le bloc **Avant la séance** rassemble ce qu’il faut vérifier avant d’ouvrir la séance. L’ouvrir
+n’enregistre rien.
+
+- **Modalité et lien d’accès** : la modalité (« Non précisé » si elle n’a pas été donnée) et l’hôte du lien.
+  **Ouvrir le lien** demande d’abord votre confirmation (Project OS montre l’adresse exacte) ; **Copier le lien** le
+  copie. **Modifier la modalité et le lien** puis **Enregistrer**. À distance ou en hybride : « La séance se tient dans
+  l’outil du lien ; Project OS capte le micro de ce poste. » Le lien n’est jamais repris au compte rendu ni montré à
+  l’écran public ; le Journal dit seulement que le lien a été posé, changé ou retiré, jamais son texte.
+- **Rôles** : les participants inscrits et leur rôle. Pour reprendre ceux de la réunion précédente, utilisez
+  **Reprendre les participants et leurs rôles** dans le Dossier de séance.
+- **Micro et son** : **Tester le micro** (le même test que dans le panneau Transcription : rien n’est enregistré, 30
+  secondes au plus ; pendant le test, « Démarrer l’enregistrement » est indisponible partout) et **Jouer un son
+  d’essai** (une seconde, sur la sortie son du poste).
+- **Transcription** : l’état du moteur de transcription du poste, tel que le panneau Transcription le montre.
+- **Accord et compte rendu** : notice d’information enregistrée ou non, accord d’enregistrement en vigueur ou non,
+  préparation du compte rendu choisie ou non (« Prêt », « À faire », ou « Inconnu » si votre compte ne peut pas le lire).
+- **Répéter** et le choix de l’écran de projection restent dans le Dossier de séance.
 
 ![Ordre du jour préparé](images/c01-preparation.webp)
 
@@ -67,12 +90,21 @@ Onglet **Tenue** de la réunion :
 - **Notes** : une zone par point, puis **Enregistrer les notes**. Tant que ce n’est pas fait, « Modifications non
   enregistrées » s’affiche. Cochez **Point incertain** si un point reste à confirmer. Les **Notes générales** ont leur
   propre bouton.
+- **Notes privées** : sous les notes de chaque point et sous les notes générales, une zone à part, **Notes privées
+  (restent sur ce poste, jamais dans le compte rendu)**, puis **Enregistrer la note privée**. Une note privée n’entre
+  jamais dans le brouillon, la version publiée, un export (compte rendu, données, fichier ou dossier du projet), le
+  Journal, la recherche ni une demande à l’IA ; elle n’a pas de bouton **Proposer…**. Elle est relue à la réouverture
+  et gardée par la sauvegarde complète de ce poste. Ce que vous tapez dans la zone **Notes** ordinaire, en revanche,
+  fait le compte rendu : ne confondez pas les deux zones. En espace d’équipe, les notes privées sont indisponibles.
 - **Pièces jointes** : indiquez le **Chemin du fichier à joindre**, puis **Joindre**. Le fichier est copié dans
   l’espace. Un fichier introuvable est signalé (« Fichier introuvable ou illisible. »).
 - Si l’application se ferme avant l’enregistrement d’une saisie, elle la retrouve au retour : « Saisie non enregistrée
   retrouvée », bouton **Reprendre la saisie**.
 
 ### Le point courant et le minuteur
+
+En tête de la console, la modalité de la réunion (« À distance », « Non précisé »…) avec **Ouvrir le lien** et
+**Copier le lien** quand un lien d’accès est donné. Le lien reste dans la console : la salle ne le voit pas.
 
 Dans **Notes par point**, un bandeau indique « Point 2 sur 5 », le point courant et « Suivant : … » (ou « Dernier point
 de l’ordre du jour »). **Précédent** et **Suivant** changent de point ; seul le point courant est affiché, mais une

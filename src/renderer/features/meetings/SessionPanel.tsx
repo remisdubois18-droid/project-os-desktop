@@ -30,43 +30,49 @@ function PointNotes({ point, index, current, editable, onPropose, onCreate, priv
   const { value: notes, setValue: setNotes, dirty } = text;
   const { run, error, busy } = useRunner();
   const id = `meetings-notes-${point.id}`;
+  // La zone privée est un élément de liste voisin (classe à part), juste sous les notes du point : rien ne la confond avec la
+  // note du point (sélecteurs, lecteurs d'écran), et elle suit le point courant.
   return (
-    <li className="meetings-point" data-agenda-title={point.title} hidden={!current}>
-      <label htmlFor={id} className="meetings-point-title">
-        {index + 1}. {point.title}
-      </label>
-      {text.recovered && editable && <RecoveredBanner what={`notes du point « ${point.title} »`} copy={text.recovered} onRestore={text.restore} onDiscard={text.discard} />}
-      <textarea id={id} rows={3} value={notes} disabled={!editable} onChange={(e) => setNotes(e.target.value)} />
-      <ErrorBanner error={error} />
-      <div className="meetings-point-tools">
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={point.uncertain}
-            disabled={!editable || busy}
-            onChange={(e) => void run(() => call('meetings.updateAgendaPoint', { id: point.id, uncertain: e.target.checked }))}
-          />
-          Point incertain (à confirmer)
+    <>
+      <li className="meetings-point" data-agenda-title={point.title} hidden={!current}>
+        <label htmlFor={id} className="meetings-point-title">
+          {index + 1}. {point.title}
         </label>
-        {editable && (
-          <>
-            <Button size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateAgendaPoint', { id: point.id, notes }), 'Notes enregistrées').then((r) => r && text.markSaved())}>
-              Enregistrer les notes
-            </Button>
-            <Button size="sm" onClick={() => onPropose({ agendaId: point.id, label: point.title, excerpt: notes })} aria-label={`Proposer une action ou une décision depuis « ${point.title} »`}>
-              Proposer…
-            </Button>
-            {onCreate && (
-              <Button size="sm" onClick={() => onCreate(point.title)} aria-label={`Saisir un élément depuis « ${point.title} »`}>
-                Saisir un élément…
+        {text.recovered && editable && <RecoveredBanner what={`notes du point « ${point.title} »`} copy={text.recovered} onRestore={text.restore} onDiscard={text.discard} />}
+        <textarea id={id} rows={3} value={notes} disabled={!editable} onChange={(e) => setNotes(e.target.value)} />
+        <ErrorBanner error={error} />
+        <div className="meetings-point-tools">
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={point.uncertain}
+              disabled={!editable || busy}
+              onChange={(e) => void run(() => call('meetings.updateAgendaPoint', { id: point.id, uncertain: e.target.checked }))}
+            />
+            Point incertain (à confirmer)
+          </label>
+          {editable && (
+            <>
+              <Button size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateAgendaPoint', { id: point.id, notes }), 'Notes enregistrées').then((r) => r && text.markSaved())}>
+                Enregistrer les notes
               </Button>
-            )}
-          </>
-        )}
-        {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}
-      </div>
-      <PrivateNoteField meetingId={point.meetingId} agendaId={point.id} notes={priv.notes} editable={editable} idSuffix={point.id} onSaved={priv.reload} />
-    </li>
+              <Button size="sm" onClick={() => onPropose({ agendaId: point.id, label: point.title, excerpt: notes })} aria-label={`Proposer une action ou une décision depuis « ${point.title} »`}>
+                Proposer…
+              </Button>
+              {onCreate && (
+                <Button size="sm" onClick={() => onCreate(point.title)} aria-label={`Saisir un élément depuis « ${point.title} »`}>
+                  Saisir un élément…
+                </Button>
+              )}
+            </>
+          )}
+          {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}
+        </div>
+      </li>
+      <li className="meetings-point-private" data-private-point={point.title} hidden={!current}>
+        <PrivateNoteField meetingId={point.meetingId} agendaId={point.id} notes={priv.notes} editable={editable} idSuffix={point.id} onSaved={priv.reload} />
+      </li>
+    </>
   );
 }
 
