@@ -219,6 +219,8 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   // BAO-21 étape 3 (D8, CH-242, D-274) : nom du relecteur d'un circuit de visa, souvent une personne sans compte (« Maître Durand »).
   // Relevé ici, il est aussi remplacé par le passage général dans les données et le résumé des événements `document_review`.
   doc_review_reviewers: new Set(['reviewer_name']),
+  // Mandat D-288, r1-sources (CH-345) : nom saisi de la personne qui a autorisé la collecte d'une transcription importée.
+  recordings: new Set(['authorized_by']),
 };
 
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */

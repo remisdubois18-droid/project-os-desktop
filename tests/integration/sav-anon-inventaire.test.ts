@@ -558,6 +558,8 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
   it('classement attendu des colonnes des vagues D-258 et D-259 (lu dans l’aide)', () => {
     expect(treated('survey_responses', 'respondent_name')).toEqual(['nom de personne']);
     expect(treated('doc_review_reviewers', 'reviewer_name')).toEqual(['nom de personne']);
+    // Mandat D-288, r1-sources (CH-345) : qui a autorisé la collecte d'une transcription importée (nom saisi).
+    expect(treated('recordings', 'authorized_by')).toEqual(['nom de personne']);
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);
     expect(treated('doc_review_circuits', 'created_by_actor_id')).toEqual(['identifiant de compte']);
     expect(treated('survey_responses', 'respondent_account_id')).toEqual(['identifiant de compte']);
