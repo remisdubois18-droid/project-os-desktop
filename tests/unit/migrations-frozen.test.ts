@@ -371,6 +371,9 @@ const INTEGRATED: Record<string, string> = {
   'meetings.0004_minutes_source_fingerprint': '033e7c85973bf40157358fd33ba1f68da770b794ea7d2e7928840de3a161a1ee',
   'meetings.0005_minutes_choice': '3347f727724589e18f8c503cbd22899923493b918738b1e6ff9c7c95885584c7',
   'recordings.0010_transcript_correction': 'd5edfcbe8c67fe6a1f0097484ceec0b5acf8b5b2865b62d82f835fe68684f47b',
+  // Mandat D-288, vague 6 (CH-345, CH-346) : attentes recalées par la coordination à l'intégration.
+  'recordings.0011_sources': '98a861a5f7cf87df7622e94b981756b3761328b220f71578da70c678f96c3e52',
+  'meetings.0006_minutes_generated_base': 'a6009b40da06c923299972116ff7fab562b8372bfb0c85867e862deb9e38379f',
   // BAO-4 (2026-11-19, D-259) : temps passés et reste à faire réestimé, deux tables propres au poste créées vides (DDL seul).
   'timesheets.0001_init': '57c697184280efa789ae84716fc3ccb03352ba71e345a3e0a96003b72da92fe9',
   // BAO-4 (relance D-264, R-b, 2026-11-20) : note facultative d'un temps, une colonne ajoutée (`ALTER TABLE`, DDL seul).
@@ -432,6 +435,7 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'recordings.0003_author_account': 'fc596ebf4655dd611801f7bf1f8a6dbbe140f51c1e55187128efd7bb39c8b3b6',
   'recordings.0005_old_excerpts': '5001f06c8e264554edec6737ecbc10134243f03a90eaaadb8b6340b84b670abc',
   'recordings.0006_shares': '9278e73d051ccefa55178ed67eb6ee2f9e48cc942f88149868d15901a2c8e15b',
+  'recordings.0011_sources': '9f5e94d544a4ca481b512d2c195dbba5b100242bac9420e73c02da41fdd96db3',
   // Moment C MC73 : la valeur du fait (`installed_at`, heure du poste) est un paramètre, invisible dans l'empreinte du SQL.
   'ui.0001_preferences': '9e9ec9087fe437b70fa3cbbac536f55c2aa07b33b6155b7126609cc784b31893',
   // Revue du 2026-10-14 zone 2 m6 : logique conditionnelle en JS (lecture de schéma, reconstruction gardée).

@@ -147,7 +147,9 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     await expect(panel).toContainText('Enregistrement accordé le');
     await expect(panel.getByLabel('Les participants ont reçu l’information ci-dessus')).toHaveCount(0); // case remise à faux, plus utile
     await expect(card1).toContainText('La transcription se fait sur ce poste : le son et le texte ne sont envoyés nulle part.');
-    await expect(card1.getByRole('checkbox')).toHaveCount(0);
+    // Mandat D-288, r1-sources (RD-4d, CH-345) : une seule case, « Ne pas garder le son après la transcription », décochée ; aucun aperçu, aucune autre case.
+    await expect(card1.getByRole('checkbox')).toHaveCount(1);
+    await expect(card1.getByRole('checkbox', { name: 'Ne pas garder le son après la transcription' })).not.toBeChecked();
     await card1.scrollIntoViewIfNeeded();
     await shot(page, 'c2-03-pret');
     await click(card1.getByRole('button', { name: 'Transcrire', exact: true }));

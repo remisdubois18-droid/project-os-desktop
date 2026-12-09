@@ -97,7 +97,9 @@ test('transcription locale : contrôle du moteur sans réseau, activation consen
     await expect(card).toBeVisible();
     // Un seul geste pour le moteur du poste : une phrase près du bouton, ni aperçu ni case (D-27 : le moteur du poste n'envoie rien).
     await expect(card).toContainText('La transcription se fait sur ce poste : le son et le texte ne sont envoyés nulle part.');
-    await expect(card.getByRole('checkbox')).toHaveCount(0);
+    // Mandat D-288, r1-sources (RD-4d, CH-345) : une seule case, « Ne pas garder le son après la transcription », décochée ; aucun aperçu, aucune autre case.
+    await expect(card.getByRole('checkbox')).toHaveCount(1);
+    await expect(card.getByRole('checkbox', { name: 'Ne pas garder le son après la transcription' })).not.toBeChecked();
     await card.getByRole('button', { name: 'Transcrire', exact: true }).click();
     // 4. Transcription persistée et affichée : texte du moteur visible, en-tête en français, valeurs enregistrées repliées.
     const tr = card.locator('[data-transcript="1"]');

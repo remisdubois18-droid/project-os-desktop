@@ -84,11 +84,20 @@ minuteur ne servent qu’à l’écran : rien n’en est enregistré dans la ré
 
 **Projeter** (dans le bandeau de la console) ouvre une seconde fenêtre « Écran public » : sur un écran secondaire,
 en plein écran, s’il y en a un ; sinon dans une fenêtre ordinaire. Elle montre **seulement le titre du point courant
-et le chronomètre**, sur fond noir : jamais vos notes, ni le point suivant, ni une donnée du projet, et on n’y saisit
+et le chronomètre**, sur fond noir, et l’état de la collecte pendant un enregistrement de la réunion : jamais vos notes, ni le point suivant, ni une donnée du projet, et on n’y saisit
 rien. **Suivant** et **Précédent** y changent le titre. **Écran noir** (ou la touche **Espace** ou **Échap** dans la
 fenêtre publique) masque tout ; la même commande rétablit l’affichage. **Arrêter la projection** ferme la fenêtre ;
 elle se ferme aussi quand vous quittez l’étape « Tenue », changez de réunion, changez ou fermez l’espace, ou fermez la
 fenêtre principale. Le choix de l’écran et le plein écran physiques ne sont pas encore vérifiés sur un poste à deux écrans.
+
+**État de la collecte.** Quand le micro de la réunion enregistre, un bandeau fixe en bas de l’écran public le dit à la
+salle : « Enregistrement en cours », « Enregistrement suspendu » (pause) ou « Enregistrement interrompu » (capture
+coupée par une fermeture ou un arrêt brutal, en attente de **Conserver la partie enregistrée** ou **Supprimer**). Rien
+d’autre n’y figure : ni nom, ni heure, ni titre de réunion. La console indique ce que la salle lit (« La salle voit :
+Enregistrement en cours »). **Écran noir** masque aussi ce bandeau. Le bandeau couvre le bas de la diapositive
+projetée. Il suit l’état enregistré par l’application, pas le micro lui-même : un micro coupé ou débranché pendant la
+capture s’affiche « suspendu », et si cet arrêt n’a pas pu être enregistré, la salle peut encore lire « Enregistrement
+en cours » alors que rien n’enregistre. Les invités à distance ne voient rien.
 
 **Diapositives.** Si une présentation (`.pptx`, `.ppt`, `.odp`…) est jointe à la réunion, le volet « Diapositives » de la
 console (étape « Tenue ») la propose : **Afficher les diapositives** montre la diapositive courante et la suivante, avec
@@ -147,9 +156,15 @@ texte, **Enregistrer les corrections**.
 ![Brouillon du compte rendu](images/c03-compte-rendu-brouillon.webp)
 
 **Si les données ont changé** (note, objet, proposition…) depuis la génération du brouillon, un avertissement « Données
-modifiées depuis la génération du brouillon » s'affiche et **Publier est refusé**. Utilisez **Régénérer à partir de la
-réunion** puis **Confirmer la régénération** : les corrections faites à la main dans le brouillon sont alors remplacées. Les
-versions déjà publiées ne sont jamais touchées.
+modifiées depuis la génération du brouillon » s'affiche et **Publier est refusé**. Enregistrez d’abord vos corrections (tant qu’elles ne le sont pas, **Régénérer à partir de la réunion** est grisé),
+puis utilisez **Régénérer à partir de la réunion** et **Confirmer la régénération** : vos corrections enregistrées
+sont gardées et le nouveau texte de la réunion est repris. Si une même phrase a changé à la fois dans vos corrections
+et dans la réunion, Project OS montre les deux textes de la section : choisissez **Garder ma correction**, **Prendre
+le nouveau texte** ou **Écrire le texte** (**Retirer la section** si la réunion ne la produit plus), puis
+**Appliquer** ; **Annuler** ne change rien. Un message dit ensuite ce qui a été fait, par exemple « 1 correction
+gardée, 1 section reprise de la réunion ». Un brouillon préparé avant cette version est régénéré comme avant : ses
+corrections sont remplacées, et l’écran le dit. Des corrections retrouvées après une fermeture inattendue doivent
+d’abord être rétablies et enregistrées, ou ignorées. Les versions déjà publiées ne sont jamais touchées.
 
 **Publier la version 1** fige le compte rendu. Une correction ultérieure crée une version 2 avec un **Motif de la
 correction** obligatoire ; la version 1 reste intacte et consultable (toutes les versions publiées sont conservées et
@@ -185,7 +200,7 @@ du texte : l’original est gardé, jamais modifié. Un seul enregistrement sert
 
 **Après un changement** (choix, repère, texte corrigé), le brouillon existant n’est pas modifié tout seul : le bandeau
 « Données modifiées depuis la génération du brouillon » apparaît, et c’est **Générer le brouillon** ou **Régénérer à partir
-de la réunion** qui applique le choix. « Utiliser ce choix pour mes prochaines réunions » en fait votre choix habituel
+de la réunion** qui applique le choix. Vos corrections enregistrées dans le brouillon sont gardées à la régénération ; en cas de doute, Project OS vous demandera quel texte retenir. Un résumé rédigé par une IA, déjà repris dans le brouillon, est gardé lui aussi. « Utiliser ce choix pour mes prochaines réunions » en fait votre choix habituel
 (jamais pour le résumé par une IA). Sans transcription au moment de la génération, le brouillon est tiré des notes et
 l’écran le dit.
 
