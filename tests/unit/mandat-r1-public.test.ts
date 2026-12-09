@@ -3,10 +3,11 @@
  * salle. `parsePublicState` garde `collecte` (trois valeurs seulement) ; `collectionState` (règle pure) lit la capture la
  * plus récente de la réunion.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { CaptureStatus, CaptureSummary } from '../../src/core/contracts/api/recordings';
 import { parsePublicState, type PublicState } from '../../src/main/public-screen';
-import { COLLECTION_LABELS, collectionState } from '../../src/renderer/features/meetings/collection-state';
+import { bannerChange, COLLECTION_LABELS, collectionState } from '../../src/renderer/features/meetings/collection-state';
 
 const state = (over: Record<string, unknown> = {}) => ({
   titre: 'Tablettes',
@@ -67,5 +68,29 @@ describe('collectionState : capture la plus récente de la réunion', () => {
   });
   it('trois phrases seulement, sans autre donnée', () => {
     expect(COLLECTION_LABELS).toEqual({ active: 'Enregistrement en cours', suspendue: 'Enregistrement suspendu', interrompue: 'Enregistrement interrompu' });
+  });
+});
+
+describe('relance 1 — R1 : une seule écriture des trois phrases (CH-12)', () => {
+  it('la page publique importe COLLECTION_LABELS (par bannerChange) et n’écrit aucune des phrases elle-même', () => {
+    const src = readFileSync('src/renderer/public.tsx', 'utf8');
+    expect(src).toMatch(/from '\.\/features\/meetings\/collection-state'/);
+    for (const phrase of Object.values(COLLECTION_LABELS)) expect(src, phrase).not.toContain(phrase);
+    const console = readFileSync('src/renderer/features/meetings/SessionConsole.tsx', 'utf8');
+    for (const phrase of Object.values(COLLECTION_LABELS)) expect(console, phrase).not.toContain(phrase);
+  });
+});
+
+describe('relance 1 — R2 : bandeau réécrit seulement quand l’état change', () => {
+  it('même état : aucun changement (pas de nouvelle annonce du `role="status"`)', () => {
+    expect(bannerChange('active', 'active')).toBeNull();
+    expect(bannerChange(null, undefined)).toBeNull();
+    expect(bannerChange(null, 'inconnu')).toBeNull();
+  });
+  it('état changé : nouvelle phrase, ou bandeau retiré', () => {
+    expect(bannerChange(null, 'active')).toEqual({ etat: 'active', text: 'Enregistrement en cours' });
+    expect(bannerChange('active', 'suspendue')).toEqual({ etat: 'suspendue', text: 'Enregistrement suspendu' });
+    expect(bannerChange('suspendue', undefined)).toEqual({ etat: null, text: '' });
+    expect(bannerChange('interrompue', 'toString')).toEqual({ etat: null, text: '' });
   });
 });

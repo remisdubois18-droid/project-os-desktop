@@ -29,3 +29,13 @@ export function collectionState(captures: readonly Pick<CaptureSummary, 'status'
   for (const c of captures) if (c.startedAt >= latest.startedAt) latest = c;
   return BY_STATUS[latest.status] ?? null;
 }
+
+/**
+ * Bandeau de la page publique : changement à appliquer, ou `null` quand l'état montré ne change pas (le texte n'est alors
+ * pas réécrit : un lecteur d'écran n'annonce pas de nouveau la même phrase). Valeur inconnue : aucun bandeau.
+ */
+export function bannerChange(shown: CollectionState | null, next: unknown): { etat: CollectionState | null; text: string } | null {
+  const etat = typeof next === 'string' && Object.hasOwn(COLLECTION_LABELS, next) ? (next as CollectionState) : null;
+  if (etat === shown) return null;
+  return { etat, text: etat ? COLLECTION_LABELS[etat] : '' };
+}

@@ -57,8 +57,9 @@ contrats) gagne le champ facultatif `collecte`. Proposition pour `docs/CONTRACTS
   - `collecte` est ajoutée à l'effet qui relaie.
 
   La console n'écrit toujours rien.
-- `src/renderer/features/meetings/SessionPanel.tsx` : la ligne de `<SessionConsole>` passe `projectId={ctx.project.id}`, pour la
-  lecture sans refus inscrit.
+- `src/renderer/features/meetings/SessionPanel.tsx` (l. 234 seulement) : la ligne de `<SessionConsole>` passe
+  `projectId={detail.meeting.projectId}`, pour la lecture sans refus inscrit. La première version utilisait `ctx.project.id` ; elle est
+  corrigée en relance 1 (voir plus bas).
 - Essais neufs : `tests/unit/mandat-r1-public.test.ts`, `tests/unit-web/mandat-r1-public-ecrans.test.ts`, `tests/e2e/mandat-r1-public.spec.ts`.
 - Aucune feuille de style.
 
@@ -69,7 +70,7 @@ contrats) gagne le champ facultatif `collecte`. Proposition pour `docs/CONTRACTS
 | Essais rouges sur la base (worktree jetable, essais neufs seuls), unit et unit-web | 2 fichiers en échec, 9 essais rouges (module ou exports absents) |
 | Essais rouges sur la base, e2e (build de la base) | (a, b) et (c) rouges (bandeau introuvable) ; (d) vert, normal pour un cas de non-régression |
 | `npx vitest run tests/unit/public-screen.test.ts tests/unit/mandat-r1-public.test.ts` | 33/33 |
-| `npx vitest run` sur les 6 fichiers unit-web voisins + le mien + `ui-sombre-clair-identique` | 7 fichiers, 150/150 |
+| `npx vitest run` sur les 5 fichiers unit-web voisins + le mien + `ui-sombre-clair-identique` | 7 fichiers, 150/150 |
 | `npm run typecheck` | sans erreur |
 | `npm run lint:boundaries` | conforme |
 | `npm run lint:overlaps` (statique) | aucun chevauchement trouvé |
@@ -119,17 +120,24 @@ Aucun.
 
 ## Phrases du guide pour la coordination
 
-Guide `docs/guide/09-reunions-enregistrements.md`, § « Écran public (projection) » :
+Guide `docs/guide/09-reunions-enregistrements.md`, § « Écran public (projection) ». Version de la relance 1, qui remplace la première.
 
-- 1er paragraphe : remplacer « Elle montre **seulement le titre du point courant et le chronomètre**, sur fond noir » par :
-  « Elle montre **seulement le titre du point courant et le chronomètre**, sur fond noir, et, pendant un enregistrement de la réunion,
-  l'état de la collecte »
-- À la fin du même paragraphe, ajouter :
-  « **État de la collecte.** Quand le micro de la réunion enregistre, un bandeau fixe en bas de l'écran public le dit à la salle :
-  « Enregistrement en cours », « Enregistrement suspendu » (pause) ou « Enregistrement interrompu » (capture coupée par une fermeture ou un
-  arrêt brutal, en attente de « Conserver la partie enregistrée » ou « Supprimer »). Rien d'autre n'y figure : ni nom, ni heure, ni titre
-  de réunion. La console indique ce que la salle lit (« La salle voit : Enregistrement en cours »). **Écran noir** masque aussi ce bandeau.
-  Un micro coupé ou débranché pendant la capture s'affiche « suspendu ». Les invités à distance ne voient rien. »
+1. Dans le 1er paragraphe, remplacer
+   « Elle montre **seulement le titre du point courant et le chronomètre**, sur fond noir : »
+   par
+   « Elle montre **seulement le titre du point courant et le chronomètre**, sur fond noir, et l’état de la collecte pendant un enregistrement de la réunion : »
+
+2. Ajouter, après ce 1er paragraphe et avant « **Diapositives.** », le paragraphe suivant (une ligne par phrase ici ; le gras n’est jamais coupé) :
+
+```
+**État de la collecte.** Quand le micro de la réunion enregistre, un bandeau fixe en bas de l’écran public le dit à la salle : « Enregistrement en cours », « Enregistrement suspendu » (pause) ou « Enregistrement interrompu » (capture coupée par une fermeture ou un arrêt brutal, en attente de **Conserver la partie enregistrée** ou **Supprimer**).
+Rien d’autre n’y figure : ni nom, ni heure, ni titre de réunion.
+La console indique ce que la salle lit (« La salle voit : Enregistrement en cours »).
+**Écran noir** masque aussi ce bandeau.
+Le bandeau couvre le bas de la diapositive projetée.
+Il suit l’état enregistré par l’application, pas le micro lui-même : un micro coupé ou débranché pendant la capture s’affiche « suspendu », et si cet arrêt n’a pas pu être enregistré, la salle peut encore lire « Enregistrement en cours » alors que rien n’enregistre.
+Les invités à distance ne voient rien.
+```
 
 ## Questions pour le propriétaire
 
@@ -142,4 +150,50 @@ Guide `docs/guide/09-reunions-enregistrements.md`, § « Écran public (projecti
 - **Panne du périphérique** : un arrêt du micro est enregistré comme une pause (`recordings.pauseCapture`). Il s'affiche donc
   « suspendu ». La cause « panne » arrive avec r1-sources ; l'afficher ici sera une suite.
 - Faux micro de Chromium (`--use-fake-device-for-media-stream`) : aucun micro réel.
+- **Le bandeau suit l'état enregistré, pas l'enregistreur réel** (relance 1, R4). Deux cas :
+  - `pauseCapture` échoue après un arrêt du micro (`MeetingRecordingPanel.tsx`, vers la l. 157) ;
+  - `markInterruptedCaptures` échoue à l'ouverture.
+
+  Dans les deux cas, la salle peut lire « Enregistrement en cours » alors que rien n'enregistre. Le remède est dans les fichiers de
+  r1-sources : c'est une suite.
+- **Le bandeau couvre le bas de la diapositive projetée** (une demi-phrase environ, avec la police à 2,2 vw).
+- **Changement de compte** : l'écran ne relit pas l'état de la collecte après un changement de compte. Le cas ne se présente qu'en espace
+  d'équipe simulé ; il est hors V1 (D-289).
 - Remarques A4, B1, B2 et B3 de la relecture : voir la section « Reprise après la relecture indépendante ».
+
+## Relance 1 (moment C)
+
+Consigne : `docs/chantiers/mandat-autonomie/consignes/r1-public-relance1.md` (révision `6655f2ac2`). Base inchangée ; la branche du mandat
+n'est pas fusionnée.
+
+| Point | Suite |
+|---|---|
+| R1. Une seule écriture des trois phrases | `public.tsx` importe `bannerChange` et le type `CollectionState` de `collection-state.ts`, qui seul écrit `COLLECTION_LABELS`. Ce module n'importe qu'un type : rien du client d'API n'entre dans la page publique. La garde de `public-screen.test.ts` (ni `App`, ni `api/client`, ni `projectOs`) reste verte, et `lint:boundaries` est conforme. Essai neuf : ni `public.tsx` ni `SessionConsole.tsx` ne contiennent une des trois phrases. |
+| R2. Pas d'annonce répétée | `bannerChange(montré, reçu)` rend `null` quand l'état ne change pas ; `render()` n'écrit le texte, `hidden` et `data-etat` du bandeau que sur un changement. Unitaire : 2 cas. e2e (a) : un `MutationObserver` sur le bandeau, pendant une seconde d'état stable (rendu toutes les 250 ms), compte 0 réécriture. |
+| R3. e2e (c) | Corps enveloppé dans `try/finally` (`app.close()` toujours appelé). |
+| R4. Limites | Écrites dans « Limites » et dans les phrases du guide 09. |
+| R5. Note | « 6 » corrigé en « 5 fichiers unit-web voisins ». Phrases du guide 09 réécrites avec les apostrophes typographiques, sans gras coupé, et « **État de la collecte.** » en paragraphe propre. |
+
+**Régression trouvée et corrigée pendant la relance.** La suite `tests/unit-web/` entière, jouée pour la première fois dans cette tranche, a
+fait échouer `meetings-pieces-indisponibles.test.ts` : 7 essais rouges, verts sur la base. La cause est `SessionPanel.tsx:234`, qui
+lisait `ctx.project.id` alors que ce rendu passe un contexte sans `project` (« Cannot read properties of undefined (reading 'id') »). La
+ligne lit maintenant `detail.meeting.projectId` : même valeur, portée par la réunion elle-même, et toujours la seule ligne touchée de ce
+fichier. Le premier tour n'avait rejoué que les cinq fichiers unit-web voisins nommés par la consigne : c'est ainsi que la régression a
+échappé.
+
+**Mutation ajoutée (R2).** Texte du bandeau réécrit à chaque rendu (`bannerChange(null, …)`) : e2e (a, b) rouge à la l. 96 (0 attendu,
+8 reçus). Restaurée.
+
+**Commandes de la relance** (historique complet, `990da057` présent) :
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run tests/unit/public-screen.test.ts tests/unit/mandat-r1-public.test.ts` | 36/36 |
+| `npx vitest run tests/unit-web/` | avant correction de `SessionPanel` : 1 fichier en échec (7 essais) ; après : 506/506 fichiers, 5091/5091 essais |
+| `npm run typecheck` | sans erreur |
+| `npm run lint:boundaries` | conforme |
+| `npm run lint:overlaps` (statique) | aucun chevauchement trouvé |
+| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-r1-public.spec.ts tests/e2e/meetings-public-screen.spec.ts tests/e2e/mandat-b1-console.spec.ts --trace off` | 8 réussis, 0 échec (45 s) |
+
+**Commit de la relance** : celui qui porte ce paragraphe, sur `claude/mandat-r1-public` (le hash est donné dans le message de fin à la
+coordination).
