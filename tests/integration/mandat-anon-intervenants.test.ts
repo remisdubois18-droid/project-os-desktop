@@ -5,7 +5,8 @@
  * n'apparaît nulle part (transcription, brouillon, version publiée) ; il prend un seul pseudonyme, le même partout.
  * Une participante déjà relevée (« Marie Martin », qui parle aussi) garde le sien. Un intervenant vide ou absent ne crée rien.
  * Relance 1 (R1) : un libellé n'est pas un nom — `<v 1>`, `<v A>`, « Salle », « Speaker 2 », « Intervenant 1 », « Hôte » ne
- * sont pas relevés et le texte reste intact (« 1. Accueil ») ; « Paul Durand » dans le même fichier est remplacé.
+ * sont pas relevés et le texte reste intact (« 1. Accueil ») ; « Paul Durand » dans le même fichier est remplacé. Relance 2 :
+ * une lettre collée fait un nom (« Salles », « Hoste » relevés) ; « Salle B », « Speaker1 » restent des libellés.
  */
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -154,9 +155,12 @@ describe('Export anonymisé — intervenants d’une transcription importée', (
     expect(after.raw).not.toContain('Paul Durand');
   });
 
-  it('R1 : un libellé n’est pas un nom — `<v 1>`, `<v A>`, « Salle », « Speaker 2 », « Intervenant 1 », « Hôte » ne sont pas relevés, texte intact ; « Paul Durand » remplacé', async () => {
-    const labels = ['1', 'A', 'B2', 'Salle', 'Speaker 2', 'Intervenant 1', 'Hôte', 'Guest B', 'the'];
-    const cues = [...labels, 'Paul Durand'].map((who, i) => {
+  it('R1 : un libellé n’est pas un nom — `<v 1>`, `<v A>`, « Salle », « Salle B », « Speaker1 », « Hôte »… gardés, texte intact ; « Salles », « Hoste », « Paul Durand » relevés et remplacés (brouillon et version publiée)', async () => {
+    const labels = ['1', 'A', 'B2', 'Salle', 'Salle B', 'Speaker 2', 'Speaker1', 'Intervenant 1', 'Hôte', 'Guest B', 'the'];
+    // Relance 2 (R1) : une lettre collée fait un autre mot — « Salles », « Hoste » sont des noms.
+    const names = ['Salles', 'Hoste', 'Paul Durand'];
+    const all = [...labels, ...names];
+    const cues = all.map((who, i) => {
       const at = (n: number) => `00:00:${String(n).padStart(2, '0')}.000`;
       return `${i + 1}\n${at(i * 2)} --> ${at(i * 2 + 1)}\n<v ${who}>Propos numéro ${i + 1} du COPIL.</v>\n`;
     });
@@ -168,22 +172,26 @@ describe('Export anonymisé — intervenants d’une transcription importée', (
     await app.call('meetings.setMinutesMode', { meetingId, mode: 'transcription', recordingId: rec.id });
     await app.call('meetings.setSpokenMark', { meetingId, agendaId: a.id, recordingId: rec.id, startMs: 0 });
     await app.call('meetings.generateMinutes', { meetingId });
+    await app.call('meetings.publishMinutes', { meetingId });
     const clear = await exported(false);
-    expect(speakers(clear.table('recording_transcripts'))).toEqual([...labels, 'Paul Durand']);
+    expect(speakers(clear.table('recording_transcripts'))).toEqual(all);
     const anon = await exported(true);
-    expect(anon.raw).not.toContain('Paul Durand');
+    for (const n of names) expect(anon.raw).not.toContain(n);
     const inTranscript = speakers(anon.table('recording_transcripts'));
-    // Libellés intacts dans la transcription et dans le brouillon ; le seul pseudonyme est celui de Paul Durand.
+    // Libellés intacts dans la transcription ; chaque nom a son pseudonyme, distinct des autres.
     expect(inTranscript.slice(0, labels.length)).toEqual(labels);
-    expect(inTranscript[labels.length]).toMatch(PSEUDO);
-    expect(spokenNames(anon.table('meeting_minutes_drafts'))).toEqual([...labels, inTranscript[labels.length]]);
-    const faits = (JSON.parse(anon.table('meeting_minutes_drafts').rows[0]!.sections as string) as { key: string; body: string }[]).find((x) => x.key === 'faits')!.body;
-    expect(faits).toContain('1. Accueil');
-    for (const n of [1, 2, 10]) expect(faits).toContain(`Propos numéro ${n} du COPIL.`);
+    const pseudos = inTranscript.slice(labels.length);
+    for (const p of pseudos) expect(p).toMatch(PSEUDO);
+    expect(new Set(pseudos).size).toBe(names.length);
+    for (const table of ['meeting_minutes_drafts', 'meeting_minutes']) {
+      expect(spokenNames(anon.table(table)), table).toEqual([...labels, ...pseudos]);
+      const faits = (JSON.parse(anon.table(table).rows[0]!.sections as string) as { key: string; body: string }[]).find((x) => x.key === 'faits')!.body;
+      expect(faits, table).toContain('1. Accueil');
+      // Aucun libellé n'a pris de pseudonyme : seuls les propos des noms sont précédés de « Personne N : ».
+      expect([...faits.matchAll(/Personne \d+ : Propos numéro (\d+)/g)].map((m) => Number(m[1])), table).toEqual(names.map((_, k) => labels.length + k + 1));
+      for (const [k, l] of labels.entries()) expect(faits, table).toContain(`${l} : Propos numéro ${k + 1} du COPIL.`);
+    }
     expect(anon.raw).not.toMatch(/Personne \d+\. Accueil/);
-    // Aucun libellé n'a pris de pseudonyme : seul le 10e propos (Paul Durand) est précédé de « Personne N : ».
-    expect([...faits.matchAll(/Personne \d+ : Propos numéro (\d+)/g)].map((m) => m[1])).toEqual(['10']);
-    for (const [i, l] of labels.entries()) expect(faits).toContain(`${l} : Propos numéro ${i + 1} du COPIL.`);
   });
 
   it('JSON de passages illisible : l’export anonymisé ne tombe pas', async () => {
