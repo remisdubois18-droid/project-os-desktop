@@ -71,10 +71,11 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
     await api(page, 'meetings.addAgendaPoint', { meetingId: meeting.id, title: 'Ouverture' });
     await api(page, 'meetings.addAgendaPoint', { meetingId: meeting.id, title: 'Budget' });
     await api(page, 'recordings.setNotice', { notice: NOTICE });
-    await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
     await openMeeting(page, 'Partenariat', 'R-1');
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
-    await expect(panel).toContainText('Enregistrement accordé le');
+    // Accord donné au premier geste (case d'information cochée) : le refus d'un fichier mal formé ne doit pas bloquer le geste suivant.
+    await expect(panel).toContainText('Aucun accord d’enregistrement en vigueur');
+    await panel.getByLabel('Les participants ont reçu l’information ci-dessus').check();
 
     // (b) Panne : fichier mal formé. Le refus nomme la ligne, le dialogue reste ouvert, rien n'est ajouté.
     await panel.getByRole('button', { name: 'Importer une transcription…' }).click();
@@ -98,6 +99,7 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
     await expect(dialog.locator('[data-import-file]')).toHaveText('copil-partenaire.vtt');
     await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
     await expect(dialog).toHaveCount(0);
+    await expect(panel).toContainText('Enregistrement accordé le');
     const card = panel.locator('[data-recording="copil-partenaire.vtt"]');
     await expect(card).toContainText('Transcription importée (sans son)');
     await expect(card.locator('[data-provenance]')).toHaveText('Provenance : Teams — autorisée par Marie Martin (hôte) le 08/12/2026');
