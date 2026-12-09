@@ -73,6 +73,11 @@ deux côtés, Project OS montre les deux textes et Claire choisit, section par s
 - Le message de succès donne le bilan. Le journal dit « Brouillon régénéré (…) : … » quand la régénération est fusionnée ;
   sinon, le libellé d'avant.
 - Les brouillons anciens sans base ne changent pas de comportement.
+- (Relance 1) Un **résumé rédigé par une IA**, entré dans le brouillon, est maintenant **gardé** à la régénération : sa
+  section générée est vide, donc « leur = base » et la correction est gardée. Avant : vidé.
+- (Relance 1) Une **correction faite en séance** puis enregistrée est gardée à la régénération (`tests/e2e/meetings.spec.ts`,
+  l. 207-211 : « Relu en séance. » reste) ; la capture `c05-compte-rendu-publie` du guide 09 change en conséquence.
+- (Relance 1) « Régénérer » est aussi grisé tant que le bandeau « corrections retrouvées » est là (non rétablies).
 
 ## Contrat et migration
 
@@ -87,7 +92,7 @@ deux côtés, Project OS montre les deux textes et Claire choisit, section par s
   `meetings.get`.
 - Ligne proposée pour `docs/CONTRACTS.md` § 8 :
 
-  > | 2026-12-09 | `src/core/contracts/api/meetings.ts` : `meetings.generateMinutes` + `expectedRev?`, `resolutions?`, `mergedSections?`, `generatedSections?` (écrits par le service seul, refus à l'origine) ; `MinutesDraft.regenerationBase?`, `MinutesDraft.regeneration?` ; `MinutesRegeneration`, `MinutesRegenerationConflictDetail` (mandat D-288, r1-regen ; RD-3g, UC-32) | **Régénération qui garde les corrections.** Fusion à trois points par section contre le texte de la dernière génération (`meeting_minutes_drafts.generated_sections`) ; conflit → `CONFLICT` sans écriture, `details.sections` complet ; résolutions par section ; transport du texte retenu et de la base, rejeu posé tel quel. Brouillon ancien sans base : comme avant. | Additif. Migration `meetings.0006_minutes_generated_base` (colonne ajoutée, table répliquée). Aucune méthode ni droit neuf. |
+  > | 2026-12-09 | `src/core/contracts/api/meetings.ts` : `meetings.generateMinutes` + `expectedRev?`, `resolutions?`, `mergedSections?`, `generatedSections?` (écrits par le service seul, refus à l'origine) ; `MinutesDraft.regenerationBase?` (vrai si le brouillon garde sa base de génération ; l'écran choisit le texte de la confirmation), `MinutesDraft.regeneration?` ; `MinutesRegeneration`, `MinutesRegenerationConflictDetail` ; constantes `MINUTES_SECTION_BODY_MAX`, `MINUTES_TRANSPORT_MAX_SECTIONS` (bornes du transport, tenues aussi à l'origine) (mandat D-288, r1-regen ; RD-3g, UC-32) | **Régénération qui garde les corrections.** Fusion à trois points par section contre le texte de la dernière génération (`meeting_minutes_drafts.generated_sections`) ; conflit → `CONFLICT` sans écriture, `details.sections` complet ; résolutions par section ; transport du texte retenu et de la base, rejeu posé tel quel. Brouillon ancien sans base : comme avant. | Additif. Migration `meetings.0006_minutes_generated_base` (colonne ajoutée, table répliquée). Aucune méthode ni droit neuf. |
 
 - **Migration** `meetings.0006_minutes_generated_base` : DDL seul, aucune donnée lue. Empreintes (outil de
   `migrations-frozen.test.ts`) :
@@ -190,7 +195,8 @@ S'y ajoutent ces choix de la session :
    `CONFLICT` avec la liste à jour. Aucun choix appliqué en silence.
 3. **Le transport a lieu à chaque génération, y compris la première et celle d'un brouillon ancien.** Au rejeu, le texte
    transporté est posé, sans régénération locale. Pour la première génération, `expectedRev` est absent : le rejeu exige
-   qu'aucun brouillon n'existe, ou que le même texte soit déjà là.
+   qu'aucun brouillon n'existe, ou que le même texte soit déjà là. **Rejeu d'une première génération sur un poste qui a
+   déjà un brouillon (texte différent) → `CONFLICT`** (avant : tout était remplacé).
 4. **Classement du bilan.** `kept` : la correction reste telle quelle. `merged` : fusion ligne à ligne ou texte écrit par la
    personne. `taken` : nouveau texte de la réunion. `added` : section nouvelle. `removed` : section retirée. L'écran et le
    journal comptent « corrections gardées » = `kept` + `merged`, et « sections reprises » = `taken` + `added`.
@@ -198,7 +204,8 @@ S'y ajoutent ces choix de la session :
 
 ## Passages demandés à la coordination
 
-1. **`src/backend/modules/meetings/index.ts:111`, indispensable.** Le texte devient
+1. **`src/backend/modules/meetings/index.ts:111`** — **accepté par la coordination en relance 1 et inscrit à mon attribution
+   (CH-346)**, gardé tel quel. Le texte devient
    `'meetings.generateMinutes': (p) => m().generateMinutes(p.meetingId, p),`. Sans ce changement, le service ne reçoit ni
    `expectedRev`, ni `resolutions`, et ne peut pas écrire le transport dans les paramètres captés. La ligne est posée dans
    le commit isolé `a9a0dbc7`, pour que les essais et l'e2e jouent : à garder (ou à reposer) à l'intégration.
@@ -206,7 +213,7 @@ S'y ajoutent ces choix de la session :
    `'meetings.0006_minutes_generated_base': 'a6009b40da06c923299972116ff7fab562b8372bfb0c85867e862deb9e38379f',`.
    `INTEGRATED_SOURCES` : rien (voir plus haut).
 3. **`src/core/access/profiles.ts:446`**, le texte de `meetings.generateMinutes` devient :
-   `'meetings/service.ts, generateMinutes : crée le brouillon du compte rendu ou en refait le texte (`UPDATE` de sa ligne, `rev + 1`) ; le texte de la dernière génération est gardé avec le brouillon (`generated_sections`) et les corrections enregistrées sont fusionnées avec le nouveau texte, conflit → refus sans écriture ; contenu d’une chose qui garde son identifiant (critère borné R1) ; les versions publiées ne sont pas touchées.'`
+   `'meetings/service.ts, generateMinutes : crée le brouillon du compte rendu ou en refait le texte (`UPDATE` de sa ligne, `rev + 1`) ; le texte de la dernière génération est gardé avec le brouillon (`generated_sections`) et les corrections enregistrées sont fusionnées avec le nouveau texte, conflit → refus sans écriture ; brouillon ancien sans base : tout est remplacé ; contenu d’une chose qui garde son identifiant (critère borné R1) ; les versions publiées ne sont pas touchées.'`
    Les numéros de ligne sont retirés exprès : ils ont déjà vieilli.
 4. **`src/backend/modules/sync/recovery-fields.ts:154`** (`'meetings.generateMinutes': none()`) : **reste juste.** Le
    texte retenu voyage maintenant dans les paramètres de l'opération (`sync_ops.params`), comme pour
@@ -234,7 +241,13 @@ S'y ajoutent ces choix de la session :
 
 - Même guide, l. 186-188. Après « … qui applique le choix. », ajouter :
 
-  > Vos corrections enregistrées dans le brouillon sont gardées à la régénération ; en cas de doute, Project OS vous demandera quel texte retenir.
+  > Vos corrections enregistrées dans le brouillon sont gardées à la régénération ; en cas de doute, Project OS vous demandera quel texte retenir. Un résumé rédigé par une IA, déjà repris dans le brouillon, est gardé lui aussi.
+
+- Même guide, première phrase de remplacement ci-dessus (l. 148-151) : ajouter à la fin « Des corrections retrouvées
+  après une fermeture inattendue doivent d'abord être rétablies et enregistrées, ou ignorées. »
+- **Capture `c05-compte-rendu-publie`** (guide 09, l. 159, produite par `tests/e2e/meetings.spec.ts:219`) : elle change. La
+  correction « Relu en séance. » faite dans « Faits et échanges » avant la régénération est maintenant gardée et figure
+  dans la version publiée (avant : remplacée par le texte généré). À reprendre à l'intégration avec les autres captures.
 
 ## Questions pour le propriétaire
 
