@@ -37,6 +37,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE (D-293) — ch-rd | `session_01FeHsbiq1ZGrfJxSj3ethqi` | `claude/mandat-ch-rd` | lancée le 2026-12-08 à 13:15:46Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) ; relance 1 le 2026-12-08 à 15:00:37Z (LIV-20261208-D293-RELANCE1) |
 | MANDAT-AUTONOMIE (D-294) — ch-rd-m | `session_01FeHsbhcMWyUMSFHszUVCRg` | `claude/mandat-ch-rd-m` | lancée le 2026-12-08 à 17:11:55Z depuis `7238df1be` (LIV-20261208-LANCE-D294) ; relance 1 le 2026-12-08 à 22:54:49Z (LIV-20261208-CHRDM-RELANCE1) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-CHRDM-INTEG) |
 | MANDAT-AUTONOMIE (défaut) — id-mono | `session_01FeHsbigvPBRKu8X8GBLU78` | `claude/mandat-id-mono` | lancée le 2026-12-08 à 17:12:56Z depuis `cb2e0d41d` (LIV-20261208-LANCE-D294) |
+| MANDAT-AUTONOMIE (vague 6) — x-b1 | `session_01FeHsbj9u7LKtnwLKNdiEJu` | `claude/mandat-x-b1` | lancée le 2026-12-09 à 06:46:59Z depuis `71988ef78` (CH-344 ; LIV-20261209-LANCE-V6) |
+| MANDAT-AUTONOMIE (vague 6) — r1-sources | `session_01FeHsbhE8JwRUGKWTVwy47Z` | `claude/mandat-r1-sources` | lancée le 2026-12-09 à 06:47:01Z depuis `71988ef78` (CH-345 ; LIV-20261209-LANCE-V6) |
+| MANDAT-AUTONOMIE (vague 6) — r1-regen | `session_01FeHsbgwCKEehL7N9st51r4` | `claude/mandat-r1-regen` | lancée le 2026-12-09 à 06:47:03Z depuis `71988ef78` (CH-346 ; LIV-20261209-LANCE-V6) |
+| MANDAT-AUTONOMIE (vague 6) — r1-public | `session_01FeHsbiimkz81zXZkbRd1tH` | `claude/mandat-r1-public` | lancée le 2026-12-09 à 06:47:06Z depuis `71988ef78` (CH-347 ; LIV-20261209-LANCE-V6) |
+| MANDAT-AUTONOMIE (vague 6) — s05 | `session_01FeHsbkg1cy14SPXDHE6YSr` | `claude/mandat-s05` | lancée le 2026-12-09 à 06:47:08Z depuis `71988ef78` (CH-348 ; LIV-20261209-LANCE-V6) |
+| MANDAT-AUTONOMIE (vague 6) — s24a | `session_01FeHsbj7ZDms76ofrDmeoad` | `claude/mandat-s24a` | lancée le 2026-12-09 à 06:47:10Z depuis `71988ef78` (CH-349 ; LIV-20261209-LANCE-V6) |
 
 ## Registre
 
@@ -2396,3 +2402,11 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   (`348054414`) avec les passages de la coordination (`103d1566f`).
 - Vérification complète : typecheck 0, frontières conformes, aucun chevauchement ; unitaires 11 405, unit-web 5 082, intégration 10 273
   réussis ; e2e 388 réussis, 1 ignoré (cas manuel LibreOffice absent). Fusion dans `claude/mandat-autonomie-cp`. Aucun incident.
+
+2026-12-09 — **LIV-20261209-LANCE-V6 — Mandat D-288 : vague 6, six tranches (CH-344 à CH-349)**.
+- Mécanisme : `create_session`, révision exacte `71988ef78e8e39a89adaaefe4d6ea26b84f84088` (consignes `consignes/{x-b1,r1-sources,
+  r1-regen,r1-public,s05,s24a}.md`) ; branches de sortie `claude/mandat-<code>`. Fichiers deux à deux disjoints ; un seul responsable
+  par contrat (x-b1 `backup.ts`, r1-sources `recordings.ts`, r1-regen `meetings.ts`).
+- Preuve : sessions créées de 06:46:59Z à 06:47:10Z (`session_01FeHsbj9u7LKtnwLKNdiEJu`, `session_01FeHsbhE8JwRUGKWTVwy47Z`,
+  `session_01FeHsbgwCKEehL7N9st51r4`, `session_01FeHsbiimkz81zXZkbRd1tH`, `session_01FeHsbkg1cy14SPXDHE6YSr`,
+  `session_01FeHsbj7ZDms76ofrDmeoad`). Aucun incident.
