@@ -94,6 +94,14 @@ describe('citation retrouvée dans la version citée', () => {
     expect(findQuote(segments, '« marie enverra le BUDGET avant vendredi »')).toEqual({ first: 1, last: 2, startMs: 750_000, endMs: 761_000 });
   });
 
+  it('mots entiers seulement ; citation présente deux fois : aucun passage choisi', () => {
+    const s = [seg(0, 5, 'Paulette validera le planning.'), seg(5, 10, 'Merci.'), seg(10, 15, 'Merci.')];
+    expect(findQuote(s, 'Paul validera')).toBeNull();
+    expect(findQuote(s, 'lette validera')).toBeNull();
+    expect(findQuote(s, 'Paulette validera')).toEqual({ first: 0, last: 0, startMs: 0, endMs: 5_000 });
+    expect(findQuote(s, 'Merci')).toBeNull();
+  });
+
   it('citation absente du texte, ou vide : non retrouvée', () => {
     expect(findQuote(segments, 'Paul validera le planning')).toBeNull();
     expect(findQuote(segments, ' … ')).toBeNull();
@@ -123,6 +131,10 @@ describe('pièce projetée à un instant', () => {
     expect(pieceAtMs(entries, capture, 60_000)?.slide).toBe(1);
     expect(pieceAtMs(entries, capture, 180_000)?.slide).toBe(2);
     expect(pieceAtMs(entries, capture, 420_000)).toEqual({ attachmentId: 'att-COPIL-v3.pdf', fileName: 'COPIL-v3.pdf', sha256: 'bbb222', slide: 4 });
+  });
+
+  it('capture sans relevé des intervalles : aucune pièce (pas même celle affichée avant le départ)', () => {
+    expect(pieceAtMs(entries, { startedAt: T('09:00:00'), gaps: null }, 1_200_000)).toBeNull();
   });
 
   it('après la fermeture des diapositives, ou sans journal : rien', () => {

@@ -45,7 +45,7 @@ export function TranscriptExcerpts({ transcript }: { transcript: Pick<Transcript
                   )}
                 </>
               )}
-              {segments && !range && <span className="muted"> — {transcript.version !== undefined ? `passage non retrouvé dans la version ${transcript.version}` : 'passage non retrouvé dans ce texte'}</span>}
+              {segments && !range && <span className="muted"> — {transcript.version !== undefined ? `passage non retrouvé dans cette version (${transcript.version})` : 'passage non retrouvé dans ce texte'}</span>}
             </li>
           );
         })}

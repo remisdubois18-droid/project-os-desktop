@@ -83,16 +83,19 @@ export function proposalSourceView(mp: MeetingProposal, detail: Pick<MeetingDeta
   const excerpt = data.transcript?.excerpts.find((x) => x.proposalId === p.id);
   if (excerpt && data.transcript && data.selectedRecordingId) {
     const range = findQuote(data.transcript.segments, excerpt.excerpt);
-    if (!range) return { sentence: `Source : citation de l’assistant — passage non retrouvé dans la version ${data.transcript.version} du texte.`, passage: null, note: null };
+    if (!range) return { sentence: `Source : citation de l’assistant — passage non retrouvé dans la version retenue du texte (version ${data.transcript.version}).`, passage: null, note: null };
     const piece = data.capture ? pieceAtMs(data.entries, data.capture, range.startMs) : null;
-    const parts = [`citation retrouvée de ${durationClock(range.startMs)} à ${durationClock(range.endMs)} de l’enregistrement (version ${data.transcript.version})`, piece ? pieceText(piece) : null];
+    const parts = [`citation retrouvée de ${durationClock(range.startMs)} à ${durationClock(range.endMs)} de l’enregistrement (version retenue ${data.transcript.version})`, piece ? pieceText(piece) : null];
     return { sentence: `Source : ${parts.filter(Boolean).join(', ')}.`, passage: { recordingId: data.selectedRecordingId, range }, note: null };
   }
   if (p.sourceKind === 'ai') return null;
   const instant = proposalInstant(p.createdAt, data.captures);
   const piece = pieceAt(mp.presented, data.entries, p.createdAt);
   if (instant.kind === 'none' && !piece) return null;
-  const parts = [`proposée à ${localClock(p.createdAt)}`, instantText(instant), pointText, piece ? pieceText(piece) : null];
+  // Heure seule le jour d'une capture ; sinon la date aussi (proposition faite en préparation, des jours avant).
+  const day = (iso: string) => new Date(iso).toDateString();
+  const sameDay = data.captures.some((c) => day(c.startedAt) === day(p.createdAt));
+  const parts = [sameDay ? `proposée à ${localClock(p.createdAt)}` : `proposée le ${formatDateTime(p.createdAt)}`, instantText(instant), pointText, piece ? pieceText(piece) : null];
   const sentence = `Source : ${parts.filter(Boolean).join(', ')}.`;
   if (instant.kind !== 'at') return { sentence, passage: null, note: null };
   if (instant.recordingId !== data.selectedRecordingId || !data.transcript) return { sentence, passage: null, note: PASSAGE_NOT_TRANSCRIBED };
