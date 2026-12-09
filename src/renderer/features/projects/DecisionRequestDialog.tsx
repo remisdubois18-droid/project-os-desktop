@@ -25,7 +25,7 @@ import type { CheckResult, ExpectedObligationView, Item, ProjectRoleView } from 
 import { toIsoDate } from '../../../core/domain/dates';
 import { interpretMethod } from '../../../core/domain/method-reader';
 import { identicalCopyExtension } from '../../../core/documents/office-exports';
-import { statusesAt, type CheckpointSelector, type EvidenceSources } from '../../../core/domain/obligations';
+import { evidenceRoleOf, statusesAt, type CheckpointSelector, type EvidenceRoleSource, type EvidenceSources } from '../../../core/domain/obligations';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
@@ -95,20 +95,15 @@ export async function readDecisionDocuments(
   views: readonly ExpectedObligationView[] | undefined,
   target: Pick<DecisionRequestTarget, 'phaseKey' | 'at'>,
   roleLabel: (key: string) => string,
-  roles?: readonly Pick<ProjectRoleView, 'key' | 'label' | 'person' | 'accountId'>[],
+  roles?: readonly (Pick<ProjectRoleView, 'key' | 'label' | 'person' | 'accountId'> & Pick<EvidenceRoleSource, 'absences'>)[],
 ): Promise<ReadDocument[]> {
   const model = interpretMethod(ctx.method.definition);
   // Mêmes faits et mêmes rôles que « Documents à fournir » (rôle sans personne : non attribué, comme l'écran).
   const details = new Map<string, Pick<DocumentDetail, 'currentVersion' | 'lastValidatedVersion' | 'versions'>>();
   const failures = new Map<string, unknown>();
   const documents = await readEvidenceFacts(model, ctx.items, target.phaseKey, { details, failures });
-  const sources: EvidenceSources = {
-    documents,
-    role: (key) => {
-      const r = (roles ?? []).find((x) => x.key === key);
-      return { key, label: r?.label ?? roleLabel(key), person: r?.person ?? null, accountId: r?.accountId ?? null };
-    },
-  };
+  // Aide unique (j4b) : même rôle qu'au noyau et que « Documents à fournir », absences datées du titulaire comprises.
+  const sources: EvidenceSources = { documents, role: (key) => evidenceRoleOf(key, roles, roleLabel) };
   const rows = statusesAt(expectedDocumentRows(model, ctx.items, views, target.phaseKey, sources), target.at);
   const itemOf = (id: string | undefined): Item | undefined => (id ? ctx.items.find((i) => i.id === id && !i.deletedAt) : undefined);
   const out: ReadDocument[] = [];

@@ -15,6 +15,8 @@
  * Contrôles d'usage (à l'origine et au point seulement) : motif exigé pour une réserve ou un refus, cause exigée pour un
  * changement, source exigée pour un visa reçu, bornes des textes, relecteurs nommés (homonyme d'un compte actif refusé).
  */
+import { formatDateFr, isIsoDate } from '../domain/dates';
+import { absencePeriodText } from '../domain/role-absence';
 import { sameName } from '../domain/workcal-resolve';
 
 /** Mots du visa (réponse à la Q5), sur le modèle des décisions de jalon, **sans dérogation**. */
@@ -250,11 +252,14 @@ export function visaLine(v: VisaLineInput): string {
   return `${head}, ${who} le ${v.date}, source : ${v.source ?? 'non dite'}`;
 }
 
+/** « — visa donné le 19/12/2026 » : date déclarée d'un visa reçu (j4b, D-301) ; rien sans elle (texte d'avant). */
+const givenOnWords = (receivedOn: string | null | undefined): string => (receivedOn ? ` — visa donné le ${formatDateFr(receivedOn)}` : '');
+
 /** Fait d'un événement du circuit, pour son résumé. */
 export type ReviewEventFacts =
   | { kind: 'opened'; version: number; reviewers: number; dueOn: string | null }
-  | { kind: 'visaGiven' | 'visaInscribed'; version: number; name: string; verdict: VisaVerdict; reason: string | null; source: string | null }
-  | { kind: 'visaChanged'; version: number; name: string; inscribed: boolean; before: VisaVerdict | null; verdict: VisaVerdict; reason: string | null; cause: string; source: string | null }
+  | { kind: 'visaGiven' | 'visaInscribed'; version: number; name: string; verdict: VisaVerdict; reason: string | null; source: string | null; receivedOn?: string | null }
+  | { kind: 'visaChanged'; version: number; name: string; inscribed: boolean; before: VisaVerdict | null; verdict: VisaVerdict; reason: string | null; cause: string; source: string | null; receivedOn?: string | null }
   | { kind: 'closed' | 'withdrawn'; version: number };
 
 /**
@@ -270,9 +275,9 @@ export function reviewEventSummary(e: ReviewEventFacts): string {
     case 'visaGiven':
       return `Visa posé ${on} : ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''}`;
     case 'visaInscribed':
-      return `Visa reçu de ${e.name} inscrit ${on} : ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''}${e.source ? ` — source : ${e.source}` : ''}`;
+      return `Visa reçu de ${e.name} inscrit ${on} : ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''}${e.source ? ` — source : ${e.source}` : ''}${givenOnWords(e.receivedOn)}`;
     case 'visaChanged':
-      return `Visa ${e.inscribed ? `reçu de ${e.name} ` : ''}changé ${on} : ${e.before ? VISA_LABELS[e.before] : 'aucun'} → ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''} — cause : ${e.cause}${e.inscribed && e.source ? ` — source : ${e.source}` : ''}`;
+      return `Visa ${e.inscribed ? `reçu de ${e.name} ` : ''}changé ${on} : ${e.before ? VISA_LABELS[e.before] : 'aucun'} → ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''} — cause : ${e.cause}${e.inscribed && e.source ? ` — source : ${e.source}` : ''}${givenOnWords(e.receivedOn)}`;
     case 'closed':
       return `Circuit de visa clos ${on}`;
     case 'withdrawn':
@@ -283,3 +288,80 @@ export function reviewEventSummary(e: ReviewEventFacts): string {
 /** Limite dite à l'écran et au guide sur un poste seul. */
 export const SOLO_LIMIT_MESSAGE =
   'Sur un poste seul, aucun relecteur n’a de compte : chaque visa est un visa reçu, inscrit sous le profil de ce poste avec sa source. Le logiciel ne peut pas prouver que le relecteur a lui-même donné son visa.';
+
+/* ------------------------------------------------------------------ Rôle au moment du visa et date déclarée (mandat D-288, j4b) */
+
+/**
+ * Ce que tenait le relecteur **au moment du visa** (D-298) : relevé au poste d'origine par la règle unique (`visaStandingOf` de
+ * `domain/obligations`), gardé sur la ligne du relecteur, jamais recalculé ensuite. `roles` : rôles du projet dont il était le
+ * titulaire ce jour-là ; `delegations` (D-297) : rôle d'un titulaire absent ce jour-là, dont il tenait un rôle délégataire prévu.
+ */
+export interface VisaStanding {
+  roles: { key: string; label: string }[];
+  delegations: { roleKey: string; label: string; holder: string; from: string; to: string; asKey: string; asLabel: string }[];
+}
+
+/** Bornes de transport d'un relevé (très au-delà de l'usage). */
+export const STANDING_ENTRIES_MAX = 50;
+
+/** « rôle » ou « rôles », sans le nombre (jamais « (s) »). */
+const roleWord = (n: number): string => (n > 1 ? 'rôles' : 'rôle');
+const quoted = (labels: readonly string[]): string => labels.map((l) => `« ${l} »`).join(', ');
+
+/** « par délégation de Marie Martin (« Responsable du budget »), absence du 10/12 au 20/12 » (textes neutres, sans genre). */
+export const delegationText = (d: VisaStanding['delegations'][number]): string => `par délégation de ${d.holder} (« ${d.label} »), absence ${absencePeriodText(d)}`;
+
+/** Jour écrit « 19/12 », ou en entier si l'année diffère de celle de référence. */
+const shortDay = (day: string, refYear: string | null): string => (refYear !== null && day.slice(0, 4) === refYear ? formatDateFr(day).slice(0, 5) : formatDateFr(day));
+
+/** « visa du 19/12, inscrit le 21/12 » : les deux dates d'un visa reçu daté (D-301) ; `inscribedOn` : jour local de l'inscription. */
+export function receivedDatesText(receivedOn: string, inscribedOn: string | null): string {
+  const year = inscribedOn?.slice(0, 4) ?? null;
+  return `visa du ${shortDay(receivedOn, year)}${inscribedOn ? `, inscrit le ${shortDay(inscribedOn, receivedOn.slice(0, 4))}` : ''}`;
+}
+
+/**
+ * Ce que l'encart dit du rôle d'un relecteur (D-298, remplace le choix 7 de s24a) :
+ * - relevé gardé : « rôle « Suppléant » au moment du visa ; par délégation de Marie Martin (« Responsable du budget »), absence du 10/12
+ *   au 20/12 » ; rien s'il ne tenait aucun rôle ;
+ * - visa sans relevé (visa d'avant, ou appel sans relevé) : « rôle d'aujourd'hui : « RSSI » » (`todayLabels`), dit comme tel ;
+ * - visa reçu daté : « visa du 19/12, inscrit le 21/12 » à la suite.
+ * `null` : rien à dire.
+ */
+export function visaStandingText(v: { givenAs: VisaStanding | null; todayLabels: readonly string[]; receivedOn: string | null; inscribedOn: string | null }): string | null {
+  const parts: string[] = [];
+  if (v.givenAs) {
+    if (v.givenAs.roles.length > 0) parts.push(`${roleWord(v.givenAs.roles.length)} ${quoted(v.givenAs.roles.map((r) => r.label))} au moment du visa`);
+    for (const d of v.givenAs.delegations) parts.push(delegationText(d));
+  } else if (v.todayLabels.length > 0) {
+    parts.push(`${roleWord(v.todayLabels.length)} d’aujourd’hui : ${quoted(v.todayLabels)}`);
+  }
+  if (v.receivedOn) parts.push(receivedDatesText(v.receivedOn, v.inscribedOn));
+  return parts.length > 0 ? parts.join(' ; ') : null;
+}
+
+/**
+ * Date déclarée d'un visa reçu (D-301) : jamais dans le futur, jamais avant l'ouverture du circuit. `today` et `openedOn` : jours
+ * locaux (AAAA-MM-JJ). Même phrase au noyau et à l'écran ; `null` si la date est recevable.
+ */
+export function receivedOnError(receivedOn: string, today: string, openedOn: string | null): string | null {
+  if (!isIsoDate(receivedOn)) return 'La date du visa reçu n’est pas une date du calendrier.';
+  if (receivedOn > today) return `La date du visa reçu (${formatDateFr(receivedOn)}) est dans le futur : saisissez le jour où le visa a été donné.`;
+  if (openedOn !== null && receivedOn < openedOn) {
+    return `La date du visa reçu (${formatDateFr(receivedOn)}) est avant l’ouverture du circuit (${formatDateFr(openedOn)}) : un visa ne peut pas précéder le circuit.`;
+  }
+  return null;
+}
+
+/** Forme canonique d'un relevé (membres dans un ordre fixe) : texte gardé et comparé tel quel. */
+export function canonicalStanding(s: VisaStanding): VisaStanding {
+  return {
+    roles: s.roles.map((r) => ({ key: r.key, label: r.label })),
+    delegations: s.delegations.map((d) => ({ roleKey: d.roleKey, label: d.label, holder: d.holder, from: d.from, to: d.to, asKey: d.asKey, asLabel: d.asLabel })),
+  };
+}
+
+/** Deux relevés égaux (rôles et délégations, dans l'ordre) ? Contrôle du relevé porté par l'appel, au poste d'origine. */
+export function sameStanding(a: VisaStanding | null, b: VisaStanding | null): boolean {
+  return JSON.stringify(a && canonicalStanding(a)) === JSON.stringify(b && canonicalStanding(b));
+}

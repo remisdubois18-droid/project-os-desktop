@@ -23,6 +23,7 @@ import {
   EVIDENCE_LABELS,
   evidenceFactsOf,
   evidenceOf,
+  evidenceRoleOf,
   needsDocumentFacts,
   needsVisaFacts,
   RESERVES_EXCLUDED_LABEL,
@@ -64,6 +65,8 @@ const WHERE: Record<EvidenceGapKind, string> = {
   role: 'nommez la personne dans « Rôles du projet »',
   visa: 'ouvrez un circuit de visa sur cette version dans la fiche du document (encart « Visas »)',
   reserves: 'faites changer le visa en « Favorable » dans l’encart « Visas » de la fiche du document (l’ancien visa reste dans l’historique)',
+  // Mandat D-288, j4b (D-297) : visa d'une autre personne que le titulaire, refusé par la règle de délégation.
+  delegation: 'vérifiez l’absence du titulaire et ses délégataires prévus dans « Rôles du projet », ou demandez le visa du titulaire',
 };
 export function whereToProvide(kinds: readonly EvidenceGapKind[]): string {
   return [...new Set(kinds)].map((k) => WHERE[k]).join(' ; ');
@@ -218,10 +221,8 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
   const sources: EvidenceSources | undefined = wanted.length > 0 && facts.data
     ? {
         documents: facts.data.documents,
-        role: (key) => {
-          const r = roles.find((x) => x.key === key);
-          return { key, label: r?.label ?? roleLabel(key), person: r?.person ?? null, accountId: r?.accountId ?? null };
-        },
+        // Aide unique (j4b) : même rôle qu'au noyau, absences datées du titulaire comprises.
+        role: (key) => evidenceRoleOf(key, roles, roleLabel),
       }
     : undefined;
   const checking = wanted.length > 0 && !facts.data;
@@ -285,6 +286,7 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
                 <span className="small">
                   Fourni
                   {s.evidence.proof?.version != null ? ` (version ${s.evidence.proof.version})` : ''}
+                  {s.evidence.notes?.length ? <span data-evidence-notes> — {s.evidence.notes.map((n) => n.text).join(' ; ')}</span> : null}
                   {carrier ? (
                     <>
                       {' '}
