@@ -21,10 +21,14 @@
  * - `docReview.changeVisa` (D-274) : tant que le circuit est ouvert, par le relecteur lui-même (ou, pour un visa reçu, par l'ouvreur
  *   qui l'avait inscrit), avec la **cause du changement** ; l'historique garde l'ancien visa, le nouveau et la cause ;
  * - `docReview.close` et `docReview.withdraw` : finissent un circuit ouvert ; ses visas ne changent plus.
+ * - mandat D-288, j4b (ajouts seuls) : `givenAs` (rôle au moment du visa, D-298 ; envoyé par l'écran, contrôlé au poste d'origine,
+ *   porté par l'opération) sur `giveVisa`, `inscribeVisa` et `changeVisa` ; `receivedOn` (date déclarée d'un visa reçu, D-301 : jamais
+ *   dans le futur ni avant l'ouverture du circuit) sur `inscribeVisa` et `changeVisa` d'un visa reçu ; `DocReviewReviewer.givenAs?` et
+ *   `.receivedOn?`, présents seulement s'ils ont une valeur (la réponse d'un visa d'avant ne change pas).
  * Chaque écriture rend la liste à jour des circuits du document.
  */
 import { z } from 'zod';
-import { REVIEWERS_MAX, REVIEWER_NAME_MAX, VISA_VERDICTS, type CircuitState, type VisaVerdict } from '../../doc-reviews';
+import { REVIEWERS_MAX, REVIEWER_NAME_MAX, STANDING_ENTRIES_MAX, VISA_VERDICTS, type CircuitState, type VisaStanding, type VisaVerdict } from '../../doc-reviews';
 import type { Timestamp } from '../entities';
 import { idSchema, type ModuleApi } from './common';
 
@@ -46,6 +50,14 @@ export interface DocReviewReviewer {
   givenAt: Timestamp | null;
   /** Cause du dernier changement ; `null` : visa jamais changé. Les causes d'avant sont dans l'historique. */
   changeCause: string | null;
+  /**
+   * Mandat D-288, j4b (D-298) : ce que tenait le relecteur au moment du visa en place (rôles du projet, délégation avec titulaire et
+   * période), relevé au poste d'origine et gardé avec le visa. Absent : visa d'avant ce relevé (ou sans relevé) — l'encart dit alors
+   * le rôle d'aujourd'hui, comme tel.
+   */
+  givenAs?: VisaStanding;
+  /** Mandat D-288, j4b (D-301) : date déclarée d'un visa reçu (AAAA-MM-JJ), à côté de la date d'inscription (`givenAt`). Absent sinon. */
+  receivedOn?: string;
   /** Gestes permis à la personne de l'appel, d'après les gardes (les droits d'écriture sont contrôlés à l'appel). */
   canGive: boolean;
   canInscribe: boolean;
@@ -82,6 +94,19 @@ const verdict = z.enum(VISA_VERDICTS);
 const longText = z.string().max(10_000);
 const dueOn = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 const reviewer = z.strictObject({ accountId: idSchema.nullable(), name: z.string().min(1).max(REVIEWER_NAME_MAX * 4) });
+/** Bornes de transport d'un libellé, d'une clé ou d'un nom du relevé (j4b). */
+const word = z.string().min(1).max(REVIEWER_NAME_MAX * 4);
+/**
+ * Relevé du rôle au moment du visa (mandat D-288, j4b ; D-298), envoyé par l'écran tel qu'il le voit : le service le recalcule au
+ * poste d'origine par la règle unique et refuse un relevé différent ; il voyage tel quel avec l'opération (jamais recalculé au rejeu).
+ * Absent : aucun relevé n'est gardé (le visa se lit alors avec le rôle d'aujourd'hui, dit comme tel).
+ */
+const givenAs = z.strictObject({
+  roles: z.array(z.strictObject({ key: word, label: word })).max(STANDING_ENTRIES_MAX),
+  delegations: z
+    .array(z.strictObject({ roleKey: word, label: word, holder: word, from: dueOn, to: dueOn, asKey: word, asLabel: word }))
+    .max(STANDING_ENTRIES_MAX),
+});
 
 export const docReviewParams = {
   'docReview.list': z.strictObject({ documentId: idSchema }),
@@ -92,9 +117,10 @@ export const docReviewParams = {
     reviewers: z.array(reviewer).max(REVIEWERS_MAX * 5),
     dueOn: dueOn.optional(),
   }),
-  'docReview.giveVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional() }),
-  'docReview.changeVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional(), cause: longText, source: longText.optional() }),
-  'docReview.inscribeVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional(), source: longText }),
+  'docReview.giveVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional(), givenAs: givenAs.optional() }),
+  // j4b : `receivedOn` (date déclarée, visa reçu seulement) et `givenAs` (relevé) : ajouts facultatifs.
+  'docReview.changeVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional(), cause: longText, source: longText.optional(), receivedOn: dueOn.optional(), givenAs: givenAs.optional() }),
+  'docReview.inscribeVisa': z.strictObject({ reviewerId: idSchema, verdict, reason: longText.optional(), source: longText, receivedOn: dueOn.optional(), givenAs: givenAs.optional() }),
   'docReview.close': z.strictObject({ circuitId: idSchema }),
   'docReview.withdraw': z.strictObject({ circuitId: idSchema }),
 };
