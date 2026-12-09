@@ -240,9 +240,8 @@ export function ProjectDossierOpenDialog({ onClose }: { onClose: () => void }) {
 }
 
 /**
- * Action de l'accueil **sans espace ouvert** (poste neuf) : « Ouvrir un dossier exporté… ». Prête pour l'emplacement
- * `welcomeActions` du module « backup » ; la ligne qui la déclare dans `features/backup/index.tsx` est un passage demandé à la
- * coordination (fichier hors attribution de s36a2).
+ * Action de l'accueil **sans espace ouvert** (poste neuf) : « Ouvrir un dossier exporté… ». Déclarée par le module « backup »
+ * dans `welcomeActions` (`features/backup/index.tsx`).
  */
 export function WelcomeDossierOpen() {
   const [open, setOpen] = useState(false);
