@@ -190,6 +190,13 @@ describe('D2 — le type « Réunion » ajouté d’un clic', () => {
     expect(homonymMeetingKind(base)?.label).toBe('réunion');
     expect(addMeetingKind(base)).toEqual({ refused: 'Le type d’élément « réunion » existe déjà : cochez son usage « Réunion » dans « Types d’éléments ».' });
     expect(homonymMeetingKind(sans())).toBeUndefined();
+    // Relance 1, C4 : sans casse ni accents, « Reunion » est aussi un homonyme.
+    for (const libelle of ['Reunion', 'REUNION', ' réunion ']) {
+      const d: Souple = sans();
+      d.objectTypes.push({ key: 'reu', label: libelle, pluralLabel: 'Reunions', refPrefix: 'RE', traits: [], fields: [] });
+      expect(homonymMeetingKind(d)?.label, libelle).toBe(libelle);
+      expect(addMeetingKind(d), libelle).toHaveProperty('refused');
+    }
   });
 });
 
