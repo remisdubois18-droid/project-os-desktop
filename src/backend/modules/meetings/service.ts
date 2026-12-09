@@ -1611,15 +1611,8 @@ export class MeetingService {
       const fingerprint = fingerprintMinutesSource(input, sha256);
       const existing = this.draft(meetingId);
       const how = input.mode === 'transcription' && spoken ? ' — texte parlé repris par point' : input.mode === 'ia' ? ' — section de résumé par une IA, vide' : '';
-      if (replayed && params.mergedSections !== undefined) return this.replayGeneratedMinutes(c, params, meetingType, fingerprint, existing, how);
-      const tooLong = spoken ? spokenTooLong(spoken.characters) : null;
-      if (tooLong) throw new PosError('VALIDATION', tooLong);
-      if (params.expectedRev !== undefined && existing?.rev !== params.expectedRev) {
-        throw new PosError('CONFLICT', 'Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez.', { rev: existing?.rev ?? null, expectedRev: params.expectedRev });
-      }
-      const generated = buildMinutes(input);
       const now = this.s.now();
-      // Base du brouillon, propre au poste : l'écran dit à partir de quel mode il a été préparé.
+      // Base du brouillon, propre au poste : l'écran dit à partir de quel mode il a été préparé (écrite aussi au rejeu, comme avant).
       this.s.db.run(
         `INSERT INTO meeting_minutes_choice (meeting_id, drafted_mode, drafted_spoken, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (meeting_id) DO UPDATE SET drafted_mode = excluded.drafted_mode, drafted_spoken = excluded.drafted_spoken`,
@@ -1629,6 +1622,13 @@ export class MeetingService {
         now,
         this.s.actor.name,
       );
+      if (replayed && params.mergedSections !== undefined) return this.replayGeneratedMinutes(c, params, meetingType, fingerprint, existing, how);
+      const tooLong = spoken ? spokenTooLong(spoken.characters) : null;
+      if (tooLong) throw new PosError('VALIDATION', tooLong);
+      if (params.expectedRev !== undefined && existing?.rev !== params.expectedRev) {
+        throw new PosError('CONFLICT', 'Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez.', { rev: existing?.rev ?? null, expectedRev: params.expectedRev });
+      }
+      const generated = buildMinutes(input);
       // Rejeu d'une opération ancienne (sans texte transporté) : régénération comme avant, jamais une fusion au rejeu.
       const base = existing && !replayed ? this.generatedBase(meetingId) : null;
       let sections: MinutesSection[];
@@ -1696,7 +1696,7 @@ export class MeetingService {
       if (r.choice === 'theirs' && conflict.theirs === null) throw new PosError('VALIDATION', `La réunion ne produit plus la section « ${sec.title} » : gardez-la ou retirez-la.`);
       if (r.choice === 'text' && r.body === undefined) throw new PosError('VALIDATION', `Écrivez le texte de la section « ${sec.title} ».`);
       const text = r.choice === 'mine' ? conflict.mine : r.choice === 'theirs' ? conflict.theirs! : r.body!;
-      out.push({ ...sec, body: text.replace(/\s+$/u, '') });
+      out.push({ ...sec, body: r.choice === 'text' ? text.replace(/\s+$/u, '') : text });
     }
     return out;
   }
@@ -1745,7 +1745,7 @@ export class MeetingService {
     const kept = regeneration.kept.length + regeneration.merged.length;
     const taken = regeneration.taken.length + regeneration.added.length;
     const removed = regeneration.removed.length;
-    const parts = [plural(kept, 'correction gardée', 'corrections gardées'), plural(taken, 'section reprise', 'sections reprises')];
+    const parts = kept + taken + removed === 0 ? ['aucun changement'] : [plural(kept, 'correction gardée', 'corrections gardées'), plural(taken, 'section reprise', 'sections reprises')];
     if (removed > 0) parts.push(plural(removed, 'section retirée', 'sections retirées'));
     this.record(c, 'minutes_generated', `Brouillon régénéré (${meetingType.label}) : ${parts.join(', ')}${how}`, { kept, taken, added: regeneration.added.length, removed });
   }
@@ -1761,7 +1761,11 @@ export class MeetingService {
     const generated = (params.generatedSections ?? params.mergedSections!).map((x) => ({ ...x }));
     const concordant = existing ? existing.rev === params.expectedRev : params.expectedRev === undefined;
     if (!concordant) {
-      if (existing && JSON.stringify(existing.sections) === JSON.stringify(sections)) return existing;
+      if (existing && JSON.stringify(existing.sections) === JSON.stringify(sections)) {
+        // Effet déjà tenu : l'événement écrit à l'origine est reproduit ici (comme `saveMinutesDraft`).
+        this.recordGeneration(c, meetingType, how, null);
+        return existing;
+      }
       throw new PosError('CONFLICT', 'Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez.', { rev: existing?.rev ?? null, expectedRev: params.expectedRev ?? null });
     }
     const base = existing ? this.generatedBase(c.meeting.id) : null;

@@ -323,6 +323,13 @@ describe('rejeu : texte retenu et nouvelle base posés tels quels, jamais une no
     expect(posed.rev).toBe(saved.rev + 1);
     expect(body(posed, 'faits')).toBe('Texte retenu transporté');
 
+    // Révision divergée mais texte déjà présent : effet tenu, l'événement de l'origine est reproduit.
+    const countGen = async () => (await a.call('history.list', { entityId: meetingId })).filter((e) => e.action === 'meetings.minutes_generated').length;
+    const before = await countGen();
+    expect(await sync.capture.replay(op('op-deja-tenue', { expectedRev: saved.rev, mergedSections: transported, generatedSections: generated }))).toMatchObject({ ok: true });
+    expect(await countGen()).toBe(before + 1);
+    expect((await a.call('meetings.get', { meetingId })).minutesDraft!.rev).toBe(posed.rev);
+
     // Révision divergée : refus, rien d'écrit.
     const diverged = await sync.capture.replay(op('op-divergente', { expectedRev: saved.rev, mergedSections: saved.sections, generatedSections: generated }));
     expect(diverged.ok).toBe(false);

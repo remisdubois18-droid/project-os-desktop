@@ -12,7 +12,7 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } fro
 import { clearLocalCopy, readLocalCopy, useRunner, writeLocalCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
 import { MinutesMode } from './MinutesMode';
-import { MinutesRegenerateButton, MinutesRegenerateConflicts, regenerationSummary, regenerationSummaryFor, rememberRegenerationSummary, type RegenerateResolution } from './MinutesRegenerateConflicts';
+import { MinutesRegenerateButton, MinutesRegenerateConflicts, regenerationSummary, regenerationSummaryFor, rememberRegenerationSummary, takeRegenerationFocus, type RegenerateResolution } from './MinutesRegenerateConflicts';
 import { restoreFocus } from '../../components/ui';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
@@ -48,6 +48,10 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
   const [regenStatus, setRegenStatus] = useState<string | null>(() => regenerationSummaryFor(meetingId, draft.rev));
   const regenButton = useRef<HTMLButtonElement>(null);
   const hadConflicts = useRef(false);
+  // Après « Appliquer » réussi, le brouillon est remonté (nouvelle révision) : le focus revient au bouton d'origine.
+  useEffect(() => {
+    if (takeRegenerationFocus(meetingId, draft.rev)) restoreFocus(regenButton.current);
+  }, [meetingId, draft.rev]);
   useEffect(() => {
     if (conflicts) hadConflicts.current = true;
     else if (hadConflicts.current) {
@@ -108,7 +112,7 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
       setBodiesState({});
       setConflicts(null);
       const summary = r.regeneration ? regenerationSummary(r.regeneration) : null;
-      if (summary) rememberRegenerationSummary(meetingId, r.rev, summary);
+      rememberRegenerationSummary(meetingId, r.rev, summary, conflicts !== null);
       setRegenStatus(summary);
       toast.success(summary ? `Brouillon régénéré : ${summary}` : 'Brouillon régénéré à partir de la réunion');
     } else setConflicts(null);
@@ -192,7 +196,7 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
             </p>
           )}
           {conflicts && (
-            <MinutesRegenerateConflicts key={conflicts.rev} conflicts={conflicts.sections} busy={busy} onApply={(res) => void regenerate(res)} onCancel={() => setConflicts(null)} />
+            <MinutesRegenerateConflicts key={`${conflicts.rev}:${conflicts.sections.map((c) => c.key).join(',')}`} conflicts={conflicts.sections} busy={busy} onApply={(res) => void regenerate(res)} onCancel={() => setConflicts(null)} />
           )}
           <div className="meetings-publish-info small" role="status" data-publish-info>
             {last ? (
