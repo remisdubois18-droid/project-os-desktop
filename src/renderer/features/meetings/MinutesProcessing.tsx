@@ -487,7 +487,8 @@ export function MinutesProcessing({ detail }: { detail: MeetingDetail }) {
   const heading = useRef<HTMLHeadingElement>(null);
   // Arrivée depuis le bloc de clôture : le focus va au titre du bloc de suivi.
   useEffect(() => {
-    if (focusFollow.delete(meetingId)) heading.current?.focus();
+    // La demande attend que le bloc soit affiché (lectures arrivées) : jamais consommée par un rendu vide (relance 1, R6).
+    if (heading.current && focusFollow.delete(meetingId)) heading.current.focus();
   });
   if (detail.category !== 'done' || !data.recs || !data.src) return null;
   const built = processingInput(detail, { recs: data.recs, src: data.src, engine: data.engine }, chain, progress, closureTranscriber() !== null);
