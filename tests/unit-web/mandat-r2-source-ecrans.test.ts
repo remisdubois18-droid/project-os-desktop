@@ -1,0 +1,331 @@
+/**
+ * Mandat D-288, tranche r2-source — écrans (rendu statique et règles pures de l'écran ; le parcours complet est prouvé par l'e2e) :
+ * - RD-3a (D-300) : chaque état du bloc « Préparer le compte rendu » (à faire, en cours n %, brouillon en préparation, terminé,
+ *   annulé, échec « Réessayer », interrompu « Relancer », corrections non enregistrées, conflit, service en ligne seul, fournisseur
+ *   absent, lecture seule) ; marque d'une chaîne interrompue relue au retour ; la chaîne d'un clic (transcription, choix « Le texte
+ *   parlé », régénération) et rien sans le clic ;
+ * - RD-3c : source d'une proposition (heure, instant, point, pièce, diapositive, empreinte ; instant jamais inventé), citation de
+ *   l'assistant retrouvée ou non, « Lire le passage » et sa demande au texte parlé. Données fictives.
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { MeetingProposal } from '../../src/core/contracts/api/meetings';
+import { localClock } from '../../src/core/recordings/collection-gaps';
+import {
+  CLOSURE_MARK_PREFIX,
+  closureState,
+  DRAFT_ONLY_LABEL,
+  INTERRUPTED_TEXT,
+  MinutesProcessingView,
+  NO_ENGINE_NOTE,
+  ONLINE_ONLY_NOTE,
+  processingView,
+  resetClosureStates,
+  runClosure,
+  START_LABEL,
+  START_NOTE,
+  TRANSCRIBER_MISSING,
+  type ChainState,
+  type ClosureTranscriber,
+  type ProcessingInput,
+} from '../../src/renderer/features/meetings/MinutesProcessing';
+import { NO_PASSAGE_AT, PASSAGE_NOT_TRANSCRIBED, ProposalSourceLine, proposalSourceView, type SourceData } from '../../src/renderer/features/meetings/ReviewPanel';
+import { pageOfRank, requestPassage, takePassageRequest } from '../../src/renderer/features/meetings/SpokenText';
+import { TranscriptExcerpts } from '../../src/renderer/features/recordings/TranscriptExcerpts';
+
+/* ----------------------------------------------------------------------------------------------- Fenêtre factice */
+
+const store = new Map<string, string>();
+const calls: { method: string; params: unknown }[] = [];
+let answers: Record<string, unknown> = {};
+const win = globalThis as unknown as { window: Record<string, unknown> };
+win.window = {
+  localStorage: {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  },
+  projectOs: {
+    invoke: async (method: string, params: unknown) => {
+      calls.push({ method, params });
+      const a = answers[method];
+      if (a instanceof Error) return { ok: false, error: { code: (a as Error & { code?: string }).code ?? 'INTERNAL', message: a.message, details: (a as Error & { details?: unknown }).details } };
+      return { ok: true, data: typeof a === 'function' ? (a as (p: unknown) => unknown)(params) : a };
+    },
+    on: () => () => undefined,
+  },
+};
+
+beforeEach(() => {
+  store.clear();
+  calls.length = 0;
+  answers = {};
+  resetClosureStates();
+});
+afterEach(() => resetClosureStates());
+
+/* ----------------------------------------------------------------------------------------------- RD-3a : vue du bloc */
+
+const base = (over: Partial<ProcessingInput> = {}): ProcessingInput => ({
+  recording: { fileName: 'capture.webm', seconds: 720, audioDeleted: false, transcriptOnly: false },
+  transcript: null,
+  chain: { phase: 'idle' },
+  progress: null,
+  marks: null,
+  draft: { generatedAt: '2026-12-08T10:45:00.000Z', spoken: false },
+  engine: 'local',
+  editable: true,
+  ...over,
+});
+const text = (v: ReturnType<typeof processingView>, key: string) => v.steps.find((s) => s.key === key)!.text;
+const run = (step: 'transcribing' | 'drafting'): ChainState => ({ phase: 'running', step, recordingId: 'r1' });
+
+describe('RD-3a — bloc « Préparer le compte rendu » : chaque état', () => {
+  it('à faire : un seul geste proposé, rien n’est lancé seul', () => {
+    const v = processingView(base());
+    expect(text(v, 'recording')).toBe('conservé (12 min)');
+    expect(text(v, 'transcription')).toBe('à faire');
+    expect(text(v, 'marks')).toBe('après la transcription');
+    expect(text(v, 'draft')).toBe(`tiré de vos notes à ${localClock('2026-12-08T10:45:00.000Z')}`);
+    expect(v.primary).toEqual({ action: 'start', label: START_LABEL });
+    expect(v.note).toBe(START_NOTE);
+    expect(v.cancel).toBe(false);
+  });
+
+  it('en cours : avancement lu sur le service, annulation offerte ; puis le brouillon en préparation', () => {
+    const v = processingView(base({ chain: run('transcribing'), progress: 42 }));
+    expect(text(v, 'transcription')).toBe('en cours : 42 %');
+    expect(v.steps.find((s) => s.key === 'transcription')!.state).toBe('running');
+    expect(v.primary).toBeNull();
+    expect(v.cancel).toBe(true);
+    const d = processingView(base({ chain: run('drafting'), transcript: { version: 1 } }));
+    expect(text(d, 'transcription')).toBe('faite (version 1)');
+    expect(text(d, 'draft')).toBe('en cours de préparation');
+    expect(d.cancel).toBe(false);
+  });
+
+  it('terminé : repères et brouillon régénéré, corrections gardées, plus aucun geste', () => {
+    const v = processingView(base({ chain: { phase: 'done', at: '2026-12-08T11:02:00.000Z' }, transcript: { version: 1 }, marks: { marked: 3, total: 4, bySession: 3 } }));
+    expect(text(v, 'marks')).toBe('3 points sur 4 ont un repère (3 posés par la séance).');
+    expect(text(v, 'draft')).toBe(`régénéré avec le texte parlé à ${localClock('2026-12-08T11:02:00.000Z')} ; vos corrections enregistrées sont gardées`);
+    expect(v.primary).toBeNull();
+  });
+
+  it('interrompu (application fermée) : « interrompue », « Relancer » ; rien n’est relancé seul', () => {
+    const v = processingView(base({ chain: { phase: 'interrupted', step: 'transcribing', recordingId: 'r1' } }));
+    expect(text(v, 'transcription')).toBe(INTERRUPTED_TEXT);
+    expect(v.primary).toEqual({ action: 'restart', label: 'Relancer' });
+    const d = processingView(base({ chain: { phase: 'interrupted', step: 'drafting', recordingId: 'r1' }, transcript: { version: 1 } }));
+    expect(text(d, 'transcription')).toBe('faite (version 1)');
+    expect(text(d, 'draft')).toBe('interrompu avant la préparation du brouillon');
+    expect(d.primary?.label).toBe('Relancer');
+  });
+
+  it('échec avec son motif : « Réessayer » ; annulation : rien de conservé, le geste reste proposé', () => {
+    const f = processingView(base({ chain: { phase: 'failed', step: 'transcribing', message: 'Le moteur ne répond pas.', advice: 'Réessayez.' } }));
+    expect(text(f, 'transcription')).toBe('échec : Le moteur ne répond pas. Réessayez.');
+    expect(f.primary).toEqual({ action: 'restart', label: 'Réessayer' });
+    const c = processingView(base({ chain: { phase: 'cancelled' } }));
+    expect(text(c, 'transcription')).toBe('annulée : rien n’a été conservé');
+    expect(c.primary).toEqual({ action: 'restart', label: START_LABEL });
+  });
+
+  it('corrections non enregistrées, conflit de régénération : dits, jamais tranchés à la place de la personne', () => {
+    const u = processingView(base({ chain: { phase: 'unsaved' }, transcript: { version: 1 } }));
+    expect(text(u, 'draft')).toContain('enregistrez d’abord vos corrections du brouillon');
+    expect(u.primary?.label).toBe('Relancer');
+    const k = processingView(base({ chain: { phase: 'conflict' }, transcript: { version: 1 } }));
+    expect(text(k, 'draft')).toContain('« Régénérer à partir de la réunion »');
+    expect(k.primary).toBeNull();
+  });
+
+  it('texte déjà là : préparer le brouillon seul ; brouillon déjà tiré du texte parlé : rien', () => {
+    expect(processingView(base({ transcript: { version: 2 } })).primary).toEqual({ action: 'draft', label: DRAFT_ONLY_LABEL });
+    expect(processingView(base({ transcript: { version: 2 }, draft: { generatedAt: '2026-12-08T11:00:00.000Z', spoken: true } })).primary).toBeNull();
+  });
+
+  it('service en ligne seul, fournisseur absent, aucun moteur, son supprimé, lecture seule : aucun clic d’envoi', () => {
+    expect(processingView(base({ engine: 'online_only' }))).toMatchObject({ primary: null, note: ONLINE_ONLY_NOTE });
+    expect(processingView(base({ engine: 'unavailable' }))).toMatchObject({ primary: null, note: TRANSCRIBER_MISSING });
+    expect(processingView(base({ engine: 'none' }))).toMatchObject({ primary: null, note: NO_ENGINE_NOTE });
+    expect(processingView(base({ recording: { fileName: 'c.webm', seconds: 30, audioDeleted: true, transcriptOnly: false } })).primary).toBeNull();
+    expect(processingView(base({ editable: false })).primary).toBeNull();
+  });
+
+  it('rendu : étapes, geste et annulation', () => {
+    const html = renderToStaticMarkup(createElement(MinutesProcessingView, { view: processingView(base({ chain: run('transcribing'), progress: 42 })), onPrimary: () => undefined, onCancel: () => undefined }));
+    expect(html).toContain('Préparer le compte rendu');
+    expect(html).toContain('en cours : 42 %');
+    expect(html).toContain('Annuler la transcription');
+    const idle = renderToStaticMarkup(createElement(MinutesProcessingView, { view: processingView(base()), onPrimary: () => undefined, onCancel: () => undefined }));
+    expect(idle).toContain(`>${START_LABEL}<`);
+    expect(idle).toContain('data-closure-action="start"');
+  });
+});
+
+/* ----------------------------------------------------------------------------------------------- RD-3a : chaîne */
+
+const fakeTranscriber = (outcome: 'done' | 'cancelled' | 'throw', seen: string[] = []): ClosureTranscriber => ({
+  transcribeOnPoste: async (p) => {
+    seen.push(p.recordingId);
+    p.onStage('running');
+    // Pendant la transcription, la marque du poste dit l'étape (relue au retour si l'application se ferme).
+    seen.push(store.get(`${CLOSURE_MARK_PREFIX}m1`) ?? 'sans marque');
+    if (outcome === 'throw') throw new Error('panne');
+    return { kind: outcome };
+  },
+  failureOf: () => ({ message: 'Le moteur du poste a échoué.', advice: 'Réessayez.' }),
+});
+
+describe('RD-3a — la chaîne d’un clic', () => {
+  it('marque d’une chaîne laissée en cours : relue au retour comme « interrompue »', () => {
+    store.set(`${CLOSURE_MARK_PREFIX}m1`, JSON.stringify({ recordingId: 'r1', step: 'transcribing', at: '2026-12-08T11:00:00.000Z' }));
+    expect(closureState('m1')).toEqual({ phase: 'interrupted', step: 'transcribing', recordingId: 'r1' });
+    expect(closureState('m1')).toBe(closureState('m1'));
+    expect(closureState('m2')).toEqual({ phase: 'idle' });
+  });
+
+  it('transcription, choix « Le texte parlé » pour cette réunion, régénération avec la révision lue ; marque effacée', async () => {
+    const seen: string[] = [];
+    answers = {
+      'meetings.minutesSource': { team: false, chosenMode: null, recordings: [{ recordingId: 'r1' }] },
+      'meetings.setMinutesMode': {},
+      'meetings.get': { minutesDraft: { rev: 3 } },
+      'meetings.generateMinutes': { generatedAt: '2026-12-08T11:05:00.000Z' },
+    };
+    const end = await runClosure('m1', 'r1', { transcribe: true, transcriber: fakeTranscriber('done', seen) });
+    expect(end).toEqual({ phase: 'done', at: '2026-12-08T11:05:00.000Z' });
+    expect(seen[0]).toBe('r1');
+    expect(JSON.parse(seen[1]!)).toMatchObject({ recordingId: 'r1', step: 'transcribing' });
+    expect(calls.map((c) => c.method)).toEqual(['meetings.minutesSource', 'meetings.setMinutesMode', 'meetings.get', 'meetings.generateMinutes']);
+    expect(calls[1]!.params).toEqual({ meetingId: 'm1', mode: 'transcription', recordingId: 'r1' });
+    expect(calls[3]!.params).toEqual({ meetingId: 'm1', expectedRev: 3 });
+    expect(store.has(`${CLOSURE_MARK_PREFIX}m1`)).toBe(false);
+  });
+
+  it('choix IA gardé ; choix déjà « texte parlé » : aucun changement de choix', async () => {
+    answers = { 'meetings.minutesSource': { team: false, chosenMode: 'ia', recordings: [] }, 'meetings.get': { minutesDraft: null }, 'meetings.generateMinutes': { generatedAt: '2026-12-08T11:05:00.000Z' } };
+    await runClosure('m1', 'r1', { transcribe: false, transcriber: null });
+    expect(calls.map((c) => c.method)).toEqual(['meetings.minutesSource', 'meetings.get', 'meetings.generateMinutes']);
+    expect(calls[2]!.params).toEqual({ meetingId: 'm1' });
+  });
+
+  it('corrections non enregistrées dans l’écran du brouillon : rien n’est régénéré', async () => {
+    store.set('project-os.meetings.unsaved.minutes:m1', JSON.stringify({ value: '{"participants":"Claire"}', at: '2026-12-08T11:00:00.000Z' }));
+    const s = await runClosure('m1', 'r1', { transcribe: true, transcriber: fakeTranscriber('done') });
+    expect(s).toEqual({ phase: 'unsaved' });
+    expect(calls).toEqual([]);
+  });
+
+  it('annulation, échec, fournisseur absent : rien d’autre n’est appelé', async () => {
+    expect(await runClosure('m1', 'r1', { transcribe: true, transcriber: fakeTranscriber('cancelled') })).toEqual({ phase: 'cancelled' });
+    expect(await runClosure('m1', 'r1', { transcribe: true, transcriber: fakeTranscriber('throw') })).toEqual({ phase: 'failed', step: 'transcribing', message: 'Le moteur du poste a échoué.', advice: 'Réessayez.' });
+    expect(await runClosure('m1', 'r1', { transcribe: true, transcriber: null })).toMatchObject({ phase: 'failed', message: TRANSCRIBER_MISSING });
+    expect(calls).toEqual([]);
+  });
+
+  it('conflit de la régénération (corrections touchées) : « à trancher », sans réponse à la place de la personne', async () => {
+    const conflict = Object.assign(new Error('Conflit'), { code: 'CONFLICT', details: { rev: 3, sections: [{ key: 'participants' }] } });
+    answers = { 'meetings.minutesSource': { team: false, chosenMode: 'transcription', recordings: [] }, 'meetings.get': { minutesDraft: { rev: 3 } }, 'meetings.generateMinutes': conflict };
+    expect(await runClosure('m1', 'r1', { transcribe: false, transcriber: null })).toEqual({ phase: 'conflict' });
+    expect(calls.filter((c) => c.method === 'meetings.generateMinutes')).toHaveLength(1);
+  });
+});
+
+/* ----------------------------------------------------------------------------------------------- RD-3c : source */
+
+const T = (hms: string) => `2026-12-08T${hms}.000Z`;
+const agenda = [{ id: 'a1', title: 'Accueil' }, { id: 'a2', title: 'Budget' }] as never;
+const proposal = (over: Partial<MeetingProposal['proposal']> = {}, mp: Partial<MeetingProposal> = {}): MeetingProposal =>
+  ({
+    proposal: { id: 'p1', sourceKind: 'meeting', createdAt: T('09:07:12'), payload: { title: 'Réviser le budget', fields: {} }, status: 'pending', ...over },
+    agendaId: 'a2',
+    alerts: [],
+    resultItem: null,
+    presented: { attachmentId: 'att-1', fileName: 'COPIL-v2.pdf', sha256: '3f2a1b2c3d4e5f60718293a4', slide: 4 },
+    ...mp,
+  }) as unknown as MeetingProposal;
+const data = (over: Partial<SourceData> = {}): SourceData => ({
+  captures: [{ recordingId: 'r1', startedAt: T('09:00:00'), endedAt: T('10:00:00'), gaps: [{ kind: 'pause', from: T('09:20:00'), to: T('09:25:00'), atMs: 1_200_000 }] }],
+  entries: [],
+  capture: { startedAt: T('09:00:00'), gaps: [] },
+  selectedRecordingId: 'r1',
+  transcript: {
+    version: 2,
+    segments: [
+      { startMs: 420_000, endMs: 430_000, text: 'Le budget révisé est prêt.' },
+      { startMs: 430_000, endMs: 440_000, text: 'Marie Martin enverra le tableau avant vendredi.' },
+    ],
+    excerpts: [],
+  },
+  ...over,
+});
+
+describe('RD-3c — source d’une proposition', () => {
+  it('proposée pendant la projection : heure, instant, point, pièce, diapositive, empreinte ; passage à lire', () => {
+    const v = proposalSourceView(proposal(), { agenda }, data())!;
+    expect(v.sentence).toBe(
+      `Source : proposée à ${localClock(T('09:07:12'))}, à 00:07:12 de l’enregistrement, point « Budget », pendant « COPIL-v2.pdf », diapositive 4 (empreinte 3f2a1b2c3d4e).`,
+    );
+    expect(v.passage).toEqual({ recordingId: 'r1', range: { first: 0, last: 1, startMs: 420_000, endMs: 440_000 } });
+    const html = renderToStaticMarkup(createElement(ProposalSourceLine, { view: v, onReadPassage: () => undefined }));
+    expect(html).toContain('Lire le passage');
+  });
+
+  it('instant jamais inventé : avant la capture, dans une pause ; aucun passage proposé', () => {
+    const before = proposalSourceView(proposal({ createdAt: T('08:55:00') }), { agenda }, data())!;
+    expect(before.sentence).toContain('avant le début de l’enregistrement (instant inconnu)');
+    expect(before.passage).toBeNull();
+    const pause = proposalSourceView(proposal({ createdAt: T('09:22:00') }), { agenda }, data())!;
+    expect(pause.sentence).toContain(`instant inconnu — Propos non recueillis de ${localClock(T('09:20:00'))} à ${localClock(T('09:25:00'))} (pause)`);
+    expect(pause.passage).toBeNull();
+  });
+
+  it('texte absent ou sans passage à l’instant : dit, sans lien', () => {
+    expect(proposalSourceView(proposal(), { agenda }, data({ transcript: null }))!.note).toBe(PASSAGE_NOT_TRANSCRIBED);
+    expect(proposalSourceView(proposal({ createdAt: T('09:15:00') }), { agenda }, data())!.note).toBe(NO_PASSAGE_AT);
+  });
+
+  it('réunion ni enregistrée ni projetée : aucune ligne de source', () => {
+    expect(proposalSourceView(proposal({}, { presented: null }), { agenda }, data({ captures: [] }))).toBeNull();
+  });
+
+  it('pièce lue au journal de séance quand la proposition ne la porte pas', () => {
+    const entries = [{ at: T('09:06:00'), kind: 'slide' as const, agendaId: null, attachmentId: 'att-9', fileName: 'Planning.pdf', sha256: 'abcdef0123456789', slide: 2 }];
+    expect(proposalSourceView(proposal({}, { presented: null }), { agenda }, data({ entries }))!.sentence).toContain('pendant « Planning.pdf », diapositive 2 (empreinte abcdef012345)');
+  });
+
+  it('action extraite par l’assistant : citation retrouvée dans la version citée, ou « passage non retrouvé »', () => {
+    const ai = proposal({ id: 'p9', sourceKind: 'ai', createdAt: T('12:00:00') }, { presented: null, agendaId: null });
+    const found = proposalSourceView(ai, { agenda }, data({ transcript: { ...data().transcript!, excerpts: [{ proposalId: 'p9', excerpt: 'Marie Martin enverra le tableau' }] } }))!;
+    expect(found.sentence).toBe('Source : citation retrouvée de 00:07:10 à 00:07:20 de l’enregistrement (version 2).');
+    expect(found.passage?.range).toEqual({ first: 1, last: 1, startMs: 430_000, endMs: 440_000 });
+    const lost = proposalSourceView(ai, { agenda }, data({ transcript: { ...data().transcript!, excerpts: [{ proposalId: 'p9', excerpt: 'Paul validera le planning' }] } }))!;
+    expect(lost.sentence).toBe('Source : citation de l’assistant — passage non retrouvé dans la version 2 du texte.');
+    expect(lost.passage).toBeNull();
+    expect(proposalSourceView(ai, { agenda }, data())).toBeNull();
+  });
+
+  it('« Lire le passage » : demande d’un seul usage, pour l’enregistrement retenu seulement ; page du passage', () => {
+    requestPassage('m1', 'r1', { first: 250, last: 251, startMs: 1, endMs: 2 });
+    expect(takePassageRequest('m1', 'r2')).toBeNull();
+    requestPassage('m1', 'r1', { first: 250, last: 251, startMs: 1, endMs: 2 });
+    expect(takePassageRequest('m1', 'r1')).toEqual({ first: 250, last: 251, startMs: 1, endMs: 2 });
+    expect(takePassageRequest('m1', 'r1')).toBeNull();
+    expect(pageOfRank(250)).toBe(2);
+    expect(pageOfRank(0)).toBe(0);
+  });
+
+  it('citations sous la transcription : place dans le texte et « Lire le passage », ou « non retrouvé dans la version n »', () => {
+    const segments = data().transcript!.segments.map((s) => ({ ...s, speaker: null }));
+    const excerpts = [
+      { proposalId: 'p1', excerpt: 'enverra le tableau', createdAt: T('12:00:00') },
+      { proposalId: 'p2', excerpt: 'Paul validera', createdAt: T('12:00:00') },
+    ];
+    const html = renderToStaticMarkup(createElement(TranscriptExcerpts, { transcript: { excerpts, deletedAt: null, segments, version: 2 } }));
+    expect(html).toContain('— 00:07:10–00:07:20');
+    expect(html).toContain('Lire le passage');
+    expect(html).toContain('passage non retrouvé dans la version 2');
+  });
+});
