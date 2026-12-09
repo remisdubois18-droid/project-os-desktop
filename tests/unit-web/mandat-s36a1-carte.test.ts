@@ -18,6 +18,7 @@ const PROJECTS = [
   { id: 'p2', name: 'Refonte RH' },
   { id: 'p1', name: 'Intranet' },
   { id: 'p3', name: 'Ancien projet', deletedAt: '2026-11-01T00:00:00.000Z' },
+  { id: 'p4', name: 'Copie reçue', copy: true },
 ];
 const calls: string[] = [];
 
@@ -98,11 +99,12 @@ describe('carte : formulaire', () => {
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Exporter le dossier…<\/button>/);
   });
 
-  it('liste des projets : hors corbeille, par nom', () => {
+  it('liste des projets : hors corbeille et hors copies partielles, par nom', () => {
     right = 'yes';
     const html = card();
     expect(html).toContain('<option value="p1">Intranet</option><option value="p2">Refonte RH</option>');
     expect(html).not.toContain('Ancien projet');
+    expect(html).not.toContain('Copie reçue');
     expect(m.dossierProjectChoices(PROJECTS as never)).toEqual([
       { id: 'p1', name: 'Intranet' },
       { id: 'p2', name: 'Refonte RH' },

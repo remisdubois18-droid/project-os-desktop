@@ -244,8 +244,8 @@ export function instantText(iso: string): string {
   return time ? `${day} ${time} (UTC)` : day;
 }
 
-/** Date d'un visa telle que l'index la donne à `visaLine` (jour seulement, JJ/MM/AAAA). */
-export const visaDate = (iso: string | null): string => (iso ? formatDateFr(iso.slice(0, 10)) || iso : 'date inconnue');
+/** Date d'un visa telle que l'index la donne à `visaLine` : jour UTC, dit comme tel (« 03/12/2026 (UTC) »), comme les autres heures de l'index. */
+export const visaDate = (iso: string | null): string => (iso ? `${formatDateFr(iso.slice(0, 10)) || iso} (UTC)` : 'date inconnue');
 
 /** Phrase d'un relecteur dans l'index : la ligne de visa (`visaLine`), ou « visa attendu ». */
 export function reviewerLine(r: DossierReviewer, team: boolean): string {
@@ -406,7 +406,7 @@ export interface DossierEvent {
 }
 
 /** Colonnes de `journal.csv` (ordre documenté dans `docs/formats/DOSSIER.md`). */
-export const DOSSIER_JOURNAL_HEADER = ['N°', 'Date (UTC)', 'Auteur', 'Genre', 'Action', 'Changements', 'Données', 'Identifiant de l’élément', 'Code de l’action'];
+export const DOSSIER_JOURNAL_HEADER = ['N°', 'Date (UTC)', 'Auteur', 'Genre', 'Élément', 'Action', 'Changements', 'Données', 'Identifiant de l’élément', 'Code de l’action'];
 
 const fmt = (v: unknown): string => (v === null || v === undefined ? '(vide)' : typeof v === 'string' ? v : JSON.stringify(v));
 
@@ -415,12 +415,13 @@ const fmt = (v: unknown): string => (v === null || v === undefined ? '(vide)' : 
  * (`journalActionText`, genre par `kindLabel`). Produit depuis les événements **collectés**, jamais depuis le CSV brut du Journal :
  * une citation neutralisée par la collecte ne réapparaît pas.
  */
-export function dossierJournalCsv(events: readonly DossierEvent[], kindLabel: (kind: string) => string): string {
+export function dossierJournalCsv(events: readonly DossierEvent[], kindLabel: (kind: string) => string, subject: (ev: DossierEvent) => string = () => ''): string {
   const rows = events.map((ev, i) => [
     i + 1,
     ev.at,
     ev.actorName ?? '',
     kindLabel(ev.entityKind),
+    subject(ev),
     journalActionText(ev.action, ev.entityKind, ev.changes),
     ev.changes.map((c) => `${c.field} : ${fmt(c.before)} → ${fmt(c.after)}`).join(' ; '),
     ev.data === null || ev.data === undefined ? '' : JSON.stringify(ev.data),

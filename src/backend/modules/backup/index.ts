@@ -469,6 +469,10 @@ export const backupModule: BackendModule = {
           if (p.plain === true && hasEncryptedExtension(basename(target.path))) {
             throw new PosError('VALIDATION', 'Un dossier en clair ne peut pas porter l’extension d’un fichier chiffré (.posdossier, .posexport, .posbackup) : choisissez par exemple un nom en « .zip ».', { path: target.path });
           }
+          // Un dossier chiffré n'est pas une archive ZIP : un nom « .zip » ferait échouer « Extraire tout » chez le tiers.
+          if (p.password !== undefined && basename(target.path).toLowerCase().endsWith('.zip')) {
+            throw new PosError('VALIDATION', 'Un dossier chiffré ne peut pas porter l’extension « .zip » : il ne s’ouvre pas comme une archive. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
+          }
           const r = await exportProjectDossier({ ctx, s, projectId: p.projectId, target, password: p.password ?? null, ctl });
           if (ctx.app.currentSession === s && !s.isClosed) {
             // Événement d'espace : rien n'est écrit dans l'historique du projet (un projet prêté ne change pas).
