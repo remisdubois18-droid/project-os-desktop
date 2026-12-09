@@ -25,7 +25,8 @@ import { notCarriedText } from '../domain/sharing-text';
 import { plural, stripAccents } from '../domain/text';
 import { PosError } from '../contracts/errors';
 import { formatDateFr } from '../domain/dates';
-import { CIRCUIT_STATE_LABELS, visaLine, type CircuitState, type VisaVerdict } from '../doc-reviews';
+import { CIRCUIT_STATE_LABELS, visaLine, visaStandingText, type CircuitState, type VisaStanding, type VisaVerdict } from '../doc-reviews';
+import { dayOfInstant } from '../domain/obligations';
 import { PRINT_CSP } from '../documents/print-html';
 import { escapeXml } from '../documents/xml';
 import { journalActionText } from '../journal/action-labels';
@@ -184,6 +185,10 @@ export interface DossierReviewer {
   byName: string | null;
   /** Instant ISO du visa. */
   givenAt: string | null;
+  /** Mandat D-288, j4b (D-301) : date déclarée d'un visa reçu. */
+  receivedOn?: string | null;
+  /** Mandat D-288, j4b (D-298) : rôle tenu au moment du visa. */
+  givenAs?: VisaStanding | null;
 }
 
 export interface DossierCircuit {
@@ -258,7 +263,11 @@ export const visaDate = (iso: string | null): string => (iso ? `${formatDateFr(i
 /** Phrase d'un relecteur dans l'index : la ligne de visa (`visaLine`), ou « visa attendu ». */
 export function reviewerLine(r: DossierReviewer, team: boolean): string {
   if (r.verdict === null) return `${r.name} : visa attendu`;
-  return visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.byName ?? 'une personne', date: visaDate(r.givenAt), team });
+  const line = visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.byName ?? 'une personne', date: visaDate(r.givenAt), team });
+  // Rôle au moment du visa et date déclarée (mandat D-288, j4b ; passage de la coordination) : jour d'inscription par le jour
+  // LOCAL, même règle que l'encart des visas.
+  const more = visaStandingText({ givenAs: r.givenAs ?? null, todayLabels: [], receivedOn: r.receivedOn ?? null, inscribedOn: dayOfInstant(r.givenAt) });
+  return more ? `${line} — ${more}` : line;
 }
 
 /** Situation d'un projet prêté, donné ou emprunté (texte de l'index). */

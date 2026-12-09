@@ -228,6 +228,15 @@ le choix reste le vôtre et rien n’est imposé :
   figurent avec la mention « proposée par un assistant » (rien n’est créé sans validation).
 - **Un résumé rédigé par une IA** (facultatif) : ajoute au brouillon une section « Résumé proposé par une IA », vide ; il n’est proposé que si un service d’IA est activé pour les résumés (grisé sinon, avec la raison).
 
+**Après la clôture.** Quand une réunion enregistrée est clôturée, Project OS propose **Transcrire et préparer le brouillon**. Rien
+n’est lancé sans ce clic. Enregistrez d’abord vos corrections en cours. Le clic transcrit le son sur ce poste puis régénère le
+brouillon en gardant vos corrections enregistrées ; si votre choix était « Mes notes », ou si vous n’aviez encore rien choisi, il prend
+« Le texte parlé » pour cette réunion ; un choix « texte parlé » ou IA est gardé. Un brouillon ancien n’est jamais remplacé par ce
+bouton, et rien n’est alors changé, pas même votre choix : utilisez « Régénérer à partir de la réunion », qui vous demande
+confirmation. Le bloc « Préparer le compte rendu » dit où en est chaque étape, et si le brouillon a été préparé avec le texte parlé.
+Si l’application est fermée pendant la transcription, le bloc dit « interrompue » au retour : cliquez sur **Relancer**. Un service en
+ligne n’est jamais appelé par ce bouton : il passe par l’aperçu et votre accord, dans le panneau « Transcription ».
+
 **Où commence chaque point ?** Quand la séance a été enregistrée par le micro de ce poste pendant la Tenue, Project OS
 pose lui-même un **repère de séance** pour chaque point : le moment où vous êtes passé à ce point pour la première fois
 après le début de l’enregistrement (seuls **Suivant** et **Précédent** changent de point ; Page suivante et la
@@ -357,6 +366,12 @@ proposition :
 
 Les doublons possibles entre propositions sont signalés ; accepter demande alors une confirmation (« J’ai vérifié :
 accepter »).
+
+**Source d’une proposition.** Sous chaque proposition, Project OS dit quand et où elle a été faite : l’heure, l’instant dans
+l’enregistrement, le point, et la pièce projetée avec sa diapositive et son empreinte. Un instant qu’il ne peut pas connaître est dit
+tel quel : avant le début de l’enregistrement, pendant une pause, après une interruption. **Lire le passage** ouvre le texte parlé,
+dans « Compte rendu », au passage autour de cet instant. Pour une action extraite par l’assistant, la citation est cherchée dans le
+texte retenu ; sinon « passage non retrouvé ».
 
 ![Propositions examinées](images/c04-examen.webp)
 
