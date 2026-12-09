@@ -14,7 +14,7 @@ import {
   pieceEntryName,
   pieceExtension,
 } from '../../src/core/backup/dossier';
-import { isSafeArchivePath } from '../../src/core/domain/archive-paths';
+import { isSafeArchivePath, portableFileName } from '../../src/core/domain/archive-paths';
 
 const DOCS = [
   { id: 'a', reference: 'DOC-2' },
@@ -85,7 +85,9 @@ describe('nom de fichier proposé', () => {
   it('AAAAMMJJ-<projet>-dossier, .posdossier chiffré, .zip en clair, sans caractère interdit', () => {
     expect(dossierFileName(day, 'Intranet', true)).toBe('20261209-Intranet-dossier.posdossier');
     expect(dossierFileName(day, 'Intranet', false)).toBe('20261209-Intranet-dossier.zip');
-    expect(dossierFileName(day, 'Refonte: site/RH <2027>?', true)).toBe('20261209-Refonte site RH 2027-dossier.posdossier');
+    // Règle unique `portableFileName` : caractère interdit remplacé par « _ », nom réservé évité, longueur bornée.
+    expect(dossierFileName(day, 'Refonte: site/RH <2027>?', true)).toBe(`20261209-${portableFileName('Refonte: site/RH <2027>?', 'projet', 60)}-dossier.posdossier`);
+    expect(dossierFileName(day, 'Refonte: site/RH <2027>?', true)).toBe('20261209-Refonte_ site_RH _2027__-dossier.posdossier');
     expect(dossierFileName(day, '   ', false)).toBe('20261209-projet-dossier.zip');
     expect(dossierFileName(day, 'x'.repeat(200), false).length).toBeLessThanOrEqual(9 + 60 + 12);
   });
