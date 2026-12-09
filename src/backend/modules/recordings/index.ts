@@ -203,6 +203,7 @@ export const recordingsModule: BackendModule = {
       'recordings.meeting': (p) => svc().meeting(p.meetingId),
       'recordings.recordConsent': (p) => svc().recordConsent(p),
       'recordings.importAudio': (p) => svc().importAudio(p),
+      'recordings.importTranscript': (p) => svc().importTranscript(p),
       'recordings.list': (p) => svc().list(p ?? {}),
       'recordings.previewSend': (p) => svc().previewSend(p),
       'recordings.audioData': (p) => svc().audioData(p),

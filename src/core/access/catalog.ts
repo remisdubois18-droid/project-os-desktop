@@ -815,6 +815,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'recordings.sendAllowed': r('Vérifier l’accord d’envoi d’une transcription', 'recordings', moduleEntity('transcriptId')),
   'recordings.recordConsent': w('Consigner l’accord d’enregistrement', 'recordings', item('meetingId')),
   'recordings.importAudio': w('Importer un enregistrement', 'recordings', item('meetingId'), { sources: ['sourcePath'] }),
+  'recordings.importTranscript': w('Importer une transcription', 'recordings', item('meetingId'), { sources: ['sourcePath'] }),
   'recordings.transcribe': w('Transcrire un enregistrement', 'recordings', moduleEntity('recordingId')),
   'recordings.transcriptionProgress': always('Suivre la transcription en cours', 'recordings', 'Suit (ou arrête) une opération déjà autorisée, lancée par ce compte sur ce poste.'),
   'recordings.cancelTranscription': always('Annuler la transcription en cours', 'recordings', 'Suit (ou arrête) une opération déjà autorisée, lancée par ce compte sur ce poste.', 'write'),

@@ -364,4 +364,20 @@ export const recordingsMigrations: Migration[] = [
       db.exec(`ALTER TABLE recording_transcripts ADD COLUMN corrected_from INTEGER;`);
     },
   },
+  {
+    id: 'recordings.0011_sources',
+    description: 'Mandat D-288 (r1-sources) : transcription importée sans son et sa provenance (`recordings`), intervalles non recueillis mesurés (`recording_captures.gaps`)',
+    up(db) {
+      // Tables propres au poste. Ajout seul, colonnes nullables : les lignes existantes gardent leur sens (un son ; aucun
+      // relevé d'intervalle). `source_kind` NULL : un son ; 'transcript' : transcription importée, sans son (`file_path`
+      // vide, aucune copie du fichier source). Provenance en colonnes simples : l'export anonymisé traite le nom saisi.
+      db.exec(`
+        ALTER TABLE recordings ADD COLUMN source_kind TEXT;
+        ALTER TABLE recordings ADD COLUMN source_platform TEXT;
+        ALTER TABLE recordings ADD COLUMN authorized_by TEXT;
+        ALTER TABLE recordings ADD COLUMN authorized_on TEXT;
+        ALTER TABLE recording_captures ADD COLUMN gaps TEXT;
+      `);
+    },
+  },
 ];

@@ -347,6 +347,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'recordings.applyRetention': station(STATION_RECORDING),
   'recordings.recordConsent': station(STATION_RECORDING),
   'recordings.importAudio': station(STATION_RECORDING),
+  'recordings.importTranscript': station(STATION_RECORDING),
   'recordings.transcribe': station(STATION_RECORDING),
   'recordings.correctTranscript': station(STATION_RECORDING),
   'recordings.cancelTranscription': station(STATION_RECORDING),
