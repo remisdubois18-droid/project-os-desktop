@@ -123,8 +123,8 @@ export function ProjectDossierCard({ busy, account, fixed, onRunning }: { busy: 
     <section className="card backup-card" aria-labelledby="backup-dossier" data-testid="backup-dossier">
       <h2 id="backup-dossier">Exporter le dossier d’un projet</h2>
       <p className="muted">
-        Archive à remettre à un auditeur ou à un tiers : documents et toutes leurs versions avec leur pièce, visas, journal du projet et un index lisible
-        sans Project OS.
+        Archive à remettre à un auditeur ou à un tiers : documents et toutes leurs versions avec leur pièce, pièces jointes des cartes et des réunions,
+        visas, journal du projet et un index lisible sans Project OS.
       </p>
       <p className="muted small">
         Le dossier est nominatif : il nomme les personnes du projet et contient les pièces des documents, y compris celles du dossier partagé de

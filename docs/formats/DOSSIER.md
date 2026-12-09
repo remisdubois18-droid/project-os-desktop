@@ -125,7 +125,7 @@ poste ».
 
 ## Relecture dans Project OS (s36a2)
 
-`backup.verifyProjectDossier { path, password?, output? }`, appelable **sans espace ouvert** (écran **Sauvegarde et
+`backup.verifyProjectDossier { path, password?, output?, destination?, overwrite? }`, appelable **sans espace ouvert** (écran **Sauvegarde et
 restauration**, carte **Ouvrir un dossier exporté**) :
 
 1. Le fichier lu n'est jamais un lien (refusé). Enveloppe POSENC : seul le genre `dossier` est lu, avec son mot de passe
@@ -140,9 +140,15 @@ restauration**, carte **Ouvrir un dossier exporté**) :
    (`checkDossierPieces`), soit `archiveSha256` (ou `sha256` pour un dossier de s36a1) : **conforme**, **altérée** (autre empreinte, ou somme de contrôle ou taille fausse dans
    l'archive), **manquante** (entrée absente). Les pièces déjà absentes à l'export (`entry: null`) sont comptées à part ;
    une entrée ni fixe ni attendue est comptée (`unexpected`) et jamais extraite.
-4. Sortie au choix : `{ kind: 'directory', destination }` (dossier inexistant ou vide ; entrées fixes et pièces attendues
-   extraites dans un temporaire exclusif `<destination>.<aléa>.project-os-tmp`, renommé à la fin) ou `{ kind: 'zip',
-   destination, overwrite? }` (dossier chiffré seulement : le texte déchiffré, octet pour octet, écrit par la règle commune
+4. Bornes, avant toute lecture ou écriture (`dossierSizeRefusal`) : `dossier.json` au plus 64 Mo ; total déclaré (entrées
+   fixes et pièces) au plus la borne des sauvegardes (`BACKUP_MAX_TOTAL_BYTES`) ; place libre (`freeSpace`, règle de la
+   restauration) pour la copie plus 16 Mo. Une pièce dont la taille déclarée par l'archive diffère de celle de
+   `dossier.json` est altérée sans être lue. La copie `.zip` est refusée pour une archive qui porte des entrées hors de sa
+   structure, et par-dessus le fichier lu.
+5. Sortie au choix (`output` et `destination` au premier niveau, jamais captés) : `output: 'directory'` (dossier inexistant
+   ou vide ; entrées fixes et pièces attendues extraites dans un temporaire exclusif `<destination>.<aléa>.project-os-tmp`,
+   renommé à la fin) ou `output: 'zip'` avec `overwrite?` (dossier chiffré seulement : le texte déchiffré, octet pour octet,
+   écrit par la règle commune
    des exports). Destination hors de tout espace : l'espace ouvert, et tout dossier qui porte un manifeste d'espace
    (`project-os-workspace.json`) sur son chemin réel. Jamais un lien suivi ; rien de partiel en cas d'erreur ou
    d'annulation.
