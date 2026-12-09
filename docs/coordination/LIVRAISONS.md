@@ -48,12 +48,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE (vague 7) — studio-suites | `session_01FeHsbi6xivnSJxwAK6WeeV` | `claude/mandat-studio-suites` | lancée le 2026-12-09 à 12:23:15Z depuis `1362d06fb` (CH-352 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:32Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
 | MANDAT-AUTONOMIE (vague 7) — r2-seance | `session_01FeHsbmVqE7yTv3hxXC3iUd` | `claude/mandat-r2-seance` | lancée le 2026-12-09 à 12:23:18Z depuis `1362d06fb` (CH-353 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:34Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
 | MANDAT-AUTONOMIE (vague 7) — r3-micro | `session_01FeHsbiv2BrLyHsNwW3QW3z` | `claude/mandat-r3-micro` | lancée le 2026-12-09 à 12:23:20Z depuis `1362d06fb` (CH-354 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:23:41Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
-| MANDAT-AUTONOMIE (vague 7 bis) — j4b | `session_01FeHsbjmxHSXUcZHQZR9y3p` | `claude/mandat-j4b` | lancée le 2026-12-09 à 16:11:50Z depuis `559b783e3` (CH-355 ; LIV-20261209-LANCE-V7B) |
-| MANDAT-AUTONOMIE (vague 7 bis) — decision-motif | `session_01FeHsbiQ1egd39Cam1jZC35` | `claude/mandat-decision-motif` | lancée le 2026-12-09 à 16:11:53Z depuis `559b783e3` (CH-356 ; LIV-20261209-LANCE-V7B) |
-| MANDAT-AUTONOMIE (vague 7 bis) — r2-source | `session_01FeHsbjcsLtZKkMTk6N2FKv` | `claude/mandat-r2-source` | lancée le 2026-12-09 à 16:11:55Z depuis `559b783e3` (CH-357 ; LIV-20261209-LANCE-V7B) |
-| MANDAT-AUTONOMIE (vague 7 bis) — r3-avant | `session_01FeHsbkRgf7YhPCV8RqkkpZ` | `claude/mandat-r3-avant` | lancée le 2026-12-09 à 16:11:58Z depuis `559b783e3` (CH-358 ; LIV-20261209-LANCE-V7B) |
-| MANDAT-AUTONOMIE (vague 7 bis) — s36a2 | `session_01FeHsbi3FjApjLeLqDsVyZr` | `claude/mandat-s36a2` | lancée le 2026-12-09 à 16:12:00Z depuis `559b783e3` (CH-359 ; LIV-20261209-LANCE-V7B) |
-| MANDAT-AUTONOMIE (vague 7 bis) — anon-intervenants | `session_01FeHsbi1xqNgyyCHYYTxjrF` | `claude/mandat-anon-intervenants` | lancée le 2026-12-09 à 16:12:03Z depuis `559b783e3` (CH-360 ; LIV-20261209-LANCE-V7B) |
+| MANDAT-AUTONOMIE (vague 7 bis) — j4b | `session_01FeHsbjmxHSXUcZHQZR9y3p` | `claude/mandat-j4b` | lancée le 2026-12-09 à 16:11:50Z depuis `559b783e3` (CH-355 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:12Z (LIV-20261209-V7B-RELANCES) |
+| MANDAT-AUTONOMIE (vague 7 bis) — decision-motif | `session_01FeHsbiQ1egd39Cam1jZC35` | `claude/mandat-decision-motif` | lancée le 2026-12-09 à 16:11:53Z depuis `559b783e3` (CH-356 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:14Z (LIV-20261209-V7B-RELANCES) |
+| MANDAT-AUTONOMIE (vague 7 bis) — r2-source | `session_01FeHsbjcsLtZKkMTk6N2FKv` | `claude/mandat-r2-source` | lancée le 2026-12-09 à 16:11:55Z depuis `559b783e3` (CH-357 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:15Z (LIV-20261209-V7B-RELANCES) |
+| MANDAT-AUTONOMIE (vague 7 bis) — r3-avant | `session_01FeHsbkRgf7YhPCV8RqkkpZ` | `claude/mandat-r3-avant` | lancée le 2026-12-09 à 16:11:58Z depuis `559b783e3` (CH-358 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:17Z (LIV-20261209-V7B-RELANCES) |
+| MANDAT-AUTONOMIE (vague 7 bis) — s36a2 | `session_01FeHsbi3FjApjLeLqDsVyZr` | `claude/mandat-s36a2` | lancée le 2026-12-09 à 16:12:00Z depuis `559b783e3` (CH-359 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:18Z (LIV-20261209-V7B-RELANCES) |
+| MANDAT-AUTONOMIE (vague 7 bis) — anon-intervenants | `session_01FeHsbi1xqNgyyCHYYTxjrF` | `claude/mandat-anon-intervenants` | lancée le 2026-12-09 à 16:12:03Z depuis `559b783e3` (CH-360 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:20Z (LIV-20261209-V7B-RELANCES) |
 
 ## Registre
 
@@ -2476,3 +2476,15 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
 - Preuve : sessions créées de 16:11:50Z à 16:12:03Z (`session_01FeHsbjmxHSXUcZHQZR9y3p`, `session_01FeHsbiQ1egd39Cam1jZC35`,
   `session_01FeHsbjcsLtZKkMTk6N2FKv`, `session_01FeHsbkRgf7YhPCV8RqkkpZ`, `session_01FeHsbi3FjApjLeLqDsVyZr`,
   `session_01FeHsbi1xqNgyyCHYYTxjrF`), étiquettes `mandat-d288`, `vague-7-bis`. Aucun incident.
+
+2026-12-09 — **LIV-20261209-V7B-RELANCES — Mandat D-288 : moment C de la vague 7 bis, contrat d'interface et six relances**.
+- Relectures indépendantes (lecture seule) des six tranches : toutes « prêtes avec corrections », aucun bloquant ; un point de sécurité
+  (s36a2 : aucune borne de taille avant l'extraction d'un dossier). Premier passage des essais sur l'assemblage `integ-v9`
+  (`11476bd64`) : unitaire 13 échecs, unit-web 3, dont deux défauts de tranche (chemin local non déclaré de
+  `backup.verifyProjectDossier` ; accès direct à l'onglet « Propositions » dans un e2e) ; les autres attendus (passages).
+- Contrat d'interface de la coordination (`23b93ec19`, CH-361) : `meetingTranscriber`, `meetingPreparationPanels`,
+  `projectSheetPanels` (types, registre, fournisseur du moteur du poste) ; aucune exception de frontière.
+- Consignes : `consignes/{j4b,decision-motif,r2-source,r3-avant,s36a2,anon-intervenants}-relance1.md` (`fb7fb17d8`), extensions
+  d'attribution au registre (CH-355, CH-356, CH-358, CH-359).
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : de 18:03:12Z à 18:03:20Z.
+  Aucun incident.
