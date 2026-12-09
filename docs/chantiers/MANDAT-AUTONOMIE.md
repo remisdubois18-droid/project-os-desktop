@@ -365,3 +365,6 @@ Relecture de la coordination (code de `newId` : compteur de 12 bits dans la mêm
 
 ### 2026-12-08 — ch-rd-m : relecture indépendante, D-295, relance 1
 Relecture « prête avec corrections », aucun bloquant dans le code ; effet non dit : le type « Réserve » comptait dans l'avancement. Question au propriétaire : D-295 (« Non, l'action suffit »). Relance 1 avec extension d'attribution (règle unique de l'avancement).
+
+### 2026-12-09 — ch-rd-m : relance 1 intégrée, CH-342
+Relance 1 relue (R1 : prédicat unique `countsInProgress` / `progressTypeFilter` dans `cockpit.ts`, employé par `typeProgress` et le portefeuille ; R2 à R4 : guide, note, `phases.spec`) : conforme à D-295. Assemblage `integ-v6` (`348054414` : mandat, id-mono, ch-rd-m et sa relance) avec les passages de la coordination (`103d1566f`, six essais existants rendus faux par la seule version fournie de plus). Vérification complète : typecheck 0, frontières conformes, aucun chevauchement ; unitaires 11 405, unit-web 5 082, intégration 10 273 réussis ; e2e 388 réussis, 1 ignoré (cas manuel), sur 47 fichiers `mandat-*` et 122 voisins. Fusion dans `claude/mandat-autonomie-cp`.
