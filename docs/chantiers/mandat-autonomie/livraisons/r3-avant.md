@@ -113,7 +113,10 @@ compte rendu), et la console de la Tenue lui rappelle la modalité et le lien. P
   `acces-lecture-seule-regle`) : **1 271 verts, 10 rouges attendus** (passages n° 2, 3, 4), 3 sautés.
 - `npx vitest run tests/unit/` : **11 564 verts, 49 sautés, 7 rouges attendus** (passages n° 2 et 3 ; 786 fichiers).
 - `npx vitest run tests/unit-web/` : **5 208 / 5 208 verts** (516 fichiers).
-- `npx vitest run tests/integration/` : voir « Passe d'intégration complète » ci-dessous.
+- `npx vitest run tests/integration/` (lancée sur `a0a147e66`, 1 083 fichiers) : **10 390 verts, 2 attendus en échec, 81 sautés,
+  4 rouges attendus** : `acces-canaux-reunion` G1 (passage n° 3), `sav-anon-inventaire` ×2 (passage n° 4), `f3b-garde-inventaire`
+  (`meetings.setAccess` non classée : passage n° 9). La reprise d'après la relecture (`d1dbfdc82`) ne touche que le dialogue, un
+  commentaire du contrat et les essais neufs, rejoués à part.
 - e2e (`node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off`) : `mandat-r3-avant-seance`,
   `meetings`, `mandat-l1-b2`, `mandat-b4-dossier-seance`, `mandat-b1-console`, `mandat-r1-public`, `mandat-r2-seance`, `mandat-r3-micro`,
   `scr-seance-compte-rendu`, `meetings-invite`, `meetings-public-screen`, `cr-modele`, `editeur-liens`, `permissions` : **28 / 28 verts**.
@@ -138,6 +141,7 @@ compte rendu), et la console de la Tenue lui rappelle la modalité et le lien. P
 
 ## Commits
 
+Tête poussée : voir le dernier commit de la branche (cette note est commitée en dernier).
 - `c44aa9162…` — étape 1 (RD-1a) : contrat, migration, service (dont le service des notes privées), droits, dialogue, console.
 - `7c34f6836…` — étape 2 (RD-1b) : bloc « Avant la séance ».
 - `fd76e88be…` — étape 3 (RD-2g) : écran des notes privées, ligne d'`export.ts`, essais d'intégration des notes privées.
@@ -232,6 +236,10 @@ Non retenus ici, avec la raison :
 8. **Règle unique de la raison « test du micro indisponible »** : `micTestReason` de `BeforeSession.tsx` reprend les mêmes cas et mots
    que le calcul en ligne de `TranscriptionPanel.tsx` (non exporté, fichier de r3-micro en lecture seule). Passage proposé : exporter
    cette règle depuis `features/recordings` et la lire des deux côtés (avec le passage n° 1).
+
+9. **Garde du projet prêté (F3B)** : `tests/integration/f3b-garde-inventaire.test.ts`, liste `meetings` (l. 71) : ajouter
+   `meetings.setAccess` (écriture répliquée, gardée par `assertContentWritable` comme `meetings.updateNotes`). `savePrivateNotes`,
+   propre au poste, n'y entre pas (comme `logSession`).
 
 ## Phrases du guide pour la coordination
 
