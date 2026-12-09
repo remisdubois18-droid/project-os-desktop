@@ -13,19 +13,22 @@
 
 Avant le COPIL, Claire ouvre la réunion, panneau **Transcription**, étape « Source du son », et clique **Tester le micro** : un voyant
 dit « Micro ouvert pour un test — rien n'est enregistré », une barre montre le niveau du son avec son état écrit (« Bon », « Faible »,
-« Aucun son ») ; le test s'arrête seul au bout de 30 secondes ou sur **Arrêter le test**, et le micro est rendu. Elle démarre ensuite
+« Aucun son ») ; le test s'arrête seul au bout de 30 secondes ou sur **Arrêter le test**, et le micro est libéré. Elle démarre ensuite
 l'enregistrement comme d'habitude, avec l'accord.
 
 ## Lignes couvertes et preuves
 
 | Ligne | Preuve |
 |---|---|
-| RD-1b, partie micro et son : test du micro sans accord, rien d'écrit, 30 s au plus | intégration `mandat-r3-micro` (armé puis désarmé, tables et fichiers identiques, échéance, non renouvelé, fermeture de l'espace) ; e2e `mandat-r3-micro` |
-| Refus pendant une capture (en cours, en pause) ; capture refusée pendant un test ; l'arrêt d'un test ne désarme jamais une capture | intégration ; unit-web (bouton indisponible, raison dite) ; e2e (bouton indisponible pendant la capture) |
-| Projet clôturé ; compte sans droit d'écriture des enregistrements | intégration (FORBIDDEN, micro jamais armé) ; unit-web (raison dite) |
-| Niveau → « bon », « faible », « aucun son » | unit (seuils, bornes, textes) |
-| Écran : voyant, barre avec texte, compte à rebours, arrêt, refus (micro absent, refusé, occupé, débranché), micro rendu à l'arrêt, à l'échéance, au démontage | unit-web (contrôleur avec faux périphériques, vue statique) |
-| Clavier, focus, annonce unique du début et de la fin | e2e (Entrée sur le bouton, focus sur « Arrêter le test » puis retour) ; unit-web (deux annonces seulement) |
+| RD-1b, partie micro et son : test du micro sans accord, ni ligne ni fichier écrits, 30 s au plus | intégration `mandat-r3-micro` (armé puis désarmé, tables et fichiers identiques au départ et à l'arrêt simples, échéance, non renouvelé, fermeture de l'espace) ; e2e `mandat-r3-micro` (aucune capture, aucun accord, Journal et dossier `files/recordings` inchangés) |
+| Refus pendant une capture (en cours, en pause) ; capture refusée par la garde pendant un test ; l'arrêt d'un test ne désarme jamais une capture ; arrêt limité à la réunion du test | intégration |
+| « Tester le micro » indisponible pendant une capture, raison dite | unit-web (rendu statique du panneau Transcription, capture `active` et `paused`) ; e2e |
+| « Démarrer l'enregistrement » indisponible pendant un test, où qu'il soit lancé, raison dite (R1) | unit-web (magasin partagé par deux contrôleurs ; bouton des deux panneaux rendu avec le magasin actif) ; e2e (panneau Transcription, case cochée, aucun accord écrit) |
+| Projet clôturé ; compte sans droit d'écriture des enregistrements ; réunion annulée | intégration (projet clôturé et compte en lecture : FORBIDDEN, micro jamais armé) ; unit-web (raisons dites : projet clôturé, compte sans droit, réunion annulée) |
+| Niveau → « bon », « faible », « aucun son » ; barre en dBFS (R2) | unit (seuils, bornes, textes, conversion dBFS) |
+| Écran : voyant, barre avec texte, compte à rebours, arrêt, refus (micro absent, refusé, occupé, repli fixe, débranché), micro libéré à l'arrêt, à l'échéance, au démontage, démontage pendant le départ | unit-web (contrôleur avec faux périphériques, vue statique) |
+| Changement de réunion pendant un test (R1) | unit-web (contrôleur démonté puis neuf : repos, test arrêté) ; e2e (l'autre réunion s'ouvre au repos, micro libéré) |
+| Clavier, focus, annonce unique du début et de la fin | e2e (Entrée sur le bouton, focus sur « Arrêter le test » puis retour) ; unit-web (deux annonces seulement, au niveau du contrôleur ; le focus n'est pas joué en unit-web, faute de DOM) |
 | Sans test, `getUserMedia` reste refusé (garde inchangée) | e2e (avant le test, après l'arrêt, après le rechargement, après la relance) ; `permissions.spec.ts` rejoué |
 | Pannes : rechargement de la page et relance de l'application au milieu d'un test | e2e |
 | UC-29, UC-31 (préparation de la séance, transcription) | par les lignes ci-dessus |
@@ -42,7 +45,10 @@ l'enregistrement comme d'habitude, avec l'accord.
 3. Bouton indisponible, avec la raison dite : capture en cours ou en pause ; projet clôturé ; réunion annulée ; compte sans droit.
 4. Refus dits : micro refusé par le système, absent, occupé, débranché pendant le test ; refus du service (capture en cours, test
    déjà en cours).
-5. Rien d'autre ne change dans le panneau ; la capture garde son comportement (accord exigé).
+5. « Démarrer l'enregistrement » (panneau Transcription et panneau d'enregistrement) indisponible pendant un test, où qu'il soit
+   lancé, avec « Arrêtez le test du micro avant de démarrer l'enregistrement. » (phrase sous le test, et info-bulle du bouton) (R1).
+6. Barre de niveau en dBFS, de −60 à 0 (R2) : une voix normale la remplit à plus de la moitié.
+7. Rien d'autre ne change dans le panneau ; la capture garde son comportement (accord exigé).
 
 ## Contrat et migration
 
@@ -68,6 +74,8 @@ l'enregistrement comme d'habitude, avec l'accord.
   (`PROFILE_EDIT_METHODS`), `src/backend/modules/sync/recovery-fields.ts` — une entrée chacun.
 - `src/renderer/features/recordings/MicrophoneTest.tsx` (nouveau), `src/renderer/features/recordings/microphone-test.css` (nouvelle).
 - `src/renderer/features/recordings/TranscriptionPanel.tsx` — étape « Source du son ».
+- `src/renderer/features/recordings/MeetingRecordingPanel.tsx` — **bouton « Démarrer l'enregistrement » seulement** (extension
+  d'attribution CH-354, relance 1) : indisponible pendant un test ; import du crochet.
 - Essais : `tests/unit/mandat-r3-micro.test.ts`, `tests/integration/mandat-r3-micro.test.ts`,
   `tests/unit-web/mandat-r3-micro-ecran.test.ts`, `tests/e2e/mandat-r3-micro.spec.ts`.
 - Cette note.
@@ -99,6 +107,7 @@ l'enregistrement comme d'habitude, avec l'accord.
   `recordings-micro`, `c2-transcription` (2), `local-stt`, `audit-audio-interruption` (4), `mandat-r1-sources` (3), `permissions` (3) :
   **15 / 15 verts**, rejoués après la reprise (reconstruction) : **15 / 15 verts**.
 - `npm run typecheck` : propre. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` (statique) : aucun chevauchement.
+- Relance 1 : voir la section « Relance 1 » (résultats sur la tête finale).
 
 ## Mutations (une à la fois, restaurée par `git checkout -- <fichier>`)
 
@@ -129,8 +138,8 @@ Retenus et corrigés (commit de reprise) :
 1. **Important** : pendant un test, « Démarrer l'enregistrement » restait actif ; un clic écrivait l'accord d'enregistrement
    (`ensureConsent`) puis la garde refusait la capture : un accord consigné sans enregistrement. → Le panneau rend le bouton
    indisponible pendant un test (`integrated.ready` à faux) et le dit : « Arrêtez le test du micro avant de démarrer
-   l'enregistrement. » ; e2e : bouton grisé, case cochée, aucun accord écrit. Si un accord est **déjà** en vigueur, le bouton reste
-   actif et la garde refuse le clic (« Une autre capture utilise déjà le micro. »), sans rien écrire (passage n° 7).
+   l'enregistrement. » ; e2e : bouton grisé, case cochée, aucun accord écrit. Depuis la relance 1 (R1), le bouton est aussi
+   indisponible quand un accord est déjà en vigueur, et dans le panneau d'enregistrement lui-même.
 2. Note absente des commits → écrite (ce fichier).
 3. Focus perdu après un départ refusé → rendu au bouton (seulement après un départ, jamais au montage).
 4. Démontage pendant la réponse du service → le micro du système n'est plus demandé ; garde désarmée (essai unit-web neuf).
@@ -146,10 +155,12 @@ conception) ; elle ignore le dossier des réglages du poste, hors de l'espace (l
 ## Choix de la session, à confirmer
 
 1. **Garde du micro inchangée** (lecture de la coordination) : le test arme par identifiant (`armMicrophone(id, 30 000)`).
-   Conséquence : **pendant un test, « Démarrer l'enregistrement » est refusé par la garde** (« Une autre capture utilise déjà le
-   micro. »), sans ligne écrite ; il faut arrêter le test (ou attendre sa fin) avant de capturer. `MeetingRecordingPanel.tsx` est en
-   lecture seule : je n'y ai pas grisé le bouton (passage facultatif n° 7).
-2. **Rien n'est écrit** (lecture de la coordination) : l'état du test est en mémoire (une table faible par garde), jamais en base.
+   Pendant un test, « Démarrer l'enregistrement » est indisponible à l'écran (R1) ; un appel direct de `recordings.startCapture` est
+   refusé par la garde (« Une autre capture utilise déjà le micro. »), sans ligne.
+2. **Rien n'est écrit** (lecture de la coordination) : **ni ligne ni fichier** ; l'état du test est en mémoire (une table faible par
+   garde), jamais en base. Réserve vérifiée par une sonde : un appel `recordings.startCapture` refusé pendant un test laisse un
+   **dossier vide** `files/recordings/<réunion>` (créé par l'écrivain de la capture avant l'armement ; code de la capture, inchangé).
+   Depuis R1, l'écran ne permet plus ce clic.
 3. **Niveau** : RMS d'un bloc de 2 048 échantillons de l'analyseur Web Audio, rafraîchi tous les 100 ms, tenu (montée immédiate,
    retombée de 15 % par pas). Seuils : **< 0,01** (≈ −40 dBFS) « aucun son » ; **0,01 à < 0,05** (≈ −26 dBFS) « faible » ;
    **≥ 0,05** « bon ». Valeurs à qualifier sur un micro réel (Q12).
@@ -161,7 +172,8 @@ conception) ; elle ignore le dossier des réglages du poste, hors de l'espace (l
    est refusé.
 7. **Capture « en cours »** pour le refus : toute ligne `recording_captures` en état `active` ou `paused` de l'espace, quelle que soit
    la réunion (prudent : un seul micro).
-8. **Arrêt** : `stop` ne vérifie pas la réunion ; il ne désarme que le test dont l'identifiant correspond (jamais une capture).
+8. **Arrêt** : `stop` ne désarme que le test dont l'identifiant **et** la réunion correspondent (`service.ts`, `testMicrophone`,
+   branche `stop`) ; jamais une capture ; un arrêt venu d'une autre réunion est sans effet.
 9. **Fermeture de l'espace** : le test en cours est désarmé aussitôt (service sans état libéré avec les autres).
 10. **Rechargement de la page** : le composant rend le micro sur `pagehide` ; à défaut d'appel arrivé, l'échéance de 30 s reste la
     borne.
@@ -185,10 +197,22 @@ Totaux et listes fermées des droits (une méthode d'écriture nouvelle, rubriqu
    pas classée ; tant que le passage n'est pas posé, un compte partiel est refusé (règle par défaut).
 6. `tests/integration/acces-canaux-reunion.test.ts` (inventaire G1, l. 877-991) : `'recordings.testMicrophone': 'recording',` (près
    de `'recordings.startCapture'`, l. 960).
-7. (Facultatif) `src/renderer/features/recordings/MeetingRecordingPanel.tsx` : griser « Démarrer l'enregistrement » pendant un test
-   du micro (aujourd'hui, le clic est refusé par la garde, message dit) ; demande un état partagé entre les deux composants.
-8. `src/core/access/profiles.ts` : les numéros de ligne cités pour `recordings/service.ts` se décalent : base L → **L + 27** pour
-   152 ≤ L ≤ 740, **L + 62** pour L > 740 (ajouts l. 25-26, 154-178 et 768-802). À recaler avec le passage n° 4 de r1-sources.
+7. `src/core/access/profiles.ts` : numéros de ligne cités pour `recordings/service.ts`, décalages sur la tête finale (ajouts l. 25-26,
+   154-178 et 768-803) : base L → **L** pour L ≤ 24 ; **L + 2** pour 25 ≤ L ≤ 151 ; **L + 27** pour 152 ≤ L ≤ 740 ; **L + 63** pour
+   L ≥ 741. Les numéros écrits aujourd'hui dans `profiles.ts` étaient déjà décalés à la base (passage n° 4 de r1-sources) ; valeurs
+   exactes sur ma tête, depuis les débuts relevés à la base : `startCapture` 792-846 → **855-909** ; `appendCapture` 848-887 →
+   **911-950** ; `pauseCapture` 889-905 → **952-968** ; `resumeCapture` 907-925 → **970-988** ; `stopCapture` 961-1011 →
+   **1024-1074** ; `abortCapture` 1013-1020 → **1076-1083**, `endWithoutRecording` 773-785 → **836-848** ; `recoverCapture`
+   1023-1071 → **1086-1134** ; `recordConsent` 1139-1180 → **1202-1243**, `endCapturesOf` 1128-1137 → **1191-1200** ; `importAudio`
+   1184-1240 → **1247-1303** ; `importTranscript` 1248-1323 → **1311-1386** ; `transcribe` 1385-1558 → **1448-1621** ;
+   `correctTranscript` 1702-1745 → **1765-1808** ; `extractActions` 1787-1830 → **1850-1893**. `testMicrophone` : **l. 774-802**
+   (état et `endMicrophoneTest` : l. 154-178). Un essai figé (`equipe-droits-s2c-relecture-2b.test.ts`) cite ces textes : recalage
+   par la coordination.
+8. `src/main/main.ts` (facultatif, limite du rechargement) : à chaque navigation ou perte du rendu de la fenêtre principale
+   (`webContents.on('did-start-navigation')` pour la page elle-même, `'render-process-gone'`), appeler une fonction du backend qui
+   termine le test du micro en cours (`endMicrophoneTest(backend.microphone)` exposée par `BackendApp`, par exemple
+   `backend.endMicrophoneTest()`), pour ne plus dépendre de l'appel `stop` sur `pagehide`. Raison : sans cela, si l'appel n'arrive
+   pas, la garde reste armée jusqu'à 30 s après le départ, sans voyant.
 9. `media-gate.ts` : aucun changement demandé.
 
 ## Phrases du guide pour la coordination
@@ -199,8 +223,8 @@ non recueillis » :
 > **Tester le micro avant la séance.** Dans l'étape **Source du son**, **Tester le micro** ouvre le micro pour 30 secondes au plus,
 > sans accord d'enregistrement : rien n'est enregistré ni gardé, seul le niveau du son est montré. Un voyant « Micro ouvert pour un
 > test — rien n'est enregistré » reste affiché ; la barre de niveau dit « Bon », « Faible » ou « Aucun son ». Le test s'arrête seul au
-> bout de 30 secondes, ou sur **Arrêter le test** ; le micro est alors rendu. Le test est indisponible pendant une capture, et une
-> capture ne démarre pas pendant un test : arrêtez le test d'abord. Si le micro manque ou est refusé par le système, le panneau le
+> bout de 30 secondes, ou sur **Arrêter le test** ; le micro est alors libéré. Le test est indisponible pendant une capture, et
+> **Démarrer l'enregistrement** est indisponible pendant un test : arrêtez le test d'abord. Si le micro manque ou est refusé par le système, le panneau le
 > dit.
 
 ## Questions pour le propriétaire
@@ -213,14 +237,21 @@ Aucune nouvelle. D-304 a tranché la question du test sans accord.
 La raison d'indisponibilité est calculée par l'appelant (même règle que `TranscriptionPanel.tsx` : projet clôturé, réunion annulée,
 capture en cours ou en pause, droit `recordings.testMicrophone`). Le niveau suit `mic-level.ts` (une seule règle). La feuille
 `microphone-test.css` est importée par le composant. Si r3-avant place le test dans le bloc « Avant la séance », retirer l'appel de
-`TranscriptionPanel.tsx` ou le garder : deux instances ne peuvent pas tester en même temps (le service refuse le second).
+`TranscriptionPanel.tsx` ou le garder : deux instances ne peuvent pas tester en même temps (le service refuse le second), et l'état
+du test est unique pour la fenêtre (`useMicrophoneTestActive()`, R1) : tout bouton qui ouvre le micro pour une capture doit le lire,
+avec la phrase `MIC_TEST_BLOCKS_CAPTURE`.
 
 ## Limites
 
 - **Q12** : aucun poste Windows, aucun micro réel, aucun réglage de confidentialité de Windows joué ; faux micro de Chromium sous
   Linux (bips : niveau « Faible » observé) ; seuils à qualifier.
-- Rechargement de la page pendant un test : le micro est rendu par un appel sur `pagehide`, non garanti ; à défaut, la garde reste
-  armée jusqu'à l'échéance (30 secondes au plus, D-304 tenue), sans voyant pendant ce reste. L'e2e l'a vu rendu à chaque passage.
+- **Rechargement de la page au milieu d'un test** : le micro est libéré par un appel `stop` sur `pagehide`, non garanti ; s'il
+  n'arrive pas, la garde reste armée jusqu'à 30 secondes après le départ (D-304 tenue), sans voyant pendant ce reste, et un nouveau
+  test est refusé (« encore N secondes »). L'e2e l'a vu libéré à chaque passage. Passage possible sur `src/main/main.ts` (n° 8).
+- **Fenêtre réduite ou cachée** : Chromium ralentit les minuteries (environ une par seconde) ; l'écran peut fermer le flux jusqu'à
+  ~1 seconde après l'échéance. La garde, elle, refuse toute nouvelle demande dès 30 secondes.
+- **Unit-web sans DOM** (aucune bibliothèque de rendu DOM dans le dépôt, aucune ajoutée) : les effets React (focus, abonnement,
+  remise au repos au changement de réunion) sont joués par l'e2e ; l'unit-web joue le contrôleur, le magasin et le rendu statique.
 - La garde ne coupe pas un flux déjà ouvert : c'est l'écran qui arrête les pistes à 30 secondes (et à l'arrêt, au démontage, au
   rechargement). Un flux obtenu par un code hostile de l'interface pendant un test resterait ouvert ; le risque est le même pour
   une capture (garde inchangée).
