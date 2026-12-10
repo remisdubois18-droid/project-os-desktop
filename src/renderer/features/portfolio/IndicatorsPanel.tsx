@@ -316,7 +316,9 @@ export async function unreadReportProjects(rows: readonly Pick<PortfolioProjectR
 export function editionsUnreadText(names: readonly string[]): string | null {
   if (names.length === 0) return null;
   const which = names.length === 1 ? 'de ce projet' : 'de ces projets';
-  return `Les éditions diffusées des points ne sont pas lues pour ${names.join(', ')} : si un point y a été diffusé, son édition est comptée dans l’« Avancement global » et dans l’avancement ${which}.`;
+  // Cinq noms au plus, puis le nombre des autres : la phrase reste lisible sur un grand portefeuille.
+  const listed = names.length <= 5 ? names.join(', ') : `${names.slice(0, 5).join(', ')} et ${plural(names.length - 5, 'autre projet', 'autres projets')}`;
+  return `Les éditions diffusées des points ne sont pas lues pour ${listed} : si un point y a été diffusé, son édition est comptée dans l’« Avancement global » et dans l’avancement ${which}.`;
 }
 
 export function IndicatorsPanel({
