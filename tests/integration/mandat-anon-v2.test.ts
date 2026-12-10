@@ -206,6 +206,28 @@ describe('anon-v2, étape 1 — intervenants gardés avec le compte rendu', () =
     for (const s of list.slice(0, 3)) expect(s).toMatch(PSEUDO);
   });
 
+  it('brouillon parlé puis régénéré en mode « notes » : la liste est vidée, et aucun nom tiré de la voix ne voyage dans le fichier du projet', async () => {
+    const m = await reunion();
+    await importer(m, vttFile('copil.vtt', VTT_COPIL));
+    await app.call('meetings.generateMinutes', { meetingId: m.meetingId });
+    const db = app.requireSession().db;
+    expect(db.get<{ s: string | null }>('SELECT speakers AS s FROM meeting_minutes_drafts')!.s).toContain('Paul Durand');
+    await app.call('meetings.setMinutesMode', { meetingId: m.meetingId, mode: 'notes' });
+    const draft = await app.call('meetings.generateMinutes', { meetingId: m.meetingId });
+    expect(JSON.stringify(draft.sections)).not.toContain('Paul Durand');
+    // Le brouillon n'est plus protégé comme texte parlé (règle Q-1) : il voyage, donc il ne garde plus la liste.
+    expect(db.get<{ d: number }>('SELECT drafted_spoken AS d FROM meeting_minutes_choice')!.d).toBe(0);
+    expect(db.get<{ s: string | null }>('SELECT speakers AS s FROM meeting_minutes_drafts')!.s).toBeNull();
+    await app.call('meetings.publishMinutes', { meetingId: m.meetingId });
+    expect(db.get<{ s: string | null }>('SELECT speakers AS s FROM meeting_minutes')!.s).toBeNull();
+    const file = join(env.root, 'partenariat.posprojet');
+    const projectId = db.get<{ id: string }>("SELECT id FROM projects WHERE name = 'Partenariat'")!.id;
+    await call('projectfile.build', { projectId, filePath: file, plain: true });
+    const carried = readFileSync(file).toString('utf8');
+    expect(carried).toContain('COPIL du partenaire'); // témoin : fichier en clair, lisible
+    expect(carried).not.toContain('Paul Durand');
+  });
+
   it('compte rendu sans texte parlé (mode « notes ») : aucune liste d’intervenants (colonne vide)', async () => {
     const m = await reunion();
     await app.call('meetings.generateMinutes', { meetingId: m.meetingId });

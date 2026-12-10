@@ -285,10 +285,11 @@ Les deux formes suivent la même règle sur les autres comptes :
   (« 1 », « A »), un nombre, une date, ou un libellé générique d’un outil de réunion (« Intervenant 1 », « Speaker 2 »,
   « Salle », « Hôte », « Invité »). Les intervenants repris par le texte parlé sont gardés avec le brouillon et chaque version
   publiée : ils restent remplacés après la suppression de la transcription par la conservation, et une régénération ajoute
-  les nouveaux intervenants sans retirer les précédents. Limite : un brouillon généré ou une version publiée avant cette mise à
-  jour de Project OS ne garde pas ses intervenants (le brouillon les reçoit à sa prochaine génération) ; une fois la
-  transcription supprimée, un intervenant qui n’est ni un compte ni un participant, et qu’aucun autre brouillon ni aucune
-  autre version ne garde, reste alors écrit en clair dans ce texte.
+  les nouveaux intervenants sans retirer les précédents. Un brouillon régénéré à partir des seules notes, qui ne garde plus
+  rien du texte parlé, ne garde plus cette liste. Limite : un brouillon généré ou une version publiée avant cette mise à
+  jour de Project OS ne garde pas ses intervenants (le brouillon les reçoit s’il est de nouveau généré à partir du texte
+  parlé, tant que la transcription existe) ; une fois la transcription supprimée, un intervenant qui n’est ni un compte ni
+  un participant, et qu’aucun autre brouillon ni aucune autre version ne garde, reste alors écrit en clair dans ce texte.
   Les noms écrits dans les rôles du projet sont aussi remplacés partout où ils sont écrits : le titulaire de chaque rôle, le
   titulaire et les délégataires relevés dans une absence, et le titulaire absent nommé par le rôle tenu au moment d’un visa
   (« par délégation de … »). Les libellés des rôles (« Responsable du budget ») et les dates des absences restent.
