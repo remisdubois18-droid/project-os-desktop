@@ -11,7 +11,9 @@ import type { NativeDocument } from '../../src/core/contracts/api/documents';
 import { formatDateTime } from '../../src/renderer/components/ui';
 import nativeEditorSource from '../../src/renderer/features/documents/NativeEditor.tsx?raw';
 import { DraftBlockEditor } from '../../src/renderer/features/documents/NativeEditor';
-import { NativeReviewNotes, pdfRefusal, runningLabel } from '../../src/renderer/features/documents/NativeReviewNotes';
+import { NativeReviewNotes, NativeReviewResult, NativeReviewSection, pdfRefusal, runningLabel } from '../../src/renderer/features/documents/NativeReviewNotes';
+import documentViewSource from '../../src/renderer/features/documents/DocumentView.tsx?raw';
+import reviewSource from '../../src/renderer/features/documents/NativeReviewNotes.tsx?raw';
 
 /** Réponse de `documents.readNative` pour `writeAnnotatedDocx` (extrait ; la lecture est prouvée par l'intégration). */
 const annotated: Pick<NativeDocument, 'comments' | 'revisions' | 'reviewOmitted' | 'header' | 'footer'> = {
@@ -77,6 +79,20 @@ describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
     expect(pdfRefusal({ header: { ...header, revised: true } })).toMatch(/l’en-tête ou le pied de page porte une révision non acceptée/);
     expect(pdfRefusal({ header, blocks: [{ kind: 'title', text: 'T', links: [] }] })).toBeNull();
     expect(html(annotated)).toMatch(/^<section [^>]*aria-label="Commentaires, révisions, en-tête et pied de page du fichier"/);
+  });
+
+  it('relance 1 (R5) : page du document — section lue à l’ouverture seulement ; liste, rien sans annotation, lecture refusée dite', () => {
+    const closed = visible(renderToStaticMarkup(createElement(NativeReviewSection, { documentId: 'd', versionId: 'v', version: 2, projectId: 'p' })));
+    expect(closed).toContain('Commentaires et révisions (version 2)');
+    expect(closed).toContain('Lire les commentaires et révisions de la version 2');
+    const base: NativeDocument = { documentId: 'd', versionId: 'v', version: 2, latestVersion: 2, fileName: 'cr.docx', title: 'CR', editable: true, refusal: null, blocks: [] };
+    expect(visible(renderToStaticMarkup(createElement(NativeReviewResult, { doc: { ...base, ...annotated } })))).toContain('2 commentaires');
+    expect(visible(renderToStaticMarkup(createElement(NativeReviewResult, { doc: base })))).toBe('Aucun commentaire ni aucune révision dans ce fichier, ni en-tête ou pied de page.');
+    const refused = visible(renderToStaticMarkup(createElement(NativeReviewResult, { doc: { ...base, editable: false, refusal: 'Ce fichier ne peut pas être lu en blocs : partie des commentaires (word/comments.xml) illisible : …' } })));
+    expect(refused).toContain('Commentaires et révisions non lus : Ce fichier ne peut pas être lu en blocs : partie des commentaires');
+    // Branchement : version montrée, intacte, .docx seulement ; lecture par la seule `documents.readNative`.
+    expect(documentViewSource).toContain('{version && version.intact && /\\.docx$/i.test(version.fileName) && <NativeReviewSection documentId={documentId} versionId={version.id}');
+    expect(reviewSource.match(/call\('documents\.[a-zA-Z]+'/g)).toEqual(["call('documents.readNative'"]);
   });
 
   it('l’éditeur montre la liste pour un document Word lisible, en lecture comme en saisie (pas pour une présentation ni un classeur)', () => {
