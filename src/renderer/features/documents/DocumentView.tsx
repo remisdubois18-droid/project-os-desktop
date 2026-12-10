@@ -20,6 +20,8 @@ import { isDiagramFileName } from '../../../core/diagrams';
 import { requestOpenDiagram } from '../../components/diagram/open-request';
 // D-288 (Doc-A, ajout) : point d'entrée de l'éditeur natif d'un document Word (le reste est dans NativeEditor.tsx).
 import { NativeEditor } from './NativeEditor';
+// D-288 (Doc-I, relance 1, R5) : commentaires et révisions de la version montrée, lus à l'ouverture de la section (.docx seulement).
+import { NativeReviewSection } from './NativeReviewNotes';
 /** D-288 (Doc-A, Doc-G) : fichiers lus et modifiés dans Project OS (document Word, présentation, classeur). */
 const NATIVE_EDITABLE = /\.(docx|pptx|xlsx)$/i;
 import { isRedactionMissing } from '../../../core/documents/sources';
@@ -486,6 +488,8 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
           </div>
         )}
       </section>
+
+      {version && version.intact && /\.docx$/i.test(version.fileName) && <NativeReviewSection documentId={documentId} versionId={version.id} version={version.version} projectId={ctx.project.id} />}
 
       <CardComments itemId={d.item.id} projectId={ctx.project.id} deleted={!!d.item.deletedAt} idScope="document" topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
 

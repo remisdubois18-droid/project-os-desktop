@@ -748,6 +748,68 @@ export interface NativeDocument {
   sheets?: NativeSheet[];
   /** D-288 (Doc-G, ajout) — pertes dites avant toute saisie (présentation, classeur). Absent pour un document Word. */
   losses?: string[];
+  /**
+   * D-288 (Doc-I, ajout) — document Word : commentaires de relecture du fichier (`word/comments.xml`), dans l'ordre du document.
+   * Absent si le fichier n'en porte aucun. Lecture seule : Project OS ne les modifie, ne les retire ni ne les ajoute.
+   */
+  comments?: NativeComment[];
+  /**
+   * D-288 (Doc-I, ajout) — document Word : révisions suivies du corps, non acceptées, dans l'ordre du document. Absent si le corps
+   * n'en porte aucune. Un bloc qui porte une révision est verrouillé (motif « révisions ») : Project OS ne l'accepte ni ne la rejette.
+   */
+  revisions?: NativeRevision[];
+  /** D-288 (Doc-I, ajout) — au-delà de `NATIVE_REVIEW_LIMITS.items`, nombre de commentaires et de révisions non listés. Absent sinon. */
+  reviewOmitted?: { comments: number; revisions: number };
+  /** D-288 (Doc-I, ajout) — document Word : en-tête par défaut de la dernière section, en texte. Absent s'il n'y en a pas. */
+  header?: NativeRunningText;
+  /** D-288 (Doc-I, ajout) — document Word : pied de page par défaut de la dernière section, en texte. Absent s'il n'y en a pas. */
+  footer?: NativeRunningText;
+}
+
+/**
+ * D-288 (Doc-I, ajout) — bornes de la lecture des annotations : éléments listés par sorte, caractères d'un texte, d'un passage et
+ * (relance 1) d'un auteur, d'une date ou d'un identifiant (au-delà : « … »).
+ */
+export const NATIVE_REVIEW_LIMITS = { items: 2000, text: 2000, passage: 300, name: 200 } as const;
+
+/** D-288 (Doc-I, ajout) — commentaire de relecture d'un document Word, lu par `documents.readNative`. */
+export interface NativeComment {
+  /** Identifiant du commentaire dans le fichier (`w:id`). */
+  id: string;
+  /** Auteur tel qu'écrit dans le fichier (vide s'il manque). */
+  author: string;
+  /** Date telle qu'écrite dans le fichier (ISO 8601), ou `null`. */
+  date: string | null;
+  /** Texte du commentaire, un paragraphe par ligne (borné). */
+  text: string;
+  /** Passage visé dans le corps (borné) ; vide pour un commentaire posé sur un point. */
+  passage: string;
+  /** Rang dans `blocks` du bloc où commence le passage, ou `null` (commentaire hors du corps). */
+  block: number | null;
+}
+
+/** D-288 (Doc-I, ajout) — révision suivie d'un document Word, lue par `documents.readNative`. */
+export interface NativeRevision {
+  /** Insertion, suppression, déplacement (origine, destination), mise en forme modifiée. */
+  kind: 'insertion' | 'deletion' | 'moveFrom' | 'moveTo' | 'format';
+  author: string;
+  date: string | null;
+  /** Texte inséré, supprimé, déplacé ou remis en forme (borné) ; vide pour une marque de paragraphe ou de ligne sans texte. */
+  text: string;
+  /** Rang dans `blocks` du bloc qui porte la révision (verrouillé), ou `null` (propriétés de section). */
+  block: number | null;
+}
+
+/** D-288 (Doc-I, ajout) — morceau d'une ligne d'en-tête ou de pied : texte, numéro de la page, nombre de pages. */
+export type NativeRunningPiece = { kind: 'text'; text: string } | { kind: 'page' } | { kind: 'pages' };
+
+/** D-288 (Doc-I, ajout) — en-tête ou pied de page d'un document Word, en texte : une ligne par paragraphe non vide (bornées). */
+export interface NativeRunningText {
+  /** Partie du paquet (`word/header1.xml`). */
+  part: string;
+  lines: NativeRunningPiece[][];
+  /** Relance 1 (ajout) : la partie porte une révision non acceptée ; le PDF natif est alors refusé (jamais un état accepté imprimé). */
+  revised?: true;
 }
 
 /**
@@ -1121,6 +1183,8 @@ export const documentsParams = {
    * D-288 (Doc-G, ajout) — une présentation `.pptx` ou un classeur `.xlsx` sans macros se lit aussi : `blocks` vide, `slides` ou
    * `sheets`, et `losses` (pertes dites avant toute saisie). Fichier avec macros, modèle, trop gros ou illisible : `editable: false`
    * avec le motif. La réponse d'un document Word ne change pas.
+   * D-288 (Doc-I, ajout) — document Word : `comments`, `revisions` (et `reviewOmitted`), `header`, `footer`, présents seulement si le
+   * fichier en porte ; lus sans rien écrire. Partie des commentaires, de l'en-tête ou du pied illisible : `editable: false` avec le motif.
    */
   'documents.readNative': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   /**

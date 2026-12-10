@@ -29,12 +29,14 @@ const DOC_E_FLOW = 'tests/integration/mandat-doc-e.test.ts';
  * paragraphes qui portent un commentaire ou une révision sont montrés comme blocs verrouillés avec leur motif
  * (`core/documents/wordml.ts`), jamais acceptés ni refusés (relecture de Doc-E, réserve R3). Chaque mot du détail a son essai
  * dans `DOC_E_FLOW` (réserve R1) : valeur reliée gardée, version concurrente refusée puis reprise, refus au-delà de 16 Mio.
+ * D-288, tranche Doc-I (relance 1, R6) : commentaires et révisions sont aussi listés en lecture seule, et l'en-tête et le pied de page
+ * imprimés par l'export PDF de Project OS ; preuves dans `tests/integration/mandat-doc-i.test.ts` (et l'e2e `mandat-doc-i.spec.ts`).
  */
 const DOCX_EDIT: OperationDeclaration = {
   state: 'covered',
   fidelity: 2,
   proofs: [DOC_E_FLOW],
-  partial: 'Titre, intertitres, champs, paragraphes et tableaux simples ; tout autre contenu reste verrouillé et gardé à l’identique ; commentaires et révisions : montrés verrouillés avec leur motif, ni acceptés ni refusés dans Project OS.',
+  partial: 'Titre, intertitres, champs, paragraphes et tableaux simples ; tout autre contenu reste verrouillé et gardé à l’identique ; commentaires et révisions : montrés verrouillés avec leur motif, ni acceptés ni refusés dans Project OS ; listés en lecture seule (auteur, date, texte, passage visé) ; en-tête et pied de page imprimés par l’export PDF de Project OS.',
   detail: 'la version est lue en blocs dans Project OS, complétée puis enregistrée comme nouvelle version immuable ; la version précédente reste à l’octet, valeurs reliées gardées ; version concurrente refusée avec reprise ; au-delà de 16 Mio, refus expliqué',
 };
 

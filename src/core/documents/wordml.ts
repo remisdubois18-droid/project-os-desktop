@@ -31,6 +31,8 @@ import {
 } from './xml';
 // D-288 (Doc-A, ajout) : lecture et réécriture en blocs pour l'éditeur natif.
 import type { NativeBlock, NativeEditBlock, NativeLink } from '../contracts/api/documents';
+// D-288 (Doc-I, ajout) : commentaires, révisions, en-têtes et pieds lus.
+import { NATIVE_REVIEW_LIMITS, type NativeComment, type NativeRevision, type NativeRunningPiece } from '../contracts/api/documents';
 import { valueKey } from './sources';
 import { nativeBlocksFromMarks, nativeBlockXml, nativeCellParagraphXml, NATIVE_SPACING, type NativeRun, type NativeSegment } from './wordml-build';
 
@@ -1209,7 +1211,10 @@ export function readNativeBody(doc: XmlDocument): NativeBody {
       continue;
     }
     let parsed: NativeParsed;
-    if (c.name === 'w:p') {
+    // D-288 (Doc-I) : un bloc qui porte une révision suivie (même dans les propriétés d'une ligne ou d'une cellule) est verrouillé et
+    // le dit ; elle n'est jamais acceptée ni rejetée par une réécriture.
+    if (hasRevision(c)) parsed = { kind: 'locked', reason: NATIVE_REASONS['w:ins']!, preview: lockedPreview(c) };
+    else if (c.name === 'w:p') {
       const r = readNativeParagraph(c);
       parsed = isRefusal(r) ? { kind: 'locked', reason: r.reason, preview: lockedPreview(c) } : r;
     } else if (c.name === 'w:tbl') {
@@ -1398,4 +1403,279 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
 export function nativeDocumentXml(doc: XmlDocument, base: NativeBody, content: XmlNode[]): string {
   base.body.children = [...content, ...base.tail];
   return serializeXml(doc);
+}
+
+/* ------------------------------------------------------------------ Annotations, en-têtes et pieds (D-288, tranche Doc-I, ajout) */
+
+/** Éléments de révision suivie (WordprocessingML) et leur sorte ; tout autre `…Change` est une mise en forme modifiée. */
+const REVISION_KINDS: Record<string, NativeRevision['kind']> = {
+  'w:ins': 'insertion',
+  'w:del': 'deletion',
+  'w:moveFrom': 'moveFrom',
+  'w:moveTo': 'moveTo',
+  'w:cellIns': 'insertion',
+  'w:cellDel': 'deletion',
+  'w:cellMerge': 'format',
+  'w:numberingChange': 'format',
+};
+const revisionKind = (name: string): NativeRevision['kind'] | undefined => REVISION_KINDS[name] ?? (/^w:[A-Za-z]+Change$/.test(name) ? 'format' : undefined);
+
+/** Vrai si l'élément porte une révision suivie, à n'importe quelle profondeur. */
+function hasRevision(e: XmlElement): boolean {
+  let found = false;
+  walk(e, (x) => {
+    if (found) return false;
+    if (revisionKind(x.name)) found = true;
+    return found ? false : undefined;
+  });
+  return found;
+}
+
+const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}…` : s);
+const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+/**
+ * Texte d'un élément : `w:t` (et `w:delText` si demandé), tabulations en espace, paragraphes séparés par une espace. Relance 1 (R1, C2) :
+ * arrêté dès `max` caractères lus ou `max × 10` éléments parcourus (une révision qui couvre un tableau entier ne le recopie plus).
+ */
+function plainText(e: XmlElement, deleted: boolean, max: number = NATIVE_REVIEW_LIMITS.text + 1): string {
+  let s = '';
+  let budget = max * 10;
+  const visit = (x: XmlElement) => {
+    for (const c of elements(x)) {
+      if (s.length >= max || --budget < 0) return;
+      if (c.name === 'w:t' || (deleted && c.name === 'w:delText')) s += innerText(c);
+      else if (c.name === 'w:tab') s += ' ';
+      else if (c.name === 'w:instrText' || (!deleted && c.name === 'w:delText')) continue;
+      else {
+        visit(c);
+        if (c.name === 'w:p' || c.name === 'w:tc') s += ' ';
+      }
+    }
+  };
+  visit(e);
+  return s.length > max ? s.slice(0, max) : s;
+}
+
+/** Commentaires, révisions et nombre de ceux qui dépassent `NATIVE_REVIEW_LIMITS.items`. */
+export interface DocxReview {
+  comments: NativeComment[];
+  revisions: NativeRevision[];
+  omitted: { comments: number; revisions: number };
+}
+
+/**
+ * Commentaires de relecture (`comments` : partie `word/comments.xml`, ou `null`) et révisions suivies du corps, rattachés au rang
+ * du bloc (`body.blocks`) qui les porte. Passage visé : texte entre `commentRangeStart` et `commentRangeEnd` (texte supprimé
+ * compris, il reste visible dans Word) ; commentaire sans plage : passage vide, bloc du renvoi. Ordre : celui du document ; un
+ * commentaire non rattaché au corps vient à la fin (bloc `null`). Fonction pure, bornée ; rien n'est écrit.
+ */
+export function readDocxReview(body: NativeBody, comments: XmlDocument | null): DocxReview {
+  const revisions: NativeRevision[] = [];
+  let omittedRevisions = 0;
+  const firstBlock = new Map<string, number>();
+  // Relance 1 (R1, C1) : un seul tampon du texte du corps ; chaque plage n'en retient que ses rangs de début et de fin (coût linéaire,
+  // quel que soit le nombre de plages ouvertes). Le passage est découpé à la fin, pour les seuls commentaires listés.
+  const chunks: string[] = [];
+  let length = 0;
+  const rangeStart = new Map<string, number>();
+  const rangeEnd = new Map<string, number>();
+  const append = (t: string) => {
+    chunks.push(t);
+    length += t.length;
+  };
+  const visit = (e: XmlElement, parent: XmlElement | null, grand: XmlElement | null, block: number | null) => {
+    const kind = revisionKind(e.name);
+    if (kind) {
+      if (revisions.length >= NATIVE_REVIEW_LIMITS.items) omittedRevisions++;
+      else {
+        // Marque (propriétés d'un paragraphe, d'une ligne, d'une cellule) : le texte est celui de ce qu'elle marque, sauf la marque
+        // de paragraphe insérée ou supprimée, sans texte propre. Mise en forme modifiée : texte de l'élément remis en forme.
+        const mark = parent !== null && /Pr$/.test(parent.name);
+        const target = kind === 'format' ? grand : mark && (parent!.name === 'w:trPr' || parent!.name === 'w:tcPr') ? grand : mark ? null : e;
+        const text = target ? oneLine(plainText(target, kind === 'deletion' || kind === 'moveFrom')) : '';
+        const date = attr(e, 'w:date');
+        revisions.push({ kind, author: clip(attr(e, 'w:author') ?? '', NATIVE_REVIEW_LIMITS.name), date: date === undefined ? null : clip(date, NATIVE_REVIEW_LIMITS.name), text: clip(text, NATIVE_REVIEW_LIMITS.text), block });
+      }
+    }
+    if (e.name === 'w:commentRangeStart' || e.name === 'w:commentReference') {
+      const id = attr(e, 'w:id') ?? '';
+      if (!firstBlock.has(id) && block !== null) firstBlock.set(id, block);
+      if (e.name === 'w:commentRangeStart' && !rangeStart.has(id)) rangeStart.set(id, length);
+    } else if (e.name === 'w:commentRangeEnd') {
+      const id = attr(e, 'w:id') ?? '';
+      if (rangeStart.has(id) && !rangeEnd.has(id)) rangeEnd.set(id, length);
+    }
+    else if (e.name === 'w:t' || e.name === 'w:delText') append(innerText(e));
+    else if (e.name === 'w:tab') append(' ');
+    // Contenu de remplacement (`mc:Fallback`) : même zone de texte écrite une seconde fois par Word ; lu une seule fois.
+    for (const c of elements(e)) if (c.name !== 'mc:Fallback') visit(c, e, parent, block);
+    if (e.name === 'w:p') append(' ');
+  };
+  body.blocks.forEach((b, i) => {
+    for (const n of b.nodes) if (n.type === 'element') visit(n, null, null, i);
+  });
+  for (const n of body.tail) if (n.type === 'element') visit(n, null, null, null);
+  const bodyText = chunks.join('');
+  const passageOf = (id: string) => {
+    const from = rangeStart.get(id);
+    if (from === undefined) return '';
+    const to = Math.min(rangeEnd.get(id) ?? bodyText.length, from + NATIVE_REVIEW_LIMITS.passage * 4);
+    return bodyText.slice(from, to);
+  };
+
+  const listed: NativeComment[] = [];
+  let omittedComments = 0;
+  if (comments) {
+    const root = rootElement(comments);
+    if (root.name === 'w:comments') {
+      const all = elements(root, 'w:comment').map((c, order) => ({ c, order, id: attr(c, 'w:id') ?? '' }));
+      const rank = (x: { id: string; order: number }) => firstBlock.get(x.id) ?? Number.MAX_SAFE_INTEGER;
+      all.sort((a, b) => rank(a) - rank(b) || a.order - b.order);
+      for (const { c, id } of all) {
+        if (listed.length >= NATIVE_REVIEW_LIMITS.items) {
+          omittedComments++;
+          continue;
+        }
+        const text = paragraphsOf(c)
+          .map((p) => paragraphTextWithControls(p).trim())
+          .filter((t) => t !== '')
+          .join('\n');
+        const date = attr(c, 'w:date');
+        listed.push({
+          id: clip(id, NATIVE_REVIEW_LIMITS.name),
+          author: clip(attr(c, 'w:author') ?? '', NATIVE_REVIEW_LIMITS.name),
+          date: date === undefined ? null : clip(date, NATIVE_REVIEW_LIMITS.name),
+          text: clip(text, NATIVE_REVIEW_LIMITS.text),
+          passage: clip(oneLine(passageOf(id)), NATIVE_REVIEW_LIMITS.passage),
+          block: firstBlock.get(id) ?? null,
+        });
+      }
+    }
+  }
+  return { comments: listed, revisions, omitted: { comments: omittedComments, revisions: omittedRevisions } };
+}
+
+/**
+ * Identifiants de relation (`r:id`) de l'en-tête et du pied « par défaut » de la dernière section (propriétés de section du corps).
+ * Les en-têtes « première page » et « pages paires » ne sont pas lus (limite dite).
+ */
+export function runningReferences(body: NativeBody): { header: string | null; footer: string | null } {
+  const sect = [...body.tail].reverse().find((n): n is XmlElement => n.type === 'element' && n.name === 'w:sectPr');
+  const pick = (name: string) => {
+    if (!sect) return null;
+    const ref = elements(sect, name).find((x) => (attr(x, 'w:type') ?? 'default') === 'default');
+    return ref ? (attr(ref, 'r:id') ?? null) : null;
+  };
+  return { header: pick('w:headerReference'), footer: pick('w:footerReference') };
+}
+
+/** Vrai si une partie (en-tête, pied) porte une révision suivie : son texte imprimé ne serait pas fidèle (révision non acceptée). */
+export function partHasRevision(doc: XmlDocument): boolean {
+  return hasRevision(rootElement(doc));
+}
+
+/**
+ * Bornes d'un en-tête ou d'un pied lu, égales à celles de l'impression (`PRINT_RUNNING_LIMITS`) : au-delà, texte coupé avec « … » (la
+ * dernière ligne lue porte « … » s'il en reste) ; champs imbriqués au-delà de `fieldDepth` : partie refusée (`VALIDATION`).
+ */
+export const RUNNING_LIMITS = { lines: 5, chars: 200, fieldDepth: 32 } as const;
+
+/** Champ PAGE → numéro de la page ; NUMPAGES ou SECTIONPAGES → nombre de pages ; autre champ : son résultat en cache. */
+function fieldPiece(instr: string): NativeRunningPiece | null {
+  const code = instr.trim().split(/\s+/)[0]?.toUpperCase() ?? '';
+  return code === 'PAGE' ? { kind: 'page' } : code === 'NUMPAGES' || code === 'SECTIONPAGES' ? { kind: 'pages' } : null;
+}
+
+/**
+ * Lignes d'un en-tête ou d'un pied de page (`w:hdr`, `w:ftr`) : une par paragraphe non vide (tableaux compris), texte des valeurs
+ * rendues (contrôles de contenu), champs de numéro de page lus comme tels (résultat en cache ignoré), autres champs par leur
+ * résultat ; texte supprimé en révision, images et objets ignorés. Fonction pure, bornée (`RUNNING_LIMITS`).
+ */
+export function readRunningText(doc: XmlDocument): NativeRunningPiece[][] {
+  const root = rootElement(doc);
+  if (root.name !== 'w:hdr' && root.name !== 'w:ftr') return [];
+  const lines: NativeRunningPiece[][] = [];
+  let more = false;
+  for (const p of paragraphsOf(root)) {
+    const line: NativeRunningPiece[] = [];
+    // Caractères de la ligne : texte, plus un par numéro de page (une suite de champs reste bornée).
+    let chars = 0;
+    const text = (t: string) => {
+      if (t === '' || chars >= RUNNING_LIMITS.chars) return;
+      const room = RUNNING_LIMITS.chars - chars;
+      // Coupe dite par « … », comptée dans la borne : la ligne tient dans `RUNNING_LIMITS.chars`, l'impression ne la recoupe pas.
+      const kept = t.length > room ? `${t.slice(0, room - 1)}…` : t;
+      chars += kept.length;
+      const last = line[line.length - 1];
+      if (last && last.kind === 'text') last.text += kept;
+      else line.push({ kind: 'text', text: kept });
+    };
+    const piece = (x: NativeRunningPiece) => {
+      if (chars >= RUNNING_LIMITS.chars) return;
+      chars += 1;
+      line.push(x);
+    };
+    // Champs complexes : pile (instruction lue, résultat montré ou remplacé par un numéro). Relance 1 (R1, C3) : `hiding` compte les
+    // champs qui cachent leur contenu (instruction en cours, ou numéro de page à la place du résultat), tenu à jour à chaque marque ;
+    // profondeur bornée.
+    const fields: { instr: string; phase: 'instr' | 'result'; piece: NativeRunningPiece | null }[] = [];
+    let hiding = 0;
+    const close = (f: (typeof fields)[number]) => {
+      f.phase = 'result';
+      f.piece = fieldPiece(f.instr);
+      if (f.piece === null) hiding--;
+      else if (hiding === 1) piece(f.piece);
+    };
+    const visit = (e: XmlElement) => {
+      for (const c of elements(e)) {
+        if (c.name === 'mc:Fallback' || c.name === 'w:pPr' || c.name === 'w:rPr' || c.name === 'w:sdtPr' || c.name === 'w:del' || c.name === 'w:moveFrom' || c.name === 'w:drawing' || c.name === 'w:pict' || c.name === 'w:object') continue;
+        if (c.name === 'w:fldSimple') {
+          const simple = fieldPiece(attr(c, 'w:instr') ?? '');
+          if (simple) {
+            if (hiding === 0) piece(simple);
+          } else visit(c);
+        } else if (c.name === 'w:fldChar') {
+          const type = attr(c, 'w:fldCharType');
+          if (type === 'begin') {
+            if (fields.length >= RUNNING_LIMITS.fieldDepth) throw new PosError('VALIDATION', `champs imbriqués sur plus de ${RUNNING_LIMITS.fieldDepth} niveaux (fichier anormal ou fabriqué)`);
+            fields.push({ instr: '', phase: 'instr', piece: null });
+            hiding++;
+          } else if (type === 'separate' || type === 'end') {
+            const f = fields[fields.length - 1];
+            if (f && f.phase === 'instr') close(f);
+            if (type === 'end' && f) {
+              fields.pop();
+              if (f.piece !== null) hiding--;
+            }
+          }
+        } else if (c.name === 'w:instrText') {
+          const f = fields[fields.length - 1];
+          if (f && f.phase === 'instr' && f.instr.length < 1000) f.instr += innerText(c);
+        } else if (c.name === 'w:t') {
+          if (hiding === 0) text(innerText(c));
+        } else if (c.name === 'w:br' || c.name === 'w:cr') {
+          if (hiding === 0) text(' ');
+        } else if (c.name === 'w:tab' || c.name === 'w:ptab') {
+          if (hiding === 0) text('\t');
+        } else if (c.name === 'w:p' || c.name === 'w:tbl') continue;
+        else visit(c);
+      }
+    };
+    visit(p);
+    if (!line.some((x) => x.kind !== 'text' || x.text.trim() !== '')) continue;
+    if (lines.length >= RUNNING_LIMITS.lines) {
+      more = true;
+      break;
+    }
+    lines.push(line);
+  }
+  // Lignes au-delà de la borne : la dernière ligne lue le dit par « … » (jamais une coupe muette).
+  const last = lines[lines.length - 1];
+  if (more && last) {
+    const end = last[last.length - 1];
+    if (end && end.kind === 'text') end.text = end.text.length >= RUNNING_LIMITS.chars ? end.text : `${end.text} …`;
+    else last.push({ kind: 'text', text: ' …' });
+  }
+  return lines;
 }
