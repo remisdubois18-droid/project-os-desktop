@@ -11,7 +11,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
@@ -104,10 +104,12 @@ test('la cause : un rendu pendant le focus en attente de T-4 ne reprend pas le f
   await expect(live(page)).toHaveText(/T-2 passe à « En cours »/);
   await expect(card(page, 'T-2')).toBeFocused();
   expect(await stateOf(page, t4.id)).toBe('a_faire');
-  // T-2 passe à « Bloquée » (passage prévu : « Bloquer »).
+  // T-2 passe à « Bloquée » (passage prévu : « Bloquer »), une fois la liste rechargée (sinon la touche part de l'ancien ordre et le verrou l'écarte).
+  await expect.poll(() => cardsIn(page, 'En cours')).toEqual(['T-2']);
   await page.keyboard.press('Alt+ArrowRight');
   await expect.poll(() => stateOf(page, t2.id)).toBe('bloquee');
   await expect(card(page, 'T-2')).toBeFocused();
+  await expect.poll(() => cardsIn(page, 'Bloquée')).toEqual(['T-2']);
 
   // Panne : rangement de T-4, focus sur T-2, rendu, puis un passage que la méthode refuse (« Bloquée » → « Terminée »).
   await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-1', 'T-4', 'T-3']);
@@ -124,5 +126,41 @@ test('la cause : un rendu pendant le focus en attente de T-4 ne reprend pas le f
   expect(await stateOf(page, t2.id)).toBe('bloquee');
   expect(await stateOf(page, t4.id)).toBe('a_faire');
   await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-4', 'T-1', 'T-3']);
+  await app.close();
+});
+
+test('changement de colonne : Claire choisit une autre carte avant le retour de l’écriture ; le focus reste sur son choix', async () => {
+  test.setTimeout(180_000);
+  const { app, page, t2, t3, t4 } = await prepare(sandbox());
+  // L'écriture du passage est retenue sur le canal du pont, côté processus principal : son retour arrive après le choix d'une autre carte,
+  // comme sous charge (même procédé que `mandat-l3-5-point`).
+  await app.evaluate(({ ipcMain }, channel) => {
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers;
+    const original = handlers.get(channel);
+    if (!original) throw new Error('canal du pont introuvable');
+    const g = globalThis as unknown as { __release?: () => void };
+    const gate = new Promise<void>((resolve) => (g.__release = resolve));
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, async (event, payload: { method?: string }) => {
+      if (payload?.method === 'items.transition') await gate;
+      return original(event, payload);
+    });
+  }, IPC_INVOKE_CHANNEL);
+  await card(page, 'T-4').focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await card(page, 'T-2').focus();
+  expect(await stateOf(page, t4.id)).toBe('a_faire');
+  await app.evaluate(() => (globalThis as unknown as { __release: () => void }).__release());
+  await expect.poll(() => stateOf(page, t4.id)).toBe('en_cours');
+  await expect.poll(() => cardsIn(page, 'En cours')).toEqual(['T-4']);
+  await expect(live(page)).toHaveText(/T-4 passe à « En cours »/);
+  await rerender(page, t3, 'Ancienne bannière (à retirer)');
+  // Avant la correction : le retour de l'écriture reposait le focus en attente sur T-4, et le rendu suivant le lui rendait.
+  expect(await focusedRef(page)).toBe('T-2');
+  await expect(card(page, 'T-2')).toBeFocused();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect.poll(() => stateOf(page, t2.id)).toBe('en_cours');
+  await expect.poll(() => cardsIn(page, 'En cours')).toEqual(['T-4', 'T-2']);
+  await expect(card(page, 'T-2')).toBeFocused();
   await app.close();
 });
