@@ -218,7 +218,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     askLimit: (sentence) => guard.ask(sentence),
     // « statut atteint » et « carte déplacée » sont publiés une fois chacun par `use-status-follow.ts`, après les écritures (T12a).
     onDone: (itemId) => {
-      if (byKeyboard.current) pendingFocus.current = { id: itemId, until: Date.now() + 2500 };
+      if (byKeyboard.current) claimFocus(itemId);
     },
     onClosed: (itemId) => focusCardSoon(itemId),
   });
@@ -287,6 +287,18 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if ((menus.renaming !== null && (moveLocked || !menuRights.rename)) || (menus.topFor !== null && (moveLocked || !menuRights.create))) menus.closeAll();
   });
   const pendingFocus = useRef<{ id: string; until: number } | null>(null);
+  /**
+   * kanban-focus (CH-363) : au retour d'une écriture, le focus en attente n'est reposé sur la carte du geste que si la personne n'a pas
+   * choisi une autre carte entre-temps (sinon le prochain rendu lui reprendrait ce choix, et la touche suivante partirait de l'ancienne carte).
+   */
+  const claimFocus = (id: string) => {
+    const chosen = document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('.kanban-card') : null;
+    if (chosen && chosen.dataset.itemId !== id) {
+      if (pendingFocus.current?.id === id) pendingFocus.current = null;
+      return;
+    }
+    pendingFocus.current = { id, until: Date.now() + 2500 };
+  };
   // Une touche est ignorée tant que l'écriture de la précédente n'est pas revenue dans la liste (sinon elle partirait de l'ancien ordre).
   const keyLock = useRef<{ items: Item[]; until: number } | null>(null);
   // Dernier geste : au clavier, le focus est rendu à la carte même quand une fenêtre (commentaire, justification) s'est intercalée.
@@ -535,7 +547,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       statusDrop.dismiss(); // l3-6 : un panneau de refus d'une autre carte n'a plus lieu d'être
       toast.success(`${item.ref} → ${to.label}`);
       say(announce, limitNote(to, item.id));
-      if (byKeyboard.current) pendingFocus.current = { id: item.id, until: Date.now() + 2500 };
+      if (byKeyboard.current) claimFocus(item.id);
       return true;
     } catch (e) {
       const err = toApiError(e);
