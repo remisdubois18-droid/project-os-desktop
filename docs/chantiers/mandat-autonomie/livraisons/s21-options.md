@@ -210,7 +210,7 @@ Rejoués après la relance :
 - fichiers `mandat-s21-options` : unitaire 16/16, unit-web 14/14, intégration 4/4 ;
 - voisins et essais touchés par R1 (`changements-*`, `mandat-x-d*`, `changes*`, `*recommand*`, `*module-blocks*`, `bao12*`) : unitaire 13
   fichiers, 154 essais ; unit-web 7 fichiers, 76 essais ; intégration 14 fichiers, 81 essais — tous verts ;
-- `tests/unit/` complet : RESULTAT_UNIT2 ;
+- `tests/unit/` complet, sur la tête finale : 789 fichiers réussis, 2 ignorés ; 11 651 essais réussis, 49 ignorés ;
 - produit reconstruit, e2e `mandat-s21-options`, `changements-report-planning`, `changements-report-budget`, `mandat-x-d2-economie`,
   `bao12-raci` : 7 réussis ;
 - `npm run typecheck` sans erreur ; `npm run lint:boundaries` conforme ; `npm run lint:overlaps` (statique) : aucun chevauchement ;
