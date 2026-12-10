@@ -190,7 +190,18 @@ describe('relance 1 (R1) : l’exemple recommandé des parties prenantes couvre 
     const after = withRecommendedStakeholders(phasesMethod);
     expect(resolveStakeholdersConfig(after).config!.raci).toEqual({ activityTypes: ['livrable', 'action', 'changement'] });
     expect(recommendedStakeholderAdditions(phasesMethod)).toContain('matrice RACI sur « Livrables », « Actions », « Demandes de changement »');
-    // L'exemple ne règle que les lignes : aucune lettre, aucun approbateur inventé.
-    expect(JSON.stringify(after.modules)).not.toContain('raci_a');
+    // L'exemple ne règle que les lignes : sur un projet qui suit la méthode, la matrice réelle a une ligne pour la demande, sans aucune lettre,
+    // et la comparaison dit « Aucun « A » » plutôt qu'un approbateur inventé.
+    const { computeRaciMatrix } = await import('../../src/core/stakeholders');
+    const el = (id: string, typeKey: string, state: string) => ({ id, ref: id.toUpperCase(), title: id, typeKey, state, fields: {}, rev: 1, deletedAt: null }) as never;
+    const items = [el('c1', 'changement', 'demandee'), el('pp1', 'partie_prenante', 'identifiee')];
+    const matrix = computeRaciMatrix(after, resolveStakeholdersConfig(after).config!, items, [], { scope: 'all' });
+    const row = matrix.rows.find((r) => r.activity.id === 'c1')!;
+    expect(row.cells.map((c) => c.letters)).toEqual([[]]);
+    expect(row.empty).toBe(true);
+    // Code de l'écran chargé à l'exécution (`tsconfig.node.json` n'a pas les types du DOM), comme l'essai d'intégration.
+    const REPORT = '../../src/renderer/features/changes/report';
+    const { approverOf } = (await import(REPORT)) as { approverOf: (...a: unknown[]) => unknown };
+    expect(approverOf(after, items, [], { id: 'c1', typeKey: 'changement' })).toEqual({ kind: 'none' });
   });
 });
