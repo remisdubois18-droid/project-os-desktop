@@ -118,6 +118,27 @@ test('atelier : depuis la synthèse d’un sondage de la réunion, proposer une 
   await lowDialog.getByRole('button', { name: 'Ne rien proposer' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await propositions(page, projectId)).toHaveLength(1);
+
+  // 8. Sondage nominatif rendu par le serveur, réponses sous les noms des présents : la synthèse et l'extrait ne portent aucun nom.
+  const named = await api<SurveyLite>(page, 'survey.create', { projectId, mode: 'named', questionnaire: { ...fromTemplate('satisfaction'), title: 'Retour nominatif' }, meetingId });
+  const namedOpen = await api<SurveyLite>(page, 'survey.open', { id: named.id, rev: named.rev });
+  await api(page, 'survey.answer', { surveyId: named.id, respondentName: PRESENTS[0], answers: { note: 5, commentaire: 'REPERE-NOMINATIF-8' } });
+  await api(page, 'survey.answer', { surveyId: named.id, respondentName: PRESENTS[1], answers: { note: 3, commentaire: 'Autre avis' } });
+  await api(page, 'survey.close', { id: named.id, rev: namedOpen.rev });
+  const namedCard = panel.locator(`[data-survey-meeting-item="${named.id}"]`);
+  await expect(namedCard).toHaveAttribute('data-survey-state', 'closed');
+  await namedCard.getByRole('button', { name: 'Proposer une action depuis la synthèse' }).click();
+  const namedSummary = page.getByRole('dialog');
+  await expect(namedSummary.locator('[data-survey="synthese"]')).toContainText('REPERE-NOMINATIF-8');
+  for (const name of PRESENTS) await expect(namedSummary).not.toContainText(name);
+  await namedSummary.getByRole('button', { name: 'Proposer une action depuis « REPERE-NOMINATIF-8 »' }).click();
+  const namedDialog = page.getByRole('dialog', { name: /^Proposer depuis « Sondage « Retour nominatif »/ });
+  const namedExcerpt = await namedDialog.getByLabel('Extrait source (synthèse du sondage)').inputValue();
+  expect(namedExcerpt).toContain('REPERE-NOMINATIF-8');
+  for (const name of PRESENTS) expect(namedExcerpt).not.toContain(name);
+  await namedDialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await propositions(page, projectId)).toHaveLength(1);
   await app.close();
 });
 

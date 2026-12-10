@@ -21,6 +21,8 @@ const pct = (share: number): string => `${Math.round(share * 100)} %`;
 export interface SummaryPick {
   questionKey: string;
   question: string;
+  /** Réponse telle que le bouton la nomme (option, date, texte, moyenne). */
+  name: string;
   answer: string;
 }
 
@@ -29,18 +31,21 @@ const EXCERPT_MAX = 10_000;
 
 const dateFr = (q: QuestionSummary, value: string): string => displayValue({ key: q.key, label: q.label, type: 'date' }, value);
 
-/** Réponses ou conclusions d'une question qui peuvent servir d'extrait, dans l'ordre de l'écran ; rien sous le seuil. */
+/**
+ * Réponses ou conclusions d'une question qui peuvent servir d'extrait, dans l'ordre de l'écran ; rien sous le seuil, rien pour une
+ * option ou une date que personne n'a choisie.
+ */
 export function summaryPicks(q: QuestionSummary): SummaryPick[] {
-  const pick = (answer: string): SummaryPick => ({ questionKey: q.key, question: q.label, answer });
+  const pick = (name: string, answer: string): SummaryPick => ({ questionKey: q.key, question: q.label, name, answer });
   switch (q.kind) {
     case 'choice':
-      return q.options.map((o) => pick(`« ${o.label} » : ${plural(o.count, 'réponse', 'réponses')} sur ${q.answered} (${pct(o.share)})`));
+      return q.options.filter((o) => o.count > 0).map((o) => pick(o.label, `« ${o.label} » : ${plural(o.count, 'réponse', 'réponses')} sur ${q.answered} (${pct(o.share)})`));
     case 'number':
-      return q.answered === 0 ? [] : [pick(`moyenne ${fr(q.mean)} ; médiane ${fr(q.median)} ; minimum ${fr(q.min)} ; maximum ${fr(q.max)} (${plural(q.answered, 'réponse', 'réponses')})`)];
+      return q.answered === 0 ? [] : [pick(`moyenne ${fr(q.mean)}`, `moyenne ${fr(q.mean)} ; médiane ${fr(q.median)} ; minimum ${fr(q.min)} ; maximum ${fr(q.max)} (${plural(q.answered, 'réponse', 'réponses')})`)];
     case 'dates':
-      return q.values.map((d) => pick(`« ${dateFr(q, d.value)} » : ${plural(d.count, 'réponse', 'réponses')}`));
+      return q.values.filter((d) => d.count > 0).map((d) => pick(dateFr(q, d.value), `« ${dateFr(q, d.value)} » : ${plural(d.count, 'réponse', 'réponses')}`));
     case 'texts':
-      return q.texts.map((t) => pick(`« ${t} »`));
+      return q.texts.map((t) => pick(t, `« ${t} »`));
     default:
       return [];
   }
@@ -55,11 +60,24 @@ export function summaryExcerpt(surveyTitle: string, pick: SummaryPick): string {
 /** Libellé court d'une réponse pour le nom accessible du bouton. */
 const shortLabel = (label: string): string => (label.length > 80 ? `${label.slice(0, 79)}…` : label);
 
-function ProposeButton({ name, pick, onPropose }: { name: string; pick: SummaryPick; onPropose: (pick: SummaryPick) => void }): ReactNode {
+function ProposeButton({ pick, onPropose, named }: { pick: SummaryPick; onPropose: (pick: SummaryPick) => void; named?: boolean }): ReactNode {
+  const label = `Proposer une action depuis « ${shortLabel(pick.name)} »`;
   return (
-    <Button size="sm" variant="ghost" data-survey-propose={pick.questionKey} aria-label={`Proposer une action depuis « ${shortLabel(name)} »`} onClick={() => onPropose(pick)}>
-      Proposer une action
+    <Button size="sm" variant="ghost" data-survey-propose={pick.questionKey} aria-label={label} onClick={() => onPropose(pick)}>
+      {named ? label : 'Proposer une action'}
     </Button>
+  );
+}
+
+/** Boutons sous un tableau (options, dates) : hors des cellules, pour que les en-têtes de ligne restent ceux des données. */
+function ProposeRow({ picks, onPropose }: { picks: SummaryPick[]; onPropose: ((pick: SummaryPick) => void) | undefined }): ReactNode {
+  if (!onPropose || picks.length === 0) return null;
+  return (
+    <p className="survey-actions">
+      {picks.map((p, i) => (
+        <ProposeButton key={i} pick={p} onPropose={onPropose} named />
+      ))}
+    </p>
   );
 }
 
@@ -100,17 +118,11 @@ function Question({ q, onPropose }: { q: QuestionSummary; onPropose?: ((pick: Su
             </tr>
           </thead>
           <tbody>
-            {q.options.map((o, i) => (
+            {q.options.map((o) => (
               <tr key={o.key} data-survey-option={o.key} className={q.top.includes(o.key) ? 'survey-top' : undefined}>
                 <th scope="row">
                   {o.label}
                   {q.top.includes(o.key) && <span className="badge badge-info survey-top-badge">le plus choisi</span>}
-                  {onPropose && (
-                    <>
-                      {' '}
-                      <ProposeButton name={o.label} pick={picks[i]!} onPropose={onPropose} />
-                    </>
-                  )}
                 </th>
                 <td>{o.count}</td>
                 <td>{pct(o.share)}</td>
@@ -129,7 +141,7 @@ function Question({ q, onPropose }: { q: QuestionSummary; onPropose?: ((pick: Su
             {onPropose && picks[0] && (
               <>
                 {' '}
-                <ProposeButton name={`moyenne ${fr(q.mean)}`} pick={picks[0]} onPropose={onPropose} />
+                <ProposeButton pick={picks[0]} onPropose={onPropose} />
               </>
             )}
           </p>
@@ -169,23 +181,16 @@ function Question({ q, onPropose }: { q: QuestionSummary; onPropose?: ((pick: Su
             </tr>
           </thead>
           <tbody>
-            {q.values.map((d, i) => (
+            {q.values.map((d) => (
               <tr key={d.value}>
-                <th scope="row">
-                  {dateFr(q, d.value)}
-                  {onPropose && (
-                    <>
-                      {' '}
-                      <ProposeButton name={dateFr(q, d.value)} pick={picks[i]!} onPropose={onPropose} />
-                    </>
-                  )}
-                </th>
+                <th scope="row">{dateFr(q, d.value)}</th>
                 <td>{d.count}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      {(q.kind === 'choice' || q.kind === 'dates') && <ProposeRow picks={picks} onPropose={onPropose} />}
       {q.kind === 'texts' &&
         (q.texts.length === 0 ? (
           <p className="small muted">Aucun texte.</p>
@@ -197,7 +202,7 @@ function Question({ q, onPropose }: { q: QuestionSummary; onPropose?: ((pick: Su
                 {onPropose && (
                   <>
                     {' '}
-                    <ProposeButton name={t} pick={picks[i]!} onPropose={onPropose} />
+                    <ProposeButton pick={picks[i]!} onPropose={onPropose} />
                   </>
                 )}
               </li>
