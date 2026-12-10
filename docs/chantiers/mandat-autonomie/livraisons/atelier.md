@@ -24,7 +24,7 @@ dans l'onglet « Propositions », comme toute autre.
 |---|---|
 | Bouton par réponse ou conclusion, seulement à la demande (onglet « Sondages » inchangé) | unit-web `mandat-atelier-ecrans` (blocs « synthèse ») |
 | Extrait : sondage, question, réponse ; pluriel accordé ; ≤ 10 000 caractères (contrat `excerpt`) | unit-web (bloc « choix d'une réponse ») |
-| Aucun nom dans l'extrait (anonyme et nominatif) | unit-web ; e2e étape 8 (sondage nominatif rendu par le serveur, présents nommés) |
+| Aucun nom dans l'extrait (anonyme et nominatif) | unit-web ; e2e étape 8 (sondage nominatif calculé par la partie locale de l'application, présents nommés) |
 | Sondage ouvert ou brouillon : pas de geste ; synthèse non lisible : pas de geste ; geste non offert par la réunion : rien | unit-web (`proposeGate`) ; e2e étape 1 |
 | Fenêtre des réunions réemployée (`ProposalDialog`), actions seulement, libellé de l'extrait | unit-web (rendu de `ProposalDialog` avec et sans `origin`) ; e2e étape 3 |
 | Annuler : rien d'écrit | e2e étapes 4 et 8 (`proposals.list` vide / inchangé) |
@@ -33,7 +33,7 @@ dans l'onglet « Propositions », comme toute autre.
 
 Non couvert, avec motif :
 
-- **« exigence »** : le serveur (`meetings/service.ts`, `createProposal`) n'accepte que les types de trait `action` ou `decision` ; aucun
+- **« exigence »** : la partie locale de l'application qui enregistre les propositions (`src/backend/modules/meetings/service.ts`, `createProposal` ; aucun serveur distant, D-289) n'accepte que les types de trait `action` ou `decision` ; aucun
   trait « exigence » n'existe. Hors des fichiers attribués : question au propriétaire ci-dessous.
 - **Compte sans droit de créer** : la garde (`permissionFor('meetings.createProposal')`) est dans le passage ; elle n'est donc pas jouée sur
   la branche. En V1 sans comptes (D-291 Q25), elle ne peut être essayée qu'en espace d'équipe simulé : à rejouer par la coordination après
@@ -111,13 +111,13 @@ Environnement préparé selon COMMUN § 6, plus le complément de la coordinatio
 Retenu et corrigé : garde du passage sur le trait `action` (sinon fenêtre sans nature possible) ; placement du nouveau type du passage au-dessus
 du commentaire de `MeetingPanelContext` ; boutons des options et des dates sortis des en-têtes de ligne (sous le tableau, nommés par la
 réponse) ; aucun bouton pour une option ou une date à 0 réponse ; pas de geste si la synthèse n'est pas lisible ; essai e2e d'un sondage
-nominatif rendu par le serveur (l'essai d'anonymat unitaire ne pouvait pas échouer à lui seul) ; commentaire d'essai qui annonçait plus que
+nominatif calculé par la partie locale de l'application (l'essai d'anonymat unitaire ne pouvait pas échouer à lui seul) ; commentaire d'essai qui annonçait plus que
 la preuve.
 
 Non retenu, avec la raison :
 
 - *Deux mises en forme de la synthèse (CH-12, `summaryTable` du noyau)* : `summaryPicks` ne calcule rien ; il reprend les chiffres de la
-  synthèse rendue par le serveur avec les mêmes aides d'affichage que l'écran (`fr`, `pct`, `displayValue`). `summaryTable` produit un tableau
+  synthèse calculée par la partie locale de l'application avec les mêmes aides d'affichage que l'écran (`fr`, `pct`, `displayValue`). `summaryTable` produit un tableau
   d'export à quatre colonnes, pas une phrase d'extrait.
 - *Type en double et lecture par conversion de type (`offeredPropose`)* : inévitable tant que le passage n'est pas posé (la branche doit
   compiler sans lui). Après le passage, la coordination peut remplacer `SurveyProposalSource` par `MeetingProposalSource` importé de
@@ -258,7 +258,7 @@ Et, dans « Limites » de la même section :
 ## Questions pour le propriétaire
 
 1. **Proposer une exigence depuis un sondage** : la consigne le demande, mais une proposition de réunion ne vise aujourd'hui qu'une action
-   ou une décision (serveur). Faut-il l'ouvrir aux exigences (tranche serveur à part) ? Choix prudent retenu : actions seulement.
+   ou une décision (règle de la partie locale `src/backend`, sur le poste ; aucun serveur). Faut-il l'ouvrir aux exigences (tranche à part sur cette partie locale) ? Choix prudent retenu : actions seulement.
 2. **Commentaire anonyme dans l'extrait** : la proposition le garde, lisible par qui lit les propositions de la réunion (périmètre plus
    large que la synthèse d'un sondage, comme le compte rendu publié). Faut-il le limiter ? Choix prudent retenu : l'avertir dans le guide,
    extrait modifiable avant l'enregistrement.
