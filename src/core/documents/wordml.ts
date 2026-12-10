@@ -988,7 +988,11 @@ const MIXED_LANGUAGES = 'plusieurs langues dans le paragraphe';
 const NATIVE_DROPPABLE = new Set(['w:proofErr', 'w:lastRenderedPageBreak']);
 /** Motif du verrouillage d'une propriété de caractère non réécrite, ou `null`. */
 const runPropsRefusal = (rPr: XmlElement): Refusal | null =>
-  elements(rPr).some((p) => !RUN_PROPS_ALLOWED.has(p.name)) || langOf(rPr) === undefined ? refuse('mise en forme de caractères (police, couleur, langue, style…)') : null;
+  elements(rPr).some((p) => !RUN_PROPS_ALLOWED.has(p.name))
+    ? refuse('mise en forme de caractères (police, couleur, style…)')
+    : langOf(rPr) === undefined
+      ? refuse('langue notée de façon particulière')
+      : null;
 
 function readRun(r: XmlElement): RunInfo | Refusal {
   const info: RunInfo = { text: '', b: false, i: false, u: false, sz: null, hl: false, lang: null };
@@ -1042,6 +1046,8 @@ function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'tabl
   let spacing: XmlElement | undefined;
   let markLang: string | null = null;
   const parts: ReadPart[] = [];
+  /** Langue de chaque run du texte (runs des contrôles compris ; le morceau vide d'un contrôle vide n'est pas un run). */
+  const runLangs: (string | null)[] = [];
   const controls: { tag: string; alias: string | null; id: string | null; lang: string | null }[] = [];
   for (const c of p.children) {
     if (c.type !== 'element') continue;
@@ -1060,6 +1066,7 @@ function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'tabl
       const info = readRun(c);
       if (isRefusal(info)) return info;
       parts.push({ info, control: -1 });
+      runLangs.push(info.lang);
     } else if (c.name === 'w:sdt') {
       const pr = firstElement(c, 'w:sdtPr');
       const tagEl = pr ? firstElement(pr, 'w:tag') : undefined;
@@ -1080,17 +1087,20 @@ function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'tabl
         const info = readRun(r);
         if (isRefusal(info)) return info;
         parts.push({ info, control: controls.length - 1 });
+        runLangs.push(info.lang);
       }
       // Contrôle vide : il reste un morceau (texte vide).
-      if (!parts.some((x) => x.control === controls.length - 1)) parts.push({ info: { text: '', b: false, i: false, u: false, sz: null, hl: false, lang: controls[controls.length - 1]!.lang }, control: controls.length - 1 });
+      if (!parts.some((x) => x.control === controls.length - 1)) parts.push({ info: { text: '', b: false, i: false, u: false, sz: null, hl: false, lang: null }, control: controls.length - 1 });
     } else if (NATIVE_DROPPABLE.has(c.name)) continue;
     else return refuse(reasonOf(c.name));
   }
-  // Tranche word-langue : une seule langue (ou aucune) pour tout le texte, runs et contrôles compris ; la réécriture la recopie sur
-  // chaque run. Plusieurs langues : la réécriture ne saurait pas où va chacune, le paragraphe reste verrouillé.
-  const textLangs = new Set([...parts.map((x) => x.info.lang), ...controls.map((c) => c.lang)]);
+  // Tranche word-langue : une seule langue (ou aucune) pour tous les runs du texte, ceux des contrôles compris ; la réécriture la
+  // recopie sur chaque run. Plusieurs langues : la réécriture ne saurait pas où va chacune, le paragraphe reste verrouillé. La langue
+  // des propriétés d'un contrôle est gardée à part (`controlLang`). Paragraphe sans run : le texte saisi prend la langue de la marque,
+  // comme dans Word (une ligne vide écrite en anglais reste en anglais).
+  const textLangs = new Set(runLangs);
   if (textLangs.size > 1) return refuse(MIXED_LANGUAGES);
-  const textLang = textLangs.size === 1 ? [...textLangs][0]! : null;
+  const textLang = textLangs.size === 1 ? [...textLangs][0]! : runLangs.length === 0 ? markLang : null;
   const lang: { lang?: NativeLang } = textLang !== null || markLang !== null ? { lang: { text: textLang, mark: markLang } } : {};
   const visible = parts.filter((x) => x.info.text !== '');
   const linked = parts.some((x) => x.control >= 0);
@@ -1100,7 +1110,7 @@ function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'tabl
     for (const x of from) {
       const prev = out[out.length - 1];
       if (prev && x.control === last && (x.control >= 0 || prev.tag === null)) prev.text += x.info.text;
-      else if (x.control >= 0) out.push({ text: x.info.text, tag: controls[x.control]!.tag, alias: controls[x.control]!.alias, marker: false, ...(controls[x.control]!.id !== null ? { id: controls[x.control]!.id! } : {}) });
+      else if (x.control >= 0) out.push({ text: x.info.text, tag: controls[x.control]!.tag, alias: controls[x.control]!.alias, marker: false, ...(controls[x.control]!.id !== null ? { id: controls[x.control]!.id! } : {}), ...(controls[x.control]!.lang !== null ? { controlLang: controls[x.control]!.lang! } : {}) });
       else if (x.info.text) out.push({ text: x.info.text, tag: null, alias: null, marker: false });
       last = x.control;
     }

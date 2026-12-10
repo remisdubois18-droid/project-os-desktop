@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { NativeEditBlock } from '../../src/core/contracts/api/documents';
 import { readPart, writeDocx } from '../fixtures/documents/docx-builder';
-import { cell, EN, englishBody, mark, MIXED, run } from '../fixtures/documents/word-langue';
+import { cell, EN, englishBody, mark, MIXED, run, runsOf } from '../fixtures/documents/word-langue';
 import { methodePV } from '../fixtures/bao14/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -70,7 +70,7 @@ describe('DOCX dont Word a noté la langue : modifiable dans Project OS, langue 
     expect(xml).toContain(`<w:tr>${cell('Go-live', EN)}${cell('Claire', EN)}</w:tr>`);
     expect(xml).toContain(MIXED);
     // Aucun run du texte ne perd sa langue : chaque run porte une langue (celle de l'anglais, ou le français du passage gardé).
-    const runs = xml.match(/<w:r>.*?<\/w:r>/g)!;
+    const runs = runsOf(xml);
     expect(runs.filter((r) => !r.includes('<w:lang '))).toEqual([]);
     expect(sha(v1.absolutePath)).toBe(v1Sha);
     // Relue, la V2 reste modifiable (rien ne se verrouille à l'enregistrement).

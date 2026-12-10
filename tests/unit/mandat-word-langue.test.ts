@@ -4,6 +4,7 @@
  *   champ, paragraphe simple, paragraphe mis en forme, cellule de tableau, valeur reliée ;
  * - à l'enregistrement, la langue est réécrite sur chaque run (et sur la marque de paragraphe si elle y était) : rien n'est perdu ;
  *   un paragraphe réécrit sans changement de texte est identique à l'octet à celui que l'éditeur lit ;
+ * - valeur reliée : la langue des propriétés du contrôle est gardée à part ; ligne vide : le texte saisi prend la langue de la marque ;
  * - les attributs de la langue (`w:val`, `w:eastAsia`, `w:bidi`) sont gardés tels quels ;
  * - paragraphe à plusieurs langues : verrouillé, motif dit, gardé à l'octet (une réécriture ne saurait pas où va chaque langue) ;
  * - `w:lang` qui porte un contenu inattendu, ou une autre propriété (police) : toujours verrouillé ;
@@ -61,10 +62,11 @@ describe('Langue notée par Word : le paragraphe reste modifiable', () => {
     expect(save(both, [{ kind: 'text', text: 'Scope v2', from: 0 }])).toBe(`<w:p>${mark(FR)}${run('Scope v2', EN)}</w:p>`);
   });
 
-  it('paragraphe vide qui ne porte que la langue de sa marque (ligne vide de Word) : modifiable, langue gardée', () => {
+  it('paragraphe vide qui ne porte que la langue de sa marque (ligne vide de Word) : modifiable ; le texte saisi prend cette langue, comme dans Word', () => {
     const empty = `<w:p>${mark(EN)}</w:p>`;
     expect(kinds(empty)).toEqual(['text']);
-    expect(save(empty, [{ kind: 'text', text: 'New line', from: 0 }])).toBe(`<w:p>${mark(EN)}${run('New line')}</w:p>`);
+    expect(save(empty, [{ kind: 'text', text: '', from: 0 }])).toBe(empty);
+    expect(save(empty, [{ kind: 'text', text: 'New line', from: 0 }])).toBe(`<w:p>${mark(EN)}${run('New line', EN)}</w:p>`);
   });
 
   it('attributs de la langue gardés tels quels (w:eastAsia, w:bidi)', () => {
@@ -100,6 +102,18 @@ describe('Langue notée par Word : le paragraphe reste modifiable', () => {
     }
     expect(out).toContain(run('approved', `<w:b/>${EN}`));
     expect(out).toContain(run('signed', `<w:i/>${EN}`));
+  });
+
+  it('valeur reliée (contrôle pos:) sans langue dans ses propriétés, texte en anglais (PV généré puis passé en anglais dans Word) : modifiable, chacun garde la sienne', () => {
+    const sdt = (text: string, ctl: string) => `<w:sdt><w:sdtPr>${ctl ? `<w:rPr>${ctl}</w:rPr>` : ''}<w:tag w:val="pos:decision"/></w:sdtPr><w:sdtContent>${run(text, EN)}</w:sdtContent></w:sdt>`;
+    const para = `<w:p>${run('Decision : ', `<w:b/>${EN}`)}${sdt('ok', '')}</w:p>`;
+    expect(kinds(para)).toEqual(['field']);
+    expect(save(para, [{ kind: 'field', label: 'Decision', text: 'ok', from: 0 }])).toBe(para);
+    expect(save(para, [{ kind: 'field', label: 'Decision', text: 'approved', from: 0 }])).toBe(para.replace('>ok<', '>approved<'));
+    // Langue dans les propriétés du contrôle seulement (libellé et valeur sans langue) : gardée dans le contrôle, le texte reste sans.
+    const ctlOnly = `<w:p>${run('Décision : ', '<w:b/>')}<w:sdt><w:sdtPr><w:rPr>${EN}</w:rPr><w:tag w:val="pos:decision"/></w:sdtPr><w:sdtContent>${run('ok')}</w:sdtContent></w:sdt></w:p>`;
+    expect(kinds(ctlOnly)).toEqual(['field']);
+    expect(save(ctlOnly, [{ kind: 'field', label: 'Décision', text: 'validée', from: 0 }])).toBe(ctlOnly.replace('>ok<', '>validée<'));
   });
 
   it('valeur reliée (contrôle pos:) en anglais : modifiable ; langue gardée dans le contrôle ; marqueur surligné avant la langue', () => {
@@ -138,14 +152,15 @@ describe('Ce qui reste verrouillé (rien n’est perdu ni deviné)', () => {
     expect(kinds(partial)).toEqual(['locked: plusieurs langues dans le paragraphe']);
     expect(save(two, [{ kind: 'keep', from: 0 }])).toBe(two);
     expect(() => save(two, [{ kind: 'text', text: 'Le livrable kick-off', from: 0 }])).toThrow(/verrouillé/);
-    // Contrôle sans langue dans un texte en anglais : plusieurs langues aussi.
-    const sdt = `<w:p>${run('Decision : ', `<w:b/>${EN}`)}<w:sdt><w:sdtPr><w:tag w:val="pos:decision"/></w:sdtPr><w:sdtContent>${run('ok', EN)}</w:sdtContent></w:sdt></w:p>`;
+    // Valeur reliée dont le texte n'a pas la langue du libellé : plusieurs langues aussi.
+    const sdt = `<w:p>${run('Decision : ', `<w:b/>${EN}`)}<w:sdt><w:sdtPr><w:tag w:val="pos:decision"/></w:sdtPr><w:sdtContent>${run('ok', FR)}</w:sdtContent></w:sdt></w:p>`;
     expect(kinds(sdt)).toEqual(['locked: plusieurs langues dans le paragraphe']);
   });
 
   it('langue avec un contenu inattendu, police ou marque de paragraphe mise en forme autrement : toujours verrouillé', () => {
-    expect(kinds(`<w:p>${run('Scope', '<w:lang w:val="en-US"><w:x/></w:lang>')}</w:p>`)).toEqual(['locked: mise en forme de caractères (police, couleur, langue, style…)']);
-    expect(kinds(`<w:p>${run('Scope', `<w:rFonts w:ascii="Arial"/>${EN}`)}</w:p>`)).toEqual(['locked: mise en forme de caractères (police, couleur, langue, style…)']);
+    expect(kinds(`<w:p>${run('Scope', '<w:lang w:val="en-US"><w:x/></w:lang>')}</w:p>`)).toEqual(['locked: langue notée de façon particulière']);
+    expect(kinds(`<w:p>${run('Scope', `${EN}${FR}`)}</w:p>`)).toEqual(['locked: langue notée de façon particulière']);
+    expect(kinds(`<w:p>${run('Scope', `<w:rFonts w:ascii="Arial"/>${EN}`)}</w:p>`)).toEqual(['locked: mise en forme de caractères (police, couleur, style…)']);
     expect(kinds(`<w:p><w:pPr><w:rPr><w:b/>${EN}</w:rPr></w:pPr>${run('Scope', EN)}</w:p>`)).toEqual(['locked: mise en forme de la marque de paragraphe']);
     expect(kinds(`<w:p><w:pPr><w:rPr>${EN}${EN}</w:rPr></w:pPr>${run('Scope', EN)}</w:p>`)).toEqual(['locked: mise en forme de la marque de paragraphe']);
   });
