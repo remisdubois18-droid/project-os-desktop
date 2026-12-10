@@ -44,15 +44,26 @@ function RevisionItem({ r }: { r: NativeRevision }) {
   );
 }
 
+/**
+ * Relance 1 (m2) : refus à venir de l'export PDF de Project OS, dit d'avance (passage verrouillé, ou révision dans l'en-tête ou le
+ * pied) ; `null` si l'export imprimera l'en-tête et le pied.
+ */
+export function pdfRefusal(doc: Pick<NativeDocument, 'header' | 'footer'> & Partial<Pick<NativeDocument, 'blocks'>>): string | null {
+  const locked = doc.blocks?.find((b) => b.kind === 'locked');
+  if (locked && locked.kind === 'locked') return `L’export PDF de Project OS est refusé pour cette version : un passage est verrouillé (${locked.reason}). Utilisez l’export PDF par LibreOffice ou l’éditeur du poste.`;
+  if (doc.header?.revised || doc.footer?.revised) return 'L’export PDF de Project OS est refusé pour cette version : l’en-tête ou le pied de page porte une révision non acceptée. Utilisez l’export PDF par LibreOffice ou l’éditeur du poste.';
+  return null;
+}
+
 /** Liste des commentaires et révisions, puis en-tête et pied ; rien si le document n'en porte aucun. */
-export function NativeReviewNotes({ doc }: { doc: Pick<NativeDocument, 'comments' | 'revisions' | 'reviewOmitted' | 'header' | 'footer'> }) {
+export function NativeReviewNotes({ doc }: { doc: Pick<NativeDocument, 'comments' | 'revisions' | 'reviewOmitted' | 'header' | 'footer'> & Partial<Pick<NativeDocument, 'blocks'>> }) {
   const comments = doc.comments ?? [];
   const revisions = doc.revisions ?? [];
   const omitted = doc.reviewOmitted;
   const review = comments.length > 0 || revisions.length > 0;
   if (!review && !doc.header && !doc.footer) return null;
   return (
-    <div className="documents-block" data-testid="native-review" aria-label="Commentaires, révisions, en-tête et pied de page du fichier">
+    <section className="documents-block" data-testid="native-review" aria-label="Commentaires, révisions, en-tête et pied de page du fichier">
       {review && (
         <>
           <h4>Commentaires et révisions du fichier</h4>
@@ -84,10 +95,11 @@ export function NativeReviewNotes({ doc }: { doc: Pick<NativeDocument, 'comments
         <p className="muted small" data-native-running="true">
           {doc.header && <>En-tête : « {runningLabel(doc.header)} ». </>}
           {doc.footer && <>Pied de page : « {runningLabel(doc.footer)} ». </>}
-          Imprimés sur chaque page par l’export PDF de Project OS (« Exporter en PDF… » dans cet éditeur, « PDF sans LibreOffice… » sur la
-          ligne d’une version).
+          {pdfRefusal(doc) ?? (
+            <>Imprimés sur chaque page par l’export PDF de Project OS (« Exporter en PDF… » dans cet éditeur, « PDF sans LibreOffice… » sur la ligne d’une version).</>
+          )}
         </p>
       )}
-    </div>
+    </section>
   );
 }

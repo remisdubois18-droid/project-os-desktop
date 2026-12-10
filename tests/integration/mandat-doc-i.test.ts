@@ -114,7 +114,8 @@ describe('DOCX reçu annoté : commentaires et révisions lus dans Project OS (S
     const before = sha(v1.absolutePath);
     const doc = await app.call('documents.readNative', { documentId });
     expect(doc.editable).toBe(false);
-    expect(doc.refusal).toMatch(/^Ce fichier ne peut pas être lu en blocs : /);
+    // Relance 1 (m5) : le motif nomme la partie.
+    expect(doc.refusal).toMatch(/^Ce fichier ne peut pas être lu en blocs : partie des commentaires \(word\/comments\.xml\) illisible : /);
     expect(doc.blocks).toEqual([]);
     expect(doc.comments).toBeUndefined();
     expect(sha(v1.absolutePath)).toBe(before);
@@ -190,11 +191,29 @@ describe('PDF natif avec en-tête et pied de page (L2.3-k)', () => {
     }
   }, 120_000);
 
+  it('relance 1 (m3) : référence de caractère invalide dans les commentaires ou l’en-tête → motif nommé, jamais une erreur interne', async () => {
+    mkdirSync(env.root, { recursive: true });
+    const path = writeAnnotatedDocx(join(env.root, 'reference-invalide.docx'));
+    editDocx(path, (xml, name) => (name === 'word/comments.xml' ? xml.replace('w:author="Marie Martin"', 'w:author="Marie &#x110000; Martin"') : xml));
+    const { documentId } = await importDocx('Compte rendu', path);
+    const doc = await app.call('documents.readNative', { documentId });
+    expect(doc.editable).toBe(false);
+    expect(doc.refusal).toMatch(/^Ce fichier ne peut pas être lu en blocs : partie des commentaires \(word\/comments\.xml\)/);
+    const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    const header = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:hdr ${NS}><w:p><w:r><w:t>Réf. &#x110000;</w:t></w:r></w:p></w:hdr>`;
+    const { documentId: second } = await importDocx('Note', writeRunningTemplate(join(env.root, 'en-tete-invalide.docx'), { body: p('Un paragraphe.') + '<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/></w:sectPr>', header }));
+    const read = await app.call('documents.readNative', { documentId: second });
+    expect(read.refusal).toMatch(/^Ce fichier ne peut pas être lu en blocs : en-tête \(word\/header1\.xml\) illisible : /);
+    await expect(app.call('documents.exportNative', { documentId: second, format: 'pdf', targetPath: join(env.root, 'x.pdf') })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringContaining('en-tête (word/header1.xml) illisible') });
+  });
+
   it('en-tête qui porte une révision non acceptée : PDF natif refusé (état non accepté jamais imprimé), rien d’imprimé', async () => {
     const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
     const header = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:hdr ${NS}><w:p><w:r><w:t xml:space="preserve">Portail agents </w:t></w:r><w:ins w:id="3" w:author="Marie Martin" w:date="2026-11-03T09:20:00Z"><w:r><w:t>(projet)</w:t></w:r></w:ins></w:p></w:hdr>`;
     mkdirSync(env.root, { recursive: true });
     const { documentId } = await importDocx('Note', writeRunningTemplate(join(env.root, 'note-revisee.docx'), { body: p('Un paragraphe.') + '<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/></w:sectPr>', header }));
+    // Relance 1 (m2) : la lecture le dit d'avance (`revised`), l'écran annonce le refus.
+    expect((await app.call('documents.readNative', { documentId })).header).toEqual({ part: 'word/header1.xml', lines: [[{ kind: 'text', text: 'Portail agents (projet)' }]], revised: true });
     await expect(app.call('documents.exportNative', { documentId, format: 'pdf', targetPath: join(env.root, 'note.pdf') })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringContaining('porte une révision non acceptée') });
     expect(printer.calls).toHaveLength(0);
   });

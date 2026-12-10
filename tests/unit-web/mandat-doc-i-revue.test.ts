@@ -11,7 +11,7 @@ import type { NativeDocument } from '../../src/core/contracts/api/documents';
 import { formatDateTime } from '../../src/renderer/components/ui';
 import nativeEditorSource from '../../src/renderer/features/documents/NativeEditor.tsx?raw';
 import { DraftBlockEditor } from '../../src/renderer/features/documents/NativeEditor';
-import { NativeReviewNotes, runningLabel } from '../../src/renderer/features/documents/NativeReviewNotes';
+import { NativeReviewNotes, pdfRefusal, runningLabel } from '../../src/renderer/features/documents/NativeReviewNotes';
 
 /** Réponse de `documents.readNative` pour `writeAnnotatedDocx` (extrait ; la lecture est prouvée par l'intégration). */
 const annotated: Pick<NativeDocument, 'comments' | 'revisions' | 'reviewOmitted' | 'header' | 'footer'> = {
@@ -67,6 +67,16 @@ describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
     expect(text).toContain('En-tête : « Portail agents — Réf. DOC-3 ». Pied de page : « Page [n° de page] sur [nombre de pages] ». Imprimés sur chaque page');
     expect(text).not.toContain('Commentaires et révisions');
     expect(html({})).toBe('');
+  });
+
+  it('relance 1 (m2, m6) : refus de l’export PDF dit d’avance (passage verrouillé, en-tête révisé) ; section étiquetée', () => {
+    const header = { part: 'word/header1.xml', lines: [[{ kind: 'text' as const, text: 'Portail agents' }]] };
+    const locked = visible(renderToStaticMarkup(createElement(NativeReviewNotes, { doc: { header, blocks: [{ kind: 'locked', reason: 'commentaire de relecture', preview: '' }] } })));
+    expect(locked).toContain('L’export PDF de Project OS est refusé pour cette version : un passage est verrouillé (commentaire de relecture).');
+    expect(locked).not.toContain('Imprimés sur chaque page');
+    expect(pdfRefusal({ header: { ...header, revised: true } })).toMatch(/l’en-tête ou le pied de page porte une révision non acceptée/);
+    expect(pdfRefusal({ header, blocks: [{ kind: 'title', text: 'T', links: [] }] })).toBeNull();
+    expect(html(annotated)).toMatch(/^<section [^>]*aria-label="Commentaires, révisions, en-tête et pied de page du fichier"/);
   });
 
   it('l’éditeur montre la liste pour un document Word lisible, en lecture comme en saisie (pas pour une présentation ni un classeur)', () => {
