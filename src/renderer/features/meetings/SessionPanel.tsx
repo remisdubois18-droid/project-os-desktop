@@ -11,6 +11,7 @@ import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core/meetings/closure';
 import type { ProjectContext } from '../types';
+import { naturesPhrase, offeredNatures, PROPOSAL_NATURES } from '../../../core/meetings/proposable';
 import { formatSize, useRecoverableText, useRunner } from './common';
 import { Participants } from './Participants';
 import { SessionConsole } from './SessionConsole';
@@ -25,7 +26,7 @@ type PrivateState = { notes: MeetingPrivateNotes | null | undefined; reload: () 
 
 type ProposalSource = { agendaId?: string; label: string; excerpt: string };
 
-function PointNotes({ point, index, current, editable, onPropose, onCreate, priv }: { point: AgendaPoint; index: number; current: boolean; editable: boolean; onPropose: (s: ProposalSource) => void; onCreate: ((label: string) => void) | null; priv: PrivateState }) {
+function PointNotes({ point, index, current, editable, onPropose, words, onCreate, priv }: { point: AgendaPoint; index: number; current: boolean; editable: boolean; onPropose: (s: ProposalSource) => void; words: string; onCreate: ((label: string) => void) | null; priv: PrivateState }) {
   const text = useRecoverableText(`notes:${point.id}`, point.notes);
   const { value: notes, setValue: setNotes, dirty } = text;
   const { run, error, busy } = useRunner();
@@ -56,7 +57,7 @@ function PointNotes({ point, index, current, editable, onPropose, onCreate, priv
               <Button size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateAgendaPoint', { id: point.id, notes }), 'Notes enregistrées').then((r) => r && text.markSaved())}>
                 Enregistrer les notes
               </Button>
-              <Button size="sm" onClick={() => onPropose({ agendaId: point.id, label: point.title, excerpt: notes })} aria-label={`Proposer une action ou une décision depuis « ${point.title} »`}>
+              <Button size="sm" onClick={() => onPropose({ agendaId: point.id, label: point.title, excerpt: notes })} aria-label={`Proposer ${words} depuis « ${point.title} »`}>
                 Proposer…
               </Button>
               {onCreate && (
@@ -76,7 +77,7 @@ function PointNotes({ point, index, current, editable, onPropose, onCreate, priv
   );
 }
 
-function GeneralNotes({ detail, onPropose, onCreate, priv }: { detail: MeetingDetail; onPropose: (s: ProposalSource) => void; onCreate: ((label: string) => void) | null; priv: PrivateState }) {
+function GeneralNotes({ detail, onPropose, words, onCreate, priv }: { detail: MeetingDetail; onPropose: (s: ProposalSource) => void; words: string; onCreate: ((label: string) => void) | null; priv: PrivateState }) {
   const text = useRecoverableText(`general:${detail.meeting.id}`, detail.generalNotes);
   const { value: notes, setValue: setNotes, dirty } = text;
   const { run, error, busy } = useRunner();
@@ -94,7 +95,7 @@ function GeneralNotes({ detail, onPropose, onCreate, priv }: { detail: MeetingDe
           <Button size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateNotes', { meetingId: detail.meeting.id, generalNotes: notes }), 'Notes générales enregistrées').then((r) => r && text.markSaved())}>
             Enregistrer les notes générales
           </Button>
-          <Button size="sm" onClick={() => onPropose({ label: 'Notes générales', excerpt: notes })} aria-label="Proposer une action ou une décision depuis les notes générales">
+          <Button size="sm" onClick={() => onPropose({ label: 'Notes générales', excerpt: notes })} aria-label={`Proposer ${words} depuis les notes générales`}>
             Proposer…
           </Button>
           {onCreate && (
@@ -239,6 +240,9 @@ export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail
   const startCreate = editable && detail.editable.agenda ? setCreating : null;
   const privQ = usePrivateNotes(detail.meeting.id, detail.meeting.projectId);
   const priv: PrivateState = { notes: privQ.data, reload: privQ.reload };
+  // Tranche atelier-exigence : le nom du bouton suit les natures offertes par la méthode (« une action ou une décision », ou avec
+  // « une exigence » quand le rôle « Exigences » est déclaré).
+  const proposeWords = naturesPhrase(offeredNatures(ctx.method.definition, PROPOSAL_NATURES)) || 'un élément';
   const blocking = detail.category === 'done' ? null : unqualifiedAttendanceReason(unqualifiedAttendees(detail.participants));
   return (
     <div className="meetings-session">
@@ -251,10 +255,10 @@ export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail
       <section className="meetings-block" aria-labelledby="meetings-points-h">
         <h3 id="meetings-points-h">Notes par point</h3>
         <SessionConsole points={detail.agenda} meetingId={detail.meeting.id} projectId={detail.meeting.projectId} editable={editable} access={{ modality: detail.modality ?? null, accessLink: detail.accessLink ?? null }}>
-          {(p, i, current) => <PointNotes key={p.id} point={p} index={i} current={current} editable={editable} onPropose={setProposing} onCreate={startCreate} priv={priv} />}
+          {(p, i, current) => <PointNotes key={p.id} point={p} index={i} current={current} editable={editable} onPropose={setProposing} words={proposeWords} onCreate={startCreate} priv={priv} />}
         </SessionConsole>
       </section>
-      <GeneralNotes detail={detail} onPropose={setProposing} onCreate={startCreate} priv={priv} />
+      <GeneralNotes detail={detail} onPropose={setProposing} words={proposeWords} onCreate={startCreate} priv={priv} />
       <Attachments detail={detail} onRefresh={onRefresh} />
       {creating !== null && (
         <QuickObjectDialog ctx={ctx} meetingId={detail.meeting.id} meetingTypeKey={detail.meeting.typeKey} sourceLabel={creating} onClose={() => setCreating(null)} />
