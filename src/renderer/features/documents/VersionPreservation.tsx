@@ -48,8 +48,8 @@ function ChangesBody({ documentId, versionId }: { documentId: string; versionId:
                     {c.status !== 'identical' && c.status !== 'absent' && <span className="muted small"> {categorySummary(c).replace(/^[^—]*— /, '')}</span>}
                     {c.parts.length > 0 && (
                       <ul className="small">
-                        {c.parts.map((part) => (
-                          <li key={part.name}>
+                        {c.parts.map((part, i) => (
+                          <li key={i}>
                             <code>{part.name}</code> : {PACKAGE_STATUS_LABELS[part.status]}
                           </li>
                         ))}
