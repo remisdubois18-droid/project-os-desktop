@@ -444,8 +444,13 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
       setError(toApiError(e));
     }
   };
+  // Ce que le rôle pilote et décide (jalons-suites, EXT-A-10) : sorties d'étape, points, clôture, et leur approbation réservée.
+  const reservedTail = (reserved: boolean | undefined) => (reserved ? ' (approbation réservée)' : '');
   const uses = (r: ProjectRoleView) =>
-    r.phases.map((p) => (p.as === 'owner' ? `pilote de « ${p.label} »` : `décide le jalon de « ${p.label} »`)).join(' ; ');
+    [
+      ...r.phases.map((p) => (p.as === 'owner' ? `pilote de « ${p.label} »` : `décide le jalon de « ${p.label} »${reservedTail(p.reserved)}`)),
+      ...(r.decides ?? []).map((d) => `${d.kind === 'point' ? `décide le point « ${d.label} »` : `décide la clôture « ${d.label} »`}${reservedTail(d.reserved)}`),
+    ].join(' ; ');
   return (
     <section className="card" aria-labelledby="project-roles-title" data-phases="roles">
       <h2 id="project-roles-title">Rôles du projet</h2>
