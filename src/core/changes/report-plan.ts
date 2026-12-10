@@ -308,8 +308,10 @@ function optionDecision(o: OptionInput, all: OptionsDecision): OptionDecision {
  * Deux options côte à côte, **sans rien écrire** : pour chacune, le plan du report et l'effet au budget **comme si elle était approuvée** (les
  * calculs de l'aperçu d'une option seule, réemployés : `planChangeReport`, `budgetReportAmount`, `envelopeRaiseOf`, `savingAmount` ; CH-12), les
  * jalons repoussés, la fin du projet avant et après (jours de travail de l'équipe), le rôle qui approuve (reçu) et ce qui manque pour décider.
- * La décision est lue du statut des demandes (transition existante) : une option approuvée est « retenue », l'autre « non retenue », tracée
- * quand sa demande est rejetée ou annulée. Pur.
+ * La décision est lue du statut des demandes (transition existante), jamais déduite : une option approuvée est « retenue » ; une option dont
+ * la demande est rejetée ou annulée est « non retenue » (tracée par ce statut et son motif) ; une option encore en attente face à une option
+ * approuvée est `other_approved` (la paire n'est pas gardée : rien ne prouve qu'elles soient deux options d'une même demande, la page le dit
+ * au conditionnel). Pur.
  */
 export function compareOptions(input: CompareInput): OptionsComparison {
   const { options, budget, ...rest } = input;
