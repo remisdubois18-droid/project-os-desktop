@@ -97,7 +97,7 @@ export function relatedOf(item: Item, links: readonly Link[], items: readonly It
 }
 
 /** Rendu de la section ; rien quand il n'y a ni élément relié ni décision, la phrase de panne quand la lecture a échoué. */
-export function RelatedItemsView(p: { entries: RelatedEntry[]; decisions: RelatedDecision[]; failed: boolean; onOpen?: ((id: string) => void) | undefined; onShowDecisions?: (() => void) | undefined }) {
+export function RelatedItemsView(p: { entries: RelatedEntry[]; decisions: RelatedDecision[]; failed: boolean; onOpen?: ((id: string) => void) | undefined; onShowDecisions?: ((closure: boolean) => void) | undefined }) {
   if (!p.failed && p.entries.length === 0 && p.decisions.length === 0) return null;
   return (
     <section data-testid="related-items" aria-label={RELATED_TITLE}>
@@ -123,7 +123,7 @@ export function RelatedItemsView(p: { entries: RelatedEntry[]; decisions: Relate
             <li key={d.id}>
               Décision :{' '}
               {p.onShowDecisions ? (
-                <button type="button" className="link-button" onClick={p.onShowDecisions}>
+                <button type="button" className="link-button" onClick={() => p.onShowDecisions!(d.closure)}>
                   {d.text}
                 </button>
               ) : (
@@ -140,12 +140,16 @@ export function RelatedItemsView(p: { entries: RelatedEntry[]; decisions: Relate
 }
 
 /** Section branchée : liens lus sans trace (droit acquis d'abord), décisions lues seulement si une réserve suivie est en jeu. */
-function RelatedItemsSection({ item, def, projectId, items, onOpenItem, onShowDecisions }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; onOpenItem?: ((id: string) => void) | undefined; onShowDecisions?: (() => void) | undefined }) {
+export function RelatedItemsSection({ item, def, projectId, items, onOpenItem, onShowDecisions }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; onOpenItem?: ((id: string) => void) | undefined; onShowDecisions?: ((closure: boolean) => void) | undefined }) {
   const links = useQuery(() => callIfAllowed('links.list', { projectId, itemId: item.id, kind: CHAIN_LINK_KIND }, projectId), [projectId, item.id]);
   const reserveKey = resolveQualityConfig(def).config?.reserves?.typeKey;
   const involved = !!reserveKey && (item.typeKey === reserveKey || (links.data ?? []).some((l) => items.some((i) => i.typeKey === reserveKey && (i.id === l.fromId || i.id === l.toId) && i.id !== item.id)));
   const overview = useQuery(() => (involved && def.phases.length > 0 ? callIfAllowed('phases.overview', { projectId }, projectId) : Promise.resolve(null)), [projectId, involved]);
-  const related = relatedOf(item, links.data ?? [], items, def, overview.data?.decisions ?? []);
+  // Relance 1 (R3) : `phases.overview` ne rend pas les décisions de clôture ; elles se lisent dans `projects.closureOverview` (même droit lu
+  // sans trace d'abord), avec ou sans étapes.
+  const closure = useQuery(() => (involved ? callIfAllowed('projects.closureOverview', { id: projectId }, projectId) : Promise.resolve(null)), [projectId, involved]);
+  const decisions = [...(overview.data?.decisions ?? []), ...(closure.data?.decisions ?? [])].filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i);
+  const related = relatedOf(item, links.data ?? [], items, def, decisions);
   return <RelatedItemsView entries={related.entries} decisions={related.decisions} failed={!!links.error} onOpen={onOpenItem} onShowDecisions={onShowDecisions} />;
 }
 
@@ -185,8 +189,8 @@ export function ItemEditor({
   onSaved?: (item: Item) => void;
   /** Ouvre la fiche d'un autre objet du projet (ex. la réunion d'origine). */
   onOpenItem?: (id: string) => void;
-  /** Ouvre l'historique des décisions (onglet « Étapes ») ; absent : la décision reliée est nommée, sans lien (suites-libelles). */
-  onShowDecisions?: () => void;
+  /** Ouvre l'historique des décisions (« Étapes et jalons », ou « Fiche projet » pour une clôture) ; absent : décision nommée, sans lien. */
+  onShowDecisions?: (closure: boolean) => void;
 }) {
   const toast = useToast();
   const existing = useQuery(
