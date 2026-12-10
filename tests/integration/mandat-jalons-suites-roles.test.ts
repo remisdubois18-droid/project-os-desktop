@@ -173,7 +173,10 @@ describe('jalons-suites — relevé de l’absence calculé au poste d’origine
     const faux = { holder: { person: 'Paul Durand', accountId: null }, delegates: RELEVE.delegates };
     await expect(
       app.call('phases.assignRole', { projectId: id, roleKey: 'resp_budget', person: 'Marie Martin', absence: { ...ABS }, absenceRecord: faux } as never),
-    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'Le titulaire du rôle « Responsable du budget » a changé depuis l’ouverture de la fenêtre (Marie Martin) : rouvrez-la pour voir la personne à jour.',
+    });
     expect({ events: events(id), roles: rolesText(id) }).toEqual(before);
   });
 
