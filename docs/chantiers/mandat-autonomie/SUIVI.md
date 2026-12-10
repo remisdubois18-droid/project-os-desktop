@@ -433,6 +433,27 @@ refuse une opération de visa portant `givenAs` ou `receivedOn` (R-ANCIEN) ; cho
 pris au clic, enregistrement retenu différent dit sans le changer, brouillon ancien jamais régénéré) et de s36a2 ; message antérieur au
 mandat « closez-le » (`docreviews/service.ts`, refus d'un second circuit ouvert, BAO-21) ; Windows (Q12) non joué.
 
+### Vague 8 : inscrite le 2026-12-10 (CH-362 à CH-368)
+
+Inventaire en lecture seule du reste du plan (deux lectures indépendantes, versées sous `cadrage/v8-inventaire-{lots2,reste}.md`) :
+tranches 1 à 51 relues contre le code et les vagues 1 à 7 bis ; reste classé en (a) faisable sans décision ni matériel, (b) bloqué par
+une décision du propriétaire (Q2, Q5, Q7, Q8, Q9, Q11, Q15, Q18, Q20, Q21, Q22), (c) bloqué par du matériel ou un fournisseur (Q12).
+Seules branches distantes non intégrées : `equipe-droits-s3a-2a` et `etude-d278-heures` (en pause, D-282).
+
+| Tranche | Geste du chef de projet | Taille |
+|---|---|---|
+| anon-v2 | Exporter anonymisé un projet sans qu'un nom d'intervenant (transcription effacée) ni de titulaire de rôle reste en clair | M |
+| kanban-focus | Changer au clavier le statut d'une carte juste après en avoir rangé une autre, sans perte de touche ni de focus (cause établie) | S |
+| jalons-suites | Être averti au Studio d'un jalon réservé sans délégataire ; lire dans « Mon travail » et « Rôles du projet » ce que décide un rôle | S+ |
+| doc-i | Lire dans Project OS les commentaires et révisions d'un DOCX reçu ; exporter un livrable en PDF avec en-têtes et pieds sans programme tiers | M |
+| suites-libelles | Lire des messages et libellés justes ; trouver les réserves suivies remplies dans le PV de mise en production ; voir les éléments reliés sur une fiche | M |
+| s21-options | Comparer côte à côte deux options d'une demande urgente, sans rien écrire avant la décision | M |
+| seance-points | Préparer la réunion de comité depuis un point ; projeter un schéma ; garder la pièce présentée quand on saisit un élément | M |
+
+**Suivantes (a)** : r1-panne, rd-4g, x-t-essais, ti-invitation, x-b4-diagnostic, x-e-run, x-e-rex, s06-versions, doc-f puis doc-h2,
+deck-doc-g, atelier, tablettes-e2e, r4-propositions, rd-0e (preuve réelle : Windows). **Bloquées par décision** : voir les inventaires
+(§ 6 et § 7).
+
 ### Questions au propriétaire (arbitrages indispensables)
 
 **Réponses du 2026-12-07 (D-289)** : Q1 « Modifs ciblées » ; Q3 « Refus et nommer » ; Q6 « Oui, si partagé » ; Q4 : « il faut que tout soit possible depuis le poste, l'outil est que pour le chef de projet dans sa V1 donc pas de serveur ou autre tout doit être intégré et disponible depuis un poste windows » → V1 sur un seul poste Windows, sans serveur ; salle à distance avec invités par Internet et exigences d'équipe : hors V1. Q2, Q5, Q7 à Q12 : ouvertes.
