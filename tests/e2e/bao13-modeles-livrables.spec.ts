@@ -39,7 +39,7 @@ test('modèles de livrables : neuf modèles, aperçu, ajout, méthode, générat
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
   const dialog = page.getByRole('dialog');
   const lib = page.locator('.documents-library');
-  await expect(lib.locator('[data-library]')).toHaveCount(9);
+  await expect(lib.locator('[data-library]')).toHaveCount(10); // x-e (mandat D-288) : dossier d'exploitation ajouté (essai recalé, note x-e).
   for (const n of ['Note de cadrage', 'Fiche projet', 'Procès-verbal de recette', 'Bilan de projet']) await expect(lib.getByRole('button', { name: `Aperçu de ${n} (modèle générique)` })).toBeVisible();
 
   await lib.getByRole('button', { name: 'Aperçu de Note de cadrage (modèle générique)' }).click();
