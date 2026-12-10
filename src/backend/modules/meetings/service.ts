@@ -1865,9 +1865,13 @@ export class MeetingService {
       // Mandat D-288, anon-v2 : intervenants gardés avec le brouillon (union), écrits après le brouillon, dans la même transaction.
       // Rejeu reçu (`replaySource === 'received'`) : jamais recalculés — le poste qui reçoit garde sa valeur (limite écrite).
       const previousSpeakers = this.s.db.get<{ speakers: string | null }>('SELECT speakers FROM meeting_minutes_drafts WHERE meeting_id = ?', meetingId)?.speakers ?? null;
+      // Gardés seulement tant que le brouillon est protégé comme texte parlé (`drafted_spoken`, posé juste avant par
+      // `writeDraftedChoice`, règle Q-1 : un tel brouillon ne voyage pas dans le fichier du projet) ; sinon vidés, pour qu'aucun
+      // nom tiré de la voix ne voyage avec un brouillon qui n'en garde plus le texte.
       const keepSpeakers = (): void => {
         if (replayed && this.s.callInfo().replaySource === 'received') return;
-        const speakers = unionSpeakers(previousSpeakers, spoken ? input.spoken : null);
+        const protectedDraft = this.choiceRow(meetingId)?.drafted_spoken === 1;
+        const speakers = protectedDraft ? unionSpeakers(previousSpeakers, spoken ? input.spoken : null) : null;
         if (speakers !== previousSpeakers) this.s.db.run('UPDATE meeting_minutes_drafts SET speakers = ? WHERE meeting_id = ?', speakers, meetingId);
       };
       if (replayed && params.mergedSections !== undefined) {
