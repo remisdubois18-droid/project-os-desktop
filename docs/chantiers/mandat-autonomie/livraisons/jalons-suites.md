@@ -12,7 +12,8 @@
 ## Ce que le chef de projet peut faire
 
 Au Studio, Claire voit « À vérifier : Le point « Arbitrage budgétaire » est réservé au rôle « Responsable du budget » sans aucun
-délégataire prévu : si le titulaire est absent, personne ne pourra décider. » et publie quand même. Dans « Rôles du projet », chaque rôle
+délégataire prévu : si le titulaire est absent, personne ne pourra décider. Prévoyez un délégataire si besoin. » et publie quand
+même. Dans « Rôles du projet », chaque rôle
 dit ce qu'il décide (« décide le jalon de « Cadrage » (approbation réservée) ; décide le point « Arbitrage budgétaire » (approbation
 réservée) ; décide la clôture « Clôture du projet » »). Pendant l'absence déclarée de Marie Martin, « Mon travail → Décisions à prendre »
 dit « réservée à « Responsable du budget » » puis « Absence de Marie Martin du 09/12 au 15/12 : Luc Petit peut décider à sa place. ».
@@ -24,8 +25,8 @@ dit « réservée à « Responsable du budget » » puis « Absence de Marie Mar
 | EXT-A-4 (suite) | avertissement « à vérifier » pour une sortie, un point ou une clôture réservés sans délégataire (délégataire égal au décideur compté comme aucun, règle unique `milestoneDelegateRoles`) ; aucun avec délégataire, approbation indicative ou sans décideur ; jamais bloquant (`isPublicationBar` faux, problème « à vérifier », méthode importée par la barre unique, publication à l'écran) | unitaire `tests/unit/mandat-jalons-suites-simulation.test.ts` (5) ; intégration `tests/integration/mandat-jalons-suites-roles.test.ts` (import) ; e2e |
 | EXT-A-6 (affichage) | « Mon travail » : « réservée à « … » » dans la ligne de fin d'étape ; pendant l'absence, la phrase unique `holderAbsenceText` (j4a) ; absence sans délégataire nommé : la phrase d'avant ; jalon indicatif : ligne d'avant au caractère près | unit-web `tests/unit-web/mandat-jalons-suites-mon-travail.test.ts` (4) ; e2e |
 | EXT-A-10 (suite J1, `roleViews`) | `decides` (points et clôture décidés, avec `reserved`) et `phases[].reserved` (sortie réservée) ; rôle qui ne décide rien : vue d'avant, sans membre nouveau ; écran « Rôles du projet » (écriture et lecture seule) | intégration `mandat-jalons-suites-roles` ; unit-web `tests/unit-web/mandat-jalons-suites-roles.test.ts` (3) ; e2e |
-| Suite de j4a (relance 1, choix 11) et de j4b (R1) | relevé d'une absence calculé au poste d'origine, ajouté aux paramètres journalisés (`absenceRecord`) ; déclarée sans relevé envoyé : relevé gardé ; relevé envoyé différent : `CONFLICT`, rien d'écrit ; égal (forme d'avant, dans `absence`) : accepté | intégration poste seul `mandat-jalons-suites-roles` (6 essais en tout) |
-| Réplication | l'opération journalisée porte le relevé calculé, paramètres d'appel repris à l'identique ; Suppléant changé sur l'autre poste avant la réception, **dans les deux ordres** : relevé d'origine (Luc) au point, sur A et sur B, `replicatedFingerprints` égales, texte de la colonne identique ; absence déclarée sur B : relevé de B partout ; forme d'avant rejouée | intégration `tests/integration/mandat-jalons-suites-deux-postes.test.ts` (5 ; deux postes et un point réels, en processus) |
+| Suite de j4a (relance 1, choix 11) et de j4b (R1) | relevé d'une absence calculé au poste d'origine, ajouté aux paramètres journalisés (`absenceRecord`) ; déclarée sans relevé envoyé : relevé gardé ; relevé envoyé différent : `CONFLICT`, rien d'écrit ; égal (forme d'avant, dans `absence`) : accepté | intégration poste seul `mandat-jalons-suites-roles` (8 essais en tout après la relance 1 ; titulaire faux dans `absenceRecord`, délégataires justes : `CONFLICT`, rien d'écrit ni de journalisé) |
+| Réplication | l'opération journalisée porte le relevé calculé, paramètres d'appel repris à l'identique ; Suppléant changé sur l'autre poste avant la réception, **dans les deux ordres** : relevé d'origine (Luc) au point, sur A et sur B, `replicatedFingerprints` égales, texte de la colonne identique ; absence déclarée sur B : relevé de B partout ; appel de la forme d'avant (relevé dans `absence`) : journalisé avec `absenceRecord`, mêmes tables partout ; **opération de j4a rejouée** (relance 1, R1) : la ligne de `sync_ops` de A est ramenée à la forme qu'écrivait j4a (relevé dans `absence`, aucune clé `absenceRecord`), Suppléant changé sur B, dans les deux ordres : titulaire et délégataire d'origine (Marie, Luc) au point, sur A et sur B, texte de la colonne identique, `replicatedFingerprints` égales ; opération sans titulaire ni délégataires : refusée au point, rien d'écrit au point ni sur B | intégration `tests/integration/mandat-jalons-suites-deux-postes.test.ts` (8 ; deux postes et un point réels, en processus) |
 | UC-20, UC-12 | geste réel à l'écran : essai au Studio et publication, « Rôles du projet », déclaration d'absence avec panne, « Mon travail » | e2e `tests/e2e/mandat-jalons-suites.spec.ts` |
 
 **Non couvert ici** (motif) :
@@ -65,8 +66,12 @@ dit « réservée à « Responsable du budget » » puis « Absence de Marie Mar
   - `src/core/contracts/api/core.ts`, `phases.assignRole` : `absenceRecord?: { holder: { person, accountId }, delegates: { roleKey, label,
     person, accountId }[] }` (ajouté par le noyau ; envoyé par un appelant, seulement comparé) ; `absence.holder` et `absence.delegates`
     deviennent **facultatifs** (élargissement : toute requête d'avant reste valable ; aucune réponse ne change de forme).
-  - Ligne proposée pour `docs/CONTRACTS.md` § 8 :
-    `| 2026-12-10 | src/core/contracts/api/core.ts, src/core/contracts/entities.ts (chantier MANDAT-AUTONOMIE, vague 8, tranche jalons-suites, CH-364 ; EXT-A-4, EXT-A-6, EXT-A-10 ; D-297) | **Jalon réservé visible partout ; relevé d'absence calculé à l'origine.** ProjectRoleView.decides? (points et clôture décidés, reserved) ; ProjectRoleView.phases[].reserved? ; phases.assignRole.absenceRecord? (relevé calculé au poste d'origine et ajouté à l'opération journalisée, JOURNAL_ADDABLE_KEYS de src/backend/api/dispatcher.ts) ; phases.assignRole.absence.holder et .delegates deviennent facultatifs. Aucune migration. Poste d'une version antérieure : refuse `absenceRecord` (comme `givenAs`). | Additif (élargissement : `holder`, `delegates` facultatifs) |`
+  - Ligne proposée pour `docs/CONTRACTS.md` § 8 (texte de la relance 1) :
+
+```
+| 2026-12-10 | `src/core/contracts/api/core.ts` (entrée `phases.assignRole` seule), `src/core/contracts/entities.ts` (chantier MANDAT-AUTONOMIE, vague 8, tranche jalons-suites, CH-364 ; EXT-A-4, EXT-A-6, EXT-A-10 ; D-297) | **Jalon réservé visible partout ; relevé de l'absence calculé au poste d'origine.** `ProjectRoleView.decides?` (points et clôture décidés par le rôle : `kind`, `phaseKey`, `pointKey`, `label`, `reserved` ; absent si le rôle n'en décide aucun) ; `ProjectRoleView.phases[].reserved?: true` (sortie à approbation réservée seulement) ; `phases.assignRole.absenceRecord?` (`{ holder, delegates }`, calculé au poste d'origine et ajouté à l'opération journalisée, `JOURNAL_ADDABLE_KEYS` de `src/backend/api/dispatcher.ts` ; envoyé par un appelant, seulement comparé, différent : `CONFLICT`) ; `phases.assignRole.absence.holder` et `.delegates` deviennent facultatifs (toute requête d'avant reste valable ; une opération d'avant est rejouée avec le relevé porté dans `absence`). Aucune migration. Un poste ou un point d'une version antérieure refuse une opération qui porte `absenceRecord` (R-ANCIEN, hors V1). | Additif ; élargissement (`holder`, `delegates` facultatifs) |
+```
+
 - **Migration** : aucune.
 - **Droit** : aucun ; raison de `phases.assignRole` mise à jour dans `src/core/access/profiles.ts` (une ligne). `recovery-fields.ts` :
   inchangé (`absenceRecord` n'est pas saisi par la personne, comme `givenAs` de j4b ; `recovery-fields-inventory` vert).
@@ -75,7 +80,9 @@ dit « réservée à « Responsable du budget » » puis « Absence de Marie Mar
   de la même méthode avec la clé ajoutée (`JOURNAL_ADDABLE_KEYS` : `'phases.assignRole': ['absenceRecord']`). La comparaison avec un
   relevé envoyé (`absenceRecord`, ou `absence.holder`/`absence.delegates`) se fait **dans la transaction, après le contrôle des droits**.
   Au point et au rejeu reçu : `absenceRecord` porté, sinon la forme d'avant (relevé dans `absence`, opérations de j4a), jamais recalculé.
-  Rejeu sans aucun relevé : refus « Relevé de l'absence manquant dans l'opération ». Aucun fichier `sync/**` touché.
+  Rejeu sans titulaire ni délégataires : refus « Titulaire et délégataires de l’absence manquants dans l’opération : rien n’a été
+  appliqué. » (relance 1, R3 ; message du point non gardé au poste). Seul un refus du service (`PosError`) pendant les lectures avant la
+  transaction rend « aucun relevé » ; toute autre panne remonte (relance 1, R3). Aucun fichier `sync/**` touché.
 
 ## Fichiers modifiés
 
@@ -140,7 +147,7 @@ Script appliquant chaque mutation, rejouant les essais visés, puis restaurant l
 
 Aucun constat bloquant. Retenus et corrigés :
 - **Appel interne** sans relevé envoyé sous une opération journalisée : aurait écrit au poste d'origine sans rien porter au rejeu
-  (postes divergents). Désormais refusé avant toute écriture (« Relevé de l’absence requis pour un appel interne »). Aucun appelant
+  (postes divergents). Désormais refusé avant toute écriture (« Titulaire et délégataires de l’absence à fournir pour un appel interne : rien n’a été appliqué. », relance 1). Aucun appelant
   interne aujourd'hui.
 - **Lectures hors transaction** (`methodOf`, rôles) : une panne y est désormais laissée à la transaction (après le contrôle des droits),
   jamais dite avant.
@@ -156,9 +163,34 @@ Non retenus, écrits ici :
   prérequis de clôture de `milestoneProblems`).
 - Changements visibles des projets existants : listés plus haut.
 
+## Relance 1 (moment C, consigne `consignes/jalons-suites-relance1.md` sur `a072a5b71`)
+
+`origin/claude/mandat-autonomie-cp` fusionnée (sans conflit). Extension d'attribution CH-364 acceptée (`core.ts`, entrée
+`phases.assignRole` ; dans `phases.ts` : `writeAbsence`, `originAbsenceRecord`, `recordOf`, `AbsenceParam`, `AbsenceRecord`).
+
+| Point | Fait | Preuve |
+|---|---|---|
+| R1 | Essai à deux postes qui rejoue une opération de j4a (ligne `sync_ops` sans `absenceRecord`, relevé dans `absence`), deux ordres | 2 essais ; mutation « rejeu de la forme d'avant → `return null` » : **2 rouges** |
+| R2 | Titulaire faux dans `absenceRecord`, délégataires justes : `CONFLICT`, rien d'écrit, aucune ligne `sync_ops` de plus | 1 essai ; mutation « `staleHolder` toujours faux » : **1 rouge** |
+| R3 | Refus sans le mot « relevé » (deux phrases) ; `catch` limité à `PosError` ; commentaire du contrat (`absenceRecord` fait foi) ; `profiles.ts` : « l. 637-892 », sans « relevé » ni « phase » ; limite `absenceRecord` ignoré avec `withdraw` | essai « opération sans titulaire ni délégataires : refusée au point » ; `equipe-droits-s2c-relecture-2b` vert |
+| R4 | Cette note : réplication, nombres d'essais, citation complète, ligne § 8 et phrase du guide 05 de la relance, noms dans `sync_ops` | — |
+
+**Commandes de la relance 1**
+
+| Commande | Résultat |
+|---|---|
+| § 5 : 5 fichiers neufs + `mandat-j3-*`, `mandat-j4a-*`, `mandat-j4b-*` (unitaire, unit-web, intégration), `mandat-f-mon-travail`, `phase-roles` ×2, `access-phase-roles`, `sm14-points` ×2, `recovery-fields-inventory`, `studio-simulation`, `sm29-simulation-method-check`, `dispatcher-journaliser-sous`, `equipe-droits-s2c-relecture-2b`, `sync-roles-conflits` | 31 fichiers, **330 verts** |
+| `npx vitest run tests/unit/` | 789 fichiers verts, 2 sautés ; **11 640 verts**, 49 sautés, 0 rouge |
+| mutations M1 à M8 rejouées | M1 10 rouges, M2 5, M3 1, M4 2, M5 1, M6 1, M7 1, M8 1 ; arbre propre ensuite |
+| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` `mandat-jalons-suites`, `mandat-f-jalons`, `mandat-f-trois-profils`, `mandat-f-mon-travail`, `mandat-j4a-absence`, `mandat-j4-delegation`, `phase-roles`, `sm10-problemes-publication` `--trace off` | 8 fichiers, **23 verts** |
+| `npm run typecheck` ; `lint:boundaries` ; `lint:overlaps` | sans erreur ; « conformes » ; « aucun chevauchement trouvé » |
+
+Commits de la relance : fusion `bb9b2bb940e4089796fc9f5335c1aa8fee501f86` ; R1 `cbeb10a74a674320267abb7de16cadc42b50520a` ; R2 `3e25c4d9d0c070f75995009731bd72bb10077023` ; R3 `c5676ee766803c27769d3901b7ee50d414eefc2a` ; R4 : le commit de cette note (tête de la branche).
+
 ## Choix de la session, à confirmer
 
-1. **`src/core/contracts/api/core.ts` touché hors de la liste attribuée** (entrée `phases.assignRole` seule, ajout seul) : la consigne
+1. **`src/core/contracts/api/core.ts` touché hors de la liste attribuée** — extension d'attribution acceptée et inscrite au registre
+   par la coordination (relance 1) (entrée `phases.assignRole` seule, ajout seul) : la consigne
    demande une déclaration « sans relevé envoyé » et une clé du relevé dans `JOURNAL_ADDABLE_KEYS`. Le dispatcher repasse les paramètres
    complétés par le schéma de la méthode (`declareJournal`) : sans `absenceRecord` au schéma, et avec `holder`/`delegates` obligatoires,
    ni l'un ni l'autre n'est possible. Changement minimal, décrit ci-dessus ; à confirmer par la coordination (sinon : passage).
@@ -182,11 +214,15 @@ Non retenus, écrits ici :
 
 ## Phrases du guide pour la coordination
 
-- Guide `docs/guide/05-phases-jalons.md` (tenu par s21-options pendant la vague), paragraphe « Rôles du projet », à la suite de la
-  description de la colonne « Dans la méthode » :
-  « La colonne **Dans la méthode** dit aussi, pour chaque rôle, les points de validation et la clôture qu’il décide, et « (approbation
-  réservée) » quand la méthode lui réserve l’approbation d’un jalon. Pendant l’absence déclarée du titulaire d’un rôle qui décide la fin
-  de l’étape courante, **Mon travail → Décisions à prendre** dit qui peut décider à sa place. »
+- Guide `docs/guide/05-phases-jalons.md` (tenu par s21-options ; la coordination la pose), section « Rôles de projet — information
+  seulement » (l. 60), **nouveau paragraphe juste avant « Absence du titulaire »** ; texte vérifié contre l'écran réel (e2e
+  `mandat-jalons-suites` : « décide le jalon de « … » (approbation réservée) ; décide le point « … » (approbation réservée) », « réservée à
+  « Responsable du budget » », « … peut décider à sa place ») :
+
+  > Dans **Rôles du projet**, la colonne **Dans la méthode** dit ce que chaque rôle pilote et décide : le jalon de fin d'une étape,
+  > les points de validation et la clôture, suivis de « (approbation réservée) » quand la méthode lui réserve l'approbation (mandat
+  > D-288, tranche jalons-suites). Quand la fin de l'étape courante est réservée, **Mon travail → Décisions à prendre** le dit
+  > (« réservée à « Responsable du budget » ») et, pendant l'absence déclarée du titulaire, dit qui peut décider à sa place.
 
 ## Questions pour le propriétaire
 
@@ -201,5 +237,11 @@ Aucune nouvelle question métier. (Q24, repli de l'Administrateur, reste ouverte
 - **Poste d'une version antérieure** : son contrat strict ne connaît pas `absenceRecord` ; il refuserait une absence déclarée sur un poste
   à jour (« reçue non appliquée »), comme pour `givenAs` de j4b. Même limite que R-ANCIEN (hors V1). Pour la même raison, la ligne
   proposée pour `CONTRACTS.md` dit « Additif (élargissement : `holder`, `delegates` facultatifs) ».
-- Opération reçue sans aucun relevé (mal formée) : refusée (« Relevé de l’absence manquant dans l’opération »).
+- Opération reçue sans titulaire ni délégataires (mal formée) : refusée (« Titulaire et délégataires de l’absence manquants dans
+  l’opération »).
+- `absenceRecord` envoyé avec `absence.withdraw`, ou sans `absence` : accepté par le schéma et ignoré partout (aucun code, relance 1).
+- `sync_ops.params.absenceRecord` porte les noms du titulaire et des délégataires (comme `absence.holder` depuis j4a) ; la tranche
+  anon-v2 relève ces noms dans l'export anonymisé.
+- `catch` limité à `PosError` (relance 1, R3) : aucun essai ni mutation simple (il faudrait une panne autre qu'un refus du service
+  pendant la lecture de la méthode).
 - Non prouvé : méthode du projet migrée sur un poste pendant qu'une absence est déclarée sur l'autre (limite de j4a, inchangée).
