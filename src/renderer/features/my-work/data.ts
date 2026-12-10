@@ -40,6 +40,7 @@ import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit'
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { dueThisWeek } from '../../../core/domain/my-work-week';
 import { searchFold } from '../../../core/domain/search-text';
+import { holderAbsenceText } from '../../../core/domain/role-absence';
 import { calendarOfPersons, computeMilestoneWatch, hasItemTrait, type CalendarOfPerson, type MilestoneWatchLine } from '../../../core/reminders/compute';
 import { lineDueLabel } from '../../../core/reminders/due-label';
 import { call, callFor } from '../../api/client';
@@ -94,6 +95,11 @@ export interface StageExit {
   /** Points de validation obligatoires encore à décider avant le passage (SM-14), en nombre. */
   missingPoints: number;
   mine: boolean;
+  /**
+   * Approbation réservée du jalon (mandat D-288, jalons-suites, EXT-A-6), lue de `phases.overview().approval` : rôle à qui elle est
+   * réservée, et, pendant une absence datée du titulaire, la phrase unique de j4a (`holderAbsenceText`) ; absent pour un jalon indicatif.
+   */
+  reserved?: { role: string; absence: string | null };
 }
 
 /** Personne de l'écran : compte courant (équipe) ou nom du profil (individuel) ; `null` si aucun compte n'est choisi. */
@@ -343,11 +349,20 @@ export function exitMeta(p: ProjectWork, x: StageExit): string {
     p.project.name,
     'fin d’étape à décider',
     decider,
+    x.reserved ? `réservée à « ${x.reserved.role} »` : null,
     x.plannedEnd ? `attendue le ${formatDateFr(x.plannedEnd)}` : 'date non planifiée',
     x.missingPoints > 0 ? `${plural(x.missingPoints, 'point obligatoire', 'points obligatoires')} à décider avant` : null,
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+/**
+ * Phrase d'une absence datée du titulaire pendant laquelle un délégataire peut décider la fin d'étape réservée (jalons-suites,
+ * EXT-A-6) : « Absence de Marie Martin du 10/12 au 20/12 : Luc Petit peut décider à sa place. » ; `null` sans absence ou sans réserve.
+ */
+export function exitReservation(x: StageExit): string | null {
+  return x.reserved?.absence ?? null;
 }
 
 /** Projets à étapes dont les étapes n'ont pas été lues : droit absent ou lecture en échec (X-F1) — l'encart le dit. */
@@ -418,6 +433,8 @@ export function stageExitOf(def: MethodDefinition, o: PhaseOverview, me: Me | nu
     decider: role ? { role: role.label, person: role.person } : null,
     missingPoints: o.missingPoints?.length ?? 0,
     mine,
+    // Jalon réservé (jalons-suites) : rôle et absence lus de la vue du noyau, sans calcul de plus.
+    ...(o.approval ? { reserved: { role: o.approval.role.label, absence: o.approval.holderAbsence ? holderAbsenceText(o.approval.holderAbsence) : null } } : {}),
   };
 }
 

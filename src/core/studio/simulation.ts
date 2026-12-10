@@ -16,6 +16,9 @@
  * - `formula_problem`     formule de champ calculé dont le résultat serait toujours vide ou incohérent (UC-11) ;
  * - `form_section`        mise en page de formulaire (UC-08) déroutante : sections de même intitulé (alerte), toutes
  *                         repliées ou champ obligatoire dans une section repliée (information).
+ * - `project_role`        rôle de projet jamais cité, étape sans rôle pilote (information) ; jalon à approbation réservée sans
+ *                         délégataire prévu (alerte « à vérifier », jamais bloquante ; mandat D-288, jalons-suites :
+ *                         `reservedWithoutDelegateFindings`).
  * Les prérequis de jalon (phases et clôture) jamais remplissables sont signalés sous `impossible_condition`
  * (`milestone-editing.ts`, stu-T1).
  *
@@ -26,6 +29,8 @@
  */
 import type { MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef } from '../contracts/method';
 import { boardMode } from '../domain/board';
+import { interpretMethod, type PointModel } from '../domain/method-reader';
+import { milestoneDelegateRoles } from '../domain/role-absence';
 import { impossibleReasons } from './condition-analysis';
 import { checkExpression } from './expression-editing';
 import { milestoneProblems, projectRoleUsed } from './milestone-editing';
@@ -288,6 +293,33 @@ function analyzeForm(t: ObjectTypeDef, i: number, findings: SimulationFinding[])
   }
 }
 
+/**
+ * Jalons à approbation réservée sans délégataire prévu (mandat D-288, tranche jalons-suites, EXT-A-4 ; D-297) : si le titulaire du rôle
+ * décideur est absent, personne ne pourra décider. Avertissement « à vérifier » (règle `project_role`), **jamais bloquant** : la barre
+ * de publication (`isPublicationBar`, `barIssues`) ne le lit pas. Délégataires prévus : règle unique `milestoneDelegateRoles`, lue sur
+ * le modèle interprété (sortie d'étape, points, clôture), dans l'ordre de la méthode.
+ */
+export function reservedWithoutDelegateFindings(def: MethodDefinition): SimulationFinding[] {
+  const model = interpretMethod(def);
+  const roleLabel = (key: string) => (def.projectRoles ?? []).find((r) => r.key === key)?.label ?? key;
+  const out: SimulationFinding[] = [];
+  const check = (m: PointModel | null, path: string, name: string) => {
+    if (m?.approval !== 'reserved' || !m.deciderRole || milestoneDelegateRoles(m, m.deciderRole).length > 0) return;
+    out.push({
+      rule: 'project_role',
+      severity: 'warning',
+      path,
+      message: `${name} est réservé au rôle « ${roleLabel(m.deciderRole)} » sans aucun délégataire prévu : si le titulaire est absent, personne ne pourra décider. Prévoyez un délégataire si besoin.`,
+    });
+  };
+  model.phases.forEach((ph, i) => {
+    check(ph.exit, `phases[${i}].exit`, `Le jalon de sortie de l’étape « ${ph.phase.label} »`);
+    ph.points.forEach((pt, j) => check(pt, `phases[${i}].points[${j}]`, `Le point « ${pt.label ?? ''} »`));
+  });
+  check(model.closure, 'closure', 'Le jalon de clôture');
+  return out;
+}
+
 export function simulateMethod(def: MethodDefinition): SimulationReport {
   const findings: SimulationFinding[] = [];
   def.workflows.forEach((_, wi) => analyzeWorkflow(def, wi, findings));
@@ -361,6 +393,7 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
       findings.push({ rule: 'project_role', severity: 'warning', path: `projectRoles[${i}]`, message: `Le rôle de projet « ${r.label} » n’est cité par aucune étape ni aucun jalon.` });
     }
   });
+  findings.push(...reservedWithoutDelegateFindings(def));
   if (roles.length > 0) {
     def.phases.forEach((ph, i) => {
       if (!ph.ownerRole) findings.push({ rule: 'project_role', severity: 'info', path: `phases[${i}].ownerRole`, message: `L’étape « ${ph.label} » n’a pas de rôle pilote.` });
