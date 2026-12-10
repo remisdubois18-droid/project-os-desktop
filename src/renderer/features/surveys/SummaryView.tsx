@@ -6,6 +6,7 @@
  * Mandat D-288, atelier (S16), ajout : avec `onPropose` (panneau « Sondages de la réunion »), chaque réponse ou conclusion de la
  * synthèse porte un bouton « Proposer une action ». Le choix est remis à l'appelant tel que la synthèse le montre (question et
  * réponse) : aucun nom n'y entre, la synthèse n'en porte pas. Sans `onPropose` (onglet « Sondages »), rendu inchangé.
+ * Tranche atelier-exigence : `proposeWords` (« une action ou une exigence ») nomme les natures offertes ; absent, « une action ».
  */
 import type { ReactNode } from 'react';
 import { displayValue } from '../../../core/domain/fields';
@@ -60,22 +61,25 @@ export function summaryExcerpt(surveyTitle: string, pick: SummaryPick): string {
 /** Libellé court d'une réponse pour le nom accessible du bouton. */
 const shortLabel = (label: string): string => (label.length > 80 ? `${label.slice(0, 79)}…` : label);
 
-function ProposeButton({ pick, onPropose, named }: { pick: SummaryPick; onPropose: (pick: SummaryPick) => void; named?: boolean }): ReactNode {
-  const label = `Proposer une action depuis « ${shortLabel(pick.name)} »`;
+/** Natures nommées par défaut sur les boutons. */
+const DEFAULT_PROPOSE_WORDS = 'une action';
+
+function ProposeButton({ pick, onPropose, words, named }: { pick: SummaryPick; onPropose: (pick: SummaryPick) => void; words: string; named?: boolean }): ReactNode {
+  const label = `Proposer ${words} depuis « ${shortLabel(pick.name)} »`;
   return (
     <Button size="sm" variant="ghost" data-survey-propose={pick.questionKey} aria-label={label} onClick={() => onPropose(pick)}>
-      {named ? label : 'Proposer une action'}
+      {named ? label : `Proposer ${words}`}
     </Button>
   );
 }
 
 /** Boutons sous un tableau (options, dates) : hors des cellules, pour que les en-têtes de ligne restent ceux des données. */
-function ProposeRow({ picks, onPropose }: { picks: SummaryPick[]; onPropose: ((pick: SummaryPick) => void) | undefined }): ReactNode {
+function ProposeRow({ picks, onPropose, words }: { picks: SummaryPick[]; onPropose: ((pick: SummaryPick) => void) | undefined; words: string }): ReactNode {
   if (!onPropose || picks.length === 0) return null;
   return (
     <p className="survey-actions">
       {picks.map((p, i) => (
-        <ProposeButton key={i} pick={p} onPropose={onPropose} named />
+        <ProposeButton key={i} pick={p} onPropose={onPropose} words={words} named />
       ))}
     </p>
   );
@@ -89,7 +93,7 @@ function Bar({ share }: { share: number }) {
   );
 }
 
-function Question({ q, onPropose }: { q: QuestionSummary; onPropose?: ((pick: SummaryPick) => void) | undefined }) {
+function Question({ q, onPropose, words }: { q: QuestionSummary; onPropose?: ((pick: SummaryPick) => void) | undefined; words: string }) {
   if (q.kind === 'withheld') {
     return (
       <section className="survey-result" data-survey-result={q.key} data-survey-withheld="true">
@@ -141,7 +145,7 @@ function Question({ q, onPropose }: { q: QuestionSummary; onPropose?: ((pick: Su
             {onPropose && picks[0] && (
               <>
                 {' '}
-                <ProposeButton pick={picks[0]} onPropose={onPropose} />
+                <ProposeButton pick={picks[0]} onPropose={onPropose} words={words} />
               </>
             )}
           </p>
@@ -190,7 +194,7 @@ function Question({ q, onPropose }: { q: QuestionSummary; onPropose?: ((pick: Su
           </tbody>
         </table>
       )}
-      {(q.kind === 'choice' || q.kind === 'dates') && <ProposeRow picks={picks} onPropose={onPropose} />}
+      {(q.kind === 'choice' || q.kind === 'dates') && <ProposeRow picks={picks} onPropose={onPropose} words={words} />}
       {q.kind === 'texts' &&
         (q.texts.length === 0 ? (
           <p className="small muted">Aucun texte.</p>
@@ -202,7 +206,7 @@ function Question({ q, onPropose }: { q: QuestionSummary; onPropose?: ((pick: Su
                 {onPropose && (
                   <>
                     {' '}
-                    <ProposeButton pick={picks[i]!} onPropose={onPropose} />
+                    <ProposeButton pick={picks[i]!} onPropose={onPropose} words={words} />
                   </>
                 )}
               </li>
@@ -213,7 +217,16 @@ function Question({ q, onPropose }: { q: QuestionSummary; onPropose?: ((pick: Su
   );
 }
 
-export function SummaryView({ summary, onPropose }: { summary: SurveySummary; onPropose?: ((pick: SummaryPick) => void) | undefined }) {
+export function SummaryView({
+  summary,
+  onPropose,
+  proposeWords = DEFAULT_PROPOSE_WORDS,
+}: {
+  summary: SurveySummary;
+  onPropose?: ((pick: SummaryPick) => void) | undefined;
+  /** Natures offertes, pour les boutons (« une action ou une exigence ») ; par défaut « une action ». */
+  proposeWords?: string | undefined;
+}) {
   if (summary.status !== 'ok') {
     return (
       <p className="banner banner-info" role="note" data-survey="synthese-absente" data-survey-status={summary.status}>
@@ -227,7 +240,7 @@ export function SummaryView({ summary, onPropose }: { summary: SurveySummary; on
         <strong>{summary.responses}</strong> réponse{(summary.responses ?? 0) > 1 ? 's' : ''} au sondage
       </p>
       {summary.questions.map((q) => (
-        <Question key={q.key} q={q} onPropose={onPropose} />
+        <Question key={q.key} q={q} onPropose={onPropose} words={proposeWords} />
       ))}
       <p className="small muted" role="note">
         {VOTE_NOT_DECISION}

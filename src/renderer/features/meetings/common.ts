@@ -1,7 +1,6 @@
 /** Aides communes du module d'interface Réunions. */
 import { useCallback, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
-import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { toApiError, type ApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
 
@@ -9,10 +8,11 @@ export { ATTENDANCE_LABELS } from '../../components/attendance';
 
 export { ALERT_LABELS } from '../../../core/meetings/similarity';
 
-/** Types d'objets qu'une réunion peut proposer (traits action ou décision). */
-export function proposableTypes(def: MethodDefinition): ObjectTypeDef[] {
-  return def.objectTypes.filter((t) => t.traits.includes('action') || t.traits.includes('decision'));
-}
+/**
+ * Types d'objets qu'une réunion peut proposer : actions, décisions et, si la méthode déclare le rôle « Exigences », exigences
+ * (règle du noyau, `core/meetings/proposable.ts`, partagée avec la partie locale de l'application).
+ */
+export { proposableTypes } from '../../../core/meetings/proposable';
 
 export const concernsProject = (projectId: string) => (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
 
