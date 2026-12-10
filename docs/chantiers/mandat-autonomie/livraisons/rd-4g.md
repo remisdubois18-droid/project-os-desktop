@@ -3,8 +3,8 @@
 - Mandat D-288, vague 9, passage CH-370. Consigne : `consignes/rd-4g.md` (avec `consignes/COMMUN.md` § 6).
 - Base : `6a8f3df1860e73a21479901aa3460b4e06a32912` (`claude/mandat-autonomie-cp`).
 - Branche : `claude/project-thread-2t9h9g` (branche désignée par la session du fil, COMMUN § 6).
-- **Statut : partiel.** Le geste est livré et vérifié de bout en bout (moteur factice). Deux passages de la coordination
-  manquent pour que le critère soit entièrement tenu (compte rendu et phrase de l'étape « Transcrire », voir plus bas).
+- **Statut : livré après la relance 1** (sur branche ; vérifié avec le moteur factice). Avant la relance : partiel. Restent à la
+  coordination trois essais existants à mettre à jour et la phrase du guide 09 (section « Relance 1 »).
 
 ## Ce que le chef de projet peut faire
 
@@ -156,3 +156,77 @@ Aucune bloquante. Les choix 1 à 6 ci-dessus sont réversibles.
 - Q12 : aucun poste Windows, aucun fichier Office réel, aucun moteur réel joué ; preuve par moteur factice seulement.
 - Un passage arrivé après la fin du processus (sortie standard livrée après `exit`) est perdu, jamais écrit hors délai (relevé arrêté à l'issue).
 - Critère « la partielle n'alimente jamais un compte rendu sans le dire » : **non tenu** tant que le passage n° 1 n'est pas fait.
+
+## Relance 1 (coordination, 2026-12-10)
+
+Passages 1 à 3 attribués à la tranche ; passage 4 (rappel en mémoire) laissé en choix à confirmer ; passage 5 (empreinte) à la coordination.
+
+**Ce que le chef de projet voit en plus.**
+- Compte rendu préparé depuis une partielle (mode « transcription ») : la phrase « Transcription partielle (jusqu’à 6 min) : la suite de
+  la réunion n’a pas été transcrite. » suit le dernier passage reçu, dans le texte parlé du brouillon. Après la relance complète, elle disparaît.
+- Partage d'une partielle (espace d'équipe) : l'aperçu la dit en tête de ses limites ; la copie partagée commence par la même phrase.
+- Étape « Transcrire » : confirmation « Annuler la transcription ? Les passages déjà reçus seront gardés comme transcription partielle. » ;
+  après l'annulation, « Transcription annulée : les passages reçus avant l’arrêt sont gardés comme transcription partielle n° 1 (jusqu’à 12 min).
+  Relancez la transcription pour obtenir le texte complet. » ; après une panne, la même phrase sous l'échec. Sans partielle gardée,
+  « rien n’a été conservé » reste dit (inchangé). La liste se relit après une annulation ou un échec (`onChanged`).
+
+**Fichiers modifiés (relance 1).** `src/backend/modules/meetings/spoken.ts` (`SpokenTranscript.partialUntilMs`, lecture tolérante de
+`partial_until_ms` par `pragma_table_info`), `src/backend/modules/meetings/service.ts` (seulement la source du compte rendu dans
+`spokenState` et la fonction neuve `partialSource` ; ni `generateMinutes`, ni `publishMinutes`, ni les méthodes de ti-invitation),
+`src/backend/modules/recordings/shares.ts` (`envelopeOf`, `preview`, fonction neuve `partialUntilOf`), `src/core/contracts/api/recordings.ts`
+(ajout : `partialSpokenSentence`), `src/renderer/features/recordings/TranscribeStep.tsx`, `transcription-text.ts` (`CANCEL_CONFIRM.question`),
+`transcription-progress.ts` (`keptPartialSentence`) ; essais `mandat-rd-4g-partielle` (intégration, unit-web, e2e).
+`minutesSource` n'a pas eu besoin d'être touché : il calcule l'effet depuis la même source (la phrase y est comptée). Le contrat `meetings.ts`
+(tenu par ti-invitation) et `recordingShares.ts` ne sont pas modifiés : l'écran de la source du compte rendu ne nomme donc pas la partielle
+dans sa liste d'enregistrements (limite, ajout possible de `MinutesSourceRecording.partialUntilMs` après la vague).
+
+**Commandes et résultats.**
+- Rouges sur la tête `0600a0e11` avec les seuls essais neufs : 7 rouges (2 intégration : compte rendu, partage ; 5 unit-web).
+- `mandat-rd-4g-partielle` intégration + unit-web : 23/23.
+- Voisins (69 fichiers : `meetings*`, `mandat-r1-*`, `mandat-r2-*`, `mandat-r3-*`, `recordings*`, `shares*`, `c1-*`, `c2-*`, `ap-fin*`,
+  `local-transcription`, `access-recordings`, `backup-restore-lecture-seule`, `migrations-frozen`, rd-4g) : 967 verts, 1 sauté, **3 rouges attendus** :
+  `migrations-frozen` (empreinte, passage 5), `tests/unit-web/c2-panneau-etats.test.ts:154` (ancienne confirmation),
+  `tests/unit-web/c2-procedure.test.ts` (le guide 09 cite l'ancienne confirmation : phrase du guide ci-dessous).
+- `npm run typecheck` vert ; `lint:boundaries` conformes ; `lint:overlaps` aucun chevauchement.
+- e2e (16 fichiers, 28 essais : rd-4g, c1-*, c2-* sauf moteur réel, local-stt, fin-b2-transcription-*, mandat-r1-*, mandat-r2-*, mandat-r3-*,
+  recordings-*) : 27 verts, **1 rouge attendu** `tests/e2e/c2-transcription.spec.ts:189` (ancienne confirmation). Rejoué avec les lignes 189
+  et 193 remplacées par la nouvelle phrase (copie locale non validée, restaurée) : 2/2 verts.
+
+**Mutations (relance 1).**
+
+| Mutation | Résultat |
+|---|---|
+| R1 source du compte rendu sans la phrase (`segments: selected.segments`) | 1 rouge |
+| R2 `spoken.ts` lit toujours `NULL` pour la partielle | 1 rouge |
+| R3 copie partagée sans la phrase en tête | 1 rouge |
+| R4 aperçu du partage sans la limite | 1 rouge |
+| R5 étape « Transcrire » : phrase de la partielle ignorée après l'annulation | 1 rouge |
+| R6 `keptPartialSentence` sans la borne `versionBefore` | 1 rouge |
+| R7 `keptPartialSentence` compte une partielle remplacée | 1 rouge |
+
+Non couvert par mutation : l'appel `onChanged()` après l'annulation et l'échec (prouvé par l'e2e : la partielle s'affiche sans recharger).
+
+**Passages demandés à la coordination (relance 1).**
+1. `tests/unit-web/c2-panneau-etats.test.ts:154` et `tests/e2e/c2-transcription.spec.ts:189` et `:193` : remplacer « Annuler la transcription ? Le
+   travail déjà fait sera perdu. » par « Annuler la transcription ? Les passages déjà reçus seront gardés comme transcription partielle. ».
+2. `tests/unit/migrations-frozen.test.ts` : empreintes de `recordings.0012_partial` (section « Contrat et migration »).
+3. `src/renderer/features/meetings/MinutesProcessing.tsx:299` (« annulée : rien n’a été conservé », hors relance) : reste exact quand la
+   transcription annulée n'a rien gardé ; à revoir avec son responsable si l'état de la réunion doit nommer la partielle.
+
+**Phrase du guide 09 (remplace celle proposée plus haut, § « Annuler », l. ~581-585).**
+
+« Pendant la transcription, **Annuler la transcription** demande confirmation dans la ligne (« Annuler la transcription ? Les passages déjà
+reçus seront gardés comme transcription partielle. », **Oui, annuler** ou **Continuer**). L’annulation arrête le moteur. Les passages déjà
+reçus ne sont pas perdus : ils forment une transcription **partielle**, signalée « Partielle (jusqu’à 12 min) », que vous relisez et corrigez
+comme les autres ; l’écran dit « Transcription annulée : les passages reçus avant l’arrêt sont gardés comme transcription partielle n° 1
+(jusqu’à 12 min). Relancez la transcription pour obtenir le texte complet. ». Si aucun passage n’a été reçu, rien n’est conservé et l’écran dit
+« Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez. ». Une panne du moteur garde de même les passages
+reçus. Un compte rendu préparé depuis une partielle le dit après le dernier passage reçu, et une copie partagée le dit en tête. Relancez la
+transcription pour obtenir le texte complet : elle remplace la partielle, qui reste consultable, repliée. Une transcription complète déjà
+enregistrée n’est jamais remplacée par une partielle. Un service en ligne ne peut pas être arrêté une fois l’envoi parti. Si vous quittez
+la réunion pendant une transcription, elle continue : au retour, le panneau se rattache et la barre reprend. »
+
+**Choix de la session, à confirmer (relance 1).**
+8. La phrase du compte rendu est un passage ajouté à l'instant de fin de la partielle : elle suit le dernier passage dans le même paragraphe
+   (règle de paragraphe de `classifySpoken` non modifiée).
+9. La copie partagée porte la phrase en tête du texte (aucun champ nouveau dans l'enveloppe ni dans le contrat des partages).

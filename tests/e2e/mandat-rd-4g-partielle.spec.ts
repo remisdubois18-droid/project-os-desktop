@@ -83,6 +83,7 @@ test('transcription annulée puis coupée : partielles signalées, relance compl
     await expect(bar).toBeVisible({ timeout: 15_000 });
     await expect.poll(async () => Number(await bar.getAttribute('value')), { timeout: 20_000 }).toBeGreaterThanOrEqual(43);
     await card.getByRole('button', { name: 'Annuler la transcription' }).click();
+    await expect(card).toContainText('Annuler la transcription ? Les passages déjà reçus seront gardés comme transcription partielle.');
     await card.getByRole('button', { name: 'Oui, annuler' }).click();
     const v1 = card.locator('[data-transcript="1"]');
     await expect(v1).toBeVisible({ timeout: 15_000 });
@@ -90,8 +91,9 @@ test('transcription annulée puis coupée : partielles signalées, relance compl
     await expect(v1.locator('[data-partial-sentence]')).toContainText('seuls les passages reçus avant l’arrêt sont là (jusqu’à 12 min)');
     await expect(v1.locator('[data-transcript-text]')).toContainText('Passage 4 : Claire présente le point 4.');
     await expect(v1.locator('[data-transcript-text]')).not.toContainText('Passage 5');
-    // Ligne d'état de l'étape « Transcrire » (fichier hors de la tranche, passage demandé) : relevée, non exigée.
-    console.log(`[rd-4g] phrase de l'étape après l'annulation : ${(await card.locator('.transcription-cancelled').allInnerTexts()).join(' | ') || '(aucune)'}`);
+    // Relance 1 : l'étape « Transcrire » dit ce qui est gardé ; jamais « rien n’a été conservé » au-dessus d'une partielle.
+    await expect(card.locator('.transcription-cancelled')).toHaveText('Transcription annulée : les passages reçus avant l’arrêt sont gardés comme transcription partielle n° 1 (jusqu’à 12 min). Relancez la transcription pour obtenir le texte complet.');
+    await expect(card).not.toContainText('rien n’a été conservé');
     await v1.scrollIntoViewIfNeeded();
     await shot(page, 'rd-4g-01-partielle-annulee');
 
@@ -101,6 +103,7 @@ test('transcription annulée puis coupée : partielles signalées, relance compl
     const v2 = card.locator('[data-transcript="2"]');
     await expect(v2.locator('[data-transcript-header]')).toContainText('Partielle (jusqu’à 6 min)', { timeout: 20_000 });
     await expect(card.locator('[data-failure]')).toBeVisible();
+    await expect(card.locator('p[data-kept-partial]')).toContainText('transcription partielle n° 2 (jusqu’à 6 min)');
     await card.scrollIntoViewIfNeeded();
     await shot(page, 'rd-4g-02-partielle-panne');
 
