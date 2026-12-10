@@ -10,7 +10,7 @@
  *   original ; original altéré sur le disque : export refusé, rien d'écrit ;
  * - accès limité : un compte sans droit sur le projet n'obtient ni relevé ni original.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -87,7 +87,11 @@ describe('Relevé de préservation sur la ligne d’une version (S14-b)', () => 
     const documentId = d1.item.id;
     const doc = await app.call('documents.readNative', { documentId });
     expect(doc).toMatchObject({ editable: true, refusal: null, version: 1 });
-    expect(doc.losses ?? []).toEqual([]);
+    // Passages que l'éditeur ne modifie pas : verrouillés avec leur motif, gardés à l'octet (prouvé par le relevé ci-dessous :
+    // seule word/document.xml change). Aucun n'est dit perdu.
+    const locked = doc.blocks.filter((b) => b.kind === 'locked').map((b) => ('reason' in b ? b.reason : ''));
+    expect(locked.every((r) => r.length > 0)).toBe(true);
+    expect(locked).toEqual(expect.arrayContaining(['commentaire de relecture', 'image ou objet']));
     const edits: NativeEditBlock[] = doc.blocks.map((_, i) => ({ kind: 'keep', from: i }));
     const target = doc.blocks.findIndex((b) => b.kind === 'text' && b.text.startsWith('Responsable'));
     expect(target, JSON.stringify(doc.blocks.map((b) => [b.kind, 'text' in b ? b.text : 'reason' in b ? b.reason : '']))).toBeGreaterThan(0);
@@ -114,6 +118,15 @@ describe('Relevé de préservation sur la ligne d’une version (S14-b)', () => 
     expect(r).toMatchObject({ available: false, categories: [] });
     expect(r.reason).toMatch(/^Relevé impossible : version 2 : son contenu décompressé dépasse 64 Mio/);
     expect((await app.call('documents.get', { documentId })).versions).toHaveLength(2);
+  });
+
+  it('panne — version de plus de 16 Mio : refus nommé sur la taille enregistrée, sans relire ni hacher le fichier', async () => {
+    const d1 = await importFile('Note', writeWordLikeDocx(join(env.root, 'note.docx')));
+    const big = writeWordLikeDocx(join(env.root, 'note.docx'), { image: randomBytes(17 * 1024 * 1024) });
+    const d2 = await app.call('documents.importVersion', { documentId: d1.item.id, sourcePath: big });
+    const r = await app.call('documents.versionChanges', { documentId: d1.item.id, versionId: d2.versions[1]!.id });
+    expect(r.available).toBe(false);
+    expect(r.reason).toBe('Relevé impossible : version 2 : le fichier dépasse 16 Mio, borne du relevé. Rien n’a été lu ; le document est intact.');
   });
 
   it('panne — fichier de version altéré sur le disque : relevé refusé avec le motif, rien d’écrit', async () => {
