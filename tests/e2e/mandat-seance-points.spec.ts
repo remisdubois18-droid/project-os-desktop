@@ -178,11 +178,13 @@ test('seance-points : panne — pièce du point altérée (dite, non jointe), sa
   await ongletProjet(page, 'Points d’avancement', { exact: true });
   await page.getByRole('button', { name: /^Préparer la réunion de comité du point du / }).click();
   const again = page.getByRole('dialog');
-  await again.getByLabel('Réunion', { exact: true }).selectOption(meetingId);
+  // Aucune sélection : la réunion déjà créée est proposée par défaut (relance 1, R1), aucune seconde réunion.
+  await expect(again.getByLabel('Réunion', { exact: true })).toHaveValue(meetingId);
   await again.getByRole('button', { name: 'Préparer la réunion' }).click();
   await expect(again).toBeHidden({ timeout: 30_000 });
   await expect(page.getByText(/déjà jointe à la réunion/)).toBeVisible();
   expect((await api<MeetingDetail>(page, 'meetings.get', { meetingId })).attachments).toHaveLength(1);
+  expect(await api<unknown[]>(page, 'meetings.list', { projectId })).toHaveLength(1);
   expect(problems).toEqual([]);
   await app.close();
 });
