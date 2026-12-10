@@ -59,6 +59,17 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
    dans Documents). **Répéter** ouvre chaque pièce projetable comme en séance (diapositives, notes, effets non restitués,
    motif d’un échec), puis **Essayer l’écran de projection** sur l’écran choisi parmi ceux du poste.
 
+**Depuis un point d’avancement.** Dans l’onglet « Points d’avancement », **Préparer la réunion de comité…** sur un point
+ouvre l’onglet « Réunions » : la prochaine réunion de comité à venir est proposée (sinon une **Nouvelle réunion**, dont vous
+réglez l’objet, la date et le type). **Préparer la réunion** ajoute les décisions attendues du point à l’ordre du jour et
+joint ses pièces au dossier de séance, chacune à sa version du jour du point ; une pièce altérée, sans version, que votre
+compte ne lit pas ou déjà jointe est dite et laissée de côté. La réunion s’ouvre à l’étape « Préparation », le point déjà
+choisi dans le Dossier de séance (**Joindre le diaporama du point** reste un geste de votre part). En Tenue, la liste
+**Présentation** propose aussi les **Schémas du projet** (version enregistrée, projetée comme une image). Quand vous
+**Saisissez un élément…** pendant la projection d’une pièce de la réunion, la pièce et la diapositive affichées à l’ouverture
+du formulaire sont notées sur le point de l’élément (« Saisi pendant la projection de « … », diapositive n — empreinte … »).
+Rien n’est noté pour un document ou un schéma du projet qui n’est pas joint à la réunion.
+
 ### Avant la séance
 
 Dans la **Préparation**, le bloc **Avant la séance** rassemble ce qu’il faut vérifier avant d’ouvrir la séance. L’ouvrir
