@@ -56,10 +56,10 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE (vague 7 bis) — anon-intervenants | `session_01FeHsbi1xqNgyyCHYYTxjrF` | `claude/mandat-anon-intervenants` | lancée le 2026-12-09 à 16:12:03Z depuis `559b783e3` (CH-360 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:20Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:35Z (LIV-20261209-V7B-RELANCES2) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7B-INTEG) |
 | MANDAT-AUTONOMIE (vague 8) — anon-v2 | `session_01FeHsbku2UC8yjHitZaK3Kz` | `claude/mandat-anon-v2` | lancée le 2026-12-10 à 09:39:14Z depuis `5e40bbc29` (CH-362 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:21Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:22Z (LIV-20261210-V8-RELANCES2) |
 | MANDAT-AUTONOMIE (vague 8) — kanban-focus | `session_01FeHsbkxsPWcbPs9DmTXibU` | `claude/mandat-kanban-focus` | lancée le 2026-12-10 à 09:39:16Z depuis `5e40bbc29` (CH-363 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:23Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:20Z (LIV-20261210-V8-RELANCES2) |
-| MANDAT-AUTONOMIE (vague 8) — jalons-suites | `session_01FeHsbmA46Haew8ZGRN9FUo` | `claude/mandat-jalons-suites` | lancée le 2026-12-10 à 09:39:19Z depuis `5e40bbc29` (CH-364 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:24Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:19Z (LIV-20261210-V8-RELANCES2) |
-| MANDAT-AUTONOMIE (vague 8) — doc-i | `session_01FeHsbhy1jmTYKPv99v13kH` | `claude/mandat-doc-i` | lancée le 2026-12-10 à 09:39:21Z depuis `5e40bbc29` (CH-365 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:26Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:12Z (LIV-20261210-V8-RELANCES2) |
-| MANDAT-AUTONOMIE (vague 8) — suites-libelles | `session_01FeHsbjD3cjQLRP1YL7QcDT` | `claude/mandat-suites-libelles` | lancée le 2026-12-10 à 09:39:23Z depuis `5e40bbc29` (CH-366 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:27Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:17Z (LIV-20261210-V8-RELANCES2) |
-| MANDAT-AUTONOMIE (vague 8) — s21-options | `session_01FeHsbhy8CBxeB6fuVXpiji` | `claude/mandat-s21-options` | lancée le 2026-12-10 à 09:39:26Z depuis `5e40bbc29` (CH-367 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:29Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:14Z (LIV-20261210-V8-RELANCES2) |
+| MANDAT-AUTONOMIE (vague 8) — jalons-suites | `session_01FeHsbmA46Haew8ZGRN9FUo` | `claude/mandat-jalons-suites` | lancée le 2026-12-10 à 09:39:19Z depuis `5e40bbc29` (CH-364 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:24Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:19Z (LIV-20261210-V8-RELANCES2) ; relance 3 le 2026-12-10 à 13:17:17Z (LIV-20261210-V8-RELANCES3) |
+| MANDAT-AUTONOMIE (vague 8) — doc-i | `session_01FeHsbhy1jmTYKPv99v13kH` | `claude/mandat-doc-i` | lancée le 2026-12-10 à 09:39:21Z depuis `5e40bbc29` (CH-365 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:26Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:12Z (LIV-20261210-V8-RELANCES2) ; relance 3 le 2026-12-10 à 13:17:12Z (LIV-20261210-V8-RELANCES3) |
+| MANDAT-AUTONOMIE (vague 8) — suites-libelles | `session_01FeHsbjD3cjQLRP1YL7QcDT` | `claude/mandat-suites-libelles` | lancée le 2026-12-10 à 09:39:23Z depuis `5e40bbc29` (CH-366 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:27Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:17Z (LIV-20261210-V8-RELANCES2) ; relance 3 le 2026-12-10 à 13:17:14Z (LIV-20261210-V8-RELANCES3) |
+| MANDAT-AUTONOMIE (vague 8) — s21-options | `session_01FeHsbhy8CBxeB6fuVXpiji` | `claude/mandat-s21-options` | lancée le 2026-12-10 à 09:39:26Z depuis `5e40bbc29` (CH-367 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:29Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:14Z (LIV-20261210-V8-RELANCES2) ; relance 3 le 2026-12-10 à 13:17:16Z (LIV-20261210-V8-RELANCES3) |
 | MANDAT-AUTONOMIE (vague 8) — seance-points | `session_01FeHsbjdKNiB1TVcuGqu18G` | `claude/mandat-seance-points` | lancée le 2026-12-10 à 09:39:28Z depuis `5e40bbc29` (CH-368 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:30Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:16Z (LIV-20261210-V8-RELANCES2) |
 
 ## Registre
@@ -2562,3 +2562,14 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   « Joindre un schéma au dossier ».
 - Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : de 12:20:12Z à 12:20:22Z.
   Aucun incident.
+
+2026-12-10 — **LIV-20261210-V8-RELANCES3 — Mandat D-288 : contrôle des relances 2 de la vague 8, quatre relances 3**.
+- Relances 2 livrées de 12:20 à 12:44. anon-v2 et kanban-focus : note seulement (aucun fichier de code), conformes. Contrôle court
+  (sous-agent, lecture seule) : jalons-suites et seance-points conformes ; suites-libelles et s21-options conformes avec réserves
+  (un texte chacun). Relecture de doc-i : **à reprendre** (le parcours des enfants d'un `w:t` et les entités longues échappent
+  encore au budget : 7 à 30 s mesurés sous toutes les bornes ; correctif essayé par la relecture sur une copie : 0,26 s).
+- Assemblage `integ-v10c` (`integ-v10b` et les sept têtes des relances 2, sans conflit) : typage 0, frontières conformes, guide
+  valide ; les 11 fichiers d'essai changés par les relances 2 verts (300 essais). Partie A complète d'`integ-v10b` (relances 1) :
+  unitaire 11 688, unit-web 5 332, intégration 10 479 (2 échecs attendus), tous verts. Partie B (construction et e2e) en cours.
+- Consignes `consignes/{doc-i,suites-libelles,s21-options,jalons-suites}-relance3.md` (`d3107fb08`). Déclencheurs tirés une fois puis
+  supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : de 13:17:12Z à 13:17:17Z. Aucun incident.
