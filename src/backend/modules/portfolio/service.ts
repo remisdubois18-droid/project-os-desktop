@@ -25,7 +25,7 @@ import { calendarFor, sameName, type WorkcalCalendars } from '../../../core/doma
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
-import { foldText } from '../../../core/domain/text';
+import { foldText, plural } from '../../../core/domain/text';
 import { noteUnrecordedWrite } from '../../../core/sync';
 import { toEvent } from '../core/history';
 // GANTT-LIENS (relance 1) : même lecture des liens que `links.list`, type et décalage compris (CH-12 : plus de copie locale).
@@ -622,7 +622,7 @@ export class PortfolioService {
         return false;
       }
     };
-    const names = (list: string[]) => (list.length <= 5 ? list.join(', ') : `${list.slice(0, 5).join(', ')} et ${list.length - 5 === 1 ? '1 autre projet' : `${list.length - 5} autres projets`}`);
+    const names = (list: string[]) => (list.length <= 5 ? list.join(', ') : `${list.slice(0, 5).join(', ')} et ${plural(list.length - 5, 'autre projet', 'autres projets')}`);
     const counted = (list: string[]) => `si un point y a été diffusé, son édition est comptée dans l’« Avancement global » et dans l’avancement ${list.length === 1 ? 'de ce projet' : 'de ces projets'}.`;
     const editionNotes = (): string[] => {
       if (seen.length === 0) return [];

@@ -10,6 +10,8 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { services_2_3_0 } from '../../src/core/methods/library/services-2.3.0';
+import type { Binding, TemplateDetail } from '../../src/core/contracts/api/documents';
+import { proposeDeliverableBindings } from '../../src/core/documents/library-deliverables';
 import { createDeliverable } from '../../src/renderer/features/documents/create-deliverable-steps';
 import type { StepCall } from '../../src/renderer/features/documents/example-model-steps';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -95,7 +97,18 @@ describe('relance 1, R1 — copie prête reprise seulement si elle vaut pour la 
     if (again.ok) return;
     expect(again.message).toMatch(/^« Procès-verbal de mise en production \(modèle générique\) » est déjà prêt pour la version 2\.3\.0 de la méthode, et ses correspondances ne valent pas pour la version 2\.2\.0 de ce projet : /);
     expect(again.message).toContain('Rien n’a été écrit ni généré.');
-    expect(again.message).toContain('dans « Modèles de documents »');
+    // Relance 2 (R1) : la copie publiée a ses liens figés ; le geste qui marche est une nouvelle version du modèle.
+    expect(again.message).toContain('Version publiée : ses liens sont figés. Importez une nouvelle version pour les modifier.');
+    expect(again.message).toContain('Dans « Modèles de documents », importez une nouvelle version de « Procès-verbal de mise en production (modèle générique) » (« Récupérer le fichier… », puis « Nouvelle version »), reliez ces champs, publiez-la, puis relancez « Créer ce livrable ».');
+    expect(again.message).not.toContain('Reliez ces champs sur');
+    // m7 : un compte sans droit d'écrire les modèles n'est pas invité à relier.
+    const refus = 'Votre compte ne peut pas modifier les modèles de documents.';
+    const sansDroit = await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def: services_2_2_0, docTypeKey: 'document', writeRefusal: refus });
+    expect(sansDroit.ok).toBe(false);
+    if (!sansDroit.ok) {
+      expect(sansDroit.message).toContain('demandez-le à un administrateur');
+      expect(sansDroit.message).not.toContain('importez une nouvelle version de');
+    }
     expect(count()).toBe(before);
     // La copie reste prête pour les projets 2.3.0.
     expect(await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def: services_2_3_0, docTypeKey: 'document', writeRefusal: null })).toMatchObject({ ok: true, reused: true });
@@ -112,5 +125,25 @@ describe('relance 1, R1 — copie prête reprise seulement si elle vaut pour la 
     if (!again.ok) return;
     const g = await app.call('documents.generate', { projectId: p23, templateId: again.templateId, title: 'PV de mise en production' });
     expect(await text(g.document.item.id)).not.toContain('Délai de bascule trop court');
+  });
+
+  it('relance 2, m6 — deux copies prêtes : la première ne vaut pas pour 2.2.0, la seconde oui ; la seconde est reprise', async () => {
+    await projet(services_2_2_0);
+    const p23 = await projet(services_2_3_0, 'SV3');
+    await app.call('items.create', { projectId: p23, typeKey: 'reserve', title: 'Délai de bascule trop court' });
+    const first = await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def: services_2_3_0, docTypeKey: 'document', writeRefusal: null });
+    if (!first.ok) throw new Error('première copie non préparée');
+    // Seconde copie, préparée pour 2.2.0 comme le ferait le geste (tableau à remplir), puis publiée.
+    let second: TemplateDetail = await app.call('documents.addFromLibrary', { libraryKey: 'generique.pv_mep' });
+    second = await app.call('documents.associateTemplate', { templateId: second.id, methodKey: services_2_2_0.key, typeKey: 'document' });
+    const draft = second.versions.find((v) => v.status === 'draft')!;
+    const docType = services_2_2_0.objectTypes.find((t) => t.key === 'document')!;
+    const plan = proposeDeliverableBindings('generique.pv_mep', draft.slots, [], services_2_2_0, docType);
+    await app.call('documents.setBindings', { versionId: draft.id, bindings: plan.bindings as Binding[] });
+    await app.call('documents.publishTemplateVersion', { versionId: draft.id });
+    const again = await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def: services_2_2_0, docTypeKey: 'document', writeRefusal: null });
+    expect(again).toMatchObject({ ok: true, reused: true, templateId: second.id });
+    // Pour 2.3.0, la première (dans l'ordre de la liste) vaut aussi : elle est prise.
+    expect(await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def: services_2_3_0, docTypeKey: 'document', writeRefusal: null })).toMatchObject({ ok: true, reused: true });
   });
 });
