@@ -14,8 +14,6 @@ import { searchFold } from '../../../core/domain/search-text';
 import { paidOverrunAlertLabel } from '../../../core/finance/budget-export';
 import { formatAmount } from '../../../core/finance/format';
 import { Button, formatDateTime } from '../../components/ui';
-import { useQuery } from '../../api/hooks';
-import { permissionFor, type Permission } from '../../components/permissions';
 import { NotApplicable, Rules, SourceLink, useOpenProject } from './shared';
 import { plural } from '../../components/text';
 import { ProgressChart } from './ProgressChart';
@@ -295,30 +293,15 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
 /* ------------------------------------------------------------------ Éditions des points non lues (tranche suites-libelles) */
 
 /**
- * Suite de l3-5c (mandat D-288, tranche suites-libelles ; D-291 Q26) : le service du portefeuille ne retire les éditions diffusées des
- * points de l'« Avancement global » et de l'avancement d'un projet que si le compte lit les points du projet (`report.list`) ; sinon
- * rien n'est retiré. L'écran le dit au lieu d'un nombre trompeur : projets retenus dont le compte ne lit **certainement** pas les points
- * (`no` ; lecture des droits sans trace, aucun appel « pour voir »). Hors équipe, tout est lu : aucune phrase.
+ * Suite de l3-5c (mandat D-288, tranche suites-libelles, relance 1 R5 ; D-291 Q26) : le service du portefeuille dit dans `rules` quand
+ * les éditions diffusées des points n'ont pas été lues (module des points absent, droit refusé, vérification en échec) ; rien n'est
+ * alors retiré de l'avancement. Ces phrases commencent par `EDITIONS_NOTE_PREFIX` (même début que les phrases du service, figé par
+ * l'essai d'intégration) : l'écran les montre sous les synthèses, hors du repli « Règles de calcul ». Aucune règle de droit à l'écran.
  */
-export async function unreadReportProjects(rows: readonly Pick<PortfolioProjectRow, 'projectId'>[], decide: (method: string, projectId: string) => Promise<Permission> = permissionFor): Promise<string[]> {
-  const out: string[] = [];
-  for (const r of rows) {
-    try {
-      if ((await decide('report.list', r.projectId)) === 'no') out.push(r.projectId);
-    } catch {
-      out.push(r.projectId);
-    }
-  }
-  return out;
-}
+export const EDITIONS_NOTE_PREFIX = 'Les éditions diffusées des points ';
 
-/** Phrase sous les synthèses, ou `null` quand toutes les éditions sont lues. */
-export function editionsUnreadText(names: readonly string[]): string | null {
-  if (names.length === 0) return null;
-  const which = names.length === 1 ? 'de ce projet' : 'de ces projets';
-  // Cinq noms au plus, puis le nombre des autres : la phrase reste lisible sur un grand portefeuille.
-  const listed = names.length <= 5 ? names.join(', ') : `${names.slice(0, 5).join(', ')} et ${plural(names.length - 5, 'autre projet', 'autres projets')}`;
-  return `Les éditions diffusées des points ne sont pas lues pour ${listed} : si un point y a été diffusé, son édition est comptée dans l’« Avancement global » et dans l’avancement ${which}.`;
+export function editionNotesOf(rules: readonly string[]): { notes: string[]; others: string[] } {
+  return { notes: rules.filter((r) => r.startsWith(EDITIONS_NOTE_PREFIX)), others: rules.filter((r) => !r.startsWith(EDITIONS_NOTE_PREFIX)) };
 }
 
 export function IndicatorsPanel({
@@ -345,12 +328,9 @@ export function IndicatorsPanel({
   }, [shownKey, onShownChange]);
   // BAO-7, étape 3 (CH-259, ajout) : météo des projets affichés, lue par `callIfAllowed` (aucun refus inscrit).
   const weather = usePortfolioWeather(shown.map((r) => r.projectId));
-  // Tranche suites-libelles : projets retenus dont les éditions des points ne sont pas lues (droits seulement, sans trace).
-  const rowsKey = data.rows.map((r) => r.projectId).join(',');
-  const unreadQuery = useQuery(() => unreadReportProjects(data.rows), [rowsKey], () => false);
   const filtering = query.trim() !== '' || filters.size > 0;
   const nameOf = (id: string) => data.rows.find((r) => r.projectId === id)?.name ?? id;
-  const unreadText = editionsUnreadText((Array.isArray(unreadQuery.data) ? unreadQuery.data : []).map((id) => nameOf(id)));
+  const editionNotes = editionNotesOf(data.rules);
   const toggle = (key: PriorityFilter) =>
     setFilters((s) => {
       const next = new Set(s);
@@ -482,18 +462,18 @@ export function IndicatorsPanel({
             </div>
           ))}
         </div>
-        {unreadText && (
-          <p className="small" role="note" data-portfolio="editions-non-lues">
-            {unreadText}
+        {editionNotes.notes.map((n) => (
+          <p key={n} className="small" role="note" data-portfolio="editions-non-lues">
+            {n}
           </p>
-        )}
+        ))}
       </section>
       {data.excluded.count > 0 && (
         <p className="muted small">
           {plural(data.excluded.count, 'projet clôturé ou archivé exclu', 'projets clôturés ou archivés exclus')} par le filtre.
         </p>
       )}
-      <Rules rules={data.rules} />
+      <Rules rules={editionNotes.others} />
     </div>
   );
 }
