@@ -294,3 +294,67 @@ apparaître cinq fois dans le DOM (constaté à l'e2e). L'état « ouverte » es
 | `npm run typecheck` ; `lint:boundaries` ; `lint:overlaps` | sans erreur ; « conformes » ; « aucun chevauchement trouvé » |
 | `node docs/guide/verifier-guide.mjs` | mêmes 3 liens préexistants de `04-projets-vues.md` que la base, rien sur le guide 08 |
 
+
+## Relance 2 (relecture de conformité, CH-365, verdict « à reprendre (court) »)
+
+Consigne : `docs/chantiers/mandat-autonomie/consignes/doc-i-relance2.md` (`c2b323dbd`). Fusion de `origin/claude/mandat-autonomie-cp`
+d'abord (sans conflit). Les phrases de suites-libelles du guide 08 et la ligne du § 8 posées par la coordination ne sont pas écrites ici.
+
+| Point | Fait | Preuve |
+|---|---|---|
+| R1 (bloquant B1) | `plainText` parcourt `x.children` sans filtrage préalable et s'arrête dès la borne ; seul un préfixe borné d'un texte brut est décodé (`decodePrefix`) ; texte mémorisé par cible ; le texte des passages de commentaires n'est retenu que pendant qu'une plage est ouverte | `mandat-doc-i-couts` B1 a (2 000 `w:pPrChange` + 20 Mo de texte) et b (2 000 `w:pPrChange` + 1 990 000 runs vides), budget 2 s ; `readDocxReview` seul, mesuré par vite-node : chemin a 6 ms (et 6 ms si le texte est fait de `&amp;`), chemin b 0,45 s ; C1 0,19 s |
+| R2 A1 | une tabulation compte pour quatre, à la lecture et à l'impression (règle unique `runningTextWeight`, `wordml.ts`) ; plus de « … » perdu par `cssString` | essai « Projet », tabulation, 300 caractères |
+| R2 A2 | place du « … » des lignes en trop réservée dans les 200 | essai : 5ᵉ morceau de 199 caractères, l'impression ne refuse pas |
+| R2, une constante | `PRINT_RUNNING_LIMITS` est `RUNNING_LIMITS` (`wordml.ts`). La troisième copie de 200, celle de `cssString` (`timeline-print.ts`, hors attribution), reste : voir le passage demandé ci-dessous | code |
+| R3, page | phrase juste selon l'endroit : dans l'éditeur, « Exporter en PDF… » ou « PDF sans LibreOffice… » sur la ligne d'une version ; sur la page, « PDF sans LibreOffice… » sur la ligne de la version | unit-web |
+| R3, règle unique | `nativePdfObstacle` (`print-html.ts`), employée par `nativeExport` et par l'écran (`pdfRefusal`) | unit-web (aucune seconde copie dans l'écran), intégration |
+| R3, `Object.hasOwn` | tables `NATIVE_REASONS` et `REVISION_KINDS` | essai `constructor`, `toString`, `__proto__` |
+| R3, C1 | budget porté à 4 s | essai C1 |
+| R3, m1 | essai : auteur, date, identifiant coupés à 200 | essai |
+| R3, preuves | `DOCX_EDIT.proofs` cite `tests/integration/mandat-doc-i.test.ts` (marque `formats:docx:edit` sur deux essais) ; `MATRICE.md` régénérée | `formats-matrix` vert (la preuve est exécutée) |
+| R4 | guide 08 : la section de la page, les bornes, le refus dit d'avance. Le second paragraphe posé dans « Formats pris en charge » (« listés en lecture seule (auteur, date, texte) et les passages qui en portent sont montrés verrouillés avec leur motif ; ni acceptés ni refusés ») est exact et gardé. Note : têtes jouées, temps mesurés, bornes et marges réelles, ligne du § 8 | — |
+
+**Mutations (code de la tête `e1707e6ca`)**, une à la fois, fichier restauré et comparé :
+
+| Mutation | Résultat |
+|---|---|
+| M1 — révision ignorée | 7 essais rouges |
+| M2 — bloc à révision non verrouillé | 3 rouges |
+| M3 — pied absent du PDF (service) | 1 rouge |
+| M4 — pied absent de l'impression | 2 rouges |
+| M5 — borne par morceau retirée à l'impression | 1 rouge |
+| M6 — champ PAGE non reconnu | 2 rouges |
+| M7 — (C1) parcours quadratique rétabli | non terminé, arrêté à 120 s : rouge |
+| M8 — (C2) texte de révision non coupé | 1 rouge |
+| M9 — (C3) profondeur des champs non bornée | 1 rouge |
+| M10 — (B1) parcours complet, décodage entier, sans mémoire (comportement d'avant la relance 2) | 2 rouges (chemins a et b) |
+| M11 — (B1) parcours complet et décodage entier, mémoire gardée | rouge sur C2 porté à 1 000 000 de runs (17,6 s contre 1 s). Avec l'essai C2 à 100 000 runs, la mutation survivait : essai renforcé |
+| M12 — (B1) mémoire retirée, parcours borné gardé | **survit**, par construction : le parcours borné suffit à borner le coût (2 000 lectures de 20 010 nœuds au plus, environ 0,3 s) ; la mémoire est une économie, pas une borne |
+
+**Vérifications de la relance 2** (code de la tête `e1707e6ca` ; `b898fea82` et le commit final ne touchent que cette note) :
+
+| Commande | Résultat |
+|---|---|
+| `tests/unit/` entier | **791 fichiers réussis, 2 ignorés ; 11 663 essais réussis, 49 ignorés** |
+| intégration voisine (`mandat-doc-*`, `documents*`, `formats*`, `mandat-j2b*`, 48 fichiers) | **520 réussis, 1 ignoré** |
+| unit-web voisine (16 fichiers, dont `ui-sombre-*`) | **524 réussis** |
+| `formats-matrix`, `mandat-doc-e` (unitaire et intégration) après la preuve doc-i | 42 réussis, 1 ignoré |
+| `npm run formats:matrice` | 17 réussis, 1 ignoré ; matrice régénérée |
+| e2e : `mandat-doc-i`, `documents-natif-pv`, `mandat-doc-c`, `mandat-doc-g-fichiers-recus`, `mandat-doc-h-fusion`, `mandat-doc-e` (application reconstruite) | **9 réussis** sur 9 |
+| `npm run typecheck` ; `lint:boundaries` ; `lint:overlaps` | sans erreur ; « conformes » ; « aucun chevauchement trouvé » |
+| `node docs/guide/verifier-guide.mjs` | mêmes 3 liens préexistants de `04-projets-vues.md` que la base, rien sur le guide 08 |
+
+Commits de la relance 2 :
+- `d914821402d716d83a50b6620f00139d08c93d26` — fusion ;
+- `e9e9f94c0adcb3e15d8f6b1083e1d77b0e57e4b8` — R1 (avec `Object.hasOwn`, essai m1 et budget C1) ;
+- `94b350aa8ade396a14c837eb187b8f9bcf27d200` — R2 ;
+- `d705b72bba51784bba3f7f586fef0c8ea41890ab` — R3, règle unique et bouton ;
+- `0209283d1a5166032cda3a1dc099273532f72a17` — R3, preuve de la matrice ;
+- `62b7f26579918074004c3cb36aab9ba0fae7ad0c` — R4, guide 08 ;
+- `e1707e6ca44f5cbb38ecbc05ee90ebf5799f2be2` — R1, essai C2 renforcé ;
+- `b898fea821e28cc3ad053e989b9e631c6dc569f2` puis le commit final — R4, note.
+
+**Passage demandé (relance 2)** : `src/core/documents/timeline-print.ts`, `cssString` (l. 145-151), hors attribution. Remplacer la coupe
+codée en dur `.slice(0, 200)` par une constante exportée (par exemple `CSS_STRING_MAX = 200`), et la faire égale à `RUNNING_LIMITS.chars`
+(ou l'inverse). Raison : CH-12, une seule constante de la borne 200. Aujourd'hui, les deux valeurs sont égales et un essai le vérifie
+(A1), mais rien ne les lie dans le code.
