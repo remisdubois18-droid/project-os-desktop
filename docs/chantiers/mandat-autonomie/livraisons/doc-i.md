@@ -361,3 +361,38 @@ Commits de la relance 2 :
 demandait le passage ; la relance 3 le retire. Elle reste parce que `cssString` est une règle d'échappement générale, employée aussi par
 l'impression du planning, avec sa propre borne de sûreté. `RUNNING_LIMITS.chars` est la borne métier des en-têtes et pieds. Les deux
 valent aujourd'hui 200 ; l'essai A1 vérifie que rien n'est coupé en silence entre elles.
+
+## Relance 3 (relecture de conformité, CH-365, verdict « à reprendre (court) »)
+
+Consigne : `docs/chantiers/mandat-autonomie/consignes/doc-i-relance3.md` (`d3107fb08`). Fusion de `origin/claude/mandat-autonomie-cp`
+d'abord (sans conflit).
+
+| Point | Fait | Preuve |
+|---|---|---|
+| R1 (bloquant B1') | `take` compte chaque enfant d'un `w:t` dans le budget de nœuds ; chaque caractère brut examiné est imputé à un budget de `max × 10` par appel (`decodePrefix(raw, want, look)`) ; une entité plus longue que le préfixe n'est plus « avalée » sans compte ; commentaire faux sur la longueur des entités corrigé | `mandat-doc-i-couts` B1′ : 250 `w:ins` autour d'un `w:t` de 1 990 000 enfants (0,32 s, essai entier analyse comprise), et de 1 000 entités de 20 100 zéros (0,03 s) ; budget 2 s ; mutations M13 (enfants non comptés : 3,8 s) et M14 (caractères bruts non comptés : 3,2 s) rouges |
+| R2 (A1) | la mémoire par cible est une borne : commentaire du code et note corrigés ; `DocxReview.textReads` (interne au noyau, hors contrat) compte les lectures | essai A1 : 2 000 `w:pPrChange` visant un même paragraphe → une seule lecture ; M12 rouge (2 000 lectures au lieu d'une) |
+| R3 (A2) | budget de C2 porté à 4 s ; en-tête et titre de C1 au budget réel (4 s) | essais |
+| R4 | une partie qui porte une révision est rendue même sans texte imprimable (`lines` vide, `revised`) ; l'écran dit « aucun texte imprimable : texte supprimé en révision non acceptée » et annonce le refus par la règle unique `nativePdfObstacle` | intégration (en-tête fait de texte supprimé, export refusé, rien d'imprimé) ; unit-web (refus annoncé, jamais « Imprimés ») |
+| R5 | note : statut, marges réelles, deux paragraphes du guide 08 à la tranche, ligne du § 8 avec la borne `name`, copie de la borne dans `cssString` expliquée, M12 corrigée | — |
+
+**Mutations (code de la tête `96407972a`)**, une à la fois, fichier restauré et comparé : M1 (7 rouges), M2 (3), M3 (1), M4 (2), M5 (1),
+M6 (2), M7 (non terminée, arrêtée à 120 s), M8 (1), M9 (1), M10 parcours complet sans mémoire (4), M11 parcours complet avec mémoire
+(1, sur C2), M12 mémoire retirée (1, essai A1), M13 enfants d'un `w:t` non comptés (1), M14 caractères bruts non comptés (1). Toutes
+rouges.
+
+**Vérifications de la relance 3** (code de la tête `96407972a` ; les commits suivants ne touchent que cette note) :
+
+| Commande | Résultat |
+|---|---|
+| `tests/unit/` entier | **791 fichiers réussis, 2 ignorés ; 11 666 essais réussis, 49 ignorés** |
+| intégration voisine (`mandat-doc-*`, `documents*`, `formats*`, `mandat-j2b*`, 48 fichiers) | **521 réussis, 1 ignoré** |
+| unit-web voisine (16 fichiers, dont `ui-sombre-*`) | **525 réussis** |
+| e2e : `mandat-doc-i`, `documents-natif-pv`, `mandat-doc-c`, `mandat-doc-g-fichiers-recus`, `mandat-doc-h-fusion`, `mandat-doc-e` (application reconstruite) | **9 réussis** sur 9 |
+| `npm run typecheck` ; `lint:boundaries` ; `lint:overlaps` | sans erreur ; « conformes » ; « aucun chevauchement trouvé » |
+| `node docs/guide/verifier-guide.mjs` | mêmes 3 liens préexistants de `04-projets-vues.md` que la base, rien sur le guide 08 |
+
+Commits de la relance 3 :
+- `da1c5bdb49588e3e19d4489c2c52b8f29b97c6b4` — fusion ;
+- `825be2fe5180ac1b3c19add6f4c7022f7dc00dc8` — R1 à R3 (mêmes fonctions, même fichier d'essai : un commit) ;
+- `96407972a4e4d6f51addb697300a6a1d48b9d41f` — R4 ;
+- `4e17bb33e02b148239483eff449e9be8902e7999` puis le commit final — R5, note.
