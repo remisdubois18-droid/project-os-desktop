@@ -54,7 +54,7 @@ async function avancer(app: ElectronApplication, days: number): Promise<void> {
         if (a.length === 0) super(Real.now() + ms);
         else super(...(a as [string]));
       }
-      static now(): number {
+      static override now(): number {
         return Real.now() + ms;
       }
     }
