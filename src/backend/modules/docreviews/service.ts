@@ -311,7 +311,7 @@ export class DocReviewService {
         }
         if (dueOn !== null && !validDate(dueOn)) throw new PosError('VALIDATION', 'La date souhaitée n’est pas une date du calendrier.', [{ path: 'dueOn', message: 'Date invalide.' }]);
         if (this.s.db.get('SELECT 1 AS x FROM doc_review_circuits WHERE document_id = ? AND state = ? LIMIT 1', d.item.id, 'open')) {
-          throw new PosError('VALIDATION', 'Un circuit de visa est déjà ouvert sur ce document : closez-le ou retirez-le avant d’en ouvrir un autre.');
+          throw new PosError('VALIDATION', 'Un circuit de visa est déjà ouvert sur ce document : utilisez « Clore le circuit » ou « Retirer le circuit » avant d’en ouvrir un autre.');
         }
         reviewers = this.pass(checkReviewers(input.reviewers, this.accounts()));
       }
