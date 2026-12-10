@@ -142,8 +142,13 @@ coordination. Ce qui suit complète ou remplace les §§ 1 et 5 :
   NODE_USE_ENV_PROXY=1 node scripts/prepare-access.mjs
   rustup toolchain install 1.90.0 --profile minimal
   node scripts/one/build.mjs --cargo "$(rustup which --toolchain 1.90.0 cargo)" --rustc "$(rustup which --toolchain 1.90.0 rustc)"
+  NODE_USE_ENV_PROXY=1 node scripts/one/prepare-wasm.mjs --rustc "$(rustup which --toolchain 1.90.0 rustc)"
+  node scripts/one/build.mjs --target wasm --cargo "$(rustup which --toolchain 1.90.0 cargo)" --rustc "$(rustup which --toolchain 1.90.0 rustc)"
+  apt-get install -y bubblewrap          # lecteur OneNote confiné (essais formats-*)
   node scripts/build.mjs
   ```
+  Avec ces étapes, `npx vitest run tests/unit/` est entièrement vert sur `6a8f3df18` (11 748 essais, 55 sautés ; coordination,
+  2026-12-10).
   Une préparation qui échoue se dit dans la note ; un essai qui en dépend est « non joué », jamais « préexistant ».
 - **Fin.** Pousse ta branche, puis écris dans ton fil un message court (branche, hash complet de la tête, statut, questions
   pour le propriétaire s'il y en a). La coordination lit ta note et ton fil, fait sa relecture indépendante (moment C) et
