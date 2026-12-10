@@ -99,6 +99,12 @@ touché. Aucune bibliothèque nouvelle. Aucune feuille de style touchée.
   - e2e (application reconstruite, mêmes 14 fichiers que ci-dessus) : **29 réussis, 1 ignoré** (le même cas « LibreOffice absent ») ;
   - `npm run typecheck` vert ; `lint:boundaries` « conformes » ; `lint:overlaps` « aucun chevauchement trouvé ».
 
+- **Relance 2, rejoué sur la tête `48b3311b8660987e3359b3ccc200c83e6bdf7600`** (après fusion de `origin/claude/mandat-autonomie-cp`,
+  `59b6eff7d28ee61048efac040bd301e9378ef189`) : unit-web `mandat-seance-points` **20/20** ; voisins unit et unit-web 44 fichiers **473/473** ; unit-web citant les guides
+  12 fichiers **163/163** ; **tout `tests/unit/`** 788 fichiers réussis, 2 ignorés, **11 635 essais réussis, 49 ignorés, aucun échec** ;
+  intégration voisine 13 fichiers **95/95** ; e2e (application reconstruite, mêmes 14 fichiers) **29 réussis, 1 ignoré** (« LibreOffice
+  absent ») ; `typecheck` vert ; `lint:boundaries` conformes ; `lint:overlaps` aucun chevauchement.
+
 ## Mutations (une à la fois, essai rouge, puis restauration)
 
 | Mutation | Résultat |
@@ -124,7 +130,8 @@ touché. Aucune bibliothèque nouvelle. Aucune feuille de style touchée.
 - `81fd130f51ccc51e3287d42f71a36b2f2cc03f40` — reprise après relecture indépendante.
 - Relance 1 : `b3e4548dc5f2694551e07884b1295532b4d47b53` (fusion de `origin/claude/mandat-autonomie-cp`) ;
   `fad2562109b8ab8b905227eef9bdb86d9b3c8af6` — R1 ; `8d181fe824d559b1db0823424b7572a171bfcee2` — R3 et R2 (guide) ;
-  `a3edf1a7f737f2eaf2febab30337ec091d577c70` — R4 ; `6e4a825702b66dc682d49a377f25ae5caafd0b75` puis le commit final de cette note (tête donnée dans le message de fin).
+  `a3edf1a7f737f2eaf2febab30337ec091d577c70` — R4 ; relance 2 : `613e4053ddeacf0bb0e41d773fb83b67ccaa1422` — R1 ; `af0f58089b318c820dde4dab258fce45f24b6047` — R2 ;
+  `48b3311b8660987e3359b3ccc200c83e6bdf7600` — R3 (note) ; `6e4a825702b66dc682d49a377f25ae5caafd0b75` puis le commit final de cette note (tête donnée dans le message de fin).
 
 ## Reprise après relecture indépendante (agent en lecture seule, sans mes conclusions)
 
