@@ -22,20 +22,21 @@ let meetingId: string;
 let audioPath: string;
 let engineDir: string;
 const STUB = resolve('tests/helpers/mandat-rd-4g-stt-stub.cjs');
-const STUB_KEYS = ['POS_STUB_RD4G_PASSAGES', 'POS_STUB_RD4G_STEP_MIN', 'POS_STUB_RD4G_DELAY_MS', 'POS_STUB_RD4G_STOP_AFTER', 'POS_STUB_RD4G_STOP', 'POS_STUB_RD4G_EMPTY'];
+const STUB_KEYS = ['POS_STUB_RD4G_PASSAGES', 'POS_STUB_RD4G_STEP_MIN', 'POS_STUB_RD4G_DELAY_MS', 'POS_STUB_RD4G_STOP_AFTER', 'POS_STUB_RD4G_STOP', 'POS_STUB_RD4G_EMPTY', 'POS_STUB_RD4G_REPEAT'];
 const saved: Record<string, string | undefined> = {};
 function setEnv(k: string, v: string | undefined) {
   if (!(k in saved)) saved[k] = process.env[k];
   if (v === undefined) delete process.env[k];
   else process.env[k] = v;
 }
-function stub(p: { passages?: number; delayMs?: number; stopAfter?: number; stop?: 'hang' | 'crash' | 'fail'; empty?: boolean }) {
+function stub(p: { passages?: number; delayMs?: number; stopAfter?: number; stop?: 'hang' | 'crash' | 'fail'; empty?: boolean; repeat?: boolean }) {
   for (const k of STUB_KEYS) setEnv(k, undefined);
   if (p.passages !== undefined) setEnv('POS_STUB_RD4G_PASSAGES', String(p.passages));
   if (p.delayMs !== undefined) setEnv('POS_STUB_RD4G_DELAY_MS', String(p.delayMs));
   if (p.stopAfter !== undefined) setEnv('POS_STUB_RD4G_STOP_AFTER', String(p.stopAfter));
   if (p.stop) setEnv('POS_STUB_RD4G_STOP', p.stop);
   if (p.empty) setEnv('POS_STUB_RD4G_EMPTY', '1');
+  if (p.repeat) setEnv('POS_STUB_RD4G_REPEAT', '1');
 }
 function fakeEngine() {
   mkdirSync(join(engineDir, 'models', 'whisper-small'), { recursive: true });
@@ -192,6 +193,15 @@ describe('RD-4g — panne du moteur après des passages reçus', () => {
     if (!r.ok) expect(r.e.details?.partialTranscriptId).toBeUndefined();
     expect(await transcripts(rec.id)).toEqual([]);
     expect(workFiles()).toEqual([]);
+  }, 30000);
+
+  it('passage rendu deux fois par le moteur : gardé une seule fois', async () => {
+    const { rec, engine } = await setup();
+    stub({ passages: 10, stopAfter: 3, stop: 'crash', repeat: true });
+    await settle(start(rec, engine));
+    const [p] = await transcripts(rec.id);
+    const d = await app.call('recordings.transcript', { id: p!.id });
+    expect(d.segments.map((s) => s.startMs)).toEqual([0, 3, 6].map((m) => m * MIN));
   }, 30000);
 
   it('accord d’enregistrement retiré pendant la transcription : la partielle n’est pas gardée', async () => {
