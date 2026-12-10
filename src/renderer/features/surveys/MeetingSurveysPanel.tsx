@@ -15,6 +15,8 @@
  *   le geste (`propose` de son contexte : compte qui peut proposer, réunion modifiable). La synthèse s'ouvre ; une réponse ou une
  *   conclusion choisie ouvre la fenêtre « Proposer » des réunions, préremplie de l'extrait et du point d'origine (sondage,
  *   question) ; rien n'est écrit avant sa confirmation, et le panneau n'écrit toujours rien lui-même.
+ * - Tranche atelier-exigence : la synthèse propose aussi une **exigence** quand la méthode déclare le rôle « Exigences »
+ *   (`core/meetings/proposable.ts`) ; les boutons nomment les natures offertes. Aucune nature offerte : aucun geste.
  *
  * Droits : toute lecture passe par `callIfAllowed` (jamais un appel « pour voir », qui inscrirait un refus au Journal).
  */
@@ -23,6 +25,7 @@ import type { MeetingDetail } from '../../../core/contracts/api/meetings';
 import type { Survey, SurveyListEntry, SurveyResponse } from '../../../core/contracts/api/surveys';
 import { toIsoDate } from '../../../core/domain/dates';
 import { SURVEYS_SECTION_KEY } from '../../../core/meetings/minutes';
+import { naturesPhrase, offeredNatures, type ProposalNature } from '../../../core/meetings/proposable';
 import {
   SURVEY_MODE_LABELS,
   SURVEY_STATE_LABELS,
@@ -110,7 +113,7 @@ export interface SurveyProposalSource {
   label: string;
   excerpt: string;
   excerptLabel: string;
-  traits: readonly ('action' | 'decision')[];
+  natures: readonly ProposalNature[];
 }
 type ProposeFn = (source: SurveyProposalSource) => void;
 
@@ -118,11 +121,14 @@ type ProposeFn = (source: SurveyProposalSource) => void;
 export const SUMMARY_EXCERPT_LABEL = 'Extrait source (synthèse du sondage)';
 
 /**
- * Source remise à la fenêtre : sondage et question (point d'origine), extrait de la synthèse. Une action seulement : un vote n'est
- * pas une décision (`VOTE_NOT_DECISION`).
+ * Natures proposables depuis une synthèse : une action ou une exigence (si la méthode déclare le rôle « Exigences ») ; jamais
+ * une décision : un vote n'en est pas une (`VOTE_NOT_DECISION`).
  */
+export const SURVEY_NATURES: readonly ProposalNature[] = ['action', 'requirement'];
+
+/** Source remise à la fenêtre : sondage et question (point d'origine), extrait de la synthèse. */
 export function proposalSource(surveyTitle: string, pick: SummaryPick): SurveyProposalSource {
-  return { label: `Sondage « ${surveyTitle} » — « ${pick.question} »`, excerpt: summaryExcerpt(surveyTitle, pick), excerptLabel: SUMMARY_EXCERPT_LABEL, traits: ['action'] };
+  return { label: `Sondage « ${surveyTitle} » — « ${pick.question} »`, excerpt: summaryExcerpt(surveyTitle, pick), excerptLabel: SUMMARY_EXCERPT_LABEL, natures: [...SURVEY_NATURES] };
 }
 
 /**
@@ -147,6 +153,7 @@ export function MeetingSurveyCard({
   onEnter,
   onAdd,
   onPropose,
+  proposeWords = 'une action',
 }: {
   survey: SurveyListEntry;
   /** Présents rapprochés des réponses ; `null` : non lus. Ignorés pour un sondage anonyme. */
@@ -156,8 +163,10 @@ export function MeetingSurveyCard({
   minutes: MinutesGate;
   onEnter: (present: PresentRespondent | null) => void;
   onAdd: () => void;
-  /** Atelier (S16) : ouvre la synthèse pour proposer une action ; absent, pas de bouton. */
+  /** Atelier (S16) : ouvre la synthèse pour proposer une action ou une exigence ; absent, pas de bouton. */
   onPropose?: (() => void) | undefined;
+  /** Natures offertes, pour le bouton (« une action ou une exigence ») ; par défaut « une action ». */
+  proposeWords?: string | undefined;
 }) {
   const named = survey.mode === 'named';
   // Garde de l'écran, en plus de celle de l'appelant : jamais une liste de présents pour un sondage anonyme, ni sans le droit
@@ -209,7 +218,7 @@ export function MeetingSurveyCard({
         )}
         {onPropose && (
           <Button data-survey-propose-from={survey.id} onClick={onPropose}>
-            Proposer une action depuis la synthèse
+            Proposer {proposeWords} depuis la synthèse
           </Button>
         )}
       </p>
@@ -233,6 +242,7 @@ function LoadedCard({
   onEnter,
   onAdd,
   onPropose,
+  proposeWords,
 }: {
   survey: SurveyListEntry;
   projectId: string;
@@ -243,6 +253,7 @@ function LoadedCard({
   onEnter: (present: PresentRespondent | null) => void;
   onAdd: () => void;
   onPropose?: (() => void) | undefined;
+  proposeWords: string;
 }) {
   const wanted = survey.mode === 'named' && canReadResponses && survey.state !== 'draft';
   const responses = useQuery<SurveyResponse[] | null>(
@@ -250,7 +261,7 @@ function LoadedCard({
     [survey.id, survey.rev, wanted],
   );
   const presents = wanted && participants && responses.data ? presentRespondents(participants, responses.data) : null;
-  return <MeetingSurveyCard survey={survey} presents={presents} canWrite={canWrite} canReadResponses={canReadResponses} minutes={minutes} onEnter={onEnter} onAdd={onAdd} onPropose={onPropose} />;
+  return <MeetingSurveyCard survey={survey} presents={presents} canWrite={canWrite} canReadResponses={canReadResponses} minutes={minutes} onEnter={onEnter} onAdd={onAdd} onPropose={onPropose} proposeWords={proposeWords} />;
 }
 
 /* ------------------------------------------------------------------ fenêtres */
@@ -369,11 +380,23 @@ function AddToMinutesDialog({ projectId, meetingId, surveyId, onClose }: { proje
  * Synthèse du sondage, lue à l'ouverture ; une réponse ou une conclusion choisie ferme cette fenêtre et ouvre celle des réunions.
  * Rien n'est écrit ici.
  */
-function ProposeFromSummaryDialog({ projectId, survey, onPick, onClose }: { projectId: string; survey: SurveyListEntry; onPick: (pick: SummaryPick) => void; onClose: () => void }) {
+function ProposeFromSummaryDialog({
+  projectId,
+  survey,
+  words,
+  onPick,
+  onClose,
+}: {
+  projectId: string;
+  survey: SurveyListEntry;
+  words: string;
+  onPick: (pick: SummaryPick) => void;
+  onClose: () => void;
+}) {
   const loaded = useQuery(() => callIfAllowed('survey.results', { id: survey.id }, projectId), [survey.id, survey.rev], () => false);
   const summary = loaded.data ?? null;
   return (
-    <Modal title={`Proposer une action depuis « ${survey.title} »`} onClose={onClose} wide footer={<Button onClick={onClose}>Ne rien proposer</Button>}>
+    <Modal title={`Proposer ${words} depuis « ${survey.title} »`} onClose={onClose} wide footer={<Button onClick={onClose}>Ne rien proposer</Button>}>
       {loaded.loading && loaded.data === undefined ? (
         <Spinner />
       ) : !summary ? (
@@ -385,7 +408,7 @@ function ProposeFromSummaryDialog({ projectId, survey, onPick, onClose }: { proj
           <p className="small muted" role="note">
             {PROPOSE_NOTE}
           </p>
-          <SummaryView summary={summary} onPropose={onPick} />
+          <SummaryView summary={summary} onPropose={onPick} proposeWords={words} />
         </>
       )}
       <ErrorBanner error={loaded.error} />
@@ -423,7 +446,10 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const canSaveDraft = rights.data?.saveDraft === true;
   const detail = meeting.data ?? null;
   const hasDraft = !!detail?.minutesDraft;
-  const propose = offeredPropose(ctx);
+  // Natures offertes par la méthode du projet (action ; exigence si le rôle « Exigences » est déclaré) : aucune, aucun geste.
+  const natures = offeredNatures(ctx.project.method.definition, SURVEY_NATURES);
+  const proposeWords = naturesPhrase(natures);
+  const propose = natures.length > 0 ? offeredPropose(ctx) : undefined;
 
   return (
     <section className="card survey-meeting" aria-label="Sondages de la réunion" data-survey="reunion">
@@ -443,6 +469,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
               minutes={minutesGate({ survey: s, hasDraft, canSaveDraft, canReadResponses, editable: ctx.editable })}
               onEnter={(present) => setDialog({ kind: 'entry', surveyId: s.id, present })}
               onAdd={() => setDialog({ kind: 'add', surveyId: s.id })}
+              proposeWords={proposeWords}
               onPropose={propose && proposeGate({ survey: s, offered: ctx.editable, canReadResults: rights.data?.results === true }) ? () => setDialog({ kind: 'propose', survey: s }) : undefined}
             />
           ))}
@@ -477,6 +504,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
         <ProposeFromSummaryDialog
           projectId={projectId}
           survey={dialog.survey}
+          words={proposeWords}
           onClose={() => setDialog(null)}
           onPick={(pick) => {
             const title = dialog.survey.title;
