@@ -40,6 +40,8 @@
  * production se relie au **type réserve suivie** de la méthode (`modules.quality.reserves.typeKey`, règle de `resolveQualityConfig`)
  * quand elle en a un (`LIST_ALIASES`), puis ses colonnes par le nom, comme toute liste. Choix réversible de la session, à
  * confirmer : alias de la liste existante, modèle inchangé (version 1) ; sans type réserve, tableau à remplir comme avant.
+ * L'alias passe avant la liaison par le nom (une méthode qui aurait aussi un type « Réserves suivies » voit la liste reliée au type
+ * réserve de son bloc qualité). Relance 1 (R2) : si une colonne ne se relie pas au type réserve, tableau à remplir, jamais un arrêt.
  */
 import type { Binding, ListColumnBinding, TemplateSlot } from '../contracts/api/documents';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
@@ -379,6 +381,12 @@ export function proposeDeliverableBindings(
       itemColumnOptions(typeDef),
     );
     if (cols.linked.length !== s.columns.length) {
+      // Relance 1 (R2) : l'alias ne relie pas toutes les colonnes → tableau à remplir, comme sans alias (jamais un arrêt de plus).
+      if (alias && fill && redaction) {
+        bindings.push({ slot: s.slot, kind: 'list', typeKey: fill.typeKey, label: fill.label, filter: 'all', columns: s.columns.map((c) => ({ column: c, source: redaction.source, label: redaction.label })) });
+        redacted.push(s.slot);
+        continue;
+      }
       remaining.push(s.slot);
       continue;
     }
