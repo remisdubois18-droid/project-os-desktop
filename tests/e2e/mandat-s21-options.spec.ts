@@ -49,7 +49,7 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     const stored = await api<{ definition: MethodDefinition }>(page, 'methods.get', { key: draft.key, version: draft.version });
     const base = withRecommendedStakeholders(withRecommendedFinance(stored.definition));
     const modules = { ...(base.modules ?? {}) } as Record<string, unknown>;
-    modules.stakeholders = { ...(modules.stakeholders as object), raci: { activityTypes: ['action', 'changement'] } };
+    // Relance 1 (R1) : l'exemple recommandé met lui-même les demandes de changement dans la matrice RACI (aucune réécriture ici).
     modules.changes = { types: [{ typeKey: 'changement', delayField: 'impact_delai', costField: 'impact_cout' }] };
     await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: { ...base, modules } });
     await api(page, 'methods.publish', { key: draft.key, version: draft.version });
@@ -70,11 +70,17 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     const b = await option('Renfort externe', { impact_delai: 0, impact_cout: 8000, justification: 'Recette urgente' });
     await option('Option à chiffrer', {});
     await api(page, 'links.create', { projectId, fromId: a.id, toId: recette.id, kind: 'changes.affects' });
-    for (const c of [a, b]) await api(page, 'links.create', { projectId, fromId: marie.id, toId: c.id, kind: 'stakeholders.raci_a' });
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Gymnase' }).first().click();
+
+    // Qui approuve : la lettre « A » posée par Claire dans la matrice RACI du projet (relance 1, R1), à l'écran.
+    await ongletProjet(page, 'Parties prenantes', { exact: true });
+    await page.getByRole('tab', { name: 'Matrice RACI', exact: true }).click();
+    const raci = page.locator('[data-stk="raci"]');
+    for (const titre of ['Décaler la recette de deux semaines', 'Renfort externe']) await raci.getByRole('combobox', { name: `${titre} — Marie Martin` }).selectOption('A');
+    await expect.poll(async () => (await api<{ kind: string; fromId: string }[]>(page, 'links.list', { projectId, kind: 'stakeholders.raci_a' })).filter((l) => l.fromId === marie.id).length).toBe(2);
     await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
 
     // État du projet avant la comparaison (relu à la fin : rien n'est écrit).
@@ -126,7 +132,9 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     await dialog.getByRole('button', { name: 'Confirmer' }).click();
     await expect(dialog.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Annuler' }).click();
-    await expect(view.locator('[data-options-decision="retained"]')).toContainText('C-1 retenue. C-2 n’est pas retenue mais reste « En instruction »');
+    await expect(view.locator('[data-options-decision="retained"]')).toContainText(
+      'C-1 est approuvée ; C-2 reste « En instruction ». Si C-2 était une autre option de la même demande, rejetez-la sur sa fiche',
+    );
 
     // B rejetée sur sa fiche, avec son motif : la trace « non retenue ».
     await cell('decision', 'C-2').getByRole('button', { name: 'Ouvrir C-2 pour décider' }).click();
