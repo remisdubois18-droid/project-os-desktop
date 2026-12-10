@@ -118,9 +118,10 @@ outil qui suit `docs/formats/POSENC.md`, ou Project OS (« Ouvrir un dossier exp
 
 `DOSSIER_WITHHELD_COLUMNS` (`core/backup/dossier.ts`) nomme les colonnes **jamais** reprises, ni dans `dossier.json` ni
 dans l'index : `meeting_details.access_link` (le lien d'accès d'une réunion peut porter un code ; colonne ajoutée par la
-tranche r3-avant). La règle `withholdColumns` retire la colonne et ses valeurs après `collectProject` ; une colonne absente
-de la base est ignorée, sans erreur. Le nombre de valeurs retirées est compté (`notCarried.meeting_access_links`) et dit
-dans « Ce qui n'est pas dans ce dossier ». Les notes privées (D-299) restent exclues par la règle « aucune table propre au
+tranche r3-avant) ; `meeting_minutes.speakers` et `meeting_minutes_drafts.speakers` (liste cachée des intervenants du texte
+parlé, gardée pour l'export anonymisé ; anon-v2, CH-362). La règle `withholdColumns` retire la colonne et ses valeurs après `collectProject` ; une colonne absente
+de la base est ignorée, sans erreur. Le nombre de liens d'accès retirés est compté (`notCarried.meeting_access_links`) et
+dit dans « Ce qui n'est pas dans ce dossier » ; la liste des intervenants n'est pas comptée. Les notes privées (D-299) restent exclues par la règle « aucune table propre au
 poste ».
 
 ## Relecture dans Project OS (s36a2)

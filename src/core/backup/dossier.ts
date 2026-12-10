@@ -557,7 +557,10 @@ export const DOSSIER_WITHHELD_COLUMNS: Readonly<Record<string, readonly string[]
   meeting_minutes: ['speakers'],
   meeting_minutes_drafts: ['speakers'],
 };
-/** Clé de `notCarried` : nombre de valeurs retenues (non vides) des colonnes de `DOSSIER_WITHHELD_COLUMNS`. */
+/**
+ * Clé de `notCarried` : nombre de liens d'accès retenus (valeurs non vides de `meeting_details.access_link`) ; la liste des
+ * intervenants, aussi retenue, n'est pas comptée.
+ */
 export const WITHHELD_NOT_CARRIED_KEY = 'meeting_access_links';
 
 /**
