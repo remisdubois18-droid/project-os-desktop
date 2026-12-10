@@ -211,7 +211,8 @@ Limites de cette étape :
 ### Matrice RACI
 
 Sous-onglet **Matrice RACI** de l’onglet « Parties prenantes », présent si la configuration de la méthode désigne des types
-d’activité (l’exemple recommandé prend les types d’action et de livrable de la méthode).
+d’activité (l’exemple recommandé prend les types d’action, de livrable et de demande de changement de la méthode ; il ne
+remplit aucune lettre).
 
 - **Lignes** : les activités ouvertes (choisissez « Toutes » pour voir aussi les terminées et annulées). **Colonnes** : les
   parties prenantes. Dans chaque case, une liste propose **R** (réalise), **A** (approuve et rend compte), **C** (consulté),
