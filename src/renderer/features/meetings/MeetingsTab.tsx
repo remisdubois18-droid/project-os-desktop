@@ -60,13 +60,15 @@ export function nextCommitteeMeeting(meetings: readonly MeetingSummary[], commit
 }
 
 /**
- * Réunion proposée par défaut (relance 1, R1) : la prochaine réunion de comité ouverte à venir ; à défaut (aucun type « comité »,
- * cas des méthodes intégrées, ou aucune réunion de ce type), la prochaine réunion ouverte à venir du type par défaut, puis toute
- * réunion ouverte à venir. Une seconde préparation depuis un point retrouve ainsi la réunion déjà créée au lieu d'en créer une autre.
+ * Réunion proposée par défaut. Méthode **avec** un type « comité » : la prochaine réunion de comité ouverte à venir, sinon aucune
+ * (« Nouvelle réunion », de type comité ; relance 2, R1 : jamais une réunion d'un autre type). Méthode **sans** type « comité »
+ * (cas des méthodes intégrées) : la prochaine réunion ouverte à venir du type par défaut, puis toute réunion ouverte à venir
+ * (relance 1, R1) — une seconde préparation retrouve ainsi la réunion déjà créée au lieu d'en créer une autre.
  */
 export function proposedMeeting(meetings: readonly MeetingSummary[], committeeKey: string | null, defaultKey: string | null, today: string): MeetingSummary | null {
+  if (committeeKey) return nextCommitteeMeeting(meetings, committeeKey, today);
   const open = openUpcoming(meetings, today);
-  return nextCommitteeMeeting(meetings, committeeKey, today) ?? (defaultKey ? open.find((m) => m.meetingType === defaultKey) : undefined) ?? open[0] ?? null;
+  return (defaultKey ? open.find((m) => m.meetingType === defaultKey) : undefined) ?? open[0] ?? null;
 }
 
 const NEW_MEETING = '__nouvelle__';
@@ -76,6 +78,7 @@ function PrepareFromReportDialog({
   reportId,
   meetings,
   meetingsLoaded,
+  meetingsFailed,
   onClose,
   onPrepared,
 }: {
@@ -84,6 +87,8 @@ function PrepareFromReportDialog({
   meetings: readonly MeetingSummary[];
   /** Liste des réunions lue : la proposition par défaut en dépend (aucun clic avant). */
   meetingsLoaded: boolean;
+  /** Liste des réunions illisible : rien n'est proposé ni préparé (une seconde réunion pourrait être créée sans le savoir). */
+  meetingsFailed: boolean;
   onClose: () => void;
   onPrepared: (meetingId: string) => void;
 }) {
@@ -145,7 +150,7 @@ function PrepareFromReportDialog({
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="meetings-prepare-from-report" disabled={busy || !meetingsLoaded || !report.data || !config.data || !objectType || (chosen === NEW_MEETING && !titleValue.trim())}>
+          <Button variant="primary" type="submit" form="meetings-prepare-from-report" disabled={busy || !meetingsLoaded || meetingsFailed || !report.data || !config.data || !objectType || (chosen === NEW_MEETING && !titleValue.trim())}>
             Préparer la réunion
           </Button>
         </>
@@ -161,7 +166,17 @@ function PrepareFromReportDialog({
             point sont jointes au dossier de séance, à leur version du point. Vous complétez ensuite le dossier à l’étape « Préparation ».
             {madeRef ? ` La réunion ${madeRef} a déjà été créée par l’essai précédent : elle est reprise telle quelle.` : ''}
           </p>
-          <FormField label="Réunion" htmlFor="meetings-prepare-target" hint={proposed ? undefined : 'Aucune réunion ouverte à venir : une nouvelle réunion est proposée.'}>
+          <FormField label="Réunion" htmlFor="meetings-prepare-target" hint={
+              meetingsFailed
+                ? 'Les réunions du projet n’ont pas pu être lues : rien n’est proposé. Fermez cette fenêtre et rouvrez l’onglet « Réunions ».'
+                : !meetingsLoaded
+                  ? 'Lecture des réunions du projet…'
+                  : proposed
+                    ? undefined
+                    : committee
+                      ? 'Aucune réunion de comité ouverte à venir : une nouvelle réunion est proposée.'
+                      : 'Aucune réunion ouverte à venir : une nouvelle réunion est proposée.'
+            }>
             <select id="meetings-prepare-target" value={chosen} onChange={(e) => setChoice(e.target.value)}>
               {upcoming.map((m) => (
                 <option key={m.item.id} value={m.item.id}>
@@ -476,6 +491,7 @@ export function MeetingsTab({ ctx }: { ctx: ProjectContext }) {
           reportId={preparing}
           meetings={meetings}
           meetingsLoaded={list.data !== undefined}
+          meetingsFailed={list.data === undefined && list.error !== null}
           onClose={() => setPreparing(null)}
           onPrepared={(id) => {
             setPreparing(null);
