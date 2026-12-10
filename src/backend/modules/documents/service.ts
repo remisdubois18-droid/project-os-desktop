@@ -4195,14 +4195,15 @@ export class DocumentService {
     const head = { documentId: p.documentId, versionId: src.file.id, version: src.file.version, latestVersion: latest, fileName: src.file.fileName, title: c.item.title };
     if (!src.package) return { ...head, editable: false, refusal: src.refusal, blocks: [] };
     // D-288 (Doc-I) : commentaires, révisions, en-tête et pied, présents seulement si le fichier en porte ; partie illisible : motif dit.
-    let extras: Partial<NativeDocument>;
+    let extras: ReturnType<DocumentService['nativeWordExtras']>;
     try {
       extras = this.nativeWordExtras(src.package);
     } catch (e) {
       if (!PosError.is(e)) throw e;
       return { ...head, editable: false, refusal: `Ce fichier ne peut pas être lu en blocs : ${e.message}`, blocks: [] };
     }
-    return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(src.package.body), ...extras };
+    const { runningRevision: _revised, ...shown } = extras as typeof extras & { runningRevision?: true };
+    return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(src.package.body), ...shown };
   }
 
   /**
@@ -4212,28 +4213,43 @@ export class DocumentService {
    */
   private nativeWordExtras(pkg: { entries: Entry[]; body: NativeBody }, only: 'all' | 'running' = 'all'): Partial<NativeDocument> & { runningRevision?: true } {
     const invalid = invalidPackage('un document Word (.docx)');
-    const rels = relationshipsOf(pkg.entries, NATIVE_MAIN_PART, false, invalid);
+    // Relance 1 (m3, m5) : toute erreur de lecture d'une partie (y compris une référence de caractère invalide, `RangeError`) devient un
+    // refus `VALIDATION` qui nomme la partie ; jamais une erreur interne.
+    const named = <T>(label: string, f: () => T): T => {
+      try {
+        return f();
+      } catch (e) {
+        const why = e instanceof Error ? e.message : String(e);
+        throw new PosError('VALIDATION', `${label} illisible : ${why}`);
+      }
+    };
+    const rels = named('relations du document (word/_rels/document.xml.rels)', () => relationshipsOf(pkg.entries, NATIVE_MAIN_PART, false, invalid));
     const part = (rel: { target: string } | undefined) => {
       if (!rel) return null;
       const name = relatedPart(NATIVE_MAIN_PART, rel.target);
       const entry = entryByPartName(pkg.entries, name);
-      return entry ? { name, doc: parsePackagePart(entry, invalid) } : null;
+      return entry ? { name, entry } : null;
     };
     const out: Partial<NativeDocument> & { runningRevision?: true } = {};
     if (only === 'all') {
       const comments = part(rels.find((r) => /\/comments$/.test(r.type)));
-      const review = readDocxReview(pkg.body, comments?.doc ?? null);
+      const doc = comments ? named(`partie des commentaires (${comments.name})`, () => parsePackagePart(comments.entry, invalid)) : null;
+      const review = named(comments ? `partie des commentaires (${comments.name}) ou repères du corps` : 'repères de révision du corps', () => readDocxReview(pkg.body, doc));
       if (review.comments.length > 0) out.comments = review.comments;
       if (review.revisions.length > 0) out.revisions = review.revisions;
       if (review.omitted.comments > 0 || review.omitted.revisions > 0) out.reviewOmitted = review.omitted;
     }
     const refs = runningReferences(pkg.body);
-    for (const [key, id] of [['header', refs.header], ['footer', refs.footer]] as const) {
+    for (const [key, id, label] of [['header', refs.header, 'en-tête'], ['footer', refs.footer, 'pied de page']] as const) {
       const found = id === null ? null : part(rels.find((r) => r.id === id && new RegExp(`/${key}$`).test(r.type)));
-      // Export seulement : une révision dans l'en-tête ou le pied ferait imprimer un état non accepté ; l'appelant refuse.
-      if (only === 'running' && found && partHasRevision(found.doc)) out.runningRevision = true;
-      const lines = found ? readRunningText(found.doc) : [];
-      if (found && lines.length > 0) out[key] = { part: found.name, lines };
+      if (!found) continue;
+      const read = named(`${label} (${found.name})`, () => {
+        const doc = parsePackagePart(found.entry, invalid);
+        return { revised: partHasRevision(doc), lines: readRunningText(doc) };
+      });
+      // Une révision dans l'en-tête ou le pied ferait imprimer un état non accepté : l'export refuse, l'écran le dit d'avance.
+      if (read.revised) out.runningRevision = true;
+      if (read.lines.length > 0) out[key] = { part: found.name, lines: read.lines, ...(read.revised ? { revised: true as const } : {}) };
     }
     return out;
   }
@@ -4364,7 +4380,7 @@ export class DocumentService {
       running = this.nativeWordExtras(src.package, 'running');
     } catch (e) {
       if (!PosError.is(e)) throw e;
-      throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : l’en-tête ou le pied de page de la version ${src.file.version} est illisible (${e.message}).`);
+      throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : la version ${src.file.version} a une partie illisible (${e.message}).`);
     }
     if (running.runningRevision) {
       throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : l’en-tête ou le pied de page de la version ${src.file.version} porte une révision non acceptée, que Project OS n’imprime pas fidèlement. Utilisez « Exporter en PDF… » (LibreOffice), ou ouvrez le document dans l’éditeur du poste.`);
