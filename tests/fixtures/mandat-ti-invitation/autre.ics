@@ -1,0 +1,10 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Fictif//Autre//FR
+BEGIN:VEVENT
+UID:autre-fictif-1@partenaire.example.invalid
+SUMMARY:Revue de lot
+DTSTART;VALUE=DATE:20270125
+URL:https://visio.partenaire.example.invalid/salle/revue
+END:VEVENT
+END:VCALENDAR
