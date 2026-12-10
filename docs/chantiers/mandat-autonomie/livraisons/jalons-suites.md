@@ -60,7 +60,7 @@ dit « réservée à « Responsable du budget » » puis « Absence de Marie Mar
 
 ## Contrat, migration, droit
 
-- **Contrat** (ajouts seuls) :
+- **Contrat** (ajouts, et un élargissement : `absence.holder` et `absence.delegates` deviennent facultatifs) :
   - `src/core/contracts/entities.ts` : `ProjectRoleView.decides?: { kind: 'point' | 'closure'; phaseKey; pointKey; label; reserved }[]`
     (absent si le rôle ne décide aucun point ni la clôture) ; `ProjectRoleView.phases[].reserved?: true` (sortie réservée seulement) ;
   - `src/core/contracts/api/core.ts`, `phases.assignRole` : `absenceRecord?: { holder: { person, accountId }, delegates: { roleKey, label,
@@ -126,15 +126,17 @@ Script appliquant chaque mutation, rejouant les essais visés, puis restaurant l
 
 | Mutation | Essais rouges |
 |---|---|
-| (rejouées après la relecture, mêmes résultats ; M4 adaptée au code corrigé) | |
-| M1 clé `absenceRecord` non ajoutée à `JOURNAL_ADDABLE_KEYS` | 7 (deux postes ×5 ; poste seul ×2 : l'opération est journalisée même sans point configuré, la déclaration est refusée) |
-| M2 relevé recalculé au rejeu (au point et au rejeu reçu) | 3 (deux postes : « Suppléant changé » ×2 ordres, « absence déclarée sur B ») |
+| (comptes de la dernière exécution, relance 2, sur les fichiers visés ; M4 adaptée au code corrigé) | |
+| M1 clé `absenceRecord` non ajoutée à `JOURNAL_ADDABLE_KEYS` | 10 (deux postes et poste seul : le noyau déclare la clé au dispatcher dès qu'une opération est ouverte, même dans un espace individuel qui ne tient aucun journal ; la déclaration est refusée) |
+| M2 relevé recalculé au rejeu (au point et au rejeu reçu) | 5 (deux postes) |
 | M3 avertissement bloquant (pris par la barre unique `barIssues`) | 1 (intégration : import de la méthode refusé) ; variante « règle changée » : 1 (unitaire) |
-| M4 relevé pris de l'appelant au poste d'origine | 1 (intégration : relevé envoyé différent accepté) |
+| M4 relevé pris de l'appelant au poste d'origine | 2 (intégration) |
 | M5 réserve des points ignorée dans `roleViews` | 1 (intégration) |
 | M6 « Mon travail » sans « réservée à » | 1 (unit-web) |
 | M7 délégataires lus en copie (`delegateRoles` brut au lieu de `milestoneDelegateRoles`) | 1 (unitaire : délégataire égal au décideur) |
 | M8 « Rôles du projet » sans la clôture | 1 (unit-web) |
+| M9 (relance 1, R1) rejeu de la forme d'avant → `return null` | 2 (deux postes : opération de j4a rejouée, deux ordres) |
+| M10 (relance 1, R2 ; relance 2, R1) `staleHolder` toujours faux | 2 (poste seul ; poste A inscrit : écrit et journalisé) |
 
 ## Commits
 
@@ -181,19 +183,48 @@ Non retenus, écrits ici :
 |---|---|
 | § 5 : 5 fichiers neufs + `mandat-j3-*`, `mandat-j4a-*`, `mandat-j4b-*` (unitaire, unit-web, intégration), `mandat-f-mon-travail`, `phase-roles` ×2, `access-phase-roles`, `sm14-points` ×2, `recovery-fields-inventory`, `studio-simulation`, `sm29-simulation-method-check`, `dispatcher-journaliser-sous`, `equipe-droits-s2c-relecture-2b`, `sync-roles-conflits` | 31 fichiers, **330 verts** |
 | `npx vitest run tests/unit/` | 789 fichiers verts, 2 sautés ; **11 640 verts**, 49 sautés, 0 rouge |
-| mutations M1 à M8 rejouées | M1 10 rouges, M2 5, M3 1, M4 2, M5 1, M6 1, M7 1, M8 1 ; arbre propre ensuite |
+| mutations M1 à M8 rejouées | M1 10 rouges, M2 5, M3 1, M4 2, M5 1, M6 1, M7 1, M8 1 ; arbre propre ensuite (comptes repris au tableau des mutations) |
 | `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` `mandat-jalons-suites`, `mandat-f-jalons`, `mandat-f-trois-profils`, `mandat-f-mon-travail`, `mandat-j4a-absence`, `mandat-j4-delegation`, `phase-roles`, `sm10-problemes-publication` `--trace off` | 8 fichiers, **23 verts** |
 | `npm run typecheck` ; `lint:boundaries` ; `lint:overlaps` | sans erreur ; « conformes » ; « aucun chevauchement trouvé » |
 
 Commits de la relance : fusion `bb9b2bb940e4089796fc9f5335c1aa8fee501f86` ; R1 `cbeb10a74a674320267abb7de16cadc42b50520a` ; R2 `3e25c4d9d0c070f75995009731bd72bb10077023` ; R3 `c5676ee766803c27769d3901b7ee50d414eefc2a` ; R4 : le commit de cette note (tête de la branche).
 
+## Relance 2 (relecture de conformité, consigne `consignes/jalons-suites-relance2.md` sur `c2b323dbd`)
+
+`origin/claude/mandat-autonomie-cp` fusionnée (sans conflit). La ligne du § 8 et la phrase du guide 05 restent dans cette note
+seulement : la coordination les pose sur l'assemblage.
+
+| Point | Fait | Preuve |
+|---|---|---|
+| R1 (A1) | L'essai du titulaire faux sur un espace individuel ne promettait rien sur le journal (il n'y en a pas) : il dit désormais « rien d'écrit ». Rejoué sur le poste A inscrit de la chaîne à deux postes : le poste journalise bien (une écriture ordinaire ajoute des lignes), puis titulaire faux → `CONFLICT`, aucune ligne ajoutée à `sync_ops`, aucun événement, colonne inchangée, aucune absence | `mandat-jalons-suites-deux-postes` (9 essais) ; M10 : rouge sur A (1) et en poste seul (1) |
+| R2 | Refus d'un titulaire faux : « Le titulaire du rôle « Responsable du budget » a changé depuis l’ouverture de la fenêtre (Marie Martin) : rouvrez-la pour voir la personne à jour. » (délégataires : phrase d'avant, inchangée) ; `profiles.ts` : « l. 637-896 » (fin réelle de `writeAbsence` après l'ajout de cette phrase, 893 avant) ; accord « laissé » | `mandat-jalons-suites-roles` (phrase exacte) ; `equipe-droits-s2c-relecture-2b` vert |
+| R3 (A2) | Note : contrat « ajouts et élargissement », registre déjà inscrit, citation exacte du § 8, tableau des mutations à jour, `catch` ci-dessous | — |
+
+**`catch` relancé (voulu).** Dans `originAbsenceRecord`, seule une `PosError` (refus du service : projet ou méthode introuvable) rend
+« aucun relevé » et laisse la transaction refuser après le contrôle des droits. Toute autre panne pendant ces lectures, par exemple une
+méthode illisible (définition stockée corrompue), remonte **avant** le contrôle des droits. C'est voulu : une panne n'est jamais
+avalée (relance 1, R3) ; elle ne dit rien que le compte ne pourrait apprendre en lisant le projet, et l'appel échoue de toute façon.
+
+**Commandes de la relance 2**
+
+| Commande | Résultat |
+|---|---|
+| fichiers touchés : `mandat-jalons-suites-roles`, `-deux-postes`, `mandat-j4a-absence`, `equipe-droits-s2c-relecture-2b` | 4 fichiers, **49 verts** |
+| § 5 (mêmes 31 fichiers qu'à la relance 1) | 31 fichiers, **331 verts** |
+| `npx vitest run tests/unit/` | 789 fichiers verts, 2 sautés ; **11 640 verts**, 49 sautés, 0 rouge |
+| mutations M1 à M10 | toutes rouges (tableau des mutations) ; arbre propre ensuite |
+| `npm run typecheck` ; `lint:boundaries` ; `lint:overlaps` | sans erreur ; « conformes » ; « aucun chevauchement trouvé » |
+| e2e | non rejoués à la relance 2 (non demandés ; seule la phrase du refus d'un titulaire faux change, aucun parcours ne la montre) |
+
+Commits de la relance 2 : fusion `5247aede524651f26b6df764a2bd4966ba73479a` ; R1 `c2cc06c9d8d67a03e87ece895215b8fcba223ff6` ; R2 `fe163fbb8a867081c46cddee0c4def05583e8ed5` ; R3 : le commit de cette note (tête de la branche).
+
 ## Choix de la session, à confirmer
 
 1. **`src/core/contracts/api/core.ts` touché hors de la liste attribuée** — extension d'attribution acceptée et inscrite au registre
-   par la coordination (relance 1) (entrée `phases.assignRole` seule, ajout seul) : la consigne
+   par la coordination (relance 1) (entrée `phases.assignRole` seule : ajout de `absenceRecord` et élargissement, `holder` et `delegates` facultatifs) : la consigne
    demande une déclaration « sans relevé envoyé » et une clé du relevé dans `JOURNAL_ADDABLE_KEYS`. Le dispatcher repasse les paramètres
    complétés par le schéma de la méthode (`declareJournal`) : sans `absenceRecord` au schéma, et avec `holder`/`delegates` obligatoires,
-   ni l'un ni l'autre n'est possible. Changement minimal, décrit ci-dessus ; à confirmer par la coordination (sinon : passage).
+   ni l'un ni l'autre n'est possible. Changement minimal, décrit ci-dessus ; déjà inscrit au registre par la coordination (relance 1).
 2. Nom de la clé : `absenceRecord` (celui proposé par la note j4a, passage facultatif).
 3. L'écran « Absence du titulaire » **envoie toujours** le relevé qu'il montre (`roleAbsenceRecord`, hors de `ProjectRoles`, non
    touché) : il sert de garde « rouvrez la fenêtre » ; le noyau ne le garde jamais à la place du sien. Variante possible : ne plus rien
@@ -208,8 +239,8 @@ Commits de la relance : fusion `bb9b2bb940e4089796fc9f5335c1aa8fee501f86` ; R1 `
 ## Passages demandés à la coordination
 
 - `docs/CONTRACTS.md` § 8 : la ligne ci-dessus.
-- `docs/chantiers/controle/REGISTRE_RESPONSABILITES.md` : `src/core/contracts/api/core.ts` (entrée `phases.assignRole`) à inscrire pour
-  CH-364 si le choix 1 est retenu.
+- `docs/chantiers/controle/REGISTRE_RESPONSABILITES.md` : rien à demander ; `src/core/contracts/api/core.ts` (entrée `phases.assignRole`)
+  est déjà inscrit pour CH-364 (relance 1).
 - Aucun essai existant devenu faux ; aucun total de droits changé.
 
 ## Phrases du guide pour la coordination
@@ -236,7 +267,7 @@ Aucune nouvelle question métier. (Q24, repli de l'Administrateur, reste ouverte
   `phases.overview` que si le droit est acquis (X-F1, inchangé).
 - **Poste d'une version antérieure** : son contrat strict ne connaît pas `absenceRecord` ; il refuserait une absence déclarée sur un poste
   à jour (« reçue non appliquée »), comme pour `givenAs` de j4b. Même limite que R-ANCIEN (hors V1). Pour la même raison, la ligne
-  proposée pour `CONTRACTS.md` dit « Additif (élargissement : `holder`, `delegates` facultatifs) ».
+  proposée pour `CONTRACTS.md` dit, mot pour mot : « Additif ; élargissement (`holder`, `delegates` facultatifs) ».
 - Opération reçue sans titulaire ni délégataires (mal formée) : refusée (« Titulaire et délégataires de l’absence manquants dans
   l’opération »).
 - `absenceRecord` envoyé avec `absence.withdraw`, ou sans `absence` : accepté par le schéma et ignoré partout (aucun code, relance 1).
