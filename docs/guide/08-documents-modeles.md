@@ -47,6 +47,12 @@ Excel, PowerPoint, texte…) :
   avant d’être rangés (en `.docx`, `.xlsx`, `.pptx`) ; sans LibreOffice, l’ajout est refusé avec une explication et rien
   n’est créé. Ce parcours n’a été essayé qu’avec un convertisseur simulé (et un LibreOffice réel sur un fichier moderne
   renommé), jamais avec un vrai ancien fichier de Microsoft Office.
+- **Le fichier d’origine est gardé** (`.doc`, `.xls`, `.ppt`…) : la ligne de la version le dit (« Fichier d’origine gardé :
+  « cadrage.doc » ») et **Exporter l’original (.doc)…** le réécrit à l’identique, à l’octet, à l’emplacement choisi (jamais dans
+  l’espace ; l’extension doit rester celle de l’original). C’est vrai pour la version 1 comme pour une version importée ensuite
+  par **Importer une version…**. Si le fichier gardé a été altéré sur le disque, l’export est refusé et rien n’est écrit. Une
+  version ajoutée avant cette fonction n’a pas d’original gardé. Essayé avec des `.doc` écrits par LibreOffice, pas encore avec
+  des fichiers écrits par Word, Excel ou PowerPoint.
 - Un fichier **programme ou script** (`.exe`, `.bat`, `.cmd`, `.ps1`, `.js`, `.lnk`, `.sh`, `.app`…) est **refusé à l’ajout**,
   par la fenêtre comme par l’assistant « Importer des documents… » et par l’interface de programmation : l’ouvrir le
   lancerait. Il n’est jamais ouvert non plus par l’application.
@@ -471,6 +477,22 @@ n’est pas nettoyé. Éprouvé avec LibreOffice Impress sous Linux ; **pas essa
 `.odp` ne sont pas relues : l’écran le dit.
 
 ![Divergence](images/d03-divergence.webp)
+
+## Ce qui a changé d’une version à l’autre (Word, Excel, PowerPoint)
+
+Sur la ligne d’une version 2 ou suivante d’un `.docx`, `.xlsx` ou `.pptx`, **Ce qui a changé depuis la version N-1** montre,
+partie par partie du fichier, si elle est **identique**, **modifiée**, **ajoutée** ou **retirée** : texte, styles et thème,
+en-têtes et pieds de page, commentaires, médias (images, graphiques, objets), propriétés du document, structure et réglages du
+paquet. Les parties non identiques sont nommées (par exemple `word/header1.xml : modifiée`). C’est une **lecture** : rien n’est
+écrit, et aucun contenu du document n’est montré, seulement les parties et leur état. Vous voyez ainsi, après un enregistrement
+dans Project OS ou un fichier renvoyé par un partenaire, que les styles, en-têtes, commentaires ou images n’ont pas bougé.
+
+- La comparaison porte sur les octets de chaque partie : une partie réécrite à l’identique en apparence mais avec d’autres octets
+  est dite « modifiée ».
+- Un fichier trop gros (plus de 16 Mio), anormal ou fabriqué (contenu décompressé démesuré, trop de parties, partie en double ou
+  illisible) n’est pas relevé : la fenêtre dit « Relevé impossible » et pourquoi, aussitôt, sans bloquer l’application. Une
+  première version, ou un autre format, le dit aussi.
+- Le relevé suit les droits du document : un compte qui ne lit pas le document ne l’obtient pas.
 
 ## Statut, recherche, versions à examiner
 

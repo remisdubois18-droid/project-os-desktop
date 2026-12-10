@@ -194,7 +194,7 @@ describe.skipIf(!soffice)('Original gardé d’un .doc importé par conversion (
     const originals = join(wsDir, 'files', 'documents', d1.item.id, 'originals', v1.id);
     const kept = join(originals, readdirSync(originals)[0]!);
     const bytes = readFileSync(kept);
-    bytes[bytes.length - 1] ^= 0xff;
+    bytes[bytes.length - 1] = (bytes[bytes.length - 1]! ^ 0xff) & 0xff;
     chmodSync(kept, 0o644);
     writeFileSync(kept, bytes);
     const out = join(env.root, 'export', 'altere.doc');
