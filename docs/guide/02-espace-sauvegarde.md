@@ -176,10 +176,26 @@ document ou de modèle) :
   contenu que la version enregistrée », ou « non vérifiée » si la lecture a été impossible : dossier injoignable, accès
   refusé, lien). La liste montre 50 lignes au plus et dit combien il en reste.
 
-Ce contrôle est fait une fois, pendant la restauration ; il ne bloque rien. Pour une pièce introuvable ou d’un autre
-contenu, demandez au responsable du dossier partagé de la restaurer : tant qu’elle manque, ouvrir sa version dans Project OS
-dira qu’elle est introuvable. Pour une pièce non vérifiée, rétablissez l’accès au dossier partagé : elle n’a pas pu être lue
-et elle est peut-être intacte.
+Ce contrôle est fait pendant la restauration ; il ne bloque rien. Pour une pièce introuvable ou d’un autre contenu,
+demandez au responsable du dossier partagé de la restaurer : tant qu’elle manque, ouvrir sa version dans Project OS dira
+qu’elle est introuvable. Pour une pièce non vérifiée, rétablissez l’accès au dossier partagé : elle n’a pas pu être lue et
+elle est peut-être intacte.
+
+**Date de la sauvegarde du partage à demander.** Quand des pièces sont introuvables ou d’un autre contenu, l’écran dit
+aussi : « Demandez à la DSI une restauration du dossier partagé depuis une sauvegarde faite après le … ». C’est la date de
+création de la plus récente de ces pièces : une sauvegarde du partage plus ancienne ne peut pas toutes les contenir. Les
+pièces non vérifiées ne changent pas cette date.
+
+**Même PC.** Si ce PC range déjà les documents de cet espace dans un dossier partagé, alors que la sauvegarde contient ses
+documents, l’écran le signale : à l’ouverture, les pièces sont lues dans ce dossier partagé, pas dans l’espace restauré.
+Rejouez alors le diagnostic (ci-dessous) pour les contrôler.
+
+**Rejouer le diagnostic des pièces.** Une fois l’espace ouvert, par exemple après que la DSI a rétabli ou restauré le
+dossier partagé : menu **Sauvegarde et restauration**, carte **Pièces des documents**, **Rejouer le diagnostic des
+pièces**. Chaque pièce est de nouveau comparée à la version enregistrée, avec la même liste et la même date à demander. Le
+contrôle ne change rien, ni dans l’espace ni dans le dossier partagé, et il peut être annulé. Si le dossier partagé est
+encore injoignable, l’écran le dit, sans rien d’autre : rétablissez l’accès, puis rejouez le diagnostic. La carte
+n’apparaît qu’avec le droit de sauvegarder l’espace.
 
 **Ouvrir l’espace restauré** : projets, versions, relations et historique sont présents.
 
