@@ -1621,6 +1621,28 @@ export function partHasRevision(doc: XmlDocument): boolean {
  */
 export const RUNNING_LIMITS = { lines: 5, chars: 200, fieldDepth: 32 } as const;
 
+/**
+ * Relance 2 (R2, A1) : poids d'un texte d'en-tête ou de pied, tel que l'impression le compte (une tabulation y devient quatre espaces ;
+ * caractères en unités UTF-16, jamais moins que les points de code comptés par `cssString`). Règle unique, lecture et impression.
+ */
+export function runningTextWeight(t: string): number {
+  let w = t.length;
+  for (const ch of t) if (ch === '\t') w += 3;
+  return w;
+}
+
+/** Préfixe de `t` de poids au plus `room` (`runningTextWeight`). */
+function runningPrefix(t: string, room: number): string {
+  let w = 0;
+  let i = 0;
+  for (; i < t.length; i++) {
+    const c = t[i] === '\t' ? 4 : 1;
+    if (w + c > room) break;
+    w += c;
+  }
+  return t.slice(0, i);
+}
+
 /** Champ PAGE → numéro de la page ; NUMPAGES ou SECTIONPAGES → nombre de pages ; autre champ : son résultat en cache. */
 function fieldPiece(instr: string): NativeRunningPiece | null {
   const code = instr.trim().split(/\s+/)[0]?.toUpperCase() ?? '';
@@ -1644,9 +1666,10 @@ export function readRunningText(doc: XmlDocument): NativeRunningPiece[][] {
     const text = (t: string) => {
       if (t === '' || chars >= RUNNING_LIMITS.chars) return;
       const room = RUNNING_LIMITS.chars - chars;
-      // Coupe dite par « … », comptée dans la borne : la ligne tient dans `RUNNING_LIMITS.chars`, l'impression ne la recoupe pas.
-      const kept = t.length > room ? `${t.slice(0, room - 1)}…` : t;
-      chars += kept.length;
+      // Coupe dite par « … », comptée dans la borne (tabulation pour quatre) : la ligne tient dans `RUNNING_LIMITS.chars`, l'impression
+      // ne la recoupe pas.
+      const kept = runningTextWeight(t) > room ? `${runningPrefix(t, room - 1)}…` : t;
+      chars += runningTextWeight(kept);
       const last = line[line.length - 1];
       if (last && last.kind === 'text') last.text += kept;
       else line.push({ kind: 'text', text: kept });
@@ -1711,10 +1734,18 @@ export function readRunningText(doc: XmlDocument): NativeRunningPiece[][] {
     lines.push(line);
   }
   // Lignes au-delà de la borne : la dernière ligne lue le dit par « … » (jamais une coupe muette).
+  // Relance 2 (R2, A2) : la place du repère « … » (deux caractères) est réservée dans la borne de la ligne.
   const last = lines[lines.length - 1];
   if (more && last) {
+    const weight = () => last.reduce((n, x) => n + (x.kind === 'text' ? runningTextWeight(x.text) : 1), 0);
+    while (last.length > 0 && weight() + 2 > RUNNING_LIMITS.chars) {
+      const end = last[last.length - 1]!;
+      const over = weight() + 2 - RUNNING_LIMITS.chars;
+      if (end.kind === 'text' && runningTextWeight(end.text) > over) end.text = runningPrefix(end.text, runningTextWeight(end.text) - over);
+      else last.pop();
+    }
     const end = last[last.length - 1];
-    if (end && end.kind === 'text') end.text = end.text.length >= RUNNING_LIMITS.chars ? end.text : `${end.text} …`;
+    if (end && end.kind === 'text') end.text = `${end.text} …`;
     else last.push({ kind: 'text', text: ' …' });
   }
   return lines;
