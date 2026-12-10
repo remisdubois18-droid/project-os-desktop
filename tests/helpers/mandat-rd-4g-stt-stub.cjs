@@ -7,6 +7,7 @@
  * - `POS_STUB_RD4G_STOP_AFTER` : après ce nombre de passages, `crash` (arrêt sans résultat) ou `fail` (échec rendu),
  *   selon `POS_STUB_RD4G_STOP` ; sans lui, le moteur attend indéfiniment (annulation) ;
  * - `POS_STUB_RD4G_EMPTY=1` : passages sans texte (rien n'est rendu passage par passage) ;
+ * - `POS_STUB_RD4G_REPEAT=1` : chaque passage est rendu deux fois (relevé à dédoublonner) ;
  * - `POS_STUB_RD4G_CONTROL` : fichier JSON relu à chaque transcription, dont les clés (`passages`, `stepMin`, `delayMs`,
  *   `stopAfter`, `stop`, `empty`) remplacent les variables (parcours d'écran : l'application garde son environnement).
  */
@@ -32,6 +33,7 @@ const stopRaw = 'stopAfter' in ctl ? ctl.stopAfter : env.POS_STUB_RD4G_STOP_AFTE
 const stopAfter = stopRaw === undefined || stopRaw === null ? null : Number(stopRaw);
 const stop = ctl.stop ?? (env.POS_STUB_RD4G_STOP || 'hang');
 const empty = ctl.empty ?? env.POS_STUB_RD4G_EMPTY === '1';
+const repeat = env.POS_STUB_RD4G_REPEAT === '1';
 const text = (i) => (empty ? '' : `Passage ${i + 1} : Claire présente le point ${i + 1}.`);
 
 out({ progress: { phase: 'loading', done: 0, of: 0 } });
@@ -56,6 +58,7 @@ const next = () => {
   if (seg.text) {
     segments.push(seg);
     out({ passage: { startMs: seg.startMs, endMs: seg.endMs, text: seg.text } });
+    if (repeat) out({ passage: { startMs: seg.startMs, endMs: seg.endMs, text: seg.text } });
   }
   i += 1;
   out({ progress: { phase: 'transcribing', done: i, of: count } });
