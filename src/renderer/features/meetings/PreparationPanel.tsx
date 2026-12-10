@@ -11,6 +11,9 @@
  *   motif d'échec) ; choix de l'écran de projection parmi ceux du poste et essai de l'écran public (première diapositive).
  * Rien n'est décidé à la place de la personne : chaque reprise est un geste explicite.
  * Mandat D-288, tranche r3-avant (RD-1b) : bloc « Avant la séance » (`BeforeSession.tsx`) inséré avant le dossier de séance.
+ * Mandat D-288, tranche seance-points (L2bis-A1) : « Préparer la réunion de comité… » d'un point (onglet « Points d'avancement »)
+ * préremplit le dossier par les **mêmes règles** (`prefillFromReport` : `decisionsToAdd`, puis chaque pièce du point jointe à sa
+ * version par `attachDocumentVersion`) et remet le point choisi au dossier de séance (`requestSeanceReport`).
  */
 import { plural } from '../../components/text';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -81,6 +84,113 @@ export async function attachDocumentVersion(
   throw new ApiError('VALIDATION', `Le fichier de la version ${version.version} a été altéré ou remplacé depuis l’affichage de la liste : il n’a pas été joint. Rechargez le document et choisissez une version intacte.`);
 }
 
+/* ------------------------------------------------------------------ Préparation depuis un point (seance-points, L2bis-A1) */
+
+/** Pièce d'un point à joindre : document du projet et version au jour du point (ou version exacte d'une édition diffusée). */
+export interface ReportPiece {
+  documentId: string;
+  title: string;
+  version: number | null;
+  versionId?: string;
+}
+
+/**
+ * Pièces d'un point, dans l'ordre de la photographie : pièces figées, pièces ajoutées après le point, éditions diffusées. Un même
+ * document à la même version n'apparaît qu'une fois. Rien n'est lu ici : la lecture se fait sous les droits du compte.
+ */
+export function reportPieces(report: Pick<ProgressReport, 'frozen' | 'annex'>): ReportPiece[] {
+  const out: ReportPiece[] = [];
+  const seen = new Set<string>();
+  const push = (p: ReportPiece) => {
+    const key = `${p.documentId}@${p.version ?? '-'}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(p);
+  };
+  for (const p of [...(report.frozen?.pieces ?? []), ...(report.annex?.addedPieces ?? [])]) push({ documentId: p.id, title: p.title, version: p.version });
+  for (const e of report.annex?.editions ?? []) push({ documentId: e.documentId, title: e.fileName, version: e.version, versionId: e.versionId });
+  return out;
+}
+
+/** Résultat du préremplissage : décisions ajoutées, pièces jointes (noms des fichiers), pièces non jointes et leur motif. */
+export interface PrefillResult {
+  decisions: number;
+  joined: string[];
+  skipped: Array<{ title: string; reason: string }>;
+}
+
+/**
+ * Prérempli le dossier de séance depuis un point : décisions attendues absentes de l'ordre du jour (`decisionsToAdd`), puis chaque
+ * pièce du point jointe **à sa version du point** (`attachDocumentVersion`, même contrôle d'empreinte que B-4). Une pièce sans
+ * version, illisible pour le compte, dont la version a disparu ou est altérée, ou déjà jointe (même empreinte) est dite et passée :
+ * les autres sont jointes quand même. Rien n'est décidé : seules des reprises de ce que le point porte déjà.
+ */
+export async function prefillFromReport(
+  meetingId: string,
+  report: Pick<ProgressReport, 'frozen' | 'annex'>,
+  current: { agenda: ReadonlyArray<{ itemId: string | null }>; attachments: ReadonlyArray<Pick<Attachment, 'sha256'>> },
+  ask: typeof call = call,
+): Promise<PrefillResult> {
+  const pending = decisionsToAdd(report, current.agenda.map((p) => p.itemId).filter((x): x is string => !!x));
+  for (const itemId of pending) await ask('meetings.addAgendaPoint', { meetingId, itemId });
+  const attached = new Set(current.attachments.map((a) => a.sha256));
+  const joined: string[] = [];
+  const skipped: PrefillResult['skipped'] = [];
+  for (const piece of reportPieces(report)) {
+    if (piece.version === null) {
+      skipped.push({ title: piece.title, reason: 'document sans version' });
+      continue;
+    }
+    try {
+      const doc = await ask('documents.get', { documentId: piece.documentId });
+      const v = doc.versions.find((x) => (piece.versionId ? x.id === piece.versionId : x.version === piece.version));
+      if (!v) skipped.push({ title: piece.title, reason: `la version ${piece.version} n’existe plus` });
+      else if (attached.has(v.sha256)) skipped.push({ title: piece.title, reason: 'déjà jointe à la réunion' });
+      else if (!v.intact) skipped.push({ title: piece.title, reason: `le fichier de la version ${v.version} a été altéré ou a disparu` });
+      else {
+        const a = await attachDocumentVersion(meetingId, v, ask);
+        if (a) {
+          attached.add(a.sha256);
+          joined.push(a.fileName);
+        }
+      }
+    } catch (e) {
+      skipped.push({ title: piece.title, reason: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  return { decisions: pending.length, joined, skipped };
+}
+
+/** Point remis au dossier de séance d'une réunion préparée depuis l'onglet « Points d'avancement » (mémoire de la fenêtre). */
+const seanceReportRequests = new Map<string, string>();
+
+/** Demande que le dossier de séance de la réunion s'ouvre sur ce point. */
+export function requestSeanceReport(meetingId: string, reportId: string): void {
+  seanceReportRequests.set(meetingId, reportId);
+}
+
+/** Point demandé pour la réunion, sans le retirer (lecture au montage). */
+export function peekSeanceReport(meetingId: string): string | null {
+  return seanceReportRequests.get(meetingId) ?? null;
+}
+
+/** Point demandé pour la réunion, retiré : une seule remise. */
+export function takeSeanceReport(meetingId: string): string | null {
+  const r = seanceReportRequests.get(meetingId) ?? null;
+  seanceReportRequests.delete(meetingId);
+  return r;
+}
+
+/** Phrase du préremplissage, dite à la personne (aucun « (s) »). */
+export function prefillSentence(r: PrefillResult): string {
+  const parts = [
+    r.decisions ? `${plural(r.decisions, 'décision attendue ajoutée', 'décisions attendues ajoutées')} à l’ordre du jour` : 'aucune décision attendue à ajouter',
+    r.joined.length ? `${plural(r.joined.length, 'pièce jointe', 'pièces jointes')} (${r.joined.join(', ')})` : 'aucune pièce jointe',
+  ];
+  const skipped = r.skipped.map((s) => `« ${s.title} » non jointe : ${s.reason}`);
+  return `${parts.join(' ; ')}.${skipped.length ? ` ${skipped.join(' ; ')}.` : ''}`;
+}
+
 /* ------------------------------------------------------------------ Dossier de séance */
 
 function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDetail; ctx: ProjectContext; previousMeetingId: string | null }) {
@@ -91,7 +201,11 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
   const canContent = detail.editable.content;
   // Points d'avancement que le compte lit (sans le droit : aucun, sans refus inscrit).
   const reports = useQuery(() => callIfAllowed('report.list', { projectId }, projectId), [projectId]);
-  const [reportId, setReportId] = useState('');
+  // Point remis par « Préparer la réunion de comité… » (seance-points) : lu au montage, retiré ensuite (une seule remise).
+  const [reportId, setReportId] = useState(() => peekSeanceReport(meetingId) ?? '');
+  useEffect(() => {
+    takeSeanceReport(meetingId);
+  }, [meetingId]);
   const report = useQuery(() => (reportId ? call('report.get', { id: reportId }) : Promise.resolve(null)), [reportId]);
   // Documents du projet que le compte lit (même liste que la console de séance).
   const docs = useQuery(() => projectDocuments(projectId), [projectId]);
