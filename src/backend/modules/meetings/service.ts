@@ -202,6 +202,26 @@ interface MinutesGenerateParams {
 }
 
 /**
+ * Mandat D-288, anon-v2 (CH-362) : intervenants gardés avec le compte rendu (`speakers`, liste JSON `[{ speaker }]`), pour que
+ * l'export anonymisé les relève même après la suppression de la transcription. Union, dans l'ordre d'apparition, de la liste
+ * précédente et des intervenants des passages que le texte parlé reprend (mêmes passages que `classifySpoken` : texte non vide,
+ * intervenant porté par le passage — un intervenant vide n'est pas gardé). Un libellé (« Speaker 2 ») est gardé ici : c'est
+ * l'export qui décide de ne pas le relever. `null` : aucun intervenant.
+ */
+function unionSpeakers(previous: string | null | undefined, spoken: SpokenSource | null | undefined): string | null {
+  const list = parseJson<unknown[]>(previous ?? null, []);
+  const names = (Array.isArray(list) ? list : []).flatMap((x) => {
+    const v = x && typeof x === 'object' ? (x as { speaker?: unknown }).speaker : undefined;
+    return typeof v === 'string' && v.trim() !== '' ? [v] : [];
+  });
+  for (const seg of spoken?.segments ?? []) {
+    if (seg.text.trim() !== '' && typeof seg.speaker === 'string' && seg.speaker.trim() !== '') names.push(seg.speaker);
+  }
+  const distinct = [...new Set(names)];
+  return distinct.length > 0 ? JSON.stringify(distinct.map((speaker) => ({ speaker }))) : null;
+}
+
+/**
  * Relance 1 r1-regen : le texte retenu et la base voyagent dans les paramètres de l'opération ; leurs bornes (contrat) sont
  * tenues **à l'origine**, sinon une génération réussie donnerait une opération refusée au rejeu.
  */
@@ -1842,7 +1862,19 @@ export class MeetingService {
       const fingerprint = fingerprintMinutesSource(input, sha256);
       const existing = this.draft(meetingId);
       const how = input.mode === 'transcription' && spoken ? ' — texte parlé repris par point' : input.mode === 'ia' ? ' — section de résumé par une IA, vide' : '';
-      if (replayed && params.mergedSections !== undefined) return this.replayGeneratedMinutes(c, params, meetingType, fingerprint, existing, how, input.mode ?? 'notes', spoken !== null);
+      // Mandat D-288, anon-v2 : intervenants gardés avec le brouillon (union), écrits après le brouillon, dans la même transaction.
+      // Rejeu reçu (`replaySource === 'received'`) : jamais recalculés — le poste qui reçoit garde sa valeur (limite écrite).
+      const previousSpeakers = this.s.db.get<{ speakers: string | null }>('SELECT speakers FROM meeting_minutes_drafts WHERE meeting_id = ?', meetingId)?.speakers ?? null;
+      const keepSpeakers = (): void => {
+        if (replayed && this.s.callInfo().replaySource === 'received') return;
+        const speakers = unionSpeakers(previousSpeakers, spoken ? input.spoken : null);
+        if (speakers !== previousSpeakers) this.s.db.run('UPDATE meeting_minutes_drafts SET speakers = ? WHERE meeting_id = ?', speakers, meetingId);
+      };
+      if (replayed && params.mergedSections !== undefined) {
+        const replayedDraft = this.replayGeneratedMinutes(c, params, meetingType, fingerprint, existing, how, input.mode ?? 'notes', spoken !== null);
+        keepSpeakers();
+        return replayedDraft;
+      }
       const tooLong = spoken ? spokenTooLong(spoken.characters) : null;
       if (tooLong) throw new PosError('VALIDATION', tooLong);
       if (params.expectedRev !== undefined && existing?.rev !== params.expectedRev) {
@@ -1866,6 +1898,7 @@ export class MeetingService {
       assertTransportable(sections, generated);
       this.writeDraftedChoice(meetingId, input.mode ?? 'notes', spoken !== null, sections, generated);
       const draft = this.writeGeneratedMinutes(c, existing, meetingType, sections, generated, fingerprint);
+      keepSpeakers();
       // Transport : texte retenu, nouvelle base et révision de départ, posés tels quels au rejeu.
       params.mergedSections = sections.map((x) => ({ ...x }));
       params.generatedSections = generated.map((x) => ({ ...x }));
@@ -2183,8 +2216,10 @@ export class MeetingService {
       }
       const id = this.s.newEntityId();
       const version = (last?.version ?? 0) + 1;
+      // Mandat D-288, anon-v2 : la version publiée recopie les intervenants gardés avec le brouillon (export anonymisé).
+      const speakers = this.s.db.get<{ speakers: string | null }>('SELECT speakers FROM meeting_minutes_drafts WHERE meeting_id = ?', meetingId)?.speakers ?? null;
       this.s.db.run(
-        'INSERT INTO meeting_minutes (id, meeting_id, version, meeting_type, sections, published_at, published_by, reason, checksum) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO meeting_minutes (id, meeting_id, version, meeting_type, sections, published_at, published_by, reason, checksum, speakers) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id,
         meetingId,
         version,
@@ -2194,6 +2229,7 @@ export class MeetingService {
         this.s.actor.name,
         motive,
         checksumOf(draft.sections),
+        speakers,
       );
       this.record(c, 'minutes_published', `Compte rendu publié (version ${version})${motive ? ` — ${motive}` : ''}`, { version, minutesId: id });
       return toVersion(this.s.db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!);

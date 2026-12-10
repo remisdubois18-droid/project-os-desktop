@@ -592,7 +592,11 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
     // importé) relevés comme noms ; le remplacement général les remplace aussi dans les brouillons et les versions publiées.
     // Cas d'essai : `tests/integration/mandat-anon-intervenants.test.ts`.
     expect(treated('recording_transcripts', 'segments')).toEqual(['noms de personnes dans un JSON']);
-    expect(PERSON_NAME_JSON_COLUMNS).toEqual({ recording_transcripts: { segments: 'speaker' } });
+    // Mandat D-288, anon-v2 (CH-362) : les mêmes intervenants, gardés avec le brouillon et les versions publiées du compte rendu
+    // (migration `meetings.0009`), restent relevés après la conservation. Cas d'essai : `tests/integration/mandat-anon-v2.test.ts`.
+    expect(treated('meeting_minutes_drafts', 'speakers')).toEqual(['noms de personnes dans un JSON']);
+    expect(treated('meeting_minutes', 'speakers')).toEqual(['noms de personnes dans un JSON']);
+    expect(PERSON_NAME_JSON_COLUMNS).toEqual({ recording_transcripts: { segments: 'speaker' }, meeting_minutes_drafts: { speakers: 'speaker' }, meeting_minutes: { speakers: 'speaker' } });
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);
     expect(treated('doc_review_circuits', 'created_by_actor_id')).toEqual(['identifiant de compte']);
     expect(treated('survey_responses', 'respondent_account_id')).toEqual(['identifiant de compte']);
