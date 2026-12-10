@@ -1435,11 +1435,14 @@ function hasRevision(e: XmlElement): boolean {
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}…` : s);
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-/** Décode au plus `want` caractères d'un texte brut : seul un préfixe borné est lu (une entité fait au plus 10 caractères bruts). */
-function decodePrefix(raw: string, want: number): string {
-  if (want <= 0) return '';
-  let head = raw.length > want * 10 ? raw.slice(0, want * 10) : raw;
-  // Entité coupée en fin de préfixe : retirée (elle n'est pas décodée à moitié).
+/**
+ * Décode au plus `want` caractères d'un texte brut, en n'en examinant que les `look` premiers caractères bruts (comptés par l'appelant).
+ * Une entité coupée en fin de préfixe est retirée, jamais décodée à moitié ; une entité plus longue que le préfixe (zéros en tête) rend
+ * donc `''` : l'appelant a déjà compté les caractères examinés, rien n'est relu sans compte.
+ */
+function decodePrefix(raw: string, want: number, look: number): string {
+  if (want <= 0 || look <= 0) return '';
+  let head = raw.length > look ? raw.slice(0, look) : raw;
   const amp = head.lastIndexOf('&');
   if (head !== raw && amp > head.lastIndexOf(';')) head = head.slice(0, amp);
   const text = decodeXml(head);
@@ -1447,23 +1450,33 @@ function decodePrefix(raw: string, want: number): string {
 }
 
 /**
- * Texte d'un élément : `w:t` (et `w:delText` si demandé), tabulations en espace, paragraphes séparés par une espace. Relance 1 (R1, C2)
- * et relance 2 (R1, B1) : parcours des enfants sans filtrage préalable, arrêté dès `max` caractères lus ou `max × 10` nœuds parcourus ;
- * seul un préfixe borné d'un texte brut est décodé. Coût borné quelle que soit la taille de l'élément.
+ * Texte d'un élément : `w:t` (et `w:delText` si demandé), tabulations en espace, paragraphes séparés par une espace. Bornes (relances 1,
+ * 2 et 3) : chaque nœud parcouru, enfants d'un `w:t` compris, compte dans un budget de `max × 10` nœuds ; chaque caractère brut examiné
+ * compte dans un budget de `max × 10` caractères ; arrêt dès `max` caractères lus ou l'un des budgets épuisé. Coût borné par appel,
+ * quelle que soit la taille de l'élément ; l'appelant mémorise le résultat par cible (`readDocxReview`).
  */
 function plainText(e: XmlElement, deleted: boolean, max: number = NATIVE_REVIEW_LIMITS.text + 1): string {
   let s = '';
   let budget = max * 10;
+  let raw = max * 10;
+  const spent = () => s.length >= max || budget < 0 || raw <= 0;
   const take = (t: XmlElement) => {
     for (const n of t.children) {
-      if (s.length >= max) return;
-      if (n.type === 'text') s += decodePrefix(n.raw, max - s.length);
-      else if (n.type === 'raw' && n.raw.startsWith('<![CDATA[')) s += n.raw.slice(9, Math.min(n.raw.length - 3, 9 + max - s.length));
+      if (s.length >= max || --budget < 0 || raw <= 0) return;
+      if (n.type === 'text') {
+        const look = Math.min(n.raw.length, (max - s.length) * 10, raw);
+        raw -= look;
+        s += decodePrefix(n.raw, max - s.length, look);
+      } else if (n.type === 'raw' && n.raw.startsWith('<![CDATA[')) {
+        const look = Math.min(n.raw.length, max - s.length + 12, raw);
+        raw -= look;
+        s += n.raw.slice(9, Math.min(n.raw.length - 3, 9 + max - s.length));
+      }
     }
   };
   const visit = (x: XmlElement) => {
     for (const c of x.children) {
-      if (s.length >= max || --budget < 0) return;
+      if (spent() || --budget < 0) return;
       if (c.type !== 'element') continue;
       if (c.name === 'w:t' || (deleted && c.name === 'w:delText')) take(c);
       else if (c.name === 'w:tab') s += ' ';
@@ -1483,6 +1496,8 @@ export interface DocxReview {
   comments: NativeComment[];
   revisions: NativeRevision[];
   omitted: { comments: number; revisions: number };
+  /** Relance 3 (A1) : nombre de lectures du texte d'une cible ; la mémoire par cible en fait une borne (une cible lue une fois). */
+  textReads: number;
 }
 
 /**
@@ -1495,12 +1510,15 @@ export function readDocxReview(body: NativeBody, comments: XmlDocument | null): 
   const revisions: NativeRevision[] = [];
   let omittedRevisions = 0;
   const firstBlock = new Map<string, number>();
-  // Relance 2 (R1, B1) : texte mémorisé par cible ; une cible visée par des milliers de révisions n'est lue qu'une fois.
+  // Relances 2 et 3 : texte mémorisé par cible. C'est une borne, pas une économie : des milliers de révisions visant une même cible
+  // (2 000 `w:pPrChange` sur un paragraphe) ne la relisent pas ; chaque lecture reste, elle, bornée par `plainText`.
+  let textReads = 0;
   const memo = [new Map<XmlElement, string>(), new Map<XmlElement, string>()] as const;
   const textOf = (target: XmlElement, deleted: boolean): string => {
     const m = memo[deleted ? 1 : 0];
     let t = m.get(target);
     if (t === undefined) {
+      textReads++;
       t = oneLine(plainText(target, deleted));
       m.set(target, t);
     }
@@ -1593,7 +1611,7 @@ export function readDocxReview(body: NativeBody, comments: XmlDocument | null): 
       }
     }
   }
-  return { comments: listed, revisions, omitted: { comments: omittedComments, revisions: omittedRevisions } };
+  return { comments: listed, revisions, omitted: { comments: omittedComments, revisions: omittedRevisions }, textReads };
 }
 
 /**
