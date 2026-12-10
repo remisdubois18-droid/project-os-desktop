@@ -26,9 +26,9 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-async function projet(def: MethodDefinition) {
+async function projet(def: MethodDefinition, code = 'SVC') {
   await app.call('methods.importDefinition', { definition: def });
-  return (await app.call('projects.create', { name: 'Messagerie fictive', code: 'SVC', methodKey: def.key })).id;
+  return (await app.call('projects.create', { name: `Messagerie fictive ${code}`, code, methodKey: def.key, methodVersion: def.version })).id;
 }
 
 describe('suites-libelles, point 3 — PV de mise en production avec les réserves suivies', () => {
@@ -55,6 +55,19 @@ describe('suites-libelles, point 3 — PV de mise en production avec les réserv
     expect(v1).not.toContain('Lever la réserve : délai de bascule');
   });
 
+  it('R6 — bon projet : la réserve d’un autre projet n’apparaît pas dans le PV', async () => {
+    const projectId = await projet(services_2_3_0);
+    await app.call('items.create', { projectId, typeKey: 'reserve', title: 'Délai de bascule trop court' });
+    const autre = (await app.call('projects.create', { name: 'Archives fictives', code: 'ARC', methodKey: services_2_3_0.key })).id;
+    await app.call('items.create', { projectId: autre, typeKey: 'reserve', title: 'Réserve d’un autre projet' });
+    const r = await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def: services_2_3_0, docTypeKey: 'document', writeRefusal: null });
+    if (!r.ok) throw new Error('livrable non créé');
+    const g = await app.call('documents.generate', { projectId, templateId: r.templateId, title: 'PV de mise en production' });
+    const v1 = await text(g.document.item.id);
+    expect(v1).toContain('Délai de bascule trop court');
+    expect(v1).not.toContain('Réserve d’un autre projet');
+  });
+
   it('Services 2.2.0 (aucun type réserve) : tableau à remplir, sans ligne, comme avant', async () => {
     const projectId = await projet(services_2_2_0);
     const r = await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def: services_2_2_0, docTypeKey: 'document', writeRefusal: null });
@@ -64,5 +77,40 @@ describe('suites-libelles, point 3 — PV de mise en production avec les réserv
     expect(t.versions[0]!.bindings.find((x) => x.slot === 'reserves_suivies')).toMatchObject({ typeKey: '@a_remplir' });
     const g = await app.call('documents.generate', { projectId, templateId: r.templateId, title: 'PV de mise en production' });
     expect(await text(g.document.item.id)).not.toContain('RS-');
+  });
+});
+
+describe('relance 1, R1 — copie prête reprise seulement si elle vaut pour la version de méthode du projet', () => {
+  const count = () => app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM document_templates')!.n;
+
+  it('copie préparée en 2.3.0 (liste reliée au type réserve), projet en 2.2.0 : arrêt nommé, rien d’écrit ni généré', async () => {
+    await projet(services_2_2_0);
+    const p23 = await projet(services_2_3_0, 'SV3');
+    await app.call('items.create', { projectId: p23, typeKey: 'reserve', title: 'Délai de bascule trop court' });
+    const first = await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def: services_2_3_0, docTypeKey: 'document', writeRefusal: null });
+    expect(first).toMatchObject({ ok: true, reused: false });
+    const before = count();
+    const again = await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def: services_2_2_0, docTypeKey: 'document', writeRefusal: null });
+    expect(again.ok).toBe(false);
+    if (again.ok) return;
+    expect(again.message).toMatch(/^« Procès-verbal de mise en production \(modèle générique\) » est déjà prêt pour la version 2\.3\.0 de la méthode, et ses correspondances ne valent pas pour la version 2\.2\.0 de ce projet : /);
+    expect(again.message).toContain('Rien n’a été écrit ni généré.');
+    expect(again.message).toContain('dans « Modèles de documents »');
+    expect(count()).toBe(before);
+    // La copie reste prête pour les projets 2.3.0.
+    expect(await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def: services_2_3_0, docTypeKey: 'document', writeRefusal: null })).toMatchObject({ ok: true, reused: true });
+  });
+
+  it('sens inverse : copie préparée en 2.2.0 (tableau à remplir), reprise telle quelle en 2.3.0 : les réserves ne sont pas reprises', async () => {
+    await projet(services_2_2_0);
+    const first = await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def: services_2_2_0, docTypeKey: 'document', writeRefusal: null });
+    expect(first).toMatchObject({ ok: true, reused: false });
+    const p23 = await projet(services_2_3_0, 'SV3');
+    await app.call('items.create', { projectId: p23, typeKey: 'reserve', title: 'Délai de bascule trop court' });
+    const again = await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def: services_2_3_0, docTypeKey: 'document', writeRefusal: null });
+    expect(again).toMatchObject({ ok: true, reused: true });
+    if (!again.ok) return;
+    const g = await app.call('documents.generate', { projectId: p23, templateId: again.templateId, title: 'PV de mise en production' });
+    expect(await text(g.document.item.id)).not.toContain('Délai de bascule trop court');
   });
 });
