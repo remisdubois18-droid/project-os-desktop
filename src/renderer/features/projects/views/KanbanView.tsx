@@ -854,7 +854,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       await archive.archive([item.id]);
       setUndo({ ids: [item.id], id: item.id, ref: item.ref, title: item.title });
       setLive(`${item.ref} archivée.`);
-      if (neighbour) pendingFocus.current = { id: neighbour.id, until: Date.now() + 2500 };
+      // kanban-focus R3 : la voisine ne reprend pas le focus que la personne a mis sur une autre carte pendant l'archivage.
+      if (neighbour) claimFocus(neighbour.id, item.id);
       else menus.closeTop(column.key);
     } catch (e) {
       const message = archiveFailed(item.ref, toApiError(e).message);
