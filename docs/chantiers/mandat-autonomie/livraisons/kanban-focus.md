@@ -3,6 +3,8 @@
 - Branche `claude/mandat-kanban-focus`, base `5e40bbc290206923873307c606a75af15d54bc79` (branche `claude/mandat-autonomie-cp`).
 - Relance 1 (moment C) appliquée : consigne `consignes/kanban-focus-relance1.md` de `a072a5b719ee600987b57900993f09b3582b4dbd`,
   fusionnée dans la branche (`3fd62b633384e7db8eb4bb04c0a6b85c316d8912`, sans conflit, aucun de mes fichiers touché).
+- Relance 2 (relecture de conformité, note seulement) : consigne `consignes/kanban-focus-relance2.md` de `c2b323dbd`, fusionnée dans
+  la branche ; aucun changement de code.
 - Consigne : `docs/chantiers/mandat-autonomie/consignes/kanban-focus.md` ; cadrage A6 de `cadrage/v8-inventaire-reste.md`.
 - Données fictives (Claire, « Refonte du site »). Statut : **livré sur la branche, non intégré**. La tranche ne sera terminée qu'après
   intégration et vérification sur le produit assemblé.
@@ -133,6 +135,13 @@ Préparations :
 - **Charge A** : 2 boucles `node -e "for(;;){}"` qui occupent le processeur, `--workers 3`.
 - **Charge B** : 4 boucles du même type, `--workers 4`.
 
+**Comment les essais ont été joués sur la base**, où ils n'existent pas : le fichier `mandat-kanban-focus.spec.ts`, seul ajouté, a été
+joué contre l'application construite à partir des sources de la base.
+- **Essais 1 et 2** : arbre de travail = base `5e40bbc2` plus ce seul fichier d'essai, non commité. Le produit n'était pas modifié, et
+  `node scripts/build.mjs` a été lancé sur cet arbre. Les essais 2 et 3 ont été retouchés ensuite, dans leur partie panne et dans
+  leurs attentes ; leur rouge sur la base tombe à la première attente du focus, qui précède ces retouches.
+- **Essai 3** : `KanbanView.tsx` de la base, remis dans l'arbre de `a6c3266a` (voir ci-dessous).
+
 **Révisions mesurées** (R4) :
 - **Base** : `5e40bbc290206923873307c606a75af15d54bc79`.
   - Pour l'essai 3, le `KanbanView.tsx` de la base a été remis dans l'arbre de `a6c3266a2800147ce5b4c9d5fb9969ed186cface`, puis
@@ -143,6 +152,11 @@ Préparations :
   du tableau ci-dessous n'a été mesurée sur lui seul.
 - **Tête de la session 1** : `a6c3266a2800147ce5b4c9d5fb9969ed186cface`.
 - **Tête après la relance**, mesurée : `e0de0cd4db556e05f22478f094a520a83ea83d36`. La note est commitée ensuite.
+  - La recette de la colonne « Tête relance » (§ 5 sous charge, essais 4 à 6, voisins, unit-web, typecheck, lints) a été lancée
+    **après** les commits de R2 et R3. Son script a relevé `git rev-parse HEAD` = `e0de0cd4…`, sur un arbre propre, puis construit
+    l'application. Les mesures portent donc exactement sur ce hash, pas sur un arbre de travail non commité.
+  - Les mutations M3 et M4 et le premier passage vert des essais 4 à 6 ont été joués **avant** ces commits, sur l'arbre de travail.
+    Son contenu ne différait de `e0de0cd4` que par l'en-tête (commentaire) de l'essai.
 
 | Passage | Base | Tête session 1 `a6c3266a` | Tête relance `e0de0cd4` |
 |---|---|---|---|
@@ -176,8 +190,10 @@ Session 1, sur `a6c3266a` : voisins de la consigne 19 réussis ; unit-web du Kan
 ## Mutations (une à la fois, reconstruction, puis restauration)
 
 1. **M1 — abandon par `onFocus` neutralisé** : les essais 2 et 3 rougissent (« Received: "T-4" ») ; l'essai 1 reste vert.
-2. **M2 — `claimFocus` qui repose toujours le focus en attente** : l'essai 3 rougit (« Received: "T-4" ») ; les essais 1 et 2 restent
-   verts.
+2. **M2 — `claimFocus` qui repose toujours le focus en attente** :
+   - session 1, sur `a6c3266a` : l'essai 3 rougit (« Received: "T-4" ») ; les essais 1 et 2 restent verts ;
+   - rejouée sur la tête `e0de0cd4` pour la relance 2 : **les essais 3 et 5 rougissent** (« Received: "T-4" », « Received: "T-3" »).
+     C'est attendu, puisque l'archivage passe aussi par `claimFocus` depuis R3. Les essais 1, 2, 4 et 6 restent verts.
 3. **M3 — annonce de la touche ignorée retirée** (R2) : l'essai 4 rougit ; les essais 1 à 3, 5 et 6 restent verts.
 4. **M4 — focus de la voisine reposé sans condition** (R3, ancien code) : l'essai 5 rougit (« Received: "T-3" ») ; les autres restent
    verts.
@@ -239,5 +255,18 @@ Aucune.
   Le verrou reste de 2 s au plus.
 - **Archivage de la dernière carte d'une colonne.** Le cas sans voisine (`menus.closeTop`) n'est pas touché. Le focus reste confié au
   menu de la colonne, comme sur la base.
+- **Limites de temps des essais.**
+  - **Faux vert possible (essais 2, 3 et 5).** Ils ne prouvent le défaut que si le rendu provoqué arrive dans les 2,5 s du focus en
+    attente. Sous une charge extrême, le rendu peut arriver plus tard, le focus en attente a alors expiré, et l'essai peut passer au vert
+    même sur l'ancien code. Ce n'est jamais un faux rouge du nouveau code. Mesuré : 20 rouges sur 20 sur la base, sous charge B.
+  - **Faux rouge possible (essai 4), sans défaut du produit.** Si Alt + → arrive plus de 2 s après Alt + ↑, le verrou est levé : la
+    touche est servie au lieu d'être annoncée. L'annonce attendue manque, et T-2 peut passer à « En cours ».
+  - **Si l'essai 4 rougit sous charge, vérifier d'abord** :
+    1. le message d'échec : l'attente de l'annonce, ou l'état de T-2 lu `en_cours` (touche servie après le verrou), signe d'une lenteur
+       de l'essai ;
+    2. la durée entre Alt + ↑ et Alt + → (trace Playwright de l'essai rejoué seul avec `--trace on`) : au-delà de 2 s, c'est la limite
+       de temps ;
+    3. seulement ensuite, rejouer l'essai 4 seul et sans charge : s'il rougit encore, chercher un défaut du produit, en commençant par
+       l'annonce du verrou dans `onCardKey`, celle que retire la mutation M3.
 - **Détail interne d'Electron.** Les essais 3 à 5 retiennent l'écriture par `ipcMain._invokeHandlers`, comme `mandat-l3-5-point`. Une
   montée de version d'Electron pourrait les obliger à changer.
