@@ -144,9 +144,15 @@ Accès limité : sans objet (aucun droit nouveau ; `readNative` et `exportNative
 - `5ac37bb803f0dd63b9bdc86b67f3e8e7b4253aed` — note (brouillon).
 - `1816f5c2d931a652cfcc4b1ff7f68452a60bc5a0` — note : résultats de `tests/unit/` entier.
 - `bb2e35a7289c1e335dda1eed0445c2f4b4ba38a9` — reprise après relecture indépendante.
-- Relance 1 : fusion de `origin/claude/mandat-autonomie-cp` (voir « Relance 1 ») ;
-  `21ff12565` R1 et R2 ; `4c898642e` R3 ; `088bdb81f` R5 ; `f4c4bbc7e` R7 ; `10f115772` R6 ; `7e03a7d57` R1 (essai C2 renforcé) ; puis
-  cette note (hashes complets dans « Relance 1 »).
+- Relance 1 :
+  - `030ae30ee4d80e018554c665c449d6f0016e64fb` — fusion de `origin/claude/mandat-autonomie-cp` (sans conflit) ;
+  - `21ff12565178cffd13e6ab2f6a3f640f3995ced2` — R1 et R2 (mêmes fonctions : un commit ; m1 et m4 inclus) ;
+  - `4c898642e8a5885e87af0a8550be531424df47e9` — R3 (m2, m3, m5, m6) ;
+  - `088bdb81f6a6e092bb267fe171fc394cabcda940` — R5 ;
+  - `f4c4bbc7e5a74c6b9c5c6f8e42c7a2ee657a6375` — R7 ;
+  - `10f115772b27a1a2067862a1b1083f9784ca36e7` — R6 ;
+  - `7e03a7d57004fef630491f9e7a59a51e0e36d14c` — R1, essai C2 renforcé ;
+  - `12e5829a041bce4ce08ee458368ed8e79a9ea495` puis le commit final — R4 (cette note).
 
 ## Reprise après relecture indépendante
 
@@ -231,3 +237,56 @@ Aucune : le seul guide touché est le guide 08 (attribué).
   `lockedPreview`, non modifié (changerait le texte visible d'autres projets) ; constaté à l'écran.
 - À la largeur d'écran de l'e2e, le titre d'un document au long nom se coupe lettre par lettre dans l'en-tête de la page
   (`DocumentView.tsx`, préexistant, hors tranche) ; constaté sur une capture.
+
+## Relance 1 (moment C, CH-365, verdict « prête avec corrections »)
+
+Consigne : `docs/chantiers/mandat-autonomie/consignes/doc-i-relance1.md` (`a072a5b71`). Fusion de `origin/claude/mandat-autonomie-cp`
+d'abord (sans conflit).
+
+| Point | Fait | Preuve |
+|---|---|---|
+| R1 C1 | passages des commentaires : un tampon du texte du corps, rangs de début et de fin par plage ; passage découpé à la fin, pour les seuls commentaires listés | `mandat-doc-i-couts` C1 : 100 000 plages ouvertes, 100 000 runs, < 1 s (≈ 0,5 s mesurées) |
+| R1 C2 | `plainText` arrêté à `NATIVE_REVIEW_LIMITS.text + 1` caractères ou `× 10` éléments | C2 : 200 révisions imbriquées autour de 100 000 runs, < 1 s (≈ 0,1 s) |
+| R1 C3 | champs d'en-tête : compteur `hiding` tenu à `begin`, `separate`, `end` ; profondeur bornée à 32, refus nommé au-delà ; numéros de page comptés dans la borne de ligne | C3 : 100 000 champs imbriqués → refus en < 1 s ; 100 000 champs à la suite → ligne bornée |
+| R2 | lecture : 200 caractères par ligne, « … » compris ; 5 lignes, « … » si d'autres suivent ; impression : refus dit au-delà de 200 caractères par morceau ou par ligne, plus de coupe muette ; `cssString` gardé (règle unique) | `mandat-doc-i-couts` R2 (ligne de 250 caractères) |
+| R3 m1 | auteur, date, identifiant coupés à 200 avec « … » | code (`NATIVE_REVIEW_LIMITS.name`) |
+| R3 m3, m5 | toute erreur de lecture d'une partie (dont `&#x110000;`) devient un motif qui nomme la partie (relations, commentaires, en-tête, pied), à la lecture et à l'export | intégration (commentaires et en-tête à référence invalide ; motif nommé de la panne) |
+| R3 m2 | `NativeRunningText.revised` (ajout) ; l'écran dit d'avance le refus de l'export PDF (passage verrouillé, en-tête ou pied révisé) | intégration (`revised: true`), unit-web (`pdfRefusal`) |
+| R3 m4 | `pre-wrap` ; 5 lignes ; marges calculées sur les lignes repliées | PDF réel du pire cas (5 × 200 en en-tête et pied) regardé : rien ne chevauche le corps |
+| R3 m6 | la liste est une `section` étiquetée | unit-web |
+| R5 | page du document : section « Commentaires et révisions (version N) », `.docx` intacte seulement, lecture par `documents.readNative` à l'ouverture | unit-web (fermée, liste, vide, refus) ; e2e (liste sur la page, refus du fichier abîmé ; capture `doc-i-04-page-document`) |
+| R6 | phrase de la case « Modifier » du document Word ; `MATRICE.md` régénérée | `mandat-doc-e` (unitaire, intégration, e2e), `formats*` verts |
+| R7 | essai doc-g ajusté aux valeurs données | `mandat-doc-g-edition`, `mandat-j2b*` verts |
+| R4 | cette note | — |
+
+Au passage : poser une clé `key` sur la section R5, seul enfant à clé parmi des voisins sans clé dans `DocumentView`, la faisait
+apparaître cinq fois dans le DOM (constaté à l'e2e). L'état « ouverte » est donc rattaché à la version, sans clé. Cause non élucidée,
+écrite ici.
+
+**Mutations rejouées (tête `7e03a7d57`)**, une à la fois, fichier restauré et comparé :
+
+| Mutation | Essais rougis |
+|---|---|
+| M1 — révision ignorée | 6 |
+| M2 — bloc à révision non verrouillé | 3 |
+| M3 — pied absent du PDF (service) | 1 |
+| M4 — pied absent de l'impression | 2 |
+| M5 — (R2) borne par morceau retirée à l'impression (l'ancienne M5, échappement propre, n'existe plus : `cssString` est la règle de `timeline-print.ts`) | 1 |
+| M6 — champ PAGE non reconnu | 2 |
+| M7 — (C1) parcours quadratique rétabli (boucle sur les plages ouvertes à chaque texte) | essai C1 non terminé, interrompu à 120 s pour un budget d'1 s : rouge |
+| M8 — (C2) texte de révision non coupé | 1 (9,1 s contre 1 s) ; avec l'essai C2 d'origine (un seul texte d'un million de caractères), la mutation survivait : essai renforcé à 100 000 runs |
+| M9 — (C3) profondeur des champs non bornée | 1 |
+
+**Vérifications de la relance** (code de la tête `7e03a7d57` ; les commits qui suivent ne touchent que cette note) :
+
+| Commande | Résultat |
+|---|---|
+| `tests/unit/` entier | **791 fichiers réussis, 2 ignorés ; 11 657 essais réussis, 49 ignorés** |
+| intégration voisine (`mandat-doc-*`, `documents*`, `formats*`, `mandat-j2b*`, 48 fichiers) | **520 réussis, 1 ignoré**, aucun échec (`mandat-doc-g-edition` ajusté) |
+| unit-web voisine (16 fichiers, dont `ui-sombre-*`) | **523 réussis** |
+| `mandat-doc-e`, `formats*` (unitaires et intégration, 47 fichiers, après R6) | 818 réussis, 2 ignorés |
+| `npm run formats:matrice` | 17 réussis, 1 ignoré ; matrice régénérée |
+| e2e : `mandat-doc-i`, `documents-natif-pv`, `mandat-doc-c`, `mandat-doc-g-fichiers-recus`, `mandat-doc-h-fusion`, `mandat-doc-e` (application construite) | **9 réussis** sur 9 |
+| `npm run typecheck` ; `lint:boundaries` ; `lint:overlaps` | sans erreur ; « conformes » ; « aucun chevauchement trouvé » |
+| `node docs/guide/verifier-guide.mjs` | mêmes 3 liens préexistants de `04-projets-vues.md` que la base, rien sur le guide 08 |
+
