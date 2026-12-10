@@ -21,6 +21,7 @@ let deps: unknown = [];
 let team: unknown = null;
 let approvers: unknown = [];
 let reportedLinks: unknown = [];
+let failing: string | null = null;
 let budgetRights: unknown = { report: true, unlink: true, remove: true, envelope: true };
 const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async (orig) => ({
@@ -38,7 +39,10 @@ vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   ...(await orig<object>()),
   useQuery: (fn: () => Promise<unknown>) => {
     const src = fn.toString();
-    const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
+    const q = (data: unknown) =>
+      failing !== null && src.includes(failing)
+        ? { data: undefined, error: { message: 'Lecture impossible : le fichier du projet est verrouillé.' }, loading: false, reload: () => undefined }
+        : { data, error: null, loading: false, reload: () => undefined };
     if (src.includes('loadDependencyLinks')) return q(deps);
     if (src.includes('loadApproverLinks')) return q(approvers);
     if (src.includes('loadReportedLinks')) return q(reportedLinks);
@@ -52,11 +56,12 @@ vi.mock('../../src/renderer/api/hooks', async (orig) => ({
 const S = await import('../../src/renderer/features/changes/ReportSection');
 const R = await import('../../src/renderer/features/changes/report');
 
-/** Méthode par phases avec budget recommandé, matrice RACI qui couvre les demandes de changement, impacts réglés. */
+/**
+ * Méthode par phases avec budget et parties prenantes recommandés, impacts réglés. Relance 1 (R1) : l'exemple recommandé met lui-même les
+ * demandes de changement dans la matrice RACI, aucune réécriture ici.
+ */
 function methode(): MethodDefinition {
   const def = withRecommendedStakeholders(withRecommendedFinance(phasesMethod));
-  const modules = def.modules as Record<string, { raci?: { activityTypes: string[] } }>;
-  modules.stakeholders!.raci = { activityTypes: ['action', 'changement'] };
   return { ...def, modules: { ...def.modules, changes: { types: [{ typeKey: 'changement', delayField: 'impact_delai', costField: 'impact_cout' }] } } };
 }
 const DEF = methode();
@@ -90,6 +95,7 @@ function ready() {
   approvers = RACI;
   budgetRights = { report: true, unlink: true, remove: true, envelope: true };
   reportedLinks = [];
+  failing = null;
 }
 
 describe('vue côte à côte', () => {
@@ -99,7 +105,7 @@ describe('vue côte à côte', () => {
     expect(html).toContain('data-changes="options-comparaison"');
     expect(text(html)).toContain('Option A : C1 Décaler la recette de deux semaines');
     expect(text(html)).toContain('Option B : C2 Renfort externe');
-    for (const label of ['Décision', 'Effet sur le planning', 'Jalons repoussés', 'Fin du projet', 'Effet sur le budget', 'Écart au budget', 'Qui approuve', 'Ce qui manque pour décider'])
+    for (const label of ['Décision', 'Effet sur le planning', 'Jalons repoussés', 'Fin du projet', 'Effet sur le budget', 'Prévu et enveloppe', 'Qui approuve', 'Ce qui manque pour décider'])
       expect(html).toContain(`<th scope="row">${label}</th>`);
     // Option A : la recette (+10 j) et le jalon « Mise en service » (+9 j, le jour même de la fin de la recette).
     expect(text(cell(html, 'planning', 'C1'))).toBe('2 éléments repoussés : A1 (+ 10 j), D1 (+ 9 j).');
@@ -180,10 +186,51 @@ describe('décision lue de la transition existante', () => {
     const half = ITEMS.map((i) => (i.id === 'c1' ? { ...i, state: 'approuvee' } : i));
     const r3 = computeChangeImpacts(DEF, CONFIG, half).rows;
     const h3 = renderToStaticMarkup(createElement(S.OptionsCompareSection, { ctx: ctx(half), rows: r3, affects: AFFECTS, initial: ['c1', 'c2'] }));
-    expect(text(h3)).toContain('C2 n’est pas retenue mais reste « En instruction » : rejetez-la sur sa fiche pour garder la trace « non retenue ».');
+    // Relance 1 (R2) : au conditionnel, jamais « non retenue » par déduction.
+    expect(text(h3)).toContain('C1 est approuvée ; C2 reste « En instruction ». Si C2 était une autre option de la même demande, rejetez-la sur sa fiche pour garder la trace « non retenue ».');
+    expect(text(cell(h3, 'decision', 'C2'))).toContain('« En instruction » : si c’est une autre option de la même demande que C1, rejetez-la sur sa fiche');
+    expect(text(h3)).not.toContain('C2 non retenue');
+    const twice = ITEMS.map((i) => (i.id === 'c1' || i.id === 'c2' ? { ...i, state: 'approuvee' } : i));
+    const h4 = renderToStaticMarkup(createElement(S.OptionsCompareSection, { ctx: ctx(twice), rows: computeChangeImpacts(DEF, CONFIG, twice).rows, affects: AFFECTS, initial: ['c1', 'c2'] }));
+    expect(text(h4)).toContain(S.COMPARE_BOTH);
     // Le geste reste offert pour rejeter C2 sur sa fiche ; plus aucun pour C1, retenue.
     expect(h3).toContain('aria-label="Ouvrir C2 pour décider"');
     expect(h3).not.toContain('aria-label="Ouvrir C1 pour décider"');
+  });
+});
+
+describe('relance 1 : projet non modifiable, lecture en échec, lectures en cours, enveloppe sans droit', () => {
+  it('projet non modifiable : aucune invitation à décider, la phrase le dit', () => {
+    ready();
+    const html = renderToStaticMarkup(
+      createElement(S.OptionsCompareSection, { ctx: { ...(ctx() as object), project: { id: 'p1', status: 'closed', fields: {}, rev: 3 } } as never, rows, affects: AFFECTS, initial: ['c1', 'c2'] }),
+    );
+    expect(html).not.toContain('Ouvrir C1 pour décider');
+    expect(html).not.toContain('Ouvrir C2 pour décider');
+    expect(text(cell(html, 'decision', 'C1'))).toContain(S.COMPARE_READONLY);
+  });
+  it('lecture en échec : le bandeau d’erreur commun, jamais une roue sans fin', () => {
+    ready();
+    failing = 'loadApproverLinks';
+    const html = render(['c1', 'c2']);
+    expect(text(html)).toContain('Lecture impossible : le fichier du projet est verrouillé.');
+    expect(html).not.toContain('data-changes="options-comparaison"');
+  });
+  it('traces du report ou jours des personnes pas encore lus : aucune comparaison partielle', () => {
+    ready();
+    reportedLinks = undefined;
+    expect(render(['c1', 'c2'])).not.toContain('data-changes="options-comparaison"');
+  });
+  it('enveloppe sans droit : dite « pour votre compte »', () => {
+    ready();
+    budgetRights = { report: true, unlink: true, remove: true, envelope: false };
+    expect(text(cell(render(['c1', 'c2']), 'ecart', 'C2'))).toContain(S.ENVELOPE_NO_RIGHT_OPTION);
+  });
+});
+
+describe('exemple recommandé (relance 1, R1)', () => {
+  it('la matrice RACI de l’exemple couvre les demandes de changement : « A » désigne qui approuve', () => {
+    expect((DEF.modules as { stakeholders: { raci: { activityTypes: string[] } } }).stakeholders.raci.activityTypes).toContain('changement');
   });
 });
 
