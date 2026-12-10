@@ -1531,17 +1531,20 @@ export class RecordingService {
       // même transaction que la trace de l'arrêt ; rien sans passage reçu, ni si l'envoi a été arrêté entre-temps.
       const passages = wavPath ? this.receivedPassages(wavPath) : [];
       const kept = this.s.tx(() => {
-        const partial = passages.length && !this.stoppedDuringSend(r.id, r.meeting_id, consentId) ? this.insertPartial(r, consentId, title, passages, { providerLabel: preview.config.providerLabel, model: preview.config.model, destination: preview.config.destination, language: preview.language }) : null;
+        // Une transcription complète déjà là (non supprimée) n'est jamais devancée par une partielle : rien n'est gardé.
+        const complete = this.s.db.get('SELECT 1 AS x FROM recording_transcripts WHERE recording_id = ? AND partial_until_ms IS NULL AND deleted_at IS NULL LIMIT 1', r.id);
+        const partial = passages.length && !complete && !this.stoppedDuringSend(r.id, r.meeting_id, consentId) ? this.insertPartial(r, consentId, title, passages, { providerLabel: preview.config.providerLabel, model: preview.config.model, destination: preview.config.destination, language: preview.language }) : null;
         const keptWords = partial ? `passages reçus gardés comme transcription partielle v${partial.version} (${partialUntilLabel(partial.untilMs)})` : 'rien n’a été enregistré';
         if (cancelled) this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'cancelled', `Transcription de « ${r.file_name} » annulée à la demande, ${keptWords}`, { recordingId: r.id, cause: 'annulée' });
         else this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, ${keptWords} : ${text}`, { recordingId: r.id, cause });
         return partial;
       });
-      if (kept && e instanceof PosError) {
+      if (kept) {
         const extra: PartialTranscriptKept = { partialTranscriptId: kept.id, partialVersion: kept.version, partialUntilMs: kept.untilMs };
         const words = `les passages reçus sont gardés comme transcription partielle n° ${kept.version} (${partialUntilLabel(kept.untilMs)}). Relancez la transcription pour obtenir le texte complet.`;
-        const message = cancelled ? `Transcription annulée : ${words}` : `${e.message} Avant l’arrêt, ${words}`;
-        throw new PosError(e.code, message, { ...((e.details as Record<string, unknown> | undefined) ?? {}), ...extra });
+        const message = cancelled ? `Transcription annulée : ${words}` : `${text} Avant l’arrêt, ${words}`;
+        const base = e instanceof PosError ? e : null;
+        throw new PosError(base?.code ?? 'CONFLICT', message, { ...((base?.details as Record<string, unknown> | undefined) ?? { kind: 'failed' }), ...extra });
       }
       throw e;
     }
@@ -1714,7 +1717,7 @@ export class RecordingService {
   /** Mandat D-288, rd-4g : fin de la partielle et version complète plus récente qui la remplace (aucune pour une complète). */
   private partialOf(t: TranscriptRow): { partialUntilMs: number | null; replacedBy: number | null } {
     if (t.partial_until_ms === null || t.partial_until_ms === undefined) return { partialUntilMs: null, replacedBy: null };
-    const next = this.s.db.get<{ v: number | null }>('SELECT MIN(version) AS v FROM recording_transcripts WHERE recording_id = ? AND version > ? AND partial_until_ms IS NULL', t.recording_id, t.version)?.v;
+    const next = this.s.db.get<{ v: number | null }>('SELECT MIN(version) AS v FROM recording_transcripts WHERE recording_id = ? AND version > ? AND partial_until_ms IS NULL AND deleted_at IS NULL', t.recording_id, t.version)?.v;
     return { partialUntilMs: Number(t.partial_until_ms), replacedBy: next === null || next === undefined ? null : Number(next) };
   }
 
@@ -1865,6 +1868,9 @@ export class RecordingService {
     if (!t) throw new PosError('NOT_FOUND', `Transcription introuvable : ${p.transcriptId}`);
     if (t.deleted_at) throw new PosError('IMMUTABLE', 'Ce texte a été supprimé par la durée de conservation : il ne peut plus être corrigé.');
     this.assertProjectWritable(t.project_id);
+    // Mandat D-288, rd-4g : une partielle remplacée par une transcription complète ne se corrige plus (sa correction passerait devant la complète).
+    const replacedBy = this.partialOf(t).replacedBy;
+    if (replacedBy) throw new PosError('VALIDATION', `Cette transcription partielle est remplacée par la transcription complète n° ${replacedBy} : corrigez celle-ci. Rien n’a été enregistré.`);
     const original = parseJson<TranscriptionSegment[]>(t.segments, []);
     const indexes = new Set(p.segments.map((x) => x.index));
     if (p.segments.length !== original.length || indexes.size !== original.length || original.some((_, i) => !indexes.has(i))) {
