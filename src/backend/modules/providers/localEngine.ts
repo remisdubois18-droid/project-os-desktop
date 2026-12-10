@@ -147,8 +147,12 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
     });
     let buf = '';
     let lastLine: Record<string, unknown> | null = null;
+    // rd-4g : plus aucun passage relevé une fois l'issue tranchée (le relevé est alors lu puis effacé par l'appelant ;
+    // une ligne tardive le recréerait dans l'espace).
+    let settled = false;
     const stderr: string[] = [];
     const timer = setTimeout(() => {
+      settled = true;
       child.kill();
       reject(new LocalSttError('timeout', `Transcription arrêtée après ${Math.round(timeoutMs / 60000)} min (délai maximal).`));
     }, timeoutMs);
@@ -162,7 +166,7 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
         try {
           const j = JSON.parse(line) as Record<string, unknown>;
           lastLine = j;
-          if (j.passage !== undefined) keepPassage(job, j.passage);
+          if (j.passage !== undefined && !settled) keepPassage(job, j.passage);
           const p = j.progress as { phase?: string; done?: number; of?: number } | undefined;
           if (p && hooks.progress && typeof p.done === 'number' && typeof p.of === 'number') {
             const phase = p.phase === 'loading' || p.phase === 'vad' || p.phase === 'transcribing' ? p.phase : null;
@@ -178,11 +182,13 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
       if (stderr.join('').length > 64 * 1024) stderr.splice(0, 1);
     });
     child.on('error', (e) => {
+      settled = true;
       clearTimeout(timer);
       process.removeListener('exit', killOnExit);
       reject(new LocalSttError('spawn_failed', scrubPaths(`Le moteur de transcription n’a pas pu démarrer : ${e.message}`)));
     });
     child.on('exit', (code) => {
+      settled = true;
       clearTimeout(timer);
       process.removeListener('exit', killOnExit);
       if (cancelled) reject(new LocalSttError('cancelled', 'Transcription annulée : rien n’a été conservé.'));

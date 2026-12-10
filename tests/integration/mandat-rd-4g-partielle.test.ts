@@ -237,6 +237,32 @@ describe('RD-4g — relance complète, correction, droits', () => {
     ]);
   }, 30000);
 
+  it('une complète déjà là n’est jamais devancée : relance annulée après elle, rien de gardé', async () => {
+    const { rec, engine } = await setup();
+    stub({ passages: 10 });
+    await start(rec, engine);
+    stub({ passages: 10, stopAfter: 3, stop: 'crash' });
+    const r = await settle(start(rec, engine));
+    expect(r.ok ? null : r.e.code).toBe('CONFLICT');
+    if (!r.ok) expect(r.e.details?.partialTranscriptId).toBeUndefined();
+    expect((await transcripts(rec.id)).map((t) => [t.version, t.partialUntilMs ?? null])).toEqual([[1, null]]);
+    expect(workFiles()).toEqual([]);
+  }, 30000);
+
+  it('une partielle remplacée ne se corrige plus ; une complète supprimée (conservation) ne la remplace pas', async () => {
+    const { rec, engine } = await setup();
+    stub({ passages: 10, stopAfter: 2, stop: 'crash' });
+    await settle(start(rec, engine));
+    stub({ passages: 10 });
+    await start(rec, engine);
+    const [p] = await transcripts(rec.id);
+    const d = await app.call('recordings.transcript', { id: p!.id });
+    await expect(app.call('recordings.correctTranscript', { transcriptId: p!.id, segments: d.segments.map((s, index) => ({ index, text: s.text })) })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/remplacée par la transcription complète n° 2/) });
+    expect(await transcripts(rec.id)).toHaveLength(2);
+    app.requireSession().db.run("UPDATE recording_transcripts SET deleted_at = '2026-12-10T00:00:00Z' WHERE recording_id = ? AND version = 2", rec.id);
+    expect((await transcripts(rec.id))[0]).toMatchObject({ version: 1, partialUntilMs: 6 * MIN, replacedBy: null });
+  }, 30000);
+
   it('une partielle se corrige à la main : la nouvelle version reste signalée partielle', async () => {
     const { rec, engine } = await setup();
     stub({ passages: 10, stopAfter: 2, stop: 'crash' });
