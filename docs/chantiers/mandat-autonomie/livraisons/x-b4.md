@@ -104,7 +104,7 @@ Préparation : COMMUN § 6, plus le complément de la coordination (WASM du lect
 | Voisins `mandat-x-b1*`, `mandat-x-b4*`, `mandat-s36a*`, `backup*`, `restore*`, `sav-*` (premier passage) | intégration 35 fichiers, 423 ; écran 12 fichiers, 94 ; unitaire 14 fichiers, 251 : tous verts |
 | `npx vitest run tests/unit/` (au commit `395e29a3f`) | 792 fichiers verts, 4 rouges, 2 ignorés ; 11 697 passés, 5 rouges. 3 rouges viennent du catalogue (passage 1) : `equipe-droits-g0-contrat` (« aucune règle par défaut »), `equipe-droits-s2b-totaux` (2 essais). 2 rouges `formats-*` venaient de `bubblewrap` absent : installé, rejoués seuls, 44 verts sur 45 (1 ignoré) |
 | `npx vitest run tests/unit-web/` (au commit `395e29a3f`) | 529 fichiers ; 5 343 passés |
-| `npx vitest run tests/integration/` (tête) | voir « Compléments » en fin de note |
+| `npx vitest run tests/integration/` (tête) | **non joué en entier** : lancé en tâche de fond, arrêté par la limite de 30 min de la session avant la fin, sans résultat lisible. Seuls les voisins d'intégration ci-dessus sont prouvés verts ; la coordination rejoue la suite à l'intégration |
 | e2e `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs …` : le mien et `mandat-x-b1-pv-vise-restaure`, `w3-4-a-sauvegarde-restauration`, `w3-4-a2-restauration-refus`, `sav-1b-sauvegarde-chiffree`, `sav-6b-dossier-synchronise`, `sauvegarde-programmee`, `mandat-s36a1-dossier-projet`, `mandat-s36a2-dossier-relu`, `export-au-choix`, `equipe-droits-3a-droits-ecran` | 13 sur 13 (1,4 min) ; après la reprise de relecture, nouvelle construction, le mien, x-b1, w3-4-a, equipe-droits-3a : 4 sur 4 |
 | `npm run typecheck` | conforme |
 | `npm run lint:boundaries` | « Frontières d'architecture : conformes. » |
