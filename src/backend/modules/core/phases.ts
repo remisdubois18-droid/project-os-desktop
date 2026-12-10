@@ -730,14 +730,27 @@ export class PhaseService {
       if (params.absenceRecord) return recordOf(params.absenceRecord);
       return a.holder && a.delegates ? recordOf({ holder: a.holder, delegates: a.delegates }) : null;
     }
-    const project = this.s.db.get<{ id: string }>('SELECT id FROM projects WHERE id = ?', params.projectId) ? this.s.projects.get(params.projectId) : null;
-    if (!project) return null;
-    const def = this.s.projects.methodOf(project);
-    if (!(def.projectRoles ?? []).some((r) => r.key === params.roleKey)) return null;
-    const held = this.assignments(project.id);
-    const current = held[params.roleKey];
-    if (!current) return null;
-    const expected: AbsenceRecord = { holder: { person: current.person, accountId: current.accountId ?? null }, delegates: delegatesAt(def, params.roleKey, held) };
+    const sent = params.absenceRecord !== undefined || (a.holder !== undefined && a.delegates !== undefined);
+    // Appel interne d'une autre opération journalisée sans relevé envoyé : rien ne le porterait au rejeu de l'opération englobante
+    // (les postes divergeraient) ; refusé avant toute écriture (aucun appelant interne aujourd'hui).
+    if (!sent && call.operationId !== null && !(call.depth === 0 && call.method === 'phases.assignRole')) {
+      throw new PosError('VALIDATION', 'Relevé de l’absence requis pour un appel interne : rien n’a été appliqué.');
+    }
+    // Lectures sans phrase propre : toute panne ici (projet ou méthode introuvable) est laissée à la transaction, qui refuse après le
+    // contrôle des droits avec ses phrases d'avant.
+    let expected: AbsenceRecord;
+    try {
+      const project = this.s.db.get<{ id: string }>('SELECT id FROM projects WHERE id = ?', params.projectId) ? this.s.projects.get(params.projectId) : null;
+      if (!project) return null;
+      const def = this.s.projects.methodOf(project);
+      if (!(def.projectRoles ?? []).some((r) => r.key === params.roleKey)) return null;
+      const held = this.assignments(project.id);
+      const current = held[params.roleKey];
+      if (!current) return null;
+      expected = { holder: { person: current.person, accountId: current.accountId ?? null }, delegates: delegatesAt(def, params.roleKey, held) };
+    } catch {
+      return null;
+    }
     // Appel de premier niveau journalisé, sans relevé envoyé : le relevé calculé voyage avec l'opération. Envoyé (égal, sinon refusé dans
     // la transaction) : déjà porté par les paramètres. Aucune opération journalisée : rien ne sera rejoué.
     if (params.absenceRecord === undefined && call.operationId !== null && call.depth === 0 && call.method === 'phases.assignRole') {
@@ -829,9 +842,12 @@ export class PhaseService {
           }
         }
         // Délégataires vus par l'appelant (forme d'avant) ou relevé envoyé : comparés au relevé calculé ici, jamais retenus à sa place.
-        const sentDelegates = sentRecord?.delegates ?? absence.delegates;
+        // Chaque relevé envoyé est comparé (`absenceRecord` et la forme d'avant, s'ils sont tous deux présents).
         const staleHolder = sentRecord !== undefined && (sentRecord.holder.person !== holder.person || (sentRecord.holder.accountId ?? null) !== holder.accountId);
-        if (staleHolder || (sentDelegates !== undefined && !sameDelegates(sentDelegates.map((d) => ({ ...d, person: d.person ?? null, accountId: d.accountId ?? null })), delegates))) {
+        const staleDelegates = [sentRecord?.delegates, absence.delegates].some(
+          (sent) => sent !== undefined && !sameDelegates(sent.map((d) => ({ ...d, person: d.person ?? null, accountId: d.accountId ?? null })), delegates),
+        );
+        if (staleHolder || staleDelegates) {
           throw new PosError('CONFLICT', 'Les délégataires prévus ont changé depuis l’ouverture de la fenêtre : rouvrez-la pour voir les personnes à jour.');
         }
         const twin = list.find((a) => !a.withdrawnAt && a.from === absence.from && a.to === absence.to && a.holder.person === holder.person && (a.holder.accountId ?? null) === holder.accountId);

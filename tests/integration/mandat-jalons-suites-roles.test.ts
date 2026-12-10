@@ -12,6 +12,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
+import { isPublicationBar } from '../../src/core/studio/issue-text';
+import { simulateMethod } from '../../src/core/studio/simulation';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -97,6 +99,31 @@ describe('jalons-suites — rôles du projet : points et clôture décidés (EXT
   });
 });
 
+describe('jalons-suites — avertissement de l’essai jamais bloquant (EXT-A-4)', () => {
+  it('méthode dont un point réservé n’a aucun délégataire : importée (barre unique de publication), l’avertissement reste « à vérifier »', async () => {
+    const d = methode();
+    const sans = {
+      ...d,
+      key: 'user.jalons_suites_sans',
+      phases: d.phases.map((p, i) => (i === 0 ? { ...p, exit: { ...p.exit!, delegateRoles: undefined }, points: p.points!.map((pt) => ({ ...pt, delegateRoles: undefined })) } : p)),
+    } as MethodDefinition;
+    for (const ph of sans.phases) {
+      if (ph.exit && ph.exit.delegateRoles === undefined) delete ph.exit.delegateRoles;
+      for (const pt of ph.points ?? []) if (pt.delegateRoles === undefined) delete pt.delegateRoles;
+    }
+    // L'essai de la méthode l'avertit (« à vérifier », jamais bloquant) …
+    const alerte = simulateMethod(sans).findings.filter((f) => f.message.includes('aucun délégataire prévu'));
+    expect(alerte.map((f) => [f.path, f.severity, isPublicationBar(f, sans)])).toEqual([
+      ['phases[0].exit', 'warning', false],
+      ['phases[0].points[0]', 'warning', false],
+    ]);
+    // … et la barre unique de publication et d'import l'accepte.
+    await expect(app.call('methods.importDefinition', { definition: sans })).resolves.toBeTruthy();
+    const p = await app.call('projects.create', { name: 'Rue des Lilas', methodKey: 'user.jalons_suites_sans', methodVersion: '1.0.0' });
+    expect(p.id).toBeTruthy();
+  });
+});
+
 describe('jalons-suites — relevé de l’absence calculé au poste d’origine', () => {
   it('absence déclarée sans relevé envoyé : titulaire et délégataires prévus relevés par le noyau et gardés', async () => {
     const id = await projet();
@@ -127,6 +154,16 @@ describe('jalons-suites — relevé de l’absence calculé au poste d’origine
     // Le relevé que l'écran montrait, égal à celui du noyau : accepté (forme d'avant, compatible).
     const v = (await app.call('phases.assignRole', { projectId: id, roleKey: 'resp_budget', person: 'Marie Martin', absence: { ...ABS, ...RELEVE } } as never)) as Json;
     expect(role(v, 'resp_budget').absences[0]).toMatchObject({ holder: RELEVE.holder, delegates: RELEVE.delegates });
+  });
+
+  it('relevé envoyé deux fois (`absenceRecord` égal, `absence.delegates` périmé) : chacun comparé, refus CONFLICT', async () => {
+    const id = await projet();
+    const before = { events: events(id), roles: rolesText(id) };
+    const perime = [{ ...RELEVE.delegates[0]!, person: 'Paul Durand' }];
+    await expect(
+      app.call('phases.assignRole', { projectId: id, roleKey: 'resp_budget', person: 'Marie Martin', absence: { ...ABS, delegates: perime }, absenceRecord: RELEVE } as never),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect({ events: events(id), roles: rolesText(id) }).toEqual(before);
   });
 
   it('rôle non attribué, sans relevé envoyé : refus d’avant (« attribuez-le »), rien d’écrit', async () => {
