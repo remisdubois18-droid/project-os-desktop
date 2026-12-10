@@ -1,0 +1,92 @@
+/**
+ * D-288, tranche Doc-I (S14-a, partie DOCX ; L2.3-k) — commentaires de relecture et révisions suivies d'un document Word, lus par
+ * `documents.readNative`, montrés sans Word et en lecture seule : Project OS ne les accepte, ne les refuse ni ne les retire ; les
+ * passages qui en portent restent verrouillés (motif dit dans le bloc). En-tête et pied de page lus, imprimés sur chaque page du PDF.
+ * Aucune couleur seule : chaque révision est nommée (« Insertion », « Suppression »…).
+ */
+import type { NativeComment, NativeDocument, NativeRevision, NativeRunningText } from '../../../core/contracts/api/documents';
+import { plural } from '../../components/text';
+import { formatDateTime } from '../../components/ui';
+
+/** Nom de chaque sorte de révision (jamais une couleur seule). */
+export const REVISION_LABEL: Record<NativeRevision['kind'], string> = {
+  insertion: 'Insertion',
+  deletion: 'Suppression',
+  moveFrom: 'Déplacement (origine)',
+  moveTo: 'Déplacement (destination)',
+  format: 'Mise en forme modifiée',
+};
+
+const who = (author: string, date: string | null) => `${author.trim() || 'auteur inconnu'}${date && !Number.isNaN(Date.parse(date)) ? `, ${formatDateTime(date)}` : ''}`;
+const where = (block: number | null) => (block === null ? '' : ` — bloc ${block + 1}, verrouillé`);
+
+/** Texte d'un en-tête ou d'un pied : lignes séparées par « / », numéros de page nommés. */
+export function runningLabel(r: NativeRunningText): string {
+  return r.lines.map((line) => line.map((p) => (p.kind === 'text' ? p.text.replace(/\t/g, ' ') : p.kind === 'page' ? '[n° de page]' : '[nombre de pages]')).join('').trim()).join(' / ');
+}
+
+function CommentItem({ c }: { c: NativeComment }) {
+  return (
+    <li data-native-comment={c.id}>
+      <strong>Commentaire de {who(c.author, c.date)}</strong>
+      {c.passage ? <> sur « {c.passage} »</> : <> (posé sur un point)</>}
+      {where(c.block)} :<div style={{ whiteSpace: 'pre-wrap' }}>{c.text || '(sans texte)'}</div>
+    </li>
+  );
+}
+
+function RevisionItem({ r }: { r: NativeRevision }) {
+  return (
+    <li data-native-revision={r.kind}>
+      <strong>{REVISION_LABEL[r.kind]}</strong> de {who(r.author, r.date)} : {r.text ? <>« {r.text} »</> : <span className="muted">marque de paragraphe ou de ligne, sans texte</span>}
+      {where(r.block)}
+    </li>
+  );
+}
+
+/** Liste des commentaires et révisions, puis en-tête et pied ; rien si le document n'en porte aucun. */
+export function NativeReviewNotes({ doc }: { doc: Pick<NativeDocument, 'comments' | 'revisions' | 'reviewOmitted' | 'header' | 'footer'> }) {
+  const comments = doc.comments ?? [];
+  const revisions = doc.revisions ?? [];
+  const omitted = doc.reviewOmitted;
+  const review = comments.length > 0 || revisions.length > 0;
+  if (!review && !doc.header && !doc.footer) return null;
+  return (
+    <div className="documents-block" data-testid="native-review" aria-label="Commentaires, révisions, en-tête et pied de page du fichier">
+      {review && (
+        <>
+          <h4>Commentaires et révisions du fichier</h4>
+          <p className="banner banner-info small" role="note" data-native-review-note="true">
+            Lus dans Project OS, sans Word. Project OS ne les accepte, ne les refuse ni ne les retire : traitez-les dans l’éditeur du poste
+            (« Ouvrir dans l’éditeur du poste »). Les passages qui en portent restent verrouillés et sont gardés tels quels.
+          </p>
+          {comments.length > 0 && (
+            <section aria-label="Commentaires">
+              <h5>{plural(comments.length, 'commentaire', 'commentaires')}</h5>
+              <ul data-native-comments={comments.length}>
+                {comments.map((c, i) => <CommentItem key={`${c.id}-${i}`} c={c} />)}
+              </ul>
+              {omitted && omitted.comments > 0 && <p className="muted small">Et {plural(omitted.comments, 'autre commentaire non listé', 'autres commentaires non listés')}.</p>}
+            </section>
+          )}
+          {revisions.length > 0 && (
+            <section aria-label="Révisions">
+              <h5>{plural(revisions.length, 'révision non acceptée', 'révisions non acceptées')}</h5>
+              <ul data-native-revisions={revisions.length}>
+                {revisions.map((r, i) => <RevisionItem key={i} r={r} />)}
+              </ul>
+              {omitted && omitted.revisions > 0 && <p className="muted small">Et {plural(omitted.revisions, 'autre révision non listée', 'autres révisions non listées')}.</p>}
+            </section>
+          )}
+        </>
+      )}
+      {(doc.header || doc.footer) && (
+        <p className="muted small" data-native-running="true">
+          {doc.header && <>En-tête : « {runningLabel(doc.header)} ». </>}
+          {doc.footer && <>Pied de page : « {runningLabel(doc.footer)} ». </>}
+          Imprimés sur chaque page par « Exporter en PDF… ».
+        </p>
+      )}
+    </div>
+  );
+}

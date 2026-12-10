@@ -104,6 +104,10 @@ import { stripOutboundCopy } from './pptx-outbound';
 // D-288 (Doc-G, ajout) : modification ciblée d'une présentation ou d'un classeur reçus (adaptateurs PPTX et XLSX).
 import { editNativeSlides, nativePresentationEntries, readNativeSlides } from './pptx';
 import { editNativeWorkbook, nativeWorkbookEntries, readNativeWorkbook } from './xlsx';
+// D-288 (Doc-I, ajout) : commentaires, révisions, en-têtes et pieds d'un document Word lus par la règle OPC des relations.
+import { readDocxReview, readRunningText, runningReferences } from '../../../core/documents/wordml';
+import { relatedPart, relationshipsOf } from './pptx';
+import { entryByPartName } from './package';
 /** D-288 (Doc-G) : extensions modifiées dans Project OS par réécriture ciblée (le DOCX garde l'éditeur par blocs de Doc-A). */
 const NATIVE_OFFICE = new Set(['.pptx', '.xlsx']);
 /** Variantes qui ne se modifient pas dans Project OS : macros jamais touchées, modèles et diaporamas gardés pour leur usage. */
@@ -4190,7 +4194,46 @@ export class DocumentService {
     const src = this.nativeSource(p.documentId, p.versionId);
     const head = { documentId: p.documentId, versionId: src.file.id, version: src.file.version, latestVersion: latest, fileName: src.file.fileName, title: c.item.title };
     if (!src.package) return { ...head, editable: false, refusal: src.refusal, blocks: [] };
-    return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(src.package.body) };
+    // D-288 (Doc-I) : commentaires, révisions, en-tête et pied, présents seulement si le fichier en porte ; partie illisible : motif dit.
+    let extras: Partial<NativeDocument>;
+    try {
+      extras = this.nativeWordExtras(src.package);
+    } catch (e) {
+      if (!PosError.is(e)) throw e;
+      return { ...head, editable: false, refusal: `Ce fichier ne peut pas être lu en blocs : ${e.message}`, blocks: [] };
+    }
+    return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(src.package.body), ...extras };
+  }
+
+  /**
+   * D-288 (Doc-I, ajout) — annotations et en-tête et pied d'un document Word lu en blocs : commentaires (`word/comments.xml`, par la
+   * relation de la partie principale), révisions suivies du corps, en-tête et pied « par défaut » de la dernière section. Champs
+   * absents s'il n'y a rien ; partie reliée illisible : refus `VALIDATION` (l'appelant le rend comme motif). Lecture seule.
+   */
+  private nativeWordExtras(pkg: { entries: Entry[]; body: NativeBody }, only: 'all' | 'running' = 'all'): Partial<NativeDocument> {
+    const invalid = invalidPackage('un document Word (.docx)');
+    const rels = relationshipsOf(pkg.entries, NATIVE_MAIN_PART, false, invalid);
+    const part = (rel: { target: string } | undefined) => {
+      if (!rel) return null;
+      const name = relatedPart(NATIVE_MAIN_PART, rel.target);
+      const entry = entryByPartName(pkg.entries, name);
+      return entry ? { name, doc: parsePackagePart(entry, invalid) } : null;
+    };
+    const out: Partial<NativeDocument> = {};
+    if (only === 'all') {
+      const comments = part(rels.find((r) => /\/comments$/.test(r.type)));
+      const review = readDocxReview(pkg.body, comments?.doc ?? null);
+      if (review.comments.length > 0) out.comments = review.comments;
+      if (review.revisions.length > 0) out.revisions = review.revisions;
+      if (review.omitted.comments > 0 || review.omitted.revisions > 0) out.reviewOmitted = review.omitted;
+    }
+    const refs = runningReferences(pkg.body);
+    for (const [key, id] of [['header', refs.header], ['footer', refs.footer]] as const) {
+      const found = id === null ? null : part(rels.find((r) => r.id === id && new RegExp(`/${key}$`).test(r.type)));
+      const lines = found ? readRunningText(found.doc) : [];
+      if (found && lines.length > 0) out[key] = { part: found.name, lines };
+    }
+    return out;
   }
 
   /**

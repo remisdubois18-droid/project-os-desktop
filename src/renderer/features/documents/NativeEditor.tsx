@@ -32,6 +32,8 @@ import { NativeMergePanel } from './NativeMergePanel';
 import { cellEdits, SheetCellEditor } from './SheetCellEditor';
 import { slideEdits, SlideTextEditor } from './SlideTextEditor';
 import './native-office.css';
+// D-288 (Doc-I, ajout) : commentaires et révisions d'un document Word reçu, en-tête et pied, lus en lecture seule.
+import { NativeReviewNotes } from './NativeReviewNotes';
 
 /** Bloc du brouillon : rang dans la version de départ (`null` : nouveau), bloc courant, modifié ou non. */
 export interface DraftBlock {
@@ -471,6 +473,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
         </div>
       )}
       {doc.editable && doc.losses && doc.losses.length > 0 && <NativeLosses losses={doc.losses} />}
+      {doc.editable && !office && <NativeReviewNotes doc={doc} />}
       {notice && <p className="banner banner-info small" role="status" data-native-notice="true">{notice}</p>}
       {conflict && (
         <div className="banner banner-warning" role="alert" data-native-conflict={conflict.latest}>
