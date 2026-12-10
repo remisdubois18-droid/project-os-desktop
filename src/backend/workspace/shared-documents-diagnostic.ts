@@ -17,7 +17,9 @@
  * échouer la restauration ; seule l'annulation (`checkAborted`) interrompt le calcul. Hors des modules backend (aucun
  * import de `src/backend/modules/**`) : progression et annulation sont passées en fonctions.
  */
+import { statSync } from 'node:fs';
 import { join } from 'node:path';
+import { PosError } from '../../core/contracts/errors';
 import type { DocumentsReplayFolder, RestoredDocumentsDiagnostic, SharedDocumentProblem, SharedDocumentState } from '../../core/contracts/api/backup';
 import type { Db } from '../db/sqlite';
 import { lstatOrNull } from '../util/ancestry';
@@ -121,10 +123,13 @@ function creationDates(db: Db, tables: ReadonlySet<string>): Map<string, string>
   return out;
 }
 
-/** Racine du dossier partagé lisible : `lstatOrNull` rend une entrée (absente ou illisible : `false`, jamais une exception). */
+/**
+ * Racine du dossier partagé lisible : elle existe (`lstatOrNull`) et mène à un dossier (`statSync`, lien ou jonction suivi :
+ * une jonction vers un partage absent, un lien cassé ou un fichier ne sont pas joignables). Jamais une exception.
+ */
 export function folderReadable(folder: string): boolean {
   try {
-    return lstatOrNull(folder) !== null;
+    return lstatOrNull(folder) !== null && statSync(folder).isDirectory();
   } catch {
     return false;
   }
@@ -250,5 +255,10 @@ export async function replayDocumentsDiagnostic(
   const folder = documentsFolderOf(db);
   if (folder === null) return { folder: 'none', documents: await diagnoseSharedDocuments(db, workspaceDir, [], null, ctl) };
   if (!folderReadable(folder)) return { folder: 'unreachable', documents: null };
-  return { folder: 'reachable', documents: await diagnoseSharedDocuments(db, workspaceDir, sharedFolderPieces(db), folder, ctl) };
+  const documents = await diagnoseSharedDocuments(db, workspaceDir, sharedFolderPieces(db), folder, ctl);
+  // Dossier changé pendant le calcul (réglage du poste) : le résultat mêlerait deux dossiers ; il n'est pas rendu.
+  if (documentsFolderOf(db) !== folder) {
+    throw new PosError('CONFLICT', 'Le dossier des documents a changé pendant le contrôle des pièces : rejouez le diagnostic.');
+  }
+  return { folder: 'reachable', documents };
 }
