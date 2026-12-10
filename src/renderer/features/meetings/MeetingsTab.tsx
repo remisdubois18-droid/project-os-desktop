@@ -367,7 +367,9 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const importInvitation = async (file: File) => {
     const r = await readInvitationFile(file);
     if (!r.ok) {
+      // Rien n'est repris ; l'invitation lue avant (résumé, heure) est oubliée pour ne pas partir avec cette réunion.
       setInvitationRefusal(r.refusal);
+      setInvitation(null);
       return;
     }
     const inv = r.invitation;
@@ -377,10 +379,9 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
     chooseStarter('');
     setTitle(inv.title);
     setDate(inv.date);
-    if (inv.accessLink) {
-      setModality('remote');
-      setAccessLink(inv.accessLink);
-    }
+    // Sans lien permis, ni lien ni modalité d'une invitation précédente ne restent.
+    setModality(inv.accessLink ? 'remote' : '');
+    setAccessLink(inv.accessLink ?? '');
   };
   // Heure de l'invitation reprise dans la description de la réunion (aucun champ d'heure dans la fiche), si le type en a une.
   const descriptionKey = objectType?.roles?.description;

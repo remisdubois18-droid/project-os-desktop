@@ -30,7 +30,7 @@ export const MEETING_PLATFORM_LABELS: Readonly<Record<MeetingPlatform, string>> 
 
 /** Domaines reconnus : l'hôte du lien doit être ce domaine ou l'un de ses sous-domaines. */
 const PLATFORM_DOMAINS: ReadonlyArray<readonly [Exclude<MeetingPlatform, 'other'>, readonly string[]]> = [
-  ['teams', ['teams.microsoft.com', 'teams.live.com']],
+  ['teams', ['teams.microsoft.com', 'teams.live.com', 'teams.cloud.microsoft']],
   ['zoom', ['zoom.us', 'zoomgov.com']],
   ['meet', ['meet.google.com']],
   ['webex', ['webex.com']],
@@ -125,7 +125,8 @@ const URL_IN_TEXT = /https?:\/\/[^\s<>"]+/i;
 
 /** Liens candidats, dans l'ordre de préférence : Teams d'Outlook, CONFERENCE, URL, puis une adresse écrite dans LOCATION. */
 function candidates(e: ParsedEvent): string[] {
-  const fromLocation = e.location ? URL_IN_TEXT.exec(e.location)?.[0] : undefined;
+  // Ponctuation de fin retirée (« https://…/123, Salle B ») : elle appartient à la phrase, pas au lien.
+  const fromLocation = e.location ? URL_IN_TEXT.exec(e.location)?.[0]?.replace(/[.,;:!?)\]}'’»]+$/, '') : undefined;
   return [e.teamsMeetingUrl, ...(e.conference ?? []), e.url, fromLocation].filter((x): x is string => !!x && x.trim() !== '');
 }
 
@@ -141,6 +142,8 @@ export function readInvitation(text: string, byteLength?: number): InvitationRea
     return { ok: false, refusal: INVITATION_REFUSALS.notCalendar };
   }
   const parsed = parseIcs(text);
+  // Annulation au niveau de l'agenda (`METHOD:CANCEL`), même sans `STATUS:CANCELLED` sur l'événement.
+  if (/^METHOD:CANCEL\s*$/im.test(text) && parsed.events.length > 0) return { ok: false, refusal: INVITATION_REFUSALS.cancelled };
   const live = parsed.events.filter((e) => e.status !== 'CANCELLED');
   if (live.length === 0) return { ok: false, refusal: parsed.events.length > 0 ? INVITATION_REFUSALS.cancelled : INVITATION_REFUSALS.noMeeting };
   if (live.length > 1) return { ok: false, refusal: INVITATION_REFUSALS.several(live.length) };

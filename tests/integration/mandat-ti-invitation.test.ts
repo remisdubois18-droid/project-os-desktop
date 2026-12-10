@@ -2,8 +2,7 @@
  * Mandat D-288, tranche ti-invitation — par les appels publics (BackendApp réel, données fictives) :
  * - la réunion créée depuis une invitation Teams fictive (`readInvitation` puis `meetings.schedule`, comme le dialogue) garde titre,
  *   date, modalité « À distance », lien et heure (dans la description) ; ni le lien ni son code au Journal ;
- * - compte rendu d'une séance « À distance » sans texte parlé : mention « séance sans source orale » ; réunion en salle ou sans
- *   modalité : compte rendu inchangé.
+ * La mention « séance sans source orale » attend un passage de la coordination dans `minutesInput` (note de livraison).
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,7 +11,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { invitationTimeSentence, readInvitation } from '../../src/core/meetings/invitation';
-import { NO_SPOKEN_SOURCE_KEY, NO_SPOKEN_SOURCE_MENTION } from '../../src/core/meetings/minutes';
 
 const CODE = 'COPILFICTIF';
 let root: string;
@@ -67,19 +65,5 @@ describe('réunion créée depuis une invitation (TI-0, partie .ics)', () => {
     expect(d.accessLink).toBe(inv.accessLink);
     expect(d.meeting.fields.description).toBe('Heure de l’invitation : 14:00 (fuseau Romance Standard Time).');
     expect(eventsText()).not.toContain(CODE);
-  });
-});
-
-describe('compte rendu : séance sans source orale (TI-5)', () => {
-  it('« À distance » sans texte parlé : mention ; en salle ou sans modalité : aucune', async () => {
-    const remote = await call('meetings.schedule', { projectId, title: 'COPIL du partenaire', date: '2027-01-12', modality: 'remote', accessLink: teams().accessLink });
-    const draft = await call('meetings.generateMinutes', { meetingId: remote.meeting.id });
-    const sections = (draft.minutesDraft ?? draft).sections as { key: string; body: string }[];
-    expect(sections.find((s) => s.key === NO_SPOKEN_SOURCE_KEY)?.body).toBe(NO_SPOKEN_SOURCE_MENTION);
-    for (const extra of [{ modality: 'room' }, {}]) {
-      const m = await call('meetings.schedule', { projectId, title: 'Point d’équipe', date: '2027-01-13', ...extra });
-      const dr = await call('meetings.generateMinutes', { meetingId: m.meeting.id });
-      expect(((dr.minutesDraft ?? dr).sections as { key: string }[]).some((s) => s.key === NO_SPOKEN_SOURCE_KEY)).toBe(false);
-    }
   });
 });

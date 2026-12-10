@@ -52,6 +52,7 @@ describe('plateforme d’après le lien', () => {
   it.each([
     [TEAMS, 'teams'],
     ['https://teams.live.com/meet/9000000000000', 'teams'],
+    ['https://teams.cloud.microsoft/meet/9000000000000?p=Fictif', 'teams'],
     ['https://partenaire.zoom.us/j/0000000000?pwd=Fictif', 'zoom'],
     ['https://zoom.us/j/0000000000', 'zoom'],
     ['https://meet.google.com/abc-defg-hij', 'meet'],
@@ -128,6 +129,17 @@ describe('invitation lue (TI-0, partie .ics)', () => {
     expect(readInvitation('x', INVITATION_MAX_BYTES + 1)).toEqual({ ok: false, refusal: INVITATION_REFUSALS.tooLarge });
   });
 
+  it('lien écrit dans LOCATION suivi de ponctuation : ponctuation retirée avant le jugement', () => {
+    const r = readInvitation('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:p\r\nSUMMARY:Atelier\r\nDTSTART:20270112T140000Z\r\nLOCATION:https://x.zoom.us/j/123\\, Salle B\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n');
+    expect(r.ok && [r.invitation.accessLink, r.invitation.platform]).toEqual(['https://x.zoom.us/j/123', 'zoom']);
+    const p = readInvitation('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:p\r\nSUMMARY:Atelier\r\nDTSTART:20270112T140000Z\r\nLOCATION:Visio (https://meet.google.com/abc-defg-hij).\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n');
+    expect(p.ok && p.invitation.accessLink).toBe('https://meet.google.com/abc-defg-hij');
+  });
+
+  it('annulation écrite seulement au niveau de l’agenda (METHOD:CANCEL) : refus', () => {
+    expect(readInvitation('BEGIN:VCALENDAR\r\nMETHOD:CANCEL\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:COPIL\r\nDTSTART:20270112T140000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n')).toEqual({ ok: false, refusal: INVITATION_REFUSALS.cancelled });
+  });
+
   it('titre borné à 500 caractères, caractères de contrôle retirés ; récurrence dite', () => {
     const long = 'A'.repeat(600);
     const r = readInvitation(`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:r\r\nSUMMARY:${long}\r\nDTSTART:20270112T140000Z\r\nRRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`);
@@ -178,7 +190,13 @@ describe('compte rendu : mention « séance sans source orale » (TI-5)', () => 
     if (facts >= 0) expect(at).toBe(facts + 1);
   });
 
-  it('sans le drapeau (toute réunion existante) : compte rendu inchangé', () => {
+  it('séance à distance avec un texte parlé repris : aucune mention', () => {
+    const spoken = { recordingId: 'r', transcriptId: 't', version: 1, textSha256: 'x', segments: [{ startMs: 0, endMs: 1000, text: 'Bonjour à tous.' }], marks: [] };
+    const sections = buildMinutes(base({ withoutSpokenSource: true, mode: 'transcription', spoken }));
+    expect(sections.some((s) => s.key === NO_SPOKEN_SOURCE_KEY)).toBe(false);
+  });
+
+  it('sans le drapeau : compte rendu inchangé (le service ne le pose pas encore : passage demandé)', () => {
     const before = buildMinutes(base({}));
     expect(before.some((s) => s.key === NO_SPOKEN_SOURCE_KEY)).toBe(false);
     expect(buildMinutes(base({ withoutSpokenSource: false }))).toEqual(before);
