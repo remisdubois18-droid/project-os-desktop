@@ -18,6 +18,8 @@ import { checkDiagram, diagramSvg, outlineEntries, type AnyDiagramModel } from '
 import { chartSvg, chartTable, checkChartModel, type ChartModel } from './chart-svg';
 // D-288 (Doc-A, ajout) : impression d'une version rédigée depuis ses blocs.
 import type { NativeBlock } from '../contracts/api/documents';
+// D-288 (Doc-I, ajout) : échappement des chaînes CSS des boîtes de marge, règle unique déjà utilisée par l'impression du planning.
+import { cssString } from './timeline-print';
 
 /** Tableau imprimé : en-têtes et lignes de texte. */
 export interface PrintTable {
@@ -63,19 +65,6 @@ export const PRINT_RUNNING_LIMITS = { lines: 10, chars: 1000 } as const;
 
 const runningRefusal = (why: string) => new PosError('VALIDATION', `Impression impossible : en-tête ou pied de page ${why}. Rien n’a été imprimé.`);
 
-/**
- * Chaîne CSS sûre : seuls lettres ASCII, chiffres et espaces restent en clair ; tout autre caractère devient une séquence
- * hexadécimale (`\2014 `), caractères de contrôle retirés, tabulation écrite en quatre espaces. Aucun guillemet, barre oblique
- * inverse, accolade ni chevron ne peut sortir de la chaîne ni de la feuille de style.
- */
-function cssString(text: string): string {
-  let out = '"';
-  for (const ch of text.replace(/\t/g, '    ').replace(/[\u0000-\u001f\u007f]/g, '')) {
-    out += /^[A-Za-z0-9 ]$/.test(ch) ? ch : `\\${ch.codePointAt(0)!.toString(16)} `;
-  }
-  return `${out}"`;
-}
-
 /** Valeur `content` d'une boîte de marge : lignes séparées par un saut de ligne CSS, compteurs de page. Forme vérifiée ici. */
 function runningContent(lines: unknown): string | null {
   if (lines === undefined) return null;
@@ -94,7 +83,8 @@ function runningContent(lines: unknown): string | null {
         const text = (piece as { text: string }).text;
         chars += text.length;
         if (chars > PRINT_RUNNING_LIMITS.chars) throw runningRefusal(`dont une ligne dépasse ${PRINT_RUNNING_LIMITS.chars.toLocaleString('fr-FR')} caractères`);
-        parts.push(cssString(text));
+        // Règle unique d'échappement des chaînes CSS (`cssString` de `timeline-print.ts`) ; tabulation en quatre espaces.
+        parts.push(`"${cssString(text.replace(/\t/g, '    '))}"`);
       } else throw runningRefusal('mal formé (morceau inconnu)');
     }
     if (parts.length > 0) out.push(parts.join(' '));

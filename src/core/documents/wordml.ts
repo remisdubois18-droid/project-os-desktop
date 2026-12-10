@@ -1485,7 +1485,7 @@ export function readDocxReview(body: NativeBody, comments: XmlDocument | null): 
         // Marque (propriétés d'un paragraphe, d'une ligne, d'une cellule) : le texte est celui de ce qu'elle marque, sauf la marque
         // de paragraphe insérée ou supprimée, sans texte propre. Mise en forme modifiée : texte de l'élément remis en forme.
         const mark = parent !== null && /Pr$/.test(parent.name);
-        const target = kind === 'format' ? grand : mark && parent!.name === 'w:trPr' ? grand : mark ? null : e;
+        const target = kind === 'format' ? grand : mark && (parent!.name === 'w:trPr' || parent!.name === 'w:tcPr') ? grand : mark ? null : e;
         const text = target ? oneLine(plainText(target, kind === 'deletion' || kind === 'moveFrom')) : '';
         revisions.push({ kind, author: attr(e, 'w:author') ?? '', date: attr(e, 'w:date') ?? null, text: clip(text, NATIVE_REVIEW_LIMITS.text), block });
       }
@@ -1497,7 +1497,8 @@ export function readDocxReview(body: NativeBody, comments: XmlDocument | null): 
     } else if (e.name === 'w:commentRangeEnd') open.delete(attr(e, 'w:id') ?? '');
     else if (e.name === 'w:t' || e.name === 'w:delText') append(innerText(e));
     else if (e.name === 'w:tab') append(' ');
-    for (const c of elements(e)) visit(c, e, parent, block);
+    // Contenu de remplacement (`mc:Fallback`) : même zone de texte écrite une seconde fois par Word ; lu une seule fois.
+    for (const c of elements(e)) if (c.name !== 'mc:Fallback') visit(c, e, parent, block);
     if (e.name === 'w:p') append(' ');
   };
   body.blocks.forEach((b, i) => {
@@ -1550,6 +1551,11 @@ export function runningReferences(body: NativeBody): { header: string | null; fo
   return { header: pick('w:headerReference'), footer: pick('w:footerReference') };
 }
 
+/** Vrai si une partie (en-tête, pied) porte une révision suivie : son texte imprimé ne serait pas fidèle (révision non acceptée). */
+export function partHasRevision(doc: XmlDocument): boolean {
+  return hasRevision(rootElement(doc));
+}
+
 /** Bornes d'un en-tête ou d'un pied lu (au-delà : lignes ignorées, texte coupé « … »). */
 export const RUNNING_LIMITS = { lines: 10, chars: 300 } as const;
 
@@ -1586,7 +1592,7 @@ export function readRunningText(doc: XmlDocument): NativeRunningPiece[][] {
     const hidden = () => fields.some((f) => f.phase === 'instr' || f.piece !== null);
     const visit = (e: XmlElement) => {
       for (const c of elements(e)) {
-        if (c.name === 'w:pPr' || c.name === 'w:rPr' || c.name === 'w:sdtPr' || c.name === 'w:del' || c.name === 'w:moveFrom' || c.name === 'w:drawing' || c.name === 'w:pict' || c.name === 'w:object') continue;
+        if (c.name === 'mc:Fallback' || c.name === 'w:pPr' || c.name === 'w:rPr' || c.name === 'w:sdtPr' || c.name === 'w:del' || c.name === 'w:moveFrom' || c.name === 'w:drawing' || c.name === 'w:pict' || c.name === 'w:object') continue;
         if (c.name === 'w:fldSimple') {
           const piece = fieldPiece(attr(c, 'w:instr') ?? '');
           if (piece) {
@@ -1609,6 +1615,8 @@ export function readRunningText(doc: XmlDocument): NativeRunningPiece[][] {
           if (f && f.phase === 'instr') f.instr += innerText(c);
         } else if (c.name === 'w:t') {
           if (!hidden()) text(innerText(c));
+        } else if (c.name === 'w:br' || c.name === 'w:cr') {
+          if (!hidden()) text(' ');
         } else if (c.name === 'w:tab' || c.name === 'w:ptab') {
           if (!hidden()) text('\t');
         } else if (c.name === 'w:p' || c.name === 'w:tbl') continue;

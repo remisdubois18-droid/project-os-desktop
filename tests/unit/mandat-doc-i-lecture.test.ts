@@ -60,6 +60,15 @@ describe('Commentaires et révisions d’un DOCX reçu', () => {
     expect(readDocxReview(mark, null).revisions).toEqual([{ kind: 'deletion', author: 'Claire', date: '2026-11-05T08:00:00Z', text: '', block: 0 }]);
   });
 
+  it('zone de texte écrite deux fois par Word (mc:Choice, mc:Fallback) : révision listée une fois ; cellule insérée : texte de la cellule', () => {
+    const ins = '<w:ins w:id="7" w:author="Claire" w:date="2026-11-05T08:00:00Z"><w:r><w:t>ajout</w:t></w:r></w:ins>';
+    const box = (tag: string) => `<w:txbxContent><w:p>${ins}</w:p></w:txbxContent>`.replace('w:txbxContent', tag === 'v' ? 'w:txbxContent' : 'w:txbxContent');
+    const xml = `<w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="wps"><w:drawing>${box('wps')}</w:drawing></mc:Choice><mc:Fallback><w:pict>${box('v')}</w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>`;
+    expect(readDocxReview(bodyOf(xml), null).revisions).toEqual([{ kind: 'insertion', author: 'Claire', date: '2026-11-05T08:00:00Z', text: 'ajout', block: 0 }]);
+    const cell = '<w:tbl><w:tr><w:tc><w:tcPr><w:cellIns w:id="8" w:author="Claire" w:date="2026-11-05T08:00:00Z"/></w:tcPr><w:p><w:r><w:t>Nouvelle cellule</w:t></w:r></w:p></w:tc></w:tr></w:tbl>';
+    expect(readDocxReview(bodyOf(cell), null).revisions).toEqual([{ kind: 'insertion', author: 'Claire', date: '2026-11-05T08:00:00Z', text: 'Nouvelle cellule', block: 0 }]);
+  });
+
   it('DOCX sans annotation : rien', () => {
     const body = bodyOf(p('Un paragraphe.') + p('Un autre.'));
     expect(readDocxReview(body, null)).toEqual({ comments: [], revisions: [], omitted: { comments: 0, revisions: 0 } });
@@ -94,6 +103,11 @@ describe('En-têtes et pieds de page', () => {
     const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
     const xml = `<w:hdr ${NS}><w:p><w:sdt><w:sdtPr><w:tag w:val="pos:nom"/></w:sdtPr><w:sdtContent><w:r><w:t>Portail agents</w:t></w:r></w:sdtContent></w:sdt><w:r><w:tab/><w:t>Imprimé le </w:t></w:r>${complexField('DATE \\@ "dd/MM/yyyy"', '10/12/2026')}</w:p><w:p/><w:p><w:r><w:drawing/></w:r>${simpleField('SECTIONPAGES', '3')}</w:p></w:hdr>`;
     expect(readRunningText(parseXml(xml))).toEqual([[{ kind: 'text', text: 'Portail agents\tImprimé le 10/12/2026' }], [{ kind: 'pages' }]]);
+  });
+
+  it('saut de ligne dans un en-tête : une espace, jamais des mots collés', () => {
+    const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    expect(readRunningText(parseXml(`<w:hdr ${NS}><w:p><w:r><w:t>L1</w:t><w:br/><w:t>L2</w:t></w:r></w:p></w:hdr>`))).toEqual([[{ kind: 'text', text: 'L1 L2' }]]);
   });
 
   it('partie vide : aucune ligne', () => {
