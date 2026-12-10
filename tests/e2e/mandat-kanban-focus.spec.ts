@@ -201,3 +201,27 @@ test('touche pendant le rechargement : elle est annoncée, la carte ne bouge pas
   await app.close();
 });
 
+test('archivage : Claire choisit une autre carte avant le retour ; la voisine de la carte archivée ne lui reprend pas le focus', async () => {
+  test.setTimeout(180_000);
+  const { app, page, t1 } = await prepare(sandbox());
+  const release = await hold(app, 'board.archiveCards');
+  await page.locator('.kanban-card[data-item-ref="T-2"] [data-testid="kanban-card-archive"]').click();
+  await card(page, 'T-4').focus();
+  await release();
+  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-1', 'T-3', 'T-4']);
+  await expect(live(page)).toHaveText('T-2 archivée.');
+  await rerender(page, t1, 'Maquette de la page d’accueil (v2)');
+  // Avant la correction : le focus en attente était posé sur T-3 (la voisine) et le rendu suivant le lui donnait.
+  expect(await focusedRef(page)).toBe('T-4');
+  await expect(card(page, 'T-4')).toBeFocused();
+  await app.close();
+});
+
+test('archivage sans autre choix : la voisine reçoit toujours le focus', async () => {
+  test.setTimeout(180_000);
+  const { app, page } = await prepare(sandbox());
+  await page.locator('.kanban-card[data-item-ref="T-2"] [data-testid="kanban-card-archive"]').click();
+  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-1', 'T-3', 'T-4']);
+  await expect(card(page, 'T-3')).toBeFocused();
+  await app.close();
+});
