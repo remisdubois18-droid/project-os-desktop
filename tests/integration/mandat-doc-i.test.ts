@@ -48,7 +48,7 @@ async function importDocx(title: string, path: string) {
 }
 
 describe('DOCX reçu annoté : commentaires et révisions lus dans Project OS (S14-a)', () => {
-  it('readNative liste commentaires et révisions ; blocs annotés verrouillés ; la lecture n’écrit rien', async () => {
+  it('formats:docx:edit — readNative liste commentaires et révisions ; blocs annotés verrouillés ; la lecture n’écrit rien', async () => {
     mkdirSync(env.root, { recursive: true });
     const { documentId, v1 } = await importDocx('Compte rendu annoté', writeAnnotatedDocx(join(env.root, 'cr-annote.docx')));
     const before = sha(v1.absolutePath);
@@ -160,7 +160,7 @@ app.whenReady().then(async () => {
 }
 
 describe('PDF natif avec en-tête et pied de page (L2.3-k)', () => {
-  it('livrable généré depuis un modèle à en-tête et pied : le PDF les porte sur chaque page (lecteur indépendant)', async () => {
+  it('formats:docx:edit — livrable généré depuis un modèle à en-tête et pied : le PDF les porte sur chaque page (lecteur indépendant)', async () => {
     const templateId = await runningTemplate();
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Note de suivi de novembre' });
     const documentId = g.document.item.id;
@@ -214,7 +214,7 @@ describe('PDF natif avec en-tête et pied de page (L2.3-k)', () => {
     const { documentId } = await importDocx('Note', writeRunningTemplate(join(env.root, 'note-revisee.docx'), { body: p('Un paragraphe.') + '<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/></w:sectPr>', header }));
     // Relance 1 (m2) : la lecture le dit d'avance (`revised`), l'écran annonce le refus.
     expect((await app.call('documents.readNative', { documentId })).header).toEqual({ part: 'word/header1.xml', lines: [[{ kind: 'text', text: 'Portail agents (projet)' }]], revised: true });
-    await expect(app.call('documents.exportNative', { documentId, format: 'pdf', targetPath: join(env.root, 'note.pdf') })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringContaining('porte une révision non acceptée') });
+    await expect(app.call('documents.exportNative', { documentId, format: 'pdf', targetPath: join(env.root, 'note.pdf') })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringContaining('porte une révision non acceptée dans son en-tête ou son pied de page') });
     expect(printer.calls).toHaveLength(0);
   });
 

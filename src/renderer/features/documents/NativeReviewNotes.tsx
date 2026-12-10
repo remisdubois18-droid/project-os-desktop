@@ -11,6 +11,8 @@ import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
 import { concernsDocuments } from './common';
+// Relance 2 (R3) : règle unique de refus du PDF natif (celle du service).
+import { nativePdfObstacle } from '../../../core/documents/print-html';
 
 /** Nom de chaque sorte de révision (jamais une couleur seule). */
 export const REVISION_LABEL: Record<NativeRevision['kind'], string> = {
@@ -49,18 +51,22 @@ function RevisionItem({ r }: { r: NativeRevision }) {
 }
 
 /**
- * Relance 1 (m2) : refus à venir de l'export PDF de Project OS, dit d'avance (passage verrouillé, ou révision dans l'en-tête ou le
- * pied) ; `null` si l'export imprimera l'en-tête et le pied.
+ * Relance 1 (m2), relance 2 (R3) : refus à venir de l'export PDF de Project OS, dit d'avance, par la règle unique du noyau
+ * (`nativePdfObstacle`, celle du service) ; `null` si l'export imprimera l'en-tête et le pied.
  */
 export function pdfRefusal(doc: Pick<NativeDocument, 'header' | 'footer'> & Partial<Pick<NativeDocument, 'blocks'>>): string | null {
-  const locked = doc.blocks?.find((b) => b.kind === 'locked');
-  if (locked && locked.kind === 'locked') return `L’export PDF de Project OS est refusé pour cette version : un passage est verrouillé (${locked.reason}). Utilisez l’export PDF par LibreOffice ou l’éditeur du poste.`;
-  if (doc.header?.revised || doc.footer?.revised) return 'L’export PDF de Project OS est refusé pour cette version : l’en-tête ou le pied de page porte une révision non acceptée. Utilisez l’export PDF par LibreOffice ou l’éditeur du poste.';
-  return null;
+  const o = nativePdfObstacle(doc.blocks ?? [], !!(doc.header?.revised || doc.footer?.revised));
+  return o ? `L’export PDF de Project OS est refusé : cette version ${o.why}. Utilisez l’export PDF par LibreOffice ou l’éditeur du poste.` : null;
 }
 
+/** Bouton de l'export PDF de Project OS, selon l'endroit : l'éditeur a le sien ; la page, celui de la ligne d'une version. */
+const PDF_BUTTONS = {
+  editor: '« Exporter en PDF… » dans cet éditeur, ou « PDF sans LibreOffice… » sur la ligne d’une version',
+  page: '« PDF sans LibreOffice… » sur la ligne de la version',
+} as const;
+
 /** Liste des commentaires et révisions, puis en-tête et pied ; rien si le document n'en porte aucun. */
-export function NativeReviewNotes({ doc }: { doc: Pick<NativeDocument, 'comments' | 'revisions' | 'reviewOmitted' | 'header' | 'footer'> & Partial<Pick<NativeDocument, 'blocks'>> }) {
+export function NativeReviewNotes({ doc, place = 'editor' }: { doc: Pick<NativeDocument, 'comments' | 'revisions' | 'reviewOmitted' | 'header' | 'footer'> & Partial<Pick<NativeDocument, 'blocks'>>; place?: 'editor' | 'page' }) {
   const comments = doc.comments ?? [];
   const revisions = doc.revisions ?? [];
   const omitted = doc.reviewOmitted;
@@ -100,7 +106,7 @@ export function NativeReviewNotes({ doc }: { doc: Pick<NativeDocument, 'comments
           {doc.header && <>En-tête : « {runningLabel(doc.header)} ». </>}
           {doc.footer && <>Pied de page : « {runningLabel(doc.footer)} ». </>}
           {pdfRefusal(doc) ?? (
-            <>Imprimés sur chaque page par l’export PDF de Project OS (« Exporter en PDF… » dans cet éditeur, « PDF sans LibreOffice… » sur la ligne d’une version).</>
+            <>Imprimés sur chaque page par l’export PDF de Project OS ({PDF_BUTTONS[place]}).</>
           )}
         </p>
       )}
@@ -127,7 +133,7 @@ export function NativeReviewResult({ doc }: { doc: NativeDocument }) {
       </p>
     );
   }
-  return <NativeReviewNotes doc={doc} />;
+  return <NativeReviewNotes doc={doc} place="page" />;
 }
 
 function NativeReviewLoaded({ documentId, versionId, projectId }: { documentId: string; versionId: string; projectId: string }) {

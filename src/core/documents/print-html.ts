@@ -20,6 +20,8 @@ import { chartSvg, chartTable, checkChartModel, type ChartModel } from './chart-
 import type { NativeBlock } from '../contracts/api/documents';
 // D-288 (Doc-I, ajout) : échappement des chaînes CSS des boîtes de marge, règle unique déjà utilisée par l'impression du planning.
 import { cssString } from './timeline-print';
+// Relance 2 (R2) : bornes et poids des en-têtes et pieds, une seule constante et une seule règle (lecture et impression).
+import { RUNNING_LIMITS, runningTextWeight } from './wordml';
 
 /** Tableau imprimé : en-têtes et lignes de texte. */
 export interface PrintTable {
@@ -65,7 +67,7 @@ export type PrintRunningLine = PrintRunningPiece[];
  * de `wordml.ts`) ; au-delà, refus expliqué. Relance 1 (R2) : 200 caractères par ligne, borne de `cssString` (qui couperait sinon en
  * silence) ; 5 lignes, qui tiennent dans la marge (mesuré au PDF réel).
  */
-export const PRINT_RUNNING_LIMITS = { lines: 5, chars: 200 } as const;
+export const PRINT_RUNNING_LIMITS = RUNNING_LIMITS;
 
 const runningRefusal = (why: string) => new PosError('VALIDATION', `Impression impossible : en-tête ou pied de page ${why}. Rien n’a été imprimé.`);
 
@@ -89,7 +91,8 @@ function runningContent(lines: unknown): { content: string; rows: number } | nul
       else if (kind === 'pages') parts.push('counter(pages)');
       else if (kind === 'text' && typeof (piece as { text?: unknown }).text === 'string') {
         const text = (piece as { text: string }).text;
-        const points = Array.from(text).length;
+        // Relance 2 (R2, A1) : compté après l'expansion des tabulations (règle unique `runningTextWeight`), comme `cssString` coupe.
+        const points = runningTextWeight(text);
         if (points > PRINT_RUNNING_LIMITS.chars) throw runningRefusal(`dont un morceau dépasse ${PRINT_RUNNING_LIMITS.chars} caractères`);
         chars += points;
         if (chars > PRINT_RUNNING_LIMITS.chars) throw runningRefusal(`dont une ligne dépasse ${PRINT_RUNNING_LIMITS.chars} caractères`);
@@ -376,4 +379,17 @@ export function nativePrintDocument(documentTitle: string, blocks: readonly Nati
   // D-288 (Doc-I, ajout) : en-tête et pied du document Word, répétés sur chaque page ; absents : document inchangé.
   const repeated = running && ((running.header?.length ?? 0) > 0 || (running.footer?.length ?? 0) > 0) ? { running } : {};
   return { title, tables: [], body, footer, orientation: 'portrait', ...repeated };
+}
+
+/**
+ * D-288 (Doc-I, relance 2, R3) — règle unique de refus du PDF natif d'une version Word, employée par le service (`nativeExport`) et par
+ * l'écran (refus dit d'avance) : un passage verrouillé (il ne serait pas imprimé fidèlement), puis une révision non acceptée dans
+ * l'en-tête ou le pied de page (l'état accepté serait imprimé). `why` complète « la version N … » ; `null` : rien n'empêche l'impression.
+ */
+export type NativePdfObstacle = { kind: 'locked'; reason: string; why: string } | { kind: 'running-revision'; why: string };
+export function nativePdfObstacle(blocks: readonly NativeBlock[], runningRevised: boolean): NativePdfObstacle | null {
+  const locked = blocks.find((b): b is Extract<NativeBlock, { kind: 'locked' }> => b.kind === 'locked');
+  if (locked) return { kind: 'locked', reason: locked.reason, why: `contient un passage que Project OS n’imprime pas fidèlement (${locked.reason})` };
+  if (runningRevised) return { kind: 'running-revision', why: 'porte une révision non acceptée dans son en-tête ou son pied de page, que Project OS n’imprime pas fidèlement' };
+  return null;
 }
