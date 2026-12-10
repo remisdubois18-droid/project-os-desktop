@@ -123,3 +123,28 @@ qui contient cette consigne. Lis d'abord ce fichier, puis la consigne de ta tran
   - Termine par un message court en français : branche, hash complet de la tête, statut, et ce qui reste ouvert.
   - N'annonce pas « terminé » : la tranche n'est terminée qu'après intégration et vérification sur le produit assemblé,
     par la coordination.
+
+## 6. À partir de la vague 9 (2026-12-10) : conversations du projet
+
+La vague 9 et les suivantes sont menées dans des **fils du projet** (une conversation par tranche, D-292), lancés par la
+coordination. Ce qui suit complète ou remplace les §§ 1 et 5 :
+
+- **Base.** `git fetch origin claude/mandat-autonomie-cp`, puis pars de la révision exacte donnée dans ton premier message
+  (`git checkout -B <ta branche> <révision>`). Relève-la dans ta note.
+- **Branche.** Celle que ta session désigne pour ses commits (sinon `claude/mandat-<code>`). Écris son nom dans ta note et
+  dans ton message de fin. Tu ne pousses sur aucune autre branche ; jamais sur `claude/mandat-autonomie-cp` ni sur `main`.
+- **Préparation de l'environnement** (aucun script d'installation n'est fourni ; commandes éprouvées par la coordination le
+  2026-12-10) :
+  ```sh
+  git fetch --unshallow origin            # historique complet (garde UI-SOMBRE : 990da057)
+  npm ci --no-audit --no-fund
+  node scripts/ensure-electron.mjs
+  NODE_USE_ENV_PROXY=1 node scripts/prepare-access.mjs
+  rustup toolchain install 1.90.0 --profile minimal
+  node scripts/one/build.mjs --cargo "$(rustup which --toolchain 1.90.0 cargo)" --rustc "$(rustup which --toolchain 1.90.0 rustc)"
+  node scripts/build.mjs
+  ```
+  Une préparation qui échoue se dit dans la note ; un essai qui en dépend est « non joué », jamais « préexistant ».
+- **Fin.** Pousse ta branche, puis écris dans ton fil un message court (branche, hash complet de la tête, statut, questions
+  pour le propriétaire s'il y en a). La coordination lit ta note et ton fil, fait sa relecture indépendante (moment C) et
+  peut te renvoyer une relance dans ce même fil.

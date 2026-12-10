@@ -108,6 +108,15 @@
   - **suites-libelles** (messages, libellés, réserves suivies au PV de mise en production, éléments reliés, portefeuille, guide 04) : parties nommées de `docreviews/service.ts`, `catalog.ts` (deux lignes), `library-deliverables.ts`, `ItemEditor.tsx`, `IndicatorsPanel.tsx`, `documents/service.ts` (événement de génération), guides 04 et 07, essais `mandat-suites-libelles*`.
   - **s21-options** (deux options d'une demande côte à côte) : `core/changes/{report-plan,report-budget,impacts}.ts`, `features/changes/{ReportSection.tsx,report.ts,ChangesTab.tsx}`, guide 05, essais `mandat-s21-options*`.
   - **seance-points** (séance préparée depuis un point, schéma projeté, pièce présentée gardée) : `ReportsTab.tsx`, `meetings/{MeetingsTab,PreparationPanel,QuickObjectDialog,SlidesPane}.tsx`, `viewer/{DocumentViewer.tsx,deck-session.ts}`, au besoin `meetings.ts` (ajout seul) et une méthode neuve des réunions, guide 09, essais `mandat-seance-points*`.
+- **Vague 9 (D-292 ; CH-369 à CH-376)** — même règle, menée dans des fils du projet (`consignes/COMMUN.md` § 6), partie de la tête du mandat après l'intégration de la vague 8 ; cadrage : inventaires `cadrage/v8-inventaire-{lots2,reste}.md`, « Suivantes (a) » du suivi :
+  - **r1-panne** : `collection-state.ts`, `SessionConsole.tsx` (lecture des captures), `MeetingRecordingPanel.tsx` (cause `device`), essais `mandat-r1-public*` (ajouts), `mandat-r1-panne*`.
+  - **rd-4g** : `stt-worker.ts`, `localEngine.ts` (rappel par passage), `recordings/service.ts` (`transcribe`), contrat `recordings.ts` (ajout seul), `recordings/migrations.ts` (une étape), `TranscriptionPanel.tsx`, `transcription-progress.ts`, `RecordingsPage.tsx`, essais `mandat-rd-4g*`.
+  - **ti-invitation** : `ics.ts` (lecture), règle neuve `src/core/meetings/`, contrat `meetings.ts` (ajout seul), méthode neuve des réunions au besoin, `MeetingsTab.tsx` (planification), `BeforeSession.tsx`, `minutes.ts` (mention), guide 09, essais `mandat-ti-invitation*`.
+  - **doc-f** : `package-diff.ts` (neuf), `documents/package.ts`, `documents/service.ts` (`importedContent`, `importVersion`, méthode neuve), `documents/index.ts`, contrat `documents.ts` (ajout seul), `DocumentView.tsx`, `docx-builder.ts`, guide 08, essais `mandat-doc-f*`.
+  - **deck-doc-g** : `deck-build.ts`, `slide-text.ts`, `documents/pptx.ts` (au besoin), essais `mandat-deck-doc-g*`.
+  - **x-e** : `library-deliverables.ts`, `DocumentsTab.tsx`, `NewProjectWizard.tsx` (insertion), guide 04, essais `mandat-x-e*`.
+  - **x-b4** : `shared-documents-diagnostic.ts`, `workspace/manager.ts` (l. 280-300), contrat `backup.ts` (ajout seul), `backup/index.ts`, `RestoreDiagnostic.tsx`, `RestoreBackupDialog.tsx`, guide 02, essais `mandat-x-b4*`.
+  - **atelier** : `surveys/{SummaryView,MeetingSurveysPanel}.tsx`, `ProposalDialog.tsx` (prop facultative), essais `mandat-atelier*`.
 - `docs/CONTRACTS.md` § 8 : écrit par la coordination à chaque changement de contrat.
 
 ## Journal
