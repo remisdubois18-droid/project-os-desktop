@@ -83,10 +83,9 @@ test('le geste : Alt + ↑ sur T-4, puis Alt + → sur T-2 fait passer T-2 et lu
   expect(await stateOf(page, t4.id)).toBe('a_faire');
   await card(page, 'T-2').focus();
   await page.keyboard.press('Alt+ArrowRight');
-  await expect.poll(() => stateOf(page, t2.id)).toBe('en_cours');
+  await expect.poll(async () => [await stateOf(page, t2.id), await stateOf(page, t4.id)]).toEqual(['en_cours', 'a_faire']);
   await expect(live(page)).toHaveText(/T-2 passe à « En cours »/);
   await expect(card(page, 'T-2')).toBeFocused();
-  expect(await stateOf(page, t4.id)).toBe('a_faire');
   await app.close();
 });
 
