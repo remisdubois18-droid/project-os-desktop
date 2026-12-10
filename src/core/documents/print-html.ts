@@ -20,6 +20,8 @@ import { chartSvg, chartTable, checkChartModel, type ChartModel } from './chart-
 import type { NativeBlock } from '../contracts/api/documents';
 // D-288 (Doc-I, ajout) : échappement des chaînes CSS des boîtes de marge, règle unique déjà utilisée par l'impression du planning.
 import { cssString } from './timeline-print';
+// Relance 2 (R2) : bornes et poids des en-têtes et pieds, une seule constante et une seule règle (lecture et impression).
+import { RUNNING_LIMITS, runningTextWeight } from './wordml';
 
 /** Tableau imprimé : en-têtes et lignes de texte. */
 export interface PrintTable {
@@ -65,7 +67,7 @@ export type PrintRunningLine = PrintRunningPiece[];
  * de `wordml.ts`) ; au-delà, refus expliqué. Relance 1 (R2) : 200 caractères par ligne, borne de `cssString` (qui couperait sinon en
  * silence) ; 5 lignes, qui tiennent dans la marge (mesuré au PDF réel).
  */
-export const PRINT_RUNNING_LIMITS = { lines: 5, chars: 200 } as const;
+export const PRINT_RUNNING_LIMITS = RUNNING_LIMITS;
 
 const runningRefusal = (why: string) => new PosError('VALIDATION', `Impression impossible : en-tête ou pied de page ${why}. Rien n’a été imprimé.`);
 
@@ -89,7 +91,8 @@ function runningContent(lines: unknown): { content: string; rows: number } | nul
       else if (kind === 'pages') parts.push('counter(pages)');
       else if (kind === 'text' && typeof (piece as { text?: unknown }).text === 'string') {
         const text = (piece as { text: string }).text;
-        const points = Array.from(text).length;
+        // Relance 2 (R2, A1) : compté après l'expansion des tabulations (règle unique `runningTextWeight`), comme `cssString` coupe.
+        const points = runningTextWeight(text);
         if (points > PRINT_RUNNING_LIMITS.chars) throw runningRefusal(`dont un morceau dépasse ${PRINT_RUNNING_LIMITS.chars} caractères`);
         chars += points;
         if (chars > PRINT_RUNNING_LIMITS.chars) throw runningRefusal(`dont une ligne dépasse ${PRINT_RUNNING_LIMITS.chars} caractères`);
