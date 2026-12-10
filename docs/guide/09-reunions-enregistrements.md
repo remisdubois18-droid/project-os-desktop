@@ -63,11 +63,12 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
 ouvre l’onglet « Réunions » : la prochaine réunion de comité à venir est proposée (sinon une **Nouvelle réunion**, dont vous
 réglez l’objet, la date et le type). **Préparer la réunion** ajoute les décisions attendues du point à l’ordre du jour et
 joint ses pièces au dossier de séance, chacune à sa version du jour du point ; une pièce altérée, sans version, que votre
-compte ne lit pas ou déjà jointe est dite et laissée de côté. La réunion s’ouvre à l’étape « Préparation », le point déjà
-choisi dans le Dossier de séance (**Joindre le diaporama du point** reste un geste de votre part). En Tenue, la liste
+compte ne lit pas ou déjà jointe est dite et laissée de côté ; une réunion terminée ou annulée n’est pas proposée. La réunion
+s’ouvre, le point déjà choisi dans son Dossier de séance (**Joindre le diaporama du point** reste un geste de votre part). En Tenue, la liste
 **Présentation** propose aussi les **Schémas du projet** (version enregistrée, projetée comme une image). Quand vous
 **Saisissez un élément…** pendant la projection d’une pièce de la réunion, la pièce et la diapositive affichées à l’ouverture
-du formulaire sont notées sur le point de l’élément (« Saisi pendant la projection de « … », diapositive n — empreinte … »).
+du formulaire sont notées sur le point de l’élément (« Saisi pendant la projection de « … », diapositive n — empreinte … ») ;
+comme toute note de point, cette phrase est reprise par le compte rendu, et vous pouvez la modifier ou l’effacer dans la Tenue.
 Rien n’est noté pour un document ou un schéma du projet qui n’est pas joint à la réunion.
 
 ### Avant la séance

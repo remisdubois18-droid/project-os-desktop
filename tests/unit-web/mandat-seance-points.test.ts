@@ -78,6 +78,9 @@ describe('L2bis-A1 : depuis le point d’avancement', () => {
     expect(meetingsTab.nextCommitteeMeeting(list, 'revue', '2026-12-10')?.item.id).toBe('autre');
     expect(meetingsTab.nextCommitteeMeeting([m('passee', '2026-12-01', 'comite')], 'comite', '2026-12-10')).toBeNull();
     expect(meetingsTab.nextCommitteeMeeting(list, null, '2026-12-10')).toBeNull();
+    const annulee = { ...m('annulee', '2026-12-12', 'comite'), category: 'cancelled' } as MeetingSummary;
+    const tenue = { ...m('tenue', '2026-12-11', 'comite'), category: 'done' } as MeetingSummary;
+    expect(meetingsTab.nextCommitteeMeeting([annulee, tenue, ...list], 'comite', '2026-12-10')?.item.id).toBe('proche');
   });
 
   const version = (documentId: string, n: number, sha: string, intact = true): DocumentVersion =>
@@ -150,6 +153,15 @@ describe('L2bis-A1 : depuis le point d’avancement', () => {
     );
     const r = await prep.prefillFromReport('m1', { frozen: { pendingDecisions: [], pieces: [{ id: 'x', ref: 'X', title: 'Secret', version: 1 }] } } as unknown as ProgressReport, { agenda: [], attachments: [] }, ask as never);
     expect(r).toEqual({ decisions: 0, joined: [], skipped: [{ title: 'Secret', reason: 'Accès refusé.' }] });
+  });
+
+  it('sans droit sur l’ordre du jour ni sur le dossier : rien n’est appelé, et c’est dit', async () => {
+    const log: Array<[string, unknown]> = [];
+    const r = await prep.prefillFromReport('m1', report, { agenda: [], attachments: [], editable: { agenda: false, content: false } }, fakeAsk({}, log) as never);
+    expect(log).toEqual([]);
+    expect(r.decisions).toBe(0);
+    expect(r.refused).toEqual(['l’ordre du jour de cette réunion ne peut pas être modifié : aucune décision attendue ajoutée', 'le dossier de cette réunion ne peut pas être modifié : aucune pièce jointe']);
+    expect(prep.prefillSentence(r)).toContain('L’ordre du jour de cette réunion ne peut pas être modifié');
   });
 
   it('le point choisi est remis une fois au dossier de séance de la réunion préparée', () => {
