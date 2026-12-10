@@ -234,10 +234,16 @@ export function withRecommendedStakeholders(def: MethodDefinition): MethodDefini
   return out;
 }
 
-/** Lignes de la matrice RACI de l'exemple : les types d'action et de livrable de la méthode (usages du noyau), s'il y en a. */
+/**
+ * Lignes de la matrice RACI de l'exemple : les types d'action, de livrable et de demande de changement de la méthode (usages du noyau), s'il y en
+ * a. Les demandes de changement (mandat D-288, tranche s21-options, relance 1) permettent de désigner, projet par projet, qui approuve une option
+ * (lettre « A ») ; l'exemple ne remplit aucune lettre.
+ */
 function recommendedRaci(def: MethodDefinition, config: StakeholdersConfig): StakeholdersConfig['raci'] {
   const stakeholderTypes = new Set(config.types.map((t) => t.typeKey));
-  const activityTypes = def.objectTypes.filter((t) => !stakeholderTypes.has(t.key) && (t.traits.includes('action') || t.traits.includes('deliverable'))).map((t) => t.key);
+  const activityTypes = def.objectTypes
+    .filter((t) => !stakeholderTypes.has(t.key) && (t.traits.includes('action') || t.traits.includes('deliverable') || t.traits.includes('change')))
+    .map((t) => t.key);
   return activityTypes.length > 0 ? { activityTypes: activityTypes.slice(0, 20) } : undefined;
 }
 
