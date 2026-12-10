@@ -41,7 +41,7 @@ describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
     expect(text).toContain('3 révisions non acceptées');
     expect(text).toContain(`Insertion de Marie Martin, ${formatDateTime('2026-11-03T09:20:00Z')} : « après la recette » — bloc 3, verrouillé`);
     expect(text).toContain(`Suppression de Paul Durand, ${formatDateTime('2026-11-04T16:45:00Z')} : « en janvier » — bloc 3, verrouillé`);
-    expect(text).toContain('Insertion de auteur inconnu : marque de paragraphe ou de ligne, sans texte — bloc 4, verrouillé');
+    expect(text).toContain('Insertion d’un auteur inconnu : marque de paragraphe ou de ligne, sans texte — bloc 4, verrouillé');
     expect(text).toContain('Project OS ne les accepte, ne les refuse ni ne les retire');
     expect(text).toContain('Les passages qui en portent restent verrouillés');
     expect(text).not.toMatch(/\(s\)/);

@@ -99,16 +99,16 @@ Essais nouveaux : `tests/unit/mandat-doc-i-lecture.test.ts`, `tests/unit/mandat-
 | Commande | Résultat |
 |---|---|
 | Essais rouges sur la base `5e40bbc` (worktree jetable, essais et fixture nouveaux seuls) | `mandat-doc-i-lecture` : 10 en échec sur 10 (`readDocxReview` absente) ; `mandat-doc-i-impression` : 4 en échec sur 5 (le cas « rien ne sort de la feuille » passe trivialement sans en-tête) ; unit-web : échec au chargement (`NativeReviewNotes` absent) ; intégration : 3 en échec sur 6 (les 3 autres — V2 qui garde les révisions, DOCX sans annotation, PDF refusé pour une révision — passent déjà sur la base : gardes de non-régression) |
-| `npx vitest run` des 4 fichiers `mandat-doc-i*` | unitaires 15/15, unit-web 6/6, intégration **7/7** (dont impression réelle par Electron et relecture `pdftotext` de chaque page) |
-| Voisins unitaires : `tests/unit/` `mandat-doc-*`, `documents*`, `formats*` (42 fichiers) | **844 réussis, 1 ignoré** |
-| Voisins intégration : `mandat-doc-*`, `documents*`, `formats*`, `mandat-j2b*` (48 fichiers) | **516 réussis, 1 ignoré, 1 en échec** : `mandat-doc-g-edition` « réponse de readNative identique » (clé `header` ajoutée pour `note.docx`, attendu ; passage 1) |
+| `npx vitest run` des 4 fichiers `mandat-doc-i*` (après la reprise) | **31 réussis** sur 31 (unitaires 17, unit-web 6, intégration 8, dont impression réelle par Electron et relecture `pdftotext` de chaque page) |
+| Voisins unitaires : `tests/unit/` `mandat-doc-*`, `documents*`, `formats*`, plus `*timeline*` et `*print*` après la reprise (47 fichiers) | **881 réussis, 1 ignoré** |
+| Voisins intégration : `mandat-doc-*`, `documents*`, `formats*`, `mandat-j2b*` (48 fichiers, après la reprise) | **518 réussis, 1 ignoré, 1 en échec** : `mandat-doc-g-edition` « réponse de readNative identique » (clé `header` ajoutée pour `note.docx`, attendu ; passage 1) |
 | Voisins unit-web : `mandat-doc-*`, `documents*`, `b1-visionneuse-*`, `mandat-v4-suites`, `mandat-j2b-ecrans`, `ui-sombre-*` (16 fichiers) | **521 réussis** |
-| `tests/unit/` entier | **790 fichiers réussis, 2 ignorés ; 11 650 essais réussis, 49 ignorés** |
+| `tests/unit/` entier (avant la reprise) | **790 fichiers réussis, 2 ignorés ; 11 650 essais réussis, 49 ignorés** |
 | `npm run typecheck` | sans erreur |
 | `npm run lint:boundaries` | « Frontières d’architecture : conformes. » |
 | `npm run lint:overlaps` (statique) | « Verdict : aucun chevauchement trouvé » |
 | `node docs/guide/verifier-guide.mjs` | sortie identique à celle de la base (3 liens de `04-projets-vues.md`, préexistants, hors tranche ; avec `test-results/` local, des images d'autres guides dites « non produites », absentes aussi sur la base) ; rien sur le guide 08 |
-| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-doc-i.spec.ts documents-natif-pv mandat-doc-c mandat-doc-g-fichiers-recus mandat-doc-h-fusion --trace off` | **8 réussis** sur 8 |
+| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-doc-i.spec.ts documents-natif-pv mandat-doc-c mandat-doc-g-fichiers-recus mandat-doc-h-fusion --trace off` | **8 réussis** sur 8, avant et après la reprise |
 
 Parcours e2e (geste réel, application construite) : « Ajouter un document… » du DOCX annoté, **Modifier dans Project OS** → 2
 commentaires et 3 révisions listés (auteur, passage, texte), phrase de lecture seule, passages verrouillés « (révisions (suivi des
@@ -127,14 +127,41 @@ Accès limité : sans objet (aucun droit nouveau ; `readNative` et `exportNative
 | M2 — bloc à révision non verrouillé (`hasRevision` neutralisé) | 3 |
 | M3 — pied absent du PDF (service : `footer` non transmis) | 1 (intégration) |
 | M4 — pied absent de l'impression (`@bottom-center` non écrit) | 2 (unitaire, intégration) |
-| M5 — échappement CSS retiré | 2 (unitaire) |
+| M5 — échappement CSS retiré (avant la reprise, sur l'échappement propre à la tranche ; depuis, la règle réutilisée est `cssString` de `timeline-print.ts`, hors tranche, non mutée) | 2 (unitaire) |
 | M6 — champ PAGE non reconnu | 2 |
 
 ## Commits
 
 - `4313711cebfb7b4e8ba21534ade615708170d5cb` — étape 1 : commentaires et révisions lus.
 - `2da27d98eec52adb3f3a8d56775c02450de393ec` — étape 2 : PDF natif avec en-tête et pied.
-- (À COMPLÉTER : reprise après relecture et cette note.)
+- Reprise après relecture indépendante et note : voir l'historique de la branche (commits « Doc-I : reprise… » et « note »).
+
+## Reprise après relecture indépendante
+
+Relecture par un agent en lecture seule, avec le code et la consigne, sans mes conclusions (aucun constat bloquant). Retenus et corrigés :
+1. Zone de texte écrite deux fois par Word (`mc:Choice` et `mc:Fallback`) : révisions et passages comptés deux fois → `mc:Fallback`
+   n'est plus parcouru (liste et en-tête) ; essai ajouté.
+2. Révision dans l'en-tête ou le pied : le PDF aurait imprimé l'état accepté sans le dire → **PDF natif refusé** avec motif
+   (« porte une révision non acceptée ») ; essai d'intégration ajouté.
+4. (en partie) cellule insérée ou supprimée (`w:cellIns`, `w:cellDel`) : texte de la cellule au lieu de « sans texte » ; saut de ligne
+   d'en-tête (`w:br`) lu comme une espace ; essais ajoutés.
+5. « Insertion de auteur inconnu » → « Insertion d’un auteur inconnu » ; essai corrigé.
+7. Phrase « Imprimés sur chaque page par « Exporter en PDF… » » : sur la page du document ce bouton est celui de LibreOffice → l'écran
+   et le guide nomment l'export PDF de Project OS (« Exporter en PDF… » dans l'éditeur, « PDF sans LibreOffice… » sur la ligne d'une
+   version) ; le guide dit qu'un fichier annoté n'est pas concerné (passages verrouillés).
+8. Échappement CSS en double : la règle existante `cssString` (`timeline-print.ts`, exportée) est réutilisée (CH-12) ; essais ajustés.
+
+Non retenus, avec la raison :
+- 3 (une partie des commentaires illisible rend tout le document non modifiable) : gardé, choix prudent n° 2 ci-dessous (rien n'est
+  caché), à confirmer ; le contrat le dit.
+- 4 (reste) : textes de commentaires qui ignorent `w:fldSimple`, `w:customXml` ; `rPrChange` dans un `w:del` sans texte ; cellules d'un
+  tableau d'en-tête sur des lignes distinctes ; repères `w:moveFromRangeStart` entre paragraphes verrouillés avec le motif générique
+  « contenu non pris en charge » : écarts d'affichage mineurs, aucune perte ; écrits ici comme limites.
+- 6 (« bloc N » ne suit plus la numérotation après ajout ou retrait de paragraphes en saisie) : le numéro est celui de la version lue ;
+  limite écrite.
+- 9 (« inchangé à l'octet » prouvé par construction) : la sortie sans en-tête est aussi couverte par les essais existants de
+  `printHtml` (inchangés et verts) ; cas manquants restants (`w:titlePg`, révisions imbriquées) : limites.
+- 10 (méthode privée neuve `nativeWordExtras`) : déjà écrite dans « Fichiers modifiés ».
 
 ## Choix de la session, à confirmer
 
@@ -186,6 +213,8 @@ Aucune : le seul guide touché est le guide 08 (attribué).
 - L'impression réelle de l'essai d'intégration se fait par Electron **hors** de l'application (même appel `printToPDF`, mêmes options
   que `print-host.ts`) ; l'impression par l'hôte de l'application est prouvée par l'e2e.
 - Suite v4-suites C non traitée (facultative).
+- Écarts d'affichage mineurs relevés par la relecture (non retenus, voir plus haut) : textes de champs et `w:customXml` dans un
+  commentaire, mise en forme modifiée dans un passage supprimé (sans texte), « bloc N » après ajout de paragraphes en saisie.
 - Aperçu d'un tableau verrouillé : les textes des cellules sont accolés (« ActionÉchéanceRecetteMars ») — comportement préexistant de
   `lockedPreview`, non modifié (changerait le texte visible d'autres projets) ; constaté à l'écran.
 - À la largeur d'écran de l'e2e, le titre d'un document au long nom se coupe lettre par lettre dans l'en-tête de la page

@@ -105,7 +105,7 @@ import { stripOutboundCopy } from './pptx-outbound';
 import { editNativeSlides, nativePresentationEntries, readNativeSlides } from './pptx';
 import { editNativeWorkbook, nativeWorkbookEntries, readNativeWorkbook } from './xlsx';
 // D-288 (Doc-I, ajout) : commentaires, révisions, en-têtes et pieds d'un document Word lus par la règle OPC des relations.
-import { readDocxReview, readRunningText, runningReferences } from '../../../core/documents/wordml';
+import { partHasRevision, readDocxReview, readRunningText, runningReferences } from '../../../core/documents/wordml';
 import { relatedPart, relationshipsOf } from './pptx';
 import { entryByPartName } from './package';
 /** D-288 (Doc-G) : extensions modifiées dans Project OS par réécriture ciblée (le DOCX garde l'éditeur par blocs de Doc-A). */
@@ -4210,7 +4210,7 @@ export class DocumentService {
    * relation de la partie principale), révisions suivies du corps, en-tête et pied « par défaut » de la dernière section. Champs
    * absents s'il n'y a rien ; partie reliée illisible : refus `VALIDATION` (l'appelant le rend comme motif). Lecture seule.
    */
-  private nativeWordExtras(pkg: { entries: Entry[]; body: NativeBody }, only: 'all' | 'running' = 'all'): Partial<NativeDocument> {
+  private nativeWordExtras(pkg: { entries: Entry[]; body: NativeBody }, only: 'all' | 'running' = 'all'): Partial<NativeDocument> & { runningRevision?: true } {
     const invalid = invalidPackage('un document Word (.docx)');
     const rels = relationshipsOf(pkg.entries, NATIVE_MAIN_PART, false, invalid);
     const part = (rel: { target: string } | undefined) => {
@@ -4219,7 +4219,7 @@ export class DocumentService {
       const entry = entryByPartName(pkg.entries, name);
       return entry ? { name, doc: parsePackagePart(entry, invalid) } : null;
     };
-    const out: Partial<NativeDocument> = {};
+    const out: Partial<NativeDocument> & { runningRevision?: true } = {};
     if (only === 'all') {
       const comments = part(rels.find((r) => /\/comments$/.test(r.type)));
       const review = readDocxReview(pkg.body, comments?.doc ?? null);
@@ -4230,6 +4230,8 @@ export class DocumentService {
     const refs = runningReferences(pkg.body);
     for (const [key, id] of [['header', refs.header], ['footer', refs.footer]] as const) {
       const found = id === null ? null : part(rels.find((r) => r.id === id && new RegExp(`/${key}$`).test(r.type)));
+      // Export seulement : une révision dans l'en-tête ou le pied ferait imprimer un état non accepté ; l'appelant refuse.
+      if (only === 'running' && found && partHasRevision(found.doc)) out.runningRevision = true;
       const lines = found ? readRunningText(found.doc) : [];
       if (found && lines.length > 0) out[key] = { part: found.name, lines };
     }
@@ -4363,6 +4365,9 @@ export class DocumentService {
     } catch (e) {
       if (!PosError.is(e)) throw e;
       throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : l’en-tête ou le pied de page de la version ${src.file.version} est illisible (${e.message}).`);
+    }
+    if (running.runningRevision) {
+      throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : l’en-tête ou le pied de page de la version ${src.file.version} porte une révision non acceptée, que Project OS n’imprime pas fidèlement. Utilisez « Exporter en PDF… » (LibreOffice), ou ouvrez le document dans l’éditeur du poste.`);
     }
     const repeated = running.header || running.footer ? { ...(running.header ? { header: running.header.lines } : {}), ...(running.footer ? { footer: running.footer.lines } : {}) } : undefined;
     return { path: src.file.path, version: src.file.version, fileName: src.file.fileName, sha256: '', print: nativePrintDocument(c.item.title, nativeApiBlocks(src.package.body), printedBy(new Date()), repeated) };

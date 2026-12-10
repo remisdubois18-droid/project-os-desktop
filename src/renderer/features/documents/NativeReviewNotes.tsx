@@ -17,7 +17,7 @@ export const REVISION_LABEL: Record<NativeRevision['kind'], string> = {
   format: 'Mise en forme modifiée',
 };
 
-const who = (author: string, date: string | null) => `${author.trim() || 'auteur inconnu'}${date && !Number.isNaN(Date.parse(date)) ? `, ${formatDateTime(date)}` : ''}`;
+const who = (author: string, date: string | null) => `${author.trim() ? `de ${author.trim()}` : 'd’un auteur inconnu'}${date && !Number.isNaN(Date.parse(date)) ? `, ${formatDateTime(date)}` : ''}`;
 const where = (block: number | null) => (block === null ? '' : ` — bloc ${block + 1}, verrouillé`);
 
 /** Texte d'un en-tête ou d'un pied : lignes séparées par « / », numéros de page nommés. */
@@ -28,7 +28,7 @@ export function runningLabel(r: NativeRunningText): string {
 function CommentItem({ c }: { c: NativeComment }) {
   return (
     <li data-native-comment={c.id}>
-      <strong>Commentaire de {who(c.author, c.date)}</strong>
+      <strong>Commentaire {who(c.author, c.date)}</strong>
       {c.passage ? <> sur « {c.passage} »</> : <> (posé sur un point)</>}
       {where(c.block)} :<div style={{ whiteSpace: 'pre-wrap' }}>{c.text || '(sans texte)'}</div>
     </li>
@@ -38,7 +38,7 @@ function CommentItem({ c }: { c: NativeComment }) {
 function RevisionItem({ r }: { r: NativeRevision }) {
   return (
     <li data-native-revision={r.kind}>
-      <strong>{REVISION_LABEL[r.kind]}</strong> de {who(r.author, r.date)} : {r.text ? <>« {r.text} »</> : <span className="muted">marque de paragraphe ou de ligne, sans texte</span>}
+      <strong>{REVISION_LABEL[r.kind]}</strong> {who(r.author, r.date)} : {r.text ? <>« {r.text} »</> : <span className="muted">marque de paragraphe ou de ligne, sans texte</span>}
       {where(r.block)}
     </li>
   );
@@ -84,7 +84,8 @@ export function NativeReviewNotes({ doc }: { doc: Pick<NativeDocument, 'comments
         <p className="muted small" data-native-running="true">
           {doc.header && <>En-tête : « {runningLabel(doc.header)} ». </>}
           {doc.footer && <>Pied de page : « {runningLabel(doc.footer)} ». </>}
-          Imprimés sur chaque page par « Exporter en PDF… ».
+          Imprimés sur chaque page par l’export PDF de Project OS (« Exporter en PDF… » dans cet éditeur, « PDF sans LibreOffice… » sur la
+          ligne d’une version).
         </p>
       )}
     </div>
