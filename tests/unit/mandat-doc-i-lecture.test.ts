@@ -69,6 +69,25 @@ describe('Commentaires et révisions d’un DOCX reçu', () => {
     expect(readDocxReview(bodyOf(cell), null).revisions).toEqual([{ kind: 'insertion', author: 'Claire', date: '2026-11-05T08:00:00Z', text: 'Nouvelle cellule', block: 0 }]);
   });
 
+  it('relance 2 : élément nommé constructor, toString ou __proto__ : lu comme un autre élément inconnu, jamais une erreur', () => {
+    const body = bodyOf('<w:p><w:r><w:t>a</w:t></w:r><constructor/></w:p><toString/><w:p><__proto__/></w:p>');
+    expect(body.blocks.map((b) => b.parsed)).toMatchObject([
+      { kind: 'locked', reason: 'contenu non pris en charge (constructor)' },
+      { kind: 'locked', reason: 'contenu non pris en charge (toString)' },
+      { kind: 'locked', reason: 'contenu non pris en charge (__proto__)' },
+    ]);
+    expect(readDocxReview(body, null).revisions).toEqual([]);
+  });
+
+  it('relance 1 (m1), essai de la relance 2 : auteur, date et identifiant coupés à 200 caractères avec « … »', () => {
+    const long = 'a'.repeat(300);
+    const body = bodyOf(`<w:p><w:commentRangeStart w:id="${long}"/><w:ins w:id="1" w:author="${long}" w:date="${long}"><w:r><w:t>x</w:t></w:r></w:ins><w:commentRangeEnd w:id="${long}"/></w:p>`);
+    const review = readDocxReview(body, parseXml(commentsXml([{ id: long, author: long, date: long, paragraphs: ['c'] }])));
+    const cut = `${'a'.repeat(200)}…`;
+    expect(review.revisions[0]).toMatchObject({ author: cut, date: cut });
+    expect(review.comments[0]).toMatchObject({ id: cut, author: cut, date: cut, passage: 'x' });
+  });
+
   it('DOCX sans annotation : rien', () => {
     const body = bodyOf(p('Un paragraphe.') + p('Un autre.'));
     expect(readDocxReview(body, null)).toEqual({ comments: [], revisions: [], omitted: { comments: 0, revisions: 0 } });
