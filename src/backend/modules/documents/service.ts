@@ -48,6 +48,7 @@ import { templateServes, type Serving } from '../../../core/documents/template-s
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import {
   buildRenderModel,
+  isRedactionMissing,
   listItems,
   parseColumn,
   parseDerivedSource,
@@ -3488,7 +3489,13 @@ export class DocumentService {
           DOCUMENT_ENTITY,
           item.id,
           'generated',
-          `Version ${version} générée depuis le modèle « ${t.name} » v${tv.version}${missingCount ? ` — ${plural(missingCount, 'valeur absente signalée', 'valeurs absentes signalées')}` : ''}${carry ? carryOverEventSuffix(carry.trace) : ''}`,
+          // Tranche suites-libelles (suite de doc-b3) : les sections « à rédiger » sont dites à part, jamais comptées comme valeurs absentes.
+          `Version ${version} générée depuis le modèle « ${t.name} » v${tv.version}${(() => {
+            const toWrite = report.missing.filter(isRedactionMissing).length;
+            const absent = missingCount - toWrite;
+            const parts = [absent ? plural(absent, 'valeur absente signalée', 'valeurs absentes signalées') : '', toWrite ? plural(toWrite, 'section à rédiger', 'sections à rédiger') : ''].filter(Boolean);
+            return parts.length ? ` — ${parts.join(', ')}` : '';
+          })()}${carry ? carryOverEventSuffix(carry.trace) : ''}`,
           { ref: item.ref, version, templateId: t.id, templateVersion: Number(tv.version), missing: missingCount },
         );
         if (this.lastValidatedVersion(item, def, this.versionRows(item.id).filter((r) => r.id !== versionId)) !== null && stateCategory(def, item.typeKey, item.state) === 'done') {

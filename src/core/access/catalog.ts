@@ -354,7 +354,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // Réparation propre au poste (REP-20261009-2130) : aucune donnée synchronisée modifiée, écriture pour la permission.
   'meetings.restoreAttachmentFile': w('Rétablir le fichier d’une pièce jointe', 'meetings', entity()),
   // D-42 (SCR-E5b) : dérivation jetable du PDF d'une présentation jointe ; même droit que lire la réunion.
-  'meetings.slideDeck': r('Dériver le PDF d’une présentation jointe', 'meetings', entity()),
+  'meetings.slideDeck': r('Afficher les diapositives d’une pièce jointe (présentation, PDF ou image)', 'meetings', entity()),
   'meetings.checkProposal': r('Contrôler une proposition de réunion', 'meetings', item('meetingId')),
   'meetings.createProposal': w('Créer une proposition depuis une réunion', 'meetings', item('meetingId')),
   'meetings.acceptProposal': w('Accepter une proposition de réunion', 'meetings', entity()),
@@ -463,7 +463,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // MANDAT-AUTONOMIE, Doc-A (D-288) : édition native par blocs et export sans programme tiers (passage de la coordination).
   'documents.readNative': r('Lire un document en blocs, une présentation ou un classeur (édition dans Project OS)', 'documents', item('documentId')),
   'documents.saveNativeVersion': w('Enregistrer une version modifiée dans Project OS (Word, PowerPoint, Excel)', 'documents', item('documentId')),
-  'documents.exportNative': r('Exporter un document sans programme tiers (DOCX, PDF)', 'documents', item('documentId')),
+  'documents.exportNative': r('Exporter un document sans programme tiers (copie à l’identique de tout format, ou PDF)', 'documents', item('documentId')),
   'documents.listDiagrams': r('Lister les schémas', 'documents', project()),
   'documents.exportDiagram': r('Exporter un schéma (SVG, Visio, PDF)', 'documents', item('documentId')),
   'documents.exportDiagramPng': r('Exporter un schéma en image PNG', 'documents', item('documentId')),
