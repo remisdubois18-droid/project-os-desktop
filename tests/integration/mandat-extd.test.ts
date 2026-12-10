@@ -318,7 +318,9 @@ describe('EXT-D4 : rapprochement du dossier d’opportunité', () => {
     for (const out of [got, listed, history]) {
       const text = JSON.stringify(out);
       expect(text).not.toContain('"reconciliation":{');
-      for (const n of ['7777', '10777', '11000']) expect(text).not.toContain(n);
+      // Montant cherché comme nombre isolé : un identifiant tiré au hasard peut contenir « 7777 » (faux rouge vu à l'assemblage de
+      // la vague 8 du mandat D-288, coordination).
+      for (const n of ['7777', '10777', '11000']) expect(text).not.toMatch(new RegExp(`(?<![0-9a-f-])${n}(?![0-9a-f-])`));
     }
     expect(denials(app)).toBe(before);
   });
