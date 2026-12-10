@@ -11,7 +11,7 @@ import type { Item, Project } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { LIBRARY, previewLibrary } from '../../src/core/documents/library';
 import { DELIVERABLE_TEMPLATES, HANDOVER_DELIVERABLE, PROJECT_DELIVERABLES, proposeDeliverableBindings } from '../../src/core/documents/library-deliverables';
-import { buildRenderModel, validateBindings, type DataContext } from '../../src/core/documents/sources';
+import { buildRenderModel, sourceCatalog, validateBindings, type DataContext } from '../../src/core/documents/sources';
 import * as METHODS from '../../src/core/methods/library';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { services_2_3_0 } from '../../src/core/methods/library/services-2.3.0';
@@ -39,15 +39,18 @@ describe('x-e-run — dossier d’exploitation dans « Créer ce livrable »', (
     for (const mot of ['Exempleville', 'Mairie', 'DSI', 'Expression', 'besoin']) expect(all).not.toContain(mot);
     // Ordre de lecture des emplacements : rien d'autre que ce que le dossier demande.
     expect(slots().map((s) => s.slot).sort()).toEqual(
-      ['actions_en_cours', 'chef_projet', 'code', 'contacts', 'date', 'date_mise_en_service', 'date_remise', 'exploitation', 'nom', 'pieces_a_remettre', 'remis_a', 'reprise', 'reserves_suivies', 'responsable_service', 'sauvegardes', 'service', 'supervision'].sort(),
+      ['chef_projet', 'code', 'contacts', 'date', 'date_mise_en_service', 'date_remise', 'exploitation', 'nom', 'pieces_a_remettre', 'remis_a', 'reprise', 'reserves_suivies', 'responsable_service', 'sauvegardes', 'service', 'supervision'].sort(),
     );
   });
 
-  it('Services 2.3.0 : réserves suivies et actions en cours (responsable, échéance) reliées ; données du projet par le nom ; le reste « à rédiger »', () => {
+  it('Services 2.3.0 : réserves suivies avec l’action reliée (responsable, échéance) ; données du projet par le nom ; le reste « à rédiger »', () => {
     const r = propose(services_2_3_0);
-    expect(shape(listOf(r.bindings, 'reserves_suivies'))).toBe('reserve:all:ref=ref,statut=state,titre=title');
-    expect(shape(listOf(r.bindings, 'actions_en_cours'))).toBe('action:open:echeance=fields.echeance,ref=ref,responsable=fields.responsable,statut=state,titre=title');
-    expect(listOf(r.bindings, 'actions_en_cours')!.label).toBe('Actions');
+    // Relance 1 (Q-x-e-1, réponse du propriétaire) : sur la ligne de chaque réserve, l'action reliée, son responsable et son échéance.
+    expect(shape(listOf(r.bindings, 'reserves_suivies'))).toBe(
+      'reserve:all:action=lien.action.title,echeance=lien.action.fields.echeance,ref=ref,responsable=lien.action.fields.responsable,statut=state,titre=title',
+    );
+    // Relance 1 : le tableau séparé des actions en cours est retiré (remplacé par les colonnes reliées de chaque réserve).
+    expect(listOf(r.bindings, 'actions_en_cours')).toBeUndefined();
     expect(shape(listOf(r.bindings, 'pieces_a_remettre'))).toBe('@a_remplir:all:emplacement=redaction.texte,piece=redaction.texte,remarque=redaction.texte');
     expect(sourceOf(r.bindings, 'service')).toBe('project.fields.service');
     expect(sourceOf(r.bindings, 'responsable_service')).toBe('project.fields.responsable_service');
@@ -59,10 +62,9 @@ describe('x-e-run — dossier d’exploitation dans « Créer ce livrable »', (
     expect(validateBindings(r.bindings, slots(), { def: services_2_3_0, docTypeKey: 'document' }).filter((i) => i.severity === 'error')).toEqual([]);
   });
 
-  it('méthode sans type réserve (Services 2.2.0) : réserves et actions en tableau à remplir, aucun arrêt', () => {
+  it('méthode sans type réserve (Services 2.2.0) : réserves en tableau à remplir, aucun arrêt', () => {
     const r = propose(services_2_2_0);
     expect(listOf(r.bindings, 'reserves_suivies')!.typeKey).toBe('@a_remplir');
-    expect(listOf(r.bindings, 'actions_en_cours')!.typeKey).toBe('@a_remplir');
     expect(r.remaining).toEqual([]);
   });
 
@@ -76,29 +78,57 @@ describe('x-e-run — dossier d’exploitation dans « Créer ce livrable »', (
   });
 
   it('correspondance déjà posée par la personne : jamais remplacée', () => {
-    const mine: ListBinding = { slot: 'actions_en_cours', kind: 'list', typeKey: 'incident', label: 'Incidents', filter: 'all', columns: [] };
-    expect(propose(services_2_3_0, [mine]).bindings.filter((b) => b.slot === 'actions_en_cours')).toEqual([mine]);
+    const mine: ListBinding = { slot: 'reserves_suivies', kind: 'list', typeKey: 'incident', label: 'Incidents', filter: 'open', columns: [] };
+    expect(propose(services_2_3_0, [mine]).bindings.filter((b) => b.slot === 'reserves_suivies')).toEqual([mine]);
   });
 
-  it('génération : réserves avec leur statut, actions ouvertes avec responsable et échéance (terminées écartées), sections « à rédiger » signalées', () => {
+  it('génération : chaque réserve porte l’action reliée, son responsable et son échéance ; sans action : dite ; action non lue : vide et dite, jamais son nom', () => {
     const def = services_2_3_0 as MethodDefinition;
     const project = { id: 'p1', name: 'Messagerie fictive', code: 'SVC', fields: { service: 'Messagerie des agents', chef_projet: 'Claire Martin' }, methodKey: def.key, methodVersion: def.version } as unknown as Project;
     const it = (id: string, typeKey: string, ref: string, title: string, state: string, fields: Record<string, unknown> = {}): Item =>
       ({ id, projectId: 'p1', typeKey, ref, title, state, fields, origin: { kind: 'manual' }, phase: null, rev: 1, deletedAt: null }) as unknown as Item;
     const items = [
       it('r1', 'reserve', 'RS-1', 'Sauvegarde non vérifiée', 'bloquante'),
+      it('r2', 'reserve', 'RS-2', 'Former les agents', 'ouverte'),
+      it('r3', 'reserve', 'RS-3', 'Journal non relu', 'ouverte'),
       it('a1', 'action', 'A-1', 'Lever la réserve : Sauvegarde non vérifiée', 'en_cours', { responsable: 'Marie Martin', echeance: '2026-12-18' }),
       it('a2', 'action', 'A-2', 'Former les agents', 'terminee', { responsable: 'Luc Petit', echeance: '2026-12-01' }),
+      it('a3', 'action', 'A-3', 'CACHE-XE action secrète', 'a_faire', { responsable: 'Zoé Secret', echeance: '2026-12-20' }),
     ];
-    const ctx: DataContext = { def, project, methodName: def.name, doc: null, docType: docTypeOf(def), items, generation: { date: '2026-12-10', author: 'Claire Martin', version: 1 } };
+    const links: Record<string, string[]> = { r1: ['a1'], r3: ['a3'] };
+    const ctx: DataContext = {
+      def, project, methodName: def.name, doc: null, docType: docTypeOf(def), items, generation: { date: '2026-12-10', author: 'Claire Martin', version: 1 },
+      related: (itemId, typeKey) => {
+        const linked = (links[itemId] ?? []).map((id) => items.find((x) => x.id === id)!).filter((x) => x.typeKey === typeKey);
+        return { items: linked.filter((x) => x.id !== 'a3'), unread: linked.filter((x) => x.id === 'a3').length };
+      },
+    };
     const built = buildRenderModel(propose(def).bindings, ctx);
-    expect(built.model.lists.reserves_suivies!.rows.map((r) => [r.cells.ref, r.cells.titre, r.cells.statut].map((c) => c?.text))).toEqual([['RS-1', 'Sauvegarde non vérifiée', 'Bloquante']]);
-    expect(built.model.lists.actions_en_cours!.rows.map((r) => ['ref', 'titre', 'responsable', 'echeance', 'statut'].map((k) => r.cells[k]?.text))).toEqual([
-      ['A-1', 'Lever la réserve : Sauvegarde non vérifiée', 'Marie Martin', '18/12/2026', 'En cours'],
+    const cols = ['ref', 'titre', 'statut', 'action', 'responsable', 'echeance'];
+    expect(built.model.lists.reserves_suivies!.rows.map((r) => cols.map((k) => r.cells[k]?.text))).toEqual([
+      ['RS-1', 'Sauvegarde non vérifiée', 'Bloquante', 'Lever la réserve : Sauvegarde non vérifiée', 'Marie Martin', '18/12/2026'],
+      ['RS-2', 'Former les agents', 'Ouverte', null, null, null],
+      ['RS-3', 'Journal non relu', 'Ouverte', null, null, null],
     ]);
+    const why = (row: string, col: string) => built.missing.find((m) => m.slot === 'reserves_suivies' && m.rowKey === row && m.column === col)?.reason;
+    expect(why('RS-2', 'responsable')).toBe('Aucun élément « Action » relié');
+    expect(why('RS-3', 'responsable')).toBe('Élément « Action » relié non lu par votre compte');
+    expect(JSON.stringify(built)).not.toContain('CACHE-XE');
+    expect(JSON.stringify(built)).not.toContain('Zoé Secret');
+    // Une cellule reliée n'est jamais une valeur de référence : aucun écart proposé vers l'action.
+    expect(Object.keys(built.values).filter((k) => k.startsWith('reserves_suivies[') && /\.(action|responsable|echeance)$/.test(k))).toEqual([]);
     expect(built.model.lists.pieces_a_remettre!.rows).toEqual([]);
     expect(built.values.service?.text).toBe('Messagerie des agents');
     const missing = built.missing.map((m) => m.slot);
     for (const s of ['contacts', 'exploitation', 'supervision', 'sauvegardes', 'reprise', 'remis_a', 'date_remise']) expect(missing).toContain(s);
+  });
+
+  it('colonne d’élément reliée : validée contre la méthode ; type inconnu = erreur ; proposée dans le catalogue des colonnes', () => {
+    const def = services_2_3_0 as MethodDefinition;
+    const ok = propose(def).bindings;
+    const bad = ok.map((b) => (b.slot === 'reserves_suivies' && b.kind === 'list' ? { ...b, columns: b.columns.map((c) => (c.column === 'action' ? { ...c, source: 'lien.inconnu.title' } : c)) } : b));
+    expect(validateBindings(bad, slots(), { def, docTypeKey: 'document' }).filter((i) => i.severity === 'error').map((i) => i.message).join(' ')).toContain('lien.inconnu.title');
+    const reserve = sourceCatalog(def, docTypeOf(def)).lists.find((l) => l.typeKey === 'reserve')!;
+    expect(reserve.columns.filter((c) => c.source.startsWith('lien.')).map((c) => c.source)).toEqual(expect.arrayContaining(['lien.action.title', 'lien.action.fields.responsable', 'lien.action.fields.echeance']));
   });
 });

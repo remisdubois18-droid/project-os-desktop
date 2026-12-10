@@ -73,10 +73,10 @@ test('(a) dossier d’exploitation : créé, complété, V2 remise ; accusé du 
   await expect(read).toContainText('Dossier d’exploitation — Messagerie fictive');
   await expect(read).toContainText('Messagerie des agents');
   await expect(read).toContainText(MARK('contacts'));
-  const actions = read.locator('table').nth(1);
-  for (const t of ['A-1', 'Lever la réserve : Sauvegarde non vérifiée', 'Marie Martin', '18/12/2026', 'À faire']) await expect(actions).toContainText(t);
-  const reserves = read.locator('table').first();
-  for (const t of ['RS-1', 'Sauvegarde non vérifiée', 'Ouverte']) await expect(reserves).toContainText(t);
+  // Relance 1 : la ligne de la réserve porte l'action qui la lève, son responsable et son échéance ; plus de tableau séparé des actions.
+  const ligne = read.locator('table').first().locator('tr', { hasText: 'RS-1' });
+  for (const t of ['RS-1', 'Sauvegarde non vérifiée', 'Ouverte', 'Lever la réserve : Sauvegarde non vérifiée', 'Marie Martin', '18/12/2026']) await expect(ligne).toContainText(t);
+  await expect(read).not.toContainText('Actions en cours');
   await shot(page, 'mandat-x-e-dossier-genere');
 
   // Claire complète les contacts et enregistre la version remise (V2).

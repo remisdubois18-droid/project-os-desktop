@@ -1,7 +1,7 @@
 /** Onglet « Documents » d'un projet (UC-25 à UC-28) : recherche, génération, document sélectionné. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentSummary, SearchHit } from '../../../core/contracts/api/documents';
-import { HANDOVER_DELIVERABLE, PROJECT_DELIVERABLES } from '../../../core/documents/library-deliverables';
+import { HANDOVER_DELIVERABLE } from '../../../core/documents/library-deliverables';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -27,8 +27,8 @@ import { GenerateDialog } from './GenerateDialog';
 export const HANDOVER_HINT =
   `Une fois le dossier complété, remettez-le au support, puis inscrivez son accusé comme visa reçu daté : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » sur la version remise avec la personne du support comme relecteur, puis « Inscrire le visa reçu de … » avec la date du visa reçu et sa source.`;
 
-/** Le livrable proposé sous ce libellé est-il le dossier d'exploitation ? */
-export const isHandoverTitle = (title: string): boolean => PROJECT_DELIVERABLES.find((d) => d.label === title)?.key === HANDOVER_DELIVERABLE;
+/** Le livrable créé est-il le dossier d'exploitation ? Reconnu par sa clé (relance 1, passage P-2), jamais par son libellé. */
+export const isHandover = (key: string | undefined): boolean => key === HANDOVER_DELIVERABLE;
 
 /** Phrase de l'état vide : exacte sur ce que la visionneuse fait sans LibreOffice (A2-METHODES-DOCUMENT). */
 const EMPTY_TEXT =
@@ -108,7 +108,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
    * Doc-B2 : choix « Créer un livrable », titre proposé à la génération, puis livrable généré sélectionné ; Doc-B3 : sa page
    * (`DocumentView`, `openNative`) ouvre d'office son éditeur natif (un seul, avec ses gardes).
    */
-  const [deliverable, setDeliverable] = useState<{ step: 'choose' } | { step: 'generate'; title: string } | { step: 'generated'; documentId: string; title: string } | null>(null);
+  const [deliverable, setDeliverable] = useState<{ step: 'choose' } | { step: 'generate'; title: string; key: string } | { step: 'generated'; documentId: string; title: string; key: string } | null>(null);
   const canAdd = writable && typesWithTrait(ctx.method.definition, 'document').length > 0;
   const hits = list.data ?? [];
   const current = hits.some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
@@ -179,7 +179,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
                   « {deliverable.title} » est généré et ouvert ci-dessous dans Project OS. Pour rédiger les sections « À rédiger — … » et compléter les valeurs signalées « [Valeur absente : …] », cliquez « Modifier dans Project OS » dans l’éditeur ci-dessous, juste au-dessus du texte du document, puis enregistrez une nouvelle version.
                 </p>
               )}
-              {deliverable?.step === 'generated' && deliverable.documentId === current && isHandoverTitle(deliverable.title) && (
+              {deliverable?.step === 'generated' && deliverable.documentId === current && isHandover(deliverable.key) && (
                 <p className="banner banner-info small" data-handover-hint>
                   {HANDOVER_HINT}
                 </p>
@@ -219,8 +219,8 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
         <CreateDeliverableDialog
           ctx={ctx}
           onClose={() => setDeliverable(null)}
-          onReady={(templateId, title) => {
-            setDeliverable({ step: 'generate', title });
+          onReady={(templateId, title, key) => {
+            setDeliverable({ step: 'generate', title, key });
             setGenerateWith(templateId);
             setGenerating(true);
           }}
@@ -241,7 +241,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             setGenerateWith(null);
             setQuery('');
             setSelected(id);
-            setDeliverable((d) => (d?.step === 'generate' ? { step: 'generated', documentId: id, title: d.title } : null));
+            setDeliverable((d) => (d?.step === 'generate' ? { step: 'generated', documentId: id, title: d.title, key: d.key } : null));
           }}
         />
       )}
