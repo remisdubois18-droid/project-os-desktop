@@ -36,7 +36,9 @@ const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-r
 const live = (page: Page) => page.getByTestId('kanban-live');
 const refusal = (page: Page) => page.getByTestId('kanban-transition-refusal');
 /** Référence de la carte dont le bouton d'ouverture a le focus (« aucune » sinon) : l'échec nomme la carte qui a pris le focus. */
-const focusedRef = (page: Page) => page.evaluate(() => document.activeElement?.closest<HTMLElement>('.kanban-card')?.dataset.itemRef ?? 'aucune');
+type Active = { closest(selector: string): { getAttribute(name: string): string | null } | null } | null;
+const focusedRef = (page: Page) =>
+  page.evaluate(() => (globalThis as unknown as { document: { activeElement: Active } }).document.activeElement?.closest('.kanban-card')?.getAttribute('data-item-ref') ?? 'aucune');
 const stateOf = async (page: Page, id: string) => (await api<{ state: string }>(page, 'items.get', { id })).state;
 
 async function prepare(s: Sandbox) {
