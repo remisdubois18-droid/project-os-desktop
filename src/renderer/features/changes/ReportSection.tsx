@@ -7,7 +7,7 @@
  * Le bouton n'existe que si `items.update` **et** `links.create` sont permis (lus sans trace) et si le projet est modifiable. Jalons d'étape jamais
  * déplacés (question 3 au propriétaire). Rien n'est jamais avancé (D-258, appliquée par analogie).
  */
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { budgetLineTitle } from '../../../core/changes/report-budget';
 import { reportDays, type OptionApprover, type OptionComparison, type OptionEnd, type OptionMissing, type OptionsComparison, type ReportPlan, type ReportRefusal } from '../../../core/changes/report-plan';
 import type { ChangeRow } from '../../../core/changes/impacts';
@@ -17,7 +17,7 @@ import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Button, Spinner } from '../../components/ui';
+import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import * as G from '../projects/gantt/gantt-messages';
 import { daysNote, dueDaysRefresh } from '../projects/gantt/gantt-shift';
 import { loadDueDays } from '../projects/views/use-automations';
@@ -323,18 +323,20 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
 
 export const COMPARE_TITLE = 'Comparer deux options';
 export const COMPARE_RULE_NOTE =
-  'Choisissez deux demandes de changement : Project OS montre côte à côte, comme si chacune était approuvée, les éléments et les jalons repoussés, la fin du projet, l’effet au budget, qui approuve et ce qui manque pour décider. Rien n’est écrit ici. La décision reste la transition de la demande, sur sa fiche ; l’option approuvée suit ensuite « Aperçu du report » et « Aperçu du report au budget » ci-dessous. Les jalons d’étape ne bougent pas.';
+  'Choisissez deux demandes de changement : Project OS montre côte à côte, comme si chacune était approuvée, les éléments et les jalons repoussés, la fin du projet, l’effet au budget, qui approuve et ce qui manque pour décider. Rien n’est écrit ici. La décision reste la transition de la demande, sur sa fiche ; l’option approuvée suit ensuite « Aperçu du report » et « Aperçu du report au budget » ci-dessous. Les jalons d’étape ne bougent pas. La paire choisie n’est pas gardée : rechoisissez-la après un changement d’onglet ou une relance.';
 export const COMPARE_TOO_FEW = 'Il faut au moins deux demandes de changement pour comparer des options.';
 export const COMPARE_SAME = 'Choisissez deux demandes différentes.';
 export const COMPARE_PICK = 'Choisissez les deux options à comparer.';
 export const COMPARE_LINKS_UNREAD = 'Les éléments concernés ne sont pas lus pour votre compte : les options ne sont pas comparées.';
 export const COMPARE_OPEN = 'Rien n’est écrit tant qu’aucune option n’est approuvée. Décidez sur la fiche de la demande ; l’option approuvée suit ensuite le report existant.';
-export const COMPARE_BOTH = 'Les deux options sont approuvées : vérifiez la décision sur leurs fiches ; rien n’est choisi à votre place.';
+export const COMPARE_BOTH =
+  'Les deux demandes sont approuvées. Si elles étaient deux options de la même demande, vérifiez la décision sur leurs fiches ; rien n’est choisi à votre place.';
+export const COMPARE_READONLY = 'Ce projet n’est pas modifiable : aucune décision n’est offerte.';
 export const COMPARE_NEITHER = 'Aucune option retenue : les deux demandes sont rejetées ou annulées.';
 export const compareRetained = (retained: string, other: string, traced: boolean, otherState: string) =>
   traced
     ? `${retained} retenue ; ${other} non retenue (trace : son statut « ${otherState} »).`
-    : `${retained} retenue. ${other} n’est pas retenue mais reste « ${otherState} » : rejetez-la sur sa fiche pour garder la trace « non retenue ».`;
+    : `${retained} est approuvée ; ${other} reste « ${otherState} ». Si ${other} était une autre option de la même demande, rejetez-la sur sa fiche pour garder la trace « non retenue ».`;
 
 export const MISSING_TEXT: Record<OptionMissing, string> = {
   delay_unset: 'impact sur le délai non réglé pour ce type',
@@ -352,6 +354,7 @@ export const MISSING_TEXT: Record<OptionMissing, string> = {
 export const BUDGET_NOT_PLANNED = 'le budget de la méthode ne suit pas le prévu, rien ne serait reporté.';
 export const COMPARE_REPORTED = (refs: readonly string[]) => `Déjà reportée au planning (${refs.join(', ')}) : la comparaison ne recalcule pas ce report.`;
 export const COMPARE_BUDGET_REPORTED = (refs: readonly string[]) => `Déjà reportée au budget (${refs.join(', ')}) : la comparaison ne recalcule pas ce report.`;
+export const ENVELOPE_NO_RIGHT_OPTION = 'L’enveloppe ne serait pas relevée pour votre compte : il ne peut pas modifier la fiche du projet.';
 export const NOTHING_MISSING = 'Rien : l’option peut être décidée.';
 
 export function approverText(a: OptionApprover): string {
@@ -393,7 +396,8 @@ export function budgetText(o: OptionComparison, currency: string): string {
 export function gapText(o: OptionComparison, currency: string): string {
   const b = o.budget;
   if (b.kind === 'raise' && b.lineTypes === 0) return 'Aucun écart : rien ne serait reporté.';
-  if (b.kind === 'raise') return `Prévu du projet : +${money(b.amount, currency)}. ${envelopePreviewSentence(b.envelope, currency)}`.trim();
+  const envelope = b.kind === 'raise' && b.envelope.kind === 'no_right' ? ENVELOPE_NO_RIGHT_OPTION : b.kind === 'raise' ? envelopePreviewSentence(b.envelope, currency) : '';
+  if (b.kind === 'raise') return `Prévu du projet : +${money(b.amount, currency)}. ${envelope}`.trim();
   if (b.kind === 'saving') return 'Prévu et enveloppe inchangés tant que l’effet de l’économie n’est pas choisi.';
   return 'Aucun écart.';
 }
@@ -417,7 +421,10 @@ export function OptionsCompareView({
   approveLabel,
   onOpen,
   reported = () => ({ planning: [], budget: [] }),
+  writable = true,
 }: {
+  /** Projet modifiable : sinon aucune invitation à décider. */
+  writable?: boolean;
   comparison: OptionsComparison;
   /** Traces d'un report déjà posé (références des éléments) : planning et budget ne sont alors pas recalculés. */
   reported?: (id: string) => { planning: readonly string[]; budget: readonly string[] };
@@ -430,25 +437,30 @@ export function OptionsCompareView({
   const [a, b] = comparison.options;
   const d = comparison.decision;
   const summary = decisionSummary(comparison, stateOf);
-  const openButton = (o: OptionComparison) => (
+  const openButton = (o: OptionComparison) =>
+    !writable ? (
+      <> {COMPARE_READONLY}</>
+    ) : (
     <>
       {' '}
       <Button size="sm" variant="secondary" onClick={() => onOpen(o.id)} aria-label={`Ouvrir ${o.ref} pour décider`}>
         Ouvrir {o.ref} pour décider
       </Button>
     </>
-  );
+    );
   const decisionCell = (o: OptionComparison) => {
     const label = approveLabel(o.id);
     if (o.decision === 'retained') return <>Retenue (« {stateOf(o.id)} ») : son report suit « Aperçu du report » et « Aperçu du report au budget » ci-dessous.</>;
-    if (o.decision === 'not_retained')
-      return o.status === 'excluded' ? (
-        <>Non retenue (« {stateOf(o.id)} »).</>
-      ) : (
+    if (o.decision === 'not_retained') return <>Non retenue (« {stateOf(o.id)} »).</>;
+    if (o.decision === 'other_approved') {
+      const other = comparison.options.find((x) => x.id !== o.id)!;
+      return (
         <>
-          Non retenue, encore « {stateOf(o.id)} » : rejetez-la sur sa fiche pour garder la trace.{openButton(o)}
+          « {stateOf(o.id)} » : si c’est une autre option de la même demande que {other.ref}, rejetez-la sur sa fiche pour garder la trace « non retenue ».
+          {openButton(o)}
         </>
       );
+    }
     if (o.decision === 'unknown') return <>Statut inconnu du workflow : à vérifier sur sa fiche.</>;
     return (
       <>
@@ -466,7 +478,7 @@ export function OptionsCompareView({
     },
     { key: 'fin', label: 'Fin du projet', cell: (o) => (reported(o.id).planning.length > 0 ? '—' : endText(o.end)) },
     { key: 'budget', label: 'Effet sur le budget', cell: (o) => (reported(o.id).budget.length > 0 ? COMPARE_BUDGET_REPORTED(reported(o.id).budget) : budgetText(o, currency)) },
-    { key: 'ecart', label: 'Écart au budget', cell: (o) => (reported(o.id).budget.length > 0 ? '—' : gapText(o, currency)) },
+    { key: 'ecart', label: 'Prévu et enveloppe', cell: (o) => (reported(o.id).budget.length > 0 ? '—' : gapText(o, currency)) },
     { key: 'approuve', label: 'Qui approuve', cell: (o) => approverText(o.approver) },
     {
       key: 'manque',
@@ -565,29 +577,46 @@ export function OptionsCompareSection({
     const r = rowById.get(id);
     return r ? (findState(findWorkflow(def, r.typeKey), r.state)?.label ?? r.state ?? '(sans état)') : '';
   };
-  const loading = deps.data === undefined || team.data === undefined || approvers.data === undefined || budgetRights.data === undefined || affects === undefined;
+  const loading =
+    deps.data === undefined ||
+    team.data === undefined ||
+    approvers.data === undefined ||
+    budgetRights.data === undefined ||
+    reportedLinks.data === undefined ||
+    dueDays.data === undefined ||
+    affects === undefined;
+  // Lecture en échec : dite par le bandeau d'erreur commun, comme les autres sections (jamais une roue sans fin).
+  const failed = [deps, team, approvers, budgetRights, reportedLinks, dueDays].map((q) => q.error).find((e) => e) ?? null;
   const ra = rowById.get(pick[0]);
   const rb = rowById.get(pick[1]);
+  const comparable = !!ra && !!rb && ra.id !== rb.id && !!affects && !loading && !failed;
+  const comparison = useMemo(
+    () =>
+      comparable
+        ? compareOf(
+            {
+              def,
+              items: ctx.items,
+              dependencies: deps.data ?? null,
+              team: team.data ?? null,
+              dueDays: dueDays.data?.of,
+              project: ctx.project,
+              canRaise: budgetRights.data?.envelope ?? false,
+              approvers: approvers.data,
+            },
+            [ra!, rb!],
+            affects ?? [],
+          )
+        : null,
+    [comparable, def, ctx.items, ctx.project, deps.data, team.data, dueDays.data, budgetRights.data, approvers.data, pick[0], pick[1], affects], // `ra` et `rb` viennent des éléments (`ctx.items`) et de la paire.
+  );
   const body = (() => {
     if (rows.length < 2) return { node: <p className="muted">{COMPARE_TOO_FEW}</p>, status: COMPARE_TOO_FEW };
     if (!ra || !rb) return { node: <p className="small muted">{COMPARE_PICK}</p>, status: COMPARE_PICK };
     if (ra.id === rb.id) return { node: <p className="small text-warning">{COMPARE_SAME}</p>, status: COMPARE_SAME };
     if (affects === null) return { node: <p className="small muted">{COMPARE_LINKS_UNREAD}</p>, status: COMPARE_LINKS_UNREAD };
-    if (loading) return { node: <Spinner />, status: '' };
-    const comparison = compareOf(
-      {
-        def,
-        items: ctx.items,
-        dependencies: deps.data ?? null,
-        team: team.data ?? null,
-        dueDays: dueDays.data?.of,
-        project: ctx.project,
-        canRaise: budgetRights.data?.envelope ?? false,
-        approvers: approvers.data,
-      },
-      [ra, rb],
-      affects ?? [],
-    );
+    if (failed) return { node: <ErrorBanner error={failed} />, status: failed.message };
+    if (loading || !comparison) return { node: <Spinner />, status: '' };
     const view = (
       <OptionsCompareView
         comparison={comparison}
@@ -596,6 +625,7 @@ export function OptionsCompareSection({
         stateOf={stateOf}
         approveLabel={(id) => approveLabelOf(def, rowById.get(id)?.typeKey ?? '')}
         onOpen={(id) => ctx.openItem(id)}
+        writable={projectWritable(ctx.project)}
         reported={(id) => ({
           planning: planningTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(refOf),
           budget: budgetTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(refOf),
