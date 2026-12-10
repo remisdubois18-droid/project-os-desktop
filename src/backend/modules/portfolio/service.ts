@@ -605,19 +605,36 @@ export class PortfolioService {
     // seuls éléments que le compte lit (`items`), règle unique du tableau de bord. Port des points absent : rien n'est retiré. Relecture
     // (constat 1) : comme le tableau de bord (`CockpitView`, export BAO-16), seulement si le compte lit les points du projet (`report.list`,
     // décision à blanc, sans trace ; une décision qui échoue : non) — sinon rien n'est retiré, et le compte n'apprend rien des points.
+    // Tranche suites-libelles, relance 1 (R5) : quand les éditions ne sont pas lues (port absent, droit refusé, décision qui échoue),
+    // rien n'est retiré et une phrase de `rules` le dit (aucun champ de contrat) ; l'écran la montre sous les synthèses.
     const editions = reportEditionsOf(this.s);
-    const readsReports = (projectId: string): boolean => {
+    const notRead: string[] = [];
+    const notChecked: string[] = [];
+    const readsReports = (p: { id: string; name: string }): boolean => {
       try {
         const actor = this.s.actor;
         const operation = { kind: PORTFOLIO_READ, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
-        return this.s.checkServiceWrite({ operation, action: 'update', method: 'report.list', target: { projectId } }).allowed;
+        const allowed = this.s.checkServiceWrite({ operation, action: 'update', method: 'report.list', target: { projectId: p.id } }).allowed;
+        if (!allowed) notRead.push(p.name);
+        return allowed;
       } catch {
+        notChecked.push(p.name);
         return false;
       }
     };
+    const names = (list: string[]) => (list.length <= 5 ? list.join(', ') : `${list.slice(0, 5).join(', ')} et ${list.length - 5 === 1 ? '1 autre projet' : `${list.length - 5} autres projets`}`);
+    const counted = (list: string[]) => `si un point y a été diffusé, son édition est comptée dans l’« Avancement global » et dans l’avancement ${list.length === 1 ? 'de ce projet' : 'de ces projets'}.`;
+    const editionNotes = (): string[] => {
+      if (seen.length === 0) return [];
+      if (!editions) return ['Les éditions diffusées des points ne sont pas lues sur ce poste (module des points absent) : si un point a été diffusé, son édition est comptée dans l’« Avancement global » et dans l’avancement du projet.'];
+      return [
+        ...(notRead.length ? [`Les éditions diffusées des points ne sont pas lues pour ${names(notRead)} : ${counted(notRead)}`] : []),
+        ...(notChecked.length ? [`Les éditions diffusées des points n’ont pas pu être vérifiées pour ${names(notChecked)} : ${counted(notChecked)}`] : []),
+      ];
+    };
     const rows = seen.map(({ project: p, card, items }) => {
       const def = cache.def(p);
-      const editionIds = editions && readsReports(p.id) ? editions.editionIdsOf(p.id) : [];
+      const editionIds = editions && readsReports(p) ? editions.editionIdsOf(p.id) : [];
       const lastEvent = card ? (lastEvents.get(p.id) ?? null) : null;
       const row = computeProjectRow(
         {
@@ -644,7 +661,7 @@ export class PortfolioService {
       rows,
       totals: computeTotals(rows),
       excluded: { count: excluded.length, statuses: [...new Set(excluded.map((p) => p.status))] },
-      rules: portfolioRules(includeClosed),
+      rules: [...portfolioRules(includeClosed), ...editionNotes()],
     };
   }
 
