@@ -1672,8 +1672,8 @@ export class RecordingService {
       if (!x || typeof x !== 'object') continue;
       const { startMs, endMs, text } = x as Record<string, unknown>;
       if (typeof text !== 'string' || !text.trim() || typeof startMs !== 'number' || typeof endMs !== 'number' || !Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs < 0 || endMs < startMs) continue;
-      if (out.length && startMs < out[out.length - 1]!.startMs) continue;
-      if (out.length && startMs === out[out.length - 1]!.startMs) continue;
+      // Dans l'ordre du son, sans doublon : un passage qui ne commence pas après le précédent est écarté.
+      if (out.length && startMs <= out[out.length - 1]!.startMs) continue;
       out.push({ startMs, endMs, text: text.trim(), speaker: null });
     }
     return out;
