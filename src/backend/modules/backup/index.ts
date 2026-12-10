@@ -519,11 +519,21 @@ export const backupModule: BackendModule = {
         // Droit de sauvegarder l'espace (comme l'annulation d'un passage programmé) : un compte qui ne l'a pas n'obtient rien.
         await ctx.app.checkAccess('backup.create', { destination: s.info.directory });
         return ops.run('inspect', DIAGNOSTIC_PHASE, async (ctl) => {
+          // Espace fermé ou autre espace ouvert pendant le rejeu : le diagnostic ne vaudrait plus pour l'espace ouvert.
+          const stillOpen = () => {
+            if (ctx.app.currentSession !== s || s.isClosed) {
+              throw new PosError('CONFLICT', 'L’espace a été fermé pendant le contrôle des pièces : ouvrez-le et rejouez le diagnostic.');
+            }
+          };
           const r = await replayDocumentsDiagnostic(s.db, s.info.directory, {
             onProgress: (doneBytes, totalBytes) => ctl.onProgress?.({ phase: DIAGNOSTIC_PHASE, doneBytes, totalBytes, currentEntry: null }),
-            checkAborted: () => throwIfAborted(ctl),
+            checkAborted: () => {
+              throwIfAborted(ctl);
+              stillOpen();
+            },
             pause: yieldToLoop,
           });
+          stillOpen();
           return { folder: r.folder, checkedAt: s.now(), documents: r.documents };
         });
       },

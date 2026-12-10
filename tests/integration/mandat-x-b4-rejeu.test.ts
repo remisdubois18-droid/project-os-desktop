@@ -163,7 +163,7 @@ describe('x-b4 — rejouer le diagnostic des pièces depuis l’espace ouvert', 
     await app.call('workspace.close', {});
     hooks.hashed = [];
     const e = await failure(app.call('backup.diagnoseDocuments'));
-    expect(e).not.toBeNull();
+    expect(e?.code).toBe('WORKSPACE_NOT_OPEN');
     expect(hooks.hashed).toEqual([]);
   });
 
@@ -182,6 +182,21 @@ describe('x-b4 — rejouer le diagnostic des pièces depuis l’espace ouvert', 
     expect(await app.call('backup.progress')).toBeNull();
     hooks.onHash = null;
     expect((await app.call('backup.diagnoseDocuments')).documents).toMatchObject({ present: 3 });
+  });
+
+  it('espace fermé pendant le rejeu : aucun diagnostic rendu pour un espace qui n’est plus ouvert', async () => {
+    await origin(['PV de recette', 'Plan de câblage']);
+    let closed = false;
+    hooks.onHash = async () => {
+      if (!closed) {
+        closed = true;
+        await app.call('workspace.close', {});
+      }
+    };
+    const e = await failure(app.call('backup.diagnoseDocuments'));
+    expect(closed).toBe(true);
+    expect(e?.code).toBe('CONFLICT');
+    expect(e?.message).toMatch(/fermé pendant le contrôle des pièces/);
   });
 
   it('espace d’équipe simulé : un compte sans droit de sauvegarde n’obtient rien et rien n’est lu', async () => {
@@ -222,8 +237,8 @@ describe('x-b4 — rejouer le diagnostic des pièces depuis l’espace ouvert', 
     await app.call('workspace.open', { directory: target });
     const replay = await app.call('backup.diagnoseDocuments');
     expect(replay.folder).toBe('reachable');
-    expect(replay.documents).toMatchObject({ restored: 0 });
-    expect(replay.documents!.present + replay.documents!.problems).toBe(2);
+    // Les pièces que `documents.setFolder` a rangées dans le partage y sont lues, intactes.
+    expect(replay.documents).toMatchObject({ restored: 0, present: 2, problems: 0 });
   }, 120_000);
 
   it('poste neuf (dossier indiqué) : l’écran de restauration ne signale pas « même PC »', async () => {

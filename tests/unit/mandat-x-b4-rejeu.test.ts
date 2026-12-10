@@ -9,7 +9,7 @@
  * - Lecture seule : ni le dossier partagé, ni la base, ni le rattachement ne changent.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -155,18 +155,31 @@ describe('x-b4 — rejeu du diagnostic sur l’espace ouvert', () => {
     expect(documentsFolderOf(db)).toBe(folder);
   });
 
-  it('dossier changé pendant le rejeu (réglage du poste) : le rejeu ne remet pas l’ancien rattachement', async () => {
+  it('dossier changé pendant le rejeu (réglage du poste) : aucun résultat mêlé, l’ancien rattachement n’est pas remis', async () => {
     version({ id: 'pv', title: 'PV de recette', v: 1, at: '2026-11-02T09:00:00.000Z' });
     attachDocumentsFolder(db, folder);
     const other = join(root, 'nouveau-partage');
     const { sha256File } = await import('../../src/backend/util/hash');
-    await replayDocumentsDiagnostic(db, workspace, {
+    const err = await replayDocumentsDiagnostic(db, workspace, {
       hashFile: async (p) => {
         attachDocumentsFolder(db, other);
         return sha256File(p);
       },
-    });
+    }).catch((e: unknown) => e);
+    expect((err as { code?: string }).code).toBe('CONFLICT');
     expect(documentsFolderOf(db)).toBe(other);
+  });
+
+  it('racine qui est un lien cassé (jonction vers un partage absent) ou un fichier : injoignable', async () => {
+    version({ id: 'pv', title: 'PV de recette', v: 1, at: '2026-11-02T09:00:00.000Z' });
+    const link = join(root, 'jonction');
+    symlinkSync(join(root, 'cible-absente'), link);
+    attachDocumentsFolder(db, link);
+    expect(await replayDocumentsDiagnostic(db, workspace)).toEqual({ folder: 'unreachable', documents: null });
+    const file = join(root, 'fichier');
+    writeFileSync(file, 'x');
+    attachDocumentsFolder(db, file);
+    expect(await replayDocumentsDiagnostic(db, workspace)).toEqual({ folder: 'unreachable', documents: null });
   });
 
   it('annulation : le rejeu s’arrête, le rattachement reste celui de l’espace', async () => {

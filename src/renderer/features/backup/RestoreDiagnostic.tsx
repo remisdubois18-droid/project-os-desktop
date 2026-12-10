@@ -54,7 +54,14 @@ export function diagnosticAdvice(d: RestoredDocumentsDiagnostic): string[] {
 
 /** Date de la sauvegarde du partage à demander (x-b4) : une sauvegarde faite après la plus récente pièce à faire revenir. */
 export const requestFromText = (iso: string): string =>
-  `Demandez à la DSI une restauration du dossier partagé depuis une sauvegarde faite après le ${formatDateTime(iso)} : c’est la date de la plus récente des pièces manquantes ou différentes.`;
+  `Demandez à la DSI une restauration du dossier partagé depuis une sauvegarde faite après le ${formatDateTime(nextMinute(iso))} : c’est la date de la plus récente des pièces manquantes ou différentes.`;
+
+/** Minute affichée arrondie au-dessus : une sauvegarde faite dans la même minute que la pièce pourrait ne pas la contenir. */
+export function nextMinute(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return iso;
+  return new Date(Math.ceil(t / 60_000) * 60_000).toISOString();
+}
 
 /** Même PC (x-b4) : ce poste lit les pièces de cet espace dans son dossier partagé réglé, pas dans l'espace restauré. */
 export const STATION_FOLDER_NOTICE =
@@ -68,12 +75,13 @@ export const UNREACHABLE_REPLAY =
 export const NO_SHARED_FOLDER_REPLAY = 'Cet espace ne range pas ses documents dans un dossier partagé sur ce poste : toutes ses pièces sont dans l’espace.';
 
 export function RestoreDiagnostic({ diagnostic, replay = false }: { diagnostic: RestoredDocumentsDiagnostic; replay?: boolean }) {
+  // Rejeu : la carte porte déjà le titre « Pièces des documents ».
   const titleId = useId();
   const more = diagnostic.total - diagnostic.list.length;
   return (
     <section className="restore-diagnostic" aria-labelledby={titleId} data-testid="restore-diagnostic">
       <h3 id={titleId} className="restore-diagnostic-title">
-        Pièces des documents
+        {replay ? 'Résultat du diagnostic' : 'Pièces des documents'}
       </h3>
       <ul className="restore-diagnostic-counts">
         {diagnosticLines(diagnostic, { replay }).map((line) => (
@@ -149,8 +157,8 @@ export function DocumentsReplayCard({ busy }: { busy: boolean }) {
     <section className="card backup-card" aria-labelledby="backup-documents-replay" data-testid="backup-documents-replay">
       <h2 id="backup-documents-replay">Pièces des documents</h2>
       <p className="muted">
-        Après une restauration, ou quand la DSI a rétabli le dossier partagé, contrôle de nouveau chaque pièce des documents contre
-        son empreinte, sans rien changer à l’espace ni au dossier partagé.
+        Après une restauration, ou quand la DSI a rétabli le dossier partagé, contrôle de nouveau chaque pièce rangée dans le dossier
+        partagé contre son empreinte, sans rien changer à l’espace ni au dossier partagé.
       </p>
       <Button disabled={busy || running} onClick={() => void replay()}>
         Rejouer le diagnostic des pièces
