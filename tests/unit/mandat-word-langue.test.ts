@@ -1,0 +1,164 @@
+/**
+ * D-288, tranche word-langue (correction issue du constat de Doc-F) — langue notée par Word (`w:lang`) dans l'éditeur natif :
+ * - un paragraphe dont le texte porte une même langue (et, ou non, sa marque de paragraphe) reste modifiable : titre, intertitre,
+ *   champ, paragraphe simple, paragraphe mis en forme, cellule de tableau, valeur reliée ;
+ * - à l'enregistrement, la langue est réécrite sur chaque run (et sur la marque de paragraphe si elle y était) : rien n'est perdu ;
+ *   un paragraphe réécrit sans changement de texte est identique à l'octet à celui que l'éditeur lit ;
+ * - les attributs de la langue (`w:val`, `w:eastAsia`, `w:bidi`) sont gardés tels quels ;
+ * - paragraphe à plusieurs langues : verrouillé, motif dit, gardé à l'octet (une réécriture ne saurait pas où va chaque langue) ;
+ * - `w:lang` qui porte un contenu inattendu, ou une autre propriété (police) : toujours verrouillé ;
+ * - paragraphe ajouté dans Project OS : sans langue (celle du document par défaut).
+ */
+import { describe, expect, it } from 'vitest';
+import type { NativeEditBlock } from '../../src/core/contracts/api/documents';
+import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, readNativeBody } from '../../src/core/documents/wordml';
+import { parseXml, serializeNode } from '../../src/core/documents/xml';
+import { documentXml } from '../fixtures/documents/docx-builder';
+
+const EN = '<w:lang w:val="en-US"/>';
+const FR = '<w:lang w:val="fr-FR"/>';
+const run = (text: string, rPr = '') => `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:t xml:space="preserve">${text}</w:t></w:r>`;
+const mark = (lang: string) => `<w:pPr><w:rPr>${lang}</w:rPr></w:pPr>`;
+
+function read(body: string) {
+  const doc = parseXml(documentXml(body));
+  return { doc, body: readNativeBody(doc) };
+}
+
+/** Corps réécrit (sans en-tête XML ni racine) après les modifications. */
+function save(body: string, edits: NativeEditBlock[]): string {
+  const { doc, body: b } = read(body);
+  const xml = nativeDocumentXml(doc, b, applyNativeEdits(b, edits));
+  return xml.slice(xml.indexOf('<w:body>') + '<w:body>'.length, xml.indexOf('</w:body>'));
+}
+
+const kinds = (body: string) => nativeApiBlocks(read(body).body).map((b) => (b.kind === 'locked' ? `locked: ${b.reason}` : b.kind));
+
+describe('Langue notée par Word : le paragraphe reste modifiable', () => {
+  it('paragraphe simple en anglais (texte et marque) : modifiable ; réécrit sans changement, identique à l’octet', () => {
+    const para = `<w:p>${mark(EN)}${run('Project scope', EN)}</w:p>`;
+    expect(kinds(para)).toEqual(['text']);
+    expect(nativeApiBlocks(read(para).body)[0]).toMatchObject({ kind: 'text', text: 'Project scope' });
+    expect(save(para, [{ kind: 'text', text: 'Project scope', from: 0 }])).toBe(para);
+  });
+
+  it('texte modifié : la langue est réécrite sur le run et sur la marque de paragraphe', () => {
+    const para = `<w:p>${mark(EN)}${run('Project ', EN)}<w:proofErr w:type="spellStart"/>${run('scope', EN)}<w:proofErr w:type="spellEnd"/></w:p>`;
+    const out = save(para, [{ kind: 'text', text: 'Project scope and budget', from: 0 }]);
+    expect(out).toBe(`<w:p>${mark(EN)}${run('Project scope and budget', EN)}</w:p>`);
+    const again = read(out).body.blocks[0]!.parsed;
+    expect(again).toMatchObject({ kind: 'text' });
+  });
+
+  it('langue du texte seule (marque sans langue) et langue de la marque seule : chacune gardée à sa place', () => {
+    const textOnly = `<w:p>${run('Scope', EN)}</w:p>`;
+    expect(save(textOnly, [{ kind: 'text', text: 'Scope v2', from: 0 }])).toBe(`<w:p>${run('Scope v2', EN)}</w:p>`);
+    const markOnly = `<w:p>${mark(EN)}${run('Périmètre')}</w:p>`;
+    expect(kinds(markOnly)).toEqual(['text']);
+    expect(save(markOnly, [{ kind: 'text', text: 'Périmètre v2', from: 0 }])).toBe(`<w:p>${mark(EN)}${run('Périmètre v2')}</w:p>`);
+    // Marque et texte de langues différentes : chacun la sienne.
+    const both = `<w:p>${mark(FR)}${run('Scope', EN)}</w:p>`;
+    expect(save(both, [{ kind: 'text', text: 'Scope v2', from: 0 }])).toBe(`<w:p>${mark(FR)}${run('Scope v2', EN)}</w:p>`);
+  });
+
+  it('paragraphe vide qui ne porte que la langue de sa marque (ligne vide de Word) : modifiable, langue gardée', () => {
+    const empty = `<w:p>${mark(EN)}</w:p>`;
+    expect(kinds(empty)).toEqual(['text']);
+    expect(save(empty, [{ kind: 'text', text: 'New line', from: 0 }])).toBe(`<w:p>${mark(EN)}${run('New line')}</w:p>`);
+  });
+
+  it('attributs de la langue gardés tels quels (w:eastAsia, w:bidi)', () => {
+    const lang = '<w:lang w:val="de-DE" w:eastAsia="ja-JP" w:bidi="ar-SA"/>';
+    const para = `<w:p>${run('Umfang', lang)}</w:p>`;
+    expect(save(para, [{ kind: 'text', text: 'Umfang neu', from: 0 }])).toBe(`<w:p>${run('Umfang neu', lang)}</w:p>`);
+  });
+
+  it('titre, intertitre et champ : langue réécrite après la mise en forme (ordre du schéma)', () => {
+    const title = `<w:p><w:pPr><w:spacing w:after="240"/><w:rPr>${EN}</w:rPr></w:pPr>${run('Kick-off', `<w:b/><w:sz w:val="32"/>${EN}`)}</w:p>`;
+    expect(kinds(title)).toEqual(['title']);
+    expect(save(title, [{ kind: 'title', text: 'Kick-off', from: 0 }])).toBe(title);
+    expect(save(title, [{ kind: 'title', text: 'Kick-off meeting', from: 0 }])).toBe(title.replace('Kick-off', 'Kick-off meeting'));
+    const heading = `<w:p><w:pPr><w:spacing w:before="240" w:after="120"/></w:pPr>${run('Risks', `<w:b/><w:sz w:val="26"/>${EN}`)}</w:p>`;
+    expect(kinds(heading)).toEqual(['heading']);
+    expect(save(heading, [{ kind: 'heading', text: 'Main risks', from: 0 }])).toBe(heading.replace('Risks', 'Main risks'));
+    const field = `<w:p>${run('Owner : ', `<w:b/>${EN}`)}${run('Claire', EN)}</w:p>`;
+    expect(nativeApiBlocks(read(field).body)[0]).toMatchObject({ kind: 'field', label: 'Owner', text: 'Claire' });
+    expect(save(field, [{ kind: 'field', label: 'Owner', text: 'Marie Martin', from: 0 }])).toBe(field.replace('Claire', 'Marie Martin'));
+  });
+
+  it('paragraphe mis en forme (gras, italique) modifié par l’éditeur riche : chaque run et chaque paragraphe produit gardent la langue', () => {
+    const para = `<w:p>${mark(EN)}${run('Budget ', EN)}${run('approved', `<w:b/>${EN}`)}</w:p>`;
+    const block = nativeApiBlocks(read(para).body)[0]!;
+    expect(block).toMatchObject({ kind: 'text', spans: [{ kind: 'text', text: 'Budget ' }, { kind: 'strong', text: 'approved' }] });
+    const out = save(para, [{ kind: 'text', text: 'Budget **approved** and *signed*\n\nSecond paragraph', marks: true, from: 0 }]);
+    const paragraphs = out.match(/<w:p>.*?<\/w:p>/g)!;
+    expect(paragraphs).toHaveLength(2);
+    for (const p of paragraphs) {
+      expect(p.startsWith(`<w:p>${mark(EN)}`)).toBe(true);
+      const runs = p.match(/<w:r>.*?<\/w:r>/g)!;
+      for (const r of runs) expect(r).toContain(EN);
+    }
+    expect(out).toContain(run('approved', `<w:b/>${EN}`));
+    expect(out).toContain(run('signed', `<w:i/>${EN}`));
+  });
+
+  it('valeur reliée (contrôle pos:) en anglais : modifiable ; langue gardée dans le contrôle ; marqueur surligné avant la langue', () => {
+    const sdt = (text: string, rPr: string) =>
+      `<w:sdt><w:sdtPr><w:rPr>${EN}</w:rPr><w:alias w:val="Décision"/><w:tag w:val="pos:decision"/><w:id w:val="7"/></w:sdtPr><w:sdtContent>${run(text, rPr)}</w:sdtContent></w:sdt>`;
+    const para = `<w:p>${run('Decision : ', `<w:b/>${EN}`)}${sdt('[Valeur absente : Décision]', `<w:highlight w:val="yellow"/>${EN}`)}</w:p>`;
+    const block = nativeApiBlocks(read(para).body)[0]!;
+    expect(block).toMatchObject({ kind: 'field', label: 'Decision', links: [{ key: 'decision', missing: true }] });
+    expect(save(para, [{ kind: 'field', label: 'Decision', text: '[Valeur absente : Décision]', from: 0 }])).toBe(para);
+    expect(save(para, [{ kind: 'field', label: 'Decision', text: 'approved', from: 0 }])).toBe(`<w:p>${run('Decision : ', `<w:b/>${EN}`)}${sdt('approved', EN)}</w:p>`);
+  });
+
+  it('tableau dont les cellules portent la langue : modifiable ; cellule modifiée et ligne ajoutée gardent la langue', () => {
+    const cell = (text: string, rPr: string) => `<w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/></w:tcPr><w:p>${run(text, rPr)}</w:p></w:tc>`;
+    const table = `<w:tbl><w:tblPr><w:tblW w:w="4000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid><w:tr>${cell('Task', `<w:b/>${EN}`)}${cell('Owner', `<w:b/>${EN}`)}</w:tr><w:tr>${cell('Design', EN)}${cell('Claire', FR)}</w:tr></w:tbl>`;
+    expect(kinds(table)).toEqual(['table']);
+    expect(save(table, [{ kind: 'table', columns: ['Task', 'Owner'], rows: [{ cells: ['Design', 'Claire'], from: 0 }], from: 0 }])).toBe(table);
+    const out = save(table, [{ kind: 'table', columns: ['Task', 'Owner'], rows: [{ cells: ['Design review', 'Claire'], from: 0 }, { cells: ['Build', 'Marie Martin'] }], from: 0 }]);
+    expect(out).toContain(cell('Task', `<w:b/>${EN}`));
+    expect(out).toContain(cell('Design review', EN));
+    // Ligne nouvelle : forme (et langues) de la dernière ligne.
+    expect(out).toContain(`<w:tr>${cell('Build', EN)}${cell('Marie Martin', FR)}</w:tr>`);
+  });
+
+  it('paragraphe ajouté dans Project OS : sans langue (celle du document)', () => {
+    const para = `<w:p>${run('Scope', EN)}</w:p>`;
+    expect(save(para, [{ kind: 'keep', from: 0 }, { kind: 'text', text: 'Nouveau paragraphe' }])).toBe(`${para}<w:p>${run('Nouveau paragraphe')}</w:p>`);
+  });
+});
+
+describe('Ce qui reste verrouillé (rien n’est perdu ni deviné)', () => {
+  it('paragraphe à plusieurs langues (deux langues, ou un passage sans langue) : verrouillé, motif dit, gardé à l’octet', () => {
+    const two = `<w:p>${run('Le livrable ', FR)}${run('kick-off', EN)}</w:p>`;
+    const partial = `<w:p>${run('Le livrable ')}${run('kick-off', EN)}</w:p>`;
+    expect(kinds(two)).toEqual(['locked: plusieurs langues dans le paragraphe']);
+    expect(kinds(partial)).toEqual(['locked: plusieurs langues dans le paragraphe']);
+    expect(save(two, [{ kind: 'keep', from: 0 }])).toBe(two);
+    expect(() => save(two, [{ kind: 'text', text: 'Le livrable kick-off', from: 0 }])).toThrow(/verrouillé/);
+    // Contrôle sans langue dans un texte en anglais : plusieurs langues aussi.
+    const sdt = `<w:p>${run('Decision : ', `<w:b/>${EN}`)}<w:sdt><w:sdtPr><w:tag w:val="pos:decision"/></w:sdtPr><w:sdtContent>${run('ok', EN)}</w:sdtContent></w:sdt></w:p>`;
+    expect(kinds(sdt)).toEqual(['locked: plusieurs langues dans le paragraphe']);
+  });
+
+  it('langue avec un contenu inattendu, police ou marque de paragraphe mise en forme autrement : toujours verrouillé', () => {
+    expect(kinds(`<w:p>${run('Scope', '<w:lang w:val="en-US"><w:x/></w:lang>')}</w:p>`)).toEqual(['locked: mise en forme de caractères (police, couleur, langue, style…)']);
+    expect(kinds(`<w:p>${run('Scope', `<w:rFonts w:ascii="Arial"/>${EN}`)}</w:p>`)).toEqual(['locked: mise en forme de caractères (police, couleur, langue, style…)']);
+    expect(kinds(`<w:p><w:pPr><w:rPr><w:b/>${EN}</w:rPr></w:pPr>${run('Scope', EN)}</w:p>`)).toEqual(['locked: mise en forme de la marque de paragraphe']);
+    expect(kinds(`<w:p><w:pPr><w:rPr>${EN}${EN}</w:rPr></w:pPr>${run('Scope', EN)}</w:p>`)).toEqual(['locked: mise en forme de la marque de paragraphe']);
+  });
+
+  it('cellule d’en-tête et cellule de données : la règle de langue est la même que pour un paragraphe', () => {
+    const cell = (inner: string) => `<w:tc><w:p>${inner}</w:p></w:tc>`;
+    const table = `<w:tbl><w:tr>${cell(run('Task', `<w:b/>${EN}`))}</w:tr><w:tr>${cell(run('Le ', FR) + run('kick-off', EN))}</w:tr></w:tbl>`;
+    expect(kinds(table)).toEqual(['locked: Tableau : plusieurs langues dans le paragraphe']);
+  });
+
+  it('la langue lue est la sérialisation de l’élément d’origine (aucun attribut inventé)', () => {
+    const lang = parseXml('<w:lang w:val="en-GB" w:bidi="he-IL"/>').nodes[0]!;
+    const para = `<w:p>${run('Colour', serializeNode(lang))}</w:p>`;
+    expect(save(para, [{ kind: 'text', text: 'Colours', from: 0 }])).toContain('<w:lang w:val="en-GB" w:bidi="he-IL"/>');
+  });
+});
