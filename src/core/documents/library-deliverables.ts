@@ -42,10 +42,21 @@
  * confirmer : alias de la liste existante, modèle inchangé (version 1) ; sans type réserve, tableau à remplir comme avant.
  * L'alias passe avant la liaison par le nom (une méthode qui aurait aussi un type « Réserves suivies » voit la liste reliée au type
  * réserve de son bloc qualité). Relance 1 (R2) : si une colonne ne se relie pas au type réserve, tableau à remplir, jamais un arrêt.
+ *
+ * Mandat D-288, tranche x-e (EXT-E3, étape x-e-run) : **dossier d'exploitation** (`generique.dossier_exploitation`, version 1),
+ * modèle neutre ajouté à la fin, proposé par « Créer ce livrable » (`PROJECT_DELIVERABLES`, `HANDOVER_DELIVERABLE`). Il n'emploie
+ * que les liaisons existantes : liaison par le nom (service, responsable du service, chef de projet, date de mise en service quand
+ * la méthode les a), alias `reserves_suivies` (type réserve, D-294), repli « à rédiger » de Doc-B3 (contacts, exploitation,
+ * sauvegardes, reprise, remise ; pièces à remettre en tableau à remplir). Liste `actions_en_cours` (Réf., Intitulé, Responsable,
+ * Échéance, Statut) : alias vers le type d'action que « Suivre ces réserves » emploie (`followTypes`, règle unique), filtre
+ * « ouverts » (choix de la session, à confirmer) ; les actions qui lèvent une réserve y figurent (« Lever la réserve : … »), avec
+ * leur responsable et leur échéance. Méthode sans réserve suivie, ou colonne qui ne se relie pas : tableau à remplir. L'accusé du
+ * support n'est pas un emplacement : c'est un visa reçu daté (D-301) inscrit sur la version remise (« Fiche et statut », « Visas »).
  */
-import type { Binding, ListColumnBinding, TemplateSlot } from '../contracts/api/documents';
+import type { Binding, ListColumnBinding, ListFilter, TemplateSlot } from '../contracts/api/documents';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { resolveQualityConfig } from '../quality/config';
+import { followTypes } from '../quality/reserve-follow';
 import { autoBind } from './auto-bindings';
 import type { LibraryTemplate } from './library';
 import { FILL_LIST, isRedactionSource, itemColumnOptions, redactionLabel, sourceCatalog } from './sources';
@@ -258,6 +269,39 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
       ...VISAS,
     ],
   },
+  {
+    key: 'generique.dossier_exploitation',
+    version: 1,
+    name: 'Dossier d’exploitation (modèle générique)',
+    description: 'Dossier remis au support : service remis, contacts, exploitation courante, réserves suivies, actions en cours avec leur responsable et leur échéance, pièces à remettre. L’accusé du support s’inscrit comme visa reçu daté sur la version remise.',
+    blocks: [
+      { kind: 'title', text: 'Dossier d’exploitation — {{nom}}' },
+      { kind: 'field', label: 'Code', text: '{{code}}' },
+      { kind: 'field', label: 'Chef de projet', text: '{{chef_projet}}' },
+      { kind: 'field', label: 'Date', text: '{{date}}' },
+      { kind: 'heading', text: 'Service remis' },
+      { kind: 'text', text: '{{service}}' },
+      { kind: 'field', label: 'Mise en service', text: '{{date_mise_en_service}}' },
+      { kind: 'heading', text: 'Contacts' },
+      { kind: 'field', label: 'Responsable du service', text: '{{responsable_service}}' },
+      { kind: 'text', text: '{{contacts}}' },
+      { kind: 'heading', text: 'Exploitation courante' },
+      { kind: 'text', text: '{{exploitation}}' },
+      { kind: 'field', label: 'Supervision', text: '{{supervision}}' },
+      { kind: 'field', label: 'Sauvegardes', text: '{{sauvegardes}}' },
+      { kind: 'field', label: 'Reprise après incident', text: '{{reprise}}' },
+      { kind: 'heading', text: 'Réserves suivies' },
+      { kind: 'table', list: 'reserves_suivies', columns: SHORT_COLUMNS },
+      { kind: 'heading', text: 'Actions en cours, dont la levée des réserves' },
+      { kind: 'table', list: 'actions_en_cours', columns: ELEMENT_COLUMNS },
+      { kind: 'heading', text: 'Pièces à remettre' },
+      { kind: 'table', list: 'pieces_a_remettre', columns: [{ header: 'Pièce', column: 'piece' }, { header: 'Emplacement', column: 'emplacement' }, { header: 'Remarque', column: 'remarque' }] },
+      { kind: 'heading', text: 'Remise au support' },
+      { kind: 'field', label: 'Remis à', text: '{{remis_a}}' },
+      { kind: 'field', label: 'Date de remise', text: '{{date_remise}}' },
+      { kind: 'text', text: 'L’accusé de réception du support est inscrit dans Project OS comme visa reçu daté sur la version remise de ce dossier.' },
+    ],
+  },
 ];
 
 /* ------------------------------------------------------------------ « Créer ce livrable » (Doc-B2) */
@@ -270,7 +314,12 @@ export const PROJECT_DELIVERABLES: readonly { key: string; label: string; summar
   { key: 'generique.note_cadrage', label: 'Note de cadrage', summary: 'Contexte, besoin et objectifs, périmètre, parties prenantes, contraintes, risques initiaux, jalons, moyens, décisions attendues, critères de réussite.' },
   { key: 'generique.releve_decisions', label: 'Relevé de décisions', summary: 'Toutes les décisions du projet : référence, intitulé, décideur, date et statut.' },
   { key: 'generique.pv_mep', label: 'Procès-verbal de mise en production', summary: 'Fenêtre, mises en production et changements, retour arrière, réserves ; décision go/no-go, date et signataires saisis par une personne.' },
+  // x-e (EXT-E3) : à la fin, les trois premiers inchangés.
+  { key: 'generique.dossier_exploitation', label: 'Dossier d’exploitation', summary: 'Remis au support : service, contacts, exploitation courante, réserves suivies, actions en cours avec responsable et échéance, pièces à remettre ; accusé inscrit comme visa reçu daté.' },
 ];
+
+/** Dossier d'exploitation (x-e) : livrable dont l'accusé du support s'inscrit comme visa reçu daté (D-301) sur la version remise. */
+export const HANDOVER_DELIVERABLE = 'generique.dossier_exploitation';
 
 /**
  * Emplacements saisis par une personne (procès-verbaux) : jamais reliés seuls à une donnée du projet ni de la génération.
@@ -284,7 +333,15 @@ export const HUMAN_SLOTS: readonly string[] = ['decision', 'date_decision', 'sig
  */
 const LIST_ALIASES: Readonly<Record<string, (def: MethodDefinition) => string | undefined>> = {
   reserves_suivies: (def) => resolveQualityConfig(def).config?.reserves?.typeKey,
+  // x-e : type d'action de « Suivre ces réserves » (règle unique `followTypes`), seulement si la méthode suit des réserves.
+  actions_en_cours: (def) => {
+    const f = followTypes(def);
+    return f.ok ? f.actionTypes[0]?.key : undefined;
+  },
 };
+
+/** Filtre d'une liste proposée (x-e) : « ouverts » pour les actions en cours ; « tous » pour les autres, comme avant. */
+const LIST_FILTERS: Readonly<Record<string, ListFilter>> = { actions_en_cours: 'open' };
 
 export interface DeliverableProposal {
   /** Correspondances existantes (inchangées), puis les liens proposés. */
@@ -403,7 +460,7 @@ export function proposeDeliverableBindings(
       const found = cols.linked.find((x) => x.slot === c)!;
       return { column: c, source: found.source, label: found.label };
     });
-    bindings.push({ slot: s.slot, kind: 'list', typeKey: option.typeKey, label: option.label, filter: 'all', columns });
+    bindings.push({ slot: s.slot, kind: 'list', typeKey: option.typeKey, label: option.label, filter: LIST_FILTERS[s.slot] ?? 'all', columns });
     linked.push(s.slot);
   }
   // Ordre de lecture du modèle (le service rend les emplacements par ordre alphabétique) ; sinon l'ordre reçu.
