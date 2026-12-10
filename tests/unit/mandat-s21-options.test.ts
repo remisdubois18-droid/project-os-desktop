@@ -120,9 +120,25 @@ describe('données manquantes dites', () => {
     const p = compareOptions(input(option({ id: 'c6', delay: v(3), cost: EMPTY, approver: { kind: 'not_covered' } }), B)).options[0];
     expect(p.missing).toEqual(['no_affected', 'cost_unrated', 'approver']);
     const q = compareOptions(input(option({ id: 'c7', delay: UNSET, cost: v(500), approver: { kind: 'unread' } }), B, { budget: { lineTypes: 0, envelopeField: null, envelopeValue: undefined, canRaise: false } })).options[0];
-    expect(q.missing).toEqual(['delay_unset', 'no_line_type', 'approver']);
+    expect(q.missing).toEqual(['delay_unset', 'no_line_type', 'approver_unread']);
+    // Budget qui ne suit pas le prévu : comme l'aperçu seul (`budgetPreviewOf` rend `null`), l'enveloppe ne bouge pas.
+    expect(q.budget).toEqual({ kind: 'raise', amount: 500, lineTypes: 0, envelope: { kind: 'nothing' } });
     const r = compareOptions(input(option({ id: 'c8', delay: v(1.5), affected: ['recette'] }), B)).options[0];
     expect(r.missing).toEqual(['delay_not_integer']);
+  });
+
+  it('dépendances en boucle : planning non calculé, dit dans ce qui manque', () => {
+    const loop: ShiftLink[] = [...LINKS, { pred: 'mes', succ: 'recette' }];
+    const o = compareOptions(input(A, B, { links: loop })).options[0];
+    expect(o.plan.status).toBe('cycle');
+    expect(o.missing).toEqual(['plan_refused']);
+  });
+
+  it('élément repoussé sur un jour travaillé de sa personne seule : la fin change même à 0 jour de l’équipe', () => {
+    const samedi = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5, 6], holidays: () => [] });
+    const tasks: ShiftTask[] = [{ id: 'recette', start: '2031-10-17', end: '2031-10-17', milestone: false, category: 'todo', calendar: samedi }];
+    const o = compareOptions(input(option({ id: 'c9', delay: v(1), affected: ['recette'] }), B, { tasks, links: [], projectItemIds: new Set(['recette']) })).options[0];
+    expect(o.end).toEqual({ before: '2031-10-17', after: '2031-10-18', days: 0 });
   });
 
   it('jours de l’équipe non lus : le planning ne se calcule pas et c’est dit', () => {
