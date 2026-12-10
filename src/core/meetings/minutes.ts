@@ -45,7 +45,18 @@ export interface MinutesInput {
   mode?: MinutesMode | undefined;
   /** Texte parlé retenu (mode « transcription » seulement) ; absent : aucun texte parlé. */
   spoken?: SpokenSource | undefined;
+  /**
+   * Mandat D-288, ti-invitation (TI-5) : vrai pour une séance tenue dans l'outil d'un tiers (modalité « À distance »). Sans texte
+   * parlé repris, le compte rendu porte alors la mention « séance sans source orale ». Absent : comme avant.
+   */
+  withoutSpokenSource?: boolean | undefined;
 }
+
+/** Section réservée de la mention « séance sans source orale » (TI-5). */
+export const NO_SPOKEN_SOURCE_KEY = '_sans_source_orale';
+export const NO_SPOKEN_SOURCE_TITLE = 'Source du compte rendu';
+export const NO_SPOKEN_SOURCE_MENTION =
+  'Séance sans source orale : la réunion s’est tenue dans l’outil d’un tiers et aucun enregistrement ni aucune transcription n’a été repris. Ce compte rendu est établi d’après les notes prises pendant la séance.';
 
 /** Mention des propositions faites par un assistant : jamais la citation technique qui les accompagne. */
 const ASSISTANT_MENTION = 'proposée par un assistant';
@@ -222,6 +233,7 @@ export function buildMinutes(input: MinutesInput): MinutesSection[] {
     const body = reservedSpokenBody(input, spoken);
     if (body) reserved.push({ key: SPOKEN_SECTION_KEY, kind: 'free', title: SPOKEN_SECTION_TITLE, body });
   }
+  if (input.withoutSpokenSource && !spoken) reserved.push({ key: NO_SPOKEN_SOURCE_KEY, kind: 'free', title: NO_SPOKEN_SOURCE_TITLE, body: NO_SPOKEN_SOURCE_MENTION });
   if (input.mode === 'ia') reserved.push({ key: AI_SUMMARY_SECTION_KEY, kind: 'free', title: AI_SUMMARY_SECTION_TITLE, body: '' });
   if (!reserved.length) return sections;
   // Après la section « faits » quand elle existe, à la fin sinon.

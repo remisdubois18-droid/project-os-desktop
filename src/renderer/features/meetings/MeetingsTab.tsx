@@ -28,7 +28,8 @@ import { MeetingView } from './MeetingView';
 import { takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { AccessFields, accessLinkProblem } from './BeforeSession';
+import { AccessFields, accessLinkProblem, PlatformLine } from './BeforeSession';
+import { INVITATION_MAX_BYTES, INVITATION_REFUSALS, invitationTimeSentence, MEETING_PLATFORM_LABELS, readInvitation, type MeetingInvitation } from '../../../core/meetings/invitation';
 import { prefillFromReport, prefillSentence, requestSeanceReport } from './PreparationPanel';
 
 /* ------------------------------------------------------------------ Réunion de comité depuis un point (seance-points) */
@@ -243,6 +244,75 @@ function plannedPhaseLabel(def: MethodDefinition, item: StarterItemDef): string 
   return `étape « ${def.phases.find((p) => p.key === item.phase)?.label ?? item.phase} »`;
 }
 
+/* ------------------------------------------------------------------ Invitation d'un partenaire (mandat D-288, ti-invitation, TI-0) */
+
+export const INVITATION_TEXTS = {
+  button: 'Importer une invitation (.ics)…',
+  hint: 'Invitation reçue d’un partenaire (Teams, Zoom, Meet ou autre) : titre, date, heure et lien sont repris ci-dessous, à vérifier avant de planifier. Rien n’est écrit chez le partenaire.',
+} as const;
+
+/** Résumé d'une invitation lue, dit dans le dialogue. */
+export function invitationSummary(inv: MeetingInvitation): string {
+  const when = [formatDateFr(inv.date), inv.time ? `à ${inv.time}${inv.timeZone ? ` (fuseau ${inv.timeZone})` : ''}` : 'journée entière'].join(' ');
+  const where = inv.platform ? `plateforme : ${MEETING_PLATFORM_LABELS[inv.platform]}` : 'aucun lien d’accès';
+  return `Invitation lue : « ${inv.title || 'sans titre'} », le ${when} ; ${where}. Vérifiez puis cliquez sur « Planifier ».`;
+}
+
+/**
+ * Lecture d'un fichier `.ics` choisi par la personne (fenêtre du système) : taille contrôlée avant lecture, puis règle pure
+ * `readInvitation`. Refus : dit, rien n'est changé dans le dialogue.
+ */
+export async function readInvitationFile(file: Pick<File, 'size' | 'text'>): Promise<ReturnType<typeof readInvitation>> {
+  if (file.size > INVITATION_MAX_BYTES) return { ok: false, refusal: INVITATION_REFUSALS.tooLarge };
+  let text: string;
+  try {
+    text = await file.text();
+  } catch {
+    return { ok: false, refusal: INVITATION_REFUSALS.notCalendar };
+  }
+  return readInvitation(text, file.size);
+}
+
+function InvitationImport({ onRead, invitation, refusal }: { onRead: (file: File) => void; invitation: MeetingInvitation | null; refusal: string | null }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="meetings-invitation" data-invitation>
+      <Button size="sm" onClick={() => input.current?.click()} data-invitation-import>
+        {INVITATION_TEXTS.button}
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        accept=".ics,text/calendar"
+        hidden
+        aria-label="Fichier d’invitation (.ics)"
+        data-invitation-file
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) onRead(file);
+        }}
+      />
+      <p className="small muted">{INVITATION_TEXTS.hint}</p>
+      {refusal && (
+        <p className="small before-session-problem" role="alert" data-invitation-refusal>
+          {refusal}
+        </p>
+      )}
+      {invitation && (
+        <div role="status" data-invitation-summary>
+          <p className="small">{invitationSummary(invitation)}</p>
+          {invitation.problems.map((p) => (
+            <p key={p} className="small muted">
+              {p}
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectContext; meetings: readonly MeetingSummary[]; onClose: () => void; onScheduled: (id: string) => void }) {
   const def = ctx.method.definition;
   const objectTypes = typesWithTrait(def, 'meeting');
@@ -259,6 +329,9 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const [accessLink, setAccessLink] = useState('');
   const linkProblem = accessLinkProblem(accessLink);
   const access = { ...(modality ? { modality } : {}), ...(accessLink.trim() ? { accessLink: accessLink.trim() } : {}) };
+  /** Mandat D-288, ti-invitation (TI-0) : invitation lue (titre, date, heure, lien, plateforme), ou refus dit. */
+  const [invitation, setInvitation] = useState<MeetingInvitation | null>(null);
+  const [invitationRefusal, setInvitationRefusal] = useState<string | null>(null);
   const [missing, setMissing] = useState<Set<string>>(new Set());
   /** Envoi en cours, lu sans attendre le rendu suivant : un second clic dans le même instant ne relance rien. */
   const sending = useRef(false);
@@ -291,6 +364,29 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
     setMeetingType(item.meetingType ?? '');
   };
 
+  const importInvitation = async (file: File) => {
+    const r = await readInvitationFile(file);
+    if (!r.ok) {
+      setInvitationRefusal(r.refusal);
+      return;
+    }
+    const inv = r.invitation;
+    setInvitationRefusal(null);
+    setInvitation(inv);
+    // Une invitation crée une réunion libre : la réunion prévue éventuellement choisie est quittée.
+    chooseStarter('');
+    setTitle(inv.title);
+    setDate(inv.date);
+    if (inv.accessLink) {
+      setModality('remote');
+      setAccessLink(inv.accessLink);
+    }
+  };
+  // Heure de l'invitation reprise dans la description de la réunion (aucun champ d'heure dans la fiche), si le type en a une.
+  const descriptionKey = objectType?.roles?.description;
+  const timeSentence = invitation ? invitationTimeSentence(invitation) : null;
+  const invitationFields = !starter && descriptionKey && timeSentence ? { fields: { [descriptionKey]: timeSentence } } : {};
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (sending.current || linkProblem) return;
@@ -305,6 +401,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
             ...(objectType?.roles?.date && date ? { date } : {}),
             ...(meetingType ? { meetingType } : {}),
             ...access,
+            ...invitationFields,
           }),
         (d) => `Réunion planifiée : ${d.meeting.ref}`,
       );
@@ -347,6 +444,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           La configuration des réunions de la méthode est invalide : la configuration par défaut est utilisée.
         </div>
       )}
+      <InvitationImport onRead={(f) => void importInvitation(f)} invitation={invitation} refusal={invitationRefusal} />
       <form id="meetings-schedule" onSubmit={submit}>
         {options.length > 0 && (
           <FormField
@@ -398,6 +496,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           </select>
         </FormField>
         <AccessFields idPrefix="meetings-schedule" modality={modality} link={accessLink} onModality={setModality} onLink={setAccessLink} problem={linkProblem} />
+        {!linkProblem && accessLink.trim() && <PlatformLine link={accessLink} />}
         {toAsk.map((f) => (
           <FormField key={f.key} label={f.label} htmlFor={`meetings-ask-${f.key}`} required error={missing.has(f.key) ? 'Obligatoire.' : undefined}>
             <FieldInput def={f} id={`meetings-ask-${f.key}`} value={asked[f.key]} aria-invalid={missing.has(f.key) ? true : undefined} onChange={(v) => setAsked({ ...asked, [f.key]: v })} />

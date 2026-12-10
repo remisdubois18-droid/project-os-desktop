@@ -134,6 +134,16 @@ export interface ParsedEvent {
   lastModified: string | null;
   /** Règle de récurrence présente : seule la première occurrence est lue (limite écrite). */
   recurring: boolean;
+  /**
+   * Champs de lien d'une invitation (mandat D-288, ti-invitation, TI-0 : ajout seul), présents seulement s'ils sont écrits :
+   * `URL` (adresse brute, non jugée), `LOCATION` (texte déséchappé), `CONFERENCE` (adresses, RFC 7986, dans l'ordre),
+   * `X-MICROSOFT-SKYPETEAMSMEETINGURL` (lien Teams d'Outlook). Aucun n'est jamais suivi ni ouvert par le lecteur : le jugement
+   * du lien revient à la règle unique des liens (`meetingAccessLink`).
+   */
+  url?: string;
+  location?: string;
+  conference?: string[];
+  teamsMeetingUrl?: string;
 }
 
 export interface IcsParseResult {
@@ -332,6 +342,18 @@ export function parseIcs(text: string): IcsParseResult {
         break;
       case 'LAST-MODIFIED':
         cur.lastModified = parseStamp(l.value);
+        break;
+      case 'URL':
+        cur.url = l.value.trim();
+        break;
+      case 'LOCATION':
+        cur.location = unescapeText(l.value).trim();
+        break;
+      case 'CONFERENCE':
+        cur.conference = [...(cur.conference ?? []), l.value.trim()];
+        break;
+      case 'X-MICROSOFT-SKYPETEAMSMEETINGURL':
+        cur.teamsMeetingUrl = l.value.trim();
         break;
       case 'RRULE':
       case 'RDATE':
