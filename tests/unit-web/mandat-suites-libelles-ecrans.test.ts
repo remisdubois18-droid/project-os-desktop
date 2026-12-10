@@ -14,7 +14,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { decisionOrigin } from '../../src/core/quality/reserve-follow';
 import { VISAS_CLOSE, VISAS_WITHDRAW } from '../../src/renderer/features/docreviews/visa-model';
-import { RELATED_DECISION_HINT, RELATED_TITLE, RELATED_UNREAD, RelatedItemsView, relatedOf } from '../../src/renderer/features/projects/ItemEditor';
+import { RELATED_CLOSURE_HINT, RELATED_DECISION_HINT, RELATED_TITLE, RELATED_UNREAD, RelatedItemsView, relatedOf } from '../../src/renderer/features/projects/ItemEditor';
 import { item, link } from '../fixtures/bao14/items';
 
 const def = phasesMethod as MethodDefinition;
@@ -34,7 +34,7 @@ describe('suites-libelles, point 4 — « Éléments reliés » sur la fiche', (
   it('fiche de l’action : la réserve reliée (statut compris) et sa décision d’origine ; l’élément hors de la vue n’est pas nommé', () => {
     const r = relatedOf(a1, links, [a1, rs1], def, [autre, decision]);
     expect(r.entries.map((e) => [e.typeLabel, e.item.ref, e.stateLabel])).toEqual([['Réserve', 'RS-1', 'Bloquante']]);
-    expect(r.decisions).toEqual([{ id: 'd1', text: expect.stringMatching(/^« Validé avec réserves » du \d\d\/12\/2026 \(Claire Martin\), /) }]);
+    expect(r.decisions).toEqual([{ id: 'd1', closure: false, text: expect.stringMatching(/^« Validé avec réserves » du \d\d\/12\/2026 \(Claire Martin\), /) }]);
     const out = html({ ...r, failed: false, onOpen: () => {}, onShowDecisions: () => {} });
     expect(out).toContain(`<h3>${RELATED_TITLE}</h3>`);
     expect(out).toContain('Réserve : <button type="button" class="link-button">RS-1 « Délai de bascule trop court »</button> (Bloquante)');
@@ -50,6 +50,15 @@ describe('suites-libelles, point 4 — « Éléments reliés » sur la fiche', (
     const out = html({ ...r, failed: false, onOpen: () => {} });
     expect(out).toContain('Action : <button type="button" class="link-button">A-1 « Lever la réserve : délai de bascule »</button>');
     expect(out).toContain(`(${RELATED_DECISION_HINT})`);
+    expect(RELATED_DECISION_HINT).toContain('« Étapes et jalons »');
+  });
+
+  it('réserve née d’une clôture « avec réserves » : l’aide nomme la fiche du projet', () => {
+    const cloture: MilestoneDecision = { ...decision, id: 'd3', phaseKey: null, pointKey: null };
+    const rs = item('r3', 'reserve', 'ouverte', { description: decisionOrigin(cloture, 'clôture du projet') }, { ref: 'RS-3', title: 'Archiver' });
+    const r = relatedOf(rs, [], [rs], def, [cloture]);
+    expect(r.decisions.map((d) => d.closure)).toEqual([true]);
+    expect(html({ ...r, failed: false })).toContain(`(${RELATED_CLOSURE_HINT})`);
   });
 
   it('aucun élément relié : aucune section ; panne de lecture des liens : la phrase, sans liste', () => {

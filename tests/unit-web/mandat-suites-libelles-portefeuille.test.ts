@@ -49,6 +49,7 @@ describe('suites-libelles, point 5 — phrase du portefeuille quand les édition
     expect(editionsUnreadText(['Alpha', 'Beta'])).toContain('pour Alpha, Beta : ');
     expect(editionsUnreadText(['Alpha', 'Beta'])).toContain('de ces projets.');
     expect(editionsUnreadText(['Alpha', 'Beta'])).not.toContain('(s)');
+    expect(editionsUnreadText(['A', 'B', 'C', 'D', 'E', 'F', 'G'])).toContain('pour A, B, C, D, E et 2 autres projets : ');
   });
 
   it('écran : la phrase nomme le projet sous les synthèses ; aucune phrase quand tout est lu ou pendant la lecture des droits', () => {

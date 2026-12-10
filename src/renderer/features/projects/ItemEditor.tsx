@@ -51,7 +51,9 @@ import { itemFieldMarks } from '../registry';
  */
 export const RELATED_TITLE = 'Éléments reliés';
 export const RELATED_UNREAD = 'Les éléments reliés n’ont pas pu être lus. Rouvrez la fiche pour réessayer.';
-export const RELATED_DECISION_HINT = 'onglet « Étapes », historique des décisions';
+export const RELATED_DECISION_HINT = 'onglet « Étapes et jalons », historique des décisions';
+/** Décision de clôture : son historique est dans la fiche du projet. */
+export const RELATED_CLOSURE_HINT = 'onglet « Fiche projet », clôture du projet';
 
 export interface RelatedEntry {
   item: Item;
@@ -61,6 +63,8 @@ export interface RelatedEntry {
 export interface RelatedDecision {
   id: string;
   text: string;
+  /** Décision de clôture (`phaseKey` nul) : l'aide nomme la fiche du projet. */
+  closure: boolean;
 }
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -88,7 +92,7 @@ export function relatedOf(item: Item, links: readonly Link[], items: readonly It
     ? []
     : decisions
         .filter((d) => d.kind === FOLLOWED_KIND && followedFrom(def, d, items).some((f) => reserves.has(f.item.id)))
-        .map((d) => ({ id: d.id, text: `« ${RESERVES_DECISION_LABEL} » du ${dateFr(d.decidedAt)} (${d.decidedBy}), ${decisionPlace(def, d)}` }));
+        .map((d) => ({ id: d.id, text: `« ${RESERVES_DECISION_LABEL} » du ${dateFr(d.decidedAt)} (${d.decidedBy}), ${decisionPlace(def, d)}`, closure: d.phaseKey === null }));
   return { entries, decisions: found };
 }
 
@@ -124,7 +128,7 @@ export function RelatedItemsView(p: { entries: RelatedEntry[]; decisions: Relate
                 </button>
               ) : (
                 <>
-                  {d.text} ({RELATED_DECISION_HINT})
+                  {d.text} ({d.closure ? RELATED_CLOSURE_HINT : RELATED_DECISION_HINT})
                 </>
               )}
             </li>
