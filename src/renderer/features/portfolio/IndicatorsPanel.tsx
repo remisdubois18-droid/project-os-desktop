@@ -290,6 +290,20 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
   );
 }
 
+/* ------------------------------------------------------------------ Éditions des points non lues (tranche suites-libelles) */
+
+/**
+ * Suite de l3-5c (mandat D-288, tranche suites-libelles, relance 1 R5 ; D-291 Q26) : le service du portefeuille dit dans `rules` quand
+ * les éditions diffusées des points n'ont pas été lues (module des points absent, droit refusé, vérification en échec) ; rien n'est
+ * alors retiré de l'avancement. Ces phrases commencent par `EDITIONS_NOTE_PREFIX` (même début que les phrases du service, figé par
+ * l'essai d'intégration) : l'écran les montre sous les synthèses, hors du repli « Règles de calcul ». Aucune règle de droit à l'écran.
+ */
+export const EDITIONS_NOTE_PREFIX = 'Les éditions diffusées des points ';
+
+export function editionNotesOf(rules: readonly string[]): { notes: string[]; others: string[] } {
+  return { notes: rules.filter((r) => r.startsWith(EDITIONS_NOTE_PREFIX)), others: rules.filter((r) => !r.startsWith(EDITIONS_NOTE_PREFIX)) };
+}
+
 export function IndicatorsPanel({
   data,
   initialQuery = '',
@@ -316,6 +330,7 @@ export function IndicatorsPanel({
   const weather = usePortfolioWeather(shown.map((r) => r.projectId));
   const filtering = query.trim() !== '' || filters.size > 0;
   const nameOf = (id: string) => data.rows.find((r) => r.projectId === id)?.name ?? id;
+  const editionNotes = editionNotesOf(data.rules);
   const toggle = (key: PriorityFilter) =>
     setFilters((s) => {
       const next = new Set(s);
@@ -447,13 +462,18 @@ export function IndicatorsPanel({
             </div>
           ))}
         </div>
+        {editionNotes.notes.map((n) => (
+          <p key={n} className="small" role="note" data-portfolio="editions-non-lues">
+            {n}
+          </p>
+        ))}
       </section>
       {data.excluded.count > 0 && (
         <p className="muted small">
           {plural(data.excluded.count, 'projet clôturé ou archivé exclu', 'projets clôturés ou archivés exclus')} par le filtre.
         </p>
       )}
-      <Rules rules={data.rules} />
+      <Rules rules={editionNotes.others} />
     </div>
   );
 }

@@ -46,7 +46,10 @@ portefeuille (actifs, ou actifs + clôturés et archivés si la case « Inclure 
 cochée — le périmètre est écrit au-dessus des totaux ; la recherche et les filtres d’affichage ne modifient pas ces
 valeurs). La règle de calcul de chaque synthèse est repliée sous « Comment est-ce calculé ? ». Dans la liste des
 projets, la carte d’un projet indique le nombre d’éléments en retard, si votre compte peut lire le portefeuille. Un
-indicateur sans objet est marqué « Non applicable », avec l’explication.
+indicateur sans objet est marqué « Non applicable », avec l’explication. Quand les points d’avancement d’un projet ne
+sont pas lus (en équipe, votre compte ne lit pas ses points ; ou la vérification de ce droit a échoué), une phrase sous
+les synthèses le dit : les éditions diffusées de ses points restent alors comptées dans l’« Avancement global » et dans
+l’avancement de ce projet.
 
 ![Portefeuille](images/f02-portefeuille.webp)
 
