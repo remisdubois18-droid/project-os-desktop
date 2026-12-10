@@ -31,7 +31,7 @@
  *   la version rangée est relue (`documents.readDiagram`), dessinée par le SVG **du noyau** (`diagramSvg`, le même que l'export
  *   PNG de `features/diagrams/png-export.ts`) et ouverte comme une image par la visionneuse de séance (`DeckSession.openImage`).
  * - L2bis-E1 : la pièce présentée garde aussi son nom et son empreinte (`presentedPiece`) pour la provenance d'un élément saisi
- *   pendant la projection (« Saisir un élément… », `presentedNote`) ; `presentedNow` garde la forme envoyée à « Proposer… ».
+ *   pendant la projection (« Saisir un élément… », note écrite par `pieceText` de `ReviewPanel.tsx`) ; `presentedNow` garde la forme envoyée à « Proposer… ».
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Attachment } from '../../../core/contracts/api/meetings';
@@ -99,13 +99,6 @@ export function rememberPresented(meetingId: string, shown: { id: string; fileNa
   else presentedByMeeting.delete(meetingId);
 }
 
-/**
- * Provenance d'un élément saisi pendant la projection (seance-points, L2bis-E1) : mêmes mots que la vue « Version présentée » des
- * propositions (B-4) — pièce, diapositive, empreinte courte.
- */
-export function presentedNote(p: PresentedPiece): string {
-  return `Saisi pendant la projection de « ${p.fileName} »${p.slide ? `, diapositive ${p.slide}` : ''}${p.sha256 ? ` — empreinte ${p.sha256.slice(0, 12)}` : ''}.`;
-}
 
 /** Libellés des effets non restitués (L2bis-D10). */
 const EFFECT_LABELS: Record<SlideEffectKind, string> = { transition: 'transition', animation: 'animation', video: 'vidéo', audio: 'son' };

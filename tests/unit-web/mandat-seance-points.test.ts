@@ -231,8 +231,8 @@ describe('L2bis-E1 : élément saisi pendant une projection', () => {
     expect(slides.presentedPiece('m9')).toBeNull();
   });
 
-  it('phrase de provenance : pièce, diapositive, empreinte courte', () => {
-    expect(slides.presentedNote({ attachmentId: 'att1', slide: 3, fileName: 'v2-support.pdf', sha256: piece.sha256 })).toBe('Saisi pendant la projection de « v2-support.pdf », diapositive 3 — empreinte abcdef012345.');
+  it('phrase de provenance : règle pieceText, pièce (sa version dans son nom) et diapositive, sans empreinte (elle entre au compte rendu)', () => {
+    expect(quick.presentedNote({ attachmentId: 'att1', slide: 3, fileName: 'v2-support.pdf', sha256: piece.sha256 })).toBe('Saisi pendant « v2-support.pdf », diapositive 3.');
   });
 
   it('élément créé, inscrit à l’ordre du jour, puis sa provenance posée sur son point ; sans projection : aucune note', async () => {
@@ -250,7 +250,7 @@ describe('L2bis-E1 : élément saisi pendant une projection', () => {
     const out = await quick.createQuickObject({ projectId: 'p1', meetingId: 'm1', typeKey: 'action', title: 'Tester', fields: {}, presented }, progress, ask as never);
     expect(out.item.ref).toBe('A-3');
     expect(log.map(([m]) => m)).toEqual(['items.create', 'meetings.addAgendaPoint', 'meetings.updateAgendaPoint']);
-    expect(log[2]![1]).toEqual({ id: 'pt1', notes: 'Saisi pendant la projection de « v2-support.pdf », diapositive 2 — empreinte abcdef012345.' });
+    expect(log[2]![1]).toEqual({ id: 'pt1', notes: 'Saisi pendant « v2-support.pdf », diapositive 2.' });
     const log2: Array<[string, unknown]> = [];
     await quick.createQuickObject({ projectId: 'p1', meetingId: 'm1', typeKey: 'action', title: 'Tester', fields: {}, presented: null }, {}, fakeAsk({ 'items.create': () => ({ id: 'i2' }), 'meetings.addAgendaPoint': () => ({ id: 'pt2' }) }, log2) as never);
     expect(log2.map(([m]) => m)).toEqual(['items.create', 'meetings.addAgendaPoint']);
