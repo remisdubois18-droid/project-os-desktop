@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { noteMethod, NOTE_METHOD_KEY } from '../fixtures/documents/method';
-import { EN, englishBody, mark, MIXED, run } from '../fixtures/documents/word-langue';
+import { EN, englishBody, mark, MIXED, run, runsOf } from '../fixtures/documents/word-langue';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -95,7 +95,7 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   expect(xml2).toContain(`<w:p>${mark}${run('Next meeting in February.', EN)}</w:p>`);
   expect(xml2).toContain(`<w:p>${mark}${run('Claire', EN)}</w:p>`);
   expect(xml2).toContain(MIXED);
-  expect((xml2.match(/<w:r>.*?<\/w:r>/g) ?? []).filter((r) => !r.includes('<w:lang '))).toEqual([]);
+  expect(runsOf(xml2).filter((r) => !r.includes('<w:lang '))).toEqual([]);
   expect(sha(doc1.versions[0]!.absolutePath)).toBe(v1Sha);
 
   // 3. Panne : version concurrente arrivée pendant la saisie.

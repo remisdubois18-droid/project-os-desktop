@@ -103,6 +103,8 @@ export interface NativeSegment {
   marker: boolean;
   /** Identifiant du contrôle de contenu (`w:id`, posé par la génération) : recopié tel quel à la réécriture (relecture R2). */
   id?: string;
+  /** Langue notée dans les propriétés du contrôle (`w:sdtPr/w:rPr/w:lang`, sérialisée), recopiée telle quelle (tranche word-langue). */
+  controlLang?: string;
 }
 
 /** Passage d'un paragraphe libre mis en forme (une seule mise en forme par passage). */
@@ -160,8 +162,8 @@ function withHighlight(rPr: string): string {
 
 /**
  * Morceaux d'un paragraphe : texte fixe en runs, valeur reliée dans son contrôle de contenu (même forme que la génération).
- * `lang` : élément `w:lang` ajouté en fin des propriétés de chaque run et de chaque contrôle (sa place dans l'ordre du schéma,
- * après la taille, le surlignage et le soulignement).
+ * `lang` : élément `w:lang` ajouté en fin des propriétés de chaque run (sa place dans l'ordre du schéma, après la taille, le
+ * surlignage et le soulignement) ; un contrôle garde la sienne (`controlLang`), Word ne la tenant pas toujours à jour.
  */
 export function nativeSegmentsXml(segments: readonly NativeSegment[], rPr: string, lang: string | null = null): string {
   const l = lang ?? '';
@@ -169,7 +171,7 @@ export function nativeSegmentsXml(segments: readonly NativeSegment[], rPr: strin
     .map((s) => {
       if (s.tag === null) return s.text ? textRuns(s.text, rPr + l) : '';
       const props = (s.marker ? withHighlight(rPr) : rPr) + l;
-      const ctl = rPr + l;
+      const ctl = rPr + (s.controlLang ?? '');
       const sdtPr = `${ctl ? `<w:rPr>${ctl}</w:rPr>` : ''}${s.alias !== null ? `<w:alias w:val="${escapeXml(s.alias.slice(0, 250))}"/>` : ''}<w:tag w:val="${escapeXml(s.tag)}"/>${s.id !== undefined ? `<w:id w:val="${escapeXml(s.id)}"/>` : ''}`;
       return `<w:sdt><w:sdtPr>${sdtPr}</w:sdtPr><w:sdtContent>${textRuns(s.text, props)}</w:sdtContent></w:sdt>`;
     })
