@@ -18,7 +18,7 @@ projet, et un élément saisi pendant la projection d'une pièce garde la pièce
 
 | Ligne | Livré | Preuve (U unit-web, I intégration, E e2e) |
 |---|---|---|
-| L2bis-A1 (entrée Points) | « Préparer la réunion de comité… » sur chaque point (onglet « Points d'avancement ») → onglet « Réunions » ouvert par `showTab('meetings', { reportId })` (modèle l3-1b, `reports` n'importe rien de `meetings`) → fenêtre « Préparer la réunion de comité » : prochaine réunion **ouverte** à venir proposée (de comité d'abord ; à défaut du type par défaut, puis toute réunion ouverte ; datées avant sans date ; `proposedMeeting`), sinon « Nouvelle réunion » (objet « Comité — point du JJ/MM/AAAA », date, type) → décisions attendues à l'ordre du jour (`decisionsToAdd`, b4) et pièces du point (figées, ajoutées après, **dernière** édition diffusée de chaque document) jointes à **leur version du point** (`attachDocumentVersion`, b4, contrôle d'empreinte) ; pièce altérée, sans version, refusée par le serveur ou déjà jointe (même empreinte) : dite, passée (les pièces que le compte ne lit pas sont déjà retirées par `report.get`, `src/core/reports/report-values.ts`) ; une décision refusée n'arrête pas les autres ; droits de la réunion respectés ; la réunion s'ouvre, son Dossier de séance positionné sur le point (l'étape affichée reste celle de `MeetingView`) | U (12 essais) ; E parcours 1 et 2 (seconde préparation : R-1 proposée sans sélection, aucune R-2) |
+| L2bis-A1 (entrée Points) | « Préparer la réunion de comité… » sur chaque point (onglet « Points d'avancement ») → onglet « Réunions » ouvert par `showTab('meetings', { reportId })` (modèle l3-1b, `reports` n'importe rien de `meetings`) → fenêtre « Préparer la réunion de comité » : réunion proposée (`proposedMeeting`) : méthode avec un type « comité », la prochaine réunion de comité **ouverte** à venir, sinon « Nouvelle réunion » de type comité (relance 2, R1) ; méthode sans type « comité » (méthodes intégrées), la prochaine réunion ouverte à venir du type par défaut, puis toute réunion ouverte (datées avant sans date) ; à défaut « Nouvelle réunion » (objet « Comité — point du JJ/MM/AAAA », date, type) → décisions attendues à l'ordre du jour (`decisionsToAdd`, b4) et pièces du point (figées, ajoutées après, **dernière** édition diffusée de chaque document) jointes à **leur version du point** (`attachDocumentVersion`, b4, contrôle d'empreinte) ; pièce altérée, sans version, refusée par le serveur ou déjà jointe (même empreinte) : dite, passée (les pièces que le compte ne lit pas sont déjà retirées par `report.get`, `src/core/reports/report-values.ts`) ; une décision refusée n'arrête pas les autres ; droits de la réunion respectés ; la réunion s'ouvre, son Dossier de séance positionné sur le point (l'étape affichée reste celle de `MeetingView`) | U (12 essais depuis la relance 2 ; 11 à la tête `3c289a0ab`) ; E parcours 1 et 2 (seconde préparation : R-1 proposée sans sélection, aucune R-2) |
 | L2bis-D4 (schémas natifs) — **partiel** | Console de séance : groupe « Schémas du projet » (`documents.listDiagrams`, mêmes droits ; non archivés, avec version) ; version rangée relue (`documents.readDiagram`), dessinée par le SVG du noyau (`diagramSvg`, celui de l'export PNG), ouverte comme une image d'une page par la visionneuse de séance (`DeckSession.openImage`), « Version N présentée », écran public en JPEG. **Écart à la consigne (§ 1, « comme une pièce du dossier »)** : le schéma n'est ni joint, ni répété, ni porteur de provenance (forme du geste à venir ci-dessous) | U (3 essais) ; E parcours 1 (console et écran public) |
 | L2bis-E1 (`QuickObjectDialog`) | « Saisir un élément… » pendant la projection d'une **pièce de la réunion** : la pièce et la diapositive à l'ouverture du formulaire sont dites dans la fenêtre puis notées sur le point de l'élément : « Saisi pendant « v2-… », diapositive n. » (règle unique `pieceText` de `ReviewPanel.tsx`, **sans empreinte** : la note entre au compte rendu ; l'empreinte reste au journal de séance ; la version est portée par le nom « vN-… » d'une pièce versionnée) ; nouvel essai après une coupure : seule l'étape manquante est rejouée ; sans projection, ou schéma / document du projet non joint : rien n'est noté | U (4 essais) ; E parcours 1 (diapositive 2 gardée, aucune empreinte) et 2 (aucune note) |
 | Suite B-1 (table des touches) | `DocumentViewer.tsx` n'a plus de table propre : `viewerKeyPage` lit `slideKeyCommand` et `pageAfter` de `deck-session.ts` (mêmes pages pour les six touches ; « B » et « . » ne tournent aucune page) | U (1 essai, dont garde sur la source) |
@@ -113,6 +113,7 @@ touché. Aucune bibliothèque nouvelle. Aucune feuille de style touchée.
 | M10 relance R1 « repli retiré » (seule une réunion de comité proposée) | unit-web 1 échec |
 | M8 relance m4 : toutes les éditions diffusées jointes | unit-web 1 échec |
 | M9 relance m3 : un refus de décision arrête tout | unit-web 1 échec |
+| M11 relance 2 R1 : repli même avec un type « comité » | unit-web 1 échec |
 
 ## Commits
 
@@ -156,6 +157,14 @@ touché. Aucune bibliothèque nouvelle. Aucune feuille de style touchée.
 | m7 | garde `report.projectId === ctx.project.id`, refus dit, rien préparé |
 | R5 | note et en-tête de `MeetingsTab.tsx` corrigés ; voisins rejoués sur la nouvelle tête ; phrase du guide 04 ajustée |
 
+## Relance 2 de la coordination (relecture de conformité)
+
+| Point | Suite |
+|---|---|
+| R1 repli limité aux méthodes sans type « comité » | `proposedMeeting` : avec un type « comité » et aucun comité à venir, rien de proposé (« Nouvelle réunion », de type comité) ; essai ; mutation M11 « repli toujours » rouge ; guide 09, note et phrase du guide 04 à jour |
+| R2 textes | aide de la fenêtre : « Lecture des réunions du projet… » ou échec de lecture dit (bouton grisé dans les deux cas) ; décisions toutes refusées : une seule phrase (essai) ; guide 09 : version dans le nom d'une version jointe seulement, « **Clore le sondage** » ; `PresentedPiece.sha256` retiré ; commentaires de `SlidesPane.tsx` à jour ; ligne vide double retirée |
+| R3 note | nombre d'essais, ligne restée retirée, choix 8 et question 1 reformulés (suite possible), journal de séance propre au poste et borné, schéma vide dans les limites |
+
 **Geste à venir (R2), non fait** : « Joindre un schéma au dossier » dans le Dossier de séance — choisir un schéma du projet et sa
 version, l'exporter en image par le chemin existant (`documents.readDiagram`, dessin PNG de `features/diagrams/png-export.ts`,
 `documents.exportDiagramPng` vers un fichier choisi par la fenêtre d'enregistrement), puis `meetings.addAttachment` : le PNG devient
@@ -164,10 +173,12 @@ importable depuis `meetings`, la tranche devra en recevoir l'attribution ou pass
 
 ## Choix de la session, à confirmer
 
-1. **Réunion « de comité »** : la méthode n'a pas de notion de comité (les 16 méthodes intégrées n'ont qu'un type « Réunion »). La
-   fenêtre propose par défaut la prochaine réunion ouverte à venir du premier type dont la clé ou le libellé contient « comité »
-   (accents et casse ignorés) ; à défaut, du type par défaut ; à défaut, toute réunion ouverte à venir (datées avant sans date) ;
-   sinon « Nouvelle réunion ». Simple valeur par défaut : la personne choisit la réunion (toute réunion à venir est listée) et le type. Réversible.
+1. **Réunion « de comité »** : la méthode n'a pas de notion de comité (les 16 méthodes intégrées n'ont qu'un type « Réunion »). Est
+   « de comité » le premier type dont la clé ou le libellé contient « comité » (accents et casse ignorés). Avec un tel type, la fenêtre
+   propose la prochaine réunion de comité ouverte à venir, sinon « Nouvelle réunion » de type comité (relance 2, choix de la
+   coordination) ; sans un tel type, la prochaine réunion ouverte à venir du type par défaut, puis toute réunion ouverte (datées
+   avant sans date), sinon « Nouvelle réunion ». Simple valeur par défaut : la personne choisit la réunion (toute réunion ouverte à
+   venir est listée) et le type. Réversible.
 2. **Diaporama du point non joint d'office** : il passe par la fenêtre d'enregistrement (choix 3 de b4) ; le point est positionné dans
    le Dossier de séance, « Joindre le diaporama du point » reste un geste. La **dernière édition diffusée** de chaque document du
    point (l3-4b), elle, est une version d'un document et est jointe d'office comme les autres pièces (les plus anciennes sont dites).
@@ -183,9 +194,11 @@ importable depuis `meetings`, la tranche devra en recevoir l'attribution ou pass
    « la version N n'existe plus ».
 7. **Schéma projeté depuis la liste des schémas du projet** (relance R2), et non joint comme pièce du dossier : écart à la consigne,
    L2bis-D4 partiel ; geste à venir décrit plus haut.
-8. **Provenance sans empreinte** (choix de la coordination, relance R3) : la note entre au compte rendu ; l'empreinte de la pièce
-   reste au journal de séance. La version est lisible dans le nom d'une pièce versionnée (« v2-… ») ; une pièce non versionnée
-   (diaporama joint) n'a que son nom.
+8. **Provenance sans empreinte** (choix de la coordination, relance 1 R3) : la note entre au compte rendu, l'empreinte n'y figure
+   plus. L'empreinte de la pièce projetée reste au **journal de séance**, qui est propre au poste (table `meeting_session_log`, jamais
+   répliquée : `meetings/index.ts`, `stationTables`) et borné à 5 000 entrées par réunion (`SESSION_LOG_MAX_ENTRIES`,
+   `src/core/meetings/session-log.ts`). La version est lisible dans le nom d'une version jointe depuis Documents (« v2-… ») ; le
+   diaporama du point n'a que son nom.
 
 Questions du suivi touchées : Q12 (matériel, voir limites). Aucune autre.
 
@@ -202,20 +215,23 @@ Questions du suivi touchées : Q12 (matériel, voir limites). Aucune autre.
 
 ## Phrases du guide pour la coordination
 
-Guide 04 (`docs/guide/04-*.md`, § « Points d'avancement », tenu par suites-libelles pendant la vague), à la suite des boutons d'un point :
-
 Guide 04, section « Météo et points d'avancement », après le paragraphe « Préparer le rapport » :
 
-> **Préparer la réunion de comité…** ouvre l'onglet « Réunions » sur ce point : la prochaine réunion à venir est proposée (choisissez-en
-> une autre, ou une nouvelle réunion). Les décisions attendues du point sont ajoutées à l'ordre du jour, et ses pièces sont jointes au
+La coordination a posé sur l'assemblage une phrase disant « la prochaine réunion ouverte à venir est proposée… » ; après la relance 2
+(R1), elle est à ajuster ainsi :
+
+> **Préparer la réunion de comité…** ouvre l'onglet « Réunions » sur ce point : la prochaine réunion de comité ouverte à venir est
+> proposée (si la méthode n'a pas de type de comité, la prochaine réunion ouverte à venir) ; choisissez-en une autre, ou une nouvelle
+> réunion. Les décisions attendues du point sont ajoutées à l'ordre du jour, et ses pièces sont jointes au
 > dossier de séance à leur version du point (d'un document diffusé plusieurs fois, la dernière édition diffusée, à sa version). Voir le
 > [chapitre 9](09-reunions-enregistrements.md).
 
+**Suite possible (non demandée au propriétaire)** : une trace durable de la provenance, vérifiée par le service comme pour les
+propositions, demanderait une méthode neuve et des droits (P-6) ; forme décrite dans « Passages demandés à la coordination ».
+
 ## Questions pour le propriétaire
 
-1. Provenance d'un élément saisi en séance : une note du point suffit-elle, ou faut-il une trace du service comme pour les propositions
-   (méthode neuve, droits P-6) ? Choix prudent retenu : la note (réversible, aucun contrat).
-2. Faut-il une notion de « réunion de comité » dans la méthode (type marqué), plutôt qu'une reconnaissance par le nom ? Choix prudent :
+1. Faut-il une notion de « réunion de comité » dans la méthode (type marqué), plutôt qu'une reconnaissance par le nom ? Choix prudent :
    valeur par défaut par le nom, toujours modifiable.
 
 ## Limites
@@ -225,7 +241,8 @@ Guide 04, section « Météo et points d'avancement », après le paragraphe « 
 - Schémas (relance m5) : un grand schéma est rendu à 1 280 points de large (hauteur bornée à 6 000) comme les images ; son texte très
   fin peut être peu lisible à l'écran public (le PDF du schéma reste possible en pièce jointe). Par lecture du code (non essayé) : une
   erreur de lecture ou de dessin est rattrapée et dite dans la console (« Les diapositives ne peuvent pas être affichées : … »), sans
-  aide LibreOffice. Aucun essai sur un schéma vide ni sur un schéma de la taille maximale.
+  aide LibreOffice. Un **schéma vide** se projette comme une image blanche agrandie, sans message (constat de la relecture de conformité de la
+  coordination, non rejoué ici). Aucun essai sur un schéma de la taille maximale.
 - Accès limité : aucune lecture nouvelle ; aucun parcours d'équipe à deux comptes joué pour cette tranche.
 - La note de provenance est du texte du point : elle peut être modifiée ou effacée par la personne.
 - Nouvel essai de la fenêtre « Préparer la réunion de comité » après un échec partiel (réunion créée, préremplissage coupé) : non joué
