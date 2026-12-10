@@ -406,6 +406,14 @@ export function ProjectPage({
             onOpenItem={(id) => {
               afterLeaveGuards(() => setEditor({ mode: 'edit', itemId: id }));
             }}
+            // Tranche suites-libelles, relance 1 (R4) : décision d'une réserve reliée → historique des décisions (« Étapes et jalons »),
+            // ou « Fiche projet » pour une décision de clôture (panneau de clôture).
+            onShowDecisions={(closure) => {
+              afterLeaveGuards(() => {
+                closeEditor();
+                goTab(closure ? 'sheet' : 'phases');
+              });
+            }}
           />
         ))}
       {docRequest && generator && ctx.generateDocument && generator.render(ctx, docRequest, closeDocRequest)}

@@ -2,7 +2,7 @@
  * Mandat D-288, tranche suites-libelles — parcours sur le produit construit (données fictives, poste seul, D-289) :
  * (a) point 4 : Claire valide « Go MEP » avec réserves et suit deux réserves ; la fiche de l'action (ouverte depuis le tableau)
  *     montre « Éléments reliés » : la réserve RS-1 (lien vers sa fiche) et la décision d'origine ; le lien ouvre la fiche de RS-1,
- *     qui montre l'action en retour ;
+ *     qui montre l'action en retour ; la décision est un lien vers « Étapes et jalons » (relance 1, R4) ;
  * (b) points 3 et 7 : « Créer ce livrable » du PV de mise en production sur Services 2.3.0 : la liste des réserves suivies est
  *     remplie à la génération (RS-1 « Bloquante », RS-2 « Ouverte ») ; le Journal dit les sections à rédiger à part ;
  * (c) point 1, panne par version concurrente : pendant que Claire prépare un circuit de visa, un autre circuit est ouvert ; son envoi
@@ -76,6 +76,12 @@ test('(a) fiche de l’action : la réserve reliée et la décision d’origine,
   const back = sheet.getByTestId('related-items');
   await expect(back).toContainText(`Action : ${action.ref} « Lever la réserve : Former les agents »`);
   await expect(back).toContainText('Décision : « Validé avec réserves »');
+  // Relance 1 (R4) : la décision est un lien vers l'historique des décisions (« Étapes et jalons »).
+  await back.getByRole('button', { name: /^« Validé avec réserves » du / }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('.decision-history')).toBeVisible();
+  await expect(page.locator('.decision-history')).toContainText('Réserves suivies : RS-1');
+  await shot(page, 'mandat-suites-libelles-vers-decisions');
   await app.close();
 });
 
