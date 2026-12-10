@@ -8,6 +8,7 @@ import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
 import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
+import { DocumentsReplayCard } from './RestoreDiagnostic';
 import { passwordOk } from './password';
 import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, missingBackupActionsText, useBackupAccess, useBackupProgress, useMarkBackupPageShown, useScheduleAccess } from './common';
 import './backup.css';
@@ -694,6 +695,7 @@ export function BackupPage() {
         <ProjectDossierExport busy={running} />
         {/* Mandat D-288, s36a2 : ouvrir et vérifier un dossier exporté (lecture d'un fichier hors de l'espace, sans trace). */}
         <ProjectDossierOpenCard busy={running} />
+        {canSave.allowed && <DocumentsReplayCard busy={running} />}
       </div>
 
       <section className="card backup-autos" aria-labelledby="backup-autos-title">
