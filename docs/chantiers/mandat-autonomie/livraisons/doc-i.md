@@ -110,7 +110,7 @@ Essais nouveaux : `tests/unit/mandat-doc-i-lecture.test.ts`, `tests/unit/mandat-
 | Voisins unitaires : `tests/unit/` `mandat-doc-*`, `documents*`, `formats*`, plus `*timeline*` et `*print*` après la reprise (47 fichiers) | **881 réussis, 1 ignoré** |
 | Voisins intégration : `mandat-doc-*`, `documents*`, `formats*`, `mandat-j2b*` (48 fichiers, après la reprise) | **518 réussis, 1 ignoré, 1 en échec** : `mandat-doc-g-edition` « réponse de readNative identique » (clé `header` ajoutée pour `note.docx`, attendu ; passage 1) |
 | Voisins unit-web : `mandat-doc-*`, `documents*`, `b1-visionneuse-*`, `mandat-v4-suites`, `mandat-j2b-ecrans`, `ui-sombre-*` (16 fichiers) | **521 réussis** |
-| `tests/unit/` entier (tête `bb2e35a72`, avant la reprise ; rejoué à la relance 1, voir « Relance 1 ») | **790 fichiers réussis, 2 ignorés ; 11 650 essais réussis, 49 ignorés** |
+| `tests/unit/` entier (code de `2da27d98e`, joué avant la reprise `bb2e35a72` ; rejoué aux relances 1 et 2, voir plus bas) | **790 fichiers réussis, 2 ignorés ; 11 650 essais réussis, 49 ignorés** |
 | `npm run typecheck` | sans erreur |
 | `npm run lint:boundaries` | « Frontières d’architecture : conformes. » |
 | `npm run lint:overlaps` (statique) | « Verdict : aucun chevauchement trouvé » |
@@ -189,10 +189,12 @@ Non retenus, avec la raison :
    l'ignorer : prudent (rien n'est caché), au prix d'un refus de l'éditeur pour un fichier abîmé.
 3. Bornes : 2 000 commentaires et 2 000 révisions listés (au-delà : « Et N autres… »), textes à 2 000 caractères, passage à 300,
    auteur, date et identifiant à 200 (relance 1, m1) ; en-tête ou pied (relance 1, R2) : **5 lignes de 200 caractères**, à la lecture
-   (au-delà : « … », compris dans les 200 ; lignes en trop dites par « … ») comme à l'impression (au-delà : refus dit, jamais la coupe
-   muette de `cssString`) ; champs imbriqués sur plus de 32 niveaux : partie refusée avec motif. Marge haute et basse calculée sur les
-   lignes repliées (environ 100 caractères par ligne en 8 points, 3,6 mm par ligne plus 8 mm, jamais moins de 22 et 20 mm) : le pire cas
-   (5 × 200 caractères en en-tête et en pied) mesuré au PDF réel tient dans la marge.
+   (au-delà : « … », compris dans les 200 ; lignes en trop dites par « … », sa place réservée depuis la relance 2) comme à l'impression
+   (au-delà : refus dit) ; une tabulation compte pour quatre caractères, à la lecture comme à l'impression (relance 2 : avant, une ligne
+   à tabulation pouvait encore être coupée en silence par `cssString`) ; champs imbriqués sur plus de 32 niveaux : partie refusée avec
+   motif. Marges d'impression réelles : `max(22 mm, 8 mm + 3,6 mm × lignes repliées)` en haut et `max(20 mm, …)` en bas, une ligne
+   repliée comptant pour environ 100 caractères en 8 points ; une ligne courte donne 22 mm et 20 mm ; le pire cas (5 lignes de 200
+   caractères, 10 lignes repliées) donne 44 mm, mesuré au PDF réel sans chevauchement du corps.
 4. Tout bloc qui porte une révision est verrouillé, y compris un tableau dont une seule ligne est marquée.
 5. Texte d'une révision et passage d'un commentaire rognés de leurs espaces de bord (lisibilité).
 
@@ -200,11 +202,13 @@ Non retenus, avec la raison :
 
 1. ~~`tests/integration/mandat-doc-g-edition.test.ts`~~ : **fait par la tranche** à la relance 1 (R7, extension d'attribution), aux
    valeurs de la consigne ; `mandat-j2b*` rejoués.
-2. **`docs/CONTRACTS.md` § 8**, ligne à poser (celle de la consigne de relance, complétée de R1 à R7 : `revised?` de
-   `NativeRunningText`, borne `name` de `NATIVE_REVIEW_LIMITS`, refus des champs trop imbriqués) :
+2. **`docs/CONTRACTS.md` § 8** : la coordination a déjà posé une ligne à l'assemblage (consigne de la relance 2) ; ligne proposée,
+   complétée des relances 1 et 2 (`revised?` de `NativeRunningText`, borne `name` de `NATIVE_REVIEW_LIMITS`, refus des champs trop
+   imbriqués, tabulation comptée pour quatre, place du repère « … » réservée, refus du PDF natif par la règle unique
+   `nativePdfObstacle` de `print-html.ts`, partagée par le service et l'écran) :
 
 ```
-| 2026-12-10 | `src/core/contracts/api/documents.ts` (`NativeDocument.comments?`, `revisions?`, `reviewOmitted?`, `header?`, `footer?` ; types `NativeComment`, `NativeRevision`, `NativeRunningPiece`, `NativeRunningText` (dont `revised?`) ; constante `NATIVE_REVIEW_LIMITS` ; commentaire de `documents.readNative`) (chantier MANDAT-AUTONOMIE, vague 8, tranche doc-i, CH-365 ; S14-a partie DOCX, L2.3-k ; D-288, D-289 Q1, D-305 ; écrit par la coordination à l'intégration) | **Document Word annoté ; en-tête et pied imprimés.** `documents.readNative` rend en plus, pour un `.docx` et seulement s'ils existent, les commentaires (auteur, date, texte, passage visé, bloc), les révisions suivies du corps (sorte, auteur, date, texte, bloc ; `reviewOmitted` au-delà de 2 000) et l'en-tête et le pied « par défaut » de la dernière section (texte, numéro de page, nombre de pages ; `revised` s'ils portent une révision ; 5 lignes de 200 caractères au plus, « … » au-delà) ; lecture seule, rien n'est écrit ; tout bloc qui porte une révision, tableau compris, est verrouillé (motif « révisions (suivi des modifications) ») ; relations, commentaires, en-tête ou pied illisibles (champs imbriqués sur plus de 32 niveaux compris) : `editable: false` avec un motif qui nomme la partie. `documents.exportNative` (`pdf`) imprime l'en-tête et le pied sur chaque page ; en-tête ou pied illisible, ou qui porte une révision : `UNSUPPORTED`, rien d'imprimé. | Additif ; aucune méthode, aucun paramètre, aucun droit, aucune migration ; réponse d'un `.docx` sans annotation ni en-tête inchangée (essai) ; `tests/integration/mandat-doc-g-edition.test.ts` ajusté (clé `header` de `note.docx`) |
+| 2026-12-10 | `src/core/contracts/api/documents.ts` (`NativeDocument.comments?`, `revisions?`, `reviewOmitted?`, `header?`, `footer?` ; types `NativeComment`, `NativeRevision`, `NativeRunningPiece`, `NativeRunningText` (dont `revised?`) ; constante `NATIVE_REVIEW_LIMITS` ; commentaire de `documents.readNative`) (chantier MANDAT-AUTONOMIE, vague 8, tranche doc-i, CH-365 ; S14-a partie DOCX, L2.3-k ; D-288, D-289 Q1, D-305 ; écrit par la coordination à l'intégration) | **Document Word annoté ; en-tête et pied imprimés.** `documents.readNative` rend en plus, pour un `.docx` et seulement s'ils existent, les commentaires (auteur, date, texte, passage visé, bloc), les révisions suivies du corps (sorte, auteur, date, texte, bloc ; `reviewOmitted` au-delà de 2 000) et l'en-tête et le pied « par défaut » de la dernière section (texte, numéro de page, nombre de pages ; `revised` s'ils portent une révision ; 5 lignes de 200 caractères au plus, une tabulation comptant pour quatre, « … » au-delà, sa place réservée) ; lecture seule, rien n'est écrit ; tout bloc qui porte une révision, tableau compris, est verrouillé (motif « révisions (suivi des modifications) ») ; relations, commentaires, en-tête ou pied illisibles (champs imbriqués sur plus de 32 niveaux compris) : `editable: false` avec un motif qui nomme la partie. `documents.exportNative` (`pdf`) imprime l'en-tête et le pied sur chaque page ; en-tête ou pied illisible, ou qui porte une révision : `UNSUPPORTED`, rien d'imprimé. | Additif ; aucune méthode, aucun paramètre, aucun droit, aucune migration ; réponse d'un `.docx` sans annotation ni en-tête inchangée (essai) ; `tests/integration/mandat-doc-g-edition.test.ts` ajusté (clé `header` de `note.docx`) |
 ```
 
 3. ~~`DocumentView.tsx`~~ : **fait** à la relance 1 (R5, extension d'attribution).
@@ -245,8 +249,8 @@ d'abord (sans conflit).
 
 | Point | Fait | Preuve |
 |---|---|---|
-| R1 C1 | passages des commentaires : un tampon du texte du corps, rangs de début et de fin par plage ; passage découpé à la fin, pour les seuls commentaires listés | `mandat-doc-i-couts` C1 : 100 000 plages ouvertes, 100 000 runs, < 1 s (≈ 0,5 s mesurées) |
-| R1 C2 | `plainText` arrêté à `NATIVE_REVIEW_LIMITS.text + 1` caractères ou `× 10` éléments | C2 : 200 révisions imbriquées autour de 100 000 runs, < 1 s (≈ 0,1 s) |
+| R1 C1 | passages des commentaires : un tampon du texte du corps, rangs de début et de fin par plage ; passage découpé à la fin, pour les seuls commentaires listés | `mandat-doc-i-couts` C1 : 100 000 plages ouvertes, 100 000 runs ; budget 1 s à la relance 1, porté à 4 s à la relance 2 ; `readDocxReview` seul : 0,14 à 0,19 s mesurées (vite-node), 0,4 à 0,6 s sous vitest en charge |
+| R1 C2 | `plainText` arrêté à `NATIVE_REVIEW_LIMITS.text + 1` caractères ou `× 10` éléments | C2 : 200 révisions imbriquées autour de 100 000 runs à la relance 1 (1 000 000 depuis la relance 2), budget 1 s |
 | R1 C3 | champs d'en-tête : compteur `hiding` tenu à `begin`, `separate`, `end` ; profondeur bornée à 32, refus nommé au-delà ; numéros de page comptés dans la borne de ligne | C3 : 100 000 champs imbriqués → refus en < 1 s ; 100 000 champs à la suite → ligne bornée |
 | R2 | lecture : 200 caractères par ligne, « … » compris ; 5 lignes, « … » si d'autres suivent ; impression : refus dit au-delà de 200 caractères par morceau ou par ligne, plus de coupe muette ; `cssString` gardé (règle unique) | `mandat-doc-i-couts` R2 (ligne de 250 caractères) |
 | R3 m1 | auteur, date, identifiant coupés à 200 avec « … » | code (`NATIVE_REVIEW_LIMITS.name`) |
