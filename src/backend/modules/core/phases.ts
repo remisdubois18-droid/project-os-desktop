@@ -557,10 +557,26 @@ export class PhaseService {
       const a = stored[key];
       return a?.absences?.length ? { absences: a.absences.map((x) => ({ ...x, state: absenceState(x, assigned[key] ?? null, today) })) } : {};
     };
+    // Sortie à approbation réservée : `reserved: true` (jalons-suites) ; forme d'avant sinon.
     const usedBy = (key: string) => [
       ...def.phases.filter((p) => p.ownerRole === key).map((p) => ({ key: p.key, label: p.label, as: 'owner' as const })),
-      ...def.phases.filter((p) => p.exit?.deciderRole === key).map((p) => ({ key: p.key, label: p.label, as: 'decider' as const })),
+      ...def.phases
+        .filter((p) => p.exit?.deciderRole === key)
+        .map((p) => ({ key: p.key, label: p.label, as: 'decider' as const, ...(p.exit?.approval === 'reserved' ? { reserved: true as const } : {}) })),
     ];
+    // Points et clôture décidés (jalons-suites, EXT-A-10), lus sur le modèle interprété comme les points ; membre absent s'il n'y en a aucun.
+    const model = interpretMethod(def);
+    const decidesOf = (key: string): { decides?: NonNullable<ProjectRoleView['decides']> } => {
+      const out: NonNullable<ProjectRoleView['decides']> = [];
+      for (const phase of model.phases) {
+        for (const pt of phase.points) {
+          if (pt.deciderRole === key) out.push({ kind: 'point', phaseKey: phase.key, pointKey: pt.id, label: pt.label ?? '', reserved: pt.approval === 'reserved' });
+        }
+      }
+      const c = model.closure;
+      if (c?.deciderRole === key) out.push({ kind: 'closure', phaseKey: null, pointKey: null, label: c.label ?? 'Clôture du projet', reserved: c.approval === 'reserved' });
+      return out.length > 0 ? { decides: out } : {};
+    };
     const declared = (def.projectRoles ?? []).map((r) => ({
       key: r.key,
       label: r.label,
@@ -569,6 +585,7 @@ export class PhaseService {
       accountId: assigned[r.key]?.accountId ?? null,
       inMethod: true,
       phases: usedBy(r.key),
+      ...decidesOf(r.key),
       ...absencesOf(r.key),
     }));
     const orphans = Object.entries(assigned)
