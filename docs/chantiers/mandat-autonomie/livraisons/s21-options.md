@@ -111,18 +111,20 @@ coût (sécurité, formation : restent des champs de la méthode, montrés sur l
 - Historique : `git fetch --unshallow origin` ; `git cat-file -e 990da057^{commit}` réussit.
 - **Rouges sur la base** (dossier jetable `git worktree add` sur `5e40bbc29`, essais neufs seuls copiés) : unitaire 12 échecs sur 12
   (`compareOptions is not a function`) ; unit-web 7 sur 7 (composant absent) ; intégration 4 sur 4 (`R.loadApproverLinks is not a function`).
-- **Verts sur la branche** : unitaire 13/13, unit-web 7/7, intégration 4/4 (fichiers `mandat-s21-options`).
-- Voisins (`changements-*`, `mandat-x-d*`, `changes*`, et les miens) : unitaire 7 fichiers, 79 essais ; unit-web 6 fichiers, 61 essais ;
-  intégration 8 fichiers, 46 essais — tous verts.
+- **Verts sur la branche** (après les suites de la relecture) : unitaire 16/16, unit-web 9/9, intégration 4/4 (fichiers `mandat-s21-options`).
+- Voisins (`changements-*`, `mandat-x-d*`, `changes*`, et les miens), après les suites de la relecture : unitaire 7 fichiers, 82 essais ;
+  unit-web 6 fichiers, 63 essais ; intégration 8 fichiers, 46 essais — tous verts.
 - `npx vitest run tests/unit-web/` : 521 fichiers, 5 282 essais ; un seul échec, mon fichier, lancé avant un dernier ajustement de l'essai
   (rejoué ensuite : 7/7).
-- `npx vitest run tests/unit/` : RESULTAT_UNIT.
+- `npx vitest run tests/unit/` (avant les suites de la relecture) : 789 fichiers réussis, 2 ignorés ; 11 648 essais réussis, 49 ignorés.
 - Guide : `pil-guide-constat`, `cal-mots-depart` : 11/11.
 - `npm run typecheck` : sans erreur. `npm run lint:boundaries` : « Frontières d’architecture : conformes. ». `npm run lint:overlaps`
   (statique) : « aucun chevauchement trouvé ».
 - e2e : `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-s21-options.spec.ts --trace off` :
   1 réussi (premier essai rouge sur mon libellé de liste, « (Demandée) » au lieu de « (En instruction) », corrigé dans l'essai). Captures
-  `s21-options-01-cote-a-cote`, `s21-options-02-decision`.
+  `s21-options-01-cote-a-cote`, `s21-options-02-decision`. Après les suites de la relecture, produit reconstruit et e2e rejoués avec les
+  voisins (`mandat-s21-options`, `changements-report-planning`, `changements-report-budget`, `mandat-x-d2-economie`) : 5 réussis.
+  L'e2e vérifie aussi qu'après le report de C-1 la comparaison dit « Déjà reportée au planning (A-1, D-1) ».
 
 ## Mutations (une à la fois, restaurée par `git checkout` du fichier)
 
@@ -136,14 +138,45 @@ coût (sécurité, formation : restent des champs de la méthode, montrés sur l
 | M4 : trace « non retenue » toujours vraie (première branche) | survivait ; essai unitaire « A approuvée, B encore en attente » ajouté ; puis unitaire + unit-web : 2 |
 | M4' : idem, seconde branche | unitaire + intégration : 2 |
 | M5 : un élément annulé compté dans la fin du projet | unitaire 4 |
+| M6 : traces d'un report déjà posé ignorées par la comparaison | unit-web 1 |
+| M7 : enveloppe relevée alors que le budget ne suit pas le prévu | unitaire 1 |
 
 ## Relecture indépendante
 
-RELECTURE
+Relecture par un agent en lecture seule (code et consigne, sans mes conclusions). Retenu et corrigé (commit `756dc75a4`) :
+1. une option déjà reportée était chiffrée de nouveau sur les dates repoussées : la comparaison lit les traces (`planningTraces`,
+   `budgetTraces`) et dit « Déjà reportée au planning (…) : la comparaison ne recalcule pas ce report. » (unit-web, e2e, mutation M6) ;
+2. budget qui ne suit pas le prévu : l'enveloppe était annoncée relevée alors que l'aperçu seul ne propose rien ; l'enveloppe reste
+   inchangée et la cellule dit « le budget de la méthode ne suit pas le prévu, rien ne serait reporté. » (unitaire, mutation M7) ;
+3. fin du projet dite « Inchangée » quand un élément passe sur un jour travaillé de sa personne seule : la date est dite dès qu'elle
+   change (unitaire) ;
+4. dépendances non lues : la phrase de l'aperçu seul est reprise ; dépendances en boucle ou trop d'éléments : « planning non calculé »
+   dans ce qui manque (unitaire, unit-web) ;
+7. essai « aucun tableau » complété (absence de `<table`) ;
+8. matrice RACI non lue distinguée de « personne non désignée » ; partie prenante sans nom dite ;
+12. libellé de la transition d'approbation : jamais une clé interne ;
+13. zone d'état (`role="status"`) toujours présente, limitée à une phrase (le tableau n'est plus annoncé en entier).
+
+Non retenu, avec la raison :
+5. l'essai croisé unitaire appelle la même fonction : vrai, il fige l'absence de seconde copie ; la preuve croisée réelle est en intégration
+   (`reportPlanOf` après approbation, puis `applyReport`) et en e2e (dates de l'aperçu existant). Gardé tel quel.
+6. calendrier propre d'une personne non joué en intégration : la même aide `planInputOf` sert à l'aperçu seul et à la comparaison (aucune
+   copie possible) ; limite écrite ci-dessous.
+9. éléments que l'aperçu seul ne peut pas écrire (`reportWrites`, élément introuvable) et mention des jours de l'équipe : non repris dans la
+   comparaison, qui dit le plan ; l'aperçu seul le dit au moment d'écrire. Limite écrite.
+10. `projectEnd` du portefeuille (`core/portfolio/workload-scenario.ts`) : autre entrée (scénario de charge), hors de mes fichiers attribués ;
+    rapprocher les deux est un passage possible pour la coordination (voir « Passages »).
+11. « Écart au budget » montre la hausse du prévu et de l'enveloppe ; l'écart à la référence initiale reste dans « Écarts au budget et
+    décisions » (x-d, x-d2), non recalculé ici.
 
 ## Commits
 
-COMMITS
+- `f7b2d181ef3bc0908d2a39787020d7537adaad24` — règle pure `compareOptions` et essais unitaires.
+- `aac7c27a3462e15d8377f2274bc2dbce51dcaef1` — écran « Comparer deux options », essais unit-web et intégration.
+- `de470afac8b22851e44258521db1a9192d49d688` — e2e situation 21, guide 05, bouton gardé pour rejeter l'option non retenue.
+- `fbe41be33e8532a974815a22b116aee6f944527f` — essai « A approuvée, B en attente » (mutation M4), brouillon de cette note.
+- `756dc75a40c6291cadbe37e6efe94776a1498457` — suites de la relecture indépendante.
+- Le commit qui porte cette note complète suit.
 
 ## Choix de la session, à confirmer
 
@@ -162,7 +195,9 @@ COMMITS
 
 ## Passages demandés à la coordination
 
-Aucun : tous les fichiers touchés sont attribués à la tranche.
+Aucun passage indispensable : tous les fichiers touchés sont attribués à la tranche. Proposition facultative (relecture, point 10) : une
+seule aide « fin la plus tardive des éléments non annulés » pour `compareOptions` (`src/core/changes/report-plan.ts`, `projectEnd`) et le
+scénario de charge (`src/core/portfolio/workload-scenario.ts`, `projectEnd`), à confier au responsable du portefeuille.
 
 ## Phrases du guide pour la coordination
 
@@ -182,4 +217,6 @@ planning »).
 - Q12 : aucun poste Windows ni fichier Office réel joué ; essais sous Linux.
 - Deux options à la fois ; impacts comparés : délai et coût seulement (les autres impacts restent des champs de la fiche).
 - La section n'impose pas que les deux demandes soient des variantes d'une même demande : elle compare deux demandes quelconques du projet.
+- Calendrier propre d'une personne : couvert en unitaire (samedi travaillé), non joué en intégration ni en e2e.
+- La comparaison ne reprend pas les éléments que l'aperçu seul refuserait d'écrire au moment de confirmer (élément changé ou introuvable).
 - Deux postes peuvent décider différemment avant synchronisation ; la comparaison lit l'état du poste.
