@@ -356,6 +356,8 @@ export const COMPARE_REPORTED = (refs: readonly string[]) => `Déjà reportée a
 export const COMPARE_BUDGET_REPORTED = (refs: readonly string[]) => `Déjà reportée au budget (${refs.join(', ')}) : la comparaison ne recalcule pas ce report.`;
 export const ENVELOPE_NO_RIGHT_OPTION = 'L’enveloppe ne serait pas relevée pour votre compte : il ne peut pas modifier la fiche du projet.';
 export const NOTHING_MISSING = 'Rien : l’option peut être décidée.';
+/** Projet non modifiable (relance 3, R1) : aucune décision n'est offerte, la rangée ne dit donc pas qu'elle « peut être décidée ». */
+export const NOTHING_MISSING_READONLY = 'Rien ne manque.';
 
 export function approverText(a: OptionApprover): string {
   if (a.kind === 'named') return `${a.names.join(', ')} (« A » de la matrice RACI)`;
@@ -495,7 +497,7 @@ export function OptionsCompareView({
       label: 'Ce qui manque pour décider',
       cell: (o) =>
         o.missing.length === 0 ? (
-          NOTHING_MISSING
+          writable ? NOTHING_MISSING : NOTHING_MISSING_READONLY
         ) : (
           <ul className="changes-affects">
             {o.missing.map((m) => (
