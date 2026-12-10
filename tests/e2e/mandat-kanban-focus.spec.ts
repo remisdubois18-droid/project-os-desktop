@@ -110,9 +110,10 @@ test('la cause : un rendu pendant le focus en attente de T-4 ne reprend pas le f
   await expect(card(page, 'T-2')).toBeFocused();
 
   // Panne : rangement de T-4, focus sur T-2, rendu, puis un passage que la méthode refuse (« Bloquée » → « Terminée »).
+  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-1', 'T-4', 'T-3']);
   await card(page, 'T-4').focus();
   await page.keyboard.press('Alt+ArrowUp');
-  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-1', 'T-4', 'T-3']);
+  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-4', 'T-1', 'T-3']);
   await card(page, 'T-2').focus();
   await rerender(page, t1, 'Maquette de la page d’accueil (v2)');
   expect(await focusedRef(page)).toBe('T-2');
@@ -122,6 +123,6 @@ test('la cause : un rendu pendant le focus en attente de T-4 ne reprend pas le f
   await expect(card(page, 'T-2')).toBeFocused();
   expect(await stateOf(page, t2.id)).toBe('bloquee');
   expect(await stateOf(page, t4.id)).toBe('a_faire');
-  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-1', 'T-4', 'T-3']);
+  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-4', 'T-1', 'T-3']);
   await app.close();
 });
