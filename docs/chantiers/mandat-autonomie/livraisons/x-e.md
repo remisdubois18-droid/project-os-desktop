@@ -159,6 +159,11 @@ Agent en lecture seule, diff et consigne, sans mes conclusions : aucun bloquant,
 
 ## Questions pour le propriétaire
 
+**Réponses du propriétaire (2026-12-10, dans le fil de la tranche)** : Q-x-e-1 « oui » — le responsable et l'échéance de l'action
+doivent figurer **sur la ligne de chaque réserve** (passage P-1 à ouvrir par la coordination ; la tranche ne touche pas ces fichiers
+sans attribution). Q-x-e-2 « tes propositions et recommandation » — la recommandation est retenue : **documents seulement**
+(bilan, REX), pas les éléments d'un registre « Enseignement ».
+
 - Q-x-e-1 : faut-il voir, **sur la ligne de chaque réserve**, le responsable et l'échéance de l'action qui la lève (passage P-1), ou le
   tableau des actions en cours à côté suffit-il ? Choix prudent appliqué : le tableau à côté.
 - Q-x-e-2 : les enseignements montrés à la création doivent-ils aussi inclure les éléments d'un registre « Enseignement » ? Choix
