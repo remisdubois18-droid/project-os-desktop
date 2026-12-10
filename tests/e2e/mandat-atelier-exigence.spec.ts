@@ -3,7 +3,7 @@
  * déclare le rôle « Exigences »), Claire part de la synthèse d'un sondage de la réunion et propose une **exigence** :
  * - le geste se nomme « Proposer une action ou une exigence depuis la synthèse » ;
  * - la fenêtre « Proposer » des réunions offre Action et Exigence (jamais Décision : un vote n'en est pas une) ;
- * - panne : « Annuler » n'écrit rien ;
+ * - annulation : « Annuler » n'écrit rien ;
  * - confirmation : la proposition en attente vise le type « Exigence » et porte l'extrait ; acceptée (geste humain, ici par
  *   l'API), l'exigence existe dans le registre (référence EX-…).
  *
@@ -76,7 +76,8 @@ test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigen
   // 2. Fenêtre « Proposer » : Action et Exigence, jamais Décision ; l'exigence choisie montre ses propres champs.
   let dialog = await choose();
   const natures = dialog.getByLabel('Nature de l’élément proposé');
-  expect(await natures.locator('option').allTextContents()).toEqual(['Exigence', 'Action']);
+  expect(await natures.locator('option').allTextContents()).toEqual(['Action', 'Exigence']);
+  await expect(natures).toHaveValue('action');
   await natures.selectOption({ label: 'Exigence' });
   await expect(dialog.getByLabel('Critère de vérification')).toBeVisible();
   const question = fromTemplate('satisfaction').questions.find((q) => q.field.key === 'commentaire')!.field.label;
@@ -85,7 +86,7 @@ test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigen
   await dialog.getByLabel('Énoncé').fill('Exporter le registre');
   await shot(page, 'mandat-atelier-exigence-01-proposer');
 
-  // 3. Panne : « Annuler » n'écrit rien.
+  // 3. Annulation : « Annuler » n'écrit rien.
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await api<ProposalLite[]>(page, 'proposals.list', { projectId })).toEqual([]);
@@ -101,8 +102,10 @@ test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigen
   expect(proposal).toMatchObject({ status: 'pending', sourceKind: 'meeting', sourceId: meetingId, targetTypeKey: 'exigence', sourceExcerpt: expected, payload: { title: 'Exporter le registre en CSV' } });
   expect(proposal!.sourceExcerpt).not.toContain('Marie Martin');
 
-  // 5. Acceptée par un geste humain : l'exigence existe.
-  const accepted = await api<{ item: { typeKey: string; title: string; ref: string } }>(page, 'proposals.accept', { id: proposal!.id });
+  // 5. Acceptée par un geste humain (chemin des réunions) : l'exigence existe, sans lien « décidé en ».
+  const accepted = await api<{ item: { id: string; typeKey: string; title: string; ref: string } }>(page, 'meetings.acceptProposal', { id: proposal!.id });
   expect(accepted.item).toMatchObject({ typeKey: 'exigence', title: 'Exporter le registre en CSV' });
   expect(accepted.item.ref).toMatch(/^EX-/);
+  const links = await api<{ kind: string }[]>(page, 'links.list', { projectId, itemId: accepted.item.id });
+  expect(links.filter((l) => l.kind === 'decided_in')).toEqual([]);
 });

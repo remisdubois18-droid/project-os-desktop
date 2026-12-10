@@ -7,7 +7,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { SurveyListEntry } from '../../src/core/contracts/api/surveys';
-import { cycleV_2_3_0 } from '../../src/core/methods/library';
+import { cycleV_2_2_0, cycleV_2_3_0 } from '../../src/core/methods/library';
 import { INSUFFICIENT_MESSAGE, type SurveySummary } from '../../src/core/surveys';
 import panelSource from '../../src/renderer/features/surveys/MeetingSurveysPanel.tsx?raw';
 import { methodeRecette } from '../fixtures/bao14/methode';
@@ -59,8 +59,13 @@ describe('atelier-exigence — fenêtre « Proposer » des réunions', () => {
     expect(html).not.toContain('value="cas_test"');
   });
 
-  it('note de réunion, sans rôle déclaré : actions et décisions seulement (méthode prête à l’emploi)', () => {
+  it('Cycle en V 2.3.0 (rôle déclaré) : l’action reste présélectionnée, bien que « Exigence » soit le premier type de la méthode', () => {
     const html = render(cycleV_2_3_0);
+    expect(html).toMatch(/<option value="action" selected="">Action<\/option><option value="decision">Décision<\/option><option value="exigence">Exigence<\/option>/);
+  });
+
+  it('note de réunion, sans rôle déclaré : actions et décisions seulement (Cycle en V 2.2.0)', () => {
+    const html = render(cycleV_2_2_0);
     expect(html).not.toContain('value="exigence"');
     expect(html).toMatch(/<option value="decision"[^>]*>Décision<\/option>/);
   });
@@ -73,7 +78,7 @@ describe('atelier-exigence — fenêtre « Proposer » des réunions', () => {
   });
 
   it('depuis une synthèse, sans rôle déclaré : l’action seule', () => {
-    const html = render(cycleV_2_3_0, { origin: { excerptLabel: 'Extrait source (synthèse du sondage)', natures: ['action', 'requirement'] } });
+    const html = render(cycleV_2_2_0, { origin: { excerptLabel: 'Extrait source (synthèse du sondage)', natures: ['action', 'requirement'] } });
     expect(html).toMatch(/<option value="action"[^>]*>Action<\/option>/);
     expect(html).not.toContain('value="exigence"');
     expect(html).not.toContain('value="decision"');
@@ -116,9 +121,15 @@ describe('atelier-exigence — synthèse d’un sondage', () => {
     expect(card()).toContain('Proposer une action depuis la synthèse');
   });
 
-  it('le panneau lit les natures offertes dans la méthode du projet, et cache le geste si aucune ne l’est', () => {
-    const code = stripComments(panelSource);
-    expect(code).toMatch(/offeredNatures\(ctx\.project\.method\.definition/);
-    expect(code).toMatch(/natures\.length > 0/);
+  it('natures offertes depuis une synthèse, selon la méthode du projet ; aucune : aucun geste', () => {
+    expect(panel.surveyNatures(methodeRecette())).toEqual(['action', 'requirement']);
+    expect(panel.surveyNatures(cycleV_2_3_0)).toEqual(['action', 'requirement']);
+    expect(panel.surveyNatures(cycleV_2_2_0)).toEqual(['action']);
+    const vide = methodeRecette();
+    vide.objectTypes = vide.objectTypes.map((t) => (t.key === 'action' ? { ...t, traits: [] } : t));
+    vide.modules = { ...vide.modules, quality: { reserves: { typeKey: 'reserve' } } };
+    expect(panel.surveyNatures(vide)).toEqual([]);
+    // Le panneau relie ces natures au geste : aucune nature, aucun `propose` (relu dans le source, le rendu du panneau demande l'API).
+    expect(stripComments(panelSource)).toMatch(/const natures = surveyNatures\(ctx\.project\.method\.definition\);[\s\S]*const propose = natures\.length > 0 \? offeredPropose\(ctx\) : undefined;/);
   });
 });

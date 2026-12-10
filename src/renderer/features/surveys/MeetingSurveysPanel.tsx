@@ -25,6 +25,7 @@ import type { MeetingDetail } from '../../../core/contracts/api/meetings';
 import type { Survey, SurveyListEntry, SurveyResponse } from '../../../core/contracts/api/surveys';
 import { toIsoDate } from '../../../core/domain/dates';
 import { SURVEYS_SECTION_KEY } from '../../../core/meetings/minutes';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { naturesPhrase, offeredNatures, type ProposalNature } from '../../../core/meetings/proposable';
 import {
   SURVEY_MODE_LABELS,
@@ -125,6 +126,11 @@ export const SUMMARY_EXCERPT_LABEL = 'Extrait source (synthèse du sondage)';
  * une décision : un vote n'en est pas une (`VOTE_NOT_DECISION`).
  */
 export const SURVEY_NATURES: readonly ProposalNature[] = ['action', 'requirement'];
+
+/** Natures offertes depuis une synthèse dans la méthode du projet ; vide : aucun geste. */
+export function surveyNatures(def: MethodDefinition): ProposalNature[] {
+  return offeredNatures(def, SURVEY_NATURES);
+}
 
 /** Source remise à la fenêtre : sondage et question (point d'origine), extrait de la synthèse. */
 export function proposalSource(surveyTitle: string, pick: SummaryPick): SurveyProposalSource {
@@ -447,7 +453,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const detail = meeting.data ?? null;
   const hasDraft = !!detail?.minutesDraft;
   // Natures offertes par la méthode du projet (action ; exigence si le rôle « Exigences » est déclaré) : aucune, aucun geste.
-  const natures = offeredNatures(ctx.project.method.definition, SURVEY_NATURES);
+  const natures = surveyNatures(ctx.project.method.definition);
   const proposeWords = naturesPhrase(natures);
   const propose = natures.length > 0 ? offeredPropose(ctx) : undefined;
 

@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { cycleV_2_3_0 } from '../../src/core/methods/library';
+import { agilepm_1_3_0, cycleV_2_2_0, cycleV_2_3_0 } from '../../src/core/methods/library';
 import { naturesPhrase, offeredNatures, proposableTypes, proposalNatures, requirementTypeKey } from '../../src/core/meetings/proposable';
 import { cycleVCopie, methodeRecette } from '../fixtures/bao14/methode';
 
@@ -21,10 +21,15 @@ describe('atelier-exigence — type des exigences : rôle déclaré par la méth
     expect(requirementTypeKey(methodeRecette())).toBe('exigence');
   });
 
+  it('méthodes fournies : Cycle en V 2.3.0 et AgilePM 1.3.0 déclarent le rôle (accord du propriétaire du 2026-12-10)', () => {
+    expect(requirementTypeKey(cycleV_2_3_0)).toBe('exigence');
+    expect(requirementTypeKey(agilepm_1_3_0)).toBe('exigence');
+  });
+
   it('aucun bloc, bloc sans exigences, ou bloc invalide : aucun type (jamais deviné par le nom « exigence »)', () => {
     expect(requirementTypeKey(cycleVCopie())).toBeNull();
     expect(cycleVCopie().objectTypes.some((t) => t.key === 'exigence')).toBe(true);
-    expect(requirementTypeKey(cycleV_2_3_0)).toBeNull();
+    expect(requirementTypeKey(cycleV_2_2_0)).toBeNull();
     expect(requirementTypeKey(methodeRecette('test.r', { requirements: { typeKey: 'inconnu' } }))).toBeNull();
   });
 
@@ -37,11 +42,26 @@ describe('atelier-exigence — type des exigences : rôle déclaré par la méth
 describe('atelier-exigence — natures proposables', () => {
   it('sans rôle déclaré : actions et décisions, comme avant', () => {
     expect(keys(cycleVCopie()).sort()).toEqual(['action', 'decision']);
-    expect(keys(cycleV_2_3_0).sort()).toEqual(['action', 'decision']);
+    expect(keys(cycleV_2_2_0).sort()).toEqual(['action', 'decision']);
   });
 
   it('avec le rôle : l’exigence s’ajoute ; aucun autre type (cas de test, réserve, document…)', () => {
     expect(keys(methodeRecette()).sort()).toEqual(['action', 'decision', 'exigence']);
+  });
+
+  it('rangés par nature : action, décision, exigence (le type « Exigence » est pourtant le premier de la méthode)', () => {
+    expect(cycleV_2_3_0.objectTypes[0]!.key).toBe('exigence');
+    expect(keys(cycleV_2_3_0)).toEqual(['action', 'decision', 'exigence']);
+    expect(keys(cycleV_2_3_0, ['action', 'requirement'])).toEqual(['action', 'exigence']);
+  });
+
+  it('un type d’exigence qui serait aussi une décision : offert depuis une note, jamais depuis une synthèse', () => {
+    const def = methodeRecette();
+    def.objectTypes = def.objectTypes.map((t) => (t.key === 'exigence' ? { ...t, traits: ['decision'] } : t));
+    expect(proposalNatures(def, type(def, 'exigence'))).toEqual(['decision', 'requirement']);
+    expect(keys(def)).toContain('exigence');
+    expect(keys(def, ['action', 'requirement'])).toEqual(['action']);
+    expect(offeredNatures(def, ['action', 'requirement'])).toEqual(['action']);
   });
 
   it('nature de chaque type', () => {
