@@ -60,13 +60,15 @@ export function nextCommitteeMeeting(meetings: readonly MeetingSummary[], commit
 }
 
 /**
- * Réunion proposée par défaut (relance 1, R1) : la prochaine réunion de comité ouverte à venir ; à défaut (aucun type « comité »,
- * cas des méthodes intégrées, ou aucune réunion de ce type), la prochaine réunion ouverte à venir du type par défaut, puis toute
- * réunion ouverte à venir. Une seconde préparation depuis un point retrouve ainsi la réunion déjà créée au lieu d'en créer une autre.
+ * Réunion proposée par défaut. Méthode **avec** un type « comité » : la prochaine réunion de comité ouverte à venir, sinon aucune
+ * (« Nouvelle réunion », de type comité ; relance 2, R1 : jamais une réunion d'un autre type). Méthode **sans** type « comité »
+ * (cas des méthodes intégrées) : la prochaine réunion ouverte à venir du type par défaut, puis toute réunion ouverte à venir
+ * (relance 1, R1) — une seconde préparation retrouve ainsi la réunion déjà créée au lieu d'en créer une autre.
  */
 export function proposedMeeting(meetings: readonly MeetingSummary[], committeeKey: string | null, defaultKey: string | null, today: string): MeetingSummary | null {
+  if (committeeKey) return nextCommitteeMeeting(meetings, committeeKey, today);
   const open = openUpcoming(meetings, today);
-  return nextCommitteeMeeting(meetings, committeeKey, today) ?? (defaultKey ? open.find((m) => m.meetingType === defaultKey) : undefined) ?? open[0] ?? null;
+  return (defaultKey ? open.find((m) => m.meetingType === defaultKey) : undefined) ?? open[0] ?? null;
 }
 
 const NEW_MEETING = '__nouvelle__';

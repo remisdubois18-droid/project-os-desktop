@@ -101,6 +101,15 @@ describe('L2bis-A1 : depuis le point d’avancement', () => {
     expect(meetingsTab.proposedMeeting([m('finie', '2026-12-12', 'generique', 'done')], committee, 'generique', '2026-12-10')).toBeNull();
   });
 
+  it('méthode avec un type « comité » sans comité à venir : aucune autre réunion proposée (« Nouvelle réunion », de type comité)', () => {
+    const m = (id: string, date: string | null, type: string) => ({ item: { id }, date, meetingType: type, category: 'todo' }) as unknown as MeetingSummary;
+    const committee = meetingsTab.committeeMeetingType([{ key: 'equipe', label: 'Réunion d’équipe' }, { key: 'copil', label: 'Comité de pilotage' }]);
+    expect(committee).toBe('copil');
+    const list = [m('equipe1', '2026-12-11', 'equipe'), m('sans', null, 'equipe')];
+    expect(meetingsTab.proposedMeeting(list, committee, 'equipe', '2026-12-10')).toBeNull();
+    expect(meetingsTab.proposedMeeting([...list, m('copil1', null, 'copil')], committee, 'equipe', '2026-12-10')?.item.id).toBe('copil1');
+  });
+
   const version = (documentId: string, n: number, sha: string, intact = true): DocumentVersion =>
     ({ id: `${documentId}-v${n}`, documentId, version: n, fileName: `v${n}-${documentId}.pdf`, absolutePath: `/espace/${documentId}/v${n}.pdf`, sha256: sha, intact }) as DocumentVersion;
   const report = {
