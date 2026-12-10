@@ -380,4 +380,12 @@ export const recordingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'recordings.0012_partial',
+    description: 'Mandat D-288 (rd-4g) : transcription partielle gardée après une annulation ou un arrêt du moteur du poste (`recording_transcripts.partial_until_ms`)',
+    up(db) {
+      // Table propre au poste. Ajout seul, colonne nullable : NULL = transcription complète (toutes les lignes existantes).
+      db.exec(`ALTER TABLE recording_transcripts ADD COLUMN partial_until_ms INTEGER;`);
+    },
+  },
 ];
