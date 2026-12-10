@@ -186,6 +186,29 @@ describe('jalons-suites — relevé de l’absence calculé à l’origine, port
     identical(s.p, s.a, s.b);
   });
 
+  it('titulaire faux dans `absenceRecord`, délégataires justes, sur le poste A inscrit : CONFLICT, rien d’écrit, aucune ligne ajoutée à `sync_ops`', async () => {
+    const s = await chain();
+    const db = s.a.requireSession().db;
+    const state = () => ({
+      ops: db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_ops')!.n,
+      events: db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE project_id = ?', s.gamma)!.n,
+      roles: rolesText(s.a, s.gamma),
+    });
+    // Le poste journalise bien : une écriture ordinaire ajoute une ligne (l'attente ci-dessous n'est pas vraie d'office).
+    const start = state().ops;
+    await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'suppleant', person: 'Luc Petit', accountId: s.lou.id });
+    await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'suppleant', person: 'Luc Petit', accountId: null });
+    expect(state().ops).toBeGreaterThan(start);
+    await s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'suppleant', person: 'Luc Petit', accountId: s.lou.id });
+    const before = state();
+    const faux = { holder: { person: 'Paul Durand', accountId: null }, delegates: releve(s).delegates };
+    await expect(
+      s.a.call('phases.assignRole', { projectId: s.gamma, roleKey: 'resp_budget', person: 'Marie Martin', absence: { from: addDays(today(), 1), to: addDays(today(), 3) }, absenceRecord: faux } as never),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(state()).toEqual(before);
+    expect(await absences(s.a, s.gamma)).toEqual([]);
+  });
+
   it('opération sans titulaire ni délégataires (mal formée) : refusée au point, rien d’écrit au point ni sur B', async () => {
     const s = await chain();
     await declare(s.a, s.gamma, { from: addDays(today(), 1), to: addDays(today(), 4) });
