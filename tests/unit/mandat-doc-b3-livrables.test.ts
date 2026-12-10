@@ -213,6 +213,7 @@ describe('Doc-B3 — trois livrables aboutis sur les méthodes fournies', () => 
 
   it('Expression_Besoin jamais réintroduit ; aucune organisation nommée', () => {
     expect(JSON.stringify(sourceCatalog(services_2_2_0, docTypeOf(services_2_2_0)))).not.toMatch(/expression.?besoin|exemplevil/i);
-    expect(PROJECT_DELIVERABLES.map((d) => d.key)).toEqual(['generique.note_cadrage', 'generique.releve_decisions', 'generique.pv_mep']);
+    // x-e (mandat D-288) : dossier d'exploitation ajouté à la fin (essai recalé, dit dans la note x-e).
+    expect(PROJECT_DELIVERABLES.map((d) => d.key)).toEqual(['generique.note_cadrage', 'generique.releve_decisions', 'generique.pv_mep', 'generique.dossier_exploitation']);
   });
 });

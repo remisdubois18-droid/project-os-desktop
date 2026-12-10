@@ -30,8 +30,9 @@ describe('BAO-13 — neutralité du catalogue', () => {
     expect(termesTrouves(LIBRARY)).toEqual([]);
   });
   // Neuf modèles depuis MANDAT-AUTONOMIE Doc-B1 (relevé de décisions, PV de mise en production), passage de la coordination.
-  it('neuf modèles ; aucun « expression de besoin »', () => {
-    expect(LIBRARY).toHaveLength(9);
+  // Dix depuis la tranche x-e du mandat D-288 (dossier d'exploitation ; essai recalé, dit dans la note x-e).
+  it('dix modèles ; aucun « expression de besoin »', () => {
+    expect(LIBRARY).toHaveLength(10);
     expect(LIBRARY.map((t) => t.name).join(' ')).not.toMatch(/expression/i);
   });
   // Mutations : la garde doit les voir.
