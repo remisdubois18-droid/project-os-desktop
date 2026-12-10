@@ -88,6 +88,11 @@ rôles du projet doit le nommer. Se retirer d’un tel rôle reste possible. Si 
 elle-même avant que le jalon soit réservé (autre version de la méthode), sa décision le dit à l’historique (« rôle « … » que … s’était
 attribué le … »).
 
+Dans **Rôles du projet**, la colonne **Dans la méthode** dit ce que chaque rôle pilote et décide : le jalon de fin d’une étape,
+les points de validation et la clôture, suivis de « (approbation réservée) » quand la méthode lui réserve l’approbation (mandat
+D-288, tranche jalons-suites). Quand la fin de l’étape courante est réservée, **Mon travail → Décisions à prendre** le dit
+(« réservée à « Responsable du budget » ») et, pendant l’absence déclarée du titulaire, dit qui peut décider à sa place.
+
 **Absence du titulaire** (mandat D-288, tranche j4a) : dans **Rôles du projet**, la ligne d’un rôle attribué propose **Absence du
 titulaire…**. La fenêtre dit d’abord le délégataire prévu (par exemple « Délégataire prévu : Luc Petit (« Suppléant ») ») ; saisissez
 les deux dates (**Du**, **Au**, dates comprises), puis **Enregistrer** ; aucun motif n’est demandé. La ligne dit alors « absence de
