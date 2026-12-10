@@ -78,6 +78,13 @@ describe('lecture des captures de la réunion', () => {
     answer = [capture('interrupted', '2026-12-08T09:00:00Z'), capture('paused', '2026-12-09T09:00:00Z')];
     expect(await readCollection('m1', 'p1')).toBe('suspendue');
   });
+  it('r1-panne : panne du micro restée ouverte sur la plus récente → interrompue (intervalles lus avec les captures)', async () => {
+    answer = [{ ...capture('paused'), gaps: [{ kind: 'panne', from: '2026-12-09T09:05:00Z', to: null, atMs: 300_000 }] }];
+    expect(await readCollection('m1', 'p1')).toBe('interrompue');
+    answer = [{ ...capture('active'), gaps: [{ kind: 'panne', from: '2026-12-09T09:05:00Z', to: '2026-12-09T09:06:00Z', atMs: 300_000 }] }];
+    expect(await readCollection('m1', 'p1')).toBe('active');
+    expect(direct).not.toHaveBeenCalled();
+  });
 });
 
 describe('phrase de la console, près de « Projeter »', () => {
