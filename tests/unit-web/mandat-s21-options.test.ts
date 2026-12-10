@@ -207,13 +207,34 @@ describe('relance 1 : projet non modifiable, lecture en échec, lectures en cour
     );
     expect(html).not.toContain('Ouvrir C1 pour décider');
     expect(html).not.toContain('Ouvrir C2 pour décider');
-    expect(text(cell(html, 'decision', 'C1'))).toContain(S.COMPARE_READONLY);
+    // Relance 2 (R1) : aucune invitation à décider ni à rejeter dans la vue ; une seule phrase dit pourquoi.
+    // La vue visible (la zone d'état, réservée aux lecteurs d'écran, annonce la même phrase une fois).
+    const view = text(/data-changes="options-comparaison"[^]*?data-changes="options-etat"/.exec(html)![0]);
+    expect(view).not.toMatch(/Décidez|transition « Approuver »|rejetez|À décider/);
+    expect(view.split(S.COMPARE_READONLY).length - 1).toBe(1);
+    expect(text(cell(html, 'decision', 'C1'))).toBe('« En instruction ».');
+    // Une option approuvée, l'autre en attente : ni « rejetez-la », ni « Si C2 était… ».
+    const half = ITEMS.map((i) => (i.id === 'c1' ? { ...i, state: 'approuvee' } : i));
+    const h2 = renderToStaticMarkup(
+      createElement(S.OptionsCompareSection, {
+        ctx: { ...(ctx(half) as object), project: { id: 'p1', status: 'closed', fields: {}, rev: 3 } } as never,
+        rows: computeChangeImpacts(DEF, CONFIG, half).rows,
+        affects: AFFECTS,
+        initial: ['c1', 'c2'],
+      }),
+    );
+    const v2 = text(/data-changes="options-comparaison"[^]*?data-changes="options-etat"/.exec(h2)![0]);
+    expect(v2).not.toMatch(/rejetez|Si C2 était|Décidez/);
+    expect(v2).toContain('C1 est approuvée ; C2 reste « En instruction ».');
+    expect(v2.split(S.COMPARE_READONLY).length - 1).toBe(1);
   });
   it('lecture en échec : le bandeau d’erreur commun, jamais une roue sans fin', () => {
     ready();
     failing = 'loadApproverLinks';
     const html = render(['c1', 'c2']);
     expect(text(html)).toContain('Lecture impossible : le fichier du projet est verrouillé.');
+    // Annoncé une seule fois (le bandeau), pas une seconde par la zone d'état.
+    expect(text(html).split('Lecture impossible').length - 1).toBe(1);
     expect(html).not.toContain('data-changes="options-comparaison"');
   });
   it('traces du report ou jours des personnes pas encore lus : aucune comparaison partielle', () => {
