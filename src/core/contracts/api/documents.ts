@@ -808,7 +808,10 @@ export interface NativeRunningText {
   /** Partie du paquet (`word/header1.xml`). */
   part: string;
   lines: NativeRunningPiece[][];
-  /** Relance 1 (ajout) : la partie porte une révision non acceptée ; le PDF natif est alors refusé (jamais un état accepté imprimé). */
+  /**
+   * Relance 1 (ajout) : la partie porte une révision non acceptée ; le PDF natif est alors refusé (jamais un état accepté imprimé).
+   * Relance 3 : la partie est alors rendue même si `lines` est vide (texte supprimé en révision seulement).
+   */
   revised?: true;
 }
 

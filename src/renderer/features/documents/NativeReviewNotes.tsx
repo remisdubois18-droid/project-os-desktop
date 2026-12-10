@@ -28,6 +28,8 @@ const where = (block: number | null) => (block === null ? '' : ` — bloc ${bloc
 
 /** Texte d'un en-tête ou d'un pied : lignes séparées par « / », numéros de page nommés. */
 export function runningLabel(r: NativeRunningText): string {
+  // Relance 3 (R4) : rien d'imprimable (texte supprimé en révision non acceptée seulement).
+  if (r.lines.length === 0) return 'aucun texte imprimable : texte supprimé en révision non acceptée';
   return r.lines.map((line) => line.map((p) => (p.kind === 'text' ? p.text.replace(/\t/g, ' ') : p.kind === 'page' ? '[n° de page]' : '[nombre de pages]')).join('').trim()).join(' / ');
 }
 
