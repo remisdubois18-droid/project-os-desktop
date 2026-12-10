@@ -1266,7 +1266,7 @@ ni image, ni lien, ni macro. L’avancement y est une tuile datée : « Arrêté
 source. Le fichier ne contient pas de notes
 d’orateur.
 
-**Préparer la réunion de comité…** ouvre l’onglet « Réunions » sur ce point : la prochaine réunion à venir est proposée (choisissez-en
+**Préparer la réunion de comité…** ouvre l’onglet « Réunions » sur ce point : la prochaine réunion ouverte à venir est proposée (choisissez-en
 une autre, ou une nouvelle réunion). Les décisions attendues du point sont ajoutées à l’ordre du jour, et ses pièces sont jointes au
 dossier de séance à leur version du point (d’un document diffusé plusieurs fois, la dernière édition diffusée, à sa version). Voir le
 [chapitre 9](09-reunions-enregistrements.md).
