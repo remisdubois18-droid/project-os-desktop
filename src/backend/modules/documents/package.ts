@@ -4,6 +4,7 @@
  * second moteur ZIP — CH-07). Chaque adaptateur fournit son libellé d'erreur et ses parties obligatoires.
  */
 import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api/documents';
@@ -695,4 +696,64 @@ export function packageRemarks(activeContent: string[], identifying: string[], i
   }
   if (images) remarks.push({ code: 'images', message: `${plural(images, 'image', 'images')} dans le modèle : vérifiez qu’il ne s’agit pas d’un logo ou d’une donnée réelle.` });
   return remarks;
+}
+
+/* ------------------------------------------------------------------ D-288 (Doc-F) : relevé de préservation */
+
+/** Refus nommé d'un relevé de préservation (paquet hostile, hors bornes ou illisible) : jamais un gel, jamais une exception. */
+export class PackageDigestRefusal extends Error {}
+
+/**
+ * D-288 (Doc-F) — empreintes des parties d'un paquet Office (nom, taille, SHA-256 des octets décompressés), pour le relevé de
+ * préservation (`core/documents/package-diff.ts`). Lecture seule et bornée avant toute décompression (`limits`) : taille du
+ * fichier, nombre de parties, total **déclaré** décompressé (la décompression est elle-même bornée à la taille déclarée et le
+ * CRC contrôlé, `ZipReader.read`) ; échéance `deadline` (horloge `now`) relevée entre deux parties. Aucun XML n'est analysé.
+ * Paquet sans `[Content_Types].xml`, nom de partie en double (casse ASCII), partie illisible : refus nommé
+ * (`PackageDigestRefusal`), message en français.
+ */
+export function packageDigests(
+  path: string,
+  limits: { fileBytes: number; expandedBytes: number; parts: number },
+  deadline: number,
+  now: () => number = Date.now,
+): Array<{ name: string; size: number; digest: string }> {
+  const MiB = (n: number) => `${Math.round(n / 1024 / 1024)} Mio`;
+  let size: number;
+  try {
+    size = statSync(path).size;
+  } catch {
+    throw new PackageDigestRefusal('le fichier de la version est introuvable ou illisible');
+  }
+  if (size > limits.fileBytes) throw new PackageDigestRefusal(`le fichier dépasse ${MiB(limits.fileBytes)}, borne du relevé`);
+  let zip: ZipReader;
+  try {
+    zip = ZipReader.open(path);
+  } catch (e) {
+    throw new PackageDigestRefusal(`ce n’est pas un paquet Office lisible (${PosError.is(e) ? e.message : 'archive illisible'})`);
+  }
+  try {
+    if (zip.entries.length > limits.parts) throw new PackageDigestRefusal(`le paquet compte ${zip.entries.length.toLocaleString('fr-FR')} parties, au-delà de ${limits.parts.toLocaleString('fr-FR')}`);
+    const declared = zip.entries.reduce((n, e) => n + e.size, 0);
+    if (declared > limits.expandedBytes) throw new PackageDigestRefusal(`son contenu décompressé dépasse ${MiB(limits.expandedBytes)} (paquet anormal ou fabriqué)`);
+    const seen = new Set<string>();
+    const out: Array<{ name: string; size: number; digest: string }> = [];
+    for (const entry of zip.entries) {
+      if (entry.name.endsWith('/')) continue; // dossier : aucune partie
+      const key = asciiLower(entry.name);
+      if (seen.has(key)) throw new PackageDigestRefusal(`la partie ${entry.name.slice(0, 200)} figure deux fois (paquet anormal)`);
+      seen.add(key);
+      if (now() > deadline) throw new PackageDigestRefusal('la lecture dépasse la durée allouée au relevé');
+      let data: Buffer;
+      try {
+        data = zip.read(entry);
+      } catch (e) {
+        throw new PackageDigestRefusal(`la partie ${entry.name.slice(0, 200)} est illisible (${PosError.is(e) ? String((e.details as { detail?: unknown } | undefined)?.detail ?? e.message) : 'archive endommagée'})`);
+      }
+      out.push({ name: entry.name, size: data.length, digest: createHash('sha256').update(data).digest('hex') });
+    }
+    if (!seen.has('[content_types].xml')) throw new PackageDigestRefusal('la partie [Content_Types].xml manque : ce n’est pas un paquet Office');
+    return out;
+  } finally {
+    zip.close();
+  }
 }
