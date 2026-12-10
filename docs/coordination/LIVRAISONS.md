@@ -54,6 +54,13 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE (vague 7 bis) — r3-avant | `session_01FeHsbkRgf7YhPCV8RqkkpZ` | `claude/mandat-r3-avant` | lancée le 2026-12-09 à 16:11:58Z depuis `559b783e3` (CH-358 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:17Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:32Z (LIV-20261209-V7B-RELANCES2) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7B-INTEG) |
 | MANDAT-AUTONOMIE (vague 7 bis) — s36a2 | `session_01FeHsbi3FjApjLeLqDsVyZr` | `claude/mandat-s36a2` | lancée le 2026-12-09 à 16:12:00Z depuis `559b783e3` (CH-359 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:18Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:34Z (LIV-20261209-V7B-RELANCES2) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7B-INTEG) |
 | MANDAT-AUTONOMIE (vague 7 bis) — anon-intervenants | `session_01FeHsbi1xqNgyyCHYYTxjrF` | `claude/mandat-anon-intervenants` | lancée le 2026-12-09 à 16:12:03Z depuis `559b783e3` (CH-360 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:20Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:35Z (LIV-20261209-V7B-RELANCES2) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7B-INTEG) |
+| MANDAT-AUTONOMIE (vague 8) — anon-v2 | `session_01FeHsbku2UC8yjHitZaK3Kz` | `claude/mandat-anon-v2` | lancée le 2026-12-10 à 09:39:14Z depuis `5e40bbc29` (CH-362 ; LIV-20261210-LANCE-V8) |
+| MANDAT-AUTONOMIE (vague 8) — kanban-focus | `session_01FeHsbkxsPWcbPs9DmTXibU` | `claude/mandat-kanban-focus` | lancée le 2026-12-10 à 09:39:16Z depuis `5e40bbc29` (CH-363 ; LIV-20261210-LANCE-V8) |
+| MANDAT-AUTONOMIE (vague 8) — jalons-suites | `session_01FeHsbmA46Haew8ZGRN9FUo` | `claude/mandat-jalons-suites` | lancée le 2026-12-10 à 09:39:19Z depuis `5e40bbc29` (CH-364 ; LIV-20261210-LANCE-V8) |
+| MANDAT-AUTONOMIE (vague 8) — doc-i | `session_01FeHsbhy1jmTYKPv99v13kH` | `claude/mandat-doc-i` | lancée le 2026-12-10 à 09:39:21Z depuis `5e40bbc29` (CH-365 ; LIV-20261210-LANCE-V8) |
+| MANDAT-AUTONOMIE (vague 8) — suites-libelles | `session_01FeHsbjD3cjQLRP1YL7QcDT` | `claude/mandat-suites-libelles` | lancée le 2026-12-10 à 09:39:23Z depuis `5e40bbc29` (CH-366 ; LIV-20261210-LANCE-V8) |
+| MANDAT-AUTONOMIE (vague 8) — s21-options | `session_01FeHsbhy8CBxeB6fuVXpiji` | `claude/mandat-s21-options` | lancée le 2026-12-10 à 09:39:26Z depuis `5e40bbc29` (CH-367 ; LIV-20261210-LANCE-V8) |
+| MANDAT-AUTONOMIE (vague 8) — seance-points | `session_01FeHsbjdKNiB1TVcuGqu18G` | `claude/mandat-seance-points` | lancée le 2026-12-10 à 09:39:28Z depuis `5e40bbc29` (CH-368 ; LIV-20261210-LANCE-V8) |
 
 ## Registre
 
@@ -2512,3 +2519,14 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
   63 fichiers `mandat-*` et 225 voisins. L'échec (`mandat-l3-6-kanban-statuts`, l. 155, carte déplacée au clavier par Alt+Flèche droite, attendue « En cours ») : 8 sur 8 rejoué seul (quatre répétitions) ; la vague 7 bis ne touche pas ce chemin (hors un argument passé à `ClosureDialog` par le menu du tableau) ; instabilité sous charge, cause non établie, suite ouverte.
 - Fusion dans `claude/mandat-autonomie-cp` (`9c40e49de`, fusion ordinaire : la branche portait deux commits de documents postérieurs à l'assemblage ; seuls sept fichiers de `docs/` diffèrent de la tête vérifiée). Suites ouvertes : « Vague 7 bis » de `mandat-autonomie/SUIVI.md`. Aucun
   incident.
+
+2026-12-10 — **LIV-20261210-LANCE-V8 — Mandat D-288 : vague 8 lancée, sept sessions (CH-362 à CH-368)**.
+- Inventaire en lecture seule du reste du plan (deux sous-agents) : `cadrage/v8-inventaire-lots2.md`, `cadrage/v8-inventaire-reste.md`.
+  Branches distantes non intégrées : `equipe-droits-s3a-2a`, `etude-d278-heures` (en pause, D-282).
+- Base : `5e40bbc290206923873307c606a75af15d54bc79`. Consignes `consignes/{anon-v2,kanban-focus,jalons-suites,doc-i,suites-libelles,
+  s21-options,seance-points}.md`. Fichiers deux à deux disjoints (parties nommées dans les fichiers partagés ; chaque guide tenu par une
+  seule tranche) ; un seul responsable par contrat (doc-i `documents.ts` ; seance-points `meetings.ts` si besoin ; jalons-suites
+  `entities.ts`, ajout seul) ; contrôle des chevauchements (statique) : aucun.
+- Preuve : sessions créées de 09:39:14Z à 09:39:28Z (`session_01FeHsbku2UC8yjHitZaK3Kz`, `session_01FeHsbkxsPWcbPs9DmTXibU`,
+  `session_01FeHsbmA46Haew8ZGRN9FUo`, `session_01FeHsbhy1jmTYKPv99v13kH`, `session_01FeHsbjD3cjQLRP1YL7QcDT`,
+  `session_01FeHsbhy8CBxeB6fuVXpiji`, `session_01FeHsbjdKNiB1TVcuGqu18G`), étiquettes `mandat-d288`, `vague-8`. Aucun incident.
