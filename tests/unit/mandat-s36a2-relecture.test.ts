@@ -121,8 +121,8 @@ describe('s36a2 : noms des pièces jointes dans l’archive', () => {
 });
 
 describe('s36a2 : colonnes retenues (lien d’accès d’une réunion)', () => {
-  it('la constante nomme meeting_details.access_link', () => {
-    expect(DOSSIER_WITHHELD_COLUMNS).toEqual({ meeting_details: ['access_link'] });
+  it('la constante nomme meeting_details.access_link (et, depuis anon-v2 R1, la liste cachée des intervenants)', () => {
+    expect(DOSSIER_WITHHELD_COLUMNS).toEqual({ meeting_details: ['access_link'], meeting_minutes: ['speakers'], meeting_minutes_drafts: ['speakers'] });
   });
 
   it('retire la colonne et ses valeurs, compte les valeurs retirées, sans erreur si la colonne manque', () => {
