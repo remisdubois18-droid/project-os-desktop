@@ -8,8 +8,8 @@
   l'en-tête et le pied d'un livrable produit par Project OS, et désormais aussi ceux d'un DOCX **reçu** dont aucun passage n'est verrouillé
   (un fichier annoté reste refusé au PDF natif : ses passages annotés sont verrouillés). Données fictives (Claire, Marie Martin, Paul Durand), fichiers fabriqués par
   `tests/fixtures/documents/docx-builder.ts`.
-- **Statut : livré sur la branche après la relance 1 (moment C), non intégré.** « Terminé » attend l'intégration et la vérification sur le
-  produit assemblé par la coordination. L'essai `mandat-doc-g-edition` est ajusté par la tranche (R7, extension d'attribution).
+- **Statut : livré sur la branche après la relance 3, non intégré.** « Terminé » attend l'intégration et la vérification sur le produit
+  assemblé par la coordination. L'essai `mandat-doc-g-edition` est ajusté par la tranche (relance 1, R7, extension d'attribution).
 
 ## Ce que le chef de projet peut faire
 
@@ -45,8 +45,9 @@ Non couvert, avec motif :
   OS ne les accepte, ne les refuse ni ne les retire… » ; chaque révision est nommée (« Insertion », « Suppression », « Déplacement
   (origine) », « Déplacement (destination) », « Mise en forme modifiée ») : aucune couleur seule. Ligne **En-tête : « … ». Pied de page :
   « … »** avec « [n° de page] », « [nombre de pages] ».
-- PDF natif (**Exporter en PDF…**, **PDF sans LibreOffice…**) : en-tête en haut et pied en bas de chaque page (marges portées à 22 mm et
-  20 mm seulement s'ils existent). Un document sans en-tête ni pied sort **à l'octet comme avant** (essai).
+- PDF natif (**Exporter en PDF…**, **PDF sans LibreOffice…**) : en-tête en haut et pied en bas de chaque page. Marges, seulement s'ils
+  existent (sinon 14 mm comme avant) : `max(22 mm, 8 mm + 3,6 mm × lignes repliées)` en haut, `max(20 mm, …)` en bas ; une ligne courte
+  donne 22 et 20 mm, le pire cas (5 lignes de 200 caractères) 44 mm. Un document sans en-tête ni pied sort **à l'octet comme avant** (essai).
 - Motif de verrouillage : un bloc qui porte une révision dit maintenant « révisions (suivi des modifications) » au lieu d'un motif de
   mise en forme quand la révision est une marque de paragraphe ou une mise en forme modifiée ; **un tableau dont une ligne ou une cellule
   porte une révision devient verrouillé** (avant : `w:trPr` était ignoré, le tableau était modifiable et la révision de ligne pouvait être
@@ -92,7 +93,9 @@ du document Word dit maintenant « commentaires et révisions : montrés verroui
 OS ; listés en lecture seule (auteur, date, texte, passage visé) ; en-tête et pied de page imprimés par l’export PDF de Project OS ». La
 sous-chaîne lue par `mandat-doc-e` (unitaire, e2e) est gardée, toujours vraie. `src/core/formats/inventory.ts` : inchangé.
 
-Documentation : `docs/guide/08-documents-modeles.md` (un paragraphe), cette note.
+Documentation : `docs/guide/08-documents-modeles.md` — deux paragraphes sont à la tranche : « Document Word reçu annoté, en-tête et
+pied de page » (section « Modifier dans Project OS ») et la phrase sœur de « Formats pris en charge » (commentaires et révisions listés
+en lecture seule) ; cette note.
 
 Essais nouveaux : `tests/unit/mandat-doc-i-lecture.test.ts`, `tests/unit/mandat-doc-i-impression.test.ts`,
 `tests/integration/mandat-doc-i.test.ts`, `tests/unit-web/mandat-doc-i-revue.test.ts`, `tests/e2e/mandat-doc-i.spec.ts` ; fixture
@@ -208,7 +211,7 @@ Non retenus, avec la raison :
    `nativePdfObstacle` de `print-html.ts`, partagée par le service et l'écran) :
 
 ```
-| 2026-12-10 | `src/core/contracts/api/documents.ts` (`NativeDocument.comments?`, `revisions?`, `reviewOmitted?`, `header?`, `footer?` ; types `NativeComment`, `NativeRevision`, `NativeRunningPiece`, `NativeRunningText` (dont `revised?`) ; constante `NATIVE_REVIEW_LIMITS` ; commentaire de `documents.readNative`) (chantier MANDAT-AUTONOMIE, vague 8, tranche doc-i, CH-365 ; S14-a partie DOCX, L2.3-k ; D-288, D-289 Q1, D-305 ; écrit par la coordination à l'intégration) | **Document Word annoté ; en-tête et pied imprimés.** `documents.readNative` rend en plus, pour un `.docx` et seulement s'ils existent, les commentaires (auteur, date, texte, passage visé, bloc), les révisions suivies du corps (sorte, auteur, date, texte, bloc ; `reviewOmitted` au-delà de 2 000) et l'en-tête et le pied « par défaut » de la dernière section (texte, numéro de page, nombre de pages ; `revised` s'ils portent une révision ; 5 lignes de 200 caractères au plus, une tabulation comptant pour quatre, « … » au-delà, sa place réservée) ; lecture seule, rien n'est écrit ; tout bloc qui porte une révision, tableau compris, est verrouillé (motif « révisions (suivi des modifications) ») ; relations, commentaires, en-tête ou pied illisibles (champs imbriqués sur plus de 32 niveaux compris) : `editable: false` avec un motif qui nomme la partie. `documents.exportNative` (`pdf`) imprime l'en-tête et le pied sur chaque page ; en-tête ou pied illisible, ou qui porte une révision : `UNSUPPORTED`, rien d'imprimé. | Additif ; aucune méthode, aucun paramètre, aucun droit, aucune migration ; réponse d'un `.docx` sans annotation ni en-tête inchangée (essai) ; `tests/integration/mandat-doc-g-edition.test.ts` ajusté (clé `header` de `note.docx`) |
+| 2026-12-10 | `src/core/contracts/api/documents.ts` (`NativeDocument.comments?`, `revisions?`, `reviewOmitted?`, `header?`, `footer?` ; types `NativeComment`, `NativeRevision`, `NativeRunningPiece`, `NativeRunningText` (dont `revised?`) ; constante `NATIVE_REVIEW_LIMITS` ; commentaire de `documents.readNative`) (chantier MANDAT-AUTONOMIE, vague 8, tranche doc-i, CH-365 ; S14-a partie DOCX, L2.3-k ; D-288, D-289 Q1, D-305 ; écrit par la coordination à l'intégration) | **Document Word annoté ; en-tête et pied imprimés.** `documents.readNative` rend en plus, pour un `.docx` et seulement s'ils existent, les commentaires (auteur, date, texte, passage visé, bloc ; auteur, date et identifiant coupés à 200 caractères, borne `NATIVE_REVIEW_LIMITS.name`), les révisions suivies du corps (sorte, auteur, date, texte, bloc ; `reviewOmitted` au-delà de 2 000) et l'en-tête et le pied « par défaut » de la dernière section (texte, numéro de page, nombre de pages ; `revised` s'ils portent une révision, rendus alors même sans texte imprimable ; 5 lignes de 200 caractères au plus, une tabulation comptant pour quatre, « … » au-delà, sa place réservée) ; lecture seule, rien n'est écrit ; tout bloc qui porte une révision, tableau compris, est verrouillé (motif « révisions (suivi des modifications) ») ; relations, commentaires, en-tête ou pied illisibles (champs imbriqués sur plus de 32 niveaux compris) : `editable: false` avec un motif qui nomme la partie. `documents.exportNative` (`pdf`) imprime l'en-tête et le pied sur chaque page ; en-tête ou pied illisible, ou qui porte une révision : `UNSUPPORTED`, rien d'imprimé. | Additif ; aucune méthode, aucun paramètre, aucun droit, aucune migration ; réponse d'un `.docx` sans annotation ni en-tête inchangée (essai) ; `tests/integration/mandat-doc-g-edition.test.ts` ajusté (clé `header` de `note.docx`) |
 ```
 
 3. ~~`DocumentView.tsx`~~ : **fait** à la relance 1 (R5, extension d'attribution).
@@ -329,7 +332,7 @@ d'abord (sans conflit). Les phrases de suites-libelles du guide 08 et la ligne d
 | M9 — (C3) profondeur des champs non bornée | 1 rouge |
 | M10 — (B1) parcours complet, décodage entier, sans mémoire (comportement d'avant la relance 2) | 2 rouges (chemins a et b) |
 | M11 — (B1) parcours complet et décodage entier, mémoire gardée | rouge sur C2 porté à 1 000 000 de runs (17,6 s contre 1 s). Avec l'essai C2 à 100 000 runs, la mutation survivait : essai renforcé |
-| M12 — (B1) mémoire retirée, parcours borné gardé | **survit**, par construction : le parcours borné suffit à borner le coût (2 000 lectures de 20 010 nœuds au plus, environ 0,3 s) ; la mémoire est une économie, pas une borne |
+| M12 — (B1) mémoire retirée, parcours borné gardé | **survivait** à la relance 2, et la note la disait « une économie, pas une borne » : c'était **faux**. La relecture a mesuré sans la mémoire 100 révisions visant un `w:t` de 1,98 M enfants en 3 s. Corrigé à la relance 3 (voir plus bas) : la mémoire est une borne, et un essai la fait rougir |
 
 **Vérifications de la relance 2** (code de la tête `e1707e6ca` ; `b898fea82` et le commit final ne touchent que cette note) :
 
@@ -354,7 +357,7 @@ Commits de la relance 2 :
 - `e1707e6ca44f5cbb38ecbc05ee90ebf5799f2be2` — R1, essai C2 renforcé ;
 - `b898fea821e28cc3ad053e989b9e631c6dc569f2` puis le commit final — R4, note.
 
-**Passage demandé (relance 2)** : `src/core/documents/timeline-print.ts`, `cssString` (l. 145-151), hors attribution. Remplacer la coupe
-codée en dur `.slice(0, 200)` par une constante exportée (par exemple `CSS_STRING_MAX = 200`), et la faire égale à `RUNNING_LIMITS.chars`
-(ou l'inverse). Raison : CH-12, une seule constante de la borne 200. Aujourd'hui, les deux valeurs sont égales et un essai le vérifie
-(A1), mais rien ne les lie dans le code.
+**Copie de la borne 200 dans `cssString`** (`src/core/documents/timeline-print.ts`, l. 145-151, hors attribution). La relance 2 en
+demandait le passage ; la relance 3 le retire. Elle reste parce que `cssString` est une règle d'échappement générale, employée aussi par
+l'impression du planning, avec sa propre borne de sûreté. `RUNNING_LIMITS.chars` est la borne métier des en-têtes et pieds. Les deux
+valent aujourd'hui 200 ; l'essai A1 vérifie que rien n'est coupé en silence entre elles.
