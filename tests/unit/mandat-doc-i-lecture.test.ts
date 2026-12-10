@@ -90,8 +90,8 @@ describe('Commentaires et révisions d’un DOCX reçu', () => {
 
   it('DOCX sans annotation : rien', () => {
     const body = bodyOf(p('Un paragraphe.') + p('Un autre.'));
-    expect(readDocxReview(body, null)).toEqual({ comments: [], revisions: [], omitted: { comments: 0, revisions: 0 }, textReads: 0 });
-    expect(readDocxReview(body, parseXml(commentsXml([])))).toEqual({ comments: [], revisions: [], omitted: { comments: 0, revisions: 0 }, textReads: 0 });
+    expect(readDocxReview(body, null)).toEqual({ comments: [], revisions: [], omitted: { comments: 0, revisions: 0 }, textReads: 0, work: 0 });
+    expect(readDocxReview(body, parseXml(commentsXml([])))).toEqual({ comments: [], revisions: [], omitted: { comments: 0, revisions: 0 }, textReads: 0, work: 0 });
   });
 
   it('textes bornés ; au-delà du nombre lu, le reste est compté', () => {
