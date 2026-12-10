@@ -103,7 +103,7 @@ Essais nouveaux : `tests/unit/mandat-doc-i-lecture.test.ts`, `tests/unit/mandat-
 | Voisins unitaires : `tests/unit/` `mandat-doc-*`, `documents*`, `formats*` (42 fichiers) | **844 réussis, 1 ignoré** |
 | Voisins intégration : `mandat-doc-*`, `documents*`, `formats*`, `mandat-j2b*` (48 fichiers) | **516 réussis, 1 ignoré, 1 en échec** : `mandat-doc-g-edition` « réponse de readNative identique » (clé `header` ajoutée pour `note.docx`, attendu ; passage 1) |
 | Voisins unit-web : `mandat-doc-*`, `documents*`, `b1-visionneuse-*`, `mandat-v4-suites`, `mandat-j2b-ecrans`, `ui-sombre-*` (16 fichiers) | **521 réussis** |
-| `tests/unit/` entier | voir ci-dessous (À COMPLÉTER) |
+| `tests/unit/` entier | **790 fichiers réussis, 2 ignorés ; 11 650 essais réussis, 49 ignorés** |
 | `npm run typecheck` | sans erreur |
 | `npm run lint:boundaries` | « Frontières d’architecture : conformes. » |
 | `npm run lint:overlaps` (statique) | « Verdict : aucun chevauchement trouvé » |
