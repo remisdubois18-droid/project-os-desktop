@@ -60,17 +60,25 @@ export interface PrintDocument {
 export type PrintRunningPiece = { kind: 'text'; text: string } | { kind: 'page' } | { kind: 'pages' };
 export type PrintRunningLine = PrintRunningPiece[];
 
-/** D-288 (Doc-I, ajout) : bornes d'un en-tête ou d'un pied imprimé (choix réversibles) ; au-delà, refus expliqué. */
-export const PRINT_RUNNING_LIMITS = { lines: 10, chars: 1000 } as const;
+/**
+ * D-288 (Doc-I, ajout) : bornes d'un en-tête ou d'un pied imprimé (choix réversibles), égales à celles de la lecture (`RUNNING_LIMITS`
+ * de `wordml.ts`) ; au-delà, refus expliqué. Relance 1 (R2) : 200 caractères par ligne, borne de `cssString` (qui couperait sinon en
+ * silence) ; 5 lignes, qui tiennent dans la marge (mesuré au PDF réel).
+ */
+export const PRINT_RUNNING_LIMITS = { lines: 5, chars: 200 } as const;
 
 const runningRefusal = (why: string) => new PosError('VALIDATION', `Impression impossible : en-tête ou pied de page ${why}. Rien n’a été imprimé.`);
 
-/** Valeur `content` d'une boîte de marge : lignes séparées par un saut de ligne CSS, compteurs de page. Forme vérifiée ici. */
-function runningContent(lines: unknown): string | null {
+/**
+ * Valeur `content` d'une boîte de marge : lignes séparées par un saut de ligne CSS, compteurs de page, et nombre de lignes à l'impression
+ * (une ligne repliée compte pour plusieurs : environ 100 caractères par ligne en 8 points, mesuré au PDF réel). Forme vérifiée ici.
+ */
+function runningContent(lines: unknown): { content: string; rows: number } | null {
   if (lines === undefined) return null;
   if (!Array.isArray(lines)) throw runningRefusal('mal formé');
   if (lines.length > PRINT_RUNNING_LIMITS.lines) throw runningRefusal(`de plus de ${PRINT_RUNNING_LIMITS.lines} lignes`);
   const out: string[] = [];
+  let rows = 0;
   for (const line of lines) {
     if (!Array.isArray(line)) throw runningRefusal('mal formé');
     const parts: string[] = [];
@@ -81,15 +89,20 @@ function runningContent(lines: unknown): string | null {
       else if (kind === 'pages') parts.push('counter(pages)');
       else if (kind === 'text' && typeof (piece as { text?: unknown }).text === 'string') {
         const text = (piece as { text: string }).text;
-        chars += text.length;
-        if (chars > PRINT_RUNNING_LIMITS.chars) throw runningRefusal(`dont une ligne dépasse ${PRINT_RUNNING_LIMITS.chars.toLocaleString('fr-FR')} caractères`);
+        const points = Array.from(text).length;
+        if (points > PRINT_RUNNING_LIMITS.chars) throw runningRefusal(`dont un morceau dépasse ${PRINT_RUNNING_LIMITS.chars} caractères`);
+        chars += points;
+        if (chars > PRINT_RUNNING_LIMITS.chars) throw runningRefusal(`dont une ligne dépasse ${PRINT_RUNNING_LIMITS.chars} caractères`);
         // Règle unique d'échappement des chaînes CSS (`cssString` de `timeline-print.ts`) ; tabulation en quatre espaces.
         parts.push(`"${cssString(text.replace(/\t/g, '    '))}"`);
       } else throw runningRefusal('mal formé (morceau inconnu)');
     }
-    if (parts.length > 0) out.push(parts.join(' '));
+    if (parts.length > 0) {
+      out.push(parts.join(' '));
+      rows += Math.max(1, Math.ceil(chars / 100));
+    }
   }
-  return out.length > 0 ? out.join(' "\\A " ') : null;
+  return out.length > 0 ? { content: out.join(' "\\A " '), rows } : null;
 }
 
 /** Règle `@page` des en-têtes et pieds répétés (marges agrandies pour leur faire place), ou vide si le document n'en a pas. */
@@ -99,8 +112,10 @@ function runningStyle(running: PrintDocument['running']): string {
   const header = runningContent(running.header);
   const footer = runningContent(running.footer);
   if (header === null && footer === null) return '';
-  const box = (where: string, content: string) => ` @${where} { content: ${content}; white-space: pre; font-family: "Segoe UI", "Liberation Sans", Arial, sans-serif; font-size: 8pt; color: #333; }`;
-  return `@page { margin-top: ${header !== null ? '22mm' : '14mm'}; margin-bottom: ${footer !== null ? '20mm' : '14mm'};${header !== null ? box('top-center', header) : ''}${footer !== null ? box('bottom-center', footer) : ''} }\n`;
+  // Marge : de quoi loger toutes les lignes (3,6 mm par ligne de 8 points, plus 8 mm d'air), jamais moins qu'avant.
+  const margin = (r: { rows: number } | null, base: number) => `${r === null ? 14 : Math.max(base, Math.ceil(8 + 3.6 * r.rows))}mm`;
+  const box = (where: string, content: string) => ` @${where} { content: ${content}; white-space: pre-wrap; font-family: "Segoe UI", "Liberation Sans", Arial, sans-serif; font-size: 8pt; color: #333; }`;
+  return `@page { margin-top: ${margin(header, 22)}; margin-bottom: ${margin(footer, 20)};${header !== null ? box('top-center', header.content) : ''}${footer !== null ? box('bottom-center', footer.content) : ''} }\n`;
 }
 
 /** Passage d'un paragraphe imprimé : texte, mis en forme ou non. */
