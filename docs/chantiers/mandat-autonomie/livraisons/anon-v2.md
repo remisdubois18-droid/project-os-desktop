@@ -126,7 +126,7 @@ export const PERSON_NAME_JSON_COLUMNS = {
 | Commande | Résultat |
 | --- | --- |
 | `npx vitest run tests/integration/mandat-anon-v2.test.ts`, sur la base (fichier d'essai seul) | 6 rouges, 1 vert (garde) |
-| idem, après le correctif | 9/9 verts |
+| idem, après le correctif | 9/9 verts (historique : le fichier compte aujourd'hui 11 cas, tous verts) |
 | `npx vitest run tests/integration/sav-anon- tests/integration/mandat-anon-intervenants.test.ts tests/integration/mandat-anon-v2.test.ts tests/integration/mandat-r1-sources.test.ts tests/integration/mandat-r2-seance.test.ts tests/integration/mandat-j4a tests/integration/mandat-j4b tests/unit/mandat-j4a tests/unit/mandat-j4b tests/unit-web/mandat-j4a tests/integration/f1a- tests/unit/f1a- tests/unit/migrations-frozen.test.ts` | 38 fichiers : 661 verts, 3 sautés (plate-forme), **1 rouge attendu** (complétude de `migrations-frozen`, passage P1) |
 | Les 51 fichiers d'essai qui citent `generateMinutes`, `publishMinutes` ou `meeting_minutes` | 51 fichiers, 530/530 verts |
 | Les 30 fichiers d'essai qui lisent `docs/guide` | 30 fichiers, 404/404 verts |
@@ -136,7 +136,7 @@ export const PERSON_NAME_JSON_COLUMNS = {
 | `npm run lint:overlaps` (mode statique) | « aucun chevauchement trouvé » |
 | `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-anon-v2.spec.ts tests/e2e/mandat-anon-intervenants.spec.ts --trace off` | 2/2 verts |
 | Relance 1 : `npx vitest run tests/unit/` | 790 fichiers : 11634 verts, 49 sautés, **1 rouge attendu** (complétude de `migrations-frozen`, non touché, comme demandé) |
-| Relance 1 : les fichiers qui emploient `anonymizeOthers` (`grep -rl anonymizeOthers tests` en rend **51** sur cette branche, et non 52 : l'écart vient sans doute d'une autre branche de l'assemblage), plus le § 5 (`mandat-anon-intervenants`, `mandat-r1-sources`, `mandat-r2-seance`, `mandat-j4a-*`, `mandat-j4b-*`, `f1a-*`), `mandat-croise-s36a2-r3-avant`, `mandat-s36a2-*` et les 51 fichiers des comptes rendus | 113 fichiers : 1258 verts, 1 sauté |
+| Relance 1 : les fichiers qui emploient `anonymizeOthers` (`grep -rl anonymizeOthers tests` en rend **51**, et non 52 comme l'écrivait la consigne de la relance 1), plus le § 5 (`mandat-anon-intervenants`, `mandat-r1-sources`, `mandat-r2-seance`, `mandat-j4a-*`, `mandat-j4b-*`, `f1a-*`), `mandat-croise-s36a2-r3-avant`, `mandat-s36a2-*` et les 51 fichiers des comptes rendus | 113 fichiers : 1258 verts, 1 sauté |
 | Relance 1 : `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` | sans erreur ; conformes ; aucun chevauchement |
 | Relance 1 : reconstruction, puis e2e `mandat-anon-v2`, `mandat-anon-intervenants`, `mandat-s36a1-dossier-projet`, `mandat-s36a2-dossier-relu` | 4/4 verts |
 
@@ -156,7 +156,7 @@ Chaque mutation a été faite seule, puis le code a été restauré et vérifié
 | M8 : recopie à la publication retirée | 1 rouge (cas 1) |
 | M9 : écriture de `speakers` retirée | 4 rouges (rejouée à la relance 1) : cas 1, 2, 3 bis et R1 (dossier) |
 | M10 : garde `drafted_spoken` retirée (liste toujours gardée) | 1 rouge (cas 3 bis). Avec les assertions sur la colonne neutralisées, le fichier du projet contient « Paul Durand » : la fuite est réelle sans la garde |
-| R1-M1 (relance 1) : entrée `meeting_minutes: ['speakers']` retirée de `DOSSIER_WITHHELD_COLUMNS` | 1 rouge (cas R1 : `dossier.json` porte la liste) |
+| R1-M1 (relance 1) : entrée `meeting_minutes: ['speakers']` retirée de `DOSSIER_WITHHELD_COLUMNS` | 2 rouges (rejouée à la relance 2) : cas R1 (`dossier.json` porte la liste) et `tests/unit/mandat-s36a2-relecture.test.ts`, qui fige la constante |
 | R1-M2 (relance 1) : `notCarried.meeting_access_links` compté sur toutes les colonnes retenues | 1 rouge (cas R1 : le compte n'est plus celui des liens) |
 
 Les décomptes M1 à M3 et M7, M8, M10 sont ceux du moment où la mutation a été jouée (avant les cas ajoutés ensuite). Les cas ajoutés
@@ -197,6 +197,13 @@ Un agent en lecture seule a relu le diff, avec la consigne et sans mes conclusio
 
 Commandes de la relance 1 : voir « Commandes exécutées », lignes « Relance 1 ».
 
+## Relance 2 (note seulement)
+
+Fusion de `origin/claude/mandat-autonomie-cp` (tête `c2b323dbd`), puis note : décompte de R1-M1 rejoué (2 rouges), hashes complets,
+mots gardés cités au choix 4, ligne « 9/9 » datée, 51 fichiers `anonymizeOthers`, limite du littéral de `project-dossier.ts`. Aucun
+changement de code. L'empreinte de `meetings.0009`, `docs/formats/DOSSIER.md` et le commentaire de `WITHHELD_NOT_CARRIED_KEY` sont
+tenus par la coordination sur l'assemblage.
+
 ## Commits
 
 - `5573a02f4493eeb85ba3f04747347eb8e3784964` : étape 1 (intervenants gardés avec le compte rendu).
@@ -208,7 +215,10 @@ Commandes de la relance 1 : voir « Commandes exécutées », lignes « Relance 
   - `9bddd46a1adc4a77e5d606d6fad421130a220e4d` : fusion de `origin/claude/mandat-autonomie-cp` ;
   - `b06fdc0c9d745c55644248abe68bf3aeade1e4c2` : R1 (dossier du projet) ;
   - `09f2d1465272683a60eb9ed26a9ffcec6c79173a` : R2, changement visible des rôles (essai, guide 02) ;
-  - commit suivant : R2, note. Son hash est donné dans le message de fin de session.
+  - `58d60e35c77253ccd14ca6a03d80e143b84aa225` : R2, note ;
+  - `f1ed3def11fd44f635dacc73d58f31b9210b3836` : résultats de la recette dans la note.
+- Relance 2 : fusion de `origin/claude/mandat-autonomie-cp` (`c2b323dbd`), puis note seule (aucun changement de code). Hash de la tête
+  donné dans le message de fin de session.
 
 ## Choix de la session, à confirmer
 
@@ -225,7 +235,7 @@ Commandes de la relance 1 : voir « Commandes exécutées », lignes « Relance 
 3. **Libellés gardés dans la liste.** « Speaker 2 » et « 1 » sont gardés tels quels dans `speakers` ; seul l'export décide de ne pas
    les relever. Ainsi, une règle des libellés qui changerait plus tard s'appliquerait aussi aux listes déjà gardées.
 4. **Même garde des libellés pour les rôles** (consigne). Un titulaire appelé exactement comme un libellé générique (« Salle ») ou de
-   moins de deux lettres n'est pas relevé.
+   moins de deux lettres n'est pas relevé. Un titulaire fait d'un petit mot gardé (`columnOnlyWord` : « Ma », « Le », « De », « Du »…, un seul signe, un nombre d'un à trois chiffres, « true », « null ») n'est pas relevé non plus et reste en clair.
 
 ## Passages demandés à la coordination
 
@@ -279,6 +289,9 @@ Aucune nouvelle. Les choix 1 et 2 ci-dessus peuvent être confirmés à l'intég
   visible nulle part, ne sort pas du dossier (R1), et sert seulement au relevé de l'export anonymisé.
 - Un prêt en cours à travers la mise à jour risque « changé ici » au retour (général à toute colonne ajoutée à une table du fichier
   du projet ; non essayé).
+- `project-dossier.ts` (l. 358) écrit le littéral `{ meeting_details: ['access_link'] }` pour compter les seuls liens d'accès : il
+  répète une entrée de `DOSSIER_WITHHELD_COLUMNS`. Une colonne de lien ajoutée plus tard à la constante ne serait pas comptée sans
+  changer aussi cette ligne. Écrit comme limite (relance 2) : la ligne n'était pas dans mon extension d'attribution.
 - Un nom saisi à la main dans un texte libre, sans être un intervenant, un participant, un compte ou un titulaire, reste tel quel. C'est
   la limite générale d'`anonymize.ts`.
 - **Q12 :** aucun poste Windows ni fichier Office réel n'a été joué. Les essais ont tourné sous Linux, avec Electron et des données
