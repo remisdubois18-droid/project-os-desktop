@@ -228,20 +228,41 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
 };
 
 /**
- * Colonnes JSON (liste d'objets rangée en texte) dont une clé de chaque objet porte le nom d'une personne : table → colonne →
- * clé. Chaque valeur est relevée comme une colonne de personnes (même boucle), puis remplacée par le passage général partout
- * où elle est écrite — sauf un libellé (relance 1) : valeur vide, mot gardé, nombre ou date (`loggedName`), moins de deux
- * lettres ou libellé générique d'un outil de réunion (`speakerLabel`). Mandat D-288, anon-intervenants (CH-360) : intervenant d'un passage de transcription
- * (`segments[].speaker`, balise `<v Nom>` d'un VTT importé), souvent ni un compte ni un participant (« Paul Durand » d'un
- * COPIL d'un partenaire) ; il est aussi recopié dans les brouillons et les versions publiées (« Nom : » du texte parlé).
- * Mandat D-288, anon-v2 (CH-362) : les mêmes intervenants, gardés avec le brouillon et les versions publiées (`speakers`,
- * migration `meetings.0009`), restent relevés quand la conservation a vidé la transcription.
+ * Colonnes JSON (rangées en texte) qui portent des noms de personnes : table → colonne → **chemins** des valeurs à relever.
+ * Un chemin lit le JSON pas à pas, séparés par « . » : une clé ; « * » : chaque valeur d'un objet ; « [] » collé derrière (ou
+ * seul) : chaque élément d'une liste. Chaque valeur trouvée est relevée comme une colonne de personnes (même boucle), puis
+ * remplacée par le passage général partout où elle est écrite — sauf un libellé (relance 1) : valeur vide, mot gardé, nombre ou
+ * date (`loggedName`), moins de deux lettres ou libellé générique d'un outil de réunion (`speakerLabel`).
+ * - Mandat D-288, anon-intervenants (CH-360) : intervenant d'un passage de transcription (`segments[].speaker`, balise `<v Nom>`
+ *   d'un VTT importé), souvent ni un compte ni un participant (« Paul Durand » d'un COPIL d'un partenaire) ; il est aussi recopié
+ *   dans les brouillons et les versions publiées (« Nom : » du texte parlé).
+ * - Mandat D-288, anon-v2 (CH-362) : les mêmes intervenants, gardés avec le brouillon et les versions publiées (`speakers`,
+ *   migration `meetings.0009`), restent relevés quand la conservation a vidé la transcription ; titulaires des rôles du projet,
+ *   titulaire et délégataires relevés dans une absence (`projects.role_assignments`, j4a) ; titulaire absent nommé par le rôle
+ *   au moment d'un visa (`doc_review_reviewers.given_as`, j4b, D-298). Les libellés des rôles (`label`, `asLabel`) ne sont pas
+ *   relevés. `projects` n'est pas une table ligne à ligne de l'export (section structurée) : sa colonne est lue en base.
  */
-export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  recording_transcripts: { segments: 'speaker' },
-  meeting_minutes_drafts: { speakers: 'speaker' },
-  meeting_minutes: { speakers: 'speaker' },
+export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  recording_transcripts: { segments: ['[].speaker'] },
+  meeting_minutes_drafts: { speakers: ['[].speaker'] },
+  meeting_minutes: { speakers: ['[].speaker'] },
+  projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
+  doc_review_reviewers: { given_as: ['delegations[].holder'] },
 };
+
+/** Valeurs d'un JSON au chemin donné (forme de `PERSON_NAME_JSON_COLUMNS`) ; une forme inattendue ne rend rien. */
+export function jsonPathValues(value: unknown, path: string): unknown[] {
+  let current: unknown[] = [value];
+  for (const part of path.split('.')) {
+    const each = part.endsWith('[]');
+    const key = each ? part.slice(0, -2) : part;
+    const objects = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+    let next: unknown[] = key === '' ? current : key === '*' ? current.filter(objects).flatMap((v) => Object.values(v)) : current.filter(objects).map((v) => v[key]);
+    if (each) next = next.filter(Array.isArray).flat();
+    current = next;
+  }
+  return current;
+}
 
 /**
  * Libellés génériques des outils de réunion (Teams, Zoom, Meet, Webex…), en français et en anglais, seuls ou suivis d'un
@@ -822,22 +843,31 @@ export function buildExportAnonymizer(
     if (t === '' || columnOnlyWord(t) || NUMERIC.test(t) || DATE_LIKE.test(t)) return;
     orphan(v);
   };
-  for (const t of data.tables) {
+  // Anon-v2 : une colonne de `PERSON_NAME_JSON_COLUMNS` d'une section structurée (pas une table ligne à ligne : `projects`) est
+  // lue en base et passe par la même boucle.
+  const structuredJson: TableDumpLike[] = Object.entries(PERSON_NAME_JSON_COLUMNS)
+    .filter(([table]) => !data.tables.some((t) => t.name === table) && tableExists(s, table))
+    .map(([table, cols]) => {
+      const real = new Set(s.db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(table)})`).map((c) => c.name));
+      const columns = Object.keys(cols).filter((c) => real.has(c));
+      const rows = columns.length ? s.db.all<Record<string, unknown>>(`SELECT ${columns.map(quoteIdent).join(', ')} FROM ${quoteIdent(table)}`) : [];
+      return { name: table, columns, rows };
+    });
+  for (const t of [...data.tables, ...structuredJson]) {
     for (const c of t.columns.filter((x) => PERSON_NAME_COLUMNS.has(x) || PERSON_NAME_TABLE_COLUMNS[t.name]?.has(x))) {
       for (const row of t.rows) orphan(row[c]);
     }
-    // Même relevé pour une clé de personne dans les objets d'une liste JSON (`PERSON_NAME_JSON_COLUMNS`) ; un JSON illisible
-    // ou un objet sans cette clé ne relève rien. Anon-intervenants, relance 1 (R1) : un libellé n'est pas un nom — la valeur
-    // passe par la garde des noms rangés en JSON (`loggedName`), et un libellé de moins de deux lettres ou un libellé
-    // générique d'un outil de réunion (`speakerLabel`) n'est pas relevé.
-    for (const [c, key] of Object.entries(PERSON_NAME_JSON_COLUMNS[t.name] ?? {})) {
+    // Même relevé pour les noms rangés dans un JSON (`PERSON_NAME_JSON_COLUMNS`, chemins) ; un JSON illisible ou une forme
+    // inattendue ne relève rien. Anon-intervenants, relance 1 (R1) : un libellé n'est pas un nom — la valeur passe par la garde
+    // des noms rangés en JSON (`loggedName`), et un libellé de moins de deux lettres ou un libellé générique d'un outil de
+    // réunion (`speakerLabel`) n'est pas relevé.
+    for (const [c, paths] of Object.entries(PERSON_NAME_JSON_COLUMNS[t.name] ?? {})) {
       if (!t.columns.includes(c)) continue;
       for (const row of t.rows) {
-        const list = parseStored(row[c]);
-        if (!Array.isArray(list)) continue;
-        for (const el of list) {
-          const v = el && typeof el === 'object' ? (el as Record<string, unknown>)[key] : undefined;
-          if (typeof v === 'string' && !speakerLabel(v)) loggedName(v);
+        const stored = parseStored(row[c]);
+        if (stored === undefined) continue;
+        for (const path of paths) {
+          for (const v of jsonPathValues(stored, path)) if (typeof v === 'string' && !speakerLabel(v)) loggedName(v);
         }
       }
     }

@@ -290,6 +290,16 @@ describe('anon-v2, étape 2 — noms écrits seulement dans les rôles du projet
     expect(holderIn(anon.summaries, 'Suppléant')).toMatch(PSEUDO);
   });
 
+  it('forme inattendue des rôles (JSON illisible, valeurs qui ne sont pas des textes) : l’export anonymisé ne tombe pas', async () => {
+    const id = await roles();
+    const db = app.requireSession().db;
+    for (const v of ['{illisible', '[1,2]', JSON.stringify({ x: 'texte', y: { person: 5, absences: 'non', label: 'Pilote' }, z: { person: 'Nadia Lefort', absences: [{ holder: null, delegates: [null, { person: 7 }] }] } })]) {
+      db.run('UPDATE projects SET role_assignments = ? WHERE id = ?', v, id);
+      const anon = await exported(true);
+      expect(anon.raw).toContain('"format": "project-os/export"');
+    }
+  });
+
   it('visa par délégation : « par délégation de Marie Martin » (`given_as`) ne sort pas en clair', async () => {
     const id = await roles();
     const t = await app.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Modele.docx'), p('Délibération'), 'DEL'), name: 'Délibération', methodKey: KEY, typeKey: 'delib' });

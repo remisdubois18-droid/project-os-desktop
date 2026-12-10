@@ -283,9 +283,15 @@ Les deux formes suivent la même règle sur les autres comptes :
   sont remplacés comme les autres noms, partout où ils sont écrits : la transcription, le brouillon du compte rendu et ses
   versions publiées (« Personne N : … »). Un libellé n’est pas un nom et reste tel quel : un libellé de moins de deux lettres
   (« 1 », « A »), un nombre, une date, ou un libellé générique d’un outil de réunion (« Intervenant 1 », « Speaker 2 »,
-  « Salle », « Hôte », « Invité »). Limite : une fois la transcription supprimée par la conservation, ses intervenants ne sont
-  plus connus de l’export ; un intervenant qui n’est ni un compte ni un participant reste alors écrit en clair dans le compte
-  rendu (brouillon et versions publiées).
+  « Salle », « Hôte », « Invité »). Les intervenants repris par le texte parlé sont gardés avec le brouillon et chaque version
+  publiée : ils restent remplacés après la suppression de la transcription par la conservation, et une régénération ajoute
+  les nouveaux intervenants sans retirer les précédents. Limite : un brouillon généré ou une version publiée avant cette mise à
+  jour de Project OS ne garde pas ses intervenants (le brouillon les reçoit à sa prochaine génération) ; une fois la
+  transcription supprimée, un intervenant qui n’est ni un compte ni un participant, et qu’aucun autre brouillon ni aucune
+  autre version ne garde, reste alors écrit en clair dans ce texte.
+  Les noms écrits dans les rôles du projet sont aussi remplacés partout où ils sont écrits : le titulaire de chaque rôle, le
+  titulaire et les délégataires relevés dans une absence, et le titulaire absent nommé par le rôle tenu au moment d’un visa
+  (« par délégation de … »). Les libellés des rôles (« Responsable du budget ») et les dates des absences restent.
   Le titre d’une « partie prenante » est traité comme un nom, y compris dans une proposition (en attente ou refusée) et
   dans l’historique. Règle : le titre est remplacé **partout où il est écrit**, quelle que soit sa forme (« Octave
   Lemarchand », « Durand », « Durand (riverain) », « Jean de La Fontaine », « Dupont, Jean », « jean dupont »), sous le
