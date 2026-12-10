@@ -7,7 +7,8 @@
  * - L2bis-E1 : « Saisir un élément… » pendant une projection garde la pièce et la diapositive (note du point de l'élément) ;
  * - suite B-1 : une seule table des touches (visionneuse = console).
  */
-import { readFileSync } from 'node:fs';
+import reportsSource from '../../src/renderer/features/reports/ReportsTab.tsx?raw';
+import viewerSource from '../../src/renderer/components/viewer/DocumentViewer.tsx?raw';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -56,8 +57,7 @@ describe('L2bis-A1 : depuis le point d’avancement', () => {
     expect(html).toContain('aria-label="Préparer la réunion de comité du point du 07/12/2026"');
     reports.prepareMeetingFromPoint(ctx, 'rp1');
     expect(shown).toEqual([['meetings', { reportId: 'rp1' }]]);
-    const src = readFileSync('src/renderer/features/reports/ReportsTab.tsx', 'utf8');
-    expect(src).not.toMatch(/from '\.\.\/meetings/);
+    expect(reportsSource).not.toMatch(/from '\.\.\/meetings/);
   });
 
   it('bouton absent sans réunion dans la méthode, ou dans un projet non modifiable', () => {
@@ -261,7 +261,6 @@ describe('Suite B-1 : une seule table des touches', () => {
     expect(viewer.viewerKeyPage('b', 2, 5)).toBeNull();
     expect(viewer.viewerKeyPage('ArrowDown', 2, 5)).toBeNull();
     for (const k of ['ArrowRight', 'ArrowLeft', 'PageUp', 'PageDown', 'Home', 'End']) expect(viewer.viewerKeyPage(k, 3, 5)).toBe(keys.pageAfter(keys.slideKeyCommand(k)!, 3, 5));
-    const src = readFileSync('src/renderer/components/viewer/DocumentViewer.tsx', 'utf8');
-    expect(src).not.toMatch(/ArrowLeft:\s*page/);
+    expect(viewerSource).not.toMatch(/ArrowLeft:\s*page/);
   });
 });

@@ -25,10 +25,18 @@
  * - L2bis-E1 : la pièce projetée et la diapositive affichée sont tenues à jour sur ce poste (`presentedNow`) pour la
  *   provenance d'une proposition faite à ce moment (`meetings.createProposal`, champ `presented`).
  * - L2bis-D2 : `rehearseAttachment` (« Répéter », étape Préparation) ouvre chaque pièce comme en séance, sans rien projeter.
+ *
+ * Mandat D-288, tranche seance-points :
+ * - L2bis-D4 : les **schémas natifs** du projet (`documents.listDiagrams`, mêmes droits) sont proposés sous « Schémas du projet » ;
+ *   la version rangée est relue (`documents.readDiagram`), dessinée par le SVG **du noyau** (`diagramSvg`, le même que l'export
+ *   PNG de `features/diagrams/png-export.ts`) et ouverte comme une image par la visionneuse de séance (`DeckSession.openImage`).
+ * - L2bis-E1 : la pièce présentée garde aussi son nom et son empreinte (`presentedPiece`) pour la provenance d'un élément saisi
+ *   pendant la projection (« Saisir un élément… », `presentedNote`) ; `presentedNow` garde la forme envoyée à « Proposer… ».
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Attachment } from '../../../core/contracts/api/meetings';
 import type { ConverterFamily, DocumentSummary } from '../../../core/contracts/api/documents';
+import { diagramSvg } from '../../../core/diagrams';
 import { viewKindOf } from '../../../core/documents/view-formats';
 import type { ApiResult } from '../../../core/contracts/api';
 import { ApiError, call } from '../../api/client';
@@ -62,20 +70,41 @@ export interface PresentedNow {
   slide: number;
 }
 
-const presentedByMeeting = new Map<string, PresentedNow>();
+/** Pièce présentée avec son nom et son empreinte (seance-points, provenance d'un élément saisi pendant la projection). */
+export interface PresentedPiece extends PresentedNow {
+  fileName: string;
+  sha256: string;
+}
+
+const presentedByMeeting = new Map<string, PresentedPiece>();
 
 /**
  * Ce qui est projeté maintenant dans la réunion (pièce et diapositive), pour la provenance d'une proposition
  * (`meetings.createProposal`, `presented`) ; `null` quand rien n'est projeté ou qu'un document du projet l'est.
  */
 export function presentedNow(meetingId: string): PresentedNow | null {
-  return presentedByMeeting.get(meetingId) ?? null;
+  const p = presentedByMeeting.get(meetingId);
+  return p ? { attachmentId: p.attachmentId, slide: p.slide } : null;
 }
 
-/** Tient à jour la pièce projetée (ou l'oublie) pour la réunion : seule écriture de `presentedNow`. */
-export function rememberPresented(meetingId: string, shown: { id: string } | null, slide: number): void {
-  if (shown) presentedByMeeting.set(meetingId, { attachmentId: shown.id, slide });
+/** Même lecture que `presentedNow`, avec le nom et l'empreinte de la pièce (seance-points, L2bis-E1). */
+export function presentedPiece(meetingId: string): PresentedPiece | null {
+  const p = presentedByMeeting.get(meetingId);
+  return p ? { ...p } : null;
+}
+
+/** Tient à jour la pièce projetée (ou l'oublie) pour la réunion : seule écriture de `presentedNow` et `presentedPiece`. */
+export function rememberPresented(meetingId: string, shown: { id: string; fileName?: string; sha256?: string } | null, slide: number): void {
+  if (shown) presentedByMeeting.set(meetingId, { attachmentId: shown.id, slide, fileName: shown.fileName ?? '', sha256: shown.sha256 ?? '' });
   else presentedByMeeting.delete(meetingId);
+}
+
+/**
+ * Provenance d'un élément saisi pendant la projection (seance-points, L2bis-E1) : mêmes mots que la vue « Version présentée » des
+ * propositions (B-4) — pièce, diapositive, empreinte courte.
+ */
+export function presentedNote(p: PresentedPiece): string {
+  return `Saisi pendant la projection de « ${p.fileName} »${p.slide ? `, diapositive ${p.slide}` : ''}${p.sha256 ? ` — empreinte ${p.sha256.slice(0, 12)}` : ''}.`;
 }
 
 /** Libellés des effets non restitués (L2bis-D10). */
@@ -133,10 +162,13 @@ export async function rehearseAttachment(attachment: Attachment, ask: typeof cal
   }
 }
 
-/** Source projetable : présentation jointe à la réunion, ou document du projet (version courante). */
-export type SlideSource = { key: string; kind: 'attachment'; attachment: Attachment; label: string } | { key: string; kind: 'document'; documentId: string; label: string };
+/** Source projetable : présentation jointe à la réunion, document du projet (version courante) ou schéma natif (seance-points). */
+export type SlideSource =
+  | { key: string; kind: 'attachment'; attachment: Attachment; label: string }
+  | { key: string; kind: 'document'; documentId: string; label: string }
+  | { key: string; kind: 'diagram'; documentId: string; label: string };
 
-/** Position dans la séance : source (`a:<pièce>` ou `d:<document>`) et page. Rien d'autre (ni notes, ni image). */
+/** Position dans la séance : source (`a:<pièce>`, `d:<document>` ou `s:<schéma>`) et page. Rien d'autre (ni notes, ni image). */
 export interface SlidePosition {
   source: string;
   page: number;
@@ -185,10 +217,30 @@ export type AskIfAllowed = typeof callIfAllowed;
  * absent ou partiel, ou refus) : **aucun** document, plutôt que des schémas proposés qui échoueraient à l'ouverture.
  */
 export async function projectDocuments(projectId: string, ask: AskIfAllowed = callIfAllowed): Promise<DocumentSummary[]> {
+  return (await projectSlideDocuments(projectId, ask)).documents;
+}
+
+/**
+ * Documents et schémas natifs du projet proposés à la projection (seance-points, L2bis-D4) : même lecture, mêmes droits que
+ * `projectDocuments` ; les schémas sont ceux de `documents.listDiagrams`, non archivés, avec une version. Sans la liste des schémas :
+ * ni documents ni schémas (règle B-1 inchangée).
+ */
+export async function projectSlideDocuments(projectId: string, ask: AskIfAllowed = callIfAllowed): Promise<{ documents: DocumentSummary[]; diagrams: DocumentSummary[] }> {
   const [all, diagrams] = await Promise.all([ask('documents.list', { projectId }, projectId), ask('documents.listDiagrams', { projectId }, projectId).catch(() => null)]);
-  if (!all || !diagrams) return [];
+  if (!all || !diagrams) return { documents: [], diagrams: [] };
   const skip = new Set(diagrams.map((d) => d.item.id));
-  return all.filter((d) => d.currentVersion !== null && !d.archived && !skip.has(d.item.id));
+  const usable = (d: DocumentSummary) => d.currentVersion !== null && !d.archived;
+  return { documents: all.filter((d) => usable(d) && !skip.has(d.item.id)), diagrams: diagrams.filter(usable) };
+}
+
+/**
+ * Image d'un schéma pour la séance : version rangée relue par le service (validée), dessinée par le SVG du noyau (texte échappé,
+ * ni script ni lien), rendue en `data:` ; la visionneuse de séance la réencode en JPEG pour l'écran public.
+ */
+export async function loadDiagramImage(documentId: string, ask: typeof call = call): Promise<{ url: string; version: number }> {
+  const read = await ask('documents.readDiagram', { documentId });
+  const drawing = diagramSvg(read.content, { title: read.title });
+  return { url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(drawing.svg)}`, version: read.version };
 }
 
 /** Page de départ bornée au document ouvert. */
@@ -209,11 +261,12 @@ export function SlidesPane({
   const detail = useQuery(() => call('meetings.get', { meetingId }), [meetingId]);
   const projectId = detail.data?.meeting.projectId ?? null;
   // Documents du projet lisibles par le compte (filtrage d'accès de `documents.list`) ; sans le droit : aucun.
-  const docs = useQuery(async () => (projectId ? projectDocuments(projectId) : []), [projectId]);
+  const docs = useQuery(async () => (projectId ? projectSlideDocuments(projectId) : { documents: [], diagrams: [] }), [projectId]);
   const attachments = detail.data?.attachments ?? [];
   const sources: SlideSource[] = [
     ...attachments.filter((a) => isProjectableAttachment(a.fileName)).map<SlideSource>((a) => ({ key: `a:${a.id}`, kind: 'attachment', attachment: a, label: a.fileName })),
-    ...(docs.data ?? []).map<SlideSource>((d) => ({ key: `d:${d.item.id}`, kind: 'document', documentId: d.item.id, label: `${d.item.title} (version ${d.currentVersion})` })),
+    ...(docs.data?.documents ?? []).map<SlideSource>((d) => ({ key: `d:${d.item.id}`, kind: 'document', documentId: d.item.id, label: `${d.item.title} (version ${d.currentVersion})` })),
+    ...(docs.data?.diagrams ?? []).map<SlideSource>((d) => ({ key: `s:${d.item.id}`, kind: 'diagram', documentId: d.item.id, label: `${d.item.title} (version ${d.currentVersion})` })),
   ];
   const [choice, setChoice] = useState('');
   const [state, setState] = useState<{ kind: 'idle' } | { kind: 'loading' } | { kind: 'error'; message: string; source: SlideSource | null; help?: HelpNeeded } | { kind: 'ready' }>({ kind: 'idle' });
@@ -273,6 +326,11 @@ export function SlidesPane({
         if (!opened) return;
         notesOf = r.notes;
         effectsOf = r.effects ?? [];
+      } else if (source.kind === 'diagram') {
+        // Schéma natif (seance-points) : version rangée, dessin du noyau, ouvert comme une image d'une page.
+        const d = await loadDiagramImage(source.documentId);
+        versionOf = d.version;
+        if (!(await session.current.openImage(g, d.url))) return;
       } else {
         const v = await call('documents.viewVersion', { documentId: source.documentId });
         versionOf = v.version;
@@ -291,7 +349,7 @@ export function SlidesPane({
       setEffects(effectsOf);
       setState({ kind: 'ready' });
     } catch (e) {
-      if (session.current.isCurrent(g)) setState({ kind: 'error', message: messageOf(e), source, help: helpOf(e, source.kind === 'attachment' ? 'presentation' : 'text') });
+      if (session.current.isCurrent(g)) setState({ kind: 'error', message: messageOf(e), source, help: helpOf(e, source.kind === 'attachment' ? 'presentation' : source.kind === 'diagram' ? 'drawing' : 'text') });
     }
   };
 
@@ -379,11 +437,12 @@ export function SlidesPane({
 
   const selected = sources.find((s) => s.key === choice) ?? sources[0];
   if (sources.length === 0 && state.kind !== 'error') return null;
-  const openable = (s: SlideSource | null | undefined): boolean => !!s && (s.kind === 'document' || s.attachment.file.state === 'available' || s.attachment.file.state === 'modified');
+  const openable = (s: SlideSource | null | undefined): boolean => !!s && (s.kind !== 'attachment' || s.attachment.file.state === 'available' || s.attachment.file.state === 'modified');
   const note = notes?.[page - 1] ?? null;
   const pageEffects = effects.find((e) => e.slide === page)?.kinds ?? [];
   const pieces = sources.filter((s) => s.kind === 'attachment');
   const documents = sources.filter((s) => s.kind === 'document');
+  const diagrams = sources.filter((s) => s.kind === 'diagram');
   const errorSource = state.kind === 'error' ? state.source : null;
   return (
     <section className="meetings-slides" aria-label="Diapositives" data-slides data-presented-attachment={shown?.id} data-presented-slide={shown ? page : undefined}>
@@ -403,6 +462,15 @@ export function SlidesPane({
             {documents.length > 0 && (
               <optgroup label="Documents du projet">
                 {documents.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {diagrams.length > 0 && (
+              <optgroup label="Schémas du projet">
+                {diagrams.map((s) => (
                   <option key={s.key} value={s.key}>
                     {s.label}
                   </option>
