@@ -166,6 +166,17 @@ describe('jalons-suites — relevé de l’absence calculé au poste d’origine
     expect({ events: events(id), roles: rolesText(id) }).toEqual(before);
   });
 
+  it('titulaire faux dans `absenceRecord`, délégataires justes : refus CONFLICT, rien d’écrit ni de journalisé', async () => {
+    const id = await projet();
+    const ops = () => app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_ops WHERE method = 'phases.assignRole'`)!.n;
+    const before = { events: events(id), roles: rolesText(id), ops: ops() };
+    const faux = { holder: { person: 'Paul Durand', accountId: null }, delegates: RELEVE.delegates };
+    await expect(
+      app.call('phases.assignRole', { projectId: id, roleKey: 'resp_budget', person: 'Marie Martin', absence: { ...ABS }, absenceRecord: faux } as never),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect({ events: events(id), roles: rolesText(id), ops: ops() }).toEqual(before);
+  });
+
   it('rôle non attribué, sans relevé envoyé : refus d’avant (« attribuez-le »), rien d’écrit', async () => {
     const id = await projet();
     await app.call('phases.assignRole', { projectId: id, roleKey: 'resp_budget', person: null });
