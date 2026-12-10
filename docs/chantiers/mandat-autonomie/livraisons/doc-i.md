@@ -2,12 +2,14 @@
 
 - Branche `claude/mandat-doc-i`, base `5e40bbc290206923873307c606a75af15d54bc79` (consignes de la vague 8, CH-362 à CH-368). Session
   ouverte par la coordination selon D-292 (une tranche = une conversation). Passage au registre : CH-365.
-- Décisions appliquées : D-288 ; D-14 révisée par D-288 et D-289 Q1 (« modifications ciblées », le reste en lecture). **Q2 reste
-  ouverte** : ni l'aperçu fidèle ni la projection des fichiers reçus ne sont touchés ; le PDF visé est celui d'un livrable **produit par
-  Project OS** (éditeur natif), sans programme tiers. Données fictives (Claire, Marie Martin, Paul Durand), fichiers fabriqués par
+- Décisions appliquées : D-288 ; D-14 révisée par D-288 et D-289 Q1 (« modifications ciblées », le reste en lecture) ; **D-305**
+  (2026-12-10) a tranché Q2 : LibreOffice est accepté pour les fichiers reçus, ce que Project OS produit reste sans programme tiers. Ni
+  l'aperçu fidèle ni la projection des fichiers reçus ne sont touchés ; le PDF natif reste produit sans programme tiers. Il porte
+  l'en-tête et le pied d'un livrable produit par Project OS, et désormais aussi ceux d'un DOCX **reçu** dont aucun passage n'est verrouillé
+  (un fichier annoté reste refusé au PDF natif : ses passages annotés sont verrouillés). Données fictives (Claire, Marie Martin, Paul Durand), fichiers fabriqués par
   `tests/fixtures/documents/docx-builder.ts`.
-- **Statut : livré sur la branche, non intégré.** « Terminé » attend l'intégration et la vérification sur le produit assemblé par la
-  coordination. Un essai existant devient faux par construction (`mandat-doc-g-edition`, voir « Passages demandés »).
+- **Statut : livré sur la branche après la relance 1 (moment C), non intégré.** « Terminé » attend l'intégration et la vérification sur le
+  produit assemblé par la coordination. L'essai `mandat-doc-g-edition` est ajusté par la tranche (R7, extension d'attribution).
 
 ## Ce que le chef de projet peut faire
 
@@ -34,8 +36,7 @@ Non couvert, avec motif :
 - Révisions dans les en-têtes, pieds, notes et dans `comments.xml` : non listées (corps seulement) ; ces parties ne sont jamais réécrites
   par l'enregistrement natif, rien n'y est donc accepté ni rejeté. Réponses à un commentaire (`commentsExtended.xml`) : listées comme des
   commentaires à part, sans le lien de réponse.
-- La **page** du document (`DocumentView.tsx`, hors des fichiers attribués) ne montre pas la liste elle-même : elle apparaît dans
-  l'éditeur natif, ouvert depuis la page par **Lire / Modifier dans Project OS** (et **Lire la version N dans Project OS**).
+- (Relance 1, R5 : la **page** du document liste aussi, section « Commentaires et révisions (version N) », lue à son ouverture.)
 - Aucun fichier écrit par Word réel, aucun poste Windows (Q12).
 
 ## Changements visibles (justifiés, testés)
@@ -69,8 +70,8 @@ Non couvert, avec motif :
 - `src/core/contracts/api/documents.ts`, **ajout seul** : `NativeDocument.comments?: NativeComment[]`, `revisions?: NativeRevision[]`,
   `reviewOmitted?: { comments: number; revisions: number }`, `header?: NativeRunningText`, `footer?: NativeRunningText` ; types
   `NativeComment {id, author, date, text, passage, block}`, `NativeRevision {kind: 'insertion'|'deletion'|'moveFrom'|'moveTo'|'format',
-  author, date, text, block}`, `NativeRunningPiece` (`text` | `page` | `pages`), `NativeRunningText {part, lines}` ; constante
-  `NATIVE_REVIEW_LIMITS = { items: 2000, text: 2000, passage: 300 }` ; commentaire de `documents.readNative` complété. Aucune méthode,
+  author, date, text, block}`, `NativeRunningPiece` (`text` | `page` | `pages`), `NativeRunningText {part, lines, revised?}` (`revised` :
+  relance 1, m2) ; constante `NATIVE_REVIEW_LIMITS = { items: 2000, text: 2000, passage: 300, name: 200 }` (`name` : relance 1, m1) ; commentaire de `documents.readNative` complété. Aucune méthode,
   aucun droit, aucun paramètre nouveaux.
 - `src/core/documents/print-html.ts` (noyau, hors contrat) : `PrintDocument.running?`, `PrintRunningPiece`, `PrintRunningLine`,
   `PRINT_RUNNING_LIMITS` ; `nativePrintDocument(…, running?)`.
@@ -82,15 +83,21 @@ Code : `src/core/documents/wordml.ts`, `src/core/contracts/api/documents.ts`, `s
 `nativeExport`, et une méthode privée neuve `nativeWordExtras` placée juste après `readNative`, qui ne sert qu'à elles ; trois lignes
 d'import), `src/core/documents/print-html.ts`, `src/renderer/features/documents/NativeEditor.tsx` (import et une ligne de rendu),
 `src/renderer/features/documents/NativeReviewNotes.tsx` (nouveau). Aucune feuille de style (classes existantes et styles en ligne).
+Relance 1 (extensions d'attribution CH-365) : `src/renderer/features/documents/DocumentView.tsx` (un import et une ligne : section
+« Commentaires et révisions » de la version montrée, R5) ; `src/core/formats/documents.ts` (phrase de la case « Modifier » du document
+Word et son commentaire, R6).
 
-Non modifiés (consigne : « si la matrice change ») : `src/core/formats/inventory.ts`, `docs/formats/MATRICE.md` — la matrice ne décrit
-pas ce niveau de détail.
+Matrice (R6) : `docs/formats/MATRICE.md` régénérée par `npm run formats:matrice` (trois lignes : 25, 140, 156) ; la case « Modifier »
+du document Word dit maintenant « commentaires et révisions : montrés verrouillés avec leur motif, ni acceptés ni refusés dans Project
+OS ; listés en lecture seule (auteur, date, texte, passage visé) ; en-tête et pied de page imprimés par l’export PDF de Project OS ». La
+sous-chaîne lue par `mandat-doc-e` (unitaire, e2e) est gardée, toujours vraie. `src/core/formats/inventory.ts` : inchangé.
 
 Documentation : `docs/guide/08-documents-modeles.md` (un paragraphe), cette note.
 
 Essais nouveaux : `tests/unit/mandat-doc-i-lecture.test.ts`, `tests/unit/mandat-doc-i-impression.test.ts`,
 `tests/integration/mandat-doc-i.test.ts`, `tests/unit-web/mandat-doc-i-revue.test.ts`, `tests/e2e/mandat-doc-i.spec.ts` ; fixture
-`tests/fixtures/documents/docx-builder.ts` (ajouts seulement, en fin de fichier). Aucun essai existant modifié.
+`tests/fixtures/documents/docx-builder.ts` (ajouts seulement, en fin de fichier). Relance 1 : `tests/unit/mandat-doc-i-couts.test.ts`
+(nouveau) ; essai existant ajusté : `tests/integration/mandat-doc-g-edition.test.ts` l. 191-200 seulement (R7, valeurs de la consigne).
 
 ## Vérifications exécutées (Linux)
 
@@ -103,7 +110,7 @@ Essais nouveaux : `tests/unit/mandat-doc-i-lecture.test.ts`, `tests/unit/mandat-
 | Voisins unitaires : `tests/unit/` `mandat-doc-*`, `documents*`, `formats*`, plus `*timeline*` et `*print*` après la reprise (47 fichiers) | **881 réussis, 1 ignoré** |
 | Voisins intégration : `mandat-doc-*`, `documents*`, `formats*`, `mandat-j2b*` (48 fichiers, après la reprise) | **518 réussis, 1 ignoré, 1 en échec** : `mandat-doc-g-edition` « réponse de readNative identique » (clé `header` ajoutée pour `note.docx`, attendu ; passage 1) |
 | Voisins unit-web : `mandat-doc-*`, `documents*`, `b1-visionneuse-*`, `mandat-v4-suites`, `mandat-j2b-ecrans`, `ui-sombre-*` (16 fichiers) | **521 réussis** |
-| `tests/unit/` entier (avant la reprise) | **790 fichiers réussis, 2 ignorés ; 11 650 essais réussis, 49 ignorés** |
+| `tests/unit/` entier (tête `bb2e35a72`, avant la reprise ; rejoué à la relance 1, voir « Relance 1 ») | **790 fichiers réussis, 2 ignorés ; 11 650 essais réussis, 49 ignorés** |
 | `npm run typecheck` | sans erreur |
 | `npm run lint:boundaries` | « Frontières d’architecture : conformes. » |
 | `npm run lint:overlaps` (statique) | « Verdict : aucun chevauchement trouvé » |
@@ -134,7 +141,12 @@ Accès limité : sans objet (aucun droit nouveau ; `readNative` et `exportNative
 
 - `4313711cebfb7b4e8ba21534ade615708170d5cb` — étape 1 : commentaires et révisions lus.
 - `2da27d98eec52adb3f3a8d56775c02450de393ec` — étape 2 : PDF natif avec en-tête et pied.
-- Reprise après relecture indépendante et note : voir l'historique de la branche (commits « Doc-I : reprise… » et « note »).
+- `5ac37bb803f0dd63b9bdc86b67f3e8e7b4253aed` — note (brouillon).
+- `1816f5c2d931a652cfcc4b1ff7f68452a60bc5a0` — note : résultats de `tests/unit/` entier.
+- `bb2e35a7289c1e335dda1eed0445c2f4b4ba38a9` — reprise après relecture indépendante.
+- Relance 1 : fusion de `origin/claude/mandat-autonomie-cp` (voir « Relance 1 ») ;
+  `21ff12565` R1 et R2 ; `4c898642e` R3 ; `088bdb81f` R5 ; `f4c4bbc7e` R7 ; `10f115772` R6 ; `7e03a7d57` R1 (essai C2 renforcé) ; puis
+  cette note (hashes complets dans « Relance 1 »).
 
 ## Reprise après relecture indépendante
 
@@ -169,27 +181,27 @@ Non retenus, avec la raison :
    espaces) ; « première page », « pages paires », images : non repris. Réversible.
 2. Une partie des commentaires, de l'en-tête ou du pied **illisible** rend la version non lisible en blocs (motif dit) plutôt que de
    l'ignorer : prudent (rien n'est caché), au prix d'un refus de l'éditeur pour un fichier abîmé.
-3. Bornes : 2 000 commentaires et 2 000 révisions listés (au-delà : « Et N autres… »), textes à 2 000 caractères, passage à 300 ;
-   en-tête ou pied : 10 lignes de 300 caractères à la lecture, 1 000 à l'impression.
+3. Bornes : 2 000 commentaires et 2 000 révisions listés (au-delà : « Et N autres… »), textes à 2 000 caractères, passage à 300,
+   auteur, date et identifiant à 200 (relance 1, m1) ; en-tête ou pied (relance 1, R2) : **5 lignes de 200 caractères**, à la lecture
+   (au-delà : « … », compris dans les 200 ; lignes en trop dites par « … ») comme à l'impression (au-delà : refus dit, jamais la coupe
+   muette de `cssString`) ; champs imbriqués sur plus de 32 niveaux : partie refusée avec motif. Marge haute et basse calculée sur les
+   lignes repliées (environ 100 caractères par ligne en 8 points, 3,6 mm par ligne plus 8 mm, jamais moins de 22 et 20 mm) : le pire cas
+   (5 × 200 caractères en en-tête et en pied) mesuré au PDF réel tient dans la marge.
 4. Tout bloc qui porte une révision est verrouillé, y compris un tableau dont une seule ligne est marquée.
 5. Texte d'une révision et passage d'un commentaire rognés de leurs espaces de bord (lisibilité).
 
 ## Passages demandés à la coordination
 
-1. **`tests/integration/mandat-doc-g-edition.test.ts`**, essai « document Word : réponse de readNative identique… » (l. 191-200) :
-   l. 194, ajouter `'header'` en fin de la liste des clés attendues ; l. 197, `const { documentId: _d, versionId: _v, header, ...rest } = doc;`
-   puis ajouter `expect(header).toEqual({ part: 'word/header1.xml', lines: [[{ kind: 'text', text: 'Référence {{reference}}' }]] });`.
-   Raison : `note.docx` porte un en-tête, désormais rendu (consigne doc-i § 2) ; le reste de la réponse est inchangé (preuve :
-   `tests/integration/mandat-doc-i.test.ts`, essai « document Word existant du corpus »).
-2. **`docs/CONTRACTS.md` § 8**, ligne proposée : « | 2026-12-10 | `src/core/contracts/api/documents.ts` (ajout : `NativeDocument.comments?`,
-   `revisions?`, `reviewOmitted?`, `header?`, `footer?` ; `NativeComment`, `NativeRevision`, `NativeRunningPiece`, `NativeRunningText`,
-   `NATIVE_REVIEW_LIMITS`) (chantier MANDAT-AUTONOMIE, vague 8, tranche doc-i ; S14-a, L2.3-k ; D-288) | **Document Word reçu annoté.**
-   `documents.readNative` rend, s'ils existent, les commentaires (auteur, date, texte, passage visé, bloc), les révisions suivies du corps
-   (sorte, auteur, date, texte, bloc ; bloc verrouillé) et l'en-tête et le pied par défaut (texte, numéro de page, nombre de pages) ;
-   lecture seule ; partie reliée illisible : `editable: false` avec le motif. Le PDF natif (`documents.exportNative`, `pdf`) imprime
-   l'en-tête et le pied sur chaque page. | Additif. Aucune méthode, aucun droit, aucune migration |  ».
-3. **`src/renderer/features/documents/DocumentView.tsx`** (facultatif, si la coordination veut la liste sur la page même) : aucun
-   changement fait ; la liste est dans l'éditeur ouvert depuis la page.
+1. ~~`tests/integration/mandat-doc-g-edition.test.ts`~~ : **fait par la tranche** à la relance 1 (R7, extension d'attribution), aux
+   valeurs de la consigne ; `mandat-j2b*` rejoués.
+2. **`docs/CONTRACTS.md` § 8**, ligne à poser (celle de la consigne de relance, complétée de R1 à R7 : `revised?` de
+   `NativeRunningText`, borne `name` de `NATIVE_REVIEW_LIMITS`, refus des champs trop imbriqués) :
+
+```
+| 2026-12-10 | `src/core/contracts/api/documents.ts` (`NativeDocument.comments?`, `revisions?`, `reviewOmitted?`, `header?`, `footer?` ; types `NativeComment`, `NativeRevision`, `NativeRunningPiece`, `NativeRunningText` (dont `revised?`) ; constante `NATIVE_REVIEW_LIMITS` ; commentaire de `documents.readNative`) (chantier MANDAT-AUTONOMIE, vague 8, tranche doc-i, CH-365 ; S14-a partie DOCX, L2.3-k ; D-288, D-289 Q1, D-305 ; écrit par la coordination à l'intégration) | **Document Word annoté ; en-tête et pied imprimés.** `documents.readNative` rend en plus, pour un `.docx` et seulement s'ils existent, les commentaires (auteur, date, texte, passage visé, bloc), les révisions suivies du corps (sorte, auteur, date, texte, bloc ; `reviewOmitted` au-delà de 2 000) et l'en-tête et le pied « par défaut » de la dernière section (texte, numéro de page, nombre de pages ; `revised` s'ils portent une révision ; 5 lignes de 200 caractères au plus, « … » au-delà) ; lecture seule, rien n'est écrit ; tout bloc qui porte une révision, tableau compris, est verrouillé (motif « révisions (suivi des modifications) ») ; relations, commentaires, en-tête ou pied illisibles (champs imbriqués sur plus de 32 niveaux compris) : `editable: false` avec un motif qui nomme la partie. `documents.exportNative` (`pdf`) imprime l'en-tête et le pied sur chaque page ; en-tête ou pied illisible, ou qui porte une révision : `UNSUPPORTED`, rien d'imprimé. | Additif ; aucune méthode, aucun paramètre, aucun droit, aucune migration ; réponse d'un `.docx` sans annotation ni en-tête inchangée (essai) ; `tests/integration/mandat-doc-g-edition.test.ts` ajusté (clé `header` de `note.docx`) |
+```
+
+3. ~~`DocumentView.tsx`~~ : **fait** à la relance 1 (R5, extension d'attribution).
 4. **Croisement avec la branche non intégrée `claude/chantier-sd-documents`** (CTRL-5, cherché) : elle ne contient aucune lecture des
    commentaires, des révisions ni des en-têtes (`commentRangeStart`, `headerReference`, `@top-center` absents) ; elle ne touche ni
    `wordml.ts` ni `print-html.ts`. Recouvrement de fichiers seulement : `service.ts` (mes ajouts : `readNative`, `nativeWordExtras` juste
