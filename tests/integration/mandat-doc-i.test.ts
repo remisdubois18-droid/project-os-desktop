@@ -18,7 +18,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding, NativeDocument, NativeEditBlock } from '../../src/core/contracts/api/documents';
-import { editDocx, p, readPart, writeAnnotatedDocx, writeRunningTemplate } from '../fixtures/documents/docx-builder';
+import { editDocx, p, readPart, RUNNING_FOOTER, writeAnnotatedDocx, writeRunningTemplate } from '../fixtures/documents/docx-builder';
+import { nativePdfObstacle } from '../../src/core/documents/print-html';
 import { methodePV } from '../fixtures/bao14/methode';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -215,6 +216,19 @@ describe('PDF natif avec en-tête et pied de page (L2.3-k)', () => {
     // Relance 1 (m2) : la lecture le dit d'avance (`revised`), l'écran annonce le refus.
     expect((await app.call('documents.readNative', { documentId })).header).toEqual({ part: 'word/header1.xml', lines: [[{ kind: 'text', text: 'Portail agents (projet)' }]], revised: true });
     await expect(app.call('documents.exportNative', { documentId, format: 'pdf', targetPath: join(env.root, 'note.pdf') })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringContaining('porte une révision non acceptée dans son en-tête ou son pied de page') });
+    expect(printer.calls).toHaveLength(0);
+  });
+
+  it('relance 3 (R4) : en-tête fait de texte supprimé seulement — rendu avec `revised`, lignes vides ; le refus est dit d’avance et l’export refuse', async () => {
+    const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    const header = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:hdr ${NS}><w:p><w:del w:id="4" w:author="Marie Martin" w:date="2026-11-03T09:20:00Z"><w:r><w:delText>Ancien en-tête</w:delText></w:r></w:del></w:p></w:hdr>`;
+    mkdirSync(env.root, { recursive: true });
+    const { documentId } = await importDocx('Note', writeRunningTemplate(join(env.root, 'en-tete-supprime.docx'), { body: p('Un paragraphe.') + '<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:footerReference w:type="default" r:id="rIdF1"/></w:sectPr>', header, footer: RUNNING_FOOTER }));
+    const doc = await app.call('documents.readNative', { documentId });
+    expect(doc.header).toEqual({ part: 'word/header1.xml', lines: [], revised: true });
+    expect(doc.footer?.revised).toBeUndefined();
+    expect(nativePdfObstacle(doc.blocks, !!(doc.header?.revised || doc.footer?.revised))).toMatchObject({ kind: 'running-revision' });
+    await expect(app.call('documents.exportNative', { documentId, format: 'pdf', targetPath: join(env.root, 'n.pdf') })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringContaining('une révision non acceptée dans son en-tête ou son pied de page') });
     expect(printer.calls).toHaveLength(0);
   });
 
