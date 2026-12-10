@@ -1,0 +1,108 @@
+/**
+ * Mandat D-288, tranche atelier-exigence (suite de S16), sur l'application assemblée — dans un projet « Cycle en V » (la méthode
+ * déclare le rôle « Exigences »), Claire part de la synthèse d'un sondage de la réunion et propose une **exigence** :
+ * - le geste se nomme « Proposer une action ou une exigence depuis la synthèse » ;
+ * - la fenêtre « Proposer » des réunions offre Action et Exigence (jamais Décision : un vote n'en est pas une) ;
+ * - panne : « Annuler » n'écrit rien ;
+ * - confirmation : la proposition en attente vise le type « Exigence » et porte l'extrait ; acceptée (geste humain, ici par
+ *   l'API), l'exigence existe dans le registre (référence EX-…).
+ *
+ * Comme `mandat-atelier.spec.ts`, le geste depuis la synthèse dépend du passage demandé à la coordination
+ * (`MeetingPanelContext.propose`, `MeetingView.tsx`).
+ */
+import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
+import { api, type SurveyLite } from '../fixtures/sondages/e2e';
+import { cycleV_2_3_0 } from '../../src/core/methods/library';
+import { fromTemplate } from '../../src/core/surveys';
+
+interface ProposalLite {
+  id: string;
+  status: string;
+  sourceKind: string;
+  sourceId: string | null;
+  sourceExcerpt: string | null;
+  targetTypeKey: string;
+  payload: { title: string };
+}
+const REPERE = 'Exporter le registre en CSV REPERE-EXIGENCE-7';
+
+test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigence avec l’extrait ; annuler n’écrit rien', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { page } = await launch(s);
+  await page.setViewportSize({ width: 1280, height: 813 });
+  await page.getByLabel('Nom de l’espace').fill('Exigences');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Exigences'));
+  await page.getByLabel('Votre nom').fill('Léa Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+  // « Ajouter à l’espace » de la bibliothèque (LibraryDialog) : même appel.
+  await api(page, 'methods.importDefinition', { definition: cycleV_2_3_0 });
+  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet en V', methodKey: 'pret.cycle_v', fields: {} });
+  const projectId = project.id;
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Projet en V' }).first().click();
+
+  const m = await api<{ meeting: { id: string; ref: string } }>(page, 'meetings.schedule', { projectId, title: 'Atelier des besoins', date: '2026-12-10' });
+  const meetingId = m.meeting.id;
+  await api(page, 'meetings.addParticipant', { meetingId, name: 'Marie Martin', attendance: 'present' });
+  const draft = await api<SurveyLite>(page, 'survey.create', { projectId, mode: 'anonymous', questionnaire: { ...fromTemplate('satisfaction'), title: 'Besoins exprimés' }, meetingId });
+  const opened = await api<SurveyLite>(page, 'survey.open', { id: draft.id, rev: draft.rev, station: draft.station });
+  for (let i = 0; i < 6; i++) await api(page, 'survey.castBallot', { id: draft.id, answers: { note: (i % 5) + 1, duree: i % 2 === 0, commentaire: i === 2 ? REPERE : `Avis ${i}` } });
+  await api(page, 'survey.close', { id: draft.id, rev: opened.rev });
+
+  await ongletProjet(page, 'Réunions', { exact: true });
+  await page.locator(`.meetings-row[data-item-ref="${m.meeting.ref}"]`).click();
+  const view = page.locator(`.meetings-meeting[data-meeting-ref="${m.meeting.ref}"]`);
+  const card = view.locator(`[data-survey="reunion"] [data-survey-meeting-item="${draft.id}"]`);
+  await expect(card).toHaveAttribute('data-survey-state', 'closed');
+
+  // 1. Le geste nomme les deux natures offertes par la méthode.
+  await expect(card.getByRole('button', { name: 'Proposer une action depuis la synthèse', exact: true })).toHaveCount(0);
+  const choose = async () => {
+    await card.getByRole('button', { name: 'Proposer une action ou une exigence depuis la synthèse' }).click();
+    const summary = page.getByRole('dialog', { name: 'Proposer une action ou une exigence depuis « Besoins exprimés »' });
+    await expect(summary.locator('[data-survey="synthese"]')).toBeVisible();
+    await summary.getByRole('button', { name: `Proposer une action ou une exigence depuis « ${REPERE} »` }).click();
+    const dialog = page.getByRole('dialog', { name: /^Proposer depuis « Sondage « Besoins exprimés » — « / });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+
+  // 2. Fenêtre « Proposer » : Action et Exigence, jamais Décision ; l'exigence choisie montre ses propres champs.
+  let dialog = await choose();
+  const natures = dialog.getByLabel('Nature de l’élément proposé');
+  expect(await natures.locator('option').allTextContents()).toEqual(['Exigence', 'Action']);
+  await natures.selectOption({ label: 'Exigence' });
+  await expect(dialog.getByLabel('Critère de vérification')).toBeVisible();
+  const question = fromTemplate('satisfaction').questions.find((q) => q.field.key === 'commentaire')!.field.label;
+  const expected = `Sondage « Besoins exprimés », question « ${question} » : « ${REPERE} »`;
+  await expect(dialog.getByLabel('Extrait source (synthèse du sondage)')).toHaveValue(expected);
+  await dialog.getByLabel('Énoncé').fill('Exporter le registre');
+  await shot(page, 'mandat-atelier-exigence-01-proposer');
+
+  // 3. Panne : « Annuler » n'écrit rien.
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await api<ProposalLite[]>(page, 'proposals.list', { projectId })).toEqual([]);
+
+  // 4. Confirmation : proposition en attente, type « Exigence », extrait conservé.
+  dialog = await choose();
+  await dialog.getByLabel('Nature de l’élément proposé').selectOption({ label: 'Exigence' });
+  await dialog.getByLabel('Énoncé').fill('Exporter le registre en CSV');
+  await dialog.getByRole('button', { name: 'Enregistrer la proposition' }).click();
+  await expect(dialog).toBeHidden();
+  const [proposal, ...others] = await api<ProposalLite[]>(page, 'proposals.list', { projectId });
+  expect(others).toEqual([]);
+  expect(proposal).toMatchObject({ status: 'pending', sourceKind: 'meeting', sourceId: meetingId, targetTypeKey: 'exigence', sourceExcerpt: expected, payload: { title: 'Exporter le registre en CSV' } });
+  expect(proposal!.sourceExcerpt).not.toContain('Marie Martin');
+
+  // 5. Acceptée par un geste humain : l'exigence existe.
+  const accepted = await api<{ item: { typeKey: string; title: string; ref: string } }>(page, 'proposals.accept', { id: proposal!.id });
+  expect(accepted.item).toMatchObject({ typeKey: 'exigence', title: 'Exporter le registre en CSV' });
+  expect(accepted.item.ref).toMatch(/^EX-/);
+});

@@ -37,7 +37,7 @@ describe('atelier-exigence — proposer une exigence depuis une réunion', () =>
     expect(r.item).toMatchObject({ typeKey: 'exigence', title: 'Exporter le registre en CSV', projectId });
     expect(r.item.ref).toMatch(/^EX-/);
     // Une exigence n'est pas une décision : aucun lien « décidé en ».
-    const links = await app.call('links.list', { itemId: r.item.id });
+    const links = await app.call('links.list', { projectId, itemId: r.item.id });
     expect(links.filter((l) => l.kind === 'decided_in')).toEqual([]);
   });
 

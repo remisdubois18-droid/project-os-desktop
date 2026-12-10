@@ -58,6 +58,7 @@ import { AI_SUMMARY_SECTION_KEY, classifySpoken, effectiveMinutesMode, SPOKEN_SE
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
 import { acceptedAlertsSuffix, proposalAlerts } from '../../../core/meetings/similarity';
+import { proposalNatures } from '../../../core/meetings/proposable';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { assertAcceptance } from '../core/proposals';
@@ -1312,8 +1313,9 @@ export class MeetingService {
   private proposableType(c: MeetingContext, typeKey: string): ObjectTypeDef {
     const type = findType(c.def, typeKey);
     if (!type) throw new PosError('VALIDATION', `Le type « ${typeKey} » n’existe pas dans la méthode du projet.`);
-    if (!type.traits.includes('action') && !type.traits.includes('decision')) {
-      throw new PosError('VALIDATION', `Une réunion ne peut proposer que des actions ou des décisions (type « ${type.label} » refusé).`);
+    // Mandat D-288, atelier-exigence : l'exigence est le type du rôle « Exigences » déclaré par la méthode (`proposable.ts`).
+    if (proposalNatures(c.def, type).length === 0) {
+      throw new PosError('VALIDATION', `Une réunion ne peut proposer que des actions, des décisions ou des exigences (type « ${type.label} » refusé).`);
     }
     return type;
   }
