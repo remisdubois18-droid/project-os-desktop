@@ -136,7 +136,8 @@ test('seance-points : point → réunion de comité préparée → Tenue → sch
   const detail = await api<MeetingDetail>(page, 'meetings.get', { meetingId });
   const point = detail.agenda.find((p) => p.title.includes('Prévoir la formation des agents'))!;
   expect(point).toBeTruthy();
-  expect(point.notes).toBe(`Saisi pendant la projection de « ${supportFile} », diapositive 2 — empreinte ${support.versions[0]!.sha256.slice(0, 12)}.`);
+  expect(point.notes).toBe(`Saisi pendant « ${supportFile} », diapositive 2.`);
+  expect(point.notes).not.toContain(support.versions[0]!.sha256.slice(0, 12));
   await expect(r1.locator('li.meetings-point', { hasText: 'Prévoir la formation des agents' })).toBeAttached();
   await shot(page, 'mandat-seance-points-saisie');
   const pubClosed = pub.waitForEvent('close');

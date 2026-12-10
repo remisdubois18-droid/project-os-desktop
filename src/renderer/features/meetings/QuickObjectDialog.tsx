@@ -6,8 +6,8 @@
  *
  * Mandat D-288, tranche seance-points (L2bis-E1) : ouvert pendant la projection d'une pièce de la réunion, le formulaire garde
  * la pièce et la diapositive présentées à l'ouverture (`presentedPiece`, règle de B-4 « version présentée », sans copie) ; après
- * l'inscription à l'ordre du jour, la provenance est posée en note du point de l'élément (`presentedNote`, mêmes mots que la
- * vue « Version présentée » des propositions). Rien n'est noté pour un document du projet ou un schéma non joint (choix B-4).
+ * l'inscription à l'ordre du jour, la provenance est posée en note du point de l'élément (`presentedNote`, règle `pieceText`
+ * de l'examen des propositions, sans empreinte). Rien n'est noté pour un document du projet ou un schéma non joint (choix B-4).
  */
 import { useRef, useState, type FormEvent } from 'react';
 import type { AgendaPoint } from '../../../core/contracts/api/meetings';
@@ -17,7 +17,17 @@ import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { useRunner } from './common';
-import { presentedNote, presentedPiece, type PresentedPiece } from './SlidesPane';
+import { pieceText } from './ReviewPanel';
+import { presentedPiece, type PresentedPiece } from './SlidesPane';
+
+/**
+ * Note de provenance posée sur le point de l'élément (relance 1, R3) : la règle unique `pieceText` (pièce, dont le nom porte sa
+ * version « vN-… », et diapositive), **sans empreinte** — la note entre dans le compte rendu ; l'empreinte reste dans le journal
+ * de séance.
+ */
+export function presentedNote(p: PresentedPiece): string {
+  return `Saisi ${pieceText({ attachmentId: p.attachmentId, fileName: p.fileName || null, slide: p.slide || null, sha256: null })}.`;
+}
 
 /** Étapes déjà faites d'une saisie (un nouvel essai après une coupure ne refait que ce qui manque). */
 export interface QuickObjectProgress {
