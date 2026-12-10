@@ -13,9 +13,12 @@
  * (`links.delete`) **seulement si ce droit est lu permis** (relance 1) : sans lui, aucun appel, aucun refus au Journal, les traces restent et c'est dit. Un second report de la même demande est refusé à l'écran tant que ces liens existent (limite écrite : deux postes peuvent reporter
  * la même demande avant synchronisation).
  */
-import { planChangeReport, type ReportPlan, type ReportStep } from '../../../core/changes/report-plan';
-import type { ImpactValue } from '../../../core/changes/impacts';
-import type { Item, Link } from '../../../core/contracts/entities';
+import { compareOptions, planChangeReport, type OptionApprover, type OptionsComparison, type ReportInput, type ReportPlan, type ReportStep } from '../../../core/changes/report-plan';
+import type { ChangeRow, ImpactValue } from '../../../core/changes/impacts';
+import type { FieldValue, Item, Link } from '../../../core/contracts/entities';
+import { findWorkflow } from '../../../core/domain/method-model';
+import { RACI_KINDS, computeRaciMatrix, resolveStakeholdersConfig } from '../../../core/stakeholders';
+import { callIfAllowed } from '../../components/permissions';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { DueDaysOf } from '../../../core/domain/automation-steps';
 import type { ShiftTask } from '../../../core/domain/successor-shift';
@@ -28,6 +31,7 @@ import { shiftWritesOf } from '../projects/gantt/gantt-shift';
 import { undoChange, writeShift, type GanttCall, type ShiftUndo, type ShiftWrite } from '../projects/gantt/gantt-write';
 import * as G from '../projects/gantt/gantt-messages';
 import { REPORTED_LINK } from './load';
+import { budgetReportSetup, envelopeValueOf } from './report-budget';
 
 export interface ReportData {
   def: MethodDefinition;
@@ -44,18 +48,81 @@ export function reportRowDays(d: ReportData): Map<string, RowDays> {
   return new Map(d.items.map((i) => [i.id, d.dueDays === undefined ? rowDaysOf(null, null, d.team) : rowDaysOf(assigneeOf(d.def, i), d.dueDays, d.team)]));
 }
 
-/** Plan du report d'une demande : entrée tirée du modèle du Gantt (tous les éléments du projet). */
-export function reportPlanOf(d: ReportData, change: { approved: boolean; delay: ImpactValue }, affected: readonly string[], rowDays: ReadonlyMap<string, RowDays>): ReportPlan {
+/** Entrée commune du plan (éléments, dépendances, jours) tirée du modèle du Gantt : la même pour l'aperçu seul et la comparaison des options. */
+function planInputOf(d: ReportData, rowDays: ReadonlyMap<string, RowDays>): Omit<ReportInput, 'approved' | 'delay' | 'affected'> {
   const model = buildGanttModel({ def: d.def, viewItems: d.items, kept: [], projectItems: d.items, links: d.dependencies, phases: null });
   const tasks: ShiftTask[] = model.planTasks.map((t) => ({ ...t, calendar: rowDays.get(t.id)?.calendar ?? null, mention: rowDays.get(t.id)?.mention ?? null }));
-  return planChangeReport({
-    approved: change.approved,
-    delay: change.delay,
-    affected,
-    tasks,
-    links: model.cpmLinks,
-    calendar: d.team?.calendar ?? null,
-    projectItemIds: new Set(d.items.map((i) => i.id)),
+  return { tasks, links: model.cpmLinks, calendar: d.team?.calendar ?? null, projectItemIds: new Set(d.items.map((i) => i.id)) };
+}
+
+/** Plan du report d'une demande : entrée tirée du modèle du Gantt (tous les éléments du projet). */
+export function reportPlanOf(d: ReportData, change: { approved: boolean; delay: ImpactValue }, affected: readonly string[], rowDays: ReadonlyMap<string, RowDays>): ReportPlan {
+  return planChangeReport({ ...planInputOf(d, rowDays), approved: change.approved, delay: change.delay, affected });
+}
+
+/* ------------------------------------------------ Comparer deux options (mandat D-288, tranche s21-options : S21 ; UC-15, UC-16) */
+
+/** Genre du lien « A » de la matrice RACI (règle existante BAO-12 : « Approuve et rend compte »). */
+export const APPROVER_LINK = RACI_KINDS.A;
+
+/** Liens « A » de la matrice RACI du projet, lus sans trace ; `null` sans le droit de les lire (rien n'est appelé, aucun refus inscrit). */
+export function loadApproverLinks(projectId: string): Promise<Link[] | null> {
+  return callIfAllowed('links.list', { projectId, kind: APPROVER_LINK }, projectId);
+}
+
+/**
+ * Rôle qui approuve une demande : la lettre « A » de la matrice RACI (`computeRaciMatrix`, règle existante, jamais recopiée) — les parties
+ * prenantes qui portent « A » sur la demande ; `not_covered` si la méthode n'a pas de matrice ou si elle ne couvre pas ce type de demande ;
+ * `unread` sans les liens ; `none` sans « A ».
+ */
+export function approverOf(def: MethodDefinition, items: readonly Item[], links: readonly Link[] | null | undefined, change: Pick<Item, 'id' | 'typeKey'>): OptionApprover {
+  const config = resolveStakeholdersConfig(def).config;
+  if (!config?.raci || !config.raci.activityTypes.includes(change.typeKey)) return { kind: 'not_covered' };
+  if (!links) return { kind: 'unread' };
+  const matrix = computeRaciMatrix(def, config, items, links, { scope: 'all' });
+  const row = matrix.rows.find((r) => r.activity.id === change.id);
+  if (!row) return { kind: 'not_covered' };
+  const names = row.cells.filter((c) => c.letters.some((l) => l.letter === 'A')).map((c) => matrix.columns.find((col) => col.id === c.stakeholderId)?.title ?? '');
+  return names.length > 0 ? { kind: 'named', names } : { kind: 'none' };
+}
+
+/** Libellé de la transition qui approuve une demande (vers un statut de catégorie « terminé ») ; à défaut, le libellé de ce statut. */
+export function approveLabelOf(def: MethodDefinition, typeKey: string): string | null {
+  const wf = findWorkflow(def, typeKey);
+  if (!wf) return null;
+  const done = wf.states.filter((s) => s.category === 'done');
+  const t = (wf.transitions ?? []).find((x) => done.some((s) => s.key === x.to) && (!x.typeKeys || x.typeKeys.includes(typeKey)));
+  return t?.label ?? t?.to ?? done[0]?.label ?? null;
+}
+
+/** Ce que la comparaison lit en plus de l'aperçu seul : fiche du projet (enveloppe), droit de la relever, liens « A » de la matrice RACI. */
+export interface CompareData extends ReportData {
+  project: { fields: Readonly<Record<string, FieldValue>> };
+  canRaise: boolean;
+  approvers: readonly Link[] | null | undefined;
+}
+
+/**
+ * Deux options côte à côte (`compareOptions`) avec la même entrée que l'aperçu seul (`planInputOf`) et le même réglage du budget
+ * (`budgetReportSetup`) : mêmes chiffres. Ne fait aucun appel : tout est reçu, déjà lu.
+ */
+export function compareOf(d: CompareData, rows: readonly [ChangeRow, ChangeRow], affects: readonly Link[]): OptionsComparison {
+  const setup = budgetReportSetup(d.def);
+  const byId = new Map(d.items.map((i) => [i.id, i]));
+  const option = (r: ChangeRow) => ({
+    id: r.id,
+    ref: r.ref,
+    title: r.title,
+    status: r.status,
+    delay: r.delay,
+    cost: r.cost,
+    affected: affects.filter((l) => l.fromId === r.id).map((l) => l.toId),
+    approver: approverOf(d.def, d.items, d.approvers, byId.get(r.id) ?? { id: r.id, typeKey: r.typeKey }),
+  });
+  return compareOptions({
+    ...planInputOf(d, reportRowDays(d)),
+    options: [option(rows[0]), option(rows[1])],
+    budget: { lineTypes: setup.types.length, envelopeField: setup.envelopeField, envelopeValue: envelopeValueOf(setup, d.project), canRaise: d.canRaise },
   });
 }
 
