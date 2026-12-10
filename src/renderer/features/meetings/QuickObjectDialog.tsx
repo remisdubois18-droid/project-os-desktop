@@ -3,14 +3,48 @@
  * `items.create`, puis inscription à l'ordre du jour (`meetings.addAgendaPoint { itemId }`) : l'objet devient son
  * propre point, relié à la réunion par le lien existant. Les types proposés viennent de la méthode du projet ;
  * rien n'est codé ici sur leur nature.
+ *
+ * Mandat D-288, tranche seance-points (L2bis-E1) : ouvert pendant la projection d'une pièce de la réunion, le formulaire garde
+ * la pièce et la diapositive présentées à l'ouverture (`presentedPiece`, règle de B-4 « version présentée », sans copie) ; après
+ * l'inscription à l'ordre du jour, la provenance est posée en note du point de l'élément (`presentedNote`, mêmes mots que la
+ * vue « Version présentée » des propositions). Rien n'est noté pour un document du projet ou un schéma non joint (choix B-4).
  */
-import { useState, type FormEvent } from 'react';
-import type { FieldValue, Item } from '../../../core/contracts/entities';
+import { useRef, useState, type FormEvent } from 'react';
+import type { AgendaPoint } from '../../../core/contracts/api/meetings';
+import type { FieldValue, FieldValues, Item } from '../../../core/contracts/entities';
 import { call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { useRunner } from './common';
+import { presentedNote, presentedPiece, type PresentedPiece } from './SlidesPane';
+
+/** Étapes déjà faites d'une saisie (un nouvel essai après une coupure ne refait que ce qui manque). */
+export interface QuickObjectProgress {
+  item?: Item;
+  point?: AgendaPoint;
+  noted?: boolean;
+}
+
+/**
+ * Saisie d'un élément en séance : création (`items.create`), inscription à l'ordre du jour (`meetings.addAgendaPoint`), puis, si
+ * une pièce était présentée, sa provenance en note du point (`meetings.updateAgendaPoint`). `progress` garde chaque étape réussie.
+ */
+export async function createQuickObject(
+  input: { projectId: string; meetingId: string; typeKey: string; title: string; fields: FieldValues; presented: PresentedPiece | null },
+  progress: QuickObjectProgress,
+  ask: typeof call = call,
+): Promise<{ item: Item; point: AgendaPoint }> {
+  if (!progress.item) progress.item = await ask('items.create', { projectId: input.projectId, typeKey: input.typeKey, title: input.title, fields: input.fields });
+  const item = progress.item;
+  if (!progress.point) progress.point = await ask('meetings.addAgendaPoint', { meetingId: input.meetingId, itemId: item.id });
+  const point = progress.point;
+  if (input.presented && !progress.noted) {
+    progress.point = await ask('meetings.updateAgendaPoint', { id: point.id, notes: presentedNote(input.presented) });
+    progress.noted = true;
+  }
+  return { item, point: progress.point };
+}
 
 export function QuickObjectDialog({
   ctx,
@@ -32,6 +66,9 @@ export function QuickObjectDialog({
   const [values, setValues] = useState<Record<string, FieldValue>>({});
   // Objet déjà créé si l'inscription à l'ordre du jour a échoué : un nouvel essai ne le crée pas une seconde fois.
   const [created, setCreated] = useState<Item | null>(null);
+  const progress = useRef<QuickObjectProgress>({});
+  // Pièce et diapositive présentées à l'ouverture du formulaire (L2bis-E1) : gardées même si la projection avance ensuite.
+  const [presented] = useState(() => presentedPiece(meetingId));
   const { run, error, busy } = useRunner();
   const type = types.find((t) => t.key === typeKey);
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
@@ -40,16 +77,13 @@ export function QuickObjectDialog({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!type) return;
-    let item = created;
-    if (!item) {
-      const input = Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== null && v !== '' && fields.some((f) => f.key === k)));
-      item = (await run(() => call('items.create', { projectId: ctx.project.id, typeKey: type.key, title, fields: input }))) ?? null;
-      if (!item) return;
-      setCreated(item);
-    }
-    const made = item;
-    const point = await run(() => call('meetings.addAgendaPoint', { meetingId, itemId: made.id }), `${made.ref} saisi et ajouté à l’ordre du jour`);
-    if (point) onClose();
+    const input = Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== null && v !== '' && fields.some((f) => f.key === k)));
+    const done = await run(
+      () => createQuickObject({ projectId: ctx.project.id, meetingId, typeKey: type.key, title, fields: input, presented }, progress.current),
+      (r) => `${r.item.ref} saisi et ajouté à l’ordre du jour${presented ? ` (pièce « ${presented.fileName} »${presented.slide ? `, diapositive ${presented.slide}` : ''} gardée)` : ''}`,
+    );
+    if (progress.current.item && !created) setCreated(progress.current.item);
+    if (done) onClose();
   };
 
   return (
@@ -61,15 +95,20 @@ export function QuickObjectDialog({
         <>
           <Button onClick={onClose}>{created ? 'Fermer' : 'Annuler'}</Button>
           <Button variant="primary" type="submit" form="meetings-quick-object" disabled={busy || !type || !title.trim()}>
-            {created ? 'Réessayer l’ajout à l’ordre du jour' : 'Enregistrer l’élément'}
+            {created ? (progress.current.point ? 'Réessayer la note de la pièce' : 'Réessayer l’ajout à l’ordre du jour') : 'Enregistrer l’élément'}
           </Button>
         </>
       }
     >
       <p className="small muted">L’élément est créé dans le registre du projet puis ajouté à l’ordre du jour de la réunion : il figurera dans les sections du compte rendu qui listent ce type.</p>
+      {presented && (
+        <p className="small" role="note" data-quick-presented>
+          Pièce présentée : « {presented.fileName} »{presented.slide ? `, diapositive ${presented.slide}` : ''}. Elle sera notée avec l’élément, sur son point de l’ordre du jour.
+        </p>
+      )}
       {created && (
         <div className="banner" role="status">
-          <strong>{created.ref}</strong> est créé dans le registre, mais n’a pas pu être ajouté à l’ordre du jour. Réessayez, ou ajoutez-le depuis l’étape « Préparation ».
+          <strong>{created.ref}</strong> est créé dans le registre, mais {progress.current.point ? 'la pièce présentée n’a pas pu être notée sur son point' : 'n’a pas pu être ajouté à l’ordre du jour'}. Réessayez, ou {progress.current.point ? 'notez-la dans la Tenue' : 'ajoutez-le depuis l’étape « Préparation »'}.
         </div>
       )}
       <ErrorBanner error={error} />

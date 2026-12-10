@@ -413,7 +413,9 @@ export function prepareMeetingFromPoint(ctx: Pick<ProjectContext, 'showTab'>, re
  * modifiable (la réunion peut devoir être créée). Les droits fins restent contrôlés par l'onglet « Réunions » et le serveur.
  */
 export function PrepareMeetingAction({ ctx, reportId, reportDate }: { ctx: ProjectContext; reportId: string; reportDate: string }) {
-  if (typesWithTrait(ctx.method.definition, 'meeting').length === 0 || !projectWritable(ctx.project)) return null;
+  // Méthode inconnue (contexte partiel) : aucun bouton plutôt qu'une supposition.
+  const def = ctx.method?.definition;
+  if (!def || typesWithTrait(def, 'meeting').length === 0 || !projectWritable(ctx.project)) return null;
   return (
     <Button size="sm" variant="ghost" onClick={() => prepareMeetingFromPoint(ctx, reportId)} aria-label={`Préparer la réunion de comité du point du ${formatDateFr(reportDate)}`}>
       Préparer la réunion de comité…
