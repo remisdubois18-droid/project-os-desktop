@@ -20,6 +20,7 @@ import sectionSource from '../../src/renderer/features/changes/ReportSection.tsx
 let deps: unknown = [];
 let team: unknown = null;
 let approvers: unknown = [];
+let reportedLinks: unknown = [];
 let budgetRights: unknown = { report: true, unlink: true, remove: true, envelope: true };
 const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async (orig) => ({
@@ -40,6 +41,7 @@ vi.mock('../../src/renderer/api/hooks', async (orig) => ({
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
     if (src.includes('loadDependencyLinks')) return q(deps);
     if (src.includes('loadApproverLinks')) return q(approvers);
+    if (src.includes('loadReportedLinks')) return q(reportedLinks);
     if (src.includes('loadBudgetReportRights')) return q(budgetRights);
     if (src.includes('loadTeamCalendar')) return q(team);
     if (src.includes('readScreenScope')) return q({ of: () => ({ ok: false }) });
@@ -87,6 +89,7 @@ function ready() {
   team = TEAM;
   approvers = RACI;
   budgetRights = { report: true, unlink: true, remove: true, envelope: true };
+  reportedLinks = [];
 }
 
 describe('vue côte à côte', () => {
@@ -127,7 +130,9 @@ describe('vue côte à côte', () => {
   it('matrice RACI non lue : dit, sans nom ; éléments concernés non lus : aucune comparaison', () => {
     ready();
     approvers = null;
-    expect(text(cell(render(['c1', 'c2']), 'approuve', 'C1'))).toBe('Matrice RACI non lue pour votre compte.');
+    const unread = render(['c1', 'c2']);
+    expect(text(cell(unread, 'approuve', 'C1'))).toBe('Matrice RACI non lue pour votre compte.');
+    expect(text(cell(unread, 'manque', 'C1'))).toBe(S.MISSING_TEXT.approver_unread);
     ready();
     const html = render(['c1', 'c2'], rows, null);
     expect(html).toContain(S.COMPARE_LINKS_UNREAD);
@@ -136,11 +141,30 @@ describe('vue côte à côte', () => {
 
   it('choix incomplet, même demande deux fois, moins de deux demandes : une phrase, aucun tableau', () => {
     ready();
+    for (const html of [render(), render(['c1', 'c1'])]) expect(html).not.toContain('<table');
     expect(render()).toContain(S.COMPARE_PICK);
     expect(render(['c1', 'c1'])).toContain(S.COMPARE_SAME);
+    // La zone d'état est toujours présente (première annonce non perdue), sans le tableau.
+    expect(render()).toMatch(/role="status" aria-live="polite" data-changes="options-etat">[^<]*Choisissez les deux options/);
     const one = render(undefined, rows.slice(0, 1));
     expect(one).toContain(S.COMPARE_TOO_FEW);
     expect(one).not.toContain('<select');
+  });
+});
+
+describe('report déjà posé, dépendances non lues', () => {
+  it('option déjà reportée (traces) : planning et budget ne sont pas recalculés, c’est dit', () => {
+    ready();
+    reportedLinks = [link('t1', 'c1', 'a1', 'changes.reported')];
+    const html = render(['c1', 'c2']);
+    expect(text(cell(html, 'planning', 'C1'))).toBe(S.COMPARE_REPORTED(['A1']));
+    expect(text(cell(html, 'fin', 'C1'))).toBe('—');
+    expect(text(cell(html, 'budget', 'C2'))).toContain('ligne nouvelle');
+  });
+  it('dépendances non lues : la phrase de l’aperçu seul est dite', () => {
+    ready();
+    deps = null;
+    expect(render(['c1', 'c2'])).toContain(S.REPORT_DEPS_UNREAD);
   });
 });
 

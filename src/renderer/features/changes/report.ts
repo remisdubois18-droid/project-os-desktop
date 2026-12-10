@@ -82,7 +82,7 @@ export function approverOf(def: MethodDefinition, items: readonly Item[], links:
   const matrix = computeRaciMatrix(def, config, items, links, { scope: 'all' });
   const row = matrix.rows.find((r) => r.activity.id === change.id);
   if (!row) return { kind: 'not_covered' };
-  const names = row.cells.filter((c) => c.letters.some((l) => l.letter === 'A')).map((c) => matrix.columns.find((col) => col.id === c.stakeholderId)?.title ?? '');
+  const names = row.cells.filter((c) => c.letters.some((l) => l.letter === 'A')).map((c) => matrix.columns.find((col) => col.id === c.stakeholderId)?.title || '(partie prenante sans nom)');
   return names.length > 0 ? { kind: 'named', names } : { kind: 'none' };
 }
 
@@ -92,7 +92,7 @@ export function approveLabelOf(def: MethodDefinition, typeKey: string): string |
   if (!wf) return null;
   const done = wf.states.filter((s) => s.category === 'done');
   const t = (wf.transitions ?? []).find((x) => done.some((s) => s.key === x.to) && (!x.typeKeys || x.typeKeys.includes(typeKey)));
-  return t?.label ?? t?.to ?? done[0]?.label ?? null;
+  return t?.label ?? done.find((s) => s.key === t?.to)?.label ?? done[0]?.label ?? null;
 }
 
 /** Ce que la comparaison lit en plus de l'aperçu seul : fiche du projet (enveloppe), droit de la relever, liens « A » de la matrice RACI. */

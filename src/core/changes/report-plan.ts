@@ -180,7 +180,18 @@ export interface CompareInput extends Omit<ReportInput, 'approved' | 'delay' | '
 }
 
 /** Ce qui manque pour décider d'une option, dans l'ordre : délai, coût, rôle qui approuve. */
-export type OptionMissing = 'delay_unset' | 'delay_unrated' | 'delay_not_integer' | 'no_affected' | 'no_calendar' | 'cost_unset' | 'cost_unrated' | 'no_line_type' | 'approver';
+export type OptionMissing =
+  | 'delay_unset'
+  | 'delay_unrated'
+  | 'delay_not_integer'
+  | 'no_affected'
+  | 'no_calendar'
+  | 'plan_refused'
+  | 'cost_unset'
+  | 'cost_unrated'
+  | 'no_line_type'
+  | 'approver'
+  | 'approver_unread';
 
 /** Effet au budget d'une option si elle était approuvée : hausse (ligne nouvelle, enveloppe), économie (jamais une ligne), ou rien. */
 export type OptionBudget =
@@ -243,12 +254,14 @@ function optionEnd(tasks: readonly ShiftTask[], plan: ReportPlan, cal: WorkCalen
   if (plan.status !== 'ok' || cal === null) return { before, after: null, days: null };
   const after = projectEnd(tasks, new Map(plan.steps.map((s) => [s.id, s.end])));
   if (after === null || after <= before) return { before, after: before, days: 0 };
+  // Un élément repoussé sur un jour travaillé de sa personne seule (samedi) déplace la fin sans jour de l'équipe : la date est dite quand même.
   return { before, after, days: countWorkdays(cal, before, after) - countWorkdays(cal, before, before) };
 }
 
 function optionBudget(cost: ImpactValue, b: CompareInput['budget']): OptionBudget {
   const a = budgetReportAmount(true, cost);
-  if (a.ok) return { kind: 'raise', amount: a.amount, lineTypes: b.lineTypes, envelope: envelopeRaiseOf(b.envelopeField, b.envelopeValue, a.amount, b.canRaise) };
+  // Budget qui ne suit pas le prévu : l'aperçu seul ne propose rien (`budgetPreviewOf` rend `null`), l'enveloppe ne bouge pas.
+  if (a.ok) return { kind: 'raise', amount: a.amount, lineTypes: b.lineTypes, envelope: b.lineTypes === 0 ? { kind: 'nothing' } : envelopeRaiseOf(b.envelopeField, b.envelopeValue, a.amount, b.canRaise) };
   const saving = savingAmount(true, cost);
   if (saving !== null) return { kind: 'saving', amount: saving };
   return { kind: 'none', status: a.status === 'unset' || a.status === 'unrated' ? a.status : 'zero' };
@@ -261,10 +274,12 @@ function optionMissing(o: OptionInput, plan: ReportPlan, budget: OptionBudget): 
   else if (plan.status === 'not_integer') out.push('delay_not_integer');
   else if (plan.status === 'no_affected') out.push('no_affected');
   else if (plan.status === 'no_calendar') out.push('no_calendar');
+  else if (plan.status === 'cycle' || plan.status === 'too_many') out.push('plan_refused');
   if (budget.kind === 'none' && budget.status === 'unset') out.push('cost_unset');
   else if (budget.kind === 'none' && budget.status === 'unrated') out.push('cost_unrated');
   else if (budget.kind === 'raise' && budget.lineTypes === 0) out.push('no_line_type');
-  if (o.approver.kind !== 'named') out.push('approver');
+  if (o.approver.kind === 'unread') out.push('approver_unread');
+  else if (o.approver.kind !== 'named') out.push('approver');
   return out;
 }
 

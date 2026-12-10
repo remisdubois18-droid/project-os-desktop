@@ -152,6 +152,8 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     await expect(preview.locator('[data-report-step="D-1"] [data-col="dates"]')).toHaveText('31/10/2031');
     await preview.getByRole('button', { name: 'Confirmer le report' }).click();
     await expect(report.locator('[data-changes="report-message"]')).toContainText('2 éléments repoussés.');
+    // La comparaison ne recalcule pas un report déjà posé : elle le dit.
+    await expect(cell('planning', 'C-1')).toHaveText('Déjà reportée au planning (A-1, D-1) : la comparaison ne recalcule pas ce report.');
     const f = (await api<It>(page, 'items.get', { id: recette.id })).fields;
     expect([f.debut, f.echeance]).toEqual(['2031-10-27', '2031-10-31']);
     expect((await api<It>(page, 'items.get', { id: mes.id })).fields.date_decision).toBe('2031-10-31');
