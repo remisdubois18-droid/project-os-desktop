@@ -734,9 +734,9 @@ export class PhaseService {
     // Appel interne d'une autre opération journalisée sans relevé envoyé : rien ne le porterait au rejeu de l'opération englobante
     // (les postes divergeraient) ; refusé avant toute écriture (aucun appelant interne aujourd'hui).
     if (!sent && call.operationId !== null && !(call.depth === 0 && call.method === 'phases.assignRole')) {
-      throw new PosError('VALIDATION', 'Relevé de l’absence requis pour un appel interne : rien n’a été appliqué.');
+      throw new PosError('VALIDATION', 'Titulaire et délégataires de l’absence à fournir pour un appel interne : rien n’a été appliqué.');
     }
-    // Lectures sans phrase propre : toute panne ici (projet ou méthode introuvable) est laissée à la transaction, qui refuse après le
+    // Lectures sans phrase propre : un refus du service ici (projet ou méthode introuvable) est laissée à la transaction, qui refuse après le
     // contrôle des droits avec ses phrases d'avant.
     let expected: AbsenceRecord;
     try {
@@ -748,8 +748,10 @@ export class PhaseService {
       const current = held[params.roleKey];
       if (!current) return null;
       expected = { holder: { person: current.person, accountId: current.accountId ?? null }, delegates: delegatesAt(def, params.roleKey, held) };
-    } catch {
-      return null;
+    } catch (e) {
+      // Refus du service seulement (projet introuvable, méthode illisible…) ; toute autre panne remonte telle quelle.
+      if (e instanceof PosError) return null;
+      throw e;
     }
     // Appel de premier niveau journalisé, sans relevé envoyé : le relevé calculé voyage avec l'opération. Envoyé (égal, sinon refusé dans
     // la transaction) : déjà porté par les paramètres. Aucune opération journalisée : rien ne sera rejoué.
@@ -815,7 +817,7 @@ export class PhaseService {
       if (refused && !received) throw new PosError('VALIDATION', refused);
       // Relevé (jalons-suites) : celui calculé au poste d'origine, ou porté par l'opération au rejeu ; jamais pris de l'appelant.
       if (!record) {
-        if (info.replayed) throw new PosError('VALIDATION', 'Relevé de l’absence manquant dans l’opération : rien n’a été appliqué.');
+        if (info.replayed) throw new PosError('VALIDATION', 'Titulaire et délégataires de l’absence manquants dans l’opération : rien n’a été appliqué.');
         if (!methodLabel) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${roleKey}.`);
         throw new PosError('VALIDATION', `Le rôle « ${methodLabel} » n’est attribué à personne : attribuez-le avant de déclarer l’absence de son titulaire.`);
       }

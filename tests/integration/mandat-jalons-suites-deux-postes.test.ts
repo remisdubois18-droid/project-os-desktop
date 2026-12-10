@@ -186,6 +186,20 @@ describe('jalons-suites — relevé de l’absence calculé à l’origine, port
     identical(s.p, s.a, s.b);
   });
 
+  it('opération sans titulaire ni délégataires (mal formée) : refusée au point, rien d’écrit au point ni sur B', async () => {
+    const s = await chain();
+    await declare(s.a, s.gamma, { from: addDays(today(), 1), to: addDays(today(), 4) });
+    const db = s.a.requireSession().db;
+    const row = db.get<{ id: string; params: string }>(`SELECT id, params FROM sync_ops WHERE method = 'phases.assignRole' AND params LIKE '%absenceRecord%'`)!;
+    const { absenceRecord: _r, ...bare } = JSON.parse(row.params) as Json;
+    db.run('UPDATE sync_ops SET params = ? WHERE id = ?', JSON.stringify(bare), row.id);
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 1 });
+    // Le message du point n'est jamais gardé au poste (`sync/recovery.ts`) : le refus seul est vérifiable ici.
+    await s.b.call('sync.syncNow');
+    expect(await absences(s.p, s.gamma)).toEqual([]);
+    expect(await absences(s.b, s.gamma)).toEqual([]);
+  });
+
   for (const order of ['A-puis-B', 'B-puis-A'] as const) {
     it(`opération d’avant cette tranche (j4a : relevé dans \`absence\`, sans \`absenceRecord\`) rejouée telle quelle, Suppléant changé sur B (${order})`, async () => {
       const s = await chain();
