@@ -27,6 +27,7 @@ import type { Binding, LibraryEntry, TemplateDetail, TemplateSlot, TemplateSumma
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { proposeDeliverableBindings } from '../../../core/documents/library-deliverables';
 import { validateBindings } from '../../../core/documents/sources';
+import { MOTS } from './mots-modeles';
 import { findType } from '../../../core/domain/method-model';
 import { exampleModelRights, type StepCall, type StepPermission } from './example-model-steps';
 
@@ -78,12 +79,16 @@ export function remainingMessage(name: string, remaining: readonly string[], inM
  * Arrêt de la reprise d'une copie prête pour une autre version de la méthode (relance 1, R1) : ce qui ne vaut pas, rien d'écrit, le
  * geste qui existe (relier la copie dans « Modèles de documents »).
  */
-export function otherVersionMessage(name: string, readyFor: string | null, projectVersion: string, issues: readonly string[]): string {
+export function otherVersionMessage(name: string, readyFor: string | null, projectVersion: string, issues: readonly string[], canWrite = true): string {
   const forWhat = readyFor ? `pour la version ${readyFor} de la méthode` : 'pour une autre version de la méthode';
+  // Relance 2 (R1) : la copie est publiée, ses liens sont figés (mots de l'écran, `MOTS.liensFiges`) ; le geste qui marche est une
+  // nouvelle version du modèle. Un compte sans droit d'écrire les modèles n'est pas invité à le faire (m7).
+  const how = canWrite
+    ? `Dans « Modèles de documents », importez une nouvelle version de « ${name} » (« Récupérer le fichier… », puis « Nouvelle version »), reliez ces champs, publiez-la, puis relancez « Créer ce livrable ».`
+    : 'Seul un compte qui peut modifier les modèles de documents peut en préparer une nouvelle version : demandez-le à un administrateur.';
   return (
     `« ${name} » est déjà prêt ${forWhat}, et ses correspondances ne valent pas pour la version ${projectVersion} de ce projet : ${issues.join(' ')} ` +
-    'Rien n’a été écrit ni généré. ' +
-    `Reliez ces champs sur « ${name} » dans « Modèles de documents », puis relancez « Créer ce livrable ».`
+    `Rien n’a été écrit ni généré. ${MOTS.liensFiges} ${how}`
   );
 }
 
@@ -113,17 +118,19 @@ export async function createDeliverable(call: StepCall, env: DeliverableEnv): Pr
     const docType = findType(env.def, env.docTypeKey);
     if (!docType) throw new Error('Le type Document du projet est introuvable dans sa méthode.');
     const copies = (await call<TemplateSummary[]>('documents.listTemplates', {})).filter((t) => isCopyOf(t, env.libraryKey) && t.methodKey === env.def.key && t.typeKey === env.docTypeKey);
-    const ready = copies.find((t) => t.publishedVersion !== null);
-    if (ready) {
-      // Tranche suites-libelles, relance 1 (R1) : une copie prête n'est reprise que si ses correspondances valent pour la version de
-      // méthode du projet (copie préparée sur une autre version : liste reliée à un type absent, par exemple). Sinon arrêt nommé, sans
-      // écriture : la personne relie la copie dans « Modèles de documents ».
+    // Tranche suites-libelles, relances 1 et 2 (R1, m6) : une copie prête n'est reprise que si ses correspondances valent pour la version
+    // de méthode du projet ; les copies prêtes sont essayées dans l'ordre, la première valable est prise. Aucune : arrêt nommé, sans
+    // écriture, sur la première.
+    const readies = copies.filter((t) => t.publishedVersion !== null);
+    let refused: DeliverableOutcome | null = null;
+    for (const ready of readies) {
       const t = await call<TemplateDetail>('documents.getTemplate', { templateId: ready.id });
       const pub = t.versions.find((v) => v.version === ready.publishedVersion);
       const errors = pub ? validateBindings(pub.bindings, pub.slots, { def: env.def, docTypeKey: env.docTypeKey }).filter((i) => i.severity === 'error') : [];
-      if (errors.length > 0) return { ok: false, templateId: ready.id, message: otherVersionMessage(t.name, pub?.validatedMethodVersion ?? null, env.def.version, errors.map((e) => e.message)), remaining: [] };
-      return { ok: true, templateId: ready.id, reused: true };
+      if (errors.length === 0) return { ok: true, templateId: ready.id, reused: true };
+      refused ??= { ok: false, templateId: ready.id, message: otherVersionMessage(t.name, pub?.validatedMethodVersion ?? null, env.def.version, errors.map((e) => e.message), !env.writeRefusal), remaining: [] };
     }
+    if (refused) return refused;
     if (env.writeRefusal) return { ok: false, templateId: null, message: env.writeRefusal, remaining: [] };
 
     // Calcul d'avance, lectures seulement : la copie à reprendre, sinon le modèle fourni.
