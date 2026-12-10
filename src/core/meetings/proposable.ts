@@ -38,16 +38,28 @@ export function proposalNatures(def: MethodDefinition, type: ObjectTypeDef): Pro
   return naturesWith(requirementTypeKey(def), type);
 }
 
-/** Types qu'une réunion peut proposer ; avec `natures`, seulement ceux d'une de ces natures. */
+/**
+ * Types qu'une réunion peut proposer, rangés par nature (actions, puis décisions, puis exigences ; ordre de la méthode à
+ * l'intérieur) : le premier, présélectionné par la fenêtre, reste une action. Avec `natures`, seulement les types dont **toutes**
+ * les natures sont demandées : un type d'exigence qui serait aussi une décision n'est pas offert depuis une synthèse de sondage.
+ */
 export function proposableTypes(def: MethodDefinition, natures: readonly ProposalNature[] = PROPOSAL_NATURES): ObjectTypeDef[] {
   const requirement = requirementTypeKey(def);
-  return def.objectTypes.filter((t) => naturesWith(requirement, t).some((n) => natures.includes(n)));
+  const rank = (t: ObjectTypeDef) => Math.min(...naturesWith(requirement, t).map((n) => PROPOSAL_NATURES.indexOf(n)));
+  return def.objectTypes
+    .filter((t) => {
+      const own = naturesWith(requirement, t);
+      return own.length > 0 && own.every((n) => natures.includes(n));
+    })
+    .map((t, i) => ({ t, i, r: rank(t) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.t);
 }
 
 /** Parmi `natures`, celles qui ont au moins un type dans la méthode (ordre d'affichage). */
 export function offeredNatures(def: MethodDefinition, natures: readonly ProposalNature[]): ProposalNature[] {
   const requirement = requirementTypeKey(def);
-  const present = new Set(def.objectTypes.flatMap((t) => naturesWith(requirement, t)));
+  const present = new Set(proposableTypes(def, natures).flatMap((t) => naturesWith(requirement, t)));
   return PROPOSAL_NATURES.filter((n) => natures.includes(n) && present.has(n));
 }
 
