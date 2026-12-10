@@ -810,7 +810,8 @@ export interface NativeRunningText {
   lines: NativeRunningPiece[][];
   /**
    * Relance 1 (ajout) : la partie porte une révision non acceptée ; le PDF natif est alors refusé (jamais un état accepté imprimé).
-   * Relance 3 : la partie est alors rendue même si `lines` est vide (texte supprimé en révision seulement).
+   * Relance 3 : la partie est alors rendue même si `lines` est vide (révision suivie sans texte lisible : texte supprimé, marque de
+   * paragraphe insérée, mise en forme modifiée sur un paragraphe vide, image insérée…).
    */
   revised?: true;
 }

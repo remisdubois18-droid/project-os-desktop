@@ -112,7 +112,7 @@ describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
     const header = { part: 'word/header1.xml', lines: [], revised: true as const };
     const footer = { part: 'word/footer1.xml', lines: [[{ kind: 'text' as const, text: 'Version 1' }]] };
     const text = visible(renderToStaticMarkup(createElement(NativeReviewNotes, { doc: { header, footer } })));
-    expect(text).toContain('En-tête : « aucun texte imprimable : texte supprimé en révision non acceptée ».');
+    expect(text).toContain('En-tête : « aucun texte imprimable : la partie porte une révision suivie sans texte lisible ».');
     expect(text).toContain('L’export PDF de Project OS est refusé : cette version porte une révision non acceptée dans son en-tête ou son pied de page');
     expect(text).not.toContain('Imprimés sur chaque page');
   });
