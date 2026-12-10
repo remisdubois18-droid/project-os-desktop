@@ -426,3 +426,15 @@ Relance 1 relue (R1 : prédicat unique `countsInProgress` / `progressTypeFilter`
 - Relectures indépendantes : six « prêtes avec corrections ». Contrat d'interface de la coordination (CH-361) posé avant les relances : trois points d'extension, aucune exception de frontière.
 - Relances 1 et relances 2 relues conformes ; assemblage `integ-v9`, passages de la coordination (`c5d45daf2`, `5219a2524`), vérification complète verte : voir « Vague 7 bis » de `mandat-autonomie/SUIVI.md` et LIV-20261209-V7B-INTEG.
 - Fusion dans `claude/mandat-autonomie-cp` (`9c40e49de` ; code identique à `5219a2524`, seuls des documents diffèrent). Suites ouvertes : voir SUIVI.
+
+### 2026-12-10 — Vague 8 : inventaire, réponses, sept tranches, relances et intégration, CH-362 à CH-368
+
+- Inventaire du reste en lecture seule (`cadrage/v8-inventaire-{lots2,reste}.md`) ; réponses du propriétaire D-305 à D-308 ; sept
+  tranches lancées depuis `5e40bbc29`, une session chacune (anon-v2, kanban-focus, jalons-suites, doc-i, suites-libelles, s21-options,
+  seance-points).
+- Moment C : sept « prêtes avec corrections ». Relances 1 (sept), 2 (sept), 3 (quatre) et 4 (doc-i) ; chaque relance relue (relecture
+  de conformité ou contrôle court). doc-i repris trois fois pour des lectures d'un DOCX hostile qui gelaient le processus principal.
+- Assemblages `integ-v10b` puis `integ-v10c` ; passages de la coordination ; deux vérifications complètes vertes (e2e 654 réussis,
+  aucun échec, chaque fois) ; relance 4 de doc-i rejouée par essais ciblés. Voir « Vague 8 » de `mandat-autonomie/SUIVI.md` et
+  LIV-20261210-V8-INTEG.
+- Fusion dans `claude/mandat-autonomie-cp` (avance rapide sur `71ee3ea6d`, code vérifié), puis documents. Suites ouvertes : voir SUIVI.
